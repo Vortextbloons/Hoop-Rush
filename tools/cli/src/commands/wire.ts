@@ -1,7 +1,28 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { WireFeedValidationError, advanceRewriteRegular, buildStorySparkReport, buildTemplateFeed, createEngineContext, createRewriteRun, formatWireFeed } from '@hoop-rush/engine';
-import { parseRewriteCatalog, rewriteRunStateSchema, rewriteScenarioSchema, seedFromString, seedSchema, wireEraSchema, type RewriteCatalog, type RewriteRunState, type RewriteScenario, type Seed, type StorySparkReport, type WireEra } from '@hoop-rush/data-contracts';
+import {
+  WireFeedValidationError,
+  advanceRewriteRegular,
+  buildStorySparkReport,
+  buildTemplateFeed,
+  createEngineContext,
+  createRewriteRun,
+  formatWireFeed,
+} from '@hoop-rush/engine';
+import {
+  parseRewriteCatalog,
+  rewriteRunStateSchema,
+  rewriteScenarioSchema,
+  seedFromString,
+  seedSchema,
+  wireEraSchema,
+  type RewriteCatalog,
+  type RewriteRunState,
+  type RewriteScenario,
+  type Seed,
+  type StorySparkReport,
+  type WireEra,
+} from '@hoop-rush/data-contracts';
 import { parseCount, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { labWireReportSchema } from '../report-schemas.ts';
@@ -25,10 +46,7 @@ export function parseWireSeed(raw: string | null | undefined, fallbackPhrase: st
   return seedSchema.parse(seedFromString(`hoop-wire-seed:${trimmed}`));
 }
 
-export function resolveWireScenario(
-  catalog: RewriteCatalog,
-  selection: { season?: string; scenario?: string },
-): RewriteScenario {
+export function resolveWireScenario(catalog: RewriteCatalog, selection: { season?: string; scenario?: string }): RewriteScenario {
   const { scenarios } = catalog;
   const ids = scenarios.map((scenario) => scenario.id).join(', ');
   if (selection.scenario !== undefined && selection.scenario.trim() !== '') {
@@ -45,22 +63,16 @@ export function resolveWireScenario(
     const bySeasonKey = scenarios.filter((scenario) => scenario.seasonKey === wanted);
     if (bySeasonKey.length === 1) return bySeasonKey[0] as RewriteScenario;
     if (bySeasonKey.length > 1) {
-      throw new UsageError(
-        `--season "${wanted}" is ambiguous (${bySeasonKey.map((s) => s.id).join(', ')}); pass --scenario`,
-      );
+      throw new UsageError(`--season "${wanted}" is ambiguous (${bySeasonKey.map((s) => s.id).join(', ')}); pass --scenario`);
     }
     if (/^\d{4}$/.test(wanted)) {
       const byYear = scenarios.filter((scenario) => scenario.seasonKey.startsWith(`${wanted}-`));
       if (byYear.length === 1) return byYear[0] as RewriteScenario;
       if (byYear.length > 1) {
-        throw new UsageError(
-          `--season "${wanted}" is ambiguous (${byYear.map((s) => s.id).join(', ')}); pass --scenario`,
-        );
+        throw new UsageError(`--season "${wanted}" is ambiguous (${byYear.map((s) => s.id).join(', ')}); pass --scenario`);
       }
     }
-    throw new UsageError(
-      `unknown --season "${wanted}" (try a year like 2015, a season key like 2015-16, or --scenario; valid: ${ids})`,
-    );
+    throw new UsageError(`unknown --season "${wanted}" (try a year like 2015, a season key like 2015-16, or --scenario; valid: ${ids})`);
   }
   const fallback = scenarios.find((scenario) => scenario.id === DEFAULT_WIRE_SCENARIO_ID);
   if (fallback !== undefined) return fallback;
@@ -79,16 +91,11 @@ export function loadRewriteCatalogFile(path: string = REWRITE_CATALOG_PATH): Rew
   try {
     return parseRewriteCatalog(JSON.parse(raw) as unknown);
   } catch (error) {
-    throw new UsageError(
-      `rewrite catalog ${path} fails validation: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    throw new UsageError(`rewrite catalog ${path} fails validation: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
-export function loadWireInput(
-  path: string,
-  catalog: RewriteCatalog,
-): { state: RewriteRunState; scenario: RewriteScenario } {
+export function loadWireInput(path: string, catalog: RewriteCatalog): { state: RewriteRunState; scenario: RewriteScenario } {
   let raw: string;
   try {
     raw = readFileSync(path, 'utf8');
@@ -105,17 +112,13 @@ export function loadWireInput(
   const stateCandidate = record['state'] ?? record['run'] ?? value;
   const state = rewriteRunStateSchema.safeParse(stateCandidate);
   if (!state.success) {
-    throw new UsageError(
-      `wire input ${path} is not a valid Rewrite run state: ${state.error.issues[0]?.message ?? 'unknown'}`,
-    );
+    throw new UsageError(`wire input ${path} is not a valid Rewrite run state: ${state.error.issues[0]?.message ?? 'unknown'}`);
   }
   const embedded = record['scenario'];
   if (embedded !== undefined) {
     const scenario = rewriteScenarioSchema.safeParse(embedded);
     if (!scenario.success) {
-      throw new UsageError(
-        `wire input ${path} embedded scenario fails validation: ${scenario.error.issues[0]?.message ?? 'unknown'}`,
-      );
+      throw new UsageError(`wire input ${path} embedded scenario fails validation: ${scenario.error.issues[0]?.message ?? 'unknown'}`);
     }
     return { state: state.data, scenario: scenario.data };
   }
@@ -187,10 +190,7 @@ export async function labWire(
   }
   const blocks: WireBlock[] = [];
   const makeBlock = (blockState: RewriteRunState): WireBlock => ({
-    sparksReport: buildStorySparkReport(blockState, scenario, {
-      maxSparks,
-      includeChaosDeck: args.chaos !== false,
-    }),
+    sparksReport: buildStorySparkReport(blockState, scenario, { maxSparks, includeChaosDeck: args.chaos !== false }),
     seedLabel: blockState.runSeed,
     slotsSimulated: blockState.completedRegularSlots,
   });
@@ -202,23 +202,13 @@ export async function labWire(
     blocks.push(makeBlock(loaded.state));
   } else {
     scenario = resolveWireScenario(catalog, { season: args.season, scenario: args.scenario });
-    const profile = resolveEraProfile(
-      createPackagedData(args.manifest),
-      args.profile,
-      scenario.eraId,
-    );
+    const profile = resolveEraProfile(createPackagedData(args.manifest), args.profile, scenario.eraId);
     const context = createEngineContext();
     const baseSeed = parseWireSeed(args.seed, scenario.id);
     for (let index = 0; index < count; index += 1) {
-      const seed =
-        index === 0
-          ? baseSeed
-          : seedSchema.parse(seedFromString(`hoop-wire:${baseSeed}:${String(index)}`));
+      const seed = index === 0 ? baseSeed : seedSchema.parse(seedFromString(`hoop-wire:${baseSeed}:${String(index)}`));
       let blockState = createRewriteRun({
-        runId:
-          index === 0
-            ? `hoop-wire-${scenario.id}`
-            : `hoop-wire-${scenario.id}-${String(index + 1)}`,
+        runId: index === 0 ? `hoop-wire-${scenario.id}` : `hoop-wire-${scenario.id}-${String(index + 1)}`,
         runSeed: seed,
         scenario,
         nowIso: LAB_NOW_ISO,
@@ -240,11 +230,7 @@ export async function labWire(
   let configNote: string | null = null;
   if (args.offline !== true) {
     try {
-      config = resolveWireAiConfig(args.env ?? process.env, {
-        apiKeyEnv: args.apiKeyEnv,
-        baseUrl: args.baseUrl,
-        model: args.model,
-      });
+      config = resolveWireAiConfig(args.env ?? process.env, { apiKeyEnv: args.apiKeyEnv, baseUrl: args.baseUrl, model: args.model });
     } catch (error) {
       if (error instanceof WireConfigError) throw new UsageError(error.message);
       throw error;
@@ -267,10 +253,7 @@ export async function labWire(
       }
       const activeConfig = config;
       if (activeConfig === null) {
-        return {
-          feed: template(),
-          note: configNote ?? 'no API key configured: deterministic template feed',
-        };
+        return { feed: template(), note: configNote ?? 'no API key configured: deterministic template feed' };
       }
       try {
         const feed = await generateWireFeedWithAi({
@@ -280,16 +263,10 @@ export async function labWire(
           fetchFn: args.fetchFn,
           sessionId: `hoop-wire-${scenario.id}-${block.seedLabel.slice(0, 8)}-${String(index)}`,
         });
-        return {
-          feed,
-          note: `AI feed via ${activeConfig.model} at ${activeConfig.baseUrl} (Chat Completions v1)`,
-        };
+        return { feed, note: `AI feed via ${activeConfig.model} at ${activeConfig.baseUrl} (Chat Completions v1)` };
       } catch (error) {
         if (error instanceof WireAiError || error instanceof WireFeedValidationError) {
-          return {
-            feed: template(),
-            note: `AI feed unavailable (${error.message}): deterministic template feed`,
-          };
+          return { feed: template(), note: `AI feed unavailable (${error.message}): deterministic template feed` };
         }
         throw error;
       }

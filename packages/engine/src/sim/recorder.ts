@@ -1,4 +1,13 @@
-import type { GameTapeStatLine, GameResult, PlayerBoxScore, PlayerDiagnostics, ShotZone, TeamBoxScore, TeamDiagnostics, ShotZoneSummary } from '@hoop-rush/data-contracts';
+import type {
+  GameTapeStatLine,
+  GameResult,
+  PlayerBoxScore,
+  PlayerDiagnostics,
+  ShotZone,
+  TeamBoxScore,
+  TeamDiagnostics,
+  ShotZoneSummary,
+} from '@hoop-rush/data-contracts';
 import { playerIdSchema } from '@hoop-rush/data-contracts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 export function usageOf(fga: number, fta: number, tov: number): number {
@@ -91,8 +100,7 @@ export class GameRecorder {
   readonly sides: [RecorderSide, RecorderSide];
   private readonly activeSlots: [number[], number[]];
   constructor(rosterSize: number | [number, number] = 5) {
-    const sizes: [number, number] =
-      typeof rosterSize === 'number' ? [rosterSize, rosterSize] : rosterSize;
+    const sizes: [number, number] = typeof rosterSize === 'number' ? [rosterSize, rosterSize] : rosterSize;
     const makePlayers = (count: number): RecorderPlayer[] =>
       Array.from({ length: count }, () => ({
         minutes: 0,
@@ -131,9 +139,7 @@ export class GameRecorder {
   }
   setActiveUnits(side: SideIndex, rosterIndices: readonly number[]): void {
     if (rosterIndices.length < 5 || rosterIndices.length > 10) {
-      throw new Error(
-        `recorder: active units must have between five and ten slots, got ${String(rosterIndices.length)}`,
-      );
+      throw new Error(`recorder: active units must have between five and ten slots, got ${String(rosterIndices.length)}`);
     }
     this.setActiveUnitsChecked(side, rosterIndices);
   }
@@ -166,20 +172,11 @@ export class GameRecorder {
   private playerAtRosterIndex(side: SideIndex, rosterIndex: number): RecorderPlayer {
     const player = this.players[side][rosterIndex];
     if (player === undefined) {
-      throw new Error(
-        `recorder: no roster player at side ${String(side)} index ${String(rosterIndex)}`,
-      );
+      throw new Error(`recorder: no roster player at side ${String(side)} index ${String(rosterIndex)}`);
     }
     return player;
   }
-  fieldGoalAttempt(
-    side: SideIndex,
-    slot: number,
-    zone: ShotZone,
-    made: boolean,
-    three: boolean,
-    assisted: boolean,
-  ): void {
+  fieldGoalAttempt(side: SideIndex, slot: number, zone: ShotZone, made: boolean, three: boolean, assisted: boolean): void {
     const player = this.playerAt(side, slot);
     const team = this.sides[side];
     player.fieldGoalAttempts += 1;
@@ -235,10 +232,7 @@ export class GameRecorder {
     this.playerAt(side, slot)[playerKey] += 1;
     this.sides[side][teamKey] += 1;
   }
-  private addChanceToActive(
-    side: SideIndex,
-    field: 'offensiveReboundChances' | 'defensiveReboundChances',
-  ): void {
+  private addChanceToActive(side: SideIndex, field: 'offensiveReboundChances' | 'defensiveReboundChances'): void {
     for (const active of this.activeSlots[side]) {
       this.playerAtRosterIndex(side, active)[field] += 1;
     }
@@ -305,11 +299,7 @@ export class GameRecorder {
   }
   playerBox(side: SideIndex, slot: number): PlayerBoxScore {
     const p = this.playerAt(side, slot);
-    return {
-      playerId: playerIdSchema.parse(`slot-${String(slot)}`),
-      minutes: p.minutes,
-      ...playerBoxBase(p),
-    };
+    return { playerId: playerIdSchema.parse(`slot-${String(slot)}`), minutes: p.minutes, ...playerBoxBase(p) };
   }
   seasonPlayerBox(
     side: SideIndex,
@@ -318,23 +308,10 @@ export class GameRecorder {
     seconds: number;
     minutes: number;
     points: number;
-    fieldGoals: {
-      made: number;
-      attempted: number;
-    };
-    threes: {
-      made: number;
-      attempted: number;
-    };
-    freeThrows: {
-      made: number;
-      attempted: number;
-    };
-    rebounds: {
-      total: number;
-      offensive: number;
-      defensive: number;
-    };
+    fieldGoals: { made: number; attempted: number };
+    threes: { made: number; attempted: number };
+    freeThrows: { made: number; attempted: number };
+    rebounds: { total: number; offensive: number; defensive: number };
     assists: number;
     steals: number;
     blocks: number;
@@ -343,19 +320,12 @@ export class GameRecorder {
     diagnostics: PlayerDiagnostics;
   } {
     const p = this.playerAtRosterIndex(side, rosterIndex);
-    return {
-      seconds: p.seconds,
-      minutes: p.seconds / 60,
-      ...playerBoxBase(p),
-    };
+    return { seconds: p.seconds, minutes: p.seconds / 60, ...playerBoxBase(p) };
   }
   seasonTeamBox(
     side: SideIndex,
     teamId: string,
-  ): Omit<TeamBoxScore, 'diagnostics'> & {
-    shotClockViolations: number;
-    diagnostics: TeamDiagnostics;
-  } {
+  ): Omit<TeamBoxScore, 'diagnostics'> & { shotClockViolations: number; diagnostics: TeamDiagnostics } {
     const t = this.sides[side];
     return {
       ...buildTeamBoxBase(t, teamId),
@@ -400,15 +370,8 @@ function teamDiagnostics(t: RecorderSide, players: readonly RecorderPlayer[]): T
     contestedShots: players.reduce((sum, player) => sum + player.contestedShots, 0),
   };
 }
-function zoneSummaryArray(
-  attempts: Record<ShotZone, number>,
-  makes: Record<ShotZone, number>,
-): ShotZoneSummary[] {
-  return SHOT_ZONES.map((zone) => ({
-    zone,
-    attempts: attempts[zone],
-    makes: makes[zone],
-  }));
+function zoneSummaryArray(attempts: Record<ShotZone, number>, makes: Record<ShotZone, number>): ShotZoneSummary[] {
+  return SHOT_ZONES.map((zone) => ({ zone, attempts: attempts[zone], makes: makes[zone] }));
 }
 function playerDiagnostics(p: RecorderPlayer): PlayerDiagnostics {
   return {
@@ -420,22 +383,15 @@ function playerDiagnostics(p: RecorderPlayer): PlayerDiagnostics {
     contestedShots: p.contestedShots,
   };
 }
-function playerBoxBase(p: RecorderPlayer): Omit<
-  PlayerBoxScore,
-  'playerId' | 'minutes' | 'diagnostics'
-> & {
-  diagnostics: PlayerDiagnostics;
-} {
+function playerBoxBase(
+  p: RecorderPlayer,
+): Omit<PlayerBoxScore, 'playerId' | 'minutes' | 'diagnostics'> & { diagnostics: PlayerDiagnostics } {
   return {
     points: p.points,
     fieldGoals: { made: p.fieldGoalMakes, attempted: p.fieldGoalAttempts },
     threes: { made: p.threeMakes, attempted: p.threeAttempts },
     freeThrows: { made: p.freeThrowMakes, attempted: p.freeThrowAttempts },
-    rebounds: {
-      total: p.offensiveRebounds + p.defensiveRebounds,
-      offensive: p.offensiveRebounds,
-      defensive: p.defensiveRebounds,
-    },
+    rebounds: { total: p.offensiveRebounds + p.defensiveRebounds, offensive: p.offensiveRebounds, defensive: p.defensiveRebounds },
     assists: p.assists,
     steals: p.steals,
     blocks: p.blocks,

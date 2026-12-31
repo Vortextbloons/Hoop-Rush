@@ -1,5 +1,12 @@
 import { PORTRAIT_REGION_BUCKETS, portraitDeckStateSchema } from '@hoop-rush/data-contracts';
-import type { DraftProspect, UniverseProspect, UniverseState, PortraitDeckState, PortraitDealRecord, ProspectPortraitDescriptor } from '@hoop-rush/data-contracts';
+import type {
+  DraftProspect,
+  UniverseProspect,
+  UniverseState,
+  PortraitDeckState,
+  PortraitDealRecord,
+  ProspectPortraitDescriptor,
+} from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
 import { universeDraftClassSeed, universeProspectProfileSeed } from '../seeds.ts';
 import { createUniverseProspectClass, universeProspectCount, newProspectClassBuildState } from '../player-factory.ts';
@@ -43,9 +50,7 @@ function historicalIdentityByProspectName(
   }
   players.sort(
     (left, right) =>
-      (left.draftPick ?? 999) - (right.draftPick ?? 999) ||
-      right.overall - left.overall ||
-      compareIds(left.playerId, right.playerId),
+      (left.draftPick ?? 999) - (right.draftPick ?? 999) || right.overall - left.overall || compareIds(left.playerId, right.playerId),
   );
   const byName = new Map<string, string[]>();
   for (const player of players) {
@@ -75,10 +80,7 @@ function portraitDealYear(draftYear: number): number {
   return Math.min(2049, Math.max(1990, draftYear));
 }
 
-function deckStateFromSignedPlayers(
-  state: UniverseState,
-  excludeDraftYear?: number,
-): PortraitDeckState {
+function deckStateFromSignedPlayers(state: UniverseState, excludeDraftYear?: number): PortraitDeckState {
   const deals: PortraitDealRecord[] = [];
   for (const player of [...state.players, ...state.freeAgentPlayers]) {
     // This class's own graduates (drafted or signed UDFAs) were dealt in the
@@ -136,9 +138,7 @@ export function _withDealtPortraits(
         // Generated prospects carry their name-region heritage bucket, so
         // the dealt face matches the name; the weighted roll is only a
         // fallback for prospects without a generated profile.
-        heritageBucket:
-          prospect.heritageBucket ??
-          heritageRng.weightedPick(PORTRAIT_REGION_BUCKETS, PORTRAIT_HERITAGE_WEIGHTS),
+        heritageBucket: prospect.heritageBucket ?? heritageRng.weightedPick(PORTRAIT_REGION_BUCKETS, PORTRAIT_HERITAGE_WEIGHTS),
         isUnicorn: prospect.isGenerationalUnicorn ?? false,
         division: `div-${String((rank - 1) % 6)}`,
         projectedStarter: rank <= 5,
@@ -152,10 +152,7 @@ export function _withDealtPortraits(
     dealt = dealClassPortraits({
       seed: `${String(state.runSeed)}:portraits`,
       manifest: createMockPortraitDeckManifest(),
-      state: retirePortraitDealsBeforeYear(
-        deckStateFromSignedPlayers(state, draftYear),
-        portraitDealYear(draftYear),
-      ),
+      state: retirePortraitDealsBeforeYear(deckStateFromSignedPlayers(state, draftYear), portraitDealYear(draftYear)),
       candidates,
     }).descriptors;
   } catch {
@@ -210,8 +207,7 @@ export function generateUniverseProspects(
     createUniverseProspectClass({
       draftYear,
       classSeed,
-      profileSeedFor: (index) =>
-        universeProspectProfileSeed(state.runSeed, draftYear, String(index)),
+      profileSeedFor: (index) => universeProspectProfileSeed(state.runSeed, draftYear, String(index)),
       count: universeProspectCount(),
       buildState: newProspectClassBuildState(takenLeagueNames),
     }),

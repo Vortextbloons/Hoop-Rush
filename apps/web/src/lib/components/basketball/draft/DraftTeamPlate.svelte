@@ -15,11 +15,7 @@
   } = $props();
 </script>
 
-<span
-  class={['ui-draft-team-plate', className]}
-  data-size={size}
-  data-plate={dark ? 'true' : undefined}
->
+<span class={['ui-draft-team-plate', className]} data-size={size} data-plate={dark ? 'true' : undefined}>
   {@render children?.()}
 </span>
 

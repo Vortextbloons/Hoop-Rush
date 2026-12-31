@@ -28,11 +28,7 @@
   } from './universe-presentation.js';
   import { primaryActionFor } from './universe-primary-action.js';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
@@ -104,23 +100,14 @@
   {/if}
 
   {#if controller.notice !== null}
-    <div
-      role="status"
-      class="hs-hub-notice hs-type-ui"
-      data-tone={controller.notice.tone === 'negative' ? 'negative' : 'positive'}
-    >
+    <div role="status" class="hs-hub-notice hs-type-ui" data-tone={controller.notice.tone === 'negative' ? 'negative' : 'positive'}>
       {#if controller.notice.tone === 'negative'}
         <TriangleAlert size={16} class="hs-hub-notice-icon" aria-hidden="true" />
       {:else}
         <CheckCircle2 size={16} class="hs-hub-notice-icon" aria-hidden="true" />
       {/if}
       <span class="hs-hub-notice-text">{controller.notice.text}</span>
-      <button
-        type="button"
-        class="hs-hub-notice-close"
-        aria-label="Dismiss notification"
-        onclick={() => controller.clearNotice()}
-      >
+      <button type="button" class="hs-hub-notice-close" aria-label="Dismiss notification" onclick={() => controller.clearNotice()}>
         <X size={14} aria-hidden="true" />
       </button>
     </div>
@@ -128,12 +115,7 @@
 
   <FranchiseUniverseLiveOfferAlert {run} />
 
-  <div
-    id={`hs-hub-panel-${shellTab}`}
-    role="tabpanel"
-    aria-labelledby={`hs-hub-tab-${shellTab}`}
-    class="hs-tab-panel min-w-0"
-  >
+  <div id={`hs-hub-panel-${shellTab}`} role="tabpanel" aria-labelledby={`hs-hub-tab-${shellTab}`} class="hs-tab-panel min-w-0">
     {#key shellTab}
       <div class="hs-enter min-w-0">
         {#if shellTab === 'home'}
@@ -143,17 +125,9 @@
         {:else if shellTab === 'office'}
           <FranchiseUniverseFrontOffice {run} />
         {:else if shellTab === 'league'}
-          <FranchiseUniverseLeague
-            {run}
-            section={leagueSection}
-            onSectionChange={(next) => (leagueSection = next)}
-          />
+          <FranchiseUniverseLeague {run} section={leagueSection} onSectionChange={(next) => (leagueSection = next)} />
         {:else}
-          <FranchiseUniverseHistory
-            {run}
-            section={historySection}
-            onSectionChange={(next) => (historySection = next)}
-          />
+          <FranchiseUniverseHistory {run} section={historySection} onSectionChange={(next) => (historySection = next)} />
         {/if}
       </div>
     {/key}
@@ -163,11 +137,7 @@
 <FranchiseUniverseWireDrawer />
 <FranchiseUniverseTradePopups {run} />
 <FranchiseUniverseDraftPickTheater {run} />
-<FranchiseUniverseAutomationSettingsDialog
-  {run}
-  open={controller.settingsOpen}
-  onOpenChange={(open) => controller.setSettingsOpen(open)}
-/>
+<FranchiseUniverseAutomationSettingsDialog {run} open={controller.settingsOpen} onOpenChange={(open) => controller.setSettingsOpen(open)} />
 
 <style>
   /* The notice is dispatch feedback, so it renders as a fixed toast instead

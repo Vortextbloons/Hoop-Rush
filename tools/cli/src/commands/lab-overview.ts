@@ -7,9 +7,7 @@ import { labCommands } from '../registry/lab.ts';
 function optionSummary(entry: LabCatalogEntry): string[] {
   const spec = labCommands.find((command) => command.name === entry.command);
   if (spec === undefined) return [];
-  return Object.entries(declaredOptions(spec)).map(([name, isString]) =>
-    isString ? `--${name} <value>` : `--${name}`,
-  );
+  return Object.entries(declaredOptions(spec)).map(([name, isString]) => (isString ? `--${name} <value>` : `--${name}`));
 }
 
 function entryPayload(entry: LabCatalogEntry): Record<string, unknown> {
@@ -28,26 +26,16 @@ function entryPayload(entry: LabCatalogEntry): Record<string, unknown> {
   };
 }
 
-export function labOverview(
-  args: { verbose?: boolean; extraTokens?: readonly string[] } = {},
-): CliReport {
+export function labOverview(args: { verbose?: boolean; extraTokens?: readonly string[] } = {}): CliReport {
   const extra = args.extraTokens ?? [];
   if (extra.length > 0) {
-    throw new UsageError(
-      `unknown lab "${extra.join(' ')}"; try "lab" for the catalog or "lab info <lab>" for details`,
-    );
+    throw new UsageError(`unknown lab "${extra.join(' ')}"; try "lab" for the catalog or "lab info <lab>" for details`);
   }
-  const registered = labCommands.filter(
-    (command) => command.name === 'lab' || command.name.startsWith('lab '),
-  );
+  const registered = labCommands.filter((command) => command.name === 'lab' || command.name.startsWith('lab '));
   const registeredNames = new Set(registered.map((command) => command.name));
   const catalogNames = new Set(LAB_CATALOG.map((entry) => entry.command));
-  const missingCatalog = registered
-    .filter((command) => !catalogNames.has(command.name))
-    .map((command) => command.name);
-  const missingRegistry = LAB_CATALOG.filter((entry) => !registeredNames.has(entry.command)).map(
-    (entry) => entry.command,
-  );
+  const missingCatalog = registered.filter((command) => !catalogNames.has(command.name)).map((command) => command.name);
+  const missingRegistry = LAB_CATALOG.filter((entry) => !registeredNames.has(entry.command)).map((entry) => entry.command);
   const missingHelp = registered
     .filter((command) => command.help === undefined || command.help.trim() === '')
     .map((command) => command.name);
@@ -76,9 +64,7 @@ export function labOverview(
       );
       for (const example of entry.examples) lines.push(`  ${' '.repeat(20)} example: ${example}`);
     } else if (entry.smokeArgs !== null) {
-      lines.push(
-        `  ${' '.repeat(20)} smoke:  bun run hoop-rush ${entry.command} ${entry.smokeArgs.join(' ')}`,
-      );
+      lines.push(`  ${' '.repeat(20)} smoke:  bun run hoop-rush ${entry.command} ${entry.smokeArgs.join(' ')}`);
     }
     return lines;
   };
@@ -91,11 +77,7 @@ export function labOverview(
   for (const harness of RELATED_ENGINE_HARNESSES) {
     details.push(`  ${harness.command.padEnd(20)} ${harness.summary}`);
   }
-  details.push(
-    '',
-    'Quick smoke everything: bun run hoop-rush lab smoke',
-    'Inspect one lab:         bun run hoop-rush lab info <lab>',
-  );
+  details.push('', 'Quick smoke everything: bun run hoop-rush lab smoke', 'Inspect one lab:         bun run hoop-rush lab info <lab>');
 
   const payload = {
     schemaVersion: 1,
@@ -133,10 +115,7 @@ export function labInfo(args: { id?: string; verbose?: boolean } = {}): CliRepor
   }
   const options = declaredOptions(spec);
   const help = spec.help ?? commandHelp(spec);
-  const smokeCommand =
-    entry.smokeArgs === null
-      ? null
-      : `bun run hoop-rush ${entry.command} ${entry.smokeArgs.join(' ')} --format json`;
+  const smokeCommand = entry.smokeArgs === null ? null : `bun run hoop-rush ${entry.command} ${entry.smokeArgs.join(' ')} --format json`;
   const details: string[] = [
     `${entry.command} — ${entry.title}${entry.temporary ? ' (temporary experiment)' : ''}`,
     `Purpose: ${entry.summary}`,
@@ -155,18 +134,6 @@ export function labInfo(args: { id?: string; verbose?: boolean } = {}): CliRepor
     details.push('Output sections:');
     for (const section of entry.output) details.push(`  - ${section}`);
   }
-  const payload = {
-    schemaVersion: 1,
-    command: 'lab info',
-    lab: {
-      ...entryPayload(entry),
-      help,
-      options: options,
-    },
-  };
-  return makeReport(
-    'lab info',
-    { lab: entry.id, verbose: args.verbose === true },
-    { details, payload },
-  );
+  const payload = { schemaVersion: 1, command: 'lab info', lab: { ...entryPayload(entry), help, options: options } };
+  return makeReport('lab info', { lab: entry.id, verbose: args.verbose === true }, { details, payload });
 }

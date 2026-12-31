@@ -1,7 +1,12 @@
 import { REQUIRED_RATING_KEYS, type UniverseProspect, type Seed, type SimulationRatings } from '@hoop-rush/data-contracts';
 import { archetypeLabelFor } from '../../../../draft-lab/index.ts';
 import { createRng } from '../../../../sim/rng.ts';
-import { createUniverseProspect, universeProspectCount, newProspectClassBuildState, type ProspectClassBuildState } from '../../../player-factory.ts';
+import {
+  createUniverseProspect,
+  universeProspectCount,
+  newProspectClassBuildState,
+  type ProspectClassBuildState,
+} from '../../../player-factory.ts';
 import { normalizeNameKey } from '../../../../prospect-gen/names.ts';
 import { buildProspectIdentity } from '../../../prospect-identity.ts';
 import { universeDraftClassSeed, universeProspectProfileSeed } from '../../../seeds.ts';
@@ -13,15 +18,9 @@ const RATING_KEYS = [...REQUIRED_RATING_KEYS];
 function skillsOf(ratings: SimulationRatings) {
   const clampRating = (value: number): number => Math.round(clamp(value, 20, 99));
   return {
-    shooting: clampRating(
-      ratings.threePoint * 0.45 + ratings.midrange * 0.3 + ratings.freeThrow * 0.25,
-    ),
-    creation: clampRating(
-      ratings.ballHandling * 0.4 + ratings.passing * 0.35 + ratings.offensiveIq * 0.25,
-    ),
-    defense: clampRating(
-      (ratings.perimeterDefense + ratings.interiorDefense + ratings.defensiveIq) / 3,
-    ),
+    shooting: clampRating(ratings.threePoint * 0.45 + ratings.midrange * 0.3 + ratings.freeThrow * 0.25),
+    creation: clampRating(ratings.ballHandling * 0.4 + ratings.passing * 0.35 + ratings.offensiveIq * 0.25),
+    defense: clampRating((ratings.perimeterDefense + ratings.interiorDefense + ratings.defensiveIq) / 3),
     rebounding: clampRating((ratings.offensiveRebound + ratings.defensiveRebound) / 2),
     athleticism: clampRating((ratings.speed + ratings.strength + ratings.vertical) / 3),
   };
@@ -93,11 +92,7 @@ function growthCreditForOffset(offset: number): number {
  * preserving the player's rating shape (strengths and weaknesses) while
  * shifting the level to the blended estimate.
  */
-function adjustedRatings(
-  player: UniverseHistoricalPlayer,
-  targetOverall: number,
-  rng: ReturnType<typeof createRng>,
-): SimulationRatings {
+function adjustedRatings(player: UniverseHistoricalPlayer, targetOverall: number, rng: ReturnType<typeof createRng>): SimulationRatings {
   const identityOverall = player.summaryRatings.overallRating;
   const raw: Record<string, number> = {};
   for (const key of RATING_KEYS) {
@@ -123,9 +118,7 @@ export interface BuildHistoricalDraftClassInput {
   readonly classSize?: number;
 }
 
-const LATE_DEBUT_OVERRIDES: Readonly<
-  Record<string, { readonly draftYear: number; readonly draftPick: number }>
-> = {
+const LATE_DEBUT_OVERRIDES: Readonly<Record<string, { readonly draftYear: number; readonly draftPick: number }>> = {
   'nerlens noel': { draftYear: 2013, draftPick: 6 },
   'ben simmons': { draftYear: 2016, draftPick: 1 },
   'joel embiid': { draftYear: 2014, draftPick: 3 },
@@ -169,9 +162,7 @@ function effectiveDraftPick(player: UniverseHistoricalPlayer): number | null {
  * players' names), so a missing class season (e.g. 2027) still yields a
  * full deterministic board with no duplicate prospect ids or names.
  */
-export function buildHistoricalDraftClass(
-  input: BuildHistoricalDraftClassInput,
-): HistoricalDraftClassResult {
+export function buildHistoricalDraftClass(input: BuildHistoricalDraftClassInput): HistoricalDraftClassResult {
   const classSize = input.classSize ?? universeProspectCount();
   const classSeed = universeDraftClassSeed(input.runSeed, input.draftYear);
   const excluded = input.excludePlayerIds ?? new Set<string>();
@@ -204,10 +195,7 @@ export function buildHistoricalDraftClass(
   const realGroups = [...versionsByPlayer.entries()]
     .map(([playerId, versions]) => {
       const sorted = [...versions].sort((left, right) => left.seasonYear - right.seasonYear);
-      const pick =
-        sorted
-          .map((entry) => effectiveDraftPick(entry.player))
-          .find((value): value is number => value !== null) ?? null;
+      const pick = sorted.map((entry) => effectiveDraftPick(entry.player)).find((value): value is number => value !== null) ?? null;
       const window = sorted.filter((entry) => entry.seasonYear - input.draftYear <= 3);
       const evidencePool = window.length > 0 ? window : sorted.slice(0, 1);
       let weightSum = 0;
@@ -219,18 +207,11 @@ export function buildHistoricalDraftClass(
         maxTrust = Math.max(maxTrust, trust);
         const timeWeight = offset === 0 ? 1 : offset === 1 ? 0.8 : offset === 2 ? 0.55 : 0.35;
         const weight = timeWeight * (0.15 + 0.85 * trust);
-        const adjusted = clamp(
-          entry.player.summaryRatings.overallRating - growthCreditForOffset(offset),
-          40,
-          99,
-        );
+        const adjusted = clamp(entry.player.summaryRatings.overallRating - growthCreditForOffset(offset), 40, 99);
         weightedOverall += adjusted * weight;
         weightSum += weight;
       }
-      const evidence =
-        weightSum > 0
-          ? weightedOverall / weightSum
-          : (sorted[0]?.player.summaryRatings.overallRating ?? 60);
+      const evidence = weightSum > 0 ? weightedOverall / weightSum : (sorted[0]?.player.summaryRatings.overallRating ?? 60);
       const identity =
         evidencePool.find((entry) => sampleTrust(entry.player) >= 0.45) ??
         sorted.find((entry) => sampleTrust(entry.player) >= 0.45) ??
@@ -239,9 +220,7 @@ export function buildHistoricalDraftClass(
     })
     .sort(
       (left, right) =>
-        (left.pick ?? 999) - (right.pick ?? 999) ||
-        right.evidence - left.evidence ||
-        compareIds(left.playerId, right.playerId),
+        (left.pick ?? 999) - (right.pick ?? 999) || right.evidence - left.evidence || compareIds(left.playerId, right.playerId),
     );
 
   const prospects: UniverseProspect[] = [];
@@ -256,25 +235,18 @@ export function buildHistoricalDraftClass(
     let priorWeight = 0;
     if (prior !== null) {
       const conflict = Math.abs(group.evidence - prior);
-      priorWeight = clamp(
-        0.38 + (1 - group.maxTrust) * 0.25 + Math.max(0, conflict - 12) * 0.008,
-        0.38,
-        0.72,
-      );
+      priorWeight = clamp(0.38 + (1 - group.maxTrust) * 0.25 + Math.max(0, conflict - 12) * 0.008, 0.38, 0.72);
     }
-    let estimated =
-      prior === null ? group.evidence : group.evidence * (1 - priorWeight) + prior * priorWeight;
+    let estimated = prior === null ? group.evidence : group.evidence * (1 - priorWeight) + prior * priorWeight;
     estimated += jitter;
     // An elite known pick is never a 40-overall prospect on draft night,
     // however thin or role-crushed its first catalog sample is.
     if (prior !== null) estimated = Math.max(estimated, prior - 10);
     const trueOverall = Math.round(clamp(estimated, 40, 91));
-    const agedEntry =
-      group.versions.find((entry) => entry.player.age !== undefined) ?? identityEntry;
+    const agedEntry = group.versions.find((entry) => entry.player.age !== undefined) ?? identityEntry;
     let draftAge: number;
     if (agedEntry !== undefined && agedEntry.player.age !== undefined) {
-      draftAge =
-        Math.round(agedEntry.player.age) - Math.max(0, agedEntry.seasonYear - input.draftYear);
+      draftAge = Math.round(agedEntry.player.age) - Math.max(0, agedEntry.seasonYear - input.draftYear);
     } else {
       draftAge = 19 + rng.nextInt(0, 3);
     }
@@ -311,12 +283,8 @@ export function buildHistoricalDraftClass(
       tendencies: player.tendencies,
       summaryRatings: {
         overallRating: trueOverall,
-        offenseRating: Math.round(
-          clamp(player.summaryRatings.offenseRating + summaryShift, 0, 100),
-        ),
-        defenseRating: Math.round(
-          clamp(player.summaryRatings.defenseRating + summaryShift, 0, 100),
-        ),
+        offenseRating: Math.round(clamp(player.summaryRatings.offenseRating + summaryShift, 0, 100)),
+        defenseRating: Math.round(clamp(player.summaryRatings.defenseRating + summaryShift, 0, 100)),
       },
       stamina: player.stamina,
       durability: player.durability,
@@ -357,19 +325,9 @@ export function buildHistoricalDraftClass(
   for (let index = realCount; index < classSize; index += 1) {
     const profileSeed = universeProspectProfileSeed(input.runSeed, input.draftYear, String(index));
     let attemptState = cloneBuildState(buildState);
-    let candidate = createUniverseProspect({
-      draftYear: input.draftYear,
-      index,
-      classSeed,
-      profileSeed,
-      buildState: attemptState,
-    });
+    let candidate = createUniverseProspect({ draftYear: input.draftYear, index, classSeed, profileSeed, buildState: attemptState });
     let guard = 0;
-    while (
-      (usedNames.has(candidate.displayName) ||
-        buildState.usedNameKeys.has(normalizeNameKey(candidate.displayName))) &&
-      guard < 32
-    ) {
+    while ((usedNames.has(candidate.displayName) || buildState.usedNameKeys.has(normalizeNameKey(candidate.displayName))) && guard < 32) {
       guard += 1;
       attemptState = cloneBuildState(buildState);
       candidate = createUniverseProspect({
@@ -398,19 +356,10 @@ export function buildHistoricalDraftClass(
     buildState.usedNicknames.clear();
     for (const key of attemptState.usedNicknames) buildState.usedNicknames.add(key);
     usedNames.add(candidate.displayName);
-    prospects.push({
-      ...candidate,
-      prospectId: `hs-${String(input.draftYear)}-p${String(index + 1).padStart(3, '0')}`,
-    });
+    prospects.push({ ...candidate, prospectId: `hs-${String(input.draftYear)}-p${String(index + 1).padStart(3, '0')}` });
   }
 
-  return {
-    draftYear: input.draftYear,
-    classSeed,
-    prospects,
-    realCount,
-    syntheticCount: prospects.length - realCount,
-  };
+  return { draftYear: input.draftYear, classSeed, prospects, realCount, syntheticCount: prospects.length - realCount };
 }
 /** A catalog player's real draft year (late-debut overrides applied). */
 export function historicalDraftYearOf(player: UniverseHistoricalPlayer): number | null {

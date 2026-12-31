@@ -1,4 +1,14 @@
-import type { CapRushFinalsMvp, CapRushPlayoffGamePlan, CapRushPlayoffGameSummary, CapRushPlayoffParticipant, HavocBattleResult, HavocParticipantLine, HavocTeamInput, Position, Seed } from '@hoop-rush/data-contracts';
+import type {
+  CapRushFinalsMvp,
+  CapRushPlayoffGamePlan,
+  CapRushPlayoffGameSummary,
+  CapRushPlayoffParticipant,
+  HavocBattleResult,
+  HavocParticipantLine,
+  HavocTeamInput,
+  Position,
+  Seed,
+} from '@hoop-rush/data-contracts';
 import { CAP_RUSH_FINALS_MVP_VERSION, NBA_PLAYOFF_ROUNDS, capRushPlayoffGameSeed, playerIdSchema } from '@hoop-rush/data-contracts';
 import { gameScore } from '../../challenge/league-value.ts';
 import { nextPlayoffGamePlan, type PlayoffSeriesLike } from '../../league/playoffs.ts';
@@ -112,10 +122,7 @@ function ownerSlotMapsOf(team: HavocTeamInput): {
   return { slotByInstance, starterBySlot };
 }
 
-function participantGroupOf(
-  line: HavocParticipantLine,
-  maps: ReturnType<typeof ownerSlotMapsOf>,
-): Position | null {
+function participantGroupOf(line: HavocParticipantLine, maps: ReturnType<typeof ownerSlotMapsOf>): Position | null {
   const ownerId = line.ownerInstanceId ?? line.instanceId;
   return maps.slotByInstance.get(ownerId) ?? null;
 }
@@ -175,14 +182,8 @@ export function capRushPlayoffSummaryOf(input: {
     ...(plan.round === NBA_PLAYOFF_ROUNDS
       ? {
           finalsLines: [
-            ...finalsLinesOf({
-              team: input.homeTeam,
-              resultParticipants: result.home.participants,
-            }),
-            ...finalsLinesOf({
-              team: input.awayTeam,
-              resultParticipants: result.away.participants,
-            }),
+            ...finalsLinesOf({ team: input.homeTeam, resultParticipants: result.home.participants }),
+            ...finalsLinesOf({ team: input.awayTeam, resultParticipants: result.away.participants }),
           ],
         }
       : {}),

@@ -1,28 +1,13 @@
 <script lang="ts">
   import DraftProspectRow from '#lib/components/basketball/draft/DraftProspectRow.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import type {
-    HoopRushManifest,
-    PlayersIndexEntry,
-    ProjectionSlot,
-    SlotIndex,
-  } from '@hoop-rush/data-contracts';
+  import type { HoopRushManifest, PlayersIndexEntry, ProjectionSlot, SlotIndex } from '@hoop-rush/data-contracts';
   import type { DraftFitNeed, DraftFitTier, LineupRepositionPlan } from '@hoop-rush/engine';
   import { untrack } from 'svelte';
   import { lowercaseName } from '#lib/roster-browser.js';
   import { teamLabelFor } from '#lib/branding.js';
-  import {
-    FIT_NEED_META,
-    FIT_TIER_META,
-    DRAFT_POOL_PAGE_SIZE,
-    formatNetDelta,
-    poolRowKey,
-  } from '#lib/draft-fit.js';
-  import {
-    ratingBadges,
-    type DraftPresentation,
-    type RatingBadgeLabel,
-  } from '#lib/draft-presentation.js';
+  import { FIT_NEED_META, FIT_TIER_META, DRAFT_POOL_PAGE_SIZE, formatNetDelta, poolRowKey } from '#lib/draft-fit.js';
+  import { ratingBadges, type DraftPresentation, type RatingBadgeLabel } from '#lib/draft-presentation.js';
   import { SLOT_INDEXES, canFillSlot, planPlayerMove } from '#lib/draft-slots.js';
   import { formatPositions } from '#lib/player-positions.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -31,9 +16,7 @@
   type IndexRow = PlayersIndexEntry;
   const PAGE_SIZE = DRAFT_POOL_PAGE_SIZE;
   const SEARCH_DEBOUNCE_MS = 80;
-  const BADGE_TITLES: Record<RatingBadgeLabel, string> = {
-    O: 'Overall',
-  };
+  const BADGE_TITLES: Record<RatingBadgeLabel, string> = { O: 'Overall' };
   let {
     heading,
     rows,
@@ -114,13 +97,7 @@
     if (visible !== PAGE_SIZE) visibleCount = PAGE_SIZE;
   });
   type PoolCardState = 'lineup' | 'place' | 'displace' | 'blocked';
-  type PoolCardInfo = {
-    state: PoolCardState;
-    displace: {
-      incumbent: IndexRow;
-      plan: LineupRepositionPlan;
-    } | null;
-  };
+  type PoolCardInfo = { state: PoolCardState; displace: { incumbent: IndexRow; plan: LineupRepositionPlan } | null };
   function rowKey(player: IndexRow): string {
     return `${player.franchiseId}/${player.eraId}/${player.seasonKey}/${player.playerId}`;
   }
@@ -138,13 +115,10 @@
         displace = { incumbent, plan };
       }
     }
-    return displace !== null && allowDisplacement
-      ? { state: 'displace', displace }
-      : { state: 'blocked', displace: null };
+    return displace !== null && allowDisplacement ? { state: 'displace', displace } : { state: 'blocked', displace: null };
   }
   const poolCardInfo = $derived.by(
-    (): ReadonlyMap<string, PoolCardInfo> =>
-      new Map(visibleRows.map((player) => [rowKey(player), poolCardInfoFor(player)])),
+    (): ReadonlyMap<string, PoolCardInfo> => new Map(visibleRows.map((player) => [rowKey(player), poolCardInfoFor(player)])),
   );
   const showFit = $derived(presentation !== 'ball-knowledge' && fitByRow !== null);
   let lastVisibleKey = '';
@@ -160,15 +134,10 @@
 
 <div class="min-w-0 overflow-x-clip border-t-2 border-primary bg-card">
   <div class="flex min-w-0 items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
-    <h2
-      class="min-w-0 truncate font-display text-base font-extrabold tracking-tight uppercase sm:text-lg"
-      title={heading}
-    >
+    <h2 class="min-w-0 truncate font-display text-base font-extrabold tracking-tight uppercase sm:text-lg" title={heading}>
       {heading}
     </h2>
-    <span
-      class="max-w-[46%] shrink-0 truncate text-right text-[11px] text-muted-foreground sm:text-label"
-    >
+    <span class="max-w-[46%] shrink-0 truncate text-right text-[11px] text-muted-foreground sm:text-label">
       {countLabel}
     </span>
   </div>
@@ -192,10 +161,7 @@
       class="grid max-h-[55vh] min-w-0 gap-1 overflow-x-hidden overflow-y-auto p-1.5 sm:max-h-[560px] sm:grid-cols-2 sm:p-2 xl:grid-cols-3"
     >
       {#each visibleRows as player (rowKey(player))}
-        {@const card = poolCardInfo.get(rowKey(player)) ?? {
-          state: 'blocked',
-          displace: null,
-        }}
+        {@const card = poolCardInfo.get(rowKey(player)) ?? { state: 'blocked', displace: null }}
         {@const cardState = card.state}
         <li class="min-w-0">
           <DraftProspectRow
@@ -208,21 +174,14 @@
             }}
           >
             {#snippet leading()}
-              <PlayerPortrait
-                {player}
-                {manifest}
-                size="md"
-                fallbackInitials={player.firstName[0]! + player.lastName[0]!}
-              />
+              <PlayerPortrait {player} {manifest} size="md" fallbackInitials={player.firstName[0]! + player.lastName[0]!} />
             {/snippet}
             {#snippet meta()}
               <span class="block truncate">
                 {player.seasonKey} · {teamLabelFor(manifest, player.franchiseId, player.eraId)}
               </span>
               <span class="block truncate">
-                {eraLabel.get(player.eraId) ?? player.eraId} · {formatPositions(
-                  player.positionsPlayable,
-                )}
+                {eraLabel.get(player.eraId) ?? player.eraId} · {formatPositions(player.positionsPlayable)}
               </span>
               {#if cardState === 'displace' && card.displace}
                 {@const movedCount = Math.max(1, card.displace.plan.moves.length - 1)}
@@ -235,12 +194,8 @@
                 {#if fit}
                   {@const tier = FIT_TIER_META[fit.tier]}
                   {@const need = FIT_NEED_META[fit.need]}
-                  <span
-                    class="flex flex-wrap items-center gap-x-1 gap-y-0.5 whitespace-normal"
-                    data-fit-row={fit.tier}
-                  >
-                    <span class="h-2 w-2 shrink-0 rounded-full {tier.dot}" aria-hidden="true"
-                    ></span>
+                  <span class="flex flex-wrap items-center gap-x-1 gap-y-0.5 whitespace-normal" data-fit-row={fit.tier}>
+                    <span class="h-2 w-2 shrink-0 rounded-full {tier.dot}" aria-hidden="true"></span>
                     <span>{tier.label} · {need.label}</span>
                     {#if fit.recommendedSlot}
                       <span>· best {fit.recommendedSlot}</span>
@@ -258,10 +213,7 @@
             {#snippet trailing()}
               <span class="flex shrink-0 gap-1 text-[11px]">
                 {#each ratingBadges(player, presentation) as badge (badge.label)}
-                  <span
-                    class="rounded-full bg-surface-3 px-1.5 py-0.5 sm:px-2"
-                    aria-label={BADGE_TITLES[badge.label]}
-                  >
+                  <span class="rounded-full bg-surface-3 px-1.5 py-0.5 sm:px-2" aria-label={BADGE_TITLES[badge.label]}>
                     {`${badge.label} ${badge.value}`}
                   </span>
                 {/each}

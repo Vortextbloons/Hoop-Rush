@@ -1,5 +1,17 @@
 import type { UniverseCommand, UniverseState } from '@hoop-rush/data-contracts';
-import { advanceUniverseFreeAgencyDay, advanceUniverseOffseasonStep, autoCompleteUniverseOffseason, decideUniverseOption, executeUniverseSignAndTrade, meetUniverseFreeAgent, offerUniverseExtension, setUniverseOffseasonDelegation, startUniverseOffseason, submitUniverseFreeAgentBid, withdrawUniverseFreeAgentBid } from '../offseason-session.ts';
+import {
+  advanceUniverseFreeAgencyDay,
+  advanceUniverseOffseasonStep,
+  autoCompleteUniverseOffseason,
+  decideUniverseOption,
+  executeUniverseSignAndTrade,
+  meetUniverseFreeAgent,
+  offerUniverseExtension,
+  setUniverseOffseasonDelegation,
+  startUniverseOffseason,
+  submitUniverseFreeAgentBid,
+  withdrawUniverseFreeAgentBid,
+} from '../offseason-session.ts';
 import { advanceUniverseOffseason } from '../phases/offseason.ts';
 import { universeHasLiveOffseasonOffer, isUniverseIncomingOfferExpired } from '../trade-tools.ts';
 import { universeAutomationSettingsOf } from '../automation-settings.ts';
@@ -28,20 +40,12 @@ function hasNewLiveOffseasonOffer(next: UniverseState, beforeIds: ReadonlySet<st
 }
 
 /** Live offers only hold the offseason phase when the player keeps the pause on. */
-function holdForNewLiveOffseasonOffer(
-  next: UniverseState,
-  beforeIds: ReadonlySet<string>,
-): boolean {
-  return (
-    universeAutomationSettingsOf(next).pauseOnLiveOffer && hasNewLiveOffseasonOffer(next, beforeIds)
-  );
+function holdForNewLiveOffseasonOffer(next: UniverseState, beforeIds: ReadonlySet<string>): boolean {
+  return universeAutomationSettingsOf(next).pauseOnLiveOffer && hasNewLiveOffseasonOffer(next, beforeIds);
 }
 
 function completedOffseason(next: UniverseState) {
-  return next.offseason !== null &&
-    (next.offseason.completed || next.offseason.stage === 'completed')
-    ? next.offseason
-    : null;
+  return next.offseason !== null && (next.offseason.completed || next.offseason.stage === 'completed') ? next.offseason : null;
 }
 
 function offseasonCompleteOutcome(
@@ -71,14 +75,10 @@ export function handleAdvanceOffseason(
     const beforeOffseasonOffers = pendingOffseasonOfferIds(next);
     const alreadyCompleted = next.offseason?.completed === true;
     const hadLiveOffseasonOffer = universeHasLiveOffseasonOffer(next);
-    const hasActiveSession =
-      next.offseason !== null && !next.offseason.completed && next.offseason.stage !== 'completed';
+    const hasActiveSession = next.offseason !== null && !next.offseason.completed && next.offseason.stage !== 'completed';
     const result =
       alreadyCompleted && next.offseason !== null
-        ? ({
-            signingCount: next.offseason.signings.length,
-            optionDecisionCount: next.offseason.optionDecisions.length,
-          } as const)
+        ? ({ signingCount: next.offseason.signings.length, optionDecisionCount: next.offseason.optionDecisions.length } as const)
         : hasActiveSession
           ? autoCompleteUniverseOffseason(next)
           : advanceUniverseOffseason(next);
@@ -90,9 +90,7 @@ export function handleAdvanceOffseason(
         ? [LIVE_OFFSEASON_OFFER_NOTE]
         : [
             'Phase is now progression-and-retirements.',
-            ...(alreadyCompleted && hadLiveOffseasonOffer
-              ? ['Any unanswered offseason offers have lapsed with the window.']
-              : []),
+            ...(alreadyCompleted && hadLiveOffseasonOffer ? ['Any unanswered offseason offers have lapsed with the window.'] : []),
           ],
     );
   });
@@ -110,9 +108,7 @@ export function handleStartOffseason(
   const session = startUniverseOffseason(next);
   return ok(
     `Offseason opened: ${counted(session.pendingOptions.length, 'pending option')}, ${counted(session.freeAgents.length, 'free agent')}.`,
-    session.pendingOptions.length > 0
-      ? ['Resolve your pending team options before free agency opens.']
-      : [],
+    session.pendingOptions.length > 0 ? ['Resolve your pending team options before free agency opens.'] : [],
   );
 }
 
@@ -124,14 +120,9 @@ export function handleDecideOption(
   const { next, command } = ctx;
   return guard('option-decision-failed', 'Option decision failed.', () => {
     const decided = decideUniverseOption(next, command.playerId, command.exercise);
-    return ok(
-      `${decided.exercised ? 'Exercised' : 'Declined'} ${decided.playerName}'s team option.`,
-      [
-        decided.remainingOptions > 0
-          ? `${counted(decided.remainingOptions, 'option decision')} remaining.`
-          : 'All team options resolved.',
-      ],
-    );
+    return ok(`${decided.exercised ? 'Exercised' : 'Declined'} ${decided.playerName}'s team option.`, [
+      decided.remainingOptions > 0 ? `${counted(decided.remainingOptions, 'option decision')} remaining.` : 'All team options resolved.',
+    ]);
   });
 }
 
@@ -142,16 +133,10 @@ export function handleOfferExtension(
   if (blocked !== null) return blocked;
   const { next, command } = ctx;
   return guard('extension-failed', 'Extension failed.', () => {
-    const offered = offerUniverseExtension(
-      next,
-      command.playerId,
-      command.salaryDollars,
-      command.yearsRemaining,
-    );
-    return ok(
-      `${offered.playerName} ${offered.extension.accepted ? 'accepted' : 'refused'} the extension offer.`,
-      [offered.extension.reason],
-    );
+    const offered = offerUniverseExtension(next, command.playerId, command.salaryDollars, command.yearsRemaining);
+    return ok(`${offered.playerName} ${offered.extension.accepted ? 'accepted' : 'refused'} the extension offer.`, [
+      offered.extension.reason,
+    ]);
   });
 }
 
@@ -200,9 +185,7 @@ export function handleMeetFreeAgent(
   const { next, command } = ctx;
   return guard('agent-meeting-failed', 'Agent meeting failed.', () => {
     const meeting = meetUniverseFreeAgent(next, command.playerId);
-    return ok(`Met ${meeting.playerName}'s camp (meeting ${String(meeting.meetings)}).`, [
-      meeting.agentNote,
-    ]);
+    return ok(`Met ${meeting.playerName}'s camp (meeting ${String(meeting.meetings)}).`, [meeting.agentNote]);
   });
 }
 
@@ -217,16 +200,11 @@ export function handleAdvanceFreeAgencyDay(
     const completed = completedOffseason(next);
     if (completed !== null) return offseasonCompleteOutcome(next, beforeOffseasonOffers, completed);
     const result = advanceUniverseFreeAgencyDay(next);
-    const holdForNewOffer =
-      result.completed && holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
+    const holdForNewOffer = result.completed && holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
     if (result.completed && !holdForNewOffer) next.phase = 'progression-and-retirements';
     return ok(
       `Day ${String(result.day)}: ${counted(result.signingCount, 'signing')} in ${result.wave}${result.waveCompleted ? ' — wave closed' : ''}${result.completed ? '; offseason complete.' : '.'}`,
-      holdForNewOffer
-        ? [LIVE_OFFSEASON_OFFER_NOTE]
-        : result.completed
-          ? ['Phase is now progression-and-retirements.']
-          : [],
+      holdForNewOffer ? [LIVE_OFFSEASON_OFFER_NOTE] : result.completed ? ['Phase is now progression-and-retirements.'] : [],
     );
   });
 }
@@ -248,9 +226,7 @@ export function handleSignAndTrade(
       ...(command.role === undefined ? {} : { role: command.role }),
       ...(command.minutes === undefined ? {} : { minutes: command.minutes }),
     });
-    return ok(`Sign-and-trade complete: ${result.signing.displayName} joins your club.`, [
-      result.signing.reason,
-    ]);
+    return ok(`Sign-and-trade complete: ${result.signing.displayName} joins your club.`, [result.signing.reason]);
   });
 }
 
@@ -265,18 +241,13 @@ export function handleAdvanceOffseasonStep(
     const completed = completedOffseason(next);
     if (completed !== null) return offseasonCompleteOutcome(next, beforeOffseasonOffers, completed);
     const result = advanceUniverseOffseasonStep(next);
-    const holdForNewOffer =
-      result.completed && holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
+    const holdForNewOffer = result.completed && holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
     if (result.completed && !holdForNewOffer) next.phase = 'progression-and-retirements';
     return ok(
       result.step === 'free-agency-opened'
         ? `Free agency opened${result.delegated ? ' (delegated)' : ''}.`
         : `${result.wave ?? 'Wave'} resolved: ${counted(result.signingCount ?? 0, 'signing')}${result.completed ? '; offseason complete.' : '.'}`,
-      holdForNewOffer
-        ? [LIVE_OFFSEASON_OFFER_NOTE]
-        : result.completed
-          ? ['Phase is now progression-and-retirements.']
-          : [],
+      holdForNewOffer ? [LIVE_OFFSEASON_OFFER_NOTE] : result.completed ? ['Phase is now progression-and-retirements.'] : [],
     );
   });
 }
@@ -290,10 +261,6 @@ export function handleSetDelegation(
   return guard('delegation-failed', 'Delegation update failed.', () => {
     const updated = setUniverseOffseasonDelegation(next, command.delegated);
     next.offseason = updated.offseason;
-    return ok(
-      command.delegated
-        ? 'Front-office delegation enabled for this offseason.'
-        : 'Front-office delegation disabled.',
-    );
+    return ok(command.delegated ? 'Front-office delegation enabled for this offseason.' : 'Front-office delegation disabled.');
   });
 }

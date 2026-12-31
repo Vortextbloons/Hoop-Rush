@@ -12,10 +12,7 @@ export interface CommandSpec {
   run: (args: CommandArgs) => CliReport | Promise<CliReport>;
 }
 
-export const COMMON_OPTIONS: Record<string, OptionKind> = {
-  format: 'string',
-  verbose: 'flag',
-};
+export const COMMON_OPTIONS: Record<string, OptionKind> = { format: 'string', verbose: 'flag' };
 
 export interface CommandArgs extends ParsedArgs {
   string(name: string): string | null;
@@ -38,31 +35,20 @@ export function makeCommandArgs(parsed: ParsedArgs): CommandArgs {
 }
 
 export function usageError(message: string): CliReport {
-  return makeReport(
-    'usage',
-    { message },
-    { failures: [message], exitCode: EXIT_USAGE_OR_DATA_ERROR },
-  );
+  return makeReport('usage', { message }, { failures: [message], exitCode: EXIT_USAGE_OR_DATA_ERROR });
 }
 
-export const s = (args: ParsedArgs, name: string): string | undefined =>
-  getOptionString(args, name) ?? undefined;
+export const s = (args: ParsedArgs, name: string): string | undefined => getOptionString(args, name) ?? undefined;
 
 export const n = (args: ParsedArgs, name: string): string | null => getOptionString(args, name);
 
-export function pick<const T extends string>(
-  args: ParsedArgs,
-  keys: readonly T[],
-): Record<T, string | null> {
+export function pick<const T extends string>(args: ParsedArgs, keys: readonly T[]): Record<T, string | null> {
   const out = {} as Record<T, string | null>;
   for (const key of keys) out[key] = n(args, key);
   return out;
 }
 
-export function pickU<const T extends string>(
-  args: ParsedArgs,
-  keys: readonly T[],
-): Record<T, string | undefined> {
+export function pickU<const T extends string>(args: ParsedArgs, keys: readonly T[]): Record<T, string | undefined> {
   const out = {} as Record<T, string | undefined>;
   for (const key of keys) out[key] = s(args, key);
   return out;

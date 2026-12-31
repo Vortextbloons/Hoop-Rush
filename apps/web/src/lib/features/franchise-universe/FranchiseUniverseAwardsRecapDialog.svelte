@@ -6,12 +6,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import FranchiseUniverseAwardTeams from './FranchiseUniverseAwardTeams.svelte';
-  import {
-    compactStatLine,
-    teamLookupOf,
-    type AwardsNightSlide,
-    type UniverseAwardsView,
-  } from './universe-awards.js';
+  import { compactStatLine, teamLookupOf, type AwardsNightSlide, type UniverseAwardsView } from './universe-awards.js';
   import { teamColorsOf, userTeamOf } from './universe-presentation.js';
   import { teamMetaFromMap } from './universe-presentation-teams.js';
 
@@ -53,30 +48,16 @@
   const userTeam = $derived(userTeamOf(run));
   const userColors = $derived(teamColorsOf(run.userTeamId));
 
-  const winnerSlides = $derived(
-    slides.filter((slide): slide is WinnerSlide => slide.kind === 'winner'),
-  );
-  const allStarsSlide = $derived(
-    slides.find((slide): slide is AllStarsSlide => slide.kind === 'all-stars') ?? null,
-  );
-  const honorSlide = $derived(
-    slides.find((slide): slide is HonorTeamsSlide => slide.kind === 'honor-teams') ?? null,
-  );
+  const winnerSlides = $derived(slides.filter((slide): slide is WinnerSlide => slide.kind === 'winner'));
+  const allStarsSlide = $derived(slides.find((slide): slide is AllStarsSlide => slide.kind === 'all-stars') ?? null);
+  const honorSlide = $derived(slides.find((slide): slide is HonorTeamsSlide => slide.kind === 'honor-teams') ?? null);
 
   const allStarCount = $derived(
-    allStarsSlide === null
-      ? 0
-      : allStarsSlide.conferences.reduce(
-          (sum, group) => sum + group.starters.length + group.reserves.length,
-          0,
-        ),
+    allStarsSlide === null ? 0 : allStarsSlide.conferences.reduce((sum, group) => sum + group.starters.length + group.reserves.length, 0),
   );
-  const allLeagueCount = $derived(
-    honorSlide === null ? 0 : honorSlide.teams.reduce((sum, team) => sum + team.players.length, 0),
-  );
+  const allLeagueCount = $derived(honorSlide === null ? 0 : honorSlide.teams.reduce((sum, team) => sum + team.players.length, 0));
   const hasHonorTeams = $derived(
-    (allStarsSlide !== null && allStarsSlide.conferences.length > 0) ||
-      (honorSlide !== null && honorSlide.teams.length > 0),
+    (allStarsSlide !== null && allStarsSlide.conferences.length > 0) || (honorSlide !== null && honorSlide.teams.length > 0),
   );
   const hasAnyHonors = $derived(winnerSlides.length > 0 || allStarCount > 0 || allLeagueCount > 0);
 
@@ -122,20 +103,14 @@
       }
     }
 
-    return {
-      rows: [...byPlayer.values()] as readonly UserHonorRow[],
-      awardCount,
-      teamSpotCount,
-    };
+    return { rows: [...byPlayer.values()] as readonly UserHonorRow[], awardCount, teamSpotCount };
   });
 
   const totalUserHonors = $derived(userHardware.awardCount + userHardware.teamSpotCount);
   const hasUserHardware = $derived(totalUserHonors > 0);
   const userWonTitle = $derived(championTeamId !== null && championTeamId === run.userTeamId);
 
-  const championMeta = $derived(
-    championTeamId === null ? null : teamMetaFromMap(teamById, championTeamId),
-  );
+  const championMeta = $derived(championTeamId === null ? null : teamMetaFromMap(teamById, championTeamId));
 </script>
 
 <DialogShell
@@ -156,9 +131,7 @@
         Awards Night recap{isReplay ? ' · Replay' : ''}
       </p>
       <Dialog.Title>
-        <span class="hs-ar-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
-          >{seasonKey} honors</span
-        >
+        <span class="hs-ar-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">{seasonKey} honors</span>
       </Dialog.Title>
       <Dialog.Description class="sr-only">
         {seasonKey} award winners, All-Star rosters, and All-League selections.
@@ -182,9 +155,7 @@
         {/if}
       </span>
       <div class="hs-ar-hero-copy">
-        <span
-          class="hs-ar-hero-kicker inline-flex items-center font-mono hs-type-label font-bold uppercase"
-        >
+        <span class="hs-ar-hero-kicker inline-flex items-center font-mono hs-type-label font-bold uppercase">
           {#if userWonTitle}
             Champions &amp; hardware
           {:else if hasUserHardware}
@@ -195,9 +166,7 @@
         </span>
         <strong class="hs-ar-hero-title font-display font-extrabold uppercase truncate">
           {#if hasUserHardware}
-            {userTeam.displayName} took home {totalUserHonors} honor{totalUserHonors === 1
-              ? ''
-              : 's'}
+            {userTeam.displayName} took home {totalUserHonors} honor{totalUserHonors === 1 ? '' : 's'}
           {:else}
             {seasonKey} honors locked in
           {/if}
@@ -212,9 +181,7 @@
         </span>
       </div>
       {#if hasUserHardware}
-        <span
-          class="hs-ar-hero-tag inline-flex flex-none items-center hs-type-label font-extrabold uppercase"
-          >{userTeam.abbreviation}</span
+        <span class="hs-ar-hero-tag inline-flex flex-none items-center hs-type-label font-extrabold uppercase">{userTeam.abbreviation}</span
         >
       {/if}
     </div>
@@ -234,10 +201,7 @@
               <strong>{row.displayName}</strong>
               <span class="hs-ar-user-labels">
                 {#each row.labels as label (label)}
-                  <span
-                    class="hs-ar-chip inline-flex items-center font-mono hs-type-micro font-bold uppercase"
-                    >{label}</span
-                  >
+                  <span class="hs-ar-chip inline-flex items-center font-mono hs-type-micro font-bold uppercase">{label}</span>
                 {/each}
               </span>
             </li>
@@ -265,9 +229,7 @@
                 <TeamLogo team={meta.identity} {seasonKey} size="xs" />
               </span>
               <span class="hs-ar-winner-copy">
-                <span
-                  class="hs-ar-winner-award inline-flex items-center gap-1 font-mono hs-type-micro font-bold uppercase truncate"
-                >
+                <span class="hs-ar-winner-award inline-flex items-center gap-1 font-mono hs-type-micro font-bold uppercase truncate">
                   {#if slide.isFinalsMvp}
                     <Trophy size={11} aria-hidden="true" />
                   {:else}
@@ -284,10 +246,7 @@
                 </span>
               </span>
               {#if slide.isUserTeam}
-                <span
-                  class="hs-ar-winner-tag inline-flex flex-none items-center hs-type-micro font-extrabold uppercase"
-                  >Your team</span
-                >
+                <span class="hs-ar-winner-tag inline-flex flex-none items-center hs-type-micro font-extrabold uppercase">Your team</span>
               {/if}
             </li>
           {/each}
@@ -407,11 +366,7 @@
     border: 1px solid color-mix(in oklab, var(--hs-gold) 58%, var(--hs-line));
     border-radius: var(--hs-radius);
     background:
-      radial-gradient(
-        80% 130% at 100% 0%,
-        color-mix(in oklab, var(--hero-primary, #e6b34b) 38%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(80% 130% at 100% 0%, color-mix(in oklab, var(--hero-primary, #e6b34b) 38%, transparent) 0%, transparent 68%),
       linear-gradient(150deg, #211b11 0%, #101218 62%, #0b0d12 100%);
   }
 

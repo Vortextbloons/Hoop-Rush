@@ -12,10 +12,7 @@ import { workerEnvelopeShape } from './command-envelope.ts';
 
 export const CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION = 6;
 
-const capRushWorkerLockRequest = {
-  locked: capRushLockedInputsSchema.optional(),
-  runId: idSchema.optional(),
-};
+const capRushWorkerLockRequest = { locked: capRushLockedInputsSchema.optional(), runId: idSchema.optional() };
 
 export const capRushWorkerSimulateRequestSchema = z.object({
   ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-simulate'),
@@ -42,25 +39,17 @@ export const capRushWorkerCancelRequestSchema = z.object({
 });
 
 export const capRushWorkerRequestSchema = z
-  .discriminatedUnion('type', [
-    capRushWorkerSimulateRequestSchema,
-    capRushWorkerPlayoffsRequestSchema,
-    capRushWorkerCancelRequestSchema,
-  ])
+  .discriminatedUnion('type', [capRushWorkerSimulateRequestSchema, capRushWorkerPlayoffsRequestSchema, capRushWorkerCancelRequestSchema])
   .refine(
     (request) =>
       request.type === 'cap-rush-cancel' ||
-      (request.locked === undefined
-        ? request.runId !== undefined
-        : request.runId === undefined || request.runId === request.locked.runId),
+      (request.locked === undefined ? request.runId !== undefined : request.runId === undefined || request.runId === request.locked.runId),
     'provide locked inputs or the matching run id',
   )
   .refine(
     (request) =>
       request.type !== 'cap-rush-simulate' ||
-      (request.partition === undefined
-        ? request.partitionCount === undefined
-        : request.partition < (request.partitionCount ?? 2)),
+      (request.partition === undefined ? request.partitionCount === undefined : request.partition < (request.partitionCount ?? 2)),
     'provide a valid league partition index and count',
   );
 export type CapRushWorkerRequest = z.infer<typeof capRushWorkerRequestSchema>;
@@ -76,13 +65,7 @@ export const capRushWorkerGameMessageSchema = z.object({
   audit: havocGameAuditSchema,
   result: havocGameResultSchema,
   leagueGames: z.array(capRushLeagueGameSchema).max(15).optional(),
-  playback: z
-    .object({
-      input: havocGameInputSchema,
-      tape: havocGameTapeSchema,
-      facts: z.array(capRushApronFactSchema),
-    })
-    .optional(),
+  playback: z.object({ input: havocGameInputSchema, tape: havocGameTapeSchema, facts: z.array(capRushApronFactSchema) }).optional(),
 });
 export type CapRushWorkerGameMessage = z.infer<typeof capRushWorkerGameMessageSchema>;
 
@@ -96,13 +79,7 @@ export type CapRushWorkerLeagueGamesMessage = z.infer<typeof capRushWorkerLeague
 export const capRushWorkerPlayoffGameMessageSchema = z.object({
   ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-playoff-game'),
   game: capRushStoredPlayoffGameSchema,
-  playback: z
-    .object({
-      input: havocBattleInputSchema,
-      tape: havocBattleTapeSchema,
-      facts: z.array(capRushApronFactSchema),
-    })
-    .optional(),
+  playback: z.object({ input: havocBattleInputSchema, tape: havocBattleTapeSchema, facts: z.array(capRushApronFactSchema) }).optional(),
 });
 export type CapRushWorkerPlayoffGameMessage = z.infer<typeof capRushWorkerPlayoffGameMessageSchema>;
 
@@ -126,17 +103,9 @@ export const capRushWorkerPlayoffsCompleteMessageSchema = z.object({
   gamesDelivered: z.number().int().nonnegative(),
   cancelled: z.boolean(),
 });
-export type CapRushWorkerPlayoffsCompleteMessage = z.infer<
-  typeof capRushWorkerPlayoffsCompleteMessageSchema
->;
+export type CapRushWorkerPlayoffsCompleteMessage = z.infer<typeof capRushWorkerPlayoffsCompleteMessageSchema>;
 
-export const capRushWorkerErrorCodeSchema = z.enum([
-  'audit-failure',
-  'stale-job',
-  'cancelled',
-  'lock-missing',
-  'internal',
-]);
+export const capRushWorkerErrorCodeSchema = z.enum(['audit-failure', 'stale-job', 'cancelled', 'lock-missing', 'internal']);
 export const capRushWorkerErrorMessageSchema = z.object({
   ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-error'),
   code: capRushWorkerErrorCodeSchema,

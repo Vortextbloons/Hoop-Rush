@@ -30,10 +30,7 @@ function playableOf(player: UniversePlayer): readonly Position[] {
  * not your personal fit, so an occasional marginal offer slips through or
  * gets filtered.
  */
-export function evaluateIncomingOfferNeed(
-  state: UniverseState,
-  offer: UniverseIncomingTradeOffer,
-): IncomingOfferNeedVerdict {
+export function evaluateIncomingOfferNeed(state: UniverseState, offer: UniverseIncomingTradeOffer): IncomingOfferNeedVerdict {
   const userSideIndex = offer.proposal.sides.findIndex((side) => side.teamId === state.userTeamId);
   const userSide = offer.proposal.sides[userSideIndex];
   if (userSideIndex < 0 || userSide === undefined) {
@@ -45,10 +42,7 @@ export function evaluateIncomingOfferNeed(
     .map((playerId) => state.players.find((player) => player.playerId === playerId))
     .filter((player): player is UniversePlayer => player !== undefined);
   if (incomingPlayers.length === 0) {
-    return {
-      keep: false,
-      reason: 'Staff declined: pick-only offer does not fill a roster need.',
-    };
+    return { keep: false, reason: 'Staff declined: pick-only offer does not fill a roster need.' };
   }
   const remaining = state.players
     .filter((player) => player.teamId === state.userTeamId)
@@ -57,20 +51,14 @@ export function evaluateIncomingOfferNeed(
   let bestPlayer: UniversePlayer | null = null;
   let bestNeed = 0;
   for (const player of incomingPlayers) {
-    const need = rosterNeedFor(
-      { overall: overallOf(player), positions: playableOf(player) },
-      remaining,
-    );
+    const need = rosterNeedFor({ overall: overallOf(player), positions: playableOf(player) }, remaining);
     if (need > bestNeed) {
       bestNeed = need;
       bestPlayer = player;
     }
   }
   if (bestPlayer === null || bestNeed < UNIVERSE_NEED_FILL_THRESHOLD) {
-    return {
-      keep: false,
-      reason: 'Staff declined: offer does not upgrade a position of need.',
-    };
+    return { keep: false, reason: 'Staff declined: offer does not upgrade a position of need.' };
   }
   const evaluation = universeUserTradeEvaluation(state, offer.proposal);
   if (evaluation === null) {
@@ -78,15 +66,9 @@ export function evaluateIncomingOfferNeed(
   }
   const ratio = evaluation.outgoingValue > 0 ? evaluation.netGain / evaluation.outgoingValue : 1;
   if (ratio < UNIVERSE_NEED_VALUE_FLOOR_RATIO) {
-    return {
-      keep: false,
-      reason: `Staff declined: ${bestPlayer.displayName} fills a need but the value is short.`,
-    };
+    return { keep: false, reason: `Staff declined: ${bestPlayer.displayName} fills a need but the value is short.` };
   }
-  return {
-    keep: true,
-    reason: `${bestPlayer.displayName} fills a roster need at workable value.`,
-  };
+  return { keep: true, reason: `${bestPlayer.displayName} fills a roster need at workable value.` };
 }
 
 /**
@@ -94,10 +76,7 @@ export function evaluateIncomingOfferNeed(
  * (and inside each simulated slot) so staff-filtered offers never interrupt
  * the player and every auto-decline stays in the inbox audit log.
  */
-export function autoDeclineIncomingOffers(state: UniverseState): {
-  readonly count: number;
-  readonly declinedIds: readonly string[];
-} {
+export function autoDeclineIncomingOffers(state: UniverseState): { readonly count: number; readonly declinedIds: readonly string[] } {
   const settings = universeAutomationSettingsOf(state);
   if (settings.incomingOffers === 'review') return { count: 0, declinedIds: [] };
   const pending = universePendingIncomingOffers(state);
@@ -112,8 +91,7 @@ export function autoDeclineIncomingOffers(state: UniverseState): {
       note = verdict.reason;
     }
     offer.status = 'declined';
-    offer.resolvedSlot =
-      state.phase === 'regular-season' ? state.season.completedRegularSlots : null;
+    offer.resolvedSlot = state.phase === 'regular-season' ? state.season.completedRegularSlots : null;
     offer.resolvedBy = 'staff';
     offer.resolutionNote = note.slice(0, 240);
     declinedIds.push(offer.offerId);

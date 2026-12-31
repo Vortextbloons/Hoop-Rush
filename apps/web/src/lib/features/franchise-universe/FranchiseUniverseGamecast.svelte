@@ -3,10 +3,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import GamecastLiveLayout from '#lib/gamecast/GamecastLiveLayout.svelte';
-  import GamecastLivePanels, {
-    type GamecastLivePanelRow,
-    type GamecastLivePanelSide,
-  } from '#lib/gamecast/GamecastLivePanels.svelte';
+  import GamecastLivePanels, { type GamecastLivePanelRow, type GamecastLivePanelSide } from '#lib/gamecast/GamecastLivePanels.svelte';
   import GamecastPlaybackControls from '#lib/gamecast/GamecastPlaybackControls.svelte';
   import GamecastScoreboardHeader from '#lib/gamecast/GamecastScoreboardHeader.svelte';
   import { gamecastPeriodLabel } from '#lib/gamecast/gamecast-broadcast-view.js';
@@ -99,9 +96,7 @@
 
   const userTeamName = $derived(game.result[userSide].displayName);
   const opponentTeamName = $derived(game.result[homeIsUser ? 'away' : 'home'].displayName);
-  const opponentColor = $derived(
-    teamColorsOf(game.result[homeIsUser ? 'away' : 'home'].teamId).primary,
-  );
+  const opponentColor = $derived(teamColorsOf(game.result[homeIsUser ? 'away' : 'home'].teamId).primary);
   const timeline = $derived(buildUniverseGamecastTimeline(game, userSide));
   const momentState = $derived(timeline.stateAt(cursor, finished));
   const tickerAccent = $derived.by(() => {
@@ -136,15 +131,8 @@
     readonly playerId: string;
   }
 
-  function rowDetail(
-    line: LeagueLiveLine,
-    team: UniverseGamePlayback['result']['home'],
-    onCourtIds: readonly string[],
-  ): string {
-    return (
-      (onCourtIds.includes(line.playerId) ? leagueUnitNameFor(team, onCourtIds) : null) ??
-      (line.startedGame ? 'Starter' : 'Bench')
-    );
+  function rowDetail(line: LeagueLiveLine, team: UniverseGamePlayback['result']['home'], onCourtIds: readonly string[]): string {
+    return (onCourtIds.includes(line.playerId) ? leagueUnitNameFor(team, onCourtIds) : null) ?? (line.startedGame ? 'Starter' : 'Bench');
   }
 
   const sides = $derived.by((): GamecastLivePanelSide<UniversePanelRow>[] => {
@@ -181,11 +169,7 @@
     side === 'home' ? homeTeam : side === 'away' ? awayTeam : null;
 
   const teamNameForSide = (side: 'home' | 'away' | undefined): string =>
-    side === 'home'
-      ? game.result.home.displayName
-      : side === 'away'
-        ? game.result.away.displayName
-        : '';
+    side === 'home' ? game.result.home.displayName : side === 'away' ? game.result.away.displayName : '';
 
   function step(direction: -1 | 1): void {
     playback.pause();
@@ -207,12 +191,7 @@
       <GamecastScoreboardHeader
         teams={[
           { key: 'local', label: 'You', score: userScore, side: userSide },
-          {
-            key: 'opponent',
-            label: 'Opponent',
-            score: opponentScore,
-            side: userSide === 'home' ? 'away' : 'home',
-          },
+          { key: 'opponent', label: 'Opponent', score: opponentScore, side: userSide === 'home' ? 'away' : 'home' },
         ]}
         {leader}
         complete={finished}
@@ -260,12 +239,8 @@
               </div>
             {/if}
             <div class="hs-gc-final-copy">
-              <span
-                class="hs-gc-final-kicker m-0 text-[var(--hs-muted)] font-mono font-bold uppercase"
-                >Final</span
-              >
-              <strong
-                class="hs-gc-final-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
+              <span class="hs-gc-final-kicker m-0 text-[var(--hs-muted)] font-mono font-bold uppercase">Final</span>
+              <strong class="hs-gc-final-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
                 >{final.outcome === 'win' ? 'Win' : 'Loss'}</strong
               >
               {#if final.notes.length > 0}
@@ -276,8 +251,7 @@
                 </span>
               {/if}
             </div>
-            <strong
-              class="hs-gc-final-score text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums whitespace-nowrap"
+            <strong class="hs-gc-final-score text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums whitespace-nowrap"
               >{final.score}</strong
             >
           </section>
@@ -295,29 +269,21 @@
           {#if momentState.moment !== null}
             {#key momentState.moment.id}
               <div class="hs-gc-ticker-row">
-                <span class="hs-gc-ticker-kicker font-mono font-bold uppercase"
-                  >{momentState.moment.kicker}</span
-                >
-                <strong
-                  class="m-0 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none uppercase"
+                <span class="hs-gc-ticker-kicker font-mono font-bold uppercase">{momentState.moment.kicker}</span>
+                <strong class="m-0 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none uppercase"
                   >{momentState.moment.title}</strong
                 >
-                <span class="hs-gc-ticker-detail text-[var(--hs-muted)] hs-type-micro"
-                  >{momentState.moment.detail}</span
-                >
+                <span class="hs-gc-ticker-detail text-[var(--hs-muted)] hs-type-micro">{momentState.moment.detail}</span>
               </div>
             {/key}
           {:else}
             <div class="hs-gc-ticker-row">
               <span class="hs-gc-ticker-kicker font-mono font-bold uppercase">{tickerKicker}</span>
-              <strong
-                class="m-0 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none uppercase"
+              <strong class="m-0 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none uppercase"
                 >{tickerTitle}</strong
               >
               {#if tickerDetail !== null}
-                <span class="hs-gc-ticker-detail text-[var(--hs-muted)] hs-type-micro"
-                  >{tickerDetail}</span
-                >
+                <span class="hs-gc-ticker-detail text-[var(--hs-muted)] hs-type-micro">{tickerDetail}</span>
               {/if}
             </div>
           {/if}
@@ -362,13 +328,7 @@
         <GamecastLivePanels {sides}>
           {#snippet avatar(row)}
             <span class="hs-gc-avatar">
-              <PlayerPortrait
-                playerId={row.playerId}
-                displayName={row.displayName}
-                variant="circle"
-                frame="thumb"
-                eager
-              />
+              <PlayerPortrait playerId={row.playerId} displayName={row.displayName} variant="circle" frame="thumb" eager />
             </span>
           {/snippet}
         </GamecastLivePanels>
@@ -378,9 +338,7 @@
 
   {#if !finished}
     <div class="flex flex-wrap items-center gap-2">
-      <Button size="sm" tone="secondary" disabled={cursor === 0} onclick={() => step(-1)}>
-        Previous possession
-      </Button>
+      <Button size="sm" tone="secondary" disabled={cursor === 0} onclick={() => step(-1)}>Previous possession</Button>
       <Button size="sm" tone="secondary" onclick={() => step(1)}>Next possession</Button>
       <Button class="ml-auto" tone="secondary" onclick={onclose}>Skip and continue</Button>
     </div>
@@ -449,23 +407,14 @@
   }
   .hs-gc-ticker[data-emphasis='true'] {
     border-color: color-mix(in oklab, var(--hs-select) 55%, var(--hs-line));
-    background: linear-gradient(
-      135deg,
-      color-mix(in oklab, var(--hs-select) 12%, #141923),
-      #0a0d13
-    );
+    background: linear-gradient(135deg, color-mix(in oklab, var(--hs-select) 12%, #141923), #0a0d13);
     box-shadow: 0 0 0 1px color-mix(in oklab, var(--hs-select) 25%, transparent);
   }
   .hs-gc-ticker[data-emphasis='true']::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      115deg,
-      transparent 30%,
-      rgb(255 255 255 / 0.1) 48%,
-      transparent 66%
-    );
+    background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.1) 48%, transparent 66%);
     animation: hs-gc-sweep 1.6s ease-out both;
   }
   .hs-gc-ticker[data-emphasis='true'] .hs-gc-ticker-row {
@@ -495,11 +444,7 @@
     border: 1px solid color-mix(in oklab, var(--hs-good) 38%, var(--hs-line));
     border-radius: var(--hs-radius);
     background:
-      radial-gradient(
-        60% 90% at 88% 30%,
-        color-mix(in oklab, var(--hs-rim) 26%, transparent),
-        transparent 65%
-      ),
+      radial-gradient(60% 90% at 88% 30%, color-mix(in oklab, var(--hs-rim) 26%, transparent), transparent 65%),
       linear-gradient(145deg, #171d28, #0a0d13);
   }
   .hs-gc-final[data-outcome='loss'] {

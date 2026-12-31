@@ -1,4 +1,11 @@
-import type { CapRushPlayoffApplied, CapRushPlayoffObserved, CapRushPlayoffStatLine, PlayoffPerformance, SimulationAnchors, SimulationTendencies } from '@hoop-rush/data-contracts';
+import type {
+  CapRushPlayoffApplied,
+  CapRushPlayoffObserved,
+  CapRushPlayoffStatLine,
+  PlayoffPerformance,
+  SimulationAnchors,
+  SimulationTendencies,
+} from '@hoop-rush/data-contracts';
 import { CAP_RUSH_PLAYOFF_CAPS, CAP_RUSH_PLAYOFF_SAMPLE_MINUTES } from '@hoop-rush/data-contracts';
 
 export const PLAYOFF_EFFECT_FORMULA = {
@@ -44,10 +51,7 @@ function per36(total: number, minutes: number): number | null {
   return (total * 36) / minutes;
 }
 
-export function playoffStatLine(
-  profile: PlayoffPerformance,
-  side: 'regular' | 'playoffs',
-): CapRushPlayoffStatLine {
+export function playoffStatLine(profile: PlayoffPerformance, side: 'regular' | 'playoffs'): CapRushPlayoffStatLine {
   const source = side === 'regular' ? profile.regularSeason : profile.playoffs;
   return {
     gamesPlayed: Math.max(1, source.gamesPlayed),
@@ -85,9 +89,7 @@ export function playoffAppliedOf(input: {
   const observed = input.observed;
   const shooting = clamp(f.tsPctSlope * scale(observed.tsPct), c.fieldGoalPct);
   const rawAttempts = clamp(
-    input.fieldGoalAttemptsPer36 === undefined
-      ? f.pointsPer36Slope * scale(observed.pointsPer36)
-      : scale(input.fieldGoalAttemptsPer36),
+    input.fieldGoalAttemptsPer36 === undefined ? f.pointsPer36Slope * scale(observed.pointsPer36) : scale(input.fieldGoalAttemptsPer36),
     c.fieldGoalAttemptsPerGame,
   );
   const attempts =
@@ -100,21 +102,13 @@ export function playoffAppliedOf(input: {
     fieldGoalPct: owned.has('two-point-accuracy') ? 0 : shooting,
     threePointPct: owned.has('three-point-accuracy') ? 0 : shooting,
     fieldGoalAttemptsPerGame: owned.has('offensive-allocation') ? 0 : attempts,
-    passRate: owned.has('assist-anchor')
-      ? 0
-      : clamp(f.assistsPer36PassRateSlope * plays, c.passRate),
-    assistsPerGame: owned.has('assist-anchor')
-      ? 0
-      : clamp(f.assistsPer36AnchorSlope * plays, c.assistsPerGame),
-    offensiveReboundsPerGame: owned.has('rebound-weights')
-      ? 0
-      : clamp(rebounds * f.offensiveReboundShare, c.offensiveReboundsPerGame),
+    passRate: owned.has('assist-anchor') ? 0 : clamp(f.assistsPer36PassRateSlope * plays, c.passRate),
+    assistsPerGame: owned.has('assist-anchor') ? 0 : clamp(f.assistsPer36AnchorSlope * plays, c.assistsPerGame),
+    offensiveReboundsPerGame: owned.has('rebound-weights') ? 0 : clamp(rebounds * f.offensiveReboundShare, c.offensiveReboundsPerGame),
     defensiveReboundsPerGame: owned.has('rebound-weights')
       ? 0
       : clamp(rebounds * (1 - f.offensiveReboundShare), c.defensiveReboundsPerGame),
-    turnoverRate: owned.has('turnover-blend')
-      ? 0
-      : clamp(f.turnoversPer36Slope * scale(observed.turnoversPer36), c.turnoverRate),
+    turnoverRate: owned.has('turnover-blend') ? 0 : clamp(f.turnoversPer36Slope * scale(observed.turnoversPer36), c.turnoverRate),
   };
 }
 
@@ -143,91 +137,45 @@ export function playoffEffectOf(input: {
         : differences.pointsPer36 === null
           ? null
           : differences.pointsPer36 * weights.pointsPer36,
-      assistsPer36:
-        differences.assistsPer36 === null ? null : differences.assistsPer36 * weights.assistsPer36,
-      reboundsPer36:
-        differences.reboundsPer36 === null
-          ? null
-          : differences.reboundsPer36 * weights.reboundsPer36,
-      turnoversPer36:
-        differences.turnoversPer36 === null
-          ? null
-          : differences.turnoversPer36 * weights.turnoversPer36,
+      assistsPer36: differences.assistsPer36 === null ? null : differences.assistsPer36 * weights.assistsPer36,
+      reboundsPer36: differences.reboundsPer36 === null ? null : differences.reboundsPer36 * weights.reboundsPer36,
+      turnoversPer36: differences.turnoversPer36 === null ? null : differences.turnoversPer36 * weights.turnoversPer36,
     },
     weight: modern ? PLAYOFF_EFFECT_STRENGTH : 1,
-    ...(modern
-      ? { fieldGoalAttemptsPer36: volume ? volume.differencePer36 * volume.weight : null }
-      : {}),
+    ...(modern ? { fieldGoalAttemptsPer36: volume ? volume.differencePer36 * volume.weight : null } : {}),
     authoritativeChannels: input.authoritativeChannels,
     observedFieldGoalAttemptsPerGame: input.observedFieldGoalAttemptsPerGame,
   });
   if (!modern) return applied;
   const owned = new Set(input.authoritativeChannels);
-  const shooting = (
-    channel: 'twoPoint' | 'threePoint' | 'freeThrow',
-    cap: number,
-    ownership: string,
-  ) => {
+  const shooting = (channel: 'twoPoint' | 'threePoint' | 'freeThrow', cap: number, ownership: string) => {
     const evidence = adjustment.shooting?.[channel];
-    return !evidence || owned.has(ownership)
-      ? 0
-      : clamp(evidence.difference * evidence.weight * PLAYOFF_EFFECT_STRENGTH, cap);
+    return !evidence || owned.has(ownership) ? 0 : clamp(evidence.difference * evidence.weight * PLAYOFF_EFFECT_STRENGTH, cap);
   };
   return {
     ...applied,
     twoPointPct: shooting('twoPoint', CAP_RUSH_PLAYOFF_CAPS.twoPointPct, 'two-point-accuracy'),
-    threePointPct: shooting(
-      'threePoint',
-      CAP_RUSH_PLAYOFF_CAPS.threePointPct,
-      'three-point-accuracy',
-    ),
+    threePointPct: shooting('threePoint', CAP_RUSH_PLAYOFF_CAPS.threePointPct, 'three-point-accuracy'),
     freeThrowPct: shooting('freeThrow', CAP_RUSH_PLAYOFF_CAPS.freeThrowPct, 'free-throw-accuracy'),
   };
 }
 
-export function adjustedAnchors(
-  anchors: SimulationAnchors,
-  applied: CapRushPlayoffApplied,
-): SimulationAnchors {
+export function adjustedAnchors(anchors: SimulationAnchors, applied: CapRushPlayoffApplied): SimulationAnchors {
   const capped = applied.fieldGoalPct;
   const cappedThree = applied.threePointPct;
   const threeRate = anchors.threePointAttemptRate ?? 0;
-  const modernFieldGoalShift =
-    (applied.twoPointPct ?? 0) * (1 - threeRate) + cappedThree * threeRate;
-  const offensiveRebounds = Math.max(
-    0,
-    anchors.offensiveReboundsPerGame + applied.offensiveReboundsPerGame,
-  );
-  const defensiveRebounds = Math.max(
-    0,
-    anchors.defensiveReboundsPerGame + applied.defensiveReboundsPerGame,
-  );
-  const reboundDelta =
-    offensiveRebounds -
-    anchors.offensiveReboundsPerGame +
-    (defensiveRebounds - anchors.defensiveReboundsPerGame);
+  const modernFieldGoalShift = (applied.twoPointPct ?? 0) * (1 - threeRate) + cappedThree * threeRate;
+  const offensiveRebounds = Math.max(0, anchors.offensiveReboundsPerGame + applied.offensiveReboundsPerGame);
+  const defensiveRebounds = Math.max(0, anchors.defensiveReboundsPerGame + applied.defensiveReboundsPerGame);
+  const reboundDelta = offensiveRebounds - anchors.offensiveReboundsPerGame + (defensiveRebounds - anchors.defensiveReboundsPerGame);
   return {
     ...anchors,
-    fieldGoalPct: shift(
-      anchors.fieldGoalPct,
-      applied.twoPointPct === undefined ? capped : modernFieldGoalShift,
-      0.2,
-      0.85,
-    ),
-    ...(applied.freeThrowPct === undefined
-      ? {}
-      : { freeThrowPct: shift(anchors.freeThrowPct, applied.freeThrowPct, 0, 1) }),
-    ...(anchors.threePointPct === null
-      ? {}
-      : { threePointPct: shift(anchors.threePointPct, cappedThree, 0, 1) }),
+    fieldGoalPct: shift(anchors.fieldGoalPct, applied.twoPointPct === undefined ? capped : modernFieldGoalShift, 0.2, 0.85),
+    ...(applied.freeThrowPct === undefined ? {} : { freeThrowPct: shift(anchors.freeThrowPct, applied.freeThrowPct, 0, 1) }),
+    ...(anchors.threePointPct === null ? {} : { threePointPct: shift(anchors.threePointPct, cappedThree, 0, 1) }),
     ...(anchors.fieldGoalAttemptsPerGame === undefined
       ? {}
-      : {
-          fieldGoalAttemptsPerGame: Math.max(
-            0,
-            anchors.fieldGoalAttemptsPerGame + applied.fieldGoalAttemptsPerGame,
-          ),
-        }),
+      : { fieldGoalAttemptsPerGame: Math.max(0, anchors.fieldGoalAttemptsPerGame + applied.fieldGoalAttemptsPerGame) }),
     assistsPerGame: Math.max(0, anchors.assistsPerGame + applied.assistsPerGame),
     reboundsPerGame: Math.max(0, anchors.reboundsPerGame + reboundDelta),
     offensiveReboundsPerGame: offensiveRebounds,
@@ -235,10 +183,7 @@ export function adjustedAnchors(
   };
 }
 
-export function adjustedTendencies(
-  tendencies: SimulationTendencies,
-  applied: CapRushPlayoffApplied,
-): SimulationTendencies {
+export function adjustedTendencies(tendencies: SimulationTendencies, applied: CapRushPlayoffApplied): SimulationTendencies {
   return {
     ...tendencies,
     passRate: shift(tendencies.passRate, applied.passRate, 0, 100),

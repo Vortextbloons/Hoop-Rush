@@ -52,22 +52,19 @@ export const REWRITE_SYSTEMS: readonly RewriteSystemDefinition[] = [
     id: 'inside-out',
     name: 'Inside-Out',
     tagline: 'Feed the post, play off the kick-out',
-    description:
-      'Runs sets through interior anchors and crashes the glass; identity fits frontcourt-first rosters.',
+    description: 'Runs sets through interior anchors and crashes the glass; identity fits frontcourt-first rosters.',
   },
   {
     id: 'triangle',
     name: 'Triangle',
     tagline: 'Read, react, and pass out of congestion',
-    description:
-      'Motion-heavy sets built on spacing reads and cutting; rewards patience and playbook mastery.',
+    description: 'Motion-heavy sets built on spacing reads and cutting; rewards patience and playbook mastery.',
   },
   {
     id: 'defense-first',
     name: 'Defense-First',
     tagline: 'Win the possession battle first',
-    description:
-      'Help defense, rim protection, and pressure set the tone; offense leans on second chances.',
+    description: 'Help defense, rim protection, and pressure set the tone; offense leans on second chances.',
   },
   {
     id: 'read-and-react',
@@ -79,24 +76,17 @@ export const REWRITE_SYSTEMS: readonly RewriteSystemDefinition[] = [
     id: 'pace-and-space',
     name: 'Pace-and-Space',
     tagline: 'Push pace and flood the perimeter',
-    description:
-      'Fast, three-point-heavy offense built around shooting gravity and early-clock pulls.',
+    description: 'Fast, three-point-heavy offense built around shooting gravity and early-clock pulls.',
   },
   {
     id: 'modern-development',
     name: 'Modern Development',
     tagline: 'Develop the young core while you compete',
-    description:
-      'Balanced modern scheme with a standing development focus for a chosen young player.',
+    description: 'Balanced modern scheme with a standing development focus for a chosen young player.',
   },
 ];
 
-export const rewriteEmphasisSchema = z.enum([
-  'balanced',
-  'deny-top-shooter',
-  'pack-paint',
-  'pressure-ballhandler',
-]);
+export const rewriteEmphasisSchema = z.enum(['balanced', 'deny-top-shooter', 'pack-paint', 'pressure-ballhandler']);
 export type RewriteEmphasis = z.infer<typeof rewriteEmphasisSchema>;
 
 export const rewriteFocusSchema = z.enum(['shooting', 'conditioning', 'film', 'recovery']);
@@ -108,10 +98,7 @@ export type RewriteTier = z.infer<typeof rewriteTierSchema>;
 export const rewriteFidelityGradeSchema = z.enum(['fell-short', 'matched', 'rewrote']);
 export type RewriteFidelityGrade = z.infer<typeof rewriteFidelityGradeSchema>;
 
-export const rewritePlayerSchema = seasonDraftCandidateSchema.extend({
-  age: z.number().int().min(18).max(45),
-  isRookie: z.boolean(),
-});
+export const rewritePlayerSchema = seasonDraftCandidateSchema.extend({ age: z.number().int().min(18).max(45), isRookie: z.boolean() });
 export type RewritePlayer = z.infer<typeof rewritePlayerSchema>;
 
 export const rewriteTeamColorsSchema = z.object({
@@ -211,13 +198,7 @@ export const rewriteGameplanSchema = z.object({
 });
 export type RewriteGameplan = z.infer<typeof rewriteGameplanSchema>;
 
-export const REWRITE_DEFAULT_GAMEPLAN: RewriteGameplan = {
-  pace: 2,
-  helpDefense: 2,
-  crashBoards: 2,
-  runSets: 2,
-  defensiveAggression: 2,
-};
+export const REWRITE_DEFAULT_GAMEPLAN: RewriteGameplan = { pace: 2, helpDefense: 2, crashBoards: 2, runSets: 2, defensiveAggression: 2 };
 
 export const rewriteCoachingSchema = z.object({
   systemId: rewriteSystemIdSchema,
@@ -294,10 +275,7 @@ export const rewriteGameResultSchema = z
     homePoints: nonnegativeInt,
     awayPoints: nonnegativeInt,
     overtimePeriods: nonnegativeInt,
-    largestDeficit: z.object({
-      home: nonnegativeInt,
-      away: nonnegativeInt,
-    }),
+    largestDeficit: z.object({ home: nonnegativeInt, away: nonnegativeInt }),
     home: rewriteTeamGameBoxSchema,
     away: rewriteTeamGameBoxSchema,
   })
@@ -371,12 +349,7 @@ export const rewriteRunStateSchema = z
     games: z.array(rewriteGameResultSchema),
     health: z.record(idString, rewriteTeamHealthSchema),
     playoffs: rewritePlayoffStateSchema,
-    emphasisOverride: z
-      .object({
-        gameId: z.string().min(1).max(80),
-        emphasis: rewriteEmphasisSchema,
-      })
-      .nullable(),
+    emphasisOverride: z.object({ gameId: z.string().min(1).max(80), emphasis: rewriteEmphasisSchema }).nullable(),
   })
   .superRefine((state, context) => {
     const gameIds = new Set<string>();
@@ -392,11 +365,7 @@ export const rewriteRunStateSchema = z
       }
       for (const [playerId, playerHealth] of Object.entries(teamHealth.players)) {
         if (playerHealth.playerId !== playerId) {
-          addIssue(
-            context,
-            ['health', teamId, 'players', playerId, 'playerId'],
-            'player health id must match its key',
-          );
+          addIssue(context, ['health', teamId, 'players', playerId, 'playerId'], 'player health id must match its key');
         }
       }
     }

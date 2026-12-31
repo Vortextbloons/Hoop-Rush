@@ -42,9 +42,7 @@ export function injurySeverityLabel(severity: UniverseInjurySeverity): string {
   }
 }
 
-export function injurySeverityTone(
-  severity: UniverseInjurySeverity | null | undefined,
-): 'neutral' | 'accent' | 'negative' {
+export function injurySeverityTone(severity: UniverseInjurySeverity | null | undefined): 'neutral' | 'accent' | 'negative' {
   if (severity === 'long-term' || severity === 'season-ending') return 'negative';
   if (severity === 'day-to-day' || severity === 'short-term') return 'accent';
   return 'neutral';
@@ -98,9 +96,7 @@ export function healthStatusLabel(status: HealthStatus): string {
   }
 }
 
-export function healthStatusTone(
-  status: HealthStatus,
-): 'positive' | 'accent' | 'negative' | 'neutral' {
+export function healthStatusTone(status: HealthStatus): 'positive' | 'accent' | 'negative' | 'neutral' {
   switch (status) {
     case 'out':
       return 'negative';

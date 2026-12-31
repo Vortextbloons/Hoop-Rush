@@ -1,5 +1,31 @@
-import { franchiseIdSchema, universeCommandResultSchema, universeCommandSchema, universePhaseSchema, hotSeatScenarioIdSchema, universeStatusSchema, idSchema, universeRunVariantSchema, universeSetupSchema, seasonKeySchema, seedSchema, type UniverseCommand, type HotSeatScenarioId, type UniverseState, type UniverseSetup, type Seed } from '@hoop-rush/data-contracts';
-import { UniverseServiceError, type UniverseCommandDraft, type UniverseDispatchOutcome, type HotSeatScenarioRecord, type UniverseSnapshot, type UniverseDraftPlayer, type UniverseSaveSummary, type UniverseStartingSeason } from './contract.ts';
+import {
+  franchiseIdSchema,
+  universeCommandResultSchema,
+  universeCommandSchema,
+  universePhaseSchema,
+  hotSeatScenarioIdSchema,
+  universeStatusSchema,
+  idSchema,
+  universeRunVariantSchema,
+  universeSetupSchema,
+  seasonKeySchema,
+  seedSchema,
+  type UniverseCommand,
+  type HotSeatScenarioId,
+  type UniverseState,
+  type UniverseSetup,
+  type Seed,
+} from '@hoop-rush/data-contracts';
+import {
+  UniverseServiceError,
+  type UniverseCommandDraft,
+  type UniverseDispatchOutcome,
+  type HotSeatScenarioRecord,
+  type UniverseSnapshot,
+  type UniverseDraftPlayer,
+  type UniverseSaveSummary,
+  type UniverseStartingSeason,
+} from './contract.ts';
 import type { UniverseClockPort, UniverseIdPort, UniverseRepositoryPort, UniverseRngPort, UniverseWorkerPort } from './ports.ts';
 import { errorMessage } from '../runtime/index.ts';
 
@@ -50,8 +76,7 @@ function isSaveConflict(error: unknown): boolean {
 function storageError(error: unknown, fallback: string): UniverseServiceError {
   if (error instanceof UniverseServiceError) return error;
   const kind = saveLoadKind(error);
-  if (kind === 'unsupported')
-    return new UniverseServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
+  if (kind === 'unsupported') return new UniverseServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
   if (kind === 'corrupt') return new UniverseServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
   if (isSaveConflict(error)) {
     return new UniverseServiceError('active-exists', errorMessage(error, fallback));
@@ -68,8 +93,7 @@ function workerError(error: unknown, fallback: string): UniverseServiceError {
 function slotStorageError(error: unknown, fallback: string): UniverseServiceError {
   if (error instanceof UniverseServiceError) return error;
   const kind = saveLoadKind(error);
-  if (kind === 'unsupported')
-    return new UniverseServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
+  if (kind === 'unsupported') return new UniverseServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
   if (kind === 'corrupt') return new UniverseServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
   return new UniverseServiceError('storage', errorMessage(error, fallback));
 }
@@ -78,10 +102,7 @@ function slotStorageError(error: unknown, fallback: string): UniverseServiceErro
 function slotName(name: string): string {
   const trimmed = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : '';
   if (trimmed.length === 0 || trimmed.length > 64) {
-    throw new UniverseServiceError(
-      'invalid-command',
-      'give this save a name between 1 and 64 characters',
-    );
+    throw new UniverseServiceError('invalid-command', 'give this save a name between 1 and 64 characters');
   }
   return trimmed;
 }
@@ -103,16 +124,9 @@ function variantOf(state: UniverseState): string {
   return typeof top === 'string' && top.length > 0 ? top : 'hot-seat';
 }
 
-function assertCreatedUniverseState(
-  state: UniverseState,
-  setup: UniverseSetup,
-  runId: string,
-): void {
+function assertCreatedUniverseState(state: UniverseState, setup: UniverseSetup, runId: string): void {
   const mismatch = (): UniverseServiceError =>
-    new UniverseServiceError(
-      'worker',
-      'hot seat worker returned a state that does not match the requested MyNBA setup',
-    );
+    new UniverseServiceError('worker', 'hot seat worker returned a state that does not match the requested MyNBA setup');
   if (
     state.runId !== runId ||
     variantOf(state) !== setup.kind ||
@@ -124,11 +138,7 @@ function assertCreatedUniverseState(
   }
   switch (setup.kind) {
     case 'franchise':
-      if (
-        state.seasonKey !== setup.seasonKey ||
-        state.userTeamId !== setup.userTeamId ||
-        state.header.scenarioId !== undefined
-      ) {
+      if (state.seasonKey !== setup.seasonKey || state.userTeamId !== setup.userTeamId || state.header.scenarioId !== undefined) {
         throw mismatch();
       }
       break;
@@ -247,10 +257,7 @@ export class UniverseSession {
       try {
         requested = universeSetupSchema.parse(setup);
       } catch (error) {
-        throw new UniverseServiceError(
-          'invalid-command',
-          errorMessage(error, 'invalid MyNBA setup'),
-        );
+        throw new UniverseServiceError('invalid-command', errorMessage(error, 'invalid MyNBA setup'));
       }
       const label = slotName(name);
       const runId = this.newRunId();
@@ -325,21 +332,10 @@ export class UniverseSession {
       }
       const phase = universePhaseSchema.safeParse(record.phase);
       const status = universeStatusSchema.safeParse(record.status);
-      const wins =
-        typeof record.wins === 'number' && Number.isInteger(record.wins) && record.wins >= 0
-          ? record.wins
-          : undefined;
-      const losses =
-        typeof record.losses === 'number' && Number.isInteger(record.losses) && record.losses >= 0
-          ? record.losses
-          : undefined;
+      const wins = typeof record.wins === 'number' && Number.isInteger(record.wins) && record.wins >= 0 ? record.wins : undefined;
+      const losses = typeof record.losses === 'number' && Number.isInteger(record.losses) && record.losses >= 0 ? record.losses : undefined;
       const seed =
-        typeof record.seed === 'number' &&
-        Number.isInteger(record.seed) &&
-        record.seed >= 1 &&
-        record.seed <= 30
-          ? record.seed
-          : undefined;
+        typeof record.seed === 'number' && Number.isInteger(record.seed) && record.seed >= 1 && record.seed <= 30 ? record.seed : undefined;
       const seasonIndex =
         typeof record.seasonIndex === 'number' &&
         Number.isInteger(record.seasonIndex) &&
@@ -353,9 +349,7 @@ export class UniverseSession {
         updatedAtIso: record.updatedAtIso,
         seasonKey: seasonKey.data,
         userTeamId: userTeamId.data,
-        ...(typeof record.scenarioId === 'string' && record.scenarioId.length > 0
-          ? { scenarioId: record.scenarioId }
-          : {}),
+        ...(typeof record.scenarioId === 'string' && record.scenarioId.length > 0 ? { scenarioId: record.scenarioId } : {}),
         kind: kind.data,
         isActive: record.isActive,
         ...(phase.success ? { phase: phase.data } : {}),
@@ -448,11 +442,7 @@ export class UniverseSession {
       const summaries = await this.listSlots();
       const sourceSummary = summaries.find((slot) => slot.runId === requestedId);
       const baseName = sourceSummary?.name ?? 'MyNBA Save';
-      const branchName = slotName(
-        baseName.length > 55
-          ? `${baseName.slice(0, 55).trimEnd()} — branch`
-          : `${baseName} — branch`,
-      );
+      const branchName = slotName(baseName.length > 55 ? `${baseName.slice(0, 55).trimEnd()} — branch` : `${baseName} — branch`);
       const branchRunId = slotRunId(this.ids.newRunId());
       try {
         await this.repository.branchSlot(requestedId, branchRunId, branchName, this.clock.nowIso());
@@ -506,21 +496,14 @@ export class UniverseSession {
           expectedRevision: current.revision,
         });
       } catch (error) {
-        throw new UniverseServiceError(
-          'invalid-command',
-          errorMessage(error, 'invalid hot seat command'),
-        );
+        throw new UniverseServiceError('invalid-command', errorMessage(error, 'invalid hot seat command'));
       }
       const nowIso = this.nowIso();
       const timingExtra = { seasonKey: current.seasonKey, commandType: command.type };
       let outcome: unknown;
       const workerStart = this.startTiming();
       try {
-        outcome = await this.worker.dispatchCommand({
-          state: current,
-          command,
-          nowIso,
-        });
+        outcome = await this.worker.dispatchCommand({ state: current, command, nowIso });
       } catch (error) {
         throw workerError(error, 'hot seat worker failed to run the command');
       }
@@ -542,22 +525,12 @@ export class UniverseSession {
         throw workerError(error, 'hot seat worker returned an invalid outcome');
       }
       this.recordTiming('session-dispatch-result-parse', resultParseStart, timingExtra);
-      if (
-        result.commandId !== command.commandId ||
-        result.runId !== current.runId ||
-        result.revisionBefore !== current.revision
-      ) {
-        throw new UniverseServiceError(
-          'worker',
-          'hot seat worker outcome does not match the dispatched command',
-        );
+      if (result.commandId !== command.commandId || result.runId !== current.runId || result.revisionBefore !== current.revision) {
+        throw new UniverseServiceError('worker', 'hot seat worker outcome does not match the dispatched command');
       }
       if (result.status === 'rejected') {
         if (result.revisionAfter !== result.revisionBefore) {
-          throw new UniverseServiceError(
-            'worker',
-            'hot seat worker rejected the command but advanced the revision',
-          );
+          throw new UniverseServiceError('worker', 'hot seat worker rejected the command but advanced the revision');
         }
         // Rejections change nothing durable: no save, no snapshot adoption.
         this.recordTiming('session-dispatch-total', dispatchStart, timingExtra);
@@ -569,10 +542,7 @@ export class UniverseSession {
         nextState.runId !== current.runId ||
         nextState.updatedAtIso !== nowIso
       ) {
-        throw new UniverseServiceError(
-          'worker',
-          'hot seat worker accepted the command but returned a mismatched state',
-        );
+        throw new UniverseServiceError('worker', 'hot seat worker accepted the command but returned a mismatched state');
       }
       const saveStart = this.startTiming();
       try {
@@ -623,10 +593,7 @@ export class UniverseSession {
   private nowIso(): string {
     const nowIso = this.clock.nowIso();
     if (typeof nowIso !== 'string' || nowIso.length === 0 || nowIso.length > 64) {
-      throw new UniverseServiceError(
-        'configuration',
-        'hot seat clock port must return a non-empty ISO timestamp',
-      );
+      throw new UniverseServiceError('configuration', 'hot seat clock port must return a non-empty ISO timestamp');
     }
     return nowIso;
   }
@@ -635,10 +602,7 @@ export class UniverseSession {
     try {
       return idSchema.parse(this.ids.newRunId());
     } catch (error) {
-      throw new UniverseServiceError(
-        'configuration',
-        `hot seat id port returned an invalid run id: ${errorMessage(error, 'invalid id')}`,
-      );
+      throw new UniverseServiceError('configuration', `hot seat id port returned an invalid run id: ${errorMessage(error, 'invalid id')}`);
     }
   }
 
@@ -647,10 +611,7 @@ export class UniverseSession {
     for (let index = 0; index < 4; index += 1) {
       const value = this.rng.next();
       if (!Number.isFinite(value) || value < 0 || value >= 1) {
-        throw new UniverseServiceError(
-          'configuration',
-          'hot seat rng port must return finite floats in [0, 1)',
-        );
+        throw new UniverseServiceError('configuration', 'hot seat rng port must return finite floats in [0, 1)');
       }
       seed += Math.floor(value * 0x1_0000_0000)
         .toString(16)
@@ -659,10 +620,7 @@ export class UniverseSession {
     try {
       return seedSchema.parse(seed);
     } catch (error) {
-      throw new UniverseServiceError(
-        'configuration',
-        `hot seat rng port produced an invalid seed: ${errorMessage(error, 'invalid seed')}`,
-      );
+      throw new UniverseServiceError('configuration', `hot seat rng port produced an invalid seed: ${errorMessage(error, 'invalid seed')}`);
     }
   }
 }

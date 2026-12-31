@@ -38,21 +38,14 @@ interface SoloResultSource {
 }
 
 interface SoloAuditSource extends SoloResultSource {
-  readonly simulation: {
-    readonly result: Parameters<typeof battleToSoloResultValidated>[0];
-    readonly audit: HavocGameAudit;
-  };
+  readonly simulation: { readonly result: Parameters<typeof battleToSoloResultValidated>[0]; readonly audit: HavocGameAudit };
 }
 
 function soloResultOf({ input, simulation, soloInputDigest }: SoloResultSource): HavocGameResult {
   return battleToSoloResultValidated(simulation.result, input.humanSide, soloInputDigest);
 }
 
-function soloSimulationOf({
-  input,
-  simulation,
-  soloInputDigest,
-}: ReturnType<typeof simulateSoloBattle>): {
+function soloSimulationOf({ input, simulation, soloInputDigest }: ReturnType<typeof simulateSoloBattle>): {
   result: HavocGameResult;
   tape: HavocGameTape;
 } {
@@ -62,28 +55,16 @@ function soloSimulationOf({
   };
 }
 
-function auditedFindings(
-  battle: SoloAuditSource,
-  result: HavocGameResult,
-): HavocGameAudit['findings'] {
+function auditedFindings(battle: SoloAuditSource, result: HavocGameResult): HavocGameAudit['findings'] {
   const battleAudit = battle.simulation.audit;
-  return [
-    ...auditHavocSoloIdentity(battle.input, result, { inputDigest: battle.soloInputDigest }),
-    ...battleAudit.findings,
-  ];
+  return [...auditHavocSoloIdentity(battle.input, result, { inputDigest: battle.soloInputDigest }), ...battleAudit.findings];
 }
 
-export function simulateHavocGame(
-  rawInput: HavocGameInput,
-  context: EngineContext,
-): { result: HavocGameResult; tape: HavocGameTape } {
+export function simulateHavocGame(rawInput: HavocGameInput, context: EngineContext): { result: HavocGameResult; tape: HavocGameTape } {
   return soloSimulationOf(simulateSoloBattle(rawInput, context));
 }
 
-export function simulateHavocSummaryGame(
-  rawInput: HavocGameInput,
-  context: EngineContext,
-): { result: HavocGameResult } {
+export function simulateHavocSummaryGame(rawInput: HavocGameInput, context: EngineContext): { result: HavocGameResult } {
   return { result: soloResultOf(simulateSoloBattleSummary(rawInput, context)) };
 }
 

@@ -9,8 +9,7 @@ import { teamMapOf } from './universe-presentation-teams.ts';
  * No Math.random, no stored state: the same save always shows the same rumors.
  */
 
-export type WireRumorTag =
-  'Rumor' | 'Trade talk' | 'Draft buzz' | 'Medical' | 'Front office' | 'League deal';
+export type WireRumorTag = 'Rumor' | 'Trade talk' | 'Draft buzz' | 'Medical' | 'Front office' | 'League deal';
 
 export interface WireRumor {
   readonly id: string;
@@ -29,15 +28,7 @@ interface RumorDraft {
   readonly teamName: string | null;
 }
 
-const RUMOR_AGE_LABELS = [
-  '12m ago',
-  '34m ago',
-  '1h ago',
-  '2h ago',
-  '4h ago',
-  'Today',
-  'Yesterday',
-] as const;
+const RUMOR_AGE_LABELS = ['12m ago', '34m ago', '1h ago', '2h ago', '4h ago', 'Today', 'Yesterday'] as const;
 
 function fnv1a(input: string): number {
   let hash = 0x811c9dc5;
@@ -72,21 +63,12 @@ function recordsByTeam(state: UniverseState): Map<string, { wins: number; losses
   return records;
 }
 
-function fallbackPlayer(
-  players: readonly UniversePlayer[],
-  state: UniverseState,
-  userTeam: FranchiseUniverseTeam,
-): UniversePlayer | null {
+function fallbackPlayer(players: readonly UniversePlayer[], state: UniverseState, userTeam: FranchiseUniverseTeam): UniversePlayer | null {
   const sorted = [...players].sort(
-    (left, right) =>
-      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-      left.playerId.localeCompare(right.playerId),
+    (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || left.playerId.localeCompare(right.playerId),
   );
   return (
-    pickOne(
-      sorted.filter((player) => player.teamId !== userTeam.teamId).slice(0, 6),
-      `${state.seasonKey}|fallback-star`,
-    ) ??
+    pickOne(sorted.filter((player) => player.teamId !== userTeam.teamId).slice(0, 6), `${state.seasonKey}|fallback-star`) ??
     sorted[0] ??
     null
   );
@@ -98,9 +80,7 @@ function fallbackTeam(
   seed: string,
   excludeTeamId: string | null = null,
 ): FranchiseUniverseTeam | null {
-  const candidates = teams.filter(
-    (team) => excludeTeamId === null || team.teamId !== excludeTeamId,
-  );
+  const candidates = teams.filter((team) => excludeTeamId === null || team.teamId !== excludeTeamId);
   return pickOne(candidates.length > 0 ? candidates : teams, `${state.seasonKey}|${seed}`);
 }
 
@@ -123,16 +103,11 @@ export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[]
   const safeLimit = Math.max(1, Math.min(10, Math.floor(limit)));
   const teams = [...state.teams].sort((left, right) => left.teamId.localeCompare(right.teamId));
   const teamById = teamMapOf(teams);
-  const userTeam =
-    teamById.get(state.userTeamId) ??
-    teams.find((team) => team.teamId === state.userTeamId) ??
-    teams[0];
+  const userTeam = teamById.get(state.userTeamId) ?? teams.find((team) => team.teamId === state.userTeamId) ?? teams[0];
   if (userTeam === undefined) return [];
 
   const players = [...state.players].sort(
-    (left, right) =>
-      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-      left.playerId.localeCompare(right.playerId),
+    (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || left.playerId.localeCompare(right.playerId),
   );
   const userStar = players.find((player) => player.teamId === userTeam.teamId) ?? null;
   const otherStars = players.filter((player) => player.teamId !== userTeam.teamId).slice(0, 6);
@@ -150,11 +125,7 @@ export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[]
     const rightGames = (rightRecord?.wins ?? 0) + (rightRecord?.losses ?? 0);
     const leftPct = leftGames === 0 ? 0 : (leftRecord?.wins ?? 0) / leftGames;
     const rightPct = rightGames === 0 ? 0 : (rightRecord?.wins ?? 0) / rightGames;
-    return (
-      rightPct - leftPct ||
-      (rightRecord?.wins ?? 0) - (leftRecord?.wins ?? 0) ||
-      left.teamId.localeCompare(right.teamId)
-    );
+    return rightPct - leftPct || (rightRecord?.wins ?? 0) - (leftRecord?.wins ?? 0) || left.teamId.localeCompare(right.teamId);
   });
   const bestRecordTeam = sortedByRecord[0] ?? null;
   const worstRecordTeam = sortedByRecord.at(-1) ?? null;
@@ -180,9 +151,7 @@ export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[]
       )[0] ?? null;
 
   const latestInjury =
-    [...state.injuryEvents].reverse().find((event) => event.seasonKey === state.seasonKey) ??
-    [...state.injuryEvents].at(-1) ??
-    null;
+    [...state.injuryEvents].reverse().find((event) => event.seasonKey === state.seasonKey) ?? [...state.injuryEvents].at(-1) ?? null;
 
   const drafts: RumorDraft[] = [];
   const push = (draft: RumorDraft | null): void => {
@@ -224,11 +193,7 @@ export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[]
     }
   }
 
-  if (
-    bestRecordTeam !== null &&
-    worstRecordTeam !== null &&
-    bestRecordTeam.teamId !== worstRecordTeam.teamId
-  ) {
+  if (bestRecordTeam !== null && worstRecordTeam !== null && bestRecordTeam.teamId !== worstRecordTeam.teamId) {
     const bestRecord = records.get(bestRecordTeam.teamId);
     const worstRecord = records.get(worstRecordTeam.teamId);
     if (bestRecord !== undefined && worstRecord !== undefined) {
@@ -242,10 +207,7 @@ export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[]
     }
   } else {
     const wildA = fallbackTeam(teams, state, 'wild-a') ?? userTeam;
-    const wildB =
-      fallbackTeam(teams, state, 'wild-b', wildA.teamId) ??
-      teams.find((team) => team.teamId !== wildA.teamId) ??
-      userTeam;
+    const wildB = fallbackTeam(teams, state, 'wild-b', wildA.teamId) ?? teams.find((team) => team.teamId !== wildA.teamId) ?? userTeam;
     push({
       key: `market-wild:${wildA.teamId}:${wildB.teamId}`,
       tag: 'Rumor',
@@ -267,8 +229,7 @@ export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[]
   }
 
   if (draftPick !== null) {
-    const owner =
-      teamById.get(draftPick.ownerTeamId) ?? teamById.get(draftPick.originalTeamId) ?? null;
+    const owner = teamById.get(draftPick.ownerTeamId) ?? teamById.get(draftPick.originalTeamId) ?? null;
     if (owner !== null) {
       const roundLabel = draftPick.round === 1 ? 'first-round' : 'second-round';
       push({
@@ -302,8 +263,7 @@ export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[]
     });
   } else if (state.phase === 'lottery-and-draft') {
     const firstOrderTeamId = state.draft?.order[0]?.teamId ?? null;
-    const draftTeam =
-      (firstOrderTeamId === null ? undefined : teamById.get(firstOrderTeamId)) ?? userTeam;
+    const draftTeam = (firstOrderTeamId === null ? undefined : teamById.get(firstOrderTeamId)) ?? userTeam;
     push({
       key: `phase:draft:${draftTeam.teamId}`,
       tag: 'Draft buzz',
@@ -323,9 +283,7 @@ export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[]
 
   const altTeam = fallbackTeam(teams, state, 'alt-team', userTeam.teamId) ?? userTeam;
   const altTeamB =
-    fallbackTeam(teams, state, 'alt-team-b', altTeam.teamId) ??
-    teams.find((team) => team.teamId !== altTeam.teamId) ??
-    userTeam;
+    fallbackTeam(teams, state, 'alt-team-b', altTeam.teamId) ?? teams.find((team) => team.teamId !== altTeam.teamId) ?? userTeam;
   const altStar = fallbackPlayer(state.players, state, userTeam);
   const altStarTeam = altStar === null ? null : (teamById.get(altStar.teamId) ?? null);
 

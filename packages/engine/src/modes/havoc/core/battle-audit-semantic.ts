@@ -1,9 +1,22 @@
 import type { HavocBattleInput, HavocBattleResult, HavocBattleTape, HavocScoringSource } from '@hoop-rush/data-contracts';
 import { HAVOC_PERSONAL_FOUL_LIMIT, havocScoringSourceSchema } from '@hoop-rush/data-contracts';
 import { BATTLE_LEDGER_EVENT } from './battle-ledger.ts';
-import { BATTLE_EVENT_PAYLOAD0, BATTLE_EVENT_PAYLOAD1, BATTLE_EVENT_PAYLOAD2, BATTLE_EVENT_PAYLOAD3, BATTLE_EVENT_PAYLOAD4, BATTLE_EVENT_PAYLOAD5 } from '../../../sim/wasm/possession-layout.gen.ts';
+import {
+  BATTLE_EVENT_PAYLOAD0,
+  BATTLE_EVENT_PAYLOAD1,
+  BATTLE_EVENT_PAYLOAD2,
+  BATTLE_EVENT_PAYLOAD3,
+  BATTLE_EVENT_PAYLOAD4,
+  BATTLE_EVENT_PAYLOAD5,
+} from '../../../sim/wasm/possession-layout.gen.ts';
 import { HAVOC_SCORING_SOURCE_MUTATION } from './battle-scoring.ts';
-import { TapeAuditReader, type AuditFoulState, type AuditHandle, type AuditParticipantRecord, type AuditSide } from './battle-audit-tape-reader.ts';
+import {
+  TapeAuditReader,
+  type AuditFoulState,
+  type AuditHandle,
+  type AuditParticipantRecord,
+  type AuditSide,
+} from './battle-audit-tape-reader.ts';
 
 const SCORING_SOURCES: ReadonlySet<string> = new Set(havocScoringSourceSchema.options);
 const NOT_BONUS = Symbol('not-bonus');
@@ -85,10 +98,7 @@ export function auditBattleSemanticStream(
       });
     }
     if (kind === BATTLE_LEDGER_EVENT.possessionStart) {
-      possessionOffense.set(
-        reader.eventNumber(record, BATTLE_EVENT_PAYLOAD0),
-        reader.eventSide(record, BATTLE_EVENT_PAYLOAD1),
-      );
+      possessionOffense.set(reader.eventNumber(record, BATTLE_EVENT_PAYLOAD0), reader.eventSide(record, BATTLE_EVENT_PAYLOAD1));
     }
   }
 
@@ -110,17 +120,12 @@ export function auditBattleSemanticStream(
     const actorHandle = reader.scoringActor(record);
     const actor = reader.participant(actorHandle);
     if (actor === undefined) {
-      fail(
-        'actor-eligibility',
-        `scoring entry actor ${reader.instanceId(actorHandle)} is not a participant`,
-      );
+      fail('actor-eligibility', `scoring entry actor ${reader.instanceId(actorHandle)} is not a participant`);
       continue;
     }
     const originalSequence = reader.scoringOriginalEventSequence(record);
     const bonusOrigin =
-      isBonus && originalSequence !== null
-        ? (shotAttempts.get(originalSequence) ?? freeThrowAttempts.get(originalSequence))
-        : undefined;
+      isBonus && originalSequence !== null ? (shotAttempts.get(originalSequence) ?? freeThrowAttempts.get(originalSequence)) : undefined;
     if (isBonus) {
       if (sideIndex === undefined || actor.sideIndex === sideIndex) {
         fail('actor-eligibility', 'bonus scoring actor is not opposing the scoring side');
@@ -135,10 +140,7 @@ export function auditBattleSemanticStream(
     }
     const beneficiary = reader.scoringBeneficiary(record);
     if (beneficiary !== null && reader.participant(beneficiary) === undefined) {
-      fail(
-        'actor-eligibility',
-        `scoring beneficiary ${reader.instanceId(beneficiary)} is not a participant`,
-      );
+      fail('actor-eligibility', `scoring beneficiary ${reader.instanceId(beneficiary)} is not a participant`);
     }
     const entryPoints = reader.scoringPoints(record);
     let points = reader.scoringNominal(record);
@@ -162,27 +164,18 @@ export function auditBattleSemanticStream(
     }
     points += dunkBonus;
     if (points !== entryPoints) {
-      fail(
-        'points-ledger',
-        `scoring entry ${String(sequence)} points ${String(entryPoints)} != resolved ${String(points)}`,
-      );
+      fail('points-ledger', `scoring entry ${String(sequence)} points ${String(entryPoints)} != resolved ${String(points)}`);
     }
     const ownerCount = reader.scoringOwnerCount(record);
     for (let index = 0; index < ownerCount; index += 1) {
       const ownerHandle = reader.scoringOwner(record, index);
       const owner = reader.participant(ownerHandle);
       if (owner === undefined) {
-        fail(
-          'scoring-entry',
-          `scoring owner ${reader.instanceId(ownerHandle)} is not a participant`,
-        );
+        fail('scoring-entry', `scoring owner ${reader.instanceId(ownerHandle)} is not a participant`);
         continue;
       }
       if (!ownsAnyScoringSource(owner, scoringSources)) {
-        fail(
-          'scoring-entry',
-          `owner ${owner.instanceId} does not own any scoring source on entry ${String(sequence)}`,
-        );
+        fail('scoring-entry', `owner ${owner.instanceId} does not own any scoring source on entry ${String(sequence)}`);
       }
       if (isBonus) {
         if (owner.sideIndex !== actor.sideIndex) {
@@ -212,10 +205,7 @@ export function auditBattleSemanticStream(
   for (const side of [0, 1] as const) {
     const team = side === 0 ? result.home : result.away;
     if (sidePoints[side] !== team.points) {
-      fail(
-        'points-ledger',
-        `${team.side} ledger points ${String(sidePoints[side])} != result ${String(team.points)}`,
-      );
+      fail('points-ledger', `${team.side} ledger points ${String(sidePoints[side])} != result ${String(team.points)}`);
     }
     for (let index = 0; index < team.periods.length; index += 1) {
       const ledgerPeriod = periodPoints[side][index] ?? 0;
@@ -231,10 +221,7 @@ export function auditBattleSemanticStream(
     const handle = reader.resultLineHandle(line);
     const points = handle === undefined ? 0 : (actorPoints.get(handle) ?? 0);
     if (points !== line.points) {
-      fail(
-        'points-ledger',
-        `${line.instanceId} ledger points ${String(points)} != line ${String(line.points)}`,
-      );
+      fail('points-ledger', `${line.instanceId} ledger points ${String(points)} != line ${String(line.points)}`);
     }
   }
 
@@ -244,17 +231,7 @@ export function auditBattleSemanticStream(
   const playerOf = (handle: AuditHandle): PlayerCounts => {
     let counts = playerCounts.get(handle);
     if (counts === undefined) {
-      counts = {
-        turnovers: 0,
-        cancelledTurnovers: 0,
-        assists: 0,
-        steals: 0,
-        blocks: 0,
-        fouls: 0,
-        rebounds: 0,
-        oreb: 0,
-        dreb: 0,
-      };
+      counts = { turnovers: 0, cancelledTurnovers: 0, assists: 0, steals: 0, blocks: 0, fouls: 0, rebounds: 0, oreb: 0, dreb: 0 };
       playerCounts.set(handle, counts);
     }
     return counts;
@@ -263,18 +240,7 @@ export function auditBattleSemanticStream(
   const teamOf = (side: AuditSide): TeamCounts => {
     let counts = teamCounts.get(side);
     if (counts === undefined) {
-      counts = {
-        fgm: 0,
-        fga: 0,
-        tpm: 0,
-        tpa: 0,
-        ftm: 0,
-        fta: 0,
-        assists: 0,
-        steals: 0,
-        blocks: 0,
-        fouls: 0,
-      };
+      counts = { fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, assists: 0, steals: 0, blocks: 0, fouls: 0 };
       teamCounts.set(side, counts);
     }
     return counts;
@@ -341,10 +307,7 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.freeThrowAttempt: {
-        const shooter = requireActive(
-          reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0),
-          'actor-eligibility',
-        );
+        const shooter = requireActive(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0), 'actor-eligibility');
         const sideToken = reader.eventSide(record, BATTLE_EVENT_PAYLOAD1);
         if (shooter !== null && shooter.sideIndex !== reader.sideIndexOf(sideToken)) {
           fail('actor-eligibility', 'free-throw shooter is on the wrong side');
@@ -426,10 +389,7 @@ export function auditBattleSemanticStream(
         const foulerHandle = reader.eventHandle(record, BATTLE_EVENT_PAYLOAD0);
         const fouler = reader.participant(foulerHandle);
         if (fouler === undefined) {
-          fail(
-            'actor-eligibility',
-            `foul fouler ${reader.instanceId(foulerHandle)} is not a participant`,
-          );
+          fail('actor-eligibility', `foul fouler ${reader.instanceId(foulerHandle)} is not a participant`);
           break;
         }
         requireActive(foulerHandle, 'actor-eligibility');
@@ -700,10 +660,7 @@ export function auditBattleSemanticStream(
         break;
       }
       case BATTLE_LEDGER_EVENT.charityCasino: {
-        const owner = requireActive(
-          reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1),
-          'actor-eligibility',
-        );
+        const owner = requireActive(reader.eventHandle(record, BATTLE_EVENT_PAYLOAD1), 'actor-eligibility');
         if (owner !== null && !owner.mutations.has('charity-casino')) {
           fail('charity-casino', 'charity casino event without the mutation');
         }
@@ -745,11 +702,7 @@ export function auditBattleSemanticStream(
           const penaltySequence = reader.coldBloodedScoringSequence(record);
           const hasPenaltyEntry = scoringSideBySequence.has(penaltySequence);
           const penaltySide = scoringSideBySequence.get(penaltySequence);
-          if (
-            !hasPenaltyEntry ||
-            penaltySide === NOT_BONUS ||
-            penaltySide === reader.eventSide(record, BATTLE_EVENT_PAYLOAD2)
-          ) {
+          if (!hasPenaltyEntry || penaltySide === NOT_BONUS || penaltySide === reader.eventSide(record, BATTLE_EVENT_PAYLOAD2)) {
             fail('cold-blooded', 'cold blooded penalty is not an opposing bonus');
           }
         }
@@ -804,31 +757,19 @@ export function auditBattleSemanticStream(
   for (const [sequence, foul] of foulOwners) {
     const gifts = doubleGiftCounts.get(sequence) ?? 0;
     if (foul.hasDoubleOwner && gifts !== 1) {
-      fail(
-        'double-or-nothing',
-        `foul ${String(sequence)} should grant exactly one extra free throw`,
-      );
+      fail('double-or-nothing', `foul ${String(sequence)} should grant exactly one extra free throw`);
     } else if (!foul.hasDoubleOwner && gifts !== 0) {
-      fail(
-        'double-or-nothing',
-        `foul ${String(sequence)} grants extra free throws without a Double or Nothing owner`,
-      );
+      fail('double-or-nothing', `foul ${String(sequence)} grants extra free throws without a Double or Nothing owner`);
     }
   }
   reader.forEachFoulState(foulStates, (handle, state) => {
     const line = reader.foulResultLine(handle);
     if (line === undefined) return;
     if (line.fouls !== state.committed) {
-      fail(
-        'fouls',
-        `${reader.instanceId(handle)} committed fouls ${String(state.committed)} != line ${String(line.fouls)}`,
-      );
+      fail('fouls', `${reader.instanceId(handle)} committed fouls ${String(state.committed)} != line ${String(line.fouls)}`);
     }
     if (line.chargedFouls !== state.charged) {
-      fail(
-        'fouls',
-        `${reader.instanceId(handle)} charged fouls ${String(state.charged)} != line ${String(line.chargedFouls)}`,
-      );
+      fail('fouls', `${reader.instanceId(handle)} charged fouls ${String(state.charged)} != line ${String(line.chargedFouls)}`);
     }
   });
   for (const line of resultLines) {
@@ -873,8 +814,7 @@ export function auditBattleSemanticStream(
     if (total('fouls') !== team.fouls) {
       fail('counts', `${team.side} fouls disagree with the tape`);
     }
-    const officialTurnovers =
-      (turnoverSide.get(teamToken) ?? 0) - (cancelledTurnoverSide.get(teamToken) ?? 0);
+    const officialTurnovers = (turnoverSide.get(teamToken) ?? 0) - (cancelledTurnoverSide.get(teamToken) ?? 0);
     const violations = clockViolationSide.get(teamToken) ?? 0;
     if (officialTurnovers + violations !== team.turnovers) {
       fail(
@@ -886,14 +826,9 @@ export function auditBattleSemanticStream(
   for (const line of resultLines) {
     const handle = reader.resultLineHandle(line);
     const counts = handle === undefined ? undefined : playerCounts.get(handle);
-    const official =
-      (handle === undefined ? 0 : (counts?.turnovers ?? 0)) -
-      (handle === undefined ? 0 : (counts?.cancelledTurnovers ?? 0));
+    const official = (handle === undefined ? 0 : (counts?.turnovers ?? 0)) - (handle === undefined ? 0 : (counts?.cancelledTurnovers ?? 0));
     if (official > line.turnovers) {
-      fail(
-        'turnovers',
-        `${line.instanceId} official turnover events ${String(official)} exceed line ${String(line.turnovers)}`,
-      );
+      fail('turnovers', `${line.instanceId} official turnover events ${String(official)} exceed line ${String(line.turnovers)}`);
     }
     if (handle === undefined) continue;
     if ((counts?.assists ?? 0) !== line.assists) {
@@ -921,17 +856,11 @@ export function auditBattleSemanticStream(
 
   for (const [key, pending] of queued) {
     if (pending === 0) continue;
-    fail(
-      'extra-possessions',
-      `unexpired extra possessions remain for ${reader.describeExtraPossessionKey(key)}`,
-    );
+    fail('extra-possessions', `unexpired extra possessions remain for ${reader.describeExtraPossessionKey(key)}`);
   }
   for (const [key, granted] of grantCounts) {
     if ((queuedCounts.get(key) ?? 0) !== granted) {
-      fail(
-        'extra-possessions',
-        `rebound loop grants ${String(granted)} != queued extra possessions ${String(queuedCounts.get(key) ?? 0)}`,
-      );
+      fail('extra-possessions', `rebound loop grants ${String(granted)} != queued extra possessions ${String(queuedCounts.get(key) ?? 0)}`);
     }
   }
 }

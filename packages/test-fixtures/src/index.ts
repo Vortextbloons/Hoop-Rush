@@ -46,11 +46,7 @@ const DEFAULT_DIFFICULTY: DifficultyProfile = {
   leagueMedianPercentileBand: [0.3, 0.42],
   teamPercentileBand: [0.2, 0.5],
 };
-const ALL_FRANCHISE_SLOTS: ReadonlyArray<{
-  franchiseId: string;
-  displayName: string;
-  teamExternalId: string;
-}> = [
+const ALL_FRANCHISE_SLOTS: ReadonlyArray<{ franchiseId: string; displayName: string; teamExternalId: string }> = [
   { franchiseId: 'hawks', displayName: 'Atlanta Hawks', teamExternalId: '1610612737' },
   { franchiseId: 'celtics', displayName: 'Boston Celtics', teamExternalId: '1610612738' },
   { franchiseId: 'nets', displayName: 'Brooklyn Nets', teamExternalId: '1610612751' },
@@ -68,11 +64,7 @@ const ALL_FRANCHISE_SLOTS: ReadonlyArray<{
   { franchiseId: 'grizzlies', displayName: 'Memphis Grizzlies', teamExternalId: '1610612763' },
   { franchiseId: 'heat', displayName: 'Miami Heat', teamExternalId: '1610612748' },
   { franchiseId: 'bucks', displayName: 'Milwaukee Bucks', teamExternalId: '1610612749' },
-  {
-    franchiseId: 'timberwolves',
-    displayName: 'Minnesota Timberwolves',
-    teamExternalId: '1610612750',
-  },
+  { franchiseId: 'timberwolves', displayName: 'Minnesota Timberwolves', teamExternalId: '1610612750' },
   { franchiseId: 'pelicans', displayName: 'New Orleans Pelicans', teamExternalId: '1610612740' },
   { franchiseId: 'knicks', displayName: 'New York Knicks', teamExternalId: '1610612752' },
   { franchiseId: 'thunder', displayName: 'Oklahoma City Thunder', teamExternalId: '1610612760' },
@@ -87,10 +79,7 @@ const ALL_FRANCHISE_SLOTS: ReadonlyArray<{
   { franchiseId: 'wizards', displayName: 'Washington Wizards', teamExternalId: '1610612764' },
 ];
 function buildModernFranchiseSlots(): ModernFranchiseSlot[] {
-  return ALL_FRANCHISE_SLOTS.map((slot) => ({
-    ...slot,
-    franchiseId: franchiseIdSchema.parse(slot.franchiseId),
-  }));
+  return ALL_FRANCHISE_SLOTS.map((slot) => ({ ...slot, franchiseId: franchiseIdSchema.parse(slot.franchiseId) }));
 }
 function unavailableMatrix(): HoopRushManifest['availability'] {
   const rows: HoopRushManifest['availability'] = [];
@@ -136,11 +125,7 @@ export function buildManifest(overrides: Partial<HoopRushManifest> = {}): HoopRu
             source: 'sportslogos',
             attribution: 'SportsLogos.net',
           },
-          {
-            url: 'https://cdn.nba.com/logos/nba/1610612747/global/L/logo.svg',
-            source: 'nba-cdn',
-            attribution: 'NBA.com',
-          },
+          { url: 'https://cdn.nba.com/logos/nba/1610612747/global/L/logo.svg', source: 'nba-cdn', attribution: 'NBA.com' },
         ],
       },
       {
@@ -152,13 +137,7 @@ export function buildManifest(overrides: Partial<HoopRushManifest> = {}): HoopRu
         abbreviation: 'LAL',
         sourceIdentityIds: ['1610612747'],
         lineageRuleVersion: 'lineage-v1',
-        logoCandidates: [
-          {
-            url: 'https://cdn.nba.com/logos/nba/1610612747/global/L/logo.svg',
-            source: 'nba-cdn',
-            attribution: 'NBA.com',
-          },
-        ],
+        logoCandidates: [{ url: 'https://cdn.nba.com/logos/nba/1610612747/global/L/logo.svg', source: 'nba-cdn', attribution: 'NBA.com' }],
       },
       {
         modernFranchiseId: 'thunder',
@@ -176,11 +155,7 @@ export function buildManifest(overrides: Partial<HoopRushManifest> = {}): HoopRu
             source: 'sportslogos',
             attribution: 'SportsLogos.net',
           },
-          {
-            url: 'https://cdn.nba.com/logos/nba/1610612760/global/L/logo.svg',
-            source: 'nba-cdn',
-            attribution: 'NBA.com',
-          },
+          { url: 'https://cdn.nba.com/logos/nba/1610612760/global/L/logo.svg', source: 'nba-cdn', attribution: 'NBA.com' },
         ],
       },
       {
@@ -192,13 +167,7 @@ export function buildManifest(overrides: Partial<HoopRushManifest> = {}): HoopRu
         abbreviation: 'OKC',
         sourceIdentityIds: ['1610612760'],
         lineageRuleVersion: 'lineage-v1',
-        logoCandidates: [
-          {
-            url: 'https://cdn.nba.com/logos/nba/1610612760/global/L/logo.svg',
-            source: 'nba-cdn',
-            attribution: 'NBA.com',
-          },
-        ],
+        logoCandidates: [{ url: 'https://cdn.nba.com/logos/nba/1610612760/global/L/logo.svg', source: 'nba-cdn', attribution: 'NBA.com' }],
       },
     ],
     eras: [
@@ -214,10 +183,8 @@ export function buildManifest(overrides: Partial<HoopRushManifest> = {}): HoopRu
     availability: unavailableMatrix(),
     eraSimulationProfiles: [],
     assets: {
-      headshotUrlTemplate:
-        'https://cdn.nba.com/headshots/nba/latest/1040x760/{playerExternalId}.png',
-      headshotUrlTemplateSecondary:
-        'https://www.basketball-reference.com/req/20200617/images/headshots/{altIds.bbref}.jpg',
+      headshotUrlTemplate: 'https://cdn.nba.com/headshots/nba/latest/1040x760/{playerExternalId}.png',
+      headshotUrlTemplateSecondary: 'https://www.basketball-reference.com/req/20200617/images/headshots/{altIds.bbref}.jpg',
       logoUrlTemplate: 'https://cdn.nba.com/logos/nba/{teamExternalId}/global/L/logo.svg',
       logoUrlTemplateSecondary: 'https://a.espncdn.com/i/teamlogos/nba/500/{teamAbbreviation}.png',
       source: 'NBA.com',
@@ -277,12 +244,7 @@ export function buildLeagueRecord(overrides: Partial<LeagueRecord> = {}): League
   const teams = avatarSlots.map((slot, index) => {
     const quota = index < 8 ? 80 : 79;
     const wins = Math.floor(quota / 2);
-    return {
-      teamId: franchiseIdSchema.parse(slot.franchiseId),
-      gamesPlayed: quota,
-      wins,
-      losses: quota - wins,
-    };
+    return { teamId: franchiseIdSchema.parse(slot.franchiseId), gamesPlayed: quota, wins, losses: quota - wins };
   });
   const players = avatarSlots.flatMap((slot, index) => {
     const quota = index < 8 ? 80 : 79;
@@ -320,11 +282,7 @@ export function buildLeagueRecord(overrides: Partial<LeagueRecord> = {}): League
 }
 export function buildUserTeam(): SimulationTeam {
   return simulationTeamSchema.parse(
-    buildLegalSimulationTeam({
-      teamId: 'user',
-      displayName: 'Los Angeles Lakers',
-      players: legalFive('p-'),
-    }),
+    buildLegalSimulationTeam({ teamId: 'user', displayName: 'Los Angeles Lakers', players: legalFive('p-') }),
   );
 }
 function zeroAggregates(players: readonly SimulationPlayer[]): RunAggregates {
@@ -394,13 +352,7 @@ function buildBracketOpponent(
       })),
     },
     players,
-    strength: {
-      evaluationVersion: 'test-v1',
-      benchmarkVersion: 'benchmark-v1',
-      sampleCount: 1,
-      winRate: 0.5,
-      percentile: 0.5,
-    },
+    strength: { evaluationVersion: 'test-v1', benchmarkVersion: 'benchmark-v1', sampleCount: 1, winRate: 0.5, percentile: 0.5 },
     ...overrides,
   });
 }
@@ -422,11 +374,7 @@ function buildFixtureSchedule(opponentIds: readonly string[]): BracketScheduleEn
 }
 export function buildFixtureBracket(overrides: Partial<OpponentBracket> = {}): OpponentBracket {
   const opponents = ALL_FRANCHISE_SLOTS.map((slot, index) =>
-    buildBracketOpponent(
-      slot.franchiseId,
-      index === 0 ? 'lakers-1990s-opening' : `bracket-${slot.franchiseId}`,
-      index,
-    ),
+    buildBracketOpponent(slot.franchiseId, index === 0 ? 'lakers-1990s-opening' : `bracket-${slot.franchiseId}`, index),
   );
   const opponentIds = opponents.map((o) => o.opponentId);
   const bracket: OpponentBracket = opponentBracketSchema.parse({
@@ -438,10 +386,7 @@ export function buildFixtureBracket(overrides: Partial<OpponentBracket> = {}): O
       seed: 'abc123abc123abc123abc123abc123ab',
       generationVersion: 'fixture-v1',
       dataVersion: 'data-v1',
-      targetBands: {
-        teamPercentileBand: [0.2, 0.5],
-        leagueMedianPercentileBand: [0.3, 0.42],
-      },
+      targetBands: { teamPercentileBand: [0.2, 0.5], leagueMedianPercentileBand: [0.3, 0.42] },
     },
     opponents,
     schedule: buildFixtureSchedule(opponentIds),
@@ -471,12 +416,7 @@ function legalFive(prefix: string, centerInteriorDefense?: number): SimulationPl
       displayName: `Fixture ${String(i + 1)}`,
       positions: position,
       ...(centerInteriorDefense !== undefined
-        ? {
-            ratings: {
-              ...DEFAULT_SIM_RATINGS,
-              interiorDefense: position[0] === 'C' ? centerInteriorDefense : 62,
-            },
-          }
+        ? { ratings: { ...DEFAULT_SIM_RATINGS, interiorDefense: position[0] === 'C' ? centerInteriorDefense : 62 } }
         : {}),
     }),
   );
@@ -495,13 +435,7 @@ export function buildRolesTeam(overrides: Partial<SimulationTeam> = {}): Simulat
       playerId: playerIdSchema.parse('p-roles-creator'),
       displayName: 'Primary Creator',
       positions: ['PG'],
-      ratings: {
-        ...DEFAULT_SIM_RATINGS,
-        ballHandling: 88,
-        passing: 86,
-        offensiveIq: 84,
-        threePoint: 70,
-      },
+      ratings: { ...DEFAULT_SIM_RATINGS, ballHandling: 88, passing: 86, offensiveIq: 84, threePoint: 70 },
       tendencies: {
         ...DEFAULT_SIM_TENDENCIES,
         usageRate: 32,
@@ -533,13 +467,7 @@ export function buildRolesTeam(overrides: Partial<SimulationTeam> = {}): Simulat
       playerId: playerIdSchema.parse('p-roles-secondary'),
       displayName: 'Secondary Creator',
       positions: ['SF'],
-      ratings: {
-        ...DEFAULT_SIM_RATINGS,
-        ballHandling: 74,
-        passing: 74,
-        offensiveIq: 72,
-        threePoint: 74,
-      },
+      ratings: { ...DEFAULT_SIM_RATINGS, ballHandling: 74, passing: 74, offensiveIq: 72, threePoint: 74 },
       tendencies: {
         ...DEFAULT_SIM_TENDENCIES,
         usageRate: 24,
@@ -568,14 +496,7 @@ export function buildRolesTeam(overrides: Partial<SimulationTeam> = {}): Simulat
       playerId: playerIdSchema.parse('p-roles-rim'),
       displayName: 'Rim Runner',
       positions: ['C'],
-      ratings: {
-        ...DEFAULT_SIM_RATINGS,
-        insideScoring: 86,
-        closeShot: 78,
-        offensiveRebound: 82,
-        defensiveRebound: 80,
-        vertical: 78,
-      },
+      ratings: { ...DEFAULT_SIM_RATINGS, insideScoring: 86, closeShot: 78, offensiveRebound: 82, defensiveRebound: 80, vertical: 78 },
       tendencies: {
         ...DEFAULT_SIM_TENDENCIES,
         usageRate: 15,
@@ -591,12 +512,7 @@ export function buildRolesTeam(overrides: Partial<SimulationTeam> = {}): Simulat
       },
     }),
   ];
-  return {
-    teamId: 'roles',
-    displayName: 'Roles Lineup',
-    players,
-    ...overrides,
-  };
+  return { teamId: 'roles', displayName: 'Roles Lineup', players, ...overrides };
 }
 function fixtureScale(targetCenter: number) {
   return (_element: unknown, index: number): SimulationPlayer => {
@@ -618,10 +534,7 @@ function fixtureScale(targetCenter: number) {
     return { ...base, positions: position, ratings: shifted };
   };
 }
-export function buildEqualFixture(): {
-  home: SimulationTeam;
-  away: SimulationTeam;
-} {
+export function buildEqualFixture(): { home: SimulationTeam; away: SimulationTeam } {
   return {
     home: buildLegalSimulationTeam({ teamId: 'fixture-a', displayName: 'Fixture A' }),
     away: buildLegalSimulationTeam({ teamId: 'fixture-b', displayName: 'Fixture B' }),
@@ -631,10 +544,7 @@ function strengthPair(
   secondCenter: number,
   secondTeamId: string,
   secondDisplayName: string,
-): {
-  strong: SimulationTeam;
-  second: SimulationTeam;
-} {
+): { strong: SimulationTeam; second: SimulationTeam } {
   return {
     strong: buildLegalSimulationTeam({
       teamId: 'fixture-strong',
@@ -648,26 +558,16 @@ function strengthPair(
     }),
   };
 }
-export function buildStrongWeakFixture(): {
-  strong: SimulationTeam;
-  weak: SimulationTeam;
-} {
+export function buildStrongWeakFixture(): { strong: SimulationTeam; weak: SimulationTeam } {
   const { strong, second } = strengthPair(48, 'fixture-weak', 'Fixture Weak');
   return { strong, weak: second };
 }
-export function buildStrongMediumFixture(): {
-  strong: SimulationTeam;
-  medium: SimulationTeam;
-} {
+export function buildStrongMediumFixture(): { strong: SimulationTeam; medium: SimulationTeam } {
   const { strong, second } = strengthPair(65, 'fixture-medium', 'Fixture Medium');
   return { strong, medium: second };
 }
 function fixtureTargets(): EraSimulationProfile['targets'] {
-  const t = (value: number, tolerance: number, minimumSample = 0) => ({
-    value,
-    tolerance,
-    minimumSample,
-  });
+  const t = (value: number, tolerance: number, minimumSample = 0) => ({ value, tolerance, minimumSample });
   return {
     possessionsPerGame: t(95, 4, 1000),
     pointsPerGame: t(101, 6, 1000),
@@ -720,18 +620,7 @@ export const DEFAULT_ERA_SIM_PROFILE: EraSimulationProfile = eraSimulationProfil
   eraId: '1990s',
   profileVersion: 'm2-1990s-fixture-v1',
   dataVersion: 'data-v1',
-  seasons: [
-    '1990-91',
-    '1991-92',
-    '1992-93',
-    '1993-94',
-    '1994-95',
-    '1995-96',
-    '1996-97',
-    '1997-98',
-    '1998-99',
-    '1999-00',
-  ],
+  seasons: ['1990-91', '1991-92', '1992-93', '1993-94', '1994-95', '1995-96', '1996-97', '1997-98', '1998-99', '1999-00'],
   baselineReport: 'fixture',
   parameters: {
     pace: 95,
@@ -747,25 +636,15 @@ export const DEFAULT_ERA_SIM_PROFILE: EraSimulationProfile = eraSimulationProfil
     shootingFoulShare: 0.42,
     freeThrowAnchorRating: 74,
     assistAnchorRating: 70,
-    zoneMix: {
-      rim: 0.3,
-      shortMid: 0.25,
-      longMid: 0.19,
-      cornerThree: 0.06,
-      aboveBreakThree: 0.2,
-    },
+    zoneMix: { rim: 0.3, shortMid: 0.25, longMid: 0.19, cornerThree: 0.06, aboveBreakThree: 0.2 },
     source: 'fixture',
   },
   targets: fixtureTargets(),
 });
-export function buildEraSimulationProfile(
-  overrides: Partial<EraSimulationProfile> = {},
-): EraSimulationProfile {
+export function buildEraSimulationProfile(overrides: Partial<EraSimulationProfile> = {}): EraSimulationProfile {
   return eraSimulationProfileSchema.parse({ ...DEFAULT_ERA_SIM_PROFILE, ...overrides });
 }
-export function buildGameSimulationInput(
-  overrides: Partial<GameSimulationInput> = {},
-): GameSimulationInput {
+export function buildGameSimulationInput(overrides: Partial<GameSimulationInput> = {}): GameSimulationInput {
   const { home, away } = buildEqualFixture();
   return gameSimulationInputSchema.parse({
     schemaVersion: 2,

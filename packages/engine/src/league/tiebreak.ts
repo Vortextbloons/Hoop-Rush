@@ -13,10 +13,7 @@ export function compareCodeUnits(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-export function ratioCompare(
-  left: { wins: number; games: number },
-  right: { wins: number; games: number },
-): number {
+export function ratioCompare(left: { wins: number; games: number }, right: { wins: number; games: number }): number {
   if (left.games === 0 || right.games === 0) {
     if (left.games === 0 && right.games === 0) return 0;
     return left.games === 0 ? 1 : -1;
@@ -26,13 +23,7 @@ export function ratioCompare(
 }
 
 type Criterion = 'head-to-head' | 'conference' | 'point-differential' | 'points-for' | 'team-id';
-const CRITERIA: readonly Criterion[] = [
-  'head-to-head',
-  'conference',
-  'point-differential',
-  'points-for',
-  'team-id',
-];
+const CRITERIA: readonly Criterion[] = ['head-to-head', 'conference', 'point-differential', 'points-for', 'team-id'];
 
 function partitionOnCriterion<T extends ConferenceTieTotals>(
   teams: readonly T[],
@@ -44,9 +35,7 @@ function partitionOnCriterion<T extends ConferenceTieTotals>(
     return { sorted, groups: sorted.map((team) => [team]) };
   }
   if (criterion === 'head-to-head' && headToHead === 'tied-group') {
-    const unmatched = teams.some((team) =>
-      teams.every((other) => !team.headToHead.has(other.teamId)),
-    );
+    const unmatched = teams.some((team) => teams.every((other) => !team.headToHead.has(other.teamId)));
     if (unmatched) return { sorted: [...teams], groups: [[...teams]] };
   }
   const valueOf = (team: T, other: T): number | { wins: number; games: number } => {

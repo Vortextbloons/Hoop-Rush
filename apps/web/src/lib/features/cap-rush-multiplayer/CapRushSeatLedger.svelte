@@ -1,8 +1,5 @@
 <script lang="ts">
-  import type {
-    CapRushMultiplayerSeatId,
-    CapRushMultiplayerState,
-  } from '@hoop-rush/data-contracts';
+  import type { CapRushMultiplayerSeatId, CapRushMultiplayerState } from '@hoop-rush/data-contracts';
   import {
     CAP_RUSH_CAP_LINE_DOLLARS,
     CAP_RUSH_FIRST_APRON_DOLLARS,
@@ -35,9 +32,7 @@
 <Panel as="section" padding="none" class="flex min-w-0 flex-col gap-3 p-4 sm:p-5">
   <header class="flex items-start justify-between gap-3">
     <div class="min-w-0">
-      <p class="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">
-        Signed payroll
-      </p>
+      <p class="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">Signed payroll</p>
       <p class="font-display text-3xl font-extrabold tracking-tight tabular-nums">
         {money(summary.signedPayrollDollars)}
       </p>
@@ -63,9 +58,7 @@
 
   {#if summary.bindingBidDollars !== null}
     <div class="rounded-lg border border-accent/40 bg-accent/10 px-3 py-2">
-      <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-accent uppercase">
-        Highest winning offer · not signed yet
-      </p>
+      <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-accent uppercase">Highest winning offer · not signed yet</p>
       <p class="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
         <span class="min-w-0 truncate font-semibold">
           {summary.bindingPlayerName ?? 'Winning bid'}

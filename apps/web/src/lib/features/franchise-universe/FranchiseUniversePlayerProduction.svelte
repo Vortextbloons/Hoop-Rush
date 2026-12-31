@@ -1,20 +1,12 @@
 <script lang="ts">
-  import type {
-    UniversePlayer,
-    UniversePlayerHealth,
-    UniverseState,
-  } from '@hoop-rush/data-contracts';
+  import type { UniversePlayer, UniversePlayerHealth, UniverseState } from '@hoop-rush/data-contracts';
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import {
-    nextPlayerStatsSort,
-    sortPlayerStatRows,
-    type PlayerStatsSort,
-  } from '#lib/components/player-stats-table.js';
+  import { nextPlayerStatsSort, sortPlayerStatRows, type PlayerStatsSort } from '#lib/components/player-stats-table.js';
   import { oneDecimal, percentOneDecimal } from '#lib/format.js';
   import type { UniversePlayerFlavor } from './universe-flavor.js';
   import { formatMoneyForScenario } from './universe-presentation.js';
@@ -51,10 +43,7 @@
   // column and toggle direction on repeat clicks.
   let activeSort = $state<PlayerStatsSort>({ ...universeProductionDefaultSort });
   const sortMode = $derived(universeProductionSortModeOf(activeSort));
-  const sortOptions = universeProductionSortPresets.map((preset) => ({
-    value: preset.mode,
-    label: preset.label,
-  }));
+  const sortOptions = universeProductionSortPresets.map((preset) => ({ value: preset.mode, label: preset.label }));
 
   function applySortPreset(mode: string): void {
     const preset = universeProductionSortPresets.find((candidate) => candidate.mode === mode);
@@ -83,8 +72,7 @@
     {
       key: 'min',
       label: 'MIN',
-      value: (row: UniversePlayerProductionRow) =>
-        row.line === null ? '—' : oneDecimal(row.line.minutesPerGame),
+      value: (row: UniversePlayerProductionRow) => (row.line === null ? '—' : oneDecimal(row.line.minutesPerGame)),
       sortValue: (row: UniversePlayerProductionRow) => row.line?.minutesPerGame ?? -1,
       align: 'end' as const,
       hideBelow: 'sm' as const,
@@ -92,8 +80,7 @@
     {
       key: 'pts',
       label: 'PPG',
-      value: (row: UniversePlayerProductionRow) =>
-        row.line === null ? '—' : oneDecimal(row.line.pointsPerGame),
+      value: (row: UniversePlayerProductionRow) => (row.line === null ? '—' : oneDecimal(row.line.pointsPerGame)),
       sortValue: (row: UniversePlayerProductionRow) => row.line?.pointsPerGame ?? -1,
       align: 'end' as const,
       cellClass: 'ui-stats-value-strong hs-prod-pts-cell',
@@ -101,24 +88,21 @@
     {
       key: 'reb',
       label: 'RPG',
-      value: (row: UniversePlayerProductionRow) =>
-        row.line === null ? '—' : oneDecimal(row.line.reboundsPerGame),
+      value: (row: UniversePlayerProductionRow) => (row.line === null ? '—' : oneDecimal(row.line.reboundsPerGame)),
       sortValue: (row: UniversePlayerProductionRow) => row.line?.reboundsPerGame ?? -1,
       align: 'end' as const,
     },
     {
       key: 'ast',
       label: 'APG',
-      value: (row: UniversePlayerProductionRow) =>
-        row.line === null ? '—' : oneDecimal(row.line.assistsPerGame),
+      value: (row: UniversePlayerProductionRow) => (row.line === null ? '—' : oneDecimal(row.line.assistsPerGame)),
       sortValue: (row: UniversePlayerProductionRow) => row.line?.assistsPerGame ?? -1,
       align: 'end' as const,
     },
     {
       key: 'stl',
       label: 'STL',
-      value: (row: UniversePlayerProductionRow) =>
-        row.line === null ? '—' : oneDecimal(row.line.stealsPerGame),
+      value: (row: UniversePlayerProductionRow) => (row.line === null ? '—' : oneDecimal(row.line.stealsPerGame)),
       sortValue: (row: UniversePlayerProductionRow) => row.line?.stealsPerGame ?? -1,
       align: 'end' as const,
       hideBelow: 'md' as const,
@@ -126,8 +110,7 @@
     {
       key: 'blk',
       label: 'BLK',
-      value: (row: UniversePlayerProductionRow) =>
-        row.line === null ? '—' : oneDecimal(row.line.blocksPerGame),
+      value: (row: UniversePlayerProductionRow) => (row.line === null ? '—' : oneDecimal(row.line.blocksPerGame)),
       sortValue: (row: UniversePlayerProductionRow) => row.line?.blocksPerGame ?? -1,
       align: 'end' as const,
       hideBelow: 'md' as const,
@@ -153,8 +136,7 @@
     {
       key: 'ovr',
       label: 'OVR',
-      value: (row: UniversePlayerProductionRow) =>
-        Math.round(row.player.summaryRatings.overallRating),
+      value: (row: UniversePlayerProductionRow) => Math.round(row.player.summaryRatings.overallRating),
       sortValue: (row: UniversePlayerProductionRow) => row.player.summaryRatings.overallRating,
       align: 'center' as const,
     },
@@ -180,22 +162,14 @@
 {#snippet injuryBadge(row: UniversePlayerProductionRow)}
   {@const health = injuredOf(row)}
   {#if health !== undefined}
-    <span
-      class="hs-prod-injury flex-none rounded-full hs-type-micro font-extrabold whitespace-nowrap"
-    >
-      {health.injurySeverity === 'season-ending'
-        ? 'SEASON-ENDING'
-        : `OUT ${health.injuryGamesRemaining}G`}
+    <span class="hs-prod-injury flex-none rounded-full hs-type-micro font-extrabold whitespace-nowrap">
+      {health.injurySeverity === 'season-ending' ? 'SEASON-ENDING' : `OUT ${health.injuryGamesRemaining}G`}
     </span>
   {/if}
 {/snippet}
 
 {#if players.length === 0}
-  <EmptyState
-    surface="none"
-    title="No players on this roster"
-    message="This team has no rostered players in the current save."
-  />
+  <EmptyState surface="none" title="No players on this roster" message="This team has no rostered players in the current save." />
 {:else}
   <div
     class="hs-prod"
@@ -203,12 +177,7 @@
   >
     <div class="hs-prod-sortbar">
       <span class="hs-prod-sortlabel" aria-hidden="true">Sort by</span>
-      <SegmentedControl
-        label="Sort players"
-        value={sortMode}
-        onchange={applySortPreset}
-        options={sortOptions}
-      />
+      <SegmentedControl label="Sort players" value={sortMode} onchange={applySortPreset} options={sortOptions} />
     </div>
     <PlayerStatsSection
       {ariaLabel}
@@ -221,9 +190,7 @@
       stickyIdentity
       sort={activeSort}
       onSortChange={handleSortChange}
-      onrowselected={onOpenProfile !== undefined
-        ? (row) => onOpenProfile(row.player.playerId)
-        : null}
+      onrowselected={onOpenProfile !== undefined ? (row) => onOpenProfile(row.player.playerId) : null}
       {note}
     >
       {#snippet identity(row)}
@@ -231,11 +198,7 @@
         {@const flavor = flavorByPlayerId?.get(player.playerId) ?? null}
         <span class="ui-stats-player">
           <span class="hs-prod-face">
-            <PlayerPortrait
-              playerId={player.playerId}
-              displayName={player.displayName}
-              variant="circle"
-            />
+            <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="circle" />
           </span>
           <span class="ui-stats-player-text">
             <span class="ui-stats-player-name">
@@ -257,12 +220,7 @@
       {/snippet}
       {#snippet cell(row, column)}
         {#if column.key === 'ovr'}
-          <RatingRing
-            overall={Math.round(row.player.summaryRatings.overallRating)}
-            size="sm"
-            label={false}
-            class="hs-prod-ring"
-          />
+          <RatingRing overall={Math.round(row.player.summaryRatings.overallRating)} size="sm" label={false} class="hs-prod-ring" />
         {:else}
           {column.value(row)}
         {/if}
@@ -283,11 +241,7 @@
               >
                 <span class="hs-prod-card-head">
                   <span class="hs-prod-face">
-                    <PlayerPortrait
-                      playerId={player.playerId}
-                      displayName={player.displayName}
-                      variant="circle"
-                    />
+                    <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="circle" />
                   </span>
                   <span class="hs-prod-card-id">
                     <strong>
@@ -295,48 +249,21 @@
                       {@render injuryBadge(row)}
                     </strong>
                     <span>
-                      {player.positions.primary} · Age {player.age} · {line?.gamesPlayed ?? 0} GP · {salaryOf(
-                        row,
-                      )}
+                      {player.positions.primary} · Age {player.age} · {line?.gamesPlayed ?? 0} GP · {salaryOf(row)}
                     </span>
                   </span>
                   <span class="hs-prod-card-pts">
                     <span>PTS</span>
                     <strong>{line === null ? '—' : oneDecimal(line.pointsPerGame)}</strong>
                   </span>
-                  <RatingRing
-                    overall={Math.round(player.summaryRatings.overallRating)}
-                    size="sm"
-                    label={false}
-                    class="hs-prod-ring"
-                  />
+                  <RatingRing overall={Math.round(player.summaryRatings.overallRating)} size="sm" label={false} class="hs-prod-ring" />
                 </span>
                 <span class="hs-prod-card-grid">
-                  <span
-                    ><em>MIN</em><strong
-                      >{line === null ? '—' : oneDecimal(line.minutesPerGame)}</strong
-                    ></span
-                  >
-                  <span
-                    ><em>REB</em><strong
-                      >{line === null ? '—' : oneDecimal(line.reboundsPerGame)}</strong
-                    ></span
-                  >
-                  <span
-                    ><em>AST</em><strong
-                      >{line === null ? '—' : oneDecimal(line.assistsPerGame)}</strong
-                    ></span
-                  >
-                  <span
-                    ><em>STL</em><strong
-                      >{line === null ? '—' : oneDecimal(line.stealsPerGame)}</strong
-                    ></span
-                  >
-                  <span
-                    ><em>BLK</em><strong
-                      >{line === null ? '—' : oneDecimal(line.blocksPerGame)}</strong
-                    ></span
-                  >
+                  <span><em>MIN</em><strong>{line === null ? '—' : oneDecimal(line.minutesPerGame)}</strong></span>
+                  <span><em>REB</em><strong>{line === null ? '—' : oneDecimal(line.reboundsPerGame)}</strong></span>
+                  <span><em>AST</em><strong>{line === null ? '—' : oneDecimal(line.assistsPerGame)}</strong></span>
+                  <span><em>STL</em><strong>{line === null ? '—' : oneDecimal(line.stealsPerGame)}</strong></span>
+                  <span><em>BLK</em><strong>{line === null ? '—' : oneDecimal(line.blocksPerGame)}</strong></span>
                   <span><em>TS%</em><strong>{tsText(row)}</strong></span>
                 </span>
               </Button>

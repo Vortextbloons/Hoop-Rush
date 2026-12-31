@@ -20,9 +20,7 @@ export function offenseDefenseOf(
   const spacingWeight = spacingWeightForEra(leagueThreePARate);
   const threeShare = 0.16 * spacingWeight;
   const redistributed = 0.16 - threeShare;
-  const turnoverSecurity =
-    0.5 * ratings.ballHandling +
-    0.5 * (100 - Math.max(0, Math.min(100, (tendencies.turnoverRate - 5) * 5)));
+  const turnoverSecurity = 0.5 * ratings.ballHandling + 0.5 * (100 - Math.max(0, Math.min(100, (tendencies.turnoverRate - 5) * 5)));
   const offense =
     (0.16 + redistributed / 2) * ratings.insideScoring +
     threeShare * ratings.threePoint +
@@ -53,15 +51,6 @@ export function summaryRatingsOfRatings(
   leagueThreePARate?: number | null,
   positionGroup?: 'G' | 'F' | 'C' | null,
 ): { offenseRating: number; defenseRating: number; overallRating: number } {
-  const { offenseRating, defenseRating } = offenseDefenseOf(
-    ratings,
-    tendencies,
-    leagueThreePARate,
-    positionGroup,
-  );
-  return {
-    offenseRating,
-    defenseRating,
-    overallRating: clampRatingValue(0.55 * offenseRating + 0.45 * defenseRating),
-  };
+  const { offenseRating, defenseRating } = offenseDefenseOf(ratings, tendencies, leagueThreePARate, positionGroup);
+  return { offenseRating, defenseRating, overallRating: clampRatingValue(0.55 * offenseRating + 0.45 * defenseRating) };
 }

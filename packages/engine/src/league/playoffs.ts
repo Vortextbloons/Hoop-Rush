@@ -28,20 +28,8 @@ interface PlayoffSeed {
   readonly teamId: string;
 }
 
-export function playoffSeriesFields(
-  round: number,
-  seriesSlot: number,
-  high: PlayoffSeed,
-  low: PlayoffSeed,
-) {
-  return {
-    round,
-    seriesSlot,
-    highSeed: high.seed,
-    lowSeed: low.seed,
-    highTeamId: high.teamId,
-    lowTeamId: low.teamId,
-  };
+export function playoffSeriesFields(round: number, seriesSlot: number, high: PlayoffSeed, low: PlayoffSeed) {
+  return { round, seriesSlot, highSeed: high.seed, lowSeed: low.seed, highTeamId: high.teamId, lowTeamId: low.teamId };
 }
 
 export interface SeriesWinEvidence {
@@ -67,12 +55,7 @@ export function seriesWinnerOf(series: SeriesWinEvidence, neededWins: number): s
 const BEST_OF_FIVE_HIGH_HOME: readonly boolean[] = [true, true, false, false, true];
 const BEST_OF_SEVEN_HIGH_HOME: readonly boolean[] = [true, true, false, false, true, false, true];
 
-export function playoffHomeTeamIdOf(
-  highTeamId: string,
-  lowTeamId: string,
-  ordinal: number,
-  bestOf: number,
-): string {
+export function playoffHomeTeamIdOf(highTeamId: string, lowTeamId: string, ordinal: number, bestOf: number): string {
   const highHomes = bestOf === 5 ? BEST_OF_FIVE_HIGH_HOME : BEST_OF_SEVEN_HIGH_HOME;
   return highHomes[ordinal - 1] === false ? lowTeamId : highTeamId;
 }
@@ -84,12 +67,7 @@ interface FinalsStanding {
   readonly pointsFor: number;
 }
 
-export function finalsHomeCourtOf(
-  left: FinalsStanding,
-  right: FinalsStanding,
-  leftWins: number,
-  rightWins: number,
-): string {
+export function finalsHomeCourtOf(left: FinalsStanding, right: FinalsStanding, leftWins: number, rightWins: number): string {
   if (left.wins !== right.wins) return left.wins > right.wins ? left.teamId : right.teamId;
   if (leftWins !== rightWins) return leftWins > rightWins ? left.teamId : right.teamId;
   if (left.pointDifferential !== right.pointDifferential) {
@@ -176,9 +154,7 @@ export function headToHeadWinsOf<Game>(
   let rightWins = 0;
   for (const game of games) {
     const [home, away] = teamsOf(game);
-    const involvesBoth =
-      (home === leftTeamId && away === rightTeamId) ||
-      (home === rightTeamId && away === leftTeamId);
+    const involvesBoth = (home === leftTeamId && away === rightTeamId) || (home === rightTeamId && away === leftTeamId);
     if (!involvesBoth) continue;
     const winner = winnerOf(game);
     if (winner === leftTeamId) leftWins += 1;
@@ -192,9 +168,7 @@ export function playoffSeriesForTeam<Series extends PlayoffSeriesLike>(
   teamId: string,
   round?: number,
 ): Series | undefined {
-  const matching = series.filter(
-    (entry) => entry.highTeamId === teamId || entry.lowTeamId === teamId,
-  );
+  const matching = series.filter((entry) => entry.highTeamId === teamId || entry.lowTeamId === teamId);
   return round === undefined ? matching.at(-1) : matching.find((entry) => entry.round === round);
 }
 export interface PlayoffRoundTeam {
@@ -202,10 +176,7 @@ export interface PlayoffRoundTeam {
   readonly seed: number;
 }
 
-export function advancePlayoffRound<
-  Row extends PlayoffRoundTeam,
-  Series extends PlayoffSeriesEvidence,
->(input: {
+export function advancePlayoffRound<Row extends PlayoffRoundTeam, Series extends PlayoffSeriesEvidence>(input: {
   readonly round: number;
   readonly previous: readonly Series[];
   readonly rows: readonly Row[] | ReadonlyMap<string, Row>;
@@ -227,16 +198,11 @@ export function advancePlayoffRound<
   const winners = input.previous.map((series) => {
     const winnerId = winnerOf(series);
     if (winnerId === null) {
-      throw new Error(
-        input.incompleteSeriesMessage?.(series) ??
-          `playoff bracket: series ${series.seriesId} is incomplete`,
-      );
+      throw new Error(input.incompleteSeriesMessage?.(series) ?? `playoff bracket: series ${series.seriesId} is incomplete`);
     }
     const row = rowsById.get(winnerId);
     if (row === undefined) {
-      throw new Error(
-        input.unknownWinnerMessage?.(winnerId) ?? `playoff bracket: unknown team ${winnerId}`,
-      );
+      throw new Error(input.unknownWinnerMessage?.(winnerId) ?? `playoff bracket: unknown team ${winnerId}`);
     }
     return row;
   });

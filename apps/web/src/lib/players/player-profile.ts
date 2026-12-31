@@ -1,17 +1,55 @@
 import { initialsOf } from '#lib/branding.js';
 import { formatFixed, formatPercent } from '#lib/format.js';
-import { ACTION_LABELS, PROFILE_RATING_GROUPS, PROFILE_RATING_LABELS, SHOT_ZONE_KEYS, SHOT_ZONE_LABELS, type PlayerProfileInput, type PlayerProfileShare, type PlayerProfileStatGroup, type PlayerProfileStats, type PlayerProfileView } from './player-profile-constants.ts';
+import {
+  ACTION_LABELS,
+  PROFILE_RATING_GROUPS,
+  PROFILE_RATING_LABELS,
+  SHOT_ZONE_KEYS,
+  SHOT_ZONE_LABELS,
+  type PlayerProfileInput,
+  type PlayerProfileShare,
+  type PlayerProfileStatGroup,
+  type PlayerProfileStats,
+  type PlayerProfileView,
+} from './player-profile-constants.ts';
 import type { PlayerProfileReference } from './player-profile-references.ts';
-import { HABIT_RULES, MAX_HABITS, MAX_STRENGTHS, MAX_WEAKNESSES, STRENGTH_RULES, WEAKNESS_RULES, allTraitsOf, summaryOf, traitsOf, type TraitContext } from './player-profile-traits.ts';
+import {
+  HABIT_RULES,
+  MAX_HABITS,
+  MAX_STRENGTHS,
+  MAX_WEAKNESSES,
+  STRENGTH_RULES,
+  WEAKNESS_RULES,
+  allTraitsOf,
+  summaryOf,
+  traitsOf,
+  type TraitContext,
+} from './player-profile-traits.ts';
 import { archetypeOf } from './player-profile-archetypes.ts';
 
-export { ACTION_LABELS, PROFILE_RATING_GROUPS, PROFILE_RATING_KEYS, PROFILE_RATING_LABELS, SHOT_ZONE_LABELS, ZERO_RATINGS, ZERO_TENDENCIES, type PlayerProfileInput, type PlayerProfileRatingGroup, type PlayerProfileRatingRow, type PlayerProfileShare, type PlayerProfileStatGroup, type PlayerProfileStatRow, type PlayerProfileStats, type PlayerProfileTrait, type PlayerProfileView, type PlayerProfileWorkload, type RatingKey, type TendencyKey } from './player-profile-constants.ts';
+export {
+  ACTION_LABELS,
+  PROFILE_RATING_GROUPS,
+  PROFILE_RATING_KEYS,
+  PROFILE_RATING_LABELS,
+  SHOT_ZONE_LABELS,
+  ZERO_RATINGS,
+  ZERO_TENDENCIES,
+  type PlayerProfileInput,
+  type PlayerProfileRatingGroup,
+  type PlayerProfileRatingRow,
+  type PlayerProfileShare,
+  type PlayerProfileStatGroup,
+  type PlayerProfileStatRow,
+  type PlayerProfileStats,
+  type PlayerProfileTrait,
+  type PlayerProfileView,
+  type PlayerProfileWorkload,
+  type RatingKey,
+  type TendencyKey,
+} from './player-profile-constants.ts';
 export { buildPlayerProfileReferences } from './player-profile-references.ts';
-export type {
-  PlayerProfileReference,
-  PlayerProfileReferences,
-  ProfileSample,
-} from './player-profile-references.ts';
+export type { PlayerProfileReference, PlayerProfileReferences, ProfileSample } from './player-profile-references.ts';
 export { defaultSlotForPositions } from './player-profile-archetypes.ts';
 
 function heightLabel(heightInches: number | null): string | null {
@@ -35,9 +73,7 @@ function formatStatPct(value: number | null): string {
   return value === null || !Number.isFinite(value) ? '\u2014' : formatPercent(value);
 }
 
-function productionGroupsOf(
-  stats: PlayerProfileStats | null | undefined,
-): PlayerProfileStatGroup[] | null {
+function productionGroupsOf(stats: PlayerProfileStats | null | undefined): PlayerProfileStatGroup[] | null {
   if (stats === null || stats === undefined) return null;
   return [
     {
@@ -65,10 +101,7 @@ function productionGroupsOf(
     {
       title: 'Advanced',
       rows: [
-        {
-          label: 'USG%',
-          value: stats.usageRate === null ? '\u2014' : `${formatStat(stats.usageRate)}%`,
-        },
+        { label: 'USG%', value: stats.usageRate === null ? '\u2014' : `${formatStat(stats.usageRate)}%` },
         { label: 'PER', value: formatStat(stats.per) },
         { label: 'BPM', value: formatStat(stats.boxPlusMinus) },
         { label: 'Games', value: String(stats.gamesPlayed) },
@@ -77,9 +110,7 @@ function productionGroupsOf(
   ];
 }
 
-function normalizeShares(
-  entries: readonly { readonly label: string; readonly weight: number }[],
-): PlayerProfileShare[] {
+function normalizeShares(entries: readonly { readonly label: string; readonly weight: number }[]): PlayerProfileShare[] {
   const total = entries.reduce((sum, entry) => sum + Math.max(0, entry.weight), 0);
   if (!(total > 0)) return [];
   return entries
@@ -88,10 +119,7 @@ function normalizeShares(
     .sort((left, right) => right.share - left.share);
 }
 
-export function buildPlayerProfile(
-  input: PlayerProfileInput,
-  reference: PlayerProfileReference | null,
-): PlayerProfileView {
+export function buildPlayerProfile(input: PlayerProfileInput, reference: PlayerProfileReference | null): PlayerProfileView {
   const context: TraitContext = {
     ratings: input.ratings,
     tendencies: input.tendencies,
@@ -105,14 +133,9 @@ export function buildPlayerProfile(
   const allStrengths = allTraitsOf(STRENGTH_RULES, context);
   const allWeaknesses = allTraitsOf(WEAKNESS_RULES, context);
   const shotDiet = normalizeShares(
-    SHOT_ZONE_KEYS.map((key, index) => ({
-      label: SHOT_ZONE_LABELS[index] ?? key,
-      weight: input.tendencies[key],
-    })),
+    SHOT_ZONE_KEYS.map((key, index) => ({ label: SHOT_ZONE_LABELS[index] ?? key, weight: input.tendencies[key] })),
   );
-  const actions = normalizeShares(
-    ACTION_LABELS.map(([key, label]) => ({ label, weight: input.tendencies[key] })),
-  );
+  const actions = normalizeShares(ACTION_LABELS.map(([key, label]) => ({ label, weight: input.tendencies[key] })));
 
   const anchors = input.anchors ?? null;
   const workload =
@@ -128,11 +151,7 @@ export function buildPlayerProfile(
   const ratingGroups = PROFILE_RATING_GROUPS.map((group) => ({
     title: group.title,
     rows: group.keys
-      .map((key) => ({
-        label: PROFILE_RATING_LABELS[key],
-        value: input.ratings[key],
-        percentile: context.rating(key),
-      }))
+      .map((key) => ({ label: PROFILE_RATING_LABELS[key], value: input.ratings[key], percentile: context.rating(key) }))
       .sort((left, right) => right.percentile - left.percentile),
   }));
 
@@ -147,15 +166,7 @@ export function buildPlayerProfile(
     overall: input.overall,
     offense: input.offense,
     defense: input.defense,
-    archetype: archetypeOf(
-      allStrengths,
-      allWeaknesses,
-      input.positions,
-      input.tendencies,
-      context,
-      input.slot,
-      input.heightInches,
-    ),
+    archetype: archetypeOf(allStrengths, allWeaknesses, input.positions, input.tendencies, context, input.slot, input.heightInches),
     summary: summaryOf(strengths, weaknesses),
     strengths,
     weaknesses,
@@ -166,8 +177,7 @@ export function buildPlayerProfile(
     ratingGroups,
     production: productionGroupsOf(input.stats),
     postseason: input.postseason ?? null,
-    cohort:
-      reference === null ? null : { label: reference.cohortLabel, size: reference.sampleSize },
+    cohort: reference === null ? null : { label: reference.cohortLabel, size: reference.sampleSize },
   };
 }
 
@@ -176,16 +186,9 @@ export interface PlayerProfileTraitChip {
   readonly tone: 'good' | 'bad';
 }
 
-export function traitChipsOf(
-  profile: PlayerProfileView,
-  perTone = 3,
-): readonly PlayerProfileTraitChip[] {
+export function traitChipsOf(profile: PlayerProfileView, perTone = 3): readonly PlayerProfileTraitChip[] {
   return [
-    ...profile.strengths
-      .slice(0, perTone)
-      .map((trait) => ({ label: trait.label, tone: 'good' as const })),
-    ...profile.weaknesses
-      .slice(0, perTone)
-      .map((trait) => ({ label: trait.label, tone: 'bad' as const })),
+    ...profile.strengths.slice(0, perTone).map((trait) => ({ label: trait.label, tone: 'good' as const })),
+    ...profile.weaknesses.slice(0, perTone).map((trait) => ({ label: trait.label, tone: 'bad' as const })),
   ];
 }

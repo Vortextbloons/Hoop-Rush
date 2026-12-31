@@ -1,4 +1,11 @@
-import type { HavocBattleInput, HavocBattleTeamInput, HavocMutationId, HavocParticipant, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+import type {
+  HavocBattleInput,
+  HavocBattleTeamInput,
+  HavocMutationId,
+  HavocParticipant,
+  SimulationPlayer,
+  SimulationTeam,
+} from '@hoop-rush/data-contracts';
 import { HAVOC_MUTATION_IDS, havocAuthoritativeChannelSchema } from '@hoop-rush/data-contracts';
 import { MAX_PERIODS_HARD_CAP } from '../../../sim/clock.ts';
 import { HavocSimulationExhaustedError } from './battle-error.ts';
@@ -9,15 +16,22 @@ import { encodeStruckTables } from '../../../sim/possession-tables.ts';
 import { createRng } from '../../../sim/rng.ts';
 import type { Rng, WeightedPickTable } from '../../../sim/rng.ts';
 import { getPossessionWasmModule } from '../../../sim/wasm-host.ts';
-import { _applyTeamBlockTemplateToWasm, _buildBattleTeamBlock, _initializeBattle, _preparedSide, _preparedSideChangesEvidence, _preparedSideKey, _readTeamBlockTemplate, _storeTeamBlockTemplate } from './battle-wasm-prepare.ts';
+import {
+  _applyTeamBlockTemplateToWasm,
+  _buildBattleTeamBlock,
+  _initializeBattle,
+  _preparedSide,
+  _preparedSideChangesEvidence,
+  _preparedSideKey,
+  _readTeamBlockTemplate,
+  _storeTeamBlockTemplate,
+} from './battle-wasm-prepare.ts';
 import type { _BattleInit, _PreparedSide, _PreparedSideResult, _TeamBlockTemplate } from './battle-wasm-prepare.ts';
 import { _decodeLedgerOutput, _decodeOutput } from './battle-wasm-decode.ts';
 import type { BattleLedgerOutput, _BattleRawOutput } from './battle-wasm-decode.ts';
 
 export const _CHANNELS = havocAuthoritativeChannelSchema.options;
-const MUTATION_INDEX = new Map<HavocMutationId, number>(
-  HAVOC_MUTATION_IDS.map((mutation, index) => [mutation, index]),
-);
+const MUTATION_INDEX = new Map<HavocMutationId, number>(HAVOC_MUTATION_IDS.map((mutation, index) => [mutation, index]));
 export const _ALL_AUTHORITATIVE = { isAuthoritative: () => true } as const;
 
 export interface BattleApronSpec {
@@ -55,14 +69,7 @@ export interface BattleKernel {
   battle_expire_extra(handle: number): void;
   battle_consume_extra(handle: number, side: number): number;
   battle_trip(handle: number, offense: number, seconds: number): number;
-  battle_run_segment(
-    handle: number,
-    offense: number,
-    seconds: number,
-    first: number,
-    possessionId: number,
-    resume: number,
-  ): number;
+  battle_run_segment(handle: number, offense: number, seconds: number, first: number, possessionId: number, resume: number): number;
   battle_finalize(handle: number, gameSeconds: number): number;
   battle_side_points_scalar(handle: number, side: number): number;
   battle_seconds(handle: number): number;
@@ -98,11 +105,7 @@ let activePickTables = new Map<number, PickEntry>();
 export let _pendingPickTables: Array<{ offset: number; entry: PickEntry }> = [];
 export let _collectPickTables = false;
 
-export function _memoryView(
-  start: number,
-  length: number,
-  Constructor: Float64ArrayConstructor,
-): Float64Array {
+export function _memoryView(start: number, length: number, Constructor: Float64ArrayConstructor): Float64Array {
   return new Constructor(currentKernel().memory.buffer, start, length);
 }
 
@@ -122,19 +125,14 @@ export function battleKernel(): BattleKernel {
     env: {
       derived_create: (pointer: number, length: number) => {
         if (derivedFactory === null) throw new Error('battle: missing derived RNG factory');
-        const seed = new TextDecoder().decode(
-          new Uint8Array(currentKernel().memory.buffer, pointer, length),
-        );
+        const seed = new TextDecoder().decode(new Uint8Array(currentKernel().memory.buffer, pointer, length));
         derivedStreams.push(derivedFactory(seed));
         return derivedStreams.length - 1;
       },
       derived_next_host: (handle: number) => requiredStream(handle).next(),
-      derived_int_host: (handle: number, min: number, max: number) =>
-        requiredStream(handle).nextInt(min, max),
+      derived_int_host: (handle: number, min: number, max: number) => requiredStream(handle).nextInt(min, max),
       derived_pick_host: (handle: number, pointer: number, length: number, total: number) => {
-        const weights = Array.from(
-          new Float64Array(currentKernel().memory.buffer, pointer, length),
-        );
+        const weights = Array.from(new Float64Array(currentKernel().memory.buffer, pointer, length));
         return requiredStream(handle).weightedPick(
           Array.from({ length }, (_, i) => i),
           { weights, total },
@@ -151,8 +149,7 @@ export function battleKernel(): BattleKernel {
       rng_pick: (pointer: number, length: number) => {
         if (activeExternalRng === null) throw new Error('havoc battle: missing external RNG');
         const entry = activePickTables.get(pointer);
-        if (entry === undefined || entry.items.length + 1 !== length)
-          throw new Error('battle: missing custom RNG pick table');
+        if (entry === undefined || entry.items.length + 1 !== length) throw new Error('battle: missing custom RNG pick table');
         const selected = activeExternalRng.weightedPickTable(entry.items, entry.table);
         const index = entry.items.indexOf(selected);
         if (index < 0) throw new Error('battle: custom RNG returned an unknown item');
@@ -179,9 +176,7 @@ export function battleKernel(): BattleKernel {
         ].map((hook) => [
           `hook_${hook}`,
           () => {
-            throw new Error(
-              `havoc battle: trip hook_${hook} is not available in the battle _kernel`,
-            );
+            throw new Error(`havoc battle: trip hook_${hook} is not available in the battle _kernel`);
           },
         ]),
       ),
@@ -192,11 +187,7 @@ export function battleKernel(): BattleKernel {
 }
 
 export function _scratch(length: number): Float64Array {
-  return new Float64Array(
-    battleKernel().memory.buffer,
-    battleKernel().battle_scratch_ptr(),
-    length,
-  );
+  return new Float64Array(battleKernel().memory.buffer, battleKernel().battle_scratch_ptr(), length);
 }
 
 const encoder = new TextEncoder();
@@ -209,11 +200,7 @@ export function _intern(handle: number, value: string): number {
   }
   const capacity = battleKernel().battle_string_scratch_capacity();
   if (bytes.length > capacity) throw new Error('havoc battle: string table overflow');
-  new Uint8Array(
-    battleKernel().memory.buffer,
-    battleKernel().battle_string_scratch_ptr(),
-    bytes.length,
-  ).set(bytes);
+  new Uint8Array(battleKernel().memory.buffer, battleKernel().battle_string_scratch_ptr(), bytes.length).set(bytes);
   const index = battleKernel().battle_intern(handle, bytes.length);
   if (index < 0) throw new Error('havoc battle: failed to _intern a string');
   return index;
@@ -227,10 +214,7 @@ export function _channelMask(channels: readonly string[]): number {
   return mask;
 }
 
-export function _mutationBits(participant: HavocParticipant): {
-  mask: number;
-  order: [number, number, number];
-} {
+export function _mutationBits(participant: HavocParticipant): { mask: number; order: [number, number, number] } {
   let mask = 0;
   const order: [number, number, number] = [0, 0, 0];
   participant.mutationPackage.forEach((entry, index) => {
@@ -274,11 +258,7 @@ export class HavocBattleWasmSimulation {
   private struck: [number, number] = [-1, -1];
   private struckInstalled: [boolean, boolean] = [false, false];
 
-  constructor(
-    input: HavocBattleInput,
-    context: EngineContext,
-    apronSpecs: readonly BattleApronSpec[] = [],
-  ) {
+  constructor(input: HavocBattleInput, context: EngineContext, apronSpecs: readonly BattleApronSpec[] = []) {
     this.input = input;
     this.context = context;
     this.init = _initializeBattle(input, context, apronSpecs);
@@ -287,34 +267,14 @@ export class HavocBattleWasmSimulation {
   private installLayouts(): void {
     const changesEvidence = _preparedSideChangesEvidence(this.input);
     const books: [_PreparedSideResult, _PreparedSideResult] = [
-      _preparedSide(
-        this.input,
-        this.init.handle,
-        0,
-        this.init.bindings,
-        this.books?.[0],
-        changesEvidence,
-      ),
-      _preparedSide(
-        this.input,
-        this.init.handle,
-        1,
-        this.init.bindings,
-        this.books?.[1],
-        changesEvidence,
-      ),
+      _preparedSide(this.input, this.init.handle, 0, this.init.bindings, this.books?.[0], changesEvidence),
+      _preparedSide(this.input, this.init.handle, 1, this.init.bindings, this.books?.[1], changesEvidence),
     ];
     const struck: [number, number] = [
       battleKernel().battle_struck_index(this.init.handle, 0),
       battleKernel().battle_struck_index(this.init.handle, 1),
     ];
-    if (
-      this.books?.[0] === books[0] &&
-      this.books[1] === books[1] &&
-      this.struck[0] === struck[0] &&
-      this.struck[1] === struck[1]
-    )
-      return;
+    if (this.books?.[0] === books[0] && this.books[1] === books[1] && this.struck[0] === struck[0] && this.struck[1] === struck[1]) return;
     const previousBooks = this.books;
     const previousStruck = this.struck;
     if (
@@ -338,11 +298,7 @@ export class HavocBattleWasmSimulation {
     }
   }
 
-  private installNormalBlock(
-    side: 0 | 1,
-    prepared: _PreparedSide,
-    books: [_PreparedSideResult, _PreparedSideResult],
-  ): void {
+  private installNormalBlock(side: 0 | 1, prepared: _PreparedSide, books: [_PreparedSideResult, _PreparedSideResult]): void {
     this.normalBlocks ??= [null, null];
     this.normalBlockTemplates ??= [null, null];
     if (_collectPickTables) {
@@ -354,22 +310,13 @@ export class HavocBattleWasmSimulation {
     }
     const opposingCount = books[(1 - side) as 0 | 1].prepared.team.players.length;
     const changesEvidence = books[0].prepared.changesEvidence || books[1].prepared.changesEvidence;
-    const key = [
-      _preparedSideKey(books[side]),
-      String(opposingCount),
-      changesEvidence ? 'e' : 'p',
-    ].join('#');
+    const key = [_preparedSideKey(books[side]), String(opposingCount), changesEvidence ? 'e' : 'p'].join('#');
     const template = _readTeamBlockTemplate(key);
     if (template !== undefined) {
       const written = _applyTeamBlockTemplateToWasm(template, prepared, books);
       this.normalBlocks[side] = null;
       this.normalBlockTemplates[side] = template;
-      const status = battleKernel().battle_install_layout(
-        this.init.handle,
-        side,
-        0,
-        written.length,
-      );
+      const status = battleKernel().battle_install_layout(this.init.handle, side, 0, written.length);
       if (status !== 0) throw new Error(`havoc battle: layout install failed (${String(status)})`);
       return;
     }
@@ -396,24 +343,15 @@ export class HavocBattleWasmSimulation {
     return installed;
   }
 
-  private installStruckLayout(
-    side: 0 | 1,
-    books: [_PreparedSideResult, _PreparedSideResult],
-  ): void {
+  private installStruckLayout(side: 0 | 1, books: [_PreparedSideResult, _PreparedSideResult]): void {
     const prepared = books[side].prepared;
     const struckIndex = this.struck[side];
     if (struckIndex < 0) return;
     const struckSlot = books[side].bindings.findIndex((binding) => binding.index === struckIndex);
     const pool = books[side].players.filter((_player, slot) => slot !== struckSlot);
-    const team: SimulationTeam = {
-      teamId: prepared.team.teamId,
-      displayName: prepared.team.displayName,
-      players: pool,
-    };
+    const team: SimulationTeam = { teamId: prepared.team.teamId, displayName: prepared.team.displayName, players: pool };
     const adjustedPrep = prepareTeam(team, this.input.profile, {
-      keyOf: (player) =>
-        books[side].bindings[books[side].players.indexOf(player)]?.participant.instanceId ??
-        player.playerId,
+      keyOf: (player) => books[side].bindings[books[side].players.indexOf(player)]?.participant.instanceId ?? player.playerId,
       responsibilitySlotOf: (player) => books[side].slots.get(player) ?? 0,
       evidenceOf: (player) => books[side].evidence.get(player),
       aggregateDivisor: 5,
@@ -432,12 +370,7 @@ export class HavocBattleWasmSimulation {
       const baseLen = written.length - 2;
       const combined = _scratch(baseLen + struck.length);
       combined.set(struck, baseLen);
-      const status = battleKernel().battle_install_layout(
-        this.init.handle,
-        side,
-        1,
-        baseLen + struck.length,
-      );
+      const status = battleKernel().battle_install_layout(this.init.handle, side, 1, baseLen + struck.length);
       if (status !== 0) throw new Error(`havoc battle: layout install failed (${String(status)})`);
       return;
     }
@@ -447,17 +380,11 @@ export class HavocBattleWasmSimulation {
   private writeLayout(side: 0 | 1, struck: 0 | 1, data: readonly number[]): void {
     const target = _scratch(data.length);
     target.set(data);
-    const status = battleKernel().battle_install_layout(
-      this.init.handle,
-      side,
-      struck,
-      data.length,
-    );
+    const status = battleKernel().battle_install_layout(this.init.handle, side, struck, data.length);
     if (status !== 0) throw new Error(`havoc battle: layout install failed (${String(status)})`);
     if (_collectPickTables) {
       const pointer = battleKernel().battle_layout_ptr(this.init.handle, side, struck);
-      for (const { offset, entry } of _pendingPickTables)
-        activePickTables.set(pointer + offset, entry);
+      for (const { offset, entry } of _pendingPickTables) activePickTables.set(pointer + offset, entry);
       _pendingPickTables = [];
     }
   }
@@ -471,12 +398,7 @@ export class HavocBattleWasmSimulation {
   }
 
   private execute<T>(
-    decode: (
-      input: HavocBattleInput,
-      handle: number,
-      bindings: readonly _ParticipantBinding[],
-      overtimePeriods: number,
-    ) => T,
+    decode: (input: HavocBattleInput, handle: number, bindings: readonly _ParticipantBinding[], overtimePeriods: number) => T,
   ): T {
     const handle = this.init.handle;
     const previousRng = activeExternalRng;
@@ -495,8 +417,7 @@ export class HavocBattleWasmSimulation {
         throw new Error('havoc battle: tipoff failed');
       }
       this.installLayouts();
-      activeExternalRng =
-        this.context.rngFactory === createRng ? null : this.context.rngFactory(this.input.seed);
+      activeExternalRng = this.context.rngFactory === createRng ? null : this.context.rngFactory(this.input.seed);
       this.offense = battleKernel().battle_open(handle) === 0 ? 0 : 1;
       this.period = 1;
       this.seconds = 720;
@@ -508,12 +429,7 @@ export class HavocBattleWasmSimulation {
         const away = battleKernel().battle_side_points_scalar(handle, 1);
         if (this.period >= 4 && home !== away) break;
         if (this.period >= MAX_PERIODS_HARD_CAP) {
-          throw new HavocSimulationExhaustedError(
-            this.period,
-            home,
-            away,
-            `seed ${this.input.seed} game ${String(this.input.gameNumber)}`,
-          );
+          throw new HavocSimulationExhaustedError(this.period, home, away, `seed ${this.input.seed} game ${String(this.input.gameNumber)}`);
         }
         this.period += 1;
         this.seconds = this.period <= 4 ? 720 : 300;

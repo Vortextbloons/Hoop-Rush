@@ -30,11 +30,7 @@ export interface RunProactiveAiTradesOptions {
  * next pick when alternatives exist, so deadline-week chatter rotates
  * through names instead of circling one player.
  */
-function _preferFreshCandidates(
-  candidates: readonly _MarketCandidate[],
-  state: UniverseState,
-  slot: number | null,
-): _MarketCandidate[] {
+function _preferFreshCandidates(candidates: readonly _MarketCandidate[], state: UniverseState, slot: number | null): _MarketCandidate[] {
   const recent = new Set<string>();
   for (const rumor of state.tradeRumors) {
     if (rumor.seasonKey !== state.seasonKey || rumor.playerId === null) continue;
@@ -45,9 +41,7 @@ function _preferFreshCandidates(
     }
   }
   if (recent.size === 0) return [...candidates];
-  const fresh = candidates.filter(
-    (candidate) => candidate.playerId === null || !recent.has(candidate.playerId),
-  );
+  const fresh = candidates.filter((candidate) => candidate.playerId === null || !recent.has(candidate.playerId));
   return fresh.length > 0 ? fresh : [...candidates];
 }
 
@@ -92,38 +86,23 @@ export function runProactiveAiTrades(
       // Whispers age out on their resolve clock; execution stays with the
       // living driver, so rumored frameworks simply go cold.
       for (const rumor of state.tradeRumors) {
-        if (
-          rumor.status === 'open' &&
-          rumor.seasonKey === state.seasonKey &&
-          rumor.resolveSlot !== null &&
-          rumor.resolveSlot <= slot
-        ) {
+        if (rumor.status === 'open' && rumor.seasonKey === state.seasonKey && rumor.resolveSlot !== null && rumor.resolveSlot <= slot) {
           rumor.status = 'fizzled';
         }
       }
       const openCap = window === 'deadline-week' ? 4 : window === 'ramp-up' ? 3 : 2;
-      const openCount = state.tradeRumors.filter(
-        (rumor) => rumor.status === 'open' && rumor.seasonKey === state.seasonKey,
-      ).length;
+      const openCount = state.tradeRumors.filter((rumor) => rumor.status === 'open' && rumor.seasonKey === state.seasonKey).length;
       const rumorChance = window === 'deadline-week' ? 0.5 : window === 'ramp-up' ? 0.3 : 0.12;
       if (slot < deadline && openCount < openCap && rumorRng.chance(rumorChance)) {
-        const candidates = _preferFreshCandidates(
-          _marketCandidates(state, rumorRng, includeUserTeamAsAi),
-          state,
-          slot,
-        );
+        const candidates = _preferFreshCandidates(_marketCandidates(state, rumorRng, includeUserTeamAsAi), state, slot);
         if (candidates.length > 0) {
           const demandCandidates = candidates.filter((entry) => entry.kind === 'star-demand');
           const useDemand = demandCandidates.length > 0 && rumorRng.chance(0.55);
           const pool = useDemand ? demandCandidates : candidates;
           const candidate = pool[rumorRng.nextInt(0, pool.length - 1)];
           if (candidate !== undefined) {
-            const allowThree =
-              window !== 'quiet-early' && (window === 'deadline-week' || rumorRng.chance(0.5));
-            const found = _findProposalForCandidate(state, candidate, rumorRng, {
-              allowThreeTeam: allowThree,
-              includeUserTeamAsAi,
-            });
+            const allowThree = window !== 'quiet-early' && (window === 'deadline-week' || rumorRng.chance(0.5));
+            const found = _findProposalForCandidate(state, candidate, rumorRng, { allowThreeTeam: allowThree, includeUserTeamAsAi });
             _createRumor(state, slot, window, candidate, found, rumorRng);
             rumorsCreated += 1;
           }
@@ -134,28 +113,18 @@ export function runProactiveAiTrades(
   }
 
   const openCap = window === 'deadline-week' ? 4 : window === 'ramp-up' ? 3 : 2;
-  const openCount = state.tradeRumors.filter(
-    (rumor) => rumor.status === 'open' && rumor.seasonKey === state.seasonKey,
-  ).length;
+  const openCount = state.tradeRumors.filter((rumor) => rumor.status === 'open' && rumor.seasonKey === state.seasonKey).length;
   const rumorChance = window === 'deadline-week' ? 0.55 : window === 'ramp-up' ? 0.38 : 0.2;
   if ((slot === deadline || rumorRng.chance(rumorChance)) && openCount < openCap) {
-    const candidates = _preferFreshCandidates(
-      _marketCandidates(state, rumorRng, includeUserTeamAsAi),
-      state,
-      slot,
-    );
+    const candidates = _preferFreshCandidates(_marketCandidates(state, rumorRng, includeUserTeamAsAi), state, slot);
     if (candidates.length > 0) {
       const demandCandidates = candidates.filter((entry) => entry.kind === 'star-demand');
       const useDemand = demandCandidates.length > 0 && rumorRng.chance(0.55);
       const pool = useDemand ? demandCandidates : candidates;
       const candidate = pool[rumorRng.nextInt(0, pool.length - 1)];
       if (candidate !== undefined) {
-        const allowThree =
-          window !== 'quiet-early' && (window === 'deadline-week' || rumorRng.chance(0.5));
-        const found = _findProposalForCandidate(state, candidate, rumorRng, {
-          allowThreeTeam: allowThree,
-          includeUserTeamAsAi,
-        });
+        const allowThree = window !== 'quiet-early' && (window === 'deadline-week' || rumorRng.chance(0.5));
+        const found = _findProposalForCandidate(state, candidate, rumorRng, { allowThreeTeam: allowThree, includeUserTeamAsAi });
         if (found === null || _proposalTotalPlayers(found.proposal) > 0) {
           _createRumor(state, slot, window, candidate, found, rumorRng);
           rumorsCreated += 1;
@@ -166,28 +135,16 @@ export function runProactiveAiTrades(
 
   const dueRumors = state.tradeRumors
     .filter(
-      (rumor) =>
-        rumor.status === 'open' &&
-        rumor.seasonKey === state.seasonKey &&
-        rumor.resolveSlot !== null &&
-        rumor.resolveSlot <= slot,
+      (rumor) => rumor.status === 'open' && rumor.seasonKey === state.seasonKey && rumor.resolveSlot !== null && rumor.resolveSlot <= slot,
     )
-    .sort(
-      (left, right) =>
-        (left.resolveSlot ?? 0) - (right.resolveSlot ?? 0) ||
-        compareIds(left.rumorId, right.rumorId),
-    );
+    .sort((left, right) => (left.resolveSlot ?? 0) - (right.resolveSlot ?? 0) || compareIds(left.rumorId, right.rumorId));
   for (const rumor of dueRumors) {
     if (tradesExecuted < dailyCap) {
       const closes = rumor.proposal !== null && execRng.chance(rumor.confidence / 100);
       if (closes && rumor.proposal !== null) {
-        const applied = _executeAiTrade(
-          state,
-          rumor.proposal,
-          slot,
-          _dealSummary(state, rumor.proposal, rumor.detail),
-          { demandDriven: rumor.kind === 'star-demand' },
-        );
+        const applied = _executeAiTrade(state, rumor.proposal, slot, _dealSummary(state, rumor.proposal, rumor.detail), {
+          demandDriven: rumor.kind === 'star-demand',
+        });
         rumor.status = applied ? 'executed' : 'fizzled';
         if (applied) tradesExecuted += 1;
         continue;
@@ -199,19 +156,11 @@ export function runProactiveAiTrades(
     }
   }
 
-  const seasonDeals = state.leagueTransactions.filter(
-    (entry) => entry.seasonKey === state.seasonKey && entry.slot !== null,
-  ).length;
+  const seasonDeals = state.leagueTransactions.filter((entry) => entry.seasonKey === state.seasonKey && entry.slot !== null).length;
   const directChance = window === 'deadline-week' ? 0.45 : window === 'ramp-up' ? 0.24 : 0.06;
-  const shouldTryDirect =
-    (slot === deadline && tradesExecuted === 0) ||
-    (directChance > 0 && dealRng.chance(directChance));
+  const shouldTryDirect = (slot === deadline && tradesExecuted === 0) || (directChance > 0 && dealRng.chance(directChance));
   if (shouldTryDirect && tradesExecuted < dailyCap && seasonDeals < 14) {
-    const candidates = _preferFreshCandidates(
-      _marketCandidates(state, dealRng, includeUserTeamAsAi),
-      state,
-      slot,
-    );
+    const candidates = _preferFreshCandidates(_marketCandidates(state, dealRng, includeUserTeamAsAi), state, slot);
     const demandCandidates = candidates.filter((entry) => entry.kind === 'star-demand');
     const playerCandidates = candidates.filter((entry) => entry.playerId !== null);
     const maxAttempts =
@@ -227,22 +176,16 @@ export function runProactiveAiTrades(
             ? playerCandidates
             : candidates;
       const candidate =
-        slot === deadline && tradesExecuted === 0 && attempt < pool.length
-          ? pool[attempt]
-          : pool[dealRng.nextInt(0, pool.length - 1)];
+        slot === deadline && tradesExecuted === 0 && attempt < pool.length ? pool[attempt] : pool[dealRng.nextInt(0, pool.length - 1)];
       if (candidate === undefined) break;
       const found = _findProposalForCandidate(state, candidate, dealRng, {
         allowThreeTeam: window === 'deadline-week' || candidate.kind === 'star-demand',
         includeUserTeamAsAi,
       });
       if (found === null) continue;
-      const applied = _executeAiTrade(
-        state,
-        found.proposal,
-        slot,
-        _dealSummary(state, found.proposal),
-        { demandDriven: found.demandDriven === true },
-      );
+      const applied = _executeAiTrade(state, found.proposal, slot, _dealSummary(state, found.proposal), {
+        demandDriven: found.demandDriven === true,
+      });
       if (applied) {
         tradesExecuted += 1;
         break;
@@ -258,50 +201,31 @@ export function runProactiveAiTrades(
   // else) — instead of only the league's twelve highest overalls, which
   // are precisely the players nobody will move at the deadline.
   if (slot === deadline && tradesExecuted === 0 && seasonDeals < 14) {
-    const isAiTeam = (teamId: string): boolean =>
-      includeUserTeamAsAi || teamId !== state.userTeamId;
-    const pool: _MarketCandidate[] = _preferFreshCandidates(
-      _marketCandidates(state, dealRng, includeUserTeamAsAi),
-      state,
-      slot,
-    ).filter((candidate) => candidate.playerId !== null);
-    const seen = new Set(
-      pool.map((candidate) => `${candidate.sellerTeamId}:${candidate.playerId}`),
+    const isAiTeam = (teamId: string): boolean => includeUserTeamAsAi || teamId !== state.userTeamId;
+    const pool: _MarketCandidate[] = _preferFreshCandidates(_marketCandidates(state, dealRng, includeUserTeamAsAi), state, slot).filter(
+      (candidate) => candidate.playerId !== null,
     );
+    const seen = new Set(pool.map((candidate) => `${candidate.sellerTeamId}:${candidate.playerId}`));
     for (const team of state.teams) {
       if (!isAiTeam(team.teamId)) continue;
       const rotation = [...state.players]
         .filter((player) => player.teamId === team.teamId)
         .sort(
           (left, right) =>
-            right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-            compareIds(left.playerId, right.playerId),
+            right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
         )
         .slice(2, 8);
       for (const player of rotation) {
         const key = `${team.teamId}:${player.playerId}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        pool.push({
-          sellerTeamId: team.teamId,
-          playerId: player.playerId,
-          assetId: null,
-          kind: 'quiet-feeler',
-        });
+        pool.push({ sellerTeamId: team.teamId, playerId: player.playerId, assetId: null, kind: 'quiet-feeler' });
       }
     }
     for (const candidate of shuffle(pool, dealRng).slice(0, 24)) {
-      const found = _findProposalForCandidate(state, candidate, dealRng, {
-        allowThreeTeam: true,
-        includeUserTeamAsAi,
-      });
+      const found = _findProposalForCandidate(state, candidate, dealRng, { allowThreeTeam: true, includeUserTeamAsAi });
       if (found === null) continue;
-      const applied = _executeAiTrade(
-        state,
-        found.proposal,
-        slot,
-        _dealSummary(state, found.proposal),
-      );
+      const applied = _executeAiTrade(state, found.proposal, slot, _dealSummary(state, found.proposal));
       if (applied) {
         tradesExecuted += 1;
         break;
@@ -310,11 +234,7 @@ export function runProactiveAiTrades(
   }
 
   const offerChance = window === 'deadline-week' ? 0.2 : window === 'ramp-up' ? 0.09 : 0.05;
-  if (
-    options.skipIncomingOffers !== true &&
-    offerRng.chance(offerChance) &&
-    _maybeCreateIncomingOffer(state, slot, window, offerRng)
-  ) {
+  if (options.skipIncomingOffers !== true && offerRng.chance(offerChance) && _maybeCreateIncomingOffer(state, slot, window, offerRng)) {
     offersCreated += 1;
   }
   return { tradesExecuted, rumorsCreated, offersCreated };
@@ -334,11 +254,7 @@ export function runUniverseOffseasonAiTrades(state: UniverseState): {
   const zero = { tradesExecuted: 0, rumorsCreated: 0, offersCreated: 0 };
   if (state.phase !== 'options-extensions-fa') return zero;
   if (state.offseason?.completed !== true) return zero;
-  if (
-    state.tradeRumors.some(
-      (rumor) => rumor.seasonKey === state.seasonKey && rumor.marketWindow === 'offseason',
-    )
-  ) {
+  if (state.tradeRumors.some((rumor) => rumor.seasonKey === state.seasonKey && rumor.marketWindow === 'offseason')) {
     return zero;
   }
   expireUniverseIncomingOffers(state);
@@ -361,9 +277,7 @@ export function runUniverseOffseasonAiTrades(state: UniverseState): {
     const candidate = pool[rng.nextInt(0, pool.length - 1)];
     if (candidate === undefined) break;
     triedKeys.add(`${candidate.sellerTeamId}:${candidate.playerId ?? ''}`);
-    const found = _findProposalForCandidate(state, candidate, rng, {
-      allowThreeTeam: rng.chance(0.45),
-    });
+    const found = _findProposalForCandidate(state, candidate, rng, { allowThreeTeam: rng.chance(0.45) });
     // Rumor-only passes (no real framework) never reach the wire: a
     // rumor created and fizzled in the same tick is just noise. Real
     // frameworks either close now or stay open for the offseason window
@@ -372,13 +286,9 @@ export function runUniverseOffseasonAiTrades(state: UniverseState): {
     const rumor = _createRumor(state, null, 'offseason', candidate, found, rng);
     rumorsCreated += 1;
     if (rng.chance(rumor.confidence / 100)) {
-      const applied = _executeAiTrade(
-        state,
-        found.proposal,
-        null,
-        _dealSummary(state, found.proposal),
-        { demandDriven: found.demandDriven === true },
-      );
+      const applied = _executeAiTrade(state, found.proposal, null, _dealSummary(state, found.proposal), {
+        demandDriven: found.demandDriven === true,
+      });
       rumor.status = applied ? 'executed' : 'fizzled';
       if (applied) tradesExecuted += 1;
     }

@@ -1,9 +1,27 @@
-import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE, LINEUP_STRUCTURE, canPlay, universeStateSchema, type FranchiseId, type UniverseFantasyDraftSetup, type UniversePlayer, type UniverseState, type PlayerId, type Position, type Seed } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
+  LINEUP_STRUCTURE,
+  canPlay,
+  universeStateSchema,
+  type FranchiseId,
+  type UniverseFantasyDraftSetup,
+  type UniversePlayer,
+  type UniverseState,
+  type PlayerId,
+  type Position,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../../../sim/rng.ts';
 import { createUniverseReplacementPlayer } from '../../replacement-player.ts';
 import { historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
 import { toUniverseHistoricalPlayer } from '../../variants/hot-seat/scenarios/players.ts';
-import type { UniverseHistoricalCatalog, UniverseHistoricalPlayer, UniverseHistoricalSeason, UniverseHistoricalTeam } from '../../variants/hot-seat/scenarios/types.ts';
+import type {
+  UniverseHistoricalCatalog,
+  UniverseHistoricalPlayer,
+  UniverseHistoricalSeason,
+  UniverseHistoricalTeam,
+} from '../../variants/hot-seat/scenarios/types.ts';
 import { createUniverseBaseState, universeHealthSettingsForSetup, type UniverseInitialTeam } from '../../state.ts';
 import { compareIds } from '../../util.ts';
 
@@ -79,26 +97,19 @@ export function fantasyDraftCanFieldStartingFive(
  * legal starting five. Pure — shared by the builder and its tests.
  */
 export function validateFantasyDraftSelection(
-  pool: readonly {
-    readonly playerId: string;
-    readonly positions: { readonly playable: readonly Position[] };
-  }[],
+  pool: readonly { readonly playerId: string; readonly positions: { readonly playable: readonly Position[] } }[],
   playerIds: readonly string[],
 ): FantasyDraftValidation {
   const issues: string[] = [];
   if (playerIds.length !== FANTASY_DRAFT_ROSTER_SIZE) {
-    issues.push(
-      `fantasy draft needs exactly ${String(FANTASY_DRAFT_ROSTER_SIZE)} players (got ${String(playerIds.length)})`,
-    );
+    issues.push(`fantasy draft needs exactly ${String(FANTASY_DRAFT_ROSTER_SIZE)} players (got ${String(playerIds.length)})`);
   }
   const seen = new Set<string>();
   for (const playerId of playerIds) {
     if (seen.has(playerId)) issues.push(`duplicate pick ${playerId}`);
     seen.add(playerId);
   }
-  const poolById = new Map<string, (typeof pool)[number]>(
-    pool.map((player) => [player.playerId, player]),
-  );
+  const poolById = new Map<string, (typeof pool)[number]>(pool.map((player) => [player.playerId, player]));
   const picked: { positions: { playable: readonly Position[] } }[] = [];
   for (const playerId of seen) {
     const entry = poolById.get(playerId);
@@ -108,14 +119,8 @@ export function validateFantasyDraftSelection(
       picked.push(entry);
     }
   }
-  if (
-    issues.length === 0 &&
-    picked.length === FANTASY_DRAFT_ROSTER_SIZE &&
-    !fantasyDraftCanFieldStartingFive(picked)
-  ) {
-    issues.push(
-      'picked roster cannot field a legal starting five (needs a distinct playable PG, SG, SF, PF and C)',
-    );
+  if (issues.length === 0 && picked.length === FANTASY_DRAFT_ROSTER_SIZE && !fantasyDraftCanFieldStartingFive(picked)) {
+    issues.push('picked roster cannot field a legal starting five (needs a distinct playable PG, SG, SF, PF and C)');
   }
   return { ok: issues.length === 0, issues };
 }
@@ -135,16 +140,12 @@ function seasonPool(season: UniverseHistoricalSeason): DraftPoolPlayer[] {
 function rankDraftValue(left: DraftPoolPlayer, right: DraftPoolPlayer): number {
   return (
     right.candidate.summaryRatings.overallRating - left.candidate.summaryRatings.overallRating ||
-    (right.candidate.anchors?.minutesPerGame ?? 0) -
-      (left.candidate.anchors?.minutesPerGame ?? 0) ||
+    (right.candidate.anchors?.minutesPerGame ?? 0) - (left.candidate.anchors?.minutesPerGame ?? 0) ||
     compareIds(left.candidate.playerId, right.candidate.playerId)
   );
 }
 
-function takeBest(
-  remaining: DraftPoolPlayer[],
-  focusSlot: Position | null,
-): DraftPoolPlayer | null {
+function takeBest(remaining: DraftPoolPlayer[], focusSlot: Position | null): DraftPoolPlayer | null {
   if (remaining.length === 0) return null;
   let bestIndex = -1;
   if (focusSlot !== null) {
@@ -211,13 +212,8 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
   // starting slots by best available playable player, the rest are bench
   // value picks. The pool drains in a fixed order, so no playerId can be
   // assigned twice; leftovers become free agents below.
-  const aiTeams: UniverseHistoricalTeam[] = season.teams.filter(
-    (team) => team.teamId !== userTeamId,
-  );
-  const draftOrder = shuffle(
-    aiTeams,
-    createRng(`${runSeed}:fantasy-draft:order:${setup.seasonKey}`),
-  );
+  const aiTeams: UniverseHistoricalTeam[] = season.teams.filter((team) => team.teamId !== userTeamId);
+  const draftOrder = shuffle(aiTeams, createRng(`${runSeed}:fantasy-draft:order:${setup.seasonKey}`));
   for (let round = 0; round < FANTASY_DRAFT_ROSTER_SIZE; round += 1) {
     const sequence = round % 2 === 1 ? [...draftOrder].reverse() : draftOrder;
     const focusSlot = round < LINEUP_STRUCTURE.length ? (LINEUP_STRUCTURE[round] ?? null) : null;
@@ -250,8 +246,7 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
     let depthAdded = 0;
     while (roster.length + depthAdded < FANTASY_DRAFT_ROSTER_SIZE) {
       depthIndex += 1;
-      const playerId =
-        `hs-fantasy-depth-${String(season.seasonYear)}-${team.teamId}-${String(depthIndex)}` as PlayerId;
+      const playerId = `hs-fantasy-depth-${String(season.seasonYear)}-${team.teamId}-${String(depthIndex)}` as PlayerId;
       if (rosteredIds.has(playerId)) continue;
       depthAdded += 1;
       const depth = createUniverseReplacementPlayer({
@@ -300,14 +295,8 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
   // The variant field is owned by the MyNBA setup contract; attach it
   // before parsing so the returned state is schema-valid with or without
   // the field landed in universeStateSchema yet.
-  const parsed = universeStateSchema.parse({
-    ...withFreeAgents,
-    variant: 'fantasy-draft',
-  });
-  const tagged: FantasyDraftState = {
-    ...parsed,
-    variant: 'fantasy-draft',
-  };
+  const parsed = universeStateSchema.parse({ ...withFreeAgents, variant: 'fantasy-draft' });
+  const tagged: FantasyDraftState = { ...parsed, variant: 'fantasy-draft' };
   if (tagged.players.length === 0) {
     throw new Error('fantasy draft: built state has no rostered players');
   }
@@ -316,9 +305,7 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
   for (const team of teamsSorted) {
     const count = tagged.players.filter((player) => player.teamId === team.teamId).length;
     if (count < FANTASY_DRAFT_ROSTER_SIZE || count > UNIVERSE_MAX_ROSTER_SIZE) {
-      throw new Error(
-        `fantasy draft: team ${team.teamId} has ${String(count)} players after the draft`,
-      );
+      throw new Error(`fantasy draft: team ${team.teamId} has ${String(count)} players after the draft`);
     }
   }
   return tagged;

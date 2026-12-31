@@ -1,12 +1,12 @@
-import { THREE_POINT_RECONSTRUCTION_VERSION, type ReconstructedThreePointProfile, type ThreePointReconstructionArtifact } from '@hoop-rush/data-contracts';
+import {
+  THREE_POINT_RECONSTRUCTION_VERSION,
+  type ReconstructedThreePointProfile,
+  type ThreePointReconstructionArtifact,
+} from '@hoop-rush/data-contracts';
 import { normalQuantile, sigmoid } from './math.ts';
 import { extractRawFeatures, missingFeatureCount, type FeatureContext, type ReconstructionRow } from './rows.ts';
 function featureContextFromArtifact(artifact: ThreePointReconstructionArtifact): FeatureContext {
-  return {
-    ftPriors: artifact.priors.ftPriors,
-    twoPctMeans: artifact.position2pMeans,
-    missingDefaults: artifact.missingDefaults,
-  };
+  return { ftPriors: artifact.priors.ftPriors, twoPctMeans: artifact.position2pMeans, missingDefaults: artifact.missingDefaults };
 }
 interface PosteriorPrediction {
   mean: number;
@@ -50,10 +50,7 @@ export function predictReconstructedProfile(
     return (value - norm.mean) / norm.std;
   };
   const x = artifact.featureNames.map((name) => mean(name));
-  const coefficientsOf = (model: {
-    intercept: number;
-    coefficients: Record<string, number>;
-  }): number[] => [
+  const coefficientsOf = (model: { intercept: number; coefficients: Record<string, number> }): number[] => [
     model.intercept,
     ...artifact.featureNames.map((name) => model.coefficients[name] ?? 0),
   ];
@@ -71,25 +68,11 @@ export function predictReconstructedProfile(
   );
   const thresholds = artifact.confidenceThresholds;
   const confidence: ReconstructedThreePointProfile['confidence'] =
-    accuracy.stdDev < thresholds.highStdDev && missing === 0
-      ? 'high'
-      : accuracy.stdDev < thresholds.mediumStdDev
-        ? 'medium'
-        : 'low';
+    accuracy.stdDev < thresholds.highStdDev && missing === 0 ? 'high' : accuracy.stdDev < thresholds.mediumStdDev ? 'medium' : 'low';
   const translation = artifact.attemptRateTranslation;
   const cap = translation.caps[row.positionGroup];
   const translated = (value: number): number => Math.min(cap, value * translation.factor);
-  const sourceFields = [
-    'ftm',
-    'fta',
-    'fga',
-    'assists',
-    'position',
-    'heightInches',
-    'weightLbs',
-    'age',
-    'season',
-  ];
+  const sourceFields = ['ftm', 'fta', 'fga', 'assists', 'position', 'heightInches', 'weightLbs', 'age', 'season'];
   return {
     profile: {
       modelVersion: THREE_POINT_RECONSTRUCTION_VERSION,
@@ -102,10 +85,7 @@ export function predictReconstructedProfile(
       confidence,
       floor: artifact.floors.floor,
       zoneFloors: artifact.floors.zoneFloors,
-      evidence: {
-        missingFeatures: missing,
-        sourceFields,
-      },
+      evidence: { missingFeatures: missing, sourceFields },
     },
     sourceFields,
   };
@@ -113,10 +93,7 @@ export function predictReconstructedProfile(
 function clampStdDev(value: number): number {
   return round6(Math.min(0.5, value));
 }
-export function ratingFromAccuracy(
-  artifact: ThreePointReconstructionArtifact,
-  accuracy: number,
-): number {
+export function ratingFromAccuracy(artifact: ThreePointReconstructionArtifact, accuracy: number): number {
   const points = [...artifact.ratingMapping.points].sort((a, b) => a.accuracy - b.accuracy);
   const first = points[0];
   const last = points[points.length - 1];

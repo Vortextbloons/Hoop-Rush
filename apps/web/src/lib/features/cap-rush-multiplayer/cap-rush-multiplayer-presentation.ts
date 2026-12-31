@@ -1,4 +1,18 @@
-import type { CapRushLeagueGame, CapRushLeagueScheduleEntry, CapRushMultiplayerAuction, CapRushMultiplayerLockedInputs, CapRushMultiplayerCommandRejectionCode, CapRushMultiplayerMarketPlayer, CapRushMultiplayerRecruitment, CapRushMultiplayerRound, CapRushMultiplayerSeatId, CapRushMultiplayerState, CapRushPayrollStatus, CapRushPostseasonUserOutcome, Position } from '@hoop-rush/data-contracts';
+import type {
+  CapRushLeagueGame,
+  CapRushLeagueScheduleEntry,
+  CapRushMultiplayerAuction,
+  CapRushMultiplayerLockedInputs,
+  CapRushMultiplayerCommandRejectionCode,
+  CapRushMultiplayerMarketPlayer,
+  CapRushMultiplayerRecruitment,
+  CapRushMultiplayerRound,
+  CapRushMultiplayerSeatId,
+  CapRushMultiplayerState,
+  CapRushPayrollStatus,
+  CapRushPostseasonUserOutcome,
+  Position,
+} from '@hoop-rush/data-contracts';
 import { CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS, CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS, POSITIONS } from '@hoop-rush/data-contracts';
 import { capRushPayrollStatus } from '@hoop-rush/engine';
 import { formatMillions } from '#lib/format.js';
@@ -7,10 +21,7 @@ export function seatLabel(seat: CapRushMultiplayerSeatId): string {
   return seat === 'p1' ? 'Host' : 'Guest';
 }
 
-export function seatLabelFor(
-  seat: CapRushMultiplayerSeatId,
-  localSeat: CapRushMultiplayerSeatId,
-): string {
+export function seatLabelFor(seat: CapRushMultiplayerSeatId, localSeat: CapRushMultiplayerSeatId): string {
   return seat === localSeat ? 'You' : seatLabel(seat);
 }
 
@@ -51,10 +62,7 @@ export function capRushPlaybackResolved(
   seat: CapRushMultiplayerSeatId,
 ): boolean {
   return (
-    season?.playbackAcks.some(
-      (ack) =>
-        ack.gameId === gameId && ack.seat === seat && ack.resolved && ack.cursor === ack.total,
-    ) ?? false
+    season?.playbackAcks.some((ack) => ack.gameId === gameId && ack.seat === seat && ack.resolved && ack.cursor === ack.total) ?? false
   );
 }
 
@@ -71,51 +79,35 @@ export interface AuctionClock {
   readonly urgent: boolean;
 }
 
-export function auctionClock(
-  auction: CapRushMultiplayerAuction | null,
-  nowMs: number,
-): AuctionClock {
+export function auctionClock(auction: CapRushMultiplayerAuction | null, nowMs: number): AuctionClock {
   if (auction === null) return { remainingMs: 0, label: '—', urgent: false };
   const remaining = remainingMs(auction.endsAtIso, nowMs);
   return {
     remainingMs: remaining,
-    label:
-      auction.status === 'open' ? (remaining <= 0 ? 'Pending' : clockLabel(remaining)) : 'Closed',
+    label: auction.status === 'open' ? (remaining <= 0 ? 'Pending' : clockLabel(remaining)) : 'Closed',
     urgent: auction.status === 'open' && remaining <= 10_000,
   };
 }
 
-export function currentRound(
-  recruitment: CapRushMultiplayerRecruitment,
-): CapRushMultiplayerRecruitment['rounds'][number] {
+export function currentRound(recruitment: CapRushMultiplayerRecruitment): CapRushMultiplayerRecruitment['rounds'][number] {
   const round = recruitment.rounds[recruitment.rounds.length - 1];
   if (round === undefined) throw new Error('the recruitment has no active round');
   return round;
 }
 
-export function playerById(
-  recruitment: CapRushMultiplayerRecruitment,
-  playerId: string,
-): CapRushMultiplayerMarketPlayer | undefined {
+export function playerById(recruitment: CapRushMultiplayerRecruitment, playerId: string): CapRushMultiplayerMarketPlayer | undefined {
   return recruitment.market.players.find((player) => player.playerId === playerId);
 }
 
-export function nextMinimumBid(
-  auction: CapRushMultiplayerAuction,
-  player: CapRushMultiplayerMarketPlayer,
-): number {
+export function nextMinimumBid(auction: CapRushMultiplayerAuction, player: CapRushMultiplayerMarketPlayer): number {
   return auction.leaderBidDollars === null
     ? player.minimumBidDollars
     : auction.leaderBidDollars + CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS;
 }
 
-export type LotState =
-  'open' | 'you-lead' | 'outbid' | 'sold-to-you' | 'sold-to-opponent' | 'unsold';
+export type LotState = 'open' | 'you-lead' | 'outbid' | 'sold-to-you' | 'sold-to-opponent' | 'unsold';
 
-export function lotState(
-  auction: CapRushMultiplayerAuction,
-  localSeat: CapRushMultiplayerSeatId,
-): LotState {
+export function lotState(auction: CapRushMultiplayerAuction, localSeat: CapRushMultiplayerSeatId): LotState {
   if (auction.status === 'closed') {
     if (auction.winningSeat === null) return 'unsold';
     return auction.winningSeat === localSeat ? 'sold-to-you' : 'sold-to-opponent';
@@ -142,24 +134,17 @@ export function lotStateLabel(state: LotState): string {
 }
 
 export function activeRound(recruitment: CapRushMultiplayerRecruitment): CapRushMultiplayerRound {
-  return (
-    recruitment.rounds.find((round) => round.index === recruitment.roundIndex) ??
-    currentRound(recruitment)
-  );
+  return recruitment.rounds.find((round) => round.index === recruitment.roundIndex) ?? currentRound(recruitment);
 }
 
 export function teamNameOf(locked: CapRushMultiplayerLockedInputs | null, teamId: string): string {
   if (locked === null) return teamId;
-  if (locked.seats.p1.franchise.franchiseId === teamId)
-    return locked.seats.p1.franchise.displayName;
-  if (locked.seats.p2.franchise.franchiseId === teamId)
-    return locked.seats.p2.franchise.displayName;
+  if (locked.seats.p1.franchise.franchiseId === teamId) return locked.seats.p1.franchise.displayName;
+  if (locked.seats.p2.franchise.franchiseId === teamId) return locked.seats.p2.franchise.displayName;
   return locked.opponents.find((entry) => entry.team.teamId === teamId)?.team.displayName ?? teamId;
 }
 
-export function seatOrder(
-  localSeat: CapRushMultiplayerSeatId,
-): readonly [CapRushMultiplayerSeatId, CapRushMultiplayerSeatId] {
+export function seatOrder(localSeat: CapRushMultiplayerSeatId): readonly [CapRushMultiplayerSeatId, CapRushMultiplayerSeatId] {
   return localSeat === 'p1' ? ['p1', 'p2'] : ['p2', 'p1'];
 }
 
@@ -223,10 +208,7 @@ export interface BidQuickChoice {
   readonly hint: string;
 }
 
-export function bidQuickChoices(
-  auction: CapRushMultiplayerAuction,
-  player: CapRushMultiplayerMarketPlayer,
-): BidQuickChoice[] {
+export function bidQuickChoices(auction: CapRushMultiplayerAuction, player: CapRushMultiplayerMarketPlayer): BidQuickChoice[] {
   const baseline = auction.leaderBidDollars ?? player.minimumBidDollars;
   const offset = CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS;
   const choices: BidQuickChoice[] = [
@@ -254,10 +236,7 @@ export interface SeatPayrollSummary {
   readonly filledPositions: readonly Position[];
 }
 
-export function seatPayrollSummary(
-  state: CapRushMultiplayerState,
-  seat: CapRushMultiplayerSeatId,
-): SeatPayrollSummary {
+export function seatPayrollSummary(state: CapRushMultiplayerState, seat: CapRushMultiplayerSeatId): SeatPayrollSummary {
   const recruitment = state.recruitment;
   const lockedPayroll = state.locked?.seats[seat].payrollDollars ?? null;
   const signedPayrollDollars = lockedPayroll ?? recruitment?.seats[seat].payrollDollars ?? 0;
@@ -273,14 +252,9 @@ export function seatPayrollSummary(
   const bindingBidDollars = bindingAuction?.leaderBidDollars ?? null;
   const bindingPlayerId = bindingAuction?.playerId ?? null;
   const bindingPlayerName =
-    bindingPlayerId === null || recruitment === null
-      ? null
-      : (playerById(recruitment, bindingPlayerId)?.displayName ?? null);
+    bindingPlayerId === null || recruitment === null ? null : (playerById(recruitment, bindingPlayerId)?.displayName ?? null);
   const payrollDollars = signedPayrollDollars + (bindingBidDollars ?? 0);
-  const filledPositions =
-    state.locked?.seats[seat].picks.map((pick) => pick.slot) ??
-    recruitment?.seats[seat].filledPositions ??
-    [];
+  const filledPositions = state.locked?.seats[seat].picks.map((pick) => pick.slot) ?? recruitment?.seats[seat].filledPositions ?? [];
   return {
     signedPayrollDollars,
     bindingBidDollars,
@@ -302,14 +276,9 @@ export interface BidProjection {
   readonly overHardLimit: boolean;
 }
 
-export function bidProjection(
-  state: CapRushMultiplayerState,
-  seat: CapRushMultiplayerSeatId,
-  totalDollars: number,
-): BidProjection {
+export function bidProjection(state: CapRushMultiplayerState, seat: CapRushMultiplayerSeatId, totalDollars: number): BidProjection {
   const summary = seatPayrollSummary(state, seat);
-  const projectedPayrollDollars =
-    summary.signedPayrollDollars + Math.max(totalDollars, summary.bindingBidDollars ?? 0);
+  const projectedPayrollDollars = summary.signedPayrollDollars + Math.max(totalDollars, summary.bindingBidDollars ?? 0);
   const headroomDollars = CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS - projectedPayrollDollars;
   return {
     signedPayrollDollars: summary.signedPayrollDollars,
@@ -345,20 +314,14 @@ export interface CapRushBidAttempt {
   readonly code: string | null;
 }
 
-export function bidRejectionNotice(
-  code: string | null,
-  context: BidRejectionContext,
-): BidRejectionNotice {
+export function bidRejectionNotice(code: string | null, context: BidRejectionContext): BidRejectionNotice {
   const position = positionLabel(context.position);
   switch (code) {
     case 'auction-closed':
       return { message: 'That auction has closed. Pick another lot.', action: null };
     case 'invalid-phase':
     case 'round-mismatch':
-      return {
-        message: 'This position round has closed. The board is refreshing.',
-        action: null,
-      };
+      return { message: 'This position round has closed. The board is refreshing.', action: null };
     case 'position-filled':
       return { message: `You already signed a ${position} this round.`, action: null };
     case 'multiple-leads':
@@ -370,11 +333,7 @@ export function bidRejectionNotice(
         action:
           context.leadPlayerId === null || context.leadPlayerId === undefined
             ? null
-            : {
-                kind: 'view-lead',
-                playerId: context.leadPlayerId,
-                label: `View ${context.leadPlayerName ?? 'your lead'}`,
-              },
+            : { kind: 'view-lead', playerId: context.leadPlayerId, label: `View ${context.leadPlayerName ?? 'your lead'}` },
       };
     case 'bid-too-low':
       return {
@@ -382,23 +341,15 @@ export function bidRejectionNotice(
         action: { kind: 'use-next-bid', totalDollars: context.nextMinimumDollars },
       };
     case 'budget-rejected':
-      return {
-        message: 'That total is outside the room budget rules for this bid.',
-        action: null,
-      };
+      return { message: 'That total is outside the room budget rules for this bid.', action: null };
     case 'completion-rejected':
       return {
-        message:
-          'That bid would leave the two teams unable to fill every position under the hard limit. Lower the total.',
+        message: 'That bid would leave the two teams unable to fill every position under the hard limit. Lower the total.',
         action: null,
       };
     case 'stale-revision':
     case 'command-conflict':
-      return {
-        message:
-          'Another update landed first. The board refreshed; review the total and try again.',
-        action: null,
-      };
+      return { message: 'Another update landed first. The board refreshed; review the total and try again.', action: null };
     case 'not-a-member':
       return { message: 'You are not an active member of this room.', action: null };
     case 'not-ready':
@@ -406,10 +357,7 @@ export function bidRejectionNotice(
     case 'expired':
       return { message: 'This room has expired.', action: null };
     default:
-      return {
-        message: 'The room rejected that bid. Check the current offer and try again.',
-        action: null,
-      };
+      return { message: 'The room rejected that bid. Check the current offer and try again.', action: null };
   }
 }
 
@@ -473,10 +421,7 @@ export function marketPools(recruitment: CapRushMultiplayerRecruitment): readonl
           : 'upcoming';
     const lots = recruitment.market.players
       .filter((player) => player.position === position)
-      .map((player) => ({
-        player,
-        auction: round?.auctions.find((auction) => auction.playerId === player.playerId) ?? null,
-      }));
+      .map((player) => ({ player, auction: round?.auctions.find((auction) => auction.playerId === player.playerId) ?? null }));
     return { index, position, status, lots };
   });
 }
@@ -485,9 +430,5 @@ export function playoffSeriesSeat(
   outcomes: Readonly<Record<CapRushMultiplayerSeatId, CapRushPostseasonUserOutcome>>,
   localSeat: CapRushMultiplayerSeatId,
 ): CapRushMultiplayerSeatId | null {
-  return (
-    seatOrder(localSeat).find(
-      (seat) => outcomes[seat].status !== 'eliminated' && outcomes[seat].status !== 'not-qualified',
-    ) ?? null
-  );
+  return seatOrder(localSeat).find((seat) => outcomes[seat].status !== 'eliminated' && outcomes[seat].status !== 'not-qualified') ?? null;
 }

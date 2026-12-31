@@ -23,10 +23,7 @@ worker.listenForWorkerRequests(
     void (async () => {
       try {
         const context = createEngineContext();
-        const simulation = createLeagueSimulation(
-          { seed: request.seed, bracket: request.bracket, profile: request.profile },
-          context,
-        );
+        const simulation = createLeagueSimulation({ seed: request.seed, bracket: request.bracket, profile: request.profile }, context);
         post({
           schemaVersion: 1,
           type: 'progress',
@@ -46,12 +43,7 @@ worker.listenForWorkerRequests(
           await sleep(0);
         }
         if (token !== requestToken) return;
-        post({
-          schemaVersion: 1,
-          type: 'result',
-          requestId: request.requestId,
-          record: simulation.finish(),
-        });
+        post({ schemaVersion: 1, type: 'result', requestId: request.requestId, record: simulation.finish() });
       } catch (error) {
         postError(request.requestId, worker.workerErrorMessage(error));
       }

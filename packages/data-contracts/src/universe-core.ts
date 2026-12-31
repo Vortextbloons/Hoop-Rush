@@ -33,23 +33,12 @@ export const _assetIdSchema = z
  * shelf (its ground-up rebuild is superseded by `det-2023`) but stays here
  * so existing saves keep validating; it is no longer startable.
  */
-export const HOT_SEAT_SCENARIO_IDS = [
-  'okc-2012',
-  'phi-2013',
-  'bkn-2013',
-  'sas-2023',
-  'det-2023',
-] as const;
+export const HOT_SEAT_SCENARIO_IDS = ['okc-2012', 'phi-2013', 'bkn-2013', 'sas-2023', 'det-2023'] as const;
 export const hotSeatScenarioIdSchema = z.enum(HOT_SEAT_SCENARIO_IDS);
 export type HotSeatScenarioId = z.infer<typeof hotSeatScenarioIdSchema>;
 
 /** Scenarios a new run may start in (setup validation, CLI lab ids). */
-export const UNIVERSE_STARTABLE_SCENARIO_IDS = [
-  'okc-2012',
-  'bkn-2013',
-  'sas-2023',
-  'det-2023',
-] as const;
+export const UNIVERSE_STARTABLE_SCENARIO_IDS = ['okc-2012', 'bkn-2013', 'sas-2023', 'det-2023'] as const;
 export const universeStartableScenarioIdSchema = z.enum(UNIVERSE_STARTABLE_SCENARIO_IDS);
 export type UniverseStartableScenarioId = z.infer<typeof universeStartableScenarioIdSchema>;
 

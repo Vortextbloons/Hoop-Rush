@@ -31,16 +31,13 @@
   let gameDetailsOpen = $state(false);
   let selectedGame = $state<number | null>(null);
   const completed = $derived(
-    resultState.progress?.variant === 'normal'
-      ? resultState.progress.gamesCompleted
-      : resultState.normalGamesCompleted,
+    resultState.progress?.variant === 'normal' ? resultState.progress.gamesCompleted : resultState.normalGamesCompleted,
   );
   const pendingCalendar = $derived(
     buildHavocCalendar({
       summaries: [],
       throughGame: completed,
-      justPlayedGameNumber:
-        resultState.progress?.variant === 'normal' ? resultState.progress.latestGameNumber : null,
+      justPlayedGameNumber: resultState.progress?.variant === 'normal' ? resultState.progress.latestGameNumber : null,
     }),
   );
 </script>
@@ -57,9 +54,7 @@
 {/snippet}
 
 <PageShell as="section" width="xl" padding="lg" data-havoc-result>
-  {#if resultState.loading}<p class="text-sm text-muted-foreground" aria-live="polite">
-      Opening your season report…
-    </p>
+  {#if resultState.loading}<p class="text-sm text-muted-foreground" aria-live="polite">Opening your season report…</p>
   {:else if run === null || run.phase === 'draft'}
     {@render promptPanel('Your story starts here.', null, resolve('havoc/'), 'Draft your squad')}
   {:else if !resultState.havocSeasonComplete}
@@ -87,9 +82,7 @@
             { label: 'With powers', value: havocRecordLabel(run.havocWins, run.havocLosses) },
             { label: 'Comparison pass', value: `${String(completed)} / 82 played` },
           ]}
-          statusLabel={completed >= 82
-            ? 'Comparison season complete'
-            : `Game ${String(completed + 1)} of 82`}
+          statusLabel={completed >= 82 ? 'Comparison season complete' : `Game ${String(completed + 1)} of 82`}
           months={pendingCalendar.months}
           games={pendingCalendar.games}
           label="Comparison season schedule"
@@ -100,9 +93,7 @@
         >
           {#snippet simActions()}
             {#if !resultState.busy}
-              <Button data-havoc-run-normal onclick={() => void resultState.runNormalSeason()}>
-                Finish season report
-              </Button>
+              <Button data-havoc-run-normal onclick={() => void resultState.runNormalSeason()}>Finish season report</Button>
             {/if}
           {/snippet}
         </SeasonSimSurface>
@@ -111,9 +102,7 @@
   {:else}
     <ResultScreen
       eyebrow="Hoop Havoc · Season report"
-      title={comparison !== null && resultState.comparisonComplete
-        ? havocDeltaTitle(comparison.winsGained)
-        : 'Season complete'}
+      title={comparison !== null && resultState.comparisonComplete ? havocDeltaTitle(comparison.winsGained) : 'Season complete'}
     >
       {#snippet hero()}
         <ResultHero
@@ -137,17 +126,14 @@
 
       {#if run.comparisonStatus === 'unsupported'}
         <Alert tone="warning" data-havoc-comparison-unsupported>
-          This saved season uses older rules. Its results are preserved, but a matching comparison
-          is unavailable.
+          This saved season uses older rules. Its results are preserved, but a matching comparison is unavailable.
         </Alert>
         {#if resultState.report !== null}<StatGrid class="mt-4" columns={4} mobile={2}>
             <StatTile
               label="Average score margin"
               size="sm"
               valueClass="font-sans text-base font-bold"
-              value={(
-                resultState.report.havoc.differential / resultState.report.havoc.games
-              ).toFixed(1)}
+              value={(resultState.report.havoc.differential / resultState.report.havoc.games).toFixed(1)}
             />
             <StatTile
               label="Direct power points"
@@ -160,8 +146,7 @@
 
       {#if comparison !== null && resultState.comparisonComplete}
         <p class="text-xs text-muted-foreground">
-          Same squad, opponents and seeds. Deltas compare the two seasons; individual abilities
-          can't be isolated from them.
+          Same squad, opponents and seeds. Deltas compare the two seasons; individual abilities can't be isolated from them.
         </p>
         <StatGrid class="mt-4" columns={4} mobile={2}>
           <StatTile
@@ -180,16 +165,13 @@
             label="Margin delta / game"
             size="sm"
             valueClass="font-sans text-base font-bold"
-            value={formatSignedPoints(
-              Number((comparison.differentialDelta / comparison.havoc.games).toFixed(1)),
-            )}
+            value={formatSignedPoints(Number((comparison.differentialDelta / comparison.havoc.games).toFixed(1)))}
           />
           <StatTile
             label="Direct power points"
             size="sm"
             valueClass="font-sans text-base font-bold"
-            value={resultState.report?.directMutationPoints ??
-              comparison.mutations.reduce((sum, power) => sum + power.pointsDelta, 0)}
+            value={resultState.report?.directMutationPoints ?? comparison.mutations.reduce((sum, power) => sum + power.pointsDelta, 0)}
             data-havoc-direct-mutation-points
           />
         </StatGrid>
@@ -226,9 +208,7 @@
       {/if}
 
       <div>
-        <ActionLink tone="ghost" href={resolve('/havoc/history/[runId]', { runId: run.runId })}>
-          Open full saved report
-        </ActionLink>
+        <ActionLink tone="ghost" href={resolve('/havoc/history/[runId]', { runId: run.runId })}>Open full saved report</ActionLink>
       </div>
     </ResultScreen>
   {/if}
@@ -248,9 +228,7 @@
     <Dialog.Title class="font-display text-xl font-extrabold tracking-tight uppercase">
       Game {selectedGame} comparison
     </Dialog.Title>
-    <Dialog.Description class="mt-2 text-xs text-muted-foreground">
-      The same matchup, with and without powers.
-    </Dialog.Description>
+    <Dialog.Description class="mt-2 text-xs text-muted-foreground">The same matchup, with and without powers.</Dialog.Description>
   {/snippet}
 
   {#if comparison !== null && selectedGame !== null}

@@ -1,23 +1,25 @@
-import type { BracketOpponent, EraSimulationProfile, GameResult, GameSimulationInput, GameTapeEvent, OpponentBracket, Seed, SimulationTeam } from '@hoop-rush/data-contracts';
+import type {
+  BracketOpponent,
+  EraSimulationProfile,
+  GameResult,
+  GameSimulationInput,
+  GameTapeEvent,
+  OpponentBracket,
+  Seed,
+  SimulationTeam,
+} from '@hoop-rush/data-contracts';
 import { checkGameResult } from '../../sim/invariants.ts';
 import { createGameBatchSimulator } from '../../sim/game.ts';
 import { simulateRecordedGame } from '../../sim/tape.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { fixedFiveH2HSeed, fixedFiveSharedGameSeed } from './seeds.ts';
 import { summarizeShared82Games, type Shared82Summary } from './results.ts';
-export function findWeakestOpponent<
-  T extends {
-    opponentId: string;
-    strength: {
-      percentile: number;
-      winRate: number;
-    };
-  },
->(bracket: { opponents: readonly T[] }): T {
+export function findWeakestOpponent<T extends { opponentId: string; strength: { percentile: number; winRate: number } }>(bracket: {
+  opponents: readonly T[];
+}): T {
   if (bracket.opponents.length === 0) throw new Error('bracket has no opponents');
   const sorted = [...bracket.opponents].sort((a, b) => {
-    if (a.strength.percentile !== b.strength.percentile)
-      return a.strength.percentile - b.strength.percentile;
+    if (a.strength.percentile !== b.strength.percentile) return a.strength.percentile - b.strength.percentile;
     if (a.strength.winRate !== b.strength.winRate) return a.strength.winRate - b.strength.winRate;
     return a.opponentId < b.opponentId ? -1 : a.opponentId > b.opponentId ? 1 : 0;
   });
@@ -57,14 +59,9 @@ function opponentById(bracket: OpponentBracket, opponentId: string): BracketOppo
   return opponent;
 }
 export type Shared82GameEvent =
-  | { tag: 'h2h'; game: GameResult; tape?: GameTapeEvent[] }
-  | { tag: 'p1'; game: GameResult }
-  | { tag: 'p2'; game: GameResult };
+  { tag: 'h2h'; game: GameResult; tape?: GameTapeEvent[] } | { tag: 'p1'; game: GameResult } | { tag: 'p2'; game: GameResult };
 
-export function shared82H2HGameInput(
-  input: Shared82SimulationInput,
-  gameNumber: number,
-): GameSimulationInput {
+export function shared82H2HGameInput(input: Shared82SimulationInput, gameNumber: number): GameSimulationInput {
   const weakest = findWeakestOpponent(input.bracket);
   if (!h2hGameNumbersFor(input.bracket, weakest.opponentId).includes(gameNumber)) {
     throw new Error(`game ${String(gameNumber)} is not a scheduled H2H matchup`);
@@ -88,16 +85,8 @@ export function simulateRecordedShared82H2HGame(
   const simulationInput = shared82H2HGameInput(input, gameNumber);
   const { result, tape } = simulateRecordedGame(simulationInput, context);
   const failures = checkGameResult(result);
-  if (failures.length > 0)
-    throw new Error(`H2H game ${String(gameNumber)} failed invariants: ${failures.join('; ')}`);
-  return {
-    gameNumber,
-    seed: simulationInput.seed,
-    homeParticipantId: 'p1',
-    awayParticipantId: 'p2',
-    result,
-    tape,
-  };
+  if (failures.length > 0) throw new Error(`H2H game ${String(gameNumber)} failed invariants: ${failures.join('; ')}`);
+  return { gameNumber, seed: simulationInput.seed, homeParticipantId: 'p1', awayParticipantId: 'p2', result, tape };
 }
 export function* shared82GameEvents(
   input: Shared82SimulationInput,
@@ -119,10 +108,7 @@ export function* shared82GameEvents(
       } else {
         const result = simulate(shared82H2HGameInput(input, gameNumber));
         const failures = checkGameResult(result);
-        if (failures.length > 0)
-          throw new Error(
-            `H2H game ${String(gameNumber)} failed invariants: ${failures.join('; ')}`,
-          );
+        if (failures.length > 0) throw new Error(`H2H game ${String(gameNumber)} failed invariants: ${failures.join('; ')}`);
         yield { tag: 'h2h', game: result };
       }
       continue;
@@ -136,17 +122,10 @@ export function* shared82GameEvents(
       dataVersion: input.dataVersion,
       profile: input.profile,
       home: input.p1Team,
-      away: {
-        teamId: opponent.teamId,
-        displayName: opponent.displayName,
-        players: opponent.players,
-      },
+      away: { teamId: opponent.teamId, displayName: opponent.displayName, players: opponent.players },
     });
     const p1Failures = checkGameResult(p1Result);
-    if (p1Failures.length > 0)
-      throw new Error(
-        `shared82 p1 game ${String(gameNumber)} failed invariants: ${p1Failures.join('; ')}`,
-      );
+    if (p1Failures.length > 0) throw new Error(`shared82 p1 game ${String(gameNumber)} failed invariants: ${p1Failures.join('; ')}`);
     yield { tag: 'p1', game: p1Result };
     const p2Seed = fixedFiveSharedGameSeed(input.rootSeed, 'p2', gameNumber);
     const p2Result = simulate({
@@ -156,24 +135,14 @@ export function* shared82GameEvents(
       dataVersion: input.dataVersion,
       profile: input.profile,
       home: input.p2Team,
-      away: {
-        teamId: opponent.teamId,
-        displayName: opponent.displayName,
-        players: opponent.players,
-      },
+      away: { teamId: opponent.teamId, displayName: opponent.displayName, players: opponent.players },
     });
     const p2Failures = checkGameResult(p2Result);
-    if (p2Failures.length > 0)
-      throw new Error(
-        `shared82 p2 game ${String(gameNumber)} failed invariants: ${p2Failures.join('; ')}`,
-      );
+    if (p2Failures.length > 0) throw new Error(`shared82 p2 game ${String(gameNumber)} failed invariants: ${p2Failures.join('; ')}`);
     yield { tag: 'p2', game: p2Result };
   }
 }
-export function simulateShared82(
-  input: Shared82SimulationInput,
-  context: EngineContext,
-): Shared82SimulationOutput {
+export function simulateShared82(input: Shared82SimulationInput, context: EngineContext): Shared82SimulationOutput {
   const h2h: GameResult[] = [];
   const p1NonH2h: GameResult[] = [];
   const p2NonH2h: GameResult[] = [];

@@ -127,11 +127,7 @@
     if (isFramed && player !== undefined) return headshotPlayerFor(player, resolvedEntry);
     if (resolvedEntry === null) return null;
     return headshotPlayerFor(
-      {
-        playerId: resolvedEntry.playerId,
-        playerExternalId: resolvedEntry.playerExternalId,
-        altIds: resolvedEntry.altIds,
-      },
+      { playerId: resolvedEntry.playerId, playerExternalId: resolvedEntry.playerExternalId, altIds: resolvedEntry.altIds },
       resolvedEntry,
     );
   });
@@ -140,20 +136,14 @@
     if (effectiveManifest === null || headshotPlayer === null) return [];
     const resolvedUrls = resolveHeadshotUrls(effectiveManifest, headshotPlayer);
     if (isFramed) return resolvedUrls;
-    const all = resolvedUrls.filter(
-      (url) => url.length > 0 && !url.endsWith('/.png') && !url.endsWith('/.jpg'),
-    );
+    const all = resolvedUrls.filter((url) => url.length > 0 && !url.endsWith('/.png') && !url.endsWith('/.jpg'));
     const unique = all.filter((url, idx) => all.indexOf(url) === idx);
     if (effectiveVariant === 'cutout' && frame === 'hero') {
       // Hero cutouts only: prefer high-res transparent NBA cutouts (always
       // retaining legacy fallbacks). Everywhere else the 260px primary in
       // resolveHeadshotUrls order wins — 13x fewer bytes for small wells.
-      const nbaLarge = unique.filter(
-        (url) => isNbaCdnHeadshotUrl(url) && url.includes('/1040x760/'),
-      );
-      const nbaOther = unique.filter(
-        (url) => isNbaCdnHeadshotUrl(url) && !url.includes('/1040x760/'),
-      );
+      const nbaLarge = unique.filter((url) => isNbaCdnHeadshotUrl(url) && url.includes('/1040x760/'));
+      const nbaOther = unique.filter((url) => isNbaCdnHeadshotUrl(url) && !url.includes('/1040x760/'));
       const legacy = unique.filter((url) => !isNbaCdnHeadshotUrl(url));
       return [...nbaLarge, ...nbaOther, ...legacy];
     }
@@ -166,18 +156,13 @@
       : `${resolvedEntry?.playerId ?? effectiveDisplayName}\0${effectiveVariant}\0${urls.join('\0')}`,
   );
 
-  const fallback = useImageFallback({
-    urls: () => urls,
-    key: () => fallbackKey,
-  });
+  const fallback = useImageFallback({ urls: () => urls, key: () => fallbackKey });
 
   const src = $derived(fallback.src);
   const isLoaded = $derived(Boolean(src) && loadedSrc === src);
   const isNba = $derived(src !== '' && isNbaCdnHeadshotUrl(src));
   const isLegacyFramed = $derived(!isFramed && effectiveVariant === 'cutout' && isLoaded && !isNba);
-  const isLegacyMasked = $derived(
-    legacyMask && src !== '' && (isLegacyHeadshotUrl(src) || !isNbaCdnHeadshotUrl(src)),
-  );
+  const isLegacyMasked = $derived(legacyMask && src !== '' && (isLegacyHeadshotUrl(src) || !isNbaCdnHeadshotUrl(src)));
   const attempt = $derived(src === '' ? urls.length : urls.indexOf(src));
 
   // Cache-backed display src: the direct URL paints first; a Cache Storage
@@ -208,17 +193,14 @@
   const portraitStall = $derived.by(() => {
     if (isFramed || src === '' || !isNbaCdnHeadshotUrl(src)) return null;
     const idx = urls.indexOf(src);
-    const hasLegacyFallback =
-      idx >= 0 && urls.slice(idx + 1).some((candidate) => !isNbaCdnHeadshotUrl(candidate));
+    const hasLegacyFallback = idx >= 0 && urls.slice(idx + 1).some((candidate) => !isNbaCdnHeadshotUrl(candidate));
     return hasLegacyFallback ? NBA_STALL_TIMEOUT_MS : null;
   });
 
   const initials = $derived(fallbackInitials ?? initialsOf(effectiveDisplayName));
   const faceSizeClass = $derived(playerFaceSizeClass(size));
   const bgClass = $derived(size === 'fill' || effectiveVariant === 'cutout' ? '' : 'bg-surface-3');
-  const intrinsicSize = $derived(
-    size === 'xs' ? 32 : size === 'sm' ? 48 : size === 'xl' || size === 'fill' ? 240 : 96,
-  );
+  const intrinsicSize = $derived(size === 'xs' ? 32 : size === 'sm' ? 48 : size === 'xl' || size === 'fill' ? 240 : 96);
   const imgClass = $derived(
     isFramed
       ? effectiveVariant === 'cutout'
@@ -259,12 +241,7 @@
 
 {#snippet content()}
   {#if descriptor !== undefined}
-    <DeckPortrait
-      {descriptor}
-      displayName={effectiveDisplayName}
-      {eager}
-      class="pointer-events-none h-full w-full"
-    />
+    <DeckPortrait {descriptor} displayName={effectiveDisplayName} {eager} class="pointer-events-none h-full w-full" />
   {:else}
     {#if src !== ''}
       {#key src}
@@ -433,12 +410,7 @@
     object-fit: cover;
     object-position: center 12%;
     border-radius: 0.75rem;
-    border: 2px solid
-      color-mix(
-        in oklab,
-        var(--scenario-accent, var(--ui-accent, #64748b)) 58%,
-        rgb(243 241 235 / 0.26)
-      );
+    border: 2px solid color-mix(in oklab, var(--scenario-accent, var(--ui-accent, #64748b)) 58%, rgb(243 241 235 / 0.26));
     background: #141821;
     filter: contrast(1.06) saturate(0.92) brightness(0.92);
     box-shadow: 0 12px 24px -10px rgb(0 0 0 / 0.85);
@@ -497,12 +469,7 @@
     display: grid;
     place-items: center;
     border-radius: 0.85rem;
-    border: 1.5px solid
-      color-mix(
-        in oklab,
-        var(--scenario-accent, var(--ui-accent, #64748b)) 42%,
-        rgb(243 241 235 / 0.16)
-      );
+    border: 1.5px solid color-mix(in oklab, var(--scenario-accent, var(--ui-accent, #64748b)) 42%, rgb(243 241 235 / 0.16));
     background: radial-gradient(
       75% 75% at 50% 25%,
       color-mix(in oklab, var(--scenario-accent, var(--ui-accent, #64748b)) 26%, #1f2532) 0%,
@@ -645,12 +612,7 @@
   }
 
   .player-face[data-legacy-mask='true'] {
-    background: radial-gradient(
-      90% 85% at 50% 15%,
-      rgb(255 255 255 / 0.09) 0%,
-      rgb(23 24 30 / 0.92) 72%,
-      #101116 100%
-    );
+    background: radial-gradient(90% 85% at 50% 15%, rgb(255 255 255 / 0.09) 0%, rgb(23 24 30 / 0.92) 72%, #101116 100%);
   }
 
   .player-face[data-variant='cutout'][data-legacy-mask='true'] {

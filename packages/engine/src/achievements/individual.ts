@@ -20,8 +20,7 @@ export const INDIVIDUAL_ACHIEVEMENT_IDS = [
 
 export type IndividualAchievementId = (typeof INDIVIDUAL_ACHIEVEMENT_IDS)[number];
 
-export type IndividualAchievementMode =
-  'classic' | 'sandbox' | 'cap-rush' | 'full-court' | 'multiplayer' | 'havoc';
+export type IndividualAchievementMode = 'classic' | 'sandbox' | 'cap-rush' | 'full-court' | 'multiplayer' | 'havoc';
 
 export interface IndividualAchievement {
   id: IndividualAchievementId;
@@ -62,12 +61,7 @@ export interface IndividualSeasonFacts {
   players: readonly IndividualSeasonPlayerFacts[];
 }
 
-const CORE_MODES: readonly IndividualAchievementMode[] = [
-  'classic',
-  'cap-rush',
-  'full-court',
-  'multiplayer',
-];
+const CORE_MODES: readonly IndividualAchievementMode[] = ['classic', 'cap-rush', 'full-court', 'multiplayer'];
 
 const MODE_ELIGIBILITY: Record<IndividualAchievementId, readonly IndividualAchievementMode[]> = {
   'the-hakeem-special': CORE_MODES,
@@ -91,10 +85,7 @@ function isEligible(id: IndividualAchievementId, mode: IndividualAchievementMode
   return MODE_ELIGIBILITY[id].includes(mode);
 }
 
-export function individualGameLineFromBoxScore(
-  line: PlayerBoxScore,
-  displayName: string | null,
-): IndividualGamePlayerLine {
+export function individualGameLineFromBoxScore(line: PlayerBoxScore, displayName: string | null): IndividualGamePlayerLine {
   const rim = line.diagnostics?.shotZones.find((zone) => zone.zone === 'rim');
   return {
     playerId: line.playerId,
@@ -131,13 +122,7 @@ function doubleDigitStats(line: IndividualGamePlayerLine): {
   steals: number;
   blocks: number;
 } {
-  return {
-    points: line.points,
-    rebounds: line.rebounds.total,
-    assists: line.assists,
-    steals: line.steals,
-    blocks: line.blocks,
-  };
+  return { points: line.points, rebounds: line.rebounds.total, assists: line.assists, steals: line.steals, blocks: line.blocks };
 }
 
 function doubleDigitCount(line: IndividualGamePlayerLine): number {
@@ -151,9 +136,7 @@ function statLine(line: IndividualGamePlayerLine): string {
   );
 }
 
-export function evaluateIndividualGameAchievements(
-  facts: IndividualGameFacts,
-): IndividualAchievement[] {
+export function evaluateIndividualGameAchievements(facts: IndividualGameFacts): IndividualAchievement[] {
   const unlocks: IndividualAchievement[] = [];
   const add = (id: IndividualAchievementId, evidence: string): void => {
     if (isEligible(id, facts.mode)) unlocks.push({ id, evidence });
@@ -166,13 +149,7 @@ export function evaluateIndividualGameAchievements(
       add('the-hakeem-special', `${name}: ${statLine(line)}`);
     }
 
-    if (
-      line.points >= 5 &&
-      line.rebounds.total >= 5 &&
-      line.assists >= 5 &&
-      line.steals >= 5 &&
-      line.blocks >= 5
-    ) {
+    if (line.points >= 5 && line.rebounds.total >= 5 && line.assists >= 5 && line.steals >= 5 && line.blocks >= 5) {
       add('the-ak-47', `${name}: ${statLine(line)}`);
     }
 
@@ -211,11 +188,7 @@ export function evaluateIndividualGameAchievements(
       add('the-rodman-paradox', `${name}: ${String(line.rebounds.total)} rebounds without scoring`);
     }
 
-    if (
-      doubleDigitCount(line) >= 3 &&
-      line.fieldGoals.attempted >= 8 &&
-      line.fieldGoals.made === line.fieldGoals.attempted
-    ) {
+    if (doubleDigitCount(line) >= 3 && line.fieldGoals.attempted >= 8 && line.fieldGoals.made === line.fieldGoals.attempted) {
       add(
         'the-jokers-masterpiece',
         `${name}: ${statLine(line)} on ${String(line.fieldGoals.made)}-for-${String(line.fieldGoals.attempted)} FG`,
@@ -223,10 +196,7 @@ export function evaluateIndividualGameAchievements(
     }
 
     if (line.rebounds.offensive >= 15) {
-      add(
-        'the-moses-malone-special',
-        `${name}: ${String(line.rebounds.offensive)} offensive rebounds`,
-      );
+      add('the-moses-malone-special', `${name}: ${String(line.rebounds.offensive)} offensive rebounds`);
     }
 
     if (line.points >= 81) {
@@ -241,18 +211,14 @@ export function evaluateIndividualGameAchievements(
   return unlocks;
 }
 
-export function evaluateIndividualSeasonAchievements(
-  facts: IndividualSeasonFacts,
-): IndividualAchievement[] {
+export function evaluateIndividualSeasonAchievements(facts: IndividualSeasonFacts): IndividualAchievement[] {
   if (!isEligible('the-quiet-superstar', facts.mode)) return [];
   for (const player of facts.players) {
     if (player.gamesPlayed <= 0) continue;
     const pointsPerGame = perGame(player.points, player.gamesPlayed);
     const reboundsPerGame = perGame(player.rebounds, player.gamesPlayed);
     const assistsPerGame = perGame(player.assists, player.gamesPlayed);
-    const doubleDoubles = [pointsPerGame, reboundsPerGame, assistsPerGame].filter(
-      (value) => value >= 10,
-    ).length;
+    const doubleDoubles = [pointsPerGame, reboundsPerGame, assistsPerGame].filter((value) => value >= 10).length;
     if (doubleDoubles < 2) continue;
     const fieldGoalsPerGame = perGame(player.fieldGoals.attempted, player.gamesPlayed);
     if (fieldGoalsPerGame >= 10) continue;

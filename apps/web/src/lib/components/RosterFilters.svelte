@@ -29,19 +29,12 @@
     onSelectEra: (id: string) => void;
   } = $props();
 
-  const franchise = $derived(
-    manifest.modernFranchiseSlots.find((entry) => entry.franchiseId === franchiseId) ?? null,
-  );
+  const franchise = $derived(manifest.modernFranchiseSlots.find((entry) => entry.franchiseId === franchiseId) ?? null);
   const era = $derived(manifest.eras.find((entry) => entry.eraId === eraId) ?? null);
-  const eraIdentity = $derived(
-    franchise && era ? resolveEraTeamIdentity(manifest, franchise.franchiseId, era.eraId) : null,
-  );
+  const eraIdentity = $derived(franchise && era ? resolveEraTeamIdentity(manifest, franchise.franchiseId, era.eraId) : null);
   const franchiseItems = $derived([
     { value: '', label: anyFranchiseLabel },
-    ...manifest.modernFranchiseSlots.map((entry) => ({
-      value: entry.franchiseId,
-      label: entry.displayName,
-    })),
+    ...manifest.modernFranchiseSlots.map((entry) => ({ value: entry.franchiseId, label: entry.displayName })),
   ]);
   const eraItems = $derived([
     { value: '', label: 'Any decade' },
@@ -52,19 +45,12 @@
   );
 </script>
 
-<div
-  class="grid grid-cols-1 min-[380px]:grid-cols-2 {compact ? 'gap-2.5 sm:gap-4' : 'gap-3 sm:gap-5'}"
->
+<div class="grid grid-cols-1 min-[380px]:grid-cols-2 {compact ? 'gap-2.5 sm:gap-4' : 'gap-3 sm:gap-5'}">
   <div>
     <h2 id="{idPrefix}-franchise-label" class="ui-label" data-tone="muted">
       {franchiseLabel}
     </h2>
-    <Select.Root
-      type="single"
-      value={franchiseId}
-      onValueChange={onSelectFranchise}
-      items={franchiseItems}
-    >
+    <Select.Root type="single" value={franchiseId} onValueChange={onSelectFranchise} items={franchiseItems}>
       <Select.Trigger aria-labelledby="{idPrefix}-franchise-label" class={triggerClass}>
         <Select.Value placeholder={franchisePlaceholder}>
           {#snippet children(props)}
@@ -122,11 +108,7 @@
               >
                 {#snippet children({ selected })}
                   <span class="flex w-full items-center gap-2.5 py-1 pr-1 pl-0.5">
-                    <TeamLogo
-                      {manifest}
-                      franchiseId={entry.franchiseId}
-                      teamExternalId={entry.teamExternalId}
-                    />
+                    <TeamLogo {manifest} franchiseId={entry.franchiseId} teamExternalId={entry.teamExternalId} />
                     <span class="min-w-0 flex-1 truncate text-sm font-semibold">
                       {franchiseAbbreviation(entry.franchiseId)}
                     </span>
@@ -175,9 +157,7 @@
             >
               {#snippet children({ selected })}
                 <span class="flex w-full items-center gap-2.5 py-1 pr-1 pl-0.5">
-                  <span class="min-w-0 flex-1 truncate font-mono text-sm font-semibold">
-                    Any decade
-                  </span>
+                  <span class="min-w-0 flex-1 truncate font-mono text-sm font-semibold"> Any decade </span>
                   {#if selected}
                     <Check class="h-4 w-4 shrink-0 text-primary" />
                   {/if}

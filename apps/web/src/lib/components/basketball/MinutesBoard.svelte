@@ -81,9 +81,7 @@
 
   const groupTotals = $derived(groupMinutesTotals(groups, budgetTotal));
 
-  const budgetSegments = $derived(
-    minutesBudgetSegments(groups, groupTotals, totalMinutes, remainingMinutes, budgetTotal),
-  );
+  const budgetSegments = $derived(minutesBudgetSegments(groups, groupTotals, totalMinutes, remainingMinutes, budgetTotal));
 
   const scaleMarks = $derived(minutesScaleMarks(maxPerPlayer));
 
@@ -103,8 +101,7 @@
     if (typeof IntersectionObserver === 'undefined') return undefined;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        budgetStuck =
-          entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < 0;
+        budgetStuck = entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < 0;
       },
       { rootMargin: '-8px 0px 0px 0px', threshold: 0 },
     );
@@ -182,12 +179,7 @@
   onDestroy(clearHoldTimers);
 </script>
 
-<div
-  class={['minutes-board', className]}
-  aria-label="Minutes plan"
-  data-stuck={budgetStuck ? 'true' : undefined}
-  data-state={budgetState}
->
+<div class={['minutes-board', className]} aria-label="Minutes plan" data-stuck={budgetStuck ? 'true' : undefined} data-state={budgetState}>
   <div {@attach trackSentinel} class="min-sentinel" aria-hidden="true"></div>
 
   <Panel as="div" padding="sm" class="min-budget">
@@ -270,11 +262,7 @@
     {#each groups as group, groupIndex (group.key)}
       {@const groupStat = groupTotals[groupIndex]}
       {@const isFirstGroup = groupIndex === 0}
-      <section
-        class="min-group"
-        data-first={isFirstGroup ? 'true' : undefined}
-        aria-label={`${group.label} minutes`}
-      >
+      <section class="min-group" data-first={isFirstGroup ? 'true' : undefined} aria-label={`${group.label} minutes`}>
         <SectionHeading level={3} size="roomy" class="min-group-head" title={group.label}>
           {#snippet actions()}
             <span class="min-group-total">
@@ -297,20 +285,15 @@
           {#each group.rows as row (row.id)}
             {@const locked = row.locked === true}
             {@const controlsDisabled = disabled || row.disabled === true || locked}
-            {@const pct =
-              maxPerPlayer > 0 ? Math.max(0, Math.min(100, (row.minutes / maxPerPlayer) * 100)) : 0}
+            {@const pct = maxPerPlayer > 0 ? Math.max(0, Math.min(100, (row.minutes / maxPerPlayer) * 100)) : 0}
             {@const isStarter = isFirstGroup || row.isStarter === true}
             {@const isBenchZero = !isStarter && row.minutes === 0 && !row.injured}
             {@const isHeavy = row.minutes >= 36}
             {@const limit = row.limitMinutes ?? null}
-            {@const limitPct =
-              limit !== null && maxPerPlayer > 0
-                ? Math.max(0, Math.min(100, (limit / maxPerPlayer) * 100))
-                : null}
+            {@const limitPct = limit !== null && maxPerPlayer > 0 ? Math.max(0, Math.min(100, (limit / maxPerPlayer) * 100)) : null}
             {@const overLimit = limit !== null && row.minutes > limit}
             {@const delta = row.delta ?? 0}
-            {@const hasFatigue =
-              row.fatigue !== undefined && row.fatigue !== null && row.fatigue >= 30}
+            {@const hasFatigue = row.fatigue !== undefined && row.fatigue !== null && row.fatigue >= 30}
             <li
               class="min-row"
               data-starter={isStarter ? 'true' : undefined}
@@ -352,11 +335,7 @@
                       {/if}
                       {#if hasFatigue}
                         {@const f = Math.round(row.fatigue ?? 0)}
-                        <span
-                          class="min-fatigue"
-                          data-level={fatigueLevel(f)}
-                          title={`Fatigue ${String(f)} / 100`}
-                        >
+                        <span class="min-fatigue" data-level={fatigueLevel(f)} title={`Fatigue ${String(f)} / 100`}>
                           <i aria-hidden="true"></i>{f}%
                         </span>
                       {/if}
@@ -458,9 +437,7 @@
                         data-locked={locked ? 'true' : undefined}
                         disabled={disabled || row.disabled === true}
                         aria-pressed={locked}
-                        aria-label={locked
-                          ? `Unlock minutes for ${row.name}`
-                          : `Lock minutes for ${row.name}`}
+                        aria-label={locked ? `Unlock minutes for ${row.name}` : `Lock minutes for ${row.name}`}
                         title={locked ? 'Unlock minutes' : 'Lock minutes during auto-balance'}
                         onclick={() => onToggleLock?.(row.id)}
                       >
@@ -491,10 +468,7 @@
                           <i style:left="75%"></i>
                         </span>
                         {#if limitPct !== null}
-                          <span
-                            class="min-limit-mark"
-                            style:left={`${String(limitPct)}%`}
-                            title={`Minutes limit: ${String(limit)}m`}
+                          <span class="min-limit-mark" style:left={`${String(limitPct)}%`} title={`Minutes limit: ${String(limit)}m`}
                           ></span>
                         {/if}
                       </div>
@@ -527,8 +501,7 @@
                       onblur={() => {
                         if (draggingId === row.id) draggingId = null;
                       }}
-                      oninput={(event) =>
-                        onMinutes(row.id, clampValue(event.currentTarget.valueAsNumber))}
+                      oninput={(event) => onMinutes(row.id, clampValue(event.currentTarget.valueAsNumber))}
                     />
                   </div>
                 {/if}
@@ -578,11 +551,7 @@
     gap: 0.38rem;
     border-top: 2px solid var(--ui-accent);
     background:
-      radial-gradient(
-        50% 140% at 0% 0%,
-        color-mix(in oklab, var(--ui-accent) 16%, transparent) 0%,
-        transparent 62%
-      ),
+      radial-gradient(50% 140% at 0% 0%, color-mix(in oklab, var(--ui-accent) 16%, transparent) 0%, transparent 62%),
       color-mix(in oklab, var(--ui-surface-well, #080a0e) 93%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
@@ -818,11 +787,7 @@
   }
 
   :global(.min-budget-meter .ui-meter-segment[data-tone='primary']) {
-    background: linear-gradient(
-      90deg,
-      color-mix(in oklab, var(--ui-accent) 78%, black),
-      var(--ui-accent)
-    );
+    background: linear-gradient(90deg, color-mix(in oklab, var(--ui-accent) 78%, black), var(--ui-accent));
   }
 
   :global(.min-budget-meter .ui-meter-segment[data-tone='accent']) {
@@ -1015,10 +980,7 @@
     transform: scale(1.04);
   }
 
-  .row-portrait
-    :global(
-      .hs-portrait[data-variant='cutout'][data-frame='card'] .hs-portrait-img[data-nba='false']
-    ) {
+  .row-portrait :global(.hs-portrait[data-variant='cutout'][data-frame='card'] .hs-portrait-img[data-nba='false']) {
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -1322,11 +1284,7 @@
   /* ------------------------------------------------------------------------ */
 
   .min-slider-wrap {
-    --min-fill-a: color-mix(
-      in oklab,
-      var(--ui-accent-2, #8e98aa) 58%,
-      var(--ui-surface-3, #202530)
-    );
+    --min-fill-a: color-mix(in oklab, var(--ui-accent-2, #8e98aa) 58%, var(--ui-surface-3, #202530));
     --min-fill-b: color-mix(in oklab, var(--ui-accent-2, #c9d2e2) 86%, #f3f1eb);
     --min-glow: color-mix(in oklab, var(--ui-accent-2, #b8c2d6) 35%, transparent);
     position: relative;
@@ -1429,11 +1387,7 @@
   .min-bubble {
     position: absolute;
     top: -0.15rem;
-    left: clamp(
-      1.2rem,
-      calc(var(--min-thumb) / 2 + (100% - var(--min-thumb)) * var(--min-pct, 0) / 100),
-      calc(100% - 1.2rem)
-    );
+    left: clamp(1.2rem, calc(var(--min-thumb) / 2 + (100% - var(--min-thumb)) * var(--min-pct, 0) / 100), calc(100% - 1.2rem));
     z-index: 6;
     display: inline-flex;
     align-items: baseline;

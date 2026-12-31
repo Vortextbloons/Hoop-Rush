@@ -6,11 +6,7 @@
   import Card from '#lib/components/ui/Card.svelte';
   import FranchiseUniverseTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
   import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
-  import {
-    gmPersonalityLabel,
-    gmPersonalityTone,
-    teamIdentityOf,
-  } from './universe-presentation.js';
+  import { gmPersonalityLabel, gmPersonalityTone, teamIdentityOf } from './universe-presentation.js';
   import type { TradeAssetLine, TradeCapLineDisplay } from './universe-trade.js';
 
   let {
@@ -100,22 +96,10 @@
         </p>
       {/if}
       {#if onDecline !== undefined}
-        <Button size="sm" tone="ghost" disabled={acceptDisabled} onclick={onDecline}>
-          Decline
-        </Button>
+        <Button size="sm" tone="ghost" disabled={acceptDisabled} onclick={onDecline}>Decline</Button>
       {/if}
-      <Button size="sm" tone="secondary" class="trade-offer-edit" onclick={onEdit}>
-        Edit in builder
-      </Button>
-      <Button
-        size="sm"
-        tone="primary"
-        disabled={acceptDisabled}
-        title={acceptTitle ?? undefined}
-        onclick={onAccept}
-      >
-        Accept deal
-      </Button>
+      <Button size="sm" tone="secondary" class="trade-offer-edit" onclick={onEdit}>Edit in builder</Button>
+      <Button size="sm" tone="primary" disabled={acceptDisabled} title={acceptTitle ?? undefined} onclick={onAccept}>Accept deal</Button>
     </div>
   {/snippet}
 </Card>
@@ -150,9 +134,7 @@
 
   :global(.trade-offer[data-best='true']) {
     --ui-card-line: color-mix(in oklab, var(--trade-gold, #ffda46) 44%, var(--hs-line, #ffffff));
-    --ui-card-shadow:
-      inset 0 1px 0 rgb(243 241 235 / 0.08), 0 18px 42px -32px rgb(0 0 0 / 0.92),
-      0 0 28px -18px rgb(255 218 70 / 0.55);
+    --ui-card-shadow: inset 0 1px 0 rgb(243 241 235 / 0.08), 0 18px 42px -32px rgb(0 0 0 / 0.92), 0 0 28px -18px rgb(255 218 70 / 0.55);
   }
 
   .trade-offer-partner {

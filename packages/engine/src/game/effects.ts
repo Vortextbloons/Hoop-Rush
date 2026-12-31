@@ -10,11 +10,7 @@ export interface EffectsTripFacts {
 }
 
 export interface EffectsHook {
-  makeAdjustment(facts: {
-    shooterVersion: string;
-    offenseSide: SideIndex;
-    defenseSide: SideIndex;
-  }): number;
+  makeAdjustment(facts: { shooterVersion: string; offenseSide: SideIndex; defenseSide: SideIndex }): number;
   turnoverAdjustment(facts: { handlerVersion: string; offenseSide: SideIndex }): number;
   assistAdjustment(facts: { offenseSide: SideIndex }): number;
   setActiveUnits(homeUnit: readonly string[], awayUnit: readonly string[]): void;

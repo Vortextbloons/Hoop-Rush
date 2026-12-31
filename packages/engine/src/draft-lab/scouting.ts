@@ -3,6 +3,18 @@ import { createRng, type Rng } from '../sim/rng.ts';
 
 const SKILL_KEYS = ['shooting', 'creation', 'defense', 'rebounding', 'athleticism'] as const;
 type SkillKey = (typeof SKILL_KEYS)[number];
+
+interface FogProfile {
+  centreNoise: number;
+  extraHalfWidth: number;
+  trueSpreadFactor: number;
+  minHalfWidth: number;
+  skillNoise: number;
+  missChance: number;
+  missMin: number;
+  missMax: number;
+}
+
 const FOG_BY_LEVEL: Record<ScoutingLevel, FogProfile> = {
   unscouted: {
     centreNoise: 6,
@@ -37,8 +49,7 @@ const FOG_BY_LEVEL: Record<ScoutingLevel, FogProfile> = {
 };
 
 export function skillGradeFor(score: number): SkillGrade {
-  if (!Number.isFinite(score))
-    throw new Error(`skillGradeFor: score must be finite (got ${String(score)})`);
+  if (!Number.isFinite(score)) throw new Error(`skillGradeFor: score must be finite (got ${String(score)})`);
   const value = Math.max(0, Math.min(100, score));
   if (value >= 90) return 'A+';
   if (value >= 85) return 'A';
@@ -60,12 +71,7 @@ const NBA_COMP_POOLS: Record<Position, Record<string, readonly string[]>> = {
     'Defensive Wing': ['Gary Payton II', 'Alex Caruso', 'Marcus Smart', 'Avery Bradley'],
     'Floor Spacer': ['José Calderón', 'Patty Mills', 'Seth Curry', 'D.J. Augustin'],
     'Secondary Creator': ['Derrick White', 'George Hill', 'Malcolm Brogdon', 'Ricky Rubio'],
-    'Transition Athlete': [
-      'De’Aaron Fox-lite',
-      'Dennis Schröder',
-      'Eric Bledsoe',
-      'Darren Collison',
-    ],
+    'Transition Athlete': ['De’Aaron Fox-lite', 'Dennis Schröder', 'Eric Bledsoe', 'Darren Collison'],
     'Rotation Swingman': ['Monte Morris', 'Tyus Jones', 'T.J. McConnell', 'Delon Wright'],
   },
   SG: {
@@ -122,12 +128,7 @@ export function shadesOfCompsFor(primaryPosition: Position, archetype: string, r
   return first === second ? [first] : [first, second];
 }
 
-function scoutedNbaCompFor(
-  primaryPosition: Position,
-  scoutedSkills: ProspectSkillRatings,
-  scoutingLevel: ScoutingLevel,
-  rng: Rng,
-): string {
+function scoutedNbaCompFor(primaryPosition: Position, scoutedSkills: ProspectSkillRatings, scoutingLevel: ScoutingLevel, rng: Rng): string {
   const archetype = archetypeLabelFor(primaryPosition, scoutedSkills);
   const posPool = NBA_COMP_POOLS[primaryPosition];
   const bucket = posPool[archetype] ?? Object.values(posPool)[0] ?? ['solid rotation pro'];
@@ -182,11 +183,7 @@ function noisyValue(trueValue: number, noiseRange: number, rng: Rng): number {
   return Math.round(trueValue + (rng.next() * 2 - 1) * noiseRange);
 }
 
-function blurbFor(
-  primaryPosition: Position,
-  compLabel: string,
-  scoutedSkills: ProspectSkillRatings,
-): string {
+function blurbFor(primaryPosition: Position, compLabel: string, scoutedSkills: ProspectSkillRatings): string {
   let strongest: SkillKey = SKILL_KEYS[0];
   let weakest: SkillKey = SKILL_KEYS[0];
   for (const key of SKILL_KEYS) {
@@ -196,33 +193,20 @@ function blurbFor(
   return `${compLabel} (${primaryPosition}) — ${STRENGTH_CLAUSES[strongest]}. Swing skill: ${SKILL_SINGULAR[weakest]}.`;
 }
 
-export function scoutProspect(
-  prospect: DraftProspect,
-  scoutingLevel: ScoutingLevel,
-  rng: Rng,
-): ScoutedProspect {
-  if (
-    prospect.trueFloorOverall > prospect.trueOverall ||
-    prospect.trueOverall > prospect.trueCeilingOverall
-  ) {
+export function scoutProspect(prospect: DraftProspect, scoutingLevel: ScoutingLevel, rng: Rng): ScoutedProspect {
+  if (prospect.trueFloorOverall > prospect.trueOverall || prospect.trueOverall > prospect.trueCeilingOverall) {
     throw new Error(`scoutProspect: prospect ${prospect.prospectId} has inconsistent true ratings`);
   }
   const fog = FOG_BY_LEVEL[scoutingLevel];
   const trueHalfWidth = (prospect.trueCeilingOverall - prospect.trueFloorOverall) / 2;
-  const halfWidth = Math.max(
-    fog.minHalfWidth,
-    Math.round(trueHalfWidth * fog.trueSpreadFactor + fog.extraHalfWidth),
-  );
+  const halfWidth = Math.max(fog.minHalfWidth, Math.round(trueHalfWidth * fog.trueSpreadFactor + fog.extraHalfWidth));
   const missRoll = rng.next();
   let scoutedOverall: number;
   let skillBias = 0;
   const eliteMissFactor = prospect.trueOverall >= 90 ? 0.35 : prospect.trueOverall >= 86 ? 0.6 : 1;
   if (missRoll < fog.missChance * eliteMissFactor) {
     const direction = rng.next() < 0.5 ? -1 : 1;
-    const missMax =
-      prospect.trueOverall >= 90
-        ? Math.max(fog.missMin, Math.min(fog.missMax, fog.missMin + 1))
-        : fog.missMax;
+    const missMax = prospect.trueOverall >= 90 ? Math.max(fog.missMin, Math.min(fog.missMax, fog.missMin + 1)) : fog.missMax;
     const extraMiss = fog.missMin + Math.floor(rng.next() * (missMax - fog.missMin + 1));
     const overallDelta = direction * (halfWidth + extraMiss);
     scoutedOverall = clampOverall(prospect.trueOverall + overallDelta);
@@ -232,26 +216,11 @@ export function scoutProspect(
     skillBias = Math.round((scoutedOverall - prospect.trueOverall) * 0.35);
   }
   const scoutedSkills: ProspectSkillRatings = {
-    shooting: Math.max(
-      0,
-      Math.min(100, noisyValue(prospect.skills.shooting + skillBias, fog.skillNoise, rng)),
-    ),
-    creation: Math.max(
-      0,
-      Math.min(100, noisyValue(prospect.skills.creation + skillBias, fog.skillNoise, rng)),
-    ),
-    defense: Math.max(
-      0,
-      Math.min(100, noisyValue(prospect.skills.defense + skillBias, fog.skillNoise, rng)),
-    ),
-    rebounding: Math.max(
-      0,
-      Math.min(100, noisyValue(prospect.skills.rebounding + skillBias, fog.skillNoise, rng)),
-    ),
-    athleticism: Math.max(
-      0,
-      Math.min(100, noisyValue(prospect.skills.athleticism + skillBias, fog.skillNoise, rng)),
-    ),
+    shooting: Math.max(0, Math.min(100, noisyValue(prospect.skills.shooting + skillBias, fog.skillNoise, rng))),
+    creation: Math.max(0, Math.min(100, noisyValue(prospect.skills.creation + skillBias, fog.skillNoise, rng))),
+    defense: Math.max(0, Math.min(100, noisyValue(prospect.skills.defense + skillBias, fog.skillNoise, rng))),
+    rebounding: Math.max(0, Math.min(100, noisyValue(prospect.skills.rebounding + skillBias, fog.skillNoise, rng))),
+    athleticism: Math.max(0, Math.min(100, noisyValue(prospect.skills.athleticism + skillBias, fog.skillNoise, rng))),
   };
 
   let floorOverall = clampOverall(scoutedOverall - halfWidth);
@@ -263,12 +232,7 @@ export function scoutProspect(
     else floorOverall = ceilingOverall - 2;
   }
 
-  const compArchetype = scoutedNbaCompFor(
-    prospect.primaryPosition,
-    scoutedSkills,
-    scoutingLevel,
-    rng,
-  );
+  const compArchetype = scoutedNbaCompFor(prospect.primaryPosition, scoutedSkills, scoutingLevel, rng);
 
   return {
     prospectId: prospect.prospectId,
@@ -293,12 +257,6 @@ export function scoutProspect(
   };
 }
 
-export function scoutProspects(
-  prospects: readonly DraftProspect[],
-  scoutingLevel: ScoutingLevel,
-  seed: string,
-): ScoutedProspect[] {
-  return prospects.map((prospect) =>
-    scoutProspect(prospect, scoutingLevel, createRng(`${seed}:scouting:${prospect.prospectId}`)),
-  );
+export function scoutProspects(prospects: readonly DraftProspect[], scoutingLevel: ScoutingLevel, seed: string): ScoutedProspect[] {
+  return prospects.map((prospect) => scoutProspect(prospect, scoutingLevel, createRng(`${seed}:scouting:${prospect.prospectId}`)));
 }

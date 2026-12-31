@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { addIssue } from './validation-issue.ts';export const FULL_COURT_MAX_COACHING_RULES = 8;
+import { addIssue } from './validation-issue.ts';
+export const FULL_COURT_MAX_COACHING_RULES = 8;
 export const FULL_COURT_MAX_NAMED_UNITS = 6;
 export const FULL_COURT_UNIT_MINUTE_BUDGET = 12;
 export const FULL_COURT_MINUTE_TOTAL = 240;
@@ -30,7 +31,8 @@ export const FULL_COURT_DEFAULT_TACTICS: FullCourtTactics = fullCourtTacticsSche
 
 function hasDuplicates(ids: readonly string[]): boolean {
   return new Set(ids).size !== ids.length;
-}const fullCourtClosingLineupRuleSchema = z.object({
+}
+const fullCourtClosingLineupRuleSchema = z.object({
   ruleId: z.string().trim().min(1).max(FULL_COURT_MAX_RULE_ID_LENGTH),
   kind: z.literal('closing-lineup'),
   secondsRemainingMax: z.number().int().min(0).max(FULL_COURT_REGULATION_SECONDS),
@@ -46,11 +48,9 @@ const fullCourtFoulTroubleRuleSchema = z.object({
   replacementPlayerId: playerRefSchema.optional(),
 });
 
-export const fullCourtCoachingRuleSchema = z.discriminatedUnion('kind', [
-  fullCourtClosingLineupRuleSchema,
-  fullCourtFoulTroubleRuleSchema,
-]);
-export type FullCourtCoachingRule = z.infer<typeof fullCourtCoachingRuleSchema>;export const fullCourtCoachingRulesSchema = z
+export const fullCourtCoachingRuleSchema = z.discriminatedUnion('kind', [fullCourtClosingLineupRuleSchema, fullCourtFoulTroubleRuleSchema]);
+export type FullCourtCoachingRule = z.infer<typeof fullCourtCoachingRuleSchema>;
+export const fullCourtCoachingRulesSchema = z
   .array(fullCourtCoachingRuleSchema)
   .max(FULL_COURT_MAX_COACHING_RULES)
   .superRefine((rules, context) => {
@@ -63,19 +63,12 @@ export type FullCourtCoachingRule = z.infer<typeof fullCourtCoachingRuleSchema>;
       if (rule.kind === 'closing-lineup' && hasDuplicates(rule.lineup)) {
         addIssue(context, [index, 'lineup'], 'rule lineups must be unique');
       }
-      if (
-        rule.kind === 'foul-trouble' &&
-        rule.replacementPlayerId !== undefined &&
-        rule.replacementPlayerId === rule.playerId
-      ) {
-        addIssue(
-          context,
-          [index, 'replacementPlayerId'],
-          'a foul-trouble replacement must differ from the player',
-        );
+      if (rule.kind === 'foul-trouble' && rule.replacementPlayerId !== undefined && rule.replacementPlayerId === rule.playerId) {
+        addIssue(context, [index, 'replacementPlayerId'], 'a foul-trouble replacement must differ from the player');
       }
     });
-  });export const fullCourtOffensiveHierarchySchema = z
+  });
+export const fullCourtOffensiveHierarchySchema = z
   .object({
     primaryPlayerId: playerRefSchema.optional(),
     secondaryPlayerId: playerRefSchema.optional(),
@@ -93,15 +86,8 @@ export type FullCourtCoachingRule = z.infer<typeof fullCourtCoachingRuleSchema>;
       .optional(),
   })
   .superRefine((hierarchy, context) => {
-    if (
-      hierarchy.primaryPlayerId !== undefined &&
-      hierarchy.primaryPlayerId === hierarchy.secondaryPlayerId
-    ) {
-      addIssue(
-        context,
-        ['secondaryPlayerId'],
-        'choose different primary and second scoring options',
-      );
+    if (hierarchy.primaryPlayerId !== undefined && hierarchy.primaryPlayerId === hierarchy.secondaryPlayerId) {
+      addIssue(context, ['secondaryPlayerId'], 'choose different primary and second scoring options');
     }
     for (const [handler, targets] of Object.entries(hierarchy.passingReads ?? {})) {
       if (targets.includes(handler) || new Set(targets).size !== targets.length) {
@@ -114,15 +100,9 @@ export type FullCourtCoachingRule = z.infer<typeof fullCourtCoachingRuleSchema>;
       if (
         units.has(key) ||
         new Set(unit.playerIds).size !== FULL_COURT_MIN_ROTATION_PLAYERS ||
-        [unit.primaryPlayerId, unit.floorGeneralPlayerId].some(
-          (id) => id !== undefined && !unit.playerIds.includes(id),
-        )
+        [unit.primaryPlayerId, unit.floorGeneralPlayerId].some((id) => id !== undefined && !unit.playerIds.includes(id))
       ) {
-        addIssue(
-          context,
-          ['unitRoles'],
-          'Choose one set of roles per lineup, using players from that lineup.',
-        );
+        addIssue(context, ['unitRoles'], 'Choose one set of roles per lineup, using players from that lineup.');
       }
       units.add(key);
     }

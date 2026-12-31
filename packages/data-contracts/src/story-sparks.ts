@@ -19,11 +19,7 @@ export const STORY_SPARK_KINDS = [
 export const storySparkKindSchema = z.enum(STORY_SPARK_KINDS);
 export type StorySparkKind = z.infer<typeof storySparkKindSchema>;
 
-export const storySparkFactValueSchema = z.union([
-  z.number(),
-  z.string().min(1).max(256),
-  z.boolean(),
-]);
+export const storySparkFactValueSchema = z.union([z.number(), z.string().min(1).max(256), z.boolean()]);
 export type StorySparkFactValue = z.infer<typeof storySparkFactValueSchema>;
 
 export const storySparkSchema = z
@@ -41,12 +37,7 @@ export const storySparkSchema = z
     opponentTeamId: nullableId,
     opponentTeamName: nullableName,
     gameIds: z.array(z.string().min(1).max(80)).min(1).max(12),
-    slotRange: z
-      .object({
-        first: nonnegativeInt,
-        last: nonnegativeInt,
-      })
-      .nullable(),
+    slotRange: z.object({ first: nonnegativeInt, last: nonnegativeInt }).nullable(),
     facts: z.record(z.string().min(1).max(48), storySparkFactValueSchema),
   })
   .superRefine((spark, context) => {
@@ -75,14 +66,7 @@ export const WIRE_ERAS = ['modern', 'classic'] as const;
 export const wireEraSchema = z.enum(WIRE_ERAS);
 export type WireEra = z.infer<typeof wireEraSchema>;
 
-export const WIRE_PERSONAS = [
-  'insider',
-  'hot-take',
-  'stat-nerd',
-  'petty-fan',
-  'player-quote',
-  'captain-obvious',
-] as const;
+export const WIRE_PERSONAS = ['insider', 'hot-take', 'stat-nerd', 'petty-fan', 'player-quote', 'captain-obvious'] as const;
 export const wirePersonaSchema = z.enum(WIRE_PERSONAS);
 export type WirePersona = z.infer<typeof wirePersonaSchema>;
 

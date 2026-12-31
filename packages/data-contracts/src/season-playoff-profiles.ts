@@ -28,21 +28,13 @@ export const seasonPlayoffProfilesSchema = z
   });
 export type SeasonPlayoffProfiles = z.infer<typeof seasonPlayoffProfilesSchema>;
 
-export function applySeasonPlayoffProfiles(
-  catalog: SeasonDraftCatalog,
-  profiles: SeasonPlayoffProfiles,
-): SeasonDraftCatalog {
-  if (
-    (profiles.catalogVersion as string) !== (catalog.catalogVersion as string) ||
-    profiles.dataVersion !== catalog.dataVersion
-  ) {
+export function applySeasonPlayoffProfiles(catalog: SeasonDraftCatalog, profiles: SeasonPlayoffProfiles): SeasonDraftCatalog {
+  if ((profiles.catalogVersion as string) !== (catalog.catalogVersion as string) || profiles.dataVersion !== catalog.dataVersion) {
     throw new Error(
       `playoff profiles ${profiles.catalogVersion}/${profiles.dataVersion} do not match catalog ${catalog.catalogVersion}/${catalog.dataVersion}`,
     );
   }
-  const byVersion = new Map(
-    profiles.profiles.map((profile) => [profile.playerVersionId, profile.playoffPerformance]),
-  );
+  const byVersion = new Map(profiles.profiles.map((profile) => [profile.playerVersionId, profile.playoffPerformance]));
   if (byVersion.size === 0) return catalog;
   return {
     ...catalog,

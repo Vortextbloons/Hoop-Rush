@@ -31,9 +31,7 @@ function lowestRankedStarter(team: HavocBattleTeamInput): HavocParticipant | und
   })[0];
 }
 
-export function havocBattleCapabilityTargets(
-  input: HavocBattleInput,
-): HavocBattleCapabilityTargets {
+export function havocBattleCapabilityTargets(input: HavocBattleInput): HavocBattleCapabilityTargets {
   const bodySnatcher = new Map<string, string>();
   const hostileTakeover = new Map<string, { from: string; to: string }>();
   const bounty: [string | null, string | null] = [null, null];
@@ -42,23 +40,16 @@ export function havocBattleCapabilityTargets(
     const opponent = sideIndex === 0 ? input.away : input.home;
     const ranked = rankedHavocStarters(opponent);
     bounty[sideIndex] = ranked[0]?.instanceId ?? null;
-    const owners = team.starters.filter((starter) =>
-      starter.mutationPackage.some((entry) => entry.mutationId === 'body-snatcher'),
-    );
+    const owners = team.starters.filter((starter) => starter.mutationPackage.some((entry) => entry.mutationId === 'body-snatcher'));
     owners.forEach((owner, index) => {
       const target = ranked[index];
       if (target !== undefined) bodySnatcher.set(owner.instanceId, target.instanceId);
     });
-    const takeoverOwner = team.starters.find((starter) =>
-      starter.mutationPackage.some((entry) => entry.mutationId === 'hostile-takeover'),
-    );
+    const takeoverOwner = team.starters.find((starter) => starter.mutationPackage.some((entry) => entry.mutationId === 'hostile-takeover'));
     const lowest = lowestRankedStarter(team);
     const highest = ranked[0];
     if (takeoverOwner !== undefined && lowest !== undefined && highest !== undefined) {
-      hostileTakeover.set(takeoverOwner.instanceId, {
-        from: lowest.instanceId,
-        to: highest.instanceId,
-      });
+      hostileTakeover.set(takeoverOwner.instanceId, { from: lowest.instanceId, to: highest.instanceId });
     }
   }
   return { bodySnatcher, bounty, hostileTakeover };

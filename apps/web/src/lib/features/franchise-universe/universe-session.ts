@@ -1,4 +1,10 @@
-import { UniverseSession, type UniverseClockPort, type UniverseIdPort, type UniverseRepositoryPort, type UniverseRngPort } from '@hoop-rush/application/franchise-universe';
+import {
+  UniverseSession,
+  type UniverseClockPort,
+  type UniverseIdPort,
+  type UniverseRepositoryPort,
+  type UniverseRngPort,
+} from '@hoop-rush/application/franchise-universe';
 import { randomBytes, randomUUID } from '#lib/ids.js';
 import { isPerfEnabled, recordPerfSample, recordPerfSavedState, recordPerfSeasonSample } from '#lib/perf/franchise-perf.js';
 import { getPersistence } from '#lib/persistence.js';
@@ -26,8 +32,7 @@ export interface BrowserUniverseSession {
 
 function cryptoRngFromBytes(): number {
   const bytes = randomBytes(4);
-  const value =
-    ((bytes[0] ?? 0) << 24) | ((bytes[1] ?? 0) << 16) | ((bytes[2] ?? 0) << 8) | (bytes[3] ?? 0);
+  const value = ((bytes[0] ?? 0) << 24) | ((bytes[1] ?? 0) << 16) | ((bytes[2] ?? 0) << 8) | (bytes[3] ?? 0);
   return (value >>> 0) / 0x1_0000_0000;
 }
 
@@ -39,9 +44,7 @@ function cryptoRngFromBytes(): number {
  * drafts, runs heavy read queries through `transport`, and calls
  * `dispose()` on teardown.
  */
-export function createBrowserUniverseSession(
-  options: BrowserUniverseSessionOptions = {},
-): BrowserUniverseSession {
+export function createBrowserUniverseSession(options: BrowserUniverseSessionOptions = {}): BrowserUniverseSession {
   const transport =
     options.transport ??
     new UniverseWorkerTransport({
@@ -54,9 +57,7 @@ export function createBrowserUniverseSession(
   let detachPersistenceObserver: (() => void) | null = null;
   if (perfEnabled) {
     const candidate = repository as unknown as {
-      setPerfObserver?: (observer: {
-        timing(entry: { readonly operation: string; readonly durationMs: number }): void;
-      }) => () => void;
+      setPerfObserver?: (observer: { timing(entry: { readonly operation: string; readonly durationMs: number }): void }) => () => void;
     };
     if (typeof candidate.setPerfObserver === 'function') {
       detachPersistenceObserver = candidate.setPerfObserver({
@@ -68,11 +69,7 @@ export function createBrowserUniverseSession(
   }
   const telemetry = perfEnabled
     ? {
-        timing: (entry: {
-          readonly phase: string;
-          readonly durationMs: number;
-          readonly seasonKey?: string;
-        }) => {
+        timing: (entry: { readonly phase: string; readonly durationMs: number; readonly seasonKey?: string }) => {
           recordPerfSample(`fu:${entry.phase}`, entry.durationMs);
           if (entry.phase === 'session-dispatch-worker' && entry.seasonKey !== undefined) {
             recordPerfSeasonSample(entry.seasonKey, 'worker', entry.durationMs);
@@ -80,11 +77,7 @@ export function createBrowserUniverseSession(
             recordPerfSeasonSample(entry.seasonKey, 'command', entry.durationMs);
           }
         },
-        savedState: (entry: {
-          readonly seasonKey: string;
-          readonly bytes: number;
-          readonly writeMs: number;
-        }) => {
+        savedState: (entry: { readonly seasonKey: string; readonly bytes: number; readonly writeMs: number }) => {
           recordPerfSavedState(entry.seasonKey, entry.bytes);
           recordPerfSeasonSample(entry.seasonKey, 'save', entry.writeMs);
         },
@@ -93,14 +86,8 @@ export function createBrowserUniverseSession(
   const session = new UniverseSession({
     repository,
     worker: transport,
-    clock: options.clock ?? {
-      nowIso: () => new Date().toISOString(),
-      nowMs: () => performance.now(),
-    },
-    ids: options.ids ?? {
-      newRunId: () => randomUUID(),
-      newCommandId: () => randomUUID(),
-    },
+    clock: options.clock ?? { nowIso: () => new Date().toISOString(), nowMs: () => performance.now() },
+    ids: options.ids ?? { newRunId: () => randomUUID(), newCommandId: () => randomUUID() },
     rng: options.rng ?? { next: cryptoRngFromBytes },
     ...(telemetry === undefined ? {} : { telemetry }),
   });

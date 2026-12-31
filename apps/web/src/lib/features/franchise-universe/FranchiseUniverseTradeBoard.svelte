@@ -1,9 +1,5 @@
 <script lang="ts">
-  import type {
-    UniverseDraftAsset,
-    UniversePlayer,
-    FranchiseUniverseTeam,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseDraftAsset, UniversePlayer, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import FranchiseUniverseTradeTeamColumn from './FranchiseUniverseTradeTeamColumn.svelte';
   import type { UniversePlayerFlavor } from './universe-flavor.js';
   import type { TeamRecord } from './universe-trade.js';
@@ -73,13 +69,7 @@
     abbrOf: (id: string) => string;
     teamRecords?: ReadonlyMap<string, TeamRecord> | undefined;
     capTierByTeamId?: ReadonlyMap<string, string> | undefined;
-    thresholds?:
-      | {
-          readonly capLineDisplay: number;
-          readonly firstApronDisplay: number;
-          readonly secondApronDisplay: number;
-        }
-      | undefined;
+    thresholds?: { readonly capLineDisplay: number; readonly firstApronDisplay: number; readonly secondApronDisplay: number } | undefined;
     statLineByPlayerId?: ReadonlyMap<string, string> | undefined;
     playerValueById?: ReadonlyMap<string, number> | undefined;
     assetValueById?: ReadonlyMap<string, number> | undefined;

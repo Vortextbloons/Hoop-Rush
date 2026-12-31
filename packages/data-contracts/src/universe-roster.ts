@@ -8,7 +8,13 @@ import { seasonDraftCandidateDurabilitySchema, seasonDraftCandidateStaminaSchema
 import { pickProtectionSchema, prospectSkillRatingsSchema } from './draft-lab.ts';
 import { tradeGmPersonalitySchema } from './trade.ts';
 import { portraitHeritageBucketSchema, prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
-import { prospectBloodlineSchema, prospectHiddenArcSchema, prospectHypeTagSchema, prospectOriginPathSchema, prospectRegionSchema } from './prospect-gen.ts';
+import {
+  prospectBloodlineSchema,
+  prospectHiddenArcSchema,
+  prospectHypeTagSchema,
+  prospectOriginPathSchema,
+  prospectRegionSchema,
+} from './prospect-gen.ts';
 import { offseasonMotivationSchema } from './offseason.ts';
 import { _assetIdSchema, _nonnegativeInt, _shortName } from './universe-core.ts';
 import { universePlayerIdentitySchema } from './universe-player.ts';
@@ -57,10 +63,7 @@ export const universeDraftSwapAssetSchema = z.object({
   kind: z.literal('swap'),
   counterpartyTeamId: franchiseIdSchema,
 });
-export const universeDraftAssetSchema = z.discriminatedUnion('kind', [
-  universeDraftPickAssetSchema,
-  universeDraftSwapAssetSchema,
-]);
+export const universeDraftAssetSchema = z.discriminatedUnion('kind', [universeDraftPickAssetSchema, universeDraftSwapAssetSchema]);
 export type UniverseDraftAsset = z.infer<typeof universeDraftAssetSchema>;
 
 export const universeProspectSchema = z

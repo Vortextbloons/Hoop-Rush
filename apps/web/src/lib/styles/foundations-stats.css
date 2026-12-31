@@ -218,8 +218,7 @@
   }
 
   .ui-stats-table tbody tr {
-    border-top: 1px solid
-      var(--ui-stats-row-line, color-mix(in srgb, var(--color-line-soft) 55%, transparent));
+    border-top: 1px solid var(--ui-stats-row-line, color-mix(in srgb, var(--color-line-soft) 55%, transparent));
   }
 
   .ui-stats-table tbody tr:first-child {
@@ -235,11 +234,7 @@
   }
 
   .ui-stats-table tbody tr[data-selectable='true']:hover th.ui-stats-player-cell {
-    background: color-mix(
-      in srgb,
-      var(--color-primary) 7%,
-      var(--ui-stats-sticky-bg, var(--color-card))
-    );
+    background: color-mix(in srgb, var(--color-primary) 7%, var(--ui-stats-sticky-bg, var(--color-card)));
   }
 
   .ui-stats-table tbody th {
@@ -426,8 +421,7 @@
     border-top-left-radius: var(--ui-panel-radius, 0.875rem);
     border-top-right-radius: var(--ui-panel-radius, 0.875rem);
     background: var(--color-card);
-    padding: var(--ui-dialog-pad-top) var(--ui-dialog-pad-inline-end) var(--ui-dialog-pad-bottom)
-      var(--ui-dialog-pad-inline-start);
+    padding: var(--ui-dialog-pad-top) var(--ui-dialog-pad-inline-end) var(--ui-dialog-pad-bottom) var(--ui-dialog-pad-inline-start);
     box-shadow: var(--shadow-overlay, 0 25px 50px -12px rgb(0 0 0 / 40%));
     outline: none;
   }
@@ -453,8 +447,7 @@
     border: 1px solid var(--color-border);
     border-radius: var(--ui-panel-radius, 0.875rem);
     background: var(--color-card);
-    padding: var(--ui-dialog-pad-top) var(--ui-dialog-pad-inline-end) var(--ui-dialog-pad-bottom)
-      var(--ui-dialog-pad-inline-start);
+    padding: var(--ui-dialog-pad-top) var(--ui-dialog-pad-inline-end) var(--ui-dialog-pad-bottom) var(--ui-dialog-pad-inline-start);
     box-shadow: var(--shadow-overlay, 0 25px 50px -12px rgb(0 0 0 / 40%));
     outline: none;
   }
@@ -476,8 +469,7 @@
     margin-right: calc(-1 * var(--ui-dialog-pad-inline-end, 0px));
     margin-bottom: calc(-1 * var(--ui-dialog-pad-bottom, 0px));
     margin-left: calc(-1 * var(--ui-dialog-pad-inline-start, 0px));
-    padding: var(--ui-dialog-footer-pad-block, 0.75rem)
-      max(var(--ui-dialog-footer-pad-inline, 1rem), env(safe-area-inset-right))
+    padding: var(--ui-dialog-footer-pad-block, 0.75rem) max(var(--ui-dialog-footer-pad-inline, 1rem), env(safe-area-inset-right))
       max(var(--ui-dialog-footer-pad-block, 0.75rem), env(safe-area-inset-bottom))
       max(var(--ui-dialog-footer-pad-inline, 1rem), env(safe-area-inset-left));
     border-top: 1px solid var(--ui-dialog-footer-line, var(--color-border));

@@ -44,11 +44,7 @@ export function recoverRosterShooting(
     row.tpa !== 0
   )
     return player.stats;
-  return {
-    ...player.stats,
-    threesMade: player.stats.threesMade ?? 0,
-    threesAttempted: player.stats.threesAttempted ?? 0,
-  };
+  return { ...player.stats, threesMade: player.stats.threesMade ?? 0, threesAttempted: player.stats.threesAttempted ?? 0 };
 }
 
 export function recoverRosterAdvanced(
@@ -60,8 +56,7 @@ export function recoverRosterAdvanced(
   const matches = source.players.filter((row) => row.bbrefId === player.altIds?.bbref);
   if (matches.length > 1) throw new Error('duplicate advanced-stat identity');
   const workloadMatches = (row: (typeof source.players)[number]) =>
-    row.gamesPlayed === player.stats.gamesPlayed &&
-    Math.abs(row.minutes - player.stats.minutes) <= 1;
+    row.gamesPlayed === player.stats.gamesPlayed && Math.abs(row.minutes - player.stats.minutes) <= 1;
   const normalize = (name: string) =>
     name
       .normalize('NFKD')
@@ -71,22 +66,11 @@ export function recoverRosterAdvanced(
   const lastName = normalize(player.lastName.trim().split(/\s+/).at(-1) ?? '');
   const fallback = source.players.filter(
     (candidate) =>
-      workloadMatches(candidate) &&
-      candidate.displayName &&
-      normalize(candidate.displayName.trim().split(/\s+/).at(-1) ?? '') === lastName,
+      workloadMatches(candidate) && candidate.displayName && normalize(candidate.displayName.trim().split(/\s+/).at(-1) ?? '') === lastName,
   );
   const identified = matches[0];
-  const row =
-    identified && workloadMatches(identified)
-      ? identified
-      : fallback.length === 1
-        ? fallback[0]
-        : undefined;
-  if (
-    !row ||
-    row.gamesPlayed !== player.stats.gamesPlayed ||
-    Math.abs(row.minutes - player.stats.minutes) > 1
-  ) {
+  const row = identified && workloadMatches(identified) ? identified : fallback.length === 1 ? fallback[0] : undefined;
+  if (!row || row.gamesPlayed !== player.stats.gamesPlayed || Math.abs(row.minutes - player.stats.minutes) > 1) {
     return player.stats;
   }
   return {
@@ -108,13 +92,8 @@ export function rosterAdvancedLoader() {
     const raw = sources.get(player.seasonKey);
     if (!shootingSources.has(player.seasonKey)) {
       const path = join(NBA_ROOT, player.seasonKey, 'season-stats.json');
-      const rows = fileExists(path)
-        ? z.array(z.looseObject({ playerExternalId: z.string() })).parse(readJson(path))
-        : [];
-      shootingSources.set(
-        player.seasonKey,
-        new Map(rows.map((row) => [row.playerExternalId, row])),
-      );
+      const rows = fileExists(path) ? z.array(z.looseObject({ playerExternalId: z.string() })).parse(readJson(path)) : [];
+      shootingSources.set(player.seasonKey, new Map(rows.map((row) => [row.playerExternalId, row])));
     }
     const statsWithAdvanced = raw === null ? player.stats : recoverRosterAdvanced(player, raw);
     const stats = recoverRosterShooting(

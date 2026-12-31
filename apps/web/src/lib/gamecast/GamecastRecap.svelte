@@ -19,13 +19,7 @@
   import { usagePct, usagePossessions } from '#lib/format.js';
   import { gamecastTeamOf } from './gamecast-broadcast-view';
   import { gamecastBoxScoreColumns, gamecastBoxScoreTotals } from './gamecast-box-score.js';
-  import type {
-    GamecastParticipantId,
-    GamecastPlayer,
-    GamecastRecordedGame,
-    GamecastSeries,
-    GamecastVerification,
-  } from './gamecast-types';
+  import type { GamecastParticipantId, GamecastPlayer, GamecastRecordedGame, GamecastSeries, GamecastVerification } from './gamecast-types';
 
   let {
     output,
@@ -89,12 +83,8 @@
   const localTeam = $derived(localSide === 'home' ? output.result.home : output.result.away);
   const opponentTeam = $derived(localSide === 'home' ? output.result.away : output.result.home);
   const localWon = $derived(output.result.winner === localSide);
-  const localSeriesWins = $derived(
-    series === null ? 0 : localParticipantId === 'p1' ? series.p1Wins : series.p2Wins,
-  );
-  const opponentSeriesWins = $derived(
-    series === null ? 0 : localParticipantId === 'p1' ? series.p2Wins : series.p1Wins,
-  );
+  const localSeriesWins = $derived(series === null ? 0 : localParticipantId === 'p1' ? series.p1Wins : series.p2Wins);
+  const opponentSeriesWins = $derived(series === null ? 0 : localParticipantId === 'p1' ? series.p2Wins : series.p1Wins);
   const championIsLocal = $derived(series?.champion === localParticipantId);
   const seriesOver = $derived(!seasonBroadcast && series?.champion != null);
 
@@ -136,41 +126,21 @@
     {
       key: 'usagePct',
       label: 'USG%',
-      value: (row) =>
-        usagePct(
-          usagePossessions(row.fieldGoals.attempted, row.freeThrows.attempted, row.turnovers),
-          row.teamUsage,
-        ),
+      value: (row) => usagePct(usagePossessions(row.fieldGoals.attempted, row.freeThrows.attempted, row.turnovers), row.teamUsage),
       sortValue: (row) =>
         row.teamUsage <= 0
           ? Number.NEGATIVE_INFINITY
-          : usagePossessions(row.fieldGoals.attempted, row.freeThrows.attempted, row.turnovers) /
-            row.teamUsage,
+          : usagePossessions(row.fieldGoals.attempted, row.freeThrows.attempted, row.turnovers) / row.teamUsage,
     },
   ];
 
   function rowsOf(panel: TeamPanel): GamecastBoxRow[] {
     const teamUsage = panel.team.players.reduce(
-      (total, player) =>
-        total +
-        usagePossessions(
-          player.fieldGoals.attempted,
-          player.freeThrows.attempted,
-          player.turnovers,
-        ),
+      (total, player) => total + usagePossessions(player.fieldGoals.attempted, player.freeThrows.attempted, player.turnovers),
       0,
     );
-    const rows = panel.team.players.map((player, slotIndex) => ({
-      ...player,
-      slotIndex,
-      teamUsage,
-    }));
-    return sortPlayerStatRows(
-      rows,
-      boxColumns,
-      sort,
-      (left, right) => left.slotIndex - right.slotIndex,
-    );
+    const rows = panel.team.players.map((player, slotIndex) => ({ ...player, slotIndex, teamUsage }));
+    return sortPlayerStatRows(rows, boxColumns, sort, (left, right) => left.slotIndex - right.slotIndex);
   }
 
   function totalsOf(panel: TeamPanel): PlayerStatsTotals<GamecastBoxRow> {
@@ -189,33 +159,31 @@
     }) as PlayerStatsTotals<GamecastBoxRow>;
   }
 
-  const verificationView = $derived.by(
-    (): { tone: string; badgeTone: BadgeTone; label: string; detail: string } | null => {
-      if (verification === null) return null;
-      if (verification === 'verified') {
-        return {
-          tone: 'verified',
-          badgeTone: 'positive',
-          label: 'Verified by both simulations',
-          detail: 'Both players produced matching result digests for this game.',
-        };
-      }
-      if (verification === 'mismatch') {
-        return {
-          tone: 'mismatch',
-          badgeTone: 'negative',
-          label: 'Verification mismatch',
-          detail: 'The two simulations disagree, so this result cannot be confirmed.',
-        };
-      }
+  const verificationView = $derived.by((): { tone: string; badgeTone: BadgeTone; label: string; detail: string } | null => {
+    if (verification === null) return null;
+    if (verification === 'verified') {
       return {
-        tone: 'pending',
-        badgeTone: 'primary',
-        label: 'Waiting for opponent verification',
-        detail: 'This result is provisional until both players confirm matching digests.',
+        tone: 'verified',
+        badgeTone: 'positive',
+        label: 'Verified by both simulations',
+        detail: 'Both players produced matching result digests for this game.',
       };
-    },
-  );
+    }
+    if (verification === 'mismatch') {
+      return {
+        tone: 'mismatch',
+        badgeTone: 'negative',
+        label: 'Verification mismatch',
+        detail: 'The two simulations disagree, so this result cannot be confirmed.',
+      };
+    }
+    return {
+      tone: 'pending',
+      badgeTone: 'primary',
+      label: 'Waiting for opponent verification',
+      detail: 'This result is provisional until both players confirm matching digests.',
+    };
+  });
 
   const seriesMessage = $derived.by((): string => {
     if (seasonBroadcast) return 'The season resumes automatically.';
@@ -234,20 +202,14 @@
     return 'Waiting for the series to update.';
   });
 
-  const countdownLabel = $derived(
-    readyCountdownMs === null ? null : formatCountdown(readyCountdownMs),
-  );
+  const countdownLabel = $derived(readyCountdownMs === null ? null : formatCountdown(readyCountdownMs));
   const nextGameNumber = $derived(
-    series?.currentGameNumber !== null &&
-      series?.currentGameNumber !== undefined &&
-      series.currentGameNumber > output.gameNumber
+    series?.currentGameNumber !== null && series?.currentGameNumber !== undefined && series.currentGameNumber > output.gameNumber
       ? series.currentGameNumber
       : null,
   );
   const canReady = $derived(verification === 'verified' && nextGameNumber !== null);
-  const readyLabel = $derived(
-    localReady ? 'Ready' : nextGameNumber !== null ? `Ready for Game ${nextGameNumber}` : 'Ready',
-  );
+  const readyLabel = $derived(localReady ? 'Ready' : nextGameNumber !== null ? `Ready for Game ${nextGameNumber}` : 'Ready');
 </script>
 
 <Panel
@@ -291,11 +253,7 @@
     {/if}
 
     {#if verificationView !== null}
-      <Badge
-        tone={verificationView.badgeTone}
-        class="mt-2"
-        data-verification={verificationView.tone}
-      >
+      <Badge tone={verificationView.badgeTone} class="mt-2" data-verification={verificationView.tone}>
         {#if verificationView.tone === 'verified'}
           <ShieldCheck size={14} aria-hidden="true" />
         {:else if verificationView.tone === 'mismatch'}
@@ -460,13 +418,7 @@
     gap: 0.3rem;
     padding: 1.1rem 1rem 0.9rem;
     text-align: center;
-    background:
-      linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--color-primary) 7%, transparent),
-        transparent
-      ),
-      var(--color-surface-2);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 7%, transparent), transparent), var(--color-surface-2);
   }
 
   .head:has(.head-replay) {

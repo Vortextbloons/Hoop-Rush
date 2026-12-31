@@ -1,7 +1,13 @@
 import type { FixedFiveDuelResult, FixedFiveShared82Result, GameResult, OpponentBracket, Seed } from '@hoop-rush/data-contracts';
 import { seedSchema } from '@hoop-rush/data-contracts';
 import { checkGameResult } from '../../sim/invariants.ts';
-import { FIXED_FIVE_TIEBREAK_PATH, fixedFiveDuelGameSeed, fixedFiveH2HSeed, fixedFiveSharedGameSeed, fixedFiveTiebreakWinner } from './seeds.ts';
+import {
+  FIXED_FIVE_TIEBREAK_PATH,
+  fixedFiveDuelGameSeed,
+  fixedFiveH2HSeed,
+  fixedFiveSharedGameSeed,
+  fixedFiveTiebreakWinner,
+} from './seeds.ts';
 import { findWeakestOpponent, h2hGameNumbersFor } from './shared82.ts';
 function assertClean(result: GameResult, label: string): void {
   const failures = checkGameResult(result);
@@ -20,26 +26,14 @@ export interface Shared82GameGroups {
   p1NonH2h: GameResult[];
   p2NonH2h: GameResult[];
 }
-function assertPlayerIdentity(
-  players: readonly { playerId: string }[],
-  expected: readonly string[],
-  label: string,
-): void {
-  if (
-    players.length !== expected.length ||
-    players.some((player, index) => player.playerId !== expected[index])
-  ) {
+function assertPlayerIdentity(players: readonly { playerId: string }[], expected: readonly string[], label: string): void {
+  if (players.length !== expected.length || players.some((player, index) => player.playerId !== expected[index])) {
     throw new Error(`${label} player identities do not match the expected roster`);
   }
 }
-function opponentByIdFor(
-  bracket: OpponentBracket,
-  gameNumber: number,
-): OpponentBracket['opponents'][number] {
+function opponentByIdFor(bracket: OpponentBracket, gameNumber: number): OpponentBracket['opponents'][number] {
   const entry = bracket.schedule[gameNumber - 1];
-  const opponent = bracket.opponents.find(
-    (candidate) => candidate.opponentId === entry?.opponentId,
-  );
+  const opponent = bracket.opponents.find((candidate) => candidate.opponentId === entry?.opponentId);
   if (!opponent) {
     throw new Error(`shared82 game ${String(gameNumber)} references an unknown opponent`);
   }
@@ -56,9 +50,7 @@ export function summarizeShared82Games(groups: Shared82GameGroups): Shared82Summ
   const h2hNumbers = h2hGameNumbersFor(groups.bracket, weakest.opponentId);
   const h2hSet = new Set(h2hNumbers);
   if (groups.h2h.length !== h2hNumbers.length) {
-    throw new Error(
-      `shared82 needs ${String(h2hNumbers.length)} H2H results (got ${String(groups.h2h.length)})`,
-    );
+    throw new Error(`shared82 needs ${String(h2hNumbers.length)} H2H results (got ${String(groups.h2h.length)})`);
   }
   const nonH2hCount = 82 - h2hNumbers.length;
   if (groups.p1NonH2h.length !== nonH2hCount || groups.p2NonH2h.length !== nonH2hCount) {
@@ -118,14 +110,10 @@ export function summarizeShared82Games(groups: Shared82GameGroups): Shared82Summ
       throw new Error(`shared82 is missing game ${String(gameNumber)} for a participant`);
     }
     if (p1Result.seed !== fixedFiveSharedGameSeed(groups.rootSeed, 'p1', gameNumber)) {
-      throw new Error(
-        `shared82 p1 game ${String(gameNumber)} seed does not derive from the root seed`,
-      );
+      throw new Error(`shared82 p1 game ${String(gameNumber)} seed does not derive from the root seed`);
     }
     if (p2Result.seed !== fixedFiveSharedGameSeed(groups.rootSeed, 'p2', gameNumber)) {
-      throw new Error(
-        `shared82 p2 game ${String(gameNumber)} seed does not derive from the root seed`,
-      );
+      throw new Error(`shared82 p2 game ${String(gameNumber)} seed does not derive from the root seed`);
     }
     const opponent = opponentByIdFor(groups.bracket, gameNumber);
     if (p1Result.home.teamId !== groups.p1TeamId) {
@@ -135,9 +123,7 @@ export function summarizeShared82Games(groups: Shared82GameGroups): Shared82Summ
       throw new Error(`shared82 p2 game ${String(gameNumber)} home team is not the p2 participant`);
     }
     if (p1Result.away.teamId !== opponent.teamId || p2Result.away.teamId !== opponent.teamId) {
-      throw new Error(
-        `shared82 game ${String(gameNumber)} opponent does not match the scheduled bracket entry`,
-      );
+      throw new Error(`shared82 game ${String(gameNumber)} opponent does not match the scheduled bracket entry`);
     }
     assertPlayerIdentity(p1Result.home.players, groups.p1PlayerIds, `shared82 p1 game home`);
     assertPlayerIdentity(p2Result.home.players, groups.p2PlayerIds, `shared82 p2 game home`);
@@ -169,20 +155,8 @@ export function summarizeShared82Games(groups: Shared82GameGroups): Shared82Summ
     weakestReplacedOpponentId: weakest.opponentId,
     h2hGameNumbers: h2hNumbers,
     participants: [
-      {
-        participantId: 'p1',
-        wins: p1Wins,
-        losses: 82 - p1Wins,
-        differential: p1Diff,
-        h2hWins: p1H2hWins,
-      },
-      {
-        participantId: 'p2',
-        wins: p2Wins,
-        losses: 82 - p2Wins,
-        differential: p2Diff,
-        h2hWins: p2H2hWins,
-      },
+      { participantId: 'p1', wins: p1Wins, losses: 82 - p1Wins, differential: p1Diff, h2hWins: p1H2hWins },
+      { participantId: 'p2', wins: p2Wins, losses: 82 - p2Wins, differential: p2Diff, h2hWins: p2H2hWins },
     ],
     ranking,
     tiebreakPath: FIXED_FIVE_TIEBREAK_PATH,
@@ -197,10 +171,7 @@ export interface DuelGameGroup {
   p2PlayerIds: readonly string[];
   rootSeed: Seed;
 }
-export function summarizeDuelGames(group: DuelGameGroup): {
-  result: FixedFiveDuelResult;
-  games: GameResult[];
-} {
+export function summarizeDuelGames(group: DuelGameGroup): { result: FixedFiveDuelResult; games: GameResult[] } {
   const games = [...group.games].sort((a, b) => a.gameNumber - b.gameNumber);
   if (games.length < 4 || games.length > 7) {
     throw new Error(`duel series must contain 4..7 games (got ${String(games.length)})`);
@@ -210,14 +181,10 @@ export function summarizeDuelGames(group: DuelGameGroup): {
   games.forEach((game, index) => {
     const expectedNumber = index + 1;
     if (game.gameNumber !== expectedNumber) {
-      throw new Error(
-        `duel game out of order: expected ${String(expectedNumber)}, got ${String(game.gameNumber)}`,
-      );
+      throw new Error(`duel game out of order: expected ${String(expectedNumber)}, got ${String(game.gameNumber)}`);
     }
     if (game.seed !== fixedFiveDuelGameSeed(group.rootSeed, game.gameNumber)) {
-      throw new Error(
-        `duel game ${String(game.gameNumber)} seed does not derive from the root seed`,
-      );
+      throw new Error(`duel game ${String(game.gameNumber)} seed does not derive from the root seed`);
     }
     assertClean(game, `duel game ${String(game.gameNumber)}`);
     const homeIsP1 = game.home.teamId === group.p1TeamId;
@@ -225,33 +192,19 @@ export function summarizeDuelGames(group: DuelGameGroup): {
       throw new Error(`duel game ${String(game.gameNumber)} home team is not a participant`);
     }
     if (game.away.teamId !== (homeIsP1 ? group.p2TeamId : group.p1TeamId)) {
-      throw new Error(
-        `duel game ${String(game.gameNumber)} away team is not the other participant`,
-      );
+      throw new Error(`duel game ${String(game.gameNumber)} away team is not the other participant`);
     }
-    assertPlayerIdentity(
-      game.home.players,
-      homeIsP1 ? group.p1PlayerIds : group.p2PlayerIds,
-      `duel game ${String(game.gameNumber)} home`,
-    );
-    assertPlayerIdentity(
-      game.away.players,
-      homeIsP1 ? group.p2PlayerIds : group.p1PlayerIds,
-      `duel game ${String(game.gameNumber)} away`,
-    );
+    assertPlayerIdentity(game.home.players, homeIsP1 ? group.p1PlayerIds : group.p2PlayerIds, `duel game ${String(game.gameNumber)} home`);
+    assertPlayerIdentity(game.away.players, homeIsP1 ? group.p2PlayerIds : group.p1PlayerIds, `duel game ${String(game.gameNumber)} away`);
     const p1Won = (game.winner === 'home') === homeIsP1;
     if (p1Won) p1Wins += 1;
     else p2Wins += 1;
     if ((p1Wins === 4 || p2Wins === 4) && index !== games.length - 1) {
-      throw new Error(
-        `duel series must stop immediately at four wins (extra game ${String(game.gameNumber)})`,
-      );
+      throw new Error(`duel series must stop immediately at four wins (extra game ${String(game.gameNumber)})`);
     }
   });
   if (p1Wins !== 4 && p2Wins !== 4) {
-    throw new Error(
-      `duel series must end 4-x within seven games (got ${String(p1Wins)}-${String(p2Wins)})`,
-    );
+    throw new Error(`duel series must end 4-x within seven games (got ${String(p1Wins)}-${String(p2Wins)})`);
   }
   const winner = p1Wins === 4 ? 'p1' : 'p2';
   return {
@@ -260,11 +213,7 @@ export function summarizeDuelGames(group: DuelGameGroup): {
       games: games.map((game) => {
         const homeIsP1 = game.home.teamId === group.p1TeamId;
         const p1Won = (game.winner === 'home') === homeIsP1;
-        return {
-          gameNumber: game.gameNumber,
-          seed: seedSchema.parse(game.seed),
-          winner: p1Won ? 'p1' : 'p2',
-        };
+        return { gameNumber: game.gameNumber, seed: seedSchema.parse(game.seed), winner: p1Won ? 'p1' : 'p2' };
       }),
       p1Wins,
       p2Wins,

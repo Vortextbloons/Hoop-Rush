@@ -2,14 +2,23 @@ import type { UniverseState } from '@hoop-rush/data-contracts';
 import { universeRegularStatsRows } from '@hoop-rush/engine';
 import { buildUniverseClassBoards } from './universe-classes.ts';
 import { leagueImpactOf } from './universe-league-impact.ts';
-import { LEADER_BOARD_LIMIT, QUALIFYING_GAMES_SHARE, attemptsLabel, classFilterForScope, fallbackAbbreviation, finalizeEntries, meetsAttemptMinimum, minimumAttemptsFor, playerMetricTotal, sortLeaderDrafts, teamMaps, type LeaderDraft } from './universe-leaders-core.ts';
+import {
+  LEADER_BOARD_LIMIT,
+  QUALIFYING_GAMES_SHARE,
+  attemptsLabel,
+  classFilterForScope,
+  fallbackAbbreviation,
+  finalizeEntries,
+  meetsAttemptMinimum,
+  minimumAttemptsFor,
+  playerMetricTotal,
+  sortLeaderDrafts,
+  teamMaps,
+  type LeaderDraft,
+} from './universe-leaders-core.ts';
 import type { LeaderBoardView, LeaderCategory, LeaderCategoryMeta, LeaderScope, LeaderValueMode } from './universe-leaders-meta.ts';
 
-function buildPlayerImpactLeaderBoard(
-  state: UniverseState,
-  meta: LeaderCategoryMeta,
-  scope: LeaderScope,
-): LeaderBoardView {
+function buildPlayerImpactLeaderBoard(state: UniverseState, meta: LeaderCategoryMeta, scope: LeaderScope): LeaderBoardView {
   const impact = leagueImpactOf(state);
   const note = `${String(impact.gamesRecorded)} of ${String(impact.regularGames)} games with lineup facts`;
   if (impact.rows.length === 0) {
@@ -20,8 +29,7 @@ function buildPlayerImpactLeaderBoard(
       entries: [],
       userBest: null,
       note,
-      emptyMessage:
-        'Impact needs lineup facts from simulated games. Sim a regular-season game to start collecting them.',
+      emptyMessage: 'Impact needs lineup facts from simulated games. Sim a regular-season game to start collecting them.',
       totalCount: 0,
     };
   }
@@ -56,12 +64,7 @@ function buildPlayerImpactLeaderBoard(
   }
   sortLeaderDrafts(drafts, meta);
   const entries = finalizeEntries(drafts, meta, 'per-game', scope);
-  const sampleLabel =
-    sampled.length === 0
-      ? 'provisional sample'
-      : sampled.length === pool.length
-        ? 'qualified sample'
-        : 'mixed sample';
+  const sampleLabel = sampled.length === 0 ? 'provisional sample' : sampled.length === pool.length ? 'qualified sample' : 'mixed sample';
   const qualifierNote = entries.length === 0 ? note : `${note} · ${sampleLabel}`;
   return {
     scope,
@@ -75,11 +78,7 @@ function buildPlayerImpactLeaderBoard(
   };
 }
 
-function buildClassLeaderBoard(
-  state: UniverseState,
-  scope: 'rookies' | 'sophomores',
-  meta: LeaderCategoryMeta,
-): LeaderBoardView {
+function buildClassLeaderBoard(state: UniverseState, scope: 'rookies' | 'sophomores', meta: LeaderCategoryMeta): LeaderBoardView {
   const boards = buildUniverseClassBoards(state);
   const isRookieScope = scope === 'rookies';
   const sourceRows = isRookieScope ? boards.rookies : boards.sophomores;
@@ -113,11 +112,7 @@ function buildClassLeaderBoard(
     const player = playerById.get(entry.playerId) ?? null;
     const team = teamById.get(entry.teamId);
     const teamAbbreviation = team?.abbreviation ?? entry.teamAbbreviation;
-    const value = isRookieScope
-      ? entry.ladderScore
-      : boards.sophomoreBaselineAvailable
-        ? (entry.leap ?? 0)
-        : entry.efficiencyPerGame;
+    const value = isRookieScope ? entry.ladderScore : boards.sophomoreBaselineAvailable ? (entry.leap ?? 0) : entry.efficiencyPerGame;
     const displayValueOverride = isRookieScope
       ? entry.ladderScore.toFixed(1)
       : boards.sophomoreBaselineAvailable
@@ -202,14 +197,9 @@ export function buildPlayerLeaderBoard(
   const minGames = Math.max(1, Math.floor(maxGames * QUALIFYING_GAMES_SHARE));
   const minAttempts = minimumAttemptsFor(category, maxGames);
   const attemptLabel = attemptsLabel(category);
-  const qualified = statsRows.filter(
-    (row) => row.gamesPlayed >= minGames && meetsAttemptMinimum(row, category, minAttempts),
-  );
+  const qualified = statsRows.filter((row) => row.gamesPlayed >= minGames && meetsAttemptMinimum(row, category, minAttempts));
   const subject = scope === 'rookies' ? 'rookie' : scope === 'sophomores' ? 'sophomore' : 'player';
-  const noteParts = [
-    `${String(qualified.length)} qualified ${subject}${qualified.length === 1 ? '' : 's'}`,
-    `min ${String(minGames)} GP`,
-  ];
+  const noteParts = [`${String(qualified.length)} qualified ${subject}${qualified.length === 1 ? '' : 's'}`, `min ${String(minGames)} GP`];
   if (minAttempts !== null && attemptLabel !== null) {
     noteParts.push(`min ${String(minAttempts)} ${attemptLabel}`);
   }
@@ -218,9 +208,7 @@ export function buildPlayerLeaderBoard(
   if (qualified.length === 0) {
     const gamesPlayedLabel = `${String(minGames)} ${minGames === 1 ? 'game' : 'games'} played`;
     const qualifier =
-      minAttempts !== null && attemptLabel !== null
-        ? `${gamesPlayedLabel} and ${String(minAttempts)} ${attemptLabel}`
-        : gamesPlayedLabel;
+      minAttempts !== null && attemptLabel !== null ? `${gamesPlayedLabel} and ${String(minAttempts)} ${attemptLabel}` : gamesPlayedLabel;
     return {
       scope,
       category,

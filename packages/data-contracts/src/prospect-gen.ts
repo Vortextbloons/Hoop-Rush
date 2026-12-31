@@ -49,24 +49,11 @@ export const PROSPECT_CLASS_THEMES = [
 export const prospectClassThemeSchema = z.enum(PROSPECT_CLASS_THEMES);
 export type ProspectClassTheme = z.infer<typeof prospectClassThemeSchema>;
 
-export const PROSPECT_CLASS_STRENGTH_TIERS = [
-  'generational',
-  'strong',
-  'average',
-  'weak',
-  'raw',
-] as const;
+export const PROSPECT_CLASS_STRENGTH_TIERS = ['generational', 'strong', 'average', 'weak', 'raw'] as const;
 export const prospectClassStrengthTierSchema = z.enum(PROSPECT_CLASS_STRENGTH_TIERS);
 export type ProspectClassStrengthTier = z.infer<typeof prospectClassStrengthTierSchema>;
 
-export const PROSPECT_HIDDEN_ARCS = [
-  'Prodigy',
-  'Steady',
-  'Late Bloomer',
-  'Boom-or-Bust',
-  'Flash in the Pan',
-  'Ageless Ironman',
-] as const;
+export const PROSPECT_HIDDEN_ARCS = ['Prodigy', 'Steady', 'Late Bloomer', 'Boom-or-Bust', 'Flash in the Pan', 'Ageless Ironman'] as const;
 export const prospectHiddenArcSchema = z.enum(PROSPECT_HIDDEN_ARCS);
 export type ProspectHiddenArc = z.infer<typeof prospectHiddenArcSchema>;
 
@@ -178,10 +165,7 @@ export const prospectProfileSchema = z
     if (prospect.isGenerationalUnicorn && prospect.portrait.tier !== 'hero') {
       addIssue(ctx, ['portrait'], 'generational unicorns must use a hero portrait slot');
     }
-    if (
-      prospect.displayName !==
-      [prospect.firstName, prospect.lastName, prospect.suffix ?? ''].filter(Boolean).join(' ')
-    ) {
+    if (prospect.displayName !== [prospect.firstName, prospect.lastName, prospect.suffix ?? ''].filter(Boolean).join(' ')) {
       addIssue(ctx, ['displayName'], 'displayName must be assembled from name parts');
     }
   });

@@ -6,15 +6,7 @@
     UniverseState,
     FranchiseUniverseTeam,
   } from '@hoop-rush/data-contracts';
-  import {
-    ArrowDownRight,
-    ArrowRight,
-    ArrowUpRight,
-    Check,
-    Clock3,
-    Minus,
-    Sparkles,
-  } from '@lucide/svelte';
+  import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, Clock3, Minus, Sparkles } from '@lucide/svelte';
   import DraftActionBar from '#lib/components/basketball/draft/DraftActionBar.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import CeremonyControls from '#lib/components/screens/CeremonyControls.svelte';
@@ -25,10 +17,7 @@
   import { identityForTeam, movementDir } from './universe-presentation-teams.js';
   import { lotteryDrawDurationMs } from './universe-draft-flow.js';
 
-  import {
-    LOTTERY_SPARKS as SPARKS,
-    LOTTERY_CONFETTI as CONFETTI,
-  } from './universe-awards-night-fx.js';
+  import { LOTTERY_SPARKS as SPARKS, LOTTERY_CONFETTI as CONFETTI } from './universe-awards-night-fx.js';
 
   const TOTAL_LAMPS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 
@@ -74,39 +63,25 @@
 
   const spotlightColors = $derived(spotlight === null ? null : teamColorsOf(spotlight.teamId));
   const spotlightIdentity = $derived(
-    spotlight === null
-      ? null
-      : identityForTeam(spotlight.teamId, teamById.get(spotlight.teamId), spotlight.displayName),
+    spotlight === null ? null : identityForTeam(spotlight.teamId, teamById.get(spotlight.teamId), spotlight.displayName),
   );
-  const spotlightOwnerTeam = $derived(
-    spotlight === null ? null : (teamById.get(spotlight.ownerTeamId) ?? null),
-  );
+  const spotlightOwnerTeam = $derived(spotlight === null ? null : (teamById.get(spotlight.ownerTeamId) ?? null));
   const spotlightOwnerIdentity = $derived(
     spotlight === null
       ? null
-      : identityForTeam(
-          spotlight.ownerTeamId,
-          spotlightOwnerTeam,
-          spotlightOwnerTeam?.displayName ?? spotlight.ownerTeamId,
-        ),
+      : identityForTeam(spotlight.ownerTeamId, spotlightOwnerTeam, spotlightOwnerTeam?.displayName ?? spotlight.ownerTeamId),
   );
   const spotlightOwnerName = $derived.by(() => {
     if (spotlight === null) return '';
     return (
       spotlightOwnerTeam?.displayName ??
-      (spotlight.ownerTeamId === spotlight.teamId
-        ? spotlight.displayName
-        : spotlight.ownerTeamId.slice(0, 3).toUpperCase())
+      (spotlight.ownerTeamId === spotlight.teamId ? spotlight.displayName : spotlight.ownerTeamId.slice(0, 3).toUpperCase())
     );
   });
-  const spotlightConveyed = $derived(
-    spotlight !== null && spotlight.ownerTeamId !== spotlight.teamId,
-  );
+  const spotlightConveyed = $derived(spotlight !== null && spotlight.ownerTeamId !== spotlight.teamId);
   const spotlightOriginalAbbr = $derived.by(() => {
     if (spotlight === null) return '';
-    return (
-      teamById.get(spotlight.teamId)?.abbreviation ?? spotlight.teamId.slice(0, 3).toUpperCase()
-    );
+    return teamById.get(spotlight.teamId)?.abbreviation ?? spotlight.teamId.slice(0, 3).toUpperCase();
   });
   const spotlightMovement = $derived(spotlight?.movement ?? 0);
   const spotlightMovementDir = $derived(movementDir(spotlightMovement));
@@ -116,12 +91,8 @@
     if (spotlight.movement < 0) return `Slid ${Math.abs(spotlight.movement)}`;
     return 'Held its slot';
   });
-  const spotlightIsUserFranchise = $derived(
-    spotlight !== null && spotlight.teamId === run.userTeamId,
-  );
-  const spotlightIsUserPick = $derived(
-    spotlight !== null && spotlight.ownerTeamId === run.userTeamId,
-  );
+  const spotlightIsUserFranchise = $derived(spotlight !== null && spotlight.teamId === run.userTeamId);
+  const spotlightIsUserPick = $derived(spotlight !== null && spotlight.ownerTeamId === run.userTeamId);
   const spotlightIsUser = $derived(spotlightIsUserFranchise || spotlightIsUserPick);
   const spotlightIsWinner = $derived(spotlight !== null && spotlight.finalPick === 1);
   const animated = $derived(spotlight !== null && revealMode !== 'initial');
@@ -301,13 +272,7 @@
         {#snippet continueIcon()}
           <ArrowRight size={15} aria-hidden="true" />
         {/snippet}
-        <DraftActionBar
-          primary={{
-            label: 'Meet the top five',
-            icon: continueIcon,
-            onclick: oncontinue,
-          }}
-        >
+        <DraftActionBar primary={{ label: 'Meet the top five', icon: continueIcon, onclick: oncontinue }}>
           {#snippet leading()}
             <span class="ui-draft-badge" data-tone="good">
               <Check size={14} strokeWidth={3} aria-hidden="true" />
@@ -359,8 +324,7 @@
                   class="hs-lot-envelope-seal grid place-items-center rounded-full font-display hs-type-body font-extrabold leading-none"
                   >{draftYear}</span
                 >
-                <span
-                  class="hs-lot-draw-envelope-year font-display hs-type-label font-extrabold uppercase whitespace-nowrap"
+                <span class="hs-lot-draw-envelope-year font-display hs-type-label font-extrabold uppercase whitespace-nowrap"
                   >NBA Draft Lottery</span
                 >
               </div>
@@ -369,11 +333,7 @@
         {/key}
       {:else if spotlight !== null && spotlightIdentity !== null}
         {#key `${revealedCount}:${String(spotlight.finalPick)}:${revealMode}`}
-          <div
-            class="hs-lot-reveal"
-            data-winner={spotlightIsWinner ? 'true' : undefined}
-            data-user={spotlightIsUser ? 'true' : undefined}
-          >
+          <div class="hs-lot-reveal" data-winner={spotlightIsWinner ? 'true' : undefined} data-user={spotlightIsUser ? 'true' : undefined}>
             {#if animated}
               <div class="hs-lot-burst" aria-hidden="true">
                 <span class="hs-lot-flash"></span>
@@ -397,9 +357,7 @@
               </div>
             {/if}
 
-            <span class="hs-lot-watermark font-display font-extrabold" aria-hidden="true"
-              >{spotlight.finalPick}</span
-            >
+            <span class="hs-lot-watermark font-display font-extrabold" aria-hidden="true">{spotlight.finalPick}</span>
             <span class="hs-lot-ghost-logo" aria-hidden="true">
               <TeamLogo team={spotlightIdentity} seasonKey={run.seasonKey} size="hero" />
             </span>
@@ -408,21 +366,12 @@
               <div class="hs-lot-hero">
                 <div class="hs-lot-hero-main">
                   <div class="hs-lot-pickline">
-                    <span class="hs-lot-pickword font-display font-extrabold leading-none uppercase"
-                      >Pick</span
-                    >
-                    <span class="hs-lot-picknum font-display font-extrabold"
-                      >#{spotlight.finalPick}</span
-                    >
+                    <span class="hs-lot-pickword font-display font-extrabold leading-none uppercase">Pick</span>
+                    <span class="hs-lot-picknum font-display font-extrabold">#{spotlight.finalPick}</span>
                   </div>
                   <div class="hs-lot-team">
                     <span class="hs-lot-team-logo">
-                      <TeamLogo
-                        team={spotlightIdentity}
-                        seasonKey={run.seasonKey}
-                        size="lg"
-                        eager
-                      />
+                      <TeamLogo team={spotlightIdentity} seasonKey={run.seasonKey} size="lg" eager />
                     </span>
                     <div class="min-w-0">
                       <h3 class="hs-lot-team-name m-0 font-display font-extrabold uppercase">
@@ -442,9 +391,7 @@
                 </div>
 
                 <aside class="hs-lot-odds" aria-label="Lottery odds">
-                  <span class="hs-lot-odds-kicker hs-type-micro font-bold uppercase"
-                    >Pre-lottery slot</span
-                  >
+                  <span class="hs-lot-odds-kicker hs-type-micro font-bold uppercase">Pre-lottery slot</span>
                   <div class="hs-lot-odds-main flex items-baseline justify-between gap-3">
                     <strong>#{spotlight.preLotterySlot}</strong>
                     <span>entered here</span>
@@ -482,19 +429,14 @@
 
                 {#if spotlightConveyed && spotlightOwnerIdentity !== null}
                   <div class="hs-lot-owner">
-                    <span class="hs-lot-owner-label hs-type-micro font-bold uppercase"
-                      >Pick owner</span
-                    >
+                    <span class="hs-lot-owner-label hs-type-micro font-bold uppercase">Pick owner</span>
                     <span class="hs-lot-owner-logo">
                       <TeamLogo team={spotlightOwnerIdentity} seasonKey={run.seasonKey} size="xs" />
                     </span>
                     <strong>{spotlightOwnerName}</strong>
                   </div>
                 {:else}
-                  <span
-                    class="hs-lot-foot-mark font-mono hs-type-micro font-semibold uppercase"
-                    aria-hidden="true"
-                  >
+                  <span class="hs-lot-foot-mark font-mono hs-type-micro font-semibold uppercase" aria-hidden="true">
                     Pick {spotlight.finalPick} / {total}
                   </span>
                 {/if}
@@ -514,8 +456,8 @@
                 <span>Four top picks.</span>
               </h3>
               <p class="hs-lot-idle-desc">
-                Four teams jump into the top four; everyone else waits on the board. Run the draw
-                automatically, reveal picks one by one, or skip straight to the final order.
+                Four teams jump into the top four; everyone else waits on the board. Run the draw automatically, reveal picks one by one, or
+                skip straight to the final order.
               </p>
               <div class="hs-lot-idle-stats">
                 <span class="hs-lot-idle-stat"><strong>{total}</strong> teams</span>
@@ -582,16 +524,8 @@
     border: 1px solid color-mix(in oklab, var(--pick-primary, var(--hs-rim)) 46%, var(--hs-line));
     border-radius: 0.72rem;
     background:
-      radial-gradient(
-        88% 110% at 78% 8%,
-        color-mix(in oklab, var(--pick-primary, var(--hs-rim)) 46%, transparent) 0%,
-        transparent 62%
-      ),
-      radial-gradient(
-        56% 80% at 4% 100%,
-        color-mix(in oklab, var(--pick-secondary, var(--hs-rim-2)) 30%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(88% 110% at 78% 8%, color-mix(in oklab, var(--pick-primary, var(--hs-rim)) 46%, transparent) 0%, transparent 62%),
+      radial-gradient(56% 80% at 4% 100%, color-mix(in oklab, var(--pick-secondary, var(--hs-rim-2)) 30%, transparent) 0%, transparent 68%),
       linear-gradient(152deg, #1a202d 0%, #0b0e15 56%, #06080c 100%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.16),
@@ -602,16 +536,8 @@
   .hs-lottery-stage[data-tier='winner'] {
     border-color: color-mix(in oklab, var(--hs-gold) 64%, #fff);
     background:
-      radial-gradient(
-        78% 104% at 76% 6%,
-        color-mix(in oklab, var(--pick-primary, var(--hs-rim)) 58%, transparent) 0%,
-        transparent 62%
-      ),
-      radial-gradient(
-        52% 76% at 4% 100%,
-        color-mix(in oklab, var(--hs-gold) 30%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(78% 104% at 76% 6%, color-mix(in oklab, var(--pick-primary, var(--hs-rim)) 58%, transparent) 0%, transparent 62%),
+      radial-gradient(52% 76% at 4% 100%, color-mix(in oklab, var(--hs-gold) 30%, transparent) 0%, transparent 68%),
       linear-gradient(152deg, #1d1c18 0%, #0c0c0e 58%, #06070a 100%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.2),
@@ -644,8 +570,7 @@
     position: absolute;
     inset: 0;
     background-image:
-      linear-gradient(rgb(255 255 255 / 0.032) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(255 255 255 / 0.032) 1px, transparent 1px);
+      linear-gradient(rgb(255 255 255 / 0.032) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.032) 1px, transparent 1px);
     background-size:
       100% 2.6rem,
       2.6rem 100%;
@@ -671,16 +596,14 @@
     background: linear-gradient(
       to bottom,
       color-mix(in oklab, var(--beam-color, var(--pick-primary, var(--hs-rim))) 52%, transparent),
-      color-mix(in oklab, var(--beam-color, var(--pick-primary, var(--hs-rim))) 16%, transparent)
-        46%,
+      color-mix(in oklab, var(--beam-color, var(--pick-primary, var(--hs-rim))) 16%, transparent) 46%,
       transparent 78%
     );
     clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%);
     filter: blur(9px);
     opacity: 0.5;
     mix-blend-mode: screen;
-    animation: hs-lot-beam-sway var(--beam-dur, 12s) ease-in-out var(--beam-delay, 0s) infinite
-      alternate;
+    animation: hs-lot-beam-sway var(--beam-dur, 12s) ease-in-out var(--beam-delay, 0s) infinite alternate;
   }
 
   .hs-lot-beam[data-beam='1'] {
@@ -883,11 +806,7 @@
     width: 80%;
     aspect-ratio: 1;
     border-radius: 999px;
-    background: radial-gradient(
-      circle,
-      color-mix(in oklab, var(--hs-gold) 30%, transparent) 0%,
-      transparent 66%
-    );
+    background: radial-gradient(circle, color-mix(in oklab, var(--hs-gold) 30%, transparent) 0%, transparent 66%);
     filter: blur(8px);
   }
 
@@ -1588,8 +1507,7 @@
     border-radius: 999px;
     background: currentColor;
     opacity: 0;
-    animation: hs-lot-spark var(--spark-dur, 1000ms) cubic-bezier(0.16, 1, 0.3, 1)
-      var(--spark-delay, 0ms) both;
+    animation: hs-lot-spark var(--spark-dur, 1000ms) cubic-bezier(0.16, 1, 0.3, 1) var(--spark-delay, 0ms) both;
   }
 
   .hs-lot-spark[data-tone='gold'] {
@@ -1613,8 +1531,7 @@
     border-radius: 0.1rem;
     background: currentColor;
     opacity: 0;
-    animation: hs-lot-confetti var(--confetti-dur, 2000ms) cubic-bezier(0.2, 0.55, 0.35, 1)
-      var(--confetti-delay, 0ms) both;
+    animation: hs-lot-confetti var(--confetti-dur, 2000ms) cubic-bezier(0.2, 0.55, 0.35, 1) var(--confetti-delay, 0ms) both;
   }
 
   .hs-lot-confetti[data-tone='gold'] {
@@ -1675,10 +1592,7 @@
   }
 
   /* The lottery cannot un-reveal an envelope, so the shared Back control stays out. */
-  .hs-lot-actions
-    :global(
-      .ui-ceremony-controls-row > .ui-ceremony-controls-cluster:first-child > .ui-btn:first-child
-    ) {
+  .hs-lot-actions :global(.ui-ceremony-controls-row > .ui-ceremony-controls-cluster:first-child > .ui-btn:first-child) {
     display: none;
   }
 
@@ -1867,8 +1781,7 @@
     }
     100% {
       opacity: 0;
-      transform: translate(calc(-50% + var(--spark-sx, 0px)), calc(-50% + var(--spark-sy, 0px)))
-        rotate(var(--spark-rot, 0deg)) scale(1);
+      transform: translate(calc(-50% + var(--spark-sx, 0px)), calc(-50% + var(--spark-sy, 0px))) rotate(var(--spark-rot, 0deg)) scale(1);
     }
   }
 
@@ -1885,8 +1798,7 @@
     }
     100% {
       opacity: 0;
-      transform: translate3d(var(--confetti-drift, 0px), 43rem, 0)
-        rotate(var(--confetti-rot, 360deg));
+      transform: translate3d(var(--confetti-drift, 0px), 43rem, 0) rotate(var(--confetti-rot, 360deg));
     }
   }
 

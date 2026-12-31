@@ -1,7 +1,24 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { commandIdSchema, idSchema, type CommandId, type Id } from '@hoop-rush/data-contracts';
 import { randomUUID } from '#lib/ids.js';
-import { commitRoomFallback, createRealtimeRoomRegistry, ensureAnonymous, ensureAnonymousUser, fetchRoomRows, parseRoomCommandRows, parseRoomCode, readRoomParticipant, readRoomSync, resolveRoomTimeout, roomPreviewFields, rpcChallenge, rpcCommandResult, rpcRoomPayload, submitRoomVerification, type RoomCommandRow } from '#lib/supabase-runtime.js';
+import {
+  commitRoomFallback,
+  createRealtimeRoomRegistry,
+  ensureAnonymous,
+  ensureAnonymousUser,
+  fetchRoomRows,
+  parseRoomCommandRows,
+  parseRoomCode,
+  readRoomParticipant,
+  readRoomSync,
+  resolveRoomTimeout,
+  roomPreviewFields,
+  rpcChallenge,
+  rpcCommandResult,
+  rpcRoomPayload,
+  submitRoomVerification,
+  type RoomCommandRow,
+} from '#lib/supabase-runtime.js';
 
 export type RoomParticipantId = 'p1' | 'p2';
 
@@ -64,14 +81,7 @@ export function decodeOrdinalRoomDeadline<Participant extends string, Fallback>(
   pickOrdinal: number | null;
   fallbackSchema: SafeParseSchema<Fallback>;
   participantOf: (value: string) => Participant | null;
-}): {
-  roomId: Id;
-  cursor: string;
-  participantId: Participant;
-  deadlineAt: string;
-  fallback: Fallback | null;
-  pickOrdinal: number;
-} | null {
+}): { roomId: Id; cursor: string; participantId: Participant; deadlineAt: string; fallback: Fallback | null; pickOrdinal: number } | null {
   if (
     !input.deadlineAt ||
     !input.cursor ||
@@ -134,20 +144,10 @@ export function makeOrdinalReceipt(
   result: RoomCommandResult,
   commandId: CommandId,
   preferResultCommandId: boolean,
-): {
-  roomId: Id;
-  commandId: CommandId;
-  ordinal: number;
-  accepted: boolean;
-  rejectionCode: string | null;
-  revision: number;
-} {
+): { roomId: Id; commandId: CommandId; ordinal: number; accepted: boolean; rejectionCode: string | null; revision: number } {
   return {
     roomId: roomId as Id,
-    commandId:
-      preferResultCommandId && result.commandId
-        ? commandIdSchema.parse(result.commandId)
-        : commandId,
+    commandId: preferResultCommandId && result.commandId ? commandIdSchema.parse(result.commandId) : commandId,
     ordinal: result.ordinal ?? -1,
     accepted: result.accepted,
     rejectionCode: result.rejectionCode ?? null,
@@ -163,11 +163,7 @@ export function makeTimeoutReceipt(timeout: RoomTimeoutResult): {
   rejectionCode: null;
   revision: number;
 } {
-  return {
-    ...timeout,
-    accepted: true,
-    rejectionCode: null,
-  };
+  return { ...timeout, accepted: true, rejectionCode: null };
 }
 
 export function makeTimeoutReceiptWithoutOrdinal(timeout: RoomTimeoutResult): {
@@ -177,24 +173,13 @@ export function makeTimeoutReceiptWithoutOrdinal(timeout: RoomTimeoutResult): {
   rejectionCode: null;
   revision: number;
 } {
-  return {
-    roomId: timeout.roomId,
-    commandId: timeout.commandId,
-    accepted: true,
-    rejectionCode: null,
-    revision: timeout.revision,
-  };
+  return { roomId: timeout.roomId, commandId: timeout.commandId, accepted: true, rejectionCode: null, revision: timeout.revision };
 }
 
-type CodeSchema<Code> = {
-  parse(value: string): Code;
-  safeParse(value: string): { success: true; data: Code } | { success: false };
-};
+type CodeSchema<Code> = { parse(value: string): Code; safeParse(value: string): { success: true; data: Code } | { success: false } };
 
 type ParseSchema<T> = { parse(value: unknown): T };
-type SafeParseSchema<T> = {
-  safeParse(value: unknown): { success: true; data: T } | { success: false };
-};
+type SafeParseSchema<T> = { safeParse(value: unknown): { success: true; data: T } | { success: false } };
 
 export interface RoomTransportDescriptor<
   Snapshot,
@@ -227,11 +212,7 @@ export interface RoomTransportDescriptor<
   previewSnapshot: (code: string, record: Record<string, unknown>) => Snapshot;
   createArgs: (settingsInput: SettingsInput) => Record<string, unknown>;
   resumeCode?: (snapshot: Snapshot) => Code;
-  commandArgs?: (
-    command: RoomCommandInput,
-    commandId: CommandId,
-    expectedRevision: number | null,
-  ) => Record<string, unknown>;
+  commandArgs?: (command: RoomCommandInput, commandId: CommandId, expectedRevision: number | null) => Record<string, unknown>;
   receipt: (command: RoomCommandInput, result: RoomCommandResult, commandId: CommandId) => Receipt;
   receiptSchema: ParseSchema<unknown>;
   verificationReceiptId?: (receipt: unknown) => string;
@@ -252,33 +233,19 @@ export function createRoomTransport<
   Extra = undefined,
   Sync = { snapshot: Snapshot; commands: Command[] },
 >(
-  descriptor: RoomTransportDescriptor<
-    Snapshot,
-    SettingsInput,
-    Code,
-    Member,
-    Command,
-    Receipt,
-    Phase,
-    Extra,
-    Sync
-  >,
+  descriptor: RoomTransportDescriptor<Snapshot, SettingsInput, Code, Member, Command, Receipt, Phase, Extra, Sync>,
   getClient: () => Promise<SupabaseClient>,
 ) {
   const rpc = (name: string): string => `${descriptor.rpcPrefix}_${name}`;
   const topicPrefix = descriptor.rpcPrefix.replace('_', '-');
   const topic = descriptor.topic ?? ((roomId: string) => `${topicPrefix}-room-${roomId}`);
-  const commandColumns =
-    descriptor.commandColumns ?? 'command_id, ordinal, actor_participant_id, payload';
+  const commandColumns = descriptor.commandColumns ?? 'command_id, ordinal, actor_participant_id, payload';
   const commandSchemaVersion = descriptor.commandSchemaVersion ?? 1;
   const commandIncludeOrdinal = descriptor.commandIncludeOrdinal ?? true;
   const resumeCode =
-    descriptor.resumeCode ??
-    ((snapshot: Snapshot) =>
-      (snapshot as { code: Code | null }).code ?? descriptor.codeSchema.parse('0000'));
+    descriptor.resumeCode ?? ((snapshot: Snapshot) => (snapshot as { code: Code | null }).code ?? descriptor.codeSchema.parse('0000'));
   const verificationReceiptId =
-    descriptor.verificationReceiptId ??
-    ((receipt: unknown) => (receipt as { receiptDigest: string }).receiptDigest);
+    descriptor.verificationReceiptId ?? ((receipt: unknown) => (receipt as { receiptDigest: string }).receiptDigest);
   const commandArgs =
     descriptor.commandArgs ??
     ((command: RoomCommandInput, commandId: CommandId, expectedRevision: number | null) => ({
@@ -287,9 +254,7 @@ export function createRoomTransport<
       p_expected_revision: expectedRevision,
       p_payload: command.payload,
     }));
-  const timeoutReceipt =
-    descriptor.timeoutReceipt ??
-    ((timeout: RoomTimeoutResult) => makeTimeoutReceipt(timeout) as Receipt);
+  const timeoutReceipt = descriptor.timeoutReceipt ?? ((timeout: RoomTimeoutResult) => makeTimeoutReceipt(timeout) as Receipt);
 
   async function fetchSnapshot(roomId: string): Promise<Snapshot> {
     const client = await getClient();
@@ -301,23 +266,13 @@ export function createRoomTransport<
       membersSelect: descriptor.memberColumns,
       roomId,
     });
-    const extra =
-      descriptor.snapshotExtra === undefined
-        ? (undefined as Extra)
-        : await descriptor.snapshotExtra(room, client);
+    const extra = descriptor.snapshotExtra === undefined ? (undefined as Extra) : await descriptor.snapshotExtra(room, client);
     return descriptor.roomRowToSnapshot(room, members, extra);
   }
 
-  const registry = createRealtimeRoomRegistry({
-    label: descriptor.label,
-    topic,
-    getClient,
-  });
+  const registry = createRealtimeRoomRegistry({ label: descriptor.label, topic, getClient });
 
-  function notifyRoom(
-    roomId: string,
-    hint?: { revision?: number | undefined; ordinal?: number | undefined },
-  ): void {
+  function notifyRoom(roomId: string, hint?: { revision?: number | undefined; ordinal?: number | undefined }): void {
     registry.notify(roomId, {
       ...(hint?.revision !== undefined ? { revision: hint.revision } : {}),
       ...(hint?.ordinal !== undefined ? { ordinal: hint.ordinal } : {}),
@@ -337,18 +292,13 @@ export function createRoomTransport<
       if (!payload.code) throw new Error('create failed: room code missing');
       const code = payload.code;
       const participantId: RoomParticipantId = 'p1';
-      return {
-        snapshot,
-        code,
-        membership: { roomId: payload.room_id, participantId, code },
-      };
+      return { snapshot, code, membership: { roomId: payload.room_id, participantId, code } };
     },
     async preview(code: string) {
       const client = await getClient();
       await ensureAnonymous(client);
       const response = await client.rpc(rpc('room_preview'), { p_code: code });
-      if (response.error || !response.data)
-        throw new Error(`invalid-code: ${response.error?.message ?? code}`);
+      if (response.error || !response.data) throw new Error(`invalid-code: ${response.error?.message ?? code}`);
       const record = response.data as Record<string, unknown>;
       return descriptor.previewSnapshot(code, record);
     },
@@ -356,17 +306,13 @@ export function createRoomTransport<
       const client = await getClient();
       await ensureAnonymous(client);
       const response = await client.rpc(rpc('room_join'), { p_code: code });
-      if (response.error || !response.data)
-        throw new Error(`join failed: ${response.error?.message ?? code}`);
+      if (response.error || !response.data) throw new Error(`join failed: ${response.error?.message ?? code}`);
       const payload = rpcRoomPayload(response.data, descriptor.codeSchema);
       if (!payload.participant_id) throw new Error('join failed: room membership missing');
       const snapshot = await fetchSnapshot(payload.room_id);
       const participantId: RoomParticipantId = payload.participant_id;
       const membershipCode = parseRoomCode(code, descriptor.codeSchema);
-      return {
-        snapshot,
-        membership: { roomId: payload.room_id, participantId, code: membershipCode },
-      };
+      return { snapshot, membership: { roomId: payload.room_id, participantId, code: membershipCode } };
     },
     async resume(roomId: string) {
       const client = await getClient();
@@ -379,14 +325,7 @@ export function createRoomTransport<
       if (seatResult.status === 'rejected') throw seatResult.reason;
       const snapshot = snapshotResult.value;
       const participantId = seatResult.value;
-      return {
-        snapshot,
-        membership: {
-          roomId: idSchema.parse(roomId),
-          participantId,
-          code: resumeCode(snapshot),
-        },
-      };
+      return { snapshot, membership: { roomId: idSchema.parse(roomId), participantId, code: resumeCode(snapshot) } };
     },
     async snapshot(roomId: string) {
       const client = await getClient();
@@ -438,15 +377,9 @@ export function createRoomTransport<
       const client = await getClient();
       await ensureAnonymous(client);
       const commandId = command.commandId || commandIdSchema.parse(randomUUID());
-      const withRevision = command as unknown as {
-        expectedRevision?: unknown;
-      };
-      const expectedRevision =
-        typeof withRevision.expectedRevision === 'number' ? withRevision.expectedRevision : null;
-      const response = await client.rpc(
-        rpc('command_submit'),
-        commandArgs(command, commandId, expectedRevision),
-      );
+      const withRevision = command as unknown as { expectedRevision?: unknown };
+      const expectedRevision = typeof withRevision.expectedRevision === 'number' ? withRevision.expectedRevision : null;
+      const response = await client.rpc(rpc('command_submit'), commandArgs(command, commandId, expectedRevision));
       if (response.error) throw new Error(`command failed: ${response.error.message}`);
       const result = rpcCommandResult(response.data);
       if (result.accepted) notifyRoom(command.roomId, result);
@@ -455,11 +388,8 @@ export function createRoomTransport<
     async verificationChallenge(roomId: string) {
       const client = await getClient();
       await ensureAnonymous(client);
-      const response = await client.rpc(rpc('verification_challenge'), {
-        p_room_id: roomId,
-      });
-      if (response.error)
-        throw new Error(`verification challenge failed: ${response.error.message}`);
+      const response = await client.rpc(rpc('verification_challenge'), { p_room_id: roomId });
+      if (response.error) throw new Error(`verification challenge failed: ${response.error.message}`);
       return rpcChallenge(response.data);
     },
     async submitVerification(roomId: string, receipt: unknown, expectedRevision?: number) {
@@ -475,33 +405,17 @@ export function createRoomTransport<
         expectedRevision,
       });
     },
-    async commitFallback(
-      roomId: string,
-      cursor: string,
-      payload: unknown,
-      expectedRevision?: number,
-    ) {
+    async commitFallback(roomId: string, cursor: string, payload: unknown, expectedRevision?: number) {
       const client = await getClient();
       await ensureAnonymous(client);
-      const committed = await commitRoomFallback({
-        client,
-        rpc: rpc('commit_fallback'),
-        roomId,
-        cursor,
-        payload,
-        expectedRevision,
-      });
+      const committed = await commitRoomFallback({ client, rpc: rpc('commit_fallback'), roomId, cursor, payload, expectedRevision });
       if (committed.stored) notifyRoom(roomId, committed);
       return committed;
     },
     async resolveTimeout(roomId: string) {
       const client = await getClient();
       await ensureAnonymous(client);
-      const timeout = await resolveRoomTimeout({
-        client,
-        rpc: rpc('timeout_resolve'),
-        roomId,
-      });
+      const timeout = await resolveRoomTimeout({ client, rpc: rpc('timeout_resolve'), roomId });
       if (timeout !== null) notifyRoom(roomId, timeout);
       return timeout === null ? null : timeoutReceipt(timeout);
     },
@@ -509,10 +423,7 @@ export function createRoomTransport<
       const client = await getClient();
       await ensureAnonymous(client);
       if (descriptor.guestRemoval === 'rpc') {
-        const response = await client.rpc(rpc('guest_remove'), {
-          p_room_id: roomId,
-          p_target: targetParticipantId,
-        });
+        const response = await client.rpc(rpc('guest_remove'), { p_room_id: roomId, p_target: targetParticipantId });
         if (response.error) throw new Error(`remove-guest failed: ${response.error.message}`);
         notifyRoom(roomId);
         return fetchSnapshot(roomId);
@@ -543,8 +454,7 @@ export function createRoomTransport<
       const client = await getClient();
       await ensureAnonymous(client);
       const response = await client.rpc(rpc('rematch'), { p_room_id: roomId });
-      if (response.error || !response.data)
-        throw new Error(`rematch failed: ${response.error?.message ?? 'unknown'}`);
+      if (response.error || !response.data) throw new Error(`rematch failed: ${response.error?.message ?? 'unknown'}`);
       const payload = rpcRoomPayload(response.data, descriptor.codeSchema);
       const snapshot = await fetchSnapshot(payload.room_id);
       if (!payload.code) throw new Error('rematch failed: room code missing');
@@ -554,35 +464,24 @@ export function createRoomTransport<
     async complete(roomId: string, receiptId: string) {
       const client = await getClient();
       await ensureAnonymous(client);
-      const response = await client.rpc(rpc('complete'), {
-        p_room_id: roomId,
-        p_receipt_id: receiptId,
-      });
-      if (response.error || !response.data)
-        throw new Error(`complete failed: ${response.error?.message ?? 'unknown'}`);
+      const response = await client.rpc(rpc('complete'), { p_room_id: roomId, p_receipt_id: receiptId });
+      if (response.error || !response.data) throw new Error(`complete failed: ${response.error?.message ?? 'unknown'}`);
       const record = response.data as unknown as Record<string, unknown>;
       const phase = record['phase'];
       if (typeof phase !== 'string') throw new Error('complete failed: missing phase');
       notifyRoom(roomId);
-      return {
-        completed: record['completed'] === true,
-        phase: descriptor.parsePhase(phase),
-      };
+      return { completed: record['completed'] === true, phase: descriptor.parsePhase(phase) };
     },
     async fail(roomId: string) {
       const client = await getClient();
       await ensureAnonymous(client);
       const response = await client.rpc(rpc('fail'), { p_room_id: roomId });
-      if (response.error || !response.data)
-        throw new Error(`fail failed: ${response.error?.message ?? 'unknown'}`);
+      if (response.error || !response.data) throw new Error(`fail failed: ${response.error?.message ?? 'unknown'}`);
       const record = response.data as unknown as Record<string, unknown>;
       const phase = record['phase'];
       if (typeof phase !== 'string') throw new Error('fail failed: missing phase');
       notifyRoom(roomId);
-      return {
-        failed: record['failed'] === true,
-        phase: descriptor.parsePhase(phase),
-      };
+      return { failed: record['failed'] === true, phase: descriptor.parsePhase(phase) };
     },
   };
 }

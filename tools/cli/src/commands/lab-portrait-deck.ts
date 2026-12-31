@@ -1,5 +1,22 @@
-import { CLASS_THEME_DEFINITIONS, ORIGIN_PATH_DEFINITIONS, REGION_NAME_POOLS, buildPortraitGenerationBlueprint, classThemeLabel, countPortraitDeckTags, fillPortraitPromptTemplate, simulateProspectDynasty } from '@hoop-rush/engine';
-import { PORTRAIT_FACE_GEAR_TAGS, PORTRAIT_REGION_BUCKETS, PORTRAIT_SOURCE_KINDS, PORTRAIT_STYLE_TAGS, PROSPECT_REGIONS, portraitGenerationBlueprintSchema, type PortraitDeckManifest } from '@hoop-rush/data-contracts';
+import {
+  CLASS_THEME_DEFINITIONS,
+  ORIGIN_PATH_DEFINITIONS,
+  REGION_NAME_POOLS,
+  buildPortraitGenerationBlueprint,
+  classThemeLabel,
+  countPortraitDeckTags,
+  fillPortraitPromptTemplate,
+  simulateProspectDynasty,
+} from '@hoop-rush/engine';
+import {
+  PORTRAIT_FACE_GEAR_TAGS,
+  PORTRAIT_REGION_BUCKETS,
+  PORTRAIT_SOURCE_KINDS,
+  PORTRAIT_STYLE_TAGS,
+  PROSPECT_REGIONS,
+  portraitGenerationBlueprintSchema,
+  type PortraitDeckManifest,
+} from '@hoop-rush/data-contracts';
 import { z } from 'zod';
 import { UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
@@ -69,17 +86,13 @@ function formatCustomizationSeam(manifest: PortraitDeckManifest): string[] {
   const lines: string[] = [];
   const heroSlots = manifest.slots.filter((slot) => slot.tier === 'hero');
   const standardSlots = manifest.slots.filter((slot) => slot.tier === 'standard');
-  const blockedStandard = standardSlots.filter(
-    (slot) => !slot.supportsFaceGear && slot.compatibleFaceGear.length === 0,
-  );
+  const blockedStandard = standardSlots.filter((slot) => !slot.supportsFaceGear && slot.compatibleFaceGear.length === 0);
   lines.push('');
   lines.push('── Customization-Ready Hero Shelf (future MyPlayer / locker seam) ──');
   lines.push(
     `Hero shelf: ${String(heroSlots.length)} slots · supportsFaceGear ${String(heroSlots.filter((slot) => slot.supportsFaceGear).length)} · style tags ${sortedCounts(Object.fromEntries(PORTRAIT_STYLE_TAGS.map((tag) => [tag, heroSlots.filter((slot) => slot.styleTag === tag).length])))}`,
   );
-  lines.push(
-    `Face gear options: ${PORTRAIT_FACE_GEAR_TAGS.join(', ')} · source variants: ${PORTRAIT_SOURCE_KINDS.join(', ')}`,
-  );
+  lines.push(`Face gear options: ${PORTRAIT_FACE_GEAR_TAGS.join(', ')} · source variants: ${PORTRAIT_SOURCE_KINDS.join(', ')}`);
   lines.push(
     `${blockedStandard.length === standardSlots.length ? 'PASS' : 'FAIL'} Non-Hero face-gear overlay block: ${String(blockedStandard.length)}/${String(standardSlots.length)} standard slots have supportsFaceGear=false and no compatibleFaceGear`,
   );
@@ -119,9 +132,7 @@ function formatBlueprint(blueprint: ReturnType<typeof buildPortraitGenerationBlu
     );
   }
   if (blueprint.buckets.length > topBuckets.length) {
-    lines.push(
-      `  … and ${String(blueprint.buckets.length - topBuckets.length)} more buckets in JSON payload`,
-    );
+    lines.push(`  … and ${String(blueprint.buckets.length - topBuckets.length)} more buckets in JSON payload`);
   }
   lines.push('Base prompt template:');
   lines.push(`  ${blueprint.basePromptTemplate}`);
@@ -183,12 +194,7 @@ function formatScorecard(
   }
   lines.push(
     `Region mix: ${sortedCounts(
-      Object.fromEntries(
-        PROSPECT_REGIONS.map((region) => [
-          REGION_NAME_POOLS[region].label,
-          audit.regionCounts[region],
-        ]),
-      ),
+      Object.fromEntries(PROSPECT_REGIONS.map((region) => [REGION_NAME_POOLS[region].label, audit.regionCounts[region]])),
     )}`,
   );
   lines.push(
@@ -229,31 +235,11 @@ export interface LabPortraitDeckArgs {
 
 export function labPortraitDeck(args: LabPortraitDeckArgs): CliReport {
   const classesRequested = parseIntegerOption(args.classes, '--classes', DEFAULT_CLASSES, 1, 40);
-  const classSize = parseIntegerOption(
-    args['class-size'],
-    '--class-size',
-    DEFAULT_CLASS_SIZE,
-    1,
-    80,
-  );
-  const startYear = parseIntegerOption(
-    args['start-year'],
-    '--start-year',
-    DEFAULT_START_YEAR,
-    1990,
-    2049,
-  );
-  const cooldownYears = parseIntegerOption(
-    args.cooldown,
-    '--cooldown',
-    DEFAULT_COOLDOWN_YEARS,
-    20,
-    25,
-  );
+  const classSize = parseIntegerOption(args['class-size'], '--class-size', DEFAULT_CLASS_SIZE, 1, 80);
+  const startYear = parseIntegerOption(args['start-year'], '--start-year', DEFAULT_START_YEAR, 1990, 2049);
+  const cooldownYears = parseIntegerOption(args.cooldown, '--cooldown', DEFAULT_COOLDOWN_YEARS, 20, 25);
   if (startYear + classesRequested - 1 > 2049) {
-    throw new UsageError(
-      `--start-year + --classes must stay within 2049 (got ${String(startYear)} + ${String(classesRequested)} classes)`,
-    );
+    throw new UsageError(`--start-year + --classes must stay within 2049 (got ${String(startYear)} + ${String(classesRequested)} classes)`);
   }
   const seed = normalizeProspectSeed(args.seed);
   const manifest = loadDeckManifest(args['deck-manifest']);
@@ -261,25 +247,11 @@ export function labPortraitDeck(args: LabPortraitDeckArgs): CliReport {
 
   let first: ReturnType<typeof simulateProspectDynasty>;
   try {
-    first = simulateProspectDynasty({
-      seed,
-      classes: classesRequested,
-      startYear,
-      classSize,
-      cooldownYears,
-      deckManifest: manifest,
-    });
+    first = simulateProspectDynasty({ seed, classes: classesRequested, startYear, classSize, cooldownYears, deckManifest: manifest });
   } catch (error) {
     throw new UsageError(error instanceof Error ? error.message : String(error));
   }
-  const second = simulateProspectDynasty({
-    seed,
-    classes: classesRequested,
-    startYear,
-    classSize,
-    cooldownYears,
-    deckManifest: manifest,
-  });
+  const second = simulateProspectDynasty({ seed, classes: classesRequested, startYear, classSize, cooldownYears, deckManifest: manifest });
   const determinismOk = first.audit.determinismDigest === second.audit.determinismDigest;
   const blueprint = buildPortraitGenerationBlueprint({ classes: first.classes });
 
@@ -289,9 +261,7 @@ export function labPortraitDeck(args: LabPortraitDeckArgs): CliReport {
     failures.push(`${String(audit.duplicateNameSameClassCount)} duplicate names within a class`);
   }
   if (audit.duplicateNameRecentWindowCount > 0) {
-    failures.push(
-      `${String(audit.duplicateNameRecentWindowCount)} duplicate names within the 10-year window`,
-    );
+    failures.push(`${String(audit.duplicateNameRecentWindowCount)} duplicate names within the 10-year window`);
   }
   if (audit.activePortraitCollisionCount > 0) {
     failures.push(`${String(audit.activePortraitCollisionCount)} active portrait collisions`);
@@ -300,9 +270,7 @@ export function labPortraitDeck(args: LabPortraitDeckArgs): CliReport {
     failures.push(`${String(audit.cooldownViolationCount)} portrait cooldown violations`);
   }
   if (audit.sameClassLotteryRepeatCount > 0) {
-    failures.push(
-      `${String(audit.sameClassLotteryRepeatCount)} same-class lottery lookalike repeats`,
-    );
+    failures.push(`${String(audit.sameClassLotteryRepeatCount)} same-class lottery lookalike repeats`);
   }
   if (audit.sameDivisionStarterTwinCount > 0) {
     failures.push(`${String(audit.sameDivisionStarterTwinCount)} same-division starter twins`);

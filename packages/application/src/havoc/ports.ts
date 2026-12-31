@@ -1,4 +1,25 @@
-import type { EraSimulationProfile, HavocCommandResult, HavocComparison, HavocComparisonStatus, HavocCompletionState, HavocGameResult, HavocReport, HavocRunState, HavocVariant, HavocWorkerCompleteMessage, HavocWorkerErrorMessage, HavocWorkerGameBatchMessage, HavocWorkerGameMessage, HavocWorkerProgressMessage, HavocWorkerSimulateRequest, HavocWorkerTapeMessage, HavocWorkerTapeRequest, HoopRushManifest, OpponentBracket, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  HavocCommandResult,
+  HavocComparison,
+  HavocComparisonStatus,
+  HavocCompletionState,
+  HavocGameResult,
+  HavocReport,
+  HavocRunState,
+  HavocVariant,
+  HavocWorkerCompleteMessage,
+  HavocWorkerErrorMessage,
+  HavocWorkerGameBatchMessage,
+  HavocWorkerGameMessage,
+  HavocWorkerProgressMessage,
+  HavocWorkerSimulateRequest,
+  HavocWorkerTapeMessage,
+  HavocWorkerTapeRequest,
+  HoopRushManifest,
+  OpponentBracket,
+  SeasonDraftCatalog,
+} from '@hoop-rush/data-contracts';
 import type { HavocApplyOutcomeInput, HavocApplyGameBatchInput } from '@hoop-rush/data-contracts';
 import type { ModeIdPort, ModeSeedPort } from '../runtime/index.ts';
 
@@ -18,17 +39,11 @@ export interface HavocRunRepositoryPort {
   applyOutcome(input: HavocApplyOutcomeInput): Promise<HavocCommandResult>;
   applyGameBatch(input: HavocApplyGameBatchInput): Promise<HavocCommandResult>;
   listRunGames(runId: string, variant: HavocVariant): Promise<HavocGameResult[]>;
-  readRunGame(
-    runId: string,
-    variant: HavocVariant,
-    gameNumber: number,
-  ): Promise<{ result: HavocGameResult; resultDigest: string } | null>;
+  readRunGame(runId: string, variant: HavocVariant, gameNumber: number): Promise<{ result: HavocGameResult; resultDigest: string } | null>;
   readComparison(runId: string): Promise<HavocComparison | null>;
   readReport(runId: string): Promise<HavocReport | null>;
   listHistory(): Promise<HavocHistoryEntry[]>;
-  readCompletedRun(
-    runId: string,
-  ): Promise<{ state: HavocRunState; report: HavocReport | null } | null>;
+  readCompletedRun(runId: string): Promise<{ state: HavocRunState; report: HavocReport | null } | null>;
 }
 
 export interface HavocHistoryEntry {
@@ -60,10 +75,7 @@ export interface HavocIdPort extends ModeIdPort, ModeSeedPort {
 }
 
 export interface HavocRunnerPort {
-  startBatch(
-    request: HavocWorkerSimulateRequest,
-    handlers: HavocBatchHandlers,
-  ): Promise<HavocWorkerCompleteMessage>;
+  startBatch(request: HavocWorkerSimulateRequest, handlers: HavocBatchHandlers): Promise<HavocWorkerCompleteMessage>;
   runTape(request: HavocWorkerTapeRequest): Promise<HavocWorkerTapeMessage>;
   cancel(): void;
   dispose(): void;

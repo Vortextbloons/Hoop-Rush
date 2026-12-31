@@ -1,9 +1,5 @@
 <script lang="ts">
-  let {
-    mode = 'hub',
-  }: {
-    mode?: 'entry' | 'hub';
-  } = $props();
+  let { mode = 'hub' }: { mode?: 'entry' | 'hub' } = $props();
 </script>
 
 <div class="hs-arena" data-mode={mode} aria-hidden="true">
@@ -33,32 +29,16 @@
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(
-        68% 46% at 14% -4%,
-        color-mix(in oklab, var(--hs-rim, #007ac1) 20%, transparent) 0%,
-        transparent 68%
-      ),
-      radial-gradient(
-        52% 40% at 92% 2%,
-        color-mix(in oklab, var(--hs-rim-2, #ef3b24) 11%, transparent) 0%,
-        transparent 64%
-      ),
+      radial-gradient(68% 46% at 14% -4%, color-mix(in oklab, var(--hs-rim, #007ac1) 20%, transparent) 0%, transparent 68%),
+      radial-gradient(52% 40% at 92% 2%, color-mix(in oklab, var(--hs-rim-2, #ef3b24) 11%, transparent) 0%, transparent 64%),
       radial-gradient(90% 55% at 50% 100%, rgb(15 19 28 / 0.55) 0%, transparent 72%);
     transition: background 280ms ease;
   }
 
   .hs-arena[data-mode='entry'] .hs-arena-wash {
     background:
-      radial-gradient(
-        72% 52% at 72% 6%,
-        color-mix(in oklab, var(--hs-rim, #007ac1) 24%, transparent) 0%,
-        transparent 66%
-      ),
-      radial-gradient(
-        48% 36% at 10% 14%,
-        color-mix(in oklab, var(--hs-rim-2, #ef3b24) 12%, transparent) 0%,
-        transparent 66%
-      ),
+      radial-gradient(72% 52% at 72% 6%, color-mix(in oklab, var(--hs-rim, #007ac1) 24%, transparent) 0%, transparent 66%),
+      radial-gradient(48% 36% at 10% 14%, color-mix(in oklab, var(--hs-rim-2, #ef3b24) 12%, transparent) 0%, transparent 66%),
       linear-gradient(180deg, #0b0e14 0%, #080a0e 100%);
   }
 
@@ -80,11 +60,7 @@
   .hs-arena-grain {
     position: absolute;
     inset: 0;
-    background-image: repeating-linear-gradient(
-      -32deg,
-      rgb(243 241 235 / 0.014) 0 1px,
-      transparent 1px 14px
-    );
+    background-image: repeating-linear-gradient(-32deg, rgb(243 241 235 / 0.014) 0 1px, transparent 1px 14px);
     mask-image: radial-gradient(ellipse 85% 65% at 50% 15%, black 0%, transparent 80%);
     -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 15%, black 0%, transparent 80%);
   }

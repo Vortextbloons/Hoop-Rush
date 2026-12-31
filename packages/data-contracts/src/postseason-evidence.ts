@@ -36,10 +36,7 @@ export const postseasonEvidenceSchema = z
   .superRefine((evidence, context) => {
     if (evidence.status === 'unavailable' && evidence.players.length > 0)
       addIssue(context, 'Unavailable postseason evidence cannot contain player stats');
-    if (
-      new Set(evidence.players.map((player) => player.playerExternalId)).size !==
-      evidence.players.length
-    )
+    if (new Set(evidence.players.map((player) => player.playerExternalId)).size !== evidence.players.length)
       addIssue(context, 'Duplicate postseason player');
   });
 
@@ -112,10 +109,7 @@ export const playoffAdjustmentSchema = z
     }),
   })
   .superRefine((value, context) => {
-    if (
-      value.modelVersion === 'opponent-pace-v2' &&
-      (value.shooting === undefined || value.shotVolume === undefined)
-    )
+    if (value.modelVersion === 'opponent-pace-v2' && (value.shooting === undefined || value.shotVolume === undefined))
       addIssue(context, 'Shooting model requires separate shooting and shot-volume evidence');
   });
 export type PlayoffAdjustment = z.infer<typeof playoffAdjustmentSchema>;

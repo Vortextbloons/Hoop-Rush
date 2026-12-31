@@ -1,6 +1,13 @@
 import type { UniversePlayer, UniversePlayerSeasonStats, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { isRookiePlayer, isSophomorePlayer } from './universe-classes.ts';
-import { LEADER_CATEGORIES_BY_SCOPE, type LeaderBoardEntry, type LeaderCategory, type LeaderCategoryMeta, type LeaderScope, type LeaderValueMode } from './universe-leaders-meta.ts';
+import {
+  LEADER_CATEGORIES_BY_SCOPE,
+  type LeaderBoardEntry,
+  type LeaderCategory,
+  type LeaderCategoryMeta,
+  type LeaderScope,
+  type LeaderValueMode,
+} from './universe-leaders-meta.ts';
 
 export const LEADER_BOARD_LIMIT = 10;
 export const QUALIFYING_GAMES_SHARE = 0.55;
@@ -9,10 +16,7 @@ export function categoriesForScope(scope: LeaderScope): readonly LeaderCategory[
   return LEADER_CATEGORIES_BY_SCOPE[scope];
 }
 
-export function resolveLeaderCategory(
-  scope: LeaderScope,
-  category: LeaderCategory,
-): LeaderCategory {
+export function resolveLeaderCategory(scope: LeaderScope, category: LeaderCategory): LeaderCategory {
   const options = LEADER_CATEGORIES_BY_SCOPE[scope];
   return options.includes(category) ? category : (options[0] ?? 'points');
 }
@@ -45,11 +49,7 @@ export function attemptsLabel(category: LeaderCategory): string | null {
   return null;
 }
 
-export function meetsAttemptMinimum(
-  row: UniversePlayerSeasonStats,
-  category: LeaderCategory,
-  minimum: number | null,
-): boolean {
+export function meetsAttemptMinimum(row: UniversePlayerSeasonStats, category: LeaderCategory, minimum: number | null): boolean {
   if (minimum === null) return true;
   if (category === 'fgPct') return row.fga >= minimum;
   if (category === 'tpPct') return row.tpa >= minimum;
@@ -58,22 +58,10 @@ export function meetsAttemptMinimum(
 }
 
 function efficiencyOf(row: UniversePlayerSeasonStats): number {
-  return (
-    row.points +
-    row.rebounds +
-    row.assists +
-    row.steals +
-    row.blocks -
-    (row.fga - row.fgm) -
-    (row.fta - row.ftm) -
-    row.turnovers
-  );
+  return row.points + row.rebounds + row.assists + row.steals + row.blocks - (row.fga - row.fgm) - (row.fta - row.ftm) - row.turnovers;
 }
 
-export function playerMetricTotal(
-  row: UniversePlayerSeasonStats,
-  category: LeaderCategory,
-): number | null {
+export function playerMetricTotal(row: UniversePlayerSeasonStats, category: LeaderCategory): number | null {
   switch (category) {
     case 'points':
       return row.points;
@@ -126,12 +114,7 @@ export function sortLeaderDrafts(drafts: LeaderDraft[], meta: LeaderCategoryMeta
   });
 }
 
-function formatLeaderValue(
-  value: number,
-  meta: LeaderCategoryMeta,
-  mode: LeaderValueMode,
-  scope: LeaderScope,
-): string {
+function formatLeaderValue(value: number, meta: LeaderCategoryMeta, mode: LeaderValueMode, scope: LeaderScope): string {
   if (scope === 'games') return String(Math.max(0, Math.round(value)));
   if (meta.key.startsWith('game')) return String(Math.max(0, Math.round(value)));
   if (meta.key === 'impact' || meta.key === 'leap') {
@@ -173,10 +156,7 @@ export function finalizeEntries(
   }));
 }
 
-export function classFilterForScope(
-  state: UniverseState,
-  scope: LeaderScope,
-): ((player: UniversePlayer) => boolean) | null {
+export function classFilterForScope(state: UniverseState, scope: LeaderScope): ((player: UniversePlayer) => boolean) | null {
   if (scope === 'rookies') return isRookiePlayer;
   if (scope === 'sophomores') return (player) => isSophomorePlayer(player, state.seasonYear);
   return null;

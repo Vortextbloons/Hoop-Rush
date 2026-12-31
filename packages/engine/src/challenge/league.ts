@@ -1,5 +1,21 @@
-import type { EraSimulationProfile, GameResult, LeaguePlayerTotals, LeagueRecord, LeagueTeamRecord, OpponentBracketCore, Seed, SimulationPlayer, TeamResult } from '@hoop-rush/data-contracts';
-import { LEAGUE_RECORD_VERSION, LEAGUE_SCHEDULE_VERSION, franchiseIdSchema, leagueRecordDigest, leagueRecordSchema } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  GameResult,
+  LeaguePlayerTotals,
+  LeagueRecord,
+  LeagueTeamRecord,
+  OpponentBracketCore,
+  Seed,
+  SimulationPlayer,
+  TeamResult,
+} from '@hoop-rush/data-contracts';
+import {
+  LEAGUE_RECORD_VERSION,
+  LEAGUE_SCHEDULE_VERSION,
+  franchiseIdSchema,
+  leagueRecordDigest,
+  leagueRecordSchema,
+} from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../sim/kernel.ts';
 import { createGameBatchSimulator } from '../sim/game.ts';
 import { checkGameResult } from '../sim/invariants.ts';
@@ -16,9 +32,7 @@ export interface LeagueGamePlan {
 }
 
 export function leagueUserGameCounts(bracket: OpponentBracketCore): number[] {
-  const indexByOpponentId = new Map(
-    bracket.opponents.map((opponent, index) => [opponent.opponentId, index]),
-  );
+  const indexByOpponentId = new Map(bracket.opponents.map((opponent, index) => [opponent.opponentId, index]));
   const counts = bracket.opponents.map(() => 0);
   for (const entry of bracket.schedule) {
     const index = indexByOpponentId.get(entry.opponentId);
@@ -37,9 +51,7 @@ export function leagueQuotas(bracket: OpponentBracketCore): number[] {
 export function leagueGamesSimulated(bracket: OpponentBracketCore): number {
   const total = leagueQuotas(bracket).reduce((sum, quota) => sum + quota, 0);
   if (total % 2 !== 0) {
-    throw new Error(
-      `league: opponent game quotas must sum to an even number (got ${String(total)})`,
-    );
+    throw new Error(`league: opponent game quotas must sum to an even number (got ${String(total)})`);
   }
   return total / 2;
 }
@@ -68,11 +80,7 @@ export function planLeagueSchedule(bracket: OpponentBracketCore): LeagueGamePlan
     remaining[first] = firstRemaining - 1;
     remaining[second] = secondRemaining - 1;
     const swap = games.length % 2 === 1;
-    games.push({
-      gameIndex: games.length,
-      homeTeamIndex: swap ? second : first,
-      awayTeamIndex: swap ? first : second,
-    });
+    games.push({ gameIndex: games.length, homeTeamIndex: swap ? second : first, awayTeamIndex: swap ? first : second });
   };
   for (let round = 0; round < LEAGUE_GAMES_PER_TEAM; round += 1) {
     for (const [first, second] of circlePairs(teamCount, round)) {
@@ -80,9 +88,7 @@ export function planLeagueSchedule(bracket: OpponentBracketCore): LeagueGamePlan
     }
   }
   for (;;) {
-    const order = quotas
-      .map((_, index) => index)
-      .sort((a, b) => (remaining[b] ?? 0) - (remaining[a] ?? 0) || a - b);
+    const order = quotas.map((_, index) => index).sort((a, b) => (remaining[b] ?? 0) - (remaining[a] ?? 0) || a - b);
     const first = order[0];
     const second = order[1];
     if (first === undefined || second === undefined) break;
@@ -96,10 +102,7 @@ export function planLeagueSchedule(bracket: OpponentBracketCore): LeagueGamePlan
   return games;
 }
 
-export function validateLeagueSchedule(
-  plan: readonly LeagueGamePlan[],
-  bracket: OpponentBracketCore,
-): string[] {
+export function validateLeagueSchedule(plan: readonly LeagueGamePlan[], bracket: OpponentBracketCore): string[] {
   const failures: string[] = [];
   const quotas = leagueQuotas(bracket);
   const counts = quotas.map(() => 0);
@@ -108,22 +111,14 @@ export function validateLeagueSchedule(
     failures.push(`plan must contain ${String(expectedGames)} games (got ${String(plan.length)})`);
   }
   for (const [index, game] of plan.entries()) {
-    if (game.gameIndex !== index)
-      failures.push(`plan game ${String(index)} has mismatched gameIndex`);
+    if (game.gameIndex !== index) failures.push(`plan game ${String(index)} has mismatched gameIndex`);
     const { homeTeamIndex, awayTeamIndex } = game;
     if (homeTeamIndex === awayTeamIndex) {
       failures.push(`plan game ${String(index)} pairs a team with itself`);
       continue;
     }
-    if (
-      homeTeamIndex < 0 ||
-      homeTeamIndex >= counts.length ||
-      awayTeamIndex < 0 ||
-      awayTeamIndex >= counts.length
-    ) {
-      failures.push(
-        `plan game ${String(index)} references a team outside 0..${String(counts.length - 1)}`,
-      );
+    if (homeTeamIndex < 0 || homeTeamIndex >= counts.length || awayTeamIndex < 0 || awayTeamIndex >= counts.length) {
+      failures.push(`plan game ${String(index)} references a team outside 0..${String(counts.length - 1)}`);
       continue;
     }
     counts[homeTeamIndex] = (counts[homeTeamIndex] ?? 0) + 1;
@@ -131,9 +126,7 @@ export function validateLeagueSchedule(
   }
   for (let index = 0; index < quotas.length; index += 1) {
     if (counts[index] !== quotas[index]) {
-      failures.push(
-        `opponent ${String(index)} must play ${String(quotas[index])} league games (got ${String(counts[index])})`,
-      );
+      failures.push(`opponent ${String(index)} must play ${String(quotas[index])} league games (got ${String(counts[index])})`);
     }
   }
   return failures;
@@ -184,23 +177,15 @@ export interface LeagueSimulationInput {
   profile: EraSimulationProfile;
 }
 
-function simulationTeamOf(
-  bracket: OpponentBracketCore,
-  teamIndex: number,
-  errorLabel: string,
-): LeagueSimulationTeam {
+function simulationTeamOf(bracket: OpponentBracketCore, teamIndex: number, errorLabel: string): LeagueSimulationTeam {
   const opponent = bracket.opponents[teamIndex];
   if (!opponent) throw new Error(`${errorLabel}: missing opponent ${String(teamIndex)}`);
   return { teamId: opponent.teamId, displayName: opponent.displayName, players: opponent.players };
 }
 
-export function createLeagueSimulationCore(
-  input: LeagueSimulationCoreInput,
-  context: EngineContext,
-): LeagueSimulationCore {
+export function createLeagueSimulationCore(input: LeagueSimulationCoreInput, context: EngineContext): LeagueSimulationCore {
   const errorLabel = input.errorLabel ?? 'league';
-  const teamIdOf =
-    input.teamIdOf ?? ((teamId: LeagueTeamRecord['teamId']): LeagueTeamRecord['teamId'] => teamId);
+  const teamIdOf = input.teamIdOf ?? ((teamId: LeagueTeamRecord['teamId']): LeagueTeamRecord['teamId'] => teamId);
   const plan = planLeagueSchedule(input.bracket);
   const totalsByKey = new Map<string, LeaguePlayerTotals>();
   const teamRecords: LeagueTeamRecord[] = input.bracket.opponents.map((opponent) => ({
@@ -212,25 +197,19 @@ export function createLeagueSimulationCore(
   const keyOf = (teamIndex: number, playerId: string): string => `${String(teamIndex)}:${playerId}`;
   for (const [teamIndex, opponent] of input.bracket.opponents.entries()) {
     for (const player of opponent.players) {
-      totalsByKey.set(
-        keyOf(teamIndex, player.playerId),
-        emptyLeaguePlayerTotals(opponent.teamId, player.playerId),
-      );
+      totalsByKey.set(keyOf(teamIndex, player.playerId), emptyLeaguePlayerTotals(opponent.teamId, player.playerId));
     }
   }
   const foldSide = (teamIndex: number, side: TeamResult, won: boolean): void => {
     for (const box of side.players) {
       const totals = totalsByKey.get(keyOf(teamIndex, box.playerId));
       if (!totals) {
-        throw new Error(
-          `${errorLabel}: missing totals for ${box.playerId} on team ${String(teamIndex)}`,
-        );
+        throw new Error(`${errorLabel}: missing totals for ${box.playerId} on team ${String(teamIndex)}`);
       }
       accumulateLeagueAppearance(totals, box, won);
     }
     const record = teamRecords[teamIndex];
-    if (record === undefined)
-      throw new Error(`${errorLabel}: missing team record ${String(teamIndex)}`);
+    if (record === undefined) throw new Error(`${errorLabel}: missing team record ${String(teamIndex)}`);
     record.gamesPlayed += 1;
     if (won) {
       record.wins += 1;
@@ -267,9 +246,7 @@ export function createLeagueSimulationCore(
         if (input.checkResult === true) {
           const failures = checkGameResult(result);
           if (failures.length > 0) {
-            throw new Error(
-              `${errorLabel}: game ${String(game.gameIndex)} failed accounting: ${failures.join('; ')}`,
-            );
+            throw new Error(`${errorLabel}: game ${String(game.gameIndex)} failed accounting: ${failures.join('; ')}`);
           }
         }
         const homeWon = result.winner === 'home';
@@ -281,9 +258,7 @@ export function createLeagueSimulationCore(
     },
     assertComplete(): void {
       if (done !== plan.length) {
-        throw new Error(
-          `${errorLabel}: simulation is incomplete (${String(done)}/${String(plan.length)})`,
-        );
+        throw new Error(`${errorLabel}: simulation is incomplete (${String(done)}/${String(plan.length)})`);
       }
     },
     material(): Omit<LeagueRecord, 'digest'> {
@@ -302,17 +277,9 @@ export function createLeagueSimulationCore(
   };
 }
 
-export function createLeagueSimulation(
-  input: LeagueSimulationInput,
-  context: EngineContext,
-): LeagueSimulation {
+export function createLeagueSimulation(input: LeagueSimulationInput, context: EngineContext): LeagueSimulation {
   const core = createLeagueSimulationCore(
-    {
-      seed: input.seed,
-      bracket: input.bracket,
-      profile: input.profile,
-      teamIdOf: (teamId) => franchiseIdSchema.parse(teamId),
-    },
+    { seed: input.seed, bracket: input.bracket, profile: input.profile, teamIdOf: (teamId) => franchiseIdSchema.parse(teamId) },
     context,
   );
   return {

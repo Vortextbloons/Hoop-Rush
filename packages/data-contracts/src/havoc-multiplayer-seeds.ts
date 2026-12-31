@@ -2,18 +2,19 @@ import { z } from 'zod';
 import { seedSchema } from './ids.ts';
 import { seasonDigestHex } from './season-hash.ts';
 import type { HavocMultiplayerParticipantId } from './havoc-multiplayer.ts';
-import { HAVOC_MULTIPLAYER_SEED_DERIVATION_VERSION, HAVOC_MULTIPLAYER_SEED_ROOT, HAVOC_MULTIPLAYER_SERIES_GAMES, HAVOC_MULTIPLAYER_TURNS } from './havoc-multiplayer-versions.ts';
+import {
+  HAVOC_MULTIPLAYER_SEED_DERIVATION_VERSION,
+  HAVOC_MULTIPLAYER_SEED_ROOT,
+  HAVOC_MULTIPLAYER_SERIES_GAMES,
+  HAVOC_MULTIPLAYER_TURNS,
+} from './havoc-multiplayer-versions.ts';
 
 type Seed = z.infer<typeof seedSchema>;
 
 function havocMultiplayerSeed(...parts: readonly (string | number)[]): Seed {
   return seedSchema.parse(
     seasonDigestHex(
-      [
-        HAVOC_MULTIPLAYER_SEED_DERIVATION_VERSION,
-        HAVOC_MULTIPLAYER_SEED_ROOT,
-        ...parts.map((part) => String(part)),
-      ].join('\u0000'),
+      [HAVOC_MULTIPLAYER_SEED_DERIVATION_VERSION, HAVOC_MULTIPLAYER_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000'),
     ),
   );
 }
@@ -34,26 +35,19 @@ function assertTurnOrdinal(turnOrdinal: number): void {
 
 function assertOfferRevision(offerRevision: number): void {
   if (!Number.isInteger(offerRevision) || offerRevision < 0) {
-    throw new Error(
-      `havoc multiplayer offer revision must be a nonnegative integer (got ${String(offerRevision)})`,
-    );
+    throw new Error(`havoc multiplayer offer revision must be a nonnegative integer (got ${String(offerRevision)})`);
   }
 }
 
 function assertGameNumber(gameNumber: number): void {
-  if (
-    !Number.isInteger(gameNumber) ||
-    gameNumber < 1 ||
-    gameNumber > HAVOC_MULTIPLAYER_SERIES_GAMES
-  ) {
+  if (!Number.isInteger(gameNumber) || gameNumber < 1 || gameNumber > HAVOC_MULTIPLAYER_SERIES_GAMES) {
     throw new Error(
       `havoc multiplayer game number must be an integer in 1..${String(HAVOC_MULTIPLAYER_SERIES_GAMES)} (got ${String(gameNumber)})`,
     );
   }
 }
 
-export type HavocMultiplayerOfferStream =
-  'players' | 'version' | 'tier' | 'mutations' | 'physical' | 'nickname' | 'specialist' | 'window';
+export type HavocMultiplayerOfferStream = 'players' | 'version' | 'tier' | 'mutations' | 'physical' | 'nickname' | 'specialist' | 'window';
 
 export function havocMultiplayerOfferSeed(
   rootSeed: Seed,
@@ -66,29 +60,18 @@ export function havocMultiplayerOfferSeed(
   return havocMultiplayerSeed(rootSeed, 'draft', 'offer', participantId, turnOrdinal, stream);
 }
 
-export function havocMultiplayerRerollSeed(
-  rootSeed: Seed,
-  participantId: HavocMultiplayerParticipantId,
-  turnOrdinal: number,
-): Seed {
+export function havocMultiplayerRerollSeed(rootSeed: Seed, participantId: HavocMultiplayerParticipantId, turnOrdinal: number): Seed {
   assertParticipantId(participantId);
   assertTurnOrdinal(turnOrdinal);
   return havocMultiplayerSeed(rootSeed, 'draft', 'reroll', participantId, turnOrdinal);
 }
 
-export function havocMultiplayerCuratedBandsSeed(
-  rootSeed: Seed,
-  participantId: HavocMultiplayerParticipantId,
-): Seed {
+export function havocMultiplayerCuratedBandsSeed(rootSeed: Seed, participantId: HavocMultiplayerParticipantId): Seed {
   assertParticipantId(participantId);
   return havocMultiplayerSeed(rootSeed, 'draft', 'curated-bands', participantId);
 }
 
-export function havocMultiplayerTimeoutSeed(
-  rootSeed: Seed,
-  turnOrdinal: number,
-  offerRevision: number,
-): Seed {
+export function havocMultiplayerTimeoutSeed(rootSeed: Seed, turnOrdinal: number, offerRevision: number): Seed {
   assertTurnOrdinal(turnOrdinal);
   assertOfferRevision(offerRevision);
   return havocMultiplayerSeed(rootSeed, 'draft', 'timeout', turnOrdinal, offerRevision);

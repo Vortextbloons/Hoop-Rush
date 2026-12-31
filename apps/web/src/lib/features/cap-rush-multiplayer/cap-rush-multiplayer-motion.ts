@@ -1,4 +1,9 @@
-import type { CapRushMultiplayerAuction, CapRushMultiplayerSeatId, CapRushMultiplayerSigning, CapRushMultiplayerState } from '@hoop-rush/data-contracts';
+import type {
+  CapRushMultiplayerAuction,
+  CapRushMultiplayerSeatId,
+  CapRushMultiplayerSigning,
+  CapRushMultiplayerState,
+} from '@hoop-rush/data-contracts';
 import { activeRound } from './cap-rush-multiplayer-presentation.js';
 
 interface LotSnapshot {
@@ -15,11 +20,7 @@ export type AuctionMotionEvent =
   | { readonly kind: 'signed'; readonly signing: CapRushMultiplayerSigning };
 
 function snapshotOf(auction: CapRushMultiplayerAuction): LotSnapshot {
-  return {
-    endsAtIso: auction.endsAtIso,
-    leaderSeat: auction.leaderSeat,
-    leaderBidDollars: auction.leaderBidDollars,
-  };
+  return { endsAtIso: auction.endsAtIso, leaderSeat: auction.leaderSeat, leaderBidDollars: auction.leaderBidDollars };
 }
 
 export class CapRushAuctionMotion {
@@ -55,10 +56,7 @@ export class CapRushAuctionMotion {
     for (const auction of round.auctions) {
       const previous = this.lots.get(auction.playerId);
       if (previous !== undefined) {
-        if (
-          auction.leaderBidDollars !== null &&
-          previous.leaderBidDollars !== auction.leaderBidDollars
-        ) {
+        if (auction.leaderBidDollars !== null && previous.leaderBidDollars !== auction.leaderBidDollars) {
           events.push({ kind: 'price', playerId: auction.playerId });
         }
         if (Date.parse(auction.endsAtIso) > Date.parse(previous.endsAtIso)) {

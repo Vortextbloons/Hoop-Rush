@@ -7,7 +7,13 @@ import { leaguePlayoffFinishSchema, leaguePlayoffSeriesSchema } from './league-p
 import { UNIVERSE_MAX_INJURY_GAMES, universeInjurySeveritySchema, universeRecentLoadSchema } from './universe-health.ts';
 import { _assetIdSchema, _idString, _nonnegativeInt, _shortName } from './universe-core.ts';
 import { universeProspectSchema } from './universe-roster.ts';
-import { universeAwardWinnerSchema, universeAwardsLockSchema, universeGameSummarySchema, universeHonorTeamSchema, universePlayerSeasonStatsSchema } from './universe-game.ts';
+import {
+  universeAwardWinnerSchema,
+  universeAwardsLockSchema,
+  universeGameSummarySchema,
+  universeHonorTeamSchema,
+  universePlayerSeasonStatsSchema,
+} from './universe-game.ts';
 
 export const universePlayerHealthSchema = z.object({
   playerId: playerIdSchema,
@@ -125,10 +131,7 @@ export const universeDraftStateSchema = z
     udfaProspects: z.array(universeProspectSchema).max(15).optional(),
   })
   .superRefine((draft, ctx) => {
-    if (
-      draft.lotteryRevealCount !== undefined &&
-      draft.lotteryRevealCount > draft.lottery.reveal.length
-    ) {
+    if (draft.lotteryRevealCount !== undefined && draft.lotteryRevealCount > draft.lottery.reveal.length) {
       addIssue(ctx, ['lotteryRevealCount'], 'lotteryRevealCount cannot exceed revealed entries');
     }
     const inviteIds = draft.summerLeagueInviteIds ?? [];

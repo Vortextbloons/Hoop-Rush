@@ -1,4 +1,27 @@
-import type { ClassicDraftCatalog, ContentHash, EraSimulationProfile, FixedFiveCommand, FixedFiveCompetitionResult, FixedFiveCompetitionRun, FixedFiveDuelGameOutput, FixedFiveMultiplayerTransport, FixedFiveParticipantId, FixedFiveRoomMembership, FixedFiveRoomPhase, FixedFiveRoomSnapshot, FixedFiveShared82H2HGameOutput, FixedFiveVerificationReceipt, FixedFiveWorkerResultEntry, FixedFiveWorkerTeam, HoopRushManifest, OpponentBracket, OpponentBracketCore, PlayersIndex, Seed, SimulationPlayer } from '@hoop-rush/data-contracts';
+import type {
+  ClassicDraftCatalog,
+  ContentHash,
+  EraSimulationProfile,
+  FixedFiveCommand,
+  FixedFiveCompetitionResult,
+  FixedFiveCompetitionRun,
+  FixedFiveDuelGameOutput,
+  FixedFiveMultiplayerTransport,
+  FixedFiveParticipantId,
+  FixedFiveRoomMembership,
+  FixedFiveRoomPhase,
+  FixedFiveRoomSnapshot,
+  FixedFiveShared82H2HGameOutput,
+  FixedFiveVerificationReceipt,
+  FixedFiveWorkerResultEntry,
+  FixedFiveWorkerTeam,
+  HoopRushManifest,
+  OpponentBracket,
+  OpponentBracketCore,
+  PlayersIndex,
+  Seed,
+  SimulationPlayer,
+} from '@hoop-rush/data-contracts';
 import type { DraftReplay, EngineContext, FixedFiveCandidate, FixedFivePickRef, FixedFiveVerificationInput } from '@hoop-rush/engine';
 import type { ModeWakePort, TickScheduler } from '../runtime/index.ts';
 import type { RoomSessionDeps } from '../multiplayer/room-session.ts';
@@ -13,14 +36,8 @@ export type DuelGameVerification = 'pending' | 'verified' | 'mismatch';
 export interface FixedFiveLocalResult {
   result: FixedFiveCompetitionResult;
   digest: ContentHash;
-  p1: {
-    refs: FixedFivePickRef[];
-    players: SimulationPlayer[];
-  };
-  p2: {
-    refs: FixedFivePickRef[];
-    players: SimulationPlayer[];
-  };
+  p1: { refs: FixedFivePickRef[]; players: SimulationPlayer[] };
+  p2: { refs: FixedFivePickRef[]; players: SimulationPlayer[] };
   weakestReplacedOpponentId: string | null;
 }
 
@@ -43,10 +60,7 @@ export interface FixedFiveRoomSessionSnapshot {
   simStarted: boolean;
   simDone: boolean;
   simError: string | null;
-  progress: {
-    completed: number;
-    total: number;
-  } | null;
+  progress: { completed: number; total: number } | null;
   simEntries: FixedFiveWorkerResultEntry[];
   revealedEntries: FixedFiveWorkerResultEntry[];
   revealedThroughGameNumber: number;
@@ -85,39 +99,14 @@ export interface FixedFiveRoomSessionSnapshot {
 }
 
 export type FixedFiveRunnerEvent =
-  | {
-      kind: 'progress';
-      completedGames: number;
-      totalGames: number;
-    }
-  | {
-      kind: 'results';
-      entries: FixedFiveWorkerResultEntry[];
-    }
-  | {
-      kind: 'duel-game';
-      output: FixedFiveDuelGameOutput;
-    }
-  | {
-      kind: 'shared82-h2h-game';
-      output: FixedFiveShared82H2HGameOutput;
-    }
-  | {
-      kind: 'complete';
-      gamesDelivered: number;
-    }
-  | {
-      kind: 'verified';
-      receipt: FixedFiveVerificationReceipt;
-    }
-  | {
-      kind: 'verification-failed';
-      failures: string[];
-    }
-  | {
-      kind: 'error';
-      message: string;
-    };
+  | { kind: 'progress'; completedGames: number; totalGames: number }
+  | { kind: 'results'; entries: FixedFiveWorkerResultEntry[] }
+  | { kind: 'duel-game'; output: FixedFiveDuelGameOutput }
+  | { kind: 'shared82-h2h-game'; output: FixedFiveShared82H2HGameOutput }
+  | { kind: 'complete'; gamesDelivered: number }
+  | { kind: 'verified'; receipt: FixedFiveVerificationReceipt }
+  | { kind: 'verification-failed'; failures: string[] }
+  | { kind: 'error'; message: string };
 
 export interface FixedFiveRunnerPort {
   runShared82(input: {
@@ -180,11 +169,7 @@ export interface FixedFiveRoomRepositoryPort {
   appendCommand(command: FixedFiveCommand): Promise<void>;
   saveActiveSnapshot(snapshot: FixedFiveRoomSnapshot, commandCursor: number): Promise<void>;
   loadPendingResult(roomId: string): Promise<{ run: FixedFiveCompetitionRun } | null>;
-  savePendingResult(
-    roomId: string,
-    run: FixedFiveCompetitionRun,
-    proposer: FixedFiveParticipantId,
-  ): Promise<void>;
+  savePendingResult(roomId: string, run: FixedFiveCompetitionRun, proposer: FixedFiveParticipantId): Promise<void>;
   clearPendingResult(roomId: string): Promise<void>;
 }
 
@@ -197,12 +182,7 @@ export interface FixedFiveRoomSessionDeps {
   repository: FixedFiveRoomRepositoryPort;
   createRunner: (onEvent: (event: FixedFiveRunnerEvent) => void) => FixedFiveRunnerPort;
   loadAssets: () => Promise<FixedFiveSessionAssets | null>;
-  buildTeam: (
-    manifest: HoopRushManifest,
-    teamId: string,
-    displayName: string,
-    refs: FixedFivePickRef[],
-  ) => Promise<FixedFiveWorkerTeam>;
+  buildTeam: (manifest: HoopRushManifest, teamId: string, displayName: string, refs: FixedFivePickRef[]) => Promise<FixedFiveWorkerTeam>;
   loadMembership: (roomId: string) => FixedFiveRoomMembership | null;
   saveMembership: (membership: FixedFiveRoomMembership) => void;
   now: () => number;
@@ -211,16 +191,10 @@ export interface FixedFiveRoomSessionDeps {
   loadActivityAt: (roomId: string) => number | null;
   saveActivityNow: (roomId: string) => void;
   prefersReducedMotion: () => boolean;
-  guardStorage: {
-    load(key: string): string | null;
-    save(key: string, value: string): void;
-  };
+  guardStorage: { load(key: string): string | null; save(key: string, value: string): void };
 }
 
-export type FixedFiveFlowContext = Pick<
-  FixedFiveRoomSessionSnapshot,
-  'room' | 'assets' | 'replay' | 'commands' | 'selfId' | 'phase'
->;
+export type FixedFiveFlowContext = Pick<FixedFiveRoomSessionSnapshot, 'room' | 'assets' | 'replay' | 'commands' | 'selfId' | 'phase'>;
 
 export interface FixedFiveRestoreState {
   commands: FixedFiveCommand[];
@@ -238,15 +212,10 @@ export type FixedFiveRoomDeps = RoomSessionDeps<
 
 export function createFixedFiveRoomDeps(deps: FixedFiveRoomSessionDeps): FixedFiveRoomDeps {
   const repository: RoomSessionRepository<FixedFiveRestoreState, never, never> = {
-    loadActive: async (roomId) => ({
-      commands: await deps.repository.listCommands(roomId).catch(() => []),
-    }),
+    loadActive: async (roomId) => ({ commands: await deps.repository.listCommands(roomId).catch(() => []) }),
     loadCompleted: () => Promise.resolve(null),
     loadResults: () => Promise.resolve([]),
-    complete: () =>
-      Promise.reject(
-        new Error('Fixed Five completion is server-side; repository.complete is unused.'),
-      ),
+    complete: () => Promise.reject(new Error('Fixed Five completion is server-side; repository.complete is unused.')),
   };
   return {
     now: deps.now,

@@ -1,4 +1,11 @@
-import { storySparkSchema, type UniverseState, type StorySpark, type StorySparkFactValue, type WireEra, type WireFeed } from '@hoop-rush/data-contracts';
+import {
+  storySparkSchema,
+  type UniverseState,
+  type StorySpark,
+  type StorySparkFactValue,
+  type WireEra,
+  type WireFeed,
+} from '@hoop-rush/data-contracts';
 import { buildTemplateFeed } from '../wire/index.ts';
 import { buildUniverseCapSummary, collectUniverseRunMetrics, draftLedgerStats, tradeLedgerStats } from './insights.ts';
 import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';
@@ -40,13 +47,9 @@ function makeSpark(input: {
     title: fit(input.title, 160),
     summary: fit(input.summary, 320),
     playerId: input.playerId ?? null,
-    playerName:
-      input.playerName === undefined || input.playerName === null
-        ? null
-        : fit(input.playerName, 96),
+    playerName: input.playerName === undefined || input.playerName === null ? null : fit(input.playerName, 96),
     teamId: input.teamId ?? null,
-    teamName:
-      input.teamName === undefined || input.teamName === null ? null : fit(input.teamName, 96),
+    teamName: input.teamName === undefined || input.teamName === null ? null : fit(input.teamName, 96),
     opponentTeamId: null,
     opponentTeamName: null,
     gameIds: [fit(input.gameId, 80)],
@@ -62,9 +65,7 @@ function teamName(state: UniverseState, teamId: string): string {
 
 function userRecord(state: UniverseState): { wins: number; losses: number } {
   const standings = computeUniverseStandings(state);
-  const row = [...standings.east, ...standings.west].find(
-    (entry) => entry.teamId === state.userTeamId,
-  );
+  const row = [...standings.east, ...standings.west].find((entry) => entry.teamId === state.userTeamId);
   return { wins: row?.wins ?? 0, losses: row?.losses ?? 0 };
 }
 
@@ -85,19 +86,12 @@ function buildSeasonSpark(state: UniverseState): StorySpark | null {
     sparkId: `hot-seat:season:${state.seasonKey}:${state.userTeamId}`,
     kind: 'timeline-divergence',
     dramaScore: state.header.scenarioId === undefined ? 42 : 58,
-    title: ungraded
-      ? `${state.seasonKey} Check-In: ${team}`
-      : `${state.seasonKey} Check-In: ${state.header.ownerMandate.label}`,
+    title: ungraded ? `${state.seasonKey} Check-In: ${team}` : `${state.seasonKey} Check-In: ${state.header.ownerMandate.label}`,
     summary,
     teamId: state.userTeamId,
     teamName: teamName(state, state.userTeamId),
     gameId: `hot-seat:${state.seasonKey}:season`,
-    facts: {
-      wins: record.wins,
-      losses: record.losses,
-      winPace82,
-      realWins: state.history[0]?.userRegularWins ?? 41,
-    },
+    facts: { wins: record.wins, losses: record.losses, winPace82, realWins: state.history[0]?.userRegularWins ?? 41 },
   });
 }
 
@@ -109,13 +103,9 @@ function buildTradeSparks(state: UniverseState): StorySpark[] {
   const sparks: StorySpark[] = [];
   for (const entry of entries) {
     const incoming =
-      entry.incomingPlayerNames.length > 0
-        ? entry.incomingPlayerNames.join(', ')
-        : entry.incomingAssetLabels.join(', ') || 'assets';
+      entry.incomingPlayerNames.length > 0 ? entry.incomingPlayerNames.join(', ') : entry.incomingAssetLabels.join(', ') || 'assets';
     const outgoing =
-      entry.outgoingPlayerNames.length > 0
-        ? entry.outgoingPlayerNames.join(', ')
-        : entry.outgoingAssetLabels.join(', ') || 'assets';
+      entry.outgoingPlayerNames.length > 0 ? entry.outgoingPlayerNames.join(', ') : entry.outgoingAssetLabels.join(', ') || 'assets';
     const spark = makeSpark({
       sparkId: `hot-seat:trade:${entry.entryId}`,
       kind: 'chaos-deck',
@@ -180,10 +170,7 @@ function buildDraftSparks(state: UniverseState): StorySpark[] {
       teamId: best.teamId,
       teamName: best.teamName,
       gameId: `hot-seat:${best.entryId}`,
-      facts: {
-        flavorNote: `Scouts around the league are circling ${best.prospectName} as the steal of ${best.seasonKey}.`,
-        stealScore,
-      },
+      facts: { flavorNote: `Scouts around the league are circling ${best.prospectName} as the steal of ${best.seasonKey}.`, stealScore },
     });
     if (spark !== null) sparks.push(spark);
   }
@@ -210,11 +197,7 @@ function buildPatienceSparks(state: UniverseState): StorySpark[] {
       teamId: event.teamId,
       teamName: event.teamName,
       gameId: `hot-seat:${event.eventId}`,
-      facts: {
-        flavorNote: `Star patience watch: ${event.summary}`,
-        patience: event.patience,
-        previousPatience: event.previousPatience,
-      },
+      facts: { flavorNote: `Star patience watch: ${event.summary}`, patience: event.patience, previousPatience: event.previousPatience },
     });
     if (spark !== null) sparks.push(spark);
   }
@@ -229,9 +212,7 @@ function buildSeatAndBadgeSparks(state: UniverseState): StorySpark[] {
       sparkId: `hot-seat:seat:${assessment.assessmentId}`,
       kind: 'chaos-deck',
       dramaScore: assessment.fired ? 95 : Math.max(35, 65 - assessment.warningLevel * 8),
-      title: assessment.fired
-        ? `Fired: ${assessment.headline}`
-        : `Owner Review ${assessment.seasonKey}: ${assessment.headline}`,
+      title: assessment.fired ? `Fired: ${assessment.headline}` : `Owner Review ${assessment.seasonKey}: ${assessment.headline}`,
       summary: `${assessment.expectationLabel} — ${assessment.summary}`,
       teamId: state.userTeamId,
       teamName: teamName(state, state.userTeamId),
@@ -255,9 +236,7 @@ function buildSeatAndBadgeSparks(state: UniverseState): StorySpark[] {
       teamId: state.userTeamId,
       teamName: teamName(state, state.userTeamId),
       gameId: `hot-seat:badge:${badge.id}:${badge.earnedSeasonKey}`,
-      facts: {
-        flavorNote: `The fanbase is hanging a new banner: ${badge.label} — ${badge.detail}.`,
-      },
+      facts: { flavorNote: `The fanbase is hanging a new banner: ${badge.label} — ${badge.detail}.` },
     });
     if (spark !== null) sparks.push(spark);
   }
@@ -280,10 +259,7 @@ function buildRumorSparks(state: UniverseState): StorySpark[] {
     const spark = makeSpark({
       sparkId: `hot-seat:rumor:${rumor.rumorId}`,
       kind: 'chaos-deck',
-      dramaScore: Math.max(
-        30,
-        Math.min(88, rumor.confidence + (rumor.status === 'executed' ? 8 : 0)),
-      ),
+      dramaScore: Math.max(30, Math.min(88, rumor.confidence + (rumor.status === 'executed' ? 8 : 0))),
       title: `Rumor Mill: ${rumor.headline}`,
       summary: `${rumor.detail}${statusNote}`,
       playerId: rumor.playerId,
@@ -330,13 +306,9 @@ function buildAiTradeSparks(state: UniverseState): StorySpark[] {
       summary: transaction.summary,
       teamId: transaction.teamAId,
       teamName: transaction.teamAName,
-      playerName:
-        transaction.teamAOutgoingPlayerNames[0] ?? transaction.teamBOutgoingPlayerNames[0] ?? null,
+      playerName: transaction.teamAOutgoingPlayerNames[0] ?? transaction.teamBOutgoingPlayerNames[0] ?? null,
       gameId: `hot-seat:${transaction.transactionId}`,
-      facts: {
-        flavorNote: `Around the league in ${transaction.seasonKey}: ${transaction.summary}`,
-        slot: transaction.slot ?? 0,
-      },
+      facts: { flavorNote: `Around the league in ${transaction.seasonKey}: ${transaction.summary}`, slot: transaction.slot ?? 0 },
     });
     if (spark !== null) sparks.push(spark);
   }
@@ -377,8 +349,7 @@ function buildOffseasonSparks(state: UniverseState): StorySpark[] {
       (signing) =>
         signing.teamId === signing.incumbentTeamId &&
         signing.overall >= 85 &&
-        (signing.contract.contractType === 'bird-rights' ||
-          signing.contract.contractType === 'rookie-scale'),
+        (signing.contract.contractType === 'bird-rights' || signing.contract.contractType === 'rookie-scale'),
     )
     .slice(-2)
     .reverse();
@@ -442,9 +413,7 @@ function buildInjurySparks(state: UniverseState): StorySpark[] {
     .filter(
       (event) =>
         event.seasonKey === state.seasonKey &&
-        (event.careerEnding === true ||
-          event.seasonEnding === true ||
-          event.severity === 'long-term'),
+        (event.careerEnding === true || event.seasonEnding === true || event.severity === 'long-term'),
     )
     .slice(-6)
     .reverse();
@@ -499,9 +468,7 @@ function buildFrontOfficeSpark(state: UniverseState): StorySpark | null {
     sparkId: `hot-seat:front-office:${state.seasonKey}:${String(state.revision)}`,
     kind: 'chaos-deck',
     dramaScore: 36,
-    title: isUngradedUniverseRun(state)
-      ? 'Front Office Audit'
-      : `Front Office Audit: ${state.header.ownerMandate.label}`,
+    title: isUngradedUniverseRun(state) ? 'Front Office Audit' : `Front Office Audit: ${state.header.ownerMandate.label}`,
     summary: `Cap sheet: ${capLine}. Young core: ${String(metrics.youngCoreCount)} players age 25 or younger (${String(metrics.blueChipYoungCoreCount)} blue-chip). ${active === null ? 'No trades on record.' : `Most recent headline deal: ${active.note}`}`,
     teamId: state.userTeamId,
     teamName: teamName(state, state.userTeamId),
@@ -542,21 +509,14 @@ function buildLeagueStorySparks(state: UniverseState): StorySpark[] {
       teamId: story.teamId,
       teamName: story.teamName,
       gameId: `hot-seat:league-story:${story.storyId}`,
-      facts: {
-        flavorNote: `Around the league: ${story.headline}`,
-        kind: story.kind,
-        slot: story.slot ?? 0,
-      },
+      facts: { flavorNote: `Around the league: ${story.headline}`, kind: story.kind, slot: story.slot ?? 0 },
     });
     if (spark !== null) sparks.push(spark);
   }
   return sparks;
 }
 
-export function projectUniverseStorySparks(
-  state: UniverseState,
-  options: UniverseWireOptions = {},
-): StorySpark[] {
+export function projectUniverseStorySparks(state: UniverseState, options: UniverseWireOptions = {}): StorySpark[] {
   const maxSparks = Math.max(1, Math.min(12, options.maxSparks ?? 6));
   const sparks: StorySpark[] = [];
   const seasonSpark = buildSeasonSpark(state);
@@ -581,10 +541,7 @@ export function projectUniverseStorySparks(
       seen.add(spark.sparkId);
       return true;
     })
-    .sort(
-      (left, right) =>
-        right.dramaScore - left.dramaScore || left.sparkId.localeCompare(right.sparkId),
-    )
+    .sort((left, right) => right.dramaScore - left.dramaScore || left.sparkId.localeCompare(right.sparkId))
     .slice(0, maxSparks);
 }
 
@@ -592,10 +549,7 @@ export function universeWireEra(state: UniverseState): WireEra {
   return state.seasonYear >= 2016 ? 'modern' : 'classic';
 }
 
-export function buildUniverseWireFeed(
-  state: UniverseState,
-  options: UniverseWireOptions = {},
-): WireFeed {
+export function buildUniverseWireFeed(state: UniverseState, options: UniverseWireOptions = {}): WireFeed {
   const era = options.era ?? universeWireEra(state);
   return buildTemplateFeed(projectUniverseStorySparks(state, options), era);
 }

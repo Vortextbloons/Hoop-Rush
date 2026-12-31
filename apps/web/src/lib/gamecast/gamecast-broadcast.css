@@ -10,11 +10,7 @@
   --bc-score-idle: var(--color-foreground);
   --bc-inset: var(--color-surface-3);
   --bc-feed-line-bg: var(--color-surface-2);
-  --bc-progress-fill: linear-gradient(
-    90deg,
-    var(--bc-accent),
-    color-mix(in oklab, var(--bc-accent) 55%, white)
-  );
+  --bc-progress-fill: linear-gradient(90deg, var(--bc-accent), color-mix(in oklab, var(--bc-accent) 55%, white));
   display: grid;
   gap: 12px;
 }
@@ -68,16 +64,8 @@
   border: 1px solid var(--bc-border);
   border-radius: 16px;
   background:
-    radial-gradient(
-      120% 150% at 0% 0%,
-      color-mix(in srgb, var(--bc-accent) 18%, transparent),
-      transparent 55%
-    ),
-    radial-gradient(
-      120% 150% at 100% 0%,
-      color-mix(in srgb, var(--bc-opp, hsl(212 90% 62%)) 16%, transparent),
-      transparent 55%
-    ),
+    radial-gradient(120% 150% at 0% 0%, color-mix(in srgb, var(--bc-accent) 18%, transparent), transparent 55%),
+    radial-gradient(120% 150% at 100% 0%, color-mix(in srgb, var(--bc-opp, hsl(212 90% 62%)) 16%, transparent), transparent 55%),
     var(--bc-board-bg);
 }
 
@@ -262,11 +250,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 14px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-card) 92%, white 8%),
-    var(--color-card)
-  );
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-card) 92%, white 8%), var(--color-card));
   border-bottom: 1px solid var(--color-line-soft);
 }
 

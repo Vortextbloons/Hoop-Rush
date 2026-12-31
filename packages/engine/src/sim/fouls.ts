@@ -3,30 +3,19 @@ import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';
 import { isThreePointZone } from './usage.ts';
 /** Shooter+profile part of the shooting-foul rate (`base * drawsFouls`), factored for reuse across defenders/zones. */
-export function shootingFoulShooterFactor(
-  shooter: SimulationPlayer,
-  profile: EraSimulationProfile,
-): number {
+export function shootingFoulShooterFactor(shooter: SimulationPlayer, profile: EraSimulationProfile): number {
   const p = profile.parameters;
   const base = p.foulsPerPossession * p.shootingFoulShare * ENGINE_CONSTANTS.shootingFoulScale;
   const tendencyFactor = 0.5 + shooter.tendencies.freeThrowRate / 100;
   const observedRate = shooter.anchors?.freeThrowAttemptRate;
-  const anchorFactor =
-    observedRate === undefined
-      ? 1
-      : Math.min(2, Math.max(0.4, observedRate / Math.max(1e-9, p.leagueFtaPerFga)));
-  const drawsFouls =
-    tendencyFactor * (1 - ENGINE_CONSTANTS.observedFoulDrawBlend) +
-    anchorFactor * ENGINE_CONSTANTS.observedFoulDrawBlend;
+  const anchorFactor = observedRate === undefined ? 1 : Math.min(2, Math.max(0.4, observedRate / Math.max(1e-9, p.leagueFtaPerFga)));
+  const drawsFouls = tendencyFactor * (1 - ENGINE_CONSTANTS.observedFoulDrawBlend) + anchorFactor * ENGINE_CONSTANTS.observedFoulDrawBlend;
   return base * drawsFouls;
 }
 
 /** Defender part of the shooting-foul rate (profile-independent). */
 export function shootingFoulDefenderFactor(defender: SimulationPlayer): number {
-  return (
-    (1 - (defender.ratings.defensiveIq - 50) / 200) *
-    (0.85 + Math.min(15, defender.tendencies.foulRate) / 50)
-  );
+  return (1 - (defender.ratings.defensiveIq - 50) / 200) * (0.85 + Math.min(15, defender.tendencies.foulRate) / 50);
 }
 
 export function shootingFoulZoneFactor(zone: ShotZone): number {
@@ -41,12 +30,7 @@ export function shootingFoulProbability(
 ): number {
   return Math.min(
     0.25,
-    Math.max(
-      0.01,
-      shootingFoulShooterFactor(shooter, profile) *
-        shootingFoulZoneFactor(zone) *
-        shootingFoulDefenderFactor(defender),
-    ),
+    Math.max(0.01, shootingFoulShooterFactor(shooter, profile) * shootingFoulZoneFactor(zone) * shootingFoulDefenderFactor(defender)),
   );
 }
 export function nonShootingFoulProbability(profile: EraSimulationProfile): number {
@@ -66,36 +50,23 @@ export function expectedNonShootingFouls(profile: EraSimulationProfile): number 
 }
 export function foulerWeights(defense: SimulationTeam): number[] {
   return defense.players.map((d) =>
-    Math.max(
-      0.5,
-      (30 + (d.ratings.strength + d.ratings.interiorDefense) / 4) *
-        (0.8 + Math.min(20, d.tendencies.foulRate) / 25),
-    ),
+    Math.max(0.5, (30 + (d.ratings.strength + d.ratings.interiorDefense) / 4) * (0.8 + Math.min(20, d.tendencies.foulRate) / 25)),
   );
 }
 export function freeThrowShooterWeights(team: SimulationTeam): number[] {
-  return team.players.map(
-    (p) => Math.max(0.5, p.tendencies.freeThrowRate) * (0.6 + 0.8 * (p.ratings.freeThrow / 100)),
-  );
+  return team.players.map((p) => Math.max(0.5, p.tendencies.freeThrowRate) * (0.6 + 0.8 * (p.ratings.freeThrow / 100)));
 }
 export function freeThrowsForZone(zone: ShotZone): number {
   return isThreePointZone(zone) ? 3 : 2;
 }
-export function freeThrowProbability(
-  shooter: SimulationPlayer,
-  profile: EraSimulationProfile,
-  evidence?: HavocEvidence,
-): number {
+export function freeThrowProbability(shooter: SimulationPlayer, profile: EraSimulationProfile, evidence?: HavocEvidence): number {
   const anchor = profile.parameters.freeThrowAnchorRating;
   const factor = shooter.ratings.freeThrow / Math.max(1, anchor);
   const ratingProbability = profile.parameters.leagueFtPct * factor;
-  const observedProbability = evidence?.isAuthoritative('free-throw-accuracy')
-    ? undefined
-    : shooter.anchors?.freeThrowPct;
+  const observedProbability = evidence?.isAuthoritative('free-throw-accuracy') ? undefined : shooter.anchors?.freeThrowPct;
   const probability =
     observedProbability === undefined
       ? ratingProbability
-      : observedProbability * ENGINE_CONSTANTS.observedFreeThrowBlend +
-        ratingProbability * (1 - ENGINE_CONSTANTS.observedFreeThrowBlend);
+      : observedProbability * ENGINE_CONSTANTS.observedFreeThrowBlend + ratingProbability * (1 - ENGINE_CONSTANTS.observedFreeThrowBlend);
   return Math.min(0.97, Math.max(0.1, probability + ENGINE_CONSTANTS.freeThrowCalibrationOffset));
 }

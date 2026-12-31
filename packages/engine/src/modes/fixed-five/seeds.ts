@@ -2,10 +2,7 @@ import type { FixedFiveParticipantId, FixedFiveRoomMode, Seed } from '@hoop-rush
 import { createRng } from '../../sim/rng.ts';
 import { hexSeed } from '../../challenge/seeds.ts';
 export const FIXED_FIVE_SEED_VERSION = 'fixed-five-v1';
-export function fixedFiveParticipantSeed(
-  rootSeed: Seed,
-  participantId: FixedFiveParticipantId,
-): Seed {
+export function fixedFiveParticipantSeed(rootSeed: Seed, participantId: FixedFiveParticipantId): Seed {
   return hexSeed(`hoop-rush:${FIXED_FIVE_SEED_VERSION}:${rootSeed}:participant-${participantId}`);
 }
 export function fixedFiveDraftSeed(rootSeed: Seed, participantId: FixedFiveParticipantId): Seed {
@@ -36,29 +33,19 @@ export function fixedFiveDuelGameSeed(rootSeed: Seed, gameNumber: number): Seed 
   if (!Number.isInteger(gameNumber) || gameNumber < 1 || gameNumber > 7) {
     throw new Error(`duel gameNumber must be an integer in 1..7 (got ${String(gameNumber)})`);
   }
-  return hexSeed(
-    `hoop-rush:${FIXED_FIVE_SEED_VERSION}:${rootSeed}:duel:game-${String(gameNumber)}`,
-  );
+  return hexSeed(`hoop-rush:${FIXED_FIVE_SEED_VERSION}:${rootSeed}:duel:game-${String(gameNumber)}`);
 }
-export function fixedFiveSharedGameSeed(
-  rootSeed: Seed,
-  participantId: FixedFiveParticipantId,
-  gameNumber: number,
-): Seed {
+export function fixedFiveSharedGameSeed(rootSeed: Seed, participantId: FixedFiveParticipantId, gameNumber: number): Seed {
   if (!Number.isInteger(gameNumber) || gameNumber < 1 || gameNumber > 82) {
     throw new Error(`gameNumber must be an integer in 1..82 (got ${String(gameNumber)})`);
   }
-  return hexSeed(
-    `hoop-rush:${FIXED_FIVE_SEED_VERSION}:${rootSeed}:shared82:${participantId}:game-${String(gameNumber)}`,
-  );
+  return hexSeed(`hoop-rush:${FIXED_FIVE_SEED_VERSION}:${rootSeed}:shared82:${participantId}:game-${String(gameNumber)}`);
 }
 export function fixedFiveH2HSeed(rootSeed: Seed, gameNumber: number): Seed {
   if (!Number.isInteger(gameNumber) || gameNumber < 1 || gameNumber > 82) {
     throw new Error(`gameNumber must be an integer in 1..82 (got ${String(gameNumber)})`);
   }
-  return hexSeed(
-    `hoop-rush:${FIXED_FIVE_SEED_VERSION}:${rootSeed}:shared82:h2h:game-${String(gameNumber)}`,
-  );
+  return hexSeed(`hoop-rush:${FIXED_FIVE_SEED_VERSION}:${rootSeed}:shared82:h2h:game-${String(gameNumber)}`);
 }
 export function fixedFiveAutopickSeed(
   rootSeed: Seed,
@@ -71,11 +58,7 @@ export function fixedFiveAutopickSeed(
   }
   return `${rootSeed}/timeout-autopick/${mode}/${participantId}/${String(pickOrdinal)}`;
 }
-export function fixedFiveAutopickSeedPath(
-  mode: FixedFiveRoomMode,
-  participantId: FixedFiveParticipantId,
-  pickOrdinal: number,
-): string {
+export function fixedFiveAutopickSeedPath(mode: FixedFiveRoomMode, participantId: FixedFiveParticipantId, pickOrdinal: number): string {
   return `rootSeed/timeout-autopick/${mode}/${participantId}/${String(pickOrdinal)}`;
 }
 export const FIXED_FIVE_TIEBREAK_PATH = 'rootSeed/tiebreak/participant-order';

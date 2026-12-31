@@ -1,11 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import type {
-    UniverseStandingRowView,
-    UniverseState,
-    FranchiseUniverseTeam,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseStandingRowView, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { NBA_CONFERENCE_PLAYOFF_TEAMS } from '@hoop-rush/data-contracts';
   import { ChevronRight } from '@lucide/svelte';
   import { flip } from 'svelte/animate';
@@ -14,14 +10,7 @@
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import FranchiseUniversePowerBoard from './FranchiseUniversePowerBoard.svelte';
   import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
-  import {
-    cutoffContextOf,
-    formatGamesBehind,
-    formatStreak,
-    formatWinPct,
-    streakToneOf,
-    type CutoffContext,
-  } from './universe-league.ts';
+  import { cutoffContextOf, formatGamesBehind, formatStreak, formatWinPct, streakToneOf, type CutoffContext } from './universe-league.ts';
   import { flipDurationMs } from './universe-motion.js';
   import { teamColorsOf, teamIdentityOf, userTeamOf } from './universe-presentation.js';
   import { standingsTellOf } from './universe-flavor.js';
@@ -43,9 +32,7 @@
     onTeamSelect: (teamId: string) => void;
   } = $props();
 
-  const teamById = $derived(
-    new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])),
-  );
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
   const userTeam = $derived(userTeamOf(run));
   const userContext = $derived.by((): CutoffContext | null => {
     const rows = userTeam.conference === 'east' ? east : west;
@@ -68,16 +55,11 @@
     (raw) => {
       if (!isRecord(raw)) return null;
       const storedConference = raw.mobileConference;
-      return {
-        mobileConference:
-          storedConference === 'west' || storedConference === 'east' ? storedConference : null,
-      };
+      return { mobileConference: storedConference === 'west' || storedConference === 'east' ? storedConference : null };
     },
   );
 
-  let mobileConference = $state<'west' | 'east'>(
-    standingsPrefs.mobileConference ?? untrack(() => userTeam.conference),
-  );
+  let mobileConference = $state<'west' | 'east'>(standingsPrefs.mobileConference ?? untrack(() => userTeam.conference));
 
   $effect(() => {
     writeViewPrefs(STANDINGS_PREFS_KEY, { mobileConference });
@@ -111,16 +93,8 @@
   }
 </script>
 
-{#snippet conferencePanel(
-  label: string,
-  rows: readonly UniverseStandingRowView[],
-  panelClass: string,
-)}
-  <FranchiseUniverseSectionPanel
-    padding="sm"
-    class={['hs-glass hs-standings-panel', panelClass]}
-    title={label}
-  >
+{#snippet conferencePanel(label: string, rows: readonly UniverseStandingRowView[], panelClass: string)}
+  <FranchiseUniverseSectionPanel padding="sm" class={['hs-glass hs-standings-panel', panelClass]} title={label}>
     {#snippet actions()}
       <span class="text-xs text-[var(--hs-muted)]">
         Top {NBA_CONFERENCE_PLAYOFF_TEAMS} qualify
@@ -141,17 +115,12 @@
         {@const colors = teamColorsOf(row.teamId)}
         {@const leader = rows[0]}
         {@const gb =
-          leader !== undefined && row.seed !== 1
-            ? ((leader.wins - row.wins + (row.losses - leader.losses)) / 2).toFixed(1)
-            : null}
+          leader !== undefined && row.seed !== 1 ? ((leader.wins - row.wins + (row.losses - leader.losses)) / 2).toFixed(1) : null}
         <div animate:flip={{ duration: flipDuration }} class="min-w-0">
           {#if row.seed === NBA_CONFERENCE_PLAYOFF_TEAMS + 1}
             <div class="hs-cutoff" role="presentation">
               <span class="hs-cutoff-line"></span>
-              <span
-                class="hs-cutoff-label text-[var(--hs-muted)] font-bold uppercase whitespace-nowrap"
-                >Playoff cutoff</span
-              >
+              <span class="hs-cutoff-label text-[var(--hs-muted)] font-bold uppercase whitespace-nowrap">Playoff cutoff</span>
               <span class="hs-cutoff-line"></span>
             </div>
           {/if}
@@ -182,9 +151,7 @@
                   <Badge tone="primary" class="shrink-0">You</Badge>
                 {/if}
               </span>
-              <span
-                class="hs-standing-meta text-[var(--hs-muted)] hs-type-label tabular-nums truncate"
-              >
+              <span class="hs-standing-meta text-[var(--hs-muted)] hs-type-label tabular-nums truncate">
                 {formatWinPct(row.winPct)}{#if gb !== null}
                   · {gb} GB{/if}{#if row.streak !== 0}
                   · <span class={row.streak > 0 ? 'text-[var(--hs-good)]' : 'text-[var(--hs-bad)]'}>
@@ -192,26 +159,16 @@
                   </span>{/if}
               </span>
             </span>
-            <span
-              class="hs-standing-record font-display font-extrabold tabular-nums whitespace-nowrap"
-            >
-              <strong>{row.wins}</strong><span class="text-[var(--hs-dim)]">–</span><span
-                class="text-[var(--hs-muted)]"
-              >
+            <span class="hs-standing-record font-display font-extrabold tabular-nums whitespace-nowrap">
+              <strong>{row.wins}</strong><span class="text-[var(--hs-dim)]">–</span><span class="text-[var(--hs-muted)]">
                 {row.losses}
               </span>
             </span>
             <span
               class="hs-standing-diff"
-              data-tone={row.pointDifferential > 0
-                ? 'positive'
-                : row.pointDifferential < 0
-                  ? 'negative'
-                  : 'muted'}
+              data-tone={row.pointDifferential > 0 ? 'positive' : row.pointDifferential < 0 ? 'negative' : 'muted'}
             >
-              {row.pointDifferential > 0 ? '+' : row.pointDifferential < 0 ? '−' : ''}{Math.abs(
-                row.pointDifferential,
-              )}
+              {row.pointDifferential > 0 ? '+' : row.pointDifferential < 0 ? '−' : ''}{Math.abs(row.pointDifferential)}
             </span>
             <ChevronRight size={16} class="hs-row-chevron" aria-hidden="true" />
           </Button>
@@ -283,16 +240,8 @@
 
   {#key mobileConference}
     <div class="hs-enter-fast grid items-start gap-4 lg:grid-cols-2">
-      {@render conferencePanel(
-        'Western Conference',
-        west,
-        mobileConference === 'west' ? '' : 'hidden lg:block',
-      )}
-      {@render conferencePanel(
-        'Eastern Conference',
-        east,
-        mobileConference === 'east' ? '' : 'hidden lg:block',
-      )}
+      {@render conferencePanel('Western Conference', west, mobileConference === 'west' ? '' : 'hidden lg:block')}
+      {@render conferencePanel('Eastern Conference', east, mobileConference === 'east' ? '' : 'hidden lg:block')}
     </div>
   {/key}
 

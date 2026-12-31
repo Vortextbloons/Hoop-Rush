@@ -116,14 +116,8 @@ export const reconstructedThreePointProfileSchema = z.object({
   attemptRateStdDev: z.number().min(0).max(0.5),
   confidence: z.literal('high').or(z.literal('medium')).or(z.literal('low')),
   floor: z.number().min(0).max(1),
-  zoneFloors: z.object({
-    cornerThree: z.number().min(0).max(1),
-    aboveBreakThree: z.number().min(0).max(1),
-  }),
-  evidence: z.object({
-    missingFeatures: z.number().int().nonnegative(),
-    sourceFields: z.array(z.string().min(1).max(64)),
-  }),
+  zoneFloors: z.object({ cornerThree: z.number().min(0).max(1), aboveBreakThree: z.number().min(0).max(1) }),
+  evidence: z.object({ missingFeatures: z.number().int().nonnegative(), sourceFields: z.array(z.string().min(1).max(64)) }),
 });
 export type ReconstructedThreePointProfile = z.infer<typeof reconstructedThreePointProfileSchema>;
 export const simulationPlayerSchema = z.object({

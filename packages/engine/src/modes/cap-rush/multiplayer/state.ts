@@ -1,12 +1,48 @@
 import { createEngineContext } from '../../../sim/kernel.ts';
 import { capRushMultiplayerPlayoffPlans, capRushMultiplayerHumanFinals, simulateCapRushMultiplayerPlayoffGame } from './postseason.ts';
-import type { CapRushCatalogSource, CapRushDraftPick, CapRushLeagueGame, CapRushMultiplayerCommand, CapRushMultiplayerCommandRejectionCode, CapRushMultiplayerLockedInputs, CapRushMultiplayerSeasonState, CapRushMultiplayerSeatId, CapRushMultiplayerSeatLock, CapRushMultiplayerState, CapRushMultiplayerVariant, CapRushMultiplayerVersionLocks, CapRushSpinReceipt, EraSimulationProfile, OpponentBracket, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_MULTIPLAYER_BLOCK_ENDPOINTS, CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, POSITIONS, canonicalJson, capRushMultiplayerMutationSeed, capRushMultiplayerStateSchema, seasonDigestHex } from '@hoop-rush/data-contracts';
-import { applyCapRushMultiplayerBid, cancelCapRushMultiplayerBid, capRushMultiplayerCloseDueAuctions, capRushMultiplayerRecruitmentComplete, createCapRushMultiplayerRecruitment } from './auction.ts';
+import type {
+  CapRushCatalogSource,
+  CapRushDraftPick,
+  CapRushLeagueGame,
+  CapRushMultiplayerCommand,
+  CapRushMultiplayerCommandRejectionCode,
+  CapRushMultiplayerLockedInputs,
+  CapRushMultiplayerSeasonState,
+  CapRushMultiplayerSeatId,
+  CapRushMultiplayerSeatLock,
+  CapRushMultiplayerState,
+  CapRushMultiplayerVariant,
+  CapRushMultiplayerVersionLocks,
+  CapRushSpinReceipt,
+  EraSimulationProfile,
+  OpponentBracket,
+  SeasonDraftCatalog,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_MULTIPLAYER_BLOCK_ENDPOINTS,
+  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
+  POSITIONS,
+  canonicalJson,
+  capRushMultiplayerMutationSeed,
+  capRushMultiplayerStateSchema,
+  seasonDigestHex,
+} from '@hoop-rush/data-contracts';
+import {
+  applyCapRushMultiplayerBid,
+  cancelCapRushMultiplayerBid,
+  capRushMultiplayerCloseDueAuctions,
+  capRushMultiplayerRecruitmentComplete,
+  createCapRushMultiplayerRecruitment,
+} from './auction.ts';
 import { buildCapRushMultiplayerMarket } from './market.ts';
 import { buildCapRushMultiplayerSeatLock } from './roster.ts';
 import { buildCapRushMultiplayerLockedInputs, capRushMultiplayerAssignFranchises } from './locked.ts';
-import { capRushMultiplayerAcceptedThrough, simulateCapRushMultiplayerSlot, capRushMultiplayerH2HSlots, capRushMultiplayerSlotEntries } from './league.ts';
+import {
+  capRushMultiplayerAcceptedThrough,
+  simulateCapRushMultiplayerSlot,
+  capRushMultiplayerH2HSlots,
+  capRushMultiplayerSlotEntries,
+} from './league.ts';
 import { capRushMultiplayerApplyPlayoffStep, capRushMultiplayerCurrentRound, capRushMultiplayerOpenPostseason } from './postseason.ts';
 import { buildCapRushMultiplayerReport } from './report.ts';
 import { buildCapRushSpinReceipt, capRushSpinEligibility } from '../spin.ts';
@@ -24,21 +60,10 @@ export interface CapRushMultiplayerEnvironment {
 }
 
 export type CapRushMultiplayerCommandOutcome =
-  | {
-      readonly ok: true;
-      readonly state: CapRushMultiplayerState;
-      readonly stateDigest: string;
-    }
-  | {
-      readonly ok: false;
-      readonly code: CapRushMultiplayerCommandRejectionCode;
-      readonly message: string;
-    };
+  | { readonly ok: true; readonly state: CapRushMultiplayerState; readonly stateDigest: string }
+  | { readonly ok: false; readonly code: CapRushMultiplayerCommandRejectionCode; readonly message: string };
 
-function reject(
-  code: CapRushMultiplayerCommandRejectionCode,
-  message: string,
-): CapRushMultiplayerCommandOutcome {
+function reject(code: CapRushMultiplayerCommandRejectionCode, message: string): CapRushMultiplayerCommandOutcome {
   return { ok: false, code, message };
 }
 
@@ -100,10 +125,7 @@ function seasonFor(locked: CapRushMultiplayerLockedInputs): CapRushMultiplayerSe
 }
 
 function isH2HGame(locked: CapRushMultiplayerLockedInputs, game: CapRushLeagueGame): boolean {
-  const ids = new Set([
-    locked.seats.p1.franchise.franchiseId,
-    locked.seats.p2.franchise.franchiseId,
-  ]);
+  const ids = new Set([locked.seats.p1.franchise.franchiseId, locked.seats.p2.franchise.franchiseId]);
   return ids.has(game.homeTeamId) && ids.has(game.awayTeamId);
 }
 
@@ -134,10 +156,7 @@ function revealState(input: { readonly season: CapRushMultiplayerSeasonState }):
   return { season, complete: false };
 }
 
-function draftPickForSpin(input: {
-  readonly state: CapRushMultiplayerState;
-  readonly playerId: string;
-}): CapRushDraftPick {
+function draftPickForSpin(input: { readonly state: CapRushMultiplayerState; readonly playerId: string }): CapRushDraftPick {
   const locked = input.state.locked;
   const recruitment = input.state.recruitment;
   if (locked === null || recruitment === null) {
@@ -191,10 +210,7 @@ function seatWithReceipts(input: {
 function rebuildLocked(input: {
   readonly state: CapRushMultiplayerState;
   readonly environment: CapRushMultiplayerEnvironment;
-  readonly seats: {
-    readonly p1: CapRushMultiplayerSeatLock;
-    readonly p2: CapRushMultiplayerSeatLock;
-  };
+  readonly seats: { readonly p1: CapRushMultiplayerSeatLock; readonly p2: CapRushMultiplayerSeatLock };
   readonly scheduleGames: CapRushMultiplayerLockedInputs['leagueSchedule'];
 }): CapRushMultiplayerLockedInputs {
   const locked = input.state.locked;
@@ -236,31 +252,13 @@ export function applyCapRushMultiplayerCommand(
       if (state.phase !== 'lobby') return reject('invalid-phase', 'the league already started');
       if (state.rootSeed === null) return reject('invalid-phase', 'the room has no root seed');
       const field = capRushLeagueFieldOf(environment.bracket);
-      const franchises = capRushMultiplayerAssignFranchises({
-        rootSeed: state.rootSeed,
-        field,
-      });
-      const market = buildCapRushMultiplayerMarket({
-        index: environment.index,
-        rootSeed: state.rootSeed,
-      });
-      const recruitment = createCapRushMultiplayerRecruitment({
-        market,
-        openedAtIso: command.acceptedAtIso,
-      });
-      return accept({
-        ...state,
-        phase: 'recruiting',
-        franchises,
-        recruitment: { ...recruitment },
-      });
+      const franchises = capRushMultiplayerAssignFranchises({ rootSeed: state.rootSeed, field });
+      const market = buildCapRushMultiplayerMarket({ index: environment.index, rootSeed: state.rootSeed });
+      const recruitment = createCapRushMultiplayerRecruitment({ market, openedAtIso: command.acceptedAtIso });
+      return accept({ ...state, phase: 'recruiting', franchises, recruitment: { ...recruitment } });
     }
     case 'cancel-bid': {
-      if (
-        state.phase !== 'recruiting' ||
-        state.recruitment === null ||
-        payload.round !== state.recruitment.roundIndex
-      )
+      if (state.phase !== 'recruiting' || state.recruitment === null || payload.round !== state.recruitment.roundIndex)
         return reject('invalid-phase', 'that position round is not open');
       const outcome = cancelCapRushMultiplayerBid(state.recruitment, {
         seat: actor,
@@ -286,12 +284,7 @@ export function applyCapRushMultiplayerCommand(
     case 'end-auction-early': {
       const recruitment = state.recruitment;
       const round = recruitment?.rounds.find((entry) => entry.index === payload.round);
-      if (
-        state.phase !== 'recruiting' ||
-        recruitment === null ||
-        round?.status !== 'bidding' ||
-        recruitment.roundIndex !== payload.round
-      ) {
+      if (state.phase !== 'recruiting' || recruitment === null || round?.status !== 'bidding' || recruitment.roundIndex !== payload.round) {
         return reject('invalid-phase', 'that auction round is not open');
       }
       const votes = (round.endEarlySeats ?? []).filter((seat) => seat !== actor);
@@ -309,9 +302,7 @@ export function applyCapRushMultiplayerCommand(
                   endEarlySeats: votes,
                   auctions: unanimous
                     ? entry.auctions.map((auction) =>
-                        auction.status === 'open'
-                          ? { ...auction, endsAtIso: command.acceptedAtIso }
-                          : auction,
+                        auction.status === 'open' ? { ...auction, endsAtIso: command.acceptedAtIso } : auction,
                       )
                     : entry.auctions,
                 },
@@ -321,10 +312,7 @@ export function applyCapRushMultiplayerCommand(
       if (!unanimous) return accept(next);
       return applyCapRushMultiplayerCommand(
         next,
-        {
-          ...command,
-          payload: { kind: 'close-due-auctions', round: payload.round },
-        },
+        { ...command, payload: { kind: 'close-due-auctions', round: payload.round } },
         environment,
         variant,
       );
@@ -336,10 +324,7 @@ export function applyCapRushMultiplayerCommand(
       if (state.franchises === null || state.rootSeed === null) {
         return reject('invalid-phase', 'the league has no franchise assignments');
       }
-      const outcome = capRushMultiplayerCloseDueAuctions(state.recruitment, {
-        round: payload.round,
-        acceptedAtIso: command.acceptedAtIso,
-      });
+      const outcome = capRushMultiplayerCloseDueAuctions(state.recruitment, { round: payload.round, acceptedAtIso: command.acceptedAtIso });
       if (!outcome.ok) return reject(outcome.code, outcome.message);
       if (!capRushMultiplayerRecruitmentComplete(outcome.recruitment)) {
         return accept({ ...state, recruitment: outcome.recruitment });
@@ -373,39 +358,28 @@ export function applyCapRushMultiplayerCommand(
         bracket: environment.bracket,
         seasonCatalog: environment.seasonCatalog,
       });
-      return accept({
-        ...state,
-        phase: 'preparation',
-        recruitment: outcome.recruitment,
-        locked,
-      });
+      return accept({ ...state, phase: 'preparation', recruitment: outcome.recruitment, locked });
     }
     case 'purchase-mutation': {
       if (state.phase !== 'preparation' || state.locked === null || state.recruitment === null) {
         return reject('invalid-phase', 'mutations are only available before the lock');
       }
       const seatLock = state.locked.seats[actor];
-      const receipts = [seatLock.spin, ...(seatLock.additionalSpins ?? [])].filter(
-        (entry): entry is CapRushSpinReceipt => entry !== null,
-      );
+      const receipts = [seatLock.spin, ...(seatLock.additionalSpins ?? [])].filter((entry): entry is CapRushSpinReceipt => entry !== null);
       if (receipts.length >= 5) {
         return reject('budget-rejected', 'this seat has no mutation purchases left');
       }
       if (!seatLock.picks.some((pick) => pick.playerId === payload.targetPlayerId)) {
         return reject('result-mismatch', 'the mutation target is not on this roster');
       }
-      const totalSpend =
-        seatLock.payrollDollars +
-        receipts.reduce((total, receipt) => total + receipt.priceDollars, 0);
+      const totalSpend = seatLock.payrollDollars + receipts.reduce((total, receipt) => total + receipt.priceDollars, 0);
       const eligibility = capRushSpinEligibility(totalSpend, payload.purchase);
       if (!eligibility.eligible) {
         return reject('budget-rejected', 'this payroll is not eligible for that mutation');
       }
       if (
         receipts.some(
-          (receipt) =>
-            receipt.target.cardId ===
-            seatLock.picks.find((pick) => pick.playerId === payload.targetPlayerId)?.cardId,
+          (receipt) => receipt.target.cardId === seatLock.picks.find((pick) => pick.playerId === payload.targetPlayerId)?.cardId,
         )
       ) {
         return reject('budget-rejected', 'this player already has a mutation purchase');
@@ -413,33 +387,17 @@ export function applyCapRushMultiplayerCommand(
       const ordinal = receipts.length;
       const pick = draftPickForSpin({ state, playerId: payload.targetPlayerId });
       const receipt = buildCapRushSpinReceipt({
-        runSeed: capRushMultiplayerMutationSeed(
-          state.locked.rootSeed,
-          actor,
-          payload.purchase,
-          ordinal,
-        ),
+        runSeed: capRushMultiplayerMutationSeed(state.locked.rootSeed, actor, payload.purchase, ordinal),
         purchase: payload.purchase,
         spinOrdinal: ordinal,
         payrollDollars: totalSpend,
         pick,
       });
       const spin = seatLock.spin ?? receipt;
-      const additionalSpins =
-        seatLock.spin === null ? [] : [...(seatLock.additionalSpins ?? []), receipt];
-      const rebuiltSeat = seatWithReceipts({
-        state,
-        seat: actor,
-        spin,
-        additionalSpins,
-      });
+      const additionalSpins = seatLock.spin === null ? [] : [...(seatLock.additionalSpins ?? []), receipt];
+      const rebuiltSeat = seatWithReceipts({ state, seat: actor, spin, additionalSpins });
       const seats = { ...state.locked.seats, [actor]: rebuiltSeat };
-      const locked = rebuildLocked({
-        state,
-        environment,
-        seats,
-        scheduleGames: state.locked.leagueSchedule,
-      });
+      const locked = rebuildLocked({ state, environment, seats, scheduleGames: state.locked.leagueSchedule });
       return accept({ ...state, locked });
     }
     case 'skip-mutation': {
@@ -457,19 +415,11 @@ export function applyCapRushMultiplayerCommand(
         return reject('verification-mismatch', 'the roster digest does not match this seat');
       }
       const confirmations = { ...state.lockConfirmations, [actor]: payload.stateDigest };
-      const lockedNow =
-        confirmations.p1 !== null &&
-        confirmations.p2 !== null &&
-        confirmations.p1 === confirmations.p2;
+      const lockedNow = confirmations.p1 !== null && confirmations.p2 !== null && confirmations.p1 === confirmations.p2;
       if (!lockedNow) {
         return accept({ ...state, phase: 'locking', lockConfirmations: confirmations });
       }
-      return accept({
-        ...state,
-        phase: 'season',
-        lockConfirmations: confirmations,
-        season: seasonFor(state.locked),
-      });
+      return accept({ ...state, phase: 'season', lockConfirmations: confirmations, season: seasonFor(state.locked) });
     }
     case 'choose-block-plan': {
       if (state.phase !== 'season' || state.season === null) {
@@ -488,31 +438,18 @@ export function applyCapRushMultiplayerCommand(
         ...state,
         season: {
           ...state.season,
-          block: {
-            ...block,
-            plans,
-            status: both ? 'running' : 'choosing',
-            startedAtIso: both ? command.acceptedAtIso : null,
-          },
+          block: { ...block, plans, status: both ? 'running' : 'choosing', startedAtIso: both ? command.acceptedAtIso : null },
         },
       });
     }
     case 'simulate-range': {
-      if (
-        actor !== 'p1' ||
-        state.phase !== 'season' ||
-        state.locked === null ||
-        state.season === null
-      )
+      if (actor !== 'p1' || state.phase !== 'season' || state.locked === null || state.season === null)
         return reject('invalid-phase', 'only the host can simulate an active season');
       if (payload.throughSlot < payload.slot || payload.throughSlot > state.season.block.endpoint)
         return reject('frontier-gap', 'invalid simulation range');
       if (payload.slot !== capRushMultiplayerAcceptedThrough(state.season.games) + 1)
         return reject('frontier-gap', 'slots must be simulated in order');
-      if (
-        state.season.h2hSlots.some((slot) => slot >= payload.slot && slot <= payload.throughSlot) &&
-        payload.throughSlot !== payload.slot
-      )
+      if (state.season.h2hSlots.some((slot) => slot >= payload.slot && slot <= payload.throughSlot) && payload.throughSlot !== payload.slot)
         return reject('not-due', 'head-to-head games must be simulated separately');
       const context = createEngineContext();
       let next = state;
@@ -530,19 +467,13 @@ export function applyCapRushMultiplayerCommand(
       return accept(next);
     }
     case 'simulate-playoff-step': {
-      if (
-        actor !== 'p1' ||
-        state.phase !== 'postseason' ||
-        state.locked === null ||
-        state.postseason === null
-      )
+      if (actor !== 'p1' || state.phase !== 'postseason' || state.locked === null || state.postseason === null)
         return reject('invalid-phase', 'only the host can simulate active playoffs');
       const context = createEngineContext();
       const locked = state.locked;
-      const games = capRushMultiplayerPlayoffPlans({
-        locked: state.locked,
-        state: state.postseason,
-      }).map(({ plan }) => simulateCapRushMultiplayerPlayoffGame({ locked, plan, context }).game);
+      const games = capRushMultiplayerPlayoffPlans({ locked: state.locked, state: state.postseason }).map(
+        ({ plan }) => simulateCapRushMultiplayerPlayoffGame({ locked, plan, context }).game,
+      );
       return applyCapRushMultiplayerCommand(
         state,
         { ...command, payload: { kind: 'accept-playoff-step', round: payload.round, games } },
@@ -566,14 +497,7 @@ export function applyCapRushMultiplayerCommand(
             return reject('not-due', 'head-to-head games must be accepted separately');
           const outcome = applyCapRushMultiplayerCommand(
             next,
-            {
-              ...command,
-              payload: {
-                kind: 'accept-slot',
-                slot,
-                games: payload.games.filter((game) => game.slot === slot),
-              },
-            },
+            { ...command, payload: { kind: 'accept-slot', slot, games: payload.games.filter((game) => game.slot === slot) } },
             environment,
             variant,
           );
@@ -613,27 +537,16 @@ export function applyCapRushMultiplayerCommand(
         if (entry === undefined || seen.has(game.gameId)) {
           return reject('result-mismatch', 'the slot contains an unexpected game');
         }
-        if (
-          game.slot !== entry.slot ||
-          game.homeTeamId !== entry.homeTeamId ||
-          game.awayTeamId !== entry.awayTeamId
-        ) {
+        if (game.slot !== entry.slot || game.homeTeamId !== entry.homeTeamId || game.awayTeamId !== entry.awayTeamId) {
           return reject('result-mismatch', 'a result does not match its schedule entry');
         }
         seen.add(game.gameId);
       }
       const next = { ...state, season: { ...season, games: [...season.games, ...payload.games] } };
-      if (
-        season.block.plans.p1 === 'sim' &&
-        season.block.plans.p2 === 'sim' &&
-        !payload.games.some((game) => isH2HGame(locked, game))
-      ) {
+      if (season.block.plans.p1 === 'sim' && season.block.plans.p2 === 'sim' && !payload.games.some((game) => isH2HGame(locked, game))) {
         return applyCapRushMultiplayerCommand(
           next,
-          {
-            ...command,
-            payload: { kind: 'ack-slot', slot: payload.slot },
-          },
+          { ...command, payload: { kind: 'ack-slot', slot: payload.slot } },
           environment,
           variant,
         );
@@ -650,14 +563,10 @@ export function applyCapRushMultiplayerCommand(
       if (payload.slot > accepted) {
         return reject('frontier-gap', 'that slot has no accepted results yet');
       }
-      const h2h = season.games.find(
-        (game) => game.slot === payload.slot && isH2HGame(locked, game),
-      );
+      const h2h = season.games.find((game) => game.slot === payload.slot && isH2HGame(locked, game));
       if (h2h !== undefined) {
         const resolved = (seat: CapRushMultiplayerSeatId) =>
-          season.playbackAcks.some(
-            (ack) => ack.gameId === h2h.gameId && ack.seat === seat && ack.resolved,
-          );
+          season.playbackAcks.some((ack) => ack.gameId === h2h.gameId && ack.seat === seat && ack.resolved);
         if (!resolved('p1') || !resolved('p2')) {
           return reject('not-due', 'both seats must finish the head-to-head broadcast');
         }
@@ -667,33 +576,18 @@ export function applyCapRushMultiplayerCommand(
           game.slot <= payload.slot &&
           isH2HGame(locked, game) &&
           !(['p1', 'p2'] as const).every((seat) =>
-            season.playbackAcks.some(
-              (ack) => ack.gameId === game.gameId && ack.seat === seat && ack.resolved,
-            ),
+            season.playbackAcks.some((ack) => ack.gameId === game.gameId && ack.seat === seat && ack.resolved),
           ),
       );
-      if (unresolvedH2H)
-        return reject('not-due', 'both seats must finish the head-to-head broadcast');
-      const autoAdvance =
-        h2h === undefined && season.block.plans.p1 === 'sim' && season.block.plans.p2 === 'sim';
+      if (unresolvedH2H) return reject('not-due', 'both seats must finish the head-to-head broadcast');
+      const autoAdvance = h2h === undefined && season.block.plans.p1 === 'sim' && season.block.plans.p2 === 'sim';
       const slotAcks = autoAdvance
-        ? {
-            p1: Math.max(season.slotAcks.p1, payload.slot),
-            p2: Math.max(season.slotAcks.p2, payload.slot),
-          }
+        ? { p1: Math.max(season.slotAcks.p1, payload.slot), p2: Math.max(season.slotAcks.p2, payload.slot) }
         : { ...season.slotAcks, [actor]: Math.max(season.slotAcks[actor], payload.slot) };
       const revealed = revealState({ season: { ...season, slotAcks } });
       if (revealed.complete) {
-        const postseason = capRushMultiplayerOpenPostseason({
-          locked,
-          games: revealed.season.games,
-        });
-        return accept({
-          ...state,
-          phase: 'postseason',
-          season: revealed.season,
-          postseason,
-        });
+        const postseason = capRushMultiplayerOpenPostseason({ locked, games: revealed.season.games });
+        return accept({ ...state, phase: 'postseason', season: revealed.season, postseason });
       }
       return accept({ ...state, season: revealed.season });
     }
@@ -711,17 +605,9 @@ export function applyCapRushMultiplayerCommand(
       if (payload.resolved && payload.cursor !== payload.total) {
         return reject('result-mismatch', 'a resolved broadcast must reach the end');
       }
-      const ack = {
-        gameId: payload.gameId,
-        seat: actor,
-        cursor: payload.cursor,
-        total: payload.total,
-        resolved: payload.resolved,
-      };
+      const ack = { gameId: payload.gameId, seat: actor, cursor: payload.cursor, total: payload.total, resolved: payload.resolved };
       const playbackAcks = [
-        ...state.season.playbackAcks.filter(
-          (entry) => !(entry.gameId === payload.gameId && entry.seat === actor),
-        ),
+        ...state.season.playbackAcks.filter((entry) => !(entry.gameId === payload.gameId && entry.seat === actor)),
         ack,
       ].slice(-256);
       return accept({ ...state, season: { ...state.season, playbackAcks } });
@@ -740,10 +626,7 @@ export function applyCapRushMultiplayerCommand(
           plans: {
             ...state.postseason.plans,
             [actor]:
-              state.locked !== null &&
-              capRushMultiplayerHumanFinals(state.locked, state.postseason) !== null
-                ? 'simcast'
-                : payload.choice,
+              state.locked !== null && capRushMultiplayerHumanFinals(state.locked, state.postseason) !== null ? 'simcast' : payload.choice,
           },
         },
       });
@@ -760,19 +643,13 @@ export function applyCapRushMultiplayerCommand(
       if (payload.round !== round) {
         return reject('playoff-mismatch', 'that playoff round is not active');
       }
-      const existing = new Set(
-        state.postseason.series.flatMap((series) => series.games.map((game) => game.gameId)),
-      );
+      const existing = new Set(state.postseason.series.flatMap((series) => series.games.map((game) => game.gameId)));
       for (const game of payload.games) {
         if (existing.has(game.gameId)) {
           return reject('result-mismatch', 'that playoff game was already accepted');
         }
       }
-      const postseason = capRushMultiplayerApplyPlayoffStep({
-        locked: state.locked,
-        state: state.postseason,
-        games: payload.games,
-      });
+      const postseason = capRushMultiplayerApplyPlayoffStep({ locked: state.locked, state: state.postseason, games: payload.games });
       return accept({ ...state, postseason });
     }
     case 'ack-playoff-playback': {
@@ -782,28 +659,15 @@ export function applyCapRushMultiplayerCommand(
       if (payload.cursor > payload.total) {
         return reject('result-mismatch', 'the playback cursor exceeds the recording');
       }
-      const ack = {
-        gameId: payload.gameId,
-        seat: actor,
-        cursor: payload.cursor,
-        total: payload.total,
-        resolved: payload.resolved,
-      };
+      const ack = { gameId: payload.gameId, seat: actor, cursor: payload.cursor, total: payload.total, resolved: payload.resolved };
       const playbackAcks = [
-        ...state.season.playbackAcks.filter(
-          (entry) => !(entry.gameId === payload.gameId && entry.seat === actor),
-        ),
+        ...state.season.playbackAcks.filter((entry) => !(entry.gameId === payload.gameId && entry.seat === actor)),
         ack,
       ].slice(-256);
       return accept({ ...state, season: { ...state.season, playbackAcks } });
     }
     case 'complete-league': {
-      if (
-        state.phase !== 'postseason' ||
-        state.postseason === null ||
-        state.locked === null ||
-        state.season === null
-      ) {
+      if (state.phase !== 'postseason' || state.postseason === null || state.locked === null || state.season === null) {
         return reject('invalid-phase', 'the league is not ready to complete');
       }
       if (state.postseason.championTeamId === null) {
@@ -818,10 +682,7 @@ export function applyCapRushMultiplayerCommand(
       return accept({
         ...state,
         phase: 'completed',
-        completion: {
-          championTeamId: report.championTeamId,
-          completedAtIso: command.acceptedAtIso,
-        },
+        completion: { championTeamId: report.championTeamId, completedAtIso: command.acceptedAtIso },
         report,
       });
     }

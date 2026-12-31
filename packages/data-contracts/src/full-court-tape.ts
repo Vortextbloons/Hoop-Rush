@@ -8,14 +8,7 @@ export const FULL_COURT_MAX_GAME_PLAYERS = 24;
 
 const sideSchema = z.enum(['home', 'away']);
 const sideIndexSchema = z.union([z.literal(0), z.literal(1)]);
-const possessionStartSchema = z.enum([
-  'neutral',
-  'madeBasket',
-  'deadBall',
-  'liveTurnover',
-  'defensiveRebound',
-  'offensiveRebound',
-]);
+const possessionStartSchema = z.enum(['neutral', 'madeBasket', 'deadBall', 'liveTurnover', 'defensiveRebound', 'offensiveRebound']);
 
 export const FULL_COURT_TAPE_STAT_FIELDS = tapeStatFieldValues;
 
@@ -37,10 +30,7 @@ export const fullCourtTapeStatLineSchema = z.tuple([
   tapeStatSchema,
 ]);
 
-export const fullCourtTapePlayerDeltaSchema = z.object({
-  playerId: playerIdSchema,
-  line: fullCourtTapeStatLineSchema,
-});
+export const fullCourtTapePlayerDeltaSchema = z.object({ playerId: playerIdSchema, line: fullCourtTapeStatLineSchema });
 export type FullCourtTapePlayerDelta = z.infer<typeof fullCourtTapePlayerDeltaSchema>;
 
 export const fullCourtTapeEventSchema = z.discriminatedUnion('kind', [
@@ -151,24 +141,13 @@ export const fullCourtTeamResultSchema = z.object({
   notes: z
     .array(
       z.object({
-        code: z.enum([
-          'auto-rotation',
-          'auto-starters',
-          'targets-scaled',
-          'starter-unavailable',
-          'closing-unavailable',
-        ]),
+        code: z.enum(['auto-rotation', 'auto-starters', 'targets-scaled', 'starter-unavailable', 'closing-unavailable']),
         playerId: z.string().min(1).max(64).nullable(),
       }),
     )
     .max(32),
   units: z
-    .array(
-      z.object({
-        name: z.string().min(1).max(64),
-        rosterIndices: z.array(z.number().int().nonnegative()).min(5).max(10),
-      }),
-    )
+    .array(z.object({ name: z.string().min(1).max(64), rosterIndices: z.array(z.number().int().nonnegative()).min(5).max(10) }))
     .max(20),
   teamBonusPoints: z.number().int().nonnegative().optional(),
   pointAdjustments: z.number().int().optional(),
@@ -185,19 +164,11 @@ export const fullCourtGameResultSchema = z
     profileVersion: z.string().min(1).max(64),
     home: fullCourtTeamResultSchema,
     away: fullCourtTeamResultSchema,
-    periodScores: z.object({
-      home: z.array(z.number().int()).min(4).max(12),
-      away: z.array(z.number().int()).min(4).max(12),
-    }),
+    periodScores: z.object({ home: z.array(z.number().int()).min(4).max(12), away: z.array(z.number().int()).min(4).max(12) }),
     winner: sideSchema,
     overtimePeriods: z.number().int().min(0).max(8),
     totalSeconds: z.number().positive(),
-    largestDeficit: z
-      .object({
-        home: z.number().int().nonnegative(),
-        away: z.number().int().nonnegative(),
-      })
-      .optional(),
+    largestDeficit: z.object({ home: z.number().int().nonnegative(), away: z.number().int().nonnegative() }).optional(),
   })
   .superRefine((result, context) => {
     if (result.home.teamId === result.away.teamId) {

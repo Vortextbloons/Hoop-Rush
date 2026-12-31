@@ -10,12 +10,7 @@
     overflowItems = [],
     label = 'Main navigation',
     onNavigate,
-  }: {
-    items: NavItem[];
-    overflowItems?: NavItem[];
-    label?: string;
-    onNavigate?: (itemId: string) => void;
-  } = $props();
+  }: { items: NavItem[]; overflowItems?: NavItem[]; label?: string; onNavigate?: (itemId: string) => void } = $props();
   const routeId = $derived(page.route.id);
   let overflowOpen = $state(false);
   const overflowActive = $derived(overflowItems.some((item) => isNavItemActive(item, routeId)));
@@ -27,11 +22,7 @@
   }
 </script>
 
-<nav
-  aria-label={label}
-  use:trackBottomChrome
-  class="fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom,0px)] md:hidden"
->
+<nav aria-label={label} use:trackBottomChrome class="fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom,0px)] md:hidden">
   <div
     class="relative flex w-full items-stretch gap-1 border-t border-border bg-background/95 px-2 py-1.5 backdrop-blur-md shadow-2xl shadow-black/40"
   >

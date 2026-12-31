@@ -15,16 +15,10 @@
   import { capRushBoxOf } from '@hoop-rush/engine';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import LeaguePostseason from '#lib/components/basketball/LeaguePostseason.svelte';
-  import type {
-    LeagueSeriesGame,
-    LeagueSeriesView,
-  } from '#lib/components/basketball/league-postseason.js';
+  import type { LeagueSeriesGame, LeagueSeriesView } from '#lib/components/basketball/league-postseason.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import type {
-    CapRushSeasonController,
-    CapRushSelectedBox,
-  } from './cap-rush-season-state.svelte.js';
+  import type { CapRushSeasonController, CapRushSelectedBox } from './cap-rush-season-state.svelte.js';
   import CapRushBracket from './CapRushBracket.svelte';
   import CapRushBoxScore from './CapRushBoxScore.svelte';
   import CapRushStandings from './CapRushStandings.svelte';
@@ -43,59 +37,36 @@
     view,
     art = null,
     onReport,
-  }: {
-    controller: CapRushSeasonController;
-    view: CapRushDraftView;
-    art?: CapRushArt | null;
-    onReport: () => void;
-  } = $props();
+  }: { controller: CapRushSeasonController; view: CapRushDraftView; art?: CapRushArt | null; onReport: () => void } = $props();
 
   const postseason = $derived(view.postseason);
   const standings = $derived(postseason?.standings ?? null);
   const series = $derived(postseason?.series ?? []);
   const userTeamId = $derived(view.draft.locked?.human.teamId ?? null);
   const entries = $derived(standings === null ? [] : capRushConferenceStandingsEntries(standings));
-  const userEntry = $derived(
-    userTeamId === null ? null : (entries.find((entry) => entry.teamId === userTeamId) ?? null),
-  );
+  const userEntry = $derived(userTeamId === null ? null : (entries.find((entry) => entry.teamId === userTeamId) ?? null));
   const userConference = $derived(userEntry?.conference ?? null);
-  const latestRound = $derived(
-    series.length === 0 ? 1 : Math.max(...series.map((entry) => entry.round)),
-  );
+  const latestRound = $derived(series.length === 0 ? 1 : Math.max(...series.map((entry) => entry.round)));
   const userSeries = $derived(
     userTeamId === null
       ? null
-      : (series.find(
-          (entry) =>
-            entry.round === latestRound &&
-            (entry.highTeamId === userTeamId || entry.lowTeamId === userTeamId),
-        ) ?? null),
+      : (series.find((entry) => entry.round === latestRound && (entry.highTeamId === userTeamId || entry.lowTeamId === userTeamId)) ??
+          null),
   );
-  const storedByGame = $derived(
-    new Map(controller.playoffGames.map((game) => [game.gameId, game])),
-  );
+  const storedByGame = $derived(new Map(controller.playoffGames.map((game) => [game.gameId, game])));
   const championEntry = $derived(
     postseason?.championTeamId === null || postseason?.championTeamId === undefined
       ? null
       : (entries.find((entry) => entry.teamId === postseason.championTeamId) ?? null),
   );
   const finalsMvp = $derived(postseason?.finalsMvp ?? null);
-  const mvpFace = $derived(
-    finalsMvp === null || art === null ? null : art.faceForPlayerId(finalsMvp.playerId),
-  );
-  const mvpTeam = $derived(
-    finalsMvp === null || art === null ? null : art.teamFor(finalsMvp.teamId),
-  );
-  const isChampion = $derived(
-    postseason?.userOutcome.status === 'champion' && postseason.championTeamId === userTeamId,
-  );
+  const mvpFace = $derived(finalsMvp === null || art === null ? null : art.faceForPlayerId(finalsMvp.playerId));
+  const mvpTeam = $derived(finalsMvp === null || art === null ? null : art.teamFor(finalsMvp.teamId));
+  const isChampion = $derived(postseason?.userOutcome.status === 'champion' && postseason.championTeamId === userTeamId);
   const liveChampion = $derived(isChampion && postseason?.phase === 'playoffs');
   const awaitingStandings = $derived(postseason?.phase === 'awaiting-standings');
   const finalsReady = $derived(
-    postseason !== null &&
-      postseason.championTeamId !== null &&
-      postseason.phase !== 'complete' &&
-      postseason.series.length === 15,
+    postseason !== null && postseason.championTeamId !== null && postseason.phase !== 'complete' && postseason.series.length === 15,
   );
   const userSeriesActive = $derived(
     userSeries !== null &&
@@ -180,8 +151,7 @@
 
   function statusMessage(): string {
     if (postseason === null) return 'Finish the regular season to reach the bracket.';
-    if (reviewingSeason && !awaitingStandings)
-      return 'Review the final standings and regular-season results before the postseason begins.';
+    if (reviewingSeason && !awaitingStandings) return 'Review the final standings and regular-season results before the postseason begins.';
     if (postseason.phase === 'complete') {
       return `${championEntry?.displayName ?? 'The champion'} won the championship.`;
     }
@@ -213,19 +183,13 @@
     const stored = storedByGame.get(game.gameId);
     if (stored === undefined) {
       if (game.box !== undefined) {
-        selectedBox = {
-          label: `${roundName(game.round)} · Game ${game.gameOrdinal}`,
-          box: game.box,
-        };
+        selectedBox = { label: `${roundName(game.round)} · Game ${game.gameOrdinal}`, box: game.box };
       }
       return;
     }
     const box = boxOfStored(stored);
     if (box === null) return;
-    selectedBox = {
-      label: `${roundName(stored.summary.round)} · Game ${stored.summary.gameOrdinal}`,
-      box,
-    };
+    selectedBox = { label: `${roundName(stored.summary.round)} · Game ${stored.summary.gameOrdinal}`, box };
   }
 
   const leagueSeries = $derived.by((): LeagueSeriesView | null => {
@@ -239,17 +203,12 @@
         won: game.winnerTeamId === userTeamId,
         userPoints: userHome ? game.homePoints : game.awayPoints,
         opponentPoints: userHome ? game.awayPoints : game.homePoints,
-        flagLabel:
-          game.overtimePeriods > 0
-            ? `OT${game.overtimePeriods > 1 ? ` ${game.overtimePeriods}` : ''}`
-            : null,
+        flagLabel: game.overtimePeriods > 0 ? `OT${game.overtimePeriods > 1 ? ` ${game.overtimePeriods}` : ''}` : null,
       };
     });
     return {
       roundLabel: roundName(userSeries.round),
-      statusLabel: userSeriesActive
-        ? `Game ${String(Math.min(7, userSeries.games.length + 1))}`
-        : 'Series complete',
+      statusLabel: userSeriesActive ? `Game ${String(Math.min(7, userSeries.games.length + 1))}` : 'Series complete',
       active: userSeriesActive,
       highTeamId: userSeries.highTeamId,
       lowTeamId: userSeries.lowTeamId,
@@ -326,12 +285,7 @@
         {/snippet}
         {#snippet portrait()}
           {#if mvpFace && art}
-            <PlayerPortrait
-              player={mvpFace}
-              manifest={art.manifest}
-              size="fill"
-              fallbackInitials={initialsOf(finalsMvp.displayName)}
-            />
+            <PlayerPortrait player={mvpFace} manifest={art.manifest} size="fill" fallbackInitials={initialsOf(finalsMvp.displayName)} />
           {:else}
             <span
               class="font-display inline-flex h-full w-full items-center justify-center rounded-full bg-surface-3 text-xl font-extrabold"
@@ -344,8 +298,8 @@
       </MvpCard>
       <p class="mt-2 text-[11px] text-muted-foreground">
         Cumulative Finals game score
-        <strong class="text-foreground">{finalsMvp.totalGameScore.toFixed(1)}</strong>. Ranked by
-        cumulative Finals game score, then Finals points, assists, rebounds and stable player ID.
+        <strong class="text-foreground">{finalsMvp.totalGameScore.toFixed(1)}</strong>. Ranked by cumulative Finals game score, then Finals
+        points, assists, rebounds and stable player ID.
       </p>
     </div>
   {/if}
@@ -366,9 +320,7 @@
         onclick={() =>
           reviewingSeason && !awaitingStandings
             ? (reviewingSeason = false)
-            : void (awaitingStandings || !userSeriesActive
-                ? controller.advancePostseason()
-                : controller.playNextGame())}
+            : void (awaitingStandings || !userSeriesActive ? controller.advancePostseason() : controller.playNextGame())}
       >
         {#if finalsReady}
           <Trophy size={15} aria-hidden="true" />
@@ -394,11 +346,7 @@
   </div>
 
   {#if liveStatusLine !== null}
-    <p
-      class="mt-3 flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.06em] uppercase"
-      role="status"
-      aria-live="polite"
-    >
+    <p class="mt-3 flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.06em] uppercase" role="status" aria-live="polite">
       <span class="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true"></span>
       {liveStatusLine}
     </p>
@@ -424,11 +372,7 @@
   {seedLabel}
   seedMuted={userEntry === null}
   championUser={isChampion
-    ? {
-        teamName: championEntry?.displayName ?? 'Your five',
-        label: 'Cap Rush champion',
-        celebrate: liveChampion,
-      }
+    ? { teamName: championEntry?.displayName ?? 'Your five', label: 'Cap Rush champion', celebrate: liveChampion }
     : null}
   {otherChampion}
   series={leagueSeries}
@@ -447,12 +391,7 @@
   actions={postseasonActions}
 >
   {#if reviewingSeason && view.season !== null}
-    <CapRushSeasonProgress
-      draft={view.draft}
-      season={view.season}
-      storedGames={controller.games}
-      {art}
-    />
+    <CapRushSeasonProgress draft={view.draft} season={view.season} storedGames={controller.games} {art} />
   {/if}
 
   {#if standings !== null}
@@ -465,21 +404,12 @@
         onTeamSelect={(teamId) => (selectedTeamId = teamId)}
       />
     {:else}
-      <CapRushStandings
-        {standings}
-        manifest={art?.manifest ?? null}
-        {userTeamId}
-        onTeamSelect={(teamId) => (selectedTeamId = teamId)}
-      />
+      <CapRushStandings {standings} manifest={art?.manifest ?? null} {userTeamId} onTeamSelect={(teamId) => (selectedTeamId = teamId)} />
     {/if}
   {:else if awaitingStandings}
     <div class="border-t border-line-soft pt-4 text-sm text-muted-foreground">
-      <p class="font-display text-lg font-extrabold text-foreground uppercase">
-        Seeding the bracket
-      </p>
-      <p class="mt-1">
-        The conference tables are finalising. Accepted results are saved as they arrive.
-      </p>
+      <p class="font-display text-lg font-extrabold text-foreground uppercase">Seeding the bracket</p>
+      <p class="mt-1">The conference tables are finalising. Accepted results are saved as they arrive.</p>
     </div>
   {/if}
 </LeaguePostseason>

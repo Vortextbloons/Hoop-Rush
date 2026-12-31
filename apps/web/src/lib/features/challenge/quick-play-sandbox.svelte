@@ -1,18 +1,8 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
   import { ArrowRight } from '@lucide/svelte';
-  import type {
-    HoopRushManifest,
-    PeakPlayerSeason,
-    PlayersIndex,
-    PlayersIndexEntry,
-    Seed,
-  } from '@hoop-rush/data-contracts';
-  import {
-    franchiseAbbreviation,
-    resolveEraTeamIdentity,
-    LINEUP_STRUCTURE,
-  } from '@hoop-rush/data-contracts';
+  import type { HoopRushManifest, PeakPlayerSeason, PlayersIndex, PlayersIndexEntry, Seed } from '@hoop-rush/data-contracts';
+  import { franchiseAbbreviation, resolveEraTeamIdentity, LINEUP_STRUCTURE } from '@hoop-rush/data-contracts';
   import { validateLineup } from '@hoop-rush/engine';
   import { errorMessageOf } from '#lib/errors.js';
   import { getPool } from '#lib/data.js';
@@ -45,18 +35,8 @@
   import DraftSlotPickerHost from '#lib/components/draft/DraftSlotPickerHost.svelte';
   import { planPlayerMove } from '#lib/draft-slots.js';
   type IndexRow = PlayersIndexEntry;
-  type SlotRef = {
-    playerId: string;
-    franchiseId: string;
-    eraId: string;
-  };
-  let {
-    manifest,
-    index,
-  }: {
-    manifest: HoopRushManifest;
-    index: PlayersIndex;
-  } = $props();
+  type SlotRef = { playerId: string; franchiseId: string; eraId: string };
+  let { manifest, index }: { manifest: HoopRushManifest; index: PlayersIndex } = $props();
   let runError: string | null = $state(null);
   let preloadError: string | null = $state(null);
   let starting = $state(false);
@@ -111,8 +91,7 @@
           sandboxFitContext = null;
           // Fit hints degrade to heuristics on failure; say so instead of
           // silently dropping the refined dots.
-          preloadError =
-            'Draft fit hints could not be preloaded for this era — fit dots and needs are limited.';
+          preloadError = 'Draft fit hints could not be preloaded for this era — fit dots and needs are limited.';
         }
       },
     );
@@ -127,11 +106,7 @@
     if (missing.length === 0) return;
     try {
       const resolved = await resolvePlayerRefs(
-        missing.map((row) => ({
-          playerId: row.playerId,
-          franchiseId: row.franchiseId,
-          eraId: row.eraId,
-        })),
+        missing.map((row) => ({ playerId: row.playerId, franchiseId: row.franchiseId, eraId: row.eraId })),
         m,
       );
       resolved.forEach((player, offset) => {
@@ -143,8 +118,7 @@
       // A failed detail preload only costs fit hints; keep browsing usable
       // but tell the player the hints may be stale/missing.
       if (mounted) {
-        preloadError =
-          'Player details could not be preloaded — fit hints may be missing. They retry as you browse.';
+        preloadError = 'Player details could not be preloaded — fit hints may be missing. They retry as you browse.';
       }
       return;
     }
@@ -173,13 +147,11 @@
     if (details.length === 0) return;
     try {
       const context =
-        sandboxFitContext !== null &&
-        details.every((player) => player.eraId === sandboxFitContext?.eraProfile.eraId)
+        sandboxFitContext !== null && details.every((player) => player.eraId === sandboxFitContext?.eraProfile.eraId)
           ? sandboxFitContext
           : null;
       const fit = { pool: details, locked: lineup.players, lockedSlots: lockedDraftSlots(slots) };
-      const report =
-        context === null ? heuristicDraftPoolReport(fit) : scoreDraftPoolMemo({ ...fit, context });
+      const report = context === null ? heuristicDraftPoolReport(fit) : scoreDraftPoolMemo({ ...fit, context });
       if (gen !== pageScoreGen || !mounted) return;
       pageDots = fitRowsByPoolRow(report, details);
       pageScores = report.scores;
@@ -191,8 +163,7 @@
         pageScores = null;
         pageRefinedCount = 0;
         pageNeeds = [];
-        preloadError =
-          'Player details could not be preloaded — fit hints may be missing. They retry as you browse.';
+        preloadError = 'Player details could not be preloaded — fit hints may be missing. They retry as you browse.';
       }
     }
   }
@@ -210,8 +181,7 @@
     if (upcoming.length > 0) {
       void ensureDetails(upcoming).catch(() => {
         if (mounted) {
-          preloadError =
-            'Player details could not be preloaded — fit hints may be missing. They retry as you browse.';
+          preloadError = 'Player details could not be preloaded — fit hints may be missing. They retry as you browse.';
         }
       });
     }
@@ -236,10 +206,7 @@
     if (!result.ok || !result.state) return;
     restoredFromUrl = true;
     const rows = result.state.slots.map((sel) =>
-      index.players.find(
-        (p) =>
-          p.playerId === sel.playerId && p.franchiseId === sel.franchiseId && p.eraId === sel.eraId,
-      ),
+      index.players.find((p) => p.playerId === sel.playerId && p.franchiseId === sel.franchiseId && p.eraId === sel.eraId),
     );
     if (rows.some((row) => row === undefined)) return;
     const filled = rows.filter((row): row is IndexRow => row !== undefined);
@@ -251,21 +218,14 @@
       },
       () => {
         if (mounted) {
-          preloadError =
-            'The lineup in this link could not be restored — pick your five to start fresh.';
+          preloadError = 'The lineup in this link could not be restored — pick your five to start fresh.';
         }
       },
     );
   });
-  const franchise = $derived(
-    manifest?.modernFranchiseSlots.find((e) => e.franchiseId === franchiseFilter) ?? null,
-  );
+  const franchise = $derived(manifest?.modernFranchiseSlots.find((e) => e.franchiseId === franchiseFilter) ?? null);
   const era = $derived(manifest?.eras.find((e) => e.eraId === eraFilter) ?? null);
-  const eraIdentity = $derived(
-    manifest && franchise && era
-      ? resolveEraTeamIdentity(manifest, franchise.franchiseId, era.eraId)
-      : null,
-  );
+  const eraIdentity = $derived(manifest && franchise && era ? resolveEraTeamIdentity(manifest, franchise.franchiseId, era.eraId) : null);
   const poolRows = $derived.by(() => {
     let list = index?.players ?? [];
     if (franchiseFilter) list = list.filter((p) => p.franchiseId === franchiseFilter);
@@ -306,14 +266,11 @@
     }
     slots = next;
     if (manifest) {
-      const entry = manifest.pools.find(
-        (p) => p.franchiseId === subject.franchiseId && p.eraId === subject.eraId,
-      );
+      const entry = manifest.pools.find((p) => p.franchiseId === subject.franchiseId && p.eraId === subject.eraId);
       if (entry) {
         void getPool(entry).catch(() => {
           if (mounted) {
-            preloadError =
-              'That pool could not be preloaded — details for its players retry as you browse.';
+            preloadError = 'That pool could not be preloaded — details for its players retry as you browse.';
           }
         });
       }
@@ -353,11 +310,7 @@
     runError = null;
     try {
       const picked = slots.filter((p): p is IndexRow => p !== null);
-      const refs = picked.map((p) => ({
-        playerId: p.playerId,
-        franchiseId: p.franchiseId,
-        eraId: p.eraId,
-      }));
+      const refs = picked.map((p) => ({ playerId: p.playerId, franchiseId: p.franchiseId, eraId: p.eraId }));
       const resolved = await resolveRefsToPlayers(refs);
       if (!mounted) return;
       await startSandboxRun(resolved, runSeed ?? generateSeed());
@@ -409,22 +362,10 @@
   />
 
   {#if runError}
-    <EmptyState
-      kind="error"
-      title="Run could not start"
-      message={runError}
-      retry={play82}
-      retryLabel="Try again"
-    />
+    <EmptyState kind="error" title="Run could not start" message={runError} retry={play82} retryLabel="Try again" />
   {/if}
 
-  <LineupCourt
-    {slots}
-    {manifest}
-    ready={lineupIsLegal}
-    onmove={(player) => picker.open(player)}
-    onremove={removePlayer}
-  />
+  <LineupCourt {slots} {manifest} ready={lineupIsLegal} onmove={(player) => picker.open(player)} onremove={removePlayer} />
   <DraftValuePanel
     players={lineup.players}
     presentation="sandbox"

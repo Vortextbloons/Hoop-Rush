@@ -16,8 +16,7 @@
 
   // Reduced motion: no slam choreography and no auto-advance — the player
   // clicks through each pick at their own pace.
-  const reducedMotion =
-    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
   const draftYear = $derived(run.draft?.draftYear ?? run.seasonYear + 1);
@@ -35,11 +34,7 @@
       queue.map((pick) => ({
         id: pick.pickId,
         label: pick.prospectName,
-        holdMs: draftPickRevealHoldMs(
-          pick.pickNumber,
-          pick.teamId === run.userTeamId,
-          reducedMotion,
-        ),
+        holdMs: draftPickRevealHoldMs(pick.pickNumber, pick.teamId === run.userTeamId, reducedMotion),
       })),
     reducedMotion,
     autoPlay: false,
@@ -49,15 +44,9 @@
 
   const currentPick = $derived(queue[deck.index] ?? null);
   const open = $derived(currentPick !== null);
-  const currentMeta = $derived(
-    currentPick === null
-      ? null
-      : teamMetaFromMap(teamById, currentPick.teamId, currentPick.teamName),
-  );
+  const currentMeta = $derived(currentPick === null ? null : teamMetaFromMap(teamById, currentPick.teamId, currentPick.teamName));
   const currentIdentity = $derived(currentMeta?.identity ?? null);
-  const currentColors = $derived(
-    currentMeta?.colors ?? { primary: '#4c7ea8', secondary: '#737b8a' },
-  );
+  const currentColors = $derived(currentMeta?.colors ?? { primary: '#4c7ea8', secondary: '#737b8a' });
   const currentIsUser = $derived(currentPick !== null && currentPick.teamId === run.userTeamId);
   const currentIsTopPick = $derived(currentPick !== null && currentPick.pickNumber <= 4);
   const currentTeamName = $derived(currentMeta?.name ?? '');
@@ -135,15 +124,11 @@
             <span class="hs-theater-live-dot" aria-hidden="true"></span>
             Draft night
           </span>
-          <span class="hs-theater-topbar-meta text-[var(--hs-muted)] hs-type-label font-semibold"
-            >{draftYear} NBA Draft</span
-          >
+          <span class="hs-theater-topbar-meta text-[var(--hs-muted)] hs-type-label font-semibold">{draftYear} NBA Draft</span>
         </div>
         <div class="hs-theater-topbar-right">
           <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-semibold">
-            {totalCount > 1
-              ? `Pick ${shownCount} of ${totalCount}`
-              : `Pick ${currentPick.pickNumber}`}
+            {totalCount > 1 ? `Pick ${shownCount} of ${totalCount}` : `Pick ${currentPick.pickNumber}`}
           </span>
         </div>
       </div>
@@ -201,9 +186,7 @@
                 <TeamLogo team={currentIdentity} seasonKey={run.seasonKey} size="md" eager />
               </span>
               <div class="hs-theater-team-copy min-w-0">
-                <p class="hs-theater-team-kicker m-0 hs-type-micro font-bold uppercase">
-                  On the clock
-                </p>
+                <p class="hs-theater-team-kicker m-0 hs-type-micro font-bold uppercase">On the clock</p>
                 <p class="hs-theater-team-name font-display font-extrabold uppercase">
                   {currentTeamName}
                 </p>
@@ -252,9 +235,7 @@
 
         <div class="hs-theater-footer">
           <div class="hs-theater-timer">
-            <span
-              class="hs-theater-timer-label inline-flex items-center text-[var(--hs-muted)] hs-type-micro font-bold uppercase"
-            >
+            <span class="hs-theater-timer-label inline-flex items-center text-[var(--hs-muted)] hs-type-micro font-bold uppercase">
               <MousePointerClick size={12} aria-hidden="true" />
               {timerLabel}
             </span>
@@ -342,16 +323,8 @@
     overflow: hidden;
     cursor: pointer;
     background:
-      radial-gradient(
-        72% 92% at 82% 16%,
-        color-mix(in oklab, var(--pick-primary) 52%, transparent) 0%,
-        transparent 64%
-      ),
-      radial-gradient(
-        58% 74% at 6% 100%,
-        color-mix(in oklab, var(--pick-secondary) 32%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(72% 92% at 82% 16%, color-mix(in oklab, var(--pick-primary) 52%, transparent) 0%, transparent 64%),
+      radial-gradient(58% 74% at 6% 100%, color-mix(in oklab, var(--pick-secondary) 32%, transparent) 0%, transparent 68%),
       linear-gradient(150deg, #171d29 0%, #0a0d13 60%, #07090d 100%);
   }
   .hs-theater-stage::before {
@@ -406,12 +379,7 @@
     bottom: -25%;
     left: 0;
     width: 36%;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in oklab, var(--pick-primary) 30%, transparent),
-      transparent
-    );
+    background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--pick-primary) 30%, transparent), transparent);
     opacity: 0;
     will-change: transform, opacity;
     animation: hs-theater-beam 950ms ease-out both;
@@ -445,8 +413,7 @@
     border-radius: 999px;
     background: currentColor;
     opacity: 0;
-    animation: hs-theater-spark var(--spark-dur, 1000ms) cubic-bezier(0.16, 1, 0.3, 1)
-      var(--spark-delay, 0ms) both;
+    animation: hs-theater-spark var(--spark-dur, 1000ms) cubic-bezier(0.16, 1, 0.3, 1) var(--spark-delay, 0ms) both;
   }
   .hs-theater-spark[data-tone='gold'] {
     color: var(--hs-gold-bright);
@@ -589,11 +556,7 @@
     position: absolute;
     inset: 2rem 0 0;
     border-radius: 50%;
-    background: radial-gradient(
-      circle,
-      color-mix(in oklab, var(--pick-primary) 32%, transparent),
-      transparent 68%
-    );
+    background: radial-gradient(circle, color-mix(in oklab, var(--pick-primary) 32%, transparent), transparent 68%);
     filter: blur(10px);
     animation: hs-theater-glow-in 1000ms ease-out 180ms both;
   }
@@ -841,8 +804,7 @@
     }
     100% {
       opacity: 0;
-      transform: translate(calc(-50% + var(--spark-sx, 0px)), calc(-50% + var(--spark-sy, 0px)))
-        rotate(var(--spark-rot, 0deg)) scale(1);
+      transform: translate(calc(-50% + var(--spark-sx, 0px)), calc(-50% + var(--spark-sy, 0px))) rotate(var(--spark-rot, 0deg)) scale(1);
     }
   }
   @media (max-width: 760px) {

@@ -24,9 +24,7 @@
     valuesLabel?: string;
   } = $props();
 
-  const sideValue = $derived(
-    sideOptions !== null && sideOptions.length > 0 ? (side ?? sideOptions[0]!.value) : null,
-  );
+  const sideValue = $derived(sideOptions !== null && sideOptions.length > 0 ? (side ?? sideOptions[0]!.value) : null);
   const showSide = $derived(sideValue !== null && onsidechange !== null);
   const show = $derived(showSide || onvalueschange !== null);
 </script>
@@ -34,22 +32,10 @@
 {#if show}
   <div class="ui-stats-controls">
     {#if showSide && sideOptions !== null && sideValue !== null && onsidechange !== null}
-      <SegmentedControl
-        label={sideLabel}
-        size="md"
-        value={sideValue}
-        options={sideOptions}
-        onchange={onsidechange}
-      />
+      <SegmentedControl label={sideLabel} size="md" value={sideValue} options={sideOptions} onchange={onsidechange} />
     {/if}
     {#if onvalueschange !== null}
-      <SegmentedControl
-        label={valuesLabel}
-        size="md"
-        value={values}
-        options={valueOptions}
-        onchange={onvalueschange}
-      />
+      <SegmentedControl label={valuesLabel} size="md" value={values} options={valueOptions} onchange={onvalueschange} />
     {/if}
   </div>
 {/if}

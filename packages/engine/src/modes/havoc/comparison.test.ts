@@ -17,9 +17,7 @@ function defaultSpec() {
 function cloneLocked(): HavocLockedInputs {
   const base = buildHavocTeamInput('human');
   const starters = base.starters.map((starter, index) =>
-    index === 0
-      ? { ...starter, mutationPackage: [{ mutationId: 'clone-army' as const }] }
-      : starter,
+    index === 0 ? { ...starter, mutationPackage: [{ mutationId: 'clone-army' as const }] } : starter,
   );
   const owner = starters[0];
   if (owner === undefined) throw new Error('test: missing starter');
@@ -32,9 +30,7 @@ function cloneLocked(): HavocLockedInputs {
     mutationPackage: [],
     effective: owner.effective,
   });
-  return buildHavocLockedInputs({
-    human: buildHavocTeamInput('human', { starters, clones: [clone] }),
-  });
+  return buildHavocLockedInputs({ human: buildHavocTeamInput('human', { starters, clones: [clone] }) });
 }
 
 describe('compareHavocSeasons validation', () => {
@@ -42,24 +38,14 @@ describe('compareHavocSeasons validation', () => {
     const locked = buildHavocLockedInputs();
     const havoc = buildStoredSet(locked, 'havoc', defaultSpec);
     const normal = buildStoredSet(locked, 'normal', defaultSpec);
-    expect(() =>
-      compareHavocSeasons({
-        runId: locked.runId,
-        locked,
-        havocGames: havoc.slice(0, 81),
-        normalGames: normal,
-      }),
-    ).toThrow(/expected 82 havoc games/);
+    expect(() => compareHavocSeasons({ runId: locked.runId, locked, havocGames: havoc.slice(0, 81), normalGames: normal })).toThrow(
+      /expected 82 havoc games/,
+    );
     const duplicated = [...havoc];
     duplicated[1] = duplicated[0] as HavocStoredGame;
-    expect(() =>
-      compareHavocSeasons({
-        runId: locked.runId,
-        locked,
-        havocGames: duplicated,
-        normalGames: normal,
-      }),
-    ).toThrow(/duplicate havoc game 1/);
+    expect(() => compareHavocSeasons({ runId: locked.runId, locked, havocGames: duplicated, normalGames: normal })).toThrow(
+      /duplicate havoc game 1/,
+    );
   });
 
   it('rejects mismatched variants and seeds', () => {
@@ -68,39 +54,19 @@ describe('compareHavocSeasons validation', () => {
     const normal = buildStoredSet(locked, 'normal', defaultSpec);
     const wrongVariant = [...havoc];
     wrongVariant[0] = syntheticStoredGame(locked, 1, 'normal', defaultSpec());
-    expect(() =>
-      compareHavocSeasons({
-        runId: locked.runId,
-        locked,
-        havocGames: wrongVariant,
-        normalGames: normal,
-      }),
-    ).toThrow(/variant normal/);
+    expect(() => compareHavocSeasons({ runId: locked.runId, locked, havocGames: wrongVariant, normalGames: normal })).toThrow(
+      /variant normal/,
+    );
     const wrongSeed = [...havoc];
     const first = havoc[0];
     if (first === undefined) throw new Error('test: missing game');
-    wrongSeed[0] = {
-      ...first,
-      result: { ...first.result, seed: havocGameSeed(locked.runSeed, 2) },
-    };
-    expect(() =>
-      compareHavocSeasons({
-        runId: locked.runId,
-        locked,
-        havocGames: wrongSeed,
-        normalGames: normal,
-      }),
-    ).toThrow(/shared game seed/);
+    wrongSeed[0] = { ...first, result: { ...first.result, seed: havocGameSeed(locked.runSeed, 2) } };
+    expect(() => compareHavocSeasons({ runId: locked.runId, locked, havocGames: wrongSeed, normalGames: normal })).toThrow(
+      /shared game seed/,
+    );
     const wrongSide = [...havoc];
     wrongSide[0] = { ...first, result: { ...first.result, humanSide: 'away' } };
-    expect(() =>
-      compareHavocSeasons({
-        runId: locked.runId,
-        locked,
-        havocGames: wrongSide,
-        normalGames: normal,
-      }),
-    ).toThrow(/human side/);
+    expect(() => compareHavocSeasons({ runId: locked.runId, locked, havocGames: wrongSide, normalGames: normal })).toThrow(/human side/);
   });
 });
 
@@ -115,40 +81,20 @@ describe('compareHavocSeasons matched games', () => {
       if (gameNumber === 1) return { humanScore: 80, opponentScore: 90 };
       return { humanScore: 100, opponentScore: 90 };
     });
-    const comparison = compareHavocSeasons({
-      runId: locked.runId,
-      locked,
-      havocGames: havoc,
-      normalGames: normal,
-    });
+    const comparison = compareHavocSeasons({ runId: locked.runId, locked, havocGames: havoc, normalGames: normal });
     expect(comparison.games).toHaveLength(82);
     for (let index = 0; index < 82; index += 1) {
       const havocGame = havoc[index];
       const normalGame = normal[index];
-      if (havocGame === undefined || normalGame === undefined)
-        throw new Error('test: missing game');
+      if (havocGame === undefined || normalGame === undefined) throw new Error('test: missing game');
       expect(havocGame.result.seed).toBe(normalGame.result.seed);
       expect(comparison.games[index]?.gameNumber).toBe(index + 1);
       expect(comparison.games[index]?.opponentId).toBe(locked.schedule[index]?.opponentId);
     }
-    expect(comparison.games[0]?.flips).toEqual({
-      havocWinNormalLoss: true,
-      normalWinHavocLoss: false,
-    });
-    expect(comparison.games[1]?.flips).toEqual({
-      havocWinNormalLoss: false,
-      normalWinHavocLoss: true,
-    });
-    expect(comparison.games[0]?.deltas).toEqual({
-      pointsFor: 20,
-      pointsAgainst: 0,
-      margin: 20,
-    });
-    expect(comparison.games[1]?.deltas).toEqual({
-      pointsFor: -20,
-      pointsAgainst: 0,
-      margin: -20,
-    });
+    expect(comparison.games[0]?.flips).toEqual({ havocWinNormalLoss: true, normalWinHavocLoss: false });
+    expect(comparison.games[1]?.flips).toEqual({ havocWinNormalLoss: false, normalWinHavocLoss: true });
+    expect(comparison.games[0]?.deltas).toEqual({ pointsFor: 20, pointsAgainst: 0, margin: 20 });
+    expect(comparison.games[1]?.deltas).toEqual({ pointsFor: -20, pointsAgainst: 0, margin: -20 });
     expect(comparison.havoc.wins).toBe(81);
     expect(comparison.normal.wins).toBe(81);
     expect(comparison.winsGained).toBe(0);
@@ -165,23 +111,11 @@ describe('compareHavocSeasons matched games', () => {
       [3, -20],
       [4, -5],
     ]);
-    const havoc = buildStoredSet(locked, 'havoc', (gameNumber) => ({
-      humanScore: 100 + (deltas.get(gameNumber) ?? 0),
-      opponentScore: 90,
-    }));
+    const havoc = buildStoredSet(locked, 'havoc', (gameNumber) => ({ humanScore: 100 + (deltas.get(gameNumber) ?? 0), opponentScore: 90 }));
     const normal = buildStoredSet(locked, 'normal', defaultSpec);
-    const comparison = compareHavocSeasons({
-      runId: locked.runId,
-      locked,
-      havocGames: havoc,
-      normalGames: normal,
-    });
-    expect(
-      comparison.largestPositiveDifferences.map((difference) => difference.pointsDelta),
-    ).toEqual([20, 5]);
-    expect(
-      comparison.largestNegativeDifferences.map((difference) => difference.pointsDelta),
-    ).toEqual([-20, -5]);
+    const comparison = compareHavocSeasons({ runId: locked.runId, locked, havocGames: havoc, normalGames: normal });
+    expect(comparison.largestPositiveDifferences.map((difference) => difference.pointsDelta)).toEqual([20, 5]);
+    expect(comparison.largestNegativeDifferences.map((difference) => difference.pointsDelta)).toEqual([-20, -5]);
     expect(comparison.largestPositiveDifferences[0]?.gameNumber).toBe(1);
     expect(comparison.largestNegativeDifferences[0]?.gameNumber).toBe(3);
     expect(comparison.largestPositiveDifferences[0]?.outcome).toBe('win');
@@ -222,24 +156,13 @@ describe('compareHavocSeasons slots and MVP', () => {
     const normal = buildStoredSet(locked, 'normal', () => ({
       humanScore: 100,
       opponentScore: 90,
-      lines: {
-        [starter.instanceId]: { secondsPlayed: 100, minutes: 2, points: 4 },
-      },
+      lines: { [starter.instanceId]: { secondsPlayed: 100, minutes: 2, points: 4 } },
     }));
-    const comparison = compareHavocSeasons({
-      runId: locked.runId,
-      locked,
-      havocGames: havoc,
-      normalGames: normal,
-    });
+    const comparison = compareHavocSeasons({ runId: locked.runId, locked, havocGames: havoc, normalGames: normal });
     const pg = comparison.slots[0];
     expect(pg?.slot).toBe('PG');
     expect(pg?.havoc.lines).toHaveLength(3);
-    expect(pg?.havoc.lines.map((line) => line.kind).sort()).toEqual([
-      'clone',
-      'replacement',
-      'starter',
-    ]);
+    expect(pg?.havoc.lines.map((line) => line.kind).sort()).toEqual(['clone', 'replacement', 'starter']);
     expect(pg?.havoc.combined.points).toBe(82 * 18);
     expect(pg?.havoc.combined.secondsPlayed).toBe(82 * 180);
     expect(pg?.normal.lines).toHaveLength(1);
@@ -247,17 +170,11 @@ describe('compareHavocSeasons slots and MVP', () => {
     expect(pg?.deltas.points).toBe(82 * 14);
     const havocIndex = havocProductionIndex(pg?.havoc.combined ?? zeroLine());
     const normalIndex = havocProductionIndex(pg?.normal.combined ?? zeroLine());
-    expect(pg?.productionIndex).toEqual({
-      havoc: havocIndex,
-      normal: normalIndex,
-      gain: havocIndex - normalIndex,
-    });
+    expect(pg?.productionIndex).toEqual({ havoc: havocIndex, normal: normalIndex, gain: havocIndex - normalIndex });
     expect(pg?.productionIndex.gain).toBe(82 * (266 - 40));
     for (const slot of comparison.slots) {
       expect(Number.isFinite(slot.deltas.points)).toBe(true);
-      expect(slot.deltas.fieldGoalsMade).toBe(
-        slot.havoc.combined.fieldGoals.made - slot.normal.combined.fieldGoals.made,
-      );
+      expect(slot.deltas.fieldGoalsMade).toBe(slot.havoc.combined.fieldGoals.made - slot.normal.combined.fieldGoals.made);
     }
   });
 
@@ -269,23 +186,14 @@ describe('compareHavocSeasons slots and MVP', () => {
     const havoc = buildStoredSet(locked, 'havoc', () => ({
       humanScore: 100,
       opponentScore: 90,
-      lines: Object.fromEntries(
-        ids.map((instanceId, index) => [instanceId, { points: havocPoints[index] ?? 0 }]),
-      ),
+      lines: Object.fromEntries(ids.map((instanceId, index) => [instanceId, { points: havocPoints[index] ?? 0 }])),
     }));
     const normal = buildStoredSet(locked, 'normal', () => ({
       humanScore: 100,
       opponentScore: 90,
-      lines: Object.fromEntries(
-        ids.map((instanceId, index) => [instanceId, { points: normalPoints[index] ?? 0 }]),
-      ),
+      lines: Object.fromEntries(ids.map((instanceId, index) => [instanceId, { points: normalPoints[index] ?? 0 }])),
     }));
-    const comparison = compareHavocSeasons({
-      runId: locked.runId,
-      locked,
-      havocGames: havoc,
-      normalGames: normal,
-    });
+    const comparison = compareHavocSeasons({ runId: locked.runId, locked, havocGames: havoc, normalGames: normal });
     const gains = comparison.slots.map((slot) => slot.productionIndex.gain);
     expect(gains[0]).toBe(82 * 50);
     expect(gains[1]).toBe(82 * 50);
@@ -297,23 +205,14 @@ describe('compareHavocSeasons slots and MVP', () => {
     const havocTied = buildStoredSet(locked, 'havoc', () => ({
       humanScore: 100,
       opponentScore: 90,
-      lines: Object.fromEntries(
-        ids.map((instanceId, index) => [instanceId, { points: tiedHavoc[index] ?? 0 }]),
-      ),
+      lines: Object.fromEntries(ids.map((instanceId, index) => [instanceId, { points: tiedHavoc[index] ?? 0 }])),
     }));
     const normalTied = buildStoredSet(locked, 'normal', () => ({
       humanScore: 100,
       opponentScore: 90,
-      lines: Object.fromEntries(
-        ids.map((instanceId, index) => [instanceId, { points: tiedNormal[index] ?? 0 }]),
-      ),
+      lines: Object.fromEntries(ids.map((instanceId, index) => [instanceId, { points: tiedNormal[index] ?? 0 }])),
     }));
-    const tiedComparison = compareHavocSeasons({
-      runId: locked.runId,
-      locked,
-      havocGames: havocTied,
-      normalGames: normalTied,
-    });
+    const tiedComparison = compareHavocSeasons({ runId: locked.runId, locked, havocGames: havocTied, normalGames: normalTied });
     expect(tiedComparison.mvp.slot).toBe('PG');
     expect(tiedComparison.mvp.gain).toBe(82 * 50);
   });
@@ -326,23 +225,14 @@ describe('compareHavocSeasons slots and MVP', () => {
     const havoc = buildStoredSet(locked, 'havoc', () => ({
       humanScore: 90,
       opponentScore: 100,
-      lines: Object.fromEntries(
-        ids.map((instanceId, index) => [instanceId, { points: havocPoints[index] ?? 0 }]),
-      ),
+      lines: Object.fromEntries(ids.map((instanceId, index) => [instanceId, { points: havocPoints[index] ?? 0 }])),
     }));
     const normal = buildStoredSet(locked, 'normal', () => ({
       humanScore: 100,
       opponentScore: 90,
-      lines: Object.fromEntries(
-        ids.map((instanceId, index) => [instanceId, { points: normalPoints[index] ?? 0 }]),
-      ),
+      lines: Object.fromEntries(ids.map((instanceId, index) => [instanceId, { points: normalPoints[index] ?? 0 }])),
     }));
-    const comparison = compareHavocSeasons({
-      runId: locked.runId,
-      locked,
-      havocGames: havoc,
-      normalGames: normal,
-    });
+    const comparison = compareHavocSeasons({ runId: locked.runId, locked, havocGames: havoc, normalGames: normal });
     expect(comparison.slots.every((slot) => slot.productionIndex.gain < 0)).toBe(true);
     expect(comparison.mvp.slot).toBe('PG');
     expect(comparison.mvp.gain).toBe(82 * -10);
@@ -368,19 +258,12 @@ describe('compareHavocSeasons mutations and determinism', () => {
           : [mutationRollup('four-point-dunk', pg, { triggers: 1, pointsDelta: 2 })],
     }));
     const normal = buildStoredSet(locked, 'normal', defaultSpec);
-    const comparison = compareHavocSeasons({
-      runId: locked.runId,
-      locked,
-      havocGames: havoc,
-      normalGames: normal,
-    });
+    const comparison = compareHavocSeasons({ runId: locked.runId, locked, havocGames: havoc, normalGames: normal });
     const dunk = comparison.mutations.find((mutation) => mutation.mutationId === 'four-point-dunk');
     expect(dunk?.ownerCount).toBe(1);
     expect(dunk?.triggers).toBe(84);
     expect(dunk?.pointsDelta).toBe(168);
-    const roulette = comparison.mutations.find(
-      (mutation) => mutation.mutationId === 'basketball-roulette',
-    );
+    const roulette = comparison.mutations.find((mutation) => mutation.mutationId === 'basketball-roulette');
     expect(roulette?.ownerCount).toBe(2);
     expect(roulette?.triggers).toBe(4);
     expect(roulette?.pointsDelta).toBe(4);
@@ -391,18 +274,8 @@ describe('compareHavocSeasons mutations and determinism', () => {
     const locked = buildHavocLockedInputs();
     const havoc = buildStoredSet(locked, 'havoc', defaultSpec);
     const normal = buildStoredSet(locked, 'normal', defaultSpec);
-    const first = compareHavocSeasons({
-      runId: locked.runId,
-      locked,
-      havocGames: havoc,
-      normalGames: normal,
-    });
-    const second = compareHavocSeasons({
-      runId: locked.runId,
-      locked,
-      havocGames: havoc,
-      normalGames: normal,
-    });
+    const first = compareHavocSeasons({ runId: locked.runId, locked, havocGames: havoc, normalGames: normal });
+    const second = compareHavocSeasons({ runId: locked.runId, locked, havocGames: havoc, normalGames: normal });
     expect(canonicalJson(first)).toBe(canonicalJson(second));
     expect(seasonDigestHex(canonicalJson(first))).toBe(seasonDigestHex(canonicalJson(second)));
   });
@@ -416,21 +289,12 @@ describe('compareHavocSeasons mutations and determinism', () => {
       for (const variant of ['havoc', 'normal'] as const) {
         const input = buildHavocGameInput({ locked, gameNumber, variant });
         const simulation = simulateHavocGame(input, context);
-        const stored: HavocStoredGame = {
-          gameNumber,
-          result: simulation.result,
-          resultDigest: havocGameResultDigest(simulation.result),
-        };
+        const stored: HavocStoredGame = { gameNumber, result: simulation.result, resultDigest: havocGameResultDigest(simulation.result) };
         if (variant === 'havoc') havocGames.push(stored);
         else normalGames.push(stored);
       }
     }
-    const comparison = compareHavocSeasons({
-      runId: locked.runId,
-      locked,
-      havocGames,
-      normalGames,
-    });
+    const comparison = compareHavocSeasons({ runId: locked.runId, locked, havocGames, normalGames });
     expect(comparison.games).toHaveLength(82);
     expect(comparison.slots).toHaveLength(5);
     expect(comparison.havoc).toEqual(havocSeasonTotalsOf(havocGames));

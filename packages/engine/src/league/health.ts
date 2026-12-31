@@ -11,8 +11,7 @@ export function excessWorkloadMinutes(minutes: number, historicalMpg: number): n
 }
 
 export interface LeagueStaminaHealthProfile {
-  readonly anchors?:
-    { readonly minutesPerGame?: number; readonly gamesPlayed?: number } | undefined;
+  readonly anchors?: { readonly minutesPerGame?: number; readonly gamesPlayed?: number } | undefined;
   readonly stamina: { readonly rating: number; readonly historicalMpg: number };
 }
 
@@ -105,36 +104,9 @@ const TRAINING_PROFILES: Readonly<
     }
   >
 > = {
-  light: {
-    injuryRisk: 0.82,
-    severity: 0.9,
-    recovery: 1.15,
-    duration: 0.9,
-    rust: 0.85,
-    strain: 0.9,
-    limit: 1.08,
-    loadDelta: -3,
-  },
-  standard: {
-    injuryRisk: 1,
-    severity: 1,
-    recovery: 1,
-    duration: 1,
-    rust: 1,
-    strain: 1,
-    limit: 1,
-    loadDelta: 0,
-  },
-  heavy: {
-    injuryRisk: 1.3,
-    severity: 1.12,
-    recovery: 0.84,
-    duration: 1.12,
-    rust: 1.18,
-    strain: 1.15,
-    limit: 0.9,
-    loadDelta: 4,
-  },
+  light: { injuryRisk: 0.82, severity: 0.9, recovery: 1.15, duration: 0.9, rust: 0.85, strain: 0.9, limit: 1.08, loadDelta: -3 },
+  standard: { injuryRisk: 1, severity: 1, recovery: 1, duration: 1, rust: 1, strain: 1, limit: 1, loadDelta: 0 },
+  heavy: { injuryRisk: 1.3, severity: 1.12, recovery: 0.84, duration: 1.12, rust: 1.18, strain: 1.15, limit: 0.9, loadDelta: 4 },
 };
 
 const INJURY_LABELS_BY_SEVERITY: Readonly<Record<LeagueInjurySeverity, readonly string[]>> = {
@@ -182,10 +154,7 @@ const SEVERITY_BOUNDS: Readonly<Record<LeagueInjurySeverity, readonly [number, n
   'season-ending': [1, 82],
 };
 
-export function leagueTrainingProfile(
-  intensity: LeagueTrainingIntensity,
-  staffQuality: LeagueStaffQuality,
-): LeagueTrainingProfile {
+export function leagueTrainingProfile(intensity: LeagueTrainingIntensity, staffQuality: LeagueStaffQuality): LeagueTrainingProfile {
   const training = TRAINING_PROFILES[intensity];
   const staff = STAFF_PROFILES[staffQuality];
   return {
@@ -224,21 +193,14 @@ export function leagueLoadProfile(
   }
   const acuteRatio = acuteMinutes / weeklyBaseline;
   const chronicRatio = chronicMinutes / (weeklyBaseline * 4);
-  let riskMultiplier =
-    1 +
-    clamp(Math.max(0, acuteRatio - 1) * 0.22 + Math.max(0, chronicRatio - 0.65) * 0.18, 0, 0.75);
+  let riskMultiplier = 1 + clamp(Math.max(0, acuteRatio - 1) * 0.22 + Math.max(0, chronicRatio - 0.65) * 0.18, 0, 0.75);
   if (chronicMinutes > 0 && chronicMinutes >= weeklyBaseline * 1.5) {
     const spiked = (acuteMinutes * 4) / chronicMinutes;
     if (spiked > 1.4) {
       riskMultiplier += clamp((spiked - 1.4) * 0.2, 0, 0.2);
     }
   }
-  return {
-    acuteMinutes,
-    chronicMinutes,
-    weeklyBaseline,
-    riskMultiplier: clamp(riskMultiplier, 1, 2),
-  };
+  return { acuteMinutes, chronicMinutes, weeklyBaseline, riskMultiplier: clamp(riskMultiplier, 1, 2) };
 }
 
 export function leagueGameStrain(player: LeagueStaminaHealthProfile, minutes: number): number {
@@ -265,19 +227,11 @@ export function leagueInjuryProbability(
   const frequencyScale = modifiers.frequencyScale ?? 1;
   if (frequencyScale <= 0) return 0;
   const scaled =
-    base *
-    frequencyScale *
-    (modifiers.staffRiskScale ?? 1) *
-    (modifiers.trainingRiskScale ?? 1) *
-    (modifiers.loadRiskMultiplier ?? 1);
+    base * frequencyScale * (modifiers.staffRiskScale ?? 1) * (modifiers.trainingRiskScale ?? 1) * (modifiers.loadRiskMultiplier ?? 1);
   return clamp(scaled, 0, 0.2);
 }
 
-export function recoverLeagueFatigue(
-  fatigue: number,
-  days: number,
-  recoveryFocus: boolean,
-): number {
+export function recoverLeagueFatigue(fatigue: number, days: number, recoveryFocus: boolean): number {
   let next = fatigue;
   for (let day = 0; day < days && next > 0; day += 1) {
     next = Math.max(0, next * (recoveryFocus ? 0.68 : 0.76) - 2);
@@ -285,12 +239,7 @@ export function recoverLeagueFatigue(
   return Math.round(next * 100) / 100;
 }
 
-export function recoverLeagueFatigueWithProfile(
-  fatigue: number,
-  days: number,
-  recoveryFocus: boolean,
-  recoveryScale = 1,
-): number {
+export function recoverLeagueFatigueWithProfile(fatigue: number, days: number, recoveryFocus: boolean, recoveryScale = 1): number {
   if (recoveryScale === 1) return recoverLeagueFatigue(fatigue, days, recoveryFocus);
   const scale = clamp(recoveryScale, 0.5, 1.8);
   let next = fatigue;
@@ -303,33 +252,15 @@ export function recoverLeagueFatigueWithProfile(
   return Math.round(next * 100) / 100;
 }
 
-export function sampleLeagueInjuryOutcome(
-  rng: Rng,
-  input: LeagueInjurySampleInput = {},
-): LeagueInjuryOutcome {
+export function sampleLeagueInjuryOutcome(rng: Rng, input: LeagueInjurySampleInput = {}): LeagueInjuryOutcome {
   const severityScale = clamp(input.severityScale ?? 1, 0.35, 2.5);
-  const severities: readonly LeagueInjurySeverity[] = [
-    'day-to-day',
-    'short-term',
-    'long-term',
-    'season-ending',
-  ];
-  const weights = [
-    56,
-    28 * severityScale,
-    13 * severityScale ** 1.35,
-    3 * severityScale ** 2,
-  ] as const;
+  const severities: readonly LeagueInjurySeverity[] = ['day-to-day', 'short-term', 'long-term', 'season-ending'];
+  const weights = [56, 28 * severityScale, 13 * severityScale ** 1.35, 3 * severityScale ** 2] as const;
   const severity = rng.weightedPick(severities, weights);
   const labels = INJURY_LABELS_BY_SEVERITY[severity];
   const label = rng.pick(labels);
   if (severity === 'season-ending') {
-    return {
-      severity,
-      gamesOut: Math.max(1, Math.min(82, Math.round(input.seasonEndingGames ?? 82))),
-      seasonEnding: true,
-      label,
-    };
+    return { severity, gamesOut: Math.max(1, Math.min(82, Math.round(input.seasonEndingGames ?? 82))), seasonEnding: true, label };
   }
   const [minGames, maxGames] = SEVERITY_BOUNDS[severity];
   const durationScale = clamp(input.durationScale ?? 1, 0.5, 1.6);

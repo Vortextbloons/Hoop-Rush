@@ -1,5 +1,23 @@
-import { CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION, capRushMultiplayerWorkerMessageSchema, capRushMultiplayerWorkerRequestSchema, type CapRushMultiplayerState, type CapRushPlayoffGameSummary } from '@hoop-rush/data-contracts';
-import { replayCapRushMultiplayerLog, capRushMultiplayerSimulateGame, capRushMultiplayerStateDigest, applyCapRushMultiplayerCommand, adaptCapRushCatalog, buildCapRushCatalogIndex, createEngineContext, simulateCapRushMultiplayerPlayoffGame, simulateCapRushMultiplayerSlot, type CapRushCatalogIndex, type CapRushMultiplayerEnvironment } from '@hoop-rush/engine';
+import {
+  CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION,
+  capRushMultiplayerWorkerMessageSchema,
+  capRushMultiplayerWorkerRequestSchema,
+  type CapRushMultiplayerState,
+  type CapRushPlayoffGameSummary,
+} from '@hoop-rush/data-contracts';
+import {
+  replayCapRushMultiplayerLog,
+  capRushMultiplayerSimulateGame,
+  capRushMultiplayerStateDigest,
+  applyCapRushMultiplayerCommand,
+  adaptCapRushCatalog,
+  buildCapRushCatalogIndex,
+  createEngineContext,
+  simulateCapRushMultiplayerPlayoffGame,
+  simulateCapRushMultiplayerSlot,
+  type CapRushCatalogIndex,
+  type CapRushMultiplayerEnvironment,
+} from '@hoop-rush/engine';
 import { createCapRushMultiplayerStatePatch } from '#lib/features/cap-rush-multiplayer/cap-rush-multiplayer-patch.js';
 import * as worker from '../lib/workers/worker-protocol';
 
@@ -14,15 +32,11 @@ function environmentKeyOf(environment: Omit<CapRushMultiplayerEnvironment, 'inde
   return `${environment.catalogSource.catalogVersion}:${environment.catalogSource.catalogHash}`;
 }
 
-function catalogIndexOf(
-  environment: Omit<CapRushMultiplayerEnvironment, 'index'>,
-): CapRushCatalogIndex {
+function catalogIndexOf(environment: Omit<CapRushMultiplayerEnvironment, 'index'>): CapRushCatalogIndex {
   const key = environmentKeyOf(environment);
   const cached = catalogs.peek(key);
   if (cached !== undefined) return cached;
-  const index = buildCapRushCatalogIndex(
-    adaptCapRushCatalog(environment.seasonCatalog, environment.catalogSource),
-  );
+  const index = buildCapRushCatalogIndex(adaptCapRushCatalog(environment.seasonCatalog, environment.catalogSource));
   catalogs.set(key, index);
   return index;
 }
@@ -39,19 +53,11 @@ const postError = worker.createErrorPoster(
 worker.listenForWorkerRequests(capRushMultiplayerWorkerRequestSchema, (request) => {
   if (request.kind === 'cap-rush-multiplayer-cancel') return;
   const reply = (kind: string, fields: Record<string, unknown> = {}): void => {
-    post({
-      schemaVersion: CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION,
-      kind,
-      requestId: request.requestId,
-      ...fields,
-    });
+    post({ schemaVersion: CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION, kind, requestId: request.requestId, ...fields });
   };
   try {
     if (request.kind === 'cap-rush-multiplayer-hydrate') {
-      environments.set(environmentKeyOf(request.environment), {
-        ...request.environment,
-        index: catalogIndexOf(request.environment),
-      });
+      environments.set(environmentKeyOf(request.environment), { ...request.environment, index: catalogIndexOf(request.environment) });
       states.clear();
       reply('cap-rush-multiplayer-hydrated');
       return;
@@ -76,10 +82,7 @@ worker.listenForWorkerRequests(capRushMultiplayerWorkerRequestSchema, (request) 
           variant: request.variant,
         });
         states.set(replayed.stateDigest, replayed.state);
-        reply('cap-rush-multiplayer-projection', {
-          state: replayed.state,
-          stateDigest: replayed.stateDigest,
-        });
+        reply('cap-rush-multiplayer-projection', { state: replayed.state, stateDigest: replayed.stateDigest });
         return;
       }
       const baseDigest = request.baseDigest;
@@ -87,45 +90,27 @@ worker.listenForWorkerRequests(capRushMultiplayerWorkerRequestSchema, (request) 
       let state = request.state ?? base;
       if (state === undefined) throw new Error('cap rush multiplayer worker has no base state');
       for (const command of request.commands) {
-        const outcome = applyCapRushMultiplayerCommand(
-          state,
-          command,
-          environment,
-          request.variant,
-        );
+        const outcome = applyCapRushMultiplayerCommand(state, command, environment, request.variant);
         if (!outcome.ok) {
-          reply('cap-rush-multiplayer-rejection', {
-            code: outcome.code,
-            message: outcome.message,
-          });
+          reply('cap-rush-multiplayer-rejection', { code: outcome.code, message: outcome.message });
           return;
         }
         state = outcome.state;
       }
       const digest = capRushMultiplayerStateDigest(state);
       states.set(digest, state);
-      if (
-        request.response !== 'patch' ||
-        request.state !== undefined ||
-        base === undefined ||
-        baseDigest === undefined
-      ) {
+      if (request.response !== 'patch' || request.state !== undefined || base === undefined || baseDigest === undefined) {
         reply('cap-rush-multiplayer-projection', { state, stateDigest: digest });
         return;
       }
-      reply('cap-rush-multiplayer-projection', {
-        patch: createCapRushMultiplayerStatePatch(base, state),
-        baseDigest,
-        stateDigest: digest,
-      });
+      reply('cap-rush-multiplayer-projection', { patch: createCapRushMultiplayerStatePatch(base, state), baseDigest, stateDigest: digest });
       return;
     }
     if (request.kind === 'cap-rush-multiplayer-slot') {
       const games = [];
       const tapes = [];
       const through = request.throughSlot ?? request.slot;
-      if (through < request.slot || through - request.slot > 4)
-        throw new Error('invalid simulation range');
+      if (through < request.slot || through - request.slot > 4) throw new Error('invalid simulation range');
       for (let slot = request.slot; slot <= through; slot += 1) {
         const simulated = simulateCapRushMultiplayerSlot({
           locked: request.locked,
@@ -145,11 +130,7 @@ worker.listenForWorkerRequests(capRushMultiplayerWorkerRequestSchema, (request) 
       const games: CapRushPlayoffGameSummary[] = [];
       const tapes: { gameId: string; tape: unknown }[] = [];
       for (const plan of request.plans) {
-        const simulated = simulateCapRushMultiplayerPlayoffGame({
-          locked: request.locked,
-          plan,
-          context,
-        });
+        const simulated = simulateCapRushMultiplayerPlayoffGame({ locked: request.locked, plan, context });
         games.push(simulated.game);
         if (tapeIds.has(simulated.game.gameId)) {
           tapes.push({ gameId: simulated.game.gameId, tape: simulated.tape });
@@ -160,11 +141,7 @@ worker.listenForWorkerRequests(capRushMultiplayerWorkerRequestSchema, (request) 
     }
     {
       if (request.entry !== undefined) {
-        const simulated = capRushMultiplayerSimulateGame({
-          locked: request.locked,
-          entry: request.entry,
-          context,
-        });
+        const simulated = capRushMultiplayerSimulateGame({ locked: request.locked, entry: request.entry, context });
         reply('cap-rush-multiplayer-tape', {
           gameId: simulated.game.gameId,
           input: simulated.input,
@@ -174,11 +151,7 @@ worker.listenForWorkerRequests(capRushMultiplayerWorkerRequestSchema, (request) 
         return;
       }
       if (request.plan !== undefined) {
-        const simulated = simulateCapRushMultiplayerPlayoffGame({
-          locked: request.locked,
-          plan: request.plan,
-          context,
-        });
+        const simulated = simulateCapRushMultiplayerPlayoffGame({ locked: request.locked, plan: request.plan, context });
         reply('cap-rush-multiplayer-tape', {
           gameId: simulated.game.gameId,
           input: simulated.input,

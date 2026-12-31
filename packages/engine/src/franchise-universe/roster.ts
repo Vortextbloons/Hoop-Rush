@@ -1,4 +1,17 @@
-import { UNIVERSE_BUYOUT_DISCOUNT_RATE, UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE, UNIVERSE_TEN_DAY_MAX_CONSECUTIVE_STINTS, UNIVERSE_TEN_DAY_SLOTS, UNIVERSE_TWO_WAY_MAX, OFFSEASON_VETERAN_MINIMUM_DOLLARS, type FranchiseId, type UniverseBuyout, type UniversePlayer, type UniverseRosterSlot, type UniverseState } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_BUYOUT_DISCOUNT_RATE,
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
+  UNIVERSE_TEN_DAY_MAX_CONSECUTIVE_STINTS,
+  UNIVERSE_TEN_DAY_SLOTS,
+  UNIVERSE_TWO_WAY_MAX,
+  OFFSEASON_VETERAN_MINIMUM_DOLLARS,
+  type FranchiseId,
+  type UniverseBuyout,
+  type UniversePlayer,
+  type UniverseRosterSlot,
+  type UniverseState,
+} from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor } from '../offseason/index.ts';
 import { universeHardCapViolationMessage, universeTeamPayrollDollars } from './hard-cap.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
@@ -21,28 +34,16 @@ import { compareIds } from './util.ts';
  */
 export const UNIVERSE_TWO_WAY_SALARY_DOLLARS = Math.round(OFFSEASON_VETERAN_MINIMUM_DOLLARS / 2);
 /** Dynamic veteran minimum for a season, grown from the run's opening season. */
-export function universeVeteranMinimumDollarsForSeason(
-  seasonYear: number,
-  baseSeasonYear: number,
-): number {
+export function universeVeteranMinimumDollarsForSeason(seasonYear: number, baseSeasonYear: number): number {
   return offseasonCapRulesFor(seasonYear, baseSeasonYear).veteranMinimumDollars;
 }
 
-export function universeTwoWaySalaryDollarsForSeason(
-  seasonYear: number,
-  baseSeasonYear: number,
-): number {
+export function universeTwoWaySalaryDollarsForSeason(seasonYear: number, baseSeasonYear: number): number {
   return Math.round(universeVeteranMinimumDollarsForSeason(seasonYear, baseSeasonYear) / 2);
 }
 
-export function universeTenDaySalaryDollarsForSeason(
-  seasonYear: number,
-  baseSeasonYear: number,
-): number {
-  return Math.round(
-    (universeVeteranMinimumDollarsForSeason(seasonYear, baseSeasonYear) * UNIVERSE_TEN_DAY_SLOTS) /
-      180,
-  );
+export function universeTenDaySalaryDollarsForSeason(seasonYear: number, baseSeasonYear: number): number {
+  return Math.round((universeVeteranMinimumDollarsForSeason(seasonYear, baseSeasonYear) * UNIVERSE_TEN_DAY_SLOTS) / 180);
 }
 
 /** Dynamic veteran minimum for the state's season, grown from its opening season. */
@@ -72,10 +73,9 @@ export function rosterSlotOf(player: UniversePlayer): UniverseRosterSlot {
 }
 
 export function playersForTeam(state: UniverseState, teamId: string): UniversePlayer[] {
-  return state.players
-    .filter((player) => player.teamId === teamId)
-    .sort((left, right) => compareIds(left.playerId, right.playerId));
-}export function rosterCountsForTeam(state: UniverseState, teamId: string): UniverseRosterCounts {
+  return state.players.filter((player) => player.teamId === teamId).sort((left, right) => compareIds(left.playerId, right.playerId));
+}
+export function rosterCountsForTeam(state: UniverseState, teamId: string): UniverseRosterCounts {
   const roster = playersForTeam(state, teamId);
   let standard = 0;
   let tenDay = 0;
@@ -109,21 +109,10 @@ function remainingSeasonFraction(state: UniverseState): number {
   return 1;
 }
 
-export function buyoutTermsFor(
-  player: UniversePlayer,
-  negotiated: boolean,
-  state: UniverseState,
-): UniverseBuyoutTerms {
-  const remainingGuaranteedDollars =
-    player.contract.salaryDollars * Math.max(1, player.contract.yearsRemaining);
-  const buyoutDollars = Math.round(
-    remainingGuaranteedDollars * (negotiated ? 1 - UNIVERSE_BUYOUT_DISCOUNT_RATE : 1),
-  );
-  return {
-    remainingGuaranteedDollars,
-    buyoutDollars,
-    dueThisSeasonDollars: Math.round(buyoutDollars * remainingSeasonFraction(state)),
-  };
+export function buyoutTermsFor(player: UniversePlayer, negotiated: boolean, state: UniverseState): UniverseBuyoutTerms {
+  const remainingGuaranteedDollars = player.contract.salaryDollars * Math.max(1, player.contract.yearsRemaining);
+  const buyoutDollars = Math.round(remainingGuaranteedDollars * (negotiated ? 1 - UNIVERSE_BUYOUT_DISCOUNT_RATE : 1));
+  return { remainingGuaranteedDollars, buyoutDollars, dueThisSeasonDollars: Math.round(buyoutDollars * remainingSeasonFraction(state)) };
 }
 
 /** Dead money due this season for one team (counts toward payroll). */
@@ -136,16 +125,10 @@ export function deadMoneyDueThisSeason(state: UniverseState, teamId: string): nu
 function removeHealthEntry(state: UniverseState, teamId: string, playerId: string): void {
   const health = state.season.health[teamId];
   if (health === undefined) return;
-  health.players = Object.fromEntries(
-    Object.entries(health.players).filter(([entryId]) => entryId !== playerId),
-  );
+  health.players = Object.fromEntries(Object.entries(health.players).filter(([entryId]) => entryId !== playerId));
 }
 
-function addHealthEntry(
-  state: UniverseState,
-  teamId: string,
-  playerId: UniversePlayer['playerId'],
-): void {
+function addHealthEntry(state: UniverseState, teamId: string, playerId: UniversePlayer['playerId']): void {
   let health = state.season.health[teamId];
   if (health === undefined) {
     health = { teamId: teamId as FranchiseId, players: {}, trainingLoad: 20 };
@@ -169,14 +152,10 @@ export function addPlayerToFreeAgentPool(state: UniverseState, player: UniverseP
   state.players = state.players.filter((entry) => entry.playerId !== player.playerId);
   removeHealthEntry(state, player.teamId, player.playerId);
   const poolEntry: UniversePlayer = { ...player, tenDayExpiresAtSlot: null };
-  state.freeAgentPlayers = state.freeAgentPlayers.filter(
-    (entry) => entry.playerId !== player.playerId,
-  );
+  state.freeAgentPlayers = state.freeAgentPlayers.filter((entry) => entry.playerId !== player.playerId);
   state.freeAgentPlayers.push(poolEntry);
   state.freeAgentPlayers.sort(
-    (left, right) =>
-      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-      compareIds(left.playerId, right.playerId),
+    (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
   );
   if (state.freeAgentPlayers.length > 400) {
     state.freeAgentPlayers = state.freeAgentPlayers.slice(0, 400);
@@ -195,9 +174,7 @@ export function waivePlayerFromTeam(input: {
   readonly negotiated: boolean;
 }): UniverseWaiveOutcome {
   const { state, teamId, playerId, negotiated } = input;
-  const player = state.players.find(
-    (entry) => entry.playerId === playerId && entry.teamId === teamId,
-  );
+  const player = state.players.find((entry) => entry.playerId === playerId && entry.teamId === teamId);
   if (player === undefined) {
     throw new Error(`hot seat roster: ${playerId} is not on the ${teamId} roster`);
   }
@@ -261,11 +238,7 @@ export function signFreeAgentToTeam(input: {
       : contractKind === 'ten-day'
         ? universeTenDaySalaryDollarsForState(state)
         : universeTwoWaySalaryDollarsForState(state);
-  const hardCapMessage = universeHardCapViolationMessage(
-    state,
-    teamId,
-    universeTeamPayrollDollars(state, teamId) + nextSalaryDollars,
-  );
+  const hardCapMessage = universeHardCapViolationMessage(state, teamId, universeTeamPayrollDollars(state, teamId) + nextSalaryDollars);
   if (hardCapMessage !== null) throw new Error(`hot seat roster: ${hardCapMessage}`);
   let expiresAtSlot: number | null = null;
   if (contractKind === 'standard-minimum') {
@@ -319,9 +292,7 @@ export function signFreeAgentToTeam(input: {
     player.tenDayTeamId = teamId as FranchiseId;
   } else {
     if (counts.twoWay >= UNIVERSE_TWO_WAY_MAX) {
-      throw new Error(
-        `hot seat roster: both two-way slots are taken (${String(UNIVERSE_TWO_WAY_MAX)} max)`,
-      );
+      throw new Error(`hot seat roster: both two-way slots are taken (${String(UNIVERSE_TWO_WAY_MAX)} max)`);
     }
     const reason = twoWayEligibilityReason(player);
     if (reason !== null) throw new Error(`hot seat roster: ${reason}`);
@@ -365,9 +336,7 @@ export function convertRosterSlot(input: {
   readonly toSlot: 'standard' | 'two-way';
 }): UniverseConversionOutcome {
   const { state, teamId, playerId, toSlot } = input;
-  const player = state.players.find(
-    (entry) => entry.playerId === playerId && entry.teamId === teamId,
-  );
+  const player = state.players.find((entry) => entry.playerId === playerId && entry.teamId === teamId);
   if (player === undefined) {
     throw new Error(`hot seat roster: ${playerId} is not on the ${teamId} roster`);
   }
@@ -378,18 +347,13 @@ export function convertRosterSlot(input: {
   const counts = rosterCountsForTeam(state, teamId);
   if (toSlot === 'two-way') {
     if (counts.twoWay >= UNIVERSE_TWO_WAY_MAX) {
-      throw new Error(
-        `hot seat roster: both two-way slots are taken (${String(UNIVERSE_TWO_WAY_MAX)} max)`,
-      );
+      throw new Error(`hot seat roster: both two-way slots are taken (${String(UNIVERSE_TWO_WAY_MAX)} max)`);
     }
     const reason = twoWayEligibilityReason(player);
     if (reason !== null) throw new Error(`hot seat roster: ${reason}`);
     player.contract = {
       ...player.contract,
-      salaryDollars: Math.min(
-        player.contract.salaryDollars,
-        universeTwoWaySalaryDollarsForState(state),
-      ),
+      salaryDollars: Math.min(player.contract.salaryDollars, universeTwoWaySalaryDollarsForState(state)),
       yearsRemaining: 1,
       signedSeasonKey: state.seasonKey,
     };
@@ -458,11 +422,7 @@ export function processRosterExpirations(state: UniverseState): UniverseExpirati
   );
   const expirations: UniverseExpiration[] = [];
   for (const player of [...expired].sort((a, b) => compareIds(a.playerId, b.playerId))) {
-    expirations.push({
-      playerId: player.playerId,
-      displayName: player.displayName,
-      teamId: player.teamId,
-    });
+    expirations.push({ playerId: player.playerId, displayName: player.displayName, teamId: player.teamId });
     addPlayerToFreeAgentPool(state, player);
   }
   return expirations;
@@ -502,10 +462,7 @@ export function maintainAiRosters(state: UniverseState): { playerName: string; t
 }
 
 /** Regular-season appearances per player for one team, from health logs. */
-export function twoWayGamesPlayedForTeam(
-  state: UniverseState,
-  teamId: string,
-): Map<string, number> {
+export function twoWayGamesPlayedForTeam(state: UniverseState, teamId: string): Map<string, number> {
   const games = new Map<string, number>();
   const health = state.season.health[teamId];
   if (health === undefined) return games;
@@ -519,8 +476,5 @@ export function rotationOptionsForState(
   state: UniverseState,
   teamId: string,
 ): { twoWayGamesPlayed: Map<string, number>; phase: UniverseState['phase'] } {
-  return {
-    twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, teamId),
-    phase: state.phase,
-  };
+  return { twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, teamId), phase: state.phase };
 }

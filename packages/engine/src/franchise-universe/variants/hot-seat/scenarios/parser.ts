@@ -22,23 +22,13 @@ function optionalInt(value: unknown, path: string, min: number, max: number): nu
   return value;
 }
 
-function nullableInt(
-  value: unknown,
-  path: string,
-  min: number,
-  max: number,
-): number | null | undefined {
+function nullableInt(value: unknown, path: string, min: number, max: number): number | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
   return optionalInt(value, path, min, max);
 }
 
-function parsePlayer(
-  value: unknown,
-  path: string,
-  seasonKey: string,
-  teamId: string,
-): UniverseHistoricalPlayer {
+function parsePlayer(value: unknown, path: string, seasonKey: string, teamId: string): UniverseHistoricalPlayer {
   if (!isRecord(value)) fail(path, 'must be an object');
   const parsed = seasonDraftCandidateSchema.safeParse(value);
   if (!parsed.success) {
@@ -59,20 +49,11 @@ function parsePlayer(
   }
   const draftYear = nullableInt(value.draftYear, `${path}.draftYear`, 1900, 2100);
   const draftPick = nullableInt(value.draftPick, `${path}.draftPick`, 1, 100);
-  const contractYearsRemaining = nullableInt(
-    value.contractYearsRemaining,
-    `${path}.contractYearsRemaining`,
-    1,
-    5,
-  );
+  const contractYearsRemaining = nullableInt(value.contractYearsRemaining, `${path}.contractYearsRemaining`, 1, 5);
   let contractOption: UniverseHistoricalPlayer['contractOption'];
   if (value.contractOption === undefined || value.contractOption === null) {
     contractOption = value.contractOption === null ? null : undefined;
-  } else if (
-    value.contractOption === 'none' ||
-    value.contractOption === 'team' ||
-    value.contractOption === 'player'
-  ) {
+  } else if (value.contractOption === 'none' || value.contractOption === 'team' || value.contractOption === 'player') {
     contractOption = value.contractOption satisfies UniverseContract['optionType'];
   } else {
     fail(`${path}.contractOption`, "must be 'none', 'team', 'player', or null");
@@ -140,17 +121,9 @@ export function parseUniverseHistoricalCatalog(value: unknown): UniverseHistoric
         fail(`${teamPath}.roster`, 'must be a nonempty array');
       }
       const roster = teamValue.roster.map((playerValue, playerIndex) => {
-        const player = parsePlayer(
-          playerValue,
-          `${teamPath}.roster[${String(playerIndex)}]`,
-          seasonKey,
-          teamId,
-        );
+        const player = parsePlayer(playerValue, `${teamPath}.roster[${String(playerIndex)}]`, seasonKey, teamId);
         if (seenPlayers.has(player.playerId)) {
-          fail(
-            `${teamPath}.roster[${String(playerIndex)}].playerId`,
-            `duplicate player ${player.playerId} in season ${seasonKey}`,
-          );
+          fail(`${teamPath}.roster[${String(playerIndex)}].playerId`, `duplicate player ${player.playerId} in season ${seasonKey}`);
         }
         seenPlayers.add(player.playerId);
         return player;

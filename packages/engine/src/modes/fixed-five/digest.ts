@@ -1,13 +1,20 @@
-import type { ContentHash, FixedFiveCommand, FixedFiveCompetitionResult, FixedFiveLineupEntry, FixedFiveVersionLocks, GameResult, GameSimulationInput, GameTapeEvent, Seed } from '@hoop-rush/data-contracts';
+import type {
+  ContentHash,
+  FixedFiveCommand,
+  FixedFiveCompetitionResult,
+  FixedFiveLineupEntry,
+  FixedFiveVersionLocks,
+  GameResult,
+  GameSimulationInput,
+  GameTapeEvent,
+  Seed,
+} from '@hoop-rush/data-contracts';
 import { canonicalJson, canonicalJsonData, contentHashSchema, seasonDigestHex } from '@hoop-rush/data-contracts';
 import { gameDigest64 } from '../../sim/digests.ts';
 export interface FixedFiveDigestInput {
   rootSeed: Seed;
   versions: FixedFiveVersionLocks;
-  lineups: {
-    p1: FixedFiveLineupEntry;
-    p2: FixedFiveLineupEntry;
-  };
+  lineups: { p1: FixedFiveLineupEntry; p2: FixedFiveLineupEntry };
   acceptedCommands: FixedFiveCommand[];
   result: FixedFiveCompetitionResult;
   aggregates?: unknown;
@@ -28,13 +35,9 @@ export function isFixedFiveGameInputCommand(command: FixedFiveCommand): boolean 
   return DIGESTED_COMMAND_KINDS.has(command.payload.kind);
 }
 export function gameInputCommands(commands: FixedFiveCommand[]): FixedFiveCommand[] {
-  return [...commands]
-    .sort((a, b) => a.ordinal - b.ordinal)
-    .filter((command) => isFixedFiveGameInputCommand(command));
+  return [...commands].sort((a, b) => a.ordinal - b.ordinal).filter((command) => isFixedFiveGameInputCommand(command));
 }
-export function canonicalFixedFiveDigestPayload(
-  input: FixedFiveDigestInput,
-): Record<string, unknown> {
+export function canonicalFixedFiveDigestPayload(input: FixedFiveDigestInput): Record<string, unknown> {
   return {
     rootSeed: input.rootSeed,
     versions: input.versions,

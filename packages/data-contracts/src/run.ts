@@ -27,16 +27,9 @@ export const playerSeasonAggregateSchema = playerBoxScoreSchema
 export type PlayerSeasonAggregate = z.infer<typeof playerSeasonAggregateSchema>;
 export const teamAggregateSchema = teamBoxScoreSchema
   .omit({ teamId: true, diagnostics: true })
-  .extend({
-    wins: z.number().int().nonnegative(),
-    losses: z.number().int().nonnegative(),
-    gamesPlayed: z.number().int().nonnegative(),
-  });
+  .extend({ wins: z.number().int().nonnegative(), losses: z.number().int().nonnegative(), gamesPlayed: z.number().int().nonnegative() });
 export type TeamAggregate = z.infer<typeof teamAggregateSchema>;
-export const runAggregatesSchema = z.object({
-  team: teamAggregateSchema,
-  players: z.array(playerSeasonAggregateSchema).length(5),
-});
+export const runAggregatesSchema = z.object({ team: teamAggregateSchema, players: z.array(playerSeasonAggregateSchema).length(5) });
 export type RunAggregates = z.infer<typeof runAggregatesSchema>;
 export const runPlayerSelectionSchema = z.object({
   playerId: playerIdSchema,

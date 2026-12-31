@@ -9,12 +9,7 @@ import { advanceUniverseNextSeason, continueUniverseRunState } from '../phases/n
 import { counted, ok, reject, requirePhase, type CommandContext, type CommandHandlerResult } from './command-support.ts';
 
 export function handleAdvanceRegular(
-  ctx: CommandContext<
-    Extract<
-      import('@hoop-rush/data-contracts').UniverseCommand,
-      { type: 'advance-hot-seat-regular' }
-    >
-  >,
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').UniverseCommand, { type: 'advance-hot-seat-regular' }>>,
 ): CommandHandlerResult {
   const blocked = requirePhase(ctx, 'regular-season');
   if (blocked !== null) return blocked;
@@ -24,20 +19,11 @@ export function handleAdvanceRegular(
     pauseForNewOffers: command.pauseForNewOffers === true,
     ...(env.experiment === undefined ? {} : { experiment: env.experiment }),
   });
-  return ok(
-    `Your team played ${counted(simulated.userGamesSimulated, 'game')}.`,
-    [`Phase is now ${next.phase}.`],
-    simulated.playback,
-  );
+  return ok(`Your team played ${counted(simulated.userGamesSimulated, 'game')}.`, [`Phase is now ${next.phase}.`], simulated.playback);
 }
 
 export function handleAdvancePlayoffs(
-  ctx: CommandContext<
-    Extract<
-      import('@hoop-rush/data-contracts').UniverseCommand,
-      { type: 'advance-hot-seat-playoffs' }
-    >
-  >,
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').UniverseCommand, { type: 'advance-hot-seat-playoffs' }>>,
 ): CommandHandlerResult {
   const blocked = requirePhase(ctx, 'playoffs');
   if (blocked !== null) return blocked;
@@ -83,29 +69,18 @@ export function handleAdvancePlayoffs(
   if (assessed.fired) {
     return ok(
       `Playoffs complete; champion ${champion}. Owner review: ${assessed.assessment.headline} — fired.`,
-      [
-        playoffNote,
-        reviewNote,
-        'Scored outcome frozen; continue ungraded from this offseason if desired.',
-      ],
+      [playoffNote, reviewNote, 'Scored outcome frozen; continue ungraded from this offseason if desired.'],
       playback,
     );
   }
-  if (
-    next.header.scenarioId !== undefined &&
-    assessed.assessment.seasonIndex >= next.header.clockYears
-  ) {
+  if (next.header.scenarioId !== undefined && assessed.assessment.seasonIndex >= next.header.clockYears) {
     if (!next.history.some((entry) => entry.seasonKey === next.seasonKey)) {
       archiveUniverseSeason(next);
     }
     freezeCompletedHotSeatOutcome(next, assessed.assessment);
     return ok(
       `Playoffs complete; champion ${champion}. Owner review: ${assessed.assessment.grade} (${assessed.assessment.seatStatus}). Final season archived; scored outcome frozen.`,
-      [
-        playoffNote,
-        reviewNote,
-        `Final ${next.seasonKey} roster, mandate, financials, and grade frozen before the offseason.`,
-      ],
+      [playoffNote, reviewNote, `Final ${next.seasonKey} roster, mandate, financials, and grade frozen before the offseason.`],
       playback,
     );
   }
@@ -117,33 +92,20 @@ export function handleAdvancePlayoffs(
 }
 
 export function handleAdvanceProgression(
-  ctx: CommandContext<
-    Extract<
-      import('@hoop-rush/data-contracts').UniverseCommand,
-      { type: 'advance-hot-seat-progression' }
-    >
-  >,
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').UniverseCommand, { type: 'advance-hot-seat-progression' }>>,
 ): CommandHandlerResult {
   const blocked = requirePhase(ctx, 'progression-and-retirements');
   if (blocked !== null) return blocked;
   const { next, env } = ctx;
-  const result = advanceUniverseProgression(next, {
-    ...(env.experiment === undefined ? {} : { experiment: env.experiment }),
-  });
+  const result = advanceUniverseProgression(next, { ...(env.experiment === undefined ? {} : { experiment: env.experiment }) });
   next.phase = 'next-season-setup';
-  return ok(
-    `Progressed ${counted(result.progressed, 'player')}; ${counted(result.retirements.length, 'retirement')}.`,
-    ['Phase is now next-season-setup.'],
-  );
+  return ok(`Progressed ${counted(result.progressed, 'player')}; ${counted(result.retirements.length, 'retirement')}.`, [
+    'Phase is now next-season-setup.',
+  ]);
 }
 
 export function handleAdvanceNextSeason(
-  ctx: CommandContext<
-    Extract<
-      import('@hoop-rush/data-contracts').UniverseCommand,
-      { type: 'advance-hot-seat-next-season' }
-    >
-  >,
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').UniverseCommand, { type: 'advance-hot-seat-next-season' }>>,
 ): CommandHandlerResult {
   const blocked = requirePhase(ctx, 'next-season-setup');
   if (blocked !== null) return blocked;
@@ -151,9 +113,7 @@ export function handleAdvanceNextSeason(
   const result = advanceUniverseNextSeason(next);
   const roll = result.roll;
   const nameList = (names: readonly string[]): string =>
-    names.length <= 5
-      ? `: ${names.join(', ')}`
-      : `: ${names.slice(0, 5).join(', ')}, and ${String(names.length - 5)} more`;
+    names.length <= 5 ? `: ${names.join(', ')}` : `: ${names.slice(0, 5).join(', ')}, and ${String(names.length - 5)} more`;
   const rollNotes =
     roll === undefined
       ? []
@@ -164,20 +124,12 @@ export function handleAdvanceNextSeason(
               ]
             : []),
           ...(roll.unsignedFreeAgentCount > 0
-            ? [
-                `${String(roll.unsignedFreeAgentCount)} unsigned free agent(s) carried into the pool for ${next.seasonKey}.`,
-              ]
+            ? [`${String(roll.unsignedFreeAgentCount)} unsigned free agent(s) carried into the pool for ${next.seasonKey}.`]
             : []),
           ...(roll.cutCount > 0
-            ? [
-                `${String(roll.cutCount)} player(s) cut to meet roster bounds${nameList(roll.cutNames)} — now free agents.`,
-              ]
+            ? [`${String(roll.cutCount)} player(s) cut to meet roster bounds${nameList(roll.cutNames)} — now free agents.`]
             : []),
-          ...(roll.replacementCount > 0
-            ? [
-                `${String(roll.replacementCount)} replacement player(s) signed to fill league rosters.`,
-              ]
-            : []),
+          ...(roll.replacementCount > 0 ? [`${String(roll.replacementCount)} replacement player(s) signed to fill league rosters.`] : []),
         ];
   return ok(
     result.completed
@@ -194,22 +146,15 @@ export function handleAdvanceNextSeason(
 }
 
 export function handleContinueRun(
-  ctx: CommandContext<
-    Extract<import('@hoop-rush/data-contracts').UniverseCommand, { type: 'continue-hot-seat-run' }>
-  >,
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').UniverseCommand, { type: 'continue-hot-seat-run' }>>,
 ): CommandHandlerResult {
   const { next } = ctx;
   if (next.status === 'active' || next.status === 'continued') {
-    return reject(
-      'run-not-finished',
-      'Continue is only available after a run is completed or fired.',
-    );
+    return reject('run-not-finished', 'Continue is only available after a run is completed or fired.');
   }
   const continued = continueUniverseRunState(next);
   return ok(
-    continued.rolledSeason
-      ? `Continuing ungraded in ${next.seasonKey}.`
-      : `Continuing ungraded from the ${next.seasonKey} offseason.`,
+    continued.rolledSeason ? `Continuing ungraded in ${next.seasonKey}.` : `Continuing ungraded from the ${next.seasonKey} offseason.`,
     ['The scored outcome stays frozen; continued seasons are ungraded.'],
   );
 }

@@ -15,12 +15,7 @@ export interface CliReport {
 export function makeReport(
   command: string,
   input: Record<string, unknown>,
-  opts: {
-    failures?: string[];
-    details?: string[];
-    exitCode?: ExitCode;
-    payload?: unknown;
-  } = {},
+  opts: { failures?: string[]; details?: string[]; exitCode?: ExitCode; payload?: unknown } = {},
 ): CliReport {
   const failures = opts.failures ?? [];
   const details = opts.details ?? [];

@@ -1,8 +1,21 @@
-import { SEASON_DRAFT_CATALOG_VERSION, SEASON_DURABILITY_VERSION, PLAYER_VERSION_ID_VERSION, POSITION_NORMALIZATION_VERSION, RATINGS_VERSION, SEASON_STAMINA_VERSION, eraIdSchema, franchiseIdSchema, playerIdSchema, playerVersionId, seasonDraftCatalogSchema, seasonKeySchema, type SeasonDraftCatalog, type SeasonDraftCatalogPool, type SeasonDraftCandidate } from '@hoop-rush/data-contracts';
-const POSITION_ARCHETYPES: Array<{
-  playable: Array<'PG' | 'SG' | 'SF' | 'PF' | 'C'>;
-  primary: 'PG' | 'SG' | 'SF' | 'PF' | 'C';
-}> = [
+import {
+  SEASON_DRAFT_CATALOG_VERSION,
+  SEASON_DURABILITY_VERSION,
+  PLAYER_VERSION_ID_VERSION,
+  POSITION_NORMALIZATION_VERSION,
+  RATINGS_VERSION,
+  SEASON_STAMINA_VERSION,
+  eraIdSchema,
+  franchiseIdSchema,
+  playerIdSchema,
+  playerVersionId,
+  seasonDraftCatalogSchema,
+  seasonKeySchema,
+  type SeasonDraftCatalog,
+  type SeasonDraftCatalogPool,
+  type SeasonDraftCandidate,
+} from '@hoop-rush/data-contracts';
+const POSITION_ARCHETYPES: Array<{ playable: Array<'PG' | 'SG' | 'SF' | 'PF' | 'C'>; primary: 'PG' | 'SG' | 'SF' | 'PF' | 'C' }> = [
   { playable: ['PG'], primary: 'PG' },
   { playable: ['SG'], primary: 'SG' },
   { playable: ['PG', 'SG'], primary: 'PG' },
@@ -83,26 +96,10 @@ export function buildSeasonDraftCandidate(input: {
       ballHandling: candidateRating('ballHandling', index % POSITION_ARCHETYPES.length, index),
       passing: candidateRating('passing', index % POSITION_ARCHETYPES.length, index),
       offensiveIq: 45 + ((index * 4) % 45),
-      offensiveRebound: candidateRating(
-        'offensiveRebound',
-        index % POSITION_ARCHETYPES.length,
-        index,
-      ),
-      defensiveRebound: candidateRating(
-        'defensiveRebound',
-        index % POSITION_ARCHETYPES.length,
-        index,
-      ),
-      perimeterDefense: candidateRating(
-        'perimeterDefense',
-        index % POSITION_ARCHETYPES.length,
-        index,
-      ),
-      interiorDefense: candidateRating(
-        'interiorDefense',
-        index % POSITION_ARCHETYPES.length,
-        index,
-      ),
+      offensiveRebound: candidateRating('offensiveRebound', index % POSITION_ARCHETYPES.length, index),
+      defensiveRebound: candidateRating('defensiveRebound', index % POSITION_ARCHETYPES.length, index),
+      perimeterDefense: candidateRating('perimeterDefense', index % POSITION_ARCHETYPES.length, index),
+      interiorDefense: candidateRating('interiorDefense', index % POSITION_ARCHETYPES.length, index),
       steal: 40 + ((index * 3) % 45),
       block: 40 + ((index * 3) % 45),
       defensiveIq: 40 + ((index * 3) % 45),
@@ -135,15 +132,8 @@ export function buildSeasonDraftCandidate(input: {
       blockAttemptRate: 6 + ((index * 2) % 14),
       crashOffensiveGlassRate: 8 + ((index * 2) % 18),
     },
-    stamina: {
-      rating: 45 + ((index * 7) % 51),
-      historicalMpg: 20 + ((index * 5) % 41),
-      derivationVersion: SEASON_STAMINA_VERSION,
-    },
-    durability: {
-      rating: 45 + ((index * 7) % 51),
-      derivationVersion: SEASON_DURABILITY_VERSION,
-    },
+    stamina: { rating: 45 + ((index * 7) % 51), historicalMpg: 20 + ((index * 5) % 41), derivationVersion: SEASON_STAMINA_VERSION },
+    durability: { rating: 45 + ((index * 7) % 51), derivationVersion: SEASON_DURABILITY_VERSION },
     anchors: {
       gamesPlayed: 60 + ((index * 3) % 21),
       minutesPerGame: 24 + ((index * 2) % 20),
@@ -164,11 +154,7 @@ export function buildSeasonDraftCandidate(input: {
   };
 }
 export function buildSeasonDraftCatalog(
-  input: {
-    franchiseIds?: string[];
-    eras?: string[];
-    playersPerPool?: number;
-  } = {},
+  input: { franchiseIds?: string[]; eras?: string[]; playersPerPool?: number } = {},
 ): SeasonDraftCatalog {
   const franchiseIds = input.franchiseIds ?? ['lakers', 'celtics', 'bulls', 'warriors'];
   const eras = input.eras ?? ['1980s', '1990s', '2000s', '2010s'];
@@ -183,11 +169,7 @@ export function buildSeasonDraftCatalog(
         candidates.push(candidate);
         members.push(candidate.playerVersionId);
       }
-      pools.push({
-        franchiseId: franchiseIdSchema.parse(franchiseId),
-        eraId: eraIdSchema.parse(eraId),
-        playerVersionIds: members,
-      });
+      pools.push({ franchiseId: franchiseIdSchema.parse(franchiseId), eraId: eraIdSchema.parse(eraId), playerVersionIds: members });
     }
   }
   return seasonDraftCatalogSchema.parse({

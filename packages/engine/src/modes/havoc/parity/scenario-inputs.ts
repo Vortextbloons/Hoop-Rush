@@ -1,17 +1,22 @@
-import type { HavocAuthoritativeChannel, HavocMutationId, HavocParticipant, HavocTeamInput, Position, SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
+import type {
+  HavocAuthoritativeChannel,
+  HavocMutationId,
+  HavocParticipant,
+  HavocTeamInput,
+  Position,
+  SimulationRatings,
+  SimulationTendencies,
+} from '@hoop-rush/data-contracts';
 import { SIMULATION_RATINGS, SIMULATION_TENDENCIES, playerIdSchema } from '@hoop-rush/data-contracts';
-import { buildHavocEffectiveProfile, buildHavocParticipant, buildHavocSourcePlayer, buildHavocTeamInput } from '@hoop-rush/test-fixtures';export interface ScenarioSlot {
+import { buildHavocEffectiveProfile, buildHavocParticipant, buildHavocSourcePlayer, buildHavocTeamInput } from '@hoop-rush/test-fixtures';
+export interface ScenarioSlot {
   slot: Position;
   mutations: HavocMutationId[];
   ratings?: Partial<SimulationRatings>;
   tendencies?: Partial<SimulationTendencies>;
   overall?: number;
   heightInches?: number | null;
-  physical?: {
-    heightInches?: number;
-    wingspanDeltaInches?: number;
-    reachUnits?: number;
-  };
+  physical?: { heightInches?: number; wingspanDeltaInches?: number; reachUnits?: number };
   authoritativeChannels?: HavocAuthoritativeChannel[];
   clone?: boolean;
 }
@@ -60,7 +65,8 @@ export const HIGH_USAGE: Partial<SimulationTendencies> = {
   blockAttemptRate: 10,
   crashOffensiveGlassRate: 95,
   passRate: 5,
-};const SLOT_ORDER: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
+};
+const SLOT_ORDER: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 
 export function scenarioInstanceId(index: number): string {
   return `hvi-${(index + 16).toString(16).padStart(32, '0')}`;
@@ -91,18 +97,10 @@ export function buildScenarioTeam(
       displayName: `${side} ${entry.slot}`,
       positions: [entry.slot],
       originalOverall: entry.overall ?? (side === 'human' ? 88 - index : 80),
-      profile: {
-        ratings: { ...SIMULATION_RATINGS, ...entry.ratings },
-        tendencies: { ...SIMULATION_TENDENCIES, ...entry.tendencies },
-      },
-      physical: {
-        heightInches: entry.heightInches === undefined ? 78 : entry.heightInches,
-        weightLbs: 215,
-      },
+      profile: { ratings: { ...SIMULATION_RATINGS, ...entry.ratings }, tendencies: { ...SIMULATION_TENDENCIES, ...entry.tendencies } },
+      physical: { heightInches: entry.heightInches === undefined ? 78 : entry.heightInches, weightLbs: 215 },
     });
-    const baseEffective = buildHavocEffectiveProfile(source, {
-      authoritativeChannels: entry.authoritativeChannels ?? [],
-    });
+    const baseEffective = buildHavocEffectiveProfile(source, { authoritativeChannels: entry.authoritativeChannels ?? [] });
     const effective =
       entry.physical === undefined
         ? baseEffective
@@ -133,9 +131,7 @@ export function buildScenarioTeam(
   const clones: HavocParticipant[] = starters
     .filter((_starter, index) => {
       const entry = slots[index];
-      return (
-        entry !== undefined && (entry.clone === true || entry.mutations.includes('clone-army'))
-      );
+      return entry !== undefined && (entry.clone === true || entry.mutations.includes('clone-army'));
     })
     .map((starter, cloneIndex) =>
       buildHavocParticipant({

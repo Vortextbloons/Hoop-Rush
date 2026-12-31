@@ -4,24 +4,12 @@
   import { Dialog } from 'bits-ui';
   import DraftSlotConfirmRow from '#lib/components/basketball/draft/DraftSlotConfirmRow.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
-  import {
-    ratingBadges,
-    type DraftPresentation,
-    type RatingBadgeLabel,
-  } from '#lib/draft-presentation.js';
-  import {
-    SLOT_INDEXES,
-    SLOT_LABELS,
-    SLOT_NAMES,
-    canFillSlot,
-    planPlayerMove,
-  } from '#lib/draft-slots.js';
+  import { ratingBadges, type DraftPresentation, type RatingBadgeLabel } from '#lib/draft-presentation.js';
+  import { SLOT_INDEXES, SLOT_LABELS, SLOT_NAMES, canFillSlot, planPlayerMove } from '#lib/draft-slots.js';
   import { formatPositions } from '#lib/player-positions.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   type IndexRow = PlayersIndexEntry;
-  const BADGE_TITLES: Record<RatingBadgeLabel, string> = {
-    O: 'Overall',
-  };
+  const BADGE_TITLES: Record<RatingBadgeLabel, string> = { O: 'Overall' };
   let {
     player = null,
     slots = [],
@@ -49,10 +37,7 @@
     plan: LineupRepositionPlan | null;
     ariaLabel: string;
   };
-  function secondaryMovesFor(
-    plan: LineupRepositionPlan | null,
-    subjectPlayerId: string,
-  ): LineupRepositionMove[] {
+  function secondaryMovesFor(plan: LineupRepositionPlan | null, subjectPlayerId: string): LineupRepositionMove[] {
     return plan?.moves.filter((move) => move.playerId !== subjectPlayerId) ?? [];
   }
   function moveLabel(move: LineupRepositionMove): string {
@@ -67,33 +52,15 @@
       const incumbent = slots[i] ?? null;
       const slotName = `${SLOT_NAMES[i]} slot ${i + 1}`;
       if (!canFillSlot(subject, i)) {
-        return {
-          index: i,
-          incumbent,
-          state: 'cant-play',
-          plan: null,
-          ariaLabel: `${subject.displayName} cannot play ${slotName}`,
-        };
+        return { index: i, incumbent, state: 'cant-play', plan: null, ariaLabel: `${subject.displayName} cannot play ${slotName}` };
       }
       const plan = planPlayerMove(slots, subject, i);
       const secondaryMoves = secondaryMovesFor(plan, subject.playerId);
       if (!incumbent) {
-        return {
-          index: i,
-          incumbent: null,
-          state: 'open',
-          plan,
-          ariaLabel: `Place ${subject.displayName} at ${slotName}`,
-        };
+        return { index: i, incumbent: null, state: 'open', plan, ariaLabel: `Place ${subject.displayName} at ${slotName}` };
       }
       if (incumbent.playerId === subject.playerId) {
-        return {
-          index: i,
-          incumbent,
-          state: 'self',
-          plan,
-          ariaLabel: `${subject.displayName} already at ${slotName}`,
-        };
+        return { index: i, incumbent, state: 'self', plan, ariaLabel: `${subject.displayName} already at ${slotName}` };
       }
       if (allowDisplacement && plan !== null) {
         return {
@@ -113,13 +80,7 @@
           ariaLabel: `Swap ${subject.displayName} with ${incumbent.displayName} at ${slotName}`,
         };
       }
-      return {
-        index: i,
-        incumbent,
-        state: 'blocked',
-        plan: null,
-        ariaLabel: `${slotName} occupied by ${incumbent.displayName}`,
-      };
+      return { index: i, incumbent, state: 'blocked', plan: null, ariaLabel: `${slotName} occupied by ${incumbent.displayName}` };
     });
   });
   const subjectPlaced = $derived.by(() => {
@@ -145,16 +106,9 @@
     {#if player && manifest}
       {@const subject = player}
       <div class="flex min-w-0 items-center gap-3">
-        <PlayerPortrait
-          player={subject}
-          {manifest}
-          size="sm"
-          fallbackInitials={subject.firstName[0]! + subject.lastName[0]!}
-        />
+        <PlayerPortrait player={subject} {manifest} size="sm" fallbackInitials={subject.firstName[0]! + subject.lastName[0]!} />
         <div class="min-w-0">
-          <Dialog.Title
-            class="font-display truncate text-lg font-extrabold tracking-tight uppercase"
-          >
+          <Dialog.Title class="font-display truncate text-lg font-extrabold tracking-tight uppercase">
             {subject.displayName}
           </Dialog.Title>
           <p class="font-mono text-[11px] text-muted-foreground">
@@ -188,10 +142,7 @@
           ariaLabel={opt.ariaLabel}
           incumbent={opt.incumbent === null
             ? null
-            : {
-                name: opt.incumbent.displayName,
-                meta: `${opt.incumbent.seasonKey} · ${formatPositions(opt.incumbent.positionsPlayable)}`,
-              }}
+            : { name: opt.incumbent.displayName, meta: `${opt.incumbent.seasonKey} · ${formatPositions(opt.incumbent.positionsPlayable)}` }}
           emptyLabel={opt.state === 'open' ? `Open ${label} slot` : (SLOT_NAMES[opt.index] ?? '')}
           movesLabel={opt.state === 'displace' && opt.plan !== null
             ? `Moves ${secondaryMoves.length} player${secondaryMoves.length === 1 ? '' : 's'}: ${secondaryMoves.map(moveLabel).join(', ')}`

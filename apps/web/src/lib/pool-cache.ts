@@ -31,10 +31,7 @@ function poolCacheMaxPools(): number {
 function poolCacheMaxAssets(): number {
   return isLiteMode() ? POOL_CACHE_MAX_ASSETS_LITE : POOL_CACHE_MAX_ASSETS_DEFAULT;
 }
-type HoopRushCacheDb = Dexie & {
-  pools: EntityTable<CachedPoolRecord, 'key'>;
-  assets: EntityTable<CachedAssetRecord, 'key'>;
-};
+type HoopRushCacheDb = Dexie & { pools: EntityTable<CachedPoolRecord, 'key'>; assets: EntityTable<CachedAssetRecord, 'key'> };
 let dbPromise: Promise<HoopRushCacheDb> | null = null;
 const parsedPoolCache = new Map<string, { hash: string; pool: FranchiseEraPool }>();
 const PARSED_POOL_CACHE_MAX = 16;
@@ -50,17 +47,9 @@ function rememberParsedPool(key: string, hash: string, pool: FranchiseEraPool): 
 async function openDb(): Promise<HoopRushCacheDb> {
   const { default: Dexie } = await import('dexie');
   const db = new Dexie('hoop-rush') as HoopRushCacheDb;
-  db.version(1).stores({
-    pools: 'key',
-  });
-  db.version(2).stores({
-    pools: 'key',
-    assets: 'key',
-  });
-  db.version(3).stores({
-    pools: 'key, savedAt',
-    assets: 'key, savedAt',
-  });
+  db.version(1).stores({ pools: 'key' });
+  db.version(2).stores({ pools: 'key', assets: 'key' });
+  db.version(3).stores({ pools: 'key, savedAt', assets: 'key, savedAt' });
   return db;
 }
 function getDb(): Promise<HoopRushCacheDb> {
@@ -84,10 +73,7 @@ async function pruneCache<T extends { key: string; savedAt: number }>(
     .primaryKeys();
   if (victims.length > 0) await table.bulkDelete(victims);
 }
-export async function readCachedPool(
-  key: string,
-  expectedHash: string,
-): Promise<FranchiseEraPool | null> {
+export async function readCachedPool(key: string, expectedHash: string): Promise<FranchiseEraPool | null> {
   const remembered = parsedPoolCache.get(key);
   if (remembered && remembered.hash === expectedHash) {
     parsedPoolCache.delete(key);
@@ -99,9 +85,7 @@ export async function readCachedPool(
     const record = await db.pools.get(key);
     if (!record) return null;
     if (record.contentHash !== expectedHash) {
-      console.warn(
-        `[pool-cache] hash mismatch for ${key}: expected ${expectedHash}, got ${record.contentHash}`,
-      );
+      console.warn(`[pool-cache] hash mismatch for ${key}: expected ${expectedHash}, got ${record.contentHash}`);
       return null;
     }
     if (record.cacheVersion === PARSED_POOL_CACHE_VERSION) {
@@ -117,20 +101,10 @@ export async function readCachedPool(
     return null;
   }
 }
-export async function writeCachedPool(
-  key: string,
-  contentHash: string,
-  pool: FranchiseEraPool,
-): Promise<void> {
+export async function writeCachedPool(key: string, contentHash: string, pool: FranchiseEraPool): Promise<void> {
   try {
     const db = await getDb();
-    await db.pools.put({
-      key,
-      contentHash,
-      pool,
-      savedAt: Date.now(),
-      cacheVersion: PARSED_POOL_CACHE_VERSION,
-    });
+    await db.pools.put({ key, contentHash, pool, savedAt: Date.now(), cacheVersion: PARSED_POOL_CACHE_VERSION });
     rememberParsedPool(key, contentHash, pool);
     poolWritesSincePrune += 1;
     const max = poolCacheMaxPools();
@@ -143,10 +117,7 @@ export async function writeCachedPool(
     console.warn('[pool-cache] writeCachedPool failed', error);
   }
 }
-export async function readCachedAsset<T>(
-  contentHash: string,
-  parse: (value: unknown) => T,
-): Promise<T | null> {
+export async function readCachedAsset<T>(contentHash: string, parse: (value: unknown) => T): Promise<T | null> {
   try {
     const db = await getDb();
     const record = await db.assets.get(contentHash);
@@ -155,13 +126,7 @@ export async function readCachedAsset<T>(
       return record.value as T;
     }
     const parsed = parse(record.value);
-    void db.assets
-      .put({
-        ...record,
-        value: parsed,
-        cacheVersion: PARSED_ASSET_CACHE_VERSION,
-      })
-      .catch(() => {});
+    void db.assets.put({ ...record, value: parsed, cacheVersion: PARSED_ASSET_CACHE_VERSION }).catch(() => {});
     return parsed;
   } catch (error) {
     console.warn('[pool-cache] readCachedAsset failed', error);
@@ -171,12 +136,7 @@ export async function readCachedAsset<T>(
 export async function writeCachedAsset(contentHash: string, value: unknown): Promise<void> {
   try {
     const db = await getDb();
-    await db.assets.put({
-      key: contentHash,
-      value,
-      savedAt: Date.now(),
-      cacheVersion: PARSED_ASSET_CACHE_VERSION,
-    });
+    await db.assets.put({ key: contentHash, value, savedAt: Date.now(), cacheVersion: PARSED_ASSET_CACHE_VERSION });
     assetWritesSincePrune += 1;
     const max = poolCacheMaxAssets();
     const count = await db.assets.count();

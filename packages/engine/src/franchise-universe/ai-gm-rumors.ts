@@ -1,23 +1,29 @@
-import type { UniverseIncomingTradeOffer, UniverseState, UniverseTradeRumor, UniverseTradeRumorKind, TradeProposal } from '@hoop-rush/data-contracts';
+import type {
+  UniverseIncomingTradeOffer,
+  UniverseState,
+  UniverseTradeRumor,
+  UniverseTradeRumorKind,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
 import { toTradeLeagueIndex } from './projections.ts';
-import { _neutralTradeRatiosForIndex, universePendingIncomingOffers, universeShopTradeAsset, universeShopTradePlayer, universeTeamTradeAcceptance } from './trade-tools.ts';
+import {
+  _neutralTradeRatiosForIndex,
+  universePendingIncomingOffers,
+  universeShopTradeAsset,
+  universeShopTradePlayer,
+  universeTeamTradeAcceptance,
+} from './trade-tools.ts';
 import { universeLedgerEntryId } from './seeds.ts';
 import { compareIds, round1 } from './util.ts';
 import { _proposalKey, _teamNameOf } from './ai-gm-support.ts';
 import type { UniverseTradeWindow } from './ai-gm-support.ts';
 import type { _FoundProposal, _MarketCandidate } from './ai-gm-market.ts';
 
-export function _dealSummary(
-  state: UniverseState,
-  proposal: TradeProposal,
-  detail?: string,
-): string {
+export function _dealSummary(state: UniverseState, proposal: TradeProposal, detail?: string): string {
   const names = proposal.sides.map((side) => _teamNameOf(state, side.teamId));
   const joined = names.join(' + ');
-  return (
-    detail === undefined ? `${joined} agreed on a deal.` : `${joined} agreed: ${detail}`
-  ).slice(0, 320);
+  return (detail === undefined ? `${joined} agreed on a deal.` : `${joined} agreed: ${detail}`).slice(0, 320);
 }
 
 function rumorHeadline(
@@ -28,10 +34,7 @@ function rumorHeadline(
 ): string {
   const teamName = _teamNameOf(state, candidate.sellerTeamId);
   const playerName =
-    candidate.playerId === null
-      ? null
-      : (state.players.find((player) => player.playerId === candidate.playerId)?.displayName ??
-        null);
+    candidate.playerId === null ? null : (state.players.find((player) => player.playerId === candidate.playerId)?.displayName ?? null);
   const partnerName = partnerTeamId === null ? null : _teamNameOf(state, partnerTeamId);
   switch (kind) {
     case 'star-demand':
@@ -67,6 +70,7 @@ export function _maybeCreateIncomingOffer(
   slot: number | null,
   window: UniverseTradeWindow,
   rng: Rng,
+  index: ReturnType<typeof toTradeLeagueIndex>,
 ): boolean {
   const pendingCap = window === 'deadline-week' ? 3 : 2;
   if (universePendingIncomingOffers(state).length >= pendingCap) return false;
@@ -91,9 +95,7 @@ export function _maybeCreateIncomingOffer(
     if (previous.seasonKey !== state.seasonKey) continue;
     seenProposalKeys.add(_proposalKey(previous.proposal));
     partnerCounts.set(previous.partnerTeamId, (partnerCounts.get(previous.partnerTeamId) ?? 0) + 1);
-    const previousUserSide = previous.proposal.sides.find(
-      (side) => side.teamId === state.userTeamId,
-    );
+    const previousUserSide = previous.proposal.sides.find((side) => side.teamId === state.userTeamId);
     for (const id of previousUserSide?.playerIds ?? []) {
       targetCounts.set(id, (targetCounts.get(id) ?? 0) + 1);
     }
@@ -104,44 +106,30 @@ export function _maybeCreateIncomingOffer(
   const collected: ReturnType<typeof universeShopTradePlayer> = [];
   const playerPool = [...state.players]
     .filter((player) => player.teamId === state.userTeamId)
-    .filter(
-      (player) => !(player.age <= 23 && Math.round(player.summaryRatings.overallRating) >= 85),
-    )
+    .filter((player) => !(player.age <= 23 && Math.round(player.summaryRatings.overallRating) >= 85))
     .filter((player) => player.contract.noTradeClause !== true)
     .sort(
-      (left, right) =>
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-        compareIds(left.playerId, right.playerId),
+      (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
     )
     .slice(0, 10);
   const userPlayers = playerPool
     .map((player) => ({
       player,
-      draw:
-        player.summaryRatings.overallRating +
-        rng.next() * 12 -
-        (targetCounts.get(player.playerId) ?? 0) * 6,
+      draw: player.summaryRatings.overallRating + rng.next() * 12 - (targetCounts.get(player.playerId) ?? 0) * 6,
     }))
-    .sort(
-      (left, right) =>
-        right.draw - left.draw || compareIds(left.player.playerId, right.player.playerId),
-    )
+    .sort((left, right) => right.draw - left.draw || compareIds(left.player.playerId, right.player.playerId))
     .slice(0, 5)
     .map((entry) => entry.player);
   for (const player of userPlayers) {
     try {
-      collected.push(...universeShopTradePlayer(state, player.playerId, { maxOffers: 2 }));
+      collected.push(...universeShopTradePlayer(state, player.playerId, { maxOffers: 2, index }));
     } catch {
       // Player may have moved since the snapshot; skip quietly.
     }
   }
   const firstRoundPool = state.draftAssets
     .filter(
-      (asset) =>
-        asset.ownerTeamId === state.userTeamId &&
-        asset.kind === 'pick' &&
-        asset.round === 1 &&
-        asset.draftYear > state.seasonYear,
+      (asset) => asset.ownerTeamId === state.userTeamId && asset.kind === 'pick' && asset.round === 1 && asset.draftYear > state.seasonYear,
     )
     .sort((left, right) => compareIds(left.pickId, right.pickId));
   const secondRoundPool =
@@ -150,25 +138,17 @@ export function _maybeCreateIncomingOffer(
       : state.draftAssets
           .filter(
             (asset) =>
-              asset.ownerTeamId === state.userTeamId &&
-              asset.kind === 'pick' &&
-              asset.round === 2 &&
-              asset.draftYear > state.seasonYear,
+              asset.ownerTeamId === state.userTeamId && asset.kind === 'pick' && asset.round === 2 && asset.draftYear > state.seasonYear,
           )
           .sort((left, right) => compareIds(left.pickId, right.pickId));
   const userPicks = [...firstRoundPool, ...secondRoundPool]
-    .map((asset) => ({
-      asset,
-      draw: rng.next() * 3 - (targetCounts.get(asset.pickId) ?? 0) * 2,
-    }))
-    .sort(
-      (left, right) => right.draw - left.draw || compareIds(left.asset.pickId, right.asset.pickId),
-    )
+    .map((asset) => ({ asset, draw: rng.next() * 3 - (targetCounts.get(asset.pickId) ?? 0) * 2 }))
+    .sort((left, right) => right.draw - left.draw || compareIds(left.asset.pickId, right.asset.pickId))
     .slice(0, 2)
     .map((entry) => entry.asset);
   for (const asset of userPicks) {
     try {
-      collected.push(...universeShopTradeAsset(state, asset.pickId, { maxOffers: 2 }));
+      collected.push(...universeShopTradeAsset(state, asset.pickId, { maxOffers: 2, index }));
     } catch {
       continue;
     }
@@ -180,13 +160,10 @@ export function _maybeCreateIncomingOffer(
   // tiers only when a thin roster/league yields nothing in the tight band.
   const fresh = collected.filter((entry) => !seenProposalKeys.has(_proposalKey(entry.proposal)));
   const candidates = fresh.length > 0 ? fresh : collected;
-  const index = toTradeLeagueIndex(state);
   const withNeutral = candidates.map((entry) => {
     const ratios = _neutralTradeRatiosForIndex(index, entry.proposal);
     const userIndex = entry.proposal.sides.findIndex((side) => side.teamId === state.userTeamId);
-    const partnerIndex = entry.proposal.sides.findIndex(
-      (side) => side.teamId === entry.partnerTeamId,
-    );
+    const partnerIndex = entry.proposal.sides.findIndex((side) => side.teamId === entry.partnerTeamId);
     return {
       offer: entry,
       userRatio: userIndex < 0 ? null : (ratios[userIndex] ?? null),
@@ -194,14 +171,10 @@ export function _maybeCreateIncomingOffer(
     };
   });
   const tier1 = withNeutral.filter(
-    (entry) =>
-      (entry.partnerRatio === null || entry.partnerRatio >= 0.85) &&
-      (entry.userRatio === null || entry.userRatio <= 1.2),
+    (entry) => (entry.partnerRatio === null || entry.partnerRatio >= 0.85) && (entry.userRatio === null || entry.userRatio <= 1.2),
   );
   const tier2 = withNeutral.filter(
-    (entry) =>
-      (entry.partnerRatio === null || entry.partnerRatio >= 0.78) &&
-      (entry.userRatio === null || entry.userRatio <= 1.28),
+    (entry) => (entry.partnerRatio === null || entry.partnerRatio >= 0.78) && (entry.userRatio === null || entry.userRatio <= 1.28),
   );
   const pool = tier1.length > 0 ? tier1 : tier2.length > 0 ? tier2 : withNeutral;
   const scored = pool.map((entry) => {
@@ -213,10 +186,7 @@ export function _maybeCreateIncomingOffer(
     const realism = entry.partnerRatio === null ? 0 : Math.abs(entry.partnerRatio - 1) * 40;
     return { ...entry, score: -realism - repeatPenalty + rng.next() * 4 };
   });
-  scored.sort(
-    (left, right) =>
-      right.score - left.score || compareIds(left.offer.offerId, right.offer.offerId),
-  );
+  scored.sort((left, right) => right.score - left.score || compareIds(left.offer.offerId, right.offer.offerId));
   const offer = scored[0]?.offer;
   if (offer === undefined) return false;
   const partnerName = _teamNameOf(state, offer.partnerTeamId);
@@ -231,12 +201,7 @@ export function _maybeCreateIncomingOffer(
   if (state.incomingTradeOffers.some((entry) => entry.offerId === offerId)) return false;
   const deadline = state.header.tradeDeadlineSlot;
   const expiresSlot =
-    slot === null
-      ? null
-      : Math.min(
-          deadline,
-          slot + (window === 'deadline-week' ? rng.nextInt(2, 4) : rng.nextInt(7, 12)),
-        );
+    slot === null ? null : Math.min(deadline, slot + (window === 'deadline-week' ? rng.nextInt(2, 4) : rng.nextInt(7, 12)));
   const incoming: UniverseIncomingTradeOffer = {
     offerId,
     seasonKey: state.seasonKey,
@@ -266,15 +231,9 @@ export function _createRumor(
   rng: Rng,
 ): UniverseTradeRumor {
   const deadline = state.header.tradeDeadlineSlot;
-  const gap =
-    window === 'deadline-week'
-      ? rng.nextInt(1, 3)
-      : window === 'ramp-up'
-        ? rng.nextInt(3, 7)
-        : rng.nextInt(6, 13);
+  const gap = window === 'deadline-week' ? rng.nextInt(1, 3) : window === 'ramp-up' ? rng.nextInt(3, 7) : rng.nextInt(6, 13);
   const resolveSlot = slot === null ? null : Math.min(deadline, slot + gap);
-  const kind: UniverseTradeRumorKind =
-    found !== null && found.proposal.sides.length === 3 ? 'three-team' : candidate.kind;
+  const kind: UniverseTradeRumorKind = found !== null && found.proposal.sides.length === 3 ? 'three-team' : candidate.kind;
   const baseConfidence: Record<UniverseTradeRumorKind, number> = {
     'quiet-feeler': 45,
     'buyer-window': 60,
@@ -284,21 +243,12 @@ export function _createRumor(
     'salary-dump': 58,
     'three-team': 54,
   };
-  const windowBonus =
-    window === 'deadline-week' ? 14 : window === 'ramp-up' ? 8 : window === 'offseason' ? 6 : 0;
+  const windowBonus = window === 'deadline-week' ? 14 : window === 'ramp-up' ? 8 : window === 'offseason' ? 6 : 0;
   const confidence = Math.max(
     25,
-    Math.min(
-      94,
-      (found === null ? baseConfidence[kind] - 18 : baseConfidence[kind]) +
-        windowBonus +
-        rng.nextInt(-6, 8),
-    ),
+    Math.min(94, (found === null ? baseConfidence[kind] - 18 : baseConfidence[kind]) + windowBonus + rng.nextInt(-6, 8)),
   );
-  const player =
-    candidate.playerId === null
-      ? undefined
-      : state.players.find((entry) => entry.playerId === candidate.playerId);
+  const player = candidate.playerId === null ? undefined : state.players.find((entry) => entry.playerId === candidate.playerId);
   const proposal = found?.proposal ?? null;
   const partnerTeamId = found?.partnerTeamId ?? null;
   const third = proposal?.sides[2] ?? null;

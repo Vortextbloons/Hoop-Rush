@@ -1,7 +1,6 @@
 import { createSeededRng } from '../runtime/seeded-rng.ts';
 
-export type InMemoryRandomSource =
-  { seed: string } | { rng: () => number } | { bytes: (length: number) => Uint8Array };
+export type InMemoryRandomSource = { seed: string } | { rng: () => number } | { bytes: (length: number) => Uint8Array };
 
 export interface InMemoryRoomRecord<Snapshot, Receipt, Fallback extends { cursor: string }> {
   snapshot: Snapshot;
@@ -22,9 +21,7 @@ export interface InMemoryRoomSnapshot {
   deadline: { cursor: string } | null;
 }
 
-export type RoomDeadlineOf<Snapshot extends InMemoryRoomSnapshot> = NonNullable<
-  Snapshot['deadline']
->;
+export type RoomDeadlineOf<Snapshot extends InMemoryRoomSnapshot> = NonNullable<Snapshot['deadline']>;
 
 interface ParsedSchema<T> {
   parse(value: unknown): T;
@@ -45,10 +42,7 @@ export const phaseError = () => roomError('phase', 'phase', false);
 export const membershipError = () => roomError('membership', 'membership', false);
 export const staleRevisionError = () => roomError('stale-revision', 'stale-revision', true);
 
-export interface InMemoryRoomStoreOptions<
-  Snapshot extends InMemoryRoomSnapshot,
-  Fallback extends { cursor: string },
-> {
+export interface InMemoryRoomStoreOptions<Snapshot extends InMemoryRoomSnapshot, Fallback extends { cursor: string }> {
   clock: () => number;
   random: InMemoryRandomSource;
   roomIdPrefix: string;
@@ -70,12 +64,7 @@ export interface InMemoryRoomStore<
   readonly clock: () => number;
   add(roomId: string, record: Record): void;
   claimCreateSlot(): number;
-  allocateRoom(now: number): {
-    roomId: string;
-    code: string;
-    rootSeed: string;
-    codeExpiresAt: number;
-  };
+  allocateRoom(now: number): { roomId: string; code: string; rootSeed: string; codeExpiresAt: number };
   all(): Iterable<Record>;
   pruneExpiredCodes(): void;
   emit(record: Record): void;
@@ -113,9 +102,7 @@ export function createInMemoryRoomStore<
   Receipt extends { challenge: string; receiptDigest: string },
   Fallback extends { cursor: string },
   Record extends InMemoryRoomRecord<Snapshot, Receipt, Fallback>,
->(
-  options: InMemoryRoomStoreOptions<Snapshot, Fallback>,
-): InMemoryRoomStore<Snapshot, Receipt, Fallback, Record> {
+>(options: InMemoryRoomStoreOptions<Snapshot, Fallback>): InMemoryRoomStore<Snapshot, Receipt, Fallback, Record> {
   const clock = options.clock;
   const random = options.random;
   const randomBytes = 'bytes' in random ? random.bytes : undefined;
@@ -209,9 +196,7 @@ export function createInMemoryRoomStore<
   }
 
   function rotateCode(record: Record): string {
-    const nextCode = randomCode(
-      new Set([...codeIndex.keys()].filter((code) => code !== record.code)),
-    );
+    const nextCode = randomCode(new Set([...codeIndex.keys()].filter((code) => code !== record.code)));
     codeIndex.delete(record.code);
     codeIndex.set(nextCode, record.snapshot.roomId);
     record.code = nextCode;
@@ -230,10 +215,7 @@ export function createInMemoryRoomStore<
       const now = clock();
       const recent = createTimestamps.filter((timestamp) => now - timestamp < 60000);
       if (recent.length >= 60) {
-        throw Object.assign(new Error('rate-limit: too many rooms'), {
-          code: 'rate-limit',
-          retryable: true,
-        });
+        throw Object.assign(new Error('rate-limit: too many rooms'), { code: 'rate-limit', retryable: true });
       }
       createTimestamps.push(now);
       return now;
@@ -290,32 +272,21 @@ export function createInMemoryRoomStore<
     },
     submitVerification(record, receipt, expectedRevision, schema, submitOptions) {
       const invalidReceipt = (message: string) =>
-        Object.assign(new Error(message), {
-          rejectionCode: 'invalid-receipt',
-          revision: record.snapshot.revision,
-        });
+        Object.assign(new Error(message), { rejectionCode: 'invalid-receipt', revision: record.snapshot.revision });
       const parsed = schema.safeParse(receipt);
       if (!parsed.success) throw invalidReceipt('verification: invalid receipt');
       const receiptRoomId = (parsed.data as { roomId?: string }).roomId;
       if (receiptRoomId !== undefined && receiptRoomId !== record.snapshot.roomId) {
-        throw invalidReceipt(
-          submitOptions?.foreignReceiptMessage ?? 'verification: invalid receipt',
-        );
+        throw invalidReceipt(submitOptions?.foreignReceiptMessage ?? 'verification: invalid receipt');
       }
-      if (
-        record.verificationChallenge === null ||
-        parsed.data.challenge !== record.verificationChallenge
-      ) {
+      if (record.verificationChallenge === null || parsed.data.challenge !== record.verificationChallenge) {
         throw Object.assign(new Error('verification: challenge mismatch'), {
           rejectionCode: 'invalid-receipt',
           revision: record.snapshot.revision,
         });
       }
       if (expectedRevision !== undefined && expectedRevision !== record.snapshot.revision) {
-        throw Object.assign(new Error('stale-revision'), {
-          rejectionCode: 'stale-revision',
-          revision: record.snapshot.revision,
-        });
+        throw Object.assign(new Error('stale-revision'), { rejectionCode: 'stale-revision', revision: record.snapshot.revision });
       }
       record.receipts.set(parsed.data.receiptDigest, parsed.data);
       if (submitOptions?.touch) record.updatedAt = clock();

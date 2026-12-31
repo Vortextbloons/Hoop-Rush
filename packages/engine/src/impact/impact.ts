@@ -237,62 +237,22 @@ const boxFactors = [
     offense: 1,
     defense: 0,
   },
-  {
-    key: 'creation',
-    label: 'Assists',
-    rate: (r: BoxStatsLike) => r.assists,
-    offense: 0.3,
-    defense: 0,
-  },
+  { key: 'creation', label: 'Assists', rate: (r: BoxStatsLike) => r.assists, offense: 0.3, defense: 0 },
   {
     key: 'security',
     label: 'Ball security',
-    rate: (r: BoxStatsLike, _ppp: number, turnoverRate: number) =>
-      turnoverRate * offensiveInvolvement(r) - r.turnovers,
+    rate: (r: BoxStatsLike, _ppp: number, turnoverRate: number) => turnoverRate * offensiveInvolvement(r) - r.turnovers,
     offense: 0.85,
     defense: 0,
   },
-  {
-    key: 'second-chances',
-    label: 'Offensive glass',
-    rate: (r: BoxStatsLike) => r.offRebounds,
-    offense: 0.75,
-    defense: 0,
-  },
-  {
-    key: 'steals',
-    label: 'Steals',
-    rate: (r: BoxStatsLike) => r.steals,
-    offense: 0,
-    defense: 2,
-  },
-  {
-    key: 'blocks',
-    label: 'Blocks',
-    rate: (r: BoxStatsLike) => r.blocks,
-    offense: 0,
-    defense: 1.8,
-  },
-  {
-    key: 'defensive-glass',
-    label: 'Defensive glass',
-    rate: (r: BoxStatsLike) => r.defRebounds,
-    offense: 0,
-    defense: 0.45,
-  },
-  {
-    key: 'fouls',
-    label: 'Foul avoidance',
-    rate: (r: BoxStatsLike) => -r.fouls,
-    offense: 0,
-    defense: 0.15,
-  },
+  { key: 'second-chances', label: 'Offensive glass', rate: (r: BoxStatsLike) => r.offRebounds, offense: 0.75, defense: 0 },
+  { key: 'steals', label: 'Steals', rate: (r: BoxStatsLike) => r.steals, offense: 0, defense: 2 },
+  { key: 'blocks', label: 'Blocks', rate: (r: BoxStatsLike) => r.blocks, offense: 0, defense: 1.8 },
+  { key: 'defensive-glass', label: 'Defensive glass', rate: (r: BoxStatsLike) => r.defRebounds, offense: 0, defense: 0.45 },
+  { key: 'fouls', label: 'Foul avoidance', rate: (r: BoxStatsLike) => -r.fouls, offense: 0, defense: 0.15 },
 ] as const;
 
-function buildBoxPercentiles(
-  rows: readonly BoxStatsLike[],
-  pointsPerPossession: number,
-): Map<string, readonly PlayerImpactFactor[]> {
+function buildBoxPercentiles(rows: readonly BoxStatsLike[], pointsPerPossession: number): Map<string, readonly PlayerImpactFactor[]> {
   const eligible = rows.filter((row) => row.minutes > 0);
   const rotation = eligible.filter((row) => row.mpg >= 12);
   const baseline = rotation.length > 0 ? rotation : eligible;
@@ -305,12 +265,7 @@ function buildBoxPercentiles(
   const floorPossessions = (row: BoxStatsLike) => row.minutes * ESTIMATED_POSSESSIONS_PER_MINUTE;
   const distributions = boxFactors.map((factor) => {
     const rate = (row: BoxStatsLike) => factor.rate(row, pointsPerPossession, turnoverRate);
-    return {
-      key: factor.key,
-      label: factor.label,
-      rate,
-      rates: baseline.map((row) => (rate(row) * 100) / floorPossessions(row)),
-    };
+    return { key: factor.key, label: factor.label, rate, rates: baseline.map((row) => (rate(row) * 100) / floorPossessions(row)) };
   });
 
   return new Map(
@@ -318,15 +273,8 @@ function buildBoxPercentiles(
       const exposure = floorPossessions(row);
       const factors = distributions.map((factor) => {
         const rate = (factor.rate(row) * 100) / exposure;
-        const rank = factor.rates.reduce(
-          (sum, value) => sum + (value < rate ? 1 : value === rate ? 0.5 : 0),
-          0,
-        );
-        return {
-          key: factor.key,
-          label: factor.label,
-          percentile: tenth((rank * 100) / factor.rates.length),
-        };
+        const rank = factor.rates.reduce((sum, value) => sum + (value < rate ? 1 : value === rate ? 0.5 : 0), 0);
+        return { key: factor.key, label: factor.label, percentile: tenth((rank * 100) / factor.rates.length) };
       });
       return [row.playerId, factors];
     }),
@@ -405,10 +353,7 @@ function buildDecayedBoxRows(
     }
   }
   if (!foundPerGame) return [...playerRows];
-  return Array.from(totals.values(), (entry) => ({
-    ...entry,
-    mpg: entry.weightSum > 0 ? entry.minutes / entry.weightSum : 0,
-  }));
+  return Array.from(totals.values(), (entry) => ({ ...entry, mpg: entry.weightSum > 0 ? entry.minutes / entry.weightSum : 0 }));
 }
 
 function buildPillarBoxPrior(
@@ -432,19 +377,10 @@ function buildPillarBoxPrior(
     );
   const priorFactors = [
     ...boxFactors,
-    {
-      key: 'spacing',
-      label: 'Three-point spacing',
-      rate: (r: BoxStatsLike) => r.tpm,
-      offense: config.spacingWeight,
-      defense: 0,
-    },
+    { key: 'spacing', label: 'Three-point spacing', rate: (r: BoxStatsLike) => r.tpm, offense: config.spacingWeight, defense: 0 },
   ];
   const averages = priorFactors.map(
-    (factor) =>
-      (baseline.reduce((sum, row) => sum + factor.rate(row, pointsPerPossession, turnoverRate), 0) *
-        100) /
-      totalPossessions,
+    (factor) => (baseline.reduce((sum, row) => sum + factor.rate(row, pointsPerPossession, turnoverRate), 0) * 100) / totalPossessions,
   );
 
   return new Map(
@@ -457,20 +393,14 @@ function buildPillarBoxPrior(
         const assistShare = row.assists / Math.max(1, offensiveInvolvement(row));
         const threeShare = row.tpa / Math.max(1, row.fga);
         const isBig =
-          row.positions.some((position) => position === 'C' || position === 'PF') ||
-          row.blocks + 0.25 * row.defRebounds > row.steals * 1.4;
+          row.positions.some((position) => position === 'C' || position === 'PF') || row.blocks + 0.25 * row.defRebounds > row.steals * 1.4;
         offRole = {
           spacing: 0.9 + Math.min(0.25, threeShare * 0.5),
           creation: 0.95 + Math.min(0.2, assistShare * 0.4),
           security: 0.95 + Math.min(0.2, assistShare * 0.4),
           oreb: isBig ? 1.1 : 0.92,
         };
-        defRole = {
-          steals: isBig ? 0.85 : 1.12,
-          blocks: isBig ? 1.2 : 0.8,
-          dreb: isBig ? 1.15 : 0.88,
-          fouls: isBig ? 1.15 : 0.92,
-        };
+        defRole = { steals: isBig ? 0.85 : 1.12, blocks: isBig ? 1.2 : 0.8, dreb: isBig ? 1.15 : 0.88, fouls: isBig ? 1.15 : 0.92 };
       }
       let offense = 0;
       let defense = 0;
@@ -492,13 +422,7 @@ function buildPillarBoxPrior(
         offense += factor.offense * offMul * delta;
         defense += factor.defense * defMul * delta;
       }
-      return [
-        row.playerId,
-        {
-          offense: offense * config.offensePriorScale,
-          defense: defense * config.defensePriorScale,
-        },
-      ];
+      return [row.playerId, { offense: offense * config.offensePriorScale, defense: defense * config.defensePriorScale }];
     }),
   );
 }
@@ -555,14 +479,8 @@ function fitImpactPillar(input: {
 
   for (const game of games) {
     const opponentColumn = playerIds.length + opponents.indexOf(game.opponent);
-    const offenseWeight =
-      config.offenseDecayTau === undefined
-        ? 1
-        : Math.exp(-Math.max(0, maxSlot - game.slot) / config.offenseDecayTau);
-    const defenseWeight =
-      config.defenseDecayTau === undefined
-        ? 1
-        : Math.exp(-Math.max(0, maxSlot - game.slot) / config.defenseDecayTau);
+    const offenseWeight = config.offenseDecayTau === undefined ? 1 : Math.exp(-Math.max(0, maxSlot - game.slot) / config.offenseDecayTau);
+    const defenseWeight = config.defenseDecayTau === undefined ? 1 : Math.exp(-Math.max(0, maxSlot - game.slot) / config.defenseDecayTau);
     for (const pair of game.pairs) {
       const design = new Map<number, number>([
         [opponentColumn, -1],
@@ -586,15 +504,8 @@ function fitImpactPillar(input: {
         let pointsFor = pair.pointsFor;
         const shotVolume = pair.fgaFor + 0.44 * pair.ftaFor;
         if (config.offenseLuckBlend !== undefined && shotVolume > 0) {
-          const expectedEfficiency = unitExpectedPointsPerTsa(
-            pair.players,
-            expectedByPlayer,
-            usageByPlayer,
-            pointsPerTsa,
-          );
-          pointsFor =
-            (1 - config.offenseLuckBlend) * pair.pointsFor +
-            config.offenseLuckBlend * (shotVolume * expectedEfficiency);
+          const expectedEfficiency = unitExpectedPointsPerTsa(pair.players, expectedByPlayer, usageByPlayer, pointsPerTsa);
+          pointsFor = (1 - config.offenseLuckBlend) * pair.pointsFor + config.offenseLuckBlend * (shotVolume * expectedEfficiency);
         }
         offenseRows.push({
           columns: design,
@@ -606,50 +517,28 @@ function fitImpactPillar(input: {
         let pointsAgainst = pair.pointsAgainst;
         const shotVolume = pair.fgaAgainst + 0.44 * pair.ftaAgainst;
         if (config.defenseLuckBlend !== undefined && shotVolume > 0) {
-          const expectedEfficiency = unitExpectedPointsPerTsa(
-            pair.defenders,
-            expectedByPlayer,
-            usageByPlayer,
-            pointsPerTsa,
-          );
-          pointsAgainst =
-            (1 - config.defenseLuckBlend) * pair.pointsAgainst +
-            config.defenseLuckBlend * (shotVolume * expectedEfficiency);
+          const expectedEfficiency = unitExpectedPointsPerTsa(pair.defenders, expectedByPlayer, usageByPlayer, pointsPerTsa);
+          pointsAgainst = (1 - config.defenseLuckBlend) * pair.pointsAgainst + config.defenseLuckBlend * (shotVolume * expectedEfficiency);
         }
         defenseRows.push({
           columns: design,
           weight: pair.defensivePossessions * defenseWeight,
-          value:
-            100 * (pointsPerPossession - pointsAgainst / pair.defensivePossessions) - defensePrior,
+          value: 100 * (pointsPerPossession - pointsAgainst / pair.defensivePossessions) - defensePrior,
         });
       }
     }
   }
 
-  const basePenalties = [
-    ...playerIds.map(() => config.playerPenalty),
-    ...opponents.map(() => config.opponentPenalty),
-    0,
-  ];
+  const basePenalties = [...playerIds.map(() => config.playerPenalty), ...opponents.map(() => config.opponentPenalty), 0];
   const offensePenalties = basePenalties.map((penalty, column) => {
     if (config.bayesianOffenseShrink !== true || column >= playerIds.length) return penalty;
     const support = independentPossessions[column] ?? 0;
-    return (
-      penalty *
-      Math.max(
-        1,
-        (3 * PLAYER_IMPACT_MIN_POSSESSIONS) / Math.max(PLAYER_IMPACT_MIN_POSSESSIONS, support),
-      )
-    );
+    return penalty * Math.max(1, (3 * PLAYER_IMPACT_MIN_POSSESSIONS) / Math.max(PLAYER_IMPACT_MIN_POSSESSIONS, support));
   });
   const defensePenalties = basePenalties.map((penalty, column) => {
     if (column >= playerIds.length) return penalty;
     const support = independentPossessions[column] ?? 0;
-    return (
-      config.defensePenaltyScale *
-      penalty *
-      Math.max(1, config.playerPenalty / Math.max(PLAYER_IMPACT_MIN_POSSESSIONS, support))
-    );
+    return config.defensePenaltyScale * penalty * Math.max(1, config.playerPenalty / Math.max(PLAYER_IMPACT_MIN_POSSESSIONS, support));
   });
 
   const offenseFit = fitRidge(offenseRows, offensePenalties).coefficients;
@@ -685,9 +574,7 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
     totalShotPoints += pair.pointsFor + pair.pointsAgainst;
   }
   const baseline =
-    input.paceBaseline !== undefined &&
-    input.paceBaseline !== null &&
-    lineupPossessions(input.paceBaseline) > 0
+    input.paceBaseline !== undefined && input.paceBaseline !== null && lineupPossessions(input.paceBaseline) > 0
       ? {
           seconds: 0,
           pointsFor: input.paceBaseline.pointsFor,
@@ -696,27 +583,18 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
           defensivePossessions: input.paceBaseline.defensivePossessions,
         }
       : league;
-  const pointsPerPossession =
-    (baseline.pointsFor + baseline.pointsAgainst) / Math.max(1, 2 * lineupPossessions(baseline));
-  const pointsPerTsa =
-    totalShotVolume > 0 ? totalShotPoints / totalShotVolume : pointsPerPossession;
+  const pointsPerPossession = (baseline.pointsFor + baseline.pointsAgainst) / Math.max(1, 2 * lineupPossessions(baseline));
+  const pointsPerTsa = totalShotVolume > 0 ? totalShotPoints / totalShotVolume : pointsPerPossession;
 
   const percentiles = buildBoxPercentiles(input.playerRows, pointsPerPossession);
   const expectedByPlayer = new Map(
     input.playerRows.map((row) => {
       const volume = trueShootingAttempts(row);
-      return [
-        row.playerId,
-        (row.points + EXPECTED_EFFICIENCY_PRIOR_TSA * pointsPerTsa) /
-          (volume + EXPECTED_EFFICIENCY_PRIOR_TSA),
-      ];
+      return [row.playerId, (row.points + EXPECTED_EFFICIENCY_PRIOR_TSA * pointsPerTsa) / (volume + EXPECTED_EFFICIENCY_PRIOR_TSA)];
     }),
   );
   const usageByPlayer = new Map(
-    input.playerRows.map((row) => [
-      row.playerId,
-      row.minutes > 0 ? Math.max(0.1, trueShootingAttempts(row) / row.minutes) : 0.1,
-    ]),
+    input.playerRows.map((row) => [row.playerId, row.minutes > 0 ? Math.max(0.1, trueShootingAttempts(row) / row.minutes) : 0.1]),
   );
 
   const playerRows = new Map(input.playerRows.map((row) => [row.playerId, row]));
@@ -725,14 +603,7 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
   const totals = new Map<string, PlayerTotals>(
     playerIds.map((id, column) => [
       id,
-      {
-        column,
-        sharedPossessions: new Map(),
-        on: emptyLineupTotals(),
-        off: emptyLineupTotals(),
-        games: 0,
-        form: [],
-      },
+      { column, sharedPossessions: new Map(), on: emptyLineupTotals(), off: emptyLineupTotals(), games: 0, form: [] },
     ]),
   );
 
@@ -746,10 +617,7 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
         if (total === undefined) continue;
         for (const teammateId of pair.players) {
           if (teammateId === id) continue;
-          total.sharedPossessions.set(
-            teammateId,
-            (total.sharedPossessions.get(teammateId) ?? 0) + lineupPossessions(pair),
-          );
+          total.sharedPossessions.set(teammateId, (total.sharedPossessions.get(teammateId) ?? 0) + lineupPossessions(pair));
         }
         const on = onByPlayer.get(total) ?? emptyLineupTotals();
         addLineupTotals(on, pair);
@@ -777,10 +645,7 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
     for (const [teammateId, shared] of total.sharedPossessions) {
       const teammate = totals.get(teammateId);
       if (teammate !== undefined) {
-        separation = Math.min(
-          separation,
-          Math.max(0, exposure + lineupPossessions(teammate.on) - 2 * shared),
-        );
+        separation = Math.min(separation, Math.max(0, exposure + lineupPossessions(teammate.on) - 2 * shared));
       }
     }
     return separation;
@@ -793,9 +658,7 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
   const boxGames = input.boxGames ?? [];
   const pillarFits = IMPACT_PILLARS.map((config) => {
     const boxRows =
-      config.boxDecayTau === undefined
-        ? input.playerRows
-        : buildDecayedBoxRows(boxGames, input.playerRows, maxSlot, config.boxDecayTau);
+      config.boxDecayTau === undefined ? input.playerRows : buildDecayedBoxRows(boxGames, input.playerRows, maxSlot, config.boxDecayTau);
     const box = buildPillarBoxPrior(boxRows, pointsPerPossession, config);
     return {
       config,
@@ -831,12 +694,8 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
         defense,
       };
     });
-    const rawOffense =
-      pillarFits.reduce((sum, { estimates }) => sum + (estimates.get(id)?.offense ?? 0), 0) /
-      pillarFits.length;
-    const rawDefense =
-      pillarFits.reduce((sum, { estimates }) => sum + (estimates.get(id)?.defense ?? 0), 0) /
-      pillarFits.length;
+    const rawOffense = pillarFits.reduce((sum, { estimates }) => sum + (estimates.get(id)?.offense ?? 0), 0) / pillarFits.length;
+    const rawDefense = pillarFits.reduce((sum, { estimates }) => sum + (estimates.get(id)?.defense ?? 0), 0) / pillarFits.length;
     const offense = tenth(rawOffense);
     const defense = tenth(rawDefense);
     const onNet = rawLineupNetRatingPer100(total.on);
@@ -846,8 +705,7 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
     const support = Math.max(0, independentPossessions[column] ?? 0);
     const sampleMet = support >= PLAYER_IMPACT_MIN_POSSESSIONS;
     const inseparable =
-      exposure >= PLAYER_IMPACT_MIN_POSSESSIONS &&
-      (teammateSeparation[column] ?? exposure) < PLAYER_IMPACT_MIN_POSSESSIONS;
+      exposure >= PLAYER_IMPACT_MIN_POSSESSIONS && (teammateSeparation[column] ?? exposure) < PLAYER_IMPACT_MIN_POSSESSIONS;
     const rawIndex = rawOffense + rawDefense;
     return {
       player: { playerId: id, displayName: playerRows.get(id)?.displayName ?? id },
@@ -869,9 +727,7 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
   });
   rows.sort(
     (left, right) =>
-      right.index - left.index ||
-      right.seasonValue - left.seasonValue ||
-      left.player.playerId.localeCompare(right.player.playerId),
+      right.index - left.index || right.seasonValue - left.seasonValue || left.player.playerId.localeCompare(right.player.playerId),
   );
   return { gamesRecorded: games.length, pairsRecorded: pairs.length, rows };
 }

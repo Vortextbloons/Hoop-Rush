@@ -44,28 +44,16 @@ export interface HotSeatScenarioRule {
   readonly buildThroughDraft: boolean;
   readonly rebuildingGraceSeasons?: number;
   expectationFor(seasonIndex: number, seasonsRemaining: number): HotSeatScenarioExpectation;
-  requirementsFor(
-    seasonIndex: number,
-    seasonsRemaining: number,
-    totals: UniverseRunTotals,
-  ): HotSeatRequirementResult[];
+  requirementsFor(seasonIndex: number, seasonsRemaining: number, totals: UniverseRunTotals): HotSeatRequirementResult[];
   mandateMet(totals: UniverseRunTotals): boolean;
   mandateEvidence(totals: UniverseRunTotals): string;
 }
 
-function requirement(
-  id: string,
-  label: string,
-  met: boolean,
-  detail: string,
-): HotSeatRequirementResult {
+function requirement(id: string, label: string, met: boolean, detail: string): HotSeatRequirementResult {
   return { id, label, met, detail };
 }
 
-function coreRequirement(
-  rule: HotSeatScenarioRule,
-  totals: UniverseRunTotals,
-): HotSeatRequirementResult {
+function coreRequirement(rule: HotSeatScenarioRule, totals: UniverseRunTotals): HotSeatRequirementResult {
   return requirement(
     'keep-core',
     `Keep ${rule.corePlayers.map((player) => player.label).join(', ')}`,
@@ -84,8 +72,7 @@ const OKC_RULE: HotSeatScenarioRule = {
   id: 'okc-2012',
   label: '2012 Oklahoma City Thunder',
   shortLabel: 'Keep the Core. Win Two.',
-  description:
-    'Keep Kevin Durant, Russell Westbrook, and James Harden together and raise two banners inside four seasons.',
+  description: 'Keep Kevin Durant, Russell Westbrook, and James Harden together and raise two banners inside four seasons.',
   corePlayers: [
     { key: 'durant', label: 'Kevin Durant', tokens: ['durant'] },
     { key: 'westbrook', label: 'Russell Westbrook', tokens: ['westbrook'] },
@@ -96,8 +83,7 @@ const OKC_RULE: HotSeatScenarioRule = {
   mandate: {
     kind: 'win-titles',
     label: 'Win 2 Championships',
-    description:
-      'Keep Durant, Westbrook, and Harden and raise two banners in the four-year window.',
+    description: 'Keep Durant, Westbrook, and Harden and raise two banners in the four-year window.',
     targetWins: null,
     targetPlayoffs: null,
     targetTitles: 2,
@@ -105,28 +91,18 @@ const OKC_RULE: HotSeatScenarioRule = {
   },
   expectationFor(seasonIndex) {
     if (seasonIndex <= 1) {
-      return {
-        label: 'Keep the Core & Compete',
-        detail: 'Keep Durant, Westbrook, and Harden together and look like a contender.',
-      };
+      return { label: 'Keep the Core & Compete', detail: 'Keep Durant, Westbrook, and Harden together and look like a contender.' };
     }
     if (seasonIndex === 2) {
       return {
         label: 'Push for a Finals Run',
-        detail:
-          'Win a playoff series and reach at least the conference finals with the core intact.',
+        detail: 'Win a playoff series and reach at least the conference finals with the core intact.',
       };
     }
     if (seasonIndex === 3) {
-      return {
-        label: 'One Banner in Hand',
-        detail: 'Have at least one championship raised with the core still together.',
-      };
+      return { label: 'One Banner in Hand', detail: 'Have at least one championship raised with the core still together.' };
     }
-    return {
-      label: 'Win Two Championships',
-      detail: 'Raise a second banner with Durant, Westbrook, and Harden on the roster.',
-    };
+    return { label: 'Win Two Championships', detail: 'Raise a second banner with Durant, Westbrook, and Harden on the roster.' };
   },
   requirementsFor(seasonIndex, _seasonsRemaining, totals) {
     const results = [coreRequirement(OKC_RULE, totals)];
@@ -161,14 +137,7 @@ const OKC_RULE: HotSeatScenarioRule = {
       return results;
     }
     if (seasonIndex === 3) {
-      results.push(
-        requirement(
-          'first-title',
-          'Win a championship',
-          totals.titles >= 1,
-          `${String(totals.titles)} title(s) raised.`,
-        ),
-      );
+      results.push(requirement('first-title', 'Win a championship', totals.titles >= 1, `${String(totals.titles)} title(s) raised.`));
       return results;
     }
     results.push(
@@ -275,19 +244,11 @@ function buildDraftRebuildRule(config: {
           totals.userDraftedRosterCount >= 1 || totals.draftedYoungCoreCount >= 1,
           `${String(totals.userDraftedRosterCount)} user-drafted player(s) on the roster.`,
         ),
-        requirement(
-          'series-win',
-          'Win a playoff series',
-          totals.seriesWins >= 1,
-          `${String(totals.seriesWins)} playoff series win(s).`,
-        ),
+        requirement('series-win', 'Win a playoff series', totals.seriesWins >= 1, `${String(totals.seriesWins)} playoff series win(s).`),
       ];
     },
     mandateMet(totals) {
-      return (
-        totals.seriesWins >= 1 &&
-        (totals.userDraftedRosterCount >= 1 || totals.draftedYoungCoreCount >= 1)
-      );
+      return totals.seriesWins >= 1 && (totals.userDraftedRosterCount >= 1 || totals.draftedYoungCoreCount >= 1);
     },
     mandateEvidence(totals) {
       return `${String(totals.seriesWins)} playoff series win(s) with ${String(Math.max(totals.userDraftedRosterCount, totals.draftedYoungCoreCount))} drafted core piece(s)`;
@@ -299,8 +260,7 @@ const PHI_RULE = buildDraftRebuildRule({
   id: 'phi-2013',
   label: '2013 Philadelphia 76ers — The Process',
   shortLabel: 'Trust the Draft.',
-  description:
-    'Build a young core through the draft and turn the rebuild into a playoff series win in four seasons.',
+  description: 'Build a young core through the draft and turn the rebuild into a playoff series win in four seasons.',
   mandate: {
     kind: 'win-playoff-series',
     label: 'Win a Playoff Series',
@@ -311,22 +271,10 @@ const PHI_RULE = buildDraftRebuildRule({
     targetSeriesWins: 1,
   },
   expectations: [
-    {
-      label: 'Start the Process',
-      detail: 'Add young talent through the draft and start stacking young core pieces.',
-    },
-    {
-      label: 'See Growth',
-      detail: 'Build a multi-player young core and show tangible improvement.',
-    },
-    {
-      label: 'Playoff Push',
-      detail: 'Push into the playoff picture with the young core leading the way.',
-    },
-    {
-      label: 'Win a Playoff Series',
-      detail: 'Convert the rebuild into at least one playoff series victory.',
-    },
+    { label: 'Start the Process', detail: 'Add young talent through the draft and start stacking young core pieces.' },
+    { label: 'See Growth', detail: 'Build a multi-player young core and show tangible improvement.' },
+    { label: 'Playoff Push', detail: 'Push into the playoff picture with the young core leading the way.' },
+    { label: 'Win a Playoff Series', detail: 'Convert the rebuild into at least one playoff series victory.' },
   ],
   improvementWins: 28,
 });
@@ -335,8 +283,7 @@ const BKN_RULE: HotSeatScenarioRule = {
   id: 'bkn-2013',
   label: '2013 Brooklyn Nets — Post-Boston Trade',
   shortLabel: 'Veteran Gamble.',
-  description:
-    'The post-Boston trade roster is built to win now: turn the veteran bet into an NBA Finals trip in four seasons.',
+  description: 'The post-Boston trade roster is built to win now: turn the veteran bet into an NBA Finals trip in four seasons.',
   corePlayers: [],
   buildThroughDraft: false,
   rebuildingGraceSeasons: 0,
@@ -351,37 +298,20 @@ const BKN_RULE: HotSeatScenarioRule = {
   },
   expectationFor(seasonIndex) {
     if (seasonIndex <= 1) {
-      return {
-        label: 'Win Now',
-        detail: 'The veteran roster needs a playoff series win immediately.',
-      };
+      return { label: 'Win Now', detail: 'The veteran roster needs a playoff series win immediately.' };
     }
     if (seasonIndex === 2) {
-      return {
-        label: 'Deep Run',
-        detail: 'Reach the conference finals or win 50+ games.',
-      };
+      return { label: 'Deep Run', detail: 'Reach the conference finals or win 50+ games.' };
     }
     if (seasonIndex === 3) {
-      return {
-        label: 'Finals Push',
-        detail: 'Reach the NBA Finals before the window closes.',
-      };
+      return { label: 'Finals Push', detail: 'Reach the NBA Finals before the window closes.' };
     }
-    return {
-      label: 'Reach the NBA Finals',
-      detail: 'Finish the mandate: reach the NBA Finals.',
-    };
+    return { label: 'Reach the NBA Finals', detail: 'Finish the mandate: reach the NBA Finals.' };
   },
   requirementsFor(seasonIndex, _seasonsRemaining, totals) {
     if (seasonIndex <= 1) {
       return [
-        requirement(
-          'series-win',
-          'Win a playoff series',
-          totals.seriesWins >= 1,
-          `${String(totals.seriesWins)} playoff series win(s).`,
-        ),
+        requirement('series-win', 'Win a playoff series', totals.seriesWins >= 1, `${String(totals.seriesWins)} playoff series win(s).`),
         requirement(
           'playoff-form',
           'Playoff-caliber regular season',
@@ -431,8 +361,7 @@ const SAS_RULE: HotSeatScenarioRule = {
   id: 'sas-2023',
   label: '2023 San Antonio Spurs — Wembanyama Era',
   shortLabel: 'Keep Wembanyama. Win a Series.',
-  description:
-    'Keep Victor Wembanyama, build around him, and win a playoff series within four seasons.',
+  description: 'Keep Victor Wembanyama, build around him, and win a playoff series within four seasons.',
   corePlayers: [{ key: 'wembanyama', label: 'Victor Wembanyama', tokens: ['wembanyama'] }],
   buildThroughDraft: false,
   rebuildingGraceSeasons: 1,
@@ -447,27 +376,15 @@ const SAS_RULE: HotSeatScenarioRule = {
   },
   expectationFor(seasonIndex) {
     if (seasonIndex <= 1) {
-      return {
-        label: 'Develop the Core',
-        detail: 'Keep Wembanyama and start adding young talent around him.',
-      };
+      return { label: 'Develop the Core', detail: 'Keep Wembanyama and start adding young talent around him.' };
     }
     if (seasonIndex === 2) {
-      return {
-        label: 'Step Forward',
-        detail: 'Push toward the playoff picture with Wembanyama on the roster.',
-      };
+      return { label: 'Step Forward', detail: 'Push toward the playoff picture with Wembanyama on the roster.' };
     }
     if (seasonIndex === 3) {
-      return {
-        label: 'Playoff Basketball',
-        detail: 'Make the playoffs or win a series with Wembanyama leading the way.',
-      };
+      return { label: 'Playoff Basketball', detail: 'Make the playoffs or win a series with Wembanyama leading the way.' };
     }
-    return {
-      label: 'Win a Series',
-      detail: 'Win a playoff series with Wembanyama still on the roster.',
-    };
+    return { label: 'Win a Series', detail: 'Win a playoff series with Wembanyama still on the roster.' };
   },
   requirementsFor(seasonIndex, _seasonsRemaining, totals) {
     const results = [coreRequirement(SAS_RULE, totals)];
@@ -534,30 +451,17 @@ const NOTHING_RULE = buildDraftRebuildRule({
   mandate: {
     kind: 'win-playoff-series',
     label: 'Win a Playoff Series From Nothing',
-    description:
-      'Turn a 40-overall roster into a playoff series win within four years through the draft and the cap room.',
+    description: 'Turn a 40-overall roster into a playoff series win within four years through the draft and the cap room.',
     targetWins: null,
     targetPlayoffs: null,
     targetTitles: null,
     targetSeriesWins: 1,
   },
   expectations: [
-    {
-      label: 'Survive the Bums',
-      detail: 'Twelve minimums will lose a lot. Add young talent in the draft and spend the room.',
-    },
-    {
-      label: 'First Real Pieces',
-      detail: 'Stack drafted young core pieces and show real improvement over the 40-overall year.',
-    },
-    {
-      label: 'Playoff Push',
-      detail: 'Push into the playoff picture with the drafted core leading the way.',
-    },
-    {
-      label: 'Win a Playoff Series',
-      detail: 'Convert the rebuild into at least one playoff series victory.',
-    },
+    { label: 'Survive the Bums', detail: 'Twelve minimums will lose a lot. Add young talent in the draft and spend the room.' },
+    { label: 'First Real Pieces', detail: 'Stack drafted young core pieces and show real improvement over the 40-overall year.' },
+    { label: 'Playoff Push', detail: 'Push into the playoff picture with the drafted core leading the way.' },
+    { label: 'Win a Playoff Series', detail: 'Convert the rebuild into at least one playoff series victory.' },
   ],
   improvementWins: 26,
 });
@@ -599,11 +503,7 @@ export function scenarioCoreStatus(
  * keep early firing honest: only fire before the clock ends when there is no
  * meaningful mathematical path back into the mandate.
  */
-export function scenarioMandateReachable(
-  rule: HotSeatScenarioRule,
-  totals: UniverseRunTotals,
-  remainingSeasons: number,
-): boolean {
+export function scenarioMandateReachable(rule: HotSeatScenarioRule, totals: UniverseRunTotals, remainingSeasons: number): boolean {
   if (rule.mandateMet(totals)) return true;
   if (remainingSeasons <= 0) return false;
   if (rule.corePlayers.length > 0 && !totals.coreRetained) return false;

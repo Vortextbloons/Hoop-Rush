@@ -161,9 +161,7 @@
   :global(.hs-root .trade-verdict-action[data-tone='primary'][data-ready='true']) {
     box-shadow: 0 0 0 2px color-mix(in oklab, var(--hs-select, #ffda46) 25%, transparent);
   }
-  :global(
-    .hs-root .trade-verdict-action[data-tone='primary'][data-ready='true']:hover:not(:disabled)
-  ) {
+  :global(.hs-root .trade-verdict-action[data-tone='primary'][data-ready='true']:hover:not(:disabled)) {
     filter: brightness(1.06);
   }
   :global(.hs-root .trade-verdict-action[data-tone='primary']:focus-visible) {

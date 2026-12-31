@@ -80,10 +80,7 @@
       const target = event.target;
       if (
         target instanceof HTMLElement &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'SELECT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.isContentEditable)
+        (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
       ) {
         return;
       }
@@ -110,10 +107,7 @@
     <div class="offer-dialog-head">
       <div class="min-w-0">
         <p class="hs-kicker">{kicker}</p>
-        <Dialog.Title
-          ><span class="offer-dialog-title font-extrabold uppercase truncate">{title}</span
-          ></Dialog.Title
-        >
+        <Dialog.Title><span class="offer-dialog-title font-extrabold uppercase truncate">{title}</span></Dialog.Title>
         <Dialog.Description class="sr-only">{description}</Dialog.Description>
       </div>
       {#if showBadge}
@@ -122,11 +116,7 @@
     </div>
   {/snippet}
 
-  <div
-    class="offer-dialog-scope"
-    data-scenario={scenarioId ?? undefined}
-    style={themeVarsForScenario(scenarioId)}
-  >
+  <div class="offer-dialog-scope" data-scenario={scenarioId ?? undefined} style={themeVarsForScenario(scenarioId)}>
     {#if viewState === 'loading'}
       {@render loading?.()}
     {:else if viewState === 'error'}
@@ -142,11 +132,7 @@
 
       {#if items.length > 1}
         <div class="offer-deck-controls">
-          <IconButton
-            label="Previous offer"
-            disabled={currentIndex === 0 || cycleLocked}
-            onclick={() => step(-1)}
-          >
+          <IconButton label="Previous offer" disabled={currentIndex === 0 || cycleLocked} onclick={() => step(-1)}>
             <ChevronLeft size={18} aria-hidden="true" />
           </IconButton>
           <div class="offer-deck-dots" aria-label={dotsLabel}>
@@ -162,17 +148,10 @@
               ></Button>
             {/each}
           </div>
-          <span
-            class="offer-deck-counter flex-none hs-type-label font-bold tabular-nums whitespace-nowrap"
-            aria-live="polite"
-          >
+          <span class="offer-deck-counter flex-none hs-type-label font-bold tabular-nums whitespace-nowrap" aria-live="polite">
             Offer {currentIndex + 1} of {items.length}{#if counterNote}{counterNote}{/if}
           </span>
-          <IconButton
-            label="Next offer"
-            disabled={currentIndex >= items.length - 1 || cycleLocked}
-            onclick={() => step(1)}
-          >
+          <IconButton label="Next offer" disabled={currentIndex >= items.length - 1 || cycleLocked} onclick={() => step(1)}>
             <ChevronRight size={18} aria-hidden="true" />
           </IconButton>
         </div>
@@ -194,13 +173,7 @@
     overscroll-behavior: contain;
     border-color: color-mix(in oklab, var(--hs-rim, #007ac1) 38%, rgb(243 241 235 / 0.18));
     border-radius: 0.6rem;
-    background:
-      radial-gradient(
-        60% 40% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim, #007ac1) 16%, transparent),
-        transparent 70%
-      ),
-      #0b0f16;
+    background: radial-gradient(60% 40% at 0% 0%, color-mix(in oklab, var(--hs-rim, #007ac1) 16%, transparent), transparent 70%), #0b0f16;
     box-shadow:
       0 42px 110px -32px rgb(0 0 0 / 0.96),
       0 0 0 1px rgb(255 255 255 / 0.04);

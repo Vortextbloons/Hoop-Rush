@@ -12,17 +12,10 @@ interface LineageAuditPayload {
   ownershipFailures: string[];
   logoFailures: string[];
   logoVerificationFailures: string[];
-  unavailableCombinations: Array<{
-    franchiseId: string;
-    eraId: string;
-    reason: string;
-  }>;
+  unavailableCombinations: Array<{ franchiseId: string; eraId: string; reason: string }>;
 }
 const IMAGE_CONTENT_TYPES = /^image\/(png|gif|jpeg|jpg|svg\+xml|webp|avif)/i;
-export async function dataLineageAudit(args: {
-  input?: string | null;
-  verifyLogos?: boolean;
-}): Promise<CliReport> {
+export async function dataLineageAudit(args: { input?: string | null; verifyLogos?: boolean }): Promise<CliReport> {
   const inputPath = args.input ?? DEFAULT_MANIFEST;
   let raw: string;
   try {
@@ -31,10 +24,7 @@ export async function dataLineageAudit(args: {
     return makeReport(
       'data lineage-audit',
       { input: inputPath },
-      {
-        failures: [`manifest not found or unreadable: ${inputPath}`],
-        exitCode: EXIT_USAGE_OR_DATA_ERROR,
-      },
+      { failures: [`manifest not found or unreadable: ${inputPath}`], exitCode: EXIT_USAGE_OR_DATA_ERROR },
     );
   }
   const parsed = hoopRushManifestSchema.safeParse(JSON.parse(raw) as unknown);
@@ -42,10 +32,7 @@ export async function dataLineageAudit(args: {
     return makeReport(
       'data lineage-audit',
       { input: inputPath },
-      {
-        failures: [`manifest fails the schema: ${parsed.error.issues[0]?.message ?? 'unknown'}`],
-        exitCode: EXIT_USAGE_OR_DATA_ERROR,
-      },
+      { failures: [`manifest fails the schema: ${parsed.error.issues[0]?.message ?? 'unknown'}`], exitCode: EXIT_USAGE_OR_DATA_ERROR },
     );
   }
   const manifest: HoopRushManifest = parsed.data;
@@ -81,9 +68,7 @@ export async function dataLineageAudit(args: {
       }
     }
     if (!candidates[0]?.source) {
-      logoFailures.push(
-        `logos: ${segment.modernFranchiseId} ${segment.displayName} candidate 0 has no source host`,
-      );
+      logoFailures.push(`logos: ${segment.modernFranchiseId} ${segment.displayName} candidate 0 has no source host`);
     }
   }
   if (args.verifyLogos) {
@@ -97,10 +82,7 @@ export async function dataLineageAudit(args: {
         }, 15000);
         const response = await fetch(primary.url, {
           signal: controller.signal,
-          headers: {
-            'User-Agent': 'hoop-rush lineage-audit (build tooling)',
-            Accept: 'image/*',
-          },
+          headers: { 'User-Agent': 'hoop-rush lineage-audit (build tooling)', Accept: 'image/*' },
         });
         clearTimeout(timer);
         if (!response.ok) {
@@ -136,16 +118,10 @@ export async function dataLineageAudit(args: {
     bySlot.set(segment.modernFranchiseId, list);
   }
   for (const [franchiseId, segments] of bySlot) {
-    const sorted = [...segments].sort((a, b) =>
-      a.validFromSeasonKey.localeCompare(b.validFromSeasonKey),
-    );
+    const sorted = [...segments].sort((a, b) => a.validFromSeasonKey.localeCompare(b.validFromSeasonKey));
     for (const [i, current] of sorted.entries()) {
       const next = sorted[i + 1];
-      if (
-        next &&
-        current.validThroughSeasonKey !== undefined &&
-        next.validFromSeasonKey <= current.validThroughSeasonKey
-      ) {
+      if (next && current.validThroughSeasonKey !== undefined && next.validFromSeasonKey <= current.validThroughSeasonKey) {
         const overlap = `${franchiseId}: ${current.displayName} (${current.validFromSeasonKey}-${current.validThroughSeasonKey}) overlaps ${next.displayName} (${next.validFromSeasonKey}...)`;
         overlaps.push(overlap);
         failures.push(`lineage: ${overlap}`);
@@ -204,11 +180,7 @@ export async function dataLineageAudit(args: {
   }
   const unavailableCombinations = manifest.availability
     .filter((entry) => entry.status === 'unavailable')
-    .map((entry) => ({
-      franchiseId: entry.franchiseId,
-      eraId: entry.eraId,
-      reason: entry.reason,
-    }));
+    .map((entry) => ({ franchiseId: entry.franchiseId, eraId: entry.eraId, reason: entry.reason }));
   details.push(
     `slots=${String(manifest.modernFranchiseSlots.length)} segments=${String(manifest.franchiseLineage.length)} pools=${String(manifest.pools.length)}`,
   );

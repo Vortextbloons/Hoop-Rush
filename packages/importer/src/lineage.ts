@@ -32,16 +32,10 @@ export function firstSupportedSeason(franchiseId: string): string | null {
   return first?.validFromSeasonKey ?? null;
 }
 
-export function resolveHistoricalIdentity(
-  franchiseId: string,
-  season: string,
-): LineageSegment | null {
+export function resolveHistoricalIdentity(franchiseId: string, season: string): LineageSegment | null {
   const segments = LINEAGE_SEGMENTS.filter((s) => s.modernFranchiseId === franchiseId);
   for (const segment of segments) {
-    if (
-      season >= segment.validFromSeasonKey &&
-      (segment.validThroughSeasonKey === undefined || season <= segment.validThroughSeasonKey)
-    ) {
+    if (season >= segment.validFromSeasonKey && (segment.validThroughSeasonKey === undefined || season <= segment.validThroughSeasonKey)) {
       return segment;
     }
   }

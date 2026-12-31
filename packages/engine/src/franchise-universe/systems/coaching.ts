@@ -1,20 +1,29 @@
-import { type FranchisePrepId, type FranchiseSchemeId, type FranchiseStaffMember, type FranchiseTimeline, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
+import {
+  type FranchisePrepId,
+  type FranchiseSchemeId,
+  type FranchiseStaffMember,
+  type FranchiseTimeline,
+  type UniversePlayer,
+  type UniverseState,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import type { FullCourtCoachContext, FullCourtCoachDecision } from '../../league-game/game.ts';
 import type { EffectsHook } from '../../game/effects.ts';
 import type { UniverseRuntimeGameExperiment, UniverseRuntimeTeamPlan } from '../runtime-hooks.ts';
 import { createRng as createEngineRng } from '../../sim/rng.ts';
 import { franchiseSeed, clamp, compareIds, projectMinutes, round1 } from './util.ts';
 import { round2 } from '../../domain/math.ts';
-import { SCHEME_DEFINITIONS, buildSchemeHierarchy, schemeEffectsProfile, type SchemeFitState, type SchemeEffectsProfile } from './schemes.ts';
+import {
+  SCHEME_DEFINITIONS,
+  buildSchemeHierarchy,
+  schemeEffectsProfile,
+  type SchemeFitState,
+  type SchemeEffectsProfile,
+} from './schemes.ts';
 import type { FranchiseEventSink } from './events.ts';
 export interface CoachingIdentity {
   readonly label: string;
-  readonly archetype:
-    | 'contender-tactician'
-    | 'mad-scientist'
-    | 'steady-hand'
-    | 'development-whisperer'
-    | 'ego-stylist';
+  readonly archetype: 'contender-tactician' | 'mad-scientist' | 'steady-hand' | 'development-whisperer' | 'ego-stylist';
   readonly personality: string;
   readonly prepSkill: number;
   readonly leverIq: number;
@@ -75,9 +84,7 @@ export function prepDescription(prepId: FranchisePrepId): string {
   }
 }
 
-export function opponentTendencyProfile(
-  roster: readonly UniversePlayer[],
-): OpponentTendencyProfile {
+export function opponentTendencyProfile(roster: readonly UniversePlayer[]): OpponentTendencyProfile {
   if (roster.length === 0) {
     return { alpha: 0.3, shooting: 0.3, paint: 0.3, weakLink: 0.3, primaryThreat: 'weak-link' };
   }
@@ -92,16 +99,11 @@ export function opponentTendencyProfile(
   const weights = rotation.map((player) => Math.max(1, projectMinutes(player)));
   const total = weights.reduce((sum, value) => sum + value, 0);
   const weighted = (fn: (player: UniversePlayer) => number): number =>
-    rotation.reduce((sum, player, index) => sum + fn(player) * (weights[index] ?? 0), 0) /
-    Math.max(1, total);
+    rotation.reduce((sum, player, index) => sum + fn(player) * (weights[index] ?? 0), 0) / Math.max(1, total);
   const topUsage = Math.max(...rotation.map((player) => player.tendencies.usageRate), 0);
   const alpha = clamp(
     (topUsage / 40) * 0.65 +
-      weighted(
-        (player) =>
-          (player.tendencies.isolationRate / 30) * 0.35 +
-          (player.tendencies.pickAndRollBallHandlerRate / 45) * 0.2,
-      ) *
+      weighted((player) => (player.tendencies.isolationRate / 30) * 0.35 + (player.tendencies.pickAndRollBallHandlerRate / 45) * 0.2) *
         0.45,
     0,
     1,
@@ -127,9 +129,7 @@ export function opponentTendencyProfile(
     0,
     1,
   );
-  const perimeterDefense = rotation
-    .map((player) => player.detailedRatings.perimeterDefense)
-    .sort((left, right) => left - right);
+  const perimeterDefense = rotation.map((player) => player.detailedRatings.perimeterDefense).sort((left, right) => left - right);
   const weakest = perimeterDefense.slice(0, 2);
   const weakAverage = weakest.reduce((sum, value) => sum + value, 0) / Math.max(1, weakest.length);
   const weakLink = clamp((78 - weakAverage) / 35 + (topUsage > 28 ? 0.08 : 0), 0, 1);
@@ -140,13 +140,7 @@ export function opponentTendencyProfile(
     ['weak-link', weakLink],
   ];
   const primaryThreat = components.sort((left, right) => right[1] - left[1])[0]?.[0] ?? 'weak-link';
-  return {
-    alpha: round2(alpha),
-    shooting: round2(shooting),
-    paint: round2(paint),
-    weakLink: round2(weakLink),
-    primaryThreat,
-  };
+  return { alpha: round2(alpha), shooting: round2(shooting), paint: round2(paint), weakLink: round2(weakLink), primaryThreat };
 }
 
 /** Signed matchup edge (-1..+1): positive means the prep counters this opponent. */
@@ -154,49 +148,25 @@ export function prepEdgeFor(prepId: FranchisePrepId, profile: OpponentTendencyPr
   let edge: number;
   switch (prepId) {
     case 'blitz-the-alpha':
-      edge =
-        0.55 * profile.alpha -
-        0.5 * profile.shooting -
-        0.15 * profile.paint +
-        0.05 * profile.weakLink;
+      edge = 0.55 * profile.alpha - 0.5 * profile.shooting - 0.15 * profile.paint + 0.05 * profile.weakLink;
       break;
     case 'stay-home-on-shooters':
-      edge =
-        0.65 * profile.shooting -
-        0.45 * profile.paint -
-        0.1 * profile.alpha +
-        0.05 * profile.weakLink;
+      edge = 0.65 * profile.shooting - 0.45 * profile.paint - 0.1 * profile.alpha + 0.05 * profile.weakLink;
       break;
     case 'pack-the-paint':
-      edge =
-        0.6 * profile.paint -
-        0.55 * profile.shooting -
-        0.1 * profile.alpha +
-        0.05 * profile.weakLink;
+      edge = 0.6 * profile.paint - 0.55 * profile.shooting - 0.1 * profile.alpha + 0.05 * profile.weakLink;
       break;
     case 'attack-weak-link':
-      edge =
-        0.7 * profile.weakLink -
-        0.2 * profile.alpha -
-        0.15 * profile.shooting -
-        0.1 * profile.paint;
+      edge = 0.7 * profile.weakLink - 0.2 * profile.alpha - 0.15 * profile.shooting - 0.1 * profile.paint;
       break;
   }
   return clamp(edge, -1, 1);
 }
 
-export function bestPrepFor(profile: OpponentTendencyProfile): {
-  prepId: FranchisePrepId;
-  edge: number;
-} {
+export function bestPrepFor(profile: OpponentTendencyProfile): { prepId: FranchisePrepId; edge: number } {
   let best: FranchisePrepId = 'blitz-the-alpha';
   let bestEdge = -2;
-  for (const prepId of [
-    'blitz-the-alpha',
-    'stay-home-on-shooters',
-    'pack-the-paint',
-    'attack-weak-link',
-  ] as const) {
+  for (const prepId of ['blitz-the-alpha', 'stay-home-on-shooters', 'pack-the-paint', 'attack-weak-link'] as const) {
     const edge = prepEdgeFor(prepId, profile);
     if (edge > bestEdge) {
       bestEdge = edge;
@@ -206,24 +176,14 @@ export function bestPrepFor(profile: OpponentTendencyProfile): {
   return { prepId: best, edge: bestEdge };
 }
 
-export function choosePrepFor(
-  identity: CoachingIdentity,
-  profile: OpponentTendencyProfile,
-  rngSeed: Seed,
-): PrepSelection {
+export function choosePrepFor(identity: CoachingIdentity, profile: OpponentTendencyProfile, rngSeed: Seed): PrepSelection {
   const best = bestPrepFor(profile);
   const rng = createEngineRng(rngSeed);
-  const allPreps = [
-    'blitz-the-alpha',
-    'stay-home-on-shooters',
-    'pack-the-paint',
-    'attack-weak-link',
-  ] as const;
+  const allPreps = ['blitz-the-alpha', 'stay-home-on-shooters', 'pack-the-paint', 'attack-weak-link'] as const;
   // Keep the counter-hit spread playable: smart staff land ~56-60%, weaker
   // staff ~44-50%, tanker experiments floor near 42-45% rather than 25%.
   const baseChance = clamp(0.5 + (identity.prepSkill - 55) * 0.003, 0.44, 0.6);
-  const bestChance =
-    identity.experimentation >= 0.6 ? clamp(baseChance - 0.03, 0.42, 0.56) : baseChance;
+  const bestChance = identity.experimentation >= 0.6 ? clamp(baseChance - 0.03, 0.42, 0.56) : baseChance;
   if (rng.chance(bestChance)) {
     return toPrepSelection(best.prepId, profile, best.prepId);
   }
@@ -236,17 +196,8 @@ export function choosePrepFor(
   return toPrepSelection(chosen, profile, best.prepId);
 }
 
-function toPrepSelection(
-  prepId: FranchisePrepId,
-  profile: OpponentTendencyProfile,
-  bestPrepId: FranchisePrepId,
-): PrepSelection {
-  return {
-    prepId,
-    edge: round1(prepEdgeFor(prepId, profile) * 100) / 100,
-    bestPrepId,
-    counterHit: prepId === bestPrepId,
-  };
+function toPrepSelection(prepId: FranchisePrepId, profile: OpponentTendencyProfile, bestPrepId: FranchisePrepId): PrepSelection {
+  return { prepId, edge: round1(prepEdgeFor(prepId, profile) * 100) / 100, bestPrepId, counterHit: prepId === bestPrepId };
 }
 
 export function chooseCoachingIdentity(input: {
@@ -340,9 +291,7 @@ export function chooseCoachingIdentity(input: {
             ? 'contender-tactician'
             : base.archetype;
   const experimentation =
-    staffArchetype === 'mad-scientist'
-      ? 0.8
-      : clamp(base.experimentation + (staff.attributes.adaptability - 50) / 240, 0.02, 0.9);
+    staffArchetype === 'mad-scientist' ? 0.8 : clamp(base.experimentation + (staff.attributes.adaptability - 50) / 240, 0.02, 0.9);
   return {
     label: `${staff.displayName} — ${staff.personality}`.slice(0, 80),
     archetype: staffArchetype,
@@ -358,11 +307,7 @@ export function chooseCoachingIdentity(input: {
 }
 export interface CoachingGameInput {
   readonly state: UniverseState;
-  readonly descriptor: {
-    readonly gameId: string;
-    readonly slot: number;
-    readonly phase: 'regular' | 'playoff';
-  };
+  readonly descriptor: { readonly gameId: string; readonly slot: number; readonly phase: 'regular' | 'playoff' };
   readonly seed: Seed;
   readonly gameNumber: number;
   readonly homeTeamId: string;
@@ -450,12 +395,7 @@ function smallBallScore(player: UniversePlayer): number {
 
 export function pickClosingFive(roster: readonly UniversePlayer[], style: ClosingStyle): string[] {
   if (roster.length < 5) return roster.map((player) => player.playerId);
-  const scoreOf =
-    style === 'offense-first'
-      ? offensiveScore
-      : style === 'defense-first'
-        ? defensiveScore
-        : smallBallScore;
+  const scoreOf = style === 'offense-first' ? offensiveScore : style === 'defense-first' ? defensiveScore : smallBallScore;
   const sorted = [...roster].sort(
     (left, right) =>
       scoreOf(right) - scoreOf(left) ||
@@ -472,12 +412,7 @@ export function pickClosingFive(roster: readonly UniversePlayer[], style: Closin
     if (
       big &&
       bigs >= 1 &&
-      sorted.some(
-        (other) =>
-          !picked.includes(other) &&
-          !other.positions.playable.includes('C') &&
-          !other.positions.playable.includes('PF'),
-      )
+      sorted.some((other) => !picked.includes(other) && !other.positions.playable.includes('C') && !other.positions.playable.includes('PF'))
     ) {
       continue;
     }
@@ -491,9 +426,7 @@ export function pickClosingFive(roster: readonly UniversePlayer[], style: Closin
   return picked.map((player) => player.playerId);
 }
 
-export function createCoachingGameExperiment(
-  input: CoachingGameInput,
-): UniverseRuntimeGameExperiment {
+export function createCoachingGameExperiment(input: CoachingGameInput): UniverseRuntimeGameExperiment {
   const homeRoster = input.state.players
     .filter((player) => player.teamId === input.homeTeamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
@@ -502,13 +435,7 @@ export function createCoachingGameExperiment(
     .sort((left, right) => compareIds(left.playerId, right.playerId));
   const homeProfile = opponentTendencyProfile(homeRoster);
   const awayProfile = opponentTendencyProfile(awayRoster);
-  const prepRngSeed = franchiseSeed(
-    input.seed,
-    'coaching-prep',
-    input.homeTeamId,
-    input.awayTeamId,
-    input.gameNumber,
-  );
+  const prepRngSeed = franchiseSeed(input.seed, 'coaching-prep', input.homeTeamId, input.awayTeamId, input.gameNumber);
   const homeBest = bestPrepFor(awayProfile).prepId;
   const awayBest = bestPrepFor(homeProfile).prepId;
   const homePrep =
@@ -519,12 +446,8 @@ export function createCoachingGameExperiment(
     input.awayPrepId === undefined
       ? choosePrepFor(input.awayCoaching.identity, homeProfile, prepRngSeed)
       : toPrepSelection(input.awayPrepId, homeProfile, awayBest);
-  const homeTeamName =
-    input.state.teams.find((team) => team.teamId === input.homeTeamId)?.displayName ??
-    input.homeTeamId;
-  const awayTeamName =
-    input.state.teams.find((team) => team.teamId === input.awayTeamId)?.displayName ??
-    input.awayTeamId;
+  const homeTeamName = input.state.teams.find((team) => team.teamId === input.homeTeamId)?.displayName ?? input.homeTeamId;
+  const awayTeamName = input.state.teams.find((team) => team.teamId === input.awayTeamId)?.displayName ?? input.awayTeamId;
   input.stats.prepPicks += 2;
   if (homePrep.counterHit) input.stats.prepHits += 1;
   if (awayPrep.counterHit) input.stats.prepHits += 1;
@@ -554,13 +477,11 @@ export function createCoachingGameExperiment(
   });
 
   const sideOf = (side: 0 | 1): 'home' | 'away' => (side === 0 ? 'home' : 'away');
-  const coachingOf = (side: 0 | 1): TeamCoachingState =>
-    side === 0 ? input.homeCoaching : input.awayCoaching;
+  const coachingOf = (side: 0 | 1): TeamCoachingState => (side === 0 ? input.homeCoaching : input.awayCoaching);
   const teamIdOf = (side: 0 | 1): string => (side === 0 ? input.homeTeamId : input.awayTeamId);
   const teamNameOf = (side: 0 | 1): string => (side === 0 ? homeTeamName : awayTeamName);
   const rosterOf = (side: 0 | 1): UniversePlayer[] => (side === 0 ? homeRoster : awayRoster);
-  const profileOf = (side: 0 | 1): OpponentTendencyProfile =>
-    side === 0 ? homeProfile : awayProfile;
+  const profileOf = (side: 0 | 1): OpponentTendencyProfile => (side === 0 ? homeProfile : awayProfile);
 
   const fitByTeam: Record<string, Record<string, number>> = {
     [input.homeTeamId]: input.homeCoaching.fit.fitByPlayer as Record<string, number>,
@@ -576,9 +497,7 @@ export function createCoachingGameExperiment(
             roster.reduce(
               (sum, player) =>
                 sum +
-                (fitByTeam[coaching.teamId]?.[player.playerId] ??
-                  coaching.fit.fitByPlayer[player.playerId] ??
-                  55) *
+                (fitByTeam[coaching.teamId]?.[player.playerId] ?? coaching.fit.fitByPlayer[player.playerId] ?? 55) *
                   Math.max(1, projectMinutes(player)),
               0,
             ) /
@@ -594,10 +513,7 @@ export function createCoachingGameExperiment(
   };
   const homeScheme = schemeProfileOf(0);
   const awayScheme = schemeProfileOf(1);
-  const prepBySide: Record<'home' | 'away', PrepSelection> = {
-    home: homePrep,
-    away: awayPrep,
-  };
+  const prepBySide: Record<'home' | 'away', PrepSelection> = { home: homePrep, away: awayPrep };
   const playerKeyToId = new Map<string, string>();
   for (const player of [...homeRoster, ...awayRoster]) {
     playerKeyToId.set(player.playerVersionId, player.playerId);
@@ -606,9 +522,7 @@ export function createCoachingGameExperiment(
   const playerIdOfKey = (key: string): string | null => playerKeyToId.get(key) ?? null;
   const fitOf = (side: 0 | 1, playerId: string | null): number => {
     if (playerId === null) return 55;
-    return (
-      fitByTeam[teamIdOf(side)]?.[playerId] ?? coachingOf(side).fit.fitByPlayer[playerId] ?? 55
-    );
+    return fitByTeam[teamIdOf(side)]?.[playerId] ?? coachingOf(side).fit.fitByPlayer[playerId] ?? 55;
   };
 
   let currentGlobalSeconds = 0;
@@ -616,27 +530,15 @@ export function createCoachingGameExperiment(
   const challengeBoostUntil: Record<'home' | 'away', number> = { home: -1, away: -1 };
   const timeoutsRemaining: Record<'home' | 'away', number> = { home: 3, away: 3 };
   const challengeUsed: Record<'home' | 'away', boolean> = { home: false, away: false };
-  const currentClosingStyle: Record<'home' | 'away', ClosingStyle | null> = {
-    home: null,
-    away: null,
-  };
-  const lastClosingSwitchSeconds: Record<'home' | 'away', number> = {
-    home: -999,
-    away: -999,
-  };
+  const currentClosingStyle: Record<'home' | 'away', ClosingStyle | null> = { home: null, away: null };
+  const lastClosingSwitchSeconds: Record<'home' | 'away', number> = { home: -999, away: -999 };
   const lastTimeoutCallIndex: Record<'home' | 'away', number> = { home: -99, away: -99 };
   let coachCallIndex = 0;
   let lastHomePoints = 0;
   let lastAwayPoints = 0;
   const recentScoring: Array<{ home: number; away: number }> = [];
   const challengeRng = createEngineRng(
-    franchiseSeed(
-      input.seed,
-      'coaching-challenge',
-      input.homeTeamId,
-      input.awayTeamId,
-      input.gameNumber,
-    ),
+    franchiseSeed(input.seed, 'coaching-challenge', input.homeTeamId, input.awayTeamId, input.gameNumber),
   );
 
   const millionths = (probabilityDelta: number): number => Math.round(probabilityDelta * 1_000_000);
@@ -694,20 +596,11 @@ export function createCoachingGameExperiment(
 
   const pickStyleForLive = (side: 0 | 1, context: FullCourtCoachContext): ClosingStyle => {
     const identity = coachingOf(side).identity;
-    const margin =
-      side === 0
-        ? context.homePoints - context.awayPoints
-        : context.awayPoints - context.homePoints;
+    const margin = side === 0 ? context.homePoints - context.awayPoints : context.awayPoints - context.homePoints;
     const opponentProfile = profileOf((1 - side) as 0 | 1);
     if (identity.experimentation >= 0.65) {
       const pickRng = createEngineRng(
-        franchiseSeed(
-          input.seed,
-          'closing-style',
-          teamIdOf(side),
-          input.gameNumber,
-          Math.floor(context.globalSeconds / 60),
-        ),
+        franchiseSeed(input.seed, 'closing-style', teamIdOf(side), input.gameNumber, Math.floor(context.globalSeconds / 60)),
       );
       const styles: ClosingStyle[] = ['offense-first', 'defense-first', 'small-ball'];
       return styles[pickRng.nextInt(0, styles.length - 1)] ?? 'small-ball';
@@ -724,9 +617,7 @@ export function createCoachingGameExperiment(
 
   const rosterForContext = (context: FullCourtCoachContext, side: 0 | 1): UniversePlayer[] => {
     const entries = side === 0 ? context.homeRoster : context.awayRoster;
-    const statePlayers = new Map<string, UniversePlayer>(
-      input.state.players.map((player) => [player.playerId, player]),
-    );
+    const statePlayers = new Map<string, UniversePlayer>(input.state.players.map((player) => [player.playerId, player]));
     const result: UniversePlayer[] = [];
     const fouls = side === 0 ? context.homeFouls : context.awayFouls;
     for (const entry of entries) {
@@ -738,9 +629,7 @@ export function createCoachingGameExperiment(
     return result;
   };
 
-  const teamPlan = (
-    request: Parameters<NonNullable<UniverseRuntimeGameExperiment['teamPlan']>>[0],
-  ): UniverseRuntimeTeamPlan => {
+  const teamPlan = (request: Parameters<NonNullable<UniverseRuntimeGameExperiment['teamPlan']>>[0]): UniverseRuntimeTeamPlan => {
     const side: 0 | 1 = request.side === 'home' ? 0 : 1;
     const coaching = coachingOf(side);
     const definition = SCHEME_DEFINITIONS[coaching.schemeId];
@@ -808,17 +697,13 @@ export function createCoachingGameExperiment(
       const sideKey = sideOf(timeoutSide);
       const identity = coachingOf(timeoutSide).identity;
       // Contenders save a late timeout when possible; mad scientists burn them.
-      const saveForLate =
-        identity.closingTightness >= 75 && context.period < 3 && timeoutsRemaining[sideKey] <= 1;
+      const saveForLate = identity.closingTightness >= 75 && context.period < 3 && timeoutsRemaining[sideKey] <= 1;
       if (!saveForLate) {
         timeoutsRemaining[sideKey] -= 1;
         lastTimeoutCallIndex[sideKey] = coachCallIndex;
         composureUntilSeconds[sideKey] = context.globalSeconds + 180;
         input.stats.timeoutsCalled += 1;
-        input.stats.timeoutsByTeam.set(
-          teamIdOf(timeoutSide),
-          (input.stats.timeoutsByTeam.get(teamIdOf(timeoutSide)) ?? 0) + 1,
-        );
+        input.stats.timeoutsByTeam.set(teamIdOf(timeoutSide), (input.stats.timeoutsByTeam.get(teamIdOf(timeoutSide)) ?? 0) + 1);
         if (timeoutSide === 0) decision.homeTimeout = true;
         else decision.awayTimeout = true;
         const conceded = timeoutSide === 0 ? awayWindowPoints : homeWindowPoints;
@@ -844,10 +729,7 @@ export function createCoachingGameExperiment(
         const sideKey = sideOf(side);
         const style = pickStyleForLive(side, context);
         if (currentClosingStyle[sideKey] === style) continue;
-        if (
-          currentClosingStyle[sideKey] !== null &&
-          context.globalSeconds - lastClosingSwitchSeconds[sideKey] < 120
-        ) {
+        if (currentClosingStyle[sideKey] !== null && context.globalSeconds - lastClosingSwitchSeconds[sideKey] < 120) {
           continue;
         }
         const available = rosterForContext(context, side);
@@ -860,8 +742,7 @@ export function createCoachingGameExperiment(
         if (side === 0) decision.homeClosingFive = closing;
         else decision.awayClosingFive = closing;
         const rosterNames = new Map<string, string>();
-        for (const candidate of available)
-          rosterNames.set(candidate.playerId, candidate.displayName);
+        for (const candidate of available) rosterNames.set(candidate.playerId, candidate.displayName);
         input.emit({
           kind: 'coaching-closing-lineup',
           teamId: teamIdOf(side),
@@ -890,16 +771,10 @@ export function createCoachingGameExperiment(
       );
       const target =
         keyPlayers.find((player) => (fouls[player.playerId] ?? 0) >= 5) ??
-        (Math.abs(margin) <= 6
-          ? keyPlayers.find((player) => (fouls[player.playerId] ?? 0) >= 4)
-          : undefined);
+        (Math.abs(margin) <= 6 ? keyPlayers.find((player) => (fouls[player.playerId] ?? 0) >= 4) : undefined);
       if (target === undefined) continue;
       const identity = coachingOf(side).identity;
-      const successChance = clamp(
-        0.3 + identity.leverIq / 170 + (identity.ego >= 70 ? -0.05 : 0.04),
-        0.2,
-        0.88,
-      );
+      const successChance = clamp(0.3 + identity.leverIq / 170 + (identity.ego >= 70 ? -0.05 : 0.04), 0.2, 0.88);
       const upheld = challengeRng.chance(successChance);
       challengeUsed[sideKey] = true;
       timeoutsRemaining[sideKey] -= 1;
@@ -925,10 +800,6 @@ export function createCoachingGameExperiment(
     return Object.keys(decision).length === 0 ? undefined : decision;
   };
 
-  const labGame: UniverseRuntimeGameExperiment = {
-    effects,
-    teamPlan,
-    coach,
-  };
+  const labGame: UniverseRuntimeGameExperiment = { effects, teamPlan, coach };
   return labGame;
 }

@@ -8,11 +8,7 @@
     tertiary = null,
     class: className = '',
     ...rest
-  }: {
-    primary?: Snippet | null;
-    secondary?: Snippet | null;
-    tertiary?: Snippet | null;
-  } & HTMLAttributes<HTMLDivElement> = $props();
+  }: { primary?: Snippet | null; secondary?: Snippet | null; tertiary?: Snippet | null } & HTMLAttributes<HTMLDivElement> = $props();
 </script>
 
 <div {...rest} class={['ui-actions', className]}>

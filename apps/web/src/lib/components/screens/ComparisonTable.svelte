@@ -8,11 +8,7 @@
     rightLabel = 'Opponent',
     class: className = '',
     ...rest
-  }: {
-    rows: readonly ComparisonRow[];
-    leftLabel?: string;
-    rightLabel?: string;
-  } & HTMLTableAttributes = $props();
+  }: { rows: readonly ComparisonRow[]; leftLabel?: string; rightLabel?: string } & HTMLTableAttributes = $props();
 </script>
 
 <table {...rest} class={['ui-comparison', className]}>

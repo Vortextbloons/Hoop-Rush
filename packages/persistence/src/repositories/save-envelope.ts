@@ -8,11 +8,7 @@ export type AdvanceDecision<Result> =
   | { readonly kind: 'new' }
   | { readonly kind: 'replayed'; readonly result: Result }
   | { readonly kind: 'conflict' }
-  | {
-      readonly kind: 'stale';
-      readonly expectedHead: AdvanceHead;
-      readonly currentHead: AdvanceHead;
-    };
+  | { readonly kind: 'stale'; readonly expectedHead: AdvanceHead; readonly currentHead: AdvanceHead };
 
 export class SaveLoadError extends Error {
   readonly kind: 'corrupt' | 'unsupported';
@@ -66,19 +62,14 @@ export function classifyAdvance<Stored, Incoming, Result>(input: {
     const matches =
       input.matches?.(input.stored, input.incoming) ??
       canonicalEquals(input.payloadOf(input.stored), input.incomingPayloadOf(input.incoming));
-    return matches
-      ? { kind: 'replayed', result: input.resultOf(input.stored) }
-      : { kind: 'conflict' };
+    return matches ? { kind: 'replayed', result: input.resultOf(input.stored) } : { kind: 'conflict' };
   }
   return canonicalEquals(input.expectedHead, input.currentHead)
     ? { kind: 'new' }
     : { kind: 'stale', expectedHead: input.expectedHead, currentHead: input.currentHead };
 }
 
-export function settledAdvanceResult<Result>(
-  decision: AdvanceDecision<Result>,
-  onConflict: () => Error,
-): Result | null {
+export function settledAdvanceResult<Result>(decision: AdvanceDecision<Result>, onConflict: () => Error): Result | null {
   if (decision.kind === 'replayed') return decision.result;
   if (decision.kind === 'conflict') throw onConflict();
   return null;
@@ -127,10 +118,7 @@ export function assertOutcomeIdentity(input: {
   messages: Pick<ReceiptMessages, 'envelope' | 'stateRun'>;
   fail: (message: string) => Error;
 }): void {
-  if (
-    input.commandId !== null &&
-    (input.commandId !== input.result.commandId || input.commandRunId !== input.result.runId)
-  ) {
+  if (input.commandId !== null && (input.commandId !== input.result.commandId || input.commandRunId !== input.result.runId)) {
     throw input.fail(input.messages.envelope);
   }
   if (input.stateRunId !== input.result.runId) {

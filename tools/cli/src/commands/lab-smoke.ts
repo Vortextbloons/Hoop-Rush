@@ -44,9 +44,7 @@ function parseCliReport(text: string): ParsedCliReport | null {
 }
 
 function stringList(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === 'string')
-    : [];
+  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
 }
 
 function defaultJobs(): number {
@@ -97,8 +95,7 @@ async function runOne(entry: LabCatalogEntry, timeoutMs: number): Promise<LabSmo
     stdout = typeof failure.stdout === 'string' ? failure.stdout : '';
     stderr = typeof failure.stderr === 'string' ? failure.stderr : '';
     exitCode = typeof failure.code === 'number' ? failure.code : 1;
-    timedOut =
-      failure.killed === true || failure.signal === 'SIGTERM' || failure.signal === 'SIGKILL';
+    timedOut = failure.killed === true || failure.signal === 'SIGTERM' || failure.signal === 'SIGKILL';
     if (timedOut) failureMessage = `timed out after ${String(timeoutMs)}ms`;
     else if (typeof failure.message === 'string' && failure.message.length > 0) {
       failureMessage = failure.message.split('\n')[0] ?? failure.message;
@@ -134,15 +131,11 @@ async function runOne(entry: LabCatalogEntry, timeoutMs: number): Promise<LabSmo
   };
 }
 
-export async function labSmoke(
-  args: { only?: string; jobs?: string; 'timeout-ms'?: string } = {},
-): Promise<CliReport> {
+export async function labSmoke(args: { only?: string; jobs?: string; 'timeout-ms'?: string } = {}): Promise<CliReport> {
   const onlyTokens = parseOnly(args.only);
   const { selected, unknown } = labSmokeEntries(onlyTokens);
   if (unknown.length > 0) {
-    throw new UsageError(
-      `unknown lab(s) for --only: ${unknown.join(', ')} (try "bun run hoop-rush lab")`,
-    );
+    throw new UsageError(`unknown lab(s) for --only: ${unknown.join(', ')} (try "bun run hoop-rush lab")`);
   }
   if (selected.length === 0) throw new UsageError('lab smoke selected no labs');
   const jobs = parseCount(args.jobs, '--jobs', defaultJobs());
@@ -151,9 +144,7 @@ export async function labSmoke(
   }
   const timeoutMs = parseCount(args['timeout-ms'], '--timeout-ms', DEFAULT_TIMEOUT_MS);
   if (timeoutMs < 1 || timeoutMs > MAX_TIMEOUT_MS) {
-    throw new UsageError(
-      `--timeout-ms must be between 1 and ${String(MAX_TIMEOUT_MS)} (got ${String(timeoutMs)})`,
-    );
+    throw new UsageError(`--timeout-ms must be between 1 and ${String(MAX_TIMEOUT_MS)} (got ${String(timeoutMs)})`);
   }
   const started = performance.now();
   const results = new Array<LabSmokeResult>(selected.length);
@@ -171,27 +162,18 @@ export async function labSmoke(
   await Promise.all(Array.from({ length: Math.min(jobs, selected.length) }, () => lane()));
   const wallMs = Math.round((performance.now() - started) * 10) / 10;
   const labMs = results.reduce((sum, result) => sum + result.durationMs, 0);
-  const failures = results
-    .filter((result) => !result.ok)
-    .map((result) => `${result.command}: ${result.failures[0] ?? 'failed'}`);
+  const failures = results.filter((result) => !result.ok).map((result) => `${result.command}: ${result.failures[0] ?? 'failed'}`);
   const details: string[] = [
     `Lab Smoke — ${String(selected.length)} lab(s) · jobs ${String(jobs)} · wall ${fmtDuration(wallMs)} · summed ${fmtDuration(labMs)}`,
   ];
   for (const result of results) {
     const status = result.ok ? 'PASS' : 'FAIL';
-    details.push(
-      `  ${status} ${result.command.padEnd(26)} ${fmtDuration(result.durationMs).padStart(8)}  ${result.summary}`,
-    );
+    details.push(`  ${status} ${result.command.padEnd(26)} ${fmtDuration(result.durationMs).padStart(8)}  ${result.summary}`);
     if (!result.ok) {
       for (const failure of result.failures) details.push(`       FAIL ${failure}`);
     }
   }
-  details.push(
-    '',
-    failures.length === 0
-      ? 'All selected labs passed.'
-      : `${String(failures.length)} lab(s) failed.`,
-  );
+  details.push('', failures.length === 0 ? 'All selected labs passed.' : `${String(failures.length)} lab(s) failed.`);
   const payload = {
     schemaVersion: 1,
     command: 'lab smoke',
@@ -202,13 +184,5 @@ export async function labSmoke(
     summedLabMs: Math.round(labMs * 10) / 10,
     results,
   };
-  return makeReport(
-    'lab smoke',
-    {
-      ...(onlyTokens === null ? {} : { only: onlyTokens }),
-      jobs,
-      timeoutMs,
-    },
-    { details, failures, payload },
-  );
+  return makeReport('lab smoke', { ...(onlyTokens === null ? {} : { only: onlyTokens }), jobs, timeoutMs }, { details, failures, payload });
 }

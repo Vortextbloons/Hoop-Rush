@@ -40,22 +40,13 @@ const kernels: KernelSpec[] = [
 for (const kernel of kernels) {
   const source = new URL(kernel.source, import.meta.url);
   const target = new URL(kernel.target, import.meta.url);
-  const hashInput = [
-    source,
-    ...(kernel.extraSources ?? []).map((extra) => new URL(extra, import.meta.url)),
-  ]
+  const hashInput = [source, ...(kernel.extraSources ?? []).map((extra) => new URL(extra, import.meta.url))]
     .map((url) => readFileSync(url, 'utf8').replace(/\r\n/g, '\n'))
     .join('\n');
   const sourceHash = createHash('sha256').update(hashInput).digest('hex');
   if (process.argv.includes('--check')) {
-    if (
-      !new RegExp(`export const ${kernel.name}_WASM_SOURCE_HASH =\\s*'${sourceHash}';`).test(
-        readFileSync(target, 'utf8'),
-      )
-    ) {
-      throw new Error(
-        'Rust game source changed. Run bun scripts/sim-wasm/build.ts and commit the generated module.',
-      );
+    if (!new RegExp(`export const ${kernel.name}_WASM_SOURCE_HASH =\\s*'${sourceHash}';`).test(readFileSync(target, 'utf8'))) {
+      throw new Error('Rust game source changed. Run bun scripts/sim-wasm/build.ts and commit the generated module.');
     }
     console.log(`Rust ${kernel.name} module matches its source.`);
   } else {

@@ -4,7 +4,16 @@ import { HAVOC_OFFER_TARGET_RADIUS, havocClaimKeyOf, havocDraftCardSeed, havocDr
 import { createRng } from '../../sim/rng.ts';
 import { HavocCatalogCoverageError } from './api.ts';
 import { AdaptHavocCatalog } from './catalog.ts';
-import { HAVOC_TEST_RUN_SEED, buildHavocCatalogFixture, buildHavocCatalogSource, buildHavocEnvironmentFixture, customCandidate, customCatalog, fillerCandidates, testSeed } from './havoc-test-support.ts';
+import {
+  HAVOC_TEST_RUN_SEED,
+  buildHavocCatalogFixture,
+  buildHavocCatalogSource,
+  buildHavocEnvironmentFixture,
+  customCandidate,
+  customCatalog,
+  fillerCandidates,
+  testSeed,
+} from './havoc-test-support.ts';
 import { havocMutationDefinitionOf } from './mutations.ts';
 import { GenerateHavocOffer, drawHavocCardTier, enumerateHavocOverallWindows } from './offers.ts';
 
@@ -14,13 +23,10 @@ const environment = buildHavocEnvironmentFixture(fixture.adapted);
 const SLOT_ORDER: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 
 function fillerClaims(): SeasonDraftCandidate[] {
-  return fillerCandidates(
-    'p-fill',
-    [['SG', 'SF', 'PF', 'C'], ['SF', 'PF', 'C'], ['PF', 'C'], ['C']],
-    10,
-    70,
-    { franchise: 'lakers', overallStep: 0 },
-  );
+  return fillerCandidates('p-fill', [['SG', 'SF', 'PF', 'C'], ['SF', 'PF', 'C'], ['PF', 'C'], ['C']], 10, 70, {
+    franchise: 'lakers',
+    overallStep: 0,
+  });
 }
 
 function generateOffer(overrides: {
@@ -33,11 +39,8 @@ function generateOffer(overrides: {
   readonly catalog?: SeasonDraftCatalog;
 }) {
   const adapted =
-    overrides.catalog === undefined
-      ? fixture.adapted
-      : AdaptHavocCatalog(overrides.catalog, buildHavocCatalogSource(overrides.catalog));
-  const offerEnvironment =
-    overrides.catalog === undefined ? environment : buildHavocEnvironmentFixture(adapted);
+    overrides.catalog === undefined ? fixture.adapted : AdaptHavocCatalog(overrides.catalog, buildHavocCatalogSource(overrides.catalog));
+  const offerEnvironment = overrides.catalog === undefined ? environment : buildHavocEnvironmentFixture(adapted);
   return GenerateHavocOffer(
     {
       catalog: adapted,
@@ -73,14 +76,10 @@ describe('havoc offer generation', () => {
     expect(first.round).toBe(1);
     expect(first.slot).toBe('PG');
     expect(first.cards).toHaveLength(3);
-    const claimKeys = first.cards.map(
-      (card) => `${card.source.playerId}::${card.source.seasonKey ?? ''}`,
-    );
+    const claimKeys = first.cards.map((card) => `${card.source.playerId}::${card.source.seasonKey ?? ''}`);
     expect(new Set(claimKeys).size).toBe(3);
     const overalls = first.cards.map((card) => card.source.originalOverall);
-    expect(Math.max(...overalls) - Math.min(...overalls)).toBeLessThanOrEqual(
-      2 * HAVOC_OFFER_TARGET_RADIUS,
-    );
+    expect(Math.max(...overalls) - Math.min(...overalls)).toBeLessThanOrEqual(2 * HAVOC_OFFER_TARGET_RADIUS);
     first.cards.forEach((card, index) => {
       expect(card.cardId).toMatch(/^hvc-[0-9a-f]{32}$/);
       expect(card.offerId).toBe(first.offerId);
@@ -100,9 +99,7 @@ describe('havoc offer generation', () => {
     expect(low.length).toBeGreaterThan(0);
     for (const window of low) {
       expect(window.minOverall).toBe(0);
-      expect(window.maxOverall - window.minOverall).toBeLessThanOrEqual(
-        2 * HAVOC_OFFER_TARGET_RADIUS,
-      );
+      expect(window.maxOverall - window.minOverall).toBeLessThanOrEqual(2 * HAVOC_OFFER_TARGET_RADIUS);
       expect(window.target).toBeGreaterThanOrEqual(window.minOverall);
       expect(window.target).toBeLessThanOrEqual(window.maxOverall);
     }
@@ -110,11 +107,7 @@ describe('havoc offer generation', () => {
 
     const high = enumerateHavocOverallWindows([[97], [98], [99]]);
     expect(high.length).toBeGreaterThan(0);
-    expect(
-      high.some(
-        (window) => window.target === 100 && window.minOverall === 97 && window.maxOverall === 100,
-      ),
-    ).toBe(true);
+    expect(high.some((window) => window.target === 100 && window.minOverall === 97 && window.maxOverall === 100)).toBe(true);
 
     expect(enumerateHavocOverallWindows([[0], [100]])).toEqual([]);
   });
@@ -144,60 +137,18 @@ describe('havoc offer generation', () => {
 
   it('allows two seasons of one person but only one variant of one person-season', () => {
     const catalog = customCatalog([
-      customCandidate({
-        playerId: 'p-shared',
-        seasonKey: '1995-96',
-        franchiseId: 'lakers',
-        index: 0,
-        playable: ['PG'],
-        overall: 70,
-      }),
-      customCandidate({
-        playerId: 'p-shared',
-        seasonKey: '1995-96',
-        franchiseId: 'celtics',
-        index: 1,
-        playable: ['PG'],
-        overall: 70,
-      }),
-      customCandidate({
-        playerId: 'p-shared',
-        seasonKey: '1996-97',
-        franchiseId: 'lakers',
-        index: 2,
-        playable: ['PG'],
-        overall: 70,
-      }),
-      customCandidate({
-        playerId: 'p-other',
-        seasonKey: '1995-96',
-        franchiseId: 'bulls',
-        index: 3,
-        playable: ['PG'],
-        overall: 71,
-      }),
-      customCandidate({
-        playerId: 'p-extra',
-        seasonKey: '1995-96',
-        franchiseId: 'warriors',
-        index: 4,
-        playable: ['PG'],
-        overall: 72,
-      }),
+      customCandidate({ playerId: 'p-shared', seasonKey: '1995-96', franchiseId: 'lakers', index: 0, playable: ['PG'], overall: 70 }),
+      customCandidate({ playerId: 'p-shared', seasonKey: '1995-96', franchiseId: 'celtics', index: 1, playable: ['PG'], overall: 70 }),
+      customCandidate({ playerId: 'p-shared', seasonKey: '1996-97', franchiseId: 'lakers', index: 2, playable: ['PG'], overall: 70 }),
+      customCandidate({ playerId: 'p-other', seasonKey: '1995-96', franchiseId: 'bulls', index: 3, playable: ['PG'], overall: 71 }),
+      customCandidate({ playerId: 'p-extra', seasonKey: '1995-96', franchiseId: 'warriors', index: 4, playable: ['PG'], overall: 72 }),
       ...fillerClaims(),
     ]);
     const seasonClaim = havocClaimKeyOf('p-shared', '1995-96');
     const otherClaim = havocClaimKeyOf('p-shared', '1996-97');
-    const offer = generateOffer({
-      catalog,
-      draftedClaimKeys: [havocClaimKeyOf('p-extra', '1995-96')],
-    });
-    const sharedCards = offer.cards.filter(
-      (card) => havocClaimKeyOf(card.source.playerId, card.source.seasonKey ?? '') === seasonClaim,
-    );
-    const otherCards = offer.cards.filter(
-      (card) => havocClaimKeyOf(card.source.playerId, card.source.seasonKey ?? '') === otherClaim,
-    );
+    const offer = generateOffer({ catalog, draftedClaimKeys: [havocClaimKeyOf('p-extra', '1995-96')] });
+    const sharedCards = offer.cards.filter((card) => havocClaimKeyOf(card.source.playerId, card.source.seasonKey ?? '') === seasonClaim);
+    const otherCards = offer.cards.filter((card) => havocClaimKeyOf(card.source.playerId, card.source.seasonKey ?? '') === otherClaim);
     expect(sharedCards).toHaveLength(1);
     expect(otherCards).toHaveLength(1);
     const versions = new Set(sharedCards.map((card) => card.source.playerVersionId));
@@ -207,46 +158,11 @@ describe('havoc offer generation', () => {
 
   it('excludes every traded variant of a drafted person-season', () => {
     const catalog = customCatalog([
-      customCandidate({
-        playerId: 'p-shared',
-        seasonKey: '1995-96',
-        franchiseId: 'lakers',
-        index: 0,
-        playable: ['PG'],
-        overall: 70,
-      }),
-      customCandidate({
-        playerId: 'p-shared',
-        seasonKey: '1995-96',
-        franchiseId: 'celtics',
-        index: 1,
-        playable: ['PG'],
-        overall: 70,
-      }),
-      customCandidate({
-        playerId: 'p-shared',
-        seasonKey: '1996-97',
-        franchiseId: 'lakers',
-        index: 2,
-        playable: ['PG'],
-        overall: 70,
-      }),
-      customCandidate({
-        playerId: 'p-other',
-        seasonKey: '1995-96',
-        franchiseId: 'bulls',
-        index: 3,
-        playable: ['PG'],
-        overall: 71,
-      }),
-      customCandidate({
-        playerId: 'p-extra',
-        seasonKey: '1995-96',
-        franchiseId: 'warriors',
-        index: 4,
-        playable: ['PG'],
-        overall: 72,
-      }),
+      customCandidate({ playerId: 'p-shared', seasonKey: '1995-96', franchiseId: 'lakers', index: 0, playable: ['PG'], overall: 70 }),
+      customCandidate({ playerId: 'p-shared', seasonKey: '1995-96', franchiseId: 'celtics', index: 1, playable: ['PG'], overall: 70 }),
+      customCandidate({ playerId: 'p-shared', seasonKey: '1996-97', franchiseId: 'lakers', index: 2, playable: ['PG'], overall: 70 }),
+      customCandidate({ playerId: 'p-other', seasonKey: '1995-96', franchiseId: 'bulls', index: 3, playable: ['PG'], overall: 71 }),
+      customCandidate({ playerId: 'p-extra', seasonKey: '1995-96', franchiseId: 'warriors', index: 4, playable: ['PG'], overall: 72 }),
       ...fillerClaims(),
     ]);
     for (let index = 0; index < 12; index += 1) {
@@ -262,9 +178,7 @@ describe('havoc offer generation', () => {
       }
       expect(
         offer.cards.some(
-          (card) =>
-            havocClaimKeyOf(card.source.playerId, card.source.seasonKey ?? '') ===
-            havocClaimKeyOf('p-shared', '1996-97'),
+          (card) => havocClaimKeyOf(card.source.playerId, card.source.seasonKey ?? '') === havocClaimKeyOf('p-shared', '1996-97'),
         ),
       ).toBe(true);
     }
@@ -272,14 +186,7 @@ describe('havoc offer generation', () => {
 
   it('raises HavocCatalogCoverageError instead of relaxing positions', () => {
     const lonePg = customCatalog([
-      customCandidate({
-        playerId: 'p-lone-pg',
-        seasonKey: '1995-96',
-        franchiseId: 'lakers',
-        index: 0,
-        playable: ['PG'],
-        overall: 70,
-      }),
+      customCandidate({ playerId: 'p-lone-pg', seasonKey: '1995-96', franchiseId: 'lakers', index: 0, playable: ['PG'], overall: 70 }),
       ...fillerClaims(),
     ]);
     let caught: unknown;
@@ -297,30 +204,9 @@ describe('havoc offer generation', () => {
 
   it('raises HavocCatalogCoverageError when remaining positions cannot complete', () => {
     const pgOnly = customCatalog([
-      customCandidate({
-        playerId: 'p-pg-a',
-        seasonKey: '1995-96',
-        franchiseId: 'lakers',
-        index: 0,
-        playable: ['PG'],
-        overall: 70,
-      }),
-      customCandidate({
-        playerId: 'p-pg-b',
-        seasonKey: '1995-96',
-        franchiseId: 'lakers',
-        index: 1,
-        playable: ['PG'],
-        overall: 71,
-      }),
-      customCandidate({
-        playerId: 'p-pg-c',
-        seasonKey: '1995-96',
-        franchiseId: 'lakers',
-        index: 2,
-        playable: ['PG'],
-        overall: 72,
-      }),
+      customCandidate({ playerId: 'p-pg-a', seasonKey: '1995-96', franchiseId: 'lakers', index: 0, playable: ['PG'], overall: 70 }),
+      customCandidate({ playerId: 'p-pg-b', seasonKey: '1995-96', franchiseId: 'lakers', index: 1, playable: ['PG'], overall: 71 }),
+      customCandidate({ playerId: 'p-pg-c', seasonKey: '1995-96', franchiseId: 'lakers', index: 2, playable: ['PG'], overall: 72 }),
     ]);
     expect(() => generateOffer({ catalog: pgOnly })).toThrow(HavocCatalogCoverageError);
   });
@@ -349,9 +235,7 @@ describe('havoc offer generation', () => {
           const delta = entry.sampledHeightDelta ?? 0;
           expect(delta).toBeGreaterThanOrEqual(6);
           expect(delta).toBeLessThanOrEqual(12);
-          expect(card.effective.physical.heightInches).toBe(
-            Math.min(108, card.effective.physical.baselineHeightInches + delta),
-          );
+          expect(card.effective.physical.heightInches).toBe(Math.min(108, card.effective.physical.baselineHeightInches + delta));
         }
       }
     }
@@ -384,9 +268,7 @@ describe('havoc offer generation', () => {
           }
         } else if (tier === 2) {
           expect(card.mutations).toHaveLength(2);
-          const tiers = card.mutations.map(
-            (entry) => havocMutationDefinitionOf(entry.mutationId).tier,
-          );
+          const tiers = card.mutations.map((entry) => havocMutationDefinitionOf(entry.mutationId).tier);
           expect(tiers.filter((value) => value === 2)).toHaveLength(1);
           expect(tiers.filter((value) => value === 1)).toHaveLength(1);
         } else {

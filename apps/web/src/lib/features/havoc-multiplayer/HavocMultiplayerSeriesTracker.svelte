@@ -1,18 +1,10 @@
 <script lang="ts">
-  import type {
-    HavocMultiplayerParticipantId,
-    HavocMultiplayerSeriesSnapshot,
-  } from '@hoop-rush/data-contracts';
+  import type { HavocMultiplayerParticipantId, HavocMultiplayerSeriesSnapshot } from '@hoop-rush/data-contracts';
   import GamecastSeriesTracker from '#lib/gamecast/GamecastSeriesTracker.svelte';
   import { havocMultiplayerGamecastSeries } from './havoc-multiplayer-room-view';
 
-  let {
-    series,
-    localParticipantId,
-  }: {
-    series: HavocMultiplayerSeriesSnapshot;
-    localParticipantId: HavocMultiplayerParticipantId;
-  } = $props();
+  let { series, localParticipantId }: { series: HavocMultiplayerSeriesSnapshot; localParticipantId: HavocMultiplayerParticipantId } =
+    $props();
 
   const mapped = $derived(havocMultiplayerGamecastSeries(series));
 </script>

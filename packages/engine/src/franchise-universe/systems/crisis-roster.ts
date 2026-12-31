@@ -1,4 +1,12 @@
-import type { FranchiseCrisisLevel, FranchiseId, UniverseCrisisSnapshot, UniversePlayer, UniverseState, PlayerId, Seed } from '@hoop-rush/data-contracts';
+import type {
+  FranchiseCrisisLevel,
+  FranchiseId,
+  UniverseCrisisSnapshot,
+  UniversePlayer,
+  UniverseState,
+  PlayerId,
+  Seed,
+} from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor } from '../../offseason/index.ts';
 import { createUniverseReplacementPlayer } from '../replacement-player.ts';
 import { universeVeteranMinimumDollarsForState, rosterCountsForTeam, signFreeAgentToTeam } from '../roster.ts';
@@ -7,13 +15,7 @@ import { minutesBaselineOf } from '../../league/rotation.ts';
 import type { FranchiseEventSink } from './events.ts';
 import { compareIds, round1, teamRoster } from './util.ts';
 
-export type CrisisRoleNeed =
-  | 'rim-protector'
-  | 'guard-creator'
-  | 'wing-shooter'
-  | 'wing-defender'
-  | 'rebounder'
-  | 'best-available';
+export type CrisisRoleNeed = 'rim-protector' | 'guard-creator' | 'wing-shooter' | 'wing-defender' | 'rebounder' | 'best-available';
 
 export function crisisRoleNeedLabel(need: CrisisRoleNeed): string {
   switch (need) {
@@ -75,13 +77,7 @@ export function crisisRoleScore(player: UniversePlayer, need: CrisisRoleNeed): n
         player.summaryRatings.overallRating * 0.1
       );
     case 'rebounder':
-      return (
-        (big ? 12 : -8) +
-        r.defensiveRebound * 0.35 +
-        r.offensiveRebound * 0.25 +
-        r.strength * 0.2 +
-        r.interiorDefense * 0.1
-      );
+      return (big ? 12 : -8) + r.defensiveRebound * 0.35 + r.offensiveRebound * 0.25 + r.strength * 0.2 + r.interiorDefense * 0.1;
     case 'best-available':
       return player.summaryRatings.overallRating;
   }
@@ -105,11 +101,7 @@ export interface TeamCrisisEvaluation {
   readonly availableHealthy: number;
   readonly rosterSize: number;
   readonly starInjured: UniversePlayer | null;
-  readonly disabledPlayer: {
-    readonly player: UniversePlayer;
-    readonly injuryLabel: string;
-    readonly gamesOut: number;
-  } | null;
+  readonly disabledPlayer: { readonly player: UniversePlayer; readonly injuryLabel: string; readonly gamesOut: number } | null;
   readonly injuredPlayers: readonly UniversePlayer[];
 }
 
@@ -144,12 +136,7 @@ export interface CrisisRosterState {
   totalCrisisEpisodes: number;
 }
 
-const LEVEL_SEVERITY: Readonly<Record<FranchiseCrisisLevel, number>> = {
-  stable: 0,
-  'short-handed': 1,
-  crisis: 2,
-  hardship: 3,
-};
+const LEVEL_SEVERITY: Readonly<Record<FranchiseCrisisLevel, number>> = { stable: 0, 'short-handed': 1, crisis: 2, hardship: 3 };
 
 export function crisisLevelLabel(level: FranchiseCrisisLevel): string {
   switch (level) {
@@ -176,23 +163,15 @@ export function evaluateTeamCrisis(state: UniverseState, teamId: string): TeamCr
     )
     .slice(0, 8);
   const rotationIds = new Set(rotation.map((player) => player.playerId));
-  const injured = roster.filter(
-    (player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) > 0,
-  );
+  const injured = roster.filter((player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) > 0);
   const rotationInjured = injured.filter((player) => rotationIds.has(player.playerId)).length;
   const availableHealthy = roster.filter(
-    (player) =>
-      (health[player.playerId]?.injuryGamesRemaining ?? 0) === 0 &&
-      health[player.playerId]?.restUntilDay == null,
+    (player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) === 0 && health[player.playerId]?.restUntilDay == null,
   ).length;
   const stars = [...roster].sort(
-    (left, right) =>
-      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-      compareIds(left.playerId, right.playerId),
+    (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
   );
-  const starInjured =
-    stars.slice(0, 2).find((player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) > 0) ??
-    null;
+  const starInjured = stars.slice(0, 2).find((player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) > 0) ?? null;
   const disabledPlayerEntry = injured
     .map((player) => ({
       player,
@@ -201,10 +180,7 @@ export function evaluateTeamCrisis(state: UniverseState, teamId: string): TeamCr
       severity: health[player.playerId]?.injurySeverity ?? null,
     }))
     .filter((entry) => entry.severity === 'season-ending' || entry.games >= 35)
-    .sort(
-      (left, right) =>
-        right.games - left.games || compareIds(left.player.playerId, right.player.playerId),
-    )[0];
+    .sort((left, right) => right.games - left.games || compareIds(left.player.playerId, right.player.playerId))[0];
   const injuredCount = injured.length;
   const starOutLong = (health[starInjured?.playerId ?? '']?.injuryGamesRemaining ?? 0) >= 15;
   let level: FranchiseCrisisLevel = 'stable';
@@ -231,23 +207,14 @@ export function evaluateTeamCrisis(state: UniverseState, teamId: string): TeamCr
     disabledPlayer:
       disabledPlayerEntry === undefined
         ? null
-        : {
-            player: disabledPlayerEntry.player,
-            injuryLabel: disabledPlayerEntry.label,
-            gamesOut: disabledPlayerEntry.games,
-          },
+        : { player: disabledPlayerEntry.player, injuryLabel: disabledPlayerEntry.label, gamesOut: disabledPlayerEntry.games },
     injuredPlayers: injured.sort(
-      (left, right) =>
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-        compareIds(left.playerId, right.playerId),
+      (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
     ),
   };
 }
 
-export function createCrisisRosterState(input: {
-  readonly state: UniverseState;
-  readonly runSeed: Seed;
-}): CrisisRosterState {
+export function createCrisisRosterState(input: { readonly state: UniverseState; readonly runSeed: Seed }): CrisisRosterState {
   const teams = new Map<string, TeamCrisisState>();
   const takenNames = new Set<string>([
     ...input.state.players.map((player) => player.displayName),
@@ -297,8 +264,7 @@ function generatedCandidate(input: {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     index += 1;
     input.crisisState.candidatesGenerated = index;
-    const playerId =
-      `hs-crisis-${String(input.state.seasonYear)}-${input.teamId}-${String(index)}` as PlayerId;
+    const playerId = `hs-crisis-${String(input.state.seasonYear)}-${input.teamId}-${String(index)}` as PlayerId;
     if (existingIds.has(playerId)) continue;
     const generated = createUniverseReplacementPlayer({
       runSeed: input.state.runSeed,
@@ -321,12 +287,9 @@ function ensureInPool(state: UniverseState, player: UniversePlayer): void {
   if (state.freeAgentPlayers.some((entry) => entry.playerId === player.playerId)) return;
   state.freeAgentPlayers.push(player);
   state.freeAgentPlayers.sort(
-    (left, right) =>
-      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-      compareIds(left.playerId, right.playerId),
+    (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
   );
-  if (state.freeAgentPlayers.length > 400)
-    state.freeAgentPlayers = state.freeAgentPlayers.slice(0, 400);
+  if (state.freeAgentPlayers.length > 400) state.freeAgentPlayers = state.freeAgentPlayers.slice(0, 400);
 }
 
 function chooseEmergencyCandidate(input: {
@@ -336,9 +299,7 @@ function chooseEmergencyCandidate(input: {
   readonly need: CrisisRoleNeed;
 }): UniversePlayer {
   const pool = [...input.state.freeAgentPlayers].sort(
-    (left, right) =>
-      crisisRoleScore(right, input.need) - crisisRoleScore(left, input.need) ||
-      compareIds(left.playerId, right.playerId),
+    (left, right) => crisisRoleScore(right, input.need) - crisisRoleScore(left, input.need) || compareIds(left.playerId, right.playerId),
   );
   const bestPool = pool[0];
   let best: UniversePlayer | null = bestPool ?? null;
@@ -349,10 +310,7 @@ function chooseEmergencyCandidate(input: {
     const score = crisisRoleScore(candidate, input.need);
     if (score > bestScore) {
       const previousBest = best;
-      if (
-        previousBest !== null &&
-        !input.state.freeAgentPlayers.some((player) => player.playerId === previousBest.playerId)
-      ) {
+      if (previousBest !== null && !input.state.freeAgentPlayers.some((player) => player.playerId === previousBest.playerId)) {
         ensureInPool(input.state, previousBest);
       }
       best = candidate;
@@ -372,9 +330,7 @@ function directHardshipSigning(input: {
 }): void {
   const { state, teamId } = input;
   const player = input.candidate;
-  state.freeAgentPlayers = state.freeAgentPlayers.filter(
-    (entry) => entry.playerId !== player.playerId,
-  );
+  state.freeAgentPlayers = state.freeAgentPlayers.filter((entry) => entry.playerId !== player.playerId);
   const signed: UniversePlayer = {
     ...player,
     teamId: teamId as UniversePlayer['teamId'],
@@ -438,9 +394,7 @@ export function runCrisisManagement(input: {
   for (const playerId of [...crisisState.injuryOwnerByPlayer.keys()]) {
     if (!injuredPlayerIds.has(playerId)) crisisState.injuryOwnerByPlayer.delete(playerId);
   }
-  for (const team of [...state.teams].sort((left, right) =>
-    compareIds(left.teamId, right.teamId),
-  )) {
+  for (const team of [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId))) {
     let teamState = crisisState.teams.get(team.teamId);
     if (teamState === undefined) {
       teamState = {
@@ -474,10 +428,7 @@ export function runCrisisManagement(input: {
     }
     const previousLevel = teamState.level;
     if (LEVEL_SEVERITY[evaluation.level] > LEVEL_SEVERITY[previousLevel]) {
-      if (
-        previousLevel === 'stable' ||
-        (previousLevel === 'short-handed' && LEVEL_SEVERITY[evaluation.level] >= 2)
-      ) {
+      if (previousLevel === 'stable' || (previousLevel === 'short-handed' && LEVEL_SEVERITY[evaluation.level] >= 2)) {
         teamState.crisisEpisodes += 1;
         crisisState.totalCrisisEpisodes += 1;
       }
@@ -521,9 +472,7 @@ export function runCrisisManagement(input: {
         teamState.disabledExceptionPlayerId !== disabled.playerId &&
         teamState.disabledExceptionSeasonYear !== state.seasonYear
       ) {
-        const allowance = Math.round(
-          Math.min(disabled.contract.salaryDollars * 0.5, capRules.fullMleDollars),
-        );
+        const allowance = Math.round(Math.min(disabled.contract.salaryDollars * 0.5, capRules.fullMleDollars));
         teamState.disabledExceptionPlayerId = disabled.playerId;
         teamState.disabledExceptionAllowanceDollars = allowance;
         teamState.disabledExceptionSeasonYear = state.seasonYear;
@@ -552,24 +501,16 @@ export function runCrisisManagement(input: {
         const focusInjured =
           evaluation.starInjured ??
           evaluation.injuredPlayers.find(
-            (player) =>
-              evaluation.rotationInjured > 0 &&
-              [...state.players].some((entry) => entry.playerId === player.playerId),
+            (player) => evaluation.rotationInjured > 0 && [...state.players].some((entry) => entry.playerId === player.playerId),
           ) ??
           evaluation.injuredPlayers[0] ??
           null;
-        const need: CrisisRoleNeed =
-          focusInjured === null ? 'rim-protector' : crisisNeedForInjuredPlayer(focusInjured);
+        const need: CrisisRoleNeed = focusInjured === null ? 'rim-protector' : crisisNeedForInjuredPlayer(focusInjured);
         const counts = rosterCountsForTeam(state, team.teamId);
         const canSignNormally = counts.standardSlotsUsed < 15;
         const exceptionSlot = evaluation.level === 'hardship';
         if (canSignNormally || (exceptionSlot && counts.standardSlotsUsed < 16)) {
-          const candidate = chooseEmergencyCandidate({
-            state,
-            crisisState,
-            teamId: team.teamId,
-            need,
-          });
+          const candidate = chooseEmergencyCandidate({ state, crisisState, teamId: team.teamId, need });
           ensureInPool(state, candidate);
           let signedName = candidate.displayName;
           let usedExceptionSlot = false;
@@ -614,26 +555,18 @@ export function runCrisisManagement(input: {
     const health = state.season.health[team.teamId]?.players;
     if (health !== undefined) {
       const inCrisis = LEVEL_SEVERITY[evaluation.level] >= 2;
-      const healthyPlayers = teamRoster(state, team.teamId).filter(
-        (player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) === 0,
-      );
+      const healthyPlayers = teamRoster(state, team.teamId).filter((player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) === 0);
       for (const player of healthyPlayers) {
         const entry = health[player.playerId];
         if (entry === undefined) continue;
         normalizeUniversePlayerHealth(entry);
         if ((entry.returnGamesRemaining ?? 0) > 0) continue;
-        const recentLoadSeconds = (entry.recentLoads ?? [])
-          .slice(-4)
-          .reduce((sum, load) => sum + load.minutes, 0);
+        const recentLoadSeconds = (entry.recentLoads ?? []).slice(-4).reduce((sum, load) => sum + load.minutes, 0);
         const extremeLoad =
-          entry.fatigue >= 80 ||
-          (recentLoadSeconds >= 165 && entry.fatigue >= 70) ||
-          (player.age >= 35 && entry.fatigue >= 68);
+          entry.fatigue >= 80 || (recentLoadSeconds >= 165 && entry.fatigue >= 70) || (player.age >= 35 && entry.fatigue >= 68);
         if (!inCrisis && !extremeLoad) continue;
         const heavyLoad = inCrisis
-          ? entry.fatigue >= 62 ||
-            (recentLoadSeconds >= 145 && entry.fatigue >= 50) ||
-            (player.age >= 33 && entry.fatigue >= 52)
+          ? entry.fatigue >= 62 || (recentLoadSeconds >= 145 && entry.fatigue >= 50) || (player.age >= 33 && entry.fatigue >= 52)
           : extremeLoad;
         if (!heavyLoad) continue;
         if (player.age < 28 && minutesBaselineOf(player) < 30) continue;
@@ -641,15 +574,7 @@ export function runCrisisManagement(input: {
         const cooldownKey = `${String(state.seasonYear)}:load:${player.playerId}:${String(Math.floor(slot / 10))}`;
         if (teamState.coveredKeys.has(cooldownKey)) continue;
         teamState.coveredKeys.add(cooldownKey);
-        const limit = inCrisis
-          ? player.age >= 33
-            ? 26
-            : player.age >= 30
-              ? 29
-              : 32
-          : player.age >= 33
-            ? 30
-            : 33;
+        const limit = inCrisis ? (player.age >= 33 ? 26 : player.age >= 30 ? 29 : 32) : player.age >= 33 ? 30 : 33;
         entry.returnGamesRemaining = 1;
         entry.minutesLimit = limit;
         entry.returnRust = Math.min(entry.returnRust ?? 0, 15);
@@ -678,8 +603,7 @@ export function serializeCrisisRosterState(state: CrisisRosterState): UniverseCr
         sinceSlot: team.sinceSlot,
         crisisGames: team.crisisGames,
         hardshipSignings: team.hardshipSignings,
-        disabledExceptionPlayerId:
-          team.disabledExceptionPlayerId as UniverseCrisisSnapshot['teams'][number]['disabledExceptionPlayerId'],
+        disabledExceptionPlayerId: team.disabledExceptionPlayerId as UniverseCrisisSnapshot['teams'][number]['disabledExceptionPlayerId'],
         disabledExceptionAllowanceDollars: team.disabledExceptionAllowanceDollars,
         disabledExceptionSeasonYear: team.disabledExceptionSeasonYear,
         disabledExceptionUsed: team.disabledExceptionUsed,
@@ -698,10 +622,7 @@ export function serializeCrisisRosterState(state: CrisisRosterState): UniverseCr
     disabledExceptionByPlayer: [...state.disabledExceptionByPlayer.entries()]
       .sort(([left], [right]) => compareIds(left, right))
       .slice(-250)
-      .map(([key, teamId]) => [
-        key,
-        teamId as UniverseCrisisSnapshot['disabledExceptionByPlayer'][number][1],
-      ]),
+      .map(([key, teamId]) => [key, teamId as UniverseCrisisSnapshot['disabledExceptionByPlayer'][number][1]]),
     candidatesGenerated: state.candidatesGenerated,
     totalHardshipSignings: state.totalHardshipSignings,
     totalDisabledExceptions: state.totalDisabledExceptions,
@@ -710,10 +631,7 @@ export function serializeCrisisRosterState(state: CrisisRosterState): UniverseCr
   };
 }
 
-export function hydrateCrisisRosterState(
-  snapshot: UniverseCrisisSnapshot,
-  runSeed: Seed,
-): CrisisRosterState {
+export function hydrateCrisisRosterState(snapshot: UniverseCrisisSnapshot, runSeed: Seed): CrisisRosterState {
   const teams = new Map<string, TeamCrisisState>();
   for (const team of snapshot.teams) {
     teams.set(team.teamId, {

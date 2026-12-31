@@ -23,15 +23,11 @@ export interface RewriteFidelityResult {
   explanation: string;
 }
 
-export function rewriteFidelity(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-): RewriteFidelityResult {
+export function rewriteFidelity(state: RewriteRunState, scenario: RewriteScenario): RewriteFidelityResult {
   const record = userRegularRecord(state, scenario);
   const playoffFinish = deriveUserPlayoffFinish(state, scenario);
   const playoff = userPlayoffRecord(state, scenario);
-  const champion =
-    state.playoffs.championTeamId === scenario.teamId || playoffFinish === 'champion';
+  const champion = state.playoffs.championTeamId === scenario.teamId || playoffFinish === 'champion';
   const finishRank = PLAYOFF_FINISH_RANK[playoffFinish];
   const realFinishRank = PLAYOFF_FINISH_RANK[scenario.realPlayoffFinish];
   const bothChampion = champion && scenario.realChampion;
@@ -40,16 +36,11 @@ export function rewriteFidelity(
     finishRank > realFinishRank ||
     (bothChampion &&
       (playoff.wins > scenario.realPlayoffWins ||
-        (playoff.wins === scenario.realPlayoffWins &&
-          playoff.pointDifferential > scenario.realPlayoffPointDifferential)));
+        (playoff.wins === scenario.realPlayoffWins && playoff.pointDifferential > scenario.realPlayoffPointDifferential)));
   const matched =
-    !rewrote &&
-    (playoffFinish === scenario.realPlayoffFinish ||
-      Math.abs(record.wins - scenario.realWins) <= scenario.fidelityMarginWins);
+    !rewrote && (playoffFinish === scenario.realPlayoffFinish || Math.abs(record.wins - scenario.realWins) <= scenario.fidelityMarginWins);
   const grade = rewrote ? 'rewrote' : matched ? 'matched' : 'fell-short';
-  const directiveMet = scenario.realChampion
-    ? champion
-    : champion || record.wins > scenario.realWins || finishRank > realFinishRank;
+  const directiveMet = scenario.realChampion ? champion : champion || record.wins > scenario.realWins || finishRank > realFinishRank;
   const dominantPostseason = champion && playoff.wins >= 12 && playoff.pointDifferential >= 75;
   const explanation =
     grade === 'rewrote'

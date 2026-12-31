@@ -90,27 +90,16 @@ export async function retryWithFreshManifest<T>(
   throw original;
 }
 
-async function loadVerified<T>(
-  entry: ManifestAssetEntry,
-  options: ManifestAssetOptions<T>,
-  bustCache: boolean,
-): Promise<T> {
+async function loadVerified<T>(entry: ManifestAssetEntry, options: ManifestAssetOptions<T>, bustCache: boolean): Promise<T> {
   const url = bustCache ? cacheBustedUrl(resolveAssetUrl(entry.url)) : resolveAssetUrl(entry.url);
   const value = options.load
     ? await options.load(url, entry.contentHash)
-    : await loadJsonAsset(url, {
-        label: options.label,
-        expectedHash: entry.contentHash,
-        parse: options.parse,
-      });
+    : await loadJsonAsset(url, { label: options.label, expectedHash: entry.contentHash, parse: options.parse });
   if (options.indexedDbCache !== false) void writeCachedAsset(entry.contentHash, value);
   return value;
 }
 
-async function retryWithFreshManifestAlways<T>(
-  original: unknown,
-  options: ManifestAssetOptions<T>,
-): Promise<T> {
+async function retryWithFreshManifestAlways<T>(original: unknown, options: ManifestAssetOptions<T>): Promise<T> {
   if (!isContentHashMismatch(original)) throw original;
   await reloadManifest().catch(() => null);
   const manifest = await getManifest();
@@ -151,9 +140,7 @@ async function loadManifestAssetUncached<T>(options: ManifestAssetOptions<T>): P
   }
 }
 
-export function loadManifestAsset<T>(
-  options: ManifestAssetOptions<T> & { optional: true },
-): Promise<T | null>;
+export function loadManifestAsset<T>(options: ManifestAssetOptions<T> & { optional: true }): Promise<T | null>;
 export function loadManifestAsset<T>(options: ManifestAssetOptions<T>): Promise<T>;
 export function loadManifestAsset<T>(options: ManifestAssetOptions<T>): Promise<T | null> {
   const existing = manifestAssetCache.get(options.key) as Promise<T | null> | undefined;

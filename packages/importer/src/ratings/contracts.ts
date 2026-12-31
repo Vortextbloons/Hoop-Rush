@@ -48,9 +48,7 @@ export function deriveContract(overall: number, age: number, rng?: unknown): Con
     salaryByYear.push(Math.trunc(baseSalary * 1.08 ** i));
   }
   const signingBonus = Math.trunc(baseSalary * 0.05);
-  const signingBonusByYear: number[] = Array.from({ length: years }, () =>
-    Math.trunc(signingBonus / years),
-  );
+  const signingBonusByYear: number[] = Array.from({ length: years }, () => Math.trunc(signingBonus / years));
   if (years > 1) {
     signingBonusByYear[years - 1] = signingBonus - sum(signingBonusByYear.slice(0, -1));
   } else {

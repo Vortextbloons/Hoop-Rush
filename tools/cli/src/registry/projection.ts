@@ -6,13 +6,7 @@ import type { CommandSpec } from './core.ts';
 export const projectionCommands: CommandSpec[] = [
   {
     name: 'projection base',
-    options: {
-      fixture: 'string',
-      manifest: 'string',
-      model: 'string',
-      era: 'string',
-      reference: 'string',
-    },
+    options: { fixture: 'string', manifest: 'string', model: 'string', era: 'string', reference: 'string' },
     help: `  projection base        Score a fixture lineup through the packaged projection model
                          and print the base-five projection plus diagnostics.
                          --fixture <path>      Fixture JSON path

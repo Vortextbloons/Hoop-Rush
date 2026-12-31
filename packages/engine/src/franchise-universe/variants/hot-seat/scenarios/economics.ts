@@ -57,9 +57,7 @@ function scenarioScaleFor(scenarioId: string): number | null {
 
 function assertAmount(amount: number, helper: string): void {
   if (!Number.isFinite(amount) || amount < 0) {
-    throw new Error(
-      `${helper}: amount must be a finite nonnegative number (got ${String(amount)})`,
-    );
+    throw new Error(`${helper}: amount must be a finite nonnegative number (got ${String(amount)})`);
   }
 }
 

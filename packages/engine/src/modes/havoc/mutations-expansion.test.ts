@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'bun:test';
-import type { HavocPickCardCommand, HavocRerollOfferCommand, HavocSpecialistCategory, SimulationTendencies } from '@hoop-rush/data-contracts';
-import { HAVOC_SCHEMA_VERSION, HAVOC_SPECIALIST_CATEGORY_TENDENCIES, REQUIRED_RATING_KEYS, havocPickCardCommandSchema, havocRerollOfferCommandSchema, seedFromString, seedSchema } from '@hoop-rush/data-contracts';
+import type {
+  HavocPickCardCommand,
+  HavocRerollOfferCommand,
+  HavocSpecialistCategory,
+  SimulationTendencies,
+} from '@hoop-rush/data-contracts';
+import {
+  HAVOC_SCHEMA_VERSION,
+  HAVOC_SPECIALIST_CATEGORY_TENDENCIES,
+  REQUIRED_RATING_KEYS,
+  havocPickCardCommandSchema,
+  havocRerollOfferCommandSchema,
+  seedFromString,
+  seedSchema,
+} from '@hoop-rush/data-contracts';
 import { buildFixtureBracket } from '@hoop-rush/test-fixtures';
 import { applyHavocMutationPackage } from './transform.ts';
 import { enumerateHavocBundles } from './compatibility.ts';
@@ -9,15 +22,28 @@ import { CreateHavocRunState } from './draft-commands.ts';
 import { ApplyHavocCommand } from './run-commands.ts';
 import { GenerateHavocOffer } from './offers.ts';
 import type { HavocLockSources } from './api.ts';
-import { buildHavocCatalogFixture, buildHavocCreateCommandFixture, buildHavocEnvironmentFixture, buildHavocEraProfileFixture } from './havoc-test-support.ts';
-import { HIGH_USAGE, buildScenarioTeam, entryOf, eventsOf, humanSlotMutation, plainSlots, runScenario, scenarioSlot, searchScenario, sourceWith, type ScenarioRun, type ScenarioSlot } from './runtime-test-support.ts';
+import {
+  buildHavocCatalogFixture,
+  buildHavocCreateCommandFixture,
+  buildHavocEnvironmentFixture,
+  buildHavocEraProfileFixture,
+} from './havoc-test-support.ts';
+import {
+  HIGH_USAGE,
+  buildScenarioTeam,
+  entryOf,
+  eventsOf,
+  humanSlotMutation,
+  plainSlots,
+  runScenario,
+  scenarioSlot,
+  searchScenario,
+  sourceWith,
+  type ScenarioRun,
+  type ScenarioSlot,
+} from './runtime-test-support.ts';
 
-const FOUL_PRONE: Partial<SimulationTendencies> = {
-  ...HIGH_USAGE,
-  usageRate: 20,
-  shotRate: 30,
-  foulRate: 20,
-};
+const FOUL_PRONE: Partial<SimulationTendencies> = { ...HIGH_USAGE, usageRate: 20, shotRate: 30, foulRate: 20 };
 
 const SPECIALIST_CATEGORY_FIELDS: Record<HavocSpecialistCategory, readonly string[]> = {
   scoring: ['insideScoring', 'closeShot', 'midrange', 'threePoint', 'freeThrow'],
@@ -29,9 +55,7 @@ const SPECIALIST_CATEGORY_FIELDS: Record<HavocSpecialistCategory, readonly strin
 
 function decayDeltaOf(run: ScenarioRun, shooterInstanceId: string): number {
   const human = run.input.home.side === 'human' ? run.result.home : run.result.away;
-  return human.participants.some((participant) => participant.instanceId === shooterInstanceId)
-    ? 3
-    : 5;
+  return human.participants.some((participant) => participant.instanceId === shooterInstanceId) ? 3 : 5;
 }
 
 describe('new tier-1 transformations', () => {
@@ -88,12 +112,8 @@ describe('new tier-1 transformations', () => {
     expect(titan.ratings.strength).toBe(Math.min(100, source.profile.ratings.strength + 15));
     expect(titan.ratings.block).toBe(Math.min(100, source.profile.ratings.block + 15));
     expect(titan.ratings.vertical).toBe(Math.min(100, source.profile.ratings.vertical + 15));
-    expect(titan.ratings.offensiveRebound).toBe(
-      Math.min(100, source.profile.ratings.offensiveRebound + 15),
-    );
-    expect(titan.ratings.defensiveRebound).toBe(
-      Math.min(100, source.profile.ratings.defensiveRebound + 15),
-    );
+    expect(titan.ratings.offensiveRebound).toBe(Math.min(100, source.profile.ratings.offensiveRebound + 15));
+    expect(titan.ratings.defensiveRebound).toBe(Math.min(100, source.profile.ratings.defensiveRebound + 15));
     expect(titan.ratings.speed).toBe(Math.max(0, source.profile.ratings.speed - 30));
   });
 
@@ -101,26 +121,17 @@ describe('new tier-1 transformations', () => {
     const source = sourceWith();
     const everything = applyHavocMutationPackage(source, [{ mutationId: 'mr-everything' }]);
     for (const field of REQUIRED_RATING_KEYS) {
-      expect(everything.ratings[field], field).toBe(
-        Math.min(100, source.profile.ratings[field] + 8),
-      );
+      expect(everything.ratings[field], field).toBe(Math.min(100, source.profile.ratings[field] + 8));
     }
-    for (const field of Object.keys(
-      source.profile.tendencies,
-    ) as (keyof typeof everything.tendencies)[]) {
-      expect(everything.tendencies[field], field).toBe(
-        Math.min(100, source.profile.tendencies[field] + 8),
-      );
+    for (const field of Object.keys(source.profile.tendencies) as (keyof typeof everything.tendencies)[]) {
+      expect(everything.tendencies[field], field).toBe(Math.min(100, source.profile.tendencies[field] + 8));
     }
     expect(everything.physical.heightInches).toBe(76);
   });
 
   it('raises Foul Merchant free-throw channels and subtracts 30 from three-point', () => {
     const merchant = applyHavocMutationPackage(
-      sourceWith({
-        ratings: { threePoint: 95 },
-        tendencies: { driveRate: 10, freeThrowRate: 10 },
-      }),
+      sourceWith({ ratings: { threePoint: 95 }, tendencies: { driveRate: 10, freeThrowRate: 10 } }),
       [{ mutationId: 'foul-merchant' }],
     );
     expect(merchant.ratings.freeThrow).toBe(100);
@@ -132,31 +143,19 @@ describe('new tier-1 transformations', () => {
   });
 
   it('specializes the sampled category at 99, drops the rest by 20, and lifts its tendencies by 30', () => {
-    const categories: readonly HavocSpecialistCategory[] = [
-      'scoring',
-      'playmaking',
-      'defense',
-      'rebounding',
-      'athleticism',
-    ];
+    const categories: readonly HavocSpecialistCategory[] = ['scoring', 'playmaking', 'defense', 'rebounding', 'athleticism'];
     for (const category of categories) {
       const source = sourceWith();
-      const effective = applyHavocMutationPackage(source, [
-        { mutationId: 'the-specialist', specialistCategory: category },
-      ]);
+      const effective = applyHavocMutationPackage(source, [{ mutationId: 'the-specialist', specialistCategory: category }]);
       for (const field of REQUIRED_RATING_KEYS) {
         if (SPECIALIST_CATEGORY_FIELDS[category].includes(field)) {
           expect(effective.ratings[field], `${category} ${field}`).toBe(99);
         } else {
-          expect(effective.ratings[field], `${category} ${field}`).toBe(
-            Math.max(0, source.profile.ratings[field] - 20),
-          );
+          expect(effective.ratings[field], `${category} ${field}`).toBe(Math.max(0, source.profile.ratings[field] - 20));
         }
       }
       const categoryTendencies = new Set<string>(HAVOC_SPECIALIST_CATEGORY_TENDENCIES[category]);
-      for (const field of Object.keys(
-        source.profile.tendencies,
-      ) as (keyof typeof effective.tendencies)[]) {
+      for (const field of Object.keys(source.profile.tendencies) as (keyof typeof effective.tendencies)[]) {
         const expected = categoryTendencies.has(field)
           ? Math.min(100, source.profile.tendencies[field] + 30)
           : source.profile.tendencies[field];
@@ -166,9 +165,7 @@ describe('new tier-1 transformations', () => {
   });
 
   it('requires a sampled category for the specialist', () => {
-    expect(() =>
-      applyHavocMutationPackage(sourceWith(), [{ mutationId: 'the-specialist' }]),
-    ).toThrow(/specialist category/);
+    expect(() => applyHavocMutationPackage(sourceWith(), [{ mutationId: 'the-specialist' }])).toThrow(/specialist category/);
   });
 });
 
@@ -195,10 +192,7 @@ describe('specialist bundles and offers', () => {
     for (const tier of [1, 2] as const) {
       for (const bundle of enumerateHavocBundles(HAVOC_MUTATION_DEFINITIONS, tier)) {
         if (!bundle.mutationIds.includes('the-specialist')) continue;
-        expect(
-          bundle.specialistCategories,
-          `bundle ${bundle.mutationIds.join('+')} lost every category`,
-        ).toBeDefined();
+        expect(bundle.specialistCategories, `bundle ${bundle.mutationIds.join('+')} lost every category`).toBeDefined();
         expect(bundle.specialistCategories?.length ?? 0).toBeGreaterThan(0);
       }
     }
@@ -226,9 +220,7 @@ describe('specialist bundles and offers', () => {
     expect(replaySeed).not.toBeNull();
     expect(replayCategory).not.toBeNull();
     const replay = generateOffer(replaySeed as string);
-    const replayed = replay.cards.flatMap((card) =>
-      card.mutations.filter((mutation) => mutation.mutationId === 'the-specialist'),
-    );
+    const replayed = replay.cards.flatMap((card) => card.mutations.filter((mutation) => mutation.mutationId === 'the-specialist'));
     expect(replayed.length).toBeGreaterThan(0);
     for (const entry of replayed) {
       expect(entry.specialistCategory).toBe(replayCategory as HavocSpecialistCategory | undefined);
@@ -240,15 +232,10 @@ describe('specialist bundles and offers', () => {
 describe('fusion-dance draft exclusion', () => {
   const fixture = buildHavocCatalogFixture();
   const environment = buildHavocEnvironmentFixture(fixture.adapted);
-  const lockSources: HavocLockSources = {
-    bracket: buildFixtureBracket(),
-    profile: buildHavocEraProfileFixture(),
-  };
+  const lockSources: HavocLockSources = { bracket: buildFixtureBracket(), profile: buildHavocEraProfileFixture() };
 
   function createDraftState(runSeed: string) {
-    const command = buildHavocCreateCommandFixture(fixture, {
-      runSeed: seedSchema.parse(seedFromString(runSeed)),
-    });
+    const command = buildHavocCreateCommandFixture(fixture, { runSeed: seedSchema.parse(seedFromString(runSeed)) });
     return CreateHavocRunState(command, fixture.adapted, environment);
   }
 
@@ -282,9 +269,7 @@ describe('fusion-dance draft exclusion', () => {
   function offerContainsFusion(state: ReturnType<typeof createDraftState>): boolean {
     const draft = state.draft;
     if (draft === null) return false;
-    return draft.cards.some((card) =>
-      card.mutations.some((mutation) => mutation.mutationId === 'fusion-dance'),
-    );
+    return draft.cards.some((card) => card.mutations.some((mutation) => mutation.mutationId === 'fusion-dance'));
   }
 
   it('excludes fusion-dance from later offers and rerolls after drafting it', () => {
@@ -295,36 +280,20 @@ describe('fusion-dance draft exclusion', () => {
     }
     expect(state, 'expected a draft seed offering fusion-dance').not.toBeNull();
     if (state === null) return;
-    const fusionCard = state.draft?.cards.find((card) =>
-      card.mutations.some((mutation) => mutation.mutationId === 'fusion-dance'),
-    );
+    const fusionCard = state.draft?.cards.find((card) => card.mutations.some((mutation) => mutation.mutationId === 'fusion-dance'));
     if (fusionCard === undefined) throw new Error('missing fusion card');
-    const picked = ApplyHavocCommand(
-      state,
-      pickCommand(state, fusionCard.cardId),
-      environment,
-      lockSources,
-    );
+    const picked = ApplyHavocCommand(state, pickCommand(state, fusionCard.cardId), environment, lockSources);
     expect(picked.result.status).toBe('accepted');
     expect(offerContainsFusion(picked.state)).toBe(false);
     if (picked.state.draft === null) return;
-    const rerolled = ApplyHavocCommand(
-      picked.state,
-      rerollCommand(picked.state),
-      environment,
-      lockSources,
-    );
+    const rerolled = ApplyHavocCommand(picked.state, rerollCommand(picked.state), environment, lockSources);
     expect(rerolled.result.status).toBe('accepted');
     expect(offerContainsFusion(rerolled.state)).toBe(false);
   });
 
   it('rejects a game input with two fusion-dance owners on one team', () => {
     expect(() =>
-      buildScenarioTeam('human', [
-        scenarioSlot('PG', ['fusion-dance']),
-        scenarioSlot('SG', ['fusion-dance']),
-        ...plainSlots().slice(2),
-      ]),
+      buildScenarioTeam('human', [scenarioSlot('PG', ['fusion-dance']), scenarioSlot('SG', ['fusion-dance']), ...plainSlots().slice(2)]),
     ).toThrow(/fusion-dance has 2 owners/);
   });
 });
@@ -335,9 +304,7 @@ describe('buzzer bandit and charity casino', () => {
   it('doubles only late-clock makes for the buzzer bandit owner', () => {
     const human = buildScenarioTeam('human', humanSlotMutation('PG', 'buzzer-bandit'));
     const run = searchScenario(96, human, away, (candidate) =>
-      candidate.tape.events.some(
-        (event) => event.kind === 'buzzer-bandit' && event.outcome === 'doubled',
-      ),
+      candidate.tape.events.some((event) => event.kind === 'buzzer-bandit' && event.outcome === 'doubled'),
     );
     expect(run, 'expected a late-clock make').not.toBeNull();
     if (run === null) return;
@@ -360,10 +327,7 @@ describe('buzzer bandit and charity casino', () => {
   });
 
   it('stacks a buzzer-bandit miss penalty with a double-or-nothing gift on the same miss', () => {
-    const human = buildScenarioTeam('human', [
-      scenarioSlot('PG', ['buzzer-bandit', 'double-or-nothing']),
-      ...plainSlots().slice(1),
-    ]);
+    const human = buildScenarioTeam('human', [scenarioSlot('PG', ['buzzer-bandit', 'double-or-nothing']), ...plainSlots().slice(1)]);
     const run = searchScenario(
       96,
       human,
@@ -371,17 +335,13 @@ describe('buzzer bandit and charity casino', () => {
       (candidate) => {
         return candidate.tape.events.some((event) => {
           if (event.kind !== 'buzzer-bandit' || event.outcome !== 'penalized') return false;
-          const buzzerEntry = candidate.tape.scoring.find(
-            (entry) => entry.sequence === event.scoringSequence,
-          );
+          const buzzerEntry = candidate.tape.scoring.find((entry) => entry.sequence === event.scoringSequence);
           if (buzzerEntry === undefined) return false;
           return candidate.tape.scoring.some(
             (entry) =>
               entry.kind === 'bonus' &&
               entry.originalEventSequence === buzzerEntry.originalEventSequence &&
-              entry.addends.some(
-                (addend) => addend.source === 'double-or-nothing' && addend.points === 1,
-              ),
+              entry.addends.some((addend) => addend.source === 'double-or-nothing' && addend.points === 1),
           );
         });
       },
@@ -389,13 +349,9 @@ describe('buzzer bandit and charity casino', () => {
     );
     expect(run, 'expected a stacked double-or-nothing gift and buzzer-bandit miss').not.toBeNull();
     if (run === null) return;
-    const stacked = eventsOf(run, 'buzzer-bandit').find(
-      (event) => event.kind === 'buzzer-bandit' && event.outcome === 'penalized',
-    );
+    const stacked = eventsOf(run, 'buzzer-bandit').find((event) => event.kind === 'buzzer-bandit' && event.outcome === 'penalized');
     if (stacked?.kind !== 'buzzer-bandit') throw new Error('missing stacked penalty');
-    const buzzerEntry = run.tape.scoring.find(
-      (entry) => entry.sequence === stacked.scoringSequence,
-    );
+    const buzzerEntry = run.tape.scoring.find((entry) => entry.sequence === stacked.scoringSequence);
     expect(buzzerEntry?.points).toBe(-1);
     const doubleEntry = run.tape.scoring.find(
       (entry) =>
@@ -412,9 +368,7 @@ describe('buzzer bandit and charity casino', () => {
     const human = buildScenarioTeam('human', humanSlotMutation('PG', 'charity-casino'));
     const ownerInstanceId = human.starters[0]?.instanceId ?? '';
     const run = searchScenario(48, human, away, (candidate) =>
-      candidate.tape.events.some(
-        (event) => event.kind === 'charity-casino' && event.outcome === 'missed',
-      ),
+      candidate.tape.events.some((event) => event.kind === 'charity-casino' && event.outcome === 'missed'),
     );
     expect(run, 'expected a missed charity free throw').not.toBeNull();
     if (run === null) return;
@@ -434,15 +388,10 @@ describe('buzzer bandit and charity casino', () => {
         expect(bonus?.points).toBe(2);
       }
     }
-    const bonusTotal = run.tape.scoring
-      .filter((entry) => entry.kind === 'bonus')
-      .reduce((sum, entry) => sum + entry.points, 0);
+    const bonusTotal = run.tape.scoring.filter((entry) => entry.kind === 'bonus').reduce((sum, entry) => sum + entry.points, 0);
     expect(bonusTotal).toBeGreaterThan(0);
     expect(run.result.away.teamBonusPoints).toBe(bonusTotal);
-    const awayParticipantPoints = run.result.away.participants.reduce(
-      (sum, line) => sum + line.points,
-      0,
-    );
+    const awayParticipantPoints = run.result.away.participants.reduce((sum, line) => sum + line.points, 0);
     expect(run.result.away.points - awayParticipantPoints).toBe(bonusTotal);
   });
 });
@@ -466,9 +415,7 @@ describe('fusion dance runtime', () => {
     expect(donor).toBeDefined();
     for (let index = 0; index < 3; index += 1) {
       const run = runScenario(human, away, `havoc-fusion-pair-${String(index)}`);
-      const applied = run.tape.events.filter(
-        (event) => event.kind === 'fusion-dance' && event.outcome === 'applied',
-      );
+      const applied = run.tape.events.filter((event) => event.kind === 'fusion-dance' && event.outcome === 'applied');
       expect(applied).toHaveLength(1);
       const event = applied[0];
       if (event?.kind !== 'fusion-dance') throw new Error('missing fusion application');
@@ -487,9 +434,7 @@ describe('fusion dance runtime', () => {
     ]);
     const donor = human.starters[2];
     const run = runScenario(human, away, 'havoc-fusion-tie');
-    const applied = run.tape.events.find(
-      (event) => event.kind === 'fusion-dance' && event.outcome === 'applied',
-    );
+    const applied = run.tape.events.find((event) => event.kind === 'fusion-dance' && event.outcome === 'applied');
     if (applied?.kind !== 'fusion-dance') throw new Error('missing fusion application');
     expect(applied.donorInstanceId).toBe(donor?.instanceId as string);
   });
@@ -501,35 +446,20 @@ describe('fusion dance runtime', () => {
       ['fusion-v29-12', true],
     ] as const) {
       const { tape } = runScenario(human, away, seed);
-      const applied = tape.events.find(
-        (event) => event.kind === 'fusion-dance' && event.outcome === 'applied',
-      );
+      const applied = tape.events.find((event) => event.kind === 'fusion-dance' && event.outcome === 'applied');
       if (applied?.kind !== 'fusion-dance') throw new Error('missing fusion application');
       if (!ownerExits) {
-        expect(
-          tape.events.some(
-            (event) =>
-              event.kind === 'substitution' && event.outInstanceId === applied.donorInstanceId,
-          ),
-        ).toBe(true);
+        expect(tape.events.some((event) => event.kind === 'substitution' && event.outInstanceId === applied.donorInstanceId)).toBe(true);
       }
-      expect(
-        tape.events.some(
-          (event) =>
-            event.kind === 'substitution' && event.outInstanceId === applied.ownerInstanceId,
-        ),
-      ).toBe(ownerExits);
-      expect(
-        tape.events.some((event) => event.kind === 'fusion-dance' && event.outcome === 'ended'),
-      ).toBe(ownerExits);
+      expect(tape.events.some((event) => event.kind === 'substitution' && event.outInstanceId === applied.ownerInstanceId)).toBe(
+        ownerExits,
+      );
+      expect(tape.events.some((event) => event.kind === 'fusion-dance' && event.outcome === 'ended')).toBe(ownerExits);
     }
   });
 
   it('changes outcomes, replays identically, and records swap seconds', () => {
-    const human = buildScenarioTeam('human', [
-      scenarioSlot('PG', ['fusion-dance']),
-      ...plainSlots().slice(1),
-    ]);
+    const human = buildScenarioTeam('human', [scenarioSlot('PG', ['fusion-dance']), ...plainSlots().slice(1)]);
     const baseline = buildScenarioTeam('human', plainSlots());
     let differed = false;
     for (let index = 0; index < 4 && !differed; index += 1) {
@@ -572,13 +502,10 @@ describe('basketball darwinism runtime', () => {
       reductions.set(event.shooterInstanceId, event.shooterDecayAfter);
     }
     const expectedChanges = events.reduce(
-      (sum, event) =>
-        sum + (event.kind === 'darwinism' ? decayDeltaOf(run, event.shooterInstanceId) : 0),
+      (sum, event) => sum + (event.kind === 'darwinism' ? decayDeltaOf(run, event.shooterInstanceId) : 0),
       0,
     );
-    const rollup = run.result.rollups.filter(
-      (entry) => entry.mutationId === 'basketball-darwinism',
-    );
+    const rollup = run.result.rollups.filter((entry) => entry.mutationId === 'basketball-darwinism');
     expect(rollup).toHaveLength(2);
     for (const entry of rollup) {
       expect(entry.triggers).toBeGreaterThan(0);
@@ -586,9 +513,7 @@ describe('basketball darwinism runtime', () => {
       expect(entry.ratingChanges).toBeLessThanOrEqual(entry.triggers * 5);
     }
     const wholeGame = rollup.find((entry) => entry.triggers === events.length);
-    expect(wholeGame?.ratingChanges, 'owner active for every make decays the full sum').toBe(
-      expectedChanges,
-    );
+    expect(wholeGame?.ratingChanges, 'owner active for every make decays the full sum').toBe(expectedChanges);
   });
 
   it('stops new reductions when the owner exits and resets next game', () => {
@@ -601,17 +526,12 @@ describe('basketball darwinism runtime', () => {
       96,
       human,
       away,
-      (candidate) =>
-        candidate.tape.events.some(
-          (event) => event.kind === 'substitution' && event.outInstanceId === ownerInstanceId,
-        ),
+      (candidate) => candidate.tape.events.some((event) => event.kind === 'substitution' && event.outInstanceId === ownerInstanceId),
       'havoc-darwinism-exit',
     );
     expect(run, 'expected a darwinism owner exit').not.toBeNull();
     if (run === null) return;
-    const exit = run.tape.events.find(
-      (event) => event.kind === 'substitution' && event.outInstanceId === ownerInstanceId,
-    );
+    const exit = run.tape.events.find((event) => event.kind === 'substitution' && event.outInstanceId === ownerInstanceId);
     if (exit === undefined) return;
     const events = eventsOf(run, 'darwinism');
     expect(events.length).toBeGreaterThan(0);

@@ -2,20 +2,76 @@ import { SHOT_ZONES } from '../domain/zones.ts';
 import type { GameRecorder, RecorderPlayer, RecorderSide, SideIndex } from './recorder.ts';
 import type { TripContext } from './possession.ts';
 import { POSSESSION_STARTS } from './possession-tables.ts';
-import { POSSESSION_DYNAMIC_DOUBLES, POSSESSION_DYNAMIC_FORCED_ACTOR, POSSESSION_DYNAMIC_OFFENSE, POSSESSION_DYNAMIC_PASS_INTERCEPTION_CHANCE, POSSESSION_DYNAMIC_PERIOD_FOULS, POSSESSION_DYNAMIC_PERIOD_INDEX, POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET, POSSESSION_DYNAMIC_POSSESSION_START_INDEX, POSSESSION_DYNAMIC_RNG_STATE, POSSESSION_DYNAMIC_SCORE_MARGIN, POSSESSION_DYNAMIC_SECONDS_REMAINING, POSSESSION_DYNAMIC_SHOT_CLOCK, POSSESSION_HOOK_DOUBLES, POSSESSION_INPUT_DOUBLES, POSSESSION_OUTPUT_DOUBLES, POSSESSION_OUTPUT_ENDED, POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET, POSSESSION_OUTPUT_PERIOD_FOULS, POSSESSION_OUTPUT_POSSESSION_START_INDEX, POSSESSION_OUTPUT_RNG_STATE, POSSESSION_OUTPUT_SECONDS_REMAINING, POSSESSION_OUTPUT_SHOT_CLOCK, POSSESSION_STAT_ASSISTED_FIELD_GOALS, POSSESSION_STAT_ASSIST_OPPORTUNITIES, POSSESSION_STAT_ASSISTS, POSSESSION_STAT_BLOCKS, POSSESSION_STAT_CONTESTED_SHOTS, POSSESSION_STAT_DEFENSIVE_REBOUND_CHANCES, POSSESSION_STAT_DEFENSIVE_REBOUNDS, POSSESSION_STAT_FIELDS, POSSESSION_STAT_FIELD_GOAL_ATTEMPTS, POSSESSION_STAT_FIELD_GOAL_MAKES, POSSESSION_STAT_FOULS, POSSESSION_STAT_FREE_THROW_ATTEMPTS, POSSESSION_STAT_FREE_THROW_MAKES, POSSESSION_STAT_FREE_THROW_TRIPS, POSSESSION_STAT_OFFENSIVE_REBOUND_CHANCES, POSSESSION_STAT_OFFENSIVE_REBOUNDS, POSSESSION_STAT_POSSESSIONS, POSSESSION_STAT_POINTS, POSSESSION_STAT_REBOUND_OPPORTUNITIES, POSSESSION_STAT_SHOT_CLOCK_VIOLATIONS, POSSESSION_STAT_STEALS, POSSESSION_STAT_TEAM_REBOUNDS, POSSESSION_STAT_THREE_ATTEMPTS, POSSESSION_STAT_THREE_MAKES, POSSESSION_STAT_TURNOVERS, POSSESSION_STAT_UNASSISTED_FIELD_GOALS, POSSESSION_STAT_ZONE_ATTEMPTS, POSSESSION_STAT_ZONE_MAKES } from './wasm/possession-layout.gen.ts';
+import {
+  POSSESSION_DYNAMIC_DOUBLES,
+  POSSESSION_DYNAMIC_FORCED_ACTOR,
+  POSSESSION_DYNAMIC_OFFENSE,
+  POSSESSION_DYNAMIC_PASS_INTERCEPTION_CHANCE,
+  POSSESSION_DYNAMIC_PERIOD_FOULS,
+  POSSESSION_DYNAMIC_PERIOD_INDEX,
+  POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET,
+  POSSESSION_DYNAMIC_POSSESSION_START_INDEX,
+  POSSESSION_DYNAMIC_RNG_STATE,
+  POSSESSION_DYNAMIC_SCORE_MARGIN,
+  POSSESSION_DYNAMIC_SECONDS_REMAINING,
+  POSSESSION_DYNAMIC_SHOT_CLOCK,
+  POSSESSION_HOOK_DOUBLES,
+  POSSESSION_INPUT_DOUBLES,
+  POSSESSION_OUTPUT_DOUBLES,
+  POSSESSION_OUTPUT_ENDED,
+  POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET,
+  POSSESSION_OUTPUT_PERIOD_FOULS,
+  POSSESSION_OUTPUT_POSSESSION_START_INDEX,
+  POSSESSION_OUTPUT_RNG_STATE,
+  POSSESSION_OUTPUT_SECONDS_REMAINING,
+  POSSESSION_OUTPUT_SHOT_CLOCK,
+  POSSESSION_STAT_ASSISTED_FIELD_GOALS,
+  POSSESSION_STAT_ASSIST_OPPORTUNITIES,
+  POSSESSION_STAT_ASSISTS,
+  POSSESSION_STAT_BLOCKS,
+  POSSESSION_STAT_CONTESTED_SHOTS,
+  POSSESSION_STAT_DEFENSIVE_REBOUND_CHANCES,
+  POSSESSION_STAT_DEFENSIVE_REBOUNDS,
+  POSSESSION_STAT_FIELDS,
+  POSSESSION_STAT_FIELD_GOAL_ATTEMPTS,
+  POSSESSION_STAT_FIELD_GOAL_MAKES,
+  POSSESSION_STAT_FOULS,
+  POSSESSION_STAT_FREE_THROW_ATTEMPTS,
+  POSSESSION_STAT_FREE_THROW_MAKES,
+  POSSESSION_STAT_FREE_THROW_TRIPS,
+  POSSESSION_STAT_OFFENSIVE_REBOUND_CHANCES,
+  POSSESSION_STAT_OFFENSIVE_REBOUNDS,
+  POSSESSION_STAT_POSSESSIONS,
+  POSSESSION_STAT_POINTS,
+  POSSESSION_STAT_REBOUND_OPPORTUNITIES,
+  POSSESSION_STAT_SHOT_CLOCK_VIOLATIONS,
+  POSSESSION_STAT_STEALS,
+  POSSESSION_STAT_TEAM_REBOUNDS,
+  POSSESSION_STAT_THREE_ATTEMPTS,
+  POSSESSION_STAT_THREE_MAKES,
+  POSSESSION_STAT_TURNOVERS,
+  POSSESSION_STAT_UNASSISTED_FIELD_GOALS,
+  POSSESSION_STAT_ZONE_ATTEMPTS,
+  POSSESSION_STAT_ZONE_MAKES,
+} from './wasm/possession-layout.gen.ts';
 import { _NO_STRUCK, _POSSESSION_START_INDEX } from './possession-player-tables.ts';
 import type { _Runtime, _StaticLayout } from './possession-player-tables.ts';
 import { _wasmRuntime } from './possession-wasm.ts';
-import { _buildStatic, _canUseInternalRng, _dynamicView, _evidenceState, _inputView, _outputView, _runtimes, _struckKeyOf, _teamIndex, _wasmState } from './possession-static.ts';
+import {
+  _buildStatic,
+  _canUseInternalRng,
+  _dynamicView,
+  _evidenceState,
+  _inputView,
+  _outputView,
+  _runtimes,
+  _struckKeyOf,
+  _teamIndex,
+  _wasmState,
+} from './possession-static.ts';
 
 function createRuntime(ctx: TripContext, recorder: GameRecorder): _Runtime {
-  return {
-    ctx,
-    recorder,
-    current: null,
-    entries: [],
-    currentOffense: 0,
-  };
+  return { ctx, recorder, current: null, entries: [], currentOffense: 0 };
 }
 function loadStatic(runtime: _Runtime, layout: _StaticLayout): void {
   if (layout.data !== null) {
@@ -74,28 +130,21 @@ function writeDynamic(runtime: _Runtime, offense: SideIndex): void {
   const ctx = runtime.ctx;
   const layout = runtime.current;
   if (layout === null) throw new Error('possession: static preparation missing');
-  const values = _dynamicView(
-    _wasmRuntime().input_ptr() + layout.dynamicOffset * 8,
-    POSSESSION_DYNAMIC_DOUBLES,
-  );
+  const values = _dynamicView(_wasmRuntime().input_ptr() + layout.dynamicOffset * 8, POSSESSION_DYNAMIC_DOUBLES);
   const clock = ctx.havoc !== undefined ? ctx.havoc.fullShotClock(offense) : -1;
   values[POSSESSION_DYNAMIC_OFFENSE] = offense;
   values[POSSESSION_DYNAMIC_SECONDS_REMAINING] = ctx.state.secondsRemaining;
   values[POSSESSION_DYNAMIC_PERIOD_INDEX] = ctx.state.periodIndex;
   values[POSSESSION_DYNAMIC_PERIOD_FOULS] = ctx.state.periodFouls[0];
   values[POSSESSION_DYNAMIC_PERIOD_FOULS + 1] = ctx.state.periodFouls[1];
-  values[POSSESSION_DYNAMIC_POSSESSION_START_INDEX] =
-    _POSSESSION_START_INDEX.get(ctx.possessionStart) ?? -1;
+  values[POSSESSION_DYNAMIC_POSSESSION_START_INDEX] = _POSSESSION_START_INDEX.get(ctx.possessionStart) ?? -1;
   values[POSSESSION_DYNAMIC_SHOT_CLOCK] = clock;
   values[POSSESSION_DYNAMIC_RNG_STATE] = layout.internalRng ? (ctx.rng.getState?.() ?? 0) >>> 0 : 0;
-  values[POSSESSION_DYNAMIC_SCORE_MARGIN] =
-    ctx.recorder.sides[offense].points - ctx.recorder.sides[offense === 0 ? 1 : 0].points;
+  values[POSSESSION_DYNAMIC_SCORE_MARGIN] = ctx.recorder.sides[offense].points - ctx.recorder.sides[offense === 0 ? 1 : 0].points;
   for (const side of [0, 1] as const) {
     const forced = ctx.apron?.forcedActor(ctx.teams[side]) ?? null;
-    values[POSSESSION_DYNAMIC_FORCED_ACTOR + side] =
-      forced === null ? -1 : _teamIndex(ctx, side, forced);
-    values[POSSESSION_DYNAMIC_PASS_INTERCEPTION_CHANCE + side] =
-      ctx.apron?.passInterceptionChance?.(side) ?? 0;
+    values[POSSESSION_DYNAMIC_FORCED_ACTOR + side] = forced === null ? -1 : _teamIndex(ctx, side, forced);
+    values[POSSESSION_DYNAMIC_PASS_INTERCEPTION_CHANCE + side] = ctx.apron?.passInterceptionChance?.(side) ?? 0;
   }
   let cursor = POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET;
   for (const side of [0, 1] as const) {
@@ -222,11 +271,7 @@ function applyOutput(runtime: _Runtime, output: Float64Array): void {
   }
 }
 
-export function resolvePossessionTripWithWasm(
-  ctx: TripContext,
-  offenseSide: SideIndex,
-  recorder: GameRecorder,
-): boolean {
+export function resolvePossessionTripWithWasm(ctx: TripContext, offenseSide: SideIndex, recorder: GameRecorder): boolean {
   let runtime = _runtimes.get(ctx);
   if (runtime === undefined) {
     runtime = createRuntime(ctx, recorder);
@@ -257,31 +302,17 @@ function snapshotSharedKernel(): KernelSnapshot {
   const wasm = _wasmRuntime();
   return {
     input: new Float64Array(wasm.memory.buffer, wasm.input_ptr(), POSSESSION_INPUT_DOUBLES).slice(),
-    output: new Float64Array(
-      wasm.memory.buffer,
-      wasm.output_ptr(),
-      POSSESSION_OUTPUT_DOUBLES,
-    ).slice(),
-    hook: new Float64Array(
-      wasm.memory.buffer,
-      wasm.hook_output_ptr(),
-      POSSESSION_HOOK_DOUBLES,
-    ).slice(),
+    output: new Float64Array(wasm.memory.buffer, wasm.output_ptr(), POSSESSION_OUTPUT_DOUBLES).slice(),
+    hook: new Float64Array(wasm.memory.buffer, wasm.hook_output_ptr(), POSSESSION_HOOK_DOUBLES).slice(),
     layout: _wasmState.loadedLayout,
   };
 }
 
 function restoreSharedKernel(snapshot: KernelSnapshot): void {
   const wasm = _wasmRuntime();
-  new Float64Array(wasm.memory.buffer, wasm.input_ptr(), POSSESSION_INPUT_DOUBLES).set(
-    snapshot.input,
-  );
-  new Float64Array(wasm.memory.buffer, wasm.output_ptr(), POSSESSION_OUTPUT_DOUBLES).set(
-    snapshot.output,
-  );
-  new Float64Array(wasm.memory.buffer, wasm.hook_output_ptr(), POSSESSION_HOOK_DOUBLES).set(
-    snapshot.hook,
-  );
+  new Float64Array(wasm.memory.buffer, wasm.input_ptr(), POSSESSION_INPUT_DOUBLES).set(snapshot.input);
+  new Float64Array(wasm.memory.buffer, wasm.output_ptr(), POSSESSION_OUTPUT_DOUBLES).set(snapshot.output);
+  new Float64Array(wasm.memory.buffer, wasm.hook_output_ptr(), POSSESSION_HOOK_DOUBLES).set(snapshot.hook);
   _wasmState.loadedLayout = snapshot.layout;
 }
 

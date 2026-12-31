@@ -1,12 +1,79 @@
 import type { Table } from 'dexie';
 import { z } from 'zod';
-import { HAVOC_GAME_BATCH_LIMIT, HAVOC_GAME_COUNT, HAVOC_SAVE_SCHEMA_VERSION, HavocLoadError, canonicalJson, freezeHavocLockedInputs, havocLockedSnapshotDigest, havocCommandResultSchema, havocCommandSchema, havocComparisonSchema, havocGameResultSchema, havocGameTapeSchema, havocReportSchema, havocRunStateSchema, havocRunProgressSchema, seasonDigestHex, type CommandId, type HavocAcceptGameCommand, type HavocAcceptNormalGameCommand, type HavocApplyGameBatchInput, type HavocApplyOutcomeInput, type HavocCommand, type HavocCommandResult, type HavocComparison, type HavocGameResult, type HavocGameTape, type HavocReport, type HavocRunState, type HavocVariant, type Id } from '@hoop-rush/data-contracts';
+import {
+  HAVOC_GAME_BATCH_LIMIT,
+  HAVOC_GAME_COUNT,
+  HAVOC_SAVE_SCHEMA_VERSION,
+  HavocLoadError,
+  canonicalJson,
+  freezeHavocLockedInputs,
+  havocLockedSnapshotDigest,
+  havocCommandResultSchema,
+  havocCommandSchema,
+  havocComparisonSchema,
+  havocGameResultSchema,
+  havocGameTapeSchema,
+  havocReportSchema,
+  havocRunStateSchema,
+  havocRunProgressSchema,
+  seasonDigestHex,
+  type CommandId,
+  type HavocAcceptGameCommand,
+  type HavocAcceptNormalGameCommand,
+  type HavocApplyGameBatchInput,
+  type HavocApplyOutcomeInput,
+  type HavocCommand,
+  type HavocCommandResult,
+  type HavocComparison,
+  type HavocGameResult,
+  type HavocGameTape,
+  type HavocReport,
+  type HavocRunState,
+  type HavocVariant,
+  type Id,
+} from '@hoop-rush/data-contracts';
 import { HavocStateDigest, evaluateHavocAchievements, havocAchievementFactsFromRun } from '@hoop-rush/engine';
-import { HAVOC_ACTIVE_RECORD_ID, havocDigestTextSchema, storedHavocActiveRunSchema, storedHavocLockedInputsSchema, type StoredHavocState, storedHavocCommandRowSchema, storedHavocCompletedRunSchema, storedHavocGameRowSchema, storedHavocHistoryRowSchema, storedHavocRetainedTapeSchema, type StoredHavocActiveRun, type StoredHavocCommandRow, type StoredHavocCompletedRun, type StoredHavocHistoryRow } from '../schemas/havoc-record.ts';
+import {
+  HAVOC_ACTIVE_RECORD_ID,
+  havocDigestTextSchema,
+  storedHavocActiveRunSchema,
+  storedHavocLockedInputsSchema,
+  type StoredHavocState,
+  storedHavocCommandRowSchema,
+  storedHavocCompletedRunSchema,
+  storedHavocGameRowSchema,
+  storedHavocHistoryRowSchema,
+  storedHavocRetainedTapeSchema,
+  type StoredHavocActiveRun,
+  type StoredHavocCommandRow,
+  type StoredHavocCompletedRun,
+  type StoredHavocHistoryRow,
+} from '../schemas/havoc-record.ts';
 import { HoopRushDatabase } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
-import { assertExpectedRevision, assertOutcomeIdentity, assertOutcomeRevisions, classifyAdvance, readStoredCommand, SaveConflictError, SaveStaleError, settledAdvanceResult } from './save-envelope.ts';
-import { canonicalEquals, compoundRangeRows, deleteWhereEquals, getParsedRecord, makeInvariant, type InvariantFunction, parseOptionalRecord, parseRecord, parseVersionedRecord, readParsedHistory, runIdOfRow } from './support.ts';
+import {
+  assertExpectedRevision,
+  assertOutcomeIdentity,
+  assertOutcomeRevisions,
+  classifyAdvance,
+  readStoredCommand,
+  SaveConflictError,
+  SaveStaleError,
+  settledAdvanceResult,
+} from './save-envelope.ts';
+import {
+  canonicalEquals,
+  compoundRangeRows,
+  deleteWhereEquals,
+  getParsedRecord,
+  makeInvariant,
+  type InvariantFunction,
+  parseOptionalRecord,
+  parseRecord,
+  parseVersionedRecord,
+  readParsedHistory,
+  runIdOfRow,
+} from './support.ts';
 
 export type {
   HavocApplyGameBatchInput,
@@ -15,9 +82,7 @@ export type {
   HavocGameBatchCommit,
 } from '@hoop-rush/data-contracts';
 
-export type HavocHistoryEntry = Omit<StoredHavocHistoryRow, 'saveSchemaVersion' | 'runId'> & {
-  runId: string;
-};
+export type HavocHistoryEntry = Omit<StoredHavocHistoryRow, 'saveSchemaVersion' | 'runId'> & { runId: string };
 
 export type { HavocLoadFailureCode } from '@hoop-rush/data-contracts';
 
@@ -55,10 +120,10 @@ export class HavocStaleRevisionError extends SaveStaleError {
   readonly expectedRevision: number;
   readonly actualRevision: number;
   constructor(commandId: string, expectedRevision: number, actualRevision: number) {
-    super(
-      `havoc command ${commandId} expected revision ${String(expectedRevision)} but the stored run is at ${String(actualRevision)}`,
-      { expected: expectedRevision, actual: actualRevision },
-    );
+    super(`havoc command ${commandId} expected revision ${String(expectedRevision)} but the stored run is at ${String(actualRevision)}`, {
+      expected: expectedRevision,
+      actual: actualRevision,
+    });
     this.name = 'HavocStaleRevisionError';
     this.commandId = commandId;
     this.expectedRevision = expectedRevision;
@@ -70,9 +135,7 @@ export class HavocActiveRunExistsError extends Error {
   readonly activeRunId: string | null;
   readonly requestedRunId: string;
   constructor(activeRunId: string | null, requestedRunId: string) {
-    super(
-      `havoc run ${requestedRunId} cannot start while ${activeRunId ?? 'another run'} is active`,
-    );
+    super(`havoc run ${requestedRunId} cannot start while ${activeRunId ?? 'another run'} is active`);
     this.name = 'HavocActiveRunExistsError';
     this.activeRunId = activeRunId;
     this.requestedRunId = requestedRunId;
@@ -143,12 +206,7 @@ function parseStored<T>(schema: z.ZodType<T>, row: unknown, label: string): T {
 }
 
 function parseInput<T>(schema: z.ZodType<T>, value: unknown, label: string): T {
-  return parseRecord(
-    schema,
-    value,
-    label,
-    (diagnostic) => new HavocOutcomeIntegrityError([diagnostic]),
-  );
+  return parseRecord(schema, value, label, (diagnostic) => new HavocOutcomeIntegrityError([diagnostic]));
 }
 
 function integrityError(message: string): HavocOutcomeIntegrityError {
@@ -165,14 +223,8 @@ function asRunId(runId: string): Id {
   return runId as Id;
 }
 
-function parseOutcomeState(
-  rawState: HavocRunState,
-  command: HavocCommand | null,
-  accepted: boolean,
-): ParsedOutcomeState {
-  const direct = accepted
-    ? havocRunProgressSchema.safeParse(rawState)
-    : havocRunStateSchema.safeParse(rawState);
+function parseOutcomeState(rawState: HavocRunState, command: HavocCommand | null, accepted: boolean): ParsedOutcomeState {
+  const direct = accepted ? havocRunProgressSchema.safeParse(rawState) : havocRunStateSchema.safeParse(rawState);
   if (direct.success) {
     const draftAbandoned =
       direct.data.phase === 'draft' &&
@@ -183,22 +235,11 @@ function parseOutcomeState(
   throw new HavocOutcomeIntegrityError([`outcome state: ${direct.error.message}`]);
 }
 
-function parseGameArtifact(artifact: {
-  result: HavocGameResult;
-  inputDigest: string;
-  resultDigest: string;
-}): ParsedGameArtifact {
+function parseGameArtifact(artifact: { result: HavocGameResult; inputDigest: string; resultDigest: string }): ParsedGameArtifact {
   const result = parseInput(havocGameResultSchema, artifact.result, 'game result');
   const inputDigest = parseInput(havocDigestTextSchema, artifact.inputDigest, 'game input digest');
-  const resultDigest = parseInput(
-    havocDigestTextSchema,
-    artifact.resultDigest,
-    'game result digest',
-  );
-  invariant(
-    result.inputDigest === inputDigest,
-    'game artifact input digest does not match the game result',
-  );
+  const resultDigest = parseInput(havocDigestTextSchema, artifact.resultDigest, 'game result digest');
+  invariant(result.inputDigest === inputDigest, 'game artifact input digest does not match the game result');
   return { result, inputDigest, resultDigest };
 }
 
@@ -238,17 +279,11 @@ function storedCommandRowOf(
   );
 }
 
-function parseTapeArtifact(artifact: {
-  tape: HavocGameTape;
-  tapeDigest: string;
-  selectedRank?: number;
-}): ParsedTapeArtifact {
+function parseTapeArtifact(artifact: { tape: HavocGameTape; tapeDigest: string; selectedRank?: number }): ParsedTapeArtifact {
   const tape = parseInput(havocGameTapeSchema, artifact.tape, 'retained tape');
   const tapeDigest = parseInput(havocDigestTextSchema, artifact.tapeDigest, 'tape digest');
   const selectedRank =
-    artifact.selectedRank === undefined
-      ? null
-      : parseInput(z.number().int().nonnegative(), artifact.selectedRank, 'tape selected rank');
+    artifact.selectedRank === undefined ? null : parseInput(z.number().int().nonnegative(), artifact.selectedRank, 'tape selected rank');
   return { tape, tapeDigest, selectedRank };
 }
 
@@ -262,15 +297,10 @@ function assertCommandArtifacts(
   if (command.command === 'accept-havoc-game' || command.command === 'accept-havoc-normal-game') {
     const expectedVariant = command.command === 'accept-havoc-game' ? 'havoc' : 'normal';
     if (game !== null) {
-      invariant(
-        game.result.variant === expectedVariant,
-        'game result variant does not match the accept command',
-      );
+      invariant(game.result.variant === expectedVariant, 'game result variant does not match the accept command');
       const summary = command.summary;
-      const humanScore =
-        game.result.humanSide === 'home' ? game.result.home.points : game.result.away.points;
-      const opponentScore =
-        game.result.humanSide === 'home' ? game.result.away.points : game.result.home.points;
+      const humanScore = game.result.humanSide === 'home' ? game.result.home.points : game.result.away.points;
+      const opponentScore = game.result.humanSide === 'home' ? game.result.away.points : game.result.home.points;
       invariant(
         summary.gameNumber === game.result.gameNumber &&
           summary.variant === game.result.variant &&
@@ -283,10 +313,7 @@ function assertCommandArtifacts(
         'accept command summary does not match the game artifact',
       );
     }
-    invariant(
-      comparison === null && report === null,
-      'comparison and report artifacts require a complete-havoc-comparison command',
-    );
+    invariant(comparison === null && report === null, 'comparison and report artifacts require a complete-havoc-comparison command');
     return;
   }
   if (command.command === 'complete-havoc-comparison') {
@@ -297,10 +324,7 @@ function assertCommandArtifacts(
     );
     return;
   }
-  invariant(
-    game === null && tape === null && comparison === null && report === null,
-    'outcome artifacts do not match the command kind',
-  );
+  invariant(game === null && tape === null && comparison === null && report === null, 'outcome artifacts do not match the command kind');
 }
 
 function parseGameBatch(input: HavocApplyGameBatchInput): ParsedGameCommit[] {
@@ -320,53 +344,27 @@ function parseGameBatch(input: HavocApplyGameBatchInput): ParsedGameCommit[] {
     const state = parsedState.state;
     invariant(result.status === 'accepted', 'game batches require accepted receipts');
     invariant(
-      result.commandId === command.commandId &&
-        result.runId === command.runId &&
-        result.runId === state.runId,
+      result.commandId === command.commandId && result.runId === command.runId && result.runId === state.runId,
       'batch game receipt does not match its command and state',
     );
-    invariant(
-      result.revisionAfter === result.revisionBefore + 1,
-      'each accepted game must advance the revision by one',
-    );
-    invariant(
-      command.expectedRevision === result.revisionBefore,
-      'batch game command revision does not match its receipt',
-    );
-    invariant(
-      state.revision === result.revisionAfter,
-      'batch game state revision does not match its receipt',
-    );
-    invariant(
-      state.phase === 'run' && state.locked !== null,
-      'game batches require a locked run state',
-    );
+    invariant(result.revisionAfter === result.revisionBefore + 1, 'each accepted game must advance the revision by one');
+    invariant(command.expectedRevision === result.revisionBefore, 'batch game command revision does not match its receipt');
+    invariant(state.revision === result.revisionAfter, 'batch game state revision does not match its receipt');
+    invariant(state.phase === 'run' && state.locked !== null, 'game batches require a locked run state');
     const game = parseGameArtifact(entry.game);
     assertCommandArtifacts(command, game, null, null, null);
-    invariant(
-      game.result.gameNumber === command.cursor,
-      'game batch cursor does not match the game result',
-    );
+    invariant(game.result.gameNumber === command.cursor, 'game batch cursor does not match the game result');
     invariant(
       command.command === 'accept-havoc-game'
         ? game.result.variant === 'havoc' && state.havocCursor === command.cursor
         : game.result.variant === 'normal' && state.normalCursor === command.cursor,
       'game batch command does not match the advanced cursor',
     );
-    return {
-      command,
-      result,
-      state,
-      game,
-      outcomeDigest: seasonDigestHex(canonicalJson(result)),
-    };
+    return { command, result, state, game, outcomeDigest: seasonDigestHex(canonicalJson(result)) };
   });
   const first = commits[0];
   if (first === undefined) return commits;
-  invariant(
-    input.expectedRevision === first.result.revisionBefore,
-    'game batch expected revision does not match the first receipt',
-  );
+  invariant(input.expectedRevision === first.result.revisionBefore, 'game batch expected revision does not match the first receipt');
   const runId = first.result.runId;
   const commandIds = new Set<string>();
   commits.forEach((commit, index) => {
@@ -376,18 +374,9 @@ function parseGameBatch(input: HavocApplyGameBatchInput): ParsedGameCommit[] {
     if (index === 0) return;
     const previous = commits[index - 1];
     if (previous === undefined) return;
-    invariant(
-      commit.result.revisionBefore === previous.result.revisionAfter,
-      'game batch revisions must be contiguous',
-    );
-    invariant(
-      commit.command.cursor === previous.command.cursor + 1,
-      'game batch cursors must be contiguous and ordered',
-    );
-    invariant(
-      commit.command.command === first.command.command,
-      'game batches cannot mix havoc and normal games',
-    );
+    invariant(commit.result.revisionBefore === previous.result.revisionAfter, 'game batch revisions must be contiguous');
+    invariant(commit.command.cursor === previous.command.cursor + 1, 'game batch cursors must be contiguous and ordered');
+    invariant(commit.command.command === first.command.command, 'game batches cannot mix havoc and normal games');
     invariant(
       first.command.command === 'accept-havoc-game'
         ? commit.state.normalCursor === previous.state.normalCursor
@@ -411,31 +400,24 @@ export class DexieHavocRepository {
     if (stored === null) return null;
     const hydrated = await this.hydrateState(stored.state);
     if (HavocStateDigest(hydrated) !== stored.stateDigest) {
-      throw new HavocPersistenceLoadError('corrupt', [
-        'active run state digest does not match its state',
-      ]);
+      throw new HavocPersistenceLoadError('corrupt', ['active run state digest does not match its state']);
     }
     return hydrated;
   }
 
   async clearActiveRun(): Promise<void> {
-    const { havocActiveRuns, havocCommands, havocGames, havocRetainedTapes, havocLockedInputs } =
-      this.db;
-    await this.db.transaction(
-      'rw',
-      [havocActiveRuns, havocCommands, havocGames, havocRetainedTapes, havocLockedInputs],
-      async () => {
-        const row: unknown = await havocActiveRuns.get(HAVOC_ACTIVE_RECORD_ID);
-        const runId = runIdOfRow(row);
-        if (runId !== null) {
-          await deleteWhereEquals(havocGames, 'runId', runId);
-          await deleteWhereEquals(havocCommands, 'runId', runId);
-          await deleteWhereEquals(havocRetainedTapes, 'runId', runId);
-          await deleteWhereEquals(havocLockedInputs, 'runId', runId);
-        }
-        await havocActiveRuns.delete(HAVOC_ACTIVE_RECORD_ID);
-      },
-    );
+    const { havocActiveRuns, havocCommands, havocGames, havocRetainedTapes, havocLockedInputs } = this.db;
+    await this.db.transaction('rw', [havocActiveRuns, havocCommands, havocGames, havocRetainedTapes, havocLockedInputs], async () => {
+      const row: unknown = await havocActiveRuns.get(HAVOC_ACTIVE_RECORD_ID);
+      const runId = runIdOfRow(row);
+      if (runId !== null) {
+        await deleteWhereEquals(havocGames, 'runId', runId);
+        await deleteWhereEquals(havocCommands, 'runId', runId);
+        await deleteWhereEquals(havocRetainedTapes, 'runId', runId);
+        await deleteWhereEquals(havocLockedInputs, 'runId', runId);
+      }
+      await havocActiveRuns.delete(HAVOC_ACTIVE_RECORD_ID);
+    });
   }
 
   async loadCommandResult(commandId: string): Promise<HavocCommandResult | null> {
@@ -445,20 +427,9 @@ export class DexieHavocRepository {
 
   async applyOutcome(input: HavocApplyOutcomeInput): Promise<HavocCommandResult> {
     const result = parseInput(havocCommandResultSchema, input.outcome.result, 'outcome result');
-    assertExpectedRevision({
-      expectedRevision: input.expectedRevision,
-      revisionBefore: result.revisionBefore,
-      fail: integrityError,
-    });
-    const command =
-      input.command === undefined
-        ? null
-        : parseInput(havocCommandSchema, input.command, 'outcome command');
-    const parsedState = parseOutcomeState(
-      input.outcome.state,
-      command,
-      result.status === 'accepted',
-    );
+    assertExpectedRevision({ expectedRevision: input.expectedRevision, revisionBefore: result.revisionBefore, fail: integrityError });
+    const command = input.command === undefined ? null : parseInput(havocCommandSchema, input.command, 'outcome command');
+    const parsedState = parseOutcomeState(input.outcome.state, command, result.status === 'accepted');
     const state = parsedState.state;
     assertOutcomeIdentity({
       result,
@@ -500,16 +471,10 @@ export class DexieHavocRepository {
       accepted || (game === null && tape === null && comparison === null && report === null),
       'rejected outcomes cannot carry persisted artifacts',
     );
-    invariant(
-      comparison === null || comparison.runId === result.runId,
-      'comparison belongs to another run',
-    );
+    invariant(comparison === null || comparison.runId === result.runId, 'comparison belongs to another run');
     invariant(report === null || report.runId === result.runId, 'report belongs to another run');
     invariant(
-      game === null ||
-        tape === null ||
-        (tape.tape.gameNumber === game.result.gameNumber &&
-          tape.tape.variant === game.result.variant),
+      game === null || tape === null || (tape.tape.gameNumber === game.result.gameNumber && tape.tape.variant === game.result.variant),
       'retained tape does not match the game artifact',
     );
     if (command !== null) {
@@ -522,8 +487,7 @@ export class DexieHavocRepository {
       const now = new Date().toISOString();
       const existing = await this.readCommandRow(result.commandId);
       const { active, completed } = await this.readRunRecords(result.runId);
-      const createShaped =
-        command !== null ? command.command === 'create-havoc-draft' : result.revisionBefore === 0;
+      const createShaped = command !== null ? command.command === 'create-havoc-draft' : result.revisionBefore === 0;
       const targetActive = !createShaped && active !== null && active.runId === result.runId;
       const targetCompleted = targetActive || createShaped ? null : completed;
       if (!createShaped && !targetActive && targetCompleted === null && existing === null) {
@@ -542,41 +506,26 @@ export class DexieHavocRepository {
         expectedHead: result.revisionBefore,
         currentHead,
         payloadOf: (row) => [row.command, row.result, row.outcomeDigest],
-        incomingPayloadOf: (incoming) => [
-          incoming.command,
-          incoming.result,
-          incoming.outcomeDigest,
-        ],
+        incomingPayloadOf: (incoming) => [incoming.command, incoming.result, incoming.outcomeDigest],
         resultOf: (row) => row.result,
         matches: (row, incoming) => {
           if (incoming.command !== null && row.command !== null) {
             return canonicalEquals(incoming.command, row.command);
           }
-          return (
-            row.outcomeDigest === incoming.outcomeDigest ||
-            canonicalEquals(row.result, incoming.result)
-          );
+          return row.outcomeDigest === incoming.outcomeDigest || canonicalEquals(row.result, incoming.result);
         },
       });
-      const replayed = settledAdvanceResult(
-        decision,
-        () => new HavocCommandConflictError(result.commandId),
-      );
+      const replayed = settledAdvanceResult(decision, () => new HavocCommandConflictError(result.commandId));
       if (replayed !== null) return replayed;
 
       if (createShaped) {
         if (active !== null || completed !== null) {
-          throw new HavocActiveRunExistsError(
-            active?.runId ?? completed?.runId ?? null,
-            result.runId,
-          );
+          throw new HavocActiveRunExistsError(active?.runId ?? completed?.runId ?? null, result.runId);
         }
         invariant(result.revisionBefore === 0, 'create commands must start at revision zero');
         invariant(state.phase === 'draft', 'create commands must produce a draft-phase run');
       } else if (decision.kind === 'stale') {
-        const actual = targetActive
-          ? active.state.revision
-          : (targetCompleted?.state.revision ?? 0);
+        const actual = targetActive ? active.state.revision : (targetCompleted?.state.revision ?? 0);
         throw new HavocStaleRevisionError(result.commandId, result.revisionBefore, actual);
       }
 
@@ -591,10 +540,7 @@ export class DexieHavocRepository {
         acceptedState === null || !hasArtifacts || archiveSnapshot || targetCompleted !== null,
         'comparison and report artifacts require a completed run',
       );
-      invariant(
-        !(targetActive && archiveSnapshot && completed !== null),
-        'active run already has a completed snapshot',
-      );
+      invariant(!(targetActive && archiveSnapshot && completed !== null), 'active run already has a completed snapshot');
 
       if (acceptedState !== null) {
         await this.saveAcceptedState({
@@ -613,11 +559,7 @@ export class DexieHavocRepository {
           await this.db.havocGames.put(storedGameOf(result.runId, game, now));
           const bindingId = `havoc:${result.runId}`;
           if (game.result.variant === 'havoc' && (await this.db.profileBindings.get(bindingId))) {
-            await this.recordProfileGame(
-              new DexieProfileRepository(this.db),
-              bindingId,
-              game.result,
-            );
+            await this.recordProfileGame(new DexieProfileRepository(this.db), bindingId, game.result);
           }
         }
         if (tape !== null) {
@@ -636,10 +578,8 @@ export class DexieHavocRepository {
           );
           await this.db.havocRetainedTapes.put(tapeRow);
         }
-        const finishedHavoc =
-          game?.result.variant === 'havoc' && game.result.gameNumber === HAVOC_GAME_COUNT;
-        const completedComparison =
-          acceptedState.comparisonStatus === 'complete' ? (comparison ?? report?.comparison) : null;
+        const finishedHavoc = game?.result.variant === 'havoc' && game.result.gameNumber === HAVOC_GAME_COUNT;
+        const completedComparison = acceptedState.comparisonStatus === 'complete' ? (comparison ?? report?.comparison) : null;
         if (finishedHavoc || completedComparison) {
           const bindingId = `havoc:${result.runId}`;
           if (await this.db.profileBindings.get(bindingId)) {
@@ -655,11 +595,7 @@ export class DexieHavocRepository {
           }
         }
         if (archiveSnapshot || targetCompleted !== null) {
-          await this.putHistory(
-            acceptedState,
-            targetCompleted?.createdAtIso ?? active?.createdAtIso ?? now,
-            now,
-          );
+          await this.putHistory(acceptedState, targetCompleted?.createdAtIso ?? active?.createdAtIso ?? now, now);
         }
       }
 
@@ -682,20 +618,14 @@ export class DexieHavocRepository {
       for (const commit of commits) {
         const existing = await this.readCommandRow(commit.result.commandId);
         if (existing === null) continue;
-        if (
-          !canonicalEquals(existing.command, commit.command) ||
-          !canonicalEquals(existing.result, commit.result)
-        ) {
+        if (!canonicalEquals(existing.command, commit.command) || !canonicalEquals(existing.result, commit.result)) {
           throw new HavocCommandConflictError(commit.result.commandId);
         }
         existingCount += 1;
         replayResult = existing.result;
       }
       if (existingCount > 0) {
-        invariant(
-          existingCount === commits.length && replayResult !== null,
-          'game batch is only partially stored',
-        );
+        invariant(existingCount === commits.length && replayResult !== null, 'game batch is only partially stored');
         return replayResult;
       }
 
@@ -705,15 +635,9 @@ export class DexieHavocRepository {
       if (!targetActive && targetCompleted === null) {
         throw new HavocRunNotFoundError(runId);
       }
-      const currentHead = targetActive
-        ? active.state.revision
-        : (targetCompleted?.state.revision ?? 0);
+      const currentHead = targetActive ? active.state.revision : (targetCompleted?.state.revision ?? 0);
       if (input.expectedRevision !== currentHead) {
-        throw new HavocStaleRevisionError(
-          last.result.commandId,
-          input.expectedRevision,
-          currentHead,
-        );
+        throw new HavocStaleRevisionError(last.result.commandId, input.expectedRevision, currentHead);
       }
 
       const acceptedState = last.state;
@@ -723,29 +647,18 @@ export class DexieHavocRepository {
       const baseCursor = variant === 'havoc' ? baseState.havocCursor : baseState.normalCursor;
       const first = commits[0];
       if (first === undefined) throw integrityError('game batch is empty');
-      invariant(
-        first.command.cursor === baseCursor + 1,
-        'game batch does not start at the next cursor',
-      );
-      const finalCursor =
-        variant === 'havoc' ? acceptedState.havocCursor : acceptedState.normalCursor;
-      invariant(
-        finalCursor === last.command.cursor,
-        'game batch state does not end at the last accepted cursor',
-      );
+      invariant(first.command.cursor === baseCursor + 1, 'game batch does not start at the next cursor');
+      const finalCursor = variant === 'havoc' ? acceptedState.havocCursor : acceptedState.normalCursor;
+      invariant(finalCursor === last.command.cursor, 'game batch state does not end at the last accepted cursor');
       const otherBase = variant === 'havoc' ? baseState.normalCursor : baseState.havocCursor;
-      const otherFinal =
-        variant === 'havoc' ? acceptedState.normalCursor : acceptedState.havocCursor;
+      const otherFinal = variant === 'havoc' ? acceptedState.normalCursor : acceptedState.havocCursor;
       invariant(otherFinal === otherBase, 'game batch advanced the other season');
 
       const archiveSnapshot =
         acceptedState.completionState === 'complete' ||
         acceptedState.completionState === 'abandoned' ||
         acceptedState.havocCursor === HAVOC_GAME_COUNT;
-      invariant(
-        !(targetActive && archiveSnapshot && completed !== null),
-        'active run already has a completed snapshot',
-      );
+      invariant(!(targetActive && archiveSnapshot && completed !== null), 'active run already has a completed snapshot');
 
       await this.saveAcceptedState({
         state: acceptedState,
@@ -777,17 +690,11 @@ export class DexieHavocRepository {
       }
 
       if (targetCompleted !== null || archiveSnapshot) {
-        await this.putHistory(
-          acceptedState,
-          targetCompleted?.createdAtIso ?? active?.createdAtIso ?? now,
-          now,
-        );
+        await this.putHistory(acceptedState, targetCompleted?.createdAtIso ?? active?.createdAtIso ?? now, now);
       }
 
       await this.db.havocCommands.bulkPut(
-        commits.map((commit) =>
-          storedCommandRowOf(commit.command, commit.result, commit.outcomeDigest, now),
-        ),
+        commits.map((commit) => storedCommandRowOf(commit.command, commit.result, commit.outcomeDigest, now)),
       );
       return last.result;
     });
@@ -802,10 +709,7 @@ export class DexieHavocRepository {
     );
     return rows
       .sort((a, b) => a.gameNumber - b.gameNumber)
-      .map(
-        (row) =>
-          parseStored(storedHavocGameRowSchema, row, `game ${String(row.gameNumber)}`).result,
-      );
+      .map((row) => parseStored(storedHavocGameRowSchema, row, `game ${String(row.gameNumber)}`).result);
   }
 
   async readRunGame(
@@ -821,29 +725,15 @@ export class DexieHavocRepository {
 
   async readRetainedTape(runId: string, gameNumber: number): Promise<HavocGameTape | null> {
     const stored = await getParsedRecord(this.db.havocRetainedTapes, [runId, gameNumber], (row) =>
-      parseStored(
-        storedHavocRetainedTapeSchema,
-        row,
-        `retained tape ${runId}/${String(gameNumber)}`,
-      ),
+      parseStored(storedHavocRetainedTapeSchema, row, `retained tape ${runId}/${String(gameNumber)}`),
     );
     return stored?.tape ?? null;
   }
 
-  async writeRetainedTape(
-    runId: string,
-    gameNumber: number,
-    tape: HavocGameTape,
-    tapeDigest: string,
-    selectedRank: number,
-  ): Promise<void> {
+  async writeRetainedTape(runId: string, gameNumber: number, tape: HavocGameTape, tapeDigest: string, selectedRank: number): Promise<void> {
     const validatedTape = parseInput(havocGameTapeSchema, tape, 'retained tape');
     const validatedDigest = parseInput(havocDigestTextSchema, tapeDigest, 'tape digest');
-    const validatedRank = parseInput(
-      z.number().int().nonnegative(),
-      selectedRank,
-      'tape selected rank',
-    );
+    const validatedRank = parseInput(z.number().int().nonnegative(), selectedRank, 'tape selected rank');
     const row = parseInput(
       storedHavocRetainedTapeSchema,
       {
@@ -874,31 +764,19 @@ export class DexieHavocRepository {
     return readParsedHistory(
       this.db.havocHistory,
       (row) => {
-        const { saveSchemaVersion: _saveSchemaVersion, ...entry } = parseStored(
-          storedHavocHistoryRowSchema,
-          row,
-          `history ${row.runId}`,
-        );
+        const { saveSchemaVersion: _saveSchemaVersion, ...entry } = parseStored(storedHavocHistoryRowSchema, row, `history ${row.runId}`);
         return entry;
       },
       { index: 'updatedAtIso' },
     );
   }
 
-  async readCompletedRun(
-    runId: string,
-  ): Promise<{ state: HavocRunState; report: HavocReport | null } | null> {
+  async readCompletedRun(runId: string): Promise<{ state: HavocRunState; report: HavocReport | null } | null> {
     const parsed = await this.readCompletedRecord(runId);
-    return parsed === null
-      ? null
-      : { state: await this.hydrateState(parsed.state), report: parsed.report };
+    return parsed === null ? null : { state: await this.hydrateState(parsed.state), report: parsed.report };
   }
 
-  private async recordProfileGame(
-    profiles: DexieProfileRepository,
-    bindingId: string,
-    result: HavocGameResult,
-  ): Promise<void> {
+  private async recordProfileGame(profiles: DexieProfileRepository, bindingId: string, result: HavocGameResult): Promise<void> {
     const side = result.humanSide;
     await profiles.recordGame(bindingId, String(result.gameNumber), {
       won: result.winner === side,
@@ -916,20 +794,14 @@ export class DexieHavocRepository {
     comparison: HavocComparison | null | undefined;
     includeSeasonGames: boolean;
   }): Promise<void> {
-    const havocGames = input.includeSeasonGames
-      ? await this.listRunGames(input.runId, 'havoc')
-      : [];
+    const havocGames = input.includeSeasonGames ? await this.listRunGames(input.runId, 'havoc') : [];
     const facts = havocAchievementFactsFromRun({
       totals: input.state.havocAggregate,
       starters: input.includeSeasonGames ? (input.state.locked?.human.starters ?? []) : [],
       havocGames: havocGames.map((gameResult) => ({ result: gameResult })),
       comparison: input.comparison,
     });
-    await input.profiles.awardAchievements(
-      input.bindingId,
-      input.eventId,
-      evaluateHavocAchievements(facts),
-    );
+    await input.profiles.awardAchievements(input.bindingId, input.eventId, evaluateHavocAchievements(facts));
   }
 
   private readCommandRow(commandId: string): Promise<StoredHavocCommandRow | null> {
@@ -946,10 +818,7 @@ export class DexieHavocRepository {
     );
   }
 
-  private async readRunRecords(runId: string): Promise<{
-    active: StoredHavocActiveRun | null;
-    completed: StoredHavocCompletedRun | null;
-  }> {
+  private async readRunRecords(runId: string): Promise<{ active: StoredHavocActiveRun | null; completed: StoredHavocCompletedRun | null }> {
     const active = await getParsedRecord(this.db.havocActiveRuns, HAVOC_ACTIVE_RECORD_ID, (row) =>
       parseStored(storedHavocActiveRunSchema, row, 'active run'),
     );
@@ -1008,12 +877,8 @@ export class DexieHavocRepository {
     }
   }
 
-  private async storeState(
-    state: HavocRunState,
-    previousLocked: StoredHavocState['locked'] | undefined,
-  ): Promise<StoredHavocState> {
-    const hasSnapshot =
-      previousLocked !== undefined && previousLocked !== null && 'digest' in previousLocked;
+  private async storeState(state: HavocRunState, previousLocked: StoredHavocState['locked'] | undefined): Promise<StoredHavocState> {
+    const hasSnapshot = previousLocked !== undefined && previousLocked !== null && 'digest' in previousLocked;
     state = hasSnapshot ? state : parseInput(havocRunStateSchema, state, 'outcome state');
     if (state.locked === null) return { ...state, locked: null };
     const digest = havocLockedSnapshotDigest(state.locked);
@@ -1025,12 +890,7 @@ export class DexieHavocRepository {
     } else {
       const row = parseInput(
         storedHavocLockedInputsSchema,
-        {
-          saveSchemaVersion: HAVOC_SAVE_SCHEMA_VERSION,
-          runId: state.runId,
-          digest,
-          locked: state.locked,
-        },
+        { saveSchemaVersion: HAVOC_SAVE_SCHEMA_VERSION, runId: state.runId, digest, locked: state.locked },
         'locked inputs',
       );
       await this.db.havocLockedInputs.put(row);
@@ -1047,24 +907,14 @@ export class DexieHavocRepository {
     );
     if (raw === null) throw new HavocPersistenceLoadError('corrupt', ['locked inputs are missing']);
     const canonical = canonicalJson(raw.locked);
-    if (
-      raw.runId !== state.locked.runId ||
-      raw.digest !== state.locked.digest ||
-      raw.digest !== seasonDigestHex(canonical)
-    ) {
-      throw new HavocPersistenceLoadError('corrupt', [
-        'locked inputs digest does not match the saved run',
-      ]);
+    if (raw.runId !== state.locked.runId || raw.digest !== state.locked.digest || raw.digest !== seasonDigestHex(canonical)) {
+      throw new HavocPersistenceLoadError('corrupt', ['locked inputs digest does not match the saved run']);
     }
     freezeHavocLockedInputs(raw.locked, canonical);
     return { ...state, locked: raw.locked };
   }
 
-  private async putHistory(
-    state: HavocRunState,
-    createdAtIso: string,
-    updatedAtIso: string,
-  ): Promise<void> {
+  private async putHistory(state: HavocRunState, createdAtIso: string, updatedAtIso: string): Promise<void> {
     invariant(state.completionState !== 'draft', 'draft-phase runs cannot be written to history');
     const row = parseInput(
       storedHavocHistoryRowSchema,

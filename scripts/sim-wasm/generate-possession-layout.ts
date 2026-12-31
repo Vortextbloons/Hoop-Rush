@@ -14,11 +14,7 @@ interface BlockOffsets {
   readonly offsets: ReadonlyMap<string, number>;
 }
 
-function blockOffsets(
-  label: string,
-  fields: readonly PossessionLayoutField[],
-  expected?: number,
-): BlockOffsets {
+function blockOffsets(label: string, fields: readonly PossessionLayoutField[], expected?: number): BlockOffsets {
   const offsets = new Map<string, number>();
   let cursor = 0;
   for (const field of fields) {
@@ -33,67 +29,23 @@ function blockOffsets(
 }
 
 const capacities = layout.capacities;
-const staticHeader = blockOffsets(
-  'staticHeader',
-  layout.staticHeader.fields,
-  layout.staticHeader.doubles,
-);
-const dynamicHeader = blockOffsets(
-  'dynamicHeader',
-  layout.dynamicHeader.fields,
-  layout.dynamicHeader.doubles,
-);
-const outputHeader = blockOffsets(
-  'outputHeader',
-  layout.outputHeader.fields,
-  layout.outputHeader.doubles,
-);
+const staticHeader = blockOffsets('staticHeader', layout.staticHeader.fields, layout.staticHeader.doubles);
+const dynamicHeader = blockOffsets('dynamicHeader', layout.dynamicHeader.fields, layout.dynamicHeader.doubles);
+const outputHeader = blockOffsets('outputHeader', layout.outputHeader.fields, layout.outputHeader.doubles);
 const statBlock = blockOffsets('statBlock', layout.statBlock.fields, capacities.statFields);
-const hookShotPlan = blockOffsets(
-  'hookShotPlan',
-  layout.hookShotPlan.fields,
-  layout.hookShotPlan.doubles,
-);
+const hookShotPlan = blockOffsets('hookShotPlan', layout.hookShotPlan.fields, layout.hookShotPlan.doubles);
 const hookFoul = blockOffsets('hookFoul', layout.hookFoul.fields, layout.hookFoul.doubles);
 
 const battle = battleLayout;
-const battleOutputHeader = blockOffsets(
-  'battleOutputHeader',
-  battle.outputHeader.fields,
-  battle.outputHeader.doubles,
-);
+const battleOutputHeader = blockOffsets('battleOutputHeader', battle.outputHeader.fields, battle.outputHeader.doubles);
 const battleEvent = blockOffsets('battleEvent', battle.event.fields, battle.event.doubles);
 const battleScoring = blockOffsets('battleScoring', battle.scoring.fields, battle.scoring.doubles);
-const battleParticipantRecord = blockOffsets(
-  'battleParticipantRecord',
-  battle.participantRecord.fields,
-  battle.participantRecord.doubles,
-);
-const battleTeamRecord = blockOffsets(
-  'battleTeamRecord',
-  battle.teamRecord.fields,
-  battle.teamRecord.doubles,
-);
-const battleRollupRecord = blockOffsets(
-  'battleRollupRecord',
-  battle.rollupRecord.fields,
-  battle.rollupRecord.doubles,
-);
-const battleRollupCounters = blockOffsets(
-  'battleRollupCounters',
-  battle.rollupCounters.fields,
-  battle.rollupCounters.doubles,
-);
-const battleHighlightRecord = blockOffsets(
-  'battleHighlightRecord',
-  battle.highlightRecord.fields,
-  battle.highlightRecord.doubles,
-);
-const battleParticipantSpec = blockOffsets(
-  'battleParticipantSpec',
-  battle.participantSpec.fields,
-  battle.participantSpec.doubles,
-);
+const battleParticipantRecord = blockOffsets('battleParticipantRecord', battle.participantRecord.fields, battle.participantRecord.doubles);
+const battleTeamRecord = blockOffsets('battleTeamRecord', battle.teamRecord.fields, battle.teamRecord.doubles);
+const battleRollupRecord = blockOffsets('battleRollupRecord', battle.rollupRecord.fields, battle.rollupRecord.doubles);
+const battleRollupCounters = blockOffsets('battleRollupCounters', battle.rollupCounters.fields, battle.rollupCounters.doubles);
+const battleHighlightRecord = blockOffsets('battleHighlightRecord', battle.highlightRecord.fields, battle.highlightRecord.doubles);
+const battleParticipantSpec = blockOffsets('battleParticipantSpec', battle.participantSpec.fields, battle.participantSpec.doubles);
 function fieldCount(fields: readonly PossessionLayoutField[], name: string): number {
   const field = fields.find((candidate) => candidate.name === name);
   if (field === undefined) throw new Error(`layout: battle field ${name} is missing`);
@@ -106,46 +58,14 @@ function requireCount(label: string, actual: number, expected: number): void {
   }
 }
 
-requireCount(
-  'battleParticipantSpec ratings',
-  fieldCount(battle.participantSpec.fields, 'ratings'),
-  battle.capacities.ratingCount,
-);
-requireCount(
-  'battleParticipantSpec tendencies',
-  fieldCount(battle.participantSpec.fields, 'tendencies'),
-  battle.capacities.tendencyCount,
-);
-requireCount(
-  'battleRollupRecord counters',
-  fieldCount(battle.rollupRecord.fields, 'counters'),
-  battleRollupCounters.doubles,
-);
-requireCount(
-  'battleScoring owners',
-  fieldCount(battle.scoring.fields, 'owners'),
-  battle.capacities.scoringMaxOwners,
-);
-requireCount(
-  'battleScoring addends',
-  fieldCount(battle.scoring.fields, 'addends'),
-  battle.capacities.scoringMaxAddends * 2,
-);
-requireCount(
-  'battleScoring multipliers',
-  fieldCount(battle.scoring.fields, 'multipliers'),
-  battle.capacities.scoringMaxMultipliers * 2,
-);
-requireCount(
-  'battleParticipantRecord stats',
-  fieldCount(battle.participantRecord.fields, 'stats'),
-  capacities.statFields,
-);
-requireCount(
-  'battleTeamRecord stats',
-  fieldCount(battle.teamRecord.fields, 'stats'),
-  capacities.statFields,
-);
+requireCount('battleParticipantSpec ratings', fieldCount(battle.participantSpec.fields, 'ratings'), battle.capacities.ratingCount);
+requireCount('battleParticipantSpec tendencies', fieldCount(battle.participantSpec.fields, 'tendencies'), battle.capacities.tendencyCount);
+requireCount('battleRollupRecord counters', fieldCount(battle.rollupRecord.fields, 'counters'), battleRollupCounters.doubles);
+requireCount('battleScoring owners', fieldCount(battle.scoring.fields, 'owners'), battle.capacities.scoringMaxOwners);
+requireCount('battleScoring addends', fieldCount(battle.scoring.fields, 'addends'), battle.capacities.scoringMaxAddends * 2);
+requireCount('battleScoring multipliers', fieldCount(battle.scoring.fields, 'multipliers'), battle.capacities.scoringMaxMultipliers * 2);
+requireCount('battleParticipantRecord stats', fieldCount(battle.participantRecord.fields, 'stats'), capacities.statFields);
+requireCount('battleTeamRecord stats', fieldCount(battle.teamRecord.fields, 'stats'), capacities.statFields);
 for (const [label, names] of [
   ['battle events', battle.events],
   ['battle scoring kinds', battle.scoringKinds],
@@ -160,26 +80,19 @@ if (
   scoringSourceNames.length !== havocScoringSourceSchema.options.length ||
   scoringSourceNames.some((name, index) => name !== havocScoringSourceSchema.options[index])
 ) {
-  throw new Error(
-    'layout: battle scoring source order must match havocScoringSourceSchema options (wire order).',
-  );
+  throw new Error('layout: battle scoring source order must match havocScoringSourceSchema options (wire order).');
 }
-const mutationIndexById = new Map<string, number>(
-  HAVOC_MUTATION_IDS.map((id, index) => [id, index]),
-);
+const mutationIndexById = new Map<string, number>(HAVOC_MUTATION_IDS.map((id, index) => [id, index]));
 const scoringSourceMutationIndices = battle.scoringSources.map((source) => {
   const index = mutationIndexById.get(source.mutationId);
   if (index === undefined) {
-    throw new Error(
-      `layout: scoring source ${source.name} names unknown mutation ${source.mutationId}`,
-    );
+    throw new Error(`layout: scoring source ${source.name} names unknown mutation ${source.mutationId}`);
   }
   return index;
 });
 
 const dynamicPersonalFoulsOffset = dynamicHeader.doubles;
-const dynamicDoubles =
-  dynamicHeader.doubles + 2 * capacities.maxPlayersPerSide + 2 * capacities.maxPlayersPerSide;
+const dynamicDoubles = dynamicHeader.doubles + 2 * capacities.maxPlayersPerSide + 2 * capacities.maxPlayersPerSide;
 
 const snake = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
 
@@ -207,61 +120,21 @@ const scalars: Scalar[] = [
   { name: 'POSSESSION_HOOK_FOUL_DOUBLES', value: hookFoul.doubles },
   { name: 'BATTLE_EVENT_FIELDS', value: battleEvent.doubles, rustName: 'EVENT_FIELDS' },
   { name: 'BATTLE_SCORING_FIELDS', value: battleScoring.doubles, rustName: 'SCORING_FIELDS' },
-  {
-    name: 'BATTLE_PARTICIPANT_RECORD_FIELDS',
-    value: battleParticipantRecord.doubles,
-    rustName: 'PARTICIPANT_RECORD_FIELDS',
-  },
-  {
-    name: 'BATTLE_TEAM_RECORD_FIELDS',
-    value: battleTeamRecord.doubles,
-    rustName: 'TEAM_RECORD_FIELDS',
-  },
+  { name: 'BATTLE_PARTICIPANT_RECORD_FIELDS', value: battleParticipantRecord.doubles, rustName: 'PARTICIPANT_RECORD_FIELDS' },
+  { name: 'BATTLE_TEAM_RECORD_FIELDS', value: battleTeamRecord.doubles, rustName: 'TEAM_RECORD_FIELDS' },
   { name: 'BATTLE_ROLLUP_FIELDS', value: battleRollupRecord.doubles, rustName: 'ROLLUP_FIELDS' },
-  {
-    name: 'BATTLE_ROLLUP_COUNTER_FIELDS',
-    value: battleRollupCounters.doubles,
-    rustName: 'ROLLUP_COUNTER_FIELDS',
-  },
-  {
-    name: 'BATTLE_HIGHLIGHT_FIELDS',
-    value: battleHighlightRecord.doubles,
-    rustName: 'HIGHLIGHT_FIELDS',
-  },
-  {
-    name: 'BATTLE_PARTICIPANT_SPEC_FIELDS',
-    value: battleParticipantSpec.doubles,
-    rustName: 'PARTICIPANT_SPEC_FIELDS',
-  },
+  { name: 'BATTLE_ROLLUP_COUNTER_FIELDS', value: battleRollupCounters.doubles, rustName: 'ROLLUP_COUNTER_FIELDS' },
+  { name: 'BATTLE_HIGHLIGHT_FIELDS', value: battleHighlightRecord.doubles, rustName: 'HIGHLIGHT_FIELDS' },
+  { name: 'BATTLE_PARTICIPANT_SPEC_FIELDS', value: battleParticipantSpec.doubles, rustName: 'PARTICIPANT_SPEC_FIELDS' },
   { name: 'BATTLE_OUTPUT_HEADER_DOUBLES', value: battleOutputHeader.doubles },
-  {
-    name: 'BATTLE_MAX_PARTICIPANTS',
-    value: battle.capacities.maxParticipants,
-    rustName: 'MAX_PARTICIPANTS',
-  },
-  {
-    name: 'BATTLE_MUTATION_COUNT',
-    value: battle.capacities.mutationCount,
-    rustName: 'MUTATION_COUNT',
-  },
+  { name: 'BATTLE_MAX_PARTICIPANTS', value: battle.capacities.maxParticipants, rustName: 'MAX_PARTICIPANTS' },
+  { name: 'BATTLE_MUTATION_COUNT', value: battle.capacities.mutationCount, rustName: 'MUTATION_COUNT' },
   { name: 'BATTLE_RATING_COUNT', value: battle.capacities.ratingCount, rustName: 'RATING_COUNT' },
-  {
-    name: 'BATTLE_TENDENCY_COUNT',
-    value: battle.capacities.tendencyCount,
-    rustName: 'TENDENCY_COUNT',
-  },
-  {
-    name: 'BATTLE_CHANNEL_COUNT',
-    value: battle.capacities.channelCount,
-    rustName: 'CHANNEL_COUNT',
-  },
+  { name: 'BATTLE_TENDENCY_COUNT', value: battle.capacities.tendencyCount, rustName: 'TENDENCY_COUNT' },
+  { name: 'BATTLE_CHANNEL_COUNT', value: battle.capacities.channelCount, rustName: 'CHANNEL_COUNT' },
   { name: 'BATTLE_SCRATCH_DOUBLES', value: battle.capacities.scratchDoubles },
   { name: 'BATTLE_MAX_ROLLUPS', value: battle.capacities.maxRollups, rustName: 'MAX_ROLLUPS' },
-  {
-    name: 'BATTLE_MAX_HIGHLIGHTS',
-    value: battle.capacities.maxHighlights,
-    rustName: 'MAX_HIGHLIGHTS',
-  },
+  { name: 'BATTLE_MAX_HIGHLIGHTS', value: battle.capacities.maxHighlights, rustName: 'MAX_HIGHLIGHTS' },
   { name: 'BATTLE_SCORING_MAX_ADDENDS', value: battle.capacities.scoringMaxAddends },
   { name: 'BATTLE_SCORING_MAX_MULTIPLIERS', value: battle.capacities.scoringMaxMultipliers },
   { name: 'BATTLE_SCORING_MAX_OWNERS', value: battle.capacities.scoringMaxOwners },
@@ -279,30 +152,15 @@ interface BlockSpec {
 }
 
 const blocks: BlockSpec[] = [
-  {
-    prefix: 'POSSESSION_STATIC',
-    objectName: 'POSSESSION_STATIC_FIELD_OFFSETS',
-    typeName: 'PossessionStaticField',
-    block: staticHeader,
-  },
+  { prefix: 'POSSESSION_STATIC', objectName: 'POSSESSION_STATIC_FIELD_OFFSETS', typeName: 'PossessionStaticField', block: staticHeader },
   {
     prefix: 'POSSESSION_DYNAMIC',
     objectName: 'POSSESSION_DYNAMIC_FIELD_OFFSETS',
     typeName: 'PossessionDynamicField',
     block: dynamicHeader,
   },
-  {
-    prefix: 'POSSESSION_OUTPUT',
-    objectName: 'POSSESSION_OUTPUT_FIELD_OFFSETS',
-    typeName: 'PossessionOutputField',
-    block: outputHeader,
-  },
-  {
-    prefix: 'POSSESSION_STAT',
-    objectName: 'POSSESSION_STAT_FIELD_OFFSETS',
-    typeName: 'PossessionStatField',
-    block: statBlock,
-  },
+  { prefix: 'POSSESSION_OUTPUT', objectName: 'POSSESSION_OUTPUT_FIELD_OFFSETS', typeName: 'PossessionOutputField', block: outputHeader },
+  { prefix: 'POSSESSION_STAT', objectName: 'POSSESSION_STAT_FIELD_OFFSETS', typeName: 'PossessionStatField', block: statBlock },
   {
     prefix: 'POSSESSION_HOOK_SHOT_PLAN',
     objectName: 'POSSESSION_HOOK_SHOT_PLAN_FIELD_OFFSETS',
@@ -315,24 +173,9 @@ const blocks: BlockSpec[] = [
     typeName: 'PossessionHookFoulField',
     block: hookFoul,
   },
-  {
-    prefix: 'BATTLE_OUTPUT',
-    objectName: 'BATTLE_OUTPUT_FIELD_OFFSETS',
-    typeName: 'BattleOutputField',
-    block: battleOutputHeader,
-  },
-  {
-    prefix: 'BATTLE_EVENT',
-    objectName: 'BATTLE_EVENT_FIELD_OFFSETS',
-    typeName: 'BattleEventField',
-    block: battleEvent,
-  },
-  {
-    prefix: 'BATTLE_SCORING',
-    objectName: 'BATTLE_SCORING_FIELD_OFFSETS',
-    typeName: 'BattleScoringField',
-    block: battleScoring,
-  },
+  { prefix: 'BATTLE_OUTPUT', objectName: 'BATTLE_OUTPUT_FIELD_OFFSETS', typeName: 'BattleOutputField', block: battleOutputHeader },
+  { prefix: 'BATTLE_EVENT', objectName: 'BATTLE_EVENT_FIELD_OFFSETS', typeName: 'BattleEventField', block: battleEvent },
+  { prefix: 'BATTLE_SCORING', objectName: 'BATTLE_SCORING_FIELD_OFFSETS', typeName: 'BattleScoringField', block: battleScoring },
   {
     prefix: 'BATTLE_PARTICIPANT_RECORD',
     objectName: 'BATTLE_PARTICIPANT_RECORD_FIELD_OFFSETS',
@@ -378,8 +221,7 @@ const generatedHeader =
   '// Do not edit by hand; regenerate and commit both generated files together.\n';
 
 const kebabSnake = (name: string): string => name.replace(/-/g, '_').toUpperCase();
-const kebabCamel = (name: string): string =>
-  name.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase());
+const kebabCamel = (name: string): string => name.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase());
 
 function renderTs(): string {
   const lines: string[] = [generatedHeader];
@@ -403,37 +245,28 @@ function renderTs(): string {
     lines.push(`export const BATTLE_EVENT_${kebabSnake(name)} = ${index + 1};`);
   });
   lines.push('');
-  const eventEntries = battle.events
-    .map((name, index) => `  ${kebabCamel(name)}: ${index + 1},`)
-    .join('\n');
+  const eventEntries = battle.events.map((name, index) => `  ${kebabCamel(name)}: ${index + 1},`).join('\n');
   lines.push(`export const BATTLE_EVENT_KINDS = {\n${eventEntries}\n} as const;`);
-  const quoted = (values: readonly string[]): string =>
-    values.map((value) => `'${value}'`).join(', ');
+  const quoted = (values: readonly string[]): string => values.map((value) => `'${value}'`).join(', ');
   lines.push(`export const BATTLE_EVENT_KIND_NAMES = [${quoted(battle.events)}] as const;`);
   lines.push('');
   battle.scoringKinds.forEach((name, index) => {
     lines.push(`export const BATTLE_SCORING_KIND_${kebabSnake(name)} = ${index};`);
   });
   lines.push('');
-  const scoringKindEntries = battle.scoringKinds
-    .map((name, index) => `  ${kebabCamel(name)}: ${index},`)
-    .join('\n');
+  const scoringKindEntries = battle.scoringKinds.map((name, index) => `  ${kebabCamel(name)}: ${index},`).join('\n');
   lines.push(`export const BATTLE_SCORING_KINDS = {\n${scoringKindEntries}\n} as const;`);
   lines.push(`export const BATTLE_SCORING_KIND_NAMES = [${quoted(battle.scoringKinds)}] as const;`);
   lines.push('');
   battle.highlightKinds.forEach((name, index) => {
     lines.push(`export const BATTLE_HIGHLIGHT_KIND_${kebabSnake(name)} = ${index};`);
   });
-  lines.push(
-    `export const BATTLE_HIGHLIGHT_KIND_NAMES = [${quoted(battle.highlightKinds)}] as const;`,
-  );
+  lines.push(`export const BATTLE_HIGHLIGHT_KIND_NAMES = [${quoted(battle.highlightKinds)}] as const;`);
   lines.push('');
   battle.participantKinds.forEach((name, index) => {
     lines.push(`export const BATTLE_PARTICIPANT_KIND_${kebabSnake(name)} = ${index};`);
   });
-  const participantKindEntries = battle.participantKinds
-    .map((name, index) => `  ${name}: ${index},`)
-    .join('\n');
+  const participantKindEntries = battle.participantKinds.map((name, index) => `  ${name}: ${index},`).join('\n');
   lines.push(`export const BATTLE_PARTICIPANT_KINDS = {\n${participantKindEntries}\n} as const;`);
   lines.push('');
   battle.scoringSources.forEach((source, index) => {
@@ -441,25 +274,13 @@ function renderTs(): string {
   });
   lines.push('');
   lines.push(`export const BATTLE_SCORING_SOURCES = [${quoted(scoringSourceNames)}] as const;`);
-  const sourceIndexEntries = scoringSourceNames
-    .map((name, index) => `  '${name}': ${index},`)
-    .join('\n');
+  const sourceIndexEntries = scoringSourceNames.map((name, index) => `  '${name}': ${index},`).join('\n');
   lines.push(`export const BATTLE_SCORING_SOURCE_INDEX = {\n${sourceIndexEntries}\n} as const;`);
   lines.push(
-    `export const BATTLE_SCORING_SOURCE_MUTATION_IDS = [${quoted(
-      battle.scoringSources.map((source) => source.mutationId),
-    )}] as const;`,
+    `export const BATTLE_SCORING_SOURCE_MUTATION_IDS = [${quoted(battle.scoringSources.map((source) => source.mutationId))}] as const;`,
   );
-  lines.push(
-    `export const BATTLE_SCORING_SOURCE_MUTATION_INDICES = [${scoringSourceMutationIndices.join(
-      ', ',
-    )}] as const;`,
-  );
-  lines.push(
-    `export const BATTLE_SCORING_SOURCE_OWNERS = [${quoted(
-      battle.scoringSources.map((source) => source.owner),
-    )}] as const;`,
-  );
+  lines.push(`export const BATTLE_SCORING_SOURCE_MUTATION_INDICES = [${scoringSourceMutationIndices.join(', ')}] as const;`);
+  lines.push(`export const BATTLE_SCORING_SOURCE_OWNERS = [${quoted(battle.scoringSources.map((source) => source.owner))}] as const;`);
   lines.push(
     `export const BATTLE_SCORING_SOURCE_ALL_OWNERS = [${battle.scoringSources
       .map((source) => String(source.allOwners ?? false))
@@ -542,19 +363,10 @@ function renderRust(): string {
   return lines.join('\n');
 }
 
-const tsTarget = new URL(
-  '../../packages/engine/src/sim/wasm/possession-layout.gen.ts',
-  import.meta.url,
-);
-const rsTarget = new URL(
-  '../../packages/engine/src/sim/wasm/possession-layout.gen.rs',
-  import.meta.url,
-);
+const tsTarget = new URL('../../packages/engine/src/sim/wasm/possession-layout.gen.ts', import.meta.url);
+const rsTarget = new URL('../../packages/engine/src/sim/wasm/possession-layout.gen.rs', import.meta.url);
 
-const tsSource = await format(renderTs(), {
-  ...(await resolveConfig(fileURLToPath(tsTarget))),
-  parser: 'typescript',
-});
+const tsSource = await format(renderTs(), { ...(await resolveConfig(fileURLToPath(tsTarget))), parser: 'typescript' });
 const rsSource = renderRust();
 const outputs: [URL, string][] = [
   [tsTarget, tsSource],

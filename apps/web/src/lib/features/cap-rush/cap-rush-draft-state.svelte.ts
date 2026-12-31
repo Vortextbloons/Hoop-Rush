@@ -25,8 +25,7 @@ export class CapRushDraftController {
     } catch (error) {
       if (!this.destroyed) {
         this.error = errorMessageOf(error);
-        this.unsupported =
-          error instanceof CapRushServiceError && error.code === 'unsupported-version';
+        this.unsupported = error instanceof CapRushServiceError && error.code === 'unsupported-version';
       }
     } finally {
       if (!this.destroyed) this.loading = false;

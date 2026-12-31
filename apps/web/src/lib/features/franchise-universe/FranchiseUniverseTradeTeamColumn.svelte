@@ -1,11 +1,6 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type {
-    UniverseDraftAsset,
-    UniversePlayer,
-    FranchiseUniverseTeam,
-    Position,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseDraftAsset, UniversePlayer, FranchiseUniverseTeam, Position } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight, ChevronDown, Info, Search, X } from '@lucide/svelte';
   import CapBar from '#lib/components/CapBar.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -52,15 +47,14 @@
     writeViewPrefs,
   } from './universe-view-prefs.js';
 
-  const POSITION_OPTIONS: readonly { readonly value: 'ALL' | Position; readonly label: string }[] =
-    [
-      { value: 'ALL', label: 'All' },
-      { value: 'PG', label: 'PG' },
-      { value: 'SG', label: 'SG' },
-      { value: 'SF', label: 'SF' },
-      { value: 'PF', label: 'PF' },
-      { value: 'C', label: 'C' },
-    ];
+  const POSITION_OPTIONS: readonly { readonly value: 'ALL' | Position; readonly label: string }[] = [
+    { value: 'ALL', label: 'All' },
+    { value: 'PG', label: 'PG' },
+    { value: 'SG', label: 'SG' },
+    { value: 'SF', label: 'SF' },
+    { value: 'PF', label: 'PF' },
+    { value: 'C', label: 'C' },
+  ];
 
   let {
     side,
@@ -104,13 +98,7 @@
     abbrOf: (id: string) => string;
     teamRecord?: TeamRecord | undefined;
     capTier?: string | null;
-    thresholds?:
-      | {
-          readonly capLineDisplay: number;
-          readonly firstApronDisplay: number;
-          readonly secondApronDisplay: number;
-        }
-      | undefined;
+    thresholds?: { readonly capLineDisplay: number; readonly firstApronDisplay: number; readonly secondApronDisplay: number } | undefined;
     statLineByPlayerId?: ReadonlyMap<string, string> | undefined;
     playerValueById?: ReadonlyMap<string, number> | undefined;
     assetValueById?: ReadonlyMap<string, number> | undefined;
@@ -150,11 +138,7 @@
         search: boundedString(raw.search),
         position: pickEnum(raw.position, TRADE_POSITIONS, 'ALL'),
         sort: pickEnum(raw.sort, TRADE_SORTS, 'overall'),
-        scrollByTab: {
-          players: scrollFor('players'),
-          picks: scrollFor('picks'),
-          selected: scrollFor('selected'),
-        },
+        scrollByTab: { players: scrollFor('players'), picks: scrollFor('picks'), selected: scrollFor('selected') },
       };
     },
   );
@@ -177,33 +161,16 @@
   $effect(writeColumnPrefs);
 
   const colors = $derived(teamColorsOf(team.teamId));
-  const teamStyle = $derived(
-    `--team-primary:${colors.primary};--team-secondary:${colors.secondary};`,
-  );
+  const teamStyle = $derived(`--team-primary:${colors.primary};--team-secondary:${colors.secondary};`);
   const selectedTotal = $derived(selectedPlayerIds.length + selectedAssetIds.length);
-  const packageLabel = $derived(
-    packageCountLabel(selectedPlayerIds.length, selectedAssetIds.length),
-  );
+  const packageLabel = $derived(packageCountLabel(selectedPlayerIds.length, selectedAssetIds.length));
   const deltaText = $derived(formatSignedTradeMoney(payrollDeltaSim, scenarioId));
-  const roleLabel = $derived(
-    side === 'user' ? 'Your franchise' : side === 'third' ? 'Third team' : 'Trade partner',
-  );
+  const roleLabel = $derived(side === 'user' ? 'Your franchise' : side === 'third' ? 'Third team' : 'Trade partner');
 
-  const visiblePlayers = $derived(
-    sortAndFilterRosterPlayers(roster, {
-      search,
-      position,
-      sort,
-      valueByPlayerId: playerValueById,
-    }),
-  );
+  const visiblePlayers = $derived(sortAndFilterRosterPlayers(roster, { search, position, sort, valueByPlayerId: playerValueById }));
 
-  const selectedPlayers = $derived(
-    roster.filter((player) => selectedPlayerIds.includes(player.playerId)),
-  );
-  const selectedAssets = $derived(
-    assets.filter((asset) => selectedAssetIds.includes(asset.pickId)),
-  );
+  const selectedPlayers = $derived(roster.filter((player) => selectedPlayerIds.includes(player.playerId)));
+  const selectedAssets = $derived(assets.filter((asset) => selectedAssetIds.includes(asset.pickId)));
 
   const visibleAssets = $derived.by(() => {
     const q = search.trim().toLowerCase();
@@ -222,17 +189,11 @@
   function playerPieceOf(player: UniversePlayer) {
     const flavor = flavorByPlayerId?.get(player.playerId) ?? null;
     const valueLabel = tradeValueLabelOf(playerValueById?.get(player.playerId));
-    return playerTradePieceOf(
-      player,
-      scenarioId,
-      playerTagsById?.get(player.playerId) ?? [],
-      flavor?.archetype ?? null,
-      {
-        statLine: statLineByPlayerId?.get(player.playerId) ?? null,
-        valueLabel,
-        includeContractTags: true,
-      },
-    );
+    return playerTradePieceOf(player, scenarioId, playerTagsById?.get(player.playerId) ?? [], flavor?.archetype ?? null, {
+      statLine: statLineByPlayerId?.get(player.playerId) ?? null,
+      valueLabel,
+      includeContractTags: true,
+    });
   }
 
   function assetPieceOf(asset: UniverseDraftAsset) {
@@ -251,12 +212,7 @@
   }
 </script>
 
-<article
-  class="trade-team"
-  data-side={side}
-  style={teamStyle}
-  aria-label={`${team.displayName} trade board`}
->
+<article class="trade-team" data-side={side} style={teamStyle} aria-label={`${team.displayName} trade board`}>
   <header class="trade-team-head">
     <span class="trade-team-logo" aria-hidden="true">
       <TeamLogo team={teamIdentityOf(team)} {seasonKey} size="md" />
@@ -265,9 +221,7 @@
       <div class="trade-team-kicker-row">
         <span class="trade-team-role hs-type-micro font-bold uppercase">{roleLabel}</span>
         {#if teamRecord !== undefined}
-          <span class="trade-team-record hs-type-label font-bold tabular-nums"
-            >{teamRecordLabelOf(teamRecord)}</span
-          >
+          <span class="trade-team-record hs-type-label font-bold tabular-nums">{teamRecordLabelOf(teamRecord)}</span>
         {/if}
       </div>
       <h3 class="trade-team-name m-0 font-extrabold uppercase truncate">{team.displayName}</h3>
@@ -348,12 +302,7 @@
           aria-label={`Search ${team.displayName} ${tab}`}
         />
         {#if search !== ''}
-          <Button
-            variant="surface"
-            class="trade-search-clear"
-            aria-label="Clear search"
-            onclick={() => (search = '')}
-          >
+          <Button variant="surface" class="trade-search-clear" aria-label="Clear search" onclick={() => (search = '')}>
             <X size={12} aria-hidden="true" />
           </Button>
         {/if}
@@ -374,17 +323,9 @@
     </div>
 
     {#if tab === 'players'}
-      <div
-        class="trade-pos-strip"
-        role="group"
-        aria-label={`Filter ${team.displayName} by position`}
-      >
+      <div class="trade-pos-strip" role="group" aria-label={`Filter ${team.displayName} by position`}>
         {#each POSITION_OPTIONS as opt (opt.value)}
-          <Button
-            variant="chip"
-            aria-pressed={position === opt.value}
-            onclick={() => (position = opt.value)}
-          >
+          <Button variant="chip" aria-pressed={position === opt.value} onclick={() => (position = opt.value)}>
             {opt.label}
           </Button>
         {/each}
@@ -401,9 +342,7 @@
   >
     {#if tab === 'players'}
       {#if roster.length === 0}
-        <p class="trade-slots-empty grid m-0 hs-type-ui text-center">
-          No players available on this roster.
-        </p>
+        <p class="trade-slots-empty grid m-0 hs-type-ui text-center">No players available on this roster.</p>
       {:else if visiblePlayers.length === 0}
         <div class="trade-slots-empty grid m-0 hs-type-ui text-center">
           <p>No players match your filter.</p>
@@ -433,11 +372,7 @@
                 </TradePieceOptionRow>
               </div>
               {#if onViewPlayer !== null}
-                <IconButton
-                  label={`View ${player.displayName} profile`}
-                  size="sm"
-                  onclick={() => onViewPlayer?.(player)}
-                >
+                <IconButton label={`View ${player.displayName} profile`} size="sm" onclick={() => onViewPlayer?.(player)}>
                   <Info size={14} aria-hidden="true" />
                 </IconButton>
               {/if}
@@ -447,9 +382,7 @@
       {/if}
     {:else if tab === 'picks'}
       {#if assets.length === 0}
-        <p class="trade-slots-empty grid m-0 hs-type-ui text-center">
-          No owned draft picks or swaps in the cupboard.
-        </p>
+        <p class="trade-slots-empty grid m-0 hs-type-ui text-center">No owned draft picks or swaps in the cupboard.</p>
       {:else if visibleAssets.length === 0}
         <div class="trade-slots-empty grid m-0 hs-type-ui text-center">
           <p>No picks match your filter.</p>
@@ -459,9 +392,7 @@
         <div class="trade-slot-list">
           {#each visibleAssets as asset (asset.pickId)}
             {@const selected = selectedAssetIds.includes(asset.pickId)}
-            {@const clubColors = teamColorsOf(
-              asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId,
-            )}
+            {@const clubColors = teamColorsOf(asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId)}
             <TradePieceOptionRow
               piece={assetPieceOf(asset)}
               {selected}
@@ -509,20 +440,14 @@
               </TradePieceOptionRow>
             </div>
             {#if onViewPlayer !== null}
-              <IconButton
-                label={`View ${player.displayName} profile`}
-                size="sm"
-                onclick={() => onViewPlayer?.(player)}
-              >
+              <IconButton label={`View ${player.displayName} profile`} size="sm" onclick={() => onViewPlayer?.(player)}>
                 <Info size={14} aria-hidden="true" />
               </IconButton>
             {/if}
           </div>
         {/each}
         {#each selectedAssets as asset (asset.pickId)}
-          {@const clubColors = teamColorsOf(
-            asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId,
-          )}
+          {@const clubColors = teamColorsOf(asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId)}
           <TradePieceOptionRow
             piece={assetPieceOf(asset)}
             selected={true}
@@ -559,11 +484,7 @@
     border-top: 3px solid var(--team-primary, var(--hs-rim));
     border-radius: 0.55rem;
     background:
-      radial-gradient(
-        85% 32% at 0% 0%,
-        color-mix(in oklab, var(--team-primary, var(--hs-rim)) 16%, transparent),
-        transparent 70%
-      ),
+      radial-gradient(85% 32% at 0% 0%, color-mix(in oklab, var(--team-primary, var(--hs-rim)) 16%, transparent), transparent 70%),
       linear-gradient(180deg, rgb(17 21 29 / 0.94), rgb(9 12 17 / 0.92));
     box-shadow:
       inset 0 1px 0 rgb(243 241 235 / 0.06),

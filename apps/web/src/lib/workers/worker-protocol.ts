@@ -1,4 +1,20 @@
-import { errorMessageOf } from '#lib/errors.js';export function workerErrorMessage(error: unknown, fallback?: string): string {
+import { errorMessageOf } from '#lib/errors.js';
+import { sleep } from '#lib/sleep.js';
+
+export function createMessagePoster<Output>(schema: { parse: (value: unknown) => Output }) {
+  return (message: Output): void => {
+    schema.parse(message);
+    self.postMessage(message);
+  };
+}
+
+export function createParsedMessagePoster(schema: { parse: (value: unknown) => unknown }) {
+  return (message: unknown): void => {
+    self.postMessage(schema.parse(message));
+  };
+}
+
+export function workerErrorMessage(error: unknown, fallback?: string): string {
   if (fallback === undefined) return errorMessageOf(error);
   return error instanceof Error ? error.message : fallback;
 }
@@ -25,12 +41,28 @@ export function createErrorPoster(
     );
   };
 }
-export const createCodedErrorPoster = (
+
+export const createSimpleErrorPoster = (
   schema: ErrorPosterSchema,
   schemaVersion: number,
   type: string,
-  fallback: string,
-) => createErrorPoster(schema, schemaVersion, 'type', type, { fallback });export class LockMissingError extends Error {}
+): ((requestId: string, message: string) => void) => {
+  const post = createErrorPoster(schema, schemaVersion, 'type', type, { code: false });
+  return (requestId, message) => {
+    post(requestId, '', message);
+  };
+};
+
+export const createCodedErrorPoster = (schema: ErrorPosterSchema, schemaVersion: number, type: string, fallback: string) =>
+  createErrorPoster(schema, schemaVersion, 'type', type, { fallback });
+
+export const createGameErrorPoster = (schema: ErrorPosterSchema, schemaVersion: number, type: string) =>
+  createErrorPoster(schema, schemaVersion, 'type', type, { gameNumber: true });
+
+export const createKindErrorPoster = (schema: ErrorPosterSchema, schemaVersion: number, kind: string, maxLength = 512) =>
+  createErrorPoster(schema, schemaVersion, 'kind', kind, { maxLength });
+
+export class LockMissingError extends Error {}
 
 export class LockCache<T> {
   private entry: { readonly lockKey: string; readonly value: T } | null = null;
@@ -67,7 +99,20 @@ export class LockCache<T> {
     }
     return value;
   }
-}export function listenForWorkerRequests<Request>(
+}
+
+export function normalizeSimulationError(message: string): string {
+  return message.replace(/ failed invariants: [\s\S]*$/, ' failed invariants');
+}
+
+export function normalizeShared82SimulationError(message: string): string {
+  return normalizeSimulationError(message).replace(
+    /^shared82 (?:p1|p2) game (\d+) failed invariants$/,
+    'shared82 game $1 failed invariants',
+  );
+}
+
+export function listenForWorkerRequests<Request>(
   schema: { safeParse(value: unknown): { success: true; data: Request } | { success: false } },
   receive: (request: Request) => void,
   invalid?: () => void,
@@ -77,7 +122,29 @@ export class LockCache<T> {
     if (parsed.success) receive(parsed.data);
     else invalid?.();
   };
-}export function listenForWorkerReplies<T extends { requestId: string }>(
+}
+
+export function createWorkerYield(intervalMs: number): () => Promise<void> | null {
+  let lastYieldAt = Date.now();
+  return () => {
+    const now = Date.now();
+    if (now - lastYieldAt < intervalMs) return null;
+    lastYieldAt = now;
+    return sleep(0);
+  };
+}
+
+export function createWorkerProgress(intervalMs: number, start = 0): (force?: boolean) => boolean {
+  let lastProgressAt = start;
+  return (force = false) => {
+    const now = Date.now();
+    if (!force && now - lastProgressAt < intervalMs) return false;
+    lastProgressAt = now;
+    return true;
+  };
+}
+
+export function listenForWorkerReplies<T extends { requestId: string }>(
   worker: Worker,
   schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } },
   requestId: string,

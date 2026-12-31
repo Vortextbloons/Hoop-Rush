@@ -31,10 +31,7 @@
 >
   <ul class="flex flex-col gap-2">
     {#each state.entries as entry (entry.runId)}
-      <HistoryEntryCard
-        href={resolve('/cap-rush/history/[runId]', { runId: entry.runId })}
-        accent="primary"
-      >
+      <HistoryEntryCard href={resolve('/cap-rush/history/[runId]', { runId: entry.runId })} accent="primary">
         {#snippet title()}
           <span class="font-display text-3xl font-extrabold tracking-tight tabular-nums">
             {recordLabel(entry.wins, entry.losses)}
@@ -55,9 +52,9 @@
         {/snippet}
         {#snippet meta()}
           <span class="uppercase">
-            {#if entry.franchise}{`${entry.franchise.displayName} · `}{/if}{variantLabel(
-              entry.variant,
-            )} · {formatMillions(entry.payrollDollars)} payroll ·
+            {#if entry.franchise}{`${entry.franchise.displayName} · `}{/if}{variantLabel(entry.variant)} · {formatMillions(
+              entry.payrollDollars,
+            )} payroll ·
             {new Date(entry.completedAtIso).toLocaleDateString()}
             {#if entry.postseason !== undefined && !entry.postseason.isUserChampion}
               · Champion: {entry.postseason.championName}

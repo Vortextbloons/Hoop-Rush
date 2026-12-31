@@ -45,10 +45,7 @@ function zeroTeamAggregate(): TeamAggregate {
   };
 }
 export function zeroRunAggregates(players: readonly SimulationPlayer[]): RunAggregates {
-  return {
-    team: zeroTeamAggregate(),
-    players: players.map((p) => zeroPlayerAggregate(p.playerId)),
-  };
+  return { team: zeroTeamAggregate(), players: players.map((p) => zeroPlayerAggregate(p.playerId)) };
 }
 export function addGameToAggregates(aggregates: RunAggregates, result: GameResult): RunAggregates {
   const team = result.home.box;
@@ -100,19 +97,7 @@ export function addGameToAggregates(aggregates: RunAggregates, result: GameResul
   });
   return { team: nextTeam, players: nextPlayers };
 }
-function addMa(
-  left: {
-    made: number;
-    attempted: number;
-  },
-  right: {
-    made: number;
-    attempted: number;
-  },
-): {
-  made: number;
-  attempted: number;
-} {
+function addMa(left: { made: number; attempted: number }, right: { made: number; attempted: number }): { made: number; attempted: number } {
   return { made: left.made + right.made, attempted: left.attempted + right.attempted };
 }
 export function perGamePlayer(aggregate: PlayerSeasonAggregate): PlayerSeasonAggregate {
@@ -122,18 +107,9 @@ export function perGamePlayer(aggregate: PlayerSeasonAggregate): PlayerSeasonAgg
     gamesPlayed: aggregate.gamesPlayed,
     minutes: round(aggregate.minutes / games),
     points: round(aggregate.points / games),
-    fieldGoals: {
-      made: round(aggregate.fieldGoals.made / games),
-      attempted: round(aggregate.fieldGoals.attempted / games),
-    },
-    threes: {
-      made: round(aggregate.threes.made / games),
-      attempted: round(aggregate.threes.attempted / games),
-    },
-    freeThrows: {
-      made: round(aggregate.freeThrows.made / games),
-      attempted: round(aggregate.freeThrows.attempted / games),
-    },
+    fieldGoals: { made: round(aggregate.fieldGoals.made / games), attempted: round(aggregate.fieldGoals.attempted / games) },
+    threes: { made: round(aggregate.threes.made / games), attempted: round(aggregate.threes.attempted / games) },
+    freeThrows: { made: round(aggregate.freeThrows.made / games), attempted: round(aggregate.freeThrows.attempted / games) },
     rebounds: {
       total: round(aggregate.rebounds.total / games),
       offensive: round(aggregate.rebounds.offensive / games),

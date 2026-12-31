@@ -31,10 +31,7 @@
   } = $props();
 </script>
 
-<div
-  class={['grid justify-items-start gap-3.5 py-12', className]}
-  role={loading ? 'status' : undefined}
->
+<div class={['grid justify-items-start gap-3.5 py-12', className]} role={loading ? 'status' : undefined}>
   {#if loading}
     <Users size={28} aria-hidden="true" />
   {/if}

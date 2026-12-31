@@ -1,5 +1,45 @@
-import { buildStarPatienceStressTest, buildTradeLeagueSnapshot, expectedMarketSalaryDollars, formatOffseasonMoneyCompact, OFFSEASON_CONTRACT_TYPE_LABELS, OFFSEASON_MOTIVATION_LABELS, OFFSEASON_WAVE_LABELS, runOffseasonFreeAgency, STAR_PATIENCE_BAND_LABELS, tradeProspectsFromDraftCatalog, tradeSeasonKey } from '@hoop-rush/engine';
-import { franchiseAbbreviation, franchiseIdSchema, OFFSEASON_CAP_LINE_DOLLARS, OFFSEASON_FIRST_APRON_DOLLARS, OFFSEASON_MOTIVATION_TAGS, OFFSEASON_SECOND_APRON_DOLLARS, offseasonContractTypeSchema, offseasonExtensionSchema, offseasonHardCapSchema, offseasonMotivationSchema, offseasonOptionDecisionSchema, offseasonPayrollTierSchema, offseasonSigningSchema, offseasonSigningToolSchema, offseasonWaveSummarySchema, playerIdSchema, seedFromString, seedSchema, starPatienceCheckSchema, starPatienceEventSchema, starPatienceTimelineSchema, type OffseasonCapSheet, type OffseasonSigning, type SeasonDraftCatalog, type Seed, type StarPatienceTimeline, type TradeLeagueSnapshot } from '@hoop-rush/data-contracts';
+import {
+  buildStarPatienceStressTest,
+  buildTradeLeagueSnapshot,
+  expectedMarketSalaryDollars,
+  formatOffseasonMoneyCompact,
+  OFFSEASON_CONTRACT_TYPE_LABELS,
+  OFFSEASON_MOTIVATION_LABELS,
+  OFFSEASON_WAVE_LABELS,
+  runOffseasonFreeAgency,
+  STAR_PATIENCE_BAND_LABELS,
+  tradeProspectsFromDraftCatalog,
+  tradeSeasonKey,
+} from '@hoop-rush/engine';
+import {
+  franchiseAbbreviation,
+  franchiseIdSchema,
+  OFFSEASON_CAP_LINE_DOLLARS,
+  OFFSEASON_FIRST_APRON_DOLLARS,
+  OFFSEASON_MOTIVATION_TAGS,
+  OFFSEASON_SECOND_APRON_DOLLARS,
+  offseasonContractTypeSchema,
+  offseasonExtensionSchema,
+  offseasonHardCapSchema,
+  offseasonMotivationSchema,
+  offseasonOptionDecisionSchema,
+  offseasonPayrollTierSchema,
+  offseasonSigningSchema,
+  offseasonSigningToolSchema,
+  offseasonWaveSummarySchema,
+  playerIdSchema,
+  seedFromString,
+  seedSchema,
+  starPatienceCheckSchema,
+  starPatienceEventSchema,
+  starPatienceTimelineSchema,
+  type OffseasonCapSheet,
+  type OffseasonSigning,
+  type SeasonDraftCatalog,
+  type Seed,
+  type StarPatienceTimeline,
+  type TradeLeagueSnapshot,
+} from '@hoop-rush/data-contracts';
 import { z } from 'zod';
 import { UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
@@ -15,9 +55,7 @@ export function parseFreeAgencyLabSeed(raw: string | undefined): Seed {
   if (/^\d+$/.test(trimmed)) {
     return seedSchema.parse(seedFromString(`hoop-free-agency-lab-seed:${trimmed}`));
   }
-  throw new UsageError(
-    `--seed must be a nonnegative integer or a 16-64 char hex seed (got "${raw}")`,
-  );
+  throw new UsageError(`--seed must be a nonnegative integer or a 16-64 char hex seed (got "${raw}")`);
 }
 
 export function latestFreeAgencyLabSeason(catalog: SeasonDraftCatalog): number {
@@ -29,10 +67,7 @@ export function latestFreeAgencyLabSeason(catalog: SeasonDraftCatalog): number {
   return latest;
 }
 
-export function parseFreeAgencyLabSeason(
-  raw: string | undefined,
-  catalog: SeasonDraftCatalog,
-): number {
+export function parseFreeAgencyLabSeason(raw: string | undefined, catalog: SeasonDraftCatalog): number {
   if (raw === undefined || raw.trim() === '') {
     return latestFreeAgencyLabSeason(catalog);
   }
@@ -65,24 +100,13 @@ function compareStrings(left: string, right: string): number {
   return 0;
 }
 
-export function buildFreeAgencyLabState(args: {
-  season?: string;
-  seed?: string;
-}): FreeAgencyLabState {
+export function buildFreeAgencyLabState(args: { season?: string; seed?: string }): FreeAgencyLabState {
   const packaged = createPackagedData();
   const catalog = packaged.draftCatalog();
   const seasonYear = parseFreeAgencyLabSeason(args.season, catalog);
   const seed = parseFreeAgencyLabSeed(args.seed);
-  const teams = packaged.manifest.modernFranchiseSlots.map((slot) => ({
-    teamId: slot.franchiseId,
-    displayName: slot.displayName,
-  }));
-  const snapshot = buildTradeLeagueSnapshot({
-    seasonYear,
-    seed,
-    teams,
-    prospects: tradeProspectsFromDraftCatalog(catalog),
-  });
+  const teams = packaged.manifest.modernFranchiseSlots.map((slot) => ({ teamId: slot.franchiseId, displayName: slot.displayName }));
+  const snapshot = buildTradeLeagueSnapshot({ seasonYear, seed, teams, prospects: tradeProspectsFromDraftCatalog(catalog) });
   const result = runOffseasonFreeAgency(snapshot, { seed, seasonYear });
   const subjectPlayer = [...snapshot.players].sort((left, right) => {
     if (right.overall !== left.overall) return right.overall - left.overall;
@@ -101,20 +125,8 @@ export function buildFreeAgencyLabState(args: {
     teamId: subjectPlayer.teamId,
     teamName: subjectTeam?.displayName ?? subjectPlayer.teamId,
   };
-  const stressTest = buildStarPatienceStressTest({
-    subject: stressSubject,
-    seasonYear,
-  });
-  return {
-    packaged,
-    catalog,
-    seasonYear,
-    seasonKey: tradeSeasonKey(seasonYear),
-    seed,
-    snapshot,
-    result,
-    stressTest,
-  };
+  const stressTest = buildStarPatienceStressTest({ subject: stressSubject, seasonYear });
+  return { packaged, catalog, seasonYear, seasonKey: tradeSeasonKey(seasonYear), seed, snapshot, result, stressTest };
 }
 
 const capTeamSnapshotSchema = z.object({
@@ -153,14 +165,7 @@ const labFreeAgencyPayloadSchema = z.object({
     extensionsRefused: z.number().int().nonnegative(),
     signingCount: z.number().int().nonnegative(),
     unsignedCount: z.number().int().nonnegative(),
-    motivationCounts: z
-      .array(
-        z.object({
-          motivation: offseasonMotivationSchema,
-          count: z.number().int().nonnegative(),
-        }),
-      )
-      .length(4),
+    motivationCounts: z.array(z.object({ motivation: offseasonMotivationSchema, count: z.number().int().nonnegative() })).length(4),
     waveSummaries: z.array(offseasonWaveSummarySchema),
     leagueStarPatience: z.object({
       tracked: z.number().int().nonnegative(),
@@ -231,10 +236,7 @@ function statusLabelForCapSheet(capSheet: OffseasonCapSheet): string {
   return 'Hard-capped at 2nd apron — Vet Min + Bird Rights only';
 }
 
-function teamSnapshotFor(
-  state: FreeAgencyLabState,
-  capSheet: OffseasonCapSheet,
-): z.infer<typeof capTeamSnapshotSchema> {
+function teamSnapshotFor(state: FreeAgencyLabState, capSheet: OffseasonCapSheet): z.infer<typeof capTeamSnapshotSchema> {
   const team = state.snapshot.teams.find((entry) => entry.teamId === capSheet.teamId);
   const availableTools = capSheet.tools.filter((tool) => tool.available).map((tool) => tool.tool);
   return capTeamSnapshotSchema.parse({
@@ -255,10 +257,7 @@ function teamSnapshotFor(
 }
 
 function isDiscountSigning(signing: OffseasonSigning): boolean {
-  return (
-    signing.runnerUpContract !== null &&
-    signing.runnerUpContract.guaranteedDollars > signing.contract.guaranteedDollars
-  );
+  return signing.runnerUpContract !== null && signing.runnerUpContract.guaranteedDollars > signing.contract.guaranteedDollars;
 }
 
 export function selectTopSignings(signings: readonly OffseasonSigning[]): OffseasonSigning[] {
@@ -277,20 +276,13 @@ export function selectTopSignings(signings: readonly OffseasonSigning[]): Offsea
     selected.push(signing);
   };
   for (const signing of sorted.slice(0, 8)) add(signing);
-  const ringStory = sorted.find(
-    (signing) => signing.motivation === 'ring-chaser' && isDiscountSigning(signing),
-  );
+  const ringStory = sorted.find((signing) => signing.motivation === 'ring-chaser' && isDiscountSigning(signing));
   if (ringStory !== undefined) add(ringStory);
   const loyalStory = sorted.find(
-    (signing) =>
-      signing.motivation === 'loyalist' &&
-      signing.teamId === signing.incumbentTeamId &&
-      isDiscountSigning(signing),
+    (signing) => signing.motivation === 'loyalist' && signing.teamId === signing.incumbentTeamId && isDiscountSigning(signing),
   );
   if (loyalStory !== undefined) add(loyalStory);
-  const spotlightStory = sorted.find(
-    (signing) => signing.motivation === 'spotlight-seeker' && isDiscountSigning(signing),
-  );
+  const spotlightStory = sorted.find((signing) => signing.motivation === 'spotlight-seeker' && isDiscountSigning(signing));
   if (spotlightStory !== undefined) add(spotlightStory);
   return [...selected]
     .sort((left, right) => {
@@ -326,18 +318,13 @@ function formatTimelineLines(timeline: StarPatienceTimeline): string[] {
     lines.push('      events: none');
   } else {
     for (const event of timeline.events) {
-      lines.push(
-        `      event [${event.kind}] ${String(event.seasonYear)} (patience ${String(event.patience)}): ${event.summary}`,
-      );
+      lines.push(`      event [${event.kind}] ${String(event.seasonYear)} (patience ${String(event.patience)}): ${event.summary}`);
     }
   }
   return lines;
 }
 
-export function formatLabFreeAgencyLines(
-  state: FreeAgencyLabState,
-  payload: LabFreeAgencyPayload,
-): string[] {
+export function formatLabFreeAgencyLines(state: FreeAgencyLabState, payload: LabFreeAgencyPayload): string[] {
   const lines: string[] = [];
   const { result } = state;
   lines.push(
@@ -376,9 +363,7 @@ export function formatLabFreeAgencyLines(
     for (const teamId of teamIds) {
       const team = teamSnapshotById.get(teamId);
       if (team === undefined) continue;
-      const toolLabels = team.availableTools
-        .map((tool) => CONTRACT_TYPE_SHORT_LABELS[tool] ?? tool)
-        .join(', ');
+      const toolLabels = team.availableTools.map((tool) => CONTRACT_TYPE_SHORT_LABELS[tool] ?? tool).join(', ');
       const birdRightsCount = team.birdRightsFreeAgentIds.length;
       lines.push(
         `    ${team.abbreviation} ${team.displayName} (${String(team.wins)}-${String(team.losses)}): payroll ${formatOffseasonMoneyCompact(team.payrollDollars)} · cap space ${formatOffseasonMoneyCompact(team.capSpaceDollars)} · ${team.statusLabel} · tools: ${toolLabels}${birdRightsCount > 0 ? ` · Bird Rights FAs: ${String(birdRightsCount)}` : ''}`,
@@ -395,20 +380,12 @@ export function formatLabFreeAgencyLines(
       : `max ${leaderTeam.abbreviation} ${formatOffseasonMoneyCompact(payload.capSnapshot.maxCapSpaceDollars)}`,
   );
   printGroup('Capped out (over cap, below 1st apron)', payload.capSnapshot.groups.cappedOut);
-  printGroup(
-    'Hard-capped at 1st apron (taxpayer MLE, max 2 years)',
-    payload.capSnapshot.groups.hardCappedFirstApron,
-  );
-  printGroup(
-    'Hard-capped at 2nd apron (vet minimum + Bird Rights only)',
-    payload.capSnapshot.groups.hardCappedSecondApron,
-  );
+  printGroup('Hard-capped at 1st apron (taxpayer MLE, max 2 years)', payload.capSnapshot.groups.hardCappedFirstApron);
+  printGroup('Hard-capped at 2nd apron (vet minimum + Bird Rights only)', payload.capSnapshot.groups.hardCappedSecondApron);
 
   lines.push('');
   lines.push('OPTION DECISIONS & EARLY EXTENSIONS');
-  const declinedOptions = result.optionDecisions
-    .filter((decision) => !decision.exercised)
-    .slice(0, 5);
+  const declinedOptions = result.optionDecisions.filter((decision) => !decision.exercised).slice(0, 5);
   lines.push(
     `  options: ${String(result.optionDecisions.length)} total · ${String(optionsExercised)} exercised · ${String(optionsDeclined)} declined`,
   );
@@ -421,10 +398,7 @@ export function formatLabFreeAgencyLines(
     `  early extensions: ${String(result.extensions.length)} offered · ${String(extensionsAccepted)} accepted · ${String(extensionsRefused)} refused`,
   );
   for (const extension of [...result.extensions]
-    .sort(
-      (left, right) =>
-        right.overall - left.overall || compareStrings(left.playerId, right.playerId),
-    )
+    .sort((left, right) => right.overall - left.overall || compareStrings(left.playerId, right.playerId))
     .slice(0, 5)) {
     lines.push(
       `    ${extension.accepted ? 'accepted' : 'refused'}: ${extension.displayName} (${extension.teamName}, ${String(extension.overall)} OVR) — ${extension.reason}`,
@@ -451,9 +425,7 @@ export function formatLabFreeAgencyLines(
   lines.push(
     `  subject: ${payload.starPatienceStressTest.subject.displayName} (${payload.starPatienceStressTest.subject.teamName}, ${String(payload.starPatienceStressTest.subject.overall)} OVR, age ${String(payload.starPatienceStressTest.subject.age)})`,
   );
-  lines.push(
-    '  thresholds: Content >= 65 · Restless 45-64 (leaks/rumors) · Extension Refusal 25-44 · Formal Trade Demand < 25',
-  );
+  lines.push('  thresholds: Content >= 65 · Restless 45-64 (leaks/rumors) · Extension Refusal 25-44 · Formal Trade Demand < 25');
   lines.push(...formatTimelineLines(payload.starPatienceStressTest.stuck));
   lines.push(...formatTimelineLines(payload.starPatienceStressTest.contender));
   lines.push(
@@ -470,28 +442,16 @@ export function labFreeAgency(args: { season?: string; seed?: string }): CliRepo
     .map((capSheet) => teamSnapshotFor(state, capSheet));
   const underCap = capTeams
     .filter((team) => team.tier === 'under-cap')
-    .sort(
-      (left, right) =>
-        right.capSpaceDollars - left.capSpaceDollars || compareStrings(left.teamId, right.teamId),
-    );
+    .sort((left, right) => right.capSpaceDollars - left.capSpaceDollars || compareStrings(left.teamId, right.teamId));
   const cappedOut = capTeams
     .filter((team) => team.tier === 'over-cap-below-first-apron')
-    .sort(
-      (left, right) =>
-        right.payrollDollars - left.payrollDollars || compareStrings(left.teamId, right.teamId),
-    );
+    .sort((left, right) => right.payrollDollars - left.payrollDollars || compareStrings(left.teamId, right.teamId));
   const hardCappedFirst = capTeams
     .filter((team) => team.tier === 'between-aprons')
-    .sort(
-      (left, right) =>
-        right.payrollDollars - left.payrollDollars || compareStrings(left.teamId, right.teamId),
-    );
+    .sort((left, right) => right.payrollDollars - left.payrollDollars || compareStrings(left.teamId, right.teamId));
   const hardCappedSecond = capTeams
     .filter((team) => team.tier === 'above-second-apron')
-    .sort(
-      (left, right) =>
-        right.payrollDollars - left.payrollDollars || compareStrings(left.teamId, right.teamId),
-    );
+    .sort((left, right) => right.payrollDollars - left.payrollDollars || compareStrings(left.teamId, right.teamId));
   const optionsExercised = result.optionDecisions.filter((decision) => decision.exercised).length;
   const optionsDeclined = result.optionDecisions.length - optionsExercised;
   const extensionsAccepted = result.extensions.filter((extension) => extension.accepted).length;
@@ -504,9 +464,7 @@ export function labFreeAgency(args: { season?: string; seed?: string }): CliRepo
   const bandCounts = {
     content: result.leagueStarPatience.filter((check) => check.band === 'content').length,
     restless: result.leagueStarPatience.filter((check) => check.band === 'restless').length,
-    extensionRefusal: result.leagueStarPatience.filter(
-      (check) => check.band === 'extension-refusal',
-    ).length,
+    extensionRefusal: result.leagueStarPatience.filter((check) => check.band === 'extension-refusal').length,
     tradeDemand: result.leagueStarPatience.filter((check) => check.band === 'trade-demand').length,
   };
   const topSignings = selectTopSignings(result.signings);
@@ -561,11 +519,7 @@ export function labFreeAgency(args: { season?: string; seed?: string }): CliRepo
     optionDecisions: [...result.optionDecisions],
     extensions: [...result.extensions],
     topSignings,
-    starPatienceStressTest: {
-      subject: stressTest.subject,
-      stuck: stressTest.stuck,
-      contender: stressTest.contender,
-    },
+    starPatienceStressTest: { subject: stressTest.subject, stuck: stressTest.stuck, contender: stressTest.contender },
   });
 
   const failures: string[] = [];
@@ -573,9 +527,7 @@ export function labFreeAgency(args: { season?: string; seed?: string }): CliRepo
     failures.push('offseason free agency produced no signings');
   }
   if (result.unsignedPlayerIds.length > 0) {
-    failures.push(
-      `${String(result.unsignedPlayerIds.length)} free agents remained unsigned after roster fill`,
-    );
+    failures.push(`${String(result.unsignedPlayerIds.length)} free agents remained unsigned after roster fill`);
   }
   if (!stressTest.stuck.tradeDemanded || !stressTest.stuck.extensionRefused) {
     failures.push('28-win star patience scenario did not reach extension refusal and trade demand');
@@ -594,12 +546,7 @@ export function labFreeAgency(args: { season?: string; seed?: string }): CliRepo
       teamCount: state.snapshot.teams.length,
       playerCount: state.snapshot.players.length,
     },
-    {
-      details,
-      failures,
-      payload,
-      exitCode: failures.length === 0 ? 0 : 1,
-    },
+    { details, failures, payload, exitCode: failures.length === 0 ? 0 : 1 },
   );
 }
 

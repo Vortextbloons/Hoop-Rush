@@ -27,12 +27,8 @@ export function buildTrustedWeightedPickTable(weights: readonly number[]): Weigh
   }
   return { weights: clamped, total };
 }
-function isWeightedPickTable(
-  value: readonly number[] | WeightedPickTable,
-): value is WeightedPickTable {
-  return (
-    typeof value === 'object' && !Array.isArray(value) && 'total' in value && 'weights' in value
-  );
+function isWeightedPickTable(value: readonly number[] | WeightedPickTable): value is WeightedPickTable {
+  return typeof value === 'object' && !Array.isArray(value) && 'total' in value && 'weights' in value;
 }
 function weightedPickFromTable<T>(items: readonly T[], table: WeightedPickTable, rng: Rng): T {
   if (items.length === 0) throw new Error('weightedPick: cannot pick from an empty list');
@@ -118,9 +114,7 @@ export function createRng(seed: string, position = 0): Rng {
         return weightedPickFromTable(items, weights, api);
       }
       if (items.length !== weights.length) {
-        throw new Error(
-          `weightedPick: items (${String(items.length)}) and weights (${String(weights.length)}) length mismatch`,
-        );
+        throw new Error(`weightedPick: items (${String(items.length)}) and weights (${String(weights.length)}) length mismatch`);
       }
       return weightedPickFromTable(items, buildWeightedPickTable(weights), api);
     },

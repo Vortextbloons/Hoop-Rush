@@ -48,10 +48,7 @@
       const pick = locked?.picks.find((entry) => entry.slot === slot) ?? null;
       const signing = signings.find((entry) => entry.position === slot) ?? null;
       const playerId = pick?.playerId ?? signing?.playerId ?? null;
-      const player =
-        playerId === null
-          ? null
-          : (recruitment?.market.players.find((entry) => entry.playerId === playerId) ?? null);
+      const player = playerId === null ? null : (recruitment?.market.players.find((entry) => entry.playerId === playerId) ?? null);
       return {
         slot,
         playerId,
@@ -71,25 +68,16 @@
 
   function teamLabel(entry: RosterSlot): string {
     if (entry.player === null) return positionLabel(entry.slot);
-    return (
-      art?.teamFor(entry.player.franchiseId)?.abbreviation ??
-      franchiseAbbreviation(entry.player.franchiseId)
-    );
+    return art?.teamFor(entry.player.franchiseId)?.abbreviation ?? franchiseAbbreviation(entry.player.franchiseId);
   }
 </script>
 
 <section
-  class="flex min-w-0 flex-col gap-1.5 rounded-xl border bg-surface-1 p-2 {isLocal
-    ? 'border-primary/40'
-    : 'border-line-soft'}"
+  class="flex min-w-0 flex-col gap-1.5 rounded-xl border bg-surface-1 p-2 {isLocal ? 'border-primary/40' : 'border-line-soft'}"
   aria-label={`${seatLabelFor(seat, localSeat)} roster`}
 >
   <header class="flex items-center justify-between gap-2 px-1">
-    <p
-      class="font-mono text-[11px] font-bold tracking-[0.14em] uppercase {isLocal
-        ? 'text-primary'
-        : 'text-muted-foreground'}"
-    >
+    <p class="font-mono text-[11px] font-bold tracking-[0.14em] uppercase {isLocal ? 'text-primary' : 'text-muted-foreground'}">
       {seatLabelFor(seat, localSeat)}
     </p>
     <p class="font-mono text-[11px] text-muted-foreground tabular-nums">{filled}/5</p>
@@ -104,17 +92,10 @@
       {@const average = player === null ? null : (averages.get(player.playerId) ?? null)}
       <li
         class="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1
-          {entry.playerId !== null && entry.playerId === highlightPlayerId
-          ? 'roster-highlight'
-          : ''}"
+          {entry.playerId !== null && entry.playerId === highlightPlayerId ? 'roster-highlight' : ''}"
       >
         {#if player !== null && face !== null && art !== null}
-          <PlayerPortrait
-            player={face}
-            manifest={art.manifest}
-            size={compact ? 'sm' : 'court'}
-            fallbackInitials={initialsOf(name)}
-          />
+          <PlayerPortrait player={face} manifest={art.manifest} size={compact ? 'sm' : 'court'} fallbackInitials={initialsOf(name)} />
         {:else if entry.playerId !== null}
           <span
             class="grid shrink-0 place-items-center bg-surface-3 font-display text-xs font-extrabold text-muted-foreground {compact
@@ -126,31 +107,18 @@
           </span>
         {:else}
           <span
-            class="shrink-0 border border-dashed border-line-strong {compact
-              ? 'h-9 w-9 rounded-md'
-              : 'h-12 w-12 rounded-full'}"
+            class="shrink-0 border border-dashed border-line-strong {compact ? 'h-9 w-9 rounded-md' : 'h-12 w-12 rounded-full'}"
             aria-hidden="true"
           ></span>
         {/if}
 
         <div class="min-w-0 flex-1">
-          <p
-            class="truncate {compact
-              ? 'text-xs font-semibold'
-              : 'font-display text-sm font-bold tracking-tight uppercase'}"
-          >
+          <p class="truncate {compact ? 'text-xs font-semibold' : 'font-display text-sm font-bold tracking-tight uppercase'}">
             {entry.playerId === null ? `Open ${entry.slot}` : name}
           </p>
-          <p
-            class="flex min-w-0 items-center gap-1 font-mono text-[11px] tracking-[0.04em] text-muted-foreground uppercase"
-          >
+          <p class="flex min-w-0 items-center gap-1 font-mono text-[11px] tracking-[0.04em] text-muted-foreground uppercase">
             {#if team !== null && art !== null}
-              <TeamLogo
-                manifest={art.manifest}
-                franchiseId={team.franchiseId}
-                teamExternalId={team.teamExternalId}
-                className="h-3 w-3"
-              />
+              <TeamLogo manifest={art.manifest} franchiseId={team.franchiseId} teamExternalId={team.teamExternalId} className="h-3 w-3" />
             {/if}
             <span class="truncate">
               {#if entry.playerId === null}
@@ -160,9 +128,7 @@
               {/if}
             </span>
             {#if entry.source === 'auto'}
-              <span
-                class="shrink-0 rounded border border-accent/40 px-1 font-mono text-[11px] font-bold text-accent uppercase"
-              >
+              <span class="shrink-0 rounded border border-accent/40 px-1 font-mono text-[11px] font-bold text-accent uppercase">
                 Auto
               </span>
             {/if}

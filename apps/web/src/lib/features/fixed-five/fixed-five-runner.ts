@@ -1,4 +1,16 @@
-import { FIXED_FIVE_WORKER_WIRE_VERSION, fixedFiveWorkerMessageSchema, fixedFiveWorkerRequestSchema, idSchema, type EraSimulationProfile, type FixedFiveWorkerMessage, type FixedFiveWorkerRequest, type FixedFiveWorkerTeam, type OpponentBracket, type OpponentBracketCore, type Seed } from '@hoop-rush/data-contracts';
+import {
+  FIXED_FIVE_WORKER_WIRE_VERSION,
+  fixedFiveWorkerMessageSchema,
+  fixedFiveWorkerRequestSchema,
+  idSchema,
+  type EraSimulationProfile,
+  type FixedFiveWorkerMessage,
+  type FixedFiveWorkerRequest,
+  type FixedFiveWorkerTeam,
+  type OpponentBracket,
+  type OpponentBracketCore,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import type { FixedFiveVerificationInput } from '@hoop-rush/engine';
 import type { FixedFiveRunnerEvent } from '@hoop-rush/application/fixed-five';
 import { newRequestId } from '#lib/ids.js';
@@ -16,10 +28,7 @@ const INVALID_MESSAGE = 'fixed-five worker returned an invalid message';
 const CRASHED_MESSAGE = 'the fixed-five worker crashed';
 
 function isStopped(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    (error.message === SUPERSEDED_MESSAGE || error.message === DISPOSED_MESSAGE)
-  );
+  return error instanceof Error && (error.message === SUPERSEDED_MESSAGE || error.message === DISPOSED_MESSAGE);
 }
 
 export class FixedFiveRunner {
@@ -31,11 +40,7 @@ export class FixedFiveRunner {
   ) {
     this.transport = new StreamingWorkerRunner({
       createWorker:
-        options.createWorker ??
-        (() =>
-          new Worker(new URL('../../../workers/fixed-five-worker.ts', import.meta.url), {
-            type: 'module',
-          })),
+        options.createWorker ?? (() => new Worker(new URL('../../../workers/fixed-five-worker.ts', import.meta.url), { type: 'module' })),
       responseSchema: fixedFiveWorkerMessageSchema,
       invalidMessage: INVALID_MESSAGE,
       crashed: CRASHED_MESSAGE,
@@ -174,10 +179,7 @@ export class FixedFiveRunner {
         profile: input.profile,
         dataVersion: input.dataVersion,
       }),
-      (message) =>
-        message.type === 'fixed-five-verified' || message.type === 'fixed-five-verification-failed'
-          ? message
-          : null,
+      (message) => (message.type === 'fixed-five-verified' || message.type === 'fixed-five-verification-failed' ? message : null),
     );
   }
 
@@ -190,10 +192,7 @@ export class FixedFiveRunner {
     this.transport.dispose(DISPOSED_MESSAGE);
   }
 
-  private start(
-    request: FixedFiveWorkerRequest,
-    completeOf: (message: FixedFiveWorkerMessage) => FixedFiveWorkerMessage | null,
-  ): void {
+  private start(request: FixedFiveWorkerRequest, completeOf: (message: FixedFiveWorkerMessage) => FixedFiveWorkerMessage | null): void {
     this.transport.cancel();
     const parsed = fixedFiveWorkerRequestSchema.parse(request);
     void this.transport
@@ -202,8 +201,7 @@ export class FixedFiveRunner {
         requestId: parsed.requestId,
         concurrent: { kind: 'supersede', message: SUPERSEDED_MESSAGE },
         completeOf,
-        errorOf: (message) =>
-          message.type === 'fixed-five-error' ? new Error(message.message) : null,
+        errorOf: (message) => (message.type === 'fixed-five-error' ? new Error(message.message) : null),
         drainOnError: false,
         cancelRequest: fixedFiveWorkerRequestSchema.parse({
           schemaVersion: FIXED_FIVE_WORKER_WIRE_VERSION,
@@ -220,21 +218,14 @@ export class FixedFiveRunner {
         },
         (error: unknown) => {
           if (isStopped(error)) return;
-          this.onEvent({
-            kind: 'error',
-            message: error instanceof Error ? error.message : String(error),
-          });
+          this.onEvent({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
         },
       );
   }
 
   private dispatch(message: FixedFiveWorkerMessage): void {
     if (message.type === 'fixed-five-progress') {
-      this.onEvent({
-        kind: 'progress',
-        completedGames: message.completedGames,
-        totalGames: message.totalGames,
-      });
+      this.onEvent({ kind: 'progress', completedGames: message.completedGames, totalGames: message.totalGames });
     } else if (message.type === 'fixed-five-results') {
       this.onEvent({ kind: 'results', entries: message.entries });
     } else if (message.type === 'fixed-five-duel-game') {

@@ -2,11 +2,7 @@ import { pickU } from './core.ts';
 
 import type { CommandSpec } from './core.ts';
 
-const auditOptions = {
-  seed: 'string',
-  samples: 'string',
-  manifest: 'string',
-} as const;
+const auditOptions = { seed: 'string', samples: 'string', manifest: 'string' } as const;
 
 export const modeAuditCommands: CommandSpec[] = [
   {

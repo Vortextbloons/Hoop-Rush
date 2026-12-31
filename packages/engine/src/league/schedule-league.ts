@@ -9,10 +9,7 @@ export interface LeagueFieldRules<Conference extends string, Division extends st
   readonly label?: string;
 }
 
-export interface LeagueScheduleRules<
-  Conference extends string,
-  Division extends string,
-> extends LeagueFieldRules<Conference, Division> {
+export interface LeagueScheduleRules<Conference extends string, Division extends string> extends LeagueFieldRules<Conference, Division> {
   readonly gamesPerTeam: number;
   readonly divisionGamesPerTeam: number;
   readonly conferenceGamesPerTeam: number;
@@ -48,13 +45,9 @@ export function assignLeagueFranchise<Conference extends string, Division extend
 }): LeagueFranchiseAssignment<Conference, Division> {
   const { field, rules } = input;
   const label = labelOf(rules);
-  const ordered = [...field].sort((left, right) =>
-    left.teamId < right.teamId ? -1 : left.teamId > right.teamId ? 1 : 0,
-  );
+  const ordered = [...field].sort((left, right) => (left.teamId < right.teamId ? -1 : left.teamId > right.teamId ? 1 : 0));
   if (ordered.length !== rules.teamCount) {
-    throw new Error(
-      `${label} takeover requires ${String(rules.teamCount)} franchises (got ${String(ordered.length)})`,
-    );
+    throw new Error(`${label} takeover requires ${String(rules.teamCount)} franchises (got ${String(ordered.length)})`);
   }
   for (const team of ordered) rules.alignmentOf(team.teamId);
   const rng = createRng(rules.assignmentSeed(input.runSeed));
@@ -74,9 +67,7 @@ export function validateLeagueField<Conference extends string, Division extends 
 ): void {
   const label = labelOf(rules);
   if (field.length !== rules.teamCount) {
-    throw new Error(
-      `${label} league field requires ${String(rules.teamCount)} franchises (got ${String(field.length)})`,
-    );
+    throw new Error(`${label} league field requires ${String(rules.teamCount)} franchises (got ${String(field.length)})`);
   }
   const seen = new Set<string>();
   for (const team of field) {
@@ -97,10 +88,7 @@ export function leagueFieldOf<Conference extends string, Division extends string
   bracket: { readonly opponents: readonly LeagueFieldTeam[] },
   rules: LeagueFieldRules<Conference, Division>,
 ): LeagueFieldTeam[] {
-  const field = bracket.opponents.map((opponent) => ({
-    teamId: opponent.teamId,
-    displayName: opponent.displayName,
-  }));
+  const field = bracket.opponents.map((opponent) => ({ teamId: opponent.teamId, displayName: opponent.displayName }));
   validateLeagueField(field, rules);
   return field;
 }
@@ -115,8 +103,7 @@ function pairKey(left: string, right: string): string {
 
 function pairOf(key: string): [string, string] {
   const [left, right] = key.split('|');
-  if (left === undefined || right === undefined)
-    throw new Error(`league schedule: bad pair ${key}`);
+  if (left === undefined || right === undefined) throw new Error(`league schedule: bad pair ${key}`);
   return [left, right];
 }
 
@@ -138,9 +125,7 @@ function conferenceTeams<Conference extends string, Division extends string>(
   rules: LeagueScheduleRules<Conference, Division>,
   conference: Conference,
 ): readonly string[] {
-  return rules.conferenceDivisions[conference].flatMap((division) =>
-    divisionTeams(rules, division),
-  );
+  return rules.conferenceDivisions[conference].flatMap((division) => divisionTeams(rules, division));
 }
 
 function conferenceDivisions<Conference extends string, Division extends string>(
@@ -167,8 +152,7 @@ function threeGameOrientation<Conference extends string, Division extends string
   const remaining = new Map<string, string[]>();
   for (const [team, neighbours] of adjacency) remaining.set(team, [...neighbours]);
   const first = [...adjacency.keys()].sort()[0];
-  if (first === undefined)
-    throw new Error(`${labelOf(rules)} schedule: an empty conference has no teams`);
+  if (first === undefined) throw new Error(`${labelOf(rules)} schedule: an empty conference has no teams`);
   const circuit: string[] = [];
   const stack: string[] = [first];
   while (stack.length > 0) {
@@ -233,10 +217,7 @@ function buildPairQuotas<Conference extends string, Division extends string>(
         const shift = rng.nextInt(0, second.length - 1);
         for (let index = 0; index < first.length; index += 1) {
           for (let offset = 0; offset < 3; offset += 1) {
-            quotas.set(
-              pairKey(first[index] ?? '', second[(index + shift + offset) % second.length] ?? ''),
-              4,
-            );
+            quotas.set(pairKey(first[index] ?? '', second[(index + shift + offset) % second.length] ?? ''), 4);
           }
         }
         for (const leftTeam of first) {
@@ -262,9 +243,7 @@ function buildPairQuotas<Conference extends string, Division extends string>(
   const oriented = new Map<string, boolean>();
   for (const conference of rules.conferences) {
     const conferencePairs = pairs.filter(
-      (pair) =>
-        rules.alignmentOf(pair.left).conference === conference &&
-        rules.alignmentOf(pair.right).conference === conference,
+      (pair) => rules.alignmentOf(pair.left).conference === conference && rules.alignmentOf(pair.right).conference === conference,
     );
     for (const [key, value] of threeGameOrientation(conference, conferencePairs, rules)) {
       oriented.set(key, value);
@@ -274,9 +253,7 @@ function buildPairQuotas<Conference extends string, Division extends string>(
     if (pair.games === 3) {
       const firstGetsTwo = oriented.get(pairKey(pair.left, pair.right));
       if (firstGetsTwo === undefined) {
-        throw new Error(
-          `${labelOf(rules)} schedule: missing orientation for ${pair.left} vs ${pair.right}`,
-        );
+        throw new Error(`${labelOf(rules)} schedule: missing orientation for ${pair.left} vs ${pair.right}`);
       }
       pair.leftHome = firstGetsTwo ? 2 : 1;
     } else {
@@ -286,11 +263,7 @@ function buildPairQuotas<Conference extends string, Division extends string>(
   return pairs;
 }
 
-function findPerfectMatching(
-  remaining: ReadonlyMap<string, number>,
-  teams: readonly string[],
-  rng: Rng,
-): Array<[string, string]> | null {
+function findPerfectMatching(remaining: ReadonlyMap<string, number>, teams: readonly string[], rng: Rng): Array<[string, string]> | null {
   const adjacency = new Map<string, string[]>();
   for (const team of teams) adjacency.set(team, []);
   for (const [key, games] of remaining) {
@@ -339,12 +312,7 @@ function findPerfectMatching(
   return solve() ? pairing : null;
 }
 
-function planRounds(
-  pairs: readonly PairQuota[],
-  teams: readonly string[],
-  gamesPerTeam: number,
-  rng: Rng,
-) {
+function planRounds(pairs: readonly PairQuota[], teams: readonly string[], gamesPerTeam: number, rng: Rng) {
   const remaining = new Map<string, number>();
   for (const pair of pairs) remaining.set(pairKey(pair.left, pair.right), pair.games);
   const rounds: Array<Array<[string, string]>> = [];
@@ -459,12 +427,7 @@ function assignHomeCourt(
       const leftIsHome = leftIsHomeAtOrdinal(ordinal, pair.leftHome, pair.games);
       const home = leftIsHome ? pair.left : pair.right;
       const away = leftIsHome ? pair.right : pair.left;
-      entries.push({
-        gameId: gameIdOf(slot, home, away),
-        slot,
-        homeTeamId: home,
-        awayTeamId: away,
-      });
+      entries.push({ gameId: gameIdOf(slot, home, away), slot, homeTeamId: home, awayTeamId: away });
     }
   }
   return entries;

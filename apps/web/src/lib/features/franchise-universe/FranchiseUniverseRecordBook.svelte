@@ -28,21 +28,13 @@
   const mostPoints = $derived(view.franchiseGames.mostPoints);
   const fewestAllowed = $derived(view.franchiseGames.fewestPointsAllowed);
   const highestScoring = $derived(view.franchiseGames.highestScoringGame);
-  const teamById = $derived(
-    new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])),
-  );
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])));
   let profilePlayerId = $state<string | null>(null);
   const profilePlayer = $derived(
-    profilePlayerId === null
-      ? null
-      : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
+    profilePlayerId === null ? null : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
   );
 
-  const categories: readonly {
-    readonly key: UniversePlayerGameRecordCategory;
-    readonly label: string;
-    readonly short: string;
-  }[] = [
+  const categories: readonly { readonly key: UniversePlayerGameRecordCategory; readonly label: string; readonly short: string }[] = [
     { key: 'points', label: 'Points', short: 'PTS' },
     { key: 'rebounds', label: 'Rebounds', short: 'REB' },
     { key: 'assists', label: 'Assists', short: 'AST' },
@@ -50,11 +42,7 @@
     { key: 'blocks', label: 'Blocks', short: 'BLK' },
     { key: 'threes', label: '3-Pointers', short: '3PM' },
   ];
-  const seasonColumns: readonly {
-    readonly key: RecordBookSeasonLeaderCategory;
-    readonly label: string;
-    readonly unit: string;
-  }[] = [
+  const seasonColumns: readonly { readonly key: RecordBookSeasonLeaderCategory; readonly label: string; readonly unit: string }[] = [
     { key: 'points', label: 'Scoring', unit: 'PPG' },
     { key: 'rebounds', label: 'Rebounding', unit: 'RPG' },
     { key: 'assists', label: 'Playmaking', unit: 'APG' },
@@ -71,11 +59,7 @@
   function teamIdentity(teamId: string, fallbackAbbreviation: string) {
     const team = teamById.get(teamId);
     if (team !== undefined) return teamIdentityOf(team);
-    return {
-      teamId: teamId as FranchiseUniverseTeam['teamId'],
-      abbreviation: fallbackAbbreviation,
-      colors: teamColorsOf(teamId),
-    };
+    return { teamId: teamId as FranchiseUniverseTeam['teamId'], abbreviation: fallbackAbbreviation, colors: teamColorsOf(teamId) };
   }
 
   function playerGameContext(entry: RecordBookPlayerGameEntry): string {
@@ -84,10 +68,7 @@
     return `${entry.seasonKey} · ${phase} · vs ${record.opponentAbbreviation}`;
   }
 
-  function seasonLeaderName(entry: {
-    readonly playerId: string;
-    readonly displayName: string;
-  }): string {
+  function seasonLeaderName(entry: { readonly playerId: string; readonly displayName: string }): string {
     return entry.displayName;
   }
 </script>
@@ -101,19 +82,11 @@
       aria-haspopup="dialog"
       onclick={() => openPlayer(entry.record.playerId)}
     >
-      <PlayerPortrait
-        playerId={entry.record.playerId}
-        displayName={entry.record.displayName}
-        variant="circle"
-      />
+      <PlayerPortrait playerId={entry.record.playerId} displayName={entry.record.displayName} variant="circle" />
     </Button>
   {:else}
     <span class="hs-record-player">
-      <PlayerPortrait
-        playerId={entry.record.playerId}
-        displayName={entry.record.displayName}
-        variant="circle"
-      />
+      <PlayerPortrait playerId={entry.record.playerId} displayName={entry.record.displayName} variant="circle" />
     </span>
   {/if}
 {/snippet}
@@ -124,9 +97,7 @@
     <strong>{seasonLeaderName(entry)}</strong>
     <span>{entry.teamName} · {entry.seasonKey}</span>
   </span>
-  <strong
-    class="hs-record-season-value text-[var(--hs-ink)] font-mono hs-type-body font-bold tabular-nums"
-  >
+  <strong class="hs-record-season-value text-[var(--hs-ink)] font-mono hs-type-body font-bold tabular-nums">
     {entry.displayValue}
   </strong>
 {/snippet}
@@ -147,22 +118,15 @@
     <div class="hs-record-wall-grid">
       <article class="hs-record-card" data-empty={comeback === null ? 'true' : undefined}>
         <div class="hs-record-card-top">
-          <span
-            class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]"
-            data-tone="comeback"
-          >
+          <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone="comeback">
             <Flame size={16} aria-hidden="true" />
           </span>
           <span class="hs-kicker">Biggest comeback</span>
         </div>
-        <strong
-          class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
-        >
+        <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
           {comeback !== null ? `+${String(comeback.value)}` : '—'}
         </strong>
-        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase"
-          >deficit overcome</span
-        >
+        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase">deficit overcome</span>
         <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
           {#if comeback !== null}
             {recentGameLabel(comeback.game, comeback.seasonKey)}
@@ -174,22 +138,15 @@
 
       <article class="hs-record-card" data-empty={blowout === null ? 'true' : undefined}>
         <div class="hs-record-card-top">
-          <span
-            class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]"
-            data-tone="blowout"
-          >
+          <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone="blowout">
             <TrendingUp size={16} aria-hidden="true" />
           </span>
           <span class="hs-kicker">Largest blowout</span>
         </div>
-        <strong
-          class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
-        >
+        <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
           {blowout !== null ? `+${String(blowout.value)}` : '—'}
         </strong>
-        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase"
-          >point margin</span
-        >
+        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase">point margin</span>
         <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
           {#if blowout !== null}
             {recentGameLabel(blowout.game, blowout.seasonKey)}
@@ -201,22 +158,15 @@
 
       <article class="hs-record-card" data-empty={winStreak === null ? 'true' : undefined}>
         <div class="hs-record-card-top">
-          <span
-            class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]"
-            data-tone="streak"
-          >
+          <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone="streak">
             <Trophy size={16} aria-hidden="true" />
           </span>
           <span class="hs-kicker">Longest win streak</span>
         </div>
-        <strong
-          class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
-        >
+        <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
           {winStreak !== null ? `${String(winStreak.value)}W` : '—'}
         </strong>
-        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase"
-          >consecutive wins</span
-        >
+        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase">consecutive wins</span>
         <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
           {#if winStreak !== null}
             {winStreak.seasonKey} · {winStreak.value === 1 ? '1 straight win' : 'unbeaten run'}
@@ -228,22 +178,15 @@
 
       <article class="hs-record-card" data-empty={lossStreak === null ? 'true' : undefined}>
         <div class="hs-record-card-top">
-          <span
-            class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]"
-            data-tone="skid"
-          >
+          <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone="skid">
             <TrendingDown size={16} aria-hidden="true" />
           </span>
           <span class="hs-kicker">Longest losing skid</span>
         </div>
-        <strong
-          class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
-        >
+        <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
           {lossStreak !== null ? `${String(lossStreak.value)}L` : '—'}
         </strong>
-        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase"
-          >consecutive losses</span
-        >
+        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase">consecutive losses</span>
         <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
           {#if lossStreak !== null}
             {lossStreak.seasonKey} · {lossStreak.value === 1 ? '1 straight loss' : 'rough patch'}
@@ -264,9 +207,7 @@
     >
       <div class="grid gap-2.5">
         <article class="hs-record-line" data-empty={mostPoints === null ? 'true' : undefined}>
-          <div
-            class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label"
-          >
+          <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
             <span class="hs-kicker">Most points</span>
             <strong>{mostPoints !== null ? String(mostPoints.value) : '—'}</strong>
           </div>
@@ -279,9 +220,7 @@
           </p>
         </article>
         <article class="hs-record-line" data-empty={fewestAllowed === null ? 'true' : undefined}>
-          <div
-            class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label"
-          >
+          <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
             <span class="hs-kicker">Fewest points allowed</span>
             <strong>{fewestAllowed !== null ? String(fewestAllowed.value) : '—'}</strong>
           </div>
@@ -294,9 +233,7 @@
           </p>
         </article>
         <article class="hs-record-line" data-empty={highestScoring === null ? 'true' : undefined}>
-          <div
-            class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label"
-          >
+          <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
             <span class="hs-kicker">Highest-scoring game</span>
             <strong>{highestScoring !== null ? String(highestScoring.value) : '—'}</strong>
           </div>
@@ -325,16 +262,12 @@
         {#each seasonColumns as column (column.key)}
           {@const rows = view.seasonLeaders[column.key].slice(0, 5)}
           <div class="hs-record-season-col">
-            <div
-              class="hs-record-season-col-head flex items-baseline justify-between text-[var(--hs-muted)] hs-type-label"
-            >
+            <div class="hs-record-season-col-head flex items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
               <span class="hs-kicker">{column.label}</span>
               <span>{column.unit}</span>
             </div>
             {#if rows.length === 0}
-              <p class="m-0 text-[var(--hs-muted)] hs-type-label">
-                No season averages recorded yet.
-              </p>
+              <p class="m-0 text-[var(--hs-muted)] hs-type-label">No season averages recorded yet.</p>
             {:else}
               <ol class="hs-record-season-list grid m-0 p-0 list-none">
                 {#each rows as entry, index (`${entry.seasonKey}:${entry.playerId}`)}
@@ -351,10 +284,7 @@
                         {@render seasonRowContent(entry, index)}
                       </Button>
                     {:else}
-                      <div
-                        class="hs-record-season-row"
-                        data-user={entry.teamId === run.userTeamId ? 'true' : undefined}
-                      >
+                      <div class="hs-record-season-row" data-user={entry.teamId === run.userTeamId ? 'true' : undefined}>
                         {@render seasonRowContent(entry, index)}
                       </div>
                     {/if}
@@ -383,28 +313,19 @@
         {#if entry === null}
           <article class="hs-record-player-card" data-empty="true">
             <span class="hs-kicker">{category.label}</span>
-            <strong
-              class="hs-record-player-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums"
-              >—</strong
-            >
+            <strong class="hs-record-player-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums">—</strong>
             <p class="m-0 text-[var(--hs-muted)] hs-type-label">No recorded box scores yet.</p>
           </article>
         {:else}
           <article class="hs-record-player-card">
-            <div
-              class="hs-record-player-top flex items-center justify-between text-[var(--hs-muted)] hs-type-label"
-            >
+            <div class="hs-record-player-top flex items-center justify-between text-[var(--hs-muted)] hs-type-label">
               <span class="hs-kicker">{category.label}</span>
-              <span class="hs-record-player-unit text-[var(--hs-dim)] font-mono"
-                >{category.short}</span
-              >
+              <span class="hs-record-player-unit text-[var(--hs-dim)] font-mono">{category.short}</span>
             </div>
             <div class="hs-record-player-main">
               {@render profileTrigger(entry)}
               <div class="min-w-0">
-                <strong
-                  class="hs-record-player-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums"
-                >
+                <strong class="hs-record-player-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums">
                   {entry.value}
                   <small>{category.short}</small>
                 </strong>
@@ -424,16 +345,12 @@
                 <span class="text-[var(--hs-muted)] hs-type-label">
                   <span class="hs-record-player-logo">
                     <TeamLogo
-                      team={teamIdentity(
-                        entry.record.teamId,
-                        entry.record.teamId.slice(0, 3).toUpperCase(),
-                      )}
+                      team={teamIdentity(entry.record.teamId, entry.record.teamId.slice(0, 3).toUpperCase())}
                       seasonKey={run.seasonKey}
                       size="xs"
                     />
                   </span>
-                  {teamIdentity(entry.record.teamId, entry.record.teamId.slice(0, 3).toUpperCase())
-                    .abbreviation}
+                  {teamIdentity(entry.record.teamId, entry.record.teamId.slice(0, 3).toUpperCase()).abbreviation}
                   · {playerGameContext(entry)}
                 </span>
               </div>
@@ -452,11 +369,7 @@
   </FranchiseUniverseSectionPanel>
 </div>
 
-<FranchiseUniversePlayerProfileDialog
-  {run}
-  player={profilePlayer}
-  onClose={() => (profilePlayerId = null)}
-/>
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
   :global(.hs-record-wall) {

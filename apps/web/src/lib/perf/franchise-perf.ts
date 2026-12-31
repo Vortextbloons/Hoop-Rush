@@ -184,11 +184,7 @@ export function recordPerfSample(label: string, durationMs: number): void {
 export type PerfSeasonMetric = 'command' | 'worker' | 'save';
 
 /** Records a duration into a season bucket in addition to the global labels. */
-export function recordPerfSeasonSample(
-  seasonKey: string | null | undefined,
-  metric: PerfSeasonMetric,
-  durationMs: number,
-): void {
+export function recordPerfSeasonSample(seasonKey: string | null | undefined, metric: PerfSeasonMetric, durationMs: number): void {
   if (!isPerfEnabled() || !Number.isFinite(durationMs) || durationMs < 0) return;
   if (seasonKey === null || seasonKey === undefined || seasonKey.length === 0) return;
   const bucket = seasonBucketFor(seasonKey);
@@ -199,11 +195,7 @@ export function recordPerfSeasonSample(
 }
 
 /** Records a byte-size sample (no duration) under `label`. */
-export function recordPerfSize(
-  label: string,
-  bytes: number,
-  seasonKey: string | null = null,
-): void {
+export function recordPerfSize(label: string, bytes: number, seasonKey: string | null = null): void {
   if (!isPerfEnabled() || !Number.isFinite(bytes) || bytes < 0) return;
   ensureLongTaskObserver();
   exposeOnWindow();
@@ -214,13 +206,7 @@ export function recordPerfSize(
     pushCapped(existing, bytes, MAX_SAMPLES_PER_LABEL);
   }
   byteSequence += 1;
-  bytePoints.push({
-    sequence: byteSequence,
-    recordedAtIso: new Date().toISOString(),
-    label,
-    seasonKey,
-    bytes,
-  });
+  bytePoints.push({ sequence: byteSequence, recordedAtIso: new Date().toISOString(), label, seasonKey, bytes });
   if (bytePoints.length > MAX_BYTE_POINTS) bytePoints.shift();
   notify();
 }
@@ -228,8 +214,7 @@ export function recordPerfSize(
 /** Records one persisted save's serialized byte size and season trend point. */
 export function recordPerfSavedState(seasonKey: string | null | undefined, bytes: number): void {
   if (!isPerfEnabled() || !Number.isFinite(bytes) || bytes < 0) return;
-  const season =
-    seasonKey === null || seasonKey === undefined || seasonKey.length === 0 ? null : seasonKey;
+  const season = seasonKey === null || seasonKey === undefined || seasonKey.length === 0 ? null : seasonKey;
   if (season !== null) {
     pushCapped(seasonBucketFor(season).savedBytes, bytes, MAX_SEASON_SAMPLES);
   }
@@ -273,11 +258,7 @@ export function clearPerfSamples(): void {
   notify();
 }
 
-export function perfStats(values: readonly number[]): {
-  medianMs: number;
-  p95Ms: number;
-  maxMs: number;
-} {
+export function perfStats(values: readonly number[]): { medianMs: number; p95Ms: number; maxMs: number } {
   if (values.length === 0) return { medianMs: 0, p95Ms: 0, maxMs: 0 };
   const sorted = [...values].sort((a, b) => a - b);
   return {
@@ -291,11 +272,7 @@ function ensureLongTaskObserver(): void {
   if (longTaskObserverInstalled || !isBrowser()) return;
   longTaskObserverInstalled = true;
   try {
-    const Observer = (
-      window as unknown as {
-        PerformanceObserver?: typeof PerformanceObserver;
-      }
-    ).PerformanceObserver;
+    const Observer = (window as unknown as { PerformanceObserver?: typeof PerformanceObserver }).PerformanceObserver;
     if (Observer === undefined) return;
     const observer = new Observer((list) => {
       for (const entry of list.getEntries()) {
@@ -363,10 +340,7 @@ function environmentSnapshot(): PerfEnvironmentSnapshot {
     const nav = navEntries[0] as PerformanceNavigationTiming | undefined;
     if (nav !== undefined) {
       base.timeToFirstByteMs = Math.round(nav.responseStart * 100) / 100;
-      base.domContentLoadedMs =
-        nav.domContentLoadedEventEnd > 0
-          ? Math.round(nav.domContentLoadedEventEnd * 100) / 100
-          : null;
+      base.domContentLoadedMs = nav.domContentLoadedEventEnd > 0 ? Math.round(nav.domContentLoadedEventEnd * 100) / 100 : null;
       base.loadEventMs = nav.loadEventEnd > 0 ? Math.round(nav.loadEventEnd * 100) / 100 : null;
     }
     const resourceEntries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
@@ -381,11 +355,7 @@ function environmentSnapshot(): PerfEnvironmentSnapshot {
     base.resourceTransferBytes = mapped.reduce((sum, entry) => sum + entry.transferBytes, 0);
     base.resources = mapped.sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 
-    const memory = (
-      performance as unknown as {
-        memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number };
-      }
-    ).memory;
+    const memory = (performance as unknown as { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
     if (memory !== undefined) {
       base.heapUsedMb = Math.round((memory.usedJSHeapSize / 1024 / 1024) * 100) / 100;
       base.heapLimitMb = Math.round((memory.jsHeapSizeLimit / 1024 / 1024) * 100) / 100;
@@ -393,8 +363,7 @@ function environmentSnapshot(): PerfEnvironmentSnapshot {
     base.hardwareConcurrency = navigator.hardwareConcurrency ?? null;
     const deviceMemory = (navigator as unknown as { deviceMemory?: number }).deviceMemory;
     base.deviceMemoryGb = typeof deviceMemory === 'number' ? deviceMemory : null;
-    const connection = (navigator as unknown as { connection?: { effectiveType?: string } })
-      .connection;
+    const connection = (navigator as unknown as { connection?: { effectiveType?: string } }).connection;
     base.connectionType = connection?.effectiveType ?? null;
   } catch {
     // Performance APIs vary; the panel degrades to samples-only.

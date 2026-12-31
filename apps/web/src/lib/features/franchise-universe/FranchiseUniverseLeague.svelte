@@ -38,18 +38,12 @@
     run,
     section: sectionProp = null,
     onSectionChange = null,
-  }: {
-    run: UniverseState;
-    section?: LeagueSection | null;
-    onSectionChange?: ((section: LeagueSection) => void) | null;
-  } = $props();
+  }: { run: UniverseState; section?: LeagueSection | null; onSectionChange?: ((section: LeagueSection) => void) | null } = $props();
 
   const controller = useUniverseController();
 
   // Open on the bracket when this season's playoffs are seeded; otherwise standings.
-  let internalSection = $state<LeagueSection>(
-    defaultLeagueSection(run.playoffs !== null && run.playoffs.series.length > 0),
-  );
+  let internalSection = $state<LeagueSection>(defaultLeagueSection(run.playoffs !== null && run.playoffs.series.length > 0));
   const section = $derived(sectionProp ?? internalSection);
 
   function setSection(next: LeagueSection): void {
@@ -69,37 +63,21 @@
   const standingsError = $derived(controller.queryErrors['standings'] ?? null);
   const teamById = $derived(teamMapOf(run.teams));
   const latestPlayoffs = $derived(run.playoffs ?? run.history.at(-1)?.playoffs ?? null);
-  const playoffsLive = $derived(
-    latestPlayoffs !== null &&
-      latestPlayoffs.series.length > 0 &&
-      latestPlayoffs.championTeamId === null,
-  );
+  const playoffsLive = $derived(latestPlayoffs !== null && latestPlayoffs.series.length > 0 && latestPlayoffs.championTeamId === null);
   const wirePostCount = $derived(controller.wireFeed?.posts.length ?? 0);
   const leagueTabOptions = $derived([
     { value: 'standings' as const, label: 'Standings', badge: null },
     { value: 'leaders' as const, label: 'Leaders', badge: null },
-    {
-      value: 'playoffs' as const,
-      label: 'Playoffs',
-      badge: playoffsLive ? 'Live' : null,
-    },
-    {
-      value: 'news' as const,
-      label: 'News',
-      badge: wirePostCount > 0 ? String(Math.min(wirePostCount, 99)) : null,
-    },
+    { value: 'playoffs' as const, label: 'Playoffs', badge: playoffsLive ? 'Live' : null },
+    { value: 'news' as const, label: 'News', badge: wirePostCount > 0 ? String(Math.min(wirePostCount, 99)) : null },
   ]);
   const viewingCurrentPlayoffs = $derived(run.playoffs !== null && run.playoffs.series.length > 0);
 
   let selectedTeamId = $state<string | null>(null);
-  const selectedTeam = $derived(
-    selectedTeamId !== null ? (teamById.get(selectedTeamId) ?? null) : null,
-  );
+  const selectedTeam = $derived(selectedTeamId !== null ? (teamById.get(selectedTeamId) ?? null) : null);
   const selectedStanding = $derived.by(() => {
     if (selectedTeamId === null || standings === null) return null;
-    return (
-      [...standings.west, ...standings.east].find((row) => row.teamId === selectedTeamId) ?? null
-    );
+    return [...standings.west, ...standings.east].find((row) => row.teamId === selectedTeamId) ?? null;
   });
   const selectedConferenceRows = $derived.by(() => {
     if (standings === null || selectedTeam === null) return [];
@@ -144,9 +122,7 @@
         : selectedSeries.highTeamId;
     return selectedSeries.games.map((game) => {
       const summary =
-        playoffSummaryByKey.get(game.gameId) ??
-        playoffSummaryByKey.get(`${selectedSeries.seriesId}|${String(game.gameOrdinal)}`) ??
-        null;
+        playoffSummaryByKey.get(game.gameId) ?? playoffSummaryByKey.get(`${selectedSeries.seriesId}|${String(game.gameOrdinal)}`) ?? null;
       const focusHome = game.homeTeamId === focusTeamId;
       return {
         gameNumber: game.gameOrdinal,
@@ -176,9 +152,7 @@
     const game = series.games.find((entry) => entry.gameOrdinal === gameOrdinal);
     if (game === undefined) return;
     const summary =
-      playoffSummaryByKey.get(game.gameId) ??
-      playoffSummaryByKey.get(`${series.seriesId}|${String(game.gameOrdinal)}`) ??
-      null;
+      playoffSummaryByKey.get(game.gameId) ?? playoffSummaryByKey.get(`${series.seriesId}|${String(game.gameOrdinal)}`) ?? null;
     boxModal = {
       awayTeam: teamOf(teamById, game.awayTeamId),
       homeTeam: teamOf(teamById, game.homeTeamId),
@@ -204,12 +178,7 @@
     />
   </div>
 
-  <div
-    role="tabpanel"
-    id={`hs-league-panel-${section}`}
-    aria-labelledby={`hs-league-tab-${section}`}
-    class="hs-tab-panel min-w-0"
-  >
+  <div role="tabpanel" id={`hs-league-panel-${section}`} aria-labelledby={`hs-league-tab-${section}`} class="hs-tab-panel min-w-0">
     {#key section}
       <div class="hs-enter min-w-0">
         {#if section === 'leaders'}
@@ -221,23 +190,11 @@
             <Alert tone="danger" title="Standings unavailable">
               {standingsError}
               {#snippet actions()}
-                <Button
-                  size="sm"
-                  tone="secondary"
-                  onclick={() => void controller.ensureStandings(true)}
-                >
-                  Retry
-                </Button>
+                <Button size="sm" tone="secondary" onclick={() => void controller.ensureStandings(true)}>Retry</Button>
               {/snippet}
             </Alert>
           {:else if standings !== null}
-            <FranchiseUniverseStandings
-              {run}
-              east={standings.east}
-              west={standings.west}
-              {selectedTeamId}
-              onTeamSelect={openTeam}
-            />
+            <FranchiseUniverseStandings {run} east={standings.east} west={standings.west} {selectedTeamId} onTeamSelect={openTeam} />
           {/if}
         {:else if section === 'playoffs'}
           <div class="grid gap-4">
@@ -245,18 +202,14 @@
               {#if latestPlayoffs !== null && latestPlayoffs.series.length > 0}
                 <FranchiseUniverseBracket
                   teams={run.teams}
-                  seasonKey={viewingCurrentPlayoffs
-                    ? run.seasonKey
-                    : (run.history.at(-1)?.seasonKey ?? run.seasonKey)}
+                  seasonKey={viewingCurrentPlayoffs ? run.seasonKey : (run.history.at(-1)?.seasonKey ?? run.seasonKey)}
                   userTeamId={run.userTeamId}
                   playoffs={latestPlayoffs}
                   selectedSeriesId={selectedSeries?.seriesId ?? null}
                   onSeriesSelect={handleSeriesSelect}
                 />
               {:else}
-                <p class="m-0 text-sm text-[var(--hs-muted)]">
-                  Finish the 82-game regular season to seed the playoff bracket.
-                </p>
+                <p class="m-0 text-sm text-[var(--hs-muted)]">Finish the 82-game regular season to seed the playoff bracket.</p>
               {/if}
             </Panel>
 
@@ -265,10 +218,8 @@
                 <Panel as="section" padding="md" class="hs-glass hs-enter-fast grid gap-3">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <h3 class="m-0 font-display text-xl font-extrabold uppercase">
-                      {teamOf(teamById, selectedSeries.highTeamId).abbreviation} vs {teamOf(
-                        teamById,
-                        selectedSeries.lowTeamId,
-                      ).abbreviation} · Round {selectedSeries.round}
+                      {teamOf(teamById, selectedSeries.highTeamId).abbreviation} vs {teamOf(teamById, selectedSeries.lowTeamId)
+                        .abbreviation} · Round {selectedSeries.round}
                     </h3>
                     <span class="text-xs text-[var(--hs-muted)]">Select a game for details</span>
                   </div>
@@ -299,9 +250,7 @@
   grabHandle
   contentClass="hs-dialog hs-theme hs-team-sheet-dialog"
   overlayClass="hs-dialog-overlay"
-  closeLabel={selectedTeam !== null
-    ? `Close ${selectedTeam.displayName} team sheet`
-    : 'Close team sheet'}
+  closeLabel={selectedTeam !== null ? `Close ${selectedTeam.displayName} team sheet` : 'Close team sheet'}
 >
   {#snippet header()}
     <Dialog.Title class="sr-only">

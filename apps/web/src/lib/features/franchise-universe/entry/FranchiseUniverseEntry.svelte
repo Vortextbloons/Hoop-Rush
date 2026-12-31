@@ -35,11 +35,7 @@
   import HotSeatEntry from '../variants/hot-seat/HotSeatEntry.svelte';
   import { isDarkLogoTeam, scenarioMetaOf } from '../universe-presentation.js';
   import FantasyDraftSetup from '../variants/fantasy-draft/FantasyDraftSetup.svelte';
-  import {
-    franchiseTeamIdentity,
-    franchiseTeamNickname,
-    franchiseTeamVars,
-  } from './franchise-team-style.js';
+  import { franchiseTeamIdentity, franchiseTeamNickname, franchiseTeamVars } from './franchise-team-style.js';
   import FranchiseUniverseSaveList from './FranchiseUniverseSaveList.svelte';
   import {
     canStartFranchiseRun,
@@ -63,26 +59,10 @@
     withInjuryFrequencyForSetup,
     type UniverseVariantTeams,
   } from './universe-entry-model.js';
-  import {
-    UNIVERSE_KINDS,
-    UNIVERSE_KIND_BLURBS,
-    UNIVERSE_KIND_LABELS,
-    resolveSaveName,
-    validateUniverseSetup,
-  } from './universe-setup.js';
-  import type {
-    UniverseKind,
-    UniverseSetupTeam,
-    UniverseStartingSeason,
-  } from './universe-types.js';
+  import { UNIVERSE_KINDS, UNIVERSE_KIND_BLURBS, UNIVERSE_KIND_LABELS, resolveSaveName, validateUniverseSetup } from './universe-setup.js';
+  import type { UniverseKind, UniverseSetupTeam, UniverseStartingSeason } from './universe-types.js';
 
-  let {
-    controller,
-    initialVariant = null,
-  }: {
-    controller: UniverseController;
-    initialVariant?: UniverseKind | null;
-  } = $props();
+  let { controller, initialVariant = null }: { controller: UniverseController; initialVariant?: UniverseKind | null } = $props();
 
   const HERO_ART_URL = staticAsset('images/modes/franchise-universe.png');
   const APP_ICON_URL = staticAsset('app-icon-96.png');
@@ -127,11 +107,7 @@
   const universeFeaturedTeam = $derived(universeFeaturedTeamFor(controller.selectedScenarioId));
 
   const featuredTeam = $derived(
-    featuredTeamFor(variant, {
-      franchise: franchiseFeaturedTeam,
-      universe: universeFeaturedTeam,
-      variantTeams,
-    }),
+    featuredTeamFor(variant, { franchise: franchiseFeaturedTeam, universe: universeFeaturedTeam, variantTeams }),
   );
 
   const featuredDetail = $derived(featuredDetailFor(variant, controller.selectedScenarioId));
@@ -186,11 +162,7 @@
     void controller.listSlots();
   });
 
-  async function handleStart(
-    rawSetup: unknown,
-    nameOverride?: string,
-    teamNameHint?: string,
-  ): Promise<void> {
+  async function handleStart(rawSetup: unknown, nameOverride?: string, teamNameHint?: string): Promise<void> {
     startError = null;
     if (controller.busy) return;
     const withOptions = withInjuryFrequencyForSetup(rawSetup, injuryFrequency);
@@ -204,8 +176,7 @@
     try {
       const ok = await controller.startUniverse(setup, name);
       if (!ok) {
-        startError =
-          controller.error ?? 'That run could not be created. Your existing saves are unchanged.';
+        startError = controller.error ?? 'That run could not be created. Your existing saves are unchanged.';
       }
     } catch (cause) {
       startError = cause instanceof Error ? cause.message : String(cause);
@@ -246,11 +217,7 @@
   style={teamVars(featuredTeam?.teamId)}
 >
   <header class="fu-hero" aria-labelledby="fu-hero-heading">
-    <div
-      class="fu-hero-art"
-      style:background-image={`url("${HERO_ART_URL}")`}
-      aria-hidden="true"
-    ></div>
+    <div class="fu-hero-art" style:background-image={`url("${HERO_ART_URL}")`} aria-hidden="true"></div>
     <div class="fu-hero-shade" aria-hidden="true"></div>
 
     <div class="fu-hero-copy">
@@ -261,19 +228,14 @@
           <img src={APP_ICON_URL} alt="" width="28" height="28" />
           Hoop Rush
         </span>
-        <span class="fu-hero-mark inline-flex items-center hs-type-label font-bold uppercase">
-          3 ways to play
-        </span>
+        <span class="fu-hero-mark inline-flex items-center hs-type-label font-bold uppercase"> 3 ways to play </span>
       </div>
-      <h1
-        id="fu-hero-heading"
-        class="fu-hero-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
-      >
+      <h1 id="fu-hero-heading" class="fu-hero-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">
         {FRANCHISE_UNIVERSE_NAME}
       </h1>
       <p class="fu-hero-lede">
-        Pick any era. Take any team. Build the front office, survive the hot seat, or draft a dream
-        roster — every run gets its own save slot.
+        Pick any era. Take any team. Build the front office, survive the hot seat, or draft a dream roster — every run gets its own save
+        slot.
       </p>
       <ul class="fu-hero-pills" aria-label="Franchise Universe at a glance">
         <li><Users size={14} aria-hidden="true" /> 30 franchises</li>
@@ -285,9 +247,7 @@
     <aside
       class="fu-spotlight"
       style={teamVars(featuredTeam?.teamId)}
-      aria-label={featuredTeam === null
-        ? 'Featured franchise'
-        : `Featured franchise: ${featuredTeam.name}, ${featuredTeam.seasonKey}`}
+      aria-label={featuredTeam === null ? 'Featured franchise' : `Featured franchise: ${featuredTeam.name}, ${featuredTeam.seasonKey}`}
     >
       {#if featuredTeam !== null}
         {@const abbreviation = franchiseAbbreviation(featuredTeam.teamId)}
@@ -295,19 +255,14 @@
           {abbreviation}
         </span>
         <div class="fu-spotlight-top flex flex-wrap items-center justify-between gap-2 w-full">
-          <span
-            class="fu-spotlight-kicker inline-flex items-center text-[var(--hs-muted)] hs-type-label font-bold uppercase"
-          >
+          <span class="fu-spotlight-kicker inline-flex items-center text-[var(--hs-muted)] hs-type-label font-bold uppercase">
             <Trophy size={12} aria-hidden="true" /> In the spotlight
           </span>
           <span class="fu-spotlight-kind hs-type-label font-bold">
             {UNIVERSE_KIND_LABELS[variant]}
           </span>
         </div>
-        <div
-          class="fu-spotlight-crest"
-          data-plate={isDarkLogoTeam(featuredTeam.teamId) ? 'true' : undefined}
-        >
+        <div class="fu-spotlight-crest" data-plate={isDarkLogoTeam(featuredTeam.teamId) ? 'true' : undefined}>
           <TeamLogo
             franchiseId={featuredTeam.teamId}
             team={teamIdentityFor(featuredTeam.teamId)}
@@ -350,16 +305,11 @@
     <div class="fu-section-head">
       <div>
         <p class="hs-label m-0">Choose your path</p>
-        <h2
-          id="fu-variants-heading"
-          class="fu-section-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
-        >
+        <h2 id="fu-variants-heading" class="fu-section-title text-[var(--hs-ink)] font-display font-extrabold uppercase">
           Three ways to run a franchise
         </h2>
       </div>
-      <span class="fu-section-note text-[var(--hs-dim)] hs-type-ui">
-        Switch anytime — saved runs stay untouched.
-      </span>
+      <span class="fu-section-note text-[var(--hs-dim)] hs-type-ui"> Switch anytime — saved runs stay untouched. </span>
     </div>
     <CardGrid columns={3} mobile={1} gap="sm">
       {#each UNIVERSE_KINDS as kind (kind)}
@@ -385,11 +335,7 @@
     </CardGrid>
   </section>
 
-  <section
-    class="fu-stage"
-    data-variant={variant}
-    aria-label={`${UNIVERSE_KIND_LABELS[variant]} setup`}
-  >
+  <section class="fu-stage" data-variant={variant} aria-label={`${UNIVERSE_KIND_LABELS[variant]} setup`}>
     <header class="fu-stage-head">
       <div class="fu-stage-heading">
         <span class="fu-stage-icon" aria-hidden="true">
@@ -443,27 +389,17 @@
         <div class="fu-franchise">
           <div class="fu-franchise-intro">
             <div class="min-w-0">
-              <h3
-                class="fu-block-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase"
-              >
-                Pick your era and team
-              </h3>
+              <h3 class="fu-block-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase">Pick your era and team</h3>
               <p class="hs-body m-0 max-w-[64ch]">{UNIVERSE_KIND_BLURBS.franchise}</p>
             </div>
             <div class="fu-chip-row" aria-label="Franchise rules">
-              <span
-                class="fu-meta-chip inline-flex items-center text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
-              >
+              <span class="fu-meta-chip inline-flex items-center text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap">
                 <ShieldCheck size={14} aria-hidden="true" /> Ungraded
               </span>
-              <span
-                class="fu-meta-chip inline-flex items-center text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
-              >
+              <span class="fu-meta-chip inline-flex items-center text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap">
                 <Clock3 size={14} aria-hidden="true" /> Your clock
               </span>
-              <span
-                class="fu-meta-chip inline-flex items-center text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
-              >
+              <span class="fu-meta-chip inline-flex items-center text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap">
                 <Archive size={14} aria-hidden="true" /> Every season
               </span>
             </div>
@@ -510,24 +446,16 @@
                 </div>
 
                 <div class="fu-team-grid-head">
-                  <span class="fu-team-grid-label text-[var(--hs-ink)] hs-type-ui font-bold">
-                    Choose a franchise
-                  </span>
+                  <span class="fu-team-grid-label text-[var(--hs-ink)] hs-type-ui font-bold"> Choose a franchise </span>
                   <span class="text-[var(--hs-dim)] hs-type-label tabular-nums font-semibold">
                     {filteredTeams.length} of {teams.length} teams
                   </span>
                 </div>
 
                 {#if filteredTeams.length === 0}
-                  <EmptyState
-                    title="No teams match that search"
-                    message="Try a city, nickname, or abbreviation."
-                    surface="none"
-                  >
+                  <EmptyState title="No teams match that search" message="Try a city, nickname, or abbreviation." surface="none">
                     {#snippet actions()}
-                      <Button size="sm" tone="secondary" onclick={() => (teamQuery = '')}>
-                        Clear search
-                      </Button>
+                      <Button size="sm" tone="secondary" onclick={() => (teamQuery = '')}>Clear search</Button>
                     {/snippet}
                   </EmptyState>
                 {:else}
@@ -554,17 +482,10 @@
                       >
                         {#snippet leading()}
                           <DraftTeamPlate dark={isDarkLogoTeam(team.teamId)}>
-                            <TeamLogo
-                              franchiseId={team.teamId}
-                              team={teamIdentityFor(team.teamId)}
-                              {seasonKey}
-                              size="sm"
-                            />
+                            <TeamLogo franchiseId={team.teamId} team={teamIdentityFor(team.teamId)} {seasonKey} size="sm" />
                           </DraftTeamPlate>
                         {/snippet}
-                        {#snippet meta()}{abbreviation}{team.topOverall != null
-                            ? ` · ${String(team.topOverall)}`
-                            : ''}{/snippet}
+                        {#snippet meta()}{abbreviation}{team.topOverall != null ? ` · ${String(team.topOverall)}` : ''}{/snippet}
                         {#snippet trailing()}
                           {#if selected}
                             <span class="fu-team-check" aria-hidden="true">
@@ -585,26 +506,13 @@
                     {abbreviation}
                   </span>
                   <div class="fu-preview-top flex items-center justify-between gap-2">
-                    <span
-                      class="fu-preview-kicker text-[var(--hs-muted)] hs-type-label font-bold uppercase"
-                    >
-                      Your franchise
-                    </span>
+                    <span class="fu-preview-kicker text-[var(--hs-muted)] hs-type-label font-bold uppercase"> Your franchise </span>
                     <span class="fu-preview-season hs-type-label font-bold tabular-nums">
                       {seasonKey}
                     </span>
                   </div>
-                  <div
-                    class="fu-preview-crest"
-                    data-plate={isDarkLogoTeam(selectedTeam.teamId) ? 'true' : undefined}
-                  >
-                    <TeamLogo
-                      franchiseId={selectedTeam.teamId}
-                      team={teamIdentityFor(selectedTeam.teamId)}
-                      {seasonKey}
-                      size="hero"
-                      eager
-                    />
+                  <div class="fu-preview-crest" data-plate={isDarkLogoTeam(selectedTeam.teamId) ? 'true' : undefined}>
+                    <TeamLogo franchiseId={selectedTeam.teamId} team={teamIdentityFor(selectedTeam.teamId)} {seasonKey} size="hero" eager />
                   </div>
                   <div class="fu-preview-name">
                     <h3>{selectedTeam.name}</h3>
@@ -626,17 +534,13 @@
                       <div>
                         <dt><Star size={14} aria-hidden="true" /> Star</dt>
                         <dd>
-                          {selectedTeam.starPlayerName}{selectedTeam.topOverall != null
-                            ? ` · ${String(selectedTeam.topOverall)} OVR`
-                            : ''}
+                          {selectedTeam.starPlayerName}{selectedTeam.topOverall != null ? ` · ${String(selectedTeam.topOverall)} OVR` : ''}
                         </dd>
                       </div>
                       <div>
                         <dt><Users size={14} aria-hidden="true" /> Core</dt>
                         <dd>
-                          Top-5 avg {selectedTeam.coreOverall != null
-                            ? String(selectedTeam.coreOverall)
-                            : '—'} OVR
+                          Top-5 avg {selectedTeam.coreOverall != null ? String(selectedTeam.coreOverall) : '—'} OVR
                         </dd>
                       </div>
                     {/if}
@@ -645,10 +549,7 @@
                       <dd>Fresh slot per run</dd>
                     </div>
                   </dl>
-                  <p
-                    class="fu-preview-save m-0 text-[var(--hs-muted)] hs-type-label"
-                    aria-live="polite"
-                  >
+                  <p class="fu-preview-save m-0 text-[var(--hs-muted)] hs-type-label" aria-live="polite">
                     {#if hasCustomSaveName}
                       Saves as <strong>{previewSaveName}</strong>
                     {:else}
@@ -689,21 +590,12 @@
           busy={controller.busy}
           embedded
           onSelect={(id) => controller.selectScenario(id)}
-          onStart={(id) =>
-            void handleStart(
-              { kind: 'hot-seat', scenarioId: id },
-              undefined,
-              scenarioMetaOf(id).teamName,
-            )}
+          onStart={(id) => void handleStart({ kind: 'hot-seat', scenarioId: id }, undefined, scenarioMetaOf(id).teamName)}
           onResume={() => {}}
           onOpenFrozenReport={() => {}}
         />
       {:else}
-        <FantasyDraftSetup
-          {controller}
-          onstart={startFromSetupComponent}
-          onteamchange={handleFantasyTeamChange}
-        />
+        <FantasyDraftSetup {controller} onstart={startFromSetupComponent} onteamchange={handleFantasyTeamChange} />
       {/if}
     </div>
   </section>
@@ -760,18 +652,8 @@
     inset: 0;
     z-index: -1;
     background:
-      linear-gradient(
-        92deg,
-        rgb(6 8 12 / 0.97) 0%,
-        rgb(7 9 13 / 0.88) 44%,
-        rgb(7 9 13 / 0.38) 74%,
-        rgb(7 9 13 / 0.52) 100%
-      ),
-      radial-gradient(
-        62% 100% at 88% 52%,
-        color-mix(in oklab, var(--fu-team) 36%, transparent) 0%,
-        transparent 70%
-      );
+      linear-gradient(92deg, rgb(6 8 12 / 0.97) 0%, rgb(7 9 13 / 0.88) 44%, rgb(7 9 13 / 0.38) 74%, rgb(7 9 13 / 0.52) 100%),
+      radial-gradient(62% 100% at 88% 52%, color-mix(in oklab, var(--fu-team) 36%, transparent) 0%, transparent 70%);
   }
 
   .fu-hero-copy {
@@ -886,11 +768,7 @@
     position: absolute;
     inset: 0;
     z-index: 0;
-    background: repeating-linear-gradient(
-      -32deg,
-      rgb(255 255 255 / 0.025) 0 14px,
-      transparent 14px 38px
-    );
+    background: repeating-linear-gradient(-32deg, rgb(255 255 255 / 0.025) 0 14px, transparent 14px 38px);
     pointer-events: none;
     mask-image: linear-gradient(180deg, black, transparent 78%);
     -webkit-mask-image: linear-gradient(180deg, black, transparent 78%);
@@ -1159,11 +1037,7 @@
 
   .fu-variant-slot :global(.fu-variant-card[data-selected='true']) {
     border-color: var(--hs-select);
-    background: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--hs-select) 10%, #1b2029) 0%,
-      #11141a 74%
-    );
+    background: linear-gradient(180deg, color-mix(in oklab, var(--hs-select) 10%, #1b2029) 0%, #11141a 74%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.1),
       0 16px 34px -24px #000,
@@ -1219,11 +1093,7 @@
     gap: 0.85rem;
     padding: 1.1rem clamp(1rem, 2vw, 1.5rem);
     border-bottom: 1px solid var(--hs-line-soft);
-    background: radial-gradient(
-      60% 160% at 0% 0%,
-      color-mix(in oklab, var(--fu-accent) 9%, transparent),
-      transparent 70%
-    );
+    background: radial-gradient(60% 160% at 0% 0%, color-mix(in oklab, var(--fu-accent) 9%, transparent), transparent 70%);
   }
 
   .fu-stage-heading {
@@ -1381,16 +1251,8 @@
     border: 1px solid color-mix(in oklab, var(--fu-team) 34%, var(--hs-line-strong));
     border-radius: 0.5rem;
     background:
-      radial-gradient(
-        90% 64% at 86% 2%,
-        color-mix(in oklab, var(--fu-team) 36%, transparent) 0%,
-        transparent 64%
-      ),
-      radial-gradient(
-        74% 58% at 4% 100%,
-        color-mix(in oklab, var(--fu-team-2) 18%, transparent) 0%,
-        transparent 70%
-      ),
+      radial-gradient(90% 64% at 86% 2%, color-mix(in oklab, var(--fu-team) 36%, transparent) 0%, transparent 64%),
+      radial-gradient(74% 58% at 4% 100%, color-mix(in oklab, var(--fu-team-2) 18%, transparent) 0%, transparent 70%),
       linear-gradient(165deg, #171c25 0%, #0e1117 68%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.08),

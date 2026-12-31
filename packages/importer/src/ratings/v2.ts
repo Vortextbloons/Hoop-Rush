@@ -1,4 +1,20 @@
-import { DERIVATION_METHOD_VERSION, SOURCE_VERSION, THREE_POINT_RECONSTRUCTION_VERSION, type Confidence, type ProvenanceKind, type ProvenanceMap, type ReconstructedThreePointProfile, type SimulationAnchors, type SimulationRatings, type SimulationTendencies, type SummaryRatings, type RatingProfile, type RatingsModelArtifact, type ThreePointReconstructionArtifact, type PostseasonPlayerStats } from '@hoop-rush/data-contracts';
+import {
+  DERIVATION_METHOD_VERSION,
+  SOURCE_VERSION,
+  THREE_POINT_RECONSTRUCTION_VERSION,
+  type Confidence,
+  type ProvenanceKind,
+  type ProvenanceMap,
+  type ReconstructedThreePointProfile,
+  type SimulationAnchors,
+  type SimulationRatings,
+  type SimulationTendencies,
+  type SummaryRatings,
+  type RatingProfile,
+  type RatingsModelArtifact,
+  type ThreePointReconstructionArtifact,
+  type PostseasonPlayerStats,
+} from '@hoop-rush/data-contracts';
 import { clamp, clampRating, clampUnitInterval, safeFloat } from '../json.ts';
 import { FIELD_AVAILABILITY } from '../config.ts';
 import { deriveRatingProfile } from './v3.ts';
@@ -24,10 +40,7 @@ export interface DerivationInput {
   stats: StatsRow;
   era: SeasonContext;
   artifact?: RatingsModelArtifact;
-  ratePriors?: {
-    threePointPctPrior?: number;
-    freeThrowPctPrior?: number;
-  };
+  ratePriors?: { threePointPctPrior?: number; freeThrowPctPrior?: number };
   threePointReconstruction?: ThreePointReconstructionArtifact;
   teamWinPct?: number | null;
   careerPriorScore?: number | null;
@@ -79,25 +92,13 @@ const POSITION_PRIORS: Readonly<Record<string, Readonly<PriorTable>>> = {
     threePointRatePrior: 0.04,
   },
 };
-const LEAGUE_RATE_DEFAULTS: Readonly<
-  Record<
-    'G' | 'F' | 'C',
-    Readonly<{
-      threePointPctPrior: number;
-      freeThrowPctPrior: number;
-    }>
-  >
-> = {
+const LEAGUE_RATE_DEFAULTS: Readonly<Record<'G' | 'F' | 'C', Readonly<{ threePointPctPrior: number; freeThrowPctPrior: number }>>> = {
   G: { threePointPctPrior: 0.36, freeThrowPctPrior: 0.8 },
   F: { threePointPctPrior: 0.35, freeThrowPctPrior: 0.77 },
   C: { threePointPctPrior: 0.31, freeThrowPctPrior: 0.71 },
 };
 export function positionGroup(detailPos: string): 'G' | 'F' | 'C' {
-  return detailPos === 'PG' || detailPos === 'SG'
-    ? 'G'
-    : detailPos === 'PF' || detailPos === 'SF'
-      ? 'F'
-      : 'C';
+  return detailPos === 'PG' || detailPos === 'SG' ? 'G' : detailPos === 'PF' || detailPos === 'SF' ? 'F' : 'C';
 }
 export function fieldPublished(field: string, season: string): boolean {
   const boundary = FIELD_AVAILABILITY[field];
@@ -308,11 +309,7 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     value: number,
     kind: ProvenanceKind,
     fields: string[],
-    options: {
-      confidence?: Confidence;
-      notesCode?: string;
-      sourceStatus?: 'available' | 'unavailable' | 'not-applicable';
-    } = {},
+    options: { confidence?: Confidence; notesCode?: string; sourceStatus?: 'available' | 'unavailable' | 'not-applicable' } = {},
   ): void => {
     unclamped[key] = value;
     methods[key] = kind;
@@ -334,24 +331,9 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
   const rpg = perGame(totals.rebounds, gp);
   const apg = perGame(totals.assists, gp);
   const mpg = gp > 0 ? minutes / gp : 0;
-  const spg = resolveCounting(
-    totals.steals,
-    fieldPublished('steals', input.season),
-    priors.stealsPer36,
-    minutes,
-    gp,
-    ['steals'],
-  );
-  const bpg = resolveCounting(
-    totals.blocks,
-    fieldPublished('blocks', input.season),
-    priors.blocksPer36,
-    minutes,
-    gp,
-    ['blocks'],
-  );
-  const reboundShare =
-    priors.offensiveReboundsPer36 / (priors.offensiveReboundsPer36 + priors.defensiveReboundsPer36);
+  const spg = resolveCounting(totals.steals, fieldPublished('steals', input.season), priors.stealsPer36, minutes, gp, ['steals']);
+  const bpg = resolveCounting(totals.blocks, fieldPublished('blocks', input.season), priors.blocksPer36, minutes, gp, ['blocks']);
+  const reboundShare = priors.offensiveReboundsPer36 / (priors.offensiveReboundsPer36 + priors.defensiveReboundsPer36);
   const rebsPer36 = rpg !== null && mpg > 0 ? (rpg * 36) / mpg : null;
   const oreb = resolveCounting(
     totals.offensiveRebounds,
@@ -383,8 +365,7 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
   const tpm = totals.threesMade;
   const fgPct = fgm !== null && fga !== null && fga > 0 ? clampUnitInterval(fgm / fga) : null;
   const ftPct = ftm !== null && fta !== null && fta > 0 ? clampUnitInterval(ftm / fta) : null;
-  const threePct =
-    tpm !== null && tpa !== null && tpa > 0 ? clampUnitInterval(Math.min(tpm, tpa) / tpa) : null;
+  const threePct = tpm !== null && tpa !== null && tpa > 0 ? clampUnitInterval(Math.min(tpm, tpa) / tpa) : null;
   const reconstructionArtifact = input.threePointReconstruction;
   const reconstructionEligible = !fieldPublished('threesAttempted', input.season) || tpa === null;
   let reconstructedThreePoint: ReconstructedThreePointProfile | undefined;
@@ -407,28 +388,15 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
       assists: totals.assists,
       statsSource: 'derivation',
     };
-    reconstructedThreePoint = predictReconstructedProfile(
-      reconstructionArtifact,
-      reconstructionRow,
-    ).profile;
+    reconstructedThreePoint = predictReconstructedProfile(reconstructionArtifact, reconstructionRow).profile;
   }
   const usage = totals.usageRate;
-  const eraThreeAnchor = Math.min(
-    0.36,
-    Math.max(0.3, 0.3 + (input.era.league3PARate / 0.15) * 0.06),
-  );
+  const eraThreeAnchor = Math.min(0.36, Math.max(0.3, 0.3 + (input.era.league3PARate / 0.15) * 0.06));
   const ratePriors = {
-    threePointPctPrior:
-      input.ratePriors?.threePointPctPrior ??
-      Math.min(eraThreeAnchor, LEAGUE_RATE_DEFAULTS[position].threePointPctPrior),
-    freeThrowPctPrior:
-      input.ratePriors?.freeThrowPctPrior ?? LEAGUE_RATE_DEFAULTS[position].freeThrowPctPrior,
+    threePointPctPrior: input.ratePriors?.threePointPctPrior ?? Math.min(eraThreeAnchor, LEAGUE_RATE_DEFAULTS[position].threePointPctPrior),
+    freeThrowPctPrior: input.ratePriors?.freeThrowPctPrior ?? LEAGUE_RATE_DEFAULTS[position].freeThrowPctPrior,
   };
-  const shrunkRate = (
-    made: number | null,
-    attempted: number | null,
-    priorRate: number,
-  ): number | null => {
+  const shrunkRate = (made: number | null, attempted: number | null, priorRate: number): number | null => {
     if (made === null || attempted === null || attempted <= 0) return null;
     const clampedMade = Math.min(made, attempted);
     return (clampedMade + priorRate * 80) / (attempted + 80);
@@ -436,24 +404,17 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
   const threePctShrunk = shrunkRate(tpm, tpa, ratePriors.threePointPctPrior);
   const ftPctShrunk = shrunkRate(ftm, fta, ratePriors.freeThrowPctPrior);
   const zones = stats.shotZones;
-  const zoneMatches = (total: number, expected: number) =>
-    Math.abs(total - expected) <= Math.max(3, expected * 0.05);
+  const zoneMatches = (total: number, expected: number) => Math.abs(total - expected) <= Math.max(3, expected * 0.05);
   const useZones =
     zones !== undefined &&
     fga !== null &&
     fgm !== null &&
     zoneMatches(zones.insideFga + zones.closeFga + zones.midFga, fga - (tpa ?? 0)) &&
     zoneMatches(zones.insideFgm + zones.closeFgm + zones.midFgm, fgm - (tpm ?? 0));
-  const attributeEstimates = estimateAttributes(
-    useZones ? { ...input, stats: { ...stats, ...zones } } : input,
-    reconstructedThreePoint,
-  );
+  const attributeEstimates = estimateAttributes(useZones ? { ...input, stats: { ...stats, ...zones } } : input, reconstructedThreePoint);
   if (reconstructedThreePoint !== undefined && reconstructionArtifact !== undefined) {
     attributeEstimates.threePoint.value = clamp(
-      58 +
-        (ratingFromAccuracy(reconstructionArtifact, reconstructedThreePoint.accuracyConservative) -
-          58) *
-          0.75,
+      58 + (ratingFromAccuracy(reconstructionArtifact, reconstructedThreePoint.accuracyConservative) - 58) * 0.75,
       30,
       84,
     );
@@ -461,16 +422,11 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
   }
   const ratings = {} as SimulationRatings;
   for (const [key, estimate] of Object.entries(attributeEstimates)) {
-    record(key, estimate.value, estimate.kind, estimate.fields, {
-      confidence: estimate.confidence,
-      notesCode: estimate.notesCode,
-    });
+    record(key, estimate.value, estimate.kind, estimate.fields, { confidence: estimate.confidence, notesCode: estimate.notesCode });
     ratings[key as keyof SimulationRatings] = clampRating(estimate.value);
   }
   const drivesPer36 = per36(totals.drives, minutes);
-  const zoneFallbackNote = fieldPublished('shotLocation', input.season)
-    ? 'no-shot-location'
-    : 'shot-location-not-applicable';
+  const zoneFallbackNote = fieldPublished('shotLocation', input.season) ? 'no-shot-location' : 'shot-location-not-applicable';
   const tendencies = {} as SimulationTendencies;
   const t = (
     key: string,
@@ -500,29 +456,13 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
   t(
     'usageRate',
     usageVal,
-    usage !== null && usageVal === usage
-      ? 'observed'
-      : fga !== null && minutes > 0
-        ? 'derived'
-        : 'estimated',
-    usage !== null && usageVal === usage
-      ? ['usageRate']
-      : ['fga', 'fta', 'turnovers', 'minutes', 'possessionPace'],
+    usage !== null && usageVal === usage ? 'observed' : fga !== null && minutes > 0 ? 'derived' : 'estimated',
+    usage !== null && usageVal === usage ? ['usageRate'] : ['fga', 'fta', 'turnovers', 'minutes', 'possessionPace'],
   );
   const astPer36 = apg !== null && mpg > 0 ? (apg * 36) / mpg : null;
-  const passEvidence =
-    astPer36 !== null
-      ? clamp(3 + astPer36 * 1.7, 1, 38)
-      : apg !== null
-        ? clamp(3 + apg * 3.4, 1, 38)
-        : 10;
+  const passEvidence = astPer36 !== null ? clamp(3 + astPer36 * 1.7, 1, 38) : apg !== null ? clamp(3 + apg * 3.4, 1, 38) : 10;
   t('passRate', passEvidence, apg !== null ? 'derived' : 'estimated', ['assists', 'minutes']);
-  t(
-    'shotRate',
-    fgaPerGame !== null ? (fgaPerGame / 48) * 100 : 18,
-    fgaPerGame !== null ? 'derived' : 'estimated',
-    ['fga'],
-  );
+  t('shotRate', fgaPerGame !== null ? (fgaPerGame / 48) * 100 : 18, fgaPerGame !== null ? 'derived' : 'estimated', ['fga']);
   const threeRate =
     reconstructedThreePoint !== undefined
       ? reconstructedThreePoint.attemptRateConservative
@@ -533,24 +473,13 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
   const assistRole = clamp((apg ?? 2) / 8, 0, 1);
   const interiorRole = clamp((oreb.value / 4 + Math.max(0, (rpg ?? 4) - 4) / 12) / 2, 0, 1);
   const guardRole = position === 'G' ? 1 : position === 'F' ? 0.45 : 0.1;
-  const driveRateFormula = clamp(
-    4 + guardRole * 14 + freeThrowPressure * 30 + (usageVal - 18) * 0.35,
-    2,
-    42,
-  );
+  const driveRateFormula = clamp(4 + guardRole * 14 + freeThrowPressure * 30 + (usageVal - 18) * 0.35, 2, 42);
   const driveRate = drivesPer36 !== null ? clamp(drivesPer36, 2, 42) : driveRateFormula;
-  const postUpRate = clamp(
-    2 + interiorRole * 26 + (1 - threeRate) * (position === 'C' ? 10 : 3),
-    2,
-    38,
-  );
+  const postUpRate = clamp(2 + interiorRole * 26 + (1 - threeRate) * (position === 'C' ? 10 : 3), 2, 38);
   const insideFga = totals.insideFga;
   const closeFga = totals.closeFga;
   const midFga = totals.midFga;
-  const zoneVolumeTotal =
-    insideFga !== null && closeFga !== null && midFga !== null
-      ? insideFga + closeFga + midFga
-      : null;
+  const zoneVolumeTotal = insideFga !== null && closeFga !== null && midFga !== null ? insideFga + closeFga + midFga : null;
   const hasZoneVolume =
     zoneVolumeTotal !== null &&
     zoneVolumeTotal >= 50 &&
@@ -563,19 +492,12 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     fga !== null &&
     fga > 0;
   const fgPctForMix = fgPct ?? 0.47;
-  const threeRateMixForBig =
-    tpa !== null && fga !== null && fga > 0 ? tpa / fga : priors.threePointRatePrior;
+  const threeRateMixForBig = tpa !== null && fga !== null && fga > 0 ? tpa / fga : priors.threePointRatePrior;
   const ftaPerFgaMix = fta !== null && fga !== null && fga > 0 ? fta / fga : 0;
-  const rimReliantBigMix =
-    (position === 'C' || position === 'F') && threeRateMixForBig < 0.08 && ftaPerFgaMix > 0.3;
+  const rimReliantBigMix = (position === 'C' || position === 'F') && threeRateMixForBig < 0.08 && ftaPerFgaMix > 0.3;
   const dunkSignal = threeRateMixForBig < 0.1 ? clamp((fgPctForMix - 0.55) / 0.15, 0, 1) : 0;
   const rimHeuristic = clamp(
-    10 +
-      freeThrowPressure * 32 +
-      interiorRole * 20 +
-      guardRole * 2 +
-      dunkSignal * 30 +
-      (rimReliantBigMix ? 10 : 0),
+    10 + freeThrowPressure * 32 + interiorRole * 20 + guardRole * 2 + dunkSignal * 30 + (rimReliantBigMix ? 10 : 0),
     6,
     78,
   );
@@ -614,37 +536,23 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     'fga',
     'position',
   ]);
-  t('rimFrequency', rimFrequency, rimKind, rimFields, {
-    ...(rimNotesCode !== undefined ? { notesCode: rimNotesCode } : {}),
-  });
+  t('rimFrequency', rimFrequency, rimKind, rimFields, { ...(rimNotesCode !== undefined ? { notesCode: rimNotesCode } : {}) });
   t(
     'shortMidFrequency',
     shortMidShare,
     hasZoneVolume ? 'derived' : 'estimated',
-    hasZoneVolume
-      ? ['insideFga', 'closeFga', 'midFga', 'tpa', 'fga']
-      : ['fga', 'tpa', 'fta', 'position'],
+    hasZoneVolume ? ['insideFga', 'closeFga', 'midFga', 'tpa', 'fga'] : ['fga', 'tpa', 'fta', 'position'],
     { ...(rimNotesCode !== undefined && !hasZoneVolume ? { notesCode: rimNotesCode } : {}) },
   );
   t(
     'longMidFrequency',
     longMidShare,
     hasZoneVolume ? 'derived' : 'estimated',
-    hasZoneVolume
-      ? ['insideFga', 'closeFga', 'midFga', 'tpa', 'fga']
-      : ['fga', 'tpa', 'fta', 'position'],
+    hasZoneVolume ? ['insideFga', 'closeFga', 'midFga', 'tpa', 'fga'] : ['fga', 'tpa', 'fta', 'position'],
     { ...(rimNotesCode !== undefined && !hasZoneVolume ? { notesCode: rimNotesCode } : {}) },
   );
-  t('cornerThreeFrequency', cornerShare, tpa !== null ? 'derived' : 'estimated', [
-    'tpa',
-    'fga',
-    'assists',
-  ]);
-  t('aboveBreakThreeFrequency', aboveBreakShare, tpa !== null ? 'derived' : 'estimated', [
-    'tpa',
-    'fga',
-    'assists',
-  ]);
+  t('cornerThreeFrequency', cornerShare, tpa !== null ? 'derived' : 'estimated', ['tpa', 'fga', 'assists']);
+  t('aboveBreakThreeFrequency', aboveBreakShare, tpa !== null ? 'derived' : 'estimated', ['tpa', 'fga', 'assists']);
   if (reconstructedThreePoint !== undefined) {
     t('threePointRate', reconstructedThreePoint.attemptRateConservative * 100, 'reconstructed', [
       ...reconstructedThreePoint.evidence.sourceFields,
@@ -660,39 +568,25 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
   } else if (tpa !== null && fga !== null && fga > 0) {
     t('threePointRate', (tpa / fga) * 100, 'derived', ['tpa', 'fga']);
   } else {
-    t(
-      'threePointRate',
-      priors.threePointRatePrior * 100 * Math.min(1, input.era.league3PARate / 0.39),
-      'estimated',
-      ['prior'],
-    );
+    t('threePointRate', priors.threePointRatePrior * 100 * Math.min(1, input.era.league3PARate / 0.39), 'estimated', ['prior']);
   }
   if (fta !== null && fga !== null && fga > 0) {
     t('freeThrowRate', (fta / fga) * 100, 'derived', ['fta', 'fga']);
   } else if (fta !== null && fgaPerGame !== null && fgaPerGame > 0) {
-    t('freeThrowRate', Math.min(50, (fta / Math.max(1, gp) / fgaPerGame) * 100), 'derived', [
-      'fta',
-      'fga',
-    ]);
+    t('freeThrowRate', Math.min(50, (fta / Math.max(1, gp) / fgaPerGame) * 100), 'derived', ['fta', 'fga']);
   } else {
     t('freeThrowRate', clamp(usageVal * 1.2, 10, 50), 'estimated', ['usageRate', 'prior']);
   }
   const possessionDenom = (fga ?? 0) + 0.44 * (fta ?? 0) + (totals.turnovers ?? 0);
   if (totals.turnovers !== null && possessionDenom > 0) {
-    t('turnoverRate', (totals.turnovers / possessionDenom) * 100, 'derived', [
-      'turnovers',
-      'fga',
-      'fta',
-    ]);
+    t('turnoverRate', (totals.turnovers / possessionDenom) * 100, 'derived', ['turnovers', 'fga', 'fta']);
   } else {
     t('turnoverRate', clamp(8 + usageVal * 0.18, 8, 20), 'estimated', ['usageRate', 'prior']);
   }
-  t(
-    'isolationRate',
-    clamp((usageVal - 8) * (0.42 + guardRole * 0.28), 1, 30),
-    usage !== null ? 'derived' : 'estimated',
-    ['usageRate', 'position'],
-  );
+  t('isolationRate', clamp((usageVal - 8) * (0.42 + guardRole * 0.28), 1, 30), usage !== null ? 'derived' : 'estimated', [
+    'usageRate',
+    'position',
+  ]);
   t(
     'pickAndRollBallHandlerRate',
     clamp(6 + guardRole * 16 + assistRole * 20 + Math.max(0, usageVal - 20) * 0.55, 4, 52),
@@ -705,30 +599,21 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     oreb.kind === 'observed' ? 'derived' : 'estimated',
     ['offensiveRebounds', 'rebounds', 'position'],
   );
-  t(
-    'spotUpRate',
-    clamp(7 + threeRate * 44 + (1 - clamp(usageVal / 32, 0, 1)) * 12, 5, 38),
-    tpa !== null ? 'derived' : 'estimated',
-    ['tpa', 'fga', 'usageRate'],
-  );
-  t(
-    'transitionRate',
-    clamp(6 + (ratings.speed - 50) * 0.5 + spg.value * 2.2, 4, 34),
-    spg.kind === 'observed' ? 'derived' : 'estimated',
-    ['speed', 'steals'],
-  );
-  t(
-    'cutRate',
-    clamp(4 + (1 - clamp(usageVal / 32, 0, 1)) * 12 + interiorRole * 10, 3, 30),
-    usage !== null ? 'derived' : 'estimated',
-    ['usageRate', 'offensiveRebounds', 'rebounds'],
-  );
-  t(
-    'foulRate',
-    2 + ((totals.fouls ?? 0) / Math.max(1, minutes)) * 48,
-    (totals.fouls ?? 0) > 0 ? 'derived' : 'estimated',
-    ['fouls'],
-  );
+  t('spotUpRate', clamp(7 + threeRate * 44 + (1 - clamp(usageVal / 32, 0, 1)) * 12, 5, 38), tpa !== null ? 'derived' : 'estimated', [
+    'tpa',
+    'fga',
+    'usageRate',
+  ]);
+  t('transitionRate', clamp(6 + (ratings.speed - 50) * 0.5 + spg.value * 2.2, 4, 34), spg.kind === 'observed' ? 'derived' : 'estimated', [
+    'speed',
+    'steals',
+  ]);
+  t('cutRate', clamp(4 + (1 - clamp(usageVal / 32, 0, 1)) * 12 + interiorRole * 10, 3, 30), usage !== null ? 'derived' : 'estimated', [
+    'usageRate',
+    'offensiveRebounds',
+    'rebounds',
+  ]);
+  t('foulRate', 2 + ((totals.fouls ?? 0) / Math.max(1, minutes)) * 48, (totals.fouls ?? 0) > 0 ? 'derived' : 'estimated', ['fouls']);
   t('stealAttemptRate', 3 + ratings.steal * 0.16, 'derived', ['steal']);
   t('blockAttemptRate', 3 + ratings.block * 0.16, 'derived', ['block']);
   t('crashOffensiveGlassRate', 2 + ratings.offensiveRebound * 0.2, 'derived', ['offensiveRebound']);
@@ -747,8 +632,7 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     assistsPerGame: apg ?? 0,
     stealsPerGame: spg.value,
     blocksPerGame: bpg.value,
-    turnoversPerGame:
-      totals.turnovers !== null ? totals.turnovers / games : (priors.turnoversPer36 * mpg) / 36,
+    turnoversPerGame: totals.turnovers !== null ? totals.turnovers / games : (priors.turnoversPer36 * mpg) / 36,
     fieldGoalPct: fgPct ?? 0.45,
     threePointPct: threePct,
     freeThrowPct: ftPct ?? 0.75,
@@ -768,9 +652,7 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     stats: input.stats,
     position: input.position,
     heightInches: input.heightInches,
-    playerId:
-      input.playerId ??
-      (typeof input.stats.playerExternalId === 'string' ? input.stats.playerExternalId : undefined),
+    playerId: input.playerId ?? (typeof input.stats.playerExternalId === 'string' ? input.stats.playerExternalId : undefined),
     artifact: input.artifact ?? DEFAULT_RATINGS_MODEL_ARTIFACT,
     teamWinPct: input.teamWinPct,
     careerPriorScore: input.careerPriorScore,

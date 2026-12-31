@@ -11,20 +11,14 @@ export interface SharedArt {
 }
 
 const defaultArt = cachedAssets(async (): Promise<SharedArt> => {
-  const [manifest, faceIndex] = await Promise.all([
-    getManifest(),
-    playerFaces.load().catch(() => null),
-  ]);
+  const [manifest, faceIndex] = await Promise.all([getManifest(), playerFaces.load().catch(() => null)]);
   return { manifest, faceIndex };
 });
 
 export interface TeamIdentity {
   readonly teamId: string;
   readonly abbreviation: string;
-  readonly colors: {
-    readonly primary: string;
-    readonly secondary: string;
-  };
+  readonly colors: { readonly primary: string; readonly secondary: string };
 }
 
 export interface TeamBadgeFallback {
@@ -33,14 +27,8 @@ export interface TeamBadgeFallback {
   readonly secondaryColor: string;
 }
 
-export function teamBadgeFallback(
-  team: Pick<TeamIdentity, 'abbreviation' | 'colors'>,
-): TeamBadgeFallback {
-  return {
-    abbreviation: team.abbreviation,
-    primaryColor: team.colors.primary,
-    secondaryColor: team.colors.secondary,
-  };
+export function teamBadgeFallback(team: Pick<TeamIdentity, 'abbreviation' | 'colors'>): TeamBadgeFallback {
+  return { abbreviation: team.abbreviation, primaryColor: team.colors.primary, secondaryColor: team.colors.secondary };
 }
 
 export function loadSharedArt(): Promise<SharedArt> {
@@ -50,11 +38,7 @@ export function loadSharedArt(): Promise<SharedArt> {
 export type HeadshotPlayer = Pick<PeakPlayerSeason, 'playerId' | 'playerExternalId' | 'altIds'>;
 
 export function headshotPlayerFor(
-  player: {
-    readonly playerId: string;
-    readonly playerExternalId?: string | null;
-    readonly altIds?: PeakPlayerSeason['altIds'] | null;
-  },
+  player: { readonly playerId: string; readonly playerExternalId?: string | null; readonly altIds?: PeakPlayerSeason['altIds'] | null },
   entry: Pick<FaceIndexEntry, 'playerExternalId' | 'altIds'> | null,
 ): HeadshotPlayer {
   return {
@@ -66,10 +50,7 @@ export function headshotPlayerFor(
 
 export function faceEntryFor(
   art: SharedArt,
-  query: PlayerFaceLookupQuery & {
-    readonly playerExternalId?: string | null;
-    readonly altIds?: PeakPlayerSeason['altIds'] | null;
-  },
+  query: PlayerFaceLookupQuery & { readonly playerExternalId?: string | null; readonly altIds?: PeakPlayerSeason['altIds'] | null },
 ): FaceIndexEntry | null {
   if (art.faceIndex === null) return null;
   return resolvePlayerFace(art.faceIndex, query, { fallbackToDisplayName: true });

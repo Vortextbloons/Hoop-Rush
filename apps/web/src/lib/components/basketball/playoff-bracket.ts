@@ -25,16 +25,11 @@ export interface BracketPlacement {
 
 export { seriesWinsOf as bracketSeriesWins } from '@hoop-rush/engine';
 
-export function bracketSeriesWinner(
-  series: BracketSeries,
-  neededWinsOf?: (series: BracketSeries) => number,
-): string | null {
+export function bracketSeriesWinner(series: BracketSeries, neededWinsOf?: (series: BracketSeries) => number): string | null {
   return seriesWinnerOf(series, neededWinsOf?.(series) ?? NBA_PLAYOFF_SERIES_WINS);
 }
 
-export function defaultBracketPlacement(
-  series: Pick<BracketSeries, 'round' | 'seriesSlot'>,
-): BracketPlacement | null {
+export function defaultBracketPlacement(series: Pick<BracketSeries, 'round' | 'seriesSlot'>): BracketPlacement | null {
   const { round, seriesSlot } = series;
   if (round === 4) return seriesSlot === 0 ? { conference: 'finals', order: 0 } : null;
   if (round === 1) {

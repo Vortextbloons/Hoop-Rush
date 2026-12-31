@@ -87,9 +87,7 @@ const FIXTURE_ANCHORS: SimulationAnchors = {
   freeThrowAttemptRate: 0.29,
 };
 
-export function buildHavocSourcePlayer(
-  overrides: Partial<HavocSourcePlayer> = {},
-): HavocSourcePlayer {
+export function buildHavocSourcePlayer(overrides: Partial<HavocSourcePlayer> = {}): HavocSourcePlayer {
   return havocSourcePlayerSchema.parse({
     playerId: 'p-havoc-1',
     playerVersionId: `pv-${hexDigest('1')}`,
@@ -100,11 +98,7 @@ export function buildHavocSourcePlayer(
     positions: ['PG'],
     originalOverall: 80,
     overallSource: 'catalog',
-    profile: {
-      ratings: { ...SIMULATION_RATINGS },
-      tendencies: { ...SIMULATION_TENDENCIES },
-      anchors: { ...FIXTURE_ANCHORS },
-    },
+    profile: { ratings: { ...SIMULATION_RATINGS }, tendencies: { ...SIMULATION_TENDENCIES }, anchors: { ...FIXTURE_ANCHORS } },
     physical: { heightInches: 76, weightLbs: 200 },
     ...overrides,
   });
@@ -148,28 +142,19 @@ export function buildHavocCard(overrides: Partial<HavocDraftCard> = {}): HavocDr
   });
 }
 
-export function buildHavocDraftPick(
-  pickOrdinal: number,
-  overrides: Partial<HavocDraftPick> = {},
-): HavocDraftPick {
+export function buildHavocDraftPick(pickOrdinal: number, overrides: Partial<HavocDraftPick> = {}): HavocDraftPick {
   const slot: Position = (['PG', 'SG', 'SF', 'PF', 'C'] as const)[pickOrdinal] ?? 'PG';
   const card =
     overrides.card ??
     buildHavocCard({
       slot,
       cardId: `hvc-${hexDigest(String(pickOrdinal + 4))}`,
-      source: buildHavocSourcePlayer({
-        playerId: playerIdSchema.parse(`p-havoc-${String(pickOrdinal + 1)}`),
-        positions: [slot],
-      }),
+      source: buildHavocSourcePlayer({ playerId: playerIdSchema.parse(`p-havoc-${String(pickOrdinal + 1)}`), positions: [slot] }),
     });
   return havocDraftPickSchema.parse({
     pickOrdinal,
     slot,
-    claimKey: havocClaimKeySchema.parse({
-      playerId: card.source.playerId,
-      seasonKey: card.source.seasonKey ?? '1996-97',
-    }),
+    claimKey: havocClaimKeySchema.parse({ playerId: card.source.playerId, seasonKey: card.source.seasonKey ?? '1996-97' }),
     card,
     ...overrides,
   });
@@ -229,10 +214,7 @@ export function buildHavocParticipant(overrides: Partial<HavocParticipant> = {})
   });
 }
 
-export function buildHavocTeamInput(
-  side: 'human' | 'opponent',
-  overrides: Partial<HavocTeamInput> = {},
-): HavocTeamInput {
+export function buildHavocTeamInput(side: 'human' | 'opponent', overrides: Partial<HavocTeamInput> = {}): HavocTeamInput {
   const slots: Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
   const baseIndex = side === 'human' ? 1 : 21;
   const starters =
@@ -242,21 +224,14 @@ export function buildHavocTeamInput(
         instanceId: instanceId(baseIndex + index),
         kind: 'starter',
         slot,
-        source: buildHavocSourcePlayer({
-          playerId: playerIdSchema.parse(`p-${side}-${String(index + 1)}`),
-          positions: [slot],
-        }),
+        source: buildHavocSourcePlayer({ playerId: playerIdSchema.parse(`p-${side}-${String(index + 1)}`), positions: [slot] }),
       }),
     );
   const replacements =
     overrides.replacements ??
     slots.map((slot, index) => {
       const starter = starters[index];
-      const source =
-        starter?.source ??
-        buildHavocSourcePlayer({
-          playerId: playerIdSchema.parse(`p-${side}-rep-${String(index + 1)}`),
-        });
+      const source = starter?.source ?? buildHavocSourcePlayer({ playerId: playerIdSchema.parse(`p-${side}-rep-${String(index + 1)}`) });
       return buildHavocParticipant({
         instanceId: instanceId(baseIndex + 10 + index),
         kind: 'replacement',
@@ -276,9 +251,7 @@ export function buildHavocTeamInput(
   });
 }
 
-export function buildHavocLockedInputs(
-  overrides: Partial<HavocLockedInputs> = {},
-): HavocLockedInputs {
+export function buildHavocLockedInputs(overrides: Partial<HavocLockedInputs> = {}): HavocLockedInputs {
   const human = overrides.human ?? buildHavocTeamInput('human');
   const picks = overrides.picks ?? [0, 1, 2, 3, 4].map((ordinal) => buildHavocDraftPick(ordinal));
   return havocLockedInputsSchema.parse({
@@ -326,13 +299,7 @@ export function buildHavocEraProfile() {
       shootingFoulShare: 0.42,
       freeThrowAnchorRating: 76,
       assistAnchorRating: 72,
-      zoneMix: {
-        rim: 0.29,
-        shortMid: 0.24,
-        longMid: 0.17,
-        cornerThree: 0.07,
-        aboveBreakThree: 0.23,
-      },
+      zoneMix: { rim: 0.29, shortMid: 0.24, longMid: 0.17, cornerThree: 0.07, aboveBreakThree: 0.23 },
       source: 'fixture',
     },
     targets: {
@@ -382,22 +349,8 @@ export function buildHavocRunState(overrides: Partial<HavocRunState> = {}): Havo
     locked: null,
     havocCursor: 0,
     normalCursor: 0,
-    havocAggregate: {
-      games: 0,
-      wins: 0,
-      losses: 0,
-      pointsFor: 0,
-      pointsAgainst: 0,
-      adjustments: 0,
-    },
-    normalAggregate: {
-      games: 0,
-      wins: 0,
-      losses: 0,
-      pointsFor: 0,
-      pointsAgainst: 0,
-      adjustments: 0,
-    },
+    havocAggregate: { games: 0, wins: 0, losses: 0, pointsFor: 0, pointsAgainst: 0, adjustments: 0 },
+    normalAggregate: { games: 0, wins: 0, losses: 0, pointsFor: 0, pointsAgainst: 0, adjustments: 0 },
     perfectSeason: false,
     comparisonStatus: 'not-started',
     completionState: 'draft',
@@ -406,13 +359,7 @@ export function buildHavocRunState(overrides: Partial<HavocRunState> = {}): Havo
 }
 
 export function buildHavocRunStateLocked(overrides: Partial<HavocRunState> = {}): HavocRunState {
-  return buildHavocRunState({
-    phase: 'run',
-    draft: null,
-    locked: buildHavocLockedInputs(),
-    completionState: 'season',
-    ...overrides,
-  });
+  return buildHavocRunState({ phase: 'run', draft: null, locked: buildHavocLockedInputs(), completionState: 'season', ...overrides });
 }
 
 export function buildHavocGameInput(overrides: Partial<HavocGameInput> = {}): HavocGameInput {
@@ -453,9 +400,7 @@ export function buildHavocStatLine(overrides: Partial<HavocStatLine> = {}): Havo
   return { ...ZERO_STAT_LINE, ...overrides };
 }
 
-export function buildHavocParticipantLine(
-  overrides: Partial<HavocParticipantLine> = {},
-): HavocParticipantLine {
+export function buildHavocParticipantLine(overrides: Partial<HavocParticipantLine> = {}): HavocParticipantLine {
   return havocParticipantLineSchema.parse({
     instanceId: instanceId(1),
     kind: 'starter',

@@ -1,5 +1,24 @@
 import { createMockPortraitDeckManifest } from '@hoop-rush/engine';
-import { PORTRAIT_COLLAR_VIBES, PORTRAIT_CROP_VARIANTS, PORTRAIT_ERA_FILTERS, PORTRAIT_LIGHTING_MOODS, prospectPortraitDescriptorSchema, type PortraitAppearance, type PortraitBuildVibe, type PortraitDeckManifest, type PortraitDeckSlot, type PortraitFaceGear, type PortraitHairColor, type PortraitNoseShape, type PortraitRecipe, type PortraitRegionBucket, type PortraitSkinTone, type PortraitStyleTag, type PortraitTier, type ProspectPortraitDescriptor } from '@hoop-rush/data-contracts';
+import {
+  PORTRAIT_COLLAR_VIBES,
+  PORTRAIT_CROP_VARIANTS,
+  PORTRAIT_ERA_FILTERS,
+  PORTRAIT_LIGHTING_MOODS,
+  prospectPortraitDescriptorSchema,
+  type PortraitAppearance,
+  type PortraitBuildVibe,
+  type PortraitDeckManifest,
+  type PortraitDeckSlot,
+  type PortraitFaceGear,
+  type PortraitHairColor,
+  type PortraitNoseShape,
+  type PortraitRecipe,
+  type PortraitRegionBucket,
+  type PortraitSkinTone,
+  type PortraitStyleTag,
+  type PortraitTier,
+  type ProspectPortraitDescriptor,
+} from '@hoop-rush/data-contracts';
 import { z } from 'zod';
 import { staticAsset } from '#lib/asset-url.js';
 import { fictionalFaceSourceFor } from './fictional-face-sources.js';
@@ -38,10 +57,7 @@ export interface CreatorLook {
 }
 
 export const creatorLookSchema = z
-  .object({
-    displayName: z.string().min(1).max(96),
-    descriptor: prospectPortraitDescriptorSchema,
-  })
+  .object({ displayName: z.string().min(1).max(96), descriptor: prospectPortraitDescriptorSchema })
   .strict();
 export interface CreatorFilters {
   readonly tier: 'all' | PortraitTier;
@@ -70,10 +86,7 @@ export function creatorDeckManifest(): PortraitDeckManifest {
   return createMockPortraitDeckManifest();
 }
 
-export function filterDeckSlots(
-  manifest: PortraitDeckManifest,
-  filters: CreatorFilters,
-): PortraitDeckSlot[] {
+export function filterDeckSlots(manifest: PortraitDeckManifest, filters: CreatorFilters): PortraitDeckSlot[] {
   return manifest.slots.filter((slot) => {
     if (filters.tier !== 'all' && slot.tier !== filters.tier) return false;
     if (filters.buildVibe !== 'any' && slot.buildVibe !== filters.buildVibe) return false;
@@ -94,10 +107,7 @@ export function filterDeckSlots(
   });
 }
 
-export function findDeckSlot(
-  manifest: PortraitDeckManifest,
-  portraitId: string,
-): PortraitDeckSlot | null {
+export function findDeckSlot(manifest: PortraitDeckManifest, portraitId: string): PortraitDeckSlot | null {
   return manifest.slots.find((slot) => slot.portraitId === portraitId) ?? null;
 }
 
@@ -111,27 +121,15 @@ export function sanitizeRecipeForSlot(
   recipe: PortraitRecipe,
 ): PortraitRecipe {
   const faceGear: PortraitFaceGear =
-    recipe.faceGear !== 'none' &&
-    slot.supportsFaceGear &&
-    slot.compatibleFaceGear.includes(recipe.faceGear)
-      ? recipe.faceGear
-      : 'none';
-  return {
-    ...recipe,
-    mirror: slot.symmetrical && recipe.mirror,
-    faceGear,
-  };
+    recipe.faceGear !== 'none' && slot.supportsFaceGear && slot.compatibleFaceGear.includes(recipe.faceGear) ? recipe.faceGear : 'none';
+  return { ...recipe, mirror: slot.symmetrical && recipe.mirror, faceGear };
 }
 
 /** Derived appearance traits for a slot's fictional face, if imported. */
 export function appearanceForSlot(portraitId: string): PortraitAppearance | undefined {
   const source = fictionalFaceSourceFor(portraitId);
   if (source === null) return undefined;
-  return {
-    skinTone: source.skinTone,
-    hairColor: source.hairColor,
-    noseShape: source.noseShape,
-  };
+  return { skinTone: source.skinTone, hairColor: source.hairColor, noseShape: source.noseShape };
 }
 
 /** True when a deck slot has an imported fictional face. */
@@ -166,10 +164,7 @@ export function findSlotForAppearance(
     if (slot.ageLook === currentSlot.ageLook) score += 4;
     if (slot.styleTag !== null && slot.styleTag === currentSlot.styleTag) score += 2;
     if (slot.portraitId === currentSlot.portraitId) score += 1;
-    if (
-      score > bestScore ||
-      (score === bestScore && best !== null && slot.portraitId < best.portraitId)
-    ) {
+    if (score > bestScore || (score === bestScore && best !== null && slot.portraitId < best.portraitId)) {
       best = slot;
       bestScore = score;
     }
@@ -243,9 +238,7 @@ export function randomCreatorLook(
   };
   const slot = pick(manifest.slots);
   const faceGear: PortraitFaceGear =
-    slot.supportsFaceGear && slot.compatibleFaceGear.length > 0 && rng() < 0.35
-      ? pick(slot.compatibleFaceGear)
-      : 'none';
+    slot.supportsFaceGear && slot.compatibleFaceGear.length > 0 && rng() < 0.35 ? pick(slot.compatibleFaceGear) : 'none';
   const descriptor = slotToDescriptor(slot, {
     mirror: slot.symmetrical && rng() < 0.38,
     cropVariant: pick(PORTRAIT_CROP_VARIANTS),

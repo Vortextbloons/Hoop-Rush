@@ -6,23 +6,13 @@
   import IconButton from '#lib/components/ui/IconButton.svelte';
   import { useUniverseController } from './universe-context.js';
   import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
-  import {
-    incomingOfferExpiryLabel,
-    liveUniverseIncomingOffers,
-    tradeProposalLines,
-  } from './universe-trade.js';
+  import { incomingOfferExpiryLabel, liveUniverseIncomingOffers, tradeProposalLines } from './universe-trade.js';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
-  const inTradeRoom = $derived(
-    controller.activeTab === 'office' && controller.frontOfficeSection === 'trade',
-  );
+  const inTradeRoom = $derived(controller.activeTab === 'office' && controller.frontOfficeSection === 'trade');
   // Real inbox offers only (engine-owned expiry/ownership). Derived market
   // pitches from the trade block carry no clock and never alert here.
   const liveOffers = $derived(liveUniverseIncomingOffers(run));
@@ -30,31 +20,19 @@
   // a genuinely new offer lands (its id is not in the dismissed set). The
   // offers themselves stay live in the inbox either way.
   let dismissedOfferIds = $state<ReadonlySet<string>>(new Set());
-  const alertVisible = $derived(
-    liveOffers.length > 0 && liveOffers.some((offer) => !dismissedOfferIds.has(offer.offerId)),
-  );
+  const alertVisible = $derived(liveOffers.length > 0 && liveOffers.some((offer) => !dismissedOfferIds.has(offer.offerId)));
   const soonest = $derived(alertVisible ? (liveOffers[0] ?? null) : null);
 
   function dismissAlert(): void {
-    dismissedOfferIds = new Set([
-      ...dismissedOfferIds,
-      ...liveOffers.map((offer) => offer.offerId),
-    ]);
+    dismissedOfferIds = new Set([...dismissedOfferIds, ...liveOffers.map((offer) => offer.offerId)]);
   }
-  const playerById = $derived(
-    new Map((run.players ?? []).map((player) => [player.playerId, player])),
-  );
-  const assetById = $derived(
-    new Map((run.draftAssets ?? []).map((asset) => [asset.pickId, asset])),
-  );
+  const playerById = $derived(new Map((run.players ?? []).map((player) => [player.playerId, player])));
+  const assetById = $derived(new Map((run.draftAssets ?? []).map((asset) => [asset.pickId, asset])));
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
-  const partnerTeam = $derived(
-    soonest === null ? null : (teamById.get(soonest.partnerTeamId) ?? null),
-  );
+  const partnerTeam = $derived(soonest === null ? null : (teamById.get(soonest.partnerTeamId) ?? null));
   const partnerColors = $derived(teamColorsOf(soonest?.partnerTeamId ?? ''));
 
-  const abbrOf = (id: string): string =>
-    teamById.get(id as (typeof run.teams)[number]['teamId'])?.abbreviation ?? id.toUpperCase();
+  const abbrOf = (id: string): string => teamById.get(id as (typeof run.teams)[number]['teamId'])?.abbreviation ?? id.toUpperCase();
 
   const clockLabel = $derived.by(() => {
     if (soonest === null) return '';
@@ -62,9 +40,7 @@
       return incomingOfferExpiryLabel(soonest);
     }
     const gamesLeft = soonest.expiresSlot - run.season.completedRegularSlots;
-    return gamesLeft <= 0
-      ? 'Act before the next game'
-      : `Act within ${String(gamesLeft)} game${gamesLeft === 1 ? '' : 's'}`;
+    return gamesLeft <= 0 ? 'Act before the next game' : `Act within ${String(gamesLeft)} game${gamesLeft === 1 ? '' : 's'}`;
   });
 
   const packageSummary = $derived.by(() => {
@@ -101,13 +77,9 @@
         {/if}
       </span>
       <div class="live-offer-copy">
-        <p
-          class="live-offer-kicker flex flex-wrap items-center m-0 hs-type-label font-extrabold uppercase"
-        >
+        <p class="live-offer-kicker flex flex-wrap items-center m-0 hs-type-label font-extrabold uppercase">
           <span class="live-offer-dot" aria-hidden="true"></span>
-          {liveOffers.length === 1
-            ? 'Live rival offer'
-            : `${String(liveOffers.length)} live rival offers`}
+          {liveOffers.length === 1 ? 'Live rival offer' : `${String(liveOffers.length)} live rival offers`}
           <span class="live-offer-clock inline-flex items-center font-bold">
             <Clock size={12} aria-hidden="true" />
             {clockLabel} · {incomingOfferExpiryLabel(soonest)}
@@ -120,20 +92,14 @@
         {#if liveOffers.length > 1}
           <p class="live-offer-note">
             <span class="live-offer-more">
-              +{String(liveOffers.length - 1)} more waiting — review them together, ignore them, or let
-              them lapse. Nothing here blocks you.
+              +{String(liveOffers.length - 1)} more waiting — review them together, ignore them, or let them lapse. Nothing here blocks you.
             </span>
           </p>
         {/if}
       </div>
     </div>
     <div class="live-offer-actions">
-      <Button
-        tone="primary"
-        size="sm"
-        class="live-offer-cta"
-        onclick={() => controller.openIncomingOffers()}
-      >
+      <Button tone="primary" size="sm" class="live-offer-cta" onclick={() => controller.openIncomingOffers()}>
         Review live offers <ArrowRight size={14} aria-hidden="true" />
       </Button>
       <IconButton
@@ -164,16 +130,8 @@
     border-left: 3px solid var(--live-primary);
     border-radius: 0.5rem;
     background:
-      radial-gradient(
-        120% 160% at 0% 0%,
-        color-mix(in oklab, var(--live-primary) 20%, transparent),
-        transparent 55%
-      ),
-      radial-gradient(
-        90% 140% at 100% 100%,
-        color-mix(in oklab, var(--live-secondary) 14%, transparent),
-        transparent 60%
-      ),
+      radial-gradient(120% 160% at 0% 0%, color-mix(in oklab, var(--live-primary) 20%, transparent), transparent 55%),
+      radial-gradient(90% 140% at 100% 100%, color-mix(in oklab, var(--live-secondary) 14%, transparent), transparent 60%),
       linear-gradient(155deg, #1a1d24 0%, #10141b 58%, #0b0e13 100%);
     box-shadow:
       inset 0 1px 0 rgb(243 241 235 / 0.1),

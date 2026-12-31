@@ -9,20 +9,9 @@ export {
   type Shared82GameEvent,
   type Shared82SimulationInput,
 } from '../../modes/fixed-five/shared82.ts';
-export {
-  duelGameEvents,
-  duelGameSimulationInput,
-  simulateRecordedDuelGame,
-} from '../../modes/fixed-five/duel-sim.ts';
-export {
-  fixedFiveDuelGameInputDigest,
-  fixedFiveDuelGameResultDigest,
-  fixedFiveDuelGameTapeDigest,
-} from '../../modes/fixed-five/digest.ts';
-export {
-  verifyFixedFiveCompetition,
-  type FixedFiveVerificationInput,
-} from '../../modes/fixed-five/verification.ts';
+export { duelGameEvents, duelGameSimulationInput, simulateRecordedDuelGame } from '../../modes/fixed-five/duel-sim.ts';
+export { fixedFiveDuelGameInputDigest, fixedFiveDuelGameResultDigest, fixedFiveDuelGameTapeDigest } from '../../modes/fixed-five/digest.ts';
+export { verifyFixedFiveCompetition, type FixedFiveVerificationInput } from '../../modes/fixed-five/verification.ts';
 export {
   replayFixedFiveLog,
   replayFixedFiveLogTail,

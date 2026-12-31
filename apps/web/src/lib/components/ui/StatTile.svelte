@@ -29,12 +29,7 @@
   } & HTMLAttributes<HTMLDivElement> = $props();
 </script>
 
-<div
-  {...rest}
-  class={['ui-stat', className]}
-  data-surface={surface}
-  data-variant={variant === 'default' ? undefined : variant}
->
+<div {...rest} class={['ui-stat', className]} data-surface={surface} data-variant={variant === 'default' ? undefined : variant}>
   <dt class={['ui-micro', labelHidden && 'sr-only']}>{label}</dt>
   <dd class={['ui-stat-value', valueClass]} data-size={size} data-tone={tone}>
     {#if children !== undefined}

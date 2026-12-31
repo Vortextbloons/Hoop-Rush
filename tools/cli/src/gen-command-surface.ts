@@ -23,9 +23,6 @@ const helpReport: CliReport = {
   failures: [],
 };
 
-writeFileSync(
-  resolve(FIXTURES_DIR, 'command-options.json'),
-  `${JSON.stringify(options, null, 2)}\n`,
-);
+writeFileSync(resolve(FIXTURES_DIR, 'command-options.json'), `${JSON.stringify(options, null, 2)}\n`);
 writeFileSync(resolve(FIXTURES_DIR, 'help.txt'), `${renderText(helpReport)}\n`);
 console.log(`wrote ${String(COMMANDS.length)} command option sets + help surface`);

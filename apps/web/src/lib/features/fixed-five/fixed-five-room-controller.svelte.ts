@@ -1,6 +1,17 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import { fixedFiveTimeoutMsForMode, playerVersionId, type ContentHash, type FixedFiveDuelGameOutput, type FixedFiveRoomSnapshot, type FixedFiveShared82H2HGameOutput, type FixedFiveVerificationReceipt, type FixedFiveWorkerResultEntry, type PlayersIndexEntry, type SlotIndex } from '@hoop-rush/data-contracts';
+import {
+  fixedFiveTimeoutMsForMode,
+  playerVersionId,
+  type ContentHash,
+  type FixedFiveDuelGameOutput,
+  type FixedFiveRoomSnapshot,
+  type FixedFiveShared82H2HGameOutput,
+  type FixedFiveVerificationReceipt,
+  type FixedFiveWorkerResultEntry,
+  type PlayersIndexEntry,
+  type SlotIndex,
+} from '@hoop-rush/data-contracts';
 import { isLiteMode } from '#lib/device-capabilities.js';
 import { PlaybackCadence, presentationIntervalMs } from '#lib/playback-cadence.js';
 import { presentationForVariant } from '#lib/draft-presentation.js';
@@ -8,10 +19,25 @@ import { newRequestId } from '#lib/ids.js';
 import { friendlyFixedFiveJoinError, loadFixedFiveMembership, saveFixedFiveMembership } from './fixed-five-identity';
 import { aggregateFixedFivePlayerStats, type FixedFivePlayerStats } from './fixed-five-player-stats';
 import { fixedFiveRepository } from './fixed-five-repo';
-import { deriveEffectivePhase, loadActivityAt, loadFixedFiveAssets, overlaySnapshotProgress, roomLogFacts, saveActivityNow, type DraftReplay, type FixedFiveAssets } from './fixed-five-room-state';
+import {
+  deriveEffectivePhase,
+  loadActivityAt,
+  loadFixedFiveAssets,
+  overlaySnapshotProgress,
+  roomLogFacts,
+  saveActivityNow,
+  type DraftReplay,
+  type FixedFiveAssets,
+} from './fixed-five-room-state';
 import { rollAnimationFor } from './fixed-five-roll-animation';
 import { FixedFiveRunner } from './fixed-five-runner';
-import { FixedFiveRoomSession, type DuelGameVerification, type FixedFiveLocalResult, type FixedFiveRoomSessionDeps, type FixedFiveRoomSessionSnapshot } from '@hoop-rush/application/fixed-five';
+import {
+  FixedFiveRoomSession,
+  type DuelGameVerification,
+  type FixedFiveLocalResult,
+  type FixedFiveRoomSessionDeps,
+  type FixedFiveRoomSessionSnapshot,
+} from '@hoop-rush/application/fixed-five';
 import { buildSimulationTeam } from './fixed-five-room-state';
 import { getFixedFiveTransport } from './fixed-five-transport';
 import { visibilityTickScheduler } from '../multiplayer/visibility-tick-scheduler';
@@ -43,8 +69,7 @@ function defaultSessionDeps(roomId: string): FixedFiveRoomSessionDeps {
     repository: fixedFiveRepository,
     createRunner: (onEvent) => new FixedFiveRunner(onEvent),
     loadAssets: () => loadFixedFiveAssets(),
-    buildTeam: (manifest, teamId, displayName, refs) =>
-      buildSimulationTeam(manifest, teamId, displayName, refs),
+    buildTeam: (manifest, teamId, displayName, refs) => buildSimulationTeam(manifest, teamId, displayName, refs),
     loadMembership: (id) => loadFixedFiveMembership(id),
     saveMembership: (membership) => {
       saveFixedFiveMembership(membership);
@@ -103,10 +128,7 @@ export class FixedFiveRoomController {
   simStarted = $state(false);
   simDone = $state(false);
   simError = $state<string | null>(null);
-  progress = $state<{
-    completed: number;
-    total: number;
-  } | null>(null);
+  progress = $state<{ completed: number; total: number } | null>(null);
   simEntries = $state.raw<FixedFiveWorkerResultEntry[]>([]);
   revealedEntries = $state.raw<FixedFiveWorkerResultEntry[]>([]);
   revealedThroughGameNumber = $state(0);
@@ -152,31 +174,16 @@ export class FixedFiveRoomController {
   );
 
   display = $derived(
-    this.roomSnapshot && this.replay
-      ? overlaySnapshotProgress(this.roomSnapshot, this.replay, this.facts)
-      : this.roomSnapshot,
+    this.roomSnapshot && this.replay ? overlaySnapshotProgress(this.roomSnapshot, this.replay, this.facts) : this.roomSnapshot,
   );
-  rollAnimation = $derived(
-    rollAnimationFor(
-      this.commands,
-      this.roomSnapshot?.settings.mode ?? 'classic-shared-82',
-      this.selfId,
-    ),
-  );
+  rollAnimation = $derived(rollAnimationFor(this.commands, this.roomSnapshot?.settings.mode ?? 'classic-shared-82', this.selfId));
   presentation = $derived(presentationForVariant(this.roomSnapshot?.settings.variant ?? 'ratings'));
   indexById = $derived.by((): Map<string, PlayersIndexEntry> =>
-    this.assets
-      ? new Map(this.assets.index.players.map((p) => [p.playerId as string, p]))
-      : new Map<string, PlayersIndexEntry>(),
+    this.assets ? new Map(this.assets.index.players.map((p) => [p.playerId as string, p])) : new Map<string, PlayersIndexEntry>(),
   );
   indexByVersionId = $derived.by((): Map<string, PlayersIndexEntry> =>
     this.assets
-      ? new Map(
-          this.assets.index.players.map((p) => [
-            playerVersionId(p.playerId, p.franchiseId, p.eraId, p.seasonKey),
-            p,
-          ]),
-        )
+      ? new Map(this.assets.index.players.map((p) => [playerVersionId(p.playerId, p.franchiseId, p.eraId, p.seasonKey), p]))
       : new Map<string, PlayersIndexEntry>(),
   );
   p1ResultRows = $derived.by((): (PlayersIndexEntry | null)[] => this.resultRows('p1'));
@@ -185,32 +192,21 @@ export class FixedFiveRoomController {
   playerStats = $derived.by((): FixedFivePlayerStats | null => {
     if (!this.roomSnapshot || this.statsSource.length === 0) return null;
     try {
-      return aggregateFixedFivePlayerStats(
-        this.roomSnapshot.settings.mode,
-        this.statsSource,
-        'p1',
-        'p2',
-      );
+      return aggregateFixedFivePlayerStats(this.roomSnapshot.settings.mode, this.statsSource, 'p1', 'p2');
     } catch {
       return null;
     }
   });
-  statsState = $derived<'ready' | 'building' | 'empty'>(
-    this.playerStats ? 'ready' : this.statsBuilding ? 'building' : 'empty',
-  );
+  statsState = $derived<'ready' | 'building' | 'empty'>(this.playerStats ? 'ready' : this.statsBuilding ? 'building' : 'empty');
   duelSeries = $derived(this.roomSnapshot?.series ?? null);
   duelCurrentGameNumber = $derived(this.roomSnapshot?.series?.currentGameNumber ?? null);
   duelBroadcastGame = $derived(this.roomSnapshot?.broadcast?.gameNumber ?? null);
-  currentDuelOutput = $derived.by(
-    (): FixedFiveDuelGameOutput | FixedFiveShared82H2HGameOutput | null => {
-      const isDuel = this.roomSnapshot?.settings.mode === 'duel';
-      const gameNumber = this.duelBroadcastGame ?? this.duelRecapGame ?? this.duelCurrentGameNumber;
-      if (gameNumber === null) return null;
-      return isDuel
-        ? (this.duelOutputs[gameNumber] ?? null)
-        : (this.shared82H2HOutputs[gameNumber] ?? null);
-    },
-  );
+  currentDuelOutput = $derived.by((): FixedFiveDuelGameOutput | FixedFiveShared82H2HGameOutput | null => {
+    const isDuel = this.roomSnapshot?.settings.mode === 'duel';
+    const gameNumber = this.duelBroadcastGame ?? this.duelRecapGame ?? this.duelCurrentGameNumber;
+    if (gameNumber === null) return null;
+    return isDuel ? (this.duelOutputs[gameNumber] ?? null) : (this.shared82H2HOutputs[gameNumber] ?? null);
+  });
   duelPlayers = $derived.by((): Record<string, GamecastPlayer> => {
     const output = this.currentDuelOutput;
     const mapped: Record<string, GamecastPlayer> = {};
@@ -230,9 +226,7 @@ export class FixedFiveRoomController {
     return mapped;
   });
   opponent = $derived(this.display?.members.find((m) => m.participantId !== this.selfId) ?? null);
-  timeoutMs = $derived(
-    this.roomSnapshot ? fixedFiveTimeoutMsForMode(this.roomSnapshot.settings.mode) : 90 * 1000,
-  );
+  timeoutMs = $derived(this.roomSnapshot ? fixedFiveTimeoutMsForMode(this.roomSnapshot.settings.mode) : 90 * 1000);
   anchorMs = $derived.by(() => {
     const stored = this.sessionDeps.loadActivityAt(this.roomId);
     if (stored) return stored;
@@ -240,9 +234,7 @@ export class FixedFiveRoomController {
   });
   clockText = $derived.by((): string | null => {
     if (!this.roomSnapshot || this.phase !== 'drafting') return null;
-    const deadlineMs = this.roomSnapshot.deadline
-      ? Date.parse(this.roomSnapshot.deadline.deadlineAt)
-      : this.anchorMs + this.timeoutMs;
+    const deadlineMs = this.roomSnapshot.deadline ? Date.parse(this.roomSnapshot.deadline.deadlineAt) : this.anchorMs + this.timeoutMs;
     const remaining = deadlineMs - this.now;
     if (remaining <= 0) return 'Time is up · choosing an automatic pick…';
     const total = Math.floor(remaining / 1000);
@@ -256,11 +248,7 @@ export class FixedFiveRoomController {
     const payload = last.payload;
     if (payload.kind !== 'timeout-autopick') return null;
     const row = payload.playerVersionId
-      ? this.assets.index.players.find(
-          (p) =>
-            playerVersionId(p.playerId, p.franchiseId, p.eraId, p.seasonKey) ===
-            payload.playerVersionId,
-        )
+      ? this.assets.index.players.find((p) => playerVersionId(p.playerId, p.franchiseId, p.eraId, p.seasonKey) === payload.playerVersionId)
       : this.assets.index.players.find((p) => p.playerId === payload.playerId);
     return { displayName: row?.displayName ?? payload.playerId, seedPath: payload.seedPath };
   });
@@ -271,10 +259,7 @@ export class FixedFiveRoomController {
       this.facts.rematchConfirmed.p2 &&
       this.roomSnapshot?.phase === 'completed',
   );
-  rematchWaiting = $derived(
-    this.facts.rematchRequested[this.selfId] &&
-      !this.facts.rematchRequested[this.selfId === 'p1' ? 'p2' : 'p1'],
-  );
+  rematchWaiting = $derived(this.facts.rematchRequested[this.selfId] && !this.facts.rematchRequested[this.selfId === 'p1' ? 'p2' : 'p1']);
   rematchLabel = $derived.by((): string => {
     const other = this.selfId === 'p1' ? 'p2' : 'p1';
     return this.canRematch
@@ -294,8 +279,7 @@ export class FixedFiveRoomController {
   resultVerified = $derived.by((): boolean => {
     if (!this.roomSnapshot || !this.localResult) return false;
     if (this.roomSnapshot.phase === 'completed') return true;
-    if (this.receiptsUnsupported)
-      return this.roomSnapshot.confirmedDigest === this.localResult.digest;
+    if (this.receiptsUnsupported) return this.roomSnapshot.confirmedDigest === this.localResult.digest;
 
     return (
       this.verificationReceipt !== null &&
@@ -311,9 +295,7 @@ export class FixedFiveRoomController {
         ? '/images/multiplayer/sandbox-season.jpg'
         : '/images/multiplayer/shared-season.jpg',
   );
-  stageIndex = $derived(
-    this.phase === 'lobby' ? 0 : this.phase === 'drafting' ? 1 : this.phase === 'completed' ? 3 : 2,
-  );
+  stageIndex = $derived(this.phase === 'lobby' ? 0 : this.phase === 'drafting' ? 1 : this.phase === 'completed' ? 3 : 2);
   phaseLabel = $derived(
     this.phase === 'lobby'
       ? 'Lobby'
@@ -350,10 +332,7 @@ export class FixedFiveRoomController {
   constructor(deps: FixedFiveRoomControllerDeps) {
     this.deps = deps;
     this.roomId = deps.roomId;
-    this.sessionDeps = {
-      ...defaultSessionDeps(deps.roomId),
-      ...deps.session,
-    };
+    this.sessionDeps = { ...defaultSessionDeps(deps.roomId), ...deps.session };
     this.session = new FixedFiveRoomSession(this.sessionDeps);
     this.unsubscribe = this.session.subscribe((next) => {
       this.mirror(next);
@@ -563,9 +542,7 @@ export class FixedFiveRoomController {
     for (const ref of this.localResult[participant].refs) {
       if (ref.slotIndex >= 0 && ref.slotIndex < 5) {
         rows[ref.slotIndex] =
-          (ref.playerVersionId ? this.indexByVersionId.get(ref.playerVersionId) : null) ??
-          this.indexById.get(ref.playerId) ??
-          null;
+          (ref.playerVersionId ? this.indexByVersionId.get(ref.playerVersionId) : null) ?? this.indexById.get(ref.playerId) ?? null;
       }
     }
     return rows;

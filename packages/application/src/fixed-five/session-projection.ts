@@ -17,10 +17,7 @@ export interface FixedFiveReplayCache {
   multiplayerVersion: string;
 }
 
-function canAppendToReplayCache(
-  cache: FixedFiveReplayCache,
-  commands: readonly FixedFiveCommand[],
-): boolean {
+function canAppendToReplayCache(cache: FixedFiveReplayCache, commands: readonly FixedFiveCommand[]): boolean {
   if (commands.length < cache.commandCount) return false;
   for (let index = 0; index < cache.commandCount; index += 1) {
     const cached = cache.commands[index];
@@ -59,34 +56,12 @@ export function computeFixedFiveReplay(input: {
     canAppendToReplayCache(cache, commands)
   ) {
     try {
-      const replay = replayFixedFiveLogTail(
-        cache.replay,
-        assets,
-        commands.slice(cache.commandCount),
-      );
-      return {
-        replay,
-        cache: {
-          ...cache,
-          replay,
-          commands,
-          commandCount: commands.length,
-          lastOrdinal,
-        },
-      };
+      const replay = replayFixedFiveLogTail(cache.replay, assets, commands.slice(cache.commandCount));
+      return { replay, cache: { ...cache, replay, commands, commandCount: commands.length, lastOrdinal } };
     } catch {}
   }
   try {
-    const replay = replayFixedFiveLog(
-      mode,
-      room.roomId,
-      room.rootSeed,
-      versions.dataVersion,
-      variant,
-      assets,
-      commands,
-      sourceMode,
-    );
+    const replay = replayFixedFiveLog(mode, room.roomId, room.rootSeed, versions.dataVersion, variant, assets, commands, sourceMode);
     return {
       replay,
       cache: {
@@ -116,27 +91,15 @@ export function contiguousLastOrdinal(commands: readonly FixedFiveCommand[], fro
   return contiguous;
 }
 
-export function deriveSessionPhase(
-  room: FixedFiveRoomSnapshot | null,
-  replay: DraftReplay | null,
-  simDone: boolean,
-): FixedFiveRoomPhase {
-  return room && replay
-    ? deriveEffectivePhase(room.phase, replay, simDone)
-    : (room?.phase ?? 'lobby');
+export function deriveSessionPhase(room: FixedFiveRoomSnapshot | null, replay: DraftReplay | null, simDone: boolean): FixedFiveRoomPhase {
+  return room && replay ? deriveEffectivePhase(room.phase, replay, simDone) : (room?.phase ?? 'lobby');
 }
 
-export function duelGameNumberFor(
-  room: FixedFiveRoomSnapshot | null,
-  duelRecapGame: number | null,
-): number | null {
+export function duelGameNumberFor(room: FixedFiveRoomSnapshot | null, duelRecapGame: number | null): number | null {
   return room?.broadcast?.gameNumber ?? duelRecapGame ?? room?.series?.currentGameNumber ?? null;
 }
 
-export function deriveDuelVerification(
-  facts: RoomLogFacts,
-  gameNumber: number | null,
-): DuelGameVerification {
+export function deriveDuelVerification(facts: RoomLogFacts, gameNumber: number | null): DuelGameVerification {
   if (gameNumber === null) return 'pending';
   const confirms = facts.gameConfirms.filter((entry) => entry.gameNumber === gameNumber);
   if (confirms.some((entry) => !entry.verified)) return 'mismatch';
@@ -146,11 +109,7 @@ export function deriveDuelVerification(
   if (p1 && p2) return p1.digest === p2.digest ? 'verified' : 'mismatch';
   const verified = confirms.filter((entry) => entry.verified);
   const actors = new Set(verified.map((entry) => entry.actor));
-  if (
-    verified.length >= 2 &&
-    actors.size >= 2 &&
-    new Set(verified.map((entry) => entry.digest)).size === 1
-  ) {
+  if (verified.length >= 2 && actors.size >= 2 && new Set(verified.map((entry) => entry.digest)).size === 1) {
     return 'verified';
   }
   return 'pending';
@@ -196,21 +155,10 @@ export function broadcastSnapshotTracking(
       }
     }
   }
-  return {
-    resetProgress: isNewBroadcast,
-    forgetGame: isNewBroadcast ? broadcastGame : null,
-    recapGame,
-    revealSeasonGame,
-  };
+  return { resetProgress: isNewBroadcast, forgetGame: isNewBroadcast ? broadcastGame : null, recapGame, revealSeasonGame };
 }
 
-export type Shared82RevealAction =
-  | 'clear-pending'
-  | 'confirm-and-start'
-  | 'await-confirmation'
-  | 'start-broadcast'
-  | 'start-game'
-  | 'none';
+export type Shared82RevealAction = 'clear-pending' | 'confirm-and-start' | 'await-confirmation' | 'start-broadcast' | 'start-game' | 'none';
 
 export function shared82RevealAction(input: {
   target: number | null;

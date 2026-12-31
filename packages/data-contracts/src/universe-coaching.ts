@@ -7,13 +7,7 @@ import { franchisePrepIdSchema, franchiseSchemeIdSchema } from './universe-syste
 export const universeTrainingIntensitySchema = z.enum(['light', 'standard', 'heavy']);
 export type UniverseTrainingIntensity = z.infer<typeof universeTrainingIntensitySchema>;
 
-export const UNIVERSE_ROLE_EXPECTATIONS = [
-  'star',
-  'starter',
-  'sixth-man',
-  'rotation',
-  'development',
-] as const;
+export const UNIVERSE_ROLE_EXPECTATIONS = ['star', 'starter', 'sixth-man', 'rotation', 'development'] as const;
 export const universeRoleExpectationSchema = z.enum(UNIVERSE_ROLE_EXPECTATIONS);
 export type UniverseRoleExpectation = z.infer<typeof universeRoleExpectationSchema>;
 
@@ -29,14 +23,7 @@ export const universeRolePromiseSchema = z.object({
 });
 export type UniverseRolePromise = z.infer<typeof universeRolePromiseSchema>;
 
-export const UNIVERSE_TRAINING_FOCUSES = [
-  'shooting',
-  'defense',
-  'playmaking',
-  'rebounding',
-  'athleticism',
-  'iq',
-] as const;
+export const UNIVERSE_TRAINING_FOCUSES = ['shooting', 'defense', 'playmaking', 'rebounding', 'athleticism', 'iq'] as const;
 export const universeTrainingFocusSchema = z.enum(UNIVERSE_TRAINING_FOCUSES);
 export type UniverseTrainingFocus = z.infer<typeof universeTrainingFocusSchema>;
 
@@ -47,9 +34,7 @@ export type UniverseOffseasonProgram = z.infer<typeof universeOffseasonProgramSc
 export const universeCoachingSchema = z
   .object({
     startingFive: z.array(playerIdSchema).max(UNIVERSE_STARTING_FIVE_SIZE).optional(),
-    minuteTargets: z
-      .record(_idString, z.number().int().min(0).max(UNIVERSE_MAX_PLAYER_MINUTES))
-      .optional(),
+    minuteTargets: z.record(_idString, z.number().int().min(0).max(UNIVERSE_MAX_PLAYER_MINUTES)).optional(),
     developmentPlayerId: playerIdSchema.nullable().optional(),
     trainingIntensity: universeTrainingIntensitySchema.optional(),
     trainingFocus: universeTrainingFocusSchema.nullable().optional(),
@@ -60,10 +45,7 @@ export const universeCoachingSchema = z
     prepId: franchisePrepIdSchema.optional(),
   })
   .superRefine((coaching, ctx) => {
-    if (
-      coaching.startingFive !== undefined &&
-      new Set(coaching.startingFive).size !== coaching.startingFive.length
-    ) {
+    if (coaching.startingFive !== undefined && new Set(coaching.startingFive).size !== coaching.startingFive.length) {
       addIssue(ctx, ['startingFive'], 'startingFive cannot repeat a player');
     }
   });
@@ -109,7 +91,4 @@ export const universeHeaderSchema = z.object({
 });
 export type UniverseHeader = z.infer<typeof universeHeaderSchema>;
 
-export const _ledgerEntryBase = {
-  entryId: z.string().min(1).max(96),
-  seasonKey: seasonKeySchema,
-};
+export const _ledgerEntryBase = { entryId: z.string().min(1).max(96), seasonKey: seasonKeySchema };

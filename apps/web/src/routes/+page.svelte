@@ -23,26 +23,18 @@
   import type { BadgeTone } from '#lib/components/ui/types.js';
 
   const modes = homeModes();
-  const tabModes = [...modes].sort(
-    (a, b) => (a.discovery.navigationOrder ?? 99) - (b.discovery.navigationOrder ?? 99),
-  );
+  const tabModes = [...modes].sort((a, b) => (a.discovery.navigationOrder ?? 99) - (b.discovery.navigationOrder ?? 99));
   let selectedId = $state(tabModes[0]?.id ?? '');
   let manifest = $state<HoopRushManifest | null>(null);
   let recent = $state.raw<CompletedRunIndex[]>([]);
   let savedEntries = $state.raw<Record<string, ModeResumeEntry>>({});
   let resumeError = $state<string | null>(null);
-  const playersIndexHrefs = new Set(
-    modes.filter((mode) => mode.solo?.warmPlayersIndex).map((mode) => mode.solo!.href),
-  );
+  const playersIndexHrefs = new Set(modes.filter((mode) => mode.solo?.warmPlayersIndex).map((mode) => mode.solo!.href));
   function warmPlayersIndexForMode(modeHref: string): void {
-    if (
-      !modes.some((mode) => mode.solo?.href === modeHref && playersIndexHrefs.has(mode.solo.href))
-    )
-      return;
+    if (!modes.some((mode) => mode.solo?.href === modeHref && playersIndexHrefs.has(mode.solo.href))) return;
     if (
       typeof navigator !== 'undefined' &&
-      (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ===
-        true
+      (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
     )
       return;
     warmPlayersIndex();
@@ -99,10 +91,7 @@
     };
   });
   function franchiseName(franchiseId: string): string {
-    return (
-      manifest?.modernFranchiseSlots.find((e) => e.franchiseId === franchiseId)?.displayName ??
-      franchiseId
-    );
+    return manifest?.modernFranchiseSlots.find((e) => e.franchiseId === franchiseId)?.displayName ?? franchiseId;
   }
   function toneForMode(modeId: string): 'default' | 'broadcast' | 'gold' {
     if (modeId === 'havoc') return 'gold';
@@ -128,9 +117,7 @@
   const heroArtSrc = $derived.by(() => {
     if (!selectedMode) return null;
     const { heroArtwork, artwork } = selectedMode.discovery;
-    const path = [heroArtwork, artwork].find(
-      (candidate) => candidate && !failedHeroPaths.includes(staticAsset(`/${candidate}`)),
-    );
+    const path = [heroArtwork, artwork].find((candidate) => candidate && !failedHeroPaths.includes(staticAsset(`/${candidate}`)));
     return path ? staticAsset(`/${path}`) : null;
   });
   function selectMode(modeId: string): void {
@@ -152,9 +139,7 @@
     const nextId = tabModes[next]?.id;
     if (!nextId) return;
     selectMode(nextId);
-    (
-      document.querySelector(`[data-home-tab="${CSS.escape(nextId)}"]`) as HTMLElement | null
-    )?.focus();
+    (document.querySelector(`[data-home-tab="${CSS.escape(nextId)}"]`) as HTMLElement | null)?.focus();
   }
 </script>
 
@@ -191,11 +176,7 @@
           >
             <span>{mode.label}</span>
             {#if saved}
-              <span
-                class="home-tab-dot"
-                data-state={saved.completed ? 'complete' : 'active'}
-                aria-hidden="true"
-              ></span>
+              <span class="home-tab-dot" data-state={saved.completed ? 'complete' : 'active'} aria-hidden="true"></span>
               <span class="sr-only">({saved.completed ? 'season complete' : 'in progress'})</span>
             {/if}
           </Button>
@@ -203,12 +184,7 @@
       </div>
 
       {#if selectedMode}
-        <div
-          class="home-stage"
-          id="home-mode-panel"
-          role="tabpanel"
-          aria-labelledby={`home-tab-${selectedMode.id}`}
-        >
+        <div class="home-stage" id="home-mode-panel" role="tabpanel" aria-labelledby={`home-tab-${selectedMode.id}`}>
           {#key selectedMode.id}
             <div class="home-copy home-copy-anim">
               {#if selectedTag}
@@ -232,9 +208,7 @@
               <div class="home-hero-actions">
                 {#if selectedMode.solo}
                   <ActionLink
-                    href={selectedSaved
-                      ? resolve(selectedSaved.href)
-                      : resolve(selectedMode.solo.href)}
+                    href={selectedSaved ? resolve(selectedSaved.href) : resolve(selectedMode.solo.href)}
                     tone="primary"
                     class="home-cta"
                     data-sveltekit-preload-code="hover"
@@ -277,8 +251,7 @@
                   src={heroArtSrc}
                   alt=""
                   fetchpriority="high"
-                  onerror={(event) =>
-                    failedHeroPaths.push(event.currentTarget.getAttribute('src') ?? '')}
+                  onerror={(event) => failedHeroPaths.push(event.currentTarget.getAttribute('src') ?? '')}
                 />
               {/if}
             </div>
@@ -339,12 +312,7 @@
               {/snippet}
             </ModeCard>
           {:else}
-            <ModeCard
-              title={mode.label}
-              description={mode.description}
-              cta={mode.discovery.cta ?? mode.label}
-              disabled
-            />
+            <ModeCard title={mode.label} description={mode.description} cta={mode.discovery.cta ?? mode.label} disabled />
           {/if}
         {/each}
       </div>
@@ -361,13 +329,9 @@
         </div>
         <ul class="home-recent-list">
           {#each recent as row (row.runId)}
-            <HistoryEntryCard
-              href={resolve(`classic/result/?runId=${encodeURIComponent(row.runId)}`)}
-            >
+            <HistoryEntryCard href={resolve(`classic/result/?runId=${encodeURIComponent(row.runId)}`)}>
               {#snippet title()}
-                <span
-                  class="font-display block truncate text-lg font-extrabold tracking-tight uppercase"
-                >
+                <span class="font-display block truncate text-lg font-extrabold tracking-tight uppercase">
                   {#if row.mode === 'classic'}
                     Classic · {variantLabel(row.variant ?? 'ratings')}
                   {:else if row.franchiseId !== null}
@@ -399,12 +363,10 @@
 
     <footer class="home-credits">
       <p>
-        Photography: Boston City Archives · Ivan Radic · EvanCarroll · dejankrsmanovic · CarbonNYC ·
-        DaHuzyBru · arturodonate · Mack Male · jenschapter3 · burdakov.dmitry · Thomas James
-        Caldwell · Håkan Dahlström · Erik Drost. Franchise Universe hero: LeBron James by
-        <a href="https://commons.wikimedia.org/wiki/File:LeBron_James,_25_November_2023_01.jpg">
-          Erik Drost
-        </a>, CC BY 2.0, via Wikimedia Commons.
+        Photography: Boston City Archives · Ivan Radic · EvanCarroll · dejankrsmanovic · CarbonNYC · DaHuzyBru · arturodonate · Mack Male ·
+        jenschapter3 · burdakov.dmitry · Thomas James Caldwell · Håkan Dahlström · Erik Drost. Franchise Universe hero: LeBron James by
+        <a href="https://commons.wikimedia.org/wiki/File:LeBron_James,_25_November_2023_01.jpg"> Erik Drost </a>, CC BY 2.0, via Wikimedia
+        Commons.
         <a href={staticAsset('/images/README.md')}>Full credits &amp; licenses</a>
       </p>
     </footer>
@@ -432,11 +394,7 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(
-      ellipse at 75% 20%,
-      color-mix(in srgb, var(--hero-accent) 14%, #0b1018),
-      #080b11 72%
-    );
+    background: radial-gradient(ellipse at 75% 20%, color-mix(in srgb, var(--hero-accent) 14%, #0b1018), #080b11 72%);
   }
 
   .home-hero-inner {

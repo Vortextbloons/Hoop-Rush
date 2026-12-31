@@ -1,4 +1,14 @@
-import { progressionMentorshipSchema, progressionSanitySummarySchema, seedFromString, seedSchema, type CollectionCatalog, type PlayerProgressionResult, type ProgressionMentorship, type ProgressionSanitySummary, type Seed } from '@hoop-rush/data-contracts';
+import {
+  progressionMentorshipSchema,
+  progressionSanitySummarySchema,
+  seedFromString,
+  seedSchema,
+  type CollectionCatalog,
+  type PlayerProgressionResult,
+  type ProgressionMentorship,
+  type ProgressionSanitySummary,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import { createRng, progressionSummaryOf, shuffle, simulatePlayerProgression } from '@hoop-rush/engine';
 import { parseCount, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
@@ -18,30 +28,9 @@ interface TierConfig {
 }
 
 const COHORT_TIERS: readonly TierConfig[] = [
-  {
-    tier: 'Rookie',
-    age: 19,
-    minOverall: 60,
-    maxOverall: 73,
-    count: 3,
-    minutesPresets: [10, 22, 32],
-  },
-  {
-    tier: 'Prime',
-    age: 25,
-    minOverall: 77,
-    maxOverall: 86,
-    count: 3,
-    minutesPresets: [33, 35, 36],
-  },
-  {
-    tier: 'Veteran',
-    age: 33,
-    minOverall: 80,
-    maxOverall: 89,
-    count: 3,
-    minutesPresets: [24, 28, 32],
-  },
+  { tier: 'Rookie', age: 19, minOverall: 60, maxOverall: 73, count: 3, minutesPresets: [10, 22, 32] },
+  { tier: 'Prime', age: 25, minOverall: 77, maxOverall: 86, count: 3, minutesPresets: [33, 35, 36] },
+  { tier: 'Veteran', age: 33, minOverall: 80, maxOverall: 89, count: 3, minutesPresets: [24, 28, 32] },
 ];
 
 export interface SampleProgressionPlayer {
@@ -64,16 +53,10 @@ function roundTo(value: number, digits: number): number {
 }
 
 function overallOfCard(card: CollectionCard): number {
-  return (
-    card.summarySource?.overallRating ??
-    progressionSummaryOf(card.detailedRatings, card.tendencies, card.positions).overall
-  );
+  return card.summarySource?.overallRating ?? progressionSummaryOf(card.detailedRatings, card.tendencies, card.positions).overall;
 }
 
-export function loadSampleProgressionCohort(
-  data: PackagedData,
-  seed: Seed,
-): SampleProgressionCohort {
+export function loadSampleProgressionCohort(data: PackagedData, seed: Seed): SampleProgressionCohort {
   const catalog = data.collectionCatalog();
   const baseCards = catalog.cards
     .filter((card) => card.family === 'Base' && card.availability === 'active')
@@ -118,32 +101,21 @@ export function loadSampleProgressionCohort(
     }
   }
 
-  return {
-    players,
-    catalogVersion: catalog.catalogVersion,
-    dataVersion: catalog.dataVersion,
-  };
+  return { players, catalogVersion: catalog.catalogVersion, dataVersion: catalog.dataVersion };
 }
 
-export function summarizeProgressionCohort(
-  results: readonly PlayerProgressionResult[],
-): ProgressionSanitySummary {
+export function summarizeProgressionCohort(results: readonly PlayerProgressionResult[]): ProgressionSanitySummary {
   const playerCount = results.length;
   if (playerCount === 0) {
     throw new Error('lab progression: cannot summarize an empty cohort');
   }
   const projectedRows = results.flatMap((result) => result.rows.slice(1));
   const playerSeasons = projectedRows.length;
-  const maxOverall = Math.max(
-    ...results.flatMap((result) => result.rows.map((row) => row.overall)),
-  );
+  const maxOverall = Math.max(...results.flatMap((result) => result.rows.map((row) => row.overall)));
   const highOverallSeasons = projectedRows.filter((row) => row.overall >= 95).length;
   const highOverallShare = playerSeasons === 0 ? 0 : highOverallSeasons / playerSeasons;
-  const playersReaching95 = results.filter((result) =>
-    result.rows.some((row) => row.overall >= 95),
-  ).length;
-  const initialAverage =
-    results.reduce((sum, result) => sum + (result.rows[0]?.overall ?? 0), 0) / playerCount;
+  const playersReaching95 = results.filter((result) => result.rows.some((row) => row.overall >= 95)).length;
+  const initialAverage = results.reduce((sum, result) => sum + (result.rows[0]?.overall ?? 0), 0) / playerCount;
   const finalAverage =
     results.reduce((sum, result) => {
       const rows = result.rows;
@@ -156,8 +128,7 @@ export function summarizeProgressionCohort(
     const baseline = result.rows[0]?.overall ?? 0;
     return result.rows.slice(1, 6).some((row) => row.overall - baseline >= rookieThreshold);
   }).length;
-  const rookieBreakoutRate =
-    rookieResults.length === 0 ? 0 : rookieBreakoutCount / rookieResults.length;
+  const rookieBreakoutRate = rookieResults.length === 0 ? 0 : rookieBreakoutCount / rookieResults.length;
 
   const flags: string[] = [];
   if (highOverallShare > 0.05) {
@@ -166,9 +137,7 @@ export function summarizeProgressionCohort(
     );
   }
   if (playersReaching95 / playerCount > 0.2) {
-    flags.push(
-      `OVR inflation: ${String(playersReaching95)}/${String(playerCount)} players reached 95+ OVR`,
-    );
+    flags.push(`OVR inflation: ${String(playersReaching95)}/${String(playerCount)} players reached 95+ OVR`);
   }
   if (averageOverallDrift > 4) {
     flags.push(
@@ -239,9 +208,7 @@ function formatPlayerTable(result: PlayerProgressionResult): string[] {
   for (const row of result.rows) {
     const yearLabel = `${String(row.year)}${row.retired ? '*' : ''}`;
     const topShift =
-      row.topTendencyShift === null
-        ? '—'
-        : `${row.topTendencyShift.tendency} ${formatSigned(row.topTendencyShift.delta, 2)}`;
+      row.topTendencyShift === null ? '—' : `${row.topTendencyShift.tendency} ${formatSigned(row.topTendencyShift.delta, 2)}`;
     lines.push(
       `${right(yearLabel, 3)}  ${right(String(row.age), 3)}  ${right(String(row.overall), 3)}  ${right(row.minutesPerGame.toFixed(1), 4)}  ${right(formatSigned(row.familyDeltas.athleticism, 1), 6)}  ${right(formatSigned(row.familyDeltas.shooting, 1), 6)}  ${right(formatSigned(row.familyDeltas.iq, 1), 6)}  ${width(row.role, 8)}  ${topShift}`,
     );
@@ -277,9 +244,7 @@ export function labProgression(input: {
         tendencies: entry.card.tendencies,
         minutesPerGame: entry.minutesPerGame,
         mentorship,
-        ...(entry.card.summarySource === undefined
-          ? {}
-          : { baselineSummary: entry.card.summarySource }),
+        ...(entry.card.summarySource === undefined ? {} : { baselineSummary: entry.card.summarySource }),
       },
     }),
   );
@@ -302,8 +267,7 @@ export function labProgression(input: {
     details.push(
       `[${String(index + 1)}/${String(results.length)}] ${card.displayName} (${card.positions.join('/')}) · ${String(entry.age)}yo ${entry.tier.toLowerCase()} · ${entry.minutesPerGame.toFixed(1)} MPG · source ${card.seasonKey} (${card.franchiseId}/${card.eraId})`,
     );
-    const potential =
-      input.verbose === true ? ` · potential ${result.potentialOverall.toFixed(1)} OVR` : '';
+    const potential = input.verbose === true ? ` · potential ${result.potentialOverall.toFixed(1)} OVR` : '';
     details.push(
       `      trajectory: ${result.trajectory}${potential} · retirement: ${retirement} · peak OVR ${String(result.peakOverall)} · * marks final offseason`,
     );
@@ -332,23 +296,7 @@ export function labProgression(input: {
 
   return makeReport(
     'lab progression',
-    {
-      seed,
-      years,
-      mentorship,
-      manifest: input.manifest ?? 'default',
-    },
-    {
-      details,
-      failures: summary.flags,
-      payload: {
-        seed,
-        years,
-        mentorship,
-        catalogVersion: cohort.catalogVersion,
-        results,
-        summary,
-      },
-    },
+    { seed, years, mentorship, manifest: input.manifest ?? 'default' },
+    { details, failures: summary.flags, payload: { seed, years, mentorship, catalogVersion: cohort.catalogVersion, results, summary } },
   );
 }

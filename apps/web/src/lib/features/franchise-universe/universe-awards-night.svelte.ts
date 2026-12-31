@@ -10,11 +10,7 @@ class AwardsNightReplayBus {
 
   trigger(runId: string, seasonKey: string): void {
     this.counter += 1;
-    this.request = {
-      runId,
-      seasonKey,
-      nonce: this.counter,
-    };
+    this.request = { runId, seasonKey, nonce: this.counter };
   }
 
   clear(nonce: number): void {

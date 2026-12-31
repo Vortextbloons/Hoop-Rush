@@ -1,7 +1,35 @@
-import { CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION, CAP_RUSH_MULTIPLAYER_VERSION, canonicalJson, idSchema, type CapRushLeagueGame, type CapRushMultiplayerCommand, type CapRushMultiplayerCommandReceipt, type CapRushMultiplayerReport, type CapRushMultiplayerRoomSnapshot, type CapRushMultiplayerState } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+  CAP_RUSH_MULTIPLAYER_VERSION,
+  canonicalJson,
+  idSchema,
+  type CapRushLeagueGame,
+  type CapRushMultiplayerCommand,
+  type CapRushMultiplayerCommandReceipt,
+  type CapRushMultiplayerReport,
+  type CapRushMultiplayerRoomSnapshot,
+  type CapRushMultiplayerState,
+} from '@hoop-rush/data-contracts';
 import type { HoopRushDatabase } from './dexie.ts';
-import { assertSaveSchemaVersion, commandRowsToAppend, deleteWhereEquals, listCompletedHistory, parseVersionedRecord, rowsWhereEqualsSorted, type ParseableSchema } from './support.ts';
-import { storedCapRushMultiplayerActiveRowSchema, storedCapRushMultiplayerCommandRowSchema, storedCapRushMultiplayerCompletedRowSchema, storedCapRushMultiplayerGameRowSchema, storedCapRushMultiplayerHistoryRowSchema, type StoredCapRushMultiplayerActiveRow, type StoredCapRushMultiplayerCommandRow, type StoredCapRushMultiplayerHistoryRow } from '../schemas/cap-rush-multiplayer-record.ts';
+import {
+  assertSaveSchemaVersion,
+  commandRowsToAppend,
+  deleteWhereEquals,
+  listCompletedHistory,
+  parseVersionedRecord,
+  rowsWhereEqualsSorted,
+  type ParseableSchema,
+} from './support.ts';
+import {
+  storedCapRushMultiplayerActiveRowSchema,
+  storedCapRushMultiplayerCommandRowSchema,
+  storedCapRushMultiplayerCompletedRowSchema,
+  storedCapRushMultiplayerGameRowSchema,
+  storedCapRushMultiplayerHistoryRowSchema,
+  type StoredCapRushMultiplayerActiveRow,
+  type StoredCapRushMultiplayerCommandRow,
+  type StoredCapRushMultiplayerHistoryRow,
+} from '../schemas/cap-rush-multiplayer-record.ts';
 
 export class CapRushMultiplayerLoadError extends Error {
   readonly code: 'unsupported' | 'malformed';
@@ -44,15 +72,10 @@ export class DexieCapRushMultiplayerRepository {
     assertSaveSchemaVersion(
       row,
       CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION,
-      () =>
-        new CapRushMultiplayerLoadError(
-          'unsupported',
-          'this cap rush multiplayer room was saved with another save schema',
-        ),
+      () => new CapRushMultiplayerLoadError('unsupported', 'this cap rush multiplayer room was saved with another save schema'),
     );
-    const protocol = (
-      row as { snapshot?: { settings?: { versionLocks?: { multiplayerVersion?: unknown } } } }
-    ).snapshot?.settings?.versionLocks?.multiplayerVersion;
+    const protocol = (row as { snapshot?: { settings?: { versionLocks?: { multiplayerVersion?: unknown } } } }).snapshot?.settings
+      ?.versionLocks?.multiplayerVersion;
     if (typeof protocol === 'string' && protocol !== CAP_RUSH_MULTIPLAYER_VERSION)
       throw new CapRushMultiplayerLoadError(
         'unsupported',
@@ -111,22 +134,16 @@ export class DexieCapRushMultiplayerRepository {
       this.db.capRushMultiplayerGames,
       async () => {
         const current = await this.db.capRushMultiplayerActive.get(active.roomId);
-        if (!current || current.snapshot.revision <= active.snapshot.revision)
-          await this.db.capRushMultiplayerActive.put(active);
-        const existing = await this.db.capRushMultiplayerCommands
-          .where('roomId')
-          .equals(active.roomId)
-          .toArray();
+        if (!current || current.snapshot.revision <= active.snapshot.revision) await this.db.capRushMultiplayerActive.put(active);
+        const existing = await this.db.capRushMultiplayerCommands.where('roomId').equals(active.roomId).toArray();
         const append = commandRowsToAppend<StoredCapRushMultiplayerCommandRow>({
           existing,
           incoming: commandRows,
           ordinalOf: (row) => row.ordinal,
           identityOf: (row) => row.commandId,
           matches: (stored, incoming) =>
-            stored.ordinal === incoming.ordinal &&
-            canonicalJson(stored.payload) === canonicalJson(incoming.payload),
-          conflict: (kind, row) =>
-            new Error(`cap rush multiplayer command ${kind} conflict at ${row.commandId}`),
+            stored.ordinal === incoming.ordinal && canonicalJson(stored.payload) === canonicalJson(incoming.payload),
+          conflict: (kind, row) => new Error(`cap rush multiplayer command ${kind} conflict at ${row.commandId}`),
         });
         if (append.length > 0) await this.db.capRushMultiplayerCommands.bulkPut(append);
         if (gameRows.length > 0) await this.db.capRushMultiplayerGames.bulkPut(gameRows);
@@ -135,12 +152,7 @@ export class DexieCapRushMultiplayerRepository {
   }
 
   async loadCommands(roomId: string, afterOrdinal = -1): Promise<CapRushMultiplayerCommand[]> {
-    const rows = await rowsWhereEqualsSorted(
-      this.db.capRushMultiplayerCommands,
-      'roomId',
-      roomId,
-      'ordinal',
-    );
+    const rows = await rowsWhereEqualsSorted(this.db.capRushMultiplayerCommands, 'roomId', roomId, 'ordinal');
     return rows
       .filter((row) => row.ordinal > afterOrdinal)
       .map((row) => parseStored(storedCapRushMultiplayerCommandRowSchema, row))

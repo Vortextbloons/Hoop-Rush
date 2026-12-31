@@ -11,13 +11,7 @@ export function apronPayrollCode(rules: CapRushApronRules): ApronPayrollCode {
   return rules.payrollStatus === 'second-apron' ? 2 : 1;
 }
 
-export function createApronState(
-  side: SideIndex,
-  rules: CapRushApronRules,
-): {
-  readonly kernel: BattleKernel;
-  readonly handle: number;
-} {
+export function createApronState(side: SideIndex, rules: CapRushApronRules): { readonly kernel: BattleKernel; readonly handle: number } {
   const kernel = battleKernel();
   const handle = kernel.apron_create(side, apronPayrollCode(rules));
   if (handle === 0) throw new Error('cap rush apron: failed to initialize Rust kernel');
@@ -27,10 +21,7 @@ export function createApronState(
 const states = new FinalizationRegistry<{ kernel: BattleKernel; handle: number }>((state) => {
   state.kernel.apron_destroy(state.handle);
 });
-export function trackApronState(
-  owner: object,
-  state: { kernel: BattleKernel; handle: number },
-): void {
+export function trackApronState(owner: object, state: { kernel: BattleKernel; handle: number }): void {
   states.register(owner, state, owner);
 }
 export function untrackApronState(owner: object): void {

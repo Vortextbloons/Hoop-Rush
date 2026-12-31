@@ -42,16 +42,8 @@ export function resolveDeviceProfile(args: {
   return {
     name,
     cpuLoadThreads: parseCount(args['cpu-load-threads'], '--cpu-load-threads', base.cpuLoadThreads),
-    memoryPressureMb: parseCount(
-      args['memory-pressure-mb'],
-      '--memory-pressure-mb',
-      base.memoryPressureMb,
-    ),
-    storageLatencyMs: parseCount(
-      args['storage-latency-ms'],
-      '--storage-latency-ms',
-      base.storageLatencyMs,
-    ),
+    memoryPressureMb: parseCount(args['memory-pressure-mb'], '--memory-pressure-mb', base.memoryPressureMb),
+    storageLatencyMs: parseCount(args['storage-latency-ms'], '--storage-latency-ms', base.storageLatencyMs),
   };
 }
 
@@ -142,19 +134,12 @@ export function benchmark(args: {
     poolCachedSamples.push(performance.now() - started);
   }
   for (let i = 0; i < 20; i += 1) {
-    void runSingleGame(
-      buildInput({ fixture, profile, seed: fixtureSeed('bench-warm', i), variant: false }),
-    );
+    void runSingleGame(buildInput({ fixture, profile, seed: fixtureSeed('bench-warm', i), variant: false }));
   }
   const singleSamples: number[] = [];
   for (const chunk of chunkRange(seedFrom, seedFrom + samples - 1, workers)) {
     for (let i = chunk.from; i <= chunk.to; i += 1) {
-      const input = buildInput({
-        fixture,
-        profile,
-        seed: fixtureSeed('bench-game', i),
-        variant: false,
-      });
+      const input = buildInput({ fixture, profile, seed: fixtureSeed('bench-game', i), variant: false });
       const started = performance.now();
       runSingleGame(input);
       singleSamples.push(performance.now() - started);
@@ -177,11 +162,7 @@ export function benchmark(args: {
       homeDisplayName: userTeam.displayName,
       lineup,
       players,
-      selections: players.map((player) => ({
-        playerId: player.playerId,
-        franchiseId: benchFranchiseId,
-        eraId: benchEraId,
-      })),
+      selections: players.map((player) => ({ playerId: player.playerId, franchiseId: benchFranchiseId, eraId: benchEraId })),
       runSeed: fixtureSeed('bench-challenge', i),
       dataVersion: profile.dataVersion,
       ratingVersion: samplePlayer?.source.ratingsVersion ?? 'unknown',
@@ -225,13 +206,7 @@ export function benchmark(args: {
   const payload = benchmarkReportSchema.parse({
     schemaVersion: 2,
     command: 'benchmark',
-    environment: {
-      node: process.version,
-      platform: process.platform,
-      arch: process.arch,
-      cpus: cpus().length,
-      fingerprint,
-    },
+    environment: { node: process.version, platform: process.platform, arch: process.arch, cpus: cpus().length, fingerprint },
     engineVersion: context.engineVersion,
     dataVersion: data.manifest.dataVersion,
     profileVersion: profile.profileVersion,
@@ -260,13 +235,7 @@ export function benchmark(args: {
       afterMb: Math.round(heapAfterMb * 100) / 100,
       deltaMb: heapAfterMb - heapBeforeMb,
     },
-    baselineComparison: {
-      status: 'not-requested',
-      fingerprintMatched: false,
-      baselineFingerprint: null,
-      regressions: [],
-      deltas: [],
-    },
+    baselineComparison: { status: 'not-requested', fingerprintMatched: false, baselineFingerprint: null, regressions: [], deltas: [] },
   });
   const details = [
     `environment: node ${payload.environment.node} · ${payload.environment.platform}/${payload.environment.arch} · ${String(payload.environment.cpus)} cpus`,
@@ -294,12 +263,7 @@ export function benchmark(args: {
       return makeReport(
         'benchmark',
         { fixture: fixtureId, samples, workers },
-        {
-          details,
-          failures: [`cannot write baseline ${path}: ${errorMessage(error)}`],
-          exitCode: EXIT_USAGE_OR_DATA_ERROR,
-          payload,
-        },
+        { details, failures: [`cannot write baseline ${path}: ${errorMessage(error)}`], exitCode: EXIT_USAGE_OR_DATA_ERROR, payload },
       );
     }
   }
@@ -307,9 +271,7 @@ export function benchmark(args: {
   if (args.baseline) {
     const path = resolveBaselinePath(args.baseline);
     try {
-      const baseline = benchmarkReportSchema.parse(
-        JSON.parse(readFileSync(path, 'utf8')) as unknown,
-      );
+      const baseline = benchmarkReportSchema.parse(JSON.parse(readFileSync(path, 'utf8')) as unknown);
       const comparison = compareTimedBaselines({
         currentFingerprint: payload.environment.fingerprint,
         baselineFingerprint: baseline.environment.fingerprint,
@@ -341,14 +303,10 @@ export function benchmark(args: {
     }
   }
   if (payload.singleGame.medianMs >= 15) {
-    failures.push(
-      `warm single game median ${payload.singleGame.medianMs.toFixed(2)} ms exceeds the hard 15 ms gate`,
-    );
+    failures.push(`warm single game median ${payload.singleGame.medianMs.toFixed(2)} ms exceeds the hard 15 ms gate`);
   }
   if (payload.singleGame.p95Ms >= 40) {
-    failures.push(
-      `warm single game p95 ${payload.singleGame.p95Ms.toFixed(2)} ms exceeds the 40 ms contention guard`,
-    );
+    failures.push(`warm single game p95 ${payload.singleGame.p95Ms.toFixed(2)} ms exceeds the 40 ms contention guard`);
   }
   stopConstraints();
   return makeReport(

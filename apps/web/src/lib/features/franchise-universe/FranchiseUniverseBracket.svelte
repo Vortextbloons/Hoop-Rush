@@ -1,11 +1,7 @@
 <script lang="ts">
   import type { UniversePlayoffState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import PlayoffBracket from '#lib/components/basketball/PlayoffBracket.svelte';
-  import type {
-    BracketPlacement,
-    BracketSeries,
-    BracketTeamIdentity,
-  } from '#lib/components/basketball/playoff-bracket.js';
+  import type { BracketPlacement, BracketSeries, BracketTeamIdentity } from '#lib/components/basketball/playoff-bracket.js';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
 
@@ -27,9 +23,7 @@
     ariaLabel?: string;
   } = $props();
 
-  const teamById = $derived(
-    new Map<string, FranchiseUniverseTeam>(teams.map((team) => [team.teamId, team])),
-  );
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(teams.map((team) => [team.teamId, team])));
   const seedById = $derived.by(() => {
     const seeds = new Map<string, number>();
     for (const entry of playoffs.series) {
@@ -50,11 +44,7 @@
   function identityOf(teamId: string): BracketTeamIdentity | null {
     const team = teamById.get(teamId);
     if (team === undefined) return null;
-    return {
-      franchiseId: team.teamId,
-      teamExternalId: '',
-      abbreviation: team.abbreviation,
-    };
+    return { franchiseId: team.teamId, teamExternalId: '', abbreviation: team.abbreviation };
   }
 
   function conferenceFromSeriesId(seriesId: string): 'east' | 'west' | 'finals' | null {

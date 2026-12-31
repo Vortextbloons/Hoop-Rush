@@ -48,16 +48,11 @@ function verifyHash(path: string, bytes: Buffer, expected: string): void {
 function resolveArtifact(manifestDir: string, url: string): string {
   return isAbsolute(url) ? url : resolve(manifestDir, url);
 }
-export function loadPackagedData(manifestPath: string = DEFAULT_MANIFEST): {
-  manifest: HoopRushManifest;
-  dir: string;
-} {
+export function loadPackagedData(manifestPath: string = DEFAULT_MANIFEST): { manifest: HoopRushManifest; dir: string } {
   const bytes = readJsonBytes(manifestPath);
   const parsed = hoopRushManifestSchema.safeParse(parseJson(manifestPath, bytes));
   if (!parsed.success) {
-    throw new Error(
-      `manifest ${manifestPath} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
-    );
+    throw new Error(`manifest ${manifestPath} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
   }
   return { manifest: parsed.data, dir: dirname(manifestPath) };
 }
@@ -65,11 +60,7 @@ export function createPackagedData(manifestPath: string = DEFAULT_MANIFEST): Pac
   const packaged = loadPackagedData(manifestPath);
   return new PackagedData(packaged.manifest, packaged.dir);
 }
-export function resolveEraProfile(
-  data: PackagedData,
-  profilePath: string | undefined,
-  eraId?: string,
-): EraSimulationProfile {
+export function resolveEraProfile(data: PackagedData, profilePath: string | undefined, eraId?: string): EraSimulationProfile {
   return profilePath ? loadProfileFile(profilePath) : data.eraProfile(eraId ?? DEFAULT_ERA_ID);
 }
 export class PackagedData {
@@ -86,14 +77,9 @@ export class PackagedData {
   constructor(manifest: HoopRushManifest, dir: string) {
     this.manifest = manifest;
     this.dir = dir;
-    this.poolEntries = new Map(
-      manifest.pools.map((entry) => [`${entry.franchiseId}/${entry.eraId}`, entry]),
-    );
+    this.poolEntries = new Map(manifest.pools.map((entry) => [`${entry.franchiseId}/${entry.eraId}`, entry]));
   }
-  private artifact(url: string): {
-    path: string;
-    bytes: Buffer;
-  } {
+  private artifact(url: string): { path: string; bytes: Buffer } {
     const path = resolveArtifact(this.dir, url);
     const bytes = readJsonBytes(path);
     return { path, bytes };
@@ -191,22 +177,16 @@ export function eraIdForSeasonYear(packaged: PackagedData, seasonYear: number): 
   return packaged.manifest.eraSimulationProfiles[0]?.eraId ?? DEFAULT_ERA_ID;
 }
 export function loadProfileFile(path: string): EraSimulationProfile {
-  const parsed = eraSimulationProfileSchema.safeParse(
-    JSON.parse(readFileSync(path, 'utf8')) as unknown,
-  );
+  const parsed = eraSimulationProfileSchema.safeParse(JSON.parse(readFileSync(path, 'utf8')) as unknown);
   if (!parsed.success) {
-    throw new UsageError(
-      `profile ${path} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
-    );
+    throw new UsageError(`profile ${path} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
   }
   return parsed.data;
 }
 export function loadBracketFile(path: string): OpponentBracket {
   const parsed = opponentBracketSchema.safeParse(JSON.parse(readFileSync(path, 'utf8')) as unknown);
   if (!parsed.success) {
-    throw new UsageError(
-      `bracket ${path} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
-    );
+    throw new UsageError(`bracket ${path} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
   }
   return parsed.data;
 }

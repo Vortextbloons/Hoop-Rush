@@ -1,4 +1,22 @@
-import { PORTRAIT_AGE_LOOKS, PORTRAIT_BUILD_VIBES, PORTRAIT_OVERLAY_FACE_GEAR_TAGS, PORTRAIT_REGION_BUCKETS, PORTRAIT_STYLE_TAGS, PROSPECT_PORTRAIT_DECK_SCHEMA_VERSION, PROSPECT_PORTRAIT_DECK_VERSION, PROSPECT_PORTRAIT_HERO_FRAMING_SPEC, PROSPECT_PORTRAIT_STYLE_SPEC, fnv1a32, portraitDeckManifestSchema, type PortraitAgeLook, type PortraitBuildVibe, type PortraitDeckManifest, type PortraitDeckSlot, type PortraitRegionBucket, type PortraitStyleTag } from '@hoop-rush/data-contracts';
+import {
+  PORTRAIT_AGE_LOOKS,
+  PORTRAIT_BUILD_VIBES,
+  PORTRAIT_OVERLAY_FACE_GEAR_TAGS,
+  PORTRAIT_REGION_BUCKETS,
+  PORTRAIT_STYLE_TAGS,
+  PROSPECT_PORTRAIT_DECK_SCHEMA_VERSION,
+  PROSPECT_PORTRAIT_DECK_VERSION,
+  PROSPECT_PORTRAIT_HERO_FRAMING_SPEC,
+  PROSPECT_PORTRAIT_STYLE_SPEC,
+  fnv1a32,
+  portraitDeckManifestSchema,
+  type PortraitAgeLook,
+  type PortraitBuildVibe,
+  type PortraitDeckManifest,
+  type PortraitDeckSlot,
+  type PortraitRegionBucket,
+  type PortraitStyleTag,
+} from '@hoop-rush/data-contracts';
 
 export const MOCK_PORTRAIT_DECK_ID = 'mock-portrait-deck-v2';
 
@@ -10,7 +28,8 @@ export const MOCK_STANDARD_PORTRAIT_COUNTS: Readonly<Record<PortraitRegionBucket
   mediterranean: 31,
   'east-asian': 8,
   'pacific-islander': 6,
-};const REGION_SLUGS: Readonly<Record<PortraitRegionBucket, string>> = {
+};
+const REGION_SLUGS: Readonly<Record<PortraitRegionBucket, string>> = {
   'north-american': 'na',
   african: 'af',
   european: 'eu',
@@ -20,11 +39,7 @@ export const MOCK_STANDARD_PORTRAIT_COUNTS: Readonly<Record<PortraitRegionBucket
   'pacific-islander': 'pi',
 };
 
-const BUILD_SLUGS: Readonly<Record<PortraitBuildVibe, string>> = {
-  guard: 'g',
-  wing: 'w',
-  big: 'b',
-};
+const BUILD_SLUGS: Readonly<Record<PortraitBuildVibe, string>> = { guard: 'g', wing: 'w', big: 'b' };
 
 function buildSplit(total: number): Record<PortraitBuildVibe, number> {
   const guard = Math.round(total * 0.39);
@@ -42,10 +57,7 @@ function ageSplit(total: number): Record<PortraitAgeLook, number> {
 }
 
 function interleaveAges(counts: Record<PortraitAgeLook, number>): PortraitAgeLook[] {
-  const queue: Array<[PortraitAgeLook, number]> = PORTRAIT_AGE_LOOKS.map((ageLook) => [
-    ageLook,
-    counts[ageLook],
-  ]);
+  const queue: Array<[PortraitAgeLook, number]> = PORTRAIT_AGE_LOOKS.map((ageLook) => [ageLook, counts[ageLook]]);
   const total = counts.rookie + counts.prime + counts.vet;
   const result: PortraitAgeLook[] = [];
   while (result.length < total) {

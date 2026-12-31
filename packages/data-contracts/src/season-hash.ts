@@ -1,12 +1,6 @@
 import { z } from 'zod';
 
-export type JsonData =
-  | null
-  | boolean
-  | number
-  | string
-  | readonly JsonData[]
-  | { readonly [key: string]: JsonData | undefined };
+export type JsonData = null | boolean | number | string | readonly JsonData[] | { readonly [key: string]: JsonData | undefined };
 
 export function canonicalJsonData(value: JsonData): string {
   const parts: string[] = [];
@@ -39,10 +33,7 @@ export function seedFromString(value: string): string {
 }
 const HASH_OFFSETS = [FNV_OFFSET_32, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35] as const;
 export type SeasonDigestState = readonly [number, number, number, number];
-export function seasonDigestState(
-  material: string,
-  offsets: SeasonDigestState = HASH_OFFSETS,
-): SeasonDigestState {
+export function seasonDigestState(material: string, offsets: SeasonDigestState = HASH_OFFSETS): SeasonDigestState {
   let h0 = offsets[0] | 0;
   let h1 = offsets[1] | 0;
   let h2 = offsets[2] | 0;
@@ -128,10 +119,7 @@ function encodeCanonical(value: unknown, parts: string[], jsonData: boolean): bo
     for (let i = 0; i < value.length; i += 1) {
       if (i > 0) parts.push(',');
       const entry: unknown = value[i];
-      if (
-        jsonData &&
-        (entry === undefined || typeof entry === 'function' || typeof entry === 'symbol')
-      ) {
+      if (jsonData && (entry === undefined || typeof entry === 'function' || typeof entry === 'symbol')) {
         parts.push('null');
       } else if (!encodeCanonical(entry, parts, jsonData)) {
         return false;

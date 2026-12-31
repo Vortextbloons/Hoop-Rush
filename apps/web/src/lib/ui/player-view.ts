@@ -19,10 +19,7 @@ export function splitPlayerName(displayName: string): PlayerNameParts {
     .filter((part) => part.length > 0);
   if (parts.length === 0) return { firstName: '', lastName: '' };
   if (parts.length === 1) return { firstName: '', lastName: parts[0] ?? '' };
-  return {
-    firstName: parts.slice(0, -1).join(' '),
-    lastName: parts[parts.length - 1] ?? '',
-  };
+  return { firstName: parts.slice(0, -1).join(' '), lastName: parts[parts.length - 1] ?? '' };
 }
 /* -------------------------------------------------------------------------- */
 /* Roster list                                                                */

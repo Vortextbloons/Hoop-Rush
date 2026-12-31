@@ -1,23 +1,11 @@
 <script lang="ts">
-  import type {
-    CapRushBoxScore,
-    CapRushBoxParticipant,
-    CapRushTeamBox,
-  } from '@hoop-rush/data-contracts';
+  import type { CapRushBoxScore, CapRushBoxParticipant, CapRushTeamBox } from '@hoop-rush/data-contracts';
   import LeagueBoxScore from '#lib/components/basketball/LeagueBoxScore.svelte';
   import type { LeagueBoxTeam } from '#lib/components/basketball/league-box.js';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import { formatShootingPercentage } from '#lib/format.js';
 
-  let {
-    box,
-    label,
-    userTeamId = null,
-  }: {
-    box: CapRushBoxScore;
-    label: string;
-    userTeamId?: string | null;
-  } = $props();
+  let { box, label, userTeamId = null }: { box: CapRushBoxScore; label: string; userTeamId?: string | null } = $props();
 
   const boxColumns: readonly PlayerStatColumn<CapRushBoxParticipant>[] = [
     { key: 'slot', label: 'Pos', align: 'center', value: (line) => line.slot },
@@ -29,26 +17,13 @@
     { key: 'blocks', label: 'BLK', value: (line) => line.blocks },
     { key: 'turnovers', label: 'TO', value: (line) => line.turnovers },
     { key: 'fouls', label: 'PF', value: (line) => line.fouls },
-    {
-      key: 'fieldGoals',
-      label: 'FG',
-      value: (line) => `${line.fieldGoalsMade}-${line.fieldGoalsAttempted}`,
-    },
-    {
-      key: 'threes',
-      label: '3P',
-      value: (line) => `${line.threesMade}-${line.threesAttempted}`,
-    },
-    {
-      key: 'freeThrows',
-      label: 'FT',
-      value: (line) => `${line.freeThrowsMade}-${line.freeThrowsAttempted}`,
-    },
+    { key: 'fieldGoals', label: 'FG', value: (line) => `${line.fieldGoalsMade}-${line.fieldGoalsAttempted}` },
+    { key: 'threes', label: '3P', value: (line) => `${line.threesMade}-${line.threesAttempted}` },
+    { key: 'freeThrows', label: 'FT', value: (line) => `${line.freeThrowsMade}-${line.freeThrowsAttempted}` },
     {
       key: 'adjustments',
       label: 'Adj',
-      value: (line) =>
-        line.adjustments !== 0 ? `${line.adjustments > 0 ? '+' : ''}${line.adjustments}` : '—',
+      value: (line) => (line.adjustments !== 0 ? `${line.adjustments > 0 ? '+' : ''}${line.adjustments}` : '—'),
     },
   ];
 

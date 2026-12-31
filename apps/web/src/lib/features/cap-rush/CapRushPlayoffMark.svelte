@@ -6,22 +6,10 @@
     row,
     status = 'active',
     size = 'sm',
-  }: {
-    row: CapRushPlayoffRow | null;
-    status?: CapRushPlayoffStatus;
-    size?: 'sm' | 'md';
-  } = $props();
+  }: { row: CapRushPlayoffRow | null; status?: CapRushPlayoffStatus; size?: 'sm' | 'md' } = $props();
 
   const direction = $derived(row?.direction ?? 'neutral');
-  const glyph = $derived(
-    status === 'no-sample' || row === null
-      ? '–'
-      : direction === 'up'
-        ? '▲'
-        : direction === 'down'
-          ? '▼'
-          : '=',
-  );
+  const glyph = $derived(status === 'no-sample' || row === null ? '–' : direction === 'up' ? '▲' : direction === 'down' ? '▼' : '=');
   const tone = $derived(
     status === 'no-sample' || row === null
       ? 'muted'
@@ -34,24 +22,15 @@
             : 'flat',
   );
   const label = $derived.by(() => {
-    if (status === 'no-sample' || row === null)
-      return 'No recorded playoff sample for this season, so no playoff adjustment.';
+    if (status === 'no-sample' || row === null) return 'No recorded playoff sample for this season, so no playoff adjustment.';
     const verb = direction === 'up' ? 'improves' : direction === 'down' ? 'declines' : 'is neutral';
     const sample = sampleLabel(row.row);
-    if (status === 'pending')
-      return `Playoff form ${verb} (${sample}). Applies in the playoffs only.`;
+    if (status === 'pending') return `Playoff form ${verb} (${sample}). Applies in the playoffs only.`;
     return `Playoff form ${verb} in this postseason (${sample}).`;
   });
 </script>
 
-<span
-  class="playoff-mark"
-  data-tone={tone}
-  data-size={size}
-  role="img"
-  aria-label={label}
-  title={label}
->
+<span class="playoff-mark" data-tone={tone} data-size={size} role="img" aria-label={label} title={label}>
   <span class="playoff-mark-glyph" aria-hidden="true">{glyph}</span>
   <span class="playoff-mark-text" aria-hidden="true">PO</span>
 </span>

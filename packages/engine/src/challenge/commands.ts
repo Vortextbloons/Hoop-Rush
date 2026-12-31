@@ -1,5 +1,29 @@
-import type { ChallengeRun, ClassicCompletedDraft, ClassicVariant, EraSimulationProfile, GameResult, GameSimulationInput, LeagueRecord, Lineup, OpponentBracket, RunAggregates, Seed, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
-import { RUN_SCHEMA_VERSION, SAVE_SCHEMA_VERSION, classicCompletedDraftSchema, eraIdSchema, franchiseIdSchema, leagueRecordDigest, leagueRecordSchema, seedSchema, type RunPlayerSelection } from '@hoop-rush/data-contracts';
+import type {
+  ChallengeRun,
+  ClassicCompletedDraft,
+  ClassicVariant,
+  EraSimulationProfile,
+  GameResult,
+  GameSimulationInput,
+  LeagueRecord,
+  Lineup,
+  OpponentBracket,
+  RunAggregates,
+  Seed,
+  SimulationPlayer,
+  SimulationTeam,
+} from '@hoop-rush/data-contracts';
+import {
+  RUN_SCHEMA_VERSION,
+  SAVE_SCHEMA_VERSION,
+  classicCompletedDraftSchema,
+  eraIdSchema,
+  franchiseIdSchema,
+  leagueRecordDigest,
+  leagueRecordSchema,
+  seedSchema,
+  type RunPlayerSelection,
+} from '@hoop-rush/data-contracts';
 import { validateLineup } from '../domain/lineup.ts';
 import { auditScheduleEntries } from '../bracket/schedule.ts';
 import type { EngineContext } from '../sim/kernel.ts';
@@ -55,11 +79,7 @@ export function validateBracketContent(bracket: OpponentBracket): string[] {
     teamIds.add(opponent.teamId);
     const lineupValidation = validateLineup(opponent.lineup);
     if (!lineupValidation.ok) {
-      failures.push(
-        `opponent ${opponent.opponentId} lineup is not legal: ${lineupValidation.issues
-          .map((i) => i.message)
-          .join('; ')}`,
-      );
+      failures.push(`opponent ${opponent.opponentId} lineup is not legal: ${lineupValidation.issues.map((i) => i.message).join('; ')}`);
     }
     const assignmentIds = opponent.lineup.assignments.map((a) => a.playerId);
     const playerIds = opponent.players.map((p) => p.playerId);
@@ -68,9 +88,7 @@ export function validateBracketContent(bracket: OpponentBracket): string[] {
     }
     for (const id of assignmentIds) {
       if (!playerIds.includes(id)) {
-        failures.push(
-          `opponent ${opponent.opponentId} lineup references ${id} missing from players`,
-        );
+        failures.push(`opponent ${opponent.opponentId} lineup references ${id} missing from players`);
       }
     }
     if (new Set(playerIds).size !== 5) {
@@ -160,9 +178,7 @@ function validateLeagueContent(input: ChallengeCreation): string[] {
     return failures;
   }
   if (league.gamesSimulated !== expectedGames) {
-    failures.push(
-      `league must simulate ${String(expectedGames)} games (got ${String(league.gamesSimulated)})`,
-    );
+    failures.push(`league must simulate ${String(expectedGames)} games (got ${String(league.gamesSimulated)})`);
   }
   for (const [index, opponent] of input.bracket.opponents.entries()) {
     const team = league.teams[index];
@@ -172,9 +188,7 @@ function validateLeagueContent(input: ChallengeCreation): string[] {
     }
     const quota = quotas[index] ?? 0;
     if (team.gamesPlayed !== quota) {
-      failures.push(
-        `league team ${team.teamId} must play ${String(quota)} opponent games (got ${String(team.gamesPlayed)})`,
-      );
+      failures.push(`league team ${team.teamId} must play ${String(quota)} opponent games (got ${String(team.gamesPlayed)})`);
     }
     if (team.wins + team.losses !== team.gamesPlayed) {
       failures.push(`league team ${team.teamId} wins and losses must sum to games played`);
@@ -182,9 +196,7 @@ function validateLeagueContent(input: ChallengeCreation): string[] {
   }
   const seenKeys = new Set<string>();
   for (const player of league.players) {
-    const index = input.bracket.opponents.findIndex(
-      (opponent) => opponent.teamId === player.teamId,
-    );
+    const index = input.bracket.opponents.findIndex((opponent) => opponent.teamId === player.teamId);
     if (index < 0) {
       failures.push(`league player ${player.playerId} references unknown team ${player.teamId}`);
       continue;
@@ -202,19 +214,12 @@ function validateLeagueContent(input: ChallengeCreation): string[] {
     seenKeys.add(key);
     const quota = quotas[index] ?? 0;
     if (player.games !== quota) {
-      failures.push(
-        `league player ${player.playerId} must play ${String(quota)} opponent games (got ${String(player.games)})`,
-      );
+      failures.push(`league player ${player.playerId} must play ${String(quota)} opponent games (got ${String(player.games)})`);
     }
   }
-  const expectedPlayers = input.bracket.opponents.reduce(
-    (sum, opponent) => sum + opponent.players.length,
-    0,
-  );
+  const expectedPlayers = input.bracket.opponents.reduce((sum, opponent) => sum + opponent.players.length, 0);
   if (seenKeys.size !== expectedPlayers) {
-    failures.push(
-      `league player totals must cover every bracket player (got ${String(seenKeys.size)} of ${String(expectedPlayers)})`,
-    );
+    failures.push(`league player totals must cover every bracket player (got ${String(seenKeys.size)} of ${String(expectedPlayers)})`);
   }
   if (leagueRecordDigest(league) !== league.digest) {
     failures.push('league digest does not match its contents');
@@ -231,9 +236,7 @@ function validateCreationInput(input: ChallengeCreation): string[] {
   }
   const lineupValidation = validateLineup(input.lineup);
   if (!lineupValidation.ok) {
-    failures.push(
-      `lineup is not legal: ${lineupValidation.issues.map((i) => i.message).join('; ')}`,
-    );
+    failures.push(`lineup is not legal: ${lineupValidation.issues.map((i) => i.message).join('; ')}`);
   }
   if (input.players.length !== 5) {
     failures.push('challenge requires exactly five player snapshots');
@@ -286,28 +289,17 @@ function validateCreationInput(input: ChallengeCreation): string[] {
         const pick = picks.find((p) => p.slotIndex === slotIndex);
         if (!pick) continue;
         if (input.lineup.assignments[slotIndex]?.playerId !== pick.playerId) {
-          failures.push(
-            `classic draft pick for slot ${String(slotIndex)} does not match the lineup`,
-          );
+          failures.push(`classic draft pick for slot ${String(slotIndex)} does not match the lineup`);
         }
         if (input.selections[slotIndex]?.playerId !== pick.playerId) {
-          failures.push(
-            `classic draft pick for slot ${String(slotIndex)} does not match the selections`,
-          );
+          failures.push(`classic draft pick for slot ${String(slotIndex)} does not match the selections`);
         }
         if (input.players[slotIndex]?.playerId !== pick.playerId) {
-          failures.push(
-            `classic draft pick for slot ${String(slotIndex)} does not match the player snapshot`,
-          );
+          failures.push(`classic draft pick for slot ${String(slotIndex)} does not match the player snapshot`);
         }
         const selection = input.selections[slotIndex];
-        if (
-          selection &&
-          (selection.franchiseId !== pick.franchiseId || selection.eraId !== pick.eraId)
-        ) {
-          failures.push(
-            `classic draft pick for slot ${String(slotIndex)} does not match selection provenance`,
-          );
+        if (selection && (selection.franchiseId !== pick.franchiseId || selection.eraId !== pick.eraId)) {
+          failures.push(`classic draft pick for slot ${String(slotIndex)} does not match selection provenance`);
         }
       }
     }
@@ -360,48 +352,27 @@ export function createChallenge(input: ChallengeCreation): ChallengeRun {
   };
   return run;
 }
-export function opponentForGame(
-  run: ChallengeRun,
-  gameNumber: number,
-): ChallengeRun['bracket']['opponents'][number] {
+export function opponentForGame(run: ChallengeRun, gameNumber: number): ChallengeRun['bracket']['opponents'][number] {
   if (!Number.isInteger(gameNumber) || gameNumber < 1 || gameNumber > 82) {
     throw new Error(`gameNumber must be an integer in 1..82 (got ${String(gameNumber)})`);
   }
   const entry = run.bracket.schedule[gameNumber - 1];
   const opponent = run.bracket.opponents.find((o) => o.opponentId === entry?.opponentId);
   if (!opponent) {
-    throw new Error(
-      `game ${String(gameNumber)} references unknown opponent ${String(entry?.opponentId)}`,
-    );
+    throw new Error(`game ${String(gameNumber)} references unknown opponent ${String(entry?.opponentId)}`);
   }
   return opponent;
 }
-export function createGameInput(
-  run: ChallengeRun,
-  profile: EraSimulationProfile,
-  gameNumber: number,
-): GameSimulationInput {
+export function createGameInput(run: ChallengeRun, profile: EraSimulationProfile, gameNumber: number): GameSimulationInput {
   if (profile.dataVersion !== run.versions.dataVersion) {
-    throw new Error(
-      `era profile data version ${profile.dataVersion} does not match run data version ${run.versions.dataVersion}`,
-    );
+    throw new Error(`era profile data version ${profile.dataVersion} does not match run data version ${run.versions.dataVersion}`);
   }
   if (profile.profileVersion !== run.eraProfileVersion) {
-    throw new Error(
-      `era profile version ${profile.profileVersion} does not match run era profile version ${run.eraProfileVersion}`,
-    );
+    throw new Error(`era profile version ${profile.profileVersion} does not match run era profile version ${run.eraProfileVersion}`);
   }
   const opponent = opponentForGame(run, gameNumber);
-  const home: SimulationTeam = {
-    teamId: 'user',
-    displayName: run.homeDisplayName,
-    players: run.players,
-  };
-  const away: SimulationTeam = {
-    teamId: opponent.teamId,
-    displayName: opponent.displayName,
-    players: opponent.players,
-  };
+  const home: SimulationTeam = { teamId: 'user', displayName: run.homeDisplayName, players: run.players };
+  const away: SimulationTeam = { teamId: opponent.teamId, displayName: opponent.displayName, players: opponent.players };
   return {
     schemaVersion: 2,
     seed: deriveGameSeed(run.runSeed, gameNumber),
@@ -412,10 +383,7 @@ export function createGameInput(
     away,
   };
 }
-export function createNextGameInput(
-  run: ChallengeRun,
-  profile: EraSimulationProfile,
-): GameSimulationInput | null {
+export function createNextGameInput(run: ChallengeRun, profile: EraSimulationProfile): GameSimulationInput | null {
   if (run.status !== 'active') return null;
   const nextGame = run.games.length + 1;
   if (nextGame > 82) return null;
@@ -439,19 +407,10 @@ export function acceptGameResult(run: ChallengeRun, result: GameResult): Challen
   }
   const opponent = opponentForGame(run, result.gameNumber);
   if (result.away.teamId !== opponent.teamId || result.away.displayName !== opponent.displayName) {
-    failures.push(
-      `game ${String(result.gameNumber)} opponent ${result.away.displayName} does not match scheduled ${opponent.displayName}`,
-    );
+    failures.push(`game ${String(result.gameNumber)} opponent ${result.away.displayName} does not match scheduled ${opponent.displayName}`);
   }
-  const identityMismatch = (
-    side: 'home' | 'away',
-    actual: readonly string[],
-    scheduled: readonly string[],
-  ): string | null => {
-    if (
-      actual.length !== scheduled.length ||
-      actual.some((playerId, index) => playerId !== scheduled[index])
-    ) {
+  const identityMismatch = (side: 'home' | 'away', actual: readonly string[], scheduled: readonly string[]): string | null => {
+    if (actual.length !== scheduled.length || actual.some((playerId, index) => playerId !== scheduled[index])) {
       return `game ${String(result.gameNumber)} ${side} player identities ${actual.join(',')} do not match scheduled ${scheduled.join(',')}`;
     }
     return null;
@@ -469,35 +428,25 @@ export function acceptGameResult(run: ChallengeRun, result: GameResult): Challen
   );
   if (awayIdentity !== null) failures.push(awayIdentity);
   if (result.engineVersion !== run.versions.engineVersion) {
-    failures.push(
-      `engine version mismatch: run ${run.versions.engineVersion}, result ${result.engineVersion}`,
-    );
+    failures.push(`engine version mismatch: run ${run.versions.engineVersion}, result ${result.engineVersion}`);
   }
   if (result.dataVersion !== run.versions.dataVersion) {
-    failures.push(
-      `data version mismatch: run ${run.versions.dataVersion}, result ${result.dataVersion}`,
-    );
+    failures.push(`data version mismatch: run ${run.versions.dataVersion}, result ${result.dataVersion}`);
   }
   if (result.profileVersion !== run.eraProfileVersion) {
-    failures.push(
-      `era profile version mismatch: run ${run.eraProfileVersion}, result ${result.profileVersion}`,
-    );
+    failures.push(`era profile version mismatch: run ${run.eraProfileVersion}, result ${result.profileVersion}`);
   }
   const invariantFailures = checkGameResult(result);
   if (invariantFailures.length > 0) {
     failures.push(`result fails exact invariants: ${invariantFailures.join('; ')}`);
   }
   if (failures.length > 0) {
-    throw new Error(
-      `acceptGameResult rejected game ${String(result.gameNumber)}: ${failures.join('; ')}`,
-    );
+    throw new Error(`acceptGameResult rejected game ${String(result.gameNumber)}: ${failures.join('; ')}`);
   }
   const games = [...run.games, result];
   const aggregates = addGameToAggregates(run.aggregates, result);
   const lost = result.winner === 'away';
-  const firstLossGameNumber = lost
-    ? (run.firstLossGameNumber ?? result.gameNumber)
-    : run.firstLossGameNumber;
+  const firstLossGameNumber = lost ? (run.firstLossGameNumber ?? result.gameNumber) : run.firstLossGameNumber;
   const finished = games.length === 82;
   return {
     ...run,

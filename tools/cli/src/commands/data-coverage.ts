@@ -19,10 +19,7 @@ interface CoverageReportPayload {
   unavailable: number;
   byReason: Record<string, number>;
   byBand: Record<string, number>;
-  fieldAvailability: Array<{
-    field: string;
-    firstSeason: string | null;
-  }>;
+  fieldAvailability: Array<{ field: string; firstSeason: string | null }>;
   rows: CoverageRow[];
 }
 export async function dataCoverage(args: {
@@ -39,10 +36,7 @@ export async function dataCoverage(args: {
     return makeReport(
       'data coverage',
       { input: inputPath },
-      {
-        failures: [`manifest not found or unreadable: ${inputPath}`],
-        exitCode: EXIT_USAGE_OR_DATA_ERROR,
-      },
+      { failures: [`manifest not found or unreadable: ${inputPath}`], exitCode: EXIT_USAGE_OR_DATA_ERROR },
     );
   }
   let value: unknown;
@@ -52,10 +46,7 @@ export async function dataCoverage(args: {
     return makeReport(
       'data coverage',
       { input: inputPath },
-      {
-        failures: [`manifest is not valid JSON: ${inputPath}`],
-        exitCode: EXIT_USAGE_OR_DATA_ERROR,
-      },
+      { failures: [`manifest is not valid JSON: ${inputPath}`], exitCode: EXIT_USAGE_OR_DATA_ERROR },
     );
   }
   const parsed = hoopRushManifestSchema.safeParse(value);
@@ -63,10 +54,7 @@ export async function dataCoverage(args: {
     return makeReport(
       'data coverage',
       { input: inputPath },
-      {
-        failures: [`manifest fails the schema: ${parsed.error.issues[0]?.message ?? 'unknown'}`],
-        exitCode: EXIT_USAGE_OR_DATA_ERROR,
-      },
+      { failures: [`manifest fails the schema: ${parsed.error.issues[0]?.message ?? 'unknown'}`], exitCode: EXIT_USAGE_OR_DATA_ERROR },
     );
   }
   const manifest: HoopRushManifest = parsed.data;
@@ -109,10 +97,7 @@ export async function dataCoverage(args: {
     unavailable: rows.length - available.length,
     byReason,
     byBand,
-    fieldAvailability: Object.entries(FIELD_AVAILABILITY).map(([field, firstSeason]) => ({
-      field,
-      firstSeason,
-    })),
+    fieldAvailability: Object.entries(FIELD_AVAILABILITY).map(([field, firstSeason]) => ({ field, firstSeason })),
     rows,
   };
   const details = [
@@ -126,9 +111,5 @@ export async function dataCoverage(args: {
       `${row.franchiseId}/${row.eraId}: ${String(row.playerCount)} players · ${summary?.coverageBand ?? 'n/a'} · lowConfidence ${String(summary?.lowConfidenceShare)}`,
     );
   }
-  return makeReport(
-    'data coverage',
-    { input: inputPath, franchise: args.franchise ?? null, era: args.era ?? null },
-    { details, payload },
-  );
+  return makeReport('data coverage', { input: inputPath, franchise: args.franchise ?? null, era: args.era ?? null }, { details, payload });
 }

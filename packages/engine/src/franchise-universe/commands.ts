@@ -1,14 +1,55 @@
-import { universeCommandSchema, universeStateSchema, type UniverseCommand, type UniverseState, type TradeOffer } from '@hoop-rush/data-contracts';
+import {
+  universeCommandSchema,
+  universeStateSchema,
+  type UniverseCommand,
+  type UniverseState,
+  type TradeOffer,
+} from '@hoop-rush/data-contracts';
 import { expireUniverseIncomingOffers } from './trade-tools.ts';
 import { syncUniverseCoaching } from './state.ts';
 import { universeShopTradePlayer } from './trade-tools.ts';
 import { compareIds } from './util.ts';
 import { acceptedResult, rejectionResult, type UniverseCommandEnvironment, type UniverseCommandOutcome } from './command-results.ts';
-import { handleAdvancePlayoffs, handleAdvanceProgression, handleAdvanceRegular, handleAdvanceNextSeason, handleContinueRun } from './commands/season.ts';
-import { handleExecuteDraftTrade, handleInviteSummerLeague, handleMakeDraftPick, handleRevealLottery, handleRunDraft, handleScoutProspect, handleSignUdfa, handleSimulateDraftPicks } from './commands/draft.ts';
-import { handleAdvanceFreeAgencyDay, handleAdvanceOffseason, handleAdvanceOffseasonStep, handleDecideOption, handleMeetFreeAgent, handleOfferExtension, handleSetDelegation, handleSignAndTrade, handleStartOffseason, handleSubmitFreeAgentBid, handleWithdrawFreeAgentBid } from './commands/offseason.ts';
+import {
+  handleAdvancePlayoffs,
+  handleAdvanceProgression,
+  handleAdvanceRegular,
+  handleAdvanceNextSeason,
+  handleContinueRun,
+} from './commands/season.ts';
+import {
+  handleExecuteDraftTrade,
+  handleInviteSummerLeague,
+  handleMakeDraftPick,
+  handleRevealLottery,
+  handleRunDraft,
+  handleScoutProspect,
+  handleSignUdfa,
+  handleSimulateDraftPicks,
+} from './commands/draft.ts';
+import {
+  handleAdvanceFreeAgencyDay,
+  handleAdvanceOffseason,
+  handleAdvanceOffseasonStep,
+  handleDecideOption,
+  handleMeetFreeAgent,
+  handleOfferExtension,
+  handleSetDelegation,
+  handleSignAndTrade,
+  handleStartOffseason,
+  handleSubmitFreeAgentBid,
+  handleWithdrawFreeAgentBid,
+} from './commands/offseason.ts';
 import { handleEditIncomingOffer, handleExecuteTrade, handleRespondIncomingOffer } from './commands/trade.ts';
-import { handleConvertRosterSlot, handleSetCoaching, handleSetHealthSettings, handleSetRest, handleSetRotation, handleSignFreeAgent, handleWaivePlayer } from './commands/roster.ts';
+import {
+  handleConvertRosterSlot,
+  handleSetCoaching,
+  handleSetHealthSettings,
+  handleSetRest,
+  handleSetRotation,
+  handleSignFreeAgent,
+  handleWaivePlayer,
+} from './commands/roster.ts';
 import { handleSetAutomationSettings } from './commands/automation.ts';
 import type { CommandHandlerMap, CommandHandlerResult } from './commands/command-support.ts';
 import { applyUniverseStaffAutomation } from './automation.ts';
@@ -83,8 +124,7 @@ export function applyUniverseCommand(
       state,
       result: rejectionResult(state, command, {
         code: 'run-completed',
-        message:
-          'The Hot Seat clock has expired; start ungraded continued play with continue-hot-seat-run.',
+        message: 'The Hot Seat clock has expired; start ungraded continued play with continue-hot-seat-run.',
       }),
     };
   }
@@ -107,10 +147,7 @@ export function applyUniverseCommand(
   } catch (error) {
     outcome = {
       ok: false,
-      rejection: {
-        code: 'command-failed',
-        message: error instanceof Error ? error.message.slice(0, 320) : 'Command failed.',
-      },
+      rejection: { code: 'command-failed', message: error instanceof Error ? error.message.slice(0, 320) : 'Command failed.' },
     };
   }
   if (!outcome.ok) {
@@ -137,14 +174,8 @@ export function applyUniverseCommand(
   const validated = universeStateSchema.parse(next);
   const notes = [...outcome.notes, ...automation.notes];
   const staffHeadline = automation.notes[automation.notes.length - 1];
-  const summary =
-    staffHeadline === undefined
-      ? outcome.summary
-      : `${outcome.summary} ${staffHeadline}`.slice(0, 320);
-  return {
-    state: validated,
-    result: acceptedResult(state, validated, command, summary, notes, outcome.playback),
-  };
+  const summary = staffHeadline === undefined ? outcome.summary : `${outcome.summary} ${staffHeadline}`.slice(0, 320);
+  return { state: validated, result: acceptedResult(state, validated, command, summary, notes, outcome.playback) };
 }
 
 export function universeTradeOffersForPlayer(state: UniverseState, playerId: string): TradeOffer[] {
@@ -155,9 +186,7 @@ export function universeTradeOffersForUserBestPlayer(state: UniverseState): Trad
   const player = state.players
     .filter((entry) => entry.teamId === state.userTeamId)
     .sort(
-      (left, right) =>
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-        compareIds(left.playerId, right.playerId),
+      (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
     )[0];
   if (player === undefined) return [];
   return universeTradeOffersForPlayer(state, player.playerId);

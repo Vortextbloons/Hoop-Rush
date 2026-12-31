@@ -11,17 +11,8 @@
     RosterDetailsEntry,
     SeasonPlayoffProfiles,
   } from '@hoop-rush/data-contracts';
-  import {
-    franchiseAbbreviation,
-    playerVersionId,
-    resolveEraTeamIdentity,
-  } from '@hoop-rush/data-contracts';
-  import {
-    clearDataLoaderCaches,
-    getManifest,
-    getPlayersIndex,
-    getRosterDetails,
-  } from '#lib/data.js';
+  import { franchiseAbbreviation, playerVersionId, resolveEraTeamIdentity } from '@hoop-rush/data-contracts';
+  import { clearDataLoaderCaches, getManifest, getPlayersIndex, getRosterDetails } from '#lib/data.js';
   import { loadPlayoffProfiles } from '#lib/data-assets.js';
   import { errorMessageOf } from '#lib/errors.js';
   import { LITE_TOGGLE_EVENT, deferIdle, isLiteMode } from '#lib/device-capabilities.js';
@@ -50,19 +41,12 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
-  import {
-    buildPlayerProfile,
-    buildPlayerProfileReferences,
-    type PlayerProfileReferences,
-  } from '#lib/players/player-profile.js';
+  import { buildPlayerProfile, buildPlayerProfileReferences, type PlayerProfileReferences } from '#lib/players/player-profile.js';
   import { rosterProfileInput, rosterProfileSamples } from '#lib/players/roster-profile.js';
   import { teamLabelFor } from '#lib/branding.js';
   import { ZERO_RATINGS, ZERO_TENDENCIES } from '#lib/players/player-profile.js';
   type IndexRow = RosterRow;
-  const SORT_OPTIONS: {
-    id: RosterSortId;
-    label: string;
-  }[] = [
+  const SORT_OPTIONS: { id: RosterSortId; label: string }[] = [
     { id: 'none', label: 'None' },
     { id: 'name', label: 'Name' },
     { id: 'overall', label: 'Overall' },
@@ -76,10 +60,7 @@
     { id: 'position', label: 'Position' },
   ];
   const POSITION_OPTIONS = DETAILED_POSITIONS;
-  const POSITION_FILTER_OPTIONS = [
-    { value: 'all', label: 'All' },
-    ...POSITION_OPTIONS.map((pos) => ({ value: pos, label: pos })),
-  ];
+  const POSITION_FILTER_OPTIONS = [{ value: 'all', label: 'All' }, ...POSITION_OPTIONS.map((pos) => ({ value: pos, label: pos }))];
   const DEFAULT_PAGE_SIZE = 120;
   const LITE_PAGE_SIZE = 60;
   const SEARCH_DEBOUNCE_MS = 150;
@@ -121,12 +102,7 @@
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timeout);
   });
-  function rowKey(entry: {
-    playerId: string;
-    franchiseId: string;
-    eraId: string;
-    seasonKey: string;
-  }): string {
+  function rowKey(entry: { playerId: string; franchiseId: string; eraId: string; seasonKey: string }): string {
     return `${entry.playerId}/${entry.franchiseId}/${entry.eraId}/${entry.seasonKey}`;
   }
   function loadRosterData() {
@@ -231,16 +207,10 @@
     clearDataLoaderCaches();
     loadRosterData();
   }
-  const franchise = $derived(
-    manifest?.modernFranchiseSlots.find((e) => e.franchiseId === franchiseId) ?? null,
-  );
+  const franchise = $derived(manifest?.modernFranchiseSlots.find((e) => e.franchiseId === franchiseId) ?? null);
   const era = $derived(manifest?.eras.find((e) => e.eraId === eraId) ?? null);
   const eraLabel = $derived(new SvelteMap((manifest?.eras ?? []).map((e) => [e.eraId, e.label])));
-  const franchiseName = $derived(
-    new SvelteMap(
-      (manifest?.modernFranchiseSlots ?? []).map((e) => [e.franchiseId, e.displayName]),
-    ),
-  );
+  const franchiseName = $derived(new SvelteMap((manifest?.modernFranchiseSlots ?? []).map((e) => [e.franchiseId, e.displayName])));
   const detailsByKey = $derived.by(() => {
     const byKey = new Map<string, RosterDetailsEntry>();
     if (details) {
@@ -251,18 +221,10 @@
   const rosterRows = $derived.by((): IndexRow[] => {
     if (!index) return [];
     const byKey = detailsByKey;
-    return index.players.map((player) => ({
-      ...player,
-      detail: byKey.get(rowKey(player)) ?? null,
-    }));
+    return index.players.map((player) => ({ ...player, detail: byKey.get(rowKey(player)) ?? null }));
   });
   const filteredRows = $derived.by(() => {
-    return filterRoster(rosterRows, {
-      franchiseId: franchiseId || null,
-      eraId: eraId || null,
-      position: positionFilter,
-      query: search,
-    });
+    return filterRoster(rosterRows, { franchiseId: franchiseId || null, eraId: eraId || null, position: positionFilter, query: search });
   });
   const sortedRows = $derived.by(() => {
     if (sortNeedsDetails(sortId) && details === null) return [];
@@ -306,11 +268,7 @@
   function playoffPerformanceFor(row: IndexRow | null): PlayoffPerformance | null {
     if (!row) return null;
     if (row.detail?.playoffPerformance !== undefined) return row.detail.playoffPerformance;
-    return (
-      playoffByVersionId.get(
-        playerVersionId(row.playerId, row.franchiseId, row.eraId, row.seasonKey),
-      ) ?? null
-    );
+    return playoffByVersionId.get(playerVersionId(row.playerId, row.franchiseId, row.eraId, row.seasonKey)) ?? null;
   }
   const dialogPlayer = $derived(dialogKey === null ? null : (rowsByKey.get(dialogKey) ?? null));
 
@@ -324,17 +282,11 @@
     const row = dialogPlayer;
     if (row === null || profileReferences === null) return null;
     const input = rosterProfileInput(
-      {
-        ...row,
-        playoffPerformance: playoffPerformanceFor(row),
-      },
+      { ...row, playoffPerformance: playoffPerformanceFor(row) },
       teamLabelFor(manifest!, row.franchiseId, row.eraId),
     );
     if (input === null) return null;
-    return buildPlayerProfile(
-      input,
-      profileReferences.forSlot(input.slot ?? row.positionsPlayable[0] ?? '') ?? null,
-    );
+    return buildPlayerProfile(input, profileReferences.forSlot(input.slot ?? row.positionsPlayable[0] ?? '') ?? null);
   });
 
   let dialogTab = $state<ProfileTab>('details');
@@ -364,11 +316,7 @@
     };
   }
 
-  const compareSelection = $derived(
-    compareKeys
-      .map((key) => rowsByKey.get(key))
-      .filter((row): row is IndexRow => row !== undefined),
-  );
+  const compareSelection = $derived(compareKeys.map((key) => rowsByKey.get(key)).filter((row): row is IndexRow => row !== undefined));
   function openPlayer(player: IndexRow) {
     dialogKey = comparisonKey(player);
   }
@@ -396,11 +344,7 @@
     compareKeys = [];
   }
   onDestroy(clearCompare);
-  const eraIdentity = $derived(
-    manifest && franchise && era
-      ? resolveEraTeamIdentity(manifest, franchise.franchiseId, era.eraId)
-      : null,
-  );
+  const eraIdentity = $derived(manifest && franchise && era ? resolveEraTeamIdentity(manifest, franchise.franchiseId, era.eraId) : null);
   const poolHeading = $derived(
     franchise && era && eraIdentity
       ? `${eraIdentity.abbreviationLabel ?? franchiseAbbreviation(franchise.franchiseId)} · ${era.label}`
@@ -436,20 +380,10 @@
   <title>Roster | Hoop Rush</title>
 </svelte:head>
 
-<PageShell
-  as="section"
-  width="xl"
-  padding="md"
-  class="pb-[calc(var(--bottom-chrome-height,0px)+1rem)] md:pb-10"
->
+<PageShell as="section" width="xl" padding="md" class="pb-[calc(var(--bottom-chrome-height,0px)+1rem)] md:pb-10">
   <PageHeader eyebrow="Roster" title="Player database">
     {#snippet actions()}
-      <ActionLink
-        href={resolve('/classic?variant=sandbox')}
-        tone="secondary"
-        size="sm"
-        class="shrink-0"
-      >
+      <ActionLink href={resolve('/classic?variant=sandbox')} tone="secondary" size="sm" class="shrink-0">
         Draft a lineup <ArrowRight class="h-3.5 w-3.5" />
       </ActionLink>
     {/snippet}
@@ -457,12 +391,7 @@
 
   {#if manifestError}
     <div class="mt-5">
-      <EmptyState
-        kind="error"
-        title="Data unavailable"
-        message="Couldn't load data. Try again."
-        retry={retryRosterData}
-      />
+      <EmptyState kind="error" title="Data unavailable" message="Couldn't load data. Try again." retry={retryRosterData} />
     </div>
   {:else if !manifest}
     <div class="mt-5">
@@ -504,21 +433,14 @@
             options={POSITION_FILTER_OPTIONS}
             value={positionFilter ?? 'all'}
             onchange={(value) =>
-              (positionFilter =
-                value === 'all' || positionFilter === value
-                  ? null
-                  : (value as NonNullable<typeof positionFilter>))}
+              (positionFilter = value === 'all' || positionFilter === value ? null : (value as NonNullable<typeof positionFilter>))}
             optionsLabel="Filter by position"
             countLabel={`${filteredRows.length.toLocaleString()} players`}
           />
           <div class="ui-chip-strip" role="group" aria-label="Sort players">
             <span class="ui-label shrink-0 pr-1" data-tone="muted">Sort</span>
             {#each SORT_OPTIONS as opt (opt.id)}
-              <Button
-                variant="chip"
-                aria-pressed={sortId === opt.id}
-                onclick={() => chooseSort(opt.id)}
-              >
+              <Button variant="chip" aria-pressed={sortId === opt.id} onclick={() => chooseSort(opt.id)}>
                 {opt.label}
               </Button>
             {/each}
@@ -535,12 +457,8 @@
         </div>
 
         {#if detailsError}
-          <div
-            class="flex flex-col gap-2 border-y border-destructive/40 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <p class="text-xs text-destructive">
-              Detailed stats unavailable. Basic player info is still available.
-            </p>
+          <div class="flex flex-col gap-2 border-y border-destructive/40 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-xs text-destructive">Detailed stats unavailable. Basic player info is still available.</p>
             <Button
               tone="secondary"
               size="sm"
@@ -555,11 +473,7 @@
         {#if sortNeedsDetails(sortId) && details === null}
           <div class="p-2">
             {#if detailsLoading}
-              <EmptyState
-                kind="loading"
-                title="Loading player stats…"
-                message="This sort needs detailed stats."
-              />
+              <EmptyState kind="loading" title="Loading player stats…" message="This sort needs detailed stats." />
             {:else}
               <EmptyState
                 kind="error"

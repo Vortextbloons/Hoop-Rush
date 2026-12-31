@@ -1,10 +1,6 @@
 <script lang="ts">
   import { Activity } from '@lucide/svelte';
-  import {
-    splitPlayerName,
-    type RotationPreviewModel,
-    type RotationPreviewRow,
-  } from '#lib/ui/player-view.js';
+  import { splitPlayerName, type RotationPreviewModel, type RotationPreviewRow } from '#lib/ui/player-view.js';
   import Alert from '../ui/Alert.svelte';
   import Badge from '../ui/Badge.svelte';
   import Meter from '../ui/Meter.svelte';
@@ -32,38 +28,26 @@
   const maxMinutes = $derived(Math.max(36, ...allRows.map((row) => row.projectedMinutes)));
   const activeRows = $derived(allRows.filter((row) => row.projectedMinutes > 0));
   const activeCount = $derived(activeRows.length);
-  const activeBenchCount = $derived(
-    model.reserves.filter((row) => row.projectedMinutes > 0).length,
-  );
+  const activeBenchCount = $derived(model.reserves.filter((row) => row.projectedMinutes > 0).length);
   const dnpCount = $derived(allRows.length - activeCount);
-  const starterMinutes = $derived(
-    model.starters.reduce((sum, row) => sum + row.projectedMinutes, 0),
-  );
+  const starterMinutes = $derived(model.starters.reduce((sum, row) => sum + row.projectedMinutes, 0));
   const benchMinutes = $derived(model.reserves.reduce((sum, row) => sum + row.projectedMinutes, 0));
-  const benchSharePct = $derived(
-    model.totalMinutes > 0 ? Math.round((benchMinutes / model.totalMinutes) * 100) : 0,
-  );
-  const avgStarterMinutes = $derived(
-    model.starters.length > 0 ? starterMinutes / model.starters.length : 0,
-  );
+  const benchSharePct = $derived(model.totalMinutes > 0 ? Math.round((benchMinutes / model.totalMinutes) * 100) : 0);
+  const avgStarterMinutes = $derived(model.starters.length > 0 ? starterMinutes / model.starters.length : 0);
   const weightedOvr = $derived.by(() => {
     if (model.totalMinutes <= 0) return null;
     const sum = activeRows.reduce((acc, row) => acc + row.overall * row.projectedMinutes, 0);
     return sum / model.totalMinutes;
   });
   const avgFatigue = $derived.by(() => {
-    const activeWithFatigue = activeRows.filter(
-      (row) => row.fatigue !== null && row.fatigue !== undefined,
-    );
+    const activeWithFatigue = activeRows.filter((row) => row.fatigue !== null && row.fatigue !== undefined);
     if (activeWithFatigue.length === 0) return null;
     const sum = activeWithFatigue.reduce((acc, row) => acc + (row.fatigue ?? 0), 0);
     return Math.round(sum / activeWithFatigue.length);
   });
   const peakRow = $derived.by(() => {
     if (activeRows.length === 0) return null;
-    return activeRows.reduce((best, row) =>
-      row.projectedMinutes > best.projectedMinutes ? row : best,
-    );
+    return activeRows.reduce((best, row) => (row.projectedMinutes > best.projectedMinutes ? row : best));
   });
   function flagClass(kind: 'out' | 'warn' | 'gold'): string {
     return `preview-flag-${kind}`;
@@ -106,10 +90,7 @@
       <dd>{avgStarterMinutes.toFixed(1)}<small>m</small></dd>
     </div>
 
-    <div
-      class="preview-stat"
-      data-warn={peakRow !== null && peakRow.projectedMinutes >= 38 ? 'true' : undefined}
-    >
+    <div class="preview-stat" data-warn={peakRow !== null && peakRow.projectedMinutes >= 38 ? 'true' : undefined}>
       <dt>Peak load</dt>
       <dd>
         {#if peakRow !== null}
@@ -154,10 +135,8 @@
 
   {#snippet previewRow(row: RotationPreviewRow, starter: boolean)}
     {@const barPct = maxMinutes > 0 ? Math.min(100, (row.projectedMinutes / maxMinutes) * 100) : 0}
-    {@const sharePct =
-      model.totalMinutes > 0 ? Math.round((row.projectedMinutes / model.totalMinutes) * 100) : 0}
-    {@const showFatigue =
-      row.fatigue !== null && row.fatigue !== undefined && (row.fatigue >= 20 || !starter)}
+    {@const sharePct = model.totalMinutes > 0 ? Math.round((row.projectedMinutes / model.totalMinutes) * 100) : 0}
+    {@const showFatigue = row.fatigue !== null && row.fatigue !== undefined && (row.fatigue >= 20 || !starter)}
     <div
       class="preview-row"
       data-starter={starter ? 'true' : undefined}
@@ -166,12 +145,7 @@
     >
       <span class="preview-bar-bg" aria-hidden="true"></span>
       <span class="preview-avatar">
-        <PlayerPortrait
-          playerId={row.portraitId ?? row.id}
-          descriptor={row.portrait}
-          displayName={row.name}
-          variant="circle"
-        />
+        <PlayerPortrait playerId={row.portraitId ?? row.id} descriptor={row.portrait} displayName={row.name} variant="circle" />
       </span>
       <div class="preview-row-text">
         <div class="preview-row-name-line">
@@ -259,11 +233,7 @@
     border-top: 3px solid var(--ui-accent);
     border-radius: var(--ui-radius, 0.5rem);
     background:
-      radial-gradient(
-        85% 55% at 10% 0%,
-        color-mix(in oklab, var(--ui-accent) 18%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(85% 55% at 10% 0%, color-mix(in oklab, var(--ui-accent) 18%, transparent) 0%, transparent 68%),
       var(--ui-surface-1, #11141a);
     color: var(--ui-ink, #f3f1eb);
     box-shadow:

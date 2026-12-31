@@ -15,10 +15,7 @@
   import CapRushLineup from './CapRushLineup.svelte';
   import CapRushPostseasonView from './CapRushPostseasonView.svelte';
   import CapRushSeasonProgress from './CapRushSeasonProgress.svelte';
-  import type {
-    CapRushSeasonController,
-    CapRushSelectedBox,
-  } from './cap-rush-season-state.svelte.js';
+  import type { CapRushSeasonController, CapRushSelectedBox } from './cap-rush-season-state.svelte.js';
   import { capRushPlayoffStatusOf } from './cap-rush-playoff-presentation.ts';
   import type { CapRushArt } from './cap-rush-art.ts';
   import { variantLabel } from './cap-rush-presentation.ts';
@@ -32,12 +29,7 @@
     art = null,
     onReport,
     onNewRun,
-  }: {
-    controller: CapRushSeasonController;
-    art?: CapRushArt | null;
-    onReport: () => void;
-    onNewRun: () => void;
-  } = $props();
+  }: { controller: CapRushSeasonController; art?: CapRushArt | null; onReport: () => void; onNewRun: () => void } = $props();
 
   const view = $derived(controller.draft);
   const season = $derived(view?.season ?? null);
@@ -47,15 +39,9 @@
   const complete = $derived(season !== null && season.completedAt !== null);
   const locked = $derived(view?.draft.locked ?? null);
   const franchise = $derived(view?.franchise ?? null);
-  const identity = $derived(
-    franchise === null || art === null ? null : art.teamFor(franchise.franchiseId),
-  );
-  const opponentsById = $derived(
-    new Map((locked?.opponents ?? []).map((entry) => [entry.opponentId, entry.team])),
-  );
-  const recordText = $derived(
-    season === null ? '0–0' : recordLabel(season.aggregate.wins, season.aggregate.losses),
-  );
+  const identity = $derived(franchise === null || art === null ? null : art.teamFor(franchise.franchiseId));
+  const opponentsById = $derived(new Map((locked?.opponents ?? []).map((entry) => [entry.opponentId, entry.team])));
+  const recordText = $derived(season === null ? '0–0' : recordLabel(season.aggregate.wins, season.aggregate.losses));
 
   let selectedBox = $state<CapRushSelectedBox | null>(null);
   let selectedGameNumber = $state<number | null>(null);
@@ -80,9 +66,7 @@
         // re-loads). Season sim state is unaffected.
         if (!cancelled) {
           referencesError =
-            cause instanceof Error && cause.message.length > 0
-              ? cause.message
-              : 'Player profile details could not be loaded.';
+            cause instanceof Error && cause.message.length > 0 ? cause.message : 'Player profile details could not be loaded.';
         }
       });
     return () => {
@@ -116,19 +100,11 @@
           opponentTeamOf,
           opponentSeasonOf,
           selectedGameNumber,
-          justPlayedGameNumber:
-            controller.busy && season.games.at(-1) !== undefined
-              ? season.games.at(-1)?.gameNumber
-              : null,
+          justPlayedGameNumber: controller.busy && season.games.at(-1) !== undefined ? season.games.at(-1)?.gameNumber : null,
         }),
   );
   const calendarGames = $derived(
-    calendar === null
-      ? []
-      : calendar.games.map((game) => ({
-          ...game,
-          disabled: controller.busy ? true : game.disabled,
-        })),
+    calendar === null ? [] : calendar.games.map((game) => ({ ...game, disabled: controller.busy ? true : game.disabled })),
   );
   const inspectedGame = $derived.by(() => {
     if (calendar === null) return null;
@@ -159,14 +135,10 @@
     }
     parts.push(recordText);
     if (controller.progress !== null && controller.progress.total > 0) {
-      parts.push(
-        `${String(controller.progress.completed)} OF ${String(controller.progress.total)} IN BATCH`,
-      );
+      parts.push(`${String(controller.progress.completed)} OF ${String(controller.progress.total)} IN BATCH`);
     }
     if (latestResult !== null) {
-      parts.push(
-        `${latestResult.won ? 'W' : 'L'} ${latestResult.label} ${latestResult.scoreLabel ?? ''}`.trim(),
-      );
+      parts.push(`${latestResult.won ? 'W' : 'L'} ${latestResult.label} ${latestResult.scoreLabel ?? ''}`.trim());
     }
     return parts.join(' · ');
   });
@@ -196,22 +168,12 @@
   }
 </script>
 
-<PageShell
-  as="section"
-  width="xl"
-  padding="md"
-  aria-label={inPostseason ? 'Cap Rush postseason' : 'Cap Rush season'}
->
+<PageShell as="section" width="xl" padding="md" aria-label={inPostseason ? 'Cap Rush postseason' : 'Cap Rush season'}>
   {#if referencesError !== null}
     <Alert tone="warning" title="Player profile details unavailable" class="mb-4">
       {referencesError} Heights and profile details are limited; simulating the season is unaffected.
       {#snippet actions()}
-        <Button
-          size="sm"
-          tone="secondary"
-          class="mt-2 min-h-10 px-3 text-xs font-bold"
-          onclick={() => referencesRetry++}
-        >
+        <Button size="sm" tone="secondary" class="mt-2 min-h-10 px-3 text-xs font-bold" onclick={() => referencesRetry++}>
           Retry loading details
         </Button>
       {/snippet}
@@ -219,23 +181,15 @@
   {/if}
   {#if controller.loading}
     <div class="flex flex-col gap-2">
-      <div
-        class="h-3 w-40 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none"
-      ></div>
-      <div
-        class="h-3 w-64 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none"
-      ></div>
+      <div class="h-3 w-40 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none"></div>
+      <div class="h-3 w-64 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none"></div>
     </div>
   {:else if controller.playback !== null}
     <CapRushSimcast {controller} {art} />
   {:else if view === null}
     <EmptyState
       kind={controller.error === null ? 'empty' : 'error'}
-      title={controller.unsupported
-        ? 'This run needs an update'
-        : controller.error === null
-          ? 'No active Cap Rush run'
-          : 'Run unavailable'}
+      title={controller.unsupported ? 'This run needs an update' : controller.error === null ? 'No active Cap Rush run' : 'Run unavailable'}
       message={controller.error ?? 'Start a draft to begin an 82-game season.'}
     >
       {#snippet actions()}
@@ -245,11 +199,7 @@
       {/snippet}
     </EmptyState>
   {:else if season === null}
-    <EmptyState
-      kind="empty"
-      title="This run is still drafting"
-      message="Lock your five to open the season."
-    >
+    <EmptyState kind="empty" title="This run is still drafting" message="Lock your five to open the season.">
       {#snippet actions()}
         <Button tone="secondary" onclick={onNewRun}>Back to the draft</Button>
       {/snippet}
@@ -264,10 +214,7 @@
         metrics={[
           { label: 'Record', value: recordText },
           { label: 'Payroll', value: formatMillions(view.payrollDollars) },
-          {
-            label: 'Points',
-            value: `${String(season.aggregate.pointsFor)} PF · ${String(season.aggregate.pointsAgainst)} PA`,
-          },
+          { label: 'Points', value: `${String(season.aggregate.pointsFor)} PF · ${String(season.aggregate.pointsAgainst)} PA` },
         ]}
         {statusLabel}
         recordLabel={recordText}
@@ -306,12 +253,7 @@
               <Play size={14} aria-hidden="true" />
               Sim next game
             </Button>
-            <Button
-              tone="secondary"
-              size="sm"
-              disabled={controller.busy}
-              onclick={() => void controller.playSeason()}
-            >
+            <Button tone="secondary" size="sm" disabled={controller.busy} onclick={() => void controller.playSeason()}>
               <FastForward size={14} aria-hidden="true" />
               Sim remaining
             </Button>
@@ -323,9 +265,7 @@
           {/if}
         {/snippet}
 
-        <div
-          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line-soft pt-3"
-        >
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line-soft pt-3">
           {#if inspectedGame !== null}
             <div class="flex min-w-0 items-center gap-2.5">
               {#if identity && art}
@@ -339,9 +279,7 @@
               {/if}
               <div class="grid min-w-0 leading-tight">
                 <span class="ui-label" data-tone="muted">
-                  {inspectedGame.dateLabel} · {inspectedGame.slotLabel} · {inspectedGame.isHome
-                    ? 'Home'
-                    : 'Away'}
+                  {inspectedGame.dateLabel} · {inspectedGame.slotLabel} · {inspectedGame.isHome ? 'Home' : 'Away'}
                 </span>
                 <strong class="font-display truncate text-lg font-extrabold uppercase">
                   {inspectedGame.isHome ? 'vs' : '@'}
@@ -349,11 +287,7 @@
                 </strong>
               </div>
               {#if inspectedGame.opponentTeam}
-                <TeamLogo
-                  team={inspectedGame.opponentTeam}
-                  seasonKey={inspectedGame.seasonKey ?? undefined}
-                  size="sm"
-                />
+                <TeamLogo team={inspectedGame.opponentTeam} seasonKey={inspectedGame.seasonKey ?? undefined} size="sm" />
               {/if}
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -410,19 +344,14 @@
           {controller.error}
           {#if controller.unsupported}
             <p class="mt-2 text-[11px] text-muted-foreground">
-              This run was created with different engine, bracket or data versions and cannot be
-              resumed.
+              This run was created with different engine, bracket or data versions and cannot be resumed.
             </p>
           {/if}
         </Alert>
       {/if}
     </div>
   {:else}
-    <EmptyState
-      kind="empty"
-      title="Season unavailable"
-      message="This run has no locked schedule yet."
-    >
+    <EmptyState kind="empty" title="Season unavailable" message="This run has no locked schedule yet.">
       {#snippet actions()}
         <Button tone="secondary" onclick={onNewRun}>Back to the draft</Button>
       {/snippet}
@@ -449,10 +378,6 @@
     </p>
   {/snippet}
   {#if selectedBox !== null}
-    <CapRushBoxScore
-      box={selectedBox.box}
-      label={selectedBox.label}
-      userTeamId={locked?.human.teamId ?? null}
-    />
+    <CapRushBoxScore box={selectedBox.box} label={selectedBox.label} userTeamId={locked?.human.teamId ?? null} />
   {/if}
 </DialogShell>

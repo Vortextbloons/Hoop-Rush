@@ -24,12 +24,7 @@ export interface WireAiOverrides {
 
 export type WireFetchFn = (
   url: string,
-  init: {
-    method: string;
-    headers: Record<string, string>;
-    body: string;
-    signal: AbortSignal;
-  },
+  init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal },
 ) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
 
 export function chatCompletionsUrl(baseUrl: string): string {
@@ -41,9 +36,7 @@ function parseTimeout(env: Record<string, string | undefined>): number {
   if (raw === undefined || raw.trim() === '') return DEFAULT_WIRE_TIMEOUT_MS;
   const parsed = Number(raw);
   if (!Number.isInteger(parsed) || parsed < 1) {
-    throw new WireConfigError(
-      `HOOP_RUSH_WIRE_TIMEOUT_MS must be a positive integer (got "${raw}")`,
-    );
+    throw new WireConfigError(`HOOP_RUSH_WIRE_TIMEOUT_MS must be a positive integer (got "${raw}")`);
   }
   return Math.min(parsed, 120_000);
 }
@@ -57,37 +50,18 @@ export function resolveWireAiConfig(
     apiKey = env[overrides.apiKeyEnv];
     if (apiKey === undefined || apiKey.trim() === '') return null;
   } else {
-    apiKey =
-      env['HOOP_RUSH_WIRE_API_KEY'] ??
-      env['OPENAI_API_KEY'] ??
-      env['NVIDIA_API_KEY'] ??
-      env['OPENCODE_API_KEY'];
+    apiKey = env['HOOP_RUSH_WIRE_API_KEY'] ?? env['OPENAI_API_KEY'] ?? env['NVIDIA_API_KEY'] ?? env['OPENCODE_API_KEY'];
     if (apiKey === undefined || apiKey.trim() === '') return null;
   }
-  const baseUrl = (
-    overrides.baseUrl ??
-    env['HOOP_RUSH_WIRE_BASE_URL'] ??
-    env['OPENAI_BASE_URL'] ??
-    DEFAULT_WIRE_BASE_URL
-  ).trim();
+  const baseUrl = (overrides.baseUrl ?? env['HOOP_RUSH_WIRE_BASE_URL'] ?? env['OPENAI_BASE_URL'] ?? DEFAULT_WIRE_BASE_URL).trim();
   try {
     new URL(baseUrl);
   } catch {
     throw new WireConfigError(`invalid AI base URL: "${baseUrl}"`);
   }
-  const model = (
-    overrides.model ??
-    env['HOOP_RUSH_WIRE_MODEL'] ??
-    env['OPENAI_MODEL'] ??
-    DEFAULT_WIRE_MODEL
-  ).trim();
+  const model = (overrides.model ?? env['HOOP_RUSH_WIRE_MODEL'] ?? env['OPENAI_MODEL'] ?? DEFAULT_WIRE_MODEL).trim();
   if (model === '') throw new WireConfigError('AI model must not be empty');
-  return {
-    apiKey,
-    baseUrl: baseUrl.replace(/\/+$/, ''),
-    model,
-    timeoutMs: parseTimeout(env),
-  };
+  return { apiKey, baseUrl: baseUrl.replace(/\/+$/, ''), model, timeoutMs: parseTimeout(env) };
 }
 
 const defaultFetch: WireFetchFn = (url, init) => fetch(url, init);
@@ -131,23 +105,17 @@ export async function generateWireFeedWithAi(input: {
     if (controller.signal.aborted) {
       throw new WireAiError(`model request timed out after ${String(config.timeoutMs)} ms`);
     }
-    throw new WireAiError(
-      `model request failed: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    throw new WireAiError(`model request failed: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     clearTimeout(timer);
   }
   const text = await response.text();
   if (!response.ok) {
-    throw new WireAiError(
-      `model request failed (${String(response.status)}): ${text.slice(0, 200)}`,
-    );
+    throw new WireAiError(`model request failed (${String(response.status)}): ${text.slice(0, 200)}`);
   }
   let content: unknown;
   try {
-    const parsed = JSON.parse(text) as {
-      choices?: Array<{ message?: { content?: unknown } }>;
-    };
+    const parsed = JSON.parse(text) as { choices?: Array<{ message?: { content?: unknown } }> };
     content = parsed.choices?.[0]?.message?.content;
   } catch {
     throw new WireAiError('model response is not valid JSON');

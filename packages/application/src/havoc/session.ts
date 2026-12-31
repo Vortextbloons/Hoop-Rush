@@ -1,7 +1,77 @@
-import { HAVOC_GAME_COUNT, HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, HAVOC_SEED_DERIVATION_VERSION, HAVOC_WORKER_WIRE_SCHEMA_VERSION, HavocLoadError, canonicalJson, havocAbandonRunCommandSchema, havocAcceptGameCommandSchema, havocAcceptNormalGameCommandSchema, havocCommandResultSchema, havocCompleteComparisonCommandSchema, havocCreateDraftCommandSchema, havocLockLineupCommandSchema, havocLockedInputDigest, havocPickCardCommandSchema, havocRerollOfferCommandSchema, havocWorkerSimulateRequestSchema, havocWorkerTapeRequestSchema, seasonDigestHex, seasonDraftCatalogIdentityHash, type EraSimulationProfile, type HavocCatalogSource, type HavocCatalog, type HavocCommand, type HavocCommandResult, type HavocComparison, type HavocGameResult, type HavocGameSummary, type HavocLockedInputs, type HavocReport, type HavocRunState, type HavocVariant, type HavocVersionSet, type HavocWorkerCompleteMessage, type HavocWorkerGameBatchMessage, type HavocWorkerGameResult, type OpponentBracket } from '@hoop-rush/data-contracts';
-import { AdaptHavocCatalog, ApplyHavocCommand, CreateHavocRunState, ENGINE_VERSION, HavocStateDigest, compareHavocSeasons, createHavocCommandEnvironment, deriveHavocReport, havocGameResultDigest, havocGameSummaryOf, type HavocStoredGame } from '@hoop-rush/engine';
-import { HavocServiceError, havocLineupSlotsFromPicks, type HavocActiveSnapshot, type HavocBatchResult, type HavocHistoryView, type HavocLineupSlotView, type HavocRunView, type HavocService, type HavocServiceEvent, type HavocWatchSession } from './contract.ts';
-import type { HavocAssetPort, HavocBatchHandlers, HavocGameBatchCommit, HavocIdPort, HavocRunRepositoryPort, HavocRunnerPort } from './ports.ts';
+import {
+  HAVOC_GAME_COUNT,
+  HAVOC_MUTATION_CATALOG_VERSION,
+  HAVOC_RULES_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  HAVOC_SEED_DERIVATION_VERSION,
+  HAVOC_WORKER_WIRE_SCHEMA_VERSION,
+  HavocLoadError,
+  canonicalJson,
+  havocAbandonRunCommandSchema,
+  havocAcceptGameCommandSchema,
+  havocAcceptNormalGameCommandSchema,
+  havocCommandResultSchema,
+  havocCompleteComparisonCommandSchema,
+  havocCreateDraftCommandSchema,
+  havocLockLineupCommandSchema,
+  havocLockedInputDigest,
+  havocPickCardCommandSchema,
+  havocRerollOfferCommandSchema,
+  havocWorkerSimulateRequestSchema,
+  havocWorkerTapeRequestSchema,
+  seasonDigestHex,
+  seasonDraftCatalogIdentityHash,
+  type EraSimulationProfile,
+  type HavocCatalogSource,
+  type HavocCatalog,
+  type HavocCommand,
+  type HavocCommandResult,
+  type HavocComparison,
+  type HavocGameResult,
+  type HavocGameSummary,
+  type HavocLockedInputs,
+  type HavocReport,
+  type HavocRunState,
+  type HavocVariant,
+  type HavocVersionSet,
+  type HavocWorkerCompleteMessage,
+  type HavocWorkerGameBatchMessage,
+  type HavocWorkerGameResult,
+  type OpponentBracket,
+} from '@hoop-rush/data-contracts';
+import {
+  AdaptHavocCatalog,
+  ApplyHavocCommand,
+  CreateHavocRunState,
+  ENGINE_VERSION,
+  HavocStateDigest,
+  compareHavocSeasons,
+  createHavocCommandEnvironment,
+  deriveHavocReport,
+  havocGameResultDigest,
+  havocGameSummaryOf,
+  type HavocStoredGame,
+} from '@hoop-rush/engine';
+import {
+  HavocServiceError,
+  havocLineupSlotsFromPicks,
+  type HavocActiveSnapshot,
+  type HavocBatchResult,
+  type HavocHistoryView,
+  type HavocLineupSlotView,
+  type HavocRunView,
+  type HavocService,
+  type HavocServiceEvent,
+  type HavocWatchSession,
+} from './contract.ts';
+import type {
+  HavocAssetPort,
+  HavocBatchHandlers,
+  HavocGameBatchCommit,
+  HavocIdPort,
+  HavocRunRepositoryPort,
+  HavocRunnerPort,
+} from './ports.ts';
 import { prepareCommandCommit } from '@hoop-rush/data-contracts';
 import { errorMessage, LazyAsyncValue, SessionEvents } from '../runtime/index.ts';
 
@@ -29,12 +99,7 @@ export class HavocSession implements HavocService {
   private run: HavocRunState | null = null;
   private lastRunId: string | null = null;
   private lastAcceptedResult: HavocCommandResult | null = null;
-  private lastWatched: {
-    runId: string;
-    gameNumber: number;
-    variant: HavocVariant;
-    result: HavocGameResult;
-  } | null = null;
+  private lastWatched: { runId: string; gameNumber: number; variant: HavocVariant; result: HavocGameResult } | null = null;
   private readonly assetsCache = new LazyAsyncValue<HavocAssets>(() => this.buildAssets());
 
   constructor(options: HavocSessionOptions) {
@@ -80,10 +145,7 @@ export class HavocSession implements HavocService {
     }
     const history = await this.repository.listHistory();
     const candidate = history.find(
-      (entry) =>
-        entry.completionState !== 'abandoned' &&
-        entry.completionState !== 'complete' &&
-        entry.comparisonStatus !== 'complete',
+      (entry) => entry.completionState !== 'abandoned' && entry.completionState !== 'complete' && entry.comparisonStatus !== 'complete',
     );
     if (candidate === undefined) return null;
     const completed = await this.repository.readCompletedRun(candidate.runId);
@@ -97,20 +159,14 @@ export class HavocSession implements HavocService {
     });
   }
 
-  async readCompletedRun(runId: string): Promise<{
-    run: HavocRunView;
-    report: HavocReport | null;
-    comparison: HavocComparison | null;
-  } | null> {
+  async readCompletedRun(
+    runId: string,
+  ): Promise<{ run: HavocRunView; report: HavocReport | null; comparison: HavocComparison | null } | null> {
     return this.guard(async () => {
       const completed = await this.repository.readCompletedRun(runId);
       if (completed === null) return null;
       const comparison = await this.repository.readComparison(runId);
-      return {
-        run: this.buildRunView(completed.state),
-        report: completed.report,
-        comparison,
-      };
+      return { run: this.buildRunView(completed.state), report: completed.report, comparison };
     });
   }
 
@@ -143,12 +199,7 @@ export class HavocSession implements HavocService {
         stateDigest: HavocStateDigest(state),
         rejection: null,
       });
-      const applied = await this.repository.applyOutcome(
-        prepareCommandCommit({
-          outcome: { state, result },
-          command,
-        }),
-      );
+      const applied = await this.repository.applyOutcome(prepareCommandCommit({ outcome: { state, result }, command }));
       if (applied.status === 'accepted') {
         this.run = state;
         this.lastRunId = state.runId;
@@ -206,10 +257,7 @@ export class HavocSession implements HavocService {
     });
   }
 
-  async simulateRange(input: {
-    variant: HavocVariant;
-    count: number | 'remaining';
-  }): Promise<HavocBatchResult> {
+  async simulateRange(input: { variant: HavocVariant; count: number | 'remaining' }): Promise<HavocBatchResult> {
     return this.guard(async () => {
       const state = this.requireRun();
       if (state.locked === null) {
@@ -218,18 +266,14 @@ export class HavocSession implements HavocService {
       const assets = await this.assetsCache.get();
       this.assertSupportedVersion(state, assets);
       if (input.variant === 'normal' && state.havocCursor < HAVOC_GAME_COUNT) {
-        throw new HavocServiceError(
-          'invalid-phase',
-          'the normal season starts only after havoc game 82',
-        );
+        throw new HavocServiceError('invalid-phase', 'the normal season starts only after havoc game 82');
       }
       const cursor = input.variant === 'havoc' ? state.havocCursor : state.normalCursor;
       const remaining = HAVOC_GAME_COUNT - cursor;
       if (remaining <= 0) {
         return { accepted: 0, cancelled: false, nextCursor: cursor };
       }
-      const requested =
-        input.count === 'remaining' ? remaining : Math.max(1, Math.min(input.count, remaining));
+      const requested = input.count === 'remaining' ? remaining : Math.max(1, Math.min(input.count, remaining));
       const requestId = this.ids.newRequestId('havoc-sim');
       const request = havocWorkerSimulateRequestSchema.parse({
         schemaVersion: HAVOC_WORKER_WIRE_SCHEMA_VERSION,
@@ -279,11 +323,7 @@ export class HavocSession implements HavocService {
           await acceptBatch(message.games);
         },
         onError: (message) => {
-          this.emit({
-            type: 'error',
-            code: message.code === 'cancelled' ? 'cancelled' : 'simulation',
-            message: message.message,
-          });
+          this.emit({ type: 'error', code: message.code === 'cancelled' ? 'cancelled' : 'simulation', message: message.message });
         },
       };
       let complete: HavocWorkerCompleteMessage;
@@ -291,18 +331,11 @@ export class HavocSession implements HavocService {
         complete = await this.runner.startBatch(request, handlers);
       } catch (error) {
         if (error instanceof HavocServiceError) throw error;
-        throw new HavocServiceError(
-          'simulation',
-          errorMessage(error, 'unknown havoc service failure'),
-        );
+        throw new HavocServiceError('simulation', errorMessage(error, 'unknown havoc service failure'));
       }
       const nextState = this.requireRun();
       const nextCursor = input.variant === 'havoc' ? nextState.havocCursor : nextState.normalCursor;
-      if (
-        accepted !== complete.gamesDelivered ||
-        nextCursor !== complete.lastCursor ||
-        (!complete.cancelled && accepted !== requested)
-      ) {
+      if (accepted !== complete.gamesDelivered || nextCursor !== complete.lastCursor || (!complete.cancelled && accepted !== requested)) {
         throw new HavocServiceError('simulation', 'the worker completed with missing games');
       }
       return { accepted, cancelled: complete.cancelled, nextCursor };
@@ -314,10 +347,7 @@ export class HavocSession implements HavocService {
     return Promise.resolve();
   }
 
-  async watchGame(input: {
-    gameNumber: number;
-    variant: HavocVariant;
-  }): Promise<HavocWatchSession> {
+  async watchGame(input: { gameNumber: number; variant: HavocVariant }): Promise<HavocWatchSession> {
     return this.guard(async () => {
       const state = this.requireRun();
       if (state.locked === null) {
@@ -341,12 +371,7 @@ export class HavocSession implements HavocService {
         locked: state.locked,
       });
       const message = await this.runner.runTape(request);
-      this.lastWatched = {
-        runId: state.runId,
-        gameNumber: message.gameNumber,
-        variant: message.variant,
-        result: message.result,
-      };
+      this.lastWatched = { runId: state.runId, gameNumber: message.gameNumber, variant: message.variant, result: message.result };
       return {
         gameNumber: message.gameNumber,
         variant: message.variant,
@@ -358,19 +383,12 @@ export class HavocSession implements HavocService {
     });
   }
 
-  async acceptGame(input: {
-    gameNumber: number;
-    variant: HavocVariant;
-  }): Promise<HavocCommandResult> {
+  async acceptGame(input: { gameNumber: number; variant: HavocVariant }): Promise<HavocCommandResult> {
     return this.guard(async () => {
       const state = this.requireRun();
       const cursor = input.variant === 'havoc' ? state.havocCursor : state.normalCursor;
       if (input.gameNumber <= cursor) {
-        const existing = await this.repository.readRunGame(
-          state.runId,
-          input.variant,
-          input.gameNumber,
-        );
+        const existing = await this.repository.readRunGame(state.runId, input.variant, input.gameNumber);
         if (existing !== null) {
           return this.syntheticAccepted(state);
         }
@@ -402,10 +420,7 @@ export class HavocSession implements HavocService {
     });
   }
 
-  async readGame(input: {
-    gameNumber: number;
-    variant: HavocVariant;
-  }): Promise<HavocGameResult | null> {
+  async readGame(input: { gameNumber: number; variant: HavocVariant }): Promise<HavocGameResult | null> {
     return this.guard(async () => {
       const runId = this.requireRunId();
       const stored = await this.repository.readRunGame(runId, input.variant, input.gameNumber);
@@ -430,10 +445,7 @@ export class HavocSession implements HavocService {
     return this.guard(async () => {
       const state = this.requireRun();
       if (state.havocCursor < HAVOC_GAME_COUNT || state.normalCursor < HAVOC_GAME_COUNT) {
-        throw new HavocServiceError(
-          'invalid-phase',
-          'both matched seasons must be complete before finalizing',
-        );
+        throw new HavocServiceError('invalid-phase', 'both matched seasons must be complete before finalizing');
       }
       const existing = await this.repository.readComparison(state.runId);
       if (existing !== null) return existing;
@@ -441,18 +453,8 @@ export class HavocSession implements HavocService {
       this.assertSupportedVersion(state, assets);
       const havocGames = await this.storedGames(state.runId, 'havoc');
       const normalGames = await this.storedGames(state.runId, 'normal');
-      const comparison = compareHavocSeasons({
-        runId: state.runId,
-        locked: state.locked ?? this.throwLocked(),
-        havocGames,
-        normalGames,
-      });
-      const report = deriveHavocReport({
-        state,
-        havocGames,
-        normalGames,
-        comparison,
-      });
+      const comparison = compareHavocSeasons({ runId: state.runId, locked: state.locked ?? this.throwLocked(), havocGames, normalGames });
+      const report = deriveHavocReport({ state, havocGames, normalGames, comparison });
       const command = havocCompleteComparisonCommandSchema.parse({
         schemaVersion: HAVOC_SCHEMA_VERSION,
         commandId: this.ids.newCommandId(),
@@ -464,19 +466,11 @@ export class HavocSession implements HavocService {
         mvp: comparison.mvp,
       });
       const environment = createHavocCommandEnvironment(assets.catalog);
-      const outcome = ApplyHavocCommand(state, command, environment, {
-        bracket: assets.bracket,
-        profile: assets.profile,
-      });
+      const outcome = ApplyHavocCommand(state, command, environment, { bracket: assets.bracket, profile: assets.profile });
       if (outcome.result.status === 'rejected') {
-        throw new HavocServiceError(
-          'invalid-phase',
-          outcome.result.rejection?.message ?? 'comparison finalization was rejected',
-        );
+        throw new HavocServiceError('invalid-phase', outcome.result.rejection?.message ?? 'comparison finalization was rejected');
       }
-      await this.repository.applyOutcome(
-        prepareCommandCommit({ outcome, command, comparison, report }),
-      );
+      await this.repository.applyOutcome(prepareCommandCommit({ outcome, command, comparison, report }));
       this.run = outcome.state;
       this.emit({ type: 'comparison-updated', comparison });
       return comparison;
@@ -563,11 +557,7 @@ export class HavocSession implements HavocService {
   private async storedGames(runId: string, variant: HavocVariant): Promise<HavocStoredGame[]> {
     const results = await this.repository.listRunGames(runId, variant);
     return results
-      .map((result) => ({
-        gameNumber: result.gameNumber,
-        result,
-        resultDigest: havocGameResultDigest(result),
-      }))
+      .map((result) => ({ gameNumber: result.gameNumber, result, resultDigest: havocGameResultDigest(result) }))
       .sort((a, b) => a.gameNumber - b.gameNumber);
   }
 
@@ -600,23 +590,14 @@ export class HavocSession implements HavocService {
     let working = state;
     for (const game of games) {
       if (game.result.variant !== game.variant || game.result.gameNumber !== game.cursor) {
-        throw new HavocServiceError(
-          'simulation',
-          `game ${String(game.cursor)} does not match its delivered variant or cursor`,
-        );
+        throw new HavocServiceError('simulation', `game ${String(game.cursor)} does not match its delivered variant or cursor`);
       }
       if (game.result.inputDigest !== game.inputDigest) {
-        throw new HavocServiceError(
-          'simulation',
-          `game ${String(game.cursor)} input digest does not match its result`,
-        );
+        throw new HavocServiceError('simulation', `game ${String(game.cursor)} input digest does not match its result`);
       }
       const recomputed = havocGameResultDigest(game.result);
       if (recomputed !== game.resultDigest) {
-        throw new HavocServiceError(
-          'simulation',
-          `game ${String(game.cursor)} failed digest verification`,
-        );
+        throw new HavocServiceError('simulation', `game ${String(game.cursor)} failed digest verification`);
       }
       const command: HavocCommand =
         game.variant === 'havoc'
@@ -644,59 +625,32 @@ export class HavocSession implements HavocService {
             });
       const outcome = ApplyHavocCommand(working, command, environment, lockSources);
       if (outcome.result.status === 'rejected') {
-        throw new HavocServiceError(
-          'simulation',
-          outcome.result.rejection?.message ?? 'the accepted game was rejected',
-        );
+        throw new HavocServiceError('simulation', outcome.result.rejection?.message ?? 'the accepted game was rejected');
       }
-      commits.push({
-        command,
-        outcome,
-        game: {
-          result: game.result,
-          inputDigest: game.inputDigest,
-          resultDigest: game.resultDigest,
-        },
-      });
+      commits.push({ command, outcome, game: { result: game.result, inputDigest: game.inputDigest, resultDigest: game.resultDigest } });
       working = outcome.state;
     }
-    const applied = await this.repository.applyGameBatch({
-      expectedRevision: state.revision,
-      games: commits,
-    });
+    const applied = await this.repository.applyGameBatch({ expectedRevision: state.revision, games: commits });
     if (applied.status !== 'accepted') {
-      throw new HavocServiceError(
-        'simulation',
-        applied.rejection?.message ?? 'the accepted game was rejected',
-      );
+      throw new HavocServiceError('simulation', applied.rejection?.message ?? 'the accepted game was rejected');
     }
     this.run = working;
     this.lastAcceptedResult = applied;
     const watched = this.lastWatched;
-    if (
-      watched !== null &&
-      games.some((game) => watched.variant === game.variant && watched.gameNumber === game.cursor)
-    ) {
+    if (watched !== null && games.some((game) => watched.variant === game.variant && watched.gameNumber === game.cursor)) {
       this.lastWatched = null;
     }
   }
 
-  private async dispatch(
-    build: (state: HavocRunState) => HavocCommand,
-  ): Promise<HavocCommandResult> {
+  private async dispatch(build: (state: HavocRunState) => HavocCommand): Promise<HavocCommandResult> {
     return this.guard(async () => {
       const state = this.requireRun();
       const command = build(state);
       const assets = await this.assetsCache.get();
       this.assertSupportedVersion(state, assets);
       const environment = createHavocCommandEnvironment(assets.catalog);
-      const outcome = ApplyHavocCommand(state, command, environment, {
-        bracket: assets.bracket,
-        profile: assets.profile,
-      });
-      const applied = await this.repository.applyOutcome(
-        prepareCommandCommit({ outcome, command }),
-      );
+      const outcome = ApplyHavocCommand(state, command, environment, { bracket: assets.bracket, profile: assets.profile });
+      const applied = await this.repository.applyOutcome(prepareCommandCommit({ outcome, command }));
       if (applied.status === 'accepted') {
         this.run = outcome.state;
         if (outcome.state.completionState === 'abandoned') {
@@ -715,10 +669,7 @@ export class HavocSession implements HavocService {
     if (catalogEntry === undefined || profileEntry === undefined || bracketEntry === undefined) {
       throw new HavocServiceError('storage', 'the havoc data assets are unavailable');
     }
-    const [seasonCatalog, preamble] = await Promise.all([
-      this.assets.loadCatalog(),
-      this.assets.loadPreamble(),
-    ]);
+    const [seasonCatalog, preamble] = await Promise.all([this.assets.loadCatalog(), this.assets.loadPreamble()]);
     const catalogSource: HavocCatalogSource = {
       catalogVersion: seasonCatalog.catalogVersion,
       catalogHash: seasonDraftCatalogIdentityHash(catalogEntry),
@@ -750,8 +701,7 @@ export class HavocSession implements HavocService {
   }
 
   private buildRunView(state: HavocRunState): HavocRunView {
-    const lineup: HavocLineupSlotView[] =
-      state.locked === null ? [] : havocLineupSlotsFromPicks(state.locked.picks);
+    const lineup: HavocLineupSlotView[] = state.locked === null ? [] : havocLineupSlotsFromPicks(state.locked.picks);
     let nextOpponentDisplayName: string | null = null;
     let nextHumanHome: boolean | null = null;
     let nextGameNumber: number | null = null;
@@ -761,8 +711,7 @@ export class HavocSession implements HavocService {
         nextGameNumber = entry.gameNumber;
         nextHumanHome = entry.humanHome;
         nextOpponentDisplayName =
-          state.locked.opponents.find((opponent) => opponent.opponentId === entry.opponentId)?.team
-            .displayName ?? null;
+          state.locked.opponents.find((opponent) => opponent.opponentId === entry.opponentId)?.team.displayName ?? null;
       }
     }
     return {
@@ -795,10 +744,7 @@ export class HavocSession implements HavocService {
     } catch (error) {
       if (error instanceof HavocServiceError) throw error;
       if (error instanceof HavocLoadError && error.code === 'unsupported') {
-        throw new HavocServiceError(
-          'unsupported-version',
-          errorMessage(error, 'unknown havoc service failure'),
-        );
+        throw new HavocServiceError('unsupported-version', errorMessage(error, 'unknown havoc service failure'));
       }
       throw new HavocServiceError('storage', errorMessage(error, 'unknown havoc service failure'));
     }

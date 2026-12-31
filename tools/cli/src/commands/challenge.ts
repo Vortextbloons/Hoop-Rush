@@ -1,7 +1,27 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
-import { createChallenge, createEngineContext, deriveAttemptSeed, simulateChallenge, toSimulationPlayer, type ChallengeCreation, type EngineContext } from '@hoop-rush/engine';
-import { FIXED_SANDBOX_ERA, LINEUP_STRUCTURE, playerIdSchema, simulationTeamSchema, type ChallengeRun, type EraSimulationProfile, type PeakPlayerSeason, type PlayersIndex, type PlayersIndexEntry, type SimulationPlayer, type SimulationTeam } from '@hoop-rush/data-contracts';
+import {
+  createChallenge,
+  createEngineContext,
+  deriveAttemptSeed,
+  simulateChallenge,
+  toSimulationPlayer,
+  type ChallengeCreation,
+  type EngineContext,
+} from '@hoop-rush/engine';
+import {
+  FIXED_SANDBOX_ERA,
+  LINEUP_STRUCTURE,
+  playerIdSchema,
+  simulationTeamSchema,
+  type ChallengeRun,
+  type EraSimulationProfile,
+  type PeakPlayerSeason,
+  type PlayersIndex,
+  type PlayersIndexEntry,
+  type SimulationPlayer,
+  type SimulationTeam,
+} from '@hoop-rush/data-contracts';
 import { requireSeed, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { simChallengeReportSchema } from '../report-schemas.ts';
@@ -26,10 +46,7 @@ export function resolveUserTeam(lineup: string): SimulationTeam {
   const fixture = loadFixture(lineup);
   return fixture.home;
 }
-export function lineupForTeam(team: SimulationTeam): {
-  lineup: ChallengeCreation['lineup'];
-  players: SimulationPlayer[];
-} {
+export function lineupForTeam(team: SimulationTeam): { lineup: ChallengeCreation['lineup']; players: SimulationPlayer[] } {
   const players = team.players.map((player) => ({ ...player, positions: [...player.positions] }));
   const lineup: ChallengeCreation['lineup'] = {
     structure: [...LINEUP_STRUCTURE],
@@ -50,18 +67,12 @@ function normalizeName(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 function franchiseDisplayName(data: PackagedData, franchiseId: string): string {
-  return (
-    data.manifest.modernFranchiseSlots.find((franchise) => franchise.franchiseId === franchiseId)
-      ?.displayName ?? franchiseId
-  );
+  return data.manifest.modernFranchiseSlots.find((franchise) => franchise.franchiseId === franchiseId)?.displayName ?? franchiseId;
 }
 function resolveFranchiseQualifier(data: PackagedData, value: string): string | null {
   const normalized = normalizeName(value);
   for (const franchise of data.manifest.modernFranchiseSlots) {
-    if (
-      franchise.franchiseId === normalized ||
-      normalizeName(franchise.displayName) === normalized
-    ) {
+    if (franchise.franchiseId === normalized || normalizeName(franchise.displayName) === normalized) {
       return franchise.franchiseId;
     }
   }
@@ -69,10 +80,7 @@ function resolveFranchiseQualifier(data: PackagedData, value: string): string | 
 }
 function nameMatches(row: PlayersIndexEntry, name: string): boolean {
   const normalized = normalizeName(name);
-  return (
-    normalizeName(row.displayName) === normalized ||
-    normalizeName(`${row.firstName} ${row.lastName}`) === normalized
-  );
+  return normalizeName(row.displayName) === normalized || normalizeName(`${row.firstName} ${row.lastName}`) === normalized;
 }
 export function bestRow(rows: PlayersIndexEntry[]): PlayersIndexEntry {
   const sorted = [...rows].sort((a, b) => {
@@ -99,23 +107,16 @@ function resolveName(
       (eraId === undefined || row.eraId === eraId),
   );
   if (rows.length === 0) {
-    const where = franchiseId
-      ? ` in ${franchiseDisplayName(data, franchiseId)}${eraId ? ` (${eraId})` : ''}`
-      : '';
+    const where = franchiseId ? ` in ${franchiseDisplayName(data, franchiseId)}${eraId ? ` (${eraId})` : ''}` : '';
     throw new UsageError(`--lineup: no player named "${name}"${where}`);
   }
   if (franchiseId === undefined && rows.length > 1) {
     const candidates = rows
       .slice(0, CANDIDATE_CAP)
-      .map(
-        (row) => `${row.displayName}@${franchiseDisplayName(data, row.franchiseId)}/${row.eraId}`,
-      )
+      .map((row) => `${row.displayName}@${franchiseDisplayName(data, row.franchiseId)}/${row.eraId}`)
       .join(', ');
-    const suffix =
-      rows.length > CANDIDATE_CAP ? `, and ${String(rows.length - CANDIDATE_CAP)} more` : '';
-    throw new UsageError(
-      `--lineup: "${name}" matches multiple peaks; qualify it: ${candidates}${suffix}`,
-    );
+    const suffix = rows.length > CANDIDATE_CAP ? `, and ${String(rows.length - CANDIDATE_CAP)} more` : '';
+    throw new UsageError(`--lineup: "${name}" matches multiple peaks; qualify it: ${candidates}${suffix}`);
   }
   if (franchiseId === undefined) {
     const row = rows[0];
@@ -124,38 +125,22 @@ function resolveName(
   }
   return bestRow(rows);
 }
-function resolveQualifiedId(
-  playerId: string,
-  qualifier: string,
-  token: string,
-  index: PlayersIndex,
-): PoolRef {
+function resolveQualifiedId(playerId: string, qualifier: string, token: string, index: PlayersIndex): PoolRef {
   const slash = qualifier.indexOf('/');
   if (slash === -1 || qualifier.indexOf('/', slash + 1) !== -1) {
-    throw new UsageError(
-      `--lineup: "${token}" must be a playerId, playerId@franchiseId/eraId, a player name, or name@franchise/era`,
-    );
+    throw new UsageError(`--lineup: "${token}" must be a playerId, playerId@franchiseId/eraId, a player name, or name@franchise/era`);
   }
   const franchiseId = qualifier.slice(0, slash);
   const eraId = qualifier.slice(slash + 1);
   const row = index.players.find(
-    (candidate) =>
-      candidate.playerId === playerId &&
-      candidate.franchiseId === franchiseId &&
-      candidate.eraId === eraId,
+    (candidate) => candidate.playerId === playerId && candidate.franchiseId === franchiseId && candidate.eraId === eraId,
   );
   if (!row) {
     throw new UsageError(`--lineup: no peak for ${playerId} in ${franchiseId}/${eraId}`);
   }
   return { playerId, franchiseId, eraId };
 }
-function resolveQualifiedName(
-  name: string,
-  qualifier: string,
-  token: string,
-  index: PlayersIndex,
-  data: PackagedData,
-): PoolRef {
+function resolveQualifiedName(name: string, qualifier: string, token: string, index: PlayersIndex, data: PackagedData): PoolRef {
   const slash = qualifier.indexOf('/');
   if (slash === -1) {
     const franchiseId = resolveFranchiseQualifier(data, qualifier);
@@ -165,9 +150,7 @@ function resolveQualifiedName(
   const franchisePart = qualifier.slice(0, slash);
   const eraPart = qualifier.slice(slash + 1);
   if (eraPart.includes('/')) {
-    throw new UsageError(
-      `--lineup: "${token}" must be a playerId, playerId@franchiseId/eraId, a player name, or name@franchise/era`,
-    );
+    throw new UsageError(`--lineup: "${token}" must be a playerId, playerId@franchiseId/eraId, a player name, or name@franchise/era`);
   }
   const franchiseId = resolveFranchiseQualifier(data, franchisePart);
   if (!franchiseId) throw new UsageError(`--lineup: unknown franchise "${franchisePart}"`);
@@ -184,12 +167,8 @@ function parsePoolRef(token: string, index: PlayersIndex, data: PackagedData): P
         throw new UsageError(`--lineup: unknown player id "${token}"`);
       }
       if (matches.length > 1) {
-        const candidates = matches
-          .map((row) => `${row.playerId}@${row.franchiseId}/${row.eraId}`)
-          .join(', ');
-        throw new UsageError(
-          `--lineup: player id "${token}" matches multiple peaks; qualify it: ${candidates}`,
-        );
+        const candidates = matches.map((row) => `${row.playerId}@${row.franchiseId}/${row.eraId}`).join(', ');
+        throw new UsageError(`--lineup: player id "${token}" matches multiple peaks; qualify it: ${candidates}`);
       }
       const row = matches[0];
       if (!row) throw new UsageError(`--lineup: unknown player id "${token}"`);
@@ -200,9 +179,7 @@ function parsePoolRef(token: string, index: PlayersIndex, data: PackagedData): P
   const left = token.slice(0, at);
   const qualifier = token.slice(at + 1);
   if (left.length === 0) {
-    throw new UsageError(
-      `--lineup: "${token}" must be a playerId, playerId@franchiseId/eraId, a player name, or name@franchise/era`,
-    );
+    throw new UsageError(`--lineup: "${token}" must be a playerId, playerId@franchiseId/eraId, a player name, or name@franchise/era`);
   }
   if (playerIdSchema.safeParse(left).success) {
     return resolveQualifiedId(left, qualifier, token, index);
@@ -231,9 +208,7 @@ export function resolvePoolLineup(spec: string, data: PackagedData): PeakPlayerS
   return refs.map((ref) => {
     const player = byPool.get(`${ref.franchiseId}/${ref.eraId}`)?.get(ref.playerId);
     if (!player) {
-      throw new UsageError(
-        `--lineup: ${ref.playerId} is missing from the ${ref.franchiseId}/${ref.eraId} pool`,
-      );
+      throw new UsageError(`--lineup: ${ref.playerId} is missing from the ${ref.franchiseId}/${ref.eraId} pool`);
     }
     return player;
   });
@@ -247,21 +222,12 @@ export interface ChallengeSetup {
   context: EngineContext;
 }
 export function prepareChallenge(
-  args: {
-    manifest?: string;
-    lineup?: string;
-    seed?: string;
-    era?: string;
-    profile?: string;
-    bracket?: string;
-  },
+  args: { manifest?: string; lineup?: string; seed?: string; era?: string; profile?: string; bracket?: string },
   commandLabel = 'sim challenge',
 ): ChallengeSetup {
   const lineupSpec = args.lineup;
   if (lineupSpec === undefined) {
-    throw new UsageError(
-      `${commandLabel} requires --lineup <playerId[,playerId@franchise/era] or Name[,Name@Franchise/era]>`,
-    );
+    throw new UsageError(`${commandLabel} requires --lineup <playerId[,playerId@franchise/era] or Name[,Name@Franchise/era]>`);
   }
   const seed = requireSeed(args.seed, `${commandLabel} requires --seed <hex>`);
   const eraId = args.era ?? FIXED_SANDBOX_ERA;
@@ -290,11 +256,7 @@ export function prepareChallenge(
       })),
     },
     players,
-    selections: resolved.map((player) => ({
-      playerId: player.playerId,
-      franchiseId: player.franchiseId,
-      eraId: player.eraId,
-    })),
+    selections: resolved.map((player) => ({ playerId: player.playerId, franchiseId: player.franchiseId, eraId: player.eraId })),
     runSeed: seed,
     dataVersion: profile.dataVersion,
     ratingVersion: sample?.source.ratingsVersion ?? 'unknown',
@@ -323,10 +285,7 @@ export interface ChallengeTableTotals {
 export function challengeNameWidth(names: readonly string[]): number {
   return Math.max(6, ...names.map((name) => name.length));
 }
-export function formatChallengeTable(
-  rows: readonly ChallengeTableRow[],
-  totals: ChallengeTableTotals,
-): string[] {
+export function formatChallengeTable(rows: readonly ChallengeTableRow[], totals: ChallengeTableTotals): string[] {
   const nameWidth = challengeNameWidth(rows.map((row) => row.name));
   const padName = (value: string) => value.padEnd(nameWidth);
   const padNum = (value: number | string, width: number) => String(value).padStart(width);
@@ -381,22 +340,12 @@ export function formatChallengeTable(
   ].join('  ');
   return [header, ...playerLines, totalsLine];
 }
-export function simChallenge(args: {
-  lineup?: string;
-  seed?: string;
-  era?: string;
-  profile?: string;
-  bracket?: string;
-}): CliReport {
+export function simChallenge(args: { lineup?: string; seed?: string; era?: string; profile?: string; bracket?: string }): CliReport {
   const { lineupSpec, seed, eraId, creation, profile, context } = prepareChallenge(args);
   const started = performance.now();
   let run: ChallengeRun;
   try {
-    run = simulateChallenge(
-      createChallenge({ ...creation, runSeed: deriveAttemptSeed(creation.runSeed, 0) }),
-      profile,
-      context,
-    );
+    run = simulateChallenge(createChallenge({ ...creation, runSeed: deriveAttemptSeed(creation.runSeed, 0) }), profile, context);
   } catch (error) {
     throw new Error(`challenge simulation failed: ${(error as Error).message}`);
   }
@@ -414,11 +363,7 @@ export function simChallenge(args: {
     profileVersion: run.eraProfileVersion,
     bracketVersion: run.versions.bracketVersion,
     scheduleVersion: run.versions.scheduleVersion,
-    record: {
-      wins: run.aggregates.team.wins,
-      losses: run.aggregates.team.losses,
-      gamesPlayed: run.aggregates.team.gamesPlayed,
-    },
+    record: { wins: run.aggregates.team.wins, losses: run.aggregates.team.losses, gamesPlayed: run.aggregates.team.gamesPlayed },
     outcome: run.outcome ?? 'eliminated',
     firstLossGameNumber: run.firstLossGameNumber,
     playerTotals: run.aggregates.players.map((player) => ({
@@ -440,9 +385,7 @@ export function simChallenge(args: {
     timingMs: round3(timingMs),
     invariantFailures: 0,
   });
-  const displayName = new Map<string, string>(
-    run.players.map((player) => [player.playerId, player.displayName]),
-  );
+  const displayName = new Map<string, string>(run.players.map((player) => [player.playerId, player.displayName]));
   const avg = (value: number, games: number) => (games > 0 ? value / games : 0);
   const rows: ChallengeTableRow[] = payload.playerTotals.map((p) => ({
     name: displayName.get(p.playerId) ?? p.playerId,

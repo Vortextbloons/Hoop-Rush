@@ -4,7 +4,13 @@ import type { TeamTradeEvaluation } from '../trade/gm.ts';
 import { tradeDestinationIndex, tradeIncomingRefs, validateTrade } from '../trade/legality.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
 import { universeHardCapViolationMessage, universeTeamPayrollDollars } from './hard-cap.ts';
-import { UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO, UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO, _neutralTradeRatiosForIndex, universeTeamTradeAcceptanceForIndex, universeTradeRosterBoundsForPhase } from './trade-tools.ts';
+import {
+  UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO,
+  UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO,
+  _neutralTradeRatiosForIndex,
+  universeTeamTradeAcceptanceForIndex,
+  universeTradeRosterBoundsForPhase,
+} from './trade-tools.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { universeLedgerEntryId } from './seeds.ts';
 import { round1 } from './util.ts';
@@ -12,10 +18,7 @@ import { round1 } from './util.ts';
 export type UniverseTradeWindow = UniverseTradeMarketWindow;
 
 /** Market temperature for a regular-season slot relative to the deadline. */
-export function universeTradeWindowForSlot(
-  state: UniverseState,
-  slot: number,
-): UniverseTradeWindow {
+export function universeTradeWindowForSlot(state: UniverseState, slot: number): UniverseTradeWindow {
   const deadline = state.header.tradeDeadlineSlot;
   if (slot >= deadline - 6) return 'deadline-week';
   if (slot >= deadline - 13) return 'ramp-up';
@@ -35,10 +38,7 @@ function namesFor(
   playerIds: readonly string[],
   assetIds: readonly string[],
 ): { playerNames: string[]; assetLabels: string[] } {
-  const playerNames = playerIds.map(
-    (playerId) =>
-      state.players.find((player) => player.playerId === playerId)?.displayName ?? playerId,
-  );
+  const playerNames = playerIds.map((playerId) => state.players.find((player) => player.playerId === playerId)?.displayName ?? playerId);
   const assetLabels = assetIds.map((assetId) => {
     const asset = state.draftAssets.find((entry) => entry.pickId === assetId);
     return asset === undefined ? assetId : assetLabel(asset);
@@ -46,18 +46,11 @@ function namesFor(
   return { playerNames, assetLabels };
 }
 
-function moveHealth(
-  state: UniverseState,
-  playerId: string,
-  fromTeamId: string,
-  toTeamId: string,
-): void {
+function moveHealth(state: UniverseState, playerId: string, fromTeamId: string, toTeamId: string): void {
   const fromHealth = state.season.health[fromTeamId];
   const entry = fromHealth?.players[playerId];
   if (fromHealth !== undefined) {
-    fromHealth.players = Object.fromEntries(
-      Object.entries(fromHealth.players).filter(([id]) => id !== playerId),
-    );
+    fromHealth.players = Object.fromEntries(Object.entries(fromHealth.players).filter(([id]) => id !== playerId));
   }
   let toHealth = state.season.health[toTeamId];
   if (toHealth === undefined) {
@@ -88,33 +81,20 @@ function applyAiTradeMutation(state: UniverseState, proposal: TradeProposal): vo
   });
 }
 
-export function _rosterCountsAfter(
-  state: UniverseState,
-  proposal: TradeProposal,
-): Map<string, number> {
-  const slotByPlayer = new Map(
-    state.players.map((player) => [player.playerId as string, player.rosterSlot ?? 'standard']),
-  );
+export function _rosterCountsAfter(state: UniverseState, proposal: TradeProposal): Map<string, number> {
+  const slotByPlayer = new Map(state.players.map((player) => [player.playerId as string, player.rosterSlot ?? 'standard']));
   const standardDelta = (playerIds: readonly string[]): number =>
     playerIds.filter((playerId) => slotByPlayer.get(playerId) !== 'two-way').length;
   const counts = new Map<string, number>();
   for (const team of state.teams) {
     counts.set(
       team.teamId,
-      state.players.filter(
-        (player) =>
-          player.teamId === team.teamId && (player.rosterSlot ?? 'standard') !== 'two-way',
-      ).length,
+      state.players.filter((player) => player.teamId === team.teamId && (player.rosterSlot ?? 'standard') !== 'two-way').length,
     );
   }
   proposal.sides.forEach((side, sideIndex) => {
     const incoming = tradeIncomingRefs(proposal, sideIndex);
-    counts.set(
-      side.teamId,
-      (counts.get(side.teamId) ?? 0) -
-        standardDelta(side.playerIds) +
-        standardDelta(incoming.playerIds),
-    );
+    counts.set(side.teamId, (counts.get(side.teamId) ?? 0) - standardDelta(side.playerIds) + standardDelta(incoming.playerIds));
   });
   return counts;
 }
@@ -124,10 +104,7 @@ export function _baselineStandardCounts(state: UniverseState): Map<string, numbe
   for (const team of state.teams) {
     counts.set(
       team.teamId,
-      state.players.filter(
-        (player) =>
-          player.teamId === team.teamId && (player.rosterSlot ?? 'standard') !== 'two-way',
-      ).length,
+      state.players.filter((player) => player.teamId === team.teamId && (player.rosterSlot ?? 'standard') !== 'two-way').length,
     );
   }
   return counts;
@@ -135,11 +112,7 @@ export function _baselineStandardCounts(state: UniverseState): Map<string, numbe
 
 export function _proposalKey(proposal: TradeProposal): string {
   return JSON.stringify(
-    proposal.sides.map((side) => ({
-      teamId: side.teamId,
-      players: [...side.playerIds].sort(),
-      assets: [...side.assetIds].sort(),
-    })),
+    proposal.sides.map((side) => ({ teamId: side.teamId, players: [...side.playerIds].sort(), assets: [...side.assetIds].sort() })),
   );
 }
 
@@ -220,10 +193,7 @@ function rebuildingTeamsForTradePolicy(state: UniverseState): ReadonlySet<string
  * (or take back win-now salary) on aging veterans while they are selling the
  * future. Returns a reason string when the deal is a timeline mismatch.
  */
-export function _aiTradePolicyViolation(
-  state: UniverseState,
-  proposal: TradeProposal,
-): string | null {
+export function _aiTradePolicyViolation(state: UniverseState, proposal: TradeProposal): string | null {
   const rebuilding = rebuildingTeamsForTradePolicy(state);
   const playerById = new Map(state.players.map((player) => [player.playerId, player]));
   const assetById = new Map(state.draftAssets.map((asset) => [asset.pickId, asset]));
@@ -239,9 +209,7 @@ export function _aiTradePolicyViolation(
     const outgoingAssets = side.assetIds
       .map((assetId) => assetById.get(assetId))
       .filter((asset): asset is NonNullable<typeof asset> => asset !== undefined);
-    const hasAnyDraftCapital = outgoingAssets.some(
-      (asset) => asset.kind === 'pick' || asset.kind === 'swap',
-    );
+    const hasAnyDraftCapital = outgoingAssets.some((asset) => asset.kind === 'pick' || asset.kind === 'swap');
     const hasFirstRoundCapital = outgoingAssets.some((asset) => asset.round === 1);
     const oldestIncoming = Math.max(...incomingPlayers.map((player) => player.age));
     if (oldestIncoming >= 30) {
@@ -258,8 +226,7 @@ export function _aiTradePolicyViolation(
 }
 
 export function _proposalHardCapLegal(state: UniverseState, proposal: TradeProposal): boolean {
-  const salaryOf = (playerId: string): number =>
-    state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
+  const salaryOf = (playerId: string): number => state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
     const side = proposal.sides[sideIndex];
     if (side === undefined) return false;
@@ -327,9 +294,7 @@ export function _executeAiTrade(
       acceptance.fleecing ||
       acceptance.fleeced ||
       acceptance.youngCoreBlocked ||
-      (neutralRatio !== null &&
-        (neutralRatio < UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO ||
-          neutralRatio > UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO))
+      (neutralRatio !== null && (neutralRatio < UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO || neutralRatio > UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO))
     ) {
       return false;
     }
@@ -372,9 +337,7 @@ export function _executeAiTrade(
     teamCNetGain: third === undefined ? null : round1(evaluations[2]?.netGain ?? 0),
     summary: summary.slice(0, 320),
   };
-  if (
-    !state.leagueTransactions.some((entry) => entry.transactionId === transaction.transactionId)
-  ) {
+  if (!state.leagueTransactions.some((entry) => entry.transactionId === transaction.transactionId)) {
     state.leagueTransactions = [...state.leagueTransactions, transaction].slice(-200);
   }
   return true;

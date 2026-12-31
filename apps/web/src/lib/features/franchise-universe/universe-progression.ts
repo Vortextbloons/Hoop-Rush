@@ -9,10 +9,7 @@ import type { UniversePlayer, UniverseRetirementRecord, UniverseState } from '@h
  * new simulation surface.
  */
 
-type ProgressionRunView = Pick<
-  UniverseState,
-  'players' | 'teams' | 'season' | 'userTeamId' | 'phase' | 'progression'
->;
+type ProgressionRunView = Pick<UniverseState, 'players' | 'teams' | 'season' | 'userTeamId' | 'phase' | 'progression'>;
 
 export interface ProgressionWatchEntry {
   readonly playerId: string;
@@ -37,12 +34,7 @@ function abbreviationOf(run: ProgressionRunView, teamId: string): string {
   return run.teams.find((team) => team.teamId === teamId)?.abbreviation ?? teamId.toUpperCase();
 }
 
-function entryOf(
-  run: ProgressionRunView,
-  player: UniversePlayer,
-  reason: string,
-  careerEnding: boolean,
-): ProgressionWatchEntry {
+function entryOf(run: ProgressionRunView, player: UniversePlayer, reason: string, careerEnding: boolean): ProgressionWatchEntry {
   return {
     playerId: player.playerId,
     displayName: player.displayName,
@@ -77,18 +69,13 @@ export function progressionWatchlistOf(run: ProgressionRunView): readonly Progre
     const isUser = player.teamId === run.userTeamId;
     if (health?.careerEnding === true) {
       const label = health.injuryLabel ?? 'injury';
-      (isUser ? userEntries : leagueEntries).push(
-        entryOf(run, player, `Career-ending ${label} — retires at progression`, true),
-      );
+      (isUser ? userEntries : leagueEntries).push(entryOf(run, player, `Career-ending ${label} — retires at progression`, true));
       continue;
     }
     if (isUser) {
       if (player.age >= DECLINE_AGE) {
         userEntries.push(entryOf(run, player, `Age ${String(player.age)} — decline risk`, false));
-      } else if (
-        player.age <= 23 &&
-        Math.round(player.potentialOverall) - overall >= BREAKOUT_GAP
-      ) {
+      } else if (player.age <= 23 && Math.round(player.potentialOverall) - overall >= BREAKOUT_GAP) {
         userEntries.push(
           entryOf(
             run,
@@ -110,10 +97,7 @@ export function progressionWatchlistOf(run: ProgressionRunView): readonly Progre
     left.displayName.localeCompare(right.displayName);
   userEntries.sort(byUrgency);
   leagueEntries.sort(byUrgency);
-  return [
-    ...userEntries.slice(0, WATCHLIST_USER_LIMIT),
-    ...leagueEntries.slice(0, WATCHLIST_LEAGUE_LIMIT),
-  ];
+  return [...userEntries.slice(0, WATCHLIST_USER_LIMIT), ...leagueEntries.slice(0, WATCHLIST_LEAGUE_LIMIT)];
 }
 
 export interface ProgressionRecapRow {
@@ -169,33 +153,19 @@ function recapRowOf(run: ProgressionRunView, player: UniversePlayer): Progressio
  */
 export function progressionRecapOf(run: ProgressionRunView): ProgressionRecap {
   const retirements = run.progression?.retirements ?? [];
-  const rows = run.players
-    .map((player) => recapRowOf(run, player))
-    .filter((row): row is ProgressionRecapRow => row !== null);
-  const byName = (left: ProgressionRecapRow, right: ProgressionRecapRow): number =>
-    left.displayName.localeCompare(right.displayName);
+  const rows = run.players.map((player) => recapRowOf(run, player)).filter((row): row is ProgressionRecapRow => row !== null);
+  const byName = (left: ProgressionRecapRow, right: ProgressionRecapRow): number => left.displayName.localeCompare(right.displayName);
   const gainers = rows
     .filter((row) => row.userTeam && row.delta > 0)
-    .sort(
-      (left, right) =>
-        right.delta - left.delta || right.overall - left.overall || byName(left, right),
-    )
+    .sort((left, right) => right.delta - left.delta || right.overall - left.overall || byName(left, right))
     .slice(0, RECAP_SIDE_LIMIT);
   const losers = rows
     .filter((row) => row.userTeam && row.delta < 0)
-    .sort(
-      (left, right) =>
-        left.delta - right.delta || left.overall - right.overall || byName(left, right),
-    )
+    .sort((left, right) => left.delta - right.delta || left.overall - right.overall || byName(left, right))
     .slice(0, RECAP_SIDE_LIMIT);
   const leagueMovers = rows
     .filter((row) => !row.userTeam && Math.abs(row.delta) >= LEAGUE_MOVER_THRESHOLD)
-    .sort(
-      (left, right) =>
-        Math.abs(right.delta) - Math.abs(left.delta) ||
-        right.overall - left.overall ||
-        byName(left, right),
-    )
+    .sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta) || right.overall - left.overall || byName(left, right))
     .slice(0, LEAGUE_MOVER_LIMIT);
   return {
     completed: run.progression?.completed === true,

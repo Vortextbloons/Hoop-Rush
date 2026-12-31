@@ -1,8 +1,70 @@
 import { describe, expect, test } from 'bun:test';
-import { OFFSEASON_CAP_LINE_DOLLARS, commandIdSchema, franchiseIdSchema, universeDraftStateSchema, universeOffseasonBoardSchema, universeReportCardSchema, universeStateSchema, playerIdSchema, playerVersionId, seasonKeySchema, seedFromString, seedSchema, wireFeedSchema, type UniverseCommand, type UniversePlayer, type HotSeatScenarioId, type UniverseState, type Seed, type TradeProposal } from '@hoop-rush/data-contracts';
+import {
+  OFFSEASON_CAP_LINE_DOLLARS,
+  commandIdSchema,
+  franchiseIdSchema,
+  universeDraftStateSchema,
+  universeOffseasonBoardSchema,
+  universeReportCardSchema,
+  universeStateSchema,
+  playerIdSchema,
+  playerVersionId,
+  seasonKeySchema,
+  seedFromString,
+  seedSchema,
+  wireFeedSchema,
+  type UniverseCommand,
+  type UniversePlayer,
+  type HotSeatScenarioId,
+  type UniverseState,
+  type Seed,
+  type TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
-import { applyUniverseCommand, applyHotSeatPostseasonAssessment, buildHotSeatOutcomeView, buildUniversePatienceBoard, buildUniverseReportCard, buildHotSeatSeatOutlook, buildUniverseWireFeed, applyUniverseStarPatience, createUniverseBaseState, createSyntheticUniversePlayer, freezeCompletedHotSeatOutcome, UNIVERSE_GAME_PLAN_SCHEMES, universeCoachingExperimentApplies, universeGamePlanIsActive, universeTeamCoachingFor, universeTeamSchemeFor, hotSeatGradeForScore, universeLegalTradeCounters, universeLotteryRevealView, universeDraftBoard, universeOffseasonBoard, universeRotationProjection, universeShopTradeAsset, universeTradeBlock, projectUniverseStorySparks, runProactiveAiTrades, seasonKeyForYear, startUniverseDraft, startUniverseOffseason, submitUniverseFreeAgentBid, advanceUniverseFreeAgencyDay, advanceUniverseOffseasonStep, autoCompleteUniverseOffseason, evaluateUniverseFreeAgentOffer, evaluateUniverseSignAndTrade, executeUniverseSignAndTrade, meetUniverseFreeAgent, offerUniverseExtension, decideUniverseOption, type UniverseCommandEnvironment, type UniverseInitialTeam } from './index.ts';
+import {
+  applyUniverseCommand,
+  applyHotSeatPostseasonAssessment,
+  buildHotSeatOutcomeView,
+  buildUniversePatienceBoard,
+  buildUniverseReportCard,
+  buildHotSeatSeatOutlook,
+  buildUniverseWireFeed,
+  applyUniverseStarPatience,
+  createUniverseBaseState,
+  createSyntheticUniversePlayer,
+  freezeCompletedHotSeatOutcome,
+  UNIVERSE_GAME_PLAN_SCHEMES,
+  universeCoachingExperimentApplies,
+  universeGamePlanIsActive,
+  universeTeamCoachingFor,
+  universeTeamSchemeFor,
+  hotSeatGradeForScore,
+  universeLegalTradeCounters,
+  universeLotteryRevealView,
+  universeDraftBoard,
+  universeOffseasonBoard,
+  universeRotationProjection,
+  universeShopTradeAsset,
+  universeTradeBlock,
+  projectUniverseStorySparks,
+  runProactiveAiTrades,
+  seasonKeyForYear,
+  startUniverseDraft,
+  startUniverseOffseason,
+  submitUniverseFreeAgentBid,
+  advanceUniverseFreeAgencyDay,
+  advanceUniverseOffseasonStep,
+  autoCompleteUniverseOffseason,
+  evaluateUniverseFreeAgentOffer,
+  evaluateUniverseSignAndTrade,
+  executeUniverseSignAndTrade,
+  meetUniverseFreeAgent,
+  offerUniverseExtension,
+  decideUniverseOption,
+  type UniverseCommandEnvironment,
+  type UniverseInitialTeam,
+} from './index.ts';
 import { archiveUniverseSeason } from './history.ts';
 import { _generateOfferForTeam } from './offseason-offers.ts';
 import { emptySeasonState } from './state.ts';
@@ -52,12 +114,7 @@ function buildLeague(
             : isUser && playerIndex === 2
               ? 80
               : 66 + ((playerIndex + Number(team.teamId.slice(-1))) % 16);
-      const age =
-        isUser && playerIndex === 0
-          ? 26
-          : isUser && playerIndex === 1
-            ? 27
-            : 23 + (playerIndex % 8);
+      const age = isUser && playerIndex === 0 ? 26 : isUser && playerIndex === 1 ? 27 : 23 + (playerIndex % 8);
       const displayName =
         isUser && options.userNames?.[playerIndex] !== undefined
           ? (options.userNames[playerIndex] ?? `Team 0 Player ${String(playerIndex)}`)
@@ -100,20 +157,14 @@ function buildLeague(
   });
 }
 
-const ENV: UniverseCommandEnvironment = {
-  nowIso: NOW,
-  profile: DEFAULT_ERA_SIM_PROFILE,
-  context: createEngineContext(),
-};
+const ENV: UniverseCommandEnvironment = { nowIso: NOW, profile: DEFAULT_ERA_SIM_PROFILE, context: createEngineContext() };
 
 type CommandPayload = { readonly type: UniverseCommand['type'] } & Record<string, unknown>;
 
 function command(state: UniverseState, payload: CommandPayload): UniverseCommand {
   return {
     ...payload,
-    commandId: commandIdSchema.parse(
-      `cmd-${String(state.revision + 1)}-${payload.type.slice(0, 12)}`,
-    ),
+    commandId: commandIdSchema.parse(`cmd-${String(state.revision + 1)}-${payload.type.slice(0, 12)}`),
     runId: state.runId,
     expectedRevision: state.revision,
   } as unknown as UniverseCommand;
@@ -127,8 +178,7 @@ function synthesizeSeason(
   state: UniverseState,
   input: {
     readonly wins: number;
-    readonly userFinish?:
-      'missed' | 'first-round' | 'semifinals' | 'conference-finals' | 'finals' | 'champion';
+    readonly userFinish?: 'missed' | 'first-round' | 'semifinals' | 'conference-finals' | 'finals' | 'champion';
     readonly champion?: boolean;
   },
 ): void {
@@ -179,11 +229,7 @@ function advanceSyntheticSeason(state: UniverseState): void {
 
 describe('hot seat scenario rules and mandates', () => {
   test('scenario header ids are optional, four-year clocks, and aligned with binding goals', () => {
-    const okc = buildLeague({
-      scenarioId: 'okc-2012',
-      seasonYear: 2012,
-      userNames: ['Kevin Durant', 'Russell Westbrook', 'James Harden'],
-    });
+    const okc = buildLeague({ scenarioId: 'okc-2012', seasonYear: 2012, userNames: ['Kevin Durant', 'Russell Westbrook', 'James Harden'] });
     expect(okc.header.scenarioId).toBe('okc-2012');
     expect(okc.header.clockYears).toBe(4);
     expect(okc.header.ownerMandate.label).toBe('Win 2 Championships');
@@ -196,11 +242,7 @@ describe('hot seat scenario rules and mandates', () => {
     expect(phi.header.ownerMandate.targetSeriesWins).toBe(1);
     const bkn = buildLeague({ scenarioId: 'bkn-2013', seasonYear: 2013 });
     expect(bkn.header.ownerMandate.label).toBe('Reach the NBA Finals');
-    const sas = buildLeague({
-      scenarioId: 'sas-2023',
-      seasonYear: 2023,
-      userNames: ['Victor Wembanyama'],
-    });
+    const sas = buildLeague({ scenarioId: 'sas-2023', seasonYear: 2023, userNames: ['Victor Wembanyama'] });
     expect(sas.header.ownerMandate.label).toBe('Keep Wembanyama, Win a Series');
     expect(sas.header.ownerMandate.targetSeriesWins).toBe(1);
     const base = buildLeague();
@@ -381,12 +423,7 @@ describe('hot seat decisions and interactive systems', () => {
     expect(rotated.state.coaching.startingFive).toEqual(customFive);
     expect(rotated.state.coaching.minuteTargets?.[star.playerId]).toBe(36);
     expect(rotated.state.coaching.minuteTargets?.[bench.playerId]).toBe(6);
-    expect(
-      Object.values(rotated.state.coaching.minuteTargets ?? {}).reduce(
-        (sum, minutes) => sum + minutes,
-        0,
-      ),
-    ).toBe(240);
+    expect(Object.values(rotated.state.coaching.minuteTargets ?? {}).reduce((sum, minutes) => sum + minutes, 0)).toBe(240);
     const coached = apply(rotated.state, {
       type: 'set-hot-seat-coaching',
       developmentPlayerId: bench.playerId,
@@ -395,18 +432,11 @@ describe('hot seat decisions and interactive systems', () => {
     expect(coached.result.status).toBe('accepted');
     expect(coached.state.coaching.trainingIntensity).toBe('heavy');
     const projection = universeRotationProjection(coached.state);
-    expect(
-      projection.players.find((player) => player.playerId === bench.playerId)?.developmentFocus,
-    ).toBe(true);
+    expect(projection.players.find((player) => player.playerId === bench.playerId)?.developmentFocus).toBe(true);
     expect(projection.trainingIntensity).toBe('heavy');
     expect(projection.starters).toEqual(customFive);
-    expect(
-      projection.players.find((player) => player.playerId === bench.playerId)?.projectedMinutes,
-    ).toBe(6);
-    const invalid = apply(coached.state, {
-      type: 'set-hot-seat-rotation',
-      startingFive: [...customFive.slice(0, 4), 'not-on-roster'],
-    });
+    expect(projection.players.find((player) => player.playerId === bench.playerId)?.projectedMinutes).toBe(6);
+    const invalid = apply(coached.state, { type: 'set-hot-seat-rotation', startingFive: [...customFive.slice(0, 4), 'not-on-roster'] });
     expect(invalid.result.status).toBe('rejected');
     expect(invalid.result.rejection?.code).toBe('rotation-invalid');
   });
@@ -417,34 +447,20 @@ describe('hot seat decisions and interactive systems', () => {
     if (defaultScheme === undefined) throw new Error('missing default scheme');
     expect((UNIVERSE_GAME_PLAN_SCHEMES as readonly string[]).includes(defaultScheme)).toBe(true);
     expect(universeGamePlanIsActive(state)).toBe(true);
-    const saved = apply(state, {
-      type: 'set-hot-seat-coaching',
-      schemeId: 'heliocentric',
-      prepId: 'pack-the-paint',
-    });
+    const saved = apply(state, { type: 'set-hot-seat-coaching', schemeId: 'heliocentric', prepId: 'pack-the-paint' });
     expect(saved.result.status).toBe('accepted');
     expect(saved.state.coaching.schemeId).toBe('heliocentric');
     expect(saved.state.coaching.prepId).toBe('pack-the-paint');
     expect(universeTeamSchemeFor(saved.state, saved.state.userTeamId)).toBe('heliocentric');
-    expect(universeTeamCoachingFor(saved.state, saved.state.userTeamId).schemeId).toBe(
-      'heliocentric',
-    );
-    const rotated = apply(saved.state, {
-      type: 'set-hot-seat-rotation',
-      startingFive: saved.state.coaching.startingFive ?? null,
-    });
+    expect(universeTeamCoachingFor(saved.state, saved.state.userTeamId).schemeId).toBe('heliocentric');
+    const rotated = apply(saved.state, { type: 'set-hot-seat-rotation', startingFive: saved.state.coaching.startingFive ?? null });
     expect(rotated.result.status).toBe('accepted');
     expect(rotated.state.coaching.schemeId).toBe('heliocentric');
     expect(rotated.state.coaching.prepId).toBe('pack-the-paint');
-    const reparsed = universeStateSchema.parse(
-      JSON.parse(JSON.stringify(rotated.state)) as unknown,
-    );
+    const reparsed = universeStateSchema.parse(JSON.parse(JSON.stringify(rotated.state)) as unknown);
     expect(reparsed.coaching.schemeId).toBe('heliocentric');
     expect(reparsed.coaching.prepId).toBe('pack-the-paint');
-    const cleared = apply(rotated.state, {
-      type: 'set-hot-seat-coaching',
-      prepId: null,
-    });
+    const cleared = apply(rotated.state, { type: 'set-hot-seat-coaching', prepId: null });
     expect(cleared.result.status).toBe('accepted');
     expect(cleared.state.coaching.prepId).toBeUndefined();
 
@@ -486,15 +502,11 @@ describe('hot seat decisions and interactive systems', () => {
     const firstRound = block.assets.find((asset) => asset.kind === 'pick' && asset.round === 1);
     if (firstRound === undefined) throw new Error('missing pick asset');
     const offers = universeShopTradeAsset(state, firstRound.assetId, { maxOffers: 3 });
-    expect(offers.every((offer) => offer.proposal.sides[0]?.teamId === state.userTeamId)).toBe(
-      true,
-    );
+    expect(offers.every((offer) => offer.proposal.sides[0]?.teamId === state.userTeamId)).toBe(true);
     const userRoster = block.players;
     const bestPartnerPlayer = state.players
       .filter((player) => player.teamId !== state.userTeamId)
-      .sort(
-        (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating,
-      )[0];
+      .sort((left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating)[0];
     const lowUserPlayer = userRoster[userRoster.length - 1];
     const partnerId = bestPartnerPlayer?.teamId;
     if (bestPartnerPlayer === undefined || lowUserPlayer === undefined || partnerId === undefined) {
@@ -548,15 +560,11 @@ describe('hot seat decisions and interactive systems', () => {
     expect(counters.length).toBeGreaterThan(0);
     const executable = counters[0];
     if (executable === undefined) throw new Error('missing counter');
-    const balanceBefore = state.players.filter(
-      (player) => player.teamId === state.userTeamId,
-    ).length;
+    const balanceBefore = state.players.filter((player) => player.teamId === state.userTeamId).length;
     const outcome = apply(state, { type: 'execute-hot-seat-trade', proposal: executable.proposal });
     expect(outcome.result.status).toBe('accepted');
     expect(outcome.state.gmLedger.some((entry) => entry.kind === 'trade')).toBe(true);
-    expect(
-      outcome.state.players.filter((player) => player.teamId === state.userTeamId).length,
-    ).toBeGreaterThan(0);
+    expect(outcome.state.players.filter((player) => player.teamId === state.userTeamId).length).toBeGreaterThan(0);
     expect(balanceBefore).toBeGreaterThan(0);
   });
 
@@ -578,36 +586,23 @@ describe('hot seat decisions and interactive systems', () => {
     const view = universeLotteryRevealView(revealCommand.state);
     expect(view?.picks).toHaveLength(1);
     expect(view?.picks[0]?.ownerTeamId).toBeTruthy();
-    const revealAll = apply(revealCommand.state, {
-      type: 'reveal-hot-seat-lottery',
-      entries: 14,
-    });
+    const revealAll = apply(revealCommand.state, { type: 'reveal-hot-seat-lottery', entries: 14 });
     expect(revealAll.result.status).toBe('accepted');
-    expect(revealAll.state.draft?.lotteryRevealCount).toBe(
-      revealAll.state.draft?.lottery.reveal.length,
-    );
+    expect(revealAll.state.draft?.lotteryRevealCount).toBe(revealAll.state.draft?.lottery.reveal.length);
     expect(universeLotteryRevealView(revealAll.state)?.fullyRevealed).toBe(true);
 
-    const scoutCommand = apply(revealAll.state, {
-      type: 'scout-hot-seat-prospect',
-      prospectId: 'hs-2027-p001',
-    });
+    const scoutCommand = apply(revealAll.state, { type: 'scout-hot-seat-prospect', prospectId: 'hs-2027-p001' });
     expect(scoutCommand.result.status).toBe('accepted');
     expect(scoutCommand.state.draft?.workoutProspectIds).toContain('hs-2027-p001');
     const board = universeDraftBoard(scoutCommand.state);
-    expect(
-      board?.scouted.find((prospect) => prospect.prospectId === 'hs-2027-p001')?.scoutingLevel,
-    ).toBe('full-workout');
+    expect(board?.scouted.find((prospect) => prospect.prospectId === 'hs-2027-p001')?.scoutingLevel).toBe('full-workout');
     const skip = apply(scoutCommand.state, { type: 'simulate-hot-seat-draft-picks' });
     expect(skip.result.status).toBe('accepted');
     expect(skip.state.phase).toBe('lottery-and-draft');
     expect(universeLotteryRevealView(skip.state)?.fullyRevealed).toBe(true);
     expect(skip.state.draft?.picks.length).toBeGreaterThanOrEqual(0);
     if (skip.state.draft?.picks[skip.state.draft.picks.length]?.teamId === state.userTeamId) {
-      const pickCommand = apply(skip.state, {
-        type: 'make-hot-seat-draft-pick',
-        prospectId: 'hs-2027-p002',
-      });
+      const pickCommand = apply(skip.state, { type: 'make-hot-seat-draft-pick', prospectId: 'hs-2027-p002' });
       expect(['accepted', 'rejected']).toContain(pickCommand.result.status);
     }
     const auto = apply(skip.state, { type: 'run-hot-seat-draft' });
@@ -629,21 +624,12 @@ describe('hot seat decisions and interactive systems', () => {
 
   test('historical draft catalog flows through auto draft and carries real rookie identity', () => {
     const seasonKey = seasonKeySchema.parse('2014-15');
-    const race = buildSeasonDraftCandidate({
-      franchiseId: 'team-01',
-      eraId: '2010s',
-      index: 3,
-    });
+    const race = buildSeasonDraftCandidate({ franchiseId: 'team-01', eraId: '2010s', index: 3 });
     const realPlayerId = 'p-hist-rookie-1';
     const realRookie = {
       ...race,
       playerId: playerIdSchema.parse(realPlayerId),
-      playerVersionId: playerVersionId(
-        playerIdSchema.parse(realPlayerId),
-        franchiseIdSchema.parse('team-01'),
-        '2010s',
-        seasonKey,
-      ),
+      playerVersionId: playerVersionId(playerIdSchema.parse(realPlayerId), franchiseIdSchema.parse('team-01'), '2010s', seasonKey),
       franchiseId: franchiseIdSchema.parse('team-01'),
       seasonKey,
       displayName: 'Real Rookie Wing',
@@ -653,11 +639,7 @@ describe('hot seat decisions and interactive systems', () => {
       draftPick: 1,
       summaryRatings: { ...race.summaryRatings, overallRating: 84 },
     };
-    const filler = buildSeasonDraftCandidate({
-      franchiseId: 'team-02',
-      eraId: '2010s',
-      index: 4,
-    });
+    const filler = buildSeasonDraftCandidate({ franchiseId: 'team-02', eraId: '2010s', index: 4 });
     const catalog: UniverseHistoricalCatalog = {
       schemaVersion: 1,
       catalogVersion: 'test-catalog',
@@ -688,23 +670,13 @@ describe('hot seat decisions and interactive systems', () => {
     state.phase = 'lottery-and-draft';
     const started = startUniverseDraft(state);
     const env: UniverseCommandEnvironment = { ...ENV, historicalCatalog: catalog };
-    const revealed = applyUniverseCommand(
-      state,
-      command(state, { type: 'reveal-hot-seat-lottery', entries: 14 }),
-      env,
-    );
+    const revealed = applyUniverseCommand(state, command(state, { type: 'reveal-hot-seat-lottery', entries: 14 }), env);
     expect(revealed.result.status).toBe('accepted');
     const board = universeDraftBoard(revealed.state, catalog);
-    const historicalProspect = board?.prospects.find(
-      (prospect) => prospect.displayName === 'Real Rookie Wing',
-    );
+    const historicalProspect = board?.prospects.find((prospect) => prospect.displayName === 'Real Rookie Wing');
     expect(historicalProspect?.historicalPlayerId).toBe(realPlayerId);
     expect(started.draftYear).toBe(2014);
-    const done = applyUniverseCommand(
-      revealed.state,
-      command(revealed.state, { type: 'run-hot-seat-draft' }),
-      env,
-    );
+    const done = applyUniverseCommand(revealed.state, command(revealed.state, { type: 'run-hot-seat-draft' }), env);
     expect(done.result.status).toBe('accepted');
     expect(done.state.phase).toBe('options-extensions-fa');
     const graduated = done.state.players.find((player) => player.playerId === realPlayerId);
@@ -721,8 +693,7 @@ describe('hot seat decisions and interactive systems', () => {
     startUniverseOffseason(state);
     const session = state.offseason;
     if (session === null) throw new Error('missing offseason session');
-    const fa =
-      session.freeAgents.find((entry) => entry.wave === 'wave-1-star') ?? session.freeAgents[0];
+    const fa = session.freeAgents.find((entry) => entry.wave === 'wave-1-star') ?? session.freeAgents[0];
     if (fa === undefined) throw new Error('missing free agent');
     fa.player.age = 21;
     const team = state.teams.find((entry) => entry.teamId !== state.userTeamId);
@@ -740,14 +711,7 @@ describe('hot seat decisions and interactive systems', () => {
     firstPlayer.contract.salaryDollars += OFFSEASON_CAP_LINE_DOLLARS - 30_000 - payroll;
     expect(firstPlayer.contract.salaryDollars).toBeGreaterThan(0);
 
-    const offer = _generateOfferForTeam({
-      state,
-      session,
-      fa,
-      wave: fa.wave,
-      teamId: team.teamId,
-      personality: team.gmPersonality,
-    });
+    const offer = _generateOfferForTeam({ state, session, fa, wave: fa.wave, teamId: team.teamId, personality: team.gmPersonality });
     expect(offer === null || offer.firstYearSalaryDollars > 0).toBe(true);
   });
 
@@ -825,18 +789,13 @@ describe('hot seat decisions and interactive systems', () => {
     expect(optionPlayer?.contract.signedSeasonKey).toBe(seasonKeyForYear(state.seasonYear + 1));
 
     const star = state.players.find(
-      (player) =>
-        player.teamId === state.userTeamId &&
-        player.contract.yearsRemaining <= 2 &&
-        player.summaryRatings.overallRating >= 80,
+      (player) => player.teamId === state.userTeamId && player.contract.yearsRemaining <= 2 && player.summaryRatings.overallRating >= 80,
     );
     if (star === undefined) throw new Error('missing extension eligible star');
     star.starPatience = 95;
     const extension = offerUniverseExtension(state, star.playerId, undefined, undefined);
     expect(extension.extension.playerId).toBe(star.playerId);
-    expect(state.offseason?.extensions.some((entry) => entry.playerId === star.playerId)).toBe(
-      true,
-    );
+    expect(state.offseason?.extensions.some((entry) => entry.playerId === star.playerId)).toBe(true);
 
     let board = universeOffseasonBoard(state);
     if (board === null) throw new Error('missing offseason board');
@@ -871,9 +830,7 @@ describe('hot seat decisions and interactive systems', () => {
       option: 'none',
     });
     expect(bid.wave).toBe('wave-1-star');
-    expect(
-      universeOffseasonBoard(state)?.freeAgents.find((fa) => fa.playerId === targetId)?.userOffer,
-    ).not.toBeNull();
+    expect(universeOffseasonBoard(state)?.freeAgents.find((fa) => fa.playerId === targetId)?.userOffer).not.toBeNull();
 
     const illegalOffer = applyUniverseCommand(
       state,
@@ -899,10 +856,7 @@ describe('hot seat decisions and interactive systems', () => {
 
     const delegated = buildLeague({ seed: testSeed('delegated') });
     delegated.phase = 'options-extensions-fa';
-    const delegation = apply(delegated, {
-      type: 'set-hot-seat-offseason-delegation',
-      delegated: true,
-    });
+    const delegation = apply(delegated, { type: 'set-hot-seat-offseason-delegation', delegated: true });
     expect(delegation.result.status).toBe('accepted');
     const open = apply(delegation.state, { type: 'advance-hot-seat-offseason-step' });
     expect(open.result.rejection).toBeNull();
@@ -915,9 +869,7 @@ describe('hot seat decisions and interactive systems', () => {
   test('star patience is consequential, updates events, and powers the patience board', () => {
     const state = buildLeague();
     synthesizeSeason(state, { wins: 22, userFinish: 'missed' });
-    const star = state.players.find(
-      (player) => player.teamId === state.userTeamId && player.summaryRatings.overallRating >= 80,
-    );
+    const star = state.players.find((player) => player.teamId === state.userTeamId && player.summaryRatings.overallRating >= 80);
     if (star === undefined) throw new Error('missing star');
     star.starPatience = 48;
     const before = star.starPatience;
@@ -939,9 +891,7 @@ describe('hot seat decisions and interactive systems', () => {
     if (tank === undefined || buyer === undefined) throw new Error('missing teams');
     tank.gmPersonality = 'tank-commander';
     buyer.gmPersonality = 'win-now-desperate';
-    const veteran = base.players
-      .filter((player) => player.teamId === tank.teamId)
-      .sort((left, right) => right.age - left.age)[0];
+    const veteran = base.players.filter((player) => player.teamId === tank.teamId).sort((left, right) => right.age - left.age)[0];
     if (veteran === undefined) throw new Error('missing veteran');
     veteran.age = 33;
     const deadline = base.header.tradeDeadlineSlot;
@@ -1033,9 +983,7 @@ describe('hot seat free-agency negotiation', () => {
       option: 'none',
     });
     board = universeOffseasonBoard(state);
-    expect(
-      board?.freeAgents.find((fa) => fa.playerId === target.playerId)?.negotiation?.revisedBids,
-    ).toBe(1);
+    expect(board?.freeAgents.find((fa) => fa.playerId === target.playerId)?.negotiation?.revisedBids).toBe(1);
     expect(universeStateSchema.parse(state)).toEqual(state);
   });
 
@@ -1092,8 +1040,7 @@ describe('hot seat free-agency negotiation', () => {
     for (const multiplier of [1, 1.15, 1.3, 1.5]) {
       const candidateBid = {
         contractType: 'cap-space' as const,
-        firstYearSalaryDollars:
-          Math.round((target.expectedSalaryDollars * multiplier) / 100_000) * 100_000,
+        firstYearSalaryDollars: Math.round((target.expectedSalaryDollars * multiplier) / 100_000) * 100_000,
         years: 4,
         option: 'none' as const,
         role: 'star' as const,
@@ -1108,31 +1055,20 @@ describe('hot seat free-agency negotiation', () => {
     if (winningBid === null) throw new Error('no frontrunner bid found for promise test');
     submitUniverseFreeAgentBid(state, target.playerId, winningBid);
     let guard = 0;
-    while (
-      !state.offseason?.signings.some((signing) => signing.playerId === target.playerId) &&
-      guard < 16
-    ) {
+    while (!state.offseason?.signings.some((signing) => signing.playerId === target.playerId) && guard < 16) {
       guard += 1;
       advanceUniverseFreeAgencyDay(state);
     }
     const signing = state.offseason?.signings.find((entry) => entry.playerId === target.playerId);
     expect(signing?.teamId).toBe(state.userTeamId);
-    expect(state.rolePromises?.[target.playerId]).toEqual({
-      teamId: state.userTeamId,
-      role: 'star',
-      minutes: 34,
-    });
-    expect(state.players.find((player) => player.playerId === target.playerId)?.teamId).toBe(
-      state.userTeamId,
-    );
+    expect(state.rolePromises?.[target.playerId]).toEqual({ teamId: state.userTeamId, role: 'star', minutes: 34 });
+    expect(state.players.find((player) => player.playerId === target.playerId)?.teamId).toBe(state.userTeamId);
     expect(universeStateSchema.parse(state)).toEqual(state);
   });
 
   test('restricted offer sheets can be matched by the incumbent', () => {
     const state = buildLeague();
-    const crafted = state.players.find(
-      (player) => player.teamId !== state.userTeamId && player.contract.yearsRemaining === 1,
-    );
+    const crafted = state.players.find((player) => player.teamId !== state.userTeamId && player.contract.yearsRemaining === 1);
     if (crafted === undefined) throw new Error('missing expiring rival player');
     crafted.age = 22;
     crafted.contract.rookieScale = true;
@@ -1155,8 +1091,7 @@ describe('hot seat free-agency negotiation', () => {
     for (const multiplier of [1, 1.15, 1.3]) {
       const candidateBid = {
         contractType: 'cap-space' as const,
-        firstYearSalaryDollars:
-          Math.round((target.expectedSalaryDollars * multiplier) / 100_000) * 100_000,
+        firstYearSalaryDollars: Math.round((target.expectedSalaryDollars * multiplier) / 100_000) * 100_000,
         years: 3,
         option: 'none' as const,
       };
@@ -1171,9 +1106,7 @@ describe('hot seat free-agency negotiation', () => {
     expect(submitted.wave).toBe('wave-1-star');
     advanceUniverseOffseasonStep(state);
     const signing = state.offseason?.signings.find((entry) => entry.playerId === target.playerId);
-    const negotiation = universeOffseasonBoard(state)?.freeAgents.find(
-      (fa) => fa.playerId === target.playerId,
-    )?.negotiation;
+    const negotiation = universeOffseasonBoard(state)?.freeAgents.find((fa) => fa.playerId === target.playerId)?.negotiation;
     if (signing?.teamId === target.incumbentTeamId && signing.reason.includes('matched')) {
       expect(negotiation?.status).toBe('matched');
     } else {
@@ -1187,9 +1120,7 @@ describe('hot seat free-agency negotiation', () => {
 
   test('sign-and-trades enforce consideration, consent and trade review, then execute', () => {
     const state = buildLeague();
-    const crafted = state.players.find(
-      (player) => player.teamId !== state.userTeamId && player.contract.yearsRemaining === 1,
-    );
+    const crafted = state.players.find((player) => player.teamId !== state.userTeamId && player.contract.yearsRemaining === 1);
     if (crafted === undefined) throw new Error('missing expiring rival player');
     crafted.age = 27;
     crafted.contract.birdRights = true;
@@ -1229,9 +1160,7 @@ describe('hot seat free-agency negotiation', () => {
     const userStars = state.players
       .filter((player) => player.teamId === state.userTeamId)
       .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating);
-    const firstRound = state.draftAssets.find(
-      (asset) => asset.ownerTeamId === state.userTeamId && asset.round === 1,
-    );
+    const firstRound = state.draftAssets.find((asset) => asset.ownerTeamId === state.userTeamId && asset.round === 1);
     const packages: { players: string[]; assets: string[] }[] = [];
     for (const star of userStars.slice(0, 3)) {
       packages.push({ players: [star.playerId], assets: [] });
@@ -1241,19 +1170,12 @@ describe('hot seat free-agency negotiation', () => {
     }
     if (userStars.length >= 2) {
       packages.push({
-        players: [userStars[0]?.playerId ?? '', userStars[1]?.playerId ?? ''].filter(
-          (id) => id !== '',
-        ),
+        players: [userStars[0]?.playerId ?? '', userStars[1]?.playerId ?? ''].filter((id) => id !== ''),
         assets: firstRound === undefined ? [] : [firstRound.pickId],
       });
     }
     let legalInput: Parameters<typeof evaluateUniverseSignAndTrade>[1] | null = null;
-    for (const salary of [
-      expected,
-      Math.round(expected * 1.15),
-      Math.round(expected * 1.3),
-      45_000_000,
-    ]) {
+    for (const salary of [expected, Math.round(expected * 1.15), Math.round(expected * 1.3), 45_000_000]) {
       for (const pack of packages) {
         const candidate = {
           playerId: target.playerId,
@@ -1281,9 +1203,7 @@ describe('hot seat free-agency negotiation', () => {
     expect(signed?.teamId).toBe(state.userTeamId);
     expect(signed?.contract.birdRights).toBe(true);
     for (const playerId of outgoingIds) {
-      expect(state.players.find((player) => player.playerId === playerId)?.teamId).toBe(
-        incumbentTeamId,
-      );
+      expect(state.players.find((player) => player.playerId === playerId)?.teamId).toBe(incumbentTeamId);
     }
     expect(state.rolePromises?.[target.playerId]?.role).toBe('star');
     const recent = universeOffseasonBoard(state)?.recentSignings?.[0];

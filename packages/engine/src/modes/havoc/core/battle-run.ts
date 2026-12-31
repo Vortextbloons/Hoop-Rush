@@ -53,10 +53,7 @@ function runBattleLedger(
 
 function battleResultOf(
   input: HavocBattleInput,
-  raw: Pick<
-    ReturnType<HavocBattleWasmSimulation['run']>,
-    'home' | 'away' | 'overtimePeriods' | 'rollups' | 'highlights'
-  >,
+  raw: Pick<ReturnType<HavocBattleWasmSimulation['run']>, 'home' | 'away' | 'overtimePeriods' | 'rollups' | 'highlights'>,
   inputDigest: string,
   context: EngineContext,
 ): HavocBattleResult {
@@ -80,11 +77,7 @@ function battleResultOf(
   };
 }
 
-export function buildRun(
-  input: HavocBattleInput,
-  context: EngineContext,
-  options: HavocBattleOptions,
-): HavocBattleRun {
+export function buildRun(input: HavocBattleInput, context: EngineContext, options: HavocBattleOptions): HavocBattleRun {
   const { raw, inputDigest } = runBattle(input, context, options);
   const result = battleResultOf(input, raw, inputDigest, context);
   const tape: HavocBattleTape = {
@@ -95,23 +88,11 @@ export function buildRun(
     events: raw.events,
     scoring: raw.scoring,
   };
-  return {
-    result,
-    tape,
-    auditFacts: { inputDigest: result.inputDigest, resultValidated: true },
-  };
+  return { result, tape, auditFacts: { inputDigest: result.inputDigest, resultValidated: true } };
 }
 
-export function buildCompactRun(
-  input: HavocBattleInput,
-  context: EngineContext,
-  options: HavocBattleOptions,
-): HavocBattleCompactRun {
+export function buildCompactRun(input: HavocBattleInput, context: EngineContext, options: HavocBattleOptions): HavocBattleCompactRun {
   const { raw, inputDigest } = runBattleLedger(input, context, options);
   const result = battleResultOf(input, raw, inputDigest, context);
-  return {
-    result,
-    ledger: raw.ledger,
-    auditFacts: { inputDigest: result.inputDigest, resultValidated: true },
-  };
+  return { result, ledger: raw.ledger, auditFacts: { inputDigest: result.inputDigest, resultValidated: true } };
 }

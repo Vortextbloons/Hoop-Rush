@@ -30,12 +30,8 @@
   function signed(value: number): string {
     return value >= 0 ? `+${String(value)}` : String(value);
   }
-  const havocTeamUsage = $derived(
-    havocTeamUsageOf((comparison?.slots ?? []).map((slot) => slot.havoc.combined)),
-  );
-  const normalTeamUsage = $derived(
-    havocTeamUsageOf((comparison?.slots ?? []).map((slot) => slot.normal.combined)),
-  );
+  const havocTeamUsage = $derived(havocTeamUsageOf((comparison?.slots ?? []).map((slot) => slot.havoc.combined)));
+  const normalTeamUsage = $derived(havocTeamUsageOf((comparison?.slots ?? []).map((slot) => slot.normal.combined)));
   function trueShooting(line: HavocStatLine): string {
     return trueShootingPct(line.points, line.fieldGoals.attempted, line.freeThrows.attempted);
   }
@@ -51,10 +47,7 @@
     return delta === null ? '—' : `${delta >= 0 ? '+' : ''}${(delta * 100).toFixed(1)} pp`;
   }
   type ParticipantRow = HavocComparison['slots'][number]['havoc']['lines'][number];
-  type CombinedRow = {
-    key: 'havoc' | 'normal' | 'delta';
-    label: string;
-  };
+  type CombinedRow = { key: 'havoc' | 'normal' | 'delta'; label: string };
   const comparisonRows: readonly CombinedRow[] = [
     { key: 'havoc', label: 'Havoc combined' },
     { key: 'normal', label: 'Normal combined' },
@@ -62,11 +55,7 @@
   ];
   const lineColumns: readonly PlayerStatColumn<ParticipantRow>[] = [
     { key: 'points', label: 'Pts', value: (line) => line.line.points },
-    {
-      key: 'fieldGoals',
-      label: 'FG',
-      value: (line) => `${line.line.fieldGoals.made}/${line.line.fieldGoals.attempted}`,
-    },
+    { key: 'fieldGoals', label: 'FG', value: (line) => `${line.line.fieldGoals.made}/${line.line.fieldGoals.attempted}` },
     { key: 'trueShooting', label: 'TS%', value: (line) => trueShooting(line.line) },
     { key: 'usage', label: 'USG%', value: (line) => usageShare(line.line, havocTeamUsage) },
     { key: 'rebounds', label: 'Reb', value: (line) => line.line.rebounds.total },
@@ -76,9 +65,7 @@
     { key: 'turnovers', label: 'TO', value: (line) => line.line.turnovers },
     { key: 'fouls', label: 'PF', value: (line) => line.line.fouls },
   ];
-  function combinedTotal(
-    slot: HavocComparison['slots'][number],
-  ): PlayerStatsTotals<ParticipantRow> {
+  function combinedTotal(slot: HavocComparison['slots'][number]): PlayerStatsTotals<ParticipantRow> {
     return {
       label: 'Combined (slot total)',
       value: (column) => {
@@ -110,18 +97,12 @@
       },
     };
   }
-  function comparisonColumns(
-    slot: HavocComparison['slots'][number],
-  ): readonly PlayerStatColumn<CombinedRow>[] {
+  function comparisonColumns(slot: HavocComparison['slots'][number]): readonly PlayerStatColumn<CombinedRow>[] {
     function sideOf(row: CombinedRow): HavocStatLine {
       return row.key === 'normal' ? slot.normal.combined : slot.havoc.combined;
     }
     return [
-      {
-        key: 'points',
-        label: 'Pts',
-        value: (row) => (row.key === 'delta' ? signed(slot.deltas.points) : sideOf(row).points),
-      },
+      { key: 'points', label: 'Pts', value: (row) => (row.key === 'delta' ? signed(slot.deltas.points) : sideOf(row).points) },
       {
         key: 'fieldGoals',
         label: 'FG',
@@ -133,10 +114,7 @@
       {
         key: 'trueShooting',
         label: 'TS%',
-        value: (row) =>
-          row.key === 'delta'
-            ? trueShootingDelta(slot.havoc.combined, slot.normal.combined)
-            : trueShooting(sideOf(row)),
+        value: (row) => (row.key === 'delta' ? trueShootingDelta(slot.havoc.combined, slot.normal.combined) : trueShooting(sideOf(row))),
       },
       {
         key: 'usage',
@@ -146,49 +124,19 @@
             ? usageDelta(slot.havoc.combined, slot.normal.combined)
             : usageShare(sideOf(row), row.key === 'normal' ? normalTeamUsage : havocTeamUsage),
       },
-      {
-        key: 'rebounds',
-        label: 'Reb',
-        value: (row) =>
-          row.key === 'delta' ? signed(slot.deltas.rebounds) : sideOf(row).rebounds.total,
-      },
-      {
-        key: 'assists',
-        label: 'Ast',
-        value: (row) => (row.key === 'delta' ? signed(slot.deltas.assists) : sideOf(row).assists),
-      },
-      {
-        key: 'steals',
-        label: 'Stl',
-        value: (row) => (row.key === 'delta' ? signed(slot.deltas.steals) : sideOf(row).steals),
-      },
-      {
-        key: 'blocks',
-        label: 'Blk',
-        value: (row) => (row.key === 'delta' ? signed(slot.deltas.blocks) : sideOf(row).blocks),
-      },
-      {
-        key: 'turnovers',
-        label: 'TO',
-        value: (row) =>
-          row.key === 'delta' ? signed(slot.deltas.turnovers) : sideOf(row).turnovers,
-      },
-      {
-        key: 'fouls',
-        label: 'PF',
-        value: (row) => (row.key === 'delta' ? signed(slot.deltas.fouls) : sideOf(row).fouls),
-      },
+      { key: 'rebounds', label: 'Reb', value: (row) => (row.key === 'delta' ? signed(slot.deltas.rebounds) : sideOf(row).rebounds.total) },
+      { key: 'assists', label: 'Ast', value: (row) => (row.key === 'delta' ? signed(slot.deltas.assists) : sideOf(row).assists) },
+      { key: 'steals', label: 'Stl', value: (row) => (row.key === 'delta' ? signed(slot.deltas.steals) : sideOf(row).steals) },
+      { key: 'blocks', label: 'Blk', value: (row) => (row.key === 'delta' ? signed(slot.deltas.blocks) : sideOf(row).blocks) },
+      { key: 'turnovers', label: 'TO', value: (row) => (row.key === 'delta' ? signed(slot.deltas.turnovers) : sideOf(row).turnovers) },
+      { key: 'fouls', label: 'PF', value: (row) => (row.key === 'delta' ? signed(slot.deltas.fouls) : sideOf(row).fouls) },
     ];
   }
 </script>
 
 <div class="flex min-w-0 flex-col gap-4" data-havoc-report>
   <Panel as="section" padding="md" aria-labelledby="havoc-report-heading">
-    <SectionHeading
-      eyebrow={`Havoc Report · ${report.runId}`}
-      headingId="havoc-report-heading"
-      align="end"
-    >
+    <SectionHeading eyebrow={`Havoc Report · ${report.runId}`} headingId="havoc-report-heading" align="end">
       {#snippet title()}
         {havocRecordLabel(report.havoc.wins, report.havoc.losses)}
         {#if report.perfectSeason}
@@ -202,24 +150,9 @@
       {/snippet}
     </SectionHeading>
     <StatGrid class="mt-3" columns={4} mobile={2} gap="md">
-      <StatTile
-        label="Points for"
-        size="sm"
-        valueClass="font-mono"
-        value={report.havoc.pointsFor}
-      />
-      <StatTile
-        label="Points against"
-        size="sm"
-        valueClass="font-mono"
-        value={report.havoc.pointsAgainst}
-      />
-      <StatTile
-        label="Differential"
-        size="sm"
-        valueClass="font-mono"
-        value={report.havoc.differential}
-      />
+      <StatTile label="Points for" size="sm" valueClass="font-mono" value={report.havoc.pointsFor} />
+      <StatTile label="Points against" size="sm" valueClass="font-mono" value={report.havoc.pointsAgainst} />
+      <StatTile label="Differential" size="sm" valueClass="font-mono" value={report.havoc.differential} />
       <StatTile
         label="Direct mutation points"
         size="sm"
@@ -267,12 +200,7 @@
   </Panel>
 
   <Panel as="section" padding="md" aria-labelledby="havoc-report-lineup">
-    <SectionHeading
-      title="Drafted lineup & packages"
-      headingId="havoc-report-lineup"
-      level={3}
-      size="sm"
-    />
+    <SectionHeading title="Drafted lineup & packages" headingId="havoc-report-lineup" level={3} size="sm" />
     <ul class="mt-3 flex flex-col gap-2">
       {#each report.lineup as entry (entry.slot)}
         <li class="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1">
@@ -345,12 +273,7 @@
   </div>
 
   <Panel as="section" padding="md" aria-labelledby="havoc-report-wildest">
-    <SectionHeading
-      title="Wildest recorded games"
-      headingId="havoc-report-wildest"
-      level={3}
-      size="sm"
-    />
+    <SectionHeading title="Wildest recorded games" headingId="havoc-report-wildest" level={3} size="sm" />
     {#if report.wildestGames.length === 0}
       <EmptyState class="mt-2" title="No games recorded yet" surface="none" />
     {:else}
@@ -422,9 +345,7 @@
               </PlayerStatsTable>
             </div>
             <p class="mt-2 font-mono text-[11px] text-muted-foreground">
-              Production index {slot.productionIndex.havoc} vs {slot.productionIndex.normal} · gain {signed(
-                slot.productionIndex.gain,
-              )}
+              Production index {slot.productionIndex.havoc} vs {slot.productionIndex.normal} · gain {signed(slot.productionIndex.gain)}
             </p>
           </div>
         {/each}

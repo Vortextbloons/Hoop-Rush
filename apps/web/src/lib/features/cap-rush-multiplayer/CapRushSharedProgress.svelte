@@ -1,8 +1,5 @@
 <script lang="ts">
-  import type {
-    CapRushMultiplayerSeatId,
-    CapRushMultiplayerState,
-  } from '@hoop-rush/data-contracts';
+  import type { CapRushMultiplayerSeatId, CapRushMultiplayerState } from '@hoop-rush/data-contracts';
   import { CAP_RUSH_GAME_COUNT } from '@hoop-rush/data-contracts';
   import { capRushMultiplayerPendingH2H } from '@hoop-rush/application/cap-rush-multiplayer';
   import { capRushMultiplayerSeasonWindow } from './cap-rush-multiplayer-derived.js';
@@ -48,40 +45,20 @@
 
   const season = $derived(roomState.season);
   const locked = $derived(roomState.locked);
-  const window = $derived(
-    season === null || locked === null
-      ? null
-      : capRushMultiplayerSeasonWindow(locked, season.games, displayedSlot),
-  );
+  const window = $derived(season === null || locked === null ? null : capRushMultiplayerSeasonWindow(locked, season.games, displayedSlot));
   const visibleGames = $derived(window?.games ?? []);
   const records = $derived(window?.records ?? null);
   const localRecord = $derived(records === null ? null : records[localSeat]);
   const otherSeat = $derived(localSeat === 'p1' ? ('p2' as const) : ('p1' as const));
   const otherRecord = $derived(records === null ? null : records[otherSeat]);
-  const localName = $derived(
-    locked === null ? null : locked.seats[localSeat].franchise.displayName,
-  );
-  const otherName = $derived(
-    locked === null ? null : locked.seats[otherSeat].franchise.displayName,
-  );
-  const localIdentity = $derived(
-    locked === null || art === null
-      ? null
-      : art.teamFor(locked.seats[localSeat].franchise.franchiseId),
-  );
-  const otherIdentity = $derived(
-    locked === null || art === null
-      ? null
-      : art.teamFor(locked.seats[otherSeat].franchise.franchiseId),
-  );
+  const localName = $derived(locked === null ? null : locked.seats[localSeat].franchise.displayName);
+  const otherName = $derived(locked === null ? null : locked.seats[otherSeat].franchise.displayName);
+  const localIdentity = $derived(locked === null || art === null ? null : art.teamFor(locked.seats[localSeat].franchise.franchiseId));
+  const otherIdentity = $derived(locked === null || art === null ? null : art.teamFor(locked.seats[otherSeat].franchise.franchiseId));
   const h2h = $derived(capRushMultiplayerPendingH2H({ state: roomState, locked }));
   const played = $derived(localRecord?.played ?? 0);
   const remaining = $derived(Math.max(0, CAP_RUSH_GAME_COUNT - played));
-  const h2hGame = $derived(
-    h2h === null || season === null
-      ? null
-      : (season.games.find((game) => game.gameId === h2h.gameId) ?? null),
-  );
+  const h2hGame = $derived(h2h === null || season === null ? null : (season.games.find((game) => game.gameId === h2h.gameId) ?? null));
   const localH2HConfirmed = $derived(h2h !== null && !h2h.missing.includes(localSeat));
   const latest = $derived.by(() => {
     if (season === null || locked === null) return null;
@@ -103,43 +80,23 @@
       pointsAgainst,
       won: pointsFor > pointsAgainst,
       teams: [
-        {
-          key: 'you',
-          label: locked.seats[localSeat].franchise.displayName,
-          score: pointsFor,
-          winner: pointsFor > pointsAgainst,
-        },
-        {
-          key: 'opponent',
-          label: teamName(opponentId),
-          score: pointsAgainst,
-          winner: pointsFor < pointsAgainst,
-        },
+        { key: 'you', label: locked.seats[localSeat].franchise.displayName, score: pointsFor, winner: pointsFor > pointsAgainst },
+        { key: 'opponent', label: teamName(opponentId), score: pointsAgainst, winner: pointsFor < pointsAgainst },
       ] as const,
     };
   });
-  const latestIdentity = $derived(
-    latest === null || art === null ? null : art.teamFor(latest.opponentId),
-  );
+  const latestIdentity = $derived(latest === null || art === null ? null : art.teamFor(latest.opponentId));
 
   const nextStep = $derived.by((): NextStep => {
     if (season === null) {
-      return {
-        title: 'The shared season is not ready.',
-        detail: '',
-        action: null,
-        actionLabel: '',
-        mine: false,
-      };
+      return { title: 'The shared season is not ready.', detail: '', action: null, actionLabel: '', mine: false };
     }
 
     if (h2h !== null) {
       const localMissing = h2h.missing.includes(localSeat);
       const confirmed = 2 - h2h.missing.length;
       return {
-        title: localMissing
-          ? `Head-to-head ready · Game ${h2h.slot}`
-          : `You confirmed · Game ${h2h.slot}`,
+        title: localMissing ? `Head-to-head ready · Game ${h2h.slot}` : `You confirmed · Game ${h2h.slot}`,
         detail: localMissing
           ? 'Both players must confirm this result. Watch the broadcast, then continue when it ends.'
           : `Waiting for your opponent to watch and confirm. ${confirmed} of 2 confirmed; the season continues once both players confirm.`,
@@ -150,22 +107,10 @@
     }
 
     if (season.frontierSlot >= CAP_RUSH_GAME_COUNT) {
-      return {
-        title: 'Regular season complete',
-        detail: '',
-        action: null,
-        actionLabel: '',
-        mine: false,
-      };
+      return { title: 'Regular season complete', detail: '', action: null, actionLabel: '', mine: false };
     }
 
-    return {
-      title: 'Simulating the season',
-      detail: '',
-      action: null,
-      actionLabel: '',
-      mine: false,
-    };
+    return { title: 'Simulating the season', detail: '', action: null, actionLabel: '', mine: false };
   });
 
   function teamName(teamId: string): string {
@@ -176,21 +121,14 @@
 {#if season === null || locked === null || records === null || localRecord === null || otherRecord === null}
   <p class="text-sm text-muted-foreground">The shared season is not ready yet.</p>
 {:else}
-  <Panel
-    as="section"
-    padding="none"
-    class="season-hero flex min-w-0 flex-col gap-5 p-4 sm:p-6 lg:p-7"
-    data-cap-rush-shared-progress
-  >
+  <Panel as="section" padding="none" class="season-hero flex min-w-0 flex-col gap-5 p-4 sm:p-6 lg:p-7" data-cap-rush-shared-progress>
     <div class="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-end">
       <div class="min-w-0">
         <p class="ui-label">
           Shared season · Through game {Math.floor(displayedSlot)} of {CAP_RUSH_GAME_COUNT}
         </p>
         <div class="mt-2 flex flex-wrap items-end gap-x-4 gap-y-1">
-          <h2
-            class="font-display text-6xl leading-none font-extrabold tracking-tight tabular-nums sm:text-7xl"
-          >
+          <h2 class="font-display text-6xl leading-none font-extrabold tracking-tight tabular-nums sm:text-7xl">
             {localRecord.wins}–{localRecord.losses}
           </h2>
           <div class="min-w-0 pb-1">
@@ -215,12 +153,7 @@
       <div class="min-w-0">
         <StatGrid columns={3} mobile={2}>
           <StatTile label="Points for" size="lg" surface="tile" value={localRecord.pointsFor} />
-          <StatTile
-            label="Points against"
-            size="lg"
-            surface="tile"
-            value={localRecord.pointsAgainst}
-          />
+          <StatTile label="Points against" size="lg" surface="tile" value={localRecord.pointsAgainst} />
           <StatTile label="Remaining" size="lg" surface="tile" value={remaining} />
         </StatGrid>
         <div class="mt-3 flex min-w-0 items-center gap-2 border-t border-line-soft px-1 pt-3">
@@ -253,14 +186,10 @@
     </div>
 
     <div class="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-      <div
-        class="min-w-0 border-t border-line-strong pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4"
-      >
+      <div class="min-w-0 border-t border-line-strong pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
         {#if latest === null}
           <p class="ui-label" data-tone="muted">Latest result</p>
-          <p class="mt-2 text-sm text-muted-foreground">
-            The first results will appear as the season advances.
-          </p>
+          <p class="mt-2 text-sm text-muted-foreground">The first results will appear as the season advances.</p>
         {:else}
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="ui-label" data-tone="muted">
@@ -270,19 +199,10 @@
               {latest.won ? 'Win' : 'Loss'}
             </Badge>
           </div>
-          <GameScoreboard
-            teams={latest.teams}
-            label={`Game ${latest.slot} score`}
-            layout="duo"
-            class="mt-3 text-4xl sm:text-5xl"
-          >
+          <GameScoreboard teams={latest.teams} label={`Game ${latest.slot} score`} layout="duo" class="mt-3 text-4xl sm:text-5xl">
             {#snippet team(entry)}
               {@const identity = entry.key === 'you' ? localIdentity : latestIdentity}
-              <div
-                class="ui-scoreboard-team"
-                data-align={entry.key === 'you' ? 'start' : 'end'}
-                data-winner={entry.winner === true}
-              >
+              <div class="ui-scoreboard-team" data-align={entry.key === 'you' ? 'start' : 'end'} data-winner={entry.winner === true}>
                 {#if identity !== null && art !== null}
                   <TeamLogo
                     manifest={art.manifest}
@@ -309,11 +229,7 @@
         data-step={nextStep.action ?? 'waiting'}
       >
         <SectionHeading
-          eyebrow={nextStep.mine
-            ? 'Your move'
-            : h2h === null
-              ? 'Season in progress'
-              : 'Waiting for opponent'}
+          eyebrow={nextStep.mine ? 'Your move' : h2h === null ? 'Season in progress' : 'Waiting for opponent'}
           eyebrowTone={nextStep.mine ? 'primary' : 'muted'}
           title={nextStep.title}
           level={3}
@@ -347,10 +263,6 @@
 <style>
   :global(.season-hero) {
     border-top: 3px solid var(--color-primary);
-    background-image: radial-gradient(
-      ellipse at top right,
-      color-mix(in srgb, var(--color-primary) 12%, transparent),
-      transparent 55%
-    );
+    background-image: radial-gradient(ellipse at top right, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 55%);
   }
 </style>

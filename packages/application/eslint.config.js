@@ -7,21 +7,10 @@ export default tseslint.config(
     rules: {
       'no-restricted-properties': [
         'error',
-        {
-          object: 'Math',
-          property: 'random',
-          message: 'application code must use injected ids and seeds',
-        },
-        {
-          object: 'Date',
-          property: 'now',
-          message: 'application code must use the injected clock port',
-        },
+        { object: 'Math', property: 'random', message: 'application code must use injected ids and seeds' },
+        { object: 'Date', property: 'now', message: 'application code must use the injected clock port' },
       ],
-      'no-restricted-globals': [
-        'error',
-        { name: 'performance', message: 'application code must use the injected clock port' },
-      ],
+      'no-restricted-globals': ['error', { name: 'performance', message: 'application code must use the injected clock port' }],
       '@typescript-eslint/no-restricted-imports': [
         'error',
         {
@@ -35,28 +24,14 @@ export default tseslint.config(
           patterns: [
             { group: ['*svelte*'], message: 'application package must not import Svelte' },
             { group: ['*dexie*'], message: 'application package must not import Dexie' },
-            {
-              group: ['node:*'],
-              message: 'application package must not import Node APIs',
-            },
+            { group: ['node:*'], message: 'application package must not import Node APIs' },
             { group: ['*worker*'], message: 'application package must not import workers' },
-            {
-              group: ['*supabase*'],
-              message: 'application package must not import network services',
-            },
-            {
-              group: ['*fetch*', '*browser*'],
-              message: 'application package must not import network/browser APIs',
-            },
+            { group: ['*supabase*'], message: 'application package must not import network services' },
+            { group: ['*fetch*', '*browser*'], message: 'application package must not import network/browser APIs' },
           ],
         },
       ],
     },
   },
-  {
-    files: ['src/**/*.test.ts', 'src/**/*.slow-test.ts'],
-    rules: {
-      '@typescript-eslint/require-await': 'off',
-    },
-  },
+  { files: ['src/**/*.test.ts', 'src/**/*.slow-test.ts'], rules: { '@typescript-eslint/require-await': 'off' } },
 );

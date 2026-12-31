@@ -5,16 +5,9 @@ export const nonnegativeIntegerSchema = z.number().int().nonnegative();
 export const integerSchema = z.number().int();
 export const boundedString64Schema = z.string().min(1).max(64);
 
-export const madeAttemptedBoxSchema = z.object({
-  made: nonnegativeIntegerSchema,
-  attempted: nonnegativeIntegerSchema,
-});
+export const madeAttemptedBoxSchema = z.object({ made: nonnegativeIntegerSchema, attempted: nonnegativeIntegerSchema });
 
-export const shootingTrioShape = {
-  fieldGoals: madeAttemptedBoxSchema,
-  threes: madeAttemptedBoxSchema,
-  freeThrows: madeAttemptedBoxSchema,
-};
+export const shootingTrioShape = { fieldGoals: madeAttemptedBoxSchema, threes: madeAttemptedBoxSchema, freeThrows: madeAttemptedBoxSchema };
 
 export const reboundsBoxSchema = z.object({
   total: nonnegativeIntegerSchema,

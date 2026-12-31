@@ -1,11 +1,5 @@
 <script lang="ts">
-  import type {
-    FranchiseId,
-    UniverseState,
-    UniverseTradeCounter,
-    PlayerId,
-    TradeProposal,
-  } from '@hoop-rush/data-contracts';
+  import type { FranchiseId, UniverseState, UniverseTradeCounter, PlayerId, TradeProposal } from '@hoop-rush/data-contracts';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -16,12 +10,7 @@
   import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
   import { teamPayrollDollarsOf } from './universe-presentation.js';
-  import {
-    formatSignedValue,
-    tradeCapLinesOf,
-    tradeProposalLines,
-    type TradeCapLineDisplay,
-  } from './universe-trade.js';
+  import { formatSignedValue, tradeCapLinesOf, tradeProposalLines, type TradeCapLineDisplay } from './universe-trade.js';
 
   let {
     run,
@@ -76,13 +65,7 @@
   const viewState = $derived<'loading' | 'error' | 'empty' | 'ready'>(
     busy ? 'loading' : error !== null ? 'error' : counters.length === 0 ? 'empty' : 'ready',
   );
-  const title = $derived(
-    busy
-      ? 'Asking rival GMs…'
-      : counters.length > 0
-        ? `Counter-offers (${counters.length})`
-        : 'Counter-offers',
-  );
+  const title = $derived(busy ? 'Asking rival GMs…' : counters.length > 0 ? `Counter-offers (${counters.length})` : 'Counter-offers');
 
   function close(): void {
     onOpenChange(false);
@@ -107,9 +90,7 @@
 >
   {#snippet loading()}
     <div class="hs-offer-state">
-      <p class="hs-offer-state-copy">
-        Putting your package to the rival front offices — they are building legal counters…
-      </p>
+      <p class="hs-offer-state-copy">Putting your package to the rival front offices — they are building legal counters…</p>
       <LoadingState variant="skeleton" lines={4} title="Building counter-offers…" />
     </div>
   {/snippet}
@@ -138,15 +119,11 @@
   {/snippet}
 
   {#snippet card(counter)}
-    {@const lines = tradeProposalLines(
-      counter.proposal,
-      run.userTeamId,
-      playerById,
-      assetById,
-      abbrOf,
-      scenarioId,
-      { valueByPlayerId: playerValueById, valueByAssetId: assetValueById, statLineByPlayerId },
-    )}
+    {@const lines = tradeProposalLines(counter.proposal, run.userTeamId, playerById, assetById, abbrOf, scenarioId, {
+      valueByPlayerId: playerValueById,
+      valueByAssetId: assetValueById,
+      statLineByPlayerId,
+    })}
     <article class="trade-counter-card">
       <div class="trade-counter-head">
         <div class="trade-counter-title">
@@ -167,9 +144,7 @@
         received={lines.received}
         compact
         sentTeam={teamById.get(run.userTeamId) ?? null}
-        receivedTeam={lines.receivedFromTeamId !== null
-          ? (teamById.get(lines.receivedFromTeamId as FranchiseId) ?? null)
-          : null}
+        receivedTeam={lines.receivedFromTeamId !== null ? (teamById.get(lines.receivedFromTeamId as FranchiseId) ?? null) : null}
         seasonKey={run.seasonKey}
       />
       <FranchiseUniverseTradeCapLines lines={capLinesOf(counter.proposal)} {scenarioId} />

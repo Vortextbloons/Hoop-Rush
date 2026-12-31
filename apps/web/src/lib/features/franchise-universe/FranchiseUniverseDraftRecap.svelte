@@ -7,20 +7,14 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import {
-    buildUniverseDraftRecap,
-    type DraftPickStatus,
-    type DraftRecapPick,
-  } from './universe-draft-recap.ts';
+  import { buildUniverseDraftRecap, type DraftPickStatus, type DraftRecapPick } from './universe-draft-recap.ts';
 
   let { run }: { run: UniverseState } = $props();
 
   const recap = $derived(buildUniverseDraftRecap(run));
   let profilePlayerId = $state<string | null>(null);
   const profilePlayer = $derived(
-    profilePlayerId === null
-      ? null
-      : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
+    profilePlayerId === null ? null : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
   );
 
   function statusLabel(status: DraftPickStatus): string {
@@ -56,19 +50,13 @@
   }
 </script>
 
-<Panel
-  as="section"
-  padding="md"
-  class="hs-glass hs-draft-recap grid content-start gap-3"
-  aria-label="Draft history recap"
->
+<Panel as="section" padding="md" class="hs-glass hs-draft-recap grid content-start gap-3" aria-label="Draft history recap">
   <header class="hs-draft-recap-head">
     <div class="min-w-0">
       <p class="hs-kicker">Draft ledger</p>
       <h3 class="hs-heading m-0 mt-0.5">Draft history recap</h3>
       <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
-        Every pick made in your franchise — class by class, with current development tracking when
-        the player is still in the league.
+        Every pick made in your franchise — class by class, with current development tracking when the player is still in the league.
       </p>
     </div>
     <Badge tone={recap.totalPicks > 0 ? 'primary' : 'neutral'}>
@@ -79,32 +67,22 @@
   </header>
 
   {#if recap.classes.length === 0}
-    <EmptyState
-      surface="none"
-      title="No draft picks yet"
-      message="Make a pick in the draft to start your franchise draft history recap."
-    />
+    <EmptyState surface="none" title="No draft picks yet" message="Make a pick in the draft to start your franchise draft history recap." />
   {:else}
     <div class="hs-draft-classes">
       {#each recap.classes as draftClass (draftClass.draftYear)}
         <section class="hs-draft-class" aria-label={draftClass.label}>
           <header class="hs-draft-class-head">
             <div class="flex flex-wrap items-baseline gap-2">
-              <strong class="hs-draft-class-year font-display font-extrabold tabular-nums"
-                >{draftClass.draftYear}</strong
-              >
-              <h4 class="m-0 font-display text-lg leading-none font-extrabold uppercase">
-                Draft class
-              </h4>
+              <strong class="hs-draft-class-year font-display font-extrabold tabular-nums">{draftClass.draftYear}</strong>
+              <h4 class="m-0 font-display text-lg leading-none font-extrabold uppercase">Draft class</h4>
               <span class="text-xs text-[var(--hs-muted)]">
                 {draftClass.picks.length}
                 {draftClass.picks.length === 1 ? 'pick' : 'picks'}
               </span>
             </div>
             {#if draftClass.bestPick !== null}
-              <span
-                class="hs-draft-best inline-flex flex-wrap items-center text-[var(--hs-muted)] hs-type-label"
-              >
+              <span class="hs-draft-best inline-flex flex-wrap items-center text-[var(--hs-muted)] hs-type-label">
                 <Trophy size={11} aria-hidden="true" />
                 Best pick: <strong>{draftClass.bestPick.prospectName}</strong>
                 ({draftClass.bestPick.trueOverall} OVR)
@@ -142,21 +120,11 @@
 </Panel>
 
 {#snippet pickBody(pick: DraftRecapPick, delta: string | null)}
-  <span
-    class="hs-draft-pick-face"
-    data-inactive={pick.status === 'not-in-league' ? 'true' : undefined}
-  >
+  <span class="hs-draft-pick-face" data-inactive={pick.status === 'not-in-league' ? 'true' : undefined}>
     {#if pick.currentPlayerId !== null}
-      <PlayerPortrait
-        playerId={pick.currentPlayerId}
-        displayName={pick.prospectName}
-        variant="circle"
-      />
+      <PlayerPortrait playerId={pick.currentPlayerId} displayName={pick.prospectName} variant="circle" />
     {:else}
-      <span
-        class="hs-draft-pick-fallback text-[var(--hs-muted)] font-display hs-type-ui font-extrabold"
-        aria-hidden="true"
-      >
+      <span class="hs-draft-pick-fallback text-[var(--hs-muted)] font-display hs-type-ui font-extrabold" aria-hidden="true">
         {pick.prospectName
           .split(' ')
           .map((part) => part[0] ?? '')
@@ -185,9 +153,7 @@
   </span>
   <span class="hs-draft-pick-side">
     <Badge tone={statusTone(pick.status)}>{statusLabel(pick.status)}</Badge>
-    <span
-      class="hs-draft-pick-delta text-[var(--hs-dim)] hs-type-micro tabular-nums whitespace-nowrap"
-    >
+    <span class="hs-draft-pick-delta text-[var(--hs-dim)] hs-type-micro tabular-nums whitespace-nowrap">
       {#if delta !== null}
         {delta} vs. draft
       {:else}
@@ -197,11 +163,7 @@
   </span>
 {/snippet}
 
-<FranchiseUniversePlayerProfileDialog
-  {run}
-  player={profilePlayer}
-  onClose={() => (profilePlayerId = null)}
-/>
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
   .hs-draft-recap-head {

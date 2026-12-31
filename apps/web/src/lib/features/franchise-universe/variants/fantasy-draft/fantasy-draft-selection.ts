@@ -33,11 +33,7 @@ export interface FantasySelectionSummary {
 }
 
 function byOverallDesc(a: UniverseSeasonPlayer, b: UniverseSeasonPlayer): number {
-  return (
-    b.overall - a.overall ||
-    a.displayName.localeCompare(b.displayName) ||
-    a.playerId.localeCompare(b.playerId)
-  );
+  return b.overall - a.overall || a.displayName.localeCompare(b.displayName) || a.playerId.localeCompare(b.playerId);
 }
 
 /**
@@ -47,9 +43,7 @@ function byOverallDesc(a: UniverseSeasonPlayer, b: UniverseSeasonPlayer): number
  * Pass the picked list sorted by overall desc for a deterministic,
  * best-first assignment.
  */
-export function fantasyDraftStartingFive(
-  picked: readonly UniverseSeasonPlayer[],
-): readonly UniverseSeasonPlayer[] {
+export function fantasyDraftStartingFive(picked: readonly UniverseSeasonPlayer[]): readonly UniverseSeasonPlayer[] {
   const assigned = new Array<boolean>(picked.length).fill(false);
   const bySlot = new Array<UniverseSeasonPlayer | undefined>(FANTASY_DRAFT_SLOTS.length);
   const place = (slotIndex: number): boolean => {
@@ -72,10 +66,7 @@ export function fantasyDraftStartingFive(
   return bySlot.filter((player): player is UniverseSeasonPlayer => player !== undefined);
 }
 
-export function summarizeFantasySelection(
-  pool: readonly UniverseSeasonPlayer[],
-  pickedIds: readonly string[],
-): FantasySelectionSummary {
+export function summarizeFantasySelection(pool: readonly UniverseSeasonPlayer[], pickedIds: readonly string[]): FantasySelectionSummary {
   const pickedSet = new Set(pickedIds);
   const picked = pool.filter((player) => pickedSet.has(player.playerId)).sort(byOverallDesc);
   const coverage: Record<Position, number> = { PG: 0, SG: 0, SF: 0, PF: 0, C: 0 };
@@ -90,15 +81,10 @@ export function summarizeFantasySelection(
   const canFieldFive =
     picked.length > 0 &&
     fantasyDraftCanFieldStartingFive(
-      picked.map((player) => ({
-        positions: { playable: player.playable.map((slot) => positionSchema.parse(slot)) },
-      })),
+      picked.map((player) => ({ positions: { playable: player.playable.map((slot) => positionSchema.parse(slot)) } })),
     );
   const averageOverall =
-    picked.length === 0
-      ? null
-      : Math.round((picked.reduce((sum, player) => sum + player.overall, 0) / picked.length) * 10) /
-        10;
+    picked.length === 0 ? null : Math.round((picked.reduce((sum, player) => sum + player.overall, 0) / picked.length) * 10) / 10;
   return {
     picked,
     coverage,
@@ -111,10 +97,7 @@ export function summarizeFantasySelection(
 }
 
 /** Toggle one pick, capped at the required roster size. Returns a new list. */
-export function toggleFantasyPick(
-  pickedIds: readonly string[],
-  playerId: string,
-): readonly string[] {
+export function toggleFantasyPick(pickedIds: readonly string[], playerId: string): readonly string[] {
   if (pickedIds.includes(playerId)) {
     return pickedIds.filter((id) => id !== playerId);
   }
@@ -122,9 +105,7 @@ export function toggleFantasyPick(
   return [...pickedIds, playerId];
 }
 
-export function fantasySlotPoolCounts(
-  pool: readonly UniverseSeasonPlayer[],
-): Readonly<Record<Position, number>> {
+export function fantasySlotPoolCounts(pool: readonly UniverseSeasonPlayer[]): Readonly<Record<Position, number>> {
   const counts: Record<Position, number> = { PG: 0, SG: 0, SF: 0, PF: 0, C: 0 };
   for (const player of pool) {
     for (const slot of FANTASY_DRAFT_SLOTS) {

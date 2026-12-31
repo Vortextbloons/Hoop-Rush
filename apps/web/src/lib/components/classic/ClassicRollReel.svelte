@@ -1,10 +1,6 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import {
-    franchiseAbbreviation,
-    resolveEraTeamIdentity,
-    type HoopRushManifest,
-  } from '@hoop-rush/data-contracts';
+  import { franchiseAbbreviation, resolveEraTeamIdentity, type HoopRushManifest } from '@hoop-rush/data-contracts';
   import { onDestroy, untrack } from 'svelte';
   import TeamLogo from '../TeamLogo.svelte';
   import { LITE_TOGGLE_EVENT, isLiteMode } from '#lib/device-capabilities.js';
@@ -79,9 +75,7 @@
   }
   const franchiseRepeats = $derived(repeatsFor(franchiseOptions.length));
   const eraRepeats = $derived(repeatsFor(eraOptions.length));
-  const franchiseCycle = $derived(
-    Array.from({ length: franchiseRepeats }, () => franchiseOptions).flat(),
-  );
+  const franchiseCycle = $derived(Array.from({ length: franchiseRepeats }, () => franchiseOptions).flat());
   const eraCycle = $derived(Array.from({ length: eraRepeats }, () => eraOptions).flat());
   function detectReducedMotion(): boolean {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -105,19 +99,11 @@
     return manifest.eras.find((era) => era.eraId === id)?.label ?? id;
   }
   function jitterFor(key: number | string): number {
-    const numeric =
-      typeof key === 'number'
-        ? key
-        : Array.from(key).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const numeric = typeof key === 'number' ? key : Array.from(key).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
     const frac = numeric * 0.6180339887498949;
     return frac - Math.floor(frac);
   }
-  function spinStartPx(
-    optionCount: number,
-    repeats: number,
-    key: number | string,
-    rowHeightPx: number,
-  ): number {
+  function spinStartPx(optionCount: number, repeats: number, key: number | string, rowHeightPx: number): number {
     const travelRows = optionCount * repeats - 1 + jitterFor(key);
     return -(travelRows * rowHeightPx);
   }
@@ -149,17 +135,8 @@
     const eraActive = params.axis === 'both' || params.axis === 'era';
     const franchiseMoves = franchiseActive && params.franchiseOptions.length > 0;
     const eraMoves = eraActive && params.eraOptions.length > 0;
-    franchiseStartPx = franchiseMoves
-      ? spinStartPx(
-          params.franchiseOptions.length,
-          params.franchiseRepeats,
-          key,
-          REEL_ROW_HEIGHT_PX,
-        )
-      : 0;
-    eraStartPx = eraMoves
-      ? spinStartPx(params.eraOptions.length, params.eraRepeats, key, REEL_ROW_HEIGHT_PX)
-      : 0;
+    franchiseStartPx = franchiseMoves ? spinStartPx(params.franchiseOptions.length, params.franchiseRepeats, key, REEL_ROW_HEIGHT_PX) : 0;
+    eraStartPx = eraMoves ? spinStartPx(params.eraOptions.length, params.eraRepeats, key, REEL_ROW_HEIGHT_PX) : 0;
     const franchiseStrip = franchiseMoves && !params.reduced;
     const eraStrip = eraMoves && !params.reduced;
     clearTimers();
@@ -171,15 +148,10 @@
     franchiseFading = franchiseActive && !franchiseStrip;
     eraFading = eraActive && !eraStrip;
     announced = '';
-    activeSpinDurationMs =
-      params.spinDurationMs ??
-      (params.lite ? LITE_SPIN_MS : params.axis === 'both' ? SPIN_MS : SINGLE_AXIS_SPIN_MS);
+    activeSpinDurationMs = params.spinDurationMs ?? (params.lite ? LITE_SPIN_MS : params.axis === 'both' ? SPIN_MS : SINGLE_AXIS_SPIN_MS);
     const franchiseDuration = franchiseStrip ? activeSpinDurationMs : 0;
     const eraDuration = eraStrip ? activeSpinDurationMs : 0;
-    const duration =
-      params.reduced || (!franchiseStrip && !eraStrip)
-        ? CROSSFADE_MS
-        : Math.max(franchiseDuration, eraDuration);
+    const duration = params.reduced || (!franchiseStrip && !eraStrip) ? CROSSFADE_MS : Math.max(franchiseDuration, eraDuration);
     spinTimer = setTimeout(settle, duration);
   }
   function settle() {
@@ -227,12 +199,7 @@
 {#if phase !== 'idle'}
   <div class="roll-overlay {phase === 'settled' ? 'roll-overlay--ready' : ''}">
     {#if phase === 'settled'}
-      <Button
-        variant="surface"
-        class="roll-backdrop-finish"
-        aria-label="Show the rolled pool"
-        onclick={finish}
-      ></Button>
+      <Button variant="surface" class="roll-backdrop-finish" aria-label="Show the rolled pool" onclick={finish}></Button>
     {/if}
     <div class="roll-stage {spotlight ? `roll-stage--${spotlight}` : ''}">
       {#if spotlight}
@@ -244,16 +211,10 @@
       {#if phase === 'spinning'}
         <div class="reels">
           <div class="reel min-w-0 flex-1" data-axis="franchise" aria-hidden="true">
-            <div
-              class="reel-window {franchiseSpinning || franchiseFading
-                ? 'reel-window--active'
-                : ''}"
-            >
+            <div class="reel-window {franchiseSpinning || franchiseFading ? 'reel-window--active' : ''}">
               <span class="reel-payline" aria-hidden="true"></span>
               <div
-                class="reel-strip {franchiseSpinning ? 'reel-spinning' : ''} {franchiseFading
-                  ? 'reel-fade'
-                  : ''}"
+                class="reel-strip {franchiseSpinning ? 'reel-spinning' : ''} {franchiseFading ? 'reel-fade' : ''}"
                 style={franchiseSpinning ? spinVars(franchiseStartPx) : undefined}
               >
                 <div class="reel-row reel-row--final">
@@ -274,9 +235,7 @@
             <div class="reel-window {eraSpinning || eraFading ? 'reel-window--active' : ''}">
               <span class="reel-payline" aria-hidden="true"></span>
               <div
-                class="reel-strip {eraSpinning ? 'reel-spinning' : ''} {eraFading
-                  ? 'reel-fade'
-                  : ''}"
+                class="reel-strip {eraSpinning ? 'reel-spinning' : ''} {eraFading ? 'reel-fade' : ''}"
                 style={eraSpinning ? spinVars(eraStartPx) : undefined}
               >
                 <div class="reel-row reel-row--final">
@@ -352,8 +311,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
-      max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+    padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
+      max(0.75rem, env(safe-area-inset-left));
     background: rgba(9, 12, 17, 0.72);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);

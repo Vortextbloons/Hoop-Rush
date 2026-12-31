@@ -12,21 +12,12 @@
     ariaLabel = 'Progress',
     variant = 'horizontal',
     class: className = '',
-  }: {
-    steps: readonly StepItem[];
-    ariaLabel?: string;
-    variant?: 'horizontal' | 'chips';
-    class?: string;
-  } = $props();
+  }: { steps: readonly StepItem[]; ariaLabel?: string; variant?: 'horizontal' | 'chips'; class?: string } = $props();
 </script>
 
 <ol class={['ui-steps', className]} data-variant={variant} aria-label={ariaLabel}>
   {#each steps as step, index (step.id)}
-    <li
-      class="ui-step"
-      data-state={step.state}
-      aria-current={step.state === 'current' ? 'step' : undefined}
-    >
+    <li class="ui-step" data-state={step.state} aria-current={step.state === 'current' ? 'step' : undefined}>
       <span class="ui-step-dot" aria-hidden="true">
         {#if step.state === 'complete'}
           <Check size={12} />

@@ -72,10 +72,7 @@
     return identity.displayLabel ?? franchiseAbbreviation(franchiseId);
   }
   function teamSlotFor(player: RosterRow): string | null {
-    return (
-      manifest.modernFranchiseSlots.find((entry) => entry.franchiseId === player.franchiseId)
-        ?.teamExternalId ?? null
-    );
+    return manifest.modernFranchiseSlots.find((entry) => entry.franchiseId === player.franchiseId)?.teamExternalId ?? null;
   }
   function logoCandidatesFor(player: RosterRow): string[] {
     return resolveEraTeamIdentity(manifest, player.franchiseId, player.eraId).logoCandidates ?? [];
@@ -161,10 +158,7 @@
       <table class="min-w-[720px] w-full border-separate border-spacing-0 text-left">
         <thead>
           <tr>
-            <th
-              scope="col"
-              class="sticky left-0 z-20 w-10 border-b border-border bg-card px-2 py-3"
-            >
+            <th scope="col" class="sticky left-0 z-20 w-10 border-b border-border bg-card px-2 py-3">
               <span class="sr-only">Compare</span>
             </th>
             {#each columns as col (col.key)}
@@ -205,8 +199,7 @@
                   colspan={columns.length + 1}
                   class="bg-surface-2/80 px-3 py-2 text-xs font-bold tracking-[0.1em] text-muted-foreground uppercase first:rounded-t-lg"
                 >
-                  {groupLabel(item.franchiseId, item.eraId)} · {eraLabel.get(item.eraId) ??
-                    item.eraId} · {item.count} players
+                  {groupLabel(item.franchiseId, item.eraId)} · {eraLabel.get(item.eraId) ?? item.eraId} · {item.count} players
                 </td>
               </tr>
             {:else}
@@ -228,9 +221,7 @@
                 class="group cursor-pointer transition-colors"
                 data-virtual-row
               >
-                <td
-                  class="sticky left-0 z-10 bg-card px-1 py-3 transition-colors group-hover:bg-surface-2"
-                >
+                <td class="sticky left-0 z-10 bg-card px-1 py-3 transition-colors group-hover:bg-surface-2">
                   <label class="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
                     <input
                       type="checkbox"
@@ -247,12 +238,7 @@
                   class="sticky left-10 z-10 min-w-[180px] border-r border-border/70 bg-card px-3 py-3 transition-colors group-hover:bg-surface-2"
                 >
                   <div class="flex min-w-0 items-center gap-2.5">
-                    <PlayerPortrait
-                      {player}
-                      {manifest}
-                      size="md"
-                      fallbackInitials={player.firstName[0]! + player.lastName[0]!}
-                    />
+                    <PlayerPortrait {player} {manifest} size="md" fallbackInitials={player.firstName[0]! + player.lastName[0]!} />
                     <span class="min-w-0">
                       <span class="block truncate text-base font-bold">{player.displayName}</span>
                       {#if showTeamInPlayerCell}
@@ -292,9 +278,7 @@
                   <td
                     class="px-2 py-3 text-sm whitespace-nowrap transition-colors group-hover:bg-surface-2 {col.numeric
                       ? 'text-right font-mono tabular-nums'
-                      : 'text-muted-foreground'} {col.key === 'overall'
-                      ? 'font-bold text-foreground'
-                      : ''} {hideClass(col.hideBelow)}"
+                      : 'text-muted-foreground'} {col.key === 'overall' ? 'font-bold text-foreground' : ''} {hideClass(col.hideBelow)}"
                   >
                     {cellValue(player, col.key)}
                   </td>
@@ -334,9 +318,7 @@
             class="cursor-pointer rounded-[var(--ui-panel-radius,0.875rem)] border border-border bg-card p-3 transition-colors hover:border-line-strong hover:bg-surface-2/60"
           >
             <div class="flex items-center gap-2.5">
-              <label
-                class="-ml-1.5 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center"
-              >
+              <label class="-ml-1.5 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center">
                 <input
                   type="checkbox"
                   checked={isCompared(player)}
@@ -347,20 +329,13 @@
                   class="h-5 w-5 cursor-pointer rounded border-border accent-primary"
                 />
               </label>
-              <PlayerPortrait
-                {player}
-                {manifest}
-                size="md"
-                fallbackInitials={player.firstName[0]! + player.lastName[0]!}
-              />
+              <PlayerPortrait {player} {manifest} size="md" fallbackInitials={player.firstName[0]! + player.lastName[0]!} />
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-base font-bold leading-tight">
                   {player.displayName}
                 </span>
                 {#if playerMetaLine(player)}
-                  <span
-                    class="mt-0.5 flex items-center gap-1.5 text-xs leading-snug text-muted-foreground"
-                  >
+                  <span class="mt-0.5 flex items-center gap-1.5 text-xs leading-snug text-muted-foreground">
                     {#if showTeamInPlayerCell && mobileTeamExternalId}
                       <TeamLogo
                         {manifest}
@@ -373,10 +348,7 @@
                     <span class="min-w-0 truncate">{playerMetaLine(player)}</span>
                   </span>
                 {/if}
-                <span
-                  class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0 font-mono text-[11px] tabular-nums"
-                  aria-label="Ratings"
-                >
+                <span class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0 font-mono text-[11px] tabular-nums" aria-label="Ratings">
                   <span class="font-bold text-primary" title="Overall">O {player.overall}</span>
                   <span class="text-muted-foreground" title="Offense">OF {player.offense}</span>
                   <span class="text-muted-foreground" title="Defense">DF {player.defense}</span>
@@ -384,49 +356,37 @@
               </span>
             </div>
             <div class="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-border pt-2.5 text-center">
-              <span
-                class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1"
-              >
+              <span class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1">
                 <span class="ui-micro block">Games</span>
                 <span class="text-stat block text-sm font-extrabold">
                   {cellValue(player, 'games')}
                 </span>
               </span>
-              <span
-                class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1"
-              >
+              <span class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1">
                 <span class="ui-micro block">USG%</span>
                 <span class="text-stat block text-sm font-extrabold">
                   {cellValue(player, 'usage')}
                 </span>
               </span>
-              <span
-                class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1"
-              >
+              <span class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1">
                 <span class="ui-micro block">PER</span>
                 <span class="text-stat block text-sm font-extrabold">
                   {cellValue(player, 'per')}
                 </span>
               </span>
-              <span
-                class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1"
-              >
+              <span class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1">
                 <span class="ui-micro block">PTS</span>
                 <span class="text-stat block text-sm font-extrabold">
                   {player.detail ? formatPerGame(perGame(player.detail.stats, 'points')) : '…'}
                 </span>
               </span>
-              <span
-                class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1"
-              >
+              <span class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1">
                 <span class="ui-micro block">REB</span>
                 <span class="text-stat block text-sm font-extrabold">
                   {player.detail ? formatPerGame(perGame(player.detail.stats, 'rebounds')) : '…'}
                 </span>
               </span>
-              <span
-                class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1"
-              >
+              <span class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1">
                 <span class="ui-micro block">AST</span>
                 <span class="text-stat block text-sm font-extrabold">
                   {player.detail ? formatPerGame(perGame(player.detail.stats, 'assists')) : '…'}

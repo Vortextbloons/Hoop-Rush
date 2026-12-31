@@ -32,8 +32,7 @@
       .then((manifest) => {
         if (!mounted) return;
         franchiseName = (franchiseId) =>
-          manifest.modernFranchiseSlots.find((slot) => slot.franchiseId === franchiseId)
-            ?.displayName ?? franchiseId;
+          manifest.modernFranchiseSlots.find((slot) => slot.franchiseId === franchiseId)?.displayName ?? franchiseId;
       })
       .catch(() => undefined);
     return () => {
@@ -55,9 +54,7 @@
   <div class="multiplayer-entry">
     <ActionRow>
       {#snippet secondary()}
-        <ActionLink tone="secondary" href={resolve('/multiplayer?format=havoc')}>
-          Play multiplayer
-        </ActionLink>
+        <ActionLink tone="secondary" href={resolve('/multiplayer?format=havoc')}>Play multiplayer</ActionLink>
       {/snippet}
     </ActionRow>
   </div>

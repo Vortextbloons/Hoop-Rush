@@ -1,4 +1,13 @@
-import type { FranchiseId, UniverseGameBoxScoreLine, UniverseGameSummary, UniversePlayerGameRecordCategory, UniverseSeasonGameRecord, UniverseSeasonPlayerGameRecord, UniverseSeasonRecordBook, UniverseState } from '@hoop-rush/data-contracts';
+import type {
+  FranchiseId,
+  UniverseGameBoxScoreLine,
+  UniverseGameSummary,
+  UniversePlayerGameRecordCategory,
+  UniverseSeasonGameRecord,
+  UniverseSeasonPlayerGameRecord,
+  UniverseSeasonRecordBook,
+  UniverseState,
+} from '@hoop-rush/data-contracts';
 
 const PLAYER_GAME_RECORD_CATEGORIES: readonly UniversePlayerGameRecordCategory[] = [
   'points',
@@ -23,12 +32,7 @@ function userGamesOf(state: UniverseState): UserGameFacts[] {
   const teamById = new Map(state.teams.map((team) => [team.teamId, team]));
   return state.season.games
     .filter((game) => game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId)
-    .sort(
-      (left, right) =>
-        left.dayOffset - right.dayOffset ||
-        left.slot - right.slot ||
-        left.gameId.localeCompare(right.gameId),
-    )
+    .sort((left, right) => left.dayOffset - right.dayOffset || left.slot - right.slot || left.gameId.localeCompare(right.gameId))
     .map((game) => {
       const isHome = game.homeTeamId === state.userTeamId;
       const userPoints = isHome ? game.homePoints : game.awayPoints;
@@ -63,10 +67,7 @@ function gameRecord(facts: UserGameFacts, value: number): UniverseSeasonGameReco
   };
 }
 
-function lineValue(
-  line: UniverseGameBoxScoreLine,
-  category: UniversePlayerGameRecordCategory,
-): number {
+function lineValue(line: UniverseGameBoxScoreLine, category: UniversePlayerGameRecordCategory): number {
   switch (category) {
     case 'points':
       return line.points;
@@ -118,14 +119,8 @@ export function buildUniverseSeasonRecordBook(state: UniverseState): UniverseSea
   let bestWinStreak = 0;
   let bestLossStreak = 0;
 
-  const bestPlayerByCategory = new Map<
-    UniversePlayerGameRecordCategory,
-    UniverseSeasonPlayerGameRecord
-  >();
-  const bestLeaguePlayerByCategory = new Map<
-    UniversePlayerGameRecordCategory,
-    UniverseSeasonPlayerGameRecord
-  >();
+  const bestPlayerByCategory = new Map<UniversePlayerGameRecordCategory, UniverseSeasonPlayerGameRecord>();
+  const bestLeaguePlayerByCategory = new Map<UniversePlayerGameRecordCategory, UniverseSeasonPlayerGameRecord>();
 
   for (const facts of games) {
     const deficit = facts.game.largestDeficit;

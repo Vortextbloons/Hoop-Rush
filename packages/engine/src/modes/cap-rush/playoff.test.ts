@@ -1,9 +1,34 @@
 import { describe, expect, it } from 'bun:test';
-import type { CapRushDraftPick, CapRushPlayoffApplied, CapRushPlayoffGamePlan, CapRushPlayoffObserved, PlayoffPerformance } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_PLAYOFF_CAPS, CAP_RUSH_PLAYOFF_FORMULA_VERSION, CAP_RUSH_PLAYOFF_SAMPLE_MINUTES, capRushLockedInputsSchema, capRushPlayoffGameSeed, capRushPlayoffPerformanceSchema, havocTeamInputSchema, playerIdSchema, playerVersionId, seasonKeySchema } from '@hoop-rush/data-contracts';
+import type {
+  CapRushDraftPick,
+  CapRushPlayoffApplied,
+  CapRushPlayoffGamePlan,
+  CapRushPlayoffObserved,
+  PlayoffPerformance,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_PLAYOFF_CAPS,
+  CAP_RUSH_PLAYOFF_FORMULA_VERSION,
+  CAP_RUSH_PLAYOFF_SAMPLE_MINUTES,
+  capRushLockedInputsSchema,
+  capRushPlayoffGameSeed,
+  capRushPlayoffPerformanceSchema,
+  havocTeamInputSchema,
+  playerIdSchema,
+  playerVersionId,
+  seasonKeySchema,
+} from '@hoop-rush/data-contracts';
 import { capRushTestSetup } from './cap-rush-test-support.ts';
 import { buildCapRushLockedInputs } from './lock.ts';
-import { CAP_RUSH_PLAYOFF_FORMULA, CAP_RUSH_PLAYOFF_EFFECT_STRENGTH, capRushPlayoffAppliedOf, capRushPlayoffEffectOf, capRushPlayoffPerformanceOf, capRushPlayoffSampleWeight, capRushPlayoffTeam } from './playoff.ts';
+import {
+  CAP_RUSH_PLAYOFF_FORMULA,
+  CAP_RUSH_PLAYOFF_EFFECT_STRENGTH,
+  capRushPlayoffAppliedOf,
+  capRushPlayoffEffectOf,
+  capRushPlayoffPerformanceOf,
+  capRushPlayoffSampleWeight,
+  capRushPlayoffTeam,
+} from './playoff.ts';
 import { simulateCapRushPlayoffGame } from './playoff-sim.ts';
 import { capRushPlayerSeasonLines, capRushPostseasonPlayerStats } from './report.ts';
 import { capRushStoredGameOf, simulateCapRushGame } from './season.ts';
@@ -80,10 +105,7 @@ function observed(input: Partial<CapRushPlayoffObserved> = {}): CapRushPlayoffOb
 function appliedOf(
   values: Partial<CapRushPlayoffObserved>,
   weight = 0.7,
-  extra: {
-    observedFieldGoalAttemptsPerGame?: number | null;
-    authoritativeChannels?: string[];
-  } = {},
+  extra: { observedFieldGoalAttemptsPerGame?: number | null; authoritativeChannels?: string[] } = {},
 ): CapRushPlayoffApplied {
   return capRushPlayoffAppliedOf({
     observed: observed(values),
@@ -112,9 +134,7 @@ function buildPicks(setup: ReturnType<typeof capRushTestSetup>): CapRushDraftPic
   });
 }
 
-function versionedBracket(
-  setup: ReturnType<typeof capRushTestSetup>,
-): ReturnType<typeof capRushTestSetup>['lockSources']['bracket'] {
+function versionedBracket(setup: ReturnType<typeof capRushTestSetup>): ReturnType<typeof capRushTestSetup>['lockSources']['bracket'] {
   const bracket = setup.lockSources.bracket;
   const seasonKey = required(setup.catalog.candidates[0], 'a catalog candidate').seasonKey;
   return {
@@ -135,16 +155,10 @@ function versionedBracket(
   };
 }
 
-function lockedOf(
-  playoffProfileAt?: (seasonKey: string | null) => PlayoffPerformance | undefined,
-  options: { versioned?: boolean } = {},
-) {
+function lockedOf(playoffProfileAt?: (seasonKey: string | null) => PlayoffPerformance | undefined, options: { versioned?: boolean } = {}) {
   const setup = capRushTestSetup();
   const picks = buildPicks(setup);
-  const bracket =
-    options.versioned === true || playoffProfileAt !== undefined
-      ? versionedBracket(setup)
-      : setup.lockSources.bracket;
+  const bracket = options.versioned === true || playoffProfileAt !== undefined ? versionedBracket(setup) : setup.lockSources.bracket;
   return buildCapRushLockedInputs({
     runId: setup.state.runId,
     runSeed: setup.state.runSeed,
@@ -155,9 +169,7 @@ function lockedOf(
     spin: null,
     bracket,
     profile: setup.lockSources.profile,
-    ...(playoffProfileAt === undefined
-      ? {}
-      : { playoffProfiles: profilesFor(setup, bracket, picks, playoffProfileAt) }),
+    ...(playoffProfileAt === undefined ? {} : { playoffProfiles: profilesFor(setup, bracket, picks, playoffProfileAt) }),
   });
 }
 
@@ -168,15 +180,9 @@ function profilesFor(
   playoffProfileAt: (seasonKey: string | null) => PlayoffPerformance | undefined,
 ): Map<string, PlayoffPerformance> {
   const entries: { playerVersionId: string; seasonKey: string | null }[] = [
-    ...picks.map((pick) => ({
-      playerVersionId: pick.card.source.playerVersionId,
-      seasonKey: pick.card.source.seasonKey,
-    })),
+    ...picks.map((pick) => ({ playerVersionId: pick.card.source.playerVersionId, seasonKey: pick.card.source.seasonKey })),
     ...bracket.opponents.flatMap((opponent) =>
-      opponent.players.map((player) => ({
-        playerVersionId: player.playerVersionId ?? '',
-        seasonKey: opponent.seasonKey,
-      })),
+      opponent.players.map((player) => ({ playerVersionId: player.playerVersionId ?? '', seasonKey: opponent.seasonKey })),
     ),
   ];
   return new Map(
@@ -225,17 +231,12 @@ it('compares saved playoff box scores using the same signed slots as the regular
       },
     },
   };
-  const stats = capRushPostseasonPlayerStats({
-    players,
-    games: [playoffGame, { ...game.summary, userSide: null, box: undefined }],
-  });
+  const stats = capRushPostseasonPlayerStats({ players, games: [playoffGame, { ...game.summary, userSide: null, box: undefined }] });
   const regularLine = required(
     players.find((line) => line.slot === starter.slot),
     'season line',
   );
-  const slotLines = box.home.participants.filter(
-    (line) => line.slot === starter.slot && line.kind !== 'clone',
-  );
+  const slotLines = box.home.participants.filter((line) => line.slot === starter.slot && line.kind !== 'clone');
   expect(stats?.games).toBe(1);
   expect(stats?.players.find((line) => line.slot === starter.slot)).toMatchObject({
     playerId: regularLine.playerId,
@@ -244,9 +245,7 @@ it('compares saved playoff box scores using the same signed slots as the regular
     fieldGoalsAttempted: slotLines.reduce((sum, line) => sum + line.fieldGoalsAttempted, 1),
   });
   expect(capRushPostseasonPlayerStats({ players, games: [] })).toBeNull();
-  expect(
-    capRushPostseasonPlayerStats({ players, games: [{ ...game.summary, box: undefined }] }),
-  ).toBeNull();
+  expect(capRushPostseasonPlayerStats({ players, games: [{ ...game.summary, box: undefined }] })).toBeNull();
 });
 
 function humanOf() {
@@ -255,13 +254,7 @@ function humanOf() {
 
 describe('cap rush playoff formula', () => {
   it('maps a measured difference into every bounded gameplay channel', () => {
-    const applied = appliedOf({
-      tsPct: 0.05,
-      pointsPer36: 4,
-      assistsPer36: 3,
-      reboundsPer36: 3,
-      turnoversPer36: 2,
-    });
+    const applied = appliedOf({ tsPct: 0.05, pointsPer36: 4, assistsPer36: 3, reboundsPer36: 3, turnoversPer36: 2 });
     const f = CAP_RUSH_PLAYOFF_FORMULA;
     expect(applied.fieldGoalPct).toBeCloseTo(f.tsPctSlope * 0.05 * 0.7, 10);
     expect(applied.threePointPct).toBe(applied.fieldGoalPct);
@@ -270,21 +263,12 @@ describe('cap rush playoff formula', () => {
     expect(applied.passRate).toBeCloseTo(f.assistsPer36PassRateSlope * 3 * 0.7, 10);
     const rebounds = f.reboundsPer36Slope * 3 * 0.7;
     expect(applied.offensiveReboundsPerGame).toBeCloseTo(rebounds * f.offensiveReboundShare, 10);
-    expect(applied.defensiveReboundsPerGame).toBeCloseTo(
-      rebounds * (1 - f.offensiveReboundShare),
-      10,
-    );
+    expect(applied.defensiveReboundsPerGame).toBeCloseTo(rebounds * (1 - f.offensiveReboundShare), 10);
     expect(applied.turnoverRate).toBeCloseTo(f.turnoversPer36Slope * 2 * 0.7, 10);
   });
 
   it('keeps both directions inside the published caps', () => {
-    const extremes = {
-      tsPct: 4,
-      pointsPer36: 60,
-      assistsPer36: 40,
-      reboundsPer36: 40,
-      turnoversPer36: 40,
-    };
+    const extremes = { tsPct: 4, pointsPer36: 60, assistsPer36: 40, reboundsPer36: 40, turnoversPer36: 40 };
     const up = appliedOf(extremes, 1);
     const down = appliedOf(
       {
@@ -297,28 +281,14 @@ describe('cap rush playoff formula', () => {
       1,
     );
     for (const applied of [up, down]) {
-      expect(Math.abs(applied.fieldGoalPct)).toBeLessThanOrEqual(
-        CAP_RUSH_PLAYOFF_CAPS.fieldGoalPct,
-      );
-      expect(Math.abs(applied.threePointPct)).toBeLessThanOrEqual(
-        CAP_RUSH_PLAYOFF_CAPS.threePointPct,
-      );
-      expect(Math.abs(applied.fieldGoalAttemptsPerGame)).toBeLessThanOrEqual(
-        CAP_RUSH_PLAYOFF_CAPS.fieldGoalAttemptsPerGame,
-      );
+      expect(Math.abs(applied.fieldGoalPct)).toBeLessThanOrEqual(CAP_RUSH_PLAYOFF_CAPS.fieldGoalPct);
+      expect(Math.abs(applied.threePointPct)).toBeLessThanOrEqual(CAP_RUSH_PLAYOFF_CAPS.threePointPct);
+      expect(Math.abs(applied.fieldGoalAttemptsPerGame)).toBeLessThanOrEqual(CAP_RUSH_PLAYOFF_CAPS.fieldGoalAttemptsPerGame);
       expect(Math.abs(applied.passRate)).toBeLessThanOrEqual(CAP_RUSH_PLAYOFF_CAPS.passRate);
-      expect(Math.abs(applied.assistsPerGame)).toBeLessThanOrEqual(
-        CAP_RUSH_PLAYOFF_CAPS.assistsPerGame,
-      );
-      expect(Math.abs(applied.offensiveReboundsPerGame)).toBeLessThanOrEqual(
-        CAP_RUSH_PLAYOFF_CAPS.offensiveReboundsPerGame,
-      );
-      expect(Math.abs(applied.defensiveReboundsPerGame)).toBeLessThanOrEqual(
-        CAP_RUSH_PLAYOFF_CAPS.defensiveReboundsPerGame,
-      );
-      expect(Math.abs(applied.turnoverRate)).toBeLessThanOrEqual(
-        CAP_RUSH_PLAYOFF_CAPS.turnoverRate,
-      );
+      expect(Math.abs(applied.assistsPerGame)).toBeLessThanOrEqual(CAP_RUSH_PLAYOFF_CAPS.assistsPerGame);
+      expect(Math.abs(applied.offensiveReboundsPerGame)).toBeLessThanOrEqual(CAP_RUSH_PLAYOFF_CAPS.offensiveReboundsPerGame);
+      expect(Math.abs(applied.defensiveReboundsPerGame)).toBeLessThanOrEqual(CAP_RUSH_PLAYOFF_CAPS.defensiveReboundsPerGame);
+      expect(Math.abs(applied.turnoverRate)).toBeLessThanOrEqual(CAP_RUSH_PLAYOFF_CAPS.turnoverRate);
     }
     expect(up.fieldGoalPct).toBe(CAP_RUSH_PLAYOFF_CAPS.fieldGoalPct);
     expect(down.fieldGoalPct).toBe(-CAP_RUSH_PLAYOFF_CAPS.fieldGoalPct);
@@ -346,36 +316,26 @@ describe('cap rush playoff formula', () => {
     expect(anchor).toBeCloseTo(0.5, 10);
     expect(large).toBeGreaterThan(anchor);
     expect(large).toBeLessThan(1);
-    expect(appliedOf({ tsPct: 0.05 }, tiny).fieldGoalPct).toBeLessThan(
-      appliedOf({ tsPct: 0.05 }, large).fieldGoalPct,
-    );
+    expect(appliedOf({ tsPct: 0.05 }, tiny).fieldGoalPct).toBeLessThan(appliedOf({ tsPct: 0.05 }, large).fieldGoalPct);
   });
 
   it('never moves shot volume more than half a player’s own attempt rate', () => {
-    const limited = appliedOf({ pointsPer36: 40 }, 1, {
-      observedFieldGoalAttemptsPerGame: 4,
-    });
+    const limited = appliedOf({ pointsPer36: 40 }, 1, { observedFieldGoalAttemptsPerGame: 4 });
     expect(limited.fieldGoalAttemptsPerGame).toBeCloseTo(2, 10);
-    expect(appliedOf({ pointsPer36: 40 }, 1).fieldGoalAttemptsPerGame).toBe(
-      CAP_RUSH_PLAYOFF_CAPS.fieldGoalAttemptsPerGame,
-    );
+    expect(appliedOf({ pointsPer36: 40 }, 1).fieldGoalAttemptsPerGame).toBe(CAP_RUSH_PLAYOFF_CAPS.fieldGoalAttemptsPerGame);
   });
 
   it('respects channels a mutation already owns', () => {
-    const applied = appliedOf(
-      { tsPct: 0.05, pointsPer36: 3, assistsPer36: 2, reboundsPer36: 2, turnoversPer36: 2 },
-      1,
-      {
-        authoritativeChannels: [
-          'two-point-accuracy',
-          'three-point-accuracy',
-          'assist-anchor',
-          'rebound-weights',
-          'turnover-blend',
-          'offensive-allocation',
-        ],
-      },
-    );
+    const applied = appliedOf({ tsPct: 0.05, pointsPer36: 3, assistsPer36: 2, reboundsPer36: 2, turnoversPer36: 2 }, 1, {
+      authoritativeChannels: [
+        'two-point-accuracy',
+        'three-point-accuracy',
+        'assist-anchor',
+        'rebound-weights',
+        'turnover-blend',
+        'offensive-allocation',
+      ],
+    });
     expect(Object.values(applied).every((value) => value === 0)).toBe(true);
   });
 });
@@ -385,17 +345,9 @@ describe('cap rush playoff rows', () => {
     const human = humanOf();
     const seasonKey = required(required(human.starters[0], 'a starter').source.seasonKey, 'season');
     expect(
-      capRushPlayoffPerformanceOf({
-        human,
-        opponents: [],
-        profileOf: () => profile({ season: '1999-00', tsPct: 0.09 }),
-      }).players,
+      capRushPlayoffPerformanceOf({ human, opponents: [], profileOf: () => profile({ season: '1999-00', tsPct: 0.09 }) }).players,
     ).toHaveLength(0);
-    const matched = capRushPlayoffPerformanceOf({
-      human,
-      opponents: [],
-      profileOf: () => profile({ season: seasonKey, tsPct: 0.09 }),
-    });
+    const matched = capRushPlayoffPerformanceOf({ human, opponents: [], profileOf: () => profile({ season: seasonKey, tsPct: 0.09 }) });
     expect(matched.players).toHaveLength(human.starters.length);
     expect(matched.players[0]?.seasonKey).toBe(seasonKey);
   });
@@ -439,8 +391,7 @@ describe('cap rush playoff application', () => {
     const performance = capRushPlayoffPerformanceOf({
       human,
       opponents: [],
-      profileOf: () =>
-        profile({ season: seasonKey, tsPct: 0.06, assistsPer36: 2, reboundsPer36: 2 }),
+      profileOf: () => profile({ season: seasonKey, tsPct: 0.06, assistsPer36: 2, reboundsPer36: 2 }),
     });
     for (const row of performance.players) {
       row.applied = capRushPlayoffAppliedOf({
@@ -463,9 +414,7 @@ describe('cap rush playoff application', () => {
     const applied = required(performance.players[0], 'a pinned row').applied;
     expect(adjustedAnchors.reboundsPerGame).toBeGreaterThan(baseAnchors.reboundsPerGame);
     expect(adjustedAnchors.reboundsPerGame).toBeCloseTo(
-      baseAnchors.reboundsPerGame +
-        applied.offensiveReboundsPerGame +
-        applied.defensiveReboundsPerGame,
+      baseAnchors.reboundsPerGame + applied.offensiveReboundsPerGame + applied.defensiveReboundsPerGame,
       10,
     );
     expect(changed.effective.tendencies).toEqual(changed.source.profile.tendencies);
@@ -484,27 +433,16 @@ describe('cap rush playoff application', () => {
     const starter = required(human.starters[0], 'a starter');
     const mutatedStarter = {
       ...starter,
-      effective: {
-        ...starter.effective,
-        tendencies: { ...starter.effective.tendencies, passRate: 88, turnoverRate: 40 },
-      },
+      effective: { ...starter.effective, tendencies: { ...starter.effective.tendencies, passRate: 88, turnoverRate: 40 } },
     };
     const mutated = { ...human, starters: [mutatedStarter, ...human.starters.slice(1)] };
-    const adjusted = required(
-      capRushPlayoffTeam({ team: mutated, performance }).starters[0],
-      'an adjusted starter',
-    );
+    const adjusted = required(capRushPlayoffTeam({ team: mutated, performance }).starters[0], 'an adjusted starter');
     expect(adjusted.source.profile.tendencies.passRate).toBeCloseTo(
       Math.min(100, starter.source.profile.tendencies.passRate + row.applied.passRate),
       10,
     );
-    expect(adjusted.effective.tendencies.passRate).not.toBe(
-      adjusted.source.profile.tendencies.passRate,
-    );
-    expect(adjusted.effective.tendencies.turnoverRate).toBeCloseTo(
-      40 + row.applied.turnoverRate,
-      10,
-    );
+    expect(adjusted.effective.tendencies.passRate).not.toBe(adjusted.source.profile.tendencies.passRate);
+    expect(adjusted.effective.tendencies.turnoverRate).toBeCloseTo(40 + row.applied.turnoverRate, 10);
   });
 
   it('is idempotent when applied to the same base team repeatedly', () => {
@@ -515,9 +453,7 @@ describe('cap rush playoff application', () => {
       opponents: [],
       profileOf: () => profile({ season: seasonKey, tsPct: 0.06, turnoversPer36: 1 }),
     });
-    expect(capRushPlayoffTeam({ team: human, performance })).toEqual(
-      capRushPlayoffTeam({ team: human, performance }),
-    );
+    expect(capRushPlayoffTeam({ team: human, performance })).toEqual(capRushPlayoffTeam({ team: human, performance }));
   });
 
   it('returns the base team untouched with no pinned rows', () => {
@@ -546,9 +482,7 @@ describe('cap rush playoff simulation', () => {
       ...opponent,
       team: {
         ...opponent.team,
-        starters: opponent.team.starters.map((entry) =>
-          entry === starter ? withSharedVersion(entry) : entry,
-        ),
+        starters: opponent.team.starters.map((entry) => (entry === starter ? withSharedVersion(entry) : entry)),
         replacements: opponent.team.replacements.map((entry) =>
           entry.ownerInstanceId === starter.instanceId ? withSharedVersion(entry) : entry,
         ),
@@ -559,9 +493,7 @@ describe('cap rush playoff simulation', () => {
       opponents: [sharedVersion, ...locked.opponents.slice(1)],
       playoffPerformance: {
         ...performance,
-        players: performance.players.filter(
-          (entry) => entry.playerVersionId !== starter.source.playerVersionId,
-        ),
+        players: performance.players.filter((entry) => entry.playerVersionId !== starter.source.playerVersionId),
       },
     };
     expect(capRushLockedInputsSchema.parse(saved)).toEqual(saved);
@@ -569,9 +501,7 @@ describe('cap rush playoff simulation', () => {
 
   it('leaves every regular-season game identical', () => {
     const plain = lockedOf(undefined, { versioned: true });
-    const withEvidence = lockedOf((season) =>
-      profile({ season: required(season, 'season'), tsPct: 0.08, pointsPer36: 3 }),
-    );
+    const withEvidence = lockedOf((season) => profile({ season: required(season, 'season'), tsPct: 0.08, pointsPer36: 3 }));
     expect(withEvidence.playoffPerformance?.players.length).toBeGreaterThan(0);
     const context = createEngineContext();
     for (const gameNumber of [1, 2, 41, 82]) {
@@ -585,13 +515,7 @@ describe('cap rush playoff simulation', () => {
   it('keeps unadjusted evidence neutral and replays deterministically', () => {
     const plain = lockedOf(undefined, { versioned: true });
     const withEvidence = lockedOf((season) =>
-      profile({
-        season: required(season, 'season'),
-        tsPct: 0.12,
-        pointsPer36: 6,
-        assistsPer36: 2,
-        turnoversPer36: 1,
-      }),
+      profile({ season: required(season, 'season'), tsPct: 0.12, pointsPer36: 6, assistsPer36: 2, turnoversPer36: 1 }),
     );
     const context = createEngineContext();
     const plan = planOf(plain);
@@ -607,9 +531,7 @@ describe('cap rush playoff simulation', () => {
 
   it('keeps unadjusted evidence neutral for user and AI series', () => {
     const plain = lockedOf(undefined, { versioned: true });
-    const withEvidence = lockedOf((season) =>
-      profile({ season: required(season, 'season'), tsPct: 0.15, pointsPer36: 8 }),
-    );
+    const withEvidence = lockedOf((season) => profile({ season: required(season, 'season'), tsPct: 0.15, pointsPer36: 8 }));
     const second = required(plain.opponents[1], 'a second opponent');
     const third = required(plain.opponents[2], 'a third opponent');
     const plans: CapRushPlayoffGamePlan[] = [
@@ -640,9 +562,7 @@ describe('cap rush playoff simulation', () => {
 
   it('keeps the home and away swap consistent', () => {
     const plain = lockedOf(undefined, { versioned: true });
-    const withEvidence = lockedOf((season) =>
-      profile({ season: required(season, 'season'), tsPct: 0.1, pointsPer36: 5 }),
-    );
+    const withEvidence = lockedOf((season) => profile({ season: required(season, 'season'), tsPct: 0.1, pointsPer36: 5 }));
     const plan = planOf(plain);
     const swapped: CapRushPlayoffGamePlan = {
       ...plan,
@@ -657,11 +577,7 @@ describe('cap rush playoff simulation', () => {
     const context = createEngineContext();
     for (const candidate of [plan, swapped]) {
       const base = simulateCapRushPlayoffGame({ locked: plain, plan: candidate, context });
-      const adjusted = simulateCapRushPlayoffGame({
-        locked: withEvidence,
-        plan: candidate,
-        context,
-      });
+      const adjusted = simulateCapRushPlayoffGame({ locked: withEvidence, plan: candidate, context });
       expect(base.game.audit.ok).toBe(true);
       expect(adjusted.game.audit.ok).toBe(true);
       expect(adjusted.game.result).toEqual(base.game.result);
@@ -671,45 +587,31 @@ describe('cap rush playoff simulation', () => {
 
 describe('cap rush playoff pinning', () => {
   it('serializes the pinned rows through the locked contract', () => {
-    const locked = lockedOf((season) =>
-      profile({ season: required(season, 'season'), tsPct: 0.07, pointsPer36: 2 }),
-    );
-    const roundTrip = capRushLockedInputsSchema.parse(
-      JSON.parse(JSON.stringify(locked)) as unknown,
-    );
+    const locked = lockedOf((season) => profile({ season: required(season, 'season'), tsPct: 0.07, pointsPer36: 2 }));
+    const roundTrip = capRushLockedInputsSchema.parse(JSON.parse(JSON.stringify(locked)) as unknown);
     expect(roundTrip.playoffPerformance).toEqual(locked.playoffPerformance);
     expect(roundTrip.playoffPerformance?.formulaVersion).toBe(CAP_RUSH_PLAYOFF_FORMULA_VERSION);
     expect(roundTrip.playoffPerformance?.sampleMinutesAnchor).toBe(CAP_RUSH_PLAYOFF_SAMPLE_MINUTES);
   });
 
   it('rejects pinned rows that name another season', () => {
-    const locked = lockedOf((season) =>
-      profile({ season: required(season, 'season'), tsPct: 0.07 }),
-    );
+    const locked = lockedOf((season) => profile({ season: required(season, 'season'), tsPct: 0.07 }));
     const pinned = required(locked.playoffPerformance, 'pinned rows');
     const tampered = {
       ...locked,
-      playoffPerformance: {
-        ...pinned,
-        players: pinned.players.map((row) => ({ ...row, seasonKey: '1999-00' })),
-      },
+      playoffPerformance: { ...pinned, players: pinned.players.map((row) => ({ ...row, seasonKey: '1999-00' })) },
     };
     expect(capRushLockedInputsSchema.safeParse(tampered).success).toBe(false);
   });
 
   it('rejects a row for a player who is not in the locked field', () => {
-    const locked = lockedOf((season) =>
-      profile({ season: required(season, 'season'), tsPct: 0.07 }),
-    );
+    const locked = lockedOf((season) => profile({ season: required(season, 'season'), tsPct: 0.07 }));
     const pinned = required(locked.playoffPerformance, 'pinned rows');
     const tampered = {
       ...locked,
       playoffPerformance: {
         ...pinned,
-        players: [
-          ...pinned.players,
-          { ...required(pinned.players[0], 'a row'), playerVersionId: `pv-${'f'.repeat(32)}` },
-        ],
+        players: [...pinned.players, { ...required(pinned.players[0], 'a row'), playerVersionId: `pv-${'f'.repeat(32)}` }],
       },
     };
     expect(capRushLockedInputsSchema.safeParse(tampered).success).toBe(false);
@@ -719,28 +621,14 @@ describe('cap rush playoff pinning', () => {
     const locked = lockedOf();
     expect(locked.playoffPerformance).toBeUndefined();
     const context = createEngineContext();
-    expect(
-      simulateCapRushPlayoffGame({ locked, plan: planOf(locked), context }).game.audit.ok,
-    ).toBe(true);
+    expect(simulateCapRushPlayoffGame({ locked, plan: planOf(locked), context }).game.audit.ok).toBe(true);
   });
 });
 
 function adjustedProfile(season = '2015-16'): PlayoffPerformance {
   const source = profile({ season, tsPct: -0.1, pointsPer36: -5 });
-  const differences = {
-    tsPct: 0.02,
-    pointsPer36: 2,
-    assistsPer36: 1,
-    reboundsPer36: -1,
-    turnoversPer36: -0.5,
-  };
-  const rates = {
-    tsPct: 0.6,
-    pointsPer100: 30,
-    assistsPer100: 8,
-    reboundsPer100: 10,
-    turnoversPer100: 3,
-  };
+  const differences = { tsPct: 0.02, pointsPer36: 2, assistsPer36: 1, reboundsPer36: -1, turnoversPer36: -0.5 };
+  const rates = { tsPct: 0.6, pointsPer100: 30, assistsPer100: 8, reboundsPer100: 10, turnoversPer100: 3 };
   return {
     ...source,
     adjustment: {
@@ -751,28 +639,16 @@ function adjustedProfile(season = '2015-16'): PlayoffPerformance {
       expected: rates,
       actual: rates,
       differences,
-      weights: {
-        tsPct: 0.2,
-        pointsPer36: 0.6,
-        assistsPer36: 0.5,
-        reboundsPer36: 0.4,
-        turnoversPer36: 0.3,
-      },
+      weights: { tsPct: 0.2, pointsPer36: 0.6, assistsPer36: 0.5, reboundsPer36: 0.4, turnoversPer36: 0.3 },
     },
   };
 }
 
 it('uses adjusted residuals and channel-specific sample weights instead of raw declines', () => {
   const source = adjustedProfile();
-  const applied = capRushPlayoffEffectOf({
-    profile: source,
-    authoritativeChannels: [],
-    observedFieldGoalAttemptsPerGame: 12,
-  });
+  const applied = capRushPlayoffEffectOf({ profile: source, authoritativeChannels: [], observedFieldGoalAttemptsPerGame: 12 });
   expect(applied.fieldGoalPct).toBeCloseTo(0.02 * 0.2 * CAP_RUSH_PLAYOFF_FORMULA.tsPctSlope);
-  expect(applied.fieldGoalAttemptsPerGame).toBeCloseTo(
-    2 * 0.6 * CAP_RUSH_PLAYOFF_FORMULA.pointsPer36Slope,
-  );
+  expect(applied.fieldGoalAttemptsPerGame).toBeCloseTo(2 * 0.6 * CAP_RUSH_PLAYOFF_FORMULA.pointsPer36Slope);
   expect(applied.assistsPerGame).toBeGreaterThan(0);
   expect(applied.defensiveReboundsPerGame).toBeLessThan(0);
   expect(applied.turnoverRate).toBeLessThan(0);
@@ -788,34 +664,25 @@ it('uses adjusted residuals and channel-specific sample weights instead of raw d
 it('keeps a player neutral when harder opponents fully explain the raw decline', () => {
   const source = adjustedProfile();
   const adjustment = required(source.adjustment, 'adjustment');
-  for (const key of Object.keys(adjustment.differences) as (keyof typeof adjustment.differences)[])
-    adjustment.differences[key] = 0;
+  for (const key of Object.keys(adjustment.differences) as (keyof typeof adjustment.differences)[]) adjustment.differences[key] = 0;
   expect(
-    Object.values(
-      capRushPlayoffEffectOf({
-        profile: source,
-        authoritativeChannels: [],
-        observedFieldGoalAttemptsPerGame: 12,
-      }),
-    ).every((value) => value === 0),
+    Object.values(capRushPlayoffEffectOf({ profile: source, authoritativeChannels: [], observedFieldGoalAttemptsPerGame: 12 })).every(
+      (value) => value === 0,
+    ),
   ).toBe(true);
 });
 
 it('pins adjusted effects for both teams and produces audited deterministic playoff games', () => {
   const baseline = lockedOf(undefined, { versioned: true });
   const adjusted = lockedOf((season) => adjustedProfile(required(season, 'season')));
-  expect(adjusted.playoffPerformance?.players.some((row) => row.applied.fieldGoalPct > 0)).toBe(
-    true,
-  );
+  expect(adjusted.playoffPerformance?.players.some((row) => row.applied.fieldGoalPct > 0)).toBe(true);
   const context = createEngineContext();
   const plan = planOf(baseline);
   const before = simulateCapRushPlayoffGame({ locked: baseline, plan, context });
   const after = simulateCapRushPlayoffGame({ locked: adjusted, plan, context });
   expect(after.game.audit.ok).toBe(true);
   expect(after.game.result).not.toEqual(before.game.result);
-  expect(simulateCapRushPlayoffGame({ locked: adjusted, plan, context }).game.result).toEqual(
-    after.game.result,
-  );
+  expect(simulateCapRushPlayoffGame({ locked: adjusted, plan, context }).game.result).toEqual(after.game.result);
   const stored = capRushLockedInputsSchema.parse(JSON.parse(JSON.stringify(adjusted)));
   expect(stored.playoffPerformance).toEqual(adjusted.playoffPerformance);
 });
@@ -833,25 +700,14 @@ function shootingProfile(season = '2015-16'): PlayoffPerformance {
         threePoint: { expected: 0.4, actual: 0.38, difference: -0.02, attempts: 200, weight: 0.4 },
         freeThrow: { expected: 0.8, actual: 0.84, difference: 0.04, attempts: 100, weight: 0.5 },
       },
-      shotVolume: {
-        expected: 20,
-        actual: 22,
-        difference: 2,
-        differencePer36: 1,
-        possessions: 500,
-        weight: 0.5,
-      },
+      shotVolume: { expected: 20, actual: 22, difference: 2, differencePer36: 1, possessions: 500, weight: 0.5 },
     },
   };
 }
 
 it('applies separate shooting effects, attempts-based volume and the stronger bounded mapping', () => {
   const source = shootingProfile();
-  const applied = capRushPlayoffEffectOf({
-    profile: source,
-    authoritativeChannels: [],
-    observedFieldGoalAttemptsPerGame: 12,
-  });
+  const applied = capRushPlayoffEffectOf({ profile: source, authoritativeChannels: [], observedFieldGoalAttemptsPerGame: 12 });
   expect(applied.twoPointPct).toBeCloseTo(0.05 * 0.5 * CAP_RUSH_PLAYOFF_EFFECT_STRENGTH);
   expect(applied.threePointPct).toBeCloseTo(-0.02 * 0.4 * CAP_RUSH_PLAYOFF_EFFECT_STRENGTH);
   expect(applied.freeThrowPct).toBeCloseTo(0.04 * 0.5 * CAP_RUSH_PLAYOFF_EFFECT_STRENGTH);
@@ -859,12 +715,7 @@ it('applies separate shooting effects, attempts-based volume and the stronger bo
   expect(applied.fieldGoalAttemptsPerGame).toBeCloseTo(1 * 0.5 * CAP_RUSH_PLAYOFF_EFFECT_STRENGTH);
   const owned = capRushPlayoffEffectOf({
     profile: source,
-    authoritativeChannels: [
-      'two-point-accuracy',
-      'three-point-accuracy',
-      'free-throw-accuracy',
-      'offensive-allocation',
-    ],
+    authoritativeChannels: ['two-point-accuracy', 'three-point-accuracy', 'free-throw-accuracy', 'offensive-allocation'],
     observedFieldGoalAttemptsPerGame: 12,
   });
   expect(owned.twoPointPct).toBe(0);
@@ -880,16 +731,9 @@ it('does not leak a three-point shooting change into two-point accuracy', () => 
   const evidence = required(source.adjustment?.shooting, 'shooting');
   required(evidence.twoPoint, 'two-point').difference = 0;
   required(evidence.freeThrow, 'free-throw').difference = 0;
-  const performance = capRushPlayoffPerformanceOf({
-    human,
-    opponents: [],
-    profileOf: () => source,
-  });
+  const performance = capRushPlayoffPerformanceOf({ human, opponents: [], profileOf: () => source });
   const original = required(human.starters[0]?.source.profile.anchors, 'anchors');
-  const changed = required(
-    capRushPlayoffTeam({ team: human, performance }).starters[0]?.source.profile.anchors,
-    'changed anchors',
-  );
+  const changed = required(capRushPlayoffTeam({ team: human, performance }).starters[0]?.source.profile.anchors, 'changed anchors');
   const rate = original.threePointAttemptRate ?? 0;
   if (rate >= 1) throw new Error('fixture needs two-point attempts');
   const beforeTwo = (original.fieldGoalPct - rate * (original.threePointPct ?? 0)) / (1 - rate);
@@ -907,11 +751,7 @@ it('caps each shooting channel independently and persists its new effects', () =
       channel.weight = 1;
     }
   }
-  const applied = capRushPlayoffEffectOf({
-    profile: source,
-    authoritativeChannels: [],
-    observedFieldGoalAttemptsPerGame: 12,
-  });
+  const applied = capRushPlayoffEffectOf({ profile: source, authoritativeChannels: [], observedFieldGoalAttemptsPerGame: 12 });
   expect(applied.twoPointPct).toBe(CAP_RUSH_PLAYOFF_CAPS.twoPointPct);
   expect(applied.threePointPct).toBe(CAP_RUSH_PLAYOFF_CAPS.threePointPct);
   expect(applied.freeThrowPct).toBe(CAP_RUSH_PLAYOFF_CAPS.freeThrowPct);
@@ -922,9 +762,7 @@ it('caps each shooting channel independently and persists its new effects', () =
   const plan = planOf(locked);
   const game = simulateCapRushPlayoffGame({ locked, plan, context });
   expect(game.game.audit.ok).toBe(true);
-  expect(simulateCapRushPlayoffGame({ locked: parsed, plan, context }).game.result).toEqual(
-    game.game.result,
-  );
+  expect(simulateCapRushPlayoffGame({ locked: parsed, plan, context }).game.result).toEqual(game.game.result);
 });
 
 it('moves seeded scoring distributions in the direction of the shooting adjustment with clean accounting', () => {
@@ -943,10 +781,7 @@ it('moves seeded scoring distributions in the direction of the shooting adjustme
           }
         }
         adjustment.shotVolume = null;
-        for (const key of Object.keys(
-          adjustment.differences,
-        ) as (keyof typeof adjustment.differences)[])
-          adjustment.differences[key] = 0;
+        for (const key of Object.keys(adjustment.differences) as (keyof typeof adjustment.differences)[]) adjustment.differences[key] = 0;
         return source;
       },
     });
@@ -956,15 +791,7 @@ it('moves seeded scoring distributions in the direction of the shooting adjustme
   let boosted = 0,
     penalized = 0;
   for (let index = 1; index <= 16; index += 1) {
-    const plan = {
-      ...planOf(base),
-      seed: capRushPlayoffGameSeed(
-        base.runSeed,
-        1,
-        Math.floor((index - 1) / 7),
-        ((index - 1) % 7) + 1,
-      ),
-    };
+    const plan = { ...planOf(base), seed: capRushPlayoffGameSeed(base.runSeed, 1, Math.floor((index - 1) / 7), ((index - 1) % 7) + 1) };
     const positive = simulateCapRushPlayoffGame({ locked: up, plan, context });
     const negative = simulateCapRushPlayoffGame({ locked: down, plan, context });
     expect(positive.game.audit.ok).toBe(true);

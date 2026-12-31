@@ -1,6 +1,63 @@
-import { HAVOC_MULTIPLAYER_GAME_READY_TIMEOUT_MS, HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION, canonicalJson, contentHashSchema, defaultHavocMultiplayerVersionLocks, havocMultiplayerGameSeed, havocMultiplayerVerificationReceiptSchema, seasonDigestHex, type EraSimulationProfile, type HavocBattleInput, type HavocBattleResult, type HavocCatalog, type HavocDraftCard, type HavocDraftOffer, type HavocMultiplayerBroadcast, type HavocMultiplayerCommand, type HavocMultiplayerDeadline, type HavocMultiplayerDraftState, type HavocMultiplayerMemberSnapshot, type HavocMultiplayerParticipantId, type HavocMultiplayerPhase, type HavocMultiplayerRoomCode, type HavocMultiplayerRoomMembership, type HavocMultiplayerRoomSnapshot, type HavocMultiplayerSeriesGame, type HavocMultiplayerSeriesSnapshot, type HavocMultiplayerTransport, type HavocMultiplayerVariant, type HavocMultiplayerVerificationReceipt, type HavocMultiplayerVersionLocks, type HavocMultiplayerWorkerGameOutput, type HavocVersionSet, type HoopRushManifest, type CommandId, type Id } from '@hoop-rush/data-contracts';
-import { HAVOC_MUTATION_DEFINITIONS, auditHavocBattleGame, buildHavocMultiplayerGameInput, buildHavocMultiplayerTeam, createHavocCommandEnvironment, createRng, havocBattleGameInputDigest, havocBattleGameResultDigest, havocBattleGameTapeDigest, havocMultiplayerSeriesMvp, havocMultiplayerTimeoutPick, replayHavocMultiplayerDraft, type EngineContext, type HavocCommandEnvironment } from '@hoop-rush/engine';
-import type { HavocMultiplayerActiveState, HavocMultiplayerCommandEntry, HavocMultiplayerCompletionRecap, HavocMultiplayerGameOutput, HavocMultiplayerSeriesMvp } from '@hoop-rush/data-contracts';
+import {
+  HAVOC_MULTIPLAYER_GAME_READY_TIMEOUT_MS,
+  HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+  canonicalJson,
+  contentHashSchema,
+  defaultHavocMultiplayerVersionLocks,
+  havocMultiplayerGameSeed,
+  havocMultiplayerVerificationReceiptSchema,
+  seasonDigestHex,
+  type EraSimulationProfile,
+  type HavocBattleInput,
+  type HavocBattleResult,
+  type HavocCatalog,
+  type HavocDraftCard,
+  type HavocDraftOffer,
+  type HavocMultiplayerBroadcast,
+  type HavocMultiplayerCommand,
+  type HavocMultiplayerDeadline,
+  type HavocMultiplayerDraftState,
+  type HavocMultiplayerMemberSnapshot,
+  type HavocMultiplayerParticipantId,
+  type HavocMultiplayerPhase,
+  type HavocMultiplayerRoomCode,
+  type HavocMultiplayerRoomMembership,
+  type HavocMultiplayerRoomSnapshot,
+  type HavocMultiplayerSeriesGame,
+  type HavocMultiplayerSeriesSnapshot,
+  type HavocMultiplayerTransport,
+  type HavocMultiplayerVariant,
+  type HavocMultiplayerVerificationReceipt,
+  type HavocMultiplayerVersionLocks,
+  type HavocMultiplayerWorkerGameOutput,
+  type HavocVersionSet,
+  type HoopRushManifest,
+  type CommandId,
+  type Id,
+} from '@hoop-rush/data-contracts';
+import {
+  HAVOC_MUTATION_DEFINITIONS,
+  auditHavocBattleGame,
+  buildHavocMultiplayerGameInput,
+  buildHavocMultiplayerTeam,
+  createHavocCommandEnvironment,
+  createRng,
+  havocBattleGameInputDigest,
+  havocBattleGameResultDigest,
+  havocBattleGameTapeDigest,
+  havocMultiplayerSeriesMvp,
+  havocMultiplayerTimeoutPick,
+  replayHavocMultiplayerDraft,
+  type EngineContext,
+  type HavocCommandEnvironment,
+} from '@hoop-rush/engine';
+import type {
+  HavocMultiplayerActiveState,
+  HavocMultiplayerCommandEntry,
+  HavocMultiplayerCompletionRecap,
+  HavocMultiplayerGameOutput,
+  HavocMultiplayerSeriesMvp,
+} from '@hoop-rush/data-contracts';
 import type { TickScheduler } from '../runtime/index.ts';
 import { roomVersionLocksMatch, type RoomConnection } from '../multiplayer/room-lifecycle.ts';
 import { SeriesRoomSession } from '../multiplayer/series-room-session.ts';
@@ -17,11 +74,7 @@ export interface HavocMultiplayerSessionAssets {
 }
 
 export interface HavocMultiplayerRunnerPort {
-  runGame(request: {
-    roomId: string;
-    gameNumber: number;
-    input: HavocBattleInput;
-  }): Promise<HavocMultiplayerWorkerGameOutput>;
+  runGame(request: { roomId: string; gameNumber: number; input: HavocBattleInput }): Promise<HavocMultiplayerWorkerGameOutput>;
   dispose(): void;
 }
 
@@ -74,10 +127,7 @@ export interface HavocMultiplayerSessionRepository {
   loadResults(roomId: string): Promise<HavocMultiplayerGameOutput[]>;
   appendCommands(roomId: string, entries: readonly HavocMultiplayerCommandEntry[]): Promise<void>;
   saveResult(output: HavocMultiplayerGameOutput): Promise<void>;
-  saveVerification(
-    roomId: string,
-    entries: readonly HavocMultiplayerVerificationReceipt[],
-  ): Promise<void>;
+  saveVerification(roomId: string, entries: readonly HavocMultiplayerVerificationReceipt[]): Promise<void>;
   saveActive(state: HavocMultiplayerActiveState): Promise<void>;
   complete(recap: HavocMultiplayerCompletionRecap): Promise<void>;
 }
@@ -92,43 +142,28 @@ export interface HavocMultiplayerSessionDeps {
   friendlyError: (error: unknown) => string;
   loadMembership: (roomId: string) => HavocMultiplayerRoomMembership | null;
   saveMembership: (membership: HavocMultiplayerRoomMembership) => void;
-  rememberRematch?: (
-    previousRoomId: string,
-    membership: HavocMultiplayerRoomMembership,
-  ) => Promise<void>;
+  rememberRematch?: (previousRoomId: string, membership: HavocMultiplayerRoomMembership) => Promise<void>;
   scheduleTick?: TickScheduler;
 }
 
-function havocMultiplayerReceiptDigest(
-  receipt: Omit<HavocMultiplayerVerificationReceipt, 'receiptDigest'>,
-): string {
+function havocMultiplayerReceiptDigest(receipt: Omit<HavocMultiplayerVerificationReceipt, 'receiptDigest'>): string {
   const material = canonicalJson(receipt);
   return contentHashSchema.parse(
     `${seasonDigestHex(`havoc-multiplayer-receipt-v1:${material}`)}${seasonDigestHex(`havoc-multiplayer-receipt-v2:${material}`)}`,
   );
 }
 
-function verificationFromReceipts(
-  receipts: readonly HavocMultiplayerVerificationReceipt[],
-): HavocMultiplayerGameVerification[] {
+function verificationFromReceipts(receipts: readonly HavocMultiplayerVerificationReceipt[]): HavocMultiplayerGameVerification[] {
   return receipts
     .map((receipt) => {
       const parsed = Number.parseInt(receipt.receiptId.replace(/^hvr-/, ''), 10);
       const gameNumber = Number.isInteger(parsed) ? parsed : 0;
-      return {
-        gameNumber,
-        localResultDigest: receipt.resultDigest,
-        peerResultDigest: receipt.resultDigest,
-        status: 'verified' as const,
-      };
+      return { gameNumber, localResultDigest: receipt.resultDigest, peerResultDigest: receipt.resultDigest, status: 'verified' as const };
     })
     .sort((left, right) => left.gameNumber - right.gameNumber);
 }
 
-function havocMultiplayerDraftsAgree(
-  replayed: HavocMultiplayerDraftState,
-  serverDraft: HavocMultiplayerDraftState,
-): boolean {
+function havocMultiplayerDraftsAgree(replayed: HavocMultiplayerDraftState, serverDraft: HavocMultiplayerDraftState): boolean {
   return (
     replayed.turnOrdinal === serverDraft.turnOrdinal &&
     replayed.status === serverDraft.status &&
@@ -138,9 +173,7 @@ function havocMultiplayerDraftsAgree(
   );
 }
 
-export function havocMultiplayerSeriesMvpOf(
-  facts: HavocMultiplayerSeriesFacts,
-): HavocMultiplayerSeriesMvp | null {
+export function havocMultiplayerSeriesMvpOf(facts: HavocMultiplayerSeriesFacts): HavocMultiplayerSeriesMvp | null {
   const series = facts.series;
   if (!series?.champion) return null;
   const results: HavocBattleResult[] = [];
@@ -182,10 +215,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
   private challenge: string | null = null;
 
   constructor(deps: HavocMultiplayerSessionDeps) {
-    super(deps, {
-      retryMs: AUTO_START_RETRY_MS,
-      readyWindowMs: GAME_READY_WINDOW_MS,
-    });
+    super(deps, { retryMs: AUTO_START_RETRY_MS, readyWindowMs: GAME_READY_WINDOW_MS });
   }
 
   getSnapshot(): HavocMultiplayerSessionView {
@@ -207,15 +237,8 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     };
   }
 
-  createRoom(
-    variant: HavocMultiplayerVariant = 'standard',
-  ): Promise<{ roomId: Id; code: HavocMultiplayerRoomCode } | null> {
-    return this.createRoomWith(() =>
-      this.deps.transport.create({
-        variant,
-        versions: this.versionLocks(),
-      }),
-    );
+  createRoom(variant: HavocMultiplayerVariant = 'standard'): Promise<{ roomId: Id; code: HavocMultiplayerRoomCode } | null> {
+    return this.createRoomWith(() => this.deps.transport.create({ variant, versions: this.versionLocks() }));
   }
 
   roomVersions(): Promise<HavocMultiplayerVersionLocks> {
@@ -273,11 +296,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
       this.publish();
       return false;
     }
-    return this.submitPayload({
-      kind: 'reroll',
-      turnOrdinal: draft.turnOrdinal,
-      offerId: draft.offer.offerId,
-    });
+    return this.submitPayload({ kind: 'reroll', turnOrdinal: draft.turnOrdinal, offerId: draft.offer.offerId });
   }
 
   seriesGameEntries(): HavocMultiplayerSeriesGame[] {
@@ -348,21 +367,12 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
       const payload = command.payload;
       if (payload.kind === 'pick') {
         draftCommands.push(
-          [
-            'pick',
-            payload.turnOrdinal,
-            payload.offerId,
-            payload.cardId,
-            payload.claimKey.playerId,
-            payload.claimKey.seasonKey,
-          ].join(':'),
+          ['pick', payload.turnOrdinal, payload.offerId, payload.cardId, payload.claimKey.playerId, payload.claimKey.seasonKey].join(':'),
         );
       } else if (payload.kind === 'reroll') {
         draftCommands.push(['reroll', payload.turnOrdinal, payload.offerId].join(':'));
       } else if (payload.kind === 'timeout-pick') {
-        draftCommands.push(
-          ['timeout-pick', payload.turnOrdinal, payload.offerId, payload.cardId].join(':'),
-        );
+        draftCommands.push(['timeout-pick', payload.turnOrdinal, payload.offerId, payload.cardId].join(':'));
       }
     }
     return JSON.stringify([
@@ -388,8 +398,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
       return;
     }
     const cacheKey = this.draftReplayKey(serverDraft);
-    let replayed: HavocMultiplayerDraftState | null =
-      this.draftReplayCache?.key === cacheKey ? this.draftReplayCache.replayed : null;
+    let replayed: HavocMultiplayerDraftState | null = this.draftReplayCache?.key === cacheKey ? this.draftReplayCache.replayed : null;
     if (replayed === null) {
       try {
         replayed = replayHavocMultiplayerDraft({
@@ -397,20 +406,14 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
           catalog: assets.catalog,
           environment,
           commands: this.commands.map((command) => command.payload),
-          settings: {
-            variant: snapshot.settings.variant,
-            rulesVersion: snapshot.settings.versions.rulesVersion,
-          },
+          settings: { variant: snapshot.settings.variant, rulesVersion: snapshot.settings.versions.rulesVersion },
         });
         this.draftReplayCache = { key: cacheKey, replayed };
       } catch {
         replayed = null;
       }
     }
-    this.draft =
-      replayed !== null && havocMultiplayerDraftsAgree(replayed, serverDraft)
-        ? replayed
-        : serverDraft;
+    this.draft = replayed !== null && havocMultiplayerDraftsAgree(replayed, serverDraft) ? replayed : serverDraft;
     this.publish();
   }
 
@@ -426,9 +429,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     await this.deps.repository.saveResult(output);
   }
 
-  private async simulateSeriesGame(
-    game: HavocMultiplayerSeriesGame,
-  ): Promise<HavocMultiplayerGameOutput> {
+  private async simulateSeriesGame(game: HavocMultiplayerSeriesGame): Promise<HavocMultiplayerGameOutput> {
     const roomId = this.roomId;
     const snapshot = this.snapshot;
     const assets = this.assets;
@@ -438,8 +439,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     }
     const rootSeed = draft.rootSeed;
     const displayNameOf = (participantId: HavocMultiplayerParticipantId): string =>
-      snapshot.members.find((member) => member.participantId === participantId)?.displayName ??
-      participantId;
+      snapshot.members.find((member) => member.participantId === participantId)?.displayName ?? participantId;
     const homeTeam = buildHavocMultiplayerTeam({
       participantId: game.homeParticipantId,
       side: 'home',
@@ -464,11 +464,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
       profile: assets.profile,
       versionSet: assets.versionSet,
     });
-    const output = await this.deps.runner.runGame({
-      roomId,
-      gameNumber: game.gameNumber,
-      input,
-    });
+    const output = await this.deps.runner.runGame({ roomId, gameNumber: game.gameNumber, input });
     this.assertRunnerOutput(input, output);
     return {
       roomId,
@@ -482,10 +478,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     };
   }
 
-  private assertRunnerOutput(
-    input: HavocBattleInput,
-    output: HavocMultiplayerWorkerGameOutput,
-  ): void {
+  private assertRunnerOutput(input: HavocBattleInput, output: HavocMultiplayerWorkerGameOutput): void {
     const inputDigest = havocBattleGameInputDigest(input);
     if (inputDigest !== output.inputDigest) {
       throw new Error('the simulated game input digest is inconsistent.');
@@ -545,10 +538,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
         commandIds,
         gameSeeds: [havocMultiplayerGameSeed(draft.rootSeed, entry.gameNumber)],
       };
-      return havocMultiplayerVerificationReceiptSchema.parse({
-        ...base,
-        receiptDigest: havocMultiplayerReceiptDigest(base),
-      });
+      return havocMultiplayerVerificationReceiptSchema.parse({ ...base, receiptDigest: havocMultiplayerReceiptDigest(base) });
     });
   }
 
@@ -577,11 +567,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
         roomId: this.roomId,
         champion,
         series,
-        mvp: havocMultiplayerSeriesMvpOf({
-          series,
-          outputs: this.outputs,
-          completedRecap: this.completed,
-        }),
+        mvp: havocMultiplayerSeriesMvpOf({ series, outputs: this.outputs, completedRecap: this.completed }),
         games: series.games,
       };
       await this.persistCompleted(recap);
@@ -591,16 +577,11 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     if (!attachment?.current()) return;
     const receipts = (await this.verificationReceipts()) ?? [];
     if (!attachment.current()) return;
-    const state: HavocMultiplayerActiveState = {
-      roomId: attachment.roomId,
-      snapshot,
-      verification: receipts,
-    };
+    const state: HavocMultiplayerActiveState = { roomId: attachment.roomId, snapshot, verification: receipts };
     await this.saveActiveOnce(state, () => this.deps.repository.saveActive(state));
   }
 
-  protected readonly missingMembershipMessage =
-    'You are not a member of this room. Join from the Havoc lobby.';
+  protected readonly missingMembershipMessage = 'You are not a member of this room. Join from the Havoc lobby.';
   protected readonly rejectedLabel = 'Havoc command rejected';
 
   protected hasAssets(): boolean {
@@ -649,12 +630,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     if (!draft || !assets || !environment) return null;
     if (draft.status !== 'drafting' || draft.offer === null) return null;
     const card = havocMultiplayerTimeoutPick(draft, assets.catalog, environment);
-    return {
-      kind: 'timeout-pick',
-      turnOrdinal: draft.turnOrdinal,
-      offerId: draft.offer.offerId,
-      cardId: card.cardId,
-    };
+    return { kind: 'timeout-pick', turnOrdinal: draft.turnOrdinal, offerId: draft.offer.offerId, cardId: card.cardId };
   }
 
   protected buildCommand(
@@ -681,16 +657,10 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     return !this.completedPersisted;
   }
 
-  protected appendCommands(
-    roomId: string,
-    commands: readonly HavocMultiplayerCommand[],
-  ): Promise<void> {
+  protected appendCommands(roomId: string, commands: readonly HavocMultiplayerCommand[]): Promise<void> {
     return this.deps.repository.appendCommands(
       roomId,
-      commands.map((command, offset) => ({
-        ordinal: this.persistedCommandCount + offset,
-        command,
-      })),
+      commands.map((command, offset) => ({ ordinal: this.persistedCommandCount + offset, command })),
     );
   }
 
@@ -706,10 +676,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     return output.winner;
   }
 
-  protected confirmPayload(
-    output: HavocMultiplayerGameOutput,
-    verified: boolean,
-  ): HavocMultiplayerCommand['payload'] {
+  protected confirmPayload(output: HavocMultiplayerGameOutput, verified: boolean): HavocMultiplayerCommand['payload'] {
     return {
       kind: 'confirm-result',
       gameNumber: output.gameNumber,

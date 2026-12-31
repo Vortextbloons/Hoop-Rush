@@ -1,5 +1,21 @@
-import type { UniversePatienceAlert, UniversePatienceBoard, UniversePatiencePlayer, UniverseState, StarPatienceBand, StarPatienceEvent, StarPatienceEventKind, StarPlayoffResult } from '@hoop-rush/data-contracts';
-import { OFFSEASON_CORE_MIN_OVERALL, STAR_PATIENCE_BAND_LABELS, evaluateStarPatienceSeason, patienceBandFor, projectRoleForPlayer, type ProjectedRole } from '../offseason/index.ts';
+import type {
+  UniversePatienceAlert,
+  UniversePatienceBoard,
+  UniversePatiencePlayer,
+  UniverseState,
+  StarPatienceBand,
+  StarPatienceEvent,
+  StarPatienceEventKind,
+  StarPlayoffResult,
+} from '@hoop-rush/data-contracts';
+import {
+  OFFSEASON_CORE_MIN_OVERALL,
+  STAR_PATIENCE_BAND_LABELS,
+  evaluateStarPatienceSeason,
+  patienceBandFor,
+  projectRoleForPlayer,
+  type ProjectedRole,
+} from '../offseason/index.ts';
 import { OFFSEASON_MAX_SALARY_DOLLARS, STAR_PATIENCE_INITIAL } from '@hoop-rush/data-contracts';
 import { fairSalaryDollarsFor } from '../trade/valuation.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext, moralePatienceAdjustment } from './morale.ts';
@@ -15,15 +31,10 @@ function userCoachingRoles(state: UniverseState): Map<string, ProjectedRole> {
     .filter((player) => player.teamId === state.userTeamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
   if (roster.length === 0) return new Map();
-  const resolution = resolveUniverseRotation(
-    roster,
-    state.coaching,
-    state.season.health[state.userTeamId],
-  );
+  const resolution = resolveUniverseRotation(roster, state.coaching, state.season.health[state.userTeamId]);
   const ordered = [...roster].sort(
     (left, right) =>
-      (resolution.minuteTargets[right.playerId] ?? 0) -
-        (resolution.minuteTargets[left.playerId] ?? 0) ||
+      (resolution.minuteTargets[right.playerId] ?? 0) - (resolution.minuteTargets[left.playerId] ?? 0) ||
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
       compareIds(left.playerId, right.playerId),
   );
@@ -41,24 +52,19 @@ export function starPlayoffResultForTeam(state: UniverseState, teamId: string): 
   const playoffs = state.playoffs;
   if (playoffs === null) return 'missed-playoffs';
   if (playoffs.championTeamId === teamId) return 'champion';
-  const series = playoffs.series.find(
-    (entry) => entry.highTeamId === teamId || entry.lowTeamId === teamId,
-  );
+  const series = playoffs.series.find((entry) => entry.highTeamId === teamId || entry.lowTeamId === teamId);
   if (series === undefined) return 'missed-playoffs';
   const losses = series.games.filter((game) => game.winnerTeamId !== teamId).length;
   const wins = series.games.filter((game) => game.winnerTeamId === teamId).length;
   if (wins > losses) {
     const later = playoffs.series.find(
-      (entry) =>
-        entry.round > series.round && (entry.highTeamId === teamId || entry.lowTeamId === teamId),
+      (entry) => entry.round > series.round && (entry.highTeamId === teamId || entry.lowTeamId === teamId),
     );
     if (later === undefined) return 'finals';
     const laterWins = later.games.filter((game) => game.winnerTeamId === teamId).length;
     const laterLosses = later.games.filter((game) => game.winnerTeamId !== teamId).length;
     if (laterWins > laterLosses) {
-      return later.round === playoffs.totalRounds
-        ? 'champion'
-        : starPlayoffResultForRound(later.round, playoffs.totalRounds);
+      return later.round === playoffs.totalRounds ? 'champion' : starPlayoffResultForRound(later.round, playoffs.totalRounds);
     }
     return starPlayoffResultForRound(later.round, playoffs.totalRounds);
   }
@@ -75,9 +81,7 @@ function starPlayoffResultForRound(round: number, totalRounds: number): StarPlay
   return 'missed-playoffs';
 }
 
-export function universePlayoffResultsByTeam(
-  state: UniverseState,
-): Record<string, StarPlayoffResult> {
+export function universePlayoffResultsByTeam(state: UniverseState): Record<string, StarPlayoffResult> {
   const map: Record<string, StarPlayoffResult> = {};
   for (const team of state.teams) {
     map[team.teamId] = starPlayoffResultForTeam(state, team.teamId);
@@ -109,12 +113,7 @@ export interface StarPatienceModerationInput {
   readonly actualMinutesPerGame: number | null;
 }
 
-const PLAYOFF_BEYOND_FIRST_ROUND: ReadonlySet<StarPlayoffResult> = new Set([
-  'second-round',
-  'conference-finals',
-  'finals',
-  'champion',
-]);
+const PLAYOFF_BEYOND_FIRST_ROUND: ReadonlySet<StarPlayoffResult> = new Set(['second-round', 'conference-finals', 'finals', 'champion']);
 
 /**
  * Hot Seat moderation of the shared star-patience delta. The shared formula
@@ -138,10 +137,8 @@ export function moderatedStarPatienceDelta(input: StarPatienceModerationInput): 
     result += losingDrag * (scale - 1);
   }
   if (input.roleDelta < 0) {
-    const winningContext =
-      input.winPct >= 0.5 || PLAYOFF_BEYOND_FIRST_ROUND.has(input.playoffResult);
-    const playedStarterMinutes =
-      input.actualMinutesPerGame !== null && input.actualMinutesPerGame >= 30;
+    const winningContext = input.winPct >= 0.5 || PLAYOFF_BEYOND_FIRST_ROUND.has(input.playoffResult);
+    const playedStarterMinutes = input.actualMinutesPerGame !== null && input.actualMinutesPerGame >= 30;
     if (winningContext || playedStarterMinutes) {
       result += input.roleDelta * -0.5;
     }
@@ -157,8 +154,7 @@ export function moderatedStarPatienceDelta(input: StarPatienceModerationInput): 
     }
   }
   if (result > 32) result = 32;
-  const improvedContext =
-    input.winPct >= 0.5 || PLAYOFF_BEYOND_FIRST_ROUND.has(input.playoffResult);
+  const improvedContext = input.winPct >= 0.5 || PLAYOFF_BEYOND_FIRST_ROUND.has(input.playoffResult);
   if (improvedContext && input.previousPatience < 45) {
     const strongContext =
       input.winPct >= 0.55 ||
@@ -192,10 +188,7 @@ function actualMinutesByPlayer(state: UniverseState): Map<string, number> {
   return minutes;
 }
 
-export function evaluateUniverseStarPatience(state: UniverseState): {
-  updates: UniversePatienceUpdate[];
-  events: StarPatienceEvent[];
-} {
+export function evaluateUniverseStarPatience(state: UniverseState): { updates: UniversePatienceUpdate[]; events: StarPatienceEvent[] } {
   const standings = computeUniverseStandings(state);
   const rows = [...standings.east, ...standings.west];
   const rowByTeam = new Map(rows.map((row) => [row.teamId, row]));
@@ -207,10 +200,7 @@ export function evaluateUniverseStarPatience(state: UniverseState): {
   for (const team of state.teams) {
     const roster = state.players
       .filter((player) => player.teamId === team.teamId)
-      .map((player) => ({
-        overall: player.summaryRatings.overallRating,
-        positions: player.positions.playable,
-      }));
+      .map((player) => ({ overall: player.summaryRatings.overallRating, positions: player.positions.playable }));
     const row = rowByTeam.get(team.teamId);
     const wins = row?.wins ?? 0;
     const losses = row?.losses ?? 0;
@@ -219,17 +209,9 @@ export function evaluateUniverseStarPatience(state: UniverseState): {
       .filter((entry) => entry.teamId === team.teamId)
       .sort((left, right) => compareIds(left.playerId, right.playerId))) {
       if (player.summaryRatings.overallRating < OFFSEASON_CORE_MIN_OVERALL) continue;
-      const coachedRole =
-        team.teamId === state.userTeamId ? userRoles.get(player.playerId) : undefined;
+      const coachedRole = team.teamId === state.userTeamId ? userRoles.get(player.playerId) : undefined;
       const role =
-        coachedRole ??
-        projectRoleForPlayer(
-          {
-            overall: player.summaryRatings.overallRating,
-            positions: player.positions.playable,
-          },
-          roster,
-        );
+        coachedRole ?? projectRoleForPlayer({ overall: player.summaryRatings.overallRating, positions: player.positions.playable }, roster);
       const evaluation = evaluateStarPatienceSeason({
         seasonYear: state.seasonYear,
         player: {
@@ -240,23 +222,14 @@ export function evaluateUniverseStarPatience(state: UniverseState): {
           salaryDollars: player.contract.salaryDollars,
           contractYearsRemaining: player.contract.yearsRemaining,
         },
-        team: {
-          teamId: team.teamId,
-          teamName: team.displayName,
-          wins,
-          losses,
-          playoffResult,
-        },
+        team: { teamId: team.teamId, teamName: team.displayName, wins, losses, playoffResult },
         role,
         previousPatience: player.starPatience,
       });
       const games = Math.max(1, wins + losses);
       const fairSalary = Math.max(
         1,
-        Math.min(
-          fairSalaryDollarsFor(Math.round(player.summaryRatings.overallRating), state.seasonYear),
-          OFFSEASON_MAX_SALARY_DOLLARS,
-        ),
+        Math.min(fairSalaryDollarsFor(Math.round(player.summaryRatings.overallRating), state.seasonYear), OFFSEASON_MAX_SALARY_DOLLARS),
       );
       const moderatedDelta = moderatedStarPatienceDelta({
         previousPatience: evaluation.previousPatience,
@@ -271,10 +244,7 @@ export function evaluateUniverseStarPatience(state: UniverseState): {
         salaryRatio: player.contract.salaryDollars / fairSalary,
         actualMinutesPerGame: minutesByPlayer.get(player.playerId) ?? null,
       });
-      const moderatedPatience = Math.max(
-        0,
-        Math.min(100, Math.round(evaluation.previousPatience + moderatedDelta)),
-      );
+      const moderatedPatience = Math.max(0, Math.min(100, Math.round(evaluation.previousPatience + moderatedDelta)));
       const moderatedBand = patienceBandFor(moderatedPatience);
       const moderatedDeltaActual = moderatedPatience - evaluation.previousPatience;
       const previousSeverity = bandSeverityFor(evaluation.previousBand);
@@ -282,8 +252,7 @@ export function evaluateUniverseStarPatience(state: UniverseState): {
       const events: StarPatienceEvent[] = [];
       if (moderatedSeverity > previousSeverity) {
         for (const event of evaluation.events) {
-          const kindSeverity =
-            event.kind === 'trade-demand' ? 3 : event.kind === 'extension-refusal' ? 2 : 1;
+          const kindSeverity = event.kind === 'trade-demand' ? 3 : event.kind === 'extension-refusal' ? 2 : 1;
           if (kindSeverity > moderatedSeverity) continue;
           if (kindSeverity <= previousSeverity) continue;
           const kindLabel =
@@ -325,10 +294,7 @@ export function evaluateUniverseStarPatience(state: UniverseState): {
   return { updates, events: allEvents };
 }
 
-export function applyUniverseStarPatience(state: UniverseState): {
-  updates: UniversePatienceUpdate[];
-  events: StarPatienceEvent[];
-} {
+export function applyUniverseStarPatience(state: UniverseState): { updates: UniversePatienceUpdate[]; events: StarPatienceEvent[] } {
   const result = evaluateUniverseStarPatience(state);
   const updateById = new Map(result.updates.map((entry) => [entry.playerId, entry]));
   // Promise consequences only: saves without role promises keep the
@@ -337,8 +303,7 @@ export function applyUniverseStarPatience(state: UniverseState): {
   if (state.rolePromises !== undefined && Object.keys(state.rolePromises).length > 0) {
     const moraleContext = buildUniverseMoraleContext(state);
     for (const team of state.teams) {
-      for (const assessment of evaluateUniverseMoraleWithContext(moraleContext, team.teamId)
-        .players) {
+      for (const assessment of evaluateUniverseMoraleWithContext(moraleContext, team.teamId).players) {
         moraleByPlayer.set(assessment.playerId, moralePatienceAdjustment(assessment));
       }
     }

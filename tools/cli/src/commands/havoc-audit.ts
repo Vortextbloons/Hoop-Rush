@@ -2,7 +2,27 @@ import { HAVOC_GAME_COUNT, canonicalJson, type HavocRunState } from '@hoop-rush/
 import { FoldHavocAggregate, buildHavocGameInput, createHavocCommandEnvironment } from '@hoop-rush/engine';
 import { UsageError } from '../args.ts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
-import { HavocCliError, acceptHavocCliVariant, adaptHavocCliCatalog, canonicalHavocComparisonOf, canonicalHavocReportOf, havocAuditReportSchema, havocCliInputPairCheck, havocCliLockSourcesOf, havocCliReportDigest, havocSimulateReportSchema, loadHavocCliAssets, lockedInputsDigest, readHavocJsonFile, replayHavocCliRunFromReport, simulateHavocCliVariant, type HavocAuditReport, type HavocCliAssets, type HavocCliVariantRun, type HavocSimulateReport } from '../havoc-cli-support.ts';
+import {
+  HavocCliError,
+  acceptHavocCliVariant,
+  adaptHavocCliCatalog,
+  canonicalHavocComparisonOf,
+  canonicalHavocReportOf,
+  havocAuditReportSchema,
+  havocCliInputPairCheck,
+  havocCliLockSourcesOf,
+  havocCliReportDigest,
+  havocSimulateReportSchema,
+  loadHavocCliAssets,
+  lockedInputsDigest,
+  readHavocJsonFile,
+  replayHavocCliRunFromReport,
+  simulateHavocCliVariant,
+  type HavocAuditReport,
+  type HavocCliAssets,
+  type HavocCliVariantRun,
+  type HavocSimulateReport,
+} from '../havoc-cli-support.ts';
 
 function sameJson(left: unknown, right: unknown): boolean {
   return canonicalJson(left) === canonicalJson(right);
@@ -12,11 +32,7 @@ function zeroAggregate(): HavocSimulateReport['havoc']['aggregate'] {
   return { games: 0, wins: 0, losses: 0, pointsFor: 0, pointsAgainst: 0, adjustments: 0 };
 }
 
-function reconcileAggregate(
-  label: string,
-  variant: HavocSimulateReport['havoc'],
-  findings: string[],
-): boolean {
+function reconcileAggregate(label: string, variant: HavocSimulateReport['havoc'], findings: string[]): boolean {
   let folded = zeroAggregate();
   for (const game of variant.games) folded = FoldHavocAggregate(folded, game.summary);
   if (!sameJson(folded, variant.aggregate)) {
@@ -45,16 +61,12 @@ function compareReSimulatedGames(
   for (const game of recorded.games) {
     const fresh = byNumber.get(game.gameNumber);
     if (fresh === undefined) {
-      findings.push(
-        `game: ${label} game ${String(game.gameNumber)} could not be re-simulated (typed failure)`,
-      );
+      findings.push(`game: ${label} game ${String(game.gameNumber)} could not be re-simulated (typed failure)`);
       ok = false;
       continue;
     }
     if (fresh.inputDigest !== game.inputDigest) {
-      findings.push(
-        `digest: ${label} game ${String(game.gameNumber)} input digest ${fresh.inputDigest} != recorded ${game.inputDigest}`,
-      );
+      findings.push(`digest: ${label} game ${String(game.gameNumber)} input digest ${fresh.inputDigest} != recorded ${game.inputDigest}`);
       ok = false;
     }
     if (fresh.resultDigest !== game.resultDigest) {
@@ -64,22 +76,16 @@ function compareReSimulatedGames(
       ok = false;
     }
     if (fresh.tapeDigest !== game.tapeDigest) {
-      findings.push(
-        `digest: ${label} game ${String(game.gameNumber)} tape digest ${fresh.tapeDigest} != recorded ${game.tapeDigest}`,
-      );
+      findings.push(`digest: ${label} game ${String(game.gameNumber)} tape digest ${fresh.tapeDigest} != recorded ${game.tapeDigest}`);
       ok = false;
     }
     if (!sameJson(fresh.summary, game.summary)) {
-      findings.push(
-        `game: ${label} game ${String(game.gameNumber)} summary disagrees with the re-simulation`,
-      );
+      findings.push(`game: ${label} game ${String(game.gameNumber)} summary disagrees with the re-simulation`);
       ok = false;
     }
   }
   for (const failure of reSimulated.failures) {
-    findings.push(
-      `audit: ${label} game ${String(failure.gameNumber)} ${failure.code}: ${failure.message}`,
-    );
+    findings.push(`audit: ${label} game ${String(failure.gameNumber)} ${failure.code}: ${failure.message}`);
     ok = false;
   }
   return ok;
@@ -97,9 +103,7 @@ function pairedChecks(report: HavocSimulateReport, findings: string[]): boolean 
   }
   let ok = true;
   if (havocNumbers.size !== normalNumbers.size) {
-    findings.push(
-      `paired: havoc records ${String(havocNumbers.size)} games but normal records ${String(normalNumbers.size)}`,
-    );
+    findings.push(`paired: havoc records ${String(havocNumbers.size)} games but normal records ${String(normalNumbers.size)}`);
     ok = false;
   }
   for (const gameNumber of havocNumbers) {
@@ -119,10 +123,7 @@ function pairedChecks(report: HavocSimulateReport, findings: string[]): boolean 
   for (const [gameNumber, havocGame] of havocByNumber) {
     const normalGame = normalByNumber.get(gameNumber);
     if (normalGame === undefined) continue;
-    if (
-      havocGame.opponentId !== normalGame.opponentId ||
-      havocGame.humanHome !== normalGame.humanHome
-    ) {
+    if (havocGame.opponentId !== normalGame.opponentId || havocGame.humanHome !== normalGame.humanHome) {
       findings.push(`paired: game ${String(gameNumber)} schedule entries differ across variants`);
       ok = false;
     }
@@ -134,11 +135,7 @@ function pairedChecks(report: HavocSimulateReport, findings: string[]): boolean 
   return ok;
 }
 
-export function auditHavocSimulateReport(
-  report: HavocSimulateReport,
-  assets: HavocCliAssets,
-  inputPath: string,
-): HavocAuditReport {
+export function auditHavocSimulateReport(report: HavocSimulateReport, assets: HavocCliAssets, inputPath: string): HavocAuditReport {
   const findings: string[] = [];
   const checks = {
     reportSchema: true,
@@ -178,9 +175,7 @@ export function auditHavocSimulateReport(
     }
     const lockedDigest = lockedInputsDigest(replayed.locked);
     if (lockedDigest !== report.draft.lockedDigest) {
-      findings.push(
-        `draft: locked inputs digest ${lockedDigest} != recorded ${report.draft.lockedDigest}`,
-      );
+      findings.push(`draft: locked inputs digest ${lockedDigest} != recorded ${report.draft.lockedDigest}`);
       checks.draftReplay = false;
     }
   }
@@ -223,20 +218,10 @@ export function auditHavocSimulateReport(
     }
     if (report.normal !== null) {
       for (const game of report.normal.games) {
-        const havocGame = report.havoc.games.find(
-          (candidate) => candidate.gameNumber === game.gameNumber,
-        );
+        const havocGame = report.havoc.games.find((candidate) => candidate.gameNumber === game.gameNumber);
         if (havocGame === undefined) continue;
-        const havocInput = buildHavocGameInput({
-          locked: replayed.locked,
-          gameNumber: game.gameNumber,
-          variant: 'havoc',
-        });
-        const normalInput = buildHavocGameInput({
-          locked: replayed.locked,
-          gameNumber: game.gameNumber,
-          variant: 'normal',
-        });
+        const havocInput = buildHavocGameInput({ locked: replayed.locked, gameNumber: game.gameNumber, variant: 'havoc' });
+        const normalInput = buildHavocGameInput({ locked: replayed.locked, gameNumber: game.gameNumber, variant: 'normal' });
         const pairFindings = havocCliInputPairCheck(havocInput, normalInput);
         for (const finding of pairFindings) findings.push(`paired: ${finding}`);
         if (pairFindings.length > 0) checks.paired = false;
@@ -252,16 +237,9 @@ export function auditHavocSimulateReport(
 
   if (replayed !== null && havocRun !== null && havocRun.failures.length === 0) {
     try {
-      acceptedState = acceptHavocCliVariant({
-        state: replayed.state,
-        environment,
-        lockSources,
-        run: havocRun,
-      });
+      acceptedState = acceptHavocCliVariant({ state: replayed.state, environment, lockSources, run: havocRun });
     } catch (error) {
-      findings.push(
-        `aggregate: havoc acceptance replay failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      findings.push(`aggregate: havoc acceptance replay failed: ${error instanceof Error ? error.message : String(error)}`);
       checks.aggregates = false;
     }
   }
@@ -278,12 +256,7 @@ export function auditHavocSimulateReport(
     report.report !== null
   ) {
     try {
-      const stateAfterNormal = acceptHavocCliVariant({
-        state: acceptedState,
-        environment,
-        lockSources,
-        run: normalRun,
-      });
+      const stateAfterNormal = acceptHavocCliVariant({ state: acceptedState, environment, lockSources, run: normalRun });
       const recomputedComparison = canonicalHavocComparisonOf({
         runId: report.runId,
         locked: replayed.locked,
@@ -291,9 +264,7 @@ export function auditHavocSimulateReport(
         normal: normalRun,
       });
       if (!sameJson(recomputedComparison, report.comparison)) {
-        findings.push(
-          'aggregate: canonical comparison disagrees with the re-simulated paired seasons',
-        );
+        findings.push('aggregate: canonical comparison disagrees with the re-simulated paired seasons');
         checks.aggregates = false;
       }
       const recomputedReport = canonicalHavocReportOf({
@@ -307,9 +278,7 @@ export function auditHavocSimulateReport(
         checks.aggregates = false;
       }
     } catch (error) {
-      findings.push(
-        `aggregate: canonical comparison/report replay failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      findings.push(`aggregate: canonical comparison/report replay failed: ${error instanceof Error ? error.message : String(error)}`);
       checks.aggregates = false;
     }
   }
@@ -350,16 +319,10 @@ function unwrapReportJson(value: unknown): unknown {
   return value;
 }
 
-export function havocAudit(args: {
-  input: string | null;
-  positional?: string | null;
-  manifest: string | null;
-}): CliReport {
+export function havocAudit(args: { input: string | null; positional?: string | null; manifest: string | null }): CliReport {
   const positional = args.positional ?? null;
   if (args.input !== null && positional !== null && args.input !== positional) {
-    throw new UsageError(
-      `havoc audit received both --input and a positional report path; provide one`,
-    );
+    throw new UsageError(`havoc audit received both --input and a positional report path; provide one`);
   }
   const inputPath = args.input ?? positional;
   const input = { input: inputPath, manifest: args.manifest };
@@ -368,14 +331,10 @@ export function havocAudit(args: {
   }
   let parsedReport: HavocSimulateReport;
   try {
-    const parsed = havocSimulateReportSchema.safeParse(
-      unwrapReportJson(readHavocJsonFile(inputPath)),
-    );
+    const parsed = havocSimulateReportSchema.safeParse(unwrapReportJson(readHavocJsonFile(inputPath)));
     if (!parsed.success) {
       return makeReport('havoc audit', input, {
-        failures: [
-          `report ${inputPath} fails the havoc simulate schema: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
-        ],
+        failures: [`report ${inputPath} fails the havoc simulate schema: ${parsed.error.issues[0]?.message ?? 'unknown'}`],
         exitCode: EXIT_USAGE_OR_DATA_ERROR,
       });
     }
@@ -398,18 +357,11 @@ export function havocAudit(args: {
       `findings ${String(payload.findings.length)}`,
     ];
     details.push(...payload.findings.slice(0, 20));
-    return makeReport('havoc audit', input, {
-      details,
-      failures: payload.findings,
-      payload,
-    });
+    return makeReport('havoc audit', input, { details, failures: payload.findings, payload });
   } catch (error) {
     if (error instanceof UsageError) throw error;
     const message = error instanceof Error ? error.message : String(error);
     const code = error instanceof HavocCliError ? `${error.code}: ` : '';
-    return makeReport('havoc audit', input, {
-      failures: [`${code}${message}`],
-      exitCode: EXIT_USAGE_OR_DATA_ERROR,
-    });
+    return makeReport('havoc audit', input, { failures: [`${code}${message}`], exitCode: EXIT_USAGE_OR_DATA_ERROR });
   }
 }

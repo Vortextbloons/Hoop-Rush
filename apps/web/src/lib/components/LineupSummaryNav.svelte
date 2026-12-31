@@ -5,13 +5,7 @@
     slots,
     pickedCount,
     countLabel = null,
-  }: {
-    slots: ({
-      displayName: string;
-    } | null)[];
-    pickedCount: number;
-    countLabel?: string | null;
-  } = $props();
+  }: { slots: ({ displayName: string } | null)[]; pickedCount: number; countLabel?: string | null } = $props();
   const mobileCount = $derived(countLabel ?? `${pickedCount}/5`);
   const desktopCount = $derived(countLabel ?? `Picked ${pickedCount} of 5`);
 </script>
@@ -21,9 +15,7 @@
   use:trackBottomChrome
   class="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80"
 >
-  <div
-    class="mx-auto w-full max-w-6xl px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-3"
-  >
+  <div class="mx-auto w-full max-w-6xl px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-3">
     <div class="flex items-center justify-between gap-2 sm:hidden">
       <a
         href="#your-five"
@@ -40,9 +32,7 @@
       >
         Your five
       </a>
-      <span
-        class="flex min-w-0 flex-1 justify-between gap-0.5 sm:flex-none sm:justify-start sm:gap-1.5"
-      >
+      <span class="flex min-w-0 flex-1 justify-between gap-0.5 sm:flex-none sm:justify-start sm:gap-1.5">
         {#each SLOT_LABELS as label, slotIndex (slotIndex)}
           <a
             href="#court-slot-{slotIndex}"

@@ -1,5 +1,25 @@
-import { CLASS_THEME_DEFINITIONS, ORIGIN_PATH_DEFINITIONS, REGION_NAME_POOLS, classThemeLabel, countPortraitDeckTags, createMockPortraitDeckManifest, formatHeight, simulateProspectDynasty, spotlightForClass } from '@hoop-rush/engine';
-import { PORTRAIT_REGION_BUCKETS, PROSPECT_REGIONS, portraitDeckManifestSchema, prospectClassThemeSchema, prospectDraftClassSchema, type OffseasonMotivation, type PortraitDeckManifest, type ProspectDraftClass, type ProspectProfile } from '@hoop-rush/data-contracts';
+import {
+  CLASS_THEME_DEFINITIONS,
+  ORIGIN_PATH_DEFINITIONS,
+  REGION_NAME_POOLS,
+  classThemeLabel,
+  countPortraitDeckTags,
+  createMockPortraitDeckManifest,
+  formatHeight,
+  simulateProspectDynasty,
+  spotlightForClass,
+} from '@hoop-rush/engine';
+import {
+  PORTRAIT_REGION_BUCKETS,
+  PROSPECT_REGIONS,
+  portraitDeckManifestSchema,
+  prospectClassThemeSchema,
+  prospectDraftClassSchema,
+  type OffseasonMotivation,
+  type PortraitDeckManifest,
+  type ProspectDraftClass,
+  type ProspectProfile,
+} from '@hoop-rush/data-contracts';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { UsageError } from '../args.ts';
@@ -26,22 +46,14 @@ const ORIGIN_LABELS: Record<string, string> = {
   bloodline: ORIGIN_PATH_DEFINITIONS.bloodline.label,
 };
 
-export function parseIntegerOption(
-  raw: string | undefined,
-  option: string,
-  fallback: number,
-  min: number,
-  max: number,
-): number {
+export function parseIntegerOption(raw: string | undefined, option: string, fallback: number, min: number, max: number): number {
   if (raw === undefined) return fallback;
   if (!/^-?\d+$/.test(raw)) {
     throw new UsageError(`${option} must be an integer (got "${raw}")`);
   }
   const value = Number(raw);
   if (!Number.isInteger(value) || value < min || value > max) {
-    throw new UsageError(
-      `${option} must be an integer between ${String(min)} and ${String(max)} (got "${raw}")`,
-    );
+    throw new UsageError(`${option} must be an integer between ${String(min)} and ${String(max)} (got "${raw}")`);
   }
   return value;
 }
@@ -50,9 +62,7 @@ export function normalizeProspectSeed(raw: string | undefined): string {
   if (raw === undefined) return 'prospect-gen-1';
   if (/^\d+$/.test(raw)) return `prospect-gen-${raw}`;
   if (/^[0-9a-f]{16,64}$/.test(raw)) return raw;
-  throw new UsageError(
-    `--seed must be a nonnegative integer or a 16-64 char hex seed (got "${raw}")`,
-  );
+  throw new UsageError(`--seed must be a nonnegative integer or a 16-64 char hex seed (got "${raw}")`);
 }
 
 export function loadDeckManifest(path: string | undefined): PortraitDeckManifest {
@@ -61,9 +71,7 @@ export function loadDeckManifest(path: string | undefined): PortraitDeckManifest
   try {
     raw = JSON.parse(readFileSync(path, 'utf8'));
   } catch (error) {
-    throw new UsageError(
-      `--deck-manifest could not be read as JSON: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    throw new UsageError(`--deck-manifest could not be read as JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
   const parsed = portraitDeckManifestSchema.safeParse(raw);
   if (!parsed.success) {
@@ -151,21 +159,13 @@ function formatScorecard(result: ReturnType<typeof simulateProspectDynasty>): st
   );
   lines.push(
     `Region mix: ${sortedCounts(
-      Object.fromEntries(
-        PROSPECT_REGIONS.map((region) => [
-          REGION_NAME_POOLS[region].label,
-          audit.regionCounts[region],
-        ]),
-      ),
+      Object.fromEntries(PROSPECT_REGIONS.map((region) => [REGION_NAME_POOLS[region].label, audit.regionCounts[region]])),
     )}`,
   );
   lines.push(
     `Origin mix: ${sortedCounts(
       Object.fromEntries(
-        Object.entries(ORIGIN_LABELS).map(([key, label]) => [
-          label,
-          audit.originCounts[key as keyof typeof audit.originCounts],
-        ]),
+        Object.entries(ORIGIN_LABELS).map(([key, label]) => [label, audit.originCounts[key as keyof typeof audit.originCounts]]),
       ),
     )}`,
   );
@@ -185,9 +185,7 @@ function formatScorecard(result: ReturnType<typeof simulateProspectDynasty>): st
   );
   if (audit.weirdBuilds.length > 0) {
     for (const weird of audit.weirdBuilds.slice(0, 12)) {
-      lines.push(
-        `  ${String(weird.classYear)} ${weird.displayName} — ${weird.note}${weird.isUnicorn ? ' [HERO]' : ''}`,
-      );
+      lines.push(`  ${String(weird.classYear)} ${weird.displayName} — ${weird.note}${weird.isUnicorn ? ' [HERO]' : ''}`);
     }
     if (audit.weirdBuilds.length > 12) {
       lines.push(`  … and ${String(audit.weirdBuilds.length - 12)} more weird builds`);
@@ -217,8 +215,7 @@ function formatSpotlights(result: ReturnType<typeof simulateProspectDynasty>): s
     if (spotlight.lateSleepers.length > 0) {
       lines.push('  Late-round sleepers:');
       spotlight.lateSleepers.forEach((prospect) => {
-        const rank =
-          draftClass.prospects.findIndex((entry) => entry.prospectId === prospect.prospectId) + 1;
+        const rank = draftClass.prospects.findIndex((entry) => entry.prospectId === prospect.prospectId) + 1;
         lines.push(...formatProspectBlock(`#${String(rank)}`, prospect));
       });
     }
@@ -230,8 +227,7 @@ function formatSpotlights(result: ReturnType<typeof simulateProspectDynasty>): s
       ]);
       for (const prospect of spotlight.bloodlines) {
         if (shown.has(prospect.prospectId)) continue;
-        const rank =
-          draftClass.prospects.findIndex((entry) => entry.prospectId === prospect.prospectId) + 1;
+        const rank = draftClass.prospects.findIndex((entry) => entry.prospectId === prospect.prospectId) + 1;
         lines.push(...formatProspectBlock(`#${String(rank)}`, prospect));
       }
     }
@@ -342,31 +338,11 @@ export interface LabProspectGenArgs {
 
 export function labProspectGen(args: LabProspectGenArgs): CliReport {
   const classesRequested = parseIntegerOption(args.classes, '--classes', DEFAULT_CLASSES, 1, 40);
-  const classSize = parseIntegerOption(
-    args['class-size'],
-    '--class-size',
-    DEFAULT_CLASS_SIZE,
-    1,
-    80,
-  );
-  const startYear = parseIntegerOption(
-    args['start-year'],
-    '--start-year',
-    DEFAULT_START_YEAR,
-    1990,
-    2049,
-  );
-  const cooldownYears = parseIntegerOption(
-    args.cooldown,
-    '--cooldown',
-    DEFAULT_COOLDOWN_YEARS,
-    20,
-    25,
-  );
+  const classSize = parseIntegerOption(args['class-size'], '--class-size', DEFAULT_CLASS_SIZE, 1, 80);
+  const startYear = parseIntegerOption(args['start-year'], '--start-year', DEFAULT_START_YEAR, 1990, 2049);
+  const cooldownYears = parseIntegerOption(args.cooldown, '--cooldown', DEFAULT_COOLDOWN_YEARS, 20, 25);
   if (startYear + classesRequested - 1 > 2049) {
-    throw new UsageError(
-      `--start-year + --classes must stay within 2049 (got ${String(startYear)} + ${String(classesRequested)} classes)`,
-    );
+    throw new UsageError(`--start-year + --classes must stay within 2049 (got ${String(startYear)} + ${String(classesRequested)} classes)`);
   }
   const seed = normalizeProspectSeed(args.seed);
   const manifest = loadDeckManifest(args['deck-manifest']);
@@ -374,25 +350,11 @@ export function labProspectGen(args: LabProspectGenArgs): CliReport {
 
   let first: ReturnType<typeof simulateProspectDynasty>;
   try {
-    first = simulateProspectDynasty({
-      seed,
-      classes: classesRequested,
-      startYear,
-      classSize,
-      cooldownYears,
-      deckManifest: manifest,
-    });
+    first = simulateProspectDynasty({ seed, classes: classesRequested, startYear, classSize, cooldownYears, deckManifest: manifest });
   } catch (error) {
     throw new UsageError(error instanceof Error ? error.message : String(error));
   }
-  const second = simulateProspectDynasty({
-    seed,
-    classes: classesRequested,
-    startYear,
-    classSize,
-    cooldownYears,
-    deckManifest: manifest,
-  });
+  const second = simulateProspectDynasty({ seed, classes: classesRequested, startYear, classSize, cooldownYears, deckManifest: manifest });
   const determinismOk = first.audit.determinismDigest === second.audit.determinismDigest;
 
   const failures: string[] = [];
@@ -401,9 +363,7 @@ export function labProspectGen(args: LabProspectGenArgs): CliReport {
     failures.push(`${String(audit.duplicateNameSameClassCount)} duplicate names within a class`);
   }
   if (audit.duplicateNameRecentWindowCount > 0) {
-    failures.push(
-      `${String(audit.duplicateNameRecentWindowCount)} duplicate names within the 10-year window`,
-    );
+    failures.push(`${String(audit.duplicateNameRecentWindowCount)} duplicate names within the 10-year window`);
   }
   if (audit.activePortraitCollisionCount > 0) {
     failures.push(`${String(audit.activePortraitCollisionCount)} active portrait collisions`);
@@ -412,9 +372,7 @@ export function labProspectGen(args: LabProspectGenArgs): CliReport {
     failures.push(`${String(audit.cooldownViolationCount)} portrait cooldown violations`);
   }
   if (audit.sameClassLotteryRepeatCount > 0) {
-    failures.push(
-      `${String(audit.sameClassLotteryRepeatCount)} same-class lottery lookalike repeats`,
-    );
+    failures.push(`${String(audit.sameClassLotteryRepeatCount)} same-class lottery lookalike repeats`);
   }
   if (audit.sameDivisionStarterTwinCount > 0) {
     failures.push(`${String(audit.sameDivisionStarterTwinCount)} same-division starter twins`);

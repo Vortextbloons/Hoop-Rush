@@ -1,4 +1,15 @@
-import { parseProjectionModelArtifact, capRushRosterMetadataSchema, type CapRushRosterMetadata, parseSeasonDraftCatalog, parseSeasonPlayoffProfiles, applySeasonPlayoffProfiles, type HoopRushManifest, type ProjectionModelArtifact, type SeasonDraftCatalog, type SeasonPlayoffProfiles } from '@hoop-rush/data-contracts';
+import {
+  parseProjectionModelArtifact,
+  capRushRosterMetadataSchema,
+  type CapRushRosterMetadata,
+  parseSeasonDraftCatalog,
+  parseSeasonPlayoffProfiles,
+  applySeasonPlayoffProfiles,
+  type HoopRushManifest,
+  type ProjectionModelArtifact,
+  type SeasonDraftCatalog,
+  type SeasonPlayoffProfiles,
+} from '@hoop-rush/data-contracts';
 import { getManifest, loadManifestAsset } from '#lib/manifest-assets.js';
 
 export function loadDraftCatalog(): Promise<SeasonDraftCatalog> {
@@ -12,9 +23,7 @@ export function loadDraftCatalog(): Promise<SeasonDraftCatalog> {
   });
 }
 
-export async function loadPlayoffProfiles(
-  manifest?: HoopRushManifest,
-): Promise<SeasonPlayoffProfiles | null> {
+export async function loadPlayoffProfiles(manifest?: HoopRushManifest): Promise<SeasonPlayoffProfiles | null> {
   const entry = (manifest ?? (await getManifest())).playoffProfiles;
   if (entry === undefined) return null;
   return loadManifestAsset({
@@ -32,9 +41,8 @@ let mergedDraftCatalog: Promise<SeasonDraftCatalog> | null = null;
 
 export function loadDraftCatalogWithPlayoffs(): Promise<SeasonDraftCatalog> {
   if (mergedDraftCatalog !== null) return mergedDraftCatalog;
-  const promise = Promise.all([loadDraftCatalog(), loadPlayoffProfiles()]).then(
-    ([catalog, profiles]) =>
-      profiles === null ? catalog : applySeasonPlayoffProfiles(catalog, profiles),
+  const promise = Promise.all([loadDraftCatalog(), loadPlayoffProfiles()]).then(([catalog, profiles]) =>
+    profiles === null ? catalog : applySeasonPlayoffProfiles(catalog, profiles),
   );
   mergedDraftCatalog = promise;
   promise.catch(() => {

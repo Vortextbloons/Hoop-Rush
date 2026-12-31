@@ -1,17 +1,38 @@
-import type { CapRushAcceptPlayoffGameCommand, CapRushAcceptStandingsCommand, CapRushCommand, CapRushConferencePostseason, CapRushDraftState, CapRushFinalizePostseasonCommand } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_CONFERENCE_AI_GAMES, CAP_RUSH_CONFERENCE_GAMES, CAP_RUSH_GAME_COUNT, NBA_PLAYOFF_ROUNDS, NBA_PLAYOFF_SERIES_MAX_GAMES, CAP_RUSH_USER_TEAM_ID, canonicalJson, capRushEmptyConferencePostseason, capRushPlayoffGameSeed, capRushSeriesComplete } from '@hoop-rush/data-contracts';
+import type {
+  CapRushAcceptPlayoffGameCommand,
+  CapRushAcceptStandingsCommand,
+  CapRushCommand,
+  CapRushConferencePostseason,
+  CapRushDraftState,
+  CapRushFinalizePostseasonCommand,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_CONFERENCE_AI_GAMES,
+  CAP_RUSH_CONFERENCE_GAMES,
+  CAP_RUSH_GAME_COUNT,
+  NBA_PLAYOFF_ROUNDS,
+  NBA_PLAYOFF_SERIES_MAX_GAMES,
+  CAP_RUSH_USER_TEAM_ID,
+  canonicalJson,
+  capRushEmptyConferencePostseason,
+  capRushPlayoffGameSeed,
+  capRushSeriesComplete,
+} from '@hoop-rush/data-contracts';
 import { havocGameResultDigest } from '../havoc/digests.ts';
-import { acceptCapRushCommand, rejectCapRushCommand, validateRunAndRevision, type CapRushCommandEnvironment, type CapRushCommandOutcome } from './command-outcome.ts';
+import {
+  acceptCapRushCommand,
+  rejectCapRushCommand,
+  validateRunAndRevision,
+  type CapRushCommandEnvironment,
+  type CapRushCommandOutcome,
+} from './command-outcome.ts';
 import { capRushConferenceFinalsMvp, capRushConferenceOpeningSeries, capRushRefreshConferencePostseason } from './conference-postseason.ts';
 import { buildCapRushConferenceStandings } from './conference-standings.ts';
 import { capRushLeagueFieldOfLocked } from './league-simulation.ts';
 import { parseCapRushPostseasonSlice, parseCapRushSeriesSlice } from './state-slice-parse.ts';
 export type CapRushPostseasonCommand = Extract<
   CapRushCommand,
-  {
-    command:
-      'accept-cap-rush-standings' | 'accept-cap-rush-playoff-game' | 'finalize-cap-rush-postseason';
-  }
+  { command: 'accept-cap-rush-standings' | 'accept-cap-rush-playoff-game' | 'finalize-cap-rush-postseason' }
 >;
 function applyAcceptStandings(
   state: CapRushDraftState,
@@ -21,88 +42,39 @@ function applyAcceptStandings(
   const mismatch = validateRunAndRevision(state, command, environment);
   if (mismatch !== null) return mismatch;
   if (state.stage !== 'postseason' || state.locked === null || state.postseason === undefined) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'postseason-unavailable',
-      'the run is not in its postseason',
-    );
+    return rejectCapRushCommand(state, command, 'postseason-unavailable', 'the run is not in its postseason');
   }
   if (state.postseason.phase !== 'awaiting-standings') {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'the final standings were already accepted',
-    );
+    return rejectCapRushCommand(state, command, 'phase-mismatch', 'the final standings were already accepted');
   }
   if (state.season.games.length !== CAP_RUSH_GAME_COUNT) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'standings-invalid',
-      'the regular season is incomplete',
-    );
+    return rejectCapRushCommand(state, command, 'standings-invalid', 'the regular season is incomplete');
   }
-  if (
-    state.locked.leagueSchedule !== undefined &&
-    (state.season.leagueGamesAccepted ?? 0) !== CAP_RUSH_CONFERENCE_AI_GAMES
-  ) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'standings-invalid',
-      'the background league games are incomplete',
-    );
+  if (state.locked.leagueSchedule !== undefined && (state.season.leagueGamesAccepted ?? 0) !== CAP_RUSH_CONFERENCE_AI_GAMES) {
+    return rejectCapRushCommand(state, command, 'standings-invalid', 'the background league games are incomplete');
   }
   {
     if (state.locked.leagueSchedule === undefined) {
-      return rejectCapRushCommand(
-        state,
-        command,
-        'standings-invalid',
-        'this run does not use conference standings',
-      );
+      return rejectCapRushCommand(state, command, 'standings-invalid', 'this run does not use conference standings');
     }
     const standings = command.standings;
-    const expectedTeams = new Set<string>([
-      state.locked.human.teamId,
-      ...state.locked.opponents.map((entry) => entry.team.teamId),
-    ]);
+    const expectedTeams = new Set<string>([state.locked.human.teamId, ...state.locked.opponents.map((entry) => entry.team.teamId)]);
     if (standings.games.length !== CAP_RUSH_CONFERENCE_GAMES) {
-      return rejectCapRushCommand(
-        state,
-        command,
-        'standings-invalid',
-        'the conference standings must cover all 1,230 league games',
-      );
+      return rejectCapRushCommand(state, command, 'standings-invalid', 'the conference standings must cover all 1,230 league games');
     }
     const seen = new Set<string>();
     for (const game of standings.games) {
       if (!expectedTeams.has(game.homeTeamId) || !expectedTeams.has(game.awayTeamId)) {
-        return rejectCapRushCommand(
-          state,
-          command,
-          'standings-invalid',
-          'the standings reference an unknown team',
-        );
+        return rejectCapRushCommand(state, command, 'standings-invalid', 'the standings reference an unknown team');
       }
       if (seen.has(game.gameId)) {
-        return rejectCapRushCommand(
-          state,
-          command,
-          'standings-invalid',
-          `the standings repeat game ${game.gameId}`,
-        );
+        return rejectCapRushCommand(state, command, 'standings-invalid', `the standings repeat game ${game.gameId}`);
       }
       seen.add(game.gameId);
     }
     let recomputed;
     try {
-      recomputed = buildCapRushConferenceStandings({
-        teams: capRushLeagueFieldOfLocked(state.locked),
-        games: standings.games,
-      });
+      recomputed = buildCapRushConferenceStandings({ teams: capRushLeagueFieldOfLocked(state.locked), games: standings.games });
     } catch (error) {
       return rejectCapRushCommand(
         state,
@@ -112,12 +84,7 @@ function applyAcceptStandings(
       );
     }
     if (canonicalJson(recomputed) !== canonicalJson(standings)) {
-      return rejectCapRushCommand(
-        state,
-        command,
-        'standings-invalid',
-        'the conference standings do not match their accepted results',
-      );
+      return rejectCapRushCommand(state, command, 'standings-invalid', 'the conference standings do not match their accepted results');
     }
     const qualified = standings.qualifiedTeamIds.includes(state.locked.human.teamId);
     const nextState = {
@@ -130,9 +97,7 @@ function applyAcceptStandings(
             phase: 'playoffs',
             standings,
             series: capRushConferenceOpeningSeries(standings),
-            userOutcome: qualified
-              ? { status: 'pending', round: null }
-              : { status: 'not-qualified', round: null },
+            userOutcome: qualified ? { status: 'pending', round: null } : { status: 'not-qualified', round: null },
           },
           userTeamId: state.locked.human.teamId,
         }),
@@ -150,12 +115,7 @@ function applyAcceptPlayoffGame(
   const mismatch = validateRunAndRevision(state, command, environment);
   if (mismatch !== null) return mismatch;
   if (state.stage !== 'postseason' || state.locked === null || state.postseason === undefined) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'postseason-unavailable',
-      'the run is not in its postseason',
-    );
+    return rejectCapRushCommand(state, command, 'postseason-unavailable', 'the run is not in its postseason');
   }
   return applyAcceptConferencePlayoffGame(state, command, environment, state.postseason);
 }
@@ -168,12 +128,7 @@ function applyFinalizePostseason(
   const mismatch = validateRunAndRevision(state, command, environment);
   if (mismatch !== null) return mismatch;
   if (state.stage !== 'postseason' || state.postseason === undefined) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'postseason-unavailable',
-      'the run is not in its postseason',
-    );
+    return rejectCapRushCommand(state, command, 'postseason-unavailable', 'the run is not in its postseason');
   }
   return applyFinalizeConferencePostseason(state, command, environment, state.postseason);
 }
@@ -187,53 +142,26 @@ function applyFinalizeConferencePostseason(
   const mismatch = validateRunAndRevision(state, command, environment);
   if (mismatch !== null) return mismatch;
   if (postseason.phase !== 'playoffs') {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'the playoff bracket is not open',
-    );
+    return rejectCapRushCommand(state, command, 'phase-mismatch', 'the playoff bracket is not open');
   }
   if (postseason.championTeamId === null) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'postseason-complete',
-      'the postseason is not finished',
-    );
+    return rejectCapRushCommand(state, command, 'postseason-complete', 'the postseason is not finished');
   }
-  const finalsSeries = postseason.series.find(
-    (series) => series.round === NBA_PLAYOFF_ROUNDS && series.seriesSlot === 0,
-  );
+  const finalsSeries = postseason.series.find((series) => series.round === NBA_PLAYOFF_ROUNDS && series.seriesSlot === 0);
   if (finalsSeries === undefined || !capRushSeriesComplete(finalsSeries)) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'postseason-complete',
-      'the Finals are not finished',
-    );
+    return rejectCapRushCommand(state, command, 'postseason-complete', 'the Finals are not finished');
   }
   const userTeamId = state.locked?.human.teamId ?? CAP_RUSH_USER_TEAM_ID;
   const finalsMvp = capRushConferenceFinalsMvp(postseason, userTeamId);
   if (finalsMvp === null) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'postseason-complete',
-      'the Finals MVP evidence is missing',
-    );
+    return rejectCapRushCommand(state, command, 'postseason-complete', 'the Finals MVP evidence is missing');
   }
   const completedAt = environment.nowIso?.() ?? new Date().toISOString();
   const nextState = {
     ...state,
     revision: state.revision + 1,
     stage: 'completed' as const,
-    postseason: parseCapRushPostseasonSlice({
-      ...postseason,
-      phase: 'complete',
-      finalsMvp,
-      completedAt,
-    }),
+    postseason: parseCapRushPostseasonSlice({ ...postseason, phase: 'complete', finalsMvp, completedAt }),
   };
   return acceptCapRushCommand(state, command, nextState);
 }
@@ -250,12 +178,7 @@ function applyAcceptConferencePlayoffGame(
     return rejectCapRushCommand(state, command, 'not-locked', 'the lineup is not locked');
   }
   if (postseason.phase !== 'playoffs') {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'the playoff bracket is not open',
-    );
+    return rejectCapRushCommand(state, command, 'phase-mismatch', 'the playoff bracket is not open');
   }
   const { game } = command;
   if (!command.audit.ok) {
@@ -263,79 +186,36 @@ function applyAcceptConferencePlayoffGame(
   }
   const series = postseason.series.find((entry) => entry.seriesId === game.seriesId);
   if (series === undefined) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'playoff-mismatch',
-      'the playoff game belongs to an unknown series',
-    );
+    return rejectCapRushCommand(state, command, 'playoff-mismatch', 'the playoff game belongs to an unknown series');
   }
   if (capRushSeriesComplete(series)) {
     return rejectCapRushCommand(state, command, 'series-complete', 'the series is already decided');
   }
   if (series.round !== game.round || series.seriesSlot !== game.seriesSlot) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'playoff-mismatch',
-      'the playoff game identity does not match its series',
-    );
+    return rejectCapRushCommand(state, command, 'playoff-mismatch', 'the playoff game identity does not match its series');
   }
   const expectedOrdinal = series.games.length + 1;
   if (game.gameOrdinal !== expectedOrdinal || expectedOrdinal > NBA_PLAYOFF_SERIES_MAX_GAMES) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'playoff-mismatch',
-      `the series expects game ${String(expectedOrdinal)}`,
-    );
+    return rejectCapRushCommand(state, command, 'playoff-mismatch', `the series expects game ${String(expectedOrdinal)}`);
   }
   const highHome = [1, 2, 5, 7].includes(expectedOrdinal);
   const expectedHome = highHome ? series.highTeamId : series.lowTeamId;
   const expectedAway = highHome ? series.lowTeamId : series.highTeamId;
   if (game.homeTeamId !== expectedHome || game.awayTeamId !== expectedAway) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'playoff-mismatch',
-      'the playoff game does not follow the bracket home court',
-    );
+    return rejectCapRushCommand(state, command, 'playoff-mismatch', 'the playoff game does not follow the bracket home court');
   }
-  if (
-    game.homeSeed !== (highHome ? series.highSeed : series.lowSeed) ||
-    game.awaySeed !== (highHome ? series.lowSeed : series.highSeed)
-  ) {
+  if (game.homeSeed !== (highHome ? series.highSeed : series.lowSeed) || game.awaySeed !== (highHome ? series.lowSeed : series.highSeed)) {
     return rejectCapRushCommand(state, command, 'playoff-mismatch', 'the game seeds are wrong');
   }
-  if (
-    game.seed !==
-    capRushPlayoffGameSeed(state.runSeed, game.round, game.seriesSlot, game.gameOrdinal)
-  ) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'digest-mismatch',
-      'the playoff game seed does not match the locked run seed',
-    );
+  if (game.seed !== capRushPlayoffGameSeed(state.runSeed, game.round, game.seriesSlot, game.gameOrdinal)) {
+    return rejectCapRushCommand(state, command, 'digest-mismatch', 'the playoff game seed does not match the locked run seed');
   }
-  const isUserGame =
-    series.highTeamId === state.locked.human.teamId ||
-    series.lowTeamId === state.locked.human.teamId;
+  const isUserGame = series.highTeamId === state.locked.human.teamId || series.lowTeamId === state.locked.human.teamId;
   if (isUserGame !== (game.userSide !== null)) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'playoff-mismatch',
-      'the playoff game user side does not match the matchup',
-    );
+    return rejectCapRushCommand(state, command, 'playoff-mismatch', 'the playoff game user side does not match the matchup');
   }
   if (isUserGame && command.result === null) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'digest-mismatch',
-      'a user playoff game requires its box score',
-    );
+    return rejectCapRushCommand(state, command, 'digest-mismatch', 'a user playoff game requires its box score');
   }
   if (command.result !== null) {
     if (
@@ -346,22 +226,12 @@ function applyAcceptConferencePlayoffGame(
       command.result.humanSide !== game.userSide ||
       havocGameResultDigest(command.result) !== game.resultDigest
     ) {
-      return rejectCapRushCommand(
-        state,
-        command,
-        'digest-mismatch',
-        'the playoff box score disagrees with the accepted summary',
-      );
+      return rejectCapRushCommand(state, command, 'digest-mismatch', 'the playoff box score disagrees with the accepted summary');
     }
   }
   const nextSeries = parseCapRushSeriesSlice({ ...series, games: [...series.games, game] });
   const updatedPostseason = capRushRefreshConferencePostseason({
-    postseason: {
-      ...postseason,
-      series: postseason.series.map((entry) =>
-        entry.seriesId === series.seriesId ? nextSeries : entry,
-      ),
-    },
+    postseason: { ...postseason, series: postseason.series.map((entry) => (entry.seriesId === series.seriesId ? nextSeries : entry)) },
     userTeamId: state.locked.human.teamId,
   });
   const nextPostseason = {
@@ -371,11 +241,7 @@ function applyAcceptConferencePlayoffGame(
       return parseCapRushSeriesSlice(entry);
     }),
   };
-  const nextState = {
-    ...state,
-    revision: state.revision + 1,
-    postseason: nextPostseason,
-  };
+  const nextState = { ...state, revision: state.revision + 1, postseason: nextPostseason };
   return acceptCapRushCommand(state, command, nextState);
 }
 export function applyCapRushPostseasonCommand(

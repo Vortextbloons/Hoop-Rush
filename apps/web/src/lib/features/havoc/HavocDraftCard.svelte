@@ -8,13 +8,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import HavocMutationList from './HavocMutationList.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
-  import {
-    mutationNameOf,
-    mutationDescriptionOf,
-    mutationDownsideOf,
-    havocFieldLabel,
-    HAVOC_TIER_COLORS,
-  } from './havoc-presentation';
+  import { mutationNameOf, mutationDescriptionOf, mutationDownsideOf, havocFieldLabel, HAVOC_TIER_COLORS } from './havoc-presentation';
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   let {
@@ -33,15 +27,9 @@
     unavailable?: boolean;
   } = $props();
   const physical = $derived(card.effective.physical);
-  const affectedRatings = $derived(
-    REQUIRED_RATING_KEYS.filter(
-      (key) => card.source.profile.ratings[key] !== card.effective.ratings[key],
-    ),
-  );
+  const affectedRatings = $derived(REQUIRED_RATING_KEYS.filter((key) => card.source.profile.ratings[key] !== card.effective.ratings[key]));
   const affectedTendencies = $derived(
-    HAVOC_TENDENCY_FIELDS.filter(
-      (key) => card.source.profile.tendencies[key] !== card.effective.tendencies[key],
-    ),
+    HAVOC_TENDENCY_FIELDS.filter((key) => card.source.profile.tendencies[key] !== card.effective.tendencies[key]),
   );
   let sharedArt = $state.raw<SharedArt | null>(null);
   onMount(() => {
@@ -71,32 +59,18 @@
   const team = $derived(
     sharedArt === null
       ? undefined
-      : sharedArt.manifest.modernFranchiseSlots.find(
-          (slot) => slot.franchiseId === (card.source.franchiseId ?? face?.franchiseId),
-        ),
+      : sharedArt.manifest.modernFranchiseSlots.find((slot) => slot.franchiseId === (card.source.franchiseId ?? face?.franchiseId)),
   );
 </script>
 
-<article
-  class="h-card"
-  style:--card-color={HAVOC_TIER_COLORS[card.tier]}
-  data-havoc-card={card.cardId}
-  data-havoc-tier={card.tier}
->
+<article class="h-card" style:--card-color={HAVOC_TIER_COLORS[card.tier]} data-havoc-card={card.cardId} data-havoc-tier={card.tier}>
   <header class="h-card-top">
-    <span class="h-eyebrow">{card.slot} · {card.source.originalOverall} OVR</span><RarityTierBadge
-      tier={card.tier}
-    />
+    <span class="h-eyebrow">{card.slot} · {card.source.originalOverall} OVR</span><RarityTierBadge tier={card.tier} />
   </header>
   <div class="h-card-art">
     <div class="h-card-portrait">
       {#if sharedArt !== null && face !== null}
-        <PlayerPortrait
-          player={face}
-          manifest={sharedArt.manifest}
-          size="xl"
-          fallbackInitials={initialsOf(card.source.displayName)}
-        />
+        <PlayerPortrait player={face} manifest={sharedArt.manifest} size="xl" fallbackInitials={initialsOf(card.source.displayName)} />
       {:else}
         <span class="h-card-initials" aria-hidden="true">
           {initialsOf(card.source.displayName)}
@@ -116,12 +90,7 @@
     </div>
   </div>
   <div class="h-card-body">
-    <div
-      class="h-card-scroll"
-      role="region"
-      aria-label="{card.source.displayName} ratings and powers"
-      tabindex="0"
-    >
+    <div class="h-card-scroll" role="region" aria-label="{card.source.displayName} ratings and powers" tabindex="0">
       <div>
         <h3 class="h-card-name">{card.source.displayName}</h3>
         <p class="h-nickname">{card.nickname}</p>
@@ -138,9 +107,7 @@
             <div data-havoc-changed="true" data-havoc-rating={key}>
               <dt>{havocFieldLabel(key)}</dt>
               <dd>
-                <span>{card.source.profile.ratings[key]}</span><span aria-hidden="true">
-                  →
-                </span><strong
+                <span>{card.source.profile.ratings[key]}</span><span aria-hidden="true"> → </span><strong
                   class:reduced={card.effective.ratings[key] < card.source.profile.ratings[key]}
                 >
                   {card.effective.ratings[key]}
@@ -151,9 +118,7 @@
           {#if physical.heightInches !== physical.baselineHeightInches}<div>
               <dt>Height{physical.baselineHeightSource === 'estimated' ? ' (est. base)' : ''}</dt>
               <dd>
-                <span>{physical.baselineHeightInches}″</span><span aria-hidden="true">
-                  →
-                </span><strong>{physical.heightInches}″</strong>
+                <span>{physical.baselineHeightInches}″</span><span aria-hidden="true"> → </span><strong>{physical.heightInches}″</strong>
               </dd>
             </div>{/if}
           {#if physical.wingspanDeltaInches !== 0}<div>
@@ -166,9 +131,9 @@
             {#each affectedTendencies as key (key)}<div>
                 <dt>{havocFieldLabel(key)}</dt>
                 <dd>
-                  <span>{card.source.profile.tendencies[key]}</span><span aria-hidden="true">
-                    →
-                  </span><strong>{card.effective.tendencies[key]}</strong>
+                  <span>{card.source.profile.tendencies[key]}</span><span aria-hidden="true"> → </span><strong
+                    >{card.effective.tendencies[key]}</strong
+                  >
                 </dd>
               </div>{/each}
           </dl>{/if}
@@ -189,17 +154,12 @@
         <dl class="h-rating-grid">
           {#each REQUIRED_RATING_KEYS as key (key)}<div
               data-havoc-rating={key}
-              data-havoc-changed={card.source.profile.ratings[key] !== card.effective.ratings[key]
-                ? 'true'
-                : 'false'}
+              data-havoc-changed={card.source.profile.ratings[key] !== card.effective.ratings[key] ? 'true' : 'false'}
             >
               <dt>{havocFieldLabel(key)}</dt>
               <dd>
-                {#if card.source.profile.ratings[key] !== card.effective.ratings[key]}{card.source
-                    .profile.ratings[key]} →
-                {/if}{mode === 'effective'
-                  ? card.effective.ratings[key]
-                  : card.source.profile.ratings[key]}
+                {#if card.source.profile.ratings[key] !== card.effective.ratings[key]}{card.source.profile.ratings[key]} →
+                {/if}{mode === 'effective' ? card.effective.ratings[key] : card.source.profile.ratings[key]}
               </dd>
             </div>{/each}
         </dl>
@@ -213,9 +173,7 @@
         {/each}
       </Disclosure>
     </div>
-    {#if unavailable}<p class="h-copy text-xs mt-2" data-havoc-exclusive-taken>
-        One per roster. This power is already on your team.
-      </p>{/if}
+    {#if unavailable}<p class="h-copy text-xs mt-2" data-havoc-exclusive-taken>One per roster. This power is already on your team.</p>{/if}
     <Button
       disabled={busy || unavailable}
       onclick={() => onPick(card.cardId)}

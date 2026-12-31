@@ -1,4 +1,19 @@
-import type { ClassicCompletedDraft, ClassicDraftCatalog, ClassicDraftCatalogEntry, ClassicDraftState, ClassicPick, ClassicRollContext, ClassicVariant, EraSimulationProfile, OpponentBracket, PlayerId, Position, Seed, SimulationPlayer, SlotIndex } from '@hoop-rush/data-contracts';
+import type {
+  ClassicCompletedDraft,
+  ClassicDraftCatalog,
+  ClassicDraftCatalogEntry,
+  ClassicDraftState,
+  ClassicPick,
+  ClassicRollContext,
+  ClassicVariant,
+  EraSimulationProfile,
+  OpponentBracket,
+  PlayerId,
+  Position,
+  Seed,
+  SimulationPlayer,
+  SlotIndex,
+} from '@hoop-rush/data-contracts';
 import { CLASSIC_DRAFT_SCHEMA_VERSION, CLASSIC_ROLL_VERSION, LINEUP_STRUCTURE, classicDraftCatalogSchema } from '@hoop-rush/data-contracts';
 import { canPlay } from '../../domain/positions.ts';
 import { slotRequirement, validateLineup } from '../../domain/lineup.ts';
@@ -6,25 +21,12 @@ import { planLineupReposition } from '../../domain/lineup-reposition.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import type { ClassicChallengeCreation } from '../../challenge/commands.ts';
 export type ClassicRollKind = 'initial' | 'franchise-reroll' | 'era-reroll';
-export function classicRollSeed(
-  seed: Seed,
-  version: string,
-  kind: ClassicRollKind,
-  round: number,
-): string {
+export function classicRollSeed(seed: Seed, version: string, kind: ClassicRollKind, round: number): string {
   return `${seed}:classic-roll:${version}:${kind}:${String(round)}`;
 }
 export function sortClassicCatalog(catalog: ClassicDraftCatalog): ClassicDraftCatalog {
   return [...catalog].sort((a, b) =>
-    a.franchiseId < b.franchiseId
-      ? -1
-      : a.franchiseId > b.franchiseId
-        ? 1
-        : a.eraId < b.eraId
-          ? -1
-          : a.eraId > b.eraId
-            ? 1
-            : 0,
+    a.franchiseId < b.franchiseId ? -1 : a.franchiseId > b.franchiseId ? 1 : a.eraId < b.eraId ? -1 : a.eraId > b.eraId ? 1 : 0,
   );
 }
 function catalogPlayer(
@@ -32,10 +34,7 @@ function catalogPlayer(
   franchiseId: string,
   eraId: string,
   playerId: PlayerId,
-): {
-  playerId: PlayerId;
-  positions: Position[];
-} | null {
+): { playerId: PlayerId; positions: Position[] } | null {
   const entry = catalog.find((e) => e.franchiseId === franchiseId && e.eraId === eraId);
   return entry?.players.find((p) => p.playerId === playerId) ?? null;
 }
@@ -70,18 +69,12 @@ export function classicRollCandidates(
         if (entry.eraId === state.roll.eraId) return false;
       }
       return entry.players.some(
-        (player) =>
-          !draftedIds.has(player.playerId) &&
-          player.positions.some((position) => requirements.has(position)),
+        (player) => !draftedIds.has(player.playerId) && player.positions.some((position) => requirements.has(position)),
       );
     }),
   );
 }
-export function classicRerollAvailable(
-  state: ClassicDraftState,
-  kind: 'franchise' | 'era',
-  catalog: ClassicDraftCatalog,
-): boolean {
+export function classicRerollAvailable(state: ClassicDraftState, kind: 'franchise' | 'era', catalog: ClassicDraftCatalog): boolean {
   if (state.roll === null) return false;
   const spent = kind === 'franchise' ? state.rerolls.franchiseSpent : state.rerolls.eraSpent;
   if (spent) return false;
@@ -109,10 +102,7 @@ export interface ClassicDraftInput {
   dataVersion: string;
   catalog: ClassicDraftCatalog;
 }
-export function createClassicDraft(
-  input: ClassicDraftInput,
-  context: EngineContext,
-): ClassicDraftState {
+export function createClassicDraft(input: ClassicDraftInput, context: EngineContext): ClassicDraftState {
   const parsed = classicDraftCatalogSchema.safeParse(input.catalog);
   if (!parsed.success) {
     throw new Error(`classic draft catalog is invalid: ${parsed.error.message}`);
@@ -136,11 +126,7 @@ export function createClassicDraft(
   const roll = rollClassicPair(input.seed, 1, 'initial', candidates, context);
   return { ...state, roll };
 }
-export function rerollClassicFranchise(
-  state: ClassicDraftState,
-  catalog: ClassicDraftCatalog,
-  context: EngineContext,
-): ClassicDraftState {
+export function rerollClassicFranchise(state: ClassicDraftState, catalog: ClassicDraftCatalog, context: EngineContext): ClassicDraftState {
   if (state.status !== 'drafting') {
     throw new Error(`franchise reroll requires a drafting state (got ${state.status})`);
   }
@@ -153,28 +139,12 @@ export function rerollClassicFranchise(
   const roll = state.roll;
   const candidates = classicRollCandidates(catalog, state, 'franchise-reroll');
   if (candidates.length === 0) {
-    throw new Error(
-      `no alternative franchise for era ${roll.eraId} in round ${String(state.round)}`,
-    );
+    throw new Error(`no alternative franchise for era ${roll.eraId} in round ${String(state.round)}`);
   }
-  const nextRoll = rollClassicPair(
-    state.seed,
-    state.round,
-    'franchise-reroll',
-    candidates,
-    context,
-  );
-  return {
-    ...state,
-    roll: nextRoll,
-    rerolls: { ...state.rerolls, franchiseSpent: true, franchiseRound: state.round },
-  };
+  const nextRoll = rollClassicPair(state.seed, state.round, 'franchise-reroll', candidates, context);
+  return { ...state, roll: nextRoll, rerolls: { ...state.rerolls, franchiseSpent: true, franchiseRound: state.round } };
 }
-export function rerollClassicEra(
-  state: ClassicDraftState,
-  catalog: ClassicDraftCatalog,
-  context: EngineContext,
-): ClassicDraftState {
+export function rerollClassicEra(state: ClassicDraftState, catalog: ClassicDraftCatalog, context: EngineContext): ClassicDraftState {
   if (state.status !== 'drafting') {
     throw new Error(`era reroll requires a drafting state (got ${state.status})`);
   }
@@ -187,16 +157,10 @@ export function rerollClassicEra(
   const roll = state.roll;
   const candidates = classicRollCandidates(catalog, state, 'era-reroll');
   if (candidates.length === 0) {
-    throw new Error(
-      `no alternative era for franchise ${roll.franchiseId} in round ${String(state.round)}`,
-    );
+    throw new Error(`no alternative era for franchise ${roll.franchiseId} in round ${String(state.round)}`);
   }
   const nextRoll = rollClassicPair(state.seed, state.round, 'era-reroll', candidates, context);
-  return {
-    ...state,
-    roll: nextRoll,
-    rerolls: { ...state.rerolls, eraSpent: true, eraRound: state.round },
-  };
+  return { ...state, roll: nextRoll, rerolls: { ...state.rerolls, eraSpent: true, eraRound: state.round } };
 }
 export interface ClassicDraftPlayerInput {
   playerId: PlayerId;
@@ -211,20 +175,11 @@ function plannedSlots(
 ): Map<PlayerId, SlotIndex> {
   const plan = planLineupReposition(
     state.picks.map((currentPick) => {
-      const currentPlayer = catalogPlayer(
-        catalog,
-        currentPick.franchiseId,
-        currentPick.eraId,
-        currentPick.playerId,
-      );
+      const currentPlayer = catalogPlayer(catalog, currentPick.franchiseId, currentPick.eraId, currentPick.playerId);
       if (!currentPlayer) {
         throw new Error(`${currentPick.playerId} has no catalog record`);
       }
-      return {
-        playerId: currentPick.playerId,
-        positions: currentPlayer.positions,
-        slotIndex: currentPick.slotIndex,
-      };
+      return { playerId: currentPick.playerId, positions: currentPlayer.positions, slotIndex: currentPick.slotIndex };
     }),
     { playerId: player.playerId, positions: player.positions },
     slotIndex,
@@ -336,20 +291,9 @@ export function repositionClassicPlayer(
   };
 }
 export type ClassicBuilderCommand =
-  | {
-      kind: 'reroll';
-      axis: 'franchise' | 'era';
-    }
-  | {
-      kind: 'classic-pick';
-      playerId: PlayerId;
-      slotIndex: SlotIndex;
-    }
-  | {
-      kind: 'classic-reposition';
-      playerId: PlayerId;
-      slotIndex: SlotIndex;
-    };
+  | { kind: 'reroll'; axis: 'franchise' | 'era' }
+  | { kind: 'classic-pick'; playerId: PlayerId; slotIndex: SlotIndex }
+  | { kind: 'classic-reposition'; playerId: PlayerId; slotIndex: SlotIndex };
 export type PoolEligibilityPolicy = (entry: ClassicDraftCatalog[number]) => boolean;
 export function applyClassicBuilderCommand(
   state: ClassicDraftState,
@@ -368,12 +312,7 @@ export function applyClassicBuilderCommand(
   if (command.kind === 'classic-reposition') {
     return repositionClassicPlayer(state, effectiveCatalog, command, options);
   }
-  return draftClassicPlayer(
-    state,
-    effectiveCatalog,
-    { playerId: command.playerId, slotIndex: command.slotIndex },
-    context,
-  );
+  return draftClassicPlayer(state, effectiveCatalog, { playerId: command.playerId, slotIndex: command.slotIndex }, context);
 }
 export function createParticipantClassicDraft(
   draftId: string,
@@ -383,10 +322,7 @@ export function createParticipantClassicDraft(
   catalog: ClassicDraftCatalog,
   context: EngineContext,
 ): ClassicDraftState {
-  return createClassicDraft(
-    { draftId, variant, seed: participantSeed, dataVersion, catalog },
-    context,
-  );
+  return createClassicDraft({ draftId, variant, seed: participantSeed, dataVersion, catalog }, context);
 }
 export interface ClassicChallengeEnvironment {
   runId: string;
@@ -401,10 +337,7 @@ export interface ClassicChallengeEnvironment {
   eraId: string;
   homeDisplayName: string;
 }
-export function createClassicChallenge(
-  draft: ClassicDraftState,
-  env: ClassicChallengeEnvironment,
-): ClassicChallengeCreation {
+export function createClassicChallenge(draft: ClassicDraftState, env: ClassicChallengeEnvironment): ClassicChallengeCreation {
   if (draft.status !== 'complete') {
     throw new Error(`classic challenge requires a complete draft (got ${draft.status})`);
   }
@@ -430,9 +363,7 @@ export function createClassicChallenge(
       throw new Error(`classic draft has no pick for slot ${String(slotIndex)}`);
     }
     if (!player || player.playerId !== pick.playerId) {
-      throw new Error(
-        `slot ${String(slotIndex)} player ${player?.playerId ?? 'missing'} does not match the draft pick ${pick.playerId}`,
-      );
+      throw new Error(`slot ${String(slotIndex)} player ${player?.playerId ?? 'missing'} does not match the draft pick ${pick.playerId}`);
     }
   }
   const assignments = env.players.map((player, slotIndex) => ({
@@ -443,9 +374,7 @@ export function createClassicChallenge(
   const lineup = { structure: LINEUP_STRUCTURE, assignments };
   const validation = validateLineup(lineup);
   if (!validation.ok) {
-    throw new Error(
-      `classic lineup is not legal: ${validation.issues.map((i) => i.message).join('; ')}`,
-    );
+    throw new Error(`classic lineup is not legal: ${validation.issues.map((i) => i.message).join('; ')}`);
   }
   const orderedPicks = [...draft.picks].sort((a, b) => a.slotIndex - b.slotIndex);
   const classicDraft: ClassicCompletedDraft = {
@@ -463,11 +392,7 @@ export function createClassicChallenge(
     homeDisplayName: env.homeDisplayName,
     lineup,
     players: env.players,
-    selections: orderedPicks.map((p) => ({
-      playerId: p.playerId,
-      franchiseId: p.franchiseId,
-      eraId: p.eraId,
-    })),
+    selections: orderedPicks.map((p) => ({ playerId: p.playerId, franchiseId: p.franchiseId, eraId: p.eraId })),
     runSeed: env.runSeed,
     dataVersion: env.dataVersion,
     ratingVersion: env.ratingVersion,

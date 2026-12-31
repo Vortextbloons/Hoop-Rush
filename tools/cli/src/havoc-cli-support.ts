@@ -1,7 +1,86 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { HAVOC_DRAFT_ROUNDS, HAVOC_GAME_COUNT, HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, HAVOC_SEED_DERIVATION_VERSION, POSITIONS, canonicalJson, commandIdSchema, havocAcceptGameCommandSchema, havocAcceptNormalGameCommandSchema, havocCardIdSchema, havocCatalogSourceSchema, havocClaimKeySchema, havocComparisonSchema, havocCreateDraftCommandSchema, havocDigestSchema, havocGameSummarySchema, havocLockLineupCommandSchema, havocMutationEntrySchema, havocPickCardCommandSchema, havocReportSchema, havocRerollOfferCommandSchema, havocSeasonAggregateSchema, havocTierSchema, havocVariantSchema, havocVersionSetSchema, idSchema, playerIdSchema, playerVersionIdSchema, positionSchema, seasonDigestHex, seasonDraftCatalogIdentityHash, seedSchema, type EraSimulationProfile, type HavocCatalog, type HavocCatalogSource, type HavocCommand, type HavocComparison, type HavocDraftCard, type HavocDraftPick, type HavocGameInput, type HavocGameAudit, type HavocGameResult, type HavocGameSummary, type HavocGameTape, type HavocLockedInputs, type HavocMutationRollup, type HavocReport, type HavocRunState, type HavocSeasonAggregate, type HavocVariant, type HavocVersionSet, type OpponentBracket, type Position, type SeasonDraftCatalog, type Seed } from '@hoop-rush/data-contracts';
-import { AdaptHavocCatalog, ApplyHavocCommand, CreateHavocRunState, ENGINE_VERSION, FoldHavocAggregate, HavocSimulationExhaustedError, buildHavocGameInput, createEngineContext, createHavocCommandEnvironment, havocGameInputDigest, havocGameResultDigest, havocGameSummaryOf, havocGameTapeDigest, compareHavocSeasons, deriveHavocReport, simulateAuditedHavocGame, type EngineContext, type HavocCommandEnvironment, type HavocLockSources, type HavocStoredGame } from '@hoop-rush/engine';
+import {
+  HAVOC_DRAFT_ROUNDS,
+  HAVOC_GAME_COUNT,
+  HAVOC_MUTATION_CATALOG_VERSION,
+  HAVOC_RULES_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  HAVOC_SEED_DERIVATION_VERSION,
+  POSITIONS,
+  canonicalJson,
+  commandIdSchema,
+  havocAcceptGameCommandSchema,
+  havocAcceptNormalGameCommandSchema,
+  havocCardIdSchema,
+  havocCatalogSourceSchema,
+  havocClaimKeySchema,
+  havocComparisonSchema,
+  havocCreateDraftCommandSchema,
+  havocDigestSchema,
+  havocGameSummarySchema,
+  havocLockLineupCommandSchema,
+  havocMutationEntrySchema,
+  havocPickCardCommandSchema,
+  havocReportSchema,
+  havocRerollOfferCommandSchema,
+  havocSeasonAggregateSchema,
+  havocTierSchema,
+  havocVariantSchema,
+  havocVersionSetSchema,
+  idSchema,
+  playerIdSchema,
+  playerVersionIdSchema,
+  positionSchema,
+  seasonDigestHex,
+  seasonDraftCatalogIdentityHash,
+  seedSchema,
+  type EraSimulationProfile,
+  type HavocCatalog,
+  type HavocCatalogSource,
+  type HavocCommand,
+  type HavocComparison,
+  type HavocDraftCard,
+  type HavocDraftPick,
+  type HavocGameInput,
+  type HavocGameAudit,
+  type HavocGameResult,
+  type HavocGameSummary,
+  type HavocGameTape,
+  type HavocLockedInputs,
+  type HavocMutationRollup,
+  type HavocReport,
+  type HavocRunState,
+  type HavocSeasonAggregate,
+  type HavocVariant,
+  type HavocVersionSet,
+  type OpponentBracket,
+  type Position,
+  type SeasonDraftCatalog,
+  type Seed,
+} from '@hoop-rush/data-contracts';
+import {
+  AdaptHavocCatalog,
+  ApplyHavocCommand,
+  CreateHavocRunState,
+  ENGINE_VERSION,
+  FoldHavocAggregate,
+  HavocSimulationExhaustedError,
+  buildHavocGameInput,
+  createEngineContext,
+  createHavocCommandEnvironment,
+  havocGameInputDigest,
+  havocGameResultDigest,
+  havocGameSummaryOf,
+  havocGameTapeDigest,
+  compareHavocSeasons,
+  deriveHavocReport,
+  simulateAuditedHavocGame,
+  type EngineContext,
+  type HavocCommandEnvironment,
+  type HavocLockSources,
+  type HavocStoredGame,
+} from '@hoop-rush/engine';
 import { createPackagedData, DEFAULT_MANIFEST } from './commands/data-loader.ts';
 
 export const HAVOC_CLI_ERA_ID = '2010s';
@@ -39,10 +118,7 @@ export interface HavocCliAssets {
   readonly versionSet: HavocVersionSet;
 }
 
-export function havocCatalogSourceOf(
-  catalog: SeasonDraftCatalog,
-  catalogHash: string,
-): HavocCatalogSource {
+export function havocCatalogSourceOf(catalog: SeasonDraftCatalog, catalogHash: string): HavocCatalogSource {
   return havocCatalogSourceSchema.parse({
     catalogVersion: catalog.catalogVersion,
     catalogHash,
@@ -88,14 +164,9 @@ export function loadHavocCliAssets(manifestPath: string = DEFAULT_MANIFEST): Hav
   if (bracketRef === undefined) {
     throw new HavocCliError('assets', `manifest ${manifestPath} has no bracket entry`);
   }
-  const profileRef = data.manifest.eraSimulationProfiles.find(
-    (entry) => entry.eraId === HAVOC_CLI_ERA_ID,
-  );
+  const profileRef = data.manifest.eraSimulationProfiles.find((entry) => entry.eraId === HAVOC_CLI_ERA_ID);
   if (profileRef === undefined) {
-    throw new HavocCliError(
-      'assets',
-      `manifest ${manifestPath} has no ${HAVOC_CLI_ERA_ID} era simulation profile`,
-    );
+    throw new HavocCliError('assets', `manifest ${manifestPath} has no ${HAVOC_CLI_ERA_ID} era simulation profile`);
   }
   const source = havocCatalogSourceOf(catalog, seasonDraftCatalogIdentityHash(catalogEntry));
   const versionSet = havocVersionSetOf({
@@ -108,10 +179,7 @@ export function loadHavocCliAssets(manifestPath: string = DEFAULT_MANIFEST): Hav
   return { manifestPath, catalog, bracket, profile, source, versionSet };
 }
 
-export function adaptHavocCliCatalog(assets: {
-  readonly catalog: SeasonDraftCatalog;
-  readonly source: HavocCatalogSource;
-}): HavocCatalog {
+export function adaptHavocCliCatalog(assets: { readonly catalog: SeasonDraftCatalog; readonly source: HavocCatalogSource }): HavocCatalog {
   return AdaptHavocCatalog(assets.catalog, assets.source);
 }
 
@@ -165,10 +233,7 @@ function applyOrThrow(
   return outcome.state;
 }
 
-function cardForPin(
-  draft: NonNullable<HavocRunState['draft']>,
-  pin: HavocCliDraftPin,
-): HavocDraftCard | undefined {
+function cardForPin(draft: NonNullable<HavocRunState['draft']>, pin: HavocCliDraftPin): HavocDraftCard | undefined {
   return draft.cards.find((card) => card.source.playerVersionId === pin.playerVersionId);
 }
 
@@ -185,25 +250,16 @@ export function replayHavocCliDraft(input: {
   const pins = plan.pins;
   if (pins !== null) {
     if (pins.length !== HAVOC_DRAFT_ROUNDS) {
-      throw new HavocCliError(
-        'picks',
-        `picks must pin exactly five slots (got ${String(pins.length)})`,
-      );
+      throw new HavocCliError('picks', `picks must pin exactly five slots (got ${String(pins.length)})`);
     }
     pins.forEach((pin, index) => {
       const expected = POSITIONS[index];
       if (pin.slot !== expected) {
-        throw new HavocCliError(
-          'picks',
-          `picks[${String(index)}] must fill ${String(expected)} (got ${pin.slot})`,
-        );
+        throw new HavocCliError('picks', `picks[${String(index)}] must fill ${String(expected)} (got ${pin.slot})`);
       }
     });
   }
-  if (
-    plan.rerollRound !== null &&
-    (plan.rerollRound < 1 || plan.rerollRound > HAVOC_DRAFT_ROUNDS)
-  ) {
+  if (plan.rerollRound !== null && (plan.rerollRound < 1 || plan.rerollRound > HAVOC_DRAFT_ROUNDS)) {
     throw new HavocCliError('picks', 'rerollRound must be an integer from 1..5');
   }
   const createCommand = havocCreateDraftCommandSchema.parse({
@@ -223,11 +279,7 @@ export function replayHavocCliDraft(input: {
     const pin = pins?.[round - 1];
     const rerollSpent = draft.rerollUsed;
     const explicitReroll = !rerollSpent && plan.rerollRound === round;
-    const autoReroll =
-      !rerollSpent &&
-      plan.rerollRound === null &&
-      pin !== undefined &&
-      cardForPin(draft, pin) === undefined;
+    const autoReroll = !rerollSpent && plan.rerollRound === null && pin !== undefined && cardForPin(draft, pin) === undefined;
     if (explicitReroll || autoReroll) {
       const rerollCommand = havocRerollOfferCommandSchema.parse({
         schemaVersion: HAVOC_SCHEMA_VERSION,
@@ -289,10 +341,7 @@ export function havocCliLineupOf(picks: readonly HavocDraftPick[]): HavocCliLine
     tier: pick.card.tier,
     mutations: pick.card.mutations.map((entry) => ({ ...entry })),
     cardId: pick.card.cardId,
-    claimKey: {
-      playerId: pick.claimKey.playerId,
-      seasonKey: pick.claimKey.seasonKey,
-    },
+    claimKey: { playerId: pick.claimKey.playerId, seasonKey: pick.claimKey.seasonKey },
     originalOverall: pick.card.source.originalOverall,
   }));
 }
@@ -366,10 +415,7 @@ export interface HavocCliVariantRun {
 
 export function havocCliGameNumbers(count: number = HAVOC_GAME_COUNT): number[] {
   if (!Number.isInteger(count) || count < 1 || count > HAVOC_GAME_COUNT) {
-    throw new HavocCliError(
-      'games',
-      `game count must be an integer from 1..${String(HAVOC_GAME_COUNT)} (got ${String(count)})`,
-    );
+    throw new HavocCliError('games', `game count must be an integer from 1..${String(HAVOC_GAME_COUNT)} (got ${String(count)})`);
   }
   return Array.from({ length: count }, (_value, index) => index + 1);
 }
@@ -378,9 +424,7 @@ function humanAndOpponent(
   input: HavocGameInput,
   result: HavocGameResult,
 ): { human: HavocGameResult['home']; opponent: HavocGameResult['home'] } {
-  return result.humanSide === 'home'
-    ? { human: result.home, opponent: result.away }
-    : { human: result.away, opponent: result.home };
+  return result.humanSide === 'home' ? { human: result.home, opponent: result.away } : { human: result.away, opponent: result.home };
 }
 
 function shotClockViolationsOf(tape: HavocGameTape, side: 'human' | 'opponent'): number {
@@ -469,28 +513,14 @@ export function simulateHavocCliVariant(input: {
   const facts: HavocCliGameFacts[] = [];
   const failures: HavocCliFailure[] = [];
   const results: HavocStoredGame[] = [];
-  let aggregate: HavocSeasonAggregate = {
-    games: 0,
-    wins: 0,
-    losses: 0,
-    pointsFor: 0,
-    pointsAgainst: 0,
-    adjustments: 0,
-  };
+  let aggregate: HavocSeasonAggregate = { games: 0, wins: 0, losses: 0, pointsFor: 0, pointsAgainst: 0, adjustments: 0 };
   let auditFindings = 0;
   for (const gameNumber of input.gameNumbers) {
     const entry = input.locked.schedule[gameNumber - 1];
     if (entry === undefined) {
-      throw new HavocCliError(
-        'schedule',
-        `locked schedule has no entry for game ${String(gameNumber)}`,
-      );
+      throw new HavocCliError('schedule', `locked schedule has no entry for game ${String(gameNumber)}`);
     }
-    const gameInput = buildHavocGameInput({
-      locked: input.locked,
-      gameNumber,
-      variant: input.variant,
-    });
+    const gameInput = buildHavocGameInput({ locked: input.locked, gameNumber, variant: input.variant });
     let result: HavocGameResult;
     let tape: HavocGameTape;
     let audit: HavocGameAudit;
@@ -498,12 +528,7 @@ export function simulateHavocCliVariant(input: {
       ({ result, tape, audit } = simulateAuditedHavocGame(gameInput, context));
     } catch (error) {
       if (error instanceof HavocSimulationExhaustedError) {
-        failures.push({
-          variant: input.variant,
-          gameNumber,
-          code: error.code,
-          message: error.message.slice(0, 512),
-        });
+        failures.push({ variant: input.variant, gameNumber, code: error.code, message: error.message.slice(0, 512) });
         continue;
       }
       throw error;
@@ -563,18 +588,12 @@ export function acceptHavocCliVariant(input: {
       input.run.variant === 'havoc'
         ? havocAcceptGameCommandSchema.parse({
             ...base,
-            commandId: havocCliAcceptCommandId(
-              state.runSeed,
-              `accept-h-${String(game.gameNumber)}`,
-            ),
+            commandId: havocCliAcceptCommandId(state.runSeed, `accept-h-${String(game.gameNumber)}`),
             command: 'accept-havoc-game',
           })
         : havocAcceptNormalGameCommandSchema.parse({
             ...base,
-            commandId: havocCliAcceptCommandId(
-              state.runSeed,
-              `accept-n-${String(game.gameNumber)}`,
-            ),
+            commandId: havocCliAcceptCommandId(state.runSeed, `accept-n-${String(game.gameNumber)}`),
             command: 'accept-havoc-normal-game',
           });
     state = applyOrThrow(state, command, input.environment, input.lockSources);
@@ -642,10 +661,7 @@ export const havocCliFailureSchema = z.object({
   message: z.string().min(1).max(512),
 });
 
-export const havocCliDraftPinSchema = z.object({
-  slot: positionSchema,
-  playerVersionId: playerVersionIdSchema,
-});
+export const havocCliDraftPinSchema = z.object({ slot: positionSchema, playerVersionId: playerVersionIdSchema });
 
 export const havocCliDraftReportSchema = z.object({
   mode: z.enum(['auto', 'pinned']),
@@ -678,10 +694,7 @@ export const havocSimulateReportSchema = z.object({
   comparison: havocComparisonSchema.nullable(),
   report: havocReportSchema.nullable(),
   failures: z.array(havocCliFailureSchema),
-  audits: z.object({
-    games: z.number().int().nonnegative(),
-    findings: z.number().int().nonnegative(),
-  }),
+  audits: z.object({ games: z.number().int().nonnegative(), findings: z.number().int().nonnegative() }),
   pass: z.boolean(),
 });
 export type HavocSimulateReport = z.infer<typeof havocSimulateReportSchema>;
@@ -718,14 +731,7 @@ export function lockedInputsDigest(locked: HavocLockedInputs): string {
 
 export const havocCliPicksSchema = z.object({
   schemaVersion: z.literal(1),
-  picks: z
-    .array(
-      z.object({
-        slot: positionSchema,
-        playerVersionId: playerVersionIdSchema,
-      }),
-    )
-    .length(HAVOC_DRAFT_ROUNDS),
+  picks: z.array(z.object({ slot: positionSchema, playerVersionId: playerVersionIdSchema })).length(HAVOC_DRAFT_ROUNDS),
   rerollRound: z.number().int().min(1).max(HAVOC_DRAFT_ROUNDS).nullable().optional(),
 });
 export type HavocCliPicks = z.infer<typeof havocCliPicksSchema>;
@@ -744,16 +750,10 @@ export interface HavocCliReplayedRun {
   readonly lineup: HavocCliLineupEntry[];
 }
 
-export function replayHavocCliRunFromReport(
-  report: HavocSimulateReport,
-  assets: HavocCliAssets,
-): HavocCliReplayedRun {
+export function replayHavocCliRunFromReport(report: HavocSimulateReport, assets: HavocCliAssets): HavocCliReplayedRun {
   const catalog = adaptHavocCliCatalog(assets);
   const environment = createHavocCommandEnvironment(catalog);
-  const plan: HavocCliDraftPlan = {
-    pins: report.draft.pins,
-    rerollRound: report.draft.rerollRound,
-  };
+  const plan: HavocCliDraftPlan = { pins: report.draft.pins, rerollRound: report.draft.rerollRound };
   const replay = replayHavocCliDraft({
     runId: report.runId,
     runSeed: report.runSeed,
@@ -763,27 +763,16 @@ export function replayHavocCliRunFromReport(
     lockSources: havocCliLockSourcesOf(assets),
     plan,
   });
-  return {
-    locked: replay.locked,
-    state: replay.state,
-    lineup: havocCliLineupOf(replay.locked.picks),
-  };
+  return { locked: replay.locked, state: replay.state, lineup: havocCliLineupOf(replay.locked.picks) };
 }
 
-export function havocCliInputPairCheck(
-  havocInput: HavocGameInput,
-  normalInput: HavocGameInput,
-): string[] {
+export function havocCliInputPairCheck(havocInput: HavocGameInput, normalInput: HavocGameInput): string[] {
   const findings: string[] = [];
   if (havocInput.gameNumber !== normalInput.gameNumber) {
-    findings.push(
-      `paired game numbers differ: ${String(havocInput.gameNumber)} vs ${String(normalInput.gameNumber)}`,
-    );
+    findings.push(`paired game numbers differ: ${String(havocInput.gameNumber)} vs ${String(normalInput.gameNumber)}`);
   }
   if (havocInput.seed !== normalInput.seed) {
-    findings.push(
-      `paired seeds differ at game ${String(havocInput.gameNumber)}: ${havocInput.seed} vs ${normalInput.seed}`,
-    );
+    findings.push(`paired seeds differ at game ${String(havocInput.gameNumber)}: ${havocInput.seed} vs ${normalInput.seed}`);
   }
   if (havocInput.humanSide !== normalInput.humanSide) {
     findings.push(`paired human sides differ at game ${String(havocInput.gameNumber)}`);
@@ -791,8 +780,7 @@ export function havocCliInputPairCheck(
   if (havocInput.variant !== 'havoc' || normalInput.variant !== 'normal') {
     findings.push(`paired variants are wrong at game ${String(havocInput.gameNumber)}`);
   }
-  const opponentOf = (input: HavocGameInput) =>
-    input.humanSide === 'home' ? input.away : input.home;
+  const opponentOf = (input: HavocGameInput) => (input.humanSide === 'home' ? input.away : input.home);
   const humanOf = (input: HavocGameInput) => (input.humanSide === 'home' ? input.home : input.away);
   const havocOpponent = opponentOf(havocInput);
   const normalOpponent = opponentOf(normalInput);
@@ -811,12 +799,8 @@ export function havocCliInputPairCheck(
   if (havocHumanIds !== normalHumanIds) {
     findings.push(`paired human instances differ at game ${String(havocInput.gameNumber)}`);
   }
-  const havocVersions = havocHuman.starters
-    .map((starter) => starter.source.playerVersionId ?? 'null')
-    .join(',');
-  const normalVersions = normalHuman.starters
-    .map((starter) => starter.source.playerVersionId ?? 'null')
-    .join(',');
+  const havocVersions = havocHuman.starters.map((starter) => starter.source.playerVersionId ?? 'null').join(',');
+  const normalVersions = normalHuman.starters.map((starter) => starter.source.playerVersionId ?? 'null').join(',');
   if (havocVersions !== normalVersions) {
     findings.push(`paired human source versions differ at game ${String(havocInput.gameNumber)}`);
   }

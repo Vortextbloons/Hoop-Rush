@@ -1,21 +1,10 @@
 <script lang="ts">
-  import type {
-    PlayerProfileCareerChart,
-    PlayerProfileChartPoint,
-  } from './universe-profile-charts.ts';
+  import type { PlayerProfileCareerChart, PlayerProfileChartPoint } from './universe-profile-charts.ts';
 
-  let {
-    chart,
-    hero = false,
-  }: {
-    chart: PlayerProfileCareerChart;
-    hero?: boolean;
-  } = $props();
+  let { chart, hero = false }: { chart: PlayerProfileCareerChart; hero?: boolean } = $props();
 
   const pointCount = $derived(chart.series[0]?.points.length ?? 0);
-  const visibleSeries = $derived(
-    chart.series.filter((series) => series.points.some((point) => point.value !== null)),
-  );
+  const visibleSeries = $derived(chart.series.filter((series) => series.points.some((point) => point.value !== null)));
   const hasData = $derived(visibleSeries.length > 0 && pointCount > 0 && chart.max > chart.min);
 
   function xPct(index: number): number {
@@ -68,13 +57,7 @@
         current.push(`${x.toFixed(2)},${y.toFixed(2)}`);
       });
       flush();
-      return {
-        key: series.key,
-        color: series.color,
-        dashed: series.dashed,
-        segments,
-        points,
-      };
+      return { key: series.key, color: series.color, dashed: series.dashed, segments, points };
     });
   });
 
@@ -179,12 +162,7 @@
           {#if zeroLinePct !== null}
             <span class="hs-simple-zero" style={`top:${zeroLinePct}%`} aria-hidden="true"></span>
           {/if}
-          <svg
-            class="hs-simple-svg"
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
+          <svg class="hs-simple-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             {#each plotted as series (series.key)}
               {#each series.segments as segment, segmentIndex (segmentIndex)}
                 <polyline
@@ -212,10 +190,7 @@
             {/each}
           </div>
         </div>
-        <div
-          class="hs-simple-xaxis relative text-[var(--hs-dim)] font-mono hs-type-label tabular-nums leading-none"
-          aria-hidden="true"
-        >
+        <div class="hs-simple-xaxis relative text-[var(--hs-dim)] font-mono hs-type-label tabular-nums leading-none" aria-hidden="true">
           {#each xLabels as entry (`${entry.index}:${entry.seasonKey}`)}
             <span style={`left:${entry.x}%;`} data-current={entry.isCurrent ? 'true' : undefined}>
               {entry.label}

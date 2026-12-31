@@ -1,5 +1,52 @@
-import type { EraSimulationProfile, HavocAdaptedCandidate, HavocBattleInput, HavocBattleTeamInput, HavocCatalog, HavocCuratedRatingBand, HavocDraftCard, HavocDraftOffer, HavocHomeAway, HavocMultiplayerCommandPayload, HavocMultiplayerCommandRejectionCode, HavocMultiplayerDraftPick, HavocMultiplayerDraftState, HavocMultiplayerOfferStream, HavocMultiplayerParticipantId, HavocMultiplayerVariant, HavocMutationDefinition, HavocMutationId, HavocTier, HavocVersionSet, Position, Seed } from '@hoop-rush/data-contracts';
-import { HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT, HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION, HAVOC_MULTIPLAYER_TURNS, HAVOC_MUTATION_CATALOG_VERSION, HAVOC_OFFER_SIZE, HAVOC_OFFER_TARGET_RADIUS, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, POSITIONS, canonicalJson, havocBattleInputSchema, havocBattleTeamInputSchema, havocClaimKeyOf, havocDraftOfferSchema, havocInstanceIdSchema, havocInstanceSeed, havocMultiplayerDraftStateSchema, havocMultiplayerGameSeed, havocMultiplayerOfferSeed, havocMultiplayerRerollSeed, havocMultiplayerTimeoutSeed, havocOverallInCuratedBand, seasonDigestHex } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  HavocAdaptedCandidate,
+  HavocBattleInput,
+  HavocBattleTeamInput,
+  HavocCatalog,
+  HavocCuratedRatingBand,
+  HavocDraftCard,
+  HavocDraftOffer,
+  HavocHomeAway,
+  HavocMultiplayerCommandPayload,
+  HavocMultiplayerCommandRejectionCode,
+  HavocMultiplayerDraftPick,
+  HavocMultiplayerDraftState,
+  HavocMultiplayerOfferStream,
+  HavocMultiplayerParticipantId,
+  HavocMultiplayerVariant,
+  HavocMutationDefinition,
+  HavocMutationId,
+  HavocTier,
+  HavocVersionSet,
+  Position,
+  Seed,
+} from '@hoop-rush/data-contracts';
+import {
+  HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT,
+  HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+  HAVOC_MULTIPLAYER_TURNS,
+  HAVOC_MUTATION_CATALOG_VERSION,
+  HAVOC_OFFER_SIZE,
+  HAVOC_OFFER_TARGET_RADIUS,
+  HAVOC_RULES_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  POSITIONS,
+  canonicalJson,
+  havocBattleInputSchema,
+  havocBattleTeamInputSchema,
+  havocClaimKeyOf,
+  havocDraftOfferSchema,
+  havocInstanceIdSchema,
+  havocInstanceSeed,
+  havocMultiplayerDraftStateSchema,
+  havocMultiplayerGameSeed,
+  havocMultiplayerOfferSeed,
+  havocMultiplayerRerollSeed,
+  havocMultiplayerTimeoutSeed,
+  havocOverallInCuratedBand,
+  seasonDigestHex,
+} from '@hoop-rush/data-contracts';
 import { compareStrings } from '../../../domain/math.ts';
 import { swapAt } from '../../../sim/rng.ts';
 import type { HavocDraftEnvironment } from '../api.ts';
@@ -9,17 +56,20 @@ import { enumerateHavocBundles } from '../compatibility.ts';
 import { copyHavocEffectiveProfile } from '../catalog.ts';
 import { teamExclusiveMutationIdsOf } from '../mutations.ts';
 import { generateHavocNickname } from '../nicknames.ts';
-import { drawHavocCardTier, enumerateHavocOverallWindows, havocOverallInWindow, materializeHavocBundle, type HavocOverallWindow } from '../offers.ts';
+import {
+  drawHavocCardTier,
+  enumerateHavocOverallWindows,
+  havocOverallInWindow,
+  materializeHavocBundle,
+  type HavocOverallWindow,
+} from '../offers.ts';
 import { applyHavocMutationPackage } from '../transform.ts';
 import { havocMultiplayerCuratedAssignments } from './curated.ts';
 import { havocMultiplayerByteDraw } from './seed-parity.ts';
 
 export type HavocMultiplayerDraftEnvironment = HavocDraftEnvironment;
 
-export type HavocMultiplayerDraftCommandPayload = Extract<
-  HavocMultiplayerCommandPayload,
-  { kind: 'pick' | 'reroll' | 'timeout-pick' }
->;
+export type HavocMultiplayerDraftCommandPayload = Extract<HavocMultiplayerCommandPayload, { kind: 'pick' | 'reroll' | 'timeout-pick' }>;
 
 export interface HavocMultiplayerDraftReceipt {
   readonly accepted: boolean;
@@ -45,16 +95,11 @@ interface HavocMultiplayerPersonGroup {
   readonly units: readonly HavocMultiplayerSeasonUnit[];
 }
 
-function pickerFor(
-  firstPicker: HavocMultiplayerParticipantId,
-  turnOrdinal: number,
-): HavocMultiplayerParticipantId {
+function pickerFor(firstPicker: HavocMultiplayerParticipantId, turnOrdinal: number): HavocMultiplayerParticipantId {
   return turnOrdinal % 2 === 0 ? firstPicker : firstPicker === 'p1' ? 'p2' : 'p1';
 }
 
-function otherParticipant(
-  participantId: HavocMultiplayerParticipantId,
-): HavocMultiplayerParticipantId {
+function otherParticipant(participantId: HavocMultiplayerParticipantId): HavocMultiplayerParticipantId {
   return participantId === 'p1' ? 'p2' : 'p1';
 }
 
@@ -65,31 +110,22 @@ export interface HavocMultiplayerDraftSettings {
   readonly rulesVersion: string;
 }
 
-export function defaultHavocMultiplayerDraftSettings(
-  variant: HavocMultiplayerVariant = 'standard',
-): HavocMultiplayerDraftSettings {
+export function defaultHavocMultiplayerDraftSettings(variant: HavocMultiplayerVariant = 'standard'): HavocMultiplayerDraftSettings {
   return { variant, rulesVersion: HAVOC_RULES_VERSION };
 }
 
-export function havocMultiplayerDraftLogicOf(
-  settings: HavocMultiplayerDraftSettings,
-): HavocMultiplayerDraftLogic {
+export function havocMultiplayerDraftLogicOf(settings: HavocMultiplayerDraftSettings): HavocMultiplayerDraftLogic {
   if (settings.rulesVersion === HAVOC_RULES_VERSION) {
     return settings.variant === 'curated' ? 'curated' : 'balanced';
   }
   throw new Error(`unsupported havoc multiplayer rules version ${settings.rulesVersion}`);
 }
 
-function buildPersonGroups(
-  catalog: HavocCatalog,
-  claimedPlayerIds: ReadonlySet<string>,
-): readonly HavocMultiplayerPersonGroup[] {
+function buildPersonGroups(catalog: HavocCatalog, claimedPlayerIds: ReadonlySet<string>): readonly HavocMultiplayerPersonGroup[] {
   const byPlayer = new Map<string, Map<string, HavocAdaptedCandidate[]>>();
   for (const candidate of catalog.candidates) {
     if (candidate.seasonKey === null) {
-      throw new Error(
-        `havoc multiplayer catalog candidate ${candidate.playerId} has no season key`,
-      );
+      throw new Error(`havoc multiplayer catalog candidate ${candidate.playerId} has no season key`);
     }
     if (claimedPlayerIds.has(candidate.playerId)) continue;
     let bySeason = byPlayer.get(candidate.playerId);
@@ -105,27 +141,16 @@ function buildPersonGroups(
   for (const [playerId, bySeason] of byPlayer) {
     const units: HavocMultiplayerSeasonUnit[] = [];
     for (const [seasonKey, versions] of bySeason) {
-      const sorted = [...versions].sort((left, right) =>
-        compareStrings(left.playerVersionId ?? '', right.playerVersionId ?? ''),
-      );
-      const playableSlots = POSITIONS.filter((position) =>
-        sorted.some((version) => version.positions.includes(position)),
-      );
+      const sorted = [...versions].sort((left, right) => compareStrings(left.playerVersionId ?? '', right.playerVersionId ?? ''));
+      const playableSlots = POSITIONS.filter((position) => sorted.some((version) => version.positions.includes(position)));
       if (playableSlots.length === 0) continue;
-      units.push({
-        seasonKey,
-        claimKey: havocClaimKeyOf(playerId, seasonKey),
-        playableSlots,
-        variants: sorted,
-      });
+      units.push({ seasonKey, claimKey: havocClaimKeyOf(playerId, seasonKey), playableSlots, variants: sorted });
     }
     if (units.length === 0) continue;
     units.sort((left, right) => compareStrings(left.seasonKey, right.seasonKey));
     groups.push({
       playerId,
-      playableSlots: POSITIONS.filter((position) =>
-        units.some((unit) => unit.playableSlots.includes(position)),
-      ),
+      playableSlots: POSITIONS.filter((position) => units.some((unit) => unit.playableSlots.includes(position))),
       units,
     });
   }
@@ -138,23 +163,14 @@ interface HavocMultiplayerRequirement {
   readonly band: HavocCuratedRatingBand | null;
 }
 
-type HavocMultiplayerRequirementEligibility = (
-  person: HavocMultiplayerPersonGroup,
-  requirement: HavocMultiplayerRequirement,
-) => boolean;
+type HavocMultiplayerRequirementEligibility = (person: HavocMultiplayerPersonGroup, requirement: HavocMultiplayerRequirement) => boolean;
 
-function eligibleOverallsFor(
-  person: HavocMultiplayerPersonGroup,
-  requirement: HavocMultiplayerRequirement,
-): readonly number[] {
+function eligibleOverallsFor(person: HavocMultiplayerPersonGroup, requirement: HavocMultiplayerRequirement): readonly number[] {
   const overalls: number[] = [];
   for (const unit of person.units) {
     for (const version of unit.variants) {
       if (!version.positions.includes(requirement.slot)) continue;
-      if (
-        requirement.band !== null &&
-        !havocOverallInCuratedBand(version.originalOverall, requirement.band)
-      ) {
+      if (requirement.band !== null && !havocOverallInCuratedBand(version.originalOverall, requirement.band)) {
         continue;
       }
       overalls.push(version.originalOverall);
@@ -169,10 +185,7 @@ function versionEligibleForCard(
   window: HavocOverallWindow | null,
 ): boolean {
   if (!version.positions.includes(requirement.slot)) return false;
-  if (
-    requirement.band !== null &&
-    !havocOverallInCuratedBand(version.originalOverall, requirement.band)
-  ) {
+  if (requirement.band !== null && !havocOverallInCuratedBand(version.originalOverall, requirement.band)) {
     return false;
   }
   if (window !== null && !havocOverallInWindow(version.originalOverall, window)) return false;
@@ -256,16 +269,7 @@ export function generateHavocMultiplayerOffer(
   input: GenerateHavocMultiplayerOfferInput,
   environment: HavocMultiplayerDraftEnvironment,
 ): HavocDraftOffer {
-  const {
-    catalog,
-    rootSeed,
-    participantId,
-    turnOrdinal,
-    offerIndex,
-    claimedPlayerIds,
-    picks,
-    settings,
-  } = input;
+  const { catalog, rootSeed, participantId, turnOrdinal, offerIndex, claimedPlayerIds, picks, settings } = input;
   if (!Number.isInteger(turnOrdinal) || turnOrdinal < 0 || turnOrdinal >= HAVOC_MULTIPLAYER_TURNS) {
     throw new Error(
       `havoc multiplayer offer turn must be an integer in 0..${String(HAVOC_MULTIPLAYER_TURNS - 1)} (got ${String(turnOrdinal)})`,
@@ -282,23 +286,15 @@ export function generateHavocMultiplayerOffer(
     throw new Error(`havoc multiplayer turn ${String(turnOrdinal)} has no draft slot`);
   }
 
-  const assignments =
-    logic === 'curated'
-      ? havocMultiplayerCuratedAssignments(rootSeed, environment.rngFactory)
-      : null;
-  const requirementFor = (
-    forParticipant: HavocMultiplayerParticipantId,
-    forRoundIndex: number,
-  ): HavocMultiplayerRequirement => {
+  const assignments = logic === 'curated' ? havocMultiplayerCuratedAssignments(rootSeed, environment.rngFactory) : null;
+  const requirementFor = (forParticipant: HavocMultiplayerParticipantId, forRoundIndex: number): HavocMultiplayerRequirement => {
     const forSlot = POSITIONS[forRoundIndex];
     if (forSlot === undefined) {
       throw new Error(`havoc multiplayer round ${String(forRoundIndex + 1)} has no draft slot`);
     }
     const band = assignments === null ? null : assignments[forParticipant][forRoundIndex];
     if (band === undefined) {
-      throw new Error(
-        `curated havoc assignment is missing for ${forParticipant} round ${String(forRoundIndex + 1)}`,
-      );
+      throw new Error(`curated havoc assignment is missing for ${forParticipant} round ${String(forRoundIndex + 1)}`);
     }
     return { slot: forSlot, band };
   };
@@ -323,9 +319,7 @@ export function generateHavocMultiplayerOffer(
     const band = requirement.band;
     const result = person.units.some((unit) =>
       unit.variants.some(
-        (version) =>
-          version.positions.includes(requirement.slot) &&
-          havocOverallInCuratedBand(version.originalOverall, band),
+        (version) => version.positions.includes(requirement.slot) && havocOverallInCuratedBand(version.originalOverall, band),
       ),
     );
     eligibilityCache.set(cacheKey, result);
@@ -343,60 +337,34 @@ export function generateHavocMultiplayerOffer(
     overallsByPersonId.set(person.playerId, eligibleOverallsFor(person, currentRequirement));
   }
   if (candidates.length < HAVOC_OFFER_SIZE) {
-    throw new HavocCatalogCoverageError(
-      slot,
-      `only ${String(candidates.length)} eligible people preserve two-team completion`,
-    );
+    throw new HavocCatalogCoverageError(slot, `only ${String(candidates.length)} eligible people preserve two-team completion`);
   }
 
   let selectedWindow: HavocOverallWindow | null = null;
-  const windows = enumerateHavocOverallWindows(
-    candidates.map((person) => overallsByPersonId.get(person.playerId) ?? []),
-  );
+  const windows = enumerateHavocOverallWindows(candidates.map((person) => overallsByPersonId.get(person.playerId) ?? []));
   if (windows.length === 0) {
     throw new HavocCatalogCoverageError(
       slot,
       `no ±${String(HAVOC_OFFER_TARGET_RADIUS)} target window holds ${String(HAVOC_OFFER_SIZE)} eligible people`,
     );
   }
-  const windowRng = environment.rngFactory(
-    offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'window'),
-  );
+  const windowRng = environment.rngFactory(offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'window'));
   const window = windowRng.pick(windows);
   selectedWindow = window;
   const pool = candidates.filter((person) =>
-    (overallsByPersonId.get(person.playerId) ?? []).some((overall) =>
-      havocOverallInWindow(overall, window),
-    ),
+    (overallsByPersonId.get(person.playerId) ?? []).some((overall) => havocOverallInWindow(overall, window)),
   );
   if (pool.length < HAVOC_OFFER_SIZE) {
-    throw new HavocCatalogCoverageError(
-      slot,
-      `only ${String(pool.length)} eligible people hold the selected overall window`,
-    );
+    throw new HavocCatalogCoverageError(slot, `only ${String(pool.length)} eligible people hold the selected overall window`);
   }
 
-  const playersRng = environment.rngFactory(
-    offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'players'),
-  );
-  const versionRng = environment.rngFactory(
-    offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'version'),
-  );
-  const tierRng = environment.rngFactory(
-    offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'tier'),
-  );
-  const mutationsRng = environment.rngFactory(
-    offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'mutations'),
-  );
-  const physicalRng = environment.rngFactory(
-    offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'physical'),
-  );
-  const specialistRng = environment.rngFactory(
-    offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'specialist'),
-  );
-  const nicknameRng = environment.rngFactory(
-    offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'nickname'),
-  );
+  const playersRng = environment.rngFactory(offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'players'));
+  const versionRng = environment.rngFactory(offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'version'));
+  const tierRng = environment.rngFactory(offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'tier'));
+  const mutationsRng = environment.rngFactory(offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'mutations'));
+  const physicalRng = environment.rngFactory(offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'physical'));
+  const specialistRng = environment.rngFactory(offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'specialist'));
+  const nicknameRng = environment.rngFactory(offerStreamSeed(rootSeed, participantId, turnOrdinal, offerIndex, 'nickname'));
 
   const chosen: {
     readonly person: HavocMultiplayerPersonGroup;
@@ -409,37 +377,27 @@ export function generateHavocMultiplayerOffer(
     const person = pool[cardIndex];
     if (person === undefined) throw new Error('havoc multiplayer offer person pool underflow');
     const units = person.units.filter((unit) =>
-      unit.variants.some((version) =>
-        versionEligibleForCard(version, currentRequirement, selectedWindow),
-      ),
+      unit.variants.some((version) => versionEligibleForCard(version, currentRequirement, selectedWindow)),
     );
     if (units.length === 0) {
       throw new Error(`havoc multiplayer offer has no ${slot} season for ${person.playerId}`);
     }
     const unit = playersRng.pick(units);
-    const variants = unit.variants.filter((version) =>
-      versionEligibleForCard(version, currentRequirement, selectedWindow),
-    );
+    const variants = unit.variants.filter((version) => versionEligibleForCard(version, currentRequirement, selectedWindow));
     if (variants.length === 0) {
       throw new Error(`havoc multiplayer offer has no ${slot} variant for ${unit.claimKey}`);
     }
     chosen.push({ person, unit, version: versionRng.pick(variants) });
   }
 
-  const ownedExclusive = ownedTeamExclusiveMutationIdsOfPicks(
-    picks,
-    participantId,
-    environment.definitions,
-  );
+  const ownedExclusive = ownedTeamExclusiveMutationIdsOfPicks(picks, participantId, environment.definitions);
   const bundlesByTier = new Map<HavocTier, readonly HavocCompatibleBundle[]>([
     [1, enumerateHavocBundles(environment.definitions, 1)],
     [2, enumerateHavocBundles(environment.definitions, 2)],
     [
       3,
       enumerateHavocBundles(environment.definitions, 3).filter(
-        (bundle) =>
-          ownedExclusive.length === 0 ||
-          bundle.mutationIds.every((mutationId) => !ownedExclusive.includes(mutationId)),
+        (bundle) => ownedExclusive.length === 0 || bundle.mutationIds.every((mutationId) => !ownedExclusive.includes(mutationId)),
       ),
     ],
   ]);
@@ -454,12 +412,7 @@ export function generateHavocMultiplayerOffer(
       throw new Error(`no compatible havoc mutation bundles are defined for tier ${String(tier)}`);
     }
     const bundle = mutationsRng.pick(bundles);
-    const mutations = materializeHavocBundle(
-      bundle,
-      physicalRng,
-      specialistRng,
-      environment.definitions,
-    );
+    const mutations = materializeHavocBundle(bundle, physicalRng, specialistRng, environment.definitions);
     const nickname = generateHavocNickname({ slot, tier, mutations }, nicknameRng);
     const effective = applyHavocMutationPackage(choice.version, mutations, { slot });
     const cardId = `hvc-${seasonDigestHex(
@@ -477,35 +430,13 @@ export function generateHavocMultiplayerOffer(
         mutations,
       }),
     )}`;
-    prepared.push({
-      cardId,
-      cardIndex,
-      slot,
-      tier,
-      source: choice.version,
-      mutations,
-      effective,
-      nickname,
-    });
+    prepared.push({ cardId, cardIndex, slot, tier, source: choice.version, mutations, effective, nickname });
   }
 
   const offerId = `hvo-${seasonDigestHex(
-    canonicalJson({
-      rootSeed,
-      participantId,
-      turnOrdinal,
-      offerIndex,
-      slot,
-      cardIds: prepared.map((card) => card.cardId),
-    }),
+    canonicalJson({ rootSeed, participantId, turnOrdinal, offerIndex, slot, cardIds: prepared.map((card) => card.cardId) }),
   )}`;
-  return havocDraftOfferSchema.parse({
-    offerId,
-    offerIndex,
-    round,
-    slot,
-    cards: prepared.map((card) => ({ ...card, offerId })),
-  });
+  return havocDraftOfferSchema.parse({ offerId, offerIndex, round, slot, cards: prepared.map((card) => ({ ...card, offerId })) });
 }
 
 export function createHavocMultiplayerDraft(
@@ -516,16 +447,7 @@ export function createHavocMultiplayerDraft(
 ): HavocMultiplayerDraftState {
   const firstPicker = havocMultiplayerByteDraw(rootSeed, 0);
   const offer = generateHavocMultiplayerOffer(
-    {
-      catalog,
-      rootSeed,
-      participantId: firstPicker,
-      turnOrdinal: 0,
-      offerIndex: 0,
-      claimedPlayerIds: [],
-      picks: [],
-      settings,
-    },
+    { catalog, rootSeed, participantId: firstPicker, turnOrdinal: 0, offerIndex: 0, claimedPlayerIds: [], picks: [], settings },
     environment,
   );
   return havocMultiplayerDraftStateSchema.parse({
@@ -547,17 +469,11 @@ function reject(
   state: HavocMultiplayerDraftState,
   rejectionCode: HavocMultiplayerCommandRejectionCode,
 ): HavocMultiplayerDraftCommandOutcome {
-  return {
-    state,
-    receipt: { accepted: false, rejectionCode, revision: state.revision },
-  };
+  return { state, receipt: { accepted: false, rejectionCode, revision: state.revision } };
 }
 
 function accept(nextState: HavocMultiplayerDraftState): HavocMultiplayerDraftCommandOutcome {
-  return {
-    state: nextState,
-    receipt: { accepted: true, rejectionCode: null, revision: nextState.revision },
-  };
+  return { state: nextState, receipt: { accepted: true, rejectionCode: null, revision: nextState.revision } };
 }
 
 function applyPick(
@@ -573,10 +489,7 @@ function applyPick(
   const card = offer.cards.find((candidate) => candidate.cardId === payload.cardId);
   if (card === undefined) return reject(state, 'card-unavailable');
   if (payload.kind === 'pick') {
-    if (
-      payload.claimKey.playerId !== card.source.playerId ||
-      payload.claimKey.seasonKey !== card.source.seasonKey
-    ) {
+    if (payload.claimKey.playerId !== card.source.playerId || payload.claimKey.seasonKey !== card.source.seasonKey) {
       return reject(state, 'offer-mismatch');
     }
   }
@@ -610,16 +523,7 @@ function applyPick(
   const turnOrdinal = state.turnOrdinal + 1;
   const nextParticipantId = pickerFor(state.firstPicker, turnOrdinal);
   const nextOffer = generateHavocMultiplayerOffer(
-    {
-      catalog,
-      rootSeed: state.rootSeed,
-      participantId: nextParticipantId,
-      turnOrdinal,
-      offerIndex: 0,
-      claimedPlayerIds,
-      picks,
-      settings,
-    },
+    { catalog, rootSeed: state.rootSeed, participantId: nextParticipantId, turnOrdinal, offerIndex: 0, claimedPlayerIds, picks, settings },
     environment,
   );
   return accept(
@@ -664,14 +568,7 @@ function applyReroll(
     activeParticipantId === 'p1'
       ? { p1: HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT, p2: state.rerollsUsed.p2 }
       : { p1: state.rerollsUsed.p1, p2: HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT };
-  return accept(
-    havocMultiplayerDraftStateSchema.parse({
-      ...state,
-      revision: state.revision + 1,
-      offer: nextOffer,
-      rerollsUsed,
-    }),
-  );
+  return accept(havocMultiplayerDraftStateSchema.parse({ ...state, revision: state.revision + 1, offer: nextOffer, rerollsUsed }));
 }
 
 export function applyHavocMultiplayerDraftCommand(
@@ -703,26 +600,13 @@ export interface HavocMultiplayerDraftReplayInput {
   readonly settings: HavocMultiplayerDraftSettings;
 }
 
-export function replayHavocMultiplayerDraft(
-  input: HavocMultiplayerDraftReplayInput,
-): HavocMultiplayerDraftState {
-  let state = createHavocMultiplayerDraft(
-    input.rootSeed,
-    input.catalog,
-    input.environment,
-    input.settings,
-  );
+export function replayHavocMultiplayerDraft(input: HavocMultiplayerDraftReplayInput): HavocMultiplayerDraftState {
+  let state = createHavocMultiplayerDraft(input.rootSeed, input.catalog, input.environment, input.settings);
   for (const payload of input.commands) {
     if (payload.kind !== 'pick' && payload.kind !== 'reroll' && payload.kind !== 'timeout-pick') {
       continue;
     }
-    const outcome = applyHavocMultiplayerDraftCommand(
-      state,
-      payload,
-      input.catalog,
-      input.environment,
-      input.settings,
-    );
+    const outcome = applyHavocMultiplayerDraftCommand(state, payload, input.catalog, input.environment, input.settings);
     if (!outcome.receipt.accepted) {
       throw new Error(
         `havoc multiplayer draft replay rejected ${payload.kind} at turn ${String(payload.turnOrdinal)}: ${String(outcome.receipt.rejectionCode)}`,
@@ -742,9 +626,7 @@ export function havocMultiplayerTimeoutPick(
   if (state.status !== 'drafting' || offer === null) {
     throw new Error('havoc multiplayer timeout pick requires an active draft offer');
   }
-  const rng = environment.rngFactory(
-    havocMultiplayerTimeoutSeed(state.rootSeed, state.turnOrdinal, state.revision),
-  );
+  const rng = environment.rngFactory(havocMultiplayerTimeoutSeed(state.rootSeed, state.turnOrdinal, state.revision));
   return rng.pick(offer.cards);
 }
 
@@ -761,23 +643,17 @@ export interface BuildHavocMultiplayerTeamInput {
   readonly rootSeed: Seed;
 }
 
-export function buildHavocMultiplayerTeam(
-  input: BuildHavocMultiplayerTeamInput,
-): HavocBattleTeamInput {
+export function buildHavocMultiplayerTeam(input: BuildHavocMultiplayerTeamInput): HavocBattleTeamInput {
   const bySlot = new Map<Position, HavocMultiplayerDraftPick>();
   for (const pick of input.picks) {
     if (pick.participantId !== input.participantId) continue;
     if (bySlot.has(pick.slot)) {
-      throw new Error(
-        `havoc multiplayer team ${input.participantId} has two picks for ${pick.slot}`,
-      );
+      throw new Error(`havoc multiplayer team ${input.participantId} has two picks for ${pick.slot}`);
     }
     bySlot.set(pick.slot, pick);
   }
   if (bySlot.size !== POSITIONS.length) {
-    throw new Error(
-      `havoc multiplayer team ${input.participantId} requires five picks (got ${String(bySlot.size)})`,
-    );
+    throw new Error(`havoc multiplayer team ${input.participantId} requires five picks (got ${String(bySlot.size)})`);
   }
   const starters: HavocBattleTeamInput['starters'] = [];
   const replacements: HavocBattleTeamInput['replacements'] = [];
@@ -789,12 +665,7 @@ export function buildHavocMultiplayerTeam(
     if (pick === undefined) {
       throw new Error(`havoc multiplayer team ${input.participantId} is missing ${slot}`);
     }
-    const starterInstanceId = instanceIdOf(
-      input.rootSeed,
-      'multiplayer-starter',
-      input.participantId,
-      slotIndex,
-    );
+    const starterInstanceId = instanceIdOf(input.rootSeed, 'multiplayer-starter', input.participantId, slotIndex);
     starters.push({
       instanceId: starterInstanceId,
       kind: 'starter',
@@ -805,12 +676,7 @@ export function buildHavocMultiplayerTeam(
       effective: copyHavocEffectiveProfile(pick.card.effective),
     });
     replacements.push({
-      instanceId: instanceIdOf(
-        input.rootSeed,
-        'multiplayer-replacement',
-        input.participantId,
-        slotIndex,
-      ),
+      instanceId: instanceIdOf(input.rootSeed, 'multiplayer-replacement', input.participantId, slotIndex),
       kind: 'replacement',
       slot,
       ownerInstanceId: starterInstanceId,
@@ -820,12 +686,7 @@ export function buildHavocMultiplayerTeam(
     });
     if (pick.card.mutations.some((entry) => entry.mutationId === 'clone-army')) {
       clones.push({
-        instanceId: instanceIdOf(
-          input.rootSeed,
-          'multiplayer-clone',
-          input.participantId,
-          slotIndex,
-        ),
+        instanceId: instanceIdOf(input.rootSeed, 'multiplayer-clone', input.participantId, slotIndex),
         kind: 'clone',
         slot,
         ownerInstanceId: starterInstanceId,
@@ -854,9 +715,7 @@ export interface BuildHavocMultiplayerGameInputInput {
   readonly versionSet: HavocVersionSet;
 }
 
-export function buildHavocMultiplayerGameInput(
-  input: BuildHavocMultiplayerGameInputInput,
-): HavocBattleInput {
+export function buildHavocMultiplayerGameInput(input: BuildHavocMultiplayerGameInputInput): HavocBattleInput {
   return havocBattleInputSchema.parse({
     schemaVersion: HAVOC_SCHEMA_VERSION,
     rulesVersion: HAVOC_RULES_VERSION,

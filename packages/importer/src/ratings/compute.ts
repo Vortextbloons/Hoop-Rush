@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { provenanceMapSchema, ratingProfileSchema, simulationAnchorsSchema, simulationRatingsSchema, simulationTendenciesSchema, summaryRatingsSchema } from '@hoop-rush/data-contracts';
+import {
+  provenanceMapSchema,
+  ratingProfileSchema,
+  simulationAnchorsSchema,
+  simulationRatingsSchema,
+  simulationTendenciesSchema,
+  summaryRatingsSchema,
+} from '@hoop-rush/data-contracts';
 import { DEFAULT_SEASONS, NBA_ROOT, ensureOutputDir } from '../config.ts';
 import { fileExists, parseJsonLoose, readJson, readJsonLoose, safeFloat, writeJsonRetry } from '../json.ts';
 import { chunkList, defaultWorkerCount, runWorker } from '../shared/worker-pool.ts';
@@ -14,7 +21,13 @@ import { canonicalPlayerName } from '../identity.ts';
 import { positionOverrideFor } from '../positions/overrides.ts';
 import { primaryPositionForSource } from '../positions/normalize.ts';
 import { loadRatingsModelArtifact } from './artifact.ts';
-import { loadOverallEvidence, loadOverallTracking, loadPostseasonEvidence, loadTeamRecords, observedTeamRecord } from './overall-evidence.ts';
+import {
+  loadOverallEvidence,
+  loadOverallTracking,
+  loadPostseasonEvidence,
+  loadTeamRecords,
+  observedTeamRecord,
+} from './overall-evidence.ts';
 import { loadThreePointReconstructionArtifact } from '../reconstruction/artifact.ts';
 import { seasonStatsEvidenceSchema, shotZoneSchema } from './season-evidence.ts';
 const rosterPlayerSchema = z.looseObject({
@@ -42,13 +55,7 @@ const rosterPlayerSchema = z.looseObject({
   contract: z.unknown().optional(),
   methods: z.record(z.string(), z.string()).optional(),
   reconstructedThreePoint: z.unknown().optional(),
-  importMeta: z
-    .object({
-      snapshotSeason: z.string(),
-      statsSource: z.string(),
-      lastUpdated: z.string(),
-    })
-    .optional(),
+  importMeta: z.object({ snapshotSeason: z.string(), statsSource: z.string(), lastUpdated: z.string() }).optional(),
 });
 export type RosterPlayer = z.infer<typeof rosterPlayerSchema>;
 const ratingsStatsRowSchema = z.looseObject({
@@ -120,24 +127,15 @@ export function league2pPctForSeason(season: string): number | undefined {
 }
 export function seasonContext(season: string): SeasonContext {
   const era = getEra(season);
-  return {
-    leaguePpg: era.leaguePpg,
-    league3PARate: era.league3PARate,
-    pace: era.pace,
-    league2pPct: league2pPctForSeason(season),
-  };
+  return { leaguePpg: era.leaguePpg, league3PARate: era.league3PARate, pace: era.pace, league2pPct: league2pPctForSeason(season) };
 }
 export function loadEvidenceMap(outDir: string): Map<string, Record<string, unknown>> {
   const path = join(outDir, 'evidence.json');
-  const data = fileExists(path)
-    ? z.record(z.string().min(1), seasonStatsEvidenceSchema).parse(readJson(path))
-    : {};
+  const data = fileExists(path) ? z.record(z.string().min(1), seasonStatsEvidenceSchema).parse(readJson(path)) : {};
   const rows = new Map<string, Record<string, unknown>>(Object.entries(data));
   const zonePath = join(outDir, 'shot-zones.json');
   if (fileExists(zonePath)) {
-    const zones = z
-      .record(z.string().min(1), z.object({ shotZones: shotZoneSchema }))
-      .parse(readJson(zonePath));
+    const zones = z.record(z.string().min(1), z.object({ shotZones: shotZoneSchema })).parse(readJson(zonePath));
     for (const [id, { shotZones }] of Object.entries(zones)) {
       rows.set(id, { ...rows.get(id), shotZones });
     }
@@ -157,27 +155,17 @@ export function computeForSeason(season: string, force = false, overallOnly = fa
     return;
   }
   const rosterText = readFileSync(rosterPath, 'utf8');
-  if (
-    !force &&
-    (rosterText.includes('"statsSource": "nba_api"') ||
-      rosterText.includes('"statsSource": "stints-derived"'))
-  ) {
+  if (!force && (rosterText.includes('"statsSource": "nba_api"') || rosterText.includes('"statsSource": "stints-derived"'))) {
     console.log(`  [SKIP] ${season}: ratings already computed (use --force to recompute)`);
     return;
   }
   const rosterRaw = parseJsonLoose(rosterText);
-  const rosterParsed = z
-    .array(force ? rosterPlayerSchema.omit({ ratingProfile: true }) : rosterPlayerSchema)
-    .safeParse(rosterRaw);
-  if (!rosterParsed.success)
-    throw new Error(`invalid ${season} roster: ${rosterParsed.error.message}`);
+  const rosterParsed = z.array(force ? rosterPlayerSchema.omit({ ratingProfile: true }) : rosterPlayerSchema).safeParse(rosterRaw);
+  if (!rosterParsed.success) throw new Error(`invalid ${season} roster: ${rosterParsed.error.message}`);
   const statsRaw = readJson(statsPath);
   const statsParsed = z.array(ratingsStatsRowSchema).safeParse(statsRaw);
-  const roster = overallOnly
-    ? (rosterRaw as RosterPlayer[])
-    : (rosterParsed.data as RosterPlayer[]);
-  if (!statsParsed.success)
-    throw new Error(`invalid ${season} stats: ${statsParsed.error.message}`);
+  const roster = overallOnly ? (rosterRaw as RosterPlayer[]) : (rosterParsed.data as RosterPlayer[]);
+  if (!statsParsed.success) throw new Error(`invalid ${season} stats: ${statsParsed.error.message}`);
   const statsList = statsParsed.data.map((row) => seasonStatsEvidenceSchema.parse(row));
   if (roster.length === 0) {
     console.log(`  ! ${season}: empty roster, skipping`);
@@ -220,29 +208,20 @@ export function computeForSeason(season: string, force = false, overallOnly = fa
         abilityProvenance: player.provenance,
         stats,
         teamWinPct: observedTeamRecord(stats, player.teamExternalId, teamRecords),
-        position:
-          positionOverrideFor(player.externalId ?? '')?.primary ??
-          primaryPositionForSource(player.position ?? 'SF'),
+        position: positionOverrideFor(player.externalId ?? '')?.primary ?? primaryPositionForSource(player.position ?? 'SF'),
         heightInches: safeHeight(player.heightInches),
         playerId: player.externalId ? `p-${player.externalId}` : (player.id ?? undefined),
-        careerPriorScore:
-          artifact.careerPriors?.[
-            `${player.externalId ? `p-${player.externalId}` : (player.id ?? '')}|${season}`
-          ] ?? null,
+        careerPriorScore: artifact.careerPriors?.[`${player.externalId ? `p-${player.externalId}` : (player.id ?? '')}|${season}`] ?? null,
         artifact,
         eraPace: era.pace,
         eraThreeRate: era.league3PARate,
         eraLeaguePpg: era.leaguePpg,
         postseason: postseason.players.get(player.externalId ?? ''),
-        postseasonEvidenceAvailable:
-          postseason.available && !postseason.missingPlayers.has(player.externalId ?? ''),
+        postseasonEvidenceAvailable: postseason.available && !postseason.missingPlayers.has(player.externalId ?? ''),
       });
       player.ratingProfile = ratingProfileSchema.parse(derived.profile);
       player.summaryRatings = derived.summaryRatings;
-      player.contract = deriveContract(
-        derived.summaryRatings.overallRating,
-        Math.trunc(safeFloat(stats.age ?? player.age, 25)),
-      );
+      player.contract = deriveContract(derived.summaryRatings.overallRating, Math.trunc(safeFloat(stats.age ?? player.age, 25)));
     }
     writeJsonRetry(rosterPath, roster);
     console.log(`  [OK] rebuilt overall for ${String(roster.length)} players in ${season}`);
@@ -260,16 +239,11 @@ export function computeForSeason(season: string, force = false, overallOnly = fa
   let computed = 0;
   for (const player of roster) {
     const extId = player.externalId ?? '';
-    const [canonicalFirstName, canonicalLastName] = canonicalPlayerName(
-      extId,
-      player.firstName ?? '',
-      player.lastName ?? '',
-    );
+    const [canonicalFirstName, canonicalLastName] = canonicalPlayerName(extId, player.firstName ?? '', player.lastName ?? '');
     player.firstName = canonicalFirstName;
     player.lastName = canonicalLastName;
     const override = positionOverrideFor(extId);
-    const pos =
-      override !== null ? override.primary : primaryPositionForSource(player.position ?? 'SF');
+    const pos = override !== null ? override.primary : primaryPositionForSource(player.position ?? 'SF');
     if (override !== null) {
       player.secondaryPositions = [...override.secondary];
     } else if (player.secondaryPositions === undefined || player.secondaryPositions === null) {
@@ -292,11 +266,7 @@ export function computeForSeason(season: string, force = false, overallOnly = fa
     }
     if (safeFloat(player.weightLbs) === 0) {
       const weightStr = player.weight;
-      if (
-        typeof weightStr === 'string' &&
-        weightStr.trim() !== '' &&
-        /^\d+$/.test(weightStr.trim())
-      ) {
+      if (typeof weightStr === 'string' && weightStr.trim() !== '' && /^\d+$/.test(weightStr.trim())) {
         player.weightLbs = Number(weightStr.trim());
       } else if (typeof weightStr === 'number' && weightStr > 0) {
         player.weightLbs = Math.trunc(weightStr);
@@ -307,19 +277,12 @@ export function computeForSeason(season: string, force = false, overallOnly = fa
     }
     const baseStats: RatingsStatsRow = statsById.get(extId) ?? {};
     const evidence = extId !== '' ? (evidenceById.get(extId) ?? {}) : {};
-    const stats: RatingsStatsRow = {
-      ...baseStats,
-      ...evidence,
-      ...overallTracking.get(extId),
-      ...overallEvidence.get(extId),
-    };
+    const stats: RatingsStatsRow = { ...baseStats, ...evidence, ...overallTracking.get(extId), ...overallEvidence.get(extId) };
     const teamWinPct = observedTeamRecord(stats, player.teamExternalId, teamRecords);
     const derived = derivePlayerRecord({
       season,
       playerId: extId !== '' ? `p-${extId}` : (player.id ?? undefined),
-      careerPriorScore:
-        artifact.careerPriors?.[`${extId !== '' ? `p-${extId}` : (player.id ?? '')}|${season}`] ??
-        null,
+      careerPriorScore: artifact.careerPriors?.[`${extId !== '' ? `p-${extId}` : (player.id ?? '')}|${season}`] ?? null,
       position: pos,
       heightInches: safeHeight(player.heightInches),
       weightLbs: safeFloat(player.weightLbs),
@@ -357,37 +320,19 @@ export function computeForSeason(season: string, force = false, overallOnly = fa
 export function defaultRatingsWorkers(): number {
   return defaultWorkerCount(8);
 }
-function runRatingsChunk(
-  seasons: readonly string[],
-  force: boolean,
-  overallOnly: boolean,
-): Promise<void> {
-  return runWorker<undefined>(new URL('./ratings-worker.ts', import.meta.url), {
-    seasons: [...seasons],
-    force,
-    overallOnly,
-  });
+function runRatingsChunk(seasons: readonly string[], force: boolean, overallOnly: boolean): Promise<void> {
+  return runWorker<undefined>(new URL('./ratings-worker.ts', import.meta.url), { seasons: [...seasons], force, overallOnly });
 }
-export async function run(
-  seasons?: string[],
-  force = false,
-  workers?: number,
-  overallOnly = false,
-): Promise<void> {
+export async function run(seasons?: string[], force = false, workers?: number, overallOnly = false): Promise<void> {
   const target = seasons ?? DEFAULT_SEASONS;
   console.log('[ratings] deriving ratings from real stats');
-  const workerCount =
-    workers === undefined ? defaultRatingsWorkers() : Math.max(1, Math.trunc(workers));
+  const workerCount = workers === undefined ? defaultRatingsWorkers() : Math.max(1, Math.trunc(workers));
   if (workerCount <= 1 || target.length <= 1) {
     for (const season of target) {
       computeForSeason(season, force || overallOnly, overallOnly);
     }
     return;
   }
-  await Promise.all(
-    chunkList(target, workerCount).map((chunk) =>
-      runRatingsChunk(chunk, force || overallOnly, overallOnly),
-    ),
-  );
+  await Promise.all(chunkList(target, workerCount).map((chunk) => runRatingsChunk(chunk, force || overallOnly, overallOnly)));
 }
 export { fieldPublished };

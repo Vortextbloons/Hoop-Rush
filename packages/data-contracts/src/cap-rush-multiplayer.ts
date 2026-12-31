@@ -3,8 +3,21 @@ import { commandIdSchema, idSchema, playerIdSchema, seedSchema } from './ids.ts'
 import { capRushLeagueGameSchema } from './cap-rush-league.ts';
 import { capRushPlayoffGameSummarySchema } from './cap-rush-postseason.ts';
 import { capRushFranchiseAssignmentSchema } from './cap-rush-lock.ts';
-import { CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, capRushMultiplayerBlockChoiceSchema, capRushMultiplayerPhaseSchema, capRushMultiplayerSeatIdSchema, capRushMultiplayerSettingsSchema, type CapRushMultiplayerSeatId } from './cap-rush-multiplayer-versions.ts';
-import { capRushMultiplayerLockedInputsSchema, capRushMultiplayerOutcomeSchema, capRushMultiplayerPlayoffStateSchema, capRushMultiplayerReportSchema, capRushMultiplayerSeasonStateSchema } from './cap-rush-multiplayer-league.ts';
+import {
+  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
+  capRushMultiplayerBlockChoiceSchema,
+  capRushMultiplayerPhaseSchema,
+  capRushMultiplayerSeatIdSchema,
+  capRushMultiplayerSettingsSchema,
+  type CapRushMultiplayerSeatId,
+} from './cap-rush-multiplayer-versions.ts';
+import {
+  capRushMultiplayerLockedInputsSchema,
+  capRushMultiplayerOutcomeSchema,
+  capRushMultiplayerPlayoffStateSchema,
+  capRushMultiplayerReportSchema,
+  capRushMultiplayerSeasonStateSchema,
+} from './cap-rush-multiplayer-league.ts';
 import { capRushMultiplayerRecruitmentSchema } from './cap-rush-multiplayer-market.ts';
 import { capRushSpinPurchaseSchema } from './cap-rush-versions.ts';
 import { roomCommandReceiptShape } from './schema-primitives.ts';
@@ -12,49 +25,26 @@ import { roomCommandReceiptShape } from './schema-primitives.ts';
 export const capRushMultiplayerCommandPayloadSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ready'), ready: z.boolean() }),
   z.object({ kind: z.literal('start') }),
-  z.object({
-    kind: z.literal('end-auction-early'),
-    round: z.number().int().min(0).max(4),
-    agree: z.boolean(),
-  }),
-  z.object({
-    kind: z.literal('cancel-bid'),
-    round: z.number().int().min(0).max(4),
-    playerId: playerIdSchema,
-  }),
+  z.object({ kind: z.literal('end-auction-early'), round: z.number().int().min(0).max(4), agree: z.boolean() }),
+  z.object({ kind: z.literal('cancel-bid'), round: z.number().int().min(0).max(4), playerId: playerIdSchema }),
   z.object({
     kind: z.literal('bid'),
     round: z.number().int().min(0).max(4),
     playerId: playerIdSchema,
     totalDollars: z.number().int().positive(),
   }),
-  z.object({
-    kind: z.literal('close-due-auctions'),
-    round: z.number().int().min(0).max(4),
-  }),
-  z.object({
-    kind: z.literal('purchase-mutation'),
-    purchase: capRushSpinPurchaseSchema,
-    targetPlayerId: playerIdSchema,
-  }),
+  z.object({ kind: z.literal('close-due-auctions'), round: z.number().int().min(0).max(4) }),
+  z.object({ kind: z.literal('purchase-mutation'), purchase: capRushSpinPurchaseSchema, targetPlayerId: playerIdSchema }),
   z.object({ kind: z.literal('skip-mutation') }),
   z.object({ kind: z.literal('confirm-lock'), stateDigest: z.string().min(1).max(64) }),
-  z.object({
-    kind: z.literal('choose-block-plan'),
-    block: z.number().int().min(0).max(3),
-    choice: capRushMultiplayerBlockChoiceSchema,
-  }),
+  z.object({ kind: z.literal('choose-block-plan'), block: z.number().int().min(0).max(3), choice: capRushMultiplayerBlockChoiceSchema }),
   z.object({
     kind: z.literal('accept-slot'),
     throughSlot: z.number().int().min(1).max(82).optional(),
     slot: z.number().int().min(1).max(82),
     games: z.array(capRushLeagueGameSchema).min(1).max(75),
   }),
-  z.object({
-    kind: z.literal('simulate-range'),
-    slot: z.number().int().min(1).max(82),
-    throughSlot: z.number().int().min(1).max(82),
-  }),
+  z.object({ kind: z.literal('simulate-range'), slot: z.number().int().min(1).max(82), throughSlot: z.number().int().min(1).max(82) }),
   z.object({ kind: z.literal('simulate-playoff-step'), round: z.number().int().min(1).max(4) }),
   z.object({ kind: z.literal('ack-slot'), slot: z.number().int().min(1).max(82) }),
   z.object({
@@ -64,11 +54,7 @@ export const capRushMultiplayerCommandPayloadSchema = z.discriminatedUnion('kind
     total: z.number().int().nonnegative(),
     resolved: z.boolean(),
   }),
-  z.object({
-    kind: z.literal('choose-playoff-plan'),
-    round: z.number().int().min(1).max(4),
-    choice: capRushMultiplayerBlockChoiceSchema,
-  }),
+  z.object({ kind: z.literal('choose-playoff-plan'), round: z.number().int().min(1).max(4), choice: capRushMultiplayerBlockChoiceSchema }),
   z.object({
     kind: z.literal('accept-playoff-step'),
     round: z.number().int().min(1).max(4),
@@ -83,15 +69,10 @@ export const capRushMultiplayerCommandPayloadSchema = z.discriminatedUnion('kind
   }),
   z.object({ kind: z.literal('complete-league') }),
   z.object({ kind: z.literal('leave') }),
-  z.object({
-    kind: z.literal('remove-guest'),
-    targetParticipantId: capRushMultiplayerSeatIdSchema,
-  }),
+  z.object({ kind: z.literal('remove-guest'), targetParticipantId: capRushMultiplayerSeatIdSchema }),
   z.object({ kind: z.literal('rematch') }),
 ]);
-export type CapRushMultiplayerCommandPayload = z.infer<
-  typeof capRushMultiplayerCommandPayloadSchema
->;
+export type CapRushMultiplayerCommandPayload = z.infer<typeof capRushMultiplayerCommandPayloadSchema>;
 
 export const capRushMultiplayerCommandSchema = z.object({
   schemaVersion: z.literal(CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION),
@@ -131,16 +112,10 @@ export const capRushMultiplayerCommandRejectionCodeSchema = z.enum([
   'playoff-mismatch',
   'not-due',
 ]);
-export type CapRushMultiplayerCommandRejectionCode = z.infer<
-  typeof capRushMultiplayerCommandRejectionCodeSchema
->;
+export type CapRushMultiplayerCommandRejectionCode = z.infer<typeof capRushMultiplayerCommandRejectionCodeSchema>;
 
-export const capRushMultiplayerCommandReceiptSchema = z.object({
-  ...roomCommandReceiptShape,
-});
-export type CapRushMultiplayerCommandReceipt = z.infer<
-  typeof capRushMultiplayerCommandReceiptSchema
->;
+export const capRushMultiplayerCommandReceiptSchema = z.object({ ...roomCommandReceiptShape });
+export type CapRushMultiplayerCommandReceipt = z.infer<typeof capRushMultiplayerCommandReceiptSchema>;
 
 export const capRushMultiplayerMemberSnapshotSchema = z.object({
   participantId: capRushMultiplayerSeatIdSchema,
@@ -149,30 +124,17 @@ export const capRushMultiplayerMemberSnapshotSchema = z.object({
   ready: z.boolean(),
   lastSeenAt: z.iso.datetime().nullable(),
 });
-export type CapRushMultiplayerMemberSnapshot = z.infer<
-  typeof capRushMultiplayerMemberSnapshotSchema
->;
+export type CapRushMultiplayerMemberSnapshot = z.infer<typeof capRushMultiplayerMemberSnapshotSchema>;
 
-export const capRushMultiplayerDeadlineSchema = z.object({
-  cursor: z.string().min(1).max(128),
-  atIso: z.iso.datetime(),
-});
+export const capRushMultiplayerDeadlineSchema = z.object({ cursor: z.string().min(1).max(128), atIso: z.iso.datetime() });
 
 export const capRushMultiplayerStateSchema = z.object({
   schemaVersion: z.literal(CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION),
   phase: capRushMultiplayerPhaseSchema,
   rootSeed: seedSchema.nullable(),
-  franchises: z
-    .object({
-      p1: capRushFranchiseAssignmentSchema,
-      p2: capRushFranchiseAssignmentSchema,
-    })
-    .nullable(),
+  franchises: z.object({ p1: capRushFranchiseAssignmentSchema, p2: capRushFranchiseAssignmentSchema }).nullable(),
   ready: z.object({ p1: z.boolean(), p2: z.boolean() }),
-  lockConfirmations: z.object({
-    p1: z.string().max(64).nullable(),
-    p2: z.string().max(64).nullable(),
-  }),
+  lockConfirmations: z.object({ p1: z.string().max(64).nullable(), p2: z.string().max(64).nullable() }),
   recruitment: capRushMultiplayerRecruitmentSchema.nullable(),
   locked: capRushMultiplayerLockedInputsSchema.nullable(),
   season: capRushMultiplayerSeasonStateSchema.nullable(),
@@ -210,9 +172,7 @@ export const capRushMultiplayerRoomMembershipSchema = z.object({
   participantId: capRushMultiplayerSeatIdSchema,
   code: z.string().regex(/^\d{4}$/),
 });
-export type CapRushMultiplayerRoomMembership = z.infer<
-  typeof capRushMultiplayerRoomMembershipSchema
->;
+export type CapRushMultiplayerRoomMembership = z.infer<typeof capRushMultiplayerRoomMembershipSchema>;
 
 export const capRushMultiplayerVerificationReceiptSchema = z.object({
   receiptId: z.string().min(1).max(128),
@@ -222,9 +182,7 @@ export const capRushMultiplayerVerificationReceiptSchema = z.object({
   commandIds: z.array(commandIdSchema).min(1).max(4096),
   gameSeeds: z.array(z.object({ gameId: z.string().min(1).max(80), seed: seedSchema })),
 });
-export type CapRushMultiplayerVerificationReceipt = z.infer<
-  typeof capRushMultiplayerVerificationReceiptSchema
->;
+export type CapRushMultiplayerVerificationReceipt = z.infer<typeof capRushMultiplayerVerificationReceiptSchema>;
 
 export const capRushMultiplayerCreateInputSchema = z.object({
   variant: capRushMultiplayerSettingsSchema.shape.variant,

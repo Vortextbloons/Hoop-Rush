@@ -21,12 +21,7 @@ import {
 import type { HoopRushDatabase } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
 import { makeStoredParser } from './save-envelope.ts';
-import {
-  deleteWhereEquals,
-  getParsedRecord,
-  listCompletedHistory,
-  rowsWhereEqualsSorted,
-} from './support.ts';
+import { deleteWhereEquals, getParsedRecord, listCompletedHistory, rowsWhereEqualsSorted } from './support.ts';
 
 const parseStored = makeStoredParser('fixed five save');
 const parseActive = (row: unknown) => parseStored(storedFixedFiveActiveSchema, row);
@@ -59,37 +54,23 @@ export class DexieFixedFiveRepository {
       command,
       updatedAtIso: new Date().toISOString(),
     });
-    await this.db.transaction(
-      'rw',
-      this.db.fixedFiveActive,
-      this.db.fixedFiveCommands,
-      async () => {
-        await this.db.fixedFiveCommands.put(row);
-        const active = await this.db.fixedFiveActive.get(command.roomId);
-        if (active) {
-          await this.db.fixedFiveActive.put({
-            ...active,
-            commandCursor: Math.max(active.commandCursor, command.ordinal + 1),
-            updatedAtIso: new Date().toISOString(),
-          });
-        }
-      },
-    );
+    await this.db.transaction('rw', this.db.fixedFiveActive, this.db.fixedFiveCommands, async () => {
+      await this.db.fixedFiveCommands.put(row);
+      const active = await this.db.fixedFiveActive.get(command.roomId);
+      if (active) {
+        await this.db.fixedFiveActive.put({
+          ...active,
+          commandCursor: Math.max(active.commandCursor, command.ordinal + 1),
+          updatedAtIso: new Date().toISOString(),
+        });
+      }
+    });
   }
   async listCommands(roomId: string): Promise<FixedFiveCommand[]> {
-    const rows = await rowsWhereEqualsSorted(
-      this.db.fixedFiveCommands,
-      'roomId',
-      roomId,
-      'ordinal',
-    );
+    const rows = await rowsWhereEqualsSorted(this.db.fixedFiveCommands, 'roomId', roomId, 'ordinal');
     return rows.map((row) => parseCommandRow(row).command);
   }
-  async savePendingResult(
-    roomId: string,
-    run: FixedFiveCompetitionRun,
-    proposer: 'p1' | 'p2',
-  ): Promise<void> {
+  async savePendingResult(roomId: string, run: FixedFiveCompetitionRun, proposer: 'p1' | 'p2'): Promise<void> {
     const record: StoredFixedFivePendingResult = storedFixedFivePendingResultSchema.parse({
       roomId,
       saveSchemaVersion: FIXED_FIVE_ROOM_SCHEMA_VERSION,
@@ -112,18 +93,11 @@ export class DexieFixedFiveRepository {
     eventId: string,
     candidates: readonly AchievementUnlock[],
   ): Promise<void> {
-    await this.db.transaction(
-      'rw',
-      this.db.profileBindings,
-      this.db.profileGames,
-      this.db.profiles,
-      this.db.archivedProfiles,
-      async () => {
-        const profiles = new DexieProfileRepository(this.db);
-        await profiles.recordCompletedMatch(bindingId, games, won);
-        await profiles.awardAchievements(bindingId, eventId, candidates);
-      },
-    );
+    await this.db.transaction('rw', this.db.profileBindings, this.db.profileGames, this.db.profiles, this.db.archivedProfiles, async () => {
+      const profiles = new DexieProfileRepository(this.db);
+      await profiles.recordCompletedMatch(bindingId, games, won);
+      await profiles.awardAchievements(bindingId, eventId, candidates);
+    });
   }
   async promoteToCompleted(roomId: string, run: FixedFiveCompetitionRun): Promise<void> {
     const completedAtIso = new Date().toISOString();
@@ -137,10 +111,7 @@ export class DexieFixedFiveRepository {
       ...run,
       recordId: roomId,
       roomId,
-      winner:
-        run.result.competition === 'shared-82'
-          ? (run.result.ranking[0] ?? 'p1')
-          : run.result.winner,
+      winner: run.result.competition === 'shared-82' ? (run.result.ranking[0] ?? 'p1') : run.result.winner,
       completedAtIso,
     });
     await this.db.transaction(

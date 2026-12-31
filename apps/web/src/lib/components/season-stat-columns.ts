@@ -37,9 +37,7 @@ const LABELS: Record<SeasonStatKey, string> = {
   threeMade: '3PM',
 };
 
-export type SeasonStatFormatters<Row> = {
-  readonly [Key in SeasonStatKey]?: (row: Row) => string | number;
-};
+export type SeasonStatFormatters<Row> = { readonly [Key in SeasonStatKey]?: (row: Row) => string | number };
 
 export interface SeasonStatColumnOptions {
   includeGames?: boolean;
@@ -63,9 +61,7 @@ export function seasonStatColumns<Row>(
     'ftPct',
     'tsPct',
     'usagePct',
-    ...(options.includeDetailed === true
-      ? (['fgAttempts', 'threeAttempts', 'ftAttempts', 'threeMade'] as const)
-      : []),
+    ...(options.includeDetailed === true ? (['fgAttempts', 'threeAttempts', 'ftAttempts', 'threeMade'] as const) : []),
   ];
 
   return order

@@ -30,8 +30,7 @@ export class GameExecution<TOutput extends { gameNumber: number }> {
     try {
       const output = await input.simulate();
       if (!input.current()) return 'abandoned';
-      if (output.gameNumber !== input.gameNumber)
-        throw new Error('simulation returned the wrong game number');
+      if (output.gameNumber !== input.gameNumber) throw new Error('simulation returned the wrong game number');
       await input.persist(output);
       if (!input.current()) return 'abandoned';
       this.outputs = { ...this.outputs, [output.gameNumber]: output };

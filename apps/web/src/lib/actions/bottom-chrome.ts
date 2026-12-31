@@ -15,10 +15,7 @@ function measure(): void {
     if (rect.height <= 0) continue;
     tallest = Math.max(tallest, window.innerHeight - rect.top);
   }
-  document.documentElement.style.setProperty(
-    '--bottom-chrome-height',
-    `${String(Math.max(0, Math.round(tallest)))}px`,
-  );
+  document.documentElement.style.setProperty('--bottom-chrome-height', `${String(Math.max(0, Math.round(tallest)))}px`);
 }
 
 function listen(): void {

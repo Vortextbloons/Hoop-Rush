@@ -62,9 +62,7 @@
         speed={playback.speed}
         onspeedchange={(speed) => playback.setSpeed(speed)}
       />
-      <span class="text-xs text-muted-foreground">
-        Your replay only. Pausing or skipping changes nothing else.
-      </span>
+      <span class="text-xs text-muted-foreground"> Your replay only. Pausing or skipping changes nothing else. </span>
     </div>
   {/if}
   {@render children(replayAction)}

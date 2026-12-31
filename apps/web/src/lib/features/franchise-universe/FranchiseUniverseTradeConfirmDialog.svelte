@@ -1,12 +1,6 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
-  import type {
-    FranchiseId,
-    UniverseState,
-    UniverseTeamTradeEvaluationView,
-    PlayerId,
-    TradeProposal,
-  } from '@hoop-rush/data-contracts';
+  import type { FranchiseId, UniverseState, UniverseTeamTradeEvaluationView, PlayerId, TradeProposal } from '@hoop-rush/data-contracts';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -97,17 +91,14 @@
   );
   const closeness = $derived(tradePartnerClosenessOf(partnerEvaluation));
   const partnerLabel = $derived(
-    partnerEvaluation === null
-      ? null
-      : (teamById.get(partnerEvaluation.teamId)?.abbreviation ?? abbrOf(partnerEvaluation.teamId)),
+    partnerEvaluation === null ? null : (teamById.get(partnerEvaluation.teamId)?.abbreviation ?? abbrOf(partnerEvaluation.teamId)),
   );
   const sentTeam = $derived(teamById.get(run.userTeamId) ?? null);
   const receivedTeam = $derived.by(() => {
     if (proposal === null || proposal.sides.length < 2) return null;
     const userIndex = proposal.sides.findIndex((side) => side.teamId === run.userTeamId);
     if (userIndex < 0) return null;
-    const predecessor =
-      proposal.sides[(userIndex - 1 + proposal.sides.length) % proposal.sides.length];
+    const predecessor = proposal.sides[(userIndex - 1 + proposal.sides.length) % proposal.sides.length];
     return predecessor === undefined ? null : (teamById.get(predecessor.teamId) ?? null);
   });
 
@@ -131,8 +122,7 @@
     <div class="trade-confirm-head">
       <div class="min-w-0">
         <p class="hs-kicker">Front office · {abbrOf(run.userTeamId)}</p>
-        <Dialog.Title class="trade-confirm-title m-0 font-extrabold uppercase">{title}</Dialog.Title
-        >
+        <Dialog.Title class="trade-confirm-title m-0 font-extrabold uppercase">{title}</Dialog.Title>
         <Dialog.Description class="trade-confirm-description">
           {description}
         </Dialog.Description>
@@ -188,23 +178,11 @@
   {#snippet footer()}
     <div class="trade-confirm-actions">
       {#if !canExecute && onAskCounters !== undefined}
-        <Button
-          size="sm"
-          tone="secondary"
-          class="flex-1 sm:flex-initial"
-          disabled={busy}
-          onclick={() => onAskCounters?.()}
-        >
+        <Button size="sm" tone="secondary" class="flex-1 sm:flex-initial" disabled={busy} onclick={() => onAskCounters?.()}>
           <Sparkles size={14} aria-hidden="true" /> Ask counters
         </Button>
       {/if}
-      <Button
-        size="sm"
-        tone="secondary"
-        class="flex-1 sm:flex-initial"
-        disabled={busy}
-        onclick={cancel}
-      >
+      <Button size="sm" tone="secondary" class="flex-1 sm:flex-initial" disabled={busy} onclick={cancel}>
         {cancelLabel}
       </Button>
       <Button

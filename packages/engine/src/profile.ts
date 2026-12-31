@@ -17,8 +17,7 @@ export function applyProfileGame(profile: PlayerProfile, facts: ProfileGameFacts
   if (facts.multiplayer && facts.won) earned.push('first-multiplayer-win');
   if (facts.players.some((player) => player.steals >= 3)) earned.push('hands-off');
   if (facts.players.some((player) => player.blocks >= 3)) earned.push('no-easy-buckets');
-  if (facts.won && facts.players.some((player) => player.assists >= 8 && player.points < 5))
-    earned.push('silent-carry');
+  if (facts.won && facts.players.some((player) => player.assists >= 8 && player.points < 5)) earned.push('silent-carry');
   const unlocked = earned.filter((id) => !profile.achievements.includes(id));
   return {
     profile: {
@@ -33,29 +32,13 @@ export function applyProfileGame(profile: PlayerProfile, facts: ProfileGameFacts
   };
 }
 
-export function applyProfileMatch(
-  profile: PlayerProfile,
-  facts: { won: boolean },
-): ProfileMutation {
+export function applyProfileMatch(profile: PlayerProfile, facts: { won: boolean }): ProfileMutation {
   const multiplayerStreak = facts.won ? profile.multiplayerStreak + 1 : 0;
-  const unlocked: AchievementId[] =
-    multiplayerStreak >= 5 && !profile.achievements.includes('built-different')
-      ? ['built-different']
-      : [];
-  return {
-    profile: {
-      ...profile,
-      multiplayerStreak,
-      achievements: [...profile.achievements, ...unlocked],
-    },
-    unlocked,
-  };
+  const unlocked: AchievementId[] = multiplayerStreak >= 5 && !profile.achievements.includes('built-different') ? ['built-different'] : [];
+  return { profile: { ...profile, multiplayerStreak, achievements: [...profile.achievements, ...unlocked] }, unlocked };
 }
 
-export function applyAchievementUnlocks(
-  profile: PlayerProfile,
-  candidates: readonly AchievementUnlock[],
-): ProfileMutation {
+export function applyAchievementUnlocks(profile: PlayerProfile, candidates: readonly AchievementUnlock[]): ProfileMutation {
   const earned = new Set(profile.achievements);
   const moments = candidates.filter(({ id }) => {
     if (earned.has(id)) return false;
@@ -63,11 +46,7 @@ export function applyAchievementUnlocks(
     return true;
   });
   return {
-    profile: {
-      ...profile,
-      achievements: [...earned],
-      achievementMoments: [...(profile.achievementMoments ?? []), ...moments],
-    },
+    profile: { ...profile, achievements: [...earned], achievementMoments: [...(profile.achievementMoments ?? []), ...moments] },
     unlocked: moments.map(({ id }) => id),
   };
 }

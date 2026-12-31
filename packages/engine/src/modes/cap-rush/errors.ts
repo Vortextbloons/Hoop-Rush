@@ -5,11 +5,7 @@ export class CapRushCatalogCoverageError extends Error {
   readonly slot: Position | null;
 
   constructor(slot: Position | null, message: string) {
-    super(
-      slot === null
-        ? `cap rush catalog coverage failed: ${message}`
-        : `cap rush catalog coverage failed for ${slot}: ${message}`,
-    );
+    super(slot === null ? `cap rush catalog coverage failed: ${message}` : `cap rush catalog coverage failed for ${slot}: ${message}`);
     this.name = 'CapRushCatalogCoverageError';
     this.slot = slot;
   }

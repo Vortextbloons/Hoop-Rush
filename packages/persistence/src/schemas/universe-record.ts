@@ -1,5 +1,16 @@
 import { z } from 'zod';
-import { UNIVERSE_STATE_SCHEMA_VERSION, franchiseIdSchema, hotSeatFrozenOutcomeSchema, hotSeatGradeSchema, universePhaseSchema, hotSeatScenarioIdSchema, universeStateSchema, universeStatusSchema, universeRunVariantSchema, seasonKeySchema } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_STATE_SCHEMA_VERSION,
+  franchiseIdSchema,
+  hotSeatFrozenOutcomeSchema,
+  hotSeatGradeSchema,
+  universePhaseSchema,
+  hotSeatScenarioIdSchema,
+  universeStateSchema,
+  universeStatusSchema,
+  universeRunVariantSchema,
+  seasonKeySchema,
+} from '@hoop-rush/data-contracts';
 
 const idString = z.string().min(1).max(64);
 const isoDateTime = z.string().min(1).max(64);
@@ -22,11 +33,7 @@ export const universeRunRecordSchema = z
   })
   .superRefine((record, context) => {
     if (record.state.runId !== record.runId) {
-      context.addIssue({
-        code: 'custom',
-        path: ['state', 'runId'],
-        message: 'stored hot seat state runId must match the record runId',
-      });
+      context.addIssue({ code: 'custom', path: ['state', 'runId'], message: 'stored hot seat state runId must match the record runId' });
     }
     if (record.state.updatedAtIso !== record.updatedAtIso) {
       context.addIssue({
@@ -70,35 +77,18 @@ export type StoredUniverseSlotSummary = z.infer<typeof universeSlotSummaryRecord
  * as corrupt instead of being mistaken for a pointer to a missing run.
  */
 export const universeActiveRecordSchema = z
-  .object({
-    saveSchemaVersion: z.literal(UNIVERSE_STATE_SCHEMA_VERSION),
-    recordId: z.literal(UNIVERSE_ACTIVE_RECORD_ID),
-    runId: idString,
-  })
+  .object({ saveSchemaVersion: z.literal(UNIVERSE_STATE_SCHEMA_VERSION), recordId: z.literal(UNIVERSE_ACTIVE_RECORD_ID), runId: idString })
   .strict();
 export type StoredUniverseActive = z.infer<typeof universeActiveRecordSchema>;
 
 export const universeBestRecordSchema = z
-  .object({
-    grade: hotSeatGradeSchema,
-    score: z.number().min(0).max(100),
-    runId: idString,
-    frozenOutcome: hotSeatFrozenOutcomeSchema,
-  })
+  .object({ grade: hotSeatGradeSchema, score: z.number().min(0).max(100), runId: idString, frozenOutcome: hotSeatFrozenOutcomeSchema })
   .superRefine((best, context) => {
     if (best.frozenOutcome.reportCard.grade !== best.grade) {
-      context.addIssue({
-        code: 'custom',
-        path: ['grade'],
-        message: 'stored hot seat best grade must match the frozen report card grade',
-      });
+      context.addIssue({ code: 'custom', path: ['grade'], message: 'stored hot seat best grade must match the frozen report card grade' });
     }
     if (best.frozenOutcome.reportCard.score !== best.score) {
-      context.addIssue({
-        code: 'custom',
-        path: ['score'],
-        message: 'stored hot seat best score must match the frozen report card score',
-      });
+      context.addIssue({ code: 'custom', path: ['score'], message: 'stored hot seat best score must match the frozen report card score' });
     }
   });
 export type UniverseBestRecord = z.infer<typeof universeBestRecordSchema>;

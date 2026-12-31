@@ -17,10 +17,7 @@ function helpDef(): CommandSpec {
   return def;
 }
 
-async function main(argv: string[]): Promise<{
-  report: CliReport;
-  format: 'text' | 'json';
-}> {
+async function main(argv: string[]): Promise<{ report: CliReport; format: 'text' | 'json' }> {
   if (argv.length === 0 || argv.includes('--help') || argv.includes('-h')) {
     const def = helpDef();
     const parsed: ParsedArgs = { command: [], positional: [], options: new Map() };
@@ -47,17 +44,11 @@ async function main(argv: string[]): Promise<{
   }
   const format = getOptionString(parsed, 'format') ?? 'text';
   if (format !== 'text' && format !== 'json') {
-    return {
-      report: usageError(`--format must be text or json (got "${format}")`),
-      format: 'text',
-    };
+    return { report: usageError(`--format must be text or json (got "${format}")`), format: 'text' };
   }
   const positionalLimit = spec.maxPositionals ?? 0;
   if (parsed.positional.length > positionalLimit) {
-    return {
-      report: usageError(`unexpected positional arguments: ${parsed.positional.join(' ')}`),
-      format: 'text',
-    };
+    return { report: usageError(`unexpected positional arguments: ${parsed.positional.join(' ')}`), format: 'text' };
   }
   try {
     const report = await spec.run(makeCommandArgs(parsed));
@@ -67,17 +58,7 @@ async function main(argv: string[]): Promise<{
       return { report: usageError(error.message), format };
     }
     const message = error instanceof Error ? error.message : String(error);
-    return {
-      report: makeReport(
-        spec.name,
-        {},
-        {
-          failures: [message],
-          exitCode: EXIT_USAGE_OR_DATA_ERROR,
-        },
-      ),
-      format,
-    };
+    return { report: makeReport(spec.name, {}, { failures: [message], exitCode: EXIT_USAGE_OR_DATA_ERROR }), format };
   }
 }
 

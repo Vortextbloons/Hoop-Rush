@@ -2,34 +2,23 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
-import { buildEqualFixture, buildLegalSimulationTeam, buildRolesTeam, buildStrongMediumFixture, buildStrongWeakFixture } from '@hoop-rush/test-fixtures';
+import {
+  buildEqualFixture,
+  buildLegalSimulationTeam,
+  buildRolesTeam,
+  buildStrongMediumFixture,
+  buildStrongWeakFixture,
+} from '@hoop-rush/test-fixtures';
 import type { SimFixture } from './fixture-schema.ts';
 const FIXTURES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures');
-function mutateAll(
-  team: SimulationTeam,
-  mutate: (player: SimulationPlayer) => SimulationPlayer,
-): SimulationTeam {
+function mutateAll(team: SimulationTeam, mutate: (player: SimulationPlayer) => SimulationPlayer): SimulationTeam {
   return { ...team, players: team.players.map(mutate) };
 }
-function ratingDelta(
-  team: SimulationTeam,
-  key: keyof SimulationPlayer['ratings'],
-  delta: number,
-): SimulationTeam {
-  return mutateAll(team, (p) => ({
-    ...p,
-    ratings: { ...p.ratings, [key]: Math.min(98, Math.max(20, p.ratings[key] + delta)) },
-  }));
+function ratingDelta(team: SimulationTeam, key: keyof SimulationPlayer['ratings'], delta: number): SimulationTeam {
+  return mutateAll(team, (p) => ({ ...p, ratings: { ...p.ratings, [key]: Math.min(98, Math.max(20, p.ratings[key] + delta)) } }));
 }
-function tendencyDelta(
-  team: SimulationTeam,
-  key: keyof SimulationPlayer['tendencies'],
-  delta: number,
-): SimulationTeam {
-  return mutateAll(team, (p) => ({
-    ...p,
-    tendencies: { ...p.tendencies, [key]: Math.min(100, Math.max(0, p.tendencies[key] + delta)) },
-  }));
+function tendencyDelta(team: SimulationTeam, key: keyof SimulationPlayer['tendencies'], delta: number): SimulationTeam {
+  return mutateAll(team, (p) => ({ ...p, tendencies: { ...p.tendencies, [key]: Math.min(100, Math.max(0, p.tendencies[key] + delta)) } }));
 }
 function write(name: string, fixture: SimFixture): void {
   const path = resolve(FIXTURES_DIR, name);
@@ -62,22 +51,14 @@ const SENSITIVITY_DESCRIPTIONS: Record<string, string> = {
 export function buildSensitivityFixture(fixtureId: string): SimFixture {
   const description = SENSITIVITY_DESCRIPTIONS[fixtureId];
   if (!description) throw new Error(`unknown sensitivity fixture: ${fixtureId}`);
-  const fixture: SimFixture = {
-    schemaVersion: 2,
-    fixtureId,
-    description,
-    home: base,
-    away: base,
-  };
+  const fixture: SimFixture = { schemaVersion: 2, fixtureId, description, home: base, away: base };
   switch (fixtureId) {
     case 'sens-shooting':
       fixture.variantHome = ratingDelta(ratingDelta(base, 'threePoint', 15), 'insideScoring', 15);
       break;
     case 'sens-creation':
       fixture.variantHome = mutateAll(base, (p) =>
-        p.playerId === 'p-fixture-1'
-          ? { ...p, tendencies: { ...p.tendencies, usageRate: p.tendencies.usageRate + 35 } }
-          : p,
+        p.playerId === 'p-fixture-1' ? { ...p, tendencies: { ...p.tendencies, usageRate: p.tendencies.usageRate + 35 } } : p,
       );
       break;
     case 'sens-passing':
@@ -87,11 +68,7 @@ export function buildSensitivityFixture(fixtureId: string): SimFixture {
       fixture.variantHome = ratingDelta(base, 'ballHandling', 15);
       break;
     case 'sens-defense':
-      fixture.variantHome = ratingDelta(
-        ratingDelta(base, 'perimeterDefense', 15),
-        'interiorDefense',
-        15,
-      );
+      fixture.variantHome = ratingDelta(ratingDelta(base, 'perimeterDefense', 15), 'interiorDefense', 15);
       break;
     case 'sens-rebounding':
       fixture.variantHome = ratingDelta(base, 'offensiveRebound', 15);
@@ -139,8 +116,7 @@ function main(): void {
   write('roles.json', {
     schemaVersion: 2,
     fixtureId: 'roles',
-    description:
-      'Role-differentiated lineup (creator, spacer, secondary, post, rim runner) against itself; player-role calibration gates.',
+    description: 'Role-differentiated lineup (creator, spacer, secondary, post, rim runner) against itself; player-role calibration gates.',
     home: roleTeam,
     away: { ...roleTeam, teamId: 'roles-away', displayName: 'Roles Lineup Away' },
   });

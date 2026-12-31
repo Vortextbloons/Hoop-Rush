@@ -35,15 +35,7 @@
   }
 </script>
 
-<DialogShell
-  {open}
-  {onOpenChange}
-  size="sm"
-  layout="sheet"
-  {zLayer}
-  grabHandle
-  closeLabel={cancelLabel}
->
+<DialogShell {open} {onOpenChange} size="sm" layout="sheet" {zLayer} grabHandle closeLabel={cancelLabel}>
   {#snippet header()}
     <Dialog.Title class="font-display text-2xl font-extrabold tracking-tight uppercase">
       {title}

@@ -59,20 +59,8 @@
   } = $props();
   const sizeClass = $derived(
     layout === 'center'
-      ? {
-          sm: 'max-w-md',
-          md: 'max-w-lg',
-          lg: 'max-w-2xl',
-          xl: 'max-w-4xl',
-          fill: 'max-w-none',
-        }[size]
-      : {
-          sm: 'sm:max-w-md',
-          md: 'sm:max-w-lg',
-          lg: 'sm:max-w-2xl',
-          xl: 'sm:max-w-4xl',
-          fill: 'sm:max-w-none',
-        }[size],
+      ? { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl', fill: 'max-w-none' }[size]
+      : { sm: 'sm:max-w-md', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-4xl', fill: 'sm:max-w-none' }[size],
   );
   const contentStyle = $derived(
     [width !== null ? `width:${width}` : null, maxWidth !== null ? `max-width:${maxWidth}` : null]
@@ -83,10 +71,7 @@
 
 <Dialog.Root {open} {onOpenChange}>
   <Dialog.Portal>
-    <Dialog.Overlay
-      data-layer={zLayer === 'top' ? 'top' : undefined}
-      class={['ui-dialog-overlay', overlayClass]}
-    />
+    <Dialog.Overlay data-layer={zLayer === 'top' ? 'top' : undefined} class={['ui-dialog-overlay', overlayClass]} />
     <Dialog.Content
       data-testid={contentTestId ?? undefined}
       data-layer={zLayer === 'top' ? 'top' : undefined}
@@ -94,32 +79,21 @@
       data-padding={padding}
       data-has-footer={footer !== null ? 'true' : undefined}
       style={contentStyle}
-      class={[
-        layout === 'center' ? 'ui-dialog-center' : 'ui-dialog-sheet',
-        sizeClass,
-        contentClass,
-      ]}
+      class={[layout === 'center' ? 'ui-dialog-center' : 'ui-dialog-sheet', sizeClass, contentClass]}
       {onOpenAutoFocus}
       {onCloseAutoFocus}
       {escapeKeydownBehavior}
       {interactOutsideBehavior}
     >
       {#if grabHandle}
-        <div
-          class="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-border sm:hidden"
-          aria-hidden="true"
-        ></div>
+        <div class="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-border sm:hidden" aria-hidden="true"></div>
       {/if}
       <div class={['flex items-start justify-between gap-3', headerClass]}>
         <div class="min-w-0 flex-1">
           {@render header()}
         </div>
         {#if showClose}
-          <Dialog.Close
-            aria-label={closeLabel}
-            data-testid={closeTestId ?? undefined}
-            class={['ui-icon-btn', closeClass]}
-          >
+          <Dialog.Close aria-label={closeLabel} data-testid={closeTestId ?? undefined} class={['ui-icon-btn', closeClass]}>
             <X class="h-4 w-4" />
           </Dialog.Close>
         {/if}

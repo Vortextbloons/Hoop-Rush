@@ -23,7 +23,19 @@ export * from './wire/index.ts';
 
 import { slotRequirement as canonicalSlotRequirement } from './domain/lineup.ts';
 
-import { classicRollSeed, sortClassicCatalog, classicRollCandidates, classicRerollAvailable, rollClassicPair, createClassicDraft, rerollClassicFranchise, rerollClassicEra, draftClassicPlayer, repositionClassicPlayer, createClassicChallenge } from './modes/classic/draft.ts';
+import {
+  classicRollSeed,
+  sortClassicCatalog,
+  classicRollCandidates,
+  classicRerollAvailable,
+  rollClassicPair,
+  createClassicDraft,
+  rerollClassicFranchise,
+  rerollClassicEra,
+  draftClassicPlayer,
+  repositionClassicPlayer,
+  createClassicChallenge,
+} from './modes/classic/draft.ts';
 export const classic = Object.freeze({
   classicRollSeed,
   sortClassicCatalog,

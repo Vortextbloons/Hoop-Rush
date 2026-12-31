@@ -1,9 +1,42 @@
-import type { FranchiseId, UniverseCapSummary, UniverseIncomingTradeOffer, UniverseState, UniverseTradeBlock, UniverseTradeEvaluationView, PlayerId, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
+import type {
+  FranchiseId,
+  UniverseCapSummary,
+  UniverseIncomingTradeOffer,
+  UniverseState,
+  UniverseTradeBlock,
+  UniverseTradeEvaluationView,
+  PlayerId,
+  TradeOffer,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { capTierFor, draftAssetTradeValue, universeAutomationSettingsOf, playerTradeValue, toTradeLeagueIndex } from '@hoop-rush/engine';
-import { capPresentationForState, deadlineStatusOf, formatMoneyForScenario, frozenAssetIdsOf, teamColorsOf, userRosterOf, userTeamOf } from './universe-presentation.js';
+import {
+  capPresentationForState,
+  deadlineStatusOf,
+  formatMoneyForScenario,
+  frozenAssetIdsOf,
+  teamColorsOf,
+  userRosterOf,
+  userTeamOf,
+} from './universe-presentation.js';
 import { ownerAbbrOf } from './universe-presentation-teams.ts';
 import { flavorMapOf } from './universe-flavor.js';
-import { incomingOfferExpiryLabel, liveUniverseIncomingOffers, sortOffersByValue, sumTradeSalaries, teamRecordsMapOf, tradeMarketPulseOf, tradeCapLinesOf, tradeEvaluationBlockersOf, tradeMarketWindowOf, tradePartnerClosenessOf, tradeProposalLines, tradeSalaryImpact, tradeVerdictOf, type TradeCapLineDisplay } from './universe-trade.js';
+import {
+  incomingOfferExpiryLabel,
+  liveUniverseIncomingOffers,
+  sortOffersByValue,
+  sumTradeSalaries,
+  teamRecordsMapOf,
+  tradeMarketPulseOf,
+  tradeCapLinesOf,
+  tradeEvaluationBlockersOf,
+  tradeMarketWindowOf,
+  tradePartnerClosenessOf,
+  tradeProposalLines,
+  tradeSalaryImpact,
+  tradeVerdictOf,
+  type TradeCapLineDisplay,
+} from './universe-trade.js';
 
 export interface UniverseTradeRoomModelInput {
   readonly run: UniverseState;
@@ -47,16 +80,10 @@ function tradeValuesFor(run: UniverseState, tradeBlock: UniverseTradeBlock | nul
     const playerValues = new Map<string, number>();
     const assetValues = new Map<string, number>();
     for (const player of run.players) {
-      playerValues.set(
-        player.playerId,
-        Math.round(playerTradeValue(index, player.playerId, run.userTeamId)),
-      );
+      playerValues.set(player.playerId, Math.round(playerTradeValue(index, player.playerId, run.userTeamId)));
     }
     for (const asset of run.draftAssets) {
-      assetValues.set(
-        asset.pickId,
-        Math.round(draftAssetTradeValue(index, asset.pickId, run.userTeamId)),
-      );
+      assetValues.set(asset.pickId, Math.round(draftAssetTradeValue(index, asset.pickId, run.userTeamId)));
     }
     const values = { playerValues, assetValues };
     tradeValueCache.set(run, values);
@@ -142,14 +169,7 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
     .filter((offer) => offer.status === 'declined' && offer.resolvedBy === 'staff')
     .reverse()
     .map((offer) => {
-      const lines = tradeProposalLines(
-        offer.proposal,
-        run.userTeamId,
-        playerById,
-        assetById,
-        abbrOf,
-        scenarioId,
-      );
+      const lines = tradeProposalLines(offer.proposal, run.userTeamId, playerById, assetById, abbrOf, scenarioId);
       return {
         offer,
         sent: lines.sent.map((line) => line.label).join(', ') || 'nothing',
@@ -164,17 +184,11 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
   const payrollByTeamId = new Map<string, number>();
   for (const team of run.teams) payrollByTeamId.set(team.teamId, 0);
   for (const player of run.players) {
-    payrollByTeamId.set(
-      player.teamId,
-      (payrollByTeamId.get(player.teamId) ?? 0) + player.contract.salaryDollars,
-    );
+    payrollByTeamId.set(player.teamId, (payrollByTeamId.get(player.teamId) ?? 0) + player.contract.salaryDollars);
   }
   for (const buyout of run.buyouts ?? []) {
     if (buyout.seasonKey !== run.seasonKey) continue;
-    payrollByTeamId.set(
-      buyout.teamId,
-      (payrollByTeamId.get(buyout.teamId) ?? 0) + buyout.dueThisSeasonDollars,
-    );
+    payrollByTeamId.set(buyout.teamId, (payrollByTeamId.get(buyout.teamId) ?? 0) + buyout.dueThisSeasonDollars);
   }
   const tierForTeamPayroll = (payrollDollars: number): string => {
     try {
@@ -203,9 +217,7 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
     }
   }
   const statLineByPlayerId = new Map<string, string>();
-  const statsByPlayerId = new Map(
-    run.season.playerStats.map((row) => [row.playerId, row] as const),
-  );
+  const statsByPlayerId = new Map(run.season.playerStats.map((row) => [row.playerId, row] as const));
   for (const player of run.players) {
     const line = statsByPlayerId.get(player.playerId);
     if (line === undefined || line.gamesPlayed === 0) continue;
@@ -218,30 +230,16 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
   const tradeValues = tradeValuesFor(run, tradeBlock);
   const playerValueById = tradeValues.playerValues;
   const assetValueById = tradeValues.assetValues;
-  const userPlayerTagsById = new Map(
-    (tradeBlock?.players ?? []).map((player) => [player.playerId as string, player.tags]),
-  );
-  const userAssetTagsById = new Map(
-    (tradeBlock?.assets ?? []).map((asset) => [asset.assetId, asset.tags]),
-  );
-  const marketPulse = tradeMarketPulseOf({
-    run,
-    pendingOffers,
-    openRumors,
-    records: teamRecords,
-  });
-  const lockReason = deadline.open
-    ? null
-    : run.phase === 'regular-season'
-      ? 'Trade deadline passed'
-      : 'Trades locked during this phase';
+  const userPlayerTagsById = new Map((tradeBlock?.players ?? []).map((player) => [player.playerId as string, player.tags]));
+  const userAssetTagsById = new Map((tradeBlock?.assets ?? []).map((asset) => [asset.assetId, asset.tags]));
+  const marketPulse = tradeMarketPulseOf({ run, pendingOffers, openRumors, records: teamRecords });
+  const lockReason = deadline.open ? null : run.phase === 'regular-season' ? 'Trade deadline passed' : 'Trades locked during this phase';
   const tabOptions = [
     { value: 'builder' as const, label: 'Builder', badge: null },
     { value: 'shop' as const, label: 'Shop', badge: null },
   ];
 
-  const effectivePartnerId =
-    partnerId !== '' && partnerId !== run.userTeamId ? partnerId : (partnerTeams[0]?.teamId ?? '');
+  const effectivePartnerId = partnerId !== '' && partnerId !== run.userTeamId ? partnerId : (partnerTeams[0]?.teamId ?? '');
   const partnerTeam = teamById.get(effectivePartnerId as FranchiseId) ?? null;
   const partnerRoster = [...run.players]
     .filter((p) => p.teamId === effectivePartnerId)
@@ -249,12 +247,8 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
   const partnerAssets = run.draftAssets
     .filter((a) => a.ownerTeamId === effectivePartnerId)
     .sort((a, b) => a.draftYear - b.draftYear || a.round - b.round);
-  const effectiveThirdId =
-    thirdEnabled && thirdId !== '' && thirdId !== run.userTeamId && thirdId !== effectivePartnerId
-      ? thirdId
-      : '';
-  const thirdTeam =
-    effectiveThirdId === '' ? null : (teamById.get(effectiveThirdId as FranchiseId) ?? null);
+  const effectiveThirdId = thirdEnabled && thirdId !== '' && thirdId !== run.userTeamId && thirdId !== effectivePartnerId ? thirdId : '';
+  const thirdTeam = effectiveThirdId === '' ? null : (teamById.get(effectiveThirdId as FranchiseId) ?? null);
   const thirdRoster =
     effectiveThirdId === ''
       ? []
@@ -264,9 +258,7 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
   const thirdAssets =
     effectiveThirdId === ''
       ? []
-      : run.draftAssets
-          .filter((a) => a.ownerTeamId === effectiveThirdId)
-          .sort((a, b) => a.draftYear - b.draftYear || a.round - b.round);
+      : run.draftAssets.filter((a) => a.ownerTeamId === effectiveThirdId).sort((a, b) => a.draftYear - b.draftYear || a.round - b.round);
   const thirdTeamOptions = partnerTeams.filter((team) => team.teamId !== effectivePartnerId);
 
   const effectiveShopTargetId = (() => {
@@ -293,43 +285,21 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
       return { label: 'To 1st apron', value: formatMoneyForScenario(apronRoom, scenarioId) };
     }
     const secondRoom = capPresentation.lines.secondApronDollars - currentPayrollSim;
-    return {
-      label: secondRoom >= 0 ? 'To 2nd apron' : 'Over 2nd apron',
-      value: formatMoneyForScenario(Math.abs(secondRoom), scenarioId),
-    };
+    return { label: secondRoom >= 0 ? 'To 2nd apron' : 'Over 2nd apron', value: formatMoneyForScenario(Math.abs(secondRoom), scenarioId) };
   })();
   const partnerPayrollSim = payrollByTeamId.get(effectivePartnerId) ?? 0;
-  const salaryOfPlayer = (id: string): number | undefined =>
-    playerById.get(id as PlayerId)?.contract.salaryDollars;
+  const salaryOfPlayer = (id: string): number | undefined => playerById.get(id as PlayerId)?.contract.salaryDollars;
   const outgoingSalarySim = sumTradeSalaries(sendPlayerIds, salaryOfPlayer);
   const incomingSalarySim = sumTradeSalaries(recvPlayerIds, salaryOfPlayer);
   const thirdPayrollSim = payrollByTeamId.get(effectiveThirdId) ?? 0;
   const thirdOutgoingSalarySim = sumTradeSalaries(thirdPlayerIds, salaryOfPlayer);
-  const userIncomingSalarySim =
-    effectiveThirdId !== '' ? thirdOutgoingSalarySim : incomingSalarySim;
-  const userSalaryImpact = tradeSalaryImpact(
-    currentPayrollSim,
-    outgoingSalarySim,
-    userIncomingSalarySim,
-  );
-  const partnerSalaryImpact = tradeSalaryImpact(
-    partnerPayrollSim,
-    incomingSalarySim,
-    outgoingSalarySim,
-  );
-  const thirdSalaryImpact = tradeSalaryImpact(
-    thirdPayrollSim,
-    thirdOutgoingSalarySim,
-    incomingSalarySim,
-  );
+  const userIncomingSalarySim = effectiveThirdId !== '' ? thirdOutgoingSalarySim : incomingSalarySim;
+  const userSalaryImpact = tradeSalaryImpact(currentPayrollSim, outgoingSalarySim, userIncomingSalarySim);
+  const partnerSalaryImpact = tradeSalaryImpact(partnerPayrollSim, incomingSalarySim, outgoingSalarySim);
+  const thirdSalaryImpact = tradeSalaryImpact(thirdPayrollSim, thirdOutgoingSalarySim, incomingSalarySim);
 
   const hasAnySelection =
-    sendPlayerIds.length +
-      sendAssetIds.length +
-      recvPlayerIds.length +
-      recvAssetIds.length +
-      thirdPlayerIds.length +
-      thirdAssetIds.length >
+    sendPlayerIds.length + sendAssetIds.length + recvPlayerIds.length + recvAssetIds.length + thirdPlayerIds.length + thirdAssetIds.length >
     0;
   const hasUserSide = sendPlayerIds.length + sendAssetIds.length > 0;
   const hasPartnerSide = (() => {
@@ -343,55 +313,30 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
   const activeProposal = ((): TradeProposal | null => {
     if (effectivePartnerId === '' || !hasAnySelection) return null;
     const sides: TradeProposal['sides'] = [
-      {
-        teamId: run.userTeamId,
-        playerIds: sendPlayerIds as PlayerId[],
-        assetIds: sendAssetIds as string[],
-      },
-      {
-        teamId: effectivePartnerId as FranchiseId,
-        playerIds: recvPlayerIds as PlayerId[],
-        assetIds: recvAssetIds as string[],
-      },
+      { teamId: run.userTeamId, playerIds: sendPlayerIds as PlayerId[], assetIds: sendAssetIds as string[] },
+      { teamId: effectivePartnerId as FranchiseId, playerIds: recvPlayerIds as PlayerId[], assetIds: recvAssetIds as string[] },
     ];
     if (effectiveThirdId !== '') {
-      sides.push({
-        teamId: effectiveThirdId as FranchiseId,
-        playerIds: thirdPlayerIds as PlayerId[],
-        assetIds: thirdAssetIds as string[],
-      });
+      sides.push({ teamId: effectiveThirdId as FranchiseId, playerIds: thirdPlayerIds as PlayerId[], assetIds: thirdAssetIds as string[] });
     }
     return { sides };
   })();
 
-  const proposalFingerprint =
-    activeProposal === null ? '' : `${run.revision}:${JSON.stringify(activeProposal)}`;
+  const proposalFingerprint = activeProposal === null ? '' : `${run.revision}:${JSON.stringify(activeProposal)}`;
   const currentEval = evaluation !== null && evalKey === proposalFingerprint ? evaluation : null;
-  const currentShopOffers =
-    shopOffers !== null && shopOffersRevision === run.revision ? shopOffers : null;
+  const currentShopOffers = shopOffers !== null && shopOffersRevision === run.revision ? shopOffers : null;
   const sortedShopOffers = currentShopOffers === null ? null : sortOffersByValue(currentShopOffers);
   const capLinesOfProposal = (proposal: TradeProposal): TradeCapLineDisplay[] =>
-    tradeCapLinesOf(proposal, (teamId) => payrollByTeamId.get(teamId) ?? 0, salaryOfPlayer).map(
-      (line) => ({ label: abbrOf(line.teamId), ...line }),
-    );
-  const lineExtras = {
-    valueByPlayerId: playerValueById,
-    valueByAssetId: assetValueById,
-    statLineByPlayerId,
-  };
+    tradeCapLinesOf(proposal, (teamId) => payrollByTeamId.get(teamId) ?? 0, salaryOfPlayer).map((line) => ({
+      label: abbrOf(line.teamId),
+      ...line,
+    }));
+  const lineExtras = { valueByPlayerId: playerValueById, valueByAssetId: assetValueById, statLineByPlayerId };
   const shopOfferViews =
     sortedShopOffers === null
       ? []
       : sortedShopOffers.map((offer, index) => {
-          const lines = tradeProposalLines(
-            offer.proposal,
-            run.userTeamId,
-            playerById,
-            assetById,
-            abbrOf,
-            scenarioId,
-            lineExtras,
-          );
+          const lines = tradeProposalLines(offer.proposal, run.userTeamId, playerById, assetById, abbrOf, scenarioId, lineExtras);
           return {
             offer,
             partner: teamById.get(offer.partnerTeamId) ?? null,
@@ -409,15 +354,7 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
   const sortedIncomingOffers = sortOffersByValue(tradeBlock?.incomingOffers ?? []);
   const incomingOfferViews = (() => {
     const liveViews = pendingOffers.map((offer) => {
-      const lines = tradeProposalLines(
-        offer.proposal,
-        run.userTeamId,
-        playerById,
-        assetById,
-        abbrOf,
-        scenarioId,
-        lineExtras,
-      );
+      const lines = tradeProposalLines(offer.proposal, run.userTeamId, playerById, assetById, abbrOf, scenarioId, lineExtras);
       const partnerTeamRow = teamById.get(offer.partnerTeamId) ?? null;
       return {
         offerId: offer.offerId,
@@ -434,15 +371,7 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
       };
     });
     const marketViews = sortedIncomingOffers.map((offer, index) => {
-      const lines = tradeProposalLines(
-        offer.proposal,
-        run.userTeamId,
-        playerById,
-        assetById,
-        abbrOf,
-        scenarioId,
-        lineExtras,
-      );
+      const lines = tradeProposalLines(offer.proposal, run.userTeamId, playerById, assetById, abbrOf, scenarioId, lineExtras);
       return {
         offerId: offer.offerId,
         source: 'market' as const,
@@ -460,9 +389,7 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
     return [...liveViews, ...marketViews];
   })();
   const incomingOfferTotal = incomingOfferViews.length;
-  const shopDisabledReason =
-    lockReason ??
-    (busy ? 'Save in progress' : effectiveShopTargetId === '' ? 'Pick a piece to shop' : null);
+  const shopDisabledReason = lockReason ?? (busy ? 'Save in progress' : effectiveShopTargetId === '' ? 'Pick a piece to shop' : null);
   const verdict = tradeVerdictOf({
     hasUserSide,
     hasPartnerSide,
@@ -473,9 +400,7 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
     busy,
   });
   const deadlinePct =
-    run.phase === 'regular-season'
-      ? Math.min(100, (run.season.completedRegularSlots / run.header.tradeDeadlineSlot) * 100)
-      : 100;
+    run.phase === 'regular-season' ? Math.min(100, (run.season.completedRegularSlots / run.header.tradeDeadlineSlot) * 100) : 100;
   const partnerCloseness = tradePartnerClosenessOf(currentEval?.partner ?? null);
   const otherPartnerCloseness = (currentEval?.others ?? []).flatMap((team) => {
     const closeness = tradePartnerClosenessOf(team);

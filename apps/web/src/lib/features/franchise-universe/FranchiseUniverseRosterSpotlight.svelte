@@ -4,11 +4,7 @@
   import PlayerSpotlight from '#lib/components/basketball/PlayerSpotlight.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import type {
-    SpotlightBadge,
-    SpotlightProduction,
-    SpotlightStatusCell,
-  } from '#lib/ui/player-view.js';
+  import type { SpotlightBadge, SpotlightProduction, SpotlightStatusCell } from '#lib/ui/player-view.js';
   import { formatMillions } from '#lib/format.js';
   import type { PlayerPerGame } from './universe-league.ts';
   import { playerProfileProductionOf, playerProfileTagsOf } from './universe-player-profile.ts';
@@ -61,9 +57,7 @@
     onShop: () => void;
   } = $props();
 
-  const overall = $derived(
-    Math.max(0, Math.min(100, Math.round(player.summaryRatings.overallRating))),
-  );
+  const overall = $derived(Math.max(0, Math.min(100, Math.round(player.summaryRatings.overallRating))));
   const name = $derived(playerNameParts(player.displayName));
   const tags = $derived(playerProfileTagsOf(player));
   const peak = $derived(Math.round(player.peakOverall));
@@ -74,18 +68,9 @@
       { label: 'Option', value: optionTypeLabel(contract.optionType) },
       { label: 'Bird rights', value: contract.birdRights ? 'Yes' : 'No' },
       { label: 'Rookie scale', value: contract.rookieScale ? 'Yes' : 'No' },
-      {
-        label: 'No-trade clause',
-        value: contract.noTradeClause === true ? 'Yes' : 'No',
-      },
-      {
-        label: 'Drafted',
-        value: player.draftYear !== null ? String(player.draftYear) : '—',
-      },
-      {
-        label: 'Signed',
-        value: contract.signedSeasonKey ?? '—',
-      },
+      { label: 'No-trade clause', value: contract.noTradeClause === true ? 'Yes' : 'No' },
+      { label: 'Drafted', value: player.draftYear !== null ? String(player.draftYear) : '—' },
+      { label: 'Signed', value: contract.signedSeasonKey ?? '—' },
     ];
   });
   const salarySchedule = $derived.by(() => {
@@ -95,9 +80,7 @@
     const startYear = signed !== undefined ? Number(signed.slice(0, 4)) : null;
     return schedule.map((dollars, index) => ({
       label:
-        startYear !== null && Number.isFinite(startYear)
-          ? String((startYear + index) % 100).padStart(2, '0')
-          : `Yr ${String(index + 1)}`,
+        startYear !== null && Number.isFinite(startYear) ? String((startYear + index) % 100).padStart(2, '0') : `Yr ${String(index + 1)}`,
       value: moneyOf(dollars),
       current: index === 0,
     }));
@@ -108,25 +91,17 @@
     if (flavor !== null) {
       list.push({ label: flavor.archetype, tone: 'primary' });
       if (flavor.topTrait !== null) list.push({ label: flavor.topTrait, tone: 'positive' });
-      if (flavor.chips[2] !== undefined)
-        list.push({ label: flavor.chips[2].label, tone: 'negative' });
+      if (flavor.chips[2] !== undefined) list.push({ label: flavor.chips[2].label, tone: 'negative' });
     }
     if (injured) {
-      list.push({
-        label:
-          injurySeverity === 'season-ending' ? 'Season-ending' : `Out ${injuryGamesRemaining}G`,
-        tone: 'negative',
-      });
+      list.push({ label: injurySeverity === 'season-ending' ? 'Season-ending' : `Out ${injuryGamesRemaining}G`, tone: 'negative' });
     }
     const slot = rosterSlotLabelOf(player);
     if (slot === 'Two-Way') {
       list.push({ label: 'Two-Way', tone: 'accent' });
     } else if (slot === '10-Day') {
       list.push({
-        label:
-          player.tenDayExpiresAtSlot != null
-            ? `10-Day · expires after G${player.tenDayExpiresAtSlot}`
-            : '10-Day',
+        label: player.tenDayExpiresAtSlot != null ? `10-Day · expires after G${player.tenDayExpiresAtSlot}` : '10-Day',
         tone: 'accent',
       });
     }
@@ -145,24 +120,14 @@
           : 'var(--ui-bad)',
   );
   const patienceTone = $derived<'neutral' | 'positive' | 'accent' | 'negative'>(
-    patienceValue === null
-      ? 'neutral'
-      : patienceValue >= 65
-        ? 'positive'
-        : patienceValue >= 45
-          ? 'accent'
-          : 'negative',
+    patienceValue === null ? 'neutral' : patienceValue >= 65 ? 'positive' : patienceValue >= 45 ? 'accent' : 'negative',
   );
 
   const statusCells = $derived.by((): SpotlightStatusCell[] => [
     { label: 'Planned role', value: starter ? 'Starter' : 'Reserve' },
     { label: 'Projected', value: String(projectedMinutes), unit: 'MIN' },
     { label: 'Salary', value: salaryLabel },
-    {
-      label: 'Patience',
-      value: String(patienceValue ?? player.starPatience),
-      dotColor: patienceColor,
-    },
+    { label: 'Patience', value: String(patienceValue ?? player.starPatience), dotColor: patienceColor },
   ]);
 
   const production = $derived.by((): SpotlightProduction => {

@@ -39,24 +39,13 @@ export function isSophomorePlayer(player: UniversePlayer, seasonYear: number): b
 function efficiencyPerGameOf(row: UniversePlayerSeasonStats): number {
   if (row.gamesPlayed <= 0) return 0;
   const total =
-    row.points +
-    row.rebounds +
-    row.assists +
-    row.steals +
-    row.blocks -
-    (row.fga - row.fgm) -
-    (row.fta - row.ftm) -
-    row.turnovers;
+    row.points + row.rebounds + row.assists + row.steals + row.blocks - (row.fga - row.fgm) - (row.fta - row.ftm) - row.turnovers;
   return total / row.gamesPlayed;
 }
 
 export function buildUniverseClassBoards(state: UniverseState): UniverseClassBoards {
-  const statsByPlayer = new Map(
-    universeRegularStatsRows(state).map((row) => [row.playerId, row] as const),
-  );
-  const priorByPlayer = new Map(
-    (state.season.priorRegularStats ?? []).map((row) => [row.playerId, row] as const),
-  );
+  const statsByPlayer = new Map(universeRegularStatsRows(state).map((row) => [row.playerId, row] as const));
+  const priorByPlayer = new Map((state.season.priorRegularStats ?? []).map((row) => [row.playerId, row] as const));
   const teamById = new Map(state.teams.map((team) => [team.teamId, team] as const));
 
   const buildEntry = (player: UniversePlayer): ClassBoardEntry | null => {
@@ -79,8 +68,7 @@ export function buildUniverseClassBoards(state: UniverseState): UniverseClassBoa
       blocksPerGame * 0.4 +
       minutesPerGame * 0.04;
     const priorRow = priorByPlayer.get(player.playerId);
-    const priorEfficiencyPerGame =
-      priorRow !== undefined && priorRow.gamesPlayed > 0 ? efficiencyPerGameOf(priorRow) : null;
+    const priorEfficiencyPerGame = priorRow !== undefined && priorRow.gamesPlayed > 0 ? efficiencyPerGameOf(priorRow) : null;
     const team = teamById.get(player.teamId);
     return {
       playerId: player.playerId,
@@ -130,15 +118,8 @@ export function buildUniverseClassBoards(state: UniverseState): UniverseClassBoa
       if (leftLeap !== null && rightLeap === null) return -1;
       if (leftLeap === null && rightLeap !== null) return 1;
     }
-    return (
-      right.efficiencyPerGame - left.efficiencyPerGame ||
-      left.playerId.localeCompare(right.playerId)
-    );
+    return right.efficiencyPerGame - left.efficiencyPerGame || left.playerId.localeCompare(right.playerId);
   });
 
-  return {
-    rookies,
-    sophomores,
-    sophomoreBaselineAvailable,
-  };
+  return { rookies, sophomores, sophomoreBaselineAvailable };
 }

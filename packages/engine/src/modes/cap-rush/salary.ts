@@ -1,13 +1,18 @@
 import type { CapRushPayrollStatus, SimulationRatings } from '@hoop-rush/data-contracts';
 import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_FIRST_APRON_DOLLARS, CAP_RUSH_HARD_LIMIT_DOLLARS } from '@hoop-rush/data-contracts';
-import { apronProgress, apronReductions, effectiveRatings, payrollStatusFor, type ApronMoney, type ApronReduction } from '../shared/salary.ts';
-
-export {
-  playerSalaryDollars as capRushSalaryDollars,
-  playerSalaryThousands as capRushSalaryThousands,
+import {
+  apronProgress,
+  apronReductions,
+  effectiveRatings,
+  payrollStatusFor,
+  type ApronMoney,
+  type ApronReduction,
 } from '../shared/salary.ts';
 
-export type CapRushApronMoney = ApronMoney;export type CapRushApronReduction = ApronReduction;
+export { playerSalaryDollars as capRushSalaryDollars, playerSalaryThousands as capRushSalaryThousands } from '../shared/salary.ts';
+
+export type CapRushApronMoney = ApronMoney;
+export type CapRushApronReduction = ApronReduction;
 
 export const CAP_RUSH_APRON_MONEY: CapRushApronMoney = {
   capLineDollars: CAP_RUSH_CAP_LINE_DOLLARS,
@@ -22,10 +27,7 @@ export function capRushPayrollStatus(payrollDollars: number): CapRushPayrollStat
   });
 }
 
-export function capRushApronProgress(
-  payrollDollars: number,
-  money: CapRushApronMoney = CAP_RUSH_APRON_MONEY,
-): number {
+export function capRushApronProgress(payrollDollars: number, money: CapRushApronMoney = CAP_RUSH_APRON_MONEY): number {
   return apronProgress(payrollDollars, money);
 }
 

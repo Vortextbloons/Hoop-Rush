@@ -12,11 +12,7 @@ export const leagueTeamRecordSchema = z.object({
 });
 export type LeagueTeamRecord = z.infer<typeof leagueTeamRecordSchema>;
 
-export const leaguePlayerTotalsSchema = z.object({
-  playerId: playerIdSchema,
-  teamId: franchiseIdSchema,
-  ...leagueValueTotalsShape,
-});
+export const leaguePlayerTotalsSchema = z.object({ playerId: playerIdSchema, teamId: franchiseIdSchema, ...leagueValueTotalsShape });
 export type LeaguePlayerTotals = z.infer<typeof leaguePlayerTotalsSchema>;
 
 export const leagueRecordSchema = z.object({
@@ -34,28 +30,9 @@ export const leagueRecordSchema = z.object({
 export type LeagueRecord = z.infer<typeof leagueRecordSchema>;
 
 export function leagueRecordDigest(record: LeagueRecord | Omit<LeagueRecord, 'digest'>): string {
-  const {
-    leagueVersion,
-    scheduleVersion,
-    seed,
-    bracketVersion,
-    dataVersion,
-    eraProfileVersion,
-    gamesSimulated,
-    teams,
-    players,
-  } = record as LeagueRecord;
+  const { leagueVersion, scheduleVersion, seed, bracketVersion, dataVersion, eraProfileVersion, gamesSimulated, teams, players } =
+    record as LeagueRecord;
   return seasonDigestHex(
-    canonicalJson({
-      leagueVersion,
-      scheduleVersion,
-      seed,
-      bracketVersion,
-      dataVersion,
-      eraProfileVersion,
-      gamesSimulated,
-      teams,
-      players,
-    }),
+    canonicalJson({ leagueVersion, scheduleVersion, seed, bracketVersion, dataVersion, eraProfileVersion, gamesSimulated, teams, players }),
   );
 }

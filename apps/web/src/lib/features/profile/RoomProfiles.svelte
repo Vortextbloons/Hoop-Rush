@@ -1,10 +1,6 @@
 <script lang="ts">
   import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-  import {
-    profileTitles,
-    publicProfileSchema,
-    type PublicProfile,
-  } from '@hoop-rush/data-contracts';
+  import { profileTitles, publicProfileSchema, type PublicProfile } from '@hoop-rush/data-contracts';
   import { getMultiplayerClient } from '#lib/supabase-runtime.js';
   import { achievements, profileRepository, selectedProfile } from './profile.js';
   let {
@@ -12,12 +8,8 @@
     bindingId,
     participantId,
     onProfilesChange,
-  }: {
-    topic: string;
-    bindingId: string | null;
-    participantId: string | null;
-    onProfilesChange?: (players: PublicProfile[]) => void;
-  } = $props();
+  }: { topic: string; bindingId: string | null; participantId: string | null; onProfilesChange?: (players: PublicProfile[]) => void } =
+    $props();
   let players = $state<PublicProfile[]>([]);
   $effect(() => {
     if (participantId !== 'p1' && participantId !== 'p2') return;
@@ -69,16 +61,9 @@
         <details class="profile" class:gold={player.border === 'gold'}>
           <summary>
             <span aria-hidden="true">
-              {player.avatar === 'ball'
-                ? '🏀'
-                : player.avatar === 'crown'
-                  ? '👑'
-                  : player.name.slice(0, 2).toUpperCase()}
+              {player.avatar === 'ball' ? '🏀' : player.avatar === 'crown' ? '👑' : player.name.slice(0, 2).toUpperCase()}
             </span><span class="identity">
-              <strong
-                class:blue={player.nameColor === 'blue'}
-                class:orange={player.nameColor === 'orange'}
-              >
+              <strong class:blue={player.nameColor === 'blue'} class:orange={player.nameColor === 'orange'}>
                 {player.name}
               </strong>
               {#if player.title !== 'none'}

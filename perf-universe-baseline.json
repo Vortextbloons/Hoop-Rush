@@ -12,18 +12,8 @@
   "dataVersion": "m26-ratings-v7.1",
   "fixture": "mynba-30-team",
   "samples": 3,
-  "counts": {
-    "teamCount": 30,
-    "playerCount": 300,
-    "tradeOffersFound": 5
-  },
-  "saveSizeBytes": {
-    "sampleCount": 3,
-    "medianBytes": 822516,
-    "p95Bytes": 822535,
-    "minBytes": 822418,
-    "maxBytes": 822535
-  },
+  "counts": { "teamCount": 30, "playerCount": 300, "tradeOffersFound": 5 },
+  "saveSizeBytes": { "sampleCount": 3, "medianBytes": 822516, "p95Bytes": 822535, "minBytes": 822418, "maxBytes": 822535 },
   "phases": {
     "createLeague": {
       "sampleCount": 3,
@@ -53,13 +43,7 @@
       "minMs": 0.24519999999756692,
       "maxMs": 0.4408000000003085
     },
-    "advanceRegular10": {
-      "sampleCount": 3,
-      "medianMs": 2437.6155999999974,
-      "p95Ms": 4355.8964,
-      "minMs": 2181.0697,
-      "maxMs": 4355.8964
-    },
+    "advanceRegular10": { "sampleCount": 3, "medianMs": 2437.6155999999974, "p95Ms": 4355.8964, "minMs": 2181.0697, "maxMs": 4355.8964 },
     "tradeOffers": {
       "sampleCount": 3,
       "medianMs": 64.97890000000189,
@@ -124,11 +108,7 @@
       "maxMs": 26105.977700000003
     }
   },
-  "heap": {
-    "beforeMb": 122.52,
-    "afterMb": 128.11,
-    "deltaMb": 5.585206031799316
-  },
+  "heap": { "beforeMb": 122.52, "afterMb": 128.11, "deltaMb": 5.585206031799316 },
   "baselineComparison": {
     "status": "not-requested",
     "fingerprintMatched": false,

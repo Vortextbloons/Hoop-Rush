@@ -1,7 +1,31 @@
-import { PORTRAIT_FALLBACK_REASONS, PROSPECT_CLASS_THEMES, PROSPECT_HIDDEN_ARCS, PROSPECT_ORIGIN_PATHS, canonicalJson, seasonDigestHex, type BloodlineParent, type PortraitDeckManifest, type PortraitFallbackReason, type Position, type ProspectClassTheme, type ProspectDraftClass, type ProspectHiddenArc, type ProspectOriginPath, type ProspectProfile, type ProspectRegion } from '@hoop-rush/data-contracts';import { MOCK_BLOODLINE_ARCHIVE } from './backgrounds.ts';
+import {
+  PORTRAIT_FALLBACK_REASONS,
+  PROSPECT_CLASS_THEMES,
+  PROSPECT_HIDDEN_ARCS,
+  PROSPECT_ORIGIN_PATHS,
+  canonicalJson,
+  seasonDigestHex,
+  type BloodlineParent,
+  type PortraitDeckManifest,
+  type PortraitFallbackReason,
+  type Position,
+  type ProspectClassTheme,
+  type ProspectDraftClass,
+  type ProspectHiddenArc,
+  type ProspectOriginPath,
+  type ProspectProfile,
+  type ProspectRegion,
+} from '@hoop-rush/data-contracts';
+import { MOCK_BLOODLINE_ARCHIVE } from './backgrounds.ts';
 import { generateProspectDraftClass } from './class-generator.ts';
 import { createMockPortraitDeckManifest } from './mock-deck.ts';
-import { createPortraitDeckState, retirePortraitDealsBeforeYear, type PortraitDealRecord, type PortraitDeckState } from './portrait-deck.ts';import { formatHeight, positionLabel } from './util.ts';
+import {
+  createPortraitDeckState,
+  retirePortraitDealsBeforeYear,
+  type PortraitDealRecord,
+  type PortraitDeckState,
+} from './portrait-deck.ts';
+import { formatHeight, positionLabel } from './util.ts';
 
 const RECENT_ERA_WINDOW = 10;
 
@@ -117,10 +141,7 @@ function weirdBuildFor(profile: ProspectProfile): WeirdBuildEntry | null {
     };
   }
   const isBig = profile.primaryPosition === 'PF' || profile.primaryPosition === 'C';
-  if (
-    profile.originPath === 'late-bloomer' &&
-    ((isBig && profile.ratings.ballHandling >= 72) || (!isBig && profile.heightInches >= 79))
-  ) {
+  if (profile.originPath === 'late-bloomer' && ((isBig && profile.ratings.ballHandling >= 72) || (!isBig && profile.heightInches >= 79))) {
     return {
       prospectId: profile.prospectId,
       displayName: profile.displayName,
@@ -132,10 +153,7 @@ function weirdBuildFor(profile: ProspectProfile): WeirdBuildEntry | null {
       note: `${formatHeight(profile.heightInches)} ${positionLabel(profile.primaryPosition)} who kept the handle (${String(profile.ratings.ballHandling)} handle, ${String(profile.ratings.passing)} passing)`,
     };
   }
-  if (
-    profile.primaryPosition === 'C' &&
-    (profile.heightInches >= 88 || (profile.heightInches >= 86 && profile.ratings.threePoint >= 72))
-  ) {
+  if (profile.primaryPosition === 'C' && (profile.heightInches >= 88 || (profile.heightInches >= 86 && profile.ratings.threePoint >= 72))) {
     return {
       prospectId: profile.prospectId,
       displayName: profile.displayName,
@@ -181,18 +199,13 @@ function pickSpotlightYears(classes: readonly ProspectDraftClass[]): number[] {
   take(headliner);
 
   const internationalScore = (draftClass: ProspectDraftClass): number =>
-    draftClass.prospects.filter(
-      (prospect) =>
-        !['us-south', 'us-east', 'us-midwest', 'us-west', 'canada'].includes(prospect.region),
-    ).length +
+    draftClass.prospects.filter((prospect) => !['us-south', 'us-east', 'us-midwest', 'us-west', 'canada'].includes(prospect.region))
+      .length +
     (draftClass.theme === 'international-wave' ? 4 : 0) +
     (draftClass.theme === 'land-of-the-giants' ? 1 : 0);
   const international = [...classes]
     .filter((entry) => !selected.some((picked) => picked.classYear === entry.classYear))
-    .sort(
-      (left, right) =>
-        internationalScore(right) - internationalScore(left) || left.classYear - right.classYear,
-    )[0];
+    .sort((left, right) => internationalScore(right) - internationalScore(left) || left.classYear - right.classYear)[0];
   take(international);
 
   const quirkyScore = (draftClass: ProspectDraftClass): number =>
@@ -211,9 +224,7 @@ function pickSpotlightYears(classes: readonly ProspectDraftClass[]): number[] {
   take(quirky);
 
   if (selected.length < 3) {
-    const remaining = classes.find(
-      (entry) => !selected.some((picked) => picked.classYear === entry.classYear),
-    );
+    const remaining = classes.find((entry) => !selected.some((picked) => picked.classYear === entry.classYear));
     take(remaining);
   }
   return selected.map((entry) => entry.classYear).sort((left, right) => left - right);
@@ -237,9 +248,7 @@ export function spotlightForClass(draftClass: ProspectDraftClass): ClassSpotligh
     .slice(sleepersStart)
     .sort(
       (left, right) =>
-        right.trueCeilingOverall -
-          right.trueOverall -
-          (left.trueCeilingOverall - left.trueOverall) || right.trueOverall - left.trueOverall,
+        right.trueCeilingOverall - right.trueOverall - (left.trueCeilingOverall - left.trueOverall) || right.trueOverall - left.trueOverall,
     )
     .slice(0, 2);
   const bloodlines = prospects.filter((prospect) => prospect.bloodline !== null);
@@ -260,17 +269,13 @@ function countMap<K extends string>(keys: readonly K[]): Record<K, number> {
   return record;
 }
 
-export function simulateProspectDynasty(
-  input: SimulateProspectDynastyInput,
-): SimulateProspectDynastyResult {
+export function simulateProspectDynasty(input: SimulateProspectDynastyInput): SimulateProspectDynastyResult {
   if (!Number.isInteger(input.classes) || input.classes < 1 || input.classes > 40) {
     throw new Error(`class count must be an integer in 1..40 (got ${String(input.classes)})`);
   }
   const startYear = input.startYear ?? 2027;
   if (!Number.isInteger(startYear) || startYear < 1990 || startYear + input.classes - 1 > 2049) {
-    throw new Error(
-      `start year must keep every class within 1990..2049 (got ${String(startYear)} + ${String(input.classes)} classes)`,
-    );
+    throw new Error(`start year must keep every class within 1990..2049 (got ${String(startYear)} + ${String(input.classes)} classes)`);
   }
   const classSize = input.classSize ?? 15;
   if (!Number.isInteger(classSize) || classSize < 1 || classSize > 80) {
@@ -321,19 +326,12 @@ export function simulateProspectDynasty(
       });
     }
 
-    while (
-      recentClasses.length > 0 &&
-      classYear - (recentClasses[0]?.classYear ?? classYear) >= RECENT_ERA_WINDOW
-    ) {
+    while (recentClasses.length > 0 && classYear - (recentClasses[0]?.classYear ?? classYear) >= RECENT_ERA_WINDOW) {
       recentClasses.shift();
     }
-    const recentNames = recentClasses.flatMap((entry) =>
-      entry.prospects.map((prospect) => prospect.displayName),
-    );
+    const recentNames = recentClasses.flatMap((entry) => entry.prospects.map((prospect) => prospect.displayName));
     const recentNicknames = recentClasses.flatMap((entry) =>
-      entry.prospects
-        .map((prospect) => prospect.nickname)
-        .filter((nickname): nickname is string => nickname !== null),
+      entry.prospects.map((prospect) => prospect.nickname).filter((nickname): nickname is string => nickname !== null),
     );
     const generated = generateProspectDraftClass({
       seed: input.seed,
@@ -504,9 +502,7 @@ export function simulateProspectDynasty(
   let retiredAtEnd = 0;
   for (let offset = 0; offset < input.classes; offset += 1) {
     const year = startYear + offset;
-    const active = deals.filter(
-      (deal) => deal.classYear <= year && (deal.retiredYear ?? deal.retireAtYear) > year,
-    ).length;
+    const active = deals.filter((deal) => deal.classYear <= year && (deal.retiredYear ?? deal.retireAtYear) > year).length;
     peakActivePlayers = Math.max(peakActivePlayers, active);
   }
   for (const deal of deals) {
@@ -566,10 +562,5 @@ export function simulateProspectDynasty(
     determinismDigest: digest,
   };
 
-  return {
-    classes,
-    audit,
-    deckState,
-    spotlightYears: pickSpotlightYears(classes),
-  };
+  return { classes, audit, deckState, spotlightYears: pickSpotlightYears(classes) };
 }

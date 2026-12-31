@@ -1,9 +1,5 @@
 <script lang="ts">
-  import type {
-    UniverseDraftBoardView,
-    UniverseLotteryRevealView,
-    UniverseState,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseDraftBoardView, UniverseLotteryRevealView, UniverseState } from '@hoop-rush/data-contracts';
   import { onDestroy, untrack } from 'svelte';
   import { ArrowRight, Check, FastForward, Lock, Sparkles } from '@lucide/svelte';
   import DraftActionBar from '#lib/components/basketball/draft/DraftActionBar.svelte';
@@ -27,13 +23,7 @@
     type UniverseDraftStage,
   } from './universe-draft-flow.js';
   import { userTeamOf } from './universe-presentation.js';
-  import {
-    isRecord,
-    pickEnum,
-    readViewPrefs,
-    viewPrefKey,
-    writeViewPrefs,
-  } from './universe-view-prefs.js';
+  import { isRecord, pickEnum, readViewPrefs, viewPrefKey, writeViewPrefs } from './universe-view-prefs.js';
 
   let { run }: { run: UniverseState } = $props();
 
@@ -58,14 +48,10 @@
   // stage itself stays derived/unlock-gated so a restored preference can
   // never jump the lottery queue.
   const DRAFT_ROOM_PREFS_KEY = untrack(() => viewPrefKey('draft-room', run.runId));
-  const draftRoomPrefs = readViewPrefs(
-    DRAFT_ROOM_PREFS_KEY,
-    { landingView: 'board' as 'board' | 'trades' },
-    (raw) => {
-      if (!isRecord(raw)) return null;
-      return { landingView: pickEnum(raw.landingView, ['board', 'trades'] as const, 'board') };
-    },
-  );
+  const draftRoomPrefs = readViewPrefs(DRAFT_ROOM_PREFS_KEY, { landingView: 'board' as 'board' | 'trades' }, (raw) => {
+    if (!isRecord(raw)) return null;
+    return { landingView: pickEnum(raw.landingView, ['board', 'trades'] as const, 'board') };
+  });
   let draftLandingView = $state<'board' | 'trades'>(draftRoomPrefs.landingView);
 
   $effect(() => {
@@ -174,13 +160,8 @@
   const liveLottery = $derived(controller.lotteryView ?? retainedLottery);
   const lottery = $derived(displayedLottery ?? liveLottery);
   const draftBoard = $derived(controller.draftBoard ?? retainedDraftBoard);
-  const draftLoading = $derived(
-    controller.queryLoading['draftBoard'] === true ||
-      controller.queryLoading['lotteryView'] === true,
-  );
-  const draftError = $derived(
-    controller.queryErrors['draftBoard'] ?? controller.queryErrors['lotteryView'] ?? null,
-  );
+  const draftLoading = $derived(controller.queryLoading['draftBoard'] === true || controller.queryLoading['lotteryView'] === true);
+  const draftError = $derived(controller.queryErrors['draftBoard'] ?? controller.queryErrors['lotteryView'] ?? null);
   const initialLoading = $derived(draftLoading && lottery === null && draftBoard === null);
   const retryableError = $derived(draftError !== null && lottery === null && draftBoard === null);
   const draftYear = $derived(lottery?.draftYear ?? draftBoard?.draftYear ?? run.seasonYear + 1);
@@ -265,17 +246,10 @@
 
   const currentRound = $derived.by(() => {
     if (draftBoard === null || draftBoard.currentPickNumber === null) return null;
-    return (
-      draftBoard.order.find((slot) => slot.pickNumber === draftBoard.currentPickNumber)?.round ??
-      null
-    );
+    return draftBoard.order.find((slot) => slot.pickNumber === draftBoard.currentPickNumber)?.round ?? null;
   });
 
-  const eyebrow = $derived(
-    stage === 'lottery'
-      ? `${String(draftYear)} NBA Draft Lottery`
-      : `${String(draftYear)} NBA Draft`,
-  );
+  const eyebrow = $derived(stage === 'lottery' ? `${String(draftYear)} NBA Draft Lottery` : `${String(draftYear)} NBA Draft`);
 
   const title = $derived.by(() => {
     if (stage === 'lottery') return 'Lottery night';
@@ -324,8 +298,7 @@
 
   const stageSteps = $derived.by(() => {
     const ready = lotteryComplete;
-    const draftInProgress =
-      draftBoard !== null && !draftBoard.completed && draftBoard.picks.length > 0;
+    const draftInProgress = draftBoard !== null && !draftBoard.completed && draftBoard.picks.length > 0;
     const reachedDraft = visitedDraft || stage === 'draft' || draftBoardHasStarted(draftBoard);
     return UNIVERSE_DRAFT_STAGES.map((id) => {
       let meta: string;
@@ -358,21 +331,14 @@
         label: id === 'lottery' ? 'Lottery' : id === 'prospects' ? 'First round' : 'Draft',
         meta,
         unlocked: universeDraftStageUnlocked(id, lottery),
-        done:
-          id === 'lottery'
-            ? lotteryComplete
-            : id === 'prospects'
-              ? ready && reachedDraft
-              : draftBoard?.completed === true,
+        done: id === 'lottery' ? lotteryComplete : id === 'prospects' ? ready && reachedDraft : draftBoard?.completed === true,
         current: stage === id,
       };
     });
   });
 
   function prefersReducedMotion(): boolean {
-    return (
-      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
+    return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   function clearLotteryTimers(): void {
@@ -488,12 +454,7 @@
     void controller
       .dispatch(
         { type: 'reveal-hot-seat-lottery', entries: 1 },
-        {
-          busyLabel:
-            target === 1
-              ? 'Opening the No. 1 envelope…'
-              : `Opening the Pick #${String(target)} envelope…`,
-        },
+        { busyLabel: target === 1 ? 'Opening the No. 1 envelope…' : `Opening the Pick #${String(target)} envelope…` },
       )
       .then((ok) => {
         if (destroyed || ok) return;
@@ -532,10 +493,7 @@
       if (destroyed || !pendingSkip) return;
       if (controller.busy) return;
       const current = controller.lotteryView ?? retainedLottery;
-      const counts =
-        current === null
-          ? lotteryCounts()
-          : { count: current.revealCount, total: current.totalEntries };
+      const counts = current === null ? lotteryCounts() : { count: current.revealCount, total: current.totalEntries };
       if (counts === null) return;
       if (counts.count >= counts.total) {
         pendingSkip = false;
@@ -544,10 +502,7 @@
       }
       pendingSkip = false;
       const entries = Math.max(1, counts.total - counts.count);
-      const ok = await controller.dispatch(
-        { type: 'reveal-hot-seat-lottery', entries },
-        { busyLabel: 'Skipping to the final order…' },
-      );
+      const ok = await controller.dispatch({ type: 'reveal-hot-seat-lottery', entries }, { busyLabel: 'Skipping to the final order…' });
       if (destroyed) return;
       skipPending = false;
       if (!ok) {
@@ -579,10 +534,7 @@
     if (entries <= 0) return;
     chosenStage = 'lottery';
     pauseLottery();
-    void controller.dispatch(
-      { type: 'reveal-hot-seat-lottery', entries },
-      { busyLabel: `Revealing through pick #${String(targetPick)}…` },
-    );
+    void controller.dispatch({ type: 'reveal-hot-seat-lottery', entries }, { busyLabel: `Revealing through pick #${String(targetPick)}…` });
   }
 
   function skipLotteryToResults(): void {
@@ -629,10 +581,7 @@
     const nextUserPick = draftBoard?.nextUserPickNumber ?? null;
     void controller.dispatch(
       { type: 'simulate-hot-seat-draft-picks' },
-      {
-        busyLabel:
-          nextUserPick !== null ? `Simulating to pick #${nextUserPick}…` : 'Finishing the draft…',
-      },
+      { busyLabel: nextUserPick !== null ? `Simulating to pick #${nextUserPick}…` : 'Finishing the draft…' },
     );
   }
 
@@ -681,10 +630,7 @@
               : draftBoard.onClock
                 ? null
                 : {
-                    label:
-                      draftBoard.nextUserPickNumber !== null
-                        ? `Sim to pick #${draftBoard.nextUserPickNumber}`
-                        : 'Finish draft',
+                    label: draftBoard.nextUserPickNumber !== null ? `Sim to pick #${draftBoard.nextUserPickNumber}` : 'Finish draft',
                     icon: simIcon,
                     disabled: controller.busy,
                     onclick: simToNextPick,
@@ -724,9 +670,7 @@
             Auto-draw · {lottery.revealCount} / {lottery.totalEntries}
           {:else}
             <span class="hs-draft-room-chip-dot" aria-hidden="true"></span>
-            {lottery !== null
-              ? `${String(lottery.revealCount)} / ${String(lottery.totalEntries)} picks revealed`
-              : '14 picks sealed'}
+            {lottery !== null ? `${String(lottery.revealCount)} / ${String(lottery.totalEntries)} picks revealed` : '14 picks sealed'}
           {/if}
         </span>
       {/if}
@@ -786,9 +730,7 @@
               </span>
               <span class="hs-draft-stage-copy">
                 <strong>{step.label}</strong>
-                <span class="hs-draft-stage-meta text-[var(--hs-muted)] hs-type-micro truncate"
-                  >{step.meta}</span
-                >
+                <span class="hs-draft-stage-meta text-[var(--hs-muted)] hs-type-micro truncate">{step.meta}</span>
               </span>
             </Button>
           </li>
@@ -831,12 +773,7 @@
                 {/snippet}
               </Alert>
             {:else}
-              <LoadingState
-                variant="skeleton"
-                lines={6}
-                title="Loading the top prospects"
-                message="Pulling the big board together."
-              />
+              <LoadingState variant="skeleton" lines={6} title="Loading the top prospects" message="Pulling the big board together." />
             {/if}
           {:else if draftBoard !== null}
             <FranchiseUniverseDraftBoard
@@ -853,12 +790,7 @@
               {/snippet}
             </Alert>
           {:else}
-            <LoadingState
-              variant="skeleton"
-              lines={6}
-              title="Loading the draft board"
-              message="Setting up the war room."
-            />
+            <LoadingState variant="skeleton" lines={6} title="Loading the draft board" message="Setting up the war room." />
           {/if}
         </div>
       {/key}
@@ -894,11 +826,7 @@
     padding: 1.1rem 1.25rem 1rem;
     border-bottom: 1px solid var(--hs-line-soft);
     background:
-      radial-gradient(
-        62% 160% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 18%, transparent) 0%,
-        transparent 64%
-      ),
+      radial-gradient(62% 160% at 0% 0%, color-mix(in oklab, var(--hs-rim) 18%, transparent) 0%, transparent 64%),
       linear-gradient(180deg, rgb(18 22 30 / 0.5) 0%, transparent 100%);
   }
 
@@ -1024,11 +952,7 @@
   :global(.hs-draft-stage[data-current='true']) {
     border-color: color-mix(in oklab, var(--hs-select) 56%, var(--hs-line));
     background:
-      radial-gradient(
-        90% 160% at 0% 0%,
-        color-mix(in oklab, var(--hs-select) 14%, transparent) 0%,
-        transparent 72%
-      ),
+      radial-gradient(90% 160% at 0% 0%, color-mix(in oklab, var(--hs-select) 14%, transparent) 0%, transparent 72%),
       linear-gradient(180deg, rgb(17 20 27 / 0.96), rgb(8 10 14 / 0.96));
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
     color: var(--hs-ink);

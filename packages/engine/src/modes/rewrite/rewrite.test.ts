@@ -1,7 +1,39 @@
 import { describe, expect, test } from 'bun:test';
-import { playerIdSchema, rewriteRunStateSchema, rewriteScenarioSchema, seedSchema, type RewriteGameResult, type RewritePlayerBox, type RewriteRunState, type RewriteScenario } from '@hoop-rush/data-contracts';
+import {
+  playerIdSchema,
+  rewriteRunStateSchema,
+  rewriteScenarioSchema,
+  seedSchema,
+  type RewriteGameResult,
+  type RewritePlayerBox,
+  type RewriteRunState,
+  type RewriteScenario,
+} from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE, buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
-import { advanceRewritePlayoffs, advanceRewriteRegular, buildRewriteSchedule, computeRewriteMinutePlan, createRewriteRun, evaluateRewriteAchievements, rewriteAwards, rewriteFidelity, rewriteGameplanPreview, rewriteHistoryTracker, rewriteLeaderboards, rewriteNextUserFixture, rewriteLastTenRecord, rewritePlayoffDayOffset, rewritePlayerAggregates, rewritePlayerIdentityFit, rewriteRosterStats, rewriteSeriesNeededWins, rewriteSeriesWinner, rewriteStandings, rewriteStoryMoments, rewriteTeamStats } from './index.ts';
+import {
+  advanceRewritePlayoffs,
+  advanceRewriteRegular,
+  buildRewriteSchedule,
+  computeRewriteMinutePlan,
+  createRewriteRun,
+  evaluateRewriteAchievements,
+  rewriteAwards,
+  rewriteFidelity,
+  rewriteGameplanPreview,
+  rewriteHistoryTracker,
+  rewriteLeaderboards,
+  rewriteNextUserFixture,
+  rewriteLastTenRecord,
+  rewritePlayoffDayOffset,
+  rewritePlayerAggregates,
+  rewritePlayerIdentityFit,
+  rewriteRosterStats,
+  rewriteSeriesNeededWins,
+  rewriteSeriesWinner,
+  rewriteStandings,
+  rewriteStoryMoments,
+  rewriteTeamStats,
+} from './index.ts';
 import { createEngineContext } from '../../sim/kernel.ts';
 import { recoverRewriteFatigue, rewriteCpuRotation, rewriteGameStrain, rewriteInjuryProbability } from './internal.ts';
 
@@ -13,18 +45,11 @@ const ROSTER_SIZE = 10;
 function fixtureScenario(teamCount = TEAM_COUNT): RewriteScenario {
   const teams = Array.from({ length: teamCount }, (_, teamIndex) => {
     const teamId = `team-${String(teamIndex).padStart(2, '0')}`;
-    const roster: RewriteScenario['teams'][number]['roster'] = Array.from(
-      { length: ROSTER_SIZE },
-      (_, playerIndex) => ({
-        ...buildSeasonDraftCandidate({
-          franchiseId: teamId,
-          eraId: '1990s',
-          index: playerIndex,
-        }),
-        age: 21 + playerIndex,
-        isRookie: playerIndex >= 8,
-      }),
-    );
+    const roster: RewriteScenario['teams'][number]['roster'] = Array.from({ length: ROSTER_SIZE }, (_, playerIndex) => ({
+      ...buildSeasonDraftCandidate({ franchiseId: teamId, eraId: '1990s', index: playerIndex }),
+      age: 21 + playerIndex,
+      isRookie: playerIndex >= 8,
+    }));
     const realWins = teamIndex === 0 ? 67 : Math.max(18, 58 - teamIndex);
     const color = `#${((teamIndex * 7919 + 0x12345) % 0xffffff).toString(16).padStart(6, '0')}`;
     return {
@@ -113,13 +138,7 @@ function fakePlayerBox(playerId: string, points: number): RewritePlayerBox {
   };
 }
 
-function fakeRegularGame(
-  slot: number,
-  homeTeamId: string,
-  awayTeamId: string,
-  homePoints: number,
-  awayPoints: number,
-): RewriteGameResult {
+function fakeRegularGame(slot: number, homeTeamId: string, awayTeamId: string, homePoints: number, awayPoints: number): RewriteGameResult {
   return {
     gameId: `fake-${String(slot)}-${homeTeamId}-${awayTeamId}`,
     phase: 'regular',
@@ -151,13 +170,7 @@ function fakeRegularGame(
   };
 }
 
-function fakePlayoffGame(
-  round: number,
-  ordinal: number,
-  homeTeamId: string,
-  awayTeamId: string,
-  winnerTeamId: string,
-): RewriteGameResult {
+function fakePlayoffGame(round: number, ordinal: number, homeTeamId: string, awayTeamId: string, winnerTeamId: string): RewriteGameResult {
   const homePoints = winnerTeamId === homeTeamId ? 110 : 100;
   const awayPoints = winnerTeamId === awayTeamId ? 110 : 100;
   return {
@@ -236,18 +249,8 @@ describe('rewrite schedule', () => {
 describe('rewrite run creation and coaching', () => {
   test('creates a deterministic schema-valid run with native defaults', () => {
     const scenario = fixtureScenario();
-    const first = createRewriteRun({
-      runId: 'rewrite-test-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
-    const second = createRewriteRun({
-      runId: 'rewrite-test-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
+    const first = createRewriteRun({ runId: 'rewrite-test-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
+    const second = createRewriteRun({ runId: 'rewrite-test-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
     expect(second).toEqual(first);
     expect(rewriteRunStateSchema.parse(first)).toEqual(first);
     expect(first.coaching.systemId).toBe('triangle');
@@ -261,20 +264,13 @@ describe('rewrite run creation and coaching', () => {
     expect(Object.values(first.coaching.tiers).filter((tier) => tier === 'star')).toHaveLength(2);
     expect(Object.keys(first.health)).toHaveLength(30);
     for (const team of scenario.teams) {
-      expect(Object.keys(first.health[team.teamId]?.players ?? {})).toHaveLength(
-        team.roster.length,
-      );
+      expect(Object.keys(first.health[team.teamId]?.players ?? {})).toHaveLength(team.roster.length);
     }
   });
 
   test('minute plan sums to 240 with five starters and flags misuse', () => {
     const scenario = fixtureScenario();
-    const state = createRewriteRun({
-      runId: 'rewrite-plan-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
+    const state = createRewriteRun({ runId: 'rewrite-plan-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
     const plan = computeRewriteMinutePlan(scenario, state.coaching);
     const total = Object.values(plan.minuteTargets).reduce((sum, value) => sum + value, 0);
     expect(total).toBe(240);
@@ -292,43 +288,24 @@ describe('rewrite run creation and coaching', () => {
     if (userTeam === undefined) throw new Error('missing user team');
     for (const [index, player] of userTeam.roster.entries()) {
       if (player.anchors === undefined) continue;
-      player.anchors = {
-        ...player.anchors,
-        minutesPerGame: index === 0 ? 10 : 2,
-      };
+      player.anchors = { ...player.anchors, minutesPerGame: index === 0 ? 10 : 2 };
     }
     const benchPlan = computeRewriteMinutePlan(warned, {
       ...state.coaching,
-      tiers: Object.fromEntries(
-        userTeam.roster.map((player) => [player.playerId, 'bench' as const]),
-      ),
+      tiers: Object.fromEntries(userTeam.roster.map((player) => [player.playerId, 'bench' as const])),
     });
     expect(
-      benchPlan.warnings.some(
-        (warning) =>
-          warning.playerId === userTeam.roster[0]?.playerId && warning.kind === 'bench-overused',
-      ),
+      benchPlan.warnings.some((warning) => warning.playerId === userTeam.roster[0]?.playerId && warning.kind === 'bench-overused'),
     ).toBe(true);
   });
 
   test('gameplan preview describes the native preset', () => {
     const scenario = fixtureScenario();
-    const state = createRewriteRun({
-      runId: 'rewrite-preview-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
+    const state = createRewriteRun({ runId: 'rewrite-preview-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
     const preview = rewriteGameplanPreview(scenario, state.coaching);
     expect(preview.system.isNative).toBe(true);
     expect(preview.system.identityFit).toBeGreaterThanOrEqual(90);
-    expect(preview.sliders.map((slider) => slider.id)).toEqual([
-      'pace',
-      'helpDefense',
-      'crashBoards',
-      'runSets',
-      'defensiveAggression',
-    ]);
+    expect(preview.sliders.map((slider) => slider.id)).toEqual(['pace', 'helpDefense', 'crashBoards', 'runSets', 'defensiveAggression']);
     const runSets = preview.sliders.find((slider) => slider.id === 'runSets');
     expect(runSets?.value).toBe(4);
     expect(preview.focus.id).toBe('conditioning');
@@ -337,12 +314,7 @@ describe('rewrite run creation and coaching', () => {
 
   test('player identity fit stays within 0..100 and tracks the team meter', () => {
     const scenario = fixtureScenario();
-    const state = createRewriteRun({
-      runId: 'rewrite-fit-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
+    const state = createRewriteRun({ runId: 'rewrite-fit-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
     for (const player of scenario.teams[0]?.roster ?? []) {
       const fit = rewritePlayerIdentityFit(scenario, state, player.playerId);
       expect(fit).toBeGreaterThanOrEqual(0);
@@ -391,9 +363,7 @@ describe('rewrite simulation', () => {
     }
     expect(fatigue).toBeLessThan(35);
     expect(recoverRewriteFatigue(fatigue, 1, false) + normal).toBeGreaterThan(35);
-    expect(recoverRewriteFatigue(fatigue, 1, true)).toBeLessThan(
-      recoverRewriteFatigue(fatigue, 1, false),
-    );
+    expect(recoverRewriteFatigue(fatigue, 1, true)).toBeLessThan(recoverRewriteFatigue(fatigue, 1, false));
     expect(recoverRewriteFatigue(100, 14, false)).toBe(0);
   });
 
@@ -407,35 +377,16 @@ describe('rewrite simulation', () => {
     expect(rewriteInjuryProbability(player, 35, 70, 3, false)).toBeGreaterThan(baseline);
     expect(rewriteInjuryProbability(player, 35, 30, 1, false)).toBeGreaterThan(baseline);
     expect(rewriteInjuryProbability(player, 35, 30, 3, true)).toBeGreaterThan(baseline);
-    const fragile = {
-      ...player,
-      durability: { ...player.durability, rating: 50 },
-    };
-    const ironman = {
-      ...player,
-      durability: { ...player.durability, rating: 95 },
-    };
-    expect(rewriteInjuryProbability(fragile, 35, 30, 3, false)).toBeGreaterThan(
-      rewriteInjuryProbability(ironman, 35, 30, 3, false),
-    );
+    const fragile = { ...player, durability: { ...player.durability, rating: 50 } };
+    const ironman = { ...player, durability: { ...player.durability, rating: 95 } };
+    expect(rewriteInjuryProbability(fragile, 35, 30, 3, false)).toBeGreaterThan(rewriteInjuryProbability(ironman, 35, 30, 3, false));
     expect(rewriteInjuryProbability(fragile, 48, 100, 1, true)).toBeLessThanOrEqual(0.04);
   });
 
   test('simulates regular slots deterministically and updates fatigue and standings', () => {
     const scenario = fixtureScenario();
-    const state = createRewriteRun({
-      runId: 'rewrite-sim-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
-    const first = advanceRewriteRegular(
-      state,
-      scenario,
-      DEFAULT_ERA_SIM_PROFILE,
-      createEngineContext(),
-      1,
-    );
+    const state = createRewriteRun({ runId: 'rewrite-sim-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
+    const first = advanceRewriteRegular(state, scenario, DEFAULT_ERA_SIM_PROFILE, createEngineContext(), 1);
     expect(first.simulatedSlots).toBe(1);
     expect(first.state.completedRegularSlots).toBe(1);
     expect(first.state.games).toHaveLength(15);
@@ -447,29 +398,15 @@ describe('rewrite simulation', () => {
       expect(awaySum).toBe(game.awayPoints);
     }
     const userHealth = first.state.health[scenario.teamId];
-    const maxFatigue = Math.max(
-      ...Object.values(userHealth?.players ?? {}).map((player) => player.fatigue),
-    );
+    const maxFatigue = Math.max(...Object.values(userHealth?.players ?? {}).map((player) => player.fatigue));
     expect(maxFatigue).toBeGreaterThan(0);
     const fixture = rewriteNextUserFixture(first.state, scenario);
     expect(fixture?.slot).toBe(2);
 
-    const replay = advanceRewriteRegular(
-      state,
-      scenario,
-      DEFAULT_ERA_SIM_PROFILE,
-      createEngineContext(),
-      1,
-    );
+    const replay = advanceRewriteRegular(state, scenario, DEFAULT_ERA_SIM_PROFILE, createEngineContext(), 1);
     expect(replay.state).toEqual(first.state);
 
-    const second = advanceRewriteRegular(
-      first.state,
-      scenario,
-      DEFAULT_ERA_SIM_PROFILE,
-      createEngineContext(),
-      1,
-    );
+    const second = advanceRewriteRegular(first.state, scenario, DEFAULT_ERA_SIM_PROFILE, createEngineContext(), 1);
     expect(second.state.completedRegularSlots).toBe(2);
     expect(second.state.games).toHaveLength(30);
 
@@ -481,8 +418,7 @@ describe('rewrite simulation', () => {
     for (const team of Object.values(light.health)) {
       for (const player of Object.values(team.players)) player.fatigue = 10;
     }
-    const resume = (run: RewriteRunState) =>
-      advanceRewriteRegular(run, scenario, DEFAULT_ERA_SIM_PROFILE, createEngineContext(), 1);
+    const resume = (run: RewriteRunState) => advanceRewriteRegular(run, scenario, DEFAULT_ERA_SIM_PROFILE, createEngineContext(), 1);
     expect(resume(light)).toEqual(resume(rested));
 
     const standings = rewriteStandings(second.state, scenario);
@@ -522,12 +458,7 @@ describe('rewrite simulation', () => {
 
   test('seeds playoffs from standings and advances a full round of series games', () => {
     const scenario = fixtureScenario();
-    const state = createRewriteRun({
-      runId: 'rewrite-playoff-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
+    const state = createRewriteRun({ runId: 'rewrite-playoff-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
     state.completedRegularSlots = 82;
     const eastTeams = scenario.teams.filter((team) => team.conference === 'east');
     let slot = 1;
@@ -536,12 +467,7 @@ describe('rewrite simulation', () => {
       state.games.push(fakeRegularGame(slot, scenario.teamId, opponent.teamId, 110, 90));
       slot += 1;
     }
-    const next = advanceRewritePlayoffs(
-      state,
-      scenario,
-      DEFAULT_ERA_SIM_PROFILE,
-      createEngineContext(),
-    ).state;
+    const next = advanceRewritePlayoffs(state, scenario, DEFAULT_ERA_SIM_PROFILE, createEngineContext()).state;
     expect(next.playoffs.series.filter((series) => series.round === 1)).toHaveLength(8);
     for (const series of next.playoffs.series) {
       expect(series.games).toHaveLength(1);
@@ -552,12 +478,7 @@ describe('rewrite simulation', () => {
 
   test('never strands the user without a next playoff fixture between rounds', () => {
     const scenario = fixtureScenario();
-    let state = createRewriteRun({
-      runId: 'rewrite-playoff-strand-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
+    let state = createRewriteRun({ runId: 'rewrite-playoff-strand-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
     state.completedRegularSlots = 82;
     const eastTeams = scenario.teams.filter((team) => team.conference === 'east');
     let slot = 1;
@@ -568,12 +489,7 @@ describe('rewrite simulation', () => {
     }
     let steps = 0;
     while (state.status !== 'completed' && steps < 32) {
-      state = advanceRewritePlayoffs(
-        state,
-        scenario,
-        DEFAULT_ERA_SIM_PROFILE,
-        createEngineContext(),
-      ).state;
+      state = advanceRewritePlayoffs(state, scenario, DEFAULT_ERA_SIM_PROFILE, createEngineContext()).state;
       steps += 1;
       if (state.status === 'completed') break;
       const fixture = rewriteNextUserFixture(state, scenario);
@@ -588,12 +504,7 @@ describe('rewrite simulation', () => {
 
   test('completes the finals from a constructed deciding game', () => {
     const scenario = fixtureScenario();
-    const state = createRewriteRun({
-      runId: 'rewrite-finals-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
+    const state = createRewriteRun({ runId: 'rewrite-finals-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
     state.completedRegularSlots = 82;
     const userTeamId = scenario.teamId;
     const westTeam = scenario.teams.find((team) => team.conference === 'west');
@@ -606,14 +517,7 @@ describe('rewrite simulation', () => {
       [userTeamId, westTeam.teamId],
       [westTeam.teamId, userTeamId],
     ];
-    const winners = [
-      userTeamId,
-      westTeam.teamId,
-      userTeamId,
-      westTeam.teamId,
-      userTeamId,
-      westTeam.teamId,
-    ];
+    const winners = [userTeamId, westTeam.teamId, userTeamId, westTeam.teamId, userTeamId, westTeam.teamId];
     const seriesGames = pattern.map(([home, away], index) => {
       const winner = winners[index] ?? home;
       const game = fakePlayoffGame(4, index + 1, home, away, winner);
@@ -645,12 +549,7 @@ describe('rewrite simulation', () => {
       championTeamId: null,
       userFinish: null,
     };
-    const next = advanceRewritePlayoffs(
-      state,
-      scenario,
-      DEFAULT_ERA_SIM_PROFILE,
-      createEngineContext(),
-    ).state;
+    const next = advanceRewritePlayoffs(state, scenario, DEFAULT_ERA_SIM_PROFILE, createEngineContext()).state;
     expect(next.status).toBe('completed');
     expect(next.playoffs.championTeamId).not.toBeNull();
     expect(next.games.filter((game) => game.phase === 'playoff')).toHaveLength(7);
@@ -686,12 +585,7 @@ describe('rewrite most improved award', () => {
             return {
               ...player,
               isRookie: override.rookie ?? player.isRookie,
-              anchors: {
-                ...player.anchors,
-                pointsPerGame: override.ppg,
-                minutesPerGame: override.mpg,
-                gamesPlayed: override.gp,
-              },
+              anchors: { ...player.anchors, pointsPerGame: override.ppg, minutesPerGame: override.mpg, gamesPlayed: override.gp },
             };
           }),
         };
@@ -739,12 +633,7 @@ describe('rewrite most improved award', () => {
         home: {
           ...base.home,
           players: [
-            userLine(
-              0,
-              32,
-              { fgm: 13, fga: 24, ftm: 6, fta: 7 },
-              { seconds: 2040, rebounds: 8, assists: 6 },
-            ),
+            userLine(0, 32, { fgm: 13, fga: 24, ftm: 6, fta: 7 }, { seconds: 2040, rebounds: 8, assists: 6 }),
             userLine(1, 17, { fgm: 7, fga: 14, ftm: 3, fta: 3 }),
             userLine(2, 19, { fgm: 8, fga: 17, ftm: 3, fta: 3 }),
             userLine(3, 24, { fgm: 10, fga: 19, ftm: 4, fta: 4 }),
@@ -755,12 +644,7 @@ describe('rewrite most improved award', () => {
       };
     });
 
-    const state = createRewriteRun({
-      runId: 'rewrite-mip-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
+    const state = createRewriteRun({ runId: 'rewrite-mip-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
     state.games.push(...games);
     state.completedRegularSlots = 82;
 
@@ -795,13 +679,7 @@ describe('rewrite player aggregates and roster stats', () => {
     const lines = (overrides: Partial<RewritePlayerBox>[], fallbackId: string) =>
       overrides.map((line, index) => {
         const playerId = line.playerId ?? userTeam?.roster[index]?.playerId ?? fallbackId;
-        return {
-          ...fakePlayerBox(playerId, 0),
-          started: false,
-          seconds: 0,
-          ...line,
-          playerId,
-        };
+        return { ...fakePlayerBox(playerId, 0), started: false, seconds: 0, ...line, playerId };
       });
     return {
       gameId: input.id,
@@ -836,12 +714,7 @@ describe('rewrite player aggregates and roster stats', () => {
 
   test('roster stats keep DNP players, count GP only with seconds, and split phases', () => {
     const scenario = fixtureScenario();
-    const state = createRewriteRun({
-      runId: 'rewrite-roster-stats-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
+    const state = createRewriteRun({ runId: 'rewrite-roster-stats-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
     const userTeam = scenario.teams[0];
     const opponent = scenario.teams[1];
     if (userTeam === undefined || opponent === undefined) throw new Error('missing fixture teams');
@@ -868,28 +741,8 @@ describe('rewrite player aggregates and roster stats', () => {
       ftm: 4,
       fta: 5,
     };
-    const benchLine = {
-      playerId: played.playerId,
-      seconds: 1200,
-      points: 10,
-      rebounds: 4,
-      assists: 1,
-      fgm: 4,
-      fga: 8,
-      ftm: 2,
-      fta: 2,
-    };
-    const dnpLine = {
-      playerId: dnp.playerId,
-      seconds: 0,
-      points: 77,
-      rebounds: 11,
-      assists: 9,
-      fgm: 30,
-      fga: 40,
-      ftm: 10,
-      fta: 12,
-    };
+    const benchLine = { playerId: played.playerId, seconds: 1200, points: 10, rebounds: 4, assists: 1, fgm: 4, fga: 8, ftm: 2, fta: 2 };
+    const dnpLine = { playerId: dnp.playerId, seconds: 0, points: 77, rebounds: 11, assists: 9, fgm: 30, fga: 40, ftm: 10, fta: 12 };
     state.games.push(
       boxGame(scenario, {
         id: 'agg-regular-1',
@@ -964,12 +817,7 @@ describe('rewrite player aggregates and roster stats', () => {
 
   test('last ten counts only the ten most recent regular-season user games', () => {
     const scenario = fixtureScenario();
-    const state = createRewriteRun({
-      runId: 'rewrite-last-ten-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
+    const state = createRewriteRun({ runId: 'rewrite-last-ten-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
     const opponent = scenario.teams[1];
     if (opponent === undefined) throw new Error('missing opponent');
     for (let slot = 1; slot <= 4; slot += 1) {
@@ -984,14 +832,8 @@ describe('rewrite player aggregates and roster stats', () => {
   test('series winners honor a best-of-five first round only in round one', () => {
     const scenario = fixtureScenario();
     const bo5: RewriteScenario = { ...scenario, firstRoundBestOf: 5 };
-    const games = (winnerTeamId: string, count: number) =>
-      Array.from({ length: count }, () => ({ winnerTeamId }));
-    const r1 = {
-      round: 1,
-      highTeamId: 'team-00',
-      lowTeamId: 'team-15',
-      games: games('team-00', 3),
-    };
+    const games = (winnerTeamId: string, count: number) => Array.from({ length: count }, () => ({ winnerTeamId }));
+    const r1 = { round: 1, highTeamId: 'team-00', lowTeamId: 'team-15', games: games('team-00', 3) };
     expect(rewriteSeriesNeededWins(bo5, 1)).toBe(3);
     expect(rewriteSeriesWinner(bo5, r1)).toBe('team-00');
     expect(rewriteSeriesWinner(scenario, r1)).toBeNull();
@@ -1002,12 +844,7 @@ describe('rewrite player aggregates and roster stats', () => {
 
 describe('rewrite fidelity and achievements', () => {
   function fabricatedState(scenario: RewriteScenario): RewriteRunState {
-    return createRewriteRun({
-      runId: 'rewrite-fidelity-run',
-      runSeed: RUN_SEED,
-      scenario,
-      nowIso: NOW,
-    });
+    return createRewriteRun({ runId: 'rewrite-fidelity-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
   }
 
   test('grades rewrote, matched, and fell-short finishes', () => {
@@ -1066,9 +903,7 @@ describe('rewrite fidelity and achievements', () => {
     for (let slot = 1; slot <= 68; slot += 1) {
       lowRealState.games.push(fakeRegularGame(slot, lowRealScenario.teamId, opponentId, 110, 90));
     }
-    expect(
-      evaluateRewriteAchievements(lowRealState, lowRealScenario).map((unlock) => unlock.id),
-    ).not.toContain('rewrite-record-breaker');
+    expect(evaluateRewriteAchievements(lowRealState, lowRealScenario).map((unlock) => unlock.id)).not.toContain('rewrite-record-breaker');
   });
 
   test('revisionist champion unlocks takeover achievements', () => {

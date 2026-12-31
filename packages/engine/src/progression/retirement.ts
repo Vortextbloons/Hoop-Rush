@@ -21,12 +21,7 @@ const RETIREMENT_AGE_KEYFRAMES: readonly (readonly [age: number, probability: nu
   [45, 1],
 ];
 
-const ROLE_RETIREMENT_MODIFIER: Readonly<Record<ProgressionRole, number>> = {
-  star: -0.03,
-  starter: 0,
-  rotation: 0.025,
-  bench: 0.055,
-};
+const ROLE_RETIREMENT_MODIFIER: Readonly<Record<ProgressionRole, number>> = { star: -0.03, starter: 0, rotation: 0.025, bench: 0.055 };
 
 export interface RetirementProbabilityInput {
   age: number;
@@ -46,8 +41,7 @@ export function retirementProbability(input: RetirementProbabilityInput): number
   const ageProbability = interpolateKeyframes(RETIREMENT_AGE_KEYFRAMES, effectiveAge);
   const annualDrop = Math.max(0, previousOverall - overall);
   const peakDrop = Math.max(0, peakOverall - overall);
-  const dropPenalty =
-    Math.min(0.28, annualDrop * 0.03) + Math.min(0.18, Math.max(0, peakDrop - 4) * 0.007);
+  const dropPenalty = Math.min(0.28, annualDrop * 0.03) + Math.min(0.18, Math.max(0, peakDrop - 4) * 0.007);
   const roleModifier = ROLE_RETIREMENT_MODIFIER[role];
   return clamp(ageProbability + dropPenalty + roleModifier, 0, 0.99);
 }

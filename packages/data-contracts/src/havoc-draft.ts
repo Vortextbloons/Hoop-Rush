@@ -19,15 +19,10 @@ export const havocCatalogSourceSchema = z.object({
 });
 export type HavocCatalogSource = z.infer<typeof havocCatalogSourceSchema>;
 
-export const havocAdaptedCandidateSchema = havocSourcePlayerSchema.extend({
-  claimKey: havocClaimKeySchema,
-});
+export const havocAdaptedCandidateSchema = havocSourcePlayerSchema.extend({ claimKey: havocClaimKeySchema });
 export type HavocAdaptedCandidate = z.infer<typeof havocAdaptedCandidateSchema>;
 
-export const havocCatalogSchema = z.object({
-  source: havocCatalogSourceSchema,
-  candidates: z.array(havocAdaptedCandidateSchema).min(1),
-});
+export const havocCatalogSchema = z.object({ source: havocCatalogSourceSchema, candidates: z.array(havocAdaptedCandidateSchema).min(1) });
 export type HavocCatalog = z.infer<typeof havocCatalogSchema>;
 
 export const havocDraftCardSchema = z.object({
@@ -89,10 +84,7 @@ export const havocDraftStateSchema = z
     const drafting = state.status === 'drafting';
     const expectedPicks = state.round - 1;
     if (drafting && state.picks.length !== expectedPicks) {
-      addIssue(
-        ctx,
-        `round ${String(state.round)} requires ${String(expectedPicks)} completed picks`,
-      );
+      addIssue(ctx, `round ${String(state.round)} requires ${String(expectedPicks)} completed picks`);
     }
     if (!drafting && state.picks.length !== HAVOC_DRAFT_ROUNDS) {
       addIssue(ctx, 'a complete draft requires five picks');
@@ -126,10 +118,7 @@ export const havocDraftStateSchema = z
         addIssue(ctx, 'picked card slot does not match the pick slot');
       }
       const key = `${pick.claimKey.playerId}::${pick.claimKey.seasonKey}`;
-      if (
-        pick.card.source.playerId !== pick.claimKey.playerId ||
-        pick.card.source.seasonKey !== pick.claimKey.seasonKey
-      ) {
+      if (pick.card.source.playerId !== pick.claimKey.playerId || pick.card.source.seasonKey !== pick.claimKey.seasonKey) {
         addIssue(ctx, 'pick claim key does not match the picked card');
       }
       if (seenClaims.has(key)) {

@@ -1,9 +1,6 @@
 export { clamp, roundTo } from '../domain/math.ts';
 
-export function interpolateKeyframes(
-  keyframes: readonly (readonly [age: number, value: number])[],
-  age: number,
-): number {
+export function interpolateKeyframes(keyframes: readonly (readonly [age: number, value: number])[], age: number): number {
   const first = keyframes[0];
   const last = keyframes[keyframes.length - 1];
   if (first === undefined || last === undefined) {

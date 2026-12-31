@@ -10,10 +10,7 @@ export interface RoomSyncResponse<TSnapshot, TCommand> {
   commandCount?: number;
 }
 
-export class RoomSynchronization<
-  TSnapshot extends RoomSyncSnapshot,
-  TCommand extends { commandId: string },
-> {
+export class RoomSynchronization<TSnapshot extends RoomSyncSnapshot, TCommand extends { commandId: string }> {
   private state = { commands: [] as TCommand[], persistedCount: 0 };
 
   get commands(): TCommand[] {
@@ -66,10 +63,7 @@ export class RoomSynchronization<
     return { snapshot: response.snapshot, commandsChanged };
   }
 
-  async persist(
-    current: () => boolean,
-    append: (commands: readonly TCommand[]) => Promise<void>,
-  ): Promise<boolean> {
+  async persist(current: () => boolean, append: (commands: readonly TCommand[]) => Promise<void>): Promise<boolean> {
     const state = this.state;
     const commands = state.commands;
     if (!current()) return false;

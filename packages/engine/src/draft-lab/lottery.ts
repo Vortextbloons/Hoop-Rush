@@ -1,17 +1,14 @@
 import type { DraftLotteryResult, DraftPickObligation, LotteryEntry, PickConveyance, PickProtection } from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
 
-export const NBA_LOTTERY_ODDS_PCT: readonly number[] = [
-  14.0, 14.0, 14.0, 12.5, 10.5, 9.0, 7.5, 6.0, 4.5, 3.0, 2.0, 1.5, 1.0, 0.5,
-];
+export const NBA_LOTTERY_ODDS_PCT: readonly number[] = [14.0, 14.0, 14.0, 12.5, 10.5, 9.0, 7.5, 6.0, 4.5, 3.0, 2.0, 1.5, 1.0, 0.5];
 
 export function lotteryOddsPctForSlot(preLotterySlot: number): number {
   if (!Number.isInteger(preLotterySlot) || preLotterySlot < 1 || preLotterySlot > 14) {
     throw new Error(`lotteryOddsPctForSlot: slot must be 1..14 (got ${String(preLotterySlot)})`);
   }
   const odds = NBA_LOTTERY_ODDS_PCT[preLotterySlot - 1];
-  if (odds === undefined)
-    throw new Error(`lotteryOddsPctForSlot: no odds for slot ${String(preLotterySlot)}`);
+  if (odds === undefined) throw new Error(`lotteryOddsPctForSlot: no odds for slot ${String(preLotterySlot)}`);
   return odds;
 }
 
@@ -51,16 +48,11 @@ function validateEntries(entries: readonly LotteryEntry[]): void {
   }
 }
 
-function validateObligations(
-  picks: readonly DraftPickObligation[],
-  entryTeamIds: ReadonlySet<string>,
-): void {
+function validateObligations(picks: readonly DraftPickObligation[], entryTeamIds: ReadonlySet<string>): void {
   const originals = new Set<string>();
   for (const pick of picks) {
     if (!entryTeamIds.has(pick.originalTeamId)) {
-      throw new Error(
-        `pick obligation ${pick.pickId}: original team ${pick.originalTeamId} is not a lottery team`,
-      );
+      throw new Error(`pick obligation ${pick.pickId}: original team ${pick.originalTeamId} is not a lottery team`);
     }
     if (originals.has(pick.originalTeamId)) {
       throw new Error(`duplicate pick obligation for original team ${pick.originalTeamId}`);
@@ -68,9 +60,7 @@ function validateObligations(
     originals.add(pick.originalTeamId);
     if (pick.swapCounterpartyTeamId != null) {
       if (!entryTeamIds.has(pick.swapCounterpartyTeamId)) {
-        throw new Error(
-          `pick obligation ${pick.pickId}: swap counterparty ${pick.swapCounterpartyTeamId} is not a lottery team`,
-        );
+        throw new Error(`pick obligation ${pick.pickId}: swap counterparty ${pick.swapCounterpartyTeamId} is not a lottery team`);
       }
       if (pick.swapCounterpartyTeamId === pick.originalTeamId) {
         throw new Error(`pick obligation ${pick.pickId}: a team cannot swap with itself`);
@@ -142,13 +132,9 @@ export function resolveDraftLottery(input: ResolveDraftLotteryInput): DraftLotte
   const holderNames = new Map<string, string>(
     picks
       .filter((pick) => pick.currentHolderDisplayName != null)
-      .map((pick) => [
-        pick.currentHolderTeamId,
-        pick.currentHolderDisplayName ?? pick.currentHolderTeamId,
-      ]),
+      .map((pick) => [pick.currentHolderTeamId, pick.currentHolderDisplayName ?? pick.currentHolderTeamId]),
   );
-  const nameOf = (teamId: LotteryEntry['teamId']): string =>
-    entryByTeam.get(teamId)?.displayName ?? holderNames.get(teamId) ?? teamId;
+  const nameOf = (teamId: LotteryEntry['teamId']): string => entryByTeam.get(teamId)?.displayName ?? holderNames.get(teamId) ?? teamId;
 
   const conveyances: PickConveyance[] = [];
   for (const pick of picks) {
@@ -237,10 +223,6 @@ export function resolveDraftLottery(input: ResolveDraftLotteryInput): DraftLotte
   return {
     reveal,
     conveyances,
-    resolvedPicks: slots.map((slot) => ({
-      finalPick: slot.finalPick,
-      originalTeamId: slot.originalTeamId,
-      ownerTeamId: slot.ownerTeamId,
-    })),
+    resolvedPicks: slots.map((slot) => ({ finalPick: slot.finalPick, originalTeamId: slot.originalTeamId, ownerTeamId: slot.ownerTeamId })),
   };
 }

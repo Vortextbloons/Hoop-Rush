@@ -1,4 +1,12 @@
-import type { HavocEvent, HavocGameResult, HavocMutationId, HavocParticipantKind, HavocScoringEntry, HavocSide, Position } from '@hoop-rush/data-contracts';
+import type {
+  HavocEvent,
+  HavocGameResult,
+  HavocMutationId,
+  HavocParticipantKind,
+  HavocScoringEntry,
+  HavocSide,
+  Position,
+} from '@hoop-rush/data-contracts';
 import { POSITIONS } from '@hoop-rush/data-contracts';
 import type { HavocService, HavocWatchSession } from '@hoop-rush/application/havoc';
 import { formatHavocClock, havocEventMutationIdOf, havocEventTextOf, havocPeriodLabel, havocScoringTextOf } from './havoc-presentation';
@@ -101,8 +109,7 @@ export class HavocGamecastState {
       }
     }
     const context = {
-      playerName: (instanceId: string) =>
-        this.participants.get(instanceId)?.displayName ?? fallbackName(instanceId),
+      playerName: (instanceId: string) => this.participants.get(instanceId)?.displayName ?? fallbackName(instanceId),
       homeName: this.homeName,
       awayName: this.awayName,
       humanSide: this.humanSide,
@@ -140,9 +147,7 @@ export class HavocGamecastState {
     });
     items.sort(
       (a, b) =>
-        a.period - b.period ||
-        b.clockSeconds - a.clockSeconds ||
-        (a.kind === b.kind ? a.index - b.index : a.kind === 'event' ? -1 : 1),
+        a.period - b.period || b.clockSeconds - a.clockSeconds || (a.kind === b.kind ? a.index - b.index : a.kind === 'event' ? -1 : 1),
     );
     this.items = items;
     if (prefersReducedMotion()) this.speed = 4;
@@ -309,8 +314,7 @@ export class HavocGamecastState {
         ensure(scoring.actorInstanceId).points += scoring.points;
       }
     }
-    const kindRank = (kind: HavocParticipantKind): number =>
-      kind === 'starter' ? 0 : kind === 'replacement' ? 1 : 2;
+    const kindRank = (kind: HavocParticipantKind): number => (kind === 'starter' ? 0 : kind === 'replacement' ? 1 : 2);
     return [...lines.values()].sort(
       (a, b) =>
         kindRank(a.kind) - kindRank(b.kind) ||
@@ -347,11 +351,7 @@ export class HavocGamecastState {
   private updateAnnouncement(): void {
     const last = this.items[this.cursor - 1];
     if (last === undefined) return;
-    if (
-      last.kind === 'scoring' ||
-      last.event?.kind === 'period-end' ||
-      last.event?.kind === 'game-end'
-    ) {
+    if (last.kind === 'scoring' || last.event?.kind === 'period-end' || last.event?.kind === 'game-end') {
       this.announcement = `${last.text}. ${this.humanName} ${String(this.humanScore)}, ${this.opponentName} ${String(this.opponentScore)}.`;
     }
   }
@@ -362,10 +362,7 @@ export class HavocGamecastState {
     this.accepting = true;
     this.error = null;
     try {
-      const result = await this.service.acceptGame({
-        gameNumber: this.session.gameNumber,
-        variant: this.session.variant,
-      });
+      const result = await this.service.acceptGame({ gameNumber: this.session.gameNumber, variant: this.session.variant });
       if (this.isDestroyed()) return false;
       if (result.status === 'rejected') {
         this.error = result.rejection?.message ?? 'The game was rejected.';

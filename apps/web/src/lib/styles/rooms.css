@@ -2,8 +2,7 @@
   width: 100%;
   max-width: 1400px;
   margin: auto;
-  padding: 24px max(32px, env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom))
-    max(32px, env(safe-area-inset-left));
+  padding: 24px max(32px, env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
 }
 
 .room-nav {
@@ -243,8 +242,7 @@
     grid-template-columns: 1fr;
   }
   .room-page {
-    padding: 24px max(16px, env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom))
-      max(16px, env(safe-area-inset-left));
+    padding: 24px max(16px, env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
   .lobby-photo {
     height: 180px;

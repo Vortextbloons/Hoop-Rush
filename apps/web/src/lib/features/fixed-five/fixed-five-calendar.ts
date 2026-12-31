@@ -51,12 +51,7 @@ export function buildFixedFiveCalendar(input: {
       const homeIsSelf = entry.tag === 'h2h' ? selfId === 'p1' : game.home.teamId === selfId;
       isHome = homeIsSelf;
       opponentDisplayName = homeIsSelf ? game.away.displayName : game.home.displayName;
-      const selfWon =
-        entry.tag === 'h2h'
-          ? selfId === 'p1'
-            ? game.winner === 'home'
-            : game.winner === 'away'
-          : game.winner === 'home';
+      const selfWon = entry.tag === 'h2h' ? (selfId === 'p1' ? game.winner === 'home' : game.winner === 'away') : game.winner === 'home';
       result = selfWon ? 'win' : 'loss';
       scoreLabel = homeIsSelf
         ? `${String(game.home.box.points)}–${String(game.away.box.points)}`
@@ -76,11 +71,5 @@ export function buildFixedFiveCalendar(input: {
   }
 
   const { months, games, nextGame, latestGame } = buildSeasonCalendarModel({ entries });
-  return {
-    months,
-    games,
-    revealedCount: games.filter((game) => game.result !== null).length,
-    nextGame,
-    latestGame,
-  };
+  return { months, games, revealedCount: games.filter((game) => game.result !== null).length, nextGame, latestGame };
 }

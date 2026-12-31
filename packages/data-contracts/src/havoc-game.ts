@@ -6,7 +6,13 @@ import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import { shotZoneSchema } from './result.ts';
 import { boxCountingTailShape, reboundsBoxSchema, shootingTrioShape, teamReboundsBoxSchema } from './schema-primitives.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, havocDigestSchema, havocVersionSetSchema } from './havoc-versions.ts';
+import {
+  HAVOC_MUTATION_CATALOG_VERSION,
+  HAVOC_RULES_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  havocDigestSchema,
+  havocVersionSetSchema,
+} from './havoc-versions.ts';
 import { havocEffectiveProfileSchema, havocInstanceIdSchema, havocSourcePlayerSchema } from './havoc-profile.ts';
 import { HAVOC_TEAM_EXCLUSIVE_MUTATION_IDS, havocMutationIdSchema, havocMutationPackageSchema } from './havoc-mutations.ts';
 
@@ -184,22 +190,8 @@ export function buildHavocScoringEntrySchema<TSide extends string>(sideSchema: z
     actorInstanceId: havocInstanceIdSchema,
     beneficiaryInstanceId: havocInstanceIdSchema.nullable(),
     nominalPoints: z.number().int().min(-3).max(3),
-    addends: z
-      .array(
-        z.object({
-          source: havocScoringSourceSchema,
-          points: z.number().int().min(-6).max(6),
-        }),
-      )
-      .max(8),
-    multipliers: z
-      .array(
-        z.object({
-          source: havocScoringSourceSchema,
-          factor: z.union([z.literal(2), z.literal(3)]),
-        }),
-      )
-      .max(4),
+    addends: z.array(z.object({ source: havocScoringSourceSchema, points: z.number().int().min(-6).max(6) })).max(8),
+    multipliers: z.array(z.object({ source: havocScoringSourceSchema, factor: z.union([z.literal(2), z.literal(3)]) })).max(4),
     points: z.number().int(),
     owners: z.array(havocInstanceIdSchema).max(5),
     originalEventSequence: z.number().int().nonnegative().nullable(),
@@ -219,16 +211,8 @@ const havocEventBase = z.object({
 export function buildHavocEventSchema<TSide extends string>(sideSchema: z.ZodType<TSide>) {
   return z.discriminatedUnion('kind', [
     havocEventBase.extend({ kind: z.literal('period-start') }),
-    havocEventBase.extend({
-      kind: z.literal('period-end'),
-      homeScore: z.number().int(),
-      awayScore: z.number().int(),
-    }),
-    havocEventBase.extend({
-      kind: z.literal('possession-start'),
-      possessionId: z.number().int().nonnegative(),
-      offenseSide: sideSchema,
-    }),
+    havocEventBase.extend({ kind: z.literal('period-end'), homeScore: z.number().int(), awayScore: z.number().int() }),
+    havocEventBase.extend({ kind: z.literal('possession-start'), possessionId: z.number().int().nonnegative(), offenseSide: sideSchema }),
     havocEventBase.extend({
       kind: z.literal('shot-attempt'),
       possessionId: z.number().int().nonnegative(),
@@ -641,9 +625,7 @@ export function buildHavocResultSchema<TSide extends string>(sideSchema: z.ZodTy
     });
 }
 
-export const havocGameResultSchema = buildHavocResultSchema(havocSideSchema).extend({
-  humanSide: havocHomeAwaySchema,
-});
+export const havocGameResultSchema = buildHavocResultSchema(havocSideSchema).extend({ humanSide: havocHomeAwaySchema });
 export type HavocGameResult = z.infer<typeof havocGameResultSchema>;
 
 export const havocGameSummarySchema = z.object({
@@ -655,10 +637,7 @@ export const havocGameSummarySchema = z.object({
   humanScore: z.number().int(),
   opponentScore: z.number().int(),
   outcome: z.enum(['win', 'loss']),
-  periods: z.object({
-    human: z.array(z.number().int()).min(4).max(30),
-    opponent: z.array(z.number().int()).min(4).max(30),
-  }),
+  periods: z.object({ human: z.array(z.number().int()).min(4).max(30), opponent: z.array(z.number().int()).min(4).max(30) }),
   overtimePeriods: z.number().int().nonnegative(),
   adjustments: z.number().int(),
   resultDigest: havocDigestSchema,
@@ -666,14 +645,8 @@ export const havocGameSummarySchema = z.object({
 });
 export type HavocGameSummary = z.infer<typeof havocGameSummarySchema>;
 
-export const havocAuditFindingSchema = z.object({
-  code: z.string().min(1).max(64),
-  message: z.string().min(1).max(512),
-});
+export const havocAuditFindingSchema = z.object({ code: z.string().min(1).max(64), message: z.string().min(1).max(512) });
 export type HavocAuditFinding = z.infer<typeof havocAuditFindingSchema>;
 
-export const havocGameAuditSchema = z.object({
-  ok: z.boolean(),
-  findings: z.array(havocAuditFindingSchema),
-});
+export const havocGameAuditSchema = z.object({ ok: z.boolean(), findings: z.array(havocAuditFindingSchema) });
 export type HavocGameAudit = z.infer<typeof havocGameAuditSchema>;

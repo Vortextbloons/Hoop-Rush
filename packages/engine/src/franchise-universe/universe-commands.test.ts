@@ -1,9 +1,28 @@
 import { describe, expect, test } from 'bun:test';
-import { commandIdSchema, franchiseIdSchema, universeStateSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, type UniverseCommand, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
+import {
+  commandIdSchema,
+  franchiseIdSchema,
+  universeStateSchema,
+  playerIdSchema,
+  playerVersionId,
+  seedFromString,
+  seedSchema,
+  type UniverseCommand,
+  type UniversePlayer,
+  type UniverseState,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
 import { playoffSeriesFields } from '../league/playoffs.ts';
-import { applyUniverseCommand, createUniverseBaseState, createSyntheticUniversePlayer, startUniverseDraft, type UniverseCommandEnvironment, type UniverseInitialTeam } from './index.ts';
+import {
+  applyUniverseCommand,
+  createUniverseBaseState,
+  createSyntheticUniversePlayer,
+  startUniverseDraft,
+  type UniverseCommandEnvironment,
+  type UniverseInitialTeam,
+} from './index.ts';
 import { runUniverseDraft } from './phases/draft.ts';
 import { seasonKeyForYear } from './util.ts';
 
@@ -32,9 +51,7 @@ function buildLeague(userOverall = 84): UniverseState {
       const primaryPositions = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
       const primary = primaryPositions[playerIndex % primaryPositions.length] ?? 'SF';
       const isUser = team.teamId === teams[0]?.teamId;
-      const overall = isUser
-        ? userOverall
-        : 82 + ((playerIndex + Number(team.teamId.slice(-1))) % 10);
+      const overall = isUser ? userOverall : 82 + ((playerIndex + Number(team.teamId.slice(-1))) % 10);
       players.push(
         createSyntheticUniversePlayer({
           playerId,
@@ -72,20 +89,14 @@ function buildLeague(userOverall = 84): UniverseState {
   });
 }
 
-const ENV: UniverseCommandEnvironment = {
-  nowIso: NOW,
-  profile: DEFAULT_ERA_SIM_PROFILE,
-  context: createEngineContext(),
-};
+const ENV: UniverseCommandEnvironment = { nowIso: NOW, profile: DEFAULT_ERA_SIM_PROFILE, context: createEngineContext() };
 
 type CommandPayload = { readonly type: UniverseCommand['type'] } & Record<string, unknown>;
 
 function apply(state: UniverseState, payload: CommandPayload) {
   const command = {
     ...payload,
-    commandId: commandIdSchema.parse(
-      `cmd-${String(state.revision + 1)}-${payload.type.slice(0, 12)}`,
-    ),
+    commandId: commandIdSchema.parse(`cmd-${String(state.revision + 1)}-${payload.type.slice(0, 12)}`),
     runId: state.runId,
     expectedRevision: state.revision,
   } as unknown as UniverseCommand;
@@ -127,10 +138,7 @@ describe('hot seat draft completion transitions', () => {
     const { state, template } = draftStateWithOwners(9, [USER_TEAM, CPU_A, CPU_B]);
     const manual = template[9];
     if (manual === undefined) throw new Error('missing template pick');
-    const outcome = apply(state, {
-      type: 'make-hot-seat-draft-pick',
-      prospectId: manual.prospectId,
-    });
+    const outcome = apply(state, { type: 'make-hot-seat-draft-pick', prospectId: manual.prospectId });
     expect(outcome.result.status).toBe('accepted');
     expect(outcome.state.draft?.completed).toBe(true);
     expect(outcome.state.draft?.picks).toHaveLength(12);
@@ -145,17 +153,12 @@ describe('hot seat draft completion transitions', () => {
     const { state, template } = draftStateWithOwners(7, [USER_TEAM, CPU_A, USER_TEAM, CPU_B]);
     const manual = template[7];
     if (manual === undefined) throw new Error('missing template pick');
-    const outcome = apply(state, {
-      type: 'make-hot-seat-draft-pick',
-      prospectId: manual.prospectId,
-    });
+    const outcome = apply(state, { type: 'make-hot-seat-draft-pick', prospectId: manual.prospectId });
     expect(outcome.result.status).toBe('accepted');
     expect(outcome.state.phase).toBe('lottery-and-draft');
     expect(outcome.state.draft?.completed).toBe(false);
     expect(outcome.state.draft?.picks).toHaveLength(9);
-    expect(outcome.result.notes).not.toContain(
-      'Draft complete; phase is now options-extensions-fa.',
-    );
+    expect(outcome.result.notes).not.toContain('Draft complete; phase is now options-extensions-fa.');
     expect(universeStateSchema.parse(outcome.state)).toEqual(outcome.state);
   });
 
@@ -165,10 +168,7 @@ describe('hot seat draft completion transitions', () => {
     expect(state.draft?.completed).toBe(true);
     expect(state.phase).toBe('lottery-and-draft');
 
-    const viaPick = apply(state, {
-      type: 'make-hot-seat-draft-pick',
-      prospectId: 'hs-2027-p999',
-    });
+    const viaPick = apply(state, { type: 'make-hot-seat-draft-pick', prospectId: 'hs-2027-p999' });
     expect(viaPick.result.status).toBe('accepted');
     expect(viaPick.state.phase).toBe('options-extensions-fa');
     expect(viaPick.state.draft?.picks).toHaveLength(12);
@@ -193,16 +193,8 @@ function playoffState(): UniverseState {
     championTeamId: null,
     userFinish: null,
     series: [
-      {
-        seriesId: 'r1-e0',
-        ...playoffSeriesFields(1, 0, { teamId: eastUser, seed: 1 }, { teamId: eastFoe, seed: 2 }),
-        games: [],
-      },
-      {
-        seriesId: 'r1-w0',
-        ...playoffSeriesFields(1, 0, { teamId: westHigh, seed: 1 }, { teamId: westLow, seed: 2 }),
-        games: [],
-      },
+      { seriesId: 'r1-e0', ...playoffSeriesFields(1, 0, { teamId: eastUser, seed: 1 }, { teamId: eastFoe, seed: 2 }), games: [] },
+      { seriesId: 'r1-w0', ...playoffSeriesFields(1, 0, { teamId: westHigh, seed: 1 }, { teamId: westLow, seed: 2 }), games: [] },
     ],
   };
   return state;
@@ -283,12 +275,7 @@ describe('hot seat playoff finish in one dispatch', () => {
     const start = buildLeague();
     // One user player is on a final-year deal and must hit the pool at the roll.
     start.players = start.players.map((player, index) =>
-      index === 0
-        ? {
-            ...player,
-            contract: { ...player.contract, yearsRemaining: 1, signedSeasonKey: undefined },
-          }
-        : player,
+      index === 0 ? { ...player, contract: { ...player.contract, yearsRemaining: 1, signedSeasonKey: undefined } } : player,
     );
     start.phase = 'next-season-setup';
     const outcome = apply(start, { type: 'advance-hot-seat-next-season' });

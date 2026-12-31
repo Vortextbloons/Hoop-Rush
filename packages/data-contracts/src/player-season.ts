@@ -2,7 +2,12 @@ import { playoffPerformanceSchema } from './postseason-evidence.ts';
 import { z } from 'zod';
 import { bbrefIdSchema, eraIdSchema, franchiseIdSchema, playerExternalIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { positionNormalizationVersionSchema, positionSchema, positionUnionSchema, sourcePositionSchema } from './positions.ts';
-import { simulationRatingsSchema, simulationTendenciesSchema, simulationAnchorsSchema, reconstructedThreePointProfileSchema } from './simulation.ts';
+import {
+  simulationRatingsSchema,
+  simulationTendenciesSchema,
+  simulationAnchorsSchema,
+  reconstructedThreePointProfileSchema,
+} from './simulation.ts';
 import { historicalTeamIdentitySchema, provenanceMapSchema, coverageSummarySchema } from './provenance.ts';
 import { ratingProfileSchema } from './ratings-model.ts';
 export const playerSeasonStatsSchema = z.object({
@@ -97,8 +102,7 @@ export const peakPlayerSeasonSchema = z
   })
   .refine(
     ({ seasonKey, eligibility }) =>
-      eligibility.minimumTeamGames === minimumTeamGames(seasonKey) &&
-      eligibility.teamGames >= eligibility.minimumTeamGames,
+      eligibility.minimumTeamGames === minimumTeamGames(seasonKey) && eligibility.teamGames >= eligibility.minimumTeamGames,
     { path: ['eligibility'], error: 'Team games must meet the season minimum' },
   );
 export type PeakPlayerSeason = z.infer<typeof peakPlayerSeasonSchema>;
@@ -167,13 +171,7 @@ export const rosterDetailsEntrySchema = z.object({
   heightInches: z.number().int().min(60).max(96).nullable(),
   weightLbs: z.number().int().min(120).max(400).nullable(),
   stats: playerSeasonStatsSchema,
-  statSources: z
-    .object({
-      per: z.url().optional(),
-      boxPlusMinus: z.url().optional(),
-      usageRate: z.url().optional(),
-    })
-    .optional(),
+  statSources: z.object({ per: z.url().optional(), boxPlusMinus: z.url().optional(), usageRate: z.url().optional() }).optional(),
   ratings: simulationRatingsSchema.optional(),
   tendencies: simulationTendenciesSchema.optional(),
   playoffPerformance: playoffPerformanceSchema.optional(),

@@ -1,7 +1,14 @@
-import type { HavocBattleResult, HavocMultiplayerParticipantId, HavocMultiplayerSeriesSnapshot, HavocStatLine, Position } from '@hoop-rush/data-contracts';
+import type {
+  HavocBattleResult,
+  HavocMultiplayerParticipantId,
+  HavocMultiplayerSeriesSnapshot,
+  HavocStatLine,
+  Position,
+} from '@hoop-rush/data-contracts';
 import { POSITIONS } from '@hoop-rush/data-contracts';
 import { havocProductionIndex } from '../comparison.ts';
-import { addHavocStatLine, zeroHavocStatLine } from '../aggregate.ts';export interface HavocMultiplayerSeriesMvpResult {
+import { addHavocStatLine, zeroHavocStatLine } from '../aggregate.ts';
+export interface HavocMultiplayerSeriesMvpResult {
   readonly participantId: HavocMultiplayerParticipantId;
   readonly slot: Position;
   readonly index: number;
@@ -17,9 +24,7 @@ export function havocMultiplayerSeriesMvp(
   }
   const byNumber = new Map<number, HavocBattleResult>();
   for (const result of results) byNumber.set(result.gameNumber, result);
-  const totals = new Map<Position, HavocStatLine>(
-    POSITIONS.map((slot) => [slot, zeroHavocStatLine()]),
-  );
+  const totals = new Map<Position, HavocStatLine>(POSITIONS.map((slot) => [slot, zeroHavocStatLine()]));
   let verifiedGames = 0;
   for (const game of series.games) {
     if (game.status !== 'verified') continue;

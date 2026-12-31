@@ -364,13 +364,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      to top,
-      rgb(4 6 10 / 0.96) 0%,
-      rgb(4 6 10 / 0.82) 38%,
-      rgb(4 6 10 / 0.22) 72%,
-      rgb(4 6 10 / 0.28) 100%
-    );
+    background: linear-gradient(to top, rgb(4 6 10 / 0.96) 0%, rgb(4 6 10 / 0.82) 38%, rgb(4 6 10 / 0.22) 72%, rgb(4 6 10 / 0.28) 100%);
   }
 
   .ui-mode-card[data-disabled='true'] .ui-mode-card-media img {
@@ -550,11 +544,7 @@
     border-top: 3px solid var(--ui-result-screen-accent);
     text-align: center;
     background:
-      radial-gradient(
-        ellipse at top,
-        color-mix(in srgb, var(--ui-result-screen-accent) 10%, transparent),
-        transparent 65%
-      ),
+      radial-gradient(ellipse at top, color-mix(in srgb, var(--ui-result-screen-accent) 10%, transparent), transparent 65%),
       var(--ui-panel-bg);
   }
 
@@ -617,11 +607,7 @@
     border-top: 3px solid var(--ui-result-hero-accent);
     text-align: center;
     background:
-      radial-gradient(
-        80% 110% at 50% -20%,
-        color-mix(in srgb, var(--ui-result-hero-accent) 14%, transparent),
-        transparent 70%
-      ),
+      radial-gradient(80% 110% at 50% -20%, color-mix(in srgb, var(--ui-result-hero-accent) 14%, transparent), transparent 70%),
       var(--ui-panel-bg);
   }
 
@@ -948,8 +934,7 @@
       border: 1px solid var(--color-border);
       border-radius: var(--ui-panel-radius, 0.875rem);
       --ui-dialog-pad-bottom: 1rem;
-      padding: var(--ui-dialog-pad-top) var(--ui-dialog-pad-inline-end) var(--ui-dialog-pad-bottom)
-        var(--ui-dialog-pad-inline-start);
+      padding: var(--ui-dialog-pad-top) var(--ui-dialog-pad-inline-end) var(--ui-dialog-pad-bottom) var(--ui-dialog-pad-inline-start);
     }
 
     .ui-dialog-sheet[data-state='open'] {

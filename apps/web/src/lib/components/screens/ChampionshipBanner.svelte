@@ -1,21 +1,11 @@
 <script lang="ts">
   import { Trophy } from '@lucide/svelte';
 
-  let {
-    team,
-    label,
-    celebrate = true,
-  }: {
-    team: string;
-    label: string;
-    celebrate?: boolean;
-  } = $props();
+  let { team, label, celebrate = true }: { team: string; label: string; celebrate?: boolean } = $props();
 </script>
 
 <div
-  class="relative overflow-hidden rounded-2xl border border-accent/50 bg-accent/10 p-5 sm:p-7 {celebrate
-    ? 'trophy-banner'
-    : ''}"
+  class="relative overflow-hidden rounded-2xl border border-accent/50 bg-accent/10 p-5 sm:p-7 {celebrate ? 'trophy-banner' : ''}"
   role="status"
 >
   {#if celebrate}
@@ -32,9 +22,7 @@
       <h2 class="font-display text-3xl font-extrabold tracking-tight uppercase">
         {team}
       </h2>
-      <p class="mt-1 text-sm text-muted-foreground">
-        Four rounds. Four wins each. The championship is yours.
-      </p>
+      <p class="mt-1 text-sm text-muted-foreground">Four rounds. Four wins each. The championship is yours.</p>
     </div>
   </div>
 </div>

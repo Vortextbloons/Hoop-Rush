@@ -7,11 +7,7 @@ export type RoomParticipantId = z.infer<typeof roomParticipantIdSchema>;
 
 export const roomCodeSchema = z.string().regex(/^[0-9]{4}$/);
 
-export const roomMembershipSchema = z.object({
-  roomId: idSchema,
-  participantId: roomParticipantIdSchema,
-  code: roomCodeSchema,
-});
+export const roomMembershipSchema = z.object({ roomId: idSchema, participantId: roomParticipantIdSchema, code: roomCodeSchema });
 
 export function roomDeadlineSchema<Fallback extends z.ZodType>(fallbackSchema: Fallback) {
   return z.object({
@@ -41,52 +37,26 @@ export const roomSeriesGameSchema = z.object({
 
 export const receiptDigestSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
-export const roomMemberBaseShape = {
-  participantId: roomParticipantIdSchema,
-  online: z.boolean(),
-  ready: z.boolean(),
-};
+export const roomMemberBaseShape = { participantId: roomParticipantIdSchema, online: z.boolean(), ready: z.boolean() };
 
 export function stringVersionLockFields<const Keys extends string>(keys: readonly Keys[]) {
-  return Object.fromEntries(keys.map((key) => [key, boundedString64Schema])) as {
-    [Key in Keys]: typeof boundedString64Schema;
-  };
+  return Object.fromEntries(keys.map((key) => [key, boundedString64Schema])) as { [Key in Keys]: typeof boundedString64Schema };
 }
 
 export function stringVersionLocksSchema<const Keys extends string>(keys: readonly Keys[]) {
   return z.object(stringVersionLockFields(keys));
 }
 
-export const rematchRequestPayloadSchema = z.object({
-  kind: z.literal('rematch-request'),
-});
-export const rematchConfirmPayloadSchema = z.object({
-  kind: z.literal('rematch-confirm'),
-});
-export const leavePayloadSchema = z.object({
-  kind: z.literal('leave'),
-});
+export const rematchRequestPayloadSchema = z.object({ kind: z.literal('rematch-request') });
+export const rematchConfirmPayloadSchema = z.object({ kind: z.literal('rematch-confirm') });
+export const leavePayloadSchema = z.object({ kind: z.literal('leave') });
 
-export interface SharedRoomTransport<
-  Snapshot,
-  Membership,
-  Phase,
-  CreateInput,
-  Payload,
-  VerificationReceipt,
-  CommandReceipt,
-> {
-  create(
-    settings: CreateInput,
-  ): Promise<{ snapshot: Snapshot; code: string; membership: Membership }>;
+export interface SharedRoomTransport<Snapshot, Membership, Phase, CreateInput, Payload, VerificationReceipt, CommandReceipt> {
+  create(settings: CreateInput): Promise<{ snapshot: Snapshot; code: string; membership: Membership }>;
   preview(code: string): Promise<Snapshot>;
   join(code: string): Promise<{ snapshot: Snapshot; membership: Membership }>;
   resume(roomId: string): Promise<{ snapshot: Snapshot; membership: Membership }>;
-  subscribe(
-    roomId: string,
-    handler: () => void,
-    onError?: (error: Error) => void,
-  ): { unsubscribe: () => void };
+  subscribe(roomId: string, handler: () => void, onError?: (error: Error) => void): { unsubscribe: () => void };
   verificationChallenge(roomId: string): Promise<string>;
   submitVerification(
     roomId: string,

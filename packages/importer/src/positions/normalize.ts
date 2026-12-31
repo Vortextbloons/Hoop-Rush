@@ -33,9 +33,7 @@ export function positionsForSourceLabel(label: string): readonly Position[] | un
   return POSITION_LABEL_MAP[keyFor(label)];
 }
 
-export function normalizePositionLabels(
-  labels: ReadonlySet<string> | readonly string[],
-): NormalizedPositionLabels {
+export function normalizePositionLabels(labels: ReadonlySet<string> | readonly string[]): NormalizedPositionLabels {
   const detailed = new Set<Position>();
   const unknownLabels: string[] = [];
   const sourceLabels = [...new Set([...labels].map(String))].sort();
@@ -68,10 +66,7 @@ export function primaryPositionForSource(label: string): Position {
         : token === 'F' || token === 'SF' || token === 'PF'
           ? 'F'
           : null;
-  const preferred =
-    tokenGroup === null
-      ? undefined
-      : mapped.find((position) => groupOfPosition(position) === tokenGroup);
+  const preferred = tokenGroup === null ? undefined : mapped.find((position) => groupOfPosition(position) === tokenGroup);
   return preferred ?? mapped[0] ?? 'SF';
 }
 

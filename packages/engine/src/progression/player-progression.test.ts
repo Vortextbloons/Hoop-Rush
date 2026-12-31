@@ -1,10 +1,29 @@
 import { describe, expect, it } from 'bun:test';
-import { PROGRESSION_TENDENCY_KEYS, PROGRESSION_TRAJECTORIES, SIMULATION_RATINGS, SIMULATION_TENDENCIES, playerIdSchema, positionUnionSchema, seedFromString, seedSchema, simulationTendenciesSchema, type ProgressionPlayerInput, type ProgressionTrajectory, type Seed } from '@hoop-rush/data-contracts';
+import {
+  PROGRESSION_TENDENCY_KEYS,
+  PROGRESSION_TRAJECTORIES,
+  SIMULATION_RATINGS,
+  SIMULATION_TENDENCIES,
+  playerIdSchema,
+  positionUnionSchema,
+  seedFromString,
+  seedSchema,
+  simulationTendenciesSchema,
+  type ProgressionPlayerInput,
+  type ProgressionTrajectory,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import { PROGRESSION_SKILL_FAMILIES, SKILL_FAMILY_RATINGS, progressionBaseDelta } from './families.ts';
 import { retirementProbability } from './retirement.ts';
 import { progressionRoleOf, progressionSummaryOf, simulatePlayerProgression } from './simulate.ts';
 import { applyPlaystyleReinvention, type RatingRecord, type TendencyRecord } from './tendencies.ts';
-import { assignProgressionTrajectory, growthHeadroomFactor, minutesGrowthMultiplier, peakPaceFactor, resolveCareerTrajectoryProfile } from './trajectories.ts';
+import {
+  assignProgressionTrajectory,
+  growthHeadroomFactor,
+  minutesGrowthMultiplier,
+  peakPaceFactor,
+  resolveCareerTrajectoryProfile,
+} from './trajectories.ts';
 
 function seedOf(value: string): Seed {
   return seedSchema.parse(seedFromString(value));
@@ -74,9 +93,7 @@ describe('progression skill-family curves', () => {
   it('covers every rating and tendency exactly once', () => {
     const declaredKeys: string[] = [...PROGRESSION_TENDENCY_KEYS].sort();
     expect(declaredKeys).toEqual(Object.keys(simulationTendenciesSchema.shape).sort());
-    const allRatings: string[] = PROGRESSION_SKILL_FAMILIES.flatMap((family) => [
-      ...SKILL_FAMILY_RATINGS[family],
-    ]);
+    const allRatings: string[] = PROGRESSION_SKILL_FAMILIES.flatMap((family) => [...SKILL_FAMILY_RATINGS[family]]);
     expect(allRatings).toHaveLength(18);
     expect(new Set(allRatings).size).toBe(18);
   });
@@ -88,12 +105,8 @@ describe('progression skill-family curves', () => {
     expect(progressionBaseDelta('shooting', 29)).toBeGreaterThan(0);
     expect(progressionBaseDelta('shooting', 33)).toBeGreaterThan(-0.2);
     expect(progressionBaseDelta('iq', 33)).toBeGreaterThanOrEqual(0);
-    expect(progressionBaseDelta('athleticism', 35)).toBeLessThan(
-      progressionBaseDelta('athleticism', 30),
-    );
-    expect(progressionBaseDelta('shooting', 38)).toBeGreaterThan(
-      progressionBaseDelta('athleticism', 38),
-    );
+    expect(progressionBaseDelta('athleticism', 35)).toBeLessThan(progressionBaseDelta('athleticism', 30));
+    expect(progressionBaseDelta('shooting', 38)).toBeGreaterThan(progressionBaseDelta('athleticism', 38));
     expect(progressionBaseDelta('iq', 38)).toBeGreaterThan(progressionBaseDelta('shooting', 38));
   });
 
@@ -106,9 +119,7 @@ describe('progression skill-family curves', () => {
     expect(young.rows[0]?.overall).toBe(72);
     expect(young.rows).toHaveLength(6);
     expect(young.rows[5]?.overall).toBeGreaterThan(young.rows[0]?.overall ?? 0);
-    expect(young.rows[5]?.familyScores.athleticism).toBeGreaterThan(
-      young.rows[0]?.familyScores.athleticism ?? 0,
-    );
+    expect(young.rows[5]?.familyScores.athleticism).toBeGreaterThan(young.rows[0]?.familyScores.athleticism ?? 0);
 
     const veteran = simulatePlayerProgression({
       seed: SEED_A,
@@ -122,9 +133,7 @@ describe('progression skill-family curves', () => {
     });
     const last = veteran.rows[veteran.rows.length - 1];
     expect(last).toBeDefined();
-    expect(last?.familyScores.athleticism).toBeLessThan(
-      veteran.rows[0]?.familyScores.athleticism ?? 0,
-    );
+    expect(last?.familyScores.athleticism).toBeLessThan(veteran.rows[0]?.familyScores.athleticism ?? 0);
     expect(last?.familyDeltas.athleticism ?? 0).toBeLessThan(0);
     const strengthLoss = (veteran.rows[0]?.ratings.strength ?? 0) - (last?.ratings.strength ?? 0);
     const speedLoss = (veteran.rows[0]?.ratings.speed ?? 0) - (last?.ratings.speed ?? 0);
@@ -134,9 +143,7 @@ describe('progression skill-family curves', () => {
 
 describe('hidden career trajectories', () => {
   it('assigns the same seeded arc deterministically and covers all trajectories', () => {
-    expect(assignProgressionTrajectory(SEED_A, 'p-hidden')).toBe(
-      assignProgressionTrajectory(SEED_A, 'p-hidden'),
-    );
+    expect(assignProgressionTrajectory(SEED_A, 'p-hidden')).toBe(assignProgressionTrajectory(SEED_A, 'p-hidden'));
     const seen = new Set<ProgressionTrajectory>();
     for (let index = 0; index < 500; index += 1) {
       seen.add(assignProgressionTrajectory(seedOf(`trajectory-${String(index)}`), 'p-hidden'));
@@ -152,11 +159,7 @@ describe('hidden career trajectories', () => {
     expect(ironman.declineMultiplier).toBeLessThan(steady.declineMultiplier);
     expect(ironman.longevityYears).toBeGreaterThan(0);
     const boomBustProfiles = Array.from({ length: 40 }, (_, index) =>
-      resolveCareerTrajectoryProfile(
-        seedOf(`boom-bust-${String(index)}`),
-        'p-hidden',
-        'Boom-or-Bust',
-      ),
+      resolveCareerTrajectoryProfile(seedOf(`boom-bust-${String(index)}`), 'p-hidden', 'Boom-or-Bust'),
     );
     const boom = boomBustProfiles.find((profile) => profile.boomOrBustOutcome === 'boom');
     const bust = boomBustProfiles.find((profile) => profile.boomOrBustOutcome === 'bust');
@@ -188,11 +191,7 @@ describe('hidden career trajectories', () => {
     let regressed = 0;
     for (let index = 0; index < 40; index += 1) {
       const seed = seedOf(`bust-regression-${String(index)}`);
-      const profile = resolveCareerTrajectoryProfile(
-        seed,
-        'p-progression-prospect',
-        'Boom-or-Bust',
-      );
+      const profile = resolveCareerTrajectoryProfile(seed, 'p-progression-prospect', 'Boom-or-Bust');
       if (profile.boomOrBustOutcome !== 'bust') continue;
       const result = simulatePlayerProgression({
         seed,
@@ -218,9 +217,7 @@ describe('minutes, mentorship, and role factors', () => {
       player: prospect({ age: 19, minutesPerGame: 36, trajectory: 'Steady' }),
     });
     expect(heavy.rows[5]?.overall).toBeGreaterThan(buried.rows[5]?.overall ?? 0);
-    expect(heavy.rows[5]?.familyScores.athleticism).toBeGreaterThan(
-      buried.rows[5]?.familyScores.athleticism ?? 0,
-    );
+    expect(heavy.rows[5]?.familyScores.athleticism).toBeGreaterThan(buried.rows[5]?.familyScores.athleticism ?? 0);
   });
 
   it('applies veteran mentorship boosts only to young players', () => {
@@ -232,12 +229,7 @@ describe('minutes, mentorship, and role factors', () => {
     const elite = simulatePlayerProgression({
       seed: SEED_A,
       years: 5,
-      player: prospect({
-        age: 19,
-        minutesPerGame: 28,
-        trajectory: 'Steady',
-        mentorship: 'elite',
-      }),
+      player: prospect({ age: 19, minutesPerGame: 28, trajectory: 'Steady', mentorship: 'elite' }),
     });
     expect(elite.rows[5]?.overall).toBeGreaterThan(none.rows[5]?.overall ?? 0);
     expect(elite.rows[5]?.familyScores.iq).toBeGreaterThan(none.rows[5]?.familyScores.iq ?? 0);
@@ -301,12 +293,9 @@ describe('young-player development pace', () => {
       });
       threeYearGains.push((threeYear.rows[3]?.overall ?? 0) - (threeYear.rows[0]?.overall ?? 0));
     }
-    const mean = (values: readonly number[]): number =>
-      values.reduce((sum, value) => sum + value, 0) / values.length;
+    const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
     expect(mean(oneYearGains)).toBeGreaterThanOrEqual(1.75);
-    expect(
-      oneYearGains.filter((gain) => gain <= 0).length / oneYearGains.length,
-    ).toBeLessThanOrEqual(0.15);
+    expect(oneYearGains.filter((gain) => gain <= 0).length / oneYearGains.length).toBeLessThanOrEqual(0.15);
     expect(mean(threeYearGains)).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -342,17 +331,12 @@ describe('young-player development pace', () => {
   it('varies development by player: temperament spread and late-bloomer timing', () => {
     const temperaments: number[] = [];
     for (let index = 0; index < 100; index += 1) {
-      const profile = resolveCareerTrajectoryProfile(
-        seedOf(`temperament-${String(index)}`),
-        'p-hidden',
-        'Steady',
-      );
+      const profile = resolveCareerTrajectoryProfile(seedOf(`temperament-${String(index)}`), 'p-hidden', 'Steady');
       temperaments.push(profile.growthTemperament);
       expect(profile.growthTemperament).toBeGreaterThanOrEqual(0.78);
       expect(profile.growthTemperament).toBeLessThanOrEqual(1.22);
     }
-    const temperamentMean =
-      temperaments.reduce((sum, value) => sum + value, 0) / temperaments.length;
+    const temperamentMean = temperaments.reduce((sum, value) => sum + value, 0) / temperaments.length;
     expect(temperamentMean).toBeGreaterThanOrEqual(0.95);
     expect(temperamentMean).toBeLessThanOrEqual(1.05);
 
@@ -361,24 +345,16 @@ describe('young-player development pace', () => {
         const result = simulatePlayerProgression({
           seed: seedOf(`variance-timing-${String(index)}`),
           years,
-          player: prospect({
-            age: 19,
-            minutesPerGame: 28,
-            trajectory,
-            potentialOverall: 86,
-          }),
+          player: prospect({ age: 19, minutesPerGame: 28, trajectory, potentialOverall: 86 }),
         });
         return (result.rows[years]?.overall ?? 0) - (result.rows[0]?.overall ?? 0);
       });
-    const meanOf = (values: readonly number[]): number =>
-      values.reduce((sum, value) => sum + value, 0) / values.length;
+    const meanOf = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
     const steadyAge22 = gainsOf('Steady', 3);
     const lateAge22 = gainsOf('Late Bloomer', 3);
     // Late bloomers visibly lag at 22, then catch up by 29.
     expect(meanOf(lateAge22)).toBeLessThanOrEqual(meanOf(steadyAge22) - 2);
-    expect(meanOf(gainsOf('Late Bloomer', 10))).toBeGreaterThanOrEqual(
-      meanOf(gainsOf('Steady', 10)) - 1,
-    );
+    expect(meanOf(gainsOf('Late Bloomer', 10))).toBeGreaterThanOrEqual(meanOf(gainsOf('Steady', 10)) - 1);
     // Same-trajectory players spread out mid-development (P90-P10 at 23).
     const sorted = [...gainsOf('Steady', 4)].sort((a, b) => a - b);
     const p10 = sorted[Math.floor(sorted.length * 0.1)] ?? 0;
@@ -393,12 +369,7 @@ describe('young-player development pace', () => {
       const result = simulatePlayerProgression({
         seed: seedOf(`ceiling-break-${String(index)}`),
         years: 6,
-        player: prospect({
-          age: 19,
-          minutesPerGame: 30,
-          trajectory: 'Steady',
-          potentialOverall: 78,
-        }),
+        player: prospect({ age: 19, minutesPerGame: 30, trajectory: 'Steady', potentialOverall: 78 }),
       });
       const peakRow = Math.max(...result.rows.map((row) => row.overall));
       maxOver = Math.max(maxOver, peakRow - 78);
@@ -437,12 +408,7 @@ describe('organic playstyle reinvention', () => {
   it('shifts a passing slasher toward playmaking and leaves younger players untouched', () => {
     const playmaker = applyPlaystyleReinvention({
       tendencies: SLASHER_TENDENCIES,
-      ratings: {
-        ...SLASHER_RATINGS,
-        passing: 74,
-        offensiveIq: 70,
-        ballHandling: 72,
-      },
+      ratings: { ...SLASHER_RATINGS, passing: 74, offensiveIq: 70, ballHandling: 72 },
       positions: ['PG', 'SG'],
       age: 35,
       athleticDelta: -4,
@@ -450,9 +416,7 @@ describe('organic playstyle reinvention', () => {
     });
     expect(playmaker.tendencies.driveRate).toBeLessThan(SLASHER_TENDENCIES.driveRate);
     expect(playmaker.tendencies.passRate).toBeGreaterThan(SLASHER_TENDENCIES.passRate);
-    expect(playmaker.tendencies.pickAndRollBallHandlerRate).toBeGreaterThan(
-      SLASHER_TENDENCIES.pickAndRollBallHandlerRate,
-    );
+    expect(playmaker.tendencies.pickAndRollBallHandlerRate).toBeGreaterThan(SLASHER_TENDENCIES.pickAndRollBallHandlerRate);
 
     const young = applyPlaystyleReinvention({
       tendencies: SLASHER_TENDENCIES,
@@ -499,9 +463,7 @@ describe('organic playstyle reinvention', () => {
     });
     const agedRows = result.rows.filter((row) => row.year >= 1);
     expect(agedRows.some((row) => row.topTendencyShift !== null)).toBe(true);
-    expect(agedRows[agedRows.length - 1]?.tendencies.driveRate).toBeLessThan(
-      SLASHER_TENDENCIES.driveRate,
-    );
+    expect(agedRows[agedRows.length - 1]?.tendencies.driveRate).toBeLessThan(SLASHER_TENDENCIES.driveRate);
   });
 });
 
@@ -518,33 +480,15 @@ describe('offseason retirement and determinism', () => {
   });
 
   it('raises retirement probability with age, drop-off, and a reduced role', () => {
-    const base = {
-      age: 34,
-      overall: 78,
-      previousOverall: 78,
-      peakOverall: 78,
-      role: 'starter' as const,
-    };
+    const base = { age: 34, overall: 78, previousOverall: 78, peakOverall: 78, role: 'starter' as const };
     expect(retirementProbability({ ...base, age: 29 })).toBe(0);
     expect(retirementProbability({ ...base, age: 32, overall: 89, previousOverall: 89 })).toBe(0);
-    expect(retirementProbability({ ...base, age: 31 })).toBeLessThan(
-      retirementProbability({ ...base, age: 38 }),
+    expect(retirementProbability({ ...base, age: 31 })).toBeLessThan(retirementProbability({ ...base, age: 38 }));
+    expect(retirementProbability({ ...base, role: 'bench' })).toBeGreaterThan(retirementProbability({ ...base, role: 'star' }));
+    expect(retirementProbability({ ...base, previousOverall: 83, overall: 74, peakOverall: 86 })).toBeGreaterThan(
+      retirementProbability(base),
     );
-    expect(retirementProbability({ ...base, role: 'bench' })).toBeGreaterThan(
-      retirementProbability({ ...base, role: 'star' }),
-    );
-    expect(
-      retirementProbability({ ...base, previousOverall: 83, overall: 74, peakOverall: 86 }),
-    ).toBeGreaterThan(retirementProbability(base));
-    expect(
-      retirementProbability({
-        age: 45,
-        overall: 70,
-        previousOverall: 72,
-        peakOverall: 80,
-        role: 'bench',
-      }),
-    ).toBe(1);
+    expect(retirementProbability({ age: 45, overall: 70, previousOverall: 72, peakOverall: 80, role: 'bench' })).toBe(1);
   });
 
   it('retires an aging bench veteran and ends the arc on the retirement offseason', () => {

@@ -49,11 +49,7 @@
       <header class="mb-4 flex justify-end">
         <ActionRow>
           {#snippet primary()}
-            <Button
-              tone="primary"
-              loading={resultState?.busy ?? false}
-              onclick={() => void startNewRun()}
-            >
+            <Button tone="primary" loading={resultState?.busy ?? false} onclick={() => void startNewRun()}>
               {resultState?.busy ? 'Starting another run…' : 'Start another run'}
             </Button>
           {/snippet}
@@ -61,9 +57,7 @@
       </header>
       <CapRushReportView report={resultState.report} />
       <div class="mt-10 flex justify-center">
-        <ActionLink href={resolve('cap-rush/history/')} tone="ghost" size="sm">
-          Run history
-        </ActionLink>
+        <ActionLink href={resolve('cap-rush/history/')} tone="ghost" size="sm">Run history</ActionLink>
       </div>
     {:else if resultState.postseasonInProgress}
       <EmptyState
@@ -76,11 +70,7 @@
         {/snippet}
       </EmptyState>
     {:else if resultState.seasonInProgress}
-      <EmptyState
-        kind="empty"
-        title="The season is not finished"
-        message="Finish all 82 games to unlock the final report."
-      >
+      <EmptyState kind="empty" title="The season is not finished" message="Finish all 82 games to unlock the final report.">
         {#snippet actions()}
           <ActionLink href={resolve('cap-rush/run/')}>Continue the season</ActionLink>
         {/snippet}

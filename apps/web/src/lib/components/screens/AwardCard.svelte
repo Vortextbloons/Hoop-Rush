@@ -92,8 +92,7 @@
   .bcast-award-card[data-decided='true'] {
     border-color: color-mix(in oklab, #f5b82e 38%, rgb(255 255 255 / 0.11));
     background:
-      radial-gradient(100% 100% at 100% 0%, rgb(245 184 46 / 0.09) 0%, transparent 52%),
-      linear-gradient(160deg, #191b23 0%, #111218 80%);
+      radial-gradient(100% 100% at 100% 0%, rgb(245 184 46 / 0.09) 0%, transparent 52%), linear-gradient(160deg, #191b23 0%, #111218 80%);
   }
 
   .bcast-award-card[data-user='true'] {

@@ -1,6 +1,15 @@
 import type { Confidence, ProvenanceKind, SimulationRatings, ReconstructedThreePointProfile } from '@hoop-rush/data-contracts';
 import { clamp } from '../json.ts';
-import { observed, possessionExposure, ratePer100, shootingRate, stabilizedRate, effectiveTrueShooting, usageFor, fieldPossessionExposure } from './season-evidence.ts';
+import {
+  observed,
+  possessionExposure,
+  ratePer100,
+  shootingRate,
+  stabilizedRate,
+  effectiveTrueShooting,
+  usageFor,
+  fieldPossessionExposure,
+} from './season-evidence.ts';
 import type { StatsRow } from './stats.ts';
 import type { DerivationInput, SeasonContext } from './v2.ts';
 
@@ -30,37 +39,18 @@ export function threePointEvidence(
   const priorRate = prior?.priorRate ?? 0.35;
   const priorAttempts = prior?.priorAttempts ?? 250;
   const accuracy =
-    (Math.min(made, attempted) + (prior?.makes ?? 0) + priorRate * priorAttempts) /
-    (attempted + (prior?.attempts ?? 0) + priorAttempts);
+    (Math.min(made, attempted) + (prior?.makes ?? 0) + priorRate * priorAttempts) / (attempted + (prior?.attempts ?? 0) + priorAttempts);
   const volume = stabilizedRate(stats, 'tpa', 0, era.pace, 150);
-  const threeEraCorrection = clamp(
-    (0.355 - Math.min(0.355, 0.31 + era.league3PARate * 0.15)) * 0.25,
-    0,
-    0.01,
-  );
+  const threeEraCorrection = clamp((0.355 - Math.min(0.355, 0.31 + era.league3PARate * 0.15)) * 0.25, 0, 0.01);
   const lowAttemptPenalty = attempted < 400 ? ((400 - attempted) / 400) * 12 : 0;
-  return {
-    value:
-      64 +
-      (accuracy + threeEraCorrection - 0.355) * 390 +
-      Math.min(5, volume * 0.4) -
-      lowAttemptPenalty,
-    accuracy,
-    volume,
-  };
+  return { value: 64 + (accuracy + threeEraCorrection - 0.355) * 390 + Math.min(5, volume * 0.4) - lowAttemptPenalty, accuracy, volume };
 }
 
 function softCap(value: number, knee = 88): number {
   return value <= knee ? value : knee + 3 * Math.log1p(value - knee);
 }
 
-function tailStretch(
-  value: number,
-  highKnee: number,
-  lowKnee: number,
-  highFactor = 1.6,
-  lowFactor = 1.35,
-): number {
+function tailStretch(value: number, highKnee: number, lowKnee: number, highFactor = 1.6, lowFactor = 1.35): number {
   if (value > highKnee) return highKnee + (value - highKnee) * highFactor;
   if (value < lowKnee) return lowKnee - (lowKnee - value) * lowFactor;
   return value;
@@ -74,29 +64,16 @@ export function estimateAttributes(
   const pace = input.era.pace;
   const exposure = possessionExposure(stats, pace);
   const sample = exposure >= 1500 ? 'high' : exposure >= 400 ? 'medium' : 'low';
-  const group =
-    input.position === 'PG' || input.position === 'SG' ? 'G' : input.position === 'C' ? 'C' : 'F';
-  const estimate = (
-    value: number,
-    fields: string[],
-    kind: ProvenanceKind = 'derived',
-    evidenceSample = exposure,
-  ): AttributeEstimate => ({
+  const group = input.position === 'PG' || input.position === 'SG' ? 'G' : input.position === 'C' ? 'C' : 'F';
+  const estimate = (value: number, fields: string[], kind: ProvenanceKind = 'derived', evidenceSample = exposure): AttributeEstimate => ({
     value: clamp(value, 0, 100),
     kind,
     fields,
     confidence:
-      kind === 'estimated' || kind === 'reconstructed'
-        ? 'low'
-        : evidenceSample >= 1500
-          ? 'high'
-          : evidenceSample >= 400
-            ? 'medium'
-            : 'low',
+      kind === 'estimated' || kind === 'reconstructed' ? 'low' : evidenceSample >= 1500 ? 'high' : evidenceSample >= 400 ? 'medium' : 'low',
     notesCode: kind === 'estimated' ? 'statistical-prior-v1' : 'attribute-evidence-v1',
   });
-  const rate = (key: string, prior: number, priorExposure = 150) =>
-    stabilizedRate(stats, key, prior, pace, priorExposure);
+  const rate = (key: string, prior: number, priorExposure = 150) => stabilizedRate(stats, key, prior, pace, priorExposure);
   const available = (key: string) => observed(stats, key) !== null;
   const usage = usageFor(stats, pace);
   const assists = rate('assists', 4.5);
@@ -110,9 +87,7 @@ export function estimateAttributes(
   const ts = effectiveTrueShooting(stats, input.era.league3PARate);
   const ft = shootingRate(stats, 'ftm', 'fta', input.ratePriors?.freeThrowPctPrior ?? 0.76, 35);
   const ftRating = ft === null ? 68 : ft * 100;
-  const fg2Prior =
-    input.era.league2pPct ??
-    clamp(0.46 + (100 - pace) * 0.0015 + input.era.league3PARate * 0.16, 0.42, 0.54);
+  const fg2Prior = input.era.league2pPct ?? clamp(0.46 + (100 - pace) * 0.0015 + input.era.league3PARate * 0.16, 0.42, 0.54);
   const zone = (
     made: string,
     attempted: string,
@@ -137,12 +112,8 @@ export function estimateAttributes(
     shootingRate(
       {
         ...stats,
-        twoMade: available('fgm')
-          ? (observed(stats, 'fgm') ?? 0) - (observed(stats, 'tpm') ?? 0)
-          : null,
-        twoAttempted: available('fga')
-          ? (observed(stats, 'fga') ?? 0) - (observed(stats, 'tpa') ?? 0)
-          : null,
+        twoMade: available('fgm') ? (observed(stats, 'fgm') ?? 0) - (observed(stats, 'tpm') ?? 0) : null,
+        twoAttempted: available('fga') ? (observed(stats, 'fga') ?? 0) - (observed(stats, 'tpa') ?? 0) : null,
       },
       'twoMade',
       'twoAttempted',
@@ -153,86 +124,55 @@ export function estimateAttributes(
   const twoVolume = exposure > 0 ? (twoAttempts * 100) / (exposure + 200) : 0;
   const twoScoring = clamp((twoVolume - 12) * 0.6, -4, 8);
   const insideFallback = 65 + clamp((fg2 - fg2Prior) * 110, -15, 20) + twoScoring;
-  const midrangeFallback =
-    60 +
-    clamp(((ft ?? 0.72) - 0.72) * 40, -10, 10) +
-    Math.max(0, twoScoring) * creationWeight * 0.75;
-  const three = threePointEvidence(stats, input.era, {
-    makes: 0,
-    attempts: 0,
-    priorRate: input.ratePriors?.threePointPctPrior ?? 0.35,
-  });
+  const midrangeFallback = 60 + clamp(((ft ?? 0.72) - 0.72) * 40, -10, 10) + Math.max(0, twoScoring) * creationWeight * 0.75;
+  const three = threePointEvidence(stats, input.era, { makes: 0, attempts: 0, priorRate: input.ratePriors?.threePointPctPrior ?? 0.35 });
   const threeEstimate =
     three === null
       ? estimate(
-          reconstructed === undefined
-            ? 30 + (ft ?? 0.7) * 25
-            : 65 + (reconstructed.accuracyConservative - 0.355) * 300,
+          reconstructed === undefined ? 30 + (ft ?? 0.7) * 25 : 65 + (reconstructed.accuracyConservative - 0.355) * 300,
           reconstructed?.evidence.sourceFields ?? ['ftm', 'fta'],
           reconstructed === undefined ? 'estimated' : 'reconstructed',
         )
-      : estimate(
-          three.value,
-          ['tpm', 'tpa', 'minutes'],
-          'derived',
-          (observed(stats, 'tpa') ?? 0) * 4,
-        );
+      : estimate(three.value, ['tpm', 'tpa', 'minutes'], 'derived', (observed(stats, 'tpa') ?? 0) * 4);
   const rebound = (key: string, chances: string, prior: number, slope: number) => {
     const chance = observed(stats, chances);
     const collected = observed(stats, key);
-    const tracked = observed(
-      stats,
-      key === 'offensiveRebounds' ? 'trackedOffensiveRebounds' : 'trackedDefensiveRebounds',
-    );
+    const tracked = observed(stats, key === 'offensiveRebounds' ? 'trackedOffensiveRebounds' : 'trackedDefensiveRebounds');
     const chanceAdjustment =
       chance !== null && tracked !== null && chance > 0
         ? clamp((tracked / chance - (key === 'offensiveRebounds' ? 0.45 : 0.65)) * 15, -5, 5)
         : 0;
-    const fallback =
-      (ratePer100(stats, 'rebounds', pace) ?? 9) * (key === 'offensiveRebounds' ? 0.25 : 0.75);
+    const fallback = (ratePer100(stats, 'rebounds', pace) ?? 9) * (key === 'offensiveRebounds' ? 0.25 : 0.75);
     return estimate(
       softCap(
         (key === 'offensiveRebounds' ? 48 : 60) +
           ((collected === null ? fallback : rate(key, prior, 1000)) - prior) * slope +
           chanceAdjustment,
       ),
-      collected === null
-        ? ['rebounds', 'minutes']
-        : [key, 'minutes', ...(chance !== null ? [chances] : [])],
+      collected === null ? ['rebounds', 'minutes'] : [key, 'minutes', ...(chance !== null ? [chances] : [])],
       collected === null ? 'estimated' : 'derived',
     );
   };
   const honors = Array.isArray(stats.honors) ? stats.honors : [];
   const allDefense = honors.includes('DEF1') ? 1 : honors.includes('DEF2') ? 0.65 : 0;
-  const drebPer100 =
-    ratePer100(stats, 'defensiveRebounds', pace) ??
-    (ratePer100(stats, 'rebounds', pace) ?? 9) * 0.75;
+  const drebPer100 = ratePer100(stats, 'defensiveRebounds', pace) ?? (ratePer100(stats, 'rebounds', pace) ?? 9) * 0.75;
   const blocks = available('blocks')
     ? rate('blocks', group === 'C' ? 2 : 0.7, 1000)
     : (group === 'C' ? 2.2 : group === 'F' ? 1.0 : 0.5) +
-      0.6 *
-        (clamp((drebPer100 - 7) * 0.35, -0.5, 2.2) +
-          clamp(((input.heightInches ?? 78) - 78) * 0.35, -0.7, 1.4) +
-          allDefense * 0.8);
+      0.6 * (clamp((drebPer100 - 7) * 0.35, -0.5, 2.2) + clamp(((input.heightInches ?? 78) - 78) * 0.35, -0.7, 1.4) + allDefense * 0.8);
   const steals = available('steals')
     ? rate('steals', group === 'G' ? 1.6 : 1.1, 1000)
-    : (group === 'G' ? 1.6 : group === 'F' ? 1.1 : 0.8) +
-      0.6 * (clamp((drebPer100 - 7) * 0.08, -0.3, 0.8) + allDefense * 0.5);
+    : (group === 'G' ? 1.6 : group === 'F' ? 1.1 : 0.8) + 0.6 * (clamp((drebPer100 - 7) * 0.08, -0.3, 0.8) + allDefense * 0.5);
   const fouls = rate('fouls', 3.8, 1000);
   const rimPct = observed(stats, 'defFgPct');
   const rimAttempts = observed(stats, 'defRimFga');
   const rimBaseline = observed(stats, 'leagueRimFgPct') ?? 0.62;
   const rimMargin =
-    rimPct !== null && rimAttempts !== null && rimAttempts > 0
-      ? ((rimBaseline - rimPct) * rimAttempts) / (rimAttempts + 100)
-      : null;
+    rimPct !== null && rimAttempts !== null && rimAttempts > 0 ? ((rimBaseline - rimPct) * rimAttempts) / (rimAttempts + 100) : null;
   const interiorBase = group === 'C' ? 65 : group === 'F' ? 58 : 45;
   const blockReference = group === 'C' ? 2 : group === 'F' ? 1 : 0.5;
   const blockContainment = interiorBase + clamp((blocks - blockReference) * 10, -10, 28);
-  const interior =
-    rimMargin === null
-      ? blockContainment
-      : 0.6 * blockContainment + 0.4 * (interiorBase + clamp(rimMargin * 140, -15, 15));
+  const interior = rimMargin === null ? blockContainment : 0.6 * blockContainment + 0.4 * (interiorBase + clamp(rimMargin * 140, -15, 15));
   const deflections = ratePer100(stats, 'deflections', pace);
   const contests = ratePer100(stats, 'contestedShots3pt', pace);
   const hasPerimeter = deflections !== null || contests !== null;
@@ -243,45 +183,30 @@ export function estimateAttributes(
     ? perimeterPrior +
       0.6 *
         hustleWeight *
-        (60 +
-          clamp(((deflections ?? 2.5) - 2.5) * 5, -10, 14) +
-          clamp(((contests ?? 3) - 3) * 2, -6, 8) -
-          perimeterPrior)
+        (60 + clamp(((deflections ?? 2.5) - 2.5) * 5, -10, 14) + clamp(((contests ?? 3) - 3) * 2, -6, 8) - perimeterPrior)
     : perimeterPrior;
   const boxouts = ratePer100(stats, 'boxOuts', pace);
   const defensiveDiscipline =
-    66 +
-    allDefense * 13 +
-    clamp((3.8 - fouls) * 5, -16, 12) +
-    (boxouts === null ? 0 : clamp((boxouts - 1.5) * 1.5, -3, 5) * hustleWeight);
+    66 + allDefense * 13 + clamp((3.8 - fouls) * 5, -16, 12) + (boxouts === null ? 0 : clamp((boxouts - 1.5) * 1.5, -3, 5) * hustleWeight);
   const drives = ratePer100(stats, 'drives', pace);
   const speed = observed(stats, 'avgSpeed');
   const height = input.heightInches ?? 78;
-  const mass =
-    input.weightLbs != null && input.weightLbs > 0 ? input.weightLbs * (78 / height) ** 2 : null;
+  const mass = input.weightLbs != null && input.weightLbs > 0 ? input.weightLbs * (78 / height) ** 2 : null;
   const jump = observed(stats, 'maxVerticalInches');
   const ageValue = input.age ?? 26;
   const development = ageValue < 24 ? (24 - ageValue) * 0.8 : 0;
-  const declineBase =
-    ageValue > 28 ? (ageValue - 28) * 0.5 + Math.pow(Math.max(0, ageValue - 33), 1.35) * 0.85 : 0;
+  const declineBase = ageValue > 28 ? (ageValue - 28) * 0.5 + Math.pow(Math.max(0, ageValue - 33), 1.35) * 0.85 : 0;
   const declineScale = group === 'G' ? 1.25 : group === 'C' ? 0.8 : 1;
   const ageDecline = clamp(development + declineBase * declineScale, 0, 14);
-  const sizeAdjustment =
-    clamp((78 - height) * 0.5, -4, 4) + (mass === null ? 0 : clamp((220 - mass) * 0.04, -3, 3));
-  const speedPrior =
-    (group === 'G' ? 72 : group === 'F' ? 68 : 58) + sizeAdjustment * 1.1 - ageDecline;
-  const verticalSize =
-    clamp((76 - height) * 1.1, -8, 7) + (mass === null ? 0 : clamp((205 - mass) * 0.07, -5, 5));
+  const sizeAdjustment = clamp((78 - height) * 0.5, -4, 4) + (mass === null ? 0 : clamp((220 - mass) * 0.04, -3, 3));
+  const speedPrior = (group === 'G' ? 72 : group === 'F' ? 68 : 58) + sizeAdjustment * 1.1 - ageDecline;
+  const verticalSize = clamp((76 - height) * 1.1, -8, 7) + (mass === null ? 0 : clamp((205 - mass) * 0.07, -5, 5));
   const rimFinish = shootingRate(stats, 'insideFgm', 'insideFga', 0.62, 150);
-  const verticalPrior =
-    (group === 'C' ? 63 : 66) +
-    clamp(verticalSize, -8, 8) * (rimFinish === null ? 1 : 0.4) -
-    ageDecline * 1.3;
+  const verticalPrior = (group === 'C' ? 63 : 66) + clamp(verticalSize, -8, 8) * (rimFinish === null ? 1 : 0.4) - ageDecline * 1.3;
   const driveExposure = fieldPossessionExposure(stats, 'drives', pace);
   const driveWeight = driveExposure / (driveExposure + 400);
   const rimPrior = group === 'C' ? 7 : 4;
-  const rimPressure =
-    rimFinish === null ? 0 : clamp((rate('insideFga', rimPrior, 600) - rimPrior) * 1.5, -3, 8);
+  const rimPressure = rimFinish === null ? 0 : clamp((rate('insideFga', rimPrior, 600) - rimPrior) * 1.5, -3, 8);
   const lift = rimFinish === null ? 0 : clamp((rimFinish - 0.62) * 65, -6, 9);
   const result: Record<keyof SimulationRatings, AttributeEstimate> = {
     insideScoring: zone('insideFgm', 'insideFga', 0.62, 125, insideFallback),
@@ -344,29 +269,17 @@ export function estimateAttributes(
     defensiveRebound: rebound('defensiveRebounds', 'defRebChances', 6.5, 6),
     interiorDefense: estimate(
       softCap(interior + allDefense * (group === 'C' ? 6 : group === 'F' ? 10 : 2)),
-      rimMargin === null
-        ? ['blocks', 'minutes', 'position']
-        : ['defFgPct', 'defRimFga', 'blocks', 'minutes', 'position'],
+      rimMargin === null ? ['blocks', 'minutes', 'position'] : ['defFgPct', 'defRimFga', 'blocks', 'minutes', 'position'],
       rimMargin === null ? 'estimated' : 'derived',
       (rimAttempts ?? 0) * 5,
     ),
     perimeterDefense: estimate(
       softCap(perimeter + allDefense * (group === 'C' ? 2 : clamp((92 - perimeter) * 0.6, 6, 20))),
-      hasPerimeter
-        ? ['steals', 'deflections', 'contestedShots3pt', 'hustleMinutes', 'minutes']
-        : ['steals', 'minutes'],
+      hasPerimeter ? ['steals', 'deflections', 'contestedShots3pt', 'hustleMinutes', 'minutes'] : ['steals', 'minutes'],
       'estimated',
     ),
-    steal: estimate(
-      softCap(60 + (steals - 1.5) * 17),
-      ['steals', 'minutes'],
-      available('steals') ? 'derived' : 'estimated',
-    ),
-    block: estimate(
-      softCap(60 + (blocks - 1) * 13),
-      ['blocks', 'minutes'],
-      available('blocks') ? 'derived' : 'estimated',
-    ),
+    steal: estimate(softCap(60 + (steals - 1.5) * 17), ['steals', 'minutes'], available('steals') ? 'derived' : 'estimated'),
+    block: estimate(softCap(60 + (blocks - 1) * 13), ['blocks', 'minutes'], available('blocks') ? 'derived' : 'estimated'),
     defensiveIq: estimate(
       defensiveDiscipline,
       ['fouls', 'minutes', ...(boxouts === null ? [] : ['boxOuts', 'hustleMinutes'])],
@@ -389,28 +302,14 @@ export function estimateAttributes(
       'estimated',
     ),
     strength: estimate(
-      mass === null
-        ? 62
-        : clamp(
-            62 +
-              (mass - 220) * 0.22 +
-              (mass - (group === 'C' ? 245 : group === 'F' ? 225 : 200)) * 0.18,
-            30,
-            97,
-          ),
+      mass === null ? 62 : clamp(62 + (mass - 220) * 0.22 + (mass - (group === 'C' ? 245 : group === 'F' ? 225 : 200)) * 0.18, 30, 97),
       ['heightInches', 'weightLbs'],
       'estimated',
     ),
     vertical: estimate(
       jump === null ? verticalPrior + rimPressure + lift : 70 + (jump - 28) * 2,
       jump === null
-        ? [
-            'position',
-            'heightInches',
-            'weightLbs',
-            'age',
-            ...(rimFinish === null ? [] : ['insideFgm', 'insideFga', 'minutes']),
-          ]
+        ? ['position', 'heightInches', 'weightLbs', 'age', ...(rimFinish === null ? [] : ['insideFgm', 'insideFga', 'minutes'])]
         : ['maxVerticalInches'],
       jump === null ? 'estimated' : 'derived',
       jump === null ? 0 : 1500,
@@ -440,8 +339,7 @@ export function estimateAttributes(
       result[key].fields.push('honors');
     }
   }
-  for (const estimate of Object.values(result))
-    if (estimate.kind === 'derived' && sample === 'low') estimate.confidence = 'low';
+  for (const estimate of Object.values(result)) if (estimate.kind === 'derived' && sample === 'low') estimate.confidence = 'low';
   if (reconstructed !== undefined && result.threePoint.kind === 'reconstructed') {
     result.threePoint.confidence = reconstructed.confidence;
     result.threePoint.notesCode = 'three-point-reconstruction-v1';

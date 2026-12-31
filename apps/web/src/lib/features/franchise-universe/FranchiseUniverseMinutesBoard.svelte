@@ -6,11 +6,7 @@
     type UniverseTeamHealth,
   } from '@hoop-rush/data-contracts';
   import MinutesBoard from '#lib/components/basketball/MinutesBoard.svelte';
-  import type {
-    MinutesBoardBadge,
-    MinutesBoardGroup,
-    MinutesBoardRow,
-  } from '#lib/ui/player-view.js';
+  import type { MinutesBoardBadge, MinutesBoardGroup, MinutesBoardRow } from '#lib/ui/player-view.js';
   import { formatPositions } from '#lib/player-positions.js';
   import { minuteGapMessage } from './universe-rotation-draft.js';
 
@@ -45,12 +41,8 @@
   } = $props();
 
   const lockedSet = $derived(new Set(lockedIds));
-  const playerById = $derived(
-    new Map<string, UniversePlayer>(roster.map((player) => [player.playerId, player])),
-  );
-  const totalMinutes = $derived(
-    roster.reduce((sum, player) => sum + (minuteTargets[player.playerId] ?? 0), 0),
-  );
+  const playerById = $derived(new Map<string, UniversePlayer>(roster.map((player) => [player.playerId, player])));
+  const totalMinutes = $derived(roster.reduce((sum, player) => sum + (minuteTargets[player.playerId] ?? 0), 0));
   const gapMessage = $derived(minuteGapMessage(UNIVERSE_MINUTE_TOTAL - totalMinutes));
 
   function toRow(player: UniversePlayer, slotIndex: number | null): MinutesBoardRow {
@@ -60,10 +52,7 @@
     const delta = saved !== undefined ? minutes - saved : null;
     const entry = health?.players[player.playerId];
     const hasLimit =
-      entry !== undefined &&
-      (entry.returnGamesRemaining ?? 0) > 0 &&
-      entry.minutesLimit !== null &&
-      entry.minutesLimit !== undefined;
+      entry !== undefined && (entry.returnGamesRemaining ?? 0) > 0 && entry.minutesLimit !== null && entry.minutesLimit !== undefined;
     const limitMinutes = hasLimit ? entry.minutesLimit : null;
     const badges: MinutesBoardBadge[] = [];
     if (isStarter && minutes < 1) {
@@ -107,20 +96,11 @@
       .filter((player) => !startingFive.includes(player.playerId))
       .sort(
         (left, right) =>
-          right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-          left.displayName.localeCompare(right.displayName),
+          right.summaryRatings.overallRating - left.summaryRatings.overallRating || left.displayName.localeCompare(right.displayName),
       );
     return [
-      {
-        key: 'starters',
-        label: 'Starters',
-        rows: starterRows.map(({ player, index }) => toRow(player, index)),
-      },
-      {
-        key: 'reserves',
-        label: 'Bench',
-        rows: reserveRows.map((player) => toRow(player, null)),
-      },
+      { key: 'starters', label: 'Starters', rows: starterRows.map(({ player, index }) => toRow(player, index)) },
+      { key: 'reserves', label: 'Bench', rows: reserveRows.map((player) => toRow(player, null)) },
     ];
   });
 </script>

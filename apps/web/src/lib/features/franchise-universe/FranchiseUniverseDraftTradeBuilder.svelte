@@ -19,13 +19,7 @@
   import TradeVerdictBar from '#lib/components/basketball/trade/TradeVerdictBar.svelte';
   import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
   import { useUniverseController } from './universe-context.js';
-  import {
-    formatMoneyForScenario,
-    frozenAssetIdsOf,
-    teamColorsOf,
-    teamIdentityOf,
-    teamPayrollDollarsOf,
-  } from './universe-presentation.js';
+  import { formatMoneyForScenario, frozenAssetIdsOf, teamColorsOf, teamIdentityOf, teamPayrollDollarsOf } from './universe-presentation.js';
   import { flavorMapOf } from './universe-flavor.js';
   import {
     availableTradeSelection,
@@ -50,10 +44,7 @@
   type RoundFilter = 'all' | 'first' | 'second';
   type NeedPosition = 'ALL' | Position;
 
-  const QUICK_FILTERS: readonly {
-    readonly value: DraftTradeQuickFilter;
-    readonly label: string;
-  }[] = [
+  const QUICK_FILTERS: readonly { readonly value: DraftTradeQuickFilter; readonly label: string }[] = [
     { value: 'all', label: 'All' },
     { value: 'picks', label: 'Picks' },
     { value: 'PG', label: 'PG' },
@@ -78,20 +69,13 @@
     { value: 'second', label: '2nd round' },
   ];
 
-  let {
-    run,
-    draftBoard,
-  }: {
-    run: UniverseState;
-    draftBoard: UniverseDraftBoardView;
-  } = $props();
+  let { run, draftBoard }: { run: UniverseState; draftBoard: UniverseDraftBoardView } = $props();
 
   const controller = useUniverseController();
 
   const scenarioId = $derived(run.header.scenarioId);
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
-  const abbrOf = (teamId: string): string =>
-    teamById.get(teamId as FranchiseId)?.abbreviation ?? teamId.slice(0, 3).toUpperCase();
+  const abbrOf = (teamId: string): string => teamById.get(teamId as FranchiseId)?.abbreviation ?? teamId.slice(0, 3).toUpperCase();
   const playerById = $derived(new Map(run.players.map((p) => [p.playerId, p])));
 
   const remainingSlots = $derived(draftBoard.order.slice(draftBoard.picks.length));
@@ -123,9 +107,7 @@
 
   let partnerTeamId = $state<string | null>(null);
   const partnerId = $derived(partnerTeamId ?? defaultPartnerId);
-  const partnerTeam = $derived(
-    partnerId === null ? null : (teamById.get(partnerId as FranchiseId) ?? null),
-  );
+  const partnerTeam = $derived(partnerId === null ? null : (teamById.get(partnerId as FranchiseId) ?? null));
 
   let marketTab = $state<MarketTab>('live');
   let marketYear = $state<'all' | number>('all');
@@ -154,22 +136,12 @@
 
   const allUserPieces = $derived(piecesFor(run.userTeamId));
   const allPartnerPieces = $derived(partnerId === null ? [] : piecesFor(partnerId));
-  const userPieces = $derived(
-    filterDraftTradePieces(filterTradePieces(allUserPieces, searchQuery), sendFilter),
-  );
-  const partnerPieces = $derived(
-    filterDraftTradePieces(filterTradePieces(allPartnerPieces, searchQuery), recvFilter),
-  );
+  const userPieces = $derived(filterDraftTradePieces(filterTradePieces(allUserPieces, searchQuery), sendFilter));
+  const partnerPieces = $derived(filterDraftTradePieces(filterTradePieces(allPartnerPieces, searchQuery), recvFilter));
 
-  const futureYears = $derived(
-    [...new Set(pickMarket.future.map((pick) => pick.draftYear))].sort(
-      (left, right) => left - right,
-    ),
-  );
+  const futureYears = $derived([...new Set(pickMarket.future.map((pick) => pick.draftYear))].sort((left, right) => left - right));
   const marketSource = $derived(
-    marketTab === 'live'
-      ? pickMarket.live
-      : pickMarket.future.filter((pick) => marketYear === 'all' || pick.draftYear === marketYear),
+    marketTab === 'live' ? pickMarket.live : pickMarket.future.filter((pick) => marketYear === 'all' || pick.draftYear === marketYear),
   );
   const marketPicks = $derived(
     marketSource.filter((pick) => {
@@ -181,13 +153,7 @@
     first: marketSource.filter((pick) => pick.round === 1).length,
     second: marketSource.filter((pick) => pick.round === 2).length,
   });
-  const needTargets = $derived(
-    draftProspectTargetsAtPosition(
-      draftBoard.entries,
-      needPosition === 'ALL' ? 'all' : needPosition,
-      3,
-    ),
-  );
+  const needTargets = $derived(draftProspectTargetsAtPosition(draftBoard.entries, needPosition === 'ALL' ? 'all' : needPosition, 3));
 
   const targetedPick = $derived.by((): DraftPickMarketEntry | null => {
     if (recvAssetIds.length !== 1) return null;
@@ -202,49 +168,28 @@
     return {
       sides: [
         { teamId: run.userTeamId, playerIds: sent.playerIds, assetIds: sent.assetIds },
-        {
-          teamId: partnerId as FranchiseId,
-          playerIds: received.playerIds,
-          assetIds: received.assetIds,
-        },
+        { teamId: partnerId as FranchiseId, playerIds: received.playerIds, assetIds: received.assetIds },
       ],
     };
   });
 
-  const hasPieces = $derived(
-    (proposal?.sides[0]?.playerIds.length ?? 0) + (proposal?.sides[0]?.assetIds.length ?? 0) > 0,
-  );
-  const hasIncoming = $derived(
-    (proposal?.sides[1]?.playerIds.length ?? 0) + (proposal?.sides[1]?.assetIds.length ?? 0) > 0,
-  );
+  const hasPieces = $derived((proposal?.sides[0]?.playerIds.length ?? 0) + (proposal?.sides[0]?.assetIds.length ?? 0) > 0);
+  const hasIncoming = $derived((proposal?.sides[1]?.playerIds.length ?? 0) + (proposal?.sides[1]?.assetIds.length ?? 0) > 0);
   const readyToOffer = $derived(hasPieces && hasIncoming && partnerId !== null);
   const proposalKey = $derived(proposal === null ? '' : JSON.stringify(proposal));
 
   const sentLines = $derived(
-    tradeSelectionLines(allUserPieces, [
-      ...(proposal?.sides[0]?.playerIds ?? []),
-      ...(proposal?.sides[0]?.assetIds ?? []),
-    ]),
+    tradeSelectionLines(allUserPieces, [...(proposal?.sides[0]?.playerIds ?? []), ...(proposal?.sides[0]?.assetIds ?? [])]),
   );
   const receivedLines = $derived(
-    tradeSelectionLines(allPartnerPieces, [
-      ...(proposal?.sides[1]?.playerIds ?? []),
-      ...(proposal?.sides[1]?.assetIds ?? []),
-    ]),
+    tradeSelectionLines(allPartnerPieces, [...(proposal?.sides[1]?.playerIds ?? []), ...(proposal?.sides[1]?.assetIds ?? [])]),
   );
 
-  const salaryOf = (id: string): number | undefined =>
-    playerById.get(id as PlayerId)?.contract.salaryDollars;
+  const salaryOf = (id: string): number | undefined => playerById.get(id as PlayerId)?.contract.salaryDollars;
   const userPayrollSim = $derived(teamPayrollDollarsOf(run, run.userTeamId));
-  const outgoingSalarySim = $derived(
-    sumTradeSalaries(proposal?.sides[0]?.playerIds ?? [], salaryOf),
-  );
-  const incomingSalarySim = $derived(
-    sumTradeSalaries(proposal?.sides[1]?.playerIds ?? [], salaryOf),
-  );
-  const salaryImpact = $derived(
-    tradeSalaryImpact(userPayrollSim, outgoingSalarySim, incomingSalarySim),
-  );
+  const outgoingSalarySim = $derived(sumTradeSalaries(proposal?.sides[0]?.playerIds ?? [], salaryOf));
+  const incomingSalarySim = $derived(sumTradeSalaries(proposal?.sides[1]?.playerIds ?? [], salaryOf));
+  const salaryImpact = $derived(tradeSalaryImpact(userPayrollSim, outgoingSalarySim, incomingSalarySim));
 
   // --- debounced preview (mirrors the trade room evaluation pattern) ---
   let preview = $state<UniverseDraftTradePreviewView | null>(null);
@@ -310,14 +255,10 @@
       preview,
     }),
   );
-  const verdictReasons = $derived(
-    previewCurrent && preview !== null && !preview.executable ? preview.reasons.slice(1, 4) : [],
-  );
+  const verdictReasons = $derived(previewCurrent && preview !== null && !preview.executable ? preview.reasons.slice(1, 4) : []);
   // Preserve the old gating: only a current, non-executable preview blocks
   // the offer; the engine prices the package on dispatch otherwise.
-  const offerBlocked = $derived(
-    !readyToOffer || controller.busy || (previewCurrent && preview !== null && !preview.executable),
-  );
+  const offerBlocked = $derived(!readyToOffer || controller.busy || (previewCurrent && preview !== null && !preview.executable));
   const offerDisabledReason = $derived.by((): string | null => {
     if (!offerBlocked) return null;
     if (controller.busy) return 'Trade desk is busy — wait for the current move to finish.';
@@ -344,11 +285,7 @@
       .replace(/[^A-Za-z]/g, '')
       .slice(0, 3)
       .toUpperCase();
-    return {
-      teamId: teamId as FranchiseId,
-      abbreviation: cleaned || teamId.slice(0, 3).toUpperCase(),
-      colors: teamColorsOf(teamId),
-    };
+    return { teamId: teamId as FranchiseId, abbreviation: cleaned || teamId.slice(0, 3).toUpperCase(), colors: teamColorsOf(teamId) };
   }
 
   function marketPickStyle(pick: DraftPickMarketEntry): string {
@@ -363,8 +300,7 @@
 
   function marketPickMeta(pick: DraftPickMarketEntry): string {
     if (pick.source === 'live') {
-      const conveyed =
-        pick.originalTeamId !== pick.teamId ? ` · via ${abbrOf(pick.originalTeamId)}` : '';
+      const conveyed = pick.originalTeamId !== pick.teamId ? ` · via ${abbrOf(pick.originalTeamId)}` : '';
       return `Round ${String(pick.round)}${conveyed}`;
     }
     return `${pick.round === 1 ? '1st' : '2nd'} round · ${pick.protection}`;
@@ -440,15 +376,11 @@
   }
 
   function isUserSelected(piece: TradePieceOption): boolean {
-    return piece.kind === 'player'
-      ? sendPlayerIds.includes(piece.id)
-      : sendAssetIds.includes(piece.id);
+    return piece.kind === 'player' ? sendPlayerIds.includes(piece.id) : sendAssetIds.includes(piece.id);
   }
 
   function isPartnerSelected(piece: TradePieceOption): boolean {
-    return piece.kind === 'player'
-      ? recvPlayerIds.includes(piece.id)
-      : recvAssetIds.includes(piece.id);
+    return piece.kind === 'player' ? recvPlayerIds.includes(piece.id) : recvAssetIds.includes(piece.id);
   }
 
   function changePartner(next: string): void {
@@ -487,15 +419,11 @@
 <section class="hs-trade-desk" aria-label="Draft-night pick market and trade builder">
   <header class="hs-trade-desk-head">
     <div class="min-w-0">
-      <p class="hs-trade-desk-kicker m-0 hs-type-micro font-bold uppercase">
-        Draft night · Pick market
-      </p>
-      <h3 class="hs-trade-desk-title text-[var(--hs-ink)] font-display font-extrabold uppercase">
-        Trade for a pick
-      </h3>
+      <p class="hs-trade-desk-kicker m-0 hs-type-micro font-bold uppercase">Draft night · Pick market</p>
+      <h3 class="hs-trade-desk-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Trade for a pick</h3>
       <p class="hs-trade-desk-copy text-[var(--hs-muted)] hs-type-label">
-        Target a pick from the board, name the position you're after, and see the package priced
-        live. Live picks, future firsts, and players can all be moved.
+        Target a pick from the board, name the position you're after, and see the package priced live. Live picks, future firsts, and
+        players can all be moved.
       </p>
     </div>
     <div class="hs-trade-desk-pulse" aria-label="Pick market summary">
@@ -517,11 +445,7 @@
       />
       <div class="hs-market-rounds" role="group" aria-label="Filter pick round">
         {#each ROUND_OPTIONS as option (option.value)}
-          <Button
-            variant="chip"
-            aria-pressed={marketRound === option.value}
-            onclick={() => (marketRound = option.value)}
-          >
+          <Button variant="chip" aria-pressed={marketRound === option.value} onclick={() => (marketRound = option.value)}>
             {roundLabel(option.value)}
           </Button>
         {/each}
@@ -530,22 +454,10 @@
 
     {#if marketTab === 'future' && futureYears.length > 0}
       <div class="hs-market-years" role="group" aria-label="Filter draft year">
-        <span class="hs-market-year-label text-[var(--hs-muted)] hs-type-micro font-bold uppercase"
-          >Year</span
-        >
-        <Button
-          variant="chip"
-          aria-pressed={marketYear === 'all'}
-          onclick={() => setMarketYear('all')}
-        >
-          All years
-        </Button>
+        <span class="hs-market-year-label text-[var(--hs-muted)] hs-type-micro font-bold uppercase">Year</span>
+        <Button variant="chip" aria-pressed={marketYear === 'all'} onclick={() => setMarketYear('all')}>All years</Button>
         {#each futureYears as year (year)}
-          <Button
-            variant="chip"
-            aria-pressed={marketYear === year}
-            onclick={() => setMarketYear(year)}
-          >
+          <Button variant="chip" aria-pressed={marketYear === year} onclick={() => setMarketYear(year)}>
             {year}
           </Button>
         {/each}
@@ -553,29 +465,17 @@
     {/if}
 
     <div class="hs-market-need">
-      <span class="hs-market-need-label text-[var(--hs-muted)] hs-type-micro font-bold uppercase"
-        >Draft a…</span
-      >
-      <div
-        class="hs-market-need-pills flex flex-wrap items-center gap-1"
-        role="group"
-        aria-label="Position of need"
-      >
+      <span class="hs-market-need-label text-[var(--hs-muted)] hs-type-micro font-bold uppercase">Draft a…</span>
+      <div class="hs-market-need-pills flex flex-wrap items-center gap-1" role="group" aria-label="Position of need">
         {#each NEED_OPTIONS as option (option.value)}
-          <Button
-            variant="chip"
-            aria-pressed={needPosition === option.value}
-            onclick={() => (needPosition = option.value)}
-          >
+          <Button variant="chip" aria-pressed={needPosition === option.value} onclick={() => (needPosition = option.value)}>
             {option.label}
           </Button>
         {/each}
       </div>
       {#if needPosition !== 'ALL' && needTargets.length > 0}
         <div class="hs-market-radar" aria-label={`Top available ${needPosition} prospects`}>
-          <span class="hs-market-radar-label hs-type-micro font-bold uppercase"
-            >Top available {needPosition}</span
-          >
+          <span class="hs-market-radar-label hs-type-micro font-bold uppercase">Top available {needPosition}</span>
           {#each needTargets as target, index (target.scouted.prospectId)}
             <span class="hs-market-radar-chip">
               <em>{index + 1}</em>
@@ -585,9 +485,7 @@
           {/each}
         </div>
       {:else if needPosition !== 'ALL'}
-        <span class="hs-market-need-hint text-[var(--hs-dim)] hs-type-micro"
-          >No available {needPosition} prospects on the board.</span
-        >
+        <span class="hs-market-need-hint text-[var(--hs-dim)] hs-type-micro">No available {needPosition} prospects on the board.</span>
       {:else}
         <span class="hs-market-need-hint text-[var(--hs-dim)] hs-type-micro">
           Pick a position and the market surfaces the top available prospects there.
@@ -597,9 +495,7 @@
 
     {#if marketPicks.length === 0}
       <p class="hs-market-empty m-0 text-[var(--hs-muted)] hs-type-label text-center">
-        {marketTab === 'live'
-          ? 'No rival picks match this round filter.'
-          : 'No tradeable future picks match these filters.'}
+        {marketTab === 'live' ? 'No rival picks match this round filter.' : 'No tradeable future picks match these filters.'}
       </p>
     {:else}
       <div class="hs-market-grid">
@@ -662,9 +558,7 @@
           {/if}
         </span>
       </span>
-      <Button size="sm" tone="ghost" disabled={controller.busy} onclick={clearTarget}>
-        Remove target
-      </Button>
+      <Button size="sm" tone="ghost" disabled={controller.busy} onclick={clearTarget}>Remove target</Button>
     </div>
   {/if}
 
@@ -692,18 +586,12 @@
   <div class="hs-trade-columns">
     <section class="hs-trade-column" data-side="send" aria-label="Pieces you send">
       <div class="hs-trade-column-head">
-        <p
-          class="hs-trade-column-title m-0 text-[var(--hs-ink)] hs-type-label font-extrabold uppercase whitespace-nowrap"
-        >
+        <p class="hs-trade-column-title m-0 text-[var(--hs-ink)] hs-type-label font-extrabold uppercase whitespace-nowrap">
           You send <span>{abbrOf(run.userTeamId)}</span>
         </p>
         <div class="hs-trade-quick" role="group" aria-label="Filter your pieces">
           {#each QUICK_FILTERS as option (option.value)}
-            <Button
-              variant="chip"
-              aria-pressed={sendFilter === option.value}
-              onclick={() => (sendFilter = option.value)}
-            >
+            <Button variant="chip" aria-pressed={sendFilter === option.value} onclick={() => (sendFilter = option.value)}>
               {option.label}
             </Button>
           {/each}
@@ -720,9 +608,7 @@
         {:else}
           <div class="hs-trade-empty grid text-[var(--hs-muted)] hs-type-label text-center">
             <span>
-              {allUserPieces.length === 0
-                ? 'No pieces available to send.'
-                : 'No pieces on your side match this filter.'}
+              {allUserPieces.length === 0 ? 'No pieces available to send.' : 'No pieces on your side match this filter.'}
             </span>
             {#if allUserPieces.length > 0}
               <Button size="sm" tone="ghost" onclick={resetColumnFilters}>Reset filters</Button>
@@ -734,18 +620,12 @@
 
     <section class="hs-trade-column" data-side="get" aria-label="Pieces you get">
       <div class="hs-trade-column-head">
-        <p
-          class="hs-trade-column-title m-0 text-[var(--hs-ink)] hs-type-label font-extrabold uppercase whitespace-nowrap"
-        >
+        <p class="hs-trade-column-title m-0 text-[var(--hs-ink)] hs-type-label font-extrabold uppercase whitespace-nowrap">
           You get <span>{partnerTeam?.abbreviation ?? '—'}</span>
         </p>
         <div class="hs-trade-quick" role="group" aria-label="Filter partner pieces">
           {#each QUICK_FILTERS as option (option.value)}
-            <Button
-              variant="chip"
-              aria-pressed={recvFilter === option.value}
-              onclick={() => (recvFilter = option.value)}
-            >
+            <Button variant="chip" aria-pressed={recvFilter === option.value} onclick={() => (recvFilter = option.value)}>
               {option.label}
             </Button>
           {/each}
@@ -762,9 +642,7 @@
         {:else}
           <div class="hs-trade-empty grid text-[var(--hs-muted)] hs-type-label text-center">
             <span>
-              {allPartnerPieces.length === 0
-                ? 'No pieces available from this partner.'
-                : 'No partner pieces match this filter.'}
+              {allPartnerPieces.length === 0 ? 'No pieces available from this partner.' : 'No partner pieces match this filter.'}
             </span>
             {#if allPartnerPieces.length > 0}
               <Button size="sm" tone="ghost" onclick={resetColumnFilters}>Reset filters</Button>
@@ -806,12 +684,7 @@
       {/if}
 
       <div class="hs-trade-actions">
-        <Button
-          size="sm"
-          tone="ghost"
-          disabled={controller.busy || (!hasPieces && !hasIncoming)}
-          onclick={clearBuilder}
-        >
+        <Button size="sm" tone="ghost" disabled={controller.busy || (!hasPieces && !hasIncoming)} onclick={clearBuilder}>
           Clear package
         </Button>
         <Button
@@ -838,11 +711,7 @@
     border: 1px solid var(--hs-line);
     border-radius: 0.55rem;
     background:
-      radial-gradient(
-        72% 90% at 8% 0%,
-        color-mix(in oklab, var(--hs-rim) 14%, transparent),
-        transparent 60%
-      ),
+      radial-gradient(72% 90% at 8% 0%, color-mix(in oklab, var(--hs-rim) 14%, transparent), transparent 60%),
       linear-gradient(180deg, rgb(19 23 31 / 0.9), rgb(10 12 17 / 0.92));
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.045);
   }
@@ -912,12 +781,7 @@
     border: 1px solid color-mix(in oklab, var(--hs-gold) 24%, var(--hs-line));
     border-radius: 0.48rem;
     background:
-      radial-gradient(
-        64% 120% at 100% 0%,
-        color-mix(in oklab, var(--hs-gold) 9%, transparent),
-        transparent 66%
-      ),
-      rgb(7 10 14 / 0.62);
+      radial-gradient(64% 120% at 100% 0%, color-mix(in oklab, var(--hs-gold) 9%, transparent), transparent 66%), rgb(7 10 14 / 0.62);
   }
 
   .hs-market-bar {
@@ -1038,21 +902,13 @@
   }
 
   :global(.hs-market-pick:hover:not(:disabled)) {
-    border-color: color-mix(
-      in oklab,
-      var(--pick-primary, var(--hs-rim)) 62%,
-      var(--hs-line-strong)
-    );
+    border-color: color-mix(in oklab, var(--pick-primary, var(--hs-rim)) 62%, var(--hs-line-strong));
     transform: translateY(-1px);
   }
 
   :global(.hs-market-pick[data-targeted='true']) {
     border-color: var(--hs-select);
-    background: linear-gradient(
-      150deg,
-      color-mix(in oklab, var(--hs-select) 22%, rgb(18 18 14 / 0.95)),
-      rgb(9 11 14 / 0.95) 76%
-    );
+    background: linear-gradient(150deg, color-mix(in oklab, var(--hs-select) 22%, rgb(18 18 14 / 0.95)), rgb(9 11 14 / 0.95) 76%);
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--hs-select) 32%, transparent),
       0 10px 22px -16px color-mix(in oklab, var(--hs-select) 70%, transparent);
@@ -1149,12 +1005,7 @@
     border: 1px solid color-mix(in oklab, var(--hs-select) 48%, var(--hs-line));
     border-radius: 0.4rem;
     background:
-      radial-gradient(
-        70% 150% at 0% 0%,
-        color-mix(in oklab, var(--hs-select) 14%, transparent),
-        transparent 70%
-      ),
-      rgb(9 12 16 / 0.82);
+      radial-gradient(70% 150% at 0% 0%, color-mix(in oklab, var(--hs-select) 14%, transparent), transparent 70%), rgb(9 12 16 / 0.82);
   }
 
   .hs-trade-targetbar-icon {
@@ -1229,12 +1080,7 @@
   .hs-trade-column[data-side='get'] {
     border-color: color-mix(in oklab, var(--hs-select) 24%, var(--hs-line-soft));
     background:
-      radial-gradient(
-        80% 120% at 100% 0%,
-        color-mix(in oklab, var(--hs-select) 7%, transparent),
-        transparent 64%
-      ),
-      rgb(7 10 14 / 0.48);
+      radial-gradient(80% 120% at 100% 0%, color-mix(in oklab, var(--hs-select) 7%, transparent), transparent 64%), rgb(7 10 14 / 0.48);
   }
 
   .hs-trade-column-head {

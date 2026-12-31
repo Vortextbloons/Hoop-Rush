@@ -1,7 +1,20 @@
 import type { SimulationPlayer } from '@hoop-rush/data-contracts';
 import { GameRecorder, type SideIndex } from '../sim/recorder.ts';
-import { applyLineupPairDeltas, lineupFactKey, lineupPairAccumulatorFor, lineupPairFactOf, type FullCourtLineupPairAccumulator, type FullCourtLineupRowAccumulator } from './lineup-facts.ts';
-import type { FullCourtGameLineupFacts, FullCourtGameResult, FullCourtLineupFactRow, FullCourtTapePlayerDelta, FullCourtTeamResult } from './game-runtime.ts';
+import {
+  applyLineupPairDeltas,
+  lineupFactKey,
+  lineupPairAccumulatorFor,
+  lineupPairFactOf,
+  type FullCourtLineupPairAccumulator,
+  type FullCourtLineupRowAccumulator,
+} from './lineup-facts.ts';
+import type {
+  FullCourtGameLineupFacts,
+  FullCourtGameResult,
+  FullCourtLineupFactRow,
+  FullCourtTapePlayerDelta,
+  FullCourtTeamResult,
+} from './game-runtime.ts';
 
 interface OpponentLineupFactRow {
   readonly key: string;
@@ -11,8 +24,10 @@ interface OpponentLineupFactRow {
 }
 
 export class LineupFactTracker {
-  private readonly rows: [Map<string, OpponentLineupFactRow>, Map<string, OpponentLineupFactRow>] =
-    [new Map<string, OpponentLineupFactRow>(), new Map<string, OpponentLineupFactRow>()];
+  private readonly rows: [Map<string, OpponentLineupFactRow>, Map<string, OpponentLineupFactRow>] = [
+    new Map<string, OpponentLineupFactRow>(),
+    new Map<string, OpponentLineupFactRow>(),
+  ];
   private readonly scores: [number, number] = [0, 0];
   private readonly pairRows = new Map<string, FullCourtLineupPairAccumulator>();
 
@@ -45,12 +60,7 @@ export class LineupFactTracker {
     }
   }
 
-  recordTechnical(
-    homeUnit: readonly string[],
-    awayUnit: readonly string[],
-    side: SideIndex,
-    made: boolean,
-  ): void {
+  recordTechnical(homeUnit: readonly string[], awayUnit: readonly string[], side: SideIndex, made: boolean): void {
     if (!made) return;
     const pair = this.pairRow(homeUnit, awayUnit);
     if (side === 0) {
@@ -71,17 +81,8 @@ export class LineupFactTracker {
     };
   }
 
-  private pairRow(
-    homeUnit: readonly string[],
-    awayUnit: readonly string[],
-  ): FullCourtLineupPairAccumulator {
-    return lineupPairAccumulatorFor(
-      this.pairRows,
-      lineupFactKey(homeUnit),
-      lineupFactKey(awayUnit),
-      homeUnit,
-      awayUnit,
-    );
+  private pairRow(homeUnit: readonly string[], awayUnit: readonly string[]): FullCourtLineupPairAccumulator {
+    return lineupPairAccumulatorFor(this.pairRows, lineupFactKey(homeUnit), lineupFactKey(awayUnit), homeUnit, awayUnit);
   }
 
   private row(side: SideIndex, playerIds: readonly string[]): OpponentLineupFactRow {
@@ -89,12 +90,7 @@ export class LineupFactTracker {
     const rows = this.rows[side];
     const existing = rows.get(key);
     if (existing !== undefined) return existing;
-    const created: OpponentLineupFactRow = {
-      key,
-      playerIds: [...playerIds].sort(),
-      pointsAgainst: 0,
-      defensivePossessions: 0,
-    };
+    const created: OpponentLineupFactRow = { key, playerIds: [...playerIds].sort(), pointsAgainst: 0, defensivePossessions: 0 };
     rows.set(key, created);
     return created;
   }
@@ -150,20 +146,11 @@ export class LineupFactTracker {
 
 export class TripDeltaTracker {
   readonly #previous: readonly [Int32Array, Int32Array];
-  readonly #playerIds: readonly [
-    readonly SimulationPlayer['playerId'][],
-    readonly SimulationPlayer['playerId'][],
-  ];
+  readonly #playerIds: readonly [readonly SimulationPlayer['playerId'][], readonly SimulationPlayer['playerId'][]];
 
   constructor(rosters: readonly [readonly SimulationPlayer[], readonly SimulationPlayer[]]) {
-    this.#previous = [
-      new Int32Array(rosters[0].length * 14),
-      new Int32Array(rosters[1].length * 14),
-    ];
-    this.#playerIds = [
-      rosters[0].map((player) => player.playerId),
-      rosters[1].map((player) => player.playerId),
-    ];
+    this.#previous = [new Int32Array(rosters[0].length * 14), new Int32Array(rosters[1].length * 14)];
+    this.#playerIds = [rosters[0].map((player) => player.playerId), rosters[1].map((player) => player.playerId)];
   }
 
   capture(recorder: GameRecorder): readonly FullCourtTapePlayerDelta[] | undefined {

@@ -2,11 +2,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import { onMount } from 'svelte';
   import { Dialog } from 'bits-ui';
-  import {
-    HAVOC_GAME_COUNT,
-    type HavocComparison,
-    type HavocStatLine,
-  } from '@hoop-rush/data-contracts';
+  import { HAVOC_GAME_COUNT, type HavocComparison, type HavocStatLine } from '@hoop-rush/data-contracts';
   import type { HavocLineupSlotView } from '@hoop-rush/application/havoc';
   import {
     havocMvpFormulaLabel,
@@ -31,10 +27,7 @@
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
-  let {
-    comparison,
-    lineup,
-  }: { comparison: HavocComparison; lineup: readonly HavocLineupSlotView[] } = $props();
+  let { comparison, lineup }: { comparison: HavocComparison; lineup: readonly HavocLineupSlotView[] } = $props();
   type SquadRow = HavocComparison['slots'][number];
   let sharedArt = $state.raw<SharedArt | null>(null);
   onMount(() => {
@@ -83,27 +76,15 @@
     const rounded = Number((value / HAVOC_GAME_COUNT).toFixed(1));
     return `${rounded > 0 ? '+' : ''}${rounded === 0 ? '0.0' : rounded.toFixed(1)}`;
   }
-  function shootingChange(
-    havoc: HavocStatLine,
-    normal: HavocStatLine,
-    key: (typeof shooting)[number]['key'],
-  ): number | null {
+  function shootingChange(havoc: HavocStatLine, normal: HavocStatLine, key: (typeof shooting)[number]['key']): number | null {
     if (havoc[key].attempted === 0 || normal[key].attempted === 0) return null;
-    return (
-      (havoc[key].made / havoc[key].attempted - normal[key].made / normal[key].attempted) * 100
-    );
+    return (havoc[key].made / havoc[key].attempted - normal[key].made / normal[key].attempted) * 100;
   }
   function percent(line: HavocStatLine, key: (typeof shooting)[number]['key']) {
-    return line[key].attempted === 0
-      ? '—'
-      : ((line[key].made / line[key].attempted) * 100).toFixed(1);
+    return line[key].attempted === 0 ? '—' : ((line[key].made / line[key].attempted) * 100).toFixed(1);
   }
-  const havocTeamUsage = $derived(
-    havocTeamUsageOf(comparison.slots.map((slot) => slot.havoc.combined)),
-  );
-  const normalTeamUsage = $derived(
-    havocTeamUsageOf(comparison.slots.map((slot) => slot.normal.combined)),
-  );
+  const havocTeamUsage = $derived(havocTeamUsageOf(comparison.slots.map((slot) => slot.havoc.combined)));
+  const normalTeamUsage = $derived(havocTeamUsageOf(comparison.slots.map((slot) => slot.normal.combined)));
   function usageShare(line: HavocStatLine, teamTotal: number): string {
     if (teamTotal <= 0) return '—';
     return ((havocUsageOf(line) / teamTotal) * 100).toFixed(1);
@@ -126,12 +107,7 @@
     const delta = trueShootingChange(havoc, normal);
     return delta === null ? '—' : `${delta > 0 ? '+' : ''}${delta.toFixed(1)} pp`;
   }
-  type StatCell = {
-    value: string;
-    delta: string;
-    better: boolean;
-    worse: boolean;
-  };
+  type StatCell = { value: string; delta: string; better: boolean; worse: boolean };
   function statCell(player: SquadRow, key: string): StatCell | null {
     if (key === 'trueShooting') {
       const value = trueShootingRate(
@@ -167,21 +143,9 @@
     };
   }
   const squadColumns: readonly PlayerStatColumn<SquadRow>[] = [
-    ...stats.map((stat) => ({
-      key: stat.key,
-      label: stat.label,
-      value: (player: SquadRow) => statCell(player, stat.key)?.value ?? '—',
-    })),
-    {
-      key: 'trueShooting',
-      label: 'TS%',
-      value: (player: SquadRow) => statCell(player, 'trueShooting')?.value ?? '—',
-    },
-    {
-      key: 'usage',
-      label: 'USG%',
-      value: (player: SquadRow) => statCell(player, 'usage')?.value ?? '—',
-    },
+    ...stats.map((stat) => ({ key: stat.key, label: stat.label, value: (player: SquadRow) => statCell(player, stat.key)?.value ?? '—' })),
+    { key: 'trueShooting', label: 'TS%', value: (player: SquadRow) => statCell(player, 'trueShooting')?.value ?? '—' },
+    { key: 'usage', label: 'USG%', value: (player: SquadRow) => statCell(player, 'usage')?.value ?? '—' },
   ];
   let selectedSlot = $state<string | null>(null);
   let detailsOpen = $state(false);
@@ -189,27 +153,14 @@
   const selectedSource = $derived(lineup.find((player) => player.slot === selectedSlot));
 </script>
 
-<Panel
-  as="section"
-  padding="md"
-  class="mt-4"
-  aria-labelledby="h-squad-report"
-  data-havoc-squad-report
->
+<Panel as="section" padding="md" class="mt-4" aria-labelledby="h-squad-report" data-havoc-squad-report>
   <SectionHeading title="Season box score" headingId="h-squad-report" level={2} size="md" />
   <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-    Per-game Havoc stats. The signed value below is the change from Normal. Select a player for both
-    lines and their powers. Each position includes replacements and clones.
+    Per-game Havoc stats. The signed value below is the change from Normal. Select a player for both lines and their powers. Each position
+    includes replacements and clones.
   </p>
-  <p class="h-mobile-hint mt-2 text-xs text-muted-foreground">
-    Swipe the stats to see every column.
-  </p>
-  <div
-    class="h-box-score ui-stats-scroll mt-4"
-    role="region"
-    aria-label="Player season box score"
-    tabindex="0"
-  >
+  <p class="h-mobile-hint mt-2 text-xs text-muted-foreground">Swipe the stats to see every column.</p>
+  <div class="h-box-score ui-stats-scroll mt-4" role="region" aria-label="Player season box score" tabindex="0">
     <PlayerStatsTable
       columns={squadColumns}
       rows={comparison.slots}
@@ -233,12 +184,7 @@
         >
           <span class="h-squad-art">
             {#if sharedArt !== null && face !== null}
-              <PlayerPortrait
-                player={face}
-                manifest={sharedArt.manifest}
-                size="xl"
-                fallbackInitials={initialsOf(player.displayName)}
-              />
+              <PlayerPortrait player={face} manifest={sharedArt.manifest} size="xl" fallbackInitials={initialsOf(player.displayName)} />
             {:else}
               <span class="h-squad-initials" aria-hidden="true">
                 {initialsOf(player.displayName)}
@@ -317,8 +263,7 @@
         <dd class="h-powered">{trueShootingLabel(player.havoc.combined)}</dd>
         <dd>{trueShootingLabel(player.normal.combined)}</dd>
         <dd
-          class:better={(trueShootingChange(player.havoc.combined, player.normal.combined) ?? 0) >
-            0}
+          class:better={(trueShootingChange(player.havoc.combined, player.normal.combined) ?? 0) > 0}
           class:worse={(trueShootingChange(player.havoc.combined, player.normal.combined) ?? 0) < 0}
         >
           {trueShootingChangeLabel(player.havoc.combined, player.normal.combined)}
@@ -334,8 +279,7 @@
 
     <SectionHeading class="mt-6" title="Player powers" level={3} size="sm" />
     <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-      Direct power points count recorded score adjustments. Shared abilities show totals across
-      their owners.
+      Direct power points count recorded score adjustments. Shared abilities show totals across their owners.
     </p>
     <ul class="h-player-powers mt-3">
       {#each selectedSource?.mutations ?? [] as entry (entry.mutationId)}
@@ -344,25 +288,20 @@
           <Disclosure
             summary={mutationNameOf(entry.mutationId)}
             meta={power !== undefined && mutationTierOf(entry.mutationId) !== 1
-              ? `${formatSignedPoints(power.pointsDelta)} direct pts${
-                  power.ownerCount > 1 ? ' across all owners' : ''
-                }`
+              ? `${formatSignedPoints(power.pointsDelta)} direct pts${power.ownerCount > 1 ? ' across all owners' : ''}`
               : null}
           >
             <p class="text-xs leading-relaxed text-muted-foreground">
               {mutationDescriptionOf(entry.mutationId)}
             </p>
-            {#if mutationDownsideOf(entry.mutationId)}<p
-                class="text-xs leading-relaxed text-muted-foreground"
-              >
+            {#if mutationDownsideOf(entry.mutationId)}<p class="text-xs leading-relaxed text-muted-foreground">
                 Tradeoff: {mutationDownsideOf(entry.mutationId)}
               </p>{/if}
             {#if power !== undefined && mutationTierOf(entry.mutationId) !== 1}
               <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
                 {power.triggers} activations · {power.freeThrowsGranted} bonus free throws · {power.turnoversCancelled}
-                turnovers saved · {power.extraPossessionsUsed}/{power.extraPossessionsEarned} extra possessions
-                used · {power.extraPossessionsExpired} expired · {power.swapSeconds}s ratings
-                swapped · {power.capSeconds}s ratings capped.
+                turnovers saved · {power.extraPossessionsUsed}/{power.extraPossessionsEarned} extra possessions used · {power.extraPossessionsExpired}
+                expired · {power.swapSeconds}s ratings swapped · {power.capSeconds}s ratings capped.
               </p>
               {#if power.swapPoints !== 0}<p class="text-xs leading-relaxed text-muted-foreground">
                   {formatSignedPoints(power.swapPoints)} points scored in the stolen body.
@@ -379,12 +318,13 @@
     {#if comparison.mvp.slot === player.slot}
       <Disclosure class="mt-2" summary="How the MVP was chosen">
         <p class="text-xs leading-relaxed text-muted-foreground">
-          Production index: {comparison.mvp.havocIndex} with powers / {comparison.mvp.normalIndex} without
-          powers ({formatSignedPoints(comparison.mvp.gain)} gain).
+          Production index: {comparison.mvp.havocIndex} with powers / {comparison.mvp.normalIndex} without powers ({formatSignedPoints(
+            comparison.mvp.gain,
+          )} gain).
         </p>
         <p class="text-xs leading-relaxed text-muted-foreground">
-          {havocMvpFormulaLabel(comparison.mvpIndexWeights)}. Highest gain wins; ties use the Havoc
-          index, then draft order. Includes replacements and clones.
+          {havocMvpFormulaLabel(comparison.mvpIndexWeights)}. Highest gain wins; ties use the Havoc index, then draft order. Includes
+          replacements and clones.
         </p>
       </Disclosure>
     {/if}

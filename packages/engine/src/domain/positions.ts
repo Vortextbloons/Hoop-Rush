@@ -1,6 +1,1 @@
-export {
-  canPlay,
-  playableSlotGroups,
-  slotGroupOf,
-  type SlotGroup,
-} from '@hoop-rush/data-contracts';
+export { canPlay, playableSlotGroups, slotGroupOf, type SlotGroup } from '@hoop-rush/data-contracts';

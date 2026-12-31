@@ -17,9 +17,7 @@
   } = $props();
 
   const meta = $derived(seatHeatMeta(status, ungraded));
-  const meterLabel = $derived(
-    ungraded ? 'Seat pressure: ungraded continued play' : `Seat pressure: ${meta.label}`,
-  );
+  const meterLabel = $derived(ungraded ? 'Seat pressure: ungraded continued play' : `Seat pressure: ${meta.label}`);
   const shortStatus = $derived.by(() => {
     if (ungraded) return 'Ungraded';
     switch (status) {
@@ -52,17 +50,11 @@
   {#if variant === 'panel'}
     <div class="hs-gauge-head flex items-baseline justify-between gap-2">
       <span class="hs-gauge-title">Seat temperature</span>
-      <strong class="hs-gauge-status hs-type-subhead font-extrabold leading-none uppercase"
-        >{meta.label}</strong
-      >
+      <strong class="hs-gauge-status hs-type-subhead font-extrabold leading-none uppercase">{meta.label}</strong>
     </div>
     <div class="hs-gauge-bars" aria-hidden="true">
       {#each meta.pipColors as pipColor, idx (pipColor)}
-        <span
-          class="hs-gauge-bar"
-          data-lit={idx < meta.level ? 'true' : undefined}
-          style={`--bar-color:${pipColor};`}
-        ></span>
+        <span class="hs-gauge-bar" data-lit={idx < meta.level ? 'true' : undefined} style={`--bar-color:${pipColor};`}></span>
       {/each}
     </div>
     {#if expectation}
@@ -71,11 +63,7 @@
   {:else}
     <div class="hs-gauge-bars" aria-hidden="true">
       {#each meta.pipColors as pipColor, idx (pipColor)}
-        <span
-          class="hs-gauge-bar"
-          data-lit={idx < meta.level ? 'true' : undefined}
-          style={`--bar-color:${pipColor};`}
-        ></span>
+        <span class="hs-gauge-bar" data-lit={idx < meta.level ? 'true' : undefined} style={`--bar-color:${pipColor};`}></span>
       {/each}
     </div>
     <span class="hs-gauge-compact-label hs-type-label font-bold leading-none">{shortStatus}</span>
@@ -104,11 +92,7 @@
     padding: 0.72rem 0.85rem;
     border: 1px solid var(--gauge-border);
     border-radius: 0.32rem;
-    background: linear-gradient(
-      180deg,
-      var(--gauge-bg) 0%,
-      color-mix(in oklab, var(--gauge-bg) 42%, rgb(12 15 20 / 0.9)) 100%
-    );
+    background: linear-gradient(180deg, var(--gauge-bg) 0%, color-mix(in oklab, var(--gauge-bg) 42%, rgb(12 15 20 / 0.9)) 100%);
   }
 
   .hs-gauge-title {

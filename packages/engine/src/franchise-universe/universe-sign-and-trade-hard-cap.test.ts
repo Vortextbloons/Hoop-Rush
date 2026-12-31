@@ -1,7 +1,37 @@
 import { describe, expect, test } from 'bun:test';
-import { OFFSEASON_FIRST_APRON_DOLLARS, franchiseIdSchema, universeStateSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, type UniversePlayer, type UniverseState, type Seed, type TradeProposal } from '@hoop-rush/data-contracts';
+import {
+  OFFSEASON_FIRST_APRON_DOLLARS,
+  franchiseIdSchema,
+  universeStateSchema,
+  playerIdSchema,
+  playerVersionId,
+  seedFromString,
+  seedSchema,
+  type UniversePlayer,
+  type UniverseState,
+  type Seed,
+  type TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor } from '../offseason/index.ts';
-import { advanceUniverseNextSeason, advanceUniverseOffseasonStep, buildUniverseCapSummary, createUniverseBaseState, createSyntheticUniversePlayer, decideUniverseOption, evaluateUniverseFreeAgentOffer, evaluateUniverseSignAndTrade, executeUniverseSignAndTrade, executeUniverseTrade, universeOffseasonBoard, universeTradeVerdict, seasonKeyForYear, signFreeAgentToTeam, startUniverseOffseason, submitUniverseFreeAgentBid, type UniverseSignAndTradeInput } from './index.ts';
+import {
+  advanceUniverseNextSeason,
+  advanceUniverseOffseasonStep,
+  buildUniverseCapSummary,
+  createUniverseBaseState,
+  createSyntheticUniversePlayer,
+  decideUniverseOption,
+  evaluateUniverseFreeAgentOffer,
+  evaluateUniverseSignAndTrade,
+  executeUniverseSignAndTrade,
+  executeUniverseTrade,
+  universeOffseasonBoard,
+  universeTradeVerdict,
+  seasonKeyForYear,
+  signFreeAgentToTeam,
+  startUniverseOffseason,
+  submitUniverseFreeAgentBid,
+  type UniverseSignAndTradeInput,
+} from './index.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -27,11 +57,7 @@ function buildLeague(): UniverseState {
       const primary = primaryPositions[playerIndex % primaryPositions.length] ?? 'SF';
       const isUser = team.teamId === teams[0]?.teamId;
       const overall =
-        isUser && playerIndex === 0
-          ? 84
-          : isUser && playerIndex === 1
-            ? 80
-            : 68 + ((playerIndex + Number(team.teamId.slice(-1))) % 14);
+        isUser && playerIndex === 0 ? 84 : isUser && playerIndex === 1 ? 80 : 68 + ((playerIndex + Number(team.teamId.slice(-1))) % 14);
       players.push(
         createSyntheticUniversePlayer({
           playerId,
@@ -72,9 +98,7 @@ function buildLeague(): UniverseState {
 describe('hot seat sign-and-trade hard cap accounting', () => {
   test('uses later-season aprons, persists the first-apron lock through reload and signings/trades, then expires', () => {
     const state = buildLeague();
-    const crafted = state.players.find(
-      (player) => player.teamId !== state.userTeamId && player.contract.yearsRemaining === 1,
-    );
+    const crafted = state.players.find((player) => player.teamId !== state.userTeamId && player.contract.yearsRemaining === 1);
     if (crafted === undefined) throw new Error('missing expiring rival player');
     crafted.age = 27;
     crafted.contract.birdRights = true;
@@ -144,9 +168,7 @@ describe('hot seat sign-and-trade hard cap accounting', () => {
     if (overFiller === undefined) throw new Error('missing filler');
     overFiller.contract.salaryDollars += 100_000;
     const overEvaluation = evaluateUniverseSignAndTrade(overApron, input);
-    expect(overEvaluation.violations.some((violation) => violation.code === 'snt-apron')).toBe(
-      true,
-    );
+    expect(overEvaluation.violations.some((violation) => violation.code === 'snt-apron')).toBe(true);
 
     const result = executeUniverseSignAndTrade(state, input);
     expect(result.signing.contract.raisePercent).toBe(8);
@@ -154,11 +176,7 @@ describe('hot seat sign-and-trade hard cap accounting', () => {
     const signedPlayer = state.players.find((player) => player.playerId === target.playerId);
     expect(signedPlayer?.contract.salaryScheduleDollars?.length).toBe(3);
     expect(signedPlayer?.contract.annualRaisePercent).toBe(8);
-    expect(state.rolePromises?.[target.playerId]).toEqual({
-      teamId: state.userTeamId,
-      role: 'star',
-      minutes: 34,
-    });
+    expect(state.rolePromises?.[target.playerId]).toEqual({ teamId: state.userTeamId, role: 'star', minutes: 34 });
     expect(state.hardCapLocks).toHaveLength(1);
     expect(state.hardCapLocks[0]).toMatchObject({
       teamId: state.userTeamId,
@@ -172,9 +190,7 @@ describe('hot seat sign-and-trade hard cap accounting', () => {
     expect(buildUniverseCapSummary(reloaded).hardCappedAt).toBe('first-apron');
     expect(universeOffseasonBoard(reloaded)?.capSheet.hardCappedAt).toBe('first-apron');
     expect(() => executeUniverseSignAndTrade(reloaded, input)).toThrow(/already signed/);
-    expect(evaluateUniverseSignAndTrade(reloaded, input).violations.map((v) => v.code)).toContain(
-      'snt-signed',
-    );
+    expect(evaluateUniverseSignAndTrade(reloaded, input).violations.map((v) => v.code)).toContain('snt-signed');
     expect(() =>
       submitUniverseFreeAgentBid(reloaded, target.playerId, {
         contractType: 'veteran-minimum',
@@ -184,9 +200,7 @@ describe('hot seat sign-and-trade hard cap accounting', () => {
       }),
     ).toThrow(/already signed/);
 
-    const otherFreeAgent = universeOffseasonBoard(reloaded)?.freeAgents.find(
-      (fa) => fa.playerId !== target.playerId && !fa.signed,
-    );
+    const otherFreeAgent = universeOffseasonBoard(reloaded)?.freeAgents.find((fa) => fa.playerId !== target.playerId && !fa.signed);
     if (otherFreeAgent === undefined) throw new Error('missing second free agent');
     const signingAttempt = evaluateUniverseFreeAgentOffer(reloaded, otherFreeAgent.playerId, {
       contractType: 'veteran-minimum',
@@ -201,8 +215,7 @@ describe('hot seat sign-and-trade hard cap accounting', () => {
       (player) => player.teamId !== reloaded.userTeamId && player.playerId !== target.playerId,
     );
     const userAsset = reloaded.draftAssets.find(
-      (asset) =>
-        asset.ownerTeamId === reloaded.userTeamId && asset.kind === 'pick' && asset.round === 2,
+      (asset) => asset.ownerTeamId === reloaded.userTeamId && asset.kind === 'pick' && asset.round === 2,
     );
     if (tradePartnerPlayer === undefined || userAsset === undefined) {
       throw new Error('missing trade check fixtures');
@@ -211,16 +224,8 @@ describe('hot seat sign-and-trade hard cap accounting', () => {
     userAsset.draftYear = laterSeasonYear + 2;
     const tradeProposal: TradeProposal = {
       sides: [
-        {
-          teamId: reloaded.userTeamId,
-          playerIds: [],
-          assetIds: [userAsset.pickId],
-        },
-        {
-          teamId: tradePartnerPlayer.teamId,
-          playerIds: [tradePartnerPlayer.playerId],
-          assetIds: [],
-        },
+        { teamId: reloaded.userTeamId, playerIds: [], assetIds: [userAsset.pickId] },
+        { teamId: tradePartnerPlayer.teamId, playerIds: [tradePartnerPlayer.playerId], assetIds: [] },
       ],
     };
     const tradeVerdict = universeTradeVerdict(reloaded, tradeProposal);

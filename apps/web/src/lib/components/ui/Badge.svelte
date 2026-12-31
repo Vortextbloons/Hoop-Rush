@@ -8,10 +8,7 @@
     class: className = '',
     children,
     ...rest
-  }: {
-    tone?: BadgeTone;
-    children: Snippet;
-  } & Omit<HTMLAttributes<HTMLSpanElement>, 'children'> = $props();
+  }: { tone?: BadgeTone; children: Snippet } & Omit<HTMLAttributes<HTMLSpanElement>, 'children'> = $props();
 </script>
 
 <span {...rest} class={['ui-badge', className]} data-tone={tone}>{@render children()}</span>

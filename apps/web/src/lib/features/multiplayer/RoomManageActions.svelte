@@ -10,14 +10,7 @@
     onremove = undefined,
     onleave,
     class: className = '',
-  }: {
-    showRemove?: boolean;
-    busy?: boolean;
-    footer?: boolean;
-    onremove?: () => void;
-    onleave: () => void;
-    class?: string;
-  } = $props();
+  }: { showRemove?: boolean; busy?: boolean; footer?: boolean; onremove?: () => void; onleave: () => void; class?: string } = $props();
 
   let pending = $state<'remove' | 'leave' | null>(null);
 

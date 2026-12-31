@@ -31,10 +31,7 @@ export const universeGameBoxScoreLineSchema = z.object({
 });
 export type UniverseGameBoxScoreLine = z.infer<typeof universeGameBoxScoreLineSchema>;
 
-export const universeGameLargestDeficitSchema = z.object({
-  home: _nonnegativeInt,
-  away: _nonnegativeInt,
-});
+export const universeGameLargestDeficitSchema = z.object({ home: _nonnegativeInt, away: _nonnegativeInt });
 export const universeInjuryEventSchema = z.object({
   eventId: z.string().min(1).max(96),
   seasonKey: seasonKeySchema,
@@ -113,21 +110,13 @@ export const universeGameSummarySchema = z
           pointsByTeam.set(line.teamId, (pointsByTeam.get(line.teamId) ?? 0) + line.points);
         }
         if (line.seconds <= 0) {
-          addIssue(
-            ctx,
-            ['boxScore', index, 'seconds'],
-            'box score lines only include played players',
-          );
+          addIssue(ctx, ['boxScore', index, 'seconds'], 'box score lines only include played players');
         }
         if (line.fgm > line.fga) {
           addIssue(ctx, ['boxScore', index, 'fgm'], 'field goals made cannot exceed attempts');
         }
         if (line.tpm > line.tpa || line.tpm > line.fgm) {
-          addIssue(
-            ctx,
-            ['boxScore', index, 'tpm'],
-            'threes made cannot exceed attempts or field goals',
-          );
+          addIssue(ctx, ['boxScore', index, 'tpm'], 'threes made cannot exceed attempts or field goals');
         }
         if (line.ftm > line.fta) {
           addIssue(ctx, ['boxScore', index, 'ftm'], 'free throws made cannot exceed attempts');
@@ -141,12 +130,8 @@ export const universeGameSummarySchema = z
       }
     }
     if (game.lineups !== undefined) {
-      const homePoints =
-        game.lineups.pairs.reduce((total, pair) => total + pair.homePoints, 0) +
-        game.lineups.omittedPairs.homePoints;
-      const awayPoints =
-        game.lineups.pairs.reduce((total, pair) => total + pair.awayPoints, 0) +
-        game.lineups.omittedPairs.awayPoints;
+      const homePoints = game.lineups.pairs.reduce((total, pair) => total + pair.homePoints, 0) + game.lineups.omittedPairs.homePoints;
+      const awayPoints = game.lineups.pairs.reduce((total, pair) => total + pair.awayPoints, 0) + game.lineups.omittedPairs.awayPoints;
       if (homePoints !== game.homePoints) {
         addIssue(ctx, ['lineups'], 'lineup pair home points must match the home score');
       }

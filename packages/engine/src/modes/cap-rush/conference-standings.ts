@@ -1,5 +1,18 @@
-import type { CapRushConference, CapRushConferenceStandings, CapRushConferenceTable, CapRushLeagueStandingsEntry } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_CONFERENCE_GAMES, CAP_RUSH_CONFERENCE_GAMES_PER_TEAM, NBA_CONFERENCE_PLAYOFF_TEAMS, CAP_RUSH_LEAGUE_VERSION, CAP_RUSH_TAKEOVER_TEAMS, capRushConferenceStandingsSchema, capRushDivisionSchema } from '@hoop-rush/data-contracts';
+import type {
+  CapRushConference,
+  CapRushConferenceStandings,
+  CapRushConferenceTable,
+  CapRushLeagueStandingsEntry,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_CONFERENCE_GAMES,
+  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  NBA_CONFERENCE_PLAYOFF_TEAMS,
+  CAP_RUSH_LEAGUE_VERSION,
+  CAP_RUSH_TAKEOVER_TEAMS,
+  capRushConferenceStandingsSchema,
+  capRushDivisionSchema,
+} from '@hoop-rush/data-contracts';
 import { ratioCompare } from '../../league/tiebreak.ts';
 import { finalsHomeCourtOf, headToHeadWinsOf } from '../../league/playoffs.ts';
 import { buildNbaConferenceStandings, type TeamTotals } from '../../league/standings.ts';
@@ -55,14 +68,10 @@ export function buildCapRushConferenceStandings(input: {
   readonly games: readonly CapRushStandingsGame[];
 }): CapRushConferenceStandings {
   if (input.teams.length !== CAP_RUSH_TAKEOVER_TEAMS) {
-    throw new Error(
-      `cap rush standings: expected ${String(CAP_RUSH_TAKEOVER_TEAMS)} teams (got ${String(input.teams.length)})`,
-    );
+    throw new Error(`cap rush standings: expected ${String(CAP_RUSH_TAKEOVER_TEAMS)} teams (got ${String(input.teams.length)})`);
   }
   if (input.games.length !== CAP_RUSH_CONFERENCE_GAMES) {
-    throw new Error(
-      `cap rush standings: expected ${String(CAP_RUSH_CONFERENCE_GAMES)} games (got ${String(input.games.length)})`,
-    );
+    throw new Error(`cap rush standings: expected ${String(CAP_RUSH_CONFERENCE_GAMES)} games (got ${String(input.games.length)})`);
   }
   const built = buildNbaConferenceStandings({
     field: input.teams,
@@ -87,16 +96,12 @@ export function buildCapRushConferenceStandings(input: {
     validateTotals: (totals) => {
       for (const team of totals.values()) {
         if (team.wins + team.losses !== CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) {
-          throw new Error(
-            `cap rush standings: ${team.teamId} played ${String(team.wins + team.losses)} games`,
-          );
+          throw new Error(`cap rush standings: ${team.teamId} played ${String(team.wins + team.losses)} games`);
         }
       }
     },
   });
-  const userTeams = new Set(
-    input.teams.filter((team) => team.isUserTeam).map((team) => team.teamId),
-  );
+  const userTeams = new Set(input.teams.filter((team) => team.isUserTeam).map((team) => team.teamId));
   const toEntry = (row: (typeof built.west)[number]): CapRushLeagueStandingsEntry => {
     capRushDivisionSchema.parse(row.division);
     return { ...row, isUserTeam: userTeams.has(row.teamId) };
@@ -131,8 +136,7 @@ function buildTable(
   const inside = totals.get(cutoff.teamId);
   const outsideEntry = entries[NBA_CONFERENCE_PLAYOFF_TEAMS];
   const outside = outsideEntry === undefined ? undefined : totals.get(outsideEntry.teamId);
-  const tieBreak =
-    inside === undefined || outside === undefined ? 'wins' : cutoffTieBreakOf(inside, outside);
+  const tieBreak = inside === undefined || outside === undefined ? 'wins' : cutoffTieBreakOf(inside, outside);
   return {
     conference,
     entries: [...entries],

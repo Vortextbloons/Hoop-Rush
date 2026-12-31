@@ -9,8 +9,7 @@
     components,
     factors,
     form,
-  }: Pick<PlayerImpactRow, 'index' | 'offense' | 'defense' | 'components' | 'factors' | 'form'> =
-    $props();
+  }: Pick<PlayerImpactRow, 'index' | 'offense' | 'defense' | 'components' | 'factors' | 'form'> = $props();
 
   const bands = $derived([
     { label: 'Impact', value: index },
@@ -54,12 +53,7 @@
               style:width={`${width}%`}
             ></span>
           </span>
-          <span
-            class={[
-              'text-right tabular-nums',
-              { 'text-negative': band.value < 0, 'text-positive': band.value > 0 },
-            ]}
-          >
+          <span class={['text-right tabular-nums', { 'text-negative': band.value < 0, 'text-positive': band.value > 0 }]}>
             {formatImpact(band.value)}
           </span>
         </dd>
@@ -78,13 +72,7 @@
                 {component.label}
               </dt>
               <dd
-                class={[
-                  'text-base font-bold tabular-nums',
-                  {
-                    'text-positive': component.index > 0,
-                    'text-negative': component.index < 0,
-                  },
-                ]}
+                class={['text-base font-bold tabular-nums', { 'text-positive': component.index > 0, 'text-negative': component.index < 0 }]}
               >
                 {formatImpact(component.index)}
               </dd>

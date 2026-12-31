@@ -4,7 +4,12 @@ import { slotRequirement } from '../../domain/lineup.ts';
 import { classicRollCandidates } from '../classic/draft.ts';
 import { createRng } from '../../sim/rng.ts';
 import { fixedFiveAutopickSeed, fixedFiveAutopickSeedPath } from './seeds.ts';
-import { enumerateSandboxSafeMoves, selectionKeepsFeasibility, type FixedFiveCandidate, type SandboxBuilderState } from './sandbox-builder.ts';
+import {
+  enumerateSandboxSafeMoves,
+  selectionKeepsFeasibility,
+  type FixedFiveCandidate,
+  type SandboxBuilderState,
+} from './sandbox-builder.ts';
 import type { DuelDraftState } from './duel.ts';
 import { sandboxDuelPicker, type SandboxDuelState } from './sandbox-duel.ts';
 export interface ClassicSafeMove {
@@ -24,29 +29,14 @@ export function enumerateClassicSafeMoves(
   if (!entry) return [];
   const drafted = new Set(state.picks.map((p) => p.playerId));
   const occupied = new Set(state.picks.map((p) => p.slotIndex));
-  const moves = enumerateRolledPoolMoves(
-    entry.players,
-    poolById,
-    (playerId) => drafted.has(playerId),
-    occupied,
-  );
+  const moves = enumerateRolledPoolMoves(entry.players, poolById, (playerId) => drafted.has(playerId), occupied);
   const feasible = moves.filter((move) => {
     const trial = [
       ...state.picks,
-      {
-        round: state.round,
-        playerId: move.playerId,
-        franchiseId: roll.franchiseId,
-        eraId: roll.eraId,
-        slotIndex: move.slotIndex,
-      },
+      { round: state.round, playerId: move.playerId, franchiseId: roll.franchiseId, eraId: roll.eraId, slotIndex: move.slotIndex },
     ];
     if (trial.length === 5) return true;
-    const nextState: ClassicDraftState = {
-      ...state,
-      picks: trial,
-      round: Math.min(5, state.round + 1),
-    };
+    const nextState: ClassicDraftState = { ...state, picks: trial, round: Math.min(5, state.round + 1) };
     try {
       const remaining = classicRollCandidates(catalog, nextState, 'initial');
       return remaining.length > 0;
@@ -65,11 +55,8 @@ export function enumerateDuelSafeMoves(
   const roll = state.currentRoll;
   const entry = catalog.find((e) => e.franchiseId === roll.franchiseId && e.eraId === roll.eraId);
   if (!entry) return [];
-  const picker =
-    state.pickOrdinal % 2 === 0 ? state.firstPicker : state.firstPicker === 'p1' ? 'p2' : 'p1';
-  const usedSlots = new Set(
-    state.picks.filter((p) => p.participantId === picker).map((p) => p.slotIndex),
-  );
+  const picker = state.pickOrdinal % 2 === 0 ? state.firstPicker : state.firstPicker === 'p1' ? 'p2' : 'p1';
+  const usedSlots = new Set(state.picks.filter((p) => p.participantId === picker).map((p) => p.slotIndex));
   const claimed = new Set(state.claimedVersionIds);
   const moves = enumerateRolledPoolMoves(
     entry.players,
@@ -79,10 +66,7 @@ export function enumerateDuelSafeMoves(
   );
   return rankAutopickMoves(moves);
 }
-export function enumerateSandboxDuelSafeMoves(
-  pool: readonly FixedFiveCandidate[],
-  state: SandboxDuelState,
-): ClassicSafeMove[] {
+export function enumerateSandboxDuelSafeMoves(pool: readonly FixedFiveCandidate[], state: SandboxDuelState): ClassicSafeMove[] {
   if (state.status !== 'drafting') return [];
   const picker = sandboxDuelPicker(state);
   const own = state.picks.filter((p) => p.participantId === picker);
@@ -99,16 +83,8 @@ export function enumerateSandboxDuelSafeMoves(
       if (usedSlots.has(slot)) continue;
       if (!canPlay(candidate.positions, slotRequirement(slot))) continue;
       const trial = [
-        ...own.map((p) => ({
-          playerId: p.playerId,
-          slotIndex: p.slotIndex,
-          playerVersionId: p.playerVersionId,
-        })),
-        {
-          playerId: candidate.playerId,
-          slotIndex: slot,
-          playerVersionId: candidate.playerVersionId,
-        },
+        ...own.map((p) => ({ playerId: p.playerId, slotIndex: p.slotIndex, playerVersionId: p.playerVersionId })),
+        { playerId: candidate.playerId, slotIndex: slot, playerVersionId: candidate.playerVersionId },
       ];
       if (!selectionKeepsFeasibility(pool, trial)) continue;
       moves.push({
@@ -146,17 +122,10 @@ function enumerateRolledPoolMoves(
   }
   return moves;
 }
-function rankAutopickMoves<
-  T extends {
-    selectionScore: number;
-    playerVersionId: string;
-    slotIndex: SlotIndex;
-  },
->(moves: T[]): T[] {
+function rankAutopickMoves<T extends { selectionScore: number; playerVersionId: string; slotIndex: SlotIndex }>(moves: T[]): T[] {
   return [...moves].sort((a, b) => {
     if (b.selectionScore !== a.selectionScore) return b.selectionScore - a.selectionScore;
-    if (a.playerVersionId !== b.playerVersionId)
-      return a.playerVersionId < b.playerVersionId ? -1 : 1;
+    if (a.playerVersionId !== b.playerVersionId) return a.playerVersionId < b.playerVersionId ? -1 : 1;
     return a.slotIndex - b.slotIndex;
   });
 }
@@ -172,12 +141,7 @@ export function chooseAutopick(
   mode: FixedFiveRoomMode,
   participantId: 'p1' | 'p2',
   pickOrdinal: number,
-  candidates: Array<{
-    playerId: PlayerId;
-    playerVersionId: string;
-    slotIndex: SlotIndex;
-    selectionScore: number;
-  }>,
+  candidates: Array<{ playerId: PlayerId; playerVersionId: string; slotIndex: SlotIndex; selectionScore: number }>,
 ): AutopickSelection {
   if (candidates.length === 0) {
     throw new Error('autopick requires at least one safe move');
@@ -205,10 +169,7 @@ export function chooseSandboxAutopicksUntilFull(
   initial: SandboxBuilderState,
 ): AutopickSelection[] {
   const selections: AutopickSelection[] = [];
-  let working: SandboxBuilderState = {
-    placements: [...initial.placements],
-    locked: initial.locked,
-  };
+  let working: SandboxBuilderState = { placements: [...initial.placements], locked: initial.locked };
   let ordinal = startOrdinal;
   for (;;) {
     const open = [0, 1, 2, 3, 4].filter((s) => !working.placements.some((p) => p.slotIndex === s));
@@ -219,13 +180,7 @@ export function chooseSandboxAutopicksUntilFull(
     }
     const chosen = chooseAutopick(rootSeed, mode, participantId, ordinal, safe);
     selections.push(chosen);
-    working = {
-      placements: [
-        ...working.placements,
-        { playerId: chosen.playerId, slotIndex: chosen.slotIndex },
-      ],
-      locked: false,
-    };
+    working = { placements: [...working.placements, { playerId: chosen.playerId, slotIndex: chosen.slotIndex }], locked: false };
     ordinal += 1;
     if (selections.length > 5) throw new Error('sandbox autopick overflow');
   }

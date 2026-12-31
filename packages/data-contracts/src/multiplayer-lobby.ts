@@ -19,15 +19,7 @@ export const multiplayerMatchSettingsSchema = z.discriminatedUnion('gameKind', [
     variant: z.enum(['ratings', 'ball-knowledge']),
     versions: fixedFiveVersionLocksSchema,
   }),
-  z.object({
-    gameKind: z.literal('havoc'),
-    variant: havocMultiplayerVariantSchema,
-    versions: havocMultiplayerVersionLocksSchema,
-  }),
-  z.object({
-    gameKind: z.literal('cap-rush'),
-    variant: capRushMultiplayerVariantSchema,
-    versions: capRushMultiplayerVersionLocksSchema,
-  }),
+  z.object({ gameKind: z.literal('havoc'), variant: havocMultiplayerVariantSchema, versions: havocMultiplayerVersionLocksSchema }),
+  z.object({ gameKind: z.literal('cap-rush'), variant: capRushMultiplayerVariantSchema, versions: capRushMultiplayerVersionLocksSchema }),
 ]);
 export type MultiplayerMatchSettings = z.infer<typeof multiplayerMatchSettingsSchema>;

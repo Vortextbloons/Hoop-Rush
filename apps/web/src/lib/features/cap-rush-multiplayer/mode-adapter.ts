@@ -20,11 +20,7 @@ const settingsFields: readonly SettingsChoice[] = [
     label: 'Variant',
     options: [
       { value: 'clash', label: 'Normal', description: 'No paid spins' },
-      {
-        value: 'roulette',
-        label: 'Mutation',
-        description: 'Unlocks the spin window after recruitment',
-      },
+      { value: 'roulette', label: 'Mutation', description: 'Unlocks the spin window after recruitment' },
     ],
   },
 ];
@@ -33,11 +29,7 @@ export const capRushMultiplayerModeAdapter: MultiplayerModeAdapter = {
   defaults: { variant: 'clash' },
   settingsFields,
   loadRoom: () =>
-    (
-      import('./CapRushMultiplayerRoom.svelte') as Promise<{
-        default: Component<{ roomId: string }>;
-      }>
-    ).then((module) => module.default),
+    (import('./CapRushMultiplayerRoom.svelte') as Promise<{ default: Component<{ roomId: string }> }>).then((module) => module.default),
   loadLastRoomId: () => {
     try {
       return localStorage.getItem(LAST_ROOM_KEY);
@@ -48,11 +40,7 @@ export const capRushMultiplayerModeAdapter: MultiplayerModeAdapter = {
   settingsSchema: capRushMultiplayerSetupSchema,
   async startSettings(_format, setup) {
     const parsed = capRushMultiplayerSetupSchema.parse(setup);
-    return {
-      gameKind: 'cap-rush',
-      variant: parsed.variant,
-      versions: await loadCapRushMultiplayerVersionLocks(),
-    };
+    return { gameKind: 'cap-rush', variant: parsed.variant, versions: await loadCapRushMultiplayerVersionLocks() };
   },
   async createRoom(settings) {
     if (settings.gameKind !== 'cap-rush') throw new Error('invalid-settings');

@@ -1,4 +1,16 @@
-import { draftNightResultSchema, franchiseIdSchema, scoutingLevelSchema, type DraftNightInput, type DraftNightResult, type DraftProspect, type DraftTeam, type GmPersonality, type Position, type ScoutingLevel, type SeasonDraftCandidate } from '@hoop-rush/data-contracts';
+import {
+  draftNightResultSchema,
+  franchiseIdSchema,
+  scoutingLevelSchema,
+  type DraftNightInput,
+  type DraftNightResult,
+  type DraftProspect,
+  type DraftTeam,
+  type GmPersonality,
+  type Position,
+  type ScoutingLevel,
+  type SeasonDraftCandidate,
+} from '@hoop-rush/data-contracts';
 import { archetypeLabelFor, fnv1a32, simulateDraftNight } from '@hoop-rush/engine';
 import { z } from 'zod';
 import { UsageError } from '../args.ts';
@@ -40,9 +52,7 @@ export function parseScoutingLevel(raw: string | undefined): ScoutingLevel {
   if (raw === undefined) return 'basic';
   const parsed = scoutingLevelSchema.safeParse(raw);
   if (!parsed.success) {
-    throw new UsageError(
-      `--scouting-level must be unscouted, basic, or full-workout (got "${raw}")`,
-    );
+    throw new UsageError(`--scouting-level must be unscouted, basic, or full-workout (got "${raw}")`);
   }
   return parsed.data;
 }
@@ -51,9 +61,7 @@ export function normalizeLabSeed(raw: string | undefined): string {
   if (raw === undefined) return 'draft-lab-1';
   if (/^\d+$/.test(raw)) return `draft-lab-${raw}`;
   if (/^[0-9a-f]{16,64}$/.test(raw)) return raw;
-  throw new UsageError(
-    `--seed must be a nonnegative integer or a 16-64 char hex seed (got "${raw}")`,
-  );
+  throw new UsageError(`--seed must be a nonnegative integer or a 16-64 char hex seed (got "${raw}")`);
 }
 
 function clampInt(value: number, min: number, max: number): number {
@@ -98,9 +106,7 @@ export function resolveRealisticPrimaryPosition(candidate: CatalogCandidateShape
       r.interiorDefense * 1.1 +
       r.strength * 0.9 +
       r.block * 0.65 +
-      (t !== undefined
-        ? t.postUpRate * 2.0 + t.pickAndRollRollManRate * 1.6 + t.rimFrequency * 0.4
-        : 0);
+      (t !== undefined ? t.postUpRate * 2.0 + t.pickAndRollRollManRate * 1.6 + t.rimFrequency * 0.4 : 0);
     const sfScore =
       r.threePoint * 1.0 +
       r.ballHandling * 0.8 +
@@ -113,19 +119,12 @@ export function resolveRealisticPrimaryPosition(candidate: CatalogCandidateShape
   return primary;
 }
 
-export function draftProspectsFromCatalog(
-  candidates: readonly CatalogCandidateShape[],
-  seasonKey: string,
-  limit = 72,
-): DraftProspect[] {
+export function draftProspectsFromCatalog(candidates: readonly CatalogCandidateShape[], seasonKey: string, limit = 72): DraftProspect[] {
   const bestByPlayer = new Map<string, CatalogCandidateShape>();
   for (const candidate of candidates) {
     if (candidate.seasonKey !== seasonKey) continue;
     const existing = bestByPlayer.get(candidate.playerId);
-    if (
-      existing === undefined ||
-      candidate.summaryRatings.overallRating > existing.summaryRatings.overallRating
-    ) {
+    if (existing === undefined || candidate.summaryRatings.overallRating > existing.summaryRatings.overallRating) {
       bestByPlayer.set(candidate.playerId, candidate);
     }
   }
@@ -142,21 +141,9 @@ export function draftProspectsFromCatalog(
     const hash = fnv1a32(candidate.playerId) >>> 0;
     const ratings = candidate.detailedRatings;
     const skills = {
-      shooting: clampInt(
-        ratings.threePoint * 0.45 + ratings.midrange * 0.3 + ratings.freeThrow * 0.25,
-        0,
-        100,
-      ),
-      creation: clampInt(
-        ratings.ballHandling * 0.4 + ratings.passing * 0.35 + ratings.offensiveIq * 0.25,
-        0,
-        100,
-      ),
-      defense: clampInt(
-        (ratings.perimeterDefense + ratings.interiorDefense + ratings.defensiveIq) / 3,
-        0,
-        100,
-      ),
+      shooting: clampInt(ratings.threePoint * 0.45 + ratings.midrange * 0.3 + ratings.freeThrow * 0.25, 0, 100),
+      creation: clampInt(ratings.ballHandling * 0.4 + ratings.passing * 0.35 + ratings.offensiveIq * 0.25, 0, 100),
+      defense: clampInt((ratings.perimeterDefense + ratings.interiorDefense + ratings.defensiveIq) / 3, 0, 100),
       rebounding: clampInt((ratings.offensiveRebound + ratings.defensiveRebound) / 2, 0, 100),
       athleticism: clampInt((ratings.speed + ratings.strength + ratings.vertical) / 3, 0, 100),
     };
@@ -211,8 +198,7 @@ export function buildLabDraftNightInput(args: {
   const playoffFranchises = franchises.slice(14, 30);
   const at = (index: number): LabFranchise => {
     const franchise = franchises[index];
-    if (franchise === undefined)
-      throw new Error(`lab draft: missing franchise at ${String(index)}`);
+    if (franchise === undefined) throw new Error(`lab draft: missing franchise at ${String(index)}`);
     return franchise;
   };
   const seedOffset = (fnv1a32(args.seed) >>> 0) % 3;
@@ -255,13 +241,7 @@ export function buildLabDraftNightInput(args: {
     },
   ];
   const teams: DraftTeam[] = franchises.slice(0, 30).map((franchise, index) => {
-    const pattern = ROSTER_PATTERNS[index % ROSTER_PATTERNS.length] ?? [
-      'PG',
-      'SG',
-      'SF',
-      'PF',
-      'C',
-    ];
+    const pattern = ROSTER_PATTERNS[index % ROSTER_PATTERNS.length] ?? ['PG', 'SG', 'SF', 'PF', 'C'];
     const personality = GM_CYCLE[(index + seedOffset) % GM_CYCLE.length] ?? 'balanced';
     return {
       teamId: franchiseIdSchema.parse(franchise.franchiseId),
@@ -277,9 +257,7 @@ export function buildLabDraftNightInput(args: {
     scoutingLevel: args.scoutingLevel,
     lotteryEntries,
     pickObligations,
-    playoffTeamIds: playoffFranchises.map((franchise) =>
-      franchiseIdSchema.parse(franchise.franchiseId),
-    ),
+    playoffTeamIds: playoffFranchises.map((franchise) => franchiseIdSchema.parse(franchise.franchiseId)),
     teams,
     prospects: [...args.prospects],
   };
@@ -320,9 +298,7 @@ export function formatLabDraftLines(result: DraftNightResult, meta: LabDraftForm
 
   const trueById = new Map(meta.trueProspects.map((prospect) => [prospect.prospectId, prospect]));
   lines.push('');
-  lines.push(
-    `Scouting Board (${meta.scoutingLevel}) — what you see vs hidden truth (top 15 by scouted score):`,
-  );
+  lines.push(`Scouting Board (${meta.scoutingLevel}) — what you see vs hidden truth (top 15 by scouted score):`);
   for (const prospect of result.scoutedBoard.slice(0, 15)) {
     const truth = trueById.get(prospect.prospectId);
     const tiers = `S${prospect.skillTiers.shooting} C${prospect.skillTiers.creation} D${prospect.skillTiers.defense}`;
@@ -341,9 +317,7 @@ export function formatLabDraftLines(result: DraftNightResult, meta: LabDraftForm
   }
   lines.push('Round 2 (compact):');
   for (const pick of result.draftPicks.filter((entry) => entry.round === 2)) {
-    lines.push(
-      `  #${String(pick.pickNumber).padStart(2)} ${pick.displayName.padEnd(18)} — ${pick.prospectName}, ${pick.primaryPosition}`,
-    );
+    lines.push(`  #${String(pick.pickNumber).padStart(2)} ${pick.displayName.padEnd(18)} — ${pick.prospectName}, ${pick.primaryPosition}`);
   }
 
   lines.push('');
@@ -381,11 +355,7 @@ const labDraftPayloadSchema = z.object({
   assumptions: z.array(z.string()),
 });
 
-export function labDraft(args: {
-  class?: string;
-  seed?: string;
-  'scouting-level'?: string;
-}): CliReport {
+export function labDraft(args: { class?: string; seed?: string; 'scouting-level'?: string }): CliReport {
   const classYear = parseClassYear(args.class);
   const seasonKey = classSeasonKey(classYear);
   const scoutingLevel = parseScoutingLevel(args['scouting-level']);
@@ -406,13 +376,7 @@ export function labDraft(args: {
 
   const input = buildLabDraftNightInput({ prospects, franchises, seed, scoutingLevel });
   const result = draftNightResultSchema.parse(simulateDraftNight(input));
-  const details = formatLabDraftLines(result, {
-    classYear,
-    seasonKey,
-    seedLabel: seed,
-    scoutingLevel,
-    trueProspects: prospects,
-  });
+  const details = formatLabDraftLines(result, { classYear, seasonKey, seedLabel: seed, scoutingLevel, trueProspects: prospects });
   const payload = labDraftPayloadSchema.parse({
     schemaVersion: 1,
     command: 'lab draft',
@@ -425,9 +389,5 @@ export function labDraft(args: {
     assumptions: [...LAB_DRAFT_ASSUMPTIONS],
   });
 
-  return makeReport(
-    'lab draft',
-    { classYear, seasonKey, seed, scoutingLevel, prospectPool: prospects.length },
-    { details, payload },
-  );
+  return makeReport('lab draft', { classYear, seasonKey, seed, scoutingLevel, prospectPool: prospects.length }, { details, payload });
 }

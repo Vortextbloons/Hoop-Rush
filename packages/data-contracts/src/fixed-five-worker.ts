@@ -7,7 +7,15 @@ import { gameTapeEventSchema } from './game-tape.ts';
 import { simulationPlayerSchema } from './simulation.ts';
 import { opponentBracketCoreSchema, opponentBracketSchema } from './bracket.ts';
 import { FIXED_FIVE_WORKER_WIRE_VERSION } from './fixed-five-versions.ts';
-import { fixedFiveCommandSchema, fixedFiveCompetitionResultSchema, fixedFiveDuelGameOutputSchema, fixedFiveShared82H2HGameOutputSchema, fixedFiveLineupEntrySchema, fixedFiveVerificationReceiptSchema, fixedFiveVersionLocksSchema } from './fixed-five-multiplayer.ts';
+import {
+  fixedFiveCommandSchema,
+  fixedFiveCompetitionResultSchema,
+  fixedFiveDuelGameOutputSchema,
+  fixedFiveShared82H2HGameOutputSchema,
+  fixedFiveLineupEntrySchema,
+  fixedFiveVerificationReceiptSchema,
+  fixedFiveVersionLocksSchema,
+} from './fixed-five-multiplayer.ts';
 export const fixedFiveWorkerTeamSchema = z.object({
   teamId: z.string().min(1).max(64),
   displayName: z.string().min(1).max(96),
@@ -58,9 +66,7 @@ export const fixedFiveWorkerShared82H2HGameRequestSchema = z.object({
   dataVersion: z.string().min(1).max(64),
   engineVersion: z.string().min(1).max(64),
 });
-export const fixedFiveWorkerCancelSchema = z.object({
-  ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-cancel'),
-});
+export const fixedFiveWorkerCancelSchema = z.object({ ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-cancel') });
 export const fixedFiveWorkerVerifyRequestSchema = z.object({
   ...workerEnvelopeShape(FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-verify'),
   roomId: idSchema,
@@ -69,10 +75,7 @@ export const fixedFiveWorkerVerifyRequestSchema = z.object({
   versions: fixedFiveVersionLocksSchema,
   challenge: z.string().min(1).max(256),
   acceptedCommands: z.array(fixedFiveCommandSchema),
-  lineups: z.object({
-    p1: fixedFiveLineupEntrySchema,
-    p2: fixedFiveLineupEntrySchema,
-  }),
+  lineups: z.object({ p1: fixedFiveLineupEntrySchema, p2: fixedFiveLineupEntrySchema }),
   result: fixedFiveCompetitionResultSchema,
   resultDigest: contentHashSchema,
   bracket: opponentBracketSchema,
@@ -94,11 +97,7 @@ export const fixedFiveWorkerProgressSchema = z.object({
   totalGames: z.number().int().positive(),
 });
 export const fixedFiveWorkerResultEntrySchema = z.discriminatedUnion('tag', [
-  z.object({
-    tag: z.literal('h2h'),
-    game: gameResultSchema,
-    tape: z.array(gameTapeEventSchema).min(1).optional(),
-  }),
+  z.object({ tag: z.literal('h2h'), game: gameResultSchema, tape: z.array(gameTapeEventSchema).min(1).optional() }),
   z.object({ tag: z.literal('p1'), game: gameResultSchema }),
   z.object({ tag: z.literal('p2'), game: gameResultSchema }),
   z.object({ tag: z.literal('duel'), game: gameResultSchema }),

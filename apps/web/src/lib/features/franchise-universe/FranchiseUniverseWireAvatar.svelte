@@ -33,24 +33,8 @@
     </span>
   {:else if persona === 'insider'}
     <svg class="hs-wa-art" viewBox="0 0 64 64" focusable="false">
-      <circle
-        cx="32"
-        cy="26"
-        r="27"
-        fill="none"
-        stroke="#fff"
-        stroke-opacity="0.16"
-        stroke-width="1.2"
-      />
-      <circle
-        cx="32"
-        cy="26"
-        r="21"
-        fill="none"
-        stroke="#fff"
-        stroke-opacity="0.12"
-        stroke-width="1"
-      />
+      <circle cx="32" cy="26" r="27" fill="none" stroke="#fff" stroke-opacity="0.16" stroke-width="1.2" />
+      <circle cx="32" cy="26" r="21" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="1" />
       <path d="M9 64c1.5-11 10-16.5 23-16.5S53.5 53 55 64z" fill="#0c2438" />
       <path d="M22 49l6-3.5 4 6-5.5 12.5H17z" fill="#133854" />
       <path d="M42 49l-6-3.5-4 6 5.5 12.5H47z" fill="#133854" />
@@ -75,27 +59,9 @@
       <ellipse cx="35.5" cy="31.3" rx="1.25" ry="1.5" fill="#1f1712" />
       <circle cx="28.9" cy="30.8" r="0.4" fill="#fff" />
       <circle cx="35.9" cy="30.8" r="0.4" fill="#fff" />
-      <path
-        d="M32 32.4c.5 1.4 1 2.4 0 3.1"
-        fill="none"
-        stroke="#c68f66"
-        stroke-width="1.1"
-        stroke-linecap="round"
-      />
-      <path
-        d="M28.8 37.7c2 1.6 4.4 1.6 6.4 0"
-        fill="none"
-        stroke="#8c4f3b"
-        stroke-width="1.5"
-        stroke-linecap="round"
-      />
-      <path
-        d="M43 30.8c2.4.4 3 2 2.4 4.6-.6 2.6-2.4 3.6-2.6 6.8"
-        fill="none"
-        stroke="#bae6fd"
-        stroke-width="1.4"
-        stroke-linecap="round"
-      />
+      <path d="M32 32.4c.5 1.4 1 2.4 0 3.1" fill="none" stroke="#c68f66" stroke-width="1.1" stroke-linecap="round" />
+      <path d="M28.8 37.7c2 1.6 4.4 1.6 6.4 0" fill="none" stroke="#8c4f3b" stroke-width="1.5" stroke-linecap="round" />
+      <path d="M43 30.8c2.4.4 3 2 2.4 4.6-.6 2.6-2.4 3.6-2.6 6.8" fill="none" stroke="#bae6fd" stroke-width="1.4" stroke-linecap="round" />
       <circle cx="43.3" cy="30.6" r="1.5" fill="#e0f2fe" />
     </svg>
   {:else if persona === 'hot-take'}
@@ -104,14 +70,7 @@
       <path d="M8 64c1.8-11.4 10-17 24-17s22.2 5.6 24 17z" fill="#7f1d1d" />
       <path d="M21 50l5-4 6 5 6-5 5 4-4 5H25z" fill="#fef3c7" />
       <path d="M26 51l6 7 6-7" fill="none" stroke="#b45309" stroke-width="1.3" />
-      <path
-        d="M27 52c3 3.4 7 3.4 10 0"
-        fill="none"
-        stroke="#fbbf24"
-        stroke-width="1.6"
-        stroke-dasharray="2 1.8"
-        stroke-linecap="round"
-      />
+      <path d="M27 52c3 3.4 7 3.4 10 0" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="2 1.8" stroke-linecap="round" />
       <path d="M28 43h8v7.4c-2.6 1.4-5.4 1.4-8 0z" fill="#c98b5e" />
       <ellipse cx="32" cy="29.5" rx="10.4" ry="12.2" fill="#d99a6c" />
       <circle cx="21.4" cy="31" r="2.1" fill="#c98b5e" />
@@ -130,13 +89,7 @@
       <ellipse cx="28.5" cy="30.4" rx="1.3" ry="1.6" fill="#1c1917" />
       <ellipse cx="35.5" cy="30.4" rx="1.3" ry="1.6" fill="#1c1917" />
       <ellipse cx="32" cy="38" rx="3.6" ry="2.8" fill="#4a1616" />
-      <path
-        d="M29.6 36.6h4.8"
-        stroke="#fff"
-        stroke-opacity="0.9"
-        stroke-width="1.4"
-        stroke-linecap="round"
-      />
+      <path d="M29.6 36.6h4.8" stroke="#fff" stroke-opacity="0.9" stroke-width="1.4" stroke-linecap="round" />
       <circle cx="42.4" cy="35" r="1.2" fill="#fbbf24" />
       <path d="M45.2 40.2l3 3" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" />
       <circle cx="49.2" cy="45" r="3" fill="#1f2937" stroke="#f87171" stroke-width="1.2" />
@@ -150,10 +103,7 @@
         <rect x="54" y="43" width="5" height="12" rx="1.5" />
       </g>
       <path d="M8 64c1.6-11 10-16.6 24-16.6S54.4 53 56 64z" fill="#4c1d95" />
-      <path
-        d="M22 50c2.4-3.4 6-5.2 10-5.2s7.6 1.8 10 5.2c-2.8 2.4-6.2 3.6-10 3.6s-7.2-1.2-10-3.6z"
-        fill="#5b21b6"
-      />
+      <path d="M22 50c2.4-3.4 6-5.2 10-5.2s7.6 1.8 10 5.2c-2.8 2.4-6.2 3.6-10 3.6s-7.2-1.2-10-3.6z" fill="#5b21b6" />
       <path d="M28 54v10M36 54v10" stroke="#ddd6fe" stroke-width="1.4" stroke-linecap="round" />
       <path d="M28 43h8v7.4c-2.6 1.4-5.4 1.4-8 0z" fill="#d9a47c" />
       <g fill="#2d1b14">
@@ -179,34 +129,20 @@
         <circle cx="35.7" cy="30.8" r="4.1" />
         <path d="M32.4 30.8h-1.4M24.2 30.4l-2.2-.6M39.8 30.4l2.2-.6" />
       </g>
-      <path
-        d="M29 37.8c1.8 1.4 4.2 1.4 6 0"
-        fill="none"
-        stroke="#8c4f3b"
-        stroke-width="1.4"
-        stroke-linecap="round"
-      />
+      <path d="M29 37.8c1.8 1.4 4.2 1.4 6 0" fill="none" stroke="#8c4f3b" stroke-width="1.4" stroke-linecap="round" />
     </svg>
   {:else if persona === 'petty-fan'}
     <svg class="hs-wa-art" viewBox="0 0 64 64" focusable="false">
       <path d="M2 45h60M8 53h48" stroke="#fff" stroke-opacity="0.13" stroke-width="1.5" />
       <path d="M8 64c1.6-10.6 10-16.2 24-16.2S54.4 53.4 56 64z" fill="#b45309" />
-      <path
-        d="M25 49c2.2 3.2 4.6 4.8 7 4.8s4.8-1.6 7-4.8"
-        fill="none"
-        stroke="#fef3c7"
-        stroke-width="2"
-      />
+      <path d="M25 49c2.2 3.2 4.6 4.8 7 4.8s4.8-1.6 7-4.8" fill="none" stroke="#fef3c7" stroke-width="2" />
       <path d="M26 48l6 5 6-5 3 5H23z" fill="#fef3c7" />
       <path d="M28 43h8v7.2c-2.6 1.4-5.4 1.4-8 0z" fill="#dca77f" />
       <ellipse cx="32" cy="29.5" rx="10.3" ry="12" fill="#f2c6a0" />
       <circle cx="21.5" cy="31" r="2" fill="#e4b48c" />
       <circle cx="42.5" cy="31" r="2" fill="#e4b48c" />
       <path d="M20.4 27c-.4-7 4-11.6 11.6-11.6S44 20 43.6 27z" fill="#fde68a" />
-      <path
-        d="M20.4 26.4h23.2l8 3.6c.8.4.6 1.5-.4 1.5H21.4c-1.4-1.4-1.6-3.4-1-5.1z"
-        fill="#f59e0b"
-      />
+      <path d="M20.4 26.4h23.2l8 3.6c.8.4.6 1.5-.4 1.5H21.4c-1.4-1.4-1.6-3.4-1-5.1z" fill="#f59e0b" />
       <path d="M32 15.4v10.8" stroke="#f59e0b" stroke-width="1.2" />
       <circle cx="32" cy="21" r="2.4" fill="#b45309" />
       <path
@@ -226,13 +162,7 @@
     </svg>
   {:else if persona === 'player-quote'}
     <svg class="hs-wa-art" viewBox="0 0 64 64" focusable="false">
-      <path
-        d="M11 64V31a21 21 0 0 1 42 0v33"
-        fill="none"
-        stroke="#fff"
-        stroke-opacity="0.14"
-        stroke-width="2.4"
-      />
+      <path d="M11 64V31a21 21 0 0 1 42 0v33" fill="none" stroke="#fff" stroke-opacity="0.14" stroke-width="2.4" />
       <path d="M8 64c1.6-11 10-16.6 24-16.6S54.4 53 56 64z" fill="#14532d" />
       <path d="M20 50c1.6-4.4 6-7 12-7s10.4 2.6 12 7c-3 2-7.2 3-12 3s-9-1-12-3z" fill="#166534" />
       <path d="M28 55v9M36 55v9" stroke="#dcfce7" stroke-width="1.4" stroke-linecap="round" />
@@ -240,20 +170,10 @@
       <ellipse cx="32" cy="29.5" rx="10.2" ry="12.2" fill="#8b5a36" />
       <circle cx="21.6" cy="31" r="2" fill="#7c4a2d" />
       <circle cx="42.4" cy="31" r="2" fill="#7c4a2d" />
-      <path
-        d="M21.6 26c-.4-6 4.2-10 10.4-10s10.8 4 10.4 10c-1.4-2.6-4-4-7.2-4.2-4-.2-9.2.8-11.8 2.8-.6.5-1.2.9-1.8 1.4z"
-        fill="#1c1917"
-      />
-      <path
-        d="M21.2 24.8c6.4-3.2 15.2-3.2 21.6 0l-.4 2.6c-6.2-2.8-14.6-2.8-20.8 0z"
-        fill="#f3f1eb"
-      />
+      <path d="M21.6 26c-.4-6 4.2-10 10.4-10s10.8 4 10.4 10c-1.4-2.6-4-4-7.2-4.2-4-.2-9.2.8-11.8 2.8-.6.5-1.2.9-1.8 1.4z" fill="#1c1917" />
+      <path d="M21.2 24.8c6.4-3.2 15.2-3.2 21.6 0l-.4 2.6c-6.2-2.8-14.6-2.8-20.8 0z" fill="#f3f1eb" />
       <path d="M22.2 26.6c6-2.4 13.6-2.4 19.6 0" stroke="#22c55e" stroke-width="1" fill="none" />
-      <path
-        d="M23 32.6c.6 6.4 3.8 10 9 10s8.4-3.6 9-10c-1.6 4.4-4.6 7.2-9 7.2s-7.4-2.8-9-7.2z"
-        fill="#1c1917"
-        fill-opacity="0.9"
-      />
+      <path d="M23 32.6c.6 6.4 3.8 10 9 10s8.4-3.6 9-10c-1.6 4.4-4.6 7.2-9 7.2s-7.4-2.8-9-7.2z" fill="#1c1917" fill-opacity="0.9" />
       <path
         d="M26.3 30.2c1.3-.6 2.8-.6 4 0M33.7 30.2c1.2-.6 2.7-.6 4 0"
         fill="none"
@@ -263,13 +183,7 @@
       />
       <ellipse cx="28.4" cy="32.2" rx="1.15" ry="1.35" fill="#120d0a" />
       <ellipse cx="35.6" cy="32.2" rx="1.15" ry="1.35" fill="#120d0a" />
-      <path
-        d="M29.4 39.8c1.7 1.2 3.5 1.2 5.2 0"
-        fill="none"
-        stroke="#e7c9ac"
-        stroke-width="1.3"
-        stroke-linecap="round"
-      />
+      <path d="M29.4 39.8c1.7 1.2 3.5 1.2 5.2 0" fill="none" stroke="#e7c9ac" stroke-width="1.3" stroke-linecap="round" />
       <path d="M45.6 42.4l5.2 6.4" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round" />
       <rect
         x="43.2"
@@ -282,16 +196,7 @@
         stroke="#0f172a"
         stroke-width="1.2"
       />
-      <rect
-        x="44.4"
-        y="37.4"
-        width="4"
-        height="4"
-        rx="2"
-        transform="rotate(-38 46.4 39.4)"
-        fill="#4ade80"
-        opacity="0.9"
-      />
+      <rect x="44.4" y="37.4" width="4" height="4" rx="2" transform="rotate(-38 46.4 39.4)" fill="#4ade80" opacity="0.9" />
     </svg>
   {:else if persona === 'captain-obvious'}
     <svg class="hs-wa-art" viewBox="0 0 64 64" focusable="false">
@@ -309,10 +214,7 @@
       <ellipse cx="32" cy="29.5" rx="10.2" ry="12.2" fill="#ecc19c" />
       <circle cx="21.6" cy="31" r="2" fill="#ddb08a" />
       <circle cx="42.4" cy="31" r="2" fill="#ddb08a" />
-      <path
-        d="M21 28c-.6-7 4-11.6 11-11.6S43.6 21 43 28c-2-4.2-4.6-6.2-8-6.6-2.6-.3-5.4.4-8 2-2 1.2-3.8 2-6 2.6z"
-        fill="#9ca3af"
-      />
+      <path d="M21 28c-.6-7 4-11.6 11-11.6S43.6 21 43 28c-2-4.2-4.6-6.2-8-6.6-2.6-.3-5.4.4-8 2-2 1.2-3.8 2-6 2.6z" fill="#9ca3af" />
       <path d="M24.6 22.4c4-2.6 10.8-2.6 14.8 0" fill="none" stroke="#e5e7eb" stroke-width="1.2" />
       <path
         d="M26.4 28.8c1.4-.7 3-.7 4.3 0M33.5 28.8c1.3-.7 2.9-.7 4.3 0"
@@ -323,27 +225,9 @@
       />
       <ellipse cx="28.5" cy="31.4" rx="1.2" ry="1.45" fill="#1f2937" />
       <ellipse cx="35.5" cy="31.4" rx="1.2" ry="1.45" fill="#1f2937" />
-      <path
-        d="M32 32.6c.4 1.3.8 2.2 0 2.9"
-        fill="none"
-        stroke="#c08a63"
-        stroke-width="1.1"
-        stroke-linecap="round"
-      />
-      <path
-        d="M29 37.8c1.8 1.4 4.2 1.4 6 0"
-        fill="none"
-        stroke="#7c4a36"
-        stroke-width="1.5"
-        stroke-linecap="round"
-      />
-      <path
-        d="M47.4 40.4c2.2 1.4 2.8 4.4 1.4 6.6"
-        fill="none"
-        stroke="#cbd5e1"
-        stroke-width="1.8"
-        stroke-linecap="round"
-      />
+      <path d="M32 32.6c.4 1.3.8 2.2 0 2.9" fill="none" stroke="#c08a63" stroke-width="1.1" stroke-linecap="round" />
+      <path d="M29 37.8c1.8 1.4 4.2 1.4 6 0" fill="none" stroke="#7c4a36" stroke-width="1.5" stroke-linecap="round" />
+      <path d="M47.4 40.4c2.2 1.4 2.8 4.4 1.4 6.6" fill="none" stroke="#cbd5e1" stroke-width="1.8" stroke-linecap="round" />
       <rect
         x="45.4"
         y="34.4"

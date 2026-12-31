@@ -16,10 +16,7 @@ export interface CapRushMultiplayerFeasibilitySeat {
 export interface CapRushMultiplayerFeasibilityInput {
   readonly players: readonly CapRushMultiplayerFeasibilityPlayer[];
   readonly unavailablePlayerIds: ReadonlySet<string>;
-  readonly seats: {
-    readonly p1: CapRushMultiplayerFeasibilitySeat;
-    readonly p2: CapRushMultiplayerFeasibilitySeat;
-  };
+  readonly seats: { readonly p1: CapRushMultiplayerFeasibilitySeat; readonly p2: CapRushMultiplayerFeasibilitySeat };
   readonly limitDollars?: number;
 }
 
@@ -38,15 +35,12 @@ function cheapest(
     .filter((player) => player.position === position && !unavailable.has(player.playerId))
     .sort(
       (left, right) =>
-        left.minimumBidDollars - right.minimumBidDollars ||
-        (left.playerId < right.playerId ? -1 : left.playerId > right.playerId ? 1 : 0),
+        left.minimumBidDollars - right.minimumBidDollars || (left.playerId < right.playerId ? -1 : left.playerId > right.playerId ? 1 : 0),
     )
     .slice(0, count);
 }
 
-export function capRushMultiplayerCompletionFeasible(
-  input: CapRushMultiplayerFeasibilityInput,
-): boolean {
+export function capRushMultiplayerCompletionFeasible(input: CapRushMultiplayerFeasibilityInput): boolean {
   const limit = input.limitDollars ?? CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS;
   const seats = [input.seats.p1, input.seats.p2];
   let combinations: PairCost[] = [{ p1: 0, p2: 0 }];
@@ -62,12 +56,7 @@ export function capRushMultiplayerCompletionFeasible(
         { p1: first.minimumBidDollars, p2: second.minimumBidDollars },
         { p1: second.minimumBidDollars, p2: first.minimumBidDollars },
       ];
-      combinations = combinations.flatMap((base) =>
-        options.map((option) => ({
-          p1: base.p1 + option.p1,
-          p2: base.p2 + option.p2,
-        })),
-      );
+      combinations = combinations.flatMap((base) => options.map((option) => ({ p1: base.p1 + option.p1, p2: base.p2 + option.p2 })));
       continue;
     }
     const [only] = cheapest(input.players, position, input.unavailablePlayerIds, 1);

@@ -83,12 +83,8 @@ function latestCatalogSeasonYear(candidates: readonly { seasonKey: string }[]): 
 function candidatePositions(candidate: {
   positions: { primary: Position; secondary: readonly Position[]; playable: readonly Position[] };
 }): { primary: Position; secondary: Position[]; playable: Position[] } {
-  const playable = [
-    ...new Set([candidate.positions.primary, ...candidate.positions.playable]),
-  ].sort();
-  const secondary = [...new Set(candidate.positions.secondary)].filter(
-    (position) => position !== candidate.positions.primary,
-  );
+  const playable = [...new Set([candidate.positions.primary, ...candidate.positions.playable])].sort();
+  const secondary = [...new Set(candidate.positions.secondary)].filter((position) => position !== candidate.positions.primary);
   return { primary: candidate.positions.primary, secondary: secondary.slice(0, 4), playable };
 }
 
@@ -139,8 +135,7 @@ export function buildInitialUniverseLeague(args: {
     if (
       existing === undefined ||
       candidate.seasonKey > existing.seasonKey ||
-      (candidate.seasonKey === existing.seasonKey &&
-        candidate.summaryRatings.overallRating > existing.summaryRatings.overallRating)
+      (candidate.seasonKey === existing.seasonKey && candidate.summaryRatings.overallRating > existing.summaryRatings.overallRating)
     ) {
       candidateByPlayer.set(candidate.playerId, candidate);
     }
@@ -148,9 +143,7 @@ export function buildInitialUniverseLeague(args: {
   const initialSeasonKey = seasonKeyForYear(seasonYear);
   const players: UniversePlayer[] = snapshot.players.map((tradePlayer: TradePlayer) => {
     const candidate = candidateByPlayer.get(tradePlayer.playerId);
-    const careerSeed = seedSchema.parse(
-      seedFromString(`hoop-rush-hot-seat:career:${args.seed}:${tradePlayer.playerId}`),
-    );
+    const careerSeed = seedSchema.parse(seedFromString(`hoop-rush-hot-seat:career:${args.seed}:${tradePlayer.playerId}`));
     const contract = {
       salaryDollars: tradePlayer.contract.salaryDollars,
       yearsRemaining: Math.max(1, Math.min(5, tradePlayer.contract.yearsRemaining)),
@@ -167,8 +160,7 @@ export function buildInitialUniverseLeague(args: {
       const positions = candidatePositions(candidate);
       const overall = Math.max(40, Math.min(100, tradePlayer.overall));
       const trajectory = assignProgressionTrajectory(careerSeed, tradePlayer.playerId);
-      const headroom =
-        tradePlayer.age <= 21 ? 12 : tradePlayer.age <= 24 ? 7 : tradePlayer.age <= 27 ? 3 : 0;
+      const headroom = tradePlayer.age <= 21 ? 12 : tradePlayer.age <= 24 ? 7 : tradePlayer.age <= 27 ? 3 : 0;
       return {
         playerId: tradePlayer.playerId,
         playerVersionId: candidate.playerVersionId,
@@ -184,9 +176,7 @@ export function buildInitialUniverseLeague(args: {
         stamina: candidate.stamina,
         durability: candidate.durability,
         ...(candidate.anchors === undefined ? {} : { anchors: candidate.anchors }),
-        ...(candidate.reconstructedThreePoint === undefined
-          ? {}
-          : { reconstructedThreePoint: candidate.reconstructedThreePoint }),
+        ...(candidate.reconstructedThreePoint === undefined ? {} : { reconstructedThreePoint: candidate.reconstructedThreePoint }),
         isRookie: false,
         draftYear: null,
         trajectory,
@@ -196,17 +186,10 @@ export function buildInitialUniverseLeague(args: {
         contract,
       };
     }
-    const profileSeed = seedSchema.parse(
-      seedFromString(`hoop-rush-hot-seat:profile:${args.seed}:${tradePlayer.playerId}`),
-    );
+    const profileSeed = seedSchema.parse(seedFromString(`hoop-rush-hot-seat:profile:${args.seed}:${tradePlayer.playerId}`));
     return createSyntheticUniversePlayer({
       playerId: tradePlayer.playerId,
-      playerVersionId: makePlayerVersionId(
-        tradePlayer.playerId,
-        tradePlayer.teamId,
-        'hot-seat',
-        initialSeasonKey,
-      ),
+      playerVersionId: makePlayerVersionId(tradePlayer.playerId, tradePlayer.teamId, 'hot-seat', initialSeasonKey),
       displayName: tradePlayer.displayName,
       teamId: tradePlayer.teamId,
       age: tradePlayer.age,
@@ -264,13 +247,7 @@ export const labUniversePayloadSchema = z.object({
   history: z.array(universeSeasonArchiveSchema),
   reportCard: universeReportCardSchema,
   diagnostics: universeDiagnosticsSchema,
-  champions: z.array(
-    z.object({
-      seasonKey: z.string().min(1).max(16),
-      teamId: franchiseIdSchema,
-      teamName: z.string().min(1).max(96),
-    }),
-  ),
+  champions: z.array(z.object({ seasonKey: z.string().min(1).max(16), teamId: franchiseIdSchema, teamName: z.string().min(1).max(96) })),
 });
 export type LabUniversePayload = z.infer<typeof labUniversePayloadSchema>;
 
@@ -320,34 +297,20 @@ export interface RunUniverseLabResult {
 function defaultRunUniverseEnv(manifest?: string, seasonYear?: number): UniverseCommandEnvironment {
   const packaged = createPackagedData(manifest);
   const eraId =
-    seasonYear === undefined
-      ? (packaged.manifest.eraSimulationProfiles[0]?.eraId ?? 'modern')
-      : eraIdForSeasonYear(packaged, seasonYear);
-  return {
-    nowIso: LAB_NOW_ISO,
-    profile: resolveEraProfile(packaged, undefined, eraId),
-    context: createEngineContext(),
-  };
+    seasonYear === undefined ? (packaged.manifest.eraSimulationProfiles[0]?.eraId ?? 'modern') : eraIdForSeasonYear(packaged, seasonYear);
+  return { nowIso: LAB_NOW_ISO, profile: resolveEraProfile(packaged, undefined, eraId), context: createEngineContext() };
 }
 
-export function runUniverseLab(
-  initialState: UniverseState,
-  options: RunUniverseLabOptions = {},
-): RunUniverseLabResult {
+export function runUniverseLab(initialState: UniverseState, options: RunUniverseLabOptions = {}): RunUniverseLabResult {
   const env = options.env ?? defaultRunUniverseEnv(options.manifest, initialState.seasonYear);
-  const collector =
-    options.collector ??
-    createUniverseDiagnosticsCollector({ corePlayerNames: options.corePlayerNames ?? [] });
+  const collector = options.collector ?? createUniverseDiagnosticsCollector({ corePlayerNames: options.corePlayerNames ?? [] });
   let state: UniverseState = structuredClone(initialState);
   let commandCounter = 0;
   const commandNotes: string[] = [];
   const baseProfile = env.profile;
   const commandEnv = (): UniverseCommandEnvironment => ({
     ...env,
-    profile: universeEraProfileForSeason(baseProfile, {
-      seasonYear: state.seasonYear,
-      baseSeasonYear: state.header.startedSeasonYear,
-    }),
+    profile: universeEraProfileForSeason(baseProfile, { seasonYear: state.seasonYear, baseSeasonYear: state.header.startedSeasonYear }),
     experiment: createUniverseRuntimeDriver(state),
   });
   const ungradedVariant = state.variant === 'franchise' || state.variant === 'fantasy-draft';
@@ -373,9 +336,7 @@ export function runUniverseLab(
   const maxGuard = options.maxGuard ?? 400;
   let guard = 0;
   const stoppedAfterSeasons = (): boolean =>
-    ungradedVariant &&
-    options.stopAfterSeasons !== undefined &&
-    state.history.length >= options.stopAfterSeasons;
+    ungradedVariant && options.stopAfterSeasons !== undefined && state.history.length >= options.stopAfterSeasons;
   while (state.status === 'active' && guard < maxGuard && !stoppedAfterSeasons()) {
     guard += 1;
     if (state.phase === 'regular-season' && state.season.completedRegularSlots === 0) {
@@ -397,10 +358,7 @@ export function runUniverseLab(
             protectedIds.size === 0
               ? universeTradeOffersForUserBestPlayer(state)
               : state.players
-                  .filter(
-                    (player) =>
-                      player.teamId === state.userTeamId && !protectedIds.has(player.playerId),
-                  )
+                  .filter((player) => player.teamId === state.userTeamId && !protectedIds.has(player.playerId))
                   .sort(
                     (a, b) =>
                       b.summaryRatings.overallRating - a.summaryRatings.overallRating ||
@@ -410,10 +368,7 @@ export function runUniverseLab(
                   .flatMap((player) => universeTradeOffersForPlayer(state, player.playerId));
           for (const offer of offers.slice(0, 3)) {
             const userSide = offer.proposal.sides.find((side) => side.teamId === state.userTeamId);
-            if (
-              userSide !== undefined &&
-              userSide.playerIds.some((playerId) => protectedIds.has(playerId))
-            ) {
+            if (userSide !== undefined && userSide.playerIds.some((playerId) => protectedIds.has(playerId))) {
               continue;
             }
             commandCounter += 1;
@@ -433,10 +388,7 @@ export function runUniverseLab(
           }
         }
         const remaining = 82 - state.season.completedRegularSlots;
-        runCommand({
-          type: 'advance-hot-seat-regular',
-          slots: Math.max(1, Math.min(10, remaining)),
-        });
+        runCommand({ type: 'advance-hot-seat-regular', slots: Math.max(1, Math.min(10, remaining)) });
         break;
       }
       case 'playoffs': {
@@ -470,9 +422,7 @@ export function runUniverseLab(
   return {
     state: validated,
     reportCard,
-    diagnostics: collector.build(validated, reportCard, {
-      goalLabel: options.goalLabel ?? null,
-    }),
+    diagnostics: collector.build(validated, reportCard, { goalLabel: options.goalLabel ?? null }),
     commandCount: commandCounter,
     commandNotes,
   };
@@ -481,23 +431,16 @@ export function runUniverseLab(
 export function labUniverse(args: LabUniverseArgs = {}): CliReport {
   const started = performance.now();
   const seed = resolveUniverseSeed(args.seed);
-  const scenarioId: UniverseLabScenarioId | null =
-    args.scenario !== undefined ? parseUniverseLabScenarioId(args.scenario) : null;
+  const scenarioId: UniverseLabScenarioId | null = args.scenario !== undefined ? parseUniverseLabScenarioId(args.scenario) : null;
   if (scenarioId !== null) {
     if (args.years !== undefined && parseCount(args.years, '--years', 4) !== 4) {
-      throw new UsageError(
-        '--scenario runs use the fixed 4-year scenario clock; --years must be 4',
-      );
+      throw new UsageError('--scenario runs use the fixed 4-year scenario clock; --years must be 4');
     }
     if (args.teams !== undefined) {
-      throw new UsageError(
-        '--teams cannot be combined with --scenario (the scenario league is fixed at 30 teams)',
-      );
+      throw new UsageError('--teams cannot be combined with --scenario (the scenario league is fixed at 30 teams)');
     }
     if (args.team !== undefined) {
-      throw new UsageError(
-        '--team cannot be combined with --scenario (the user team is defined by the scenario)',
-      );
+      throw new UsageError('--team cannot be combined with --scenario (the user team is defined by the scenario)');
     }
     if (args.variant !== undefined) {
       throw new UsageError('--variant cannot be combined with --scenario');
@@ -507,9 +450,7 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
   if (args.variant !== undefined) {
     const parsedVariant = universeRunVariantSchema.safeParse(args.variant.trim().toLowerCase());
     if (!parsedVariant.success) {
-      throw new UsageError(
-        `--variant must be hot-seat, franchise, or fantasy-draft (got "${args.variant}")`,
-      );
+      throw new UsageError(`--variant must be hot-seat, franchise, or fantasy-draft (got "${args.variant}")`);
     }
     requestedVariant = parsedVariant.data === 'hot-seat' ? undefined : parsedVariant.data;
   }
@@ -517,9 +458,7 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
   const years = parseCount(args.years, '--years', UNIVERSE_DEFAULT_YEARS);
   if (ungradedVariant) {
     if (years < 1 || years > 5) {
-      throw new UsageError(
-        `--years must be between 1 and 5 for ${String(requestedVariant)} (got ${String(years)})`,
-      );
+      throw new UsageError(`--years must be between 1 and 5 for ${String(requestedVariant)} (got ${String(years)})`);
     }
   } else if (years !== 4 && years !== 5) {
     throw new UsageError(`--years is the Hot Seat clock and must be 4 or 5 (got ${String(years)})`);
@@ -544,13 +483,7 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
   let protectedPlayerIds: readonly string[] = [];
   let corePlayerNames: readonly string[] = [];
   let goalLabel: string | null = null;
-  let scenarioMeta: {
-    eraId: string;
-    catalogVersion: string;
-    title: string;
-    goalLabel: string;
-    protectedCount: number;
-  } | null = null;
+  let scenarioMeta: { eraId: string; catalogVersion: string; title: string; goalLabel: string; protectedCount: number } | null = null;
   if (scenarioId !== null) {
     const built = buildHotSeatScenarioRun({
       scenarioId,
@@ -605,8 +538,7 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
   const commandCounter = run.commandCount;
   const diagnostics = run.diagnostics;
   const effectiveVariant = validated.variant ?? 'hot-seat';
-  const effectiveUngraded =
-    effectiveVariant === 'franchise' || effectiveVariant === 'fantasy-draft';
+  const effectiveUngraded = effectiveVariant === 'franchise' || effectiveVariant === 'fantasy-draft';
   const hasPersistedMorale = validated.persistedMorale !== undefined;
   const livingAi: UniverseLivingAiSnapshot | null = validated.livingAi ?? null;
   const userTeam = validated.teams.find((team) => team.teamId === validated.userTeamId);
@@ -614,30 +546,19 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
   const draftPicksLogged = validated.gmLedger.filter((entry) => entry.kind === 'draft-pick').length;
   const failures: string[] = [];
   if (!effectiveUngraded && validated.status === 'active') {
-    failures.push(
-      `Hot Seat did not finish its ${String(validated.header.clockYears)}-year clock (phase ${validated.phase}).`,
-    );
+    failures.push(`Hot Seat did not finish its ${String(validated.header.clockYears)}-year clock (phase ${validated.phase}).`);
   }
   if (effectiveUngraded && validated.history.length < years) {
-    failures.push(
-      `${effectiveVariant} variant completed ${String(validated.history.length)}/${String(years)} requested season(s).`,
-    );
+    failures.push(`${effectiveVariant} variant completed ${String(validated.history.length)}/${String(years)} requested season(s).`);
   }
-  if (
-    validated.status === 'completed' &&
-    validated.history.length !== validated.header.clockYears
-  ) {
-    failures.push(
-      `Expected ${String(validated.header.clockYears)} archived seasons, got ${String(validated.history.length)}.`,
-    );
+  if (validated.status === 'completed' && validated.history.length !== validated.header.clockYears) {
+    failures.push(`Expected ${String(validated.header.clockYears)} archived seasons, got ${String(validated.history.length)}.`);
   }
   if (validated.status === 'fired' && validated.history.length === 0) {
     failures.push('Hot Seat fired outcome carries no archived seasons.');
   }
   if (livingAi !== null && livingAi.plans.length === 0) {
-    failures.push(
-      `${effectiveVariant} variant produced a living-AI snapshot with zero team plans.`,
-    );
+    failures.push(`${effectiveVariant} variant produced a living-AI snapshot with zero team plans.`);
   }
   const durationMs = Math.round((performance.now() - started) * 10) / 10;
   const engineVersion = env.context.engineVersion;
@@ -690,13 +611,9 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
           ...(args.verbose === true
             ? livingAi.plans
                 .slice()
-                .sort((left, right) =>
-                  left.teamId < right.teamId ? -1 : left.teamId > right.teamId ? 1 : 0,
-                )
+                .sort((left, right) => (left.teamId < right.teamId ? -1 : left.teamId > right.teamId ? 1 : 0))
                 .map((plan) => {
-                  const teamName =
-                    validated.teams.find((team) => team.teamId === plan.teamId)?.displayName ??
-                    plan.teamId;
+                  const teamName = validated.teams.find((team) => team.teamId === plan.teamId)?.displayName ?? plan.teamId;
                   return `  ${teamName} | ${plan.timeline} | GM ${plan.gmPersonality} | training ${plan.trainingIntensity}${plan.trainingFocus === null ? '' : `/${plan.trainingFocus}`} | rotation ${String(plan.rotationSize)} | ${plan.buyer ? 'buyer' : plan.seller ? 'seller' : 'neutral'} | ${String(plan.wins)}-${String(plan.losses)}`;
                 })
             : []),
@@ -704,9 +621,7 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
     `Report card: ${reportCard.grade} (${reportCard.score.toFixed(1)}) · ${reportCard.headline}`,
     `  ${reportCard.summary}`,
     'Receipts:',
-    ...reportCard.receipts.map(
-      (receipt) => `  - [${receipt.label}] ${receipt.detail} (${receipt.stat})`,
-    ),
+    ...reportCard.receipts.map((receipt) => `  - [${receipt.label}] ${receipt.detail} (${receipt.stat})`),
     'Seasons:',
     ...validated.history.map((archive) => {
       const champion = archive.championTeamName ?? archive.championTeamId ?? 'no champion';

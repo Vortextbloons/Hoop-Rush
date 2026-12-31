@@ -3,8 +3,28 @@ import { addIssue } from './validation-issue.ts';
 import { eraIdSchema, franchiseIdSchema, idSchema, playerIdSchema, seedSchema, seasonKeySchema } from './ids.ts';
 import { positionSchema, positionUnionSchema } from './positions.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import { reconstructedThreePointProfileSchema, simulationAnchorsSchema, simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
-import { CAP_RUSH_DRAFT_ROUNDS, CAP_RUSH_GAME_COUNT, CAP_RUSH_HARD_LIMIT_DOLLARS, CAP_RUSH_MAX_OVERALL, CAP_RUSH_MIN_OVERALL, CAP_RUSH_OFFER_SIZE, CAP_RUSH_REROLL_LIMIT, CAP_RUSH_SCHEMA_VERSION, capRushBucketSchema, capRushCardIdSchema, capRushCatalogSourceSchema, capRushOfferIdSchema, capRushVersionSetSchema, capRushVariantSchema } from './cap-rush-versions.ts';
+import {
+  reconstructedThreePointProfileSchema,
+  simulationAnchorsSchema,
+  simulationRatingsSchema,
+  simulationTendenciesSchema,
+} from './simulation.ts';
+import {
+  CAP_RUSH_DRAFT_ROUNDS,
+  CAP_RUSH_GAME_COUNT,
+  CAP_RUSH_HARD_LIMIT_DOLLARS,
+  CAP_RUSH_MAX_OVERALL,
+  CAP_RUSH_MIN_OVERALL,
+  CAP_RUSH_OFFER_SIZE,
+  CAP_RUSH_REROLL_LIMIT,
+  CAP_RUSH_SCHEMA_VERSION,
+  capRushBucketSchema,
+  capRushCardIdSchema,
+  capRushCatalogSourceSchema,
+  capRushOfferIdSchema,
+  capRushVersionSetSchema,
+  capRushVariantSchema,
+} from './cap-rush-versions.ts';
 import { capRushSpinStateSchema } from './cap-rush-spin.ts';
 import { playoffPerformanceSchema } from './postseason-evidence.ts';
 import { capRushPlayoffFormulaVersionSchema } from './cap-rush-playoff.ts';
@@ -38,10 +58,7 @@ export const capRushSourcePlayerSchema = z.object({
 });
 export type CapRushSourcePlayer = z.infer<typeof capRushSourcePlayerSchema>;
 
-export const capRushCatalogSchema = z.object({
-  source: capRushCatalogSourceSchema,
-  candidates: z.array(capRushSourcePlayerSchema).min(1),
-});
+export const capRushCatalogSchema = z.object({ source: capRushCatalogSourceSchema, candidates: z.array(capRushSourcePlayerSchema).min(1) });
 export type CapRushCatalog = z.infer<typeof capRushCatalogSchema>;
 
 export const capRushCardSchema = z.object({
@@ -165,10 +182,7 @@ export const capRushDraftStateSchema = z
         addIssue(ctx, 'an incomplete draft requires at most four picks');
       }
       if (state.round !== state.picks.length + 1) {
-        addIssue(
-          ctx,
-          `round ${String(state.round)} does not match ${String(state.picks.length)} completed picks`,
-        );
+        addIssue(ctx, `round ${String(state.round)} does not match ${String(state.picks.length)} completed picks`);
       }
       if (state.stage === 'review-offer' && state.offer === null) {
         addIssue(ctx, 'reviewing a round requires an open offer');
@@ -190,11 +204,7 @@ export const capRushDraftStateSchema = z
       if (state.spin.status !== 'unavailable') {
         addIssue(ctx, 'only a completed Cap Roulette draft holds a spin decision');
       }
-    } else if (
-      state.stage === 'complete' ||
-      state.stage === 'locked' ||
-      state.stage === 'completed'
-    ) {
+    } else if (state.stage === 'complete' || state.stage === 'locked' || state.stage === 'completed') {
       if (state.spin.status === 'unavailable') {
         addIssue(ctx, 'a completed Cap Roulette draft requires a spin decision');
       } else if (state.spin.status === 'pending' && state.stage !== 'complete') {
@@ -223,10 +233,7 @@ export const capRushDraftStateSchema = z
           targets.has(receipt.target.cardId) ||
           receipt.payrollDollars !== spent
         ) {
-          addIssue(
-            ctx,
-            'spin receipts must target distinct signed players and account for prior spending',
-          );
+          addIssue(ctx, 'spin receipts must target distinct signed players and account for prior spending');
         }
         targets.add(receipt.target.cardId);
         spent += receipt.priceDollars;

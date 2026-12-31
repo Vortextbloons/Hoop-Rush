@@ -19,28 +19,19 @@ export type BoxScoreCountingField = (typeof BOX_SCORE_COUNTING_FIELDS)[number];
 export type BoxScoreCountingTotals = Readonly<Record<BoxScoreCountingField, number>>;
 export type MutableBoxScoreCountingTotals = Record<BoxScoreCountingField, number>;
 
-function boxScoreMap(
-  valueOf: (field: BoxScoreCountingField) => number,
-): MutableBoxScoreCountingTotals {
-  return Object.fromEntries(
-    BOX_SCORE_COUNTING_FIELDS.map((field) => [field, valueOf(field)]),
-  ) as unknown as MutableBoxScoreCountingTotals;
+function boxScoreMap(valueOf: (field: BoxScoreCountingField) => number): MutableBoxScoreCountingTotals {
+  return Object.fromEntries(BOX_SCORE_COUNTING_FIELDS.map((field) => [field, valueOf(field)])) as unknown as MutableBoxScoreCountingTotals;
 }
 
 export function emptyBoxScoreCountingTotals(): MutableBoxScoreCountingTotals {
   return boxScoreMap(() => 0);
 }
 
-export function boxScoreCountingTotalsOf(
-  source: BoxScoreCountingTotals,
-): MutableBoxScoreCountingTotals {
+export function boxScoreCountingTotalsOf(source: BoxScoreCountingTotals): MutableBoxScoreCountingTotals {
   return boxScoreMap((field) => source[field]);
 }
 
-export function addBoxScoreCountingTotals(
-  target: MutableBoxScoreCountingTotals,
-  source: BoxScoreCountingTotals,
-): void {
+export function addBoxScoreCountingTotals(target: MutableBoxScoreCountingTotals, source: BoxScoreCountingTotals): void {
   for (const field of BOX_SCORE_COUNTING_FIELDS) target[field] += source[field];
 }
 
@@ -61,10 +52,7 @@ export interface TeamBoxTotals extends BoxScorePossessionLine {
 }
 
 export function teamBoxTotalsOf(
-  lines: readonly (BoxScorePossessionLine & {
-    readonly points: number;
-    readonly started: boolean;
-  })[],
+  lines: readonly (BoxScorePossessionLine & { readonly points: number; readonly started: boolean })[],
 ): TeamBoxTotals {
   let fga = 0;
   let fta = 0;
@@ -78,14 +66,7 @@ export function teamBoxTotalsOf(
     offRebounds += line.offRebounds;
     if (!line.started) benchPoints += line.points;
   }
-  return {
-    fga,
-    fta,
-    turnovers,
-    offRebounds,
-    benchPoints,
-    possessions: possessionsFromTotals({ fga, fta, turnovers, offRebounds }),
-  };
+  return { fga, fta, turnovers, offRebounds, benchPoints, possessions: possessionsFromTotals({ fga, fta, turnovers, offRebounds }) };
 }
 
 export function shootingPct(makes: number, attempts: number): number {
@@ -126,7 +107,6 @@ export function teamPaceRatingsOf(input: {
   return {
     pace: input.games === 0 ? 0 : input.possessionsFor / input.games,
     offRtg: input.possessionsFor === 0 ? 0 : (100 * input.pointsFor) / input.possessionsFor,
-    defRtg:
-      input.possessionsAgainst === 0 ? 0 : (100 * input.pointsAgainst) / input.possessionsAgainst,
+    defRtg: input.possessionsAgainst === 0 ? 0 : (100 * input.pointsAgainst) / input.possessionsAgainst,
   };
 }

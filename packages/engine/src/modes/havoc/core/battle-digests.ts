@@ -1,19 +1,20 @@
 import type { HavocBattleInput, HavocBattleResult, HavocBattleTape, HavocBattleTeamInput, JsonData } from '@hoop-rush/data-contracts';
-import { canonicalJson, canonicalJsonDataDigest, hasCachedCanonicalJson, seasonDigestHex, seasonDigestState, type SeasonDigestState } from '@hoop-rush/data-contracts';
+import {
+  canonicalJson,
+  canonicalJsonDataDigest,
+  hasCachedCanonicalJson,
+  seasonDigestHex,
+  seasonDigestState,
+  type SeasonDigestState,
+} from '@hoop-rush/data-contracts';
 
 export const HAVOC_BATTLE_INPUT_DIGEST_PREFIX = 'havoc-battle-input-v1:';
 export const HAVOC_BATTLE_RESULT_DIGEST_PREFIX = 'havoc-battle-result-v1:';
 export const HAVOC_BATTLE_TAPE_DIGEST_PREFIX = 'havoc-battle-tape-v1:';
 
-const cachedTeamJson = new WeakMap<
-  readonly unknown[],
-  WeakMap<readonly unknown[], WeakMap<readonly unknown[], Map<string, string>>>
->();
+const cachedTeamJson = new WeakMap<readonly unknown[], WeakMap<readonly unknown[], WeakMap<readonly unknown[], Map<string, string>>>>();
 const cachedAwayPrefixState = new Map<string, SeasonDigestState>();
-const cachedHomeTailState = new WeakMap<
-  object,
-  Map<string, { readonly json: string; readonly suffix: string }>
->();
+const cachedHomeTailState = new WeakMap<object, Map<string, { readonly json: string; readonly suffix: string }>>();
 
 function teamJsonOf(team: HavocBattleTeamInput): string {
   let byRep = cachedTeamJson.get(team.starters);
@@ -45,25 +46,15 @@ export function digestOf(prefix: string, value: JsonData): string {
 }
 
 function hasCachedTeamFragments(team: HavocBattleTeamInput): boolean {
-  return (
-    hasCachedCanonicalJson(team.starters) &&
-    hasCachedCanonicalJson(team.replacements) &&
-    hasCachedCanonicalJson(team.clones)
-  );
+  return hasCachedCanonicalJson(team.starters) && hasCachedCanonicalJson(team.replacements) && hasCachedCanonicalJson(team.clones);
 }
 
 export function havocBattleGameInputDigest(input: HavocBattleInput): string {
-  if (
-    hasCachedCanonicalJson(input.profile) &&
-    hasCachedTeamFragments(input.home) &&
-    hasCachedTeamFragments(input.away)
-  ) {
+  if (hasCachedCanonicalJson(input.profile) && hasCachedTeamFragments(input.home) && hasCachedTeamFragments(input.away)) {
     const awayJson = teamJsonOf(input.away);
     let prefixState = cachedAwayPrefixState.get(awayJson);
     if (prefixState === undefined) {
-      prefixState = seasonDigestState(
-        `${HAVOC_BATTLE_INPUT_DIGEST_PREFIX}{"away":${awayJson},"gameNumber":`,
-      );
+      prefixState = seasonDigestState(`${HAVOC_BATTLE_INPUT_DIGEST_PREFIX}{"away":${awayJson},"gameNumber":`);
       if (cachedAwayPrefixState.size > 256) {
         const oldest = cachedAwayPrefixState.keys().next().value;
         if (oldest !== undefined) cachedAwayPrefixState.delete(oldest);

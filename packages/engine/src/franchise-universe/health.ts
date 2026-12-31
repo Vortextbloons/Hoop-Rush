@@ -1,5 +1,26 @@
-import { UNIVERSE_DEFAULT_HEALTH_SETTINGS, UNIVERSE_MAX_INJURY_GAMES, type FranchiseId, type UniverseHealthSettings, type UniverseInjuryEvent, type UniverseInjurySeverity, type UniversePlayer, type UniversePlayerHealth, type UniverseState, type UniverseTrainingIntensity, type UniverseTrainingStaffQuality } from '@hoop-rush/data-contracts';
-import { leagueInjuryFrequencyScale, leagueInjuryProbability, leagueLoadProfile, leagueTrainingProfile, sampleLeagueInjuryOutcome, type LeagueInjuryModifiers, type LeagueLoadProfile, type LeagueTrainingProfile } from '../league/health.ts';
+import {
+  UNIVERSE_DEFAULT_HEALTH_SETTINGS,
+  UNIVERSE_MAX_INJURY_GAMES,
+  type FranchiseId,
+  type UniverseHealthSettings,
+  type UniverseInjuryEvent,
+  type UniverseInjurySeverity,
+  type UniversePlayer,
+  type UniversePlayerHealth,
+  type UniverseState,
+  type UniverseTrainingIntensity,
+  type UniverseTrainingStaffQuality,
+} from '@hoop-rush/data-contracts';
+import {
+  leagueInjuryFrequencyScale,
+  leagueInjuryProbability,
+  leagueLoadProfile,
+  leagueTrainingProfile,
+  sampleLeagueInjuryOutcome,
+  type LeagueInjuryModifiers,
+  type LeagueLoadProfile,
+  type LeagueTrainingProfile,
+} from '../league/health.ts';
 import { minutesBaselineOf } from '../league/rotation.ts';
 import { progressionSummaryOf } from '../progression/index.ts';
 import type { Rng } from '../sim/rng.ts';
@@ -48,6 +69,13 @@ export interface UniverseInjuryContext {
   /** Experimental sports-science / load-management risk multiplier. */
   readonly injuryRiskScale?: number;
 }
+
+interface DurabilityTierEffect {
+  readonly adjustment: number;
+  readonly severityScale: number;
+  readonly rustScale: number;
+}
+
 const DURABILITY_TIER_EFFECTS: Readonly<Record<string, DurabilityTierEffect>> = {
   clean: { adjustment: 4, severityScale: 0.85, rustScale: 0.9 },
   minor: { adjustment: 0, severityScale: 1, rustScale: 1 },
@@ -65,10 +93,7 @@ const INJURY_FATIGUE_BOOST: Readonly<Record<UniverseInjurySeverity, number>> = {
 };
 
 const RETURN_PLAN_BY_SEVERITY: Readonly<
-  Record<
-    UniverseInjurySeverity,
-    { readonly games: number; readonly minutesFraction: number; readonly rust: number }
-  >
+  Record<UniverseInjurySeverity, { readonly games: number; readonly minutesFraction: number; readonly rust: number }>
 > = {
   'day-to-day': { games: 1, minutesFraction: 0.9, rust: 12 },
   'short-term': { games: 2, minutesFraction: 0.8, rust: 20 },
@@ -76,21 +101,14 @@ const RETURN_PLAN_BY_SEVERITY: Readonly<
   'season-ending': { games: 4, minutesFraction: 0.55, rust: 42 },
 };
 
-export function universeHealthSettingsOf(
-  state: Pick<UniverseState, 'healthSettings'>,
-): UniverseHealthSettings {
+export function universeHealthSettingsOf(state: Pick<UniverseState, 'healthSettings'>): UniverseHealthSettings {
   return {
-    injuryFrequency:
-      state.healthSettings?.injuryFrequency ?? UNIVERSE_DEFAULT_HEALTH_SETTINGS.injuryFrequency,
-    trainingStaffQuality:
-      state.healthSettings?.trainingStaffQuality ??
-      UNIVERSE_DEFAULT_HEALTH_SETTINGS.trainingStaffQuality,
+    injuryFrequency: state.healthSettings?.injuryFrequency ?? UNIVERSE_DEFAULT_HEALTH_SETTINGS.injuryFrequency,
+    trainingStaffQuality: state.healthSettings?.trainingStaffQuality ?? UNIVERSE_DEFAULT_HEALTH_SETTINGS.trainingStaffQuality,
   };
 }
 
-export function universeTrainingIntensityOf(
-  state: Pick<UniverseState, 'coaching'>,
-): UniverseTrainingIntensity {
+export function universeTrainingIntensityOf(state: Pick<UniverseState, 'coaching'>): UniverseTrainingIntensity {
   return state.coaching.trainingIntensity ?? 'standard';
 }
 
@@ -100,13 +118,8 @@ export function universeTrainingProfileOf(
   intensityOverride?: UniverseTrainingIntensity,
 ): LeagueTrainingProfile {
   const settings = universeHealthSettingsOf(state);
-  const intensity = teamControlled
-    ? universeTrainingIntensityOf(state)
-    : (intensityOverride ?? 'standard');
-  return leagueTrainingProfile(
-    intensity,
-    teamControlled ? settings.trainingStaffQuality : 'standard',
-  );
+  const intensity = teamControlled ? universeTrainingIntensityOf(state) : (intensityOverride ?? 'standard');
+  return leagueTrainingProfile(intensity, teamControlled ? settings.trainingStaffQuality : 'standard');
 }
 
 export function universeRecoveryScaleOf(
@@ -124,10 +137,7 @@ export function universeInjurySeverityFromGames(gamesRemaining: number): Univers
   return 'season-ending';
 }
 
-export function universeInjurySeverityOf(
-  health: UniversePlayerHealth,
-  fallbackGames?: number,
-): UniverseInjurySeverity | null {
+export function universeInjurySeverityOf(health: UniversePlayerHealth, fallbackGames?: number): UniverseInjurySeverity | null {
   if (health.injurySeverity !== undefined && health.injurySeverity !== null) {
     return health.injurySeverity;
   }
@@ -136,9 +146,7 @@ export function universeInjurySeverityOf(
   return universeInjurySeverityFromGames(games);
 }
 
-export function emptyUniversePlayerHealth(
-  playerId: UniversePlayerHealth['playerId'],
-): UniversePlayerHealth {
+export function emptyUniversePlayerHealth(playerId: UniversePlayerHealth['playerId']): UniversePlayerHealth {
   return {
     playerId,
     fatigue: 0,
@@ -158,8 +166,7 @@ export function emptyUniversePlayerHealth(
 
 export function normalizeUniversePlayerHealth(health: UniversePlayerHealth): UniversePlayerHealth {
   if (health.injuryGamesRemaining > 0) {
-    health.injurySeverity =
-      health.injurySeverity ?? universeInjurySeverityFromGames(health.injuryGamesRemaining);
+    health.injurySeverity = health.injurySeverity ?? universeInjurySeverityFromGames(health.injuryGamesRemaining);
   } else {
     health.injuryGamesRemaining = 0;
     health.injuryLabel = null;
@@ -214,15 +221,17 @@ export function universeDurabilityProfile(player: UniversePlayer): UniverseDurab
     rustScale: clamp(rustScale, 0.7, 1.4),
   };
 }
+
+export function universeEffectiveDurability(player: UniversePlayer): number {
+  return universeDurabilityProfile(player).effectiveRating;
+}
+
 export function universeLoadProfileFor(
   player: UniversePlayer,
   health: UniversePlayerHealth | undefined,
   dayOffset: number,
 ): LeagueLoadProfile {
-  const loads = health?.recentLoads?.map((load) => ({
-    day: load.dayOffset,
-    minutes: load.minutes,
-  }));
+  const loads = health?.recentLoads?.map((load) => ({ day: load.dayOffset, minutes: load.minutes }));
   return leagueLoadProfile(loads, dayOffset, minutesBaselineOf(player));
 }
 
@@ -240,10 +249,7 @@ export function universeInjuryModifiersFor(
   const load = universeLoadProfileFor(player, health, dayOffset);
   return {
     frequencyScale: leagueInjuryFrequencyScale(settings.injuryFrequency),
-    staffRiskScale:
-      training.injuryRiskScale *
-      injuryRiskMultiplier(player.identity) *
-      Math.max(0.25, Math.min(1.5, injuryRiskScale)),
+    staffRiskScale: training.injuryRiskScale * injuryRiskMultiplier(player.identity) * Math.max(0.25, Math.min(1.5, injuryRiskScale)),
     durabilityAdjustment: universeDurabilityProfile(player).adjustment,
     loadRiskMultiplier: load.riskMultiplier,
   };
@@ -287,11 +293,7 @@ export function sampleUniverseInjury(
     readonly trainingIntensity?: UniverseTrainingIntensity;
   },
 ): UniverseInjurySample {
-  const training = universeTrainingProfileOf(
-    input.state,
-    input.teamControlled !== false,
-    input.trainingIntensity,
-  );
+  const training = universeTrainingProfileOf(input.state, input.teamControlled !== false, input.trainingIntensity);
   const durability = universeDurabilityProfile(input.player);
   const outcome = sampleLeagueInjuryOutcome(rng, {
     severityScale: training.severityScale * durability.severityScale,
@@ -328,45 +330,20 @@ export function sampleUniverseInjury(
  * while season-ending tears can cost a step of speed/vertical and accelerate
  * long-term fragility (older players and Achilles/ACL tears feel it most).
  */
-export function applyPermanentInjuryWear(
-  player: UniversePlayer,
-  outcome: UniverseInjurySample,
-  rng: Rng,
-): void {
+export function applyPermanentInjuryWear(player: UniversePlayer, outcome: UniverseInjurySample, rng: Rng): void {
   if (outcome.severity === 'day-to-day' || outcome.severity === 'short-term') return;
   if (outcome.careerEnding === true) {
-    player.durability = {
-      ...player.durability,
-      rating: 45,
-    };
+    player.durability = { ...player.durability, rating: 45 };
     return;
   }
-  const durabilityDrop =
-    outcome.severity === 'season-ending'
-      ? rng.nextInt(3, 5)
-      : rng.chance(0.55)
-        ? rng.nextInt(1, 2)
-        : 1;
-  player.durability = {
-    ...player.durability,
-    rating: clamp(Math.round(player.durability.rating - durabilityDrop), 45, 95),
-  };
+  const durabilityDrop = outcome.severity === 'season-ending' ? rng.nextInt(3, 5) : rng.chance(0.55) ? rng.nextInt(1, 2) : 1;
+  player.durability = { ...player.durability, rating: clamp(Math.round(player.durability.rating - durabilityDrop), 45, 95) };
   if (outcome.severity !== 'season-ending') return;
   const ageScale = player.age >= 32 ? 1.5 : player.age >= 28 ? 1.15 : 0.75;
   const isLowerLegTear = /achilles|acl|meniscus|ankle|foot/i.test(outcome.label);
-  const speedLoss = Math.max(
-    1,
-    Math.round((isLowerLegTear ? rng.nextInt(1, 4) : rng.nextInt(0, 2)) * ageScale),
-  );
-  const verticalLoss = Math.max(
-    1,
-    Math.round((isLowerLegTear ? rng.nextInt(1, 4) : rng.nextInt(0, 2)) * ageScale),
-  );
-  const before = progressionSummaryOf(
-    player.detailedRatings,
-    player.tendencies,
-    player.positions.playable,
-  );
+  const speedLoss = Math.max(1, Math.round((isLowerLegTear ? rng.nextInt(1, 4) : rng.nextInt(0, 2)) * ageScale));
+  const verticalLoss = Math.max(1, Math.round((isLowerLegTear ? rng.nextInt(1, 4) : rng.nextInt(0, 2)) * ageScale));
+  const before = progressionSummaryOf(player.detailedRatings, player.tendencies, player.positions.playable);
   const nextRatings = {
     ...player.detailedRatings,
     speed: clamp(player.detailedRatings.speed - speedLoss, 20, 99),
@@ -413,28 +390,19 @@ export function carryOverUniverseHealthForNewSeason(
       ...fresh,
       injuryGamesRemaining: clamp(Math.round(remaining), 1, UNIVERSE_MAX_INJURY_GAMES),
       injuryLabel: previous.injuryLabel,
-      injurySeverity:
-        previous.injurySeverity ?? universeInjurySeverityFromGames(Math.round(remaining)),
+      injurySeverity: previous.injurySeverity ?? universeInjurySeverityFromGames(Math.round(remaining)),
     };
   }
   // Recovered over the summer, but severe injuries leave opening-night rust.
   if (previous.injurySeverity === 'season-ending' || previous.injurySeverity === 'long-term') {
     const games = previous.injurySeverity === 'season-ending' ? 3 : 1;
     const rust = previous.injurySeverity === 'season-ending' ? 24 : 10;
-    return {
-      ...fresh,
-      returnGamesRemaining: games,
-      returnRust: rust,
-      minutesLimit: null,
-    };
+    return { ...fresh, returnGamesRemaining: games, returnRust: rust, minutesLimit: null };
   }
   return fresh;
 }
 
-export function applyUniverseInjuryToHealth(
-  health: UniversePlayerHealth,
-  outcome: UniverseInjurySample,
-): void {
+export function applyUniverseInjuryToHealth(health: UniversePlayerHealth, outcome: UniverseInjurySample): void {
   normalizeUniversePlayerHealth(health);
   const gamesOut = clamp(Math.round(outcome.gamesOut), 1, UNIVERSE_MAX_INJURY_GAMES);
   health.injuryGamesRemaining = outcome.seasonEnding ? UNIVERSE_MAX_INJURY_GAMES : gamesOut;
@@ -457,21 +425,13 @@ export function universeReturnPlanFor(input: {
   readonly trainingIntensity?: UniverseTrainingIntensity;
 }): UniverseReturnPlan {
   const base = RETURN_PLAN_BY_SEVERITY[input.severity];
-  const training = universeTrainingProfileOf(
-    input.state,
-    input.teamControlled !== false,
-    input.trainingIntensity,
-  );
+  const training = universeTrainingProfileOf(input.state, input.teamControlled !== false, input.trainingIntensity);
   const durability = universeDurabilityProfile(input.player);
   const rustScale = clamp(training.rustScale * durability.rustScale, 0.55, 1.55);
   const baseline = Math.max(12, minutesBaselineOf(input.player));
   const returnGamesRemaining = clamp(Math.round(base.games * rustScale), 1, 6);
   const returnRust = clamp(Math.round(base.rust * rustScale), 0, 75);
-  const minutesLimit = clamp(
-    Math.round(baseline * base.minutesFraction * training.minutesLimitScale),
-    10,
-    48,
-  );
+  const minutesLimit = clamp(Math.round(baseline * base.minutesFraction * training.minutesLimitScale), 10, 48);
   return { returnGamesRemaining, minutesLimit, returnRust };
 }
 
@@ -503,10 +463,7 @@ export function advanceUniverseInjuryAfterMissedGame(
   }
 }
 
-export function advanceUniverseReturnAfterGame(
-  health: UniversePlayerHealth,
-  minutesPlayed: number,
-): void {
+export function advanceUniverseReturnAfterGame(health: UniversePlayerHealth, minutesPlayed: number): void {
   normalizeUniversePlayerHealth(health);
   const remaining = health.returnGamesRemaining ?? 0;
   if (minutesPlayed <= 0 || remaining <= 0) return;
@@ -519,11 +476,7 @@ export function advanceUniverseReturnAfterGame(
   }
 }
 
-export function recordUniverseRecentLoad(
-  health: UniversePlayerHealth,
-  dayOffset: number,
-  minutes: number,
-): void {
+export function recordUniverseRecentLoad(health: UniversePlayerHealth, dayOffset: number, minutes: number): void {
   normalizeUniversePlayerHealth(health);
   const kept = (health.recentLoads ?? [])
     .filter((load) => load.dayOffset !== dayOffset && dayOffset - load.dayOffset <= 28)
@@ -535,23 +488,23 @@ export function recordUniverseRecentLoad(
 
 export function expireUniverseRestAfterGame(health: UniversePlayerHealth, dayOffset: number): void {
   normalizeUniversePlayerHealth(health);
-  if (
-    health.restUntilDay !== null &&
-    health.restUntilDay !== undefined &&
-    dayOffset >= health.restUntilDay
-  ) {
+  if (health.restUntilDay !== null && health.restUntilDay !== undefined && dayOffset >= health.restUntilDay) {
     health.restUntilDay = null;
   }
 }
 
-export function universeRestingForDay(
-  health: UniversePlayerHealth | undefined,
-  dayOffset?: number,
-): boolean {
+export function universeRestingForDay(health: UniversePlayerHealth | undefined, dayOffset?: number): boolean {
   const until = health?.restUntilDay;
   if (until === null || until === undefined) return false;
   return dayOffset === undefined || dayOffset <= until;
 }
+
+export function universeUnavailableReason(health: UniversePlayerHealth | undefined, dayOffset?: number): 'injury' | 'rest' | null {
+  if ((health?.injuryGamesRemaining ?? 0) > 0) return 'injury';
+  if (universeRestingForDay(health, dayOffset)) return 'rest';
+  return null;
+}
+
 export function updateUniverseTrainingLoadAfterGame(input: {
   readonly current: number;
   readonly isUser: boolean;
@@ -560,22 +513,13 @@ export function updateUniverseTrainingLoadAfterGame(input: {
   readonly gapDays: number;
 }): number {
   let load = input.current;
-  const staffRecovery =
-    input.staffQuality === 'elite' ? 2 : input.staffQuality === 'advanced' ? 1 : 0;
+  const staffRecovery = input.staffQuality === 'elite' ? 2 : input.staffQuality === 'advanced' ? 1 : 0;
   if (input.gapDays > 1) {
     load = Math.max(0, load - (input.gapDays - 1) * (0.6 + staffRecovery * 0.35));
   }
   if (input.isUser) {
     load =
-      input.intensity === 'light'
-        ? load - 3
-        : input.intensity === 'heavy'
-          ? load + 4
-          : load < 30
-            ? load + 1
-            : load > 70
-              ? load - 1
-              : load;
+      input.intensity === 'light' ? load - 3 : input.intensity === 'heavy' ? load + 4 : load < 30 ? load + 1 : load > 70 ? load - 1 : load;
   } else {
     load = load < 30 ? load + 2 : load - 2;
   }
@@ -589,11 +533,7 @@ export function createUniverseInjuryEvent(input: {
   readonly teamId: FranchiseId;
   readonly player: UniversePlayer;
   readonly outcome: UniverseInjurySample;
-  readonly descriptor: {
-    readonly dayOffset: number;
-    readonly slot: number | null;
-    readonly phase: 'regular' | 'playoff';
-  };
+  readonly descriptor: { readonly dayOffset: number; readonly slot: number | null; readonly phase: 'regular' | 'playoff' };
   readonly inGame?: { readonly period: number; readonly clockSeconds: number } | null;
 }): UniverseInjuryEvent {
   const inGame = input.inGame ?? null;
@@ -620,10 +560,7 @@ export function createUniverseInjuryEvent(input: {
   };
 }
 
-export function recordUniverseInjuryEvent(
-  state: UniverseState,
-  event: UniverseInjuryEvent,
-): boolean {
+export function recordUniverseInjuryEvent(state: UniverseState, event: UniverseInjuryEvent): boolean {
   if (state.injuryEvents.some((entry) => entry.eventId === event.eventId)) return false;
   state.injuryEvents.push(event);
   if (state.injuryEvents.length > 300) {

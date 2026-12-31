@@ -2,16 +2,8 @@ import type { CapRushPayrollStatus } from '@hoop-rush/data-contracts';
 
 export type PlayerApronStatus =
   | { readonly kind: 'none' }
-  | {
-      readonly kind: 'projected';
-      readonly tier: 'first' | 'second';
-      readonly payrollDollars: number;
-    }
-  | {
-      readonly kind: 'applied';
-      readonly tier: 'first' | 'second';
-      readonly payrollDollars: number;
-    };
+  | { readonly kind: 'projected'; readonly tier: 'first' | 'second'; readonly payrollDollars: number }
+  | { readonly kind: 'applied'; readonly tier: 'first' | 'second'; readonly payrollDollars: number };
 
 export interface PlayerApronReduction {
   readonly label: string;
@@ -74,10 +66,7 @@ export function apronTierShortLabel(tier: 'first' | 'second'): string {
   return tier === 'first' ? '1st apron' : '2nd apron';
 }
 
-export function apronHeadlineReductions(
-  reductions: readonly PlayerApronReduction[],
-  limit = 2,
-): readonly PlayerApronReduction[] {
+export function apronHeadlineReductions(reductions: readonly PlayerApronReduction[], limit = 2): readonly PlayerApronReduction[] {
   return [...reductions]
     .sort((left, right) => {
       const leftDrop = left.original - left.effective;

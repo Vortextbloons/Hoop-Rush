@@ -76,9 +76,7 @@ export interface ModeWakePort {
  * session-owned identity fields removed. Distributes over discriminated
  * unions so each variant keeps only its own payload keys.
  */
-export type CommandDraft<Command, StampedKeys extends PropertyKey> = Command extends unknown
-  ? Omit<Command, StampedKeys>
-  : never;
+export type CommandDraft<Command, StampedKeys extends PropertyKey> = Command extends unknown ? Omit<Command, StampedKeys> : never;
 /** The snapshot shape every solo service exposes synchronously. */
 export interface ModeSnapshot<State> {
   readonly state: State | null;

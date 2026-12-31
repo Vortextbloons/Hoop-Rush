@@ -1,4 +1,14 @@
-import { CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, capRushWorkerMessageSchema, capRushWorkerRequestSchema, type CapRushLeagueGame, type CapRushWorkerGameMessage, type CapRushWorkerMessage, type CapRushWorkerPlayoffGameMessage, type CapRushWorkerRequest, type CapRushLockedInputs } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
+  capRushWorkerMessageSchema,
+  capRushWorkerRequestSchema,
+  type CapRushLeagueGame,
+  type CapRushWorkerGameMessage,
+  type CapRushWorkerMessage,
+  type CapRushWorkerPlayoffGameMessage,
+  type CapRushWorkerRequest,
+  type CapRushLockedInputs,
+} from '@hoop-rush/data-contracts';
 import type { WorkerLike } from '#lib/workers/streaming-worker.js';
 import { LockCache } from '#lib/workers/worker-protocol.js';
 
@@ -59,20 +69,13 @@ export class CapRushParallelWorker {
       request.includeTape !== true &&
       request.backfillLeagueFrom === undefined &&
       request.backfillLeagueTo === undefined;
-    const series =
-      request.type === 'cap-rush-playoffs'
-        ? [...new Set(request.games.map((game) => game.seriesId))]
-        : [];
+    const series = request.type === 'cap-rush-playoffs' ? [...new Set(request.games.map((game) => game.seriesId))] : [];
     const parallelPlayoffs = request.type === 'cap-rush-playoffs' && series.length > 1;
     if (!parallelSeason && !parallelPlayoffs) {
       this.job = null;
       this.singleRequestId = request.requestId;
       this.start([request], (message) => {
-        if (
-          message.type === 'cap-rush-complete' ||
-          message.type === 'cap-rush-playoffs-complete' ||
-          message.type === 'cap-rush-error'
-        ) {
+        if (message.type === 'cap-rush-complete' || message.type === 'cap-rush-playoffs-complete' || message.type === 'cap-rush-error') {
           this.singleRequestId = null;
         }
         this.emit(message);
@@ -110,10 +113,7 @@ export class CapRushParallelWorker {
     }
   }
 
-  private start(
-    requests: Job[],
-    accept: (message: CapRushWorkerMessage, lane: number) => void,
-  ): void {
+  private start(requests: Job[], accept: (message: CapRushWorkerMessage, lane: number) => void): void {
     this.activeLanes = requests.length;
     const generation = ++this.generation;
     requests.forEach((request, lane) => {
@@ -170,19 +170,12 @@ export class CapRushParallelWorker {
     }
     if (message.type === 'cap-rush-game') {
       this.games.set(message.cursor, message);
-      if (message.leagueGames !== undefined)
-        this.addLeague(message.cursor, lane, message.leagueGames);
+      if (message.leagueGames !== undefined) this.addLeague(message.cursor, lane, message.leagueGames);
     } else if (message.type === 'cap-rush-league-games') {
       this.addLeague(message.slot, lane, message.leagueGames);
     } else if (message.type === 'cap-rush-playoff-game') {
-      this.playoffs.set(
-        `${message.game.summary.seriesId}:${String(message.game.summary.gameOrdinal)}`,
-        message,
-      );
-    } else if (
-      message.type === 'cap-rush-complete' ||
-      message.type === 'cap-rush-playoffs-complete'
-    ) {
+      this.playoffs.set(`${message.game.summary.seriesId}:${String(message.game.summary.gameOrdinal)}`, message);
+    } else if (message.type === 'cap-rush-complete' || message.type === 'cap-rush-playoffs-complete') {
       this.done += 1;
       if (message.cancelled) {
         this.finish(true);
@@ -192,10 +185,7 @@ export class CapRushParallelWorker {
     }
     this.drain();
     if (this.done === this.activeLanes) {
-      const expected =
-        job.type === 'cap-rush-playoffs'
-          ? job.games.length
-          : Math.max(0, Math.min(job.count, 83 - job.startGame));
+      const expected = job.type === 'cap-rush-playoffs' ? job.games.length : Math.max(0, Math.min(job.count, 83 - job.startGame));
       if (this.delivered !== expected) {
         this.emit({
           schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
@@ -237,10 +227,7 @@ export class CapRushParallelWorker {
       const parts = this.league.get(this.next);
       const game = this.games.get(this.next);
       if (parts?.size !== this.activeLanes || (!job.leagueOnly && game === undefined)) break;
-      const leagueGames = Array.from(
-        { length: this.activeLanes },
-        (_, lane) => parts.get(lane) ?? [],
-      ).flat();
+      const leagueGames = Array.from({ length: this.activeLanes }, (_, lane) => parts.get(lane) ?? []).flat();
       this.league.delete(this.next);
       this.games.delete(this.next);
       this.cursor = this.next;
@@ -278,8 +265,7 @@ export class CapRushParallelWorker {
       gamesDelivered: this.delivered,
       cancelled,
     } as const;
-    if (job.type === 'cap-rush-simulate')
-      this.emit({ ...base, type: 'cap-rush-complete', lastCursor: this.cursor });
+    if (job.type === 'cap-rush-simulate') this.emit({ ...base, type: 'cap-rush-complete', lastCursor: this.cursor });
     else this.emit({ ...base, type: 'cap-rush-playoffs-complete' });
   }
 

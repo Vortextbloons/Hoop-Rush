@@ -1,9 +1,5 @@
 <script lang="ts">
-  import type {
-    CapRushMultiplayerSeatId,
-    CapRushMultiplayerState,
-    Position,
-  } from '@hoop-rush/data-contracts';
+  import type { CapRushMultiplayerSeatId, CapRushMultiplayerState, Position } from '@hoop-rush/data-contracts';
   import { POSITIONS } from '@hoop-rush/data-contracts';
   import { onDestroy } from 'svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
@@ -71,15 +67,11 @@
   let pricePulseId = $state<string | null>(null);
   let extendedId = $state<string | null>(null);
   let lostLeadNotice = $state<string | null>(null);
-  let signingHighlights = $state<{
-    p1: Position | null;
-    p2: Position | null;
-  }>({ p1: null, p2: null });
+  let signingHighlights = $state<{ p1: Position | null; p2: Position | null }>({ p1: null, p2: null });
   let pulseTimer: ReturnType<typeof setTimeout> | null = null;
   let extensionTimer: ReturnType<typeof setTimeout> | null = null;
   let lostLeadTimer: ReturnType<typeof setTimeout> | null = null;
-  const signingTimers: Partial<Record<CapRushMultiplayerSeatId, ReturnType<typeof setTimeout>>> =
-    {};
+  const signingTimers: Partial<Record<CapRushMultiplayerSeatId, ReturnType<typeof setTimeout>>> = {};
 
   onDestroy(() => {
     if (pulseTimer !== null) clearTimeout(pulseTimer);
@@ -93,9 +85,7 @@
   const recruitment = $derived(game.recruitment);
   const pools = $derived(recruitment === null ? [] : marketPools(recruitment));
   const activePoolIndex = $derived(
-    recruitment === null
-      ? 0
-      : (pools.find((pool) => pool.status === 'active')?.index ?? recruitment.roundIndex),
+    recruitment === null ? 0 : (pools.find((pool) => pool.status === 'active')?.index ?? recruitment.roundIndex),
   );
   const inspectedIndex = $derived(inspectedPoolIndex ?? activePoolIndex);
   const inspectedPool = $derived(pools.find((pool) => pool.index === inspectedIndex) ?? null);
@@ -122,16 +112,10 @@
         : nextMinimumBid(activeSelection.auction, activeSelection.player),
   );
   const bidChoices = $derived(
-    activeSelection === null || activeSelection.auction === null
-      ? []
-      : bidQuickChoices(activeSelection.auction, activeSelection.player),
+    activeSelection === null || activeSelection.auction === null ? [] : bidQuickChoices(activeSelection.auction, activeSelection.player),
   );
-  const pendingAttempt = $derived(
-    bidAttempt !== null && bidAttempt.state === 'pending' ? bidAttempt : null,
-  );
-  const rejectedAttempt = $derived(
-    bidAttempt !== null && bidAttempt.state === 'rejected' ? bidAttempt : null,
-  );
+  const pendingAttempt = $derived(bidAttempt !== null && bidAttempt.state === 'pending' ? bidAttempt : null);
+  const rejectedAttempt = $derived(bidAttempt !== null && bidAttempt.state === 'rejected' ? bidAttempt : null);
   const pendingName = $derived(
     pendingAttempt === null || recruitment === null
       ? null
@@ -145,18 +129,12 @@
   );
   const pendingElsewhere = $derived(pendingAttempt !== null && !pendingForActive);
 
-  const leadPlayerId = $derived(
-    recruitment === null ? null : recruitment.seats[localSeat].leadPlayerId,
-  );
+  const leadPlayerId = $derived(recruitment === null ? null : recruitment.seats[localSeat].leadPlayerId);
   const leadPlayerName = $derived(
-    leadPlayerId === null || recruitment === null
-      ? null
-      : (playerById(recruitment, leadPlayerId)?.displayName ?? null),
+    leadPlayerId === null || recruitment === null ? null : (playerById(recruitment, leadPlayerId)?.displayName ?? null),
   );
   const seatFilled = $derived(
-    recruitment !== null &&
-      activePool !== null &&
-      recruitment.seats[localSeat].filledPositions.includes(activePool.position),
+    recruitment !== null && activePool !== null && recruitment.seats[localSeat].filledPositions.includes(activePool.position),
   );
 
   const bidBlock = $derived.by((): { reason: string; playerId: string | null } | null => {
@@ -165,10 +143,7 @@
       return { reason: 'This position pool is closed for bidding.', playerId: null };
     }
     if (seatFilled) {
-      return {
-        reason: `You already signed a ${positionLabel(activePool.position).toLowerCase()} this draft.`,
-        playerId: null,
-      };
+      return { reason: `You already signed a ${positionLabel(activePool.position).toLowerCase()} this draft.`, playerId: null };
     }
     if (activeSelection.auction === null) {
       return { reason: 'This lot has not opened yet.', playerId: null };
@@ -183,17 +158,12 @@
   });
 
   const proposedTotal = $derived(draft.proposedTotal);
-  const projection = $derived(
-    proposedTotal === null ? null : bidProjection(game, localSeat, proposedTotal),
-  );
+  const projection = $derived(proposedTotal === null ? null : bidProjection(game, localSeat, proposedTotal));
   const payrollSummary = $derived(seatPayrollSummary(game, localSeat));
   const blockedPlayerId = $derived(bidBlock?.playerId ?? null);
 
   const canSubmitBid = $derived(
-    bidBlock === null &&
-      pendingAttempt === null &&
-      draft.valid &&
-      (projection === null || !projection.overHardLimit),
+    bidBlock === null && pendingAttempt === null && draft.valid && (projection === null || !projection.overHardLimit),
   );
 
   const rejection = $derived.by(() => {
@@ -201,8 +171,7 @@
     if (attempt === null || recruitment === null) return null;
     const round = recruitment.rounds.find((entry) => entry.index === attempt.round) ?? null;
     const attemptedPlayer = playerById(recruitment, attempt.playerId) ?? null;
-    const attemptedAuction =
-      round?.auctions.find((entry) => entry.playerId === attempt.playerId) ?? null;
+    const attemptedAuction = round?.auctions.find((entry) => entry.playerId === attempt.playerId) ?? null;
     const nextMinimumDollars =
       attemptedPlayer === null
         ? attempt.totalDollars
@@ -230,9 +199,7 @@
   const activeOpenRemaining = $derived.by(() => {
     if (activePool === null) return null;
     const values = activePool.lots.flatMap((lot) =>
-      lot.auction !== null && lot.auction.status === 'open'
-        ? [remainingMs(lot.auction.endsAtIso, nowMs)]
-        : [],
+      lot.auction !== null && lot.auction.status === 'open' ? [remainingMs(lot.auction.endsAtIso, nowMs)] : [],
     );
     return values.length === 0 ? null : Math.min(...values);
   });
@@ -301,11 +268,7 @@
     if (target === null || target.auction === null) return;
     submitting = true;
     try {
-      const accepted = await onbid({
-        round: activePoolIndex,
-        playerId: target.player.playerId,
-        totalDollars,
-      });
+      const accepted = await onbid({ round: activePoolIndex, playerId: target.player.playerId, totalDollars });
       if (accepted) {
         sheetOpen = false;
         draft.useMinimum();
@@ -380,11 +343,7 @@
     const first = pool.lots.find((lot) => lot.auction?.status === 'open') ?? pool.lots[0];
     if (first === undefined) return;
     selectedByPool = { ...selectedByPool, [index]: first.player.playerId };
-    draft.reset(
-      first.auction === null
-        ? first.player.minimumBidDollars
-        : nextMinimumBid(first.auction, first.player),
-    );
+    draft.reset(first.auction === null ? first.player.minimumBidDollars : nextMinimumBid(first.auction, first.player));
     ondismissbid?.();
   });
 
@@ -429,9 +388,7 @@
   {#key inspectedSelection?.player.playerId}
     <div class="panel-fade flex flex-col gap-3">
       {#if inspectedSelection === null}
-        <p class="ui-panel p-4 text-sm text-muted-foreground" data-padding="none">
-          Select a lot to inspect it.
-        </p>
+        <p class="ui-panel p-4 text-sm text-muted-foreground" data-padding="none">Select a lot to inspect it.</p>
       {:else}
         <CapRushRecruitmentCard
           player={inspectedSelection.player}
@@ -445,22 +402,14 @@
 
         {#if rejection !== null && rejection.isTarget}
           {@const rejectionAction = rejection.action}
-          <div
-            class="flex flex-col gap-2 rounded-2xl border border-negative/40 bg-negative/10 p-3"
-            aria-live="polite"
-          >
+          <div class="flex flex-col gap-2 rounded-2xl border border-negative/40 bg-negative/10 p-3" aria-live="polite">
             <p class="text-xs leading-snug text-negative">{rejection.message}</p>
             <p class="font-mono text-[11px] text-muted-foreground">
               Rejected bid {exactMoney(rejection.totalDollars)}
               {#if !rejection.isTarget}· {rejection.playerName}{/if}
             </p>
             {#if rejectionAction !== null}
-              <Button
-                tone="secondary"
-                size="sm"
-                class="w-fit"
-                onclick={() => runRejectionAction(rejectionAction)}
-              >
+              <Button tone="secondary" size="sm" class="w-fit" onclick={() => runRejectionAction(rejectionAction)}>
                 {#if rejectionAction.kind === 'use-next-bid'}
                   Use next bid {exactMoney(rejectionAction.totalDollars)}
                 {:else}
@@ -472,10 +421,7 @@
         {/if}
 
         {#if pendingElsewhere && pendingAttempt !== null}
-          <p
-            class="rounded-xl border border-accent/40 bg-accent/5 px-3 py-2 text-xs text-accent"
-            aria-live="polite"
-          >
+          <p class="rounded-xl border border-accent/40 bg-accent/5 px-3 py-2 text-xs text-accent" aria-live="polite">
             Placing bid… {pendingName ?? ''}
             {exactMoney(pendingAttempt.totalDollars)}
           </p>
@@ -484,8 +430,8 @@
         {#if inspectedIndex === activePoolIndex}
           <section class="flex flex-col gap-2" aria-label="Place a bid">
             <p class="text-xs text-muted-foreground">
-              Bid on multiple players. When this position round ends, you sign only your highest
-              offer that still leads. Other offers are released.
+              Bid on multiple players. When this position round ends, you sign only your highest offer that still leads. Other offers are
+              released.
             </p>
             {#if activeSelection?.auction?.leaderSeat === localSeat}
               <Button
@@ -494,8 +440,7 @@
                   pendingAttempt !== null ||
                   activeSelection.auction.status !== 'open' ||
                   Date.parse(activeSelection.auction.endsAtIso) <= nowMs}
-                onclick={() =>
-                  activeSelection && oncancelbid(activePoolIndex, activeSelection.player.playerId)}
+                onclick={() => activeSelection && oncancelbid(activePoolIndex, activeSelection.player.playerId)}
               >
                 Cancel bid on {activeSelection.player.displayName}
               </Button>
@@ -506,9 +451,7 @@
               minimum={bidMinimum}
               choices={bidChoices}
               pending={pendingForActive}
-              pendingTotal={pendingForActive && pendingAttempt !== null
-                ? pendingAttempt.totalDollars
-                : null}
+              pendingTotal={pendingForActive && pendingAttempt !== null ? pendingAttempt.totalDollars : null}
               disabled={bidBlock !== null || pendingAttempt !== null}
               disabledReason={bidBlock?.reason ??
                 (pendingElsewhere && pendingAttempt !== null
@@ -545,16 +488,10 @@
                     valueClass: `font-mono text-xs font-bold tabular-nums ${projection.headroomDollars < 0 ? 'text-negative' : ''}`,
                   },
                 ]}
-                <dl
-                  class="ui-panel grid grid-cols-2 gap-2 p-2.5"
-                  data-padding="none"
-                  aria-label="Payroll projection"
-                >
+                <dl class="ui-panel grid grid-cols-2 gap-2 p-2.5" data-padding="none" aria-label="Payroll projection">
                   {#each projectionTiles as tile (tile.label)}
                     <div class="min-w-0">
-                      <dt
-                        class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
-                      >
+                      <dt class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
                         {tile.label}
                       </dt>
                       <dd class="mt-0.5 {tile.valueClass}">{tile.value}</dd>
@@ -593,13 +530,9 @@
 {/snippet}
 
 {#if recruitment === null || pools.length === 0}
-  <p class="ui-panel p-6 text-sm text-muted-foreground" data-padding="none">
-    The recruitment market is not open yet.
-  </p>
+  <p class="ui-panel p-6 text-sm text-muted-foreground" data-padding="none">The recruitment market is not open yet.</p>
 {:else}
-  <div
-    class="flex w-full min-w-0 flex-col gap-3 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] md:pb-0"
-  >
+  <div class="flex w-full min-w-0 flex-col gap-3 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] md:pb-0">
     <header class="ui-panel flex flex-col gap-3 p-3 sm:p-4" data-padding="none">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
@@ -610,16 +543,12 @@
                 ? 'Completed pool'
                 : 'Upcoming pool'}
           </p>
-          <h2
-            class="font-display text-2xl leading-tight font-extrabold uppercase tracking-tight sm:text-3xl"
-          >
+          <h2 class="font-display text-2xl leading-tight font-extrabold uppercase tracking-tight sm:text-3xl">
             {inspectedPool === null ? 'Recruitment' : positionLabel(inspectedPool.position)}
           </h2>
         </div>
         <div class="shrink-0 text-right">
-          <p
-            class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
-          >
+          <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
             {aggregateLabel}
           </p>
           <p
@@ -665,9 +594,7 @@
       </p>
     {/if}
 
-    <div
-      class="flex min-w-0 flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_20rem] md:items-start lg:grid-cols-[minmax(0,1fr)_22rem]"
-    >
+    <div class="flex min-w-0 flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_20rem] md:items-start lg:grid-cols-[minmax(0,1fr)_22rem]">
       <section class="flex min-w-0 flex-col gap-2" aria-label="Market">
         <div class="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-3 min-[1440px]:grid-cols-4">
           {#each inspectedPool?.lots ?? [] as lot (lot.player.playerId)}
@@ -709,11 +636,7 @@
       {art}
       proposedTotal={inspectedIndex === activePoolIndex ? proposedTotal : null}
       pending={inspectedIndex === activePoolIndex && pendingForActive}
-      pendingTotal={inspectedIndex === activePoolIndex &&
-      pendingForActive &&
-      pendingAttempt !== null
-        ? pendingAttempt.totalDollars
-        : null}
+      pendingTotal={inspectedIndex === activePoolIndex && pendingForActive && pendingAttempt !== null ? pendingAttempt.totalDollars : null}
       pendingNote={pendingElsewhere && pendingAttempt !== null
         ? `Placing bid… ${pendingName ?? ''} ${exactMoney(pendingAttempt.totalDollars)}`
         : null}
@@ -721,8 +644,7 @@
       rejectedMessage={rejection === null || !rejection.isTarget ? null : rejection.message}
       cancelBusy={busy || pendingAttempt !== null}
       oncancelbid={inspectedIndex === activePoolIndex
-        ? () =>
-            inspectedSelection && oncancelbid(activePoolIndex, inspectedSelection.player.playerId)
+        ? () => inspectedSelection && oncancelbid(activePoolIndex, inspectedSelection.player.playerId)
         : null}
       onopensheet={() => (sheetOpen = true)}
       onsubmit={() => {

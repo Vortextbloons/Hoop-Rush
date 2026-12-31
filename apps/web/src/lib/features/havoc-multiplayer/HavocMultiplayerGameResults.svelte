@@ -1,9 +1,6 @@
 <script lang="ts">
   import { Clock, ShieldAlert, ShieldCheck } from '@lucide/svelte';
-  import type {
-    HavocMultiplayerParticipantId,
-    HavocMultiplayerSeriesSnapshot,
-  } from '@hoop-rush/data-contracts';
+  import type { HavocMultiplayerParticipantId, HavocMultiplayerSeriesSnapshot } from '@hoop-rush/data-contracts';
   import type { HavocMultiplayerGameOutput } from '@hoop-rush/persistence';
   import { gamecastBattleFinalBoxes } from '#lib/gamecast/gamecast-battle-view.js';
   import {
@@ -43,9 +40,7 @@
     onreplay?: (() => void) | null;
   } = $props();
 
-  const localSide = $derived(
-    havocMultiplayerLocalSide(series, output.gameNumber, localParticipantId),
-  );
+  const localSide = $derived(havocMultiplayerLocalSide(series, output.gameNumber, localParticipantId));
   const boxes = $derived(gamecastBattleFinalBoxes(output.result));
   const localBox = $derived(boxes.find((box) => box.side === localSide));
   const opponentBox = $derived(boxes.find((box) => box.side !== localSide));
@@ -53,15 +48,11 @@
   const countdown = $derived(havocMultiplayerSecondsLeft(readyCountdownMs));
   const seriesOver = $derived(series.champion !== null);
   const currentGameNumber = $derived(havocMultiplayerCurrentGameNumber(series));
-  const nextGameNumber = $derived(
-    currentGameNumber !== null && currentGameNumber > output.gameNumber ? currentGameNumber : null,
-  );
+  const nextGameNumber = $derived(currentGameNumber !== null && currentGameNumber > output.gameNumber ? currentGameNumber : null);
 
   const seriesMessage = $derived.by(() => {
     if (seriesOver) {
-      return series.champion === localParticipantId
-        ? 'You won the series.'
-        : 'Opponent won the series.';
+      return series.champion === localParticipantId ? 'You won the series.' : 'Opponent won the series.';
     }
     if (verification === 'mismatch') return 'This result cannot be accepted.';
     if (nextGameNumber !== null) return `Game ${nextGameNumber} is next.`;

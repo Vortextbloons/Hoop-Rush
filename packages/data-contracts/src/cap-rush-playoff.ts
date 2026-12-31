@@ -42,33 +42,16 @@ export const capRushPlayoffObservedSchema = z.object({
 export type CapRushPlayoffObserved = z.infer<typeof capRushPlayoffObservedSchema>;
 
 export const capRushPlayoffAppliedSchema = z.object({
-  twoPointPct: z
-    .number()
-    .min(-CAP_RUSH_PLAYOFF_CAPS.twoPointPct)
-    .max(CAP_RUSH_PLAYOFF_CAPS.twoPointPct)
-    .optional(),
-  freeThrowPct: z
-    .number()
-    .min(-CAP_RUSH_PLAYOFF_CAPS.freeThrowPct)
-    .max(CAP_RUSH_PLAYOFF_CAPS.freeThrowPct)
-    .optional(),
-  fieldGoalPct: z
-    .number()
-    .min(-CAP_RUSH_PLAYOFF_CAPS.fieldGoalPct)
-    .max(CAP_RUSH_PLAYOFF_CAPS.fieldGoalPct),
-  threePointPct: z
-    .number()
-    .min(-CAP_RUSH_PLAYOFF_CAPS.threePointPct)
-    .max(CAP_RUSH_PLAYOFF_CAPS.threePointPct),
+  twoPointPct: z.number().min(-CAP_RUSH_PLAYOFF_CAPS.twoPointPct).max(CAP_RUSH_PLAYOFF_CAPS.twoPointPct).optional(),
+  freeThrowPct: z.number().min(-CAP_RUSH_PLAYOFF_CAPS.freeThrowPct).max(CAP_RUSH_PLAYOFF_CAPS.freeThrowPct).optional(),
+  fieldGoalPct: z.number().min(-CAP_RUSH_PLAYOFF_CAPS.fieldGoalPct).max(CAP_RUSH_PLAYOFF_CAPS.fieldGoalPct),
+  threePointPct: z.number().min(-CAP_RUSH_PLAYOFF_CAPS.threePointPct).max(CAP_RUSH_PLAYOFF_CAPS.threePointPct),
   fieldGoalAttemptsPerGame: z
     .number()
     .min(-CAP_RUSH_PLAYOFF_CAPS.fieldGoalAttemptsPerGame)
     .max(CAP_RUSH_PLAYOFF_CAPS.fieldGoalAttemptsPerGame),
   passRate: z.number().min(-CAP_RUSH_PLAYOFF_CAPS.passRate).max(CAP_RUSH_PLAYOFF_CAPS.passRate),
-  assistsPerGame: z
-    .number()
-    .min(-CAP_RUSH_PLAYOFF_CAPS.assistsPerGame)
-    .max(CAP_RUSH_PLAYOFF_CAPS.assistsPerGame),
+  assistsPerGame: z.number().min(-CAP_RUSH_PLAYOFF_CAPS.assistsPerGame).max(CAP_RUSH_PLAYOFF_CAPS.assistsPerGame),
   offensiveReboundsPerGame: z
     .number()
     .min(-CAP_RUSH_PLAYOFF_CAPS.offensiveReboundsPerGame)
@@ -77,10 +60,7 @@ export const capRushPlayoffAppliedSchema = z.object({
     .number()
     .min(-CAP_RUSH_PLAYOFF_CAPS.defensiveReboundsPerGame)
     .max(CAP_RUSH_PLAYOFF_CAPS.defensiveReboundsPerGame),
-  turnoverRate: z
-    .number()
-    .min(-CAP_RUSH_PLAYOFF_CAPS.turnoverRate)
-    .max(CAP_RUSH_PLAYOFF_CAPS.turnoverRate),
+  turnoverRate: z.number().min(-CAP_RUSH_PLAYOFF_CAPS.turnoverRate).max(CAP_RUSH_PLAYOFF_CAPS.turnoverRate),
 });
 export type CapRushPlayoffApplied = z.infer<typeof capRushPlayoffAppliedSchema>;
 

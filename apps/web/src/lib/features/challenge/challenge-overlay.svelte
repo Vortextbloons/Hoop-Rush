@@ -40,13 +40,9 @@
     const entry = run.bracket.schedule[latest.gameNumber - 1];
     return run.bracket.opponents.find((o) => o.opponentId === entry?.opponentId) ?? null;
   });
-  const franchise = $derived(
-    manifest?.modernFranchiseSlots.find((e) => e.franchiseId === run.franchiseId) ?? null,
-  );
+  const franchise = $derived(manifest?.modernFranchiseSlots.find((e) => e.franchiseId === run.franchiseId) ?? null);
   const latestOpponentSlot = $derived(
-    latestOpponent && manifest
-      ? (manifest.modernFranchiseSlots.find((e) => e.franchiseId === latestOpponent.teamId) ?? null)
-      : null,
+    latestOpponent && manifest ? (manifest.modernFranchiseSlots.find((e) => e.franchiseId === latestOpponent.teamId) ?? null) : null,
   );
   const latestResult = $derived(
     latest === null
@@ -67,9 +63,7 @@
   });
 </script>
 
-<div
-  class="fixed inset-0 z-50 overflow-x-hidden overflow-y-auto overscroll-none bg-background [scrollbar-gutter:stable]"
->
+<div class="fixed inset-0 z-50 overflow-x-hidden overflow-y-auto overscroll-none bg-background [scrollbar-gutter:stable]">
   <div
     class="mx-auto flex w-full max-w-4xl flex-col px-3 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-10"
     style="padding-top: max(1.5rem, env(safe-area-inset-top)); padding-left: max(0.75rem, env(safe-area-inset-left)); padding-right: max(0.75rem, env(safe-area-inset-right));"
@@ -105,9 +99,7 @@
           {/if}
         </span>
         <div class="min-w-0">
-          <p
-            class="font-display truncate text-sm font-extrabold tracking-tight uppercase sm:text-base"
-          >
+          <p class="font-display truncate text-sm font-extrabold tracking-tight uppercase sm:text-base">
             {run.homeDisplayName}
           </p>
           <p class="font-mono text-xs text-muted-foreground">
@@ -123,33 +115,21 @@
             ? 'No games played yet'
             : `Latest score ${String(latest.home.box.points)} to ${String(latest.away.box.points)}`}
         >
-          <span
-            class="inline-block w-[3ch] text-right {latest?.winner === 'home'
-              ? 'text-primary'
-              : 'text-muted-foreground'}"
-          >
+          <span class="inline-block w-[3ch] text-right {latest?.winner === 'home' ? 'text-primary' : 'text-muted-foreground'}">
             {latest?.home.box.points ?? '–'}
           </span>
           <span class="text-muted-foreground" aria-hidden="true">–</span>
-          <span
-            class="inline-block w-[3ch] text-left {latest?.winner === 'away'
-              ? 'text-primary'
-              : 'text-muted-foreground'}"
-          >
+          <span class="inline-block w-[3ch] text-left {latest?.winner === 'away' ? 'text-primary' : 'text-muted-foreground'}">
             {latest?.away.box.points ?? '–'}
           </span>
         </p>
-        <p
-          class="rounded-full border border-border px-3 py-1 text-center font-mono text-xs tabular-nums uppercase"
-        >
+        <p class="rounded-full border border-border px-3 py-1 text-center font-mono text-xs tabular-nums uppercase">
           Game {run.games.length} · {record?.wins ?? 0}–{record?.losses ?? 0}
         </p>
       </div>
       <div class="flex min-w-0 items-center justify-end gap-2 sm:gap-3">
         <div class="min-w-0 text-right">
-          <p
-            class="font-display truncate text-sm font-extrabold tracking-tight uppercase sm:text-base"
-          >
+          <p class="font-display truncate text-sm font-extrabold tracking-tight uppercase sm:text-base">
             {latestOpponent?.displayName ?? 'Waiting for the first tip…'}
           </p>
           <p class="font-mono truncate text-xs text-muted-foreground">
@@ -175,15 +155,10 @@
         eyebrow={modeLabel}
         title="Season schedule"
         metrics={[
-          {
-            label: 'Record',
-            value: `${String(record?.wins ?? 0)}–${String(record?.losses ?? 0)}`,
-          },
+          { label: 'Record', value: `${String(record?.wins ?? 0)}–${String(record?.losses ?? 0)}` },
           { label: 'Played', value: `${String(run.games.length)} / 82` },
         ]}
-        statusLabel={calendar.nextGame === null
-          ? 'Season complete'
-          : `Game ${String(calendar.nextGame.gameNumber)} of 82`}
+        statusLabel={calendar.nextGame === null ? 'Season complete' : `Game ${String(calendar.nextGame.gameNumber)} of 82`}
         months={calendar.months}
         games={calendar.games}
         label="82-game schedule"
@@ -195,14 +170,10 @@
         {#snippet simActions()}
           {#if phase === 'paused'}
             <Button class="min-h-11" onclick={onResume}>Resume</Button>
-            <ActionLink tone="secondary" href={resolveDynamicPath(draftHref)}>
-              Leave the challenge
-            </ActionLink>
+            <ActionLink tone="secondary" href={resolveDynamicPath(draftHref)}>Leave the challenge</ActionLink>
           {:else if phase === 'error' && error}
             <Button class="min-h-11" onclick={onResume}>Retry</Button>
-            <ActionLink tone="secondary" href={resolveDynamicPath(resultHref ?? draftHref)}>
-              View progress so far
-            </ActionLink>
+            <ActionLink tone="secondary" href={resolveDynamicPath(resultHref ?? draftHref)}>View progress so far</ActionLink>
           {/if}
         {/snippet}
       </SeasonSimSurface>

@@ -21,9 +21,7 @@ export interface RoleRosterPlayer {
   readonly positions: readonly Position[];
 }
 
-const ROLE_BY_RANK: Readonly<
-  Record<number, { readonly projectedMinutes: number; readonly usageRate: number }>
-> = {
+const ROLE_BY_RANK: Readonly<Record<number, { readonly projectedMinutes: number; readonly usageRate: number }>> = {
   1: { projectedMinutes: 35, usageRate: 0.3 },
   2: { projectedMinutes: 33, usageRate: 0.26 },
   3: { projectedMinutes: 30, usageRate: 0.22 },
@@ -50,11 +48,7 @@ export function projectRoleForPlayer(
   const rotationRank = Math.min(5, better + 1);
   const template = ROLE_BY_RANK[rotationRank] ?? ROLE_BY_RANK[5];
   if (template === undefined) throw new Error('role projection has no rank template');
-  return {
-    rotationRank,
-    projectedMinutes: template.projectedMinutes,
-    usageRate: template.usageRate,
-  };
+  return { rotationRank, projectedMinutes: template.projectedMinutes, usageRate: template.usageRate };
 }
 
 export function expectedRoleForOverall(overall: number): ProjectedRole {
@@ -87,29 +81,20 @@ export interface MotivationPlayerInput {
   readonly birdRights: boolean;
 }
 
-export function motivationWeightsFor(
-  player: Omit<MotivationPlayerInput, 'playerId'>,
-): Record<OffseasonMotivation, number> {
+export function motivationWeightsFor(player: Omit<MotivationPlayerInput, 'playerId'>): Record<OffseasonMotivation, number> {
   const age = player.age;
   const overall = player.overall;
   const ringBase = round2(1.2 + Math.max(0, age - 27) * 1.7 + (overall >= 80 ? 0.5 : 0));
   const ringChaser = age < 24 ? 0 : overall >= 85 && age < 32 ? round2(ringBase * 0.3) : ringBase;
   return {
     'ring-chaser': ringChaser,
-    'bag-chaser': round2(
-      2.5 + Math.max(0, overall - 65) * 0.16 + (age >= 24 && age <= 31 ? 1.5 : 0),
-    ),
-    'spotlight-seeker':
-      age >= 33 ? 0 : round2(1.2 + Math.max(0, overall - 72) * 0.28 + (age <= 30 ? 1 : 0)),
+    'bag-chaser': round2(2.5 + Math.max(0, overall - 65) * 0.16 + (age >= 24 && age <= 31 ? 1.5 : 0)),
+    'spotlight-seeker': age >= 33 ? 0 : round2(1.2 + Math.max(0, overall - 72) * 0.28 + (age <= 30 ? 1 : 0)),
     loyalist: round2(0.8 + (player.birdRights ? 4 : 0) + (age >= 27 ? 1.2 : 0)),
   };
 }
 
-export function motivationForPlayer(
-  player: MotivationPlayerInput,
-  seed: Seed,
-  seasonYear: number,
-): OffseasonMotivation {
+export function motivationForPlayer(player: MotivationPlayerInput, seed: Seed, seasonYear: number): OffseasonMotivation {
   const rng = createRng(`${seed}:offseason:motivation:${String(seasonYear)}:${player.playerId}`);
   const weights = motivationWeightsFor(player);
   const ordered = [...OFFSEASON_MOTIVATION_TAGS];
@@ -128,10 +113,7 @@ export function assignFreeAgentMotivations(
   seasonYear: number,
 ): FreeAgentMotivationAssignment[] {
   return players
-    .map((player) => ({
-      playerId: player.playerId,
-      motivation: motivationForPlayer(player, seed, seasonYear),
-    }))
+    .map((player) => ({ playerId: player.playerId, motivation: motivationForPlayer(player, seed, seasonYear) }))
     .sort((left, right) => compareStrings(left.playerId, right.playerId));
 }
 
@@ -151,9 +133,7 @@ export interface MotivationWeights {
   readonly cityWeightMillions: number;
 }
 
-export const OFFSEASON_MOTIVATION_WEIGHTS: Readonly<
-  Record<OffseasonMotivation, MotivationWeights>
-> = {
+export const OFFSEASON_MOTIVATION_WEIGHTS: Readonly<Record<OffseasonMotivation, MotivationWeights>> = {
   'ring-chaser': {
     moneyWeight: 0.4,
     yearsWeight: 0.4,
@@ -213,10 +193,7 @@ export const ROLE_PROMISE_TEMPLATES: Readonly<Record<UniverseRoleExpectation, Pr
   development: { rotationRank: 5, projectedMinutes: 14, usageRate: 0.1 },
 };
 
-export function roleFromPromise(promise: {
-  readonly role: UniverseRoleExpectation;
-  readonly minutes?: number;
-}): ProjectedRole {
+export function roleFromPromise(promise: { readonly role: UniverseRoleExpectation; readonly minutes?: number }): ProjectedRole {
   const template = ROLE_PROMISE_TEMPLATES[promise.role];
   if (promise.minutes === undefined) return template;
   const minutes = Math.max(4, Math.min(40, Math.round(promise.minutes)));
@@ -302,15 +279,8 @@ export function discountToleranceForAge(age: number): number {
 }
 
 export function primeStarMoneyFloorPenalty(
-  player: {
-    readonly age: number;
-    readonly overall: number;
-    readonly expectedAnnualSalaryDollars?: number;
-  },
-  offer: {
-    readonly firstYearSalaryDollars: number;
-    readonly years: number;
-  },
+  player: { readonly age: number; readonly overall: number; readonly expectedAnnualSalaryDollars?: number },
+  offer: { readonly firstYearSalaryDollars: number; readonly years: number },
   moneyWeight: number,
 ): number {
   const expected = player.expectedAnnualSalaryDollars;
@@ -319,15 +289,11 @@ export function primeStarMoneyFloorPenalty(
   if (tolerance <= 0) return 0;
   const floorAnnualDollars = tolerance * expected;
   if (offer.firstYearSalaryDollars >= floorAnnualDollars) return 0;
-  const shortfallGuaranteedMillions =
-    ((floorAnnualDollars - offer.firstYearSalaryDollars) * offer.years) / 1_000_000;
+  const shortfallGuaranteedMillions = ((floorAnnualDollars - offer.firstYearSalaryDollars) * offer.years) / 1_000_000;
   return round2(shortfallGuaranteedMillions * Math.max(moneyWeight, 0.4) * 3);
 }
 
-function scoreOffer(
-  player: FreeAgentEvaluationPlayer,
-  candidate: FreeAgentOfferCandidate,
-): OfferScoreBreakdown {
+function scoreOffer(player: FreeAgentEvaluationPlayer, candidate: FreeAgentOfferCandidate): OfferScoreBreakdown {
   const weights = OFFSEASON_MOTIVATION_WEIGHTS[player.motivation];
   const guaranteedMillions = candidate.offer.guaranteedDollars / 1_000_000;
   const securityYears = candidate.offer.years - (candidate.offer.option === 'none' ? 0 : 0.5);
@@ -335,10 +301,7 @@ function scoreOffer(
   const pitch = candidate.team.pitch;
   const effectiveRole =
     pitch?.role !== undefined
-      ? roleFromPromise({
-          role: pitch.role,
-          ...(pitch.minutes === undefined ? {} : { minutes: pitch.minutes }),
-        })
+      ? roleFromPromise({ role: pitch.role, ...(pitch.minutes === undefined ? {} : { minutes: pitch.minutes }) })
       : candidate.team.role;
   const roleUtility = roleUtilityFor(effectiveRole);
   const isIncumbent = candidate.team.teamId === player.incumbentTeamId;
@@ -352,25 +315,13 @@ function scoreOffer(
   const loyaltyScore = loyaltyApplied ? weights.loyaltyBonusMillions : 0;
   // Development/city only move the score when the caller actually pitched
   // them, so pitch-free market runs keep their historical seeded totals.
-  const developmentAgeScale =
-    player.age >= 32 ? 0 : Math.max(0, Math.min(1, (32 - player.age) / 10));
+  const developmentAgeScale = player.age >= 32 ? 0 : Math.max(0, Math.min(1, (32 - player.age) / 10));
   const developmentPitch =
-    pitch?.development === undefined
-      ? 0
-      : pitch.role === 'development'
-        ? Math.max(pitch.development, 75)
-        : pitch.development;
+    pitch?.development === undefined ? 0 : pitch.role === 'development' ? Math.max(pitch.development, 75) : pitch.development;
   const developmentScore =
-    pitch === undefined
-      ? 0
-      : round2((developmentPitch / 100) * weights.developmentWeightMillions * developmentAgeScale);
-  const cityScore =
-    pitch?.city === undefined ? 0 : round2((pitch.city / 100) * weights.cityWeightMillions);
-  const moneyFloorPenalty = primeStarMoneyFloorPenalty(
-    player,
-    candidate.offer,
-    weights.moneyWeight,
-  );
+    pitch === undefined ? 0 : round2((developmentPitch / 100) * weights.developmentWeightMillions * developmentAgeScale);
+  const cityScore = pitch?.city === undefined ? 0 : round2((pitch.city / 100) * weights.cityWeightMillions);
+  const moneyFloorPenalty = primeStarMoneyFloorPenalty(player, candidate.offer, weights.moneyWeight);
   return {
     moneyScore,
     yearsScore,
@@ -380,16 +331,7 @@ function scoreOffer(
     developmentScore,
     cityScore,
     moneyFloorPenalty,
-    totalScore: round2(
-      moneyScore +
-        yearsScore +
-        titleScore +
-        roleScore +
-        loyaltyScore +
-        developmentScore +
-        cityScore -
-        moneyFloorPenalty,
-    ),
+    totalScore: round2(moneyScore + yearsScore + titleScore + roleScore + loyaltyScore + developmentScore + cityScore - moneyFloorPenalty),
     titleOdds,
     roleUtility,
     effectiveRole,
@@ -443,28 +385,16 @@ export function describeSigningReason(
           : player.incumbentTeamId;
 
   if (player.motivation === 'bag-chaser') {
-    const runnerGuaranteed =
-      runnerUp === null
-        ? ''
-        : ` (${moneyMillions(runnerUp.offer.guaranteedDollars)} was the next best)`;
-    return truncateReason(
-      `Bag Chaser took the highest guaranteed check: ${winnerGuaranteed} from ${winnerTeam}${runnerGuaranteed}.`,
-    );
+    const runnerGuaranteed = runnerUp === null ? '' : ` (${moneyMillions(runnerUp.offer.guaranteedDollars)} was the next best)`;
+    return truncateReason(`Bag Chaser took the highest guaranteed check: ${winnerGuaranteed} from ${winnerTeam}${runnerGuaranteed}.`);
   }
 
   if (player.motivation === 'ring-chaser') {
     const pct = (winner.score.titleOdds * 100).toFixed(0);
-    if (
-      winner.score.titleOdds >= 0.2 &&
-      (runnerUp === null || winner.score.titleOdds > runnerUp.score.titleOdds + 0.05)
-    ) {
+    if (winner.score.titleOdds >= 0.2 && (runnerUp === null || winner.score.titleOdds > runnerUp.score.titleOdds + 0.05)) {
       const runnerNote =
-        runnerUp === null
-          ? ''
-          : ` instead of ${runnerTeam ?? 'the field'}'s ${moneyMillions(runnerUp.offer.guaranteedDollars)}`;
-      return truncateReason(
-        `Ring Chaser chased a ${pct}% title shot with ${winnerTeam} (${String(winner.team.wins)} wins)${runnerNote}.`,
-      );
+        runnerUp === null ? '' : ` instead of ${runnerTeam ?? 'the field'}'s ${moneyMillions(runnerUp.offer.guaranteedDollars)}`;
+      return truncateReason(`Ring Chaser chased a ${pct}% title shot with ${winnerTeam} (${String(winner.team.wins)} wins)${runnerNote}.`);
     }
     return truncateReason(
       `Ring Chaser chose ${winnerTeam} (${String(winner.team.wins)} wins, ${pct}% title odds) on ${winnerGuaranteed} guaranteed.`,
@@ -474,10 +404,7 @@ export function describeSigningReason(
   if (player.motivation === 'spotlight-seeker') {
     const winnerRole = roleLabelFor(winner.score.effectiveRole.rotationRank);
     const winnerUsage = (winner.score.effectiveRole.usageRate * 100).toFixed(0);
-    if (
-      runnerUp !== null &&
-      winner.score.effectiveRole.rotationRank < runnerUp.score.effectiveRole.rotationRank
-    ) {
+    if (runnerUp !== null && winner.score.effectiveRole.rotationRank < runnerUp.score.effectiveRole.rotationRank) {
       return truncateReason(
         `Spotlight Seeker chose a ${winnerRole} with ${winnerTeam} (${winnerUsage}% usage) over ${runnerTeam ?? 'the field'}'s ${roleLabelFor(runnerUp.score.effectiveRole.rotationRank)} role.`,
       );
@@ -489,22 +416,16 @@ export function describeSigningReason(
 
   if (incumbentName !== null && winner.team.teamId === player.incumbentTeamId) {
     if (winner.score.loyaltyApplied) {
-      return truncateReason(
-        `Loyalist stayed with ${winnerTeam} on a home-team discount (patience ${String(patience)}).`,
-      );
+      return truncateReason(`Loyalist stayed with ${winnerTeam} on a home-team discount (patience ${String(patience)}).`);
     }
-    return truncateReason(
-      `Loyalist stayed with ${winnerTeam} on ${winnerGuaranteed} guaranteed (patience ${String(patience)}).`,
-    );
+    return truncateReason(`Loyalist stayed with ${winnerTeam} on ${winnerGuaranteed} guaranteed (patience ${String(patience)}).`);
   }
   if (incumbentName !== null && patience < STAR_PATIENCE_CONTENT_MIN) {
     return truncateReason(
       `Loyalist left ${incumbentName} after patience broke (patience ${String(patience)}) for ${winnerTeam}'s ${winnerGuaranteed}.`,
     );
   }
-  return truncateReason(
-    `Loyalist chose ${winnerTeam} on ${winnerGuaranteed} guaranteed over ${incumbentName ?? 'the field'}.`,
-  );
+  return truncateReason(`Loyalist chose ${winnerTeam} on ${winnerGuaranteed} guaranteed over ${incumbentName ?? 'the field'}.`);
 }
 
 export function evaluateFreeAgentOffers(input: {
@@ -513,18 +434,11 @@ export function evaluateFreeAgentOffers(input: {
 }): FreeAgentOfferEvaluation {
   const { player } = input;
   const evaluated = input.offers
-    .map((candidate) => ({
-      offer: candidate.offer,
-      team: candidate.team,
-      score: scoreOffer(player, candidate),
-    }))
+    .map((candidate) => ({ offer: candidate.offer, team: candidate.team, score: scoreOffer(player, candidate) }))
     .sort(compareEvaluated);
   const winner = evaluated[0] ?? null;
   const runnerUp = evaluated[1] ?? null;
-  const reason =
-    winner === null
-      ? 'No offers were on the table.'
-      : describeSigningReason(player, winner, runnerUp);
+  const reason = winner === null ? 'No offers were on the table.' : describeSigningReason(player, winner, runnerUp);
   return {
     winningOffer: winner?.offer ?? null,
     runnerUpOffer: runnerUp?.offer ?? null,
@@ -541,9 +455,7 @@ export function evaluateFreeAgentOffers(input: {
 }
 
 /** The lever an agent meeting should lead with for this camp. */
-export function agentFocusForMotivation(
-  motivation: OffseasonMotivation,
-): 'money' | 'role' | 'contender' | 'loyalty' {
+export function agentFocusForMotivation(motivation: OffseasonMotivation): 'money' | 'role' | 'contender' | 'loyalty' {
   switch (motivation) {
     case 'bag-chaser':
       return 'money';
@@ -586,10 +498,7 @@ export function counterOfferForFreeAgent(input: {
   const { player, currentOffer, rivalOffer, projectedRole } = input;
   const lift = player.motivation === 'bag-chaser' ? 1.1 : 1.06;
   const rivalAnnual = rivalOffer?.firstYearSalaryDollars ?? 0;
-  const salaryDollars = Math.max(
-    1,
-    roundAskDollars(Math.max(currentOffer.firstYearSalaryDollars * lift, rivalAnnual)),
-  );
+  const salaryDollars = Math.max(1, roundAskDollars(Math.max(currentOffer.firstYearSalaryDollars * lift, rivalAnnual)));
   let years = Math.max(1, Math.min(5, rivalOffer?.years ?? currentOffer.years));
   if (player.age >= 34) years = Math.min(years, 2);
   else if (player.age >= 32) years = Math.min(years, 3);
@@ -599,16 +508,10 @@ export function counterOfferForFreeAgent(input: {
       : currentOffer.option === 'player' && years >= 2
         ? 'player'
         : 'none';
-  const asksRole =
-    player.motivation === 'spotlight-seeker' &&
-    projectedRole.rotationRank >= 3 &&
-    input.promisedRole !== 'star';
+  const asksRole = player.motivation === 'spotlight-seeker' && projectedRole.rotationRank >= 3 && input.promisedRole !== 'star';
   const role = asksRole ? 'star' : input.promisedRole;
   const minutes = asksRole ? Math.max(32, input.promisedMinutes ?? 0) : input.promisedMinutes;
-  const rivalNote =
-    rivalOffer === null
-      ? ''
-      : ` ${moneyMillions(rivalOffer.firstYearSalaryDollars)}/yr is the number to beat.`;
+  const rivalNote = rivalOffer === null ? '' : ` ${moneyMillions(rivalOffer.firstYearSalaryDollars)}/yr is the number to beat.`;
   const note =
     player.motivation === 'bag-chaser'
       ? `Camp wants guaranteed money first: ${moneyMillions(salaryDollars)}/yr on the table gets it done.${rivalNote}`

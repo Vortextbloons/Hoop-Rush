@@ -1,8 +1,42 @@
-import { PLAYER_PROGRESSION_VERSION, PROGRESSION_TENDENCY_KEYS, REQUIRED_RATING_KEYS, progressionPlayerInputSchema, playerProgressionResultSchema, seedSchema, simulationRatingsSchema, simulationTendenciesSchema, summaryRatingsOfRatings, type PlayerProgressionResult, type ProgressionFamilyDeltas, type ProgressionFamilyScores, type ProgressionMentorship, type ProgressionPlayerInput, type ProgressionRetirement, type ProgressionRole, type ProgressionYearRow, type Seed, type SimulationRatings, type SimulationTendencies, type PositionUnion } from '@hoop-rush/data-contracts';
+import {
+  PLAYER_PROGRESSION_VERSION,
+  PROGRESSION_TENDENCY_KEYS,
+  REQUIRED_RATING_KEYS,
+  progressionPlayerInputSchema,
+  playerProgressionResultSchema,
+  seedSchema,
+  simulationRatingsSchema,
+  simulationTendenciesSchema,
+  summaryRatingsOfRatings,
+  type PlayerProgressionResult,
+  type ProgressionFamilyDeltas,
+  type ProgressionFamilyScores,
+  type ProgressionMentorship,
+  type ProgressionPlayerInput,
+  type ProgressionRetirement,
+  type ProgressionRole,
+  type ProgressionYearRow,
+  type Seed,
+  type SimulationRatings,
+  type SimulationTendencies,
+  type PositionUnion,
+} from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
 import { PROGRESSION_SKILL_FAMILIES, SKILL_FAMILY_RATINGS, progressionBaseDelta, skillFamilyScores } from './families.ts';
 import { applyPlaystyleReinvention, type RatingRecord, type TendencyRecord } from './tendencies.ts';
-import { assignProgressionTrajectory, careerPotentialOverall, growthHeadroomFactor, mentorshipGrowthMultiplier, mentorshipIqBonus, mentorshipVarianceMultiplier, minutesDeclineWearMultiplier, minutesGrowthMultiplier, peakPaceFactor, resolveCareerTrajectoryProfile, trajectoryGrowthMultiplier } from './trajectories.ts';
+import {
+  assignProgressionTrajectory,
+  careerPotentialOverall,
+  growthHeadroomFactor,
+  mentorshipGrowthMultiplier,
+  mentorshipIqBonus,
+  mentorshipVarianceMultiplier,
+  minutesDeclineWearMultiplier,
+  minutesGrowthMultiplier,
+  peakPaceFactor,
+  resolveCareerTrajectoryProfile,
+  trajectoryGrowthMultiplier,
+} from './trajectories.ts';
 import { retirementProbability } from './retirement.ts';
 import { clamp, roundTo } from './utils.ts';
 
@@ -50,10 +84,7 @@ function roundFamilyScores(scores: ProgressionFamilyScores): ProgressionFamilySc
   };
 }
 
-function familyDeltas(
-  before: ProgressionFamilyScores,
-  after: ProgressionFamilyScores,
-): ProgressionFamilyDeltas {
+function familyDeltas(before: ProgressionFamilyScores, after: ProgressionFamilyScores): ProgressionFamilyDeltas {
   return {
     athleticism: roundTo(after.athleticism - before.athleticism, 2),
     shooting: roundTo(after.shooting - before.shooting, 2),
@@ -78,17 +109,8 @@ export function progressionSummaryOf(
   tendencies: SimulationTendencies,
   positions: PositionUnion,
 ): { overall: number; offense: number; defense: number } {
-  const summary = summaryRatingsOfRatings(
-    ratings,
-    tendencies,
-    undefined,
-    positionGroupOf(positions),
-  );
-  return {
-    overall: summary.overallRating,
-    offense: summary.offenseRating,
-    defense: summary.defenseRating,
-  };
+  const summary = summaryRatingsOfRatings(ratings, tendencies, undefined, positionGroupOf(positions));
+  return { overall: summary.overallRating, offense: summary.offenseRating, defense: summary.defenseRating };
 }
 
 export function progressionRoleOf(overall: number, minutesPerGame: number): ProgressionRole {
@@ -109,9 +131,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
   }
   const yearOffset = input.yearOffset ?? 0;
   if (!Number.isInteger(yearOffset) || yearOffset < 0 || yearOffset > 1000) {
-    throw new Error(
-      `progression yearOffset must be an integer in 0..1000 (got ${String(input.yearOffset)})`,
-    );
+    throw new Error(`progression yearOffset must be an integer in 0..1000 (got ${String(input.yearOffset)})`);
   }
   if (input.minutesByYear !== undefined) {
     if (input.minutesByYear.length === 0 || input.minutesByYear.length > 30) {
@@ -133,11 +153,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
 
   const initialRoundedRatings = roundedRatings(ratings);
   const initialRoundedTendencies = roundedTendencies(tendencies);
-  const rawInitialSummary = progressionSummaryOf(
-    initialRoundedRatings,
-    initialRoundedTendencies,
-    player.positions,
-  );
+  const rawInitialSummary = progressionSummaryOf(initialRoundedRatings, initialRoundedTendencies, player.positions);
   const summaryAnchor =
     player.baselineSummary === undefined
       ? rawInitialSummary
@@ -151,25 +167,14 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
     offense: number;
     defense: number;
   }): { overall: number; offense: number; defense: number } => ({
-    overall: Math.round(
-      clamp(summaryAnchor.overall + rawSummary.overall - rawInitialSummary.overall, 0, 100),
-    ),
-    offense: Math.round(
-      clamp(summaryAnchor.offense + rawSummary.offense - rawInitialSummary.offense, 0, 100),
-    ),
-    defense: Math.round(
-      clamp(summaryAnchor.defense + rawSummary.defense - rawInitialSummary.defense, 0, 100),
-    ),
+    overall: Math.round(clamp(summaryAnchor.overall + rawSummary.overall - rawInitialSummary.overall, 0, 100)),
+    offense: Math.round(clamp(summaryAnchor.offense + rawSummary.offense - rawInitialSummary.offense, 0, 100)),
+    defense: Math.round(clamp(summaryAnchor.defense + rawSummary.defense - rawInitialSummary.defense, 0, 100)),
   });
   const initialSummary = anchorSummary(rawInitialSummary);
   const potentialOverall = roundTo(
     player.potentialOverall ??
-      careerPotentialOverall(
-        initialSummary.overall,
-        startingAge,
-        profile,
-        createRng(`${seed}/progression/${player.playerId}/potential`),
-      ),
+      careerPotentialOverall(initialSummary.overall, startingAge, profile, createRng(`${seed}/progression/${player.playerId}/potential`)),
     2,
   );
   // Effective ceiling can rarely break upward by a point or two when a young
@@ -177,8 +182,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
   let effectivePotentialOverall = potentialOverall;
   let ceilingBreakUsed = false;
   const initialFamilyScores = roundFamilyScores(skillFamilyScores(ratings));
-  const initialRole =
-    player.role ?? progressionRoleOf(initialSummary.overall, player.minutesPerGame);
+  const initialRole = player.role ?? progressionRoleOf(initialSummary.overall, player.minutesPerGame);
   let peakOverall = Math.max(player.peakOverall ?? initialSummary.overall, initialSummary.overall);
 
   const rows: ProgressionYearRow[] = [
@@ -215,42 +219,26 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
     const minutesMultiplier = minutesGrowthMultiplier(targetAge, minutesPerGame);
     const declineWear = minutesDeclineWearMultiplier(targetAge, minutesPerGame);
     const mentorGrowth = mentorshipGrowthMultiplier(targetAge, mentorship);
-    const varianceMultiplier =
-      profile.varianceMultiplier * mentorshipVarianceMultiplier(targetAge, mentorship);
+    const varianceMultiplier = profile.varianceMultiplier * mentorshipVarianceMultiplier(targetAge, mentorship);
     const iqBonus = mentorshipIqBonus(targetAge, mentorship);
-    const paceFactor = peakPaceFactor(
-      profile,
-      targetAge,
-      effectivePotentialOverall - previousOverall,
-    );
+    const paceFactor = peakPaceFactor(profile, targetAge, effectivePotentialOverall - previousOverall);
 
     const nextRatings = { ...ratings };
     for (const family of PROGRESSION_SKILL_FAMILIES) {
-      const rng = createRng(
-        `${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/family/${family}`,
-      );
+      const rng = createRng(`${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/family/${family}`);
       const baseDelta = progressionBaseDelta(family, targetAge);
       let delta: number;
       if (baseDelta >= 0 && growthMultiplier >= 0) {
-        delta =
-          baseDelta *
-          growthMultiplier *
-          profile.growthTemperament *
-          headroom *
-          minutesMultiplier *
-          mentorGrowth *
-          paceFactor;
+        delta = baseDelta * growthMultiplier * profile.growthTemperament * headroom * minutesMultiplier * mentorGrowth * paceFactor;
       } else if (baseDelta >= 0) {
-        delta =
-          baseDelta * growthMultiplier * minutesMultiplier * (1 / Math.max(0.75, mentorGrowth));
+        delta = baseDelta * growthMultiplier * minutesMultiplier * (1 / Math.max(0.75, mentorGrowth));
       } else {
         delta = baseDelta * profile.declineMultiplier * declineWear;
       }
       delta += familyNoise(rng) * varianceMultiplier;
       if (family === 'iq') delta += iqBonus;
       for (const key of SKILL_FAMILY_RATINGS[family]) {
-        const ratingDelta =
-          key === 'strength' && delta < 0 ? delta * (targetAge <= 34 ? 0.45 : 0.65) : delta;
+        const ratingDelta = key === 'strength' && delta < 0 ? delta * (targetAge <= 34 ? 0.45 : 0.65) : delta;
         nextRatings[key] = clamp(nextRatings[key] + ratingDelta, 0, 100);
       }
     }
@@ -271,11 +259,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
 
     const nextRoundedRatings = roundedRatings(ratings);
     const nextRoundedTendencies = roundedTendencies(tendencies);
-    const nextRawSummary = progressionSummaryOf(
-      nextRoundedRatings,
-      nextRoundedTendencies,
-      player.positions,
-    );
+    const nextRawSummary = progressionSummaryOf(nextRoundedRatings, nextRoundedTendencies, player.positions);
     const nextSummary = anchorSummary(nextRawSummary);
     const nextFamilyScores = roundFamilyScores(afterFamilies);
     const nextFamilyDeltas = familyDeltas(beforeFamilies, afterFamilies);
@@ -294,14 +278,9 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       effectivePotentialOverall < 99
     ) {
       ceilingBreakUsed = true;
-      const breakRng = createRng(
-        `${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/ceiling-break`,
-      );
+      const breakRng = createRng(`${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/ceiling-break`);
       if (breakRng.chance(0.3)) {
-        effectivePotentialOverall = Math.min(
-          99,
-          effectivePotentialOverall + (breakRng.next() < 0.65 ? 1 : 2),
-        );
+        effectivePotentialOverall = Math.min(99, effectivePotentialOverall + (breakRng.next() < 0.65 ? 1 : 2));
       }
     }
     const probability = retirementProbability({
@@ -312,9 +291,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       role,
       longevityYears: profile.longevityYears,
     });
-    const retired = createRng(
-      `${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/retirement`,
-    ).chance(probability);
+    const retired = createRng(`${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/retirement`).chance(probability);
 
     rows.push({
       year,
@@ -336,12 +313,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
     currentAge = targetAge;
     previousOverall = nextSummary.overall;
     if (retired) {
-      retirement = {
-        year,
-        age: targetAge,
-        overall: nextSummary.overall,
-        probability: roundTo(probability, 4),
-      };
+      retirement = { year, age: targetAge, overall: nextSummary.overall, probability: roundTo(probability, 4) };
       break;
     }
   }

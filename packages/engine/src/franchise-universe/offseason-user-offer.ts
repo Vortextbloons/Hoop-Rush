@@ -1,11 +1,31 @@
 import { UNIVERSE_MAX_ROSTER_SIZE, universeOfferInterestSchema } from '@hoop-rush/data-contracts';
-import type { UniverseOffseasonFreeAgent, UniverseOffseasonState, UniverseOfferInterest, UniverseRolePromise, UniverseState, OffseasonContractOffer } from '@hoop-rush/data-contracts';
-import { buildContractOffer, counterOfferForFreeAgent, evaluateFreeAgentOffers, evaluateOfferLegality, projectRoleForPlayer, yearsOfServiceForPlayer } from '../offseason/index.ts';
+import type {
+  UniverseOffseasonFreeAgent,
+  UniverseOffseasonState,
+  UniverseOfferInterest,
+  UniverseRolePromise,
+  UniverseState,
+  OffseasonContractOffer,
+} from '@hoop-rush/data-contracts';
+import {
+  buildContractOffer,
+  counterOfferForFreeAgent,
+  evaluateFreeAgentOffers,
+  evaluateOfferLegality,
+  projectRoleForPlayer,
+  yearsOfServiceForPlayer,
+} from '../offseason/index.ts';
 import type { FreeAgentOfferCandidate } from '../offseason/index.ts';
 import { isRestrictedFreeAgent } from '../offseason/market.ts';
 import { universeHardCapViolationMessage } from './hard-cap.ts';
 import { compareIds, round1 } from './util.ts';
-import { _offerIdFor, _payscaleForTeam, _promiseFromInput, _rosterRolePlayers, _standardSlotCountFor } from './offseason-session-support.ts';
+import {
+  _offerIdFor,
+  _payscaleForTeam,
+  _promiseFromInput,
+  _rosterRolePlayers,
+  _standardSlotCountFor,
+} from './offseason-session-support.ts';
 import type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts';
 import { _generateOfferForTeam, _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
 
@@ -16,33 +36,13 @@ function evaluateUserOfferDetailed(
   offer: OffseasonContractOffer,
   legalityViolations: readonly { code: string; message: string }[],
   promise?: UniverseRolePromise,
-): {
-  interest: UniverseOfferInterest;
-  evaluation: ReturnType<typeof evaluateFreeAgentOffers>;
-  userWins: boolean;
-} {
+): { interest: UniverseOfferInterest; evaluation: ReturnType<typeof evaluateFreeAgentOffers>; userWins: boolean } {
   const candidates: FreeAgentOfferCandidate[] = [];
-  for (const team of [...state.teams].sort((left, right) =>
-    compareIds(left.teamId, right.teamId),
-  )) {
+  for (const team of [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId))) {
     if (team.teamId === state.userTeamId) continue;
-    const aiOffer = _generateOfferForTeam({
-      state,
-      session,
-      fa,
-      wave: fa.wave,
-      teamId: team.teamId,
-      personality: team.gmPersonality,
-    });
+    const aiOffer = _generateOfferForTeam({ state, session, fa, wave: fa.wave, teamId: team.teamId, personality: team.gmPersonality });
     if (aiOffer === null) continue;
-    candidates.push(
-      _offerEvaluationCandidate({
-        state,
-        fa,
-        offer: aiOffer,
-        teamId: team.teamId,
-      }),
-    );
+    candidates.push(_offerEvaluationCandidate({ state, fa, offer: aiOffer, teamId: team.teamId }));
   }
   const legal = legalityViolations.length === 0;
   let userCandidate: FreeAgentOfferCandidate | null = null;
@@ -74,8 +74,7 @@ function evaluateUserOfferDetailed(
   const userEntry = evaluated.find((entry) => entry.team.teamId === state.userTeamId);
   const rank = userEntry === undefined ? evaluated.length + 1 : evaluated.indexOf(userEntry) + 1;
   const winner = evaluated[0];
-  const userWins =
-    winner !== undefined && winner.team.teamId === state.userTeamId && userEntry !== undefined;
+  const userWins = winner !== undefined && winner.team.teamId === state.userTeamId && userEntry !== undefined;
   const interestScore = round1(userEntry?.score.totalScore ?? 0);
   const winnerScore = round1(winner?.score.totalScore ?? 0);
   const interestLabel: UniverseOfferInterest['interestLabel'] = !legal
@@ -87,28 +86,20 @@ function evaluateUserOfferDetailed(
         : rank <= Math.max(2, Math.ceil(evaluated.length / 2))
           ? 'warm'
           : 'cold';
-  const rival = userWins
-    ? evaluated[1]
-    : evaluated.find((entry) => entry.team.teamId !== state.userTeamId);
+  const rival = userWins ? evaluated[1] : evaluated.find((entry) => entry.team.teamId !== state.userTeamId);
   const baseSummary = !legal
     ? (legalityViolations[0]?.message ?? 'Offer is not legal.')
     : userWins
       ? `Frontrunner: ${evaluation.reason}`
       : `Behind ${winner?.team.displayName ?? 'the field'} (${interestScore.toFixed(1)} vs ${winnerScore.toFixed(1)}).`;
-  const restricted = isRestrictedFreeAgent({
-    player: _tradePlayerFromEntry(fa),
-    birdRights: fa.birdRights,
-  });
+  const restricted = isRestrictedFreeAgent({ player: _tradePlayerFromEntry(fa), birdRights: fa.birdRights });
   const summary =
     legal && restricted && fa.incumbentTeamId !== state.userTeamId
       ? `${baseSummary} Restricted free agent: ${fa.incumbentTeamName} can match this sheet.`
       : baseSummary;
   const interest = universeOfferInterestSchema.parse({
     legal,
-    violations: legalityViolations.map((violation) => ({
-      code: violation.code,
-      message: violation.message,
-    })),
+    violations: legalityViolations.map((violation) => ({ code: violation.code, message: violation.message })),
     interestScore,
     interestLabel,
     summary: summary.slice(0, 320),
@@ -146,16 +137,9 @@ export function _legalityForUserOffer(
     ...(offerInput.raisePercent === undefined ? {} : { raisePercent: offerInput.raisePercent }),
     ...(offerInput.noTradeClause === undefined ? {} : { noTradeClause: offerInput.noTradeClause }),
   });
-  const { payrollDollars, capSheet, usedTools } = _payscaleForTeam(
-    state,
-    session,
-    state.userTeamId,
-  );
+  const { payrollDollars, capSheet, usedTools } = _payscaleForTeam(state, session, state.userTeamId);
   const player = _tradePlayerFromEntry(fa);
-  const serviceYears = yearsOfServiceForPlayer(
-    { age: player.age, yearsOfService: player.yearsOfService },
-    state.seasonYear,
-  );
+  const serviceYears = yearsOfServiceForPlayer({ age: player.age, yearsOfService: player.yearsOfService }, state.seasonYear);
   const legality = evaluateOfferLegality({
     capSheet,
     offer,
@@ -166,9 +150,7 @@ export function _legalityForUserOffer(
       incumbentTeamId: fa.incumbentTeamId,
       birdRights: fa.birdRights,
       yearsOfService: serviceYears,
-      ...(fa.player.contract.rookieScalePick === undefined
-        ? {}
-        : { rookieScalePick: fa.player.contract.rookieScalePick }),
+      ...(fa.player.contract.rookieScalePick === undefined ? {} : { rookieScalePick: fa.player.contract.rookieScalePick }),
     },
     seasonYear: state.seasonYear,
     baseSeasonYear: state.header.startedSeasonYear,
@@ -176,23 +158,13 @@ export function _legalityForUserOffer(
     rosterSize: _standardSlotCountFor(state, state.userTeamId),
     rosterMaxSize: UNIVERSE_MAX_ROSTER_SIZE,
   });
-  const hardCapMessage = universeHardCapViolationMessage(
-    state,
-    state.userTeamId,
-    payrollDollars + offer.firstYearSalaryDollars,
-  );
+  const hardCapMessage = universeHardCapViolationMessage(state, state.userTeamId, payrollDollars + offer.firstYearSalaryDollars);
   return {
     offer,
     legality:
       hardCapMessage === null
         ? legality
-        : {
-            legal: false,
-            violations: [
-              ...legality.violations,
-              { code: 'hard-cap-exceeded', message: hardCapMessage },
-            ],
-          },
+        : { legal: false, violations: [...legality.violations, { code: 'hard-cap-exceeded', message: hardCapMessage }] },
   };
 }
 
@@ -210,14 +182,7 @@ export function evaluateUniverseFreeAgentOffer(
   const { offer, legality } = _legalityForUserOffer(state, session, fa, offerInput);
   return {
     offer,
-    interest: _userOfferResult(
-      state,
-      session,
-      fa,
-      offer,
-      legality.violations,
-      _promiseFromInput(state.userTeamId, offerInput),
-    ),
+    interest: _userOfferResult(state, session, fa, offer, legality.violations, _promiseFromInput(state.userTeamId, offerInput)),
   };
 }
 
@@ -227,21 +192,12 @@ export function _counterAskForBid(
   fa: UniverseOffseasonFreeAgent,
   offer: OffseasonContractOffer,
   promise: UniverseRolePromise | undefined,
-): {
-  interest: UniverseOfferInterest;
-  counterAsk: ReturnType<typeof counterOfferForFreeAgent> | null;
-  userWins: boolean;
-} {
+): { interest: UniverseOfferInterest; counterAsk: ReturnType<typeof counterOfferForFreeAgent> | null; userWins: boolean } {
   const detailed = evaluateUserOfferDetailed(state, session, fa, offer, [], promise);
   if (detailed.userWins) return { interest: detailed.interest, counterAsk: null, userWins: true };
   const player = _tradePlayerFromEntry(fa);
-  const rivalEntry = detailed.evaluation.evaluated.find(
-    (entry) => entry.team.teamId !== state.userTeamId,
-  );
-  const userRole = projectRoleForPlayer(
-    player,
-    _rosterRolePlayers(state.players.filter((entry) => entry.teamId === state.userTeamId)),
-  );
+  const rivalEntry = detailed.evaluation.evaluated.find((entry) => entry.team.teamId !== state.userTeamId);
+  const userRole = projectRoleForPlayer(player, _rosterRolePlayers(state.players.filter((entry) => entry.teamId === state.userTeamId)));
   const counterAsk = counterOfferForFreeAgent({
     player: {
       playerId: fa.player.playerId,
@@ -258,10 +214,7 @@ export function _counterAskForBid(
     projectedRole: userRole,
     ...(promise === undefined
       ? {}
-      : {
-          promisedRole: promise.role,
-          ...(promise.minutes === undefined ? {} : { promisedMinutes: promise.minutes }),
-        }),
+      : { promisedRole: promise.role, ...(promise.minutes === undefined ? {} : { promisedMinutes: promise.minutes }) }),
   });
   return { interest: detailed.interest, counterAsk, userWins: false };
 }

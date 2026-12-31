@@ -1,6 +1,25 @@
-import { type UniverseCapSummary, type UniverseDraftLedgerEntry, type HotSeatGrade, type UniversePlayer, type UniversePlayoffState, type UniverseSeasonArchive, type UniverseState, type UniverseTradeLedgerEntry, type UniverseCareerTotals, type LeaguePlayoffFinish } from '@hoop-rush/data-contracts';
+import {
+  type UniverseCapSummary,
+  type UniverseDraftLedgerEntry,
+  type HotSeatGrade,
+  type UniversePlayer,
+  type UniversePlayoffState,
+  type UniverseSeasonArchive,
+  type UniverseState,
+  type UniverseTradeLedgerEntry,
+  type UniverseCareerTotals,
+  type LeaguePlayoffFinish,
+} from '@hoop-rush/data-contracts';
 import { seriesWinnerOf, winsNeededForBestOf } from '../league/playoffs.ts';
-import { contractSalaryScheduleDollars, maxSalaryDollarsForPlayer, offseasonApronPenaltyFor, offseasonCapRulesFor, offseasonLuxuryTaxFor, offseasonPayrollTierFor, yearsOfServiceForPlayer } from '../offseason/index.ts';
+import {
+  contractSalaryScheduleDollars,
+  maxSalaryDollarsForPlayer,
+  offseasonApronPenaltyFor,
+  offseasonCapRulesFor,
+  offseasonLuxuryTaxFor,
+  offseasonPayrollTierFor,
+  yearsOfServiceForPlayer,
+} from '../offseason/index.ts';
 import { computeUniverseStandings } from './projections.ts';
 import { getHotSeatScenarioRule, scenarioCoreStatus, type UniverseRunTotals } from './variants/hot-seat/scenario-rules.ts';
 import { activeHardCapLockForTeam, frozenPenaltyYearForTeam, strongestHardCap } from './hard-cap.ts';
@@ -13,10 +32,7 @@ export function expectedOverallForPick(pickNumber: number): number {
   return clamp(80 - Math.max(0, pickNumber - 1) * 0.5, 55, 80);
 }
 
-export function playoffSeriesWinsForPlayoffs(
-  playoffs: UniversePlayoffState | null,
-  teamId: string,
-): number {
+export function playoffSeriesWinsForPlayoffs(playoffs: UniversePlayoffState | null, teamId: string): number {
   if (playoffs === null) return 0;
   let wins = 0;
   for (const series of playoffs.series) {
@@ -37,11 +53,7 @@ function seriesWinsFromFinish(finish: LeaguePlayoffFinish, totalRounds = 4): num
 function archiveSeriesWins(archive: UniverseSeasonArchive): number {
   if (archive.playoffs !== null) {
     const actual = playoffSeriesWinsForPlayoffs(archive.playoffs, archive.userTeamId);
-    if (
-      actual > 0 ||
-      archive.userPlayoffFinish === 'first-round' ||
-      archive.userPlayoffFinish === 'missed'
-    ) {
+    if (actual > 0 || archive.userPlayoffFinish === 'first-round' || archive.userPlayoffFinish === 'missed') {
       return actual;
     }
   }
@@ -52,8 +64,7 @@ export type UniverseArchiveTotals = UniverseCareerTotals;
 
 /** Durable per-season contribution of one archived season to career totals. */
 export function universeArchiveTotalsOf(archive: UniverseSeasonArchive): UniverseArchiveTotals {
-  const champion =
-    archive.championTeamId === archive.userTeamId || archive.userPlayoffFinish === 'champion';
+  const champion = archive.championTeamId === archive.userTeamId || archive.userPlayoffFinish === 'champion';
   return {
     seasons: 1,
     wins: archive.userRegularWins,
@@ -66,10 +77,7 @@ export function universeArchiveTotalsOf(archive: UniverseSeasonArchive): Univers
   };
 }
 
-export function addUniverseCareerTotals(
-  totals: UniverseCareerTotals | undefined,
-  add: UniverseCareerTotals,
-): UniverseCareerTotals {
+export function addUniverseCareerTotals(totals: UniverseCareerTotals | undefined, add: UniverseCareerTotals): UniverseCareerTotals {
   return {
     seasons: (totals?.seasons ?? 0) + add.seasons,
     wins: (totals?.wins ?? 0) + add.wins,
@@ -94,10 +102,7 @@ export interface UniverseRunMetricsOptions {
   readonly includeCurrentSeason?: boolean;
 }
 
-export function collectUniverseRunMetrics(
-  state: UniverseState,
-  options: UniverseRunMetricsOptions = {},
-): UniverseRunTotals {
+export function collectUniverseRunMetrics(state: UniverseState, options: UniverseRunMetricsOptions = {}): UniverseRunTotals {
   const includeCurrent = options.includeCurrentSeason === true;
   let titles = state.careerTotals?.titles ?? 0;
   let finals = state.careerTotals?.finals ?? 0;
@@ -124,9 +129,7 @@ export function collectUniverseRunMetrics(
   let currentLosses = 0;
   if (includeCurrent) {
     const standings = computeUniverseStandings(state);
-    const userRow = [...standings.east, ...standings.west].find(
-      (row) => row.teamId === state.userTeamId,
-    );
+    const userRow = [...standings.east, ...standings.west].find((row) => row.teamId === state.userTeamId);
     currentWins = userRow?.wins ?? 0;
     currentLosses = userRow?.losses ?? 0;
     seasonsAssessed += 1;
@@ -157,8 +160,7 @@ export function collectUniverseRunMetrics(
   );
   const youngPlayers = userRoster.filter((player) => player.age <= 25);
   const draftedEntries = state.gmLedger.filter(
-    (entry): entry is UniverseDraftLedgerEntry =>
-      entry.kind === 'draft-pick' && entry.teamId === state.userTeamId,
+    (entry): entry is UniverseDraftLedgerEntry => entry.kind === 'draft-pick' && entry.teamId === state.userTeamId,
   );
   const draftedIds = new Set<string>();
   for (const entry of draftedEntries) {
@@ -167,9 +169,7 @@ export function collectUniverseRunMetrics(
   }
   const userDraftedRoster = userRoster.filter((player) => draftedIds.has(player.playerId));
   const draftedYoungCore = youngPlayers.filter((player) => draftedIds.has(player.playerId));
-  const trades = state.gmLedger.filter(
-    (entry): entry is UniverseTradeLedgerEntry => entry.kind === 'trade',
-  );
+  const trades = state.gmLedger.filter((entry): entry is UniverseTradeLedgerEntry => entry.kind === 'trade');
   return {
     seasonsAssessed,
     titles,
@@ -187,9 +187,7 @@ export function collectUniverseRunMetrics(
     youngCoreCount: youngPlayers.length,
     blueChipYoungCoreCount: youngPlayers.filter(
       (player) =>
-        player.summaryRatings.overallRating >= 80 ||
-        player.potentialOverall >= 86 ||
-        (player.age <= 22 && player.potentialOverall >= 82),
+        player.summaryRatings.overallRating >= 80 || player.potentialOverall >= 86 || (player.age <= 22 && player.potentialOverall >= 82),
     ).length,
     draftedYoungCoreCount: draftedYoungCore.length,
     userDraftedRosterCount: userDraftedRoster.length,
@@ -203,24 +201,17 @@ export function userRosterOf(state: UniverseState): UniversePlayer[] {
   return state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort(
-      (left, right) =>
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-        compareIds(left.playerId, right.playerId),
+      (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
     );
 }
-export function capTierFor(
-  payrollDollars: number,
-  seasonYear = 2026,
-  baseSeasonYear = seasonYear,
-): UniverseCapSummary['tier'] {
+export function capTierFor(payrollDollars: number, seasonYear = 2026, baseSeasonYear = seasonYear): UniverseCapSummary['tier'] {
   return offseasonPayrollTierFor(payrollDollars, seasonYear, baseSeasonYear);
 }
 
 export function buildUniverseCapSummary(state: UniverseState): UniverseCapSummary {
   const roster = userRosterOf(state);
   const deadMoneyDollars = deadMoneyDueThisSeason(state, state.userTeamId);
-  const payrollDollars =
-    roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0) + deadMoneyDollars;
+  const payrollDollars = roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0) + deadMoneyDollars;
   const seasonYear = state.seasonYear;
   const baseSeasonYear = state.header.startedSeasonYear;
   const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
@@ -270,10 +261,7 @@ export function buildUniverseCapSummary(state: UniverseState): UniverseCapSummar
     apronPenaltyNote,
     deadMoneyDollars,
     contracts: roster.map((player) => {
-      const yearsOfService = yearsOfServiceForPlayer(
-        { age: player.age, draftYear: player.draftYear },
-        seasonYear,
-      );
+      const yearsOfService = yearsOfServiceForPlayer({ age: player.age, draftYear: player.draftYear }, seasonYear);
       return {
         playerId: player.playerId,
         displayName: player.displayName,
@@ -282,31 +270,17 @@ export function buildUniverseCapSummary(state: UniverseState): UniverseCapSummar
         optionType: player.contract.optionType,
         rookieScale: player.contract.rookieScale,
         birdRights: player.contract.birdRights,
-        ...(player.contract.contractType === undefined
-          ? {}
-          : { contractType: player.contract.contractType }),
+        ...(player.contract.contractType === undefined ? {} : { contractType: player.contract.contractType }),
         salaryScheduleDollars: contractSalaryScheduleDollars(player.contract),
-        ...(player.contract.annualRaisePercent === undefined
-          ? {}
-          : { annualRaisePercent: player.contract.annualRaisePercent }),
+        ...(player.contract.annualRaisePercent === undefined ? {} : { annualRaisePercent: player.contract.annualRaisePercent }),
         noTradeClause: player.contract.noTradeClause === true,
-        ...(player.contract.rookieScalePick === undefined
-          ? {}
-          : { rookieScalePick: player.contract.rookieScalePick }),
+        ...(player.contract.rookieScalePick === undefined ? {} : { rookieScalePick: player.contract.rookieScalePick }),
         yearsOfService,
-        maxSalaryDollars: maxSalaryDollarsForPlayer(
-          { age: player.age, draftYear: player.draftYear },
-          seasonYear,
-          baseSeasonYear,
-        ),
+        maxSalaryDollars: maxSalaryDollarsForPlayer({ age: player.age, draftYear: player.draftYear }, seasonYear, baseSeasonYear),
       };
     }),
-    expiringPlayerIds: roster
-      .filter((player) => player.contract.yearsRemaining === 1)
-      .map((player) => player.playerId),
-    youngCorePlayerIds: roster
-      .filter((player) => player.age <= 25)
-      .map((player) => player.playerId),
+    expiringPlayerIds: roster.filter((player) => player.contract.yearsRemaining === 1).map((player) => player.playerId),
+    youngCorePlayerIds: roster.filter((player) => player.age <= 25).map((player) => player.playerId),
   };
 }
 
@@ -316,14 +290,9 @@ export interface TradeLedgerStats {
 }
 
 export function tradeLedgerStats(state: UniverseState): TradeLedgerStats {
-  const entries = state.gmLedger.filter(
-    (entry): entry is UniverseTradeLedgerEntry => entry.kind === 'trade',
-  );
+  const entries = state.gmLedger.filter((entry): entry is UniverseTradeLedgerEntry => entry.kind === 'trade');
   if (entries.length === 0) return { best: null, worst: null };
-  const sorted = [...entries].sort(
-    (left, right) =>
-      right.netValueGain - left.netValueGain || compareIds(left.entryId, right.entryId),
-  );
+  const sorted = [...entries].sort((left, right) => right.netValueGain - left.netValueGain || compareIds(left.entryId, right.entryId));
   const best = sorted[0];
   const worst = sorted[sorted.length - 1];
   return {
@@ -338,29 +307,15 @@ export interface DraftLedgerStats {
 }
 
 export function draftLedgerStats(state: UniverseState): DraftLedgerStats {
-  const entries = state.gmLedger.filter(
-    (entry): entry is UniverseDraftLedgerEntry => entry.kind === 'draft-pick',
-  );
+  const entries = state.gmLedger.filter((entry): entry is UniverseDraftLedgerEntry => entry.kind === 'draft-pick');
   if (entries.length === 0) return { best: null, worst: null };
-  const scored = entries.map((entry) => ({
-    entry,
-    delta: entry.trueOverall - expectedOverallForPick(entry.pickNumber),
-  }));
-  const sorted = [...scored].sort(
-    (left, right) =>
-      right.delta - left.delta || compareIds(left.entry.entryId, right.entry.entryId),
-  );
+  const scored = entries.map((entry) => ({ entry, delta: entry.trueOverall - expectedOverallForPick(entry.pickNumber) }));
+  const sorted = [...scored].sort((left, right) => right.delta - left.delta || compareIds(left.entry.entryId, right.entry.entryId));
   const best = sorted[0];
   const worst = sorted[sorted.length - 1];
   return {
-    best:
-      best !== undefined && best.delta > 0
-        ? { entry: best.entry, stealScore: round1(best.delta) }
-        : null,
-    worst:
-      worst !== undefined && worst.delta < 0
-        ? { entry: worst.entry, bustScore: round1(worst.delta) }
-        : null,
+    best: best !== undefined && best.delta > 0 ? { entry: best.entry, stealScore: round1(best.delta) } : null,
+    worst: worst !== undefined && worst.delta < 0 ? { entry: worst.entry, bustScore: round1(worst.delta) } : null,
   };
 }
 
@@ -385,10 +340,7 @@ export interface HotSeatGradePolicy {
   readonly adjustment: number;
 }
 
-export function applyHotSeatMandateGradePolicy(
-  rawScore: number,
-  mandateMet: boolean,
-): HotSeatGradePolicy {
+export function applyHotSeatMandateGradePolicy(rawScore: number, mandateMet: boolean): HotSeatGradePolicy {
   const clamped = round1(clamp(rawScore, 0, 100));
   const baseGrade = hotSeatGradeForScore(clamped);
   if (!mandateMet) {
@@ -401,12 +353,7 @@ export function applyHotSeatMandateGradePolicy(
         adjustment: round1(capped - clamped),
       };
     }
-    return {
-      score: clamped,
-      grade: baseGrade,
-      gradeNote: 'Mandate missed: A tier unavailable.',
-      adjustment: 0,
-    };
+    return { score: clamped, grade: baseGrade, gradeNote: 'Mandate missed: A tier unavailable.', adjustment: 0 };
   }
   if (clamped >= 95 && clamped < 97) {
     const capped = 94.9;
@@ -418,19 +365,9 @@ export function applyHotSeatMandateGradePolicy(
     };
   }
   if (clamped >= 97) {
-    return {
-      score: clamped,
-      grade: 'A+',
-      gradeNote: 'Exceptional mandate fulfillment.',
-      adjustment: 0,
-    };
+    return { score: clamped, grade: 'A+', gradeNote: 'Exceptional mandate fulfillment.', adjustment: 0 };
   }
-  return {
-    score: clamped,
-    grade: baseGrade,
-    gradeNote: 'Mandate fulfilled; grade follows the score scale.',
-    adjustment: 0,
-  };
+  return { score: clamped, grade: baseGrade, gradeNote: 'Mandate fulfilled; grade follows the score scale.', adjustment: 0 };
 }
 
 export function describeTradePieces(
@@ -448,37 +385,22 @@ export interface HotSeatMandateEvaluation {
   readonly label: string;
 }
 
-export function evaluateHotSeatMandate(
-  state: UniverseState,
-  totals: UniverseRunTotals,
-): HotSeatMandateEvaluation {
+export function evaluateHotSeatMandate(state: UniverseState, totals: UniverseRunTotals): HotSeatMandateEvaluation {
   const rule = getHotSeatScenarioRule(state.header.scenarioId);
   if (rule !== null) {
-    return {
-      met: rule.mandateMet(totals),
-      evidence: rule.mandateEvidence(totals),
-      label: state.header.ownerMandate.label,
-    };
+    return { met: rule.mandateMet(totals), evidence: rule.mandateEvidence(totals), label: state.header.ownerMandate.label };
   }
   const mandate = state.header.ownerMandate;
   switch (mandate.kind) {
     case 'win-championship': {
       const met = totals.titles > 0;
-      return {
-        met,
-        evidence: met
-          ? `${String(totals.titles)} championship(s) raised`
-          : 'No championship raised',
-        label: mandate.label,
-      };
+      return { met, evidence: met ? `${String(totals.titles)} championship(s) raised` : 'No championship raised', label: mandate.label };
     }
     case 'reach-conference-finals': {
       const met = totals.conferenceFinals > 0;
       return {
         met,
-        evidence: met
-          ? `Reached the conference finals ${String(totals.conferenceFinals)} time(s)`
-          : 'Never reached the conference finals',
+        evidence: met ? `Reached the conference finals ${String(totals.conferenceFinals)} time(s)` : 'Never reached the conference finals',
         label: mandate.label,
       };
     }
@@ -518,9 +440,7 @@ export function evaluateHotSeatMandate(
       const met = totals.finals > 0;
       return {
         met,
-        evidence: met
-          ? `${String(totals.finals)} NBA Finals appearance(s)`
-          : 'Never reached the NBA Finals',
+        evidence: met ? `${String(totals.finals)} NBA Finals appearance(s)` : 'Never reached the NBA Finals',
         label: mandate.label,
       };
     }

@@ -25,10 +25,7 @@
   import ModeCard from '#lib/components/ui/ModeCard.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  let {
-    initialFormat,
-    showChooser = true,
-  }: { initialFormat?: MultiplayerFormatId; showChooser?: boolean } = $props();
+  let { initialFormat, showChooser = true }: { initialFormat?: MultiplayerFormatId; showChooser?: boolean } = $props();
   let loadingSettings = $state(false);
   let working = $state(false);
   let localError = $state<string | null>(null);
@@ -61,8 +58,7 @@
       settings = { ...nextAdapter.defaults, ...(saved ?? {}) };
       lastRoomId = nextAdapter.loadLastRoomId();
     } catch (cause) {
-      if (generation === selectionGeneration)
-        localError = cause instanceof Error ? cause.message : 'Could not load match settings.';
+      if (generation === selectionGeneration) localError = cause instanceof Error ? cause.message : 'Could not load match settings.';
     } finally {
       if (generation === selectionGeneration) loadingSettings = false;
     }
@@ -84,11 +80,7 @@
     mounted = true;
     const params = new URLSearchParams(window.location.search);
     const formatParam = formats.find((item) => item.id === params.get('format'));
-    const initialView = initialLobbyView({
-      hasCode: params.has('code'),
-      hasFormat: formatParam !== undefined,
-      showChooser,
-    });
+    const initialView = initialLobbyView({ hasCode: params.has('code'), hasFormat: formatParam !== undefined, showChooser });
     void selectFormat(formatParam?.id ?? initialFormat ?? 'season');
     view = initialView;
     const codeParam = params.get('code');
@@ -162,8 +154,7 @@
       try {
         const joined = await joinMultiplayerRoom(submitted);
         if (!mounted) return;
-        const routeId = formats.find((item) => item.mode.multiplayer?.gameKind === joined.gameKind)!
-          .mode.multiplayer!.routeId;
+        const routeId = formats.find((item) => item.mode.multiplayer?.gameKind === joined.gameKind)!.mode.multiplayer!.routeId;
         await goto(resolve(routeId, { roomId: joined.roomId }));
       } catch (cause) {
         if (mounted) localError = friendlyMultiplayerError(cause);
@@ -206,11 +197,7 @@
   <PageHeader
     class="mb-6 md:mb-8"
     eyebrow="Multiplayer · Live rooms"
-    title={view === 'choose'
-      ? 'Play together'
-      : view === 'join'
-        ? 'Join a room'
-        : 'Choose your match'}
+    title={view === 'choose' ? 'Play together' : view === 'join' ? 'Join a room' : 'Choose your match'}
   >
     {#snippet actions()}
       {#if lastRoomId}
@@ -218,11 +205,7 @@
           <Users size={24} aria-hidden="true" class="shrink-0 text-muted-foreground" />
           <div>
             <p class="ui-label">Your last room</p>
-            <p
-              class="mt-0.5 text-sm font-semibold whitespace-nowrap max-[1199px]:whitespace-normal"
-            >
-              Get back in the game
-            </p>
+            <p class="mt-0.5 text-sm font-semibold whitespace-nowrap max-[1199px]:whitespace-normal">Get back in the game</p>
           </div>
           <Button size="sm" class="min-h-11 shrink-0" disabled={busy} onclick={resumeLast}>
             Resume <ArrowRight size={16} aria-hidden="true" />
@@ -232,27 +215,19 @@
     {/snippet}
   </PageHeader>
 
-  <div
-    class={view !== 'create' ? 'match-layout entry-layout mx-auto max-w-[520px]' : 'match-layout'}
-  >
+  <div class={view !== 'create' ? 'match-layout entry-layout mx-auto max-w-[520px]' : 'match-layout'}>
     {#if view === 'create'}
       <div>
         <div class="mb-4.5 flex items-center justify-between gap-3">
-          <h2 class="font-display text-[17px] font-extrabold tracking-wide uppercase">
-            Match format
-          </h2>
-          <span
-            class="flex items-center gap-1.5 text-[11px] text-muted-foreground max-[760px]:text-[11px]"
-          >
+          <h2 class="font-display text-[17px] font-extrabold tracking-wide uppercase">Match format</h2>
+          <span class="flex items-center gap-1.5 text-[11px] text-muted-foreground max-[760px]:text-[11px]">
             <Users size={14} aria-hidden="true" /> 2 players · head to head
           </span>
         </div>
         <div class="grid grid-cols-1 gap-4 min-[1200px]:grid-cols-2">
           {#each formats as item (item.id)}
             <ModeCard
-              imageSrc={staticAsset(
-                typeof item.image === 'function' ? item.image(settings) : item.image,
-              )}
+              imageSrc={staticAsset(typeof item.image === 'function' ? item.image(settings) : item.image)}
               title={item.name}
               description={item.description}
               facts={[
@@ -273,17 +248,8 @@
       aria-label="Match setup"
     >
       {#if view !== 'choose'}
-        <div
-          class="grid grid-cols-2 gap-1 border-b border-line-soft bg-surface-2/60 p-1.5"
-          aria-label="Room action"
-        >
-          <Button
-            variant="chip"
-            aria-pressed={view === 'create'}
-            class="min-h-11 w-full py-2"
-            disabled={busy}
-            onclick={openCreate}
-          >
+        <div class="grid grid-cols-2 gap-1 border-b border-line-soft bg-surface-2/60 p-1.5" aria-label="Room action">
+          <Button variant="chip" aria-pressed={view === 'create'} class="min-h-11 w-full py-2" disabled={busy} onclick={openCreate}>
             Create a room
           </Button>
           <Button
@@ -323,20 +289,11 @@
             </div>
           </div>
           {#if adapter}
-            <SettingsChoices
-              fields={adapter.settingsFields}
-              value={settings}
-              onchange={updateSettings}
-              disabled={busy}
-            />
+            <SettingsChoices fields={adapter.settingsFields} value={settings} onchange={updateSettings} disabled={busy} />
           {/if}
           {@const matchRules = [
             { icon: CalendarDays, label: 'Match format', value: selectedFormat.format },
-            {
-              icon: Clock,
-              label: 'Pick timer',
-              value: adapter?.pickTimer(settings, matchFormat) ?? 'Loading…',
-            },
+            { icon: Clock, label: 'Pick timer', value: adapter?.pickTimer(settings, matchFormat) ?? 'Loading…' },
             { icon: LockKeyhole, label: 'Room access', value: 'Invite only' },
           ]}
           <dl class="mt-5.5 mb-5.5 border-t border-line-soft pt-4">
@@ -356,21 +313,14 @@
         {:else}
           <p class="ui-label">Meet on the court</p>
           <h2 class="mt-4.5 font-display text-[32px] font-extrabold">Join your opponent</h2>
-          <p class="mt-2 mb-6 text-[13px] leading-[1.7] text-muted-foreground">
-            Enter the 4-digit code from your host.
-          </p>
+          <p class="mt-2 mb-6 text-[13px] leading-[1.7] text-muted-foreground">Enter the 4-digit code from your host.</p>
           <form
             onsubmit={(event) => {
               event.preventDefault();
               void doJoin();
             }}
           >
-            <label
-              for="join-code"
-              class="mb-2.5 block font-display text-sm font-bold tracking-wide uppercase"
-            >
-              Room code
-            </label>
+            <label for="join-code" class="mb-2.5 block font-display text-sm font-bold tracking-wide uppercase"> Room code </label>
             <input
               id="join-code"
               type="text"
@@ -384,24 +334,14 @@
               class="min-h-14 w-full rounded-[var(--ui-control-radius,0.625rem)] border border-[var(--ui-field-border)] bg-[var(--ui-field-bg)] p-4 text-center font-mono text-[28px] tracking-[0.4em] outline-none hover:border-[var(--ui-field-border-hover)] focus-visible:ring-2 focus-visible:ring-ring"
             />
             <div class="mt-3.5 flex gap-2.5">
-              <Button
-                tone="secondary"
-                class="flex-1"
-                onclick={doPreview}
-                disabled={busy || code.length !== 4}
-              >
-                Preview room
-              </Button>
+              <Button tone="secondary" class="flex-1" onclick={doPreview} disabled={busy || code.length !== 4}>Preview room</Button>
               <Button type="submit" class="flex-1" disabled={busy || code.length !== 4}>
                 {busy ? 'Please wait…' : 'Join room'}<ArrowRight size={16} aria-hidden="true" />
               </Button>
             </div>
           </form>
           {#if preview}
-            <p
-              class="mt-4 rounded-lg border border-positive bg-positive/10 p-3 text-xs leading-[1.7]"
-              role="status"
-            >
+            <p class="mt-4 rounded-lg border border-positive bg-positive/10 p-3 text-xs leading-[1.7]" role="status">
               {preview}
             </p>
           {/if}

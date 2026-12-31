@@ -17,12 +17,6 @@
   } & HTMLAttributes<HTMLDListElement> = $props();
 </script>
 
-<dl
-  {...rest}
-  class={['ui-stat-grid', className]}
-  data-columns={columns}
-  data-mobile={mobile}
-  data-gap={gap}
->
+<dl {...rest} class={['ui-stat-grid', className]} data-columns={columns} data-mobile={mobile} data-gap={gap}>
   {@render children()}
 </dl>

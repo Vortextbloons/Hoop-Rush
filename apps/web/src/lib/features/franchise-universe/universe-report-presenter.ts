@@ -9,18 +9,10 @@ export interface UniverseReportModelInput {
   readonly outcomeError: string | null;
 }
 
-export function universeReportAwardTeamMetaOf(
-  teamById: ReadonlyMap<string, FranchiseUniverseTeam>,
-  teamId: string,
-  fallbackName: string,
-) {
+export function universeReportAwardTeamMetaOf(teamById: ReadonlyMap<string, FranchiseUniverseTeam>, teamId: string, fallbackName: string) {
   const found = teamById.get(teamId);
   if (found) {
-    return {
-      identity: teamIdentityOf(found),
-      colors: teamColorsOf(found.teamId),
-      name: found.displayName,
-    };
+    return { identity: teamIdentityOf(found), colors: teamColorsOf(found.teamId), name: found.displayName };
   }
   return {
     identity: {
@@ -59,11 +51,7 @@ export function buildUniverseReportModel(input: UniverseReportModelInput) {
   const postseasonHonors = collectPostseasonHonors(run);
   const finalsMvpRows = postseasonHonors.filter((row) => row.finalsMvp !== null);
   const badges =
-    run.header.stretchBadges.length > 0
-      ? run.header.stretchBadges
-      : run.header.stretchBadge !== null
-        ? [run.header.stretchBadge]
-        : [];
+    run.header.stretchBadges.length > 0 ? run.header.stretchBadges : run.header.stretchBadge !== null ? [run.header.stretchBadge] : [];
 
   return {
     team,

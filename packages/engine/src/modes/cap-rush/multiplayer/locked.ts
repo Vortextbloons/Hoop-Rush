@@ -1,8 +1,33 @@
 import { buildCapRushHistoricalField } from '../historical-field.ts';
-import type { CapRushFranchiseAssignment, CapRushMultiplayerLockedInputs, CapRushMultiplayerSeatLock, CapRushMultiplayerVersionLocks, CapRushPlayoffPerformance, EraSimulationProfile, HavocSourcePlayer, HavocTeamInput, OpponentBracket, PlayoffPerformance, Seed, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, CAP_RUSH_TAKEOVER_TEAMS, capRushAlignmentOf, capRushMultiplayerFranchiseSeed, capRushMultiplayerLockedInputsSchema } from '@hoop-rush/data-contracts';
+import type {
+  CapRushFranchiseAssignment,
+  CapRushMultiplayerLockedInputs,
+  CapRushMultiplayerSeatLock,
+  CapRushMultiplayerVersionLocks,
+  CapRushPlayoffPerformance,
+  EraSimulationProfile,
+  HavocSourcePlayer,
+  HavocTeamInput,
+  OpponentBracket,
+  PlayoffPerformance,
+  Seed,
+  SeasonDraftCatalog,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
+  CAP_RUSH_TAKEOVER_TEAMS,
+  capRushAlignmentOf,
+  capRushMultiplayerFranchiseSeed,
+  capRushMultiplayerLockedInputsSchema,
+} from '@hoop-rush/data-contracts';
 import { createRng } from '../../../sim/rng.ts';
-import { buildCapRushLeagueSchedule, capRushLeagueFieldOf, capRushValidateLeagueField, type CapRushLeagueField, type CapRushLeagueSchedule } from '../league-schedule.ts';
+import {
+  buildCapRushLeagueSchedule,
+  capRushLeagueFieldOf,
+  capRushValidateLeagueField,
+  type CapRushLeagueField,
+  type CapRushLeagueSchedule,
+} from '../league-schedule.ts';
 import { capRushPlayoffPerformanceOf } from '../playoff.ts';
 import { capRushOpponentTeamOf } from '../team.ts';
 
@@ -11,32 +36,20 @@ export interface CapRushMultiplayerFranchisePair {
   readonly p2: CapRushFranchiseAssignment;
 }
 
-function assignmentOf(
-  field: readonly CapRushLeagueField[],
-  teamId: string,
-): CapRushFranchiseAssignment {
+function assignmentOf(field: readonly CapRushLeagueField[], teamId: string): CapRushFranchiseAssignment {
   const team = field.find((entry) => entry.teamId === teamId);
   if (team === undefined) throw new Error(`cap rush multiplayer: unknown franchise ${teamId}`);
   const alignment = capRushAlignmentOf(teamId);
-  return {
-    franchiseId: team.teamId,
-    displayName: team.displayName,
-    conference: alignment.conference,
-    division: alignment.division,
-  };
+  return { franchiseId: team.teamId, displayName: team.displayName, conference: alignment.conference, division: alignment.division };
 }
 
 export function capRushMultiplayerAssignFranchises(input: {
   readonly rootSeed: Seed;
   readonly field: readonly CapRushLeagueField[];
 }): CapRushMultiplayerFranchisePair {
-  const ordered = [...input.field].sort((left, right) =>
-    left.teamId < right.teamId ? -1 : left.teamId > right.teamId ? 1 : 0,
-  );
+  const ordered = [...input.field].sort((left, right) => (left.teamId < right.teamId ? -1 : left.teamId > right.teamId ? 1 : 0));
   if (ordered.length !== CAP_RUSH_TAKEOVER_TEAMS) {
-    throw new Error(
-      `cap rush multiplayer: franchise assignment needs ${String(CAP_RUSH_TAKEOVER_TEAMS)} teams`,
-    );
+    throw new Error(`cap rush multiplayer: franchise assignment needs ${String(CAP_RUSH_TAKEOVER_TEAMS)} teams`);
   }
   const west = ordered.filter((team) => capRushAlignmentOf(team.teamId).conference === 'west');
   const east = ordered.filter((team) => capRushAlignmentOf(team.teamId).conference === 'east');
@@ -46,10 +59,7 @@ export function capRushMultiplayerAssignFranchises(input: {
   const westFirst = rng.chance(0.5);
   const first = westFirst ? westTeam : eastTeam;
   const second = westFirst ? eastTeam : westTeam;
-  return {
-    p1: assignmentOf(input.field, first.teamId),
-    p2: assignmentOf(input.field, second.teamId),
-  };
+  return { p1: assignmentOf(input.field, first.teamId), p2: assignmentOf(input.field, second.teamId) };
 }
 
 function playoffProfilesOf(catalog: SeasonDraftCatalog): ReadonlyMap<string, PlayoffPerformance> {
@@ -70,8 +80,7 @@ function performanceOf(input: {
   return capRushPlayoffPerformanceOf({
     human: input.human,
     opponents: input.opponents.map((team) => ({ team })),
-    profileOf: (source: HavocSourcePlayer) =>
-      source.playerVersionId === null ? undefined : input.profiles.get(source.playerVersionId),
+    profileOf: (source: HavocSourcePlayer) => (source.playerVersionId === null ? undefined : input.profiles.get(source.playerVersionId)),
   });
 }
 
@@ -82,10 +91,7 @@ export function buildCapRushMultiplayerLockedInputs(input: {
   readonly versionLocks: CapRushMultiplayerVersionLocks;
   readonly catalog: CapRushMultiplayerLockedInputs['catalog'];
   readonly profile: EraSimulationProfile;
-  readonly seats: {
-    readonly p1: CapRushMultiplayerSeatLock;
-    readonly p2: CapRushMultiplayerSeatLock;
-  };
+  readonly seats: { readonly p1: CapRushMultiplayerSeatLock; readonly p2: CapRushMultiplayerSeatLock };
   readonly bracket: OpponentBracket;
   readonly seasonCatalog: SeasonDraftCatalog;
   readonly schedule?: CapRushLeagueSchedule;
@@ -95,10 +101,7 @@ export function buildCapRushMultiplayerLockedInputs(input: {
   const humanIds = new Set(seatTeams.map((seat) => seat.franchise.franchiseId));
   const field = capRushLeagueFieldOf(input.bracket).filter((team) => !humanIds.has(team.teamId));
   for (const seat of seatTeams) {
-    field.push({
-      teamId: seat.franchise.franchiseId,
-      displayName: seat.franchise.displayName,
-    });
+    field.push({ teamId: seat.franchise.franchiseId, displayName: seat.franchise.displayName });
   }
   capRushValidateLeagueField(field);
   const opponents =
@@ -107,11 +110,7 @@ export function buildCapRushMultiplayerLockedInputs(input: {
       .opponents.filter((opponent) => !humanIds.has(opponent.teamId))
       .map((opponent) => ({
         opponentId: opponent.teamId,
-        team: capRushOpponentTeamOf({
-          runSeed: input.rootSeed,
-          opponent,
-          profile: input.profile,
-        }),
+        team: capRushOpponentTeamOf({ runSeed: input.rootSeed, opponent, profile: input.profile }),
       }));
   const schedule = input.schedule ?? buildCapRushLeagueSchedule({ runSeed: input.rootSeed, field });
   const profiles = playoffProfilesOf(input.seasonCatalog);
@@ -137,17 +136,11 @@ export function buildCapRushMultiplayerLockedInputs(input: {
     seats: input.seats,
     opponents,
     leagueSchedule: schedule.games,
-    playoffPerformance: {
-      p1: p1Performance,
-      p2: p2Performance,
-    },
+    playoffPerformance: { p1: p1Performance, p2: p2Performance },
   });
 }
 
-export function capRushMultiplayerTeamById(
-  locked: CapRushMultiplayerLockedInputs,
-  teamId: string,
-): HavocTeamInput {
+export function capRushMultiplayerTeamById(locked: CapRushMultiplayerLockedInputs, teamId: string): HavocTeamInput {
   if (locked.seats.p1.franchise.franchiseId === teamId) return locked.seats.p1.team;
   if (locked.seats.p2.franchise.franchiseId === teamId) return locked.seats.p2.team;
   const opponent = locked.opponents.find((entry) => entry.team.teamId === teamId);
@@ -157,22 +150,12 @@ export function capRushMultiplayerTeamById(
   return opponent.team;
 }
 
-export function capRushMultiplayerFieldOfLocked(locked: CapRushMultiplayerLockedInputs): {
-  readonly teamId: string;
-  readonly displayName: string;
-  readonly isUserTeam: boolean;
-}[] {
+export function capRushMultiplayerFieldOfLocked(
+  locked: CapRushMultiplayerLockedInputs,
+): { readonly teamId: string; readonly displayName: string; readonly isUserTeam: boolean }[] {
   const seats = [locked.seats.p1, locked.seats.p2];
   return [
-    ...seats.map((seat) => ({
-      teamId: seat.franchise.franchiseId,
-      displayName: seat.franchise.displayName,
-      isUserTeam: true,
-    })),
-    ...locked.opponents.map((entry) => ({
-      teamId: entry.team.teamId,
-      displayName: entry.team.displayName,
-      isUserTeam: false,
-    })),
+    ...seats.map((seat) => ({ teamId: seat.franchise.franchiseId, displayName: seat.franchise.displayName, isUserTeam: true })),
+    ...locked.opponents.map((entry) => ({ teamId: entry.team.teamId, displayName: entry.team.displayName, isUserTeam: false })),
   ];
 }

@@ -16,18 +16,8 @@
   let discardOpen = $state(false);
 
   const variants = [
-    {
-      id: 'clash' as const,
-      name: 'Cap Clash',
-      description: 'Draft your five and manage the cap.',
-      icon: Trophy,
-    },
-    {
-      id: 'roulette' as const,
-      name: 'Cap Roulette',
-      description: 'Draft your five and buy mutation spins.',
-      icon: Dices,
-    },
+    { id: 'clash' as const, name: 'Cap Clash', description: 'Draft your five and manage the cap.', icon: Trophy },
+    { id: 'roulette' as const, name: 'Cap Roulette', description: 'Draft your five and buy mutation spins.', icon: Dices },
   ];
 </script>
 
@@ -38,16 +28,12 @@
   class="px-3.5 pt-6 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:px-6 md:pt-10 md:pb-12"
 >
   <PageHeader eyebrow="Cap Rush">
-    {#snippet title()}Build a contender.<br /><span class="text-primary">
-        Mind the apron.
-      </span>{/snippet}
+    {#snippet title()}Build a contender.<br /><span class="text-primary"> Mind the apron. </span>{/snippet}
     {#snippet actions()}
       <ActionRow>
         {#snippet secondary()}
           <ActionLink href={resolve('cap-rush/history/')} tone="secondary">Run history</ActionLink>
-          <ActionLink href={resolve('/multiplayer?format=cap-rush')} tone="secondary">
-            Play multiplayer
-          </ActionLink>
+          <ActionLink href={resolve('/multiplayer?format=cap-rush')} tone="secondary">Play multiplayer</ActionLink>
         {/snippet}
       </ActionRow>
     {/snippet}
@@ -72,13 +58,7 @@
     <Alert class="mt-5" tone="danger">
       {controller.error}
       {#if controller.error !== null}
-        <Button
-          tone="danger"
-          size="sm"
-          class="mt-3 min-h-10"
-          disabled={controller.busy}
-          onclick={() => (discardOpen = true)}
-        >
+        <Button tone="danger" size="sm" class="mt-3 min-h-10" disabled={controller.busy} onclick={() => (discardOpen = true)}>
           Discard draft and start fresh
         </Button>
       {/if}

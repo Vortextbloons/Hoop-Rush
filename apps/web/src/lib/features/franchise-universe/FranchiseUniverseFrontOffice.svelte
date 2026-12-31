@@ -84,11 +84,7 @@
   } from './universe-presentation.js';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
@@ -100,9 +96,7 @@
   const section = $derived(controller.frontOfficeSection);
 
   const userAssets = $derived(
-    run.draftAssets
-      .filter((asset) => asset.ownerTeamId === run.userTeamId)
-      .sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
+    run.draftAssets.filter((asset) => asset.ownerTeamId === run.userTeamId).sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
   );
   const roster = $derived(userRosterOf(run));
   // Shared season-aware cap presentation: worker summary when cached for this
@@ -112,9 +106,7 @@
   const transitionSteps = $derived(seasonTransitionSteps(run.phase));
 
   function moneyOf(simulationDollars: number | null | undefined): string {
-    return simulationDollars === null || simulationDollars === undefined
-      ? '—'
-      : formatMoneyForScenario(simulationDollars, scenarioId);
+    return simulationDollars === null || simulationDollars === undefined ? '—' : formatMoneyForScenario(simulationDollars, scenarioId);
   }
 
   function originTeamOf(asset: (typeof userAssets)[number]) {
@@ -212,9 +204,7 @@
   });
 
   const activeFa = $derived(
-    activeFaId === null
-      ? (visibleFreeAgents[0] ?? null)
-      : (visibleFreeAgents.find((fa) => fa.playerId === activeFaId) ?? null),
+    activeFaId === null ? (visibleFreeAgents[0] ?? null) : (visibleFreeAgents.find((fa) => fa.playerId === activeFaId) ?? null),
   );
 
   const waveOpen = $derived(activeFa !== null && activeFa.wave === offseason?.currentWave);
@@ -248,9 +238,7 @@
       if (first !== undefined) selectFreeAgent(first);
     }
   });
-  const selectedTool = $derived(
-    offseason?.capSheet.tools.find((tool) => tool.tool === bidTool) ?? null,
-  );
+  const selectedTool = $derived(offseason?.capSheet.tools.find((tool) => tool.tool === bidTool) ?? null);
   const bidYearOptions = $derived.by(() => {
     // Reads the tool's own max length so a future Bird-rights extension
     // (cap agent) widens the form without another UI change.
@@ -258,32 +246,22 @@
     return Array.from({ length: Math.max(1, maxYears) }, (_, index) => index + 1);
   });
   const incumbentColors = $derived(
-    activeFa === null
-      ? { primary: '#4c7ea8', secondary: '#737b8a' }
-      : teamColorsOf(activeFa.incumbentTeamId),
+    activeFa === null ? { primary: '#4c7ea8', secondary: '#737b8a' } : teamColorsOf(activeFa.incumbentTeamId),
   );
-  const incumbentTeam = $derived(
-    activeFa === null ? null : (teamById.get(activeFa.incumbentTeamId as FranchiseId) ?? null),
-  );
+  const incumbentTeam = $derived(activeFa === null ? null : (teamById.get(activeFa.incumbentTeamId as FranchiseId) ?? null));
   const sntOutgoingSalarySim = $derived(
-    roster
-      .filter((player) => sntOutPlayerIds.includes(player.playerId))
-      .reduce((sum, player) => sum + player.contract.salaryDollars, 0),
+    roster.filter((player) => sntOutPlayerIds.includes(player.playerId)).reduce((sum, player) => sum + player.contract.salaryDollars, 0),
   );
   // SNT preview starts from the same engine payroll (incl. dead money) the
   // cap sheet shows, so the preview and the headline never disagree.
   const userPayrollSimNow = $derived(capPresentation.payrollDollars);
 
   function toggleSntPlayer(playerId: string): void {
-    sntOutPlayerIds = sntOutPlayerIds.includes(playerId)
-      ? sntOutPlayerIds.filter((id) => id !== playerId)
-      : [...sntOutPlayerIds, playerId];
+    sntOutPlayerIds = sntOutPlayerIds.includes(playerId) ? sntOutPlayerIds.filter((id) => id !== playerId) : [...sntOutPlayerIds, playerId];
   }
 
   function toggleSntAsset(assetId: string): void {
-    sntOutAssetIds = sntOutAssetIds.includes(assetId)
-      ? sntOutAssetIds.filter((id) => id !== assetId)
-      : [...sntOutAssetIds, assetId];
+    sntOutAssetIds = sntOutAssetIds.includes(assetId) ? sntOutAssetIds.filter((id) => id !== assetId) : [...sntOutAssetIds, assetId];
   }
 
   function applyCounter(): void {
@@ -331,12 +309,7 @@
         outgoingAssetIds: sntOutAssetIds,
         ...(promiseRole === 'none'
           ? {}
-          : {
-              role: promiseRole,
-              ...(Number.isFinite(minutesRaw) && promiseMinutes !== ''
-                ? { minutes: Math.round(minutesRaw) }
-                : {}),
-            }),
+          : { role: promiseRole, ...(Number.isFinite(minutesRaw) && promiseMinutes !== '' ? { minutes: Math.round(minutesRaw) } : {}) }),
       },
       { busyLabel: `Proposing sign-and-trade for ${activeFa.displayName}…` },
     );
@@ -347,10 +320,7 @@
     offerPreview = null;
     previewError = null;
     const preferredTool =
-      availableTools.find(
-        (tool) =>
-          tool.tool === 'bird-rights' && fa.birdRights && fa.incumbentTeamId === run.userTeamId,
-      ) ??
+      availableTools.find((tool) => tool.tool === 'bird-rights' && fa.birdRights && fa.incumbentTeamId === run.userTeamId) ??
       availableTools.find((tool) => tool.tool === 'cap-space') ??
       availableTools.find((tool) => tool.tool === 'full-mle') ??
       availableTools.find((tool) => tool.tool === 'taxpayer-mle') ??
@@ -384,9 +354,7 @@
         : fa.negotiation?.minutes !== undefined
           ? String(fa.negotiation.minutes)
           : '';
-    sntSalaryM = displayMillionsInputOf(fa.expectedSalaryDollars, scenarioId, {
-      minimumM: 0.5,
-    });
+    sntSalaryM = displayMillionsInputOf(fa.expectedSalaryDollars, scenarioId, { minimumM: 0.5 });
     sntYears = String(Math.min(4, fa.age >= 32 ? 2 : 3));
     sntOutPlayerIds = [];
     sntOutAssetIds = [];
@@ -413,17 +381,13 @@
       firstYearSalaryDollars: simDollars,
       years,
       option,
-      ...(Number.isFinite(raiseRaw) && bidRaisePct !== ''
-        ? { raisePercent: Math.max(0, Math.min(8, raiseRaw)) }
-        : {}),
+      ...(Number.isFinite(raiseRaw) && bidRaisePct !== '' ? { raisePercent: Math.max(0, Math.min(8, raiseRaw)) } : {}),
       ...(bidNoTrade ? { noTradeClause: true } : {}),
       ...(promiseRole === 'none'
         ? {}
         : {
             role: promiseRole,
-            ...(Number.isFinite(minutesRaw) && promiseMinutes !== ''
-              ? { minutes: Math.max(0, Math.min(48, Math.round(minutesRaw))) }
-              : {}),
+            ...(Number.isFinite(minutesRaw) && promiseMinutes !== '' ? { minutes: Math.max(0, Math.min(48, Math.round(minutesRaw))) } : {}),
           }),
     };
   }
@@ -456,11 +420,7 @@
       return;
     }
     const ok = await controller.dispatch(
-      {
-        type: 'submit-hot-seat-free-agent-bid',
-        playerId: activeFa.playerId,
-        ...input,
-      },
+      { type: 'submit-hot-seat-free-agent-bid', playerId: activeFa.playerId, ...input },
       { busyLabel: `Submitting offer to ${activeFa.displayName}…` },
     );
     if (ok) offerPreview = null;
@@ -478,12 +438,7 @@
   async function sendExtension(playerId: PlayerId, simDollars: number | null, years: number) {
     if (simDollars === null || !Number.isInteger(years) || years < 1 || years > 5) return;
     await controller.dispatch(
-      {
-        type: 'offer-hot-seat-extension',
-        playerId,
-        salaryDollars: simDollars,
-        yearsRemaining: years,
-      },
+      { type: 'offer-hot-seat-extension', playerId, salaryDollars: simDollars, yearsRemaining: years },
       { busyLabel: 'Offering early extension…' },
     );
   }
@@ -501,10 +456,7 @@
     return 'negative';
   }
 
-  const sectionOptions: readonly {
-    readonly value: UniverseFrontOfficeSection;
-    readonly label: string;
-  }[] = [
+  const sectionOptions: readonly { readonly value: UniverseFrontOfficeSection; readonly label: string }[] = [
     { value: 'trade', label: 'Trade' },
     { value: 'transition', label: 'Season Transition' },
     { value: 'assets', label: 'Cap & Assets' },
@@ -530,12 +482,7 @@
       {:else if section === 'transition'}
         <div class="grid min-w-0 gap-4">
           <Panel as="section" padding="roomy" class="hs-glass hs-glass-rim grid gap-3">
-            <SectionHeading
-              level={2}
-              size="lg"
-              eyebrow="Season transition"
-              title={phaseLabel(run.phase)}
-            >
+            <SectionHeading level={2} size="lg" eyebrow="Season transition" title={phaseLabel(run.phase)}>
               <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
                 {#if run.phase === 'lottery-and-draft'}
                   Reveal the lottery, work out prospects, and draft the next piece of your roster.
@@ -550,36 +497,24 @@
                     Lock this season into the archive and roll the calendar into the next year.
                   {/if}
                 {:else}
-                  The postseason, lottery, draft, free agency, and progression run through here once
-                  the regular season ends.
+                  The postseason, lottery, draft, free agency, and progression run through here once the regular season ends.
                 {/if}
               </p>
               {#snippet actions()}
                 <div class="hidden min-w-0 shrink-0 md:block">
-                  <StepIndicator
-                    steps={transitionSteps}
-                    variant="chips"
-                    ariaLabel="Season transition steps"
-                  />
+                  <StepIndicator steps={transitionSteps} variant="chips" ariaLabel="Season transition steps" />
                 </div>
               {/snippet}
             </SectionHeading>
             <div class="min-w-0 md:hidden">
-              <StepIndicator
-                steps={transitionSteps}
-                variant="chips"
-                ariaLabel="Season transition steps"
-              />
+              <StepIndicator steps={transitionSteps} variant="chips" ariaLabel="Season transition steps" />
             </div>
           </Panel>
 
           {#if run.phase === 'lottery-and-draft'}
             <FranchiseUniverseDraftRoom {run} />
           {:else if run.phase === 'options-extensions-fa'}
-            <section
-              class="hs-offseason-desk grid min-w-0 gap-4"
-              aria-label="Options, extensions and free agency"
-            >
+            <section class="hs-offseason-desk grid min-w-0 gap-4" aria-label="Options, extensions and free agency">
               <SectionHeading
                 level={2}
                 size="lg"
@@ -594,8 +529,7 @@
               >
                 {#if staffDuties.length > 0}
                   <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
-                    Staff handles {staffDuties.join(' · ')}. Auto-advance pauses for manual
-                    decisions.
+                    Staff handles {staffDuties.join(' · ')}. Auto-advance pauses for manual decisions.
                   </p>
                 {/if}
                 {#snippet actions()}
@@ -616,10 +550,7 @@
                         title="Hand the rest of the offseason to staff"
                         disabled={controller.busy}
                         onclick={() =>
-                          void controller.dispatch(
-                            { type: 'advance-hot-seat-offseason' },
-                            { busyLabel: 'Auto-completing offseason…' },
-                          )}
+                          void controller.dispatch({ type: 'advance-hot-seat-offseason' }, { busyLabel: 'Auto-completing offseason…' })}
                       >
                         Auto-complete
                       </Button>
@@ -634,29 +565,18 @@
                 <Alert tone="danger" title="Offseason desk failed to load">
                   {offseasonError}
                   {#snippet actions()}
-                    <Button
-                      size="sm"
-                      tone="secondary"
-                      onclick={() => void controller.ensureOffseasonBoard(true)}
-                    >
-                      Retry
-                    </Button>
+                    <Button size="sm" tone="secondary" onclick={() => void controller.ensureOffseasonBoard(true)}>Retry</Button>
                   {/snippet}
                 </Alert>
               {:else if offseason === null}
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <p class="m-0 text-sm text-[var(--hs-muted)]">
-                    Open the offseason desk to decide team options, pitch early extensions, and bid
-                    in free agency waves.
+                    Open the offseason desk to decide team options, pitch early extensions, and bid in free agency waves.
                   </p>
                   <Button
                     tone="primary"
                     disabled={controller.busy}
-                    onclick={() =>
-                      void controller.dispatch(
-                        { type: 'start-hot-seat-offseason' },
-                        { busyLabel: 'Opening offseason desk…' },
-                      )}
+                    onclick={() => void controller.dispatch({ type: 'start-hot-seat-offseason' }, { busyLabel: 'Opening offseason desk…' })}
                   >
                     Start offseason <ArrowRight size={15} aria-hidden="true" />
                   </Button>
@@ -664,11 +584,7 @@
               {:else}
                 <div class="hs-offseason-summary grid min-w-0 gap-3">
                   <StatGrid columns={2} mobile={2} gap="sm">
-                    <StatTile
-                      label="Payroll"
-                      value={formatMoneyForScenario(offseason.capSheet.payrollDollars, scenarioId)}
-                      size="roomy"
-                    />
+                    <StatTile label="Payroll" value={formatMoneyForScenario(offseason.capSheet.payrollDollars, scenarioId)} size="roomy" />
                     <StatTile
                       label="Cap space"
                       value={formatMoneyForScenario(offseason.capSheet.capSpaceDollars, scenarioId)}
@@ -712,51 +628,31 @@
                           </Badge>
                         </div>
                         {#if visibleOptions.length === 0}
-                          <p class="m-0 text-sm text-[var(--hs-muted)]">
-                            All team options resolved.
-                          </p>
+                          <p class="m-0 text-sm text-[var(--hs-muted)]">All team options resolved.</p>
                         {:else}
                           <CardGrid columns={2} mobile={1} gap="md" class="hs-oc-grid">
                             {#each visibleOptions as entry (entry.opt.playerId)}
                               {@const opt = entry.opt}
                               {@const exercise = entry.exercise}
-                              <Card
-                                as="article"
-                                padding="none"
-                                class="hs-oc-card"
-                                data-decided={exercise !== null ? 'true' : undefined}
-                              >
+                              <Card as="article" padding="none" class="hs-oc-card" data-decided={exercise !== null ? 'true' : undefined}>
                                 <div class="hs-oc-top">
-                                  <span
-                                    class="hs-oc-kicker font-mono hs-type-micro font-extrabold uppercase"
-                                  >
+                                  <span class="hs-oc-kicker font-mono hs-type-micro font-extrabold uppercase">
                                     {optionTypeLabel(opt.optionType)}
                                   </span>
-                                  <span
-                                    class="hs-oc-amount font-display font-extrabold tabular-nums"
-                                  >
+                                  <span class="hs-oc-amount font-display font-extrabold tabular-nums">
                                     {formatMoneyForScenario(opt.salaryDollars, scenarioId)}
                                   </span>
                                 </div>
                                 <div class="hs-oc-body">
                                   <span class="hs-oc-portrait" aria-hidden="true">
-                                    <PlayerPortrait
-                                      playerId={opt.playerId}
-                                      displayName={opt.displayName}
-                                      variant="cutout"
-                                      frame="card"
-                                    />
+                                    <PlayerPortrait playerId={opt.playerId} displayName={opt.displayName} variant="cutout" frame="card" />
                                   </span>
                                   <span class="hs-oc-id">
                                     <strong>{opt.displayName}</strong>
-                                    <span
-                                      class="hs-oc-meta m-0 hs-type-label font-bold uppercase truncate"
-                                    >
+                                    <span class="hs-oc-meta m-0 hs-type-label font-bold uppercase truncate">
                                       {formatMoneyForScenario(opt.salaryDollars, scenarioId)} team option
                                     </span>
-                                    <span class="hs-oc-sub text-[var(--hs-muted)] hs-type-ui"
-                                      >{opt.recommendation}</span
-                                    >
+                                    <span class="hs-oc-sub text-[var(--hs-muted)] hs-type-ui">{opt.recommendation}</span>
                                   </span>
                                 </div>
                                 {#snippet footer()}
@@ -811,35 +707,21 @@
                           </Badge>
                         </div>
                         {#if offseason.extensionCandidates.length === 0}
-                          <p class="m-0 text-sm text-[var(--hs-muted)]">
-                            No eligible extensions right now.
-                          </p>
+                          <p class="m-0 text-sm text-[var(--hs-muted)]">No eligible extensions right now.</p>
                         {:else}
                           <CardGrid columns={2} mobile={1} gap="md" class="hs-oc-grid">
                             {#each offseason.extensionCandidates as cand (cand.playerId)}
-                              {@const salary = extSalaryOf(
-                                cand.playerId,
-                                cand.expectedSalaryDollars,
-                              )}
+                              {@const salary = extSalaryOf(cand.playerId, cand.expectedSalaryDollars)}
                               {@const offer = salaryFromMillions(salary, scenarioId)}
-                              {@const years = Number(
-                                extYearsOf(cand.playerId, cand.offeredYearsRemaining),
-                              )}
-                              {@const validYears =
-                                Number.isInteger(years) && years >= 1 && years <= 5}
+                              {@const years = Number(extYearsOf(cand.playerId, cand.offeredYearsRemaining))}
+                              {@const validYears = Number.isInteger(years) && years >= 1 && years <= 5}
 
                               <Card as="article" padding="none" class="hs-oc-card">
                                 <div class="hs-oc-top">
-                                  <span
-                                    class="hs-oc-kicker font-mono hs-type-micro font-extrabold uppercase"
-                                    >Early extension</span
-                                  >
+                                  <span class="hs-oc-kicker font-mono hs-type-micro font-extrabold uppercase">Early extension</span>
                                   <span class="hs-oc-top-right">
                                     <Badge tone={patienceBandTone(cand.band)}>
-                                      <span
-                                        class="hs-mood-dot mr-1"
-                                        style:background={moodDotColor(cand.patience)}
-                                        aria-hidden="true"
+                                      <span class="hs-mood-dot mr-1" style:background={moodDotColor(cand.patience)} aria-hidden="true"
                                       ></span>
                                       {patienceBandLabel(cand.band)} · {cand.patience}
                                     </Badge>
@@ -848,28 +730,16 @@
                                 </div>
                                 <div class="hs-oc-body">
                                   <span class="hs-oc-portrait" aria-hidden="true">
-                                    <PlayerPortrait
-                                      playerId={cand.playerId}
-                                      displayName={cand.displayName}
-                                      variant="cutout"
-                                      frame="card"
-                                    />
+                                    <PlayerPortrait playerId={cand.playerId} displayName={cand.displayName} variant="cutout" frame="card" />
                                   </span>
                                   <span class="hs-oc-id">
                                     <strong>{cand.displayName}</strong>
-                                    <span
-                                      class="hs-oc-meta m-0 hs-type-label font-bold uppercase truncate"
-                                    >
-                                      Age {cand.age} · Ask {formatMoneyForScenario(
-                                        cand.expectedSalaryDollars,
-                                        scenarioId,
-                                      )} / {cand.offeredYearsRemaining}y
+                                    <span class="hs-oc-meta m-0 hs-type-label font-bold uppercase truncate">
+                                      Age {cand.age} · Ask {formatMoneyForScenario(cand.expectedSalaryDollars, scenarioId)} / {cand.offeredYearsRemaining}y
                                     </span>
                                     <span class="hs-oc-sub text-[var(--hs-muted)] hs-type-ui">
-                                      Earns {formatMoneyForScenario(
-                                        cand.salaryDollars,
-                                        scenarioId,
-                                      )}/yr · {cand.yearsRemaining} year{cand.yearsRemaining === 1
+                                      Earns {formatMoneyForScenario(cand.salaryDollars, scenarioId)}/yr · {cand.yearsRemaining} year{cand.yearsRemaining ===
+                                      1
                                         ? ''
                                         : 's'} left on his deal
                                     </span>
@@ -879,11 +749,7 @@
                                   <div class="hs-oc-foot">
                                     {#if cand.offered}
                                       <p class="hs-ext-result">
-                                        <strong
-                                          class={cand.accepted
-                                            ? 'text-[var(--hs-good)]'
-                                            : 'text-[var(--hs-bad)]'}
-                                        >
+                                        <strong class={cand.accepted ? 'text-[var(--hs-good)]' : 'text-[var(--hs-bad)]'}>
                                           {cand.accepted ? 'Accepted' : 'Declined'}:
                                         </strong>
                                         {cand.reason}
@@ -895,16 +761,11 @@
                                           type="number"
                                           step="0.1"
                                           min="0.1"
-                                          value={extSalaryOf(
-                                            cand.playerId,
-                                            cand.expectedSalaryDollars,
-                                          )}
+                                          value={extSalaryOf(cand.playerId, cand.expectedSalaryDollars)}
                                           oninput={(event) => {
                                             extSalaryDraft = {
                                               ...extSalaryDraft,
-                                              [cand.playerId]: (
-                                                event.currentTarget as HTMLInputElement
-                                              ).value,
+                                              [cand.playerId]: (event.currentTarget as HTMLInputElement).value,
                                             };
                                           }}
                                         />
@@ -913,16 +774,11 @@
                                           type="number"
                                           min="1"
                                           max="5"
-                                          value={extYearsOf(
-                                            cand.playerId,
-                                            cand.offeredYearsRemaining,
-                                          )}
+                                          value={extYearsOf(cand.playerId, cand.offeredYearsRemaining)}
                                           oninput={(event) => {
                                             extYearsDraft = {
                                               ...extYearsDraft,
-                                              [cand.playerId]: (
-                                                event.currentTarget as HTMLInputElement
-                                              ).value,
+                                              [cand.playerId]: (event.currentTarget as HTMLInputElement).value,
                                             };
                                           }}
                                         />
@@ -936,8 +792,7 @@
                                         tone="primary"
                                         class="hs-oc-offer-btn"
                                         disabled={controller.busy || offer === null || !validYears}
-                                        onclick={() =>
-                                          void sendExtension(cand.playerId, offer, years)}
+                                        onclick={() => void sendExtension(cand.playerId, offer, years)}
                                       >
                                         {#if offer !== null && validYears}Offer ${salary}M · {years}
                                           {years === 1 ? 'yr' : 'yrs'}{:else}Offer extension{/if}
@@ -954,10 +809,8 @@
                       <div class="hs-oc-progress">
                         {#if offseason.pendingOptions.length > 0}
                           <p class="m-0 text-sm text-[var(--hs-muted)]">
-                            Decide {offseason.pendingOptions.length} team option{offseason
-                              .pendingOptions.length === 1
-                              ? ''
-                              : 's'} to open free agency.
+                            Decide {offseason.pendingOptions.length} team option{offseason.pendingOptions.length === 1 ? '' : 's'} to open free
+                            agency.
                           </p>
                         {:else}
                           <span></span>
@@ -967,10 +820,7 @@
                           class="hs-oc-progress-btn"
                           disabled={controller.busy || offseason.pendingOptions.length > 0}
                           onclick={() =>
-                            void controller.dispatch(
-                              { type: 'advance-hot-seat-offseason-step' },
-                              { busyLabel: 'Opening Free Agency…' },
-                            )}
+                            void controller.dispatch({ type: 'advance-hot-seat-offseason-step' }, { busyLabel: 'Opening Free Agency…' })}
                         >
                           Open Free Agency <ArrowRight size={15} aria-hidden="true" />
                         </Button>
@@ -997,10 +847,7 @@
                               title={signing.reason}
                             >
                               <i aria-hidden="true"></i>
-                              {signing.displayName} → {ownerAbbrOf(
-                                signing.teamId,
-                                teamById.get(signing.teamId as FranchiseId),
-                              )}
+                              {signing.displayName} → {ownerAbbrOf(signing.teamId, teamById.get(signing.teamId as FranchiseId))}
                               {formatMoneyForScenario(signing.salaryDollars, scenarioId)}
                               {#if signing.kind === 'sign-and-trade'}
                                 · S&amp;T
@@ -1057,9 +904,7 @@
                           </Button>
                         </span>
                       </div>
-                      <div
-                        class="grid min-w-0 items-stretch gap-5 lg:grid-cols-[minmax(19rem,24rem)_minmax(0,1fr)]"
-                      >
+                      <div class="grid min-w-0 items-stretch gap-5 lg:grid-cols-[minmax(19rem,24rem)_minmax(0,1fr)]">
                         <div class="grid min-w-0 content-start gap-2.5">
                           <FilterBar
                             bind:search={faSearch}
@@ -1071,9 +916,7 @@
                             ]}
                             value={faWaveFilter}
                             onchange={(next) => (faWaveFilter = next)}
-                            countLabel={visibleFreeAgents.length
-                              ? String(visibleFreeAgents.length) + ' shown'
-                              : null}
+                            countLabel={visibleFreeAgents.length ? String(visibleFreeAgents.length) + ' shown' : null}
                           />
                           <div class="grid gap-2">
                             {#each visibleFreeAgents as fa (fa.playerId)}
@@ -1089,11 +932,7 @@
                                     class="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[#141922]"
                                     aria-hidden="true"
                                   >
-                                    <PlayerPortrait
-                                      playerId={fa.playerId}
-                                      displayName={fa.displayName}
-                                      variant="circle"
-                                    />
+                                    <PlayerPortrait playerId={fa.playerId} displayName={fa.displayName} variant="circle" />
                                   </span>
                                   <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
@@ -1143,11 +982,7 @@
                                     class="fa-portrait-ring h-16 w-16 shrink-0 overflow-hidden rounded-full bg-[#141922]"
                                     aria-hidden="true"
                                   >
-                                    <PlayerPortrait
-                                      playerId={activeFa.playerId}
-                                      displayName={activeFa.displayName}
-                                      variant="circle"
-                                    />
+                                    <PlayerPortrait playerId={activeFa.playerId} displayName={activeFa.displayName} variant="circle" />
                                   </span>
                                   <div class="min-w-0 flex-1">
                                     <SectionHeading
@@ -1156,23 +991,12 @@
                                       eyebrow={`${waveLabel(activeFa.wave)} · ${motivationLabel(activeFa.motivation)}${activeFa.negotiation !== null && activeFa.negotiation !== undefined ? ` · ${negotiationStatusLabel(activeFa.negotiation.status)}` : ''}`}
                                       title={activeFa.displayName}
                                     />
-                                    <p
-                                      class="hs-mono-num m-0 mt-1.5 text-base text-[var(--hs-muted)]"
-                                    >
-                                      Age {activeFa.age} · Ask {formatMoneyForScenario(
-                                        activeFa.expectedSalaryDollars,
-                                        scenarioId,
-                                      )}
+                                    <p class="hs-mono-num m-0 mt-1.5 text-base text-[var(--hs-muted)]">
+                                      Age {activeFa.age} · Ask {formatMoneyForScenario(activeFa.expectedSalaryDollars, scenarioId)}
                                     </p>
-                                    <p
-                                      class="m-0 mt-2 flex flex-wrap items-center gap-1.5 text-base"
-                                    >
+                                    <p class="m-0 mt-2 flex flex-wrap items-center gap-1.5 text-base">
                                       {#if incumbentTeam !== null}
-                                        <TeamLogo
-                                          team={teamIdentityOf(incumbentTeam)}
-                                          seasonKey={run.seasonKey}
-                                          size="sm"
-                                        />
+                                        <TeamLogo team={teamIdentityOf(incumbentTeam)} seasonKey={run.seasonKey} size="sm" />
                                       {/if}
                                       <span class="font-semibold">
                                         {activeFa.incumbentTeamName}
@@ -1191,39 +1015,26 @@
                                 </div>
 
                                 {#if !waveOpen}
-                                  <p
-                                    id="fa-wave-reason"
-                                    role="status"
-                                    class="m-0 font-semibold text-[var(--hs-gold-bright)]"
-                                  >
-                                    Meetings and bids are available during {waveLabel(
-                                      activeFa.wave,
-                                    )}. The current market is {waveLabel(offseason.currentWave)}.
+                                  <p id="fa-wave-reason" role="status" class="m-0 font-semibold text-[var(--hs-gold-bright)]">
+                                    Meetings and bids are available during {waveLabel(activeFa.wave)}. The current market is {waveLabel(
+                                      offseason.currentWave,
+                                    )}.
                                   </p>
                                 {/if}
                                 <div class="fa-dossier-cols">
                                   {#if activeFa.pitch !== undefined}
-                                    <section
-                                      class="fa-pitch grid gap-2"
-                                      aria-label="Agent meeting pitch"
-                                    >
-                                      <div
-                                        class="flex flex-wrap items-center justify-between gap-2"
-                                      >
+                                    <section class="fa-pitch grid gap-2" aria-label="Agent meeting pitch">
+                                      <div class="flex flex-wrap items-center justify-between gap-2">
                                         <p class="ui-label">Agent meeting · your pitch</p>
                                         <Button
                                           tone="secondary"
                                           class="fa-meet-btn"
                                           disabled={controller.busy || !waveOpen}
-                                          aria-describedby={!waveOpen
-                                            ? 'fa-wave-reason'
-                                            : undefined}
+                                          aria-describedby={!waveOpen ? 'fa-wave-reason' : undefined}
                                           onclick={() => void meetAgent()}
                                         >
                                           <Handshake size={15} aria-hidden="true" />
-                                          Meet agent{activeFa.negotiation
-                                            ? ` (${activeFa.negotiation.meetings})`
-                                            : ''}
+                                          Meet agent{activeFa.negotiation ? ` (${activeFa.negotiation.meetings})` : ''}
                                         </Button>
                                       </div>
                                       <p class="m-0 text-base font-bold text-[var(--hs-rim-text)]">
@@ -1237,10 +1048,7 @@
                                       <div class="fa-pitch-rows grid gap-2.5">
                                         {#each PITCH_DIMENSIONS as dim (dim.key)}
                                           <div class="fa-pitch-row">
-                                            <span
-                                              class="hs-type-body font-bold text-[var(--hs-muted)]"
-                                              >{dim.label}</span
-                                            >
+                                            <span class="hs-type-body font-bold text-[var(--hs-muted)]">{dim.label}</span>
                                             <Meter
                                               value={activeFa.pitch[dim.key]}
                                               min={0}
@@ -1268,8 +1076,7 @@
                                         label="Cap tool"
                                         value={bidTool}
                                         onchange={(event) => {
-                                          bidTool = (event.currentTarget as HTMLSelectElement)
-                                            .value as OffseasonContractType;
+                                          bidTool = (event.currentTarget as HTMLSelectElement).value as OffseasonContractType;
                                           offerPreview = null;
                                         }}
                                       >
@@ -1332,8 +1139,8 @@
                                           label="Role promise"
                                           value={promiseRole}
                                           onchange={(event) => {
-                                            promiseRole = (event.currentTarget as HTMLSelectElement)
-                                              .value as 'none' | UniverseRoleExpectation;
+                                            promiseRole = (event.currentTarget as HTMLSelectElement).value as
+                                              'none' | UniverseRoleExpectation;
                                             offerPreview = null;
                                           }}
                                         >
@@ -1354,25 +1161,16 @@
                                         />
                                       </div>
                                       <p class="m-0 text-xs text-[var(--hs-muted)]">
-                                        A promise made with a winning bid is kept on file and judged
-                                        against real minutes all season.
+                                        A promise made with a winning bid is kept on file and judged against real minutes all season.
                                       </p>
                                     </section>
 
                                     {#if activeFa.negotiation?.counterAsk !== undefined}
-                                      <section
-                                        class="fa-counter grid gap-2 text-sm"
-                                        aria-label="Camp counter offer"
-                                      >
-                                        <div
-                                          class="flex flex-wrap items-center justify-between gap-2"
-                                        >
+                                      <section class="fa-counter grid gap-2 text-sm" aria-label="Camp counter offer">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
                                           <strong class="uppercase">Camp counter</strong>
                                           <Badge tone="accent">
-                                            {formatMoneyForScenario(
-                                              activeFa.negotiation.counterAsk.salaryDollars,
-                                              scenarioId,
-                                            )}
+                                            {formatMoneyForScenario(activeFa.negotiation.counterAsk.salaryDollars, scenarioId)}
                                             /yr · {activeFa.negotiation.counterAsk.years}yr
                                           </Badge>
                                         </div>
@@ -1381,9 +1179,7 @@
                                             ? 'Fully guaranteed'
                                             : `${activeFa.negotiation.counterAsk.option} option`}
                                           {#if activeFa.negotiation.counterAsk.role}
-                                            · {roleExpectationLabel(
-                                              activeFa.negotiation.counterAsk.role,
-                                            )}
+                                            · {roleExpectationLabel(activeFa.negotiation.counterAsk.role)}
                                           {/if}
                                           {#if activeFa.negotiation.counterAsk.minutes !== undefined}
                                             · {activeFa.negotiation.counterAsk.minutes} min
@@ -1394,10 +1190,7 @@
                                         </p>
                                         <div>
                                           <Button tone="secondary" onclick={applyCounter}>
-                                            Match counter <ArrowRight
-                                              size={15}
-                                              aria-hidden="true"
-                                            />
+                                            Match counter <ArrowRight size={15} aria-hidden="true" />
                                           </Button>
                                         </div>
                                       </section>
@@ -1406,16 +1199,13 @@
                                     {#if activeFa.restricted && activeFa.incumbentTeamId !== run.userTeamId}
                                       <p class="fa-rfa-note m-0 text-base">
                                         <strong>Restricted offer sheet.</strong>
-                                        {activeFa.incumbentTeamName} can match before this wave closes;
-                                        a poison-pill sheet above their limit walks free.
+                                        {activeFa.incumbentTeamName} can match before this wave closes; a poison-pill sheet above their limit
+                                        walks free.
                                       </p>
                                     {/if}
 
                                     {#if previewError !== null}
-                                      <p
-                                        role="alert"
-                                        class="hs-enter-fast m-0 text-sm font-semibold text-[var(--hs-bad)]"
-                                      >
+                                      <p role="alert" class="hs-enter-fast m-0 text-sm font-semibold text-[var(--hs-bad)]">
                                         {previewError}
                                       </p>
                                     {/if}
@@ -1426,11 +1216,7 @@
                                           <strong class="uppercase">
                                             Interest: {offerPreview.interest.interestLabel}
                                           </strong>
-                                          <Badge
-                                            tone={offerPreview.interest.legal
-                                              ? 'positive'
-                                              : 'negative'}
-                                          >
+                                          <Badge tone={offerPreview.interest.legal ? 'positive' : 'negative'}>
                                             {offerPreview.interest.legal ? 'Legal' : 'Illegal'}
                                           </Badge>
                                         </div>
@@ -1446,9 +1232,7 @@
                                           {offerPreview.interest.summary}
                                         </p>
                                         {#if offerPreview.interest.rivalTeamName}
-                                          <p
-                                            class="m-0 font-mono hs-type-label text-[var(--hs-muted)]"
-                                          >
+                                          <p class="m-0 font-mono hs-type-label text-[var(--hs-muted)]">
                                             Top rival: {offerPreview.interest.rivalTeamName}
                                           </p>
                                         {/if}
@@ -1488,10 +1272,7 @@
                                           disabled={controller.busy}
                                           onclick={() =>
                                             void controller.dispatch(
-                                              {
-                                                type: 'withdraw-hot-seat-free-agent-bid',
-                                                playerId: activeFa.playerId,
-                                              },
+                                              { type: 'withdraw-hot-seat-free-agent-bid', playerId: activeFa.playerId },
                                               { busyLabel: 'Withdrawing bid…' },
                                             )}
                                         >
@@ -1508,13 +1289,9 @@
                                         <div class="grid gap-2 pt-2">
                                           <p class="m-0 text-xs text-[var(--hs-muted)]">
                                             {activeFa.incumbentTeamName} signs {activeFa.displayName}
-                                            first ({activeFa.birdRights
-                                              ? 'Bird rights'
-                                              : 'cap space if they are under the cap'}), fully
-                                            guaranteed for 1-4 years, then trades him to you. You
-                                            are hard-capped at the first apron, the package must
-                                            clear league trade review, and the player must want the
-                                            move.
+                                            first ({activeFa.birdRights ? 'Bird rights' : 'cap space if they are under the cap'}), fully
+                                            guaranteed for 1-4 years, then trades him to you. You are hard-capped at the first apron, the
+                                            package must clear league trade review, and the player must want the move.
                                           </p>
                                           <div class="grid grid-cols-2 gap-2.5">
                                             <TextField
@@ -1539,9 +1316,7 @@
                                               <label class="fa-snt-row">
                                                 <input
                                                   type="checkbox"
-                                                  checked={sntOutPlayerIds.includes(
-                                                    player.playerId,
-                                                  )}
+                                                  checked={sntOutPlayerIds.includes(player.playerId)}
                                                   onchange={() => toggleSntPlayer(player.playerId)}
                                                 />
                                                 <span class="min-w-0 flex-1 truncate">
@@ -1573,32 +1348,21 @@
                                               </label>
                                             {/each}
                                           </div>
-                                          <p
-                                            class="hs-mono-num m-0 hs-type-label text-[var(--hs-muted)]"
-                                          >
-                                            Sending {formatMoneyForScenario(
-                                              sntOutgoingSalarySim,
-                                              scenarioId,
-                                            )} · your payroll after: {formatMoneyForScenario(
+                                          <p class="hs-mono-num m-0 hs-type-label text-[var(--hs-muted)]">
+                                            Sending {formatMoneyForScenario(sntOutgoingSalarySim, scenarioId)} · your payroll after: {formatMoneyForScenario(
                                               sntProjectedPayrollSim(),
                                               scenarioId,
                                             )}
-                                            (1st apron line {moneyOf(
-                                              capPresentation.lines.firstApronDollars,
-                                            )} · hard cap)
+                                            (1st apron line {moneyOf(capPresentation.lines.firstApronDollars)} · hard cap)
                                           </p>
                                           <div>
                                             {#if sntOutPlayerIds.length === 0 && sntOutAssetIds.length === 0}
-                                              <p class="hs-type-ui">
-                                                Choose a player or pick to send in return.
-                                              </p>
+                                              <p class="hs-type-ui">Choose a player or pick to send in return.</p>
                                             {/if}
                                             <Button
                                               tone="primary"
                                               class="fa-snt-submit"
-                                              disabled={controller.busy ||
-                                                (sntOutPlayerIds.length === 0 &&
-                                                  sntOutAssetIds.length === 0)}
+                                              disabled={controller.busy || (sntOutPlayerIds.length === 0 && sntOutAssetIds.length === 0)}
                                               onclick={() => void submitSignAndTrade()}
                                             >
                                               Propose sign-and-trade
@@ -1616,19 +1380,13 @@
                                       <div>
                                         <dt>Payroll</dt>
                                         <dd>
-                                          {formatMoneyForScenario(
-                                            offseason.capSheet.payrollDollars,
-                                            scenarioId,
-                                          )}
+                                          {formatMoneyForScenario(offseason.capSheet.payrollDollars, scenarioId)}
                                         </dd>
                                       </div>
                                       <div>
                                         <dt>Cap space</dt>
                                         <dd>
-                                          {formatMoneyForScenario(
-                                            offseason.capSheet.capSpaceDollars,
-                                            scenarioId,
-                                          )}
+                                          {formatMoneyForScenario(offseason.capSheet.capSpaceDollars, scenarioId)}
                                         </dd>
                                       </div>
                                       <div>
@@ -1638,12 +1396,7 @@
                                       <div>
                                         <dt>{contractTypeLabel(bidTool)} max</dt>
                                         <dd>
-                                          {selectedTool !== null
-                                            ? formatMoneyForScenario(
-                                                selectedTool.maxSalaryDollars,
-                                                scenarioId,
-                                              )
-                                            : '—'}
+                                          {selectedTool !== null ? formatMoneyForScenario(selectedTool.maxSalaryDollars, scenarioId) : '—'}
                                         </dd>
                                       </div>
                                       <div>
@@ -1673,9 +1426,7 @@
                             {:else if faSearch.trim() || faWaveFilter === 'current'}
                               <EmptyState
                                 surface="none"
-                                title={faSearch.trim()
-                                  ? 'No matching free agents'
-                                  : 'No unsigned players in this wave'}
+                                title={faSearch.trim() ? 'No matching free agents' : 'No unsigned players in this wave'}
                                 retryLabel="Show all free agents"
                                 retry={() => {
                                   faSearch = '';
@@ -1684,19 +1435,14 @@
                                 }}
                               />
                             {:else}
-                              <EmptyState
-                                surface="none"
-                                title="All players signed"
-                                message="Resolve the remaining waves to continue."
-                              />
+                              <EmptyState surface="none" title="All players signed" message="Resolve the remaining waves to continue." />
                             {/if}
                           {/if}
                         </aside>
                       </div>
                     {:else}
                       <p class="m-0 text-sm text-[var(--hs-muted)]">
-                        Free agency complete. Advance to Progression to process growth and
-                        retirements.
+                        Free agency complete. Advance to Progression to process growth and retirements.
                       </p>
                     {/if}
                   </div>
@@ -1705,22 +1451,13 @@
             </section>
           {:else if run.phase === 'progression-and-retirements'}
             <Card as="section" padding="none" class="hs-oc-card hs-phase-bar">
-              <SectionHeading
-                level={2}
-                size="lg"
-                eyebrow="League progression"
-                title="Run progression"
-              />
+              <SectionHeading level={2} size="lg" eyebrow="League progression" title="Run progression" />
               <Button
                 tone="primary"
                 class="hs-phase-cta"
                 disabled={controller.busy}
                 loading={controller.busy}
-                onclick={() =>
-                  void controller.dispatch(
-                    { type: 'advance-hot-seat-progression' },
-                    { busyLabel: 'Running progression…' },
-                  )}
+                onclick={() => void controller.dispatch({ type: 'advance-hot-seat-progression' }, { busyLabel: 'Running progression…' })}
               >
                 <TrendingUp size={17} aria-hidden="true" /> Run progression
                 <ArrowRight size={16} aria-hidden="true" />
@@ -1729,24 +1466,13 @@
             <FranchiseUniverseProgressionPanel {run} />
           {:else if run.phase === 'next-season-setup'}
             <Card as="section" padding="none" class="hs-oc-card hs-phase-bar">
-              <SectionHeading
-                level={2}
-                size="lg"
-                eyebrow="Roll the calendar"
-                title="Start next season"
-              />
+              <SectionHeading level={2} size="lg" eyebrow="Roll the calendar" title="Start next season" />
               <Button
                 tone="primary"
                 class="hs-phase-cta"
                 disabled={controller.busy}
                 loading={controller.busy}
-                onclick={() =>
-                  void controller.dispatch(
-                    { type: 'advance-hot-seat-next-season' },
-                    {
-                      busyLabel: 'Rolling to next season…',
-                    },
-                  )}
+                onclick={() => void controller.dispatch({ type: 'advance-hot-seat-next-season' }, { busyLabel: 'Rolling to next season…' })}
               >
                 <CalendarDays size={16} aria-hidden="true" />
                 Start next season
@@ -1756,15 +1482,10 @@
             <FranchiseUniverseProgressionPanel {run} />
           {:else}
             <Panel as="section" padding="roomy" class="hs-glass grid gap-3">
-              <SectionHeading
-                level={2}
-                size="md"
-                eyebrow="Postseason runway"
-                title="Season transition opens after the regular season"
-              >
+              <SectionHeading level={2} size="md" eyebrow="Postseason runway" title="Season transition opens after the regular season">
                 <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
-                  Finish the {phaseLabel(run.phase).toLowerCase()} and the lottery, draft, free agency,
-                  and progression steps run through this workspace.
+                  Finish the {phaseLabel(run.phase).toLowerCase()} and the lottery, draft, free agency, and progression steps run through this
+                  workspace.
                 </p>
               </SectionHeading>
               <ol class="grid list-none gap-0 p-0 sm:grid-cols-2">
@@ -1974,9 +1695,7 @@
   :global(.hs-oc-card .ui-input-wrap) {
     border-color: var(--hs-line-strong);
     border-radius: 0.45rem;
-    background:
-      linear-gradient(180deg, rgb(243 241 235 / 0.05), rgb(243 241 235 / 0.01)),
-      rgb(10 13 19 / 0.85);
+    background: linear-gradient(180deg, rgb(243 241 235 / 0.05), rgb(243 241 235 / 0.01)), rgb(10 13 19 / 0.85);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.07),
       inset 0 -1px 0 rgb(0 0 0 / 0.35),
@@ -2206,11 +1925,7 @@
     --ui-card-line: var(--hs-line);
     --ui-card-radius: 0.56rem;
     --ui-card-bg:
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
-        transparent 64%
-      ),
+      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
     --ui-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 18px 38px -30px rgb(0 0 0 / 0.94);
     /* The dossier renders as a Panel on the same surface tokens. */
@@ -2274,13 +1989,7 @@
     overflow: hidden;
     border: 1px solid var(--hs-line-soft);
     border-radius: 0.34rem;
-    background:
-      radial-gradient(
-        84% 74% at 50% 100%,
-        color-mix(in oklab, var(--hs-rim) 30%, #131923) 0%,
-        transparent 78%
-      ),
-      #0c1017;
+    background: radial-gradient(84% 74% at 50% 100%, color-mix(in oklab, var(--hs-rim) 30%, #131923) 0%, transparent 78%), #0c1017;
   }
   .hs-oc-portrait :global(.hs-portrait) {
     width: 100%;

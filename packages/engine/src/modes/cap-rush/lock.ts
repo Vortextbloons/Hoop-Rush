@@ -1,5 +1,29 @@
-import type { CapRushDraftPick, CapRushFranchiseAssignment, CapRushHighestPaidTarget, CapRushLeagueScheduleEntry, CapRushLockedInputs, CapRushLockedPick, CapRushPlayoffPerformance, CapRushScheduleEntry, CapRushSpinReceipt, CapRushVariant, CapRushVersionSet, EraSimulationProfile, HavocTeamInput, OpponentBracket, PlayoffPerformance, Seed, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_SCHEMA_VERSION, POSITIONS, capRushLockedInputsSchema, havocInstanceIdSchema, havocInstanceSeed } from '@hoop-rush/data-contracts';
+import type {
+  CapRushDraftPick,
+  CapRushFranchiseAssignment,
+  CapRushHighestPaidTarget,
+  CapRushLeagueScheduleEntry,
+  CapRushLockedInputs,
+  CapRushLockedPick,
+  CapRushPlayoffPerformance,
+  CapRushScheduleEntry,
+  CapRushSpinReceipt,
+  CapRushVariant,
+  CapRushVersionSet,
+  EraSimulationProfile,
+  HavocTeamInput,
+  OpponentBracket,
+  PlayoffPerformance,
+  Seed,
+  SeasonDraftCatalog,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_SCHEMA_VERSION,
+  POSITIONS,
+  capRushLockedInputsSchema,
+  havocInstanceIdSchema,
+  havocInstanceSeed,
+} from '@hoop-rush/data-contracts';
 import { buildHavocSchedule } from '../havoc/opponents.ts';
 import { capRushPayrollStatus } from './salary.ts';
 import { capRushUserScheduleOf, capRushValidateLeagueField } from './league-schedule.ts';
@@ -36,18 +60,11 @@ export function capRushPayrollDollarsOf(picks: readonly CapRushDraftPick[]): num
   return picks.reduce((total, pick) => total + pick.card.salaryDollars, 0);
 }
 
-export function capRushInstanceIdOf(
-  runSeed: Seed,
-  purpose: string,
-  ...keys: readonly (string | number)[]
-): string {
+export function capRushInstanceIdOf(runSeed: Seed, purpose: string, ...keys: readonly (string | number)[]): string {
   return havocInstanceIdSchema.parse(`hvi-${havocInstanceSeed(runSeed, purpose, ...keys)}`);
 }
 
-export function capRushHighestPaidOf(
-  picks: readonly CapRushDraftPick[],
-  runSeed: Seed,
-): CapRushHighestPaidTarget {
+export function capRushHighestPaidOf(picks: readonly CapRushDraftPick[], runSeed: Seed): CapRushHighestPaidTarget {
   const ordered = [...picks].sort((left, right) => {
     if (left.card.salaryDollars !== right.card.salaryDollars) {
       return right.card.salaryDollars - left.card.salaryDollars;
@@ -76,9 +93,7 @@ export function buildCapRushHumanTeam(input: {
   readonly displayName?: string | undefined;
 }): HavocTeamInput {
   if (input.picks.length !== POSITIONS.length) {
-    throw new Error(
-      `cap rush human team requires five locked picks (got ${String(input.picks.length)})`,
-    );
+    throw new Error(`cap rush human team requires five locked picks (got ${String(input.picks.length)})`);
   }
   const receipts = [input.spin, ...(input.additionalSpins ?? [])];
   return capRushTeamInput({
@@ -91,12 +106,9 @@ export function buildCapRushHumanTeam(input: {
       const receipt = receipts.find((spin) => spin?.target.cardId === pick.card.cardId);
       return receipt ? [receipt.entry, ...(receipt.additionalEntries ?? [])] : [];
     },
-    starterInstanceIdOf: (pick) =>
-      capRushInstanceIdOf(input.runSeed, 'human-starter', pick.pickOrdinal),
-    replacementInstanceIdOf: (pick) =>
-      capRushInstanceIdOf(input.runSeed, 'human-replacement', pick.pickOrdinal),
-    missingStarterError: (ordinal) =>
-      new Error(`cap rush human team is missing starter ${String(ordinal)}`),
+    starterInstanceIdOf: (pick) => capRushInstanceIdOf(input.runSeed, 'human-starter', pick.pickOrdinal),
+    replacementInstanceIdOf: (pick) => capRushInstanceIdOf(input.runSeed, 'human-replacement', pick.pickOrdinal),
+    missingStarterError: (ordinal) => new Error(`cap rush human team is missing starter ${String(ordinal)}`),
   });
 }
 
@@ -105,19 +117,12 @@ function buildOpponentSides(input: {
   readonly bracket: OpponentBracket;
   readonly profile: EraSimulationProfile;
   readonly excludeTeamId?: string | undefined;
-}): {
-  readonly opponentId: string;
-  readonly team: HavocTeamInput;
-}[] {
+}): { readonly opponentId: string; readonly team: HavocTeamInput }[] {
   return input.bracket.opponents
     .filter((opponent) => opponent.teamId !== input.excludeTeamId)
     .map((opponent) => ({
       opponentId: opponent.teamId,
-      team: capRushOpponentTeamOf({
-        runSeed: input.runSeed,
-        opponent,
-        profile: input.profile,
-      }),
+      team: capRushOpponentTeamOf({ runSeed: input.runSeed, opponent, profile: input.profile }),
     }));
 }
 
@@ -134,8 +139,7 @@ function playoffPerformanceOfLock(
   const performance = capRushPlayoffPerformanceOf({
     human,
     opponents,
-    profileOf: (source) =>
-      source.playerVersionId === null ? undefined : profiles.get(source.playerVersionId),
+    profileOf: (source) => (source.playerVersionId === null ? undefined : profiles.get(source.playerVersionId)),
   });
   return performance.players.length === 0 ? undefined : performance;
 }
@@ -158,12 +162,7 @@ export function buildCapRushLockedInputs(input: {
   readonly bracket: OpponentBracket;
   readonly profile: EraSimulationProfile;
   readonly playoffProfiles?: ReadonlyMap<string, PlayoffPerformance>;
-  readonly takeover?:
-    | {
-        readonly franchise: CapRushFranchiseAssignment;
-        readonly games: readonly CapRushLeagueScheduleEntry[];
-      }
-    | undefined;
+  readonly takeover?: { readonly franchise: CapRushFranchiseAssignment; readonly games: readonly CapRushLeagueScheduleEntry[] } | undefined;
 }): CapRushLockedInputs {
   const payrollDollars = capRushPayrollDollarsOf(input.picks);
   const payrollStatus = capRushPayrollStatus(payrollDollars);
@@ -187,22 +186,13 @@ export function buildCapRushLockedInputs(input: {
     payrollDollars,
     spin: input.spin,
     additionalSpins: input.additionalSpins,
-    ...(takeover === undefined
-      ? {}
-      : {
-          teamId: takeover.franchise.franchiseId,
-          displayName: takeover.franchise.displayName,
-        }),
+    ...(takeover === undefined ? {} : { teamId: takeover.franchise.franchiseId, displayName: takeover.franchise.displayName }),
   });
   if (takeover === undefined) {
     const schedule = buildCapRushSchedule(input.bracket);
     const opponents = input.bracket.opponents.map((opponent) => ({
       opponentId: opponent.opponentId,
-      team: capRushOpponentTeamOf({
-        runSeed: input.runSeed,
-        opponent,
-        profile: input.profile,
-      }),
+      team: capRushOpponentTeamOf({ runSeed: input.runSeed, opponent, profile: input.profile }),
     }));
     return capRushLockedInputsSchema.parse({
       schemaVersion: CAP_RUSH_SCHEMA_VERSION,
@@ -232,16 +222,10 @@ export function buildCapRushLockedInputs(input: {
   });
   const field = [
     { teamId: human.teamId, displayName: human.displayName },
-    ...opponentSides.map((entry) => ({
-      teamId: entry.team.teamId,
-      displayName: entry.team.displayName,
-    })),
+    ...opponentSides.map((entry) => ({ teamId: entry.team.teamId, displayName: entry.team.displayName })),
   ];
   capRushValidateLeagueField(field);
-  const schedule = capRushUserScheduleOf({
-    games: takeover.games,
-    userTeamId: human.teamId,
-  });
+  const schedule = capRushUserScheduleOf({ games: takeover.games, userTeamId: human.teamId });
   return capRushLockedInputsSchema.parse({
     schemaVersion: CAP_RUSH_SCHEMA_VERSION,
     runId: input.runId,
@@ -261,8 +245,6 @@ export function buildCapRushLockedInputs(input: {
     human,
     schedule,
     opponents: opponentSides,
-    ...playoffPerformanceField(
-      playoffPerformanceOfLock(human, opponentSides, input.playoffProfiles),
-    ),
+    ...playoffPerformanceField(playoffPerformanceOfLock(human, opponentSides, input.playoffProfiles)),
   });
 }

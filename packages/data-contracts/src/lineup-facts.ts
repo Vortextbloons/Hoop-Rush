@@ -40,7 +40,4 @@ export const lineupPairFactSchema = z
     }
   });
 
-export const lineupPairOmittedSchema = z.object({
-  pairs: nonnegativeIntegerSchema,
-  ...lineupPairTotalsShape,
-});
+export const lineupPairOmittedSchema = z.object({ pairs: nonnegativeIntegerSchema, ...lineupPairTotalsShape });

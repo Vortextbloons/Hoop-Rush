@@ -10,20 +10,9 @@
     class: className = '',
     children,
     ...rest
-  }: {
-    label: string;
-    size?: 'md' | 'sm';
-    children: Snippet;
-  } & Omit<HTMLButtonAttributes, 'children'> = $props();
+  }: { label: string; size?: 'md' | 'sm'; children: Snippet } & Omit<HTMLButtonAttributes, 'children'> = $props();
 </script>
 
-<button
-  {...rest}
-  {type}
-  {disabled}
-  aria-label={label}
-  class={['ui-icon-btn', className]}
-  data-size={size}
->
+<button {...rest} {type} {disabled} aria-label={label} class={['ui-icon-btn', className]} data-size={size}>
   {@render children()}
 </button>

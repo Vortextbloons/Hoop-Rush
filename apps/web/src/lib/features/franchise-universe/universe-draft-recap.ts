@@ -34,11 +34,7 @@ export interface DraftRecapView {
   readonly totalPicks: number;
 }
 
-function findDraftedPlayer(
-  state: UniverseState,
-  entry: UniverseDraftLedgerEntry,
-  draftYear: number,
-): UniversePlayer | null {
+function findDraftedPlayer(state: UniverseState, entry: UniverseDraftLedgerEntry, draftYear: number): UniversePlayer | null {
   const candidates = state.players.filter(
     (player) =>
       player.draftYear === draftYear &&
@@ -56,12 +52,7 @@ export function buildUniverseDraftRecap(state: UniverseState): DraftRecapView {
     .map((entry) => {
       const draftYear = Number(entry.seasonKey.slice(0, 4)) + 1;
       const player = findDraftedPlayer(state, entry, draftYear);
-      const status: DraftPickStatus =
-        player === null
-          ? 'not-in-league'
-          : player.teamId === state.userTeamId
-            ? 'on-roster'
-            : 'elsewhere';
+      const status: DraftPickStatus = player === null ? 'not-in-league' : player.teamId === state.userTeamId ? 'on-roster' : 'elsewhere';
       return {
         entryId: entry.entryId,
         draftYear,
@@ -78,8 +69,7 @@ export function buildUniverseDraftRecap(state: UniverseState): DraftRecapView {
         status,
         currentOverall: player === null ? null : Math.round(player.summaryRatings.overallRating),
         currentAge: player?.age ?? null,
-        currentTeamAbbreviation:
-          player === null ? null : (teamById.get(player.teamId)?.abbreviation ?? null),
+        currentTeamAbbreviation: player === null ? null : (teamById.get(player.teamId)?.abbreviation ?? null),
         currentPlayerId: player?.playerId ?? null,
       } satisfies DraftRecapPick;
     });
@@ -93,21 +83,10 @@ export function buildUniverseDraftRecap(state: UniverseState): DraftRecapView {
   const classes: DraftRecapClass[] = [...byYear.entries()]
     .sort((left, right) => right[0] - left[0])
     .map(([draftYear, picks]) => {
-      const ordered = [...picks].sort(
-        (left, right) =>
-          left.pickNumber - right.pickNumber || left.entryId.localeCompare(right.entryId),
-      );
+      const ordered = [...picks].sort((left, right) => left.pickNumber - right.pickNumber || left.entryId.localeCompare(right.entryId));
       const bestPick =
-        [...ordered].sort(
-          (left, right) =>
-            right.trueOverall - left.trueOverall || left.pickNumber - right.pickNumber,
-        )[0] ?? null;
-      return {
-        draftYear,
-        label: `${String(draftYear)} Draft Class`,
-        picks: ordered,
-        bestPick,
-      };
+        [...ordered].sort((left, right) => right.trueOverall - left.trueOverall || left.pickNumber - right.pickNumber)[0] ?? null;
+      return { draftYear, label: `${String(draftYear)} Draft Class`, picks: ordered, bestPick };
     });
 
   return { classes, totalPicks: entries.length };

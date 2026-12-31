@@ -1,7 +1,27 @@
-import { UNIVERSE_MAX_HISTORY_SEASONS, universeReportCardSchema, type UniversePlayerLeader, type UniverseReportCard, type UniverseSeasonArchive, type UniverseState, type UniverseStandingRow, type HotSeatScoreComponent, type StarPlayoffResult } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_MAX_HISTORY_SEASONS,
+  universeReportCardSchema,
+  type UniversePlayerLeader,
+  type UniverseReportCard,
+  type UniverseSeasonArchive,
+  type UniverseState,
+  type UniverseStandingRow,
+  type HotSeatScoreComponent,
+  type StarPlayoffResult,
+} from '@hoop-rush/data-contracts';
 import { buildUniverseAwardsView, ensureUniverseAwardsLocks, universeRegularStatsRows } from './awards.ts';
 import { computeUniverseStandings } from './projections.ts';
-import { addUniverseCareerTotals, applyHotSeatMandateGradePolicy, buildUniverseCapSummary, collectUniverseRunMetrics, describeTradePieces, draftLedgerStats, evaluateHotSeatMandate, universeArchiveTotalsOf, tradeLedgerStats } from './insights.ts';
+import {
+  addUniverseCareerTotals,
+  applyHotSeatMandateGradePolicy,
+  buildUniverseCapSummary,
+  collectUniverseRunMetrics,
+  describeTradePieces,
+  draftLedgerStats,
+  evaluateHotSeatMandate,
+  universeArchiveTotalsOf,
+  tradeLedgerStats,
+} from './insights.ts';
 import { hotSeatDisplayDollars } from './variants/hot-seat/scenarios/economics.ts';
 import { buildUniverseSeasonRecordBook } from './records.ts';
 import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';
@@ -13,12 +33,9 @@ function leadersForState(state: UniverseState): UniversePlayerLeader[] {
   const rows = universeRegularStatsRows(state).filter((row) => row.gamesPlayed > 0);
   const leaders: UniversePlayerLeader[] = [];
   for (const category of ['points', 'rebounds', 'assists'] as const) {
-    const field =
-      category === 'points' ? 'points' : category === 'rebounds' ? 'rebounds' : 'assists';
+    const field = category === 'points' ? 'points' : category === 'rebounds' ? 'rebounds' : 'assists';
     const sorted = [...rows].sort(
-      (left, right) =>
-        right[field] / right.gamesPlayed - left[field] / left.gamesPlayed ||
-        compareIds(left.playerId, right.playerId),
+      (left, right) => right[field] / right.gamesPlayed - left[field] / left.gamesPlayed || compareIds(left.playerId, right.playerId),
     );
     for (const row of sorted.slice(0, 3)) {
       const value = round1(row[field] / row.gamesPlayed);
@@ -52,10 +69,7 @@ export function buildUniverseSeasonArchive(state: UniverseState): UniverseSeason
   }));
   const userRow = standingRows.find((row) => row.teamId === state.userTeamId);
   const championTeamId = state.playoffs?.championTeamId ?? null;
-  const championTeam =
-    championTeamId === null
-      ? undefined
-      : state.teams.find((team) => team.teamId === championTeamId);
+  const championTeam = championTeamId === null ? undefined : state.teams.find((team) => team.teamId === championTeamId);
   const userPlayoffFinish = state.playoffs?.userFinish ?? 'missed';
   const awardsView = buildUniverseAwardsView(state);
   return {
@@ -89,10 +103,7 @@ export function archiveUniverseSeason(state: UniverseState): UniverseSeasonArchi
     const overflow = state.history.length - UNIVERSE_MAX_HISTORY_SEASONS;
     const dropped = state.history.splice(0, overflow);
     for (const entry of dropped) {
-      state.careerTotals = addUniverseCareerTotals(
-        state.careerTotals,
-        universeArchiveTotalsOf(entry),
-      );
+      state.careerTotals = addUniverseCareerTotals(state.careerTotals, universeArchiveTotalsOf(entry));
     }
   }
   return archive;
@@ -130,12 +141,7 @@ export function buildUniverseReportCard(state: UniverseState): UniverseReportCar
   let total = 0;
   const addComponent = (id: string, label: string, points: number, detail: string): number => {
     const rounded = round1(points);
-    scoreBreakdown.push({
-      id,
-      label: label.slice(0, 96),
-      points: rounded,
-      detail: truncate(detail, 240),
-    });
+    scoreBreakdown.push({ id, label: label.slice(0, 96), points: rounded, detail: truncate(detail, 240) });
     total += rounded;
     return rounded;
   };
@@ -169,14 +175,9 @@ export function buildUniverseReportCard(state: UniverseState): UniverseReportCar
     const youngBonus = rebuild
       ? Math.min(
           8,
-          metrics.blueChipYoungCoreCount * 1.5 +
-            metrics.draftedYoungCoreCount * 1 +
-            Math.max(0, metrics.youngCoreCount - 2) * 0.5,
+          metrics.blueChipYoungCoreCount * 1.5 + metrics.draftedYoungCoreCount * 1 + Math.max(0, metrics.youngCoreCount - 2) * 0.5,
         )
-      : Math.min(
-          5,
-          metrics.blueChipYoungCoreCount * 1.5 + Math.max(0, metrics.youngCoreCount - 2) * 0.5,
-        );
+      : Math.min(5, metrics.blueChipYoungCoreCount * 1.5 + Math.max(0, metrics.youngCoreCount - 2) * 0.5);
     addComponent(
       'young-core',
       'Young core',
@@ -184,12 +185,7 @@ export function buildUniverseReportCard(state: UniverseState): UniverseReportCar
       `${String(metrics.youngCoreCount)} player(s) age 25 or younger; ${String(metrics.blueChipYoungCoreCount)} blue-chip; ${String(metrics.draftedYoungCoreCount)} drafted and retained.`,
     );
     if (rebuild && mandate.met) {
-      addComponent(
-        'rebuild-payoff',
-        'Rebuild payoff',
-        12,
-        'Draft-built young core converted into a fulfilled mandate.',
-      );
+      addComponent('rebuild-payoff', 'Rebuild payoff', 12, 'Draft-built young core converted into a fulfilled mandate.');
     }
     if (rule !== null && rule.corePlayers.length > 0 && metrics.coreRetained) {
       addComponent(
@@ -202,21 +198,11 @@ export function buildUniverseReportCard(state: UniverseState): UniverseReportCar
   }
   const clamped = round1(Math.max(0, Math.min(100, total)));
   if (clamped !== round1(total)) {
-    addComponent(
-      'score-clamp',
-      'Score range clamp',
-      clamped - total,
-      'Score is bounded to the 0-100 scale.',
-    );
+    addComponent('score-clamp', 'Score range clamp', clamped - total, 'Score is bounded to the 0-100 scale.');
   }
   const policy = applyHotSeatMandateGradePolicy(clamped, mandate.met);
   if (policy.adjustment !== 0) {
-    addComponent(
-      'grade-policy',
-      'Grade policy adjustment',
-      policy.adjustment,
-      policy.gradeNote ?? 'Grade policy applied.',
-    );
+    addComponent('grade-policy', 'Grade policy adjustment', policy.adjustment, policy.gradeNote ?? 'Grade policy applied.');
   }
   const score = policy.score;
   const grade = policy.grade;
@@ -240,12 +226,7 @@ export function buildUniverseReportCard(state: UniverseState): UniverseReportCar
       stat: `${best.stealScore >= 0 ? '+' : ''}${best.stealScore.toFixed(1)}`,
     });
   } else {
-    receipts.push({
-      id: 'best-draft-steal',
-      label: 'Best Draft Steal',
-      detail: 'No draft steals on record.',
-      stat: '—',
-    });
+    receipts.push({ id: 'best-draft-steal', label: 'Best Draft Steal', detail: 'No draft steals on record.', stat: '—' });
   }
   if (draftStats.worst !== null) {
     const worst = draftStats.worst;
@@ -258,12 +239,7 @@ export function buildUniverseReportCard(state: UniverseState): UniverseReportCar
       stat: `${worst.bustScore >= 0 ? '+' : ''}${worst.bustScore.toFixed(1)}`,
     });
   } else {
-    receipts.push({
-      id: 'draft-bust',
-      label: 'Draft Bust',
-      detail: 'No draft busts on record.',
-      stat: '—',
-    });
+    receipts.push({ id: 'draft-bust', label: 'Draft Bust', detail: 'No draft busts on record.', stat: '—' });
   }
   const tradeStats = tradeLedgerStats(state);
   if (tradeStats.best !== null) {
@@ -272,18 +248,11 @@ export function buildUniverseReportCard(state: UniverseState): UniverseReportCar
     receipts.push({
       id: 'biggest-fleece',
       label: 'Biggest Fleece',
-      detail: truncate(
-        `${fleece.seasonKey} with ${fleece.partnerTeamName}: got ${incoming}; sent ${outgoing}.`,
-      ),
+      detail: truncate(`${fleece.seasonKey} with ${fleece.partnerTeamName}: got ${incoming}; sent ${outgoing}.`),
       stat: `${fleece.netValueGain >= 0 ? '+' : ''}${round1(fleece.netValueGain).toFixed(1)}`,
     });
   } else {
-    receipts.push({
-      id: 'biggest-fleece',
-      label: 'Biggest Fleece',
-      detail: 'No favorable trades on record.',
-      stat: '—',
-    });
+    receipts.push({ id: 'biggest-fleece', label: 'Biggest Fleece', detail: 'No favorable trades on record.', stat: '—' });
   }
   if (tradeStats.worst !== null) {
     const worst = tradeStats.worst;
@@ -291,18 +260,11 @@ export function buildUniverseReportCard(state: UniverseState): UniverseReportCar
     receipts.push({
       id: 'worst-trade',
       label: 'Worst Trade',
-      detail: truncate(
-        `Overpaid: ${worst.seasonKey} with ${worst.partnerTeamName}: got ${incoming}; sent ${outgoing}.`,
-      ),
+      detail: truncate(`Overpaid: ${worst.seasonKey} with ${worst.partnerTeamName}: got ${incoming}; sent ${outgoing}.`),
       stat: `${worst.netValueGain >= 0 ? '+' : ''}${round1(worst.netValueGain).toFixed(1)}`,
     });
   } else {
-    receipts.push({
-      id: 'worst-trade',
-      label: 'Worst Trade',
-      detail: 'No overpays on record.',
-      stat: '—',
-    });
+    receipts.push({ id: 'worst-trade', label: 'Worst Trade', detail: 'No overpays on record.', stat: '—' });
   }
   const cap = buildUniverseCapSummary(state);
   receipts.push({
@@ -344,11 +306,7 @@ export function buildUniverseReportCard(state: UniverseState): UniverseReportCar
   });
 }
 
-export function championHistoryOf(state: UniverseState): Array<{
-  seasonKey: string;
-  teamId: string;
-  teamName: string;
-}> {
+export function championHistoryOf(state: UniverseState): Array<{ seasonKey: string; teamId: string; teamName: string }> {
   return state.history
     .filter((archive) => archive.championTeamId !== null)
     .map((archive) => ({

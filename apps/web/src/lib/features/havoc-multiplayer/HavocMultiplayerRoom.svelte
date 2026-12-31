@@ -74,53 +74,28 @@
   const phaseLabel = $derived(havocMultiplayerPhaseLabel(phase));
   const variantLabel = $derived(controller.variant === 'curated' ? 'Curated' : 'Standard');
   const stageIndex = $derived(havocMultiplayerStageIndex(phase));
-  const me = $derived(
-    controller.members.find((member) => member.participantId === controller.participantId) ?? null,
-  );
-  const rival = $derived(
-    controller.members.find((member) => member.participantId !== controller.participantId) ?? null,
-  );
+  const me = $derived(controller.members.find((member) => member.participantId === controller.participantId) ?? null);
+  const rival = $derived(controller.members.find((member) => member.participantId !== controller.participantId) ?? null);
   const isHost = $derived(controller.participantId === 'p1');
   const onlineCount = $derived(controller.members.filter((member) => member.online).length);
-  const bothOnline = $derived(
-    controller.members.length === 2 && controller.members.every((member) => member.online),
-  );
+  const bothOnline = $derived(controller.members.length === 2 && controller.members.every((member) => member.online));
   const drafting = $derived(phase === 'drafting');
-  const myPicks = $derived(
-    controller.draft?.picks.filter((pick) => pick.participantId === controller.participantId) ?? [],
-  );
-  const rivalPicks = $derived(
-    controller.draft?.picks.filter((pick) => pick.participantId !== controller.participantId) ?? [],
-  );
+  const myPicks = $derived(controller.draft?.picks.filter((pick) => pick.participantId === controller.participantId) ?? []);
+  const rivalPicks = $derived(controller.draft?.picks.filter((pick) => pick.participantId !== controller.participantId) ?? []);
   const myLineupSlots = $derived(havocLineupSlotsFromPicks(myPicks));
   const rivalLineupSlots = $derived(havocLineupSlotsFromPicks(rivalPicks));
   const offer = $derived(controller.offer);
   const pickSecondsLeft = $derived(havocMultiplayerSecondsLeft(controller.deadlineMsLeft));
   const urgentPick = $derived(pickSecondsLeft !== null && pickSecondsLeft <= 10);
-  const rerollsUsed = $derived(
-    controller.participantId === null
-      ? 0
-      : (controller.draft?.rerollsUsed[controller.participantId] ?? 0),
-  );
+  const rerollsUsed = $derived(controller.participantId === null ? 0 : (controller.draft?.rerollsUsed[controller.participantId] ?? 0));
   const canReroll = $derived(controller.activeTurn && rerollsUsed === 0);
-  const lastGame = $derived(
-    controller.series?.games.filter((game) => game.status === 'verified').at(-1) ?? null,
-  );
+  const lastGame = $derived(controller.series?.games.filter((game) => game.status === 'verified').at(-1) ?? null);
   const lastOutput = $derived(lastGame ? (controller.outputs[lastGame.gameNumber] ?? null) : null);
   const lastLocalSide = $derived(
-    lastGame
-      ? havocMultiplayerLocalSide(
-          controller.series,
-          lastGame.gameNumber,
-          controller.participantId ?? 'p1',
-        )
-      : 'home',
+    lastGame ? havocMultiplayerLocalSide(controller.series, lastGame.gameNumber, controller.participantId ?? 'p1') : 'home',
   );
   const resultVerification = $derived(
-    havocMultiplayerVerificationOf(
-      controller.verification,
-      controller.currentOutput?.gameNumber ?? null,
-    ),
+    havocMultiplayerVerificationOf(controller.verification, controller.currentOutput?.gameNumber ?? null),
   );
 
   const localReplay = new LocalGamecastPlayback();
@@ -131,16 +106,10 @@
       resultVerification !== 'mismatch' &&
       (resultVerification === 'verified' || controller.currentBroadcast !== null),
   );
-  const replayFinished = $derived(
-    controller.currentOutput !== null && finishedReplayGame === controller.currentOutput.gameNumber,
-  );
+  const replayFinished = $derived(controller.currentOutput !== null && finishedReplayGame === controller.currentOutput.gameNumber);
   const replayLocalSide = $derived(
     controller.currentOutput && controller.series
-      ? havocMultiplayerLocalSide(
-          controller.series,
-          controller.currentOutput.gameNumber,
-          controller.participantId ?? 'p1',
-        )
+      ? havocMultiplayerLocalSide(controller.series, controller.currentOutput.gameNumber, controller.participantId ?? 'p1')
       : 'home',
   );
 
@@ -217,12 +186,7 @@
   <RoomNav target="multiplayer/" label="Multiplayer" />
 
   {#if !controller.snapshot && !controller.error}
-    <RoomGateState
-      loading
-      eyebrow="Havoc room"
-      title="Opening your room"
-      description="Loading the Havoc catalog and room settings…"
-    />
+    <RoomGateState loading eyebrow="Havoc room" title="Opening your room" description="Loading the Havoc catalog and room settings…" />
   {:else if !controller.snapshot}
     <RoomGateState
       eyebrow="Havoc room"
@@ -256,16 +220,10 @@
     />
 
     {#if phase === 'lobby'}
-      <div
-        class="mt-5 grid items-start gap-5 min-[900px]:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]"
-      >
+      <div class="mt-5 grid items-start gap-5 min-[900px]:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
         <Panel padding="md" class="grid gap-3">
           <p class="ui-label">{isHost ? 'Bring your opponent' : "You're in"}</p>
-          <SectionHeading
-            title={isHost ? 'Your room. Your invite.' : 'The matchup is set.'}
-            level={2}
-            size="lg"
-          />
+          <SectionHeading title={isHost ? 'Your room. Your invite.' : 'The matchup is set.'} level={2} size="lg" />
         </Panel>
 
         <Panel padding="md" class="grid gap-3.5">
@@ -273,11 +231,7 @@
             <SectionHeading title="Players" level={2} size="md" />
             <span class="ui-label" data-tone="muted">{onlineCount}/2 online</span>
           </div>
-          <RoomSeatList
-            members={controller.members}
-            localParticipantId={controller.participantId}
-            showReady
-          />
+          <RoomSeatList members={controller.members} localParticipantId={controller.participantId} showReady />
           <div class="flex flex-wrap gap-2.5">
             <Button
               type="button"
@@ -302,9 +256,7 @@
             {/if}
           </div>
           {#if isHost && !bothOnline}
-            <p class="m-0 text-[11px] text-muted-foreground" role="status">
-              Waiting for your opponent to come online.
-            </p>
+            <p class="m-0 text-[11px] text-muted-foreground" role="status">Waiting for your opponent to come online.</p>
           {/if}
           <RoomManageActions
             showRemove={isHost && !!rival}
@@ -333,10 +285,7 @@
     {:else}
       {#if controller.series}
         <div class="my-4.5">
-          <HavocMultiplayerSeriesTracker
-            series={controller.series}
-            localParticipantId={controller.participantId ?? 'p1'}
-          />
+          <HavocMultiplayerSeriesTracker series={controller.series} localParticipantId={controller.participantId ?? 'p1'} />
         </div>
       {/if}
 
@@ -420,16 +369,9 @@
                   Revealing lineups… {showdownSecondsLeft}s
                 </p>
               {/if}
-              <div
-                class="grid items-start gap-3.5 min-[760px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
-              >
+              <div class="grid items-start gap-3.5 min-[760px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
                 <HavocLineupLock slots={myLineupSlots} title="Your five" compact />
-                <div
-                  class="self-center justify-self-center font-display text-4xl font-black text-primary"
-                  aria-hidden="true"
-                >
-                  VS
-                </div>
+                <div class="self-center justify-self-center font-display text-4xl font-black text-primary" aria-hidden="true">VS</div>
                 <HavocLineupLock slots={rivalLineupSlots} title="Opponent five" compact />
               </div>
               <div class="flex flex-wrap items-center gap-3">
@@ -447,9 +389,7 @@
               <header class="flex items-center justify-between gap-3">
                 {@render panelHead(
                   `Game ${controller.currentGameNumber ?? '—'} ready check`,
-                  controller.localReady && controller.opponentReady
-                    ? 'Starting the broadcast'
-                    : 'Ready up',
+                  controller.localReady && controller.opponentReady ? 'Starting the broadcast' : 'Ready up',
                 )}
                 {#if controller.readyCountdownMs !== null}
                   <div
@@ -471,13 +411,8 @@
               {#if lastOutput && lastGame}
                 <p class="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Clock size={13} aria-hidden="true" />
-                  Last result: Game {lastGame.gameNumber} · {lastOutput.winner ===
-                  controller.participantId
-                    ? 'you won'
-                    : 'opponent won'}
-                  ({lastLocalSide === 'home'
-                    ? lastOutput.result.home.points
-                    : lastOutput.result.away.points}–{lastLocalSide === 'home'
+                  Last result: Game {lastGame.gameNumber} · {lastOutput.winner === controller.participantId ? 'you won' : 'opponent won'}
+                  ({lastLocalSide === 'home' ? lastOutput.result.home.points : lastOutput.result.away.points}–{lastLocalSide === 'home'
                     ? lastOutput.result.away.points
                     : lastOutput.result.home.points})
                 </p>
@@ -523,11 +458,7 @@
           {:else if phase === 'broadcasting'}
             <Panel as="section" padding="md" class="grid gap-2.5" aria-label="Broadcast loading">
               <p class="ui-label">Broadcast</p>
-              <SectionHeading
-                title={`Simulating Game ${controller.currentBroadcast?.gameNumber ?? '—'}…`}
-                level={2}
-                size="md"
-              />
+              <SectionHeading title={`Simulating Game ${controller.currentBroadcast?.gameNumber ?? '—'}…`} level={2} size="md" />
               <p class="text-sm leading-relaxed text-muted-foreground" role="status">
                 Both sides run the same game locally. The tape plays once both results match.
               </p>
@@ -561,21 +492,14 @@
                 onconfirmrematch={() => void controller.confirmRematch()}
               />
             {:else}
-              <Panel
-                as="section"
-                padding="md"
-                class="grid gap-2.5"
-                aria-label="Championship loading"
-              >
+              <Panel as="section" padding="md" class="grid gap-2.5" aria-label="Championship loading">
                 <p class="text-sm text-muted-foreground" role="status">Loading the series…</p>
               </Panel>
             {/if}
           {/if}
         </div>
 
-        <div
-          class="hm-rail-col order-3 min-w-0 min-[1200px]:sticky min-[1200px]:top-[calc(var(--ui-header-height-desktop,4rem)+0.75rem)]"
-        >
+        <div class="hm-rail-col order-3 min-w-0 min-[1200px]:sticky min-[1200px]:top-[calc(var(--ui-header-height-desktop,4rem)+0.75rem)]">
           <HavocMultiplayerLineupRail
             picks={rivalPicks}
             title="Opponent five"
@@ -588,12 +512,7 @@
         </div>
       </div>
 
-      <RoomManageActions
-        footer
-        class="mt-6 border-t border-line-soft pt-4.5"
-        busy={controller.busy}
-        onleave={leaveRoom}
-      />
+      <RoomManageActions footer class="mt-6 border-t border-line-soft pt-4.5" busy={controller.busy} onleave={leaveRoom} />
     {/if}
   {/if}
 </PageShell>

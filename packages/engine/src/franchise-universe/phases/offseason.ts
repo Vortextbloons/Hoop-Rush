@@ -1,5 +1,19 @@
-import { UNIVERSE_MAX_ROSTER_SIZE, type UniverseContract, type UniversePlayer, type UniverseState, type OffseasonExtension, type OffseasonOptionDecision, type OffseasonSigning, type PlayerId } from '@hoop-rush/data-contracts';
-import { CONTENT_BIRD_INCUMBENT_POLICY, contractYearlySalariesFor, isNoTradeClauseEligible, runOffseasonFreeAgency } from '../../offseason/index.ts';
+import {
+  UNIVERSE_MAX_ROSTER_SIZE,
+  type UniverseContract,
+  type UniversePlayer,
+  type UniverseState,
+  type OffseasonExtension,
+  type OffseasonOptionDecision,
+  type OffseasonSigning,
+  type PlayerId,
+} from '@hoop-rush/data-contracts';
+import {
+  CONTENT_BIRD_INCUMBENT_POLICY,
+  contractYearlySalariesFor,
+  isNoTradeClauseEligible,
+  runOffseasonFreeAgency,
+} from '../../offseason/index.ts';
 import { ensureUniverseAwardsLocks } from '../awards.ts';
 import { toTradeGmAssignments, toTradeLeagueSnapshot } from '../projections.ts';
 import { ensureHealthForRoster } from './game-sim.ts';
@@ -32,11 +46,7 @@ function contractForPlayer(input: {
       birdRights: offer.contractType === 'bird-rights',
       contractType: offer.contractType,
       signedSeasonKey: nextSeasonKey,
-      salaryScheduleDollars: contractYearlySalariesFor(
-        offer.firstYearSalaryDollars,
-        offer.years,
-        offer.raisePercent ?? 0,
-      ),
+      salaryScheduleDollars: contractYearlySalariesFor(offer.firstYearSalaryDollars, offer.years, offer.raisePercent ?? 0),
       ...(offer.raisePercent === undefined ? {} : { annualRaisePercent: offer.raisePercent }),
       ...(offer.noTradeClause === true ? { noTradeClause: true } : {}),
     };
@@ -50,9 +60,7 @@ function contractForPlayer(input: {
       birdRights: true,
       contractType: 'bird-rights',
       signedSeasonKey: nextSeasonKey,
-      ...(existing.noTradeClause === true || input.noTradeClauseEligible === true
-        ? { noTradeClause: true }
-        : {}),
+      ...(existing.noTradeClause === true || input.noTradeClauseEligible === true ? { noTradeClause: true } : {}),
     };
   }
   if (input.optionDecision !== undefined && input.optionDecision.exercised) {
@@ -64,16 +72,10 @@ function contractForPlayer(input: {
       rookieScale: input.rookieScale,
       birdRights: input.birdRights,
       signedSeasonKey: nextSeasonKey,
-      ...(existing.salaryScheduleDollars === undefined
-        ? {}
-        : { salaryScheduleDollars: [input.finalSalaryDollars] }),
+      ...(existing.salaryScheduleDollars === undefined ? {} : { salaryScheduleDollars: [input.finalSalaryDollars] }),
     };
   }
-  return {
-    ...existing,
-    salaryDollars: input.finalSalaryDollars,
-    yearsRemaining: input.finalYearsRemaining,
-  };
+  return { ...existing, salaryDollars: input.finalSalaryDollars, yearsRemaining: input.finalYearsRemaining };
 }
 
 export function advanceUniverseOffseason(state: UniverseState): {
@@ -99,9 +101,7 @@ export function advanceUniverseOffseason(state: UniverseState): {
     expiryProbabilities: { 1: 1, 2: 0, 3: 0, 4: 0, 5: 0 },
     gmAssignments: toTradeGmAssignments(state),
     playoffResultByTeam: universePlayoffResultsByTeam(state),
-    precomputedPatienceByPlayerId: Object.fromEntries(
-      state.players.map((player) => [player.playerId as string, player.starPatience]),
-    ),
+    precomputedPatienceByPlayerId: Object.fromEntries(state.players.map((player) => [player.playerId as string, player.starPatience])),
     birdIncumbentPolicy: CONTENT_BIRD_INCUMBENT_POLICY,
   });
   const existingById = new Map(state.players.map((player) => [player.playerId, player]));
@@ -137,17 +137,12 @@ export function advanceUniverseOffseason(state: UniverseState): {
       ...existing,
       teamId: finalPlayer.teamId,
       contract,
-      starPatience:
-        finalPlayer.teamId !== existing.teamId
-          ? universePatienceAfterTeamMove(existing.starPatience)
-          : existing.starPatience,
+      starPatience: finalPlayer.teamId !== existing.teamId ? universePatienceAfterTeamMove(existing.starPatience) : existing.starPatience,
     });
   }
   const keptIds = new Set(nextPlayers.map((player) => player.playerId as string));
   const removedIds = state.players
-    .filter(
-      (player) => !keptIds.has(player.playerId) && finalById.get(player.playerId) === undefined,
-    )
+    .filter((player) => !keptIds.has(player.playerId) && finalById.get(player.playerId) === undefined)
     .map((player) => player.playerId);
   state.players = nextPlayers.sort((left, right) => compareIds(left.playerId, right.playerId));
   state.offseason = {
@@ -156,9 +151,7 @@ export function advanceUniverseOffseason(state: UniverseState): {
     signings: result.signings.map((entry) => ({ ...entry })),
     waves: result.waves.map((entry) => ({ ...entry })),
     expiredPlayerIds: result.expiredPlayerIds as PlayerId[],
-    unsignedPlayerIds: [
-      ...new Set([...(result.unsignedPlayerIds as PlayerId[]), ...removedIds]),
-    ].sort(compareIds),
+    unsignedPlayerIds: [...new Set([...(result.unsignedPlayerIds as PlayerId[]), ...removedIds])].sort(compareIds),
     completed: true,
     stage: 'completed',
     delegated: true,

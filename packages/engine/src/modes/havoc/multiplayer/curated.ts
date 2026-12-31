@@ -7,10 +7,7 @@ export interface HavocMultiplayerCuratedAssignments {
   readonly p2: readonly HavocCuratedRatingBand[];
 }
 
-export function havocMultiplayerCuratedAssignments(
-  rootSeed: Seed,
-  rngFactory: (seed: Seed) => Rng,
-): HavocMultiplayerCuratedAssignments {
+export function havocMultiplayerCuratedAssignments(rootSeed: Seed, rngFactory: (seed: Seed) => Rng): HavocMultiplayerCuratedAssignments {
   const shuffle = (participantId: HavocMultiplayerParticipantId): HavocCuratedRatingBand[] => {
     const rng = rngFactory(havocMultiplayerCuratedBandsSeed(rootSeed, participantId));
     const bands = [...HAVOC_CURATED_RECIPE];

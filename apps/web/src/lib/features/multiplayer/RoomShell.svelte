@@ -52,9 +52,7 @@
     copyError = null;
     try {
       await navigator.clipboard.writeText(
-        kind === 'code'
-          ? roomCode
-          : new URL(resolve(multiplayerInviteLink(roomCode)), window.location.origin).href,
+        kind === 'code' ? roomCode : new URL(resolve(multiplayerInviteLink(roomCode)), window.location.origin).href,
       );
       copied = kind;
       if (copyTimer !== null) clearTimeout(copyTimer);
@@ -68,20 +66,11 @@
   }
 </script>
 
-<section
-  class="mt-4 mb-5 border-b-2 border-primary bg-card px-4 py-5 sm:px-6"
-  class:compact-mobile={compactMobile}
->
-  <PageHeader
-    eyebrow={`Multiplayer · ${phase}`}
-    {title}
-    description={compactMobile ? null : summary}
-  >
+<section class="mt-4 mb-5 border-b-2 border-primary bg-card px-4 py-5 sm:px-6" class:compact-mobile={compactMobile}>
+  <PageHeader eyebrow={`Multiplayer · ${phase}`} {title} description={compactMobile ? null : summary}>
     {#snippet actions()}
       {#if roomCode}
-        <div
-          class="invite grid shrink-0 justify-items-center gap-1 text-center max-[560px]:justify-items-start max-[560px]:text-left"
-        >
+        <div class="invite grid shrink-0 justify-items-center gap-1 text-center max-[560px]:justify-items-start max-[560px]:text-left">
           <p class="ui-micro">Room code</p>
           <p class="room-code pl-[0.2em] font-mono text-[30px] font-extrabold tracking-[0.2em]">
             {roomCode}
@@ -119,27 +108,14 @@
     {/snippet}
   </PageHeader>
   <div class="room-footer mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
-    <div
-      class="seats flex flex-1 flex-wrap items-center gap-3 max-[560px]:basis-full max-[560px]:gap-4"
-      aria-label="Room participants"
-    >
+    <div class="seats flex flex-1 flex-wrap items-center gap-3 max-[560px]:basis-full max-[560px]:gap-4" aria-label="Room participants">
       {#each ['p1', 'p2'] as seat (seat)}
         {@const member = members.find((entry) => entry.participantId === seat)}
         <span class="seat flex items-center gap-1.5 text-[11px]" class:online={member?.online}>
-          <Users
-            size={14}
-            aria-hidden="true"
-            class={member?.online ? 'text-positive' : undefined}
-          /><strong>
+          <Users size={14} aria-hidden="true" class={member?.online ? 'text-positive' : undefined} /><strong>
             {seat === 'p1' ? 'Host' : 'Guest'}{participantId === seat ? ' · You' : ''}
           </strong><small class="text-muted-foreground">
-            {member
-              ? member.online === true
-                ? 'Online'
-                : member.online === false
-                  ? 'Offline'
-                  : 'Joined'
-              : 'Open seat'}
+            {member ? (member.online === true ? 'Online' : member.online === false ? 'Offline' : 'Joined') : 'Open seat'}
           </small>
         </span>
       {/each}
@@ -162,12 +138,7 @@
     <div class="mt-4 min-w-0">{@render content()}</div>
   {/if}
   {#if profileKind}
-    <RoomProfiles
-      topic={`profile-${profileKind}:${roomId}`}
-      bindingId={`${profileKind}:${roomId}`}
-      {participantId}
-      {onProfilesChange}
-    />
+    <RoomProfiles topic={`profile-${profileKind}:${roomId}`} bindingId={`${profileKind}:${roomId}`} {participantId} {onProfilesChange} />
   {/if}
 </section>
 

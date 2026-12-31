@@ -24,21 +24,12 @@
   } = $props();
 </script>
 
-<Panel
-  as="section"
-  padding="md"
-  class={isUserChampion ? 'border-accent/50 bg-accent/10' : ''}
-  aria-label={ariaLabel}
->
+<Panel as="section" padding="md" class={isUserChampion ? 'border-accent/50 bg-accent/10' : ''} aria-label={ariaLabel}>
   <div class="flex flex-wrap items-center gap-4">
     {#if logo !== null}
       {@render logo()}
     {:else}
-      <Trophy
-        size={34}
-        class="shrink-0 {isUserChampion ? 'text-accent' : 'text-muted-foreground'}"
-        aria-hidden="true"
-      />
+      <Trophy size={34} class="shrink-0 {isUserChampion ? 'text-accent' : 'text-muted-foreground'}" aria-hidden="true" />
     {/if}
     <div class="min-w-0 flex-1">
       <p class="ui-label {isUserChampion ? 'text-accent' : 'text-muted-foreground'}">

@@ -24,11 +24,7 @@
     oncontinue: () => void;
   } = $props();
 
-  const orderedPicks = $derived(
-    lottery === null
-      ? []
-      : [...lottery.picks].sort((left, right) => left.finalPick - right.finalPick),
-  );
+  const orderedPicks = $derived(lottery === null ? [] : [...lottery.picks].sort((left, right) => left.finalPick - right.finalPick));
   const winner = $derived(orderedPicks[0] ?? null);
 
   function teamMeta(teamId: string, fallbackName: string) {
@@ -56,18 +52,12 @@
 >
   {#snippet header()}
     <div class="hs-lot-results-heading">
-      <p class="hs-lot-results-kicker m-0 font-mono hs-type-label font-bold uppercase">
-        Final lottery order
-      </p>
+      <p class="hs-lot-results-kicker m-0 font-mono hs-type-label font-bold uppercase">Final lottery order</p>
       <Dialog.Title>
-        <span
-          class="hs-lot-results-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
-          >{draftYear} lottery results</span
-        >
+        <span class="hs-lot-results-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">{draftYear} lottery results</span>
       </Dialog.Title>
       <Dialog.Description class="sr-only">
-        Final lottery order for the {draftYear} draft, including the No. 1 pick winner and each team's
-        final slot, movement, and pick ownership.
+        Final lottery order for the {draftYear} draft, including the No. 1 pick winner and each team's final slot, movement, and pick ownership.
       </Dialog.Description>
     </div>
   {/snippet}
@@ -85,15 +75,11 @@
           <TeamLogo team={meta.identity} seasonKey={run.seasonKey} size="xl" eager />
         </span>
         <div class="hs-lot-winner-copy">
-          <span
-            class="hs-lot-winner-kicker inline-flex items-center font-mono hs-type-label font-bold uppercase"
-          >
+          <span class="hs-lot-winner-kicker inline-flex items-center font-mono hs-type-label font-bold uppercase">
             <Sparkles size={13} aria-hidden="true" />
             No. 1 pick Â· {draftYear}
           </span>
-          <strong class="hs-lot-winner-name font-display font-extrabold uppercase truncate"
-            >{meta.name}</strong
-          >
+          <strong class="hs-lot-winner-name font-display font-extrabold uppercase truncate">{meta.name}</strong>
           <span class="hs-lot-winner-meta text-[var(--hs-muted)] font-mono hs-type-label">
             Entered at #{winner.preLotterySlot} Â· {movementLabel(winner.movement)}
             {#if winner.ownerTeamId !== winner.teamId}
@@ -105,10 +91,7 @@
           </span>
         </div>
         {#if isUser}
-          <span
-            class="hs-lot-winner-tag inline-flex flex-none items-center hs-type-label font-extrabold uppercase"
-            >Your pick</span
-          >
+          <span class="hs-lot-winner-tag inline-flex flex-none items-center hs-type-label font-extrabold uppercase">Your pick</span>
         {/if}
       </div>
     {/if}
@@ -186,11 +169,7 @@
     border: 1px solid color-mix(in oklab, var(--hs-gold) 58%, var(--hs-line));
     border-radius: var(--hs-radius);
     background:
-      radial-gradient(
-        80% 130% at 100% 0%,
-        color-mix(in oklab, var(--winner-primary, #e6b34b) 42%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(80% 130% at 100% 0%, color-mix(in oklab, var(--winner-primary, #e6b34b) 42%, transparent) 0%, transparent 68%),
       linear-gradient(150deg, #211b11 0%, #101218 62%, #0b0d12 100%);
   }
 

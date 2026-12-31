@@ -1,9 +1,5 @@
 <script lang="ts">
-  import type {
-    UniverseStandingRowView,
-    UniverseState,
-    FranchiseUniverseTeam,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseStandingRowView, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { NBA_CONFERENCE_PLAYOFF_TEAMS } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -51,9 +47,7 @@
   const scenarioId = $derived(run.header.scenarioId);
   const colors = $derived(teamColorsOf(team.teamId));
   const isUserTeam = $derived(team.teamId === run.userTeamId);
-  const conferenceLabel = $derived(
-    team.conference === 'east' ? 'Eastern Conference' : 'Western Conference',
-  );
+  const conferenceLabel = $derived(team.conference === 'east' ? 'Eastern Conference' : 'Western Conference');
 
   const roster = $derived(rosterOfPlayers(run.players, team.teamId));
   const healthPlayers = $derived(run.season.health[team.teamId]?.players ?? {});
@@ -62,18 +56,10 @@
   const payroll = $derived(capPresentation.payrollDollars);
   const payrollTier = $derived(capPresentation.tier);
   const topAverage = $derived(rotationAverageOverall(roster, 8));
-  const context = $derived(
-    standing !== null
-      ? cutoffContextOf(conferenceRows, team.teamId, NBA_CONFERENCE_PLAYOFF_TEAMS)
-      : null,
-  );
+  const context = $derived(standing !== null ? cutoffContextOf(conferenceRows, team.teamId, NBA_CONFERENCE_PLAYOFF_TEAMS) : null);
   const flavorByPlayerId = $derived(flavorMapOf(run));
   const teamFlavor = $derived(teamFlavorOf(run, team.teamId));
-  const standingsTell = $derived(
-    standing === null
-      ? null
-      : standingsTellOf(conferenceRows, team.teamId, NBA_CONFERENCE_PLAYOFF_TEAMS),
-  );
+  const standingsTell = $derived(standing === null ? null : standingsTellOf(conferenceRows, team.teamId, NBA_CONFERENCE_PLAYOFF_TEAMS));
 
   const gamesBehindValue = $derived(
     context === null || context.gamesBehindLeader === null
@@ -94,21 +80,13 @@
       ? `${standing.pointDifferential > 0 ? '+' : standing.pointDifferential < 0 ? '−' : ''}${Math.abs(standing.pointDifferential)}`
       : '—',
   );
-  const pointDiffNote = $derived(
-    standing !== null ? `${formatSignedDiffPerGame(standing)} per game` : null,
-  );
+  const pointDiffNote = $derived(standing !== null ? `${formatSignedDiffPerGame(standing)} per game` : null);
   const streakValue = $derived(standing !== null ? formatStreak(standing.streak) : '—');
-  const streakNote = $derived(
-    splits.played > 0 ? `Last 10: ${splits.last10Wins}–${splits.last10Losses}` : null,
-  );
+  const streakNote = $derived(splits.played > 0 ? `Last 10: ${splits.last10Wins}–${splits.last10Losses}` : null);
   const topAverageValue = $derived(topAverage !== null ? String(Math.round(topAverage)) : '—');
 
   let profilePlayerId = $state<string | null>(null);
-  const profilePlayer = $derived(
-    profilePlayerId === null
-      ? null
-      : (roster.find((player) => player.playerId === profilePlayerId) ?? null),
-  );
+  const profilePlayer = $derived(profilePlayerId === null ? null : (roster.find((player) => player.playerId === profilePlayerId) ?? null));
 </script>
 
 <div
@@ -146,13 +124,10 @@
         {/if}
         {#if standing !== null}
           <div class="hs-team-record">
-            <span
-              class="hs-team-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
+            <span class="hs-team-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
               >{standing.wins}–{standing.losses}</span
             >
-            <span
-              class="hs-team-record-note min-w-0 text-[var(--hs-muted)] hs-type-ui tabular-nums"
-            >
+            <span class="hs-team-record-note min-w-0 text-[var(--hs-muted)] hs-type-ui tabular-nums">
               {formatWinPct(standing.winPct)} win pct · {standing.gamesPlayed} played{#if standingsTell !== null}
                 · {standingsTell}
               {/if}
@@ -236,12 +211,7 @@
   </section>
 </div>
 
-<FranchiseUniversePlayerProfileDialog
-  {run}
-  player={profilePlayer}
-  zLayer="top"
-  onClose={() => (profilePlayerId = null)}
-/>
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} zLayer="top" onClose={() => (profilePlayerId = null)} />
 
 <style>
   .hs-team-sheet {
@@ -259,11 +229,7 @@
     border: 1px solid color-mix(in oklab, var(--team-primary) 45%, var(--hs-line));
     border-radius: var(--hs-radius);
     background:
-      linear-gradient(
-        120deg,
-        color-mix(in oklab, var(--team-primary) 30%, transparent),
-        transparent 58%
-      ),
+      linear-gradient(120deg, color-mix(in oklab, var(--team-primary) 30%, transparent), transparent 58%),
       linear-gradient(135deg, rgb(23 28 38 / 0.95), rgb(10 13 18 / 0.95));
   }
   .hs-team-hero-id {

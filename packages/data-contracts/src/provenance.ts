@@ -16,10 +16,7 @@ export const historicalValueProvenanceSchema = z.object({
   sourceStatus: sourceStatusSchema.optional(),
   notesCode: z.string().min(1).max(64).optional(),
 });
-export const provenanceMapSchema = z.record(
-  z.string().min(1).max(64),
-  historicalValueProvenanceSchema,
-);
+export const provenanceMapSchema = z.record(z.string().min(1).max(64), historicalValueProvenanceSchema);
 export type ProvenanceMap = z.infer<typeof provenanceMapSchema>;
 export const historicalTeamIdentitySchema = z.object({
   teamId: z.string().min(1).max(64),
@@ -30,12 +27,7 @@ export const historicalTeamIdentitySchema = z.object({
   lineageRuleVersion: z.string().min(1).max(64),
 });
 export const coverageSummarySchema = z.object({
-  coverageBand: z.enum([
-    'advanced-supported',
-    'complete-box-derived',
-    'late-historical',
-    'reconstructed',
-  ]),
+  coverageBand: z.enum(['advanced-supported', 'complete-box-derived', 'late-historical', 'reconstructed']),
   observedFamilies: z.array(z.string().min(1).max(64)),
   derivedFamilies: z.array(z.string().min(1).max(64)),
   estimatedFamilies: z.array(z.string().min(1).max(64)),
@@ -72,7 +64,4 @@ export const poolUnavailableSchema = z.object({
   detail: z.string().min(1).max(256).optional(),
   firstSupportedSeason: seasonKeySchema.optional(),
 });
-export const poolAvailabilitySchema = z.discriminatedUnion('status', [
-  poolAvailableSchema,
-  poolUnavailableSchema,
-]);
+export const poolAvailabilitySchema = z.discriminatedUnion('status', [poolAvailableSchema, poolUnavailableSchema]);

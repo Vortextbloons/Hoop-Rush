@@ -27,20 +27,9 @@
 
   const resolvedRound = $derived(round === 2 ? 2 : 1);
   const yearShort = $derived(
-    draftYear !== null && Number.isFinite(draftYear)
-      ? `'${String(Math.abs(Math.round(draftYear)) % 100).padStart(2, '0')}`
-      : null,
+    draftYear !== null && Number.isFinite(draftYear) ? `'${String(Math.abs(Math.round(draftYear)) % 100).padStart(2, '0')}` : null,
   );
-  const topLabel = $derived(
-    topText ??
-      (kind === 'swap'
-        ? 'SWP'
-        : kind === 'live-pick'
-          ? 'LIVE'
-          : resolvedRound === 2
-            ? '2ND'
-            : '1ST'),
-  );
+  const topLabel = $derived(topText ?? (kind === 'swap' ? 'SWP' : kind === 'live-pick' ? 'LIVE' : resolvedRound === 2 ? '2ND' : '1ST'));
   const bottomLabel = $derived(bottomText ?? yearShort ?? (resolvedRound === 2 ? 'R2' : 'R1'));
   const styleVars = $derived(accent ? `--pick-accent:${accent};` : undefined);
 </script>
@@ -87,11 +76,7 @@
     border: 1px solid var(--pick-border);
     border-radius: 0.42rem;
     background:
-      radial-gradient(
-        110% 80% at 50% 100%,
-        color-mix(in oklab, var(--pick-accent, var(--pick-tone)) 30%, transparent),
-        transparent 72%
-      ),
+      radial-gradient(110% 80% at 50% 100%, color-mix(in oklab, var(--pick-accent, var(--pick-tone)) 30%, transparent), transparent 72%),
       linear-gradient(180deg, var(--pick-bg-top) 0%, var(--pick-bg-bot) 100%);
     color: var(--pick-tone);
     box-shadow:

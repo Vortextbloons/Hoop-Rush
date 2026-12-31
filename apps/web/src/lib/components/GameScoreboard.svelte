@@ -32,11 +32,7 @@
   {#if team !== null}
     {@render team(entry)}
   {:else}
-    <div
-      class="ui-scoreboard-team"
-      data-align={entry.align ?? 'center'}
-      data-winner={entry.winner === true}
-    >
+    <div class="ui-scoreboard-team" data-align={entry.align ?? 'center'} data-winner={entry.winner === true}>
       <span class="ui-scoreboard-label">{entry.label}</span>
       {#key entry.score}
         <strong class="ui-scoreboard-score">{entry.score}</strong>
@@ -45,13 +41,7 @@
   {/if}
 {/snippet}
 
-<div
-  class={['ui-scoreboard', className]}
-  data-layout={layout}
-  aria-label={label}
-  aria-live={ariaLive}
-  role="group"
->
+<div class={['ui-scoreboard', className]} data-layout={layout} aria-label={label} aria-live={ariaLive} role="group">
   {#if layout === 'inline'}
     {@render teamCell(teams[0])}
     {#if status !== null}{@render status()}{/if}

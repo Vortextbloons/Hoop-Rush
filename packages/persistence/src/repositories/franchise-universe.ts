@@ -28,12 +28,7 @@ import {
 } from '../schemas/universe-record.ts';
 import type { HoopRushDatabase } from './dexie.ts';
 import { SaveConflictError, SaveLoadError, SaveStaleError } from './save-envelope.ts';
-import {
-  assertSaveSchemaVersion,
-  canonicalEquals,
-  getParsedRecord,
-  parseRecord,
-} from './support.ts';
+import { assertSaveSchemaVersion, canonicalEquals, getParsedRecord, parseRecord } from './support.ts';
 
 /** Domain view of a stored scenario record (the storage envelope is stripped). */
 export interface HotSeatScenarioRecordView {
@@ -94,10 +89,7 @@ function slotRecordOf(state: UniverseState): { readonly wins: number; readonly l
   if (!state.history.some((archive) => archive.seasonKey === state.seasonKey)) {
     for (const game of state.season.games) {
       if (game.phase !== 'regular') continue;
-      const userWon =
-        game.homeTeamId === state.userTeamId
-          ? game.homePoints > game.awayPoints
-          : game.awayPoints > game.homePoints;
+      const userWon = game.homeTeamId === state.userTeamId ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
       if (userWon) wins += 1;
       else losses += 1;
     }
@@ -113,10 +105,7 @@ function slotRecordOf(state: UniverseState): { readonly wins: number; readonly l
 function slotSeedOf(state: UniverseState): number | undefined {
   const userTeam = state.teams.find((team) => team.teamId === state.userTeamId);
   if (userTeam === undefined) return undefined;
-  const lines = new Map<
-    string,
-    { wins: number; played: number; diff: number; pointsFor: number }
-  >();
+  const lines = new Map<string, { wins: number; played: number; diff: number; pointsFor: number }>();
   for (const team of state.teams) {
     if (team.conference === userTeam.conference) {
       lines.set(team.teamId, { wins: 0, played: 0, diff: 0, pointsFor: 0 });
@@ -143,12 +132,7 @@ function slotSeedOf(state: UniverseState): number | undefined {
   const sorted = [...lines.entries()].sort((left, right) => {
     const a = left[1];
     const b = right[1];
-    return (
-      winPct(b) - winPct(a) ||
-      b.diff - a.diff ||
-      b.pointsFor - a.pointsFor ||
-      (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0)
-    );
+    return winPct(b) - winPct(a) || b.diff - a.diff || b.pointsFor - a.pointsFor || (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0);
   });
   const index = sorted.findIndex(([teamId]) => teamId === state.userTeamId);
   return index < 0 ? undefined : index + 1;
@@ -165,12 +149,7 @@ function runKindOf(state: UniverseState): UniverseRunKind {
 }
 
 function viewOf(record: StoredHotSeatScenarioRecord): HotSeatScenarioRecordView {
-  return {
-    scenarioId: record.scenarioId,
-    best: record.best,
-    final: record.final,
-    updatedAtIso: record.updatedAtIso,
-  };
+  return { scenarioId: record.scenarioId, best: record.best, final: record.final, updatedAtIso: record.updatedAtIso };
 }
 
 /**
@@ -231,12 +210,7 @@ export class DexieUniverseRepository {
 
   private parseSummaryRecord(row: unknown, expectedRunId?: string): StoredUniverseSlotSummary {
     assertSaveSchemaVersion(row, UNIVERSE_STATE_SCHEMA_VERSION, unsupportedSave);
-    const record = parseRecord(
-      universeSlotSummaryRecordSchema,
-      row,
-      'hot seat slot summary',
-      corruptSave,
-    );
+    const record = parseRecord(universeSlotSummaryRecordSchema, row, 'hot seat slot summary', corruptSave);
     if (expectedRunId !== undefined && record.runId !== expectedRunId) {
       throw corruptSave('hot seat slot summary key mismatch');
     }
@@ -297,10 +271,7 @@ export class DexieUniverseRepository {
     });
   }
 
-  private summaryView(
-    record: StoredUniverseSlotSummary,
-    activeRunId: string | null,
-  ): UniverseSaveSummary {
+  private summaryView(record: StoredUniverseSlotSummary, activeRunId: string | null): UniverseSaveSummary {
     return {
       runId: record.runId,
       name: record.name,
@@ -337,28 +308,17 @@ export class DexieUniverseRepository {
     const best: UniverseBestRecord =
       existingBest !== null && existingBest.score >= score
         ? existingBest
-        : {
-            grade: frozenOutcome.reportCard.grade,
-            score,
-            runId: state.runId,
-            frozenOutcome,
-          };
+        : { grade: frozenOutcome.reportCard.grade, score, runId: state.runId, frozenOutcome };
     const existingFinal = existing?.final ?? null;
     const final: HotSeatFinalRecord =
-      existingFinal !== null &&
-      existingFinal.runId === state.runId &&
-      canonicalEquals(existingFinal.frozenOutcome, frozenOutcome)
+      existingFinal !== null && existingFinal.runId === state.runId && canonicalEquals(existingFinal.frozenOutcome, frozenOutcome)
         ? existingFinal
         : { runId: state.runId, frozenOutcome, capturedAtIso: state.updatedAtIso };
 
     if (existing !== null && best === existing.best && final === existing.final) {
       return;
     }
-    if (
-      existing !== null &&
-      canonicalEquals(existing.best, best) &&
-      canonicalEquals(existing.final, final)
-    ) {
+    if (existing !== null && canonicalEquals(existing.best, best) && canonicalEquals(existing.final, final)) {
       return;
     }
     await this.db.hotSeatScenarioRecords.put(
@@ -375,20 +335,16 @@ export class DexieUniverseRepository {
   async loadActiveRun(): Promise<UniverseState | null> {
     const totalStart = this.perfObserver === null ? 0 : this.nowMs();
     try {
-      return await this.db.transaction(
-        'r',
-        [this.db.universeRuns, this.db.universeActive],
-        async () => {
-          const pointerRow = await this.db.universeActive.get(UNIVERSE_ACTIVE_RECORD_ID);
-          if (pointerRow === undefined) return null;
-          const pointer = this.parseActiveRecord(pointerRow);
-          const runRow = await this.db.universeRuns.get(pointer.runId);
-          if (runRow === undefined) {
-            throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
-          }
-          return this.parseRunRecord(runRow, pointer.runId).state;
-        },
-      );
+      return await this.db.transaction('r', [this.db.universeRuns, this.db.universeActive], async () => {
+        const pointerRow = await this.db.universeActive.get(UNIVERSE_ACTIVE_RECORD_ID);
+        if (pointerRow === undefined) return null;
+        const pointer = this.parseActiveRecord(pointerRow);
+        const runRow = await this.db.universeRuns.get(pointer.runId);
+        if (runRow === undefined) {
+          throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
+        }
+        return this.parseRunRecord(runRow, pointer.runId).state;
+      });
     } finally {
       this.recordTiming('load-active-run', totalStart);
     }
@@ -397,9 +353,7 @@ export class DexieUniverseRepository {
   async loadRun(runId: string): Promise<UniverseState | null> {
     const totalStart = this.perfObserver === null ? 0 : this.nowMs();
     try {
-      const record = await getParsedRecord(this.db.universeRuns, runId, (row) =>
-        this.parseRunRecord(row, runId),
-      );
+      const record = await getParsedRecord(this.db.universeRuns, runId, (row) => this.parseRunRecord(row, runId));
       return record?.state ?? null;
     } finally {
       this.recordTiming('load-run', totalStart);
@@ -412,34 +366,27 @@ export class DexieUniverseRepository {
    * listed and accessible, and nothing is rewritten or deleted on read.
    */
   async listSlots(): Promise<UniverseSaveSummary[]> {
-    return this.db.transaction(
-      'r',
-      [this.db.universeSlotSummaries, this.db.universeActive],
-      async () => {
-        let activeRunId: string | null = null;
-        const pointerRow = await this.db.universeActive.get(UNIVERSE_ACTIVE_RECORD_ID);
-        if (pointerRow !== undefined) {
-          try {
-            activeRunId = this.parseActiveRecord(pointerRow).runId;
-          } catch {
-            activeRunId = null;
-          }
+    return this.db.transaction('r', [this.db.universeSlotSummaries, this.db.universeActive], async () => {
+      let activeRunId: string | null = null;
+      const pointerRow = await this.db.universeActive.get(UNIVERSE_ACTIVE_RECORD_ID);
+      if (pointerRow !== undefined) {
+        try {
+          activeRunId = this.parseActiveRecord(pointerRow).runId;
+        } catch {
+          activeRunId = null;
         }
-        const rows = await this.db.universeSlotSummaries
-          .orderBy('updatedAtIso')
-          .reverse()
-          .toArray();
-        const summaries: UniverseSaveSummary[] = [];
-        for (const row of rows) {
-          try {
-            summaries.push(this.summaryView(this.parseSummaryRecord(row), activeRunId));
-          } catch {
-            // Skip only the unreadable summary row; healthy slots stay visible.
-          }
+      }
+      const rows = await this.db.universeSlotSummaries.orderBy('updatedAtIso').reverse().toArray();
+      const summaries: UniverseSaveSummary[] = [];
+      for (const row of rows) {
+        try {
+          summaries.push(this.summaryView(this.parseSummaryRecord(row), activeRunId));
+        } catch {
+          // Skip only the unreadable summary row; healthy slots stay visible.
         }
-        return summaries;
-      },
-    );
+      }
+      return summaries;
+    });
   }
 
   /**
@@ -455,12 +402,7 @@ export class DexieUniverseRepository {
     try {
       await this.db.transaction(
         'rw',
-        [
-          this.db.universeRuns,
-          this.db.universeSlotSummaries,
-          this.db.universeActive,
-          this.db.hotSeatScenarioRecords,
-        ],
+        [this.db.universeRuns, this.db.universeSlotSummaries, this.db.universeActive, this.db.hotSeatScenarioRecords],
         async () => {
           const existingRun = await this.db.universeRuns.get(run.runId);
           if (existingRun !== undefined) {
@@ -499,12 +441,7 @@ export class DexieUniverseRepository {
     try {
       await this.db.transaction(
         'rw',
-        [
-          this.db.universeRuns,
-          this.db.universeSlotSummaries,
-          this.db.universeActive,
-          this.db.hotSeatScenarioRecords,
-        ],
+        [this.db.universeRuns, this.db.universeSlotSummaries, this.db.universeActive, this.db.hotSeatScenarioRecords],
         async () => {
           const pointerRow = await this.db.universeActive.get(UNIVERSE_ACTIVE_RECORD_ID);
           if (pointerRow === undefined) {
@@ -512,9 +449,7 @@ export class DexieUniverseRepository {
           }
           const pointer = this.parseActiveRecord(pointerRow);
           if (pointer.runId !== validated.runId) {
-            throw new SaveConflictError(
-              `hot seat save run ${validated.runId} does not match the active run ${pointer.runId}`,
-            );
+            throw new SaveConflictError(`hot seat save run ${validated.runId} does not match the active run ${pointer.runId}`);
           }
           const summaryRow = await this.db.universeSlotSummaries.get(validated.runId);
           if (summaryRow === undefined) {
@@ -552,23 +487,19 @@ export class DexieUniverseRepository {
    * current active slot or pointer never blocks switching to a healthy save.
    */
   async selectSlot(runId: string): Promise<void> {
-    await this.db.transaction(
-      'rw',
-      [this.db.universeRuns, this.db.universeSlotSummaries, this.db.universeActive],
-      async () => {
-        const runRow = await this.db.universeRuns.get(runId);
-        if (runRow === undefined) {
-          throw new SaveConflictError(`hot seat save ${runId} does not exist`);
-        }
-        this.parseRunRecord(runRow, runId);
-        const summaryRow = await this.db.universeSlotSummaries.get(runId);
-        if (summaryRow === undefined) {
-          throw corruptSave(`hot seat slot ${runId} summary is missing`);
-        }
-        this.parseSummaryRecord(summaryRow, runId);
-        await this.db.universeActive.put(this.pointerForRun(runId));
-      },
-    );
+    await this.db.transaction('rw', [this.db.universeRuns, this.db.universeSlotSummaries, this.db.universeActive], async () => {
+      const runRow = await this.db.universeRuns.get(runId);
+      if (runRow === undefined) {
+        throw new SaveConflictError(`hot seat save ${runId} does not exist`);
+      }
+      this.parseRunRecord(runRow, runId);
+      const summaryRow = await this.db.universeSlotSummaries.get(runId);
+      if (summaryRow === undefined) {
+        throw corruptSave(`hot seat slot ${runId} summary is missing`);
+      }
+      this.parseSummaryRecord(summaryRow, runId);
+      await this.db.universeActive.put(this.pointerForRun(runId));
+    });
   }
 
   async renameSlot(runId: string, name: string): Promise<void> {
@@ -588,43 +519,29 @@ export class DexieUniverseRepository {
    * and state, revision reset to 0) without touching the active pointer or
    * scenario records, so the source timeline can diverge from the branch.
    */
-  async branchSlot(
-    sourceRunId: string,
-    branchRunId: string,
-    name: string,
-    nowIso: string,
-  ): Promise<void> {
+  async branchSlot(sourceRunId: string, branchRunId: string, name: string, nowIso: string): Promise<void> {
     const validatedName = universeSlotNameSchema.parse(name);
-    await this.db.transaction(
-      'rw',
-      [this.db.universeRuns, this.db.universeSlotSummaries],
-      async () => {
-        const sourceRow = await this.db.universeRuns.get(sourceRunId);
-        if (sourceRow === undefined) {
-          throw new SaveConflictError(`hot seat save ${sourceRunId} does not exist`);
-        }
-        const source = this.parseRunRecord(sourceRow, sourceRunId);
-        const existingRun = await this.db.universeRuns.get(branchRunId);
-        if (existingRun !== undefined) {
-          this.parseRunRecord(existingRun, branchRunId);
-          throw new SaveConflictError(`a hot seat save with run ${branchRunId} already exists`);
-        }
-        const existingSummary = await this.db.universeSlotSummaries.get(branchRunId);
-        if (existingSummary !== undefined) {
-          this.parseSummaryRecord(existingSummary, branchRunId);
-          throw new SaveConflictError(`a hot seat save with run ${branchRunId} already exists`);
-        }
-        const branched: UniverseState = {
-          ...source.state,
-          runId: branchRunId as UniverseState['runId'],
-          revision: 0,
-          updatedAtIso: nowIso,
-        };
-        const { run, summary } = this.recordsForState(branched, validatedName);
-        await this.db.universeRuns.put(run);
-        await this.db.universeSlotSummaries.put(summary);
-      },
-    );
+    await this.db.transaction('rw', [this.db.universeRuns, this.db.universeSlotSummaries], async () => {
+      const sourceRow = await this.db.universeRuns.get(sourceRunId);
+      if (sourceRow === undefined) {
+        throw new SaveConflictError(`hot seat save ${sourceRunId} does not exist`);
+      }
+      const source = this.parseRunRecord(sourceRow, sourceRunId);
+      const existingRun = await this.db.universeRuns.get(branchRunId);
+      if (existingRun !== undefined) {
+        this.parseRunRecord(existingRun, branchRunId);
+        throw new SaveConflictError(`a hot seat save with run ${branchRunId} already exists`);
+      }
+      const existingSummary = await this.db.universeSlotSummaries.get(branchRunId);
+      if (existingSummary !== undefined) {
+        this.parseSummaryRecord(existingSummary, branchRunId);
+        throw new SaveConflictError(`a hot seat save with run ${branchRunId} already exists`);
+      }
+      const branched: UniverseState = { ...source.state, runId: branchRunId as UniverseState['runId'], revision: 0, updatedAtIso: nowIso };
+      const { run, summary } = this.recordsForState(branched, validatedName);
+      await this.db.universeRuns.put(run);
+      await this.db.universeSlotSummaries.put(summary);
+    });
   }
 
   /**
@@ -632,33 +549,25 @@ export class DexieUniverseRepository {
    * run, all in one transaction. Scenario best/final records are retained.
    */
   async deleteSlot(runId: string): Promise<void> {
-    await this.db.transaction(
-      'rw',
-      [this.db.universeRuns, this.db.universeSlotSummaries, this.db.universeActive],
-      async () => {
-        await this.db.universeRuns.delete(runId);
-        await this.db.universeSlotSummaries.delete(runId);
-        const pointerRow = await this.db.universeActive.get(UNIVERSE_ACTIVE_RECORD_ID);
-        if (pointerRow === undefined) return;
-        try {
-          const pointer = this.parseActiveRecord(pointerRow);
-          if (pointer.runId === runId) {
-            await this.db.universeActive.delete(UNIVERSE_ACTIVE_RECORD_ID);
-          }
-        } catch {
-          // Leave a corrupt pointer intact; creating or selecting a healthy
-          // slot overwrites it and restores a usable active pointer.
+    await this.db.transaction('rw', [this.db.universeRuns, this.db.universeSlotSummaries, this.db.universeActive], async () => {
+      await this.db.universeRuns.delete(runId);
+      await this.db.universeSlotSummaries.delete(runId);
+      const pointerRow = await this.db.universeActive.get(UNIVERSE_ACTIVE_RECORD_ID);
+      if (pointerRow === undefined) return;
+      try {
+        const pointer = this.parseActiveRecord(pointerRow);
+        if (pointer.runId === runId) {
+          await this.db.universeActive.delete(UNIVERSE_ACTIVE_RECORD_ID);
         }
-      },
-    );
+      } catch {
+        // Leave a corrupt pointer intact; creating or selecting a healthy
+        // slot overwrites it and restores a usable active pointer.
+      }
+    });
   }
 
-  async loadScenarioRecord(
-    scenarioId: HotSeatScenarioId,
-  ): Promise<HotSeatScenarioRecordView | null> {
-    const record = await getParsedRecord(this.db.hotSeatScenarioRecords, scenarioId, (row) =>
-      this.parseScenarioRecord(row),
-    );
+  async loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecordView | null> {
+    const record = await getParsedRecord(this.db.hotSeatScenarioRecords, scenarioId, (row) => this.parseScenarioRecord(row));
     return record === null ? null : viewOf(record);
   }
 

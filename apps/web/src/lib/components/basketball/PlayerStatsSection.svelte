@@ -75,20 +75,12 @@
   } = $props();
 
   const showControls = $derived(
-    rows !== null &&
-      ((sideOptions !== null && sideOptions.length > 0 && onsidechange !== null) ||
-        onvalueschange !== null),
+    rows !== null && ((sideOptions !== null && sideOptions.length > 0 && onsidechange !== null) || onvalueschange !== null),
   );
-  const showHead = $derived(
-    title !== null || description !== null || actions !== null || showControls,
-  );
+  const showHead = $derived(title !== null || description !== null || actions !== null || showControls);
 </script>
 
-<section
-  class={['ui-stats-section', className]}
-  data-surface={surface}
-  aria-label={ariaLabel ?? undefined}
->
+<section class={['ui-stats-section', className]} data-surface={surface} aria-label={ariaLabel ?? undefined}>
   {#if showHead}
     <div class="ui-stats-head">
       {#if title !== null || description !== null}
@@ -103,15 +95,7 @@
             <div class="ui-stats-actions">{@render actions()}</div>
           {/if}
           {#if showControls}
-            <PlayerStatsControls
-              {sideOptions}
-              {side}
-              {onsidechange}
-              {sideLabel}
-              {values}
-              {onvalueschange}
-              {valuesLabel}
-            />
+            <PlayerStatsControls {sideOptions} {side} {onsidechange} {sideLabel} {values} {onvalueschange} {valuesLabel} />
           {/if}
         </div>
       {/if}

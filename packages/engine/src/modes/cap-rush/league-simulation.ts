@@ -1,21 +1,32 @@
-import type { CapRushBoxScore, CapRushLeagueGame, CapRushLeagueScheduleEntry, CapRushLockedInputs, CapRushTeamBox, HavocBattleInput, HavocBattleTeamInput, HavocTeamInput, HavocTeamResult } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_GAME_COUNT, HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, capRushLeagueGameSchema, capRushLeagueGameSeed } from '@hoop-rush/data-contracts';
+import type {
+  CapRushBoxScore,
+  CapRushLeagueGame,
+  CapRushLeagueScheduleEntry,
+  CapRushLockedInputs,
+  CapRushTeamBox,
+  HavocBattleInput,
+  HavocBattleTeamInput,
+  HavocTeamInput,
+  HavocTeamResult,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_GAME_COUNT,
+  HAVOC_MUTATION_CATALOG_VERSION,
+  HAVOC_RULES_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  capRushLeagueGameSchema,
+  capRushLeagueGameSeed,
+} from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { simulateHavocBattleSummary } from '../havoc/core/battle-game.ts';
 import { havocBattleGameResultDigest } from '../havoc/core/battle-digests.ts';
 import { capRushParticipantOf } from './box-score.ts';
 import { capRushBattleVersionSet } from './input.ts';
 
-export function capRushLeagueFieldOfLocked(
-  locked: CapRushLockedInputs,
-): { teamId: string; displayName: string; isUserTeam: boolean }[] {
+export function capRushLeagueFieldOfLocked(locked: CapRushLockedInputs): { teamId: string; displayName: string; isUserTeam: boolean }[] {
   return [
     { teamId: locked.human.teamId, displayName: locked.human.displayName, isUserTeam: true },
-    ...locked.opponents.map((entry) => ({
-      teamId: entry.team.teamId,
-      displayName: entry.team.displayName,
-      isUserTeam: false,
-    })),
+    ...locked.opponents.map((entry) => ({ teamId: entry.team.teamId, displayName: entry.team.displayName, isUserTeam: false })),
   ];
 }
 
@@ -60,8 +71,7 @@ function leagueIndexOf(locked: CapRushLockedInputs): CapRushLeagueIndex {
 
 export function capRushTeamById(locked: CapRushLockedInputs, teamId: string): HavocTeamInput {
   if (locked.human.teamId === teamId) return locked.human;
-  const team =
-    locked.leagueSchedule === undefined ? undefined : leagueIndexOf(locked).teams.get(teamId);
+  const team = locked.leagueSchedule === undefined ? undefined : leagueIndexOf(locked).teams.get(teamId);
   if (team === undefined) {
     const opponent = locked.opponents.find((entry) => entry.team.teamId === teamId);
     if (opponent === undefined) throw new Error(`cap rush league: unknown team ${teamId}`);
@@ -70,17 +80,11 @@ export function capRushTeamById(locked: CapRushLockedInputs, teamId: string): Ha
   return team;
 }
 
-export function capRushLeagueSlotGames(
-  locked: CapRushLockedInputs,
-  slot: number,
-): CapRushLeagueScheduleEntry[] {
+export function capRushLeagueSlotGames(locked: CapRushLockedInputs, slot: number): CapRushLeagueScheduleEntry[] {
   return [...(leagueIndexOf(locked).slotGames.get(slot) ?? [])];
 }
 
-export function capRushUserLeagueGameOf(
-  locked: CapRushLockedInputs,
-  slot: number,
-): CapRushLeagueScheduleEntry {
+export function capRushUserLeagueGameOf(locked: CapRushLockedInputs, slot: number): CapRushLeagueScheduleEntry {
   const game = leagueIndexOf(locked).userGameBySlot.get(slot);
   if (game === undefined) {
     throw new Error(`cap rush league: slot ${String(slot)} has no user game`);
@@ -100,11 +104,7 @@ function teamBoxOf(result: HavocTeamResult): CapRushTeamBox {
   };
 }
 
-export function capRushBoxOf(
-  home: HavocTeamResult,
-  away: HavocTeamResult,
-  overtimePeriods: number,
-): CapRushBoxScore {
+export function capRushBoxOf(home: HavocTeamResult, away: HavocTeamResult, overtimePeriods: number): CapRushBoxScore {
   return { home: teamBoxOf(home), away: teamBoxOf(away), overtimePeriods };
 }
 
@@ -143,8 +143,7 @@ export function simulateCapRushLeagueGame(input: {
     awayTeamId: entry.awayTeamId,
     homePoints: battle.result.home.points,
     awayPoints: battle.result.away.points,
-    winnerTeamId:
-      battle.result.home.points > battle.result.away.points ? entry.homeTeamId : entry.awayTeamId,
+    winnerTeamId: battle.result.home.points > battle.result.away.points ? entry.homeTeamId : entry.awayTeamId,
     box: capRushBoxOf(battle.result.home, battle.result.away, battle.result.overtimePeriods),
     inputDigest: battle.result.inputDigest,
     resultDigest: havocBattleGameResultDigest(battle.result),
@@ -163,19 +162,11 @@ export function simulateCapRushLeagueSlot(input: {
   const selected =
     input.partition === undefined
       ? entries
-      : entries.slice(
-          Math.ceil((entries.length * input.partition) / count),
-          Math.ceil((entries.length * (input.partition + 1)) / count),
-        );
-  return selected.map((entry) =>
-    simulateCapRushLeagueGame({ locked: input.locked, entry, context: input.context }),
-  );
+      : entries.slice(Math.ceil((entries.length * input.partition) / count), Math.ceil((entries.length * (input.partition + 1)) / count));
+  return selected.map((entry) => simulateCapRushLeagueGame({ locked: input.locked, entry, context: input.context }));
 }
 
-export function capRushNextLeagueSlot(
-  locked: CapRushLockedInputs,
-  accepted: number,
-): number | null {
+export function capRushNextLeagueSlot(locked: CapRushLockedInputs, accepted: number): number | null {
   if (locked.leagueSchedule === undefined) return null;
   const counts = leagueIndexOf(locked).slotCounts;
   let remaining = accepted;

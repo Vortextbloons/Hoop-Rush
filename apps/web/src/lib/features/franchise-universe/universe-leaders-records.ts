@@ -3,26 +3,13 @@ import { LEADER_BOARD_LIMIT, fallbackAbbreviation, finalizeEntries, teamMaps, ty
 import type { LeaderBoardView, LeaderCategory, LeaderCategoryMeta } from './universe-leaders-meta.ts';
 import { buildUniverseRecordBookView } from './universe-record-book.ts';
 
-export function buildRecordLeaderBoard(
-  state: UniverseState,
-  category: LeaderCategory,
-  meta: LeaderCategoryMeta,
-): LeaderBoardView {
+export function buildRecordLeaderBoard(state: UniverseState, category: LeaderCategory, meta: LeaderCategoryMeta): LeaderBoardView {
   const view = buildUniverseRecordBookView(state);
   const { playerById, teamById } = teamMaps(state);
   const drafts: LeaderDraft[] = [];
 
-  if (
-    category === 'seasonPoints' ||
-    category === 'seasonRebounds' ||
-    category === 'seasonAssists'
-  ) {
-    const key =
-      category === 'seasonPoints'
-        ? 'points'
-        : category === 'seasonRebounds'
-          ? 'rebounds'
-          : 'assists';
+  if (category === 'seasonPoints' || category === 'seasonRebounds' || category === 'seasonAssists') {
+    const key = category === 'seasonPoints' ? 'points' : category === 'seasonRebounds' ? 'rebounds' : 'assists';
     for (const entry of view.seasonLeaders[key]) {
       const team = teamById.get(entry.teamId);
       drafts.push({
@@ -81,9 +68,7 @@ export function buildRecordLeaderBoard(
     userBest: entries.find((entry) => entry.isUserTeam) ?? null,
     note: `${String(entries.length)} all-time marks · ${hasArchive ? `${String(view.archivedSeasons)} archived season${view.archivedSeasons === 1 ? '' : 's'}` : 'current season only'}`,
     emptyMessage:
-      entries.length === 0
-        ? 'No record book entries yet. Sim games and finish seasons to build the all-time record book.'
-        : null,
+      entries.length === 0 ? 'No record book entries yet. Sim games and finish seasons to build the all-time record book.' : null,
     totalCount: entries.length,
   };
 }

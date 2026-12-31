@@ -9,14 +9,9 @@ export const opponentStrengthSchema = z.object({
   winRate: z.number().min(0).max(1),
   percentile: z.number().min(0).max(1),
 });
-export const bracketOpponentSchema = opponentTeamSchema.extend({
-  strength: opponentStrengthSchema,
-});
+export const bracketOpponentSchema = opponentTeamSchema.extend({ strength: opponentStrengthSchema });
 export type BracketOpponent = z.infer<typeof bracketOpponentSchema>;
-export const bracketScheduleEntrySchema = z.object({
-  gameNumber: z.number().int().min(1).max(82),
-  opponentId: z.string().min(1).max(64),
-});
+export const bracketScheduleEntrySchema = z.object({ gameNumber: z.number().int().min(1).max(82), opponentId: z.string().min(1).max(64) });
 export type BracketScheduleEntry = z.infer<typeof bracketScheduleEntrySchema>;
 export const opponentBracketCoreSchema = z.object({
   bracketVersion: z.string().min(1).max(64),

@@ -4,13 +4,7 @@ import { DEFAULT_ERA_SIM_PROFILE, buildSimulationPlayer, seedFromString } from '
 import type { FullCourtGameInput } from './game.ts';
 import type { FullCourtAvailabilityEntry, FullCourtRotationPlanInput } from './rotation.ts';
 
-export const FULL_COURT_TEST_POSITIONS: SimulationPlayer['positions'][] = [
-  ['PG'],
-  ['SG'],
-  ['SF'],
-  ['PF'],
-  ['C'],
-];
+export const FULL_COURT_TEST_POSITIONS: SimulationPlayer['positions'][] = [['PG'], ['SG'], ['SF'], ['PF'], ['C']];
 
 export interface FullCourtTestPlayerOptions {
   readonly index: number;
@@ -28,9 +22,7 @@ export function fullCourtTestPlayer(options: FullCourtTestPlayerOptions): Simula
   if (positions === undefined) throw new Error('full court test: missing positions');
   const rating = options.rating ?? 70;
   const base = buildSimulationPlayer();
-  const ratings = Object.fromEntries(
-    Object.keys(base.ratings).map((key) => [key, rating]),
-  ) as SimulationPlayer['ratings'];
+  const ratings = Object.fromEntries(Object.keys(base.ratings).map((key) => [key, rating])) as SimulationPlayer['ratings'];
   return buildSimulationPlayer({
     playerId: playerIdSchema.parse(`${options.prefix}-${String(options.index)}`),
     displayName: `${options.prefix} ${String(options.index)}`,
@@ -125,20 +117,9 @@ export function availabilityOf(
   roster: readonly SimulationPlayer[],
   energy: (index: number) => number = () => 1,
 ): FullCourtAvailabilityEntry[] {
-  return roster.map((player, index) => ({
-    playerId: player.playerId,
-    available: true,
-    energy: energy(index),
-  }));
+  return roster.map((player, index) => ({ playerId: player.playerId, available: true, energy: energy(index) }));
 }
 
-export function staminaOf(
-  roster: readonly SimulationPlayer[],
-  stamina: (index: number) => number,
-): FullCourtAvailabilityEntry[] {
-  return roster.map((player, index) => ({
-    playerId: player.playerId,
-    available: true,
-    stamina: stamina(index),
-  }));
+export function staminaOf(roster: readonly SimulationPlayer[], stamina: (index: number) => number): FullCourtAvailabilityEntry[] {
+  return roster.map((player, index) => ({ playerId: player.playerId, available: true, stamina: stamina(index) }));
 }

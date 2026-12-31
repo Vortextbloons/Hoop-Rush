@@ -20,21 +20,9 @@ export interface LeagueAggregates {
   coverage: Record<string, number>;
   rows: number;
   pairs: {
-    stealShare: {
-      stl: number;
-      tov: number;
-      seasons: number;
-    } | null;
-    reboundSplit: {
-      oreb: number;
-      dreb: number;
-      seasons: number;
-    } | null;
-    turnoverPerPossession: {
-      tov: number;
-      possessions: number;
-      seasons: number;
-    } | null;
+    stealShare: { stl: number; tov: number; seasons: number } | null;
+    reboundSplit: { oreb: number; dreb: number; seasons: number } | null;
+    turnoverPerPossession: { tov: number; possessions: number; seasons: number } | null;
   };
 }
 export interface StintRow {
@@ -76,10 +64,7 @@ const FAMILY_KEY: Record<string, string> = {
   stl: 'steals',
   tov: 'turnovers',
 };
-export function deriveSeasonAggregatesFromStints(
-  season: string,
-  stints: readonly StintRow[],
-): LeagueAggregates {
+export function deriveSeasonAggregatesFromStints(season: string, stints: readonly StintRow[]): LeagueAggregates {
   const sums: Record<string, Sum> = {};
   const key = (name: string): Sum => {
     let sum = sums[name];
@@ -139,11 +124,7 @@ export function deriveSeasonAggregatesFromStints(
     pf: sums['pf']?.total ?? 0,
     coverage,
     rows: stints.length,
-    pairs: {
-      stealShare: null,
-      reboundSplit: null,
-      turnoverPerPossession: null,
-    },
+    pairs: { stealShare: null, reboundSplit: null, turnoverPerPossession: null },
   };
 }
 export function deriveLeagueAggregates(seasons: readonly string[]): LeagueAggregates {
@@ -165,11 +146,7 @@ export function deriveLeagueAggregates(seasons: readonly string[]): LeagueAggreg
     pf: 0,
     coverage: {},
     rows: 0,
-    pairs: {
-      stealShare: null,
-      reboundSplit: null,
-      turnoverPerPossession: null,
-    },
+    pairs: { stealShare: null, reboundSplit: null, turnoverPerPossession: null },
   };
   let first: LeagueAggregates | null = null;
   const pairSeasons = {
@@ -181,21 +158,7 @@ export function deriveLeagueAggregates(seasons: readonly string[]): LeagueAggreg
     const stints = readJson(join(NBA_ROOT, season, 'stints.json')) as StintRow[];
     const a = deriveSeasonAggregatesFromStints(season, stints);
     if (first === null) first = a;
-    for (const key of [
-      'points',
-      'fga',
-      'fgm',
-      'tpa',
-      'tpm',
-      'fta',
-      'ftm',
-      'oreb',
-      'dreb',
-      'ast',
-      'stl',
-      'tov',
-      'pf',
-    ] as const) {
+    for (const key of ['points', 'fga', 'fgm', 'tpa', 'tpm', 'fta', 'ftm', 'oreb', 'dreb', 'ast', 'stl', 'tov', 'pf'] as const) {
       const value = a[key];
       combined[key] += value ?? 0;
     }
@@ -233,24 +196,15 @@ export function deriveLeagueAggregates(seasons: readonly string[]): LeagueAggreg
   combined.tov = family('tov');
   const oreb = combined.oreb;
   const tov = combined.tov;
-  combined.possessions =
-    oreb === null || tov === null ? null : combined.fga + 0.44 * combined.fta - oreb + tov;
+  combined.possessions = oreb === null || tov === null ? null : combined.fga + 0.44 * combined.fta - oreb + tov;
   combined.pairs = {
     stealShare:
       pairSeasons.stealShare.count > 0
-        ? {
-            stl: pairSeasons.stealShare.stl,
-            tov: pairSeasons.stealShare.tov,
-            seasons: pairSeasons.stealShare.count,
-          }
+        ? { stl: pairSeasons.stealShare.stl, tov: pairSeasons.stealShare.tov, seasons: pairSeasons.stealShare.count }
         : null,
     reboundSplit:
       pairSeasons.reboundSplit.count > 0
-        ? {
-            oreb: pairSeasons.reboundSplit.oreb,
-            dreb: pairSeasons.reboundSplit.dreb,
-            seasons: pairSeasons.reboundSplit.count,
-          }
+        ? { oreb: pairSeasons.reboundSplit.oreb, dreb: pairSeasons.reboundSplit.dreb, seasons: pairSeasons.reboundSplit.count }
         : null,
     turnoverPerPossession:
       pairSeasons.turnoverPerPossession.count > 0

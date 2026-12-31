@@ -12,11 +12,7 @@ export function franchiseTeamVars(teamId: string | null | undefined): string {
 
 /** Team identity object for TeamLogo fallbacks and color-coded surfaces. */
 export function franchiseTeamIdentity(teamId: string) {
-  return {
-    teamId,
-    abbreviation: franchiseAbbreviation(teamId),
-    colors: teamColorsOf(teamId),
-  };
+  return { teamId, abbreviation: franchiseAbbreviation(teamId), colors: teamColorsOf(teamId) };
 }
 
 /** Compact franchise nickname for dense pickers ("Portland Trail Blazers" -> "Trail Blazers"). */

@@ -6,36 +6,23 @@ import { hotSeatScenarioDefinition } from './definitions.ts';
 import { buildScenarioCustomUserRoster, buildScenarioPlayers } from './players.ts';
 import type { CreateHotSeatScenarioStateInput, HotSeatScenarioDefinition } from './types.ts';
 
-export function applyScenarioPickObligations(
-  state: UniverseState,
-  definition: HotSeatScenarioDefinition,
-): UniverseState {
+export function applyScenarioPickObligations(state: UniverseState, definition: HotSeatScenarioDefinition): UniverseState {
   const teamIds = new Set<string>(state.teams.map((team) => team.teamId));
   // Historical scenarios carry no randomized debt: every baseline pick is
   // the original team's own unprotected pick, then modeled obligations
   // (and only modeled obligations) move or protect picks below.
   const assets: UniverseDraftAsset[] = state.draftAssets.map((asset) =>
-    asset.kind === 'pick'
-      ? { ...asset, ownerTeamId: asset.originalTeamId, protection: 'unprotected' as const }
-      : { ...asset },
+    asset.kind === 'pick' ? { ...asset, ownerTeamId: asset.originalTeamId, protection: 'unprotected' as const } : { ...asset },
   );
   const findPickIndex = (originalTeamId: string, draftYear: number, round: 1 | 2): number =>
     assets.findIndex(
-      (asset) =>
-        asset.kind === 'pick' &&
-        asset.originalTeamId === originalTeamId &&
-        asset.draftYear === draftYear &&
-        asset.round === round,
+      (asset) => asset.kind === 'pick' && asset.originalTeamId === originalTeamId && asset.draftYear === draftYear && asset.round === round,
     );
 
   for (const obligation of definition.pickObligations) {
     if (obligation.kind === 'remove') {
       if (obligation.originalTeamId === undefined) continue;
-      const index = findPickIndex(
-        obligation.originalTeamId,
-        obligation.draftYear,
-        obligation.round,
-      );
+      const index = findPickIndex(obligation.originalTeamId, obligation.draftYear, obligation.round);
       if (index >= 0) assets.splice(index, 1);
       continue;
     }
@@ -75,11 +62,7 @@ export function applyScenarioPickObligations(
     if (index >= 0) {
       const current = assets[index];
       if (current?.kind === 'pick') {
-        assets[index] = {
-          ...current,
-          ownerTeamId: obligation.ownerTeamId,
-          protection: obligation.protection ?? current.protection,
-        };
+        assets[index] = { ...current, ownerTeamId: obligation.ownerTeamId, protection: obligation.protection ?? current.protection };
       }
     } else {
       assets.push({
@@ -94,10 +77,7 @@ export function applyScenarioPickObligations(
     }
   }
 
-  return {
-    ...state,
-    draftAssets: assets.sort((left, right) => compareIds(left.pickId, right.pickId)),
-  };
+  return { ...state, draftAssets: assets.sort((left, right) => compareIds(left.pickId, right.pickId)) };
 }
 
 /** Attach `header.scenarioId`; the state schema carries the optional field. */
@@ -114,14 +94,10 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
     );
   }
   if (season.teams.length < 2) {
-    throw new Error(
-      `hot seat scenario ${definition.id}: season ${definition.seasonKey} needs at least 2 teams`,
-    );
+    throw new Error(`hot seat scenario ${definition.id}: season ${definition.seasonKey} needs at least 2 teams`);
   }
   if (!season.teams.some((team) => team.teamId === definition.userTeamId)) {
-    throw new Error(
-      `hot seat scenario ${definition.id}: user team ${definition.userTeamId} missing from ${definition.seasonKey}`,
-    );
+    throw new Error(`hot seat scenario ${definition.id}: user team ${definition.userTeamId} missing from ${definition.seasonKey}`);
   }
   const teams: UniverseInitialTeam[] = season.teams.map((team) => ({
     teamId: team.teamId,
@@ -142,15 +118,10 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
             definition,
             runSeed: input.runSeed,
             takenNames: new Set(
-              leaguePlayers
-                .filter((player) => player.teamId !== definition.userTeamId)
-                .map((player) => player.displayName),
+              leaguePlayers.filter((player) => player.teamId !== definition.userTeamId).map((player) => player.displayName),
             ),
           }),
-        ].sort(
-          (left, right) =>
-            compareIds(left.teamId, right.teamId) || compareIds(left.playerId, right.playerId),
-        );
+        ].sort((left, right) => compareIds(left.teamId, right.teamId) || compareIds(left.playerId, right.playerId));
   const base = createUniverseBaseState({
     runId: input.runId,
     runSeed: input.runSeed,

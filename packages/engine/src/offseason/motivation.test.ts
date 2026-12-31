@@ -1,17 +1,33 @@
 import { describe, expect, it } from 'bun:test';
-import { OFFSEASON_MOTIVATION_TAGS, seedFromString, seedSchema, type OffseasonContractType, type OffseasonMotivation } from '@hoop-rush/data-contracts';
-import { OFFSEASON_MOTIVATION_LABELS, assignFreeAgentMotivations, buildContractOffer, championshipOddsFromWins, counterOfferForFreeAgent, evaluateFreeAgentOffers, motivationForPlayer, motivationWeightsFor, projectRoleForPlayer, roleUtilityFor, type FreeAgentEvaluationPlayer, type FreeAgentOfferCandidate, type FreeAgentPitch, type ProjectedRole } from './index.ts';
+import {
+  OFFSEASON_MOTIVATION_TAGS,
+  seedFromString,
+  seedSchema,
+  type OffseasonContractType,
+  type OffseasonMotivation,
+} from '@hoop-rush/data-contracts';
+import {
+  OFFSEASON_MOTIVATION_LABELS,
+  assignFreeAgentMotivations,
+  buildContractOffer,
+  championshipOddsFromWins,
+  counterOfferForFreeAgent,
+  evaluateFreeAgentOffers,
+  motivationForPlayer,
+  motivationWeightsFor,
+  projectRoleForPlayer,
+  roleUtilityFor,
+  type FreeAgentEvaluationPlayer,
+  type FreeAgentOfferCandidate,
+  type FreeAgentPitch,
+  type ProjectedRole,
+} from './index.ts';
 
 const SEED = seedSchema.parse(seedFromString('motivation-test-seed'));
 const SEASON_YEAR = 2026;
 
 function role(overrides: Partial<ProjectedRole> = {}): ProjectedRole {
-  return {
-    rotationRank: 1,
-    projectedMinutes: 35,
-    usageRate: 0.3,
-    ...overrides,
-  };
+  return { rotationRank: 1, projectedMinutes: 35, usageRate: 0.3, ...overrides };
 }
 
 const STAR_OPTION = role();
@@ -30,13 +46,7 @@ function candidate(
   },
 ): FreeAgentOfferCandidate {
   return {
-    team: {
-      teamId,
-      displayName: teamId.toUpperCase(),
-      wins,
-      role: teamRole,
-      ...(input.pitch === undefined ? {} : { pitch: input.pitch }),
-    },
+    team: { teamId, displayName: teamId.toUpperCase(), wins, role: teamRole, ...(input.pitch === undefined ? {} : { pitch: input.pitch }) },
     offer: buildContractOffer({
       offerId: `offer-${teamId}-${String(input.salaryDollars)}-${String(input.years)}-${input.option ?? 'none'}`,
       teamId,
@@ -49,10 +59,7 @@ function candidate(
   };
 }
 
-function player(
-  motivation: OffseasonMotivation,
-  overrides: Partial<FreeAgentEvaluationPlayer> = {},
-): FreeAgentEvaluationPlayer {
+function player(motivation: OffseasonMotivation, overrides: Partial<FreeAgentEvaluationPlayer> = {}): FreeAgentEvaluationPlayer {
   return {
     playerId: 'p-1',
     displayName: 'Test Veteran',
@@ -67,16 +74,8 @@ function player(
 
 describe('free-agent motivation tags', () => {
   it('assigns seeded, visible, deterministic motivation tags', () => {
-    const first = motivationForPlayer(
-      { playerId: 'p-1', age: 31, overall: 82, birdRights: true },
-      SEED,
-      SEASON_YEAR,
-    );
-    const second = motivationForPlayer(
-      { playerId: 'p-1', age: 31, overall: 82, birdRights: true },
-      SEED,
-      SEASON_YEAR,
-    );
+    const first = motivationForPlayer({ playerId: 'p-1', age: 31, overall: 82, birdRights: true }, SEED, SEASON_YEAR);
+    const second = motivationForPlayer({ playerId: 'p-1', age: 31, overall: 82, birdRights: true }, SEED, SEASON_YEAR);
     expect(first).toBe(second);
     expect(OFFSEASON_MOTIVATION_TAGS).toContain(first);
     expect(OFFSEASON_MOTIVATION_LABELS[first].length).toBeGreaterThan(0);
@@ -124,26 +123,15 @@ describe('motivation-driven offer selection', () => {
     const result = evaluateFreeAgentOffers({
       player: player('ring-chaser', { age: 34, overall: 80 }),
       offers: [
-        candidate('rebuilder', 25, STAR_OPTION, {
-          salaryDollars: 12_000_000,
-          years: 2,
-        }),
-        candidate('contender', 58, FOURTH_OPTION, {
-          salaryDollars: 2_500_000,
-          years: 1,
-          contractType: 'veteran-minimum',
-        }),
+        candidate('rebuilder', 25, STAR_OPTION, { salaryDollars: 12_000_000, years: 2 }),
+        candidate('contender', 58, FOURTH_OPTION, { salaryDollars: 2_500_000, years: 1, contractType: 'veteran-minimum' }),
       ],
     });
     expect(result.winningTeamId).toBe('contender');
     expect(result.runnerUpTeamId).toBe('rebuilder');
     expect(result.winningOffer?.contractType).toBe('veteran-minimum');
-    expect(result.winningOffer?.guaranteedDollars).toBeLessThan(
-      result.runnerUpOffer?.guaranteedDollars ?? 0,
-    );
-    expect(result.winningScore?.titleScore ?? 0).toBeGreaterThan(
-      result.runnerUpScore?.titleScore ?? 0,
-    );
+    expect(result.winningOffer?.guaranteedDollars).toBeLessThan(result.runnerUpOffer?.guaranteedDollars ?? 0);
+    expect(result.winningScore?.titleScore ?? 0).toBeGreaterThan(result.runnerUpScore?.titleScore ?? 0);
     expect(result.reason).toContain('Ring Chaser');
     expect(result.reason.toLowerCase()).toContain('title');
   });
@@ -152,24 +140,14 @@ describe('motivation-driven offer selection', () => {
     const result = evaluateFreeAgentOffers({
       player: player('spotlight-seeker', { age: 27, overall: 86 }),
       offers: [
-        candidate('contender', 60, FOURTH_OPTION, {
-          salaryDollars: 30_000_000,
-          years: 4,
-        }),
-        candidate('rebuilder', 30, STAR_OPTION, {
-          salaryDollars: 15_000_000,
-          years: 4,
-        }),
+        candidate('contender', 60, FOURTH_OPTION, { salaryDollars: 30_000_000, years: 4 }),
+        candidate('rebuilder', 30, STAR_OPTION, { salaryDollars: 15_000_000, years: 4 }),
       ],
     });
     expect(result.winningTeamId).toBe('rebuilder');
     expect(result.runnerUpTeamId).toBe('contender');
-    expect(result.winningScore?.roleUtility).toBeGreaterThan(
-      result.runnerUpScore?.roleUtility ?? 0,
-    );
-    expect(result.winningOffer?.guaranteedDollars).toBeLessThan(
-      result.runnerUpOffer?.guaranteedDollars ?? 0,
-    );
+    expect(result.winningScore?.roleUtility).toBeGreaterThan(result.runnerUpScore?.roleUtility ?? 0);
+    expect(result.winningOffer?.guaranteedDollars).toBeLessThan(result.runnerUpOffer?.guaranteedDollars ?? 0);
     expect(result.reason).toContain('Spotlight Seeker');
     expect(result.reason).toContain('1st option');
     expect(result.reason).toContain('4th option');
@@ -179,15 +157,8 @@ describe('motivation-driven offer selection', () => {
     const result = evaluateFreeAgentOffers({
       player: player('bag-chaser', { age: 28, overall: 84 }),
       offers: [
-        candidate('contender', 60, FOURTH_OPTION, {
-          salaryDollars: 25_000_000,
-          years: 4,
-          option: 'player',
-        }),
-        candidate('rebuilder', 25, FOURTH_OPTION, {
-          salaryDollars: 20_000_000,
-          years: 4,
-        }),
+        candidate('contender', 60, FOURTH_OPTION, { salaryDollars: 25_000_000, years: 4, option: 'player' }),
+        candidate('rebuilder', 25, FOURTH_OPTION, { salaryDollars: 20_000_000, years: 4 }),
       ],
     });
     expect(result.winningTeamId).toBe('rebuilder');
@@ -204,30 +175,18 @@ describe('motivation-driven offer selection', () => {
       candidate('outsider', 55, STAR_OPTION, { salaryDollars: 20_000_000, years: 4 }),
     ];
     const loyal = evaluateFreeAgentOffers({
-      player: player('loyalist', {
-        age: 29,
-        overall: 84,
-        incumbentTeamId: 'home',
-        franchisePatience: 85,
-      }),
+      player: player('loyalist', { age: 29, overall: 84, incumbentTeamId: 'home', franchisePatience: 85 }),
       offers,
     });
     expect(loyal.winningTeamId).toBe('home');
     expect(loyal.runnerUpTeamId).toBe('outsider');
-    expect(loyal.winningOffer?.guaranteedDollars).toBeLessThan(
-      loyal.runnerUpOffer?.guaranteedDollars ?? 0,
-    );
+    expect(loyal.winningOffer?.guaranteedDollars).toBeLessThan(loyal.runnerUpOffer?.guaranteedDollars ?? 0);
     expect(loyal.winningScore?.loyaltyApplied).toBe(true);
     expect(loyal.reason).toContain('Loyalist stayed');
     expect(loyal.reason).toContain('home-team discount');
 
     const broken = evaluateFreeAgentOffers({
-      player: player('loyalist', {
-        age: 29,
-        overall: 84,
-        incumbentTeamId: 'home',
-        franchisePatience: 50,
-      }),
+      player: player('loyalist', { age: 29, overall: 84, incumbentTeamId: 'home', franchisePatience: 50 }),
       offers,
     });
     expect(broken.winningTeamId).toBe('outsider');
@@ -242,14 +201,8 @@ describe('motivation-driven offer selection', () => {
       candidate('beta', 50, STAR_OPTION, { salaryDollars: 10_000_000, years: 2 }),
       candidate('alpha', 50, STAR_OPTION, { salaryDollars: 10_000_000, years: 2 }),
     ];
-    const first = evaluateFreeAgentOffers({
-      player: player('bag-chaser'),
-      offers: identical,
-    });
-    const second = evaluateFreeAgentOffers({
-      player: player('bag-chaser'),
-      offers: [...identical].reverse(),
-    });
+    const first = evaluateFreeAgentOffers({ player: player('bag-chaser'), offers: identical });
+    const second = evaluateFreeAgentOffers({ player: player('bag-chaser'), offers: [...identical].reverse() });
     expect(first.winningTeamId).toBe('alpha');
     expect(second.winningTeamId).toBe('alpha');
     expect(first.winningScore?.totalScore).toBe(second.winningScore?.totalScore);
@@ -257,64 +210,40 @@ describe('motivation-driven offer selection', () => {
 
   it('stops prime stars from taking a minimum to chase a ring, while veterans still can', () => {
     const offers = [
-      candidate('contender', 64, STAR_OPTION, {
-        salaryDollars: 2_500_000,
-        years: 2,
-        contractType: 'veteran-minimum',
-      }),
-      candidate('mediocre-rich', 45, STAR_OPTION, {
-        salaryDollars: 50_000_000,
-        years: 4,
-      }),
+      candidate('contender', 64, STAR_OPTION, { salaryDollars: 2_500_000, years: 2, contractType: 'veteran-minimum' }),
+      candidate('mediocre-rich', 45, STAR_OPTION, { salaryDollars: 50_000_000, years: 4 }),
     ];
     const prime = evaluateFreeAgentOffers({
-      player: player('ring-chaser', {
-        age: 26,
-        overall: 96,
-        expectedAnnualSalaryDollars: 50_000_000,
-      }),
+      player: player('ring-chaser', { age: 26, overall: 96, expectedAnnualSalaryDollars: 50_000_000 }),
       offers,
     });
     expect(prime.winningTeamId).toBe('mediocre-rich');
     expect(prime.runnerUpScore?.moneyFloorPenalty ?? 0).toBeGreaterThan(0);
 
     const veteran = evaluateFreeAgentOffers({
-      player: player('ring-chaser', {
-        age: 34,
-        overall: 96,
-        expectedAnnualSalaryDollars: 50_000_000,
-      }),
+      player: player('ring-chaser', { age: 34, overall: 96, expectedAnnualSalaryDollars: 50_000_000 }),
       offers,
     });
     expect(veteran.winningTeamId).toBe('contender');
     expect(veteran.runnerUpScore?.moneyFloorPenalty).toBe(0);
 
-    expect(
-      motivationWeightsFor({ age: 26, overall: 96, birdRights: true })['ring-chaser'],
-    ).toBeLessThan(motivationWeightsFor({ age: 34, overall: 96, birdRights: true })['ring-chaser']);
+    expect(motivationWeightsFor({ age: 26, overall: 96, birdRights: true })['ring-chaser']).toBeLessThan(
+      motivationWeightsFor({ age: 34, overall: 96, birdRights: true })['ring-chaser'],
+    );
   });
 
   it('keeps young players off ring-chaser and stops older vets from taking 50% cuts for usage', () => {
-    expect(motivationWeightsFor({ age: 20, overall: 89, birdRights: false })['ring-chaser']).toBe(
-      0,
-    );
-    expect(
-      motivationWeightsFor({ age: 36, overall: 82, birdRights: false })['spotlight-seeker'],
-    ).toBe(0);
+    expect(motivationWeightsFor({ age: 20, overall: 89, birdRights: false })['ring-chaser']).toBe(0);
+    expect(motivationWeightsFor({ age: 36, overall: 82, birdRights: false })['spotlight-seeker']).toBe(0);
 
     const vetResult = evaluateFreeAgentOffers({
       player: player('spotlight-seeker', { age: 36, overall: 82 }),
       offers: [
         candidate('team-small', 48, STAR_OPTION, { salaryDollars: 6_000_000, years: 2 }),
-        candidate(
-          'team-big',
-          42,
-          role({ rotationRank: 2, projectedMinutes: 33, usageRate: 0.26 }),
-          {
-            salaryDollars: 12_000_000,
-            years: 2,
-          },
-        ),
+        candidate('team-big', 42, role({ rotationRank: 2, projectedMinutes: 33, usageRate: 0.26 }), {
+          salaryDollars: 12_000_000,
+          years: 2,
+        }),
       ],
     });
     expect(vetResult.winningTeamId).toBe('team-big');
@@ -339,27 +268,14 @@ describe('motivation-driven offer selection', () => {
     expect(result.winningScore?.effectiveRole.rotationRank).toBe(1);
     expect(result.winningScore?.promisedMinutes).toBe(34);
     // The promise lifts a 4th-option projection to a genuine 1st-option role.
-    expect(result.winningScore?.roleUtility ?? 0).toBeGreaterThanOrEqual(
-      (result.runnerUpScore?.roleUtility ?? 0) - 5,
-    );
+    expect(result.winningScore?.roleUtility ?? 0).toBeGreaterThanOrEqual((result.runnerUpScore?.roleUtility ?? 0) - 5);
     expect(result.reason).toContain('1st option');
   });
 
   it('scores development and city only when a pitch is present, leaving pitch-free totals untouched', () => {
-    const plain = candidate('alpha', 50, STAR_OPTION, {
-      salaryDollars: 12_000_000,
-      years: 3,
-    });
-    const zeroPitch = candidate('alpha', 50, STAR_OPTION, {
-      salaryDollars: 12_000_000,
-      years: 3,
-      pitch: { development: 0, city: 0 },
-    });
-    const richPitch = candidate('alpha', 50, STAR_OPTION, {
-      salaryDollars: 12_000_000,
-      years: 3,
-      pitch: { development: 90, city: 90 },
-    });
+    const plain = candidate('alpha', 50, STAR_OPTION, { salaryDollars: 12_000_000, years: 3 });
+    const zeroPitch = candidate('alpha', 50, STAR_OPTION, { salaryDollars: 12_000_000, years: 3, pitch: { development: 0, city: 0 } });
+    const richPitch = candidate('alpha', 50, STAR_OPTION, { salaryDollars: 12_000_000, years: 3, pitch: { development: 90, city: 90 } });
     const evalPlayer = player('spotlight-seeker', { age: 24, overall: 84 });
     const plainResult = evaluateFreeAgentOffers({ player: evalPlayer, offers: [plain] });
     const zeroResult = evaluateFreeAgentOffers({ player: evalPlayer, offers: [zeroPitch] });
@@ -369,9 +285,7 @@ describe('motivation-driven offer selection', () => {
     expect(plainResult.winningScore?.cityScore).toBe(0);
     expect(richResult.winningScore?.developmentScore ?? 0).toBeGreaterThan(0);
     expect(richResult.winningScore?.cityScore ?? 0).toBeGreaterThan(0);
-    expect(richResult.winningScore?.totalScore ?? 0).toBeGreaterThan(
-      plainResult.winningScore?.totalScore ?? 0,
-    );
+    expect(richResult.winningScore?.totalScore ?? 0).toBeGreaterThan(plainResult.winningScore?.totalScore ?? 0);
 
     // Bag Chasers ignore city/development entirely, pitch or not.
     const bagPlayer = player('bag-chaser', { age: 24, overall: 84 });
@@ -399,12 +313,7 @@ describe('motivation-driven offer selection', () => {
       years: 4,
       option: 'none',
     });
-    const input = {
-      player: player('spotlight-seeker', { age: 27, overall: 86 }),
-      currentOffer,
-      rivalOffer,
-      projectedRole: FOURTH_OPTION,
-    };
+    const input = { player: player('spotlight-seeker', { age: 27, overall: 86 }), currentOffer, rivalOffer, projectedRole: FOURTH_OPTION };
     const first = counterOfferForFreeAgent(input);
     const second = counterOfferForFreeAgent(input);
     expect(first).toEqual(second);

@@ -1,8 +1,30 @@
 import { getPersistence } from '#lib/persistence.js';
 import type { CapRushMultiplayerCheckpointInput } from '@hoop-rush/persistence';
 import { CapRushMultiplayerRunner, CapRushMultiplayerProjectionRejection } from './cap-rush-multiplayer-runner.js';
-import type { CapRushLeagueGame, CapRushMultiplayerCommand, CapRushMultiplayerCommandPayload, CapRushMultiplayerCommandReceipt, CapRushMultiplayerCreateInput, CapRushMultiplayerRoomMembership, CapRushMultiplayerRoomSnapshot, CapRushMultiplayerSeatId, CapRushMultiplayerSubmitInput, CapRushMultiplayerSync, CapRushMultiplayerState, CapRushMultiplayerTransport, CapRushMultiplayerVerificationReceipt } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, CAP_RUSH_MULTIPLAYER_VERSION, capRushMultiplayerRoomSnapshotSchema, capRushMultiplayerSettingsSchema, commandIdSchema, idSchema, seedSchema } from '@hoop-rush/data-contracts';
+import type {
+  CapRushLeagueGame,
+  CapRushMultiplayerCommand,
+  CapRushMultiplayerCommandPayload,
+  CapRushMultiplayerCommandReceipt,
+  CapRushMultiplayerCreateInput,
+  CapRushMultiplayerRoomMembership,
+  CapRushMultiplayerRoomSnapshot,
+  CapRushMultiplayerSeatId,
+  CapRushMultiplayerSubmitInput,
+  CapRushMultiplayerSync,
+  CapRushMultiplayerState,
+  CapRushMultiplayerTransport,
+  CapRushMultiplayerVerificationReceipt,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
+  CAP_RUSH_MULTIPLAYER_VERSION,
+  capRushMultiplayerRoomSnapshotSchema,
+  capRushMultiplayerSettingsSchema,
+  commandIdSchema,
+  idSchema,
+  seedSchema,
+} from '@hoop-rush/data-contracts';
 import { capRushMultiplayerStateDigest, createCapRushMultiplayerState } from '@hoop-rush/engine';
 import { capRushMultiplayerDeadlineOf } from '@hoop-rush/application/cap-rush-multiplayer';
 import { createRealtimeRoomRegistry, getMultiplayerClient } from '#lib/supabase-runtime.js';
@@ -48,8 +70,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
   private readonly snapshots = new Map<string, CapRushMultiplayerRoomSnapshot>();
   private readonly pendingCheckpoints = new Map<string, CapRushMultiplayerCheckpointInput>();
   private readonly stateDigests = new WeakMap<CapRushMultiplayerState, string>();
-  private cachedEnvironment: import('@hoop-rush/engine').CapRushMultiplayerEnvironment | null =
-    null;
+  private cachedEnvironment: import('@hoop-rush/engine').CapRushMultiplayerEnvironment | null = null;
   private readonly rooms = createRealtimeRoomRegistry({
     label: 'Cap Rush',
     topic: (roomId) => `cap-rush-multiplayer:${roomId}`,
@@ -67,25 +88,15 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
       versionLocks: data.versionLocks,
     });
     const client = await getMultiplayerClient();
-    const created = await client.rpc('cap_rush_multiplayer_room_create', {
-      p_variant: input.variant,
-      p_settings: settings,
-    });
+    const created = await client.rpc('cap_rush_multiplayer_room_create', { p_variant: input.variant, p_settings: settings });
     if (created.error) throw new Error(created.error.message);
     const row = recordOf(created.data);
     const roomId = idSchema.parse(requiredString(row, 'roomId'));
     const rootSeed = seedSchema.parse(requiredString(row, 'rootSeed'));
     const state = createCapRushMultiplayerState(rootSeed);
-    const initialized = await client.rpc('cap_rush_multiplayer_room_init', {
-      p_room_id: roomId,
-      p_state: state,
-    });
+    const initialized = await client.rpc('cap_rush_multiplayer_room_init', { p_room_id: roomId, p_state: state });
     if (initialized.error) throw new Error(initialized.error.message);
-    return {
-      roomId,
-      participantId: 'p1',
-      code: requiredString(row, 'code'),
-    };
+    return { roomId, participantId: 'p1', code: requiredString(row, 'code') };
   }
 
   async preview(code: string): Promise<CapRushMultiplayerRoomSnapshot> {
@@ -100,11 +111,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
     const result = await client.rpc('cap_rush_multiplayer_room_join', { p_code: code });
     if (result.error) throw new Error(result.error.message);
     const row = recordOf(result.data);
-    return {
-      roomId: idSchema.parse(requiredString(row, 'roomId')),
-      participantId: 'p2',
-      code,
-    };
+    return { roomId: idSchema.parse(requiredString(row, 'roomId')), participantId: 'p2', code };
   }
 
   async resume(roomId: string): Promise<CapRushMultiplayerRoomMembership> {
@@ -135,21 +142,14 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
       }
     }
     const cursor = previous ? Math.min(afterOrdinal, previous.commandCount - 1) : -1;
-    const result = await client.rpc('cap_rush_multiplayer_room_sync', {
-      p_room_id: roomId,
-      p_after_ordinal: cursor,
-    });
+    const result = await client.rpc('cap_rush_multiplayer_room_sync', { p_room_id: roomId, p_after_ordinal: cursor });
     if (result.error) throw new Error(result.error.message);
     const row = recordOf(result.data);
     const rawRoom = recordOf(row.room);
     const protocol = recordOf(recordOf(rawRoom.settings).versionLocks).multiplayerVersion;
     if (typeof protocol === 'string' && protocol !== CAP_RUSH_MULTIPLAYER_VERSION)
-      throw new Error(
-        'This room uses the old Cap Rush multiplayer protocol. Leave the lobby and create a new Cap Rush match.',
-      );
-    const commands: CapRushMultiplayerCommand[] = (
-      (row.commands as CommandRow[] | undefined) ?? []
-    ).map((command) => ({
+      throw new Error('This room uses the old Cap Rush multiplayer protocol. Leave the lobby and create a new Cap Rush match.');
+    const commands: CapRushMultiplayerCommand[] = ((row.commands as CommandRow[] | undefined) ?? []).map((command) => ({
       schemaVersion: CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
       roomId: idSchema.parse(roomId),
       commandId: commandIdSchema.parse(command.command_id),
@@ -163,28 +163,18 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
     if (recordOf(rawRoom.state)._localSimulation === true) {
       const settings = capRushMultiplayerSettingsSchema.parse(rawRoom.settings);
       const rootSeed = seedSchema.parse(rawRoom.rootSeed);
-      const pending = commands.filter(
-        (command) => command.ordinal >= (previous?.commandCount ?? 0),
-      );
+      const pending = commands.filter((command) => command.ordinal >= (previous?.commandCount ?? 0));
       const start = previous?.commandCount ?? 0;
       for (let index = 0; index < pending.length; index += 1) {
-        if (pending[index]?.ordinal !== start + index)
-          throw new Error('cap rush command log has a gap');
+        if (pending[index]?.ordinal !== start + index) throw new Error('cap rush command log has a gap');
       }
-      if (start + pending.length !== rawRoom.commandCount)
-        throw new Error('cap rush command log is incomplete');
+      if (start + pending.length !== rawRoom.commandCount) throw new Error('cap rush command log is incomplete');
       const projected =
         pending.length === 0 && previous?.state
           ? { state: previous.state, stateDigest: this.digestOf(previous.state) }
-          : await this.project(
-              previous?.state ?? createCapRushMultiplayerState(rootSeed),
-              pending,
-              settings.variant,
-            );
+          : await this.project(previous?.state ?? createCapRushMultiplayerState(rootSeed), pending, settings.variant);
       if (typeof rawRoom.stateDigest === 'string' && projected.stateDigest !== rawRoom.stateDigest)
-        throw new Error(
-          'Cap Rush simulation mismatch. Both players must use the same game version.',
-        );
+        throw new Error('Cap Rush simulation mismatch. Both players must use the same game version.');
       this.stateDigests.set(projected.state, projected.stateDigest);
       localState = projected.state;
     }
@@ -235,19 +225,9 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
     const latest = pending.snapshot.revision > input.snapshot.revision ? pending : input;
     this.pendingCheckpoints.set(input.snapshot.roomId, {
       ...latest,
-      commands: [
-        ...new Map(
-          [...pending.commands, ...input.commands].map((command) => [command.commandId, command]),
-        ).values(),
-      ],
-      receipts: [
-        ...new Map(
-          [...pending.receipts, ...input.receipts].map((receipt) => [receipt.commandId, receipt]),
-        ).values(),
-      ],
-      games: [
-        ...new Map([...pending.games, ...input.games].map((game) => [game.gameId, game])).values(),
-      ],
+      commands: [...new Map([...pending.commands, ...input.commands].map((command) => [command.commandId, command])).values()],
+      receipts: [...new Map([...pending.receipts, ...input.receipts].map((receipt) => [receipt.commandId, receipt])).values()],
+      games: [...new Map([...pending.games, ...input.games].map((game) => [game.gameId, game])).values()],
     });
   }
 
@@ -279,9 +259,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
     return next;
   }
 
-  private async loadEnvironment(): Promise<
-    import('@hoop-rush/engine').CapRushMultiplayerEnvironment
-  > {
+  private async loadEnvironment(): Promise<import('@hoop-rush/engine').CapRushMultiplayerEnvironment> {
     if (this.cachedEnvironment === null) {
       this.cachedEnvironment = (await getCapRushMultiplayerData()).environment;
     }
@@ -300,15 +278,11 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
     return this.rooms.subscribe(roomId, onChange, onError).unsubscribe;
   }
 
-  async submitCommand(
-    input: CapRushMultiplayerSubmitInput,
-  ): Promise<CapRushMultiplayerCommandReceipt> {
+  async submitCommand(input: CapRushMultiplayerSubmitInput): Promise<CapRushMultiplayerCommandReceipt> {
     const cached = this.snapshots.get(input.roomId);
     const [acceptedAtIso, snapshot] = await Promise.all([
       this.clockNow(),
-      cached?.revision === input.expectedRevision
-        ? Promise.resolve(cached)
-        : this.snapshot(input.roomId),
+      cached?.revision === input.expectedRevision ? Promise.resolve(cached) : this.snapshot(input.roomId),
     ]);
     return this.submitWithSnapshot(input, snapshot, acceptedAtIso);
   }
@@ -391,11 +365,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
         revision: snapshot.revision,
       };
     }
-    const coordinationState = {
-      _localSimulation: true,
-      phase: projected.state.phase,
-      ready: projected.state.ready,
-    };
+    const coordinationState = { _localSimulation: true, phase: projected.state.phase, ready: projected.state.ready };
     const result = await client.rpc('cap_rush_multiplayer_command_submit', {
       p_room_id: input.roomId,
       p_command_id: input.commandId,
@@ -409,11 +379,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
     if (result.error) throw new Error(result.error.message);
     const receipt = recordOf(result.data);
     if (receipt['rejectionCode'] === 'stale-revision') this.invalidateClockOffset();
-    if (
-      receipt.accepted === true &&
-      typeof receipt.revision === 'number' &&
-      typeof receipt.ordinal === 'number'
-    ) {
+    if (receipt.accepted === true && typeof receipt.revision === 'number' && typeof receipt.ordinal === 'number') {
       const accepted = {
         ...snapshot,
         phase: projected.state.phase,
@@ -447,8 +413,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
   async closeDueAuctions(roomId: string): Promise<CapRushMultiplayerCommandReceipt | null> {
     const [snapshot, acceptedAtIso] = await Promise.all([this.snapshot(roomId), this.clockNow()]);
     const state = snapshot.state;
-    if (state === null || snapshot.phase !== 'recruiting' || snapshot.deadline === null)
-      return null;
+    if (state === null || snapshot.phase !== 'recruiting' || snapshot.deadline === null) return null;
     if (Date.parse(snapshot.deadline.atIso) > Date.now()) return null;
     return this.submitWithSnapshot(
       {
@@ -456,10 +421,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
         commandId: `close-${String(state.recruitment?.roundIndex ?? 0)}-${String(snapshot.commandCount)}`,
         actorParticipantId: 'p1',
         expectedRevision: snapshot.revision,
-        payload: {
-          kind: 'close-due-auctions',
-          round: state.recruitment?.roundIndex ?? 0,
-        },
+        payload: { kind: 'close-due-auctions', round: state.recruitment?.roundIndex ?? 0 },
       },
       snapshot,
       acceptedAtIso,
@@ -468,10 +430,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
 
   async removeGuest(roomId: string, targetParticipantId: CapRushMultiplayerSeatId): Promise<void> {
     const client = await getMultiplayerClient();
-    const result = await client.rpc('cap_rush_multiplayer_room_remove_guest', {
-      p_room_id: roomId,
-      p_target: targetParticipantId,
-    });
+    const result = await client.rpc('cap_rush_multiplayer_room_remove_guest', { p_room_id: roomId, p_target: targetParticipantId });
     if (result.error) throw new Error(result.error.message);
     this.rooms.notify(roomId);
   }
@@ -485,9 +444,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
 
   async verificationChallenge(roomId: string): Promise<string> {
     const client = await getMultiplayerClient();
-    const result = await client.rpc('cap_rush_multiplayer_verification_challenge', {
-      p_room_id: roomId,
-    });
+    const result = await client.rpc('cap_rush_multiplayer_verification_challenge', { p_room_id: roomId });
     if (result.error) throw new Error(result.error.message);
     return typeof result.data === 'string' ? result.data : '';
   }
@@ -509,10 +466,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
 
   async complete(roomId: string, resultDigest: string): Promise<void> {
     const client = await getMultiplayerClient();
-    const result = await client.rpc('cap_rush_multiplayer_room_complete', {
-      p_room_id: roomId,
-      p_result_digest: resultDigest,
-    });
+    const result = await client.rpc('cap_rush_multiplayer_room_complete', { p_room_id: roomId, p_result_digest: resultDigest });
     if (result.error) throw new Error(result.error.message);
     this.rooms.notify(roomId);
   }

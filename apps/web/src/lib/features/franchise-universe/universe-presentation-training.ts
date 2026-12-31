@@ -1,4 +1,9 @@
-import type { UniverseOffseasonProgram, UniverseTrainingFocus, OffseasonContractOption, OffseasonContractType } from '@hoop-rush/data-contracts';
+import type {
+  UniverseOffseasonProgram,
+  UniverseTrainingFocus,
+  OffseasonContractOption,
+  OffseasonContractType,
+} from '@hoop-rush/data-contracts';
 
 export function moraleTone(morale: number): 'positive' | 'accent' | 'negative' {
   if (morale >= 65) return 'positive';
@@ -99,16 +104,7 @@ export function optionTypeLabel(option: OffseasonContractOption): string {
 }
 
 export function negotiationStatusLabel(
-  status:
-    | 'meeting'
-    | 'bid-live'
-    | 'countered'
-    | 'offer-sheet'
-    | 'sign-and-trade'
-    | 'matched'
-    | 'won'
-    | 'lost'
-    | 'closed',
+  status: 'meeting' | 'bid-live' | 'countered' | 'offer-sheet' | 'sign-and-trade' | 'matched' | 'won' | 'lost' | 'closed',
 ): string {
   switch (status) {
     case 'meeting':

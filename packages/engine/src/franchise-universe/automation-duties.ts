@@ -30,10 +30,7 @@ function sameNumberRecord(
   return leftKeys.every((key) => left[key] === right[key]);
 }
 
-function samePlayerList(
-  left: readonly string[] | undefined,
-  right: readonly string[] | undefined,
-): boolean {
+function samePlayerList(left: readonly string[] | undefined, right: readonly string[] | undefined): boolean {
   if (left === undefined || right === undefined || left.length !== right.length) return false;
   return left.every((id, index) => id === right[index]);
 }
@@ -73,12 +70,7 @@ export function applyUniverseAutoRotation(state: UniverseState): string | null {
   ) {
     return null;
   }
-  const next: FranchiseUniverseCoaching = {
-    ...current,
-    startingFive: [...startingFive],
-    minuteTargets,
-    schemeId,
-  };
+  const next: FranchiseUniverseCoaching = { ...current, startingFive: [...startingFive], minuteTargets, schemeId };
   delete next.prepId;
   state.coaching = next;
   return 'Staff set the rotation, minutes, and best-fit system.';
@@ -86,10 +78,7 @@ export function applyUniverseAutoRotation(state: UniverseState): string | null {
 
 /** Whether a two-way player is locked out by the regular-season appearance limit. */
 function lockedTwoWayIdsFor(state: UniverseState, roster: readonly UniversePlayer[]): Set<string> {
-  return universeTwoWayLockedIds(roster, {
-    phase: state.phase,
-    twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId),
-  });
+  return universeTwoWayLockedIds(roster, { phase: state.phase, twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId) });
 }
 
 /**
@@ -104,37 +93,21 @@ export function applyUniverseAutoHealth(state: UniverseState): { notes: string[]
   if (roster.length === 0) return { notes };
   const existingHealth = state.season.health[state.userTeamId];
   const healthPlayers = existingHealth?.players ?? {};
-  const averageFatigue =
-    roster.reduce((sum, player) => sum + (healthPlayers[player.playerId]?.fatigue ?? 0), 0) /
-    roster.length;
+  const averageFatigue = roster.reduce((sum, player) => sum + (healthPlayers[player.playerId]?.fatigue ?? 0), 0) / roster.length;
   const trainingLoad = existingHealth?.trainingLoad ?? 20;
-  const targetIntensity =
-    trainingLoad >= LOW_LOAD_THRESHOLD || averageFatigue >= HIGH_AVERAGE_FATIGUE
-      ? 'light'
-      : 'standard';
+  const targetIntensity = trainingLoad >= LOW_LOAD_THRESHOLD || averageFatigue >= HIGH_AVERAGE_FATIGUE ? 'light' : 'standard';
   if (universeTrainingIntensityOf(state) !== targetIntensity) {
     state.coaching = { ...state.coaching, trainingIntensity: targetIntensity };
-    notes.push(
-      targetIntensity === 'light'
-        ? 'Staff lightened training to manage team load.'
-        : 'Staff set training back to standard load.',
-    );
+    notes.push(targetIntensity === 'light' ? 'Staff lightened training to manage team load.' : 'Staff set training back to standard load.');
   }
   const nextDay = nextUserGameDayOffset(state);
   if (nextDay === null) return { notes };
   const lockedTwoWay = lockedTwoWayIdsFor(state, roster);
   const available = roster.filter((player) => {
     const health = healthPlayers[player.playerId];
-    return (
-      (health?.injuryGamesRemaining ?? 0) <= 0 &&
-      !lockedTwoWay.has(player.playerId) &&
-      !universeRestingForDay(health, nextDay)
-    );
+    return (health?.injuryGamesRemaining ?? 0) <= 0 && !lockedTwoWay.has(player.playerId) && !universeRestingForDay(health, nextDay);
   });
-  const restSlots = Math.min(
-    MAX_AUTO_RESTS,
-    Math.max(0, available.length - MIN_AVAILABLE_AFTER_REST),
-  );
+  const restSlots = Math.min(MAX_AUTO_RESTS, Math.max(0, available.length - MIN_AVAILABLE_AFTER_REST));
   if (restSlots <= 0) return { notes };
   const candidates = roster
     .filter((player) => {
@@ -147,8 +120,8 @@ export function applyUniverseAutoHealth(state: UniverseState): { notes: string[]
     })
     .sort(
       (left, right) =>
-        (healthPlayers[right.playerId]?.fatigue ?? 0) -
-          (healthPlayers[left.playerId]?.fatigue ?? 0) || compareIds(left.playerId, right.playerId),
+        (healthPlayers[right.playerId]?.fatigue ?? 0) - (healthPlayers[left.playerId]?.fatigue ?? 0) ||
+        compareIds(left.playerId, right.playerId),
     )
     .slice(0, restSlots);
   if (candidates.length === 0) return { notes };

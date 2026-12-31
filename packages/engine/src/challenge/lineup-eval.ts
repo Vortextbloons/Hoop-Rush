@@ -3,20 +3,15 @@ import { seedSchema } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../sim/kernel.ts';
 import { createGameBatchSimulator } from '../sim/game.ts';
 import { seedFromString } from './seeds.ts';
-import { BENCHMARK_WEIGHTS } from './benchmarks.ts';export interface StrengthOptions {
+import { BENCHMARK_WEIGHTS } from './benchmarks.ts';
+export interface StrengthOptions {
   samplesPerBenchmark: number;
   seedBase: string;
 }
 export interface StrengthMeasurement {
   winRate: number;
   gamesPlayed: number;
-  byBenchmark: Record<
-    string,
-    {
-      games: number;
-      wins: number;
-    }
-  >;
+  byBenchmark: Record<string, { games: number; wins: number }>;
 }
 export function evaluateLineupStrength(
   team: SimulationTeam,

@@ -54,12 +54,7 @@
     teamIdentityOf,
   } from './universe-presentation.js';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
-  import {
-    toggleTradePieceId,
-    tradeBlockTagLabel,
-    type UniverseTradeRoomView,
-    type TradeBlockerView,
-  } from './universe-trade.js';
+  import { toggleTradePieceId, tradeBlockTagLabel, type UniverseTradeRoomView, type TradeBlockerView } from './universe-trade.js';
 
   let {
     run,
@@ -306,10 +301,7 @@
       if (marketPulse.involvesUser && marketPulse.rumor.proposal !== null) {
         loadProposalIntoBuilder(marketPulse.rumor.proposal);
       } else {
-        const rumorTeamId =
-          marketPulse.rumor.teamId !== run.userTeamId
-            ? marketPulse.rumor.teamId
-            : marketPulse.rumor.partnerTeamId;
+        const rumorTeamId = marketPulse.rumor.teamId !== run.userTeamId ? marketPulse.rumor.teamId : marketPulse.rumor.partnerTeamId;
         if (rumorTeamId !== null && rumorTeamId !== run.userTeamId) {
           partnerId = rumorTeamId;
           onPartnerChange?.(rumorTeamId);
@@ -442,10 +434,7 @@
     resetReviewState();
   }
 
-  function loadProposalIntoBuilder(
-    proposal: TradeProposal,
-    sourceOfferId: string | null = null,
-  ): void {
+  function loadProposalIntoBuilder(proposal: TradeProposal, sourceOfferId: string | null = null): void {
     const userSide = proposal.sides.find((side) => side.teamId === run.userTeamId);
     const otherSides = proposal.sides.filter((side) => side.teamId !== run.userTeamId);
     const otherSide = otherSides[0];
@@ -557,10 +546,7 @@
       const items = [...side.playerIds.map(nameOfPlayer), ...side.assetIds.map(labelOfAsset)];
       return `${abbrOf(side.teamId)} sends: ${items.join(', ') || 'nothing'}`;
     });
-    const partnerName =
-      thirdTeam !== null
-        ? `${partnerTeam.abbreviation} + ${thirdTeam.abbreviation}`
-        : partnerTeam.displayName;
+    const partnerName = thirdTeam !== null ? `${partnerTeam.abbreviation} + ${thirdTeam.abbreviation}` : partnerTeam.displayName;
     const editing = editingOfferId !== null;
     pendingProposal = {
       proposal: activeProposal,
@@ -571,13 +557,7 @@
       canAskCounters: deadline.open && hasCompleteSides,
       confirmLabel: 'Execute trade',
       summary: legSummaries.join(' · '),
-      ...(editing
-        ? {
-            confirmLabel: 'Send counter',
-            offerId: editingOfferId ?? undefined,
-            action: 'edit' as const,
-          }
-        : {}),
+      ...(editing ? { confirmLabel: 'Send counter', offerId: editingOfferId ?? undefined, action: 'edit' as const } : {}),
     };
   }
 
@@ -598,11 +578,7 @@
       );
     } else if (pending.action === 'edit' && pending.offerId !== undefined) {
       ok = await controller.dispatch(
-        {
-          type: 'edit-hot-seat-incoming-offer',
-          offerId: pending.offerId,
-          proposal: pending.proposal,
-        },
+        { type: 'edit-hot-seat-incoming-offer', offerId: pending.offerId, proposal: pending.proposal },
         { busyLabel: `Sending counter to ${pending.partnerName}…` },
       );
     } else {
@@ -622,10 +598,7 @@
 
 <div class="hs-trade-room hs-grid-safe grid w-full min-w-0 gap-4">
   {#if showHeader}
-    <section
-      class="warroom-head hs-glass hs-glass-rim grid min-w-0 gap-4"
-      aria-label="Trade war room overview"
-    >
+    <section class="warroom-head hs-glass hs-glass-rim grid min-w-0 gap-4" aria-label="Trade war room overview">
       <div class="warroom-title-row">
         <div class="min-w-0">
           <p class="hs-kicker">Front office · {userTeam.abbreviation}</p>
@@ -673,38 +646,16 @@
 
       <div class="warroom-pulse-grid">
         <StatGrid columns={4} mobile={2} gap="sm" class="warroom-metrics">
-          <StatTile
-            label="Payroll"
-            value={formatMoneyForScenario(currentPayrollSim, scenarioId)}
-            size="sm"
-          />
-          <StatTile
-            label={capSpaceOrApronLabel.label}
-            value={capSpaceOrApronLabel.value}
-            size="sm"
-          />
-          <StatTile
-            label="Draft picks"
-            value={`${firstRoundCount} 1st · ${secondRoundCount} 2nd`}
-            size="sm"
-          />
-          <StatTile
-            label="Market"
-            value={`${incomingOfferCount} offers · ${openRumors.length} buzz`}
-            size="sm"
-          />
+          <StatTile label="Payroll" value={formatMoneyForScenario(currentPayrollSim, scenarioId)} size="sm" />
+          <StatTile label={capSpaceOrApronLabel.label} value={capSpaceOrApronLabel.value} size="sm" />
+          <StatTile label="Draft picks" value={`${firstRoundCount} 1st · ${secondRoundCount} 2nd`} size="sm" />
+          <StatTile label="Market" value={`${incomingOfferCount} offers · ${openRumors.length} buzz`} size="sm" />
         </StatGrid>
 
         {#if marketPulse !== null}
           {@const pulseTeam = marketPulse.team}
-          {@const pulseColors =
-            pulseTeam !== null ? teamColorsOf(pulseTeam.teamId) : userTeamColors}
-          <Button
-            variant="surface"
-            class="warroom-pulse-card"
-            style={`--pulse-primary:${pulseColors.primary};`}
-            onclick={openPulseAction}
-          >
+          {@const pulseColors = pulseTeam !== null ? teamColorsOf(pulseTeam.teamId) : userTeamColors}
+          <Button variant="surface" class="warroom-pulse-card" style={`--pulse-primary:${pulseColors.primary};`} onclick={openPulseAction}>
             <span class="warroom-pulse-media" aria-hidden="true">
               {#if marketPulse.kind === 'partner'}
                 <PlayerPortrait
@@ -720,15 +671,11 @@
               {/if}
             </span>
             <span class="warroom-pulse-copy">
-              <span class="warroom-pulse-kicker hs-type-micro font-bold uppercase"
-                >{marketPulse.kicker}</span
-              >
+              <span class="warroom-pulse-kicker hs-type-micro font-bold uppercase">{marketPulse.kicker}</span>
               <strong>{marketPulse.headline}</strong>
               <span class="warroom-pulse-detail hs-type-label truncate">{marketPulse.detail}</span>
             </span>
-            <span class="warroom-pulse-cta flex-none hs-type-label font-bold whitespace-nowrap"
-              >{marketPulse.cta} →</span
-            >
+            <span class="warroom-pulse-cta flex-none hs-type-label font-bold whitespace-nowrap">{marketPulse.cta} →</span>
           </Button>
         {/if}
       </div>
@@ -809,9 +756,7 @@
             tone="secondary"
             loading={evalBusy}
             disabled={!hasCompleteSides || controller.busy}
-            title={hasCompleteSides
-              ? 'Re-run the legality and value check'
-              : 'Pick pieces on both sides to re-check the deal'}
+            title={hasCompleteSides ? 'Re-run the legality and value check' : 'Pick pieces on both sides to re-check the deal'}
             onclick={() => void runEvaluate(true)}
           >
             <RefreshCw size={13} aria-hidden="true" class={evalBusy ? 'animate-spin' : undefined} />
@@ -832,9 +777,7 @@
             {#if offerPolicy === 'decline-all'}by decline-all policy{:else}as not filling a need{/if}
           </strong>
         </div>
-        <Button size="sm" tone="ghost" onclick={() => controller.setSettingsOpen(true)}>
-          Offer rules
-        </Button>
+        <Button size="sm" tone="ghost" onclick={() => controller.setSettingsOpen(true)}>Offer rules</Button>
       </div>
       <ul class="staff-declined-list">
         {#each staffDeclinedLog as entry (entry.offer.offerId)}
@@ -853,11 +796,10 @@
   {#if !deadline.open}
     <Alert tone="warning" title="Trade window locked">
       {#if run.phase === 'regular-season'}
-        The trade deadline passed at slot {run.header.tradeDeadlineSlot}. Trades reopen during the
-        offseason — you can still inspect rosters, values, and plan future moves.
+        The trade deadline passed at slot {run.header.tradeDeadlineSlot}. Trades reopen during the offseason — you can still inspect
+        rosters, values, and plan future moves.
       {:else}
-        Trades are locked during this phase. You can still browse values and mock up packages for
-        when the window opens.
+        Trades are locked during this phase. You can still browse values and mock up packages for when the window opens.
       {/if}
     </Alert>
   {/if}
@@ -868,11 +810,7 @@
         <div class="hs-grid-safe grid min-w-0 gap-4">
           <!-- Deal status bar — verdict and primary actions at the top of
                the builder, above the board it describes. -->
-          <section
-            class="deal-tray hs-glass"
-            data-tone={verdict.tone}
-            aria-label="Current trade package"
-          >
+          <section class="deal-tray hs-glass" data-tone={verdict.tone} aria-label="Current trade package">
             <div class="deal-tray-row">
               <div class="deal-tray-verdict" role="status" aria-live="polite">
                 <span class="deal-tray-verdict-icon" aria-hidden="true">
@@ -914,8 +852,7 @@
                 >
                   <Sparkles size={14} aria-hidden="true" /> Ask counters
                   {#if counters !== null && countersKey === proposalFingerprint}
-                    <span
-                      class="counters-count inline-grid place-items-center rounded-full hs-type-micro font-extrabold tabular-nums"
+                    <span class="counters-count inline-grid place-items-center rounded-full hs-type-micro font-extrabold tabular-nums"
                       >{counters.length}</span
                     >
                   {/if}
@@ -943,9 +880,7 @@
             <Alert tone="warning" title="Counter in progress">
               Editing a live rival offer — executing sends your counter instead of a fresh proposal.
               {#snippet actions()}
-                <Button size="sm" tone="secondary" onclick={() => (editingOfferId = null)}>
-                  Cancel edit
-                </Button>
+                <Button size="sm" tone="secondary" onclick={() => (editingOfferId = null)}>Cancel edit</Button>
               {/snippet}
             </Alert>
           {/if}
@@ -997,21 +932,12 @@
         </div>
       {:else if view === 'shop'}
         <div class="hs-grid-safe grid min-w-0 gap-4">
-          <Panel
-            as="section"
-            padding="md"
-            class="hs-glass hs-glass-rim trade-shop-panel grid min-w-0 gap-4"
-          >
+          <Panel as="section" padding="md" class="hs-glass hs-glass-rim trade-shop-panel grid min-w-0 gap-4">
             <div class="trade-shop-head">
               <div class="min-w-0">
                 <p class="hs-kicker">Shop the market</p>
-                <h3 class="trade-section-title font-extrabold uppercase">
-                  Put a piece on the block
-                </h3>
-                <p class="trade-section-copy">
-                  Pick one player or draft asset and let rival front offices build their best legal
-                  offers.
-                </p>
+                <h3 class="trade-section-title font-extrabold uppercase">Put a piece on the block</h3>
+                <p class="trade-section-copy">Pick one player or draft asset and let rival front offices build their best legal offers.</p>
               </div>
               <div class="trade-shop-summary" aria-label="Shop pool summary">
                 <span><strong>{userRoster.length}</strong> players</span>
@@ -1044,12 +970,7 @@
           </Panel>
 
           {#if sortedShopOffers !== null && sortedShopOffers.length === 0}
-            <Panel
-              as="section"
-              padding="md"
-              class="hs-glass trade-results-panel grid min-w-0 gap-3"
-              aria-label="Shop offers"
-            >
+            <Panel as="section" padding="md" class="hs-glass trade-results-panel grid min-w-0 gap-3" aria-label="Shop offers">
               <EmptyState
                 surface="none"
                 title={`No takers for ${controller.shoppedLabel}`}
@@ -1063,12 +984,7 @@
   {/key}
 </div>
 
-<FranchiseUniversePlayerProfileDialog
-  {run}
-  player={profilePlayer}
-  zLayer="top"
-  onClose={() => (profilePlayer = null)}
-/>
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} zLayer="top" onClose={() => (profilePlayer = null)} />
 
 <!-- Shop/incoming offer decks live at hub level (FranchiseUniverseTradePopups) so
      they open in place from anywhere; only "edit in builder" lands here. -->
@@ -1152,11 +1068,7 @@
   .warroom-head {
     padding: 1.1rem 1.25rem 0;
     background:
-      radial-gradient(
-        52% 130% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim, #007ac1) 20%, transparent),
-        transparent 70%
-      ),
+      radial-gradient(52% 130% at 0% 0%, color-mix(in oklab, var(--hs-rim, #007ac1) 20%, transparent), transparent 70%),
       linear-gradient(180deg, rgb(18 22 30 / 0.94), rgb(10 13 18 / 0.94));
   }
 
@@ -1280,11 +1192,7 @@
     border: 1px solid color-mix(in oklab, var(--pulse-primary, var(--hs-rim)) 52%, transparent);
     border-radius: 0.45rem;
     background:
-      radial-gradient(
-        80% 130% at 0% 0%,
-        color-mix(in oklab, var(--pulse-primary, var(--hs-rim)) 24%, transparent),
-        transparent 72%
-      ),
+      radial-gradient(80% 130% at 0% 0%, color-mix(in oklab, var(--pulse-primary, var(--hs-rim)) 24%, transparent), transparent 72%),
       rgb(7 10 15 / 0.75);
     color: var(--hs-ink, #f3f1eb);
     font: inherit;

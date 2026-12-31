@@ -1,5 +1,16 @@
 import { z } from 'zod';
-import { CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION, capRushLeagueGameSchema, capRushMultiplayerCommandReceiptSchema, capRushMultiplayerCommandSchema, capRushMultiplayerReportSchema, capRushMultiplayerRoomSnapshotSchema, capRushMultiplayerSeatIdSchema, capRushMultiplayerStateSchema, commandIdSchema, idSchema } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+  capRushLeagueGameSchema,
+  capRushMultiplayerCommandReceiptSchema,
+  capRushMultiplayerCommandSchema,
+  capRushMultiplayerReportSchema,
+  capRushMultiplayerRoomSnapshotSchema,
+  capRushMultiplayerSeatIdSchema,
+  capRushMultiplayerStateSchema,
+  commandIdSchema,
+  idSchema,
+} from '@hoop-rush/data-contracts';
 
 export const storedCapRushMultiplayerActiveRowSchema = z
   .object({
@@ -18,9 +29,7 @@ export const storedCapRushMultiplayerActiveRowSchema = z
       ctx.addIssue({ code: 'custom', message: 'the stored command cursor is stale' });
     }
   });
-export type StoredCapRushMultiplayerActiveRow = z.infer<
-  typeof storedCapRushMultiplayerActiveRowSchema
->;
+export type StoredCapRushMultiplayerActiveRow = z.infer<typeof storedCapRushMultiplayerActiveRowSchema>;
 
 export const storedCapRushMultiplayerCommandRowSchema = z.object({
   saveSchemaVersion: z.literal(CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION),
@@ -33,9 +42,7 @@ export const storedCapRushMultiplayerCommandRowSchema = z.object({
   receipt: capRushMultiplayerCommandReceiptSchema,
   storedAtIso: z.iso.datetime(),
 });
-export type StoredCapRushMultiplayerCommandRow = z.infer<
-  typeof storedCapRushMultiplayerCommandRowSchema
->;
+export type StoredCapRushMultiplayerCommandRow = z.infer<typeof storedCapRushMultiplayerCommandRowSchema>;
 
 export const storedCapRushMultiplayerGameRowSchema = z.object({
   saveSchemaVersion: z.literal(CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION),
@@ -54,9 +61,7 @@ export const storedCapRushMultiplayerCompletedRowSchema = z.object({
   snapshot: capRushMultiplayerRoomSnapshotSchema,
   completedAtIso: z.iso.datetime(),
 });
-export type StoredCapRushMultiplayerCompletedRow = z.infer<
-  typeof storedCapRushMultiplayerCompletedRowSchema
->;
+export type StoredCapRushMultiplayerCompletedRow = z.infer<typeof storedCapRushMultiplayerCompletedRowSchema>;
 
 export const storedCapRushMultiplayerHistoryRowSchema = z.object({
   saveSchemaVersion: z.literal(CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION),
@@ -65,6 +70,4 @@ export const storedCapRushMultiplayerHistoryRowSchema = z.object({
   championTeamId: z.string().min(1).max(64),
   completedAtIso: z.iso.datetime(),
 });
-export type StoredCapRushMultiplayerHistoryRow = z.infer<
-  typeof storedCapRushMultiplayerHistoryRowSchema
->;
+export type StoredCapRushMultiplayerHistoryRow = z.infer<typeof storedCapRushMultiplayerHistoryRowSchema>;

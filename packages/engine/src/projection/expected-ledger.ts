@@ -1,4 +1,11 @@
-import type { EraSimulationProfile, ProjectionLedger, ProjectionTurnoverCauses, ShotZone, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  ProjectionLedger,
+  ProjectionTurnoverCauses,
+  ShotZone,
+  SimulationPlayer,
+  SimulationTeam,
+} from '@hoop-rush/data-contracts';
 import { SHOT_ZONES } from '@hoop-rush/data-contracts';
 import { creationScore, spacingScore } from '../domain/archetypes.ts';
 import { ENGINE_CONSTANTS } from '../sim/constants.ts';
@@ -86,7 +93,8 @@ interface LedgerMatchup {
 
 export function projectExpectedLedger(input: LedgerMatchup): ExpectedLedgerResult {
   return computeExpectedLedger(input, false);
-}function computeExpectedLedger(input: LedgerMatchup, pointsOnly: boolean): ExpectedLedgerResult {
+}
+function computeExpectedLedger(input: LedgerMatchup, pointsOnly: boolean): ExpectedLedgerResult {
   const { team, prep, opponent, opponentPrep, profile } = input;
   const eraPoss = eraPossEstimatePerTrip(profile) ?? 1;
   const passingAnchorFactor = 0.5 + (profile.parameters.assistAnchorRating - 50) / 100;
@@ -139,24 +147,13 @@ function computeSide(input: {
   const players = side.players;
   const initiatorShares = normalizedWeights(prep.initiatorWeights);
   const turnoverRates = players.map((player) =>
-    turnoverProbability(
-      player,
-      opponentPrep.pressure,
-      eraPoss,
-      profile,
-      0,
-      input.adjustments?.turnover,
-    ),
+    turnoverProbability(player, opponentPrep.pressure, eraPoss, profile, 0, input.adjustments?.turnover),
   );
-  const turnoverMass = initiatorShares.reduce(
-    (sum, share, index) => sum + share * (turnoverRates[index] ?? 0),
-    0,
-  );
+  const turnoverMass = initiatorShares.reduce((sum, share, index) => sum + share * (turnoverRates[index] ?? 0), 0);
   const turnoverRate = Math.min(1, Math.max(0, turnoverMass));
   const noTurnover = 1 - turnoverRate;
   const expectedNsfPerTrip = expectedNonShootingFouls(profile);
-  const offensiveFoulTurnoverRate =
-    noTurnover * expectedNsfPerTrip * ENGINE_CONSTANTS.offensiveFoulShare;
+  const offensiveFoulTurnoverRate = noTurnover * expectedNsfPerTrip * ENGINE_CONSTANTS.offensiveFoulShare;
   const nonShootingFoulRate = noTurnover * expectedNsfPerTrip;
   const shotMass = (noTurnover - offensiveFoulTurnoverRate) * 100;
   const foulerShares = normalizedWeights(prep.foulerWeights);
@@ -188,8 +185,7 @@ function computeSide(input: {
     if (initiator === undefined) continue;
     const initiatorKey = engineKey(initiator);
     const initiatorShare =
-      ((initiatorShares[initiatorIndex] ?? 0) * (1 - (turnoverRates[initiatorIndex] ?? 0))) /
-      Math.max(1e-9, noTurnover);
+      ((initiatorShares[initiatorIndex] ?? 0) * (1 - (turnoverRates[initiatorIndex] ?? 0))) / Math.max(1e-9, noTurnover);
     const actionTable = prep.actionWeights.get(initiatorKey);
     if (actionTable === undefined) continue;
     const actionShares = normalizedWeights(actionTable);
@@ -201,8 +197,7 @@ function computeSide(input: {
       if (actionShare <= 0) continue;
       const passP = prep.passP.get(initiatorKey)?.[actionIndex] ?? 0;
       const shotTable = teammateShots?.byAction[actionIndex];
-      const selectedShots =
-        shotTable === undefined ? undefined : normalizeTeammateShots(shotTable, playerIdToIndex);
+      const selectedShots = shotTable === undefined ? undefined : normalizeTeammateShots(shotTable, playerIdToIndex);
       const shooterShares = shooterSharesFor(players, initiatorIndex, passP, selectedShots);
       for (let shooterIndex = 0; shooterIndex < playerCount; shooterIndex += 1) {
         const shooterShare = shooterShares[shooterIndex] ?? 0;
@@ -213,9 +208,7 @@ function computeSide(input: {
         if (zoneShareSeen[zoneShareSlot] === 0) {
           const shooterZonePrep = prep.zonePrep.get(engineKey(shooter));
           if (shooterZonePrep === undefined) continue;
-          const shares = normalizedWeights(
-            applyZonePulls(action, shooterZonePrep.base, shooterZonePrep.driveRate),
-          );
+          const shares = normalizedWeights(applyZonePulls(action, shooterZonePrep.base, shooterZonePrep.driveRate));
           for (let z = 0; z < zoneCount; z += 1) {
             zoneShareFlat[zoneShareSlot * zoneCount + z] = shares[z] ?? 0;
           }
@@ -234,8 +227,7 @@ function computeSide(input: {
             }
             defenderSeen[defenderSlot] = 1;
           }
-          const keyBase =
-            (shooterIndex * playerCount * zoneCount + zoneIndex) * actionCount + actionIndex;
+          const keyBase = (shooterIndex * playerCount * zoneCount + zoneIndex) * actionCount + actionIndex;
           const keyStride = zoneCount * actionCount;
           const massPrefix = shotMass * initiatorShare * actionShare * shooterShare * zoneShare;
           for (let defenderIndex = 0; defenderIndex < playerCount; defenderIndex += 1) {
@@ -307,12 +299,7 @@ function computeSide(input: {
   const defensiveRebounderShare = normalizedWeights(opponentPrep.rebounderWeights[1]);
   const orebPFlat = new Float64Array(zoneCount);
   const orebPSeen = new Uint8Array(zoneCount);
-  const rimOrebP = offensiveReboundProbability(
-    prep.offensiveReboundMean,
-    opponentPrep.defensiveReboundMean,
-    'rim',
-    profile,
-  );
+  const rimOrebP = offensiveReboundProbability(prep.offensiveReboundMean, opponentPrep.defensiveReboundMean, 'rim', profile);
   const shotPrepByIndex: Array<ShotPrep | undefined> = new Array<ShotPrep | undefined>(playerCount);
   const foulPFlat = new Float64Array(playerCount * playerCount * zoneCount);
   const foulPSeen = new Uint8Array(playerCount * playerCount * zoneCount);
@@ -372,8 +359,7 @@ function computeSide(input: {
     const ftCount = freeThrowsForZone(zone);
     const makeGivenFoul = makeP * ENGINE_CONSTANTS.fouledShotMakeScale;
     const threeEarly = zone === 'cornerThree' || zone === 'aboveBreakThree';
-    const anchoredTwo =
-      !threeEarly && (prep.twoPointAnchor.get(engineKey(shooter)) ?? null) !== null;
+    const anchoredTwo = !threeEarly && (prep.twoPointAnchor.get(engineKey(shooter)) ?? null) !== null;
     const nonFoulMake = anchoredTwo ? makeP : (1 - blockP) * makeP;
     const makeProb = foulP * makeGivenFoul + (1 - foulP) * nonFoulMake;
     const missProb = 1 - makeProb;
@@ -403,12 +389,7 @@ function computeSide(input: {
     internal.points += ftmMass;
     let orebP = orebPSeen[zoneIndex] === 1 ? orebPFlat[zoneIndex] : undefined;
     if (orebP === undefined) {
-      orebP = offensiveReboundProbability(
-        prep.offensiveReboundMean,
-        opponentPrep.defensiveReboundMean,
-        zone,
-        profile,
-      );
+      orebP = offensiveReboundProbability(prep.offensiveReboundMean, opponentPrep.defensiveReboundMean, zone, profile);
       orebPFlat[zoneIndex] = orebP;
       orebPSeen[zoneIndex] = 1;
     }
@@ -429,8 +410,7 @@ function computeSide(input: {
     const passedMass = passedMassByKey[keyIndex] ?? 0;
     if (passedMass > 0) {
       const totalPassed = passedMass;
-      const assisterSlot =
-        ((shooterIndex * actionCount + actionIndex) * zoneCount + zoneIndex) * playerCount;
+      const assisterSlot = ((shooterIndex * actionCount + actionIndex) * zoneCount + zoneIndex) * playerCount;
       if (assisterSeen[assisterSlot / playerCount] === 0) {
         const distribution = initiatorWeightedAssisterDistribution(
           passedByInitiatorByKey.subarray(keyIndex * playerCount, (keyIndex + 1) * playerCount),
@@ -445,19 +425,10 @@ function computeSide(input: {
       for (let passerIndex = 0; passerIndex < playerCount; passerIndex += 1) {
         const passer = players[passerIndex];
         if (passer === undefined || passerIndex === shooterIndex) continue;
-        const probKey =
-          ((passerIndex * actionCount + actionIndex) * zoneCount + zoneIndex) * playerCount +
-          shooterIndex;
+        const probKey = ((passerIndex * actionCount + actionIndex) * zoneCount + zoneIndex) * playerCount + shooterIndex;
         let assistP = assistPSeen[probKey] === 1 ? assistPFlat[probKey] : undefined;
         if (assistP === undefined) {
-          assistP = assistProbabilityPure(
-            profile,
-            passingAnchorFactor,
-            passer,
-            action,
-            zone,
-            shooter,
-          );
+          assistP = assistProbabilityPure(profile, passingAnchorFactor, passer, action, zone, shooter);
           assistPFlat[probKey] = assistP;
           assistPSeen[probKey] = 1;
         }
@@ -469,13 +440,10 @@ function computeSide(input: {
         if (passerIndex === shooterIndex) continue;
         const passer = players[passerIndex];
         if (passer === undefined) continue;
-        const probKey =
-          ((passerIndex * actionCount + actionIndex) * zoneCount + zoneIndex) * playerCount +
-          shooterIndex;
+        const probKey = ((passerIndex * actionCount + actionIndex) * zoneCount + zoneIndex) * playerCount + shooterIndex;
         const cachedAssistP = assistPSeen[probKey] === 1 ? (assistPFlat[probKey] ?? 0) : 0;
         playerAssists[passerIndex] =
-          (playerAssists[passerIndex] ?? 0) +
-          passedMass * makeProb * (assisterFlat[assisterSlot + passerIndex] ?? 0) * cachedAssistP;
+          (playerAssists[passerIndex] ?? 0) + passedMass * makeProb * (assisterFlat[assisterSlot + passerIndex] ?? 0) * cachedAssistP;
       }
     }
     const agg = playerAgg[shooterIndex];
@@ -489,23 +457,15 @@ function computeSide(input: {
     agg.rebounds += liveMissMass * (1 - orebP) * (defensiveRebounderShare[shooterIndex] ?? 0);
     agg.rebounds += liveFtMiss * rimOrebP * (offensiveRebounderShare[shooterIndex] ?? 0);
     agg.rebounds += liveFtMiss * (1 - rimOrebP) * (defensiveRebounderShare[shooterIndex] ?? 0);
-    qualityLiftTotal +=
-      mass *
-      (three
-        ? 0
-        : shotQualityAt(shotQualityFlat, shotQualitySeen, action, actionIndex, zone, zoneIndex));
-    contestTotal +=
-      mass * -contestAt(contestFlat, contestSeen, defender, defenderIndex, zone, zoneIndex);
+    qualityLiftTotal += mass * (three ? 0 : shotQualityAt(shotQualityFlat, shotQualitySeen, action, actionIndex, zone, zoneIndex));
+    contestTotal += mass * -contestAt(contestFlat, contestSeen, defender, defenderIndex, zone, zoneIndex);
   }
   for (let index = 0; index < players.length; index += 1) {
     playerAggAt(index).turnovers =
-      (initiatorShares[index] ?? 0) * (turnoverRates[index] ?? 0) * 100 +
-      (foulerShares[index] ?? 0) * offensiveFoulTurnoverRate * 100;
+      (initiatorShares[index] ?? 0) * (turnoverRates[index] ?? 0) * 100 + (foulerShares[index] ?? 0) * offensiveFoulTurnoverRate * 100;
   }
-  const makeAvg =
-    internal.fieldGoalAttempts > 0 ? internal.fieldGoalMakes / internal.fieldGoalAttempts : 0.45;
-  const averageOrebRate =
-    internal.offensiveRebounds / Math.max(1e-9, internal.offensiveReboundChances);
+  const makeAvg = internal.fieldGoalAttempts > 0 ? internal.fieldGoalMakes / internal.fieldGoalAttempts : 0.45;
+  const averageOrebRate = internal.offensiveRebounds / Math.max(1e-9, internal.offensiveReboundChances);
   const scale = Math.min(1 / Math.max(1e-9, 1 - averageOrebRate * (1 - makeAvg)), 4);
   const ledger: ProjectionLedger = {
     possessions: 100,
@@ -523,18 +483,12 @@ function computeSide(input: {
     fieldGoalPct: internal.fieldGoalMakes / Math.max(1e-9, internal.fieldGoalAttempts),
     twoPointPct: internal.twoPointMakes / Math.max(1e-9, internal.twoPointAttempts),
     threePointPct: internal.threePointMakes / Math.max(1e-9, internal.threePointAttempts),
-    effectiveFieldGoalPct:
-      (internal.fieldGoalMakes + 0.5 * internal.threePointMakes) /
-      Math.max(1e-9, internal.fieldGoalAttempts),
-    trueShootingPct:
-      internal.points /
-      Math.max(1e-9, 2 * (internal.fieldGoalAttempts + 0.44 * internal.freeThrowAttempts)),
+    effectiveFieldGoalPct: (internal.fieldGoalMakes + 0.5 * internal.threePointMakes) / Math.max(1e-9, internal.fieldGoalAttempts),
+    trueShootingPct: internal.points / Math.max(1e-9, 2 * (internal.fieldGoalAttempts + 0.44 * internal.freeThrowAttempts)),
     freeThrowRate: internal.freeThrowAttempts / Math.max(1e-9, internal.fieldGoalAttempts),
     points: internal.points * scale,
-    offensiveReboundRate:
-      internal.offensiveRebounds / Math.max(1e-9, internal.offensiveReboundChances),
-    defensiveReboundRate:
-      internal.defensiveRebounds / Math.max(1e-9, internal.defensiveReboundChances),
+    offensiveReboundRate: internal.offensiveRebounds / Math.max(1e-9, internal.offensiveReboundChances),
+    defensiveReboundRate: internal.defensiveRebounds / Math.max(1e-9, internal.defensiveReboundChances),
     offensiveRebounds: internal.offensiveRebounds * scale,
     defensiveRebounds: internal.defensiveRebounds * scale,
     turnovers: internal.turnovers,
@@ -553,29 +507,23 @@ function computeSide(input: {
     expectedOther: ledger.turnovers - expectedSteals,
   };
   const usageTotal = playerAgg.reduce(
-    (sum, player) =>
-      sum + (player.shots + 0.44 * player.freeThrowAttempts) * scale + player.turnovers,
+    (sum, player) => sum + (player.shots + 0.44 * player.freeThrowAttempts) * scale + player.turnovers,
     0,
   );
   return {
     ledger,
     turnoverCauses,
-    actions: Object.fromEntries(
-      ACTION_TYPES.map((action) => [
-        action,
-        (actionTotals[action] ?? 0) / Math.max(1e-9, shotMass),
-      ]),
-    ) as Record<ActionType, number>,
-    zones: Object.fromEntries(
-      ZONES.map((zone) => [zone, (zoneTotals[zone] ?? 0) / Math.max(1e-9, shotMass)]),
-    ) as Record<ShotZone, number>,
+    actions: Object.fromEntries(ACTION_TYPES.map((action) => [action, (actionTotals[action] ?? 0) / Math.max(1e-9, shotMass)])) as Record<
+      ActionType,
+      number
+    >,
+    zones: Object.fromEntries(ZONES.map((zone) => [zone, (zoneTotals[zone] ?? 0) / Math.max(1e-9, shotMass)])) as Record<ShotZone, number>,
     shooters: shooterTotals.map((value) => value / Math.max(1e-9, shotMass)),
     players: players.map((player, index) => ({
       slotIndex: index,
       player,
       usageShare:
-        ((playerAggAt(index).shots + 0.44 * playerAggAt(index).freeThrowAttempts) * scale +
-          playerAggAt(index).turnovers) /
+        ((playerAggAt(index).shots + 0.44 * playerAggAt(index).freeThrowAttempts) * scale + playerAggAt(index).turnovers) /
         Math.max(1e-9, usageTotal),
       initiatorShare: initiatorShares[index] ?? 0,
       creationShare: creationScore(player) * 100,
@@ -590,8 +538,7 @@ function computeSide(input: {
       expectedFouls: playerAggAt(index).fouls * scale,
       defensiveContribution: defensiveContributionOf(player),
     })),
-    aggregateMakePct:
-      internal.fieldGoalAttempts > 0 ? internal.fieldGoalMakes / internal.fieldGoalAttempts : 0,
+    aggregateMakePct: internal.fieldGoalAttempts > 0 ? internal.fieldGoalMakes / internal.fieldGoalAttempts : 0,
     passOpportunity,
     shotQualityLift: qualityLiftTotal / Math.max(1e-9, shotMass),
     expectedContest: contestTotal / Math.max(1e-9, shotMass),
@@ -607,12 +554,7 @@ function shotPrepFor(prep: TeamPrep, shooter: SimulationPlayer): ShotPrep {
     volumePenalty: prep.volumePenalty.get(engineKey(shooter)) ?? 0,
   };
 }
-function shotPrepAt(
-  cache: Array<ShotPrep | undefined>,
-  prep: TeamPrep,
-  shooter: SimulationPlayer,
-  shooterIndex: number,
-): ShotPrep {
+function shotPrepAt(cache: Array<ShotPrep | undefined>, prep: TeamPrep, shooter: SimulationPlayer, shooterIndex: number): ShotPrep {
   let cached = cache[shooterIndex];
   if (cached === undefined) {
     cached = shotPrepFor(prep, shooter);
@@ -668,17 +610,9 @@ function normalizedWeights(weights: readonly number[]): number[] {
   return weights.map((value) => value / Math.max(1e-9, total));
 }
 function normalizeTeammateShots(
-  shots: {
-    teammates: SimulationPlayer[];
-    weights: number[];
-  },
+  shots: { teammates: SimulationPlayer[]; weights: number[] },
   playerIdToIndex: ReadonlyMap<string, number>,
-):
-  | {
-      teammates: SimulationPlayer[];
-      shares: number[];
-    }
-  | undefined {
+): { teammates: SimulationPlayer[]; shares: number[] } | undefined {
   if (shots.teammates.length === 0) return undefined;
   const probs = normalizedWeights(shots.weights);
   const shares = new Array<number>(probs.length).fill(0);
@@ -695,12 +629,7 @@ function shooterSharesFor(
   players: readonly SimulationPlayer[],
   initiatorIndex: number,
   passP: number,
-  selectedShots:
-    | {
-        teammates: SimulationPlayer[];
-        shares: number[];
-      }
-    | undefined,
+  selectedShots: { teammates: SimulationPlayer[]; shares: number[] } | undefined,
 ): number[] {
   const shares = new Array<number>(players.length).fill(0);
   shares[initiatorIndex] = 1 - passP;
@@ -712,16 +641,10 @@ function shooterSharesFor(
   }
   return shares;
 }
-function initiatorWeightedAssisterDistribution(
-  passedByInitiator: Float64Array,
-  totalPassed: number,
-): number[] {
+function initiatorWeightedAssisterDistribution(passedByInitiator: Float64Array, totalPassed: number): number[] {
   return Array.from(passedByInitiator, (mass) => mass / Math.max(1e-9, totalPassed));
 }
 function defensiveContributionOf(player: SimulationPlayer): number {
-  const pressure =
-    player.ratings.perimeterDefense * 0.5 +
-    player.ratings.steal * 0.3 +
-    player.ratings.defensiveIq * 0.2;
+  const pressure = player.ratings.perimeterDefense * 0.5 + player.ratings.steal * 0.3 + player.ratings.defensiveIq * 0.2;
   return Math.min(100, Math.max(0, pressure));
 }

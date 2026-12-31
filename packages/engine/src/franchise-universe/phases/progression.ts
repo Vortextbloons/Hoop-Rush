@@ -1,6 +1,22 @@
-import type { UniversePlayer, UniverseRetirementRecord, UniverseState, UniverseTrainingFocus, UniverseTrainingIntensity, ProgressionMentorship, ProgressionRole, SimulationRatings } from '@hoop-rush/data-contracts';
+import type {
+  UniversePlayer,
+  UniverseRetirementRecord,
+  UniverseState,
+  UniverseTrainingFocus,
+  UniverseTrainingIntensity,
+  ProgressionMentorship,
+  ProgressionRole,
+  SimulationRatings,
+} from '@hoop-rush/data-contracts';
 import type { ProgressionSkillFamily } from '@hoop-rush/data-contracts';
-import { SKILL_FAMILY_RATINGS, progressionRoleOf, progressionSummaryOf, resolveCareerTrajectoryProfile, simulatePlayerProgression, type CareerTrajectoryProfile } from '../../progression/index.ts';
+import {
+  SKILL_FAMILY_RATINGS,
+  progressionRoleOf,
+  progressionSummaryOf,
+  resolveCareerTrajectoryProfile,
+  simulatePlayerProgression,
+  type CareerTrajectoryProfile,
+} from '../../progression/index.ts';
 import { createRng } from '../../sim/rng.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
 import { ensureUniverseAwardsLocks, universeRegularStatsRows } from '../awards.ts';
@@ -93,13 +109,7 @@ export function universeTrainingModifiers(input: {
   }
   if (input.offseasonProgram === 'recovery') decline *= 0.65;
 
-  return {
-    growth,
-    decline,
-    focusFamily,
-    focusGrowth,
-    active: true,
-  };
+  return { growth, decline, focusFamily, focusGrowth, active: true };
 }
 
 /**
@@ -128,11 +138,7 @@ function applyTrainingToRatings(input: {
   const { modifiers } = input;
   if (!modifiers.active) return input.ratings;
   const extraFamilies: readonly ProgressionSkillFamily[] =
-    input.offseasonProgram === 'skills'
-      ? ['shooting', 'iq']
-      : input.offseasonProgram === 'strength'
-        ? ['athleticism', 'rebounding']
-        : [];
+    input.offseasonProgram === 'skills' ? ['shooting', 'iq'] : input.offseasonProgram === 'strength' ? ['athleticism', 'rebounding'] : [];
   const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
   for (const family of Object.keys(SKILL_FAMILY_RATINGS) as ProgressionSkillFamily[]) {
     const delta = input.familyDeltas[family];
@@ -144,21 +150,12 @@ function applyTrainingToRatings(input: {
     const extra = delta * (multiplier - 1);
     for (const key of SKILL_FAMILY_RATINGS[family]) {
       const current = next[key] ?? 0;
-      next[key] = clamp(
-        applyFractionalDelta(current, extra, `${input.seedKey}:training:${family}:${key}`),
-        0,
-        100,
-      );
+      next[key] = clamp(applyFractionalDelta(current, extra, `${input.seedKey}:training:${family}:${key}`), 0, 100);
     }
   }
   // Development focus with real minutes earns a visible rep bonus in the
   // trained family (shooting when no focus is chosen).
-  if (
-    input.developmentFocus &&
-    input.developmentMinutes >= 10 &&
-    input.age < 30 &&
-    modifiers.focusFamily !== null
-  ) {
+  if (input.developmentFocus && input.developmentMinutes >= 10 && input.age < 30 && modifiers.focusFamily !== null) {
     for (const key of SKILL_FAMILY_RATINGS[modifiers.focusFamily]) {
       next[key] = clamp((next[key] ?? 0) + 1, 0, 100);
     }
@@ -188,28 +185,15 @@ function applyIdentityToRatings(input: {
     const extra = delta * (multiplier - 1);
     if (extra === 0) continue;
     for (const key of SKILL_FAMILY_RATINGS[family]) {
-      next[key] = clamp(
-        applyFractionalDelta(next[key] ?? 0, extra, `${input.seedKey}:identity:${family}:${key}`),
-        0,
-        100,
-      );
+      next[key] = clamp(applyFractionalDelta(next[key] ?? 0, extra, `${input.seedKey}:identity:${family}:${key}`), 0, 100);
     }
   }
   return next as SimulationRatings;
 }
 
 function mentorshipFor(state: UniverseState, player: UniversePlayer): ProgressionMentorship {
-  const teammates = state.players.filter(
-    (entry) => entry.teamId === player.teamId && entry.playerId !== player.playerId,
-  );
-  if (
-    teammates.some(
-      (entry) =>
-        entry.age >= 30 &&
-        entry.summaryRatings.overallRating >= 80 &&
-        minutesBaselineOf(entry) >= 24,
-    )
-  ) {
+  const teammates = state.players.filter((entry) => entry.teamId === player.teamId && entry.playerId !== player.playerId);
+  if (teammates.some((entry) => entry.age >= 30 && entry.summaryRatings.overallRating >= 80 && minutesBaselineOf(entry) >= 24)) {
     // Uncoachable prospects cannot cash in elite mentorship.
     return coachabilityFor(player.identity) < 38 ? 'standard' : 'elite';
   }
@@ -223,11 +207,7 @@ function aiTrainingPlanFor(
   state: UniverseState,
   teamId: string,
   player: UniversePlayer,
-): {
-  intensity: UniverseTrainingIntensity;
-  focusFamily: ProgressionSkillFamily | null;
-  developmentFocus: boolean;
-} {
+): { intensity: UniverseTrainingIntensity; focusFamily: ProgressionSkillFamily | null; developmentFocus: boolean } {
   const team = state.teams.find((entry) => entry.teamId === teamId);
   const personality = team?.gmPersonality ?? 'balanced';
   if (personality === 'tank-commander') {
@@ -249,11 +229,7 @@ function aiTrainingPlanFor(
     return { intensity: 'heavy', focusFamily: null, developmentFocus: false };
   }
   if (personality === 'analytics-lab') {
-    return {
-      intensity: 'standard',
-      focusFamily: player.age <= 25 ? 'defense' : 'shooting',
-      developmentFocus: false,
-    };
+    return { intensity: 'standard', focusFamily: player.age <= 25 ? 'defense' : 'shooting', developmentFocus: false };
   }
   if (personality === 'chaos-gm') {
     const rng = createRng(`${state.runSeed}:ai-train:${teamId}:${String(state.seasonYear)}`);
@@ -291,8 +267,7 @@ function controlledChaosRatingShift(input: {
     else if (player.trajectory === 'Late Bloomer' && age >= 22) breakoutChance += 0.05;
     if (workEthic >= 75) breakoutChance += 0.03;
     if (minutesPerGame >= 26) breakoutChance += 0.025;
-    const slumpChance =
-      player.trajectory === 'Boom-or-Bust' ? 0.065 : workEthic < 42 ? 0.06 : 0.025;
+    const slumpChance = player.trajectory === 'Boom-or-Bust' ? 0.065 : workEthic < 42 ? 0.06 : 0.025;
     const roll = rng.next();
     if (roll < breakoutChance) {
       shift = rng.nextInt(3, 6);
@@ -302,15 +277,12 @@ function controlledChaosRatingShift(input: {
   } else if (age >= 32) {
     // Realistic mid-30s aging slide + occasional cliff year; Ageless Ironmen
     // resist the worst of it, low durability / bigs feel it sooner.
-    const isIronman =
-      player.trajectory === 'Ageless Ironman' ||
-      player.identity?.traits.includes('iron-man') === true;
+    const isIronman = player.trajectory === 'Ageless Ironman' || player.identity?.traits.includes('iron-man') === true;
     const isBig = player.positions.primary === 'C' || player.positions.primary === 'PF';
     const baseSlide = age >= 37 ? 2.6 : age >= 35 ? 1.8 : age >= 33 ? 1.1 : 0.5;
     const durabilityFactor = player.durability.rating < 60 ? 1.35 : 1;
     const scaledSlide = baseSlide * durabilityFactor * (isIronman ? 0.45 : isBig ? 1.15 : 1);
-    const cliffChance =
-      (age >= 36 ? 0.24 : age >= 34 ? 0.14 : 0.07) * (isIronman ? 0.4 : 1) * durabilityFactor;
+    const cliffChance = (age >= 36 ? 0.24 : age >= 34 ? 0.14 : 0.07) * (isIronman ? 0.4 : 1) * durabilityFactor;
     const renaissanceChance = age <= 34 ? 0.03 : 0.015;
     const roll = rng.next();
     if (roll < cliffChance) {
@@ -363,9 +335,7 @@ function dynamicPotentialAfterSeason(input: {
     // Already exceeded the seeded ceiling (chaos/noise): rarely extend it a
     // little further so the new level sticks instead of snapping back.
     if (input.finalOverall > player.potentialOverall && roomBefore > 0) {
-      const roll = createRng(
-        `${input.runSeed}:hs-potential-boom:${String(input.seasonYear)}:${player.playerId}`,
-      ).next();
+      const roll = createRng(`${input.runSeed}:hs-potential-boom:${String(input.seasonYear)}:${player.playerId}`).next();
       potential = clamp(potential + (roll < 0.08 ? 2 : roll < 0.3 ? 1 : 0), input.finalOverall, 99);
     }
   } else if (input.nextAge < profile.peakEndAge) {
@@ -380,18 +350,11 @@ function dynamicPotentialAfterSeason(input: {
 export function advanceUniverseProgression(
   state: UniverseState,
   options?: { readonly experiment?: UniverseRuntimeHooks },
-): {
-  progressed: number;
-  retirements: UniverseRetirementRecord[];
-} {
+): { progressed: number; retirements: UniverseRetirementRecord[] } {
   ensureUniverseAwardsLocks(state);
   const statsByPlayer = universePlayerStatsMap(state);
-  const regularStatsByPlayer = new Map(
-    universeRegularStatsRows(state).map((row) => [row.playerId, row] as const),
-  );
-  const impactByPlayer = new Map(
-    buildUniverseLeagueImpact(state).rows.map((row) => [row.player.playerId, row] as const),
-  );
+  const regularStatsByPlayer = new Map(universeRegularStatsRows(state).map((row) => [row.playerId, row] as const));
+  const impactByPlayer = new Map(buildUniverseLeagueImpact(state).rows.map((row) => [row.player.playerId, row] as const));
   const seasonIndex = Math.max(0, state.seasonYear - state.header.startedSeasonYear);
   const retirements: UniverseRetirementRecord[] = [];
   const nextPlayers: UniversePlayer[] = [];
@@ -402,16 +365,13 @@ export function advanceUniverseProgression(
   const moraleByPlayer = new Map<string, PlayerMoraleAssessment>();
   const moraleContext = buildUniverseMoraleContext(state);
   for (const team of state.teams) {
-    for (const assessment of evaluateUniverseMoraleWithContext(moraleContext, team.teamId)
-      .players) {
+    for (const assessment of evaluateUniverseMoraleWithContext(moraleContext, team.teamId).players) {
       moraleByPlayer.set(assessment.playerId, assessment);
     }
   }
   const isUserTeam = (player: UniversePlayer): boolean => player.teamId === state.userTeamId;
 
-  for (const player of [...state.players].sort((left, right) =>
-    compareIds(left.playerId, right.playerId),
-  )) {
+  for (const player of [...state.players].sort((left, right) => compareIds(left.playerId, right.playerId))) {
     const healthEntry = state.season.health[player.teamId]?.players[player.playerId];
     if (healthEntry?.careerEnding === true) {
       const label = healthEntry.injuryLabel ?? 'catastrophic injury';
@@ -426,8 +386,7 @@ export function advanceUniverseProgression(
       });
       continue;
     }
-    const isNewlyDrafted =
-      player.isRookie && player.draftYear !== null && player.draftYear === state.seasonYear + 1;
+    const isNewlyDrafted = player.isRookie && player.draftYear !== null && player.draftYear === state.seasonYear + 1;
     if (isNewlyDrafted) {
       nextPlayers.push(player);
       continue;
@@ -443,10 +402,7 @@ export function advanceUniverseProgression(
           ? stats.seconds / 60 / stats.gamesPlayed
           : clamp(minutesBaselineOf(player) * 0.35, 0, 8);
     const minutesPerGame = clamp(Math.round(minutes * 10) / 10, 0, 48);
-    const role: ProgressionRole = progressionRoleOf(
-      player.summaryRatings.overallRating,
-      minutesPerGame,
-    );
+    const role: ProgressionRole = progressionRoleOf(player.summaryRatings.overallRating, minutesPerGame);
     const careerSeed = universeProgressionCareerSeed(state.runSeed, player.playerId);
     const result = simulatePlayerProgression({
       seed: careerSeed,
@@ -477,29 +433,16 @@ export function advanceUniverseProgression(
     // Training & coaching plan (user team uses saved plan; CPU uses GM personality).
     const assessment = moraleByPlayer.get(player.playerId) ?? null;
     const userPlan = isUserTeam(player);
-    const labPlan =
-      options?.experiment?.trainingPlanFor?.({
-        state,
-        teamId: player.teamId,
-        player,
-        isUser: userPlan,
-      }) ?? null;
+    const labPlan = options?.experiment?.trainingPlanFor?.({ state, teamId: player.teamId, player, isUser: userPlan }) ?? null;
     const cpuPlan = userPlan ? null : aiTrainingPlanFor(state, player.teamId, player);
     const developmentFocus =
-      labPlan?.developmentFocus ??
-      (userPlan
-        ? state.coaching.developmentPlayerId === player.playerId
-        : cpuPlan?.developmentFocus === true);
+      labPlan?.developmentFocus ?? (userPlan ? state.coaching.developmentPlayerId === player.playerId : cpuPlan?.developmentFocus === true);
     // Development reps are earned by playing, not by a projection: a
     // zero-appearance player gets zero development minutes, however the
     // rotation plan (or his baseline) rates him.
-    const developmentMinutes =
-      assessment?.minutesSource === 'actual' ? assessment.actualMinutes : 0;
+    const developmentMinutes = assessment?.minutesSource === 'actual' ? assessment.actualMinutes : 0;
     const intensity =
-      labPlan?.intensity ??
-      (userPlan
-        ? (state.coaching.trainingIntensity ?? 'standard')
-        : (cpuPlan?.intensity ?? 'standard'));
+      labPlan?.intensity ?? (userPlan ? (state.coaching.trainingIntensity ?? 'standard') : (cpuPlan?.intensity ?? 'standard'));
     const focusFamily =
       labPlan !== null && 'focusFamily' in labPlan
         ? (labPlan.focusFamily ?? null)
@@ -517,11 +460,7 @@ export function advanceUniverseProgression(
       assessment,
     });
     if (labPlan?.growthMultiplier !== undefined && labPlan.growthMultiplier !== 1) {
-      modifiers = {
-        ...modifiers,
-        growth: clamp(modifiers.growth * labPlan.growthMultiplier, 0.35, 2.4),
-        active: true,
-      };
+      modifiers = { ...modifiers, growth: clamp(modifiers.growth * labPlan.growthMultiplier, 0.35, 2.4), active: true };
     }
     const fractionalSeedKey = `${state.runSeed}:hs-fractional:${String(state.seasonYear)}:${player.playerId}`;
     const trainingAdjusted = applyTrainingToRatings({
@@ -555,16 +494,8 @@ export function advanceUniverseProgression(
       adjustedRatings === last.ratings
         ? { overall: last.overall, offense: last.offense, defense: last.defense }
         : (() => {
-            const before = progressionSummaryOf(
-              last.ratings,
-              last.tendencies,
-              player.positions.playable,
-            );
-            const after = progressionSummaryOf(
-              adjustedRatings,
-              last.tendencies,
-              player.positions.playable,
-            );
+            const before = progressionSummaryOf(last.ratings, last.tendencies, player.positions.playable);
+            const after = progressionSummaryOf(adjustedRatings, last.tendencies, player.positions.playable);
             return {
               overall: clamp(last.overall + (after.overall - before.overall), 40, 99),
               offense: clamp(last.offense + (after.offense - before.offense), 40, 99),
@@ -574,8 +505,7 @@ export function advanceUniverseProgression(
 
     const finalOverall = Math.round(summary.overall);
     const peakDrop = Math.max(0, result.peakOverall - finalOverall);
-    const stillEliteStarter =
-      finalOverall >= 84 && last.age <= 38 && peakDrop <= 8 && minutesPerGame >= 22;
+    const stillEliteStarter = finalOverall >= 84 && last.age <= 38 && peakDrop <= 8 && minutesPerGame >= 22;
     if ((result.retirement !== null && !stillEliteStarter) || last.age > 45) {
       retirements.push({
         playerId: player.playerId,
@@ -589,12 +519,8 @@ export function advanceUniverseProgression(
     }
 
     const isIronman = player.identity?.traits.includes('iron-man') === true;
-    const durabilityLoss =
-      last.age >= 32 && !(isIronman && last.age <= 35 && last.age % 2 === 1) ? 1 : 0;
-    const nextDurability = {
-      ...player.durability,
-      rating: clamp(Math.round(player.durability.rating - durabilityLoss), 45, 95),
-    };
+    const durabilityLoss = last.age >= 32 && !(isIronman && last.age <= 35 && last.age % 2 === 1) ? 1 : 0;
+    const nextDurability = { ...player.durability, rating: clamp(Math.round(player.durability.rating - durabilityLoss), 45, 95) };
 
     progressed += 1;
     // Snapshot the season just played before ratings are overwritten, so the

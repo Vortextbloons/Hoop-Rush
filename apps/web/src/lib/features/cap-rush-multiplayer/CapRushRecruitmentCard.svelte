@@ -1,21 +1,11 @@
 <script lang="ts">
-  import type {
-    CapRushMultiplayerAuction,
-    CapRushMultiplayerMarketPlayer,
-    CapRushMultiplayerSeatId,
-  } from '@hoop-rush/data-contracts';
+  import type { CapRushMultiplayerAuction, CapRushMultiplayerMarketPlayer, CapRushMultiplayerSeatId } from '@hoop-rush/data-contracts';
   import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
   import { bucketClass, bucketLabel, initialsOf } from '../cap-rush/cap-rush-presentation.js';
-  import {
-    auctionClock,
-    exactMoney,
-    lotState,
-    positionLabel,
-    seatLabelFor,
-  } from './cap-rush-multiplayer-presentation.js';
+  import { auctionClock, exactMoney, lotState, positionLabel, seatLabelFor } from './cap-rush-multiplayer-presentation.js';
 
   let {
     player,
@@ -38,9 +28,7 @@
   const state = $derived(auction === null ? 'upcoming' : lotState(auction, localSeat));
   const offerDollars = $derived(auction?.leaderBidDollars ?? player.minimumBidDollars);
   const clock = $derived(auctionClock(auction, nowMs));
-  const ownershipLabel = $derived(
-    auction === null ? 'Status' : auction.status === 'closed' ? 'Result' : 'Leader',
-  );
+  const ownershipLabel = $derived(auction === null ? 'Status' : auction.status === 'closed' ? 'Result' : 'Leader');
   const leaderText = $derived.by(() => {
     if (auction === null) return 'Not opened';
     if (auction.status === 'closed') {
@@ -55,8 +43,7 @@
 </script>
 
 <section
-  class="flex flex-col gap-3 rounded-2xl border p-3 transition-colors duration-150 {auction?.status ===
-  'open'
+  class="flex flex-col gap-3 rounded-2xl border p-3 transition-colors duration-150 {auction?.status === 'open'
     ? 'border-border bg-card'
     : 'border-border bg-surface-1'}"
   aria-label={`Selected player: ${player.displayName}`}
@@ -66,13 +53,7 @@
 >
   <div class="flex items-start gap-3">
     {#if face !== null && art !== null}
-      <PlayerPortrait
-        player={face}
-        manifest={art.manifest}
-        size="md"
-        fallbackInitials={initials}
-        eager
-      />
+      <PlayerPortrait player={face} manifest={art.manifest} size="md" fallbackInitials={initials} eager />
     {:else}
       <span
         class="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-surface-3 font-display text-sm font-extrabold text-muted-foreground"
@@ -85,19 +66,12 @@
       <p class="font-mono text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
         Selected lot · {positionLabel(player.position)}
       </p>
-      <h3
-        class="min-w-0 truncate font-display text-xl leading-tight font-extrabold uppercase tracking-tight"
-      >
+      <h3 class="min-w-0 truncate font-display text-xl leading-tight font-extrabold uppercase tracking-tight">
         {player.displayName}
       </h3>
       <p class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[11px] text-muted-foreground">
         {#if team !== null && art !== null}
-          <TeamLogo
-            manifest={art.manifest}
-            franchiseId={team.franchiseId}
-            teamExternalId={team.teamExternalId}
-            className="h-3.5 w-3.5"
-          />
+          <TeamLogo manifest={art.manifest} franchiseId={team.franchiseId} teamExternalId={team.teamExternalId} className="h-3.5 w-3.5" />
         {/if}
         <span class="truncate uppercase">
           {team?.abbreviation ?? franchiseAbbreviation(player.franchiseId)} ·
@@ -105,11 +79,7 @@
         </span>
       </p>
       <div class="mt-1 flex flex-wrap gap-1">
-        <span
-          class="rounded border px-1 py-0.5 font-mono text-[11px] font-bold tracking-[0.06em] uppercase {bucketClass(
-            player.bucket,
-          )}"
-        >
+        <span class="rounded border px-1 py-0.5 font-mono text-[11px] font-bold tracking-[0.06em] uppercase {bucketClass(player.bucket)}">
           {bucketLabel(player.bucket)}
         </span>
         <span
@@ -120,9 +90,7 @@
       </div>
     </div>
     <div class="shrink-0 text-right">
-      <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
-        OVR
-      </p>
+      <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">OVR</p>
       <p class="font-display text-3xl leading-none font-extrabold tabular-nums">
         {player.originalOverall}
       </p>

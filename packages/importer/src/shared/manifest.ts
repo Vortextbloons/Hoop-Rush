@@ -22,18 +22,9 @@ export const manifestPoolEntrySchema = z.looseObject({
   url: z.string(),
   contentHash: z.string(),
 });
-const manifestAssetRefSchema = z.looseObject({
-  url: z.string(),
-  contentHash: z.string(),
-});
-export const manifestSimProfileSchema = z.looseObject({
-  eraId: z.string(),
-});
-export type ManifestSimIndexEntry = {
-  eraId: string;
-  url: string;
-  contentHash: string;
-};
+const manifestAssetRefSchema = z.looseObject({ url: z.string(), contentHash: z.string() });
+export const manifestSimProfileSchema = z.looseObject({ eraId: z.string() });
+export type ManifestSimIndexEntry = { eraId: string; url: string; contentHash: string };
 export const importerManifestSchema = z.looseObject({
   schemaVersion: z.number(),
   dataVersion: z.string(),
@@ -49,18 +40,9 @@ export const importerManifestSchema = z.looseObject({
   rosterDetails: manifestAssetRefSchema.optional(),
   draftCatalog: manifestAssetRefSchema.optional(),
   collection: z
-    .looseObject({
-      catalog: manifestAssetRefSchema,
-      index: manifestAssetRefSchema,
-      packTargets: manifestAssetRefSchema.optional(),
-    })
+    .looseObject({ catalog: manifestAssetRefSchema, index: manifestAssetRefSchema, packTargets: manifestAssetRefSchema.optional() })
     .optional(),
-  assets: z
-    .looseObject({
-      source: z.string().optional(),
-      cacheVersion: z.string().optional(),
-    })
-    .optional(),
+  assets: z.looseObject({ source: z.string().optional(), cacheVersion: z.string().optional() }).optional(),
 });
 export type Manifest = z.infer<typeof importerManifestSchema>;
 
@@ -68,23 +50,13 @@ export function writeManifestValidated(path: string, manifest: Manifest): void {
   const validated = hoopRushManifestSchema.safeParse(manifest);
   if (!validated.success) {
     const issue = validated.error.issues[0];
-    throw new Error(
-      `manifest fails validation: ${issue?.path.join('.') || '(root)'} ${issue?.message ?? 'unknown'}`,
-    );
+    throw new Error(`manifest fails validation: ${issue?.path.join('.') || '(root)'} ${issue?.message ?? 'unknown'}`);
   }
   writeJsonRetry(path, manifest, true);
 }
 
-const poolManifestEraSchema = z.looseObject({
-  eraId: z.string(),
-  label: z.string(),
-  fromSeasonKey: z.string(),
-  toSeasonKey: z.string(),
-});
-const poolManifestSchema = importerManifestSchema.extend({
-  eras: z.array(poolManifestEraSchema),
-  pools: z.array(manifestPoolEntrySchema),
-});
+const poolManifestEraSchema = z.looseObject({ eraId: z.string(), label: z.string(), fromSeasonKey: z.string(), toSeasonKey: z.string() });
+const poolManifestSchema = importerManifestSchema.extend({ eras: z.array(poolManifestEraSchema), pools: z.array(manifestPoolEntrySchema) });
 export type PoolIndexEntry = z.infer<typeof manifestPoolEntrySchema>;
 export type PoolManifest = z.infer<typeof poolManifestSchema>;
 

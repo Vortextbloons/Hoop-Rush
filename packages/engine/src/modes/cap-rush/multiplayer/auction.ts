@@ -1,26 +1,32 @@
-import type { CapRushMultiplayerAuction, CapRushMultiplayerCommandRejectionCode, CapRushMultiplayerMarket, CapRushMultiplayerRecruitment, CapRushMultiplayerRound, CapRushMultiplayerSeatId, CapRushMultiplayerSeatRecruitment, CapRushMultiplayerSigning, Position } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_MULTIPLAYER_AUCTION_MS, CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS, CAP_RUSH_MULTIPLAYER_MIN_EXTENSION_MS, CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, POSITIONS, capRushMultiplayerAutoSignPrioritySeed } from '@hoop-rush/data-contracts';
+import type {
+  CapRushMultiplayerAuction,
+  CapRushMultiplayerCommandRejectionCode,
+  CapRushMultiplayerMarket,
+  CapRushMultiplayerRecruitment,
+  CapRushMultiplayerRound,
+  CapRushMultiplayerSeatId,
+  CapRushMultiplayerSeatRecruitment,
+  CapRushMultiplayerSigning,
+  Position,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_MULTIPLAYER_AUCTION_MS,
+  CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS,
+  CAP_RUSH_MULTIPLAYER_MIN_EXTENSION_MS,
+  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
+  POSITIONS,
+  capRushMultiplayerAutoSignPrioritySeed,
+} from '@hoop-rush/data-contracts';
 import { createRng } from '../../../sim/rng.ts';
 import { capRushMultiplayerCompletionFeasible } from './joint-feasibility.ts';
 import { capRushMultiplayerMarketPlayerOf } from './market.ts';
 import { CapRushMultiplayerCompletionError } from './market.ts';
 
 export type CapRushAuctionOutcome =
-  | {
-      readonly ok: true;
-      readonly recruitment: CapRushMultiplayerRecruitment;
-      readonly roundComplete: boolean;
-    }
-  | {
-      readonly ok: false;
-      readonly code: CapRushMultiplayerCommandRejectionCode;
-      readonly message: string;
-    };
+  | { readonly ok: true; readonly recruitment: CapRushMultiplayerRecruitment; readonly roundComplete: boolean }
+  | { readonly ok: false; readonly code: CapRushMultiplayerCommandRejectionCode; readonly message: string };
 
-function reject(
-  code: CapRushMultiplayerCommandRejectionCode,
-  message: string,
-): CapRushAuctionOutcome {
+function reject(code: CapRushMultiplayerCommandRejectionCode, message: string): CapRushAuctionOutcome {
   return { ok: false, code, message };
 }
 
@@ -35,24 +41,14 @@ function signingOf(
   seat: CapRushMultiplayerSeatId,
   position: Position,
 ): CapRushMultiplayerSigning | undefined {
-  return recruitment.signings.find(
-    (signing) => signing.seat === seat && signing.position === position,
-  );
+  return recruitment.signings.find((signing) => signing.seat === seat && signing.position === position);
 }
 
-function committedDollars(
-  recruitment: CapRushMultiplayerRecruitment,
-  seat: CapRushMultiplayerSeatId,
-): number {
-  return recruitment.signings
-    .filter((signing) => signing.seat === seat)
-    .reduce((total, signing) => total + signing.salaryDollars, 0);
+function committedDollars(recruitment: CapRushMultiplayerRecruitment, seat: CapRushMultiplayerSeatId): number {
+  return recruitment.signings.filter((signing) => signing.seat === seat).reduce((total, signing) => total + signing.salaryDollars, 0);
 }
 
-function preferredAuction(
-  round: CapRushMultiplayerRound,
-  seat: CapRushMultiplayerSeatId,
-): CapRushMultiplayerAuction | undefined {
+function preferredAuction(round: CapRushMultiplayerRound, seat: CapRushMultiplayerSeatId): CapRushMultiplayerAuction | undefined {
   return round.auctions
     .filter((auction) => auction.leaderSeat === seat)
     .sort(
@@ -62,13 +58,8 @@ function preferredAuction(
     )[0];
 }
 
-function filledPositions(
-  recruitment: CapRushMultiplayerRecruitment,
-  seat: CapRushMultiplayerSeatId,
-): Position[] {
-  return recruitment.signings
-    .filter((signing) => signing.seat === seat)
-    .map((signing) => signing.position);
+function filledPositions(recruitment: CapRushMultiplayerRecruitment, seat: CapRushMultiplayerSeatId): Position[] {
+  return recruitment.signings.filter((signing) => signing.seat === seat).map((signing) => signing.position);
 }
 
 function recomputeSeats(
@@ -84,10 +75,7 @@ function recomputeSeats(
   return { p1: seatOf('p1'), p2: seatOf('p2') };
 }
 
-function feasibilityOf(
-  recruitment: CapRushMultiplayerRecruitment,
-  round: CapRushMultiplayerRound,
-): boolean {
+function feasibilityOf(recruitment: CapRushMultiplayerRecruitment, round: CapRushMultiplayerRound): boolean {
   const preferred = { p1: preferredAuction(round, 'p1'), p2: preferredAuction(round, 'p2') };
   const unavailable = new Set(recruitment.signings.map((signing) => signing.playerId));
   for (const seat of ['p1', 'p2'] as const) {
@@ -137,9 +125,7 @@ export function capRushMultiplayerOpenRound(input: {
       winningBidDollars: null,
     }));
   if (auctions.length !== 12) {
-    throw new Error(
-      `cap rush multiplayer: ${position} market holds ${String(auctions.length)} players`,
-    );
+    throw new Error(`cap rush multiplayer: ${position} market holds ${String(auctions.length)} players`);
   }
   return { index: input.index, position, status: 'bidding', auctions, closedAtIso: null };
 }
@@ -148,11 +134,7 @@ export function createCapRushMultiplayerRecruitment(input: {
   readonly market: CapRushMultiplayerMarket;
   readonly openedAtIso: string;
 }): CapRushMultiplayerRecruitment {
-  const round = capRushMultiplayerOpenRound({
-    market: input.market,
-    index: 0,
-    openedAtIso: input.openedAtIso,
-  });
+  const round = capRushMultiplayerOpenRound({ market: input.market, index: 0, openedAtIso: input.openedAtIso });
   const recruitment: CapRushMultiplayerRecruitment = {
     schemaVersion: CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
     market: input.market,
@@ -194,92 +176,51 @@ export function applyCapRushMultiplayerBid(
   if (input.totalDollars < marketPlayer.minimumBidDollars) {
     return reject('bid-too-low', 'the bid is below the player minimum');
   }
-  if (
-    auction.leaderBidDollars !== null &&
-    input.totalDollars < auction.leaderBidDollars + CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS
-  ) {
+  if (auction.leaderBidDollars !== null && input.totalDollars < auction.leaderBidDollars + CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS) {
     return reject('bid-too-low', 'a new bid must beat the leader by at least $100,000');
   }
   const acceptedAt = Date.parse(input.acceptedAtIso);
   if (!Number.isFinite(acceptedAt)) {
     throw new Error(`cap rush multiplayer: invalid accepted time ${input.acceptedAtIso}`);
   }
-  if (acceptedAt >= Date.parse(auction.endsAtIso))
-    return reject('auction-closed', 'that auction has reached its deadline');
+  if (acceptedAt >= Date.parse(auction.endsAtIso)) return reject('auction-closed', 'that auction has reached its deadline');
   const currentEnds = Math.max(...round.auctions.map((entry) => Date.parse(entry.endsAtIso)));
   const minimumEnd = acceptedAt + CAP_RUSH_MULTIPLAYER_MIN_EXTENSION_MS;
   const endsAtIso = new Date(Math.max(currentEnds, minimumEnd)).toISOString();
   const nextAuctions = round.auctions.map((entry) =>
     entry.playerId === input.playerId
-      ? {
-          ...entry,
-          leaderSeat: input.seat,
-          leaderBidDollars: input.totalDollars,
-          endsAtIso,
-        }
+      ? { ...entry, leaderSeat: input.seat, leaderBidDollars: input.totalDollars, endsAtIso }
       : { ...entry, endsAtIso },
   );
-  const nextRound: CapRushMultiplayerRound = {
-    ...round,
-    auctions: nextAuctions,
-    endEarlySeats: [],
-  };
-  const next: CapRushMultiplayerRecruitment = {
-    ...recruitment,
-    rounds: [...recruitment.rounds.slice(0, -1), nextRound],
-  };
+  const nextRound: CapRushMultiplayerRound = { ...round, auctions: nextAuctions, endEarlySeats: [] };
+  const next: CapRushMultiplayerRecruitment = { ...recruitment, rounds: [...recruitment.rounds.slice(0, -1), nextRound] };
   if (!feasibilityOf(next, nextRound)) {
-    return reject(
-      'completion-rejected',
-      'that bid would leave the two teams unable to complete their rosters under the hard limit',
-    );
+    return reject('completion-rejected', 'that bid would leave the two teams unable to complete their rosters under the hard limit');
   }
-  return {
-    ok: true,
-    recruitment: { ...next, seats: recomputeSeats(next, nextRound) },
-    roundComplete: false,
-  };
+  return { ok: true, recruitment: { ...next, seats: recomputeSeats(next, nextRound) }, roundComplete: false };
 }
 
 export function cancelCapRushMultiplayerBid(
   recruitment: CapRushMultiplayerRecruitment,
-  input: {
-    readonly seat: CapRushMultiplayerSeatId;
-    readonly playerId: string;
-    readonly acceptedAtIso: string;
-  },
+  input: { readonly seat: CapRushMultiplayerSeatId; readonly playerId: string; readonly acceptedAtIso: string },
 ): CapRushAuctionOutcome {
   const round = lastRound(recruitment);
   const auction = round.auctions.find((entry) => entry.playerId === input.playerId);
-  if (
-    round.status !== 'bidding' ||
-    auction?.status !== 'open' ||
-    Date.parse(input.acceptedAtIso) >= Date.parse(auction.endsAtIso)
-  )
+  if (round.status !== 'bidding' || auction?.status !== 'open' || Date.parse(input.acceptedAtIso) >= Date.parse(auction.endsAtIso))
     return reject('auction-closed', 'that auction is closed');
-  if (auction.leaderSeat !== input.seat)
-    return reject('invalid-phase', 'you do not lead that auction');
+  if (auction.leaderSeat !== input.seat) return reject('invalid-phase', 'you do not lead that auction');
   const nextRound = {
     ...round,
     auctions: round.auctions.map((entry) =>
-      entry.playerId === input.playerId
-        ? { ...entry, leaderSeat: null, leaderBidDollars: null }
-        : entry,
+      entry.playerId === input.playerId ? { ...entry, leaderSeat: null, leaderBidDollars: null } : entry,
     ),
     endEarlySeats: [],
   };
   const next = { ...recruitment, rounds: [...recruitment.rounds.slice(0, -1), nextRound] };
-  return {
-    ok: true,
-    recruitment: { ...next, seats: recomputeSeats(next, nextRound) },
-    roundComplete: false,
-  };
+  return { ok: true, recruitment: { ...next, seats: recomputeSeats(next, nextRound) }, roundComplete: false };
 }
 
-function closeAuction(
-  auction: CapRushMultiplayerAuction,
-  closedAtIso: string,
-): CapRushMultiplayerAuction {
+function closeAuction(auction: CapRushMultiplayerAuction, closedAtIso: string): CapRushMultiplayerAuction {
   return {
     ...auction,
     status: 'closed',
@@ -289,10 +230,7 @@ function closeAuction(
   };
 }
 
-function awardsOf(
-  round: CapRushMultiplayerRound,
-  market: CapRushMultiplayerMarket,
-): CapRushMultiplayerSigning[] {
+function awardsOf(round: CapRushMultiplayerRound, market: CapRushMultiplayerMarket): CapRushMultiplayerSigning[] {
   const signings: CapRushMultiplayerSigning[] = [];
   for (const auction of round.auctions) {
     if (auction.status !== 'closed' || auction.winningSeat === null) continue;
@@ -316,15 +254,10 @@ function autoSignSeat(
   seat: CapRushMultiplayerSeatId,
 ): CapRushMultiplayerSigning {
   const candidates = recruitment.market.players
-    .filter(
-      (player) =>
-        player.position === round.position &&
-        !recruitment.signings.some((signing) => signing.playerId === player.playerId),
-    )
+    .filter((player) => player.position === round.position && !recruitment.signings.some((signing) => signing.playerId === player.playerId))
     .sort(
       (left, right) =>
-        left.minimumBidDollars - right.minimumBidDollars ||
-        (left.playerId < right.playerId ? -1 : left.playerId > right.playerId ? 1 : 0),
+        left.minimumBidDollars - right.minimumBidDollars || (left.playerId < right.playerId ? -1 : left.playerId > right.playerId ? 1 : 0),
     );
   for (const player of candidates) {
     const signing: CapRushMultiplayerSigning = {
@@ -336,36 +269,24 @@ function autoSignSeat(
       salaryDollars: player.minimumBidDollars,
       source: 'auto',
     };
-    const hypothetical: CapRushMultiplayerRecruitment = {
-      ...recruitment,
-      signings: [...recruitment.signings, signing],
-    };
+    const hypothetical: CapRushMultiplayerRecruitment = { ...recruitment, signings: [...recruitment.signings, signing] };
     if (feasibilityOf(hypothetical, round)) return signing;
   }
-  throw new CapRushMultiplayerCompletionError(
-    seat,
-    `cap rush multiplayer: no affordable ${round.position} remains for ${seat}`,
-  );
+  throw new CapRushMultiplayerCompletionError(seat, `cap rush multiplayer: no affordable ${round.position} remains for ${seat}`);
 }
 
 function autoSignPriority(
   recruitment: CapRushMultiplayerRecruitment,
   round: CapRushMultiplayerRound,
 ): readonly [CapRushMultiplayerSeatId, CapRushMultiplayerSeatId] {
-  const first = createRng(capRushMultiplayerAutoSignPrioritySeed(recruitment.market.seed)).pick([
-    'p1',
-    'p2',
-  ] as const);
+  const first = createRng(capRushMultiplayerAutoSignPrioritySeed(recruitment.market.seed)).pick(['p1', 'p2'] as const);
   const second: CapRushMultiplayerSeatId = first === 'p1' ? 'p2' : 'p1';
   return round.index % 2 === 0 ? [first, second] : [second, first];
 }
 
 export function capRushMultiplayerCloseDueAuctions(
   recruitment: CapRushMultiplayerRecruitment,
-  input: {
-    readonly round: number;
-    readonly acceptedAtIso: string;
-  },
+  input: { readonly round: number; readonly acceptedAtIso: string },
 ): CapRushAuctionOutcome {
   if (input.round !== recruitment.roundIndex) {
     return reject('round-mismatch', 'that position round is not active');
@@ -378,53 +299,33 @@ export function capRushMultiplayerCloseDueAuctions(
   if (!Number.isFinite(now)) {
     throw new Error(`cap rush multiplayer: invalid closure time ${input.acceptedAtIso}`);
   }
-  const due = round.auctions.filter(
-    (auction) => auction.status === 'open' && Date.parse(auction.endsAtIso) <= now,
-  );
+  const due = round.auctions.filter((auction) => auction.status === 'open' && Date.parse(auction.endsAtIso) <= now);
   if (due.length === 0) {
     return reject('auction-not-due', 'no auction has reached its deadline');
   }
-  const allDue = round.auctions.every(
-    (auction) => auction.status === 'closed' || Date.parse(auction.endsAtIso) <= now,
-  );
+  const allDue = round.auctions.every((auction) => auction.status === 'closed' || Date.parse(auction.endsAtIso) <= now);
   if (!allDue) return reject('auction-not-due', 'the position round is still open');
   const preferred = { p1: preferredAuction(round, 'p1'), p2: preferredAuction(round, 'p2') };
   const closed: CapRushMultiplayerRound = {
     ...round,
     auctions: round.auctions.map((auction) => {
-      const selected =
-        auction.leaderSeat !== null && preferred[auction.leaderSeat]?.playerId === auction.playerId;
-      return closeAuction(
-        selected ? auction : { ...auction, leaderSeat: null, leaderBidDollars: null },
-        input.acceptedAtIso,
-      );
+      const selected = auction.leaderSeat !== null && preferred[auction.leaderSeat]?.playerId === auction.playerId;
+      return closeAuction(selected ? auction : { ...auction, leaderSeat: null, leaderBidDollars: null }, input.acceptedAtIso);
     }),
   };
   let signings = [...recruitment.signings, ...awardsOf(closed, recruitment.market)];
-  let next: CapRushMultiplayerRecruitment = {
-    ...recruitment,
-    rounds: [...recruitment.rounds.slice(0, -1), closed],
-    signings,
-  };
+  let next: CapRushMultiplayerRecruitment = { ...recruitment, rounds: [...recruitment.rounds.slice(0, -1), closed], signings };
   for (const seat of autoSignPriority(next, closed)) {
     if (signingOf(next, seat, closed.position) !== undefined) continue;
     const signing = autoSignSeat(next, closed, seat);
     signings = [...next.signings, signing];
     next = { ...next, signings };
   }
-  const completed: CapRushMultiplayerRound = {
-    ...closed,
-    status: 'complete',
-    closedAtIso: input.acceptedAtIso,
-  };
+  const completed: CapRushMultiplayerRound = { ...closed, status: 'complete', closedAtIso: input.acceptedAtIso };
   const rounds = [...next.rounds.slice(0, -1), completed];
   next = { ...next, rounds };
   if (completed.index < POSITIONS.length - 1) {
-    const nextRound = capRushMultiplayerOpenRound({
-      market: next.market,
-      index: completed.index + 1,
-      openedAtIso: input.acceptedAtIso,
-    });
+    const nextRound = capRushMultiplayerOpenRound({ market: next.market, index: completed.index + 1, openedAtIso: input.acceptedAtIso });
     next = { ...next, roundIndex: nextRound.index, rounds: [...rounds, nextRound] };
   }
   return {
@@ -434,9 +335,7 @@ export function capRushMultiplayerCloseDueAuctions(
   };
 }
 
-export function capRushMultiplayerRecruitmentComplete(
-  recruitment: CapRushMultiplayerRecruitment,
-): boolean {
+export function capRushMultiplayerRecruitmentComplete(recruitment: CapRushMultiplayerRecruitment): boolean {
   const round = lastRound(recruitment);
   return round.index === POSITIONS.length - 1 && round.status === 'complete';
 }

@@ -9,13 +9,9 @@ export interface UniverseBadgeInput {
 
 export function awardUniverseBadge(state: UniverseState, input: UniverseBadgeInput): boolean {
   const earnedSeasonKey = input.earnedSeasonKey ?? state.seasonKey;
-  const existing = state.header.stretchBadges.some(
-    (badge) => badge.id === input.id && badge.earnedSeasonKey === earnedSeasonKey,
-  );
+  const existing = state.header.stretchBadges.some((badge) => badge.id === input.id && badge.earnedSeasonKey === earnedSeasonKey);
   if (existing) {
-    const current = state.header.stretchBadges.find(
-      (badge) => badge.id === input.id && badge.earnedSeasonKey === earnedSeasonKey,
-    );
+    const current = state.header.stretchBadges.find((badge) => badge.id === input.id && badge.earnedSeasonKey === earnedSeasonKey);
     if (current !== undefined) {
       current.detail = input.detail.slice(0, 160);
       current.label = input.label.slice(0, 48);

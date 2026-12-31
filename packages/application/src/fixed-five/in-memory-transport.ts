@@ -1,19 +1,61 @@
-import { FIXED_FIVE_CODE_TTL_MS, FIXED_FIVE_DUEL_BROADCAST_MS, FIXED_FIVE_ENVELOPE_MAX_BYTES, FIXED_FIVE_MULTIPLAYER_VERSION, FIXED_FIVE_ROOM_SCHEMA_VERSION, fixedFiveCommandPayloadSchema, fixedFiveCommandSchema, fixedFiveRoomCodeSchema, fixedFiveTimeoutMsForMode, fixedFiveVerificationReceiptSchema, type FixedFiveCommand, type FixedFiveCommandPayload, type FixedFiveCommandReceipt, type FixedFiveMultiplayerTransport, type FixedFiveParticipantId, type FixedFiveRoomMembership, type FixedFiveRoomSettings, type FixedFiveRoomSnapshot, type FixedFiveVerificationReceipt, commandIdSchema, contentHashSchema } from '@hoop-rush/data-contracts';
+import {
+  FIXED_FIVE_CODE_TTL_MS,
+  FIXED_FIVE_DUEL_BROADCAST_MS,
+  FIXED_FIVE_ENVELOPE_MAX_BYTES,
+  FIXED_FIVE_MULTIPLAYER_VERSION,
+  FIXED_FIVE_ROOM_SCHEMA_VERSION,
+  fixedFiveCommandPayloadSchema,
+  fixedFiveCommandSchema,
+  fixedFiveRoomCodeSchema,
+  fixedFiveTimeoutMsForMode,
+  fixedFiveVerificationReceiptSchema,
+  type FixedFiveCommand,
+  type FixedFiveCommandPayload,
+  type FixedFiveCommandReceipt,
+  type FixedFiveMultiplayerTransport,
+  type FixedFiveParticipantId,
+  type FixedFiveRoomMembership,
+  type FixedFiveRoomSettings,
+  type FixedFiveRoomSnapshot,
+  type FixedFiveVerificationReceipt,
+  commandIdSchema,
+  contentHashSchema,
+} from '@hoop-rush/data-contracts';
 import { createInMemoryRoomStore, type InMemoryRoomRecord } from '../multiplayer/in-memory-room-store.ts';
-import { allocateInMemoryRoom, baseRoomRecord, commandReceipt, createRoomTransportMechanics, nowIso, ordinalRejectionReceipt, ordinalTimeoutCommandId, otherParticipantId, withMemberPatch } from '../multiplayer/in-memory-transport-support.ts';
+import {
+  allocateInMemoryRoom,
+  baseRoomRecord,
+  commandReceipt,
+  createRoomTransportMechanics,
+  nowIso,
+  ordinalRejectionReceipt,
+  ordinalTimeoutCommandId,
+  otherParticipantId,
+  withMemberPatch,
+} from '../multiplayer/in-memory-transport-support.ts';
 import { type SafeParsedSchema } from '../multiplayer/command-admission.ts';
 import { isDuelBroadcastRoom, isShared82BroadcastRoom } from './room-capabilities.ts';
-import { autopickFallback, broadcastReadiness, createRoomCommandRouter, emptyGameVotes, membersReadyForGame, ORDINAL_ROOM_REJECTION_CODES, recordGameConfirmation, recordGameProposal, verifiedGameResult, type InMemoryCommandRoom, type InMemoryFallbackCommitment, type InMemoryGameVotes } from '../multiplayer/in-memory-series-room.ts';
+import {
+  autopickFallback,
+  broadcastReadiness,
+  createRoomCommandRouter,
+  emptyGameVotes,
+  membersReadyForGame,
+  ORDINAL_ROOM_REJECTION_CODES,
+  recordGameConfirmation,
+  recordGameProposal,
+  verifiedGameResult,
+  type InMemoryCommandRoom,
+  type InMemoryFallbackCommitment,
+  type InMemoryGameVotes,
+} from '../multiplayer/in-memory-series-room.ts';
 
 const fixedFiveCommandIdSchema: SafeParsedSchema<FixedFiveCommand['commandId']> = {
   safeParse: (value) => ({ success: true, data: value as FixedFiveCommand['commandId'] }),
 };
 
 function isSandboxSnakeRoom(settings: FixedFiveRoomSettings): boolean {
-  return (
-    settings.mode === 'sandbox-shared-82' ||
-    (settings.mode === 'duel' && settings.sourceMode === 'sandbox')
-  );
+  return settings.mode === 'sandbox-shared-82' || (settings.mode === 'duel' && settings.sourceMode === 'sandbox');
 }
 function isRepositionAwareRoom(settings: FixedFiveRoomSettings): boolean {
   return settings.versions.multiplayerVersion === FIXED_FIVE_MULTIPLAYER_VERSION;
@@ -21,16 +63,10 @@ function isRepositionAwareRoom(settings: FixedFiveRoomSettings): boolean {
 function shared82DraftReady(record: RoomRecord): boolean {
   if (record.snapshot.phase === 'simulating') return true;
   if (record.snapshot.settings.mode === 'classic-shared-82') {
-    return (
-      record.commands.filter((command) =>
-        ['classic-pick', 'timeout-autopick'].includes(command.payload.kind),
-      ).length >= 10
-    );
+    return record.commands.filter((command) => ['classic-pick', 'timeout-autopick'].includes(command.payload.kind)).length >= 10;
   }
   const locked = new Set(
-    record.commands
-      .filter((command) => command.payload.kind === 'sandbox-lock')
-      .map((command) => command.actorParticipantId),
+    record.commands.filter((command) => command.payload.kind === 'sandbox-lock').map((command) => command.actorParticipantId),
   );
   return locked.size === 2;
 }
@@ -43,25 +79,15 @@ function sandboxPicker(rootSeed: string, pickOrdinal: number): FixedFiveParticip
   const roundFirst = Math.floor(pickOrdinal / 2) % 2 === 0 ? first : other;
   return pickOrdinal % 2 === 0 ? roundFirst : roundFirst === 'p1' ? 'p2' : 'p1';
 }
-function sandboxPickerForSnapshot(
-  snapshot: FixedFiveRoomSnapshot,
-  pickOrdinal: number,
-): FixedFiveParticipantId {
+function sandboxPickerForSnapshot(snapshot: FixedFiveRoomSnapshot, pickOrdinal: number): FixedFiveParticipantId {
   if (!snapshot.rootSeed) throw new Error('sandbox snake room is missing a root seed');
   return sandboxPicker(snapshot.rootSeed, pickOrdinal);
 }
-type FixedFiveOutboundCommand = Omit<FixedFiveCommand, 'ordinal'> & {
-  ordinal?: number;
-  expectedRevision?: number;
-};
+type FixedFiveOutboundCommand = Omit<FixedFiveCommand, 'ordinal'> & { ordinal?: number; expectedRevision?: number };
 
 interface RoomRecord
   extends
-    InMemoryRoomRecord<
-      FixedFiveRoomSnapshot,
-      FixedFiveVerificationReceipt,
-      InMemoryFallbackCommitment<FixedFiveCommandPayload>
-    >,
+    InMemoryRoomRecord<FixedFiveRoomSnapshot, FixedFiveVerificationReceipt, InMemoryFallbackCommitment<FixedFiveCommandPayload>>,
     InMemoryCommandRoom<FixedFiveRoomSnapshot, FixedFiveCommand> {
   gameState: InMemoryGameVotes;
 }
@@ -84,8 +110,7 @@ export function createInMemoryFixedFiveTransport(options: {
     challengePrefix: 'ff-challenge-',
     challengeBytes: 24,
     codeExhaustedMessage: 'in-memory fixed-five: code space exhausted',
-    clearCode: (snapshot) =>
-      snapshot.codeActive ? { ...snapshot, codeActive: false, code: null } : snapshot,
+    clearCode: (snapshot) => (snapshot.codeActive ? { ...snapshot, codeActive: false, code: null } : snapshot),
   });
   function touchDeadline(record: RoomRecord, payload: FixedFiveCommandPayload): void {
     const { snapshot } = record;
@@ -100,19 +125,14 @@ export function createInMemoryFixedFiveTransport(options: {
           roomId: snapshot.roomId,
           cursor: 't0',
           participantId: participant,
-          deadlineAt: new Date(
-            clock() + fixedFiveTimeoutMsForMode(snapshot.settings.mode),
-          ).toISOString(),
+          deadlineAt: new Date(clock() + fixedFiveTimeoutMsForMode(snapshot.settings.mode)).toISOString(),
           fallback: null,
           pickOrdinal: 0,
         },
       };
       return;
     }
-    if (
-      current &&
-      (payload.kind === 'timeout-autopick' || (sandboxSnake && payload.kind === 'sandbox-place'))
-    ) {
+    if (current && (payload.kind === 'timeout-autopick' || (sandboxSnake && payload.kind === 'sandbox-place'))) {
       const nextOrdinal = current.pickOrdinal + 1;
       record.snapshot = {
         ...snapshot,
@@ -127,9 +147,7 @@ export function createInMemoryFixedFiveTransport(options: {
                   : current.participantId === 'p1'
                     ? 'p2'
                     : 'p1',
-                deadlineAt: new Date(
-                  clock() + fixedFiveTimeoutMsForMode(snapshot.settings.mode),
-                ).toISOString(),
+                deadlineAt: new Date(clock() + fixedFiveTimeoutMsForMode(snapshot.settings.mode)).toISOString(),
                 fallback: null,
                 pickOrdinal: nextOrdinal,
               },
@@ -163,10 +181,7 @@ export function createInMemoryFixedFiveTransport(options: {
 
   function planBroadcastCommand(
     record: RoomRecord,
-    command: {
-      actorParticipantId: FixedFiveParticipantId;
-      payload: FixedFiveCommandPayload;
-    },
+    command: { actorParticipantId: FixedFiveParticipantId; payload: FixedFiveCommandPayload },
   ): string | null {
     pendingBroadcast = null;
     const payload = command.payload;
@@ -205,20 +220,14 @@ export function createInMemoryFixedFiveTransport(options: {
         if (next !== payload.gameNumber) return 'turn';
         const gameNumber = payload.gameNumber;
         pendingBroadcast = (current) => {
-          const eligibleGameNumbers =
-            current.snapshot.seasonBroadcast?.eligibleGameNumbers ?? eligible;
+          const eligibleGameNumbers = current.snapshot.seasonBroadcast?.eligibleGameNumbers ?? eligible;
           current.snapshot = {
             ...current.snapshot,
             phase: 'broadcasting',
-            broadcast: {
-              gameNumber,
-              startedAtIso: nowIso(clock),
-              durationMs: FIXED_FIVE_DUEL_BROADCAST_MS,
-            },
+            broadcast: { gameNumber, startedAtIso: nowIso(clock), durationMs: FIXED_FIVE_DUEL_BROADCAST_MS },
             seasonBroadcast: {
               eligibleGameNumbers,
-              lastCompletedGameNumber:
-                current.snapshot.seasonBroadcast?.lastCompletedGameNumber ?? null,
+              lastCompletedGameNumber: current.snapshot.seasonBroadcast?.lastCompletedGameNumber ?? null,
             },
           };
         };
@@ -240,9 +249,7 @@ export function createInMemoryFixedFiveTransport(options: {
         return null;
       }
       const matching = Object.values(record.gameState.proposals).some(
-        (proposal) =>
-          proposal.gameNumber === payload.gameNumber &&
-          proposal.resultDigest === payload.resultDigest,
+        (proposal) => proposal.gameNumber === payload.gameNumber && proposal.resultDigest === payload.resultDigest,
       );
       if (!matching) return 'illegal-move';
       pendingBroadcast = (current) => {
@@ -255,10 +262,7 @@ export function createInMemoryFixedFiveTransport(options: {
           ...current.snapshot,
           phase: 'simulating',
           broadcast: null,
-          seasonBroadcast: {
-            ...seasonBroadcast,
-            lastCompletedGameNumber: confirmed.gameNumber,
-          },
+          seasonBroadcast: { ...seasonBroadcast, lastCompletedGameNumber: confirmed.gameNumber },
         };
         current.gameState = emptyGameVotes();
       };
@@ -275,34 +279,21 @@ export function createInMemoryFixedFiveTransport(options: {
         current.snapshot = {
           ...current.snapshot,
           members: current.snapshot.members.map((member) =>
-            member.participantId === actor
-              ? { ...member, nextGameReady: payload.ready ? payload.gameNumber : null }
-              : member,
+            member.participantId === actor ? { ...member, nextGameReady: payload.ready ? payload.gameNumber : null } : member,
           ),
         };
       };
       return null;
     }
     if (payload.kind === 'broadcast-start') {
-      if (
-        record.snapshot.broadcast?.gameNumber === payload.gameNumber &&
-        (phase === 'broadcasting' || phase === 'game-results')
-      ) {
+      if (record.snapshot.broadcast?.gameNumber === payload.gameNumber && (phase === 'broadcasting' || phase === 'game-results')) {
         return null;
       }
       if (phase !== 'preparing-game') return 'phase';
       if (payload.gameNumber !== series.currentGameNumber) return 'turn';
-      const readyCount = record.snapshot.members.filter(
-        (member) => member.nextGameReady === payload.gameNumber,
-      ).length;
+      const readyCount = record.snapshot.members.filter((member) => member.nextGameReady === payload.gameNumber).length;
       if (
-        broadcastReadiness({
-          readyCount,
-          auto: payload.auto,
-          nowMs: clock(),
-          updatedAtMs: record.updatedAt,
-          idleMs: 60_000,
-        }) === 'blocked'
+        broadcastReadiness({ readyCount, auto: payload.auto, nowMs: clock(), updatedAtMs: record.updatedAt, idleMs: 60_000 }) === 'blocked'
       ) {
         return 'not-ready';
       }
@@ -317,11 +308,7 @@ export function createInMemoryFixedFiveTransport(options: {
         current.snapshot = {
           ...current.snapshot,
           phase: 'broadcasting',
-          broadcast: {
-            gameNumber,
-            startedAtIso: nowIso(clock),
-            durationMs: FIXED_FIVE_DUEL_BROADCAST_MS,
-          },
+          broadcast: { gameNumber, startedAtIso: nowIso(clock), durationMs: FIXED_FIVE_DUEL_BROADCAST_MS },
           members: members.map((member) => ({ ...member, nextGameReady: null })),
         };
       };
@@ -343,9 +330,7 @@ export function createInMemoryFixedFiveTransport(options: {
     if (phase !== 'broadcasting' && phase !== 'game-results') return 'phase';
     if (payload.gameNumber !== series.currentGameNumber) return 'turn';
     const matching = Object.values(record.gameState.proposals).some(
-      (proposal) =>
-        proposal.gameNumber === payload.gameNumber &&
-        proposal.resultDigest === payload.resultDigest,
+      (proposal) => proposal.gameNumber === payload.gameNumber && proposal.resultDigest === payload.resultDigest,
     );
     if (!matching) return 'illegal-move';
     pendingBroadcast = (current) => {
@@ -367,20 +352,14 @@ export function createInMemoryFixedFiveTransport(options: {
         ...current.snapshot,
         phase: champion ? 'awaiting-confirmation' : 'preparing-game',
         series: {
-          games: [
-            ...currentSeries.games,
-            { gameNumber, homeParticipantId: home, awayParticipantId: away, winner },
-          ],
+          games: [...currentSeries.games, { gameNumber, homeParticipantId: home, awayParticipantId: away, winner }],
           p1Wins,
           p2Wins,
           currentGameNumber: champion ? null : gameNumber + 1,
           champion,
         },
         broadcast: null,
-        members: current.snapshot.members.map((member) => ({
-          ...member,
-          nextGameReady: null,
-        })),
+        members: current.snapshot.members.map((member) => ({ ...member, nextGameReady: null })),
       };
       current.gameState = emptyGameVotes();
     };
@@ -389,11 +368,9 @@ export function createInMemoryFixedFiveTransport(options: {
   type CreateInput = Omit<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'> &
     Partial<Pick<FixedFiveRoomSettings, 'schemaVersion' | 'timerPolicyVersion'>>;
 
-  async function createRoom(settingsInput: CreateInput): Promise<{
-    snapshot: FixedFiveRoomSnapshot;
-    code: string;
-    membership: FixedFiveRoomMembership;
-  }> {
+  async function createRoom(
+    settingsInput: CreateInput,
+  ): Promise<{ snapshot: FixedFiveRoomSnapshot; code: string; membership: FixedFiveRoomMembership }> {
     await Promise.resolve();
     const now = store.claimCreateSlot();
     const settings: FixedFiveRoomSettings = {
@@ -402,11 +379,7 @@ export function createInMemoryFixedFiveTransport(options: {
       ...settingsInput,
       versions: settingsInput.versions,
     };
-    const { roomId, code, rootSeed, codeExpiresAt, createdAt, expiresAt } = allocateInMemoryRoom(
-      store,
-      24 * 60 * 60 * 1000,
-      now,
-    );
+    const { roomId, code, rootSeed, codeExpiresAt, createdAt, expiresAt } = allocateInMemoryRoom(store, 24 * 60 * 60 * 1000, now);
     const timeoutMs = fixedFiveTimeoutMsForMode(settings.mode);
     const deadlineAt = new Date(now + timeoutMs).toISOString();
     const snapshot: FixedFiveRoomSnapshot = {
@@ -419,34 +392,11 @@ export function createInMemoryFixedFiveTransport(options: {
       commandCount: 0,
       digest: null,
       members: [
-        {
-          participantId: 'p1',
-          online: true,
-          ready: false,
-          picksCommitted: 0,
-          locked: false,
-          nextGameReady: null,
-          lastSeenAt: createdAt,
-        },
-        {
-          participantId: 'p2',
-          online: false,
-          ready: false,
-          picksCommitted: 0,
-          locked: false,
-          nextGameReady: null,
-          lastSeenAt: null,
-        },
+        { participantId: 'p1', online: true, ready: false, picksCommitted: 0, locked: false, nextGameReady: null, lastSeenAt: createdAt },
+        { participantId: 'p2', online: false, ready: false, picksCommitted: 0, locked: false, nextGameReady: null, lastSeenAt: null },
       ],
       rootSeed,
-      deadline: {
-        roomId,
-        cursor: 'lobby',
-        participantId: 'p1',
-        deadlineAt,
-        fallback: { kind: 'ready', ready: true },
-        pickOrdinal: 0,
-      },
+      deadline: { roomId, cursor: 'lobby', participantId: 'p1', deadlineAt, fallback: { kind: 'ready', ready: true }, pickOrdinal: 0 },
       series: null,
       broadcast: null,
       seasonBroadcast: null,
@@ -482,11 +432,7 @@ export function createInMemoryFixedFiveTransport(options: {
     clock,
     commandIdSchema: fixedFiveCommandIdSchema,
     accepted: (record) =>
-      record.commands.map((entry) => ({
-        commandId: entry.commandId,
-        actor: entry.actorParticipantId,
-        ordinal: entry.ordinal,
-      })),
+      record.commands.map((entry) => ({ commandId: entry.commandId, actor: entry.actorParticipantId, ordinal: entry.ordinal })),
     admissionOrdinal: (command) => command.ordinal,
     payloadSchema: (record, command): SafeParsedSchema<FixedFiveCommandPayload> => ({
       safeParse: (value: unknown) => {
@@ -501,20 +447,13 @@ export function createInMemoryFixedFiveTransport(options: {
     }),
     codes: ORDINAL_ROOM_REJECTION_CODES,
     maxPayloadBytes: FIXED_FIVE_ENVELOPE_MAX_BYTES,
-    rejectionReceipt: (record, commandId, rejectionCode) =>
-      ordinalRejectionReceipt(record, commandId, rejectionCode),
+    rejectionReceipt: (record, commandId, rejectionCode) => ordinalRejectionReceipt(record, commandId, rejectionCode),
     acceptedReceipt: (record, commandId, ordinal, revision) =>
       commandReceipt(record.snapshot.roomId, commandId, ordinal ?? -1, null, revision),
     onAdmissionRejected: ({ record, command, reason }) => {
       if (reason === 'actor-mismatch' || reason === 'payload-mismatch') {
         const existing = record.commands.find((c) => c.commandId === command.commandId);
-        return commandReceipt(
-          record.snapshot.roomId,
-          command.commandId,
-          existing?.ordinal ?? -1,
-          null,
-          record.snapshot.revision,
-        );
+        return commandReceipt(record.snapshot.roomId, command.commandId, existing?.ordinal ?? -1, null, record.snapshot.revision);
       }
       return null;
     },
@@ -526,45 +465,28 @@ export function createInMemoryFixedFiveTransport(options: {
       actorParticipantId: actor,
       payload,
     }),
-    updateSnapshot: ({ record, revision }) => ({
-      ...record.snapshot,
-      commandCount: record.commands.length,
-      revision,
-      digest: null,
-    }),
+    updateSnapshot: ({ record, revision }) => ({ ...record.snapshot, commandCount: record.commands.length, revision, digest: null }),
     applyPayload: ({ record, actor, payload }) => {
       const sandboxSnake = isSandboxSnakeRoom(record.snapshot.settings);
       const repositionAware = isRepositionAwareRoom(record.snapshot.settings);
-      if (
-        payload.kind === 'duel-reposition' &&
-        (record.snapshot.settings.mode !== 'duel' || !repositionAware)
-      ) {
+      if (payload.kind === 'duel-reposition' && (record.snapshot.settings.mode !== 'duel' || !repositionAware)) {
         return 'illegal-move';
       }
       if (payload.kind === 'sandbox-reposition' && sandboxSnake && !repositionAware) {
         return 'illegal-move';
       }
-      const pickedPayload =
-        payload.kind === 'sandbox-place' || payload.kind === 'timeout-autopick' ? payload : null;
+      const pickedPayload = payload.kind === 'sandbox-place' || payload.kind === 'timeout-autopick' ? payload : null;
       if (sandboxSnake && pickedPayload) {
         const priorPicks = record.commands.filter(
-          (entry) =>
-            entry.payload.kind === 'sandbox-place' || entry.payload.kind === 'timeout-autopick',
+          (entry) => entry.payload.kind === 'sandbox-place' || entry.payload.kind === 'timeout-autopick',
         );
         if (
           priorPicks.some((entry) => {
-            if (
-              entry.payload.kind !== 'sandbox-place' &&
-              entry.payload.kind !== 'timeout-autopick'
-            ) {
+            if (entry.payload.kind !== 'sandbox-place' && entry.payload.kind !== 'timeout-autopick') {
               return false;
             }
             if (entry.payload.playerId === pickedPayload.playerId) return true;
-            return (
-              !repositionAware &&
-              entry.actorParticipantId === actor &&
-              entry.payload.slotIndex === pickedPayload.slotIndex
-            );
+            return !repositionAware && entry.actorParticipantId === actor && entry.payload.slotIndex === pickedPayload.slotIndex;
           })
         ) {
           return 'illegal-move';
@@ -584,11 +506,7 @@ export function createInMemoryFixedFiveTransport(options: {
       touchDeadline(record, command.payload);
     },
     afterAccepted: ({ record, command }) => {
-      if (
-        isDuelBroadcastRoom(record.snapshot.settings) &&
-        record.snapshot.series === null &&
-        duelDraftPickCount(record.commands) >= 10
-      ) {
+      if (isDuelBroadcastRoom(record.snapshot.settings) && record.snapshot.series === null && duelDraftPickCount(record.commands) >= 10) {
         initializeDuelSeries(record);
       }
       if (pendingBroadcast) {
@@ -617,29 +535,16 @@ export function createInMemoryFixedFiveTransport(options: {
     clock,
     markOnline: (snapshot, participantId, online, atIso) =>
       withMemberPatch(snapshot, participantId, online ? { online, lastSeenAt: atIso } : { online }),
-    removeGuest: (snapshot, nextCode) => ({
-      ...snapshot,
-      code: nextCode,
-      codeActive: true,
-    }),
+    removeGuest: (snapshot, nextCode) => ({ ...snapshot, code: nextCode, codeActive: true }),
     touchOnRemoveGuest: false,
     findForSync: (roomId) => store.find(roomId),
-    syncCommands: (record, afterOrdinal) =>
-      record.commands.filter((command) => command.ordinal > afterOrdinal),
+    syncCommands: (record, afterOrdinal) => record.commands.filter((command) => command.ordinal > afterOrdinal),
     receiptSchema: fixedFiveVerificationReceiptSchema,
-    verificationOptions: {
-      foreignReceiptMessage: 'verification: receipt does not belong to the room',
-    },
+    verificationOptions: { foreignReceiptMessage: 'verification: receipt does not belong to the room' },
     buildFallback: ({ cursor, payload, deadline }) =>
-      autopickFallback({
-        cursor,
-        payload,
-        deadline,
-        payloadSchema: fixedFiveCommandPayloadSchema,
-      }),
+      autopickFallback({ cursor, payload, deadline, payloadSchema: fixedFiveCommandPayloadSchema }),
     deadlineAt: (deadline) => deadline.deadlineAt,
-    timeoutCommandId: (deadline, commitment) =>
-      ordinalTimeoutCommandId(deadline.cursor, commitment.pickOrdinal),
+    timeoutCommandId: (deadline, commitment) => ordinalTimeoutCommandId(deadline.cursor, commitment.pickOrdinal),
     submitTimeout: (record, commitment, commandId) =>
       applyCommand({
         schemaVersion: 1,
@@ -675,20 +580,14 @@ export function createInMemoryFixedFiveTransport(options: {
     async complete(roomId, receiptId) {
       await Promise.resolve();
       const record = store.require(roomId);
-      if (record.snapshot.phase === 'completed')
-        return { completed: true, phase: record.snapshot.phase };
+      if (record.snapshot.phase === 'completed') return { completed: true, phase: record.snapshot.phase };
       if (record.snapshot.phase === 'integrity-failed' || record.snapshot.phase === 'expired')
         return { completed: false, phase: record.snapshot.phase };
       const receipt = record.receipts.get(receiptId);
       if (!receipt) return { completed: false, phase: record.snapshot.phase };
       const confirmedSeats = new Set(
         record.commands
-          .filter(
-            (c) =>
-              c.payload.kind === 'confirm-result' &&
-              c.payload.verified &&
-              c.payload.resultDigest === receipt.resultDigest,
-          )
+          .filter((c) => c.payload.kind === 'confirm-result' && c.payload.verified && c.payload.resultDigest === receipt.resultDigest)
           .map((c) => c.actorParticipantId),
       );
       if (confirmedSeats.size < 2) return { completed: false, phase: record.snapshot.phase };
@@ -708,8 +607,7 @@ export function createInMemoryFixedFiveTransport(options: {
     async fail(roomId) {
       await Promise.resolve();
       const record = store.require(roomId);
-      if (record.snapshot.phase === 'integrity-failed')
-        return { failed: true, phase: record.snapshot.phase };
+      if (record.snapshot.phase === 'integrity-failed') return { failed: true, phase: record.snapshot.phase };
       if (record.snapshot.phase === 'completed' || record.snapshot.phase === 'expired')
         return { failed: false, phase: record.snapshot.phase };
       const digests = new Set(
@@ -717,17 +615,13 @@ export function createInMemoryFixedFiveTransport(options: {
           .filter((c) => c.payload.kind === 'propose-result')
           .map((c) => (c.payload.kind === 'propose-result' ? c.payload.resultDigest : '')),
       );
-      const denied = record.commands.some(
-        (c) => c.payload.kind === 'confirm-result' && !c.payload.verified,
-      );
+      const denied = record.commands.some((c) => c.payload.kind === 'confirm-result' && !c.payload.verified);
       const gameDigests = new Set(
         record.commands
           .filter((c) => c.payload.kind === 'propose-game-result')
           .map((c) => (c.payload.kind === 'propose-game-result' ? c.payload.resultDigest : '')),
       );
-      const gameDenied = record.commands.some(
-        (c) => c.payload.kind === 'confirm-game-result' && !c.payload.verified,
-      );
+      const gameDenied = record.commands.some((c) => c.payload.kind === 'confirm-game-result' && !c.payload.verified);
       if ((digests.size < 2 || !denied) && (gameDigests.size < 2 || !gameDenied)) {
         return { failed: false, phase: record.snapshot.phase };
       }

@@ -1,8 +1,23 @@
 import type { CapRushMultiplayerState, CapRushMultiplayerCommand } from '@hoop-rush/data-contracts';
 import { createCapRushMultiplayerState } from '@hoop-rush/engine';
 import type { CapRushMultiplayerEnvironment } from '@hoop-rush/engine';
-import type { CapRushLeagueGame, CapRushLeagueScheduleEntry, CapRushMultiplayerLockedInputs, CapRushMultiplayerWorkerMessage, CapRushMultiplayerWorkerRequest, CapRushPlayoffGamePlan, CapRushPlayoffGameSummary, HavocBattleInput, HavocBattleResult, HavocBattleTape } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION, capRushMultiplayerWorkerMessageSchema, idSchema } from '@hoop-rush/data-contracts';
+import type {
+  CapRushLeagueGame,
+  CapRushLeagueScheduleEntry,
+  CapRushMultiplayerLockedInputs,
+  CapRushMultiplayerWorkerMessage,
+  CapRushMultiplayerWorkerRequest,
+  CapRushPlayoffGamePlan,
+  CapRushPlayoffGameSummary,
+  HavocBattleInput,
+  HavocBattleResult,
+  HavocBattleTape,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION,
+  capRushMultiplayerWorkerMessageSchema,
+  idSchema,
+} from '@hoop-rush/data-contracts';
 import { OneShotWorkerRunner, type OneShotWorkerErrorMessages } from '#lib/workers/one-shot-worker.js';
 import { LockCache } from '#lib/workers/worker-protocol.js';
 import { applyCapRushMultiplayerStatePatch } from './cap-rush-multiplayer-patch.js';
@@ -22,10 +37,7 @@ export interface CapRushMultiplayerProjectionResult {
   stateDigest: string;
 }
 
-type CapRushMultiplayerProjectionMessage = Extract<
-  CapRushMultiplayerWorkerMessage,
-  { kind: 'cap-rush-multiplayer-projection' }
->;
+type CapRushMultiplayerProjectionMessage = Extract<CapRushMultiplayerWorkerMessage, { kind: 'cap-rush-multiplayer-projection' }>;
 
 interface CapRushMultiplayerHydrateInput {
   environment: CapRushMultiplayerEnvironment;
@@ -192,12 +204,7 @@ function outputOf(response: CapRushMultiplayerWorkerMessage): unknown {
     return { games: response.games, tapes: response.tapes };
   }
   if (response.kind === 'cap-rush-multiplayer-tape') {
-    return {
-      gameId: response.gameId,
-      input: response.input,
-      result: response.result,
-      tape: response.tape,
-    };
+    return { gameId: response.gameId, input: response.input, result: response.result, tape: response.tape };
   }
   throw new Error('cap rush multiplayer worker returned an error');
 }
@@ -216,11 +223,7 @@ export class CapRushMultiplayerRunner {
   private readonly hydratedEnv = new LockCache<boolean>();
   private readonly cachedState = new LockCache<CapRushMultiplayerState>();
   private readonly slotRunners: CapRushMultiplayerRunner[] = [];
-  private readonly options: {
-    timeoutMs?: number;
-    createWorker?: (url: URL) => Worker;
-    parallelism?: number;
-  };
+  private readonly options: { timeoutMs?: number; createWorker?: (url: URL) => Worker; parallelism?: number };
 
   private readonly transport: OneShotWorkerRunner<
     | CapRushMultiplayerSlotInput
@@ -232,18 +235,14 @@ export class CapRushMultiplayerRunner {
     unknown
   >;
 
-  constructor(
-    options: { timeoutMs?: number; createWorker?: (url: URL) => Worker; parallelism?: number } = {},
-  ) {
+  constructor(options: { timeoutMs?: number; createWorker?: (url: URL) => Worker; parallelism?: number } = {}) {
     this.options = options;
     this.transport = new OneShotWorkerRunner({
       workerUrl: WORKER_URL,
       buildRequest,
       responseSchema: capRushMultiplayerWorkerMessageSchema,
       resultOf: (response) =>
-        isError(response)
-          ? { kind: 'error', message: response.message }
-          : { kind: 'output', output: outputOf(response) },
+        isError(response) ? { kind: 'error', message: response.message } : { kind: 'output', output: outputOf(response) },
       errorMessages: ERROR_MESSAGES,
       timeoutMs: options.timeoutMs,
       createWorker: options.createWorker,
@@ -255,17 +254,13 @@ export class CapRushMultiplayerRunner {
     return (await this.projectDetailed(input)).state;
   }
 
-  async projectDetailed(
-    input: CapRushMultiplayerProjectionInput,
-  ): Promise<CapRushMultiplayerProjectionResult> {
+  async projectDetailed(input: CapRushMultiplayerProjectionInput): Promise<CapRushMultiplayerProjectionResult> {
     try {
       return await this.projectOnce(input, false);
     } catch (error) {
       if (
         error instanceof CapRushMultiplayerProjectionRejection ||
-        (error instanceof Error &&
-          (error.message === ERROR_MESSAGES.disposed ||
-            error.message === ERROR_MESSAGES.superseded))
+        (error instanceof Error && (error.message === ERROR_MESSAGES.disposed || error.message === ERROR_MESSAGES.superseded))
       )
         throw error;
       this.hydratedEnv.clear();
@@ -274,12 +269,8 @@ export class CapRushMultiplayerRunner {
     }
   }
 
-  private async projectOnce(
-    input: CapRushMultiplayerProjectionInput,
-    snapshot: boolean,
-  ): Promise<CapRushMultiplayerProjectionResult> {
-    if (!this.hydratedEnv.has(environmentKey(input.environment)))
-      await this.hydrate(input.environment);
+  private async projectOnce(input: CapRushMultiplayerProjectionInput, snapshot: boolean): Promise<CapRushMultiplayerProjectionResult> {
+    if (!this.hydratedEnv.has(environmentKey(input.environment))) await this.hydrate(input.environment);
     this.generation += 1;
     for (const runner of this.slotRunners) runner.dispose();
     const cachedDigest = this.cachedState.lockKey;
@@ -287,20 +278,12 @@ export class CapRushMultiplayerRunner {
       !input.verifyLog &&
       !snapshot &&
       cachedDigest !== null &&
-      (input.baseDigest === undefined
-        ? input.state === this.cachedState.peek(cachedDigest)
-        : input.baseDigest === cachedDigest)
+      (input.baseDigest === undefined ? input.state === this.cachedState.peek(cachedDigest) : input.baseDigest === cachedDigest)
         ? cachedDigest
         : null;
     const payload: CapRushMultiplayerWorkerProjectInput =
       reuseDigest !== null
-        ? {
-            baseDigest: reuseDigest,
-            commands: input.commands,
-            environment: input.environment,
-            variant: input.variant,
-            response: 'patch',
-          }
+        ? { baseDigest: reuseDigest, commands: input.commands, environment: input.environment, variant: input.variant, response: 'patch' }
         : {
             state: input.state,
             commands: input.commands,
@@ -310,17 +293,12 @@ export class CapRushMultiplayerRunner {
             response: 'snapshot',
           };
     const result = (await this.transport.run(payload)) as
-      | CapRushMultiplayerProjectionMessage
-      | Extract<CapRushMultiplayerWorkerMessage, { kind: 'cap-rush-multiplayer-rejection' }>;
-    if (result.kind === 'cap-rush-multiplayer-rejection')
-      throw new CapRushMultiplayerProjectionRejection(result.code, result.message);
+      CapRushMultiplayerProjectionMessage | Extract<CapRushMultiplayerWorkerMessage, { kind: 'cap-rush-multiplayer-rejection' }>;
+    if (result.kind === 'cap-rush-multiplayer-rejection') throw new CapRushMultiplayerProjectionRejection(result.code, result.message);
     return this.materialize(result, reuseDigest);
   }
 
-  private materialize(
-    response: CapRushMultiplayerProjectionMessage,
-    baseDigest: string | null,
-  ): CapRushMultiplayerProjectionResult {
+  private materialize(response: CapRushMultiplayerProjectionMessage, baseDigest: string | null): CapRushMultiplayerProjectionResult {
     let state = response.state;
     if (state === undefined) {
       const base = baseDigest === null ? undefined : this.cachedState.peek(baseDigest);
@@ -338,23 +316,15 @@ export class CapRushMultiplayerRunner {
     this.cachedState.clear();
   }
 
-  async verifyLog(
-    input: Omit<CapRushMultiplayerProjectionInput, 'state'> & { rootSeed: string },
-  ): Promise<string> {
-    const projected = await this.projectDetailed({
-      ...input,
-      state: createCapRushMultiplayerState(input.rootSeed),
-      verifyLog: true,
-    });
+  async verifyLog(input: Omit<CapRushMultiplayerProjectionInput, 'state'> & { rootSeed: string }): Promise<string> {
+    const projected = await this.projectDetailed({ ...input, state: createCapRushMultiplayerState(input.rootSeed), verifyLog: true });
     return projected.stateDigest;
   }
 
   async simulateSlot(input: CapRushMultiplayerSlotInput): Promise<CapRushMultiplayerSlotOutput> {
     const generation = ++this.generation;
     const through = input.throughSlot ?? input.slot;
-    const parallelism =
-      this.options.parallelism ??
-      (typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? 2 : 1);
+    const parallelism = this.options.parallelism ?? (typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? 2 : 1);
     if (parallelism <= 1 || through < input.slot || through - input.slot > 4) {
       for (const runner of this.slotRunners) runner.dispose();
       return (await this.transport.run(input)) as CapRushMultiplayerSlotOutput;
@@ -377,15 +347,10 @@ export class CapRushMultiplayerRunner {
       if (generation === this.generation) for (const runner of this.slotRunners) runner.dispose();
       throw error;
     });
-    return {
-      games: outputs.flatMap((output) => output.games),
-      tapes: outputs.flatMap((output) => output.tapes),
-    };
+    return { games: outputs.flatMap((output) => output.games), tapes: outputs.flatMap((output) => output.tapes) };
   }
 
-  async simulatePlayoffStep(
-    input: CapRushMultiplayerPlayoffInput,
-  ): Promise<CapRushMultiplayerPlayoffOutput> {
+  async simulatePlayoffStep(input: CapRushMultiplayerPlayoffInput): Promise<CapRushMultiplayerPlayoffOutput> {
     const generation = ++this.generation;
     const groups = new Map<string, CapRushPlayoffGamePlan[]>();
     for (const plan of input.plans) {
@@ -393,35 +358,27 @@ export class CapRushMultiplayerRunner {
       group.push(plan);
       groups.set(plan.seriesId, group);
     }
-    const parallelism =
-      this.options.parallelism ??
-      (typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? 2 : 1);
+    const parallelism = this.options.parallelism ?? (typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? 2 : 1);
     if (parallelism <= 1 || groups.size <= 1) {
       for (const runner of this.slotRunners) runner.dispose();
       return (await this.transport.run(input)) as CapRushMultiplayerPlayoffOutput;
     }
     this.transport.dispose();
-    while (this.slotRunners.length < 2)
-      this.slotRunners.push(new CapRushMultiplayerRunner({ ...this.options, parallelism: 1 }));
+    while (this.slotRunners.length < 2) this.slotRunners.push(new CapRushMultiplayerRunner({ ...this.options, parallelism: 1 }));
     const batches: [CapRushPlayoffGamePlan[], CapRushPlayoffGamePlan[]] = [[], []];
     for (const group of groups.values()) {
       const target = batches[0].length <= batches[1].length ? batches[0] : batches[1];
       target.push(...group);
     }
     const outputs = await Promise.all(
-      this.slotRunners.map((runner, index) =>
-        runner.simulatePlayoffStep({ ...input, plans: batches[index] ?? [] }),
-      ),
+      this.slotRunners.map((runner, index) => runner.simulatePlayoffStep({ ...input, plans: batches[index] ?? [] })),
     ).catch((error: unknown) => {
       if (generation === this.generation) for (const runner of this.slotRunners) runner.dispose();
       throw error;
     });
     const games = outputs.flatMap((output) => output.games);
     const order = new Map(
-      input.plans.map((plan, index) => [
-        `crp-${String(plan.round)}-${String(plan.seriesSlot)}-${String(plan.gameOrdinal)}`,
-        index,
-      ]),
+      input.plans.map((plan, index) => [`crp-${String(plan.round)}-${String(plan.seriesSlot)}-${String(plan.gameOrdinal)}`, index]),
     );
     games.sort((left, right) => (order.get(left.gameId) ?? 0) - (order.get(right.gameId) ?? 0));
     const tapes = outputs.flatMap((output) => output.tapes);

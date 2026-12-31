@@ -1,4 +1,12 @@
-import type { HavocAdaptedCandidate, HavocCatalog, HavocCatalogSource, HavocEffectiveProfile, HavocPlayerProfile, SeasonDraftCandidate, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
+import type {
+  HavocAdaptedCandidate,
+  HavocCatalog,
+  HavocCatalogSource,
+  HavocEffectiveProfile,
+  HavocPlayerProfile,
+  SeasonDraftCandidate,
+  SeasonDraftCatalog,
+} from '@hoop-rush/data-contracts';
 import { havocCatalogSourceSchema } from '@hoop-rush/data-contracts';
 
 export function copyHavocEffectiveProfile(profile: HavocEffectiveProfile): HavocEffectiveProfile {
@@ -30,10 +38,7 @@ export function copyHavocPlayerProfile(profile: HavocPlayerProfile): HavocPlayer
   };
 }
 
-export function havocCatalogSourcesEqual(
-  left: HavocCatalogSource,
-  right: HavocCatalogSource,
-): boolean {
+export function havocCatalogSourcesEqual(left: HavocCatalogSource, right: HavocCatalogSource): boolean {
   return (
     left.catalogVersion === right.catalogVersion &&
     left.catalogHash === right.catalogHash &&
@@ -44,10 +49,7 @@ export function havocCatalogSourcesEqual(
   );
 }
 
-export function assertHavocCatalogSourceMatches(
-  source: HavocCatalogSource,
-  expected: HavocCatalogSource,
-): void {
+export function assertHavocCatalogSourceMatches(source: HavocCatalogSource, expected: HavocCatalogSource): void {
   if (!havocCatalogSourcesEqual(source, expected)) {
     throw new Error(
       `havoc catalog source mismatch: packaged ${source.catalogVersion}/${source.catalogHash} does not match expected ${expected.catalogVersion}/${expected.catalogHash}`,
@@ -57,9 +59,7 @@ export function assertHavocCatalogSourceMatches(
 
 function adaptHavocCandidate(candidate: SeasonDraftCandidate): HavocAdaptedCandidate {
   if (candidate.anchors === undefined) {
-    throw new Error(
-      `havoc catalog candidate ${candidate.playerVersionId} is not fully modeled (missing anchors)`,
-    );
+    throw new Error(`havoc catalog candidate ${candidate.playerVersionId} is not fully modeled (missing anchors)`);
   }
   return {
     playerId: candidate.playerId,
@@ -88,31 +88,18 @@ function adaptHavocCandidate(candidate: SeasonDraftCandidate): HavocAdaptedCandi
             },
           }),
     },
-    physical: {
-      heightInches: candidate.heightInches,
-      weightLbs: candidate.weightLbs,
-    },
-    claimKey: {
-      playerId: candidate.playerId,
-      seasonKey: candidate.seasonKey,
-    },
+    physical: { heightInches: candidate.heightInches, weightLbs: candidate.weightLbs },
+    claimKey: { playerId: candidate.playerId, seasonKey: candidate.seasonKey },
   };
 }
 
-export function AdaptHavocCatalog(
-  catalog: SeasonDraftCatalog,
-  source: HavocCatalogSource,
-): HavocCatalog {
+export function AdaptHavocCatalog(catalog: SeasonDraftCatalog, source: HavocCatalogSource): HavocCatalog {
   const parsedSource = havocCatalogSourceSchema.parse(source);
   if (parsedSource.catalogVersion !== catalog.catalogVersion) {
-    throw new Error(
-      `havoc catalog source mismatch: packaged ${catalog.catalogVersion} does not match ${parsedSource.catalogVersion}`,
-    );
+    throw new Error(`havoc catalog source mismatch: packaged ${catalog.catalogVersion} does not match ${parsedSource.catalogVersion}`);
   }
   if (parsedSource.dataVersion !== catalog.dataVersion) {
-    throw new Error(
-      `havoc catalog data version mismatch: packaged ${catalog.dataVersion} does not match ${parsedSource.dataVersion}`,
-    );
+    throw new Error(`havoc catalog data version mismatch: packaged ${catalog.dataVersion} does not match ${parsedSource.dataVersion}`);
   }
   if (parsedSource.ratingsVersion !== catalog.ratingsVersion) {
     throw new Error(
@@ -133,9 +120,7 @@ export function AdaptHavocCatalog(
   const candidates: HavocAdaptedCandidate[] = [];
   for (const candidate of catalog.candidates) {
     if (seenVersions.has(candidate.playerVersionId)) {
-      throw new Error(
-        `havoc catalog contains duplicate player version ${candidate.playerVersionId}`,
-      );
+      throw new Error(`havoc catalog contains duplicate player version ${candidate.playerVersionId}`);
     }
     seenVersions.add(candidate.playerVersionId);
     candidates.push(adaptHavocCandidate(candidate));

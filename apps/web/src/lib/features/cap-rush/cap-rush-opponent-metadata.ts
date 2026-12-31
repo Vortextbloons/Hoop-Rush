@@ -20,8 +20,7 @@ export function capRushBracketWithRosterMetadata(
   metadata: CapRushRosterMetadata,
   fieldHash: string,
 ): OpponentBracket {
-  if (metadata.fieldHash !== fieldHash)
-    throw new Error('The Cap Rush roster metadata belongs to a different opponent field.');
+  if (metadata.fieldHash !== fieldHash) throw new Error('The Cap Rush roster metadata belongs to a different opponent field.');
   return {
     ...bracket,
     opponents: bracket.opponents.map((opponent) => ({
@@ -36,10 +35,7 @@ export function capRushBracketWithRosterMetadata(
           },
           metadata,
         );
-        if (row === null)
-          throw new Error(
-            `The exact opponent roster metadata is unavailable for ${player.displayName}.`,
-          );
+        if (row === null) throw new Error(`The exact opponent roster metadata is unavailable for ${player.displayName}.`);
         return { ...player, overall: row.overall };
       }),
     })),

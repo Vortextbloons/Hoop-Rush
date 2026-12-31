@@ -1,4 +1,18 @@
-import type { FranchiseSchemeId, FullCourtOffensiveHierarchy, UniversePlayer } from '@hoop-rush/data-contracts';import { clamp, projectMinutes } from './util.ts';
+import type { FranchiseSchemeId, FullCourtOffensiveHierarchy, FullCourtTactics, UniversePlayer } from '@hoop-rush/data-contracts';
+import type { HistoricalIdentityProfile } from '../prospect-identity.ts';
+import { clamp, projectMinutes, round1 } from './util.ts';
+
+export interface SchemeDefinition {
+  readonly id: FranchiseSchemeId;
+  readonly label: string;
+  readonly tagline: string;
+  readonly strengths: readonly string[];
+  readonly tradeoffs: readonly string[];
+  readonly tactics: FullCourtTactics;
+  /** How quickly system fit grows with reps: window schemes top out early, modern keeps growing. */
+  readonly fitGrowth: 'window' | 'developmental';
+}
+
 export const SCHEME_DEFINITIONS: Readonly<Record<FranchiseSchemeId, SchemeDefinition>> = {
   'pace-and-space': {
     id: 'pace-and-space',
@@ -33,12 +47,7 @@ export const SCHEME_DEFINITIONS: Readonly<Record<FranchiseSchemeId, SchemeDefini
     tagline: 'Pass, cut, re-space: five players reading the same picture.',
     strengths: ['Ball movement', 'Off-ball cutting', 'High-IQ half-court offense'],
     tradeoffs: ['Needs connective passers', 'Less bail-out isolation juice'],
-    tactics: {
-      pace: 'balanced',
-      offense: 'ball-movement',
-      defense: 'balanced',
-      ballMovement: true,
-    },
+    tactics: { pace: 'balanced', offense: 'ball-movement', defense: 'balanced', ballMovement: true },
     fitGrowth: 'window',
   },
   'inside-out': {
@@ -78,9 +87,7 @@ export interface SchemeFitState {
   readonly lastSeasonYear: number;
 }
 
-function weightedAverage(
-  parts: readonly { readonly value: number; readonly weight: number }[],
-): number {
+function weightedAverage(parts: readonly { readonly value: number; readonly weight: number }[]): number {
   const totalWeight = parts.reduce((sum, part) => sum + Math.max(0, part.weight), 0);
   if (totalWeight <= 0) return 60;
   return parts.reduce((sum, part) => sum + part.value * Math.max(0, part.weight), 0) / totalWeight;
@@ -222,8 +229,7 @@ export function teamSchemeFit(
   if (roster.length === 0) {
     return { fit: 50, offenseFit: 50, defenseFit: 50, spacing: 50, youth: 50, starPower: 50 };
   }
-  const minutesOf = (player: UniversePlayer): number =>
-    options.minutesByPlayer?.[player.playerId] ?? projectMinutes(player);
+  const minutesOf = (player: UniversePlayer): number => options.minutesByPlayer?.[player.playerId] ?? projectMinutes(player);
   const ordered = [...roster].sort(
     (left, right) =>
       minutesOf(right) - minutesOf(left) ||
@@ -234,28 +240,20 @@ export function teamSchemeFit(
   const weights = rotation.map((player) => Math.max(1, minutesOf(player)));
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
   const weighted = (values: readonly number[]): number =>
-    values.reduce((sum, value, index) => sum + value * (weights[index] ?? 0), 0) /
-    Math.max(1, totalWeight);
+    values.reduce((sum, value, index) => sum + value * (weights[index] ?? 0), 0) / Math.max(1, totalWeight);
 
-  const playerFits = rotation.map(
-    (player) => options.fitOverrides?.[player.playerId] ?? playerSchemeFit(player, schemeId),
-  );
+  const playerFits = rotation.map((player) => options.fitOverrides?.[player.playerId] ?? playerSchemeFit(player, schemeId));
   let fit = weighted(playerFits);
-  const starPower = weighted(
-    rotation.map((player) => clamp((player.summaryRatings.overallRating - 58) * 2.2, 0, 100)),
-  );
+  const starPower = weighted(rotation.map((player) => clamp((player.summaryRatings.overallRating - 58) * 2.2, 0, 100)));
   const spacing = weighted(
-    rotation.map((player) =>
-      clamp(player.detailedRatings.threePoint * 0.7 + player.tendencies.spotUpRate * 0.3, 0, 100),
-    ),
+    rotation.map((player) => clamp(player.detailedRatings.threePoint * 0.7 + player.tendencies.spotUpRate * 0.3, 0, 100)),
   );
   const youth = weighted(rotation.map((player) => clamp(100 - (player.age - 19) * 5.5, 5, 100)));
   const offenseFit = weighted(
     rotation.map((player) => {
       const r = player.detailedRatings;
       if (schemeId === 'inside-out') return r.insideScoring * 0.55 + r.threePoint * 0.45;
-      if (schemeId === 'heliocentric')
-        return r.ballHandling * 0.35 + r.offensiveIq * 0.35 + r.passing * 0.3;
+      if (schemeId === 'heliocentric') return r.ballHandling * 0.35 + r.offensiveIq * 0.35 + r.passing * 0.3;
       if (schemeId === 'motion-read-react') return r.passing * 0.5 + r.offensiveIq * 0.5;
       if (schemeId === 'grit-and-grind') return r.midrange * 0.5 + r.closeShot * 0.5;
       return r.threePoint * 0.5 + r.speed * 0.3 + r.offensiveIq * 0.2;
@@ -265,12 +263,7 @@ export function teamSchemeFit(
     rotation.map((player) => {
       const r = player.detailedRatings;
       if (schemeId === 'grit-and-grind') {
-        return (
-          r.perimeterDefense * 0.35 +
-          r.interiorDefense * 0.25 +
-          r.defensiveIq * 0.25 +
-          r.steal * 0.15
-        );
+        return r.perimeterDefense * 0.35 + r.interiorDefense * 0.25 + r.defensiveIq * 0.25 + r.steal * 0.15;
       }
       if (schemeId === 'modern') {
         return r.perimeterDefense * 0.3 + r.steal * 0.25 + r.block * 0.25 + r.defensiveIq * 0.2;
@@ -294,22 +287,15 @@ export function teamSchemeFit(
     if (focal !== undefined && focal.age >= 35) fit -= 4;
   } else if (schemeId === 'grit-and-grind') {
     const dogs = rotation.filter(
-      (player) =>
-        player.detailedRatings.perimeterDefense >= 66 ||
-        player.detailedRatings.interiorDefense >= 68,
+      (player) => player.detailedRatings.perimeterDefense >= 66 || player.detailedRatings.interiorDefense >= 68,
     ).length;
     fit += dogs >= 5 ? 5 : dogs <= 2 ? -6 : 0;
   } else if (schemeId === 'motion-read-react') {
     const creators = rotation.filter((player) => player.detailedRatings.passing >= 68).length;
     fit += creators >= 4 ? 5 : creators <= 1 ? -7 : 0;
   } else if (schemeId === 'inside-out') {
-    const bigs = rotation.filter(
-      (player) =>
-        player.positions.playable.includes('C') || player.positions.playable.includes('PF'),
-    );
-    const postBigs = bigs.filter(
-      (player) => player.detailedRatings.insideScoring + player.tendencies.postUpRate >= 130,
-    ).length;
+    const bigs = rotation.filter((player) => player.positions.playable.includes('C') || player.positions.playable.includes('PF'));
+    const postBigs = bigs.filter((player) => player.detailedRatings.insideScoring + player.tendencies.postUpRate >= 130).length;
     fit += postBigs >= 3 ? 4 : postBigs === 0 ? -8 : 0;
   } else if (schemeId === 'modern') {
     const young = rotation.filter((player) => player.age <= 24).length;
@@ -347,21 +333,15 @@ export function buildSchemeHierarchy(
       (left.playerId < right.playerId ? -1 : 1),
   );
   const bigs = [...selected]
-    .filter(
-      (player) =>
-        player.positions.playable.includes('C') || player.positions.playable.includes('PF'),
-    )
+    .filter((player) => player.positions.playable.includes('C') || player.positions.playable.includes('PF'))
     .sort(
       (left, right) =>
         right.detailedRatings.insideScoring +
           right.tendencies.postUpRate -
-          (left.detailedRatings.insideScoring + left.tendencies.postUpRate) ||
-        (left.playerId < right.playerId ? -1 : 1),
+          (left.detailedRatings.insideScoring + left.tendencies.postUpRate) || (left.playerId < right.playerId ? -1 : 1),
     );
   const shooters = [...selected].sort(
-    (left, right) =>
-      right.detailedRatings.threePoint - left.detailedRatings.threePoint ||
-      (left.playerId < right.playerId ? -1 : 1),
+    (left, right) => right.detailedRatings.threePoint - left.detailedRatings.threePoint || (left.playerId < right.playerId ? -1 : 1),
   );
   const primary = byUsage[0];
   const secondary = byUsage[1];
@@ -371,9 +351,7 @@ export function buildSchemeHierarchy(
     return {
       primaryPlayerId: primary.playerId,
       ...(secondary === undefined ? {} : { secondaryPlayerId: secondary.playerId }),
-      ...(handler === undefined || handler.playerId === primary.playerId
-        ? {}
-        : { floorGeneralPlayerId: handler.playerId }),
+      ...(handler === undefined || handler.playerId === primary.playerId ? {} : { floorGeneralPlayerId: handler.playerId }),
       passingReads: Object.fromEntries(
         [primary, secondary]
           .filter((player): player is UniversePlayer => player !== undefined)
@@ -402,10 +380,7 @@ export function buildSchemeHierarchy(
         })
         .filter(([, targets]) => targets.length > 0),
     );
-    return {
-      floorGeneralPlayerId: handler.playerId,
-      ...(Object.keys(reads).length > 0 ? { passingReads: reads } : {}),
-    };
+    return { floorGeneralPlayerId: handler.playerId, ...(Object.keys(reads).length > 0 ? { passingReads: reads } : {}) };
   }
   if (schemeId === 'inside-out') {
     const post = bigs[0] ?? primary;
@@ -561,11 +536,49 @@ export function initialSchemeFitState(
     const raw = playerSchemeFit(player, schemeId);
     fitByPlayer[player.playerId] = clamp(Math.round(raw + coachSchemeLevel), 5, 99);
   }
+  return { teamId, schemeId, fitByPlayer, seasonsInScheme: 0, lastSeasonYear: seasonYear };
+}
+
+export function growSchemeFit(
+  current: SchemeFitState,
+  roster: readonly UniversePlayer[],
+  input: {
+    readonly seasonYear: number;
+    readonly minutesByPlayer: Readonly<Record<string, number>>;
+    readonly identities?: ReadonlyMap<string, HistoricalIdentityProfile>;
+    readonly coachDevelopment?: number;
+  },
+): { state: SchemeFitState; growthNotes: string[] } {
+  const definition = SCHEME_DEFINITIONS[current.schemeId];
+  const next: Record<string, number> = {};
+  const notes: string[] = [];
+  const seasons = Math.max(0, input.seasonYear - current.lastSeasonYear);
+  for (const player of roster) {
+    const existing = current.fitByPlayer[player.playerId] ?? playerSchemeFit(player, current.schemeId);
+    const minutes = input.minutesByPlayer[player.playerId] ?? projectMinutes(player);
+    const identity = input.identities?.get(player.playerId);
+    const workEthic = (identity?.workEthicScore ?? 55) / 100;
+    const ageFactor = player.age <= 24 ? 1 : player.age <= 28 ? 0.55 : 0.2;
+    const reps = clamp(minutes / 30, 0, 1);
+    const growthBase = definition.fitGrowth === 'developmental' ? 9 : 3.2;
+    const ceiling =
+      definition.fitGrowth === 'developmental' ? clamp(existing + 10 + ageFactor * 10, 5, 94) : clamp(existing + 3 + ageFactor * 3, 5, 92);
+    const step =
+      growthBase * ageFactor * reps * (0.55 + workEthic * 0.65) +
+      (input.coachDevelopment !== undefined ? input.coachDevelopment / 100 : 0) * ageFactor * 2.5;
+    const target = Math.min(ceiling, existing + step * Math.max(1, seasons));
+    next[player.playerId] = clamp(round1(target), 5, 99);
+    if (target - existing >= 0.5 && ageFactor > 0) {
+      notes.push(`${player.displayName} ${existing.toFixed(0)} -> ${target.toFixed(0)} ${SCHEME_DEFINITIONS[current.schemeId].label} fit`);
+    }
+  }
   return {
-    teamId,
-    schemeId,
-    fitByPlayer,
-    seasonsInScheme: 0,
-    lastSeasonYear: seasonYear,
+    state: {
+      ...current,
+      fitByPlayer: next,
+      seasonsInScheme: current.seasonsInScheme + Math.max(1, seasons),
+      lastSeasonYear: input.seasonYear,
+    },
+    growthNotes: notes.slice(0, 5),
   };
 }

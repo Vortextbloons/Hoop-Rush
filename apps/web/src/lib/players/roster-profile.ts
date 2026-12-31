@@ -1,6 +1,12 @@
 import type { PlayoffPerformance, RosterDetailsEntry } from '@hoop-rush/data-contracts';
 import { formatSigned } from '#lib/format.js';
-import { defaultSlotForPositions, type PlayerProfileInput, type PlayerProfileStatGroup, type PlayerProfileStats, type ProfileSample } from '#lib/players/player-profile.js';
+import {
+  defaultSlotForPositions,
+  type PlayerProfileInput,
+  type PlayerProfileStatGroup,
+  type PlayerProfileStats,
+  type ProfileSample,
+} from '#lib/players/player-profile.js';
 
 type RosterStats = RosterDetailsEntry['stats'];
 
@@ -53,22 +59,15 @@ export interface RosterProfileSource {
   readonly playoffPerformance?: PlayoffPerformance | null;
 }
 
-function postseasonGroupsOf(
-  performance: PlayoffPerformance | null | undefined,
-): PlayerProfileStatGroup[] | null {
+function postseasonGroupsOf(performance: PlayoffPerformance | null | undefined): PlayerProfileStatGroup[] | null {
   if (performance === null || performance === undefined) return null;
   const games = performance.playoffs.gamesPlayed;
-  if (
-    games < MINIMUM_POSTSEASON_GAMES ||
-    performance.playoffs.minutes < MINIMUM_POSTSEASON_MINUTES
-  ) {
+  if (games < MINIMUM_POSTSEASON_GAMES || performance.playoffs.minutes < MINIMUM_POSTSEASON_MINUTES) {
     return null;
   }
   const d = performance.differences;
   const signed = (value: number | null, digits = 1): string =>
-    value === null || !Number.isFinite(value)
-      ? '\u2014'
-      : formatSigned(value, digits, { asciiNegative: true });
+    value === null || !Number.isFinite(value) ? '\u2014' : formatSigned(value, digits, { asciiNegative: true });
   return [
     {
       title: 'Playoff sample',
@@ -84,10 +83,7 @@ function postseasonGroupsOf(
   ];
 }
 
-export function rosterProfileInput(
-  row: RosterProfileSource,
-  franchiseLabel: string,
-): PlayerProfileInput | null {
+export function rosterProfileInput(row: RosterProfileSource, franchiseLabel: string): PlayerProfileInput | null {
   const detail = row.detail;
   if (detail === null || detail.ratings === undefined || detail.tendencies === undefined) {
     return null;
@@ -106,9 +102,7 @@ export function rosterProfileInput(
     tendencies: detail.tendencies,
     anchors: null,
     stats: rosterProfileStats(detail.stats),
-    postseason:
-      postseasonGroupsOf(row.playoffPerformance) ??
-      postseasonGroupsOf(detail.playoffPerformance ?? null),
+    postseason: postseasonGroupsOf(row.playoffPerformance) ?? postseasonGroupsOf(detail.playoffPerformance ?? null),
     slot: defaultSlotForPositions(row.positionsPlayable, detail.heightInches),
   };
 }
@@ -119,9 +113,7 @@ export interface RosterProfileSampleSource {
   readonly playerId?: string;
 }
 
-export function rosterProfileSamples(
-  rows: readonly RosterProfileSampleSource[],
-): readonly ProfileSample[] {
+export function rosterProfileSamples(rows: readonly RosterProfileSampleSource[]): readonly ProfileSample[] {
   const samples: ProfileSample[] = [];
   for (const row of rows) {
     const detail = row.detail;

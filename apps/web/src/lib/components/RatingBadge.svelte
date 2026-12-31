@@ -39,17 +39,11 @@
 >
   {#if layout === 'inline'}
     <span class="font-mono text-[11px] font-bold tabular-nums text-foreground">{value}</span>
-    <span class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
-      OVR
-    </span>
+    <span class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase"> OVR </span>
   {:else}
     <span class="font-display font-extrabold tracking-tight tabular-nums {numberClass}">
       {value}
     </span>
-    <span
-      class="mt-0.5 font-mono font-bold tracking-[0.08em] text-muted-foreground uppercase {labelClass}"
-    >
-      OVR
-    </span>
+    <span class="mt-0.5 font-mono font-bold tracking-[0.08em] text-muted-foreground uppercase {labelClass}"> OVR </span>
   {/if}
 </span>

@@ -12,11 +12,7 @@
     series,
     localParticipantId,
     homeFormat = 'best-of-2-2-1-1-1',
-  }: {
-    series: GamecastSeries;
-    localParticipantId: GamecastParticipantId;
-    homeFormat?: GamecastHomeFormat;
-  } = $props();
+  }: { series: GamecastSeries; localParticipantId: GamecastParticipantId; homeFormat?: GamecastHomeFormat } = $props();
 
   const HOME_GAME_NUMBERS: readonly number[] = [1, 2, 5, 7];
 
@@ -29,9 +25,7 @@
     if (played) return played.homeParticipantId;
     if (homeFormat === 'alternating') return gameNumber % 2 === 1 ? 'p1' : 'p2';
     const homeWinner = series.homeWinner ?? 'p1';
-    return HOME_GAME_NUMBERS.includes(gameNumber)
-      ? homeWinner
-      : gamecastOtherParticipant(homeWinner);
+    return HOME_GAME_NUMBERS.includes(gameNumber) ? homeWinner : gamecastOtherParticipant(homeWinner);
   }
 
   interface SeriesChip {
@@ -64,9 +58,7 @@
   const statusLine = $derived.by((): string => {
     const current = series.currentGameNumber;
     if (series.champion !== null) {
-      return series.champion === localParticipantId
-        ? 'You won the series.'
-        : 'Opponent won the series.';
+      return series.champion === localParticipantId ? 'You won the series.' : 'Opponent won the series.';
     }
     if (current === 7) return 'Game 7. Winner takes the series.';
     if (current !== null && (series.p1Wins === 3 || series.p2Wins === 3)) {

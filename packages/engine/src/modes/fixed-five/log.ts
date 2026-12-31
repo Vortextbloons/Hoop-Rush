@@ -1,10 +1,46 @@
-import { LINEUP_STRUCTURE, canonicalJson, contentHashSchema, idSchema, playerIdSchema, type ClassicDraftCatalog, type ClassicDraftState, type ContentHash, type EraSimulationProfile, type FixedFiveCommand, type FixedFiveCommandPayload, type FixedFiveCompetitionResult, type FixedFiveCompetitionRun, type FixedFiveLineupEntry, type FixedFiveParticipantId, type FixedFiveRoomMode, type FixedFiveRoomPhase, type FixedFiveRoomSettings, type FixedFiveWorkerResultEntry, type OpponentBracket, type Seed, type SimulationPlayer, type SlotIndex } from '@hoop-rush/data-contracts';
+import {
+  LINEUP_STRUCTURE,
+  canonicalJson,
+  contentHashSchema,
+  idSchema,
+  playerIdSchema,
+  type ClassicDraftCatalog,
+  type ClassicDraftState,
+  type ContentHash,
+  type EraSimulationProfile,
+  type FixedFiveCommand,
+  type FixedFiveCommandPayload,
+  type FixedFiveCompetitionResult,
+  type FixedFiveCompetitionRun,
+  type FixedFiveLineupEntry,
+  type FixedFiveParticipantId,
+  type FixedFiveRoomMode,
+  type FixedFiveRoomPhase,
+  type FixedFiveRoomSettings,
+  type FixedFiveWorkerResultEntry,
+  type OpponentBracket,
+  type Seed,
+  type SimulationPlayer,
+  type SlotIndex,
+} from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { applyClassicBuilderCommand, createParticipantClassicDraft, type ClassicBuilderCommand } from '../classic/draft.ts';
 import { type FixedFiveCandidate } from './sandbox-builder.ts';
 import { claimDuelPlayer, createDuelDraft, duelCurrentPicker, repositionDuelPlayer, rerollDuel, type DuelDraftState } from './duel.ts';
-import { claimSandboxDuelPlayer, createSandboxDuelDraft, repositionSandboxDuelPlayer, sandboxDuelPicker, type SandboxDuelState } from './sandbox-duel.ts';
-import { chooseAutopick, enumerateClassicSafeMoves, enumerateDuelSafeMoves, enumerateSandboxDuelSafeMoves, type AutopickSelection } from './timeout.ts';
+import {
+  claimSandboxDuelPlayer,
+  createSandboxDuelDraft,
+  repositionSandboxDuelPlayer,
+  sandboxDuelPicker,
+  type SandboxDuelState,
+} from './sandbox-duel.ts';
+import {
+  chooseAutopick,
+  enumerateClassicSafeMoves,
+  enumerateDuelSafeMoves,
+  enumerateSandboxDuelSafeMoves,
+  type AutopickSelection,
+} from './timeout.ts';
 import { FIXED_FIVE_TIEBREAK_PATH, fixedFiveDraftSeed, fixedFiveTiebreakWinner } from './seeds.ts';
 import { fixedFiveResultDigest } from './digest.ts';
 import { summarizeDuelGames, summarizeShared82Games } from './results.ts';
@@ -52,18 +88,10 @@ export interface SandboxDuelDraftReplay {
 }
 
 export type DraftReplay =
-  | ({
-      mode: 'classic-shared-82';
-    } & ClassicDraftReplay)
-  | ({
-      mode: 'sandbox-shared-82';
-    } & SandboxSnakeDraftReplay)
-  | ({
-      mode: 'duel';
-    } & DuelDraftReplay)
-  | ({
-      mode: 'sandbox-duel';
-    } & SandboxDuelDraftReplay);
+  | ({ mode: 'classic-shared-82' } & ClassicDraftReplay)
+  | ({ mode: 'sandbox-shared-82' } & SandboxSnakeDraftReplay)
+  | ({ mode: 'duel' } & DuelDraftReplay)
+  | ({ mode: 'sandbox-duel' } & SandboxDuelDraftReplay);
 
 function draftIdFor(roomId: string, participant: FixedFiveParticipantId): string {
   return `${roomId.slice(0, 48)}:${participant}`;
@@ -79,24 +107,13 @@ function applyClassicPayload(
     const command: ClassicBuilderCommand = { kind: 'reroll', axis: payload.axis };
     return applyClassicBuilderCommand(state, assets.catalog, command, assets.context);
   }
-  if (
-    payload.kind === 'classic-pick' ||
-    payload.kind === 'classic-reposition' ||
-    payload.kind === 'timeout-autopick'
-  ) {
+  if (payload.kind === 'classic-pick' || payload.kind === 'classic-reposition' || payload.kind === 'timeout-autopick') {
     const command: ClassicBuilderCommand = {
       kind: payload.kind === 'classic-reposition' ? 'classic-reposition' : 'classic-pick',
       playerId: payload.playerId,
       slotIndex: payload.slotIndex,
     };
-    return applyClassicBuilderCommand(
-      state,
-      assets.catalog,
-      command,
-      assets.context,
-      undefined,
-      options,
-    );
+    return applyClassicBuilderCommand(state, assets.catalog, command, assets.context, undefined, options);
   }
   return state;
 }
@@ -118,11 +135,7 @@ function applyDuelPayload(
       actor,
     });
   }
-  if (
-    payload.kind === 'duel-claim' ||
-    payload.kind === 'classic-pick' ||
-    payload.kind === 'timeout-autopick'
-  ) {
+  if (payload.kind === 'duel-claim' || payload.kind === 'classic-pick' || payload.kind === 'timeout-autopick') {
     return claimDuelPlayer(
       state,
       assets.catalog,
@@ -168,20 +181,12 @@ function applySandboxDuelPayload(
 function isDraftPayload(
   mode: FixedFiveRoomMode,
   kind: FixedFiveCommandPayload['kind'],
-  options: {
-    sandboxDuel?: boolean;
-    sandboxSnake?: boolean;
-    allowReposition?: boolean;
-  } = {},
+  options: { sandboxDuel?: boolean; sandboxSnake?: boolean; allowReposition?: boolean } = {},
 ): boolean {
   const { sandboxDuel = false, sandboxSnake = false, allowReposition = false } = options;
   if (mode === 'duel') {
     if (sandboxDuel) {
-      return (
-        kind === 'sandbox-place' ||
-        kind === 'timeout-autopick' ||
-        (allowReposition && kind === 'sandbox-reposition')
-      );
+      return kind === 'sandbox-place' || kind === 'timeout-autopick' || (allowReposition && kind === 'sandbox-reposition');
     }
     return (
       kind === 'reroll' ||
@@ -193,11 +198,7 @@ function isDraftPayload(
   }
   if (mode === 'sandbox-shared-82') {
     if (sandboxSnake) {
-      return (
-        kind === 'sandbox-place' ||
-        kind === 'timeout-autopick' ||
-        (allowReposition && kind === 'sandbox-reposition')
-      );
+      return kind === 'sandbox-place' || kind === 'timeout-autopick' || (allowReposition && kind === 'sandbox-reposition');
     }
     return (
       kind === 'sandbox-place' ||
@@ -207,12 +208,7 @@ function isDraftPayload(
       kind === 'timeout-autopick'
     );
   }
-  return (
-    kind === 'reroll' ||
-    kind === 'classic-pick' ||
-    kind === 'classic-reposition' ||
-    kind === 'timeout-autopick'
-  );
+  return kind === 'reroll' || kind === 'classic-pick' || kind === 'classic-reposition' || kind === 'timeout-autopick';
 }
 
 function createFixedFiveReplayBase(
@@ -225,29 +221,13 @@ function createFixedFiveReplayBase(
   sourceMode: FixedFiveRoomSettings['sourceMode'],
 ): DraftReplay {
   if (mode === 'duel' && sourceMode === 'sandbox') {
-    return {
-      mode: 'sandbox-duel',
-      hasStart: false,
-      state: createSandboxDuelDraft(rootSeed, undefined, 'snake'),
-      skipped: 0,
-    };
+    return { mode: 'sandbox-duel', hasStart: false, state: createSandboxDuelDraft(rootSeed, undefined, 'snake'), skipped: 0 };
   }
   if (mode === 'duel') {
-    return {
-      mode,
-      hasStart: false,
-      state: createDuelDraft(rootSeed, assets.catalog, assets.poolById, assets.context),
-      skipped: 0,
-    };
+    return { mode, hasStart: false, state: createDuelDraft(rootSeed, assets.catalog, assets.poolById, assets.context), skipped: 0 };
   }
   if (mode === 'sandbox-shared-82') {
-    return {
-      mode,
-      hasStart: false,
-      draftStyle: 'snake',
-      state: createSandboxDuelDraft(rootSeed),
-      skipped: 0,
-    };
+    return { mode, hasStart: false, draftStyle: 'snake', state: createSandboxDuelDraft(rootSeed), skipped: 0 };
   }
   return {
     mode,
@@ -283,19 +263,11 @@ function applyFixedFiveCommands(
     let state = replay.state;
     let skipped = replay.skipped;
     for (const command of ordered) {
-      if (
-        !isDraftPayload('duel', command.payload.kind, {
-          sandboxDuel: true,
-          allowReposition,
-        })
-      ) {
+      if (!isDraftPayload('duel', command.payload.kind, { sandboxDuel: true, allowReposition })) {
         continue;
       }
       try {
-        state = applySandboxDuelPayload(state, assets, command, {
-          allowDisplacement: allowReposition,
-          allowReposition,
-        });
+        state = applySandboxDuelPayload(state, assets, command, { allowDisplacement: allowReposition, allowReposition });
       } catch {
         skipped += 1;
       }
@@ -322,19 +294,11 @@ function applyFixedFiveCommands(
     let state = replay.state;
     let skipped = replay.skipped;
     for (const command of ordered) {
-      if (
-        !isDraftPayload('sandbox-shared-82', command.payload.kind, {
-          sandboxSnake: true,
-          allowReposition,
-        })
-      ) {
+      if (!isDraftPayload('sandbox-shared-82', command.payload.kind, { sandboxSnake: true, allowReposition })) {
         continue;
       }
       try {
-        state = applySandboxDuelPayload(state, assets, command, {
-          allowDisplacement: allowReposition,
-          allowReposition,
-        });
+        state = applySandboxDuelPayload(state, assets, command, { allowDisplacement: allowReposition, allowReposition });
       } catch {
         skipped += 1;
       }
@@ -348,13 +312,9 @@ function applyFixedFiveCommands(
     if (!isDraftPayload('classic-shared-82', command.payload.kind, { allowReposition })) continue;
     try {
       if (command.actorParticipantId === 'p1') {
-        p1 = applyClassicPayload(p1, assets, command.payload, {
-          requireDrafting: allowReposition,
-        });
+        p1 = applyClassicPayload(p1, assets, command.payload, { requireDrafting: allowReposition });
       } else {
-        p2 = applyClassicPayload(p2, assets, command.payload, {
-          requireDrafting: allowReposition,
-        });
+        p2 = applyClassicPayload(p2, assets, command.payload, { requireDrafting: allowReposition });
       }
     } catch {
       skipped += 1;
@@ -374,23 +334,11 @@ export function replayFixedFiveLog(
   sourceMode: FixedFiveRoomSettings['sourceMode'] = 'classic',
 ): DraftReplay {
   const ordered = [...commands].sort((a, b) => a.ordinal - b.ordinal);
-  const base = createFixedFiveReplayBase(
-    mode,
-    roomId,
-    rootSeed,
-    dataVersion,
-    variant,
-    assets,
-    sourceMode,
-  );
+  const base = createFixedFiveReplayBase(mode, roomId, rootSeed, dataVersion, variant, assets, sourceMode);
   return applyFixedFiveCommands(base, assets, ordered, true);
 }
 
-export function replayFixedFiveLogTail(
-  replay: DraftReplay,
-  assets: FixedFiveDraftLogInputs,
-  commands: FixedFiveCommand[],
-): DraftReplay {
+export function replayFixedFiveLogTail(replay: DraftReplay, assets: FixedFiveDraftLogInputs, commands: FixedFiveCommand[]): DraftReplay {
   if (commands.length === 0) return replay;
   const ordered = [...commands].sort((a, b) => a.ordinal - b.ordinal);
   return applyFixedFiveCommands(replay, assets, ordered, true);
@@ -405,16 +353,9 @@ export function isDraftComplete(replay: DraftReplay): boolean {
   return replay.p1.status === 'complete' && replay.p2.status === 'complete';
 }
 
-export function isFixedFiveDraftTurn(
-  replay: DraftReplay,
-  participant: FixedFiveParticipantId,
-): boolean {
+export function isFixedFiveDraftTurn(replay: DraftReplay, participant: FixedFiveParticipantId): boolean {
   if (replay.mode === 'duel') {
-    return (
-      replay.state.status === 'drafting' &&
-      replay.state.currentRoll !== null &&
-      duelCurrentPicker(replay.state) === participant
-    );
+    return replay.state.status === 'drafting' && replay.state.currentRoll !== null && duelCurrentPicker(replay.state) === participant;
   }
   if (replay.mode === 'sandbox-duel') {
     return replay.state.status === 'drafting' && sandboxDuelPicker(replay.state) === participant;
@@ -452,33 +393,13 @@ export interface RoomLogFacts {
   ready: Record<FixedFiveParticipantId, boolean>;
   rematchRequested: Record<FixedFiveParticipantId, boolean>;
   rematchConfirmed: Record<FixedFiveParticipantId, boolean>;
-  proposals: Array<{
-    actor: FixedFiveParticipantId;
-    digest: ContentHash;
-  }>;
-  confirms: Array<{
-    actor: FixedFiveParticipantId;
-    digest: ContentHash;
-    verified: boolean;
-  }>;
-  gameProposals: Array<{
-    actor: FixedFiveParticipantId;
-    gameNumber: number;
-    digest: ContentHash;
-    winner: FixedFiveParticipantId;
-  }>;
-  gameConfirms: Array<{
-    actor: FixedFiveParticipantId;
-    gameNumber: number;
-    digest: ContentHash;
-    verified: boolean;
-  }>;
+  proposals: Array<{ actor: FixedFiveParticipantId; digest: ContentHash }>;
+  confirms: Array<{ actor: FixedFiveParticipantId; digest: ContentHash; verified: boolean }>;
+  gameProposals: Array<{ actor: FixedFiveParticipantId; gameNumber: number; digest: ContentHash; winner: FixedFiveParticipantId }>;
+  gameConfirms: Array<{ actor: FixedFiveParticipantId; gameNumber: number; digest: ContentHash; verified: boolean }>;
 }
 
-export function mergeFixedFiveCommands(
-  existing: FixedFiveCommand[],
-  incoming: FixedFiveCommand[],
-): FixedFiveCommand[] {
+export function mergeFixedFiveCommands(existing: FixedFiveCommand[], incoming: FixedFiveCommand[]): FixedFiveCommand[] {
   const byOrdinal = new Map<number, FixedFiveCommand>();
   const ordinalByCommandId = new Map<string, number>();
   for (const command of [...existing, ...incoming]) {
@@ -488,10 +409,7 @@ export function mergeFixedFiveCommands(
     }
     const atOrdinal = byOrdinal.get(command.ordinal);
     if (atOrdinal) {
-      if (
-        atOrdinal.commandId !== command.commandId ||
-        canonicalJson(atOrdinal) !== canonicalJson(command)
-      ) {
+      if (atOrdinal.commandId !== command.commandId || canonicalJson(atOrdinal) !== canonicalJson(command)) {
         throw new Error(`fixed-five command log conflicts at ordinal ${String(command.ordinal)}`);
       }
       continue;
@@ -530,18 +448,11 @@ export function roomLogFacts(commands: FixedFiveCommand[]): RoomLogFacts {
   for (const command of [...commands].sort((a, b) => a.ordinal - b.ordinal)) {
     const payload = command.payload;
     if (payload.kind === 'ready') facts.ready[command.actorParticipantId] = payload.ready;
-    if (payload.kind === 'rematch-request')
-      facts.rematchRequested[command.actorParticipantId] = true;
-    if (payload.kind === 'rematch-confirm')
-      facts.rematchConfirmed[command.actorParticipantId] = true;
-    if (payload.kind === 'propose-result')
-      facts.proposals.push({ actor: command.actorParticipantId, digest: payload.resultDigest });
+    if (payload.kind === 'rematch-request') facts.rematchRequested[command.actorParticipantId] = true;
+    if (payload.kind === 'rematch-confirm') facts.rematchConfirmed[command.actorParticipantId] = true;
+    if (payload.kind === 'propose-result') facts.proposals.push({ actor: command.actorParticipantId, digest: payload.resultDigest });
     if (payload.kind === 'confirm-result')
-      facts.confirms.push({
-        actor: command.actorParticipantId,
-        digest: payload.resultDigest,
-        verified: payload.verified,
-      });
+      facts.confirms.push({ actor: command.actorParticipantId, digest: payload.resultDigest, verified: payload.verified });
     if (payload.kind === 'propose-game-result')
       facts.gameProposals.push({
         actor: command.actorParticipantId,
@@ -569,11 +480,7 @@ const SERVER_DRIVEN_PHASES: ReadonlySet<FixedFiveRoomPhase> = new Set([
   'game-results',
 ]);
 
-export function deriveEffectivePhase(
-  serverPhase: FixedFiveRoomPhase,
-  replay: DraftReplay,
-  localSimDone: boolean,
-): FixedFiveRoomPhase {
+export function deriveEffectivePhase(serverPhase: FixedFiveRoomPhase, replay: DraftReplay, localSimDone: boolean): FixedFiveRoomPhase {
   if (SERVER_DRIVEN_PHASES.has(serverPhase)) {
     return serverPhase;
   }
@@ -670,10 +577,7 @@ export function summarizeWorkerEntries(input: WorkerSummaryInput): {
   return { result, weakestReplacedOpponentId: result.weakestReplacedOpponentId };
 }
 
-export function lineupEntryFor(
-  refs: readonly FixedFivePickRef[],
-  players: readonly SimulationPlayer[],
-): FixedFiveLineupEntry {
+export function lineupEntryFor(refs: readonly FixedFivePickRef[], players: readonly SimulationPlayer[]): FixedFiveLineupEntry {
   const byId = new Map(players.map((p) => [p.playerId, p]));
   return {
     lineup: {
@@ -696,14 +600,8 @@ export interface CompetitionAssembleInput {
   rootSeed: Seed;
   versions: FixedFiveRoomSettings['versions'];
   commands: FixedFiveCommand[];
-  p1: {
-    refs: readonly FixedFivePickRef[];
-    players: readonly SimulationPlayer[];
-  };
-  p2: {
-    refs: readonly FixedFivePickRef[];
-    players: readonly SimulationPlayer[];
-  };
+  p1: { refs: readonly FixedFivePickRef[]; players: readonly SimulationPlayer[] };
+  p2: { refs: readonly FixedFivePickRef[]; players: readonly SimulationPlayer[] };
   result: FixedFiveCompetitionRun['result'];
   resultDigest: string;
   weakestReplacedOpponentId: string | null;
@@ -717,18 +615,11 @@ export function assembleCompetitionRun(input: CompetitionAssembleInput): FixedFi
     roomId: idSchema.parse(input.roomId),
     mode: input.sourceMode,
     competition: input.competition,
-    lineups: {
-      p1: lineupEntryFor(input.p1.refs, input.p1.players),
-      p2: lineupEntryFor(input.p2.refs, input.p2.players),
-    },
+    lineups: { p1: lineupEntryFor(input.p1.refs, input.p1.players), p2: lineupEntryFor(input.p2.refs, input.p2.players) },
     rootSeed: input.rootSeed,
     versions: input.versions,
     acceptedCommands: [...input.commands].sort((a, b) => a.ordinal - b.ordinal),
-    authorityFacts: {
-      tiebreakPath: FIXED_FIVE_TIEBREAK_PATH,
-      tiebreakWinner,
-      weakestReplacedOpponentId: input.weakestReplacedOpponentId,
-    },
+    authorityFacts: { tiebreakPath: FIXED_FIVE_TIEBREAK_PATH, tiebreakWinner, weakestReplacedOpponentId: input.weakestReplacedOpponentId },
     resultDigest: contentHashSchema.parse(input.resultDigest),
     result: input.result,
   };
@@ -737,14 +628,8 @@ export function assembleCompetitionRun(input: CompetitionAssembleInput): FixedFi
 export interface CompetitionDigestInput {
   rootSeed: Seed;
   versions: FixedFiveRoomSettings['versions'];
-  p1: {
-    refs: readonly FixedFivePickRef[];
-    players: readonly SimulationPlayer[];
-  };
-  p2: {
-    refs: readonly FixedFivePickRef[];
-    players: readonly SimulationPlayer[];
-  };
+  p1: { refs: readonly FixedFivePickRef[]; players: readonly SimulationPlayer[] };
+  p2: { refs: readonly FixedFivePickRef[]; players: readonly SimulationPlayer[] };
   commands: FixedFiveCommand[];
   result: FixedFiveCompetitionResult;
 }
@@ -753,10 +638,7 @@ export function computeCompetitionDigest(input: CompetitionDigestInput): Content
   return fixedFiveResultDigest({
     rootSeed: input.rootSeed,
     versions: input.versions,
-    lineups: {
-      p1: lineupEntryFor(input.p1.refs, input.p1.players),
-      p2: lineupEntryFor(input.p2.refs, input.p2.players),
-    },
+    lineups: { p1: lineupEntryFor(input.p1.refs, input.p1.players), p2: lineupEntryFor(input.p2.refs, input.p2.players) },
     acceptedCommands: [...input.commands].sort((a, b) => a.ordinal - b.ordinal),
     result: input.result,
   });
@@ -773,19 +655,11 @@ export interface VerificationInputBuild {
   profile: EraSimulationProfile;
   result: FixedFiveCompetitionResult;
   resultDigest: ContentHash;
-  p1: {
-    refs: readonly FixedFivePickRef[];
-    players: readonly SimulationPlayer[];
-  };
-  p2: {
-    refs: readonly FixedFivePickRef[];
-    players: readonly SimulationPlayer[];
-  };
+  p1: { refs: readonly FixedFivePickRef[]; players: readonly SimulationPlayer[] };
+  p2: { refs: readonly FixedFivePickRef[]; players: readonly SimulationPlayer[] };
 }
 
-export function buildFixedFiveVerificationInput(
-  input: VerificationInputBuild,
-): FixedFiveVerificationInput {
+export function buildFixedFiveVerificationInput(input: VerificationInputBuild): FixedFiveVerificationInput {
   return {
     roomId: input.roomId,
     competition: input.competition,
@@ -793,10 +667,7 @@ export function buildFixedFiveVerificationInput(
     versions: input.versions,
     challenge: input.challenge,
     acceptedCommands: [...input.commands].sort((a, b) => a.ordinal - b.ordinal),
-    lineups: {
-      p1: lineupEntryFor(input.p1.refs, input.p1.players),
-      p2: lineupEntryFor(input.p2.refs, input.p2.players),
-    },
+    lineups: { p1: lineupEntryFor(input.p1.refs, input.p1.players), p2: lineupEntryFor(input.p2.refs, input.p2.players) },
     result: input.result,
     resultDigest: input.resultDigest,
     bracket: input.bracket,

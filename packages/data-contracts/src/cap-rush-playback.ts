@@ -14,10 +14,7 @@ export const capRushPlaybackSchema = z
     if (playback.cursor > playback.tape.events.length + playback.tape.scoring.length) {
       addIssue(ctx, 'playback cursor exceeds the recorded tape');
     }
-    if (
-      playback.input.seed !== playback.tape.seed ||
-      playback.input.gameNumber !== playback.tape.gameNumber
-    ) {
+    if (playback.input.seed !== playback.tape.seed || playback.input.gameNumber !== playback.tape.gameNumber) {
       addIssue(ctx, 'playback input and tape do not match');
     }
   });

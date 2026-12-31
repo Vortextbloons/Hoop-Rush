@@ -26,29 +26,14 @@ export default tseslint.config(
           '@typescript-eslint/no-meaningless-void-operator': 'off',
           '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
         }
-      : {
-          '@typescript-eslint/no-unused-vars': [
-            'error',
-            { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true },
-          ],
-        },
+      : { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }] },
   },
   ...(typeChecked
-    ? [
-        {
-          files: ['**/*.test.ts', '**/*.slow-test.ts', '**/*.ui-test.ts'],
-          extends: [tseslint.configs.disableTypeChecked],
-        },
-      ]
+    ? [{ files: ['**/*.test.ts', '**/*.slow-test.ts', '**/*.ui-test.ts'], extends: [tseslint.configs.disableTypeChecked] }]
     : []),
   {
     files: ['src/**/*.ts', 'src/**/*.svelte', 'src/**/*.svelte.ts'],
-    ignores: [
-      'src/**/*.test.ts',
-      'src/**/*.slow-test.ts',
-      'src/**/*.ui-test.ts',
-      'src/**/testing/**',
-    ],
+    ignores: ['src/**/*.test.ts', 'src/**/*.slow-test.ts', 'src/**/*.ui-test.ts', 'src/**/testing/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -63,16 +48,7 @@ export default tseslint.config(
       ],
     },
   },
-  ...(typeChecked
-    ? [
-        {
-          files: ['src/**/testing/**'],
-          rules: {
-            '@typescript-eslint/require-await': 'off',
-          },
-        },
-      ]
-    : []),
+  ...(typeChecked ? [{ files: ['src/**/testing/**'], rules: { '@typescript-eslint/require-await': 'off' } }] : []),
   ...eslintPluginSvelte.configs['flat/recommended'],
   {
     files: [
@@ -82,24 +58,10 @@ export default tseslint.config(
       'src/lib/components/basketball/HistoryEntryCard.svelte',
       'src/routes/+page.svelte',
     ],
-    rules: {
-      'svelte/no-navigation-without-resolve': 'off',
-    },
+    rules: { 'svelte/no-navigation-without-resolve': 'off' },
   },
-  {
-    files: ['**/*.svelte', '**/*.svelte.ts'],
-    rules: {
-      'svelte/prefer-svelte-reactivity': 'off',
-    },
-  },
-  {
-    files: ['**/*.svelte'],
-    languageOptions: {
-      parserOptions: {
-        parser: tseslint.parser,
-      },
-    },
-  },
+  { files: ['**/*.svelte', '**/*.svelte.ts'], rules: { 'svelte/prefer-svelte-reactivity': 'off' } },
+  { files: ['**/*.svelte'], languageOptions: { parserOptions: { parser: tseslint.parser } } },
   {
     files: ['**/*.svelte.ts'],
     languageOptions: {

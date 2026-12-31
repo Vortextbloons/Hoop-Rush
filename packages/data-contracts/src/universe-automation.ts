@@ -4,11 +4,7 @@ import { z } from 'zod';
  * Run-level staff delegation policy for MyNBA / Hot Seat. Absent on older
  * saves: readers merge the missing field over UNIVERSE_DEFAULT_AUTOMATION_SETTINGS.
  */
-export const UNIVERSE_INCOMING_OFFER_POLICIES = [
-  'review',
-  'decline-unneeded',
-  'decline-all',
-] as const;
+export const UNIVERSE_INCOMING_OFFER_POLICIES = ['review', 'decline-unneeded', 'decline-all'] as const;
 export const universeIncomingOfferPolicySchema = z.enum(UNIVERSE_INCOMING_OFFER_POLICIES);
 export const universeAutomationSettingsSchema = z.object({
   /** Staff decides your pending team options when the offseason desk opens. */

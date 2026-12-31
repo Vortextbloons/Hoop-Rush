@@ -39,11 +39,7 @@
     ariaLabel: string;
     seedLabel?: string | null;
     seedMuted?: boolean;
-    championUser?: {
-      readonly teamName: string;
-      readonly label: string;
-      readonly celebrate?: boolean;
-    } | null;
+    championUser?: { readonly teamName: string; readonly label: string; readonly celebrate?: boolean } | null;
     otherChampion?: Snippet | null;
     series?: LeagueSeriesView | null;
     seriesFallback?: Snippet | null;
@@ -86,11 +82,7 @@
   </header>
 
   {#if championUser !== null}
-    <ChampionshipBanner
-      team={championUser.teamName}
-      label={championUser.label}
-      celebrate={championUser.celebrate ?? true}
-    />
+    <ChampionshipBanner team={championUser.teamName} label={championUser.label} celebrate={championUser.celebrate ?? true} />
   {:else if otherChampion !== null}
     {@render otherChampion()}
   {/if}
@@ -117,11 +109,7 @@
           {@const identity = teamIdentityOf(side.teamId)}
           {@const won = side.wins >= winsNeeded}
           {@const isUser = side.teamId === userTeamId}
-          <div
-            class="series-side {isUser ? 'series-side-user' : ''} {index === 1
-              ? 'sm:order-3 sm:text-right'
-              : ''}"
-          >
+          <div class="series-side {isUser ? 'series-side-user' : ''} {index === 1 ? 'sm:order-3 sm:text-right' : ''}">
             {#if identity !== null && manifest !== null}
               <TeamLogo
                 {manifest}
@@ -163,11 +151,7 @@
             </div>
           </div>
           {#if index === 0}
-            <span
-              class="hidden text-center font-mono text-[11px] text-muted-foreground uppercase sm:order-2 sm:block"
-            >
-              vs
-            </span>
+            <span class="hidden text-center font-mono text-[11px] text-muted-foreground uppercase sm:order-2 sm:block"> vs </span>
           {/if}
         {/each}
       </div>
@@ -175,12 +159,7 @@
       {#if gamesNewestFirst.length > 0}
         <ol class="mt-4 flex flex-col gap-1.5" aria-label="Games in your playoff series">
           {#each gamesNewestFirst as game, index (game.gameId)}
-            <PlayoffGameRow
-              ordinal={game.ordinal}
-              home={game.userHome}
-              won={game.won}
-              latest={index === 0}
-            >
+            <PlayoffGameRow ordinal={game.ordinal} home={game.userHome} won={game.won} latest={index === 0}>
               {#snippet score()}
                 {#if onGameSelect !== null}
                   <Button
@@ -231,11 +210,7 @@
     border: 1px solid color-mix(in srgb, var(--color-accent) 26%, var(--color-line-soft));
     border-radius: 1rem;
     background:
-      radial-gradient(
-        100% 140% at 0% 0%,
-        color-mix(in srgb, var(--color-accent) 13%, transparent),
-        transparent 62%
-      ),
+      radial-gradient(100% 140% at 0% 0%, color-mix(in srgb, var(--color-accent) 13%, transparent), transparent 62%),
       linear-gradient(180deg, var(--color-surface-2), var(--color-surface-1) 78%);
   }
 

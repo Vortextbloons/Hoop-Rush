@@ -2,22 +2,13 @@
   import type { UniverseLotteryRevealedPick, UniverseState } from '@hoop-rush/data-contracts';
   import { ArrowDownRight, ArrowUpRight, Minus } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import {
-    movementDir,
-    movementLabel,
-    ownerAbbrOf,
-    teamMetaFromList,
-  } from './universe-presentation-teams.js';
+  import { movementDir, movementLabel, ownerAbbrOf, teamMetaFromList } from './universe-presentation-teams.js';
 
   let {
     run,
     picks,
     label = 'Final lottery order',
-  }: {
-    run: UniverseState;
-    picks: readonly UniverseLotteryRevealedPick[];
-    label?: string;
-  } = $props();
+  }: { run: UniverseState; picks: readonly UniverseLotteryRevealedPick[]; label?: string } = $props();
 
   const orderedPicks = $derived([...picks].sort((left, right) => left.finalPick - right.finalPick));
 </script>
@@ -34,8 +25,7 @@
       data-user={isUser ? 'true' : undefined}
       style={`--row-primary:${meta.colors.primary};--row-secondary:${meta.colors.secondary};`}
     >
-      <span
-        class="hs-lot-result-pick text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none tabular-nums"
+      <span class="hs-lot-result-pick text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none tabular-nums"
         >#{pick.finalPick}</span
       >
       <span class="hs-lot-result-logo">
@@ -50,9 +40,7 @@
               run.teams.find((team) => team.teamId === pick.ownerTeamId),
             )} ·
           {/if}
-          {pick.preLotterySlot === pick.finalPick
-            ? `Held at #${pick.preLotterySlot}`
-            : `From #${pick.preLotterySlot}`}
+          {pick.preLotterySlot === pick.finalPick ? `Held at #${pick.preLotterySlot}` : `From #${pick.preLotterySlot}`}
           {#if pick.protectedRetained}· Protected{/if}
         </span>
       </span>

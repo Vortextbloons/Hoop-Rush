@@ -1,14 +1,19 @@
-import { CLASSIC_DRAFT_SCHEMA_VERSION, type ClassicDraftCatalog, type ClassicDraftState, type HoopRushManifest, type PlayersIndex, type PlayersIndexEntry, type Seed } from '@hoop-rush/data-contracts';
+import {
+  CLASSIC_DRAFT_SCHEMA_VERSION,
+  type ClassicDraftCatalog,
+  type ClassicDraftState,
+  type HoopRushManifest,
+  type PlayersIndex,
+  type PlayersIndexEntry,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import { challengeRepository } from '#lib/features/challenge/challenge-repo.js';
 import { sortDraftRows, type DraftPresentation } from '#lib/draft-presentation.js';
 import { generateSeed } from '#lib/quick-play-url.js';
 function franchiseEraKey(franchiseId: string, eraId: string): string {
   return `${franchiseId}/${eraId}`;
 }
-const franchiseEraBucketCache = new WeakMap<
-  PlayersIndex,
-  ReadonlyMap<string, PlayersIndexEntry[]>
->();
+const franchiseEraBucketCache = new WeakMap<PlayersIndex, ReadonlyMap<string, PlayersIndexEntry[]>>();
 function buildFranchiseEraBuckets(index: PlayersIndex): ReadonlyMap<string, PlayersIndexEntry[]> {
   const cached = franchiseEraBucketCache.get(index);
   if (cached) return cached;
@@ -26,10 +31,7 @@ function buildFranchiseEraBuckets(index: PlayersIndex): ReadonlyMap<string, Play
   franchiseEraBucketCache.set(index, buckets);
   return buckets;
 }
-export function buildClassicCatalog(
-  manifest: HoopRushManifest,
-  index: PlayersIndex,
-): ClassicDraftCatalog {
+export function buildClassicCatalog(manifest: HoopRushManifest, index: PlayersIndex): ClassicDraftCatalog {
   const buckets = buildFranchiseEraBuckets(index);
   return manifest.pools.map((pair) => ({
     franchiseId: pair.franchiseId,
@@ -42,24 +44,14 @@ export function buildClassicCatalog(
 }
 export function classicPoolRows(
   index: PlayersIndex,
-  pair: {
-    franchiseId: string;
-    eraId: string;
-  },
+  pair: { franchiseId: string; eraId: string },
   presentation: DraftPresentation,
 ): PlayersIndexEntry[] {
   const buckets = buildFranchiseEraBuckets(index);
-  return sortDraftRows(
-    buckets.get(franchiseEraKey(pair.franchiseId, pair.eraId)) ?? [],
-    presentation,
-  );
+  return sortDraftRows(buckets.get(franchiseEraKey(pair.franchiseId, pair.eraId)) ?? [], presentation);
 }
 export async function saveClassicDraftState(draft: ClassicDraftState): Promise<void> {
-  await challengeRepository.saveClassicDraft({
-    recordId: 'classic-draft',
-    saveSchemaVersion: CLASSIC_DRAFT_SCHEMA_VERSION,
-    draft,
-  });
+  await challengeRepository.saveClassicDraft({ recordId: 'classic-draft', saveSchemaVersion: CLASSIC_DRAFT_SCHEMA_VERSION, draft });
 }
 export async function loadClassicDraftState(): Promise<ClassicDraftState | null> {
   const record = await challengeRepository.loadClassicDraft();

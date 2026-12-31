@@ -1,4 +1,10 @@
-import type { CapRushMultiplayerCommand, CapRushMultiplayerState, CapRushMultiplayerVariant } from '@hoop-rush/data-contracts';import { applyCapRushMultiplayerCommand, capRushMultiplayerStateDigest, createCapRushMultiplayerState, type CapRushMultiplayerEnvironment } from './state.ts';
+import type { CapRushMultiplayerCommand, CapRushMultiplayerState, CapRushMultiplayerVariant } from '@hoop-rush/data-contracts';
+import {
+  applyCapRushMultiplayerCommand,
+  capRushMultiplayerStateDigest,
+  createCapRushMultiplayerState,
+  type CapRushMultiplayerEnvironment,
+} from './state.ts';
 export function replayCapRushMultiplayerLog(input: {
   readonly rootSeed: string;
   readonly commands: readonly CapRushMultiplayerCommand[];
@@ -15,16 +21,9 @@ export function replayCapRushMultiplayerLog(input: {
         `cap rush multiplayer replay: command ${command.commandId} has ordinal ${String(command.ordinal)}, expected ${String(index)}`,
       );
     }
-    const outcome = applyCapRushMultiplayerCommand(
-      state,
-      command,
-      input.environment,
-      input.variant,
-    );
+    const outcome = applyCapRushMultiplayerCommand(state, command, input.environment, input.variant);
     if (!outcome.ok) {
-      throw new Error(
-        `cap rush multiplayer replay: ${command.commandId} rejected (${outcome.code}): ${outcome.message}`,
-      );
+      throw new Error(`cap rush multiplayer replay: ${command.commandId} rejected (${outcome.code}): ${outcome.message}`);
     }
     state = outcome.state;
   }

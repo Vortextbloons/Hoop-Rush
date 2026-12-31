@@ -1,22 +1,13 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
   import CapRushBidStepper from './CapRushBidStepper.svelte';
-  import type {
-    CapRushMultiplayerAuction,
-    CapRushMultiplayerMarketPlayer,
-    CapRushMultiplayerSeatId,
-  } from '@hoop-rush/data-contracts';
+  import type { CapRushMultiplayerAuction, CapRushMultiplayerMarketPlayer, CapRushMultiplayerSeatId } from '@hoop-rush/data-contracts';
   import type { CapRushBidDraft } from './cap-rush-bid-draft.svelte.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
   import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   import { initialsOf } from '../cap-rush/cap-rush-presentation.js';
-  import {
-    auctionClock,
-    money,
-    lotState,
-    seatLabelFor,
-  } from './cap-rush-multiplayer-presentation.js';
+  import { auctionClock, money, lotState, seatLabelFor } from './cap-rush-multiplayer-presentation.js';
 
   let {
     player,
@@ -67,9 +58,7 @@
       if (auction.winningSeat === null) return 'Unsold';
       return auction.winningSeat === localSeat ? 'Sold to you' : 'Sold to opponent';
     }
-    return auction.leaderSeat === null
-      ? 'No bids'
-      : `${seatLabelFor(auction.leaderSeat, localSeat)} lead`;
+    return auction.leaderSeat === null ? 'No bids' : `${seatLabelFor(auction.leaderSeat, localSeat)} lead`;
   });
 </script>
 
@@ -80,9 +69,7 @@
   data-lot-state={auction === null ? 'upcoming' : lotState(auction, localSeat)}
   data-selected="true"
 >
-  <div
-    class="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-  >
+  <div class="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
     <Button
       variant="surface"
       class="flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-border bg-surface-1 px-2 py-1.5 text-left"
@@ -90,13 +77,7 @@
       onclick={onopensheet}
     >
       {#if face !== null && art !== null}
-        <PlayerPortrait
-          player={face}
-          manifest={art.manifest}
-          size="sm"
-          fallbackInitials={initials}
-          eager
-        />
+        <PlayerPortrait player={face} manifest={art.manifest} size="sm" fallbackInitials={initials} eager />
       {:else}
         <span
           class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
@@ -117,10 +98,7 @@
         <span class="block font-mono text-[11px] tracking-[0.08em] text-muted-foreground uppercase">
           {clockLabelText}
         </span>
-        <span
-          class="block font-mono text-sm font-bold tabular-nums"
-          class:text-negative={clock.urgent}
-        >
+        <span class="block font-mono text-sm font-bold tabular-nums" class:text-negative={clock.urgent}>
           {clock.label}
         </span>
       </span>
@@ -132,16 +110,9 @@
 
     <div class="flex items-center gap-2">
       <Button variant="surface" class="min-h-12 min-w-0 flex-1 text-left" onclick={onopensheet}>
-        <p
-          class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
-        >
-          Your total · tap amount to edit
-        </p>
+        <p class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase">Your total · tap amount to edit</p>
         {#if pending}
-          <p
-            class="truncate font-mono text-sm font-bold text-accent tabular-nums"
-            aria-live="polite"
-          >
+          <p class="truncate font-mono text-sm font-bold text-accent tabular-nums" aria-live="polite">
             Placing bid… {pendingTotal === null ? '' : money(pendingTotal)}
           </p>
         {:else}
@@ -159,11 +130,7 @@
           else onopensheet();
         }}
       >
-        {pending
-          ? 'Placing…'
-          : canSubmit
-            ? `Bid ${proposedTotal === null ? '' : money(proposedTotal)}`
-            : 'Review bid'}
+        {pending ? 'Placing…' : canSubmit ? `Bid ${proposedTotal === null ? '' : money(proposedTotal)}` : 'Review bid'}
       </Button>
     </div>
 

@@ -1,10 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { resolve } from '$app/paths';
-  import type {
-    CapRushMultiplayerMemberSnapshot,
-    CapRushMultiplayerSeatId,
-  } from '@hoop-rush/data-contracts';
+  import type { CapRushMultiplayerMemberSnapshot, CapRushMultiplayerSeatId } from '@hoop-rush/data-contracts';
   import RoomShell from '../multiplayer/RoomShell.svelte';
   import RoomNav from '../multiplayer/RoomNav.svelte';
   import RoomGateState from '../multiplayer/RoomGateState.svelte';
@@ -39,15 +36,8 @@
   const view = $derived(controller.view);
   const game = $derived(view?.state ?? null);
   const seat = $derived(controller.seat);
-  const activeRound = $derived(
-    game?.recruitment?.rounds.find((round) => round.index === game?.recruitment?.roundIndex),
-  );
-  const members = $derived(
-    view?.snapshot?.members.map((member) => ({
-      participantId: member.participantId,
-      online: member.online,
-    })) ?? [],
-  );
+  const activeRound = $derived(game?.recruitment?.rounds.find((round) => round.index === game?.recruitment?.roundIndex));
+  const members = $derived(view?.snapshot?.members.map((member) => ({ participantId: member.participantId, online: member.online })) ?? []);
   const memberByName = $derived(
     new Map<CapRushMultiplayerSeatId, CapRushMultiplayerMemberSnapshot>(
       view?.snapshot?.members.map((member) => [member.participantId, member]) ?? [],
@@ -69,9 +59,7 @@
     }
   });
   const variant = $derived(view?.snapshot?.settings.variant ?? 'clash');
-  const localTeamId = $derived(
-    game?.locked?.seats[seat].franchise.franchiseId ?? game?.franchises?.[seat].franchiseId ?? '',
-  );
+  const localTeamId = $derived(game?.locked?.seats[seat].franchise.franchiseId ?? game?.franchises?.[seat].franchiseId ?? '');
   const phaseLabel = $derived(
     game === null
       ? 'Connecting'
@@ -110,14 +98,7 @@
       {#if view?.connection === 'error'}
         <Alert class="mb-3" tone="danger">
           {#snippet actions()}
-            <Button
-              tone="secondary"
-              size="sm"
-              disabled={controller.busy}
-              onclick={() => void controller.reconnect()}
-            >
-              Reconnect
-            </Button>
+            <Button tone="secondary" size="sm" disabled={controller.busy} onclick={() => void controller.reconnect()}>Reconnect</Button>
           {/snippet}
           Connection lost. The room is kept and nothing was lost.
         </Alert>
@@ -144,21 +125,11 @@
             <Button disabled={controller.loading} onclick={() => void controller.retryLoad()}>
               {controller.loading ? 'Retrying…' : 'Try again'}
             </Button>
-            <a
-              class="inline-flex min-h-11 items-center font-bold text-primary"
-              href={resolve('/multiplayer')}
-            >
-              Back to multiplayer
-            </a>
+            <a class="inline-flex min-h-11 items-center font-bold text-primary" href={resolve('/multiplayer')}> Back to multiplayer </a>
           </div>
         </RoomGateState>
       {:else if game === null}
-        <RoomGateState
-          loading
-          eyebrow="Cap Rush room"
-          title="Opening your room"
-          description="Opening the room…"
-        />
+        <RoomGateState loading eyebrow="Cap Rush room" title="Opening your room" description="Opening the room…" />
       {:else if game.phase === 'lobby'}
         <Panel as="section" padding="none" class="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
           <SectionHeading
@@ -178,33 +149,18 @@
               {@const member = memberByName.get(entry) ?? null}
               {@const seatName = member?.displayName ?? (entry === seat ? 'You' : 'Open seat')}
               <article
-                class="min-w-0 rounded-xl border px-3 py-2.5 {entry === seat
-                  ? 'border-primary/40 bg-card'
-                  : 'border-border bg-surface-1'}"
+                class="min-w-0 rounded-xl border px-3 py-2.5 {entry === seat ? 'border-primary/40 bg-card' : 'border-border bg-surface-1'}"
                 data-seat={entry}
               >
                 <div class="flex min-w-0 items-center justify-between gap-2">
                   <p class="ui-micro truncate">
                     {entry === seat ? 'You' : 'Opponent'} · {seatLabel(entry)}
                   </p>
-                  <span
-                    class="ui-micro shrink-0 {member?.online
-                      ? 'text-positive'
-                      : 'text-muted-foreground'}"
-                  >
-                    {member === null
-                      ? 'Open seat'
-                      : member.online
-                        ? member.ready
-                          ? 'Ready'
-                          : 'Online'
-                        : 'Offline'}
+                  <span class="ui-micro shrink-0 {member?.online ? 'text-positive' : 'text-muted-foreground'}">
+                    {member === null ? 'Open seat' : member.online ? (member.ready ? 'Ready' : 'Online') : 'Offline'}
                   </span>
                 </div>
-                <p
-                  class="mt-1 min-w-0 truncate font-display text-lg font-extrabold uppercase tracking-tight"
-                  title={seatName}
-                >
+                <p class="mt-1 min-w-0 truncate font-display text-lg font-extrabold uppercase tracking-tight" title={seatName}>
                   {seatName}
                 </p>
               </article>
@@ -213,35 +169,22 @@
 
           {#if controller.isHost}
             <div class="flex flex-col gap-2">
-              <Button
-                class="w-fit"
-                disabled={controller.busy || !bothOnline}
-                onclick={() => void controller.startLeague()}
-              >
+              <Button class="w-fit" disabled={controller.busy || !bothOnline} onclick={() => void controller.startLeague()}>
                 {controller.busy ? 'Starting…' : 'Start recruitment'}
               </Button>
               {#if !bothOnline}
-                <p class="text-xs text-muted-foreground" role="status">
-                  Waiting for your opponent to come online.
-                </p>
+                <p class="text-xs text-muted-foreground" role="status">Waiting for your opponent to come online.</p>
               {/if}
             </div>
           {:else}
             <p class="text-xs text-muted-foreground" role="status">
-              {bothOnline
-                ? 'Your host starts the recruitment.'
-                : 'Waiting for your host and opponent to be online.'}
+              {bothOnline ? 'Your host starts the recruitment.' : 'Waiting for your host and opponent to be online.'}
             </p>
           {/if}
         </Panel>
       {:else if game.phase === 'recruiting'}
         <div class="flex flex-col gap-3">
-          <CapRushFranchiseReveal
-            state={game}
-            localSeat={seat}
-            art={controller.art}
-            animate={controller.franchiseReveal}
-          />
+          <CapRushFranchiseReveal state={game} localSeat={seat} art={controller.art} animate={controller.franchiseReveal} />
           {#if activeRound?.status === 'bidding'}
             <Panel padding="none" class="flex flex-wrap items-center justify-end gap-3 p-3">
               {@const endEarlyAgreed = (activeRound.endEarlySeats ?? []).includes(seat)}
@@ -275,8 +218,7 @@
           localSeat={seat}
           art={controller.art}
           busy={controller.busy}
-          onpurchasemutation={(purchase, targetPlayerId) =>
-            void controller.purchaseMutation(purchase, targetPlayerId)}
+          onpurchasemutation={(purchase, targetPlayerId) => void controller.purchaseMutation(purchase, targetPlayerId)}
           onskipmutation={() => controller.skipMutation()}
           onconfirmlock={() => controller.confirmLock()}
         />

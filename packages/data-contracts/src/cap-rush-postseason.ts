@@ -6,7 +6,15 @@ import { playerIdSchema, seedSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { capRushDigestSchema } from './cap-rush-versions.ts';
 import { havocGameAuditSchema, havocGameResultSchema } from './havoc-game.ts';
-import { NBA_CONFERENCE_PLAYOFF_ROUND_NAMES, NBA_CONFERENCE_SIZE, NBA_PLAYOFF_ROUND_NAMES, NBA_PLAYOFF_ROUNDS, NBA_PLAYOFF_SERIES_MAX_GAMES, NBA_PLAYOFF_SERIES_WINS, NBA_PLAYOFF_TEAM_COUNT } from './nba-league-format.ts';
+import {
+  NBA_CONFERENCE_PLAYOFF_ROUND_NAMES,
+  NBA_CONFERENCE_SIZE,
+  NBA_PLAYOFF_ROUND_NAMES,
+  NBA_PLAYOFF_ROUNDS,
+  NBA_PLAYOFF_SERIES_MAX_GAMES,
+  NBA_PLAYOFF_SERIES_WINS,
+  NBA_PLAYOFF_TEAM_COUNT,
+} from './nba-league-format.ts';
 import { capRushConferenceSchema, capRushBoxScoreSchema, capRushConferenceStandingsSchema } from './cap-rush-league.ts';
 import { capRushParticipantCountingShape } from './schema-primitives.ts';
 
@@ -92,9 +100,7 @@ const capRushPlayoffGameSummaryValueSchema = z
       addIssue(ctx, 'Finals games require participant evidence');
     }
   });
-export const capRushPlayoffGameSummarySchema = immutableCanonicalSchema(
-  capRushPlayoffGameSummaryValueSchema,
-);
+export const capRushPlayoffGameSummarySchema = immutableCanonicalSchema(capRushPlayoffGameSummaryValueSchema);
 export type CapRushPlayoffGameSummary = z.infer<typeof capRushPlayoffGameSummarySchema>;
 
 function addPlayoffSeriesGameIssues(
@@ -127,9 +133,7 @@ function addPlayoffSeriesGameIssues(
     if (highSeed !== series.highSeed || lowSeed !== series.lowSeed) {
       addIssue(ctx, 'series game seeds do not match the matchup');
     }
-    const expectedHome = [1, 2, 5, 7].includes(game.gameOrdinal)
-      ? series.highTeamId
-      : series.lowTeamId;
+    const expectedHome = [1, 2, 5, 7].includes(game.gameOrdinal) ? series.highTeamId : series.lowTeamId;
     if (game.homeTeamId !== expectedHome) {
       addIssue(ctx, 'series home court does not follow the format');
     }
@@ -141,8 +145,7 @@ function addPlayoffSeriesGameIssues(
   }
   if (
     (highWins === NBA_PLAYOFF_SERIES_WINS || lowWins === NBA_PLAYOFF_SERIES_WINS) &&
-    series.games.at(-1)?.winnerTeamId !==
-      (highWins === NBA_PLAYOFF_SERIES_WINS ? series.highTeamId : series.lowTeamId)
+    series.games.at(-1)?.winnerTeamId !== (highWins === NBA_PLAYOFF_SERIES_WINS ? series.highTeamId : series.lowTeamId)
   ) {
     addIssue(ctx, 'a series must end on its clinching win');
   }
@@ -202,10 +205,7 @@ export const capRushConferenceSeriesSchema = z
   });
 export type CapRushConferenceSeries = z.infer<typeof capRushConferenceSeriesSchema>;
 
-export function capRushSeriesConferenceOf(
-  round: number,
-  seriesSlot: number,
-): 'east' | 'west' | null {
+export function capRushSeriesConferenceOf(round: number, seriesSlot: number): 'east' | 'west' | null {
   if (round === 1) return seriesSlot < 4 ? 'west' : 'east';
   if (round === 2) return seriesSlot < 2 ? 'west' : 'east';
   if (round === 3) return seriesSlot === 0 ? 'west' : 'east';

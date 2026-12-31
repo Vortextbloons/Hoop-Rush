@@ -3,7 +3,13 @@ import { buildUniverseDevelopmentStats, universeRegularStatsRows } from '@hoop-r
 import { formatSigned } from '#lib/format.js';
 import { formatImpact } from '#lib/player-impact.js';
 import { seasonLineOf } from './universe-league.ts';
-import { playerProfileDeltaLabel, previousSeasonKeyOf, type PlayerProfileDevelopment, type PlayerProfileDevelopmentRow, type PlayerProfileRatingGroup } from './universe-player-profile.ts';
+import {
+  playerProfileDeltaLabel,
+  previousSeasonKeyOf,
+  type PlayerProfileDevelopment,
+  type PlayerProfileDevelopmentRow,
+  type PlayerProfileRatingGroup,
+} from './universe-player-profile.ts';
 import type { PlayerProfileCareerChart, PlayerProfileChartKey, PlayerProfileChartPoint } from './universe-profile-charts.ts';
 
 export type PlayerProfileDevelopmentView = 'overview' | PlayerProfileChartKey;
@@ -25,9 +31,7 @@ export interface PlayerProfileSeriesTrend {
 
 export type PlayerProfilePatienceTone = 'default' | 'positive' | 'warning' | 'negative';
 
-export function playerProfileDemandStageLine(
-  demandStage: UniversePlayer['demandStage'],
-): string | null {
+export function playerProfileDemandStageLine(demandStage: UniversePlayer['demandStage']): string | null {
   switch (demandStage) {
     case 'formal-demand':
       return 'Formal trade demand — his patience sits in the market band.';
@@ -54,26 +58,16 @@ export function playerProfileRatingColumnsOf(
 ): readonly [readonly PlayerProfileRatingGroup[], readonly PlayerProfileRatingGroup[]] {
   return [
     groups.filter((group) => group.key === 'scoring' || group.key === 'defense'),
-    groups.filter(
-      (group) =>
-        group.key === 'playmaking' || group.key === 'rebounding' || group.key === 'athleticism',
-    ),
+    groups.filter((group) => group.key === 'playmaking' || group.key === 'rebounding' || group.key === 'athleticism'),
   ];
 }
 
 export function playerProfileCurrentDevelopmentStatsOf(
   state: UniverseState,
   playerId: UniversePlayer['playerId'],
-  impactRow: {
-    readonly index: number;
-    readonly offense: number;
-    readonly defense: number;
-  } | null,
+  impactRow: { readonly index: number; readonly offense: number; readonly defense: number } | null,
 ): UniverseDevelopmentStats | null {
-  return buildUniverseDevelopmentStats(
-    seasonLineOf(universeRegularStatsRows(state), playerId),
-    impactRow,
-  );
+  return buildUniverseDevelopmentStats(seasonLineOf(universeRegularStatsRows(state), playerId), impactRow);
 }
 
 export function playerProfilePriorSeasonStatsOf(
@@ -90,19 +84,13 @@ export function playerProfilePriorSeasonStatsOf(
 }
 
 export function playerProfileMentorNameOf(
-  players: readonly Pick<
-    UniversePlayer,
-    'teamId' | 'playerId' | 'age' | 'summaryRatings' | 'displayName'
-  >[],
+  players: readonly Pick<UniversePlayer, 'teamId' | 'playerId' | 'age' | 'summaryRatings' | 'displayName'>[],
   player: Pick<UniversePlayer, 'teamId' | 'playerId'>,
 ): string | null {
   return (
     players.find(
       (entry) =>
-        entry.teamId === player.teamId &&
-        entry.playerId !== player.playerId &&
-        entry.age >= 30 &&
-        entry.summaryRatings.overallRating >= 80,
+        entry.teamId === player.teamId && entry.playerId !== player.playerId && entry.age >= 30 && entry.summaryRatings.overallRating >= 80,
     )?.displayName ?? null
   );
 }
@@ -126,10 +114,7 @@ export function playerProfileSeriesTrendOf(
   const first = valid[0];
   const latest = valid.at(-1);
   if (first === undefined || latest === undefined) return null;
-  const delta =
-    first !== latest && first.value !== null && latest.value !== null
-      ? latest.value - first.value
-      : null;
+  const delta = first !== latest && first.value !== null && latest.value !== null ? latest.value - first.value : null;
   return { latest, delta, first };
 }
 
@@ -137,10 +122,7 @@ export function playerProfileSignedDeltaText(value: number, decimals: number, su
   return `${formatSigned(value, decimals, { zeroSign: '±' })}${suffix}`;
 }
 
-export function playerProfileTrendTone(
-  delta: number | null,
-  neutralBand = 0.05,
-): 'positive' | 'negative' | 'neutral' {
+export function playerProfileTrendTone(delta: number | null, neutralBand = 0.05): 'positive' | 'negative' | 'neutral' {
   if (delta === null) return 'neutral';
   if (delta > neutralBand) return 'positive';
   if (delta < -neutralBand) return 'negative';

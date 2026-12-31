@@ -38,15 +38,11 @@
   let activeSlot = $state<number | null>(null);
 
   const playerById = $derived(new Map<string, LineupSlotPlayer>(players.map((p) => [p.id, p])));
-  const injuredSet = $derived(
-    new Set(players.filter((player) => player.injured === true).map((player) => player.id)),
-  );
+  const injuredSet = $derived(new Set(players.filter((player) => player.injured === true).map((player) => player.id)));
   const injuredStarterNames = $derived(
     startingFive
       .map((playerId) => playerById.get(playerId))
-      .filter(
-        (player): player is LineupSlotPlayer => player !== undefined && injuredSet.has(player.id),
-      )
+      .filter((player): player is LineupSlotPlayer => player !== undefined && injuredSet.has(player.id))
       .map((player) => player.name),
   );
   const activePlayerId = $derived(activeSlot === null ? null : (startingFive[activeSlot] ?? null));
@@ -177,13 +173,7 @@
           {@const slotIndex = starterSlotOf(player.id)}
           {@const current = player.id === activePlayerId}
           {@const injured = injuredSet.has(player.id)}
-          <Button
-            variant="surface"
-            class="lineup-option"
-            aria-pressed={current}
-            {disabled}
-            onclick={() => choosePlayer(player.id)}
-          >
+          <Button variant="surface" class="lineup-option" aria-pressed={current} {disabled} onclick={() => choosePlayer(player.id)}>
             <span class="lineup-option-avatar">
               <PlayerPortrait
                 playerId={player.portraitId ?? player.id}
@@ -364,10 +354,7 @@
     transform: scale(1.04);
   }
 
-  .slot-art
-    :global(
-      .hs-portrait[data-variant='cutout'][data-frame='card'] .hs-portrait-img[data-nba='false']
-    ) {
+  .slot-art :global(.hs-portrait[data-variant='cutout'][data-frame='card'] .hs-portrait-img[data-nba='false']) {
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -572,11 +559,7 @@
     border-top: 2px solid var(--ui-select-bg, #ffda46);
     border-radius: 0.38rem;
     background:
-      radial-gradient(
-        65% 120% at 4% 0%,
-        color-mix(in oklab, var(--ui-select-bg, #ffda46) 11%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(65% 120% at 4% 0%, color-mix(in oklab, var(--ui-select-bg, #ffda46) 11%, transparent) 0%, transparent 68%),
       color-mix(in oklab, var(--ui-surface-1, #11141a) 97%, black);
   }
 

@@ -16,12 +16,9 @@ function rotationCoreOf(roster: readonly UniversePlayer[]): UniversePlayer[] {
     .slice(0, 8);
 }
 
-function focusMetricsForPlayer(player: UniversePlayer): Record<UniverseTrainingFocus, number> & {
-  turnoverRate: number;
-  postUpRate: number;
-  isolationRate: number;
-  transitionRate: number;
-} {
+function focusMetricsForPlayer(
+  player: UniversePlayer,
+): Record<UniverseTrainingFocus, number> & { turnoverRate: number; postUpRate: number; isolationRate: number; transitionRate: number } {
   const r = player.detailedRatings;
   return {
     shooting: (r.threePoint + r.midrange + r.freeThrow) / 3,
@@ -55,14 +52,7 @@ export function buildFocusLeagueProfile(initialState: UniverseState): FocusLeagu
       samples.push(focusMetricsForPlayer(player));
     }
   }
-  const keys: readonly UniverseTrainingFocus[] = [
-    'shooting',
-    'defense',
-    'playmaking',
-    'rebounding',
-    'athleticism',
-    'iq',
-  ];
+  const keys: readonly UniverseTrainingFocus[] = ['shooting', 'defense', 'playmaking', 'rebounding', 'athleticism', 'iq'];
   const mean = {} as Record<UniverseTrainingFocus, number>;
   const sd = {} as Record<UniverseTrainingFocus, number>;
   for (const key of keys) {
@@ -102,14 +92,7 @@ export function chooseTrainingFocusForTeam(input: {
 }): UniverseTrainingFocus {
   const rotation = rotationCoreOf(input.roster);
   if (rotation.length === 0) return 'defense';
-  const keys: readonly UniverseTrainingFocus[] = [
-    'shooting',
-    'defense',
-    'playmaking',
-    'rebounding',
-    'athleticism',
-    'iq',
-  ];
+  const keys: readonly UniverseTrainingFocus[] = ['shooting', 'defense', 'playmaking', 'rebounding', 'athleticism', 'iq'];
   const metrics = rotation.map((player) => focusMetricsForPlayer(player));
   const avg = {} as Record<UniverseTrainingFocus, number> & {
     turnoverRate: number;
@@ -129,9 +112,7 @@ export function chooseTrainingFocusForTeam(input: {
   }
   const avgAge = meanOf(rotation.map((player) => player.age));
   const youngGuards = rotation.filter(
-    (player) =>
-      player.age <= 24 &&
-      (player.positions.playable.includes('PG') || player.positions.playable.includes('SG')),
+    (player) => player.age <= 24 && (player.positions.playable.includes('PG') || player.positions.playable.includes('SG')),
   ).length;
   const turnoverHeavy = avg.turnoverRate >= input.profile.tendencyMean.turnoverRate * 1.03;
   if (youngGuards >= 2 && turnoverHeavy) scores.playmaking += 0.55;
@@ -143,8 +124,7 @@ export function chooseTrainingFocusForTeam(input: {
     avg.isolationRate >= input.profile.tendencyMean.isolationRate * 1.04 ||
     avg.transitionRate <= input.profile.tendencyMean.transitionRate * 0.92;
   if (avgAge >= 25.5 && halfCourtTeam) scores.iq += 0.32;
-  const contenderLike =
-    input.timeline === 'all-in-contender' || input.timeline === 'playoff-hopeful';
+  const contenderLike = input.timeline === 'all-in-contender' || input.timeline === 'playoff-hopeful';
   if (avgAge <= 24.5) scores.athleticism += contenderLike ? 0.2 : 0.45;
   if (input.timeline === 'full-tank' || input.timeline === 'soft-retool') {
     scores.shooting += 0.25;
@@ -174,9 +154,7 @@ export function chooseTrainingFocusForTeam(input: {
     if (scores.defense > 0.15) scores.defense += 0.12;
     if (scores.iq > 0.15) scores.iq += 0.12;
   } else if (input.gmPersonality === 'chaos-gm') {
-    const rng = createRng(
-      `${input.runSeed}:chaos-focus:${String(input.seasonYear)}:${input.teamId}:${String(input.week)}`,
-    );
+    const rng = createRng(`${input.runSeed}:chaos-focus:${String(input.seasonYear)}:${input.teamId}:${String(input.week)}`);
     scores[rng.pick(keys)] += 0.35;
   }
   const fairShare = 1 / keys.length;
@@ -196,24 +174,14 @@ export function chooseTrainingFocusForTeam(input: {
 }
 
 export function talentScoreOf(roster: readonly UniversePlayer[]): number {
-  const overalls = roster
-    .map((player) => player.summaryRatings.overallRating)
-    .sort((left, right) => right - left);
+  const overalls = roster.map((player) => player.summaryRatings.overallRating).sort((left, right) => right - left);
   const top5 = mean(overalls.slice(0, 5));
   const depth = mean(overalls.slice(5, Math.min(10, overalls.length)));
-  const young = roster
-    .filter((player) => player.age <= 23)
-    .reduce((best, player) => Math.max(best, player.potentialOverall), 0);
+  const young = roster.filter((player) => player.age <= 23).reduce((best, player) => Math.max(best, player.potentialOverall), 0);
   return 0.72 * top5 + 0.2 * (depth || top5) + 0.08 * (young || top5);
 }
 
-export function timelineCountsFor(teamCount: number): {
-  contender: number;
-  hopeful: number;
-  stuck: number;
-  retool: number;
-  tank: number;
-} {
+export function timelineCountsFor(teamCount: number): { contender: number; hopeful: number; stuck: number; retool: number; tank: number } {
   const counts = {
     contender: Math.max(1, Math.round(teamCount * 0.17)),
     hopeful: Math.max(1, Math.round(teamCount * 0.27)),
@@ -243,10 +211,7 @@ export function timelineCountsFor(teamCount: number): {
   return counts;
 }
 
-export function tierForRank(
-  rank: number,
-  counts: ReturnType<typeof timelineCountsFor>,
-): UniverseTeamTimeline {
+export function tierForRank(rank: number, counts: ReturnType<typeof timelineCountsFor>): UniverseTeamTimeline {
   if (rank <= counts.contender) return 'all-in-contender';
   if (rank <= counts.contender + counts.hopeful) return 'playoff-hopeful';
   if (rank <= counts.contender + counts.hopeful + counts.stuck) return 'stuck-in-the-middle';
@@ -286,10 +251,7 @@ export function timelineIndex(timeline: UniverseTeamTimeline): number {
   return UNIVERSE_TEAM_TIMELINES.indexOf(timeline);
 }
 
-export function tradeWindowForSlot(
-  slot: number,
-  deadline: number,
-): 'early' | 'ramp-up' | 'deadline-week' | 'deadline-day' {
+export function tradeWindowForSlot(slot: number, deadline: number): 'early' | 'ramp-up' | 'deadline-week' | 'deadline-day' {
   if (slot >= deadline) return 'deadline-day';
   if (slot >= deadline - 6) return 'deadline-week';
   if (slot >= deadline - 12) return 'ramp-up';
@@ -302,10 +264,7 @@ export function tradeCheckpointSlots(deadline: number): readonly number[] {
   return [...slots].filter((slot) => slot >= 1 && slot <= deadline).sort((a, b) => a - b);
 }
 
-export function teamRecordFromGames(
-  state: UniverseState,
-  teamId: string,
-): { wins: number; losses: number } {
+export function teamRecordFromGames(state: UniverseState, teamId: string): { wins: number; losses: number } {
   let wins = 0;
   let losses = 0;
   for (const game of state.season.games) {
@@ -321,9 +280,7 @@ export function teamRecordFromGames(
   return { wins, losses };
 }
 
-export function recentFormByTeam(
-  state: UniverseState,
-): Map<string, { wins: number; games: number }> {
+export function recentFormByTeam(state: UniverseState): Map<string, { wins: number; games: number }> {
   const byTeam = new Map<string, Array<{ slot: number; dayOffset: number; won: boolean }>>();
   for (const game of state.season.games) {
     if (game.phase !== 'regular') continue;
@@ -342,10 +299,7 @@ export function recentFormByTeam(
   for (const [teamId, games] of byTeam) {
     games.sort((left, right) => left.slot - right.slot || left.dayOffset - right.dayOffset);
     const window = games.slice(-10);
-    form.set(teamId, {
-      wins: window.filter((game) => game.won).length,
-      games: window.length,
-    });
+    form.set(teamId, { wins: window.filter((game) => game.won).length, games: window.length });
   }
   return form;
 }

@@ -49,10 +49,7 @@
       if (info?.starter) badges.push({ label: 'Starter', kind: 'starter' });
       if (injured) {
         badges.push({
-          label:
-            health?.injurySeverity === 'season-ending'
-              ? 'Season-ending'
-              : `Out ${health?.injuryGamesRemaining ?? 0}G`,
+          label: health?.injurySeverity === 'season-ending' ? 'Season-ending' : `Out ${health?.injuryGamesRemaining ?? 0}G`,
           kind: 'out',
         });
       }
@@ -63,10 +60,7 @@
         badges.push({ label: 'Two-Way', kind: 'slot' });
       } else if (slot === '10-Day') {
         const remaining = tenDayGamesRemainingOf(player, completedRegularSlots);
-        badges.push({
-          label: `10-Day${remaining !== null ? ` · ${remaining}G left` : ''}`,
-          kind: 'slot',
-        });
+        badges.push({ label: `10-Day${remaining !== null ? ` · ${remaining}G left` : ''}`, kind: 'slot' });
       }
       const flavor = flavorByPlayerId?.get(player.playerId) ?? null;
       if (flavor?.moodTell !== null && flavor?.moodTell !== undefined) {
@@ -76,13 +70,9 @@
         `${formatPositions(player.positions.playable)} · Age ${player.age}`,
         ...(flavor !== null ? [flavor.archetype] : []),
         ...(flavor?.topTrait != null ? [flavor.topTrait] : []),
-        ...(player.contract.optionType !== 'none'
-          ? [player.contract.optionType === 'team' ? 'TO' : 'PO']
-          : []),
+        ...(player.contract.optionType !== 'none' ? [player.contract.optionType === 'team' ? 'TO' : 'PO'] : []),
         ...(player.contract.birdRights ? ['Bird'] : []),
-        ...(flavor?.developmentTell != null && flavor.topTrait === null
-          ? [flavor.developmentTell]
-          : []),
+        ...(flavor?.developmentTell != null && flavor.topTrait === null ? [flavor.developmentTell] : []),
       ];
       return {
         id: player.playerId,
@@ -101,18 +91,11 @@
 
 <RosterList {rows} selectedId={selectedPlayerId} {onSelect} ariaLabel="Team roster">
   {#snippet actions(row)}
-    <IconButton
-      label={`View profile for ${row.name}`}
-      size="sm"
-      class="roster-row-action"
-      onclick={() => onOpenProfile(row.id)}
-    >
+    <IconButton label={`View profile for ${row.name}`} size="sm" class="roster-row-action" onclick={() => onOpenProfile(row.id)}>
       <IdCard size={15} aria-hidden="true" />
     </IconButton>
     <IconButton
-      label={shopEnabled
-        ? `Shop ${row.name} in Trade Room`
-        : `Shop ${row.name} disabled: ${shopLockReason ?? 'shopping unavailable'}`}
+      label={shopEnabled ? `Shop ${row.name} in Trade Room` : `Shop ${row.name} disabled: ${shopLockReason ?? 'shopping unavailable'}`}
       size="sm"
       class="roster-row-action"
       disabled={!shopEnabled}

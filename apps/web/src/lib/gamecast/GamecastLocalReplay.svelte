@@ -5,11 +5,7 @@
   import { gamecastFeedLines } from './gamecast-broadcast-view';
   import { gamecastVisibleState } from './gamecast-playback';
   import type { LocalGamecastPlayback } from './local-gamecast-playback.svelte.js';
-  import type {
-    GamecastParticipantId,
-    GamecastPlayer,
-    GamecastRecordedGame,
-  } from './gamecast-types';
+  import type { GamecastParticipantId, GamecastPlayer, GamecastRecordedGame } from './gamecast-types';
 
   let {
     output,
@@ -34,23 +30,8 @@
   const feed = $derived(gamecastFeedLines(output, visibleCount));
 </script>
 
-<GamecastLocalReplayShell
-  label={`Game ${String(output.gameNumber)} replay`}
-  {replayKey}
-  {total}
-  {playback}
-  {onfinished}
->
+<GamecastLocalReplayShell label={`Game ${String(output.gameNumber)} replay`} {replayKey} {total} {playback} {onfinished}>
   {#snippet children(actions)}
-    <GamecastBroadcast
-      {output}
-      {visible}
-      progress={playback.progress}
-      {localParticipantId}
-      {feed}
-      {players}
-      {manifest}
-      {actions}
-    />
+    <GamecastBroadcast {output} {visible} progress={playback.progress} {localParticipantId} {feed} {players} {manifest} {actions} />
   {/snippet}
 </GamecastLocalReplayShell>

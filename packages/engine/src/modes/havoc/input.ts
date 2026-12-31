@@ -1,5 +1,11 @@
 import type { HavocEffectiveProfile, HavocGameInput, HavocParticipant, HavocTeamInput } from '@hoop-rush/data-contracts';
-import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, havocGameInputSchema, havocGameSeed } from '@hoop-rush/data-contracts';
+import {
+  HAVOC_MUTATION_CATALOG_VERSION,
+  HAVOC_RULES_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  havocGameInputSchema,
+  havocGameSeed,
+} from '@hoop-rush/data-contracts';
 import type { BuildHavocGameInputInput } from './api.ts';
 
 function unmutatedTeam(team: HavocTeamInput): HavocTeamInput {

@@ -76,11 +76,7 @@
     type UniverseRotationPresetId,
   } from './universe-rotation-draft.js';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
@@ -96,13 +92,9 @@
     ),
   );
   let savedSignature = $state(untrack(() => rotationDraftSignature(draft)));
-  let savedMinuteTargets = $state<Readonly<Record<string, number>>>(
-    untrack(() => ({ ...draft.minuteTargets })),
-  );
+  let savedMinuteTargets = $state<Readonly<Record<string, number>>>(untrack(() => ({ ...draft.minuteTargets })));
   let lastEditedId: string | null = null;
-  let intensity = $state<UniverseTrainingIntensity>(
-    untrack(() => run.coaching.trainingIntensity ?? 'standard'),
-  );
+  let intensity = $state<UniverseTrainingIntensity>(untrack(() => run.coaching.trainingIntensity ?? 'standard'));
   let devPlayerId = $state<string>(untrack(() => run.coaching.developmentPlayerId ?? ''));
   let trainingFocus = $state<string>(untrack(() => run.coaching.trainingFocus ?? ''));
   let offseasonProgram = $state<string>(untrack(() => run.coaching.offseasonProgram ?? ''));
@@ -113,9 +105,7 @@
   let coachingError = $state<string | null>(null);
   let coachingNotice = $state<string | null>(null);
   let devSearch = $state('');
-  let pendingAction = $state<'discard-rotation' | 'discard-coaching' | 'reset-rotation' | null>(
-    null,
-  );
+  let pendingAction = $state<'discard-rotation' | 'discard-coaching' | 'reset-rotation' | null>(null);
 
   const trainingFocusOptions = [
     { value: 'shooting', icon: Crosshair },
@@ -145,27 +135,9 @@
     coachingTabOptions,
     rotationActiveCount,
   } = $derived(
-    buildUniverseCoachingModel({
-      run,
-      roster,
-      health,
-      draft,
-      savedSignature,
-      intensity,
-      devPlayerId,
-      trainingFocus,
-      offseasonProgram,
-    }),
+    buildUniverseCoachingModel({ run, roster, health, draft, savedSignature, intensity, devPlayerId, trainingFocus, offseasonProgram }),
   );
-  const devRows = $derived(
-    buildUniverseDevelopmentRows({
-      roster,
-      preview,
-      draft,
-      injuredIds,
-      devSearch,
-    }),
-  );
+  const devRows = $derived(buildUniverseDevelopmentRows({ roster, preview, draft, injuredIds, devSearch }));
 
   function selectCoachingTab(next: 'rotation' | 'warroom' | 'methodology'): void {
     coachingTab = next;
@@ -218,9 +190,7 @@
     devPlayerId = next;
     clearCoachingFeedback();
     announcement =
-      next === ''
-        ? 'Development focus cleared. Save plan to apply.'
-        : `${playerName(next)} set as development focus. Save plan to apply.`;
+      next === '' ? 'Development focus cleared. Save plan to apply.' : `${playerName(next)} set as development focus. Save plan to apply.`;
   }
 
   function discardCoachingPlan(): void {
@@ -249,8 +219,7 @@
         type: 'set-hot-seat-coaching',
         trainingIntensity: intensity,
         trainingFocus: trainingFocus === '' ? null : (trainingFocus as UniverseTrainingFocus),
-        offseasonProgram:
-          offseasonProgram === '' ? null : (offseasonProgram as UniverseOffseasonProgram),
+        offseasonProgram: offseasonProgram === '' ? null : (offseasonProgram as UniverseOffseasonProgram),
         developmentPlayerId: devPlayerId === '' ? null : (devPlayerId as PlayerId),
       },
       { busyLabel: 'Saving coaching plan…', successPrefix: 'Coaching saved.' },
@@ -259,10 +228,7 @@
       coachingNotice = 'Coaching plan saved. It applies from your next game.';
       announcement = coachingNotice;
     } else {
-      coachingError =
-        controller.error ??
-        controller.notice?.text ??
-        'Coaching plan could not be saved. Try again.';
+      coachingError = controller.error ?? controller.notice?.text ?? 'Coaching plan could not be saved. Try again.';
     }
   }
 
@@ -272,10 +238,7 @@
     let next = setDraftStartingFiveSlot(draft, roster, slot, playerId);
     if ((next.minuteTargets[playerId] ?? 0) < 1) {
       next = setDraftMinutes(next, roster, playerId, 1);
-      next = rebalanceDraftMinutes(next, roster, {
-        lastEditedId: playerId,
-        developmentPlayerId: devPlayerId === '' ? null : devPlayerId,
-      });
+      next = rebalanceDraftMinutes(next, roster, { lastEditedId: playerId, developmentPlayerId: devPlayerId === '' ? null : devPlayerId });
       announcement = `${playerName(playerId)} moved into the starting five at 1 minute; unlocked minutes were auto-balanced.`;
     } else {
       announcement = `${playerName(playerId)} moved into the starting five.`;
@@ -296,18 +259,13 @@
     clearRotationFeedback();
     const locked = draft.lockedIds.includes(playerId);
     draft = toggleDraftLock(draft, playerId);
-    announcement = locked
-      ? `${playerName(playerId)} minutes unlocked.`
-      : `${playerName(playerId)} minutes locked.`;
+    announcement = locked ? `${playerName(playerId)} minutes unlocked.` : `${playerName(playerId)} minutes locked.`;
   }
 
   function autoBalance(): void {
     if (controller.busy) return;
     clearRotationFeedback();
-    const next = rebalanceDraftMinutes(draft, roster, {
-      lastEditedId,
-      developmentPlayerId: devPlayerId === '' ? null : devPlayerId,
-    });
+    const next = rebalanceDraftMinutes(draft, roster, { lastEditedId, developmentPlayerId: devPlayerId === '' ? null : devPlayerId });
     draft = next;
     lastEditedId = null;
     const lockedCount = next.lockedIds.length;
@@ -325,12 +283,7 @@
     const limits = new Map<string, number>();
     for (const player of roster) {
       const entry = health?.players[player.playerId];
-      if (
-        entry !== undefined &&
-        (entry.returnGamesRemaining ?? 0) > 0 &&
-        entry.minutesLimit !== null &&
-        entry.minutesLimit !== undefined
-      ) {
+      if (entry !== undefined && (entry.returnGamesRemaining ?? 0) > 0 && entry.minutesLimit !== null && entry.minutesLimit !== undefined) {
         limits.set(player.playerId, entry.minutesLimit);
       }
     }
@@ -340,17 +293,14 @@
       minutesLimits: limits,
     });
     lastEditedId = null;
-    const label =
-      preset === 'tight-8' ? 'Tight 8' : preset === 'balanced-9' ? 'Balanced 9' : 'Deep 10';
+    const label = preset === 'tight-8' ? 'Tight 8' : preset === 'balanced-9' ? 'Balanced 9' : 'Deep 10';
     announcement = `${label} rotation preset applied. Save rotation to confirm.`;
   }
 
   function resetAuto(): void {
     if (controller.busy) return;
     clearRotationFeedback();
-    draft = resetDraftToAuto(roster, {
-      developmentPlayerId: devPlayerId === '' ? null : devPlayerId,
-    });
+    draft = resetDraftToAuto(roster, { developmentPlayerId: devPlayerId === '' ? null : devPlayerId });
     lastEditedId = null;
     announcement = 'Rotation reset to an automatic five and minute plan. Save to apply.';
   }
@@ -381,11 +331,7 @@
     clearRotationFeedback();
     const payload = rotationDraftPayload(draft, roster);
     const ok = await controller.dispatch(
-      {
-        type: 'set-hot-seat-rotation',
-        startingFive: payload.startingFive,
-        minuteTargets: payload.minuteTargets,
-      },
+      { type: 'set-hot-seat-rotation', startingFive: payload.startingFive, minuteTargets: payload.minuteTargets },
       { busyLabel: 'Saving rotation…', successPrefix: 'Rotation saved.' },
     );
     if (ok) {
@@ -394,8 +340,7 @@
       rotationNotice = 'Rotation saved. It applies from your next game.';
       announcement = rotationNotice;
     } else {
-      rotationError =
-        controller.error ?? controller.notice?.text ?? 'Rotation could not be saved. Try again.';
+      rotationError = controller.error ?? controller.notice?.text ?? 'Rotation could not be saved. Try again.';
     }
   }
 </script>
@@ -426,12 +371,7 @@
       tabindex="0"
     >
       <Panel as="section" padding="roomy" class="hs-glass hs-glass-rim grid content-start gap-4">
-        <SectionHeading
-          level={3}
-          size="roomy"
-          eyebrow="Game night plan"
-          title="Rotation and minutes"
-        >
+        <SectionHeading level={3} size="roomy" eyebrow="Game night plan" title="Rotation and minutes">
           {#snippet actions()}
             <div class="flex flex-wrap items-center justify-end gap-2">
               <div class="hs-rot-presets" role="group" aria-label="Rotation presets">
@@ -449,22 +389,10 @@
                 {/each}
               </div>
               <span class="hs-rot-sep" aria-hidden="true"></span>
-              <Button
-                size="sm"
-                tone="secondary"
-                disabled={controller.busy}
-                onclick={autoBalance}
-                title="Auto-balance minutes to 240"
-              >
+              <Button size="sm" tone="secondary" disabled={controller.busy} onclick={autoBalance} title="Auto-balance minutes to 240">
                 <RefreshCw size={14} aria-hidden="true" /> Balance
               </Button>
-              <Button
-                size="sm"
-                tone="ghost"
-                disabled={controller.busy}
-                onclick={requestResetAuto}
-                title="Reset rotation to auto"
-              >
+              <Button size="sm" tone="ghost" disabled={controller.busy} onclick={requestResetAuto} title="Reset rotation to auto">
                 <RotateCcw size={14} aria-hidden="true" /> Reset
               </Button>
               {#if rotationDirty}
@@ -504,9 +432,7 @@
           </Alert>
         {/if}
 
-        <div
-          class="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_29rem]"
-        >
+        <div class="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_29rem]">
           <div class="grid min-w-0 content-start gap-3">
             <FranchiseUniverseStartingFive
               {roster}
@@ -627,11 +553,8 @@
                       {/each}
                     </span>
                   </span>
-                  <span class="hs-intensity-hint hs-type-label text-[var(--hs-muted)]"
-                    >{trainingIntensityHint(option)}</span
-                  >
-                  <span
-                    class="hs-intensity-state font-mono font-bold uppercase text-[var(--hs-dim)]"
+                  <span class="hs-intensity-hint hs-type-label text-[var(--hs-muted)]">{trainingIntensityHint(option)}</span>
+                  <span class="hs-intensity-state font-mono font-bold uppercase text-[var(--hs-dim)]"
                     >{selected ? 'Selected' : 'Tap to select'}</span
                   >
                 </Button>
@@ -644,8 +567,8 @@
             </p>
 
             <p class="hs-coaching-note m-0 text-[var(--hs-muted)] hs-type-label">
-              Intensity shapes fatigue, recovery, and progression for the whole roster. Your
-              development focus gets extra reps on top of the team load.
+              Intensity shapes fatigue, recovery, and progression for the whole roster. Your development focus gets extra reps on top of the
+              team load.
             </p>
           </section>
 
@@ -665,10 +588,7 @@
                   disabled={controller.busy}
                   onclick={() => editDevPlayer('')}
                 >
-                  <span
-                    class="hs-option-icon grid place-items-center flex-none text-[var(--hs-ink)]"
-                    aria-hidden="true"
-                  >
+                  <span class="hs-option-icon grid place-items-center flex-none text-[var(--hs-ink)]" aria-hidden="true">
                     <Scale size={16} />
                   </span>
                   <span class="hs-option-text">
@@ -708,19 +628,15 @@
                     />
                   </div>
                 {:else}
-                  <div
-                    class="hs-dev-empty flex flex-wrap items-center justify-between gap-2 text-[var(--hs-muted)] hs-type-ui"
-                  >
+                  <div class="hs-dev-empty flex flex-wrap items-center justify-between gap-2 text-[var(--hs-muted)] hs-type-ui">
                     <span>No players match “{devSearch.trim()}”.</span>
-                    <Button size="sm" tone="secondary" onclick={() => (devSearch = '')}>
-                      Clear search
-                    </Button>
+                    <Button size="sm" tone="secondary" onclick={() => (devSearch = '')}>Clear search</Button>
                   </div>
                 {/if}
 
                 <p class="hs-dev-picker-hint m-0 text-[var(--hs-muted)] hs-type-label">
-                  The focus player gets extra reps and progression priority. Projected minutes come
-                  from the rotation above — reps only pay off at 10+ minutes a game.
+                  The focus player gets extra reps and progression priority. Projected minutes come from the rotation above — reps only pay
+                  off at 10+ minutes a game.
                 </p>
               </div>
 
@@ -731,32 +647,18 @@
                   <div class="hs-dev-card" data-active="true">
                     <div class="hs-dev-card-head">
                       <span class="hs-dev-portrait">
-                        <PlayerPortrait
-                          playerId={devPlayer.playerId}
-                          displayName={devPlayer.displayName}
-                          variant="circle"
-                        />
+                        <PlayerPortrait playerId={devPlayer.playerId} displayName={devPlayer.displayName} variant="circle" />
                       </span>
                       <div class="min-w-0 flex-1">
-                        <strong
-                          class="hs-dev-name text-[var(--hs-ink)] hs-type-body font-bold truncate"
-                          >{devPlayer.displayName}</strong
-                        >
-                        <span
-                          class="hs-dev-meta text-[var(--hs-muted)] font-mono hs-type-micro truncate"
-                        >
+                        <strong class="hs-dev-name text-[var(--hs-ink)] hs-type-body font-bold truncate">{devPlayer.displayName}</strong>
+                        <span class="hs-dev-meta text-[var(--hs-muted)] font-mono hs-type-micro truncate">
                           {formatPositions(devPlayer.positions.playable)} · Age {devPlayer.age}
                         </span>
                       </div>
                       <RatingRing {overall} size="md" />
                     </div>
                     <StatGrid columns={3} mobile={3} gap="sm" class="hs-dev-metrics">
-                      <StatTile
-                        label="Potential"
-                        value={potential}
-                        surface="tile"
-                        variant="compact"
-                      />
+                      <StatTile label="Potential" value={potential} surface="tile" variant="compact" />
                       <StatTile
                         label="Growth room"
                         value={`+${Math.max(0, potential - overall)}`}
@@ -764,12 +666,7 @@
                         surface="tile"
                         variant="compact"
                       />
-                      <StatTile
-                        label="Trajectory"
-                        value={devPlayer.trajectory}
-                        surface="tile"
-                        variant="compact"
-                      />
+                      <StatTile label="Trajectory" value={devPlayer.trajectory} surface="tile" variant="compact" />
                     </StatGrid>
                     <div class="hs-dev-minutes" data-tone={devTension ? 'warn' : undefined}>
                       <div
@@ -779,8 +676,7 @@
                         <strong>{devPreviewMinutes ?? 0} / game</strong>
                       </div>
                       <div class="hs-dev-meter" aria-hidden="true">
-                        <i style:width={`${Math.min(100, ((devPreviewMinutes ?? 0) / 48) * 100)}%`}
-                        ></i>
+                        <i style:width={`${Math.min(100, ((devPreviewMinutes ?? 0) / 48) * 100)}%`}></i>
                         <b class="hs-dev-meter-mark"></b>
                       </div>
                       <p>
@@ -793,10 +689,7 @@
                 {:else}
                   <div class="hs-dev-card" data-empty="true">
                     <strong>Balanced development</strong>
-                    <span>
-                      No single focus selected. Extra reps are spread across the roster's young
-                      players.
-                    </span>
+                    <span> No single focus selected. Extra reps are spread across the roster's young players. </span>
                   </div>
                 {/if}
               </div>
@@ -804,16 +697,9 @@
           </section>
 
           <section class="hs-coaching-block" aria-label="Training focus and offseason program">
-            <SectionHeading
-              level={4}
-              size="roomy"
-              eyebrow="Skill plan"
-              title="Training focus & summer program"
-            >
+            <SectionHeading level={4} size="roomy" eyebrow="Skill plan" title="Training focus & summer program">
               {#snippet actions()}
-                <span class="hs-type-label text-[var(--hs-muted)]">
-                  Optional — balanced is fine
-                </span>
+                <span class="hs-type-label text-[var(--hs-muted)]"> Optional — balanced is fine </span>
               {/snippet}
             </SectionHeading>
 
@@ -831,9 +717,8 @@
                   disabled={controller.busy}
                   onclick={() => editTrainingFocus('')}
                 >
-                  <span
-                    class="hs-option-icon grid place-items-center flex-none text-[var(--hs-ink)]"
-                    aria-hidden="true"><Scale size={16} /></span
+                  <span class="hs-option-icon grid place-items-center flex-none text-[var(--hs-ink)]" aria-hidden="true"
+                    ><Scale size={16} /></span
                   >
                   <span class="hs-option-text">
                     <strong>Balanced practice</strong>
@@ -881,9 +766,8 @@
                   disabled={controller.busy}
                   onclick={() => editOffseasonProgram('')}
                 >
-                  <span
-                    class="hs-option-icon grid place-items-center flex-none text-[var(--hs-ink)]"
-                    aria-hidden="true"><Scale size={16} /></span
+                  <span class="hs-option-icon grid place-items-center flex-none text-[var(--hs-ink)]" aria-hidden="true"
+                    ><Scale size={16} /></span
                   >
                   <span class="hs-option-text">
                     <strong>No set program</strong>
@@ -922,38 +806,22 @@
         </div>
 
         {#if coachingDirty}
-          <div
-            class="hs-plan-savebar hs-fade-enter"
-            role="region"
-            aria-label="Unsaved coaching plan"
-          >
+          <div class="hs-plan-savebar hs-fade-enter" role="region" aria-label="Unsaved coaching plan">
             <span class="hs-plan-savebar-text">
               <strong>Unsaved plan</strong>
               <span>
-                {trainingIntensityLabel(intensity)} · {devPlayer?.displayName ?? 'Balanced'} · {trainingFocus ===
-                ''
+                {trainingIntensityLabel(intensity)} · {devPlayer?.displayName ?? 'Balanced'} · {trainingFocus === ''
                   ? 'Balanced focus'
-                  : trainingFocusLabel(trainingFocus as UniverseTrainingFocus)} · {offseasonProgram ===
-                ''
+                  : trainingFocusLabel(trainingFocus as UniverseTrainingFocus)} · {offseasonProgram === ''
                   ? 'No summer program'
                   : offseasonProgramLabel(offseasonProgram as UniverseOffseasonProgram)}
               </span>
             </span>
             <span class="hs-plan-savebar-actions inline-flex flex-none flex-wrap gap-2">
-              <Button
-                size="sm"
-                tone="ghost"
-                disabled={controller.busy}
-                onclick={() => (pendingAction = 'discard-coaching')}
-              >
+              <Button size="sm" tone="ghost" disabled={controller.busy} onclick={() => (pendingAction = 'discard-coaching')}>
                 <Undo2 size={14} aria-hidden="true" /> Discard
               </Button>
-              <Button
-                size="sm"
-                tone="primary"
-                disabled={controller.busy}
-                onclick={() => void saveCoachingPlan()}
-              >
+              <Button size="sm" tone="primary" disabled={controller.busy} onclick={() => void saveCoachingPlan()}>
                 <Save size={14} aria-hidden="true" /> Save plan
               </Button>
             </span>
@@ -1135,11 +1003,7 @@
   :global(.hs-intensity-card[data-selected='true']) {
     border-color: var(--hs-select);
     background:
-      radial-gradient(
-        90% 120% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 22%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(90% 120% at 0% 0%, color-mix(in oklab, var(--hs-rim) 22%, transparent) 0%, transparent 68%),
       linear-gradient(180deg, rgb(26 32 42 / 0.96) 0%, rgb(12 15 21 / 0.98) 100%);
     color: var(--hs-ink);
     box-shadow:
@@ -1239,11 +1103,7 @@
   :global(.hs-option-tile[aria-pressed='true']) {
     border-color: var(--hs-select);
     background:
-      radial-gradient(
-        90% 120% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 20%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(90% 120% at 0% 0%, color-mix(in oklab, var(--hs-rim) 20%, transparent) 0%, transparent 68%),
       linear-gradient(180deg, rgb(26 32 42 / 0.96) 0%, rgb(12 15 21 / 0.98) 100%);
     color: var(--hs-ink);
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--hs-select) 46%, transparent);

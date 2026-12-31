@@ -1,17 +1,29 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ENGINE_VERSION, createEngineContext, simulateGame, toSimulationPlayer } from '@hoop-rush/engine';
-import type { EraSimulationProfile, FranchiseEraPool, RatingsModelArtifact, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
-import { POSITION_SLOTS, playableSlotGroups, playerIdSchema, RATINGS_VERSION, RATING_MODEL_VERSION, ratingsModelArtifactSchema, slotGroupOf } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  FranchiseEraPool,
+  RatingsModelArtifact,
+  SimulationPlayer,
+  SimulationTeam,
+} from '@hoop-rush/data-contracts';
+import {
+  POSITION_SLOTS,
+  playableSlotGroups,
+  playerIdSchema,
+  RATINGS_VERSION,
+  RATING_MODEL_VERSION,
+  ratingsModelArtifactSchema,
+  slotGroupOf,
+} from '@hoop-rush/data-contracts';
 import { makeReport, type CliReport } from '../report.ts';
 import { createPackagedData } from './data-loader.ts';
 import { parseCount } from '../args.ts';
 import { fixtureSeed } from './sim.ts';
 import { DEFAULT_RATINGS_MODEL_ARTIFACT } from '@hoop-rush/importer';
 import { mean } from '../stats.ts';
-const SLOT_POSITIONS: SimulationPlayer['positions'][] = POSITION_SLOTS.map((position) => [
-  position,
-]);
+const SLOT_POSITIONS: SimulationPlayer['positions'][] = POSITION_SLOTS.map((position) => [position]);
 const CONTEXTS = ['weak', 'average', 'strong', 'interior-heavy', 'perimeter-heavy'] as const;
 interface PairAccumulator {
   games: number;
@@ -24,22 +36,9 @@ interface PairAccumulator {
   shotQuality: number;
 }
 function newAccumulator(): PairAccumulator {
-  return {
-    games: 0,
-    wins: 0,
-    netRating: 0,
-    offensiveEfficiency: 0,
-    defensiveEfficiency: 0,
-    turnovers: 0,
-    rebounds: 0,
-    shotQuality: 0,
-  };
+  return { games: 0, wins: 0, netRating: 0, offensiveEfficiency: 0, defensiveEfficiency: 0, turnovers: 0, rebounds: 0, shotQuality: 0 };
 }
-function seedFor(args: {
-  playerId: string;
-  context: string;
-  index: number;
-}): import('@hoop-rush/data-contracts').Seed {
+function seedFor(args: { playerId: string; context: string; index: number }): import('@hoop-rush/data-contracts').Seed {
   return fixtureSeed(`${RATINGS_VERSION}|${args.playerId}|${args.context}`, args.index);
 }
 export function calibrationConfidence(samples: number, confidenceTarget: number): number {
@@ -71,8 +70,7 @@ function teamMetric(result: ReturnType<typeof simulateGame>, side: 'home' | 'awa
     defensiveEfficiency: (other.points / otherPossessions) * 100,
     turnovers: other.turnovers - team.turnovers,
     rebounds: team.rebounds.total - other.rebounds.total,
-    shotQuality:
-      (team.fieldGoals.made + 0.5 * team.threes.made) / Math.max(1, team.fieldGoals.attempted),
+    shotQuality: (team.fieldGoals.made + 0.5 * team.threes.made) / Math.max(1, team.fieldGoals.attempted),
   };
 }
 function adjustBenchmark(team: SimulationTeam, context: (typeof CONTEXTS)[number]): SimulationTeam {
@@ -106,10 +104,7 @@ function roleLineup(pool: FranchiseEraPool, candidateId: string): SimulationTeam
   if (!candidate) return null;
   const candidateSlot = SLOT_POSITIONS.findIndex((slot) => {
     const requirement = slot[0];
-    return (
-      requirement !== undefined &&
-      playableSlotGroups(candidate.positions.playable).includes(slotGroupOf(requirement))
-    );
+    return requirement !== undefined && playableSlotGroups(candidate.positions.playable).includes(slotGroupOf(requirement));
   });
   if (candidateSlot < 0) return null;
   const chosen: SimulationPlayer[] = [];
@@ -123,10 +118,7 @@ function roleLineup(pool: FranchiseEraPool, candidateId: string): SimulationTeam
         : pool.players.find((player) => {
             if (used.has(player.playerId) || player.playerId === candidateId) return false;
             const requirement = slot[0];
-            return (
-              requirement !== undefined &&
-              playableSlotGroups(player.positions.playable).includes(slotGroupOf(requirement))
-            );
+            return requirement !== undefined && playableSlotGroups(player.positions.playable).includes(slotGroupOf(requirement));
           });
     if (!source) return null;
     used.add(source.playerId);
@@ -139,21 +131,14 @@ function replacementLineup(pool: FranchiseEraPool, candidateId: string): Simulat
   if (!candidateLineup) return null;
   const candidate = pool.players.find((player) => player.playerId === candidateId);
   if (!candidate) return null;
-  const candidateSlot = candidateLineup.players.findIndex(
-    (player) => player.playerId === candidateId,
-  );
+  const candidateSlot = candidateLineup.players.findIndex((player) => player.playerId === candidateId);
   const requirement = SLOT_POSITIONS[candidateSlot]?.[0];
   if (!requirement) return null;
   const replacement = pool.players
-    .filter(
-      (player) =>
-        player.playerId !== candidateId &&
-        playableSlotGroups(player.positions.playable).includes(slotGroupOf(requirement)),
-    )
+    .filter((player) => player.playerId !== candidateId && playableSlotGroups(player.positions.playable).includes(slotGroupOf(requirement)))
     .sort(
       (a, b) =>
-        Math.abs(a.selectionScore - candidate.selectionScore) -
-          Math.abs(b.selectionScore - candidate.selectionScore) ||
+        Math.abs(a.selectionScore - candidate.selectionScore) - Math.abs(b.selectionScore - candidate.selectionScore) ||
         a.playerId.localeCompare(b.playerId),
     )[0];
   if (!replacement) return null;
@@ -186,23 +171,13 @@ function pairImpact(args: {
   for (let index = 0; index < samples; index += 1) {
     const seed = seedFor({ playerId, context, index });
     const homeFirst = index % 2 === 0;
-    const base = {
-      schemaVersion: 2 as const,
-      gameNumber: 1,
-      seed,
-      dataVersion: profile.dataVersion,
-      profile,
-    };
+    const base = { schemaVersion: 2 as const, gameNumber: 1, seed, dataVersion: profile.dataVersion, profile };
     const candidateResult = simulateGame(
       { ...base, home: homeFirst ? candidate : benchmark, away: homeFirst ? benchmark : candidate },
       engineContext,
     );
     const replacementResult = simulateGame(
-      {
-        ...base,
-        home: homeFirst ? replacement : benchmark,
-        away: homeFirst ? benchmark : replacement,
-      },
+      { ...base, home: homeFirst ? replacement : benchmark, away: homeFirst ? benchmark : replacement },
       engineContext,
     );
     const candidateSide = homeFirst ? 'home' : 'away';
@@ -231,32 +206,17 @@ function pairImpact(args: {
   }
   return {
     netRatingStandardError:
-      samples > 1
-        ? Math.sqrt(
-            Math.max(0, pairedNetSquaredSum - pairedNetSum ** 2 / samples) /
-              (samples - 1) /
-              samples,
-          )
-        : null,
+      samples > 1 ? Math.sqrt(Math.max(0, pairedNetSquaredSum - pairedNetSum ** 2 / samples) / (samples - 1) / samples) : null,
     games: candidateAcc.games,
     wins: candidateAcc.wins - replacementAcc.wins,
-    netRating:
-      candidateAcc.netRating / Math.max(1, samples) -
-      replacementAcc.netRating / Math.max(1, samples),
+    netRating: candidateAcc.netRating / Math.max(1, samples) - replacementAcc.netRating / Math.max(1, samples),
     offensiveEfficiency:
-      candidateAcc.offensiveEfficiency / Math.max(1, samples) -
-      replacementAcc.offensiveEfficiency / Math.max(1, samples),
+      candidateAcc.offensiveEfficiency / Math.max(1, samples) - replacementAcc.offensiveEfficiency / Math.max(1, samples),
     defensiveEfficiency:
-      replacementAcc.defensiveEfficiency / Math.max(1, samples) -
-      candidateAcc.defensiveEfficiency / Math.max(1, samples),
-    turnovers:
-      candidateAcc.turnovers / Math.max(1, samples) -
-      replacementAcc.turnovers / Math.max(1, samples),
-    rebounds:
-      candidateAcc.rebounds / Math.max(1, samples) - replacementAcc.rebounds / Math.max(1, samples),
-    shotQuality:
-      candidateAcc.shotQuality / Math.max(1, samples) -
-      replacementAcc.shotQuality / Math.max(1, samples),
+      replacementAcc.defensiveEfficiency / Math.max(1, samples) - candidateAcc.defensiveEfficiency / Math.max(1, samples),
+    turnovers: candidateAcc.turnovers / Math.max(1, samples) - replacementAcc.turnovers / Math.max(1, samples),
+    rebounds: candidateAcc.rebounds / Math.max(1, samples) - replacementAcc.rebounds / Math.max(1, samples),
+    shotQuality: candidateAcc.shotQuality / Math.max(1, samples) - replacementAcc.shotQuality / Math.max(1, samples),
   };
 }
 export function calibrateRatings(args: {
@@ -268,12 +228,7 @@ export function calibrateRatings(args: {
   manifest?: string;
 }): CliReport {
   const samples = parseCount(args.samples, '--samples', 256);
-  if (samples < 1)
-    return makeReport(
-      'calibrate ratings',
-      { samples },
-      { failures: ['--samples must be positive'] },
-    );
+  if (samples < 1) return makeReport('calibrate ratings', { samples }, { failures: ['--samples must be positive'] });
   const data = createPackagedData(args.manifest);
   const output = args.output ?? join(data.dir, 'ratings-model.json');
   const existing = ratingsModelArtifactSchema.safeParse(
@@ -286,14 +241,10 @@ export function calibrateRatings(args: {
     })(),
   );
   const artifact: RatingsModelArtifact =
-    existing.success &&
-    existing.data.ratingsVersion === RATINGS_VERSION &&
-    existing.data.modelVersion === RATING_MODEL_VERSION
+    existing.success && existing.data.ratingsVersion === RATINGS_VERSION && existing.data.modelVersion === RATING_MODEL_VERSION
       ? existing.data
       : DEFAULT_RATINGS_MODEL_ARTIFACT;
-  const pools = data.manifest.pools
-    .map((entry) => data.pool(entry.franchiseId, entry.eraId))
-    .filter((pool) => pool.players.length >= 5);
+  const pools = data.manifest.pools.map((entry) => data.pool(entry.franchiseId, entry.eraId)).filter((pool) => pool.players.length >= 5);
   const playerAdjustments: NonNullable<RatingsModelArtifact['playerAdjustments']> = {};
   let candidateCount = 0;
   let skipped = 0;
@@ -305,11 +256,7 @@ export function calibrateRatings(args: {
     for (const player of pool.players) {
       if (
         filters &&
-        !filters.some(
-          (name) =>
-            player.playerId.toLocaleLowerCase() === name ||
-            player.displayName.toLocaleLowerCase() === name,
-        )
+        !filters.some((name) => player.playerId.toLocaleLowerCase() === name || player.displayName.toLocaleLowerCase() === name)
       )
         continue;
       const candidate = roleLineup(pool, player.playerId);
@@ -320,10 +267,7 @@ export function calibrateRatings(args: {
       }
       candidateCount += 1;
       const totals = CONTEXTS.map((context) => {
-        const benchmark = adjustBenchmark(
-          context === 'weak' ? weak : context === 'strong' ? strong : average,
-          context,
-        );
+        const benchmark = adjustBenchmark(context === 'weak' ? weak : context === 'strong' ? strong : average, context);
         return pairImpact({
           candidate,
           replacement,
@@ -335,9 +279,7 @@ export function calibrateRatings(args: {
         });
       });
       const meanMetric = (key: keyof PairAccumulator) => mean(totals.map((value) => value[key]));
-      const winProbability =
-        totals.reduce((sum, value) => sum + value.wins / Math.max(1, value.games), 0) /
-        Math.max(1, totals.length);
+      const winProbability = totals.reduce((sum, value) => sum + value.wins / Math.max(1, value.games), 0) / Math.max(1, totals.length);
       const metrics = {
         netRating: meanMetric('netRating'),
         winProbability,
@@ -382,14 +324,7 @@ export function calibrateRatings(args: {
     }
   }
   if (filters && candidateCount === 0) {
-    return makeReport(
-      'calibrate ratings',
-      { player: args.player },
-      {
-        failures: ['No eligible candidates matched --player'],
-        exitCode: 1,
-      },
-    );
+    return makeReport('calibrate ratings', { player: args.player }, { failures: ['No eligible candidates matched --player'], exitCode: 1 });
   }
   const outputArtifact = buildRatingsModelArtifact({ artifact, playerAdjustments, samples });
   writeFileSync(output, `${JSON.stringify(outputArtifact, null, 2)}\n`, 'utf8');
@@ -431,21 +366,12 @@ function leagueAverage(pool: FranchiseEraPool): SimulationTeam {
     players: SLOT_POSITIONS.map((positions, index) => {
       const source = players[index % Math.max(1, players.length)];
       if (!source) throw new Error('cannot build a benchmark from an empty pool');
-      return {
-        ...toSimulationPlayer(source),
-        positions,
-        playerId: playerIdSchema.parse(`ratings-average-${String(index)}`),
-      };
+      return { ...toSimulationPlayer(source), positions, playerId: playerIdSchema.parse(`ratings-average-${String(index)}`) };
     }),
   };
 }
-function poolStrength(pool: FranchiseEraPool): {
-  strong: SimulationTeam;
-  weak: SimulationTeam;
-} {
-  const sorted = [...pool.players].sort(
-    (a, b) => b.selectionScore - a.selectionScore || a.playerId.localeCompare(b.playerId),
-  );
+function poolStrength(pool: FranchiseEraPool): { strong: SimulationTeam; weak: SimulationTeam } {
+  const sorted = [...pool.players].sort((a, b) => b.selectionScore - a.selectionScore || a.playerId.localeCompare(b.playerId));
   const make = (source: typeof sorted): SimulationTeam => ({
     teamId: 'ratings-benchmark',
     displayName: 'Ratings benchmark',
@@ -453,17 +379,11 @@ function poolStrength(pool: FranchiseEraPool): {
       const requiredPosition = positions[0];
       if (!requiredPosition) throw new Error(`benchmark slot ${String(index)} is invalid`);
       const player =
-        source.find((candidate) =>
-          playableSlotGroups(candidate.positions.playable).includes(slotGroupOf(requiredPosition)),
-        ) ??
+        source.find((candidate) => playableSlotGroups(candidate.positions.playable).includes(slotGroupOf(requiredPosition))) ??
         source[index] ??
         source.at(0);
       if (!player) throw new Error('cannot build a benchmark from an empty pool');
-      return {
-        ...toSimulationPlayer(player),
-        positions,
-        playerId: playerIdSchema.parse(`benchmark-${String(index)}`),
-      };
+      return { ...toSimulationPlayer(player), positions, playerId: playerIdSchema.parse(`benchmark-${String(index)}`) };
     }),
   });
   return { strong: make(sorted), weak: make([...sorted].reverse()) };

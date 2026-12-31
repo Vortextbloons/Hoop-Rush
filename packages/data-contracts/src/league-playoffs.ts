@@ -5,14 +5,7 @@ const idString = z.string().min(1).max(64);
 const int = z.number().int();
 const nonnegativeInt = z.number().int().nonnegative();
 
-export const leaguePlayoffFinishSchema = z.enum([
-  'missed',
-  'first-round',
-  'semifinals',
-  'conference-finals',
-  'finals',
-  'champion',
-]);
+export const leaguePlayoffFinishSchema = z.enum(['missed', 'first-round', 'semifinals', 'conference-finals', 'finals', 'champion']);
 export type LeaguePlayoffFinish = z.infer<typeof leaguePlayoffFinishSchema>;
 
 export const leaguePlayoffSeriesGameSchema = z.object({

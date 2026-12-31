@@ -1,5 +1,10 @@
 import type { UniverseCapSummary, UniverseRotationProjection, UniverseState } from '@hoop-rush/data-contracts';
-import { contractSalaryScheduleDollars, maxSalaryTierForServiceYears, OFFSEASON_MAX_SALARY_TIER_LABELS, offseasonCapRulesFor } from '../offseason/cap.ts';
+import {
+  contractSalaryScheduleDollars,
+  maxSalaryTierForServiceYears,
+  OFFSEASON_MAX_SALARY_TIER_LABELS,
+  offseasonCapRulesFor,
+} from '../offseason/cap.ts';
 import { buildUniverseCapSummary, capTierFor } from './insights.ts';
 import { universeTeamPayrollDollars } from './hard-cap.ts';
 import { deadMoneyDueThisSeason, twoWayGamesPlayedForTeam } from './roster.ts';
@@ -45,23 +50,13 @@ export function deadMoneyDollarsOf(state: UniverseState, teamId: string): number
 
 export function teamPayrollDollarsOf(state: UniverseState, teamId: string): number {
   if (!Array.isArray(state.buyouts)) {
-    return state.players.reduce(
-      (sum, player) => (player.teamId === teamId ? sum + player.contract.salaryDollars : sum),
-      0,
-    );
+    return state.players.reduce((sum, player) => (player.teamId === teamId ? sum + player.contract.salaryDollars : sum), 0);
   }
   return universeTeamPayrollDollars(state, teamId);
 }
 
-export function capSummaryForState(
-  state: UniverseState,
-  provided?: UniverseCapSummary | null,
-): UniverseCapSummary | null {
-  if (
-    provided !== null &&
-    provided !== undefined &&
-    (provided.seasonYear === undefined || provided.seasonYear === state.seasonYear)
-  ) {
+export function capSummaryForState(state: UniverseState, provided?: UniverseCapSummary | null): UniverseCapSummary | null {
+  if (provided !== null && provided !== undefined && (provided.seasonYear === undefined || provided.seasonYear === state.seasonYear)) {
     return provided;
   }
   try {
@@ -71,10 +66,7 @@ export function capSummaryForState(
   }
 }
 
-export function seasonCapLinesFor(
-  state: UniverseState,
-  summary?: UniverseCapSummary | null,
-): UniverseSeasonCapLines {
+export function seasonCapLinesFor(state: UniverseState, summary?: UniverseCapSummary | null): UniverseSeasonCapLines {
   const scenarioId = state.header.scenarioId;
   let rules: ReturnType<typeof offseasonCapRulesFor> | null = null;
   try {
@@ -99,11 +91,7 @@ export function seasonCapLinesFor(
   };
 }
 
-function tierForPayroll(
-  payrollDollars: number,
-  state: UniverseState,
-  lines: UniverseSeasonCapLines,
-): UniverseCapSummary['tier'] {
+function tierForPayroll(payrollDollars: number, state: UniverseState, lines: UniverseSeasonCapLines): UniverseCapSummary['tier'] {
   try {
     return capTierFor(payrollDollars, state.seasonYear, state.header.startedSeasonYear);
   } catch {
@@ -114,35 +102,18 @@ function tierForPayroll(
   }
 }
 
-export function capPresentationForState(
-  state: UniverseState,
-  provided?: UniverseCapSummary | null,
-): UniverseCapPresentation {
+export function capPresentationForState(state: UniverseState, provided?: UniverseCapSummary | null): UniverseCapPresentation {
   const summary = capSummaryForState(state, provided);
   const lines = seasonCapLinesFor(state, summary);
   const deadMoneyDollars = summary?.deadMoneyDollars ?? deadMoneyDollarsOf(state, state.userTeamId);
   const payrollDollars = summary?.payrollDollars ?? teamPayrollDollarsOf(state, state.userTeamId);
-  return {
-    summary,
-    lines,
-    payrollDollars,
-    deadMoneyDollars,
-    tier: summary?.tier ?? tierForPayroll(payrollDollars, state, lines),
-  };
+  return { summary, lines, payrollDollars, deadMoneyDollars, tier: summary?.tier ?? tierForPayroll(payrollDollars, state, lines) };
 }
 
-export function teamCapPresentationOf(
-  state: UniverseState,
-  teamId: string,
-): UniverseTeamCapPresentation {
+export function teamCapPresentationOf(state: UniverseState, teamId: string): UniverseTeamCapPresentation {
   const lines = seasonCapLinesFor(state, null);
   const payrollDollars = teamPayrollDollarsOf(state, teamId);
-  return {
-    lines,
-    payrollDollars,
-    deadMoneyDollars: deadMoneyDollarsOf(state, teamId),
-    tier: tierForPayroll(payrollDollars, state, lines),
-  };
+  return { lines, payrollDollars, deadMoneyDollars: deadMoneyDollarsOf(state, teamId), tier: tierForPayroll(payrollDollars, state, lines) };
 }
 
 export function universeContractLedger(state: UniverseState, summary: UniverseCapSummary | null) {
@@ -152,8 +123,7 @@ export function universeContractLedger(state: UniverseState, summary: UniverseCa
   const byId = new Map((summary?.contracts ?? []).map((entry) => [entry.playerId, entry]));
   return roster.map((player) => {
     const capEntry = byId.get(player.playerId) ?? null;
-    const scheduleDollars =
-      capEntry?.salaryScheduleDollars ?? contractSalaryScheduleDollars(player.contract);
+    const scheduleDollars = capEntry?.salaryScheduleDollars ?? contractSalaryScheduleDollars(player.contract);
     return {
       player,
       salaryDollars: capEntry?.salaryDollars ?? player.contract.salaryDollars,
@@ -170,10 +140,7 @@ export function universeContractLedger(state: UniverseState, summary: UniverseCa
           ? OFFSEASON_MAX_SALARY_TIER_LABELS[maxSalaryTierForServiceYears(capEntry.yearsOfService)]
           : null,
       yearsOfService: capEntry?.yearsOfService ?? null,
-      schedule: scheduleDollars.map((dollars, index) => ({
-        label: String((state.seasonYear + index) % 100).padStart(2, '0'),
-        dollars,
-      })),
+      schedule: scheduleDollars.map((dollars, index) => ({ label: String((state.seasonYear + index) % 100).padStart(2, '0'), dollars })),
     };
   });
 }
@@ -200,11 +167,7 @@ export function regularSeasonPacingOf(state: UniverseState): {
   const beforeDeadline = isRegular && gamesPlayed < lastOpenTradeGame;
   const atLastChance = isRegular && gamesPlayed === lastOpenTradeGame;
   const afterDeadline = isRegular && gamesPlayed >= deadlineGame;
-  const simTenStep = beforeDeadline
-    ? Math.min(10, gamesLeftToLastChance)
-    : afterDeadline
-      ? Math.min(10, gamesLeftToSeasonEnd)
-      : 0;
+  const simTenStep = beforeDeadline ? Math.min(10, gamesLeftToLastChance) : afterDeadline ? Math.min(10, gamesLeftToSeasonEnd) : 0;
   return {
     gamesPlayed,
     totalGames,
@@ -230,32 +193,14 @@ export function deadlineStatusOf(state: UniverseState): {
     return { label: 'Trade window', value: 'Open', urgent: false, open: true, lastChance: false };
   }
   if (state.phase !== 'regular-season') {
-    return {
-      label: 'Trade window',
-      value: 'Locked',
-      urgent: false,
-      open: false,
-      lastChance: false,
-    };
+    return { label: 'Trade window', value: 'Locked', urgent: false, open: false, lastChance: false };
   }
   const pacing = regularSeasonPacingOf(state);
   if (pacing.afterDeadline) {
-    return {
-      label: 'Trade deadline',
-      value: 'Passed',
-      urgent: false,
-      open: false,
-      lastChance: false,
-    };
+    return { label: 'Trade deadline', value: 'Passed', urgent: false, open: false, lastChance: false };
   }
   if (pacing.atLastChance) {
-    return {
-      label: 'Trade deadline',
-      value: 'Last chance',
-      urgent: true,
-      open: true,
-      lastChance: true,
-    };
+    return { label: 'Trade deadline', value: 'Last chance', urgent: true, open: true, lastChance: true };
   }
   return {
     label: 'Deadline',
@@ -290,17 +235,10 @@ export function universeRotationProjection(state: UniverseState): UniverseRotati
   const roster = state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort(
-      (left, right) =>
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-        compareIds(left.playerId, right.playerId),
+      (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
     );
-  return universeRotationProjectionFor(
-    roster,
-    state.coaching,
-    state.season.health[state.userTeamId],
-    {
-      phase: state.phase,
-      twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId),
-    },
-  );
+  return universeRotationProjectionFor(roster, state.coaching, state.season.health[state.userTeamId], {
+    phase: state.phase,
+    twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId),
+  });
 }

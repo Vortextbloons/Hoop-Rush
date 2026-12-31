@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { contentHashSchema } from './ids.ts';
-import { playerVersionIdSchema } from './season-identity.ts';export const FULL_COURT_HEALTH_PROFILE_VERSION = 'full-court-health-profile-v1';
+import { playerVersionIdSchema } from './season-identity.ts';
+export const FULL_COURT_HEALTH_PROFILE_VERSION = 'full-court-health-profile-v1';
 
 const count = z.number().int().nonnegative();
 const durationCounts = z.tuple([count, count, count, count]);
@@ -13,10 +14,7 @@ export const fullCourtHealthProfileSetSchema = z
     evidenceHash: contentHashSchema,
     cohorts: z.record(
       z.string().min(1),
-      z.object({
-        observedAppearances: count.positive(),
-        durationCounts: durationCounts.refine((buckets) => buckets.some((n) => n > 0)),
-      }),
+      z.object({ observedAppearances: count.positive(), durationCounts: durationCounts.refine((buckets) => buckets.some((n) => n > 0)) }),
     ),
     players: z.record(
       playerVersionIdSchema,

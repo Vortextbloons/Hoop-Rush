@@ -1,9 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import {
-    formatGamecastClock,
-    gamecastPeriodLabel,
-  } from '#lib/gamecast/gamecast-broadcast-view.js';
+  import { formatGamecastClock, gamecastPeriodLabel } from '#lib/gamecast/gamecast-broadcast-view.js';
   import GamecastBattleBox from '#lib/gamecast/GamecastBattleBox.svelte';
   import type { GamecastBattlePlaybackFrame } from '#lib/gamecast/gamecast-battle-stream.js';
   import GamecastLiveLayout from './GamecastLiveLayout.svelte';
@@ -37,11 +34,7 @@
   const opponentBox = $derived(boxes.find((box) => box.side !== localSide));
   const complete = $derived(progress >= 1);
   const leader = $derived(
-    localBox?.score === opponentBox?.score
-      ? null
-      : (localBox?.score ?? 0) > (opponentBox?.score ?? 0)
-        ? 'local'
-        : 'opponent',
+    localBox?.score === opponentBox?.score ? null : (localBox?.score ?? 0) > (opponentBox?.score ?? 0) ? 'local' : 'opponent',
   );
   const abilities = $derived(frame.abilities);
   const abilityCount = $derived(frame.abilityCount);
@@ -58,21 +51,18 @@
   );
 
   const abilityRows = $derived.by((): BroadcastFeedRow[] =>
-    [...abilities].reverse().map((line) => ({
-      key: line.key,
-      period: line.period,
-      clockSeconds: line.clockSeconds,
-      side:
-        line.side === null
-          ? null
-          : line.side === localSide
-            ? ('local' as const)
-            : ('opponent' as const),
-      team: line.side === null ? 'Game' : line.side === localSide ? 'You' : 'Opp',
-      tag: line.ability,
-      summary: line.summary,
-      points: 0,
-    })),
+    [...abilities]
+      .reverse()
+      .map((line) => ({
+        key: line.key,
+        period: line.period,
+        clockSeconds: line.clockSeconds,
+        side: line.side === null ? null : line.side === localSide ? ('local' as const) : ('opponent' as const),
+        team: line.side === null ? 'Game' : line.side === localSide ? 'You' : 'Opp',
+        tag: line.ability,
+        summary: line.summary,
+        points: 0,
+      })),
   );
 </script>
 
@@ -93,13 +83,7 @@
     {#snippet scoreboard()}
       <GamecastScoreboardHeader
         teams={[
-          {
-            key: 'local',
-            label: 'You',
-            score: localBox?.score ?? 0,
-            side: localSide,
-            bonusPoints: localBox?.bonusPoints,
-          },
+          { key: 'local', label: 'You', score: localBox?.score ?? 0, side: localSide, bonusPoints: localBox?.bonusPoints },
           {
             key: 'opponent',
             label: 'Opponent',
@@ -117,9 +101,7 @@
         {actions}
       >
         {#snippet teamIdentity(side, entry)}
-          {#if teamIdentitySnippet && side}{@render teamIdentitySnippet(
-              side,
-            )}{:else}{entry.label}{/if}
+          {#if teamIdentitySnippet && side}{@render teamIdentitySnippet(side)}{:else}{entry.label}{/if}
         {/snippet}
       </GamecastScoreboardHeader>
     {/snippet}

@@ -60,9 +60,7 @@
 
   const selectedTeam = $derived(teams.find((team) => team.teamId === selectedTeamId) ?? null);
   const selectedColors = $derived(selectedTeam === null ? null : teamColorsOf(selectedTeam.teamId));
-  const selectedCapTier = $derived(
-    selectedTeam === null ? null : (capTierByTeamId?.get(selectedTeam.teamId) ?? null),
-  );
+  const selectedCapTier = $derived(selectedTeam === null ? null : (capTierByTeamId?.get(selectedTeam.teamId) ?? null));
   const description = $derived(
     note !== ''
       ? note
@@ -118,9 +116,7 @@
             <span class="hs-kicker">{title}</span>
             <strong>
               {selectedTeam.displayName}
-              <span class="partner-current-abbr hs-type-label font-bold"
-                >{selectedTeam.abbreviation}</span
-              >
+              <span class="partner-current-abbr hs-type-label font-bold">{selectedTeam.abbreviation}</span>
             </strong>
             <span class="partner-current-meta">
               {#if teamRecords !== undefined}
@@ -138,9 +134,7 @@
               {/if}
             </span>
           </span>
-          <span
-            class="partner-current-toggle inline-flex flex-none items-center hs-type-ui font-bold"
-          >
+          <span class="partner-current-toggle inline-flex flex-none items-center hs-type-ui font-bold">
             <span>Switch</span>
             <ChevronDown size={15} aria-hidden="true" />
           </span>
@@ -184,19 +178,9 @@
   <div class="partner-drawer-bar">
     <label class="partner-search">
       <Search size={14} aria-hidden="true" />
-      <input
-        type="search"
-        bind:value={search}
-        placeholder="Search team, city, or GM style…"
-        aria-label="Search trade partners"
-      />
+      <input type="search" bind:value={search} placeholder="Search team, city, or GM style…" aria-label="Search trade partners" />
       {#if search !== ''}
-        <Button
-          variant="surface"
-          class="partner-search-clear"
-          aria-label="Clear team search"
-          onclick={() => (search = '')}
-        >
+        <Button variant="surface" class="partner-search-clear" aria-label="Clear team search" onclick={() => (search = '')}>
           <X size={13} aria-hidden="true" />
         </Button>
       {/if}
@@ -296,11 +280,7 @@
     border: 1px solid color-mix(in oklab, var(--team-primary, var(--hs-rim)) 48%, var(--hs-line));
     border-radius: 0.45rem;
     background:
-      radial-gradient(
-        70% 140% at 0% 0%,
-        color-mix(in oklab, var(--team-primary, var(--hs-rim)) 24%, transparent),
-        transparent 68%
-      ),
+      radial-gradient(70% 140% at 0% 0%, color-mix(in oklab, var(--team-primary, var(--hs-rim)) 24%, transparent), transparent 68%),
       linear-gradient(180deg, rgb(18 22 30 / 0.94), rgb(10 13 18 / 0.88));
     color: var(--hs-ink, #f3f1eb);
     font: inherit;
@@ -493,11 +473,7 @@
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.1));
     border-radius: 0.4rem;
     background:
-      radial-gradient(
-        110% 130% at 0% 0%,
-        color-mix(in oklab, var(--team-primary) 16%, transparent) 0%,
-        transparent 66%
-      ),
+      radial-gradient(110% 130% at 0% 0%, color-mix(in oklab, var(--team-primary) 16%, transparent) 0%, transparent 66%),
       linear-gradient(180deg, rgb(19 24 32 / 0.9) 0%, rgb(10 13 18 / 0.85) 100%);
     color: var(--hs-ink, #f3f1eb);
     font: inherit;
@@ -520,11 +496,7 @@
   :global(.partner-tile[aria-pressed='true']) {
     border-color: var(--trade-gold, #ffda46);
     background:
-      radial-gradient(
-        120% 150% at 0% 0%,
-        color-mix(in oklab, var(--team-primary) 34%, transparent) 0%,
-        transparent 70%
-      ),
+      radial-gradient(120% 150% at 0% 0%, color-mix(in oklab, var(--team-primary) 34%, transparent) 0%, transparent 70%),
       linear-gradient(180deg, rgb(255 218 70 / 0.15) 0%, rgb(15 16 14 / 0.92) 100%);
   }
 

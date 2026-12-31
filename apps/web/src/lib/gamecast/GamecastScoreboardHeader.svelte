@@ -36,9 +36,7 @@
     label?: string;
     ariaLive?: 'off' | 'polite' | 'assertive';
     clockAriaLive?: 'off' | 'polite' | 'assertive';
-    teamIdentity?: Snippet<
-      [side: 'home' | 'away' | undefined, entry: GamecastScoreboardTeam]
-    > | null;
+    teamIdentity?: Snippet<[side: 'home' | 'away' | undefined, entry: GamecastScoreboardTeam]> | null;
     teamDetail?: Snippet<[side: 'home' | 'away' | undefined, entry: GamecastScoreboardTeam]> | null;
     actions?: Snippet | null;
   } = $props();
@@ -64,19 +62,11 @@
         {#if teamDetail !== null && own !== undefined}
           <span class="bc-team-detail">{@render teamDetail(own.side, own)}</span>
         {/if}
-        <span
-          class="bc-leader"
-          class:invisible={!isLeader}
-          aria-hidden={isLeader ? undefined : 'true'}
-        >
+        <span class="bc-leader" class:invisible={!isLeader} aria-hidden={isLeader ? undefined : 'true'}>
           {complete ? 'Winner' : 'Leading'}
         </span>
         {#key entry.score}
-          <span
-            class="bc-score"
-            data-score={entry.key}
-            data-negative={own !== undefined && own.score < 0}
-          >
+          <span class="bc-score" data-score={entry.key} data-negative={own !== undefined && own.score < 0}>
             {entry.score}
           </span>
         {/key}
@@ -100,11 +90,7 @@
         {#if quarterPips !== null}
           <span class="bc-quarters" aria-hidden="true">
             {#each Array.from({ length: quarterPips.count }, (_, index) => index + 1) as quarter (quarter)}
-              <span
-                class="bc-quarter"
-                class:done={quarter < quarterPips.current}
-                class:now={quarter === quarterPips.current}
-              ></span>
+              <span class="bc-quarter" class:done={quarter < quarterPips.current} class:now={quarter === quarterPips.current}></span>
             {/each}
           </span>
         {/if}

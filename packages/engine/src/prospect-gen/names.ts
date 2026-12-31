@@ -1,6 +1,19 @@
-import type { BloodlineParent, PortraitHeritageBucket, Position, ProspectBloodlineRelation, ProspectRegion } from '@hoop-rush/data-contracts';
+import type {
+  BloodlineParent,
+  PortraitHeritageBucket,
+  Position,
+  ProspectBloodlineRelation,
+  ProspectRegion,
+} from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
-import { MONIKER_BIG_TEMPLATES, MONIKER_NOUNS, MONIKER_PLACE_SUFFIX_TEMPLATES, REAL_LEGEND_NAMES, REGION_NAME_POOLS, type RegionNamePool } from './name-pools.ts';
+import {
+  MONIKER_BIG_TEMPLATES,
+  MONIKER_NOUNS,
+  MONIKER_PLACE_SUFFIX_TEMPLATES,
+  REAL_LEGEND_NAMES,
+  REGION_NAME_POOLS,
+  type RegionNamePool,
+} from './name-pools.ts';
 
 export function normalizeNameKey(value: string): string {
   return value
@@ -12,9 +25,7 @@ export function normalizeNameKey(value: string): string {
     .replace(/\s+/g, ' ');
 }
 
-const LEGEND_NAME_KEYS: ReadonlySet<string> = new Set(
-  REAL_LEGEND_NAMES.map((name) => normalizeNameKey(name)),
-);
+const LEGEND_NAME_KEYS: ReadonlySet<string> = new Set(REAL_LEGEND_NAMES.map((name) => normalizeNameKey(name)));
 
 export function isRealLegendName(displayName: string): boolean {
   const key = normalizeNameKey(displayName);
@@ -48,10 +59,7 @@ export interface GenerateNameInput {
   readonly region: ProspectRegion;
   readonly usedNameKeys: ReadonlySet<string>;
   readonly classSurnames: ReadonlyMap<string, number>;
-  readonly bloodline?: {
-    readonly parent: BloodlineParent;
-    readonly relation: ProspectBloodlineRelation;
-  };
+  readonly bloodline?: { readonly parent: BloodlineParent; readonly relation: ProspectBloodlineRelation };
 }
 
 function composeDisplayName(firstName: string, lastName: string, suffix: string | null): string {
@@ -89,16 +97,7 @@ export function generateProspectName(input: GenerateNameInput): GeneratedProspec
     const suffix = pickSuffix(input.rng, relation);
     const displayName = composeDisplayName(firstName, lastName, suffix);
     const { hometown, country } = pickCity(pool, input.rng);
-    return {
-      firstName,
-      lastName,
-      suffix,
-      displayName,
-      region: input.region,
-      heritageBucket: parent.regionBucket,
-      hometown,
-      country,
-    };
+    return { firstName, lastName, suffix, displayName, region: input.region, heritageBucket: parent.regionBucket, hometown, country };
   }
 
   let candidate: GeneratedProspectName | null = null;
@@ -110,11 +109,7 @@ export function generateProspectName(input: GenerateNameInput): GeneratedProspec
     const key = normalizeNameKey(displayName);
     const surnameKey = normalizeNameKey(lastName);
     const surnameOverloaded = (input.classSurnames.get(surnameKey) ?? 0) >= 2;
-    if (
-      input.usedNameKeys.has(key) ||
-      isRealLegendName(displayName) ||
-      (attempt < 24 && surnameOverloaded)
-    ) {
+    if (input.usedNameKeys.has(key) || isRealLegendName(displayName) || (attempt < 24 && surnameOverloaded)) {
       continue;
     }
     const { hometown, country } = pickCity(pool, input.rng);

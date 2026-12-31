@@ -43,13 +43,9 @@
   const canPlayReplay = $derived(
     duelOutput !== null &&
       controller.duelVerification !== 'mismatch' &&
-      (controller.duelVerification === 'verified' ||
-        controller.duelBroadcast ||
-        controller.shared82Broadcast),
+      (controller.duelVerification === 'verified' || controller.duelBroadcast || controller.shared82Broadcast),
   );
-  const replayFinished = $derived(
-    duelOutput !== null && finishedReplayGame === duelOutput.gameNumber,
-  );
+  const replayFinished = $derived(duelOutput !== null && finishedReplayGame === duelOutput.gameNumber);
 
   function advanceAfterGame(): void {
     const gameNumber = duelOutput?.gameNumber;
@@ -66,37 +62,19 @@
   const showDuelRecap = $derived(
     controller.duelBroadcast &&
       duelOutput !== null &&
-      (replayFinished ||
-        (phase === 'awaiting-confirmation' &&
-          controller.awaitingContinue &&
-          controller.duelRecapGame !== null)),
+      (replayFinished || (phase === 'awaiting-confirmation' && controller.awaitingContinue && controller.duelRecapGame !== null)),
   );
   const showShared82H2HRecap = $derived(
     controller.shared82Broadcast &&
       duelOutput !== null &&
-      (replayFinished ||
-        (phase === 'game-results' && controller.broadcastProgress >= 1 && !canPlayReplay)),
+      (replayFinished || (phase === 'game-results' && controller.broadcastProgress >= 1 && !canPlayReplay)),
   );
-  const broadcastSimulationError = $derived(
-    controller.shared82Broadcast ? controller.shared82H2HError : controller.duelSimError,
-  );
+  const broadcastSimulationError = $derived(controller.shared82Broadcast ? controller.shared82H2HError : controller.duelSimError);
 
   const lobbyRules = $derived([
-    {
-      icon: null,
-      label: 'Draft source',
-      value: snapshot?.settings.sourceMode === 'sandbox' ? 'Sandbox' : 'Classic',
-    },
-    {
-      icon: null,
-      label: 'Player ratings',
-      value: snapshot?.settings.variant === 'ball-knowledge' ? 'Hidden' : 'Visible',
-    },
-    {
-      icon: Clock,
-      label: 'Pick timer',
-      value: snapshot?.settings.mode === 'sandbox-shared-82' ? '5 minutes' : '90 seconds',
-    },
+    { icon: null, label: 'Draft source', value: snapshot?.settings.sourceMode === 'sandbox' ? 'Sandbox' : 'Classic' },
+    { icon: null, label: 'Player ratings', value: snapshot?.settings.variant === 'ball-knowledge' ? 'Hidden' : 'Visible' },
+    { icon: Clock, label: 'Pick timer', value: snapshot?.settings.mode === 'sandbox-shared-82' ? '5 minutes' : '90 seconds' },
     { icon: LockKeyhole, label: 'Room access', value: 'Invite only' },
   ]);
   const readyCountdownLabel = $derived.by((): string | null => {
@@ -115,12 +93,7 @@
   <title>Room | Hoop Rush Multiplayer</title>
 </svelte:head>
 
-{#snippet preparing(
-  title: string,
-  message: string,
-  onRetry: (() => void) | undefined = undefined,
-  retryLabel = 'Retry game',
-)}
+{#snippet preparing(title: string, message: string, onRetry: (() => void) | undefined = undefined, retryLabel = 'Retry game')}
   <div class="room-empty">
     <h2 class="font-display text-[32px] font-extrabold">{title}</h2>
     <p role="status">{message}</p>
@@ -159,12 +132,7 @@
 <section class="room-page">
   <RoomNav target="multiplayer/" label="Multiplayer" />
   {#if controller.loading}
-    <RoomGateState
-      loading
-      eyebrow="Fixed Five room"
-      title="Opening your room"
-      description="Loading players and match settings…"
-    />
+    <RoomGateState loading eyebrow="Fixed Five room" title="Opening your room" description="Loading players and match settings…" />
   {:else if controller.error && !snapshot}
     <RoomGateState
       eyebrow="Fixed Five room"
@@ -188,9 +156,7 @@
       connection={controller.reconnecting ? 'reconnecting' : 'connected'}
       summary={`${snapshot.settings.sourceMode === 'sandbox' ? 'Sandbox · Snake Draft' : 'Classic · Roll Draft'} · ${snapshot.settings.variant === 'ball-knowledge' ? 'Ball Knowledge' : 'Ratings'} · ${snapshot.settings.mode === 'duel' ? 'Best of 7' : '82 games'}`}
     >
-      {#if controller.resultVerified}<span
-          class="flex items-center gap-1.5 text-[11px] text-positive"
-        >
+      {#if controller.resultVerified}<span class="flex items-center gap-1.5 text-[11px] text-positive">
           <ShieldCheck size={15} aria-hidden="true" />Result verified
         </span>{/if}
     </RoomShell>
@@ -204,21 +170,14 @@
           verified={snapshot.phase === 'completed'}
         />
       {/if}
-      <RoomStages
-        labels={['Lobby', 'Draft your five', 'Play', 'Results']}
-        current={controller.stageIndex}
-      />
+      <RoomStages labels={['Lobby', 'Draft your five', 'Play', 'Results']} current={controller.stageIndex} />
     {/if}
 
     {#if controller.error}
       <Alert tone="danger">{controller.error}</Alert>
     {/if}
 
-    <p
-      class="my-3.5 min-h-6 text-xs leading-relaxed text-muted-foreground"
-      role="status"
-      aria-live="polite"
-    >
+    <p class="my-3.5 min-h-6 text-xs leading-relaxed text-muted-foreground" role="status" aria-live="polite">
       {#if controller.reconnecting}
         Reconnecting to your room…
       {:else if controller.syncing}
@@ -226,22 +185,14 @@
       {/if}
     </p>
 
-    <RoomNotices
-      rivalOffline={!!controller.opponent &&
-        !controller.opponent.online &&
-        phase !== 'lobby' &&
-        phase !== 'completed'}
-    />
+    <RoomNotices rivalOffline={!!controller.opponent && !controller.opponent.online && phase !== 'lobby' && phase !== 'completed'} />
 
     {#if controller.notice || (replay && replay.skipped > 0)}
       <Disclosure summary="Room activity" class="my-4">
         {#if controller.notice}<p class="text-[11px] leading-[1.7] text-muted-foreground">
             {controller.notice}
-          </p>{/if}{#if replay && replay.skipped > 0}<p
-            class="mt-2 text-[11px] leading-[1.7] text-muted-foreground"
-          >
-            {replay.skipped} draft update{replay.skipped === 1 ? ' was' : 's were'} skipped because it
-            could not be applied.
+          </p>{/if}{#if replay && replay.skipped > 0}<p class="mt-2 text-[11px] leading-[1.7] text-muted-foreground">
+            {replay.skipped} draft update{replay.skipped === 1 ? ' was' : 's were'} skipped because it could not be applied.
           </p>{/if}
       </Disclosure>
     {/if}
@@ -256,9 +207,7 @@
       <div class="lobby-layout">
         <div class="invite-panel">
           <div class="lobby-photo">
-            <img src={staticAsset(controller.roomImage)} alt="" width="1536" height="1024" /><span
-              class="photo-caption"
-            >
+            <img src={staticAsset(controller.roomImage)} alt="" width="1536" height="1024" /><span class="photo-caption">
               {controller.roomName} · Head to head
             </span>
           </div>
@@ -284,12 +233,8 @@
               </div>
             {/each}
           </dl>
-          {#if controller.assetsError}<Alert tone="danger">
-              The player pool could not be loaded. Try again to reload it.
-            </Alert>
-            <Button tone="secondary" onclick={() => void controller.retryLoad()}>
-              Try again
-            </Button>{/if}
+          {#if controller.assetsError}<Alert tone="danger">The player pool could not be loaded. Try again to reload it.</Alert>
+            <Button tone="secondary" onclick={() => void controller.retryLoad()}>Try again</Button>{/if}
           <div class="lobby-ready" role="status">
             <span class:joined={controller.opponent?.online}></span>
             <p>
@@ -365,9 +310,7 @@
           <div class="rounded-2xl bg-surface-1 p-6">
             <h2 class="font-display text-sm font-extrabold uppercase">Simulating locally</h2>
             <Alert class="mt-2" tone="danger">{controller.simError}</Alert>
-            <Button tone="secondary" class="mt-3" onclick={() => controller.retrySimulation()}>
-              Retry simulation
-            </Button>
+            <Button tone="secondary" class="mt-3" onclick={() => controller.retrySimulation()}>Retry simulation</Button>
           </div>
         {:else if snapshot}
           <FixedFiveSimShow
@@ -386,11 +329,7 @@
     {:else if phase === 'preparing-game'}
       {#if controller.duelSeries}
         <div class="mt-6 flex flex-col gap-4">
-          <GamecastSeriesTracker
-            series={controller.duelSeries}
-            localParticipantId={selfId}
-            homeFormat="alternating"
-          />
+          <GamecastSeriesTracker series={controller.duelSeries} localParticipantId={selfId} homeFormat="alternating" />
           <div class="rounded-2xl bg-surface-1 p-6">
             <h2 class="font-display text-sm font-extrabold uppercase">
               Game {controller.duelCurrentGameNumber ?? 1} · Ready check
@@ -406,22 +345,13 @@
             />
             {#if controller.duelSimError}
               <Alert class="mt-2" tone="danger">{controller.duelSimError}</Alert>
-              <Button tone="secondary" class="mt-3" onclick={() => controller.retryDuelGame()}>
-                Retry game
-              </Button>
+              <Button tone="secondary" class="mt-3" onclick={() => controller.retryDuelGame()}>Retry game</Button>
             {:else if controller.duelSimulatingGame !== null}
-              <p class="mt-2 text-xs text-muted-foreground" role="status">
-                Simulating this game locally…
-              </p>
+              <p class="mt-2 text-xs text-muted-foreground" role="status">Simulating this game locally…</p>
             {/if}
             <div class="mt-4 flex flex-wrap items-center gap-3">
-              <Button
-                disabled={controller.localReady || controller.busyAction !== null}
-                onclick={() => void controller.readyForNextGame()}
-              >
-                {controller.localReady
-                  ? 'Ready'
-                  : `Ready for Game ${controller.duelCurrentGameNumber ?? 1}`}
+              <Button disabled={controller.localReady || controller.busyAction !== null} onclick={() => void controller.readyForNextGame()}>
+                {controller.localReady ? 'Ready' : `Ready for Game ${controller.duelCurrentGameNumber ?? 1}`}
               </Button>
               {#if readyCountdownLabel}
                 <span class="text-xs text-muted-foreground">
@@ -456,20 +386,13 @@
               ? "Waiting for your opponent's matching result before the tape plays…"
               : 'Simulating this game locally…'),
         broadcastSimulationError
-          ? () =>
-              controller.shared82Broadcast
-                ? controller.retryShared82H2HGame()
-                : controller.retryDuelGame()
+          ? () => (controller.shared82Broadcast ? controller.retryShared82H2HGame() : controller.retryDuelGame())
           : undefined,
       )}
     {:else if showDuelRecap}
       {#if duelOutput && controller.duelSeries}
         <div class="mt-6 flex flex-col gap-4">
-          <GamecastSeriesTracker
-            series={controller.duelSeries}
-            localParticipantId={selfId}
-            homeFormat="alternating"
-          />
+          <GamecastSeriesTracker series={controller.duelSeries} localParticipantId={selfId} homeFormat="alternating" />
           <GamecastRecap
             output={duelOutput}
             series={controller.duelSeries}
@@ -520,23 +443,16 @@
       {/if}
     {:else if phase === 'awaiting-confirmation'}
       {@const rivalProposal = facts.proposals.find((p) => p.actor !== selfId) ?? null}
-      {@const digestsMatch =
-        localResult != null && rivalProposal != null
-          ? rivalProposal.digest === localResult.digest
-          : null}
+      {@const digestsMatch = localResult != null && rivalProposal != null ? rivalProposal.digest === localResult.digest : null}
       {@const youDigest = localResult?.digest ?? null}
       {@const foreignConfirmed =
-        youDigest != null &&
-        facts.confirms.some((c) => c.actor !== selfId && c.digest === youDigest && c.verified)}
+        youDigest != null && facts.confirms.some((c) => c.actor !== selfId && c.digest === youDigest && c.verified)}
       {@const receiptShort =
         controller.verificationReceipt != null
           ? `${controller.verificationReceipt.receiptDigest.slice(0, 6)}…${controller.verificationReceipt.receiptDigest.slice(-4)}`
           : null}
       <div class="mt-6 flex flex-col gap-4">
-        <div
-          class="flex items-center gap-3.5 rounded-[10px] border border-line-soft bg-card p-5"
-          role="status"
-        >
+        <div class="flex items-center gap-3.5 rounded-[10px] border border-line-soft bg-card p-5" role="status">
           <span
             class="size-[18px] shrink-0 rounded-full border-2 border-line-strong border-t-primary motion-safe:animate-spin"
             aria-hidden="true"
@@ -596,9 +512,8 @@
         <Disclosure summary="Verification details" class="my-4">
           <p class="text-[11px] leading-[1.7] text-muted-foreground">
             Receipt {receiptShort ?? 'pending'} · proposals {facts.proposals.length} · confirmations
-            {facts.confirms.length}{controller.reranMismatch ? ' · mismatch rerun done' : ''}. Both
-            clients replay every game from the accepted command log and store a verification
-            receipt; the room locks only after the matching confirmations.
+            {facts.confirms.length}{controller.reranMismatch ? ' · mismatch rerun done' : ''}. Both clients replay every game from the
+            accepted command log and store a verification receipt; the room locks only after the matching confirmations.
           </p>
         </Disclosure>
       </div>
@@ -606,17 +521,14 @@
       <div class="mt-6 flex flex-col gap-4">
         {@render results()}
         {#if !controller.canRematch}
-          <p class="text-xs text-muted-foreground">
-            Both players need to agree to a rematch. This result stays saved.
-          </p>
+          <p class="text-xs text-muted-foreground">Both players need to agree to a rematch. This result stays saved.</p>
         {/if}
       </div>
     {:else if phase === 'completed'}
       <div class="mt-6 rounded-2xl bg-surface-1 p-6">
         <h2 class="font-display text-sm font-extrabold uppercase">Completed</h2>
         <p class="mt-1 text-xs text-muted-foreground">
-          The room completed before this client finished simulating. Reload to rebuild the result
-          from the accepted log.
+          The room completed before this client finished simulating. Reload to rebuild the result from the accepted log.
         </p>
       </div>
     {:else if phase === 'integrity-failed'}
@@ -633,11 +545,7 @@
       />
     {/if}
 
-    {#if phase !== 'lobby'}<RoomManageActions
-        footer
-        busy={controller.leaveBusy}
-        onleave={() => void controller.leaveRoom()}
-      />{/if}
+    {#if phase !== 'lobby'}<RoomManageActions footer busy={controller.leaveBusy} onleave={() => void controller.leaveRoom()} />{/if}
   {/if}
 </section>
 

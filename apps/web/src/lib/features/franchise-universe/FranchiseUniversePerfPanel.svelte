@@ -51,9 +51,7 @@
   function fmtBytes(bytes: number): string {
     if (bytes <= 0) return '—';
     if (bytes < 1024) return `${bytes.toFixed(0)} B`;
-    return bytes >= 1024 * 1024
-      ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
-      : `${(bytes / 1024).toFixed(0)} KB`;
+    return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${(bytes / 1024).toFixed(0)} KB`;
   }
 
   function fmtDelta(bytes: number | null): string {
@@ -88,9 +86,7 @@
     ['Resources', `${fmtBytes(env.resourceTransferBytes)} transferred`],
   ]);
 
-  const sampleByLabel = $derived(
-    new Map<string, PerfSampleAggregate>(snapshot.samples.map((sample) => [sample.label, sample])),
-  );
+  const sampleByLabel = $derived(new Map<string, PerfSampleAggregate>(snapshot.samples.map((sample) => [sample.label, sample])));
 
   const dispatchPipeline = $derived(
     [
@@ -106,33 +102,20 @@
       ['fu:idb-save-run-parse', 'idb: save state parse'],
       ['fu:idb-save-run-write', 'idb: write transaction'],
       ['fu:session-dispatch-total', 'session: command total'],
-    ].map(([label, display]) => ({
-      label: label ?? '',
-      display: display ?? '',
-      sample: sampleByLabel.get(label ?? '') ?? null,
-    })),
+    ].map(([label, display]) => ({ label: label ?? '', display: display ?? '', sample: sampleByLabel.get(label ?? '') ?? null })),
   );
 
   const workerColdStats = $derived(
     [
       ['Worker spawn', sampleByLabel.get('fu:worker-spawn') ?? null],
       ['Cold first response', sampleByLabel.get('fu:worker-cold-first') ?? null],
-    ].map(([label, sample]) => ({
-      label: String(label),
-      sample: sample as PerfSampleAggregate | null,
-    })),
+    ].map(([label, sample]) => ({ label: String(label), sample: sample as PerfSampleAggregate | null })),
   );
 
-  const savedPoints = $derived(
-    snapshot.byteTrend.filter((point) => point.label === PERF_SAVED_STATE_LABEL),
-  );
-  const maxSavedBytes = $derived(
-    savedPoints.reduce((max, point) => Math.max(max, point.bytes), 0) || 1,
-  );
+  const savedPoints = $derived(snapshot.byteTrend.filter((point) => point.label === PERF_SAVED_STATE_LABEL));
+  const maxSavedBytes = $derived(savedPoints.reduce((max, point) => Math.max(max, point.bytes), 0) || 1);
   const latestSaved = $derived(savedPoints.at(-1) ?? null);
-  const savedSizeAggregate = $derived(
-    snapshot.sizes.find((size) => size.label === PERF_SAVED_STATE_LABEL) ?? null,
-  );
+  const savedSizeAggregate = $derived(snapshot.sizes.find((size) => size.label === PERF_SAVED_STATE_LABEL) ?? null);
   const savedTrendRows = $derived(
     savedPoints.map((point, index) => ({
       ...point,
@@ -173,15 +156,12 @@
 >
   {#snippet header()}
     <div class="hs-perf-head">
-      <p class="hs-perf-eyebrow m-0 hs-type-label font-extrabold uppercase">
-        Franchise Universe · diagnostics
-      </p>
-      <h3 class="hs-perf-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]">
-        Performance
-      </h3>
+      <p class="hs-perf-eyebrow m-0 hs-type-label font-extrabold uppercase">Franchise Universe · diagnostics</p>
+      <h3 class="hs-perf-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]">Performance</h3>
       <p class="hs-perf-sub m-0 hs-type-ui text-[var(--hs-muted)]">
-        Page load, tab loads, command round-trips, and worker queries recorded this session.
-        Headless season timings: <code>hoop-rush perf universe</code>.
+        Page load, tab loads, command round-trips, and worker queries recorded this session. Headless season timings: <code
+          >hoop-rush perf universe</code
+        >.
       </p>
     </div>
   {/snippet}
@@ -211,8 +191,7 @@
       <h4 class="hs-perf-h">Franchise Universe timings</h4>
       {#if snapshot.samples.length === 0}
         <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
-          No samples yet. Advance the season, switch hub tabs, open or create a save — then look
-          here again.
+          No samples yet. Advance the season, switch hub tabs, open or create a save — then look here again.
         </p>
       {:else}
         <div class="hs-perf-tablewrap">
@@ -248,8 +227,8 @@
       <h4 class="hs-perf-h">Dispatch pipeline</h4>
       {#if snapshot.samples.length === 0}
         <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
-          Advance a game or make a move to break down request parse, worker apply, wire parse,
-          round-trip, persistence, and IndexedDB write costs.
+          Advance a game or make a move to break down request parse, worker apply, wire parse, round-trip, persistence, and IndexedDB write
+          costs.
         </p>
       {:else}
         <dl class="hs-perf-grid hs-perf-grid-sub">
@@ -257,9 +236,7 @@
             <div class="hs-perf-stat">
               <dt>{stat.label}</dt>
               <dd>
-                {stat.sample === null
-                  ? '—'
-                  : `${fmtMs(stat.sample.medianMs)} · n ${stat.sample.count}`}
+                {stat.sample === null ? '—' : `${fmtMs(stat.sample.medianMs)} · n ${stat.sample.count}`}
               </dd>
             </div>
           {/each}
@@ -299,8 +276,7 @@
       <h4 class="hs-perf-h">Saved state size &amp; trend</h4>
       {#if savedTrendRows.length === 0}
         <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
-          No persisted-state sizes yet. Create or advance a save to track serialized bytes per
-          autosave.
+          No persisted-state sizes yet. Create or advance a save to track serialized bytes per autosave.
         </p>
       {:else}
         <dl class="hs-perf-grid hs-perf-grid-sub">
@@ -342,10 +318,7 @@
                     {fmtDelta(row.delta)}
                   </td>
                   <td class="hs-perf-bar-cell">
-                    <span
-                      class="hs-perf-bar"
-                      style:width={`${Math.max(2, Math.round((row.bytes / maxSavedBytes) * 100))}%`}
-                    ></span>
+                    <span class="hs-perf-bar" style:width={`${Math.max(2, Math.round((row.bytes / maxSavedBytes) * 100))}%`}></span>
                   </td>
                 </tr>
               {/each}
@@ -359,8 +332,7 @@
       <h4 class="hs-perf-h">Season rollups</h4>
       {#if seasonRows.length === 0}
         <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
-          Play seasonal commands to roll up command latency, worker time, save time, and saved-state
-          growth by season.
+          Play seasonal commands to roll up command latency, worker time, save time, and saved-state growth by season.
         </p>
       {:else}
         <div class="hs-perf-tablewrap">
@@ -399,9 +371,7 @@
     <section aria-label="Slowest resources">
       <h4 class="hs-perf-h">Slowest resources</h4>
       {#if env.resources.length === 0}
-        <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
-          No resource timings reported by this browser yet.
-        </p>
+        <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">No resource timings reported by this browser yet.</p>
       {:else}
         <div class="hs-perf-tablewrap">
           <table class="hs-perf-table">
@@ -441,9 +411,7 @@
         <Trash2 size={14} aria-hidden="true" /> Clear
       </Button>
       {#if copyFailed}
-        <span class="hs-perf-copyfail"
-          >Copy blocked by the browser — use Refresh in DevTools instead.</span
-        >
+        <span class="hs-perf-copyfail">Copy blocked by the browser — use Refresh in DevTools instead.</span>
       {/if}
     </div>
     <p class="hs-perf-foot m-0 hs-type-label text-[var(--hs-dim)]">

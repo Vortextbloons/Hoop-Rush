@@ -28,10 +28,7 @@ export function buildUniverseDevelopmentStats(
   if (row === undefined || row === null || row.gamesPlayed <= 0) return null;
   const games = row.gamesPlayed;
   const trueShootingDenominator = 2 * (row.fga + 0.44 * row.fta);
-  const trueShootingPct =
-    trueShootingDenominator > 0
-      ? round3(Math.max(0, Math.min(2, row.points / trueShootingDenominator)))
-      : null;
+  const trueShootingPct = trueShootingDenominator > 0 ? round3(Math.max(0, Math.min(2, row.points / trueShootingDenominator))) : null;
   return {
     gamesPlayed: games,
     starts: row.starts,

@@ -16,9 +16,7 @@
     class?: string;
   } = $props();
   let tabRefs = $state<(HTMLButtonElement | null)[]>([]);
-  const active = $derived(
-    options.find((o) => !o.disabled && o.value === value) ?? options.find((o) => !o.disabled),
-  );
+  const active = $derived(options.find((o) => !o.disabled && o.value === value) ?? options.find((o) => !o.disabled));
   function handleKeydown(event: KeyboardEvent, index: number) {
     const target = nextOption(event, options, index);
     if (target === undefined) return;

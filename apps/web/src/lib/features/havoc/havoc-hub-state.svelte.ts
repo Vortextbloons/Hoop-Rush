@@ -32,8 +32,7 @@ export class HavocHubState {
 
   private setError(error: unknown): void {
     this.unsupportedSave =
-      (error instanceof HavocLoadError && error.code === 'unsupported') ||
-      (error instanceof SaveLoadError && error.kind === 'unsupported');
+      (error instanceof HavocLoadError && error.code === 'unsupported') || (error instanceof SaveLoadError && error.kind === 'unsupported');
     this.error = errorMessageOf(error);
   }
 
@@ -77,10 +76,7 @@ export class HavocHubState {
         this.normalGames = [];
         return;
       }
-      const [games, normalGames] = await Promise.all([
-        this.service.listGames('havoc'),
-        this.service.listGames('normal'),
-      ]);
+      const [games, normalGames] = await Promise.all([this.service.listGames('havoc'), this.service.listGames('normal')]);
       if (this.isDestroyed()) return;
       this.games = games;
       this.normalGames = normalGames;
@@ -146,10 +142,8 @@ export class HavocHubState {
           return false;
         }
       }
-      if (this.run === null || this.run.havocCursor < HAVOC_GAME_COUNT || this.hasError())
-        return false;
-      if (this.run.comparisonStatus === 'unsupported' || this.run.comparisonStatus === 'complete')
-        return true;
+      if (this.run === null || this.run.havocCursor < HAVOC_GAME_COUNT || this.hasError()) return false;
+      if (this.run.comparisonStatus === 'unsupported' || this.run.comparisonStatus === 'complete') return true;
       const baseline = await this.service.startNormalSeason();
       if (this.isDestroyed()) return false;
       await this.load();
@@ -243,10 +237,7 @@ export class HavocHubState {
     try {
       const results = [];
       for (const summary of this.games) {
-        const result = await this.service.readGame({
-          gameNumber: summary.gameNumber,
-          variant: 'havoc',
-        });
+        const result = await this.service.readGame({ gameNumber: summary.gameNumber, variant: 'havoc' });
         if (result !== null) results.push(result);
       }
       if (this.isDestroyed()) return;

@@ -19,25 +19,10 @@
   import { useUniverseController } from './universe-context.js';
   import { archiveLeaderGroups } from './universe-leaders.ts';
   import { revealTabPanel } from './universe-motion.js';
-  import {
-    archiveResultOf,
-    buildUniverseLegacyModel,
-    recordPctText,
-    winPctText,
-  } from './universe-legacy-model.ts';
-  import {
-    isGoldGrade,
-    playoffFinishLabel,
-    scenarioMetaOf,
-    seatStatusLabel,
-    seatStatusTone,
-  } from './universe-presentation.js';
+  import { archiveResultOf, buildUniverseLegacyModel, recordPctText, winPctText } from './universe-legacy-model.ts';
+  import { isGoldGrade, playoffFinishLabel, scenarioMetaOf, seatStatusLabel, seatStatusTone } from './universe-presentation.js';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
@@ -97,12 +82,7 @@
     />
   </div>
 
-  <div
-    role="tabpanel"
-    id={`hs-legacy-panel-${section}`}
-    aria-labelledby={`hs-legacy-tab-${section}`}
-    class="hs-tab-panel min-w-0"
-  >
+  <div role="tabpanel" id={`hs-legacy-panel-${section}`} aria-labelledby={`hs-legacy-tab-${section}`} class="hs-tab-panel min-w-0">
     {#key section}
       <div class="hs-enter min-w-0">
         {#if section === 'archive'}
@@ -115,18 +95,14 @@
                   message={`Finish Year 1 with ${userTeam.displayName} to unlock the archive — season cards, leaders, awards, playoff brackets, and retirements.`}
                 />
                 <div class="flex justify-center">
-                  <Button size="sm" tone="secondary" onclick={() => (section = 'records')}>
-                    View current season records
-                  </Button>
+                  <Button size="sm" tone="secondary" onclick={() => (section = 'records')}>View current season records</Button>
                 </div>
               </Panel>
             {:else}
               {#each reversedHistory as archive, index (archive.seasonKey)}
                 {@const leaderGroups = archiveLeaderGroups(archive.leaders)}
                 {@const wonTitle = archive.championTeamId === run.userTeamId}
-                {@const assessment = ownerPressure
-                  ? (assessmentsBySeason.get(archive.seasonKey) ?? null)
-                  : null}
+                {@const assessment = ownerPressure ? (assessmentsBySeason.get(archive.seasonKey) ?? null) : null}
                 {@const archiveResult = archiveResultOf(archive, wonTitle)}
                 <Panel
                   as="article"
@@ -139,9 +115,7 @@
                     <div class="hs-legacy-season-main">
                       <div class="hs-legacy-season-year">
                         <h3 class="hs-num hs-legacy-season-key">{archive.seasonKey}</h3>
-                        <span
-                          class="hs-legacy-season-record inline-flex items-baseline text-[var(--hs-ink)] hs-type-body font-bold"
-                        >
+                        <span class="hs-legacy-season-record inline-flex items-baseline text-[var(--hs-ink)] hs-type-body font-bold">
                           <strong class="hs-mono-num">
                             {archive.userRegularWins}–{archive.userRegularLosses}
                           </strong>
@@ -150,10 +124,7 @@
                           </small>
                         </span>
                       </div>
-                      <Badge
-                        class={wonTitle ? 'hs-gold-seal' : undefined}
-                        tone={wonTitle ? 'accent' : 'neutral'}
-                      >
+                      <Badge class={wonTitle ? 'hs-gold-seal' : undefined} tone={wonTitle ? 'accent' : 'neutral'}>
                         {playoffFinishLabel(archive.userPlayoffFinish)}
                       </Badge>
                     </div>
@@ -164,11 +135,7 @@
                         <span
                           class={[
                             'hs-legacy-season-grade',
-                            gradeGold
-                              ? 'hs-gold-seal'
-                              : gradeFired
-                                ? 'hs-legacy-season-grade-fired'
-                                : undefined,
+                            gradeGold ? 'hs-gold-seal' : gradeFired ? 'hs-legacy-season-grade-fired' : undefined,
                           ]}
                           title={`Ownership grade · ${assessment.score.toFixed(1)} / 100`}
                         >
@@ -183,22 +150,14 @@
                   </div>
 
                   {#if leaderGroups.length > 0}
-                    <div
-                      class="hs-legacy-leaders"
-                      aria-label={`${archive.seasonKey} season leaders`}
-                    >
+                    <div class="hs-legacy-leaders" aria-label={`${archive.seasonKey} season leaders`}>
                       {#each leaderGroups as group (group.category)}
                         {@const top = group.leaders[0]}
                         {#if top !== undefined}
                           <span class="hs-legacy-leader">
-                            <span
-                              class="hs-legacy-leader-label text-[var(--hs-dim)] hs-type-micro font-semibold"
-                              >{group.label}</span
-                            >
+                            <span class="hs-legacy-leader-label text-[var(--hs-dim)] hs-type-micro font-semibold">{group.label}</span>
                             <strong>{top.displayName}</strong>
-                            <span
-                              class="hs-legacy-leader-value hs-type-label font-bold tabular-nums"
-                            >
+                            <span class="hs-legacy-leader-value hs-type-label font-bold tabular-nums">
                               {top.displayValue}
                               {group.unit}
                             </span>
@@ -208,10 +167,7 @@
                     </div>
                   {/if}
 
-                  <Disclosure
-                    summary="Awards & retirements"
-                    meta={`${String(archive.awards.length)} awards`}
-                  >
+                  <Disclosure summary="Awards & retirements" meta={`${String(archive.awards.length)} awards`}>
                     {#if archive.awards.length === 0}
                       <p class="m-0 text-xs text-[var(--hs-muted)]">
                         No individual awards were recorded for {archive.seasonKey}.
@@ -231,9 +187,7 @@
                     {#if archive.retirements.length > 0}
                       <p class="mt-2 mb-0 text-xs text-[var(--hs-muted)]">
                         Retired: {archive.retirements
-                          .map(
-                            (retirement) => `${retirement.displayName} (${String(retirement.age)})`,
-                          )
+                          .map((retirement) => `${retirement.displayName} (${String(retirement.age)})`)
                           .join(', ')}
                       </p>
                     {/if}
@@ -256,16 +210,9 @@
           </div>
         {:else if section === 'honors'}
           <div class="grid gap-4">
-            <FranchiseUniverseSectionPanel
-              class="hs-glass grid gap-3"
-              eyebrow="Championship banners"
-              title="Raised to the rafters"
-            >
+            <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Championship banners" title="Raised to the rafters">
               {#snippet actions()}
-                <Badge
-                  class={championshipCount > 0 ? 'hs-gold-seal' : undefined}
-                  tone={championshipCount > 0 ? 'accent' : 'neutral'}
-                >
+                <Badge class={championshipCount > 0 ? 'hs-gold-seal' : undefined} tone={championshipCount > 0 ? 'accent' : 'neutral'}>
                   {championshipCount}
                   {championshipCount === 1 ? 'title' : 'titles'}
                 </Badge>
@@ -280,14 +227,8 @@
               {:else}
                 <div class="hs-legacy-banners">
                   {#each titleSeasons as banner, index (banner.seasonKey)}
-                    <article
-                      class="hs-legacy-banner hs-gold-seal"
-                      data-tone="gold"
-                      style={`--i:${String(index)};`}
-                    >
-                      <span
-                        class="hs-legacy-banner-seal inline-flex items-center hs-type-micro font-bold uppercase"
-                      >
+                    <article class="hs-legacy-banner hs-gold-seal" data-tone="gold" style={`--i:${String(index)};`}>
+                      <span class="hs-legacy-banner-seal inline-flex items-center hs-type-micro font-bold uppercase">
                         <Trophy size={13} aria-hidden="true" />
                         Champion
                       </span>
@@ -306,9 +247,8 @@
               {#if evictedTitles > 0}
                 <p class="m-0 text-xs text-[var(--hs-muted)]">
                   +{evictedTitles}
-                  {evictedTitles === 1 ? 'title' : 'titles'} from earlier seasons beyond the 60-season
-                  detail window — counted in the franchise résumé totals, with season detail kept in career
-                  totals.
+                  {evictedTitles === 1 ? 'title' : 'titles'} from earlier seasons beyond the 60-season detail window — counted in the franchise
+                  résumé totals, with season detail kept in career totals.
                 </p>
               {/if}
 
@@ -325,9 +265,7 @@
                 {:else}
                   <div class="mt-2 flex flex-wrap gap-1.5">
                     {#each finalsSeasons as trip (`${trip.seasonKey}:${trip.isCurrent ? 'current' : 'archive'}`)}
-                      <span
-                        class="hs-legacy-chip inline-flex items-baseline text-[var(--hs-muted)] hs-type-label"
-                      >
+                      <span class="hs-legacy-chip inline-flex items-baseline text-[var(--hs-muted)] hs-type-label">
                         <strong>{trip.seasonKey}</strong>
                         <span>{trip.result}</span>
                       </span>
@@ -337,11 +275,7 @@
               </div>
             </FranchiseUniverseSectionPanel>
 
-            <FranchiseUniverseSectionPanel
-              class="hs-glass grid gap-3"
-              eyebrow="Dynasty markers"
-              title="Stretch badges"
-            >
+            <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Dynasty markers" title="Stretch badges">
               {#snippet actions()}
                 <Badge tone={stretchBadges.length > 0 ? 'accent' : 'neutral'}>
                   {stretchBadges.length}
@@ -349,8 +283,7 @@
               {/snippet}
               {#if stretchBadges.length === 0}
                 <p class="m-0 text-xs text-[var(--hs-muted)]">
-                  No stretch badges earned yet. Sustained winning runs and deep playoff pushes
-                  unlock them.
+                  No stretch badges earned yet. Sustained winning runs and deep playoff pushes unlock them.
                 </p>
               {:else}
                 <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -358,9 +291,7 @@
                     <div class="hs-legacy-badge">
                       <Trophy size={15} class="hs-gold-text shrink-0" aria-hidden="true" />
                       <div class="min-w-0">
-                        <strong
-                          class="block font-display text-base leading-tight font-extrabold uppercase"
-                        >
+                        <strong class="block font-display text-base leading-tight font-extrabold uppercase">
                           {badge.label}
                         </strong>
                         <span class="mt-0.5 block text-xs leading-relaxed text-[var(--hs-muted)]">
@@ -377,11 +308,7 @@
             </FranchiseUniverseSectionPanel>
 
             {#if ownerPressure}
-              <FranchiseUniverseSectionPanel
-                class="hs-glass grid gap-3"
-                eyebrow="Ownership file"
-                title="Annual ownership reviews"
-              >
+              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Ownership file" title="Annual ownership reviews">
                 {#snippet actions()}
                   <Badge tone="neutral">
                     {run.seatAssessments.length}
@@ -416,11 +343,7 @@
                           <strong
                             class={[
                               'hs-num hs-legacy-review-grade font-extrabold',
-                              gold
-                                ? 'hs-gold-text'
-                                : fired
-                                  ? 'text-[var(--hs-bad)]'
-                                  : 'text-[var(--hs-ink)]',
+                              gold ? 'hs-gold-text' : fired ? 'text-[var(--hs-bad)]' : 'text-[var(--hs-ink)]',
                             ]}
                           >
                             {assessment.grade}
@@ -429,9 +352,7 @@
                             {assessment.score.toFixed(1)} / 100
                           </span>
                         </div>
-                        <p
-                          class="mt-1 mb-0 text-sm leading-snug font-semibold text-[var(--hs-ink)]"
-                        >
+                        <p class="mt-1 mb-0 text-sm leading-snug font-semibold text-[var(--hs-ink)]">
                           {assessment.expectationLabel}
                         </p>
                         <p class="mt-0.5 mb-0 text-xs leading-relaxed text-[var(--hs-muted)]">
@@ -440,9 +361,7 @@
                         <span
                           class={[
                             'mt-1.5 block hs-type-label font-semibold',
-                            assessment.mandateMet
-                              ? 'text-[var(--hs-good)]'
-                              : 'text-[var(--hs-bad)]',
+                            assessment.mandateMet ? 'text-[var(--hs-good)]' : 'text-[var(--hs-bad)]',
                           ]}
                         >
                           {assessment.mandateMet ? 'Mandate met' : 'Mandate missed'}
@@ -454,11 +373,7 @@
               </FranchiseUniverseSectionPanel>
             {/if}
 
-            <FranchiseUniverseSectionPanel
-              class="hs-glass grid gap-3"
-              eyebrow="Individual honors"
-              title="Your award winners"
-            >
+            <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Individual honors" title="Your award winners">
               {#snippet actions()}
                 <Badge tone={userAwardWinners.length > 0 ? 'accent' : 'neutral'}>
                   {userAwardWinners.length}
@@ -488,11 +403,7 @@
             </FranchiseUniverseSectionPanel>
 
             {#if ownerPressure}
-              <FranchiseUniverseSectionPanel
-                class="hs-glass grid gap-3"
-                eyebrow="Pressure wall ledger"
-                title="Scenario records"
-              >
+              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Pressure wall ledger" title="Scenario records">
                 {#snippet actions()}
                   <Badge tone="neutral">
                     {controller.records.length}
@@ -511,11 +422,7 @@
                       {@const meta = scenarioMetaOf(record.scenarioId)}
                       {@const best = record.best}
                       {@const final = record.final}
-                      {@const finalGrade =
-                        final === null
-                          ? null
-                          : (final.frozenOutcome.finalGrade ??
-                            final.frozenOutcome.reportCard.grade)}
+                      {@const finalGrade = final === null ? null : (final.frozenOutcome.finalGrade ?? final.frozenOutcome.reportCard.grade)}
                       <article class="hs-legacy-scenario-card" style={`--i:${String(index)};`}>
                         <div class="min-w-0">
                           <p class="hs-kicker">{meta.seasonKey} · {meta.teamName}</p>
@@ -537,14 +444,8 @@
                                 {best.score.toFixed(1)} / 100 · {best.frozenOutcome.seasonKey}
                               </span>
                             {:else}
-                              <strong
-                                class="hs-num text-2xl leading-none font-extrabold text-[var(--hs-dim)]"
-                              >
-                                —
-                              </strong>
-                              <span class="hs-type-label text-[var(--hs-muted)]">
-                                No graded finish
-                              </span>
+                              <strong class="hs-num text-2xl leading-none font-extrabold text-[var(--hs-dim)]"> — </strong>
+                              <span class="hs-type-label text-[var(--hs-muted)]"> No graded finish </span>
                             {/if}
                           </div>
                           <div>
@@ -559,20 +460,14 @@
                                 {finalGrade}
                               </strong>
                               <span class="hs-mono-num hs-type-label text-[var(--hs-muted)]">
-                                {final.frozenOutcome.reportCard.score.toFixed(1)} / 100 · {final
-                                  .frozenOutcome.seasonKey}{final.frozenOutcome.fired
+                                {final.frozenOutcome.reportCard.score.toFixed(1)} / 100 · {final.frozenOutcome.seasonKey}{final
+                                  .frozenOutcome.fired
                                   ? ' · Fired'
                                   : ''}
                               </span>
                             {:else}
-                              <strong
-                                class="hs-num text-2xl leading-none font-extrabold text-[var(--hs-dim)]"
-                              >
-                                —
-                              </strong>
-                              <span class="hs-type-label text-[var(--hs-muted)]">
-                                No final report
-                              </span>
+                              <strong class="hs-num text-2xl leading-none font-extrabold text-[var(--hs-dim)]"> — </strong>
+                              <span class="hs-type-label text-[var(--hs-muted)]"> No final report </span>
                             {/if}
                           </div>
                         </div>
@@ -587,11 +482,7 @@
           <FranchiseUniverseTimeline {run} />
         {:else}
           <div class="grid gap-4">
-            <FranchiseUniverseSectionPanel
-              class="hs-glass hs-resume-panel grid gap-3"
-              eyebrow="Record book"
-              title="Franchise résumé"
-            >
+            <FranchiseUniverseSectionPanel class="hs-glass hs-resume-panel grid gap-3" eyebrow="Record book" title="Franchise résumé">
               <StatGrid columns={4} mobile={2} gap="sm">
                 <StatTile
                   label="All-time record"
@@ -601,9 +492,7 @@
                 />
                 <StatTile
                   label="Best season"
-                  value={bestSeason !== null
-                    ? `${String(bestSeason.wins)}–${String(bestSeason.losses)}`
-                    : '—'}
+                  value={bestSeason !== null ? `${String(bestSeason.wins)}–${String(bestSeason.losses)}` : '—'}
                   note={bestSeason !== null
                     ? `${bestSeason.seasonKey}${bestSeason.isCurrent ? ' (current)' : ''} · ${winPctText(bestSeason.pct)}`
                     : 'No games played yet'}
@@ -611,20 +500,13 @@
                 />
                 <StatTile
                   label="Worst season"
-                  value={worstSeason !== null
-                    ? `${String(worstSeason.wins)}–${String(worstSeason.losses)}`
-                    : '—'}
+                  value={worstSeason !== null ? `${String(worstSeason.wins)}–${String(worstSeason.losses)}` : '—'}
                   note={worstSeason !== null
                     ? `${worstSeason.seasonKey}${worstSeason.isCurrent ? ' (current)' : ''} · ${winPctText(worstSeason.pct)}`
                     : 'No games played yet'}
                   size="md"
                 />
-                <StatTile
-                  label="Playoff appearances"
-                  value={String(playoffAppearances)}
-                  note="All-time"
-                  size="md"
-                />
+                <StatTile label="Playoff appearances" value={String(playoffAppearances)} note="All-time" size="md" />
                 <StatTile
                   label="Championships"
                   value={String(championshipCount)}
@@ -632,18 +514,8 @@
                   size="md"
                   tone={championshipCount > 0 ? 'accent' : 'default'}
                 />
-                <StatTile
-                  label="Finals trips"
-                  value={String(finalsTrips)}
-                  note="NBA Finals appearances"
-                  size="md"
-                />
-                <StatTile
-                  label="Series wins"
-                  value={String(totalSeriesWins)}
-                  note="Playoff series won"
-                  size="md"
-                />
+                <StatTile label="Finals trips" value={String(finalsTrips)} note="NBA Finals appearances" size="md" />
+                <StatTile label="Series wins" value={String(totalSeriesWins)} note="Playoff series won" size="md" />
                 <StatTile
                   label="Draft picks made"
                   value={String(draftPicks.length)}
@@ -654,13 +526,9 @@
                   <StatTile
                     label="Best ownership grade"
                     value={bestReview !== null ? bestReview.grade : '—'}
-                    note={bestReview !== null
-                      ? `${bestReview.score.toFixed(1)} / 100 · ${bestReview.seasonKey}`
-                      : 'No reviews yet'}
+                    note={bestReview !== null ? `${bestReview.score.toFixed(1)} / 100 · ${bestReview.seasonKey}` : 'No reviews yet'}
                     size="md"
-                    tone={bestReview !== null && isGoldGrade(bestReview.grade)
-                      ? 'accent'
-                      : 'default'}
+                    tone={bestReview !== null && isGoldGrade(bestReview.grade) ? 'accent' : 'default'}
                   />
                 {/if}
               </StatGrid>
@@ -704,16 +572,8 @@
   :global(.hs-legacy-season[data-result='champion']) {
     border-color: color-mix(in oklab, var(--hs-gold) 46%, var(--hs-line));
     background:
-      radial-gradient(
-        72% 130% at 0% 0%,
-        color-mix(in oklab, var(--hs-gold) 14%, transparent) 0%,
-        transparent 64%
-      ),
-      linear-gradient(
-        180deg,
-        color-mix(in oklab, var(--hs-surface-2) 68%, var(--hs-surface-1)) 0%,
-        var(--hs-glass) 100%
-      );
+      radial-gradient(72% 130% at 0% 0%, color-mix(in oklab, var(--hs-gold) 14%, transparent) 0%, transparent 64%),
+      linear-gradient(180deg, color-mix(in oklab, var(--hs-surface-2) 68%, var(--hs-surface-1)) 0%, var(--hs-glass) 100%);
   }
 
   :global(.hs-legacy-season[data-result='champion'])::before {
@@ -726,11 +586,7 @@
 
   :global(.hs-legacy-season[data-result='finals'])::before,
   :global(.hs-legacy-season[data-result='playoffs'])::before {
-    background: linear-gradient(
-      180deg,
-      var(--hs-rim),
-      color-mix(in oklab, var(--hs-rim) 55%, transparent)
-    );
+    background: linear-gradient(180deg, var(--hs-rim), color-mix(in oklab, var(--hs-rim) 55%, transparent));
   }
 
   :global(.hs-legacy-season[data-result='missed'])::before {
@@ -976,23 +832,14 @@
   .hs-legacy-review[data-tone='cold'] {
     border-color: color-mix(in oklab, var(--hs-cool) 35%, var(--hs-line-soft));
     background:
-      radial-gradient(
-        130% 110% at 100% 0%,
-        color-mix(in oklab, var(--hs-cool) 10%, transparent) 0%,
-        transparent 62%
-      ),
+      radial-gradient(130% 110% at 100% 0%, color-mix(in oklab, var(--hs-cool) 10%, transparent) 0%, transparent 62%),
       var(--hs-surface-well);
   }
 
   .hs-legacy-review[data-tone='fired'] {
     border-color: color-mix(in oklab, var(--hs-bad) 45%, var(--hs-line-soft));
     background:
-      radial-gradient(
-        130% 110% at 100% 0%,
-        color-mix(in oklab, var(--hs-bad) 12%, transparent) 0%,
-        transparent 62%
-      ),
-      var(--hs-surface-well);
+      radial-gradient(130% 110% at 100% 0%, color-mix(in oklab, var(--hs-bad) 12%, transparent) 0%, transparent 62%), var(--hs-surface-well);
   }
 
   .hs-legacy-review-grade {
@@ -1171,16 +1018,8 @@
   :global(.hs-resume-panel) {
     border-color: color-mix(in oklab, var(--hs-gold) 35%, var(--hs-line));
     background:
-      radial-gradient(
-        60% 90% at 12% 0%,
-        color-mix(in oklab, var(--hs-gold) 14%, transparent),
-        transparent 60%
-      ),
-      radial-gradient(
-        50% 80% at 92% 10%,
-        color-mix(in oklab, var(--hs-rim) 20%, transparent),
-        transparent 65%
-      ),
+      radial-gradient(60% 90% at 12% 0%, color-mix(in oklab, var(--hs-gold) 14%, transparent), transparent 60%),
+      radial-gradient(50% 80% at 92% 10%, color-mix(in oklab, var(--hs-rim) 20%, transparent), transparent 65%),
       linear-gradient(160deg, #151a24 0%, #0c0f15 100%);
   }
   :global(.hs-resume-panel .ui-stat-value[data-size='md']) {

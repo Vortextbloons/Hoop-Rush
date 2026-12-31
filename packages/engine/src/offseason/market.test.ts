@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'bun:test';
-import { OFFSEASON_MOTIVATION_TAGS, offseasonContractGuaranteedDollarsFor, offseasonContractTotalDollarsFor, seedFromString, seedSchema, type OffseasonMotivation } from '@hoop-rush/data-contracts';
+import {
+  OFFSEASON_MOTIVATION_TAGS,
+  offseasonContractGuaranteedDollarsFor,
+  offseasonContractTotalDollarsFor,
+  seedFromString,
+  seedSchema,
+  type OffseasonMotivation,
+} from '@hoop-rush/data-contracts';
 import { makeTradeSnapshot } from '../trade/trade-test-support.ts';
-import { applyEarlyExtension, buildExtensionRecord, decideOption, evaluateEarlyExtensionDecision, rosterNeedFor, runOffseasonFreeAgency, waveForOverall } from './index.ts';
+import {
+  applyEarlyExtension,
+  buildExtensionRecord,
+  decideOption,
+  evaluateEarlyExtensionDecision,
+  rosterNeedFor,
+  runOffseasonFreeAgency,
+  waveForOverall,
+} from './index.ts';
 
 const SEED = seedSchema.parse(seedFromString('offseason-market-test-seed'));
 const OTHER_SEED = seedSchema.parse(seedFromString('offseason-market-test-seed-2'));
@@ -37,24 +52,8 @@ function makeMarketSnapshot() {
         birdRights: true,
         positions: ['PG'],
       },
-      {
-        id: 'a-3',
-        teamId: 'alpha',
-        overall: 80,
-        age: 29,
-        salaryDollars: 15_000_000,
-        yearsRemaining: 1,
-        positions: ['SG'],
-      },
-      {
-        id: 'a-4',
-        teamId: 'alpha',
-        overall: 70,
-        age: 24,
-        salaryDollars: 3_000_000,
-        yearsRemaining: 1,
-        positions: ['C'],
-      },
+      { id: 'a-3', teamId: 'alpha', overall: 80, age: 29, salaryDollars: 15_000_000, yearsRemaining: 1, positions: ['SG'] },
+      { id: 'a-4', teamId: 'alpha', overall: 70, age: 24, salaryDollars: 3_000_000, yearsRemaining: 1, positions: ['C'] },
       {
         id: 'b-1',
         teamId: 'beta',
@@ -65,33 +64,9 @@ function makeMarketSnapshot() {
         birdRights: true,
         positions: ['SF'],
       },
-      {
-        id: 'b-2',
-        teamId: 'beta',
-        overall: 82,
-        age: 27,
-        salaryDollars: 16_000_000,
-        yearsRemaining: 1,
-        positions: ['PF'],
-      },
-      {
-        id: 'b-3',
-        teamId: 'beta',
-        overall: 77,
-        age: 25,
-        salaryDollars: 10_000_000,
-        yearsRemaining: 1,
-        positions: ['PG'],
-      },
-      {
-        id: 'b-4',
-        teamId: 'beta',
-        overall: 66,
-        age: 23,
-        salaryDollars: 2_000_000,
-        yearsRemaining: 1,
-        positions: ['SG'],
-      },
+      { id: 'b-2', teamId: 'beta', overall: 82, age: 27, salaryDollars: 16_000_000, yearsRemaining: 1, positions: ['PF'] },
+      { id: 'b-3', teamId: 'beta', overall: 77, age: 25, salaryDollars: 10_000_000, yearsRemaining: 1, positions: ['PG'] },
+      { id: 'b-4', teamId: 'beta', overall: 66, age: 23, salaryDollars: 2_000_000, yearsRemaining: 1, positions: ['SG'] },
       {
         id: 'g-1',
         teamId: 'gamma',
@@ -102,33 +77,9 @@ function makeMarketSnapshot() {
         birdRights: true,
         positions: ['C'],
       },
-      {
-        id: 'g-2',
-        teamId: 'gamma',
-        overall: 79,
-        age: 31,
-        salaryDollars: 12_000_000,
-        yearsRemaining: 1,
-        positions: ['PF'],
-      },
-      {
-        id: 'g-3',
-        teamId: 'gamma',
-        overall: 74,
-        age: 29,
-        salaryDollars: 6_000_000,
-        yearsRemaining: 1,
-        positions: ['SG'],
-      },
-      {
-        id: 'g-4',
-        teamId: 'gamma',
-        overall: 64,
-        age: 32,
-        salaryDollars: 2_000_000,
-        yearsRemaining: 1,
-        positions: ['PG'],
-      },
+      { id: 'g-2', teamId: 'gamma', overall: 79, age: 31, salaryDollars: 12_000_000, yearsRemaining: 1, positions: ['PF'] },
+      { id: 'g-3', teamId: 'gamma', overall: 74, age: 29, salaryDollars: 6_000_000, yearsRemaining: 1, positions: ['SG'] },
+      { id: 'g-4', teamId: 'gamma', overall: 64, age: 32, salaryDollars: 2_000_000, yearsRemaining: 1, positions: ['PG'] },
       {
         id: 'd-1',
         teamId: 'delta',
@@ -139,33 +90,9 @@ function makeMarketSnapshot() {
         birdRights: true,
         positions: ['SF'],
       },
-      {
-        id: 'd-2',
-        teamId: 'delta',
-        overall: 81,
-        age: 30,
-        salaryDollars: 14_000_000,
-        yearsRemaining: 1,
-        positions: ['PF'],
-      },
-      {
-        id: 'd-3',
-        teamId: 'delta',
-        overall: 76,
-        age: 28,
-        salaryDollars: 8_000_000,
-        yearsRemaining: 1,
-        positions: ['PG'],
-      },
-      {
-        id: 'd-4',
-        teamId: 'delta',
-        overall: 68,
-        age: 26,
-        salaryDollars: 2_000_000,
-        yearsRemaining: 1,
-        positions: ['SG'],
-      },
+      { id: 'd-2', teamId: 'delta', overall: 81, age: 30, salaryDollars: 14_000_000, yearsRemaining: 1, positions: ['PF'] },
+      { id: 'd-3', teamId: 'delta', overall: 76, age: 28, salaryDollars: 8_000_000, yearsRemaining: 1, positions: ['PG'] },
+      { id: 'd-4', teamId: 'delta', overall: 68, age: 26, salaryDollars: 2_000_000, yearsRemaining: 1, positions: ['SG'] },
     ],
   });
 }
@@ -210,21 +137,13 @@ function playerSnapshot(input: {
 describe('three-wave offseason free agency market', () => {
   it('resolves all waves deterministically with visible motivations and runner-up offers', () => {
     const snapshot = makeMarketSnapshot();
-    const result = runOffseasonFreeAgency(snapshot, {
-      seed: SEED,
-      seasonYear: SEASON_YEAR,
-      rosterMaxSize: 4,
-    });
+    const result = runOffseasonFreeAgency(snapshot, { seed: SEED, seasonYear: SEASON_YEAR, rosterMaxSize: 4 });
 
     expect(result.seasonYear).toBe(SEASON_YEAR);
     expect(result.initialFreeAgents).toHaveLength(16);
     expect(result.unsignedPlayerIds).toEqual([]);
     expect(result.signings).toHaveLength(16);
-    expect(result.waves.map((wave) => wave.wave)).toEqual([
-      'wave-1-star',
-      'wave-2-starter',
-      'wave-3-roster-fill',
-    ]);
+    expect(result.waves.map((wave) => wave.wave)).toEqual(['wave-1-star', 'wave-2-starter', 'wave-3-roster-fill']);
     expect(result.waves.map((wave) => wave.freeAgentCount)).toEqual([5, 7, 4]);
     expect(result.waves.map((wave) => wave.signingCount)).toEqual([5, 7, 4]);
     for (const wave of result.waves) {
@@ -236,8 +155,7 @@ describe('three-wave offseason free agency market', () => {
       expect(OFFSEASON_MOTIVATION_TAGS).toContain(freeAgent.motivation);
       expect(freeAgent.wave).toBe(waveForOverall(freeAgent.overall));
       expect(freeAgent.motivation).toBe(
-        result.initialFreeAgents.find((entry) => entry.playerId === freeAgent.playerId)
-          ?.motivation as OffseasonMotivation,
+        result.initialFreeAgents.find((entry) => entry.playerId === freeAgent.playerId)?.motivation as OffseasonMotivation,
       );
       expect(freeAgent.positions.length).toBeGreaterThan(0);
       expect(freeAgent.franchisePatience).toBeGreaterThanOrEqual(0);
@@ -246,9 +164,7 @@ describe('three-wave offseason free agency market', () => {
     const motivationTypes = new Set(result.initialFreeAgents.map((entry) => entry.motivation));
     expect(motivationTypes.size).toBeGreaterThan(0);
 
-    const freeAgentById = new Map(
-      result.initialFreeAgents.map((freeAgent) => [freeAgent.playerId, freeAgent]),
-    );
+    const freeAgentById = new Map(result.initialFreeAgents.map((freeAgent) => [freeAgent.playerId, freeAgent]));
     for (const signing of result.signings) {
       const freeAgent = freeAgentById.get(signing.playerId);
       if (freeAgent === undefined) throw new Error(`missing free agent ${signing.playerId}`);
@@ -282,18 +198,10 @@ describe('three-wave offseason free agency market', () => {
     expect(result.finalTeams.map((team) => team.finalRosterSize)).toEqual([4, 4, 4, 4]);
     expect(result.capSheets).toHaveLength(4);
 
-    const again = runOffseasonFreeAgency(snapshot, {
-      seed: SEED,
-      seasonYear: SEASON_YEAR,
-      rosterMaxSize: 4,
-    });
+    const again = runOffseasonFreeAgency(snapshot, { seed: SEED, seasonYear: SEASON_YEAR, rosterMaxSize: 4 });
     expect(again).toEqual(result);
 
-    const different = runOffseasonFreeAgency(snapshot, {
-      seed: OTHER_SEED,
-      seasonYear: SEASON_YEAR,
-      rosterMaxSize: 4,
-    });
+    const different = runOffseasonFreeAgency(snapshot, { seed: OTHER_SEED, seasonYear: SEASON_YEAR, rosterMaxSize: 4 });
     expect(different).not.toEqual(result);
     expect(different.signings).toHaveLength(16);
   });
@@ -306,31 +214,9 @@ describe('three-wave offseason free agency market', () => {
         { teamId: 'beta', displayName: 'Beta', wins: 45 },
       ],
       players: [
-        {
-          id: 'p-opt',
-          teamId: 'alpha',
-          overall: 88,
-          age: 28,
-          salaryDollars: 5_000_000,
-          yearsRemaining: 1,
-          option: true,
-        },
-        {
-          id: 'p-retain',
-          teamId: 'alpha',
-          overall: 80,
-          age: 29,
-          salaryDollars: 20_000_000,
-          yearsRemaining: 2,
-        },
-        {
-          id: 'p-beta',
-          teamId: 'beta',
-          overall: 80,
-          age: 27,
-          salaryDollars: 10_000_000,
-          yearsRemaining: 2,
-        },
+        { id: 'p-opt', teamId: 'alpha', overall: 88, age: 28, salaryDollars: 5_000_000, yearsRemaining: 1, option: true },
+        { id: 'p-retain', teamId: 'alpha', overall: 80, age: 29, salaryDollars: 20_000_000, yearsRemaining: 2 },
+        { id: 'p-beta', teamId: 'beta', overall: 80, age: 27, salaryDollars: 10_000_000, yearsRemaining: 2 },
       ],
     });
     const result = runOffseasonFreeAgency(snapshot, {
@@ -345,9 +231,7 @@ describe('three-wave offseason free agency market', () => {
     expect(result.optionDecisions[0]?.optionType).toBe('player');
     expect(result.optionDecisions[0]?.exercised).toBe(false);
     expect(result.expiredPlayerIds).toContain('p-opt');
-    expect(
-      result.initialFreeAgents.some((freeAgent) => freeAgent.playerId === optionPlayerId),
-    ).toBe(true);
+    expect(result.initialFreeAgents.some((freeAgent) => freeAgent.playerId === optionPlayerId)).toBe(true);
     expect(result.signings).toHaveLength(1);
     expect(result.signings[0]?.playerId).toBe(optionPlayerId);
     expect(result.signings[0]?.wave).toBe('wave-1-star');
@@ -361,31 +245,11 @@ describe('three-wave offseason free agency market', () => {
         { teamId: 'beta', displayName: 'Beta', wins: 30 },
       ],
       players: [
-        {
-          id: 'p-core',
-          teamId: 'alpha',
-          overall: 88,
-          age: 26,
-          salaryDollars: 25_000_000,
-          yearsRemaining: 2,
-          positions: ['SF'],
-        },
-        {
-          id: 'p-beta',
-          teamId: 'beta',
-          overall: 66,
-          age: 25,
-          salaryDollars: 3_000_000,
-          yearsRemaining: 2,
-          positions: ['PG'],
-        },
+        { id: 'p-core', teamId: 'alpha', overall: 88, age: 26, salaryDollars: 25_000_000, yearsRemaining: 2, positions: ['SF'] },
+        { id: 'p-beta', teamId: 'beta', overall: 66, age: 25, salaryDollars: 3_000_000, yearsRemaining: 2, positions: ['PG'] },
       ],
     });
-    const result = runOffseasonFreeAgency(snapshot, {
-      seed: SEED,
-      seasonYear: SEASON_YEAR,
-      expiryProbabilities: {},
-    });
+    const result = runOffseasonFreeAgency(snapshot, { seed: SEED, seasonYear: SEASON_YEAR, expiryProbabilities: {} });
     expect(result.initialFreeAgents).toEqual([]);
     expect(result.signings).toEqual([]);
     const coreExtension = result.extensions.find((extension) => extension.playerId === 'p-core');
@@ -415,24 +279,8 @@ describe('three-wave offseason free agency market', () => {
           birdRights: true,
           positions: ['SF'],
         },
-        {
-          id: 'alpha-anchor',
-          teamId: 'alpha',
-          overall: 85,
-          age: 27,
-          salaryDollars: 25_000_000,
-          yearsRemaining: 3,
-          positions: ['PG'],
-        },
-        {
-          id: 'beta-role',
-          teamId: 'beta',
-          overall: 75,
-          age: 26,
-          salaryDollars: 8_000_000,
-          yearsRemaining: 2,
-          positions: ['SG'],
-        },
+        { id: 'alpha-anchor', teamId: 'alpha', overall: 85, age: 27, salaryDollars: 25_000_000, yearsRemaining: 3, positions: ['PG'] },
+        { id: 'beta-role', teamId: 'beta', overall: 75, age: 26, salaryDollars: 8_000_000, yearsRemaining: 2, positions: ['SG'] },
       ],
     });
     const result = runOffseasonFreeAgency(snapshot, {
@@ -536,14 +384,7 @@ describe('option decisions and early extensions', () => {
   });
 
   it('offers, accepts, and refuses early extensions based on eligibility and patience', () => {
-    const star = playerSnapshot({
-      id: 'p-extend',
-      teamId: 'alpha',
-      overall: 85,
-      age: 26,
-      salaryDollars: 30_000_000,
-      yearsRemaining: 2,
-    });
+    const star = playerSnapshot({ id: 'p-extend', teamId: 'alpha', overall: 85, age: 26, salaryDollars: 30_000_000, yearsRemaining: 2 });
     const acceptedDecision = evaluateEarlyExtensionDecision({
       player: star,
       team: { teamId: 'alpha', displayName: 'Alpha' },
@@ -591,14 +432,7 @@ describe('option decisions and early extensions', () => {
     expect(refusedRecord.accepted).toBe(false);
     expect(applyEarlyExtension(star, refusedRecord)).toBe(star);
 
-    const ineligible = playerSnapshot({
-      id: 'p-old',
-      teamId: 'alpha',
-      overall: 85,
-      age: 35,
-      salaryDollars: 30_000_000,
-      yearsRemaining: 2,
-    });
+    const ineligible = playerSnapshot({ id: 'p-old', teamId: 'alpha', overall: 85, age: 35, salaryDollars: 30_000_000, yearsRemaining: 2 });
     const ineligibleDecision = evaluateEarlyExtensionDecision({
       player: ineligible,
       team: { teamId: 'alpha', displayName: 'Alpha' },
@@ -610,14 +444,7 @@ describe('option decisions and early extensions', () => {
     expect(ineligibleDecision.eligible).toBe(false);
     expect(ineligibleDecision.offered).toBe(false);
 
-    const veteran = playerSnapshot({
-      id: 'p-vet',
-      teamId: 'alpha',
-      overall: 85,
-      age: 29,
-      salaryDollars: 30_000_000,
-      yearsRemaining: 2,
-    });
+    const veteran = playerSnapshot({ id: 'p-vet', teamId: 'alpha', overall: 85, age: 29, salaryDollars: 30_000_000, yearsRemaining: 2 });
     const declinedOffer = evaluateEarlyExtensionDecision({
       player: veteran,
       team: { teamId: 'alpha', displayName: 'Alpha' },

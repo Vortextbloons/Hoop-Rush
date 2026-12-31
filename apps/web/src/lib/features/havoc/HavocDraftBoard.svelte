@@ -51,24 +51,13 @@
   </header>
   {#if !complete}
     <div class="h-actions mb-3">
-      <Button
-        tone="secondary"
-        data-havoc-reroll
-        onclick={onReroll}
-        disabled={busy || draft.rerollUsed}
-      >
+      <Button tone="secondary" data-havoc-reroll onclick={onReroll} disabled={busy || draft.rerollUsed}>
         <Shuffle size={16} />New choices
       </Button><span class="h-copy text-xs" data-havoc-rerolls-remaining>
         {draft.rerollUsed ? 0 : 1} of {HAVOC_REROLL_LIMIT} reroll{draft.rerollUsed ? 's' : ''} left
       </span>
       <div class="h-actions ml-auto" role="group" aria-label="Attribute view">
-        <Button
-          tone="secondary"
-          aria-pressed={mode === 'effective'}
-          onclick={() => (mode = 'effective')}
-        >
-          Effective
-        </Button><Button
+        <Button tone="secondary" aria-pressed={mode === 'effective'} onclick={() => (mode = 'effective')}>Effective</Button><Button
           tone="secondary"
           aria-pressed={mode === 'original'}
           onclick={() => (mode = 'original')}
@@ -80,14 +69,7 @@
     <section aria-label="Current offer">
       <ul class="h-cards">
         {#each draft.cards as card (card.cardId)}<li class="flex min-w-0">
-            <HavocDraftCard
-              {card}
-              {mode}
-              {busy}
-              {franchiseName}
-              {onPick}
-              unavailable={cardUnavailable(card)}
-            />
+            <HavocDraftCard {card} {mode} {busy} {franchiseName} {onPick} unavailable={cardUnavailable(card)} />
           </li>{/each}
       </ul>
     </section>

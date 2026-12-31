@@ -8,15 +8,7 @@
   } from '@hoop-rush/data-contracts';
   import { seriesWinnerOf } from '@hoop-rush/engine';
   import { flip } from 'svelte/animate';
-  import {
-    AlertTriangle,
-    ArrowRight,
-    BarChart3,
-    FastForward,
-    Play,
-    Trophy,
-    X,
-  } from '@lucide/svelte';
+  import { AlertTriangle, ArrowRight, BarChart3, FastForward, Play, Trophy, X } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { BracketSeries } from '#lib/components/basketball/playoff-bracket.js';
@@ -37,12 +29,7 @@
     universeStandoutOf as standoutOf,
     universeTeamOf,
   } from './universe-game-day-model.js';
-  import {
-    isDarkLogoTeam,
-    phaseLabel,
-    playoffFinishLabel,
-    teamIdentityOf,
-  } from './universe-presentation.js';
+  import { isDarkLogoTeam, phaseLabel, playoffFinishLabel, teamIdentityOf } from './universe-presentation.js';
   import { flipDurationMs } from './universe-motion.js';
 
   const flipDuration = flipDurationMs();
@@ -65,11 +52,7 @@
     { x: 97, delay: 130, duration: 1850, rotate: 240, drift: -12, tone: 'team' },
   ] as const;
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
@@ -117,13 +100,7 @@
     simTitle,
     selectedCrossesDeadline,
   } = $derived(
-    buildUniverseGameDayModel({
-      run,
-      standings: controller.standings,
-      busy: controller.busy,
-      selectedEntryKey,
-      inspectorDismissed,
-    }),
+    buildUniverseGameDayModel({ run, standings: controller.standings, busy: controller.busy, selectedEntryKey, inspectorDismissed }),
   );
 
   function teamOf(teamId: string): FranchiseUniverseTeam {
@@ -157,17 +134,13 @@
 
   const userLatestSeries = $derived.by((): LeaguePlayoffSeries | null => {
     if (playoffs === null) return null;
-    const matches = playoffs.series.filter(
-      (entry) => entry.highTeamId === run.userTeamId || entry.lowTeamId === run.userTeamId,
-    );
+    const matches = playoffs.series.filter((entry) => entry.highTeamId === run.userTeamId || entry.lowTeamId === run.userTeamId);
     return matches.at(-1) ?? null;
   });
 
   /** True while your own series is still undecided — the only state where "Sim series" applies. */
   const userSeriesLive = $derived(
-    userLatestSeries !== null &&
-      playoffs?.userFinish === null &&
-      seriesWinnerOf(userLatestSeries, 4) === null,
+    userLatestSeries !== null && playoffs?.userFinish === null && seriesWinnerOf(userLatestSeries, 4) === null,
   );
 
   const userEliminatedRound = $derived.by((): string | null => {
@@ -189,14 +162,10 @@
   const activeSeriesRecap = $derived.by((): SeriesRecapGame[] => {
     if (activeSeries === null) return [];
     const focusTeamId =
-      activeSeries.highTeamId === run.userTeamId || activeSeries.lowTeamId === run.userTeamId
-        ? run.userTeamId
-        : activeSeries.highTeamId;
+      activeSeries.highTeamId === run.userTeamId || activeSeries.lowTeamId === run.userTeamId ? run.userTeamId : activeSeries.highTeamId;
     return activeSeries.games.map((game) => {
       const summary =
-        playoffSummaryByKey.get(game.gameId) ??
-        playoffSummaryByKey.get(`${activeSeries.seriesId}|${String(game.gameOrdinal)}`) ??
-        null;
+        playoffSummaryByKey.get(game.gameId) ?? playoffSummaryByKey.get(`${activeSeries.seriesId}|${String(game.gameOrdinal)}`) ?? null;
       const focusHome = game.homeTeamId === focusTeamId;
       const focusPts = focusHome ? game.homePoints : game.awayPoints;
       const oppPts = focusHome ? game.awayPoints : game.homePoints;
@@ -214,9 +183,7 @@
     });
   });
 
-  const activeSeriesWinnerId = $derived(
-    activeSeries === null ? null : seriesWinnerOf(activeSeries, 4),
-  );
+  const activeSeriesWinnerId = $derived(activeSeries === null ? null : seriesWinnerOf(activeSeries, 4));
   const activeSeriesNextVenue = $derived.by(() => {
     if (activeSeries === null || activeSeriesWinnerId !== null) return null;
     const ordinal = activeSeries.games.length + 1;
@@ -226,9 +193,7 @@
     return {
       ordinal,
       homeTeam: teamOf(homeTeamId),
-      awayTeam: teamOf(
-        homeTeamId === activeSeries.highTeamId ? activeSeries.lowTeamId : activeSeries.highTeamId,
-      ),
+      awayTeam: teamOf(homeTeamId === activeSeries.highTeamId ? activeSeries.lowTeamId : activeSeries.highTeamId),
     };
   });
 
@@ -265,9 +230,7 @@
     const game = series.games.find((entry) => entry.gameOrdinal === gameOrdinal);
     if (game === undefined || playoffs === null) return;
     const summary =
-      playoffSummaryByKey.get(game.gameId) ??
-      playoffSummaryByKey.get(`${series.seriesId}|${String(game.gameOrdinal)}`) ??
-      null;
+      playoffSummaryByKey.get(game.gameId) ?? playoffSummaryByKey.get(`${series.seriesId}|${String(game.gameOrdinal)}`) ?? null;
     const label = `${roundNameOf(series.round, playoffs.totalRounds)} · G${String(game.gameOrdinal)}`;
     if (summary !== null) {
       openSummaryBoxScore(summary, label);
@@ -284,9 +247,7 @@
     };
   }
 
-  const showLocalFinish = $derived(
-    pacing.afterDeadline && pacing.gamesLeftToSeasonEnd > 0 && pacing.gamesLeftToSeasonEnd <= 10,
-  );
+  const showLocalFinish = $derived(pacing.afterDeadline && pacing.gamesLeftToSeasonEnd > 0 && pacing.gamesLeftToSeasonEnd <= 10);
 </script>
 
 <div class="hs-gd grid w-full min-w-0 max-w-full gap-2.5 sm:gap-3">
@@ -311,21 +272,11 @@
         {#if nextAwayTeam !== null && nextHomeTeam !== null}
           <div class="hs-gd-crests" aria-hidden="true">
             <span class={['shrink-0', isDarkLogoTeam(nextAwayTeam.teamId) && 'hs-logo-plate']}>
-              <TeamLogo
-                team={teamIdentityOf(nextAwayTeam)}
-                seasonKey={run.seasonKey}
-                size="sm"
-                eager
-              />
+              <TeamLogo team={teamIdentityOf(nextAwayTeam)} seasonKey={run.seasonKey} size="sm" eager />
             </span>
             <span class="text-[var(--hs-dim)] hs-type-micro">@</span>
             <span class={['shrink-0', isDarkLogoTeam(nextHomeTeam.teamId) && 'hs-logo-plate']}>
-              <TeamLogo
-                team={teamIdentityOf(nextHomeTeam)}
-                seasonKey={run.seasonKey}
-                size="sm"
-                eager
-              />
+              <TeamLogo team={teamIdentityOf(nextHomeTeam)} seasonKey={run.seasonKey} size="sm" eager />
             </span>
           </div>
         {:else}
@@ -385,9 +336,7 @@
             tone="primary"
             size="sm"
             loading={controller.busy && !controller.batchSimulating}
-            disabled={controller.busy ||
-              controller.batchSimulating ||
-              pacing.gamesLeftToSeasonEnd === 0}
+            disabled={controller.busy || controller.batchSimulating || pacing.gamesLeftToSeasonEnd === 0}
             onclick={() => void controller.advanceRegularGames(1)}
           >
             <Play size={13} aria-hidden="true" /> Sim 1
@@ -419,9 +368,7 @@
         {#if pacing.atLastChance}
           <div class="hs-gd-deadline grid hs-type-body font-bold" role="status">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <strong
-                class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#fcd34d] uppercase"
-              >
+              <strong class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#fcd34d] uppercase">
                 <AlertTriangle size={14} aria-hidden="true" />
                 Trade deadline locks next game
               </strong>
@@ -435,8 +382,8 @@
               </Button>
             </div>
             <p class="m-0 text-xs text-[var(--hs-ink)]/85">
-              Make final deals before G{pacing.deadlineGame}, or use <strong>Close deadline</strong> in
-              the header above to lock trades and sim ahead.
+              Make final deals before G{pacing.deadlineGame}, or use <strong>Close deadline</strong> in the header above to lock trades and sim
+              ahead.
             </p>
           </div>
         {/if}
@@ -454,13 +401,9 @@
                 </span>
                 <div class="grid min-w-0 gap-0.5">
                   <span class="text-xs font-semibold text-[var(--hs-muted)]">
-                    {selectedEntry.dateLabel} · Game {selectedEntry.slot} of {pacing.totalGames} · {selectedEntry.isHome
-                      ? 'Home'
-                      : 'Away'}
+                    {selectedEntry.dateLabel} · Game {selectedEntry.slot} of {pacing.totalGames} · {selectedEntry.isHome ? 'Home' : 'Away'}
                   </span>
-                  <h3
-                    class="m-0 truncate font-display text-2xl leading-none font-extrabold uppercase"
-                  >
+                  <h3 class="m-0 truncate font-display text-2xl leading-none font-extrabold uppercase">
                     {selectedEntry.isHome ? 'vs' : '@'}
                     {selectedOpponent.displayName}
                   </h3>
@@ -491,14 +434,8 @@
                     </p>
                   {/if}
                 </div>
-                <span
-                  class={['shrink-0', isDarkLogoTeam(selectedOpponent.teamId) && 'hs-logo-plate']}
-                >
-                  <TeamLogo
-                    team={teamIdentityOf(selectedOpponent)}
-                    seasonKey={run.seasonKey}
-                    size="md"
-                  />
+                <span class={['shrink-0', isDarkLogoTeam(selectedOpponent.teamId) && 'hs-logo-plate']}>
+                  <TeamLogo team={teamIdentityOf(selectedOpponent)} seasonKey={run.seasonKey} size="md" />
                 </span>
               </div>
 
@@ -507,21 +444,13 @@
                   <Button
                     tone="primary"
                     size="sm"
-                    onclick={() =>
-                      openSummaryBoxScore(
-                        selectedSummary,
-                        `G${String(selectedEntry.slot)} · ${selectedEntry.dateLabel}`,
-                      )}
+                    onclick={() => openSummaryBoxScore(selectedSummary, `G${String(selectedEntry.slot)} · ${selectedEntry.dateLabel}`)}
                   >
                     <BarChart3 size={14} aria-hidden="true" /> Box score
                   </Button>
                 {:else if selectedEntry.isNextGame}
                   {#if pacing.atLastChance}
-                    <Button
-                      tone="primary"
-                      size="sm"
-                      onclick={() => controller.openFrontOffice('trade')}
-                    >
+                    <Button tone="primary" size="sm" onclick={() => controller.openFrontOffice('trade')}>
                       Open Trade Room <ArrowRight size={13} aria-hidden="true" />
                     </Button>
                   {:else}
@@ -536,11 +465,7 @@
                   {/if}
                 {:else if selectedEntry.playedGame === null && selectedEntry.slot > pacing.gamesPlayed}
                   {#if pacing.atLastChance}
-                    <Button
-                      tone="primary"
-                      size="sm"
-                      onclick={() => controller.openFrontOffice('trade')}
-                    >
+                    <Button tone="primary" size="sm" onclick={() => controller.openFrontOffice('trade')}>
                       Open Trade Room <ArrowRight size={13} aria-hidden="true" />
                     </Button>
                   {:else if selectedCrossesDeadline}
@@ -585,27 +510,19 @@
             </div>
 
             {#if selectedCrossesDeadline}
-              <p
-                class="m-0 flex items-center gap-1.5 border-t border-[var(--hs-line-soft)] pt-2 text-xs font-medium text-[#fcd34d]"
-              >
+              <p class="m-0 flex items-center gap-1.5 border-t border-[var(--hs-line-soft)] pt-2 text-xs font-medium text-[#fcd34d]">
                 <AlertTriangle size={14} aria-hidden="true" />
-                Simulating stops at game {pacing.lastOpenTradeGame} so you can use the Trade Room before
-                the deadline locks.
+                Simulating stops at game {pacing.lastOpenTradeGame} so you can use the Trade Room before the deadline locks.
               </p>
             {:else if selectedEntry.playedGame === null && pacing.atLastChance}
-              <p
-                class="m-0 flex items-center gap-1.5 border-t border-[var(--hs-line-soft)] pt-2 text-xs font-medium text-[#fcd34d]"
-              >
+              <p class="m-0 flex items-center gap-1.5 border-t border-[var(--hs-line-soft)] pt-2 text-xs font-medium text-[#fcd34d]">
                 <AlertTriangle size={14} aria-hidden="true" />
-                Trade deadline is open now. Close the deadline at G{pacing.lastOpenTradeGame} before simulating
-                ahead.
+                Trade deadline is open now. Close the deadline at G{pacing.lastOpenTradeGame} before simulating ahead.
               </p>
             {/if}
 
             {#if selectedUserResult !== null}
-              <div
-                class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hs-line-soft)] pt-2 text-xs"
-              >
+              <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hs-line-soft)] pt-2 text-xs">
                 {#if selectedUserResult.userStandout !== null || selectedUserResult.oppStandout !== null}
                   <div class="flex flex-wrap gap-x-5 gap-y-1.5">
                     {#if selectedUserResult.userStandout !== null}
@@ -630,9 +547,7 @@
                     {/if}
                   </div>
                 {:else}
-                  <span class="text-[var(--hs-muted)]">
-                    Score only — no player box score recorded for this saved game.
-                  </span>
+                  <span class="text-[var(--hs-muted)]"> Score only — no player box score recorded for this saved game. </span>
                 {/if}
               </div>
             {/if}
@@ -641,39 +556,20 @@
       {/if}
 
       {#snippet footer()}
-        <div
-          class="hs-gd-legend flex flex-wrap items-center text-[var(--hs-muted)] hs-type-ui font-semibold"
-        >
+        <div class="hs-gd-legend flex flex-wrap items-center text-[var(--hs-muted)] hs-type-ui font-semibold">
           <span>
             Deadline
-            <strong
-              class={[
-                'hs-mono-num',
-                pacing.atLastChance ? 'text-[#fcd34d]' : 'text-[var(--hs-ink)]',
-              ]}
-            >
-              {pacing.afterDeadline
-                ? 'Passed'
-                : pacing.atLastChance
-                  ? 'Open (G51)'
-                  : `${String(pacing.gamesLeftToLastChance)}G left`}
+            <strong class={['hs-mono-num', pacing.atLastChance ? 'text-[#fcd34d]' : 'text-[var(--hs-ink)]']}>
+              {pacing.afterDeadline ? 'Passed' : pacing.atLastChance ? 'Open (G51)' : `${String(pacing.gamesLeftToLastChance)}G left`}
             </strong>
           </span>
-          <span class="hs-gd-key inline-flex items-center gap-1"
-            ><i style="background:var(--bcast-home,#0d4b8c)"></i>Home</span
-          >
-          <span class="hs-gd-key inline-flex items-center gap-1"
-            ><i style="background:var(--bcast-away,#8c1631)"></i>Away</span
-          >
+          <span class="hs-gd-key inline-flex items-center gap-1"><i style="background:var(--bcast-home,#0d4b8c)"></i>Home</span>
+          <span class="hs-gd-key inline-flex items-center gap-1"><i style="background:var(--bcast-away,#8c1631)"></i>Away</span>
           <span class="hs-gd-key inline-flex items-center gap-1">
             <i style="background:transparent;border:2px solid var(--hs-signal)"></i>Next
           </span>
-          <span class="hs-gd-key inline-flex items-center gap-1"
-            ><i style="background:var(--hs-good)"></i>W</span
-          >
-          <span class="hs-gd-key inline-flex items-center gap-1"
-            ><i style="background:var(--hs-bad)"></i>L</span
-          >
+          <span class="hs-gd-key inline-flex items-center gap-1"><i style="background:var(--hs-good)"></i>W</span>
+          <span class="hs-gd-key inline-flex items-center gap-1"><i style="background:var(--hs-bad)"></i>L</span>
         </div>
       {/snippet}
     </SeasonSimSurface>
@@ -681,10 +577,7 @@
     <Panel
       as="section"
       padding="md"
-      class={[
-        'hs-glass grid min-w-0 gap-3',
-        userIsChampion ? 'hs-gd-champion border-t-2 border-t-[var(--hs-gold)]' : 'hs-glass-rim',
-      ]}
+      class={['hs-glass grid min-w-0 gap-3', userIsChampion ? 'hs-gd-champion border-t-2 border-t-[var(--hs-gold)]' : 'hs-glass-rim']}
     >
       {#if userIsChampion}
         <div class="hs-gd-confetti" aria-hidden="true">
@@ -703,9 +596,7 @@
               Postseason · {run.seasonKey}
             </span>
             {#if userIsChampion}
-              <span
-                class="hs-gold-seal inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-bold"
-              >
+              <span class="hs-gold-seal inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-bold">
                 <Trophy size={13} class="hs-gold-text" aria-hidden="true" /> NBA Champion
               </span>
             {:else if userEliminatedRound !== null}
@@ -730,10 +621,7 @@
             {:else if championTeam !== null}
               {championTeam.displayName} win the Finals
             {:else if userLatestSeries !== null && playoffs.userFinish === null}
-              {@const oppId =
-                userLatestSeries.highTeamId === run.userTeamId
-                  ? userLatestSeries.lowTeamId
-                  : userLatestSeries.highTeamId}
+              {@const oppId = userLatestSeries.highTeamId === run.userTeamId ? userLatestSeries.lowTeamId : userLatestSeries.highTeamId}
               {@const userWins = seriesWinsFor(userLatestSeries, run.userTeamId)}
               {@const oppWins = seriesWinsFor(userLatestSeries, oppId)}
               {userTeam.abbreviation} vs {teamOf(oppId).abbreviation} · {userWins}–{oppWins}
@@ -783,8 +671,7 @@
 
       {#if userLatestSeries === null && playoffs.userFinish === 'missed'}
         <Alert tone="info" title="Out of the postseason">
-          {userTeam.displayName} finished {record.wins}–{record.losses} and missed the bracket. Sim the
-          postseason to reach the lottery and draft.
+          {userTeam.displayName} finished {record.wins}–{record.losses} and missed the bracket. Sim the postseason to reach the lottery and draft.
         </Alert>
       {/if}
     </Panel>
@@ -841,26 +728,22 @@
               {/key}
             {:else if activeSeriesNextVenue !== null}
               <span class="text-xs font-semibold text-[var(--hs-muted)]">
-                Next: G{activeSeriesNextVenue.ordinal} · {activeSeriesNextVenue.awayTeam
-                  .abbreviation} @ {activeSeriesNextVenue.homeTeam.abbreviation}
+                Next: G{activeSeriesNextVenue.ordinal} · {activeSeriesNextVenue.awayTeam.abbreviation} @ {activeSeriesNextVenue.homeTeam
+                  .abbreviation}
               </span>
             {/if}
           </div>
         </div>
 
         {#if activeSeriesRecap.length === 0}
-          <p class="m-0 text-xs text-[var(--hs-muted)]">
-            No games played in this series yet. Select Sim next game to tip off Game 1.
-          </p>
+          <p class="m-0 text-xs text-[var(--hs-muted)]">No games played in this series yet. Select Sim next game to tip off Game 1.</p>
         {:else}
           <SeriesRecap
             games={activeSeriesRecap}
             label={`${highTeam.abbreviation} vs ${lowTeam.abbreviation} series results`}
             onselect={(gameNumber) => openPlayoffGameBoxScore(activeSeries, gameNumber)}
           />
-          <p class="m-0 hs-type-label text-[var(--hs-muted)]">
-            Select any game to open its box score.
-          </p>
+          <p class="m-0 hs-type-label text-[var(--hs-muted)]">Select any game to open its box score.</p>
         {/if}
       </Panel>
     {/if}

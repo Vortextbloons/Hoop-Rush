@@ -129,9 +129,7 @@ export function buildTeamLeaderBoard(
     aggregate.fta += row.fta;
   }
 
-  const teamById = new Map<string, FranchiseUniverseTeam>(
-    state.teams.map((team) => [team.teamId, team]),
-  );
+  const teamById = new Map<string, FranchiseUniverseTeam>(state.teams.map((team) => [team.teamId, team]));
   const drafts: LeaderDraft[] = [];
   for (const [teamId, aggregate] of aggregates) {
     const total = teamMetricTotal(aggregate, category);
@@ -139,8 +137,7 @@ export function buildTeamLeaderBoard(
     const value = meta.percentage || mode === 'totals' ? total : total / aggregate.gamesPlayed;
     const team = teamById.get(teamId);
     const teamAbbreviation = team?.abbreviation ?? fallbackAbbreviation(teamId);
-    const conference =
-      team?.conference === 'east' ? 'East' : team?.conference === 'west' ? 'West' : '';
+    const conference = team?.conference === 'east' ? 'East' : team?.conference === 'west' ? 'West' : '';
     drafts.push({
       key: teamId,
       primaryId: teamId,

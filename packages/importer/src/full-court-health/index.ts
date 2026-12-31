@@ -1,4 +1,12 @@
-import { FULL_COURT_HEALTH_PROFILE_VERSION, fullCourtHealthProfileSetSchema, playerExternalIdSchema, seasonDraftCatalogSchema, seasonKeySchema, type FullCourtHealthProfileSet, type SeasonDraftCandidate } from '@hoop-rush/data-contracts';
+import {
+  FULL_COURT_HEALTH_PROFILE_VERSION,
+  fullCourtHealthProfileSetSchema,
+  playerExternalIdSchema,
+  seasonDraftCatalogSchema,
+  seasonKeySchema,
+  type FullCourtHealthProfileSet,
+  type SeasonDraftCandidate,
+} from '@hoop-rush/data-contracts';
 import { z } from 'zod';
 import { readJson, sha256File, writeJson } from '../json.ts';
 
@@ -20,17 +28,12 @@ const playerEvidenceSchema = z
   }, 'Documented absences cannot support these episodes');
 const evidenceSchema = z.object({
   schemaVersion: z.literal(1),
-  seasons: z.array(
-    z.object({ seasonKey: seasonKeySchema, players: z.array(playerEvidenceSchema) }),
-  ),
+  seasons: z.array(z.object({ seasonKey: seasonKeySchema, players: z.array(playerEvidenceSchema) })),
 });
 
 type PlayerEvidence = z.infer<typeof playerEvidenceSchema>;
 type Cohort = FullCourtHealthProfileSet['cohorts'][string];
-type ProfileCard = Pick<
-  SeasonDraftCandidate,
-  'playerVersionId' | 'playerExternalId' | 'eraId' | 'seasonKey' | 'stamina' | 'anchors'
->;
+type ProfileCard = Pick<SeasonDraftCandidate, 'playerVersionId' | 'playerExternalId' | 'eraId' | 'seasonKey' | 'stamina' | 'anchors'>;
 
 const MIN_SEASON_CODED_ABSENCES = 1000;
 const MIN_SEASON_REASON_COVERAGE = 0.4;
@@ -61,8 +64,7 @@ export function deriveFullCourtHealthProfiles(
   const usable = new Map<string, PlayerEvidence>();
   const matchedSeasons = new Set<string>();
   for (const season of evidence.seasons) {
-    if (matchedSeasons.has(season.seasonKey))
-      throw new Error(`Duplicate evidence season ${season.seasonKey}`);
+    if (matchedSeasons.has(season.seasonKey)) throw new Error(`Duplicate evidence season ${season.seasonKey}`);
     matchedSeasons.add(season.seasonKey);
     if (new Set(season.players.map((player) => player.externalId)).size !== season.players.length) {
       throw new Error(`Duplicate health evidence player in ${season.seasonKey}`);
@@ -73,30 +75,20 @@ export function deriveFullCourtHealthProfiles(
       coded += player.knownExposureGames - player.playedGames;
       unknown += player.unknownAbsenceGames;
     }
-    if (coded < MIN_SEASON_CODED_ABSENCES || coded < (coded + unknown) * MIN_SEASON_REASON_COVERAGE)
-      continue;
+    if (coded < MIN_SEASON_CODED_ABSENCES || coded < (coded + unknown) * MIN_SEASON_REASON_COVERAGE) continue;
     for (const player of season.players) {
       const playerCoded = player.knownExposureGames - player.playedGames;
-      if (
-        player.playedGames < MIN_PLAYER_APPEARANCES ||
-        player.unknownAbsenceGames > Math.max(2, playerCoded)
-      )
-        continue;
+      if (player.playedGames < MIN_PLAYER_APPEARANCES || player.unknownAbsenceGames > Math.max(2, playerCoded)) continue;
       usable.set(playerSeasonKey(season.seasonKey, player.externalId), player);
     }
   }
 
-  const cards = [...catalog.candidates].sort((left, right) =>
-    left.playerVersionId.localeCompare(right.playerVersionId),
-  );
+  const cards = [...catalog.candidates].sort((left, right) => left.playerVersionId.localeCompare(right.playerVersionId));
   const longestStint = new Map<string, ProfileCard>();
   for (const card of cards) {
     const key = playerSeasonKey(card.seasonKey, card.playerExternalId);
     const current = longestStint.get(key);
-    if (
-      current === undefined ||
-      (card.anchors?.gamesPlayed ?? 0) > (current.anchors?.gamesPlayed ?? 0)
-    ) {
+    if (current === undefined || (card.anchors?.gamesPlayed ?? 0) > (current.anchors?.gamesPlayed ?? 0)) {
       longestStint.set(key, card);
     }
   }
@@ -115,9 +107,7 @@ export function deriveFullCourtHealthProfiles(
     }
   }
 
-  const eligibleCohorts = Object.fromEntries(
-    Object.entries(cohorts).filter(([, cohort]) => episodesOf(cohort) >= MIN_COHORT_EPISODES),
-  );
+  const eligibleCohorts = Object.fromEntries(Object.entries(cohorts).filter(([, cohort]) => episodesOf(cohort) >= MIN_COHORT_EPISODES));
   if (eligibleCohorts['all-players'] === undefined) {
     throw new Error('Full Court health evidence has too few documented episodes to fit a prior');
   }
@@ -126,10 +116,7 @@ export function deriveFullCourtHealthProfiles(
     const episodes = row.injuryEpisodesByDuration.reduce((sum, value) => sum + value, 0);
     const current = careerByExternalId.get(row.externalId);
     if (current === undefined) {
-      careerByExternalId.set(row.externalId, {
-        playedGames: row.playedGames,
-        totalEpisodes: episodes,
-      });
+      careerByExternalId.set(row.externalId, { playedGames: row.playedGames, totalEpisodes: episodes });
     } else {
       current.playedGames += row.playedGames;
       current.totalEpisodes += episodes;
@@ -137,24 +124,20 @@ export function deriveFullCourtHealthProfiles(
   }
   const players = Object.fromEntries(
     cards.map((card) => {
-      const cohortId =
-        cohortIds(card).find((id) => eligibleCohorts[id] !== undefined) ?? 'all-players';
+      const cohortId = cohortIds(card).find((id) => eligibleCohorts[id] !== undefined) ?? 'all-players';
       const cohort = eligibleCohorts[cohortId];
       if (cohort === undefined) throw new Error(`Missing health cohort ${cohortId}`);
       const career = careerByExternalId.get(card.playerExternalId);
       const count = career?.totalEpisodes ?? 0;
       const priorRate = episodesOf(cohort) / cohort.observedAppearances;
-      const rate =
-        (count + PRIOR_APPEARANCES * priorRate) / (PRIOR_APPEARANCES + (career?.playedGames ?? 0));
+      const rate = (count + PRIOR_APPEARANCES * priorRate) / (PRIOR_APPEARANCES + (career?.playedGames ?? 0));
       return [
         card.playerVersionId,
         {
           cohortId,
           episodesPer10kAppearances: Math.round(rate * 100_000) / 10,
           playerEvidence:
-            career === undefined
-              ? { source: 'population' }
-              : { source: 'player-season', observedAppearances: career.playedGames },
+            career === undefined ? { source: 'population' } : { source: 'player-season', observedAppearances: career.playedGames },
         },
       ];
     }),
@@ -170,17 +153,11 @@ export function deriveFullCourtHealthProfiles(
 if (import.meta.main) {
   const [catalogPath, evidencePath, outputPath] = process.argv.slice(2);
   if (catalogPath === undefined || evidencePath === undefined || outputPath === undefined) {
-    throw new Error(
-      'Usage: bun packages/importer/src/full-court-health/index.ts <catalog> <evidence> <output>',
-    );
+    throw new Error('Usage: bun packages/importer/src/full-court-health/index.ts <catalog> <evidence> <output>');
   }
-  const profiles = deriveFullCourtHealthProfiles(
-    seasonDraftCatalogSchema.parse(readJson(catalogPath)),
-    readJson(evidencePath),
-    {
-      catalogHash: sha256File(catalogPath),
-      evidenceHash: sha256File(evidencePath),
-    },
-  );
+  const profiles = deriveFullCourtHealthProfiles(seasonDraftCatalogSchema.parse(readJson(catalogPath)), readJson(evidencePath), {
+    catalogHash: sha256File(catalogPath),
+    evidenceHash: sha256File(evidencePath),
+  });
   writeJson(outputPath, profiles, true);
 }

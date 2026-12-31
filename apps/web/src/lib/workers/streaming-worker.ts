@@ -7,11 +7,7 @@ export interface WorkerLike {
 
 export interface StreamingWorkerSpec<TMessage extends { requestId: string }> {
   createWorker(): WorkerLike;
-  responseSchema: {
-    safeParse(
-      value: unknown,
-    ): { success: true; data: TMessage } | { success: false; error: unknown };
-  };
+  responseSchema: { safeParse(value: unknown): { success: true; data: TMessage } | { success: false; error: unknown } };
   invalidMessage: string | null;
   crashed: string;
   reuseWorker?: boolean;
@@ -57,8 +53,7 @@ export class StreamingWorkerRunner<TMessage extends { requestId: string }> {
 
   run<TComplete>(input: StreamingWorkerJob<TMessage, TComplete>): Promise<TComplete> {
     if (this.active !== null) {
-      if (input.concurrent.kind === 'reject')
-        return Promise.reject(new Error(input.concurrent.message));
+      if (input.concurrent.kind === 'reject') return Promise.reject(new Error(input.concurrent.message));
       this.dispose(input.concurrent.message);
     }
     return new Promise<TComplete>((resolve, reject) => {

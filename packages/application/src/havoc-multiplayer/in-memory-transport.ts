@@ -1,17 +1,92 @@
-﻿import { HAVOC_MULTIPLAYER_BROADCAST_MS, HAVOC_MULTIPLAYER_CODE_TTL_MS, HAVOC_MULTIPLAYER_GAME_READY_TIMEOUT_MS, HAVOC_MULTIPLAYER_PICK_TIMEOUT_MS, HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT, HAVOC_MULTIPLAYER_ROOM_RETENTION_MS, HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION, HAVOC_MULTIPLAYER_SERIES_GAMES, HAVOC_MULTIPLAYER_SERIES_WINS, HAVOC_MULTIPLAYER_TURNS, havocMultiplayerCommandPayloadSchema, havocMultiplayerDraftStateSchema, havocMultiplayerRoomCodeSchema, havocMultiplayerRoomSettingsSchema, havocMultiplayerRoomSnapshotSchema, havocMultiplayerSeriesSnapshotSchema, havocMultiplayerVerificationReceiptSchema, type HavocMultiplayerCommand, type HavocMultiplayerCommandPayload, type HavocMultiplayerCommandReceipt, type HavocMultiplayerCommandRejectionCode, type HavocMultiplayerDeadline, type HavocMultiplayerDraftPick, type HavocMultiplayerDraftState, type HavocMultiplayerMemberSnapshot, type HavocMultiplayerParticipantId, type HavocMultiplayerRoomCode, type HavocMultiplayerRoomMembership, type HavocMultiplayerRoomSettingsInput, type HavocMultiplayerRoomSnapshot, type HavocMultiplayerSeriesGame, type HavocMultiplayerSeriesSnapshot, type HavocMultiplayerTransport, type HavocMultiplayerVerificationReceipt, havocCardIdSchema, havocDraftOfferSchema, havocOfferIdSchema, type HavocDraftCard, type HavocDraftOffer, HAVOC_TENDENCY_FIELDS, POSITIONS, type Position, REQUIRED_RATING_KEYS, type SimulationRatings, type SimulationTendencies, commandIdSchema, idSchema, playerIdSchema, seasonKeySchema, seedSchema, canonicalJson, seasonDigestHex } from '@hoop-rush/data-contracts';
+﻿import {
+  HAVOC_MULTIPLAYER_BROADCAST_MS,
+  HAVOC_MULTIPLAYER_CODE_TTL_MS,
+  HAVOC_MULTIPLAYER_GAME_READY_TIMEOUT_MS,
+  HAVOC_MULTIPLAYER_PICK_TIMEOUT_MS,
+  HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT,
+  HAVOC_MULTIPLAYER_ROOM_RETENTION_MS,
+  HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+  HAVOC_MULTIPLAYER_SERIES_GAMES,
+  HAVOC_MULTIPLAYER_SERIES_WINS,
+  HAVOC_MULTIPLAYER_TURNS,
+  havocMultiplayerCommandPayloadSchema,
+  havocMultiplayerDraftStateSchema,
+  havocMultiplayerRoomCodeSchema,
+  havocMultiplayerRoomSettingsSchema,
+  havocMultiplayerRoomSnapshotSchema,
+  havocMultiplayerSeriesSnapshotSchema,
+  havocMultiplayerVerificationReceiptSchema,
+  type HavocMultiplayerCommand,
+  type HavocMultiplayerCommandPayload,
+  type HavocMultiplayerCommandReceipt,
+  type HavocMultiplayerCommandRejectionCode,
+  type HavocMultiplayerDeadline,
+  type HavocMultiplayerDraftPick,
+  type HavocMultiplayerDraftState,
+  type HavocMultiplayerMemberSnapshot,
+  type HavocMultiplayerParticipantId,
+  type HavocMultiplayerRoomCode,
+  type HavocMultiplayerRoomMembership,
+  type HavocMultiplayerRoomSettingsInput,
+  type HavocMultiplayerRoomSnapshot,
+  type HavocMultiplayerSeriesGame,
+  type HavocMultiplayerSeriesSnapshot,
+  type HavocMultiplayerTransport,
+  type HavocMultiplayerVerificationReceipt,
+  havocCardIdSchema,
+  havocDraftOfferSchema,
+  havocOfferIdSchema,
+  type HavocDraftCard,
+  type HavocDraftOffer,
+  HAVOC_TENDENCY_FIELDS,
+  POSITIONS,
+  type Position,
+  REQUIRED_RATING_KEYS,
+  type SimulationRatings,
+  type SimulationTendencies,
+  commandIdSchema,
+  idSchema,
+  playerIdSchema,
+  seasonKeySchema,
+  seedSchema,
+  canonicalJson,
+  seasonDigestHex,
+} from '@hoop-rush/data-contracts';
 import { createInMemoryRoomStore, roomError, type InMemoryRoomRecord } from '../multiplayer/in-memory-room-store.ts';
-import { allocateInMemoryRoom, baseRoomRecord, commandReceiptWithoutOrdinal, createRoomTransportMechanics, cursorTimeoutCommandId, homeGameFor, nowIso, otherParticipantId, pickerFor, seedByteParity, withMemberPatch } from '../multiplayer/in-memory-transport-support.ts';
+import {
+  allocateInMemoryRoom,
+  baseRoomRecord,
+  commandReceiptWithoutOrdinal,
+  createRoomTransportMechanics,
+  cursorTimeoutCommandId,
+  homeGameFor,
+  nowIso,
+  otherParticipantId,
+  pickerFor,
+  seedByteParity,
+  withMemberPatch,
+} from '../multiplayer/in-memory-transport-support.ts';
 import { type CommandRejectionCodes } from '../multiplayer/command-admission.ts';
-import { broadcastReadiness, createRoomCommandRouter, emptyGameVotes, membersReadyForGame, pairCompletionReceipt, recordGameConfirmation, recordGameProposal, type InMemoryCommandRoom, type InMemoryGameConfirmation, type InMemoryGameVotes } from '../multiplayer/in-memory-series-room.ts';
+import {
+  broadcastReadiness,
+  createRoomCommandRouter,
+  emptyGameVotes,
+  membersReadyForGame,
+  pairCompletionReceipt,
+  recordGameConfirmation,
+  recordGameProposal,
+  type InMemoryCommandRoom,
+  type InMemoryGameConfirmation,
+  type InMemoryGameVotes,
+} from '../multiplayer/in-memory-series-room.ts';
 
-const HAVOC_MULTIPLAYER_REJECTION_CODES: CommandRejectionCodes<HavocMultiplayerCommandRejectionCode> =
-  {
-    'invalid-command-id': 'unknown-command',
-    'actor-mismatch': 'not-a-member',
-    'payload-mismatch': 'command-conflict',
-    'stale-revision': 'stale-revision',
-    'illegal-payload': 'unknown-command',
-  };
+const HAVOC_MULTIPLAYER_REJECTION_CODES: CommandRejectionCodes<HavocMultiplayerCommandRejectionCode> = {
+  'invalid-command-id': 'unknown-command',
+  'actor-mismatch': 'not-a-member',
+  'payload-mismatch': 'command-conflict',
+  'stale-revision': 'stale-revision',
+  'illegal-payload': 'unknown-command',
+};
 
 export function havocMultiplayerFirstPickerFor(rootSeed: string): HavocMultiplayerParticipantId {
   return seedByteParity(rootSeed, 0) ? 'p1' : 'p2';
@@ -21,10 +96,7 @@ export function havocMultiplayerHomeWinnerFor(rootSeed: string): HavocMultiplaye
   return seedByteParity(rootSeed, 2) ? 'p1' : 'p2';
 }
 
-export function havocMultiplayerHomeForGame(
-  homeWinner: HavocMultiplayerParticipantId,
-  gameNumber: number,
-): HavocMultiplayerParticipantId {
+export function havocMultiplayerHomeForGame(homeWinner: HavocMultiplayerParticipantId, gameNumber: number): HavocMultiplayerParticipantId {
   return homeGameFor(homeWinner, gameNumber, HAVOC_MULTIPLAYER_SERIES_GAMES, 'havoc multiplayer');
 }
 
@@ -34,15 +106,11 @@ const SYNTHETIC_SEASONS = ['1999-00', '2000-01', '2001-02'] as const;
 const SYNTHETIC_PLAYER_POOL_SIZE = 12;
 
 function syntheticRatings(): SimulationRatings {
-  return Object.fromEntries(
-    REQUIRED_RATING_KEYS.map((key) => [key, SYNTHETIC_RATING]),
-  ) as SimulationRatings;
+  return Object.fromEntries(REQUIRED_RATING_KEYS.map((key) => [key, SYNTHETIC_RATING])) as SimulationRatings;
 }
 
 function syntheticTendencies(): SimulationTendencies {
-  return Object.fromEntries(
-    HAVOC_TENDENCY_FIELDS.map((key) => [key, SYNTHETIC_TENDENCY]),
-  ) as SimulationTendencies;
+  return Object.fromEntries(HAVOC_TENDENCY_FIELDS.map((key) => [key, SYNTHETIC_TENDENCY])) as SimulationTendencies;
 }
 
 function syntheticHavocCard(input: {
@@ -134,13 +202,7 @@ function syntheticHavocOffer(input: {
 }
 
 function idleMember(participantId: HavocMultiplayerParticipantId): HavocMultiplayerMemberSnapshot {
-  return {
-    participantId,
-    displayName: participantId === 'p1' ? 'Host' : 'Guest',
-    online: false,
-    ready: false,
-    nextGameReady: null,
-  };
+  return { participantId, displayName: participantId === 'p1' ? 'Host' : 'Guest', online: false, ready: false, nextGameReady: null };
 }
 
 function withSeriesGame(
@@ -194,11 +256,7 @@ interface FallbackCommitment {
 
 interface RoomRecord
   extends
-    InMemoryRoomRecord<
-      HavocMultiplayerRoomSnapshot,
-      HavocMultiplayerVerificationReceipt,
-      FallbackCommitment
-    >,
+    InMemoryRoomRecord<HavocMultiplayerRoomSnapshot, HavocMultiplayerVerificationReceipt, FallbackCommitment>,
     InMemoryCommandRoom<HavocMultiplayerRoomSnapshot, HavocMultiplayerCommand> {
   rootSeed: string;
   expiresAt: number;
@@ -217,12 +275,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
   random: { seed: string } | { rng: () => number } | { bytes: (length: number) => Uint8Array };
 }): InMemoryHavocMultiplayerTransport {
   const clock = options.clock;
-  const store = createInMemoryRoomStore<
-    HavocMultiplayerRoomSnapshot,
-    HavocMultiplayerVerificationReceipt,
-    FallbackCommitment,
-    RoomRecord
-  >({
+  const store = createInMemoryRoomStore<HavocMultiplayerRoomSnapshot, HavocMultiplayerVerificationReceipt, FallbackCommitment, RoomRecord>({
     clock,
     random: options.random,
     roomIdPrefix: 'hm-',
@@ -239,12 +292,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
     rejectionCode: HavocMultiplayerCommandRejectionCode,
     revision: number,
   ): HavocMultiplayerCommandReceipt {
-    return commandReceiptWithoutOrdinal(
-      idSchema.parse(roomId),
-      commandIdSchema.parse(commandId),
-      rejectionCode,
-      revision,
-    );
+    return commandReceiptWithoutOrdinal(idSchema.parse(roomId), commandIdSchema.parse(commandId), rejectionCode, revision);
   }
 
   function stageDraftDeadline(record: RoomRecord): void {
@@ -301,12 +349,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
         revision: draft.revision + 1,
         turnOrdinal,
         activeParticipantId,
-        offer: syntheticHavocOffer({
-          rootSeed: record.rootSeed,
-          participantId: activeParticipantId,
-          turnOrdinal,
-          offerIndex: 0,
-        }),
+        offer: syntheticHavocOffer({ rootSeed: record.rootSeed, participantId: activeParticipantId, turnOrdinal, offerIndex: 0 }),
         picks,
         claimedPlayerIds,
       }),
@@ -316,19 +359,10 @@ export function createInMemoryHavocMultiplayerTransport(options: {
   }
 
   function failRoom(record: RoomRecord): void {
-    record.snapshot = {
-      ...record.snapshot,
-      phase: 'integrity-failed',
-      deadline: null,
-      broadcast: null,
-    };
+    record.snapshot = { ...record.snapshot, phase: 'integrity-failed', deadline: null, broadcast: null };
   }
 
-  function verifySeriesGame(
-    record: RoomRecord,
-    gameNumber: number,
-    confirmation: InMemoryGameConfirmation,
-  ): void {
+  function verifySeriesGame(record: RoomRecord, gameNumber: number, confirmation: InMemoryGameConfirmation): void {
     const series = record.snapshot.series;
     if (!series) return;
     const index = series.games.findIndex((game) => game.gameNumber === gameNumber);
@@ -343,27 +377,13 @@ export function createInMemoryHavocMultiplayerTransport(options: {
       resultDigest: confirmation.resultDigest,
       tapeDigest: confirmation.tapeDigest ?? null,
     };
-    const wins =
-      winner === 'p1'
-        ? { p1: series.wins.p1 + 1, p2: series.wins.p2 }
-        : { p1: series.wins.p1, p2: series.wins.p2 + 1 };
-    const champion =
-      wins.p1 >= HAVOC_MULTIPLAYER_SERIES_WINS
-        ? 'p1'
-        : wins.p2 >= HAVOC_MULTIPLAYER_SERIES_WINS
-          ? 'p2'
-          : null;
-    const games = series.games.map((entry, entryIndex) =>
-      entryIndex === index ? recorded : entry,
-    );
+    const wins = winner === 'p1' ? { p1: series.wins.p1 + 1, p2: series.wins.p2 } : { p1: series.wins.p1, p2: series.wins.p2 + 1 };
+    const champion = wins.p1 >= HAVOC_MULTIPLAYER_SERIES_WINS ? 'p1' : wins.p2 >= HAVOC_MULTIPLAYER_SERIES_WINS ? 'p2' : null;
+    const games = series.games.map((entry, entryIndex) => (entryIndex === index ? recorded : entry));
     record.gameVotes = emptyGameVotes();
     record.snapshot = {
       ...record.snapshot,
-      series: havocMultiplayerSeriesSnapshotSchema.parse({
-        wins,
-        games: champion === null ? games : games.slice(0, index + 1),
-        champion,
-      }),
+      series: havocMultiplayerSeriesSnapshotSchema.parse({ wins, games: champion === null ? games : games.slice(0, index + 1), champion }),
       broadcast: null,
       phase: champion === null ? 'preparing-game' : 'championship',
     };
@@ -394,9 +414,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
   }
 
   function hasIntegrityMismatch(record: RoomRecord): boolean {
-    const receiptDigests = new Set(
-      [...record.receipts.values()].map((receipt) => receipt.receiptDigest),
-    );
+    const receiptDigests = new Set([...record.receipts.values()].map((receipt) => receipt.receiptDigest));
     if (receiptDigests.size >= 2) return true;
     const p1 = record.gameVotes.confirmations['p1'];
     const p2 = record.gameVotes.confirmations['p2'];
@@ -428,22 +446,14 @@ export function createInMemoryHavocMultiplayerTransport(options: {
   function createRoomRecord(
     settingsInput: CreateInput,
     memberOnline?: { p1: boolean; p2: boolean },
-  ): {
-    snapshot: HavocMultiplayerRoomSnapshot;
-    code: HavocMultiplayerRoomCode;
-    membership: HavocMultiplayerRoomMembership;
-  } {
+  ): { snapshot: HavocMultiplayerRoomSnapshot; code: HavocMultiplayerRoomCode; membership: HavocMultiplayerRoomMembership } {
     const now = store.claimCreateSlot();
     const settings = havocMultiplayerRoomSettingsSchema.parse({
       schemaVersion: settingsInput.schemaVersion ?? HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
       variant: settingsInput.variant,
       versions: settingsInput.versions,
     });
-    const { roomId, code, rootSeed, codeExpiresAt } = allocateInMemoryRoom(
-      store,
-      HAVOC_MULTIPLAYER_ROOM_RETENTION_MS,
-      now,
-    );
+    const { roomId, code, rootSeed, codeExpiresAt } = allocateInMemoryRoom(store, HAVOC_MULTIPLAYER_ROOM_RETENTION_MS, now);
     const snapshot = havocMultiplayerRoomSnapshotSchema.parse({
       roomId,
       code,
@@ -491,12 +501,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
     store,
     clock,
     commandIdSchema,
-    accepted: (record) =>
-      record.commands.map((entry) => ({
-        commandId: entry.commandId,
-        actor: entry.actorParticipantId,
-        ordinal: null,
-      })),
+    accepted: (record) => record.commands.map((entry) => ({ commandId: entry.commandId, actor: entry.actorParticipantId, ordinal: null })),
     payloadSchema: () => havocMultiplayerCommandPayloadSchema,
     codes: HAVOC_MULTIPLAYER_REJECTION_CODES,
     rejectionReceipt: (record, commandId, rejectionCode) =>
@@ -535,12 +540,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
             firstPicker,
             turnOrdinal: 0,
             activeParticipantId: firstPicker,
-            offer: syntheticHavocOffer({
-              rootSeed: record.rootSeed,
-              participantId: firstPicker,
-              turnOrdinal: 0,
-              offerIndex: 0,
-            }),
+            offer: syntheticHavocOffer({ rootSeed: record.rootSeed, participantId: firstPicker, turnOrdinal: 0, offerIndex: 0 }),
             rerollsUsed: { p1: 0, p2: 0 },
             picks: [],
             claimedPlayerIds: [],
@@ -561,10 +561,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
         if (payload.offerId !== draft.offer.offerId) return 'offer-mismatch';
         const card = draft.offer.cards.find((candidate) => candidate.cardId === payload.cardId);
         if (card === undefined) return 'card-unavailable';
-        if (
-          payload.claimKey.playerId !== card.source.playerId ||
-          payload.claimKey.seasonKey !== card.source.seasonKey
-        ) {
+        if (payload.claimKey.playerId !== card.source.playerId || payload.claimKey.seasonKey !== card.source.seasonKey) {
           return 'offer-mismatch';
         }
         if (draft.claimedPlayerIds.includes(card.source.playerId)) return 'claim-taken';
@@ -582,26 +579,17 @@ export function createInMemoryHavocMultiplayerTransport(options: {
           return 'reroll-unavailable';
         }
         const rerollsUsed: HavocMultiplayerDraftState['rerollsUsed'] =
-          actor === 'p1'
-            ? { p1: 1, p2: draft.rerollsUsed.p2 }
-            : { p1: draft.rerollsUsed.p1, p2: 1 };
+          actor === 'p1' ? { p1: 1, p2: draft.rerollsUsed.p2 } : { p1: draft.rerollsUsed.p1, p2: 1 };
         record.fallback = null;
         record.snapshot = {
           ...record.snapshot,
           draft: havocMultiplayerDraftStateSchema.parse({
             ...draft,
             revision: draft.revision + 1,
-            offer: syntheticHavocOffer({
-              rootSeed: record.rootSeed,
-              participantId: actor,
-              turnOrdinal: draft.turnOrdinal,
-              offerIndex: 1,
-            }),
+            offer: syntheticHavocOffer({ rootSeed: record.rootSeed, participantId: actor, turnOrdinal: draft.turnOrdinal, offerIndex: 1 }),
             rerollsUsed,
           }),
-          deadline: record.snapshot.deadline
-            ? { ...record.snapshot.deadline, fallback: null }
-            : null,
+          deadline: record.snapshot.deadline ? { ...record.snapshot.deadline, fallback: null } : null,
         };
       } else if (payload.kind === 'timeout-pick') {
         const draft = record.snapshot.draft;
@@ -610,11 +598,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
           return 'invalid-phase';
         }
         if (!deadline || clock() < Date.parse(deadline.at)) return 'deadline-passed';
-        if (
-          payload.turnOrdinal !== draft.turnOrdinal ||
-          actor !== deadline.participantId ||
-          actor !== draft.activeParticipantId
-        ) {
+        if (payload.turnOrdinal !== draft.turnOrdinal || actor !== deadline.participantId || actor !== draft.activeParticipantId) {
           return 'wrong-turn';
         }
         const commitment = record.fallback;
@@ -637,17 +621,11 @@ export function createInMemoryHavocMultiplayerTransport(options: {
       } else if (payload.kind === 'ready-next-game') {
         const series = record.snapshot.series;
         const current = series ? currentGameNumberOf(series) : null;
-        if (
-          !series ||
-          current === null ||
-          (phase !== 'lineup-showdown' && phase !== 'preparing-game' && phase !== 'game-results')
-        ) {
+        if (!series || current === null || (phase !== 'lineup-showdown' && phase !== 'preparing-game' && phase !== 'game-results')) {
           return 'invalid-phase';
         }
         if (payload.gameNumber !== current) return 'wrong-turn';
-        record.snapshot = withMemberPatch(record.snapshot, actor, {
-          nextGameReady: payload.gameNumber,
-        });
+        record.snapshot = withMemberPatch(record.snapshot, actor, { nextGameReady: payload.gameNumber });
         if (phase !== 'preparing-game') {
           record.snapshot = { ...record.snapshot, phase: 'preparing-game' };
         }
@@ -659,9 +637,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
         const current = series ? currentGameNumberOf(series) : null;
         if (!series || current === null || phase !== 'preparing-game') return 'invalid-phase';
         if (payload.gameNumber !== current) return 'wrong-turn';
-        const readyCount = record.snapshot.members.filter(
-          (member) => member.nextGameReady === payload.gameNumber,
-        ).length;
+        const readyCount = record.snapshot.members.filter((member) => member.nextGameReady === payload.gameNumber).length;
         const readiness = broadcastReadiness({
           readyCount,
           auto: payload.auto,
@@ -671,28 +647,15 @@ export function createInMemoryHavocMultiplayerTransport(options: {
         });
         if (readiness === 'blocked') return 'deadline-passed';
         if (readiness === 'auto') {
-          record.snapshot = {
-            ...record.snapshot,
-            members: membersReadyForGame(record.snapshot.members, payload.gameNumber),
-          };
+          record.snapshot = { ...record.snapshot, members: membersReadyForGame(record.snapshot.members, payload.gameNumber) };
         }
         record.snapshot = {
           ...record.snapshot,
           phase: 'broadcasting',
-          broadcast: {
-            gameNumber: payload.gameNumber,
-            durationMs: HAVOC_MULTIPLAYER_BROADCAST_MS,
-            startedAt: nowIso(clock),
-          },
-          members: record.snapshot.members.map((member) => ({
-            ...member,
-            nextGameReady: null,
-          })),
+          broadcast: { gameNumber: payload.gameNumber, durationMs: HAVOC_MULTIPLAYER_BROADCAST_MS, startedAt: nowIso(clock) },
+          members: record.snapshot.members.map((member) => ({ ...member, nextGameReady: null })),
         };
-        record.snapshot = withSeriesGame(record.snapshot, payload.gameNumber, (game) => ({
-          ...game,
-          status: 'broadcast',
-        }));
+        record.snapshot = withSeriesGame(record.snapshot, payload.gameNumber, (game) => ({ ...game, status: 'broadcast' }));
       } else if (payload.kind === 'propose-result') {
         const series = record.snapshot.series;
         const current = series ? currentGameNumberOf(series) : null;
@@ -701,10 +664,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
         }
         if (payload.gameNumber !== current) return 'wrong-turn';
         recordGameProposal(record.gameVotes, actor, payload);
-        record.snapshot = {
-          ...record.snapshot,
-          phase: phase === 'broadcasting' ? 'game-results' : phase,
-        };
+        record.snapshot = { ...record.snapshot, phase: phase === 'broadcasting' ? 'game-results' : phase };
         record.snapshot = withSeriesGame(record.snapshot, payload.gameNumber, (game) => ({
           ...game,
           status: 'proposed',
@@ -728,41 +688,25 @@ export function createInMemoryHavocMultiplayerTransport(options: {
         );
         if (!hasProposal) return 'command-conflict';
         recordGameConfirmation(record.gameVotes, actor, payload);
-        record.snapshot = {
-          ...record.snapshot,
-          phase: phase === 'broadcasting' ? 'game-results' : phase,
-        };
+        record.snapshot = { ...record.snapshot, phase: phase === 'broadcasting' ? 'game-results' : phase };
         resolveConfirmations(record, payload.gameNumber);
       } else if (payload.kind === 'rematch-request') {
         if (phase !== 'championship') return 'invalid-phase';
         record.rematchRequests.add(actor);
       } else if (payload.kind === 'rematch-confirm') {
         if (phase !== 'championship') return 'invalid-phase';
-        if (
-          record.snapshot.successorRoomId === null &&
-          ![...record.rematchRequests].some((requester) => requester !== actor)
-        ) {
+        if (record.snapshot.successorRoomId === null && ![...record.rematchRequests].some((requester) => requester !== actor)) {
           return 'command-conflict';
         }
         if (record.snapshot.successorRoomId === null) {
           const successor = createRoomRecord(
+            { variant: record.snapshot.settings.variant, versions: record.snapshot.settings.versions },
             {
-              variant: record.snapshot.settings.variant,
-              versions: record.snapshot.settings.versions,
-            },
-            {
-              p1:
-                record.snapshot.members.find((member) => member.participantId === 'p1')?.online ??
-                true,
-              p2:
-                record.snapshot.members.find((member) => member.participantId === 'p2')?.online ??
-                false,
+              p1: record.snapshot.members.find((member) => member.participantId === 'p1')?.online ?? true,
+              p2: record.snapshot.members.find((member) => member.participantId === 'p2')?.online ?? false,
             },
           );
-          record.snapshot = {
-            ...record.snapshot,
-            successorRoomId: successor.snapshot.roomId,
-          };
+          record.snapshot = { ...record.snapshot, successorRoomId: successor.snapshot.roomId };
         }
       } else {
         record.snapshot = withMemberPatch(record.snapshot, actor, { online: false });
@@ -782,17 +726,10 @@ export function createInMemoryHavocMultiplayerTransport(options: {
   >({
     store,
     clock,
-    markOnline: (snapshot, participantId, online) =>
-      withMemberPatch(snapshot, participantId, { online }),
-    removeGuest: (snapshot, nextCode) => ({
-      ...withMemberPatch(snapshot, 'p2', idleMember('p2')),
-      code: nextCode,
-    }),
+    markOnline: (snapshot, participantId, online) => withMemberPatch(snapshot, participantId, { online }),
+    removeGuest: (snapshot, nextCode) => ({ ...withMemberPatch(snapshot, 'p2', idleMember('p2')), code: nextCode }),
     beforeJoin: (record) => {
-      if (
-        record.snapshot.phase === 'championship' ||
-        record.snapshot.phase === 'integrity-failed'
-      ) {
+      if (record.snapshot.phase === 'championship' || record.snapshot.phase === 'integrity-failed') {
         throw roomError('room-full', 'room-full', false);
       }
     },
@@ -808,8 +745,7 @@ export function createInMemoryHavocMultiplayerTransport(options: {
     buildFallback: ({ record, cursor, payload, deadline }) => {
       const parsed = havocMultiplayerCommandPayloadSchema.safeParse(payload);
       const draft = record.snapshot.draft;
-      const timeoutPick =
-        parsed.success && parsed.data.kind === 'timeout-pick' ? parsed.data : null;
+      const timeoutPick = parsed.success && parsed.data.kind === 'timeout-pick' ? parsed.data : null;
       if (
         !timeoutPick ||
         !draft ||
@@ -818,23 +754,11 @@ export function createInMemoryHavocMultiplayerTransport(options: {
         timeoutPick.offerId !== draft.offer.offerId ||
         !draft.offer.cards.some((card) => card.cardId === timeoutPick.cardId)
       ) {
-        throw roomError(
-          'commit-fallback: payload must match the deadline timeout-pick',
-          'illegal-move',
-          false,
-        );
+        throw roomError('commit-fallback: payload must match the deadline timeout-pick', 'illegal-move', false);
       }
-      record.snapshot = {
-        ...record.snapshot,
-        deadline: { ...deadline, fallback: timeoutPick },
-      };
+      record.snapshot = { ...record.snapshot, deadline: { ...deadline, fallback: timeoutPick } };
       record.updatedAt = clock();
-      return {
-        cursor,
-        participantId: deadline.participantId,
-        turnOrdinal: timeoutPick.turnOrdinal,
-        payload: timeoutPick,
-      };
+      return { cursor, participantId: deadline.participantId, turnOrdinal: timeoutPick.turnOrdinal, payload: timeoutPick };
     },
     deadlineAt: (deadline) => deadline.at,
     timeoutCommandId: (deadline) => cursorTimeoutCommandId(deadline.cursor),
@@ -852,17 +776,10 @@ export function createInMemoryHavocMultiplayerTransport(options: {
       touch: true,
       create: (record) => {
         const created = createRoomRecord(
+          { variant: record.snapshot.settings.variant, versions: record.snapshot.settings.versions },
           {
-            variant: record.snapshot.settings.variant,
-            versions: record.snapshot.settings.versions,
-          },
-          {
-            p1:
-              record.snapshot.members.find((member) => member.participantId === 'p1')?.online ??
-              true,
-            p2:
-              record.snapshot.members.find((member) => member.participantId === 'p2')?.online ??
-              false,
+            p1: record.snapshot.members.find((member) => member.participantId === 'p1')?.online ?? true,
+            p2: record.snapshot.members.find((member) => member.participantId === 'p2')?.online ?? false,
           },
         );
         return { snapshot: created.snapshot, code: created.code };

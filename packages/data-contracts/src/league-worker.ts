@@ -13,14 +13,9 @@ export const leagueWorkerComputeRequestSchema = z.object({
   bracket: opponentBracketCoreSchema,
   profile: eraSimulationProfileSchema,
 });
-export const leagueWorkerCancelRequestSchema = z.object({
-  ...workerEnvelopeShape(LEAGUE_WORKER_WIRE_SCHEMA_VERSION, 'cancel'),
-});
+export const leagueWorkerCancelRequestSchema = z.object({ ...workerEnvelopeShape(LEAGUE_WORKER_WIRE_SCHEMA_VERSION, 'cancel') });
 
-export const leagueWorkerRequestSchema = z.discriminatedUnion('type', [
-  leagueWorkerComputeRequestSchema,
-  leagueWorkerCancelRequestSchema,
-]);
+export const leagueWorkerRequestSchema = z.discriminatedUnion('type', [leagueWorkerComputeRequestSchema, leagueWorkerCancelRequestSchema]);
 
 export const leagueWorkerProgressMessageSchema = z.object({
   ...workerEnvelopeShape(LEAGUE_WORKER_WIRE_SCHEMA_VERSION, 'progress'),

@@ -17,9 +17,7 @@
 
   onMount(() => {
     let mounted = true;
-    const opened = openService(
-      () => new CapRushSeasonController(getCapRushService(), new CapRushRunner()),
-    );
+    const opened = openService(() => new CapRushSeasonController(getCapRushService(), new CapRushRunner()));
     if (!opened.ok) {
       serviceError = opened.error;
       return;

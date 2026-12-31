@@ -21,7 +21,8 @@ export type PortraitTier = z.infer<typeof portraitTierSchema>;
 
 export const PORTRAIT_BUILD_VIBES = ['guard', 'wing', 'big'] as const;
 export const portraitBuildVibeSchema = z.enum(PORTRAIT_BUILD_VIBES);
-export type PortraitBuildVibe = z.infer<typeof portraitBuildVibeSchema>;export type PortraitBuildTag = PortraitBuildVibe;
+export type PortraitBuildVibe = z.infer<typeof portraitBuildVibeSchema>;
+export type PortraitBuildTag = PortraitBuildVibe;
 
 export const PORTRAIT_AGE_LOOKS = ['rookie', 'prime', 'vet'] as const;
 export const portraitAgeLookSchema = z.enum(PORTRAIT_AGE_LOOKS);
@@ -37,7 +38,8 @@ export const PORTRAIT_REGION_BUCKETS = [
   'pacific-islander',
 ] as const;
 export const portraitRegionBucketSchema = z.enum(PORTRAIT_REGION_BUCKETS);
-export type PortraitRegionBucket = z.infer<typeof portraitRegionBucketSchema>;export const portraitHeritageBucketSchema = portraitRegionBucketSchema;
+export type PortraitRegionBucket = z.infer<typeof portraitRegionBucketSchema>;
+export const portraitHeritageBucketSchema = portraitRegionBucketSchema;
 export type PortraitHeritageBucket = PortraitRegionBucket;
 
 export const PORTRAIT_FACE_GEAR_TAGS = [
@@ -64,25 +66,16 @@ export const PORTRAIT_OVERLAY_FACE_GEAR_TAGS = [
   'earring',
   'nose-tape',
 ] as const;
-export const portraitOverlayFaceGearSchema = z.enum(PORTRAIT_OVERLAY_FACE_GEAR_TAGS);export const PORTRAIT_CROP_VARIANTS = ['tight', 'standard', 'wide'] as const;
+export const portraitOverlayFaceGearSchema = z.enum(PORTRAIT_OVERLAY_FACE_GEAR_TAGS);
+export const PORTRAIT_CROP_VARIANTS = ['tight', 'standard', 'wide'] as const;
 export const portraitCropVariantSchema = z.enum(PORTRAIT_CROP_VARIANTS);
 export type PortraitCropVariant = z.infer<typeof portraitCropVariantSchema>;
 
-export const PORTRAIT_COLLAR_VIBES = [
-  'tank',
-  'compression-tee',
-  'hoodie',
-  'draft-suit-cap',
-] as const;
+export const PORTRAIT_COLLAR_VIBES = ['tank', 'compression-tee', 'hoodie', 'draft-suit-cap'] as const;
 export const portraitCollarVibeSchema = z.enum(PORTRAIT_COLLAR_VIBES);
 export type PortraitCollarVibe = z.infer<typeof portraitCollarVibeSchema>;
 
-export const PORTRAIT_LIGHTING_MOODS = [
-  'team-glow',
-  '90s-flash',
-  'cold-villain-red',
-  'midnight-ice',
-] as const;
+export const PORTRAIT_LIGHTING_MOODS = ['team-glow', '90s-flash', 'cold-villain-red', 'midnight-ice'] as const;
 export const portraitLightingMoodSchema = z.enum(PORTRAIT_LIGHTING_MOODS);
 export type PortraitLightingMood = z.infer<typeof portraitLightingMoodSchema>;
 
@@ -90,17 +83,7 @@ export const PORTRAIT_ERA_FILTERS = ['1990s', '2000s', '2010s', '2020s', '2030s'
 export const portraitEraFilterSchema = z.enum(PORTRAIT_ERA_FILTERS);
 export type PortraitEraFilter = z.infer<typeof portraitEraFilterSchema>;
 
-export const PORTRAIT_STYLE_TAGS = [
-  'short-fade',
-  'buzz-cut',
-  'locs',
-  'braids',
-  'curls',
-  'afro',
-  'swept-back',
-  'bald',
-  'waves',
-] as const;
+export const PORTRAIT_STYLE_TAGS = ['short-fade', 'buzz-cut', 'locs', 'braids', 'curls', 'afro', 'swept-back', 'bald', 'waves'] as const;
 export const portraitStyleTagSchema = z.enum(PORTRAIT_STYLE_TAGS);
 export type PortraitStyleTag = z.infer<typeof portraitStyleTagSchema>;
 
@@ -115,14 +98,7 @@ export const PORTRAIT_SKIN_TONES = ['light', 'medium', 'tan', 'brown', 'deep'] a
 export const portraitSkinToneSchema = z.enum(PORTRAIT_SKIN_TONES);
 export type PortraitSkinTone = z.infer<typeof portraitSkinToneSchema>;
 
-export const PORTRAIT_HAIR_COLORS = [
-  'black',
-  'dark-brown',
-  'brown',
-  'blonde',
-  'red',
-  'gray',
-] as const;
+export const PORTRAIT_HAIR_COLORS = ['black', 'dark-brown', 'brown', 'blonde', 'red', 'gray'] as const;
 export const portraitHairColorSchema = z.enum(PORTRAIT_HAIR_COLORS);
 export type PortraitHairColor = z.infer<typeof portraitHairColorSchema>;
 
@@ -131,36 +107,17 @@ export const portraitNoseShapeSchema = z.enum(PORTRAIT_NOSE_SHAPES);
 export type PortraitNoseShape = z.infer<typeof portraitNoseShapeSchema>;
 
 export const portraitAppearanceSchema = z
-  .object({
-    skinTone: portraitSkinToneSchema,
-    hairColor: portraitHairColorSchema.nullable(),
-    noseShape: portraitNoseShapeSchema,
-  })
+  .object({ skinTone: portraitSkinToneSchema, hairColor: portraitHairColorSchema.nullable(), noseShape: portraitNoseShapeSchema })
   .strict();
 export type PortraitAppearance = z.infer<typeof portraitAppearanceSchema>;
 
-export const PORTRAIT_SOURCE_KINDS = [
-  'deck',
-  'local-upload',
-  'one-time-ai',
-  'external-pack-ref',
-] as const;
+export const PORTRAIT_SOURCE_KINDS = ['deck', 'local-upload', 'one-time-ai', 'external-pack-ref'] as const;
 export const portraitSourceKindSchema = z.enum(PORTRAIT_SOURCE_KINDS);
 export type PortraitSourceKind = z.infer<typeof portraitSourceKindSchema>;
 
 export const portraitSourceSchema = z.discriminatedUnion('kind', [
-  z
-    .object({
-      kind: z.literal('deck'),
-      deckId: z.string().min(1).max(64),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal('local-upload'),
-      assetRef: z.string().min(1).max(128),
-    })
-    .strict(),
+  z.object({ kind: z.literal('deck'), deckId: z.string().min(1).max(64) }).strict(),
+  z.object({ kind: z.literal('local-upload'), assetRef: z.string().min(1).max(128) }).strict(),
   z
     .object({
       kind: z.literal('one-time-ai'),
@@ -168,13 +125,7 @@ export const portraitSourceSchema = z.discriminatedUnion('kind', [
       promptTemplateId: z.string().min(1).max(64).nullable(),
     })
     .strict(),
-  z
-    .object({
-      kind: z.literal('external-pack-ref'),
-      packRef: z.string().min(1).max(128),
-      assetId: z.string().min(1).max(128),
-    })
-    .strict(),
+  z.object({ kind: z.literal('external-pack-ref'), packRef: z.string().min(1).max(128), assetId: z.string().min(1).max(128) }).strict(),
 ]);
 export const PORTRAIT_FALLBACK_REASONS = [
   'age-look-relaxed',
@@ -201,9 +152,7 @@ export const portraitDeckSlotSchema = z
     supportsFaceGear: z.boolean(),
     styleTag: portraitStyleTagSchema.nullable(),
     familyPoolTag: z.string().regex(familyPoolTagPattern).max(48),
-    compatibleFaceGear: z
-      .array(portraitOverlayFaceGearSchema)
-      .max(PORTRAIT_OVERLAY_FACE_GEAR_TAGS.length),
+    compatibleFaceGear: z.array(portraitOverlayFaceGearSchema).max(PORTRAIT_OVERLAY_FACE_GEAR_TAGS.length),
     source: portraitSourceSchema,
   })
   .strict()
@@ -219,11 +168,7 @@ export const portraitDeckSlotSchema = z
       addIssue(ctx, ['supportsFaceGear'], 'hero portrait slots must support face gear');
     }
     if (!slot.supportsFaceGear && slot.compatibleFaceGear.length > 0) {
-      addIssue(
-        ctx,
-        ['compatibleFaceGear'],
-        'non-face-gear portrait slots cannot list compatibleFaceGear',
-      );
+      addIssue(ctx, ['compatibleFaceGear'], 'non-face-gear portrait slots cannot list compatibleFaceGear');
     }
   });
 export type PortraitDeckSlot = z.infer<typeof portraitDeckSlotSchema>;
@@ -296,21 +241,13 @@ export const prospectPortraitDescriptorSchema = z
   .superRefine((descriptor, ctx) => {
     const prefix = descriptor.tier === 'hero' ? 'pp-hero-' : 'pp-std-';
     if (!descriptor.portraitId.startsWith(prefix)) {
-      addIssue(
-        ctx,
-        ['portraitId'],
-        `portraitId ${descriptor.portraitId} must start with ${prefix}`,
-      );
+      addIssue(ctx, ['portraitId'], `portraitId ${descriptor.portraitId} must start with ${prefix}`);
     }
     if (descriptor.recipe.mirror && !descriptor.symmetrical) {
       addIssue(ctx, ['recipe', 'mirror'], 'mirror requires a symmetrical portrait slot');
     }
     if (descriptor.recipe.faceGear !== 'none' && !descriptor.supportsFaceGear) {
-      addIssue(
-        ctx,
-        ['recipe', 'faceGear'],
-        'face gear requires a portrait slot with supportsFaceGear',
-      );
+      addIssue(ctx, ['recipe', 'faceGear'], 'face gear requires a portrait slot with supportsFaceGear');
     }
   });
 export type ProspectPortraitDescriptor = z.infer<typeof prospectPortraitDescriptorSchema>;
@@ -335,10 +272,7 @@ export const portraitDealRecordSchema = z
 export type PortraitDealRecord = z.infer<typeof portraitDealRecordSchema>;
 
 export const portraitDeckStateSchema = z
-  .object({
-    cooldownYears: z.number().int().min(20).max(25),
-    deals: z.array(portraitDealRecordSchema),
-  })
+  .object({ cooldownYears: z.number().int().min(20).max(25), deals: z.array(portraitDealRecordSchema) })
   .strict();
 export type PortraitDeckState = z.infer<typeof portraitDeckStateSchema>;
 

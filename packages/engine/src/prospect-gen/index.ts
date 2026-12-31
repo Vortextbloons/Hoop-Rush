@@ -30,7 +30,16 @@ export {
   type GenerateProspectDraftClassInput,
   type GenerateProspectDraftClassResult,
 } from './class-generator.ts';
-export { prospectDynastyDigest, simulateProspectDynasty, spotlightForClass, type ClassSpotlight, type ProspectDynastyAudit, type SimulateProspectDynastyInput, type SimulateProspectDynastyResult, type WeirdBuildEntry } from './dynasty.ts';
+export {
+  prospectDynastyDigest,
+  simulateProspectDynasty,
+  spotlightForClass,
+  type ClassSpotlight,
+  type ProspectDynastyAudit,
+  type SimulateProspectDynastyInput,
+  type SimulateProspectDynastyResult,
+  type WeirdBuildEntry,
+} from './dynasty.ts';
 export { MOCK_PORTRAIT_DECK_ID, MOCK_STANDARD_PORTRAIT_COUNTS, createMockPortraitDeckManifest } from './mock-deck.ts';
 export {
   MONIKER_BIG_TEMPLATES,
@@ -52,7 +61,21 @@ export {
   type GenerateNameInput,
   type HypeNicknameInput,
 } from './names.ts';
-export { REGION_BUCKET_FALLBACK_ORDER, countPortraitDeckTags, createPortraitDeckState, dealClassPortraits, lotteryPickCountFor, retirePortraitDealsBeforeYear, rollPortraitRecipe, type DealClassPortraitsInput, type DealClassPortraitsResult, type PortraitDealCandidate, type PortraitDealRecord, type PortraitDeckState, type PortraitFallbackEvent } from './portrait-deck.ts';
+export {
+  REGION_BUCKET_FALLBACK_ORDER,
+  countPortraitDeckTags,
+  createPortraitDeckState,
+  dealClassPortraits,
+  lotteryPickCountFor,
+  retirePortraitDealsBeforeYear,
+  rollPortraitRecipe,
+  type DealClassPortraitsInput,
+  type DealClassPortraitsResult,
+  type PortraitDealCandidate,
+  type PortraitDealRecord,
+  type PortraitDeckState,
+  type PortraitFallbackEvent,
+} from './portrait-deck.ts';
 export {
   DEFAULT_PORTRAIT_BLUEPRINT_HEADROOM_PCT,
   buildPortraitGenerationBlueprint,

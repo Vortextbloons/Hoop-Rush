@@ -1,11 +1,60 @@
-import { PROGRESSION_TENDENCY_KEYS, PROSPECT_REGIONS, REQUIRED_RATING_KEYS, SEASON_DURABILITY_VERSION, SEASON_STAMINA_VERSION, type BloodlineParent, type UniverseContract, type UniversePlayer, type UniverseProspect, type PlayerId, type PlayerVersionId, type Position, type ProspectBloodline, type ProspectBloodlineRelation, type ProspectClassTheme, type ProspectHiddenArc, type ProspectHypeTag, type ProspectOriginPath, type ProspectRegion, type Seed, type SimulationRatings, type SimulationTendencies } from '@hoop-rush/data-contracts';
+import {
+  PROGRESSION_TENDENCY_KEYS,
+  PROSPECT_REGIONS,
+  REQUIRED_RATING_KEYS,
+  SEASON_DURABILITY_VERSION,
+  SEASON_STAMINA_VERSION,
+  type BloodlineParent,
+  type UniverseContract,
+  type UniversePlayer,
+  type UniverseProspect,
+  type PlayerId,
+  type PlayerVersionId,
+  type Position,
+  type ProspectBloodline,
+  type ProspectBloodlineRelation,
+  type ProspectClassTheme,
+  type ProspectHiddenArc,
+  type ProspectHypeTag,
+  type ProspectOriginPath,
+  type ProspectRegion,
+  type Seed,
+  type SimulationRatings,
+  type SimulationTendencies,
+} from '@hoop-rush/data-contracts';
 import { assignProgressionTrajectory, progressionSummaryOf } from '../progression/index.ts';
 import { archetypeLabelFor, shadesOfCompsFor } from '../draft-lab/scouting.ts';
 import { clamp, round1, round2 } from '../domain/math.ts';
 import { createRng } from '../sim/rng.ts';
 import { progressionTrajectoryForArc } from '../prospect-gen/adapters.ts';
-import { BASE_REGION_WEIGHTS, CLASS_THEME_DEFINITIONS, MOCK_BLOODLINE_ARCHIVE, ORIGIN_PATH_DEFINITIONS, PRIMARY_SKILL_PHRASES, bloodlineTraitFor, chooseClassTheme, chooseGreenFlag, chooseHiddenArc, chooseMotivation, chooseOriginDetail, chooseOriginPath, choosePosition, chooseRedFlag, chooseRegion, relationLabel, type RatingKey, type TendencyKey } from '../prospect-gen/backgrounds.ts';
-import { ADJACENT_POSITIONS, POSITION_RATING_OFFSETS, POSITION_TENDENCY_BASE, WEIGHT_FACTORS, pickEmphasis, type EmphasisPackage } from '../prospect-gen/profiles.ts';
+import {
+  BASE_REGION_WEIGHTS,
+  CLASS_THEME_DEFINITIONS,
+  MOCK_BLOODLINE_ARCHIVE,
+  ORIGIN_PATH_DEFINITIONS,
+  PRIMARY_SKILL_PHRASES,
+  bloodlineTraitFor,
+  chooseClassTheme,
+  chooseGreenFlag,
+  chooseHiddenArc,
+  chooseMotivation,
+  chooseOriginDetail,
+  chooseOriginPath,
+  choosePosition,
+  chooseRedFlag,
+  chooseRegion,
+  relationLabel,
+  type RatingKey,
+  type TendencyKey,
+} from '../prospect-gen/backgrounds.ts';
+import {
+  ADJACENT_POSITIONS,
+  POSITION_RATING_OFFSETS,
+  POSITION_TENDENCY_BASE,
+  WEIGHT_FACTORS,
+  pickEmphasis,
+  type EmphasisPackage,
+} from '../prospect-gen/profiles.ts';
 import { generateHypeNickname, generateProspectName, normalizeNameKey, regionNamePool } from '../prospect-gen/names.ts';
 import { formatHeight, positionLabel, seededRngSeed } from '../prospect-gen/util.ts';
 import { buildProspectIdentity } from './prospect-identity.ts';
@@ -37,21 +86,13 @@ const UNICORN_RATING_DELTA: Readonly<Partial<Record<RatingKey, number>>> = {
  * from every taken name. If the region pool is somehow exhausted, a
  * deterministic numeric suffix guarantees the fallback still differs.
  */
-export function syntheticNameForSeed(input: {
-  readonly seed: Seed;
-  readonly takenNames?: ReadonlySet<string>;
-}): string {
+export function syntheticNameForSeed(input: { readonly seed: Seed; readonly takenNames?: ReadonlySet<string> }): string {
   const rng = createRng(`${input.seed}:names`);
   const takenKeys = new Set([...(input.takenNames ?? [])].map((name) => normalizeNameKey(name)));
   const regionWeights = PROSPECT_REGIONS.map((region) => BASE_REGION_WEIGHTS[region]);
   const region = rng.weightedPick(PROSPECT_REGIONS, regionWeights);
   try {
-    return generateProspectName({
-      rng,
-      region,
-      usedNameKeys: takenKeys,
-      classSurnames: new Map(),
-    }).displayName;
+    return generateProspectName({ rng, region, usedNameKeys: takenKeys, classSurnames: new Map() }).displayName;
   } catch {
     const pool = regionNamePool(region);
     const first = rng.pick(pool.firstNames);
@@ -67,10 +108,7 @@ export function syntheticNameForSeed(input: {
 }
 
 const POSITION_BODY_RANGES: Readonly<
-  Record<
-    Position,
-    { readonly height: readonly [number, number]; readonly weight: readonly [number, number] }
-  >
+  Record<Position, { readonly height: readonly [number, number]; readonly weight: readonly [number, number] }>
 > = {
   PG: { height: [71, 76], weight: [165, 205] },
   SG: { height: [73, 79], weight: [175, 220] },
@@ -79,10 +117,7 @@ const POSITION_BODY_RANGES: Readonly<
   C: { height: [80, 88], weight: [220, 285] },
 };
 
-function bodyForPosition(
-  primary: Position,
-  rng: ReturnType<typeof createRng>,
-): { heightInches: number; weightLbs: number } {
+function bodyForPosition(primary: Position, rng: ReturnType<typeof createRng>): { heightInches: number; weightLbs: number } {
   const range = POSITION_BODY_RANGES[primary];
   const heightInches = range.height[0] + rng.nextInt(0, range.height[1] - range.height[0]);
   // Weight follows height (BMI-coherent) instead of an independent uniform
@@ -109,8 +144,7 @@ function buildProspectBody(input: {
   }
   if (input.isUnicorn) {
     if (input.primaryPosition === 'C') height = 86 + input.rng.nextInt(0, 2);
-    else if (input.primaryPosition === 'PF' || input.primaryPosition === 'SF')
-      height = 81 + input.rng.nextInt(0, 2);
+    else if (input.primaryPosition === 'PF' || input.primaryPosition === 'SF') height = 81 + input.rng.nextInt(0, 2);
     else height = 78 + input.rng.nextInt(0, 2);
   } else if (input.originPath === 'late-bloomer' && input.primaryPosition === 'PF') {
     // Growth-spurt bigs: grew into the frontcourt late.
@@ -121,11 +155,7 @@ function buildProspectBody(input: {
     Math.round(height * WEIGHT_FACTORS[input.primaryPosition] + input.rng.nextInt(-8, 8)) +
     (input.theme === 'land-of-the-giants' ? 6 : 0) +
     (input.isUnicorn && input.primaryPosition === 'C' ? 10 : 0);
-  const weightLbs = clamp(
-    formulaWeight,
-    Math.min(range.weight[0], 150),
-    Math.max(range.weight[1], 320),
-  );
+  const weightLbs = clamp(formulaWeight, Math.min(range.weight[0], 150), Math.max(range.weight[1], 320));
   const playable = new Set<Position>([input.primaryPosition]);
   const adjacent = ADJACENT_POSITIONS[input.primaryPosition];
   if (adjacent[0] !== undefined && input.rng.chance(0.62)) playable.add(adjacent[0]);
@@ -150,12 +180,7 @@ interface RatingBuildExtras {
   readonly isUnicorn?: boolean;
 }
 
-function buildRatings(input: {
-  overall: number;
-  primary: Position;
-  seed: Seed;
-  extras?: RatingBuildExtras;
-}): SimulationRatings {
+function buildRatings(input: { overall: number; primary: Position; seed: Seed; extras?: RatingBuildExtras }): SimulationRatings {
   const rng = createRng(`${input.seed}:ratings:${input.primary}`);
   const offsets = POSITION_RATING_OFFSETS[input.primary];
   const extras = input.extras ?? {};
@@ -220,15 +245,9 @@ function buildTendencies(input: {
 
 function skillsOf(ratings: SimulationRatings) {
   return {
-    shooting: clampRating(
-      ratings.threePoint * 0.45 + ratings.midrange * 0.3 + ratings.freeThrow * 0.25,
-    ),
-    creation: clampRating(
-      ratings.ballHandling * 0.4 + ratings.passing * 0.35 + ratings.offensiveIq * 0.25,
-    ),
-    defense: clampRating(
-      (ratings.perimeterDefense + ratings.interiorDefense + ratings.defensiveIq) / 3,
-    ),
+    shooting: clampRating(ratings.threePoint * 0.45 + ratings.midrange * 0.3 + ratings.freeThrow * 0.25),
+    creation: clampRating(ratings.ballHandling * 0.4 + ratings.passing * 0.35 + ratings.offensiveIq * 0.25),
+    defense: clampRating((ratings.perimeterDefense + ratings.interiorDefense + ratings.defensiveIq) / 3),
     rebounding: clampRating((ratings.offensiveRebound + ratings.defensiveRebound) / 2),
     athleticism: clampRating((ratings.speed + ratings.strength + ratings.vertical) / 3),
   };
@@ -240,25 +259,12 @@ function buildHealthProfiles(input: { overall: number; primary: Position; seed: 
 } {
   const rng = createRng(`${input.seed}:health:${input.primary}`);
   const bigPenalty = input.primary === 'C' ? 4 : input.primary === 'PF' ? 2 : 0;
-  const staminaRating = Math.round(
-    clamp(60 + (input.overall - 60) * 0.4 - bigPenalty + (rng.next() * 2 - 1) * 8, 45, 95),
-  );
-  const durabilityRating = Math.round(
-    clamp(64 + (input.overall - 60) * 0.3 - bigPenalty + (rng.next() * 2 - 1) * 12, 45, 95),
-  );
-  const historicalMpg = round1(
-    clamp(14 + (input.overall - 60) * 0.5 - bigPenalty * 0.4 + (rng.next() * 2 - 1) * 4, 8, 38),
-  );
+  const staminaRating = Math.round(clamp(60 + (input.overall - 60) * 0.4 - bigPenalty + (rng.next() * 2 - 1) * 8, 45, 95));
+  const durabilityRating = Math.round(clamp(64 + (input.overall - 60) * 0.3 - bigPenalty + (rng.next() * 2 - 1) * 12, 45, 95));
+  const historicalMpg = round1(clamp(14 + (input.overall - 60) * 0.5 - bigPenalty * 0.4 + (rng.next() * 2 - 1) * 4, 8, 38));
   return {
-    stamina: {
-      rating: staminaRating,
-      historicalMpg,
-      derivationVersion: SEASON_STAMINA_VERSION,
-    },
-    durability: {
-      rating: durabilityRating,
-      derivationVersion: SEASON_DURABILITY_VERSION,
-    },
+    stamina: { rating: staminaRating, historicalMpg, derivationVersion: SEASON_STAMINA_VERSION },
+    durability: { rating: durabilityRating, derivationVersion: SEASON_DURABILITY_VERSION },
   };
 }
 
@@ -287,11 +293,7 @@ export interface SyntheticPlayerInput {
 
 export function createSyntheticUniversePlayer(input: SyntheticPlayerInput): UniversePlayer {
   const playable = [...new Set([input.primaryPosition, ...input.playablePositions])].sort();
-  const detailedRatings = buildRatings({
-    overall: input.overall,
-    primary: input.primaryPosition,
-    seed: input.seed,
-  });
+  const detailedRatings = buildRatings({ overall: input.overall, primary: input.primaryPosition, seed: input.seed });
   const tendencies = buildTendencies({
     overall: input.overall,
     primary: input.primaryPosition,
@@ -300,11 +302,7 @@ export function createSyntheticUniversePlayer(input: SyntheticPlayerInput): Univ
   });
   const summary = progressionSummaryOf(detailedRatings, tendencies, playable);
   const overall = summary.overall;
-  const { stamina, durability } = buildHealthProfiles({
-    overall,
-    primary: input.primaryPosition,
-    seed: input.seed,
-  });
+  const { stamina, durability } = buildHealthProfiles({ overall, primary: input.primaryPosition, seed: input.seed });
   const headroom = input.age <= 21 ? 12 : input.age <= 24 ? 7 : input.age <= 27 ? 3 : 0;
   const potentialOverall = clamp(overall + headroom, overall, 99);
   const trajectory =
@@ -348,11 +346,7 @@ export function createSyntheticUniversePlayer(input: SyntheticPlayerInput): Univ
     ...(input.hometown === undefined ? {} : { hometown: input.hometown }),
     ...(input.country === undefined ? {} : { country: input.country }),
     ...(input.nickname === undefined ? {} : { nickname: input.nickname }),
-    summaryRatings: {
-      overallRating: summary.overall,
-      offenseRating: summary.offense,
-      defenseRating: summary.defense,
-    },
+    summaryRatings: { overallRating: summary.overall, offenseRating: summary.offense, defenseRating: summary.defense },
     detailedRatings,
     tendencies,
     stamina,
@@ -392,18 +386,10 @@ const CLASS_STRENGTH_WEIGHTS: readonly number[] = [7, 13, 20, 24, 18, 11, 7];
  * target in the class.
  */
 export function classStrengthOffsetFor(classSeed: Seed, draftYear: number): number {
-  return createRng(`${String(classSeed)}:class-strength:${String(draftYear)}`).weightedPick(
-    CLASS_STRENGTH_OFFSETS,
-    CLASS_STRENGTH_WEIGHTS,
-  );
+  return createRng(`${String(classSeed)}:class-strength:${String(draftYear)}`).weightedPick(CLASS_STRENGTH_OFFSETS, CLASS_STRENGTH_WEIGHTS);
 }
 
-function unicornForIndex(
-  classSeed: Seed,
-  draftYear: number,
-  index: number,
-  unicornMultiplier: number,
-): boolean {
+function unicornForIndex(classSeed: Seed, draftYear: number, index: number, unicornMultiplier: number): boolean {
   const rng = createRng(`${classSeed}:unicorn:${String(draftYear)}`);
   const first = rng.chance(0.09 * unicornMultiplier);
   const second = rng.chance(0.25 * unicornMultiplier);
@@ -422,9 +408,7 @@ function hypeTagForProspect(input: {
   if (input.isUnicorn) return 'Generational Unicorn';
   if (input.hasBloodline) return 'Draft-Night Darling';
   if (rank <= 3) {
-    return input.originPath === 'one-and-done' || input.originPath === 'prep-academy'
-      ? 'Blue-Chip Phenom'
-      : 'Top-Three Lock';
+    return input.originPath === 'one-and-done' || input.originPath === 'prep-academy' ? 'Blue-Chip Phenom' : 'Top-Three Lock';
   }
   // Lottery/boom/raw checks precede the international label, or most of
   // every class collapses into "International Intrigue".
@@ -432,8 +416,7 @@ function hypeTagForProspect(input: {
   if (input.ceilingGap >= 12) return 'Boom-or-Bust Swing';
   if (input.originPath === 'prep-academy') return 'Raw Project';
   const international =
-    input.originPath === 'overseas-pro' ||
-    !['us-south', 'us-east', 'us-midwest', 'us-west', 'canada'].includes(input.region);
+    input.originPath === 'overseas-pro' || !['us-south', 'us-east', 'us-midwest', 'us-west', 'canada'].includes(input.region);
   if (international) return 'International Intrigue';
   if (input.originPath === 'late-bloomer' && rank >= 25) return 'Hometown Hero';
   if (input.originPath === 'four-year-college' && rank <= 45) return 'Ready-Made Rotation';
@@ -449,9 +432,7 @@ export interface ProspectClassBuildState {
   readonly usedNicknames: Set<string>;
 }
 
-export function newProspectClassBuildState(
-  initialNames?: Iterable<string>,
-): ProspectClassBuildState {
+export function newProspectClassBuildState(initialNames?: Iterable<string>): ProspectClassBuildState {
   return {
     usedNameKeys: new Set([...(initialNames ?? [])].map((name) => normalizeNameKey(name))),
     classSurnames: new Map(),
@@ -471,55 +452,35 @@ export function createUniverseProspect(input: {
 }): UniverseProspect {
   const theme = themeForClass(input.classSeed, input.draftYear);
   const themeDef = CLASS_THEME_DEFINITIONS[theme];
-  const isUnicorn = unicornForIndex(
-    input.classSeed,
-    input.draftYear,
-    input.index,
-    themeDef.unicornMultiplier,
-  );
+  const isUnicorn = unicornForIndex(input.classSeed, input.draftYear, input.index, themeDef.unicornMultiplier);
   const nameAttempt = input.nameAttempt ?? 0;
 
   // Bloodline plan (per-prospect roll; surname/heritage follow the parent).
-  const bloodlineRng = createRng(
-    seededRngSeed(input.profileSeed, 'bloodline', input.draftYear, input.index),
-  );
+  const bloodlineRng = createRng(seededRngSeed(input.profileSeed, 'bloodline', input.draftYear, input.index));
   let bloodlineParent: BloodlineParent | undefined;
   let bloodlineRelation: ProspectBloodlineRelation | undefined;
   if (!isUnicorn && input.index > 0 && bloodlineRng.chance(0.008)) {
     bloodlineParent = bloodlineRng.pick(MOCK_BLOODLINE_ARCHIVE);
-    bloodlineRelation = bloodlineRng.weightedPick(
-      ['son', 'nephew', 'younger-brother', 'cousin'],
-      [0.55, 0.2, 0.15, 0.1],
-    );
+    bloodlineRelation = bloodlineRng.weightedPick(['son', 'nephew', 'younger-brother', 'cousin'], [0.55, 0.2, 0.15, 0.1]);
   }
-  const trait =
-    bloodlineParent === undefined ? null : bloodlineTraitFor(bloodlineParent.signatureTrait);
+  const trait = bloodlineParent === undefined ? null : bloodlineTraitFor(bloodlineParent.signatureTrait);
 
   const region =
-    bloodlineParent?.region ??
-    chooseRegion(
-      createRng(seededRngSeed(input.profileSeed, 'region', input.draftYear, input.index)),
-      theme,
-    );
+    bloodlineParent?.region ?? chooseRegion(createRng(seededRngSeed(input.profileSeed, 'region', input.draftYear, input.index)), theme);
   const rolledOriginPath: ProspectOriginPath =
     bloodlineParent === undefined
-      ? chooseOriginPath(
-          createRng(seededRngSeed(input.profileSeed, 'origin', input.draftYear, input.index)),
-          theme,
-        )
+      ? chooseOriginPath(createRng(seededRngSeed(input.profileSeed, 'origin', input.draftYear, input.index)), theme)
       : 'bloodline';
   const originPath = eraAllowedOriginPath(rolledOriginPath, input.draftYear);
   const pathDef = ORIGIN_PATH_DEFINITIONS[originPath];
   const primaryPosition =
     bloodlineParent !== undefined && bloodlineRelation !== undefined && bloodlineRng.chance(0.68)
       ? bloodlineParent.primaryPosition
-      : choosePosition(
-          createRng(seededRngSeed(input.profileSeed, 'position', input.draftYear, input.index)),
-          theme,
-        );
-  let age = createRng(
-    seededRngSeed(input.profileSeed, 'age', input.draftYear, input.index),
-  ).nextInt(pathDef.ageRange[0], pathDef.ageRange[1]);
+      : choosePosition(createRng(seededRngSeed(input.profileSeed, 'position', input.draftYear, input.index)), theme);
+  let age = createRng(seededRngSeed(input.profileSeed, 'age', input.draftYear, input.index)).nextInt(
+    pathDef.ageRange[0],
+    pathDef.ageRange[1],
+  );
   if (isUnicorn) age = clamp(age, 19, 22);
 
   const prospectId = `hs-${String(input.draftYear)}-p${String(input.index + 1).padStart(3, '0')}`;
@@ -546,31 +507,17 @@ export function createUniverseProspect(input: {
           ? -rng.nextInt(4, 7)
           : 0;
   const slotTarget = Math.round(
-    clamp(
-      baseBySlot +
-        classStrengthOffsetFor(input.classSeed, input.draftYear) +
-        (rng.next() * 4 - 2) +
-        surprise,
-      52,
-      86,
-    ),
+    clamp(baseBySlot + classStrengthOffsetFor(input.classSeed, input.draftYear) + (rng.next() * 4 - 2) + surprise, 52, 86),
   );
   const targetOverall = isUnicorn
     ? clamp(
-        91 +
-          createRng(
-            seededRngSeed(input.profileSeed, 'target', input.draftYear, input.index),
-          ).nextInt(0, 2) -
-          (input.index > 0 ? 1 : 0),
+        91 + createRng(seededRngSeed(input.profileSeed, 'target', input.draftYear, input.index)).nextInt(0, 2) - (input.index > 0 ? 1 : 0),
         90,
         96,
       )
     : slotTarget;
 
-  const emphasis = pickEmphasis(
-    createRng(seededRngSeed(input.profileSeed, 'emphasis', input.draftYear, input.index)),
-    primaryPosition,
-  );
+  const emphasis = pickEmphasis(createRng(seededRngSeed(input.profileSeed, 'emphasis', input.draftYear, input.index)), primaryPosition);
   const ratingExtras: RatingBuildExtras = {
     emphasis,
     originPath,
@@ -579,12 +526,7 @@ export function createUniverseProspect(input: {
     bloodlineTendencyDelta: trait?.tendencyDelta ?? {},
     isUnicorn,
   };
-  const builtRatings = buildRatings({
-    overall: targetOverall,
-    primary: primaryPosition,
-    seed: input.profileSeed,
-    extras: ratingExtras,
-  });
+  const builtRatings = buildRatings({ overall: targetOverall, primary: primaryPosition, seed: input.profileSeed, extras: ratingExtras });
   const tendencies = buildTendencies({
     overall: targetOverall,
     primary: primaryPosition,
@@ -593,13 +535,7 @@ export function createUniverseProspect(input: {
     extras: ratingExtras,
   });
   const bodyRng = createRng(seededRngSeed(input.profileSeed, 'body', input.draftYear, input.index));
-  const body = buildProspectBody({
-    rng: bodyRng,
-    primaryPosition,
-    originPath,
-    theme,
-    isUnicorn,
-  });
+  const body = buildProspectBody({ rng: bodyRng, primaryPosition, originPath, theme, isUnicorn });
   const playable = body.playablePositions;
   // Anchor the generated profile to its class-position target: position
   // offsets can otherwise drag the derived summary several points away
@@ -617,17 +553,11 @@ export function createUniverseProspect(input: {
   const trueOverall = clamp(summary.overall, 40, 99);
   const skills = skillsOf(detailedRatings);
   const compArchetype = archetypeLabelFor(primaryPosition, skills);
-  const { stamina, durability } = buildHealthProfiles({
-    overall: trueOverall,
-    primary: primaryPosition,
-    seed: input.profileSeed,
-  });
+  const { stamina, durability } = buildHealthProfiles({ overall: trueOverall, primary: primaryPosition, seed: input.profileSeed });
 
   // Name (region-coherent pools; threaded state keeps class names unique).
   const buildState = input.buildState ?? newProspectClassBuildState();
-  const nameRng = createRng(
-    seededRngSeed(input.profileSeed, 'name', input.draftYear, input.index, nameAttempt),
-  );
+  const nameRng = createRng(seededRngSeed(input.profileSeed, 'name', input.draftYear, input.index, nameAttempt));
   const generatedName = generateProspectName({
     rng: nameRng,
     region,
@@ -643,16 +573,10 @@ export function createUniverseProspect(input: {
   const displayName = generatedName.displayName;
 
   // Story: arc, floor/ceiling (origin-shaped), origin detail, bio, flags.
-  const storyRng = createRng(
-    seededRngSeed(input.profileSeed, 'story', input.draftYear, input.index),
-  );
+  const storyRng = createRng(seededRngSeed(input.profileSeed, 'story', input.draftYear, input.index));
   const hiddenArc = chooseHiddenArc(storyRng, originPath, isUnicorn);
-  const floorSpread = isUnicorn
-    ? 2 + storyRng.nextInt(0, 2)
-    : storyRng.nextInt(pathDef.floorSpread[0], pathDef.floorSpread[1]);
-  let ceilingSpread = isUnicorn
-    ? 3 + storyRng.nextInt(0, 4)
-    : storyRng.nextInt(pathDef.ceilingSpread[0], pathDef.ceilingSpread[1]);
+  const floorSpread = isUnicorn ? 2 + storyRng.nextInt(0, 2) : storyRng.nextInt(pathDef.floorSpread[0], pathDef.floorSpread[1]);
+  let ceilingSpread = isUnicorn ? 3 + storyRng.nextInt(0, 4) : storyRng.nextInt(pathDef.ceilingSpread[0], pathDef.ceilingSpread[1]);
   if (input.index < 5) ceilingSpread += 2;
   else if (input.index < 14) ceilingSpread += 1;
   // Every prospect carries at least +6 of headroom (the calibrated floor
@@ -673,19 +597,13 @@ export function createUniverseProspect(input: {
   // appear in earlier classes' prep details.
   const originDetail = (
     input.draftYear < 2020
-      ? originDetailRaw
-          .replaceAll('G League Ignite', 'IMG Academy')
-          .replaceAll('Overtime Elite', 'IMG Academy')
+      ? originDetailRaw.replaceAll('G League Ignite', 'IMG Academy').replaceAll('Overtime Elite', 'IMG Academy')
       : originDetailRaw
   ).slice(0, 96);
-  const topRatingKey = [...REQUIRED_RATING_KEYS].sort(
-    (left, right) => detailedRatings[right] - detailedRatings[left],
-  )[0] as RatingKey;
+  const topRatingKey = [...REQUIRED_RATING_KEYS].sort((left, right) => detailedRatings[right] - detailedRatings[left])[0] as RatingKey;
   const skillPhrase = trait?.bioSkillPhrase ?? PRIMARY_SKILL_PHRASES[topRatingKey];
   const originShort =
-    originPath === 'bloodline'
-      ? (bloodlineParent?.displayName ?? 'Retired Star')
-      : (originDetail.split('·')[1]?.trim() ?? originDetail);
+    originPath === 'bloodline' ? (bloodlineParent?.displayName ?? 'Retired Star') : (originDetail.split('·')[1]?.trim() ?? originDetail);
   const rawBioTemplate = storyRng.pick(pathDef.bioTemplates);
   const rawBio = rawBioTemplate
     .replaceAll('{height}', formatHeight(body.heightInches))
@@ -696,10 +614,7 @@ export function createUniverseProspect(input: {
     .replaceAll('{origin}', originShort)
     .replaceAll('{skill}', skillPhrase)
     .replaceAll('{parent}', bloodlineParent?.displayName ?? 'Retired Star')
-    .replaceAll(
-      '{relation}',
-      bloodlineRelation === undefined ? 'legacy' : relationLabel(bloodlineRelation),
-    )
+    .replaceAll('{relation}', bloodlineRelation === undefined ? 'legacy' : relationLabel(bloodlineRelation))
     .replace(/\bA ([AEIOU])/g, 'An $1')
     .replace(/\b a ([AEIOU])/g, ' an $1');
   const scoutingBio = rawBio.length > 180 ? `${rawBio.slice(0, 179)}…` : rawBio;
@@ -711,23 +626,14 @@ export function createUniverseProspect(input: {
   const motivation = chooseMotivation(storyRng, originPath);
   const shadesOf = shadesOfCompsFor(primaryPosition, compArchetype, storyRng);
 
-  const nickRng = createRng(
-    seededRngSeed(input.profileSeed, 'nickname', input.draftYear, input.index),
-  );
+  const nickRng = createRng(seededRngSeed(input.profileSeed, 'nickname', input.draftYear, input.index));
   const wantsNickname = isUnicorn
     ? true
     : bloodlineParent !== undefined
       ? nickRng.chance(0.72)
-      : nickRng.chance(
-          input.index <= 2 ? 0.88 : input.index <= 5 ? 0.5 : input.index <= 13 ? 0.28 : 0.12,
-        );
+      : nickRng.chance(input.index <= 2 ? 0.88 : input.index <= 5 ? 0.5 : input.index <= 13 ? 0.28 : 0.12);
   const nickname = wantsNickname
-    ? generateHypeNickname({
-        rng: nickRng,
-        region,
-        primaryPosition,
-        usedNicknames: buildState.usedNicknames,
-      })
+    ? generateHypeNickname({ rng: nickRng, region, primaryPosition, usedNicknames: buildState.usedNicknames })
     : null;
   if (nickname !== null) buildState.usedNicknames.add(normalizeNameKey(nickname));
 
@@ -770,11 +676,7 @@ export function createUniverseProspect(input: {
     compArchetype: archetypeLabelFor(primaryPosition, skills),
     detailedRatings,
     tendencies,
-    summaryRatings: {
-      overallRating: trueOverall,
-      offenseRating: summary.offense,
-      defenseRating: summary.defense,
-    },
+    summaryRatings: { overallRating: trueOverall, offenseRating: summary.offense, defenseRating: summary.defense },
     stamina,
     durability,
     heightInches: body.heightInches,

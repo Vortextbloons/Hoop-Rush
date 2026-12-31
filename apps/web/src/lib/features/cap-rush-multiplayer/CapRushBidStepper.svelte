@@ -2,15 +2,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import type { CapRushBidDraft } from './cap-rush-bid-draft.svelte.js';
 
-  let {
-    draft,
-    disabled = false,
-    pending = false,
-  }: {
-    draft: CapRushBidDraft;
-    disabled?: boolean;
-    pending?: boolean;
-  } = $props();
+  let { draft, disabled = false, pending = false }: { draft: CapRushBidDraft; disabled?: boolean; pending?: boolean } = $props();
 
   const steps = [
     { delta: -100000, label: '−$100K' },

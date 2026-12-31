@@ -1,43 +1,19 @@
 import { z } from 'zod';
 import { franchiseIdSchema } from './ids.ts';
 
-export const FRANCHISE_SCHEMES = [
-  'pace-and-space',
-  'grit-and-grind',
-  'heliocentric',
-  'motion-read-react',
-  'inside-out',
-  'modern',
-] as const;
+export const FRANCHISE_SCHEMES = ['pace-and-space', 'grit-and-grind', 'heliocentric', 'motion-read-react', 'inside-out', 'modern'] as const;
 export const franchiseSchemeIdSchema = z.enum(FRANCHISE_SCHEMES);
 export type FranchiseSchemeId = z.infer<typeof franchiseSchemeIdSchema>;
 
-export const FRANCHISE_PREPS = [
-  'blitz-the-alpha',
-  'stay-home-on-shooters',
-  'pack-the-paint',
-  'attack-weak-link',
-] as const;
+export const FRANCHISE_PREPS = ['blitz-the-alpha', 'stay-home-on-shooters', 'pack-the-paint', 'attack-weak-link'] as const;
 export const franchisePrepIdSchema = z.enum(FRANCHISE_PREPS);
 export type FranchisePrepId = z.infer<typeof franchisePrepIdSchema>;
 
-export const FRANCHISE_TIMELINES = [
-  'all-in-contender',
-  'playoff-hopeful',
-  'stuck-in-the-middle',
-  'soft-retool',
-  'full-tank',
-] as const;
+export const FRANCHISE_TIMELINES = ['all-in-contender', 'playoff-hopeful', 'stuck-in-the-middle', 'soft-retool', 'full-tank'] as const;
 export const franchiseTimelineSchema = z.enum(FRANCHISE_TIMELINES);
 export type FranchiseTimeline = z.infer<typeof franchiseTimelineSchema>;
 
-export const FRANCHISE_STAFF_ROLES = [
-  'head-coach',
-  'assistant-coach',
-  'development-coach',
-  'performance-staff',
-  'scout',
-] as const;
+export const FRANCHISE_STAFF_ROLES = ['head-coach', 'assistant-coach', 'development-coach', 'performance-staff', 'scout'] as const;
 export const franchiseStaffRoleSchema = z.enum(FRANCHISE_STAFF_ROLES);
 export type FranchiseStaffRole = z.infer<typeof franchiseStaffRoleSchema>;
 
@@ -129,14 +105,7 @@ export const universeStaffSnapshotSchema = z.object({
   takenNames: z.array(z.string().min(1).max(96)).max(4000),
   history: z.array(franchiseStaffBudgetSchema).max(1200),
   hireLog: z.array(universeStaffHireLogEntrySchema).max(500),
-  coachCooldowns: z
-    .array(
-      z.object({
-        key: z.string().min(1).max(200),
-        untilSeasonYear: z.number().int().min(1900).max(2300),
-      }),
-    )
-    .max(400),
+  coachCooldowns: z.array(z.object({ key: z.string().min(1).max(200), untilSeasonYear: z.number().int().min(1900).max(2300) })).max(400),
   nextStaffIndex: z.number().int().nonnegative(),
   lastRolledSeasonYear: z.number().int().min(1900).max(2300).nullable(),
 });
@@ -162,9 +131,7 @@ export const universeCrisisSnapshotSchema = z.object({
   teams: z.array(universeCrisisTeamSnapshotSchema).max(64),
   takenNames: z.array(z.string().min(1).max(96)).max(5000),
   injuryOwnerByPlayer: z.array(z.tuple([snapshotIdSchema, snapshotIdSchema])).max(500),
-  disabledExceptionByPlayer: z
-    .array(z.tuple([z.string().min(1).max(200), snapshotIdSchema]))
-    .max(300),
+  disabledExceptionByPlayer: z.array(z.tuple([z.string().min(1).max(200), snapshotIdSchema])).max(300),
   candidatesGenerated: z.number().int().nonnegative(),
   totalHardshipSignings: z.number().int().nonnegative(),
   totalDisabledExceptions: z.number().int().nonnegative(),
@@ -174,11 +141,7 @@ export const universeCrisisSnapshotSchema = z.object({
 export type UniverseCrisisSnapshot = z.infer<typeof universeCrisisSnapshotSchema>;
 
 export const universeFranchiseSystemsSchema = z.object({
-  era: z
-    .object({
-      repriced: z.boolean().default(false),
-    })
-    .optional(),
+  era: z.object({ repriced: z.boolean().default(false) }).optional(),
   staff: universeStaffSnapshotSchema.optional(),
   crisis: universeCrisisSnapshotSchema.optional(),
 });

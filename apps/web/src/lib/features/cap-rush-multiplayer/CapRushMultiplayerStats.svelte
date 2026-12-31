@@ -1,9 +1,5 @@
 <script lang="ts">
-  import type {
-    CapRushMultiplayerState,
-    CapRushMultiplayerSeatId,
-    CapRushBoxParticipant,
-  } from '@hoop-rush/data-contracts';
+  import type { CapRushMultiplayerState, CapRushMultiplayerSeatId, CapRushBoxParticipant } from '@hoop-rush/data-contracts';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
@@ -14,11 +10,7 @@
     state: roomState,
     localSeat,
     art = null,
-  }: {
-    state: CapRushMultiplayerState;
-    localSeat: CapRushMultiplayerSeatId;
-    art?: CapRushArt | null;
-  } = $props();
+  }: { state: CapRushMultiplayerState; localSeat: CapRushMultiplayerSeatId; art?: CapRushArt | null } = $props();
   let side = $state<'you' | 'opp'>('you');
   let totals = $state(false);
   const sideOptions = [
@@ -30,12 +22,7 @@
     const teamId = roomState.locked?.seats[seat].team.teamId;
     const players = new Map<string, CapRushBoxParticipant & { games: number }>();
     for (const game of roomState.season?.games ?? []) {
-      const box =
-        game.box.home.teamId === teamId
-          ? game.box.home
-          : game.box.away.teamId === teamId
-            ? game.box.away
-            : null;
+      const box = game.box.home.teamId === teamId ? game.box.home : game.box.away.teamId === teamId ? game.box.away : null;
       if (box === null) continue;
       const appeared = new Set<string>();
       for (const line of box.participants) {
@@ -66,11 +53,7 @@
     return [...players.values()];
   });
   const teamUsage = $derived(
-    rows.reduce(
-      (sum, row) =>
-        sum + usagePossessions(row.fieldGoalsAttempted, row.freeThrowsAttempted, row.turnovers),
-      0,
-    ),
+    rows.reduce((sum, row) => sum + usagePossessions(row.fieldGoalsAttempted, row.freeThrowsAttempted, row.turnovers), 0),
   );
   function value(total: number, games: number) {
     return totals ? String(total) : (total / Math.max(1, games)).toFixed(1);
@@ -80,45 +63,20 @@
   }
   type AggregatedLine = CapRushBoxParticipant & { games: number };
   const statColumns: PlayerStatColumn<AggregatedLine>[] = [
-    {
-      key: 'points',
-      label: 'PTS',
-      value: (row) => value(row.points, row.games),
-      cellClass: 'ui-stats-value-strong',
-    },
+    { key: 'points', label: 'PTS', value: (row) => value(row.points, row.games), cellClass: 'ui-stats-value-strong' },
     { key: 'rebounds', label: 'REB', value: (row) => value(row.rebounds, row.games) },
     { key: 'assists', label: 'AST', value: (row) => value(row.assists, row.games) },
     { key: 'steals', label: 'STL', value: (row) => value(row.steals, row.games) },
     { key: 'blocks', label: 'BLK', value: (row) => value(row.blocks, row.games) },
     { key: 'turnovers', label: 'TOV', value: (row) => value(row.turnovers, row.games) },
-    {
-      key: 'fieldGoalPct',
-      label: 'FG%',
-      value: (row) => pct(row.fieldGoalsMade, row.fieldGoalsAttempted),
-    },
-    {
-      key: 'threePointPct',
-      label: '3P%',
-      value: (row) => pct(row.threesMade, row.threesAttempted),
-    },
-    {
-      key: 'freeThrowPct',
-      label: 'FT%',
-      value: (row) => pct(row.freeThrowsMade, row.freeThrowsAttempted),
-    },
-    {
-      key: 'trueShootingPct',
-      label: 'TS%',
-      value: (row) => trueShootingPct(row.points, row.fieldGoalsAttempted, row.freeThrowsAttempted),
-    },
+    { key: 'fieldGoalPct', label: 'FG%', value: (row) => pct(row.fieldGoalsMade, row.fieldGoalsAttempted) },
+    { key: 'threePointPct', label: '3P%', value: (row) => pct(row.threesMade, row.threesAttempted) },
+    { key: 'freeThrowPct', label: 'FT%', value: (row) => pct(row.freeThrowsMade, row.freeThrowsAttempted) },
+    { key: 'trueShootingPct', label: 'TS%', value: (row) => trueShootingPct(row.points, row.fieldGoalsAttempted, row.freeThrowsAttempted) },
     {
       key: 'usagePct',
       label: 'USG%',
-      value: (row) =>
-        usagePct(
-          usagePossessions(row.fieldGoalsAttempted, row.freeThrowsAttempted, row.turnovers),
-          teamUsage,
-        ),
+      value: (row) => usagePct(usagePossessions(row.fieldGoalsAttempted, row.freeThrowsAttempted, row.turnovers), teamUsage),
     },
   ];
 </script>
@@ -138,18 +96,11 @@
   note={`${totals ? 'Season totals' : 'Per-game averages'} · ${rows.length} players`}
 >
   {#snippet identity(row)}
-    {@const player = roomState.recruitment?.market.players.find(
-      (entry) => entry.playerId === row.playerId,
-    )}
+    {@const player = roomState.recruitment?.market.players.find((entry) => entry.playerId === row.playerId)}
     {@const face = player && art ? art.faceFor(player.source) : null}
     <span class="ui-stats-player">
       {#if face && art}
-        <PlayerPortrait
-          player={face}
-          manifest={art.manifest}
-          size="sm"
-          fallbackInitials={initialsOf(row.displayName)}
-        />
+        <PlayerPortrait player={face} manifest={art.manifest} size="sm" fallbackInitials={initialsOf(row.displayName)} />
       {:else}
         <span class="ui-stats-player-fallback">{initialsOf(row.displayName)}</span>
       {/if}

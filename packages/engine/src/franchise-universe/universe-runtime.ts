@@ -7,8 +7,23 @@ import { createCoachingRuntimeStats } from './systems/coaching.ts';
 import { NO_FRANCHISE_EVENTS } from './systems/events.ts';
 import { clamp, round2, teamGamesPlayed } from './systems/util.ts';
 import { repriceContractsForEra } from './systems/era-fidelity.ts';
-import { advanceStaffMarket, applyStaffQualityToHealthSettings, createStaffMarketState, hydrateStaffMarketState, serializeStaffMarketState, staffDevelopmentMultiplier, staffPerformanceForTeam, type StaffMarketState } from './systems/staff-market.ts';
-import { createCrisisRosterState, hydrateCrisisRosterState, runCrisisManagement, serializeCrisisRosterState, type CrisisRosterState } from './systems/crisis-roster.ts';
+import {
+  advanceStaffMarket,
+  applyStaffQualityToHealthSettings,
+  createStaffMarketState,
+  hydrateStaffMarketState,
+  serializeStaffMarketState,
+  staffDevelopmentMultiplier,
+  staffPerformanceForTeam,
+  type StaffMarketState,
+} from './systems/staff-market.ts';
+import {
+  createCrisisRosterState,
+  hydrateCrisisRosterState,
+  runCrisisManagement,
+  serializeCrisisRosterState,
+  type CrisisRosterState,
+} from './systems/crisis-roster.ts';
 import type { FranchiseTimeline } from '@hoop-rush/data-contracts';
 
 export interface UniverseRuntimeDriver extends UniverseRuntimeHooks {
@@ -19,9 +34,7 @@ export interface UniverseRuntimeDriver extends UniverseRuntimeHooks {
 export function createUniverseRuntimeDriver(initialState: UniverseState): UniverseRuntimeDriver {
   const living = createUniverseFranchiseAiDriver(initialState);
   let staffState: StaffMarketState | null =
-    initialState.franchiseSystems?.staff === undefined
-      ? null
-      : hydrateStaffMarketState(initialState.franchiseSystems.staff);
+    initialState.franchiseSystems?.staff === undefined ? null : hydrateStaffMarketState(initialState.franchiseSystems.staff);
   let crisisState: CrisisRosterState | null =
     initialState.franchiseSystems?.crisis === undefined
       ? null
@@ -35,11 +48,7 @@ export function createUniverseRuntimeDriver(initialState: UniverseState): Univer
       const snapshot = state.franchiseSystems?.staff;
       staffState =
         snapshot === undefined
-          ? createStaffMarketState({
-              state,
-              runSeed: state.runSeed,
-              emit: NO_FRANCHISE_EVENTS,
-            })
+          ? createStaffMarketState({ state, runSeed: state.runSeed, emit: NO_FRANCHISE_EVENTS })
           : hydrateStaffMarketState(snapshot);
     }
     if (crisisState === null) {
@@ -86,21 +95,13 @@ export function createUniverseRuntimeDriver(initialState: UniverseState): Univer
     if (staffState.lastRolledSeasonYear === state.seasonYear) return;
     if (state.phase !== 'lottery-and-draft') return;
     if (state.status !== 'active' && state.status !== 'continued') return;
-    const winsByTeam = new Map(
-      state.teams.map((team) => [team.teamId, teamGamesPlayed(state, team.teamId)] as const),
-    );
+    const winsByTeam = new Map(state.teams.map((team) => [team.teamId, teamGamesPlayed(state, team.teamId)] as const));
     const timelines = new Map<string, FranchiseTimeline>();
     for (const team of state.teams) {
       const plan = state.livingAi?.plans.find((entry) => entry.teamId === team.teamId);
       timelines.set(team.teamId, plan?.timeline ?? universeCpuTimelineForTeam(state, team.teamId));
     }
-    advanceStaffMarket({
-      state,
-      staffState,
-      timelines,
-      winsByTeam,
-      emit: NO_FRANCHISE_EVENTS,
-    });
+    advanceStaffMarket({ state, staffState, timelines, winsByTeam, emit: NO_FRANCHISE_EVENTS });
     staffState.lastRolledSeasonYear = state.seasonYear;
     applyStaffQualityToHealthSettings(state, staffState);
   };
@@ -117,11 +118,7 @@ export function createUniverseRuntimeDriver(initialState: UniverseState): Univer
       applyStaffHealthSettings(state);
       persist(state);
     },
-    afterCommand(
-      state: UniverseState,
-      _command: UniverseCommand,
-      _phaseBefore: UniverseState['phase'],
-    ) {
+    afterCommand(state: UniverseState, _command: UniverseCommand, _phaseBefore: UniverseState['phase']) {
       ensureSystems(state);
       rollStaffForCompletedSeason(state);
       persist(state);
@@ -131,13 +128,7 @@ export function createUniverseRuntimeDriver(initialState: UniverseState): Univer
       ensureSystems(state);
       if (phase === 'regular') {
         if (crisisState !== null) {
-          runCrisisManagement({
-            state,
-            crisisState,
-            slot,
-            phase,
-            emit: NO_FRANCHISE_EVENTS,
-          });
+          runCrisisManagement({ state, crisisState, slot, phase, emit: NO_FRANCHISE_EVENTS });
         }
         applyStaffHealthSettings(state);
         applyStaffRecoveryEdge(state);
@@ -151,18 +142,8 @@ export function createUniverseRuntimeDriver(initialState: UniverseState): Univer
     gameExperimentFor(input): UniverseRuntimeGameExperiment | null {
       const livingGame = living?.gameExperimentFor?.(input) ?? null;
       let coachingGame: UniverseRuntimeGameExperiment | null = null;
-      if (
-        universeCoachingExperimentApplies(
-          input.state,
-          input.descriptor.homeTeamId,
-          input.descriptor.awayTeamId,
-        )
-      ) {
-        const seed = universeGameSeed(
-          input.state.runSeed,
-          input.state.seasonYear,
-          input.descriptor.gameId,
-        );
+      if (universeCoachingExperimentApplies(input.state, input.descriptor.homeTeamId, input.descriptor.awayTeamId)) {
+        const seed = universeGameSeed(input.state.runSeed, input.state.seasonYear, input.descriptor.gameId);
         coachingGame = createUniverseCoachingExperiment({
           state: input.state,
           descriptor: input.descriptor,

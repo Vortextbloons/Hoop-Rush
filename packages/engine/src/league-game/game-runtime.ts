@@ -1,4 +1,17 @@
-import { type EraSimulationProfile, type FullCourtGameResult as FullCourtGameResultContract, type FullCourtLineupStint as FullCourtLineupStintContract, type FullCourtOffensiveHierarchy, type FullCourtPlayerLine as FullCourtPlayerLineContract, type FullCourtTactics, type FullCourtTapeEvent as FullCourtTapeEventContract, type FullCourtTapePlayerDelta as FullCourtTapePlayerDeltaContract, type FullCourtTeamResult as FullCourtTeamResultContract, type Seed, type SimulationPlayer, type SimulationTeam } from '@hoop-rush/data-contracts';
+import {
+  type EraSimulationProfile,
+  type FullCourtGameResult as FullCourtGameResultContract,
+  type FullCourtLineupStint as FullCourtLineupStintContract,
+  type FullCourtOffensiveHierarchy,
+  type FullCourtPlayerLine as FullCourtPlayerLineContract,
+  type FullCourtTactics,
+  type FullCourtTapeEvent as FullCourtTapeEventContract,
+  type FullCourtTapePlayerDelta as FullCourtTapePlayerDeltaContract,
+  type FullCourtTeamResult as FullCourtTeamResultContract,
+  type Seed,
+  type SimulationPlayer,
+  type SimulationTeam,
+} from '@hoop-rush/data-contracts';
 import { hexSeed } from '../challenge/seeds.ts';
 import type { EffectsHook } from '../game/effects.ts';
 import { freeThrowProbability } from '../sim/fouls.ts';
@@ -7,7 +20,25 @@ import { prepareTeam, type TeamPrep } from '../sim/prepare.ts';
 import { GameRecorder, type SideIndex } from '../sim/recorder.ts';
 import type { TripContext } from '../sim/possession.ts';
 import { type Rng } from '../sim/rng.ts';
-import { FULL_COURT_FOUL_LIMIT, FULL_COURT_HALFTIME_RECOVERY, FULL_COURT_PERIOD_BREAK_RECOVERY, drainedEnergy, fatigueLevelOf, fatiguedPlayer, fullCourtHardCapReached, planSubstitution, recoveredEnergy, type FullCourtAvailabilityEntry, type FullCourtRotationContext, type FullCourtRotationPlan, type FullCourtRotationPlanInput, type FullCourtRotationSnapshot, type FullCourtRotationUnit, type FullCourtStaggeringInput } from './rotation.ts';
+import {
+  FULL_COURT_FOUL_LIMIT,
+  FULL_COURT_HALFTIME_RECOVERY,
+  FULL_COURT_PERIOD_BREAK_RECOVERY,
+  drainedEnergy,
+  fatigueBucketOf,
+  fatigueLevelOf,
+  fatiguedPlayer,
+  fullCourtHardCapReached,
+  planSubstitution,
+  recoveredEnergy,
+  type FullCourtAvailabilityEntry,
+  type FullCourtRotationContext,
+  type FullCourtRotationPlan,
+  type FullCourtRotationPlanInput,
+  type FullCourtRotationSnapshot,
+  type FullCourtRotationUnit,
+  type FullCourtStaggeringInput,
+} from './rotation.ts';
 import { applyFullCourtTacticsToPrep, fullCourtPressureEnergyScale } from './tactics.ts';
 
 export const FULL_COURT_SEED_VERSION = 'full-court-v1';
@@ -49,12 +80,11 @@ type ReadonlyDeep<T> = T extends string | number | boolean | bigint | symbol | n
     : T;
 
 export type FullCourtLineupStint = ReadonlyDeep<FullCourtLineupStintContract>;
-export type FullCourtPlayerLine = ReadonlyDeep<FullCourtPlayerLineContract>;export type FullCourtTeamResult = ReadonlyDeep<Omit<FullCourtTeamResultContract, 'units'>> & {
+export type FullCourtPlayerLine = ReadonlyDeep<FullCourtPlayerLineContract>;
+export type FullCourtTeamResult = ReadonlyDeep<Omit<FullCourtTeamResultContract, 'units'>> & {
   readonly units: readonly FullCourtRotationUnit[];
 };
-export type FullCourtGameResult = ReadonlyDeep<
-  Omit<FullCourtGameResultContract, 'home' | 'away'>
-> & {
+export type FullCourtGameResult = ReadonlyDeep<Omit<FullCourtGameResultContract, 'home' | 'away'>> & {
   readonly home: FullCourtTeamResult;
   readonly away: FullCourtTeamResult;
 };
@@ -106,9 +136,7 @@ export interface FullCourtGameOptions {
   readonly lineupFacts?: boolean;
   readonly effects?: EffectsHook;
   readonly coach?: (context: FullCourtCoachContext) => FullCourtCoachDecision | void;
-  readonly inGameInjuryHazards?: Readonly<
-    Partial<Record<'home' | 'away', Readonly<Record<string, number>>>>
-  >;
+  readonly inGameInjuryHazards?: Readonly<Partial<Record<'home' | 'away', Readonly<Record<string, number>>>>>;
 }
 
 export interface FullCourtRecordedGameOutput {
@@ -237,17 +265,9 @@ export class RotationRuntime {
     this.fouls = plan.roster.map(() => 0);
     this.emergency = plan.roster.map(() => false);
     this.injured = plan.roster.map(() => false);
-    this.playerCache = Array.from(
-      { length: plan.roster.length },
-      () => new Map<number, SimulationPlayer>(),
-    );
+    this.playerCache = Array.from({ length: plan.roster.length }, () => new Map<number, SimulationPlayer>());
     this.lineup = this.buildLineup(this.lineupKey());
-    this.stint = {
-      playerIds: this.activePlayerIds(),
-      startSeconds: 0,
-      pointsAtStart: 0,
-      possessionsAtStart: 0,
-    };
+    this.stint = { playerIds: this.activePlayerIds(), startSeconds: 0, pointsAtStart: 0, possessionsAtStart: 0 };
   }
 
   playerAt(index: number): SimulationPlayer {
@@ -267,10 +287,9 @@ export class RotationRuntime {
   }
 
   hasHealthyReserve(): boolean {
-    const onCourt = new Set(this.slots);
     return this.plan.roster.some(
       (_player, index) =>
-        !onCourt.has(index) &&
+        !this.slots.includes(index) &&
         this.plan.available[index] === true &&
         this.injured[index] !== true &&
         (this.fouls[index] ?? 0) < FULL_COURT_FOUL_LIMIT,
@@ -288,7 +307,11 @@ export class RotationRuntime {
   private lineupKey(): number | string {
     const indices = this.activeRecorderIndices();
     let key = 0;
-    for (const index of indices) key = key * 128 + index * 8 + this.levelOf(index);
+    // Bucket the fatigue level the same way fatiguedPlayer does: energy
+    // drains continuously, but the prepared lineup only changes when a
+    // player's bucket (or slot) changes, so keying on the raw level would
+    // rebuild the identical lineup after nearly every trip.
+    for (const index of indices) key = key * 128 + index * 8 + fatigueBucketOf(this.levelOf(index));
     return key;
   }
 
@@ -296,14 +319,8 @@ export class RotationRuntime {
     const cached = this.prepCache.get(key);
     if (cached !== undefined) return cached;
     const indices = this.activeRecorderIndices();
-    const players = indices.map((index) =>
-      fatiguedPlayer(this.playerAt(index), this.levelOf(index), this.playerCache[index]),
-    );
-    const team: SimulationTeam = {
-      teamId: this.teamId,
-      displayName: this.displayName,
-      players,
-    };
+    const players = indices.map((index) => fatiguedPlayer(this.playerAt(index), this.levelOf(index), this.playerCache[index]));
+    const team: SimulationTeam = { teamId: this.teamId, displayName: this.displayName, players };
     const tacticsKey = this.tacticsCacheKey;
     let sharedKey = `${String(eraProfileContentId(this.profile))}|${tacticsKey}|`;
     for (let i = 0; i < players.length; i += 1) {
@@ -318,14 +335,7 @@ export class RotationRuntime {
     }
     if (prep === undefined) {
       const rawPrep = prepareTeam(team, this.profile);
-      prep = applyFullCourtTacticsToPrep(
-        rawPrep,
-        players,
-        this.profile,
-        this.tactics,
-        this.opponentDefense,
-        this.hierarchy,
-      );
+      prep = applyFullCourtTacticsToPrep(rawPrep, players, this.profile, this.tactics, this.opponentDefense, this.hierarchy);
       markTeamPrepContentStable(prep, prep === rawPrep ? '' : tacticsKey);
       SHARED_PREP_CACHE.set(sharedKey, prep);
       if (SHARED_PREP_CACHE.size > SHARED_PREP_CACHE_LIMIT) {
@@ -333,13 +343,7 @@ export class RotationRuntime {
         if (oldest !== undefined) SHARED_PREP_CACHE.delete(oldest);
       }
     }
-    const lineup: LineupState = {
-      players,
-      team,
-      prep,
-      units: indices.map((index) => this.plan.playerKeys[index] ?? ''),
-      key,
-    };
+    const lineup: LineupState = { players, team, prep, units: indices.map((index) => this.plan.playerKeys[index] ?? ''), key };
     this.prepCache.set(key, lineup);
     return lineup;
   }
@@ -417,43 +421,28 @@ export class RotationRuntime {
         possessions: previous.possessions + possessions,
       };
     } else if (seconds > 0 || points !== 0 || possessions !== 0) {
-      this.stints.push({
-        playerIds,
-        startSeconds: this.stint.startSeconds,
-        seconds,
-        points,
-        possessions,
-      });
+      this.stints.push({ playerIds, startSeconds: this.stint.startSeconds, seconds, points, possessions });
     }
     this.beginStint(globalSeconds, recorder);
   }
 }
 
-export function fullCourtStaggering(
-  team: FullCourtTeamGameInput,
-): FullCourtStaggeringInput | undefined {
+export function fullCourtStaggering(team: FullCourtTeamGameInput): FullCourtStaggeringInput | undefined {
   if (team.rotation?.staggerStars !== true) return undefined;
-  const scorerPlayerIds = [
-    team.hierarchy?.primaryPlayerId,
-    team.hierarchy?.secondaryPlayerId,
-  ].filter((playerId): playerId is string => playerId !== undefined);
+  const scorerPlayerIds = [team.hierarchy?.primaryPlayerId, team.hierarchy?.secondaryPlayerId].filter(
+    (playerId): playerId is string => playerId !== undefined,
+  );
   return scorerPlayerIds.length === 0 ? undefined : { scorerPlayerIds };
 }
 
-export function gameRotationInput(
-  rotation: FullCourtRotationPlanInput | undefined,
-): FullCourtRotationPlanInput {
+export function gameRotationInput(rotation: FullCourtRotationPlanInput | undefined): FullCourtRotationPlanInput {
   if (rotation?.rules === undefined) return rotation ?? {};
   const { rules: _retiredRules, ...rest } = rotation;
   void _retiredRules;
   return rest;
 }
 
-export function setRecorderActiveUnits(
-  recorder: GameRecorder,
-  side: SideIndex,
-  indices: readonly number[],
-): void {
+export function setRecorderActiveUnits(recorder: GameRecorder, side: SideIndex, indices: readonly number[]): void {
   if (indices.length === 5) recorder.setActiveFive(side, indices);
   else recorder.setActiveUnits(side, indices);
 }
@@ -481,23 +470,13 @@ export function drawInGameInjuries(
       const probability = 1 - Math.exp(-hazard * secondsElapsed);
       if (!rng.chance(probability)) continue;
       runtime.injure(index);
-      events.push({
-        teamId: runtime.teamId,
-        playerId: player.playerId,
-        playerVersionId: player.playerVersionId,
-        period,
-        clockSeconds,
-      });
+      events.push({ teamId: runtime.teamId, playerId: player.playerId, playerVersionId: player.playerVersionId, period, clockSeconds });
       break;
     }
   }
 }
 
-export function chargeTime(
-  runtimes: readonly RotationRuntime[],
-  seconds: number,
-  effects: EffectsHook | undefined,
-): void {
+export function chargeTime(runtimes: readonly RotationRuntime[], seconds: number, effects: EffectsHook | undefined): void {
   if (seconds <= 0) return;
   for (const runtime of runtimes) {
     let active = 0;
@@ -510,9 +489,7 @@ export function chargeTime(
         throw new Error(`full court: missing stamina profile at index ${String(index)}`);
       }
       const onCourt = (active & (1 << index)) !== 0;
-      runtime.energy[index] = onCourt
-        ? drainedEnergy(energy, stamina, exertionSeconds)
-        : recoveredEnergy(energy, seconds);
+      runtime.energy[index] = onCourt ? drainedEnergy(energy, stamina, exertionSeconds) : recoveredEnergy(energy, seconds);
       if (!onCourt) continue;
       runtime.playedSeconds[index] = (runtime.playedSeconds[index] ?? 0) + seconds;
       runtime.stintSeconds[index] = (runtime.stintSeconds[index] ?? 0) + seconds;
@@ -522,11 +499,7 @@ export function chargeTime(
   }
 }
 
-export function applyBreakRecovery(
-  runtimes: readonly RotationRuntime[],
-  period: number,
-  effects: EffectsHook | undefined,
-): void {
+export function applyBreakRecovery(runtimes: readonly RotationRuntime[], period: number, effects: EffectsHook | undefined): void {
   const recovery = period === 2 ? FULL_COURT_HALFTIME_RECOVERY : FULL_COURT_PERIOD_BREAK_RECOVERY;
   for (const runtime of runtimes) {
     for (let index = 0; index < runtime.energy.length; index += 1) {
@@ -558,12 +531,7 @@ export function refreshFouls(runtimes: readonly RotationRuntime[], ctx: TripCont
 }
 
 interface LineupTechnicalRecorder {
-  recordTechnical(
-    homeUnit: readonly string[],
-    awayUnit: readonly string[],
-    side: SideIndex,
-    made: boolean,
-  ): void;
+  recordTechnical(homeUnit: readonly string[], awayUnit: readonly string[], side: SideIndex, made: boolean): void;
 }
 
 export function awardEmergencyTechnicals(
@@ -649,17 +617,11 @@ export function resolveSubstitutions(
   };
   for (const runtime of runtimes) {
     const disqualified = runtime.slots.find(
-      (index) =>
-        (runtime.fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT && runtime.emergency[index] !== true,
+      (index) => (runtime.fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT && runtime.emergency[index] !== true,
     );
     const injured = runtime.slots.some((index) => runtime.injured[index] === true);
     const capped = runtime.slots.some((index) =>
-      fullCourtHardCapReached(
-        runtime.plan,
-        index,
-        runtime.playedSeconds[index] ?? 0,
-        request.period,
-      ),
+      fullCourtHardCapReached(runtime.plan, index, runtime.playedSeconds[index] ?? 0, request.period),
     );
     const forced = disqualified !== undefined || injured || capped;
     if (!forced && !request.legalWindow) continue;
@@ -670,12 +632,7 @@ export function resolveSubstitutions(
         runtime.emergency[decision.playerIndex] = true;
         continue;
       }
-      if (
-        !request.legalWindow &&
-        decision.reason !== 'foul-out' &&
-        decision.reason !== 'injury' &&
-        decision.reason !== 'minute-limit'
-      ) {
+      if (!request.legalWindow && decision.reason !== 'foul-out' && decision.reason !== 'injury' && decision.reason !== 'minute-limit') {
         break;
       }
       applySwap(runtime, recorder, request.globalSeconds, decision.slot, decision.inIndex);
@@ -692,13 +649,7 @@ export function resolveSubstitutions(
   }
 }
 
-function applySwap(
-  runtime: RotationRuntime,
-  recorder: GameRecorder,
-  globalSeconds: number,
-  slot: number,
-  inIndex: number,
-): void {
+function applySwap(runtime: RotationRuntime, recorder: GameRecorder, globalSeconds: number, slot: number, inIndex: number): void {
   runtime.closeStint(globalSeconds, recorder);
   runtime.stintSeconds[inIndex] = 0;
   runtime.slots[slot] = inIndex;

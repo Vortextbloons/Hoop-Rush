@@ -12,11 +12,7 @@ export function bracketAudit(inputPath: string, verbose: boolean): CliReport {
   try {
     manifest = readJson(inputPath) as HoopRushManifest;
   } catch (error) {
-    return makeReport(
-      'bracket audit',
-      { input: inputPath },
-      { failures: [(error as Error).message], exitCode: EXIT_USAGE_OR_DATA_ERROR },
-    );
+    return makeReport('bracket audit', { input: inputPath }, { failures: [(error as Error).message], exitCode: EXIT_USAGE_OR_DATA_ERROR });
   }
   const entries: Array<{ label: string; entry: NonNullable<HoopRushManifest['bracket']> }> = [
     ...(manifest.bracket ? [{ label: 'bracket', entry: manifest.bracket }] : []),
@@ -88,9 +84,7 @@ export function bracketAudit(inputPath: string, verbose: boolean): CliReport {
     try {
       const schedule = generateSchedule(opponentIds, bracket.generation.seed);
       if (JSON.stringify(schedule) !== JSON.stringify(bracket.schedule)) {
-        failures.push(
-          `${tag}schedule regeneration with the committed seed differs from the artifact`,
-        );
+        failures.push(`${tag}schedule regeneration with the committed seed differs from the artifact`);
       } else if (verbose) {
         details.push(`${tag}schedule regeneration byte-identical`);
       }

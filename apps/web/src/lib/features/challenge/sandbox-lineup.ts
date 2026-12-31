@@ -1,18 +1,10 @@
 import type { ChallengeRun, HoopRushManifest, PeakPlayerSeason } from '@hoop-rush/data-contracts';
 import { getPool } from '#lib/data.js';
-export async function loadRunPlayersById(
-  currentRun: ChallengeRun,
-  manifest: HoopRushManifest,
-): Promise<Map<string, PeakPlayerSeason>> {
-  const pairs: Array<{
-    franchiseId: string;
-    eraId: string;
-  }> = [];
+export async function loadRunPlayersById(currentRun: ChallengeRun, manifest: HoopRushManifest): Promise<Map<string, PeakPlayerSeason>> {
+  const pairs: Array<{ franchiseId: string; eraId: string }> = [];
   if (currentRun.selections) {
     for (const selection of currentRun.selections) {
-      const known = pairs.some(
-        (p) => p.franchiseId === selection.franchiseId && p.eraId === selection.eraId,
-      );
+      const known = pairs.some((p) => p.franchiseId === selection.franchiseId && p.eraId === selection.eraId);
       if (!known) pairs.push({ franchiseId: selection.franchiseId, eraId: selection.eraId });
     }
   } else if (currentRun.franchiseId) {
@@ -21,9 +13,7 @@ export async function loadRunPlayersById(
   const entries: Array<[string, PeakPlayerSeason]> = [];
   const loaded = await Promise.all(
     pairs.map(async (pair) => {
-      const entry = manifest.pools.find(
-        (p) => p.franchiseId === pair.franchiseId && p.eraId === pair.eraId,
-      );
+      const entry = manifest.pools.find((p) => p.franchiseId === pair.franchiseId && p.eraId === pair.eraId);
       if (!entry) return [];
       try {
         const pool = await getPool(entry);
@@ -40,10 +30,7 @@ export async function loadRunPlayersById(
   }
   return new Map(entries);
 }
-export function lineupPlayersFromRun(
-  currentRun: ChallengeRun,
-  byId: Map<string, PeakPlayerSeason>,
-): PeakPlayerSeason[] | null {
+export function lineupPlayersFromRun(currentRun: ChallengeRun, byId: Map<string, PeakPlayerSeason>): PeakPlayerSeason[] | null {
   const ordered = currentRun.selections
     ? currentRun.selections.map((s) => byId.get(s.playerId))
     : currentRun.playerIds.map((id) => byId.get(id));

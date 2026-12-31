@@ -1,4 +1,11 @@
-import type { HavocEvent, HavocGameInput, HavocScoringEntry, HavocTeamInput, SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
+import type {
+  HavocEvent,
+  HavocGameInput,
+  HavocScoringEntry,
+  HavocTeamInput,
+  SimulationRatings,
+  SimulationTendencies,
+} from '@hoop-rush/data-contracts';
 import { SIMULATION_RATINGS, SIMULATION_TENDENCIES, seedSchema } from '@hoop-rush/data-contracts';
 import { buildHavocGameInput, buildHavocSourcePlayer, seedFromString } from '@hoop-rush/test-fixtures';
 import { plainSlots, scenarioSlot, type ScenarioSlot } from './parity/scenario-inputs.ts';
@@ -17,47 +24,24 @@ export {
   type ScenarioSlot,
 } from './parity/scenario-inputs.ts';
 
-export function humanSlotMutation(
-  slot: ScenarioSlot['slot'],
-  mutation: ScenarioSlot['mutations'][number],
-): ScenarioSlot[] {
-  return plainSlots().map((entry) =>
-    entry.slot === slot ? scenarioSlot(slot, [mutation]) : entry,
-  );
+export function humanSlotMutation(slot: ScenarioSlot['slot'], mutation: ScenarioSlot['mutations'][number]): ScenarioSlot[] {
+  return plainSlots().map((entry) => (entry.slot === slot ? scenarioSlot(slot, [mutation]) : entry));
 }
 
 export function sourceWith(
-  overrides: {
-    ratings?: Partial<SimulationRatings>;
-    tendencies?: Partial<SimulationTendencies>;
-    heightInches?: number | null;
-  } = {},
+  overrides: { ratings?: Partial<SimulationRatings>; tendencies?: Partial<SimulationTendencies>; heightInches?: number | null } = {},
 ) {
   return buildHavocSourcePlayer({
     profile: {
       ratings: { ...SIMULATION_RATINGS, ...overrides.ratings },
       tendencies: { ...SIMULATION_TENDENCIES, ...overrides.tendencies },
     },
-    physical: {
-      heightInches: overrides.heightInches === undefined ? 76 : overrides.heightInches,
-      weightLbs: 200,
-    },
+    physical: { heightInches: overrides.heightInches === undefined ? 76 : overrides.heightInches, weightLbs: 200 },
   });
 }
 
-export function buildScenarioInput(
-  human: HavocTeamInput,
-  away: HavocTeamInput,
-  seedText: string,
-  gameNumber = 1,
-): HavocGameInput {
-  return buildHavocGameInput({
-    seed: seedSchema.parse(seedFromString(seedText)),
-    gameNumber,
-    home: human,
-    away,
-    humanSide: 'home',
-  });
+export function buildScenarioInput(human: HavocTeamInput, away: HavocTeamInput, seedText: string, gameNumber = 1): HavocGameInput {
+  return buildHavocGameInput({ seed: seedSchema.parse(seedFromString(seedText)), gameNumber, home: human, away, humanSide: 'home' });
 }
 
 export interface ScenarioRun {
@@ -84,13 +68,7 @@ export interface ScenarioOptions {
 
 function applyOptions(input: HavocGameInput, options?: ScenarioOptions): HavocGameInput {
   if (options?.pace === undefined) return input;
-  return {
-    ...input,
-    profile: {
-      ...input.profile,
-      parameters: { ...input.profile.parameters, pace: options.pace },
-    },
-  };
+  return { ...input, profile: { ...input.profile, parameters: { ...input.profile.parameters, pace: options.pace } } };
 }
 
 export function runScenario(

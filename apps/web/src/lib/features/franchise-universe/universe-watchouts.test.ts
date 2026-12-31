@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { franchiseIdSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, seasonKeySchema, type Seed } from '@hoop-rush/data-contracts';
+import {
+  franchiseIdSchema,
+  playerIdSchema,
+  playerVersionId,
+  seedFromString,
+  seedSchema,
+  seasonKeySchema,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import { createSyntheticUniversePlayer, createUniverseBaseState } from '@hoop-rush/engine';
 import { watchoutsForRun } from './universe-watchouts.js';
 
@@ -83,31 +91,18 @@ describe('watchoutsForRun', () => {
   test('injury crisis, long absence, and expiring offers rank by severity', () => {
     const state = buildLeague();
     const userPlayers = state.players.filter((player) => player.teamId === state.userTeamId);
-    const health = (state.season.health[state.userTeamId] ??= {
-      teamId: state.userTeamId,
-      players: {},
-      trainingLoad: 20,
-    });
+    const health = (state.season.health[state.userTeamId] ??= { teamId: state.userTeamId, players: {}, trainingLoad: 20 });
     for (const player of userPlayers.slice(0, 3)) {
       health.players[player.playerId] = { injuryGamesRemaining: 20 } as never;
     }
-    state.incomingTradeOffers.push({
-      offerId: 'offer-soon',
-      status: 'pending',
-      partnerTeamName: 'Rival GMs',
-      expiresSlot: 41,
-    } as never);
+    state.incomingTradeOffers.push({ offerId: 'offer-soon', status: 'pending', partnerTeamName: 'Rival GMs', expiresSlot: 41 } as never);
     const watchouts = watchoutsForRun(state);
     const ids = watchouts.map((watchout) => watchout.id);
     expect(ids).toContain('injury-crisis');
     expect(ids).toContain('long-injury');
     expect(ids).toContain('expiring-offers');
-    const ranks = watchouts.map((watchout) =>
-      watchout.severity === 'danger' ? 0 : watchout.severity === 'warning' ? 1 : 2,
-    );
+    const ranks = watchouts.map((watchout) => (watchout.severity === 'danger' ? 0 : watchout.severity === 'warning' ? 1 : 2));
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
-    expect(watchouts.find((watchout) => watchout.id === 'expiring-offers')?.severity).toBe(
-      'danger',
-    );
+    expect(watchouts.find((watchout) => watchout.id === 'expiring-offers')?.severity).toBe('danger');
   });
 });

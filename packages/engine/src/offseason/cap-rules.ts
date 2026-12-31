@@ -1,5 +1,24 @@
 import type { OffseasonContractOption, OffseasonContractType, OffseasonHardCap, OffseasonPayrollTier } from '@hoop-rush/data-contracts';
-import { OFFSEASON_BIRD_MAX_CONTRACT_YEARS, OFFSEASON_BIRD_MAX_RAISE_PERCENT, OFFSEASON_CAP_BASE_SEASON_YEAR, OFFSEASON_CAP_GROWTH_RATE, OFFSEASON_CAP_LINE_DOLLARS, OFFSEASON_FIRST_APRON_DOLLARS, OFFSEASON_FULL_MLE_DOLLARS, OFFSEASON_MAX_CONTRACT_YEARS, OFFSEASON_NON_BIRD_MAX_RAISE_PERCENT, OFFSEASON_ROOKIE_SCALE_MAX_DOLLARS, OFFSEASON_ROOM_EXCEPTION_DOLLARS, OFFSEASON_SECOND_APRON_DOLLARS, OFFSEASON_TAX_LINE_DOLLARS, OFFSEASON_TAXPAYER_MLE_DOLLARS, OFFSEASON_VETERAN_MINIMUM_DOLLARS, offseasonContractGuaranteedDollarsFor, offseasonContractTotalDollarsFor, offseasonContractYearlySalariesFor } from '@hoop-rush/data-contracts';
+import {
+  OFFSEASON_BIRD_MAX_CONTRACT_YEARS,
+  OFFSEASON_BIRD_MAX_RAISE_PERCENT,
+  OFFSEASON_CAP_BASE_SEASON_YEAR,
+  OFFSEASON_CAP_GROWTH_RATE,
+  OFFSEASON_CAP_LINE_DOLLARS,
+  OFFSEASON_FIRST_APRON_DOLLARS,
+  OFFSEASON_FULL_MLE_DOLLARS,
+  OFFSEASON_MAX_CONTRACT_YEARS,
+  OFFSEASON_NON_BIRD_MAX_RAISE_PERCENT,
+  OFFSEASON_ROOKIE_SCALE_MAX_DOLLARS,
+  OFFSEASON_ROOM_EXCEPTION_DOLLARS,
+  OFFSEASON_SECOND_APRON_DOLLARS,
+  OFFSEASON_TAX_LINE_DOLLARS,
+  OFFSEASON_TAXPAYER_MLE_DOLLARS,
+  OFFSEASON_VETERAN_MINIMUM_DOLLARS,
+  offseasonContractGuaranteedDollarsFor,
+  offseasonContractTotalDollarsFor,
+  offseasonContractYearlySalariesFor,
+} from '@hoop-rush/data-contracts';
 import { fairSalaryDollarsFor } from '../trade/valuation.ts';
 
 export const OFFSEASON_CONTRACT_TYPE_LABELS: Readonly<Record<OffseasonContractType, string>> = {
@@ -17,11 +36,7 @@ export const OFFSEASON_HARD_CAP_LABELS: Readonly<Record<OffseasonHardCap, string
   'second-apron': 'Hard-capped at 2nd apron',
 };
 
-export const OFFSEASON_ONE_TIME_TOOLS: readonly OffseasonContractType[] = [
-  'room-exception',
-  'full-mle',
-  'taxpayer-mle',
-];
+export const OFFSEASON_ONE_TIME_TOOLS: readonly OffseasonContractType[] = ['room-exception', 'full-mle', 'taxpayer-mle'];
 
 export const OFFSEASON_NO_TRADE_CLAUSE_MIN_SERVICE_YEARS = 8;
 
@@ -56,11 +71,7 @@ export interface OffseasonCapRules {
   readonly firstApronDollars: number;
   readonly secondApronDollars: number;
   readonly maxSalaryDollars: number;
-  readonly maxSalaryTiers: {
-    readonly zeroToSix: number;
-    readonly sevenToNine: number;
-    readonly tenPlus: number;
-  };
+  readonly maxSalaryTiers: { readonly zeroToSix: number; readonly sevenToNine: number; readonly tenPlus: number };
   readonly fullMleDollars: number;
   readonly taxpayerMleDollars: number;
   readonly roomExceptionDollars: number;
@@ -109,12 +120,8 @@ export function offseasonCapRulesFor(
     fullMleDollars: roundToHundredThousands(OFFSEASON_FULL_MLE_DOLLARS * growthFactor),
     taxpayerMleDollars: roundToHundredThousands(OFFSEASON_TAXPAYER_MLE_DOLLARS * growthFactor),
     roomExceptionDollars: roundToHundredThousands(OFFSEASON_ROOM_EXCEPTION_DOLLARS * growthFactor),
-    veteranMinimumDollars: roundToHundredThousands(
-      OFFSEASON_VETERAN_MINIMUM_DOLLARS * growthFactor,
-    ),
-    rookieScaleMaxDollars: roundToHundredThousands(
-      OFFSEASON_ROOKIE_SCALE_MAX_DOLLARS * growthFactor,
-    ),
+    veteranMinimumDollars: roundToHundredThousands(OFFSEASON_VETERAN_MINIMUM_DOLLARS * growthFactor),
+    rookieScaleMaxDollars: roundToHundredThousands(OFFSEASON_ROOKIE_SCALE_MAX_DOLLARS * growthFactor),
     nonBirdMaxYears: OFFSEASON_MAX_CONTRACT_YEARS,
     birdMaxYears: OFFSEASON_BIRD_MAX_CONTRACT_YEARS,
     nonBirdMaxRaisePercent: OFFSEASON_NON_BIRD_MAX_RAISE_PERCENT,
@@ -128,9 +135,7 @@ export function offseasonPayrollTierFor(
   baseSeasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
 ): OffseasonPayrollTier {
   if (!Number.isInteger(payrollDollars) || payrollDollars < 0) {
-    throw new Error(
-      `offseason payroll must be a nonnegative integer dollar amount (got ${String(payrollDollars)})`,
-    );
+    throw new Error(`offseason payroll must be a nonnegative integer dollar amount (got ${String(payrollDollars)})`);
   }
   const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
   if (payrollDollars <= rules.salaryCapDollars) return 'under-cap';
@@ -174,10 +179,7 @@ export interface OffseasonServicePlayerInfo {
 }
 
 /** Prefer explicit league service, then draft year, then a deterministic age curve. */
-export function yearsOfServiceForPlayer(
-  player: OffseasonServicePlayerInfo,
-  seasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
-): number {
+export function yearsOfServiceForPlayer(player: OffseasonServicePlayerInfo, seasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR): number {
   if (player.yearsOfService !== undefined && Number.isFinite(player.yearsOfService)) {
     return Math.max(0, Math.min(30, Math.round(player.yearsOfService)));
   }
@@ -210,11 +212,7 @@ export function maxSalaryDollarsForPlayer(
   seasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
   baseSeasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
 ): number {
-  return maxSalaryDollarsForServiceYears(
-    seasonYear,
-    yearsOfServiceForPlayer(player, seasonYear),
-    baseSeasonYear,
-  );
+  return maxSalaryDollarsForServiceYears(seasonYear, yearsOfServiceForPlayer(player, seasonYear), baseSeasonYear);
 }
 
 function rookieScaleBaseDollarsForPick(pickNumber: number): number {
@@ -255,9 +253,7 @@ export function rookieScaleDollarsFor(
   }
   const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
   const fair = fairSalaryDollarsFor(overall, seasonYear);
-  return roundToHundredThousands(
-    Math.max(1_500_000, Math.min(rules.rookieScaleMaxDollars, fair * 0.45)),
-  );
+  return roundToHundredThousands(Math.max(1_500_000, Math.min(rules.rookieScaleMaxDollars, fair * 0.45)));
 }
 
 export function maxContractYearsForContractType(type: OffseasonContractType): number {
@@ -265,24 +261,14 @@ export function maxContractYearsForContractType(type: OffseasonContractType): nu
 }
 
 export function maxRaisePercentForContractType(type: OffseasonContractType): number {
-  return type === 'bird-rights'
-    ? OFFSEASON_BIRD_MAX_RAISE_PERCENT
-    : OFFSEASON_NON_BIRD_MAX_RAISE_PERCENT;
+  return type === 'bird-rights' ? OFFSEASON_BIRD_MAX_RAISE_PERCENT : OFFSEASON_NON_BIRD_MAX_RAISE_PERCENT;
 }
 
-export function contractYearlySalariesFor(
-  firstYearSalaryDollars: number,
-  years: number,
-  raisePercent = 0,
-): number[] {
+export function contractYearlySalariesFor(firstYearSalaryDollars: number, years: number, raisePercent = 0): number[] {
   return offseasonContractYearlySalariesFor(firstYearSalaryDollars, years, raisePercent);
 }
 
-export function contractTotalDollarsFor(
-  firstYearSalaryDollars: number,
-  years: number,
-  raisePercent = 0,
-): number {
+export function contractTotalDollarsFor(firstYearSalaryDollars: number, years: number, raisePercent = 0): number {
   return offseasonContractTotalDollarsFor(firstYearSalaryDollars, years, raisePercent);
 }
 
@@ -330,20 +316,13 @@ export function isNoTradeClauseEligible(input: NoTradeClauseEligibilityInput): b
       ? input.yearsOfService
       : input.age !== undefined
         ? yearsOfServiceForPlayer(
-            {
-              age: input.age,
-              ...(input.draftYear === undefined ? {} : { draftYear: input.draftYear }),
-            },
+            { age: input.age, ...(input.draftYear === undefined ? {} : { draftYear: input.draftYear }) },
             input.seasonYear ?? OFFSEASON_CAP_BASE_SEASON_YEAR,
           )
         : 0;
   if (service < OFFSEASON_NO_TRADE_CLAUSE_MIN_SERVICE_YEARS) return false;
   if (input.birdRights === false) return false;
-  if (
-    input.incumbentTeamId !== undefined &&
-    input.teamId !== undefined &&
-    input.incumbentTeamId !== input.teamId
-  ) {
+  if (input.incumbentTeamId !== undefined && input.teamId !== undefined && input.incumbentTeamId !== input.teamId) {
     return false;
   }
   if (input.contractType !== undefined && input.contractType !== 'bird-rights') return false;

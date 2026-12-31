@@ -2,12 +2,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import type { Snippet } from 'svelte';
   import { ChevronLeft, ChevronRight } from '@lucide/svelte';
-  import type {
-    SpotlightBadge,
-    SpotlightPlayer,
-    SpotlightProduction,
-    SpotlightStatusCell,
-  } from '#lib/ui/player-view.js';
+  import type { SpotlightBadge, SpotlightPlayer, SpotlightProduction, SpotlightStatusCell } from '#lib/ui/player-view.js';
   import { splitPlayerName } from '#lib/ui/player-view.js';
   import { formatHeightLabel } from './player-hero.ts';
   import Badge from '../ui/Badge.svelte';
@@ -49,10 +44,7 @@
 
   const name = $derived.by(() => {
     const fallback = splitPlayerName(player.name);
-    return {
-      firstName: player.firstName ?? fallback.firstName,
-      lastName: player.lastName ?? fallback.lastName,
-    };
+    return { firstName: player.firstName ?? fallback.firstName, lastName: player.lastName ?? fallback.lastName };
   });
 
   const vitals = $derived.by((): string[] => {
@@ -83,10 +75,7 @@
     const target = event.target as HTMLElement | null;
     if (
       (target !== null &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'SELECT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.isContentEditable)) ||
+        (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) ||
       (target !== null && target.closest('[role="dialog"]') !== null)
     ) {
       return;
@@ -98,10 +87,7 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<section
-  class={['player-spotlight ui-enter-fast', className]}
-  aria-label={`Selected player: ${player.name}`}
->
+<section class={['player-spotlight ui-enter-fast', className]} aria-label={`Selected player: ${player.name}`}>
   <p class="sr-only" aria-live="polite">{player.name} selected</p>
 
   <div class="spotlight-top">
@@ -114,21 +100,11 @@
     </div>
     {#if onCycle !== null}
       <div class="spotlight-cycle">
-        <Button
-          variant="surface"
-          class="spotlight-cycle-btn"
-          aria-label="Previous player"
-          onclick={() => onCycle(-1)}
-        >
+        <Button variant="surface" class="spotlight-cycle-btn" aria-label="Previous player" onclick={() => onCycle(-1)}>
           <ChevronLeft size={17} aria-hidden="true" />
         </Button>
         <span class="spotlight-cycle-pos" aria-hidden="true">{cycleLabel ?? ''}</span>
-        <Button
-          variant="surface"
-          class="spotlight-cycle-btn"
-          aria-label="Next player"
-          onclick={() => onCycle(1)}
-        >
+        <Button variant="surface" class="spotlight-cycle-btn" aria-label="Next player" onclick={() => onCycle(1)}>
           <ChevronRight size={17} aria-hidden="true" />
         </Button>
       </div>
@@ -190,8 +166,7 @@
                 <span>{cell.label}</span>
                 <strong>
                   {#if cell.dotColor}
-                    <i class="spotlight-dot" style:background={cell.dotColor} aria-hidden="true"
-                    ></i>
+                    <i class="spotlight-dot" style:background={cell.dotColor} aria-hidden="true"></i>
                   {/if}
                   {cell.value}{#if cell.unit}<small> {cell.unit}</small>{/if}
                 </strong>
@@ -249,11 +224,7 @@
                 {#each production.splits as split (split.key)}
                   <div class="spotlight-split">
                     <span class="spotlight-split-label">{split.label}</span>
-                    <span
-                      class="spotlight-split-track"
-                      role="img"
-                      aria-label={`${split.name ?? split.label} ${split.value}`}
-                    >
+                    <span class="spotlight-split-track" role="img" aria-label={`${split.name ?? split.label} ${split.value}`}>
                       <i style:width={`${split.barWidth}%`}></i>
                     </span>
                     <strong>{split.value}</strong>
@@ -291,21 +262,9 @@
     border-radius: var(--ui-radius, 0.375rem);
     color: var(--ui-ink, #f3f1eb);
     background:
-      radial-gradient(
-        115% 78% at 8% 12%,
-        color-mix(in oklab, var(--ui-accent) 24%, transparent) 0%,
-        transparent 62%
-      ),
-      radial-gradient(
-        90% 70% at 96% 0%,
-        color-mix(in oklab, var(--ui-accent-2) 13%, transparent) 0%,
-        transparent 58%
-      ),
-      linear-gradient(
-        180deg,
-        color-mix(in oklab, var(--ui-surface-2) 68%, var(--ui-surface-1)) 0%,
-        var(--ui-surface-1) 100%
-      );
+      radial-gradient(115% 78% at 8% 12%, color-mix(in oklab, var(--ui-accent) 24%, transparent) 0%, transparent 62%),
+      radial-gradient(90% 70% at 96% 0%, color-mix(in oklab, var(--ui-accent-2) 13%, transparent) 0%, transparent 58%),
+      linear-gradient(180deg, color-mix(in oklab, var(--ui-surface-2) 68%, var(--ui-surface-1)) 0%, var(--ui-surface-1) 100%);
     box-shadow:
       inset 0 1px 0 rgb(243 241 235 / 0.065),
       var(--ui-shadow-panel, 0 20px 48px -30px rgb(0 0 0 / 0.92));
@@ -416,12 +375,7 @@
     border-radius: 0.35rem;
     background:
       linear-gradient(160deg, rgb(255 255 255 / 0.05) 0%, transparent 42%),
-      radial-gradient(
-        85% 70% at 50% 92%,
-        color-mix(in oklab, var(--ui-accent) 42%, #1f2530) 0%,
-        transparent 75%
-      ),
-      #10141c;
+      radial-gradient(85% 70% at 50% 92%, color-mix(in oklab, var(--ui-accent) 42%, #1f2530) 0%, transparent 75%), #10141c;
   }
 
   .spotlight-portrait[data-starter='true'] {
@@ -448,8 +402,7 @@
     position: absolute;
     inset: 0;
     background-image:
-      linear-gradient(rgb(243 241 235 / 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(243 241 235 / 0.035) 1px, transparent 1px);
+      linear-gradient(rgb(243 241 235 / 0.035) 1px, transparent 1px), linear-gradient(90deg, rgb(243 241 235 / 0.035) 1px, transparent 1px);
     background-size: 1.6rem 1.6rem;
     mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.85) 0%, transparent 80%);
     pointer-events: none;
@@ -646,11 +599,7 @@
     padding: 0.8rem 0.9rem 0.95rem;
     border-top: 1px solid var(--ui-line, rgb(243 241 235 / 0.11));
     background:
-      radial-gradient(
-        75% 100% at 100% 0%,
-        color-mix(in oklab, var(--ui-accent) 9%, transparent) 0%,
-        transparent 62%
-      ),
+      radial-gradient(75% 100% at 100% 0%, color-mix(in oklab, var(--ui-accent) 9%, transparent) 0%, transparent 62%),
       color-mix(in oklab, var(--ui-surface-well, #080a0e) 42%, transparent);
   }
 
@@ -702,11 +651,7 @@
     border-top: 2px solid color-mix(in oklab, var(--ui-accent) 78%, #ffffff);
     border-radius: 0.3rem;
     background:
-      radial-gradient(
-        120% 140% at 0% 0%,
-        color-mix(in oklab, var(--ui-accent) 16%, transparent) 0%,
-        transparent 62%
-      ),
+      radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--ui-accent) 16%, transparent) 0%, transparent 62%),
       color-mix(in oklab, var(--ui-surface-well, #080a0e) 58%, transparent);
   }
 
@@ -800,11 +745,7 @@
     height: 100%;
     border-radius: inherit;
     transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1);
-    background: linear-gradient(
-      90deg,
-      color-mix(in oklab, var(--ui-accent) 62%, #ffffff) 0%,
-      var(--ui-accent) 100%
-    );
+    background: linear-gradient(90deg, color-mix(in oklab, var(--ui-accent) 62%, #ffffff) 0%, var(--ui-accent) 100%);
   }
 
   .spotlight-split strong {

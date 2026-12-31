@@ -18,9 +18,7 @@ export function capRushSlotSalaryOptions(
   signedPlayerIds: ReadonlySet<string>,
   limit: number,
 ): readonly CapRushSlotSalaryOption[] {
-  return (index.salaryOptionsBySlot.get(slot) ?? [])
-    .filter((option) => !signedPlayerIds.has(option.playerId))
-    .slice(0, limit);
+  return (index.salaryOptionsBySlot.get(slot) ?? []).filter((option) => !signedPlayerIds.has(option.playerId)).slice(0, limit);
 }
 
 export function capRushMinimumCompletionPayroll(input: CapRushCompletionInput): number | null {
@@ -29,10 +27,7 @@ export function capRushMinimumCompletionPayroll(input: CapRushCompletionInput): 
     throw new Error('cap rush completion slots must be distinct');
   }
   const limit = input.slots.length;
-  const options = input.slots.map((slot) => ({
-    slot,
-    options: capRushSlotSalaryOptions(input.index, slot, input.signedPlayerIds, limit),
-  }));
+  const options = input.slots.map((slot) => ({ slot, options: capRushSlotSalaryOptions(input.index, slot, input.signedPlayerIds, limit) }));
   if (options.some((entry) => entry.options.length === 0)) return null;
   options.sort((left, right) => {
     if (left.options.length !== right.options.length) {
@@ -84,48 +79,20 @@ export function capRushAssessSigning(
   const payroll = state.picks.reduce((total, pick) => total + pick.card.salaryDollars, 0);
   const payrollAfterSigning = payroll + card.salaryDollars;
   if (payrollAfterSigning > CAP_RUSH_HARD_LIMIT_DOLLARS) {
-    return {
-      legal: false,
-      reason: 'hard-limit',
-      payrollAfterSigning,
-      minimumCompletionPayroll: null,
-      projectedPayroll: null,
-    };
+    return { legal: false, reason: 'hard-limit', payrollAfterSigning, minimumCompletionPayroll: null, projectedPayroll: null };
   }
   const signed = new Set(state.picks.map((pick) => pick.card.source.playerId));
   signed.add(card.source.playerId);
   const remainingSlots = capRushUnfilledSlots(state.picks).filter((slot) => slot !== card.slot);
-  const minimumCompletionPayroll = capRushMinimumCompletionPayroll({
-    index,
-    signedPlayerIds: signed,
-    slots: remainingSlots,
-  });
+  const minimumCompletionPayroll = capRushMinimumCompletionPayroll({ index, signedPlayerIds: signed, slots: remainingSlots });
   if (minimumCompletionPayroll === null) {
-    return {
-      legal: false,
-      reason: 'no-completion',
-      payrollAfterSigning,
-      minimumCompletionPayroll: null,
-      projectedPayroll: null,
-    };
+    return { legal: false, reason: 'no-completion', payrollAfterSigning, minimumCompletionPayroll: null, projectedPayroll: null };
   }
   const projectedPayroll = payrollAfterSigning + minimumCompletionPayroll;
   if (projectedPayroll > CAP_RUSH_HARD_LIMIT_DOLLARS) {
-    return {
-      legal: false,
-      reason: 'completion',
-      payrollAfterSigning,
-      minimumCompletionPayroll,
-      projectedPayroll,
-    };
+    return { legal: false, reason: 'completion', payrollAfterSigning, minimumCompletionPayroll, projectedPayroll };
   }
-  return {
-    legal: true,
-    reason: null,
-    payrollAfterSigning,
-    minimumCompletionPayroll,
-    projectedPayroll,
-  };
+  return { legal: true, reason: null, payrollAfterSigning, minimumCompletionPayroll, projectedPayroll };
 }
 
 export function capRushOfferLegalCardIds(
@@ -133,9 +100,7 @@ export function capRushOfferLegalCardIds(
   index: CapRushCatalogIndex,
   cards: readonly CapRushCard[],
 ): string[] {
-  return cards
-    .filter((card) => capRushAssessSigning(state, index, card).legal)
-    .map((card) => card.cardId);
+  return cards.filter((card) => capRushAssessSigning(state, index, card).legal).map((card) => card.cardId);
 }
 
 export interface CapRushCatalogCoverageIssue {
@@ -143,49 +108,30 @@ export interface CapRushCatalogCoverageIssue {
   readonly message: string;
 }
 
-export function capRushCatalogCoverageIssues(
-  index: CapRushCatalogIndex,
-): readonly CapRushCatalogCoverageIssue[] {
+export function capRushCatalogCoverageIssues(index: CapRushCatalogIndex): readonly CapRushCatalogCoverageIssue[] {
   const issues: CapRushCatalogCoverageIssue[] = [];
   for (const slot of POSITIONS) {
     const players = index.bySlot.get(slot) ?? [];
     const people = new Set(players.map((player) => player.playerId));
     if (people.size < CAP_RUSH_OFFER_SIZE) {
-      issues.push({
-        slot,
-        message: `only ${String(people.size)} distinct eligible people (need ${String(CAP_RUSH_OFFER_SIZE)})`,
-      });
+      issues.push({ slot, message: `only ${String(people.size)} distinct eligible people (need ${String(CAP_RUSH_OFFER_SIZE)})` });
       continue;
     }
     for (const rule of CAP_RUSH_OFFER_RECIPE) {
       if (rule.bucket === 'wildcard') continue;
       const covered = new Set(
         players
-          .filter(
-            (player) =>
-              player.originalOverall >= rule.minOverall &&
-              player.originalOverall <= rule.maxOverall,
-          )
+          .filter((player) => player.originalOverall >= rule.minOverall && player.originalOverall <= rule.maxOverall)
           .map((player) => player.playerId),
       );
       if (covered.size < rule.count) {
-        issues.push({
-          slot,
-          message: `${rule.bucket} band has ${String(covered.size)} distinct people (need ${String(rule.count)})`,
-        });
+        issues.push({ slot, message: `${rule.bucket} band has ${String(covered.size)} distinct people (need ${String(rule.count)})` });
       }
     }
   }
-  const initialCompletion = capRushMinimumCompletionPayroll({
-    index,
-    signedPlayerIds: new Set(),
-    slots: POSITIONS,
-  });
+  const initialCompletion = capRushMinimumCompletionPayroll({ index, signedPlayerIds: new Set(), slots: POSITIONS });
   if (initialCompletion === null) {
-    issues.push({
-      slot: null,
-      message: 'no distinct five-player lineup can fill all five slots',
-    });
+    issues.push({ slot: null, message: 'no distinct five-player lineup can fill all five slots' });
   } else if (initialCompletion > CAP_RUSH_HARD_LIMIT_DOLLARS) {
     issues.push({
       slot: null,

@@ -40,10 +40,7 @@ export function buildUniversePlayerProduction(
     return {
       player,
       line: perGameOf(seasonLine),
-      tsPct:
-        seasonLine === null
-          ? null
-          : trueShootingRate(seasonLine.points, seasonLine.fga, seasonLine.fta),
+      tsPct: seasonLine === null ? null : trueShootingRate(seasonLine.points, seasonLine.fga, seasonLine.fta),
     };
   });
   return rows.sort((left, right) => {
@@ -63,6 +60,14 @@ export function buildUniversePlayerProduction(
     );
   });
 }
+
+export interface UniverseProductionSortPreset {
+  readonly mode: string;
+  readonly label: string;
+  /** Production-table column key this preset sorts by, most-first. */
+  readonly key: string;
+}
+
 /**
  * Sort presets for the production board, scoring-first to match
  * `buildUniversePlayerProduction`'s order. Every column header also sorts
@@ -149,9 +154,7 @@ export function buildUniverseTeamStats(state: UniverseState): UniverseTeamStatsS
   }
 
   const games = state.season.games.filter(
-    (game) =>
-      game.phase === 'regular' &&
-      (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
+    (game) => game.phase === 'regular' && (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
   );
   let wins = 0;
   let pointsFor = 0;
@@ -188,25 +191,17 @@ export function buildUniverseTeamStats(state: UniverseState): UniverseTeamStatsS
   const oppPossessions = oppFga + 0.44 * oppFta + oppTurnovers;
   const teamGameMinutes = totals.seconds > 0 ? totals.seconds / 60 / 5 : gamesPlayed * 48;
   const offensiveRating = teamPossessions > 0 ? (100 * pointsFor) / teamPossessions : null;
-  const defensiveRating =
-    opponentBoxGames > 0 && oppPossessions > 0 ? (100 * pointsAgainst) / oppPossessions : null;
-  const netRating =
-    offensiveRating !== null && defensiveRating !== null ? offensiveRating - defensiveRating : null;
+  const defensiveRating = opponentBoxGames > 0 && oppPossessions > 0 ? (100 * pointsAgainst) / oppPossessions : null;
+  const netRating = offensiveRating !== null && defensiveRating !== null ? offensiveRating - defensiveRating : null;
   const pace =
     teamPossessions > 0 && oppPossessions > 0 && teamGameMinutes > 0
       ? (48 * (teamPossessions + oppPossessions)) / (2 * teamGameMinutes)
       : null;
-  const trueShooting =
-    totals.fga + 0.44 * totals.fta > 0
-      ? totals.points / (2 * (totals.fga + 0.44 * totals.fta))
-      : null;
+  const trueShooting = totals.fga + 0.44 * totals.fta > 0 ? totals.points / (2 * (totals.fga + 0.44 * totals.fta)) : null;
   const effectiveFieldGoal = totals.fga > 0 ? (totals.fgm + 0.5 * totals.tpm) / totals.fga : null;
   const assistToTurnover = totals.turnovers > 0 ? totals.assists / totals.turnovers : null;
   const turnoverRate = teamPossessions > 0 ? totals.turnovers / teamPossessions : null;
-  const reboundShare =
-    opponentBoxGames > 0 && totals.rebounds + oppRebounds > 0
-      ? totals.rebounds / (totals.rebounds + oppRebounds)
-      : null;
+  const reboundShare = opponentBoxGames > 0 && totals.rebounds + oppRebounds > 0 ? totals.rebounds / (totals.rebounds + oppRebounds) : null;
   const threePointRate = totals.fga > 0 ? totals.tpa / totals.fga : null;
   const freeThrowRate = totals.fga > 0 ? totals.fta / totals.fga : null;
 
@@ -304,54 +299,19 @@ export function buildUniverseTeamStats(state: UniverseState): UniverseTeamStatsS
       value: netRating === null ? '—' : formatSigned(netRating),
       note: 'Offensive rating minus defensive rating',
     },
-    {
-      key: 'pace',
-      label: 'Pace',
-      value: pace === null ? '—' : pace.toFixed(1),
-      note: 'Estimated possessions per 48 minutes',
-    },
-    {
-      key: 'true-shooting',
-      label: 'True shooting',
-      value: formatPct(trueShooting),
-      note: 'PTS ÷ (2 × (FGA + 0.44 × FTA))',
-    },
-    {
-      key: 'effective-field-goal',
-      label: 'Effective field goal',
-      value: formatPct(effectiveFieldGoal),
-      note: '(FGM + 0.5 × 3PM) ÷ FGA',
-    },
+    { key: 'pace', label: 'Pace', value: pace === null ? '—' : pace.toFixed(1), note: 'Estimated possessions per 48 minutes' },
+    { key: 'true-shooting', label: 'True shooting', value: formatPct(trueShooting), note: 'PTS ÷ (2 × (FGA + 0.44 × FTA))' },
+    { key: 'effective-field-goal', label: 'Effective field goal', value: formatPct(effectiveFieldGoal), note: '(FGM + 0.5 × 3PM) ÷ FGA' },
     {
       key: 'assist-turnover',
       label: 'Assist / turnover',
       value: assistToTurnover === null ? '—' : assistToTurnover.toFixed(2),
       note: 'Assists divided by turnovers',
     },
-    {
-      key: 'turnover-rate',
-      label: 'Turnover rate',
-      value: formatPct(turnoverRate),
-      note: 'Turnovers per estimated possession',
-    },
-    {
-      key: 'rebound-share',
-      label: 'Rebound share',
-      value: formatPct(reboundShare),
-      note: 'Team rebounds ÷ total rebounds in your games',
-    },
-    {
-      key: 'three-point-rate',
-      label: '3-point attempt rate',
-      value: formatPct(threePointRate),
-      note: '3PA ÷ FGA',
-    },
-    {
-      key: 'free-throw-rate',
-      label: 'Free-throw rate',
-      value: formatPct(freeThrowRate),
-      note: 'FTA ÷ FGA',
-    },
+    { key: 'turnover-rate', label: 'Turnover rate', value: formatPct(turnoverRate), note: 'Turnovers per estimated possession' },
+    { key: 'rebound-share', label: 'Rebound share', value: formatPct(reboundShare), note: 'Team rebounds ÷ total rebounds in your games' },
+    { key: 'three-point-rate', label: '3-point attempt rate', value: formatPct(threePointRate), note: '3PA ÷ FGA' },
+    { key: 'free-throw-rate', label: 'Free-throw rate', value: formatPct(freeThrowRate), note: 'FTA ÷ FGA' },
     {
       key: 'offensive-rebounds',
       label: 'Offensive rebounds / game',

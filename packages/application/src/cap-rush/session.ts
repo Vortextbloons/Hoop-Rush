@@ -1,7 +1,74 @@
-import type { CapRushCatalogSource, CapRushCommand, CapRushConferenceStandings, CapRushDraftState, CapRushHistoryEntry, CapRushLeagueAggregate, CapRushLeagueGame, CapRushLeagueResult, CapRushReport, CapRushSpinPurchaseId, CapRushStoredGame, CapRushStoredPlayoffGame, CapRushVariant, CapRushVersionSet, HoopRushManifest, Position } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_CONFERENCE_AI_GAMES, CAP_RUSH_GAME_COUNT, CAP_RUSH_HARD_LIMIT_DOLLARS, CAP_RUSH_RULES_VERSION, CAP_RUSH_SALARY_CURVE_VERSION, CAP_RUSH_SCHEMA_VERSION, CAP_RUSH_SEED_DERIVATION_VERSION, CAP_RUSH_SPIN_PURCHASES, POSITIONS, applySeasonPlayoffProfiles, capRushAcceptGameCommandSchema, capRushAcceptLeagueGamesCommandSchema, capRushAcceptPlayoffGameCommandSchema, capRushAcceptStandingsCommandSchema, capRushChoosePositionCommandSchema, capRushCommandResultSchema, capRushCreateDraftCommandSchema, capRushFinalizePostseasonCommandSchema, capRushFinalizeSeasonCommandSchema, capRushLockLineupCommandSchema, capRushPurchaseSpinCommandSchema, capRushRerollOfferCommandSchema, capRushSignCardCommandSchema, capRushSkipSpinCommandSchema, seasonDraftCatalogIdentityHash } from '@hoop-rush/data-contracts';
-import { ENGINE_VERSION, applyCapRushCommand, capRushAssessSigning, capRushCatalogIndexOf, capRushConferencePostseasonStep, capRushEmptyLeagueAggregate, capRushPayrollStatus, capRushReport, capRushSpinEligibility, capRushStateDigest, createCapRushDraftState, type CapRushCatalogIndex, type CapRushLockSources } from '@hoop-rush/engine';
-import { CapRushServiceError, type CapRushAcceptedGame, type CapRushAcceptedPlayoffGame, type CapRushAnyPostseasonStep, type CapRushDraftView, type CapRushService, type CapRushSlotView, type CapRushSnapshot, type CapRushSpinView } from './contract.ts';
+import type {
+  CapRushCatalogSource,
+  CapRushCommand,
+  CapRushConferenceStandings,
+  CapRushDraftState,
+  CapRushHistoryEntry,
+  CapRushLeagueAggregate,
+  CapRushLeagueGame,
+  CapRushLeagueResult,
+  CapRushReport,
+  CapRushSpinPurchaseId,
+  CapRushStoredGame,
+  CapRushStoredPlayoffGame,
+  CapRushVariant,
+  CapRushVersionSet,
+  HoopRushManifest,
+  Position,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_CONFERENCE_AI_GAMES,
+  CAP_RUSH_GAME_COUNT,
+  CAP_RUSH_HARD_LIMIT_DOLLARS,
+  CAP_RUSH_RULES_VERSION,
+  CAP_RUSH_SALARY_CURVE_VERSION,
+  CAP_RUSH_SCHEMA_VERSION,
+  CAP_RUSH_SEED_DERIVATION_VERSION,
+  CAP_RUSH_SPIN_PURCHASES,
+  POSITIONS,
+  applySeasonPlayoffProfiles,
+  capRushAcceptGameCommandSchema,
+  capRushAcceptLeagueGamesCommandSchema,
+  capRushAcceptPlayoffGameCommandSchema,
+  capRushAcceptStandingsCommandSchema,
+  capRushChoosePositionCommandSchema,
+  capRushCommandResultSchema,
+  capRushCreateDraftCommandSchema,
+  capRushFinalizePostseasonCommandSchema,
+  capRushFinalizeSeasonCommandSchema,
+  capRushLockLineupCommandSchema,
+  capRushPurchaseSpinCommandSchema,
+  capRushRerollOfferCommandSchema,
+  capRushSignCardCommandSchema,
+  capRushSkipSpinCommandSchema,
+  seasonDraftCatalogIdentityHash,
+} from '@hoop-rush/data-contracts';
+import {
+  ENGINE_VERSION,
+  applyCapRushCommand,
+  capRushAssessSigning,
+  capRushCatalogIndexOf,
+  capRushConferencePostseasonStep,
+  capRushEmptyLeagueAggregate,
+  capRushPayrollStatus,
+  capRushReport,
+  capRushSpinEligibility,
+  capRushStateDigest,
+  createCapRushDraftState,
+  type CapRushCatalogIndex,
+  type CapRushLockSources,
+} from '@hoop-rush/engine';
+import {
+  CapRushServiceError,
+  type CapRushAcceptedGame,
+  type CapRushAcceptedPlayoffGame,
+  type CapRushAnyPostseasonStep,
+  type CapRushDraftView,
+  type CapRushService,
+  type CapRushSlotView,
+  type CapRushSnapshot,
+  type CapRushSpinView,
+} from './contract.ts';
 import type { CapRushAssetPort, CapRushDraftRepositoryPort, CapRushIdPort } from './ports.ts';
 import { prepareCommandCommit } from '@hoop-rush/data-contracts';
 import { errorMessage, LazyAsyncValue } from '../runtime/index.ts';
@@ -23,12 +90,7 @@ const OUTDATED_SAVE_MESSAGE =
   'this Cap Rush save was made by an older version of the game and cannot be resumed. Discard it to start a new draft.';
 
 function isUnsupportedSaveError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code?: unknown }).code === 'unsupported'
-  );
+  return typeof error === 'object' && error !== null && 'code' in error && (error as { code?: unknown }).code === 'unsupported';
 }
 
 export class CapRushSession implements CapRushService {
@@ -37,9 +99,7 @@ export class CapRushSession implements CapRushService {
   private readonly ids: CapRushIdPort;
   private draft: CapRushDraftState | null = null;
   private readonly assetsCache = new LazyAsyncValue<CapRushAssets>(() => this.buildAssets());
-  private readonly playoffLockSourcesCache = new LazyAsyncValue<CapRushLockSources>(() =>
-    this.buildPlayoffLockSources(),
-  );
+  private readonly playoffLockSourcesCache = new LazyAsyncValue<CapRushLockSources>(() => this.buildPlayoffLockSources());
 
   constructor(options: CapRushSessionOptions) {
     this.repository = options.repository;
@@ -67,10 +127,7 @@ export class CapRushSession implements CapRushService {
       if (isUnsupportedSaveError(error)) {
         throw new CapRushServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
       }
-      throw new CapRushServiceError(
-        'storage',
-        errorMessage(error, 'unknown cap rush service failure'),
-      );
+      throw new CapRushServiceError('storage', errorMessage(error, 'unknown cap rush service failure'));
     }
   }
 
@@ -101,25 +158,14 @@ export class CapRushSession implements CapRushService {
         stateDigest: capRushStateDigest(state),
         rejection: null,
       });
-      const applied = await this.repository.applyOutcome(
-        prepareCommandCommit({
-          outcome: { state, result },
-          command,
-        }),
-      );
+      const applied = await this.repository.applyOutcome(prepareCommandCommit({ outcome: { state, result }, command }));
       if (applied.status === 'rejected') {
-        throw new CapRushServiceError(
-          'invalid-phase',
-          applied.rejection?.message ?? 'the draft was rejected',
-        );
+        throw new CapRushServiceError('invalid-phase', applied.rejection?.message ?? 'the draft was rejected');
       }
       this.draft = state;
     } catch (error) {
       if (error instanceof CapRushServiceError) throw error;
-      throw new CapRushServiceError(
-        'command',
-        errorMessage(error, 'unknown cap rush service failure'),
-      );
+      throw new CapRushServiceError('command', errorMessage(error, 'unknown cap rush service failure'));
     }
   }
 
@@ -209,8 +255,7 @@ export class CapRushSession implements CapRushService {
   }
 
   async updatePlayback(game: number | string, cursor: number, resolved: boolean): Promise<void> {
-    if (this.draft === null)
-      throw new CapRushServiceError('invalid-phase', 'there is no active run');
+    if (this.draft === null) throw new CapRushServiceError('invalid-phase', 'there is no active run');
     await this.repository.updatePlayback(this.draft.runId, game, cursor, resolved);
   }
 
@@ -228,14 +273,9 @@ export class CapRushSession implements CapRushService {
           isolations: game.isolations,
           strikes: game.strikes,
           summary: game.summary,
-          ...(game.leagueGames === undefined
-            ? {}
-            : { leagueGameIds: game.leagueGames.map((entry) => entry.gameId) }),
+          ...(game.leagueGames === undefined ? {} : { leagueGameIds: game.leagueGames.map((entry) => entry.gameId) }),
         }),
-      {
-        game: game.stored,
-        ...(game.leagueGames === undefined ? {} : { leagueGames: game.leagueGames }),
-      },
+      { game: game.stored, ...(game.leagueGames === undefined ? {} : { leagueGames: game.leagueGames }) },
     );
   }
 
@@ -325,8 +365,7 @@ export class CapRushSession implements CapRushService {
     return capRushConferencePostseasonStep({
       postseason: state.postseason,
       runSeed: state.runSeed,
-      userTeamId:
-        state.locked?.human.teamId ?? state.postseason.standings?.qualifiedTeamIds[0] ?? '',
+      userTeamId: state.locked?.human.teamId ?? state.postseason.standings?.qualifiedTeamIds[0] ?? '',
     });
   }
 
@@ -344,38 +383,20 @@ export class CapRushSession implements CapRushService {
         runId: state.runId,
         expectedRevision: state.revision,
       });
-      const outcome = applyCapRushCommand(state, command, {
-        index: assets.index,
-        lockSources: assets.lockSources,
-      });
+      const outcome = applyCapRushCommand(state, command, { index: assets.index, lockSources: assets.lockSources });
       if (outcome.result.status !== 'accepted') {
-        throw new CapRushServiceError(
-          'invalid-phase',
-          outcome.result.rejection?.message ?? 'the postseason could not be finalized',
-        );
+        throw new CapRushServiceError('invalid-phase', outcome.result.rejection?.message ?? 'the postseason could not be finalized');
       }
       const report = await this.buildReport(outcome.state);
-      const applied = await this.repository.applyOutcome(
-        prepareCommandCommit({
-          outcome,
-          command,
-          report,
-        }),
-      );
+      const applied = await this.repository.applyOutcome(prepareCommandCommit({ outcome, command, report }));
       if (applied.status === 'rejected') {
-        throw new CapRushServiceError(
-          'invalid-phase',
-          applied.rejection?.message ?? 'the postseason could not be finalized',
-        );
+        throw new CapRushServiceError('invalid-phase', applied.rejection?.message ?? 'the postseason could not be finalized');
       }
       this.draft = outcome.state;
       return report;
     } catch (error) {
       if (error instanceof CapRushServiceError) throw error;
-      throw new CapRushServiceError(
-        'command',
-        errorMessage(error, 'unknown cap rush service failure'),
-      );
+      throw new CapRushServiceError('command', errorMessage(error, 'unknown cap rush service failure'));
     }
   }
 
@@ -396,9 +417,7 @@ export class CapRushSession implements CapRushService {
       aggregate: state.season.aggregate,
       apronTriggers: state.season.apronTriggers,
       postseason: state.postseason,
-      ...(state.locked.leagueSchedule === undefined
-        ? {}
-        : { leagueAggregate: await this.leagueAggregateOf(state.runId) }),
+      ...(state.locked.leagueSchedule === undefined ? {} : { leagueAggregate: await this.leagueAggregateOf(state.runId) }),
     });
   }
 
@@ -430,10 +449,7 @@ export class CapRushSession implements CapRushService {
     try {
       return await work();
     } catch (error) {
-      throw new CapRushServiceError(
-        'storage',
-        errorMessage(error, 'unknown cap rush service failure'),
-      );
+      throw new CapRushServiceError('storage', errorMessage(error, 'unknown cap rush service failure'));
     }
   }
 
@@ -446,10 +462,7 @@ export class CapRushSession implements CapRushService {
       await this.repository.clearActiveDraft();
       this.draft = null;
     } catch (error) {
-      throw new CapRushServiceError(
-        'storage',
-        errorMessage(error, 'unknown cap rush service failure'),
-      );
+      throw new CapRushServiceError('storage', errorMessage(error, 'unknown cap rush service failure'));
     }
   }
 
@@ -472,10 +485,7 @@ export class CapRushSession implements CapRushService {
       const command = build(state);
       const outcome = applyCapRushCommand(state, command, {
         index: assets.index,
-        lockSources:
-          command.command === 'lock-cap-rush-lineup'
-            ? await this.playoffLockSourcesCache.get()
-            : assets.lockSources,
+        lockSources: command.command === 'lock-cap-rush-lineup' ? await this.playoffLockSourcesCache.get() : assets.lockSources,
       });
       const accepted = outcome.result.status === 'accepted';
       const applied = await this.repository.applyOutcome(
@@ -483,28 +493,18 @@ export class CapRushSession implements CapRushService {
           outcome,
           command,
           ...(accepted && extra.game !== undefined ? { game: extra.game } : {}),
-          ...(accepted && extra.playoffGame !== undefined
-            ? { playoffGame: extra.playoffGame }
-            : {}),
-          ...(accepted && extra.leagueGames !== undefined
-            ? { leagueGames: extra.leagueGames }
-            : {}),
+          ...(accepted && extra.playoffGame !== undefined ? { playoffGame: extra.playoffGame } : {}),
+          ...(accepted && extra.leagueGames !== undefined ? { leagueGames: extra.leagueGames } : {}),
           ...(accepted && extra.report !== undefined ? { report: extra.report } : {}),
         }),
       );
       if (applied.status === 'rejected') {
-        throw new CapRushServiceError(
-          'invalid-phase',
-          applied.rejection?.message ?? 'the draft rejected that action',
-        );
+        throw new CapRushServiceError('invalid-phase', applied.rejection?.message ?? 'the draft rejected that action');
       }
       this.draft = outcome.state;
     } catch (error) {
       if (error instanceof CapRushServiceError) throw error;
-      throw new CapRushServiceError(
-        'command',
-        errorMessage(error, 'unknown cap rush service failure'),
-      );
+      throw new CapRushServiceError('command', errorMessage(error, 'unknown cap rush service failure'));
     }
   }
 
@@ -516,12 +516,7 @@ export class CapRushSession implements CapRushService {
     const pickBySlot = new Map(state.picks.map((pick) => [pick.slot, pick]));
     const slots: CapRushSlotView[] = POSITIONS.map((slot) => {
       const pick = pickBySlot.get(slot);
-      return {
-        slot,
-        player: pick?.card.source ?? null,
-        salaryDollars: pick?.card.salaryDollars ?? 0,
-        highestPaid: false,
-      };
+      return { slot, player: pick?.card.source ?? null, salaryDollars: pick?.card.salaryDollars ?? 0, highestPaid: false };
     });
     if (state.picks.length > 0) {
       const highest = [...state.picks].sort((left, right) => {
@@ -545,21 +540,12 @@ export class CapRushSession implements CapRushService {
       hardLimitDollars: CAP_RUSH_HARD_LIMIT_DOLLARS,
       remainingRoomDollars: CAP_RUSH_HARD_LIMIT_DOLLARS - payrollDollars,
       status: capRushPayrollStatus(payrollDollars),
-      cards:
-        state.offer?.cards.map((card) => ({
-          card,
-          signing: capRushAssessSigning(state, assets.index, card),
-        })) ?? [],
+      cards: state.offer?.cards.map((card) => ({ card, signing: capRushAssessSigning(state, assets.index, card) })) ?? [],
       slots,
       spin: this.buildSpinView(state, payrollDollars),
-      canLock:
-        state.stage === 'complete' &&
-        (state.variant === 'clash' || state.spin.status !== 'pending'),
+      canLock: state.stage === 'complete' && (state.variant === 'clash' || state.spin.status !== 'pending'),
       season:
-        state.stage === 'locked' ||
-        state.stage === 'postseason' ||
-        state.stage === 'completed' ||
-        state.stage === 'abandoned'
+        state.stage === 'locked' || state.stage === 'postseason' || state.stage === 'completed' || state.stage === 'abandoned'
           ? {
               games: state.season.games,
               aggregate: state.season.aggregate,
@@ -567,8 +553,7 @@ export class CapRushSession implements CapRushService {
               completedAt: state.season.completedAt,
               nextGameNumber: state.season.games.length + 1,
               leagueGamesAccepted: state.season.leagueGamesAccepted ?? 0,
-              leagueGamesTotal:
-                state.locked?.leagueSchedule === undefined ? 0 : CAP_RUSH_CONFERENCE_AI_GAMES,
+              leagueGamesTotal: state.locked?.leagueSchedule === undefined ? 0 : CAP_RUSH_CONFERENCE_AI_GAMES,
             }
           : null,
       postseason: state.postseason ?? null,
@@ -591,10 +576,7 @@ export class CapRushSession implements CapRushService {
       purchases: (['standard', 'surge'] as const).map((purchase) => {
         const spent =
           state.spin.status === 'purchased'
-            ? [state.spin.receipt, ...(state.spin.additionalReceipts ?? [])].reduce(
-                (total, receipt) => total + receipt.priceDollars,
-                0,
-              )
+            ? [state.spin.receipt, ...(state.spin.additionalReceipts ?? [])].reduce((total, receipt) => total + receipt.priceDollars, 0)
             : 0;
         const eligibility = capRushSpinEligibility(payrollDollars + spent, purchase);
         return {
@@ -636,23 +618,14 @@ export class CapRushSession implements CapRushService {
       const profiles = await this.assets.loadPlayoffProfiles?.(assets.manifest);
       return profiles == null
         ? lockSources
-        : {
-            ...lockSources,
-            historicalCatalog: applySeasonPlayoffProfiles(historicalCatalog, profiles),
-          };
+        : { ...lockSources, historicalCatalog: applySeasonPlayoffProfiles(historicalCatalog, profiles) };
     } catch (error) {
-      throw new CapRushServiceError(
-        'catalog',
-        errorMessage(error, 'unknown cap rush service failure'),
-      );
+      throw new CapRushServiceError('catalog', errorMessage(error, 'unknown cap rush service failure'));
     }
   }
 
   private async buildAssets(): Promise<CapRushAssets> {
-    const [catalog, preamble] = await Promise.all([
-      this.assets.loadCatalog(),
-      this.assets.loadPreamble(),
-    ]);
+    const [catalog, preamble] = await Promise.all([this.assets.loadCatalog(), this.assets.loadPreamble()]);
     const manifest = preamble.manifest;
     const catalogEntry = manifest.draftCatalog;
     const profileEntry = manifest.eraSimulationProfiles.find((entry) => entry.eraId === '2010s');
@@ -685,11 +658,7 @@ export class CapRushSession implements CapRushService {
       index: capRushCatalogIndexOf(catalog, catalogSource),
       manifest,
       versionSet,
-      lockSources: {
-        bracket: preamble.bracket,
-        profile: preamble.profile,
-        historicalCatalog: catalog,
-      },
+      lockSources: { bracket: preamble.bracket, profile: preamble.profile, historicalCatalog: catalog },
     };
   }
 }

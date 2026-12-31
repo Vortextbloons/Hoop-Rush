@@ -1,4 +1,10 @@
-import { NBA_CONFERENCE_PLAYOFF_TEAMS, NBA_CONFERENCE_SIZE, capRushAlignmentOf, type CapRushConference, type CapRushDivision } from '@hoop-rush/data-contracts';
+import {
+  NBA_CONFERENCE_PLAYOFF_TEAMS,
+  NBA_CONFERENCE_SIZE,
+  capRushAlignmentOf,
+  type CapRushConference,
+  type CapRushDivision,
+} from '@hoop-rush/data-contracts';
 import { compareCodeUnits, resolveConferenceTieGroup } from './tiebreak.ts';
 import type { LeagueAlignment, LeagueFieldTeam } from './types.ts';
 
@@ -55,11 +61,7 @@ export function recordHeadToHead(winner: TeamTotals, loser: TeamTotals): void {
   loser.headToHead.set(winner.teamId, loserRecord);
 }
 
-export function recordForfeit(
-  home: TeamTotals,
-  away: TeamTotals,
-  losingSides: readonly ('home' | 'away')[],
-): void {
+export function recordForfeit(home: TeamTotals, away: TeamTotals, losingSides: readonly ('home' | 'away')[]): void {
   const homeLost = losingSides.includes('home');
   const awayLost = losingSides.includes('away');
   if (homeLost && awayLost) {
@@ -78,12 +80,7 @@ export function recordForfeit(
   recordHeadToHead(home, away);
 }
 
-export function recordPlayed(
-  home: TeamTotals,
-  away: TeamTotals,
-  homePoints: number,
-  awayPoints: number,
-): void {
+export function recordPlayed(home: TeamTotals, away: TeamTotals, homePoints: number, awayPoints: number): void {
   const homeWon = homePoints > awayPoints;
   recordHeadToHead(homeWon ? home : away, homeWon ? away : home);
   home.pointsFor += homePoints;
@@ -111,10 +108,7 @@ export function rankConferenceTeams<T extends TeamTotals>(
   return ordered;
 }
 
-export interface LeagueStanding<
-  Conference extends string = string,
-  Division extends string = string,
-> {
+export interface LeagueStanding<Conference extends string = string, Division extends string = string> {
   readonly teamId: string;
   readonly displayName: string;
   readonly conference: Conference;
@@ -168,10 +162,7 @@ export interface SimpleStandingLine {
   readonly pointsFor: number;
 }
 
-export function compareSimpleStandings(
-  left: SimpleStandingLine,
-  right: SimpleStandingLine,
-): number {
+export function compareSimpleStandings(left: SimpleStandingLine, right: SimpleStandingLine): number {
   return (
     right.winPct - left.winPct ||
     right.pointDifferential - left.pointDifferential ||
@@ -204,12 +195,9 @@ export function teamRecordOfGames(
   let losses = 0;
   let pointDifferential = 0;
   const matching = games.filter(
-    (game) =>
-      (options?.phase === undefined || game.phase === options.phase) &&
-      (game.homeTeamId === teamId || game.awayTeamId === teamId),
+    (game) => (options?.phase === undefined || game.phase === options.phase) && (game.homeTeamId === teamId || game.awayTeamId === teamId),
   );
-  const selected =
-    options?.last === undefined ? matching : matching.slice(-Math.max(0, options.last));
+  const selected = options?.last === undefined ? matching : matching.slice(-Math.max(0, options.last));
   for (const game of selected) {
     const isHome = game.homeTeamId === teamId;
     const teamPoints = isHome ? game.homePoints : game.awayPoints;
@@ -257,19 +245,13 @@ export function buildNbaConferenceStandings<Raw>(input: {
   for (const raw of input.rawGames) {
     const game = input.parseGame(raw);
     if (seen.has(game.id)) {
-      throw new Error(
-        input.duplicateGameMessage?.(game.id) ??
-          `${input.label} standings: duplicate game ${game.id}`,
-      );
+      throw new Error(input.duplicateGameMessage?.(game.id) ?? `${input.label} standings: duplicate game ${game.id}`);
     }
     seen.add(game.id);
     const home = totals.get(game.homeTeamId);
     const away = totals.get(game.awayTeamId);
     if (home === undefined || away === undefined) {
-      throw new Error(
-        input.unknownTeamMessage?.(game.id) ??
-          `${input.label} standings: ${game.id} references an unknown team`,
-      );
+      throw new Error(input.unknownTeamMessage?.(game.id) ?? `${input.label} standings: ${game.id} references an unknown team`);
     }
     if (game.outcome.kind === 'played') {
       recordPlayed(home, away, game.outcome.homePoints, game.outcome.awayPoints);
@@ -289,9 +271,7 @@ export function buildNbaConferenceStandings<Raw>(input: {
       );
     }
     const ordered = rankConferenceTeams(teams, input.tiebreak);
-    byConference[conference] = ordered.map((team, index) =>
-      conferenceStandingOf(team, index + 1, NBA_CONFERENCE_PLAYOFF_TEAMS),
-    );
+    byConference[conference] = ordered.map((team, index) => conferenceStandingOf(team, index + 1, NBA_CONFERENCE_PLAYOFF_TEAMS));
     for (const team of ordered.slice(0, NBA_CONFERENCE_PLAYOFF_TEAMS)) {
       qualifiedTeamIds.push(team.teamId);
     }

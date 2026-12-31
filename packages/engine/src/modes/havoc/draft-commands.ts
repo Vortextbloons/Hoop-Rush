@@ -45,47 +45,29 @@ export function createHavocCommandEnvironment(
   catalog: HavocCatalog,
   options: HavocCommandEnvironmentOptions = {},
 ): HavocCommandEnvironment {
-  return {
-    rngFactory: options.rngFactory ?? createRng,
-    definitions: options.definitions ?? HAVOC_MUTATION_DEFINITIONS,
-    catalog,
-  };
+  return { rngFactory: options.rngFactory ?? createRng, definitions: options.definitions ?? HAVOC_MUTATION_DEFINITIONS, catalog };
 }
 
 export const {
   reject: rejectHavocCommand,
   accept: acceptHavocCommand,
   validateRunAndRevision: validateHavocRunAndRevision,
-} = createCommandOutcome({
-  schemaVersion: HAVOC_SCHEMA_VERSION,
-  resultSchema: havocCommandResultSchema,
-  stateDigest: HavocStateDigest,
-});
+} = createCommandOutcome({ schemaVersion: HAVOC_SCHEMA_VERSION, resultSchema: havocCommandResultSchema, stateDigest: HavocStateDigest });
 
-function requireHavocCatalog(
-  environment: HavocCommandEnvironment,
-  draft: HavocDraftState,
-): HavocCatalog {
+function requireHavocCatalog(environment: HavocCommandEnvironment, draft: HavocDraftState): HavocCatalog {
   const catalog = environment.catalog;
   if (catalog === undefined) {
-    throw new Error(
-      'havoc command environment is missing the adapted catalog required to advance the draft',
-    );
+    throw new Error('havoc command environment is missing the adapted catalog required to advance the draft');
   }
   assertHavocCatalogSourceMatches(catalog.source, draft.catalog);
   return catalog;
 }
 
 function draftedClaimKeysOf(draft: HavocDraftState): string[] {
-  return draft.picks.map((pick) =>
-    havocClaimKeyOf(pick.claimKey.playerId, pick.claimKey.seasonKey),
-  );
+  return draft.picks.map((pick) => havocClaimKeyOf(pick.claimKey.playerId, pick.claimKey.seasonKey));
 }
 
-function ownedTeamExclusiveOfPicks(
-  picks: readonly HavocDraftPick[],
-  definitions: readonly HavocMutationDefinition[],
-): HavocMutationId[] {
+function ownedTeamExclusiveOfPicks(picks: readonly HavocDraftPick[], definitions: readonly HavocMutationDefinition[]): HavocMutationId[] {
   const exclusive = teamExclusiveMutationIdsOf(definitions);
   const owned: HavocMutationId[] = [];
   for (const pick of picks) {
@@ -106,15 +88,7 @@ export function CreateHavocRunState(
   const parsed = havocCreateDraftCommandSchema.parse(command);
   assertHavocCatalogSourceMatches(catalog.source, parsed.catalog);
   const offer = GenerateHavocOffer(
-    {
-      catalog,
-      runSeed: parsed.runSeed,
-      round: 1,
-      slot: 'PG',
-      offerIndex: 0,
-      draftedClaimKeys: [],
-      rerollUsed: false,
-    },
+    { catalog, runSeed: parsed.runSeed, round: 1, slot: 'PG', offerIndex: 0, draftedClaimKeys: [], rerollUsed: false },
     environment,
   );
   const draft = havocDraftStateSchema.parse({
@@ -186,25 +160,12 @@ function applyRerollOffer(
       offerIndex,
       draftedClaimKeys: draftedClaimKeysOf(draft),
       rerollUsed: true,
-      ownedTeamExclusiveMutationIds: ownedTeamExclusiveOfPicks(
-        draft.picks,
-        environment.definitions,
-      ),
+      ownedTeamExclusiveMutationIds: ownedTeamExclusiveOfPicks(draft.picks, environment.definitions),
     },
     environment,
   );
-  const nextDraft = havocDraftStateSchema.parse({
-    ...draft,
-    offerId: offer.offerId,
-    offerIndex,
-    cards: offer.cards,
-    rerollUsed: true,
-  });
-  return acceptHavocCommand(state, command, {
-    ...state,
-    revision: state.revision + 1,
-    draft: nextDraft,
-  });
+  const nextDraft = havocDraftStateSchema.parse({ ...draft, offerId: offer.offerId, offerIndex, cards: offer.cards, rerollUsed: true });
+  return acceptHavocCommand(state, command, { ...state, revision: state.revision + 1, draft: nextDraft });
 }
 
 function applyPickCard(
@@ -226,41 +187,20 @@ function applyPickCard(
   }
   const card = draft.cards.find((candidate) => candidate.cardId === command.cardId);
   if (card === undefined) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'unknown-card',
-      `card ${command.cardId} is not part of the current offer`,
-    );
+    return rejectHavocCommand(state, command, 'unknown-card', `card ${command.cardId} is not part of the current offer`);
   }
   if (card.slot !== draft.slot || !card.source.positions.includes(draft.slot)) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'illegal-position',
-      `card ${card.cardId} cannot fill ${draft.slot}`,
-    );
+    return rejectHavocCommand(state, command, 'illegal-position', `card ${card.cardId} cannot fill ${draft.slot}`);
   }
   const seasonKey = card.source.seasonKey;
   if (seasonKey === null) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'illegal-claim',
-      `card ${card.cardId} has no season key to claim`,
-    );
+    return rejectHavocCommand(state, command, 'illegal-claim', `card ${card.cardId} has no season key to claim`);
   }
   const alreadyDrafted = draft.picks.some(
-    (pick) =>
-      pick.claimKey.playerId === card.source.playerId && pick.claimKey.seasonKey === seasonKey,
+    (pick) => pick.claimKey.playerId === card.source.playerId && pick.claimKey.seasonKey === seasonKey,
   );
   if (alreadyDrafted) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'illegal-claim',
-      `claim ${card.source.playerId}::${seasonKey} is already drafted`,
-    );
+    return rejectHavocCommand(state, command, 'illegal-claim', `claim ${card.source.playerId}::${seasonKey} is already drafted`);
   }
   const ownedExclusive = ownedTeamExclusiveOfPicks(draft.picks, environment.definitions);
   const takenExclusive = card.mutations.find((entry) => ownedExclusive.includes(entry.mutationId));
@@ -296,9 +236,7 @@ function applyPickCard(
         round,
         slot,
         offerIndex: 0,
-        draftedClaimKeys: picks.map((entry) =>
-          havocClaimKeyOf(entry.claimKey.playerId, entry.claimKey.seasonKey),
-        ),
+        draftedClaimKeys: picks.map((entry) => havocClaimKeyOf(entry.claimKey.playerId, entry.claimKey.seasonKey)),
         rerollUsed: draft.rerollUsed,
         ownedTeamExclusiveMutationIds: ownedTeamExclusiveOfPicks(picks, environment.definitions),
       },
@@ -315,11 +253,7 @@ function applyPickCard(
       status: 'drafting',
     });
   }
-  return acceptHavocCommand(state, command, {
-    ...state,
-    revision: state.revision + 1,
-    draft: nextDraft,
-  });
+  return acceptHavocCommand(state, command, { ...state, revision: state.revision + 1, draft: nextDraft });
 }
 
 function applyLockLineup(
@@ -338,12 +272,7 @@ function applyLockLineup(
       return pick !== undefined && pick.slot === entry.slot && pick.card.cardId === entry.cardId;
     });
   if (!matches) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'incomplete-lineup',
-      'the locked picks do not match the completed draft',
-    );
+    return rejectHavocCommand(state, command, 'incomplete-lineup', 'the locked picks do not match the completed draft');
   }
   const locked = buildHavocLockedInputs({
     runId: state.runId,
@@ -372,12 +301,7 @@ export function applyHavocDraftCommand(
   lockSources: HavocLockSources,
 ): HavocCommandOutcome {
   if (command.runId !== state.runId) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'run-mismatch',
-      `command targets run ${command.runId}, active state is ${state.runId}`,
-    );
+    return rejectHavocCommand(state, command, 'run-mismatch', `command targets run ${command.runId}, active state is ${state.runId}`);
   }
   if (command.expectedRevision !== state.revision) {
     return rejectHavocCommand(
@@ -388,12 +312,7 @@ export function applyHavocDraftCommand(
     );
   }
   if (state.phase !== 'draft' || state.draft === null) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'not-a-draft',
-      'draft commands require the run to be in the draft phase',
-    );
+    return rejectHavocCommand(state, command, 'not-a-draft', 'draft commands require the run to be in the draft phase');
   }
   const draft = state.draft;
   switch (command.command) {

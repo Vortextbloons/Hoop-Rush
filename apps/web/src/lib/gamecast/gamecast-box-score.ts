@@ -51,11 +51,7 @@ function madeAttempted(line: MadeAttempted): string {
   return `${String(line.made)}-${String(line.attempted)}`;
 }
 
-function valueOf(
-  key: GamecastBoxScoreColumnKey | 'minutes',
-  values: GamecastBoxScoreTotals,
-  usage: string | number,
-): string | number {
+function valueOf(key: GamecastBoxScoreColumnKey | 'minutes', values: GamecastBoxScoreTotals, usage: string | number): string | number {
   switch (key) {
     case 'minutes':
       return values.minutes;
@@ -82,11 +78,7 @@ function valueOf(
     case 'fieldGoalPct':
       return ratioPct(values.fieldGoals.made, values.fieldGoals.attempted);
     case 'trueShootingPct':
-      return trueShootingPct(
-        values.points,
-        values.fieldGoals.attempted,
-        values.freeThrows.attempted,
-      );
+      return trueShootingPct(values.points, values.fieldGoals.attempted, values.freeThrows.attempted);
     case 'usagePct':
       return usage;
   }
@@ -144,17 +136,13 @@ function sortValueOf(key: GamecastBoxScoreColumnKey, row: GamecastBoxScoreLine):
   }
 }
 
-export function gamecastBoxScoreColumns(
-  keys: readonly GamecastBoxScoreColumnKey[],
-): PlayerStatColumn<GamecastBoxScoreLine>[] {
+export function gamecastBoxScoreColumns(keys: readonly GamecastBoxScoreColumnKey[]): PlayerStatColumn<GamecastBoxScoreLine>[] {
   return keys.map((key) => ({
     key,
     label: LABELS[key],
     value: (row: GamecastBoxScoreLine) => valueOf(key, lineValues(row), '—'),
     ...(key === 'points' ? { cellClass: 'ui-stats-value-strong' } : {}),
-    ...(SORTABLE_KEYS.has(key)
-      ? { sortValue: (row: GamecastBoxScoreLine) => sortValueOf(key, row) }
-      : {}),
+    ...(SORTABLE_KEYS.has(key) ? { sortValue: (row: GamecastBoxScoreLine) => sortValueOf(key, row) } : {}),
   }));
 }
 
@@ -171,9 +159,7 @@ export interface GamecastBoxScoreTotals {
   readonly threes: MadeAttempted;
   readonly freeThrows: MadeAttempted;
 }
-export function gamecastBoxScoreTotals(
-  totals: GamecastBoxScoreTotals,
-): PlayerStatsTotals<GamecastBoxScoreLine> {
+export function gamecastBoxScoreTotals(totals: GamecastBoxScoreTotals): PlayerStatsTotals<GamecastBoxScoreLine> {
   return {
     value: (column) => {
       const key = column.key as GamecastBoxScoreColumnKey | 'minutes';

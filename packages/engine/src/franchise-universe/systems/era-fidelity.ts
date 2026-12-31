@@ -1,4 +1,15 @@
-import { OFFSEASON_CAP_LINE_DOLLARS, OFFSEASON_FIRST_APRON_RATIO, OFFSEASON_SECOND_APRON_RATIO, OFFSEASON_TAX_LINE_RATIO, OFFSEASON_VETERAN_MINIMUM_DOLLARS, type EraSimulationProfile, type FranchiseEraSnapshot, type UniversePlayer, type UniverseState, type ShotZone } from '@hoop-rush/data-contracts';
+import {
+  OFFSEASON_CAP_LINE_DOLLARS,
+  OFFSEASON_FIRST_APRON_RATIO,
+  OFFSEASON_SECOND_APRON_RATIO,
+  OFFSEASON_TAX_LINE_RATIO,
+  OFFSEASON_VETERAN_MINIMUM_DOLLARS,
+  type EraSimulationProfile,
+  type FranchiseEraSnapshot,
+  type UniversePlayer,
+  type UniverseState,
+  type ShotZone,
+} from '@hoop-rush/data-contracts';
 import type { FranchiseEventSink } from './events.ts';
 import { clamp, compareIds, round1 } from './util.ts';
 
@@ -132,13 +143,7 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 74,
     assistAnchorRating: 60,
-    zoneMix: {
-      rim: 0.2922,
-      shortMid: 0.4231,
-      longMid: 0.2407,
-      cornerThree: 0.0175,
-      aboveBreakThree: 0.0265,
-    },
+    zoneMix: { rim: 0.2922, shortMid: 0.4231, longMid: 0.2407, cornerThree: 0.0175, aboveBreakThree: 0.0265 },
   },
   {
     year: 1995,
@@ -155,13 +160,7 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 73,
     assistAnchorRating: 62,
-    zoneMix: {
-      rim: 0.2996,
-      shortMid: 0.351,
-      longMid: 0.2017,
-      cornerThree: 0.0581,
-      aboveBreakThree: 0.0896,
-    },
+    zoneMix: { rim: 0.2996, shortMid: 0.351, longMid: 0.2017, cornerThree: 0.0581, aboveBreakThree: 0.0896 },
   },
   {
     year: 2005,
@@ -178,13 +177,7 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 74,
     assistAnchorRating: 58,
-    zoneMix: {
-      rim: 0.283,
-      shortMid: 0.3225,
-      longMid: 0.1942,
-      cornerThree: 0.0818,
-      aboveBreakThree: 0.1184,
-    },
+    zoneMix: { rim: 0.283, shortMid: 0.3225, longMid: 0.1942, cornerThree: 0.0818, aboveBreakThree: 0.1184 },
   },
   {
     year: 2015,
@@ -201,13 +194,7 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 73,
     assistAnchorRating: 63,
-    zoneMix: {
-      rim: 0.2671,
-      shortMid: 0.2782,
-      longMid: 0.1633,
-      cornerThree: 0.1168,
-      aboveBreakThree: 0.1747,
-    },
+    zoneMix: { rim: 0.2671, shortMid: 0.2782, longMid: 0.1633, cornerThree: 0.1168, aboveBreakThree: 0.1747 },
   },
   {
     year: 2023,
@@ -224,13 +211,7 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 75,
     assistAnchorRating: 61,
-    zoneMix: {
-      rim: 0.27,
-      shortMid: 0.1947,
-      longMid: 0.1318,
-      cornerThree: 0.1621,
-      aboveBreakThree: 0.2414,
-    },
+    zoneMix: { rim: 0.27, shortMid: 0.1947, longMid: 0.1318, cornerThree: 0.1621, aboveBreakThree: 0.2414 },
   },
 ];
 
@@ -270,9 +251,7 @@ function interpolateAnchor(seasonYear: number): EraStyleAnchor {
     assistRate: lerp(lower.assistRate, upper.assistRate),
     foulsPerPossession: lerp(lower.foulsPerPossession, upper.foulsPerPossession),
     shootingFoulShare: lerp(lower.shootingFoulShare, upper.shootingFoulShare),
-    freeThrowAnchorRating: Math.round(
-      lerp(lower.freeThrowAnchorRating, upper.freeThrowAnchorRating),
-    ),
+    freeThrowAnchorRating: Math.round(lerp(lower.freeThrowAnchorRating, upper.freeThrowAnchorRating)),
     assistAnchorRating: Math.round(lerp(lower.assistAnchorRating, upper.assistAnchorRating)),
     zoneMix,
   };
@@ -291,9 +270,7 @@ export function eraStyleForSeason(input: {
   readonly eraEvolution: boolean;
 }): EraStyleSnapshot {
   let style = interpolateAnchor(input.seasonYear);
-  const evolutionSteps = input.eraEvolution
-    ? Math.max(0, input.seasonYear - input.baseSeasonYear)
-    : 0;
+  const evolutionSteps = input.eraEvolution ? Math.max(0, input.seasonYear - input.baseSeasonYear) : 0;
   if (evolutionSteps > 0) {
     const threePointShare = clamp(style.league3PARate + evolutionSteps * 0.0075, 0, 0.58);
     const styleDrift = clamp(evolutionSteps * 0.006, 0, 0.06);
@@ -313,21 +290,12 @@ export function eraStyleForSeason(input: {
       leagueTsPct: clamp(style.leagueTsPct + evolutionSteps * 0.0012, 0.4, 0.65),
       leagueFtaPerFga: clamp(style.leagueFtaPerFga - evolutionSteps * 0.002, 0.1, 0.5),
       assistRate: clamp(style.assistRate + evolutionSteps * 0.0025, 0.3, 0.85),
-      turnoverPerPossession: clamp(
-        style.turnoverPerPossession - evolutionSteps * 0.0007,
-        0.08,
-        0.3,
-      ),
+      turnoverPerPossession: clamp(style.turnoverPerPossession - evolutionSteps * 0.0007, 0.08, 0.3),
       offensiveReboundRate: clamp(style.offensiveReboundRate - evolutionSteps * 0.001, 0.15, 0.4),
       zoneMix,
     };
   }
-  return {
-    seasonYear: input.seasonYear,
-    baseSeasonYear: input.baseSeasonYear,
-    evolved: evolutionSteps > 0,
-    style,
-  };
+  return { seasonYear: input.seasonYear, baseSeasonYear: input.baseSeasonYear, evolved: evolutionSteps > 0, style };
 }
 
 export function eraEconomicSnapshot(input: {
@@ -351,9 +319,7 @@ export function eraEconomicSnapshot(input: {
     firstApronDollars: Math.round(capDollars * OFFSEASON_FIRST_APRON_RATIO),
     secondApronDollars: Math.round(capDollars * OFFSEASON_SECOND_APRON_RATIO),
     maxSalaryDollars: Math.round(capDollars * 0.35),
-    veteranMinimumDollars: Math.round(
-      (OFFSEASON_VETERAN_MINIMUM_DOLLARS * capDollars) / Math.max(1, modernCap),
-    ),
+    veteranMinimumDollars: Math.round((OFFSEASON_VETERAN_MINIMUM_DOLLARS * capDollars) / Math.max(1, modernCap)),
     capLineSimulationDollars,
     capGrowthFactorFromOpening: round1(growthFromOpening * 1000) / 1000,
     pace: round1(styleSnapshot.style.pace * 10) / 10,
@@ -404,9 +370,7 @@ export function applyEraFidelityToProfile(input: {
   return {
     ...input.profile,
     profileVersion:
-      input.profile.profileVersion.length > 44
-        ? `${input.profile.profileVersion.slice(0, 44)}+era`
-        : `${input.profile.profileVersion}+era`,
+      input.profile.profileVersion.length > 44 ? `${input.profile.profileVersion.slice(0, 44)}+era` : `${input.profile.profileVersion}+era`,
     parameters: {
       ...input.profile.parameters,
       pace: clamp(style.pace, 1e-6, 130),
@@ -453,11 +417,7 @@ export interface EraRepriceSummary {
  */
 export function eraFairSalaryDollarsForPlayer(
   player: UniversePlayer,
-  input: {
-    readonly seasonYear: number;
-    readonly baseSeasonYear: number;
-    readonly eraEvolution?: boolean;
-  },
+  input: { readonly seasonYear: number; readonly baseSeasonYear: number; readonly eraEvolution?: boolean },
 ): number {
   const overall = player.summaryRatings.overallRating;
   const profile = eraStyleForSeason({
@@ -467,25 +427,10 @@ export function eraFairSalaryDollarsForPlayer(
   }).style;
   const spaceFactor = clamp(profile.league3PARate / 0.4, 0, 1.3);
   const big = player.positions.playable.includes('C') || player.positions.playable.includes('PF');
-  const guard =
-    player.positions.playable.includes('PG') || player.positions.playable.includes('SG');
-  const positionValue = big
-    ? 1 + (1 - spaceFactor) * 0.16
-    : guard
-      ? 1 + spaceFactor * 0.08
-      : 1 + spaceFactor * 0.05;
+  const guard = player.positions.playable.includes('PG') || player.positions.playable.includes('SG');
+  const positionValue = big ? 1 + (1 - spaceFactor) * 0.16 : guard ? 1 + spaceFactor * 0.08 : 1 + spaceFactor * 0.05;
   const ageFactor =
-    player.age <= 21
-      ? 0.78
-      : player.age <= 24
-        ? 0.9
-        : player.age <= 31
-          ? 1.05
-          : player.age <= 34
-            ? 0.9
-            : player.age <= 37
-              ? 0.68
-              : 0.45;
+    player.age <= 21 ? 0.78 : player.age <= 24 ? 0.9 : player.age <= 31 ? 1.05 : player.age <= 34 ? 0.9 : player.age <= 37 ? 0.68 : 0.45;
   const durabilityFactor = clamp(0.86 + (player.durability.rating - 55) / 220, 0.78, 1.08);
   const baseShare = (() => {
     if (overall >= 91) return 0.35;
@@ -500,8 +445,7 @@ export function eraFairSalaryDollarsForPlayer(
     return 0.022;
   })();
   const share = clamp(baseShare * positionValue * ageFactor * durabilityFactor, 0.018, 0.35);
-  const capSimulation =
-    OFFSEASON_CAP_LINE_DOLLARS * eraCapGrowthFactor(input.seasonYear, input.baseSeasonYear);
+  const capSimulation = OFFSEASON_CAP_LINE_DOLLARS * eraCapGrowthFactor(input.seasonYear, input.baseSeasonYear);
   return Math.round((share * capSimulation) / 100_000) * 100_000;
 }
 
@@ -517,9 +461,7 @@ export function repriceContractsForEra(input: {
   let maxIncrease = 0;
   let maxDecrease = 0;
   const changed: EraRepriceSample[] = [];
-  for (const player of [...input.state.players].sort((left, right) =>
-    compareIds(left.playerId, right.playerId),
-  )) {
+  for (const player of [...input.state.players].sort((left, right) => compareIds(left.playerId, right.playerId))) {
     const oldSalary = player.contract.salaryDollars;
     beforeTotal += oldSalary;
     const fair = eraFairSalaryDollarsForPlayer(player, {
@@ -530,23 +472,14 @@ export function repriceContractsForEra(input: {
     // Keep rookie-scale deals anchored to their seeded scale when already close;
     // era fidelity mainly corrects the veteran placeholder band model.
     const maxShare = 0.35;
-    const capSimulation =
-      OFFSEASON_CAP_LINE_DOLLARS *
-      eraCapGrowthFactor(input.state.seasonYear, input.state.header.startedSeasonYear);
+    const capSimulation = OFFSEASON_CAP_LINE_DOLLARS * eraCapGrowthFactor(input.state.seasonYear, input.state.header.startedSeasonYear);
     const clamped = Math.max(
       Math.round(
-        (OFFSEASON_VETERAN_MINIMUM_DOLLARS *
-          eraCapGrowthFactor(input.state.seasonYear, input.state.header.startedSeasonYear)) /
-          100_000,
+        (OFFSEASON_VETERAN_MINIMUM_DOLLARS * eraCapGrowthFactor(input.state.seasonYear, input.state.header.startedSeasonYear)) / 100_000,
       ) * 100_000,
-      Math.min(
-        Math.round((maxShare * capSimulation) / 100_000) * 100_000,
-        Math.max(100_000, blended),
-      ),
+      Math.min(Math.round((maxShare * capSimulation) / 100_000) * 100_000, Math.max(100_000, blended)),
     );
-    const newSalary = player.contract.rookieScale
-      ? Math.round(oldSalary * (1 - blend * 0.35) + clamped * (blend * 0.35))
-      : clamped;
+    const newSalary = player.contract.rookieScale ? Math.round(oldSalary * (1 - blend * 0.35) + clamped * (blend * 0.35)) : clamped;
     player.contract.salaryDollars = newSalary;
     if (player.contract.salaryScheduleDollars !== undefined) {
       const ratio = oldSalary > 0 ? newSalary / oldSalary : 1;
@@ -571,8 +504,7 @@ export function repriceContractsForEra(input: {
   }
   changed.sort(
     (left, right) =>
-      Math.abs(right.newSalaryDollars - right.oldSalaryDollars) -
-        Math.abs(left.newSalaryDollars - left.oldSalaryDollars) ||
+      Math.abs(right.newSalaryDollars - right.oldSalaryDollars) - Math.abs(left.newSalaryDollars - left.oldSalaryDollars) ||
       compareIds(left.playerId, right.playerId),
   );
   const summary: EraRepriceSummary = {

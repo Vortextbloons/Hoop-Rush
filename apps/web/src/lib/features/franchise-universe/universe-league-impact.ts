@@ -14,11 +14,7 @@ const leagueImpactCache = new WeakMap<UniverseState, ImpactCacheEntry>();
 /** Memoizes the league-wide impact pass for one immutable UI state snapshot. */
 export function leagueImpactOf(state: UniverseState): LeagueImpact {
   const cached = leagueImpactCache.get(state);
-  if (
-    cached !== undefined &&
-    cached.revision === state.revision &&
-    cached.seasonKey === state.seasonKey
-  ) {
+  if (cached !== undefined && cached.revision === state.revision && cached.seasonKey === state.seasonKey) {
     return cached.impact;
   }
   const impact = buildUniverseLeagueImpact(state);

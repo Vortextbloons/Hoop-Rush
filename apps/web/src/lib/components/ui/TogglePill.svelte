@@ -7,11 +7,7 @@
     class: className = '',
     children,
     ...rest
-  }: {
-    active?: boolean;
-    class?: string;
-    children: Snippet;
-  } & Omit<HTMLButtonAttributes, 'class' | 'children'> = $props();
+  }: { active?: boolean; class?: string; children: Snippet } & Omit<HTMLButtonAttributes, 'class' | 'children'> = $props();
 </script>
 
 <button

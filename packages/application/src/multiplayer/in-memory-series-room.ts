@@ -28,11 +28,7 @@ export function emptyGameVotes(): InMemoryGameVotes {
   return { proposals: {}, confirmations: {} };
 }
 
-export function recordGameProposal(
-  votes: InMemoryGameVotes,
-  actor: SeriesParticipantId,
-  payload: InMemoryGameProposal,
-): void {
+export function recordGameProposal(votes: InMemoryGameVotes, actor: SeriesParticipantId, payload: InMemoryGameProposal): void {
   votes.proposals[actor] = {
     gameNumber: payload.gameNumber,
     resultDigest: payload.resultDigest,
@@ -42,11 +38,7 @@ export function recordGameProposal(
   };
 }
 
-export function recordGameConfirmation(
-  votes: InMemoryGameVotes,
-  actor: SeriesParticipantId,
-  payload: InMemoryGameConfirmation,
-): void {
+export function recordGameConfirmation(votes: InMemoryGameVotes, actor: SeriesParticipantId, payload: InMemoryGameConfirmation): void {
   votes.confirmations[actor] = {
     gameNumber: payload.gameNumber,
     resultDigest: payload.resultDigest,
@@ -65,13 +57,8 @@ export const ORDINAL_ROOM_REJECTION_CODES: CommandRejectionCodes = {
   'illegal-payload': 'illegal-move',
 };
 
-export function pairCompletionReceipt<
-  Receipt extends { resultDigest: string; receiptDigest: string },
->(
-  record: {
-    snapshot: { phase: string };
-    receipts: ReadonlyMap<string, Receipt>;
-  },
+export function pairCompletionReceipt<Receipt extends { resultDigest: string; receiptDigest: string }>(
+  record: { snapshot: { phase: string }; receipts: ReadonlyMap<string, Receipt> },
   receiptId: string,
   completionPhase: string,
 ): Receipt | null {
@@ -104,9 +91,7 @@ export function broadcastReadiness(input: {
   idleMs: number;
 }): BroadcastReadiness {
   if (input.readyCount >= 2) return 'ready';
-  return input.auto === true && input.nowMs - input.updatedAtMs >= input.idleMs
-    ? 'auto'
-    : 'blocked';
+  return input.auto === true && input.nowMs - input.updatedAtMs >= input.idleMs ? 'auto' : 'blocked';
 }
 
 export function membersReadyForGame<Member extends { nextGameReady: number | null }>(
@@ -116,19 +101,10 @@ export function membersReadyForGame<Member extends { nextGameReady: number | nul
   return members.map((member) => ({ ...member, nextGameReady: gameNumber }));
 }
 
-export function verifiedGameResult(
-  votes: InMemoryGameVotes,
-): { gameNumber: number; resultDigest: string } | null {
+export function verifiedGameResult(votes: InMemoryGameVotes): { gameNumber: number; resultDigest: string } | null {
   const p1 = votes.confirmations.p1;
   const p2 = votes.confirmations.p2;
-  if (
-    !p1 ||
-    !p2 ||
-    p1.gameNumber !== p2.gameNumber ||
-    p1.resultDigest !== p2.resultDigest ||
-    !p1.verified ||
-    !p2.verified
-  ) {
+  if (!p1 || !p2 || p1.gameNumber !== p2.gameNumber || p1.resultDigest !== p2.resultDigest || !p1.verified || !p2.verified) {
     return null;
   }
   return { gameNumber: p1.gameNumber, resultDigest: p1.resultDigest };
@@ -151,14 +127,9 @@ export function autopickFallback<Payload extends { kind: string }>(input: {
   if (
     !parsed.success ||
     parsed.data.kind !== 'timeout-autopick' ||
-    ('pickOrdinal' in parsed.data ? parsed.data.pickOrdinal : undefined) !==
-      input.deadline.pickOrdinal
+    ('pickOrdinal' in parsed.data ? parsed.data.pickOrdinal : undefined) !== input.deadline.pickOrdinal
   ) {
-    throw roomError(
-      'commit-fallback: payload must match the deadline autopick',
-      'illegal-move',
-      false,
-    );
+    throw roomError('commit-fallback: payload must match the deadline autopick', 'illegal-move', false);
   }
   return {
     cursor: input.cursor,
@@ -168,10 +139,7 @@ export function autopickFallback<Payload extends { kind: string }>(input: {
   };
 }
 
-export interface InMemoryCommandRoom<
-  TSnapshot extends { roomId: string; revision: number },
-  TCommand,
-> {
+export interface InMemoryCommandRoom<TSnapshot extends { roomId: string; revision: number }, TCommand> {
   snapshot: TSnapshot;
   commands: TCommand[];
   commandRevisions: number[];
@@ -204,22 +172,12 @@ export function createRoomCommandRouter<
   clock: () => number;
   commandIdSchema: SafeParsedSchema<TCommandId>;
   accepted: (record: TRecord) => readonly AcceptedCommandIdentity[];
-  admissionOrdinal?: (
-    command: InMemoryOutboundCommand<TCommandId, TParticipantId>,
-  ) => number | undefined;
-  payloadSchema: (
-    record: TRecord,
-    command: InMemoryOutboundCommand<TCommandId, TParticipantId>,
-  ) => SafeParsedSchema<TPayload>;
+  admissionOrdinal?: (command: InMemoryOutboundCommand<TCommandId, TParticipantId>) => number | undefined;
+  payloadSchema: (record: TRecord, command: InMemoryOutboundCommand<TCommandId, TParticipantId>) => SafeParsedSchema<TPayload>;
   codes: CommandRejectionCodes<TRejectionCode>;
   maxPayloadBytes?: number;
   rejectionReceipt: (record: TRecord, commandId: TCommandId, code: TRejectionCode) => TOutReceipt;
-  acceptedReceipt: (
-    record: TRecord,
-    commandId: TCommandId,
-    ordinal: number | undefined,
-    revision: number,
-  ) => TOutReceipt;
+  acceptedReceipt: (record: TRecord, commandId: TCommandId, ordinal: number | undefined, revision: number) => TOutReceipt;
   onAdmissionRejected?: (input: {
     record: TRecord;
     command: InMemoryOutboundCommand<TCommandId, TParticipantId>;
@@ -261,27 +219,15 @@ export function createRoomCommandRouter<
       payloadSchema: options.payloadSchema(record, command),
       commandIdSchema: options.commandIdSchema,
       codes: options.codes,
-      ...(options.maxPayloadBytes === undefined
-        ? {}
-        : { maxPayloadBytes: options.maxPayloadBytes }),
+      ...(options.maxPayloadBytes === undefined ? {} : { maxPayloadBytes: options.maxPayloadBytes }),
     });
     if (admission.kind === 'rejected') {
-      const special = options.onAdmissionRejected?.({
-        record,
-        command,
-        reason: admission.reason,
-        code: admission.code,
-      });
+      const special = options.onAdmissionRejected?.({ record, command, reason: admission.reason, code: admission.code });
       if (special !== null && special !== undefined) return special;
       return options.rejectionReceipt(record, command.commandId, admission.code);
     }
     if (admission.kind === 'replayed') {
-      return options.acceptedReceipt(
-        record,
-        admission.commandId,
-        admission.ordinal ?? -1,
-        record.snapshot.revision,
-      );
+      return options.acceptedReceipt(record, admission.commandId, admission.ordinal ?? -1, record.snapshot.revision);
     }
     const ordinal = record.commands.length;
     const rejection = options.applyPayload({

@@ -3,15 +3,9 @@ interface RematchCommand {
   actorParticipantId: string;
 }
 
-export function rematchRequested(
-  commands: readonly RematchCommand[],
-  participantId: string | null,
-  bySelf: boolean,
-): boolean {
+export function rematchRequested(commands: readonly RematchCommand[], participantId: string | null, bySelf: boolean): boolean {
   return commands.some(
-    (command) =>
-      command.payload.kind === 'rematch-request' &&
-      (command.actorParticipantId === participantId) === bySelf,
+    (command) => command.payload.kind === 'rematch-request' && (command.actorParticipantId === participantId) === bySelf,
   );
 }
 

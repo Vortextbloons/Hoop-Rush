@@ -1,6 +1,29 @@
-import type { EraSimulationProfile, PlayerId, PlayerVersionId, PositionUnion, ReconstructedThreePointProfile, Seed, SimulationAnchors, SimulationPlayer, SimulationRatings, SimulationTendencies, SummaryRatings } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  PlayerId,
+  PlayerVersionId,
+  PositionUnion,
+  ReconstructedThreePointProfile,
+  Seed,
+  SimulationAnchors,
+  SimulationPlayer,
+  SimulationRatings,
+  SimulationTendencies,
+  SummaryRatings,
+} from '@hoop-rush/data-contracts';
 import type { EffectsHook } from '../game/effects.ts';
-import { checkFullCourtGameResult, runFullCourtGame, type FullCourtCoachContext, type FullCourtCoachDecision, type FullCourtGameInput, type FullCourtGameLineupFacts, type FullCourtGameResult, type FullCourtInGameInjury, type FullCourtTapeEvent, type FullCourtTeamGameInput } from '../league-game/game.ts';
+import {
+  checkFullCourtGameResult,
+  runFullCourtGame,
+  type FullCourtCoachContext,
+  type FullCourtCoachDecision,
+  type FullCourtGameInput,
+  type FullCourtGameLineupFacts,
+  type FullCourtGameResult,
+  type FullCourtInGameInjury,
+  type FullCourtTapeEvent,
+  type FullCourtTeamGameInput,
+} from '../league-game/game.ts';
 import type { EngineContext } from '../sim/kernel.ts';
 import { compareSimpleStandings, createTeamTotals, nextStreakValue, recordPlayed, winPctRounded, type TeamTotals } from './standings.ts';
 
@@ -112,9 +135,7 @@ export interface SimulateLeagueGameInput {
   readonly lineupFacts?: boolean;
   // Per-player in-game injury hazards (chance per second on court). Passing
   // hazards changes the seeded simulation; recording never does.
-  readonly inGameInjuryHazards?: Readonly<
-    Partial<Record<'home' | 'away', Readonly<Record<string, number>>>>
-  >;
+  readonly inGameInjuryHazards?: Readonly<Partial<Record<'home' | 'away', Readonly<Record<string, number>>>>>;
 }
 
 function makeTeamBox(sideResult: FullCourtGameResult['home']): LeagueTeamGameBox {
@@ -168,15 +189,11 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
     ...(input.lineupFacts === true ? { lineupFacts: true } : {}),
     ...(input.effects === undefined ? {} : { effects: input.effects }),
     ...(input.coach === undefined ? {} : { coach: input.coach }),
-    ...(input.inGameInjuryHazards === undefined
-      ? {}
-      : { inGameInjuryHazards: input.inGameInjuryHazards }),
+    ...(input.inGameInjuryHazards === undefined ? {} : { inGameInjuryHazards: input.inGameInjuryHazards }),
   });
   const failures = checkFullCourtGameResult(run.result);
   if (failures.length > 0) {
-    throw new Error(
-      `${input.label ?? 'league'} game ${descriptor.gameId} failed accounting: ${failures.join(', ')}`,
-    );
+    throw new Error(`${input.label ?? 'league'} game ${descriptor.gameId} failed accounting: ${failures.join(', ')}`);
   }
   const homeBox = makeTeamBox(run.result.home);
   const awayBox = makeTeamBox(run.result.away);
@@ -199,13 +216,7 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
     home: homeBox,
     away: awayBox,
   };
-  return {
-    result,
-    raw: run.result,
-    tape: run.tape,
-    lineupFacts: run.lineupFacts ?? null,
-    inGameInjuries: run.inGameInjuries ?? [],
-  };
+  return { result, raw: run.result, tape: run.tape, lineupFacts: run.lineupFacts ?? null, inGameInjuries: run.inGameInjuries ?? [] };
 }
 
 export interface LeagueStandingTeam {
@@ -250,10 +261,7 @@ export function computeLeagueStandings(
   const qualifiedPerConference = options.qualifiedPerConference ?? DEFAULT_QUALIFIED_PER_CONFERENCE;
   const totals = new Map<string, TeamTotals<'east' | 'west', 'east' | 'west'>>();
   for (const team of teams) {
-    totals.set(
-      team.teamId,
-      createTeamTotals(team, { conference: team.conference, division: team.conference }),
-    );
+    totals.set(team.teamId, createTeamTotals(team, { conference: team.conference, division: team.conference }));
   }
   const streaks = new Map<string, number>();
   for (const game of games) {
@@ -289,9 +297,7 @@ export function computeLeagueStandings(
     };
   });
   const byConference = (conference: 'east' | 'west'): LeagueStandingRow[] => {
-    const conferenceRows = rows
-      .filter((row) => row.conference === conference)
-      .sort(compareSimpleStandings);
+    const conferenceRows = rows.filter((row) => row.conference === conference).sort(compareSimpleStandings);
     conferenceRows.forEach((row, index) => {
       row.seed = index + 1;
       row.qualified = row.seed <= qualifiedPerConference;

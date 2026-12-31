@@ -3,9 +3,7 @@ import { seasonDigestHex, seedSchema, type Seed } from '@hoop-rush/data-contract
 const UNIVERSE_SEED_ROOT = 'hoop-rush-hot-seat-v1';
 
 function universeSeed(...parts: readonly (string | number)[]): Seed {
-  return seedSchema.parse(
-    seasonDigestHex([UNIVERSE_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000')),
-  );
+  return seedSchema.parse(seasonDigestHex([UNIVERSE_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000')));
 }
 
 export function universeGameSeed(runSeed: Seed, seasonYear: number, gameId: string): Seed {
@@ -48,12 +46,7 @@ export function universeGmSeed(runSeed: Seed): Seed {
   return universeSeed(runSeed, 'gm-assignment');
 }
 
-export function universeReplacementSeed(
-  runSeed: Seed,
-  seasonYear: number,
-  teamId: string,
-  index: number,
-): Seed {
+export function universeReplacementSeed(runSeed: Seed, seasonYear: number, teamId: string, index: number): Seed {
   return universeSeed(runSeed, 'replacement', seasonYear, teamId, index);
 }
 
@@ -62,20 +55,11 @@ export function universeReplacementSeed(
  * collision probing against names already in the league) can never shift
  * the position/age/overall draws taken from universeReplacementSeed.
  */
-export function universeReplacementNameSeed(
-  runSeed: Seed,
-  seasonYear: number,
-  teamId: string,
-  index: number,
-): Seed {
+export function universeReplacementNameSeed(runSeed: Seed, seasonYear: number, teamId: string, index: number): Seed {
   return universeSeed(runSeed, 'replacement-name', seasonYear, teamId, index);
 }
 
-export function universeProspectProfileSeed(
-  runSeed: Seed,
-  draftYear: number,
-  prospectId: string,
-): Seed {
+export function universeProspectProfileSeed(runSeed: Seed, draftYear: number, prospectId: string): Seed {
   return universeSeed(runSeed, 'prospect-profile', draftYear, prospectId);
 }
 /** Daily trade-market stream (rumors, incoming offers, deal timing) for a slot. */
@@ -92,11 +76,6 @@ export function universeOffseasonSessionSeed(runSeed: Seed, seasonYear: number, 
   return universeSeed(runSeed, 'offseason-session', seasonYear, key);
 }
 
-export function universeLedgerEntryId(
-  runSeed: Seed,
-  kind: string,
-  seasonYear: number,
-  key: string,
-): string {
+export function universeLedgerEntryId(runSeed: Seed, kind: string, seasonYear: number, key: string): string {
   return `${kind}-${seasonDigestHex(`${UNIVERSE_SEED_ROOT}\u0000${runSeed}\u0000${kind}\u0000${String(seasonYear)}\u0000${key}`).slice(0, 16)}`;
 }

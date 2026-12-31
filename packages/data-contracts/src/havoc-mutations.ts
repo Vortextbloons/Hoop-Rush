@@ -108,19 +108,11 @@ export type HavocRatingField = z.infer<typeof havocRatingFieldSchema>;
 export const havocTendencyFieldSchema = z.enum(HAVOC_TENDENCY_FIELDS);
 export type HavocTendencyField = z.infer<typeof havocTendencyFieldSchema>;
 
-export const HAVOC_SPECIALIST_CATEGORY_IDS = [
-  'scoring',
-  'playmaking',
-  'defense',
-  'rebounding',
-  'athleticism',
-] as const;
+export const HAVOC_SPECIALIST_CATEGORY_IDS = ['scoring', 'playmaking', 'defense', 'rebounding', 'athleticism'] as const;
 export const havocSpecialistCategorySchema = z.enum(HAVOC_SPECIALIST_CATEGORY_IDS);
 export type HavocSpecialistCategory = z.infer<typeof havocSpecialistCategorySchema>;
 
-export const HAVOC_SPECIALIST_CATEGORY_RATINGS: Readonly<
-  Record<HavocSpecialistCategory, readonly HavocRatingField[]>
-> = {
+export const HAVOC_SPECIALIST_CATEGORY_RATINGS: Readonly<Record<HavocSpecialistCategory, readonly HavocRatingField[]>> = {
   scoring: ['insideScoring', 'closeShot', 'midrange', 'threePoint', 'freeThrow'],
   playmaking: ['ballHandling', 'passing', 'offensiveIq'],
   defense: ['perimeterDefense', 'interiorDefense', 'steal', 'block', 'defensiveIq'],
@@ -128,9 +120,7 @@ export const HAVOC_SPECIALIST_CATEGORY_RATINGS: Readonly<
   athleticism: ['speed', 'strength', 'vertical'],
 };
 
-export const HAVOC_SPECIALIST_CATEGORY_TENDENCIES: Readonly<
-  Record<HavocSpecialistCategory, readonly HavocTendencyField[]>
-> = {
+export const HAVOC_SPECIALIST_CATEGORY_TENDENCIES: Readonly<Record<HavocSpecialistCategory, readonly HavocTendencyField[]>> = {
   scoring: ['shotRate', 'threePointRate', 'freeThrowRate'],
   playmaking: ['passRate'],
   defense: ['stealAttemptRate', 'blockAttemptRate'],
@@ -139,76 +129,26 @@ export const HAVOC_SPECIALIST_CATEGORY_TENDENCIES: Readonly<
 };
 
 export const havocProfileOperationSchema = z.discriminatedUnion('op', [
-  z.object({
-    op: z.literal('raise-rating'),
-    field: havocRatingFieldSchema,
-    value: z.number().int().min(0).max(100),
-  }),
-  z.object({
-    op: z.literal('raise-tendency'),
-    field: havocTendencyFieldSchema,
-    value: z.number().min(0).max(100),
-  }),
-  z.object({
-    op: z.literal('cap-rating'),
-    field: havocRatingFieldSchema,
-    value: z.number().int().min(0).max(100),
-  }),
-  z.object({
-    op: z.literal('cap-tendency'),
-    field: havocTendencyFieldSchema,
-    value: z.number().min(0).max(100),
-  }),
-  z.object({
-    op: z.literal('add-rating'),
-    field: havocRatingFieldSchema,
-    value: z.number().int().min(-100).max(100),
-  }),
-  z.object({
-    op: z.literal('add-tendency'),
-    field: havocTendencyFieldSchema,
-    value: z.number().min(-100).max(100),
-  }),
-  z.object({
-    op: z.literal('height-add'),
-    minInches: z.number().int().min(1).max(36),
-    maxInches: z.number().int().min(1).max(36),
-  }),
-  z.object({
-    op: z.literal('height-set'),
-    inches: z.number().int().min(50).max(108),
-  }),
-  z.object({
-    op: z.literal('height-subtract'),
-    inches: z.number().int().min(1).max(108),
-  }),
-  z.object({
-    op: z.literal('reach-add'),
-    inches: z.number().int().min(1).max(36),
-  }),
-  z.object({
-    op: z.literal('set-rating'),
-    field: havocRatingFieldSchema,
-    value: z.number().int().min(0).max(100),
-  }),
+  z.object({ op: z.literal('raise-rating'), field: havocRatingFieldSchema, value: z.number().int().min(0).max(100) }),
+  z.object({ op: z.literal('raise-tendency'), field: havocTendencyFieldSchema, value: z.number().min(0).max(100) }),
+  z.object({ op: z.literal('cap-rating'), field: havocRatingFieldSchema, value: z.number().int().min(0).max(100) }),
+  z.object({ op: z.literal('cap-tendency'), field: havocTendencyFieldSchema, value: z.number().min(0).max(100) }),
+  z.object({ op: z.literal('add-rating'), field: havocRatingFieldSchema, value: z.number().int().min(-100).max(100) }),
+  z.object({ op: z.literal('add-tendency'), field: havocTendencyFieldSchema, value: z.number().min(-100).max(100) }),
+  z.object({ op: z.literal('height-add'), minInches: z.number().int().min(1).max(36), maxInches: z.number().int().min(1).max(36) }),
+  z.object({ op: z.literal('height-set'), inches: z.number().int().min(50).max(108) }),
+  z.object({ op: z.literal('height-subtract'), inches: z.number().int().min(1).max(108) }),
+  z.object({ op: z.literal('reach-add'), inches: z.number().int().min(1).max(36) }),
+  z.object({ op: z.literal('set-rating'), field: havocRatingFieldSchema, value: z.number().int().min(0).max(100) }),
   z.object({
     op: z.literal('shift-extreme-ratings'),
     count: z.number().int().min(1).max(9),
     bestDelta: z.number().int().min(-100).max(100),
     worstDelta: z.number().int().min(-100).max(100),
   }),
-  z.object({
-    op: z.literal('set-category-ratings'),
-    value: z.number().int().min(0).max(100),
-  }),
-  z.object({
-    op: z.literal('add-outside-category-ratings'),
-    value: z.number().int().min(-100).max(100),
-  }),
-  z.object({
-    op: z.literal('add-category-tendencies'),
-    value: z.number().min(-100).max(100),
-  }),
+  z.object({ op: z.literal('set-category-ratings'), value: z.number().int().min(0).max(100) }),
+  z.object({ op: z.literal('add-outside-category-ratings'), value: z.number().int().min(-100).max(100) }),
+  z.object({ op: z.literal('add-category-tendencies'), value: z.number().min(-100).max(100) }),
 ]);
 export type HavocProfileOperation = z.infer<typeof havocProfileOperationSchema>;
 

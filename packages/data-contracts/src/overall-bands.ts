@@ -21,17 +21,11 @@ function integerSlices(band: OverallBand): { overall: number; share: number }[] 
   const count = band.max - band.min + 1;
   const slices: { overall: number; share: number }[] = [];
   for (let step = 0; step < count; step += 1) {
-    slices.push({
-      overall: band.max - step,
-      share: band.share / count,
-    });
+    slices.push({ overall: band.max - step, share: band.share / count });
   }
   return slices;
 }
-export function overallBandForPercentile(
-  p: number,
-  bands: readonly OverallBand[] = OVERALL_BANDS,
-): number {
+export function overallBandForPercentile(p: number, bands: readonly OverallBand[] = OVERALL_BANDS): number {
   const percentile = Math.min(1, Math.max(0, p));
   let start = 0;
   const lastBand = bands[bands.length - 1];

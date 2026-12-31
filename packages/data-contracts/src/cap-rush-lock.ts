@@ -6,8 +6,29 @@ import { playerVersionIdSchema } from './season-identity.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import { havocInstanceIdSchema } from './havoc-profile.ts';
 import { havocTeamInputSchema } from './havoc-game.ts';
-import { CAP_RUSH_DRAFT_ROUNDS, CAP_RUSH_GAME_COUNT, CAP_RUSH_SCHEMA_VERSION, capRushBucketSchema, capRushCardIdSchema, capRushCatalogSourceSchema, capRushPayrollStatusSchema, capRushVariantSchema, capRushVersionSetSchema } from './cap-rush-versions.ts';
-import { CAP_RUSH_CONFERENCE_AI_GAMES, CAP_RUSH_CONFERENCE_GAMES, CAP_RUSH_CONFERENCE_GAMES_PER_TEAM, CAP_RUSH_FRANCHISE_ALIGNMENT, CAP_RUSH_TAKEOVER_TEAMS, capRushAlignmentOf, capRushConferenceSchema, capRushDivisionSchema, capRushLeagueScheduleEntrySchema, type CapRushLeagueScheduleEntry } from './cap-rush-league.ts';
+import {
+  CAP_RUSH_DRAFT_ROUNDS,
+  CAP_RUSH_GAME_COUNT,
+  CAP_RUSH_SCHEMA_VERSION,
+  capRushBucketSchema,
+  capRushCardIdSchema,
+  capRushCatalogSourceSchema,
+  capRushPayrollStatusSchema,
+  capRushVariantSchema,
+  capRushVersionSetSchema,
+} from './cap-rush-versions.ts';
+import {
+  CAP_RUSH_CONFERENCE_AI_GAMES,
+  CAP_RUSH_CONFERENCE_GAMES,
+  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+  CAP_RUSH_FRANCHISE_ALIGNMENT,
+  CAP_RUSH_TAKEOVER_TEAMS,
+  capRushAlignmentOf,
+  capRushConferenceSchema,
+  capRushDivisionSchema,
+  capRushLeagueScheduleEntrySchema,
+  type CapRushLeagueScheduleEntry,
+} from './cap-rush-league.ts';
 import { capRushSpinReceiptSchema } from './cap-rush-spin.ts';
 import { capRushPlayoffPerformanceSchema } from './cap-rush-playoff.ts';
 import { immutableCanonicalSchema } from './season-hash.ts';
@@ -54,10 +75,7 @@ export const capRushScheduleEntrySchema = z.object({
 });
 export type CapRushScheduleEntry = z.infer<typeof capRushScheduleEntrySchema>;
 
-export const capRushFrozenOpponentSchema = z.object({
-  opponentId: z.string().min(1).max(64),
-  team: havocTeamInputSchema,
-});
+export const capRushFrozenOpponentSchema = z.object({ opponentId: z.string().min(1).max(64), team: havocTeamInputSchema });
 
 const capRushLockedInputsValueSchema = z
   .object({
@@ -75,10 +93,7 @@ const capRushLockedInputsValueSchema = z
     spin: capRushSpinReceiptSchema.nullable(),
     additionalSpins: z.array(capRushSpinReceiptSchema).max(4).optional(),
     franchise: capRushFranchiseAssignmentSchema.optional(),
-    leagueSchedule: z
-      .array(capRushLeagueScheduleEntrySchema)
-      .max(CAP_RUSH_CONFERENCE_GAMES)
-      .optional(),
+    leagueSchedule: z.array(capRushLeagueScheduleEntrySchema).max(CAP_RUSH_CONFERENCE_GAMES).optional(),
     human: havocTeamInputSchema,
     schedule: z.array(capRushScheduleEntrySchema).length(CAP_RUSH_GAME_COUNT),
     opponents: z.array(capRushFrozenOpponentSchema).min(1).max(64),
@@ -113,10 +128,7 @@ const capRushLockedInputsValueSchema = z
         spinTargets.has(receipt.target.cardId) ||
         receipt.payrollDollars !== spend
       ) {
-        addIssue(
-          ctx,
-          'spin receipts must target distinct locked players and account for prior spending',
-        );
+        addIssue(ctx, 'spin receipts must target distinct locked players and account for prior spending');
       }
       spinTargets.add(receipt.target.cardId);
       spend += receipt.priceDollars;
@@ -130,9 +142,7 @@ const capRushLockedInputsValueSchema = z
     if (slots.size !== CAP_RUSH_DRAFT_ROUNDS) {
       addIssue(ctx, 'locked picks must fill five distinct slots');
     }
-    const starter = locked.human.starters.find(
-      (candidate) => candidate.instanceId === locked.target.instanceId,
-    );
+    const starter = locked.human.starters.find((candidate) => candidate.instanceId === locked.target.instanceId);
     if (starter === undefined) {
       addIssue(ctx, 'the apron target must be a locked starter');
     } else if (starter.slot !== locked.target.slot) {
@@ -172,10 +182,7 @@ const capRushLockedInputsValueSchema = z
         seenVersions.add(row.playerVersionId);
         const identities = sourcesByVersion.get(row.playerVersionId);
         if (identities === undefined) {
-          addIssue(
-            ctx,
-            `playoff performance references unknown player version ${row.playerVersionId}`,
-          );
+          addIssue(ctx, `playoff performance references unknown player version ${row.playerVersionId}`);
           continue;
         }
         if (!identities.has(JSON.stringify([row.playerId, row.seasonKey]))) {
@@ -188,16 +195,11 @@ const capRushLockedInputsValueSchema = z
     }
     if (locked.franchise !== undefined && locked.leagueSchedule !== undefined) {
       const franchise = locked.franchise;
-      if (
-        !CAP_RUSH_FRANCHISE_ALIGNMENT.some((entry) => entry.franchiseId === franchise.franchiseId)
-      ) {
+      if (!CAP_RUSH_FRANCHISE_ALIGNMENT.some((entry) => entry.franchiseId === franchise.franchiseId)) {
         addIssue(ctx, 'unknown takeover franchise');
       }
       const alignment = capRushAlignmentOf(franchise.franchiseId);
-      if (
-        alignment.conference !== franchise.conference ||
-        alignment.division !== franchise.division
-      ) {
+      if (alignment.conference !== franchise.conference || alignment.division !== franchise.division) {
         addIssue(ctx, 'franchise alignment does not match its identity');
       }
       if (locked.human.teamId !== franchise.franchiseId) {
@@ -244,11 +246,7 @@ const capRushLockedInputsValueSchema = z
           userBySlot.set(game.slot, game);
           const entry = locked.schedule[game.slot - 1];
           const opponentId = humanHome ? game.awayTeamId : game.homeTeamId;
-          if (
-            entry === undefined ||
-            entry.opponentId !== opponentId ||
-            entry.humanHome !== humanHome
-          ) {
+          if (entry === undefined || entry.opponentId !== opponentId || entry.humanHome !== humanHome) {
             addIssue(ctx, 'the user schedule must match the league schedule');
           }
         }

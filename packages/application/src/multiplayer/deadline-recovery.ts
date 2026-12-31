@@ -6,9 +6,7 @@ export class DeadlineRecovery {
   }
 
   due(cursor: string, now: number): boolean {
-    return (
-      !this.state.resolving && this.state.resolvedCursor !== cursor && now >= this.state.retryAtMs
-    );
+    return !this.state.resolving && this.state.resolvedCursor !== cursor && now >= this.state.retryAtMs;
   }
 
   async resolve(input: {

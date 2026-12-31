@@ -25,13 +25,7 @@
   import { universeAwardsNightReplay } from './universe-awards-night.svelte.js';
   import { teamColorsOf, userTeamOf } from './universe-presentation.js';
   import { identityForTeam, teamMetaFromMap } from './universe-presentation-teams.js';
-  import {
-    AWARD_CONFETTI,
-    BURST_SPARKS,
-    ENVELOPE_SPARKS,
-    HIGHLIGHT_CONFETTI,
-    RISING_EMBERS,
-  } from './universe-awards-night-fx.js';
+  import { AWARD_CONFETTI, BURST_SPARKS, ENVELOPE_SPARKS, HIGHLIGHT_CONFETTI, RISING_EMBERS } from './universe-awards-night-fx.js';
 
   let { run }: { run: UniverseState } = $props();
 
@@ -56,23 +50,12 @@
   const teamById = $derived(teamLookupOf(run));
   const userTeam = $derived(userTeamOf(run));
   const deck = useCeremonyDeck({
-    steps: () =>
-      presentation?.slides.map((slide) => ({
-        id: slide.id,
-        label: slide.label,
-        holdMs: awardsNightSlideHoldMs(slide),
-      })) ?? [],
+    steps: () => presentation?.slides.map((slide) => ({ id: slide.id, label: slide.label, holdMs: awardsNightSlideHoldMs(slide) })) ?? [],
     autoPlay: false,
     onFinish: finishCeremony,
   });
-  const currentSlide = $derived(
-    presentation !== null
-      ? (presentation.slides[deck.index] ?? presentation.slides[0] ?? null)
-      : null,
-  );
-  const isCelebration = $derived(
-    currentSlide?.kind === 'winner' && (currentSlide.isUserTeam || currentSlide.isFinalsMvp),
-  );
+  const currentSlide = $derived(presentation !== null ? (presentation.slides[deck.index] ?? presentation.slides[0] ?? null) : null);
+  const isCelebration = $derived(currentSlide?.kind === 'winner' && (currentSlide.isUserTeam || currentSlide.isFinalsMvp));
 
   const stageTeamColors = $derived.by(() => {
     if (currentSlide?.kind === 'winner') {
@@ -98,10 +81,7 @@
       isArchive: input.isArchive,
     });
     if (slides.length === 0) return;
-    presentation = {
-      ...input,
-      slides,
-    };
+    presentation = { ...input, slides };
     recapOpen = false;
     open = true;
     deck.start({ autoPlay: true });
@@ -220,9 +200,7 @@
   {#snippet header()}
     {#if presentation !== null}
       <div class="flex flex-wrap items-center gap-2 pb-1">
-        <span
-          class="hs-gold-seal hs-ceremony-brand inline-flex items-center gap-1 rounded-[0.2rem] px-2 py-0.5 text-xs font-bold"
-        >
+        <span class="hs-gold-seal hs-ceremony-brand inline-flex items-center gap-1 rounded-[0.2rem] px-2 py-0.5 text-xs font-bold">
           <Trophy size={12} aria-hidden="true" />
           Awards Night
         </span>
@@ -239,12 +217,7 @@
   {#snippet footer()}
     {#if presentation !== null && currentSlide !== null}
       <div class="hs-ceremony-controls">
-        <CeremonyControls
-          {deck}
-          progressLabel="Awards Night progress"
-          finishLabel="View recap"
-          skipLabel="Skip to recap"
-        />
+        <CeremonyControls {deck} progressLabel="Awards Night progress" finishLabel="View recap" skipLabel="Skip to recap" />
       </div>
     {/if}
   {/snippet}
@@ -308,12 +281,7 @@
                   <span class="hs-envelope-pocket"></span>
                   <span class="hs-envelope-flap"></span>
                   <span class="hs-envelope-seal">
-                    <TeamLogo
-                      team={identityForTeam(run.userTeamId, userTeam)}
-                      seasonKey={currentSlide.seasonKey}
-                      size="md"
-                      eager
-                    />
+                    <TeamLogo team={identityForTeam(run.userTeamId, userTeam)} seasonKey={currentSlide.seasonKey} size="md" eager />
                   </span>
                 </div>
               </div>
@@ -325,31 +293,19 @@
                 {/each}
               </div>
             </div>
-            <p
-              class="hs-ceremony-kicker m-0 font-mono text-xs font-semibold text-[var(--hs-gold-bright)]"
-            >
+            <p class="hs-ceremony-kicker m-0 font-mono text-xs font-semibold text-[var(--hs-gold-bright)]">
               {currentSlide.seasonKey}
               {currentSlide.isArchive ? 'Season Archive' : 'Regular Season Complete'}
             </p>
-            <h2
-              class="hs-ceremony-hero-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]"
-            >
+            <h2 class="hs-ceremony-hero-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]">
               {currentSlide.isArchive ? 'Awards Night Recap' : 'The Envelopes Are Sealed'}
             </h2>
             <span class="hs-ceremony-rule" aria-hidden="true"></span>
-            <p
-              class="hs-ceremony-lead m-0 max-w-128 text-sm leading-relaxed text-[var(--hs-muted)]"
-            >
+            <p class="hs-ceremony-lead m-0 max-w-128 text-sm leading-relaxed text-[var(--hs-muted)]">
               {#if currentSlide.winnerCount > 0}
-                Presenting {currentSlide.winnerCount} locked league honor{currentSlide.winnerCount ===
-                1
-                  ? ''
-                  : 's'}
+                Presenting {currentSlide.winnerCount} locked league honor{currentSlide.winnerCount === 1 ? '' : 's'}
                 {#if currentSlide.userHighlightCount > 0}
-                  — including {currentSlide.userHighlightCount} highlight{currentSlide.userHighlightCount ===
-                  1
-                    ? ''
-                    : 's'} from {userTeam.displayName}.
+                  — including {currentSlide.userHighlightCount} highlight{currentSlide.userHighlightCount === 1 ? '' : 's'} from {userTeam.displayName}.
                 {:else}
                   ahead of the postseason tipoff.
                 {/if}
@@ -359,11 +315,7 @@
             </p>
           </div>
         {:else if currentSlide.kind === 'winner'}
-          {@const meta = teamMetaFromMap(
-            teamById,
-            currentSlide.award.teamId,
-            currentSlide.award.teamName,
-          )}
+          {@const meta = teamMetaFromMap(teamById, currentSlide.award.teamId, currentSlide.award.teamName)}
           {@const chips = parseStatChips(currentSlide.award.statLine, 5)}
           <div class="hs-ceremony-winner">
             <div class="hs-ceremony-backdrop" aria-hidden="true">
@@ -397,27 +349,19 @@
                 {/if}
               </div>
 
-              <div
-                class="hs-ceremony-team flex items-center gap-2 text-sm font-semibold text-[#e2e5ec]"
-              >
+              <div class="hs-ceremony-team flex items-center gap-2 text-sm font-semibold text-[#e2e5ec]">
                 <TeamLogo team={meta.identity} seasonKey={presentation.seasonKey} size="sm" eager />
                 <span>{meta.name}</span>
               </div>
 
-              <h2
-                class="hs-ceremony-winner-name m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]"
-              >
+              <h2 class="hs-ceremony-winner-name m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]">
                 {currentSlide.award.displayName ?? '—'}
               </h2>
 
               {#if chips.length > 0}
                 <div class="hs-ceremony-chips mt-1 flex flex-wrap gap-2">
                   {#each chips as chip, ci (ci)}
-                    <span
-                      class="hs-ceremony-chip"
-                      data-gold={currentSlide.isFinalsMvp ? 'true' : undefined}
-                      style={`--chip-i:${ci};`}
-                    >
+                    <span class="hs-ceremony-chip" data-gold={currentSlide.isFinalsMvp ? 'true' : undefined} style={`--chip-i:${ci};`}>
                       <strong>{chip.value}</strong>
                       {#if chip.label}<em>{chip.label}</em>{/if}
                     </span>
@@ -477,20 +421,14 @@
             <div class="hs-finale-crest">
               <Trophy size={30} class="hs-gold-text" aria-hidden="true" />
             </div>
-            <p
-              class="hs-ceremony-kicker m-0 font-mono text-xs font-semibold text-[var(--hs-gold-bright)]"
-            >
+            <p class="hs-ceremony-kicker m-0 font-mono text-xs font-semibold text-[var(--hs-gold-bright)]">
               {currentSlide.seasonKey}
             </p>
-            <h2
-              class="hs-ceremony-hero-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]"
-            >
+            <h2 class="hs-ceremony-hero-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]">
               {currentSlide.isArchive ? 'Ceremony complete' : 'Playoffs tip off now'}
             </h2>
             <span class="hs-ceremony-rule" aria-hidden="true"></span>
-            <p
-              class="hs-ceremony-lead m-0 max-w-120 text-sm leading-relaxed text-[var(--hs-muted)]"
-            >
+            <p class="hs-ceremony-lead m-0 max-w-120 text-sm leading-relaxed text-[var(--hs-muted)]">
               {#if currentSlide.isArchive}
                 Browse full award details and season archives anytime from the League tab.
               {:else if currentSlide.hasChampion}
@@ -503,11 +441,7 @@
         {/if}
 
         {#if currentSlide.kind === 'winner' || currentSlide.kind === 'finale'}
-          <div
-            class="hs-ceremony-confetti"
-            data-rich={isCelebration ? 'true' : undefined}
-            aria-hidden="true"
-          >
+          <div class="hs-ceremony-confetti" data-rich={isCelebration ? 'true' : undefined} aria-hidden="true">
             {#each AWARD_CONFETTI as piece, index (index)}
               <i
                 data-tone={piece.tone}
@@ -587,12 +521,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      100deg,
-      transparent 30%,
-      rgb(255 255 255 / 0.55) 50%,
-      transparent 70%
-    );
+    background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%);
     translate: -130% 0;
     animation: hs-brand-sheen 4.4s ease-in-out 900ms infinite;
     pointer-events: none;
@@ -610,11 +539,7 @@
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius);
     background:
-      radial-gradient(
-        64% 96% at 50% 0%,
-        color-mix(in oklab, var(--aw-color, var(--hs-rim)) 26%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(64% 96% at 50% 0%, color-mix(in oklab, var(--aw-color, var(--hs-rim)) 26%, transparent) 0%, transparent 68%),
       linear-gradient(160deg, #151923 0%, #0b0e14 100%);
     isolation: isolate;
     animation: hs-ceremony-stage-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -627,13 +552,8 @@
   .hs-ceremony-stage[data-gold='true'] {
     border-color: color-mix(in oklab, var(--hs-gold) 62%, var(--hs-line));
     background:
-      radial-gradient(
-        60% 100% at 86% 78%,
-        color-mix(in oklab, var(--aw-color, #e6b34b) 44%, transparent) 0%,
-        transparent 72%
-      ),
-      radial-gradient(50% 80% at 15% 0%, rgb(230 179 75 / 0.22) 0%, transparent 68%),
-      linear-gradient(145deg, #1c1811 0%, #0c0e14 100%);
+      radial-gradient(60% 100% at 86% 78%, color-mix(in oklab, var(--aw-color, #e6b34b) 44%, transparent) 0%, transparent 72%),
+      radial-gradient(50% 80% at 15% 0%, rgb(230 179 75 / 0.22) 0%, transparent 68%), linear-gradient(145deg, #1c1811 0%, #0c0e14 100%);
   }
 
   .hs-ceremony-stage[data-user='true'] {
@@ -675,13 +595,7 @@
     bottom: -20%;
     left: 0;
     width: 38%;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgb(255 246 218 / 0.16) 46%,
-      rgb(255 255 255 / 0.24) 52%,
-      transparent 100%
-    );
+    background: linear-gradient(90deg, transparent 0%, rgb(255 246 218 / 0.16) 46%, rgb(255 255 255 / 0.24) 52%, transparent 100%);
     skew: -16deg;
     translate: -130% 0;
     opacity: 0;
@@ -691,12 +605,7 @@
   .hs-ceremony-flash {
     position: absolute;
     inset: 0;
-    background: radial-gradient(
-      circle at 50% 45%,
-      rgb(255 247 221 / 0.92) 0%,
-      rgb(247 217 137 / 0.42) 26%,
-      transparent 64%
-    );
+    background: radial-gradient(circle at 50% 45%, rgb(255 247 221 / 0.92) 0%, rgb(247 217 137 / 0.42) 26%, transparent 64%);
     mix-blend-mode: screen;
     opacity: 0;
     animation: hs-ceremony-flash 680ms ease-out both;
@@ -820,8 +729,7 @@
     border: 1px solid color-mix(in oklab, var(--hs-gold) 55%, #2a2f3d);
     border-radius: 0.55rem;
     background:
-      linear-gradient(135deg, rgb(255 255 255 / 0.07), transparent 42%),
-      linear-gradient(160deg, #222a3c 0%, #131a27 55%, #0c1018 100%);
+      linear-gradient(135deg, rgb(255 255 255 / 0.07), transparent 42%), linear-gradient(160deg, #222a3c 0%, #131a27 55%, #0c1018 100%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.18),
       0 26px 50px -22px rgb(0 0 0 / 0.95),
@@ -834,18 +742,8 @@
     inset: 0;
     z-index: 1;
     background:
-      linear-gradient(
-        to bottom right,
-        transparent calc(50% - 0.7px),
-        rgb(247 217 137 / 0.22) 50%,
-        transparent calc(50% + 0.7px)
-      ),
-      linear-gradient(
-        to bottom left,
-        transparent calc(50% - 0.7px),
-        rgb(247 217 137 / 0.22) 50%,
-        transparent calc(50% + 0.7px)
-      );
+      linear-gradient(to bottom right, transparent calc(50% - 0.7px), rgb(247 217 137 / 0.22) 50%, transparent calc(50% + 0.7px)),
+      linear-gradient(to bottom left, transparent calc(50% - 0.7px), rgb(247 217 137 / 0.22) 50%, transparent calc(50% + 0.7px));
   }
 
   .hs-envelope-flap {
@@ -855,8 +753,7 @@
     z-index: 2;
     clip-path: polygon(0 0, 100% 0, 50% 100%);
     background:
-      linear-gradient(180deg, rgb(255 255 255 / 0.09), transparent 38%),
-      linear-gradient(165deg, #303b54 0%, #1c2436 62%, #151c2b 100%);
+      linear-gradient(180deg, rgb(255 255 255 / 0.09), transparent 38%), linear-gradient(165deg, #303b54 0%, #1c2436 62%, #151c2b 100%);
     filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.55));
   }
 
@@ -919,12 +816,7 @@
     height: 66%;
     translate: -50% -100%;
     transform-origin: 50% 100%;
-    background: linear-gradient(
-      to top,
-      rgb(255 236 190 / 0.95) 0%,
-      rgb(255 236 190 / 0.32) 46%,
-      transparent 88%
-    );
+    background: linear-gradient(to top, rgb(255 236 190 / 0.95) 0%, rgb(255 236 190 / 0.32) 46%, transparent 88%);
     clip-path: polygon(36% 100%, 64% 100%, 100% 0, 0 0);
     filter: blur(10px);
     mix-blend-mode: screen;
@@ -1058,8 +950,7 @@
     background: var(--hs-gold-bright);
     opacity: 0;
     box-shadow: 0 0 8px rgb(247 217 137 / 0.55);
-    animation: hs-spark-fly var(--sdur, 880ms) cubic-bezier(0.14, 0.72, 0.3, 1)
-      calc(180ms + var(--sdelay, 0ms)) both;
+    animation: hs-spark-fly var(--sdur, 880ms) cubic-bezier(0.14, 0.72, 0.3, 1) calc(180ms + var(--sdelay, 0ms)) both;
   }
 
   .hs-ceremony-sparks i[data-tone='white'] {
@@ -1196,8 +1087,7 @@
     border-radius: 0.22rem;
     background: rgb(9 11 15 / 0.74);
     line-height: 1;
-    animation: hs-chip-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1)
-      calc(420ms + var(--chip-i, 0) * 70ms) both;
+    animation: hs-chip-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(420ms + var(--chip-i, 0) * 70ms) both;
   }
 
   .hs-ceremony-chip strong {
@@ -1255,8 +1145,7 @@
     border-radius: 1px;
     background: var(--hs-gold-bright);
     opacity: 0;
-    animation: hs-confetti-fall var(--dur) cubic-bezier(0.2, 0.6, 0.35, 1)
-      calc(180ms + var(--delay)) both;
+    animation: hs-confetti-fall var(--dur) cubic-bezier(0.2, 0.6, 0.35, 1) calc(180ms + var(--delay)) both;
   }
 
   .hs-ceremony-confetti i[data-tone='gold'] {
@@ -1380,8 +1269,7 @@
     }
     100% {
       opacity: 0;
-      transform: translate3d(calc(var(--edrift) * var(--fx, 1)), calc(-20rem * var(--fy, 1)), 0)
-        scale(1.15);
+      transform: translate3d(calc(var(--edrift) * var(--fx, 1)), calc(-20rem * var(--fy, 1)), 0) scale(1.15);
     }
   }
 

@@ -14,10 +14,6 @@ export function calibrateOverall(output?: string): CliReport {
       },
     );
   } catch (error) {
-    return makeReport(
-      'calibrate overall',
-      { output },
-      { failures: [(error as Error).message], exitCode: 1 },
-    );
+    return makeReport('calibrate overall', { output }, { failures: [(error as Error).message], exitCode: 1 });
   }
 }

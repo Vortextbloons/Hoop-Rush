@@ -79,10 +79,7 @@ export function generateHavocNickname(input: HavocNicknameInput, rng: Rng): stri
   const secondary = tags[1] ?? primary;
   const template = rng.pick(HAVOC_NICKNAME_TEMPLATES[input.tier]);
   const noun = rng.pick(HAVOC_SLOT_NOUNS[input.slot]);
-  const nickname = template
-    .replaceAll('{a}', primary)
-    .replaceAll('{b}', secondary)
-    .replaceAll('{n}', noun);
+  const nickname = template.replaceAll('{a}', primary).replaceAll('{b}', secondary).replaceAll('{n}', noun);
   if (nickname.length > 64) {
     throw new Error(`havoc nickname exceeds 64 characters: ${nickname}`);
   }

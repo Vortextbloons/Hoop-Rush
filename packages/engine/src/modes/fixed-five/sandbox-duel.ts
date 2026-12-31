@@ -36,9 +36,7 @@ export function createSandboxDuelDraft(
 ): SandboxDuelState {
   return {
     rootSeed,
-    firstPicker:
-      firstPickerOverride ??
-      (order === 'snake' ? fixedFiveSandboxFirstPicker(rootSeed) : fixedFiveFirstPicker(rootSeed)),
+    firstPicker: firstPickerOverride ?? (order === 'snake' ? fixedFiveSandboxFirstPicker(rootSeed) : fixedFiveFirstPicker(rootSeed)),
     order,
     pickOrdinal: 0,
     picks: [],
@@ -51,20 +49,14 @@ export interface SandboxDuelClaimInput {
   slotIndex: SlotIndex;
   actor: 'p1' | 'p2';
 }
-function candidateForClaim(
-  pool: readonly FixedFiveCandidate[],
-  input: SandboxDuelClaimInput,
-): FixedFiveCandidate | null {
+function candidateForClaim(pool: readonly FixedFiveCandidate[], input: SandboxDuelClaimInput): FixedFiveCandidate | null {
   if (input.playerVersionId) {
     const candidate = pool.find((c) => c.playerVersionId === input.playerVersionId) ?? null;
     return candidate?.playerId === input.playerId ? candidate : null;
   }
   return pool.find((c) => c.playerId === input.playerId) ?? null;
 }
-function candidateById(
-  pool: readonly FixedFiveCandidate[],
-  playerId: PlayerId,
-): FixedFiveCandidate {
+function candidateById(pool: readonly FixedFiveCandidate[], playerId: PlayerId): FixedFiveCandidate {
   const candidate = pool.find((c) => c.playerId === playerId);
   if (!candidate) throw new Error(`unknown player ${playerId}`);
   return candidate;
@@ -124,34 +116,20 @@ export function claimSandboxDuelPlayer(
       input.slotIndex,
     );
     if (plan === null) {
-      throw new Error(
-        `no legal placement for ${input.playerId} at slot ${String(input.slotIndex)}`,
-      );
+      throw new Error(`no legal placement for ${input.playerId} at slot ${String(input.slotIndex)}`);
     }
     const trial = placementsWithVersions(pool, plan.placements);
     if (!selectionKeepsFeasibility(pool, trial)) {
-      throw new Error(
-        `claiming ${input.playerId} in slot ${String(input.slotIndex)} leaves no legal completion`,
-      );
+      throw new Error(`claiming ${input.playerId} in slot ${String(input.slotIndex)} leaves no legal completion`);
     }
     picks = applyLineupPlacements(state.picks, input.actor, plan.placements);
   } else {
     const trial = [
-      ...own.map((p) => ({
-        playerId: p.playerId,
-        slotIndex: p.slotIndex,
-        playerVersionId: p.playerVersionId,
-      })),
-      {
-        playerId: input.playerId,
-        slotIndex: input.slotIndex,
-        playerVersionId: candidate.playerVersionId,
-      },
+      ...own.map((p) => ({ playerId: p.playerId, slotIndex: p.slotIndex, playerVersionId: p.playerVersionId })),
+      { playerId: input.playerId, slotIndex: input.slotIndex, playerVersionId: candidate.playerVersionId },
     ];
     if (!selectionKeepsFeasibility(pool, trial)) {
-      throw new Error(
-        `claiming ${input.playerId} in slot ${String(input.slotIndex)} leaves no legal completion`,
-      );
+      throw new Error(`claiming ${input.playerId} in slot ${String(input.slotIndex)} leaves no legal completion`);
     }
     picks = [...state.picks];
   }
@@ -182,9 +160,7 @@ export function repositionSandboxDuelPlayer(
   if (state.status !== 'drafting') {
     throw new Error(`sandbox duel reposition requires a drafting state (got ${state.status})`);
   }
-  const pick = state.picks.find(
-    (entry) => entry.participantId === input.actor && entry.playerId === input.playerId,
-  );
+  const pick = state.picks.find((entry) => entry.participantId === input.actor && entry.playerId === input.playerId);
   if (!pick) throw new Error(`player ${input.playerId} is not on ${input.actor}'s five`);
   if (pick.slotIndex === input.slotIndex) return state;
   const candidate = candidateById(pool, input.playerId);
@@ -200,9 +176,7 @@ export function repositionSandboxDuelPlayer(
     throw new Error(`no legal reposition for ${input.playerId} to slot ${String(input.slotIndex)}`);
   }
   if (!selectionKeepsFeasibility(pool, placementsWithVersions(pool, plan.placements))) {
-    throw new Error(
-      `repositioning ${input.playerId} to slot ${String(input.slotIndex)} leaves no legal completion`,
-    );
+    throw new Error(`repositioning ${input.playerId} to slot ${String(input.slotIndex)} leaves no legal completion`);
   }
   return { ...state, picks: applyLineupPlacements(state.picks, input.actor, plan.placements) };
 }
@@ -211,8 +185,7 @@ export function sandboxDuelAlternationHolds(state: SandboxDuelState): boolean {
     const expected =
       state.order === 'snake'
         ? (() => {
-            const roundFirst =
-              Math.floor(i / 2) % 2 === 0 ? state.firstPicker : otherParticipant(state.firstPicker);
+            const roundFirst = Math.floor(i / 2) % 2 === 0 ? state.firstPicker : otherParticipant(state.firstPicker);
             return i % 2 === 0 ? roundFirst : otherParticipant(roundFirst);
           })()
         : i % 2 === 0

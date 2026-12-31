@@ -23,24 +23,16 @@ export interface LineupRepositionMove {
 export interface LineupRepositionPlan {
   subjectPlayerId: PlayerId;
   targetSlot: SlotIndex;
-  placements: Array<{
-    playerId: PlayerId;
-    slotIndex: SlotIndex;
-  }>;
+  placements: Array<{ playerId: PlayerId; slotIndex: SlotIndex }>;
   moves: LineupRepositionMove[];
 }
 
-export function applyLineupPlacements<
-  TParticipantId,
-  TPick extends { participantId: TParticipantId; playerId: PlayerId },
->(
+export function applyLineupPlacements<TParticipantId, TPick extends { participantId: TParticipantId; playerId: PlayerId }>(
   picks: readonly TPick[],
   participantId: TParticipantId,
   placements: ReadonlyArray<{ playerId: PlayerId; slotIndex: SlotIndex }>,
 ): TPick[] {
-  const slotByPlayerId = new Map(
-    placements.map((placement) => [placement.playerId, placement.slotIndex]),
-  );
+  const slotByPlayerId = new Map(placements.map((placement) => [placement.playerId, placement.slotIndex]));
   return picks.map((pick) => {
     if (pick.participantId !== participantId) return pick;
     const slotIndex = slotByPlayerId.get(pick.playerId);
@@ -106,19 +98,8 @@ export function planLineupReposition(
 
   const allPlayers = (
     subjectIsInLineup
-      ? players.map((player) =>
-          player.playerId === subject.playerId
-            ? { ...player, positions: subject.positions }
-            : player,
-        )
-      : [
-          ...players,
-          {
-            playerId: subject.playerId,
-            positions: subject.positions,
-            slotIndex: null,
-          },
-        ]
+      ? players.map((player) => (player.playerId === subject.playerId ? { ...player, positions: subject.positions } : player))
+      : [...players, { playerId: subject.playerId, positions: subject.positions, slotIndex: null }]
   ).sort((a, b) => comparePlayerIds(a.playerId, b.playerId));
 
   const assignment = new Map<PlayerId, SlotIndex>([[subject.playerId, targetSlot]]);
@@ -131,16 +112,9 @@ export function planLineupReposition(
     const assignments = allPlayers.map((player) => {
       const slotIndex = assignment.get(player.playerId);
       if (slotIndex === undefined) throw new Error(`lineup reposition: missing ${player.playerId}`);
-      return {
-        slotIndex,
-        playerId: player.playerId,
-        positions: [...player.positions],
-      };
+      return { slotIndex, playerId: player.playerId, positions: [...player.positions] };
     });
-    return validateLineup({
-      structure: LINEUP_STRUCTURE,
-      assignments,
-    }).ok;
+    return validateLineup({ structure: LINEUP_STRUCTURE, assignments }).ok;
   }
 
   function search(index: number): void {
@@ -193,10 +167,5 @@ export function planLineupReposition(
     })
     .filter((move) => move.fromSlot !== move.toSlot);
 
-  return {
-    subjectPlayerId: subject.playerId,
-    targetSlot,
-    placements,
-    moves,
-  };
+  return { subjectPlayerId: subject.playerId, targetSlot, placements, moves };
 }

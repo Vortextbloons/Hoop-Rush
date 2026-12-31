@@ -1,14 +1,22 @@
-import type { UniverseOffseasonState, UniversePlayer, UniverseState, OffseasonExtension, OffseasonOptionDecision } from '@hoop-rush/data-contracts';
-import { buildExtensionRecord, contractYearlySalariesFor, evaluateEarlyExtensionDecision, isEarlyExtensionEligible, isNoTradeClauseEligible } from '../offseason/index.ts';
+import type {
+  UniverseOffseasonState,
+  UniversePlayer,
+  UniverseState,
+  OffseasonExtension,
+  OffseasonOptionDecision,
+} from '@hoop-rush/data-contracts';
+import {
+  buildExtensionRecord,
+  contractYearlySalariesFor,
+  evaluateEarlyExtensionDecision,
+  isEarlyExtensionEligible,
+  isNoTradeClauseEligible,
+} from '../offseason/index.ts';
 import { universeOffseasonSeed } from './seeds.ts';
 import { compareIds } from './util.ts';
 import { _createFreeAgentEntry, _teamNameOf, _toTradePlayer } from './offseason-session-support.ts';
 
-export function _expirePlayerToFreeAgency(
-  state: UniverseState,
-  session: UniverseOffseasonState,
-  player: UniversePlayer,
-): void {
+export function _expirePlayerToFreeAgency(state: UniverseState, session: UniverseOffseasonState, player: UniversePlayer): void {
   const teamId = player.teamId;
   const teamName = _teamNameOf(state, teamId);
   state.players = state.players.filter((entry) => entry.playerId !== player.playerId);
@@ -35,9 +43,7 @@ export function _applyOptionDecisionToPlayer(
       yearsRemaining: 1,
       optionType: 'none',
       signedSeasonKey: nextSeasonKey,
-      ...(player.contract.salaryScheduleDollars === undefined
-        ? {}
-        : { salaryScheduleDollars: [player.contract.salaryDollars] }),
+      ...(player.contract.salaryScheduleDollars === undefined ? {} : { salaryScheduleDollars: [player.contract.salaryDollars] }),
     };
     return;
   }
@@ -58,12 +64,7 @@ export function _applyExtensionRecord(
   delete contractRest.rookieScalePick;
   const noTradeClause =
     player.contract.noTradeClause === true ||
-    isNoTradeClauseEligible({
-      age: player.age,
-      draftYear: player.draftYear,
-      birdRights: true,
-      seasonYear: state.seasonYear,
-    });
+    isNoTradeClauseEligible({ age: player.age, draftYear: player.draftYear, birdRights: true, seasonYear: state.seasonYear });
   player.contract = {
     ...contractRest,
     salaryDollars: extension.newSalaryDollars,
@@ -73,11 +74,7 @@ export function _applyExtensionRecord(
     birdRights: true,
     contractType: 'bird-rights',
     signedSeasonKey: nextSeasonKey,
-    salaryScheduleDollars: contractYearlySalariesFor(
-      extension.newSalaryDollars,
-      extension.newYearsRemaining,
-      0,
-    ),
+    salaryScheduleDollars: contractYearlySalariesFor(extension.newSalaryDollars, extension.newYearsRemaining, 0),
     ...(noTradeClause ? { noTradeClause: true } : {}),
   };
 }
@@ -88,9 +85,7 @@ export function _resolveAiExtensions(
   nextSeasonKey: UniverseState['seasonKey'],
 ): void {
   const seed = universeOffseasonSeed(state.runSeed, state.seasonYear);
-  for (const team of [...state.teams].sort((left, right) =>
-    compareIds(left.teamId, right.teamId),
-  )) {
+  for (const team of [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId))) {
     if (team.teamId === state.userTeamId) continue;
     const roster = state.players
       .filter((player) => player.teamId === team.teamId)

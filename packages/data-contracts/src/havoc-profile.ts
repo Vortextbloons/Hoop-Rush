@@ -2,7 +2,12 @@ import { z } from 'zod';
 import { eraIdSchema, franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { positionUnionSchema } from './positions.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import { reconstructedThreePointProfileSchema, simulationAnchorsSchema, simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
+import {
+  reconstructedThreePointProfileSchema,
+  simulationAnchorsSchema,
+  simulationRatingsSchema,
+  simulationTendenciesSchema,
+} from './simulation.ts';
 import { havocAuthoritativeChannelSchema } from './havoc-mutations.ts';
 
 export const havocInstanceIdSchema = z.string().regex(/^hvi-[0-9a-f]{32}$/);
@@ -53,10 +58,7 @@ export const havocSourcePlayerSchema = z.object({
 });
 export type HavocSourcePlayer = z.infer<typeof havocSourcePlayerSchema>;
 
-export const havocClaimKeySchema = z.object({
-  playerId: playerIdSchema,
-  seasonKey: seasonKeySchema,
-});
+export const havocClaimKeySchema = z.object({ playerId: playerIdSchema, seasonKey: seasonKeySchema });
 
 export function havocClaimKeyOf(playerId: string, seasonKey: string): string {
   return `${playerId}::${seasonKey}`;

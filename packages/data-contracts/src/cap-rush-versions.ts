@@ -21,23 +21,17 @@ export const CAP_RUSH_SEED_ROOT = 'cap-rush-v1';
 export const capRushVariantSchema = z.enum(['clash', 'roulette']);
 export type CapRushVariant = z.infer<typeof capRushVariantSchema>;
 
-export const capRushPayrollStatusSchema = z.enum([
-  'under-cap',
-  'first-apron',
-  'second-apron',
-  'illegal',
-]);
+export const capRushPayrollStatusSchema = z.enum(['under-cap', 'first-apron', 'second-apron', 'illegal']);
 export type CapRushPayrollStatus = z.infer<typeof capRushPayrollStatusSchema>;
 
-export const capRushBucketSchema = z.enum([
-  'elite',
-  'star',
-  'strong',
-  'rotation',
-  'budget',
-  'wildcard',
-]);
+export const capRushBucketSchema = z.enum(['elite', 'star', 'strong', 'rotation', 'budget', 'wildcard']);
 export type CapRushBucket = z.infer<typeof capRushBucketSchema>;
+
+export interface CapRushSalaryAnchor {
+  readonly overall: number;
+  readonly thousands: number;
+}
+
 export const CAP_RUSH_SALARY_ANCHORS: readonly CapRushSalaryAnchor[] = [
   { overall: 40, thousands: 1_100 },
   { overall: 60, thousands: 3_100 },
@@ -51,6 +45,14 @@ export const CAP_RUSH_SALARY_ANCHORS: readonly CapRushSalaryAnchor[] = [
   { overall: 98, thousands: 56_500 },
   { overall: 99, thousands: 60_870 },
 ];
+
+export interface CapRushOfferBucketRule {
+  readonly bucket: CapRushBucket;
+  readonly count: number;
+  readonly minOverall: number;
+  readonly maxOverall: number;
+}
+
 export const CAP_RUSH_OFFER_RECIPE: readonly CapRushOfferBucketRule[] = [
   { bucket: 'elite', count: 1, minOverall: 95, maxOverall: CAP_RUSH_MAX_OVERALL },
   { bucket: 'star', count: 1, minOverall: 90, maxOverall: CAP_RUSH_MAX_OVERALL },
@@ -63,11 +65,7 @@ export const CAP_RUSH_OFFER_RECIPE: readonly CapRushOfferBucketRule[] = [
 export interface CapRushSpinPurchase {
   readonly priceDollars: number;
   readonly maxEligiblePayrollDollars: number;
-  readonly tierOdds: {
-    readonly 1: number;
-    readonly 2: number;
-    readonly 3: number;
-  };
+  readonly tierOdds: { readonly 1: number; readonly 2: number; readonly 3: number };
 }
 
 export const CAP_RUSH_SPIN_PURCHASES = {

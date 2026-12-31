@@ -5,7 +5,15 @@ import { type RecoveredCommandReceipt } from './command-execution.ts';
 import { DeadlineRecovery } from './deadline-recovery.ts';
 import { RoomActions } from './room-actions.ts';
 import { shouldCreateRematch } from './room-lifecycle.ts';
-import { RoomSession, type RoomSessionConfig, type RoomSessionDeps, type RoomSessionModel, type RoomSyncTransport, type SeriesGameOutput, type SeriesVerification } from './room-session.ts';
+import {
+  RoomSession,
+  type RoomSessionConfig,
+  type RoomSessionDeps,
+  type RoomSessionModel,
+  type RoomSyncTransport,
+  type SeriesGameOutput,
+  type SeriesVerification,
+} from './room-session.ts';
 
 export type {
   RoomSessionConfig,
@@ -21,19 +29,14 @@ export type {
   SeriesVerification,
 } from './room-session.ts';
 
-export interface SeriesRoomTransport<
+export interface SeriesRoomTransport<TSnapshot, TMembership, TPayload, TCommand> extends RoomSyncTransport<
   TSnapshot,
   TMembership,
-  TPayload,
-  TCommand,
-> extends RoomSyncTransport<TSnapshot, TMembership, never, TCommand> {
+  never,
+  TCommand
+> {
   submitCommand(command: TCommand): Promise<RecoveredCommandReceipt>;
-  commitFallback(
-    roomId: string,
-    cursor: string,
-    payload: TPayload,
-    revision?: number,
-  ): Promise<unknown>;
+  commitFallback(roomId: string, cursor: string, payload: TPayload, revision?: number): Promise<unknown>;
   resolveTimeout(roomId: string): Promise<{ accepted?: boolean } | null>;
   rematch(roomId: string): Promise<{ snapshot: TSnapshot; code: string }>;
   join(code: string): Promise<{ snapshot: TSnapshot; membership: TMembership }>;
@@ -50,15 +53,7 @@ export interface SeriesRoomSessionDeps<
   TStoredVerification,
   TCompleted,
   TResultRow,
-> extends RoomSessionDeps<
-  TMembership,
-  TSnapshot,
-  never,
-  TCommand,
-  TStoredVerification,
-  TCompleted,
-  TResultRow
-> {
+> extends RoomSessionDeps<TMembership, TSnapshot, never, TCommand, TStoredVerification, TCompleted, TResultRow> {
   transport: SeriesRoomTransport<TSnapshot, TMembership, TPayload, TCommand>;
   rememberRematch?: (previousRoomId: string, membership: TMembership) => Promise<void>;
 }
@@ -153,11 +148,7 @@ export abstract class SeriesRoomSession<
   }
 
   protected async createRoomWith<TCode>(
-    create: () => Promise<{
-      snapshot: { roomId: Id };
-      code: TCode;
-      membership: TMode['membership'];
-    }>,
+    create: () => Promise<{ snapshot: { roomId: Id }; code: TCode; membership: TMode['membership'] }>,
   ): Promise<{ roomId: Id; code: TCode } | null> {
     return this.runBusy(async () => {
       await this.loadAssets();
@@ -167,10 +158,7 @@ export abstract class SeriesRoomSession<
     });
   }
 
-  protected async joinRoomWith<
-    TCode,
-    TJoined extends { membership: TMode['membership']; snapshot: { roomId: Id } },
-  >(
+  protected async joinRoomWith<TCode, TJoined extends { membership: TMode['membership']; snapshot: { roomId: Id } }>(
     join: () => Promise<TJoined>,
     codeOf: (joined: TJoined) => TCode,
   ): Promise<{ roomId: Id; code: TCode } | null> {
@@ -210,11 +198,7 @@ export abstract class SeriesRoomSession<
     if (!snapshot || !this.roomId) return;
     const gameNumber = this.currentGameNumber();
     if (gameNumber === null) return;
-    if (
-      snapshot.phase !== 'preparing-game' &&
-      snapshot.phase !== 'broadcasting' &&
-      snapshot.phase !== 'game-results'
-    ) {
+    if (snapshot.phase !== 'preparing-game' && snapshot.phase !== 'broadcasting' && snapshot.phase !== 'game-results') {
       return;
     }
     try {
@@ -227,10 +211,7 @@ export abstract class SeriesRoomSession<
       if (outcome === 'saved') this.publish();
     } catch (error) {
       if (!attachment.current()) return;
-      this.error =
-        error instanceof Error
-          ? `Game simulation failed: ${error.message.slice(0, 200)}`
-          : 'Game simulation failed.';
+      this.error = error instanceof Error ? `Game simulation failed: ${error.message.slice(0, 200)}` : 'Game simulation failed.';
       this.publish();
     }
   }
@@ -249,11 +230,7 @@ export abstract class SeriesRoomSession<
   }
 
   protected broadcastStartPayload(gameNumber: number, auto: boolean): TMode['payload'] {
-    return {
-      kind: 'broadcast-start',
-      gameNumber,
-      ...(auto ? { auto: true } : {}),
-    };
+    return { kind: 'broadcast-start', gameNumber, ...(auto ? { auto: true } : {}) };
   }
 
   protected rematchRequestPayload(): TMode['payload'] {
@@ -334,10 +311,7 @@ export abstract class SeriesRoomSession<
   async removeGuest(): Promise<void> {
     if (!this.roomId || this.participantId !== 'p1') return;
     try {
-      const next = await this.deps.transport.removeGuest(
-        this.roomId,
-        otherSeriesParticipant(this.participantId),
-      );
+      const next = await this.deps.transport.removeGuest(this.roomId, otherSeriesParticipant(this.participantId));
       this.applySnapshot(next);
       await this.syncFromServer();
     } catch (error) {
@@ -420,11 +394,7 @@ export abstract class SeriesRoomSession<
   }
 
   protected localReady(): boolean {
-    return this.seriesFlow.memberReady(
-      this.snapshot?.members ?? [],
-      this.participantId,
-      this.currentGameNumber(),
-    );
+    return this.seriesFlow.memberReady(this.snapshot?.members ?? [], this.participantId, this.currentGameNumber());
   }
 
   protected opponentReady(): boolean {
@@ -441,18 +411,10 @@ export abstract class SeriesRoomSession<
 
   protected awaitingContinue(): boolean {
     const output = this.currentOutput();
-    return this.seriesFlow.awaitingContinue({
-      phase: this.phase(),
-      gameNumber: output?.gameNumber ?? null,
-    });
+    return this.seriesFlow.awaitingContinue({ phase: this.phase(), gameNumber: output?.gameNumber ?? null });
   }
 
-  protected recordVerification(
-    gameNumber: number,
-    localDigest: string,
-    peerDigest: string | null,
-    status: 'verified' | 'mismatch',
-  ): void {
+  protected recordVerification(gameNumber: number, localDigest: string, peerDigest: string | null, status: 'verified' | 'mismatch'): void {
     this.verification = withVerificationEntry(this.verification, {
       gameNumber,
       localResultDigest: localDigest,
@@ -487,15 +449,9 @@ export abstract class SeriesRoomSession<
       proposals: gameNumber === null ? {} : proposalsForGame(this.commands, gameNumber),
       current: attachment.current,
       propose: (gameOutput) => this.submitPayload(this.proposePayload(gameOutput)),
-      confirm: (gameOutput, verified) =>
-        this.submitPayload(this.confirmPayload(gameOutput, verified)),
+      confirm: (gameOutput, verified) => this.submitPayload(this.confirmPayload(gameOutput, verified)),
       verification: (gameOutput, verified, peerDigest) => {
-        this.recordVerification(
-          gameOutput.gameNumber,
-          gameOutput.resultDigest,
-          peerDigest,
-          verified ? 'verified' : 'mismatch',
-        );
+        this.recordVerification(gameOutput.gameNumber, gameOutput.resultDigest, peerDigest, verified ? 'verified' : 'mismatch');
         if (!verified) {
           this.integrityFailed = true;
           this.publish();
@@ -573,14 +529,7 @@ export abstract class SeriesRoomSession<
     this.maybeReadyNextGame();
     const due = this.dueDeadline();
     if (due) void this.resolveDeadline(due.cursor);
-    if (
-      this.seriesFlow.shouldAutoStart(
-        this.localReady(),
-        this.opponentReady(),
-        this.readyWindowMs,
-        this.now,
-      )
-    ) {
+    if (this.seriesFlow.shouldAutoStart(this.localReady(), this.opponentReady(), this.readyWindowMs, this.now)) {
       void this.startBroadcast(!(this.localReady() && this.opponentReady()));
     }
   }

@@ -10,12 +10,7 @@
   import FranchiseUniverseWirePost from './FranchiseUniverseWirePost.svelte';
   import FranchiseUniverseWireSection from './FranchiseUniverseWireSection.svelte';
   import { useUniverseController } from './universe-context.js';
-  import {
-    moodDotColor,
-    patienceBandLabel,
-    patienceBandTone,
-    teamColorsOf,
-  } from './universe-presentation.js';
+  import { moodDotColor, patienceBandLabel, patienceBandTone, teamColorsOf } from './universe-presentation.js';
   import { findWireTeam } from './universe-wire-social.js';
 
   const controller = useUniverseController();
@@ -39,13 +34,7 @@
           .slice(0, 10),
   );
 
-  const totalCount = $derived(
-    (feed?.posts.length ?? 0) +
-      ledger.length +
-      patienceEvents.length +
-      aiTrades.length +
-      rumors.length,
-  );
+  const totalCount = $derived((feed?.posts.length ?? 0) + ledger.length + patienceEvents.length + aiTrades.length + rumors.length);
 </script>
 
 <DialogShell
@@ -61,9 +50,7 @@
   {#snippet header()}
     <div class="flex items-center gap-2">
       <Newspaper size={18} class="text-[#78c0f0]" aria-hidden="true" />
-      <Dialog.Title class="font-display text-2xl leading-none font-extrabold uppercase">
-        Hoop Wire
-      </Dialog.Title>
+      <Dialog.Title class="font-display text-2xl leading-none font-extrabold uppercase">Hoop Wire</Dialog.Title>
       {#if totalCount > 0}
         <Badge tone="neutral">{totalCount}</Badge>
       {/if}
@@ -86,12 +73,7 @@
         { value: 'patience', label: 'Heat' },
       ]}
     />
-    <Button
-      size="sm"
-      tone="ghost"
-      disabled={loading}
-      onclick={() => void controller.ensureWire(true)}
-    >
+    <Button size="sm" tone="ghost" disabled={loading} onclick={() => void controller.ensureWire(true)}>
       <RefreshCw size={13} aria-hidden="true" /> Refresh
     </Button>
   </div>
@@ -117,11 +99,7 @@
                 retryLabel="Retry"
               />
             {:else if feed === null || feed.posts.length === 0}
-              <EmptyState
-                surface="none"
-                title="Quiet timeline"
-                message="Simulate games or complete a deal to light up Hoop Wire."
-              />
+              <EmptyState surface="none" title="Quiet timeline" message="Simulate games or complete a deal to light up Hoop Wire." />
             {:else}
               {#each feed.posts as post, idx (`${post.sparkId ?? 'p'}-${idx}`)}
                 <FranchiseUniverseWirePost
@@ -142,27 +120,17 @@
           >
             {#if rumors.length === 0}
               <p class="m-0 text-xs text-[var(--hs-muted)]">
-                No market buzz yet. Simming toward the deadline lights up the rumor mill before
-                deals close.
+                No market buzz yet. Simming toward the deadline lights up the rumor mill before deals close.
               </p>
             {:else}
               {#each rumors as rumor (rumor.rumorId)}
                 {@const colors = teamColorsOf(rumor.teamId)}
-                <article
-                  class="hs-glass grid gap-1.5 px-3 py-2.5"
-                  style={`border-left:3px solid ${colors.primary};`}
-                >
+                <article class="hs-glass grid gap-1.5 px-3 py-2.5" style={`border-left:3px solid ${colors.primary};`}>
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <strong class="font-display text-base leading-tight font-extrabold uppercase">
                       {rumor.headline}
                     </strong>
-                    <Badge
-                      tone={rumor.status === 'executed'
-                        ? 'positive'
-                        : rumor.status === 'fizzled'
-                          ? 'neutral'
-                          : 'accent'}
-                    >
+                    <Badge tone={rumor.status === 'executed' ? 'positive' : rumor.status === 'fizzled' ? 'neutral' : 'accent'}>
                       {rumor.status === 'open' ? `${rumor.confidence}% heat` : rumor.status}
                     </Badge>
                   </div>
@@ -183,10 +151,7 @@
         {/if}
 
         {#if filter === 'all' || filter === 'patience'}
-          <FranchiseUniverseWireSection
-            ariaLabel="Star patience alerts"
-            title="Patience & locker room"
-          >
+          <FranchiseUniverseWireSection ariaLabel="Star patience alerts" title="Patience & locker room">
             {#if patienceEvents.length === 0}
               <p class="m-0 text-xs text-[var(--hs-muted)]">No patience incidents logged yet.</p>
             {:else}
@@ -194,11 +159,7 @@
                 <article class="hs-glass grid gap-1 px-3 py-2.5">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="inline-flex items-center gap-1.5">
-                      <span
-                        class="hs-mood-dot"
-                        style:background={moodDotColor(event.patience)}
-                        aria-hidden="true"
-                      ></span>
+                      <span class="hs-mood-dot" style:background={moodDotColor(event.patience)} aria-hidden="true"></span>
                       <strong class="font-display text-base font-extrabold uppercase">
                         {event.playerName}
                       </strong>
@@ -215,14 +176,9 @@
         {/if}
 
         {#if filter === 'all' || filter === 'ledger'}
-          <FranchiseUniverseWireSection
-            ariaLabel="Front-office receipts"
-            title={`GM ledger (${ledger.length})`}
-          >
+          <FranchiseUniverseWireSection ariaLabel="Front-office receipts" title={`GM ledger (${ledger.length})`}>
             {#if ledger.length === 0 && aiTrades.length === 0}
-              <p class="m-0 text-xs text-[var(--hs-muted)]">
-                No draft picks or trades recorded yet.
-              </p>
+              <p class="m-0 text-xs text-[var(--hs-muted)]">No draft picks or trades recorded yet.</p>
             {:else}
               {#each ledger as entry (entry.entryId)}
                 <article class="hs-glass grid gap-1 px-3 py-2.5">

@@ -4,10 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0f1115" />
-    <meta
-      name="description"
-      content="Build a five-player lineup from a real NBA franchise and decade, then chase 82-0."
-    />
+    <meta name="description" content="Build a five-player lineup from a real NBA franchise and decade, then chase 82-0." />
     <link rel="icon" href="%sveltekit.assets%/favicon-32.png" sizes="32x32" />
     <link rel="icon" href="%sveltekit.assets%/favicon-16.png" sizes="16x16" />
     <link rel="apple-touch-icon" sizes="180x180" href="%sveltekit.assets%/apple-touch-icon.png" />
@@ -15,18 +12,10 @@
       (function () {
         try {
           var modePath = location.pathname;
-          var mode = /(^|\/)havoc(\/|$)/.test(modePath)
-            ? 'havoc'
-            : /(^|\/)rewrite(\/|$)/.test(modePath)
-              ? 'rewrite'
-              : 'default';
+          var mode = /(^|\/)havoc(\/|$)/.test(modePath) ? 'havoc' : /(^|\/)rewrite(\/|$)/.test(modePath) ? 'rewrite' : 'default';
           document.documentElement.dataset.mode = mode;
           var themeMeta = document.querySelector('meta[name="theme-color"]');
-          if (themeMeta)
-            themeMeta.setAttribute(
-              'content',
-              mode === 'havoc' ? '#141b39' : mode === 'rewrite' ? '#0c0d11' : '#0f1115',
-            );
+          if (themeMeta) themeMeta.setAttribute('content', mode === 'havoc' ? '#141b39' : mode === 'rewrite' ? '#0c0d11' : '#0f1115');
         } catch (e) {}
         try {
           var nav = navigator;
@@ -43,9 +32,7 @@
             var conn = nav.connection || nav.mozConnection || nav.webkitConnection || {};
             var hw = nav.hardwareConcurrency || 0;
             var mem = nav.deviceMemory || 0;
-            var reduced =
-              typeof window.matchMedia === 'function' &&
-              window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            var reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             lite = conn.saveData === true || (mem > 0 && mem < 4) || (hw > 0 && hw <= 4) || reduced;
           }
           if (lite) document.documentElement.setAttribute('data-lite', '');

@@ -2,19 +2,9 @@
   import { browser } from '$app/env';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import type {
-    ChallengeRun,
-    HoopRushManifest,
-    PeakPlayerSeason,
-    PlayersIndexEntry,
-    Seed,
-  } from '@hoop-rush/data-contracts';
+  import type { ChallengeRun, HoopRushManifest, PeakPlayerSeason, PlayersIndexEntry, Seed } from '@hoop-rush/data-contracts';
   import { variantLabel } from '#lib/draft-presentation.js';
-  import {
-    buildQuickPlaySandboxHref,
-    generateSeed,
-    type QuickPlayHref,
-  } from '#lib/quick-play-url.js';
+  import { buildQuickPlaySandboxHref, generateSeed, type QuickPlayHref } from '#lib/quick-play-url.js';
   import { errorMessageOf } from '#lib/errors.js';
   import { clearDataLoaderCaches, getManifest, getPlayersIndex } from '#lib/data.js';
   import { challengeRepository } from './challenge-repo';
@@ -26,11 +16,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
-  let {
-    onRunAgain,
-  }: {
-    onRunAgain: () => Promise<void>;
-  } = $props();
+  let { onRunAgain }: { onRunAgain: () => Promise<void> } = $props();
   let manifest = $state.raw<HoopRushManifest | null>(null);
   let byId = $state<Map<string, PeakPlayerSeason> | null>(null);
   let indexById = $state.raw<Map<string, PlayersIndexEntry> | null>(null);
@@ -47,17 +33,11 @@
   const { url } = $derived(page);
   const isSandboxRun = $derived(run?.mode === 'sandbox');
   const modeLabel = $derived(
-    run?.mode === 'sandbox'
-      ? 'Sandbox'
-      : run
-        ? `Classic · ${variantLabel(run.variant ?? 'ratings')}`
-        : 'Quick Play',
+    run?.mode === 'sandbox' ? 'Sandbox' : run ? `Classic · ${variantLabel(run.variant ?? 'ratings')}` : 'Quick Play',
   );
   const eyebrow = $derived(isSandboxRun ? 'Sandbox · Result' : 'Classic · Result');
   const editTeamHref = $derived<QuickPlayHref | null>(
-    run && run.mode === 'sandbox' && run.selections
-      ? buildQuickPlaySandboxHref(run.selections)
-      : null,
+    run && run.mode === 'sandbox' && run.selections ? buildQuickPlaySandboxHref(run.selections) : null,
   );
   let retrySeed = $state<Seed | null>(null);
   $effect(() => {
@@ -66,10 +46,7 @@
     retrySeed = seed;
     leaguePrecompute.prime(seed);
   });
-  async function runRetrySameTeam(
-    currentRun: ChallengeRun,
-    playersById: Map<string, PeakPlayerSeason>,
-  ) {
+  async function runRetrySameTeam(currentRun: ChallengeRun, playersById: Map<string, PeakPlayerSeason>) {
     const players = lineupPlayersFromRun(currentRun, playersById);
     if (!players) {
       throw new Error('Could not restore the lineup for another run.');
@@ -188,12 +165,7 @@
       {/snippet}
     </EmptyState>
   {:else if loading || !run}
-    <EmptyState
-      class="mt-8"
-      kind="loading"
-      title="Loading result"
-      message="Reading the completed run…"
-    />
+    <EmptyState class="mt-8" kind="loading" title="Loading result" message="Reading the completed run…" />
   {:else}
     <ChallengeReport
       {manifest}

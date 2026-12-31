@@ -7,13 +7,7 @@ import { addIssue } from './validation-issue.ts';
 
 export const PLAYER_PROGRESSION_VERSION = 'player-progression-v1';
 
-export const PROGRESSION_TRAJECTORIES = [
-  'Prodigy',
-  'Steady',
-  'Late Bloomer',
-  'Boom-or-Bust',
-  'Ageless Ironman',
-] as const;
+export const PROGRESSION_TRAJECTORIES = ['Prodigy', 'Steady', 'Late Bloomer', 'Boom-or-Bust', 'Ageless Ironman'] as const;
 export const progressionTrajectorySchema = z.enum(PROGRESSION_TRAJECTORIES);
 export type ProgressionTrajectory = z.infer<typeof progressionTrajectorySchema>;
 
@@ -23,13 +17,7 @@ export type ProgressionMentorship = z.infer<typeof progressionMentorshipSchema>;
 export const progressionRoleSchema = z.enum(['star', 'starter', 'rotation', 'bench']);
 export type ProgressionRole = z.infer<typeof progressionRoleSchema>;
 
-export const progressionSkillFamilySchema = z.enum([
-  'athleticism',
-  'shooting',
-  'iq',
-  'defense',
-  'rebounding',
-]);
+export const progressionSkillFamilySchema = z.enum(['athleticism', 'shooting', 'iq', 'defense', 'rebounding']);
 export type ProgressionSkillFamily = z.infer<typeof progressionSkillFamilySchema>;
 
 export const PROGRESSION_TENDENCY_KEYS = [
@@ -80,7 +68,8 @@ export const progressionPlayerInputSchema = z
     baselineSummary: summaryRatingsSchema.optional(),
   })
   .strict();
-export type ProgressionPlayerInput = z.infer<typeof progressionPlayerInputSchema>;export const progressionFamilyScoresSchema = z
+export type ProgressionPlayerInput = z.infer<typeof progressionPlayerInputSchema>;
+export const progressionFamilyScoresSchema = z
   .object({
     athleticism: z.number().min(0).max(100),
     shooting: z.number().min(0).max(100),
@@ -103,10 +92,7 @@ export const progressionFamilyDeltasSchema = z
 export type ProgressionFamilyDeltas = z.infer<typeof progressionFamilyDeltasSchema>;
 
 export const progressionTendencyShiftSchema = z
-  .object({
-    tendency: progressionTendencyKeySchema,
-    delta: z.number().min(-100).max(100),
-  })
+  .object({ tendency: progressionTendencyKeySchema, delta: z.number().min(-100).max(100) })
   .strict();
 export type ProgressionTendencyShift = z.infer<typeof progressionTendencyShiftSchema>;
 
@@ -167,16 +153,8 @@ export const playerProgressionResultSchema = z
     for (let index = 1; index < result.rows.length; index += 1) {
       const previous = result.rows[index - 1];
       const current = result.rows[index];
-      if (
-        previous !== undefined &&
-        current !== undefined &&
-        (current.year !== index || current.age !== previous.age + 1)
-      ) {
-        addIssue(
-          context,
-          ['rows', index],
-          'progression rows must advance by one year and one year of age',
-        );
+      if (previous !== undefined && current !== undefined && (current.year !== index || current.age !== previous.age + 1)) {
+        addIssue(context, ['rows', index], 'progression rows must advance by one year and one year of age');
       }
     }
     const last = result.rows[result.rows.length - 1];

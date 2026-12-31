@@ -1,12 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import {
-  checkGameResult,
-  createEngineContext,
-  fnv1a32,
-  hex32,
-  simulateGame,
-} from '@hoop-rush/engine';
+import { checkGameResult, createEngineContext, fnv1a32, hex32, simulateGame } from '@hoop-rush/engine';
 import {
   gameSimulationInputSchema,
   seedSchema,
@@ -35,28 +29,16 @@ export function loadFixture(fixtureId: string): SimFixture {
   }
   const parsed = simFixtureSchema.safeParse(JSON.parse(raw) as unknown);
   if (!parsed.success) {
-    throw new UsageError(
-      `fixture ${fixtureId} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
-    );
+    throw new UsageError(`fixture ${fixtureId} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
   }
   return parsed.data;
 }
 export function fixtureSeed(fixtureId: string, index: number): Seed {
   return seedSchema.parse(hex32(fnv1a32(`${fixtureId}-${String(index)}`)).repeat(4));
 }
-export function chunkRange(
-  from: number,
-  to: number,
-  workers: number,
-): Array<{
-  from: number;
-  to: number;
-}> {
+export function chunkRange(from: number, to: number, workers: number): Array<{ from: number; to: number }> {
   const chunkSize = Math.ceil((to - from + 1) / workers);
-  const chunks: Array<{
-    from: number;
-    to: number;
-  }> = [];
+  const chunks: Array<{ from: number; to: number }> = [];
   for (let start = from; start <= to; start += chunkSize) {
     chunks.push({ from: start, to: Math.min(to, start + chunkSize - 1) });
   }
@@ -88,10 +70,7 @@ export function buildInput(args: {
   };
   return gameSimulationInputSchema.parse(input);
 }
-export function runSingleGame(input: GameSimulationInput): {
-  result: GameResult;
-  timingMs: number;
-} {
+export function runSingleGame(input: GameSimulationInput): { result: GameResult; timingMs: number } {
   const context = createEngineContext();
   const start = performance.now();
   const result = simulateGame(input, context);
@@ -148,25 +127,11 @@ export async function simBatch(args: {
   const fixture = loadFixture(fixtureId);
   const profile = resolveEraProfile(createPackagedData(), args.profile);
   const chunks = chunkRange(seedFrom, seedTo, workers);
-  const aggregate = {
-    games: 0,
-    homeWins: 0,
-    awayWins: 0,
-    overtime: 0,
-    points: 0,
-    possessions: 0,
-    margin: 0,
-    invariantFailures: 0,
-  };
+  const aggregate = { games: 0, homeWins: 0, awayWins: 0, overtime: 0, points: 0, possessions: 0, margin: 0, invariantFailures: 0 };
   await Promise.all(
     chunks.map(async (chunk) => {
       for (let i = chunk.from; i <= chunk.to; i += 1) {
-        const input = buildInput({
-          fixture,
-          profile,
-          seed: fixtureSeed(fixtureId, i),
-          variant: false,
-        });
+        const input = buildInput({ fixture, profile, seed: fixtureSeed(fixtureId, i), variant: false });
         const { result } = runSingleGame(input);
         aggregate.games += 1;
         if (result.winner === 'home') aggregate.homeWins += 1;
@@ -205,11 +170,7 @@ export async function simBatch(args: {
     `invariant failures ${String(aggregate.invariantFailures)}`,
   ];
   const failures = aggregate.invariantFailures > 0 ? ['invariant failures observed in batch'] : [];
-  return makeReport(
-    'sim batch',
-    { fixture: fixtureId, seedFrom, seedTo, workers },
-    { details, failures, payload },
-  );
+  return makeReport('sim batch', { fixture: fixtureId, seedFrom, seedTo, workers }, { details, failures, payload });
 }
 function renderBoxLines(result: GameResult): string[] {
   const lines: string[] = [];

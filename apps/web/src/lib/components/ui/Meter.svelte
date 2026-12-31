@@ -28,12 +28,8 @@
     class?: string;
   } = $props();
 
-  const clampedPct = $derived(
-    max <= min ? 0 : Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)),
-  );
-  const clampedMarker = $derived(
-    markerPercent === null ? null : Math.min(100, Math.max(0, markerPercent)),
-  );
+  const clampedPct = $derived(max <= min ? 0 : Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)));
+  const clampedMarker = $derived(markerPercent === null ? null : Math.min(100, Math.max(0, markerPercent)));
 </script>
 
 <div
@@ -50,11 +46,7 @@
     {#if segments !== null}
       <div class="ui-meter-segments">
         {#each segments as segment, index (index)}
-          <span
-            class="ui-meter-segment"
-            data-tone={segment.tone}
-            style:width={`${Math.max(0, segment.widthPct)}%`}
-          ></span>
+          <span class="ui-meter-segment" data-tone={segment.tone} style:width={`${Math.max(0, segment.widthPct)}%`}></span>
         {/each}
       </div>
     {:else}

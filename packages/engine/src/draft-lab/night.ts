@@ -1,4 +1,10 @@
-import { DRAFT_LAB_VERSION, type DraftNightGradingEntry, type DraftNightInput, type DraftNightResult, type DraftOrderSlot } from '@hoop-rush/data-contracts';
+import {
+  DRAFT_LAB_VERSION,
+  type DraftNightGradingEntry,
+  type DraftNightInput,
+  type DraftNightResult,
+  type DraftOrderSlot,
+} from '@hoop-rush/data-contracts';
 import { runAutoDraft } from './auto-draft.ts';
 import { resolveDraftLottery } from './lottery.ts';
 import { scoutProspects } from './scouting.ts';
@@ -20,16 +26,11 @@ function validateNightInput(input: DraftNightInput): void {
     throw new Error('simulateDraftNight: prospectIds must be unique');
   }
   if (input.prospects.length < 60) {
-    throw new Error(
-      `simulateDraftNight: a two-round draft needs at least 60 prospects (got ${String(input.prospects.length)})`,
-    );
+    throw new Error(`simulateDraftNight: a two-round draft needs at least 60 prospects (got ${String(input.prospects.length)})`);
   }
 }
 
-function gradingFor(
-  prospects: DraftNightInput['prospects'],
-  picks: ReturnType<typeof runAutoDraft>,
-): DraftNightResult['grading'] {
+function gradingFor(prospects: DraftNightInput['prospects'], picks: ReturnType<typeof runAutoDraft>): DraftNightResult['grading'] {
   const ranked = [...prospects].sort((a, b) => {
     if (b.trueOverall !== a.trueOverall) return b.trueOverall - a.trueOverall;
     if (b.trueCeilingOverall !== a.trueCeilingOverall) {
@@ -86,25 +87,12 @@ export function simulateDraftNight(input: DraftNightInput): DraftNightResult {
     rng: createRng(`${input.seed}:lottery`),
   });
 
-  const preLotteryOrder = [...input.lotteryEntries]
-    .sort((a, b) => a.preLotterySlot - b.preLotterySlot)
-    .map((entry) => entry.teamId);
-  const roundOneTeams = [
-    ...lottery.resolvedPicks.map((pick) => pick.ownerTeamId),
-    ...input.playoffTeamIds,
-  ];
+  const preLotteryOrder = [...input.lotteryEntries].sort((a, b) => a.preLotterySlot - b.preLotterySlot).map((entry) => entry.teamId);
+  const roundOneTeams = [...lottery.resolvedPicks.map((pick) => pick.ownerTeamId), ...input.playoffTeamIds];
   const roundTwoTeams = [...preLotteryOrder, ...input.playoffTeamIds];
   const order: DraftOrderSlot[] = [
-    ...roundOneTeams.map((teamId, index) => ({
-      pickNumber: index + 1,
-      round: 1 as const,
-      teamId,
-    })),
-    ...roundTwoTeams.map((teamId, index) => ({
-      pickNumber: 31 + index,
-      round: 2 as const,
-      teamId,
-    })),
+    ...roundOneTeams.map((teamId, index) => ({ pickNumber: index + 1, round: 1 as const, teamId })),
+    ...roundTwoTeams.map((teamId, index) => ({ pickNumber: 31 + index, round: 2 as const, teamId })),
   ];
 
   const scouted = scoutProspects(input.prospects, input.scoutingLevel, input.seed);

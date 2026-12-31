@@ -20,41 +20,18 @@
     type LeaderValueMode,
   } from './universe-leaders.ts';
   import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
-  import {
-    isRecord,
-    pickEnum,
-    readViewPrefs,
-    viewPrefKey,
-    writeViewPrefs,
-  } from './universe-view-prefs.js';
+  import { isRecord, pickEnum, readViewPrefs, viewPrefKey, writeViewPrefs } from './universe-view-prefs.js';
 
-  let {
-    run,
-    onTeamSelect,
-  }: {
-    run: UniverseState;
-    onTeamSelect: (teamId: string) => void;
-  } = $props();
+  let { run, onTeamSelect }: { run: UniverseState; onTeamSelect: (teamId: string) => void } = $props();
 
   // View prefs only (scope/category/value mode) — restored across visits,
   // never part of the run/save.
   const LEADER_PREFS_KEY = viewPrefKey('leaders');
-  const LEADER_SCOPES: readonly LeaderScope[] = [
-    'players',
-    'rookies',
-    'sophomores',
-    'teams',
-    'games',
-    'records',
-  ];
+  const LEADER_SCOPES: readonly LeaderScope[] = ['players', 'rookies', 'sophomores', 'teams', 'games', 'records'];
   const LEADER_CATEGORIES = Object.keys(LEADER_CATEGORY_META) as LeaderCategory[];
   const leaderPrefs = readViewPrefs(
     LEADER_PREFS_KEY,
-    {
-      scope: 'players' as LeaderScope,
-      category: 'points' as LeaderCategory,
-      valueMode: 'per-game' as LeaderValueMode,
-    },
+    { scope: 'players' as LeaderScope, category: 'points' as LeaderCategory, valueMode: 'per-game' as LeaderValueMode },
     (raw) => {
       if (!isRecord(raw)) return null;
       return {
@@ -77,24 +54,16 @@
   const activeCategory = $derived(resolveLeaderCategory(scope, category));
   const activeMeta = $derived(LEADER_CATEGORY_META[activeCategory]);
   const categoryKeys = $derived(categoriesForScope(scope));
-  const showValueToggle = $derived(
-    scope !== 'games' && !activeMeta.percentage && activeMeta.totalsUnit !== null,
-  );
+  const showValueToggle = $derived(scope !== 'games' && !activeMeta.percentage && activeMeta.totalsUnit !== null);
   const effectiveMode = $derived<LeaderValueMode>(showValueToggle ? valueMode : 'per-game');
   const board = $derived(buildLeaderBoard(run, scope, activeCategory, effectiveMode));
-  const teamById = $derived(
-    new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])),
-  );
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])));
   const leader = $derived(board.entries[0] ?? null);
   const chasers = $derived(board.entries.slice(1));
   const pursuit = $derived(board.entries.slice(1, 4));
-  const userTeamAbbreviation = $derived(
-    run.teams.find((team) => team.teamId === run.userTeamId)?.abbreviation ?? 'Your team',
-  );
+  const userTeamAbbreviation = $derived(run.teams.find((team) => team.teamId === run.userTeamId)?.abbreviation ?? 'Your team');
   const profilePlayer = $derived(
-    profilePlayerId === null
-      ? null
-      : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
+    profilePlayerId === null ? null : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
   );
 
   const scopeOptions = [
@@ -136,9 +105,7 @@
     if (scope === 'games') return activeMeta.totalsUnit ?? activeMeta.perGameUnit;
     if (activeMeta.percentage) return activeMeta.perGameUnit;
     if (activeMeta.totalsUnit === null) return activeMeta.perGameUnit;
-    return valueMode === 'totals'
-      ? (activeMeta.totalsUnit ?? activeMeta.perGameUnit)
-      : activeMeta.perGameUnit;
+    return valueMode === 'totals' ? (activeMeta.totalsUnit ?? activeMeta.perGameUnit) : activeMeta.perGameUnit;
   });
   const emptyTitle = $derived(
     scope === 'games'
@@ -212,9 +179,7 @@
 {/snippet}
 
 {#snippet entryRowContent(entry: LeaderBoardEntry)}
-  <span class="text-[var(--hs-dim)] font-mono hs-type-label font-bold text-center"
-    >{entry.rank}</span
-  >
+  <span class="text-[var(--hs-dim)] font-mono hs-type-label font-bold text-center">{entry.rank}</span>
   {@render leaderFace(entry, 'hs-leader-face')}
   <span class="hs-leader-id">
     <span class="hs-leader-name">
@@ -256,9 +221,7 @@
   <div class="hs-spotlight-copy">
     <div class="hs-spotlight-top">
       <span class="hs-spotlight-rank font-mono hs-type-ui font-bold">#{entry.rank}</span>
-      <span class="hs-spotlight-cat text-[var(--hs-muted)] font-semibold"
-        >{activeMeta.label} · {modeSummary}</span
-      >
+      <span class="hs-spotlight-cat text-[var(--hs-muted)] font-semibold">{activeMeta.label} · {modeSummary}</span>
       {#if entry.isUserTeam}
         <Badge tone="primary">{scope === 'games' ? 'Your team' : 'Your franchise'}</Badge>
       {/if}
@@ -267,8 +230,7 @@
       <TeamLogo team={teamIdentityFor(entry)} seasonKey={run.seasonKey} size="xs" />
       <span>{entry.teamName}</span>
     </div>
-    <strong
-      class="hs-spotlight-name overflow-hidden text-[var(--hs-ink)] font-display font-extrabold text-ellipsis uppercase"
+    <strong class="hs-spotlight-name overflow-hidden text-[var(--hs-ink)] font-display font-extrabold text-ellipsis uppercase"
       >{entry.displayName}</strong
     >
     <p class="m-0 text-[var(--hs-muted)] hs-type-label truncate">{entry.detail}</p>
@@ -285,12 +247,7 @@
       </span>
     {:else}
       <span class="hs-spotlight-cutout">
-        <PlayerPortrait
-          playerId={entry.primaryId}
-          displayName={entry.displayName}
-          variant="cutout"
-          eager
-        />
+        <PlayerPortrait playerId={entry.primaryId} displayName={entry.displayName} variant="cutout" eager />
       </span>
     {/if}
   </div>
@@ -303,34 +260,20 @@
         <p class="hs-kicker">League leaders · {run.seasonKey}</p>
         <h3 class="hs-heading m-0 mt-0.5">{scopeHeading}</h3>
       </div>
-      <SegmentedControl
-        label="Leaderboard scope"
-        value={scope}
-        onchange={changeScope}
-        options={scopeOptions}
-      />
+      <SegmentedControl label="Leaderboard scope" value={scope} onchange={changeScope} options={scopeOptions} />
     </div>
 
     <div class="hs-leader-controls-row2">
       <div class="ui-chip-strip hs-leader-cats" role="group" aria-label="Stat category">
         {#each categoryKeys as key (key)}
-          <Button
-            variant="chip"
-            aria-pressed={activeCategory === key}
-            onclick={() => selectCategory(key)}
-          >
+          <Button variant="chip" aria-pressed={activeCategory === key} onclick={() => selectCategory(key)}>
             {LEADER_CATEGORY_META[key].chipLabel}
           </Button>
         {/each}
       </div>
       <div class="hs-leader-controls-side">
         {#if showValueToggle}
-          <SegmentedControl
-            label="Stat values"
-            value={valueMode}
-            onchange={(next) => (valueMode = next)}
-            options={valueOptions}
-          />
+          <SegmentedControl label="Stat values" value={valueMode} onchange={(next) => (valueMode = next)} options={valueOptions} />
         {/if}
         <span class="hs-leader-note text-[var(--hs-dim)] tabular-nums">{board.note}</span>
       </div>
@@ -339,11 +282,7 @@
 
   {#if leader === null}
     <Panel as="section" padding="lg" class="hs-glass">
-      <EmptyState
-        surface="none"
-        title={emptyTitle}
-        message={board.emptyMessage ?? 'League leaders will populate as games are played.'}
-      />
+      <EmptyState surface="none" title={emptyTitle} message={board.emptyMessage ?? 'League leaders will populate as games are played.'} />
     </Panel>
   {:else}
     <div class="hs-leaders-grid">
@@ -372,15 +311,9 @@
             <header class="hs-leader-board-head">
               <div>
                 <p class="hs-kicker">Chasing #{leader.rank}</p>
-                <h4
-                  class="hs-leader-board-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase"
-                >
-                  The pursuit
-                </h4>
+                <h4 class="hs-leader-board-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase">The pursuit</h4>
               </div>
-              <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-semibold"
-                >{activeMeta.label}</span
-              >
+              <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-semibold">{activeMeta.label}</span>
             </header>
             <ol class="hs-pursuit-list">
               {#each pursuit as entry (entry.key)}
@@ -422,15 +355,11 @@
         <header class="hs-leader-board-head">
           <div>
             <p class="hs-kicker">{activeMeta.label}</p>
-            <h4
-              class="hs-leader-board-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase"
-            >
+            <h4 class="hs-leader-board-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase">
               Top {board.entries.length}
             </h4>
           </div>
-          <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-semibold"
-            >{modeSummary}</span
-          >
+          <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-semibold">{modeSummary}</span>
         </header>
 
         {#if chasers.length === 0}
@@ -469,16 +398,9 @@
         {#if board.userBest !== null}
           {@const userBest = board.userBest}
           <footer class="hs-leader-userbest">
-            <span class="hs-userbest-label text-[var(--hs-dim)] hs-type-micro font-bold uppercase"
-              >Your top {userTeamAbbreviation}</span
-            >
+            <span class="hs-userbest-label text-[var(--hs-dim)] hs-type-micro font-bold uppercase">Your top {userTeamAbbreviation}</span>
             {#if canOpenEntry(userBest)}
-              <Button
-                variant="surface"
-                class="hs-userbest-link"
-                aria-label={entryAriaLabel(userBest)}
-                onclick={() => openEntry(userBest)}
-              >
+              <Button variant="surface" class="hs-userbest-link" aria-label={entryAriaLabel(userBest)} onclick={() => openEntry(userBest)}>
                 <strong>#{userBest.rank} {userBest.displayName}</strong>
                 <span>{userBest.displayValue} {leaderUnit}</span>
                 <ChevronRight size={14} aria-hidden="true" />
@@ -492,9 +414,7 @@
           </footer>
         {:else}
           <footer class="hs-leader-userbest">
-            <span class="hs-userbest-label text-[var(--hs-dim)] hs-type-micro font-bold uppercase"
-              >Your top {userTeamAbbreviation}</span
-            >
+            <span class="hs-userbest-label text-[var(--hs-dim)] hs-type-micro font-bold uppercase">Your top {userTeamAbbreviation}</span>
             <span class="hs-userbest-line hs-userbest-empty">
               No {userTeamAbbreviation} entry qualifies for this board yet.
             </span>
@@ -507,38 +427,29 @@
       <Info size={14} aria-hidden="true" />
       <span>
         {#if scope === 'games'}
-          Single-game highs come from recorded box scores in user games. Multi-game sims only keep
-          team scores.
+          Single-game highs come from recorded box scores in user games. Multi-game sims only keep team scores.
         {:else if scope === 'records'}
-          Record-book leaderboards combine archived season leaders and saved single-game records
-          with the current season.
+          Record-book leaderboards combine archived season leaders and saved single-game records with the current season.
         {:else if scope === 'rookies'}
-          Rookie Watch filters the leaderboards to first-year players. Ladder score blends
-          efficiency, scoring, playmaking, defense, and minutes.
+          Rookie Watch filters the leaderboards to first-year players. Ladder score blends efficiency, scoring, playmaking, defense, and
+          minutes.
         {:else if scope === 'sophomores'}
           Sophomore Leap compares second-year players against their prior-season
-          {run.season.priorRegularStats === undefined
-            ? 'baseline (unlocks after Year 1)'
-            : 'efficiency per game'}.
+          {run.season.priorRegularStats === undefined ? 'baseline (unlocks after Year 1)' : 'efficiency per game'}.
         {:else if activeMeta.key === 'efficiency'}
           Efficiency = PTS + REB + AST + STL + BLK − missed FG − missed FT − TO.
         {:else if activeMeta.key === 'impact'}
-          Impact uses recorded lineup pairs from your games: EPM, LEBRON, and DARKO averaged into
-          points added per 100 possessions. See the roster Team stats screen for the full breakdown.
+          Impact uses recorded lineup pairs from your games: EPM, LEBRON, and DARKO averaged into points added per 100 possessions. See the
+          roster Team stats screen for the full breakdown.
         {:else}
-          Regular-season leaders update as games finish. Percentage categories require minimum
-          attempts.
+          Regular-season leaders update as games finish. Percentage categories require minimum attempts.
         {/if}
       </span>
     </p>
   {/if}
 </div>
 
-<FranchiseUniversePlayerProfileDialog
-  {run}
-  player={profilePlayer}
-  onClose={() => (profilePlayerId = null)}
-/>
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
   .hs-leaders {
@@ -804,11 +715,7 @@
     border-top: 3px solid var(--team-primary);
     border-radius: var(--hs-radius);
     background:
-      radial-gradient(
-        58% 95% at 84% 80%,
-        color-mix(in oklab, var(--team-primary) 34%, transparent) 0%,
-        transparent 70%
-      ),
+      radial-gradient(58% 95% at 84% 80%, color-mix(in oklab, var(--team-primary) 34%, transparent) 0%, transparent 70%),
       linear-gradient(128deg, #1a202b 0%, #0d1016 68%, #090c11 100%);
     color: var(--hs-ink);
     font: inherit;

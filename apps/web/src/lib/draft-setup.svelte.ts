@@ -6,17 +6,10 @@ import { resolvePlayerRefs, type PlayerRef } from '#lib/player-refs.js';
 export function draftSlotRefs(slots: readonly (PlayersIndexEntry | null)[]): PlayerRef[] {
   return slots
     .filter((player): player is PlayersIndexEntry => player !== null)
-    .map((player) => ({
-      playerId: player.playerId,
-      franchiseId: player.franchiseId,
-      eraId: player.eraId,
-    }));
+    .map((player) => ({ playerId: player.playerId, franchiseId: player.franchiseId, eraId: player.eraId }));
 }
 
-export function useDraftLineupRefs(
-  getSlots: () => readonly (PlayersIndexEntry | null)[],
-  getManifest: () => HoopRushManifest | null,
-) {
+export function useDraftLineupRefs(getSlots: () => readonly (PlayersIndexEntry | null)[], getManifest: () => HoopRushManifest | null) {
   let players = $state.raw<PeakPlayerSeason[]>([]);
   $effect(() => {
     const manifest = getManifest();

@@ -7,14 +7,39 @@ import { gameTapeEventSchema } from './game-tape.ts';
 import { lineupSchema } from './lineup.ts';
 import { simulationPlayerSchema } from './simulation.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import { leavePayloadSchema, receiptDigestSchema, rematchConfirmPayloadSchema, rematchRequestPayloadSchema, roomBroadcastSchema, roomCodeSchema, roomDeadlineSchema, roomMemberBaseShape, roomMembershipSchema, roomParticipantIdSchema, roomSeriesGameSchema, stringVersionLocksSchema, type SharedRoomTransport } from './multiplayer-room.ts';
+import {
+  leavePayloadSchema,
+  receiptDigestSchema,
+  rematchConfirmPayloadSchema,
+  rematchRequestPayloadSchema,
+  roomBroadcastSchema,
+  roomCodeSchema,
+  roomDeadlineSchema,
+  roomMemberBaseShape,
+  roomMembershipSchema,
+  roomParticipantIdSchema,
+  roomSeriesGameSchema,
+  stringVersionLocksSchema,
+  type SharedRoomTransport,
+} from './multiplayer-room.ts';
 import { roomCommandReceiptShape } from './schema-primitives.ts';
 import { CLASSIC_ROLL_VERSION } from './versions.ts';
 import { FIXED_FIVE_DUEL_TAPE_VERSION, FIXED_FIVE_MULTIPLAYER_VERSION } from './fixed-five-versions.ts';
-export { FIXED_FIVE_ROOM_SCHEMA_VERSION, FIXED_FIVE_MULTIPLAYER_VERSION, FIXED_FIVE_AUTOPICK_VERSION, FIXED_FIVE_WORKER_WIRE_VERSION, FIXED_FIVE_ENVELOPE_MAX_BYTES, FIXED_FIVE_CODE_TTL_MS, FIXED_FIVE_DUEL_BROADCAST_MS, FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS, FIXED_FIVE_DUEL_TAPE_VERSION } from './fixed-five-versions.ts';
+export {
+  FIXED_FIVE_ROOM_SCHEMA_VERSION,
+  FIXED_FIVE_MULTIPLAYER_VERSION,
+  FIXED_FIVE_AUTOPICK_VERSION,
+  FIXED_FIVE_WORKER_WIRE_VERSION,
+  FIXED_FIVE_ENVELOPE_MAX_BYTES,
+  FIXED_FIVE_CODE_TTL_MS,
+  FIXED_FIVE_DUEL_BROADCAST_MS,
+  FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS,
+  FIXED_FIVE_DUEL_TAPE_VERSION,
+} from './fixed-five-versions.ts';
 export const fixedFiveRoomModeSchema = z.enum(['classic-shared-82', 'sandbox-shared-82', 'duel']);
 export type FixedFiveRoomMode = z.infer<typeof fixedFiveRoomModeSchema>;
-export const fixedFiveSourceModeSchema = z.enum(['classic', 'sandbox']);export const fixedFiveRoomPhaseSchema = z.enum([
+export const fixedFiveSourceModeSchema = z.enum(['classic', 'sandbox']);
+export const fixedFiveRoomPhaseSchema = z.enum([
   'lobby',
   'drafting',
   'simulating',
@@ -45,9 +70,7 @@ export const fixedFiveVersionLocksSchema = stringVersionLocksSchema([
   'autopickVersion',
 ] as const);
 export type FixedFiveVersionLocks = z.infer<typeof fixedFiveVersionLocksSchema>;
-export function defaultFixedFiveVersionLocks(
-  overrides: Partial<FixedFiveVersionLocks>,
-): FixedFiveVersionLocks {
+export function defaultFixedFiveVersionLocks(overrides: Partial<FixedFiveVersionLocks>): FixedFiveVersionLocks {
   return {
     dataVersion: overrides.dataVersion ?? 'unknown',
     ratingVersion: overrides.ratingVersion ?? 'unknown',
@@ -71,17 +94,9 @@ export const fixedFiveRoomSettingsSchema = z.object({
   versions: fixedFiveVersionLocksSchema,
 });
 export type FixedFiveRoomSettings = z.infer<typeof fixedFiveRoomSettingsSchema>;
-export const fixedFiveReadyPayloadSchema = z.object({
-  kind: z.literal('ready'),
-  ready: z.boolean(),
-});
-export const fixedFiveStartPayloadSchema = z.object({
-  kind: z.literal('start'),
-});
-export const fixedFiveRerollPayloadSchema = z.object({
-  kind: z.literal('reroll'),
-  axis: z.enum(['franchise', 'era']),
-});
+export const fixedFiveReadyPayloadSchema = z.object({ kind: z.literal('ready'), ready: z.boolean() });
+export const fixedFiveStartPayloadSchema = z.object({ kind: z.literal('start') });
+export const fixedFiveRerollPayloadSchema = z.object({ kind: z.literal('reroll'), axis: z.enum(['franchise', 'era']) });
 export const fixedFiveClassicPickPayloadSchema = z.object({
   kind: z.literal('classic-pick'),
   playerId: playerIdSchema,
@@ -119,9 +134,7 @@ export const fixedFiveSandboxRemovePayloadSchema = z.object({
   kind: z.literal('sandbox-remove'),
   slotIndex: z.number().int().min(0).max(4),
 });
-export const fixedFiveSandboxLockPayloadSchema = z.object({
-  kind: z.literal('sandbox-lock'),
-});
+export const fixedFiveSandboxLockPayloadSchema = z.object({ kind: z.literal('sandbox-lock') });
 export const fixedFiveTimeoutAutopickPayloadSchema = z.object({
   kind: z.literal('timeout-autopick'),
   playerId: playerIdSchema,
@@ -155,10 +168,7 @@ export const fixedFiveConfirmGameResultPayloadSchema = z.object({
   resultDigest: contentHashSchema,
   verified: z.boolean(),
 });
-export const fixedFiveProposeResultPayloadSchema = z.object({
-  kind: z.literal('propose-result'),
-  resultDigest: contentHashSchema,
-});
+export const fixedFiveProposeResultPayloadSchema = z.object({ kind: z.literal('propose-result'), resultDigest: contentHashSchema });
 export const fixedFiveConfirmResultPayloadSchema = z.object({
   kind: z.literal('confirm-result'),
   resultDigest: contentHashSchema,
@@ -205,9 +215,7 @@ export const fixedFiveCommandSchema = z.object({
   payload: fixedFiveCommandPayloadSchema,
 });
 export type FixedFiveCommand = z.infer<typeof fixedFiveCommandSchema>;
-export const fixedFiveCommandReceiptSchema = z.object({
-  ...roomCommandReceiptShape,
-});
+export const fixedFiveCommandReceiptSchema = z.object({ ...roomCommandReceiptShape });
 export type FixedFiveCommandReceipt = z.infer<typeof fixedFiveCommandReceiptSchema>;
 export const fixedFiveMemberSnapshotSchema = z.object({
   ...roomMemberBaseShape,
@@ -241,10 +249,7 @@ export const fixedFiveShared82BroadcastStateSchema = z
         break;
       }
     }
-    if (
-      state.lastCompletedGameNumber !== null &&
-      !state.eligibleGameNumbers.includes(state.lastCompletedGameNumber)
-    ) {
+    if (state.lastCompletedGameNumber !== null && !state.eligibleGameNumbers.includes(state.lastCompletedGameNumber)) {
       addIssue(context, 'last completed game must be eligible');
     }
   });
@@ -272,10 +277,7 @@ export const fixedFiveRoomSnapshotSchema = z.object({
 export type FixedFiveRoomSnapshot = z.infer<typeof fixedFiveRoomSnapshotSchema>;
 export const fixedFiveRoomMembershipSchema = roomMembershipSchema;
 export type FixedFiveRoomMembership = z.infer<typeof fixedFiveRoomMembershipSchema>;
-export const fixedFiveLineupEntrySchema = z.object({
-  lineup: lineupSchema,
-  players: z.array(simulationPlayerSchema).length(5),
-});
+export const fixedFiveLineupEntrySchema = z.object({ lineup: lineupSchema, players: z.array(simulationPlayerSchema).length(5) });
 export type FixedFiveLineupEntry = z.infer<typeof fixedFiveLineupEntrySchema>;
 export const fixedFiveShared82ParticipantSummarySchema = z.object({
   participantId: fixedFiveParticipantIdSchema,
@@ -347,10 +349,7 @@ export const fixedFiveCompetitionRunSchema = z.object({
   roomId: idSchema,
   mode: fixedFiveSourceModeSchema,
   competition: z.enum(['shared-82', 'duel']),
-  lineups: z.object({
-    p1: fixedFiveLineupEntrySchema,
-    p2: fixedFiveLineupEntrySchema,
-  }),
+  lineups: z.object({ p1: fixedFiveLineupEntrySchema, p2: fixedFiveLineupEntrySchema }),
   rootSeed: seedSchema,
   versions: fixedFiveVersionLocksSchema,
   acceptedCommands: z.array(fixedFiveCommandSchema),
@@ -394,19 +393,10 @@ export interface FixedFiveMultiplayerTransport extends SharedRoomTransport<
   FixedFiveCommandReceipt
 > {
   snapshot(roomId: string): Promise<FixedFiveRoomSnapshot>;
-  sync(
-    roomId: string,
-    afterOrdinal: number,
-  ): Promise<{
-    snapshot: FixedFiveRoomSnapshot;
-    commands: FixedFiveCommand[];
-  }>;
+  sync(roomId: string, afterOrdinal: number): Promise<{ snapshot: FixedFiveRoomSnapshot; commands: FixedFiveCommand[] }>;
   refetch(roomId: string, afterOrdinal: number): Promise<FixedFiveCommand[]>;
   submitCommand(
-    command: Omit<FixedFiveCommand, 'ordinal'> & {
-      ordinal?: number;
-      expectedRevision?: number;
-    },
+    command: Omit<FixedFiveCommand, 'ordinal'> & { ordinal?: number; expectedRevision?: number },
   ): Promise<FixedFiveCommandReceipt>;
 }
 export function fixedFiveTimeoutMsForMode(mode: FixedFiveRoomMode): number {

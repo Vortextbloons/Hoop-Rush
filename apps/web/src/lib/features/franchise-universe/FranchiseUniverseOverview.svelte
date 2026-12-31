@@ -21,11 +21,7 @@
 
   const flipDuration = flipDurationMs();
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
   const ownerPressure = $derived(showsOwnerPressure(variantOfRun(run)));
@@ -61,9 +57,7 @@
           <h2 class="hs-heading text-[var(--hs-ink)]">Annual seat log</h2>
         </div>
         {#if canOpenFrozenReport(run)}
-          <Button tone="secondary" size="sm" onclick={() => controller.openFrozenReport()}>
-            View challenge report
-          </Button>
+          <Button tone="secondary" size="sm" onclick={() => controller.openFrozenReport()}>View challenge report</Button>
         {/if}
       </header>
       <div class="hs-seat-log-grid">
@@ -80,12 +74,7 @@
                 {seatStatusLabel(assessment.seatStatus)}
               </Badge>
             </div>
-            <strong
-              class={[
-                'hs-score-xl mt-1.5 block',
-                isGoldGrade(assessment.grade) ? 'hs-gold-text' : 'text-[var(--hs-ink)]',
-              ]}
-            >
+            <strong class={['hs-score-xl mt-1.5 block', isGoldGrade(assessment.grade) ? 'hs-gold-text' : 'text-[var(--hs-ink)]']}>
               {assessment.grade}
             </strong>
             <p class="mt-1 mb-0 hs-type-ui leading-snug text-[var(--hs-muted)]">

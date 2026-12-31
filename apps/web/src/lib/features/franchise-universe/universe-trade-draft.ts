@@ -122,10 +122,7 @@ export function draftPickMarketOf(input: {
 }
 
 /** Quick filters for the two draft-night piece lists: everything, picks, or one position. */
-export function filterDraftTradePieces(
-  pieces: readonly TradePieceOptionView[],
-  filter: DraftTradeQuickFilter,
-): TradePieceOptionView[] {
+export function filterDraftTradePieces(pieces: readonly TradePieceOptionView[], filter: DraftTradeQuickFilter): TradePieceOptionView[] {
   if (filter === 'all') return [...pieces];
   if (filter === 'picks') return pieces.filter((piece) => piece.kind !== 'player');
   return pieces.filter((piece) => piece.kind === 'player' && piece.meta.startsWith(`${filter} ·`));
@@ -138,15 +135,12 @@ export function draftProspectTargetsAtPosition(
   limit = 3,
 ): UniverseDraftBoardEntry[] {
   const matching = entries.filter(
-    (entry) =>
-      !entry.drafted &&
-      (position === 'all' || (position !== 'picks' && entry.scouted.primaryPosition === position)),
+    (entry) => !entry.drafted && (position === 'all' || (position !== 'picks' && entry.scouted.primaryPosition === position)),
   );
   return [...matching]
     .sort(
       (left, right) =>
-        right.scouted.scoutedOverall - left.scouted.scoutedOverall ||
-        right.scouted.ceilingOverall - left.scouted.ceilingOverall,
+        right.scouted.scoutedOverall - left.scouted.scoutedOverall || right.scouted.ceilingOverall - left.scouted.ceilingOverall,
     )
     .slice(0, Math.max(0, limit));
 }
@@ -181,33 +175,15 @@ export function draftNightPiecesForTeam(input: {
       draftYear: input.draftYear,
     }));
   const future = input.draftAssets
-    .filter(
-      (asset) =>
-        asset.ownerTeamId === input.teamId &&
-        asset.kind === 'pick' &&
-        asset.draftYear > input.draftYear,
-    )
+    .filter((asset) => asset.ownerTeamId === input.teamId && asset.kind === 'pick' && asset.draftYear > input.draftYear)
     .sort((left, right) => left.draftYear - right.draftYear || left.round - right.round)
-    .map((asset) =>
-      draftAssetTradePieceOf(asset, input.abbrOf, {
-        meta: `${asset.protection} · ${String(asset.draftYear)}`,
-      }),
-    )
+    .map((asset) => draftAssetTradePieceOf(asset, input.abbrOf, { meta: `${asset.protection} · ${String(asset.draftYear)}` }))
     .map((piece) => ({ ...piece, group: 'future' }));
   const swaps = input.draftAssets
-    .filter(
-      (asset) =>
-        asset.ownerTeamId === input.teamId &&
-        asset.kind === 'swap' &&
-        asset.draftYear > input.draftYear,
-    )
+    .filter((asset) => asset.ownerTeamId === input.teamId && asset.kind === 'swap' && asset.draftYear > input.draftYear)
     .sort((left, right) => left.draftYear - right.draftYear)
     .map((asset) =>
-      draftAssetTradePieceOf(asset, input.abbrOf, {
-        meta: 'Swap rights stay put on draft night',
-        locked: true,
-        lockLabel: 'Swap locked',
-      }),
+      draftAssetTradePieceOf(asset, input.abbrOf, { meta: 'Swap rights stay put on draft night', locked: true, lockLabel: 'Swap locked' }),
     );
   const players = [...input.players]
     .filter((player) => player.teamId === input.teamId)
@@ -243,19 +219,10 @@ export function tradePieceLineOf(piece: TradePieceOptionView): TradeAssetLine {
       lockLabel: piece.lockLabel,
     };
   }
-  return {
-    kind: 'pick',
-    id: piece.id,
-    label: piece.label,
-    meta: piece.meta,
-    valueLabel: piece.valueLabel ?? null,
-  };
+  return { kind: 'pick', id: piece.id, label: piece.label, meta: piece.meta, valueLabel: piece.valueLabel ?? null };
 }
 
-export function tradeSelectionLines(
-  pieces: readonly TradePieceOptionView[],
-  selectedIds: readonly string[],
-): TradeAssetLine[] {
+export function tradeSelectionLines(pieces: readonly TradePieceOptionView[], selectedIds: readonly string[]): TradeAssetLine[] {
   const selected = new Set(selectedIds);
   return pieces.filter((piece) => selected.has(piece.id)).map(tradePieceLineOf);
 }
@@ -267,10 +234,7 @@ export function availableTradeSelection(
   assetIds: readonly string[],
 ): { readonly playerIds: PlayerId[]; readonly assetIds: string[] } {
   const available = new Set(pieces.map((piece) => piece.id));
-  return {
-    playerIds: playerIds.filter((id) => available.has(id)) as PlayerId[],
-    assetIds: assetIds.filter((id) => available.has(id)),
-  };
+  return { playerIds: playerIds.filter((id) => available.has(id)) as PlayerId[], assetIds: assetIds.filter((id) => available.has(id)) };
 }
 
 export interface DraftTradeVerdictInput {
@@ -279,10 +243,7 @@ export interface DraftTradeVerdictInput {
   readonly busy: boolean;
   readonly previewBusy: boolean;
   readonly previewCurrent: boolean;
-  readonly preview: {
-    readonly executable: boolean;
-    readonly reasons: readonly string[];
-  } | null;
+  readonly preview: { readonly executable: boolean; readonly reasons: readonly string[] } | null;
 }
 
 /**

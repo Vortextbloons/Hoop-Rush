@@ -3,10 +3,7 @@ export interface ImageFallbackState {
   get failed(): boolean;
   onError(): void;
 }
-export function useImageFallback(options: {
-  urls: () => readonly string[];
-  key: () => string;
-}): ImageFallbackState {
+export function useImageFallback(options: { urls: () => readonly string[]; key: () => string }): ImageFallbackState {
   let attempt = $state(0);
   let lastKey = '';
   $effect(() => {

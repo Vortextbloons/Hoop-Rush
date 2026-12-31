@@ -3,19 +3,19 @@ import { canonicalJson, fnv1a32, franchiseIdSchema, hex32, tradeOfferSchema } fr
 import { compareIds } from '../domain/math.ts';
 import { evaluateTeamTradeSide } from './gm.ts';
 import { validateTrade } from './legality.ts';
-import { draftAssetTradeValue, packageTradeValue, packageTradeValueForTeam, playerContractSurplusDollars, playerTradeValue, type TradeAssetRefs, type TradeLeagueIndex } from './valuation.ts';
+import {
+  draftAssetTradeValue,
+  packageTradeValue,
+  packageTradeValueForTeam,
+  playerContractSurplusDollars,
+  playerTradeValue,
+  type TradeAssetRefs,
+  type TradeLeagueIndex,
+} from './valuation.ts';
 
 export type TradeShopTarget =
-  | {
-      readonly kind: 'player';
-      readonly teamId: string;
-      readonly playerId: string;
-    }
-  | {
-      readonly kind: 'draft-asset';
-      readonly teamId: string;
-      readonly assetId: string;
-    };
+  | { readonly kind: 'player'; readonly teamId: string; readonly playerId: string }
+  | { readonly kind: 'draft-asset'; readonly teamId: string; readonly assetId: string };
 
 export interface TradeCandidateFilterInput {
   readonly target: TradeShopTarget;
@@ -73,15 +73,10 @@ function roundValue(value: number): number {
 }
 
 function baseVariantFor(target: TradeShopTarget): ShopVariant {
-  return target.kind === 'player'
-    ? { playerIds: [target.playerId], assetIds: [] }
-    : { playerIds: [], assetIds: [target.assetId] };
+  return target.kind === 'player' ? { playerIds: [target.playerId], assetIds: [] } : { playerIds: [], assetIds: [target.assetId] };
 }
 
-function sweetenerVariants(
-  index: TradeLeagueIndex,
-  target: TradeShopTarget,
-): readonly ShopVariant[] {
+function sweetenerVariants(index: TradeLeagueIndex, target: TradeShopTarget): readonly ShopVariant[] {
   if (target.kind !== 'player') return [];
   const player = index.playerById.get(target.playerId);
   if (player === undefined) return [];
@@ -96,45 +91,28 @@ function sweetenerVariants(
   });
   const shortlist: TradeDraftAsset[] = ownedAssets.slice(0, 3);
   const cheapestFirst = ownedAssets.find((asset) => asset.kind === 'pick' && asset.round === 1);
-  if (
-    cheapestFirst !== undefined &&
-    !shortlist.some((asset) => asset.assetId === cheapestFirst.assetId)
-  ) {
+  if (cheapestFirst !== undefined && !shortlist.some((asset) => asset.assetId === cheapestFirst.assetId)) {
     shortlist.push(cheapestFirst);
   }
 
   const variants: ShopVariant[] = [];
   for (const asset of shortlist) {
-    variants.push({
-      playerIds: [target.playerId],
-      assetIds: [asset.assetId],
-    });
+    variants.push({ playerIds: [target.playerId], assetIds: [asset.assetId] });
   }
   const pairPool = shortlist.slice(0, 2);
   if (pairPool.length === 2) {
     const first = pairPool[0];
     const second = pairPool[1];
     if (first !== undefined && second !== undefined) {
-      variants.push({
-        playerIds: [target.playerId],
-        assetIds: [first.assetId, second.assetId],
-      });
+      variants.push({ playerIds: [target.playerId], assetIds: [first.assetId, second.assetId] });
     }
   }
   return variants;
 }
 
-function partnerItemsFor(
-  index: TradeLeagueIndex,
-  partnerTeamId: string,
-  shopTeamId: string,
-): PartnerItem[] {
-  const players = [...(index.playersByTeam.get(partnerTeamId) ?? [])].sort((left, right) =>
-    compareIds(left.playerId, right.playerId),
-  );
-  const assets = [...(index.assetsByTeam.get(partnerTeamId) ?? [])].sort((left, right) =>
-    compareIds(left.assetId, right.assetId),
-  );
+function partnerItemsFor(index: TradeLeagueIndex, partnerTeamId: string, shopTeamId: string): PartnerItem[] {
+  const players = [...(index.playersByTeam.get(partnerTeamId) ?? [])].sort((left, right) => compareIds(left.playerId, right.playerId));
+  const assets = [...(index.assetsByTeam.get(partnerTeamId) ?? [])].sort((left, right) => compareIds(left.assetId, right.assetId));
   const items: PartnerItem[] = [];
   for (const player of players) {
     items.push({
@@ -212,9 +190,7 @@ function validateTarget(index: TradeLeagueIndex, target: TradeShopTarget): void 
   }
   const owner = index.assetOwnerById.get(target.assetId);
   if (owner === undefined || owner.teamId !== target.teamId) {
-    throw new Error(
-      `trade finder: team ${target.teamId} does not own draft asset ${target.assetId}`,
-    );
+    throw new Error(`trade finder: team ${target.teamId} does not own draft asset ${target.assetId}`);
   }
 }
 
@@ -232,86 +208,44 @@ function considerVariant(
   state: VariantSearchState,
 ): void {
   const shopTeamId = target.teamId;
-  const outgoingShopValue = packageTradeValueForTeam(index, shopTeamId, {
-    playerIds: variant.playerIds,
-    assetIds: variant.assetIds,
-  });
+  const outgoingShopValue = packageTradeValueForTeam(index, shopTeamId, { playerIds: variant.playerIds, assetIds: variant.assetIds });
   const minReturn = Math.max(0, outgoingShopValue * TRADE_FINDER_MIN_REALISM_RETURN_RATIO);
-  const maxReturn =
-    outgoingShopValue > 0
-      ? outgoingShopValue * TRADE_FINDER_MAX_REALISM_RETURN_RATIO
-      : Number.POSITIVE_INFINITY;
+  const maxReturn = outgoingShopValue > 0 ? outgoingShopValue * TRADE_FINDER_MAX_REALISM_RETURN_RATIO : Number.POSITIVE_INFINITY;
   const shopAssetCount = variant.playerIds.length + variant.assetIds.length;
 
   const targetPlayer = target.kind === 'player' ? index.playerById.get(target.playerId) : undefined;
-  const primeStarTarget =
-    targetPlayer !== undefined && targetPlayer.age >= 26 && targetPlayer.overall >= 86;
+  const primeStarTarget = targetPlayer !== undefined && targetPlayer.age >= 26 && targetPlayer.overall >= 86;
 
   for (const partner of index.teams) {
     const partnerTeamId = partner.teamId;
     if (partnerTeamId === shopTeamId) continue;
     if (primeStarTarget && index.gmByTeam.get(partnerTeamId) === 'tank-commander') continue;
     const combos = partnerData.get(partnerTeamId) ?? [];
-    const incomingToPartner: TradeAssetRefs = {
-      playerIds: variant.playerIds,
-      assetIds: variant.assetIds,
-    };
-    const incomingValueToPartner = packageTradeValueForTeam(
-      index,
-      partnerTeamId,
-      incomingToPartner,
-    );
+    const incomingToPartner: TradeAssetRefs = { playerIds: variant.playerIds, assetIds: variant.assetIds };
+    const incomingValueToPartner = packageTradeValueForTeam(index, partnerTeamId, incomingToPartner);
     const maxAffordable = incomingValueToPartner / 0.84 + 0.01;
 
     for (const combo of combos) {
       if (combo.valueToPartner > maxAffordable) continue;
       if (combo.valueToShop + 1e-6 < minReturn) continue;
       if (combo.valueToShop > maxReturn) continue;
-      const outgoingFromPartner: TradeAssetRefs = {
-        playerIds: combo.playerIds,
-        assetIds: combo.assetIds,
-      };
-      const partnerEvaluation = evaluateTeamTradeSide(
-        index,
-        partnerTeamId,
-        incomingToPartner,
-        outgoingFromPartner,
-      );
+      const outgoingFromPartner: TradeAssetRefs = { playerIds: combo.playerIds, assetIds: combo.assetIds };
+      const partnerEvaluation = evaluateTeamTradeSide(index, partnerTeamId, incomingToPartner, outgoingFromPartner);
       if (!partnerEvaluation.accepted) continue;
 
       const proposal = {
         sides: [
-          {
-            teamId: target.teamId,
-            playerIds: [...variant.playerIds],
-            assetIds: [...variant.assetIds],
-          },
-          {
-            teamId: partner.teamId,
-            playerIds: [...combo.playerIds],
-            assetIds: [...combo.assetIds],
-          },
+          { teamId: target.teamId, playerIds: [...variant.playerIds], assetIds: [...variant.assetIds] },
+          { teamId: partner.teamId, playerIds: [...combo.playerIds], assetIds: [...combo.assetIds] },
         ],
       } as TradeProposal;
       const legality = validateTrade(index.snapshot, proposal);
       if (!legality.legal) continue;
-      if (
-        state.filterCandidate !== undefined &&
-        !state.filterCandidate({
-          target,
-          proposal,
-          partnerTeamId,
-          partnerEvaluation,
-        })
-      ) {
+      if (state.filterCandidate !== undefined && !state.filterCandidate({ target, proposal, partnerTeamId, partnerEvaluation })) {
         continue;
       }
 
-      const offerKey = canonicalJson({
-        shopTeamId,
-        partnerTeamId,
-        proposal,
-      });
+      const offerKey = canonicalJson({ shopTeamId, partnerTeamId, proposal });
       const offer: TradeOffer = {
         offerId: `offer-${hex32(fnv1a32(offerKey))}`,
         shopTeamId: franchiseIdSchema.parse(proposal.sides[0]?.teamId ?? shopTeamId),
@@ -330,8 +264,7 @@ function considerVariant(
       const better =
         existing === undefined ||
         score > existing.score ||
-        (score === existing.score &&
-          offer.returnValueToShopTeam > existing.offer.returnValueToShopTeam) ||
+        (score === existing.score && offer.returnValueToShopTeam > existing.offer.returnValueToShopTeam) ||
         (score === existing.score &&
           offer.returnValueToShopTeam === existing.offer.returnValueToShopTeam &&
           shopAssetCount < existing.shopAssetCount) ||
@@ -340,11 +273,7 @@ function considerVariant(
           shopAssetCount === existing.shopAssetCount &&
           compareIds(offer.offerId, existing.offer.offerId) < 0);
       if (better) {
-        state.bestByPartner.set(partnerTeamId, {
-          offer,
-          score,
-          shopAssetCount,
-        });
+        state.bestByPartner.set(partnerTeamId, { offer, score, shopAssetCount });
       }
     }
   }
@@ -367,16 +296,9 @@ function sortedOffers(state: VariantSearchState, limit: number): TradeOffer[] {
   return candidates.slice(0, limit).map((candidate) => tradeOfferSchema.parse(candidate.offer));
 }
 
-export function findTradeOffers(
-  index: TradeLeagueIndex,
-  target: TradeShopTarget,
-  options: TradeFinderOptions = {},
-): TradeOffer[] {
+export function findTradeOffers(index: TradeLeagueIndex, target: TradeShopTarget, options: TradeFinderOptions = {}): TradeOffer[] {
   validateTarget(index, target);
-  const limit = Math.max(
-    1,
-    Math.min(TRADE_FINDER_DEFAULT_MAX_OFFERS, options.maxOffers ?? TRADE_FINDER_DEFAULT_MAX_OFFERS),
-  );
+  const limit = Math.max(1, Math.min(TRADE_FINDER_DEFAULT_MAX_OFFERS, options.maxOffers ?? TRADE_FINDER_DEFAULT_MAX_OFFERS));
   const partners = [...index.teams]
     .filter((team) => team.teamId !== target.teamId)
     .sort((left, right) => compareIds(left.teamId, right.teamId));
@@ -407,12 +329,7 @@ export function findTradeOffers(
   return sortedOffers(state, limit);
 }
 
-export function shopTradePlayer(
-  index: TradeLeagueIndex,
-  teamId: string,
-  playerId: string,
-  options: TradeFinderOptions = {},
-): TradeOffer[] {
+export function shopTradePlayer(index: TradeLeagueIndex, teamId: string, playerId: string, options: TradeFinderOptions = {}): TradeOffer[] {
   return findTradeOffers(index, { kind: 'player', teamId, playerId }, options);
 }
 

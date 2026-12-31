@@ -76,19 +76,11 @@ export interface HavocRuntimeHooks {
     zone: ShotZone;
   }): void;
 
-  onFreeThrow(args: {
-    side: SideIndex;
-    shooter: SimulationPlayer;
-    made: boolean;
-    bonus: boolean;
-  }): void;
+  onFreeThrow(args: { side: SideIndex; shooter: SimulationPlayer; made: boolean; bonus: boolean }): void;
 
   onAssist(offense: SideIndex, assister: SimulationPlayer, scorer: SimulationPlayer): void;
   onRebound(side: SideIndex, rebounder: SimulationPlayer, offensive: boolean): void;
   onBlock(defense: SideIndex, blocker: SimulationPlayer, shooter: SimulationPlayer): void;
 
-  shotReach?(
-    defender: SimulationPlayer,
-    zone: ShotZone,
-  ): { contestPointDelta: number; blockPointDelta: number };
+  shotReach?(defender: SimulationPlayer, zone: ShotZone): { contestPointDelta: number; blockPointDelta: number };
 }

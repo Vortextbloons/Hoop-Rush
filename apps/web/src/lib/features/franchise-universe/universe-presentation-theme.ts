@@ -47,11 +47,7 @@ interface ScenarioStakesSource {
     readonly ownerTeamId?: string | null;
     readonly counterpartyTeamId?: string | null;
   }[];
-  readonly rosterMoves: readonly {
-    readonly kind: string;
-    readonly playerName?: string;
-    readonly fromTeamId?: string;
-  }[];
+  readonly rosterMoves: readonly { readonly kind: string; readonly playerName?: string; readonly fromTeamId?: string }[];
 }
 
 /** Owed firsts/swaps on the user franchise's books, e.g. Brooklyn's Boston debt. */
@@ -91,9 +87,7 @@ function coreNoteFor(definition: ScenarioStakesSource): string {
     ),
   );
   if (gone.length === 0) return 'Core intact';
-  return gone.length === 1
-    ? `${gone[0]} gone at tip-off`
-    : `${String(gone.length)} core pieces gone at tip-off`;
+  return gone.length === 1 ? `${gone[0]} gone at tip-off` : `${String(gone.length)} core pieces gone at tip-off`;
 }
 
 export const HOT_SEAT_SCENARIO_UI_LIST: readonly HotSeatScenarioUiMeta[] = [
@@ -238,15 +232,9 @@ const LEGACY_SCENARIO_UI_META: Readonly<Record<string, HotSeatScenarioUiMeta>> =
 };
 
 /** Known scripted-scenario meta (startable or retired-legacy), or null for ordinary franchise/Fantasy runs. */
-export function scenarioMetaForId(
-  scenarioId: string | null | undefined,
-): HotSeatScenarioUiMeta | null {
+export function scenarioMetaForId(scenarioId: string | null | undefined): HotSeatScenarioUiMeta | null {
   if (scenarioId == null) return null;
-  return (
-    HOT_SEAT_SCENARIO_UI_LIST.find((item) => item.id === scenarioId) ??
-    LEGACY_SCENARIO_UI_META[scenarioId] ??
-    null
-  );
+  return HOT_SEAT_SCENARIO_UI_LIST.find((item) => item.id === scenarioId) ?? LEGACY_SCENARIO_UI_META[scenarioId] ?? null;
 }
 
 /**
@@ -260,9 +248,7 @@ export function scenarioMetaOf(scenarioId: string | undefined): HotSeatScenarioU
   throw new Error(`Unknown Hot Seat scenario: ${scenarioId ?? '(none)'}`);
 }
 
-export const UNIVERSE_TEAM_COLORS: Readonly<
-  Record<string, { readonly primary: string; readonly secondary: string }>
-> = {
+export const UNIVERSE_TEAM_COLORS: Readonly<Record<string, { readonly primary: string; readonly secondary: string }>> = {
   thunder: { primary: '#007ac1', secondary: '#ef3b24' },
   sixers: { primary: '#006bb6', secondary: '#ed174c' },
   nets: { primary: '#e8eaef', secondary: '#5a606c' },
@@ -295,10 +281,7 @@ export const UNIVERSE_TEAM_COLORS: Readonly<
   wizards: { primary: '#002b5c', secondary: '#e31837' },
 };
 
-export function teamColorsOf(teamId: string): {
-  readonly primary: string;
-  readonly secondary: string;
-} {
+export function teamColorsOf(teamId: string): { readonly primary: string; readonly secondary: string } {
   return UNIVERSE_TEAM_COLORS[teamId] ?? { primary: '#4c7ea8', secondary: '#737b8a' };
 }
 
@@ -318,9 +301,5 @@ export function themeVarsForRun(run: UniverseState): string {
 }
 
 export function teamIdentityOf(team: Pick<FranchiseUniverseTeam, 'teamId' | 'abbreviation'>) {
-  return {
-    teamId: team.teamId,
-    abbreviation: team.abbreviation,
-    colors: teamColorsOf(team.teamId),
-  };
+  return { teamId: team.teamId, abbreviation: team.abbreviation, colors: teamColorsOf(team.teamId) };
 }

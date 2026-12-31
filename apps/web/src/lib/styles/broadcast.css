@@ -99,11 +99,7 @@
   --ui-surface-1: var(--bcast-bg-elev, #16171d);
   --ui-surface-2: var(--bcast-bg-panel, #1c1e26);
   --ui-surface-3: #252833;
-  --ui-surface-well: color-mix(
-    in oklab,
-    var(--bcast-bg, #0c0d11) 62%,
-    var(--bcast-bg-elev, #16171d)
-  );
+  --ui-surface-well: color-mix(in oklab, var(--bcast-bg, #0c0d11) 62%, var(--bcast-bg-elev, #16171d));
   --ui-glass: color-mix(in oklab, var(--bcast-bg-elev, #16171d) 86%, transparent);
   --ui-ink: var(--bcast-ink, #f8f9fb);
   --ui-muted: var(--bcast-muted, #9ca3b0);
@@ -119,16 +115,8 @@
   --ui-radius-lg: 0.35rem;
 
   background:
-    radial-gradient(
-      65% 42% at 12% 0%,
-      color-mix(in oklab, var(--bcast-accent) 16%, transparent) 0%,
-      transparent 65%
-    ),
-    radial-gradient(
-      55% 38% at 92% 0%,
-      color-mix(in oklab, var(--bcast-accent-2) 12%, transparent) 0%,
-      transparent 62%
-    ),
+    radial-gradient(65% 42% at 12% 0%, color-mix(in oklab, var(--bcast-accent) 16%, transparent) 0%, transparent 65%),
+    radial-gradient(55% 38% at 92% 0%, color-mix(in oklab, var(--bcast-accent-2) 12%, transparent) 0%, transparent 62%),
     linear-gradient(180deg, var(--bcast-bg-chrome, #101116) 0%, var(--bcast-bg, #0c0d11) 100%);
   box-shadow: 0 28px 70px -28px rgb(0 0 0 / 0.85);
 }
@@ -139,12 +127,7 @@
   inset: 0 0 auto 0;
   z-index: 1;
   height: 2px;
-  background: linear-gradient(
-    90deg,
-    var(--bcast-accent) 0%,
-    var(--bcast-signal, #d4f536) 48%,
-    var(--bcast-real, #f5b82e) 100%
-  );
+  background: linear-gradient(90deg, var(--bcast-accent) 0%, var(--bcast-signal, #d4f536) 48%, var(--bcast-real, #f5b82e) 100%);
   opacity: 0.85;
   pointer-events: none;
 }
@@ -426,11 +409,7 @@
   margin-left: 0.3rem;
   padding: 0.08rem 0.28rem;
   border-radius: 999px;
-  background: color-mix(
-    in oklab,
-    var(--bcast-home-bright, #1968b8) 35%,
-    var(--bcast-bg-elev, #16171d)
-  );
+  background: color-mix(in oklab, var(--bcast-home-bright, #1968b8) 35%, var(--bcast-bg-elev, #16171d));
   color: #c4c9d4;
   font-size: 0.6875rem;
   letter-spacing: 0.05em;

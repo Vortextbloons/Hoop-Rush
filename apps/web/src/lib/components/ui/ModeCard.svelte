@@ -94,12 +94,7 @@
 {/snippet}
 
 {#if footer !== null}
-  <div
-    {...rest}
-    class={['ui-panel', 'ui-mode-card', className]}
-    {...rootData}
-    data-has-footer="true"
-  >
+  <div {...rest} class={['ui-panel', 'ui-mode-card', className]} {...rootData} data-has-footer="true">
     {#snippet action(main: boolean)}
       {@const classes = main ? 'ui-mode-card-main' : 'ui-mode-card-cta'}
       {#snippet label()}
@@ -108,9 +103,7 @@
       {#if !disabled && href !== null}
         <a class={classes} {href} {onclick}>{@render label()}</a>
       {:else if !disabled && onclick !== undefined}
-        <button class={classes} type="button" aria-pressed={selected} {onclick}
-          >{@render label()}</button
-        >
+        <button class={classes} type="button" aria-pressed={selected} {onclick}>{@render label()}</button>
       {:else}
         <span class={classes} aria-disabled={disabled}>{@render label()}</span>
       {/if}
@@ -130,14 +123,7 @@
     {@render content()}
   </a>
 {:else if onclick !== undefined}
-  <button
-    {...rest}
-    type="button"
-    class={['ui-panel', 'ui-mode-card', className]}
-    {...rootData}
-    aria-pressed={selected}
-    {onclick}
-  >
+  <button {...rest} type="button" class={['ui-panel', 'ui-mode-card', className]} {...rootData} aria-pressed={selected} {onclick}>
     {@render content()}
   </button>
 {:else}

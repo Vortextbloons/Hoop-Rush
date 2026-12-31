@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'bun:test';
-import { rewriteScenarioSchema, seedSchema, storySparkReportSchema, storySparkSchema, type RewriteGameResult, type RewritePlayerBox, type RewriteRunState, type RewriteScenario } from '@hoop-rush/data-contracts';
+import {
+  rewriteScenarioSchema,
+  seedSchema,
+  storySparkReportSchema,
+  storySparkSchema,
+  type RewriteGameResult,
+  type RewritePlayerBox,
+  type RewriteRunState,
+  type RewriteScenario,
+} from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
 import { createRewriteRun } from './coaching.ts';
 import { buildStorySparkReport, detectStorySparks } from './story-sparks.ts';
@@ -70,13 +79,7 @@ function fixtureScenario(): RewriteScenario {
     realChampion: true,
     firstRoundBestOf: 7,
     seasonLeaguePace: 95,
-    realStar: {
-      playerId: star.playerId,
-      displayName: star.displayName,
-      ppg: 26,
-      rpg: 6,
-      apg: 4,
-    },
+    realStar: { playerId: star.playerId, displayName: star.displayName, ppg: 26, rpg: 6, apg: 4 },
     fidelityMarginWins: 3,
     teams,
   });
@@ -108,12 +111,7 @@ function fixtureScenario(): RewriteScenario {
 }
 
 function freshState(scenario: RewriteScenario): RewriteRunState {
-  return createRewriteRun({
-    runId: 'story-sparks-run',
-    runSeed: RUN_SEED,
-    scenario,
-    nowIso: NOW,
-  });
+  return createRewriteRun({ runId: 'story-sparks-run', runSeed: RUN_SEED, scenario, nowIso: NOW });
 }
 
 function line(playerId: string, overrides: Partial<RewritePlayerBox> = {}): RewritePlayerBox {
@@ -141,9 +139,7 @@ function line(playerId: string, overrides: Partial<RewritePlayerBox> = {}): Rewr
 
 function fillerLines(prefix: string, totalPoints: number): RewritePlayerBox[] {
   const each = totalPoints / 5;
-  return Array.from({ length: 5 }, (_, index) =>
-    line(`${prefix}-${String(index)}`, { points: each, seconds: 1200 }),
-  );
+  return Array.from({ length: 5 }, (_, index) => line(`${prefix}-${String(index)}`, { points: each, seconds: 1200 }));
 }
 
 function makeGame(input: {
@@ -157,14 +153,8 @@ function makeGame(input: {
 }): RewriteGameResult {
   const homeHeroPoints = input.homeHeroes.reduce((sum, entry) => sum + entry.points, 0);
   const awayHeroPoints = (input.awayHeroes ?? []).reduce((sum, entry) => sum + entry.points, 0);
-  const homePlayers = [
-    ...input.homeHeroes,
-    ...fillerLines(`filler-s${String(input.slot)}-h`, input.homePoints - homeHeroPoints),
-  ];
-  const awayPlayers = [
-    ...(input.awayHeroes ?? []),
-    ...fillerLines(`filler-s${String(input.slot)}-a`, input.awayPoints - awayHeroPoints),
-  ];
+  const homePlayers = [...input.homeHeroes, ...fillerLines(`filler-s${String(input.slot)}-h`, input.homePoints - homeHeroPoints)];
+  const awayPlayers = [...(input.awayHeroes ?? []), ...fillerLines(`filler-s${String(input.slot)}-a`, input.awayPoints - awayHeroPoints)];
   return {
     gameId: `spark-game-${String(input.slot)}-${input.homeTeamId}-${input.awayTeamId}`,
     phase: 'regular',
@@ -292,9 +282,7 @@ describe('story spark detector', () => {
     expect(revenge?.facts.matchupType).toBe('rematch-bounce-back');
     expect(revenge?.facts.exTeam).toBe(false);
     expect(revenge?.summary).toContain('not a homecoming');
-    const monster = sparks.find(
-      (spark) => spark.kind === 'monster-night' && spark.playerId === star,
-    );
+    const monster = sparks.find((spark) => spark.kind === 'monster-night' && spark.playerId === star);
     expect(monster?.facts.points).toBe(45);
     expectValidSparks(scenario, state);
   });
@@ -355,10 +343,7 @@ describe('story spark detector', () => {
           slot,
           homeTeamId: 'team-00',
           awayTeamId: 'team-01',
-          homeHeroes: [
-            line(slumper, { points: 12, fgm: 4, fga: 14 }),
-            line(parked, { points: 20, seconds: 1800, fgm: 8, fga: 15 }),
-          ],
+          homeHeroes: [line(slumper, { points: 12, fgm: 4, fga: 14 }), line(parked, { points: 20, seconds: 1800, fgm: 8, fga: 15 })],
           homePoints: slot === 4 ? 110 : 95,
           awayPoints: slot === 4 ? 100 : 110,
         }),
@@ -382,9 +367,7 @@ describe('story spark detector', () => {
     expect(slump?.playerId).toBe(slumper);
     expect(slump?.facts.fieldGoalsMade).toBe(16);
     expect(slump?.facts.fieldGoalsAttempted).toBe(56);
-    const minutes = sparks.find(
-      (spark) => spark.kind === 'minutes-drama' && spark.playerId === parked,
-    );
+    const minutes = sparks.find((spark) => spark.kind === 'minutes-drama' && spark.playerId === parked);
     expect(minutes?.playerId).toBe(parked);
     expect(minutes?.facts.minutesPerGame).toBe(12);
     expect(minutes?.facts.expectedMinutesPerGame).toBe(32);
@@ -406,42 +389,20 @@ describe('story spark detector', () => {
       }),
     );
     for (let slot = 2; slot <= 4; slot += 1) {
-      state.games.push(
-        makeGame({
-          slot,
-          homeTeamId: 'team-00',
-          awayTeamId: 'team-01',
-          homeHeroes: [],
-          homePoints: 90,
-          awayPoints: 108,
-        }),
-      );
+      state.games.push(makeGame({ slot, homeTeamId: 'team-00', awayTeamId: 'team-01', homeHeroes: [], homePoints: 90, awayPoints: 108 }));
     }
     const sparks = detectStorySparks(state, scenario, { includeChaosDeck: false });
-    expect(sparks.some((spark) => spark.kind === 'minutes-drama' && spark.playerId === star)).toBe(
-      false,
-    );
+    expect(sparks.some((spark) => spark.kind === 'minutes-drama' && spark.playerId === star)).toBe(false);
   });
 
   test('flags timeline divergence from win pace vs real wins', () => {
     const scenario = fixtureScenario();
     const state = freshState(scenario);
     for (let slot = 1; slot <= 10; slot += 1) {
-      state.games.push(
-        makeGame({
-          slot,
-          homeTeamId: 'team-02',
-          awayTeamId: 'team-03',
-          homeHeroes: [],
-          homePoints: 100,
-          awayPoints: 90,
-        }),
-      );
+      state.games.push(makeGame({ slot, homeTeamId: 'team-02', awayTeamId: 'team-03', homeHeroes: [], homePoints: 100, awayPoints: 90 }));
     }
     const sparks = detectStorySparks(state, scenario, { includeChaosDeck: false });
-    const divergence = sparks.find(
-      (spark) => spark.kind === 'timeline-divergence' && spark.teamId === 'team-02',
-    );
+    const divergence = sparks.find((spark) => spark.kind === 'timeline-divergence' && spark.teamId === 'team-02');
     expect(divergence?.facts.wins).toBe(10);
     expect(divergence?.facts.winPace82).toBe(82);
     expect(divergence?.facts.realWins).toBe(25);
@@ -469,16 +430,8 @@ describe('story spark detector', () => {
     expect(chaos[0]?.facts.flavorOnly).toBe(true);
     expect(typeof chaos[0]?.facts.hookKind).toBe('string');
     expect(detectStorySparks(state, scenario, { chaosChance: 1 })).toEqual(forced);
-    expect(
-      detectStorySparks(state, scenario, { chaosChance: 0 }).some(
-        (spark) => spark.kind === 'chaos-deck',
-      ),
-    ).toBe(false);
-    expect(
-      detectStorySparks(state, scenario, { includeChaosDeck: false }).some(
-        (spark) => spark.kind === 'chaos-deck',
-      ),
-    ).toBe(false);
+    expect(detectStorySparks(state, scenario, { chaosChance: 0 }).some((spark) => spark.kind === 'chaos-deck')).toBe(false);
+    expect(detectStorySparks(state, scenario, { includeChaosDeck: false }).some((spark) => spark.kind === 'chaos-deck')).toBe(false);
   });
 
   test('reserves a dedicated chaos-deck slot even when 5 higher-scoring sparks compete', () => {
@@ -571,9 +524,7 @@ describe('story spark detector', () => {
     expect(sparks.some((spark) => spark.facts.points === 77)).toBe(false);
     expect(sparks.some((spark) => spark.title.includes('77'))).toBe(false);
     expect(sparks.filter((spark) => spark.playerId === star)).toHaveLength(1);
-    expect(
-      detectStorySparks(state, scenario, { includeChaosDeck: false, maxSparks: 2 }),
-    ).toHaveLength(1);
+    expect(detectStorySparks(state, scenario, { includeChaosDeck: false, maxSparks: 2 })).toHaveLength(1);
     expectValidSparks(scenario, state);
   });
 });

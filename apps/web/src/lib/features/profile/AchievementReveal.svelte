@@ -18,9 +18,7 @@
   let busyTitle = $state<PlayerProfile['title'] | null>(null);
   let titleError = $state<{ id: AchievementId; message: string } | null>(null);
   const collectionIds = new Set<AchievementId>(collectionAchievementIdSchema.options);
-  const orderedUnlocks = $derived(
-    unlocked.toSorted((left, right) => priority(right.id) - priority(left.id)),
-  );
+  const orderedUnlocks = $derived(unlocked.toSorted((left, right) => priority(right.id) - priority(left.id)));
 
   function priority(id: AchievementId): number {
     const rarity = achievements[id].rarity;
@@ -39,10 +37,7 @@
     try {
       boundProfile = await profileRepository().equipTitle(profileId, title);
     } catch (error) {
-      titleError = {
-        id,
-        message: error instanceof Error ? error.message : 'Could not equip title.',
-      };
+      titleError = { id, message: error instanceof Error ? error.message : 'Could not equip title.' };
     } finally {
       busyTitle = null;
     }
@@ -69,9 +64,7 @@
   {@const achievement = achievements[id]}
   {@const Icon = achievement.icon ?? Trophy}
   {@const rewardTitle = achievementTitleFor(id)}
-  <li
-    class="reveal flex max-w-full items-start gap-2 rounded-lg border border-border bg-card px-3 py-2"
-  >
+  <li class="reveal flex max-w-full items-start gap-2 rounded-lg border border-border bg-card px-3 py-2">
     <span class="badge-icon mt-0.5" data-rarity={achievement.rarity}>
       <Icon class="size-4" aria-hidden="true" />
     </span>
@@ -92,10 +85,7 @@
           </span>
           {#if boundProfile?.achievements.includes(id)}
             {#if equipped}
-              <span
-                class="inline-flex items-center gap-1 text-xs font-semibold text-positive"
-                role="status"
-              >
+              <span class="inline-flex items-center gap-1 text-xs font-semibold text-positive" role="status">
                 <Check class="size-3.5" aria-hidden="true" />
                 Equipped
               </span>

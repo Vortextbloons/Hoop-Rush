@@ -83,10 +83,7 @@
       </span>
     {/if}
     {#if piece.tags.length > 0}
-      <span
-        class="trade-piece-tags"
-        aria-label={`Market tags: ${piece.tags.map(tagLabelOf).join(', ')}`}
-      >
+      <span class="trade-piece-tags" aria-label={`Market tags: ${piece.tags.map(tagLabelOf).join(', ')}`}>
         {#each piece.tags.slice(0, 3) as tag (tag)}
           <span class="trade-piece-tag" data-tag={tag}>{tagLabelOf(tag)}</span>
         {/each}
@@ -126,11 +123,7 @@
     padding: 0.42rem 0.55rem;
     border: 1px solid var(--trade-line, var(--hs-line, rgb(243 241 235 / 0.11)));
     border-radius: var(--trade-radius, 0.3rem);
-    background: linear-gradient(
-      180deg,
-      var(--trade-row-top, rgb(17 21 28 / 0.86)),
-      var(--trade-row-bottom, rgb(9 12 16 / 0.7))
-    );
+    background: linear-gradient(180deg, var(--trade-row-top, rgb(17 21 28 / 0.86)), var(--trade-row-bottom, rgb(9 12 16 / 0.7)));
     color: var(--trade-ink, var(--hs-ink, #f3f1eb));
     font: inherit;
     text-align: left;
@@ -144,11 +137,7 @@
   }
 
   :global(.trade-piece-row:hover:not(:disabled)) {
-    border-color: color-mix(
-      in oklab,
-      var(--trade-gold, #ffda46) 68%,
-      var(--trade-line, rgb(255 255 255 / 0.11))
-    );
+    border-color: color-mix(in oklab, var(--trade-gold, #ffda46) 68%, var(--trade-line, rgb(255 255 255 / 0.11)));
     background: linear-gradient(180deg, rgb(34 34 27 / 0.92) 0%, rgb(18 17 11 / 0.82) 100%);
   }
 

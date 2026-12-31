@@ -30,12 +30,7 @@ export interface SeriesRoomSnapshotBase {
   phase: string;
   members: readonly { participantId: SeriesParticipantId; nextGameReady?: number | null }[];
   deadline: (SeriesDeadline & { deadlineAt?: string; at?: string }) | null;
-  broadcast?: {
-    gameNumber: number;
-    durationMs: number;
-    startedAtIso?: string;
-    startedAt?: string;
-  } | null;
+  broadcast?: { gameNumber: number; durationMs: number; startedAtIso?: string; startedAt?: string } | null;
   series?: unknown;
   successorRoomId?: string | null;
 }
@@ -57,12 +52,11 @@ export interface SeriesSyncResult<TSnapshot, TCommand> {
   commandCount?: number;
 }
 
-export interface RoomSyncTransport<
+export interface RoomSyncTransport<TSnapshot, TMembership, TTransient, TCommand> extends RoomSessionTransport<
   TSnapshot,
   TMembership,
-  TTransient,
-  TCommand,
-> extends RoomSessionTransport<TSnapshot, TMembership, TTransient> {
+  TTransient
+> {
   sync(roomId: string, afterOrdinal?: number): Promise<SeriesSyncResult<TSnapshot, TCommand>>;
 }
 
@@ -154,24 +148,17 @@ export abstract class RoomSession<
       void this.readyForNextGame();
     });
     this.syncTask = new CoalescedTask(() => this.runSync());
-    this.tickLoop = new TickLoop(
-      deps.scheduleTick ?? intervalTickScheduler,
-      config.tickMs ?? 250,
-      () => {
-        this.now = this.deps.now();
-        if (this.shouldPublishTick()) this.publish();
-        this.tick();
-      },
-    );
+    this.tickLoop = new TickLoop(deps.scheduleTick ?? intervalTickScheduler, config.tickMs ?? 250, () => {
+      this.now = this.deps.now();
+      if (this.shouldPublishTick()) this.publish();
+      this.tick();
+    });
   }
 
   protected abstract loadAssets(): Promise<void>;
   protected abstract resetModeState(): void;
   protected abstract restoreStoredState(stored: TMode['storedVerification']): void;
-  protected abstract appendCommands(
-    roomId: string,
-    commands: readonly TMode['command'][],
-  ): Promise<void>;
+  protected abstract appendCommands(roomId: string, commands: readonly TMode['command'][]): Promise<void>;
   protected abstract persistActive(): Promise<void>;
   protected abstract rebuildDraft(): void;
 
@@ -310,12 +297,7 @@ export abstract class RoomSession<
       await this.syncFromServer();
       if (!attachment.current()) return;
       this.lifecycle.connected(attachment);
-      this.lifecycle.configureRefresh(
-        attachment,
-        () => this.syncFromServer(),
-        this.deps.scheduleTick ?? intervalTickScheduler,
-        15_000,
-      );
+      this.lifecycle.configureRefresh(attachment, () => this.syncFromServer(), this.deps.scheduleTick ?? intervalTickScheduler, 15_000);
       this.startTimers();
       this.publish();
     } catch (error) {
@@ -356,19 +338,11 @@ export abstract class RoomSession<
     if (!broadcast) return null;
     const startedAtIso = broadcast.startedAtIso ?? broadcast.startedAt;
     if (startedAtIso === undefined) return null;
-    return {
-      gameNumber: broadcast.gameNumber,
-      durationMs: broadcast.durationMs,
-      startedAtIso,
-    };
+    return { gameNumber: broadcast.gameNumber, durationMs: broadcast.durationMs, startedAtIso };
   }
 
   protected applySnapshot(snapshot: TMode['snapshot'], publish = true): void {
-    if (
-      this.disposed ||
-      snapshot.roomId !== this.roomId ||
-      (this.snapshot && snapshot.revision < this.snapshot.revision)
-    ) {
+    if (this.disposed || snapshot.roomId !== this.roomId || (this.snapshot && snapshot.revision < this.snapshot.revision)) {
       return;
     }
     const broadcastGame = snapshot.broadcast?.gameNumber ?? null;
@@ -443,12 +417,7 @@ export abstract class RoomSession<
       await this.afterRebuild();
       if (isDisposed()) return;
       if (this.shouldPersistActive()) {
-        if (
-          !(await this.synchronization.persist(attachment.current, (commands) =>
-            this.appendCommands(roomId, commands),
-          ))
-        )
-          return;
+        if (!(await this.synchronization.persist(attachment.current, (commands) => this.appendCommands(roomId, commands)))) return;
         await this.runGamePipeline();
         if (isDisposed()) return;
         await this.persistActive();
@@ -466,10 +435,7 @@ export abstract class RoomSession<
     }
   }
 
-  protected seedSynchronization(
-    commands: readonly TMode['command'][],
-    persistedCount: number,
-  ): void {
+  protected seedSynchronization(commands: readonly TMode['command'][], persistedCount: number): void {
     this.synchronization.seed(commands, persistedCount);
   }
 

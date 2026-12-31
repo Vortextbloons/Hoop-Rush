@@ -3,20 +3,8 @@
   import { Dialog } from 'bits-ui';
   import type { UniverseAutomationSettings, UniverseState } from '@hoop-rush/data-contracts';
   import { universeAutomationSettingsOf } from '@hoop-rush/engine';
-  import {
-    CalendarDays,
-    ClipboardList,
-    Handshake,
-    HeartPulse,
-    Monitor,
-    SlidersHorizontal,
-    UserCog,
-  } from '@lucide/svelte';
-  import {
-    LITE_TOGGLE_EVENT,
-    isLiteMode,
-    setLiteModePreference,
-  } from '#lib/device-capabilities.js';
+  import { CalendarDays, ClipboardList, Handshake, HeartPulse, Monitor, SlidersHorizontal, UserCog } from '@lucide/svelte';
+  import { LITE_TOGGLE_EVENT, isLiteMode, setLiteModePreference } from '#lib/device-capabilities.js';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import TogglePill from '#lib/components/ui/TogglePill.svelte';
@@ -24,64 +12,39 @@
   import { useUniverseController } from './universe-context.js';
   import { themeVarsForScenario } from './universe-presentation.js';
 
-  let {
-    run,
-    open,
-    onOpenChange,
-  }: {
-    run: UniverseState;
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-  } = $props();
+  let { run, open, onOpenChange }: { run: UniverseState; open: boolean; onOpenChange: (open: boolean) => void } = $props();
 
   const controller = useUniverseController();
 
   type OffseasonKey =
-    | 'offseasonOptions'
-    | 'offseasonExtensions'
-    | 'offseasonFreeAgency'
-    | 'autoCompleteOffseason'
-    | 'autoProgression'
-    | 'autoNextSeason';
+    'offseasonOptions' | 'offseasonExtensions' | 'offseasonFreeAgency' | 'autoCompleteOffseason' | 'autoProgression' | 'autoNextSeason';
 
   type SeasonKey = 'autoDraft' | 'autoRotation' | 'autoHealth';
   type DutyKey = OffseasonKey | SeasonKey;
 
-  const seasonRows: readonly {
-    readonly key: SeasonKey;
-    readonly label: string;
-    readonly description: string;
-  }[] = [
+  const seasonRows: readonly { readonly key: SeasonKey; readonly label: string; readonly description: string }[] = [
     {
       key: 'autoDraft',
       label: 'Rookie draft',
-      description:
-        'Staff reveals the lottery and runs the draft, including your picks, then opens the offseason.',
+      description: 'Staff reveals the lottery and runs the draft, including your picks, then opens the offseason.',
     },
     {
       key: 'autoRotation',
       label: 'Rotation & game plan',
-      description:
-        'Staff keeps your starters, minutes, and best-fit system in sync with your roster. Your development focus stays yours.',
+      description: 'Staff keeps your starters, minutes, and best-fit system in sync with your roster. Your development focus stays yours.',
     },
     {
       key: 'autoHealth',
       label: 'Health & rest',
-      description:
-        'Staff lightens training when load runs high and rests heavily fatigued players for the next game when depth allows.',
+      description: 'Staff lightens training when load runs high and rests heavily fatigued players for the next game when depth allows.',
     },
   ];
 
-  const offseasonRows: readonly {
-    readonly key: OffseasonKey;
-    readonly label: string;
-    readonly description: string;
-  }[] = [
+  const offseasonRows: readonly { readonly key: OffseasonKey; readonly label: string; readonly description: string }[] = [
     {
       key: 'offseasonOptions',
       label: 'Team options',
-      description:
-        'Staff exercises or declines your pending team options with a front-office read.',
+      description: 'Staff exercises or declines your pending team options with a front-office read.',
     },
     {
       key: 'offseasonExtensions',
@@ -96,19 +59,10 @@
     {
       key: 'autoCompleteOffseason',
       label: 'Advance the offseason',
-      description:
-        'Staff works through delegated offseason steps. It stops wherever you kept a duty manual.',
+      description: 'Staff works through delegated offseason steps. It stops wherever you kept a duty manual.',
     },
-    {
-      key: 'autoProgression',
-      label: 'Run progression',
-      description: 'Staff runs player growth, aging, and retirements for you.',
-    },
-    {
-      key: 'autoNextSeason',
-      label: 'Roll next season',
-      description: 'Staff starts the next season after progression.',
-    },
+    { key: 'autoProgression', label: 'Run progression', description: 'Staff runs player growth, aging, and retirements for you.' },
+    { key: 'autoNextSeason', label: 'Roll next season', description: 'Staff starts the next season after progression.' },
   ];
 
   const offerPolicies: readonly {
@@ -116,21 +70,13 @@
     readonly label: string;
     readonly description: string;
   }[] = [
-    {
-      value: 'review',
-      label: 'Review every offer',
-      description: 'Live offers wait in the Trade Room until you answer them.',
-    },
+    { value: 'review', label: 'Review every offer', description: 'Live offers wait in the Trade Room until you answer them.' },
     {
       value: 'decline-unneeded',
       label: 'Decline offers missing a need',
       description: 'Staff keeps packages that upgrade a roster hole at workable value.',
     },
-    {
-      value: 'decline-all',
-      label: 'Decline all offers',
-      description: 'The inbox stays clear; every rival pitch is logged as declined.',
-    },
+    { value: 'decline-all', label: 'Decline all offers', description: 'The inbox stays clear; every rival pitch is logged as declined.' },
   ];
 
   let draft = $state<UniverseAutomationSettings>(untrack(() => universeAutomationSettingsOf(run)));
@@ -213,17 +159,12 @@
       </div>
     </div>
     <Dialog.Description class="automation-dialog-desc">
-      Hand off the calls you don't want to make, tune the trade desk, and adjust display options for
-      this device. Staff follow your roster, cap sheet, and front-office personality — sensible
-      decisions, not perfect ones — and you can take any duty back anytime.
+      Hand off the calls you don't want to make, tune the trade desk, and adjust display options for this device. Staff follow your roster,
+      cap sheet, and front-office personality — sensible decisions, not perfect ones — and you can take any duty back anytime.
     </Dialog.Description>
   {/snippet}
 
-  <div
-    class="automation-dialog-body"
-    data-scenario={run.header.scenarioId}
-    style={themeVarsForScenario(run.header.scenarioId)}
-  >
+  <div class="automation-dialog-body" data-scenario={run.header.scenarioId} style={themeVarsForScenario(run.header.scenarioId)}>
     {#if controller.error !== null}
       <Alert tone="danger" title="Staff settings could not be saved">
         {controller.error}
@@ -232,21 +173,15 @@
 
     <section class="automation-section" aria-labelledby="automation-season-heading">
       <div class="automation-section-head">
-        <span
-          class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase"
-        >
+        <span class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase">
           <CalendarDays size={14} aria-hidden="true" />
           Season &amp; game day
         </span>
-        <h3
-          id="automation-season-heading"
-          class="automation-section-title m-0 font-extrabold leading-none uppercase"
-        >
+        <h3 id="automation-season-heading" class="automation-section-title m-0 font-extrabold leading-none uppercase">
           Let staff run the docket
         </h3>
         <p class="automation-section-desc">
-          Draft night, lineup prep, and health load are each separate switches. Turn one on and keep
-          the rest in your hands.
+          Draft night, lineup prep, and health load are each separate switches. Turn one on and keep the rest in your hands.
         </p>
       </div>
 
@@ -285,21 +220,15 @@
 
     <section class="automation-section" aria-labelledby="automation-offseason-heading">
       <div class="automation-section-head">
-        <span
-          class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase"
-        >
+        <span class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase">
           <ClipboardList size={14} aria-hidden="true" />
           Offseason office
         </span>
-        <h3
-          id="automation-offseason-heading"
-          class="automation-section-title m-0 font-extrabold leading-none uppercase"
-        >
+        <h3 id="automation-offseason-heading" class="automation-section-title m-0 font-extrabold leading-none uppercase">
           Let staff run the desk
         </h3>
         <p class="automation-section-desc">
-          Each duty is separate. Delegate free agency while keeping extensions, or hand them all
-          over and let the offseason advance itself.
+          Each duty is separate. Delegate free agency while keeping extensions, or hand them all over and let the offseason advance itself.
         </p>
       </div>
 
@@ -328,21 +257,12 @@
 
     <section class="automation-section" aria-labelledby="automation-trade-heading">
       <div class="automation-section-head">
-        <span
-          class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase"
-        >
+        <span class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase">
           <Handshake size={14} aria-hidden="true" />
           Trade desk
         </span>
-        <h3
-          id="automation-trade-heading"
-          class="automation-section-title m-0 font-extrabold leading-none uppercase"
-        >
-          Incoming offers
-        </h3>
-        <p class="automation-section-desc">
-          Staff never accept trades. Offers they decline stay in the Trade Room log with a reason.
-        </p>
+        <h3 id="automation-trade-heading" class="automation-section-title m-0 font-extrabold leading-none uppercase">Incoming offers</h3>
+        <p class="automation-section-desc">Staff never accept trades. Offers they decline stay in the Trade Room log with a reason.</p>
       </div>
 
       <fieldset class="automation-list" disabled={controller.busy}>
@@ -370,9 +290,8 @@
           <span class="automation-row-copy">
             <strong>Pause sim for live offers</strong>
             <span>
-              On: a fresh rival offer pauses the current sim batch (and holds the offseason close)
-              so you see it — you can always keep going without answering; unanswered offers lapse
-              on their own. Off: sim batches keep rolling while offers sit in the inbox and their
+              On: a fresh rival offer pauses the current sim batch (and holds the offseason close) so you see it — you can always keep going
+              without answering; unanswered offers lapse on their own. Off: sim batches keep rolling while offers sit in the inbox and their
               clocks tick.
             </span>
           </span>
@@ -391,21 +310,12 @@
 
     <section class="automation-section" aria-labelledby="automation-display-heading">
       <div class="automation-section-head">
-        <span
-          class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase"
-        >
+        <span class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase">
           <Monitor size={14} aria-hidden="true" />
           Display
         </span>
-        <h3
-          id="automation-display-heading"
-          class="automation-section-title m-0 font-extrabold leading-none uppercase"
-        >
-          This device
-        </h3>
-        <p class="automation-section-desc">
-          Local presentation preferences. They stay on this device instead of the franchise save.
-        </p>
+        <h3 id="automation-display-heading" class="automation-section-title m-0 font-extrabold leading-none uppercase">This device</h3>
+        <p class="automation-section-desc">Local presentation preferences. They stay on this device instead of the franchise save.</p>
       </div>
 
       <ul class="automation-list">
@@ -429,14 +339,7 @@
 
   {#snippet footer()}
     <span class="automation-save-hint">Run settings save immediately; display stays local.</span>
-    <Button
-      size="sm"
-      tone="secondary"
-      disabled={controller.busy}
-      onclick={() => onOpenChange(false)}
-    >
-      Done
-    </Button>
+    <Button size="sm" tone="secondary" disabled={controller.busy} onclick={() => onOpenChange(false)}>Done</Button>
   {/snippet}
 </DialogShell>
 
@@ -454,13 +357,7 @@
     overflow-x: hidden;
     overscroll-behavior: contain;
     border-radius: 0.6rem;
-    background:
-      radial-gradient(
-        70% 45% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim, #007ac1) 16%, transparent),
-        transparent 70%
-      ),
-      #0b0f16;
+    background: radial-gradient(70% 45% at 0% 0%, color-mix(in oklab, var(--hs-rim, #007ac1) 16%, transparent), transparent 70%), #0b0f16;
     box-shadow:
       0 42px 110px -32px rgb(0 0 0 / 0.96),
       0 0 0 1px rgb(255 255 255 / 0.04);

@@ -1,4 +1,10 @@
-import { CAP_RUSH_PLAYOFF_CAPS, type CapRushDraftState, type CapRushLockedInputs, type CapRushPlayoffApplied, type CapRushPlayoffPlayer } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_PLAYOFF_CAPS,
+  type CapRushDraftState,
+  type CapRushLockedInputs,
+  type CapRushPlayoffApplied,
+  type CapRushPlayoffPlayer,
+} from '@hoop-rush/data-contracts';
 import { formatSigned } from '#lib/format.js';
 
 export type CapRushPlayoffStatus = 'active' | 'pending' | 'no-sample';
@@ -22,10 +28,7 @@ export function capRushPlayoffDirection(applied: CapRushPlayoffApplied): CapRush
         3) +
     share(applied.fieldGoalAttemptsPerGame, c.fieldGoalAttemptsPerGame) +
     share(applied.assistsPerGame, c.assistsPerGame) +
-    share(
-      applied.offensiveReboundsPerGame + applied.defensiveReboundsPerGame,
-      c.offensiveReboundsPerGame + c.defensiveReboundsPerGame,
-    ) -
+    share(applied.offensiveReboundsPerGame + applied.defensiveReboundsPerGame, c.offensiveReboundsPerGame + c.defensiveReboundsPerGame) -
     share(applied.turnoverRate, c.turnoverRate);
   if (score > 0.08) return 'up';
   if (score < -0.08) return 'down';
@@ -46,9 +49,7 @@ export function capRushPlayoffRowFor(
   playerVersionId: string | null | undefined,
 ): CapRushPlayoffRow | null {
   if (playerVersionId === null || playerVersionId === undefined) return null;
-  const row = locked?.playoffPerformance?.players.find(
-    (candidate) => candidate.playerVersionId === playerVersionId,
-  );
+  const row = locked?.playoffPerformance?.players.find((candidate) => candidate.playerVersionId === playerVersionId);
   if (row === undefined) return null;
   return { row, seasonKey: row.seasonKey, direction: capRushPlayoffDirection(row.applied) };
 }
@@ -80,9 +81,7 @@ export function capRushPlayoffCoverage(
   playerVersionIds: readonly (string | null | undefined)[],
 ): { readonly withEvidence: number; readonly total: number } {
   return {
-    withEvidence: playerVersionIds.filter(
-      (versionId) => capRushPlayoffRowFor(locked, versionId) !== null,
-    ).length,
+    withEvidence: playerVersionIds.filter((versionId) => capRushPlayoffRowFor(locked, versionId) !== null).length,
     total: playerVersionIds.length,
   };
 }

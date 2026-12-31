@@ -58,11 +58,7 @@
   const footerRows = $derived(totals === null ? [] : 'value' in totals ? [totals] : totals);
 </script>
 
-<table
-  class={['ui-stats-table', tableClass]}
-  data-player-stats-table
-  data-sticky-identity={stickyIdentity ? 'true' : undefined}
->
+<table class={['ui-stats-table', tableClass]} data-player-stats-table data-sticky-identity={stickyIdentity ? 'true' : undefined}>
   {#if caption !== null}
     <caption class="sr-only">{caption}</caption>
   {/if}
@@ -80,12 +76,7 @@
           class={[headCellClass, column.headClass]}
         >
           {#if sortable}
-            <Button
-              variant="surface"
-              class="ui-stats-sort"
-              onclick={() => onSortChange?.(column)}
-              aria-label={`Sort by ${column.label}`}
-            >
+            <Button variant="surface" class="ui-stats-sort" onclick={() => onSortChange?.(column)} aria-label={`Sort by ${column.label}`}>
               {column.label}
               {#if activeSort}
                 {#if sort?.dir === 'desc'}
@@ -113,11 +104,7 @@
       >
         <th scope="row" data-align="start" class={playerCellClass}>{@render identity(row)}</th>
         {#each columns as column (column.key)}
-          <td
-            data-align={column.align ?? 'end'}
-            data-hide-below={column.hideBelow}
-            class={[statCellClass, column.cellClass]}
-          >
+          <td data-align={column.align ?? 'end'} data-hide-below={column.hideBelow} class={[statCellClass, column.cellClass]}>
             {#if cell !== null}
               {@render cell(row, column)}
             {:else}

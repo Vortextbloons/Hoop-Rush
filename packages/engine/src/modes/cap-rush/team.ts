@@ -19,9 +19,7 @@ export function capRushTeamInput<Pick extends CapRushTeamPick>(input: {
   readonly replacementInstanceIdOf: (pick: Pick) => string;
   readonly missingStarterError: (ordinal: number) => Error;
 }): HavocTeamInput {
-  const ordered = [...input.picks].sort(
-    (left, right) => POSITIONS.indexOf(left.slot) - POSITIONS.indexOf(right.slot),
-  );
+  const ordered = [...input.picks].sort((left, right) => POSITIONS.indexOf(left.slot) - POSITIONS.indexOf(right.slot));
   const starters = ordered.map((pick) => {
     const source = input.sourceOf(pick);
     const mutationPackage = input.mutationPackageOf(pick);
@@ -32,12 +30,7 @@ export function capRushTeamInput<Pick extends CapRushTeamPick>(input: {
       ownerInstanceId: null,
       mutationPackage,
       source: capRushHavocSourceOf(source),
-      effective: capRushEffectiveProfileOf({
-        player: source,
-        slot: pick.slot,
-        payrollDollars: input.payrollDollars,
-        mutationPackage,
-      }),
+      effective: capRushEffectiveProfileOf({ player: source, slot: pick.slot, payrollDollars: input.payrollDollars, mutationPackage }),
     };
   });
   const replacements = ordered.map((pick, ordinal) => {
@@ -51,12 +44,7 @@ export function capRushTeamInput<Pick extends CapRushTeamPick>(input: {
       ownerInstanceId: starter.instanceId,
       mutationPackage: [],
       source: capRushHavocSourceOf(source),
-      effective: capRushEffectiveProfileOf({
-        player: source,
-        slot: pick.slot,
-        payrollDollars: input.payrollDollars,
-        mutationPackage: [],
-      }),
+      effective: capRushEffectiveProfileOf({ player: source, slot: pick.slot, payrollDollars: input.payrollDollars, mutationPackage: [] }),
     };
   });
   return havocTeamInputSchema.parse({
@@ -69,17 +57,11 @@ export function capRushTeamInput<Pick extends CapRushTeamPick>(input: {
   });
 }
 
-export function capRushOpponentTeamOf(
-  input: Parameters<typeof buildHavocOpponentTeam>[0],
-): HavocTeamInput {
+export function capRushOpponentTeamOf(input: Parameters<typeof buildHavocOpponentTeam>[0]): HavocTeamInput {
   const team = buildHavocOpponentTeam(input).team;
   const withSeason = (participant: HavocTeamInput['starters'][number]) => ({
     ...participant,
     source: { ...participant.source, seasonKey: input.opponent.seasonKey },
   });
-  return {
-    ...team,
-    starters: team.starters.map(withSeason),
-    replacements: team.replacements.map(withSeason),
-  };
+  return { ...team, starters: team.starters.map(withSeason), replacements: team.replacements.map(withSeason) };
 }

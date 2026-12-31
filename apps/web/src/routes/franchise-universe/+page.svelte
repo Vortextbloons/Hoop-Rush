@@ -9,10 +9,7 @@
 
 <svelte:head>
   <title>{FRANCHISE_UNIVERSE_NAME} · Hoop Rush</title>
-  <meta
-    name="description"
-    content="Your franchise universe: Franchise, Hot Seat, and Fantasy Draft saves — each in its own slot."
-  />
+  <meta name="description" content="Your franchise universe: Franchise, Hot Seat, and Fantasy Draft saves — each in its own slot." />
 </svelte:head>
 
 <FranchiseUniverseMode {initialVariant} />

@@ -55,26 +55,20 @@ export const ZERO_TENDENCIES: Readonly<SimulationTendencies> = {
   blockAttemptRate: 0,
   crashOffensiveGlassRate: 0,
 };
+
+export interface ProfileRatingGroup {
+  readonly title: string;
+  readonly keys: readonly RatingKey[];
+}
+
 export const PROFILE_RATING_GROUPS: readonly ProfileRatingGroup[] = [
   { title: 'Scoring', keys: ['insideScoring', 'closeShot', 'midrange', 'threePoint', 'freeThrow'] },
   { title: 'Playmaking', keys: ['ballHandling', 'passing', 'offensiveIq'] },
-  {
-    title: 'Defense',
-    keys: ['perimeterDefense', 'steal', 'interiorDefense', 'block', 'defensiveIq'],
-  },
-  {
-    title: 'Physical & glass',
-    keys: ['speed', 'strength', 'vertical', 'offensiveRebound', 'defensiveRebound'],
-  },
+  { title: 'Defense', keys: ['perimeterDefense', 'steal', 'interiorDefense', 'block', 'defensiveIq'] },
+  { title: 'Physical & glass', keys: ['speed', 'strength', 'vertical', 'offensiveRebound', 'defensiveRebound'] },
 ];
 
-export const SHOT_ZONE_LABELS = [
-  'Rim',
-  'Short mid',
-  'Long mid',
-  'Corner 3',
-  'Above break',
-] as const;
+export const SHOT_ZONE_LABELS = ['Rim', 'Short mid', 'Long mid', 'Corner 3', 'Above break'] as const;
 
 export const SHOT_ZONE_KEYS: readonly TendencyKey[] = [
   'rimFrequency',
@@ -96,11 +90,7 @@ export const ACTION_LABELS: readonly (readonly [TendencyKey, string])[] = [
 
 export type SlotGroup = 'G' | 'F' | 'C';
 
-export const GROUP_NOUNS: Readonly<Record<SlotGroup, string>> = {
-  G: 'guards',
-  F: 'forwards',
-  C: 'centers',
-};
+export const GROUP_NOUNS: Readonly<Record<SlotGroup, string>> = { G: 'guards', F: 'forwards', C: 'centers' };
 
 export function slotGroupForSlot(slot: string): SlotGroup | null {
   if (slot === 'PG' || slot === 'SG') return 'G';

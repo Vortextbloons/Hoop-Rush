@@ -71,17 +71,10 @@
   ];
 
   const DRAFT_BOARD_POSITIONS: readonly PositionFilter[] = ['ALL', 'PG', 'SG', 'SF', 'PF', 'C'];
-  const draftBoardPrefsKey = untrack(() =>
-    viewPrefKey('draft-board', `${run.runId}:${String(draftBoard.draftYear)}`),
-  );
+  const draftBoardPrefsKey = untrack(() => viewPrefKey('draft-board', `${run.runId}:${String(draftBoard.draftYear)}`));
   const draftBoardPrefs = readViewPrefs(
     draftBoardPrefsKey,
-    {
-      search: '',
-      position: 'ALL' as PositionFilter,
-      selectedProspectId: null as string | null,
-      scrollTop: 0,
-    },
+    { search: '', position: 'ALL' as PositionFilter, selectedProspectId: null as string | null, scrollTop: 0 },
     (raw) => {
       if (!isRecord(raw)) return null;
       return {
@@ -120,13 +113,9 @@
 
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
   const userTeam = $derived(userTeamOf(run));
-  const filteredProspects = $derived(
-    filterDraftProspects(draftBoard.entries, draftSearch, draftPosFilter),
-  );
+  const filteredProspects = $derived(filterDraftProspects(draftBoard.entries, draftSearch, draftPosFilter));
 
-  const selectedProspect = $derived(
-    selectDraftProspect(draftBoard.entries, selectedProspectId, filteredProspects),
-  );
+  const selectedProspect = $derived(selectDraftProspect(draftBoard.entries, selectedProspectId, filteredProspects));
 
   // The presenter falls back when the stored pick was drafted/simmed away;
   // adopt that fallback so the active row, detail card, and saved preference
@@ -171,17 +160,11 @@
   ];
 
   function dispatchScout(prospectId: string, displayName: string): void {
-    void controller.dispatch(
-      { type: 'scout-hot-seat-prospect', prospectId },
-      { busyLabel: `Working out ${displayName}…` },
-    );
+    void controller.dispatch({ type: 'scout-hot-seat-prospect', prospectId }, { busyLabel: `Working out ${displayName}…` });
   }
 
   function dispatchDraftPick(prospectId: string, displayName: string): void {
-    void controller.dispatch(
-      { type: 'make-hot-seat-draft-pick', prospectId },
-      { busyLabel: `Drafting ${displayName}…` },
-    );
+    void controller.dispatch({ type: 'make-hot-seat-draft-pick', prospectId }, { busyLabel: `Drafting ${displayName}…` });
   }
 
   const summerInvitesRemaining = $derived(summerInvitesRemainingOf(draftBoard));
@@ -198,16 +181,10 @@
     );
   }
 
-  function dispatchSignUdfa(
-    prospectId: string,
-    displayName: string,
-    contractKind: 'standard' | 'two-way',
-  ): void {
+  function dispatchSignUdfa(prospectId: string, displayName: string, contractKind: 'standard' | 'two-way'): void {
     void controller.dispatch(
       { type: 'sign-hot-seat-udfa', prospectId, contractKind },
-      {
-        busyLabel: `Signing UDFA ${displayName}${contractKind === 'two-way' ? ' to a two-way deal' : ''}…`,
-      },
+      { busyLabel: `Signing UDFA ${displayName}${contractKind === 'two-way' ? ' to a two-way deal' : ''}…` },
     );
   }
 </script>
@@ -217,18 +194,12 @@
     <div class="hs-draft-complete">
       <div class="hs-draft-complete-head">
         <div>
-          <p
-            class="hs-draft-complete-kicker m-0 text-[var(--hs-muted)] hs-type-label font-bold uppercase"
-          >
-            Draft complete
-          </p>
+          <p class="hs-draft-complete-kicker m-0 text-[var(--hs-muted)] hs-type-label font-bold uppercase">Draft complete</p>
           <h3 class="hs-draft-complete-title">{draftBoard.draftYear} class is in the books</h3>
           <p class="hs-draft-complete-copy text-[var(--hs-muted)] hs-type-label">
             {draftBoard.picks.length} picks made
             {#if userPickCount > 0}
-              · {userTeam.displayName} added {userPickCount} prospect{userPickCount === 1
-                ? ''
-                : 's'}
+              · {userTeam.displayName} added {userPickCount} prospect{userPickCount === 1 ? '' : 's'}
             {/if}
           </p>
         </div>
@@ -237,16 +208,10 @@
       <CardGrid columns={2} mobile={1} gap="sm">
         {#each draftBoard.picks as pick (pick.pickNumber)}
           {@const isUser = pick.teamId === run.userTeamId}
-          <DraftProspectRow
-            title={pick.prospectName}
-            active={isUser}
-            aria-label={`Pick ${String(pick.pickNumber)}: ${pick.prospectName}`}
-          >
+          <DraftProspectRow title={pick.prospectName} active={isUser} aria-label={`Pick ${String(pick.pickNumber)}: ${pick.prospectName}`}>
             {#snippet leading()}
               <span class="flex items-center gap-2">
-                <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-bold text-center"
-                  >#{pick.pickNumber}</span
-                >
+                <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-bold text-center">#{pick.pickNumber}</span>
                 <span class="ui-draft-avatar" data-size="sm">
                   <PlayerPortrait
                     playerId={portraitIdForPick(pick)}
@@ -259,9 +224,7 @@
             {/snippet}
             {#snippet meta()}{pick.primaryPosition} · {pick.scoutedOverall} OVR{/snippet}
             {#snippet trailing()}
-              <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-bold"
-                >{teamAbbrOf(teamById, pick.teamId)}</span
-              >
+              <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-bold">{teamAbbrOf(teamById, pick.teamId)}</span>
             {/snippet}
           </DraftProspectRow>
         {/each}
@@ -274,8 +237,8 @@
               <p class="hs-draft-panel-kicker">Vegas leftover &amp; free agency</p>
               <h3 class="hs-udfa-title">Undrafted pool</h3>
               <p class="hs-udfa-sub text-[var(--hs-muted)] hs-type-label">
-                Invite prospects to summer league to see them against pros, then sign up to 3 UDFAs
-                — standard veteran-minimum deals or two-way slots ({udfaSignedCount}/3 signed ·
+                Invite prospects to summer league to see them against pros, then sign up to 3 UDFAs — standard veteran-minimum deals or
+                two-way slots ({udfaSignedCount}/3 signed ·
                 {userTwoWayCount}/2 two-way slots used · {summerInvitesRemaining} invites left).
               </p>
             </div>
@@ -356,12 +319,7 @@
     </div>
   {:else}
     <div class="hs-draft-viewbar">
-      <SegmentedControl
-        label="Draft board view"
-        value={view}
-        options={VIEW_OPTIONS}
-        onchange={setDraftView}
-      />
+      <SegmentedControl label="Draft board view" value={view} options={VIEW_OPTIONS} onchange={setDraftView} />
       <span class="hs-draft-viewbar-note text-[var(--hs-muted)] hs-type-label">
         {#if view === 'trades'}
           Target any live or future pick, filter by position, and price the package live.
@@ -385,9 +343,7 @@
           <div class="min-w-0">
             {#if draftBoard.onClock}
               <p class="hs-draft-status-kicker">Your pick · Round {currentSlot?.round ?? 1}</p>
-              <p
-                class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate"
-              >
+              <p class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate">
                 You&rsquo;re on the clock at Pick #{draftBoard.currentPickNumber}
               </p>
             {:else if currentTeam !== null}
@@ -395,16 +351,12 @@
                 {draftBoard.picks.length === 0 ? 'Draft opens' : 'Next up'} · Round
                 {currentSlot?.round ?? 1}
               </p>
-              <p
-                class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate"
-              >
+              <p class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate">
                 Pick #{draftBoard.currentPickNumber} · {currentTeam.displayName}
               </p>
             {:else}
               <p class="hs-draft-status-kicker">Draft board</p>
-              <p
-                class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate"
-              >
+              <p class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate">
                 Prospects are on the board
               </p>
             {/if}
@@ -440,9 +392,7 @@
             <div class="min-w-0">
               <h3 class="hs-draft-panel-title">{draftBoard.draftYear} prospects</h3>
             </div>
-            <span class="text-[var(--hs-muted)] hs-type-label"
-              >{filteredProspects.length} available</span
-            >
+            <span class="text-[var(--hs-muted)] hs-type-label">{filteredProspects.length} available</span>
           </div>
 
           <FilterBar
@@ -518,8 +468,7 @@
             </div>
             {#if filteredProspects.length > 40}
               <p class="hs-draft-list-note">
-                Showing the top 40 of {filteredProspects.length} available prospects. Search or filter
-                to narrow the board.
+                Showing the top 40 of {filteredProspects.length} available prospects. Search or filter to narrow the board.
               </p>
             {/if}
           {/if}
@@ -532,10 +481,7 @@
             {@const scouting = scoutingLabel(s.scoutingLevel, workedOut)}
             {#key s.prospectId}
               <article class="hs-prospect-card hs-enter-fast">
-                <div
-                  class="hs-prospect-card-bg font-display font-extrabold leading-none"
-                  aria-hidden="true"
-                >
+                <div class="hs-prospect-card-bg font-display font-extrabold leading-none" aria-hidden="true">
                   <span>{s.primaryPosition}</span>
                 </div>
 
@@ -579,9 +525,7 @@
                   </div>
 
                   <div class="hs-prospect-card-detail">
-                    <div
-                      class="hs-prospect-range-head flex items-baseline justify-between text-[var(--hs-muted)] hs-type-label"
-                    >
+                    <div class="hs-prospect-range-head flex items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
                       <span>Potential</span>
                       <strong>{upsideLabelOf(s)}</strong>
                     </div>
@@ -615,9 +559,7 @@
                   </p>
                 {/if}
                 {#if selectedProspect.shadesOf}
-                  <p
-                    class="hs-prospect-shades relative m-0 text-[var(--hs-muted)] font-mono hs-type-micro uppercase"
-                  >
+                  <p class="hs-prospect-shades relative m-0 text-[var(--hs-muted)] font-mono hs-type-micro uppercase">
                     Shades of {selectedProspect.shadesOf.join(' · ')}
                   </p>
                 {/if}
@@ -625,9 +567,7 @@
                 {#if selectedProspect.report !== undefined}
                   {@const r = selectedProspect.report}
                   <div class="hs-scout-report">
-                    <div
-                      class="hs-scout-report-head text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase"
-                    >
+                    <div class="hs-scout-report-head text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase">
                       <span>Scout report</span>
                       <span data-confidence={r.combineConfidence}>
                         {r.combineConfidence === 'verified'
@@ -662,47 +602,32 @@
                       <div class="hs-scout-meter">
                         <span>Work ethic</span>
                         <span class="hs-scout-meter-bar" aria-hidden="true">
-                          <i style:width={r.workEthicScore === null ? '0%' : `${r.workEthicScore}%`}
-                          ></i>
+                          <i style:width={r.workEthicScore === null ? '0%' : `${r.workEthicScore}%`}></i>
                         </span>
                         <strong>
-                          {r.workEthicTier === 'unknown'
-                            ? 'Unknown'
-                            : `${r.workEthicTier} · ${scoreLabel(r.workEthicScore)}`}
+                          {r.workEthicTier === 'unknown' ? 'Unknown' : `${r.workEthicTier} · ${scoreLabel(r.workEthicScore)}`}
                         </strong>
                       </div>
                       <div class="hs-scout-meter">
                         <span>Character</span>
                         <span class="hs-scout-meter-bar" aria-hidden="true">
-                          <i style:width={r.characterScore === null ? '0%' : `${r.characterScore}%`}
-                          ></i>
+                          <i style:width={r.characterScore === null ? '0%' : `${r.characterScore}%`}></i>
                         </span>
                         <strong>
-                          {r.characterTier === 'unknown'
-                            ? 'Needs workout'
-                            : `${r.characterTier} · ${scoreLabel(r.characterScore)}`}
+                          {r.characterTier === 'unknown' ? 'Needs workout' : `${r.characterTier} · ${scoreLabel(r.characterScore)}`}
                         </strong>
                       </div>
                       <div class="hs-scout-meter">
                         <span>Coachability</span>
                         <span class="hs-scout-meter-bar" aria-hidden="true">
-                          <i
-                            style:width={r.coachabilityScore === null
-                              ? '0%'
-                              : `${r.coachabilityScore}%`}
-                          ></i>
+                          <i style:width={r.coachabilityScore === null ? '0%' : `${r.coachabilityScore}%`}></i>
                         </span>
                         <strong>{scoreLabel(r.coachabilityScore)}</strong>
                       </div>
                     </div>
                     <p class="hs-scout-health">
-                      <span
-                        class="hs-scout-health-label text-[var(--hs-ink)] font-bold uppercase"
-                        data-risk={r.injuryHistoryTier}
-                      >
-                        {r.injuryHistoryTier === 'unknown'
-                          ? 'Medicals unknown'
-                          : r.injuryHistoryTier.replace('-', ' ')}
+                      <span class="hs-scout-health-label text-[var(--hs-ink)] font-bold uppercase" data-risk={r.injuryHistoryTier}>
+                        {r.injuryHistoryTier === 'unknown' ? 'Medicals unknown' : r.injuryHistoryTier.replace('-', ' ')}
                       </span>
                       {r.injuryHistoryNote}
                       {#if r.injuryGamesMissed !== null}
@@ -751,9 +676,7 @@
                       Summer league ({summerInvitesRemaining} left)
                     </Button>
                   {:else}
-                    <span class="ui-draft-badge" data-tone="good" data-size="sm"
-                      >Vegas invite sent</span
-                    >
+                    <span class="ui-draft-badge" data-tone="good" data-size="sm">Vegas invite sent</span>
                   {/if}
                   <Button
                     size="sm"
@@ -762,9 +685,7 @@
                     onclick={() => dispatchScout(s.prospectId, s.displayName)}
                   >
                     <Eye size={14} aria-hidden="true" />
-                    {workedOut
-                      ? 'Workout complete'
-                      : `Workout (${draftBoard.workoutsRemaining} left)`}
+                    {workedOut ? 'Workout complete' : `Workout (${draftBoard.workoutsRemaining} left)`}
                   </Button>
                   {#if draftBoard.onClock}
                     <Button
@@ -786,12 +707,9 @@
             {/key}
           {:else}
             <div class="hs-draft-aside-empty hs-enter-fast">
-              <p class="m-0 text-sm font-semibold text-[var(--hs-ink)]">
-                Pick a prospect to inspect
-              </p>
+              <p class="m-0 text-sm font-semibold text-[var(--hs-ink)]">Pick a prospect to inspect</p>
               <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">
-                Select any available player to see their scouting range, skill grades, and workout
-                option.
+                Select any available player to see their scouting range, skill grades, and workout option.
               </p>
             </div>
           {/if}
@@ -805,14 +723,8 @@
               <div class="hs-draft-ticker-list">
                 {#each tickerPicks as pick (pick.pickNumber)}
                   {@const isUser = pick.teamId === run.userTeamId}
-                  <div
-                    animate:flip={{ duration: flipDuration }}
-                    class="hs-draft-ticker-row"
-                    data-user={isUser ? 'true' : undefined}
-                  >
-                    <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-bold text-center"
-                      >#{pick.pickNumber}</span
-                    >
+                  <div animate:flip={{ duration: flipDuration }} class="hs-draft-ticker-row" data-user={isUser ? 'true' : undefined}>
+                    <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-bold text-center">#{pick.pickNumber}</span>
                     <span class="hs-draft-ticker-avatar">
                       <PlayerPortrait
                         playerId={portraitIdForPick(pick)}
@@ -825,9 +737,7 @@
                       <strong>{pick.prospectName}</strong>
                       <span>{pick.primaryPosition} · {pick.scoutedOverall} OVR</span>
                     </span>
-                    <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-bold"
-                      >{teamAbbrOf(teamById, pick.teamId)}</span
-                    >
+                    <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-bold">{teamAbbrOf(teamById, pick.teamId)}</span>
                   </div>
                 {/each}
               </div>
@@ -855,11 +765,7 @@
     border: 1px solid var(--hs-line);
     border-radius: 0.45rem;
     background:
-      radial-gradient(
-        70% 160% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 13%, transparent) 0%,
-        transparent 64%
-      ),
+      radial-gradient(70% 160% at 0% 0%, color-mix(in oklab, var(--hs-rim) 13%, transparent) 0%, transparent 64%),
       linear-gradient(180deg, rgb(17 21 29 / 0.86), rgb(9 12 17 / 0.82));
   }
   .hs-draft-viewbar-note {
@@ -876,20 +782,11 @@
     border: 1px solid var(--hs-line);
     border-radius: 0.45rem;
     background:
-      radial-gradient(
-        80% 180% at 0% 50%,
-        color-mix(in oklab, var(--hs-rim) 18%, transparent) 0%,
-        transparent 66%
-      ),
-      rgb(9 11 16 / 0.72);
+      radial-gradient(80% 180% at 0% 50%, color-mix(in oklab, var(--hs-rim) 18%, transparent) 0%, transparent 66%), rgb(9 11 16 / 0.72);
   }
   .hs-draft-status[data-clock='user'] {
     border-color: color-mix(in oklab, var(--hs-select) 58%, var(--hs-line));
-    background: linear-gradient(
-      90deg,
-      color-mix(in oklab, var(--hs-rim) 14%, #0b0e14) 0%,
-      #0a0c11 100%
-    );
+    background: linear-gradient(90deg, color-mix(in oklab, var(--hs-rim) 14%, #0b0e14) 0%, #0a0c11 100%);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
   }
   .hs-draft-status-main {
@@ -1049,11 +946,7 @@
     border: 1px solid color-mix(in oklab, var(--hs-rim) 35%, var(--hs-line));
     border-radius: var(--hs-radius);
     background:
-      radial-gradient(
-        75% 55% at 8% 0%,
-        color-mix(in oklab, var(--hs-rim) 20%, transparent),
-        transparent 65%
-      ),
+      radial-gradient(75% 55% at 8% 0%, color-mix(in oklab, var(--hs-rim) 20%, transparent), transparent 65%),
       linear-gradient(160deg, #151a24 0%, #0c0f15 100%);
     box-shadow: var(--hs-shadow-panel);
   }
@@ -1142,13 +1035,7 @@
     overflow: hidden;
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius-sm);
-    background:
-      radial-gradient(
-        80% 70% at 50% 96%,
-        color-mix(in oklab, var(--hs-rim) 26%, #121722),
-        transparent 78%
-      ),
-      #0d1118;
+    background: radial-gradient(80% 70% at 50% 96%, color-mix(in oklab, var(--hs-rim) 26%, #121722), transparent 78%), #0d1118;
   }
   .hs-prospect-card-portrait-inner {
     width: 9.5rem;

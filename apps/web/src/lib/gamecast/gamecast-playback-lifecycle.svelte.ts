@@ -116,9 +116,7 @@ export class GamecastPlaybackLifecycle {
   private resolveTickMs(): number {
     const tickMs = this.options.tickMs;
     const resolved = typeof tickMs === 'function' ? tickMs() : tickMs;
-    return resolved !== undefined && Number.isFinite(resolved) && resolved > 0
-      ? resolved
-      : GAMECAST_TICK_MS;
+    return resolved !== undefined && Number.isFinite(resolved) && resolved > 0 ? resolved : GAMECAST_TICK_MS;
   }
 
   private resolveStep(total: number): number {

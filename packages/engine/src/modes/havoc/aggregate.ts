@@ -4,10 +4,7 @@ export function zeroHavocSeasonAggregate(): HavocSeasonAggregate {
   return { games: 0, wins: 0, losses: 0, pointsFor: 0, pointsAgainst: 0, adjustments: 0 };
 }
 
-export function FoldHavocAggregate(
-  aggregate: HavocSeasonAggregate,
-  summary: HavocGameSummary,
-): HavocSeasonAggregate {
+export function FoldHavocAggregate(aggregate: HavocSeasonAggregate, summary: HavocGameSummary): HavocSeasonAggregate {
   const win = summary.outcome === 'win';
   return {
     games: aggregate.games + 1,

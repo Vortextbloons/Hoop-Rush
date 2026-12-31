@@ -96,12 +96,7 @@ for (const name of Object.keys(AREA_COMMANDS)) {
 }
 
 export const COMMANDS: readonly CommandSpec[] = [
-  {
-    name: 'help',
-    options: {},
-    help: '  help                   Show this help',
-    run: () => helpReport(COMMANDS),
-  },
+  { name: 'help', options: {}, help: '  help                   Show this help', run: () => helpReport(COMMANDS) },
   ...COMMAND_ORDER.map((name) => {
     const command = AREA_COMMANDS[name];
     if (command === undefined) throw new Error(`unknown CLI command: ${name}`);

@@ -18,11 +18,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       heroArtwork: 'images/heroes/franchise-universe.jpg',
       highlights: ['Franchise', 'Hot Seat', 'Fantasy Draft'],
     },
-    solo: {
-      href: '/franchise-universe',
-      warmPlayersIndex: true,
-      loadResume: universeResumeLoader,
-    },
+    solo: { href: '/franchise-universe', warmPlayersIndex: true, loadResume: universeResumeLoader },
   },
   {
     id: 'classic',
@@ -37,12 +33,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       heroArtwork: 'images/heroes/classic.webp',
       highlights: ['5-Round Draft', 'Franchise + Decade', 'Build Your Five'],
     },
-    solo: {
-      href: '/classic',
-      warmPlayersIndex: true,
-      history: { href: 'classic/history/' },
-      loadResume: classicResumeLoader,
-    },
+    solo: { href: '/classic', warmPlayersIndex: true, history: { href: 'classic/history/' }, loadResume: classicResumeLoader },
     multiplayer: {
       gameKind: 'fixed-five',
       label: 'Season / Duel',
@@ -55,12 +46,9 @@ export const modeCatalog: readonly ModeDefinition[] = [
           category: '82 games',
           icon: Swords,
           image: (settings) =>
-            settings.sourceMode === 'sandbox'
-              ? '/images/multiplayer/sandbox-season.jpg'
-              : '/images/multiplayer/shared-season.jpg',
+            settings.sourceMode === 'sandbox' ? '/images/multiplayer/sandbox-season.jpg' : '/images/multiplayer/shared-season.jpg',
           format: '82 games',
-          description:
-            'Build your five and face the same 82-game schedule. Compare your records and settle the head-to-head matchups.',
+          description: 'Build your five and face the same 82-game schedule. Compare your records and settle the head-to-head matchups.',
         },
         {
           id: 'duel',
@@ -70,19 +58,16 @@ export const modeCatalog: readonly ModeDefinition[] = [
           icon: Trophy,
           image: '/images/multiplayer/duel.jpg',
           format: 'Best of 7',
-          description:
-            'Two five-player lineups. One best-of-seven series. First to four wins takes the match.',
+          description: 'Two five-player lineups. One best-of-seven series. First to four wins takes the match.',
         },
       ],
-      load: () =>
-        import('../features/fixed-five/mode-adapter').then((module) => module.fixedFiveModeAdapter),
+      load: () => import('../features/fixed-five/mode-adapter').then((module) => module.fixedFiveModeAdapter),
     },
   },
   {
     id: 'havoc',
     label: 'Hoop Havoc',
-    description:
-      'Draft five mutated freaks, run an automatic 82-game season, then replay it without powers to see what changed.',
+    description: 'Draft five mutated freaks, run an automatic 82-game season, then replay it without powers to see what changed.',
     discovery: {
       homeOrder: 2,
       navigationOrder: 2,
@@ -91,11 +76,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       heroArtwork: 'images/heroes/havoc.webp',
       highlights: ['Mutated Powers', 'Auto Season', 'Power-Off Rematch'],
     },
-    solo: {
-      href: '/havoc',
-      history: { href: 'havoc/history/' },
-      loadResume: havocResumeLoader,
-    },
+    solo: { href: '/havoc', history: { href: 'havoc/history/' }, loadResume: havocResumeLoader },
     multiplayer: {
       gameKind: 'havoc',
       label: 'Hoop Havoc',
@@ -109,14 +90,10 @@ export const modeCatalog: readonly ModeDefinition[] = [
           icon: Flame,
           image: '/images/multiplayer/hoop-havoc.jpg',
           format: 'Best of 7',
-          description:
-            'Draft five mutated freaks, one per position, then let a best-of-seven broadcast decide whose powers survive.',
+          description: 'Draft five mutated freaks, one per position, then let a best-of-seven broadcast decide whose powers survive.',
         },
       ],
-      load: () =>
-        import('../features/havoc-multiplayer/mode-adapter').then(
-          (module) => module.havocModeAdapter,
-        ),
+      load: () => import('../features/havoc-multiplayer/mode-adapter').then((module) => module.havocModeAdapter),
     },
   },
   {
@@ -132,11 +109,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       heroArtwork: 'images/heroes/cap-rush.webp',
       highlights: ['Exact Positions', 'Mind the Apron', '82-Game Run'],
     },
-    solo: {
-      href: '/cap-rush',
-      history: { href: 'cap-rush/history/' },
-      loadResume: capRushResumeLoader,
-    },
+    solo: { href: '/cap-rush', history: { href: 'cap-rush/history/' }, loadResume: capRushResumeLoader },
     multiplayer: {
       gameKind: 'cap-rush',
       label: 'Cap Rush',
@@ -153,10 +126,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
           description: 'Cap Clash and Cap Roulette.',
         },
       ],
-      load: () =>
-        import('../features/cap-rush-multiplayer/mode-adapter').then(
-          (module) => module.capRushMultiplayerModeAdapter,
-        ),
+      load: () => import('../features/cap-rush-multiplayer/mode-adapter').then((module) => module.capRushMultiplayerModeAdapter),
     },
   },
   // Hot Seat is no longer a standalone discovery — it lives inside Franchise
@@ -175,9 +145,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       artwork: 'images/modes/franchise-universe.png',
       highlights: ['Four-Season Clock', 'Run the Front Office', 'Survive the Owner'],
     },
-    solo: {
-      href: '/hot-seat',
-    },
+    solo: { href: '/hot-seat' },
   },
 ] satisfies readonly ModeDefinition[];
 
@@ -185,15 +153,13 @@ export function homeModes(catalog: readonly ModeDefinition<string>[] = modeCatal
   return catalog
     .filter((mode) => mode.solo && mode.discovery.homeOrder !== undefined)
     .sort((a, b) => (a.discovery.homeOrder ?? Infinity) - (b.discovery.homeOrder ?? Infinity));
-}export function multiplayerFormats(catalog: readonly ModeDefinition<string>[] = modeCatalog) {
+}
+export function multiplayerFormats(catalog: readonly ModeDefinition<string>[] = modeCatalog) {
   return catalog
     .flatMap((mode) => mode.multiplayer?.formats.map((format) => ({ ...format, mode })) ?? [])
     .sort((a, b) => a.order - b.order);
 }
-export function multiplayerMode(
-  kind: MultiplayerGameKind,
-  catalog: readonly ModeDefinition<string>[] = modeCatalog,
-) {
+export function multiplayerMode(kind: MultiplayerGameKind, catalog: readonly ModeDefinition<string>[] = modeCatalog) {
   const mode = catalog.find((entry) => entry.multiplayer?.gameKind === kind);
   if (!mode?.multiplayer) throw new Error(`Unregistered multiplayer mode: ${kind}`);
   return mode.multiplayer;

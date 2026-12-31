@@ -1,11 +1,4 @@
-import type {
-  Position,
-  Seed,
-  TradeGmPersonality,
-  TradeLeagueSnapshot,
-  TradePlayer,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
+import type { Position, Seed, TradeGmPersonality, TradeLeagueSnapshot, TradePlayer, TradeProposal } from '@hoop-rush/data-contracts';
 import {
   seedFromString,
   seedSchema,
@@ -74,9 +67,7 @@ export function makeTradeSnapshot(input: TestSnapshotInput): TradeLeagueSnapshot
   return tradeLeagueSnapshotSchema.parse({
     schemaVersion: 1,
     seasonYear,
-    ...(input.frozenPickAssetIds === undefined
-      ? {}
-      : { frozenPickAssetIds: [...input.frozenPickAssetIds] }),
+    ...(input.frozenPickAssetIds === undefined ? {} : { frozenPickAssetIds: [...input.frozenPickAssetIds] }),
     teams,
     players,
   });
@@ -88,14 +79,7 @@ export function makePickAsset(input: {
   year: number;
   round?: 1 | 2;
   protection?: 'unprotected' | 'top-3' | 'lottery';
-}): {
-  assetId: string;
-  kind: 'pick';
-  originalTeamId: string;
-  round: 1 | 2;
-  year: number;
-  protection: 'unprotected' | 'top-3' | 'lottery';
-} {
+}): { assetId: string; kind: 'pick'; originalTeamId: string; round: 1 | 2; year: number; protection: 'unprotected' | 'top-3' | 'lottery' } {
   return {
     assetId: input.assetId,
     kind: 'pick',
@@ -158,16 +142,8 @@ export function makeProposal(input: {
 }): TradeProposal {
   return tradeProposalSchema.parse({
     sides: [
-      {
-        teamId: input.firstTeamId,
-        playerIds: [...(input.firstPlayerIds ?? [])],
-        assetIds: [...(input.firstAssetIds ?? [])],
-      },
-      {
-        teamId: input.secondTeamId,
-        playerIds: [...(input.secondPlayerIds ?? [])],
-        assetIds: [...(input.secondAssetIds ?? [])],
-      },
+      { teamId: input.firstTeamId, playerIds: [...(input.firstPlayerIds ?? [])], assetIds: [...(input.firstAssetIds ?? [])] },
+      { teamId: input.secondTeamId, playerIds: [...(input.secondPlayerIds ?? [])], assetIds: [...(input.secondAssetIds ?? [])] },
     ],
   });
 }

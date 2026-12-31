@@ -1,10 +1,5 @@
 <script lang="ts">
-  import type {
-    UniverseDraftBoardEntry,
-    UniverseDraftBoardView,
-    UniverseDraftPickResult,
-    UniverseState,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseDraftBoardEntry, UniverseDraftBoardView, UniverseDraftPickResult, UniverseState } from '@hoop-rush/data-contracts';
   import { ArrowRight, Check, Repeat, Star } from '@lucide/svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
@@ -41,9 +36,7 @@
 
   const firstRoundProspects = $derived(topDraftProspects(draftBoard.entries, 30));
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
-  const pickByProspectId = $derived(
-    new Map(draftBoard.picks.map((pick) => [pick.prospectId, pick])),
-  );
+  const pickByProspectId = $derived(new Map(draftBoard.picks.map((pick) => [pick.prospectId, pick])));
   const availableCount = $derived(draftBoard.entries.filter((entry) => !entry.drafted).length);
 
   function portraitIdOf(entry: UniverseDraftBoardEntry): string {
@@ -64,9 +57,7 @@
   }
 
   function hometownOf(entry: UniverseDraftBoardEntry): string {
-    return [entry.hometown, entry.country]
-      .filter((part) => part !== undefined && part !== '')
-      .join(' · ');
+    return [entry.hometown, entry.country].filter((part) => part !== undefined && part !== '').join(' · ');
   }
 
   function blurbOf(entry: UniverseDraftBoardEntry): string {
@@ -122,23 +113,17 @@
         >
           {#snippet header()}
             <div class="hs-class-card-top">
-              <span class="hs-class-card-rank font-display font-extrabold"
-                >{rankLabel(index + 1)}</span
-              >
+              <span class="hs-class-card-rank font-display font-extrabold">{rankLabel(index + 1)}</span>
               <div class="hs-class-card-top-right">
                 <div class="hs-class-badges">
                   {#if pick !== null}
-                    <span
-                      class="hs-class-drafted inline-flex items-center gap-1 rounded-full hs-type-micro font-bold whitespace-nowrap"
-                    >
+                    <span class="hs-class-drafted inline-flex items-center gap-1 rounded-full hs-type-micro font-bold whitespace-nowrap">
                       <Check size={11} strokeWidth={3} aria-hidden="true" />
                       #{pick.pickNumber} ·
                       {ownerAbbrOf(pick.teamId, teamById.get(pick.teamId))}
                     </span>
                   {:else if index === 0}
-                    <span
-                      class="hs-class-leader-badge inline-flex items-center hs-type-label font-extrabold uppercase whitespace-nowrap"
-                    >
+                    <span class="hs-class-leader-badge inline-flex items-center hs-type-label font-extrabold uppercase whitespace-nowrap">
                       <Star size={12} aria-hidden="true" />
                       No. 1 on the big board
                     </span>
@@ -170,17 +155,13 @@
                   · {entry.report.originLabel}
                 {/if}
               </p>
-              <h3
-                class="hs-class-card-name m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
-              >
+              <h3 class="hs-class-card-name m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">
                 {s.displayName}
                 {#if entry.nickname}
                   <span>“{entry.nickname}”</span>
                 {/if}
               </h3>
-              <p
-                class="hs-class-card-archetype text-[var(--hs-muted)] hs-type-label font-semibold truncate"
-              >
+              <p class="hs-class-card-archetype text-[var(--hs-muted)] hs-type-label font-semibold truncate">
                 {archetypeOf(entry)}{#if hometownOf(entry) !== ''}
                   · {hometownOf(entry)}{/if}
               </p>
@@ -206,10 +187,7 @@
                 <span>Potential</span>
                 <strong>{upsideLabelOf(s)}</strong>
               </div>
-              <div
-                class="hs-class-card-skills grid text-[var(--hs-muted)] font-mono hs-type-micro text-center"
-                aria-label="Skill grades"
-              >
+              <div class="hs-class-card-skills grid text-[var(--hs-muted)] font-mono hs-type-micro text-center" aria-label="Skill grades">
                 {#each SKILL_ROWS as [label, key] (label)}
                   <span title={`${label} ${s.skillTiers[key]}`}>
                     {label}
@@ -326,11 +304,7 @@
     --ui-card-line: var(--hs-line);
     --ui-card-radius: 0.56rem;
     --ui-card-bg:
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
-        transparent 64%
-      ),
+      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
     --ui-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 18px 38px -30px rgb(0 0 0 / 0.94);
     --ui-card-header-gap: 0.2rem;
@@ -353,8 +327,7 @@
   :global(.hs-class-card-featured) {
     --ui-card-line: color-mix(in oklab, var(--hs-gold) 55%, var(--hs-line));
     --ui-card-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.09),
-      0 0 0 1px color-mix(in oklab, var(--hs-gold) 22%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / 0.09), 0 0 0 1px color-mix(in oklab, var(--hs-gold) 22%, transparent),
       0 18px 38px -30px rgb(0 0 0 / 0.94);
   }
 
@@ -398,13 +371,7 @@
     overflow: hidden;
     border: 1px solid var(--hs-line-soft);
     border-radius: 0.34rem;
-    background:
-      radial-gradient(
-        84% 74% at 50% 100%,
-        color-mix(in oklab, var(--hs-rim) 30%, #131923) 0%,
-        transparent 78%
-      ),
-      #0c1017;
+    background: radial-gradient(84% 74% at 50% 100%, color-mix(in oklab, var(--hs-rim) 30%, #131923) 0%, transparent 78%), #0c1017;
   }
 
   .hs-class-card-portrait :global(.hs-portrait) {

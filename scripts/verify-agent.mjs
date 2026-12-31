@@ -29,10 +29,7 @@ const jsonPath =
     : null;
 const baseArg = args.find((arg) => arg.startsWith('--base='));
 const base = baseArg ? baseArg.slice('--base='.length) : 'origin/main';
-const baseRef =
-  spawnSync('git', ['rev-parse', '--verify', base], { cwd: root, encoding: 'utf8' }).status === 0
-    ? base
-    : 'HEAD';
+const baseRef = spawnSync('git', ['rev-parse', '--verify', base], { cwd: root, encoding: 'utf8' }).status === 0 ? base : 'HEAD';
 
 function gitLines(command) {
   const result = spawnSync('git', command, { cwd: root, encoding: 'utf8' });
@@ -78,22 +75,14 @@ const globalChanges = new Set([
 const hasPkgFilter = pkgFilters.length > 0;
 const allChanged =
   !hasPkgFilter &&
-  (all ||
-    uniquePaths.some(
-      (path) =>
-        globalChanges.has(path) || path.startsWith('.github/') || path.startsWith('.husky/'),
-    ));
+  (all || uniquePaths.some((path) => globalChanges.has(path) || path.startsWith('.github/') || path.startsWith('.husky/')));
 
 const selected = new Set(
   hasPkgFilter
-    ? packages
-        .filter((pkg) => pkgFilters.includes(pkg.dir) || pkgFilters.includes(pkg.name))
-        .map((pkg) => pkg.name)
+    ? packages.filter((pkg) => pkgFilters.includes(pkg.dir) || pkgFilters.includes(pkg.name)).map((pkg) => pkg.name)
     : allChanged
       ? packages.map((pkg) => pkg.name)
-      : packages
-          .filter((pkg) => uniquePaths.some((path) => path.startsWith(`${pkg.dir}/`)))
-          .map((pkg) => pkg.name),
+      : packages.filter((pkg) => uniquePaths.some((path) => path.startsWith(`${pkg.dir}/`))).map((pkg) => pkg.name),
 );
 
 if (!hasPkgFilter) {
@@ -102,12 +91,9 @@ if (!hasPkgFilter) {
     expanded = false;
     for (const pkg of packages) {
       if (selected.has(pkg.name)) continue;
-      const deps = [
-        pkg.dependencies,
-        pkg.devDependencies,
-        pkg.optionalDependencies,
-        pkg.peerDependencies,
-      ].flatMap((group) => Object.keys(group ?? {}));
+      const deps = [pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies].flatMap((group) =>
+        Object.keys(group ?? {}),
+      );
       if (deps.some((dependency) => selected.has(dependency))) {
         selected.add(pkg.name);
         expanded = true;
@@ -117,10 +103,7 @@ if (!hasPkgFilter) {
 }
 
 if (fresh) {
-  const clean = spawnSync(process.execPath, [join(root, 'scripts/clean.mjs')], {
-    cwd: root,
-    encoding: 'utf8',
-  });
+  const clean = spawnSync(process.execPath, [join(root, 'scripts/clean.mjs')], { cwd: root, encoding: 'utf8' });
   process.stdout.write(clean.stdout);
 }
 
@@ -131,9 +114,7 @@ function compactFailureLines(text) {
     .split(/\r?\n/)
     .map((line) => line.trimEnd())
     .filter(Boolean);
-  const interesting = lines.filter((line) =>
-    /error TS|\(fail\)|FAIL|error:|✖|\[warn\]|expected|Received|Expected/i.test(line),
-  );
+  const interesting = lines.filter((line) => /error TS|\(fail\)|FAIL|error:|✖|\[warn\]|expected|Received|Expected/i.test(line));
   const chosen = interesting.length > 0 ? interesting : lines;
   const maxLines = 12;
   const head = chosen.slice(0, maxLines);
@@ -147,10 +128,7 @@ function runAsync(label, argv, cwd, rerunHint) {
   return new Promise((resolveTask) => {
     const started = Date.now();
     const startOffsetMs = started - runStartedAt;
-    const child = spawn(argv[0], argv.slice(1), {
-      cwd,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = spawn(argv[0], argv.slice(1), { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
     const chunks = [];
     child.stdout.on('data', (chunk) => chunks.push(chunk));
     child.stderr.on('data', (chunk) => chunks.push(chunk));
@@ -198,27 +176,13 @@ if (ordered.length === 0 && !allChanged) {
   process.stdout.write('verify: no affected packages\n');
 }
 
-const fmtArgs = fix
-  ? ['fmt', '--write', '.']
-  : all || hasPkgFilter
-    ? ['fmt', '--check', '.']
-    : ['fmt', '--check', `--changed=${baseRef}`];
+const fmtArgs = fix ? ['fmt', '--write', '.'] : all || hasPkgFilter ? ['fmt', '--check', '.'] : ['fmt', '--check', `--changed=${baseRef}`];
 await runAsync(fix ? 'fix:format' : 'format', ['bun', ...fmtArgs], root, 'bun run format');
 
 if (fix) {
-  await runAsync(
-    'barrels:generate',
-    ['bun', 'scripts/generate-barrels.mjs'],
-    root,
-    'bun run barrels',
-  );
+  await runAsync('barrels:generate', ['bun', 'scripts/generate-barrels.mjs'], root, 'bun run barrels');
 } else {
-  await runAsync(
-    'barrels',
-    ['bun', 'scripts/generate-barrels.mjs', '--check'],
-    root,
-    'bun run barrels',
-  );
+  await runAsync('barrels', ['bun', 'scripts/generate-barrels.mjs', '--check'], root, 'bun run barrels');
 }
 
 if (fix) {
@@ -226,12 +190,7 @@ if (fix) {
     ordered
       .filter((pkg) => pkg.scripts?.['lint:fix'])
       .map((pkg) =>
-        runAsync(
-          `${pkg.dir}:lint:fix`,
-          ['bun', 'run', 'lint:fix'],
-          join(root, pkg.dir),
-          `bun run --filter ${pkg.name} lint:fix`,
-        ),
+        runAsync(`${pkg.dir}:lint:fix`, ['bun', 'run', 'lint:fix'], join(root, pkg.dir), `bun run --filter ${pkg.name} lint:fix`),
       ),
   );
 } else {
@@ -241,34 +200,13 @@ if (fix) {
     const scripts = pkg.scripts ?? {};
     const skipSlowStatic = fast && pkg.dir === 'apps/web';
     if (scripts.check && !skipSlowStatic) {
-      staticTasks.push(
-        runAsync(
-          `${pkg.dir}:check`,
-          ['bun', 'run', 'check'],
-          dir,
-          `bun run --filter ${pkg.name} check`,
-        ),
-      );
+      staticTasks.push(runAsync(`${pkg.dir}:check`, ['bun', 'run', 'check'], dir, `bun run --filter ${pkg.name} check`));
     }
     if (scripts.lint && !fast) {
-      staticTasks.push(
-        runAsync(
-          `${pkg.dir}:lint`,
-          ['bun', 'run', 'lint'],
-          dir,
-          `bun run --filter ${pkg.name} lint`,
-        ),
-      );
+      staticTasks.push(runAsync(`${pkg.dir}:lint`, ['bun', 'run', 'lint'], dir, `bun run --filter ${pkg.name} lint`));
     }
     if (scripts['lint:type'] && typeLint) {
-      staticTasks.push(
-        runAsync(
-          `${pkg.dir}:lint:type`,
-          ['bun', 'run', 'lint:type'],
-          dir,
-          `bun run --filter ${pkg.name} lint:type`,
-        ),
-      );
+      staticTasks.push(runAsync(`${pkg.dir}:lint:type`, ['bun', 'run', 'lint:type'], dir, `bun run --filter ${pkg.name} lint:type`));
     }
   }
   await Promise.all(staticTasks);
@@ -282,9 +220,7 @@ if (fix) {
       if (pkg === undefined) return;
       const dir = join(root, pkg.dir);
       const flags = testFlagsFor(pkg);
-      const argv = all
-        ? ['bun', 'test', ...flags]
-        : ['bun', 'test', `--changed=${baseRef}`, ...flags];
+      const argv = all ? ['bun', 'test', ...flags] : ['bun', 'test', `--changed=${baseRef}`, ...flags];
       const label = `${pkg.dir}:${all ? 'test:run' : 'test:changed'}`;
       await runAsync(label, argv, dir, `cd ${pkg.dir} && ${argv.join(' ')}`);
     }
@@ -294,12 +230,7 @@ if (fix) {
 
   const webPkg = ordered.find((pkg) => pkg.dir === 'apps/web');
   if (build && webPkg?.scripts?.build) {
-    await runAsync(
-      'apps/web:build',
-      ['bun', 'run', 'build'],
-      join(root, webPkg.dir),
-      'bun run build',
-    );
+    await runAsync('apps/web:build', ['bun', 'run', 'build'], join(root, webPkg.dir), 'bun run build');
   }
 }
 
@@ -308,21 +239,7 @@ const wallMs = Date.now() - runStartedAt;
 if (jsonPath) {
   writeFileSync(
     jsonPath,
-    JSON.stringify(
-      {
-        base: baseRef,
-        all,
-        fast,
-        fix,
-        typeLint,
-        wallMs,
-        generatedAt: new Date().toISOString(),
-        results,
-        failures,
-      },
-      null,
-      2,
-    ),
+    JSON.stringify({ base: baseRef, all, fast, fix, typeLint, wallMs, generatedAt: new Date().toISOString(), results, failures }, null, 2),
   );
 }
 process.stdout.write(

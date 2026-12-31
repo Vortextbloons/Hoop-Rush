@@ -8,16 +8,12 @@ import { mean } from '../domain/math.ts';
 export { mean };
 
 export function teamRoster(state: UniverseState, teamId: string): UniversePlayer[] {
-  return state.players
-    .filter((player) => player.teamId === teamId)
-    .sort((left, right) => compareIds(left.playerId, right.playerId));
+  return state.players.filter((player) => player.teamId === teamId).sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 
 export function sortedByOverall(players: readonly UniversePlayer[]): UniversePlayer[] {
   return [...players].sort(
-    (left, right) =>
-      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-      compareIds(left.playerId, right.playerId),
+    (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
   );
 }
 
@@ -45,25 +41,16 @@ export function classifyUniversePlayerRole(player: UniversePlayer): UniversePlay
   const ratings = player.detailedRatings;
   const big = canPlay(player.positions.playable, 'C') || player.positions.primary === 'PF';
   if (big) {
-    const rim =
-      (ratings.block + ratings.interiorDefense + ratings.defensiveRebound + ratings.strength) / 4;
-    const stretch =
-      (ratings.threePoint + ratings.midrange + ratings.freeThrow + ratings.offensiveIq) / 4;
-    const glass =
-      (ratings.offensiveRebound +
-        ratings.defensiveRebound +
-        ratings.strength +
-        ratings.interiorDefense) /
-      4;
+    const rim = (ratings.block + ratings.interiorDefense + ratings.defensiveRebound + ratings.strength) / 4;
+    const stretch = (ratings.threePoint + ratings.midrange + ratings.freeThrow + ratings.offensiveIq) / 4;
+    const glass = (ratings.offensiveRebound + ratings.defensiveRebound + ratings.strength + ratings.interiorDefense) / 4;
     if (stretch >= rim && stretch >= glass && ratings.threePoint >= 66) return 'stretch-big';
     if (rim >= glass) return 'rim-protector';
     return 'glass-cleaner';
   }
   const handle = (ratings.ballHandling + ratings.passing + ratings.offensiveIq + ratings.speed) / 4;
-  const shoot =
-    (ratings.threePoint + ratings.midrange + ratings.freeThrow + ratings.offensiveIq) / 4;
-  const defense =
-    (ratings.perimeterDefense + ratings.steal + ratings.defensiveIq + ratings.speed) / 4;
+  const shoot = (ratings.threePoint + ratings.midrange + ratings.freeThrow + ratings.offensiveIq) / 4;
+  const defense = (ratings.perimeterDefense + ratings.steal + ratings.defensiveIq + ratings.speed) / 4;
   if (player.positions.primary === 'PG' || (handle >= 70 && handle >= shoot && handle >= defense)) {
     return 'ballhandler';
   }
@@ -122,11 +109,7 @@ export function roleFitScoreFor(input: {
   switch (need) {
     case 'ballhandler':
       skill =
-        0.35 * ratings.ballHandling +
-        0.25 * ratings.passing +
-        0.2 * ratings.offensiveIq +
-        0.1 * ratings.speed +
-        0.1 * ratings.threePoint;
+        0.35 * ratings.ballHandling + 0.25 * ratings.passing + 0.2 * ratings.offensiveIq + 0.1 * ratings.speed + 0.1 * ratings.threePoint;
       break;
     case 'rim-protector':
       skill =
@@ -162,11 +145,7 @@ export function roleFitScoreFor(input: {
       break;
     case 'wing-defender':
       skill =
-        0.35 * ratings.perimeterDefense +
-        0.2 * ratings.steal +
-        0.2 * ratings.defensiveIq +
-        0.15 * ratings.speed +
-        0.1 * ratings.threePoint;
+        0.35 * ratings.perimeterDefense + 0.2 * ratings.steal + 0.2 * ratings.defensiveIq + 0.15 * ratings.speed + 0.1 * ratings.threePoint;
       break;
   }
   const overall = player.summaryRatings.overallRating;
@@ -204,28 +183,15 @@ export function specialistCandidatesFor(players: readonly UniversePlayer[]): Spe
   for (const player of players) {
     const r = player.detailedRatings;
     if (canPlay(player.positions.playable, 'C') || canPlay(player.positions.playable, 'PF')) {
-      const score =
-        0.45 * r.block + 0.25 * r.interiorDefense + 0.18 * r.defensiveRebound + 0.12 * r.strength;
+      const score = 0.45 * r.block + 0.25 * r.interiorDefense + 0.18 * r.defensiveRebound + 0.12 * r.strength;
       if (score >= 52) {
         candidates.push({ player, kind: 'shot-blocker', score });
       }
     }
-    if (
-      canPlay(player.positions.playable, 'PG') ||
-      canPlay(player.positions.playable, 'SG') ||
-      canPlay(player.positions.playable, 'SF')
-    ) {
+    if (canPlay(player.positions.playable, 'PG') || canPlay(player.positions.playable, 'SG') || canPlay(player.positions.playable, 'SF')) {
       const usage = player.tendencies.usageRate;
-      const microwave =
-        0.35 * r.threePoint +
-        0.22 * r.midrange +
-        0.15 * r.freeThrow +
-        0.13 * r.offensiveIq +
-        0.15 * Math.min(40, usage);
-      if (
-        (usage >= 20 || (r.threePoint >= 72 && (r.ballHandling >= 68 || r.offensiveIq >= 70))) &&
-        microwave >= 56
-      ) {
+      const microwave = 0.35 * r.threePoint + 0.22 * r.midrange + 0.15 * r.freeThrow + 0.13 * r.offensiveIq + 0.15 * Math.min(40, usage);
+      if ((usage >= 20 || (r.threePoint >= 72 && (r.ballHandling >= 68 || r.offensiveIq >= 70))) && microwave >= 56) {
         candidates.push({ player, kind: 'microwave-scorer', score: microwave });
       }
       const pest = 0.35 * r.steal + 0.3 * r.perimeterDefense + 0.2 * r.defensiveIq + 0.15 * r.speed;
@@ -236,9 +202,7 @@ export function specialistCandidatesFor(players: readonly UniversePlayer[]): Spe
   }
   return candidates.sort(
     (left, right) =>
-      right.score +
-        right.player.summaryRatings.overallRating * 0.12 -
-        (left.score + left.player.summaryRatings.overallRating * 0.12) ||
+      right.score + right.player.summaryRatings.overallRating * 0.12 - (left.score + left.player.summaryRatings.overallRating * 0.12) ||
       compareIds(left.player.playerId, right.player.playerId),
   );
 }
@@ -266,9 +230,7 @@ export function areBloodRivals(leftTeamId: string, rightTeamId: string): boolean
 
 export function isYoungCorePlayer(player: UniversePlayer): boolean {
   const overall = player.summaryRatings.overallRating;
-  return (
-    overall >= 82 || (player.age <= 23 && (overall >= 78 || player.potentialOverall - overall >= 8))
-  );
+  return overall >= 82 || (player.age <= 23 && (overall >= 78 || player.potentialOverall - overall >= 8));
 }
 
 export function playerSnapshot(player: UniversePlayer): UniverseExperimentPlayerSnapshot {
@@ -281,10 +243,7 @@ export function playerSnapshot(player: UniversePlayer): UniverseExperimentPlayer
   };
 }
 
-export function findPlayerByName(
-  state: UniverseState,
-  displayName: string,
-): UniversePlayer | undefined {
+export function findPlayerByName(state: UniverseState, displayName: string): UniversePlayer | undefined {
   return (
     state.players.find((player) => player.displayName === displayName) ??
     state.freeAgentPlayers.find((player) => player.displayName === displayName)
@@ -292,8 +251,7 @@ export function findPlayerByName(
 }
 
 export function teamNeedRole(roster: readonly UniversePlayer[]): UniversePlayerRole {
-  const countAt = (position: string): number =>
-    roster.filter((player) => player.positions.primary === position).length;
+  const countAt = (position: string): number => roster.filter((player) => player.positions.primary === position).length;
   if (countAt('PG') === 0) return 'ballhandler';
   if (countAt('C') === 0) return 'rim-protector';
   if (countAt('SF') + countAt('SG') <= 3) return 'wing-shooter';
@@ -302,29 +260,18 @@ export function teamNeedRole(roster: readonly UniversePlayer[]): UniversePlayerR
   return first === undefined ? 'wing-shooter' : classifyUniversePlayerRole(first);
 }
 
-export function describeReturn(
-  incomingPlayers: readonly UniverseExperimentPlayerSnapshot[],
-  incomingAssets: readonly string[],
-): string {
+export function describeReturn(incomingPlayers: readonly UniverseExperimentPlayerSnapshot[], incomingAssets: readonly string[]): string {
   const parts: string[] = [];
   for (const asset of incomingAssets) parts.push(asset);
   for (const player of incomingPlayers) {
-    parts.push(
-      `${player.displayName}${player.age === null ? '' : ` (${String(player.age)}, ${String(player.overall ?? 0)} OVR)`}`,
-    );
+    parts.push(`${player.displayName}${player.age === null ? '' : ` (${String(player.age)}, ${String(player.overall ?? 0)} OVR)`}`);
   }
   if (parts.length === 0) return 'no return';
-  return (
-    parts.slice(0, 4).join(' + ') + (parts.length > 4 ? ` + ${String(parts.length - 4)} more` : '')
-  );
+  return parts.slice(0, 4).join(' + ') + (parts.length > 4 ? ` + ${String(parts.length - 4)} more` : '');
 }
 
 export function proposalKey(proposal: TradeProposal): string {
   return JSON.stringify(
-    proposal.sides.map((side) => ({
-      teamId: side.teamId,
-      players: [...side.playerIds].sort(),
-      assets: [...side.assetIds].sort(),
-    })),
+    proposal.sides.map((side) => ({ teamId: side.teamId, players: [...side.playerIds].sort(), assets: [...side.assetIds].sort() })),
   );
 }

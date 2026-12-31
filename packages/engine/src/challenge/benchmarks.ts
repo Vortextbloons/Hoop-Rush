@@ -1,4 +1,5 @@
-import { SIMULATION_TENDENCIES, type SimulationPlayer, type SimulationRatings, type SimulationTeam } from '@hoop-rush/data-contracts';const SLOT_POSITIONS: SimulationPlayer['positions'][] = [['PG'], ['SG'], ['SF'], ['PF'], ['C']];
+import { SIMULATION_TENDENCIES, type SimulationPlayer, type SimulationRatings, type SimulationTeam } from '@hoop-rush/data-contracts';
+const SLOT_POSITIONS: SimulationPlayer['positions'][] = [['PG'], ['SG'], ['SF'], ['PF'], ['C']];
 function scaleRatings(targetCenter: number): SimulationRatings {
   const base: SimulationRatings = {
     insideScoring: 78,
@@ -22,10 +23,7 @@ function scaleRatings(targetCenter: number): SimulationRatings {
   };
   const shifted = {} as SimulationRatings;
   for (const [key, value] of Object.entries(base)) {
-    shifted[key as keyof SimulationRatings] = Math.max(
-      30,
-      Math.min(95, Math.round(value + (targetCenter - 65))),
-    );
+    shifted[key as keyof SimulationRatings] = Math.max(30, Math.min(95, Math.round(value + (targetCenter - 65))));
   }
   return shifted;
 }
@@ -47,10 +45,7 @@ function benchmarkTeam(teamId: string, displayName: string, targetCenter: number
 export const WEAK_BENCHMARK = benchmarkTeam('benchmark-weak', 'Benchmark Weak', 48);
 export const MEDIUM_BENCHMARK = benchmarkTeam('benchmark-medium', 'Benchmark Medium', 65);
 export const STRONG_BENCHMARK = benchmarkTeam('benchmark-strong', 'Benchmark Strong', 85);
-export const BENCHMARK_WEIGHTS: ReadonlyArray<{
-  team: SimulationTeam;
-  weight: number;
-}> = [
+export const BENCHMARK_WEIGHTS: ReadonlyArray<{ team: SimulationTeam; weight: number }> = [
   { team: STRONG_BENCHMARK, weight: 0.25 },
   { team: MEDIUM_BENCHMARK, weight: 0.5 },
   { team: WEAK_BENCHMARK, weight: 0.25 },

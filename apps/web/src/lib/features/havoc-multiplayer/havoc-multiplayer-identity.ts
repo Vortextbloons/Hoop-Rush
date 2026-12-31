@@ -1,6 +1,10 @@
 import { friendlyMultiplayerError } from '../multiplayer/errors';
 import { multiplayerInviteLink } from '../multiplayer/invite-link';
-import { havocMultiplayerRoomCodeSchema, havocMultiplayerRoomMembershipSchema, type HavocMultiplayerRoomMembership } from '@hoop-rush/data-contracts';
+import {
+  havocMultiplayerRoomCodeSchema,
+  havocMultiplayerRoomMembershipSchema,
+  type HavocMultiplayerRoomMembership,
+} from '@hoop-rush/data-contracts';
 import { createMembershipStore } from '#lib/multiplayer-membership.js';
 
 export function inviteLinkForHavocMultiplayerCode(code: string): string {
@@ -10,9 +14,7 @@ export function inviteLinkForHavocMultiplayerCode(code: string): string {
 
 export function friendlyHavocMultiplayerError(error: unknown): string {
   return friendlyMultiplayerError(error, (message) =>
-    !message.includes('code-expired') && (message.includes('expiry') || message.includes('expired'))
-      ? 'That room has expired.'
-      : null,
+    !message.includes('code-expired') && (message.includes('expiry') || message.includes('expired')) ? 'That room has expired.' : null,
   );
 }
 
@@ -28,9 +30,7 @@ export function saveHavocMultiplayerMembership(membership: StoredHavocMultiplaye
   membershipStore.save(membership);
 }
 
-export function loadHavocMultiplayerMembership(
-  roomId: string,
-): StoredHavocMultiplayerMembership | null {
+export function loadHavocMultiplayerMembership(roomId: string): StoredHavocMultiplayerMembership | null {
   return membershipStore.load(roomId);
 }
 

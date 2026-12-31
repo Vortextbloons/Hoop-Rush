@@ -1,9 +1,4 @@
-import type {
-  UniverseCommand,
-  UniverseCommandRejection,
-  UniverseGamePlayback,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
+import type { UniverseCommand, UniverseCommandRejection, UniverseGamePlayback, UniverseState } from '@hoop-rush/data-contracts';
 import type { UniverseCommandEnvironment, UniverseCommandOutcome } from '../command-results.ts';
 
 export type { UniverseCommandEnvironment, UniverseCommandOutcome };
@@ -32,21 +27,10 @@ export type CommandHandler<K extends UniverseCommand['type']> = (
   ctx: CommandContext<Extract<UniverseCommand, { type: K }>>,
 ) => CommandHandlerResult;
 
-export type CommandHandlerMap = {
-  [K in UniverseCommand['type']]: CommandHandler<K>;
-};
+export type CommandHandlerMap = { [K in UniverseCommand['type']]: CommandHandler<K> };
 
-export function ok(
-  summary: string,
-  notes: readonly string[] = [],
-  playback?: UniverseGamePlayback | null,
-): CommandSuccess {
-  return {
-    ok: true,
-    summary,
-    notes: [...notes],
-    ...(playback === undefined ? {} : { playback }),
-  };
+export function ok(summary: string, notes: readonly string[] = [], playback?: UniverseGamePlayback | null): CommandSuccess {
+  return { ok: true, summary, notes: [...notes], ...(playback === undefined ? {} : { playback }) };
 }
 
 export function reject(code: string, message: string): CommandFailure {
@@ -57,11 +41,7 @@ export function fail(code: string, error: unknown, fallback: string): CommandFai
   return reject(code, error instanceof Error ? error.message : fallback);
 }
 
-export function guard(
-  code: string,
-  fallback: string,
-  run: () => CommandHandlerResult,
-): CommandHandlerResult {
+export function guard(code: string, fallback: string, run: () => CommandHandlerResult): CommandHandlerResult {
   try {
     return run();
   } catch (error) {
@@ -69,16 +49,10 @@ export function guard(
   }
 }
 
-export function requirePhase(
-  ctx: CommandContext,
-  expected: string | readonly string[],
-): CommandFailure | null {
+export function requirePhase(ctx: CommandContext, expected: string | readonly string[]): CommandFailure | null {
   const allowed = typeof expected === 'string' ? [expected] : expected;
   if (allowed.includes(ctx.next.phase)) return null;
-  return reject(
-    'phase-mismatch',
-    `${ctx.command.type} requires phase ${allowed.join(' or ')} (current ${ctx.next.phase})`,
-  );
+  return reject('phase-mismatch', `${ctx.command.type} requires phase ${allowed.join(' or ')} (current ${ctx.next.phase})`);
 }
 
 export function counted(count: number, singular: string, plural: string = `${singular}s`): string {

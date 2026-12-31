@@ -24,19 +24,9 @@
 
 {#if player !== null}
   {#await import('./SlotPickerDialog.svelte')}
-    <p role="status" class="px-4 py-3 font-mono text-xs text-muted-foreground">
-      Opening lineup picker…
-    </p>
+    <p role="status" class="px-4 py-3 font-mono text-xs text-muted-foreground">Opening lineup picker…</p>
   {:then { default: SlotPickerDialog }}
-    <SlotPickerDialog
-      {player}
-      {slots}
-      {manifest}
-      {presentation}
-      {allowDisplacement}
-      {onplace}
-      {onclose}
-    />
+    <SlotPickerDialog {player} {slots} {manifest} {presentation} {allowDisplacement} {onplace} {onclose} />
   {:catch}
     <p role="alert" class="px-4 py-3 text-sm text-negative">
       The lineup picker failed to load. Check your connection and select the player again.

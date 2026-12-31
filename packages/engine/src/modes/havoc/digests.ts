@@ -18,10 +18,7 @@ export function havocGameTapeDigest(tape: HavocGameTape): string {
   return digestOf(HAVOC_TAPE_DIGEST_PREFIX, tape);
 }
 
-export function havocGameSummaryOf(
-  result: HavocGameResult,
-  resultDigest: string,
-): HavocGameSummary {
+export function havocGameSummaryOf(result: HavocGameResult, resultDigest: string): HavocGameSummary {
   const human = result.humanSide === 'home' ? result.home : result.away;
   const opponent = result.humanSide === 'home' ? result.away : result.home;
   return {
@@ -33,10 +30,7 @@ export function havocGameSummaryOf(
     humanScore: human.points,
     opponentScore: opponent.points,
     outcome: human.points > opponent.points ? 'win' : 'loss',
-    periods: {
-      human: [...human.periods],
-      opponent: [...opponent.periods],
-    },
+    periods: { human: [...human.periods], opponent: [...opponent.periods] },
     overtimePeriods: result.overtimePeriods,
     adjustments: human.adjustments,
     resultDigest,

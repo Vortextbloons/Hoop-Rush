@@ -58,13 +58,11 @@
 /* Mount entrances. Fill backwards (not both) so the end state never leaves a
  * permanent transform on ancestors of sticky/fixed chrome. */
 .ui-enter {
-  animation: ui-enter var(--ui-dur-panel, 280ms) var(--ui-ease-out, cubic-bezier(0.22, 1, 0.36, 1))
-    backwards;
+  animation: ui-enter var(--ui-dur-panel, 280ms) var(--ui-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 .ui-enter-fast {
-  animation: ui-enter-fast var(--ui-dur-base, 220ms)
-    var(--ui-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+  animation: ui-enter-fast var(--ui-dur-base, 220ms) var(--ui-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 .ui-fade-enter {

@@ -1,8 +1,4 @@
-export {
-  createBrowserUniverseSession,
-  type BrowserUniverseSession,
-  type BrowserUniverseSessionOptions,
-} from './universe-session.ts';
+export { createBrowserUniverseSession, type BrowserUniverseSession, type BrowserUniverseSessionOptions } from './universe-session.ts';
 export {
   UniverseWorkerTransport,
   type UniverseQueryOptions,

@@ -22,11 +22,7 @@ export function buildFacts(result: GameResult): ExplanationFact[] {
       kind: 'turnoverMargin',
       teamId: winner.teamId,
       magnitude: turnoverDiff,
-      evidence: {
-        teamTurnovers: winner.box.turnovers,
-        opponentTurnovers: loser.box.turnovers,
-        margin: turnoverDiff,
-      },
+      evidence: { teamTurnovers: winner.box.turnovers, opponentTurnovers: loser.box.turnovers, margin: turnoverDiff },
       playerIds: [],
     });
   }

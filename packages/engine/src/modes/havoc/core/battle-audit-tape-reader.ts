@@ -182,11 +182,7 @@ export class TapeAuditReader {
       case 'oops-all-centers':
         return event.ownerInstanceId;
       case 'hostile-takeover':
-        return field === 6
-          ? event.ownerInstanceId
-          : field === 8
-            ? event.fromInstanceId
-            : event.toInstanceId;
+        return field === 6 ? event.ownerInstanceId : field === 8 ? event.fromInstanceId : event.toInstanceId;
       default:
         return '';
     }
@@ -299,16 +295,12 @@ export class TapeAuditReader {
   }
 
   scoringAddendSource(record: number, index: number): string {
-    const addend = (this.tape.scoring[record] as TapeScoring).addends[
-      index
-    ] as TapeScoring['addends'][number];
+    const addend = (this.tape.scoring[record] as TapeScoring).addends[index] as TapeScoring['addends'][number];
     return addend.source;
   }
 
   scoringAddendPoints(record: number, index: number): number {
-    const addend = (this.tape.scoring[record] as TapeScoring).addends[
-      index
-    ] as TapeScoring['addends'][number];
+    const addend = (this.tape.scoring[record] as TapeScoring).addends[index] as TapeScoring['addends'][number];
     return addend.points;
   }
 
@@ -317,16 +309,12 @@ export class TapeAuditReader {
   }
 
   scoringMultiplierSource(record: number, index: number): string {
-    const multiplier = (this.tape.scoring[record] as TapeScoring).multipliers[
-      index
-    ] as TapeScoring['multipliers'][number];
+    const multiplier = (this.tape.scoring[record] as TapeScoring).multipliers[index] as TapeScoring['multipliers'][number];
     return multiplier.source;
   }
 
   scoringMultiplierFactor(record: number, index: number): number {
-    const multiplier = (this.tape.scoring[record] as TapeScoring).multipliers[
-      index
-    ] as TapeScoring['multipliers'][number];
+    const multiplier = (this.tape.scoring[record] as TapeScoring).multipliers[index] as TapeScoring['multipliers'][number];
     return multiplier.factor;
   }
 
@@ -378,10 +366,7 @@ export class TapeAuditReader {
     }
   }
 
-  substitutionOutRecord(
-    _handle: AuditHandle,
-    activeParticipant: AuditParticipantRecord | undefined,
-  ): AuditParticipantRecord | undefined {
+  substitutionOutRecord(_handle: AuditHandle, activeParticipant: AuditParticipantRecord | undefined): AuditParticipantRecord | undefined {
     return activeParticipant;
   }
 
@@ -400,10 +385,7 @@ export class TapeAuditReader {
     return undefined;
   }
 
-  forEachFoulState(
-    states: ReadonlyMap<AuditHandle, AuditFoulState>,
-    visit: (handle: AuditHandle, state: AuditFoulState) => void,
-  ): void {
+  forEachFoulState(states: ReadonlyMap<AuditHandle, AuditFoulState>, visit: (handle: AuditHandle, state: AuditFoulState) => void): void {
     for (const [handle, state] of states) visit(handle, state);
   }
 }

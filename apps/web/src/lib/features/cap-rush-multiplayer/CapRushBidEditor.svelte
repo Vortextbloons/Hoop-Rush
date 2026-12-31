@@ -72,11 +72,7 @@
 
   <form class="flex flex-col gap-2" onsubmit={submit} novalidate>
     <label class="flex flex-col gap-1">
-      <span
-        class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
-      >
-        Total bid
-      </span>
+      <span class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase"> Total bid </span>
       <span
         class="flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 focus-within:ring-2 focus-within:ring-ring"
       >
@@ -105,9 +101,7 @@
     {:else if draft.malformed}
       <p class="text-[11px] text-negative">Enter whole dollars only, for example 12,500,000.</p>
     {:else if draft.stale && proposed !== null}
-      <div
-        class="flex flex-wrap items-center gap-2 rounded-lg border border-accent/40 bg-accent/5 px-2.5 py-1.5"
-      >
+      <div class="flex flex-wrap items-center gap-2 rounded-lg border border-accent/40 bg-accent/5 px-2.5 py-1.5">
         <p class="text-[11px] leading-snug">Next legal bid is {exactMoney(minimum)}.</p>
         <Button tone="secondary" size="sm" class="min-h-11" onclick={() => draft.useMinimum()}>
           Use next bid {money(minimum)}
@@ -129,9 +123,7 @@
 
     {@render children?.()}
 
-    <div
-      class="sticky bottom-0 z-10 -mx-1 bg-card px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:pb-0"
-    >
+    <div class="sticky bottom-0 z-10 -mx-1 bg-card px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:pb-0">
       <Button tone="primary" type="submit" class="min-h-12 w-full" disabled={!canSubmit}>
         Place bid {proposed === null ? '' : money(proposed)}
       </Button>

@@ -1,15 +1,5 @@
-import type {
-  PickProtection,
-  Position,
-  SeasonDraftCatalog,
-  Seed,
-  TradeLeagueSnapshot,
-  TradePickRound,
-} from '@hoop-rush/data-contracts';
-import {
-  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
-  tradeLeagueSnapshotSchema,
-} from '@hoop-rush/data-contracts';
+import type { PickProtection, Position, SeasonDraftCatalog, Seed, TradeLeagueSnapshot, TradePickRound } from '@hoop-rush/data-contracts';
+import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, tradeLeagueSnapshotSchema } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
 import { clamp, compareIds } from '../domain/math.ts';
 import { fairSalaryDollarsFor, tradeSeasonKey } from './valuation.ts';
@@ -41,9 +31,7 @@ const TRADE_SNAPSHOT_MAX_ROSTER_SIZE = 20;
 const MAX_CONTRACT_SALARY_DOLLARS = 60_000_000;
 const MIN_CONTRACT_SALARY_DOLLARS = 1_000_000;
 
-export function tradeProspectsFromDraftCatalog(
-  catalog: SeasonDraftCatalog,
-): TradeSnapshotProspect[] {
+export function tradeProspectsFromDraftCatalog(catalog: SeasonDraftCatalog): TradeSnapshotProspect[] {
   return catalog.candidates.map((candidate) => ({
     playerId: candidate.playerId,
     displayName: candidate.displayName,
@@ -123,10 +111,7 @@ interface TeamBuild {
   strength: number;
 }
 
-function pickHighestVersion(
-  existing: TradeSnapshotProspect | undefined,
-  candidate: TradeSnapshotProspect,
-): TradeSnapshotProspect {
+function pickHighestVersion(existing: TradeSnapshotProspect | undefined, candidate: TradeSnapshotProspect): TradeSnapshotProspect {
   if (existing === undefined) return candidate;
   const existingYear = seasonStartYear(existing.seasonKey);
   const candidateYear = seasonStartYear(candidate.seasonKey);
@@ -145,10 +130,7 @@ function pickHighestVersion(
 function selectRosters(
   input: BuildTradeLeagueSnapshotInput,
   rosterSize: number,
-): {
-  readonly rosters: ReadonlyMap<string, readonly TradeSnapshotProspect[]>;
-  readonly earliestSeasonYear: ReadonlyMap<string, number>;
-} {
+): { readonly rosters: ReadonlyMap<string, readonly TradeSnapshotProspect[]>; readonly earliestSeasonYear: ReadonlyMap<string, number> } {
   const teams = [...input.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
   const teamIds = new Set(teams.map((team) => team.teamId));
   const earliestSeasonYear = new Map<string, number>();
@@ -161,8 +143,7 @@ function selectRosters(
   }
 
   const candidates = input.prospects.filter(
-    (prospect) =>
-      teamIds.has(prospect.franchiseId) && seasonStartYear(prospect.seasonKey) <= input.seasonYear,
+    (prospect) => teamIds.has(prospect.franchiseId) && seasonStartYear(prospect.seasonKey) <= input.seasonYear,
   );
   const latestByPlayer = new Map<string, TradeSnapshotProspect>();
   for (const candidate of candidates) {
@@ -220,9 +201,7 @@ function selectRosters(
   for (const team of teams) {
     const roster = selected.get(team.teamId) ?? [];
     if (roster.length === 0) {
-      throw new Error(
-        `trade snapshot: team ${team.teamId} has no prospects on or before ${String(input.seasonYear)}`,
-      );
+      throw new Error(`trade snapshot: team ${team.teamId} has no prospects on or before ${String(input.seasonYear)}`);
     }
   }
 
@@ -278,10 +257,7 @@ function roundSalaryToHundredThousands(value: number): number {
   return Math.round(value / 100_000) * 100_000;
 }
 
-function selectBloatTargets(
-  players: readonly RawPlayer[],
-  seasonYear: number,
-): ReadonlySet<string> {
+function selectBloatTargets(players: readonly RawPlayer[], seasonYear: number): ReadonlySet<string> {
   const candidates = players
     .filter((player) => player.age >= 31 && player.overall >= 70)
     .sort((left, right) => {
@@ -310,9 +286,7 @@ function buildPlayers(
   winsByTeam: ReadonlyMap<string, number>,
 ): RawPlayer[] {
   const rawPlayers: RawPlayer[] = [];
-  for (const team of [...input.teams].sort((left, right) =>
-    compareIds(left.teamId, right.teamId),
-  )) {
+  for (const team of [...input.teams].sort((left, right) => compareIds(left.teamId, right.teamId))) {
     const roster = rosters.get(team.teamId) ?? [];
     for (const prospect of roster) {
       const debutYear = earliestSeasonYear.get(prospect.playerId) ?? input.seasonYear;
@@ -326,13 +300,7 @@ function buildPlayers(
         age,
         overall: prospect.overall,
         positions,
-        contract: {
-          salaryDollars: 0,
-          yearsRemaining: 1,
-          rookieScale: false,
-          option: false,
-          birdRights: false,
-        },
+        contract: { salaryDollars: 0, yearsRemaining: 1, rookieScale: false, option: false, birdRights: false },
       });
     }
   }
@@ -343,13 +311,8 @@ function buildPlayers(
     const wins = winsByTeamMap.get(player.teamId) ?? 41;
     const winPct = wins / NBA_REGULAR_SEASON_GAMES_PER_TEAM;
     const teamSpendingFactor = 0.74 + 0.68 * winPct;
-    const experienceYears = Math.max(
-      0,
-      input.seasonYear - (earliestSeasonYear.get(player.playerId) ?? input.seasonYear),
-    );
-    const rng = createRng(
-      `${input.seed}:trade-snapshot:contract:${String(input.seasonYear)}:${player.playerId}`,
-    );
+    const experienceYears = Math.max(0, input.seasonYear - (earliestSeasonYear.get(player.playerId) ?? input.seasonYear));
+    const rng = createRng(`${input.seed}:trade-snapshot:contract:${String(input.seasonYear)}:${player.playerId}`);
     const rookieScale = player.age <= 23 && experienceYears <= 3;
     const option = rookieScale || (player.age <= 28 && rng.chance(0.25));
     const birdRights = experienceYears >= 4 || rng.chance(0.35);
@@ -375,21 +338,12 @@ function buildPlayers(
       MIN_CONTRACT_SALARY_DOLLARS,
       MAX_CONTRACT_SALARY_DOLLARS,
     );
-    player.contract = {
-      salaryDollars,
-      yearsRemaining: clamp(yearsRemaining, 1, 5),
-      rookieScale,
-      option,
-      birdRights,
-    };
+    player.contract = { salaryDollars, yearsRemaining: clamp(yearsRemaining, 1, 5), rookieScale, option, birdRights };
   }
   return rawPlayers;
 }
 
-function buildDraftAssets(
-  input: BuildTradeLeagueSnapshotInput,
-  builds: readonly TeamBuild[],
-): Map<string, RawDraftAssetOrSwap[]> {
+function buildDraftAssets(input: BuildTradeLeagueSnapshotInput, builds: readonly TeamBuild[]): Map<string, RawDraftAssetOrSwap[]> {
   const assetsByTeam = new Map<string, RawDraftAssetOrSwap[]>();
   for (const build of builds) assetsByTeam.set(build.teamId, []);
   const orderedBuilds = [...builds].sort((left, right) => {
@@ -402,9 +356,7 @@ function buildDraftAssets(
     if (assets === undefined) continue;
     for (let offset = 1; offset <= 5; offset += 1) {
       const year = input.seasonYear + offset;
-      const rng = createRng(
-        `${input.seed}:trade-snapshot:picks:${String(input.seasonYear)}:${build.teamId}:${String(year)}`,
-      );
+      const rng = createRng(`${input.seed}:trade-snapshot:picks:${String(input.seasonYear)}:${build.teamId}:${String(year)}`);
       const firstProtection = protectionForRoll(rng.next());
       assets.push({
         assetId: `pick-${build.teamId}-${String(year)}-r1`,
@@ -438,36 +390,28 @@ function buildDraftAssets(
         `${input.seed}:trade-snapshot:swaps:${String(input.seasonYear)}:${String(year)}:${owner.teamId}:${counterparty.teamId}`,
       );
       const protection: PickProtection = rng.chance(0.7) ? 'unprotected' : 'top-3';
-      assetsByTeam.get(owner.teamId)?.push({
-        assetId: `swap-${owner.teamId}-${counterparty.teamId}-${String(year)}-r1`,
-        kind: 'swap',
-        counterpartyTeamId: counterparty.teamId,
-        round: 1,
-        year,
-        protection,
-      });
+      assetsByTeam
+        .get(owner.teamId)
+        ?.push({
+          assetId: `swap-${owner.teamId}-${counterparty.teamId}-${String(year)}-r1`,
+          kind: 'swap',
+          counterpartyTeamId: counterparty.teamId,
+          round: 1,
+          year,
+          protection,
+        });
     }
   }
   return assetsByTeam;
 }
 
-export function buildTradeLeagueSnapshot(
-  input: BuildTradeLeagueSnapshotInput,
-): TradeLeagueSnapshot {
+export function buildTradeLeagueSnapshot(input: BuildTradeLeagueSnapshotInput): TradeLeagueSnapshot {
   if (!Number.isInteger(input.seasonYear) || input.seasonYear < 1900 || input.seasonYear > 2100) {
-    throw new Error(
-      `trade snapshot: seasonYear must be a four-digit year (got ${String(input.seasonYear)})`,
-    );
+    throw new Error(`trade snapshot: seasonYear must be a four-digit year (got ${String(input.seasonYear)})`);
   }
   const rosterSize = input.rosterSize ?? TRADE_SNAPSHOT_DEFAULT_ROSTER_SIZE;
-  if (
-    !Number.isInteger(rosterSize) ||
-    rosterSize < 1 ||
-    rosterSize > TRADE_SNAPSHOT_MAX_ROSTER_SIZE
-  ) {
-    throw new Error(
-      `trade snapshot: rosterSize must be 1..${String(TRADE_SNAPSHOT_MAX_ROSTER_SIZE)} (got ${String(rosterSize)})`,
-    );
+  if (!Number.isInteger(rosterSize) || rosterSize < 1 || rosterSize > TRADE_SNAPSHOT_MAX_ROSTER_SIZE) {
+    throw new Error(`trade snapshot: rosterSize must be 1..${String(TRADE_SNAPSHOT_MAX_ROSTER_SIZE)} (got ${String(rosterSize)})`);
   }
   const teamIds = new Set<string>();
   for (const team of input.teams) {
@@ -491,14 +435,7 @@ export function buildTradeLeagueSnapshot(
       const overalls = roster.map((prospect) => prospect.overall).sort((a, b) => b - a);
       const topFive = overalls.slice(0, 5).reduce((total, overall) => total + overall, 0);
       const depth = overalls.slice(5).reduce((total, overall) => total + overall, 0) * 0.15;
-      return {
-        teamId: team.teamId,
-        displayName: team.displayName,
-        roster,
-        wins: 41,
-        losses: 41,
-        strength: topFive + depth,
-      };
+      return { teamId: team.teamId, displayName: team.displayName, roster, wins: 41, losses: 41, strength: topFive + depth };
     });
   assignWins(builds, input.seed, input.seasonYear);
   const winsByTeam = new Map(builds.map((build) => [build.teamId, build.wins]));
@@ -515,9 +452,7 @@ export function buildTradeLeagueSnapshot(
         displayName: team.displayName,
         wins,
         losses: NBA_REGULAR_SEASON_GAMES_PER_TEAM - wins,
-        draftAssets: [...(assetsByTeam.get(team.teamId) ?? [])].sort((left, right) =>
-          compareIds(left.assetId, right.assetId),
-        ),
+        draftAssets: [...(assetsByTeam.get(team.teamId) ?? [])].sort((left, right) => compareIds(left.assetId, right.assetId)),
       };
     });
   rawPlayers.sort((left, right) => {
@@ -525,12 +460,7 @@ export function buildTradeLeagueSnapshot(
     return compareIds(left.playerId, right.playerId);
   });
 
-  return tradeLeagueSnapshotSchema.parse({
-    schemaVersion: 1,
-    seasonYear: input.seasonYear,
-    teams: rawTeams,
-    players: rawPlayers,
-  });
+  return tradeLeagueSnapshotSchema.parse({ schemaVersion: 1, seasonYear: input.seasonYear, teams: rawTeams, players: rawPlayers });
 }
 
 export function tradeSnapshotSeasonKey(seasonYear: number): string {

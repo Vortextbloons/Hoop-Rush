@@ -1,6 +1,5 @@
 <script module lang="ts">
-  export type DraftSlotConfirmState =
-    'open' | 'displace' | 'swap' | 'self' | 'blocked' | 'cant-play';
+  export type DraftSlotConfirmState = 'open' | 'displace' | 'swap' | 'self' | 'blocked' | 'cant-play';
 </script>
 
 <script lang="ts">
@@ -26,13 +25,7 @@
   } = $props();
 
   const tone = $derived(
-    state === 'open'
-      ? 'open'
-      : state === 'displace' || state === 'swap'
-        ? 'move'
-        : state === 'self'
-          ? 'self'
-          : 'muted',
+    state === 'open' ? 'open' : state === 'displace' || state === 'swap' ? 'move' : state === 'self' ? 'self' : 'muted',
   );
   const disabled = $derived(state === 'self' || state === 'blocked' || state === 'cant-play');
 </script>
@@ -44,9 +37,7 @@
       <span class="font-mono text-[11px] tracking-wide uppercase">Current</span>
     {:else if state === 'displace' && movesLabel !== null}
       <ArrowRight class="h-4 w-4 shrink-0 text-accent" />
-      <span
-        class="min-w-0 text-right font-mono text-[11px] leading-tight tracking-wide uppercase text-accent"
-      >
+      <span class="min-w-0 text-right font-mono text-[11px] leading-tight tracking-wide uppercase text-accent">
         {movesLabel}
       </span>
     {:else if state === 'swap'}

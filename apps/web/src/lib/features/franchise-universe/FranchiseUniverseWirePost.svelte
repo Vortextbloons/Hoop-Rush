@@ -1,27 +1,11 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
   import type { FranchiseUniverseTeam, WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
-  import {
-    BadgeCheck,
-    Bookmark,
-    Check,
-    Eye,
-    Flame,
-    Heart,
-    MessageCircle,
-    Repeat2,
-    Share2,
-  } from '@lucide/svelte';
+  import { BadgeCheck, Bookmark, Check, Eye, Flame, Heart, MessageCircle, Repeat2, Share2 } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import FranchiseUniverseWireAvatar from './FranchiseUniverseWireAvatar.svelte';
   import { cleanWireText, teamIdentityOf, wirePersonaMeta } from './universe-presentation.js';
-  import {
-    formatSocialCount,
-    wireEngagementForPost,
-    wireHeatLabel,
-    wirePostAgeLabel,
-    wireRepliesForPost,
-  } from './universe-wire-social.js';
+  import { formatSocialCount, wireEngagementForPost, wireHeatLabel, wirePostAgeLabel, wireRepliesForPost } from './universe-wire-social.js';
 
   export interface WirePostAuthor {
     readonly name: string;
@@ -115,31 +99,22 @@
 
   <div class="min-w-0 flex-1">
     <header class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-      <strong class="hs-wire-post-name text-[var(--hs-ink)] hs-type-body font-bold truncate"
-        >{account.name}</strong
-      >
+      <strong class="hs-wire-post-name text-[var(--hs-ink)] hs-type-body font-bold truncate">{account.name}</strong>
       {#if account.verified}
         <span class="hs-wire-post-verified">
           <BadgeCheck size={15} aria-label="Verified account" />
         </span>
       {/if}
-      <span class="hs-wire-post-handle text-[var(--hs-dim)] hs-type-ui truncate"
-        >{account.handle}</span
-      >
+      <span class="hs-wire-post-handle text-[var(--hs-dim)] hs-type-ui truncate">{account.handle}</span>
       <span class="text-[var(--hs-dim)] hs-type-ui" aria-hidden="true">·</span>
-      <span class="text-[var(--hs-dim)] hs-type-label tabular-nums whitespace-nowrap"
-        >{ageLabel}</span
-      >
+      <span class="text-[var(--hs-dim)] hs-type-label tabular-nums whitespace-nowrap">{ageLabel}</span>
       {#if account.label}
-        <span
-          class="hs-wire-post-persona rounded-full text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
+        <span class="hs-wire-post-persona rounded-full text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
           >{account.label}</span
         >
       {/if}
       {#if heat === 'Meltdown' || heat === 'Heating up'}
-        <span
-          class="hs-wire-post-heat inline-flex items-center gap-1 rounded-full hs-type-label font-bold whitespace-nowrap"
-        >
+        <span class="hs-wire-post-heat inline-flex items-center gap-1 rounded-full hs-type-label font-bold whitespace-nowrap">
           <Flame size={12} aria-hidden="true" />
           {heat}
         </span>
@@ -157,8 +132,7 @@
           <span class="hs-wire-post-team">{post.teamName}</span>
         {/if}
         {#if post.playerName}
-          <span
-            class="hs-wire-post-player inline-flex items-center rounded-full hs-type-label font-semibold whitespace-nowrap"
+          <span class="hs-wire-post-player inline-flex items-center rounded-full hs-type-label font-semibold whitespace-nowrap"
             >{post.playerName}</span
           >
         {/if}
@@ -208,10 +182,7 @@
         <Heart size={16} fill={liked ? 'currentColor' : 'none'} aria-hidden="true" />
         <span>{formatSocialCount(engagement.likes + (liked ? 1 : 0))}</span>
       </Button>
-      <span
-        class="hs-wire-action hs-wire-action-static"
-        aria-label={`${formatSocialCount(engagement.views)} views`}
-      >
+      <span class="hs-wire-action hs-wire-action-static" aria-label={`${formatSocialCount(engagement.views)} views`}>
         <Eye size={16} aria-hidden="true" />
         <span>{formatSocialCount(engagement.views)}</span>
       </span>
@@ -245,21 +216,14 @@
       <div class="hs-wire-replies">
         {#each replies as reply (`${reply.handle}-${reply.text.slice(0, 12)}`)}
           <div class="hs-wire-reply">
-            <FranchiseUniverseWireAvatar
-              persona={reply.persona}
-              size="sm"
-              initials={reply.initials}
-              color={reply.color}
-            />
+            <FranchiseUniverseWireAvatar persona={reply.persona} size="sm" initials={reply.initials} color={reply.color} />
             <div class="min-w-0">
               <span class="hs-wire-reply-head">
                 <strong>{reply.authorName}</strong>
                 <span>{reply.handle}</span>
               </span>
               <p>{reply.text}</p>
-              <span
-                class="hs-wire-reply-likes inline-flex items-center text-[var(--hs-dim)] hs-type-label tabular-nums"
-              >
+              <span class="hs-wire-reply-likes inline-flex items-center text-[var(--hs-dim)] hs-type-label tabular-nums">
                 <Heart size={12} aria-hidden="true" />
                 {formatSocialCount(reply.likes)}
               </span>
@@ -279,11 +243,7 @@
     padding: 0.9rem 0.95rem;
     border: 1px solid var(--hs-line-soft);
     border-radius: 0.85rem;
-    background: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--hs-surface-2) 55%, transparent) 0%,
-      rgb(8 10 14 / 0.55) 100%
-    );
+    background: linear-gradient(180deg, color-mix(in oklab, var(--hs-surface-2) 55%, transparent) 0%, rgb(8 10 14 / 0.55) 100%);
     transition:
       border-color var(--hs-dur-fast) ease,
       background-color var(--hs-dur-fast) ease;

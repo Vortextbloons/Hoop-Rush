@@ -6,26 +6,11 @@ export interface SeasonTierInfo {
   iconClass: string;
 }
 const TIER_STYLES: Record<SeasonTier, Pick<SeasonTierInfo, 'badgeClass' | 'iconClass'>> = {
-  perfect: {
-    badgeClass: 'border-primary/40 bg-primary/10 text-primary',
-    iconClass: 'bg-primary/15 text-primary',
-  },
-  contender: {
-    badgeClass: 'border-amber-400/40 bg-amber-400/10 text-amber-300',
-    iconClass: 'bg-amber-400/15 text-amber-300',
-  },
-  playoff: {
-    badgeClass: 'border-sky-400/40 bg-sky-400/10 text-sky-300',
-    iconClass: 'bg-sky-400/15 text-sky-300',
-  },
-  lottery: {
-    badgeClass: 'border-yellow-500/40 bg-yellow-500/10 text-yellow-300',
-    iconClass: 'bg-yellow-500/15 text-yellow-300',
-  },
-  tanking: {
-    badgeClass: 'border-destructive/40 bg-destructive/10 text-destructive',
-    iconClass: 'bg-destructive/10 text-destructive',
-  },
+  perfect: { badgeClass: 'border-primary/40 bg-primary/10 text-primary', iconClass: 'bg-primary/15 text-primary' },
+  contender: { badgeClass: 'border-amber-400/40 bg-amber-400/10 text-amber-300', iconClass: 'bg-amber-400/15 text-amber-300' },
+  playoff: { badgeClass: 'border-sky-400/40 bg-sky-400/10 text-sky-300', iconClass: 'bg-sky-400/15 text-sky-300' },
+  lottery: { badgeClass: 'border-yellow-500/40 bg-yellow-500/10 text-yellow-300', iconClass: 'bg-yellow-500/15 text-yellow-300' },
+  tanking: { badgeClass: 'border-destructive/40 bg-destructive/10 text-destructive', iconClass: 'bg-destructive/10 text-destructive' },
 };
 export function runTierFromWins(wins: number): SeasonTierInfo {
   if (wins >= 82) {

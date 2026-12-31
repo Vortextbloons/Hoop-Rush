@@ -1,13 +1,11 @@
 import type { BracketScheduleEntry, Seed } from '@hoop-rush/data-contracts';
-import { createRng, shuffle, swapAt } from '../sim/rng.ts';function pickTwoGameOpponents(opponentIds: readonly string[], seed: Seed): Set<string> {
+import { createRng, shuffle, swapAt } from '../sim/rng.ts';
+function pickTwoGameOpponents(opponentIds: readonly string[], seed: Seed): Set<string> {
   const rng = createRng(`${seed}:counts`);
   const shuffled = shuffle(opponentIds, rng);
   return new Set(shuffled.slice(0, 8));
 }
-export function generateSchedule(
-  opponentIds: readonly string[],
-  seed: Seed,
-): BracketScheduleEntry[] {
+export function generateSchedule(opponentIds: readonly string[], seed: Seed): BracketScheduleEntry[] {
   const distinct = [...new Set(opponentIds)];
   if (distinct.length !== 30) {
     throw new Error('schedule requires 30 distinct opponent ids');
@@ -40,10 +38,7 @@ export function generateSchedule(
       swapAt(slots, 1, slots.length - 1);
     }
   }
-  const schedule: BracketScheduleEntry[] = slots.map((opponentId, index) => ({
-    gameNumber: index + 1,
-    opponentId,
-  }));
+  const schedule: BracketScheduleEntry[] = slots.map((opponentId, index) => ({ gameNumber: index + 1, opponentId }));
   return schedule;
 }
 export interface ScheduleEntryAuditFacts {
@@ -63,20 +58,15 @@ export interface ScheduleAuditFacts {
   threeCount: number;
   twoCount: number;
 }
-export function auditScheduleEntries(
-  schedule: readonly BracketScheduleEntry[],
-  knownOpponentIds: ReadonlySet<string>,
-): ScheduleAuditFacts {
+export function auditScheduleEntries(schedule: readonly BracketScheduleEntry[], knownOpponentIds: ReadonlySet<string>): ScheduleAuditFacts {
   const counts = new Map<string, number>();
   const seenNumbers = new Set<number>();
   const entries: ScheduleEntryAuditFacts[] = [];
   for (let index = 0; index < schedule.length; index += 1) {
     const entry = schedule[index];
     if (entry === undefined) continue;
-    const repeatsPreviousByPosition =
-      index > 0 && entry.opponentId === schedule[index - 1]?.opponentId;
-    const repeatsPreviousByGameNumber =
-      entry.gameNumber > 1 && entry.opponentId === schedule[entry.gameNumber - 2]?.opponentId;
+    const repeatsPreviousByPosition = index > 0 && entry.opponentId === schedule[index - 1]?.opponentId;
+    const repeatsPreviousByGameNumber = entry.gameNumber > 1 && entry.opponentId === schedule[entry.gameNumber - 2]?.opponentId;
     entries.push({
       gameNumber: entry.gameNumber,
       opponentId: entry.opponentId,

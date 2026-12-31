@@ -7,113 +7,57 @@ export type AuthoredSpecial = {
   rarity: CollectionRarity;
   sourcePlayerVersionId: string;
   source: { playerId: string; franchiseId: string; eraId: string; seasonKey: string };
-} & Partial<
-  Pick<CollectionCardDefinition, 'ratingOverlay' | 'tendencyOverlay' | 'eligibilityOverlay'>
->;
+} & Partial<Pick<CollectionCardDefinition, 'ratingOverlay' | 'tendencyOverlay' | 'eligibilityOverlay'>>;
 
 export const COLLECTION_SPECIALS: readonly AuthoredSpecial[] = [
   {
     family: 'Arm Guard',
     rarity: 'Immortal',
     sourcePlayerVersionId: 'pv-f4d00dd58ebad5097f4e5ba3307a9085',
-    source: {
-      playerId: 'p-1629029',
-      franchiseId: 'mavericks',
-      eraId: '2020s',
-      seasonKey: '2023-24',
-    },
-    ratingOverlay: {
-      perimeterDefense: 30,
-      defensiveIq: 25,
-      steal: 16,
-      interiorDefense: 45,
-      block: 10,
-      defensiveRebound: 8,
-    },
+    source: { playerId: 'p-1629029', franchiseId: 'mavericks', eraId: '2020s', seasonKey: '2023-24' },
+    ratingOverlay: { perimeterDefense: 30, defensiveIq: 25, steal: 16, interiorDefense: 45, block: 10, defensiveRebound: 8 },
   },
   {
     family: 'Arm Guard',
     rarity: 'Immortal',
     sourcePlayerVersionId: 'pv-4f9bfe1ff8fb4b3bed084899071a304f',
     source: { playerId: 'p-77142', franchiseId: 'lakers', eraId: '1980s', seasonKey: '1989-90' },
-    ratingOverlay: {
-      perimeterDefense: 29,
-      defensiveIq: 29,
-      steal: 15,
-      interiorDefense: 36,
-      block: 17,
-      defensiveRebound: 17,
-    },
+    ratingOverlay: { perimeterDefense: 29, defensiveIq: 29, steal: 15, interiorDefense: 36, block: 17, defensiveRebound: 17 },
   },
   {
     family: 'Arm Guard',
     rarity: 'Immortal',
     sourcePlayerVersionId: 'pv-3f5b52ec3a1798b0bad644defdb7c47c',
     source: { playerId: 'p-1629027', franchiseId: 'hawks', eraId: '2020s', seasonKey: '2021-22' },
-    ratingOverlay: {
-      perimeterDefense: 34,
-      defensiveIq: 26,
-      steal: 25,
-      interiorDefense: 38,
-      block: 7,
-      defensiveRebound: 12,
-    },
+    ratingOverlay: { perimeterDefense: 34, defensiveIq: 26, steal: 25, interiorDefense: 38, block: 7, defensiveRebound: 12 },
   },
   {
     family: 'Arm Guard',
     rarity: 'Immortal',
     sourcePlayerVersionId: 'pv-d6f09fada4f8f7c1d26258b3b045611d',
     source: { playerId: 'p-201935', franchiseId: 'rockets', eraId: '2010s', seasonKey: '2018-19' },
-    ratingOverlay: {
-      perimeterDefense: 25,
-      defensiveIq: 21,
-      steal: 12,
-      interiorDefense: 47,
-      block: 10,
-      defensiveRebound: 12,
-    },
+    ratingOverlay: { perimeterDefense: 25, defensiveIq: 21, steal: 12, interiorDefense: 47, block: 10, defensiveRebound: 12 },
   },
   {
     family: 'Arm Guard',
     rarity: 'Eclipse',
     sourcePlayerVersionId: 'pv-e672c0d85044e49475d29e2691a16bc8',
     source: { playerId: 'p-1626156', franchiseId: 'lakers', eraId: '2020s', seasonKey: '2023-24' },
-    ratingOverlay: {
-      perimeterDefense: 27,
-      defensiveIq: 20,
-      steal: 18,
-      interiorDefense: 40,
-      block: 10,
-      defensiveRebound: 14,
-    },
+    ratingOverlay: { perimeterDefense: 27, defensiveIq: 20, steal: 18, interiorDefense: 40, block: 10, defensiveRebound: 14 },
   },
   {
     family: 'Arm Guard',
     rarity: 'Titan',
     sourcePlayerVersionId: 'pv-91b01c4775957fb343db81099c6d7d37',
     source: { playerId: 'p-203903', franchiseId: 'jazz', eraId: '2020s', seasonKey: '2020-21' },
-    ratingOverlay: {
-      perimeterDefense: 28,
-      defensiveIq: 20,
-      steal: 17,
-      interiorDefense: 37,
-      block: 9,
-      defensiveRebound: 15,
-    },
+    ratingOverlay: { perimeterDefense: 28, defensiveIq: 20, steal: 17, interiorDefense: 37, block: 9, defensiveRebound: 15 },
   },
   {
     family: 'Arm Guard',
     rarity: 'Immortal',
     sourcePlayerVersionId: 'pv-4efd0118ae40c6f4ed7689ee95d6e728',
     source: { playerId: 'p-203992', franchiseId: 'hawks', eraId: '2020s', seasonKey: '2020-21' },
-    ratingOverlay: {
-      perimeterDefense: 25,
-      defensiveIq: 22,
-      steal: 19,
-      interiorDefense: 39,
-      block: 16,
-      defensiveRebound: 14,
-    },
+    ratingOverlay: { perimeterDefense: 25, defensiveIq: 22, steal: 19, interiorDefense: 39, block: 16, defensiveRebound: 14 },
   },
   {
     family: 'Heat Check',

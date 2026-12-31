@@ -7,9 +7,5 @@ export interface EngineContext {
   rngFactory: (seed: string) => Rng;
 }
 export function createEngineContext(overrides: Partial<EngineContext> = {}): EngineContext {
-  return {
-    engineVersion: ENGINE_VERSION,
-    rngFactory: createRng,
-    ...overrides,
-  };
+  return { engineVersion: ENGINE_VERSION, rngFactory: createRng, ...overrides };
 }

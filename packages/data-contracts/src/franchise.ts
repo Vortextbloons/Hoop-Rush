@@ -62,10 +62,7 @@ export function franchiseAbbreviation(franchiseId: string): string {
 }
 const FRANCHISE_LOGO_SLUGS: Readonly<Record<string, string>> = {
   ...Object.fromEntries(
-    Object.entries(FRANCHISE_ABBREVIATIONS).map(([franchiseId, abbreviation]) => [
-      franchiseId,
-      abbreviation.toLowerCase(),
-    ]),
+    Object.entries(FRANCHISE_ABBREVIATIONS).map(([franchiseId, abbreviation]) => [franchiseId, abbreviation.toLowerCase()]),
   ),
   pelicans: 'no',
   jazz: 'utah',

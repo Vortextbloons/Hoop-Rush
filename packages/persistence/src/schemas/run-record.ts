@@ -1,19 +1,24 @@
 import { z } from 'zod';
-import { challengeRunSchema, CHECKPOINT_SAVE_SCHEMA_VERSION, completedRunIndexSchema, gameResultSchema, runStatusSchema, storedRunRecordSchema, RUN_SCHEMA_VERSION, type CompletedRunIndex, type GameResult, type StoredRunRecord, type ActiveGameAppend, type ChallengeRun, type PromoteActiveToCompletedExpectation } from '@hoop-rush/data-contracts';
+import {
+  challengeRunSchema,
+  CHECKPOINT_SAVE_SCHEMA_VERSION,
+  completedRunIndexSchema,
+  gameResultSchema,
+  runStatusSchema,
+  storedRunRecordSchema,
+  RUN_SCHEMA_VERSION,
+  type CompletedRunIndex,
+  type GameResult,
+  type StoredRunRecord,
+  type ActiveGameAppend,
+  type ChallengeRun,
+  type PromoteActiveToCompletedExpectation,
+} from '@hoop-rush/data-contracts';
 
 export { completedRunIndexSchema, storedRunRecordSchema };
-export type {
-  ActiveGameAppend,
-  CompletedRunIndex,
-  PromoteActiveToCompletedExpectation,
-  StoredRunRecord,
-};
+export type { ActiveGameAppend, CompletedRunIndex, PromoteActiveToCompletedExpectation, StoredRunRecord };
 
-const activeRunCheckpointBaseSchema = challengeRunSchema.omit({
-  schemaVersion: true,
-  games: true,
-  outcome: true,
-});
+const activeRunCheckpointBaseSchema = challengeRunSchema.omit({ schemaVersion: true, games: true, outcome: true });
 export const activeRunCheckpointSchema = activeRunCheckpointBaseSchema.extend({
   recordId: z.literal('active'),
   saveSchemaVersion: z.literal(CHECKPOINT_SAVE_SCHEMA_VERSION),
@@ -57,13 +62,6 @@ export function checkpointFromRun(record: StoredRunRecord): ActiveRunCheckpoint 
     updatedAtIso: record.updatedAtIso,
   };
 }
-export function runFromCheckpoint(
-  checkpoint: ActiveRunCheckpoint,
-  results: GameResult[],
-): ChallengeRun {
-  return {
-    schemaVersion: RUN_SCHEMA_VERSION,
-    ...carryCheckpointFields(checkpoint),
-    games: results,
-  };
+export function runFromCheckpoint(checkpoint: ActiveRunCheckpoint, results: GameResult[]): ChallengeRun {
+  return { schemaVersion: RUN_SCHEMA_VERSION, ...carryCheckpointFields(checkpoint), games: results };
 }

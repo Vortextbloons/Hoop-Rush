@@ -3,14 +3,7 @@ import { playerById, rewriteTeamOf, seriesWinner } from './internal.ts';
 import { perGame, rewritePlayerAggregates } from './stats-aggregates.ts';
 
 export type RewriteStoryKind =
-  | 'comeback'
-  | 'injury-crisis'
-  | 'breakout'
-  | 'record-chase'
-  | 'streak'
-  | 'shootout'
-  | 'playoff'
-  | 'championship';
+  'comeback' | 'injury-crisis' | 'breakout' | 'record-chase' | 'streak' | 'shootout' | 'playoff' | 'championship';
 
 export interface RewriteStoryMoment {
   gameId: string;
@@ -22,14 +15,9 @@ export interface RewriteStoryMoment {
   gameLabel: string;
 }
 
-export function rewriteStoryMoments(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-): RewriteStoryMoment[] {
+export function rewriteStoryMoments(state: RewriteRunState, scenario: RewriteScenario): RewriteStoryMoment[] {
   const userTeamId = scenario.teamId;
-  const userGames = state.games.filter(
-    (game) => game.homeTeamId === userTeamId || game.awayTeamId === userTeamId,
-  );
+  const userGames = state.games.filter((game) => game.homeTeamId === userTeamId || game.awayTeamId === userTeamId);
   if (userGames.length === 0) return [];
   const userTeam = rewriteTeamOf(scenario, userTeamId);
   const opponentOf = (game: RewriteGameResult): RewriteLeagueTeam =>
@@ -42,25 +30,16 @@ export function rewriteStoryMoments(
       : `Round ${String(game.round)} Game ${String(game.gameOrdinal)} · ${at} ${opponent.displayName}`;
   };
   const userWon = (game: RewriteGameResult): boolean =>
-    game.homeTeamId === userTeamId
-      ? game.homePoints > game.awayPoints
-      : game.awayPoints > game.homePoints;
-  const userPoints = (game: RewriteGameResult): number =>
-    game.homeTeamId === userTeamId ? game.homePoints : game.awayPoints;
-  const oppPoints = (game: RewriteGameResult): number =>
-    game.homeTeamId === userTeamId ? game.awayPoints : game.homePoints;
+    game.homeTeamId === userTeamId ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
+  const userPoints = (game: RewriteGameResult): number => (game.homeTeamId === userTeamId ? game.homePoints : game.awayPoints);
+  const oppPoints = (game: RewriteGameResult): number => (game.homeTeamId === userTeamId ? game.awayPoints : game.homePoints);
 
   interface Candidate extends RewriteStoryMoment {
     order: number;
   }
   const candidates: Candidate[] = [];
   const seenKindGame = new Set<string>();
-  const push = (
-    kind: RewriteStoryKind,
-    game: RewriteGameResult,
-    title: string,
-    detail: string,
-  ): void => {
+  const push = (kind: RewriteStoryKind, game: RewriteGameResult, title: string, detail: string): void => {
     const key = `${kind}:${game.gameId}`;
     if (seenKindGame.has(key)) return;
     seenKindGame.add(key);
@@ -79,8 +58,7 @@ export function rewriteStoryMoments(
   let bestComeback: { game: RewriteGameResult; deficit: number } | null = null;
   for (const game of userGames) {
     if (!userWon(game)) continue;
-    const deficit =
-      game.homeTeamId === userTeamId ? game.largestDeficit.home : game.largestDeficit.away;
+    const deficit = game.homeTeamId === userTeamId ? game.largestDeficit.home : game.largestDeficit.away;
     if (bestComeback === null || deficit > bestComeback.deficit) bestComeback = { game, deficit };
   }
   if (bestComeback !== null && bestComeback.deficit >= 8) {
@@ -94,10 +72,7 @@ export function rewriteStoryMoments(
   let largestWin: RewriteGameResult | null = null;
   for (const game of userGames) {
     if (!userWon(game)) continue;
-    if (
-      largestWin === null ||
-      userPoints(game) - oppPoints(game) > userPoints(largestWin) - oppPoints(largestWin)
-    ) {
+    if (largestWin === null || userPoints(game) - oppPoints(game) > userPoints(largestWin) - oppPoints(largestWin)) {
       largestWin = game;
     }
   }
@@ -109,10 +84,7 @@ export function rewriteStoryMoments(
       `Beat ${opponentOf(largestWin).displayName} by ${String(userPoints(largestWin) - oppPoints(largestWin))} points, ${String(userPoints(largestWin))}-${String(oppPoints(largestWin))}.`,
     );
   }
-  let streakBest: { length: number; endGame: RewriteGameResult | null } = {
-    length: 0,
-    endGame: null,
-  };
+  let streakBest: { length: number; endGame: RewriteGameResult | null } = { length: 0, endGame: null };
   let currentStreak = 0;
   let currentEnd: RewriteGameResult | null = null;
   for (const game of userGames) {
@@ -173,9 +145,7 @@ export function rewriteStoryMoments(
     for (const line of box.players) {
       if (line.playerId === scenario.realStar.playerId) continue;
       if (line.points < 25) continue;
-      const agg = regularAgg.find(
-        (entry) => entry.playerId === line.playerId && entry.teamId === userTeamId,
-      );
+      const agg = regularAgg.find((entry) => entry.playerId === line.playerId && entry.teamId === userTeamId);
       const seasonPpg = agg === undefined ? 0 : perGame(agg, 'points');
       if (line.points < seasonPpg + 10) continue;
       if (breakout === null || line.points > breakout.points) {
@@ -194,10 +164,7 @@ export function rewriteStoryMoments(
   }
   let shootout: RewriteGameResult | null = null;
   for (const game of userGames) {
-    if (
-      shootout === null ||
-      game.homePoints + game.awayPoints > shootout.homePoints + shootout.awayPoints
-    ) {
+    if (shootout === null || game.homePoints + game.awayPoints > shootout.homePoints + shootout.awayPoints) {
       shootout = game;
     }
   }
@@ -215,10 +182,7 @@ export function rewriteStoryMoments(
     const box = game.homeTeamId === userTeamId ? game.home : game.away;
     const starLine = box.players.find((line) => line.playerId === scenario.realStar.playerId);
     if (starLine !== undefined && starLine.seconds > 0) continue;
-    if (
-      crisisWin === null ||
-      userPoints(game) - oppPoints(game) > userPoints(crisisWin) - oppPoints(crisisWin)
-    ) {
+    if (crisisWin === null || userPoints(game) - oppPoints(game) > userPoints(crisisWin) - oppPoints(crisisWin)) {
       crisisWin = game;
     }
   }
@@ -245,12 +209,7 @@ export function rewriteStoryMoments(
         `${userTeam.displayName} closed out ${opponentOf(game).displayName} to win the title.`,
       );
     } else {
-      push(
-        'playoff',
-        game,
-        'Series clincher',
-        `Closed out the ${opponentOf(game).displayName} series in round ${String(series.round)}.`,
-      );
+      push('playoff', game, 'Series clincher', `Closed out the ${opponentOf(game).displayName} series in round ${String(series.round)}.`);
     }
   }
 
@@ -258,8 +217,7 @@ export function rewriteStoryMoments(
   if (selected.length > 16) {
     const priority = [...selected]
       .sort((left, right) => {
-        const rank = (kind: RewriteStoryKind): number =>
-          kind === 'championship' ? 0 : kind === 'playoff' ? 1 : 2;
+        const rank = (kind: RewriteStoryKind): number => (kind === 'championship' ? 0 : kind === 'playoff' ? 1 : 2);
         return rank(left.kind) - rank(right.kind) || left.order - right.order;
       })
       .slice(0, 16);

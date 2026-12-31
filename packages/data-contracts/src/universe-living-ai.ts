@@ -37,35 +37,17 @@ export const universeLivingAiPlanSchema = z.object({
   winPct: z.number().min(0).max(1),
   last10Pct: z.number().min(0).max(1),
 });
-const teamTimelineSchema = z.object({
-  teamId: snapshotIdSchema,
-  timeline: franchiseTimelineSchema,
-});
+const teamTimelineSchema = z.object({ teamId: snapshotIdSchema, timeline: franchiseTimelineSchema });
 
-const teamRanksSchema = z.object({
-  teamId: snapshotIdSchema,
-  rank: z.number().int().min(1).max(64),
-});
+const teamRanksSchema = z.object({ teamId: snapshotIdSchema, rank: z.number().int().min(1).max(64) });
 
-const playerCountSchema = z.object({
-  playerId: snapshotIdSchema,
-  count: z.number().int().min(0).max(999),
-});
+const playerCountSchema = z.object({ playerId: snapshotIdSchema, count: z.number().int().min(0).max(999) });
 
-const teamCountSchema = z.object({
-  teamId: snapshotIdSchema,
-  count: z.number().int().min(0).max(999),
-});
+const teamCountSchema = z.object({ teamId: snapshotIdSchema, count: z.number().int().min(0).max(999) });
 
-const teamSlotSchema = z.object({
-  teamId: snapshotIdSchema,
-  slot: z.number().int().min(0).max(500),
-});
+const teamSlotSchema = z.object({ teamId: snapshotIdSchema, slot: z.number().int().min(0).max(500) });
 
-const teamTrainingKeySchema = z.object({
-  teamId: snapshotIdSchema,
-  key: z.string().max(200),
-});
+const teamTrainingKeySchema = z.object({ teamId: snapshotIdSchema, key: z.string().max(200) });
 
 export const universeLivingAiSnapshotSchema = z.object({
   version: z.literal(1),
@@ -75,40 +57,16 @@ export const universeLivingAiSnapshotSchema = z.object({
   focusProfile: z.object({
     mean: focusMetricRecordSchema,
     sd: focusMetricRecordSchema,
-    tendencyMean: z.object({
-      turnoverRate: z.number(),
-      postUpRate: z.number(),
-      isolationRate: z.number(),
-      transitionRate: z.number(),
-    }),
+    tendencyMean: z.object({ turnoverRate: z.number(), postUpRate: z.number(), isolationRate: z.number(), transitionRate: z.number() }),
   }),
   plans: z.array(universeLivingAiPlanSchema).max(64),
   signedPlayerIds: z.array(snapshotIdSchema).max(400),
   callupCounts: z.array(playerCountSchema).max(400),
-  coveredInjuries: z
-    .array(
-      z.object({
-        teamId: snapshotIdSchema,
-        playerIds: z.array(snapshotIdSchema).max(40),
-      }),
-    )
-    .max(64),
+  coveredInjuries: z.array(z.object({ teamId: snapshotIdSchema, playerIds: z.array(snapshotIdSchema).max(40) })).max(64),
   replacementForInjury: z
-    .array(
-      z.object({
-        teamId: snapshotIdSchema,
-        pairs: z.array(z.tuple([snapshotIdSchema, snapshotIdSchema])).max(40),
-      }),
-    )
+    .array(z.object({ teamId: snapshotIdSchema, pairs: z.array(z.tuple([snapshotIdSchema, snapshotIdSchema])).max(40) }))
     .max(64),
-  lastRestSlots: z
-    .array(
-      z.object({
-        playerId: snapshotIdSchema,
-        slot: z.number().int().min(0).max(500),
-      }),
-    )
-    .max(400),
+  lastRestSlots: z.array(z.object({ playerId: snapshotIdSchema, slot: z.number().int().min(0).max(500) })).max(400),
   tradePairs: z.array(z.string().max(200)).max(200),
   proposalKeys: z.array(z.string().max(4000)).max(200),
   acquiredPlayerIds: z.array(snapshotIdSchema).max(400),

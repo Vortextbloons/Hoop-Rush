@@ -1,5 +1,17 @@
 import type { Component } from 'svelte';
-import { CLASSIC_ROLL_VERSION, FIXED_FIVE_AUTOPICK_VERSION, FIXED_FIVE_MULTIPLAYER_VERSION, POSITION_NORMALIZATION_VERSION, RATINGS_VERSION, defaultFixedFiveVersionLocks, fixedFiveSetupSchema, fixedFiveTimeoutMsForMode, type FixedFiveRoomMode, type MultiplayerFormatId, type MultiplayerSetup } from '@hoop-rush/data-contracts';
+import {
+  CLASSIC_ROLL_VERSION,
+  FIXED_FIVE_AUTOPICK_VERSION,
+  FIXED_FIVE_MULTIPLAYER_VERSION,
+  POSITION_NORMALIZATION_VERSION,
+  RATINGS_VERSION,
+  defaultFixedFiveVersionLocks,
+  fixedFiveSetupSchema,
+  fixedFiveTimeoutMsForMode,
+  type FixedFiveRoomMode,
+  type MultiplayerFormatId,
+  type MultiplayerSetup,
+} from '@hoop-rush/data-contracts';
 import { ENGINE_VERSION } from '@hoop-rush/engine';
 import { loadRunPreamble } from '#lib/run-preamble.js';
 import type { MultiplayerModeAdapter, SettingsChoice } from '#lib/modes/types.js';
@@ -37,30 +49,19 @@ async function loadVersions() {
 }
 
 function roomMode(format: MultiplayerFormatId, settings: MultiplayerSetup): FixedFiveRoomMode {
-  return format === 'duel'
-    ? 'duel'
-    : settings.sourceMode === 'sandbox'
-      ? 'sandbox-shared-82'
-      : 'classic-shared-82';
+  return format === 'duel' ? 'duel' : settings.sourceMode === 'sandbox' ? 'sandbox-shared-82' : 'classic-shared-82';
 }
 
 export const fixedFiveModeAdapter: MultiplayerModeAdapter = {
   defaults: { sourceMode: 'classic', variant: 'ratings' },
   settingsFields,
   loadRoom: () =>
-    (import('./FixedFiveRoom.svelte') as Promise<{ default: Component<{ roomId: string }> }>).then(
-      (module) => module.default,
-    ),
+    (import('./FixedFiveRoom.svelte') as Promise<{ default: Component<{ roomId: string }> }>).then((module) => module.default),
   loadLastRoomId: loadLastFixedFiveRoomId,
   settingsSchema: fixedFiveSetupSchema,
   async startSettings(format, setup) {
     const settings = fixedFiveSetupSchema.parse(setup);
-    return {
-      gameKind: 'fixed-five',
-      ...settings,
-      mode: roomMode(format, settings),
-      versions: await loadVersions(),
-    };
+    return { gameKind: 'fixed-five', ...settings, mode: roomMode(format, settings), versions: await loadVersions() };
   },
   async createRoom(settings) {
     if (settings.gameKind !== 'fixed-five') throw new Error('invalid-settings');
@@ -89,8 +90,6 @@ export const fixedFiveModeAdapter: MultiplayerModeAdapter = {
   inviteLink: multiplayerInviteLink,
   pickTimer: (settings, format) => {
     const timeoutMs = fixedFiveTimeoutMsForMode(roomMode(format, settings));
-    return timeoutMs % 60_000 === 0
-      ? `${String(timeoutMs / 60_000)}m picks`
-      : `${String(timeoutMs / 1000)}s picks`;
+    return timeoutMs % 60_000 === 0 ? `${String(timeoutMs / 60_000)}m picks` : `${String(timeoutMs / 1000)}s picks`;
   },
 };

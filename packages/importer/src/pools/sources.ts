@@ -9,7 +9,18 @@ import { loadOverallEvidence, loadTeamRecords, observedTeamRecord } from '../rat
 import { derivePlayerRecord } from '../ratings/v2.ts';
 import { primaryPositionForSource } from '../positions/normalize.ts';
 import { sortedJsonFiles } from '../shared/fs.ts';
-import { listSeasonKeys, poolDir, rosterInputSchema, seasonStatsInputSchema, stintInputSchema, str, type RosterInput, type SeasonData, type SeasonStatsInput, type StintInput } from './pool-shared.ts';
+import {
+  listSeasonKeys,
+  poolDir,
+  rosterInputSchema,
+  seasonStatsInputSchema,
+  stintInputSchema,
+  str,
+  type RosterInput,
+  type SeasonData,
+  type SeasonStatsInput,
+  type StintInput,
+} from './pool-shared.ts';
 
 export function loadCareerPositionLabels(): Map<string, Set<string>> {
   const cachePath = join(RAW_CACHE, 'career-position-labels-v6.json');
@@ -49,9 +60,7 @@ export function loadCareerPositionLabels(): Map<string, Set<string>> {
       }
     }
   }
-  const cacheObject = Object.fromEntries(
-    [...labelsByPlayer.entries()].map(([pid, labels]) => [pid, [...labels].sort()]),
-  );
+  const cacheObject = Object.fromEntries([...labelsByPlayer.entries()].map(([pid, labels]) => [pid, [...labels].sort()]));
   writeJson(cachePath, cacheObject);
   console.log(`  [OK] career position labels for ${String(labelsByPlayer.size)} players (cached)`);
   return labelsByPlayer;
@@ -79,9 +88,7 @@ const fallbackPoolPlayerSchema = z.looseObject({
   provenance: z.unknown().optional(),
   selectionScore: z.unknown().optional(),
 });
-const fallbackPoolFileSchema = z.looseObject({
-  players: z.array(fallbackPoolPlayerSchema).optional(),
-});
+const fallbackPoolFileSchema = z.looseObject({ players: z.array(fallbackPoolPlayerSchema).optional() });
 const careerRosterRowSchema = z.looseObject({
   externalId: z.unknown().optional(),
   position: z.unknown().optional(),
@@ -95,19 +102,13 @@ export function refreshedFallbackPlayer(
 ): RosterInput {
   const position = primaryPositionForSource(str(player.position) || 'SF');
   const height = player.heightInches;
-  const heightInches =
-    typeof height === 'number' && Number.isFinite(height) ? Math.trunc(height) : 78;
+  const heightInches = typeof height === 'number' && Number.isFinite(height) ? Math.trunc(height) : 78;
   const derived = derivePlayerRecord({
     season,
     teamWinPct: observedTeamRecord(stats, player.teamExternalId, loadTeamRecords(season)),
     position,
     heightInches,
-    stats: {
-      ...stats,
-      ...loadOverallEvidence(season, currentRatingsModelArtifact().schemaVersion === 4).get(
-        playerExternalId,
-      ),
-    },
+    stats: { ...stats, ...loadOverallEvidence(season, currentRatingsModelArtifact().schemaVersion === 4).get(playerExternalId) },
     playerId: `p-${playerExternalId}`,
     era: getEra(season),
     artifact: currentRatingsModelArtifact(),
@@ -175,17 +176,12 @@ export function loadFallbackRosterPlayers(): Map<string, RosterInput> {
         const playerExternalId = str(value.playerExternalId);
         if (!playerExternalId) continue;
         const positionsParsed = z
-          .looseObject({
-            primary: z.unknown().optional(),
-            secondary: z.unknown().optional(),
-          })
+          .looseObject({ primary: z.unknown().optional(), secondary: z.unknown().optional() })
           .safeParse(value.positions);
         const positionsRaw = positionsParsed.success ? positionsParsed.data : undefined;
         const primary = typeof positionsRaw?.primary === 'string' ? positionsRaw.primary : 'F';
         const secondaryPositions = Array.isArray(positionsRaw?.secondary)
-          ? positionsRaw.secondary.filter(
-              (secondary): secondary is string => typeof secondary === 'string' && secondary !== '',
-            )
+          ? positionsRaw.secondary.filter((secondary): secondary is string => typeof secondary === 'string' && secondary !== '')
           : [];
         const candidate: RosterInput = {
           externalId: playerExternalId,
@@ -203,10 +199,7 @@ export function loadFallbackRosterPlayers(): Map<string, RosterInput> {
           selectionScore: value.selectionScore,
         };
         const previous = byPlayer.get(playerExternalId);
-        if (
-          previous === undefined ||
-          Number(value.selectionScore ?? 0) > Number(previous.selectionScore ?? 0)
-        ) {
+        if (previous === undefined || Number(value.selectionScore ?? 0) > Number(previous.selectionScore ?? 0)) {
           byPlayer.set(playerExternalId, candidate);
         }
       }
@@ -225,23 +218,15 @@ export function loadBbrefIds(): Record<string, string> {
   const parsed = bbrefIdsSchema.safeParse(raw);
   return parsed.success ? parsed.data : {};
 }
-export function loadExistingAssetAltIds(
-  franchiseId: string,
-  eraId: string,
-): Map<string, NonNullable<PeakPlayerSeason['altIds']>> {
+export function loadExistingAssetAltIds(franchiseId: string, eraId: string): Map<string, NonNullable<PeakPlayerSeason['altIds']>> {
   const path = join(poolDir(), `${franchiseId}-${eraId}.json`);
   if (!fileExists(path)) {
     return new Map();
   }
   try {
     const raw = readJsonLoose(path);
-    const previousPoolPlayerSchema = z.looseObject({
-      playerExternalId: z.string(),
-      altIds: z.unknown().optional(),
-    });
-    const previousPoolFileSchema = z.looseObject({
-      players: z.array(previousPoolPlayerSchema).optional(),
-    });
+    const previousPoolPlayerSchema = z.looseObject({ playerExternalId: z.string(), altIds: z.unknown().optional() });
+    const previousPoolFileSchema = z.looseObject({ players: z.array(previousPoolPlayerSchema).optional() });
     const previousAltIdsSchema = z.looseObject({
       nbaHeadshotAvailable: z.boolean().optional(),
       photoUrl: z.union([z.string(), z.null()]).optional(),
@@ -265,9 +250,7 @@ export function loadExistingAssetAltIds(
     }
     return byExternalId;
   } catch (error) {
-    console.log(
-      `  [WARN] cannot read previous pool ${basename(path)}: ${(error as Error).message}`,
-    );
+    console.log(`  [WARN] cannot read previous pool ${basename(path)}: ${(error as Error).message}`);
     return new Map();
   }
 }

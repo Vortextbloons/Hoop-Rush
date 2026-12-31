@@ -2,47 +2,63 @@ import { writeJsonRetry } from '@hoop-rush/importer';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { POSITION_NORMALIZATION_VERSION, RATINGS_VERSION, SEASON_DRAFT_CATALOG_VERSION, collectionCardIdSchema, collectionCatalogSchema, collectionIndexSchema, seasonDigestHex, playerVersionId, simulationRatingsSchema, simulationTendenciesSchema, simulationAnchorsSchema, summaryRatingsSchema, playerIdSchema, franchiseIdSchema, eraIdSchema, seasonKeySchema, reconstructedThreePointProfileSchema, seasonDraftCatalogIdentityHash, type CollectionCatalog, type CollectionCardDefinition, type CollectionRarity, type SeasonDraftCandidate } from '@hoop-rush/data-contracts';
-import { COLLECTION_CATALOG_VERSION, COLLECTION_OVERLAY_VERSION, COLLECTION_SCHEMA_VERSION, COLLECTION_SPECIALS_VERSION, COLLECTION_VERSION, summaryRatingsOfRatings } from '@hoop-rush/data-contracts';
+import {
+  POSITION_NORMALIZATION_VERSION,
+  RATINGS_VERSION,
+  SEASON_DRAFT_CATALOG_VERSION,
+  collectionCardIdSchema,
+  collectionCatalogSchema,
+  collectionIndexSchema,
+  seasonDigestHex,
+  playerVersionId,
+  simulationRatingsSchema,
+  simulationTendenciesSchema,
+  simulationAnchorsSchema,
+  summaryRatingsSchema,
+  playerIdSchema,
+  franchiseIdSchema,
+  eraIdSchema,
+  seasonKeySchema,
+  reconstructedThreePointProfileSchema,
+  seasonDraftCatalogIdentityHash,
+  type CollectionCatalog,
+  type CollectionCardDefinition,
+  type CollectionRarity,
+  type SeasonDraftCandidate,
+} from '@hoop-rush/data-contracts';
+import {
+  COLLECTION_CATALOG_VERSION,
+  COLLECTION_OVERLAY_VERSION,
+  COLLECTION_SCHEMA_VERSION,
+  COLLECTION_SPECIALS_VERSION,
+  COLLECTION_VERSION,
+  summaryRatingsOfRatings,
+} from '@hoop-rush/data-contracts';
 import { readJson, atomicWriteFileSync, sha256Hex } from './io.ts';
 import { z } from 'zod';
-import { COLLECTION_SPECIALS, COLLECTION_SPECIALS_VERSION as AUTHORED_SPECIALS_VERSION, type AuthoredSpecial } from './collection-specials.ts';
+import {
+  COLLECTION_SPECIALS,
+  COLLECTION_SPECIALS_VERSION as AUTHORED_SPECIALS_VERSION,
+  type AuthoredSpecial,
+} from './collection-specials.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../');
 const STATIC_DATA = resolve(REPO_ROOT, 'apps/web/static/data');
 const COLLECTION_DIR = resolve(STATIC_DATA, 'collection');
 const MANIFEST_PATH = resolve(STATIC_DATA, 'manifest.json');
-const IS_ENTRY =
-  process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const IS_ENTRY = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
-function archivedSpecialSource(
-  special: AuthoredSpecial,
-  candidates: readonly SeasonDraftCandidate[],
-): SeasonDraftCandidate {
+function archivedSpecialSource(special: AuthoredSpecial, candidates: readonly SeasonDraftCandidate[]): SeasonDraftCandidate {
   const sourceIdentity = z
-    .object({
-      playerId: playerIdSchema,
-      franchiseId: franchiseIdSchema,
-      eraId: eraIdSchema,
-      seasonKey: seasonKeySchema,
-    })
+    .object({ playerId: playerIdSchema, franchiseId: franchiseIdSchema, eraId: eraIdSchema, seasonKey: seasonKeySchema })
     .parse(special.source);
   const candidate = candidates.find(
     (row) =>
-      row.playerId === special.source.playerId &&
-      row.franchiseId === special.source.franchiseId &&
-      row.eraId === special.source.eraId,
+      row.playerId === special.source.playerId && row.franchiseId === special.source.franchiseId && row.eraId === special.source.eraId,
   );
-  if (!candidate)
-    throw new Error(`No source identity for special ${special.sourcePlayerVersionId}`);
-  const identity = playerVersionId(
-    sourceIdentity.playerId,
-    sourceIdentity.franchiseId,
-    sourceIdentity.eraId,
-    sourceIdentity.seasonKey,
-  );
-  if (identity !== special.sourcePlayerVersionId)
-    throw new Error(`Special source identity mismatch ${special.sourcePlayerVersionId}`);
+  if (!candidate) throw new Error(`No source identity for special ${special.sourcePlayerVersionId}`);
+  const identity = playerVersionId(sourceIdentity.playerId, sourceIdentity.franchiseId, sourceIdentity.eraId, sourceIdentity.seasonKey);
+  if (identity !== special.sourcePlayerVersionId) throw new Error(`Special source identity mismatch ${special.sourcePlayerVersionId}`);
   const roster = z
     .array(z.looseObject({ externalId: z.string().nullable().optional() }))
     .parse(readJson(resolve(REPO_ROOT, 'raw-data/nba', special.source.seasonKey, 'roster.json')));
@@ -56,9 +72,7 @@ function archivedSpecialSource(
     tendencies: simulationTendenciesSchema.parse(source.tendencies),
     anchors: simulationAnchorsSchema.parse(source.anchors),
     summaryRatings: summaryRatingsSchema.parse(source.summaryRatings),
-    reconstructedThreePoint: reconstructedThreePointProfileSchema
-      .optional()
-      .parse(source.reconstructedThreePoint),
+    reconstructedThreePoint: reconstructedThreePointProfileSchema.optional().parse(source.reconstructedThreePoint),
   };
 }
 
@@ -72,9 +86,7 @@ export function rarityForOverall(overall: number): CollectionRarity {
 }
 
 function baseCardId(sourcePlayerVersionId: string): string {
-  return collectionCardIdSchema.parse(
-    `card-${seasonDigestHex(`${COLLECTION_OVERLAY_VERSION}\u0000base\u0000${sourcePlayerVersionId}`)}`,
-  );
+  return collectionCardIdSchema.parse(`card-${seasonDigestHex(`${COLLECTION_OVERLAY_VERSION}\u0000base\u0000${sourcePlayerVersionId}`)}`);
 }
 
 function specialCardId(sourcePlayerVersionId: string, family: string): string {
@@ -89,17 +101,8 @@ function specialSummaryRatings(
   tendencyOverlay: CollectionCardDefinition['tendencyOverlay'],
 ): SeasonDraftCandidate['summaryRatings'] {
   const positionGroup =
-    source.positions.primary === 'C'
-      ? 'C'
-      : source.positions.primary === 'PG' || source.positions.primary === 'SG'
-        ? 'G'
-        : 'F';
-  const sourceDerived = summaryRatingsOfRatings(
-    source.detailedRatings,
-    source.tendencies,
-    undefined,
-    positionGroup,
-  );
+    source.positions.primary === 'C' ? 'C' : source.positions.primary === 'PG' || source.positions.primary === 'SG' ? 'G' : 'F';
+  const sourceDerived = summaryRatingsOfRatings(source.detailedRatings, source.tendencies, undefined, positionGroup);
   const boostedRatings = { ...source.detailedRatings };
   for (const [key, delta] of Object.entries(ratingOverlay)) {
     const ratingKey = key as keyof typeof boostedRatings;
@@ -113,30 +116,12 @@ function specialSummaryRatings(
       boostedTendencies[tendencyKey] = Math.max(0, Math.min(100, current + delta));
     }
   }
-  const boostedDerived = summaryRatingsOfRatings(
-    boostedRatings,
-    boostedTendencies,
-    undefined,
-    positionGroup,
-  );
-  const applyDelta = (base: number, before: number, after: number) =>
-    Math.max(0, Math.min(100, base + after - before));
+  const boostedDerived = summaryRatingsOfRatings(boostedRatings, boostedTendencies, undefined, positionGroup);
+  const applyDelta = (base: number, before: number, after: number) => Math.max(0, Math.min(100, base + after - before));
   return {
-    overallRating: applyDelta(
-      source.summaryRatings.overallRating,
-      sourceDerived.overallRating,
-      boostedDerived.overallRating,
-    ),
-    offenseRating: applyDelta(
-      source.summaryRatings.offenseRating,
-      sourceDerived.offenseRating,
-      boostedDerived.offenseRating,
-    ),
-    defenseRating: applyDelta(
-      source.summaryRatings.defenseRating,
-      sourceDerived.defenseRating,
-      boostedDerived.defenseRating,
-    ),
+    overallRating: applyDelta(source.summaryRatings.overallRating, sourceDerived.overallRating, boostedDerived.overallRating),
+    offenseRating: applyDelta(source.summaryRatings.offenseRating, sourceDerived.offenseRating, boostedDerived.offenseRating),
+    defenseRating: applyDelta(source.summaryRatings.defenseRating, sourceDerived.defenseRating, boostedDerived.defenseRating),
   };
 }
 
@@ -187,19 +172,13 @@ function main(): void {
       summarySource: candidate.summaryRatings,
     });
   }
-  const sourceOverallByVersion = new Map(
-    candidates.map((candidate) => [candidate.playerVersionId, candidate]),
-  );
+  const sourceOverallByVersion = new Map(candidates.map((candidate) => [candidate.playerVersionId, candidate]));
   if (AUTHORED_SPECIALS_VERSION !== COLLECTION_SPECIALS_VERSION) {
     throw new Error('authored specials version does not match the data-contract version');
   }
-  const authoredSpecials = [
-    ...COLLECTION_SPECIALS.map((special) => ({ ...special, availability: 'active' as const })),
-  ];
+  const authoredSpecials = [...COLLECTION_SPECIALS.map((special) => ({ ...special, availability: 'active' as const }))];
   for (const special of authoredSpecials) {
-    const source =
-      sourceOverallByVersion.get(special.sourcePlayerVersionId) ??
-      archivedSpecialSource(special, candidates);
+    const source = sourceOverallByVersion.get(special.sourcePlayerVersionId) ?? archivedSpecialSource(special, candidates);
     byVersion.set(source.playerVersionId, source);
     if (byVersion.get(special.sourcePlayerVersionId)?.playerId !== source.playerId) {
       throw new Error(`inconsistent identity for ${special.sourcePlayerVersionId}`);
@@ -222,12 +201,8 @@ function main(): void {
       sourceProvenance: `${source.franchiseId}/${source.eraId} ${source.seasonKey}`,
       availability: special.availability,
       ...(special.ratingOverlay !== undefined ? { ratingOverlay: special.ratingOverlay } : {}),
-      ...(special.tendencyOverlay !== undefined
-        ? { tendencyOverlay: special.tendencyOverlay }
-        : {}),
-      ...(special.eligibilityOverlay !== undefined
-        ? { eligibilityOverlay: special.eligibilityOverlay }
-        : {}),
+      ...(special.tendencyOverlay !== undefined ? { tendencyOverlay: special.tendencyOverlay } : {}),
+      ...(special.eligibilityOverlay !== undefined ? { eligibilityOverlay: special.eligibilityOverlay } : {}),
       detailedRatings: source.detailedRatings,
       tendencies: source.tendencies,
       anchors: source.anchors,
@@ -250,17 +225,12 @@ function main(): void {
     positionNormalizationVersion: POSITION_NORMALIZATION_VERSION,
     playerVersionIdVersion: 'player-version-id-v1',
     sourceCatalogVersion: SEASON_DRAFT_CATALOG_VERSION,
-    sourceCatalogHash: seasonDraftCatalogIdentityHash({
-      contentHash: draftRef.contentHash,
-      identityHash: draftRef.identityHash,
-    }),
+    sourceCatalogHash: seasonDraftCatalogIdentityHash({ contentHash: draftRef.contentHash, identityHash: draftRef.identityHash }),
     cards,
   };
   const parsed = collectionCatalogSchema.safeParse(catalog);
   if (!parsed.success) {
-    throw new Error(
-      `derived collection catalog fails the schema: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
-    );
+    throw new Error(`derived collection catalog fails the schema: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
   }
   const catalogContent = `${JSON.stringify(parsed.data)}\n`;
   mkdirSync(COLLECTION_DIR, { recursive: true });
@@ -287,24 +257,18 @@ function main(): void {
   };
   const parsedIndex = collectionIndexSchema.safeParse(index);
   if (!parsedIndex.success) {
-    throw new Error(
-      `derived collection index fails the schema: ${parsedIndex.error.issues[0]?.message ?? 'unknown'}`,
-    );
+    throw new Error(`derived collection index fails the schema: ${parsedIndex.error.issues[0]?.message ?? 'unknown'}`);
   }
   const indexContent = `${JSON.stringify(parsedIndex.data)}\n`;
   atomicWriteFileSync(resolve(COLLECTION_DIR, 'index.json'), indexContent);
-  const fullManifest = readJson(MANIFEST_PATH) as {
-    collection?: { catalog?: unknown; index?: unknown };
-  };
+  const fullManifest = readJson(MANIFEST_PATH) as { collection?: { catalog?: unknown; index?: unknown } };
   fullManifest.collection = {
     ...fullManifest.collection,
     catalog: { url: 'collection/catalog.json', contentHash: catalogHash },
     index: { url: 'collection/index.json', contentHash: sha256Hex(indexContent) },
   };
   writeJsonRetry(MANIFEST_PATH, fullManifest, true);
-  console.log(
-    `wrote collection catalog (${String(parsed.data.cards.length)} cards) hash ${catalogHash}`,
-  );
+  console.log(`wrote collection catalog (${String(parsed.data.cards.length)} cards) hash ${catalogHash}`);
 }
 
 if (IS_ENTRY) {

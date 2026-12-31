@@ -1,6 +1,26 @@
-import type { FranchiseId, UniverseOffseasonFreeAgent, UniverseNegotiation, UniverseOffseasonState, UniversePlayer, UniverseRoleExpectation, UniverseRolePromise, UniverseState, OffseasonContractOffer, OffseasonContractOption, OffseasonContractType, OffseasonWave, TradePlayer } from '@hoop-rush/data-contracts';
+import type {
+  FranchiseId,
+  UniverseOffseasonFreeAgent,
+  UniverseNegotiation,
+  UniverseOffseasonState,
+  UniversePlayer,
+  UniverseRoleExpectation,
+  UniverseRolePromise,
+  UniverseState,
+  OffseasonContractOffer,
+  OffseasonContractOption,
+  OffseasonContractType,
+  OffseasonWave,
+  TradePlayer,
+} from '@hoop-rush/data-contracts';
 import { fnv1a32, hex32 } from '../sim/rng.ts';
-import { ROLE_PROMISE_TEMPLATES, buildOffseasonCapSheet, expectedMarketSalaryDollars, isOneTimeOffseasonTool, motivationForPlayer } from '../offseason/index.ts';
+import {
+  ROLE_PROMISE_TEMPLATES,
+  buildOffseasonCapSheet,
+  expectedMarketSalaryDollars,
+  isOneTimeOffseasonTool,
+  motivationForPlayer,
+} from '../offseason/index.ts';
 import type { RoleRosterPlayer } from '../offseason/index.ts';
 import { birdRightsCapHoldDollarsFor, waveForOverall } from '../offseason/market.ts';
 import { computeUniverseStandings } from './projections.ts';
@@ -10,9 +30,7 @@ import { activeHardCapLockForTeam, applyActiveFrozenPickToCapSheet, applyHardCap
 import { clamp, compareIds } from './util.ts';
 
 export function _standardSlotCountFor(state: UniverseState, teamId: string): number {
-  return state.players.filter(
-    (player) => player.teamId === teamId && rosterSlotOf(player) !== 'two-way',
-  ).length;
+  return state.players.filter((player) => player.teamId === teamId && rosterSlotOf(player) !== 'two-way').length;
 }
 
 export const _RFA_MIN_MATCH_PATIENCE = 35;
@@ -35,30 +53,19 @@ export function _promiseFromInput(
   input: { readonly role?: UniverseRoleExpectation; readonly minutes?: number },
 ): UniverseRolePromise | undefined {
   if (input.role === undefined) return undefined;
-  const minutes =
-    input.minutes === undefined ? undefined : Math.max(0, Math.min(48, Math.round(input.minutes)));
-  return {
-    teamId: teamId as UniverseRolePromise['teamId'],
-    role: input.role,
-    ...(minutes === undefined ? {} : { minutes }),
-  };
+  const minutes = input.minutes === undefined ? undefined : Math.max(0, Math.min(48, Math.round(input.minutes)));
+  return { teamId: teamId as UniverseRolePromise['teamId'], role: input.role, ...(minutes === undefined ? {} : { minutes }) };
 }
 
 export function _freeAgencyDayOf(session: UniverseOffseasonState): number {
   return session.freeAgencyDay ?? 0;
 }
 
-export function _negotiationOf(
-  session: UniverseOffseasonState,
-  playerId: string,
-): UniverseNegotiation | null {
+export function _negotiationOf(session: UniverseOffseasonState, playerId: string): UniverseNegotiation | null {
   return session.negotiations?.find((entry) => entry.playerId === playerId) ?? null;
 }
 
-export function _upsertNegotiation(
-  session: UniverseOffseasonState,
-  next: UniverseNegotiation,
-): UniverseNegotiation {
+export function _upsertNegotiation(session: UniverseOffseasonState, next: UniverseNegotiation): UniverseNegotiation {
   const list = [...(session.negotiations ?? [])];
   const index = list.findIndex((entry) => entry.playerId === next.playerId);
   if (index >= 0) list[index] = next;
@@ -68,18 +75,11 @@ export function _upsertNegotiation(
   return next;
 }
 
-export function _persistRolePromise(
-  state: UniverseState,
-  playerId: string,
-  promise: UniverseRolePromise,
-): void {
+export function _persistRolePromise(state: UniverseState, playerId: string, promise: UniverseRolePromise): void {
   state.rolePromises = { ...(state.rolePromises ?? {}), [playerId]: promise };
   if (promise.teamId === state.userTeamId) {
     const minutes = promise.minutes ?? ROLE_PROMISE_TEMPLATES[promise.role].projectedMinutes;
-    state.coaching = {
-      ...state.coaching,
-      minuteTargets: { ...(state.coaching.minuteTargets ?? {}), [playerId]: minutes },
-    };
+    state.coaching = { ...state.coaching, minuteTargets: { ...(state.coaching.minuteTargets ?? {}), [playerId]: minutes } };
   }
 }
 
@@ -139,29 +139,17 @@ export function _createFreeAgentEntry(
     incumbentTeamName,
     birdRights: player.contract.birdRights,
     motivation: motivationForPlayer(
-      {
-        playerId: player.playerId,
-        age: tradePlayer.age,
-        overall: tradePlayer.overall,
-        birdRights: player.contract.birdRights,
-      },
+      { playerId: player.playerId, age: tradePlayer.age, overall: tradePlayer.overall, birdRights: player.contract.birdRights },
       seed,
       state.seasonYear,
     ),
     wave: waveForOverall(tradePlayer.overall),
-    expectedSalaryDollars: expectedMarketSalaryDollars(
-      tradePlayer,
-      state.seasonYear,
-      state.header.startedSeasonYear,
-    ),
+    expectedSalaryDollars: expectedMarketSalaryDollars(tradePlayer, state.seasonYear, state.header.startedSeasonYear),
     franchisePatience: player.starPatience,
   };
 }
 
-export function _usedToolsForTeam(
-  session: UniverseOffseasonState,
-  teamId: string,
-): OffseasonContractType[] {
+export function _usedToolsForTeam(session: UniverseOffseasonState, teamId: string): OffseasonContractType[] {
   const tools = new Set<OffseasonContractType>();
   for (const signing of session.signings) {
     if (signing.teamId !== teamId) continue;
@@ -172,28 +160,18 @@ export function _usedToolsForTeam(
   return [...tools].sort(compareIds);
 }
 
-export function _payscaleForTeam(
-  state: UniverseState,
-  session: UniverseOffseasonState,
-  teamId: string,
-) {
+export function _payscaleForTeam(state: UniverseState, session: UniverseOffseasonState, teamId: string) {
   const roster = state.players.filter((player) => player.teamId === teamId);
   const deadMoneyDollars = deadMoneyDueThisSeason(state, teamId);
-  const payrollDollars =
-    roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0) + deadMoneyDollars;
+  const payrollDollars = roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0) + deadMoneyDollars;
   const signedPlayerIds = new Set(session.signings.map((signing) => signing.playerId));
   const unsignedBirdFas = session.freeAgents.filter(
-    (fa) =>
-      fa.incumbentTeamId === teamId && fa.birdRights && !signedPlayerIds.has(fa.player.playerId),
+    (fa) => fa.incumbentTeamId === teamId && fa.birdRights && !signedPlayerIds.has(fa.player.playerId),
   );
   const birdRightsFreeAgentIds = unsignedBirdFas.map((fa) => fa.player.playerId);
   let capHoldDollars = 0;
   for (const fa of unsignedBirdFas) {
-    capHoldDollars += birdRightsCapHoldDollarsFor(
-      _toTradePlayer(fa.player),
-      state.seasonYear,
-      state.header.startedSeasonYear,
-    );
+    capHoldDollars += birdRightsCapHoldDollarsFor(_toTradePlayer(fa.player), state.seasonYear, state.header.startedSeasonYear);
   }
   const usedTools = _usedToolsForTeam(session, teamId);
   const baseCapSheet = buildOffseasonCapSheet({
@@ -216,15 +194,10 @@ export function _payscaleForTeam(
 
 const standingsRecordCache = new WeakMap<
   UniverseState,
-  {
-    readonly gamesLength: number;
-    readonly records: Map<string, { wins: number; losses: number; gamesPlayed: number }>;
-  }
+  { readonly gamesLength: number; readonly records: Map<string, { wins: number; losses: number; gamesPlayed: number }> }
 >();
 
-function cachedStandingsRecords(
-  state: UniverseState,
-): Map<string, { wins: number; losses: number; gamesPlayed: number }> {
+function cachedStandingsRecords(state: UniverseState): Map<string, { wins: number; losses: number; gamesPlayed: number }> {
   const cached = standingsRecordCache.get(state);
   if (cached !== undefined && cached.gamesLength === state.season.games.length) {
     return cached.records;
@@ -232,36 +205,24 @@ function cachedStandingsRecords(
   const standings = computeUniverseStandings(state);
   const records = new Map<string, { wins: number; losses: number; gamesPlayed: number }>();
   for (const row of [...standings.east, ...standings.west]) {
-    records.set(row.teamId, {
-      wins: row.wins,
-      losses: row.losses,
-      gamesPlayed: row.gamesPlayed,
-    });
+    records.set(row.teamId, { wins: row.wins, losses: row.losses, gamesPlayed: row.gamesPlayed });
   }
   standingsRecordCache.set(state, { gamesLength: state.season.games.length, records });
   return records;
 }
 
-export function _standingsRecord(
-  state: UniverseState,
-  teamId: string,
-): { wins: number; losses: number } {
+export function _standingsRecord(state: UniverseState, teamId: string): { wins: number; losses: number } {
   const row = cachedStandingsRecords(state).get(teamId);
   if (row !== undefined && row.gamesPlayed > 0) {
     return { wins: row.wins, losses: row.losses };
   }
-  const archived = state.history[state.history.length - 1]?.standings.find(
-    (entry) => entry.teamId === teamId,
-  );
+  const archived = state.history[state.history.length - 1]?.standings.find((entry) => entry.teamId === teamId);
   if (archived !== undefined) return { wins: archived.wins, losses: archived.losses };
   return { wins: 41, losses: 41 };
 }
 
 export function _rosterRolePlayers(roster: readonly UniversePlayer[]): RoleRosterPlayer[] {
-  return roster.map((player) => ({
-    overall: Math.round(player.summaryRatings.overallRating),
-    positions: [...player.positions.playable],
-  }));
+  return roster.map((player) => ({ overall: Math.round(player.summaryRatings.overallRating), positions: [...player.positions.playable] }));
 }
 
 export function _betterOffer(left: OffseasonContractOffer, right: OffseasonContractOffer): boolean {
@@ -272,11 +233,6 @@ export function _betterOffer(left: OffseasonContractOffer, right: OffseasonContr
   return left.guaranteedDollars > right.guaranteedDollars;
 }
 
-export function _offerIdFor(
-  wave: OffseasonWave,
-  teamId: string,
-  playerId: string,
-  tool: OffseasonContractType,
-): string {
+export function _offerIdFor(wave: OffseasonWave, teamId: string, playerId: string, tool: OffseasonContractType): string {
   return `off-${tool}-${hex32(fnv1a32(`${wave}:${teamId}:${playerId}:${tool}`))}`;
 }

@@ -1,4 +1,9 @@
-import { UNIVERSE_DEMAND_STAGES, type UniverseDemandStage, type SimulationRatings, type SimulationTendencies } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_DEMAND_STAGES,
+  type UniverseDemandStage,
+  type SimulationRatings,
+  type SimulationTendencies,
+} from '@hoop-rush/data-contracts';
 import { clamp, round1 } from '../../domain/math.ts';
 
 /**
@@ -101,10 +106,7 @@ export function moodNudgeFor(input: MoodNudgeInput): MoodNudge {
     addRating('passing', -1);
     addRating('ballHandling', -1);
   }
-  return {
-    ratings: ratings as Partial<SimulationRatings>,
-    tendencies: tendencies as Partial<SimulationTendencies>,
-  };
+  return { ratings: ratings as Partial<SimulationRatings>, tendencies: tendencies as Partial<SimulationTendencies> };
 }
 
 export interface PersistedMoodBlockInput {
@@ -127,11 +129,7 @@ export interface PersistedMoodBlockInput {
 }
 
 /** One persisted-state step toward the derived anchor, identity-shaped. */
-export function nextPersistedMood(
-  current: number,
-  input: PersistedMoodBlockInput,
-  rateScale = 1,
-): number {
+export function nextPersistedMood(current: number, input: PersistedMoodBlockInput, rateScale = 1): number {
   let target = input.derivedMorale;
   const profile = input.profile;
   if (profile !== undefined) {
@@ -198,8 +196,7 @@ export function nextDemandStage(input: {
   if (input.shortMinutesBlocks >= 2 && input.mood < 50) {
     candidate = Math.max(candidate, 2);
   }
-  const formalUnlocked =
-    (input.mood < 32 && input.patience < 35) || (input.pressLeakBlocks >= 2 && input.mood < 36);
+  const formalUnlocked = (input.mood < 32 && input.patience < 35) || (input.pressLeakBlocks >= 2 && input.mood < 36);
   if (candidate === 4 && !formalUnlocked) {
     candidate = 3;
   }
@@ -255,16 +252,8 @@ export function moodIdentityProxies(facts: MoodIdentityFacts): MoodIdentityProxi
   const traits = facts.traits ?? [];
   return {
     workEthicScore,
-    egoScore: clamp(
-      Math.round(30 + competitiveness * 0.35 + Math.max(0, facts.usageRate - 18) * 1.1),
-      0,
-      100,
-    ),
-    volatilityScore: clamp(
-      Math.round(85 - characterScore * 0.55 + (traits.includes('hot-head') ? 10 : 0)),
-      10,
-      95,
-    ),
+    egoScore: clamp(Math.round(30 + competitiveness * 0.35 + Math.max(0, facts.usageRate - 18) * 1.1), 0, 100),
+    volatilityScore: clamp(Math.round(85 - characterScore * 0.55 + (traits.includes('hot-head') ? 10 : 0)), 10, 95),
     mentorAuraScore: clamp(
       Math.round(
         (facts.age >= 30 ? 30 + (facts.age - 30) * 3 : facts.age >= 27 ? 14 : 0) +
@@ -275,10 +264,6 @@ export function moodIdentityProxies(facts: MoodIdentityFacts): MoodIdentityProxi
       0,
       100,
     ),
-    clutchPoiseScore: clamp(
-      Math.round((facts.offensiveIq + facts.freeThrow) / 2 + competitiveness * 0.15),
-      0,
-      100,
-    ),
+    clutchPoiseScore: clamp(Math.round((facts.offensiveIq + facts.freeThrow) / 2 + competitiveness * 0.15), 0, 100),
   };
 }

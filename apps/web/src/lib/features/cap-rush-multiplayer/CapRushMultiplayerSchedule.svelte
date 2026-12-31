@@ -1,9 +1,6 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type {
-    CapRushMultiplayerSeatId,
-    CapRushMultiplayerState,
-  } from '@hoop-rush/data-contracts';
+  import type { CapRushMultiplayerSeatId, CapRushMultiplayerState } from '@hoop-rush/data-contracts';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
   import { seatScheduleCells, teamNameOf } from './cap-rush-multiplayer-presentation.js';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -27,18 +24,11 @@
   const season = $derived(roomState.season);
   const locked = $derived(roomState.locked);
   const teamId = $derived(locked === null ? null : locked.seats[localSeat].franchise.franchiseId);
-  const opponentTeamId = $derived(
-    locked === null ? null : locked.seats[localSeat === 'p1' ? 'p2' : 'p1'].franchise.franchiseId,
-  );
+  const opponentTeamId = $derived(locked === null ? null : locked.seats[localSeat === 'p1' ? 'p2' : 'p1'].franchise.franchiseId);
   const cells = $derived(
     season === null || locked === null || teamId === null || opponentTeamId === null
       ? []
-      : seatScheduleCells({
-          schedule: locked.leagueSchedule,
-          games: season.games,
-          teamId,
-          opponentTeamId,
-        }),
+      : seatScheduleCells({ schedule: locked.leagueSchedule, games: season.games, teamId, opponentTeamId }),
   );
   const played = $derived(cells.filter((cell) => cell.played).length);
   const remaining = $derived(cells.length - played);
@@ -53,15 +43,8 @@
     return teamNameOf(locked, teamId);
   }
 
-  const calendar = $derived(
-    buildCapRushMultiplayerCalendar({
-      cells,
-      opponentNameOf: (opponentId) => teamName(opponentId),
-    }),
-  );
-  const calendarGames = $derived(
-    calendar.games.map((game) => ({ ...game, disabled: !game.result || busy })),
-  );
+  const calendar = $derived(buildCapRushMultiplayerCalendar({ cells, opponentNameOf: (opponentId) => teamName(opponentId) }));
+  const calendarGames = $derived(calendar.games.map((game) => ({ ...game, disabled: !game.result || busy })));
 </script>
 
 {#if season === null || locked === null || cells.length === 0}
@@ -94,14 +77,10 @@
 
     {#if recent.length > 0}
       <div class="flex min-w-0 flex-col gap-2 border-t border-line-soft pt-3">
-        <p class="font-mono text-xs font-bold tracking-[0.14em] text-muted-foreground uppercase">
-          Recent results
-        </p>
+        <p class="font-mono text-xs font-bold tracking-[0.14em] text-muted-foreground uppercase">Recent results</p>
         <ul class="grid min-w-0 gap-1.5 sm:grid-cols-2">
           {#each recent as cell (cell.gameId)}
-            <li
-              class="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-line-soft bg-surface-1 px-2.5 py-2"
-            >
+            <li class="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-line-soft bg-surface-1 px-2.5 py-2">
               <span class="min-w-0 truncate text-xs">
                 <span class="font-mono text-xs text-muted-foreground">G{cell.slot}</span>
                 <span class="text-muted-foreground"> {cell.humanHome ? 'vs' : '@'} </span>

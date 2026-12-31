@@ -75,17 +75,11 @@ export const collectionAchievementIdSchema = z.enum([
   ...FULL_COURT_ACHIEVEMENT_IDS,
   ...REWRITE_ACHIEVEMENT_IDS,
 ]);
-export const achievementIdSchema = z.enum([
-  ...legacyAchievementIdSchema.options,
-  ...collectionAchievementIdSchema.options,
-]);
+export const achievementIdSchema = z.enum([...legacyAchievementIdSchema.options, ...collectionAchievementIdSchema.options]);
 export type AchievementId = z.infer<typeof achievementIdSchema>;
 export type LegacyAchievementId = z.infer<typeof legacyAchievementIdSchema>;
 
-export const achievementUnlockSchema = z.object({
-  id: collectionAchievementIdSchema,
-  evidence: z.string().min(1).max(250),
-});
+export const achievementUnlockSchema = z.object({ id: collectionAchievementIdSchema, evidence: z.string().min(1).max(250) });
 export type AchievementUnlock = z.infer<typeof achievementUnlockSchema>;
 
 export const profileTitleSchema = z.enum([
@@ -117,10 +111,7 @@ export const playerProfileSchema = z.object({
 });
 export type PlayerProfile = z.infer<typeof playerProfileSchema>;
 
-export const profileTitles: Record<
-  PlayerProfile['title'],
-  { name: string; achievementId: AchievementId | null }
-> = {
+export const profileTitles: Record<PlayerProfile['title'], { name: string; achievementId: AchievementId | null }> = {
   none: { name: 'None', achievementId: null },
   'defensive-wall': { name: 'Defensive Wall', achievementId: 'no-easy-buckets' },
   'floor-general': { name: 'Floor General', achievementId: 'silent-carry' },
@@ -130,12 +121,9 @@ export const profileTitles: Record<
   'never-out': { name: 'Never Out', achievementId: 'the-reverse-sweep' },
 };
 
-export function achievementTitleFor(
-  id: AchievementId,
-): Exclude<PlayerProfile['title'], 'none'> | undefined {
+export function achievementTitleFor(id: AchievementId): Exclude<PlayerProfile['title'], 'none'> | undefined {
   return (Object.keys(profileTitles) as PlayerProfile['title'][]).find(
-    (title): title is Exclude<PlayerProfile['title'], 'none'> =>
-      title !== 'none' && profileTitles[title].achievementId === id,
+    (title): title is Exclude<PlayerProfile['title'], 'none'> => title !== 'none' && profileTitles[title].achievementId === id,
   );
 }
 

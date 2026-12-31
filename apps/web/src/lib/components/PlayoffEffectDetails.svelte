@@ -2,8 +2,7 @@
   import type { PlayoffAdjustment, CapRushPlayoffApplied } from '@hoop-rush/data-contracts';
   import { PLAYOFF_EFFECT_STRENGTH } from '@hoop-rush/engine';
 
-  let { adjustment, applied }: { adjustment: PlayoffAdjustment; applied: CapRushPlayoffApplied } =
-    $props();
+  let { adjustment, applied }: { adjustment: PlayoffAdjustment; applied: CapRushPlayoffApplied } = $props();
   const signed = (value: number, digits = 2) => {
     const rounded = Math.abs(value).toFixed(digits);
     return Number(rounded) === 0 ? rounded : `${value < 0 ? '-' : '+'}${rounded}`;
@@ -70,19 +69,10 @@
     const shooting = (['twoPoint', 'threePoint', 'freeThrow'] as const).map((key) => {
       const evidence = adjustment.shooting?.[key];
       const value =
-        key === 'twoPoint'
-          ? (applied.twoPointPct ?? 0)
-          : key === 'threePoint'
-            ? applied.threePointPct
-            : (applied.freeThrowPct ?? 0);
+        key === 'twoPoint' ? (applied.twoPointPct ?? 0) : key === 'threePoint' ? applied.threePointPct : (applied.freeThrowPct ?? 0);
       return {
         key,
-        label:
-          key === 'twoPoint'
-            ? '2-point shooting'
-            : key === 'threePoint'
-              ? '3-point shooting'
-              : 'Free throws',
+        label: key === 'twoPoint' ? '2-point shooting' : key === 'threePoint' ? '3-point shooting' : 'Free throws',
         expected: rate(evidence?.expected ?? null, true),
         actual: rate(evidence?.actual ?? null, true),
         effect: `${signed(value * 100)} pp`,
@@ -96,18 +86,20 @@
     });
     return [
       ...shooting,
-      ...base.slice(1).map((row) =>
-        row.key !== 'pointsPer36'
-          ? row
-          : {
-              ...row,
-              label: 'Shot attempts',
-              expected: rate(volume?.expected ?? null),
-              actual: rate(volume?.actual ?? null),
-              weight: volume?.weight ?? 0,
-              unavailable: volume == null,
-            },
-      ),
+      ...base
+        .slice(1)
+        .map((row) =>
+          row.key !== 'pointsPer36'
+            ? row
+            : {
+                ...row,
+                label: 'Shot attempts',
+                expected: rate(volume?.expected ?? null),
+                actual: rate(volume?.actual ?? null),
+                weight: volume?.weight ?? 0,
+                unavailable: volume == null,
+              },
+        ),
     ];
   });
 </script>
@@ -115,29 +107,21 @@
 <div class="rounded-lg border border-border/60 bg-surface-1 p-3">
   <p class="text-sm font-bold">Opponent and pace adjusted</p>
   <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-    Expected production uses this player's regular season and the defenses actually faced in the
-    playoffs. Shooting types are evaluated separately; counting stats use estimated possessions.
-    Each skill receives its own sample adjustment and capped gameplay effect.
+    Expected production uses this player's regular season and the defenses actually faced in the playoffs. Shooting types are evaluated
+    separately; counting stats use estimated possessions. Each skill receives its own sample adjustment and capped gameplay effect.
   </p>
   <p class="mt-2 font-mono text-[11px] text-muted-foreground">
     {adjustment.opponents} opponents / {Math.round(adjustment.possessions)} estimated possessions
   </p>
   <div class="mt-3 overflow-x-auto">
     <table class="w-full min-w-[28rem] text-left text-[11px]">
-      <caption class="sr-only">
-        Opponent-adjusted expected and actual playoff production, evidence retained, and gameplay
-        effects
-      </caption>
+      <caption class="sr-only"> Opponent-adjusted expected and actual playoff production, evidence retained, and gameplay effects </caption>
       <thead class="font-mono text-[11px] text-muted-foreground uppercase">
         <tr>
-          <th scope="col" class="py-2">Skill</th><th scope="col" class="p-2 text-right">
-            Expected
-          </th><th scope="col" class="p-2 text-right">Actual</th><th
+          <th scope="col" class="py-2">Skill</th><th scope="col" class="p-2 text-right"> Expected </th><th
             scope="col"
-            class="p-2 text-right"
-          >
-            Retained
-          </th><th scope="col" class="p-2">Playoff effect</th>
+            class="p-2 text-right">Actual</th
+          ><th scope="col" class="p-2 text-right"> Retained </th><th scope="col" class="p-2">Playoff effect</th>
         </tr>
       </thead>
       <tbody>
@@ -176,15 +160,13 @@
   <p class="mt-2 text-[11px] leading-relaxed text-muted-foreground">
     Expected and actual counting stats are per 100 estimated possessions.
     {#if adjustment.modelVersion === 'opponent-pace-v2'}
-      Shot volume uses attempts, independently of shooting efficiency. Free throws use the player's
-      regular-season baseline. Supported effects use {PLAYOFF_EFFECT_STRENGTH}x gameplay strength
-      before caps.
+      Shot volume uses attempts, independently of shooting efficiency. Free throws use the player's regular-season baseline. Supported
+      effects use {PLAYOFF_EFFECT_STRENGTH}x gameplay strength before caps.
     {:else}
       This saved model uses combined true shooting and scoring-derived shot volume.
     {/if}
-    Retained is the share left after shrinking the sample toward neutral, not a confidence probability.
-    Effects change simulation inputs, not guaranteed box-score results. Injury and role changes are not
-    isolated.
+    Retained is the share left after shrinking the sample toward neutral, not a confidence probability. Effects change simulation inputs, not
+    guaranteed box-score results. Injury and role changes are not isolated.
     {#if adjustment.minutePrecision === 'whole-minutes'}
       Some game minutes were reported as whole minutes, so possession exposure is approximate.
     {/if}

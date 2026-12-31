@@ -1,8 +1,43 @@
 import { describe, expect, test } from 'bun:test';
-import { UNIVERSE_MAX_HISTORY_SEASONS, UNIVERSE_MIN_ROSTER_SIZE, commandIdSchema, franchiseIdSchema, universeStateSchema, universeSetupSchema, playerIdSchema, playerVersionId, seasonKeySchema, seedFromString, seedSchema, type UniverseCommand, type UniverseState, type UniverseSetup, type Position, type Seed } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_MAX_HISTORY_SEASONS,
+  UNIVERSE_MIN_ROSTER_SIZE,
+  commandIdSchema,
+  franchiseIdSchema,
+  universeStateSchema,
+  universeSetupSchema,
+  playerIdSchema,
+  playerVersionId,
+  seasonKeySchema,
+  seedFromString,
+  seedSchema,
+  type UniverseCommand,
+  type UniverseState,
+  type UniverseSetup,
+  type Position,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
-import { applyUniverseCommand, applyHotSeatPostseasonAssessment, archiveUniverseSeason, buildHotSeatOutcomeView, collectUniverseRunMetrics, createHotSeatScenarioState, createUniverseState, emptySeasonState, freezeCompletedHotSeatOutcome, isUngradedUniverseRun, listUniverseStartingSeasons, universeRunVariantOf, projectUniverseStorySparks, seasonKeyForYear, type UniverseCommandEnvironment, type UniverseHistoricalCatalog, type UniverseHistoricalPlayer } from './index.ts';
+import {
+  applyUniverseCommand,
+  applyHotSeatPostseasonAssessment,
+  archiveUniverseSeason,
+  buildHotSeatOutcomeView,
+  collectUniverseRunMetrics,
+  createHotSeatScenarioState,
+  createUniverseState,
+  emptySeasonState,
+  freezeCompletedHotSeatOutcome,
+  isUngradedUniverseRun,
+  listUniverseStartingSeasons,
+  universeRunVariantOf,
+  projectUniverseStorySparks,
+  seasonKeyForYear,
+  type UniverseCommandEnvironment,
+  type UniverseHistoricalCatalog,
+  type UniverseHistoricalPlayer,
+} from './index.ts';
 
 const RUN_SEED: Seed = seedSchema.parse(seedFromString('universe-engine-test'));
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -29,14 +64,8 @@ function makePlayer(input: {
   readonly overall?: number;
   readonly age?: number;
 }): UniverseHistoricalPlayer {
-  const base = buildSeasonDraftCandidate({
-    franchiseId: input.teamId,
-    eraId: '2010s',
-    index: input.index,
-  });
-  const playerId = playerIdSchema.parse(
-    `p-${input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-  );
+  const base = buildSeasonDraftCandidate({ franchiseId: input.teamId, eraId: '2010s', index: input.index });
+  const playerId = playerIdSchema.parse(`p-${input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
   const primary = input.primary ?? POSITIONS[input.index % POSITIONS.length] ?? 'PG';
   const overall = input.overall ?? 66 + (input.index % 14);
   return {
@@ -46,17 +75,8 @@ function makePlayer(input: {
     franchiseId: franchiseIdSchema.parse(input.teamId),
     seasonKey: seasonKeySchema.parse(input.seasonKey),
     displayName: input.name,
-    positions: {
-      primary,
-      secondary: [],
-      playable: [primary],
-      normalizationVersion: base.positions.normalizationVersion,
-    },
-    summaryRatings: {
-      overallRating: overall,
-      offenseRating: overall,
-      defenseRating: overall,
-    },
+    positions: { primary, secondary: [], playable: [primary], normalizationVersion: base.positions.normalizationVersion },
+    summaryRatings: { overallRating: overall, offenseRating: overall, defenseRating: overall },
     age: input.age ?? 24 + (input.index % 7),
     draftYear: 2008,
     draftPick: null,
@@ -98,27 +118,17 @@ function buildCatalog(): UniverseHistoricalCatalog {
 function command(state: UniverseState, payload: Record<string, unknown>): UniverseCommand {
   return {
     ...payload,
-    commandId: commandIdSchema.parse(
-      `cmd-${String(state.revision + 1)}-${String(payload.type).slice(0, 12)}`,
-    ),
+    commandId: commandIdSchema.parse(`cmd-${String(state.revision + 1)}-${String(payload.type).slice(0, 12)}`),
     runId: state.runId,
     expectedRevision: state.revision,
   } as unknown as UniverseCommand;
 }
 
 function environment(catalog: UniverseHistoricalCatalog): UniverseCommandEnvironment {
-  return {
-    nowIso: NOW,
-    profile: DEFAULT_ERA_SIM_PROFILE,
-    context: createEngineContext(),
-    historicalCatalog: catalog,
-  };
+  return { nowIso: NOW, profile: DEFAULT_ERA_SIM_PROFILE, context: createEngineContext(), historicalCatalog: catalog };
 }
 
-function synthesizeCompletedRegularSeason(
-  state: UniverseState,
-  input: { readonly wins: number; readonly label: string },
-): void {
+function synthesizeCompletedRegularSeason(state: UniverseState, input: { readonly wins: number; readonly label: string }): void {
   const userTeamId = state.userTeamId;
   const opponent = state.teams.find((team) => team.teamId !== userTeamId)?.teamId;
   if (opponent === undefined) throw new Error('missing opponent');
@@ -155,11 +165,7 @@ function completeSyntheticSeason(
 ): UniverseState {
   const env = environment(catalog);
   synthesizeCompletedRegularSeason(state, input);
-  const played = applyUniverseCommand(
-    state,
-    command(state, { type: 'advance-hot-seat-playoffs', finish: true }),
-    env,
-  );
+  const played = applyUniverseCommand(state, command(state, { type: 'advance-hot-seat-playoffs', finish: true }), env);
   if (played.result.status !== 'accepted') {
     throw new Error(`playoffs rejected: ${played.result.rejection?.message ?? 'unknown'}`);
   }
@@ -172,11 +178,7 @@ function completeSyntheticSeason(
     throw new Error(`draft rejected: ${drafted.result.rejection?.message ?? 'unknown'}`);
   }
   next = drafted.state;
-  let offseason = applyUniverseCommand(
-    next,
-    command(next, { type: 'advance-hot-seat-offseason' }),
-    env,
-  );
+  let offseason = applyUniverseCommand(next, command(next, { type: 'advance-hot-seat-offseason' }), env);
   if (offseason.result.status !== 'accepted') {
     throw new Error(`offseason rejected: ${offseason.result.rejection?.message ?? 'unknown'}`);
   }
@@ -184,31 +186,17 @@ function completeSyntheticSeason(
   // A newly created rival offer can hold the offseason window once; a
   // second advance closes that completed session without re-running it.
   if (next.phase === 'options-extensions-fa') {
-    offseason = applyUniverseCommand(
-      next,
-      command(next, { type: 'advance-hot-seat-offseason' }),
-      env,
-    );
+    offseason = applyUniverseCommand(next, command(next, { type: 'advance-hot-seat-offseason' }), env);
     if (offseason.result.status !== 'accepted') {
-      throw new Error(
-        `offseason close rejected: ${offseason.result.rejection?.message ?? 'unknown'}`,
-      );
+      throw new Error(`offseason close rejected: ${offseason.result.rejection?.message ?? 'unknown'}`);
     }
     next = offseason.state;
   }
-  const progressed = applyUniverseCommand(
-    next,
-    command(next, { type: 'advance-hot-seat-progression' }),
-    env,
-  );
+  const progressed = applyUniverseCommand(next, command(next, { type: 'advance-hot-seat-progression' }), env);
   if (progressed.result.status !== 'accepted') {
     throw new Error(`progression rejected: ${progressed.result.rejection?.message ?? 'unknown'}`);
   }
-  const rolled = applyUniverseCommand(
-    progressed.state,
-    command(progressed.state, { type: 'advance-hot-seat-next-season' }),
-    env,
-  );
+  const rolled = applyUniverseCommand(progressed.state, command(progressed.state, { type: 'advance-hot-seat-next-season' }), env);
   if (rolled.result.status !== 'accepted') {
     throw new Error(`rollover rejected: ${rolled.result.rejection?.message ?? 'unknown'}`);
   }
@@ -220,13 +208,7 @@ const catalog = buildCatalog();
 describe('MyNBA setup', () => {
   test('hot-seat variant delegates to the shipped scenario builder and tags the run', () => {
     const setup = setupOf({ kind: 'hot-seat', scenarioId: 'okc-2012' });
-    const state = createUniverseState({
-      setup,
-      catalog,
-      runId: 'run-hot-seat-my-nba',
-      runSeed: RUN_SEED,
-      nowIso: NOW,
-    });
+    const state = createUniverseState({ setup, catalog, runId: 'run-hot-seat-my-nba', runSeed: RUN_SEED, nowIso: NOW });
     const direct = createHotSeatScenarioState({
       scenarioId: 'okc-2012',
       runId: 'run-hot-seat-my-nba',
@@ -262,24 +244,16 @@ describe('MyNBA setup', () => {
     expect(state.seatAssessments).toEqual([]);
     expect(state.teams).toHaveLength(TEAM_DEFS.length);
     for (const team of state.teams) {
-      expect(state.players.filter((player) => player.teamId === team.teamId)).toHaveLength(
-        UNIVERSE_MIN_ROSTER_SIZE,
-      );
+      expect(state.players.filter((player) => player.teamId === team.teamId)).toHaveLength(UNIVERSE_MIN_ROSTER_SIZE);
     }
     expect(state.players.some((player) => String(player.teamId) === 'kings')).toBe(true);
     expect(isUngradedUniverseRun(state)).toBe(true);
     expect(universeRunVariantOf(state)).toBe('franchise');
     expect(buildHotSeatOutcomeView(state).graded).toBe(false);
     const sparks = projectUniverseStorySparks(state, { maxSparks: 12 });
-    expect(sparks.find((spark) => spark.sparkId.startsWith('hot-seat:season:'))?.title).toBe(
-      '2012-13 Check-In: kings display',
-    );
-    expect(
-      sparks.find((spark) => spark.sparkId.startsWith('hot-seat:season:'))?.summary,
-    ).not.toContain(state.header.ownerMandate.label);
-    expect(sparks.find((spark) => spark.sparkId.startsWith('hot-seat:front-office:'))?.title).toBe(
-      'Front Office Audit',
-    );
+    expect(sparks.find((spark) => spark.sparkId.startsWith('hot-seat:season:'))?.title).toBe('2012-13 Check-In: kings display');
+    expect(sparks.find((spark) => spark.sparkId.startsWith('hot-seat:season:'))?.summary).not.toContain(state.header.ownerMandate.label);
+    expect(sparks.find((spark) => spark.sparkId.startsWith('hot-seat:front-office:'))?.title).toBe('Front Office Audit');
     expect(universeStateSchema.parse(state)).toEqual(state);
   });
 
@@ -307,11 +281,7 @@ describe('MyNBA setup', () => {
   test('lists starting seasons with team names and star/core previews for setup pickers', () => {
     // Fixture rosters run 66..73 overall with the best player at index 7 (73),
     // so every team's star is "<ABBR> Player 8" and its top-5 core averages 71.
-    const preview = (abbreviation: string) => ({
-      starPlayerName: `${abbreviation} Player 8`,
-      topOverall: 73,
-      coreOverall: 71,
-    });
+    const preview = (abbreviation: string) => ({ starPlayerName: `${abbreviation} Player 8`, topOverall: 73, coreOverall: 71 });
     expect(listUniverseStartingSeasons(catalog)).toEqual([
       {
         seasonKey: '2012-13',
@@ -333,9 +303,7 @@ describe('MyNBA setup', () => {
     const pool = season.teams.flatMap((team) => team.roster);
     const chosen: string[] = [];
     for (const slot of POSITIONS) {
-      const match = pool.find(
-        (player) => player.positions.primary === slot && !chosen.includes(player.playerId),
-      );
+      const match = pool.find((player) => player.positions.primary === slot && !chosen.includes(player.playerId));
       if (match !== undefined) chosen.push(match.playerId);
     }
     for (const player of pool) {
@@ -344,12 +312,7 @@ describe('MyNBA setup', () => {
     }
     expect(chosen).toHaveLength(UNIVERSE_MIN_ROSTER_SIZE);
     const state = createUniverseState({
-      setup: setupOf({
-        kind: 'fantasy-draft',
-        seasonKey: '2012-13',
-        userTeamId: 'thunder',
-        playerIds: chosen,
-      }),
+      setup: setupOf({ kind: 'fantasy-draft', seasonKey: '2012-13', userTeamId: 'thunder', playerIds: chosen }),
       catalog,
       runId: 'run-fantasy',
       runSeed: RUN_SEED,
@@ -371,10 +334,7 @@ describe('MyNBA setup', () => {
     freezeCompletedHotSeatOutcome(unfrozen);
     expect(unfrozen.status).toBe('active');
     expect(unfrozen.frozenOutcome).toBeNull();
-    const rolled = completeSyntheticSeason(unfrozen, catalog, {
-      wins: 44,
-      label: 'fantasy-season',
-    });
+    const rolled = completeSyntheticSeason(unfrozen, catalog, { wins: 44, label: 'fantasy-season' });
     expect(rolled.status).toBe('active');
     expect(rolled.seatAssessments).toEqual([]);
     expect(rolled.frozenOutcome).toBeNull();
@@ -394,10 +354,7 @@ describe('MyNBA franchise lifecycle', () => {
       nowIso: NOW,
     });
     for (let seasonIndex = 0; seasonIndex < 5; seasonIndex += 1) {
-      state = completeSyntheticSeason(state, catalog, {
-        wins: seasonIndex % 2 === 0 ? 52 : 38,
-        label: `season-${String(seasonIndex)}`,
-      });
+      state = completeSyntheticSeason(state, catalog, { wins: seasonIndex % 2 === 0 ? 52 : 38, label: `season-${String(seasonIndex)}` });
       expect(state.status).toBe('active');
       expect(state.seatAssessments).toEqual([]);
       expect(state.frozenOutcome).toBeNull();
@@ -408,13 +365,7 @@ describe('MyNBA franchise lifecycle', () => {
       expect(universeStateSchema.parse(state)).toEqual(state);
     }
     expect(state.variant).toBe('franchise');
-    expect(state.history.map((entry) => String(entry.seasonKey))).toEqual([
-      '2012-13',
-      '2013-14',
-      '2014-15',
-      '2015-16',
-      '2016-17',
-    ]);
+    expect(state.history.map((entry) => String(entry.seasonKey))).toEqual(['2012-13', '2013-14', '2014-15', '2015-16', '2016-17']);
     expect(state.history[0]?.userRegularWins).toBe(52);
     expect(state.header.clockYears).toBe(4);
     expect(buildHotSeatOutcomeView(state).graded).toBe(false);
@@ -430,16 +381,8 @@ describe('MyNBA franchise lifecycle', () => {
     });
     const totalArchived = UNIVERSE_MAX_HISTORY_SEASONS + 2;
     for (let index = 0; index < totalArchived; index += 1) {
-      synthesizeCompletedRegularSeason(state, {
-        wins: 41,
-        label: `history-${String(index)}`,
-      });
-      state.playoffs = {
-        totalRounds: 4,
-        series: [],
-        championTeamId: null,
-        userFinish: 'missed',
-      };
+      synthesizeCompletedRegularSeason(state, { wins: 41, label: `history-${String(index)}` });
+      state.playoffs = { totalRounds: 4, series: [], championTeamId: null, userFinish: 'missed' };
       archiveUniverseSeason(state);
       state.seasonYear += 1;
       state.seasonKey = seasonKeyForYear(state.seasonYear);
@@ -448,12 +391,8 @@ describe('MyNBA franchise lifecycle', () => {
       state.phase = 'regular-season';
     }
     expect(state.history).toHaveLength(UNIVERSE_MAX_HISTORY_SEASONS);
-    expect(String(state.history[0]?.seasonKey)).toBe(
-      seasonKeyForYear(2012 + totalArchived - UNIVERSE_MAX_HISTORY_SEASONS),
-    );
-    expect(String(state.history.at(-1)?.seasonKey)).toBe(
-      seasonKeyForYear(2012 + totalArchived - 1),
-    );
+    expect(String(state.history[0]?.seasonKey)).toBe(seasonKeyForYear(2012 + totalArchived - UNIVERSE_MAX_HISTORY_SEASONS));
+    expect(String(state.history.at(-1)?.seasonKey)).toBe(seasonKeyForYear(2012 + totalArchived - 1));
     expect(state.careerTotals).toEqual({
       seasons: 2,
       wins: 82,
@@ -485,12 +424,7 @@ describe('MyNBA franchise lifecycle', () => {
     expect(universe.healthSettings?.injuryFrequency).toBe(150);
 
     const franchise = createUniverseState({
-      setup: setupOf({
-        kind: 'franchise',
-        seasonKey: '2012-13',
-        userTeamId: 'thunder',
-        injuryFrequency: 100,
-      }),
+      setup: setupOf({ kind: 'franchise', seasonKey: '2012-13', userTeamId: 'thunder', injuryFrequency: 100 }),
       catalog,
       runId: 'run-injuries-standard',
       runSeed: RUN_SEED,
@@ -508,8 +442,6 @@ describe('MyNBA franchise lifecycle', () => {
     });
     expect(defaulted.healthSettings?.injuryFrequency).toBe(55);
 
-    expect(() =>
-      setupOf({ kind: 'hot-seat', scenarioId: 'okc-2012', injuryFrequency: 151 }),
-    ).toThrow();
+    expect(() => setupOf({ kind: 'hot-seat', scenarioId: 'okc-2012', injuryFrequency: 151 })).toThrow();
   });
 });

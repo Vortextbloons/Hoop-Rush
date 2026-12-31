@@ -1,6 +1,15 @@
 import type { CapRushMultiplayerEnvironment } from './state.ts';
 import type { CapRushTestSetup } from '../cap-rush-test-support.ts';
-import { CAP_RUSH_MULTIPLAYER_MARKET_VERSION, CAP_RUSH_MULTIPLAYER_PRICING_VERSION, CAP_RUSH_MULTIPLAYER_RULES_VERSION, CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, CAP_RUSH_MULTIPLAYER_SEED_DERIVATION_VERSION, CAP_RUSH_MULTIPLAYER_VERSION, capRushMultiplayerVersionLocksSchema, seedSchema } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_MULTIPLAYER_MARKET_VERSION,
+  CAP_RUSH_MULTIPLAYER_PRICING_VERSION,
+  CAP_RUSH_MULTIPLAYER_RULES_VERSION,
+  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
+  CAP_RUSH_MULTIPLAYER_SEED_DERIVATION_VERSION,
+  CAP_RUSH_MULTIPLAYER_VERSION,
+  capRushMultiplayerVersionLocksSchema,
+  seedSchema,
+} from '@hoop-rush/data-contracts';
 
 export function capRushTestRootSeed() {
   return seedSchema.parse('abc123def4567890');

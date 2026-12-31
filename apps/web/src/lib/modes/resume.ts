@@ -12,24 +12,14 @@ const UNIVERSE_PHASE_LABELS: Record<UniversePhase, string> = {
   'next-season-setup': 'Next season',
 };
 
-function franchiseResumeFields(
-  state: UniverseState,
-  resumeLabel: string,
-): Omit<ModeResumeEntry, 'href'> {
+function franchiseResumeFields(state: UniverseState, resumeLabel: string): Omit<ModeResumeEntry, 'href'> {
   if (state.status === 'completed' || state.status === 'fired') {
-    return {
-      label: 'View final report',
-      progress: state.status === 'fired' ? 'Fired' : 'Run complete',
-      completed: true,
-    };
+    return { label: 'View final report', progress: state.status === 'fired' ? 'Fired' : 'Run complete', completed: true };
   }
   const clockYears = state.header.clockYears;
   const actualSeason = Math.max(1, state.seasonYear - state.header.startedSeasonYear + 1);
   if (state.status === 'continued') {
-    return {
-      label: resumeLabel,
-      progress: `Season ${String(actualSeason)} · Ungraded · ${UNIVERSE_PHASE_LABELS[state.phase]}`,
-    };
+    return { label: resumeLabel, progress: `Season ${String(actualSeason)} · Ungraded · ${UNIVERSE_PHASE_LABELS[state.phase]}` };
   }
   const seasonNumber = Math.min(clockYears, actualSeason);
   return {
@@ -39,10 +29,7 @@ function franchiseResumeFields(
 }
 export function universeResumeEntry(state: UniverseState | null): ModeResumeEntry | null {
   if (state === null) return null;
-  return {
-    href: 'franchise-universe/',
-    ...franchiseResumeFields(state, `Resume ${FRANCHISE_UNIVERSE_NAME}`),
-  };
+  return { href: 'franchise-universe/', ...franchiseResumeFields(state, `Resume ${FRANCHISE_UNIVERSE_NAME}`) };
 }
 
 function challengeResumeEntry(checkpoint: ActiveRunCheckpoint | null): ModeResumeEntry | null {
@@ -58,30 +45,18 @@ function challengeResumeEntry(checkpoint: ActiveRunCheckpoint | null): ModeResum
   };
 }
 
-export function classicResumeEntry(
-  checkpoint: ActiveRunCheckpoint | null,
-  draft: ClassicDraftState | null,
-): ModeResumeEntry | null {
+export function classicResumeEntry(checkpoint: ActiveRunCheckpoint | null, draft: ClassicDraftState | null): ModeResumeEntry | null {
   const season = challengeResumeEntry(checkpoint);
   if (season !== null) return season;
   if (draft?.status === 'drafting') {
-    return {
-      href: 'classic/',
-      label: 'Resume draft',
-      progress: `Round ${String(draft.round)}/5`,
-    };
+    return { href: 'classic/', label: 'Resume draft', progress: `Round ${String(draft.round)}/5` };
   }
   return null;
 }
 
-export function capRushResumeEntry(
-  stage: CapRushDraftState['stage'] | null,
-): ModeResumeEntry | null {
+export function capRushResumeEntry(stage: CapRushDraftState['stage'] | null): ModeResumeEntry | null {
   if (stage === 'postseason' || stage === 'locked') {
-    return {
-      href: 'cap-rush/run/',
-      label: stage === 'postseason' ? 'Resume postseason' : 'Resume season',
-    };
+    return { href: 'cap-rush/run/', label: stage === 'postseason' ? 'Resume postseason' : 'Resume season' };
   }
   if (stage === 'completed') {
     return { href: 'cap-rush/result/', label: 'View season report', completed: true };
@@ -112,14 +87,10 @@ async function settled<T>(promise: Promise<T>): Promise<T | null> {
     return null;
   }
 }
-export const universeResumeLoader = async (
-  context: SoloResumeContext,
-): Promise<ModeResumeEntry | null> =>
+export const universeResumeLoader = async (context: SoloResumeContext): Promise<ModeResumeEntry | null> =>
   universeResumeEntry(await context.universeRepository.loadActiveRun());
 
-export const classicResumeLoader = async (
-  context: SoloResumeContext,
-): Promise<ModeResumeEntry | null> => {
+export const classicResumeLoader = async (context: SoloResumeContext): Promise<ModeResumeEntry | null> => {
   const [checkpoint, draftRecord] = await Promise.all([
     settled(context.challengeRepository.loadActiveRunCheckpoint()),
     settled(context.challengeRepository.loadClassicDraft()),
@@ -127,14 +98,10 @@ export const classicResumeLoader = async (
   return classicResumeEntry(checkpoint, draftRecord?.draft ?? null);
 };
 
-export const capRushResumeLoader = async (
-  context: SoloResumeContext,
-): Promise<ModeResumeEntry | null> =>
+export const capRushResumeLoader = async (context: SoloResumeContext): Promise<ModeResumeEntry | null> =>
   capRushResumeEntry((await context.capRushRepository.loadActiveDraft())?.stage ?? null);
 
-export const havocResumeLoader = async (
-  context: SoloResumeContext,
-): Promise<ModeResumeEntry | null> =>
+export const havocResumeLoader = async (context: SoloResumeContext): Promise<ModeResumeEntry | null> =>
   havocResumeEntry((await context.havocRepository.loadActiveRun())?.completionState ?? null);
 
 export async function loadHomeResumeEntries(
@@ -142,9 +109,7 @@ export async function loadHomeResumeEntries(
   context: SoloResumeContext,
 ): Promise<Record<string, ModeResumeEntry>> {
   const candidates = modes.filter((mode) => mode.solo?.loadResume !== undefined);
-  const settledEntries = await Promise.allSettled(
-    candidates.map((mode) => mode.solo?.loadResume?.(context) ?? Promise.resolve(null)),
-  );
+  const settledEntries = await Promise.allSettled(candidates.map((mode) => mode.solo?.loadResume?.(context) ?? Promise.resolve(null)));
   const entries: Record<string, ModeResumeEntry> = {};
   settledEntries.forEach((result, index) => {
     if (result.status !== 'fulfilled' || result.value === null) return;

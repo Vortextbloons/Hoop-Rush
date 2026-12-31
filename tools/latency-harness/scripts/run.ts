@@ -4,12 +4,7 @@ import { fileURLToPath } from 'node:url';
 const harnessDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 async function run(command: string[], cwd: string, env: Record<string, string>): Promise<number> {
-  const proc = Bun.spawn(command, {
-    cwd,
-    env: { ...process.env, ...env },
-    stdout: 'inherit',
-    stderr: 'inherit',
-  });
+  const proc = Bun.spawn(command, { cwd, env: { ...process.env, ...env }, stdout: 'inherit', stderr: 'inherit' });
   return proc.exited;
 }
 
@@ -45,9 +40,7 @@ if (!status['API_URL'] || !anonKey) {
   process.exit(1);
 }
 
-const containers = (await output(['docker', 'ps', '--format', '{{.Names}}'], harnessDir))
-  .split(/\r?\n/)
-  .map((name) => name.trim());
+const containers = (await output(['docker', 'ps', '--format', '{{.Names}}'], harnessDir)).split(/\r?\n/).map((name) => name.trim());
 const dbContainer = containers.find((name) => /^supabase_db_/.test(name));
 const suffix = dbContainer?.replace(/^supabase_db_/, '');
 if (!suffix) {
@@ -59,8 +52,7 @@ const env: Record<string, string> = {
   SUPABASE_NETWORK: process.env.SUPABASE_NETWORK ?? `supabase_network_${suffix}`,
   SUPABASE_URL: process.env.SUPABASE_URL ?? `http://supabase_kong_${suffix}:8000`,
   SUPABASE_ANON_KEY: anonKey,
-  DATABASE_URL:
-    process.env.DATABASE_URL ?? `postgres://postgres:postgres@supabase_db_${suffix}:5432/postgres`,
+  DATABASE_URL: process.env.DATABASE_URL ?? `postgres://postgres:postgres@supabase_db_${suffix}:5432/postgres`,
   TRANSPORTS: process.env.TRANSPORTS ?? 'cdc,broadcast',
   PAIR_MATRIX: process.env.PAIR_MATRIX ?? '1,4,8',
   MESSAGES_PER_PAIR: process.env.MESSAGES_PER_PAIR ?? '20',
@@ -71,19 +63,9 @@ const env: Record<string, string> = {
 };
 
 const exitCode = await run(
-  [
-    'docker',
-    'compose',
-    'up',
-    '--build',
-    '--abort-on-container-exit',
-    '--exit-code-from',
-    'latency-harness',
-  ],
+  ['docker', 'compose', 'up', '--build', '--abort-on-container-exit', '--exit-code-from', 'latency-harness'],
   harnessDir,
   env,
 );
 if (exitCode !== 0) process.exit(exitCode);
-console.log(
-  `Results: ${resolve(harnessDir, 'results/latest.md')} and ${resolve(harnessDir, 'results/latest.json')}`,
-);
+console.log(`Results: ${resolve(harnessDir, 'results/latest.md')} and ${resolve(harnessDir, 'results/latest.json')}`);

@@ -10,9 +10,7 @@ export const OFFSEASON_FIRST_APRON_RATIO = 1.2;
 export const OFFSEASON_SECOND_APRON_RATIO = 1.4;
 
 export const OFFSEASON_CAP_LINE_DOLLARS = CAP_RUSH_CAP_LINE_DOLLARS;
-export const OFFSEASON_TAX_LINE_DOLLARS = Math.round(
-  CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_TAX_LINE_RATIO,
-);
+export const OFFSEASON_TAX_LINE_DOLLARS = Math.round(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_TAX_LINE_RATIO);
 export const OFFSEASON_FIRST_APRON_DOLLARS = CAP_RUSH_FIRST_APRON_DOLLARS;
 export const OFFSEASON_SECOND_APRON_DOLLARS = CAP_RUSH_HARD_LIMIT_DOLLARS;
 
@@ -38,21 +36,11 @@ export const OFFSEASON_ROOKIE_SCALE_MAX_AGE = 23;
 export const OFFSEASON_ROOKIE_SCALE_MAX_YEARS = 4;
 export const OFFSEASON_DEFAULT_ROSTER_MAX_SIZE = 10;
 
-export const OFFSEASON_MOTIVATION_TAGS = [
-  'ring-chaser',
-  'bag-chaser',
-  'spotlight-seeker',
-  'loyalist',
-] as const;
+export const OFFSEASON_MOTIVATION_TAGS = ['ring-chaser', 'bag-chaser', 'spotlight-seeker', 'loyalist'] as const;
 export const offseasonMotivationSchema = z.enum(OFFSEASON_MOTIVATION_TAGS);
 export type OffseasonMotivation = z.infer<typeof offseasonMotivationSchema>;
 
-export const offseasonPayrollTierSchema = z.enum([
-  'under-cap',
-  'over-cap-below-first-apron',
-  'between-aprons',
-  'above-second-apron',
-]);
+export const offseasonPayrollTierSchema = z.enum(['under-cap', 'over-cap-below-first-apron', 'between-aprons', 'above-second-apron']);
 export type OffseasonPayrollTier = z.infer<typeof offseasonPayrollTierSchema>;
 
 export const offseasonHardCapSchema = z.enum(['none', 'first-apron', 'second-apron']);
@@ -70,40 +58,19 @@ export const OFFSEASON_CONTRACT_TYPES = [
 export const offseasonContractTypeSchema = z.enum(OFFSEASON_CONTRACT_TYPES);
 export type OffseasonContractType = z.infer<typeof offseasonContractTypeSchema>;
 
-export const offseasonContractOptionSchema = z.enum([
-  'none',
-  'team',
-  'player',
-  'early-termination',
-]);
+export const offseasonContractOptionSchema = z.enum(['none', 'team', 'player', 'early-termination']);
 export type OffseasonContractOption = z.infer<typeof offseasonContractOptionSchema>;
 
-export function offseasonContractYearlySalariesFor(
-  firstYearSalaryDollars: number,
-  years: number,
-  raisePercent = 0,
-): number[] {
-  return Array.from({ length: Math.max(0, years) }, (_, index) =>
-    Math.round(firstYearSalaryDollars * (1 + (index * raisePercent) / 100)),
-  );
+export function offseasonContractYearlySalariesFor(firstYearSalaryDollars: number, years: number, raisePercent = 0): number[] {
+  return Array.from({ length: Math.max(0, years) }, (_, index) => Math.round(firstYearSalaryDollars * (1 + (index * raisePercent) / 100)));
 }
 
-export function offseasonContractGuaranteedYears(
-  option: OffseasonContractOption,
-  years: number,
-): number {
+export function offseasonContractGuaranteedYears(option: OffseasonContractOption, years: number): number {
   return Math.max(1, years - (option === 'none' ? 0 : 1));
 }
 
-export function offseasonContractTotalDollarsFor(
-  firstYearSalaryDollars: number,
-  years: number,
-  raisePercent = 0,
-): number {
-  return offseasonContractYearlySalariesFor(firstYearSalaryDollars, years, raisePercent).reduce(
-    (sum, salary) => sum + salary,
-    0,
-  );
+export function offseasonContractTotalDollarsFor(firstYearSalaryDollars: number, years: number, raisePercent = 0): number {
+  return offseasonContractYearlySalariesFor(firstYearSalaryDollars, years, raisePercent).reduce((sum, salary) => sum + salary, 0);
 }
 
 export function offseasonContractGuaranteedDollarsFor(
@@ -136,29 +103,15 @@ export const offseasonContractOfferSchema = z
     guaranteedDollars: z.number().int().positive(),
   })
   .superRefine((offer, ctx) => {
-    const schedule = offseasonContractYearlySalariesFor(
-      offer.firstYearSalaryDollars,
-      offer.years,
-      offer.raisePercent ?? 0,
-    );
+    const schedule = offseasonContractYearlySalariesFor(offer.firstYearSalaryDollars, offer.years, offer.raisePercent ?? 0);
     const expectedTotal = schedule.reduce((sum, salary) => sum + salary, 0);
     if (offer.totalDollars !== expectedTotal) {
-      addIssue(
-        ctx,
-        ['totalDollars'],
-        'totalDollars must equal the sum of the annual salary schedule',
-      );
+      addIssue(ctx, ['totalDollars'], 'totalDollars must equal the sum of the annual salary schedule');
     }
     const guaranteedYears = offseasonContractGuaranteedYears(offer.option, offer.years);
-    const expectedGuaranteed = schedule
-      .slice(0, guaranteedYears)
-      .reduce((sum, salary) => sum + salary, 0);
+    const expectedGuaranteed = schedule.slice(0, guaranteedYears).reduce((sum, salary) => sum + salary, 0);
     if (offer.guaranteedDollars !== expectedGuaranteed) {
-      addIssue(
-        ctx,
-        ['guaranteedDollars'],
-        'guaranteedDollars must equal the guaranteed years of the annual salary schedule',
-      );
+      addIssue(ctx, ['guaranteedDollars'], 'guaranteedDollars must equal the guaranteed years of the annual salary schedule');
     }
     if (offer.option !== 'none' && offer.years < 2) {
       addIssue(ctx, ['option'], 'an option year requires a multi-year contract');
@@ -260,12 +213,7 @@ export const offseasonWaveSummarySchema = z.object({
 });
 export type OffseasonWaveSummary = z.infer<typeof offseasonWaveSummarySchema>;
 
-export const STAR_PATIENCE_BANDS = [
-  'content',
-  'restless',
-  'extension-refusal',
-  'trade-demand',
-] as const;
+export const STAR_PATIENCE_BANDS = ['content', 'restless', 'extension-refusal', 'trade-demand'] as const;
 export const starPatienceBandSchema = z.enum(STAR_PATIENCE_BANDS);
 export type StarPatienceBand = z.infer<typeof starPatienceBandSchema>;
 
@@ -274,30 +222,15 @@ export const STAR_PATIENCE_RESTLESS_MIN = 45;
 export const STAR_PATIENCE_EXTENSION_REFUSAL_MIN = 25;
 export const STAR_PATIENCE_INITIAL = 70;
 
-export const STAR_PLAYOFF_RESULTS = [
-  'missed-playoffs',
-  'first-round',
-  'second-round',
-  'conference-finals',
-  'finals',
-  'champion',
-] as const;
+export const STAR_PLAYOFF_RESULTS = ['missed-playoffs', 'first-round', 'second-round', 'conference-finals', 'finals', 'champion'] as const;
 export const starPlayoffResultSchema = z.enum(STAR_PLAYOFF_RESULTS);
 export type StarPlayoffResult = z.infer<typeof starPlayoffResultSchema>;
 
-export const STAR_PATIENCE_EVENT_KINDS = [
-  'leak-rumor',
-  'extension-refusal',
-  'trade-demand',
-] as const;
+export const STAR_PATIENCE_EVENT_KINDS = ['leak-rumor', 'extension-refusal', 'trade-demand'] as const;
 export const starPatienceEventKindSchema = z.enum(STAR_PATIENCE_EVENT_KINDS);
 export type StarPatienceEventKind = z.infer<typeof starPatienceEventKindSchema>;
 
-export const starPatienceFactValueSchema = z.union([
-  z.number(),
-  z.string().min(1).max(256),
-  z.boolean(),
-]);
+export const starPatienceFactValueSchema = z.union([z.number(), z.string().min(1).max(256), z.boolean()]);
 export type StarPatienceFactValue = z.infer<typeof starPatienceFactValueSchema>;
 
 export const starPatienceEventSchema = z.object({

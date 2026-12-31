@@ -1,8 +1,38 @@
-import type { HavocDraftCard, HavocMultiplayerDraftState, HavocMultiplayerMemberSnapshot, HavocMultiplayerParticipantId, HavocMultiplayerPhase, HavocMultiplayerRoomCode, HavocMultiplayerRoomSnapshot, HavocMultiplayerSeriesGame, HavocMultiplayerVariant, HavocMultiplayerVersionLocks, Id } from '@hoop-rush/data-contracts';
+import type {
+  HavocDraftCard,
+  HavocMultiplayerDraftState,
+  HavocMultiplayerMemberSnapshot,
+  HavocMultiplayerParticipantId,
+  HavocMultiplayerPhase,
+  HavocMultiplayerRoomCode,
+  HavocMultiplayerRoomSnapshot,
+  HavocMultiplayerSeriesGame,
+  HavocMultiplayerVariant,
+  HavocMultiplayerVersionLocks,
+  Id,
+} from '@hoop-rush/data-contracts';
 import type { HavocMultiplayerCompletionRecap, HavocMultiplayerGameOutput, HavocMultiplayerSeriesMvp } from '@hoop-rush/persistence';
-import type { HavocMultiplayerGameVerification, HavocMultiplayerSession, HavocMultiplayerSessionAssets, HavocMultiplayerSessionView } from '@hoop-rush/application/havoc-multiplayer';
+import type {
+  HavocMultiplayerGameVerification,
+  HavocMultiplayerSession,
+  HavocMultiplayerSessionAssets,
+  HavocMultiplayerSessionView,
+} from '@hoop-rush/application/havoc-multiplayer';
 import { createHavocMultiplayerSession } from './havoc-multiplayer-session';
-import { gamecastBattleAbilityCursor, gamecastBattleFeedCursor, gamecastBattlePlaybackFold, gamecastBattlePlaybackItems, gamecastBattleVisibleItemCount, type GamecastBattleAbilityCursor, type GamecastBattleAbilityFeed, type GamecastBattleAbilityLine, type GamecastBattleFeedCursor, type GamecastBattleFeedLine, type GamecastBattlePlaybackItem, type GamecastBattleVisibleState } from '#lib/gamecast/gamecast-battle-playback.js';
+import {
+  gamecastBattleAbilityCursor,
+  gamecastBattleFeedCursor,
+  gamecastBattlePlaybackFold,
+  gamecastBattlePlaybackItems,
+  gamecastBattleVisibleItemCount,
+  type GamecastBattleAbilityCursor,
+  type GamecastBattleAbilityFeed,
+  type GamecastBattleAbilityLine,
+  type GamecastBattleFeedCursor,
+  type GamecastBattleFeedLine,
+  type GamecastBattlePlaybackItem,
+  type GamecastBattleVisibleState,
+} from '#lib/gamecast/gamecast-battle-playback.js';
 import { RoomPresenterCore } from '#lib/features/multiplayer/room-presenter-core.svelte.js';
 
 const EMPTY_ABILITY_FEED: GamecastBattleAbilityFeed = { lines: [], count: 0 };
@@ -31,24 +61,16 @@ export class HavocMultiplayerPresenter extends RoomPresenterCore<
   series = $derived(this.snapshot?.series ?? null);
   offer = $derived(this.draft?.offer ?? null);
   deadline = $derived(this.snapshot?.deadline ?? null);
-  currentGameNumber = $derived(
-    this.series?.games.find((game) => game.status !== 'verified')?.gameNumber ?? null,
-  );
-  currentOutput = $derived(
-    this.currentGameNumber !== null ? (this.outputs[this.currentGameNumber] ?? null) : null,
-  );
+  currentGameNumber = $derived(this.series?.games.find((game) => game.status !== 'verified')?.gameNumber ?? null);
+  currentOutput = $derived(this.currentGameNumber !== null ? (this.outputs[this.currentGameNumber] ?? null) : null);
   currentBroadcast = $derived(this.snapshot?.broadcast ?? null);
   showingBroadcast = $derived(
     this.currentOutput !== null &&
       this.currentBroadcast !== null &&
       (this.phase === 'broadcasting' || (this.phase === 'game-results' && this.progress < 1)),
   );
-  playbackItems = $derived(
-    this.currentOutput ? gamecastBattlePlaybackItems(this.currentOutput.tape) : [],
-  );
-  visibleCount = $derived(
-    this.currentOutput ? gamecastBattleVisibleItemCount(this.playbackItems, this.progress) : 0,
-  );
+  playbackItems = $derived(this.currentOutput ? gamecastBattlePlaybackItems(this.currentOutput.tape) : []);
+  visibleCount = $derived(this.currentOutput ? gamecastBattleVisibleItemCount(this.playbackItems, this.progress) : 0);
   private foldItems: readonly GamecastBattlePlaybackItem[] | null = null;
   private visibleFold = gamecastBattlePlaybackFold([]);
   visible = $derived.by<GamecastBattleVisibleState | null>(() => {
@@ -82,16 +104,11 @@ export class HavocMultiplayerPresenter extends RoomPresenterCore<
   abilities = $derived<readonly GamecastBattleAbilityLine[]>(this.abilityFeed.lines);
   abilityCount = $derived(this.abilityFeed.count);
   activeTurn = $derived(
-    this.phase === 'drafting' &&
-      this.draft?.status === 'drafting' &&
-      this.draft.activeParticipantId === this.participantId &&
-      !this.busy,
+    this.phase === 'drafting' && this.draft?.status === 'drafting' && this.draft.activeParticipantId === this.participantId && !this.busy,
   );
   successorRoomId = $derived(this.snapshot?.successorRoomId ?? null);
 
-  createRoom(
-    variant: HavocMultiplayerVariant = 'standard',
-  ): Promise<{ roomId: Id; code: HavocMultiplayerRoomCode } | null> {
+  createRoom(variant: HavocMultiplayerVariant = 'standard'): Promise<{ roomId: Id; code: HavocMultiplayerRoomCode } | null> {
     return this.session.createRoom(variant);
   }
 
@@ -123,9 +140,7 @@ export class HavocMultiplayerPresenter extends RoomPresenterCore<
     return this.series?.games ?? [];
   }
 
-  protected participantIdOf(
-    view: HavocMultiplayerSessionView,
-  ): HavocMultiplayerParticipantId | null {
+  protected participantIdOf(view: HavocMultiplayerSessionView): HavocMultiplayerParticipantId | null {
     return view.localRole;
   }
 

@@ -1,22 +1,26 @@
-import type { HavocComparison, HavocDraftPick, HavocGameResult, HavocMutationEntry, HavocMutationId, HavocParticipantKind, HavocScoringEntry, HavocStatLine, HavocTier } from '@hoop-rush/data-contracts';
+import type {
+  HavocComparison,
+  HavocDraftPick,
+  HavocGameResult,
+  HavocMutationEntry,
+  HavocMutationId,
+  HavocParticipantKind,
+  HavocScoringEntry,
+  HavocStatLine,
+  HavocTier,
+} from '@hoop-rush/data-contracts';
 import { trueShootingRate, usagePossessions } from '#lib/format.js';
-import type { HavocRunView } from '@hoop-rush/application/havoc';import { havocMutationDefinitionOf, havocMutationIsTeamExclusive } from '@hoop-rush/engine';
+import type { HavocRunView } from '@hoop-rush/application/havoc';
+import { havocMutationDefinitionOf, havocMutationIsTeamExclusive } from '@hoop-rush/engine';
 import { gamecastBattleMutationNameOf } from '#lib/gamecast/gamecast-battle-playback.js';
 
-export const HAVOC_TIER_COLORS: Record<HavocTier, string> = {
-  1: '#37B7CC',
-  2: '#E8AD38',
-  3: '#B39AE8',
-};
+export const HAVOC_TIER_COLORS: Record<HavocTier, string> = { 1: '#37B7CC', 2: '#E8AD38', 3: '#B39AE8' };
 
 export function havocRecordLabel(wins: number, losses: number): string {
   return `${String(wins)}–${String(losses)}`;
 }
 
-export {
-  formatGamecastClock as formatHavocClock,
-  gamecastPeriodLabel as havocPeriodLabel,
-} from '#lib/gamecast/gamecast-broadcast-view.js';
+export { formatGamecastClock as formatHavocClock, gamecastPeriodLabel as havocPeriodLabel } from '#lib/gamecast/gamecast-broadcast-view.js';
 export {
   gamecastBattleEventMutationIdOf as havocEventMutationIdOf,
   gamecastBattleEventTextOf as havocEventTextOf,
@@ -60,7 +64,8 @@ const HAVOC_SCORING_SOURCE_LABELS: Record<string, string> = {
 
 export function havocScoringSourceLabel(source: string): string {
   return HAVOC_SCORING_SOURCE_LABELS[source] ?? source;
-}export function havocComparisonStatusLabel(status: HavocRunView['comparisonStatus']): string {
+}
+export function havocComparisonStatusLabel(status: HavocRunView['comparisonStatus']): string {
   if (status === 'not-started') return 'Not started';
   if (status === 'running') return 'In progress';
   if (status === 'complete') return 'Complete';
@@ -75,10 +80,7 @@ export function havocCompletionStateLabel(state: HavocRunView['completionState']
   return 'Abandoned';
 }
 
-export function havocScoringTextOf(
-  entry: HavocScoringEntry,
-  playerName: (instanceId: string) => string,
-): string {
+export function havocScoringTextOf(entry: HavocScoringEntry, playerName: (instanceId: string) => string): string {
   const actor = playerName(entry.actorInstanceId);
   const parts: string[] = [];
   if (entry.kind !== 'adjustment') {
@@ -222,9 +224,7 @@ export function havocMvpFormulaLabel(weights: HavocComparison['mvpIndexWeights']
   ].join(' ');
 }
 export function havocFieldLabel(field: string): string {
-  const spaced = field
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
+  const spaced = field.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
@@ -244,9 +244,7 @@ export function havocSpecialistCategoryLabel(category: string): string {
   return HAVOC_SPECIALIST_CATEGORY_LABELS[category] ?? category;
 }
 
-export function havocOwnedExclusiveMutationIds(
-  picks: readonly HavocDraftPick[],
-): ReadonlySet<HavocMutationId> {
+export function havocOwnedExclusiveMutationIds(picks: readonly HavocDraftPick[]): ReadonlySet<HavocMutationId> {
   const owned = new Set<HavocMutationId>();
   for (const pick of picks) {
     for (const entry of pick.card.mutations) {

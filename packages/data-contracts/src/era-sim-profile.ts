@@ -22,15 +22,14 @@ export const eraSimulationParametersSchema = z.object({
   assistAnchorRating: z.number().int().min(0).max(100),
   zoneMix: eraZoneMixSchema,
   source: z.string().min(1).max(256),
-  parameterProvenance: z
-    .record(z.string().min(1).max(64), historicalValueProvenanceSchema)
-    .optional(),
+  parameterProvenance: z.record(z.string().min(1).max(64), historicalValueProvenanceSchema).optional(),
 });
 export const calibrationTargetSchema = z.object({
   value: z.number(),
   tolerance: z.number().nonnegative(),
   minimumSample: z.number().int().nonnegative(),
-});export const eraCalibrationTargetsSchema = z.object({
+});
+export const eraCalibrationTargetsSchema = z.object({
   possessionsPerGame: calibrationTargetSchema,
   pointsPerGame: calibrationTargetSchema,
   offensiveRating: calibrationTargetSchema,
@@ -54,14 +53,7 @@ export const calibrationTargetSchema = z.object({
   overtimeRate: calibrationTargetSchema,
   strongVsWeakWinRate: calibrationTargetSchema,
   equalLineupHomeWinRate: calibrationTargetSchema,
-  playerRoles: z
-    .array(
-      z.object({
-        key: z.string().min(1).max(64),
-        target: calibrationTargetSchema,
-      }),
-    )
-    .default([]),
+  playerRoles: z.array(z.object({ key: z.string().min(1).max(64), target: calibrationTargetSchema })).default([]),
 });
 export const eraSimulationProfileSchema = z.object({
   schemaVersion: z.literal(1),

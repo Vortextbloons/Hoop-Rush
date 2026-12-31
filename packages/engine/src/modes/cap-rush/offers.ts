@@ -1,5 +1,22 @@
-import type { CapRushBucket, CapRushCard, CapRushDraftPick, CapRushOffer, CapRushSourcePlayer, Position, Seed } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_OFFER_RECIPE, CAP_RUSH_OFFER_SIZE, canonicalJson, capRushCardSchema, capRushOfferSchema, capRushOfferBucketSeed, capRushOfferShuffleSeed, seasonDigestHex } from '@hoop-rush/data-contracts';
+import type {
+  CapRushBucket,
+  CapRushCard,
+  CapRushDraftPick,
+  CapRushOffer,
+  CapRushSourcePlayer,
+  Position,
+  Seed,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_OFFER_RECIPE,
+  CAP_RUSH_OFFER_SIZE,
+  canonicalJson,
+  capRushCardSchema,
+  capRushOfferSchema,
+  capRushOfferBucketSeed,
+  capRushOfferShuffleSeed,
+  seasonDigestHex,
+} from '@hoop-rush/data-contracts';
 import { createRng, shuffle, type Rng } from '../../sim/rng.ts';
 import type { CapRushCatalogIndex } from './catalog.ts';
 import { capRushSalaryDollars } from './salary.ts';
@@ -11,9 +28,7 @@ export const CAP_RUSH_MAX_GENERATION_ATTEMPTS = 128;
 const BUCKET_RULES = new Map(CAP_RUSH_OFFER_RECIPE.map((rule) => [rule.bucket, rule]));
 
 export function capRushOfferRecipeBuckets(): CapRushBucket[] {
-  return CAP_RUSH_OFFER_RECIPE.flatMap((rule) =>
-    Array<CapRushBucket>(rule.count).fill(rule.bucket),
-  );
+  return CAP_RUSH_OFFER_RECIPE.flatMap((rule) => Array<CapRushBucket>(rule.count).fill(rule.bucket));
 }
 
 class CapRushOfferAttemptFailed extends Error {}
@@ -43,9 +58,7 @@ function eligiblePeople(
   if (rule === undefined) throw new Error(`cap rush offer has no rule for bucket ${bucket}`);
   const versions = (index.bySlot.get(slot) ?? []).filter(
     (player) =>
-      player.originalOverall >= rule.minOverall &&
-      player.originalOverall <= rule.maxOverall &&
-      !excludedPlayerIds.has(player.playerId),
+      player.originalOverall >= rule.minOverall && player.originalOverall <= rule.maxOverall && !excludedPlayerIds.has(player.playerId),
   );
   const seen = new Set<string>();
   const people: CapRushSourcePlayer[] = [];
@@ -66,10 +79,7 @@ function versionsInBucket(
   const rule = BUCKET_RULES.get(bucket);
   if (rule === undefined) throw new Error(`cap rush offer has no rule for bucket ${bucket}`);
   return (index.byPlayerId.get(playerId) ?? []).filter(
-    (player) =>
-      player.positions.includes(slot) &&
-      player.originalOverall >= rule.minOverall &&
-      player.originalOverall <= rule.maxOverall,
+    (player) => player.positions.includes(slot) && player.originalOverall >= rule.minOverall && player.originalOverall <= rule.maxOverall,
   );
 }
 
@@ -88,23 +98,13 @@ function prepareCards(input: {
   const chosen = new Set(input.excludedPlayerIds);
   for (const bucket of input.buckets) {
     const rng = input.rngFactory(
-      capRushOfferBucketSeed(
-        input.runSeed,
-        input.round,
-        input.slot,
-        input.offerRevision,
-        bucket,
-        input.attempt,
-      ),
+      capRushOfferBucketSeed(input.runSeed, input.round, input.slot, input.offerRevision, bucket, input.attempt),
     );
     const candidates = eligiblePeople(input.index, input.slot, bucket, chosen);
     if (candidates.length === 0) {
       const available = eligiblePeople(input.index, input.slot, bucket, input.excludedPlayerIds);
       if (available.length === 0) {
-        throw new CapRushCatalogCoverageError(
-          input.slot,
-          `no available player in the ${bucket} band`,
-        );
+        throw new CapRushCatalogCoverageError(input.slot, `no available player in the ${bucket} band`);
       }
       throw new CapRushOfferAttemptFailed(`the ${bucket} band has no distinct available player`);
     }
@@ -142,10 +142,7 @@ function buildCard(origin: CardOrigin, offerId: string): CapRushCard {
     slot: origin.slot,
     bucket: origin.prepared.bucket,
     source: origin.prepared.player,
-    salaryDollars: capRushSalaryDollars(
-      origin.prepared.player.originalOverall,
-      origin.prepared.player.seasonKey,
-    ),
+    salaryDollars: capRushSalaryDollars(origin.prepared.player.originalOverall, origin.prepared.player.seasonKey),
   });
 }
 
@@ -205,9 +202,7 @@ function shuffledOffer(input: CapRushOfferInput, attempt: number): CapRushOffer 
   }
   const shuffled = shuffle(
     prepared,
-    rngFactory(
-      capRushOfferShuffleSeed(input.runSeed, input.round, input.slot, input.offerRevision, attempt),
-    ),
+    rngFactory(capRushOfferShuffleSeed(input.runSeed, input.round, input.slot, input.offerRevision, attempt)),
   );
   const origins: CardOrigin[] = shuffled.map((preparedCard, cardIndex) => ({
     runSeed: input.runSeed,
@@ -228,13 +223,7 @@ function shuffledOffer(input: CapRushOfferInput, attempt: number): CapRushOffer 
   });
   const cards = origins.map((origin) => buildCard(origin, offerId));
   if (!hasLegalSigning(input, cards)) return null;
-  return capRushOfferSchema.parse({
-    offerId,
-    offerRevision: input.offerRevision,
-    round: input.round,
-    slot: input.slot,
-    cards,
-  });
+  return capRushOfferSchema.parse({ offerId, offerRevision: input.offerRevision, round: input.round, slot: input.slot, cards });
 }
 
 export function generateCapRushOffer(input: CapRushOfferInput): CapRushOffer {
@@ -260,11 +249,7 @@ export interface CapRushReplacementOfferInput extends CapRushOfferInput {
   readonly discardedPlayerIds: readonly string[];
 }
 
-function replacementOffer(
-  input: CapRushReplacementOfferInput,
-  recipe: readonly CapRushBucket[],
-  attempt: number,
-): CapRushOffer | null {
+function replacementOffer(input: CapRushReplacementOfferInput, recipe: readonly CapRushBucket[], attempt: number): CapRushOffer | null {
   const { protectedCard } = input;
   const excluded = new Set<string>(input.picks.map((pick) => pick.card.source.playerId));
   excluded.add(protectedCard.source.playerId);
@@ -287,9 +272,7 @@ function replacementOffer(
     if (error instanceof CapRushOfferAttemptFailed) return null;
     throw error;
   }
-  const cardIndexes = Array.from({ length: CAP_RUSH_OFFER_SIZE }, (_, index) => index).filter(
-    (index) => index !== protectedCard.cardIndex,
-  );
+  const cardIndexes = Array.from({ length: CAP_RUSH_OFFER_SIZE }, (_, index) => index).filter((index) => index !== protectedCard.cardIndex);
   const origins: CardOrigin[] = cardIndexes.map((cardIndex, offset) => {
     const preparedCard = prepared[offset];
     if (preparedCard === undefined) {
@@ -316,21 +299,12 @@ function replacementOffer(
   const replaced = new Map(origins.map((origin) => [origin.cardIndex, buildCard(origin, offerId)]));
   const cards: CapRushCard[] = [];
   for (let cardIndex = 0; cardIndex < CAP_RUSH_OFFER_SIZE; cardIndex += 1) {
-    const card =
-      cardIndex === protectedCard.cardIndex
-        ? { ...protectedCard, offerId }
-        : replaced.get(cardIndex);
+    const card = cardIndex === protectedCard.cardIndex ? { ...protectedCard, offerId } : replaced.get(cardIndex);
     if (card === undefined) throw new Error('cap rush replacement assembly underflow');
     cards.push(card);
   }
   if (!hasLegalSigning(input, cards)) return null;
-  return capRushOfferSchema.parse({
-    offerId,
-    offerRevision: input.offerRevision,
-    round: input.round,
-    slot: input.slot,
-    cards,
-  });
+  return capRushOfferSchema.parse({ offerId, offerRevision: input.offerRevision, round: input.round, slot: input.slot, cards });
 }
 
 export function generateCapRushReplacementOffer(input: CapRushReplacementOfferInput): CapRushOffer {

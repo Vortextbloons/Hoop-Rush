@@ -12,17 +12,9 @@
   import { formatMillions } from '#lib/format.js';
   import type { CapRushArt } from './cap-rush-art.ts';
   import { initialsOf } from './cap-rush-presentation.ts';
-  import {
-    NO_APRON,
-    capRushLockedApron,
-    capRushProjectedApron,
-  } from './cap-rush-player-profile.ts';
+  import { NO_APRON, capRushLockedApron, capRushProjectedApron } from './cap-rush-player-profile.ts';
   import CapRushPlayoffMark from './CapRushPlayoffMark.svelte';
-  import {
-    capRushPlayoffCoverage,
-    capRushPlayoffRowFor,
-    type CapRushPlayoffStatus,
-  } from './cap-rush-playoff-presentation.ts';
+  import { capRushPlayoffCoverage, capRushPlayoffRowFor, type CapRushPlayoffStatus } from './cap-rush-playoff-presentation.ts';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
 
   let {
@@ -48,11 +40,7 @@
       slots.map((slot) => slot.player?.playerVersionId),
     ),
   );
-  const statusLabel: Record<CapRushPlayoffStatus, string> = {
-    active: 'live now',
-    pending: 'playoffs only',
-    'no-sample': 'no sample',
-  };
+  const statusLabel: Record<CapRushPlayoffStatus, string> = { active: 'live now', pending: 'playoffs only', 'no-sample': 'no sample' };
 
   let selectedId = $state<string | null>(null);
   let sheetTab = $state<ProfileTab>('details');
@@ -61,11 +49,7 @@
     if (selectedId === null) sheetTab = 'details';
   });
 
-  const selectedSlot = $derived(
-    selectedId === null
-      ? null
-      : (slots.find((slot) => slot.player?.playerVersionId === selectedId) ?? null),
-  );
+  const selectedSlot = $derived(selectedId === null ? null : (slots.find((slot) => slot.player?.playerVersionId === selectedId) ?? null));
 
   const selectedTeam = $derived.by(() => {
     const player = selectedSlot?.player ?? null;
@@ -82,12 +66,9 @@
   const selectedProfile = $derived.by(() => {
     const player = selectedSlot?.player ?? null;
     if (player === null) return null;
-    return buildSourcePlayerProfile(
-      player,
-      selectedTeam?.abbreviation ?? player.franchiseId,
-      references,
-      { slot: selectedSlot?.slot ?? null },
-    );
+    return buildSourcePlayerProfile(player, selectedTeam?.abbreviation ?? player.franchiseId, references, {
+      slot: selectedSlot?.slot ?? null,
+    });
   });
 
   const selectedFace = $derived.by(() => {
@@ -119,35 +100,19 @@
       </div>
     {/snippet}
   </SectionHeading>
-  <CourtCanvas
-    ariaLabel="Your five on the court"
-    mirrored
-    style="--court-slot-width: clamp(56px, 22vw, 92px)"
-  >
+  <CourtCanvas ariaLabel="Your five on the court" mirrored style="--court-slot-width: clamp(56px, 22vw, 92px)">
     {#snippet slot({ index })}
       {@const slot = slots[index]!}
       {@const player = slot.player}
       {@const face = art !== null && player !== null ? art.faceFor(player) : null}
-      {@const playoffRow =
-        locked === null || player === null
-          ? null
-          : capRushPlayoffRowFor(locked, player.playerVersionId)}
+      {@const playoffRow = locked === null || player === null ? null : capRushPlayoffRowFor(locked, player.playerVersionId)}
       <div class="relative inline-block">
         {#if player !== null}
-          <div
-            class="h-14 w-14 overflow-hidden rounded-full border-[3px] border-white/90 bg-[#20242c] shadow-lg sm:h-16 sm:w-16"
-          >
+          <div class="h-14 w-14 overflow-hidden rounded-full border-[3px] border-white/90 bg-[#20242c] shadow-lg sm:h-16 sm:w-16">
             {#if face !== null && art !== null}
-              <PlayerPortrait
-                player={face}
-                manifest={art.manifest}
-                size="court"
-                fallbackInitials={initialsOf(player.displayName)}
-              />
+              <PlayerPortrait player={face} manifest={art.manifest} size="court" fallbackInitials={initialsOf(player.displayName)} />
             {:else}
-              <span
-                class="grid h-full w-full place-items-center font-display text-sm font-extrabold text-white"
-              >
+              <span class="grid h-full w-full place-items-center font-display text-sm font-extrabold text-white">
                 {initialsOf(player.displayName)}
               </span>
             {/if}
@@ -165,14 +130,10 @@
             +
           </span>
         {/if}
-        <span
-          class="absolute -top-1 -left-1 rounded bg-primary px-1 py-px font-mono text-[11px] font-bold text-primary-foreground"
-        >
+        <span class="absolute -top-1 -left-1 rounded bg-primary px-1 py-px font-mono text-[11px] font-bold text-primary-foreground">
           {slot.slot}
         </span>
-        {#if slot.highestPaid}<span
-            class="absolute -top-1 -right-1 rounded-full bg-card p-1 text-accent"
-          >
+        {#if slot.highestPaid}<span class="absolute -top-1 -right-1 rounded-full bg-card p-1 text-accent">
             <Crown size={12} aria-hidden="true" /><span class="sr-only">Highest-paid player</span>
           </span>{/if}
       </div>

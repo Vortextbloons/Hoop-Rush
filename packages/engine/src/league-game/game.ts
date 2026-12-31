@@ -5,18 +5,65 @@ import type { EngineContext } from '../sim/kernel.ts';
 import { createGameState, createTripContext, resolveTrip } from '../sim/possession.ts';
 import { GameRecorder, type SideIndex } from '../sim/recorder.ts';
 import { createRng } from '../sim/rng.ts';
-import { FULL_COURT_FOUL_LIMIT, FULL_COURT_MIN_ROSTER, FullCourtSetupError, fullCourtEraMarginScale, resolveRotationPlan } from './rotation.ts';
+import {
+  FULL_COURT_FOUL_LIMIT,
+  FULL_COURT_MIN_ROSTER,
+  FullCourtSetupError,
+  fullCourtEraMarginScale,
+  resolveRotationPlan,
+} from './rotation.ts';
 import { fullCourtPaceMultiplier, fullCourtProfiledPace, fullCourtTacticsEffects, resolveFullCourtTactics } from './tactics.ts';
 import { LineupFactTracker, TripDeltaTracker } from './game-trackers.ts';
-import { OVERTIME_PERIOD_SECONDS, REGULATION_PERIOD_SECONDS, RotationRuntime, applyBreakRecovery, awardEmergencyTechnicals, chargeTime, drawInGameInjuries, fullCourtStaggering, fullCourtStreamSeed, gameRotationInput, refreshFouls, refreshLineups, resolveSubstitutions, setRecorderActiveUnits, syncKernel, teamResult, type FullCourtCoachRosterEntry, type FullCourtGameInput, type FullCourtGameLineupFacts, type FullCourtGameOptions, type FullCourtGameResult, type FullCourtInGameInjury, type FullCourtRecordedGameOutput, type FullCourtTapeEvent } from './game-runtime.ts';
+import {
+  OVERTIME_PERIOD_SECONDS,
+  REGULATION_PERIOD_SECONDS,
+  RotationRuntime,
+  applyBreakRecovery,
+  awardEmergencyTechnicals,
+  chargeTime,
+  drawInGameInjuries,
+  fullCourtStaggering,
+  fullCourtStreamSeed,
+  gameRotationInput,
+  refreshFouls,
+  refreshLineups,
+  resolveSubstitutions,
+  setRecorderActiveUnits,
+  syncKernel,
+  teamResult,
+  type FullCourtCoachRosterEntry,
+  type FullCourtGameInput,
+  type FullCourtGameLineupFacts,
+  type FullCourtGameOptions,
+  type FullCourtGameResult,
+  type FullCourtInGameInjury,
+  type FullCourtRecordedGameOutput,
+  type FullCourtTapeEvent,
+} from './game-runtime.ts';
 
-export { FULL_COURT_SEED_VERSION, fullCourtStreamSeed, type FullCourtCoachContext, type FullCourtCoachDecision, type FullCourtCoachRosterEntry, type FullCourtGameInput, type FullCourtGameLineupFacts, type FullCourtGameOptions, type FullCourtGameResult, type FullCourtInGameInjury, type FullCourtLineupFactRow, type FullCourtLineupPairFactRow, type FullCourtLineupStint, type FullCourtPlayerLine, type FullCourtRecordedGameOutput, type FullCourtSeedStream, type FullCourtTapeEvent, type FullCourtTapePlayerDelta, type FullCourtTeamGameInput, type FullCourtTeamResult } from './game-runtime.ts';
 export {
-  checkFullCourtGameResult,
-  fullCourtGameDigest,
-  fullCourtPlayerSecondCeiling,
-  fullCourtTeamSeconds,
-} from './game-checks.ts';
+  FULL_COURT_SEED_VERSION,
+  fullCourtStreamSeed,
+  type FullCourtCoachContext,
+  type FullCourtCoachDecision,
+  type FullCourtCoachRosterEntry,
+  type FullCourtGameInput,
+  type FullCourtGameLineupFacts,
+  type FullCourtGameOptions,
+  type FullCourtGameResult,
+  type FullCourtInGameInjury,
+  type FullCourtLineupFactRow,
+  type FullCourtLineupPairFactRow,
+  type FullCourtLineupStint,
+  type FullCourtPlayerLine,
+  type FullCourtRecordedGameOutput,
+  type FullCourtSeedStream,
+  type FullCourtTapeEvent,
+  type FullCourtTapePlayerDelta,
+  type FullCourtTeamGameInput,
+  type FullCourtTeamResult,
+} from './game-runtime.ts';
+export { checkFullCourtGameResult, fullCourtGameDigest, fullCourtPlayerSecondCeiling, fullCourtTeamSeconds } from './game-checks.ts';
 
 export function simulateFullCourtGame(
   input: FullCourtGameInput,
@@ -35,10 +82,7 @@ export function simulateRecordedFullCourtGame(
   return { result: run.result, tape: run.tape ?? [] };
 }
 
-const profiledPaceCache = new WeakMap<
-  Parameters<typeof fullCourtProfiledPace>[0],
-  Map<number, ReturnType<typeof fullCourtProfiledPace>>
->();
+const profiledPaceCache = new WeakMap<Parameters<typeof fullCourtProfiledPace>[0], Map<number, ReturnType<typeof fullCourtProfiledPace>>>();
 
 function cachedFullCourtProfiledPace(
   profile: Parameters<typeof fullCourtProfiledPace>[0],
@@ -64,9 +108,7 @@ function fullCourtHomeCourtEffects(base: EffectsHook | undefined): EffectsHook {
     makeAdjustment(facts) {
       return (
         (base?.makeAdjustment(facts) ?? 0) +
-        (facts.offenseSide === 0
-          ? FULL_COURT_HOME_COURT_MAKE_BONUS
-          : -FULL_COURT_HOME_COURT_MAKE_BONUS)
+        (facts.offenseSide === 0 ? FULL_COURT_HOME_COURT_MAKE_BONUS : -FULL_COURT_HOME_COURT_MAKE_BONUS)
       );
     },
     turnoverAdjustment(facts) {
@@ -97,25 +139,12 @@ export interface FullCourtGameRun {
   readonly inGameInjuries?: readonly FullCourtInGameInjury[];
 }
 
-export function runFullCourtGame(
-  input: FullCourtGameInput,
-  context: EngineContext,
-  options: FullCourtGameOptions = {},
-): FullCourtGameRun {
+export function runFullCourtGame(input: FullCourtGameInput, context: EngineContext, options: FullCourtGameOptions = {}): FullCourtGameRun {
   if (input.home.teamId === input.away.teamId) {
-    throw new FullCourtSetupError(
-      'invalid-lineup',
-      'full court requires distinct home and away team ids',
-    );
+    throw new FullCourtSetupError('invalid-lineup', 'full court requires distinct home and away team ids');
   }
-  if (
-    input.home.roster.length < FULL_COURT_MIN_ROSTER ||
-    input.away.roster.length < FULL_COURT_MIN_ROSTER
-  ) {
-    throw new FullCourtSetupError(
-      'roster-size',
-      `full court requires at least ${String(FULL_COURT_MIN_ROSTER)} players per roster`,
-    );
+  if (input.home.roster.length < FULL_COURT_MIN_ROSTER || input.away.roster.length < FULL_COURT_MIN_ROSTER) {
+    throw new FullCourtSetupError('roster-size', `full court requires at least ${String(FULL_COURT_MIN_ROSTER)} players per roster`);
   }
   const homePlan = resolveRotationPlan(
     input.home.roster,
@@ -131,10 +160,7 @@ export function runFullCourtGame(
   );
   const homeTactics = resolveFullCourtTactics(input.home.tactics);
   const awayTactics = resolveFullCourtTactics(input.away.tactics);
-  const profile = cachedFullCourtProfiledPace(
-    input.profile,
-    fullCourtPaceMultiplier([homeTactics, awayTactics]),
-  );
+  const profile = cachedFullCourtProfiledPace(input.profile, fullCourtPaceMultiplier([homeTactics, awayTactics]));
   const garbageMarginScale = fullCourtEraMarginScale(input.profile.parameters);
   const home = new RotationRuntime(
     homePlan,
@@ -166,48 +192,29 @@ export function runFullCourtGame(
   const possessionRng = context.rngFactory(fullCourtStreamSeed(input.seed, 'possession'));
   const tipRng = context.rngFactory(fullCourtStreamSeed(input.seed, 'tip'));
   const technicalRng = context.rngFactory(fullCourtStreamSeed(input.seed, 'technical'));
-  const injuryRng =
-    options.inGameInjuryHazards === undefined
-      ? null
-      : context.rngFactory(fullCourtStreamSeed(input.seed, 'injury'));
+  const injuryRng = options.inGameInjuryHazards === undefined ? null : context.rngFactory(fullCourtStreamSeed(input.seed, 'injury'));
   const inGameInjuries: FullCourtInGameInjury[] = [];
   const tacticalEffects = fullCourtTacticsEffects(options.effects, [homeTactics, awayTactics]);
   const chosenEffects =
     tacticalEffects !== options.effects &&
-    [homePlan, awayPlan].some((plan) =>
-      plan.roster.some(
-        (player, index) => plan.available[index] && player.playerVersionId === undefined,
-      ),
-    )
+    [homePlan, awayPlan].some((plan) => plan.roster.some((player, index) => plan.available[index] && player.playerVersionId === undefined))
       ? options.effects
       : tacticalEffects;
   const legacyVersionless = [homePlan, awayPlan].some((plan) =>
-    plan.roster.some(
-      (player, index) => plan.available[index] && player.playerVersionId === undefined,
-    ),
+    plan.roster.some((player, index) => plan.available[index] && player.playerVersionId === undefined),
   );
   const effects = legacyVersionless ? chosenEffects : fullCourtHomeCourtEffects(chosenEffects);
-  const ctx = createTripContext(
-    possessionRng,
-    recorder,
-    state,
-    profile,
-    [home.lineup.team, away.lineup.team],
-    effects,
-    [home.lineup.prep, away.lineup.prep],
-  );
+  const ctx = createTripContext(possessionRng, recorder, state, profile, [home.lineup.team, away.lineup.team], effects, [
+    home.lineup.prep,
+    away.lineup.prep,
+  ]);
   ctx.externalRng = context.rngFactory !== createRng;
   ctx.disqualificationLimit = FULL_COURT_FOUL_LIMIT;
   ctx.teamUnits = [home.lineup.units, away.lineup.units];
   effects?.setActiveUnits(home.lineup.units, away.lineup.units);
 
   const coachHook = options.coach;
-  const runCoach = (
-    globalSeconds: number,
-    period: number,
-    secondsRemaining: number,
-    deadBall: boolean,
-  ): void => {
+  const runCoach = (globalSeconds: number, period: number, secondsRemaining: number, deadBall: boolean): void => {
     if (coachHook === undefined) return;
     const rosterOf = (runtime: RotationRuntime): FullCourtCoachRosterEntry[] =>
       runtime.plan.roster.map((player) => ({
@@ -220,10 +227,7 @@ export function runFullCourtGame(
       const map = ctx.personalFouls[side];
       runtime.plan.roster.forEach((player, index) => {
         const key = runtime.plan.playerKeys[index];
-        counts[player.playerId] =
-          key === undefined
-            ? (runtime.fouls[index] ?? 0)
-            : (map.get(key) ?? runtime.fouls[index] ?? 0);
+        counts[player.playerId] = key === undefined ? (runtime.fouls[index] ?? 0) : (map.get(key) ?? runtime.fouls[index] ?? 0);
       });
       return counts;
     };
@@ -259,8 +263,7 @@ export function runFullCourtGame(
     ): void => {
       if (ruling === undefined || !ruling.upheld) return;
       const index = runtime.plan.roster.findIndex(
-        (player) =>
-          player.playerId === ruling.playerId || player.playerVersionId === ruling.playerId,
+        (player) => player.playerId === ruling.playerId || player.playerVersionId === ruling.playerId,
       );
       if (index < 0 || (runtime.fouls[index] ?? 0) <= 0) return;
       runtime.fouls[index] = Math.max(0, (runtime.fouls[index] ?? 0) - 1);
@@ -283,10 +286,7 @@ export function runFullCourtGame(
 
   const tape: FullCourtTapeEvent[] | null = options.record === true ? [] : null;
   const lineupFacts = options.lineupFacts === true ? new LineupFactTracker() : null;
-  const tripDeltas =
-    tape === null && lineupFacts === null
-      ? null
-      : new TripDeltaTracker([home.plan.roster, away.plan.roster]);
+  const tripDeltas = tape === null && lineupFacts === null ? null : new TripDeltaTracker([home.plan.roster, away.plan.roster]);
   home.beginStint(0, recorder);
   away.beginStint(0, recorder);
 
@@ -322,18 +322,8 @@ export function runFullCourtGame(
         offense = period === 3 ? openingTipWinner : ((1 - openingTipWinner) as SideIndex);
       }
       applyBreakRecovery(runtimes, period, effects);
-      tape?.push({
-        kind: 'period',
-        period,
-        homeScore: recorder.sides[0].points,
-        awayScore: recorder.sides[1].points,
-      });
-      runCoach(
-        globalSeconds,
-        period,
-        period < 4 ? REGULATION_PERIOD_SECONDS : OVERTIME_PERIOD_SECONDS,
-        true,
-      );
+      tape?.push({ kind: 'period', period, homeScore: recorder.sides[0].points, awayScore: recorder.sides[1].points });
+      runCoach(globalSeconds, period, period < 4 ? REGULATION_PERIOD_SECONDS : OVERTIME_PERIOD_SECONDS, true);
       refreshFouls(runtimes, ctx);
       resolveSubstitutions(
         runtimes,
@@ -355,14 +345,7 @@ export function runFullCourtGame(
       resolveSubstitutions(
         runtimes,
         recorder,
-        {
-          globalSeconds,
-          period,
-          periodSecondsRemaining: REGULATION_PERIOD_SECONDS,
-          scoreMargin: 0,
-          legalWindow: true,
-          garbageMarginScale,
-        },
+        { globalSeconds, period, periodSecondsRemaining: REGULATION_PERIOD_SECONDS, scoreMargin: 0, legalWindow: true, garbageMarginScale },
         tape,
       );
       refreshLineups(runtimes);
@@ -378,9 +361,7 @@ export function runFullCourtGame(
       const trip = resolveTrip(ctx, offense);
       if (!trip.ended && trip.secondsElapsed === 0 && state.secondsRemaining > 0) {
         if (state.secondsRemaining >= ENGINE_CONSTANTS.minimumStartSeconds) {
-          throw new Error(
-            `full court: trip stalled with ${String(state.secondsRemaining)}s remaining`,
-          );
+          throw new Error(`full court: trip stalled with ${String(state.secondsRemaining)}s remaining`);
         }
         state.secondsRemaining = 0;
       }
@@ -389,22 +370,13 @@ export function runFullCourtGame(
       globalSeconds += secondsElapsed;
       chargeTime(runtimes, secondsElapsed, effects);
       if (injuryRng !== null && options.inGameInjuryHazards !== undefined) {
-        drawInGameInjuries(
-          runtimes,
-          options.inGameInjuryHazards,
-          secondsElapsed,
-          injuryRng,
-          period,
-          secondsRemaining,
-          inGameInjuries,
-        );
+        drawInGameInjuries(runtimes, options.inGameInjuryHazards, secondsElapsed, injuryRng, period, secondsRemaining, inGameInjuries);
       }
       trackDeficit();
       runCoach(globalSeconds, period, secondsRemaining, trip.ended || secondsRemaining === 0);
       const foulCharges = refreshFouls(runtimes, ctx);
 
-      const deltas =
-        tape !== null || lineupFacts !== null ? tripDeltas?.capture(recorder) : undefined;
+      const deltas = tape !== null || lineupFacts !== null ? tripDeltas?.capture(recorder) : undefined;
       if (tape !== null && homeUnit !== null && awayUnit !== null) {
         tape.push({
           kind: 'trip',
@@ -422,15 +394,7 @@ export function runFullCourtGame(
         });
       }
       if (lineupFacts !== null && homeUnit !== null && awayUnit !== null) {
-        lineupFacts.recordTrip(
-          homeUnit,
-          awayUnit,
-          offense,
-          trip.ended,
-          recorder.sides[0].points,
-          recorder.sides[1].points,
-          deltas,
-        );
+        lineupFacts.recordTrip(homeUnit, awayUnit, offense, trip.ended, recorder.sides[0].points, recorder.sides[1].points, deltas);
       }
 
       if (trip.ended) offense = (1 - offense) as SideIndex;
@@ -444,10 +408,7 @@ export function runFullCourtGame(
         garbageMarginScale,
       };
       if (foulCharges.length > 0) {
-        const foulUnits: readonly [readonly string[], readonly string[]] = [
-          home.lineup.units,
-          away.lineup.units,
-        ];
+        const foulUnits: readonly [readonly string[], readonly string[]] = [home.lineup.units, away.lineup.units];
         resolveSubstitutions(runtimes, recorder, { ...boundary, legalWindow: false }, tape);
         if (refreshLineups(runtimes)) {
           syncKernel(ctx, runtimes, recorder, effects);
@@ -469,10 +430,7 @@ export function runFullCourtGame(
       resolveSubstitutions(
         runtimes,
         recorder,
-        {
-          ...boundary,
-          scoreMargin: Math.abs(recorder.sides[0].points - recorder.sides[1].points),
-        },
+        { ...boundary, scoreMargin: Math.abs(recorder.sides[0].points - recorder.sides[1].points) },
         tape,
       );
       if (refreshLineups(runtimes)) {
@@ -501,10 +459,7 @@ export function runFullCourtGame(
     profileVersion: profile.profileVersion,
     home: teamResult(home, recorder),
     away: teamResult(away, recorder),
-    periodScores: {
-      home: [...recorder.sides[0].periodPoints],
-      away: [...recorder.sides[1].periodPoints],
-    },
+    periodScores: { home: [...recorder.sides[0].periodPoints], away: [...recorder.sides[1].periodPoints] },
     winner: homeScore > awayScore ? 'home' : 'away',
     overtimePeriods,
     totalSeconds: globalSeconds,

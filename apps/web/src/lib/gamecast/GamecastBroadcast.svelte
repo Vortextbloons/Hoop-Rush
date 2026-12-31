@@ -3,27 +3,16 @@
   import './gamecast-broadcast.css';
   import type { GameTapeStatLine, HoopRushManifest } from '@hoop-rush/data-contracts';
   import type { GamecastVisibleState } from './gamecast-playback';
-  import type {
-    GamecastParticipantId,
-    GamecastPlayer,
-    GamecastRecordedGame,
-  } from './gamecast-types';
+  import type { GamecastParticipantId, GamecastPlayer, GamecastRecordedGame } from './gamecast-types';
   import GamecastLiveLayout from './GamecastLiveLayout.svelte';
-  import GamecastLivePanels, {
-    type GamecastLivePanelRow,
-    type GamecastLivePanelSide,
-  } from './GamecastLivePanels.svelte';
+  import GamecastLivePanels, { type GamecastLivePanelRow, type GamecastLivePanelSide } from './GamecastLivePanels.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import GamecastScoreboardHeader from './GamecastScoreboardHeader.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { SLOT_LABELS } from '#lib/player-positions.js';
   import { formatClock } from '#lib/format.js';
   import { initialsOf } from '#lib/branding.js';
-  import {
-    TAPE_STAT_INDEXES,
-    gamecastPeriodLabel,
-    type GamecastFeedLine,
-  } from './gamecast-broadcast-view';
+  import { TAPE_STAT_INDEXES, gamecastPeriodLabel, type GamecastFeedLine } from './gamecast-broadcast-view';
 
   let {
     output,
@@ -74,10 +63,7 @@
     return `Slot ${String(slot + 1)}`;
   }
 
-  function playerRowsOf(
-    lines: readonly GameTapeStatLine[],
-    ids: readonly string[],
-  ): BroadcastPanelRow[] {
+  function playerRowsOf(lines: readonly GameTapeStatLine[], ids: readonly string[]): BroadcastPanelRow[] {
     return lines.map((line, slot) => {
       const playerId = ids[slot] ?? null;
       return {
@@ -102,33 +88,18 @@
   const localSide = $derived(output.homeParticipantId === localParticipantId ? 'home' : 'away');
   const localScore = $derived(localSide === 'home' ? visible.homeScore : visible.awayScore);
   const opponentScore = $derived(localSide === 'home' ? visible.awayScore : visible.homeScore);
-  const leader = $derived(
-    localScore === opponentScore ? null : localScore > opponentScore ? 'local' : 'opponent',
-  );
+  const leader = $derived(localScore === opponentScore ? null : localScore > opponentScore ? 'local' : 'opponent');
   const lastTrip = $derived(feed.length > 0 ? (feed[feed.length - 1] ?? null) : null);
-  const periodLabel = $derived(
-    gamecastPeriodLabel(lastTrip?.period ?? visible.periods.at(-1)?.period ?? 1),
-  );
-  const clockLabel = $derived(
-    lastTrip === null ? '—' : formatClock(Math.max(0, Math.floor(lastTrip.clockSeconds))),
-  );
+  const periodLabel = $derived(gamecastPeriodLabel(lastTrip?.period ?? visible.periods.at(-1)?.period ?? 1));
+  const clockLabel = $derived(lastTrip === null ? '—' : formatClock(Math.max(0, Math.floor(lastTrip.clockSeconds))));
   const complete = $derived(progress >= 1);
-  const possession = $derived(
-    lastTrip === null
-      ? null
-      : lastTrip.offense === localParticipantId
-        ? 'Your ball'
-        : 'Opponent ball',
-  );
+  const possession = $derived(lastTrip === null ? null : lastTrip.offense === localParticipantId ? 'Your ball' : 'Opponent ball');
 
   const sides = $derived.by((): GamecastLivePanelSide<BroadcastPanelRow>[] => {
-    const order: readonly ('home' | 'away')[] =
-      localSide === 'home' ? ['home', 'away'] : ['away', 'home'];
+    const order: readonly ('home' | 'away')[] = localSide === 'home' ? ['home', 'away'] : ['away', 'home'];
     return order.map((side) => {
       const lines = side === 'home' ? visible.homePlayerLines : visible.awayPlayerLines;
-      const ids = (side === 'home' ? output.result.home : output.result.away).players.map(
-        (player) => player.playerId,
-      );
+      const ids = (side === 'home' ? output.result.home : output.result.away).players.map((player) => player.playerId);
       return {
         side,
         label: side === localSide ? 'You' : 'Opponent',
@@ -140,9 +111,7 @@
 
   function teamLogoSlot(player: GamecastPlayer | null) {
     if (!player?.franchiseId || !manifest) return null;
-    return (
-      manifest.modernFranchiseSlots.find((slot) => slot.franchiseId === player.franchiseId) ?? null
-    );
+    return manifest.modernFranchiseSlots.find((slot) => slot.franchiseId === player.franchiseId) ?? null;
   }
 </script>
 
@@ -169,11 +138,7 @@
       {#snippet avatar(row)}
         {#if manifest && row.player?.playerExternalId}
           <PlayerPortrait
-            player={{
-              playerId: row.player.playerId,
-              playerExternalId: row.player.playerExternalId,
-              altIds: row.player.altIds,
-            }}
+            player={{ playerId: row.player.playerId, playerExternalId: row.player.playerExternalId, altIds: row.player.altIds }}
             {manifest}
             size="sm"
             fallbackInitials={initialsOf(row.displayName)}

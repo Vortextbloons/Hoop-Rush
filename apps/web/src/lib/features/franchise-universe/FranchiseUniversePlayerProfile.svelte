@@ -1,16 +1,7 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type {
-    UniverseGameSummary,
-    UniversePlayer,
-    UniverseState,
-    FranchiseUniverseTeam,
-  } from '@hoop-rush/data-contracts';
-  import {
-    PROMISE_OPPORTUNITY_GAMES,
-    evaluateUniverseMorale,
-    universeRotationProjection,
-  } from '@hoop-rush/engine';
+  import type { UniverseGameSummary, UniversePlayer, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+  import { PROMISE_OPPORTUNITY_GAMES, evaluateUniverseMorale, universeRotationProjection } from '@hoop-rush/engine';
   import { leagueImpactOf } from './universe-league-impact.ts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
@@ -48,13 +39,7 @@
   } from './universe-player-profile-presenter.ts';
   import FranchiseUniverseProfileLineChart from './FranchiseUniverseProfileLineChart.svelte';
   import FranchiseUniverseBoxScore from './FranchiseUniverseBoxScore.svelte';
-  import {
-    moodDotColor,
-    moraleTone,
-    roleExpectationLabel,
-    teamColorsOf,
-    teamIdentityOf,
-  } from './universe-presentation.js';
+  import { moodDotColor, moraleTone, roleExpectationLabel, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
   import { playerNameParts } from './universe-roster-presenter.js';
   import { teamMapOf, teamOf } from './universe-presentation-teams.js';
   import { playerFlavorForState } from './universe-flavor.js';
@@ -88,21 +73,14 @@
   const isUserPlayer = $derived(player.teamId === run.userTeamId);
   const projectionEntry = $derived.by(() => {
     if (!isUserPlayer) return null;
-    return (
-      universeRotationProjection(run).players.find((entry) => entry.playerId === player.playerId) ??
-      null
-    );
+    return universeRotationProjection(run).players.find((entry) => entry.playerId === player.playerId) ?? null;
   });
   const resolvedStarter = $derived(starter ?? projectionEntry?.starter ?? null);
-  const resolvedProjectedMinutes = $derived(
-    projectedMinutes ?? projectionEntry?.projectedMinutes ?? null,
-  );
+  const resolvedProjectedMinutes = $derived(projectedMinutes ?? projectionEntry?.projectedMinutes ?? null);
   const developmentFocus = $derived(run.coaching.developmentPlayerId === player.playerId);
   const resolvedPatience = $derived(isUserPlayer ? (patienceValue ?? player.starPatience) : null);
   const moraleAssessment = $derived(
-    evaluateUniverseMorale(run, player.teamId).players.find(
-      (entry) => entry.playerId === player.playerId,
-    ) ?? null,
+    evaluateUniverseMorale(run, player.teamId).players.find((entry) => entry.playerId === player.playerId) ?? null,
   );
   const displayMorale = $derived(player.persistedMood ?? moraleAssessment?.morale ?? 0);
   const demandStageLine = $derived(playerProfileDemandStageLine(player.demandStage));
@@ -110,26 +88,16 @@
   const injuryGamesRemaining = $derived(healthEntry?.injuryGamesRemaining ?? 0);
   const injurySeverity = $derived(healthEntry?.injurySeverity ?? null);
   const overall = $derived(Math.round(player.summaryRatings.overallRating));
-  const tags = $derived(
-    playerProfileTagsOf(player, { starter: resolvedStarter, injuryGamesRemaining, injurySeverity }),
-  );
+  const tags = $derived(playerProfileTagsOf(player, { starter: resolvedStarter, injuryGamesRemaining, injurySeverity }));
   const vitals = $derived(playerProfileVitalsOf(player));
   const perGame = $derived(perGameOf(seasonLineOf(run.season.playerStats, player.playerId)));
   const ratingGroups = $derived(playerProfileRatingGroupsOf(player));
   const ratingColumns = $derived(playerProfileRatingColumnsOf(ratingGroups));
   const leagueImpact = $derived(leagueImpactOf(run));
-  const impactRow = $derived(
-    leagueImpact.rows.find((row) => row.player.playerId === player.playerId) ?? null,
-  );
-  const currentStatsSnapshot = $derived(
-    playerProfileCurrentDevelopmentStatsOf(run, player.playerId, impactRow),
-  );
-  const priorSeasonStats = $derived(
-    playerProfilePriorSeasonStatsOf(run.seasonKey, run.season.priorRegularStats, player.playerId),
-  );
-  const development = $derived(
-    playerProfileDevelopmentOf(player, run.seasonKey, currentStatsSnapshot, priorSeasonStats),
-  );
+  const impactRow = $derived(leagueImpact.rows.find((row) => row.player.playerId === player.playerId) ?? null);
+  const currentStatsSnapshot = $derived(playerProfileCurrentDevelopmentStatsOf(run, player.playerId, impactRow));
+  const priorSeasonStats = $derived(playerProfilePriorSeasonStatsOf(run.seasonKey, run.season.priorRegularStats, player.playerId));
+  const development = $derived(playerProfileDevelopmentOf(player, run.seasonKey, currentStatsSnapshot, priorSeasonStats));
   const developmentRows = $derived(development.rows);
   const lastDevelopmentDelta = $derived(developmentRows.at(-1)?.overallDelta ?? null);
   const careerCharts = $derived(playerProfileCareerChartsOf(development));
@@ -138,9 +106,7 @@
   const impact = $derived(impactRow === null ? null : playerProfileImpactOf(impactRow));
   const contract = $derived(playerProfileContractOf(player, scenarioId));
   const outlook = $derived(playerProfileOutlookOf(player));
-  const resolvedTierLabel = $derived(
-    tierLabel ?? (resolvedStarter === null ? null : resolvedStarter ? 'Starter' : 'Reserve'),
-  );
+  const resolvedTierLabel = $derived(tierLabel ?? (resolvedStarter === null ? null : resolvedStarter ? 'Starter' : 'Reserve'));
   const resolvedTierHighlight = $derived(tierHighlight || resolvedStarter === true);
   const flavor = $derived.by(() =>
     playerFlavorForState(
@@ -148,23 +114,12 @@
       player,
       projectionEntry === null
         ? new Map()
-        : new Map([
-            [
-              player.playerId,
-              {
-                starter: projectionEntry.starter,
-                projectedMinutes: projectionEntry.projectedMinutes,
-              },
-            ],
-          ]),
+        : new Map([[player.playerId, { starter: projectionEntry.starter, projectedMinutes: projectionEntry.projectedMinutes }]]),
     ),
   );
   const showSummary = $derived(!flavor.summary.startsWith('No standout'));
   type ProfileTab = 'overview' | 'development' | 'attributes';
-  const DEVELOPMENT_VIEW_OPTIONS: readonly {
-    readonly value: PlayerProfileDevelopmentView;
-    readonly label: string;
-  }[] = [
+  const DEVELOPMENT_VIEW_OPTIONS: readonly { readonly value: PlayerProfileDevelopmentView; readonly label: string }[] = [
     { value: 'overview', label: 'Overview' },
     { value: 'impact', label: 'Impact' },
     { value: 'scoring', label: 'Scoring' },
@@ -181,9 +136,7 @@
     const tabs = document.getElementById('hs-profile-dev-tabs');
     const scroller = tabs?.closest('.ui-dialog-center');
     if (tabs === null || tabs === undefined || scroller === null || scroller === undefined) return;
-    const reduce =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     tabs.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   }
 
@@ -191,9 +144,7 @@
 
   const overviewTiles = $derived(playerProfileOverviewTilesOf(development, careerCharts));
 
-  const recentGames = $derived(
-    playerProfileRecentGamesOf(run.season.games, run.teams, player.playerId),
-  );
+  const recentGames = $derived(playerProfileRecentGamesOf(run.season.games, run.teams, player.playerId));
   const mentorName = $derived(playerProfileMentorNameOf(run.players, player));
   const teamById = $derived(teamMapOf(run.teams));
 
@@ -213,19 +164,11 @@
 >
   <header class="hs-profile-hero">
     <div class="hs-profile-portrait">
-      <span
-        class="hs-profile-watermark overflow-hidden font-display font-extrabold text-center"
-        aria-hidden="true">{teamAbbreviation}</span
+      <span class="hs-profile-watermark overflow-hidden font-display font-extrabold text-center" aria-hidden="true">{teamAbbreviation}</span
       >
       <span class="hs-profile-grid" aria-hidden="true"></span>
       <span class="hs-profile-cutout">
-        <PlayerPortrait
-          playerId={player.playerId}
-          displayName={player.displayName}
-          variant="cutout"
-          frame="hero"
-          eager
-        />
+        <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="cutout" frame="hero" eager />
       </span>
       {#if resolvedTierLabel !== null}
         <span
@@ -238,9 +181,7 @@
     </div>
 
     <div class="hs-profile-id">
-      <div
-        class="hs-profile-teamline flex flex-wrap items-center text-[var(--hs-muted)] font-mono hs-type-label font-bold uppercase"
-      >
+      <div class="hs-profile-teamline flex flex-wrap items-center text-[var(--hs-muted)] font-mono hs-type-label font-bold uppercase">
         {#if teamIdentity !== null}
           <span class="hs-profile-team-logo">
             <TeamLogo team={teamIdentity} seasonKey={run.seasonKey} size="sm" eager />
@@ -351,18 +292,13 @@
         {/if}
         {#if contract.schedule.length > 0}
           <div class="hs-profile-schedule" aria-label="Salary by year">
-            <span
-              class="hs-profile-schedule-label text-[var(--hs-muted)] font-mono font-bold uppercase"
-              >Salary by year</span
-            >
+            <span class="hs-profile-schedule-label text-[var(--hs-muted)] font-mono font-bold uppercase">Salary by year</span>
             {#each contract.schedule as chip (chip.key)}
               <span
                 class="hs-profile-schedule-chip inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label font-bold whitespace-nowrap"
                 data-current={chip.isCurrent ? 'true' : undefined}
               >
-                <span class="hs-profile-schedule-year text-[var(--hs-dim)] font-bold"
-                  >{chip.label}</span
-                >
+                <span class="hs-profile-schedule-year text-[var(--hs-dim)] font-bold">{chip.label}</span>
                 {chip.value}
               </span>
             {/each}
@@ -414,11 +350,7 @@
         <header class="hs-profile-panel-head">
           <div>
             <p class="hs-kicker">Season production</p>
-            <h3
-              class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
-            >
-              Per-game output
-            </h3>
+            <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Per-game output</h3>
           </div>
           <span class="hs-profile-panel-meta">
             {#if production !== null}
@@ -452,11 +384,7 @@
             {#each production.shooting as split (split.key)}
               <div class="hs-profile-shooting-row">
                 <span class="text-[var(--hs-muted)] hs-type-micro font-bold">{split.label}</span>
-                <span
-                  class="hs-profile-shooting-track"
-                  role="img"
-                  aria-label={`${split.name} ${split.value}`}
-                >
+                <span class="hs-profile-shooting-track" role="img" aria-label={`${split.name} ${split.value}`}>
                   <i style:width={`${split.barWidth}%`}></i>
                 </span>
                 <strong>{split.value}</strong>
@@ -475,15 +403,9 @@
               </div>
               <span class="hs-profile-impact-track" aria-hidden="true">
                 <b></b>
-                <i
-                  data-tone={impact.tone}
-                  style:left={`${impact.barLeft}%`}
-                  style:width={`${impact.barWidth}%`}
-                ></i>
+                <i data-tone={impact.tone} style:left={`${impact.barLeft}%`} style:width={`${impact.barWidth}%`}></i>
               </span>
-              <div
-                class="hs-profile-impact-meta flex flex-wrap text-[var(--hs-muted)] font-mono hs-type-micro tabular-nums"
-              >
+              <div class="hs-profile-impact-meta flex flex-wrap text-[var(--hs-muted)] font-mono hs-type-micro tabular-nums">
                 <span>OFF <strong data-tone={impact.tone}>{impact.offense}</strong></span>
                 <span>DEF <strong>{impact.defense}</strong></span>
                 <span>{impact.detail}</span>
@@ -492,11 +414,7 @@
           {/if}
 
           {#if recentGames.length > 0}
-            <Disclosure
-              summary="Recent games"
-              meta={`Last ${String(recentGames.length)}`}
-              class="hs-profile-recent-disclosure"
-            >
+            <Disclosure summary="Recent games" meta={`Last ${String(recentGames.length)}`} class="hs-profile-recent-disclosure">
               <ul class="hs-profile-recent" aria-label="Recent games">
                 {#each recentGames as game (game.key)}
                   <li>
@@ -517,9 +435,7 @@
                         <strong>{game.label} · {game.opponentAbbreviation}</strong>
                         <span>{game.scoreLabel}</span>
                       </span>
-                      <span
-                        class="flex-none text-[var(--hs-muted)] font-mono hs-type-micro font-bold whitespace-nowrap"
-                      >
+                      <span class="flex-none text-[var(--hs-muted)] font-mono hs-type-micro font-bold whitespace-nowrap">
                         {game.points} PTS · {game.rebounds} REB · {game.assists} AST · {game.minutes}
                         MIN
                       </span>
@@ -541,11 +457,7 @@
         <header class="hs-profile-panel-head">
           <div>
             <p class="hs-kicker">Career outlook</p>
-            <h3
-              class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
-            >
-              Development &amp; ceiling
-            </h3>
+            <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Development &amp; ceiling</h3>
           </div>
           {#if outlook.potentialGap > 0}
             <span class="hs-profile-panel-meta" data-tone="positive">
@@ -557,17 +469,11 @@
         </header>
 
         <div class="hs-profile-potential">
-          <div
-            class="hs-profile-potential-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label"
-          >
+          <div class="hs-profile-potential-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label">
             <span>Overall → Potential</span>
             <strong>{outlook.overall} <i aria-hidden="true">→</i> {outlook.potential}</strong>
           </div>
-          <span
-            class="hs-profile-potential-track"
-            role="img"
-            aria-label={`Overall ${outlook.overall}, potential ${outlook.potential}`}
-          >
+          <span class="hs-profile-potential-track" role="img" aria-label={`Overall ${outlook.overall}, potential ${outlook.potential}`}>
             <i style:width={`${outlook.overall}%`}></i>
             <b style:left={`${Math.min(100, Math.max(0, outlook.potential))}%`}></b>
           </span>
@@ -623,9 +529,7 @@
 
         {#if resolvedPatience !== null}
           <div class="hs-profile-patience">
-            <div
-              class="hs-profile-patience-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label"
-            >
+            <div class="hs-profile-patience-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label">
               <span>Star patience</span>
               <strong data-tone={patienceTone}>{Math.round(resolvedPatience)}</strong>
             </div>
@@ -640,19 +544,14 @@
 
         {#if moraleAssessment !== null}
           <div class="hs-profile-patience">
-            <div
-              class="hs-profile-patience-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label"
-            >
+            <div class="hs-profile-patience-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label">
               <span>Morale · {roleExpectationLabel(moraleAssessment.expectedRole)}</span>
               <strong data-tone={moraleTone(displayMorale)}>
                 {displayMorale}
               </strong>
             </div>
             <span class="hs-profile-patience-track">
-              <i
-                style:width={`${Math.min(100, Math.max(0, displayMorale))}%`}
-                style:background={moodDotColor(displayMorale)}
-              ></i>
+              <i style:width={`${Math.min(100, Math.max(0, displayMorale))}%`} style:background={moodDotColor(displayMorale)}></i>
             </span>
             <p class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro">
               {Math.round(moraleAssessment.actualMinutes)} min{#if moraleAssessment.minutesSource === 'projected'}
@@ -660,19 +559,13 @@
               {moraleAssessment.teammateChemistry} · Coach chem {moraleAssessment.coachChemistry}
             </p>
             {#if moraleAssessment.actualMinutes < moraleAssessment.expectedMinutes - 2}
-              <p
-                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
-                data-tone="warning"
-              >
-                Minutes short: {Math.round(moraleAssessment.actualMinutes)} vs {Math.round(
-                  moraleAssessment.expectedMinutes,
-                )} expected ({roleExpectationLabel(moraleAssessment.expectedRole).toLowerCase()}).
+              <p class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro" data-tone="warning">
+                Minutes short: {Math.round(moraleAssessment.actualMinutes)} vs {Math.round(moraleAssessment.expectedMinutes)} expected ({roleExpectationLabel(
+                  moraleAssessment.expectedRole,
+                ).toLowerCase()}).
               </p>
             {:else if moraleAssessment.actualMinutes >= moraleAssessment.expectedMinutes - 1}
-              <p
-                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
-                data-tone="positive"
-              >
+              <p class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro" data-tone="positive">
                 Role and minutes match expectations.
               </p>
             {/if}
@@ -682,60 +575,38 @@
               </p>
             {/if}
             {#if moraleAssessment.promiseStatus === 'kept'}
-              <p
-                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
-                data-tone="positive"
-              >
+              <p class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro" data-tone="positive">
                 Promise kept: {roleExpectationLabel(
                   moraleAssessment.promise?.role ?? moraleAssessment.expectedRole,
-                )}{moraleAssessment.promisedMinutes !== null
-                  ? ` · ${Math.round(moraleAssessment.promisedMinutes)} min`
-                  : ''}
+                )}{moraleAssessment.promisedMinutes !== null ? ` · ${Math.round(moraleAssessment.promisedMinutes)} min` : ''}
               </p>
             {:else if moraleAssessment.promiseStatus === 'pending'}
-              <p
-                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
-                data-tone="warning"
-              >
-                Promise pending: {moraleAssessment.opportunityGames}/{PROMISE_OPPORTUNITY_GAMES} opportunity
-                games — no verdict until he has had a real chance to play.
+              <p class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro" data-tone="warning">
+                Promise pending: {moraleAssessment.opportunityGames}/{PROMISE_OPPORTUNITY_GAMES} opportunity games — no verdict until he has had
+                a real chance to play.
               </p>
             {:else if moraleAssessment.brokenPromise}
-              <p
-                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
-                data-tone="negative"
-              >
+              <p class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro" data-tone="negative">
                 Broken promise: expected {roleExpectationLabel(
                   moraleAssessment.promise?.role ?? moraleAssessment.expectedRole,
-                )}{moraleAssessment.promisedMinutes !== null
-                  ? ` · ${Math.round(moraleAssessment.promisedMinutes)} min`
-                  : ''}, getting {Math.round(moraleAssessment.actualMinutes)}.
+                )}{moraleAssessment.promisedMinutes !== null ? ` · ${Math.round(moraleAssessment.promisedMinutes)} min` : ''}, getting {Math.round(
+                  moraleAssessment.actualMinutes,
+                )}.
               </p>
             {/if}
             {#if demandStageLine !== null}
-              <p
-                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
-                data-tone="negative"
-              >
+              <p class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro" data-tone="negative">
                 {demandStageLine}
               </p>
             {/if}
             {#if moraleAssessment.publicDemand}
-              <p
-                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
-                data-tone="negative"
-              >
-                Public demand — wants a {roleExpectationLabel(
-                  moraleAssessment.preferredRole,
-                ).toLowerCase()} role{#if moraleAssessment.demandDestinationTeamName !== null}
+              <p class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro" data-tone="negative">
+                Public demand — wants a {roleExpectationLabel(moraleAssessment.preferredRole).toLowerCase()} role{#if moraleAssessment.demandDestinationTeamName !== null}
                   out; {moraleAssessment.demandDestinationTeamName} is the rumored fit{/if}.
               </p>
             {/if}
             {#if moraleAssessment.developmentTension}
-              <p
-                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
-                data-tone="warning"
-              >
+              <p class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro" data-tone="warning">
                 Development focus without development minutes — tension in the room.
               </p>
             {/if}
@@ -750,11 +621,7 @@
           <header class="hs-profile-panel-head">
             <div>
               <p class="hs-kicker">Development history</p>
-              <h3
-                class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
-              >
-                Career overview
-              </h3>
+              <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Career overview</h3>
             </div>
             <span
               class="hs-profile-panel-meta hs-profile-dev-summary"
@@ -786,21 +653,11 @@
                 aria-label={`${tile.label}: ${tile.value}. ${tile.detail}. ${tile.cta}`}
                 onclick={() => selectDevelopmentView(tile.key)}
               >
-                <span
-                  class="hs-profile-dev-tile-label text-[var(--hs-muted)] hs-type-label font-bold uppercase"
-                  >{tile.label}</span
+                <span class="hs-profile-dev-tile-label text-[var(--hs-muted)] hs-type-label font-bold uppercase">{tile.label}</span>
+                <span class="hs-profile-dev-tile-go text-[var(--hs-dim)] hs-type-subhead leading-none" aria-hidden="true">›</span>
+                <strong class="hs-profile-dev-tile-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">{tile.value}</strong
                 >
-                <span
-                  class="hs-profile-dev-tile-go text-[var(--hs-dim)] hs-type-subhead leading-none"
-                  aria-hidden="true">›</span
-                >
-                <strong
-                  class="hs-profile-dev-tile-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
-                  >{tile.value}</strong
-                >
-                <span class="hs-profile-dev-tile-detail text-[var(--hs-muted)] hs-type-ui"
-                  >{tile.detail}</span
-                >
+                <span class="hs-profile-dev-tile-detail text-[var(--hs-muted)] hs-type-ui">{tile.detail}</span>
               </Button>
             {/each}
           </div>
@@ -808,9 +665,7 @@
           <aside class="hs-profile-dev-factors" aria-label="Development drivers">
             <div class="hs-profile-dev-factors-head">
               <p class="hs-kicker">Development drivers</p>
-              <h4
-                class="hs-profile-dev-factors-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
-              >
+              <h4 class="hs-profile-dev-factors-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">
                 What shapes growth
               </h4>
             </div>
@@ -920,39 +775,23 @@
                   </span>
                   <span class="hs-profile-dev-ovr">
                     <span class="hs-profile-dev-track" aria-hidden="true">
-                      <i
-                        style:width={`${row.overall}%`}
-                        style:background={ratingBarColor(row.overall)}
-                      ></i>
+                      <i style:width={`${row.overall}%`} style:background={ratingBarColor(row.overall)}></i>
                     </span>
                     <strong>{row.overall}</strong>
-                    <span
-                      class="hs-profile-dev-ovr-label text-[var(--hs-dim)] hs-type-label font-bold"
-                      >OVR</span
-                    >
+                    <span class="hs-profile-dev-ovr-label text-[var(--hs-dim)] hs-type-label font-bold">OVR</span>
                   </span>
                   <span
                     class="hs-profile-dev-delta rounded-full text-[var(--hs-muted)] hs-type-body font-extrabold tabular-nums whitespace-nowrap"
-                    data-delta={row.overallDelta === null
-                      ? 'none'
-                      : row.overallDelta > 0
-                        ? 'up'
-                        : row.overallDelta < 0
-                          ? 'down'
-                          : 'flat'}
+                    data-delta={row.overallDelta === null ? 'none' : row.overallDelta > 0 ? 'up' : row.overallDelta < 0 ? 'down' : 'flat'}
                   >
                     {playerProfileDeltaLabel(row.overallDelta)}
                   </span>
-                  <span
-                    class="hs-profile-dev-splits text-[var(--hs-muted)] hs-type-body tabular-nums whitespace-nowrap"
-                  >
+                  <span class="hs-profile-dev-splits text-[var(--hs-muted)] hs-type-body tabular-nums whitespace-nowrap">
                     OFF <strong>{row.offense}</strong> · DEF <strong>{row.defense}</strong> · POT
                     <strong>{row.potentialOverall}</strong>
                   </span>
                   {#if row.isCurrent}
-                    <span class="hs-profile-dev-now hs-type-label font-extrabold uppercase"
-                      >Now</span
-                    >
+                    <span class="hs-profile-dev-now hs-type-label font-extrabold uppercase">Now</span>
                   {/if}
                 </li>
               {/each}
@@ -960,9 +799,8 @@
 
             {#if developmentRows.length === 1}
               <p class="hs-profile-dev-note m-0 text-[var(--hs-muted)] hs-type-body">
-                Development is tracked from this save onward — after the next offseason, this
-                timeline shows exactly what training, minutes, and aging did to his overall and
-                production.
+                Development is tracked from this save onward — after the next offseason, this timeline shows exactly what training, minutes,
+                and aging did to his overall and production.
               </p>
             {/if}
           </div>
@@ -1000,21 +838,14 @@
                         <th scope="row">
                           <strong>{point.seasonKey}</strong>
                           {#if point.isCurrent}
-                            <span
-                              class="hs-profile-dev-table-now hs-type-micro font-extrabold uppercase"
-                              >Now</span
-                            >
+                            <span class="hs-profile-dev-table-now hs-type-micro font-extrabold uppercase">Now</span>
                           {/if}
                         </th>
                         <td>{row === null ? '—' : row.age}</td>
                         <td>{row === null ? '—' : row.overall}</td>
                         {#each chart.series as series (series.key)}
                           {@const seriesPoint = series.points[index]}
-                          <td
-                            data-empty={seriesPoint === undefined || seriesPoint.value === null
-                              ? 'true'
-                              : undefined}
-                          >
+                          <td data-empty={seriesPoint === undefined || seriesPoint.value === null ? 'true' : undefined}>
                             {seriesPoint?.display ?? '—'}
                           </td>
                         {/each}
@@ -1034,11 +865,7 @@
         <header class="hs-profile-panel-head">
           <div>
             <p class="hs-kicker">Attribute ratings</p>
-            <h3
-              class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
-            >
-              Full skill set
-            </h3>
+            <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Full skill set</h3>
           </div>
           <span class="hs-profile-panel-meta">0–100 scale</span>
         </header>
@@ -1050,28 +877,16 @@
                 <div class="hs-profile-rating-group">
                   <div class="hs-profile-group-head flex items-baseline justify-between gap-2">
                     <h4>{group.label}</h4>
-                    <span class="text-[var(--hs-muted)] font-mono hs-type-micro"
-                      >{group.average}</span
-                    >
+                    <span class="text-[var(--hs-muted)] font-mono hs-type-micro">{group.average}</span>
                   </div>
                   <ul class="hs-profile-rating-list">
                     {#each group.rows as row (row.key)}
                       <li class="hs-profile-rating-row">
-                        <span class="text-[var(--hs-muted)] hs-type-label truncate"
-                          >{row.label}</span
-                        >
-                        <span
-                          class="hs-profile-rating-track"
-                          role="img"
-                          aria-label={`${row.label} ${row.value} out of 100`}
-                        >
-                          <i
-                            style:width={`${row.value}%`}
-                            style:background={ratingBarColor(row.value)}
-                          ></i>
+                        <span class="text-[var(--hs-muted)] hs-type-label truncate">{row.label}</span>
+                        <span class="hs-profile-rating-track" role="img" aria-label={`${row.label} ${row.value} out of 100`}>
+                          <i style:width={`${row.value}%`} style:background={ratingBarColor(row.value)}></i>
                         </span>
-                        <strong
-                          class="hs-profile-rating-value text-[var(--hs-ink)] font-mono hs-type-label tabular-nums"
+                        <strong class="hs-profile-rating-value text-[var(--hs-ink)] font-mono hs-type-label tabular-nums"
                           >{row.value}</strong
                         >
                       </li>
@@ -1104,10 +919,7 @@
         <div>
           <p class="m-0 text-xs font-semibold text-[var(--hs-muted)]">{activeBox.label}</p>
           <h3 class="m-0 font-display text-xl leading-tight font-extrabold uppercase sm:text-2xl">
-            {teamOf(teamById, activeBox.game.awayTeamId).displayName} @ {teamOf(
-              teamById,
-              activeBox.game.homeTeamId,
-            ).displayName}
+            {teamOf(teamById, activeBox.game.awayTeamId).displayName} @ {teamOf(teamById, activeBox.game.homeTeamId).displayName}
           </h3>
         </div>
       {/snippet}
@@ -1144,16 +956,8 @@
     overflow: hidden;
     border-bottom: 1px solid var(--hs-line);
     background:
-      radial-gradient(
-        70% 130% at 4% 0%,
-        color-mix(in oklab, var(--team-primary) 38%, transparent) 0%,
-        transparent 62%
-      ),
-      radial-gradient(
-        52% 115% at 96% 6%,
-        color-mix(in oklab, var(--team-secondary) 22%, transparent) 0%,
-        transparent 60%
-      ),
+      radial-gradient(70% 130% at 4% 0%, color-mix(in oklab, var(--team-primary) 38%, transparent) 0%, transparent 62%),
+      radial-gradient(52% 115% at 96% 6%, color-mix(in oklab, var(--team-secondary) 22%, transparent) 0%, transparent 60%),
       linear-gradient(180deg, #161b25 0%, #0d1016 100%);
   }
   .hs-profile-hero::before {
@@ -1175,12 +979,7 @@
     border-radius: 0.4rem;
     background:
       linear-gradient(155deg, rgb(255 255 255 / 0.07), transparent 42%),
-      radial-gradient(
-        88% 74% at 50% 96%,
-        color-mix(in oklab, var(--team-primary) 42%, #1d2330),
-        transparent 76%
-      ),
-      #0d1118;
+      radial-gradient(88% 74% at 50% 96%, color-mix(in oklab, var(--team-primary) 42%, #1d2330), transparent 76%), #0d1118;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.08),
       0 18px 34px -22px rgb(0 0 0 / 0.9);
@@ -1200,8 +999,7 @@
     position: absolute;
     inset: 0;
     background-image:
-      linear-gradient(rgb(243 241 235 / 0.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(243 241 235 / 0.04) 1px, transparent 1px);
+      linear-gradient(rgb(243 241 235 / 0.04) 1px, transparent 1px), linear-gradient(90deg, rgb(243 241 235 / 0.04) 1px, transparent 1px);
     background-size: 1.45rem 1.45rem;
     mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.85), transparent 82%);
     pointer-events: none;
@@ -1541,8 +1339,7 @@
     letter-spacing: 0.01em;
     text-transform: none;
   }
-  .hs-profile-dev-tabs
-    :global(.ui-tabs[data-variant='pill'] .ui-tab[role='tab'][aria-selected='true']) {
+  .hs-profile-dev-tabs :global(.ui-tabs[data-variant='pill'] .ui-tab[role='tab'][aria-selected='true']) {
     color: var(--hs-select-ink);
   }
   .hs-profile-dev-factors {

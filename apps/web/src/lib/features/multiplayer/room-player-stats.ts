@@ -66,9 +66,7 @@ function addBox(line: RoomPlayerStatLine, box: PlayerBoxScore): void {
   line.fouls += box.fouls;
 }
 
-export function aggregateRoomPlayerStats(
-  teamGames: readonly (readonly PlayerBoxScore[])[],
-): RoomPlayerStatLine[] {
+export function aggregateRoomPlayerStats(teamGames: readonly (readonly PlayerBoxScore[])[]): RoomPlayerStatLine[] {
   const byPlayerId = new Map<string, RoomPlayerStatLine>();
   for (const players of teamGames) {
     for (const [slotIndex, box] of players.entries()) {

@@ -38,16 +38,10 @@
   const teamById = $derived(new Map(run.teams.map((entry) => [entry.teamId, entry])));
   const deadline = $derived(deadlineStatusOf(run));
   const tradeLockReason = $derived(
-    deadline.open
-      ? null
-      : run.phase === 'regular-season'
-        ? 'Trade deadline passed'
-        : 'Trades locked during this phase',
+    deadline.open ? null : run.phase === 'regular-season' ? 'Trade deadline passed' : 'Trades locked during this phase',
   );
   const userAssets = $derived(
-    run.draftAssets
-      .filter((asset) => asset.ownerTeamId === run.userTeamId)
-      .sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
+    run.draftAssets.filter((asset) => asset.ownerTeamId === run.userTeamId).sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
   );
   const assetsByYear = $derived.by(() => {
     const groups = new Map<number, (typeof userAssets)[number][]>();
@@ -56,39 +50,28 @@
       group.push(asset);
       groups.set(asset.draftYear, group);
     }
-    return [...groups.entries()]
-      .sort((left, right) => left[0] - right[0])
-      .map(([year, assets]) => ({ year, assets }));
+    return [...groups.entries()].sort((left, right) => left[0] - right[0]).map(([year, assets]) => ({ year, assets }));
   });
   const firstRoundCount = $derived(userAssets.filter((asset) => asset.round === 1).length);
   const swapCount = $derived(userAssets.filter((asset) => asset.kind === 'swap').length);
-  const protectedCount = $derived(
-    userAssets.filter((asset) => asset.protection !== 'unprotected').length,
-  );
+  const protectedCount = $derived(userAssets.filter((asset) => asset.protection !== 'unprotected').length);
   const roster = $derived(userRosterOf(run));
   const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
   const frozenAssetIds = $derived(frozenAssetIdsOf(run));
   const cap = $derived(capPresentation.summary);
   const payrollSim = $derived(capPresentation.payrollDollars);
-  const expiringCount = $derived(
-    cap?.expiringPlayerIds.length ??
-      roster.filter((player) => player.contract.yearsRemaining === 1).length,
-  );
+  const expiringCount = $derived(cap?.expiringPlayerIds.length ?? roster.filter((player) => player.contract.yearsRemaining === 1).length);
   const capSeasonYear = $derived(capPresentation.lines.seasonYear);
   const deadMoneySim = $derived(capPresentation.deadMoneyDollars);
   const rosterSalariesSim = $derived(Math.max(0, payrollSim - deadMoneySim));
   const overCapSim = $derived(Math.max(0, payrollSim - capPresentation.lines.capLineDollars));
-  const firstApronRoomSim = $derived(
-    Math.max(0, capPresentation.lines.firstApronDollars - payrollSim),
-  );
+  const firstApronRoomSim = $derived(Math.max(0, capPresentation.lines.firstApronDollars - payrollSim));
   const luxuryTaxSim = $derived(cap?.luxuryTaxDollars ?? null);
   const payrollDisplay = $derived(displayDollarsOf(payrollSim, scenarioId));
   const contractLedger = $derived.by(() => universeContractLedger(run, cap));
 
   function moneyOf(simulationDollars: number | null | undefined): string {
-    return simulationDollars === null || simulationDollars === undefined
-      ? '\u2014'
-      : formatMoneyForScenario(simulationDollars, scenarioId);
+    return simulationDollars === null || simulationDollars === undefined ? '\u2014' : formatMoneyForScenario(simulationDollars, scenarioId);
   }
 
   function originTeamOf(asset: (typeof userAssets)[number]) {
@@ -108,13 +91,9 @@
         <p class="hs-kicker">
           {team.abbreviation} cap sheet · {capSeasonYear} · {displayDollarYearLabelForRun(run)}
         </p>
-        <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
-          Cap &amp; assets
-        </h2>
+        <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">Cap &amp; assets</h2>
         <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
-          Season-aware cap lines, luxury tax, both aprons, and every contract on the books — in {displayDollarYearLabelForRun(
-            run,
-          )}.
+          Season-aware cap lines, luxury tax, both aprons, and every contract on the books — in {displayDollarYearLabelForRun(run)}.
         </p>
       </div>
       <Badge tone={capTierTone(capPresentation.tier)}>
@@ -133,10 +112,7 @@
       </div>
       <div class="text-right">
         <span class="hs-label">{overCapSim > 0 ? 'Over cap' : 'Cap room'}</span>
-        <p
-          class="hs-mono-num m-0 text-lg font-bold"
-          style:color={overCapSim > 0 ? 'var(--hs-bad)' : undefined}
-        >
+        <p class="hs-mono-num m-0 text-lg font-bold" style:color={overCapSim > 0 ? 'var(--hs-bad)' : undefined}>
           {overCapSim > 0 ? moneyOf(overCapSim) : moneyOf(cap?.capSpaceDollars)}
         </p>
         <p class="hs-mono-num m-0 hs-type-label text-[var(--hs-muted)]">
@@ -215,9 +191,7 @@
         <AlertTriangle size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
         <div class="min-w-0">
           <strong>
-            {cap?.hardCappedAt !== undefined
-              ? OFFSEASON_HARD_CAP_LABELS[cap.hardCappedAt]
-              : 'Apron penalties apply'}
+            {cap?.hardCappedAt !== undefined ? OFFSEASON_HARD_CAP_LABELS[cap.hardCappedAt] : 'Apron penalties apply'}
           </strong>
           {#if cap?.apronPenaltyNote !== undefined}
             <span>{cap.apronPenaltyNote}</span>
@@ -248,24 +222,15 @@
         {#each contractLedger as row (row.player.playerId)}
           <li class="cap-contract-row">
             <div class="cap-contract-top">
-              <span
-                class="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[var(--hs-surface-2)]"
-              >
-                <PlayerPortrait
-                  playerId={row.player.playerId}
-                  displayName={row.player.displayName}
-                  variant="circle"
-                />
+              <span class="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[var(--hs-surface-2)]">
+                <PlayerPortrait playerId={row.player.playerId} displayName={row.player.displayName} variant="circle" />
               </span>
               <div class="min-w-0">
-                <strong
-                  class="cap-contract-name text-[var(--hs-ink)] font-display font-extrabold uppercase truncate"
-                >
+                <strong class="cap-contract-name text-[var(--hs-ink)] font-display font-extrabold uppercase truncate">
                   {row.player.displayName}
                 </strong>
                 <span class="cap-contract-meta text-[var(--hs-muted)] hs-type-ui tabular-nums">
-                  {formatPositions(row.player.positions.playable)} · Age {row.player
-                    .age}{#if row.optionType !== 'none'}
+                  {formatPositions(row.player.positions.playable)} · Age {row.player.age}{#if row.optionType !== 'none'}
                     · {optionTypeLabel(row.optionType)}{/if}{#if row.birdRights}
                     · Bird rights{/if}{#if row.rookieScale}
                     · Rookie scale{/if}{#if row.contractType !== null}
@@ -282,9 +247,7 @@
               {#each row.schedule as year (year.label)}
                 <span
                   class="cap-schedule-chip inline-flex items-baseline rounded-full text-[var(--hs-muted)] hs-type-label font-semibold tabular-nums whitespace-nowrap"
-                  data-current={year.label === String(capSeasonYear % 100).padStart(2, '0')
-                    ? 'true'
-                    : undefined}
+                  data-current={year.label === String(capSeasonYear % 100).padStart(2, '0') ? 'true' : undefined}
                 >
                   <span class="cap-schedule-year text-[var(--hs-dim)] font-bold">{year.label}</span>
                   {moneyOf(year.dollars)}
@@ -361,11 +324,7 @@
           message="No owned future draft assets right now. Open the Trade Room to acquire picks."
         >
           {#snippet actions()}
-            <Button
-              tone="secondary"
-              class="hs-assets-trade-btn"
-              onclick={() => controller.setFrontOfficeSection('trade')}
-            >
+            <Button tone="secondary" class="hs-assets-trade-btn" onclick={() => controller.setFrontOfficeSection('trade')}>
               Open Trade Room
             </Button>
           {/snippet}
@@ -374,9 +333,7 @@
         {#each assetsByYear as group (group.year)}
           <div class="grid gap-2 min-w-0">
             <div class="pick-year-head">
-              <strong class="pick-year-title font-display font-extrabold leading-none tabular-nums"
-                >{group.year}</strong
-              >
+              <strong class="pick-year-title font-display font-extrabold leading-none tabular-nums">{group.year}</strong>
               <span class="text-[var(--hs-muted)] font-mono hs-type-label tabular-nums">
                 {group.assets.length} pick{group.assets.length === 1 ? '' : 's'} ·
                 {group.assets.filter((asset) => asset.round === 1).length} first-round
@@ -394,8 +351,7 @@
                     frozen={frozenAssetIds.has(asset.pickId)}
                     shopLockReason={tradeLockReason}
                     busy={controller.busy}
-                    onShop={() =>
-                      controller.openShopTarget({ kind: 'draft-asset', assetId: asset.pickId })}
+                    onShop={() => controller.openShopTarget({ kind: 'draft-asset', assetId: asset.pickId })}
                   />
                 </li>
               {/each}
@@ -482,11 +438,7 @@
     border: 1px solid var(--hs-line);
     border-radius: 0.5rem;
     background:
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%,
-        transparent 64%
-      ),
+      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.055),
@@ -590,11 +542,7 @@
     border: 1px solid var(--hs-line);
     border-radius: 0.56rem;
     background:
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
-        transparent 64%
-      ),
+      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.055),

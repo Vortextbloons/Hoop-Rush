@@ -12,7 +12,15 @@ import type { TripContext } from './possession.ts';
 import { encodeStruckTables, encodeTeamActionAndShotTables, encodeTeamPickTables } from './possession-tables.ts';
 import { possessionProfileFields, shootingFoulRatesForPair } from './wasm-host.ts';
 import { POSSESSION_DYNAMIC_DOUBLES, POSSESSION_INPUT_DOUBLES, POSSESSION_STATIC_DYNAMIC_OFFSET } from './wasm/possession-layout.gen.ts';
-import { _ALL_AUTHORITATIVE, _AUTHORITATIVE_CHANNELS, _playerVersion, _staticScratch, buildAssistVariants, buildBlockVariants, buildShotVariants } from './possession-player-tables.ts';
+import {
+  _ALL_AUTHORITATIVE,
+  _AUTHORITATIVE_CHANNELS,
+  _playerVersion,
+  _staticScratch,
+  buildAssistVariants,
+  buildBlockVariants,
+  buildShotVariants,
+} from './possession-player-tables.ts';
 import type { _PickTableEntry, _Runtime, _StaticLayout } from './possession-player-tables.ts';
 import { _buildCachedTeamTables, _wasmRuntime } from './possession-wasm.ts';
 import type { _PossessionWasm } from './possession-wasm.ts';
@@ -29,11 +37,7 @@ export function _struckKeyOf(ctx: TripContext, side: SideIndex): string | null {
 }
 
 export function _canUseInternalRng(ctx: TripContext): boolean {
-  return (
-    ctx.externalRng !== true &&
-    typeof ctx.rng.getState === 'function' &&
-    typeof ctx.rng.setState === 'function'
-  );
+  return ctx.externalRng !== true && typeof ctx.rng.getState === 'function' && typeof ctx.rng.setState === 'function';
 }
 
 export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLayout {
@@ -56,9 +60,7 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
     adjustedPreps[side] = prepareTeam(pool, profile, { aggregateDivisor: 5 });
   }
   const eraPoss = eraPossEstimatePerTrip(profile) ?? 1;
-  const buffer = directToWasm
-    ? _inputView(_wasmRuntime().input_ptr(), POSSESSION_INPUT_DOUBLES)
-    : _staticScratch;
+  const buffer = directToWasm ? _inputView(_wasmRuntime().input_ptr(), POSSESSION_INPUT_DOUBLES) : _staticScratch;
   let length = 0;
   const append = (values: readonly number[] | Float64Array): number => {
     const end = length + values.length;
@@ -100,8 +102,7 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
     if (!internalRng) pickTables.set(length, { items, table: value });
     data.push(value.total, ...value.weights);
   };
-  const evidenceOf = (player: SimulationPlayer): HavocEvidence | undefined =>
-    ctx.havoc?.evidenceOf(player);
+  const evidenceOf = (player: SimulationPlayer): HavocEvidence | undefined => ctx.havoc?.evidenceOf(player);
   const variants: ReadonlyArray<(player: SimulationPlayer) => HavocEvidence | undefined> = [
     (player) => evidenceOf(player),
     () => _ALL_AUTHORITATIVE,
@@ -131,19 +132,9 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
         if (player === undefined) continue;
         const effectsAdjustment =
           ctx.effects !== undefined
-            ? ctx.effects.turnoverAdjustment({
-                handlerVersion: _playerVersion(player),
-                offenseSide: side,
-              }) / 1000000
+            ? ctx.effects.turnoverAdjustment({ handlerVersion: _playerVersion(player), offenseSide: side }) / 1000000
             : 0;
-        const prob = turnoverProbability(
-          player,
-          defensePrep.pressure,
-          eraPoss,
-          profile,
-          0,
-          effectsAdjustment,
-        );
+        const prob = turnoverProbability(player, defensePrep.pressure, eraPoss, profile, 0, effectsAdjustment);
         buffer[turnoverStart + i] = prob;
         buffer[turnoverStart + teamCount + i] = prob;
       }
@@ -176,21 +167,10 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
         for (const player of team.players) {
           const effectsAdjustment =
             ctx.effects !== undefined
-              ? ctx.effects.turnoverAdjustment({
-                  handlerVersion: _playerVersion(player),
-                  offenseSide: side,
-                }) / 1000000
+              ? ctx.effects.turnoverAdjustment({ handlerVersion: _playerVersion(player), offenseSide: side }) / 1000000
               : 0;
           values.push(
-            turnoverProbability(
-              player,
-              defensePrep.pressure,
-              eraPoss,
-              profile,
-              0,
-              effectsAdjustment,
-              variants[variant]?.(player),
-            ),
+            turnoverProbability(player, defensePrep.pressure, eraPoss, profile, 0, effectsAdjustment, variants[variant]?.(player)),
           );
         }
         turnoverVariants.push(values);
@@ -199,17 +179,9 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
       data.push(...(turnoverVariants[1] ?? turnoverVariants[0] ?? []));
       encodeTeamActionAndShotTables(data, table, prep, team.players, keyOf, 'possession');
       for (const [slot, defender] of team.players.entries()) {
-        for (const zone of SHOT_ZONES)
-          data.push(contestPenalty(defender, zone, prep.responsibilitySlots[slot]));
+        for (const zone of SHOT_ZONES) data.push(contestPenalty(defender, zone, prep.responsibilitySlots[slot]));
       }
-      const shotVariants = buildShotVariants(
-        team.players,
-        profile,
-        prep,
-        keyOf,
-        variants,
-        variantCount,
-      );
+      const shotVariants = buildShotVariants(team.players, profile, prep, keyOf, variants, variantCount);
       for (let component = 0; component < 7; component += 1) {
         data.push(...(shotVariants[0]?.[component] ?? []));
       }
@@ -229,13 +201,7 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
           data.push(...shootingFoulRatesForPair(shooter, defender, profile));
         }
       }
-      const assistVariants = buildAssistVariants(
-        team.players,
-        profile,
-        ctx.passingAnchorFactor,
-        variants,
-        variantCount,
-      );
+      const assistVariants = buildAssistVariants(team.players, profile, ctx.passingAnchorFactor, variants, variantCount);
       data.push(...(assistVariants[0] ?? []));
       data.push(...(assistVariants[1] ?? assistVariants[0] ?? []));
     }
@@ -243,18 +209,12 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
       for (const defenseSide of [0, 1] as const) {
         data.push(
           ctx.effects !== undefined
-            ? ctx.effects.makeAdjustment({
-                shooterVersion: _playerVersion(shooter),
-                offenseSide: side,
-                defenseSide,
-              }) / 1000000
+            ? ctx.effects.makeAdjustment({ shooterVersion: _playerVersion(shooter), offenseSide: side, defenseSide }) / 1000000
             : 0,
         );
       }
     }
-    data.push(
-      ctx.effects !== undefined ? ctx.effects.assistAdjustment({ offenseSide: side }) / 1000000 : 0,
-    );
+    data.push(ctx.effects !== undefined ? ctx.effects.assistAdjustment({ offenseSide: side }) / 1000000 : 0);
     data.push(struckKeys[side] === null ? 0 : 1);
     const adjusted = adjustedPreps[side];
     if (adjusted === null) {
@@ -267,8 +227,7 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
   }
   buffer[POSSESSION_STATIC_DYNAMIC_OFFSET] = length;
   const dynamicOffset = length;
-  if (dynamicOffset + POSSESSION_DYNAMIC_DOUBLES > POSSESSION_INPUT_DOUBLES)
-    throw new Error('possession: preparation overflow');
+  if (dynamicOffset + POSSESSION_DYNAMIC_DOUBLES > POSSESSION_INPUT_DOUBLES) throw new Error('possession: preparation overflow');
   return {
     prep: preps,
     struck: struckKeys,
@@ -306,27 +265,18 @@ export function _teamIndex(ctx: TripContext, side: SideIndex, player: Simulation
   return index;
 }
 
-export const _wasmState: {
-  sharedWasm: _PossessionWasm | null;
-  loadedLayout: _StaticLayout | null;
-  activeRuntime: _Runtime | null;
-} = { sharedWasm: null, loadedLayout: null, activeRuntime: null };
+export const _wasmState: { sharedWasm: _PossessionWasm | null; loadedLayout: _StaticLayout | null; activeRuntime: _Runtime | null } = {
+  sharedWasm: null,
+  loadedLayout: null,
+  activeRuntime: null,
+};
 let sharedInputView: Float64Array | null = null;
 let sharedOutputView: Float64Array | null = null;
 let sharedDynamicView: Float64Array | null = null;
 
-function cachedMemoryView(
-  cached: Float64Array | null,
-  pointer: number,
-  length: number,
-): Float64Array {
+function cachedMemoryView(cached: Float64Array | null, pointer: number, length: number): Float64Array {
   const buffer = _wasmRuntime().memory.buffer;
-  if (
-    cached !== null &&
-    cached.buffer === buffer &&
-    cached.byteOffset === pointer &&
-    cached.length === length
-  ) {
+  if (cached !== null && cached.buffer === buffer && cached.byteOffset === pointer && cached.length === length) {
     return cached;
   }
   return new Float64Array(buffer, pointer, length);

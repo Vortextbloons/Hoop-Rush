@@ -1,5 +1,24 @@
 import { z } from 'zod';
-import { CAP_RUSH_GAME_COUNT, CAP_RUSH_SAVE_SCHEMA_VERSION, capRushCommandResultSchema, capRushCommandSchema, capRushDraftStateSchema, capRushDigestSchema, capRushHistoryEntrySchema, capRushLeagueGameIdSchema, capRushLeagueGameSchema, capRushLeagueResultSchema, capRushLockedInputsSchema, capRushPlaybackSchema, capRushReportSchema, capRushStoredGameSchema, capRushStoredPlayoffGameSchema, capRushPlayoffGameIdSchema, commandIdSchema, idSchema } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_GAME_COUNT,
+  CAP_RUSH_SAVE_SCHEMA_VERSION,
+  capRushCommandResultSchema,
+  capRushCommandSchema,
+  capRushDraftStateSchema,
+  capRushDigestSchema,
+  capRushHistoryEntrySchema,
+  capRushLeagueGameIdSchema,
+  capRushLeagueGameSchema,
+  capRushLeagueResultSchema,
+  capRushLockedInputsSchema,
+  capRushPlaybackSchema,
+  capRushReportSchema,
+  capRushStoredGameSchema,
+  capRushStoredPlayoffGameSchema,
+  capRushPlayoffGameIdSchema,
+  commandIdSchema,
+  idSchema,
+} from '@hoop-rush/data-contracts';
 
 export const CAP_RUSH_ACTIVE_DRAFT_RECORD_ID = 'cap-rush-draft';
 const isoDateSchema = z.iso.datetime();
@@ -18,15 +37,10 @@ export const storedCapRushPlaybackEvidenceRowSchema = z
   })
   .superRefine((row, ctx) => {
     if (row.playback.cursor !== 0) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'stored playback evidence must start at cursor zero',
-      });
+      ctx.addIssue({ code: 'custom', message: 'stored playback evidence must start at cursor zero' });
     }
   });
-export type StoredCapRushPlaybackEvidenceRow = z.infer<
-  typeof storedCapRushPlaybackEvidenceRowSchema
->;
+export type StoredCapRushPlaybackEvidenceRow = z.infer<typeof storedCapRushPlaybackEvidenceRowSchema>;
 
 export const storedCapRushPlaybackCursorRowSchema = z
   .object({
@@ -44,10 +58,7 @@ export const storedCapRushPlaybackCursorRowSchema = z
   });
 export type StoredCapRushPlaybackCursorRow = z.infer<typeof storedCapRushPlaybackCursorRowSchema>;
 
-export const capRushStoredLockedInputsRefSchema = z.object({
-  runId: idSchema,
-  digest: capRushDigestSchema,
-});
+export const capRushStoredLockedInputsRefSchema = z.object({ runId: idSchema, digest: capRushDigestSchema });
 export type CapRushStoredLockedInputsRef = z.infer<typeof capRushStoredLockedInputsRefSchema>;
 
 export const storedCapRushDraftProgressStateSchema = z.object({
@@ -66,11 +77,7 @@ const storedCapRushDraftProgressRowShape = {
 };
 
 function refineStoredCapRushDraftProgressRow(
-  row: {
-    runId: string;
-    revision: number;
-    draft: { runId: string; revision: number; locked: { runId: string } | null };
-  },
+  row: { runId: string; revision: number; draft: { runId: string; revision: number; locked: { runId: string } | null } },
   ctx: z.core.$RefinementCtx,
 ): void {
   if (row.draft.runId !== row.runId) {
@@ -80,29 +87,19 @@ function refineStoredCapRushDraftProgressRow(
     ctx.addIssue({ code: 'custom', message: 'stored draft revision does not match its row' });
   }
   if (row.draft.locked !== null && row.draft.locked.runId !== row.runId) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'stored locked inputs reference belongs to another run',
-    });
+    ctx.addIssue({ code: 'custom', message: 'stored locked inputs reference belongs to another run' });
   }
 }
 
 export const storedCapRushDraftProgressRowSchema = z
-  .object({
-    ...storedCapRushDraftProgressRowShape,
-    draft: storedCapRushDraftProgressStateSchema,
-  })
+  .object({ ...storedCapRushDraftProgressRowShape, draft: storedCapRushDraftProgressStateSchema })
   .superRefine(refineStoredCapRushDraftProgressRow);
 export type StoredCapRushDraftProgressRow = z.infer<typeof storedCapRushDraftProgressRowSchema>;
 
 export const storedCapRushDraftProgressEnvelopeRowSchema = z
   .object({
     ...storedCapRushDraftProgressRowShape,
-    draft: z.object({
-      runId: idSchema,
-      revision: z.number().int().nonnegative(),
-      locked: capRushStoredLockedInputsRefSchema.nullable(),
-    }),
+    draft: z.object({ runId: idSchema, revision: z.number().int().nonnegative(), locked: capRushStoredLockedInputsRefSchema.nullable() }),
   })
   .superRefine(refineStoredCapRushDraftProgressRow);
 
@@ -138,10 +135,7 @@ export const storedCapRushCommandRowSchema = z
       ctx.addIssue({ code: 'custom', message: 'stored command does not match its run id' });
     }
     if (row.result.commandId !== row.commandId || row.result.runId !== row.runId) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'stored result does not match its command envelope',
-      });
+      ctx.addIssue({ code: 'custom', message: 'stored result does not match its command envelope' });
     }
   });
 export type StoredCapRushCommandRow = z.infer<typeof storedCapRushCommandRowSchema>;
@@ -163,24 +157,15 @@ export const storedCapRushGameRowSchema = z
       ctx.addIssue({ code: 'custom', message: 'stored game result number does not match its row' });
     }
     if (game.result.inputDigest !== game.summary.inputDigest) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'stored game result digest does not match its summary',
-      });
+      ctx.addIssue({ code: 'custom', message: 'stored game result digest does not match its summary' });
     }
     const humanHome = game.summary.humanHome;
     if ((game.result.humanSide === 'home') !== humanHome) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'stored game human side does not match its summary',
-      });
+      ctx.addIssue({ code: 'custom', message: 'stored game human side does not match its summary' });
     }
     const humanPoints = humanHome ? game.result.home.points : game.result.away.points;
     const opponentPoints = humanHome ? game.result.away.points : game.result.home.points;
-    if (
-      humanPoints !== game.summary.humanPoints ||
-      opponentPoints !== game.summary.opponentPoints
-    ) {
+    if (humanPoints !== game.summary.humanPoints || opponentPoints !== game.summary.opponentPoints) {
       ctx.addIssue({ code: 'custom', message: 'stored game scoreline does not match its summary' });
     }
   });
@@ -200,13 +185,9 @@ export const storedCapRushPlayoffGameRowSchema = z
     }
     if (
       row.game.result !== null &&
-      (row.game.result.inputDigest !== row.game.summary.inputDigest ||
-        row.game.result.humanSide !== row.game.summary.userSide)
+      (row.game.result.inputDigest !== row.game.summary.inputDigest || row.game.result.humanSide !== row.game.summary.userSide)
     ) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'stored playoff result does not match its summary',
-      });
+      ctx.addIssue({ code: 'custom', message: 'stored playoff result does not match its summary' });
     }
   });
 export type StoredCapRushPlayoffGameRow = z.infer<typeof storedCapRushPlayoffGameRowSchema>;

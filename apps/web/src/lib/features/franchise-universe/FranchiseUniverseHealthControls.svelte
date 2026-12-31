@@ -1,19 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type {
-    UniversePlayer,
-    UniverseState,
-    UniverseTrainingStaffQuality,
-  } from '@hoop-rush/data-contracts';
-  import {
-    UNIVERSE_INJURY_FREQUENCY_DEFAULT,
-    UNIVERSE_TRAINING_STAFF_QUALITIES,
-  } from '@hoop-rush/data-contracts';
-  import {
-    universeHealthSettingsOf,
-    universeStaffQualityForTeam,
-    universeTrainingProfileOf,
-  } from '@hoop-rush/engine';
+  import type { UniversePlayer, UniverseState, UniverseTrainingStaffQuality } from '@hoop-rush/data-contracts';
+  import { UNIVERSE_INJURY_FREQUENCY_DEFAULT, UNIVERSE_TRAINING_STAFF_QUALITIES } from '@hoop-rush/data-contracts';
+  import { universeHealthSettingsOf, universeStaffQualityForTeam, universeTrainingProfileOf } from '@hoop-rush/engine';
   import { HeartPulse, RotateCcw, Save, ShieldCheck } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -50,32 +39,18 @@
     staffCardProfile,
   } from './universe-health-board.js';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
-  const {
-    team,
-    savedSettings,
-    staffControlled,
-    performanceStaff,
-    rows,
-    statusSummary,
-    recentInjuries,
-  } = $derived(buildUniverseHealthBoardModel(run));
+  const { team, savedSettings, staffControlled, performanceStaff, rows, statusSummary, recentInjuries } = $derived(
+    buildUniverseHealthBoardModel(run),
+  );
 
   let frequency = $state<number>(untrack(() => universeHealthSettingsOf(run).injuryFrequency));
-  let staffQuality = $state<UniverseTrainingStaffQuality>(
-    untrack(() => universeHealthSettingsOf(run).trainingStaffQuality),
-  );
+  let staffQuality = $state<UniverseTrainingStaffQuality>(untrack(() => universeHealthSettingsOf(run).trainingStaffQuality));
   const effectiveStaffQuality = $derived<UniverseTrainingStaffQuality>(
-    staffControlled
-      ? (universeStaffQualityForTeam(run, run.userTeamId) ?? 'standard')
-      : staffQuality,
+    staffControlled ? (universeStaffQualityForTeam(run, run.userTeamId) ?? 'standard') : staffQuality,
   );
   let announcement = $state('');
   let planError = $state<string | null>(null);
@@ -84,8 +59,7 @@
   let restNotice = $state<string | null>(null);
 
   const dirty = $derived(
-    frequency !== savedSettings.injuryFrequency ||
-      (!staffControlled && staffQuality !== savedSettings.trainingStaffQuality),
+    frequency !== savedSettings.injuryFrequency || (!staffControlled && staffQuality !== savedSettings.trainingStaffQuality),
   );
 
   // The Save button is disabled whenever there is nothing to save, so the
@@ -145,21 +119,14 @@
     if (controller.busy || !dirty) return;
     clearFeedback();
     const ok = await controller.dispatch(
-      {
-        type: 'set-hot-seat-health-settings',
-        injuryFrequency: frequency,
-        trainingStaffQuality: effectiveStaffQuality,
-      },
+      { type: 'set-hot-seat-health-settings', injuryFrequency: frequency, trainingStaffQuality: effectiveStaffQuality },
       { busyLabel: 'Saving health settings…', successPrefix: 'Health settings saved.' },
     );
     if (ok) {
       planNotice = 'Health settings saved. They apply from your next game.';
       announcement = planNotice;
     } else {
-      planError =
-        controller.error ??
-        controller.notice?.text ??
-        'Health settings could not be saved. Try again.';
+      planError = controller.error ?? controller.notice?.text ?? 'Health settings could not be saved. Try again.';
     }
   }
 
@@ -167,16 +134,9 @@
     if (controller.busy) return;
     clearFeedback();
     const ok = await controller.dispatch(
+      { type: 'set-hot-seat-rest', playerId: player.playerId, restDays },
       {
-        type: 'set-hot-seat-rest',
-        playerId: player.playerId,
-        restDays,
-      },
-      {
-        busyLabel:
-          restDays <= 0
-            ? `Clearing rest for ${player.displayName}…`
-            : `Setting rest for ${player.displayName}…`,
+        busyLabel: restDays <= 0 ? `Clearing rest for ${player.displayName}…` : `Setting rest for ${player.displayName}…`,
         successPrefix: restDays <= 0 ? 'Rest cleared.' : 'Rest plan saved.',
       },
     );
@@ -187,8 +147,7 @@
           : `${player.displayName} is scheduled to rest for ${String(restDays)} day${restDays === 1 ? '' : 's'}.`;
       announcement = restNotice;
     } else {
-      restError =
-        controller.error ?? controller.notice?.text ?? 'Rest plan could not be saved. Try again.';
+      restError = controller.error ?? controller.notice?.text ?? 'Rest plan could not be saved. Try again.';
     }
   }
 
@@ -213,12 +172,7 @@
     >
       {#snippet actions()}
         <div class="flex flex-wrap items-center gap-2">
-          <Button
-            tone="secondary"
-            class="hs-health-default-btn"
-            disabled={controller.busy}
-            onclick={restoreArcadeDefaults}
-          >
+          <Button tone="secondary" class="hs-health-default-btn" disabled={controller.busy} onclick={restoreArcadeDefaults}>
             <RotateCcw size={15} aria-hidden="true" /> Arcade default
           </Button>
           <Button
@@ -234,11 +188,7 @@
       {/snippet}
     </SectionHeading>
 
-    <p
-      id="hs-health-save-hint"
-      class="hs-health-save-hint m-0 text-[var(--hs-muted)] hs-type-ui"
-      data-dirty={dirty ? 'true' : undefined}
-    >
+    <p id="hs-health-save-hint" class="hs-health-save-hint m-0 text-[var(--hs-muted)] hs-type-ui" data-dirty={dirty ? 'true' : undefined}>
       {controller.busy ? 'Saving health settings…' : saveHint}
     </p>
 
@@ -248,31 +198,18 @@
 
     <div class="hs-health-controls">
       <section class="hs-health-dial" aria-label="Injury frequency">
-        <SectionHeading
-          level={4}
-          size="roomy"
-          eyebrow="League injury climate"
-          title="Injury frequency"
-        >
+        <SectionHeading level={4} size="roomy" eyebrow="League injury climate" title="Injury frequency">
           {#snippet actions()}
             <div class="hs-health-dial-readout">
               <strong>{frequency}<small>%</small></strong>
-              <Badge
-                tone={frequency <= 70 && frequency > 0
-                  ? 'positive'
-                  : frequency > 110
-                    ? 'negative'
-                    : 'accent'}
-              >
+              <Badge tone={frequency <= 70 && frequency > 0 ? 'positive' : frequency > 110 ? 'negative' : 'accent'}>
                 {frequencyBandLabel(frequency)}
               </Badge>
             </div>
           {/snippet}
         </SectionHeading>
 
-        <label
-          class="hs-health-range-label flex items-center justify-between text-[var(--hs-muted)] hs-type-micro"
-        >
+        <label class="hs-health-range-label flex items-center justify-between text-[var(--hs-muted)] hs-type-micro">
           <span class="sr-only">Injury frequency percentage</span>
           <input
             class="ui-range hs-health-range"
@@ -290,9 +227,7 @@
         <div class="hs-health-range-ticks" aria-hidden="true">
           <span>Off</span>
           <span data-active={frequency <= 70 ? 'true' : undefined}>55 Arcade</span>
-          <span data-active={frequency > 70 && frequency <= 110 ? 'true' : undefined}>
-            100 Standard
-          </span>
+          <span data-active={frequency > 70 && frequency <= 110 ? 'true' : undefined}> 100 Standard </span>
           <span data-active={frequency > 110 ? 'true' : undefined}>150 Max</span>
         </div>
         <p class="hs-health-note m-0 text-[var(--hs-muted)] hs-type-ui">
@@ -300,26 +235,10 @@
         </p>
 
         <StatGrid columns={4} mobile={2} gap="sm" class="hs-health-effect-strip">
-          <StatTile
-            label="Injury rate"
-            value={riskScaleLabel(previewProfile.injuryRiskScale)}
-            size="sm"
-          />
-          <StatTile
-            label="Recovery"
-            value={riskScaleLabel(previewProfile.recoveryScale)}
-            size="sm"
-          />
-          <StatTile
-            label="Return limits"
-            value={`${String(Math.round(previewProfile.minutesLimitScale * 100))}%`}
-            size="sm"
-          />
-          <StatTile
-            label="Absence span"
-            value={riskScaleLabel(previewProfile.durationScale)}
-            size="sm"
-          />
+          <StatTile label="Injury rate" value={riskScaleLabel(previewProfile.injuryRiskScale)} size="sm" />
+          <StatTile label="Recovery" value={riskScaleLabel(previewProfile.recoveryScale)} size="sm" />
+          <StatTile label="Return limits" value={`${String(Math.round(previewProfile.minutesLimitScale * 100))}%`} size="sm" />
+          <StatTile label="Absence span" value={riskScaleLabel(previewProfile.durationScale)} size="sm" />
         </StatGrid>
         <p class="hs-health-note m-0 text-[var(--hs-muted)] hs-type-ui">
           Preview includes current practice load: {run.coaching.trainingIntensity ?? 'standard'}
@@ -328,25 +247,17 @@
       </section>
 
       <section class="hs-health-staff" aria-label="Training staff quality">
-        <SectionHeading
-          level={4}
-          size="roomy"
-          eyebrow="Medical & performance staff"
-          title="Training staff quality"
-        >
+        <SectionHeading level={4} size="roomy" eyebrow="Medical & performance staff" title="Training staff quality">
           {#snippet actions()}
             <ShieldCheck size={18} class="text-[var(--hs-rim-text)]" aria-hidden="true" />
           {/snippet}
         </SectionHeading>
 
         {#if staffControlled}
-          <p
-            id="hs-health-staff-locked-note"
-            class="hs-health-staff-locked m-0 text-[var(--hs-muted)] hs-type-ui"
-          >
+          <p id="hs-health-staff-locked-note" class="hs-health-staff-locked m-0 text-[var(--hs-muted)] hs-type-ui">
             Set by your performance staff — {performanceStaff?.displayName ?? 'vacant slot'} ·
-            {staffQualityLabel(effectiveStaffQuality).toLowerCase()} tier. Manage it in Staff &amp; Ops;
-            the tiers below stay readable so you can compare them.
+            {staffQualityLabel(effectiveStaffQuality).toLowerCase()} tier. Manage it in Staff &amp; Ops; the tiers below stay readable so you
+            can compare them.
           </p>
         {/if}
 
@@ -364,9 +275,7 @@
               class="hs-health-staff-card"
               aria-pressed={selected}
               aria-disabled={staffControlled || undefined}
-              aria-describedby={staffControlled
-                ? 'hs-health-staff-locked-note'
-                : 'hs-health-staff-note'}
+              aria-describedby={staffControlled ? 'hs-health-staff-locked-note' : 'hs-health-staff-note'}
               data-selected={selected ? 'true' : undefined}
               disabled={controller.busy}
               onclick={() => editStaffQuality(quality)}
@@ -379,12 +288,8 @@
                   {/each}
                 </span>
               </span>
-              <span class="hs-health-staff-hint text-[var(--hs-muted)] hs-type-ui"
-                >{staffQualityHint(quality)}</span
-              >
-              <span
-                class="hs-health-staff-stats flex flex-wrap text-[var(--hs-dim)] font-mono hs-type-label"
-              >
+              <span class="hs-health-staff-hint text-[var(--hs-muted)] hs-type-ui">{staffQualityHint(quality)}</span>
+              <span class="hs-health-staff-stats flex flex-wrap text-[var(--hs-dim)] font-mono hs-type-label">
                 <span>Risk {riskScaleLabel(profile.injuryRiskScale)}</span>
                 <span>Recovery {riskScaleLabel(profile.recoveryScale)}</span>
                 <span>Limits {String(Math.round(profile.minutesLimitScale * 100))}%</span>
@@ -394,24 +299,19 @@
         </div>
         <p id="hs-health-staff-note" class="hs-health-note m-0 text-[var(--hs-muted)] hs-type-ui">
           {#if staffControlled}
-            Staff quality is set by your performance staff ({performanceStaff?.displayName ??
-              'vacant slot'} · {staffQualityLabel(effectiveStaffQuality).toLowerCase()} tier). Hire and
-            staff turnover are handled in Staff &amp; Ops.
+            Staff quality is set by your performance staff ({performanceStaff?.displayName ?? 'vacant slot'} · {staffQualityLabel(
+              effectiveStaffQuality,
+            ).toLowerCase()} tier). Hire and staff turnover are handled in Staff &amp; Ops.
           {:else}
-            Staff quality applies to your team only. Injury frequency applies league-wide, and
-            practice intensity shapes both injury risk and recovery speed.
+            Staff quality applies to your team only. Injury frequency applies league-wide, and practice intensity shapes both injury risk
+            and recovery speed.
           {/if}
         </p>
       </section>
     </div>
   </Panel>
 
-  <Panel
-    as="section"
-    padding="roomy"
-    class="hs-glass hs-health-panel grid content-start gap-3"
-    aria-labelledby="hs-health-chart-heading"
-  >
+  <Panel as="section" padding="roomy" class="hs-glass hs-health-panel grid content-start gap-3" aria-labelledby="hs-health-chart-heading">
     <SectionHeading
       level={3}
       size="lg"
@@ -445,29 +345,20 @@
     {/if}
 
     {#if rows.length === 0}
-      <EmptyState
-        surface="none"
-        title="No roster to chart"
-        message="Sign players to start tracking health, load, and availability."
-      />
+      <EmptyState surface="none" title="No roster to chart" message="Sign players to start tracking health, load, and availability." />
     {:else}
       <div class="hs-health-board" role="group" aria-label={`${team.displayName} medical chart`}>
         <CardGrid columns={2} mobile={1} gap="md" class="hs-health-rows">
           {#each rows as row (row.player.playerId)}
             {@const health = row.health}
             {@const statusLabel = healthStatusLabel(row.status)}
-            {@const resting =
-              health !== null && health.restUntilDay !== null && health.restUntilDay !== undefined}
+            {@const resting = health !== null && health.restUntilDay !== null && health.restUntilDay !== undefined}
             {@const durabilityDelta = row.durabilityRating - row.durabilityBase}
             <Card as="article" padding="none" class="hs-health-row" data-status={row.status}>
               <div class="hs-health-row-grid">
                 <div class="hs-health-identity">
                   <span class="hs-health-portrait">
-                    <PlayerPortrait
-                      playerId={row.player.playerId}
-                      displayName={row.player.displayName}
-                      variant="circle"
-                    />
+                    <PlayerPortrait playerId={row.player.playerId} displayName={row.player.displayName} variant="circle" />
                   </span>
                   <div class="hs-health-id-copy">
                     <div class="hs-health-name-line">
@@ -489,46 +380,25 @@
 
                 <div class="hs-health-condition">
                   {#if health !== null && row.status === 'out'}
-                    <p
-                      class="hs-health-condition-line m-0 hs-type-body font-bold"
-                      data-tone="negative"
-                    >
+                    <p class="hs-health-condition-line m-0 hs-type-body font-bold" data-tone="negative">
                       {injuryGamesLabel(health)}{#if health.injuryLabel !== null}
                         · {health.injuryLabel}{/if}
                     </p>
                   {:else if health !== null && row.status === 'resting'}
-                    <p
-                      class="hs-health-condition-line m-0 hs-type-body font-bold"
-                      data-tone="accent"
-                    >
+                    <p class="hs-health-condition-line m-0 hs-type-body font-bold" data-tone="accent">
                       Resting through day {String(health.restUntilDay ?? '')}
                     </p>
                   {:else if health !== null && row.status === 'returning'}
-                    <p
-                      class="hs-health-condition-line m-0 hs-type-body font-bold"
-                      data-tone="accent"
-                    >
+                    <p class="hs-health-condition-line m-0 hs-type-body font-bold" data-tone="accent">
                       {returningConditionLabel(health)}
                     </p>
                   {:else if row.status === 'load-watch'}
-                    <p
-                      class="hs-health-condition-line m-0 hs-type-body font-bold"
-                      data-tone="accent"
-                    >
-                      High fatigue — rest recommended
-                    </p>
+                    <p class="hs-health-condition-line m-0 hs-type-body font-bold" data-tone="accent">High fatigue — rest recommended</p>
                   {:else}
-                    <p
-                      class="hs-health-condition-line m-0 hs-type-body font-bold"
-                      data-tone="positive"
-                    >
-                      Cleared to play
-                    </p>
+                    <p class="hs-health-condition-line m-0 hs-type-body font-bold" data-tone="positive">Cleared to play</p>
                   {/if}
                   {#if (health?.gamesPlayed ?? 0) > 0 || (health?.totalMinutes ?? 0) > 0 || (health?.gamesMissed ?? 0) > 0}
-                    <p
-                      class="hs-health-load-line m-0 text-[var(--hs-muted)] font-mono hs-type-label"
-                    >
+                    <p class="hs-health-load-line m-0 text-[var(--hs-muted)] font-mono hs-type-label">
                       Risk <strong>{riskScaleLabel(row.loadRisk)}</strong>
                       <span aria-hidden="true">·</span>
                       {health?.gamesPlayed ?? 0} GP
@@ -541,9 +411,7 @@
                 </div>
 
                 <div class="hs-health-durability">
-                  <span
-                    class="hs-health-durability-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums"
-                  >
+                  <span class="hs-health-durability-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums">
                     {row.durabilityRating}
                     {#if durabilityDelta !== 0}
                       <small data-tone={durabilityDelta > 0 ? 'positive' : 'negative'}>
@@ -561,13 +429,7 @@
                     class="hs-health-fatigue-head flex items-baseline justify-between text-[var(--hs-muted)] font-mono hs-type-micro font-bold uppercase"
                   >
                     <span>Fatigue</span>
-                    <strong
-                      data-tone={row.fatigue >= 70
-                        ? 'negative'
-                        : row.fatigue >= 45
-                          ? 'warning'
-                          : 'positive'}
-                    >
+                    <strong data-tone={row.fatigue >= 70 ? 'negative' : row.fatigue >= 45 ? 'warning' : 'positive'}>
                       {Math.round(row.fatigue)}<small>/100</small>
                     </strong>
                   </div>
@@ -601,15 +463,9 @@
                       </Button>
                     </div>
                   {:else if row.status === 'out'}
-                    <span class="hs-health-rest-hint text-[var(--hs-dim)] hs-type-ui"
-                      >Out — rest unavailable</span
-                    >
+                    <span class="hs-health-rest-hint text-[var(--hs-dim)] hs-type-ui">Out — rest unavailable</span>
                   {:else}
-                    <div
-                      class="hs-rest-pills"
-                      role="group"
-                      aria-labelledby={`hs-rest-label-${row.player.playerId}`}
-                    >
+                    <div class="hs-rest-pills" role="group" aria-labelledby={`hs-rest-label-${row.player.playerId}`}>
                       <Button
                         variant="surface"
                         class="hs-rest-pill"
@@ -677,9 +533,7 @@
                     ? 'out for the season'
                     : `out ${String(event.gamesOut)} ${event.gamesOut === 1 ? 'game' : 'games'}`}
                   · {event.seasonKey}{#if event.slot !== null}
-                    · slot {String(
-                      event.slot,
-                    )}{/if}{#if event.period !== null && event.period !== undefined}
+                    · slot {String(event.slot)}{/if}{#if event.period !== null && event.period !== undefined}
                     · Q{String(event.period + 1)}{/if}
                 </span>
               </div>
@@ -697,11 +551,7 @@
     border: 1px solid var(--hs-line);
     border-radius: 0.56rem;
     background:
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
-        transparent 64%
-      ),
+      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.055),
@@ -879,16 +729,13 @@
   .hs-health-staff-grid[data-controlled='true'] :global(.hs-health-staff-card) {
     cursor: default;
   }
-  .hs-health-staff-grid[data-controlled='true']
-    :global(.hs-health-staff-card:hover:not(:disabled)) {
+  .hs-health-staff-grid[data-controlled='true'] :global(.hs-health-staff-card:hover:not(:disabled)) {
     border-color: var(--hs-line);
     box-shadow: none;
     transform: none;
   }
-  .hs-health-staff-grid[data-controlled='true']
-    :global(.hs-health-staff-card[data-selected='true']),
-  .hs-health-staff-grid[data-controlled='true']
-    :global(.hs-health-staff-card[data-selected='true']:hover:not(:disabled)) {
+  .hs-health-staff-grid[data-controlled='true'] :global(.hs-health-staff-card[data-selected='true']),
+  .hs-health-staff-grid[data-controlled='true'] :global(.hs-health-staff-card[data-selected='true']:hover:not(:disabled)) {
     border-color: var(--hs-select);
     background: color-mix(in oklab, var(--hs-select) 12%, transparent);
     box-shadow: 0 0 0 1px var(--hs-select);
@@ -967,11 +814,7 @@
     --ui-card-line: var(--hs-line);
     --ui-card-radius: 0.5rem;
     --ui-card-bg:
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%,
-        transparent 64%
-      ),
+      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
     --ui-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 14px 30px -24px rgb(0 0 0 / 0.94);
     position: relative;

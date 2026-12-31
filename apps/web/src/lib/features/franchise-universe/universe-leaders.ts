@@ -1,7 +1,13 @@
 import type { UniverseState } from '@hoop-rush/data-contracts';
 import { resolveLeaderCategory } from './universe-leaders-core.ts';
 import { buildGameHighLeaderBoard } from './universe-leaders-games.ts';
-import { LEADER_CATEGORY_META, type LeaderBoardView, type LeaderCategory, type LeaderScope, type LeaderValueMode } from './universe-leaders-meta.ts';
+import {
+  LEADER_CATEGORY_META,
+  type LeaderBoardView,
+  type LeaderCategory,
+  type LeaderScope,
+  type LeaderValueMode,
+} from './universe-leaders-meta.ts';
 import { buildPlayerLeaderBoard } from './universe-leaders-players.ts';
 import { buildRecordLeaderBoard } from './universe-leaders-records.ts';
 import { buildTeamLeaderBoard } from './universe-leaders-teams.ts';
@@ -28,8 +34,7 @@ export function buildLeaderBoard(
 ): LeaderBoardView {
   const category = resolveLeaderCategory(scope, requestedCategory);
   const meta = LEADER_CATEGORY_META[category];
-  const mode: LeaderValueMode =
-    scope === 'games' || meta.percentage || meta.totalsUnit === null ? 'per-game' : requestedMode;
+  const mode: LeaderValueMode = scope === 'games' || meta.percentage || meta.totalsUnit === null ? 'per-game' : requestedMode;
   if (scope === 'players' || scope === 'rookies' || scope === 'sophomores') {
     return buildPlayerLeaderBoard(state, scope, category, meta, mode);
   }

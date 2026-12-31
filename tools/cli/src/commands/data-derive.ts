@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { DERIVATION_METHOD_VERSION, LINEAGE_RULE_VERSION, POSITION_NORMALIZATION_VERSION, RATINGS_VERSION, SELECTION_SCORE_VERSION, SOURCE_VERSION } from '@hoop-rush/data-contracts';
+import {
+  DERIVATION_METHOD_VERSION,
+  LINEAGE_RULE_VERSION,
+  POSITION_NORMALIZATION_VERSION,
+  RATINGS_VERSION,
+  SELECTION_SCORE_VERSION,
+  SOURCE_VERSION,
+} from '@hoop-rush/data-contracts';
 import { NBA_ROOT, primaryPositionForSource, ratings, resolveHistoricalIdentity } from '@hoop-rush/importer';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
 const stintRowSchema = z.looseObject({
@@ -11,9 +18,7 @@ const stintRowSchema = z.looseObject({
   minutes: z.unknown().optional(),
 });
 type StintRow = z.infer<typeof stintRowSchema>;
-const seasonStatsRowSchema = z.looseObject({
-  playerExternalId: z.unknown().optional(),
-});
+const seasonStatsRowSchema = z.looseObject({ playerExternalId: z.unknown().optional() });
 type SeasonStatsRow = z.infer<typeof seasonStatsRowSchema>;
 const rosterRowSchema = z.looseObject({
   externalId: z.unknown().optional(),
@@ -25,11 +30,7 @@ type DeriveTracePayload = {
   playerExternalId: string;
   season: string;
   franchiseId: string;
-  historicalTeamIdentity: {
-    teamId: string;
-    displayName: string;
-    city: string;
-  };
+  historicalTeamIdentity: { teamId: string; displayName: string; city: string };
   versions: {
     derivationMethodVersion: string;
     sourceVersion: string;
@@ -39,20 +40,13 @@ type DeriveTracePayload = {
     lineageRuleVersion: string;
   };
   seasonContext: ratings.SeasonContext;
-  inputs: {
-    stint: Pick<StintRow, 'gamesPlayed' | 'minutes' | 'teamExternalId'>;
-    seasonStats: SeasonStatsRow;
-  };
+  inputs: { stint: Pick<StintRow, 'gamesPlayed' | 'minutes' | 'teamExternalId'>; seasonStats: SeasonStatsRow };
   methods: ratings.DerivedRecord['methods'];
   unclamped: ratings.DerivedRecord['unclamped'];
   final: Pick<ratings.DerivedRecord, 'ratings' | 'tendencies' | 'anchors' | 'summaryRatings'>;
   provenance: ratings.DerivedRecord['provenance'];
 };
-export function dataDerive(args: {
-  player?: string | null;
-  season?: string | null;
-  franchise?: string | null;
-}): CliReport {
+export function dataDerive(args: { player?: string | null; season?: string | null; franchise?: string | null }): CliReport {
   const player = args.player ?? null;
   const season = args.season ?? null;
   const franchise = args.franchise ?? null;
@@ -60,10 +54,7 @@ export function dataDerive(args: {
     return makeReport(
       'data derive',
       { player, season, franchise },
-      {
-        failures: ['--player, --season, and --franchise are all required'],
-        exitCode: EXIT_USAGE_OR_DATA_ERROR,
-      },
+      { failures: ['--player, --season, and --franchise are all required'], exitCode: EXIT_USAGE_OR_DATA_ERROR },
     );
   }
   const identity = resolveHistoricalIdentity(franchise, season);
@@ -71,10 +62,7 @@ export function dataDerive(args: {
     return makeReport(
       'data derive',
       { player, season, franchise },
-      {
-        failures: [`no NBA lineage for ${franchise} in ${season}`],
-        exitCode: EXIT_USAGE_OR_DATA_ERROR,
-      },
+      { failures: [`no NBA lineage for ${franchise} in ${season}`], exitCode: EXIT_USAGE_OR_DATA_ERROR },
     );
   }
   const seasonDir = join(NBA_ROOT, season);
@@ -87,9 +75,7 @@ export function dataDerive(args: {
       throw new Error(stintsParsed.error.issues[0]?.message ?? 'invalid stints');
     }
     stints = stintsParsed.data;
-    const statsRaw = JSON.parse(
-      readFileSync(join(seasonDir, 'season-stats.json'), 'utf8'),
-    ) as unknown;
+    const statsRaw = JSON.parse(readFileSync(join(seasonDir, 'season-stats.json'), 'utf8')) as unknown;
     const statsParsed = z.array(seasonStatsRowSchema).safeParse(statsRaw);
     if (!statsParsed.success) {
       throw new Error(statsParsed.error.issues[0]?.message ?? 'invalid season-stats');
@@ -99,10 +85,7 @@ export function dataDerive(args: {
     return makeReport(
       'data derive',
       { player, season, franchise },
-      {
-        failures: [`cached source data unreadable for ${season}: ${(error as Error).message}`],
-        exitCode: EXIT_USAGE_OR_DATA_ERROR,
-      },
+      { failures: [`cached source data unreadable for ${season}: ${(error as Error).message}`], exitCode: EXIT_USAGE_OR_DATA_ERROR },
     );
   }
   const rosterRaw = JSON.parse(readFileSync(join(seasonDir, 'roster.json'), 'utf8')) as unknown;
@@ -111,45 +94,26 @@ export function dataDerive(args: {
     return makeReport(
       'data derive',
       { player, season, franchise },
-      {
-        failures: [`cached source data unreadable for ${season}: roster invalid`],
-        exitCode: EXIT_USAGE_OR_DATA_ERROR,
-      },
+      { failures: [`cached source data unreadable for ${season}: roster invalid`], exitCode: EXIT_USAGE_OR_DATA_ERROR },
     );
   }
   const rosterRows: RosterRow[] = rosterParsed.data;
   const roster = rosterRows.find((row) => String(row.externalId) === player);
-  const stint = stints.find(
-    (row) =>
-      String(row.playerExternalId) === player &&
-      String(row.teamExternalId) === identity.historicalTeamId,
-  );
+  const stint = stints.find((row) => String(row.playerExternalId) === player && String(row.teamExternalId) === identity.historicalTeamId);
   const statsRow = statsRows.find((row) => String(row.playerExternalId) === player);
   if (!roster || !stint || !statsRow) {
-    const missing = [
-      !roster ? 'roster row' : null,
-      !stint ? 'team stint' : null,
-      !statsRow ? 'season-stats row' : null,
-    ]
+    const missing = [!roster ? 'roster row' : null, !stint ? 'team stint' : null, !statsRow ? 'season-stats row' : null]
       .filter(Boolean)
       .join(', ');
     return makeReport(
       'data derive',
       { player, season, franchise },
-      {
-        failures: [`cached inputs incomplete for ${player} ${season}: missing ${missing}`],
-        exitCode: EXIT_USAGE_OR_DATA_ERROR,
-      },
+      { failures: [`cached inputs incomplete for ${player} ${season}: missing ${missing}`], exitCode: EXIT_USAGE_OR_DATA_ERROR },
     );
   }
   const era = ratings.getEra(season);
-  const context: ratings.SeasonContext = {
-    leaguePpg: era.leaguePpg,
-    league3PARate: era.league3PARate,
-    pace: era.pace,
-  };
-  const position =
-    typeof roster.position === 'string' ? primaryPositionForSource(roster.position) : 'SF';
+  const context: ratings.SeasonContext = { leaguePpg: era.leaguePpg, league3PARate: era.league3PARate, pace: era.pace };
+  const position = typeof roster.position === 'string' ? primaryPositionForSource(roster.position) : 'SF';
   const derived = ratings.derivePlayerRecord({
     season,
     position,
@@ -161,11 +125,7 @@ export function dataDerive(args: {
     playerExternalId: player,
     season,
     franchiseId: franchise,
-    historicalTeamIdentity: {
-      teamId: identity.historicalTeamId,
-      displayName: identity.displayName,
-      city: identity.city,
-    },
+    historicalTeamIdentity: { teamId: identity.historicalTeamId, displayName: identity.displayName, city: identity.city },
     versions: {
       derivationMethodVersion: DERIVATION_METHOD_VERSION,
       sourceVersion: SOURCE_VERSION,
@@ -176,21 +136,12 @@ export function dataDerive(args: {
     },
     seasonContext: context,
     inputs: {
-      stint: {
-        gamesPlayed: stint.gamesPlayed,
-        minutes: stint.minutes,
-        teamExternalId: stint.teamExternalId,
-      },
+      stint: { gamesPlayed: stint.gamesPlayed, minutes: stint.minutes, teamExternalId: stint.teamExternalId },
       seasonStats: statsRow,
     },
     methods: derived.methods,
     unclamped: derived.unclamped,
-    final: {
-      ratings: derived.ratings,
-      tendencies: derived.tendencies,
-      anchors: derived.anchors,
-      summaryRatings: derived.summaryRatings,
-    },
+    final: { ratings: derived.ratings, tendencies: derived.tendencies, anchors: derived.anchors, summaryRatings: derived.summaryRatings },
     provenance: derived.provenance,
   };
   const estimatedCount = Object.values(derived.methods).filter((m) => m === 'estimated').length;

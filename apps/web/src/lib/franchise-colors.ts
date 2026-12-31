@@ -42,7 +42,5 @@ export function franchiseColorsOf(franchiseId: string): FranchiseColors | null {
 
 export function franchiseStyleOf(franchiseId: string): string | null {
   const colors = franchiseColorsOf(franchiseId);
-  return colors === null
-    ? null
-    : `--bracket-team-primary:${colors.primary};--bracket-team-secondary:${colors.secondary}`;
+  return colors === null ? null : `--bracket-team-primary:${colors.primary};--bracket-team-secondary:${colors.secondary}`;
 }

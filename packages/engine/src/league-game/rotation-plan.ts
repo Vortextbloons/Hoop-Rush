@@ -3,18 +3,55 @@ import { FULL_COURT_UNIT_MINUTE_BUDGET, LINEUP_STRUCTURE } from '@hoop-rush/data
 import { clamp } from '../domain/math.ts';
 import { canPlay } from '../domain/positions.ts';
 import { slotRequirement } from '../domain/lineup.ts';
-import { FULL_COURT_CLOSING_MARGIN, FULL_COURT_CLOSING_MIN_ENERGY, FULL_COURT_CLOSING_WINDOW_SECONDS, FULL_COURT_FATIGUE_SWAP_GAIN, FULL_COURT_FOUL_LIMIT, FULL_COURT_GARBAGE_TIME_EARLY_MARGIN, FULL_COURT_GARBAGE_TIME_EARLY_WINDOW_SECONDS, FULL_COURT_GARBAGE_TIME_LATE_MARGIN, FULL_COURT_GARBAGE_TIME_LATE_WINDOW_SECONDS, FULL_COURT_GARBAGE_TIME_MARGIN, FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS, FULL_COURT_HALFTIME_RECOVERY, FULL_COURT_MAX_PLAYER_MINUTES, FULL_COURT_MAX_PLAYER_SECONDS, FULL_COURT_MAX_ROSTER, FULL_COURT_MIN_ROSTER, FULL_COURT_MIN_STINT_SECONDS, FULL_COURT_OVERTIME_PLAYER_SECONDS, FULL_COURT_PACE_DEVIATION_SECONDS, FULL_COURT_PACE_MIN_RESERVE_ENERGY, FULL_COURT_PACE_REPLACEMENT_SECONDS, FULL_COURT_PERIOD_BREAK_RECOVERY, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS, FULL_COURT_SEVERE_FATIGUE_ENERGY, FULL_COURT_TIRED_ENERGY, FullCourtSetupError, NEUTRAL_MINUTES_PER_GAME, WORKLOAD_REFERENCE_MINUTES, drainedEnergy, legacyUnitsOf, playerValue, recoveredEnergy, staminaProfileOf, workloadOf, type FullCourtAvailabilityEntry, type FullCourtPlanNote, type FullCourtRotationPlan, type FullCourtRotationPlanInput, type FullCourtRotationUnit, type FullCourtStaggeringInput } from './rotation-core.ts';
+import {
+  FULL_COURT_CLOSING_MARGIN,
+  FULL_COURT_CLOSING_MIN_ENERGY,
+  FULL_COURT_CLOSING_WINDOW_SECONDS,
+  FULL_COURT_FATIGUE_SWAP_GAIN,
+  FULL_COURT_FOUL_LIMIT,
+  FULL_COURT_GARBAGE_TIME_EARLY_MARGIN,
+  FULL_COURT_GARBAGE_TIME_EARLY_WINDOW_SECONDS,
+  FULL_COURT_GARBAGE_TIME_LATE_MARGIN,
+  FULL_COURT_GARBAGE_TIME_LATE_WINDOW_SECONDS,
+  FULL_COURT_GARBAGE_TIME_MARGIN,
+  FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS,
+  FULL_COURT_HALFTIME_RECOVERY,
+  FULL_COURT_MAX_PLAYER_MINUTES,
+  FULL_COURT_MAX_PLAYER_SECONDS,
+  FULL_COURT_MAX_ROSTER,
+  FULL_COURT_MIN_ROSTER,
+  FULL_COURT_MIN_STINT_SECONDS,
+  FULL_COURT_OVERTIME_PLAYER_SECONDS,
+  FULL_COURT_PACE_DEVIATION_SECONDS,
+  FULL_COURT_PACE_MIN_RESERVE_ENERGY,
+  FULL_COURT_PACE_REPLACEMENT_SECONDS,
+  FULL_COURT_PERIOD_BREAK_RECOVERY,
+  FULL_COURT_REGULATION_SECONDS,
+  FULL_COURT_REGULATION_TEAM_SECONDS,
+  FULL_COURT_SEVERE_FATIGUE_ENERGY,
+  FULL_COURT_TIRED_ENERGY,
+  FullCourtSetupError,
+  NEUTRAL_MINUTES_PER_GAME,
+  WORKLOAD_REFERENCE_MINUTES,
+  drainedEnergy,
+  legacyUnitsOf,
+  playerValue,
+  recoveredEnergy,
+  staminaProfileOf,
+  workloadOf,
+  type FullCourtAvailabilityEntry,
+  type FullCourtPlanNote,
+  type FullCourtRotationPlan,
+  type FullCourtRotationPlanInput,
+  type FullCourtRotationUnit,
+  type FullCourtStaggeringInput,
+} from './rotation-core.ts';
 
 export function allocateSeconds(weights: readonly number[], total: number, cap: number): number[] {
   const result: number[] = weights.map(() => 0);
-  const active = weights
-    .map((weight, index) => (weight > 0 ? index : -1))
-    .filter((index) => index >= 0);
+  const active = weights.map((weight, index) => (weight > 0 ? index : -1)).filter((index) => index >= 0);
   if (total > cap * active.length) {
-    throw new FullCourtSetupError(
-      'invalid-target',
-      "minute targets exceed the active players' capacity",
-    );
+    throw new FullCourtSetupError('invalid-target', "minute targets exceed the active players' capacity");
   }
   let remaining = total;
   for (let pass = 0; pass < 8 && remaining > 0; pass += 1) {
@@ -45,11 +82,7 @@ export function allocateSeconds(weights: readonly number[], total: number, cap: 
   return result;
 }
 
-function isBetterCandidate(
-  weights: readonly number[],
-  current: number,
-  candidate: number,
-): boolean {
+function isBetterCandidate(weights: readonly number[], current: number, candidate: number): boolean {
   const a = weights[current] ?? 0;
   const b = weights[candidate] ?? 0;
   if (b !== a) return b > a;
@@ -76,16 +109,10 @@ function pickForSlot(
   }
   const candidates = eligible.length > 0 ? eligible : fallback;
   if (candidates.length === 0) return null;
-  return candidates.reduce((current, index) =>
-    isBetterCandidate(weights, current, index) ? index : current,
-  );
+  return candidates.reduce((current, index) => (isBetterCandidate(weights, current, index) ? index : current));
 }
 
-function autoFive(
-  roster: readonly SimulationPlayer[],
-  weights: readonly number[],
-  available: readonly boolean[],
-): number[] {
+function autoFive(roster: readonly SimulationPlayer[], weights: readonly number[], available: readonly boolean[]): number[] {
   type Assignment = { slots: number[]; fits: number; value: number };
   const complete = (1 << LINEUP_STRUCTURE.length) - 1;
   const assignments: (Assignment | undefined)[] = [{ slots: [], fits: 0, value: 0 }];
@@ -101,11 +128,7 @@ function autoFive(
         const fits = current.fits + Number(canPlay(player.positions, position));
         const value = current.value + (weights[index] ?? 0);
         const previous = assignments[next];
-        if (
-          previous !== undefined &&
-          (previous.fits > fits || (previous.fits === fits && previous.value >= value))
-        )
-          continue;
+        if (previous !== undefined && (previous.fits > fits || (previous.fits === fits && previous.value >= value))) continue;
         const slots = [...current.slots];
         slots[slot] = index;
         assignments[next] = { slots, fits, value };
@@ -154,10 +177,7 @@ function requireRoster(roster: readonly SimulationPlayer[]): ReadonlyMap<string,
   const indexById = new Map<string, number>();
   roster.forEach((player, index) => {
     if (indexById.has(player.playerId)) {
-      throw new FullCourtSetupError(
-        'duplicate-player',
-        `full court roster repeats player ${player.playerId}`,
-      );
+      throw new FullCourtSetupError('duplicate-player', `full court roster repeats player ${player.playerId}`);
     }
     indexById.set(player.playerId, index);
   });
@@ -174,16 +194,11 @@ export function resolveRotationPlan(
   const availabilityById = new Map<string, FullCourtAvailabilityEntry>();
   for (const entry of availability) {
     if (!indexById.has(entry.playerId)) {
-      throw new FullCourtSetupError(
-        'unknown-player',
-        `availability names ${entry.playerId}, which is not on the roster`,
-      );
+      throw new FullCourtSetupError('unknown-player', `availability names ${entry.playerId}, which is not on the roster`);
     }
     availabilityById.set(entry.playerId, entry);
   }
-  const available = roster.map(
-    (player) => availabilityById.get(player.playerId)?.available ?? true,
-  );
+  const available = roster.map((player) => availabilityById.get(player.playerId)?.available ?? true);
   const availableCount = available.filter((value) => value).length;
   if (availableCount < FULL_COURT_MIN_ROSTER) {
     throw new FullCourtSetupError(
@@ -203,9 +218,7 @@ export function resolveRotationPlan(
   const staggerStars = input.staggerStars === true;
 
   const notes: FullCourtPlanNote[] = [];
-  const startingEnergy = roster.map((player) =>
-    clamp(availabilityById.get(player.playerId)?.energy ?? 1, 0, 1),
-  );
+  const startingEnergy = roster.map((player) => clamp(availabilityById.get(player.playerId)?.energy ?? 1, 0, 1));
   const stamina = roster.map((player) => {
     const entry = availabilityById.get(player.playerId);
     return staminaProfileOf(player, {
@@ -214,9 +227,7 @@ export function resolveRotationPlan(
     });
   });
   const weights = roster.map((player, index) =>
-    available[index] === true
-      ? Math.max(0.6 * playerValue(player) + 0.4 * workloadOf(player), 1e-6)
-      : 0,
+    available[index] === true ? Math.max(0.6 * playerValue(player) + 0.4 * workloadOf(player), 1e-6) : 0,
   );
   const priorities =
     input.substitutionPriority === undefined
@@ -224,10 +235,7 @@ export function resolveRotationPlan(
       : roster.map((player) => {
           const value = input.substitutionPriority?.[player.playerId] ?? 0;
           if (!Number.isFinite(value)) {
-            throw new FullCourtSetupError(
-              'invalid-lineup',
-              `substitution priority for ${player.playerId} must be finite`,
-            );
+            throw new FullCourtSetupError('invalid-lineup', `substitution priority for ${player.playerId} must be finite`);
           }
           return value;
         });
@@ -239,11 +247,7 @@ export function resolveRotationPlan(
     return weight * (1 - (0.5 * fatigue) / profile.capacityScale);
   });
   const minuteWeights = roster.map((player, index) => {
-    const role = clamp(
-      (workloadOf(player) * WORKLOAD_REFERENCE_MINUTES) / NEUTRAL_MINUTES_PER_GAME,
-      1e-6,
-      1,
-    );
+    const role = clamp((workloadOf(player) * WORKLOAD_REFERENCE_MINUTES) / NEUTRAL_MINUTES_PER_GAME, 1e-6, 1);
     return (readyWeights[index] ?? 0) * role;
   });
   let requestedSeconds: number[];
@@ -251,11 +255,7 @@ export function resolveRotationPlan(
   if (input.minuteTargets === undefined) {
     notes.push({ code: 'auto-rotation', playerId: null });
     requestedSeconds = weights.map(() => 0);
-    targetSeconds = allocateSeconds(
-      minuteWeights,
-      FULL_COURT_REGULATION_TEAM_SECONDS,
-      FULL_COURT_MAX_PLAYER_SECONDS,
-    );
+    targetSeconds = allocateSeconds(minuteWeights, FULL_COURT_REGULATION_TEAM_SECONDS, FULL_COURT_MAX_PLAYER_SECONDS);
   } else {
     requestedSeconds = roster.map((player) => {
       const minutes = input.minuteTargets?.[player.playerId] ?? 0;
@@ -267,26 +267,14 @@ export function resolveRotationPlan(
       }
       return Math.round(minutes * 60);
     });
-    const availableRequested = requestedSeconds.reduce(
-      (sum, value, index) => sum + (available[index] === true ? value : 0),
-      0,
-    );
-    const unavailableRequested = requestedSeconds.some(
-      (value, index) => available[index] !== true && value > 0,
-    );
+    const availableRequested = requestedSeconds.reduce((sum, value, index) => sum + (available[index] === true ? value : 0), 0);
+    const unavailableRequested = requestedSeconds.some((value, index) => available[index] !== true && value > 0);
     if (availableRequested <= 0) {
       notes.push({ code: 'auto-rotation', playerId: null });
-      targetSeconds = allocateSeconds(
-        minuteWeights,
-        FULL_COURT_REGULATION_TEAM_SECONDS,
-        FULL_COURT_MAX_PLAYER_SECONDS,
-      );
+      targetSeconds = allocateSeconds(minuteWeights, FULL_COURT_REGULATION_TEAM_SECONDS, FULL_COURT_MAX_PLAYER_SECONDS);
     } else if (availableRequested !== FULL_COURT_REGULATION_TEAM_SECONDS || unavailableRequested) {
-      const availableTargets = requestedSeconds.map((value, index) =>
-        available[index] === true ? value : 0,
-      );
-      const requestedCapacity =
-        availableTargets.filter((seconds) => seconds > 0).length * FULL_COURT_MAX_PLAYER_SECONDS;
+      const availableTargets = requestedSeconds.map((value, index) => (available[index] === true ? value : 0));
+      const requestedCapacity = availableTargets.filter((seconds) => seconds > 0).length * FULL_COURT_MAX_PLAYER_SECONDS;
       const allocated = Math.min(requestedCapacity, FULL_COURT_REGULATION_TEAM_SECONDS);
       targetSeconds = allocateSeconds(availableTargets, allocated, FULL_COURT_MAX_PLAYER_SECONDS);
       const reserveSeconds = allocateSeconds(
@@ -306,10 +294,7 @@ export function resolveRotationPlan(
   if (requestedFive === undefined) {
     startingSlots = autoFive(roster, readyWeights, available);
     if (startingSlots.length < FULL_COURT_MIN_ROSTER) {
-      throw new FullCourtSetupError(
-        'insufficient-available',
-        'full court cannot field a legal starting five',
-      );
+      throw new FullCourtSetupError('insufficient-available', 'full court cannot field a legal starting five');
     }
     notes.push({ code: 'auto-starters', playerId: null });
   } else {
@@ -326,10 +311,7 @@ export function resolveRotationPlan(
     for (const id of requestedFive) {
       const index = indexById.get(id);
       if (index === undefined) {
-        throw new FullCourtSetupError(
-          'unknown-player',
-          `starting five names ${id}, which is not on the roster`,
-        );
+        throw new FullCourtSetupError('unknown-player', `starting five names ${id}, which is not on the roster`);
       }
       if (available[index] === true) reserved.add(index);
     }
@@ -338,10 +320,7 @@ export function resolveRotationPlan(
     for (const [slot, id] of requestedFive.entries()) {
       const index = indexById.get(id);
       if (index === undefined) {
-        throw new FullCourtSetupError(
-          'unknown-player',
-          `starting five names ${id}, which is not on the roster`,
-        );
+        throw new FullCourtSetupError('unknown-player', `starting five names ${id}, which is not on the roster`);
       }
       if (available[index] === true && !used.has(index)) {
         slots.push(index);
@@ -351,10 +330,7 @@ export function resolveRotationPlan(
       notes.push({ code: 'starter-unavailable', playerId: id });
       const filler = pickForSlot(roster, readyWeights, available, used, slot, reserved);
       if (filler === null) {
-        throw new FullCourtSetupError(
-          'insufficient-available',
-          'starting five cannot be filled from available players',
-        );
+        throw new FullCourtSetupError('insufficient-available', 'starting five cannot be filled from available players');
       }
       slots.push(filler);
       used.add(filler);
@@ -371,10 +347,7 @@ export function resolveRotationPlan(
     for (const id of requestedClosing.slice(0, FULL_COURT_MIN_ROSTER)) {
       const index = indexById.get(id);
       if (index === undefined) {
-        throw new FullCourtSetupError(
-          'unknown-player',
-          `closing five names ${id}, which is not on the roster`,
-        );
+        throw new FullCourtSetupError('unknown-player', `closing five names ${id}, which is not on the roster`);
       }
       if (available[index] !== true || closingSlots.includes(index)) {
         notes.push({ code: 'closing-unavailable', playerId: id });
@@ -392,10 +365,7 @@ export function resolveRotationPlan(
   const unitNames = new Set<string>();
   for (const unit of legacyUnitsOf(input)) {
     if (unit.playerIds.length !== FULL_COURT_MIN_ROSTER) {
-      throw new FullCourtSetupError(
-        'invalid-lineup',
-        `unit ${unit.name} must name ${String(FULL_COURT_MIN_ROSTER)} players`,
-      );
+      throw new FullCourtSetupError('invalid-lineup', `unit ${unit.name} must name ${String(FULL_COURT_MIN_ROSTER)} players`);
     }
     const unitName = unit.name.trim().normalize();
     const unitNameKey = unitName.toLowerCase();
@@ -409,10 +379,7 @@ export function resolveRotationPlan(
     const rosterIndices = unit.playerIds.map((id) => {
       const index = indexById.get(id);
       if (index === undefined) {
-        throw new FullCourtSetupError(
-          'unknown-player',
-          `unit ${unit.name} names ${id}, which is not on the roster`,
-        );
+        throw new FullCourtSetupError('unknown-player', `unit ${unit.name} names ${id}, which is not on the roster`);
       }
       return index;
     });
@@ -424,19 +391,14 @@ export function resolveRotationPlan(
       plannedMinutes !== undefined &&
       (!Number.isInteger(plannedMinutes) ||
         plannedMinutes < 1 ||
-        units.reduce((total, entry) => total + (entry.plannedMinutes ?? 0), plannedMinutes) >
-          FULL_COURT_UNIT_MINUTE_BUDGET)
+        units.reduce((total, entry) => total + (entry.plannedMinutes ?? 0), plannedMinutes) > FULL_COURT_UNIT_MINUTE_BUDGET)
     ) {
       throw new FullCourtSetupError(
         'invalid-lineup',
         `Named units share ${String(FULL_COURT_UNIT_MINUTE_BUDGET)} planned minutes in the second quarter.`,
       );
     }
-    units.push({
-      name: unitName,
-      rosterIndices,
-      ...(plannedMinutes === undefined ? {} : { plannedMinutes }),
-    });
+    units.push({ name: unitName, rosterIndices, ...(plannedMinutes === undefined ? {} : { plannedMinutes }) });
   }
 
   const hardCapSeconds: (number | null)[] = roster.map((player) => {
@@ -470,10 +432,7 @@ export function resolveRotationPlan(
   };
 }
 
-function unitNameForSlots(
-  units: readonly FullCourtRotationUnit[],
-  slots: readonly number[],
-): string | null {
+function unitNameForSlots(units: readonly FullCourtRotationUnit[], slots: readonly number[]): string | null {
   for (const unit of units) {
     const unitSet = new Set(unit.rosterIndices);
     if (slots.length !== unitSet.size) continue;
@@ -499,14 +458,7 @@ export function unitNameForPlayerIds(
 }
 
 export type FullCourtSubstitutionReason =
-  | 'foul-out'
-  | 'injury'
-  | 'fatigue'
-  | 'minute-target'
-  | 'minute-limit'
-  | 'closing-five'
-  | 'garbage-time'
-  | 'emergency-continuation';
+  'foul-out' | 'injury' | 'fatigue' | 'minute-target' | 'minute-limit' | 'closing-five' | 'garbage-time' | 'emergency-continuation';
 
 export const FULL_COURT_HARD_CAP_BUFFER_SECONDS = 60;
 
@@ -514,17 +466,10 @@ export function fullCourtHardCapSecondsAt(capSeconds: number, period: number): n
   return capSeconds + Math.max(0, period - 3) * FULL_COURT_OVERTIME_PLAYER_SECONDS;
 }
 
-export function fullCourtHardCapReached(
-  plan: FullCourtRotationPlan,
-  index: number,
-  playedSeconds: number,
-  period: number,
-): boolean {
+export function fullCourtHardCapReached(plan: FullCourtRotationPlan, index: number, playedSeconds: number, period: number): boolean {
   const cap = plan.hardCapSeconds?.[index];
   if (cap === undefined || cap === null || playedSeconds <= 0) return false;
-  return (
-    playedSeconds >= fullCourtHardCapSecondsAt(cap, period) - FULL_COURT_HARD_CAP_BUFFER_SECONDS
-  );
+  return playedSeconds >= fullCourtHardCapSecondsAt(cap, period) - FULL_COURT_HARD_CAP_BUFFER_SECONDS;
 }
 
 export interface FullCourtRotationSnapshot {
@@ -566,10 +511,8 @@ export function isGarbageTimeWindow(context: FullCourtRotationContext): boolean 
   return (
     (scoreMargin >= FULL_COURT_GARBAGE_TIME_EARLY_MARGIN * scale &&
       periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_EARLY_WINDOW_SECONDS) ||
-    (scoreMargin >= FULL_COURT_GARBAGE_TIME_MARGIN * scale &&
-      periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS) ||
-    (scoreMargin >= FULL_COURT_GARBAGE_TIME_LATE_MARGIN * scale &&
-      periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_LATE_WINDOW_SECONDS)
+    (scoreMargin >= FULL_COURT_GARBAGE_TIME_MARGIN * scale && periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS) ||
+    (scoreMargin >= FULL_COURT_GARBAGE_TIME_LATE_MARGIN * scale && periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_LATE_WINDOW_SECONDS)
   );
 }
 
@@ -582,10 +525,7 @@ export function isClosingWindow(context: FullCourtRotationContext): boolean {
   );
 }
 
-function benchCandidates(
-  snapshot: FullCourtRotationSnapshot,
-  excluded?: (index: number) => boolean,
-): number[] {
+function benchCandidates(snapshot: FullCourtRotationSnapshot, excluded?: (index: number) => boolean): number[] {
   const onCourt = new Set(snapshot.slots);
   const result: number[] = [];
   for (let index = 0; index < snapshot.plan.roster.length; index += 1) {
@@ -599,11 +539,7 @@ function benchCandidates(
   return result;
 }
 
-function slotCandidatesFor(
-  snapshot: FullCourtRotationSnapshot,
-  slot: number,
-  candidates: readonly number[],
-): readonly number[] {
+function slotCandidatesFor(snapshot: FullCourtRotationSnapshot, slot: number, candidates: readonly number[]): readonly number[] {
   const requirement = slotRequirement(slot);
   const eligible = candidates.filter((index) => {
     const player = snapshot.plan.roster[index];
@@ -624,10 +560,7 @@ function priorityOf(snapshot: FullCourtRotationSnapshot, index: number): number 
   return snapshot.plan.priorities[index] ?? 0;
 }
 
-function pickHighestNeed(
-  snapshot: FullCourtRotationSnapshot,
-  candidates: readonly number[],
-): number | null {
+function pickHighestNeed(snapshot: FullCourtRotationSnapshot, candidates: readonly number[]): number | null {
   let best: number | null = null;
   for (const index of candidates) {
     if (best === null) {
@@ -645,10 +578,7 @@ function pickHighestNeed(
   return best;
 }
 
-function pickByPriority(
-  snapshot: FullCourtRotationSnapshot,
-  candidates: readonly number[],
-): number | null {
+function pickByPriority(snapshot: FullCourtRotationSnapshot, candidates: readonly number[]): number | null {
   let best: number | null = null;
   for (const index of candidates) {
     if (best === null) {
@@ -660,11 +590,7 @@ function pickByPriority(
   return best;
 }
 
-function pickFreshest(
-  snapshot: FullCourtRotationSnapshot,
-  candidates: readonly number[],
-  minEnergy: number,
-): number | null {
+function pickFreshest(snapshot: FullCourtRotationSnapshot, candidates: readonly number[], minEnergy: number): number | null {
   let best: number | null = null;
   for (const index of candidates) {
     const energy = snapshot.energies[index] ?? 0;
@@ -683,11 +609,7 @@ function pickFreshest(
   return best;
 }
 
-function benchesLastScorer(
-  snapshot: FullCourtRotationSnapshot,
-  outIndex: number,
-  inIndex: number,
-): boolean {
+function benchesLastScorer(snapshot: FullCourtRotationSnapshot, outIndex: number, inIndex: number): boolean {
   const { staggerStars, scorerIndices } = snapshot.plan;
   if (!staggerStars || scorerIndices.length === 0) return false;
   if (!scorerIndices.includes(outIndex) || scorerIndices.includes(inIndex)) return false;
@@ -702,9 +624,7 @@ function withScorerCoverage(
 ): FullCourtSubstitutionDecision | null {
   if (!benchesLastScorer(snapshot, decision.outIndex, decision.inIndex)) return decision;
   const candidates = benchCandidates(snapshot, excluded).filter(
-    (index) =>
-      snapshot.plan.scorerIndices.includes(index) &&
-      (allowedIncoming === undefined || allowedIncoming.has(index)),
+    (index) => snapshot.plan.scorerIndices.includes(index) && (allowedIncoming === undefined || allowedIncoming.has(index)),
   );
   const replacement = pickFreshest(snapshot, candidates, FULL_COURT_SEVERE_FATIGUE_ENERGY);
   if (replacement !== null) return { ...decision, inIndex: replacement };
@@ -721,12 +641,7 @@ export function planSubstitution(
 ): FullCourtSubstitutionDecision {
   void _retiredRuleState;
   const atHardCap = (index: number): boolean =>
-    fullCourtHardCapReached(
-      snapshot.plan,
-      index,
-      snapshot.playedSeconds[index] ?? 0,
-      context.period,
-    );
+    fullCourtHardCapReached(snapshot.plan, index, snapshot.playedSeconds[index] ?? 0, context.period);
   const bench = benchCandidates(snapshot, atHardCap);
 
   for (const [slot, outIndex] of snapshot.slots.entries()) {
@@ -745,10 +660,7 @@ export function planSubstitution(
     if (bench.length === 0) return { kind: 'emergency', playerIndex: outIndex };
     const candidates = slotCandidatesFor(snapshot, slot, bench);
     const byNeed = pickHighestNeed(snapshot, candidates);
-    const replacement =
-      byNeed !== null && needSeconds(snapshot, byNeed) > 0
-        ? byNeed
-        : pickByPriority(snapshot, candidates);
+    const replacement = byNeed !== null && needSeconds(snapshot, byNeed) > 0 ? byNeed : pickByPriority(snapshot, candidates);
     if (replacement === null) return { kind: 'emergency', playerIndex: outIndex };
     return { kind: 'swap', slot, outIndex, inIndex: replacement, reason: 'foul-out' };
   }
@@ -876,13 +788,7 @@ export function planSubstitution(
       if (incoming !== null) {
         const covered = withScorerCoverage(
           snapshot,
-          {
-            kind: 'swap',
-            slot: outSlot,
-            outIndex,
-            inIndex: incoming,
-            reason: 'minute-target',
-          },
+          { kind: 'swap', slot: outSlot, outIndex, inIndex: incoming, reason: 'minute-target' },
           undefined,
           atHardCap,
         );
@@ -912,13 +818,7 @@ export function planSubstitution(
   if (fresh === null) return { kind: 'none' };
   const covered = withScorerCoverage(
     snapshot,
-    {
-      kind: 'swap',
-      slot: tiredSlot,
-      outIndex: tiredIndex,
-      inIndex: fresh,
-      reason: 'fatigue',
-    },
+    { kind: 'swap', slot: tiredSlot, outIndex: tiredIndex, inIndex: fresh, reason: 'fatigue' },
     undefined,
     atHardCap,
   );
@@ -964,26 +864,17 @@ export function simulateFullCourtRotation(
   const samples: FullCourtRotationSample[] = [];
   let seconds = 0;
   while (seconds < FULL_COURT_REGULATION_SECONDS) {
-    const periodSecondsRemaining =
-      PROJECTION_PERIOD_SECONDS - (seconds % PROJECTION_PERIOD_SECONDS);
+    const periodSecondsRemaining = PROJECTION_PERIOD_SECONDS - (seconds % PROJECTION_PERIOD_SECONDS);
     if (seconds > 0) {
       if (periodSecondsRemaining === PROJECTION_PERIOD_SECONDS) {
-        const recovery =
-          seconds === 2 * PROJECTION_PERIOD_SECONDS
-            ? FULL_COURT_HALFTIME_RECOVERY
-            : FULL_COURT_PERIOD_BREAK_RECOVERY;
+        const recovery = seconds === 2 * PROJECTION_PERIOD_SECONDS ? FULL_COURT_HALFTIME_RECOVERY : FULL_COURT_PERIOD_BREAK_RECOVERY;
         for (const [index, energy] of energies.entries()) {
           energies[index] = Math.min(1, energy + recovery);
         }
       }
       const decision = planSubstitution(
         { plan, slots, energies, fouls, emergency, playedSeconds, stintSeconds },
-        {
-          globalSeconds: seconds,
-          period: Math.floor(seconds / PROJECTION_PERIOD_SECONDS),
-          periodSecondsRemaining,
-          scoreMargin,
-        },
+        { globalSeconds: seconds, period: Math.floor(seconds / PROJECTION_PERIOD_SECONDS), periodSecondsRemaining, scoreMargin },
       );
       if (decision.kind === 'swap') {
         slots[decision.slot] = decision.inIndex;
@@ -1017,8 +908,5 @@ export function projectFullCourtRotation(
   availability: readonly FullCourtAvailabilityEntry[] = [],
   options: FullCourtRotationProjectionOptions = {},
 ): FullCourtRotationProjection {
-  return simulateFullCourtRotation(
-    resolveRotationPlan(roster, input, availability, options.staggering),
-    options,
-  );
+  return simulateFullCourtRotation(resolveRotationPlan(roster, input, availability, options.staggering), options);
 }

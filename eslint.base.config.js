@@ -18,24 +18,10 @@ export function sharedEslintBase(tsconfigRootDir) {
               ],
             }),
       },
-      ...(typeChecked
-        ? {
-            languageOptions: {
-              parserOptions: {
-                projectService: {},
-                tsconfigRootDir,
-              },
-            },
-          }
-        : {}),
+      ...(typeChecked ? { languageOptions: { parserOptions: { projectService: {}, tsconfigRootDir } } } : {}),
     },
     ...(typeChecked
-      ? [
-          {
-            files: ['**/*.test.ts', '**/*.slow-test.ts', '**/*.ui-test.ts'],
-            extends: [tseslint.configs.disableTypeChecked],
-          },
-        ]
+      ? [{ files: ['**/*.test.ts', '**/*.slow-test.ts', '**/*.ui-test.ts'], extends: [tseslint.configs.disableTypeChecked] }]
       : []),
   );
 }

@@ -1,11 +1,31 @@
-import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE, type FranchiseId, type UniverseLeagueStoryKind, type UniverseLivingAiSnapshot, type PlayerId, type UniversePlayer, type UniverseState, type UniverseTrainingFocus, type UniverseTrainingIntensity, type TradeGmPersonality, type TradeOffer, type TradeProposal } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
+  type FranchiseId,
+  type UniverseLeagueStoryKind,
+  type UniverseLivingAiSnapshot,
+  type PlayerId,
+  type UniversePlayer,
+  type UniverseState,
+  type UniverseTrainingFocus,
+  type UniverseTrainingIntensity,
+  type TradeGmPersonality,
+  type TradeOffer,
+  type TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { allocateMinutes, ensurePositiveMinutes, minutesBaselineOf, pickStarters } from '../league/rotation.ts';
 import { buildRoundRobinSeasonSchedule, type SeasonScheduleGame } from '../league/schedule.ts';
 import { createRng } from '../sim/rng.ts';
 import { shopTradePlayer } from '../trade/finder.ts';
 import { runProactiveAiTrades } from './ai-gm.ts';
 import { _proposalPassesSafeguards } from './ai-gm-market.ts';
-import { _baselineStandardCounts, _executeAiTrade, _proposalHardCapLegal, _proposalTotalPlayers, _rosterCountsAfter } from './ai-gm-support.ts';
+import {
+  _baselineStandardCounts,
+  _executeAiTrade,
+  _proposalHardCapLegal,
+  _proposalTotalPlayers,
+  _rosterCountsAfter,
+} from './ai-gm-support.ts';
 import { universeLoadProfileFor } from './health.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext } from './morale.ts';
 import type { UniverseRuntimeProgressionPlan } from './runtime-hooks.ts';
@@ -14,20 +34,60 @@ import { universeLedgerEntryId, universeScheduleSeed } from './seeds.ts';
 import { rosterCountsForTeam, rosterSlotOf, signFreeAgentToTeam, waivePlayerFromTeam } from './roster.ts';
 import { compareIds, clamp, round1 } from './util.ts';
 import { universeTradeRosterBoundsForPhase } from './trade-tools.ts';
-import { DEFAULT_UNIVERSE_LIVING_AI_FLAGS, UNIVERSE_PLAYER_ROLE_LABELS, UNIVERSE_TEAM_TIMELINE_LABELS, type CreateUniverseAiExperimentOptions, type UniverseAiExperimentRuntime, type UniverseExperimentLog, type UniverseExperimentPlayerSnapshot, type UniverseExperimentRestEvent, type UniverseExperimentTradeSide, type UniverseLivingAiFlags, type UniversePlayerRole, type UniverseTeamSeasonPlan, type UniverseTeamTimeline } from './ai-experiment-model.ts';
-import { areBloodRivals, classifyUniversePlayerRole, describeReturn, findPlayerByName, gmLabel, gmOf, injuryEntry, isYoungCorePlayer, mean, playerSnapshot, proposalKey, roleFitScoreFor, roleNeedForUniversePlayer, sortedByOverall, specialistCandidatesFor, teamNameOf, teamNeedRole, teamRoster, type SpecialistKind } from './ai-experiment-roles.ts';
-import { buildFocusLeagueProfile, chooseTrainingFocusForTeam, rankRangeForTier, recentFormByTeam, talentScoreOf, teamRecordFromGames, tierForRank, timelineCountsFor, timelineIndex, tradeCheckpointSlots, tradeWindowForSlot } from './ai-experiment-planning.ts';
-
-export * from './ai-experiment-model.ts';
-export {
+import {
+  DEFAULT_UNIVERSE_LIVING_AI_FLAGS,
+  UNIVERSE_PLAYER_ROLE_LABELS,
+  UNIVERSE_TEAM_TIMELINE_LABELS,
+  type CreateUniverseAiExperimentOptions,
+  type UniverseAiExperimentRuntime,
+  type UniverseExperimentLog,
+  type UniverseExperimentPlayerSnapshot,
+  type UniverseExperimentRestEvent,
+  type UniverseExperimentTradeSide,
+  type UniverseLivingAiFlags,
+  type UniversePlayerRole,
+  type UniverseTeamSeasonPlan,
+  type UniverseTeamTimeline,
+} from './ai-experiment-model.ts';
+import {
+  areBloodRivals,
   classifyUniversePlayerRole,
+  describeReturn,
+  findPlayerByName,
+  gmLabel,
+  gmOf,
+  injuryEntry,
+  isYoungCorePlayer,
+  mean,
+  playerSnapshot,
+  proposalKey,
   roleFitScoreFor,
   roleNeedForUniversePlayer,
+  sortedByOverall,
+  specialistCandidatesFor,
+  teamNameOf,
+  teamNeedRole,
+  teamRoster,
+  type SpecialistKind,
 } from './ai-experiment-roles.ts';
+import {
+  buildFocusLeagueProfile,
+  chooseTrainingFocusForTeam,
+  rankRangeForTier,
+  recentFormByTeam,
+  talentScoreOf,
+  teamRecordFromGames,
+  tierForRank,
+  timelineCountsFor,
+  timelineIndex,
+  tradeCheckpointSlots,
+  tradeWindowForSlot,
+} from './ai-experiment-planning.ts';
 
-export function createUniverseAiExperiment(
-  options: CreateUniverseAiExperimentOptions,
-): UniverseAiExperimentRuntime {
+export * from './ai-experiment-model.ts';
+export { classifyUniversePlayerRole, roleFitScoreFor, roleNeedForUniversePlayer } from './ai-experiment-roles.ts';
+
+export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOptions): UniverseAiExperimentRuntime {
   const { initialState, mode } = options;
   const includeUserTeamAsAi = options.includeUserTeamAsAi !== false;
   const persistSnapshot = options.persistSnapshot === true;
@@ -48,18 +108,9 @@ export function createUniverseAiExperiment(
           pivots: options.flags?.pivots ?? DEFAULT_UNIVERSE_LIVING_AI_FLAGS.pivots,
           trades: options.flags?.trades ?? DEFAULT_UNIVERSE_LIVING_AI_FLAGS.trades,
         }
-      : {
-          rotations: false,
-          rest: false,
-          training: false,
-          injuryCover: false,
-          pivots: false,
-          trades: false,
-        };
+      : { rotations: false, rest: false, training: false, injuryCover: false, pivots: false, trades: false };
 
-  const initialTeams = [...initialState.teams].sort((left, right) =>
-    compareIds(left.teamId, right.teamId),
-  );
+  const initialTeams = [...initialState.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
   const initialTalent = initialTeams.map((team) => {
     let score = talentScoreOf(teamRoster(initialState, team.teamId));
     if (team.gmPersonality === 'win-now-desperate') score += 2.5;
@@ -69,9 +120,7 @@ export function createUniverseAiExperiment(
     }
     return { teamId: team.teamId, score };
   });
-  initialTalent.sort(
-    (left, right) => right.score - left.score || compareIds(left.teamId, right.teamId),
-  );
+  initialTalent.sort((left, right) => right.score - left.score || compareIds(left.teamId, right.teamId));
   const initialTalentRanks = new Map<string, number>();
   initialTalent.forEach((entry, index) => initialTalentRanks.set(entry.teamId, index + 1));
   const teamCount = initialTeams.length;
@@ -105,14 +154,7 @@ export function createUniverseAiExperiment(
     trainingChanges: [],
     trainingCounters: {
       teamSlotsByIntensity: { light: 0, standard: 0, heavy: 0 },
-      teamSlotsByFocus: {
-        shooting: 0,
-        defense: 0,
-        playmaking: 0,
-        rebounding: 0,
-        athleticism: 0,
-        iq: 0,
-      },
+      teamSlotsByFocus: { shooting: 0, defense: 0, playmaking: 0, rebounding: 0, athleticism: 0, iq: 0 },
     },
     bossFightGames: 0,
     bossUpsets: 0,
@@ -136,19 +178,10 @@ export function createUniverseAiExperiment(
   const proposalKeys = new Set<string>();
   const acquiredPlayerIds = new Set<string>();
   const teamTradeCounts = new Map<string, number>();
-  const seenTransactions = new Set<string>(
-    initialState.leagueTransactions.map((t) => t.transactionId),
-  );
+  const seenTransactions = new Set<string>(initialState.leagueTransactions.map((t) => t.transactionId));
   const deadline = initialState.header.tradeDeadlineSlot;
   const checkpoints = new Set(tradeCheckpointSlots(deadline));
-  const timelineReviewSlots = new Set<number>([
-    1,
-    14,
-    28,
-    Math.max(29, deadline - 12),
-    Math.max(30, deadline - 6),
-    deadline,
-  ]);
+  const timelineReviewSlots = new Set<number>([1, 14, 28, Math.max(29, deadline - 12), Math.max(30, deadline - 6), deadline]);
   let seasonTradeCount = 0;
   const fixturesBySlot = new Map<number, SeasonScheduleGame[]>();
   for (const game of buildRoundRobinSeasonSchedule({
@@ -205,49 +238,22 @@ export function createUniverseAiExperiment(
   const buildSnapshot = (seasonYear: number): UniverseLivingAiSnapshot => ({
     version: 1,
     seasonYear,
-    baseTimelines: [...baseTimelines.entries()].map(([teamId, timeline]) => ({
-      teamId,
-      timeline,
-    })),
-    initialTalentRanks: [...initialTalentRanks.entries()].map(([teamId, rank]) => ({
-      teamId,
-      rank,
-    })),
+    baseTimelines: [...baseTimelines.entries()].map(([teamId, timeline]) => ({ teamId, timeline })),
+    initialTalentRanks: [...initialTalentRanks.entries()].map(([teamId, rank]) => ({ teamId, rank })),
     focusProfile: focusLeagueProfile,
     plans: [...plans.values()],
     signedPlayerIds: [...signedPlayerIds],
-    callupCounts: [...callupCountByPlayer.entries()].map(([playerId, count]) => ({
-      playerId,
-      count,
-    })),
-    coveredInjuries: [...coveredInjuries.entries()].map(([teamId, playerIds]) => ({
-      teamId,
-      playerIds: [...playerIds],
-    })),
-    replacementForInjury: [...replacementForInjury.entries()].map(([teamId, pairs]) => ({
-      teamId,
-      pairs: [...pairs.entries()],
-    })),
-    lastRestSlots: [...lastRestSlotByPlayer.entries()].map(([playerId, slot]) => ({
-      playerId,
-      slot,
-    })),
+    callupCounts: [...callupCountByPlayer.entries()].map(([playerId, count]) => ({ playerId, count })),
+    coveredInjuries: [...coveredInjuries.entries()].map(([teamId, playerIds]) => ({ teamId, playerIds: [...playerIds] })),
+    replacementForInjury: [...replacementForInjury.entries()].map(([teamId, pairs]) => ({ teamId, pairs: [...pairs.entries()] })),
+    lastRestSlots: [...lastRestSlotByPlayer.entries()].map(([playerId, slot]) => ({ playerId, slot })),
     tradePairs: [...tradePairs],
     proposalKeys: [...proposalKeys],
     acquiredPlayerIds: [...acquiredPlayerIds],
-    teamTradeCounts: [...teamTradeCounts.entries()].map(([teamId, count]) => ({
-      teamId,
-      count,
-    })),
+    teamTradeCounts: [...teamTradeCounts.entries()].map(([teamId, count]) => ({ teamId, count })),
     seasonTradeCount,
-    lastTimelineChangeSlots: [...lastTimelineChangeSlot.entries()].map(([teamId, slot]) => ({
-      teamId,
-      slot,
-    })),
-    lastTrainingKeys: [...lastTrainingKey.entries()].map(([teamId, key]) => ({
-      teamId,
-      key,
-    })),
+    lastTimelineChangeSlots: [...lastTimelineChangeSlot.entries()].map(([teamId, slot]) => ({ teamId, slot })),
+    lastTrainingKeys: [...lastTrainingKey.entries()].map(([teamId, key]) => ({ teamId, key })),
   });
   const persistStateSnapshot = (state: UniverseState): void => {
     if (!persistSnapshot) return;
@@ -274,12 +280,7 @@ export function createUniverseAiExperiment(
     },
   ): void => {
     if (mode !== 'living') return;
-    const storyId = universeLedgerEntryId(
-      state.runSeed,
-      'league-story',
-      state.seasonYear,
-      input.key,
-    );
+    const storyId = universeLedgerEntryId(state.runSeed, 'league-story', state.seasonYear, input.key);
     if (state.leagueStories.some((story) => story.storyId === storyId)) return;
     state.leagueStories = [
       ...state.leagueStories,
@@ -307,11 +308,7 @@ export function createUniverseAiExperiment(
     return set;
   };
 
-  const addReplacement = (
-    teamId: string,
-    injuredPlayerId: string,
-    replacementPlayerId: string,
-  ): void => {
+  const addReplacement = (teamId: string, injuredPlayerId: string, replacementPlayerId: string): void => {
     let map = replacementForInjury.get(teamId);
     if (map === undefined) {
       map = new Map<string, string>();
@@ -323,9 +320,7 @@ export function createUniverseAiExperiment(
   const cleanInjuryTracking = (state: UniverseState): void => {
     for (const [teamId, set] of [...coveredInjuries.entries()]) {
       for (const playerId of [...set]) {
-        const player = state.players.find(
-          (entry) => entry.playerId === playerId && entry.teamId === teamId,
-        );
+        const player = state.players.find((entry) => entry.playerId === playerId && entry.teamId === teamId);
         const health = injuryEntry(state, teamId, playerId);
         if (player === undefined || (health?.injuryGamesRemaining ?? 0) <= 0) {
           set.delete(playerId);
@@ -334,18 +329,10 @@ export function createUniverseAiExperiment(
     }
     for (const [teamId, map] of [...replacementForInjury.entries()]) {
       for (const [injuredId, replacementId] of [...map.entries()]) {
-        const injured = state.players.find(
-          (entry) => entry.playerId === injuredId && entry.teamId === teamId,
-        );
-        const replacement = state.players.find(
-          (entry) => entry.playerId === replacementId && entry.teamId === teamId,
-        );
+        const injured = state.players.find((entry) => entry.playerId === injuredId && entry.teamId === teamId);
+        const replacement = state.players.find((entry) => entry.playerId === replacementId && entry.teamId === teamId);
         const health = injuryEntry(state, teamId, injuredId);
-        if (
-          injured === undefined ||
-          replacement === undefined ||
-          (health?.injuryGamesRemaining ?? 0) <= 0
-        ) {
+        if (injured === undefined || replacement === undefined || (health?.injuryGamesRemaining ?? 0) <= 0) {
           map.delete(injuredId);
         }
       }
@@ -355,36 +342,19 @@ export function createUniverseAiExperiment(
   const keyInjuriesForTeam = (
     state: UniverseState,
     teamId: string,
-  ): Array<{
-    player: UniversePlayer;
-    gamesOut: number;
-    label: string | null;
-    rank: number;
-  }> => {
+  ): Array<{ player: UniversePlayer; gamesOut: number; label: string | null; rank: number }> => {
     const ranked = sortedByOverall(teamRoster(state, teamId));
     const keyIds = new Set<string>();
     ranked.slice(0, 5).forEach((player) => keyIds.add(player.playerId));
-    ranked
-      .filter((player) => player.summaryRatings.overallRating >= 84)
-      .forEach((player) => keyIds.add(player.playerId));
-    const keyInjuries: Array<{
-      player: UniversePlayer;
-      gamesOut: number;
-      label: string | null;
-      rank: number;
-    }> = [];
+    ranked.filter((player) => player.summaryRatings.overallRating >= 84).forEach((player) => keyIds.add(player.playerId));
+    const keyInjuries: Array<{ player: UniversePlayer; gamesOut: number; label: string | null; rank: number }> = [];
     ranked.forEach((player, index) => {
       if (!keyIds.has(player.playerId)) return;
       const health = injuryEntry(state, teamId, player.playerId);
       if (health === undefined) return;
       const gamesOut = health.injuryGamesRemaining ?? 0;
       if (gamesOut < 3) return;
-      keyInjuries.push({
-        player,
-        gamesOut,
-        label: health.injuryLabel ?? null,
-        rank: index + 1,
-      });
+      keyInjuries.push({ player, gamesOut, label: health.injuryLabel ?? null, rank: index + 1 });
     });
     return keyInjuries.sort(
       (left, right) =>
@@ -400,30 +370,16 @@ export function createUniverseAiExperiment(
     candidate: UniversePlayer,
   ): { player: UniversePlayer; salaryDollars: number; years: number } | null => {
     try {
-      const outcome = signFreeAgentToTeam({
-        state,
-        teamId,
-        playerId: candidate.playerId,
-        contractKind: 'standard-minimum',
-        years: 1,
-      });
+      const outcome = signFreeAgentToTeam({ state, teamId, playerId: candidate.playerId, contractKind: 'standard-minimum', years: 1 });
       const signed = state.players.find((player) => player.playerId === candidate.playerId);
       if (signed === undefined) return null;
-      return {
-        player: signed,
-        salaryDollars: outcome.salaryDollars,
-        years: outcome.yearsRemaining,
-      };
+      return { player: signed, salaryDollars: outcome.salaryDollars, years: outcome.yearsRemaining };
     } catch {
       return null;
     }
   };
 
-  const makeRoomForSigning = (
-    state: UniverseState,
-    teamId: string,
-    slot: number,
-  ): UniversePlayer | null => {
+  const makeRoomForSigning = (state: UniverseState, teamId: string, slot: number): UniversePlayer | null => {
     if (rosterCountsForTeam(state, teamId).standardSlotsUsed < UNIVERSE_MAX_ROSTER_SIZE) {
       return null;
     }
@@ -432,29 +388,18 @@ export function createUniverseAiExperiment(
     const protectedIds = new Set(ranked.slice(0, 7).map((player) => player.playerId));
     const candidates = roster
       .filter((player) => !protectedIds.has(player.playerId))
-      .filter(
-        (player) => (injuryEntry(state, teamId, player.playerId)?.injuryGamesRemaining ?? 0) <= 0,
-      )
+      .filter((player) => (injuryEntry(state, teamId, player.playerId)?.injuryGamesRemaining ?? 0) <= 0)
       .sort((left, right) => {
         const keepScore = (player: UniversePlayer): number =>
           player.summaryRatings.overallRating +
           (player.age <= 23 ? 8 : 0) +
           Math.max(0, player.potentialOverall - player.summaryRatings.overallRating) * 0.4;
-        return (
-          keepScore(left) - keepScore(right) ||
-          right.age - left.age ||
-          compareIds(left.playerId, right.playerId)
-        );
+        return keepScore(left) - keepScore(right) || right.age - left.age || compareIds(left.playerId, right.playerId);
       });
     const waive = candidates[0];
     if (waive === undefined) return null;
     try {
-      waivePlayerFromTeam({
-        state,
-        teamId,
-        playerId: waive.playerId,
-        negotiated: false,
-      });
+      waivePlayerFromTeam({ state, teamId, playerId: waive.playerId, negotiated: false });
       void slot;
       return waive;
     } catch {
@@ -468,17 +413,10 @@ export function createUniverseAiExperiment(
       .sort((left, right) => compareIds(left.teamId, right.teamId))
       .filter((team) => includeUserTeamAsAi || team.teamId !== state.userTeamId);
     const standings = computeUniverseStandings(state);
-    const rowByTeam = new Map(
-      [...standings.east, ...standings.west].map((row) => [row.teamId, row] as const),
-    );
+    const rowByTeam = new Map([...standings.east, ...standings.west].map((row) => [row.teamId, row] as const));
     const recent = recentFormByTeam(state);
-    const currentTalents = teams.map((team) => ({
-      teamId: team.teamId,
-      score: talentScoreOf(teamRoster(state, team.teamId)),
-    }));
-    currentTalents.sort(
-      (left, right) => right.score - left.score || compareIds(left.teamId, right.teamId),
-    );
+    const currentTalents = teams.map((team) => ({ teamId: team.teamId, score: talentScoreOf(teamRoster(state, team.teamId)) }));
+    currentTalents.sort((left, right) => right.score - left.score || compareIds(left.teamId, right.teamId));
     const currentRank = new Map<string, number>();
     currentTalents.forEach((entry, index) => currentRank.set(entry.teamId, index + 1));
     const currentPct = (teamId: string): number => {
@@ -513,10 +451,7 @@ export function createUniverseAiExperiment(
       const last10Pct = form.games === 0 ? 0.5 : form.wins / form.games;
       const recordWeight = Math.min(1, games / 12);
       const rawPerformance = clamp(
-        0.5 +
-          (winPct - 0.5) * 0.9 +
-          clamp(pointDiffPerGame / 10, -1.2, 1.2) * 0.08 +
-          (last10Pct - 0.5) * 0.14,
+        0.5 + (winPct - 0.5) * 0.9 + clamp(pointDiffPerGame / 10, -1.2, 1.2) * 0.08 + (last10Pct - 0.5) * 0.14,
         0,
         1,
       );
@@ -531,11 +466,7 @@ export function createUniverseAiExperiment(
         const gamesOut = health?.injuryGamesRemaining ?? 0;
         if (gamesOut <= 0) continue;
         healthPenalty += Math.min(0.09, 0.0035 * Math.min(gamesOut, 26));
-        if (
-          player.summaryRatings.overallRating >= 82 &&
-          gamesOut >= 8 &&
-          (starInjury === null || gamesOut > starInjury.gamesOut)
-        ) {
+        if (player.summaryRatings.overallRating >= 82 && gamesOut >= 8 && (starInjury === null || gamesOut > starInjury.gamesOut)) {
           starInjury = { name: player.displayName, gamesOut };
         }
       }
@@ -550,18 +481,11 @@ export function createUniverseAiExperiment(
       if (team.gmPersonality === 'win-now-desperate') personalityBias += 0.05;
       else if (team.gmPersonality === 'tank-commander') personalityBias -= 0.1;
       else if (team.gmPersonality === 'chaos-gm') {
-        const chaosRng = createRng(
-          `${state.runSeed}:chaos-outlook:${String(state.seasonYear)}:${team.teamId}:${String(week)}`,
-        );
+        const chaosRng = createRng(`${state.runSeed}:chaos-outlook:${String(state.seasonYear)}:${team.teamId}:${String(week)}`);
         personalityBias += chaosRng.next() * 0.16 - 0.08;
       }
       const outlook =
-        0.3 * initialRankPct(team.teamId) +
-        0.25 * currentPct(team.teamId) +
-        0.45 * performance -
-        healthPenalty +
-        ageBias +
-        personalityBias;
+        0.3 * initialRankPct(team.teamId) + 0.25 * currentPct(team.teamId) + 0.45 * performance - healthPenalty + ageBias + personalityBias;
       outlookRows.push({
         teamId: team.teamId,
         outlook,
@@ -577,9 +501,7 @@ export function createUniverseAiExperiment(
       });
     }
 
-    const sortedOutlook = [...outlookRows].sort(
-      (left, right) => right.outlook - left.outlook || compareIds(left.teamId, right.teamId),
-    );
+    const sortedOutlook = [...outlookRows].sort((left, right) => right.outlook - left.outlook || compareIds(left.teamId, right.teamId));
     const counts = timelineCountsFor(teams.length);
     const focusCounts: Record<UniverseTrainingFocus, number> = {
       shooting: 0,
@@ -603,36 +525,24 @@ export function createUniverseAiExperiment(
       const rank = index + 1;
       const targetTimeline = tierForRank(rank, counts);
       const previous = plans.get(row.teamId);
-      const previousTimeline =
-        previous?.timeline ?? baseTimelines.get(row.teamId) ?? targetTimeline;
+      const previousTimeline = previous?.timeline ?? baseTimelines.get(row.teamId) ?? targetTimeline;
       const team = teams.find((entry) => entry.teamId === row.teamId);
       if (team === undefined) continue;
       const gm = team.gmPersonality;
       const lastChange = lastTimelineChangeSlot.get(row.teamId) ?? 0;
       const tierDelta = Math.abs(timelineIndex(targetTimeline) - timelineIndex(previousTimeline));
       const reviewSlot = timelineReviewSlots.has(slot);
-      const injuryTrigger =
-        previous !== undefined && row.healthPenalty >= 0.06 && slot - lastChange >= 8;
+      const injuryTrigger = previous !== undefined && row.healthPenalty >= 0.06 && slot - lastChange >= 8;
       const collapseTrigger =
         previous !== undefined &&
         row.wins + row.losses >= 20 &&
-        ((timelineIndex(previousTimeline) <= 1 &&
-          row.winPct <= 0.38 &&
-          timelineIndex(targetTimeline) > timelineIndex(previousTimeline)) ||
-          (timelineIndex(previousTimeline) >= 3 &&
-            row.winPct >= 0.62 &&
-            timelineIndex(targetTimeline) < timelineIndex(previousTimeline)));
+        ((timelineIndex(previousTimeline) <= 1 && row.winPct <= 0.38 && timelineIndex(targetTimeline) > timelineIndex(previousTimeline)) ||
+          (timelineIndex(previousTimeline) >= 3 && row.winPct >= 0.62 && timelineIndex(targetTimeline) < timelineIndex(previousTimeline)));
       const previousIndex = timelineIndex(previousTimeline);
       const targetIndex = timelineIndex(targetTimeline);
       const currentRange = rankRangeForTier(previousTimeline, counts);
-      const crossedWithMargin =
-        targetIndex > previousIndex ? rank >= currentRange.max + 2 : rank <= currentRange.min - 2;
-      const canPivot =
-        previous === undefined ||
-        tierDelta >= 2 ||
-        injuryTrigger ||
-        collapseTrigger ||
-        (reviewSlot && crossedWithMargin);
+      const crossedWithMargin = targetIndex > previousIndex ? rank >= currentRange.max + 2 : rank <= currentRange.min - 2;
+      const canPivot = previous === undefined || tierDelta >= 2 || injuryTrigger || collapseTrigger || (reviewSlot && crossedWithMargin);
       let timeline = previousTimeline;
       let changed = false;
       if (flags.pivots) {
@@ -708,21 +618,15 @@ export function createUniverseAiExperiment(
       const avgAge = mean(rotationPlayers.map((player) => player.age));
       const highFatigueCount = fatigues.filter((value) => value >= 60).length;
       const injuredRotationCount = rotationPlayers.filter(
-        (player) =>
-          (injuryEntry(state, row.teamId, player.playerId)?.injuryGamesRemaining ?? 0) > 0,
+        (player) => (injuryEntry(state, row.teamId, player.playerId)?.injuryGamesRemaining ?? 0) > 0,
       ).length;
       const taxed = avgFatigue >= 44 || highFatigueCount >= 2 || injuredRotationCount >= 3;
       const freshForHeavy = avgFatigue < 34 && injuredRotationCount === 0;
       const contenderLike = timeline === 'all-in-contender' || timeline === 'playoff-hopeful';
       const agingCore =
-        avgAge >= 27 ||
-        rotationPlayers
-          .slice(0, 4)
-          .some((player) => player.age >= 30 && player.summaryRatings.overallRating >= 76);
-      const earlyRamp =
-        slot <= 8 && freshForHeavy && avgAge <= 26.5 && !(contenderLike && agingCore);
-      const playoffSafe =
-        contenderLike && row.qualified && row.seed <= 6 && row.winPct >= 0.57 && slot >= 40;
+        avgAge >= 27 || rotationPlayers.slice(0, 4).some((player) => player.age >= 30 && player.summaryRatings.overallRating >= 76);
+      const earlyRamp = slot <= 8 && freshForHeavy && avgAge <= 26.5 && !(contenderLike && agingCore);
+      const playoffSafe = contenderLike && row.qualified && row.seed <= 6 && row.winPct >= 0.57 && slot >= 40;
       const contenderMaintenance = contenderLike && agingCore;
       let intensity: UniverseTrainingIntensity = 'standard';
       if (flags.training) {
@@ -741,15 +645,9 @@ export function createUniverseAiExperiment(
         }
         if (gm === 'analytics-lab' && taxed) intensity = 'light';
         if (gm === 'chaos-gm' && !taxed) {
-          const chaosTraining = createRng(
-            `${state.runSeed}:chaos-training:${String(state.seasonYear)}:${row.teamId}:${String(week)}`,
-          );
+          const chaosTraining = createRng(`${state.runSeed}:chaos-training:${String(state.seasonYear)}:${row.teamId}:${String(week)}`);
           const roll = chaosTraining.next();
-          if (
-            timeline === 'full-tank' ||
-            timeline === 'soft-retool' ||
-            timeline === 'stuck-in-the-middle'
-          ) {
+          if (timeline === 'full-tank' || timeline === 'soft-retool' || timeline === 'stuck-in-the-middle') {
             if (roll < 0.2) intensity = 'heavy';
             else if (roll < 0.4) intensity = 'light';
           } else if (roll < 0.25) {
@@ -760,10 +658,7 @@ export function createUniverseAiExperiment(
       let focus: UniverseTrainingFocus | null = null;
       if (flags.training) {
         if (previous !== undefined && previous.trainingFocus !== null) {
-          focusCounts[previous.trainingFocus] = Math.max(
-            0,
-            focusCounts[previous.trainingFocus] - 1,
-          );
+          focusCounts[previous.trainingFocus] = Math.max(0, focusCounts[previous.trainingFocus] - 1);
           focusPlanCount = Math.max(0, focusPlanCount - 1);
         }
         const focusShares = {} as Record<UniverseTrainingFocus, number>;
@@ -785,18 +680,9 @@ export function createUniverseAiExperiment(
         focusPlanCount += 1;
       }
       let developmentPlayerId: string | null = null;
-      if (
-        flags.training &&
-        (timeline === 'full-tank' ||
-          timeline === 'soft-retool' ||
-          timeline === 'stuck-in-the-middle')
-      ) {
+      if (flags.training && (timeline === 'full-tank' || timeline === 'soft-retool' || timeline === 'stuck-in-the-middle')) {
         const young = roster
-          .filter(
-            (player) =>
-              player.age <= 23 &&
-              (injuryEntry(state, row.teamId, player.playerId)?.injuryGamesRemaining ?? 0) === 0,
-          )
+          .filter((player) => player.age <= 23 && (injuryEntry(state, row.teamId, player.playerId)?.injuryGamesRemaining ?? 0) === 0)
           .sort(
             (left, right) =>
               right.potentialOverall - left.potentialOverall ||
@@ -805,9 +691,7 @@ export function createUniverseAiExperiment(
           )[0];
         if (
           young !== undefined &&
-          (timeline === 'full-tank' ||
-            timeline === 'soft-retool' ||
-            young.potentialOverall - young.summaryRatings.overallRating >= 6)
+          (timeline === 'full-tank' || timeline === 'soft-retool' || young.potentialOverall - young.summaryRatings.overallRating >= 6)
         ) {
           developmentPlayerId = young.playerId;
         }
@@ -822,9 +706,7 @@ export function createUniverseAiExperiment(
         (gm === 'chaos-gm' &&
           slot >= deadline - 6 &&
           timeline !== 'all-in-contender' &&
-          createRng(
-            `${state.runSeed}:chaos-seller:${String(state.seasonYear)}:${row.teamId}:${String(slot)}`,
-          ).chance(0.22));
+          createRng(`${state.runSeed}:chaos-seller:${String(state.seasonYear)}:${row.teamId}:${String(slot)}`).chance(0.22));
       const buyer =
         !seller &&
         (timeline === 'all-in-contender' ||
@@ -837,9 +719,7 @@ export function createUniverseAiExperiment(
           (timeline === 'stuck-in-the-middle' &&
             (row.winPct >= 0.5 ||
               row.last10Pct >= 0.7 ||
-              (slot >= deadline - 6 &&
-                row.winPct >= 0.46 &&
-                (gm === 'win-now-desperate' || gm === 'chaos-gm')))));
+              (slot >= deadline - 6 && row.winPct >= 0.46 && (gm === 'win-now-desperate' || gm === 'chaos-gm')))));
 
       const timelineReason =
         changed || previous === undefined
@@ -865,10 +745,7 @@ export function createUniverseAiExperiment(
       plans.set(row.teamId, plan);
 
       if (flags.training) {
-        const devPlayer =
-          developmentPlayerId === null
-            ? null
-            : (roster.find((player) => player.playerId === developmentPlayerId) ?? null);
+        const devPlayer = developmentPlayerId === null ? null : (roster.find((player) => player.playerId === developmentPlayerId) ?? null);
         const key = `${intensity}:${focus ?? 'none'}:${developmentPlayerId ?? 'none'}`;
         if (lastTrainingKey.get(row.teamId) !== key) {
           lastTrainingKey.set(row.teamId, key);
@@ -937,9 +814,7 @@ export function createUniverseAiExperiment(
     const teams = [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
     for (const team of teams) {
       const covered = ensureCoveredSet(team.teamId);
-      const injuries = keyInjuriesForTeam(state, team.teamId).filter(
-        (entry) => !covered.has(entry.player.playerId),
-      );
+      const injuries = keyInjuriesForTeam(state, team.teamId).filter((entry) => !covered.has(entry.player.playerId));
       const injury = injuries[0];
       if (injury === undefined) continue;
       if (rosterCountsForTeam(state, team.teamId).standardSlotsUsed >= UNIVERSE_MAX_ROSTER_SIZE) {
@@ -990,20 +865,13 @@ export function createUniverseAiExperiment(
     // nursing a minor knock.
     const movePriority = new Map<string, number>();
     for (const team of teams) {
-      const deficit = Math.max(
-        0,
-        UNIVERSE_MIN_ROSTER_SIZE - rosterCountsForTeam(state, team.teamId).standardSlotsUsed,
-      );
-      const severity = keyInjuriesForTeam(state, team.teamId).reduce(
-        (max, entry) => Math.max(max, entry.gamesOut),
-        0,
-      );
+      const deficit = Math.max(0, UNIVERSE_MIN_ROSTER_SIZE - rosterCountsForTeam(state, team.teamId).standardSlotsUsed);
+      const severity = keyInjuriesForTeam(state, team.teamId).reduce((max, entry) => Math.max(max, entry.gamesOut), 0);
       movePriority.set(team.teamId, severity + deficit * 12);
     }
     teams.sort(
       (left, right) =>
-        (movePriority.get(right.teamId) ?? 0) - (movePriority.get(left.teamId) ?? 0) ||
-        compareIds(left.teamId, right.teamId),
+        (movePriority.get(right.teamId) ?? 0) - (movePriority.get(left.teamId) ?? 0) || compareIds(left.teamId, right.teamId),
     );
 
     // Always keep standard rosters legal; living teams prefer upside fits.
@@ -1014,20 +882,10 @@ export function createUniverseAiExperiment(
         const needRole = teamNeedRole(roster);
         const candidates = [...state.freeAgentPlayers].sort((left, right) => {
           const leftScore = plan
-            ? roleFitScoreFor({
-                player: left,
-                need: needRole,
-                timeline: plan.timeline,
-                gmPersonality: gmOf(state, team.teamId),
-              })
+            ? roleFitScoreFor({ player: left, need: needRole, timeline: plan.timeline, gmPersonality: gmOf(state, team.teamId) })
             : left.summaryRatings.overallRating;
           const rightScore = plan
-            ? roleFitScoreFor({
-                player: right,
-                need: needRole,
-                timeline: plan.timeline,
-                gmPersonality: gmOf(state, team.teamId),
-              })
+            ? roleFitScoreFor({ player: right, need: needRole, timeline: plan.timeline, gmPersonality: gmOf(state, team.teamId) })
             : right.summaryRatings.overallRating;
           return rightScore - leftScore || compareIds(left.playerId, right.playerId);
         });
@@ -1081,9 +939,7 @@ export function createUniverseAiExperiment(
       const plan = plans.get(team.teamId);
       if (plan === undefined) continue;
       const covered = ensureCoveredSet(team.teamId);
-      const injuries = keyInjuriesForTeam(state, team.teamId).filter(
-        (entry) => !covered.has(entry.player.playerId),
-      );
+      const injuries = keyInjuriesForTeam(state, team.teamId).filter((entry) => !covered.has(entry.player.playerId));
       // Cover up to two key injuries in one slot instead of making the
       // second star wait a full week for a replacement decision.
       for (const injury of injuries.slice(0, 2)) {
@@ -1097,40 +953,22 @@ export function createUniverseAiExperiment(
             if (player.playerId === injury.player.playerId) return false;
             const health = injuryEntry(state, team.teamId, player.playerId);
             if ((health?.injuryGamesRemaining ?? 0) > 0) return false;
-            if (rosterSlotOf(player) === 'two-way' && (health?.gamesPlayed ?? 0) >= 50)
-              return false;
+            if (rosterSlotOf(player) === 'two-way' && (health?.gamesPlayed ?? 0) >= 50) return false;
             return true;
           })
-          .map((player) => ({
-            player,
-            score: roleFitScoreFor({ player, need, timeline: plan.timeline, gmPersonality: gm }),
-          }))
-          .sort(
-            (left, right) =>
-              right.score - left.score || compareIds(left.player.playerId, right.player.playerId),
-          );
-        const benchFiltered = benchAll.filter(
-          (entry) => entry.player.summaryRatings.overallRating >= 52,
-        );
+          .map((player) => ({ player, score: roleFitScoreFor({ player, need, timeline: plan.timeline, gmPersonality: gm }) }))
+          .sort((left, right) => right.score - left.score || compareIds(left.player.playerId, right.player.playerId));
+        const benchFiltered = benchAll.filter((entry) => entry.player.summaryRatings.overallRating >= 52);
         const bench = benchFiltered.length > 0 ? benchFiltered : benchAll;
         const faAll = state.freeAgentPlayers
           .filter((player) => {
-            if (
-              (plan.timeline === 'full-tank' || plan.timeline === 'soft-retool') &&
-              player.age >= 29
-            ) {
+            if ((plan.timeline === 'full-tank' || plan.timeline === 'soft-retool') && player.age >= 29) {
               return false;
             }
             return true;
           })
-          .map((player) => ({
-            player,
-            score: roleFitScoreFor({ player, need, timeline: plan.timeline, gmPersonality: gm }),
-          }))
-          .sort(
-            (left, right) =>
-              right.score - left.score || compareIds(left.player.playerId, right.player.playerId),
-          );
+          .map((player) => ({ player, score: roleFitScoreFor({ player, need, timeline: plan.timeline, gmPersonality: gm }) }))
+          .sort((left, right) => right.score - left.score || compareIds(left.player.playerId, right.player.playerId));
         const faFiltered = faAll.filter((entry) => entry.player.summaryRatings.overallRating >= 60);
         const faCandidates = faFiltered.length > 0 ? faFiltered : faAll;
         const bestInternal = bench[0];
@@ -1141,18 +979,14 @@ export function createUniverseAiExperiment(
             bestInternal.score >= bestFa.score - 6 ||
             (plan.timeline === 'full-tank' && bestInternal.player.age <= 23) ||
             (plan.timeline === 'soft-retool' && bestInternal.player.age <= 23) ||
-            (plan.timeline === 'stuck-in-the-middle' &&
-              bestInternal.player.age <= 23 &&
-              bestInternal.score >= bestFa.score - 10));
+            (plan.timeline === 'stuck-in-the-middle' && bestInternal.player.age <= 23 && bestInternal.score >= bestFa.score - 10));
         const promote = (candidate: UniversePlayer, candidateScore: number): void => {
           covered.add(injury.player.playerId);
           addReplacement(team.teamId, injury.player.playerId, candidate.playerId);
           const priorCallups = callupCountByPlayer.get(candidate.playerId) ?? 0;
           const wasSigned = signedPlayerIds.has(candidate.playerId);
           const isRepeat = priorCallups > 0;
-          const repeatReason = isRepeat
-            ? `repeat promotion (#${String(priorCallups + 1)}) for a new injury`
-            : null;
+          const repeatReason = isRepeat ? `repeat promotion (#${String(priorCallups + 1)}) for a new injury` : null;
           callupCountByPlayer.set(candidate.playerId, priorCallups + 1);
           if (isRepeat) log.repeatCallups += 1;
           log.callups.push({
@@ -1200,10 +1034,7 @@ export function createUniverseAiExperiment(
         }
         let waivedName: string | null = null;
         let signed = signFreeAgent(state, team.teamId, bestFa.player);
-        if (
-          signed === null &&
-          rosterCountsForTeam(state, team.teamId).standardSlotsUsed >= UNIVERSE_MAX_ROSTER_SIZE
-        ) {
+        if (signed === null && rosterCountsForTeam(state, team.teamId).standardSlotsUsed >= UNIVERSE_MAX_ROSTER_SIZE) {
           const waived = makeRoomForSigning(state, team.teamId, slot);
           if (waived !== null) {
             waivedName = waived.displayName;
@@ -1258,14 +1089,9 @@ export function createUniverseAiExperiment(
     }
   };
 
-  const bossFightEnabled = (): boolean =>
-    mode === 'living' && flags.pivots && (flags.rest || flags.rotations);
+  const bossFightEnabled = (): boolean => mode === 'living' && flags.pivots && (flags.rest || flags.rotations);
 
-  const updateBossMatchups = (
-    state: UniverseState,
-    slot: number,
-    fixtures: readonly SeasonScheduleGame[],
-  ): void => {
+  const updateBossMatchups = (state: UniverseState, slot: number, fixtures: readonly SeasonScheduleGame[]): void => {
     bossTeams = new Set<string>();
     bossOpponentByTeam.clear();
     const pairs: Array<{ bossTeamId: string; rivalTeamId: string }> = [];
@@ -1308,21 +1134,12 @@ export function createUniverseAiExperiment(
     }
   };
 
-  const applyLivingRest = (
-    state: UniverseState,
-    slot: number,
-    fixtures: readonly SeasonScheduleGame[],
-  ): void => {
+  const applyLivingRest = (state: UniverseState, slot: number, fixtures: readonly SeasonScheduleGame[]): void => {
     if (!flags.rest) return;
     const teams = [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
     const standings = computeUniverseStandings(state);
-    const rowByTeam = new Map(
-      [...standings.east, ...standings.west].map((row) => [row.teamId, row] as const),
-    );
-    const recentGamesByTeam = new Map<
-      string,
-      Array<{ slot: number; dayOffset: number; won: boolean }>
-    >();
+    const rowByTeam = new Map([...standings.east, ...standings.west].map((row) => [row.teamId, row] as const));
+    const recentGamesByTeam = new Map<string, Array<{ slot: number; dayOffset: number; won: boolean }>>();
     for (const game of state.season.games) {
       if (game.phase !== 'regular') continue;
       const homeWon = game.homePoints > game.awayPoints;
@@ -1349,13 +1166,9 @@ export function createUniverseAiExperiment(
     for (const team of teams) {
       const plan = plans.get(team.teamId);
       if (plan === undefined) continue;
-      const fixture =
-        fixtures.find(
-          (game) => game.homeTeamId === team.teamId || game.awayTeamId === team.teamId,
-        ) ?? undefined;
+      const fixture = fixtures.find((game) => game.homeTeamId === team.teamId || game.awayTeamId === team.teamId) ?? undefined;
       if (fixture === undefined) continue;
-      const opponentTeamId =
-        fixture.homeTeamId === team.teamId ? fixture.awayTeamId : fixture.homeTeamId;
+      const opponentTeamId = fixture.homeTeamId === team.teamId ? fixture.awayTeamId : fixture.homeTeamId;
       const opponentRow = rowByTeam.get(opponentTeamId);
       const opponentGames = opponentRow === undefined ? 0 : opponentRow.wins + opponentRow.losses;
       const opponentIsBoss = bossTeams.has(opponentTeamId) && !bossTeams.has(team.teamId);
@@ -1364,9 +1177,7 @@ export function createUniverseAiExperiment(
         areBloodRivals(team.teamId, opponentTeamId) ||
         (opponentRow !== undefined && opponentRow.seed <= 4 && opponentGames >= 10);
       const opponentPlayoffContender =
-        opponentRow !== undefined &&
-        opponentGames >= 10 &&
-        (opponentRow.qualified || opponentRow.winPct >= 0.5);
+        opponentRow !== undefined && opponentGames >= 10 && (opponentRow.qualified || opponentRow.winPct >= 0.5);
       const teamOnSkid = (losingStreakByTeam.get(team.teamId) ?? 0) >= 2;
       const notableStarRest = !marquee && (opponentPlayoffContender || teamOnSkid);
       const facingBoss = bossOpponentByTeam.has(team.teamId);
@@ -1379,19 +1190,12 @@ export function createUniverseAiExperiment(
           .map((player) => player.playerId),
       );
       ranked
-        .filter(
-          (player) =>
-            player.summaryRatings.overallRating >= 84 ||
-            (player.summaryRatings.overallRating >= 80 && player.age >= 27),
-        )
+        .filter((player) => player.summaryRatings.overallRating >= 84 || (player.summaryRatings.overallRating >= 80 && player.age >= 27))
         .forEach((player) => starIds.add(player.playerId));
       const previousGame = state.season.games.findLast(
-        (game) =>
-          game.phase === 'regular' &&
-          (game.homeTeamId === team.teamId || game.awayTeamId === team.teamId),
+        (game) => game.phase === 'regular' && (game.homeTeamId === team.teamId || game.awayTeamId === team.teamId),
       );
-      const gapDays =
-        previousGame === undefined ? null : fixture.dayOffset - previousGame.dayOffset;
+      const gapDays = previousGame === undefined ? null : fixture.dayOffset - previousGame.dayOffset;
       const backToBack = gapDays !== null && gapDays <= 1;
       const playerAvailability = (playerId: string): number => {
         const health = injuryEntry(state, team.teamId, playerId);
@@ -1417,17 +1221,12 @@ export function createUniverseAiExperiment(
       for (const player of ranked) {
         const health = injuryEntry(state, team.teamId, player.playerId);
         if (health === undefined) continue;
-        if (
-          health.restUntilDay !== null &&
-          health.restUntilDay !== undefined &&
-          health.restUntilDay >= fixture.dayOffset
-        ) {
+        if (health.restUntilDay !== null && health.restUntilDay !== undefined && health.restUntilDay >= fixture.dayOffset) {
           continue;
         }
         const injured = (health.injuryGamesRemaining ?? 0) > 0;
         const overall = Math.round(player.summaryRatings.overallRating);
-        const star =
-          overall >= 84 || (overall >= 80 && player.age >= 27) || starIds.has(player.playerId);
+        const star = overall >= 84 || (overall >= 80 && player.age >= 27) || starIds.has(player.playerId);
         const load = universeLoadProfileFor(player, health, fixture.dayOffset);
         const lastRest = lastRestSlotByPlayer.get(player.playerId) ?? -100;
 
@@ -1469,12 +1268,7 @@ export function createUniverseAiExperiment(
             continue;
           }
         } else if (plan.timeline === 'soft-retool') {
-          if (
-            !injured &&
-            backToBack &&
-            (player.age >= 30 || (player.age >= 28 && health.fatigue >= 40)) &&
-            slot - lastRest >= 4
-          ) {
+          if (!injured && backToBack && (player.age >= 30 || (player.age >= 28 && health.fatigue >= 40)) && slot - lastRest >= 4) {
             targetRest.push({
               player,
               kind: 'rest',
@@ -1494,11 +1288,7 @@ export function createUniverseAiExperiment(
                 (player.age >= 28 && overall >= 86) ||
                 (player.age >= 27 && minutesBaselineOf(player) >= 31 && health.fatigue >= 38) ||
                 health.fatigue >= 50)) ||
-            (star &&
-              player.age >= 32 &&
-              health.fatigue >= 65 &&
-              slot >= 25 &&
-              slot - lastRest >= 10);
+            (star && player.age >= 32 && health.fatigue >= 65 && slot >= 25 && slot - lastRest >= 10);
           const lateMustWin = slot >= 70 && plan.winPct >= 0.5 && plan.winPct <= 0.62;
           if (restTrigger && slot <= 70 && !lateMustWin && slot - lastRest >= 6) {
             targetRest.push({
@@ -1515,14 +1305,7 @@ export function createUniverseAiExperiment(
             });
           }
         } else if (plan.timeline === 'stuck-in-the-middle') {
-          if (
-            !injured &&
-            backToBack &&
-            star &&
-            player.age >= 31 &&
-            (health.fatigue >= 35 || player.age >= 34) &&
-            slot - lastRest >= 6
-          ) {
+          if (!injured && backToBack && star && player.age >= 31 && (health.fatigue >= 35 || player.age >= 34) && slot - lastRest >= 6) {
             targetRest.push({
               player,
               kind: 'rest',
@@ -1538,27 +1321,17 @@ export function createUniverseAiExperiment(
       // healthy player per team-game so rest remains a targeted lever.
       const shutdownTargets = targetRest
         .filter((target) => target.kind === 'shutdown')
-        .sort(
-          (left, right) =>
-            right.priority - left.priority ||
-            compareIds(left.player.playerId, right.player.playerId),
-        )
+        .sort((left, right) => right.priority - left.priority || compareIds(left.player.playerId, right.player.playerId))
         .slice(0, 2);
       const healthyRestTargets = facingBoss
         ? []
         : targetRest
             .filter((target) => target.kind === 'rest')
-            .sort(
-              (left, right) =>
-                right.priority - left.priority ||
-                compareIds(left.player.playerId, right.player.playerId),
-            )
+            .sort((left, right) => right.priority - left.priority || compareIds(left.player.playerId, right.player.playerId))
             .slice(0, 1);
       const chosenTargets = [...shutdownTargets, ...healthyRestTargets];
       // Never rest below the five-player game minimum.
-      const availableCount = roster.filter(
-        (player) => playerAvailability(player.playerId) === 1,
-      ).length;
+      const availableCount = roster.filter((player) => playerAvailability(player.playerId) === 1).length;
       const filteredTargets: typeof targetRest = [];
       let remainingAvailable = availableCount;
       for (const target of chosenTargets) {
@@ -1566,9 +1339,7 @@ export function createUniverseAiExperiment(
         if (playerAvailability(target.player.playerId) === 1) remainingAvailable -= 1;
         filteredTargets.push(target);
       }
-      const starRestCount = filteredTargets.filter(
-        (target) => target.star && target.kind === 'rest',
-      ).length;
+      const starRestCount = filteredTargets.filter((target) => target.star && target.kind === 'rest').length;
       for (const target of filteredTargets) {
         const health = injuryEntry(state, team.teamId, target.player.playerId);
         if (health === undefined) continue;
@@ -1609,8 +1380,7 @@ export function createUniverseAiExperiment(
           opponentTeamId,
           opponentName,
           opponentSeed: opponentGames >= 10 && opponentRow !== undefined ? opponentRow.seed : null,
-          opponentWinPct:
-            opponentGames >= 10 && opponentRow !== undefined ? round1(opponentRow.winPct) : null,
+          opponentWinPct: opponentGames >= 10 && opponentRow !== undefined ? round1(opponentRow.winPct) : null,
           marquee,
           heat,
           timeline: plan.timeline,
@@ -1637,41 +1407,21 @@ export function createUniverseAiExperiment(
     }
   };
 
-  const baselineAfterSlotTrades = (
-    state: UniverseState,
-    slot: number,
-  ): { offersCreated: number } => {
-    const outcome = runProactiveAiTrades(state, slot, {
-      includeUserTeamAsAi: true,
-      skipIncomingOffers: true,
-    });
+  const baselineAfterSlotTrades = (state: UniverseState, slot: number): { offersCreated: number } => {
+    const outcome = runProactiveAiTrades(state, slot, { includeUserTeamAsAi: true, skipIncomingOffers: true });
     for (const tx of state.leagueTransactions) {
       if (seenTransactions.has(tx.transactionId)) continue;
       seenTransactions.add(tx.transactionId);
       const participantIds: string[] = [tx.teamAId, tx.teamBId];
       if (tx.teamCId !== null) participantIds.push(tx.teamCId);
       const outgoingByTeam = new Map<string, { playerNames: string[]; assetLabels: string[] }>();
-      outgoingByTeam.set(tx.teamAId, {
-        playerNames: tx.teamAOutgoingPlayerNames,
-        assetLabels: tx.teamAOutgoingAssetLabels,
-      });
-      outgoingByTeam.set(tx.teamBId, {
-        playerNames: tx.teamBOutgoingPlayerNames,
-        assetLabels: tx.teamBOutgoingAssetLabels,
-      });
+      outgoingByTeam.set(tx.teamAId, { playerNames: tx.teamAOutgoingPlayerNames, assetLabels: tx.teamAOutgoingAssetLabels });
+      outgoingByTeam.set(tx.teamBId, { playerNames: tx.teamBOutgoingPlayerNames, assetLabels: tx.teamBOutgoingAssetLabels });
       if (tx.teamCId !== null) {
-        outgoingByTeam.set(tx.teamCId, {
-          playerNames: tx.teamCOutgoingPlayerNames,
-          assetLabels: tx.teamCOutgoingAssetLabels,
-        });
+        outgoingByTeam.set(tx.teamCId, { playerNames: tx.teamCOutgoingPlayerNames, assetLabels: tx.teamCOutgoingAssetLabels });
       }
       const sides: UniverseExperimentTradeSide[] = participantIds.map((teamId) => {
-        const teamName =
-          teamId === tx.teamAId
-            ? tx.teamAName
-            : teamId === tx.teamBId
-              ? tx.teamBName
-              : (tx.teamCName ?? teamId);
+        const teamName = teamId === tx.teamAId ? tx.teamAName : teamId === tx.teamBId ? tx.teamBName : (tx.teamCName ?? teamId);
         const outgoing = outgoingByTeam.get(teamId) ?? { playerNames: [], assetLabels: [] };
         const incomingPlayerNames: string[] = [];
         const incomingAssets: string[] = [];
@@ -1685,25 +1435,13 @@ export function createUniverseAiExperiment(
         const outgoingPlayers = outgoing.playerNames.map((name) => {
           const player = findPlayerByName(state, name);
           return player === undefined
-            ? {
-                playerId: null,
-                displayName: name,
-                age: null,
-                overall: null,
-                role: null,
-              }
+            ? { playerId: null, displayName: name, age: null, overall: null, role: null }
             : playerSnapshot(player);
         });
         const incomingPlayers = incomingPlayerNames.map((name) => {
           const player = findPlayerByName(state, name);
           return player === undefined
-            ? {
-                playerId: null,
-                displayName: name,
-                age: null,
-                overall: null,
-                role: null,
-              }
+            ? { playerId: null, displayName: name, age: null, overall: null, role: null }
             : playerSnapshot(player);
         });
         const record = teamRecordFromGames(state, teamId);
@@ -1759,9 +1497,7 @@ export function createUniverseAiExperiment(
     const window = tradeWindowForSlot(slot, deadline);
     const maxPerSlot = window === 'early' ? 1 : window === 'ramp-up' ? 1 : 2;
     const totalCap = 16;
-    const rng = createRng(
-      `${state.runSeed}:living-ai-trade:${String(state.seasonYear)}:${String(slot)}`,
-    );
+    const rng = createRng(`${state.runSeed}:living-ai-trade:${String(state.seasonYear)}:${String(slot)}`);
     const attemptsBudget = window === 'deadline-day' ? 9 : window === 'deadline-week' ? 6 : 4;
     const maxAttemptsPerTrade = window === 'deadline-day' ? 4 : window === 'deadline-week' ? 3 : 2;
     let attempts = 0;
@@ -1771,10 +1507,7 @@ export function createUniverseAiExperiment(
       if (tradeNumber > 0) refreshPlans(state, slot);
       const index = toTradeLeagueIndex(state);
       const plansNow = plans;
-      const injuryTradeNeedByTeam = new Map<
-        string,
-        { player: UniversePlayer; gamesOut: number; role: UniversePlayerRole }
-      >();
+      const injuryTradeNeedByTeam = new Map<string, { player: UniversePlayer; gamesOut: number; role: UniversePlayerRole }>();
       for (const team of state.teams) {
         const ranked = sortedByOverall(teamRoster(state, team.teamId));
         const rotationIds = new Set(ranked.slice(0, 8).map((player) => player.playerId));
@@ -1798,8 +1531,7 @@ export function createUniverseAiExperiment(
         const plan = plansNow.get(team.teamId);
         if (plan === undefined) continue;
         const tradeCount = teamTradeCounts.get(team.teamId) ?? 0;
-        const buyerCap =
-          team.gmPersonality === 'win-now-desperate' || team.gmPersonality === 'chaos-gm' ? 3 : 2;
+        const buyerCap = team.gmPersonality === 'win-now-desperate' || team.gmPersonality === 'chaos-gm' ? 3 : 2;
         const isNormalBuyer = plan.buyer && tradeCount < buyerCap;
         const injury = injuryTradeNeedByTeam.get(team.teamId) ?? null;
         const isDesperateInjuryBuyer =
@@ -1818,19 +1550,13 @@ export function createUniverseAiExperiment(
         const injury = injuryTradeNeedByTeam.get(buyerId);
         if (injury !== undefined) injuredBuyerNeeds.add(injury.role);
       }
-      const demandStars: Array<{
-        player: UniversePlayer;
-        teamId: string;
-        moraleDriven: boolean;
-      }> = [];
+      const demandStars: Array<{ player: UniversePlayer; teamId: string; moraleDriven: boolean }> = [];
       const moraleContext = buildUniverseMoraleContext(state);
       for (const team of state.teams) {
         if (!includeUserTeamAsAi && team.teamId === state.userTeamId) continue;
         if ((teamTradeCounts.get(team.teamId) ?? 0) >= 3) continue;
         const moraleDemandIds = new Set(
-          evaluateUniverseMoraleWithContext(moraleContext, team.teamId).publicDemands.map(
-            (assessment) => assessment.playerId,
-          ),
+          evaluateUniverseMoraleWithContext(moraleContext, team.teamId).publicDemands.map((assessment) => assessment.playerId),
         );
         for (const player of teamRoster(state, team.teamId)) {
           const isFormalDemand = player.demandStage === 'formal-demand';
@@ -1845,9 +1571,7 @@ export function createUniverseAiExperiment(
             player.age <= 33 &&
             player.summaryRatings.overallRating >= 76;
           if (!isFormalDemand && !isPressLeak && !isMoraleDemand) continue;
-          if (
-            player.summaryRatings.overallRating < (isFormalDemand ? 78 : isMoraleDemand ? 76 : 80)
-          ) {
+          if (player.summaryRatings.overallRating < (isFormalDemand ? 78 : isMoraleDemand ? 76 : 80)) {
             continue;
           }
           if (acquiredPlayerIds.has(player.playerId)) continue;
@@ -1860,15 +1584,10 @@ export function createUniverseAiExperiment(
       if (sellers.length === 0 && demandStars.length === 0) break;
       sellers.sort(
         (left, right) =>
-          timelineIndex(right.plan.timeline) - timelineIndex(left.plan.timeline) ||
-          compareIds(left.plan.teamId, right.plan.teamId),
+          timelineIndex(right.plan.timeline) - timelineIndex(left.plan.timeline) || compareIds(left.plan.teamId, right.plan.teamId),
       );
-      const targetCandidates: Array<{
-        seller: UniverseTeamSeasonPlan;
-        player: UniversePlayer;
-        priority: number;
-        demandDriven: boolean;
-      }> = [];
+      const targetCandidates: Array<{ seller: UniverseTeamSeasonPlan; player: UniversePlayer; priority: number; demandDriven: boolean }> =
+        [];
       for (const seller of sellers) {
         const roster = teamRoster(state, seller.plan.teamId);
         const ranked = sortedByOverall(roster);
@@ -1880,22 +1599,15 @@ export function createUniverseAiExperiment(
             if ((health?.injuryGamesRemaining ?? 0) > 2) return false;
             if (player.contract.noTradeClause === true) return false;
             if (seller.plan.timeline === 'full-tank') {
-              return (
-                player.age >= 25 ||
-                player.summaryRatings.overallRating >= 74 ||
-                player.contract.yearsRemaining === 1
-              );
+              return player.age >= 25 || player.summaryRatings.overallRating >= 74 || player.contract.yearsRemaining === 1;
             }
             return (
-              (player.contract.yearsRemaining <= 2 &&
-                player.age >= 27 &&
-                player.summaryRatings.overallRating >= 70) ||
+              (player.contract.yearsRemaining <= 2 && player.age >= 27 && player.summaryRatings.overallRating >= 70) ||
               (player.age >= 30 && player.summaryRatings.overallRating >= 70)
             );
           })
           .sort((left, right) => {
-            const expiring = (player: UniversePlayer): number =>
-              player.contract.yearsRemaining === 1 ? 1 : 0;
+            const expiring = (player: UniversePlayer): number => (player.contract.yearsRemaining === 1 ? 1 : 0);
             return (
               expiring(right) - expiring(left) ||
               right.age - left.age ||
@@ -1905,25 +1617,14 @@ export function createUniverseAiExperiment(
           })
           .slice(0, 5);
         for (const player of sellable) {
-          const injuryNeedBoost = injuredBuyerNeeds.has(classifyUniversePlayerRole(player))
-            ? 2.5
-            : 0;
+          const injuryNeedBoost = injuredBuyerNeeds.has(classifyUniversePlayerRole(player)) ? 2.5 : 0;
           const priority =
-            (seller.plan.timeline === 'full-tank'
-              ? 3
-              : seller.plan.timeline === 'soft-retool'
-                ? 2
-                : 1) +
+            (seller.plan.timeline === 'full-tank' ? 3 : seller.plan.timeline === 'soft-retool' ? 2 : 1) +
             injuryNeedBoost +
             (player.contract.yearsRemaining === 1 ? 2 : 0) +
             (player.age >= 30 ? 1 : 0) +
             rng.next() * 3;
-          targetCandidates.push({
-            seller: seller.plan,
-            player,
-            priority,
-            demandDriven: false,
-          });
+          targetCandidates.push({ seller: seller.plan, player, priority, demandDriven: false });
         }
       }
       const rankedDemandStars = [...demandStars].sort(
@@ -1966,11 +1667,7 @@ export function createUniverseAiExperiment(
         const filterCandidate = (input: {
           readonly proposal: TradeProposal;
           readonly partnerTeamId: string;
-          readonly target: {
-            readonly kind: 'player' | 'draft-asset';
-            readonly teamId: string;
-            readonly playerId?: string;
-          };
+          readonly target: { readonly kind: 'player' | 'draft-asset'; readonly teamId: string; readonly playerId?: string };
         }): boolean => {
           if (input.target.kind !== 'player') return false;
           const buyerId = input.partnerTeamId;
@@ -1990,52 +1687,33 @@ export function createUniverseAiExperiment(
           const buyerTimeline = buyerPlan.timeline;
           const maxAge = isDemandDeal
             ? 35
-            : buyerTimeline === 'all-in-contender' ||
-                buyerGm === 'win-now-desperate' ||
-                buyerGm === 'chaos-gm'
+            : buyerTimeline === 'all-in-contender' || buyerGm === 'win-now-desperate' || buyerGm === 'chaos-gm'
               ? 34
               : 32;
           if (targetPlayer.age > maxAge) return false;
           const targetHealth = injuryEntry(state, targetPlayer.teamId, targetPlayer.playerId);
           if ((targetHealth?.injuryGamesRemaining ?? 0) > 2) return false;
-          const minOvr =
-            buyerTimeline === 'all-in-contender'
-              ? 74
-              : buyerTimeline === 'playoff-hopeful'
-                ? 71
-                : 69;
+          const minOvr = buyerTimeline === 'all-in-contender' ? 74 : buyerTimeline === 'playoff-hopeful' ? 71 : 69;
           if (targetPlayer.overall < minOvr) return false;
 
           for (const playerId of buyerSide.playerIds) {
             const outgoing = index.playerById.get(playerId);
             if (outgoing === undefined) return false;
             if (acquiredPlayerIds.has(playerId)) return false;
-            const outgoingCore =
-              outgoing.overall >= 80 ||
-              (outgoing.age <= 23 && outgoing.overall >= 78) ||
-              outgoing.overall >= 82;
+            const outgoingCore = outgoing.overall >= 80 || (outgoing.age <= 23 && outgoing.overall >= 78) || outgoing.overall >= 82;
             if (outgoingCore && !(isDemandDeal && targetPlayer.overall >= 82)) return false;
             const outgoingState = state.players.find((player) => player.playerId === playerId);
-            if (
-              outgoingState !== undefined &&
-              (injuryEntry(state, buyerId, playerId)?.injuryGamesRemaining ?? 0) > 2
-            ) {
+            if (outgoingState !== undefined && (injuryEntry(state, buyerId, playerId)?.injuryGamesRemaining ?? 0) > 2) {
               return false;
             }
           }
           const buyerSurging = buyerPlan.winPct >= 0.55 || buyerPlan.last10Pct >= 0.6;
           const mayShedYoungBlocks =
-            buyerTimeline === 'all-in-contender' ||
-            ((buyerGm === 'win-now-desperate' || buyerGm === 'chaos-gm') && buyerSurging);
+            buyerTimeline === 'all-in-contender' || ((buyerGm === 'win-now-desperate' || buyerGm === 'chaos-gm') && buyerSurging);
           for (const playerId of buyerSide.playerIds) {
             const outgoing = index.playerById.get(playerId);
             if (outgoing === undefined) continue;
-            if (
-              outgoing.age <= 24 &&
-              outgoing.overall >= 72 &&
-              targetPlayer.age >= 25 &&
-              !mayShedYoungBlocks
-            ) {
+            if (outgoing.age <= 24 && outgoing.overall >= 72 && targetPlayer.age >= 25 && !mayShedYoungBlocks) {
               return false;
             }
           }
@@ -2044,10 +1722,7 @@ export function createUniverseAiExperiment(
             return asset !== undefined && asset.kind === 'pick' && asset.round === 1;
           });
           const allowedFirst =
-            isDemandDeal ||
-            buyerTimeline === 'all-in-contender' ||
-            buyerGm === 'win-now-desperate' ||
-            buyerGm === 'chaos-gm';
+            isDemandDeal || buyerTimeline === 'all-in-contender' || buyerGm === 'win-now-desperate' || buyerGm === 'chaos-gm';
           if (hasFirstRoundPick && !allowedFirst) return false;
           if (hasFirstRoundPick && targetPlayer.age >= 33) return false;
 
@@ -2060,10 +1735,7 @@ export function createUniverseAiExperiment(
           for (const playerId of buyerSide.playerIds) {
             const incoming = index.playerById.get(playerId);
             if (incoming === undefined) continue;
-            if (
-              (sellerPlan.timeline === 'full-tank' || sellerPlan.timeline === 'soft-retool') &&
-              incoming.age >= 29
-            ) {
+            if ((sellerPlan.timeline === 'full-tank' || sellerPlan.timeline === 'soft-retool') && incoming.age >= 29) {
               return false;
             }
             if (incoming.age <= 25) hasYoungPlayer = true;
@@ -2077,11 +1749,7 @@ export function createUniverseAiExperiment(
           offers = shopTradePlayer(index, sellerTeamId, target.player.playerId, {
             maxOffers: 5,
             filterCandidate: (input) =>
-              filterCandidate({
-                proposal: input.proposal,
-                partnerTeamId: input.partnerTeamId,
-                target: input.target,
-              }),
+              filterCandidate({ proposal: input.proposal, partnerTeamId: input.partnerTeamId, target: input.target }),
           });
         } catch {
           offers = [];
@@ -2124,9 +1792,7 @@ export function createUniverseAiExperiment(
                 return sum + (asset.kind === 'pick' ? (asset.round === 1 ? 22 : 8) : 6);
               }, 0) ?? 0;
             const sellerReturnRatio =
-              offer.outgoingValueFromShopTeam > 0
-                ? offer.returnValueToShopTeam / offer.outgoingValueFromShopTeam
-                : 1;
+              offer.outgoingValueFromShopTeam > 0 ? offer.returnValueToShopTeam / offer.outgoingValueFromShopTeam : 1;
             const score =
               target.player.summaryRatings.overallRating +
               fit * 0.35 +
@@ -2140,10 +1806,7 @@ export function createUniverseAiExperiment(
             return { offer, buyerId, buyerPlan, score };
           })
           .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
-          .sort(
-            (left, right) =>
-              right.score - left.score || compareIds(left.offer.offerId, right.offer.offerId),
-          );
+          .sort((left, right) => right.score - left.score || compareIds(left.offer.offerId, right.offer.offerId));
         const chosen = rankedOffers[0];
         if (chosen === undefined) continue;
         const proposal = chosen.offer.proposal;
@@ -2158,33 +1821,19 @@ export function createUniverseAiExperiment(
         const outgoingFromBuyer = buyerSide.playerIds
           .map((playerId) => index.playerById.get(playerId))
           .filter((player): player is NonNullable<typeof player> => player !== undefined);
-        const targetFull =
-          state.players.find((player) => player.playerId === target.player.playerId) ??
-          target.player;
+        const targetFull = state.players.find((player) => player.playerId === target.player.playerId) ?? target.player;
         const sellerRecord = teamRecordFromGames(state, sellerTeamId);
         const buyerRecord = teamRecordFromGames(state, buyerId);
         const sellerOutgoingPlayers = outgoingFromSeller.map((player) => {
           const full = state.players.find((entry) => entry.playerId === player.playerId);
           return full === undefined
-            ? {
-                playerId: player.playerId,
-                displayName: player.displayName,
-                age: player.age,
-                overall: player.overall,
-                role: null,
-              }
+            ? { playerId: player.playerId, displayName: player.displayName, age: player.age, overall: player.overall, role: null }
             : playerSnapshot(full);
         });
         const buyerOutgoingPlayers = outgoingFromBuyer.map((player) => {
           const full = state.players.find((entry) => entry.playerId === player.playerId);
           return full === undefined
-            ? {
-                playerId: player.playerId,
-                displayName: player.displayName,
-                age: player.age,
-                overall: player.overall,
-                role: null,
-              }
+            ? { playerId: player.playerId, displayName: player.displayName, age: player.age, overall: player.overall, role: null }
             : playerSnapshot(full);
         });
         const sellerIncomingAssets = buyerSide.assetIds.map((assetId) => {
@@ -2208,8 +1857,7 @@ export function createUniverseAiExperiment(
             : sellerPlan.timeline === 'soft-retool'
               ? `Soft Retool (${gmLabel(sellerGm)}) moves veteran for ${returnDesc}`
               : `Falling out of race; sells veteran for ${returnDesc}`;
-        const buyerDesperate =
-          buyerPlan.gmPersonality === 'win-now-desperate' || buyerPlan.gmPersonality === 'chaos-gm';
+        const buyerDesperate = buyerPlan.gmPersonality === 'win-now-desperate' || buyerPlan.gmPersonality === 'chaos-gm';
         const panicUpgrade =
           buyerDesperate &&
           window !== 'early' &&
@@ -2217,17 +1865,11 @@ export function createUniverseAiExperiment(
             injuredNeed !== undefined ||
             buyerPlan.timeline === 'stuck-in-the-middle');
         const tradeTags = `${isDemandDeal ? '[STAR TRADE DEMAND] ' : ''}${injuredNeed !== undefined ? '[INJURY COVER] ' : ''}`;
-        const why =
-          `${tradeTags}${sellerRoleNote}; ${buyerRoleNote}${panicUpgrade ? ' (PANIC UPGRADE)' : ''}`.slice(
-            0,
-            320,
-          );
+        const why = `${tradeTags}${sellerRoleNote}; ${buyerRoleNote}${panicUpgrade ? ' (PANIC UPGRADE)' : ''}`.slice(0, 320);
         const summary = `${teamNameOf(state, sellerTeamId)} send ${outgoingFromSeller
           .map((player) => player.displayName)
           .join(' + ')} to ${teamNameOf(state, buyerId)} for ${returnDesc}`.slice(0, 320);
-        const applied = _executeAiTrade(state, proposal, slot, summary, {
-          demandDriven: isDemandDeal,
-        });
+        const applied = _executeAiTrade(state, proposal, slot, summary, { demandDriven: isDemandDeal });
         if (!applied) continue;
         const pairKey = [sellerTeamId, buyerId].sort().join('|');
         tradePairs.add(pairKey);
@@ -2324,16 +1966,12 @@ export function createUniverseAiExperiment(
       }
       const bossPairs = bossPairsBySlot.get(slot) ?? [];
       if (bossPairs.length > 0) {
-        const slotGames = state.season.games.filter(
-          (game) => game.phase === 'regular' && game.slot === slot,
-        );
+        const slotGames = state.season.games.filter((game) => game.phase === 'regular' && game.slot === slot);
         for (const pair of bossPairs) {
           const game = slotGames.find(
             (candidate) =>
-              (candidate.homeTeamId === pair.bossTeamId &&
-                candidate.awayTeamId === pair.rivalTeamId) ||
-              (candidate.awayTeamId === pair.bossTeamId &&
-                candidate.homeTeamId === pair.rivalTeamId),
+              (candidate.homeTeamId === pair.bossTeamId && candidate.awayTeamId === pair.rivalTeamId) ||
+              (candidate.awayTeamId === pair.bossTeamId && candidate.homeTeamId === pair.rivalTeamId),
           );
           if (game === undefined) continue;
           const bossHome = game.homeTeamId === pair.bossTeamId;
@@ -2358,13 +1996,7 @@ export function createUniverseAiExperiment(
       return {
         applyToUser: includeUserTeamAsAi,
         rotationFor: (request) => {
-          const plan = runtime.rotationPlanFor(
-            request.state,
-            request.teamId,
-            request.eligible,
-            request.dayOffset,
-            request.teamHealth,
-          );
+          const plan = runtime.rotationPlanFor(request.state, request.teamId, request.eligible, request.dayOffset, request.teamHealth);
           if (plan === null) return null;
           return { minuteTargets: plan.minuteTargets, starters: plan.starters };
         },
@@ -2377,11 +2009,7 @@ export function createUniverseAiExperiment(
       const focus = plan.trainingFocus;
       const focusFamily: UniverseRuntimeProgressionPlan['focusFamily'] =
         focus === null ? null : focus === 'playmaking' || focus === 'iq' ? 'iq' : focus;
-      return {
-        intensity: plan.trainingIntensity,
-        focusFamily,
-        developmentFocus: plan.developmentPlayerId === request.player.playerId,
-      };
+      return { intensity: plan.trainingIntensity, focusFamily, developmentFocus: plan.developmentPlayerId === request.player.playerId };
     },
     rotationPlanFor(state, teamId, eligible, dayOffset, teamHealth) {
       if (mode !== 'living' || !flags.rotations) return null;
@@ -2412,32 +2040,15 @@ export function createUniverseAiExperiment(
           weight *= isYoung ? 1.08 : 1;
         } else if (plan.timeline === 'soft-retool') {
           const headroom = Math.max(0, player.potentialOverall - overall);
-          weight *=
-            isYoung && overall >= 55
-              ? 1.42 + headroom * 0.02
-              : isYoung
-                ? 1.05
-                : player.age >= 30
-                  ? 0.65
-                  : 1;
+          weight *= isYoung && overall >= 55 ? 1.42 + headroom * 0.02 : isYoung ? 1.05 : player.age >= 30 ? 0.65 : 1;
         } else {
           const headroom = Math.max(0, player.potentialOverall - overall);
-          weight *=
-            isYoung && overall >= 55
-              ? 1.85 + headroom * 0.03
-              : isYoung
-                ? 1.08
-                : player.age >= 29
-                  ? 0.35
-                  : 0.78;
+          weight *= isYoung && overall >= 55 ? 1.85 + headroom * 0.03 : isYoung ? 1.08 : player.age >= 29 ? 0.35 : 0.78;
         }
         if (plan.developmentPlayerId === player.playerId) weight *= 1.25;
         if (replacementIds.has(player.playerId)) weight *= 1.35;
         if (gm === 'win-now-desperate') weight *= isProvenVet ? 1.08 : isYoung ? 0.86 : 1;
-        if (
-          gm === 'tank-commander' &&
-          (plan.timeline === 'full-tank' || plan.timeline === 'soft-retool')
-        ) {
+        if (gm === 'tank-commander' && (plan.timeline === 'full-tank' || plan.timeline === 'soft-retool')) {
           weight *= isYoung ? 1.12 : player.age >= 29 ? 0.8 : 1;
         }
         if (gm === 'analytics-lab') {
@@ -2463,8 +2074,7 @@ export function createUniverseAiExperiment(
             right.player.summaryRatings.overallRating - left.player.summaryRatings.overallRating ||
             compareIds(left.player.playerId, right.player.playerId),
         );
-      const contenderLike =
-        plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful';
+      const contenderLike = plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful';
       const teamTopFiveIds = new Set(
         sortedByOverall(state.players.filter((player) => player.teamId === teamId))
           .slice(0, 5)
@@ -2475,27 +2085,19 @@ export function createUniverseAiExperiment(
       const baseRotationTarget = Math.min(plan.rotationSize, available.length);
       const rotationTarget = Math.min(
         available.length,
-        contenderLike && missingKeyPlayer
-          ? Math.min(12, baseRotationTarget + 1)
-          : baseRotationTarget,
+        contenderLike && missingKeyPlayer ? Math.min(12, baseRotationTarget + 1) : baseRotationTarget,
       );
       const specialistSlots = rotationTarget >= 10 ? 2 : 1;
       const coreCount = Math.max(5, Math.min(rotationTarget - specialistSlots, ranked.length));
       const selected = ranked.slice(0, Math.max(1, coreCount));
       const selectedIds = new Set(selected.map((entry) => entry.player.playerId));
-      const benchRolesCovered = new Set(
-        selected.slice(5).map((entry) => classifyUniversePlayerRole(entry.player)),
-      );
-      const specialists = specialistCandidatesFor(
-        available.filter((player) => !selectedIds.has(player.playerId)),
-      ).sort((left, right) => {
+      const benchRolesCovered = new Set(selected.slice(5).map((entry) => classifyUniversePlayerRole(entry.player)));
+      const specialists = specialistCandidatesFor(available.filter((player) => !selectedIds.has(player.playerId))).sort((left, right) => {
         const leftNew = benchRolesCovered.has(classifyUniversePlayerRole(left.player)) ? 0 : 1;
         const rightNew = benchRolesCovered.has(classifyUniversePlayerRole(right.player)) ? 0 : 1;
         if (leftNew !== rightNew) return rightNew - leftNew;
         return (
-          right.score +
-            right.player.summaryRatings.overallRating * 0.12 -
-            (left.score + left.player.summaryRatings.overallRating * 0.12) ||
+          right.score + right.player.summaryRatings.overallRating * 0.12 - (left.score + left.player.summaryRatings.overallRating * 0.12) ||
           compareIds(left.player.playerId, right.player.playerId)
         );
       });
@@ -2504,23 +2106,15 @@ export function createUniverseAiExperiment(
         if (selected.length >= rotationTarget) break;
         if (usedSpecialistKinds.has(candidate.kind)) continue;
         if (selected.some((entry) => entry.player.playerId === candidate.player.playerId)) continue;
-        const baseEntry = ranked.find(
-          (entry) => entry.player.playerId === candidate.player.playerId,
-        );
+        const baseEntry = ranked.find((entry) => entry.player.playerId === candidate.player.playerId);
         usedSpecialistKinds.add(candidate.kind);
         benchRolesCovered.add(classifyUniversePlayerRole(candidate.player));
-        selected.push({
-          player: candidate.player,
-          weight: Math.max(baseEntry?.weight ?? 16, 16 + (candidate.score - 50) * 0.3),
-        });
+        selected.push({ player: candidate.player, weight: Math.max(baseEntry?.weight ?? 16, 16 + (candidate.score - 50) * 0.3) });
         selectedIds.add(candidate.player.playerId);
       }
       if (missingKeyPlayer && contenderLike && selected.length < 12) {
         const youngFill = ranked.find(
-          (entry) =>
-            !selectedIds.has(entry.player.playerId) &&
-            entry.player.age <= 24 &&
-            entry.player.summaryRatings.overallRating >= 55,
+          (entry) => !selectedIds.has(entry.player.playerId) && entry.player.age <= 24 && entry.player.summaryRatings.overallRating >= 55,
         );
         if (youngFill !== undefined) {
           selected.push(youngFill);
@@ -2568,10 +2162,7 @@ export function createUniverseAiExperiment(
           const outgoing = selected[swapIndex];
           if (outgoing === undefined) break;
           selectedIds.delete(outgoing.player.playerId);
-          selected[swapIndex] = {
-            player: incoming.player,
-            weight: Math.max(incoming.weight, outgoing.weight),
-          };
+          selected[swapIndex] = { player: incoming.player, weight: Math.max(incoming.weight, outgoing.weight) };
           selectedIds.add(incoming.player.playerId);
         }
       }
@@ -2584,8 +2175,7 @@ export function createUniverseAiExperiment(
       const cap = Math.max(38, Math.min(44, Math.ceil(Math.max(...weights))));
       const allocation = allocateMinutes(weights, 240, cap);
       ensurePositiveMinutes(allocation);
-      const contenderLoad =
-        plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful';
+      const contenderLoad = plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful';
       if (contenderLoad) {
         const caps = selected.map((entry) => {
           const age = entry.player.age;
@@ -2645,11 +2235,7 @@ export function createUniverseAiExperiment(
           compareIds(left.playerId, right.playerId),
       );
       const starters = pickStarters(rankedByMinutes).slice(0, 5);
-      return {
-        starters,
-        selected: selectedPlayers,
-        minuteTargets,
-      };
+      return { starters, selected: selectedPlayers, minuteTargets };
     },
     trainingIntensityFor(teamId) {
       if (mode !== 'living' || !flags.training) return null;
@@ -2659,9 +2245,7 @@ export function createUniverseAiExperiment(
       if (mode !== 'living' || !flags.rest) return null;
       const plan = plans.get(teamId);
       if (plan === undefined) return null;
-      return plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful'
-        ? 0.74
-        : null;
+      return plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful' ? 0.74 : null;
     },
     teamPlanFor(teamId) {
       return plans.get(teamId) ?? null;
@@ -2681,9 +2265,7 @@ export function createUniverseAiExperiment(
  * State is persisted on `state.livingAi` so reloads resume the same league
  * story.
  */
-export function createUniverseFranchiseAiDriver(
-  initialState: UniverseState,
-): UniverseAiExperimentRuntime | null {
+export function createUniverseFranchiseAiDriver(initialState: UniverseState): UniverseAiExperimentRuntime | null {
   return createUniverseAiExperiment({
     initialState,
     mode: 'living',

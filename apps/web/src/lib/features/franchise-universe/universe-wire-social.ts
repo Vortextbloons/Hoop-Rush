@@ -34,33 +34,13 @@ export interface WireTopic {
 
 const PERSONA_RANGES: Record<
   WirePersona,
-  {
-    likes: [number, number];
-    reposts: [number, number];
-    replies: [number, number];
-    views: [number, number];
-  }
+  { likes: [number, number]; reposts: [number, number]; replies: [number, number]; views: [number, number] }
 > = {
   insider: { likes: [220, 1900], reposts: [35, 320], replies: [24, 260], views: [9000, 64000] },
-  'hot-take': {
-    likes: [650, 9400],
-    reposts: [130, 1450],
-    replies: [190, 2200],
-    views: [16000, 185000],
-  },
+  'hot-take': { likes: [650, 9400], reposts: [130, 1450], replies: [190, 2200], views: [16000, 185000] },
   'stat-nerd': { likes: [90, 1500], reposts: [18, 280], replies: [12, 190], views: [6500, 51000] },
-  'petty-fan': {
-    likes: [160, 3300],
-    reposts: [45, 540],
-    replies: [95, 1050],
-    views: [5500, 42000],
-  },
-  'player-quote': {
-    likes: [320, 2700],
-    reposts: [55, 440],
-    replies: [65, 680],
-    views: [11000, 79000],
-  },
+  'petty-fan': { likes: [160, 3300], reposts: [45, 540], replies: [95, 1050], views: [5500, 42000] },
+  'player-quote': { likes: [320, 2700], reposts: [55, 440], replies: [65, 680], views: [11000, 79000] },
   'captain-obvious': { likes: [24, 520], reposts: [6, 95], replies: [5, 78], views: [2200, 19000] },
 };
 
@@ -116,9 +96,7 @@ export function wireHeatLabel(engagement: WireEngagement): string {
 const POST_AGE_LABELS = ['12m', '38m', '1h', '2h', '4h', '6h', 'Yesterday'] as const;
 
 /** Stable relative timestamp so a post reads like a real timeline entry. */
-export function wirePostAgeLabel(
-  post: Pick<WireFeedPost, 'persona' | 'sparkId' | 'headline'>,
-): string {
+export function wirePostAgeLabel(post: Pick<WireFeedPost, 'persona' | 'sparkId' | 'headline'>): string {
   const random = mulberry32(wirePostHash(post) ^ 0x51ed270b);
   return POST_AGE_LABELS[Math.floor(random() * POST_AGE_LABELS.length)] ?? '1h';
 }
@@ -135,11 +113,7 @@ export function wireTrendingTopics(posts: readonly WireFeedPost[], limit = 5): W
   const add = (label: string, kind: WireTopic['kind'], weight: number) => {
     const key = `${kind}:${label.toLowerCase()}`;
     const existing = topics.get(key);
-    topics.set(key, {
-      label,
-      kind,
-      mentions: (existing?.mentions ?? 0) + weight,
-    });
+    topics.set(key, { label, kind, mentions: (existing?.mentions ?? 0) + weight });
   };
   for (const post of posts) {
     if (post.teamName) add(post.teamName, 'team', 1);
@@ -160,34 +134,10 @@ export function personasInFeed(posts: readonly WireFeedPost[]): WirePersona[] {
 }
 
 const REPLY_AUTHORS: ReadonlyArray<Omit<WireReply, 'text' | 'likes'>> = [
-  {
-    authorName: 'Upper Deck Voice',
-    handle: '@UpperDeckVoice',
-    initials: 'FP',
-    color: '#f59e0b',
-    persona: 'petty-fan',
-  },
-  {
-    authorName: 'Prime Time Takes',
-    handle: '@PrimeTimeTakes',
-    initials: 'DT',
-    color: '#ef4444',
-    persona: 'hot-take',
-  },
-  {
-    authorName: 'Numbers Don’t Lie',
-    handle: '@NumbersDontLie',
-    initials: 'AN',
-    color: '#a78bfa',
-    persona: 'stat-nerd',
-  },
-  {
-    authorName: 'Inside the Tunnel',
-    handle: '@InsideTheTunnel',
-    initials: 'LR',
-    color: '#22c55e',
-    persona: 'player-quote',
-  },
+  { authorName: 'Upper Deck Voice', handle: '@UpperDeckVoice', initials: 'FP', color: '#f59e0b', persona: 'petty-fan' },
+  { authorName: 'Prime Time Takes', handle: '@PrimeTimeTakes', initials: 'DT', color: '#ef4444', persona: 'hot-take' },
+  { authorName: 'Numbers Don’t Lie', handle: '@NumbersDontLie', initials: 'AN', color: '#a78bfa', persona: 'stat-nerd' },
+  { authorName: 'Inside the Tunnel', handle: '@InsideTheTunnel', initials: 'LR', color: '#22c55e', persona: 'player-quote' },
 ];
 
 function replyPool(post: WireFeedPost): string[] {
@@ -222,11 +172,7 @@ export function wireRepliesForPost(post: WireFeedPost): WireReply[] {
         color: '#94a3b8',
         persona: 'captain-obvious',
       };
-    return {
-      ...author,
-      text: pool[poolIndex] ?? 'The timeline is undefeated today.',
-      likes: 12 + Math.floor(random() * 420),
-    };
+    return { ...author, text: pool[poolIndex] ?? 'The timeline is undefeated today.', likes: 12 + Math.floor(random() * 420) };
   });
 }
 
@@ -236,10 +182,7 @@ export interface WireTeamLike {
 }
 
 /** Match a post's free-text team name back to a league team for logo display. */
-export function findWireTeam<T extends WireTeamLike>(
-  teams: readonly T[],
-  teamName: string | null,
-): T | null {
+export function findWireTeam<T extends WireTeamLike>(teams: readonly T[], teamName: string | null): T | null {
   if (!teamName) return null;
   const wanted = teamName.trim().toLowerCase();
   return (

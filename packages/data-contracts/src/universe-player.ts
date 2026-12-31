@@ -4,7 +4,12 @@ import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 import { positionSchema, positionUnionSchema } from './positions.ts';
 import { summaryRatingsSchema } from './player-season.ts';
-import { reconstructedThreePointProfileSchema, simulationAnchorsSchema, simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
+import {
+  reconstructedThreePointProfileSchema,
+  simulationAnchorsSchema,
+  simulationRatingsSchema,
+  simulationTendenciesSchema,
+} from './simulation.ts';
 import { seasonDraftCandidateDurabilitySchema, seasonDraftCandidateStaminaSchema } from './season-draft-catalog.ts';
 import { scoutingLevelSchema } from './draft-lab.ts';
 import { offseasonContractTypeSchema } from './offseason.ts';
@@ -12,12 +17,7 @@ import { progressionTrajectorySchema } from './player-progression.ts';
 import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
 import { _assetIdSchema, _nonnegativeInt, _shortName } from './universe-core.ts';
 
-export const universeContractOptionTypeSchema = z.enum([
-  'none',
-  'team',
-  'player',
-  'early-termination',
-]);
+export const universeContractOptionTypeSchema = z.enum(['none', 'team', 'player', 'early-termination']);
 export const universeContractSchema = z.object({
   salaryDollars: _nonnegativeInt,
   yearsRemaining: z.number().int().min(1).max(5),
@@ -35,57 +35,27 @@ export const universeContractSchema = z.object({
 export type UniverseContract = z.infer<typeof universeContractSchema>;
 
 export const universePositionsSchema = z
-  .object({
-    primary: positionSchema,
-    secondary: z.array(positionSchema).max(4),
-    playable: positionUnionSchema,
-  })
+  .object({ primary: positionSchema, secondary: z.array(positionSchema).max(4), playable: positionUnionSchema })
   .superRefine((positions, ctx) => {
     if (!positions.playable.includes(positions.primary)) {
       addIssue(ctx, ['playable'], 'playable positions must include the primary position');
     }
   });
 /** How a prospect trains and absorbs coaching. Drives progression growth. */
-export const UNIVERSE_WORK_ETHIC_TIERS = [
-  'relentless',
-  'driven',
-  'steady',
-  'inconsistent',
-  'low',
-] as const;
+export const UNIVERSE_WORK_ETHIC_TIERS = ['relentless', 'driven', 'steady', 'inconsistent', 'low'] as const;
 export const universeWorkEthicTierSchema = z.enum(UNIVERSE_WORK_ETHIC_TIERS);
 export type UniverseWorkEthicTier = z.infer<typeof universeWorkEthicTierSchema>;
 
 /** Locker-room character. Drives patience swings and mentorship effects. */
-export const UNIVERSE_CHARACTER_TIERS = [
-  'leader',
-  'professional',
-  'competitive',
-  'quiet',
-  'volatile',
-  'immature',
-] as const;
+export const UNIVERSE_CHARACTER_TIERS = ['leader', 'professional', 'competitive', 'quiet', 'volatile', 'immature'] as const;
 export const universeCharacterTierSchema = z.enum(UNIVERSE_CHARACTER_TIERS);
 export type UniverseCharacterTier = z.infer<typeof universeCharacterTierSchema>;
 
-export const UNIVERSE_INJURY_HISTORY_TIERS = [
-  'clean',
-  'minor',
-  'recurrent',
-  'major-answered',
-  'major-red-flag',
-] as const;
+export const UNIVERSE_INJURY_HISTORY_TIERS = ['clean', 'minor', 'recurrent', 'major-answered', 'major-red-flag'] as const;
 export const universeInjuryHistoryTierSchema = z.enum(UNIVERSE_INJURY_HISTORY_TIERS);
 export type UniverseInjuryHistoryTier = z.infer<typeof universeInjuryHistoryTierSchema>;
 
-export const UNIVERSE_BODY_TYPES = [
-  'compact',
-  'balanced',
-  'stocky',
-  'lanky',
-  'long',
-  'powerful',
-] as const;
+export const UNIVERSE_BODY_TYPES = ['compact', 'balanced', 'stocky', 'lanky', 'long', 'powerful'] as const;
 export const universeBodyTypeSchema = z.enum(UNIVERSE_BODY_TYPES);
 export type UniverseBodyType = z.infer<typeof universeBodyTypeSchema>;
 
@@ -235,13 +205,7 @@ export const universeDevelopmentEntrySchema = z.object({
  * Optional on the player — absent on legacy saves and on players whose
  * mood has never been persisted.
  */
-export const UNIVERSE_DEMAND_STAGES = [
-  'content',
-  'grumbling',
-  'role-pushback',
-  'press-leak',
-  'formal-demand',
-] as const;
+export const UNIVERSE_DEMAND_STAGES = ['content', 'grumbling', 'role-pushback', 'press-leak', 'formal-demand'] as const;
 export const universeDemandStageSchema = z.enum(UNIVERSE_DEMAND_STAGES);
 export type UniverseDemandStage = z.infer<typeof universeDemandStageSchema>;
 

@@ -1,5 +1,20 @@
-import type { CapRushLockedInputs, CapRushApronFact, CapRushPlayoffGamePlan, CapRushPlayoffGameSummary, CapRushStoredPlayoffGame, HavocBattleInput, HavocBattleTape, HavocBattleTeamInput, HavocTeamInput } from '@hoop-rush/data-contracts';
-import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, havocBattleInputSchema } from '@hoop-rush/data-contracts';
+import type {
+  CapRushLockedInputs,
+  CapRushApronFact,
+  CapRushPlayoffGamePlan,
+  CapRushPlayoffGameSummary,
+  CapRushStoredPlayoffGame,
+  HavocBattleInput,
+  HavocBattleTape,
+  HavocBattleTeamInput,
+  HavocTeamInput,
+} from '@hoop-rush/data-contracts';
+import {
+  HAVOC_MUTATION_CATALOG_VERSION,
+  HAVOC_RULES_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  havocBattleInputSchema,
+} from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { battleToSoloResultValidated } from '../havoc/core/battle-adapters.ts';
 import { simulateHavocBattleSummary, simulateValidatedHavocBattleGame } from '../havoc/core/battle-game.ts';
@@ -57,12 +72,7 @@ export function simulateCapRushPlayoffGame(input: {
   if (homeTeam === undefined || awayTeam === undefined) {
     throw new Error('cap rush playoffs: unknown team in the playoff matchup');
   }
-  const humanSide =
-    plan.homeTeamId === locked.human.teamId
-      ? 'home'
-      : plan.awayTeamId === locked.human.teamId
-        ? 'away'
-        : null;
+  const humanSide = plan.homeTeamId === locked.human.teamId ? 'home' : plan.awayTeamId === locked.human.teamId ? 'away' : null;
   const battleInput: HavocBattleInput = havocBattleInputSchema.parse({
     schemaVersion: HAVOC_SCHEMA_VERSION,
     rulesVersion: HAVOC_RULES_VERSION,
@@ -77,17 +87,11 @@ export function simulateCapRushPlayoffGame(input: {
   });
   const apron = humanSide === null ? undefined : capRushApronRuntimeFor(locked, humanSide);
   const withTape = input.includeTape !== false;
-  const fullBattle = withTape
-    ? simulateValidatedHavocBattleGame(battleInput, input.context, { apron })
-    : null;
+  const fullBattle = withTape ? simulateValidatedHavocBattleGame(battleInput, input.context, { apron }) : null;
   const battle = fullBattle ?? simulateHavocBattleSummary(battleInput, input.context, { apron });
   const inputDigest = battle.result.inputDigest;
-  const userResult =
-    humanSide === null ? null : battleToSoloResultValidated(battle.result, humanSide, inputDigest);
-  const resultDigest =
-    userResult === null
-      ? havocBattleGameResultDigest(battle.result)
-      : havocGameResultDigest(userResult);
+  const userResult = humanSide === null ? null : battleToSoloResultValidated(battle.result, humanSide, inputDigest);
+  const resultDigest = userResult === null ? havocBattleGameResultDigest(battle.result) : havocGameResultDigest(userResult);
   const summary: CapRushPlayoffGameSummary = capRushPlayoffSummaryOf({
     plan,
     result: battle.result,
@@ -100,12 +104,7 @@ export function simulateCapRushPlayoffGame(input: {
   const facts = apron?.recordedFacts() ?? [];
   apron?.dispose();
   return {
-    game: {
-      gameId: summary.gameId,
-      summary,
-      audit: { ok: true, findings: [] },
-      result: userResult,
-    },
+    game: { gameId: summary.gameId, summary, audit: { ok: true, findings: [] }, result: userResult },
     inputDigest,
     resultDigest,
     battleInput,

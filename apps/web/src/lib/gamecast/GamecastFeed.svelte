@@ -54,20 +54,9 @@
     <span class="bc-feed-count">{countLabel}</span>
   </header>
   {#if rows.length > 0}
-    <ul
-      class="bc-feed-list"
-      aria-live="polite"
-      style:min-height={listMinHeight}
-      style:height={listFixedHeight}
-    >
+    <ul class="bc-feed-list" aria-live="polite" style:min-height={listMinHeight} style:height={listFixedHeight}>
       {#each rows as line, index (line.key)}
-        <li
-          class="bc-feed-line"
-          class:latest={index === 0}
-          data-offense={line.side}
-          data-tags={showTags}
-          data-negative={line.points < 0}
-        >
+        <li class="bc-feed-line" class:latest={index === 0} data-offense={line.side} data-tags={showTags} data-negative={line.points < 0}>
           <span class="bc-feed-clock">
             {periodLabel(line.period)}
             {clockLabel(line.clockSeconds)}
@@ -81,11 +70,7 @@
           {:else}
             <span class="bc-feed-summary">{line.summary}</span>
             {#if line.points !== 0}
-              <span
-                class="bc-feed-pts"
-                class:text-negative={line.points < 0}
-                data-negative={line.points < 0}
-              >
+              <span class="bc-feed-pts" class:text-negative={line.points < 0} data-negative={line.points < 0}>
                 {line.points > 0 ? '+' : ''}{line.points}
               </span>
             {/if}

@@ -14,10 +14,7 @@ export interface ClassicGuardTarget {
  * may exist in storage, but it is not on screen, so navigating away (e.g.
  * Play 82 into /classic/challenge) must not be blocked or discard it.
  */
-export function classicDraftVisibleToGuard(
-  draft: ClassicDraftState | null,
-  sandboxPreset: boolean,
-): ClassicDraftState | null {
+export function classicDraftVisibleToGuard(draft: ClassicDraftState | null, sandboxPreset: boolean): ClassicDraftState | null {
   return sandboxPreset ? null : draft;
 }
 export function shouldBlockForClassicDraft(draft: ClassicDraftState | null): boolean {

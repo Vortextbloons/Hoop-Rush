@@ -12,45 +12,21 @@ export interface FinishingDemand {
   confidence: number;
 }
 
-export function finishingDemand(
-  player: SimulationPlayer,
-  evidence?: HavocEvidence,
-): FinishingDemand {
+export function finishingDemand(player: SimulationPlayer, evidence?: HavocEvidence): FinishingDemand {
   const parameters = ENGINE_CONSTANTS.offensiveAllocation;
   const anchors = player.anchors;
-  if (
-    evidence?.isAuthoritative('offensive-allocation') !== true &&
-    player.offensiveLoad !== undefined
-  ) {
-    return {
-      ...player.offensiveLoad,
-      attemptsPer36: Math.max(parameters.minimumDemand, player.offensiveLoad.attemptsPer36),
-    };
+  if (evidence?.isAuthoritative('offensive-allocation') !== true && player.offensiveLoad !== undefined) {
+    return { ...player.offensiveLoad, attemptsPer36: Math.max(parameters.minimumDemand, player.offensiveLoad.attemptsPer36) };
   }
-  if (
-    evidence?.isAuthoritative('offensive-allocation') !== true &&
-    anchors &&
-    anchors.minutesPerGame > 0
-  ) {
+  if (evidence?.isAuthoritative('offensive-allocation') !== true && anchors && anchors.minutesPerGame > 0) {
     const observed = anchors.fieldGoalAttemptsPerGame;
     const attempts = observed ?? (player.tendencies.shotRate * 48) / 100;
     const observedAttemptsPer36 = (attempts * 36) / anchors.minutesPerGame;
-    const confidence = Math.min(
-      1,
-      (anchors.gamesPlayed * anchors.minutesPerGame) / parameters.evidenceMinutes,
-    );
-    const skill =
-      (player.ratings.insideScoring +
-        player.ratings.midrange +
-        player.ratings.threePoint +
-        player.ratings.offensiveIq) /
-      400;
+    const confidence = Math.min(1, (anchors.gamesPlayed * anchors.minutesPerGame) / parameters.evidenceMinutes);
+    const skill = (player.ratings.insideScoring + player.ratings.midrange + player.ratings.threePoint + player.ratings.offensiveIq) / 400;
     const prior = parameters.neutralAttemptsPer36 * (0.5 + 0.5 * skill);
     return {
-      attemptsPer36: Math.max(
-        parameters.minimumDemand,
-        observedAttemptsPer36 * confidence + prior * (1 - confidence),
-      ),
+      attemptsPer36: Math.max(parameters.minimumDemand, observedAttemptsPer36 * confidence + prior * (1 - confidence)),
       observedAttemptsPer36,
       source: observed === undefined ? 'derived-attempts' : 'observed-attempts',
       confidence,
@@ -95,8 +71,7 @@ export function shotVolumePenalty(input: {
 }): number {
   const tuner = ENGINE_CONSTANTS.volumeEfficiency;
   if (input.teamFgaPer36 <= 0 || input.projectedAtt36 <= input.baselineAtt36) return 0;
-  const excessUsagePoints =
-    ((input.projectedAtt36 - input.baselineAtt36) / input.teamFgaPer36) * 100;
+  const excessUsagePoints = ((input.projectedAtt36 - input.baselineAtt36) / input.teamFgaPer36) * 100;
   const effective = Math.max(0, excessUsagePoints - tuner.deadbandUsagePoints);
   const tsPoints = Math.min(tuner.maxTsPoints, effective * tuner.tsPointsPerUsagePoint);
   // A make-probability point is worth roughly a TS point (see shooting.ts
@@ -105,15 +80,11 @@ export function shotVolumePenalty(input: {
 }
 
 export function creationResponsibility(player: SimulationPlayer): number {
-  const style =
-    0.5 + (player.tendencies.pickAndRollBallHandlerRate + player.tendencies.isolationRate) / 100;
+  const style = 0.5 + (player.tendencies.pickAndRollBallHandlerRate + player.tendencies.isolationRate) / 100;
   const passing = 0.6 + player.tendencies.passRate / 100;
   const passingSkill = Math.max(0.5, player.ratings.passing / 70);
   return Math.max(
     0.1,
-    creationScore(player) ** 2 *
-      style *
-      passing *
-      passingSkill ** ENGINE_CONSTANTS.offensiveAllocation.creationPassingExponent,
+    creationScore(player) ** 2 * style * passing * passingSkill ** ENGINE_CONSTANTS.offensiveAllocation.creationPassingExponent,
   );
 }

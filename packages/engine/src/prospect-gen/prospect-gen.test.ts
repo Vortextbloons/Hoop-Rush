@@ -1,9 +1,31 @@
 import { describe, expect, test } from 'bun:test';
-import { PROGRESSION_TENDENCY_KEYS, PROSPECT_HIDDEN_ARCS, PROSPECT_REGIONS, REQUIRED_RATING_KEYS, bloodlineParentSchema, draftProspectSchema, franchiseIdSchema, prospectClassThemeSchema, prospectDraftClassSchema, prospectProfileSchema, type DraftTeam } from '@hoop-rush/data-contracts';
+import {
+  PROGRESSION_TENDENCY_KEYS,
+  PROSPECT_HIDDEN_ARCS,
+  PROSPECT_REGIONS,
+  REQUIRED_RATING_KEYS,
+  bloodlineParentSchema,
+  draftProspectSchema,
+  franchiseIdSchema,
+  prospectClassThemeSchema,
+  prospectDraftClassSchema,
+  prospectProfileSchema,
+  type DraftTeam,
+} from '@hoop-rush/data-contracts';
 import { runAutoDraft } from '../draft-lab/auto-draft.ts';
 import { scoutProspect } from '../draft-lab/scouting.ts';
 import { createRng } from '../sim/rng.ts';
-import { generateProspectDraftClass, generateProspectName, isRealLegendName, normalizeNameKey, progressionTrajectoryForArc, REGION_NAME_POOLS, simulateProspectDynasty, toDraftProspect, toScoutedProspect } from './index.ts';
+import {
+  generateProspectDraftClass,
+  generateProspectName,
+  isRealLegendName,
+  normalizeNameKey,
+  progressionTrajectoryForArc,
+  REGION_NAME_POOLS,
+  simulateProspectDynasty,
+  toDraftProspect,
+  toScoutedProspect,
+} from './index.ts';
 import { ORIGIN_PATH_DEFINITIONS } from './backgrounds.ts';
 import { generateProspectCore } from './profiles.ts';
 import { heritageForName } from './names.ts';
@@ -22,11 +44,7 @@ describe('prospect generation determinism', () => {
 
   test('different seed changes the generated history', () => {
     const other = simulateProspectDynasty({ seed: 'prospect-gen-8', classes: 5, classSize: 10 });
-    const baseline = simulateProspectDynasty({
-      seed: 'prospect-gen-7',
-      classes: 5,
-      classSize: 10,
-    });
+    const baseline = simulateProspectDynasty({ seed: 'prospect-gen-7', classes: 5, classSize: 10 });
     expect(other.audit.determinismDigest).not.toBe(baseline.audit.determinismDigest);
   });
 
@@ -47,20 +65,13 @@ describe('name engine and origin pairing', () => {
       expect(pool.cities.length).toBeGreaterThanOrEqual(5);
       for (let index = 0; index < 6; index += 1) {
         const rng = createRng(`region-name-test:${region}:${String(index)}`);
-        const generated = generateProspectName({
-          rng,
-          region,
-          usedNameKeys: new Set(),
-          classSurnames: new Map(),
-        });
+        const generated = generateProspectName({ rng, region, usedNameKeys: new Set(), classSurnames: new Map() });
         const city = pool.cities.find((entry) => entry.city === generated.hometown);
         expect(city).toBeDefined();
         expect(city?.country).toBe(generated.country);
         expect(generated.heritageBucket).toBe(heritageForName(region, generated.lastName));
         expect(generated.displayName).toBe(
-          [generated.firstName, generated.lastName, generated.suffix ?? '']
-            .filter((part) => part.length > 0)
-            .join(' '),
+          [generated.firstName, generated.lastName, generated.suffix ?? ''].filter((part) => part.length > 0).join(' '),
         );
       }
     }
@@ -72,12 +83,7 @@ describe('name engine and origin pairing', () => {
     let initialCount = 0;
     let hyphenCount = 0;
     for (let index = 0; index < 160; index += 1) {
-      const generated = generateProspectName({
-        rng,
-        region: 'us-south',
-        usedNameKeys: new Set(),
-        classSurnames: new Map(),
-      });
+      const generated = generateProspectName({ rng, region: 'us-south', usedNameKeys: new Set(), classSurnames: new Map() });
       if (generated.suffix !== null) suffixCount += 1;
       if (generated.firstName.includes('.')) initialCount += 1;
       if (generated.lastName.includes('-')) hyphenCount += 1;
@@ -134,9 +140,7 @@ describe('full basketball profile validity and background effects', () => {
       expect(prospectProfileSchema.safeParse(prospect).success).toBe(true);
       expect(Object.keys(prospect.ratings).sort()).toEqual([...REQUIRED_RATING_KEYS].sort());
       expect(Object.keys(prospect.ratings).length).toBe(18);
-      expect(Object.keys(prospect.tendencies).sort()).toEqual(
-        [...PROGRESSION_TENDENCY_KEYS].sort(),
-      );
+      expect(Object.keys(prospect.tendencies).sort()).toEqual([...PROGRESSION_TENDENCY_KEYS].sort());
       expect(Object.keys(prospect.tendencies).length).toBe(23);
       for (const key of REQUIRED_RATING_KEYS) {
         const value = prospect.ratings[key];
@@ -190,10 +194,7 @@ describe('full basketball profile validity and background effects', () => {
         expect(player.age).toBeLessThanOrEqual(definition.ageRange[1]);
       }
     }
-    const average = (
-      players: typeof allProspects,
-      pick: (prospect: (typeof allProspects)[number]) => number,
-    ): number =>
+    const average = (players: typeof allProspects, pick: (prospect: (typeof allProspects)[number]) => number): number =>
       players.reduce((sum, player) => sum + pick(player), 0) / Math.max(1, players.length);
     const oneAndDone = byPath.get('one-and-done') ?? [];
     const fourYear = byPath.get('four-year-college') ?? [];
@@ -203,40 +204,22 @@ describe('full basketball profile validity and background effects', () => {
     expect(fourYear.length).toBeGreaterThan(0);
     expect(prep.length).toBeGreaterThan(0);
     expect(overseas.length).toBeGreaterThan(0);
-    expect(average(oneAndDone, (player) => player.age)).toBeLessThan(
-      average(fourYear, (player) => player.age),
+    expect(average(oneAndDone, (player) => player.age)).toBeLessThan(average(fourYear, (player) => player.age));
+    expect(average(fourYear, (player) => (player.originPath === 'four-year-college' ? player.ratings.offensiveIq : 0))).toBeGreaterThan(
+      average(oneAndDone, (player) => (player.originPath === 'one-and-done' ? player.ratings.offensiveIq : 0)),
     );
-    expect(
-      average(fourYear, (player) =>
-        player.originPath === 'four-year-college' ? player.ratings.offensiveIq : 0,
-      ),
-    ).toBeGreaterThan(
-      average(oneAndDone, (player) =>
-        player.originPath === 'one-and-done' ? player.ratings.offensiveIq : 0,
-      ),
-    );
-    expect(
-      average(oneAndDone, (player) => player.trueCeilingOverall - player.trueOverall),
-    ).toBeGreaterThan(
+    expect(average(oneAndDone, (player) => player.trueCeilingOverall - player.trueOverall)).toBeGreaterThan(
       average(fourYear, (player) => player.trueCeilingOverall - player.trueOverall),
     );
-    expect(
-      average(prep, (player) => player.trueCeilingOverall - player.trueOverall),
-    ).toBeGreaterThan(
+    expect(average(prep, (player) => player.trueCeilingOverall - player.trueOverall)).toBeGreaterThan(
       average(fourYear, (player) => player.trueCeilingOverall - player.trueOverall),
     );
-    expect(average(overseas, (player) => player.ratings.passing)).toBeGreaterThan(
-      average(oneAndDone, (player) => player.ratings.passing),
-    );
+    expect(average(overseas, (player) => player.ratings.passing)).toBeGreaterThan(average(oneAndDone, (player) => player.ratings.passing));
   });
 
   test('themes vary, unicorns are hero-dealt and top-three, and all hidden arcs appear', () => {
-    expect(
-      Object.values(dynasty.audit.themeCounts).filter((count) => count > 0).length,
-    ).toBeGreaterThanOrEqual(4);
-    expect(PROSPECT_HIDDEN_ARCS.filter((arc) => dynasty.audit.arcCounts[arc] > 0).length).toBe(
-      PROSPECT_HIDDEN_ARCS.length,
-    );
+    expect(Object.values(dynasty.audit.themeCounts).filter((count) => count > 0).length).toBeGreaterThanOrEqual(4);
+    expect(PROSPECT_HIDDEN_ARCS.filter((arc) => dynasty.audit.arcCounts[arc] > 0).length).toBe(PROSPECT_HIDDEN_ARCS.length);
     expect(dynasty.audit.unicornCount).toBeGreaterThan(0);
     for (const draftClass of dynasty.classes) {
       for (const [index, prospect] of draftClass.prospects.entries()) {
@@ -293,9 +276,7 @@ describe('bloodline hooks', () => {
         classSize: 15,
         bloodlineArchive: [parent],
       });
-      const match = result.draftClass.prospects.find(
-        (prospect) => prospect.bloodline?.parentPlayerId === 'legend-test',
-      );
+      const match = result.draftClass.prospects.find((prospect) => prospect.bloodline?.parentPlayerId === 'legend-test');
       if (match !== undefined) {
         found = match;
         break;
@@ -355,16 +336,10 @@ describe('draft pipeline adapters', () => {
     for (const draftProspect of draftProspects) {
       expect(draftProspectSchema.safeParse(draftProspect).success).toBe(true);
     }
-    const scouted = prospects
-      .slice(0, 6)
-      .map((prospect) => toScoutedProspect(prospect, 'basic', 'adapter-test'));
+    const scouted = prospects.slice(0, 6).map((prospect) => toScoutedProspect(prospect, 'basic', 'adapter-test'));
     expect(scouted[0]?.scoutingLevel).toBe('basic');
     expect(scouted[0]?.displayName).toBe(prospects[0]?.displayName);
-    const directScout = scoutProspect(
-      toDraftProspect(prospects[0] as (typeof prospects)[number]),
-      'basic',
-      createRng('adapter-direct'),
-    );
+    const directScout = scoutProspect(toDraftProspect(prospects[0] as (typeof prospects)[number]), 'basic', createRng('adapter-direct'));
     expect(prospects[0]?.prospectId).toBe(directScout.prospectId);
 
     const teamA: DraftTeam = {

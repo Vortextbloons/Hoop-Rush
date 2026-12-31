@@ -1,13 +1,52 @@
 import { describe, expect, it } from 'bun:test';
-import type { HavocCatalog, HavocDraftOffer, HavocMultiplayerCommandPayload, HavocMultiplayerDraftState, Position, SeasonDraftCandidate, SeasonDraftCatalog, Seed } from '@hoop-rush/data-contracts';
-import { HAVOC_CURATED_RECIPE, POSITIONS, canonicalJson, havocMultiplayerDraftStateSchema, havocMultiplayerGameSeed, havocOverallInCuratedBand, playerIdSchema, seasonDigestHex, seasonKeySchema } from '@hoop-rush/data-contracts';
+import type {
+  HavocCatalog,
+  HavocDraftOffer,
+  HavocMultiplayerCommandPayload,
+  HavocMultiplayerDraftState,
+  Position,
+  SeasonDraftCandidate,
+  SeasonDraftCatalog,
+  Seed,
+} from '@hoop-rush/data-contracts';
+import {
+  HAVOC_CURATED_RECIPE,
+  POSITIONS,
+  canonicalJson,
+  havocMultiplayerDraftStateSchema,
+  havocMultiplayerGameSeed,
+  havocOverallInCuratedBand,
+  playerIdSchema,
+  seasonDigestHex,
+  seasonKeySchema,
+} from '@hoop-rush/data-contracts';
 import { havocMultiplayerByteDraw } from './seed-parity.ts';
 import { buildHavocCard, buildHavocSourcePlayer, buildHavocVersionSet } from '@hoop-rush/test-fixtures';
 import { HavocCatalogCoverageError } from '../api.ts';
 import { AdaptHavocCatalog } from '../catalog.ts';
-import { HAVOC_TEST_RUN_SEED, buildHavocCatalogFixture, buildHavocCatalogSource, buildHavocEraProfileFixture, buildHavocEnvironmentFixture, customCandidate, customCatalog, fillerCandidates, testSeed } from '../havoc-test-support.ts';
+import {
+  HAVOC_TEST_RUN_SEED,
+  buildHavocCatalogFixture,
+  buildHavocCatalogSource,
+  buildHavocEraProfileFixture,
+  buildHavocEnvironmentFixture,
+  customCandidate,
+  customCatalog,
+  fillerCandidates,
+  testSeed,
+} from '../havoc-test-support.ts';
 import type { HavocMultiplayerDraftCommandPayload, HavocMultiplayerDraftEnvironment, HavocMultiplayerDraftSettings } from './draft.ts';
-import { applyHavocMultiplayerDraftCommand, buildHavocMultiplayerGameInput, buildHavocMultiplayerTeam, createHavocMultiplayerDraft, defaultHavocMultiplayerDraftSettings, generateHavocMultiplayerOffer, havocMultiplayerDraftLogicOf, havocMultiplayerTimeoutPick, replayHavocMultiplayerDraft } from './draft.ts';
+import {
+  applyHavocMultiplayerDraftCommand,
+  buildHavocMultiplayerGameInput,
+  buildHavocMultiplayerTeam,
+  createHavocMultiplayerDraft,
+  defaultHavocMultiplayerDraftSettings,
+  generateHavocMultiplayerOffer,
+  havocMultiplayerDraftLogicOf,
+  havocMultiplayerTimeoutPick,
+  replayHavocMultiplayerDraft,
+} from './draft.ts';
 import { havocMultiplayerCuratedAssignments } from './curated.ts';
 
 const fixture = buildHavocCatalogFixture();
@@ -96,14 +135,7 @@ function draftablePersonFixtureCandidates(): SeasonDraftCandidate[] {
 
 function lowOverallCandidates(): SeasonDraftCandidate[] {
   return [
-    customCandidate({
-      playerId: 'p-low',
-      seasonKey: '1995-96',
-      franchiseId: 'lakers',
-      index: 0,
-      playable: ['PG'],
-      overall: 1,
-    }),
+    customCandidate({ playerId: 'p-low', seasonKey: '1995-96', franchiseId: 'lakers', index: 0, playable: ['PG'], overall: 1 }),
     ...fillerCandidates('p-fill', POSITION_FILLERS, 10, 60),
   ];
 }
@@ -170,13 +202,7 @@ function playFullDraft(
     if (offer === null) throw new Error('drafting state has no offer');
     offers.push(offer);
     const payload = firstCardPayload(state);
-    const outcome = applyHavocMultiplayerDraftCommand(
-      state,
-      payload,
-      catalog,
-      draftEnvironment,
-      settings,
-    );
+    const outcome = applyHavocMultiplayerDraftCommand(state, payload, catalog, draftEnvironment, settings);
     expect(outcome.receipt.accepted).toBe(true);
     commands.push(payload);
     state = outcome.state;
@@ -186,18 +212,8 @@ function playFullDraft(
 
 describe('havoc multiplayer draft', () => {
   it('creates a deterministic alternating draft with per-turn offers', () => {
-    const first = createHavocMultiplayerDraft(
-      HAVOC_TEST_RUN_SEED,
-      fixture.adapted,
-      environment,
-      STANDARD,
-    );
-    const second = createHavocMultiplayerDraft(
-      HAVOC_TEST_RUN_SEED,
-      fixture.adapted,
-      environment,
-      STANDARD,
-    );
+    const first = createHavocMultiplayerDraft(HAVOC_TEST_RUN_SEED, fixture.adapted, environment, STANDARD);
+    const second = createHavocMultiplayerDraft(HAVOC_TEST_RUN_SEED, fixture.adapted, environment, STANDARD);
     expect(canonicalJson(first)).toBe(canonicalJson(second));
     expect(first.status).toBe('drafting');
     expect(first.turnOrdinal).toBe(0);
@@ -208,11 +224,7 @@ describe('havoc multiplayer draft', () => {
     expect(first.offer?.round).toBe(1);
     expect(new Set(first.offer?.cards.map((card) => card.source.playerId)).size).toBe(3);
 
-    const { state, offers, commands } = playFullDraft(
-      HAVOC_TEST_RUN_SEED,
-      fixture.adapted,
-      environment,
-    );
+    const { state, offers, commands } = playFullDraft(HAVOC_TEST_RUN_SEED, fixture.adapted, environment);
     expect(state.status).toBe('complete');
     expect(state.turnOrdinal).toBe(10);
     expect(state.revision).toBe(10);
@@ -240,28 +252,20 @@ describe('havoc multiplayer draft', () => {
     expect(new Set(offers.map((offer) => offer.offerId)).size).toBe(10);
 
     state.picks.forEach((pick, index) => {
-      const expectedPicker =
-        index % 2 === 0 ? state.firstPicker : state.firstPicker === 'p1' ? 'p2' : 'p1';
+      const expectedPicker = index % 2 === 0 ? state.firstPicker : state.firstPicker === 'p1' ? 'p2' : 'p1';
       expect(pick.participantId).toBe(expectedPicker);
       expect(pick.turnOrdinal).toBe(index);
       expect(pick.slot).toBe(POSITIONS[Math.floor(index / 2)] as Position);
     });
     for (const participantId of ['p1', 'p2'] as const) {
-      const slots = state.picks
-        .filter((pick) => pick.participantId === participantId)
-        .map((pick) => pick.slot);
+      const slots = state.picks.filter((pick) => pick.participantId === participantId).map((pick) => pick.slot);
       expect(slots).toEqual(['PG', 'SG', 'SF', 'PF', 'C']);
     }
     expect(state.claimedPlayerIds).toEqual(state.picks.map((pick) => pick.claimKey.playerId));
   });
 
   it('rejects commands that do not match the active turn, offer, card, or phase', () => {
-    const state = createHavocMultiplayerDraft(
-      HAVOC_TEST_RUN_SEED,
-      fixture.adapted,
-      environment,
-      STANDARD,
-    );
+    const state = createHavocMultiplayerDraft(HAVOC_TEST_RUN_SEED, fixture.adapted, environment, STANDARD);
     const offer = state.offer;
     if (offer === null) throw new Error('draft has no offer');
     const payload = firstCardPayload(state);
@@ -273,11 +277,7 @@ describe('havoc multiplayer draft', () => {
       environment,
       STANDARD,
     );
-    expect(wrongTurn.receipt).toEqual({
-      accepted: false,
-      rejectionCode: 'wrong-turn',
-      revision: state.revision,
-    });
+    expect(wrongTurn.receipt).toEqual({ accepted: false, rejectionCode: 'wrong-turn', revision: state.revision });
     expect(wrongTurn.state).toBe(state);
 
     const wrongOffer = applyHavocMultiplayerDraftCommand(
@@ -302,13 +302,7 @@ describe('havoc multiplayer draft', () => {
 
     const wrongClaim = applyHavocMultiplayerDraftCommand(
       state,
-      {
-        ...payload,
-        claimKey: {
-          playerId: playerIdSchema.parse('p-unknown'),
-          seasonKey: payload.claimKey.seasonKey,
-        },
-      },
+      { ...payload, claimKey: { playerId: playerIdSchema.parse('p-unknown'), seasonKey: payload.claimKey.seasonKey } },
       fixture.adapted,
       environment,
       STANDARD,
@@ -316,13 +310,7 @@ describe('havoc multiplayer draft', () => {
     expect(wrongClaim.receipt.rejectionCode).toBe('offer-mismatch');
     expect(wrongClaim.state).toBe(state);
 
-    const notDraftCommand = applyHavocMultiplayerDraftCommand(
-      state,
-      { kind: 'ready' },
-      fixture.adapted,
-      environment,
-      STANDARD,
-    );
+    const notDraftCommand = applyHavocMultiplayerDraftCommand(state, { kind: 'ready' }, fixture.adapted, environment, STANDARD);
     expect(notDraftCommand.receipt.rejectionCode).toBe('unknown-command');
     expect(notDraftCommand.state).toBe(state);
 
@@ -339,34 +327,17 @@ describe('havoc multiplayer draft', () => {
   });
 
   it('enforces one reroll per participant and rerolls to a different offer', () => {
-    const state = createHavocMultiplayerDraft(
-      HAVOC_TEST_RUN_SEED,
-      fixture.adapted,
-      environment,
-      STANDARD,
-    );
+    const state = createHavocMultiplayerDraft(HAVOC_TEST_RUN_SEED, fixture.adapted, environment, STANDARD);
     const active = state.activeParticipantId;
     const offer = state.offer;
     if (active === null || offer === null) throw new Error('draft has no active offer');
-    const reroll: HavocMultiplayerDraftCommandPayload = {
-      kind: 'reroll',
-      turnOrdinal: state.turnOrdinal,
-      offerId: offer.offerId,
-    };
-    const rerolled = applyHavocMultiplayerDraftCommand(
-      state,
-      reroll,
-      fixture.adapted,
-      environment,
-      STANDARD,
-    );
+    const reroll: HavocMultiplayerDraftCommandPayload = { kind: 'reroll', turnOrdinal: state.turnOrdinal, offerId: offer.offerId };
+    const rerolled = applyHavocMultiplayerDraftCommand(state, reroll, fixture.adapted, environment, STANDARD);
     expect(rerolled.receipt.accepted).toBe(true);
     expect(rerolled.state.revision).toBe(state.revision + 1);
     expect(rerolled.state.rerollsUsed[active]).toBe(1);
     expect(rerolled.state.offer?.offerIndex).toBe(1);
-    expect(rerolled.state.offer?.cards.map((card) => card.cardId)).not.toEqual(
-      offer.cards.map((card) => card.cardId),
-    );
+    expect(rerolled.state.offer?.cards.map((card) => card.cardId)).not.toEqual(offer.cards.map((card) => card.cardId));
     expect(new Set(rerolled.state.offer?.cards.map((card) => card.source.playerId)).size).toBe(3);
 
     const second = applyHavocMultiplayerDraftCommand(
@@ -404,48 +375,23 @@ describe('havoc multiplayer draft', () => {
   });
 
   it('replays the accepted command log to identical deterministic state', () => {
-    let state = createHavocMultiplayerDraft(
-      HAVOC_TEST_RUN_SEED,
-      fixture.adapted,
-      environment,
-      STANDARD,
-    );
+    let state = createHavocMultiplayerDraft(HAVOC_TEST_RUN_SEED, fixture.adapted, environment, STANDARD);
     const commands: HavocMultiplayerDraftCommandPayload[] = [];
     const offer = state.offer;
     if (offer === null) throw new Error('draft has no offer');
-    const reroll: HavocMultiplayerDraftCommandPayload = {
-      kind: 'reroll',
-      turnOrdinal: state.turnOrdinal,
-      offerId: offer.offerId,
-    };
-    const rerolled = applyHavocMultiplayerDraftCommand(
-      state,
-      reroll,
-      fixture.adapted,
-      environment,
-      STANDARD,
-    );
+    const reroll: HavocMultiplayerDraftCommandPayload = { kind: 'reroll', turnOrdinal: state.turnOrdinal, offerId: offer.offerId };
+    const rerolled = applyHavocMultiplayerDraftCommand(state, reroll, fixture.adapted, environment, STANDARD);
     expect(rerolled.receipt.accepted).toBe(true);
     commands.push(reroll);
     state = rerolled.state;
     while (state.status === 'drafting') {
       const payload = firstCardPayload(state);
-      const outcome = applyHavocMultiplayerDraftCommand(
-        state,
-        payload,
-        fixture.adapted,
-        environment,
-        STANDARD,
-      );
+      const outcome = applyHavocMultiplayerDraftCommand(state, payload, fixture.adapted, environment, STANDARD);
       expect(outcome.receipt.accepted).toBe(true);
       commands.push(payload);
       state = outcome.state;
     }
-    const roomLog: HavocMultiplayerCommandPayload[] = [
-      { kind: 'ready' },
-      { kind: 'start' },
-      ...commands,
-    ];
+    const roomLog: HavocMultiplayerCommandPayload[] = [{ kind: 'ready' }, { kind: 'start' }, ...commands];
     const replay = replayHavocMultiplayerDraft({
       rootSeed: HAVOC_TEST_RUN_SEED,
       catalog: fixture.adapted,
@@ -468,12 +414,7 @@ describe('havoc multiplayer draft', () => {
   });
 
   it('resolves timeout picks deterministically from the current offer', () => {
-    const state = createHavocMultiplayerDraft(
-      HAVOC_TEST_RUN_SEED,
-      fixture.adapted,
-      environment,
-      STANDARD,
-    );
+    const state = createHavocMultiplayerDraft(HAVOC_TEST_RUN_SEED, fixture.adapted, environment, STANDARD);
     const first = havocMultiplayerTimeoutPick(state, fixture.adapted, environment);
     const second = havocMultiplayerTimeoutPick(state, fixture.adapted, environment);
     expect(first).toEqual(second);
@@ -485,13 +426,7 @@ describe('havoc multiplayer draft', () => {
       offerId: state.offer?.offerId ?? '',
       cardId: first.cardId,
     };
-    const outcome = applyHavocMultiplayerDraftCommand(
-      state,
-      payload,
-      fixture.adapted,
-      environment,
-      STANDARD,
-    );
+    const outcome = applyHavocMultiplayerDraftCommand(state, payload, fixture.adapted, environment, STANDARD);
     expect(outcome.receipt.accepted).toBe(true);
     expect(outcome.state.turnOrdinal).toBe(state.turnOrdinal + 1);
     expect(outcome.state.picks[0]?.card.cardId).toBe(first.cardId);
@@ -499,9 +434,7 @@ describe('havoc multiplayer draft', () => {
   });
 
   it('excludes every season of a drafted person globally', () => {
-    const { adapted, environment: customEnvironment } = adaptedFixture(
-      customCatalog(personFixtureCandidates()),
-    );
+    const { adapted, environment: customEnvironment } = adaptedFixture(customCatalog(personFixtureCandidates()));
     let sawSharedUnclaimed = false;
     for (let index = 0; index < 120; index += 1) {
       const offer = generateHavocMultiplayerOffer(
@@ -544,23 +477,15 @@ describe('havoc multiplayer draft', () => {
     let found: { seed: Seed; state: HavocMultiplayerDraftState } | null = null;
     for (let index = 0; index < 80 && found === null; index += 1) {
       const seed = testSeed(`havoc-mp-drafted-person-${String(index)}`);
-      const state = createHavocMultiplayerDraft(
-        seed,
-        draftable.adapted,
-        draftable.environment,
-        STANDARD,
-      );
+      const state = createHavocMultiplayerDraft(seed, draftable.adapted, draftable.environment, STANDARD);
       if (state.offer?.cards.some((card) => card.source.playerId === 'p-shared')) {
         found = { seed, state };
       }
     }
     expect(found).not.toBeNull();
     if (found === null) return;
-    const card = found.state.offer?.cards.find(
-      (candidate) => candidate.source.playerId === 'p-shared',
-    );
-    if (card === undefined || card.source.seasonKey === null)
-      throw new Error('missing shared card');
+    const card = found.state.offer?.cards.find((candidate) => candidate.source.playerId === 'p-shared');
+    if (card === undefined || card.source.seasonKey === null) throw new Error('missing shared card');
     let state = found.state;
     const picked = applyHavocMultiplayerDraftCommand(
       state,
@@ -583,13 +508,7 @@ describe('havoc multiplayer draft', () => {
       for (const candidate of offer.cards) {
         expect(candidate.source.playerId).not.toBe('p-shared');
       }
-      const outcome = applyHavocMultiplayerDraftCommand(
-        state,
-        firstCardPayload(state),
-        draftable.adapted,
-        draftable.environment,
-        STANDARD,
-      );
+      const outcome = applyHavocMultiplayerDraftCommand(state, firstCardPayload(state), draftable.adapted, draftable.environment, STANDARD);
       expect(outcome.receipt.accepted).toBe(true);
       state = outcome.state;
     }
@@ -597,9 +516,7 @@ describe('havoc multiplayer draft', () => {
   });
 
   it('groups traded variants of one person-season as a single sampling unit', () => {
-    const { adapted, environment: customEnvironment } = adaptedFixture(
-      customCatalog(personFixtureCandidates()),
-    );
+    const { adapted, environment: customEnvironment } = adaptedFixture(customCatalog(personFixtureCandidates()));
     const variants = new Set<string>();
     let sawOtherSeason = false;
     for (let index = 0; index < 200; index += 1) {
@@ -631,9 +548,7 @@ describe('havoc multiplayer draft', () => {
   });
 
   it('draws standard offers inside a ±3 target overall window', () => {
-    const { adapted, environment: customEnvironment } = adaptedFixture(
-      customCatalog(lowOverallCandidates()),
-    );
+    const { adapted, environment: customEnvironment } = adaptedFixture(customCatalog(lowOverallCandidates()));
     for (let index = 0; index < 40; index += 1) {
       const offer = generateHavocMultiplayerOffer(
         {
@@ -657,18 +572,12 @@ describe('havoc multiplayer draft', () => {
   it('rejects unsupported rules versions', () => {
     expect(havocMultiplayerDraftLogicOf(STANDARD)).toBe('balanced');
     expect(havocMultiplayerDraftLogicOf(CURATED)).toBe('curated');
-    expect(() =>
-      havocMultiplayerDraftLogicOf({ variant: 'standard', rulesVersion: 'havoc-rules-v0' }),
-    ).toThrow();
-    expect(() =>
-      havocMultiplayerDraftLogicOf({ variant: 'standard', rulesVersion: 'havoc-rules-v5' }),
-    ).toThrow();
+    expect(() => havocMultiplayerDraftLogicOf({ variant: 'standard', rulesVersion: 'havoc-rules-v0' })).toThrow();
+    expect(() => havocMultiplayerDraftLogicOf({ variant: 'standard', rulesVersion: 'havoc-rules-v5' })).toThrow();
   });
 
   it('guarantees each Curated participant the fixed tier recipe', () => {
-    const { adapted, environment: customEnvironment } = adaptedFixture(
-      customCatalog(bandedCandidates()),
-    );
+    const { adapted, environment: customEnvironment } = adaptedFixture(customCatalog(bandedCandidates()));
     for (const seedString of ['havoc-mp-curated-0', 'havoc-mp-curated-1', 'havoc-mp-curated-2']) {
       const seed = testSeed(seedString);
       const { state, offers } = playFullDraft(seed, adapted, customEnvironment, CURATED);
@@ -683,8 +592,7 @@ describe('havoc multiplayer draft', () => {
       }
       const assignments = havocMultiplayerCuratedAssignments(seed, customEnvironment.rngFactory);
       offers.forEach((offer, turnOrdinal) => {
-        const picker =
-          turnOrdinal % 2 === 0 ? state.firstPicker : state.firstPicker === 'p1' ? 'p2' : 'p1';
+        const picker = turnOrdinal % 2 === 0 ? state.firstPicker : state.firstPicker === 'p1' ? 'p2' : 'p1';
         const roundIndex = Math.floor(turnOrdinal / 2);
         const band = assignments[picker][roundIndex];
         if (band === undefined) throw new Error('curated assignment underflow');
@@ -698,22 +606,12 @@ describe('havoc multiplayer draft', () => {
   });
 
   it('restricts Curated rerolls to the assigned tier and window', () => {
-    const { adapted, environment: customEnvironment } = adaptedFixture(
-      customCatalog(bandedCandidates()),
-    );
-    const state = createHavocMultiplayerDraft(
-      testSeed('havoc-mp-curated-reroll'),
-      adapted,
-      customEnvironment,
-      CURATED,
-    );
+    const { adapted, environment: customEnvironment } = adaptedFixture(customCatalog(bandedCandidates()));
+    const state = createHavocMultiplayerDraft(testSeed('havoc-mp-curated-reroll'), adapted, customEnvironment, CURATED);
     const active = state.activeParticipantId;
     const offer = state.offer;
     if (active === null || offer === null) throw new Error('draft has no active offer');
-    const assignments = havocMultiplayerCuratedAssignments(
-      testSeed('havoc-mp-curated-reroll'),
-      customEnvironment.rngFactory,
-    );
+    const assignments = havocMultiplayerCuratedAssignments(testSeed('havoc-mp-curated-reroll'), customEnvironment.rngFactory);
     const reroll = applyHavocMultiplayerDraftCommand(
       state,
       { kind: 'reroll', turnOrdinal: state.turnOrdinal, offerId: offer.offerId },
@@ -724,9 +622,7 @@ describe('havoc multiplayer draft', () => {
     expect(reroll.receipt.accepted).toBe(true);
     const rerolled = reroll.state.offer;
     if (rerolled === null) throw new Error('reroll has no offer');
-    expect(rerolled.cards.map((card) => card.cardId)).not.toEqual(
-      offer.cards.map((card) => card.cardId),
-    );
+    expect(rerolled.cards.map((card) => card.cardId)).not.toEqual(offer.cards.map((card) => card.cardId));
     const band = assignments[active][0];
     if (band === undefined) throw new Error('curated assignment underflow');
     for (const card of rerolled.cards) {
@@ -739,34 +635,11 @@ describe('havoc multiplayer draft', () => {
   it('excludes out-of-tier overalls at a Curated band boundary', () => {
     const boundaryCandidates: SeasonDraftCandidate[] = [
       ...bandedCandidates(),
-      customCandidate({
-        playerId: 'p-boundary',
-        seasonKey: '1995-96',
-        franchiseId: 'lakers',
-        index: 900,
-        playable: ['PG'],
-        overall: 79,
-      }),
-      customCandidate({
-        playerId: 'p-boundary',
-        seasonKey: '1996-97',
-        franchiseId: 'lakers',
-        index: 901,
-        playable: ['PG'],
-        overall: 85,
-      }),
-      customCandidate({
-        playerId: 'p-below',
-        seasonKey: '1995-96',
-        franchiseId: 'celtics',
-        index: 902,
-        playable: ['PG'],
-        overall: 79,
-      }),
+      customCandidate({ playerId: 'p-boundary', seasonKey: '1995-96', franchiseId: 'lakers', index: 900, playable: ['PG'], overall: 79 }),
+      customCandidate({ playerId: 'p-boundary', seasonKey: '1996-97', franchiseId: 'lakers', index: 901, playable: ['PG'], overall: 85 }),
+      customCandidate({ playerId: 'p-below', seasonKey: '1995-96', franchiseId: 'celtics', index: 902, playable: ['PG'], overall: 79 }),
     ];
-    const { adapted, environment: customEnvironment } = adaptedFixture(
-      customCatalog(boundaryCandidates),
-    );
+    const { adapted, environment: customEnvironment } = adaptedFixture(customCatalog(boundaryCandidates));
     let sawBoundary = false;
     for (let index = 0; index < 200; index += 1) {
       const seed = testSeed(`havoc-mp-curated-boundary-${String(index)}`);
@@ -792,8 +665,7 @@ describe('havoc multiplayer draft', () => {
 
   it('requires both teams to fill every remaining Curated tier', () => {
     const oneMidGuard = bandedCandidates().filter(
-      (candidate) =>
-        candidate.playerId === 'p-band-pg-mid-0' || !candidate.playerId.includes('-mid-'),
+      (candidate) => candidate.playerId === 'p-band-pg-mid-0' || !candidate.playerId.includes('-mid-'),
     );
     const { adapted, environment: customEnvironment } = adaptedFixture(customCatalog(oneMidGuard));
     let found: Seed | null = null;
@@ -804,9 +676,7 @@ describe('havoc multiplayer draft', () => {
     }
     expect(found).not.toBeNull();
     if (found === null) return;
-    expect(() => createHavocMultiplayerDraft(found, adapted, customEnvironment, CURATED)).toThrow(
-      HavocCatalogCoverageError,
-    );
+    expect(() => createHavocMultiplayerDraft(found, adapted, customEnvironment, CURATED)).toThrow(HavocCatalogCoverageError);
   });
 
   it('derives independent fixed Curated tier assignments per participant', () => {
@@ -828,9 +698,7 @@ describe('havoc multiplayer draft', () => {
   });
 
   it('reports catalog coverage when Curated cannot fill an assigned tier', () => {
-    const withoutHigh = bandedCandidates().filter(
-      (candidate) => candidate.summaryRatings.overallRating < 90,
-    );
+    const withoutHigh = bandedCandidates().filter((candidate) => candidate.summaryRatings.overallRating < 90);
     const { adapted, environment: customEnvironment } = adaptedFixture(customCatalog(withoutHigh));
     let found: Seed | null = null;
     for (let index = 0; index < 200 && found === null; index += 1) {
@@ -841,20 +709,14 @@ describe('havoc multiplayer draft', () => {
     }
     expect(found).not.toBeNull();
     if (found === null) return;
-    expect(() => createHavocMultiplayerDraft(found, adapted, customEnvironment, CURATED)).toThrow(
-      HavocCatalogCoverageError,
-    );
+    expect(() => createHavocMultiplayerDraft(found, adapted, customEnvironment, CURATED)).toThrow(HavocCatalogCoverageError);
   });
 
   it('replays Curated drafts identically and refuses to reinterpret them as standard', () => {
-    const { adapted, environment: customEnvironment } = adaptedFixture(
-      customCatalog(bandedCandidates()),
-    );
+    const { adapted, environment: customEnvironment } = adaptedFixture(customCatalog(bandedCandidates()));
     const seed = testSeed('havoc-mp-curated-replay');
     const { state, commands } = playFullDraft(seed, adapted, customEnvironment, CURATED);
-    const commandsOnly = commands.filter(
-      (payload) => payload.kind === 'pick' || payload.kind === 'reroll',
-    );
+    const commandsOnly = commands.filter((payload) => payload.kind === 'pick' || payload.kind === 'reroll');
     const replay = replayHavocMultiplayerDraft({
       rootSeed: seed,
       catalog: adapted,
@@ -875,18 +737,12 @@ describe('havoc multiplayer draft', () => {
   });
 
   it('completes ten picks with valid slot coverage across seeds', () => {
-    for (const seedString of [
-      'havoc-mp-feasibility-0',
-      'havoc-mp-feasibility-1',
-      'havoc-mp-feasibility-2',
-    ]) {
+    for (const seedString of ['havoc-mp-feasibility-0', 'havoc-mp-feasibility-1', 'havoc-mp-feasibility-2']) {
       const { state } = playFullDraft(testSeed(seedString), fixture.adapted, environment);
       expect(state.status).toBe('complete');
       expect(state.picks).toHaveLength(10);
       for (const participantId of ['p1', 'p2'] as const) {
-        const slots = state.picks
-          .filter((pick) => pick.participantId === participantId)
-          .map((pick) => pick.slot);
+        const slots = state.picks.filter((pick) => pick.participantId === participantId).map((pick) => pick.slot);
         expect(slots).toEqual(['PG', 'SG', 'SF', 'PF', 'C']);
       }
     }
@@ -938,9 +794,7 @@ describe('havoc multiplayer draft', () => {
       expect(replacement.kind).toBe('replacement');
       expect(replacement.mutationPackage).toEqual([]);
       expect(replacement.ownerInstanceId).toBe(starter?.instanceId as string | null);
-      expect(replacement.source.playerId).toBe(
-        starter?.source.playerId as typeof replacement.source.playerId,
-      );
+      expect(replacement.source.playerId).toBe(starter?.source.playerId as typeof replacement.source.playerId);
     });
 
     const input = buildHavocMultiplayerGameInput({
@@ -978,19 +832,13 @@ describe('havoc multiplayer draft', () => {
             playerId: playerIdSchema.parse(`p-clone-${participantId}-${slot.toLowerCase()}`),
             positions: [slot],
           }),
-          mutations:
-            slotIndex === 0
-              ? [{ mutationId: 'clone-army' }]
-              : [{ mutationId: 'growth-spurt', sampledHeightDelta: 8 }],
+          mutations: slotIndex === 0 ? [{ mutationId: 'clone-army' }] : [{ mutationId: 'growth-spurt', sampledHeightDelta: 8 }],
         });
         return {
           turnOrdinal: slotIndex * 2 + (participantId === 'p1' ? 0 : 1),
           participantId,
           slot,
-          claimKey: {
-            playerId: card.source.playerId,
-            seasonKey: card.source.seasonKey ?? seasonKeySchema.parse('1996-97'),
-          },
+          claimKey: { playerId: card.source.playerId, seasonKey: card.source.seasonKey ?? seasonKeySchema.parse('1996-97') },
           card,
         };
       });

@@ -42,10 +42,7 @@
     height: 2.5rem;
     padding: 0.22rem;
     border-radius: 999px;
-    background: conic-gradient(
-      var(--ui-ring-color) 0 var(--ui-ring-pct),
-      #2a2d3a var(--ui-ring-pct) 100%
-    );
+    background: conic-gradient(var(--ui-ring-color) 0 var(--ui-ring-pct), #2a2d3a var(--ui-ring-pct) 100%);
     box-shadow:
       0 6px 16px -10px rgb(0 0 0 / 0.85),
       inset 0 0 0 1px rgb(255 255 255 / 0.08);

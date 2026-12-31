@@ -35,8 +35,6 @@
   {userTeamId}
   ariaLabel="Playoff bracket"
   onTeamSelect={onTeamSelect ?? null}
-  onSeriesSelect={onSeriesSelect === undefined
-    ? null
-    : (entry) => onSeriesSelect(entry as CapRushPlayoffSeries)}
+  onSeriesSelect={onSeriesSelect === undefined ? null : (entry) => onSeriesSelect(entry as CapRushPlayoffSeries)}
   {selectedSeriesId}
 />

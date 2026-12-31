@@ -27,12 +27,7 @@ export const universeTeamDiagnosticSchema = z.object({
   topFiveOvrMean: num,
   payrollDollars: num.int().nonnegative(),
   payrollToCapLine: num,
-  payrollTier: z.enum([
-    'under-cap',
-    'over-cap-below-first-apron',
-    'between-aprons',
-    'above-second-apron',
-  ]),
+  payrollTier: z.enum(['under-cap', 'over-cap-below-first-apron', 'between-aprons', 'above-second-apron']),
   expiringCount: num.int().nonnegative(),
   starCount: num.int().nonnegative(),
   starPatienceMean: nullableNum,
@@ -104,10 +99,7 @@ export const universeSeasonDiagnosticSchema = z.object({
     tradeDemandCumulative: num.int().nonnegative(),
     evaluated: z.boolean(),
   }),
-  aiTrades: z.object({
-    inSeason: num.int().nonnegative(),
-    cumulative: num.int().nonnegative(),
-  }),
+  aiTrades: z.object({ inSeason: num.int().nonnegative(), cumulative: num.int().nonnegative() }),
   core: z.object({
     tracked: num.int().nonnegative(),
     retainedOnUserTeam: num.int().nonnegative(),
@@ -167,9 +159,7 @@ export const universeDiagnosticsTimelineEntrySchema = z.object({
   tradesInSeason: num.int().nonnegative(),
   draftPicksInSeason: num.int().nonnegative(),
 });
-export type UniverseDiagnosticsTimelineEntry = z.infer<
-  typeof universeDiagnosticsTimelineEntrySchema
->;
+export type UniverseDiagnosticsTimelineEntry = z.infer<typeof universeDiagnosticsTimelineEntrySchema>;
 
 export const universeDiagnosticsSchema = z.object({
   schemaVersion: z.literal(UNIVERSE_DIAGNOSTICS_SCHEMA_VERSION),
@@ -235,19 +225,13 @@ function signedSeasonYearOf(player: UniversePlayer): number | null {
   return Number.isInteger(year) ? year : null;
 }
 
-function minutesPerGameOf(
-  state: UniverseState,
-  playerId: string,
-): { mpg: number | null; played: boolean } {
+function minutesPerGameOf(state: UniverseState, playerId: string): { mpg: number | null; played: boolean } {
   const row = state.season.playerStats.find((entry) => entry.playerId === playerId);
   if (row === undefined || row.gamesPlayed <= 0) return { mpg: null, played: false };
   return { mpg: round1((row.seconds / 60) * (1 / row.gamesPlayed)), played: true };
 }
 
-function teamDiagnostic(
-  state: UniverseState,
-  teamId: UniverseTeamDiagnostic['teamId'],
-): UniverseTeamDiagnostic {
+function teamDiagnostic(state: UniverseState, teamId: UniverseTeamDiagnostic['teamId']): UniverseTeamDiagnostic {
   const players = state.players.filter((player) => player.teamId === teamId);
   const ovrsDesc = players.map(ovrOf).sort((a, b) => b - a);
   const payroll = players.reduce((sum, player) => sum + player.contract.salaryDollars, 0);
@@ -263,11 +247,8 @@ function teamDiagnostic(
     payrollTier: offseasonPayrollTierFor(payrollRounded),
     expiringCount: players.filter((player) => player.contract.yearsRemaining === 1).length,
     starCount: stars.length,
-    starPatienceMean:
-      stars.length === 0 ? null : round1(mean(stars.map((player) => player.starPatience))),
-    starTradeDemandCount: stars.filter(
-      (player) => patienceBandFor(player.starPatience) === 'trade-demand',
-    ).length,
+    starPatienceMean: stars.length === 0 ? null : round1(mean(stars.map((player) => player.starPatience))),
+    starTradeDemandCount: stars.filter((player) => patienceBandFor(player.starPatience) === 'trade-demand').length,
   };
 }
 
@@ -282,9 +263,7 @@ export function captureUniverseSeasonDiagnostic(
 ): UniverseSeasonDiagnostic {
   const coreNames = [...new Set(options.corePlayerNames ?? [])].sort();
   const coreRetained = coreNames.filter((name) =>
-    state.players.some(
-      (player) => player.displayName === name && player.teamId === state.userTeamId,
-    ),
+    state.players.some((player) => player.displayName === name && player.teamId === state.userTeamId),
   );
   const patienceEvents = state.patienceEvents;
   const leagueTransactions = state.leagueTransactions;
@@ -332,25 +311,15 @@ export function captureUniverseSeasonDiagnostic(
     const signedYear = signedSeasonYearOf(player);
     return signedYear !== null && signedYear > state.seasonYear;
   });
-  const outOfRange = state.players.filter(
-    (player) => player.contract.yearsRemaining < 1 || player.contract.yearsRemaining > 5,
-  );
+  const outOfRange = state.players.filter((player) => player.contract.yearsRemaining < 1 || player.contract.yearsRemaining > 5);
   const anomalies: string[] = [];
-  if (teams.some((team) => team.rosterSize < UNIVERSE_MIN_ROSTER_SIZE))
-    anomalies.push('roster-below-min');
-  if (teams.some((team) => team.rosterSize > UNIVERSE_MAX_ROSTER_SIZE))
-    anomalies.push('roster-above-max');
-  if (capture === 'season-start' && futureSigned.length > 0)
-    anomalies.push('contract-future-signed');
+  if (teams.some((team) => team.rosterSize < UNIVERSE_MIN_ROSTER_SIZE)) anomalies.push('roster-below-min');
+  if (teams.some((team) => team.rosterSize > UNIVERSE_MAX_ROSTER_SIZE)) anomalies.push('roster-above-max');
+  if (capture === 'season-start' && futureSigned.length > 0) anomalies.push('contract-future-signed');
   if (outOfRange.length > 0) anomalies.push('contract-years-remaining-out-of-range');
-  if (
-    state.players.some(
-      (player) => player.contract.rookieScale && player.contract.yearsRemaining > 4,
-    )
-  )
+  if (state.players.some((player) => player.contract.rookieScale && player.contract.yearsRemaining > 4))
     anomalies.push('rookie-scale-too-long');
-  const countTier = (tier: UniverseTeamDiagnostic['payrollTier']): number =>
-    teams.filter((team) => team.payrollTier === tier).length;
+  const countTier = (tier: UniverseTeamDiagnostic['payrollTier']): number => teams.filter((team) => team.payrollTier === tier).length;
   return universeSeasonDiagnosticSchema.parse({
     capture,
     seasonKey: state.seasonKey,
@@ -377,10 +346,7 @@ export function captureUniverseSeasonDiagnostic(
     payroll: {
       leagueTotalDollars: teams.reduce((sum, team) => sum + team.payrollDollars, 0),
       meanTeamDollars: round2(mean(teams.map((team) => team.payrollDollars))),
-      minTeamDollars: teams.reduce(
-        (min, team) => Math.min(min, team.payrollDollars),
-        teams[0]?.payrollDollars ?? 0,
-      ),
+      minTeamDollars: teams.reduce((min, team) => Math.min(min, team.payrollDollars), teams[0]?.payrollDollars ?? 0),
       maxTeamDollars: teams.reduce((m, t) => Math.max(m, t.payrollDollars), 0),
       capLineDollars: OFFSEASON_CAP_LINE_DOLLARS,
       teamsUnderCap: countTier('under-cap'),
@@ -410,9 +376,7 @@ export function captureUniverseSeasonDiagnostic(
       userTeamMeanMinutesPerGame: userRookieMpgs.length === 0 ? null : round1(mean(userRookieMpgs)),
     },
     patienceEvents: {
-      tradeDemandInSeason: patienceEvents.filter(
-        (event) => event.seasonYear === state.seasonYear && event.kind === 'trade-demand',
-      ).length,
+      tradeDemandInSeason: patienceEvents.filter((event) => event.seasonYear === state.seasonYear && event.kind === 'trade-demand').length,
       extensionRefusalInSeason: patienceEvents.filter(
         (event) => event.seasonYear === state.seasonYear && event.kind === 'extension-refusal',
       ).length,
@@ -454,28 +418,17 @@ export interface UniverseDiagnosticsBuildOptions {
 
 export interface UniverseDiagnosticsCollector {
   record(state: UniverseState, capture: UniverseDiagnosticCapture): UniverseSeasonDiagnostic;
-  build(
-    state: UniverseState,
-    reportCard: UniverseReportCard,
-    options?: UniverseDiagnosticsBuildOptions,
-  ): UniverseDiagnostics;
+  build(state: UniverseState, reportCard: UniverseReportCard, options?: UniverseDiagnosticsBuildOptions): UniverseDiagnostics;
   readonly snapshots: readonly UniverseSeasonDiagnostic[];
   readonly contractAnomalies: readonly UniverseContractAnomaly[];
 }
 
-export function createUniverseDiagnosticsCollector(
-  options: {
-    corePlayerNames?: readonly string[];
-  } = {},
-): UniverseDiagnosticsCollector {
+export function createUniverseDiagnosticsCollector(options: { corePlayerNames?: readonly string[] } = {}): UniverseDiagnosticsCollector {
   const snapshots: UniverseSeasonDiagnostic[] = [];
   const seenCaptures = new Set<string>();
   const anomalies: UniverseContractAnomaly[] = [];
   const seenAnomalies = new Set<string>();
-  const prevStartContracts = new Map<
-    string,
-    { yearsRemaining: number; signedSeasonKey: string | null; seasonYear: number }
-  >();
+  const prevStartContracts = new Map<string, { yearsRemaining: number; signedSeasonKey: string | null; seasonYear: number }>();
   const cohorts = new Map<number, CohortTrack>();
   const seenPatienceEventIds = new Set<string>();
   const seenTransactionIds = new Set<string>();
@@ -494,15 +447,9 @@ export function createUniverseDiagnosticsCollector(
       seenPatienceEventIds.add(event.eventId);
       observedEventYears.add(event.seasonYear);
       if (event.kind === 'trade-demand') {
-        demandBySeasonYear.set(
-          event.seasonYear,
-          (demandBySeasonYear.get(event.seasonYear) ?? 0) + 1,
-        );
+        demandBySeasonYear.set(event.seasonYear, (demandBySeasonYear.get(event.seasonYear) ?? 0) + 1);
       } else if (event.kind === 'extension-refusal') {
-        refusalBySeasonYear.set(
-          event.seasonYear,
-          (refusalBySeasonYear.get(event.seasonYear) ?? 0) + 1,
-        );
+        refusalBySeasonYear.set(event.seasonYear, (refusalBySeasonYear.get(event.seasonYear) ?? 0) + 1);
       }
     }
     for (const entry of state.leagueTransactions) {
@@ -519,22 +466,15 @@ export function createUniverseDiagnosticsCollector(
     anomalies.push(anomaly);
   };
 
-  const record = (
-    state: UniverseState,
-    capture: UniverseDiagnosticCapture,
-  ): UniverseSeasonDiagnostic => {
+  const record = (state: UniverseState, capture: UniverseDiagnosticCapture): UniverseSeasonDiagnostic => {
     observeRollingState(state);
     const key = `${state.seasonKey}:${capture}`;
     if (seenCaptures.has(key)) {
-      const existing = snapshots.find(
-        (snapshot) => snapshot.seasonKey === state.seasonKey && snapshot.capture === capture,
-      );
+      const existing = snapshots.find((snapshot) => snapshot.seasonKey === state.seasonKey && snapshot.capture === capture);
       if (existing !== undefined) return existing;
     }
     seenCaptures.add(key);
-    const snapshot = captureUniverseSeasonDiagnostic(state, capture, {
-      corePlayerNames: options.corePlayerNames ?? [],
-    });
+    const snapshot = captureUniverseSeasonDiagnostic(state, capture, { corePlayerNames: options.corePlayerNames ?? [] });
     snapshots.push(snapshot);
 
     if (capture === 'season-start') {
@@ -600,11 +540,7 @@ export function createUniverseDiagnosticsCollector(
             }
           }
         }
-        prevStartContracts.set(player.playerId, {
-          yearsRemaining: years,
-          signedSeasonKey: signedKey,
-          seasonYear: state.seasonYear,
-        });
+        prevStartContracts.set(player.playerId, { yearsRemaining: years, signedSeasonKey: signedKey, seasonYear: state.seasonYear });
       }
     }
 
@@ -621,11 +557,7 @@ export function createUniverseDiagnosticsCollector(
       if (cohort === undefined) cohorts.set(player.draftYear, entry);
       const { mpg } = minutesPerGameOf(state, player.playerId);
       if (tracked === undefined) {
-        entry.players.set(player.playerId, {
-          firstOvr: ovrOf(player),
-          latestOvr: ovrOf(player),
-          latestMpg: mpg,
-        });
+        entry.players.set(player.playerId, { firstOvr: ovrOf(player), latestOvr: ovrOf(player), latestMpg: mpg });
       } else {
         tracked.latestOvr = ovrOf(player);
         if (mpg !== null) tracked.latestMpg = mpg;
@@ -641,24 +573,13 @@ export function createUniverseDiagnosticsCollector(
     buildOptions: UniverseDiagnosticsBuildOptions = {},
   ): UniverseDiagnostics => {
     const ordered = [...snapshots].sort(
-      (a, b) =>
-        a.seasonYear - b.seasonYear ||
-        (a.capture === b.capture ? 0 : a.capture === 'season-start' ? -1 : 1),
+      (a, b) => a.seasonYear - b.seasonYear || (a.capture === b.capture ? 0 : a.capture === 'season-start' ? -1 : 1),
     );
     observeRollingState(state);
-    const sumByYear = (
-      byYear: ReadonlyMap<number, number>,
-      includeYear: (year: number) => boolean,
-    ): number =>
-      [...byYear.entries()].reduce(
-        (sum, [year, count]) => (includeYear(year) ? sum + count : sum),
-        0,
-      );
+    const sumByYear = (byYear: ReadonlyMap<number, number>, includeYear: (year: number) => boolean): number =>
+      [...byYear.entries()].reduce((sum, [year, count]) => (includeYear(year) ? sum + count : sum), 0);
     const sumAiByKey = (includeKey: (key: string) => boolean): number =>
-      [...aiTradesBySeasonKey.entries()].reduce(
-        (sum, [key, count]) => (includeKey(key) ? sum + count : sum),
-        0,
-      );
+      [...aiTradesBySeasonKey.entries()].reduce((sum, [key, count]) => (includeKey(key) ? sum + count : sum), 0);
     const evaluatedForYear = (seasonYear: number): boolean =>
       observedEventYears.has(seasonYear) ||
       evaluatedByPhaseYears.has(seasonYear) ||
@@ -678,25 +599,14 @@ export function createUniverseDiagnosticsCollector(
           ),
           evaluated: evaluatedForYear(snapshot.seasonYear),
         },
-        aiTrades: {
-          inSeason: aiInSeason,
-          cumulative: sumAiByKey((key) =>
-            isEnd ? key <= snapshot.seasonKey : key < snapshot.seasonKey,
-          ),
-        },
+        aiTrades: { inSeason: aiInSeason, cumulative: sumAiByKey((key) => (isEnd ? key <= snapshot.seasonKey : key < snapshot.seasonKey)) },
       };
     });
     const unevaluatedSeasonKeys = [
-      ...new Set(
-        enrichedSeasons
-          .filter((snapshot) => !snapshot.patienceEvents.evaluated)
-          .map((snapshot) => snapshot.seasonKey),
-      ),
+      ...new Set(enrichedSeasons.filter((snapshot) => !snapshot.patienceEvents.evaluated).map((snapshot) => snapshot.seasonKey)),
     ];
     const firstStart = ordered.find((snapshot) => snapshot.capture === 'season-start');
-    const lastEnd =
-      [...ordered].reverse().find((snapshot) => snapshot.capture === 'season-end') ??
-      ordered[ordered.length - 1];
+    const lastEnd = [...ordered].reverse().find((snapshot) => snapshot.capture === 'season-end') ?? ordered[ordered.length - 1];
 
     let cumulativeWins = 0;
     let cumulativeBerths = 0;
@@ -713,8 +623,7 @@ export function createUniverseDiagnosticsCollector(
         archive.userPlayoffFinish === 'conference-finals'
       )
         conferenceFinals += 1;
-      if (archive.userPlayoffFinish === 'champion' || archive.userPlayoffFinish === 'finals')
-        cumulativeFinals += 1;
+      if (archive.userPlayoffFinish === 'champion' || archive.userPlayoffFinish === 'finals') cumulativeFinals += 1;
       if (archive.championTeamId === state.userTeamId) cumulativeTitles += 1;
       return {
         seasonKey: archive.seasonKey,
@@ -726,12 +635,8 @@ export function createUniverseDiagnosticsCollector(
         cumulativePlayoffBerths: cumulativeBerths,
         cumulativeFinals,
         cumulativeTitles,
-        tradesInSeason: state.gmLedger.filter(
-          (entry) => entry.kind === 'trade' && entry.seasonKey === archive.seasonKey,
-        ).length,
-        draftPicksInSeason: state.gmLedger.filter(
-          (entry) => entry.kind === 'draft-pick' && entry.seasonKey === archive.seasonKey,
-        ).length,
+        tradesInSeason: state.gmLedger.filter((entry) => entry.kind === 'trade' && entry.seasonKey === archive.seasonKey).length,
+        draftPicksInSeason: state.gmLedger.filter((entry) => entry.kind === 'draft-pick' && entry.seasonKey === archive.seasonKey).length,
       };
     });
 
@@ -776,10 +681,7 @@ export function createUniverseDiagnosticsCollector(
         seasonEndCount: ordered.filter((s) => s.capture === 'season-end').length,
         leagueOvrMeanFirst: firstStart?.ovr.mean ?? null,
         leagueOvrMeanLast: lastEnd?.ovr.mean ?? null,
-        leagueOvrMeanDrift:
-          firstStart === undefined || lastEnd === undefined
-            ? null
-            : round2(lastEnd.ovr.mean - firstStart.ovr.mean),
+        leagueOvrMeanDrift: firstStart === undefined || lastEnd === undefined ? null : round2(lastEnd.ovr.mean - firstStart.ovr.mean),
         leaguePayrollFirstDollars: firstStart?.payroll.leagueTotalDollars ?? null,
         leaguePayrollLastDollars: lastEnd?.payroll.leagueTotalDollars ?? null,
         contractAnomalyCount: anomalies.length,
@@ -798,10 +700,7 @@ export function createUniverseDiagnosticsCollector(
         conferenceFinalsOrBetter: conferenceFinals,
         finalsOrBetter: cumulativeFinals,
         titles: cumulativeTitles,
-        bestTradeNetValueGain:
-          tradeEntries.length === 0
-            ? null
-            : round2(Math.max(...tradeEntries.map((entry) => entry.netValueGain))),
+        bestTradeNetValueGain: tradeEntries.length === 0 ? null : round2(Math.max(...tradeEntries.map((entry) => entry.netValueGain))),
         runStatus: state.status,
         salaryUnits: 'simulation-dollars',
         goalLabel: buildOptions.goalLabel ?? null,

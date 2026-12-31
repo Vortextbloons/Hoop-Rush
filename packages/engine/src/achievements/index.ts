@@ -1,9 +1,5 @@
 export { evaluateRunAchievements } from '../achievements/classic.ts';
-export {
-  capRushAchievementFactsFromReport,
-  capRushProfileAwards,
-  evaluateCapRushAchievements,
-} from '../achievements/cap-rush.ts';
+export { capRushAchievementFactsFromReport, capRushProfileAwards, evaluateCapRushAchievements } from '../achievements/cap-rush.ts';
 export { evaluateHavocAchievements, havocAchievementFactsFromRun } from '../achievements/havoc.ts';
 export {
   evaluateIndividualGameAchievements,

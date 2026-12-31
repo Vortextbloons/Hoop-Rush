@@ -2,7 +2,17 @@ import { z } from 'zod';
 import { commandIdSchema, idSchema, seedSchema } from './ids.ts';
 import { refineCommandResultStatus, runCommandCreateIdentityShape, runCommandIdentityShape } from './command-envelope.ts';
 import { positionSchema } from './positions.ts';
-import { CAP_RUSH_DRAFT_ROUNDS, CAP_RUSH_GAME_COUNT, CAP_RUSH_SCHEMA_VERSION, capRushCardIdSchema, capRushDigestSchema, capRushOfferIdSchema, capRushSpinPurchaseSchema, capRushVersionSetSchema, capRushVariantSchema } from './cap-rush-versions.ts';
+import {
+  CAP_RUSH_DRAFT_ROUNDS,
+  CAP_RUSH_GAME_COUNT,
+  CAP_RUSH_SCHEMA_VERSION,
+  capRushCardIdSchema,
+  capRushDigestSchema,
+  capRushOfferIdSchema,
+  capRushSpinPurchaseSchema,
+  capRushVersionSetSchema,
+  capRushVariantSchema,
+} from './cap-rush-versions.ts';
 import { capRushCatalogSourceSchema } from './cap-rush-versions.ts';
 import { capRushGameSummarySchema } from './cap-rush-season.ts';
 import { capRushLeagueGameIdSchema, capRushConferenceStandingsSchema } from './cap-rush-league.ts';
@@ -49,23 +59,13 @@ export const capRushPurchaseSpinCommandSchema = z.object({
 });
 export type CapRushPurchaseSpinCommand = z.infer<typeof capRushPurchaseSpinCommandSchema>;
 
-export const capRushSkipSpinCommandSchema = z.object({
-  command: z.literal('skip-cap-rush-spin'),
-  ...runCommandIdentityShape,
-});
+export const capRushSkipSpinCommandSchema = z.object({ command: z.literal('skip-cap-rush-spin'), ...runCommandIdentityShape });
 export type CapRushSkipSpinCommand = z.infer<typeof capRushSkipSpinCommandSchema>;
 
 export const capRushLockLineupCommandSchema = z.object({
   command: z.literal('lock-cap-rush-lineup'),
   ...runCommandIdentityShape,
-  picks: z
-    .array(
-      z.object({
-        slot: positionSchema,
-        cardId: capRushCardIdSchema,
-      }),
-    )
-    .length(CAP_RUSH_DRAFT_ROUNDS),
+  picks: z.array(z.object({ slot: positionSchema, cardId: capRushCardIdSchema })).length(CAP_RUSH_DRAFT_ROUNDS),
 });
 export type CapRushLockLineupCommand = z.infer<typeof capRushLockLineupCommandSchema>;
 
@@ -90,10 +90,7 @@ export const capRushAcceptLeagueGamesCommandSchema = z.object({
 });
 export type CapRushAcceptLeagueGamesCommand = z.infer<typeof capRushAcceptLeagueGamesCommandSchema>;
 
-export const capRushFinalizeSeasonCommandSchema = z.object({
-  command: z.literal('finalize-cap-rush-season'),
-  ...runCommandIdentityShape,
-});
+export const capRushFinalizeSeasonCommandSchema = z.object({ command: z.literal('finalize-cap-rush-season'), ...runCommandIdentityShape });
 export type CapRushFinalizeSeasonCommand = z.infer<typeof capRushFinalizeSeasonCommandSchema>;
 
 export const capRushAcceptStandingsCommandSchema = z.object({
@@ -116,9 +113,7 @@ export const capRushFinalizePostseasonCommandSchema = z.object({
   command: z.literal('finalize-cap-rush-postseason'),
   ...runCommandIdentityShape,
 });
-export type CapRushFinalizePostseasonCommand = z.infer<
-  typeof capRushFinalizePostseasonCommandSchema
->;
+export type CapRushFinalizePostseasonCommand = z.infer<typeof capRushFinalizePostseasonCommandSchema>;
 
 export const capRushCommandSchema = z.discriminatedUnion('command', [
   capRushCreateDraftCommandSchema,
@@ -174,12 +169,7 @@ export const capRushCommandResultSchema = z
     revisionBefore: z.number().int().nonnegative(),
     revisionAfter: z.number().int().nonnegative(),
     stateDigest: capRushDigestSchema,
-    rejection: z
-      .object({
-        code: capRushCommandRejectionCodeSchema,
-        message: z.string().min(1).max(320),
-      })
-      .nullable(),
+    rejection: z.object({ code: capRushCommandRejectionCodeSchema, message: z.string().min(1).max(320) }).nullable(),
   })
   .superRefine((result, ctx) => {
     refineCommandResultStatus(result, ctx);

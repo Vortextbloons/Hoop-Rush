@@ -8,10 +8,7 @@ export function positionOfSlot(slot: number): Position {
   }
   return position;
 }
-export function boundResponsibilityModifiers(
-  modifiers: PositionResponsibilityModifiers,
-  bound: number,
-): PositionResponsibilityModifiers {
+export function boundResponsibilityModifiers(modifiers: PositionResponsibilityModifiers, bound: number): PositionResponsibilityModifiers {
   const clamped = (value: number): number => clamp(value, 1 - bound, 1 + bound);
   return {
     initiation: clamped(modifiers.initiation),
@@ -26,24 +23,13 @@ export function responsibilityModifiersForSlot(slot: number): PositionResponsibi
   const table = ENGINE_CONSTANTS.positionResponsibility[positionOfSlot(slot)];
   return boundResponsibilityModifiers(table, ENGINE_CONSTANTS.positionResponsibilityBound);
 }
-export function positionMatchWeight(
-  defenderSlot: number,
-  shooterSlot: number,
-  interior = true,
-): number {
-  return defenderSlot === shooterSlot
-    ? interior
-      ? ENGINE_CONSTANTS.positionMatchBonus
-      : ENGINE_CONSTANTS.perimeterMatchBonus
-    : 1;
+export function positionMatchWeight(defenderSlot: number, shooterSlot: number, interior = true): number {
+  return defenderSlot === shooterSlot ? (interior ? ENGINE_CONSTANTS.positionMatchBonus : ENGINE_CONSTANTS.perimeterMatchBonus) : 1;
 }
 
 export function positionDefenseOf(ratings: Pick<SimulationRatings, 'speed'>, position: Position) {
   const responsibility = responsibilityModifiersForSlot(POSITIONS.indexOf(position));
   const perimeterExposure = position === 'C' ? 0 : position === 'PF' ? 0.25 : 1;
   const mobilityGap = clamp((75 - ratings.speed) / 100, 0, 0.25);
-  return {
-    rimHelpWeight: responsibility.rimProtection,
-    perimeterContestScale: 1 - perimeterExposure * mobilityGap,
-  };
+  return { rimHelpWeight: responsibility.rimProtection, perimeterContestScale: 1 - perimeterExposure * mobilityGap };
 }

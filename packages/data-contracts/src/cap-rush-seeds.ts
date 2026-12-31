@@ -9,29 +9,19 @@ type Seed = z.infer<typeof seedSchema>;
 
 function capRushSeed(...parts: readonly (string | number)[]): Seed {
   return seedSchema.parse(
-    seasonDigestHex(
-      [
-        CAP_RUSH_SEED_DERIVATION_VERSION,
-        CAP_RUSH_SEED_ROOT,
-        ...parts.map((part) => String(part)),
-      ].join('\u0000'),
-    ),
+    seasonDigestHex([CAP_RUSH_SEED_DERIVATION_VERSION, CAP_RUSH_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000')),
   );
 }
 
 function assertRound(round: number): void {
   if (!Number.isInteger(round) || round < 1 || round > CAP_RUSH_DRAFT_ROUNDS) {
-    throw new Error(
-      `cap rush draft round must be an integer in 1..${String(CAP_RUSH_DRAFT_ROUNDS)} (got ${String(round)})`,
-    );
+    throw new Error(`cap rush draft round must be an integer in 1..${String(CAP_RUSH_DRAFT_ROUNDS)} (got ${String(round)})`);
   }
 }
 
 function assertOfferRevision(offerRevision: number): void {
   if (!Number.isInteger(offerRevision) || offerRevision < 0) {
-    throw new Error(
-      `cap rush offer revision must be a nonnegative integer (got ${String(offerRevision)})`,
-    );
+    throw new Error(`cap rush offer revision must be a nonnegative integer (got ${String(offerRevision)})`);
   }
 }
 
@@ -41,12 +31,7 @@ function assertAttempt(attempt: number): void {
   }
 }
 
-export function capRushOfferSeed(
-  runSeed: Seed,
-  round: number,
-  slot: Position,
-  offerRevision: number,
-): Seed {
+export function capRushOfferSeed(runSeed: Seed, round: number, slot: Position, offerRevision: number): Seed {
   assertRound(round);
   positionSchema.parse(slot);
   assertOfferRevision(offerRevision);
@@ -62,29 +47,12 @@ export function capRushOfferBucketSeed(
   attempt: number,
 ): Seed {
   assertAttempt(attempt);
-  return capRushSeed(
-    capRushOfferSeed(runSeed, round, slot, offerRevision),
-    'bucket',
-    bucket,
-    'attempt',
-    attempt,
-  );
+  return capRushSeed(capRushOfferSeed(runSeed, round, slot, offerRevision), 'bucket', bucket, 'attempt', attempt);
 }
 
-export function capRushOfferShuffleSeed(
-  runSeed: Seed,
-  round: number,
-  slot: Position,
-  offerRevision: number,
-  attempt: number,
-): Seed {
+export function capRushOfferShuffleSeed(runSeed: Seed, round: number, slot: Position, offerRevision: number, attempt: number): Seed {
   assertAttempt(attempt);
-  return capRushSeed(
-    capRushOfferSeed(runSeed, round, slot, offerRevision),
-    'display-shuffle',
-    'attempt',
-    attempt,
-  );
+  return capRushSeed(capRushOfferSeed(runSeed, round, slot, offerRevision), 'display-shuffle', 'attempt', attempt);
 }
 
 export function capRushAdditionalSpinSeed(runSeed: Seed, ordinal: number): Seed {
@@ -128,24 +96,15 @@ export function capRushLeagueGameSeed(runSeed: Seed, gameId: string): Seed {
   return capRushSeed(runSeed, 'league-game', gameId);
 }
 
-export function capRushPlayoffGameSeed(
-  runSeed: Seed,
-  round: number,
-  seriesSlot: number,
-  gameOrdinal: number,
-): Seed {
+export function capRushPlayoffGameSeed(runSeed: Seed, round: number, seriesSlot: number, gameOrdinal: number): Seed {
   if (!Number.isInteger(round) || round < 1 || round > 4) {
     throw new Error(`cap rush playoff round must be an integer in 1..4 (got ${String(round)})`);
   }
   if (!Number.isInteger(seriesSlot) || seriesSlot < 0 || seriesSlot > 7) {
-    throw new Error(
-      `cap rush playoff series slot must be an integer in 0..7 (got ${String(seriesSlot)})`,
-    );
+    throw new Error(`cap rush playoff series slot must be an integer in 0..7 (got ${String(seriesSlot)})`);
   }
   if (!Number.isInteger(gameOrdinal) || gameOrdinal < 1 || gameOrdinal > 7) {
-    throw new Error(
-      `cap rush playoff game ordinal must be an integer in 1..7 (got ${String(gameOrdinal)})`,
-    );
+    throw new Error(`cap rush playoff game ordinal must be an integer in 1..7 (got ${String(gameOrdinal)})`);
   }
   return capRushSeed(runSeed, 'playoffs', round, seriesSlot, gameOrdinal);
 }

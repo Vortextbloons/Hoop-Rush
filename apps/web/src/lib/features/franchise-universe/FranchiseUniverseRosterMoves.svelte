@@ -7,12 +7,7 @@
     UNIVERSE_TWO_WAY_GAME_LIMIT,
     UNIVERSE_TWO_WAY_MAX,
   } from '@hoop-rush/data-contracts';
-  import {
-    buyoutTermsFor,
-    rosterCountsForTeam,
-    rosterSlotOf,
-    twoWayEligibilityReason,
-  } from '@hoop-rush/engine';
+  import { buyoutTermsFor, rosterCountsForTeam, rosterSlotOf, twoWayEligibilityReason } from '@hoop-rush/engine';
   import { ArrowLeftRight, Clock, Lock, Search, UserPlus } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -21,20 +16,12 @@
   import TextField from '#lib/components/ui/TextField.svelte';
   import { formatPositions } from '#lib/player-positions.js';
   import { useUniverseController } from './universe-context.js';
-  import {
-    deadMoneyDollarsOf,
-    formatMoneyForScenario,
-    userRosterOf,
-  } from './universe-presentation.js';
+  import { deadMoneyDollarsOf, formatMoneyForScenario, userRosterOf } from './universe-presentation.js';
   import { rosterSlotLabelOf, tenDayGamesRemainingOf } from './universe-roster-presenter.js';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
@@ -43,17 +30,9 @@
   const roster = $derived(userRosterOf(run));
   const pool = $derived(run.freeAgentPlayers);
   const healthPlayers = $derived(run.season.health[run.userTeamId]?.players ?? {});
-  const phaseLocked = $derived(
-    run.phase === 'lottery-and-draft' || run.phase === 'progression-and-retirements',
-  );
-  const lockReason = $derived(
-    phaseLocked ? `Roster moves are closed during ${run.phase}. They reopen next phase.` : null,
-  );
-  const seasonBuyouts = $derived(
-    run.buyouts.filter(
-      (buyout) => buyout.teamId === run.userTeamId && buyout.seasonKey === run.seasonKey,
-    ),
-  );
+  const phaseLocked = $derived(run.phase === 'lottery-and-draft' || run.phase === 'progression-and-retirements');
+  const lockReason = $derived(phaseLocked ? `Roster moves are closed during ${run.phase}. They reopen next phase.` : null);
+  const seasonBuyouts = $derived(run.buyouts.filter((buyout) => buyout.teamId === run.userTeamId && buyout.seasonKey === run.seasonKey));
   const deadMoneyDue = $derived(deadMoneyDollarsOf(run, run.userTeamId));
   const pipIndexes = Array.from({ length: UNIVERSE_MAX_ROSTER_SIZE }, (_, index) => index);
   const spotsOpen = $derived(Math.max(0, UNIVERSE_MAX_ROSTER_SIZE - counts.standardSlotsUsed));
@@ -84,9 +63,7 @@
     );
   });
 
-  let confirmWaive = $state<{ playerId: UniversePlayer['playerId']; negotiated: boolean } | null>(
-    null,
-  );
+  let confirmWaive = $state<{ playerId: UniversePlayer['playerId']; negotiated: boolean } | null>(null);
   const confirmPlayer = $derived.by(() => {
     const waive = confirmWaive;
     if (waive === null) return null;
@@ -138,10 +115,7 @@
     return formatMoneyForScenario(dollars, scenarioId);
   }
 
-  async function signPlayer(
-    player: UniversePlayer,
-    contractKind: 'standard-minimum' | 'ten-day' | 'two-way',
-  ): Promise<void> {
+  async function signPlayer(player: UniversePlayer, contractKind: 'standard-minimum' | 'ten-day' | 'two-way'): Promise<void> {
     await controller.dispatch({
       type: 'sign-hot-seat-free-agent',
       playerId: player.playerId,
@@ -150,25 +124,14 @@
     });
   }
 
-  async function convertPlayer(
-    player: UniversePlayer,
-    toSlot: 'standard' | 'two-way',
-  ): Promise<void> {
-    await controller.dispatch({
-      type: 'convert-hot-seat-roster-slot',
-      playerId: player.playerId,
-      toSlot,
-    });
+  async function convertPlayer(player: UniversePlayer, toSlot: 'standard' | 'two-way'): Promise<void> {
+    await controller.dispatch({ type: 'convert-hot-seat-roster-slot', playerId: player.playerId, toSlot });
   }
 
   async function confirmWaivePlayer(): Promise<void> {
     const waive = confirmWaive;
     if (waive === null) return;
-    const ok = await controller.dispatch({
-      type: 'waive-hot-seat-player',
-      playerId: waive.playerId,
-      negotiated: waive.negotiated,
-    });
+    const ok = await controller.dispatch({ type: 'waive-hot-seat-player', playerId: waive.playerId, negotiated: waive.negotiated });
     if (ok) confirmWaive = null;
   }
 </script>
@@ -187,17 +150,9 @@
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
         <p class="hs-kicker">Front office desk</p>
-        <h2 class="m-0 font-display text-3xl leading-none font-extrabold uppercase">
-          Slots &amp; signings
-        </h2>
+        <h2 class="m-0 font-display text-3xl leading-none font-extrabold uppercase">Slots &amp; signings</h2>
       </div>
-      <Badge
-        tone={slotState === 'below-minimum'
-          ? 'negative'
-          : slotState === 'full'
-            ? 'accent'
-            : 'positive'}
-      >
+      <Badge tone={slotState === 'below-minimum' ? 'negative' : slotState === 'full' ? 'accent' : 'positive'}>
         {slotHeadline}
       </Badge>
     </div>
@@ -229,14 +184,8 @@
 
     <div class="hs-slot-board">
       <div class="hs-slot-card">
-        <p
-          class="hs-slot-label m-0 font-mono hs-type-label font-bold text-[var(--hs-muted)] uppercase"
-        >
-          Two-way slots
-        </p>
-        <p
-          class="hs-slot-count font-display font-extrabold leading-none text-[var(--hs-ink)] tabular-nums"
-        >
+        <p class="hs-slot-label m-0 font-mono hs-type-label font-bold text-[var(--hs-muted)] uppercase">Two-way slots</p>
+        <p class="hs-slot-count font-display font-extrabold leading-none text-[var(--hs-ink)] tabular-nums">
           {counts.twoWay}<small>/{UNIVERSE_TWO_WAY_MAX}</small>
         </p>
         {#if counts.twoWay === 0}
@@ -246,15 +195,9 @@
         {:else}
           <ul class="m-0 grid list-none gap-1.5 p-0">
             {#each roster.filter((p) => rosterSlotOf(p) === 'two-way') as player (player.playerId)}
-              <li
-                class="flex items-center justify-between gap-2 hs-type-body font-semibold text-[var(--hs-ink)]"
-              >
+              <li class="flex items-center justify-between gap-2 hs-type-body font-semibold text-[var(--hs-ink)]">
                 <span>{player.displayName}</span>
-                <Badge
-                  tone={twoWayGamesOf(player) >= UNIVERSE_TWO_WAY_GAME_LIMIT
-                    ? 'negative'
-                    : 'neutral'}
-                >
+                <Badge tone={twoWayGamesOf(player) >= UNIVERSE_TWO_WAY_GAME_LIMIT ? 'negative' : 'neutral'}>
                   {twoWayGamesOf(player)}/{UNIVERSE_TWO_WAY_GAME_LIMIT} GP
                 </Badge>
               </li>
@@ -264,27 +207,17 @@
       </div>
 
       <div class="hs-slot-card">
-        <p
-          class="hs-slot-label m-0 font-mono hs-type-label font-bold text-[var(--hs-muted)] uppercase"
-        >
-          10-day deals
-        </p>
-        <p
-          class="hs-slot-count font-display font-extrabold leading-none text-[var(--hs-ink)] tabular-nums"
-        >
+        <p class="hs-slot-label m-0 font-mono hs-type-label font-bold text-[var(--hs-muted)] uppercase">10-day deals</p>
+        <p class="hs-slot-count font-display font-extrabold leading-none text-[var(--hs-ink)] tabular-nums">
           {counts.tenDay}<small> active</small>
         </p>
         {#if counts.tenDay === 0}
-          <p class="hs-slot-note hs-type-ui text-[var(--hs-muted)]">
-            None active. A 10-day fills a standard spot for ten games.
-          </p>
+          <p class="hs-slot-note hs-type-ui text-[var(--hs-muted)]">None active. A 10-day fills a standard spot for ten games.</p>
         {:else}
           <ul class="m-0 grid list-none gap-1.5 p-0">
             {#each roster.filter((p) => rosterSlotOf(p) === 'ten-day') as player (player.playerId)}
               {@const remaining = tenDayGamesRemainingOf(player, run.season.completedRegularSlots)}
-              <li
-                class="flex items-center justify-between gap-2 hs-type-body font-semibold text-[var(--hs-ink)]"
-              >
+              <li class="flex items-center justify-between gap-2 hs-type-body font-semibold text-[var(--hs-ink)]">
                 <span class="flex items-center gap-1">
                   <Clock size={13} aria-hidden="true" />
                   {player.displayName}
@@ -300,13 +233,9 @@
     </div>
 
     {#if seasonBuyouts.length > 0}
-      <p
-        class="m-0 flex flex-wrap items-center gap-2 font-mono hs-type-label text-[var(--hs-muted)]"
-      >
+      <p class="m-0 flex flex-wrap items-center gap-2 font-mono hs-type-label text-[var(--hs-muted)]">
         <span>
-          Dead money due this season: <strong class="text-[var(--hs-ink)]"
-            >{money(deadMoneyDue)}</strong
-          >
+          Dead money due this season: <strong class="text-[var(--hs-ink)]">{money(deadMoneyDue)}</strong>
           ({seasonBuyouts.length} buyout{seasonBuyouts.length === 1 ? '' : 's'} — already inside payroll)
         </span>
       </p>
@@ -317,9 +246,7 @@
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
         <p class="hs-kicker">Unsigned players · veteran-minimum deals</p>
-        <h3 class="m-0 font-display text-3xl leading-none font-extrabold uppercase">
-          Sign a free agent
-        </h3>
+        <h3 class="m-0 font-display text-3xl leading-none font-extrabold uppercase">Sign a free agent</h3>
       </div>
       <Badge tone="neutral">{pool.length} available</Badge>
     </div>
@@ -356,31 +283,18 @@
             <li class="hs-agent-card">
               <div class="hs-agent-head">
                 <span class="hs-agent-portrait">
-                  <PlayerPortrait
-                    playerId={player.playerId}
-                    displayName={player.displayName}
-                    variant="circle"
-                  />
+                  <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="circle" />
                 </span>
                 <span class="min-w-0 flex-1">
-                  <strong
-                    class="hs-agent-name font-display font-extrabold text-[var(--hs-ink)] uppercase truncate"
+                  <strong class="hs-agent-name font-display font-extrabold text-[var(--hs-ink)] uppercase truncate"
                     >{player.displayName}</strong
                   >
-                  <span
-                    class="hs-agent-meta font-mono hs-type-label text-[var(--hs-muted)] truncate"
-                  >
+                  <span class="hs-agent-meta font-mono hs-type-label text-[var(--hs-muted)] truncate">
                     {formatPositions(player.positions.playable)} · Age {player.age} · Last:
                     {teamNameOf(player.teamId)}
                   </span>
                 </span>
-                <RatingRing
-                  overall={Math.max(
-                    0,
-                    Math.min(100, Math.round(player.summaryRatings.overallRating)),
-                  )}
-                  size="md"
-                />
+                <RatingRing overall={Math.max(0, Math.min(100, Math.round(player.summaryRatings.overallRating)))} size="md" />
               </div>
               <div class="hs-agent-actions flex flex-wrap items-center gap-2">
                 <Button
@@ -433,9 +347,7 @@
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
         <p class="hs-kicker">Your roster · buyout saves 15%</p>
-        <h3 class="m-0 font-display text-3xl leading-none font-extrabold uppercase">
-          Convert or release
-        </h3>
+        <h3 class="m-0 font-display text-3xl leading-none font-extrabold uppercase">Convert or release</h3>
       </div>
       <Badge tone="neutral">{roster.length} players</Badge>
     </div>
@@ -450,9 +362,7 @@
           <p class="hs-confirm-money flex items-baseline text-[var(--hs-muted)] hs-type-ui">
             <strong>{money(confirmTerms.buyoutDollars)}</strong>
             <span>
-              dead money · {money(confirmTerms.dueThisSeasonDollars)} due this season of {money(
-                confirmTerms.remainingGuaranteedDollars,
-              )} remaining
+              dead money · {money(confirmTerms.dueThisSeasonDollars)} due this season of {money(confirmTerms.remainingGuaranteedDollars)} remaining
             </span>
           </p>
         </div>
@@ -486,36 +396,21 @@
         <li class="hs-agent-card">
           <div class="hs-agent-head">
             <span class="hs-agent-portrait">
-              <PlayerPortrait
-                playerId={player.playerId}
-                displayName={player.displayName}
-                variant="circle"
-              />
+              <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="circle" />
             </span>
             <span class="min-w-0 flex-1">
-              <strong
-                class="hs-agent-name font-display font-extrabold text-[var(--hs-ink)] uppercase truncate"
-                >{player.displayName}</strong
+              <strong class="hs-agent-name font-display font-extrabold text-[var(--hs-ink)] uppercase truncate">{player.displayName}</strong
               >
               <span class="hs-agent-meta font-mono hs-type-label text-[var(--hs-muted)] truncate">
-                {formatPositions(player.positions.playable)} · Age {player.age} · {money(
-                  player.contract.salaryDollars,
-                )}
+                {formatPositions(player.positions.playable)} · Age {player.age} · {money(player.contract.salaryDollars)}
               </span>
               <span class="hs-agent-tags">
-                <Badge
-                  tone={slot === 'two-way' ? 'accent' : slot === 'ten-day' ? 'accent' : 'neutral'}
-                >
-                  {rosterSlotLabelOf(player)}{slot === 'two-way'
-                    ? ` · ${twoWayGamesOf(player)}/${UNIVERSE_TWO_WAY_GAME_LIMIT} GP`
-                    : ''}
+                <Badge tone={slot === 'two-way' ? 'accent' : slot === 'ten-day' ? 'accent' : 'neutral'}>
+                  {rosterSlotLabelOf(player)}{slot === 'two-way' ? ` · ${twoWayGamesOf(player)}/${UNIVERSE_TWO_WAY_GAME_LIMIT} GP` : ''}
                 </Badge>
               </span>
             </span>
-            <RatingRing
-              overall={Math.max(0, Math.min(100, Math.round(player.summaryRatings.overallRating)))}
-              size="md"
-            />
+            <RatingRing overall={Math.max(0, Math.min(100, Math.round(player.summaryRatings.overallRating)))} size="md" />
           </div>
           <div class="hs-agent-actions flex flex-wrap items-center gap-2">
             {#if slot !== 'two-way'}
@@ -579,8 +474,7 @@
     border: 1px solid var(--hs-line);
     border-left: 4px solid var(--hs-rim);
     border-radius: var(--hs-radius);
-    background:
-      radial-gradient(70% 140% at 0% 0%, var(--hs-rim-soft), transparent 65%), rgb(8 10 14 / 0.55);
+    background: radial-gradient(70% 140% at 0% 0%, var(--hs-rim-soft), transparent 65%), rgb(8 10 14 / 0.55);
   }
 
   .hs-slot-hero[data-state='below-minimum'] {
@@ -679,9 +573,7 @@
     padding: 0.8rem 0.85rem;
     border: 1px solid var(--hs-line-soft);
     border-radius: var(--hs-radius);
-    background:
-      radial-gradient(60% 120% at 0% 0%, rgb(243 241 235 / 0.04), transparent 60%),
-      rgb(18 22 29 / 0.72);
+    background: radial-gradient(60% 120% at 0% 0%, rgb(243 241 235 / 0.04), transparent 60%), rgb(18 22 29 / 0.72);
   }
 
   .hs-agent-head {

@@ -5,20 +5,9 @@
   import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
   import { useUniverseController } from './universe-context.js';
   import FranchiseUniverseProgressionPanel from './FranchiseUniverseProgressionPanel.svelte';
-  import {
-    clockLabelForRun,
-    phaseLabel,
-    seasonLoopSteps,
-    showsOwnerPressure,
-    userTeamOf,
-    variantOfRun,
-  } from './universe-presentation.js';
+  import { clockLabelForRun, phaseLabel, seasonLoopSteps, showsOwnerPressure, userTeamOf, variantOfRun } from './universe-presentation.js';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
@@ -27,18 +16,11 @@
   const ownerPressure = $derived(showsOwnerPressure(variant));
   const nextSeasonLabel = 'Start next season';
   const steps = $derived(seasonLoopSteps(run.phase));
-  const currentStep = $derived(
-    Math.max(1, steps.findIndex((step) => step.state === 'current') + 1),
-  );
-  const draftCompletePending = $derived(
-    run.phase === 'lottery-and-draft' && run.draft?.completed === true,
-  );
+  const currentStep = $derived(Math.max(1, steps.findIndex((step) => step.state === 'current') + 1));
+  const draftCompletePending = $derived(run.phase === 'lottery-and-draft' && run.draft?.completed === true);
 </script>
 
-<section
-  class="hs-phase-desk hs-glass hs-glass-rim"
-  aria-label={`${phaseLabel(run.phase)} command desk`}
->
+<section class="hs-phase-desk hs-glass hs-glass-rim" aria-label={`${phaseLabel(run.phase)} command desk`}>
   <span class="hs-phase-ghost font-display font-extrabold" aria-hidden="true">{currentStep}</span>
   <div class="hs-phase-copy">
     <p class="hs-label text-[var(--hs-rim-text)]">
@@ -52,27 +34,22 @@
       <div class="hs-enter-fast grid content-start gap-[0.72rem]">
         {#if draftCompletePending}
           <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
-            Every draft pick is complete. Advance directly into the offseason desk to decide team
-            options, pitch extensions, and bid in free agency.
+            Every draft pick is complete. Advance directly into the offseason desk to decide team options, pitch extensions, and bid in free
+            agency.
           </p>
           <div class="hs-phase-actions">
             <Button
               tone="secondary"
               disabled={controller.busy}
               loading={controller.busy}
-              onclick={() =>
-                void controller.dispatch(
-                  { type: 'run-hot-seat-draft' },
-                  { busyLabel: 'Opening offseason…' },
-                )}
+              onclick={() => void controller.dispatch({ type: 'run-hot-seat-draft' }, { busyLabel: 'Opening offseason…' })}
             >
               Start offseason <ArrowRight size={16} aria-hidden="true" />
             </Button>
           </div>
         {:else if run.phase === 'lottery-and-draft'}
           <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
-            Reveal the draft lottery, spend up to 3 private workouts on prospects, and draft the
-            next cornerstone piece for {team.displayName}.
+            Reveal the draft lottery, spend up to 3 private workouts on prospects, and draft the next cornerstone piece for {team.displayName}.
           </p>
           <div class="hs-phase-actions">
             <Button tone="secondary" onclick={() => controller.openFrontOffice('transition')}>
@@ -81,32 +58,24 @@
           </div>
         {:else if run.phase === 'options-extensions-fa'}
           <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
-            Decide team options, pitch early extensions, work trades, and compete across three free
-            agency waves.
+            Decide team options, pitch early extensions, work trades, and compete across three free agency waves.
           </p>
           <div class="hs-phase-actions">
             <Button tone="secondary" onclick={() => controller.openFrontOffice('transition')}>
               Open Offseason <ArrowRight size={16} aria-hidden="true" />
             </Button>
-            <Button tone="secondary" onclick={() => controller.openFrontOffice('trade')}>
-              Trade desk
-            </Button>
+            <Button tone="secondary" onclick={() => controller.openFrontOffice('trade')}>Trade desk</Button>
           </div>
         {:else if run.phase === 'progression-and-retirements'}
           <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
-            Process player growth, aging curves, and league retirements before rolling the calendar
-            into the next season.
+            Process player growth, aging curves, and league retirements before rolling the calendar into the next season.
           </p>
           <FranchiseUniverseProgressionPanel {run} />
           <div class="hs-phase-actions">
             <Button
               tone="secondary"
               disabled={controller.busy}
-              onclick={() =>
-                void controller.dispatch(
-                  { type: 'advance-hot-seat-progression' },
-                  { busyLabel: 'Running progression…' },
-                )}
+              onclick={() => void controller.dispatch({ type: 'advance-hot-seat-progression' }, { busyLabel: 'Running progression…' })}
             >
               Run progression <ArrowRight size={16} aria-hidden="true" />
             </Button>
@@ -114,11 +83,9 @@
         {:else}
           <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
             {#if ownerPressure}
-              Roll the calendar forward to lock this season into the franchise archive and trigger
-              the annual ownership review.
+              Roll the calendar forward to lock this season into the franchise archive and trigger the annual ownership review.
             {:else}
-              Roll the calendar forward to lock this season into franchise history and start the
-              next year.
+              Roll the calendar forward to lock this season into franchise history and start the next year.
             {/if}
           </p>
           <FranchiseUniverseProgressionPanel {run} />
@@ -126,13 +93,7 @@
             <Button
               tone="secondary"
               disabled={controller.busy}
-              onclick={() =>
-                void controller.dispatch(
-                  { type: 'advance-hot-seat-next-season' },
-                  {
-                    busyLabel: 'Rolling to next season…',
-                  },
-                )}
+              onclick={() => void controller.dispatch({ type: 'advance-hot-seat-next-season' }, { busyLabel: 'Rolling to next season…' })}
             >
               {nextSeasonLabel}
               <ArrowRight size={16} aria-hidden="true" />
@@ -146,9 +107,7 @@
   <div class="hs-phase-side">
     <div class="hs-phase-side-head">
       <span class="hs-label">Season clock</span>
-      <span class="hs-phase-side-count text-[var(--hs-muted)] hs-type-ui font-semibold"
-        >Phase {currentStep} / {steps.length}</span
-      >
+      <span class="hs-phase-side-count text-[var(--hs-muted)] hs-type-ui font-semibold">Phase {currentStep} / {steps.length}</span>
     </div>
     <strong class="hs-phase-side-year text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
       >{run.seasonKey.replace('-', '–')}</strong
@@ -170,16 +129,8 @@
     overflow: hidden;
     border-radius: 0.5rem;
     background:
-      radial-gradient(
-        56% 115% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 24%, transparent) 0%,
-        transparent 68%
-      ),
-      radial-gradient(
-        42% 100% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim-2) 12%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(56% 115% at 0% 0%, color-mix(in oklab, var(--hs-rim) 24%, transparent) 0%, transparent 68%),
+      radial-gradient(42% 100% at 100% 0%, color-mix(in oklab, var(--hs-rim-2) 12%, transparent) 0%, transparent 68%),
       linear-gradient(155deg, #171c25 0%, #10141b 58%, #0b0e13 100%);
   }
 

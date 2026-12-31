@@ -1,4 +1,12 @@
-import type { ActiveGameAppend, ChallengeRun, CompletedRunIndex, EraSimulationProfile, GameResult, PromoteActiveToCompletedExpectation, StoredRunRecord } from '@hoop-rush/data-contracts';
+import type {
+  ActiveGameAppend,
+  ChallengeRun,
+  CompletedRunIndex,
+  EraSimulationProfile,
+  GameResult,
+  PromoteActiveToCompletedExpectation,
+  StoredRunRecord,
+} from '@hoop-rush/data-contracts';
 import type { ModeClockPort } from '../runtime/index.ts';
 
 export interface ChallengeRunRepositoryPort {

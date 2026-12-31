@@ -11,10 +11,7 @@ export const MINIMUM_SAMPLES: Readonly<Record<string, number>> = {
   strongVsWeakWinRate: 2000,
   equalLineupHomeWinRate: 2000,
 };
-export const calibrationMetricSchema = z.object({
-  key: z.string(),
-  observed: z.number(),
-});
+export const calibrationMetricSchema = z.object({ key: z.string(), observed: z.number() });
 export const calibrationPayloadSchema = z.object({
   command: z.string(),
   eraId: z.string(),
@@ -23,14 +20,8 @@ export const calibrationPayloadSchema = z.object({
   metrics: z.array(calibrationMetricSchema),
 });
 export type CalibrationPayload = z.infer<typeof calibrationPayloadSchema>;
-const reportEnvelopeSchema = z.object({
-  payload: calibrationPayloadSchema.optional(),
-});
-const frozenTargetLeafSchema = z.object({
-  value: z.number(),
-  tolerance: z.number().optional(),
-  minimumSample: z.number().optional(),
-});
+const reportEnvelopeSchema = z.object({ payload: calibrationPayloadSchema.optional() });
+const frozenTargetLeafSchema = z.object({ value: z.number(), tolerance: z.number().optional(), minimumSample: z.number().optional() });
 const frozenTargetsSchema = z.looseObject({
   possessionsPerGame: frozenTargetLeafSchema.optional(),
   pointsPerGame: frozenTargetLeafSchema.optional(),
@@ -58,11 +49,7 @@ const frozenTargetsSchema = z.looseObject({
   playerRoles: z.unknown().optional(),
 });
 type FrozenTargets = z.infer<typeof frozenTargetsSchema>;
-const frozenProfileSchema = z.looseObject({
-  profileVersion: z.string(),
-  baselineReport: z.string(),
-  targets: frozenTargetsSchema,
-});
+const frozenProfileSchema = z.looseObject({ profileVersion: z.string(), baselineReport: z.string(), targets: frozenTargetsSchema });
 const round4 = (value: number): number => Math.round(value * 10000) / 10000;
 export function extractCalibrationPayload(raw: string): CalibrationPayload {
   const start = raw.indexOf('{');
@@ -87,15 +74,11 @@ export function extractCalibrationPayload(raw: string): CalibrationPayload {
   }
   const parsed = reportEnvelopeSchema.safeParse(JSON.parse(raw.slice(start, end)));
   if (!parsed.success) {
-    throw new Error(
-      `expected a calibrate run report, got (missing payload): ${parsed.error.issues[0]?.message ?? 'invalid'}`,
-    );
+    throw new Error(`expected a calibrate run report, got (missing payload): ${parsed.error.issues[0]?.message ?? 'invalid'}`);
   }
   const payload = parsed.data.payload;
   if (payload === undefined || payload.command !== 'calibrate run') {
-    throw new Error(
-      `expected a calibrate run report, got ${payload?.command ?? '(missing payload)'}`,
-    );
+    throw new Error(`expected a calibrate run report, got ${payload?.command ?? '(missing payload)'}`);
   }
   return payload;
 }
@@ -117,9 +100,7 @@ export function freezeTargets(reportPath: string, eraId = '1990s', profilePath?:
   const profileRaw = readJson(resolved);
   const profileParsed = frozenProfileSchema.safeParse(profileRaw);
   if (!profileParsed.success) {
-    throw new Error(
-      `era profile ${resolved} fails validation: ${profileParsed.error.issues[0]?.message ?? 'invalid'}`,
-    );
+    throw new Error(`era profile ${resolved} fails validation: ${profileParsed.error.issues[0]?.message ?? 'invalid'}`);
   }
   const profile = profileParsed.data;
   const newVersion = `m3-${eraId}-v2`;
@@ -143,11 +124,7 @@ export function freezeTargets(reportPath: string, eraId = '1990s', profilePath?:
     }
     Reflect.set(node, 'value', round4(value));
     const existingSample: unknown = Reflect.get(node, 'minimumSample');
-    Reflect.set(
-      node,
-      'minimumSample',
-      MINIMUM_SAMPLES[path] ?? (typeof existingSample === 'number' ? existingSample : 200),
-    );
+    Reflect.set(node, 'minimumSample', MINIMUM_SAMPLES[path] ?? (typeof existingSample === 'number' ? existingSample : 200));
   };
   for (const [key, value] of observed) setTarget(key, value);
   writeJson(resolved, profile, true);

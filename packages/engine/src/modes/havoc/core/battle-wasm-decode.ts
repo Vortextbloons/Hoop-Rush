@@ -1,11 +1,113 @@
-import type { EraSimulationProfile, HavocBattleEvent, HavocBattleInput, HavocBattleMutationRollup, HavocBattleScoringEntry, HavocHighlight, HavocTeamResult, HavocScoringSource, SimulationPlayer } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  HavocBattleEvent,
+  HavocBattleInput,
+  HavocBattleMutationRollup,
+  HavocBattleScoringEntry,
+  HavocHighlight,
+  HavocTeamResult,
+  HavocScoringSource,
+  SimulationPlayer,
+} from '@hoop-rush/data-contracts';
 import { HAVOC_MUTATION_IDS } from '@hoop-rush/data-contracts';
 import type { HavocEvidence } from '../../../sim/havoc-runtime.ts';
 import { eraPossEstimatePerTrip, turnoverProbability } from '../../../sim/security.ts';
-import { BATTLE_LEDGER_EVENT, BATTLE_LEDGER_EVENT_FIELDS, BATTLE_LEDGER_SCORING_FIELDS, BATTLE_LEDGER_SCORING_SOURCES } from './battle-ledger.ts';
+import {
+  BATTLE_LEDGER_EVENT,
+  BATTLE_LEDGER_EVENT_FIELDS,
+  BATTLE_LEDGER_SCORING_FIELDS,
+  BATTLE_LEDGER_SCORING_SOURCES,
+} from './battle-ledger.ts';
 import type { HavocBattleLedger, HavocBattleLedgerParticipant } from './battle-ledger.ts';
 import { SHOT_ZONES } from '../../../domain/zones.ts';
-import { BATTLE_EVENT_FIELDS, BATTLE_SCORING_FIELDS, BATTLE_PARTICIPANT_RECORD_FIELDS, BATTLE_TEAM_RECORD_FIELDS, BATTLE_ROLLUP_FIELDS, BATTLE_HIGHLIGHT_FIELDS, BATTLE_OUTPUT_HEADER_DOUBLES, BATTLE_SCRATCH_DOUBLES, POSSESSION_STAT_FIELD_GOAL_MAKES, POSSESSION_STAT_FIELD_GOAL_ATTEMPTS, POSSESSION_STAT_THREE_MAKES, POSSESSION_STAT_THREE_ATTEMPTS, POSSESSION_STAT_FREE_THROW_MAKES, POSSESSION_STAT_FREE_THROW_ATTEMPTS, POSSESSION_STAT_OFFENSIVE_REBOUNDS, POSSESSION_STAT_DEFENSIVE_REBOUNDS, POSSESSION_STAT_ASSISTS, POSSESSION_STAT_STEALS, POSSESSION_STAT_BLOCKS, POSSESSION_STAT_TURNOVERS, POSSESSION_STAT_FOULS, POSSESSION_STAT_TEAM_REBOUNDS, BATTLE_OUTPUT_TEAM_COUNT, BATTLE_OUTPUT_PARTICIPANT_COUNT, BATTLE_OUTPUT_ROLLUP_COUNT, BATTLE_OUTPUT_HIGHLIGHT_COUNT, BATTLE_EVENT_KIND, BATTLE_EVENT_SEQUENCE, BATTLE_EVENT_GAME_NUMBER, BATTLE_EVENT_PERIOD, BATTLE_EVENT_CLOCK_SECONDS, BATTLE_EVENT_PAYLOAD0, BATTLE_EVENT_PAYLOAD3, BATTLE_EVENT_PAYLOAD4, BATTLE_EVENT_POSSESSION_ID, BATTLE_SCORING_SEQUENCE, BATTLE_SCORING_GAME_NUMBER, BATTLE_SCORING_PERIOD, BATTLE_SCORING_CLOCK_SECONDS, BATTLE_SCORING_POSSESSION_ID, BATTLE_SCORING_SIDE, BATTLE_SCORING_KIND, BATTLE_SCORING_ACTOR_INDEX, BATTLE_SCORING_BENEFICIARY_INDEX, BATTLE_SCORING_NOMINAL_POINTS, BATTLE_SCORING_POINTS, BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE, BATTLE_SCORING_ADDEND_COUNT, BATTLE_SCORING_MULTIPLIER_COUNT, BATTLE_SCORING_OWNER_COUNT, BATTLE_SCORING_OWNERS, BATTLE_SCORING_ADDENDS, BATTLE_SCORING_MULTIPLIERS, BATTLE_PARTICIPANT_RECORD_ACTIVE_SECONDS, BATTLE_PARTICIPANT_RECORD_CHARGED_FOULS, BATTLE_PARTICIPANT_RECORD_STARTED, BATTLE_PARTICIPANT_RECORD_POINTS, BATTLE_PARTICIPANT_RECORD_STATS, BATTLE_TEAM_RECORD_POINTS, BATTLE_TEAM_RECORD_STATS, BATTLE_TEAM_RECORD_TEAM_BONUS_POINTS, BATTLE_TEAM_RECORD_COURT_SECONDS, BATTLE_ROLLUP_RECORD_OWNER_INDEX, BATTLE_ROLLUP_RECORD_MUTATION_INDEX, BATTLE_ROLLUP_RECORD_SIDE, BATTLE_ROLLUP_RECORD_COUNTERS, BATTLE_ROLLUP_RECORD_SWAP_SECONDS, BATTLE_ROLLUP_RECORD_CAP_SECONDS, BATTLE_ROLLUP_RECORD_ACTIVE_SECONDS, BATTLE_ROLLUP_COUNTER_TRIGGERS, BATTLE_ROLLUP_COUNTER_POINTS_DELTA, BATTLE_ROLLUP_COUNTER_FREE_THROWS, BATTLE_ROLLUP_COUNTER_TURNOVERS_CANCELLED, BATTLE_ROLLUP_COUNTER_EXTRA_EARNED, BATTLE_ROLLUP_COUNTER_EXTRA_USED, BATTLE_ROLLUP_COUNTER_EXTRA_EXPIRED, BATTLE_ROLLUP_COUNTER_SWAP_POINTS, BATTLE_ROLLUP_COUNTER_RATING_CHANGES, BATTLE_HIGHLIGHT_RECORD_KIND, BATTLE_HIGHLIGHT_RECORD_PERIOD, BATTLE_HIGHLIGHT_RECORD_CLOCK_SECONDS, BATTLE_HIGHLIGHT_RECORD_PARTICIPANT_INDEX, BATTLE_HIGHLIGHT_RECORD_MUTATION_INDEX, BATTLE_HIGHLIGHT_RECORD_POINTS_DELTA, BATTLE_SCORING_KIND_NAMES, BATTLE_HIGHLIGHT_KIND_NAMES } from '../../../sim/wasm/possession-layout.gen.ts';
+import {
+  BATTLE_EVENT_FIELDS,
+  BATTLE_SCORING_FIELDS,
+  BATTLE_PARTICIPANT_RECORD_FIELDS,
+  BATTLE_TEAM_RECORD_FIELDS,
+  BATTLE_ROLLUP_FIELDS,
+  BATTLE_HIGHLIGHT_FIELDS,
+  BATTLE_OUTPUT_HEADER_DOUBLES,
+  BATTLE_SCRATCH_DOUBLES,
+  POSSESSION_STAT_FIELD_GOAL_MAKES,
+  POSSESSION_STAT_FIELD_GOAL_ATTEMPTS,
+  POSSESSION_STAT_THREE_MAKES,
+  POSSESSION_STAT_THREE_ATTEMPTS,
+  POSSESSION_STAT_FREE_THROW_MAKES,
+  POSSESSION_STAT_FREE_THROW_ATTEMPTS,
+  POSSESSION_STAT_OFFENSIVE_REBOUNDS,
+  POSSESSION_STAT_DEFENSIVE_REBOUNDS,
+  POSSESSION_STAT_ASSISTS,
+  POSSESSION_STAT_STEALS,
+  POSSESSION_STAT_BLOCKS,
+  POSSESSION_STAT_TURNOVERS,
+  POSSESSION_STAT_FOULS,
+  POSSESSION_STAT_TEAM_REBOUNDS,
+  BATTLE_OUTPUT_TEAM_COUNT,
+  BATTLE_OUTPUT_PARTICIPANT_COUNT,
+  BATTLE_OUTPUT_ROLLUP_COUNT,
+  BATTLE_OUTPUT_HIGHLIGHT_COUNT,
+  BATTLE_EVENT_KIND,
+  BATTLE_EVENT_SEQUENCE,
+  BATTLE_EVENT_GAME_NUMBER,
+  BATTLE_EVENT_PERIOD,
+  BATTLE_EVENT_CLOCK_SECONDS,
+  BATTLE_EVENT_PAYLOAD0,
+  BATTLE_EVENT_PAYLOAD3,
+  BATTLE_EVENT_PAYLOAD4,
+  BATTLE_EVENT_POSSESSION_ID,
+  BATTLE_SCORING_SEQUENCE,
+  BATTLE_SCORING_GAME_NUMBER,
+  BATTLE_SCORING_PERIOD,
+  BATTLE_SCORING_CLOCK_SECONDS,
+  BATTLE_SCORING_POSSESSION_ID,
+  BATTLE_SCORING_SIDE,
+  BATTLE_SCORING_KIND,
+  BATTLE_SCORING_ACTOR_INDEX,
+  BATTLE_SCORING_BENEFICIARY_INDEX,
+  BATTLE_SCORING_NOMINAL_POINTS,
+  BATTLE_SCORING_POINTS,
+  BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE,
+  BATTLE_SCORING_ADDEND_COUNT,
+  BATTLE_SCORING_MULTIPLIER_COUNT,
+  BATTLE_SCORING_OWNER_COUNT,
+  BATTLE_SCORING_OWNERS,
+  BATTLE_SCORING_ADDENDS,
+  BATTLE_SCORING_MULTIPLIERS,
+  BATTLE_PARTICIPANT_RECORD_ACTIVE_SECONDS,
+  BATTLE_PARTICIPANT_RECORD_CHARGED_FOULS,
+  BATTLE_PARTICIPANT_RECORD_STARTED,
+  BATTLE_PARTICIPANT_RECORD_POINTS,
+  BATTLE_PARTICIPANT_RECORD_STATS,
+  BATTLE_TEAM_RECORD_POINTS,
+  BATTLE_TEAM_RECORD_STATS,
+  BATTLE_TEAM_RECORD_TEAM_BONUS_POINTS,
+  BATTLE_TEAM_RECORD_COURT_SECONDS,
+  BATTLE_ROLLUP_RECORD_OWNER_INDEX,
+  BATTLE_ROLLUP_RECORD_MUTATION_INDEX,
+  BATTLE_ROLLUP_RECORD_SIDE,
+  BATTLE_ROLLUP_RECORD_COUNTERS,
+  BATTLE_ROLLUP_RECORD_SWAP_SECONDS,
+  BATTLE_ROLLUP_RECORD_CAP_SECONDS,
+  BATTLE_ROLLUP_RECORD_ACTIVE_SECONDS,
+  BATTLE_ROLLUP_COUNTER_TRIGGERS,
+  BATTLE_ROLLUP_COUNTER_POINTS_DELTA,
+  BATTLE_ROLLUP_COUNTER_FREE_THROWS,
+  BATTLE_ROLLUP_COUNTER_TURNOVERS_CANCELLED,
+  BATTLE_ROLLUP_COUNTER_EXTRA_EARNED,
+  BATTLE_ROLLUP_COUNTER_EXTRA_USED,
+  BATTLE_ROLLUP_COUNTER_EXTRA_EXPIRED,
+  BATTLE_ROLLUP_COUNTER_SWAP_POINTS,
+  BATTLE_ROLLUP_COUNTER_RATING_CHANGES,
+  BATTLE_HIGHLIGHT_RECORD_KIND,
+  BATTLE_HIGHLIGHT_RECORD_PERIOD,
+  BATTLE_HIGHLIGHT_RECORD_CLOCK_SECONDS,
+  BATTLE_HIGHLIGHT_RECORD_PARTICIPANT_INDEX,
+  BATTLE_HIGHLIGHT_RECORD_MUTATION_INDEX,
+  BATTLE_HIGHLIGHT_RECORD_POINTS_DELTA,
+  BATTLE_SCORING_KIND_NAMES,
+  BATTLE_HIGHLIGHT_KIND_NAMES,
+} from '../../../sim/wasm/possession-layout.gen.ts';
 import { _memoryView, battleKernel } from './battle-wasm.ts';
 import type { _ParticipantBinding } from './battle-wasm.ts';
 
@@ -15,15 +117,7 @@ export function _turnoverProbabilityFor(
   profile: EraSimulationProfile,
   evidence: HavocEvidence | undefined,
 ): number {
-  return turnoverProbability(
-    player,
-    pressure,
-    eraPossEstimatePerTrip(profile) ?? 1,
-    profile,
-    0,
-    0,
-    evidence,
-  );
+  return turnoverProbability(player, pressure, eraPossEstimatePerTrip(profile) ?? 1, profile, 0, 0, evidence);
 }
 function sideName(side: number): 'home' | 'away' {
   return side === 0 ? 'home' : 'away';
@@ -41,10 +135,7 @@ function scoringSourceName(source: number): HavocScoringSource {
   return BATTLE_LEDGER_SCORING_SOURCES[source] ?? 'roulette';
 }
 
-function decodeEvents(
-  handle: number,
-  bindings: readonly _ParticipantBinding[],
-): HavocBattleEvent[] {
+function decodeEvents(handle: number, bindings: readonly _ParticipantBinding[]): HavocBattleEvent[] {
   const count = battleKernel().battle_event_count(handle);
   const pointer = battleKernel().battle_event_ptr(handle);
   const records = _memoryView(pointer, count * BATTLE_EVENT_FIELDS, Float64Array);
@@ -62,8 +153,7 @@ function decodeEvents(
     const instanceOf = (index: number): string => instance(payload(index));
     const sideOf = (index: number): 'home' | 'away' => side(payload(index));
     const nullable = (field: number): number | null => (field < 0 ? null : field);
-    const nullableHandle = (index: number): string | null =>
-      payload(index) < 0 ? null : instanceOf(index);
+    const nullableHandle = (index: number): string | null => (payload(index) < 0 ? null : instanceOf(index));
     const possessionId = value(BATTLE_EVENT_POSSESSION_ID);
     const kind = value(BATTLE_EVENT_KIND);
     const common = {
@@ -78,20 +168,10 @@ function decodeEvents(
         event = { ...common, kind: 'period-start' };
         break;
       case BATTLE_LEDGER_EVENT.periodEnd:
-        event = {
-          ...common,
-          kind: 'period-end',
-          homeScore: payload(0),
-          awayScore: payload(1),
-        };
+        event = { ...common, kind: 'period-end', homeScore: payload(0), awayScore: payload(1) };
         break;
       case BATTLE_LEDGER_EVENT.possessionStart:
-        event = {
-          ...common,
-          kind: 'possession-start',
-          possessionId: payload(0),
-          offenseSide: sideOf(1),
-        };
+        event = { ...common, kind: 'possession-start', possessionId: payload(0), offenseSide: sideOf(1) };
         break;
       case BATTLE_LEDGER_EVENT.shotAttempt:
         event = {
@@ -118,14 +198,7 @@ function decodeEvents(
         };
         break;
       case BATTLE_LEDGER_EVENT.rebound:
-        event = {
-          ...common,
-          kind: 'rebound',
-          possessionId,
-          playerInstanceId: instanceOf(0),
-          side: sideOf(1),
-          offensive: flag(2),
-        };
+        event = { ...common, kind: 'rebound', possessionId, playerInstanceId: instanceOf(0), side: sideOf(1), offensive: flag(2) };
         break;
       case BATTLE_LEDGER_EVENT.assist:
         event = {
@@ -138,13 +211,7 @@ function decodeEvents(
         };
         break;
       case BATTLE_LEDGER_EVENT.steal:
-        event = {
-          ...common,
-          kind: 'steal',
-          possessionId,
-          stealerInstanceId: instanceOf(0),
-          side: sideOf(1),
-        };
+        event = { ...common, kind: 'steal', possessionId, stealerInstanceId: instanceOf(0), side: sideOf(1) };
         break;
       case BATTLE_LEDGER_EVENT.block:
         event = {
@@ -157,13 +224,7 @@ function decodeEvents(
         };
         break;
       case BATTLE_LEDGER_EVENT.turnover:
-        event = {
-          ...common,
-          kind: 'turnover',
-          possessionId,
-          playerInstanceId: instanceOf(0),
-          side: sideOf(1),
-        };
+        event = { ...common, kind: 'turnover', possessionId, playerInstanceId: instanceOf(0), side: sideOf(1) };
         break;
       case BATTLE_LEDGER_EVENT.turnoverCancelled:
         event = {
@@ -189,22 +250,10 @@ function decodeEvents(
         };
         break;
       case BATTLE_LEDGER_EVENT.substitution:
-        event = {
-          ...common,
-          kind: 'substitution',
-          outInstanceId: instanceOf(0),
-          inInstanceId: instanceOf(1),
-          reason: 'foul-out',
-        };
+        event = { ...common, kind: 'substitution', outInstanceId: instanceOf(0), inInstanceId: instanceOf(1), reason: 'foul-out' };
         break;
       case BATTLE_LEDGER_EVENT.shotClockViolation:
-        event = {
-          ...common,
-          kind: 'shot-clock-violation',
-          possessionId: payload(0),
-          offenseSide: sideOf(1),
-          limitSeconds: payload(2),
-        };
+        event = { ...common, kind: 'shot-clock-violation', possessionId: payload(0), offenseSide: sideOf(1), limitSeconds: payload(2) };
         break;
       case BATTLE_LEDGER_EVENT.extraPossession:
         event = {
@@ -248,9 +297,7 @@ function decodeEvents(
         };
         break;
       case BATTLE_LEDGER_EVENT.greatEqualizer: {
-        const capped = Array.from({ length: payload(2) }, (_v, index) =>
-          instance(value(BATTLE_EVENT_PAYLOAD3 + index)),
-        );
+        const capped = Array.from({ length: payload(2) }, (_v, index) => instance(value(BATTLE_EVENT_PAYLOAD3 + index)));
         event = {
           ...common,
           kind: 'great-equalizer',
@@ -261,22 +308,10 @@ function decodeEvents(
         break;
       }
       case BATTLE_LEDGER_EVENT.fourPointDunk:
-        event = {
-          ...common,
-          kind: 'four-point-dunk',
-          shooterInstanceId: instanceOf(0),
-          side: sideOf(1),
-          scoringSequence: payload(2),
-        };
+        event = { ...common, kind: 'four-point-dunk', shooterInstanceId: instanceOf(0), side: sideOf(1), scoringSequence: payload(2) };
         break;
       case BATTLE_LEDGER_EVENT.goldenAssist:
-        event = {
-          ...common,
-          kind: 'golden-assist',
-          assisterInstanceId: instanceOf(0),
-          side: sideOf(1),
-          scoringSequence: payload(2),
-        };
+        event = { ...common, kind: 'golden-assist', assisterInstanceId: instanceOf(0), side: sideOf(1), scoringSequence: payload(2) };
         break;
       case BATTLE_LEDGER_EVENT.heatCheck:
         event = {
@@ -320,13 +355,7 @@ function decodeEvents(
         };
         break;
       case BATTLE_LEDGER_EVENT.possessionRefund:
-        event = {
-          ...common,
-          kind: 'possession-refund',
-          ownerInstanceId: instanceOf(0),
-          side: sideOf(1),
-          turnoverSequence: payload(2),
-        };
+        event = { ...common, kind: 'possession-refund', ownerInstanceId: instanceOf(0), side: sideOf(1), turnoverSequence: payload(2) };
         break;
       case BATTLE_LEDGER_EVENT.reboundLoop:
         event = {
@@ -418,14 +447,7 @@ function decodeEvents(
         event = {
           ...common,
           kind: 'cold-blooded',
-          outcome:
-            payload(0) === 0
-              ? 'armed'
-              : payload(0) === 1
-                ? 'consumed'
-                : payload(0) === 2
-                  ? 'reset'
-                  : 'penalty',
+          outcome: payload(0) === 0 ? 'armed' : payload(0) === 1 ? 'consumed' : payload(0) === 2 ? 'reset' : 'penalty',
           ownerInstanceId: instanceOf(1),
           side: sideOf(2),
           missStreak: payload(3),
@@ -436,14 +458,7 @@ function decodeEvents(
         event = {
           ...common,
           kind: 'triple-threat',
-          outcome:
-            payload(0) === 0
-              ? 'progress'
-              : payload(0) === 1
-                ? 'earned'
-                : payload(0) === 2
-                  ? 'consumed'
-                  : 'reset',
+          outcome: payload(0) === 0 ? 'progress' : payload(0) === 1 ? 'earned' : payload(0) === 2 ? 'consumed' : 'reset',
           ownerInstanceId: instanceOf(1),
           side: sideOf(2),
           shotClass: nullable(payload(3)) === 0 ? 'rim' : payload(3) === 1 ? 'midrange' : 'three',
@@ -451,9 +466,7 @@ function decodeEvents(
         };
         break;
       case BATTLE_LEDGER_EVENT.oopsAllCenters: {
-        const resized = Array.from({ length: payload(3) }, (_v, index) =>
-          instance(value(BATTLE_EVENT_PAYLOAD4 + index)),
-        );
+        const resized = Array.from({ length: payload(3) }, (_v, index) => instance(value(BATTLE_EVENT_PAYLOAD4 + index)));
         event = {
           ...common,
           kind: 'oops-all-centers',
@@ -476,13 +489,7 @@ function decodeEvents(
         };
         break;
       case BATTLE_LEDGER_EVENT.gameEnd:
-        event = {
-          ...common,
-          kind: 'game-end',
-          homeScore: payload(0),
-          awayScore: payload(1),
-          winner: payload(2) === 0 ? 'home' : 'away',
-        };
+        event = { ...common, kind: 'game-end', homeScore: payload(0), awayScore: payload(1), winner: payload(2) === 0 ? 'home' : 'away' };
         break;
       default:
         throw new Error(`havoc battle: unknown event kind ${String(kind)}`);
@@ -492,10 +499,7 @@ function decodeEvents(
   return events;
 }
 
-function decodeScoring(
-  handle: number,
-  bindings: readonly _ParticipantBinding[],
-): HavocBattleScoringEntry[] {
+function decodeScoring(handle: number, bindings: readonly _ParticipantBinding[]): HavocBattleScoringEntry[] {
   const count = battleKernel().battle_scoring_count(handle);
   const pointer = battleKernel().battle_scoring_ptr(handle);
   const records = _memoryView(pointer, count * BATTLE_SCORING_FIELDS, Float64Array);
@@ -516,9 +520,7 @@ function decodeScoring(
         factor: value(BATTLE_SCORING_MULTIPLIERS + 1 + index * 2) === 3 ? 3 : 2,
       }),
     );
-    const owners = Array.from({ length: value(BATTLE_SCORING_OWNER_COUNT) }, (_v, index) =>
-      instance(value(BATTLE_SCORING_OWNERS + index)),
-    );
+    const owners = Array.from({ length: value(BATTLE_SCORING_OWNER_COUNT) }, (_v, index) => instance(value(BATTLE_SCORING_OWNERS + index)));
     entries.push({
       sequence: value(BATTLE_SCORING_SEQUENCE),
       gameNumber: value(BATTLE_SCORING_GAME_NUMBER),
@@ -528,19 +530,13 @@ function decodeScoring(
       side: sideName(value(BATTLE_SCORING_SIDE)),
       kind: kinds[value(BATTLE_SCORING_KIND)] ?? 'adjustment',
       actorInstanceId: instance(value(BATTLE_SCORING_ACTOR_INDEX)),
-      beneficiaryInstanceId:
-        value(BATTLE_SCORING_BENEFICIARY_INDEX) < 0
-          ? null
-          : instance(value(BATTLE_SCORING_BENEFICIARY_INDEX)),
+      beneficiaryInstanceId: value(BATTLE_SCORING_BENEFICIARY_INDEX) < 0 ? null : instance(value(BATTLE_SCORING_BENEFICIARY_INDEX)),
       nominalPoints: value(BATTLE_SCORING_NOMINAL_POINTS),
       addends,
       multipliers,
       points: value(BATTLE_SCORING_POINTS),
       owners,
-      originalEventSequence:
-        value(BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE) < 0
-          ? null
-          : value(BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE),
+      originalEventSequence: value(BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE) < 0 ? null : value(BATTLE_SCORING_ORIGINAL_EVENT_SEQUENCE),
     });
   }
   return entries;
@@ -583,17 +579,12 @@ function decodeTeam(
   const nominal = (fgm - tpm) * 2 + tpm * 3 + ftm;
   const teamInput = side === 0 ? input.home : input.away;
   const lines = [];
-  for (
-    let record = 0;
-    record < participantRecords.length / BATTLE_PARTICIPANT_RECORD_FIELDS;
-    record += 1
-  ) {
+  for (let record = 0; record < participantRecords.length / BATTLE_PARTICIPANT_RECORD_FIELDS; record += 1) {
     const base = record * BATTLE_PARTICIPANT_RECORD_FIELDS;
     const participant = bindings[record]?.participant;
     if (participant === undefined || bindings[record]?.side !== side) continue;
     if ((participantRecords[base + BATTLE_PARTICIPANT_RECORD_STARTED] ?? 0) === 0) continue;
-    const stat = (field: number): number =>
-      participantRecords[base + BATTLE_PARTICIPANT_RECORD_STATS + field] ?? 0;
+    const stat = (field: number): number => participantRecords[base + BATTLE_PARTICIPANT_RECORD_STATS + field] ?? 0;
     const playerPoints = participantRecords[base + BATTLE_PARTICIPANT_RECORD_POINTS] ?? 0;
     const playerFgm = stat(POSSESSION_STAT_FIELD_GOAL_MAKES);
     const playerTpm = stat(POSSESSION_STAT_THREE_MAKES);
@@ -613,10 +604,7 @@ function decodeTeam(
       points: playerPoints,
       fieldGoals: { made: playerFgm, attempted: stat(POSSESSION_STAT_FIELD_GOAL_ATTEMPTS) },
       threes: { made: playerTpm, attempted: stat(POSSESSION_STAT_THREE_ATTEMPTS) },
-      freeThrows: {
-        made: stat(POSSESSION_STAT_FREE_THROW_MAKES),
-        attempted: stat(POSSESSION_STAT_FREE_THROW_ATTEMPTS),
-      },
+      freeThrows: { made: stat(POSSESSION_STAT_FREE_THROW_MAKES), attempted: stat(POSSESSION_STAT_FREE_THROW_ATTEMPTS) },
       rebounds: {
         total: stat(POSSESSION_STAT_OFFENSIVE_REBOUNDS) + stat(POSSESSION_STAT_DEFENSIVE_REBOUNDS),
         offensive: stat(POSSESSION_STAT_OFFENSIVE_REBOUNDS),
@@ -640,10 +628,7 @@ function decodeTeam(
     threes: { made: tpm, attempted: tpa },
     freeThrows: { made: ftm, attempted: fta },
     rebounds: {
-      total:
-        stats(POSSESSION_STAT_OFFENSIVE_REBOUNDS) +
-        stats(POSSESSION_STAT_DEFENSIVE_REBOUNDS) +
-        stats(POSSESSION_STAT_TEAM_REBOUNDS),
+      total: stats(POSSESSION_STAT_OFFENSIVE_REBOUNDS) + stats(POSSESSION_STAT_DEFENSIVE_REBOUNDS) + stats(POSSESSION_STAT_TEAM_REBOUNDS),
       offensive: stats(POSSESSION_STAT_OFFENSIVE_REBOUNDS),
       defensive: stats(POSSESSION_STAT_DEFENSIVE_REBOUNDS),
       team: stats(POSSESSION_STAT_TEAM_REBOUNDS),
@@ -661,11 +646,7 @@ function decodeTeam(
   };
 }
 
-function decodeCoreOutput(
-  input: HavocBattleInput,
-  bindings: readonly _ParticipantBinding[],
-  overtimePeriods: number,
-): BattleCoreOutput {
+function decodeCoreOutput(input: HavocBattleInput, bindings: readonly _ParticipantBinding[], overtimePeriods: number): BattleCoreOutput {
   const pointer = battleKernel().battle_output_ptr();
   const output = _memoryView(pointer, BATTLE_SCRATCH_DOUBLES, Float64Array);
   const header = (field: number): number => output[field] ?? 0;
@@ -676,17 +657,11 @@ function decodeCoreOutput(
   let cursor = BATTLE_OUTPUT_HEADER_DOUBLES;
   const teamRecords = output.subarray(cursor, cursor + teamCount * BATTLE_TEAM_RECORD_FIELDS);
   cursor += teamCount * BATTLE_TEAM_RECORD_FIELDS;
-  const participantRecords = output.subarray(
-    cursor,
-    cursor + participantCount * BATTLE_PARTICIPANT_RECORD_FIELDS,
-  );
+  const participantRecords = output.subarray(cursor, cursor + participantCount * BATTLE_PARTICIPANT_RECORD_FIELDS);
   cursor += participantCount * BATTLE_PARTICIPANT_RECORD_FIELDS;
   const rollupRecords = output.subarray(cursor, cursor + rollupCount * BATTLE_ROLLUP_FIELDS);
   cursor += rollupCount * BATTLE_ROLLUP_FIELDS;
-  const highlightRecords = output.subarray(
-    cursor,
-    cursor + highlightCount * BATTLE_HIGHLIGHT_FIELDS,
-  );
+  const highlightRecords = output.subarray(cursor, cursor + highlightCount * BATTLE_HIGHLIGHT_FIELDS);
   cursor += highlightCount * BATTLE_HIGHLIGHT_FIELDS;
   const periods: number[][] = [[], []];
   for (let side = 0; side < 2; side += 1) {
@@ -711,16 +686,10 @@ function decodeCoreOutput(
       triggers: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_TRIGGERS),
       pointsDelta: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_POINTS_DELTA),
       freeThrowsGranted: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_FREE_THROWS),
-      turnoversCancelled: value(
-        BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_TURNOVERS_CANCELLED,
-      ),
-      extraPossessionsEarned: value(
-        BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_EXTRA_EARNED,
-      ),
+      turnoversCancelled: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_TURNOVERS_CANCELLED),
+      extraPossessionsEarned: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_EXTRA_EARNED),
       extraPossessionsUsed: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_EXTRA_USED),
-      extraPossessionsExpired: value(
-        BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_EXTRA_EXPIRED,
-      ),
+      extraPossessionsExpired: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_EXTRA_EXPIRED),
       swapPoints: value(BATTLE_ROLLUP_RECORD_COUNTERS + BATTLE_ROLLUP_COUNTER_SWAP_POINTS),
       swapSeconds: value(BATTLE_ROLLUP_RECORD_SWAP_SECONDS),
       capSeconds: value(BATTLE_ROLLUP_RECORD_CAP_SECONDS),
@@ -740,8 +709,7 @@ function decodeCoreOutput(
       instanceId:
         value(BATTLE_HIGHLIGHT_RECORD_PARTICIPANT_INDEX) < 0
           ? null
-          : (bindings[value(BATTLE_HIGHLIGHT_RECORD_PARTICIPANT_INDEX)]?.participant.instanceId ??
-            null),
+          : (bindings[value(BATTLE_HIGHLIGHT_RECORD_PARTICIPANT_INDEX)]?.participant.instanceId ?? null),
       mutationId:
         value(BATTLE_HIGHLIGHT_RECORD_MUTATION_INDEX) < 0
           ? null
@@ -773,9 +741,7 @@ export function _decodeOutput(
   };
 }
 
-function ledgerParticipants(
-  bindings: readonly _ParticipantBinding[],
-): HavocBattleLedgerParticipant[] {
+function ledgerParticipants(bindings: readonly _ParticipantBinding[]): HavocBattleLedgerParticipant[] {
   return bindings.map((binding) => ({
     instanceId: binding.participant.instanceId,
     sideIndex: binding.side,
@@ -796,28 +762,14 @@ export function _decodeLedgerOutput(
 ): BattleLedgerOutput {
   const eventCount = battleKernel().battle_event_count(handle);
   const events = new Float64Array(
-    _memoryView(
-      battleKernel().battle_event_ptr(handle),
-      eventCount * BATTLE_LEDGER_EVENT_FIELDS,
-      Float64Array,
-    ),
+    _memoryView(battleKernel().battle_event_ptr(handle), eventCount * BATTLE_LEDGER_EVENT_FIELDS, Float64Array),
   );
   const scoringCount = battleKernel().battle_scoring_count(handle);
   const scoring = new Float64Array(
-    _memoryView(
-      battleKernel().battle_scoring_ptr(handle),
-      scoringCount * BATTLE_LEDGER_SCORING_FIELDS,
-      Float64Array,
-    ),
+    _memoryView(battleKernel().battle_scoring_ptr(handle), scoringCount * BATTLE_LEDGER_SCORING_FIELDS, Float64Array),
   );
   return {
     ...decodeCoreOutput(input, bindings, overtimePeriods),
-    ledger: {
-      participants: ledgerParticipants(bindings),
-      events,
-      eventCount,
-      scoring,
-      scoringCount,
-    },
+    ledger: { participants: ledgerParticipants(bindings), events, eventCount, scoring, scoringCount },
   };
 }

@@ -16,7 +16,28 @@ export {
   type UniverseTeamCapPresentation,
 } from '@hoop-rush/engine';
 
-export { brandOfRun, clockLabelForRun, controllerTabForShellTab, economicsYearLabelForRun, historySectionDeepLink, leagueSectionDeepLink, runBriefing, shellTabForControllerTab, showsChallengeReport, showsOwnerPressure, showsSeasonClock, themeVarsForTeamColors, variantBrand, variantOfRun, type UniverseControllerTab, type UniverseRunBriefing, type UniverseShellTab, type UniverseVariant, type UniverseVariantBrand, type UniverseVariantSource } from './entry/universe-shell.js';
+export {
+  brandOfRun,
+  clockLabelForRun,
+  controllerTabForShellTab,
+  economicsYearLabelForRun,
+  historySectionDeepLink,
+  leagueSectionDeepLink,
+  runBriefing,
+  shellTabForControllerTab,
+  showsChallengeReport,
+  showsOwnerPressure,
+  showsSeasonClock,
+  themeVarsForTeamColors,
+  variantBrand,
+  variantOfRun,
+  type UniverseControllerTab,
+  type UniverseRunBriefing,
+  type UniverseShellTab,
+  type UniverseVariant,
+  type UniverseVariantBrand,
+  type UniverseVariantSource,
+} from './entry/universe-shell.js';
 
 /**
  * When the frozen challenge report may be opened. The outcome freezes at the
@@ -25,16 +46,9 @@ export { brandOfRun, clockLabelForRun, controllerTabForShellTab, economicsYearLa
  * outcome is final (completed, fired, or continued) can open its report; the
  * legacy `next-season-setup` completion path stays covered as well.
  */
-export function canOpenFrozenReport(
-  run: Pick<UniverseState, 'phase' | 'status' | 'frozenOutcome'>,
-): boolean {
+export function canOpenFrozenReport(run: Pick<UniverseState, 'phase' | 'status' | 'frozenOutcome'>): boolean {
   if (run.frozenOutcome === null) return false;
-  return (
-    run.status === 'completed' ||
-    run.status === 'fired' ||
-    run.status === 'continued' ||
-    run.phase === 'next-season-setup'
-  );
+  return run.status === 'completed' || run.status === 'fired' || run.status === 'continued' || run.phase === 'next-season-setup';
 }
 
 export {
@@ -53,7 +67,23 @@ export type {
   HotSeatScenarioUiMeta,
   UniverseTeamSection,
 } from './universe-presentation-theme.ts';
-export { capTierLabel, capTierTone, defaultFrontOfficeSectionFor, displayDollarYearLabelForRun, displayDollarsOf, displayMillionsInputOf, formatMoneyForScenario, formatSignedMoneyForScenario, frozenAssetIdsOf, phaseLabel, seasonLoopSteps, seasonTransitionSteps, seatStatusLabel, seatStatusTone, simulationDollarsFromDisplay } from './universe-presentation-money.ts';
+export {
+  capTierLabel,
+  capTierTone,
+  defaultFrontOfficeSectionFor,
+  displayDollarYearLabelForRun,
+  displayDollarsOf,
+  displayMillionsInputOf,
+  formatMoneyForScenario,
+  formatSignedMoneyForScenario,
+  frozenAssetIdsOf,
+  phaseLabel,
+  seasonLoopSteps,
+  seasonTransitionSteps,
+  seatStatusLabel,
+  seatStatusTone,
+  simulationDollarsFromDisplay,
+} from './universe-presentation-money.ts';
 export {
   gmPersonalityLabel,
   gmPersonalityTone,
@@ -77,10 +107,18 @@ export {
   trainingFocusHint,
   trainingFocusLabel,
 } from './universe-presentation-training.ts';
+export { PITCH_DIMENSIONS, cleanWireText, motivationLabel, waveLabel, wirePersonaMeta } from './universe-presentation-wire.ts';
 export {
-  PITCH_DIMENSIONS,
-  cleanWireText,
-  motivationLabel,
-  waveLabel,
-  wirePersonaMeta,
-} from './universe-presentation-wire.ts';export { assetShortLabel, finalsMadeByUser, friendlyErrorMessage, isDarkLogoTeam, mandateProgressOf, scenarioCoreCards, seasonIndexOf, seatHeatMeta, seriesWinsByUser, titlesWonByUser, userRecordOf, userTeamOf } from './universe-presentation-state.ts';
+  assetShortLabel,
+  finalsMadeByUser,
+  friendlyErrorMessage,
+  isDarkLogoTeam,
+  mandateProgressOf,
+  scenarioCoreCards,
+  seasonIndexOf,
+  seatHeatMeta,
+  seriesWinsByUser,
+  titlesWonByUser,
+  userRecordOf,
+  userTeamOf,
+} from './universe-presentation-state.ts';

@@ -13,10 +13,7 @@ export function getPossessionWasmModule(): WebAssembly.Module {
   return compiled;
 }
 
-export function possessionProfileFields(
-  profile: EraSimulationProfile,
-  passingAnchorFactor: number,
-): readonly number[] {
+export function possessionProfileFields(profile: EraSimulationProfile, passingAnchorFactor: number): readonly number[] {
   const eraPoss = eraPossEstimatePerTrip(profile) ?? 1;
   return [
     meanTripSeconds(profile),

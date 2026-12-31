@@ -18,10 +18,7 @@ export interface CommandCommit<TState, TReceipt> {
   readonly outcome: CommandOutcome<TState, TReceipt>;
 }
 
-export interface CapRushApplyOutcomeInput extends CommandCommit<
-  CapRushDraftState,
-  CapRushCommandResult
-> {
+export interface CapRushApplyOutcomeInput extends CommandCommit<CapRushDraftState, CapRushCommandResult> {
   readonly command: CapRushCommand;
   readonly game?: CapRushStoredGame;
   readonly playoffGame?: CapRushStoredPlayoffGame;

@@ -1,20 +1,10 @@
 import type { HoopRushManifest } from '@hoop-rush/data-contracts';
 
-export function franchiseTeamExternalId(
-  manifest: HoopRushManifest,
-  franchiseId: string,
-): string | null {
-  return (
-    manifest.modernFranchiseSlots.find((slot) => slot.franchiseId === franchiseId)
-      ?.teamExternalId ?? null
-  );
+export function franchiseTeamExternalId(manifest: HoopRushManifest, franchiseId: string): string | null {
+  return manifest.modernFranchiseSlots.find((slot) => slot.franchiseId === franchiseId)?.teamExternalId ?? null;
 }
 
-export function teamLogoCandidates(
-  manifest: HoopRushManifest,
-  franchiseId: string,
-  seasonKey: string,
-): string[] {
+export function teamLogoCandidates(manifest: HoopRushManifest, franchiseId: string, seasonKey: string): string[] {
   const historical: string[] = [];
   const modernDark: string[] = [];
   const modernLight: string[] = [];

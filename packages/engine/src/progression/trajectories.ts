@@ -35,9 +35,9 @@ function peakAgesFor(
 
 const TRAJECTORY_WEIGHTS: Readonly<Record<ProgressionTrajectory, number>> = {
   Prodigy: 0.12,
-  Steady: 0.36,
+  Steady: 0.44,
   'Late Bloomer': 0.2,
-  'Boom-or-Bust': 0.2,
+  'Boom-or-Bust': 0.12,
   'Ageless Ironman': 0.12,
 };
 export function assignProgressionTrajectory(seed: Seed, playerId: string): ProgressionTrajectory {
@@ -46,11 +46,7 @@ export function assignProgressionTrajectory(seed: Seed, playerId: string): Progr
   return rng.weightedPick(PROGRESSION_TRAJECTORIES, weights);
 }
 
-export function resolveCareerTrajectoryProfile(
-  seed: Seed,
-  playerId: string,
-  trajectory: ProgressionTrajectory,
-): CareerTrajectoryProfile {
+export function resolveCareerTrajectoryProfile(seed: Seed, playerId: string, trajectory: ProgressionTrajectory): CareerTrajectoryProfile {
   const peakRng = createRng(`${seed}/progression/${playerId}/peak-ages`);
   const temperamentRng = createRng(`${seed}/progression/${playerId}/temperament`);
   const growthTemperament = 0.78 + (temperamentRng.next() + temperamentRng.next()) * 0.22;
@@ -139,10 +135,7 @@ export function resolveCareerTrajectoryProfile(
   }
 }
 
-export function trajectoryGrowthMultiplier(
-  profile: CareerTrajectoryProfile,
-  targetAge: number,
-): number {
+export function trajectoryGrowthMultiplier(profile: CareerTrajectoryProfile, targetAge: number): number {
   if (profile.trajectory === 'Late Bloomer') {
     // Genuine late bloomers lag peers through 22, then surge 24-29 — the
     // lag/surge gap is wider than the other trajectories' timing shifts.
@@ -153,12 +146,7 @@ export function trajectoryGrowthMultiplier(
   return profile.growthMultiplier;
 }
 
-export function careerPotentialOverall(
-  currentOverall: number,
-  age: number,
-  profile: CareerTrajectoryProfile,
-  rng: Rng,
-): number {
+export function careerPotentialOverall(currentOverall: number, age: number, profile: CareerTrajectoryProfile, rng: Rng): number {
   const growthYears = clamp(profile.peakStartAge - age, 0, 12);
   const baseHeadroom = growthYears * 1.35;
   const noise = (rng.next() + rng.next() + rng.next() - 1.5) * 2.4;
@@ -197,28 +185,19 @@ export function minutesDeclineWearMultiplier(targetAge: number, minutesPerGame: 
   return clamp(1 + (minutesPerGame - 34) * 0.025, 1, 1.12);
 }
 
-export function mentorshipGrowthMultiplier(
-  targetAge: number,
-  mentorship: 'none' | 'standard' | 'elite',
-): number {
+export function mentorshipGrowthMultiplier(targetAge: number, mentorship: 'none' | 'standard' | 'elite'): number {
   if (targetAge > 25) return 1;
   const strength = mentorship === 'elite' ? 1 : mentorship === 'standard' ? 0.5 : 0;
   return 1 + 0.22 * strength;
 }
 
-export function mentorshipVarianceMultiplier(
-  targetAge: number,
-  mentorship: 'none' | 'standard' | 'elite',
-): number {
+export function mentorshipVarianceMultiplier(targetAge: number, mentorship: 'none' | 'standard' | 'elite'): number {
   if (targetAge > 25) return 1;
   const strength = mentorship === 'elite' ? 1 : mentorship === 'standard' ? 0.5 : 0;
   return 1 - 0.25 * strength;
 }
 
-export function mentorshipIqBonus(
-  targetAge: number,
-  mentorship: 'none' | 'standard' | 'elite',
-): number {
+export function mentorshipIqBonus(targetAge: number, mentorship: 'none' | 'standard' | 'elite'): number {
   if (targetAge > 25) return 0;
   const strength = mentorship === 'elite' ? 1 : mentorship === 'standard' ? 0.5 : 0;
   return 0.25 * strength;
@@ -241,11 +220,7 @@ export function growthHeadroomFactor(currentOverall: number, potentialOverall: n
  * baseline. Behind schedule accelerates (up to 1.9x); in the peak plateau
  * growth slows to 0.6x but does not stop while room remains.
  */
-export function peakPaceFactor(
-  profile: CareerTrajectoryProfile,
-  targetAge: number,
-  room: number,
-): number {
+export function peakPaceFactor(profile: CareerTrajectoryProfile, targetAge: number, room: number): number {
   if (room <= 0) return 1;
   if (targetAge > profile.peakEndAge) return 0.5;
   if (targetAge >= profile.peakStartAge) return 0.6;

@@ -31,20 +31,9 @@ export const universePlayerLeaderSchema = z.object({
 });
 export type UniversePlayerLeader = z.infer<typeof universePlayerLeaderSchema>;
 
-export const UNIVERSE_PLAYER_GAME_RECORD_CATEGORIES = [
-  'points',
-  'rebounds',
-  'assists',
-  'steals',
-  'blocks',
-  'threes',
-] as const;
-export const universePlayerGameRecordCategorySchema = z.enum(
-  UNIVERSE_PLAYER_GAME_RECORD_CATEGORIES,
-);
-export type UniversePlayerGameRecordCategory = z.infer<
-  typeof universePlayerGameRecordCategorySchema
->;
+export const UNIVERSE_PLAYER_GAME_RECORD_CATEGORIES = ['points', 'rebounds', 'assists', 'steals', 'blocks', 'threes'] as const;
+export const universePlayerGameRecordCategorySchema = z.enum(UNIVERSE_PLAYER_GAME_RECORD_CATEGORIES);
+export type UniversePlayerGameRecordCategory = z.infer<typeof universePlayerGameRecordCategorySchema>;
 
 export const universeSeasonGameRecordSchema = z.object({
   value: _nonnegativeInt,
@@ -61,9 +50,7 @@ export const universeSeasonGameRecordSchema = z.object({
 });
 export type UniverseSeasonGameRecord = z.infer<typeof universeSeasonGameRecordSchema>;
 
-export const universeSeasonStreakRecordSchema = z.object({
-  value: _nonnegativeInt,
-});
+export const universeSeasonStreakRecordSchema = z.object({ value: _nonnegativeInt });
 export const universeSeasonPlayerGameRecordSchema = z.object({
   category: universePlayerGameRecordCategorySchema,
   value: _nonnegativeInt,

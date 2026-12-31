@@ -1,16 +1,7 @@
 <script lang="ts">
   import type { HotSeatScenarioRecord } from '@hoop-rush/application/franchise-universe';
   import type { HotSeatScenarioId, UniverseState } from '@hoop-rush/data-contracts';
-  import {
-    ArrowRight,
-    CheckCircle2,
-    Clock3,
-    RotateCcw,
-    ShieldCheck,
-    TriangleAlert,
-    Trophy,
-    X,
-  } from '@lucide/svelte';
+  import { ArrowRight, CheckCircle2, Clock3, RotateCcw, ShieldCheck, TriangleAlert, Trophy, X } from '@lucide/svelte';
   import { staticAsset } from '#lib/asset-url.js';
   import ScenarioShelf from '#lib/components/screens/ScenarioShelf.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -70,13 +61,10 @@
   // first startable scenario's hero; the saved-run banner above still
   // describes and resumes the actual run.
   const scenario = $derived(
-    HOT_SEAT_SCENARIO_UI_LIST.find((item) => item.id === selectedId) ??
-      scenarioMetaOf(HOT_SEAT_SCENARIO_UI_LIST[0]!.id),
+    HOT_SEAT_SCENARIO_UI_LIST.find((item) => item.id === selectedId) ?? scenarioMetaOf(HOT_SEAT_SCENARIO_UI_LIST[0]!.id),
   );
   const activeScenarioId = $derived(activeRun?.header.scenarioId ?? null);
-  const activeIsFinished = $derived(
-    activeRun !== null && (activeRun.status === 'completed' || activeRun.status === 'fired'),
-  );
+  const activeIsFinished = $derived(activeRun !== null && (activeRun.status === 'completed' || activeRun.status === 'fired'));
   const activeRecord = $derived(activeRun === null ? null : userRecordOf(activeRun));
   const activeTeam = $derived(activeRun === null ? null : userTeamOf(activeRun));
   const activeIsSelected = $derived(activeRun !== null && activeScenarioId === scenario.id);
@@ -89,9 +77,7 @@
   const selectedBest = $derived(selectedRecord?.best ?? null);
   const selectedFinal = $derived(selectedRecord?.final ?? null);
 
-  function difficultyTone(
-    difficulty: HotSeatScenarioUiMeta['difficulty'],
-  ): 'positive' | 'accent' | 'negative' {
+  function difficultyTone(difficulty: HotSeatScenarioUiMeta['difficulty']): 'positive' | 'accent' | 'negative' {
     if (difficulty === 'Moderate') return 'positive';
     if (difficulty === 'High') return 'accent';
     return 'negative';
@@ -105,11 +91,7 @@
   }
 </script>
 
-<div
-  class="hs-grid-safe grid min-w-0 gap-5 sm:gap-6"
-  data-scenario={scenario.id}
-  style={themeVarsForScenario(scenario.id)}
->
+<div class="hs-grid-safe grid min-w-0 gap-5 sm:gap-6" data-scenario={scenario.id} style={themeVarsForScenario(scenario.id)}>
   {#if error !== null}
     <Alert tone="danger" title="Hot Seat action failed">
       {error}
@@ -153,9 +135,7 @@
     <header class="flex scroll-mt-20 flex-wrap items-end justify-between gap-4 pt-1">
       <div class="grid gap-1.5">
         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 class="hs-title text-[clamp(2rem,3.4vw,2.75rem)] leading-none text-[var(--hs-ink)]">
-            Hot Seat
-          </h1>
+          <h1 class="hs-title text-[clamp(2rem,3.4vw,2.75rem)] leading-none text-[var(--hs-ink)]">Hot Seat</h1>
           <span
             class="inline-flex items-center rounded-[0.25rem] border border-[var(--hs-line-strong)] bg-[rgb(243_241_235/0.06)] px-2.5 py-0.5 hs-type-label font-semibold text-[var(--hs-muted)]"
           >
@@ -163,8 +143,7 @@
           </span>
         </div>
         <p class="hs-body max-w-[58ch]">
-          Four pressure-cooker eras. Manage the cap, work the deadline, draft your future, and
-          survive annual ownership reviews.
+          Four pressure-cooker eras. Manage the cap, work the deadline, draft your future, and survive annual ownership reviews.
         </p>
       </div>
 
@@ -172,16 +151,10 @@
         <div
           class={[
             'inline-flex items-center gap-3 rounded-[0.35rem] px-3.5 py-2.5',
-            isGoldGrade(selectedBest.grade)
-              ? 'hs-gold-seal'
-              : 'border border-[var(--hs-line)] bg-[var(--hs-surface-1)]',
+            isGoldGrade(selectedBest.grade) ? 'hs-gold-seal' : 'border border-[var(--hs-line)] bg-[var(--hs-surface-1)]',
           ]}
         >
-          <Trophy
-            size={17}
-            class={isGoldGrade(selectedBest.grade) ? 'hs-gold-text' : 'text-[var(--hs-muted)]'}
-            aria-hidden="true"
-          />
+          <Trophy size={17} class={isGoldGrade(selectedBest.grade) ? 'hs-gold-text' : 'text-[var(--hs-muted)]'} aria-hidden="true" />
           <div class="leading-tight">
             <span class="block hs-type-label font-medium text-[var(--hs-muted)]">
               Best {scenario.shortName} grade
@@ -206,12 +179,7 @@
       aria-label="Saved Hot Seat run"
     >
       <span class={['shrink-0', isDarkLogoTeam(activeTeam.teamId) && 'hs-logo-plate']}>
-        <TeamLogo
-          team={teamIdentityOf(activeTeam)}
-          seasonKey={activeRun.seasonKey}
-          size="md"
-          eager
-        />
+        <TeamLogo team={teamIdentityOf(activeTeam)} seasonKey={activeRun.seasonKey} size="md" eager />
       </span>
       <div class="min-w-0 flex-[1_1_14rem]">
         <p class="hs-label text-[var(--hs-rim-text)]">
@@ -295,10 +263,7 @@
             <div class="flex flex-wrap items-center gap-2.5">
               <Badge tone={difficultyTone(item.difficulty)}>{item.difficulty} pressure</Badge>
               {#if selectedBest !== null}
-                <Badge
-                  class={isGoldGrade(selectedBest.grade) ? 'hs-gold-seal' : undefined}
-                  tone="neutral"
-                >
+                <Badge class={isGoldGrade(selectedBest.grade) ? 'hs-gold-seal' : undefined} tone="neutral">
                   Best {selectedBest.grade}
                 </Badge>
               {/if}
@@ -318,10 +283,7 @@
                 </span>
               </div>
               <h2 class="hs-display-hero text-white">{item.teamName}</h2>
-              <p
-                class="m-0 font-display text-[clamp(1.15rem,2.1vw,1.5rem)] leading-tight font-bold"
-                style:color="var(--hs-rim-text)"
-              >
+              <p class="m-0 font-display text-[clamp(1.15rem,2.1vw,1.5rem)] leading-tight font-bold" style:color="var(--hs-rim-text)">
                 {item.title} · {item.stakes}
               </p>
             </div>
@@ -379,55 +341,30 @@
             </div>
           </div>
 
-          <div
-            class="relative flex flex-col items-center justify-end gap-3.5 min-[900px]:min-h-[23rem]"
-          >
+          <div class="relative flex flex-col items-center justify-end gap-3.5 min-[900px]:min-h-[23rem]">
             {#key item.id}
-              <div
-                class={[
-                  'absolute top-1 right-2 z-[4]',
-                  isDarkLogoTeam(item.teamId) && 'hs-logo-plate-hero',
-                ]}
-                aria-hidden="true"
-              >
+              <div class={['absolute top-1 right-2 z-[4]', isDarkLogoTeam(item.teamId) && 'hs-logo-plate-hero']} aria-hidden="true">
                 <TeamLogo team={itemIdentity} seasonKey={item.seasonKey} size="lg" eager />
               </div>
 
-              <div
-                class="hs-hero-star relative z-[2] flex h-68 w-76 items-end justify-center sm:h-80 sm:w-96"
-                aria-hidden="true"
-              >
-                <PlayerPortrait
-                  displayName={item.heroStarName}
-                  variant="cutout"
-                  frame="hero"
-                  eager
-                />
+              <div class="hs-hero-star relative z-[2] flex h-68 w-76 items-end justify-center sm:h-80 sm:w-96" aria-hidden="true">
+                <PlayerPortrait displayName={item.heroStarName} variant="cutout" frame="hero" eager />
               </div>
             {/key}
 
-            <div
-              class="hs-glass relative z-[3] flex w-full max-w-[23.5rem] items-center justify-between gap-3 px-3.5 py-2.5"
-            >
+            <div class="hs-glass relative z-[3] flex w-full max-w-[23.5rem] items-center justify-between gap-3 px-3.5 py-2.5">
               <div class="flex shrink-0 items-center -space-x-2" aria-hidden="true">
                 {#each item.featuredPlayerNames.slice(0, 4) as starName (starName)}
-                  <span
-                    class="h-10 w-10 overflow-hidden rounded-full border-2 border-[#0e1118] bg-[var(--hs-surface-2)] shadow-md"
-                  >
+                  <span class="h-10 w-10 overflow-hidden rounded-full border-2 border-[#0e1118] bg-[var(--hs-surface-2)] shadow-md">
                     <PlayerPortrait displayName={starName} variant="circle" eager />
                   </span>
                 {/each}
               </div>
               <div class="min-w-0 flex-1 text-right">
-                <strong
-                  class="block truncate font-display hs-type-subhead leading-none font-extrabold text-[var(--hs-ink)] uppercase"
-                >
+                <strong class="block truncate font-display hs-type-subhead leading-none font-extrabold text-[var(--hs-ink)] uppercase">
                   {item.heroStarName}
                 </strong>
-                <span
-                  class="mt-0.5 block truncate hs-type-label font-medium"
-                  style:color="var(--hs-rim-text)"
-                >
+                <span class="mt-0.5 block truncate hs-type-label font-medium" style:color="var(--hs-rim-text)">
                   {item.mandateShort}
                 </span>
               </div>
@@ -469,9 +406,7 @@
           </span>
           <span class="hs-type-label font-semibold text-[var(--hs-dim)]">{item.difficulty}</span>
         </div>
-        <strong
-          class="truncate font-display hs-type-heading leading-none font-extrabold text-[var(--hs-ink)] uppercase"
-        >
+        <strong class="truncate font-display hs-type-heading leading-none font-extrabold text-[var(--hs-ink)] uppercase">
           {item.teamName}
         </strong>
         <span class="truncate hs-type-ui text-[var(--hs-muted)]">{item.mandateShort}</span>
@@ -483,9 +418,7 @@
       </div>
     {/snippet}
 
-    <div
-      class="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--hs-line-soft)] pt-3.5 hs-type-ui text-[var(--hs-muted)]"
-    >
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--hs-line-soft)] pt-3.5 hs-type-ui text-[var(--hs-muted)]">
       <span class="inline-flex items-center gap-2">
         <Clock3 size={15} class="text-[var(--hs-dim)]" aria-hidden="true" />
         4-season scored window with annual owner reviews

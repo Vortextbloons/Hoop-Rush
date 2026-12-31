@@ -1,8 +1,7 @@
 import { formatImpact } from '#lib/player-impact.js';
 import type { PlayerProfileDevelopment, PlayerProfileDevelopmentRow } from './universe-player-profile.ts';
 
-export type PlayerProfileChartKey =
-  'overall' | 'two-way' | 'impact' | 'scoring' | 'shooting' | 'playmaking';
+export type PlayerProfileChartKey = 'overall' | 'two-way' | 'impact' | 'scoring' | 'shooting' | 'playmaking';
 
 export type PlayerProfileChartScale = 'rating' | 'percent' | 'volume' | 'impact';
 
@@ -89,10 +88,7 @@ function pct100(value: number | null | undefined): number | null {
   return Math.round(value * 1000) / 10;
 }
 
-function scaleFor(
-  values: readonly number[],
-  scale: PlayerProfileChartScale,
-): { readonly min: number; readonly max: number } {
+function scaleFor(values: readonly number[], scale: PlayerProfileChartScale): { readonly min: number; readonly max: number } {
   if (values.length === 0) return { min: 0, max: 1 };
   const lo = Math.min(...values);
   const hi = Math.max(...values);
@@ -126,8 +122,7 @@ function statHistoryNote(rows: readonly PlayerProfileDevelopmentRow[]): string |
   if (firstStatIndex === -1) return null;
   const trackedRows = rows.filter((row) => row.stats !== null).length;
   if (firstStatIndex > 0) return 'Earlier seasons only carry ratings history.';
-  if (trackedRows < 2)
-    return 'Stats are tracked after each completed season — the trend builds from here.';
+  if (trackedRows < 2) return 'Stats are tracked after each completed season — the trend builds from here.';
   return null;
 }
 
@@ -142,13 +137,7 @@ function buildChart(spec: ChartSpec): PlayerProfileCareerChart {
           : seriesSpec.displayOf !== undefined
             ? seriesSpec.displayOf(value)
             : `${value.toFixed(spec.decimals)}${spec.suffix}`;
-      return {
-        seasonKey: row.seasonKey,
-        label: shortSeasonLabel(row.seasonKey),
-        value,
-        display,
-        isCurrent: row.isCurrent,
-      };
+      return { seasonKey: row.seasonKey, label: shortSeasonLabel(row.seasonKey), value, display, isCurrent: row.isCurrent };
     });
     let latestDisplay: string | null = null;
     for (let index = points.length - 1; index >= 0; index -= 1) {
@@ -168,9 +157,7 @@ function buildChart(spec: ChartSpec): PlayerProfileCareerChart {
       latestDisplay,
     };
   });
-  const values = series.flatMap((entry) =>
-    entry.points.flatMap((point) => (point.value === null ? [] : [point.value])),
-  );
+  const values = series.flatMap((entry) => entry.points.flatMap((point) => (point.value === null ? [] : [point.value])));
   const scale = scaleFor(values, spec.scale);
   const summaryParts = series
     .map((entry) => {
@@ -181,10 +168,7 @@ function buildChart(spec: ChartSpec): PlayerProfileCareerChart {
       return `${entry.label} ${first.display} in ${first.seasonKey} to ${last.display} in ${last.seasonKey}`;
     })
     .filter((part): part is string => part !== null);
-  const summary =
-    summaryParts.length > 0
-      ? `${spec.title}: ${summaryParts.join('; ')}.`
-      : `${spec.title}: ${spec.emptyMessage}`;
+  const summary = summaryParts.length > 0 ? `${spec.title}: ${summaryParts.join('; ')}.` : `${spec.title}: ${spec.emptyMessage}`;
   return {
     key: spec.key,
     title: spec.title,
@@ -209,9 +193,7 @@ function buildChart(spec: ChartSpec): PlayerProfileCareerChart {
  * per-season stat snapshots and degrade to empty/partial states on older
  * saves that only carry ratings history.
  */
-export function playerProfileCareerChartsOf(
-  development: PlayerProfileDevelopment,
-): readonly PlayerProfileCareerChart[] {
+export function playerProfileCareerChartsOf(development: PlayerProfileDevelopment): readonly PlayerProfileCareerChart[] {
   const rows = development.rows;
   const trendNote = rows.length < 2 ? 'Another season needed to draw a full trend.' : null;
   const statsNote = statHistoryNote(rows);
@@ -297,15 +279,7 @@ export function playerProfileCareerChartsOf(
       suffix: '',
       emptyMessage: 'No scoring data recorded yet.',
       note: statsNote,
-      series: [
-        {
-          key: 'points',
-          label: 'PTS',
-          color: COLORS.gold,
-          fill: true,
-          valueOf: (row) => row.stats?.pointsPerGame ?? null,
-        },
-      ],
+      series: [{ key: 'points', label: 'PTS', color: COLORS.gold, fill: true, valueOf: (row) => row.stats?.pointsPerGame ?? null }],
     }),
     buildChart({
       key: 'shooting',
@@ -320,25 +294,9 @@ export function playerProfileCareerChartsOf(
       emptyMessage: 'No shooting splits recorded yet.',
       note: statsNote,
       series: [
-        {
-          key: 'true-shooting',
-          label: 'TS%',
-          color: COLORS.lime,
-          fill: true,
-          valueOf: (row) => pct100(row.stats?.trueShootingPct),
-        },
-        {
-          key: 'three-point',
-          label: '3P%',
-          color: COLORS.blue,
-          valueOf: (row) => pct100(row.stats?.tpPct),
-        },
-        {
-          key: 'free-throw',
-          label: 'FT%',
-          color: COLORS.violet,
-          valueOf: (row) => pct100(row.stats?.ftPct),
-        },
+        { key: 'true-shooting', label: 'TS%', color: COLORS.lime, fill: true, valueOf: (row) => pct100(row.stats?.trueShootingPct) },
+        { key: 'three-point', label: '3P%', color: COLORS.blue, valueOf: (row) => pct100(row.stats?.tpPct) },
+        { key: 'free-throw', label: 'FT%', color: COLORS.violet, valueOf: (row) => pct100(row.stats?.ftPct) },
       ],
     }),
     buildChart({
@@ -354,19 +312,8 @@ export function playerProfileCareerChartsOf(
       emptyMessage: 'No assist or rebound data recorded yet.',
       note: statsNote,
       series: [
-        {
-          key: 'assists',
-          label: 'AST',
-          color: COLORS.blue,
-          fill: true,
-          valueOf: (row) => row.stats?.assistsPerGame ?? null,
-        },
-        {
-          key: 'rebounds',
-          label: 'REB',
-          color: COLORS.teal,
-          valueOf: (row) => row.stats?.reboundsPerGame ?? null,
-        },
+        { key: 'assists', label: 'AST', color: COLORS.blue, fill: true, valueOf: (row) => row.stats?.assistsPerGame ?? null },
+        { key: 'rebounds', label: 'REB', color: COLORS.teal, valueOf: (row) => row.stats?.reboundsPerGame ?? null },
       ],
     }),
     buildChart({

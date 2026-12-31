@@ -19,10 +19,7 @@ export function rewritePlayoffDayOffset(round: number, ordinal: number): number 
 
 const scheduleCache = new WeakMap<object, Map<string, RewriteScheduleGame[]>>();
 
-export function buildRewriteSchedule(
-  scenario: RewriteScenario,
-  runSeed: Seed,
-): { games: RewriteScheduleGame[] } {
+export function buildRewriteSchedule(scenario: RewriteScenario, runSeed: Seed): { games: RewriteScheduleGame[] } {
   let bySeed = scheduleCache.get(scenario);
   if (bySeed === undefined) {
     bySeed = new Map();

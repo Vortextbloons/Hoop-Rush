@@ -1,11 +1,6 @@
 <script lang="ts">
   import { RotateCcw } from '@lucide/svelte';
-  import type {
-    UniverseState,
-    FranchiseUniverseTeam,
-    TradeGmPersonality,
-    TradeOffer,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseState, FranchiseUniverseTeam, TradeGmPersonality, TradeOffer } from '@hoop-rush/data-contracts';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
@@ -70,9 +65,7 @@
     passedOfferIds = [];
   });
 
-  const visibleOffers = $derived(
-    offers.filter((view) => !passedOfferIds.includes(view.offer.offerId)),
-  );
+  const visibleOffers = $derived(offers.filter((view) => !passedOfferIds.includes(view.offer.offerId)));
   const passedCount = $derived(offers.length - visibleOffers.length);
   const viewState = $derived<'loading' | 'error' | 'empty' | 'ready'>(
     busy ? 'loading' : error !== null ? 'error' : visibleOffers.length === 0 ? 'empty' : 'ready',
@@ -188,9 +181,7 @@
     {#if visibleOffers.length <= 1 && passedCount > 0}
       <p class="hs-offer-passed-note">
         {passedCount} offer{passedCount === 1 ? '' : 's'} passed
-        <Button variant="surface" class="hs-offer-undo" onclick={bringBackOffers}>
-          Bring back
-        </Button>
+        <Button variant="surface" class="hs-offer-undo" onclick={bringBackOffers}>Bring back</Button>
       </p>
     {/if}
   {/snippet}

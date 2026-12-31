@@ -1,15 +1,22 @@
-import type { FranchiseId, UniverseCommand, UniverseCommandResult, HotSeatFrozenOutcome, HotSeatGrade, UniversePhase, HotSeatScenarioId, UniverseStatus, UniverseState, UniverseSetupKind, PlayerId, Position, SeasonKey } from '@hoop-rush/data-contracts';
+import type {
+  FranchiseId,
+  UniverseCommand,
+  UniverseCommandResult,
+  HotSeatFrozenOutcome,
+  HotSeatGrade,
+  UniversePhase,
+  HotSeatScenarioId,
+  UniverseStatus,
+  UniverseState,
+  UniverseSetupKind,
+  PlayerId,
+  Position,
+  SeasonKey,
+} from '@hoop-rush/data-contracts';
 import { ModeServiceError, type CommandDraft, type ModeDispatchOutcome, type ModeSnapshot } from '../runtime/index.ts';
 
 export type UniverseServiceErrorCode =
-  | 'no-active-run'
-  | 'active-exists'
-  | 'invalid-command'
-  | 'worker'
-  | 'storage'
-  | 'unsupported-version'
-  | 'corrupt-save'
-  | 'configuration';
+  'no-active-run' | 'active-exists' | 'invalid-command' | 'worker' | 'storage' | 'unsupported-version' | 'corrupt-save' | 'configuration';
 
 export class UniverseServiceError extends ModeServiceError<UniverseServiceErrorCode> {
   constructor(code: UniverseServiceErrorCode, message: string) {
@@ -22,10 +29,7 @@ export class UniverseServiceError extends ModeServiceError<UniverseServiceErrorC
  * `universeCommandSchema` without the identity fields the session stamps
  * (`commandId`, `runId`, `expectedRevision`).
  */
-export type UniverseCommandDraft = CommandDraft<
-  UniverseCommand,
-  'commandId' | 'runId' | 'expectedRevision'
->;
+export type UniverseCommandDraft = CommandDraft<UniverseCommand, 'commandId' | 'runId' | 'expectedRevision'>;
 
 export type UniverseSnapshot = ModeSnapshot<UniverseState>;
 

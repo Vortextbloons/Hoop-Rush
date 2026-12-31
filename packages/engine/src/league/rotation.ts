@@ -5,18 +5,13 @@ import { clamp } from '../domain/math.ts';
 export type RotationTier = 'star' | 'rotation' | 'bench';
 
 const TIER_RANK: Readonly<Record<RotationTier, number>> = { star: 0, rotation: 1, bench: 2 };
-const TIER_FACTOR: Readonly<Record<RotationTier, number>> = {
-  star: 1.22,
-  rotation: 1,
-  bench: 0.62,
-};
+const TIER_FACTOR: Readonly<Record<RotationTier, number>> = { star: 1.22, rotation: 1, bench: 0.62 };
 
 export interface LeagueRotationPlayer {
   readonly playerId: string;
   readonly positions: { readonly playable: readonly Position[]; readonly primary?: string };
   readonly summaryRatings: { readonly overallRating: number };
-  readonly anchors?:
-    { readonly minutesPerGame?: number; readonly gamesPlayed?: number } | undefined;
+  readonly anchors?: { readonly minutesPerGame?: number; readonly gamesPlayed?: number } | undefined;
   readonly stamina: { readonly historicalMpg: number };
 }
 
@@ -32,9 +27,7 @@ export function minutesBaselineOf(player: {
   return player.anchors?.minutesPerGame ?? player.stamina.historicalMpg;
 }
 
-export function overallOfPlayer(player: {
-  readonly summaryRatings: { readonly overallRating: number };
-}): number {
+export function overallOfPlayer(player: { readonly summaryRatings: { readonly overallRating: number } }): number {
   return player.summaryRatings.overallRating;
 }
 
@@ -43,17 +36,14 @@ const LEGAL_MINUTE_CAP = 48;
 export function allocateMinutes(weights: readonly number[], total = 240, cap = 36): number[] {
   const result = weights.map(() => 0);
   const poolWeights = weights.map((weight) => (Number.isFinite(weight) && weight > 0 ? weight : 0));
-  const active = poolWeights
-    .map((weight, index) => (weight > 0 ? index : -1))
-    .filter((index) => index >= 0);
+  const active = poolWeights.map((weight, index) => (weight > 0 ? index : -1)).filter((index) => index >= 0);
   // A regulation game cannot give one player more than 48 minutes. When the
   // positive-weight pool is too small to absorb `total` under that cap
   // (e.g. zero-MPG players carry no weight), promote the remaining players
   // into the pool with a small fallback weight so the overflow capped
   // players shed is shared instead of concentrating illegal minutes.
   if (active.length === 0 || active.length * LEGAL_MINUTE_CAP < total) {
-    const fallbackBase =
-      active.length > 0 ? Math.min(...active.map((index) => poolWeights[index] ?? 1)) : 1;
+    const fallbackBase = active.length > 0 ? Math.min(...active.map((index) => poolWeights[index] ?? 1)) : 1;
     const promotedWeight = Math.max(1, fallbackBase * 0.2);
     for (let index = 0; index < poolWeights.length; index += 1) {
       if ((poolWeights[index] ?? 0) <= 0) {
@@ -123,10 +113,7 @@ export function ensurePositiveMinutes(targets: number[]): void {
     if ((targets[index] ?? 0) > 0) continue;
     let donor = -1;
     for (let candidate = 0; candidate < targets.length; candidate += 1) {
-      if (
-        (targets[candidate] ?? 0) > 1 &&
-        (donor === -1 || (targets[candidate] ?? 0) > (targets[donor] ?? 0))
-      ) {
+      if ((targets[candidate] ?? 0) > 1 && (donor === -1 || (targets[candidate] ?? 0) > (targets[donor] ?? 0))) {
         donor = candidate;
       }
     }
@@ -137,10 +124,7 @@ export function ensurePositiveMinutes(targets: number[]): void {
 }
 
 export function pickStarters(
-  ranked: readonly {
-    playerId: string;
-    positions: { playable: readonly string[]; primary?: string };
-  }[],
+  ranked: readonly { playerId: string; positions: { playable: readonly string[]; primary?: string } }[],
 ): string[] {
   interface State {
     value: number;
@@ -187,8 +171,7 @@ export function pickStarters(
   if (best !== undefined) {
     return POSITION_SLOTS.map((_, slot) => {
       const player = ranked[best.slots[slot] ?? -1];
-      if (player === undefined)
-        throw new Error('league rotation: starter assignment missing a slot');
+      if (player === undefined) throw new Error('league rotation: starter assignment missing a slot');
       return player.playerId;
     });
   }
@@ -196,9 +179,8 @@ export function pickStarters(
   const starters: string[] = [];
   for (const slot of POSITION_SLOTS) {
     const pick =
-      ranked.find(
-        (player) => !used.has(player.playerId) && canPlay(player.positions.playable as never, slot),
-      ) ?? ranked.find((player) => !used.has(player.playerId));
+      ranked.find((player) => !used.has(player.playerId) && canPlay(player.positions.playable as never, slot)) ??
+      ranked.find((player) => !used.has(player.playerId));
     if (pick !== undefined) {
       starters.push(pick.playerId);
       used.add(pick.playerId);
@@ -207,9 +189,7 @@ export function pickStarters(
   return starters;
 }
 
-export function cpuRotationFor<T extends LeagueRotationPlayer>(
-  eligible: readonly T[],
-): { selected: T[]; allocation: number[] } {
+export function cpuRotationFor<T extends LeagueRotationPlayer>(eligible: readonly T[]): { selected: T[]; allocation: number[] } {
   const rotation = eligible
     .map((player) => {
       const games = player.anchors?.gamesPlayed ?? 20;
@@ -230,10 +210,7 @@ export function cpuRotationFor<T extends LeagueRotationPlayer>(
   const coreMinutes = Math.round(core.reduce((sum, minutes) => sum + minutes, 0));
   const allocation =
     total > 240
-      ? [
-          ...allocateMinutes(core, coreMinutes, cap),
-          ...allocateMinutes(weights.slice(5), 240 - coreMinutes, cap),
-        ]
+      ? [...allocateMinutes(core, coreMinutes, cap), ...allocateMinutes(weights.slice(5), 240 - coreMinutes, cap)]
       : allocateMinutes(weights, 240, cap);
   return { selected: rotation.map(({ player }) => player), allocation };
 }
@@ -250,26 +227,14 @@ export interface RotationPlanOptions {
   readonly developmentPlayerId?: string | null | undefined;
 }
 
-export function rotationForPlayers(
-  players: readonly LeagueRotationPlayer[],
-  options: RotationPlanOptions,
-): LeagueRotationSelection {
+export function rotationForPlayers(players: readonly LeagueRotationPlayer[], options: RotationPlanOptions): LeagueRotationSelection {
   const overrides = options.minuteTargets;
   const hasOverrides = overrides !== undefined && Object.keys(overrides).length > 0;
   const prioritized = [...players].sort(
     (left, right) =>
-      Number(
-        hasOverrides &&
-          overrides[right.playerId] !== undefined &&
-          (overrides[right.playerId] ?? 0) > 0,
-      ) -
-        Number(
-          hasOverrides &&
-            overrides[left.playerId] !== undefined &&
-            (overrides[left.playerId] ?? 0) > 0,
-        ) ||
-      TIER_RANK[options.tiers[left.playerId] ?? 'bench'] -
-        TIER_RANK[options.tiers[right.playerId] ?? 'bench'] ||
+      Number(hasOverrides && overrides[right.playerId] !== undefined && (overrides[right.playerId] ?? 0) > 0) -
+        Number(hasOverrides && overrides[left.playerId] !== undefined && (overrides[left.playerId] ?? 0) > 0) ||
+      TIER_RANK[options.tiers[left.playerId] ?? 'bench'] - TIER_RANK[options.tiers[right.playerId] ?? 'bench'] ||
       minutesBaselineOf(right) - minutesBaselineOf(left) ||
       overallOfPlayer(right) - overallOfPlayer(left) ||
       (left.playerId < right.playerId ? -1 : 1),
@@ -283,9 +248,7 @@ export function rotationForPlayers(
       return Math.round(clamp(value, 0, 40));
     });
     const pinnedSum = pinned.reduce<number>((sum, value) => sum + (value ?? 0), 0);
-    const unlockedIndices = active
-      .map((_, index) => index)
-      .filter((index) => pinned[index] === null);
+    const unlockedIndices = active.map((_, index) => index).filter((index) => pinned[index] === null);
     if (pinnedSum >= 240 || unlockedIndices.length === 0) {
       const targetWeights = active.map((player, index) => {
         const pin = pinned[index] ?? null;

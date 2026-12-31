@@ -21,10 +21,7 @@ export interface PoolWorkerData {
   careerLabels: Array<[string, string[]]> | null;
   withAssets: boolean;
 }
-export function partitionPoolTargets(
-  targets: ReadonlyArray<[string, string]>,
-  workers: number,
-): Array<Array<[string, string]>> {
+export function partitionPoolTargets(targets: ReadonlyArray<[string, string]>, workers: number): Array<Array<[string, string]>> {
   const count = Math.max(1, Math.trunc(workers));
   if (count <= 1 || targets.length <= 1) {
     return [[...targets]];
@@ -38,9 +35,7 @@ export function partitionPoolTargets(
     }
     group.push(target);
   }
-  const chunks = [...byEra.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([, group]) => group.slice());
+  const chunks = [...byEra.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, group]) => group.slice());
   while (chunks.length < count) {
     let largest = -1;
     let largestSize = 0;
@@ -70,9 +65,7 @@ export function runPoolChunk(
     targets: chunk,
     manifest,
     bbrefIds,
-    careerLabels: [...careerLabels.entries()].map(
-      ([pid, labels]) => [pid, [...labels]] as [string, string[]],
-    ),
+    careerLabels: [...careerLabels.entries()].map(([pid, labels]) => [pid, [...labels]] as [string, string[]]),
     withAssets,
   } satisfies PoolWorkerData);
 }
@@ -88,9 +81,7 @@ export function writePool(pool: Pool): string {
   const path = join(poolDir(), `${pool.franchiseId}-${pool.eraId}.json`);
   writeJsonRetry(path, pool);
   const digest = sha256FileWithRetry(path);
-  console.log(
-    `  [OK] wrote ${basename(path)} (${String(pool.players.length)} players, ${digest.slice(0, 12)}...)`,
-  );
+  console.log(`  [OK] wrote ${basename(path)} (${String(pool.players.length)} players, ${digest.slice(0, 12)}...)`);
   return digest;
 }
 export function parsePoolTargets(raw: readonly string[]): Array<[string, string]> {
@@ -123,14 +114,9 @@ export function allPoolTargets(manifest: Manifest = loadManifest()): Array<[stri
         (segment) =>
           segment.modernFranchiseId === slot.franchiseId &&
           segment.validFromSeasonKey <= era.toSeasonKey &&
-          (segment.validThroughSeasonKey === undefined ||
-            segment.validThroughSeasonKey >= era.fromSeasonKey),
+          (segment.validThroughSeasonKey === undefined || segment.validThroughSeasonKey >= era.fromSeasonKey),
       );
-      const overlaps =
-        hasLineage &&
-        [...packagedSeasons].some(
-          (season) => era.fromSeasonKey <= season && season <= era.toSeasonKey,
-        );
+      const overlaps = hasLineage && [...packagedSeasons].some((season) => era.fromSeasonKey <= season && season <= era.toSeasonKey);
       if (overlaps) {
         targets.push([slot.franchiseId, era.eraId]);
       }
@@ -139,42 +125,22 @@ export function allPoolTargets(manifest: Manifest = loadManifest()): Array<[stri
   return targets;
 }
 export interface TargetBuildResult {
-  entry: {
-    franchiseId: string;
-    eraId: string;
-    url: string;
-    contentHash: string;
-  } | null;
+  entry: { franchiseId: string; eraId: string; url: string; contentHash: string } | null;
   coverage: CoverageReportEntry;
 }
-export function updateManifest(
-  entries: Array<{
-    franchiseId: string;
-    eraId: string;
-    url: string;
-    contentHash: string;
-  }>,
-): void {
+export function updateManifest(entries: Array<{ franchiseId: string; eraId: string; url: string; contentHash: string }>): void {
   const manifest = loadManifest();
   manifest.dataVersion = DATA_VERSION;
-  const existing = new Map(
-    manifest.pools.map((entry) => [`${entry.franchiseId}/${entry.eraId}`, entry]),
-  );
+  const existing = new Map(manifest.pools.map((entry) => [`${entry.franchiseId}/${entry.eraId}`, entry]));
   for (const entry of entries) {
     existing.set(`${entry.franchiseId}/${entry.eraId}`, entry);
   }
-  manifest.pools = [...existing.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([, entry]) => entry);
+  manifest.pools = [...existing.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, entry]) => entry);
   const validated = hoopRushManifestSchema.safeParse(manifest);
   if (!validated.success) {
     const issue = validated.error.issues[0];
-    throw new Error(
-      `manifest fails validation: ${issue?.path.join('.') || '(root)'} ${issue?.message ?? 'unknown'}`,
-    );
+    throw new Error(`manifest fails validation: ${issue?.path.join('.') || '(root)'} ${issue?.message ?? 'unknown'}`);
   }
   writeJsonRetry(manifestPath(), manifest);
-  console.log(
-    `  [OK] manifest updated: ${String(manifest.pools.length)} pools, dataVersion ${DATA_VERSION}`,
-  );
+  console.log(`  [OK] manifest updated: ${String(manifest.pools.length)} pools, dataVersion ${DATA_VERSION}`);
 }

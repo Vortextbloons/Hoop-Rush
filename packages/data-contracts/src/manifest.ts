@@ -9,11 +9,9 @@ export const capRushRosterMetadataSchema = z.object({
   fieldHash: contentHashSchema,
   players: z
     .array(
-      simulationPlayerSchema.pick({ playerId: true, ratings: true, tendencies: true }).extend({
-        teamId: franchiseIdSchema,
-        seasonKey: seasonKeySchema,
-        overall: z.number().int().min(0).max(100),
-      }),
+      simulationPlayerSchema
+        .pick({ playerId: true, ratings: true, tendencies: true })
+        .extend({ teamId: franchiseIdSchema, seasonKey: seasonKeySchema, overall: z.number().int().min(0).max(100) }),
     )
     .length(150),
 });
@@ -34,28 +32,14 @@ export const poolIndexEntrySchema = z.object({
   contentHash: contentHashSchema,
 });
 export type PoolIndexEntry = z.infer<typeof poolIndexEntrySchema>;
-export const simProfileIndexEntrySchema = z.object({
-  eraId: eraIdSchema,
-  url: z.string().min(1).max(512),
-  contentHash: contentHashSchema,
-});
+export const simProfileIndexEntrySchema = z.object({ eraId: eraIdSchema, url: z.string().min(1).max(512), contentHash: contentHashSchema });
 export type SimProfileIndexEntry = z.infer<typeof simProfileIndexEntrySchema>;
-export const opponentIndexEntrySchema = z.object({
-  url: z.string().min(1).max(512),
-  contentHash: contentHashSchema,
-});
+export const opponentIndexEntrySchema = z.object({ url: z.string().min(1).max(512), contentHash: contentHashSchema });
 export type OpponentIndexEntry = z.infer<typeof opponentIndexEntrySchema>;
-export const playersIndexAssetSchema = z.object({
-  url: z.string().min(1).max(512),
-  contentHash: contentHashSchema,
-});
-export const seasonArtifactIndexEntrySchema = z.object({
-  url: z.string().min(1).max(512),
-  contentHash: contentHashSchema,
-});
-export const seasonDraftCatalogAssetSchema = seasonArtifactIndexEntrySchema.extend({
-  identityHash: contentHashSchema.optional(),
-});export function seasonDraftCatalogIdentityHash<T extends string>(entry: {
+export const playersIndexAssetSchema = z.object({ url: z.string().min(1).max(512), contentHash: contentHashSchema });
+export const seasonArtifactIndexEntrySchema = z.object({ url: z.string().min(1).max(512), contentHash: contentHashSchema });
+export const seasonDraftCatalogAssetSchema = seasonArtifactIndexEntrySchema.extend({ identityHash: contentHashSchema.optional() });
+export function seasonDraftCatalogIdentityHash<T extends string>(entry: {
   readonly contentHash: T;
   readonly identityHash?: T | undefined;
 }): T {
@@ -75,17 +59,11 @@ export const hoopRushManifestSchema = z.object({
   capRushRosterMetadata: opponentIndexEntrySchema.optional(),
   playersIndex: playersIndexAssetSchema.optional(),
   faceIndex: playersIndexAssetSchema.optional(),
-  rosterDetails: playersIndexAssetSchema
-    .extend({ playoffProfilesSplit: z.literal(true).optional() })
-    .optional(),
+  rosterDetails: playersIndexAssetSchema.extend({ playoffProfilesSplit: z.literal(true).optional() }).optional(),
   draftCatalog: seasonDraftCatalogAssetSchema.optional(),
   playoffProfiles: seasonArtifactIndexEntrySchema.optional(),
   fullCourtHealthProfiles: seasonArtifactIndexEntrySchema.optional(),
-  projection: z
-    .object({
-      model: seasonArtifactIndexEntrySchema,
-    })
-    .optional(),
+  projection: z.object({ model: seasonArtifactIndexEntrySchema }).optional(),
   collection: z
     .object({
       catalog: seasonArtifactIndexEntrySchema,

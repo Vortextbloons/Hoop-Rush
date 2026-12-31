@@ -1,9 +1,34 @@
-import type { CapRushConferenceSeries, CapRushApronFact, CapRushConferencePostseason, CapRushLeagueGame, CapRushMultiplayerLockedInputs, CapRushMultiplayerPlayoffState, CapRushMultiplayerSeatId, CapRushPlayoffGamePlan, CapRushPlayoffGameSummary, CapRushPostseasonUserOutcome, HavocBattleInput, HavocBattleResult, HavocBattleTape } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_CONFERENCE_POSTSEASON_VERSION, CAP_RUSH_MULTIPLAYER_POSTSEASON_VERSION, NBA_PLAYOFF_ROUNDS, capRushPlayoffGameSummarySchema, capRushSeriesComplete, capRushSeriesWinner } from '@hoop-rush/data-contracts';
+import type {
+  CapRushConferenceSeries,
+  CapRushApronFact,
+  CapRushConferencePostseason,
+  CapRushLeagueGame,
+  CapRushMultiplayerLockedInputs,
+  CapRushMultiplayerPlayoffState,
+  CapRushMultiplayerSeatId,
+  CapRushPlayoffGamePlan,
+  CapRushPlayoffGameSummary,
+  CapRushPostseasonUserOutcome,
+  HavocBattleInput,
+  HavocBattleResult,
+  HavocBattleTape,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_CONFERENCE_POSTSEASON_VERSION,
+  CAP_RUSH_MULTIPLAYER_POSTSEASON_VERSION,
+  NBA_PLAYOFF_ROUNDS,
+  capRushPlayoffGameSummarySchema,
+  capRushSeriesComplete,
+  capRushSeriesWinner,
+} from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import { simulateValidatedHavocBattleGame } from '../../havoc/core/battle-game.ts';
 import { havocBattleGameResultDigest } from '../../havoc/core/battle-digests.ts';
-import { capRushConferenceFinalsMvp, capRushConferenceOpeningSeries, capRushRefreshConferencePostseason } from '../conference-postseason.ts';
+import {
+  capRushConferenceFinalsMvp,
+  capRushConferenceOpeningSeries,
+  capRushRefreshConferencePostseason,
+} from '../conference-postseason.ts';
 import { capRushNextPlayoffGamePlan, capRushPlayoffSummaryOf } from '../playoff-shared.ts';
 import { capRushMultiplayerPlayoffInputFor } from './input.ts';
 import { capRushMultiplayerApronFor } from './apron.ts';
@@ -22,10 +47,7 @@ export interface CapRushMultiplayerPlayoffSimulation {
   readonly result: HavocBattleResult;
 }
 
-function outcomeOf(
-  status: CapRushPostseasonUserOutcome['status'],
-  round: number | null,
-): CapRushPostseasonUserOutcome {
+function outcomeOf(status: CapRushPostseasonUserOutcome['status'], round: number | null): CapRushPostseasonUserOutcome {
   return { status, round };
 }
 
@@ -75,25 +97,13 @@ export function capRushMultiplayerPlayoffPlans(input: {
   readonly state: CapRushMultiplayerPlayoffState;
 }): CapRushMultiplayerPlayoffPlan[] {
   const round = capRushMultiplayerCurrentRound(input.state);
-  const current = input.state.series
-    .filter((series) => series.round === round)
-    .sort((left, right) => left.seriesSlot - right.seriesSlot);
+  const current = input.state.series.filter((series) => series.round === round).sort((left, right) => left.seriesSlot - right.seriesSlot);
   const plans: CapRushMultiplayerPlayoffPlan[] = [];
   for (const series of current) {
     if (capRushSeriesComplete(series)) continue;
     const seat = seatInSeries(input.locked, series);
-    const userTeamId =
-      seat === null
-        ? input.locked.seats.p1.franchise.franchiseId
-        : input.locked.seats[seat].franchise.franchiseId;
-    plans.push({
-      plan: capRushNextPlayoffGamePlan({
-        series,
-        runSeed: input.locked.rootSeed,
-        userTeamId,
-      }),
-      seat,
-    });
+    const userTeamId = seat === null ? input.locked.seats.p1.franchise.franchiseId : input.locked.seats[seat].franchise.franchiseId;
+    plans.push({ plan: capRushNextPlayoffGamePlan({ series, runSeed: input.locked.rootSeed, userTeamId }), seat });
   }
   return plans;
 }
@@ -103,18 +113,9 @@ export function simulateCapRushMultiplayerPlayoffGame(input: {
   readonly plan: CapRushPlayoffGamePlan;
   readonly context: EngineContext;
 }): CapRushMultiplayerPlayoffSimulation {
-  const battleInput = capRushMultiplayerPlayoffInputFor({
-    locked: input.locked,
-    plan: input.plan,
-  });
-  const apron = capRushMultiplayerApronFor({
-    locked: input.locked,
-    homeTeamId: input.plan.homeTeamId,
-    awayTeamId: input.plan.awayTeamId,
-  });
-  const battle = simulateValidatedHavocBattleGame(battleInput, input.context, {
-    apron: apron?.hooks,
-  });
+  const battleInput = capRushMultiplayerPlayoffInputFor({ locked: input.locked, plan: input.plan });
+  const apron = capRushMultiplayerApronFor({ locked: input.locked, homeTeamId: input.plan.homeTeamId, awayTeamId: input.plan.awayTeamId });
+  const battle = simulateValidatedHavocBattleGame(battleInput, input.context, { apron: apron?.hooks });
   const homeTeam =
     input.plan.homeTeamId === input.locked.seats.p1.franchise.franchiseId
       ? input.locked.seats.p1.team
@@ -165,9 +166,7 @@ function outcomeForSeat(input: {
       return outcomeOf('champion', NBA_PLAYOFF_ROUNDS);
     }
     const qualified = input.postseason.standings?.qualifiedTeamIds.includes(teamId) ?? false;
-    return qualified
-      ? outcomeOf('eliminated', NBA_PLAYOFF_ROUNDS)
-      : outcomeOf('not-qualified', null);
+    return qualified ? outcomeOf('eliminated', NBA_PLAYOFF_ROUNDS) : outcomeOf('not-qualified', null);
   }
   const rounds = input.postseason.series
     .filter((series) => series.highTeamId === teamId || series.lowTeamId === teamId)
@@ -185,10 +184,7 @@ export function capRushMultiplayerApplyPlayoffStep(input: {
   readonly state: CapRushMultiplayerPlayoffState;
   readonly games: readonly CapRushPlayoffGameSummary[];
 }): CapRushMultiplayerPlayoffState {
-  const series = input.state.series.map((entry) => ({
-    ...entry,
-    games: [...entry.games],
-  }));
+  const series = input.state.series.map((entry) => ({ ...entry, games: [...entry.games] }));
   for (const game of input.games) {
     const target = series.find((entry) => entry.seriesId === game.seriesId);
     if (target === undefined) {
@@ -210,10 +206,7 @@ export function capRushMultiplayerApplyPlayoffStep(input: {
     finalsMvp: input.state.finalsMvp,
     completedAt: input.state.completedAt,
   };
-  const refreshed = capRushRefreshConferencePostseason({
-    postseason: base,
-    userTeamId: p1TeamId,
-  });
+  const refreshed = capRushRefreshConferencePostseason({ postseason: base, userTeamId: p1TeamId });
   const outcomes = {
     p1: outcomeForSeat({ locked: input.locked, postseason: refreshed, seat: 'p1' }),
     p2: outcomeForSeat({ locked: input.locked, postseason: refreshed, seat: 'p2' }),
@@ -222,14 +215,8 @@ export function capRushMultiplayerApplyPlayoffStep(input: {
   const finalsMvp =
     champion === null
       ? null
-      : capRushConferenceFinalsMvp(
-          refreshed,
-          champion === p1TeamId ? p1TeamId : input.locked.seats.p2.franchise.franchiseId,
-        );
-  const round = capRushMultiplayerCurrentRound({
-    ...input.state,
-    series: refreshed.series,
-  });
+      : capRushConferenceFinalsMvp(refreshed, champion === p1TeamId ? p1TeamId : input.locked.seats.p2.franchise.franchiseId);
+  const round = capRushMultiplayerCurrentRound({ ...input.state, series: refreshed.series });
   const advanced = round > input.state.planRound;
   return {
     ...input.state,
@@ -247,10 +234,5 @@ export function capRushMultiplayerHumanFinals(
   state: CapRushMultiplayerPlayoffState,
 ): CapRushConferenceSeries | null {
   const ids = [locked.seats.p1.franchise.franchiseId, locked.seats.p2.franchise.franchiseId];
-  return (
-    state.series.find(
-      (series) =>
-        series.round === 4 && (ids.includes(series.highTeamId) || ids.includes(series.lowTeamId)),
-    ) ?? null
-  );
+  return state.series.find((series) => series.round === 4 && (ids.includes(series.highTeamId) || ids.includes(series.lowTeamId))) ?? null;
 }

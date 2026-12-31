@@ -6,18 +6,11 @@ import { havocHumanTeamOf, havocOpponentTeamOf, havocSeasonTotalsOf } from './co
 const MATCHED_GAMES = 82;
 const MAX_WILD_GAMES = 5;
 
-function validateGames(
-  games: readonly HavocStoredGame[],
-  variant: 'havoc' | 'normal',
-  runSeed: Seed,
-  humanHome: readonly boolean[],
-): void {
+function validateGames(games: readonly HavocStoredGame[], variant: 'havoc' | 'normal', runSeed: Seed, humanHome: readonly boolean[]): void {
   const seen = new Set<number>();
   for (const game of games) {
     if (game.gameNumber < 1 || game.gameNumber > MATCHED_GAMES) {
-      throw new Error(
-        `havoc report: ${variant} game number out of range (${String(game.gameNumber)})`,
-      );
+      throw new Error(`havoc report: ${variant} game number out of range (${String(game.gameNumber)})`);
     }
     if (seen.has(game.gameNumber)) {
       throw new Error(`havoc report: duplicate ${variant} game ${String(game.gameNumber)}`);
@@ -29,15 +22,11 @@ function validateGames(
       );
     }
     if (game.result.variant !== variant) {
-      throw new Error(
-        `havoc report: game ${String(game.gameNumber)} ${variant} slot carries variant ${game.result.variant}`,
-      );
+      throw new Error(`havoc report: game ${String(game.gameNumber)} ${variant} slot carries variant ${game.result.variant}`);
     }
     const expectedSeed = havocGameSeed(runSeed, game.gameNumber);
     if (game.result.seed !== expectedSeed) {
-      throw new Error(
-        `havoc report: game ${String(game.gameNumber)} ${variant} seed does not match the shared game seed`,
-      );
+      throw new Error(`havoc report: game ${String(game.gameNumber)} ${variant} seed does not match the shared game seed`);
     }
     const expectedSide = humanHome[game.gameNumber - 1] === true ? 'home' : 'away';
     if (game.result.humanSide !== expectedSide) {
@@ -48,11 +37,7 @@ function validateGames(
   }
 }
 
-function reconcileAggregate(
-  label: string,
-  aggregate: HavocSeasonAggregate,
-  totals: HavocSeasonTotals,
-): void {
+function reconcileAggregate(label: string, aggregate: HavocSeasonAggregate, totals: HavocSeasonTotals): void {
   const mismatches: string[] = [];
   if (aggregate.games !== totals.games) {
     mismatches.push(`games ${String(aggregate.games)} != ${String(totals.games)}`);
@@ -67,27 +52,17 @@ function reconcileAggregate(
     mismatches.push(`pointsFor ${String(aggregate.pointsFor)} != ${String(totals.pointsFor)}`);
   }
   if (aggregate.pointsAgainst !== totals.pointsAgainst) {
-    mismatches.push(
-      `pointsAgainst ${String(aggregate.pointsAgainst)} != ${String(totals.pointsAgainst)}`,
-    );
+    mismatches.push(`pointsAgainst ${String(aggregate.pointsAgainst)} != ${String(totals.pointsAgainst)}`);
   }
   if (aggregate.adjustments !== totals.adjustments) {
-    mismatches.push(
-      `adjustments ${String(aggregate.adjustments)} != ${String(totals.adjustments)}`,
-    );
+    mismatches.push(`adjustments ${String(aggregate.adjustments)} != ${String(totals.adjustments)}`);
   }
   if (mismatches.length > 0) {
-    throw new Error(
-      `havoc report: ${label} aggregate does not reconcile: ${mismatches.join(', ')}`,
-    );
+    throw new Error(`havoc report: ${label} aggregate does not reconcile: ${mismatches.join(', ')}`);
   }
 }
 
-function reconcileTotals(
-  label: string,
-  expected: HavocSeasonTotals,
-  actual: HavocSeasonTotals,
-): void {
+function reconcileTotals(label: string, expected: HavocSeasonTotals, actual: HavocSeasonTotals): void {
   const mismatches: string[] = [];
   for (const key of [
     'games',
@@ -105,24 +80,17 @@ function reconcileTotals(
     }
   }
   if (expected.averagePointsFor !== actual.averagePointsFor) {
-    mismatches.push(
-      `averagePointsFor ${String(expected.averagePointsFor)} != ${String(actual.averagePointsFor)}`,
-    );
+    mismatches.push(`averagePointsFor ${String(expected.averagePointsFor)} != ${String(actual.averagePointsFor)}`);
   }
   if (expected.averagePointsAgainst !== actual.averagePointsAgainst) {
-    mismatches.push(
-      `averagePointsAgainst ${String(expected.averagePointsAgainst)} != ${String(actual.averagePointsAgainst)}`,
-    );
+    mismatches.push(`averagePointsAgainst ${String(expected.averagePointsAgainst)} != ${String(actual.averagePointsAgainst)}`);
   }
   if (mismatches.length > 0) {
     throw new Error(`havoc report: ${label} totals do not reconcile: ${mismatches.join(', ')}`);
   }
 }
 
-function wildestGamesOf(
-  games: readonly HavocStoredGame[],
-  opponentOf: (gameNumber: number) => string,
-): HavocWildGame[] {
+function wildestGamesOf(games: readonly HavocStoredGame[], opponentOf: (gameNumber: number) => string): HavocWildGame[] {
   const wild: HavocWildGame[] = [];
   for (const game of games) {
     const human = havocHumanTeamOf(game.result);
@@ -136,11 +104,7 @@ function wildestGamesOf(
       absoluteMargin: Math.abs(human.points - opponent.points),
     });
   }
-  wild.sort((a, b) =>
-    b.absoluteMargin !== a.absoluteMargin
-      ? b.absoluteMargin - a.absoluteMargin
-      : a.gameNumber - b.gameNumber,
-  );
+  wild.sort((a, b) => (b.absoluteMargin !== a.absoluteMargin ? b.absoluteMargin - a.absoluteMargin : a.gameNumber - b.gameNumber));
   return wild.slice(0, MAX_WILD_GAMES);
 }
 
@@ -165,9 +129,7 @@ export function deriveHavocReport(input: DeriveHavocReportInput): HavocReport {
     throw new Error('havoc report: run state has no locked inputs');
   }
   if (havocGames.length !== state.havocCursor) {
-    throw new Error(
-      `havoc report: ${String(havocGames.length)} havoc games stored but the run cursor is ${String(state.havocCursor)}`,
-    );
+    throw new Error(`havoc report: ${String(havocGames.length)} havoc games stored but the run cursor is ${String(state.havocCursor)}`);
   }
   const humanHome = locked.schedule.map((entry) => entry.humanHome);
   validateGames(havocGames, 'havoc', locked.runSeed, humanHome);
@@ -185,9 +147,7 @@ export function deriveHavocReport(input: DeriveHavocReportInput): HavocReport {
     }
     if (normalGames.length > 0) {
       if (normalGames.length !== MATCHED_GAMES) {
-        throw new Error(
-          `havoc report: expected ${String(MATCHED_GAMES)} normal games, got ${String(normalGames.length)}`,
-        );
+        throw new Error(`havoc report: expected ${String(MATCHED_GAMES)} normal games, got ${String(normalGames.length)}`);
       }
       validateGames(normalGames, 'normal', locked.runSeed, humanHome);
       reconcileTotals('normal', comparison.normal, havocSeasonTotalsOf(normalGames));

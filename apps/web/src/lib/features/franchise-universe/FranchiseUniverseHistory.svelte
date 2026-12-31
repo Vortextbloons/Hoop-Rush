@@ -17,11 +17,7 @@
     run,
     section: sectionProp = null,
     onSectionChange = null,
-  }: {
-    run: UniverseState;
-    section?: HistorySection | null;
-    onSectionChange?: ((section: HistorySection) => void) | null;
-  } = $props();
+  }: { run: UniverseState; section?: HistorySection | null; onSectionChange?: ((section: HistorySection) => void) | null } = $props();
 
   let internalSection = $state<HistorySection>(defaultHistorySection(run));
   const section = $derived(sectionProp ?? internalSection);
@@ -62,12 +58,7 @@
     />
   </div>
 
-  <div
-    role="tabpanel"
-    id={`hs-history-panel-${section}`}
-    aria-labelledby={`hs-history-tab-${section}`}
-    class="hs-tab-panel min-w-0"
-  >
+  <div role="tabpanel" id={`hs-history-panel-${section}`} aria-labelledby={`hs-history-tab-${section}`} class="hs-tab-panel min-w-0">
     {#key section}
       <div class="hs-enter min-w-0">
         {#if section === 'awards'}

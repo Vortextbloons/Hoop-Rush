@@ -11,15 +11,12 @@ export function nextUserGameDayOffset(state: UniverseState): number | null {
   if (state.phase === 'regular-season') {
     const next = scheduleForState(state).find(
       (game) =>
-        game.slot > state.season.completedRegularSlots &&
-        (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
+        game.slot > state.season.completedRegularSlots && (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
     );
     return next?.dayOffset ?? null;
   }
   if (state.phase === 'playoffs') {
-    const last = state.season.games.findLast(
-      (game) => game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId,
-    );
+    const last = state.season.games.findLast((game) => game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId);
     return last === undefined ? 249 : last.dayOffset + 3;
   }
   return null;
@@ -38,9 +35,7 @@ function staffQualityLabel(quality: string): string {
   }
 }
 
-export function handleSetRotation(
-  ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-rotation' }>>,
-): CommandHandlerResult {
+export function handleSetRotation(ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-rotation' }>>): CommandHandlerResult {
   const { next, command } = ctx;
   const roster = next.players.filter((player) => player.teamId === next.userTeamId);
   const rosterIds = new Set(roster.map((player) => player.playerId as string));
@@ -68,10 +63,7 @@ export function handleSetRotation(
     next.coaching.minuteTargets = { ...command.minuteTargets };
   }
   syncUniverseCoaching(next);
-  const total = Object.values(next.coaching.minuteTargets ?? {}).reduce(
-    (sum, minutes) => sum + minutes,
-    0,
-  );
+  const total = Object.values(next.coaching.minuteTargets ?? {}).reduce((sum, minutes) => sum + minutes, 0);
   return ok(
     command.minuteTargets === undefined
       ? command.startingFive === undefined
@@ -81,16 +73,11 @@ export function handleSetRotation(
   );
 }
 
-export function handleSetCoaching(
-  ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-coaching' }>>,
-): CommandHandlerResult {
+export function handleSetCoaching(ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-coaching' }>>): CommandHandlerResult {
   const { next, command } = ctx;
   if (command.developmentPlayerId !== undefined) {
     if (command.developmentPlayerId !== null) {
-      const onRoster = next.players.some(
-        (player) =>
-          player.playerId === command.developmentPlayerId && player.teamId === next.userTeamId,
-      );
+      const onRoster = next.players.some((player) => player.playerId === command.developmentPlayerId && player.teamId === next.userTeamId);
       if (!onRoster) {
         return reject('coaching-invalid', `${command.developmentPlayerId} is not on your roster.`);
       }
@@ -99,8 +86,7 @@ export function handleSetCoaching(
       delete next.coaching.developmentPlayerId;
     }
   }
-  if (command.trainingIntensity !== undefined)
-    next.coaching.trainingIntensity = command.trainingIntensity;
+  if (command.trainingIntensity !== undefined) next.coaching.trainingIntensity = command.trainingIntensity;
   if (command.trainingFocus !== undefined) {
     if (command.trainingFocus === null) delete next.coaching.trainingFocus;
     else next.coaching.trainingFocus = command.trainingFocus;
@@ -120,15 +106,9 @@ export function handleSetCoaching(
   const schemeNote =
     command.schemeId === undefined
       ? []
-      : [
-          command.schemeId === null
-            ? 'Scheme cleared.'
-            : `System: ${SCHEME_DEFINITIONS[command.schemeId].label}.`,
-        ];
+      : [command.schemeId === null ? 'Scheme cleared.' : `System: ${SCHEME_DEFINITIONS[command.schemeId].label}.`];
   const prepNote =
-    command.prepId === undefined
-      ? []
-      : [command.prepId === null ? 'Prep set to auto.' : `Prep: ${prepLabel(command.prepId)}.`];
+    command.prepId === undefined ? [] : [command.prepId === null ? 'Prep set to auto.' : `Prep: ${prepLabel(command.prepId)}.`];
   const headline =
     command.schemeId !== undefined || command.prepId !== undefined
       ? `Coaching updated${command.schemeId && command.schemeId !== null ? ` (${SCHEME_DEFINITIONS[command.schemeId].label})` : command.prepId && command.prepId !== null ? ` (${prepLabel(command.prepId)})` : ''}.`
@@ -149,9 +129,7 @@ export function handleSetHealthSettings(
   const staffControlled = next.franchiseSystems?.staff !== undefined;
   const updated = {
     injuryFrequency: command.injuryFrequency ?? current.injuryFrequency,
-    trainingStaffQuality: staffControlled
-      ? current.trainingStaffQuality
-      : (command.trainingStaffQuality ?? current.trainingStaffQuality),
+    trainingStaffQuality: staffControlled ? current.trainingStaffQuality : (command.trainingStaffQuality ?? current.trainingStaffQuality),
   };
   next.healthSettings = updated;
   return ok(
@@ -165,13 +143,9 @@ export function handleSetHealthSettings(
   );
 }
 
-export function handleSetRest(
-  ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-rest' }>>,
-): CommandHandlerResult {
+export function handleSetRest(ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-rest' }>>): CommandHandlerResult {
   const { next, command } = ctx;
-  const player = next.players.find(
-    (entry) => entry.playerId === command.playerId && entry.teamId === next.userTeamId,
-  );
+  const player = next.players.find((entry) => entry.playerId === command.playerId && entry.teamId === next.userTeamId);
   if (player === undefined) {
     return reject('rest-invalid', `${command.playerId} is not on your roster.`);
   }
@@ -188,21 +162,15 @@ export function handleSetRest(
   }
   const nextDay = nextUserGameDayOffset(next);
   if (nextDay === null) {
-    return reject(
-      'rest-unavailable',
-      'Rest days can only be set during the regular season or playoffs.',
-    );
+    return reject('rest-unavailable', 'Rest days can only be set during the regular season or playoffs.');
   }
   entry.restUntilDay = nextDay + command.restDays - 1;
-  return ok(
-    `${player.displayName} set to rest ${counted(command.restDays, 'day')} (starting game day ${String(nextDay)}).`,
-    [`Rest runs through day ${String(entry.restUntilDay)}.`],
-  );
+  return ok(`${player.displayName} set to rest ${counted(command.restDays, 'day')} (starting game day ${String(nextDay)}).`, [
+    `Rest runs through day ${String(entry.restUntilDay)}.`,
+  ]);
 }
 
-export function handleWaivePlayer(
-  ctx: CommandContext<Extract<UniverseCommand, { type: 'waive-hot-seat-player' }>>,
-): CommandHandlerResult {
+export function handleWaivePlayer(ctx: CommandContext<Extract<UniverseCommand, { type: 'waive-hot-seat-player' }>>): CommandHandlerResult {
   const { next, command } = ctx;
   const phaseMessage = rosterMovePhaseError(next);
   if (phaseMessage !== null) return reject('roster-move-locked', phaseMessage);
@@ -229,15 +197,10 @@ export function handleSignFreeAgent(
   if (
     next.offseason !== null &&
     next.offseason.freeAgents.some(
-      (fa) =>
-        fa.player.playerId === command.playerId &&
-        !next.offseason?.signings.some((signing) => signing.playerId === command.playerId),
+      (fa) => fa.player.playerId === command.playerId && !next.offseason?.signings.some((signing) => signing.playerId === command.playerId),
     )
   ) {
-    return reject(
-      'roster-move-invalid',
-      'That player is on the offseason free-agent board; sign him through Free Agency.',
-    );
+    return reject('roster-move-invalid', 'That player is on the offseason free-agent board; sign him through Free Agency.');
   }
   return guard('roster-move-invalid', 'Signing failed.', () => {
     const outcome = signFreeAgentToTeam({
@@ -264,12 +227,7 @@ export function handleConvertRosterSlot(
   const phaseMessage = rosterMovePhaseError(next);
   if (phaseMessage !== null) return reject('roster-move-locked', phaseMessage);
   return guard('roster-move-invalid', 'Conversion failed.', () => {
-    const outcome = convertRosterSlot({
-      state: next,
-      teamId: next.userTeamId,
-      playerId: command.playerId,
-      toSlot: command.toSlot,
-    });
+    const outcome = convertRosterSlot({ state: next, teamId: next.userTeamId, playerId: command.playerId, toSlot: command.toSlot });
     return ok(
       command.toSlot === 'two-way'
         ? `Converted ${outcome.playerName} to a two-way slot.`

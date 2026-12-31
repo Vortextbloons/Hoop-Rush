@@ -5,32 +5,17 @@
     CapRushSpinPurchaseId,
     CapRushSpinReceipt,
   } from '@hoop-rush/data-contracts';
-  import {
-    CAP_RUSH_CAP_LINE_DOLLARS,
-    CAP_RUSH_SPIN_PURCHASES,
-    REQUIRED_RATING_KEYS,
-  } from '@hoop-rush/data-contracts';
+  import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_SPIN_PURCHASES, REQUIRED_RATING_KEYS } from '@hoop-rush/data-contracts';
   import { capRushSpinEligibility } from '@hoop-rush/engine';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { havocFieldLabel, mutationNameOf } from '#lib/features/havoc/havoc-presentation.js';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
-  import {
-    capRushSpinPurchaseLabel,
-    capStatusClass,
-    capStatusLabel,
-  } from '../cap-rush/cap-rush-presentation.js';
+  import { capRushSpinPurchaseLabel, capStatusClass, capStatusLabel } from '../cap-rush/cap-rush-presentation.js';
   import CapRushSpinDecision from '../cap-rush/CapRushSpinDecision.svelte';
   import CapRushSpinReceipts from '../cap-rush/CapRushSpinReceipts.svelte';
   import type { CapRushSpinReceiptView } from '../cap-rush/cap-rush-spin-workspace.js';
   import CapRushMultiplayerRoster from './CapRushMultiplayerRoster.svelte';
-  import {
-    exactMoney,
-    money,
-    positionLabel,
-    seatLabelFor,
-    seatOrder,
-    seatPayrollSummary,
-  } from './cap-rush-multiplayer-presentation.js';
+  import { exactMoney, money, positionLabel, seatLabelFor, seatOrder, seatPayrollSummary } from './cap-rush-multiplayer-presentation.js';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
@@ -62,36 +47,22 @@
   const localPayroll = $derived(localLock?.payrollDollars ?? 0);
   const localSummary = $derived(seatPayrollSummary(game, localSeat));
   const mutationWindow = $derived(
-    game.locked !== null &&
-      game.recruitment !== null &&
-      game.locked.variant === 'roulette' &&
-      game.phase === 'preparation',
+    game.locked !== null && game.recruitment !== null && game.locked.variant === 'roulette' && game.phase === 'preparation',
   );
   const receipts = $derived.by<CapRushSpinReceipt[]>(() => {
     if (localLock === null || localLock.spin === null) return [];
     return [localLock.spin, ...(localLock.additionalSpins ?? [])];
   });
   const spinSpend = $derived(receipts.reduce((total, receipt) => total + receipt.priceDollars, 0));
-  const mutationBudget = $derived(
-    Math.max(0, CAP_RUSH_CAP_LINE_DOLLARS - localPayroll - spinSpend),
-  );
-  const availablePicks = $derived(
-    picks.filter((pick) => !receipts.some((receipt) => receipt.target.cardId === pick.cardId)),
-  );
+  const mutationBudget = $derived(Math.max(0, CAP_RUSH_CAP_LINE_DOLLARS - localPayroll - spinSpend));
+  const availablePicks = $derived(picks.filter((pick) => !receipts.some((receipt) => receipt.target.cardId === pick.cardId)));
   const allTargetsMutated = $derived(picks.length > 0 && availablePicks.length === 0);
   const purchasesLeft = $derived(receipts.length < 5);
   const anyPurchaseEligible = $derived(
-    PURCHASE_OPTIONS.some(
-      (option) => capRushSpinEligibility(localPayroll + spinSpend, option).eligible,
-    ),
+    PURCHASE_OPTIONS.some((option) => capRushSpinEligibility(localPayroll + spinSpend, option).eligible),
   );
   const decisionOpen = $derived(
-    mutationWindow &&
-      localLock !== null &&
-      purchasesLeft &&
-      availablePicks.length > 0 &&
-      !allTargetsMutated &&
-      anyPurchaseEligible,
+    mutationWindow && localLock !== null && purchasesLeft && availablePicks.length > 0 && !allTargetsMutated && anyPurchaseEligible,
   );
   const localConfirmed = $derived(game.lockConfirmations[localSeat] !== null);
   const opponentSeat = $derived(seats[1]);
@@ -115,27 +86,19 @@
   }
 
   function mutationNames(receipt: CapRushSpinReceipt): string {
-    return [receipt.entry, ...(receipt.additionalEntries ?? [])]
-      .map((entry) => mutationNameOf(entry.mutationId))
-      .join(' / ');
+    return [receipt.entry, ...(receipt.additionalEntries ?? [])].map((entry) => mutationNameOf(entry.mutationId)).join(' / ');
   }
 
   function purchaseCostSummary(): string {
     return PURCHASE_OPTIONS.map(
-      (option) =>
-        `${capRushSpinPurchaseLabel(option)} ${exactMoney(CAP_RUSH_SPIN_PURCHASES[option].priceDollars)}`,
+      (option) => `${capRushSpinPurchaseLabel(option)} ${exactMoney(CAP_RUSH_SPIN_PURCHASES[option].priceDollars)}`,
     ).join(' · ');
   }
 
-  function ratingChanges(
-    receipt: CapRushSpinReceipt,
-  ): { label: string; from: number; to: number }[] {
-    const baseline = marketPlayer(pickForReceipt(receipt)?.playerId ?? null)?.source.profile
-      .ratings;
+  function ratingChanges(receipt: CapRushSpinReceipt): { label: string; from: number; to: number }[] {
+    const baseline = marketPlayer(pickForReceipt(receipt)?.playerId ?? null)?.source.profile.ratings;
     if (baseline === undefined) return [];
-    return REQUIRED_RATING_KEYS.filter(
-      (key) => baseline[key] !== receipt.effective.ratings[key],
-    ).map((key) => ({
+    return REQUIRED_RATING_KEYS.filter((key) => baseline[key] !== receipt.effective.ratings[key]).map((key) => ({
       label: havocFieldLabel(key),
       from: baseline[key],
       to: receipt.effective.ratings[key],
@@ -157,10 +120,7 @@
     })),
   );
   const spinPurchaseViews = $derived(
-    PURCHASE_OPTIONS.map((purchase) => ({
-      purchase,
-      eligible: capRushSpinEligibility(localPayroll + spinSpend, purchase).eligible,
-    })),
+    PURCHASE_OPTIONS.map((purchase) => ({ purchase, eligible: capRushSpinEligibility(localPayroll + spinSpend, purchase).eligible })),
   );
   const spinReceiptViews = $derived(
     receipts.map((receipt) => ({
@@ -179,14 +139,8 @@
     decisionOpen
       ? null
       : !purchasesLeft || allTargetsMutated
-        ? {
-            title: 'All five mutation purchases are used.',
-            body: 'Confirm your roster to close the mutation window.',
-          }
-        : {
-            title: 'No spin fits the normal cap.',
-            body: `${exactMoney(mutationBudget)} mutation budget left. ${purchaseCostSummary()}.`,
-          },
+        ? { title: 'All five mutation purchases are used.', body: 'Confirm your roster to close the mutation window.' }
+        : { title: 'No spin fits the normal cap.', body: `${exactMoney(mutationBudget)} mutation budget left. ${purchaseCostSummary()}.` },
   );
 </script>
 
@@ -197,9 +151,7 @@
       {@const changes = ratingChanges(receipt)}
       {@const physical = receipt.effective.physical}
       {#if changes.length > 0 || physical.heightInches !== physical.baselineHeightInches || physical.wingspanDeltaInches !== 0}
-        <dl
-          class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-line-soft pt-1.5 text-[11px]"
-        >
+        <dl class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-line-soft pt-1.5 text-[11px]">
           {#each changes as change (change.label)}
             <div class="flex items-baseline gap-1">
               <dt class="text-muted-foreground">{change.label}</dt>
@@ -212,9 +164,7 @@
             <div class="flex items-baseline gap-1">
               <dt class="text-muted-foreground">Height</dt>
               <dd class="font-mono font-semibold tabular-nums">
-                {physical.baselineHeightInches}″<span aria-hidden="true">
-                  →
-                </span>{physical.heightInches}″
+                {physical.baselineHeightInches}″<span aria-hidden="true"> → </span>{physical.heightInches}″
               </dd>
             </div>
           {/if}
@@ -231,11 +181,7 @@
     {/if}
   {/snippet}
 
-  <SectionHeading
-    eyebrow="Preparation"
-    title={variant === 'roulette' ? 'Mutation window' : 'Roster lock'}
-    level={2}
-  />
+  <SectionHeading eyebrow="Preparation" title={variant === 'roulette' ? 'Mutation window' : 'Roster lock'} level={2} />
 
   <div class="grid gap-3 lg:grid-cols-2">
     {#each seats as seat (seat)}
@@ -246,12 +192,7 @@
         <header class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex min-w-0 items-center gap-2">
             {#if team !== null && art !== null}
-              <TeamLogo
-                manifest={art.manifest}
-                franchiseId={team.franchiseId}
-                teamExternalId={team.teamExternalId}
-                className="h-7 w-7"
-              />
+              <TeamLogo manifest={art.manifest} franchiseId={team.franchiseId} teamExternalId={team.teamExternalId} className="h-7 w-7" />
             {/if}
             <div class="min-w-0">
               <p class="truncate font-display text-base font-extrabold tracking-tight uppercase">
@@ -273,9 +214,7 @@
 
         <CapRushMultiplayerRoster state={game} {seat} {localSeat} {art} />
 
-        <dl
-          class="flex flex-col gap-1 rounded-lg bg-surface-1 px-2.5 py-2 text-[11px] leading-snug"
-        >
+        <dl class="flex flex-col gap-1 rounded-lg bg-surface-1 px-2.5 py-2 text-[11px] leading-snug">
           <div class="flex items-baseline justify-between gap-2">
             <dt class="text-muted-foreground">Signed payroll</dt>
             <dd class="font-mono font-semibold tabular-nums">
@@ -302,12 +241,7 @@
   </div>
 
   {#if mutationWindow && localLock !== null}
-    <Panel
-      as="section"
-      padding="none"
-      class="flex flex-col gap-3 p-3 sm:p-4"
-      aria-label="Mutations"
-    >
+    <Panel as="section" padding="none" class="flex flex-col gap-3 p-3 sm:p-4" aria-label="Mutations">
       <SectionHeading
         eyebrow="Cap Roulette"
         title="Mutation spins"

@@ -5,7 +5,11 @@ import { getPersistence } from '#lib/persistence.js';
 import { loadHavocMultiplayerAssets } from './havoc-multiplayer-assets';
 import { getHavocMultiplayerTransport } from './havoc-multiplayer-transport';
 import { HavocMultiplayerRunner } from './havoc-multiplayer-runner';
-import { friendlyHavocMultiplayerError, loadHavocMultiplayerMembership, saveHavocMultiplayerMembership } from './havoc-multiplayer-identity';
+import {
+  friendlyHavocMultiplayerError,
+  loadHavocMultiplayerMembership,
+  saveHavocMultiplayerMembership,
+} from './havoc-multiplayer-identity';
 import { profileRepository, selectedProfile, withRepositoryHooks } from '#lib/features/profile/profile.js';
 import { rematchAchievementHooks } from '#lib/features/profile/rematch-achievement.js';
 
@@ -19,19 +23,14 @@ function profileAwareHavocMultiplayerRepository(
       const membership = loadHavocMultiplayerMembership(state.roomId);
       if (membership) {
         await selectedProfile();
-        await profileRepository().bind(
-          `havoc-multiplayer:${state.roomId}`,
-          membership.participantId,
-        );
+        await profileRepository().bind(`havoc-multiplayer:${state.roomId}`, membership.participantId);
       }
       return repository.saveActive(state);
     },
   });
 }
 
-export function createHavocMultiplayerSession(
-  overrides: Partial<HavocMultiplayerSessionDeps> = {},
-): HavocMultiplayerSession {
+export function createHavocMultiplayerSession(overrides: Partial<HavocMultiplayerSessionDeps> = {}): HavocMultiplayerSession {
   const baseRepository = overrides.repository ?? getPersistence().havocMultiplayerRepository;
   const loadMembership = overrides.loadMembership ?? loadHavocMultiplayerMembership;
   const rematch =

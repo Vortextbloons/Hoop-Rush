@@ -1,8 +1,32 @@
-import { hotSeatOutcomeViewSchema, hotSeatSeatAssessmentSchema, hotSeatSeatOutlookSchema, type HotSeatFrozenFinancials, type HotSeatFrozenOutcome, type HotSeatFrozenRosterPlayer, type HotSeatOutcomeView, type HotSeatSeatAssessment, type HotSeatSeatOutlook, type HotSeatSeatStatus, type HotSeatScoreComponent, type UniverseState, type HotSeatRequirementResult } from '@hoop-rush/data-contracts';
+import {
+  hotSeatOutcomeViewSchema,
+  hotSeatSeatAssessmentSchema,
+  hotSeatSeatOutlookSchema,
+  type HotSeatFrozenFinancials,
+  type HotSeatFrozenOutcome,
+  type HotSeatFrozenRosterPlayer,
+  type HotSeatOutcomeView,
+  type HotSeatSeatAssessment,
+  type HotSeatSeatOutlook,
+  type HotSeatSeatStatus,
+  type HotSeatScoreComponent,
+  type UniverseState,
+  type HotSeatRequirementResult,
+} from '@hoop-rush/data-contracts';
 import { awardUniverseBadge } from '../../badges.ts';
 import { archiveUniverseSeason, buildUniverseReportCard } from '../../history.ts';
 import { isUngradedUniverseRun } from '../../run-variant.ts';
-import { applyHotSeatMandateGradePolicy, buildUniverseCapSummary, collectUniverseRunMetrics, describeTradePieces, draftLedgerStats, evaluateHotSeatMandate, tradeLedgerStats, userRosterOf, winPctOf } from '../../insights.ts';
+import {
+  applyHotSeatMandateGradePolicy,
+  buildUniverseCapSummary,
+  collectUniverseRunMetrics,
+  describeTradePieces,
+  draftLedgerStats,
+  evaluateHotSeatMandate,
+  tradeLedgerStats,
+  userRosterOf,
+  winPctOf,
+} from '../../insights.ts';
 import { hotSeatDisplayDollars } from './scenarios/economics.ts';
 import { getHotSeatScenarioRule, scenarioMandateReachable, type UniverseRunTotals } from './scenario-rules.ts';
 import { universeLedgerEntryId } from '../../seeds.ts';
@@ -18,19 +42,12 @@ function historyHasCurrentSeason(state: UniverseState): boolean {
   return state.history.some((entry) => entry.seasonKey === state.seasonKey);
 }
 
-function runTotalsForAssessment(
-  state: UniverseState,
-  options: HotSeatSeatAssessmentOptions,
-): UniverseRunTotals {
+function runTotalsForAssessment(state: UniverseState, options: HotSeatSeatAssessmentOptions): UniverseRunTotals {
   const includeCurrent = options.includeCurrentSeason ?? !historyHasCurrentSeason(state);
   return collectUniverseRunMetrics(state, { includeCurrentSeason: includeCurrent });
 }
 
-function defaultRequirements(
-  state: UniverseState,
-  seasonIndex: number,
-  totals: UniverseRunTotals,
-): HotSeatRequirementResult[] {
+function defaultRequirements(state: UniverseState, seasonIndex: number, totals: UniverseRunTotals): HotSeatRequirementResult[] {
   const mandate = state.header.ownerMandate;
   const clockYears = Math.max(1, state.header.clockYears);
   const pace = Math.max(0, seasonIndex / clockYears);
@@ -76,14 +93,7 @@ function defaultRequirements(
       break;
     }
   }
-  const requirements: HotSeatRequirementResult[] = [
-    {
-      id: 'mandate-pace',
-      label: mandate.label,
-      met,
-      detail,
-    },
-  ];
+  const requirements: HotSeatRequirementResult[] = [{ id: 'mandate-pace', label: mandate.label, met, detail }];
   const competitive = totals.currentWins >= 32 || totals.playoffBerths >= 1 || totals.titles >= 1;
   requirements.push({
     id: 'competitive',
@@ -94,11 +104,7 @@ function defaultRequirements(
   return requirements;
 }
 
-function currentSeasonFinishWeight(
-  state: UniverseState,
-  ruleBuildThroughDraft: boolean,
-  seasonIndex: number,
-): number {
+function currentSeasonFinishWeight(state: UniverseState, ruleBuildThroughDraft: boolean, seasonIndex: number): number {
   if (!ruleBuildThroughDraft) return 70;
   if (seasonIndex <= 1) return 24;
   if (seasonIndex === 2) return 45;
@@ -130,12 +136,7 @@ function scoreAssessment(input: {
   let total = 0;
   const addComponent = (id: string, label: string, points: number, detail: string): void => {
     const rounded = round1(points);
-    breakdown.push({
-      id,
-      label: label.slice(0, 96),
-      points: rounded,
-      detail: detail.length <= 240 ? detail : `${detail.slice(0, 239)}…`,
-    });
+    breakdown.push({ id, label: label.slice(0, 96), points: rounded, detail: detail.length <= 240 ? detail : `${detail.slice(0, 239)}…` });
     total += rounded;
   };
   addComponent('baseline', 'Baseline', 50, 'Neutral starting seat score.');
@@ -156,17 +157,10 @@ function scoreAssessment(input: {
   );
   const playoffBonus = currentSeasonPlayoffBonus(state);
   if (playoffBonus !== 0) {
-    addComponent(
-      'playoff-run',
-      'Playoff run',
-      playoffBonus,
-      `${state.playoffs?.userFinish?.replaceAll('-', ' ') ?? 'no finish'} finish.`,
-    );
+    addComponent('playoff-run', 'Playoff run', playoffBonus, `${state.playoffs?.userFinish?.replaceAll('-', ' ') ?? 'no finish'} finish.`);
   }
   if (buildThroughDraft || state.header.scenarioId === 'sas-2023') {
-    const youngBonus =
-      Math.min(6, totals.blueChipYoungCoreCount * 1.5) +
-      Math.min(3, totals.draftedYoungCoreCount * 0.75);
+    const youngBonus = Math.min(6, totals.blueChipYoungCoreCount * 1.5) + Math.min(3, totals.draftedYoungCoreCount * 0.75);
     if (youngBonus !== 0) {
       addComponent(
         'young-core',
@@ -187,12 +181,7 @@ function scoreAssessment(input: {
   }
   const clamped = round1(clamp(total, 0, 100));
   if (clamped !== round1(total)) {
-    addComponent(
-      'score-clamp',
-      'Score range clamp',
-      clamped - total,
-      'Score is bounded to the 0-100 scale.',
-    );
+    addComponent('score-clamp', 'Score range clamp', clamped - total, 'Score is bounded to the 0-100 scale.');
   }
   return { rawScore: clamped, breakdown };
 }
@@ -258,36 +247,18 @@ function assessmentReceipts(input: {
   }
   const tradeStats = tradeLedgerStats(state);
   if (tradeStats.best !== null) {
-    const incoming = describeTradePieces(
-      tradeStats.best.incomingPlayerNames,
-      tradeStats.best.incomingAssetLabels,
-      'nothing',
-    );
-    const outgoing = describeTradePieces(
-      tradeStats.best.outgoingPlayerNames,
-      tradeStats.best.outgoingAssetLabels,
-      'nothing',
-    );
+    const incoming = describeTradePieces(tradeStats.best.incomingPlayerNames, tradeStats.best.incomingAssetLabels, 'nothing');
+    const outgoing = describeTradePieces(tradeStats.best.outgoingPlayerNames, tradeStats.best.outgoingAssetLabels, 'nothing');
     receipts.push({
       id: 'biggest-fleece',
       label: 'Biggest Fleece',
-      detail: truncate(
-        `${tradeStats.best.seasonKey} with ${tradeStats.best.partnerTeamName}: got ${incoming}; sent ${outgoing}.`,
-      ),
+      detail: truncate(`${tradeStats.best.seasonKey} with ${tradeStats.best.partnerTeamName}: got ${incoming}; sent ${outgoing}.`),
       stat: `${tradeStats.best.netValueGain >= 0 ? '+' : ''}${round1(tradeStats.best.netValueGain).toFixed(1)}`,
     });
   }
   if (tradeStats.worst !== null) {
-    const incoming = describeTradePieces(
-      tradeStats.worst.incomingPlayerNames,
-      tradeStats.worst.incomingAssetLabels,
-      'nothing',
-    );
-    const outgoing = describeTradePieces(
-      tradeStats.worst.outgoingPlayerNames,
-      tradeStats.worst.outgoingAssetLabels,
-      'nothing',
-    );
+    const incoming = describeTradePieces(tradeStats.worst.incomingPlayerNames, tradeStats.worst.incomingAssetLabels, 'nothing');
+    const outgoing = describeTradePieces(tradeStats.worst.outgoingPlayerNames, tradeStats.worst.outgoingAssetLabels, 'nothing');
     receipts.push({
       id: 'worst-trade',
       label: 'Worst Trade',
@@ -317,10 +288,7 @@ function assessmentReceipts(input: {
   return receipts.slice(0, 8);
 }
 
-export function buildHotSeatSeatAssessment(
-  state: UniverseState,
-  options: HotSeatSeatAssessmentOptions = {},
-): HotSeatSeatAssessment {
+export function buildHotSeatSeatAssessment(state: UniverseState, options: HotSeatSeatAssessmentOptions = {}): HotSeatSeatAssessment {
   const rule = getHotSeatScenarioRule(state.header.scenarioId);
   const totals = runTotalsForAssessment(state, options);
   const previous = state.seatAssessments[state.seatAssessments.length - 1];
@@ -329,15 +297,10 @@ export function buildHotSeatSeatAssessment(
   const seasonsRemaining = Math.max(0, clockYears - seasonIndex);
   const expectation =
     rule === null
-      ? {
-          label: state.header.ownerMandate.label,
-          detail: state.header.ownerMandate.description,
-        }
+      ? { label: state.header.ownerMandate.label, detail: state.header.ownerMandate.description }
       : rule.expectationFor(seasonIndex, seasonsRemaining);
   const requirements =
-    rule === null
-      ? defaultRequirements(state, seasonIndex, totals)
-      : rule.requirementsFor(seasonIndex, seasonsRemaining, totals);
+    rule === null ? defaultRequirements(state, seasonIndex, totals) : rule.requirementsFor(seasonIndex, seasonsRemaining, totals);
   const requirementsMet = requirements.every((entry) => entry.met);
   const scored = scoreAssessment({
     state,
@@ -364,11 +327,9 @@ export function buildHotSeatSeatAssessment(
   const rebuildingGraceSeasons = rule?.rebuildingGraceSeasons ?? 0;
   const graceActive = rule !== null && seasonIndex <= rebuildingGraceSeasons;
   const severeNow = !requirementsMet && score < SEVERE_FAILURE_SCORE;
-  const previousSevere =
-    previous !== undefined && !previous.mandateMet && previous.score < SEVERE_FAILURE_SCORE;
+  const previousSevere = previous !== undefined && !previous.mandateMet && previous.score < SEVERE_FAILURE_SCORE;
   const remainingSeasons = Math.max(0, clockYears - seasonIndex);
-  const recoveryPossible =
-    rule !== null && scenarioMandateReachable(rule, totals, remainingSeasons);
+  const recoveryPossible = rule !== null && scenarioMandateReachable(rule, totals, remainingSeasons);
   let warningLevel: number;
   let fired = false;
   if (
@@ -391,11 +352,7 @@ export function buildHotSeatSeatAssessment(
     warningLevel = Math.min(1, previousWarning + 1);
   } else {
     const candidate = previousWarning + 1;
-    if (
-      rule !== null &&
-      seasonIndex >= clockYears &&
-      (previousWarning >= 3 || (previousWarning >= 2 && severeNow && previousSevere))
-    ) {
+    if (rule !== null && seasonIndex >= clockYears && (previousWarning >= 3 || (previousWarning >= 2 && severeNow && previousSevere))) {
       fired = true;
       warningLevel = 4;
     } else {
@@ -409,9 +366,7 @@ export function buildHotSeatSeatAssessment(
     state.seasonYear,
     `${state.seasonKey}:${String(seasonIndex)}:${String(score)}`,
   );
-  const requirementSummary = requirements
-    .map((entry) => `${entry.met ? '✓' : '✗'} ${entry.label}`)
-    .join(' · ');
+  const requirementSummary = requirements.map((entry) => `${entry.met ? '✓' : '✗'} ${entry.label}`).join(' · ');
   const seatNote = fired
     ? 'The owner has seen enough: you are fired.'
     : warningLevel >= 3
@@ -421,9 +376,7 @@ export function buildHotSeatSeatAssessment(
         : warningLevel === 1
           ? 'Warm seat: the owner expects a response.'
           : 'Safe for now.';
-  const summary = truncate(
-    `${String(totals.currentWins)}-${String(totals.currentLosses)} · ${requirementSummary}. ${seatNote}`,
-  );
+  const summary = truncate(`${String(totals.currentWins)}-${String(totals.currentLosses)} · ${requirementSummary}. ${seatNote}`);
   return hotSeatSeatAssessmentSchema.parse({
     assessmentId,
     seasonKey: state.seasonKey,
@@ -440,13 +393,7 @@ export function buildHotSeatSeatAssessment(
     warningLevel,
     fired,
     requirements,
-    receipts: assessmentReceipts({
-      state,
-      requirements,
-      met: requirementsMet,
-      expectationLabel: expectation.label,
-      totals,
-    }),
+    receipts: assessmentReceipts({ state, requirements, met: requirementsMet, expectationLabel: expectation.label, totals }),
     mandateEvidence: truncate(mandateStatus.evidence),
     scoreBreakdown: breakdown,
     ...(policy.gradeNote === null ? {} : { gradeNote: policy.gradeNote }),
@@ -495,14 +442,9 @@ function scoredSeasonsOf(state: UniverseState): HotSeatFrozenOutcome['scoredSeas
   return seasons.length > 0 ? seasons : [state.seasonKey];
 }
 
-export function applyHotSeatPostseasonAssessment(state: UniverseState): {
-  assessment: HotSeatSeatAssessment;
-  fired: boolean;
-} {
+export function applyHotSeatPostseasonAssessment(state: UniverseState): { assessment: HotSeatSeatAssessment; fired: boolean } {
   if (isUngradedUniverseRun(state)) {
-    throw new Error(
-      `hot seat: ungraded ${state.variant ?? 'open'} runs do not take seat assessments`,
-    );
+    throw new Error(`hot seat: ungraded ${state.variant ?? 'open'} runs do not take seat assessments`);
   }
   const existing = state.seatAssessments.find((entry) => entry.seasonKey === state.seasonKey);
   const assessment = existing ?? buildHotSeatSeatAssessment(state);
@@ -527,12 +469,7 @@ export function applyHotSeatPostseasonAssessment(state: UniverseState): {
     if (assessment.warningLevel > 0) {
       awardUniverseBadge(state, {
         id: `seat-warning-${String(assessment.warningLevel)}`,
-        label:
-          assessment.warningLevel === 1
-            ? 'Warm Seat'
-            : assessment.warningLevel === 2
-              ? 'Hot Seat'
-              : 'Final Warning',
+        label: assessment.warningLevel === 1 ? 'Warm Seat' : assessment.warningLevel === 2 ? 'Hot Seat' : 'Final Warning',
         detail: `${assessment.expectationLabel}: ${String(assessment.score).padStart(2, '0')} seat score.`,
         earnedSeasonKey: state.seasonKey,
       });
@@ -544,10 +481,7 @@ export function applyHotSeatPostseasonAssessment(state: UniverseState): {
         earnedSeasonKey: state.seasonKey,
       });
     }
-    if (
-      getHotSeatScenarioRule(state.header.scenarioId) !== null &&
-      assessment.seasonIndex >= state.header.clockYears
-    ) {
+    if (getHotSeatScenarioRule(state.header.scenarioId) !== null && assessment.seasonIndex >= state.header.clockYears) {
       if (!historyHasCurrentSeason(state)) archiveUniverseSeason(state);
       freezeCompletedHotSeatOutcome(state, assessment);
     }
@@ -555,20 +489,13 @@ export function applyHotSeatPostseasonAssessment(state: UniverseState): {
   return { assessment, fired: assessment.fired };
 }
 
-export function freezeCompletedHotSeatOutcome(
-  state: UniverseState,
-  finalAssessment?: HotSeatSeatAssessment | null,
-): void {
+export function freezeCompletedHotSeatOutcome(state: UniverseState, finalAssessment?: HotSeatSeatAssessment | null): void {
   if (isUngradedUniverseRun(state)) return;
   if (state.frozenOutcome !== null) return;
   if (!historyHasCurrentSeason(state)) archiveUniverseSeason(state);
   const reportCard = buildUniverseReportCard(state);
   const assessment =
-    finalAssessment ??
-    [...state.seatAssessments]
-      .sort((left, right) => left.seasonIndex - right.seasonIndex)
-      .slice(-1)[0] ??
-    null;
+    finalAssessment ?? [...state.seatAssessments].sort((left, right) => left.seasonIndex - right.seasonIndex).slice(-1)[0] ?? null;
   state.frozenOutcome = {
     kind: 'completed',
     seasonKey: state.seasonKey,
@@ -592,31 +519,19 @@ export function freezeCompletedHotSeatOutcome(
 
 export function buildHotSeatSeatOutlook(state: UniverseState): HotSeatSeatOutlook {
   const rule = getHotSeatScenarioRule(state.header.scenarioId);
-  const totals = collectUniverseRunMetrics(state, {
-    includeCurrentSeason: !historyHasCurrentSeason(state),
-  });
+  const totals = collectUniverseRunMetrics(state, { includeCurrentSeason: !historyHasCurrentSeason(state) });
   const previous = state.seatAssessments[state.seatAssessments.length - 1];
   const seasonIndex = Math.min(
     state.header.clockYears,
-    previous === undefined
-      ? 1
-      : Math.min(
-          state.header.clockYears,
-          previous.seasonIndex + (historyHasCurrentSeason(state) ? 0 : 1),
-        ),
+    previous === undefined ? 1 : Math.min(state.header.clockYears, previous.seasonIndex + (historyHasCurrentSeason(state) ? 0 : 1)),
   );
   const seasonsRemaining = Math.max(0, state.header.clockYears - seasonIndex);
   const expectation =
     rule === null
-      ? {
-          label: state.header.ownerMandate.label,
-          detail: state.header.ownerMandate.description,
-        }
+      ? { label: state.header.ownerMandate.label, detail: state.header.ownerMandate.description }
       : rule.expectationFor(seasonIndex, seasonsRemaining);
   const requirements =
-    rule === null
-      ? defaultRequirements(state, seasonIndex, totals)
-      : rule.requirementsFor(seasonIndex, seasonsRemaining, totals);
+    rule === null ? defaultRequirements(state, seasonIndex, totals) : rule.requirementsFor(seasonIndex, seasonsRemaining, totals);
   const onTrack = requirements.every((entry) => entry.met);
   const warningLevel = previous?.fired === true ? 4 : (previous?.warningLevel ?? 0);
   const seatStatus = previous?.fired === true ? 'fired' : seatStatusForWarning(warningLevel, false);
@@ -638,12 +553,9 @@ export function buildHotSeatOutcomeView(state: UniverseState): HotSeatOutcomeVie
   const reportCard = buildUniverseReportCard(state);
   const lastAssessment =
     state.frozenOutcome?.finalAssessment ??
-    [...state.seatAssessments]
-      .sort((left, right) => left.seasonIndex - right.seasonIndex)
-      .slice(-1)[0] ??
+    [...state.seatAssessments].sort((left, right) => left.seasonIndex - right.seasonIndex).slice(-1)[0] ??
     null;
-  const fallbackSnapshot =
-    state.status === 'active' ? null : frozenOutcomeSnapshot(state, reportCard);
+  const fallbackSnapshot = state.status === 'active' ? null : frozenOutcomeSnapshot(state, reportCard);
   const finalRoster = state.frozenOutcome?.finalRoster ?? fallbackSnapshot?.finalRoster;
   const finalMandate = state.frozenOutcome?.finalMandate ?? fallbackSnapshot?.finalMandate;
   const finalFinancials = state.frozenOutcome?.finalFinancials ?? fallbackSnapshot?.finalFinancials;

@@ -1,4 +1,15 @@
-import { REWRITE_DEFAULT_GAMEPLAN, REWRITE_SYSTEMS, type RewriteCoaching, type RewriteGameplan, type RewriteLeagueTeam, type RewritePlayer, type RewriteRunState, type RewriteScenario, type RewriteTier, type Seed } from '@hoop-rush/data-contracts';
+import {
+  REWRITE_DEFAULT_GAMEPLAN,
+  REWRITE_SYSTEMS,
+  type RewriteCoaching,
+  type RewriteGameplan,
+  type RewriteLeagueTeam,
+  type RewritePlayer,
+  type RewriteRunState,
+  type RewriteScenario,
+  type RewriteTier,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import { rotationForPlayers } from '../../league/rotation.ts';
 import { clamp, overallOf, playerById, realMinutesPerGame, rewriteTeamOf } from './internal.ts';
 import { REWRITE_SYSTEM_GAMEPLAN_PRESETS, rewriteTacticsFor } from './tactics.ts';
@@ -41,12 +52,7 @@ export function defaultRewriteCoaching(scenario: RewriteScenario): RewriteCoachi
   };
 }
 
-export function createRewriteRun(input: {
-  runId: string;
-  runSeed: Seed;
-  scenario: RewriteScenario;
-  nowIso: string;
-}): RewriteRunState {
+export function createRewriteRun(input: { runId: string; runSeed: Seed; scenario: RewriteScenario; nowIso: string }): RewriteRunState {
   const { scenario } = input;
   const health: RewriteRunState['health'] = {};
   for (const team of scenario.teams) {
@@ -62,11 +68,7 @@ export function createRewriteRun(input: {
         gamesPlayed: 0,
       };
     }
-    health[team.teamId] = {
-      teamId: team.teamId,
-      players,
-      trainingLoad: team.teamId === scenario.teamId ? 20 : 20,
-    };
+    health[team.teamId] = { teamId: team.teamId, players, trainingLoad: team.teamId === scenario.teamId ? 20 : 20 };
   }
   return {
     schemaVersion: 1,
@@ -93,10 +95,7 @@ export interface RewriteRotationSelection {
   minuteTargets: Record<string, number>;
 }
 
-export function rewriteRotationForPlayers(
-  players: readonly RewritePlayer[],
-  coaching: RewriteCoaching,
-): RewriteRotationSelection {
+export function rewriteRotationForPlayers(players: readonly RewritePlayer[], coaching: RewriteCoaching): RewriteRotationSelection {
   return rotationForPlayers(players, {
     tiers: coaching.tiers,
     minuteTargets: coaching.minuteTargets,
@@ -119,10 +118,7 @@ export interface RewriteMinutePlan {
   warnings: RewriteMinutePlanWarning[];
 }
 
-export function computeRewriteMinutePlan(
-  scenario: RewriteScenario,
-  coaching: RewriteCoaching,
-): RewriteMinutePlan {
+export function computeRewriteMinutePlan(scenario: RewriteScenario, coaching: RewriteCoaching): RewriteMinutePlan {
   const team = rewriteTeamOf(scenario, scenario.teamId);
   const selection = rewriteRotationForPlayers(team.roster, coaching);
   const warnings: RewriteMinutePlanWarning[] = [];
@@ -156,8 +152,7 @@ export function computeRewriteMinutePlan(
   };
 }
 
-export type RewriteGameplanSliderId =
-  'pace' | 'helpDefense' | 'crashBoards' | 'runSets' | 'defensiveAggression';
+export type RewriteGameplanSliderId = 'pace' | 'helpDefense' | 'crashBoards' | 'runSets' | 'defensiveAggression';
 
 export interface RewriteGameplanSliderPreview {
   id: RewriteGameplanSliderId;
@@ -170,41 +165,20 @@ export interface RewriteGameplanSliderPreview {
 }
 
 export interface RewriteGameplanPreview {
-  system: {
-    id: RewriteCoaching['systemId'];
-    name: string;
-    isNative: boolean;
-    identityFit: number;
-    playbookMastery: number;
-  };
+  system: { id: RewriteCoaching['systemId']; name: string; isNative: boolean; identityFit: number; playbookMastery: number };
   sliders: RewriteGameplanSliderPreview[];
-  emphasis: {
-    default: RewriteCoaching['defaultEmphasis'];
-    override: RewriteCoaching['defaultEmphasis'] | null;
-    effect: string;
-  };
-  focus: {
-    id: RewriteCoaching['trainingFocus'];
-    label: string;
-    effect: string;
-    trainingLoad: number;
-    fatigueNote: string;
-  };
+  emphasis: { default: RewriteCoaching['defaultEmphasis']; override: RewriteCoaching['defaultEmphasis'] | null; effect: string };
+  focus: { id: RewriteCoaching['trainingFocus']; label: string; effect: string; trainingLoad: number; fatigueNote: string };
 }
 
 const FOCUS_PREVIEW: Readonly<
-  Record<
-    RewriteCoaching['trainingFocus'],
-    { label: string; effect: string; trainingLoad: number; fatigueNote: string }
-  >
+  Record<RewriteCoaching['trainingFocus'], { label: string; effect: string; trainingLoad: number; fatigueNote: string }>
 > = {
   shooting: {
     label: 'Shooting',
-    effect:
-      'Extra shooting work lifts team make chance slightly; a chosen development player gets primary-option usage.',
+    effect: 'Extra shooting work lifts team make chance slightly; a chosen development player gets primary-option usage.',
     trainingLoad: 7,
-    fatigueNote:
-      'Hardest on legs: training load climbs fastest and heavy-minute players tire sooner.',
+    fatigueNote: 'Hardest on legs: training load climbs fastest and heavy-minute players tire sooner.',
   },
   conditioning: {
     label: 'Conditioning',
@@ -226,16 +200,11 @@ const FOCUS_PREVIEW: Readonly<
   },
 };
 
-export const REWRITE_EMPHASIS_EFFECTS: Readonly<
-  Record<RewriteCoaching['defaultEmphasis'], string>
-> = {
+export const REWRITE_EMPHASIS_EFFECTS: Readonly<Record<RewriteCoaching['defaultEmphasis'], string>> = {
   balanced: 'No targeted adjustment; the five sliders alone shape the game plan.',
-  'deny-top-shooter':
-    'The opponent\u2019s top scorer draws extra attention and faces a private make-probability penalty on every attempt.',
-  'pack-paint':
-    'Pack the paint: protect-paint coverage funnels shots to the perimeter and improves defensive rebounding position.',
-  'pressure-ballhandler':
-    'Pressure the ball-handler: forced turnovers rise, but beaten pressure concedes cleaner opponent looks.',
+  'deny-top-shooter': 'The opponent\u2019s top scorer draws extra attention and faces a private make-probability penalty on every attempt.',
+  'pack-paint': 'Pack the paint: protect-paint coverage funnels shots to the perimeter and improves defensive rebounding position.',
+  'pressure-ballhandler': 'Pressure the ball-handler: forced turnovers rise, but beaten pressure concedes cleaner opponent looks.',
 };
 
 function percentShift(millionths: number): string {
@@ -244,10 +213,7 @@ function percentShift(millionths: number): string {
   return `${sign}${points.toFixed(2)}%`;
 }
 
-export function rewriteGameplanPreview(
-  scenario: RewriteScenario,
-  coaching: RewriteCoaching,
-): RewriteGameplanPreview {
+export function rewriteGameplanPreview(scenario: RewriteScenario, coaching: RewriteCoaching): RewriteGameplanPreview {
   const plan: RewriteGameplan = coaching.gameplan;
   const system = REWRITE_SYSTEMS.find((definition) => definition.id === coaching.systemId);
   const isNative = coaching.systemId === scenario.nativeSystem;
@@ -273,8 +239,7 @@ export function rewriteGameplanPreview(
       value: plan.helpDefense,
       lowLabel: 'Stay home',
       highLabel: 'Help early',
-      tradeoff:
-        'Early help protects the rim but rotates late to shooters; staying home concedes drives.',
+      tradeoff: 'Early help protects the rim but rotates late to shooters; staying home concedes drives.',
       predictedEffect: `Opponent make chance ${percentShift((2 - plan.helpDefense) * 2400)} from positioning${plan.helpDefense >= 3 ? ', with protect-paint floor coverage' : ''}.`,
     },
     {
@@ -283,8 +248,7 @@ export function rewriteGameplanPreview(
       value: plan.crashBoards,
       lowLabel: 'Get back',
       highLabel: 'Crash hard',
-      tradeoff:
-        'Crashing the offensive glass creates second chances but surrenders defensive balance.',
+      tradeoff: 'Crashing the offensive glass creates second chances but surrenders defensive balance.',
       predictedEffect:
         tactics.offense === 'interior'
           ? 'Interior-heavy shot diet leans into rim attempts and putback chances.'
@@ -296,8 +260,7 @@ export function rewriteGameplanPreview(
       value: plan.runSets,
       lowLabel: 'Freelance',
       highLabel: 'Run everything',
-      tradeoff:
-        'Called sets create better looks and assists, but a deep playbook takes mastery to run cleanly.',
+      tradeoff: 'Called sets create better looks and assists, but a deep playbook takes mastery to run cleanly.',
       predictedEffect:
         tactics.offense === 'ball-movement'
           ? 'Ball-movement offense: more passing, higher assist rate, slightly riskier possessions.'
@@ -313,8 +276,7 @@ export function rewriteGameplanPreview(
       value: plan.defensiveAggression,
       lowLabel: 'Conservative',
       highLabel: 'All pressure',
-      tradeoff:
-        'Pressure forces turnovers and steals the ball, but beaten gambles open clean shots and tire legs.',
+      tradeoff: 'Pressure forces turnovers and steals the ball, but beaten gambles open clean shots and tire legs.',
       predictedEffect:
         tactics.defense === 'pressure'
           ? 'Pressure defense: opponent turnovers rise; clean looks rise when the pressure breaks.'
@@ -331,11 +293,7 @@ export function rewriteGameplanPreview(
       playbookMastery: 35,
     },
     sliders,
-    emphasis: {
-      default: coaching.defaultEmphasis,
-      override: null,
-      effect: REWRITE_EMPHASIS_EFFECTS[coaching.defaultEmphasis],
-    },
+    emphasis: { default: coaching.defaultEmphasis, override: null, effect: REWRITE_EMPHASIS_EFFECTS[coaching.defaultEmphasis] },
     focus: {
       id: coaching.trainingFocus,
       label: focus.label,
@@ -347,11 +305,7 @@ export function rewriteGameplanPreview(
 }
 
 export { REWRITE_DEFAULT_GAMEPLAN };
-export function rewritePlayerIdentityFit(
-  scenario: RewriteScenario,
-  run: RewriteRunState,
-  playerId: string,
-): number {
+export function rewritePlayerIdentityFit(scenario: RewriteScenario, run: RewriteRunState, playerId: string): number {
   const known = playerById(scenario, playerId);
   if (known === undefined) return Math.round(run.identityFit);
   const { player } = known;
@@ -360,45 +314,19 @@ export function rewritePlayerIdentityFit(
   const components = ((): number[] => {
     switch (run.coaching.systemId) {
       case 'inside-out':
-        return [
-          ratings.insideScoring,
-          tendencies.postUpRate,
-          ratings.offensiveRebound,
-          tendencies.crashOffensiveGlassRate,
-        ];
+        return [ratings.insideScoring, tendencies.postUpRate, ratings.offensiveRebound, tendencies.crashOffensiveGlassRate];
       case 'triangle':
         return [ratings.passing, ratings.offensiveIq, ratings.ballHandling, tendencies.passRate];
       case 'defense-first':
-        return [
-          ratings.perimeterDefense,
-          ratings.interiorDefense,
-          ratings.defensiveIq,
-          ratings.block,
-        ];
+        return [ratings.perimeterDefense, ratings.interiorDefense, ratings.defensiveIq, ratings.block];
       case 'read-and-react':
-        return [
-          ratings.ballHandling,
-          tendencies.driveRate,
-          ratings.speed,
-          tendencies.pickAndRollBallHandlerRate,
-        ];
+        return [ratings.ballHandling, tendencies.driveRate, ratings.speed, tendencies.pickAndRollBallHandlerRate];
       case 'pace-and-space':
-        return [
-          ratings.threePoint,
-          tendencies.threePointRate,
-          ratings.speed,
-          tendencies.transitionRate,
-        ];
+        return [ratings.threePoint, tendencies.threePointRate, ratings.speed, tendencies.transitionRate];
       case 'modern-development':
-        return [
-          ratings.threePoint,
-          ratings.ballHandling,
-          ratings.perimeterDefense,
-          ratings.offensiveIq,
-        ];
+        return [ratings.threePoint, ratings.ballHandling, ratings.perimeterDefense, ratings.offensiveIq];
     }
   })();
-  const playerScore =
-    components.reduce((sum, value) => sum + value, 0) / Math.max(1, components.length);
+  const playerScore = components.reduce((sum, value) => sum + value, 0) / Math.max(1, components.length);
   return Math.round(clamp(0.6 * run.identityFit + 0.4 * playerScore, 0, 100));
 }

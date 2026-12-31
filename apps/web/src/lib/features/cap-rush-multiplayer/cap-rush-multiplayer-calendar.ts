@@ -33,10 +33,7 @@ export function buildCapRushMultiplayerCalendar(input: {
       opponentDisplayName: input.opponentNameOf(cell.opponentId),
       isHome: cell.humanHome,
       slotLabel: cell.h2h ? `G${String(cell.slot)} · H2H` : `G${String(cell.slot)}`,
-      scoreLabel:
-        cell.pointsFor === null || cell.pointsAgainst === null
-          ? null
-          : `${String(cell.pointsFor)}–${String(cell.pointsAgainst)}`,
+      scoreLabel: cell.pointsFor === null || cell.pointsAgainst === null ? null : `${String(cell.pointsFor)}–${String(cell.pointsAgainst)}`,
       result: cell.won === null ? null : cell.won ? 'win' : 'loss',
       isNext: cell.slot === nextSlot,
     })),

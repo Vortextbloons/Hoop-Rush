@@ -1,15 +1,21 @@
-import type { FullCourtAvailabilityEntry as FullCourtAvailabilityEntryContract, FullCourtRotationPlanInput as FullCourtRotationPlanInputContract, SimulationPlayer } from '@hoop-rush/data-contracts';
-import { FULL_COURT_MAX_PLAYER_MINUTES, FULL_COURT_MAX_ROTATION_PLAYERS, FULL_COURT_MIN_ROTATION_PLAYERS, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS } from '@hoop-rush/data-contracts';
+import type {
+  FullCourtAvailabilityEntry as FullCourtAvailabilityEntryContract,
+  FullCourtRotationPlanInput as FullCourtRotationPlanInputContract,
+  SimulationPlayer,
+} from '@hoop-rush/data-contracts';
+import {
+  FULL_COURT_MAX_PLAYER_MINUTES,
+  FULL_COURT_MAX_ROTATION_PLAYERS,
+  FULL_COURT_MIN_ROTATION_PLAYERS,
+  FULL_COURT_REGULATION_SECONDS,
+  FULL_COURT_REGULATION_TEAM_SECONDS,
+} from '@hoop-rush/data-contracts';
 import { clamp } from '../domain/math.ts';
 export const FULL_COURT_MIN_ROSTER = FULL_COURT_MIN_ROTATION_PLAYERS;
 export const FULL_COURT_MAX_ROSTER = FULL_COURT_MAX_ROTATION_PLAYERS;
 export const FULL_COURT_FOUL_LIMIT = 6;
 
-export {
-  FULL_COURT_MAX_PLAYER_MINUTES,
-  FULL_COURT_REGULATION_SECONDS,
-  FULL_COURT_REGULATION_TEAM_SECONDS,
-};
+export { FULL_COURT_MAX_PLAYER_MINUTES, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS };
 export const FULL_COURT_MAX_PLAYER_SECONDS = FULL_COURT_MAX_PLAYER_MINUTES * 60;
 export const FULL_COURT_OVERTIME_PLAYER_SECONDS = 5 * 60;
 
@@ -39,15 +45,8 @@ export const FULL_COURT_GARBAGE_TIME_LATE_WINDOW_SECONDS = 360;
 export const FULL_COURT_MODERN_PACE = 94.581;
 export const FULL_COURT_MODERN_TS_PCT = 0.5609;
 
-export function fullCourtEraMarginScale(input: {
-  readonly pace: number;
-  readonly leagueTsPct: number;
-}): number {
-  return clamp(
-    (input.leagueTsPct / FULL_COURT_MODERN_TS_PCT) * Math.sqrt(input.pace / FULL_COURT_MODERN_PACE),
-    0.7,
-    1.15,
-  );
+export function fullCourtEraMarginScale(input: { readonly pace: number; readonly leagueTsPct: number }): number {
+  return clamp((input.leagueTsPct / FULL_COURT_MODERN_TS_PCT) * Math.sqrt(input.pace / FULL_COURT_MODERN_PACE), 0.7, 1.15);
 }
 export const FULL_COURT_CLOSING_MIN_ENERGY = FULL_COURT_TIRED_ENERGY;
 
@@ -67,12 +66,7 @@ const CATALOG_STAMINA_FLOOR = 45;
 const CATALOG_STAMINA_SPAN = 50;
 
 export type FullCourtSetupErrorCode =
-  | 'roster-size'
-  | 'duplicate-player'
-  | 'unknown-player'
-  | 'insufficient-available'
-  | 'invalid-target'
-  | 'invalid-lineup';
+  'roster-size' | 'duplicate-player' | 'unknown-player' | 'insufficient-available' | 'invalid-target' | 'invalid-lineup';
 
 export class FullCourtSetupError extends Error {
   readonly code: FullCourtSetupErrorCode;
@@ -91,12 +85,7 @@ export interface FullCourtStaggeringInput {
   readonly scorerPlayerIds: readonly string[];
 }
 
-export type FullCourtPlanNoteCode =
-  | 'auto-rotation'
-  | 'auto-starters'
-  | 'targets-scaled'
-  | 'starter-unavailable'
-  | 'closing-unavailable';
+export type FullCourtPlanNoteCode = 'auto-rotation' | 'auto-starters' | 'targets-scaled' | 'starter-unavailable' | 'closing-unavailable';
 
 export interface FullCourtPlanNote {
   readonly code: FullCourtPlanNoteCode;
@@ -109,26 +98,13 @@ export interface FullCourtRotationUnit {
   readonly plannedMinutes?: number;
 }
 
-type LegacyRotationUnitInput = {
-  readonly name: string;
-  readonly playerIds: readonly string[];
-  readonly plannedMinutes?: number;
-};
+type LegacyRotationUnitInput = { readonly name: string; readonly playerIds: readonly string[]; readonly plannedMinutes?: number };
 
-export function legacyUnitsOf(
-  input: FullCourtRotationPlanInput,
-): readonly LegacyRotationUnitInput[] {
-  return (
-    (
-      input as unknown as {
-        readonly units?: readonly LegacyRotationUnitInput[];
-      }
-    ).units ?? []
-  );
+export function legacyUnitsOf(input: FullCourtRotationPlanInput): readonly LegacyRotationUnitInput[] {
+  return (input as unknown as { readonly units?: readonly LegacyRotationUnitInput[] }).units ?? [];
 }
 
-export type FullCourtStaminaSource =
-  'override' | 'historical-workload' | 'catalog-rating' | 'prior';
+export type FullCourtStaminaSource = 'override' | 'historical-workload' | 'catalog-rating' | 'prior';
 
 export interface FullCourtStaminaInput {
   readonly rating?: number;
@@ -161,26 +137,17 @@ export interface FullCourtRotationPlan {
 
 function capacityScaleOf(minutesPerGame: number): number {
   const perMinute = (MAX_CAPACITY_SCALE - MIN_CAPACITY_SCALE) / CAPACITY_MINUTES_SPAN;
-  return clamp(
-    MIN_CAPACITY_SCALE + (minutesPerGame - CAPACITY_MINUTES_FLOOR) * perMinute,
-    MIN_CAPACITY_SCALE,
-    MAX_CAPACITY_SCALE,
-  );
+  return clamp(MIN_CAPACITY_SCALE + (minutesPerGame - CAPACITY_MINUTES_FLOOR) * perMinute, MIN_CAPACITY_SCALE, MAX_CAPACITY_SCALE);
 }
 
-export function staminaProfileOf(
-  player: SimulationPlayer,
-  input?: FullCourtStaminaInput | number,
-): FullCourtStaminaProfile {
+export function staminaProfileOf(player: SimulationPlayer, input?: FullCourtStaminaInput | number): FullCourtStaminaProfile {
   const usage = Math.min(40, Math.max(0, player.tendencies.usageRate));
   const exertionPerSecond = 0.9 + (usage / 40) * 0.3;
-  const options: FullCourtStaminaInput | undefined =
-    typeof input === 'number' ? { stamina: input } : input;
+  const options: FullCourtStaminaInput | undefined = typeof input === 'number' ? { stamina: input } : input;
   const direct = options?.stamina;
   if (direct !== undefined) {
     return {
-      capacityScale:
-        MIN_CAPACITY_SCALE + clamp(direct, 0, 1) * (MAX_CAPACITY_SCALE - MIN_CAPACITY_SCALE),
+      capacityScale: MIN_CAPACITY_SCALE + clamp(direct, 0, 1) * (MAX_CAPACITY_SCALE - MIN_CAPACITY_SCALE),
       exertionPerSecond,
       source: 'override',
     };
@@ -196,26 +163,14 @@ export function staminaProfileOf(
   }
   const anchors = player.anchors;
   if (anchors === undefined) {
-    return {
-      capacityScale: capacityScaleOf(NEUTRAL_MINUTES_PER_GAME),
-      exertionPerSecond,
-      source: 'prior',
-    };
+    return { capacityScale: capacityScaleOf(NEUTRAL_MINUTES_PER_GAME), exertionPerSecond, source: 'prior' };
   }
   const confidence = clamp(anchors.gamesPlayed / WORKLOAD_EVIDENCE_GAMES, 0, 1);
   const minutes = anchors.minutesPerGame * confidence + NEUTRAL_MINUTES_PER_GAME * (1 - confidence);
-  return {
-    capacityScale: capacityScaleOf(minutes),
-    exertionPerSecond,
-    source: 'historical-workload',
-  };
+  return { capacityScale: capacityScaleOf(minutes), exertionPerSecond, source: 'historical-workload' };
 }
 
-export function drainedEnergy(
-  energy: number,
-  profile: FullCourtStaminaProfile,
-  liveSeconds: number,
-): number {
+export function drainedEnergy(energy: number, profile: FullCourtStaminaProfile, liveSeconds: number): number {
   const bar = FULL_COURT_STAMINA_SECONDS * profile.capacityScale;
   const cost = (liveSeconds * profile.exertionPerSecond) / bar;
   return clamp(energy - cost, 0, 1);
@@ -257,12 +212,13 @@ const FATIGUE_RATING_DROP: Readonly<Record<string, number>> = {
 
 const sharedFatiguedPlayers = new WeakMap<SimulationPlayer, Map<number, SimulationPlayer>>();
 
-export function fatiguedPlayer(
-  player: SimulationPlayer,
-  level: number,
-  cache?: Map<number, SimulationPlayer>,
-): SimulationPlayer {
-  const clamped = Math.round(clamp(level, 0, FULL_COURT_FATIGUE_STEPS) * 2) / 2;
+/** The half-step fatigue bucket a raw level collapses to for prep purposes. */
+export function fatigueBucketOf(level: number): number {
+  return Math.round(clamp(level, 0, FULL_COURT_FATIGUE_STEPS) * 2) / 2;
+}
+
+export function fatiguedPlayer(player: SimulationPlayer, level: number, cache?: Map<number, SimulationPlayer>): SimulationPlayer {
+  const clamped = fatigueBucketOf(level);
   if (clamped === 0) return player;
   const cached = cache?.get(clamped);
   if (cached !== undefined) return cached;
@@ -309,7 +265,6 @@ export function playerValue(player: SimulationPlayer): number {
 export function workloadOf(player: SimulationPlayer): number {
   if (player.anchors === undefined) return NEUTRAL_MINUTES_PER_GAME / WORKLOAD_REFERENCE_MINUTES;
   const confidence = clamp(player.anchors.gamesPlayed / WORKLOAD_EVIDENCE_GAMES, 0, 1);
-  const minutes =
-    player.anchors.minutesPerGame * confidence + NEUTRAL_MINUTES_PER_GAME * (1 - confidence);
+  const minutes = player.anchors.minutesPerGame * confidence + NEUTRAL_MINUTES_PER_GAME * (1 - confidence);
   return clamp(minutes / WORKLOAD_REFERENCE_MINUTES, 0, 1);
 }

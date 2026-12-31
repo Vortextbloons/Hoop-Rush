@@ -20,9 +20,7 @@
   } = $props();
 
   const entries = $derived(capRushConferenceStandingsEntries(standings));
-  const userEntry = $derived(
-    userTeamId === null ? null : (entries.find((entry) => entry.teamId === userTeamId) ?? null),
-  );
+  const userEntry = $derived(userTeamId === null ? null : (entries.find((entry) => entry.teamId === userTeamId) ?? null));
   const seedLabel = $derived(
     userEntry === null
       ? null

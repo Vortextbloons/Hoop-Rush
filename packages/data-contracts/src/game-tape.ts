@@ -44,8 +44,5 @@ export const gameTapePeriodSchema = z.object({
   homeScore: z.number().int().nonnegative(),
   awayScore: z.number().int().nonnegative(),
 });
-export const gameTapeEventSchema = z.discriminatedUnion('kind', [
-  gameTapeTripSchema,
-  gameTapePeriodSchema,
-]);
+export const gameTapeEventSchema = z.discriminatedUnion('kind', [gameTapeTripSchema, gameTapePeriodSchema]);
 export type GameTapeEvent = z.infer<typeof gameTapeEventSchema>;

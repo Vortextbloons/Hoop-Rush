@@ -23,11 +23,7 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     summary:
       'Generalized lab entry point: lists every registered lab experiment, the engine systems it exercises, and its smoke/JSON usage.',
     systems: [],
-    output: [
-      'registered lab table with purpose + systems',
-      'wiring check against the registry',
-      'related engine harness commands',
-    ],
+    output: ['registered lab table with purpose + systems', 'wiring check against the registry', 'related engine harness commands'],
     smokeArgs: null,
     examples: ['bun run hoop-rush lab', 'bun run hoop-rush lab --verbose --format json'],
   },
@@ -37,19 +33,11 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     title: 'Lab detail',
     kind: 'tool',
     temporary: false,
-    summary:
-      'Print full help, options, engine systems, output sections, and runnable examples for one lab.',
+    summary: 'Print full help, options, engine systems, output sections, and runnable examples for one lab.',
     systems: [],
-    output: [
-      'full lab help text',
-      'declared options + defaults',
-      'smoke command + example commands',
-    ],
+    output: ['full lab help text', 'declared options + defaults', 'smoke command + example commands'],
     smokeArgs: null,
-    examples: [
-      'bun run hoop-rush lab info franchise',
-      'bun run hoop-rush lab info "lab hot-seat" --format json',
-    ],
+    examples: ['bun run hoop-rush lab info franchise', 'bun run hoop-rush lab info "lab hot-seat" --format json'],
   },
   {
     id: 'smoke',
@@ -60,16 +48,9 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     summary:
       'Run a quick smoke pass across every registered lab (or a subset) in parallel subprocesses and report timings, summaries, and failures.',
     systems: [],
-    output: [
-      'pass/fail per lab with wall time',
-      'first-line summary and failures',
-      'total wall time and selection payload',
-    ],
+    output: ['pass/fail per lab with wall time', 'first-line summary and failures', 'total wall time and selection payload'],
     smokeArgs: null,
-    examples: [
-      'bun run hoop-rush lab smoke',
-      'bun run hoop-rush lab smoke --only franchise,hot-seat --jobs 2 --format json',
-    ],
+    examples: ['bun run hoop-rush lab smoke', 'bun run hoop-rush lab smoke --only franchise,hot-seat --jobs 2 --format json'],
   },
   {
     id: 'progression',
@@ -77,14 +58,9 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     title: 'Player progression',
     kind: 'experiment',
     temporary: false,
-    summary:
-      'Simulate a seeded offseason progression cohort from real catalog players across aging tiers.',
+    summary: 'Simulate a seeded offseason progression cohort from real catalog players across aging tiers.',
     systems: ['progression', 'mentorship', 'collection-catalog'],
-    output: [
-      'year-by-year trajectory tables',
-      'league-wide sanity summary',
-      'hidden ceilings/source metadata with --verbose',
-    ],
+    output: ['year-by-year trajectory tables', 'league-wide sanity summary', 'hidden ceilings/source metadata with --verbose'],
     smokeArgs: ['--seed', '1', '--years', '10', '--mentorship', 'standard'],
     examples: ['bun run hoop-rush lab progression --seed 42 --years 10'],
   },
@@ -94,14 +70,9 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     title: 'Hoop Wire / Rewrite',
     kind: 'experiment',
     temporary: false,
-    summary:
-      'Simulate a short Rewrite block, extract Story Sparks, and print a Hoop Wire drama feed.',
+    summary: 'Simulate a short Rewrite block, extract Story Sparks, and print a Hoop Wire drama feed.',
     systems: ['rewrite', 'story-sparks', 'hoop-wire', 'wire-feed'],
-    output: [
-      'Story Sparks JSON',
-      'template or model Hoop Wire feed',
-      'multi-block feeds with --count',
-    ],
+    output: ['Story Sparks JSON', 'template or model Hoop Wire feed', 'multi-block feeds with --count'],
     smokeArgs: ['--seed', '1', '--slots', '1', '--offline', '--no-chaos'],
     examples: ['bun run hoop-rush lab wire --season 2015 --seed 42 --offline'],
   },
@@ -136,18 +107,8 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     kind: 'experiment',
     temporary: false,
     summary: 'Inspect the headless offseason engine on a real 30-team league snapshot.',
-    systems: [
-      'offseason',
-      'contracts-options-extensions',
-      'free-agency-market',
-      'aprons-exceptions',
-      'star-patience',
-    ],
-    output: [
-      'option/extension decisions and cap sheets',
-      '3-wave market with motivation tags',
-      'star patience stress test',
-    ],
+    systems: ['offseason', 'contracts-options-extensions', 'free-agency-market', 'aprons-exceptions', 'star-patience'],
+    output: ['option/extension decisions and cap sheets', '3-wave market with motivation tags', 'star patience stress test'],
     smokeArgs: ['--season', '2026', '--seed', '1'],
     examples: ['bun run hoop-rush lab free-agency --season 2026 --seed 42'],
   },
@@ -189,8 +150,7 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     title: 'Prospect generation',
     kind: 'experiment',
     temporary: false,
-    summary:
-      'Generate consecutive headless draft classes with grounded names, origin-path bios, hidden arcs, and anti-clone portraits.',
+    summary: 'Generate consecutive headless draft classes with grounded names, origin-path bios, hidden arcs, and anti-clone portraits.',
     systems: ['prospect-gen', 'names-bios-arcs', 'portrait-deck'],
     output: ['class spotlights', 'variety/anti-clone scorecard', 'determinism digest'],
     smokeArgs: ['--classes', '2', '--class-size', '5', '--start-year', '2027', '--seed', '1'],
@@ -204,12 +164,7 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     temporary: false,
     summary: 'Audit the headless portrait deck across consecutive generated draft classes.',
     systems: ['prospect-gen', 'portrait-deck', 'anti-clone', 'blueprint'],
-    output: [
-      'deck audit scorecard',
-      'hero shelf',
-      'customization seams',
-      'offline portrait blueprint',
-    ],
+    output: ['deck audit scorecard', 'hero shelf', 'customization seams', 'offline portrait blueprint'],
     smokeArgs: ['--classes', '2', '--class-size', '5', '--start-year', '2025', '--seed', '1'],
     examples: ['bun run hoop-rush lab portrait-deck --classes 25 --class-size 12 --seed 1'],
   },
@@ -229,13 +184,8 @@ export function labCatalogEntry(idOrCommand: string): LabCatalogEntry | undefine
   );
 }
 
-export function labSmokeEntries(only: readonly string[] | null): {
-  selected: LabCatalogEntry[];
-  unknown: string[];
-} {
-  const experiments = LAB_CATALOG.filter(
-    (entry) => entry.kind === 'experiment' && entry.smokeArgs !== null,
-  );
+export function labSmokeEntries(only: readonly string[] | null): { selected: LabCatalogEntry[]; unknown: string[] } {
+  const experiments = LAB_CATALOG.filter((entry) => entry.kind === 'experiment' && entry.smokeArgs !== null);
   if (only === null || only.length === 0) return { selected: experiments, unknown: [] };
   const selected: LabCatalogEntry[] = [];
   const unknown: string[] = [];

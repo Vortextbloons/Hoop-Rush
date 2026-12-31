@@ -2,10 +2,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import type { Snippet } from 'svelte';
   import { Trophy } from '@lucide/svelte';
-  import {
-    NBA_CONFERENCE_PLAYOFF_ROUND_NAMES,
-    type HoopRushManifest,
-  } from '@hoop-rush/data-contracts';
+  import { NBA_CONFERENCE_PLAYOFF_ROUND_NAMES, type HoopRushManifest } from '@hoop-rush/data-contracts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
@@ -73,20 +70,12 @@
   } = $props();
 
   const roundNames = NBA_CONFERENCE_PLAYOFF_ROUND_NAMES;
-  const latestRound = $derived(
-    series.length === 0 ? 1 : Math.max(...series.map((entry) => entry.round)),
-  );
+  const latestRound = $derived(series.length === 0 ? 1 : Math.max(...series.map((entry) => entry.round)));
   const finalsSeries = $derived(
     series.find((entry) => entry.round === 4 && placement(entry)?.conference === 'finals') ??
       series.find((entry) => entry.round === 4 && entry.seriesSlot === 0),
   );
-  const championId = $derived(
-    championTeamId !== undefined
-      ? championTeamId
-      : finalsSeries === undefined
-        ? null
-        : winnerOf(finalsSeries),
-  );
+  const championId = $derived(championTeamId !== undefined ? championTeamId : finalsSeries === undefined ? null : winnerOf(finalsSeries));
   const championSeriesLine = $derived.by(() => {
     if (championId === null || finalsSeries === undefined) return null;
     const highWins = winsOf(finalsSeries, finalsSeries.highTeamId);
@@ -114,11 +103,7 @@
     return placementOf === null ? defaultBracketPlacement(entry) : placementOf(entry);
   }
 
-  function slotSeries(
-    round: 1 | 2 | 3,
-    side: ConferenceSide,
-    order: number,
-  ): BracketSeries | undefined {
+  function slotSeries(round: 1 | 2 | 3, side: ConferenceSide, order: number): BracketSeries | undefined {
     return series.find((entry) => {
       if (entry.round !== round) return false;
       const slot = placement(entry);
@@ -127,9 +112,7 @@
   }
 
   function hasUser(entry: BracketSeries): boolean {
-    return (
-      userTeamId !== null && (entry.highTeamId === userTeamId || entry.lowTeamId === userTeamId)
-    );
+    return userTeamId !== null && (entry.highTeamId === userTeamId || entry.lowTeamId === userTeamId);
   }
 
   function roundLabel(entry: BracketSeries): string {
@@ -165,9 +148,7 @@
     return null;
   });
   let chosenMobileView = $state<MobileBracketView | null>(null);
-  const mobileView = $derived<MobileBracketView>(
-    chosenMobileView ?? userConference ?? (latestRound === 4 ? 'finals' : 'west'),
-  );
+  const mobileView = $derived<MobileBracketView>(chosenMobileView ?? userConference ?? (latestRound === 4 ? 'finals' : 'west'));
 </script>
 
 <section class="bracket ui-panel" aria-label={ariaLabel} data-mobile-view={mobileView}>
@@ -208,13 +189,7 @@
       <div class="bracket-brand-cell" style="grid-column:7;grid-row:1">
         {@render brandLockup()}
       </div>
-      <div
-        class="series-cell finals-cell"
-        data-flow="center"
-        data-conference="finals"
-        data-round="4"
-        style={slotStyle(7, 2, 4, 840)}
-      >
+      <div class="series-cell finals-cell" data-flow="center" data-conference="finals" data-round="4" style={slotStyle(7, 2, 4, 840)}>
         {#if finalsSeries !== undefined}
           {@render seriesCard(finalsSeries, 'none')}
         {:else}
@@ -262,12 +237,7 @@
   {#each conferenceRounds as { round, span, delay, stagger } (round)}
     {@const column = side === 'west' ? round * 2 - 1 : 15 - round * 2}
     {@const label = mobileRoundLabel(round, side)}
-    <p
-      class="bracket-round-label"
-      class:bracket-round-label--end={side === 'east'}
-      style:grid-column={column}
-      style:grid-row="1"
-    >
+    <p class="bracket-round-label" class:bracket-round-label--end={side === 'east'} style:grid-column={column} style:grid-row="1">
       {roundColumnLabel(round, side)}
     </p>
     <section class="mobile-round" data-conference={side} aria-label={label}>
@@ -306,13 +276,7 @@
       </span>
     </div>
   {:else if finalsSeries !== undefined}
-    <p
-      class="champion-banner champion-pending"
-      role="status"
-      style={`--br-delay:${String(delay)}ms`}
-    >
-      Series in progress
-    </p>
+    <p class="champion-banner champion-pending" role="status" style={`--br-delay:${String(delay)}ms`}>Series in progress</p>
   {/if}
 {/snippet}
 
@@ -323,20 +287,14 @@
   {@const flow: BracketFlow =
     direction === 'right' ? 'west' : direction === 'left' ? 'east' : 'center'}
   <div
-    class="series-card {direction === 'right'
-      ? 'connector-right'
-      : direction === 'left'
-        ? 'connector-left'
-        : ''} {userMatchup ? 'series-user' : ''} {selected ? 'series-selected' : ''}"
+    class="series-card {direction === 'right' ? 'connector-right' : direction === 'left' ? 'connector-left' : ''} {userMatchup
+      ? 'series-user'
+      : ''} {selected ? 'series-selected' : ''}"
     data-round={entry.round}
     data-flow={flow}
   >
     {#if onSeriesSelect}
-      <Button
-        variant="surface"
-        class="series-select"
-        aria-label={`Open ${roundLabel(entry)}`}
-        onclick={() => onSeriesSelect?.(entry)}
+      <Button variant="surface" class="series-select" aria-label={`Open ${roundLabel(entry)}`} onclick={() => onSeriesSelect?.(entry)}
       ></Button>
     {/if}
     <div class="series-body">
@@ -347,9 +305,7 @@
         {@const isUser = userTeamId === teamId}
         {@const isFinals = entry.round === 4}
         <div
-          class="team-row {won ? 'team-won' : ''} {isUser ? 'team-user' : ''} {lost
-            ? 'team-lost'
-            : ''}"
+          class="team-row {won ? 'team-won' : ''} {isUser ? 'team-user' : ''} {lost ? 'team-lost' : ''}"
           style={teamStyleOf?.(teamId) ?? undefined}
         >
           <span class="seed">{String(teamSeedOf(teamId))}</span>
@@ -440,30 +396,15 @@
     z-index: 0;
     pointer-events: none;
     background:
-      radial-gradient(
-        circle at 50% 53%,
-        transparent 0 9.2%,
-        rgb(160 200 255 / 0.13) 9.3% 9.48%,
-        transparent 9.58%
-      ),
+      radial-gradient(circle at 50% 53%, transparent 0 9.2%, rgb(160 200 255 / 0.13) 9.3% 9.48%, transparent 9.58%),
       linear-gradient(
         90deg,
         transparent calc(50% - 0.6px),
         rgb(160 200 255 / 0.1) calc(50% - 0.6px) calc(50% + 0.6px),
         transparent calc(50% + 0.6px)
       ),
-      radial-gradient(
-        circle at -4% 53%,
-        transparent 0 21.5%,
-        rgb(160 200 255 / 0.09) 21.6% 21.8%,
-        transparent 21.9%
-      ),
-      radial-gradient(
-        circle at 104% 53%,
-        transparent 0 21.5%,
-        rgb(160 200 255 / 0.09) 21.6% 21.8%,
-        transparent 21.9%
-      ),
+      radial-gradient(circle at -4% 53%, transparent 0 21.5%, rgb(160 200 255 / 0.09) 21.6% 21.8%, transparent 21.9%),
+      radial-gradient(circle at 104% 53%, transparent 0 21.5%, rgb(160 200 255 / 0.09) 21.6% 21.8%, transparent 21.9%),
       repeating-linear-gradient(90deg, rgb(154 196 255 / 0.03) 0 1px, transparent 1px 64px),
       linear-gradient(116deg, transparent 24%, rgb(65 127 238 / 0.11) 41%, transparent 56%);
   }
@@ -708,9 +649,7 @@
   .series-user {
     --br-card-border: var(--br-signal);
     --br-card-ring: 0 0 0 1px var(--br-signal);
-    --br-card-glow:
-      0 16px 28px -18px rgb(0 0 0 / 0.95),
-      0 0 24px -14px color-mix(in oklab, var(--br-signal) 80%, transparent);
+    --br-card-glow: 0 16px 28px -18px rgb(0 0 0 / 0.95), 0 0 24px -14px color-mix(in oklab, var(--br-signal) 80%, transparent);
   }
 
   .series-selected {
@@ -745,12 +684,7 @@
     position: absolute;
     inset: -20% -35%;
     z-index: 2;
-    background: linear-gradient(
-      104deg,
-      transparent 40%,
-      rgb(255 255 255 / 0.16) 50%,
-      transparent 60%
-    );
+    background: linear-gradient(104deg, transparent 40%, rgb(255 255 255 / 0.16) 50%, transparent 60%);
     translate: -115% 0;
     pointer-events: none;
   }
@@ -822,11 +756,7 @@
   }
 
   .team-lost {
-    background: linear-gradient(
-      var(--br-row-dir, 90deg),
-      color-mix(in oklab, var(--team-primary) 18%, #071326) 0%,
-      #08172e 100%
-    );
+    background: linear-gradient(var(--br-row-dir, 90deg), color-mix(in oklab, var(--team-primary) 18%, #071326) 0%, #08172e 100%);
   }
 
   .team-lost::before {
@@ -901,12 +831,7 @@
     height: var(--br-logo-size, var(--br-logo));
     overflow: hidden;
     border-radius: 999px;
-    background: radial-gradient(
-      circle at 50% 45%,
-      rgb(255 255 255 / 0.16) 0%,
-      rgb(255 255 255 / 0.03) 60%,
-      transparent 72%
-    );
+    background: radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.16) 0%, rgb(255 255 255 / 0.03) 60%, transparent 72%);
   }
 
   .team-logo-empty {
@@ -988,8 +913,7 @@
     --br-logo-size: var(--br-final-logo);
     border-radius: var(--br-card-radius, 0.55rem);
     background:
-      linear-gradient(180deg, rgb(255 213 128 / 0.16) 0%, transparent 46%),
-      linear-gradient(155deg, #122b53 0%, #091730 55%, #060f22 100%);
+      linear-gradient(180deg, rgb(255 213 128 / 0.16) 0%, transparent 46%), linear-gradient(155deg, #122b53 0%, #091730 55%, #060f22 100%);
   }
 
   .series-card[data-round='4'] .team-row {
@@ -1053,12 +977,7 @@
     position: absolute;
     inset: 0;
     z-index: 0;
-    background: linear-gradient(
-      108deg,
-      transparent 36%,
-      rgb(255 255 255 / 0.55) 50%,
-      transparent 64%
-    );
+    background: linear-gradient(108deg, transparent 36%, rgb(255 255 255 / 0.55) 50%, transparent 64%);
     translate: -130% 0;
     animation: bracket-plaque-shine 5.8s ease-in-out 2.6s infinite;
     pointer-events: none;
@@ -1182,13 +1101,7 @@
     left: 0.28rem;
     width: 2px;
     border-radius: 999px;
-    background: linear-gradient(
-      180deg,
-      transparent,
-      var(--br-rail-soft) 8%,
-      var(--br-rail-soft) 92%,
-      transparent
-    );
+    background: linear-gradient(180deg, transparent, var(--br-rail-soft) 8%, var(--br-rail-soft) 92%, transparent);
   }
 
   .bracket[data-mobile-view='finals'] .bracket-board {

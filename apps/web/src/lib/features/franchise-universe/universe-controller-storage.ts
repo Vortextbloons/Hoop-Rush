@@ -66,29 +66,18 @@ export function _initialViewModeFor(state: UniverseState): 'report' | 'hub' {
 }
 
 export function _pendingOfferIdsOf(state: UniverseState): ReadonlySet<string> {
-  return new Set(
-    state.incomingTradeOffers
-      .filter((offer) => offer.status === 'pending')
-      .map((offer) => offer.offerId),
-  );
+  return new Set(state.incomingTradeOffers.filter((offer) => offer.status === 'pending').map((offer) => offer.offerId));
 }
 
-export function _newPendingOffers(
-  beforeIds: ReadonlySet<string>,
-  state: UniverseState,
-): readonly UniverseIncomingTradeOffer[] {
-  return state.incomingTradeOffers.filter(
-    (offer) => offer.status === 'pending' && !beforeIds.has(offer.offerId),
-  );
+export function _newPendingOffers(beforeIds: ReadonlySet<string>, state: UniverseState): readonly UniverseIncomingTradeOffer[] {
+  return state.incomingTradeOffers.filter((offer) => offer.status === 'pending' && !beforeIds.has(offer.offerId));
 }
 
 export function _newOfferPauseText(offers: readonly UniverseIncomingTradeOffer[]): string {
   const first = offers[0];
   const partner = first?.partnerTeamName ?? 'A rival GM';
   const clock =
-    first !== undefined && first.expiresSlot !== null
-      ? ` before it expires after G${String(first.expiresSlot)}`
-      : ' before it lapses';
+    first !== undefined && first.expiresSlot !== null ? ` before it expires after G${String(first.expiresSlot)}` : ' before it lapses';
   return offers.length > 1
     ? `${String(offers.length)} new live offers from rival front offices — simulation paused. Answer in the Trade Room${clock}.`
     : `New live offer from ${partner} — simulation paused. Answer in the Trade Room${clock}.`;

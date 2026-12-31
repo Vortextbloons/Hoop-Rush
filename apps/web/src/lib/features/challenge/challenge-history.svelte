@@ -20,11 +20,7 @@
     loading = true;
     error = null;
     let cancelled = false;
-    Promise.all([
-      getManifest(),
-      challengeRepository.listCompletedRuns(),
-      challengeRepository.loadActiveRunCheckpoint(),
-    ]).then(
+    Promise.all([getManifest(), challengeRepository.listCompletedRuns(), challengeRepository.loadActiveRunCheckpoint()]).then(
       ([m, history, activeCheckpoint]) => {
         if (cancelled) return;
         manifest = m;
@@ -68,12 +64,7 @@
   emptyActionLabel="Start a Quick Play challenge"
 >
   {#if error}
-    <EmptyState
-      kind="error"
-      title="History unavailable"
-      message={`Failed to load challenge history: ${error}`}
-      retry={retryHistory}
-    />
+    <EmptyState kind="error" title="History unavailable" message={`Failed to load challenge history: ${error}`} retry={retryHistory} />
   {:else}
     <HistoryList
       {manifest}

@@ -34,10 +34,7 @@
       return;
     }
     const moved = current.findIndex(
-      (playerId, index) =>
-        playerId !== null &&
-        playerId !== previousSlots![index] &&
-        previousSlots!.includes(playerId),
+      (playerId, index) => playerId !== null && playerId !== previousSlots![index] && previousSlots!.includes(playerId),
     );
     if (moved >= 0) {
       const playerId = current[moved]!;
@@ -47,12 +44,8 @@
         announcement = `Moved ${player.displayName} from ${SLOT_LABELS[from]} to ${SLOT_LABELS[moved]}.`;
       }
     } else {
-      const added = current.findIndex(
-        (playerId, index) => playerId !== null && previousSlots![index] === null,
-      );
-      const removed = previousSlots.findIndex(
-        (playerId, index) => playerId !== null && current[index] === null,
-      );
+      const added = current.findIndex((playerId, index) => playerId !== null && previousSlots![index] === null);
+      const removed = previousSlots.findIndex((playerId, index) => playerId !== null && current[index] === null);
       if (added >= 0 && slots[added]) {
         announcement = `Placed ${slots[added]!.displayName} at ${SLOT_LABELS[added]}.`;
       } else if (removed >= 0) {
@@ -67,9 +60,7 @@
   <p class="sr-only" role="status" aria-live="polite">{announcement}</p>
   <SectionHeading class="px-3 py-2.5 sm:px-1 sm:py-3" title="Your five" size="sm" align="center">
     {#snippet actions()}
-      <span
-        class="shrink-0 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase"
-      >
+      <span class="shrink-0 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">
         {filledCount}/5
       </span>
     {/snippet}
@@ -90,12 +81,7 @@
               onclick={() => onmove(player)}
               class="block h-14 w-14 rounded-full border-[3px] border-white/90 bg-[#20242c] shadow-[0_6px_16px_rgba(35,19,5,0.3)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring lg:h-16 lg:w-16"
             >
-              <PlayerPortrait
-                {player}
-                {manifest}
-                size="court"
-                fallbackInitials={player.firstName[0]! + player.lastName[0]!}
-              />
+              <PlayerPortrait {player} {manifest} size="court" fallbackInitials={player.firstName[0]! + player.lastName[0]!} />
             </Button>
             <span
               class="absolute top-[-4px] left-[-6px] rounded bg-primary px-1 py-px font-mono text-[11px] font-bold text-primary-foreground"

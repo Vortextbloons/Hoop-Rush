@@ -491,8 +491,7 @@
     width: 100%;
     min-width: 0;
     margin-inline: auto;
-    padding: 0.875rem max(0.875rem, env(safe-area-inset-right)) 0.875rem
-      max(0.875rem, env(safe-area-inset-left));
+    padding: 0.875rem max(0.875rem, env(safe-area-inset-right)) 0.875rem max(0.875rem, env(safe-area-inset-left));
   }
 
   .ui-shell[data-width='sm'] {

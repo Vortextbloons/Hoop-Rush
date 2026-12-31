@@ -1,4 +1,10 @@
-import type { UniversePlayer, UniversePlayerSeasonStats, UniverseRoleExpectation, UniverseRolePromise, UniverseState } from '@hoop-rush/data-contracts';
+import type {
+  UniversePlayer,
+  UniversePlayerSeasonStats,
+  UniverseRoleExpectation,
+  UniverseRolePromise,
+  UniverseState,
+} from '@hoop-rush/data-contracts';
 import { minutesBaselineOf } from '../league/rotation.ts';
 import { resolveUniverseRotation } from './rotation.ts';
 import { clamp, compareIds, round1 } from './util.ts';
@@ -30,13 +36,7 @@ export const ROLE_EXPECTED_USAGE: Readonly<Record<UniverseRoleExpectation, numbe
   development: 0.1,
 };
 
-const ROLE_RANK: Readonly<Record<UniverseRoleExpectation, number>> = {
-  star: 4,
-  starter: 3,
-  'sixth-man': 2,
-  rotation: 1,
-  development: 0,
-};
+const ROLE_RANK: Readonly<Record<UniverseRoleExpectation, number>> = { star: 4, starter: 3, 'sixth-man': 2, rotation: 1, development: 0 };
 
 export function roleExpectationLabel(role: UniverseRoleExpectation): string {
   switch (role) {
@@ -150,16 +150,9 @@ export interface TeamMoraleBoard {
   readonly publicDemands: readonly PlayerMoraleAssessment[];
 }
 
-function actualRoleFor(
-  minutes: number,
-  starter: boolean,
-  minutesRank: number,
-  age: number,
-  headroom: number,
-): UniverseRoleExpectation {
+function actualRoleFor(minutes: number, starter: boolean, minutesRank: number, age: number, headroom: number): UniverseRoleExpectation {
   if (minutes >= 30) return 'star';
-  if (minutes >= 24 || starter)
-    return minutes >= 24 ? (starter ? 'starter' : 'sixth-man') : 'starter';
+  if (minutes >= 24 || starter) return minutes >= 24 ? (starter ? 'starter' : 'sixth-man') : 'starter';
   if (minutes >= 18) return minutesRank <= 6 ? 'sixth-man' : 'rotation';
   if (minutes >= 11 && age <= 23 && headroom >= 5) return 'development';
   if (minutes >= 11) return 'rotation';
@@ -204,8 +197,7 @@ export function buildUniverseMoraleContext(state: UniverseState): UniverseMorale
     statsByPlayer.set(row.playerId, row);
     teamUsagePerGame.set(
       row.teamId,
-      (teamUsagePerGame.get(row.teamId) ?? 0) +
-        (row.fga + row.fta * 0.44 + row.turnovers) / Math.max(1, row.gamesPlayed),
+      (teamUsagePerGame.get(row.teamId) ?? 0) + (row.fga + row.fta * 0.44 + row.turnovers) / Math.max(1, row.gamesPlayed),
     );
   }
   const winsByTeam = new Map<string, number>();
@@ -243,17 +235,11 @@ function teamStrength(context: UniverseMoraleContext, teamId: string): number {
 }
 
 /** Best plausible destination for a public demand: winningest strong team that is not home. */
-export function demandDestinationFor(
-  state: UniverseState,
-  fromTeamId: string,
-): { teamId: string; teamName: string } | null {
+export function demandDestinationFor(state: UniverseState, fromTeamId: string): { teamId: string; teamName: string } | null {
   return demandDestinationWithContext(buildUniverseMoraleContext(state), fromTeamId);
 }
 
-function demandDestinationWithContext(
-  context: UniverseMoraleContext,
-  fromTeamId: string,
-): { teamId: string; teamName: string } | null {
+function demandDestinationWithContext(context: UniverseMoraleContext, fromTeamId: string): { teamId: string; teamName: string } | null {
   const { state } = context;
   const candidates = state.teams
     .filter((team) => team.teamId !== fromTeamId)
@@ -263,12 +249,7 @@ function demandDestinationWithContext(
       winPct: context.winPctByTeam.get(team.teamId) ?? 0.5,
       strength: teamStrength(context, team.teamId),
     }))
-    .sort(
-      (left, right) =>
-        right.winPct - left.winPct ||
-        right.strength - left.strength ||
-        compareIds(left.teamId, right.teamId),
-    );
+    .sort((left, right) => right.winPct - left.winPct || right.strength - left.strength || compareIds(left.teamId, right.teamId));
   const best = candidates[0];
   return best === undefined ? null : { teamId: best.teamId, teamName: best.teamName };
 }
@@ -286,8 +267,7 @@ function minutesSatisfaction(ratio: number): number {
 export function moralePatienceAdjustment(assessment: PlayerMoraleAssessment): number {
   let adjustment = 0;
   if (assessment.promiseStatus === 'broken') {
-    adjustment -=
-      assessment.promise?.role === 'star' || assessment.promise?.role === 'starter' ? 14 : 9;
+    adjustment -= assessment.promise?.role === 'star' || assessment.promise?.role === 'starter' ? 14 : 9;
   }
   if (assessment.promiseStatus === 'kept') adjustment += 5;
   if (assessment.publicDemand && assessment.brokenPromise) adjustment -= 5;
@@ -298,10 +278,7 @@ export function evaluateUniverseMorale(state: UniverseState, teamId: string): Te
   return evaluateUniverseMoraleWithContext(buildUniverseMoraleContext(state), teamId);
 }
 
-export function evaluateUniverseMoraleWithContext(
-  context: UniverseMoraleContext,
-  teamId: string,
-): TeamMoraleBoard {
+export function evaluateUniverseMoraleWithContext(context: UniverseMoraleContext, teamId: string): TeamMoraleBoard {
   const { state } = context;
   const roster = context.rosters.get(teamId) ?? [];
   const isUser = teamId === state.userTeamId;
@@ -313,9 +290,7 @@ export function evaluateUniverseMoraleWithContext(
   // another team, or in the season before a next-season signing, never
   // count as minutes under the current promise — they are projected away.
   const statsByPlayer = context.statsByPlayer;
-  const resolution = isUser
-    ? resolveUniverseRotation(roster, state.coaching, health ?? null)
-    : null;
+  const resolution = isUser ? resolveUniverseRotation(roster, state.coaching, health ?? null) : null;
   const projected = new Map<string, number>(Object.entries(resolution?.minuteTargets ?? {}));
   const starterIds = new Set<string>(resolution?.starters ?? []);
   const teamGamesPlayed = context.teamGamesPlayed.get(teamId) ?? 0;
@@ -324,9 +299,7 @@ export function evaluateUniverseMoraleWithContext(
     const row = statsByPlayer.get(player.playerId);
     return row !== undefined && row.teamId === teamId ? row : null;
   };
-  const minutesOf = (
-    player: UniversePlayer,
-  ): { readonly minutes: number; readonly source: MinutesSource } => {
+  const minutesOf = (player: UniversePlayer): { readonly minutes: number; readonly source: MinutesSource } => {
     const row = currentRowOf(player);
     if (row !== null && row.gamesPlayed > 0) {
       return { minutes: row.seconds / 60 / row.gamesPlayed, source: 'actual' };
@@ -336,10 +309,7 @@ export function evaluateUniverseMoraleWithContext(
     if (!signedForFutureSeason(state, player) && teamGamesPlayed > 0) {
       return { minutes: 0, source: 'actual' };
     }
-    return {
-      minutes: projected.get(player.playerId) ?? minutesBaselineOf(player),
-      source: 'projected',
-    };
+    return { minutes: projected.get(player.playerId) ?? minutesBaselineOf(player), source: 'projected' };
   };
   const actualMinutesOf = (player: UniversePlayer): number => minutesOf(player).minutes;
   const opportunityGamesOf = (player: UniversePlayer): number => {
@@ -361,39 +331,27 @@ export function evaluateUniverseMoraleWithContext(
   };
   const minutesRank = new Map<string, number>();
   [...roster]
-    .sort(
-      (left, right) =>
-        actualMinutesOf(right) - actualMinutesOf(left) || compareIds(left.playerId, right.playerId),
-    )
+    .sort((left, right) => actualMinutesOf(right) - actualMinutesOf(left) || compareIds(left.playerId, right.playerId))
     .forEach((player, index) => minutesRank.set(player.playerId, index + 1));
 
   // Teammate chemistry inputs (shared by the roster).
-  const hasVeteranMentor = roster.some(
-    (entry) => entry.age >= 30 && entry.summaryRatings.overallRating >= 80,
-  );
+  const hasVeteranMentor = roster.some((entry) => entry.age >= 30 && entry.summaryRatings.overallRating >= 80);
   const sortedByOverall = [...roster].sort(
-    (left, right) =>
-      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-      compareIds(left.playerId, right.playerId),
+    (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
   );
   const overallRankByPlayer = new Map<string, number>();
   sortedByOverall.forEach((entry, index) => overallRankByPlayer.set(entry.playerId, index + 1));
   const topEight = sortedByOverall.slice(0, 8);
   const distinctPrimary = new Set(topEight.map((entry) => entry.positions.primary)).size;
   const groupOf = (entry: UniversePlayer): string =>
-    entry.positions.playable.includes('C')
-      ? 'C'
-      : entry.positions.playable.some((pos) => pos === 'PG' || pos === 'SG')
-        ? 'G'
-        : 'F';
+    entry.positions.playable.includes('C') ? 'C' : entry.positions.playable.some((pos) => pos === 'PG' || pos === 'SG') ? 'G' : 'F';
   const starGroupCounts = new Map<string, number>();
   for (const entry of roster) {
     if (entry.summaryRatings.overallRating < 84) continue;
     const group = groupOf(entry);
     starGroupCounts.set(group, (starGroupCounts.get(group) ?? 0) + 1);
   }
-  const starCongestion = (player: UniversePlayer): boolean =>
-    (starGroupCounts.get(groupOf(player)) ?? 0) >= 3;
+  const starCongestion = (player: UniversePlayer): boolean => (starGroupCounts.get(groupOf(player)) ?? 0) >= 3;
   const intensity = isUser ? (state.coaching.trainingIntensity ?? 'standard') : 'standard';
   const devPlayerId = isUser ? (state.coaching.developmentPlayerId ?? null) : null;
 
@@ -406,10 +364,7 @@ export function evaluateUniverseMoraleWithContext(
   };
 
   const players: PlayerMoraleAssessment[] = roster.map((player) => {
-    const expectation = expectedRoleForRankedPlayer(
-      player,
-      overallRankByPlayer.get(player.playerId) ?? 0,
-    );
+    const expectation = expectedRoleForRankedPlayer(player, overallRankByPlayer.get(player.playerId) ?? 0);
     const overall = Math.round(player.summaryRatings.overallRating);
     const headroom = Math.round(player.potentialOverall) - overall;
     const minutes = minutesOf(player);
@@ -422,20 +377,11 @@ export function evaluateUniverseMoraleWithContext(
     const developmentFocus = devPlayerId === player.playerId;
 
     const rawPromise = state.rolePromises?.[player.playerId] ?? null;
-    const promise: UniverseRolePromise | null =
-      rawPromise !== null && rawPromise.teamId === teamId ? rawPromise : null;
-    const promiseStatusBase: PromiseStatus =
-      rawPromise === null ? 'none' : rawPromise.teamId !== teamId ? 'void' : 'none'; // resolved below when a live promise exists
-    const promisedMinutes =
-      promise === null ? null : (promise.minutes ?? ROLE_EXPECTED_MINUTES[promise.role]);
+    const promise: UniverseRolePromise | null = rawPromise !== null && rawPromise.teamId === teamId ? rawPromise : null;
+    const promiseStatusBase: PromiseStatus = rawPromise === null ? 'none' : rawPromise.teamId !== teamId ? 'void' : 'none'; // resolved below when a live promise exists
+    const promisedMinutes = promise === null ? null : (promise.minutes ?? ROLE_EXPECTED_MINUTES[promise.role]);
     const rank = minutesRank.get(player.playerId) ?? 99;
-    const actualRole = actualRoleFor(
-      actualMinutes,
-      starterIds.has(player.playerId),
-      rank,
-      player.age,
-      headroom,
-    );
+    const actualRole = actualRoleFor(actualMinutes, starterIds.has(player.playerId), rank, player.age, headroom);
     let promiseStatus: PromiseStatus = promiseStatusBase;
     if (promise !== null && promisedMinutes !== null) {
       // No verdict until the player has had a real opportunity: enough
@@ -469,10 +415,7 @@ export function evaluateUniverseMoraleWithContext(
       promiseStatus === 'kept' || promiseStatus === 'broken'
         ? Math.max(expectation.expectedMinutes, promisedMinutes ?? 0)
         : expectation.expectedMinutes;
-    const minutesRatio =
-      effectiveExpectedMinutes <= 0
-        ? 1
-        : round1((actualMinutes / effectiveExpectedMinutes) * 100) / 100;
+    const minutesRatio = effectiveExpectedMinutes <= 0 ? 1 : round1((actualMinutes / effectiveExpectedMinutes) * 100) / 100;
 
     // Chemistry: teammates.
     let teammate = 62;
@@ -600,13 +543,9 @@ export function evaluateUniverseMoraleWithContext(
     };
   });
 
-  const sorted = [...players].sort(
-    (left, right) => left.morale - right.morale || compareIds(left.playerId, right.playerId),
-  );
+  const sorted = [...players].sort((left, right) => left.morale - right.morale || compareIds(left.playerId, right.playerId));
   const average = (values: number[]): number =>
-    values.length === 0
-      ? 0
-      : Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
+    values.length === 0 ? 0 : Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
   return {
     teamId,
     players: sorted,

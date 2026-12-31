@@ -1,5 +1,29 @@
-import type { HavocAdaptedCandidate, HavocCatalog, HavocDraftCard, HavocDraftOffer, HavocMutationDefinition, HavocMutationEntry, HavocMutationId, HavocTier, Position } from '@hoop-rush/data-contracts';
-import { HAVOC_OFFER_SIZE, HAVOC_OFFER_TARGET_RADIUS, HAVOC_REROLL_LIMIT, HAVOC_TIER_PROBABILITIES, POSITIONS, canonicalJson, havocClaimKeyOf, havocDraftCardSchema, havocDraftOfferSchema, havocDraftCardSeed, havocDraftPlayersSeed, havocDraftWindowSeed, seasonDigestHex } from '@hoop-rush/data-contracts';
+import type {
+  HavocAdaptedCandidate,
+  HavocCatalog,
+  HavocDraftCard,
+  HavocDraftOffer,
+  HavocMutationDefinition,
+  HavocMutationEntry,
+  HavocMutationId,
+  HavocTier,
+  Position,
+} from '@hoop-rush/data-contracts';
+import {
+  HAVOC_OFFER_SIZE,
+  HAVOC_OFFER_TARGET_RADIUS,
+  HAVOC_REROLL_LIMIT,
+  HAVOC_TIER_PROBABILITIES,
+  POSITIONS,
+  canonicalJson,
+  havocClaimKeyOf,
+  havocDraftCardSchema,
+  havocDraftOfferSchema,
+  havocDraftCardSeed,
+  havocDraftPlayersSeed,
+  havocDraftWindowSeed,
+  seasonDigestHex,
+} from '@hoop-rush/data-contracts';
 import { swapAt, type Rng } from '../../sim/rng.ts';
 import { compareStrings } from '../../domain/math.ts';
 import { HavocCatalogCoverageError } from './api.ts';
@@ -18,16 +42,11 @@ export interface HavocOverallWindow {
   readonly maxOverall: number;
 }
 
-export function havocOverallInWindow(
-  originalOverall: number,
-  window: Pick<HavocOverallWindow, 'minOverall' | 'maxOverall'>,
-): boolean {
+export function havocOverallInWindow(originalOverall: number, window: Pick<HavocOverallWindow, 'minOverall' | 'maxOverall'>): boolean {
   return originalOverall >= window.minOverall && originalOverall <= window.maxOverall;
 }
 
-export function enumerateHavocOverallWindows(
-  eligibleOveralls: readonly (readonly number[])[],
-): readonly HavocOverallWindow[] {
+export function enumerateHavocOverallWindows(eligibleOveralls: readonly (readonly number[])[]): readonly HavocOverallWindow[] {
   const windows: HavocOverallWindow[] = [];
   for (let target = 0; target <= 100; target += 1) {
     const minOverall = Math.max(0, target - HAVOC_OFFER_TARGET_RADIUS);
@@ -59,10 +78,7 @@ export function materializeHavocBundle(
 ): HavocMutationEntry[] {
   return bundle.mutationIds.map((mutationId: HavocMutationId) => {
     if (mutationId === 'growth-spurt') {
-      return {
-        mutationId,
-        sampledHeightDelta: physicalRng.nextInt(GROWTH_SPURT_MIN_INCHES, GROWTH_SPURT_MAX_INCHES),
-      };
+      return { mutationId, sampledHeightDelta: physicalRng.nextInt(GROWTH_SPURT_MIN_INCHES, GROWTH_SPURT_MAX_INCHES) };
     }
     if (mutationId === 'the-specialist') {
       const categories = havocBundleSpecialistCategories(bundle, definitions);
@@ -81,10 +97,7 @@ interface HavocClaimGroup {
   readonly playableSlots: readonly Position[];
 }
 
-function buildClaimGroups(
-  catalog: HavocCatalog,
-  draftedClaimKeys: ReadonlySet<string>,
-): readonly HavocClaimGroup[] {
+function buildClaimGroups(catalog: HavocCatalog, draftedClaimKeys: ReadonlySet<string>): readonly HavocClaimGroup[] {
   const byClaim = new Map<string, HavocAdaptedCandidate[]>();
   for (const candidate of catalog.candidates) {
     if (candidate.seasonKey === null) {
@@ -98,9 +111,7 @@ function buildClaimGroups(
   }
   const groups: HavocClaimGroup[] = [];
   for (const [claimKey, versions] of byClaim) {
-    const sorted = [...versions].sort((left, right) =>
-      compareStrings(left.playerVersionId ?? '', right.playerVersionId ?? ''),
-    );
+    const sorted = [...versions].sort((left, right) => compareStrings(left.playerVersionId ?? '', right.playerVersionId ?? ''));
     const first = sorted[0];
     if (first === undefined || first.seasonKey === null) continue;
     groups.push({
@@ -108,9 +119,7 @@ function buildClaimGroups(
       playerId: first.playerId,
       seasonKey: first.seasonKey,
       versions: sorted,
-      playableSlots: POSITIONS.filter((position) =>
-        sorted.some((version) => version.positions.includes(position)),
-      ),
+      playableSlots: POSITIONS.filter((position) => sorted.some((version) => version.positions.includes(position))),
     });
   }
   groups.sort((left, right) => compareStrings(left.claimKey, right.claimKey));
@@ -160,10 +169,7 @@ function matchGroups(
   return assignment;
 }
 
-export const GenerateHavocOffer: GenerateHavocOfferSignature = (
-  input,
-  environment,
-): HavocDraftOffer => {
+export const GenerateHavocOffer: GenerateHavocOfferSignature = (input, environment): HavocDraftOffer => {
   const { catalog, runSeed, round, slot, offerIndex, draftedClaimKeys, rerollUsed } = input;
   if (!Number.isInteger(round) || round < 1 || round > POSITIONS.length) {
     throw new Error(`havoc draft round must be an integer in 1..5 (got ${String(round)})`);
@@ -176,9 +182,7 @@ export const GenerateHavocOffer: GenerateHavocOfferSignature = (
     throw new Error(`havoc offer index must be a nonnegative integer (got ${String(offerIndex)})`);
   }
   if (offerIndex > HAVOC_REROLL_LIMIT) {
-    throw new Error(
-      `havoc offer index exceeds the single reroll budget (got ${String(offerIndex)})`,
-    );
+    throw new Error(`havoc offer index exceeds the single reroll budget (got ${String(offerIndex)})`);
   }
   if (offerIndex > 0 && !rerollUsed) {
     throw new Error('havoc offer index advanced without the draft-wide reroll being used');
@@ -188,29 +192,21 @@ export const GenerateHavocOffer: GenerateHavocOfferSignature = (
   const remainingSlots = POSITIONS.slice(round);
   const baseMatch = matchGroups(remainingSlots, groups);
   if (baseMatch === null) {
-    throw new HavocCatalogCoverageError(
-      slot,
-      'the remaining draft positions cannot be completed from eligible claims',
-    );
+    throw new HavocCatalogCoverageError(slot, 'the remaining draft positions cannot be completed from eligible claims');
   }
   const matchedGroupIndices = new Set(baseMatch.keys());
   const completable: HavocClaimGroup[] = [];
   for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
     const group = groups[groupIndex];
     if (group === undefined || !group.playableSlots.includes(slot)) continue;
-    if (
-      !matchedGroupIndices.has(groupIndex) ||
-      matchGroups(remainingSlots, groups, group.claimKey) !== null
-    ) {
+    if (!matchedGroupIndices.has(groupIndex) || matchGroups(remainingSlots, groups, group.claimKey) !== null) {
       completable.push(group);
     }
   }
 
   const windows = enumerateHavocOverallWindows(
     completable.map((group) =>
-      group.versions
-        .filter((version) => version.positions.includes(slot))
-        .map((version) => version.originalOverall),
+      group.versions.filter((version) => version.positions.includes(slot)).map((version) => version.originalOverall),
     ),
   );
   if (windows.length === 0) {
@@ -224,11 +220,7 @@ export const GenerateHavocOffer: GenerateHavocOfferSignature = (
   const selectedWindow = windowRng.pick(windows);
   const playersRng = environment.rngFactory(havocDraftPlayersSeed(runSeed, round, offerIndex));
   const pool = completable.filter((group) =>
-    group.versions.some(
-      (version) =>
-        version.positions.includes(slot) &&
-        havocOverallInWindow(version.originalOverall, selectedWindow),
-    ),
+    group.versions.some((version) => version.positions.includes(slot) && havocOverallInWindow(version.originalOverall, selectedWindow)),
   );
   if (pool.length < HAVOC_OFFER_SIZE) {
     throw new Error('havoc offer claim pool underflow');
@@ -244,9 +236,7 @@ export const GenerateHavocOffer: GenerateHavocOfferSignature = (
 
   const chosenVersions = chosenClaims.map((group) => {
     const eligible = group.versions.filter(
-      (version) =>
-        version.positions.includes(slot) &&
-        havocOverallInWindow(version.originalOverall, selectedWindow),
+      (version) => version.positions.includes(slot) && havocOverallInWindow(version.originalOverall, selectedWindow),
     );
     if (eligible.length === 0) {
       throw new Error(`havoc offer version pool underflow for claim ${group.claimKey}`);
@@ -261,9 +251,7 @@ export const GenerateHavocOffer: GenerateHavocOfferSignature = (
     [
       3,
       enumerateHavocBundles(environment.definitions, 3).filter(
-        (bundle) =>
-          ownedExclusive.size === 0 ||
-          bundle.mutationIds.every((mutationId) => !ownedExclusive.has(mutationId)),
+        (bundle) => ownedExclusive.size === 0 || bundle.mutationIds.every((mutationId) => !ownedExclusive.has(mutationId)),
       ),
     ],
   ]);
@@ -277,33 +265,18 @@ export const GenerateHavocOffer: GenerateHavocOfferSignature = (
     readonly effective: HavocDraftCard['effective'];
   }[] = [];
   for (let cardIndex = 0; cardIndex < HAVOC_OFFER_SIZE; cardIndex += 1) {
-    const tierRng = environment.rngFactory(
-      havocDraftCardSeed(runSeed, round, offerIndex, cardIndex, 'tier'),
-    );
+    const tierRng = environment.rngFactory(havocDraftCardSeed(runSeed, round, offerIndex, cardIndex, 'tier'));
     const tier = drawHavocCardTier(tierRng);
     const bundles = bundlesByTier.get(tier) ?? [];
     if (bundles.length === 0) {
       throw new Error(`no compatible havoc mutation bundles are defined for tier ${String(tier)}`);
     }
-    const mutationsRng = environment.rngFactory(
-      havocDraftCardSeed(runSeed, round, offerIndex, cardIndex, 'mutations'),
-    );
+    const mutationsRng = environment.rngFactory(havocDraftCardSeed(runSeed, round, offerIndex, cardIndex, 'mutations'));
     const bundle = mutationsRng.pick(bundles);
-    const physicalRng = environment.rngFactory(
-      havocDraftCardSeed(runSeed, round, offerIndex, cardIndex, 'physical'),
-    );
-    const specialistRng = environment.rngFactory(
-      havocDraftCardSeed(runSeed, round, offerIndex, cardIndex, 'specialist'),
-    );
-    const mutations = materializeHavocBundle(
-      bundle,
-      physicalRng,
-      specialistRng,
-      environment.definitions,
-    );
-    const nicknameRng = environment.rngFactory(
-      havocDraftCardSeed(runSeed, round, offerIndex, cardIndex, 'nickname'),
-    );
+    const physicalRng = environment.rngFactory(havocDraftCardSeed(runSeed, round, offerIndex, cardIndex, 'physical'));
+    const specialistRng = environment.rngFactory(havocDraftCardSeed(runSeed, round, offerIndex, cardIndex, 'specialist'));
+    const mutations = materializeHavocBundle(bundle, physicalRng, specialistRng, environment.definitions);
+    const nicknameRng = environment.rngFactory(havocDraftCardSeed(runSeed, round, offerIndex, cardIndex, 'nickname'));
     const nickname = generateHavocNickname({ slot, tier, mutations }, nicknameRng);
     const version = chosenVersions[cardIndex];
     const group = chosenClaims[cardIndex];
@@ -329,9 +302,7 @@ export const GenerateHavocOffer: GenerateHavocOfferSignature = (
     prepared.push({ cardIndex, tier, mutations, nickname, effective });
   }
 
-  const offerId = `hvo-${seasonDigestHex(
-    canonicalJson({ runSeed, round, offerIndex, slot, cardIds }),
-  )}`;
+  const offerId = `hvo-${seasonDigestHex(canonicalJson({ runSeed, round, offerIndex, slot, cardIds }))}`;
   const cards = prepared.map((card, cardIndex) => {
     const version = chosenVersions[cardIndex];
     const cardId = cardIds[cardIndex];

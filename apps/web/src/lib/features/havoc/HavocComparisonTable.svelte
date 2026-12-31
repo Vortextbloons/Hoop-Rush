@@ -6,11 +6,7 @@
     comparison,
     selectedGame,
     onSelect,
-  }: {
-    comparison: HavocComparison;
-    selectedGame: number | null;
-    onSelect: (gameNumber: number) => void;
-  } = $props();
+  }: { comparison: HavocComparison; selectedGame: number | null; onSelect: (gameNumber: number) => void } = $props();
 </script>
 
 <div data-havoc-comparison-table>
@@ -80,9 +76,7 @@
     <table class="w-full min-w-[46rem] text-xs">
       <caption class="sr-only"> Matched Havoc and Normal results for all 82 games </caption>
       <thead>
-        <tr
-          class="border-b border-border/70 font-mono text-[11px] tracking-[0.1em] text-muted-foreground uppercase"
-        >
+        <tr class="border-b border-border/70 font-mono text-[11px] tracking-[0.1em] text-muted-foreground uppercase">
           <th scope="col" class="px-2 py-1.5 text-left font-medium">Game</th>
           <th scope="col" class="px-2 py-1.5 text-left font-medium">Opponent</th>
           <th scope="col" class="px-2 py-1.5 text-left font-medium">Venue</th>

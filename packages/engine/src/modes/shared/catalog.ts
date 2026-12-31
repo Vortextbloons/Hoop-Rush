@@ -17,21 +17,13 @@ export interface SourceCatalogIndex {
   readonly salaryOptionsBySlot: ReadonlyMap<Position, readonly SlotSalaryOption[]>;
 }
 
-function adaptSourcePlayer(
-  candidate: SeasonDraftCatalog['candidates'][number],
-  useCatalogOverall: boolean,
-): CapRushSourcePlayer | null {
+function adaptSourcePlayer(candidate: SeasonDraftCatalog['candidates'][number], useCatalogOverall: boolean): CapRushSourcePlayer | null {
   const overall = candidate.summaryRatings.overallRating;
-  if (
-    !useCatalogOverall &&
-    (!Number.isInteger(overall) || overall < CAP_RUSH_MIN_OVERALL || overall > CAP_RUSH_MAX_OVERALL)
-  ) {
+  if (!useCatalogOverall && (!Number.isInteger(overall) || overall < CAP_RUSH_MIN_OVERALL || overall > CAP_RUSH_MAX_OVERALL)) {
     return null;
   }
   if (candidate.anchors === undefined) {
-    throw new Error(
-      `catalog candidate ${candidate.playerVersionId} is not fully modeled (missing anchors)`,
-    );
+    throw new Error(`catalog candidate ${candidate.playerVersionId} is not fully modeled (missing anchors)`);
   }
   const adapted: CapRushSourcePlayer = {
     playerId: candidate.playerId,
@@ -46,25 +38,15 @@ function adaptSourcePlayer(
       ratings: candidate.detailedRatings,
       tendencies: candidate.tendencies,
       anchors: candidate.anchors,
-      ...(candidate.reconstructedThreePoint === undefined
-        ? {}
-        : { reconstructedThreePoint: candidate.reconstructedThreePoint }),
+      ...(candidate.reconstructedThreePoint === undefined ? {} : { reconstructedThreePoint: candidate.reconstructedThreePoint }),
     },
-    physical: {
-      heightInches: candidate.heightInches,
-      weightLbs: candidate.weightLbs,
-    },
-    ...(candidate.playoffPerformance === undefined
-      ? {}
-      : { playoffPerformance: candidate.playoffPerformance }),
+    physical: { heightInches: candidate.heightInches, weightLbs: candidate.weightLbs },
+    ...(candidate.playoffPerformance === undefined ? {} : { playoffPerformance: candidate.playoffPerformance }),
   };
   return adapted;
 }
 
-export function assertCatalogSourceMatches(
-  source: CapRushCatalogSource,
-  expected: CapRushCatalogSource,
-): void {
+export function assertCatalogSourceMatches(source: CapRushCatalogSource, expected: CapRushCatalogSource): void {
   const parsed = capRushCatalogSourceSchema.parse(source);
   const wanted = capRushCatalogSourceSchema.parse(expected);
   if (
@@ -81,26 +63,16 @@ export function assertCatalogSourceMatches(
   }
 }
 
-export function adaptSourceCatalog(
-  catalog: SeasonDraftCatalog,
-  source: CapRushCatalogSource,
-  useCatalogOverall = false,
-): CapRushCatalog {
+export function adaptSourceCatalog(catalog: SeasonDraftCatalog, source: CapRushCatalogSource, useCatalogOverall = false): CapRushCatalog {
   const parsedSource = capRushCatalogSourceSchema.parse(source);
   if (parsedSource.catalogVersion !== catalog.catalogVersion) {
-    throw new Error(
-      `catalog version mismatch: packaged ${catalog.catalogVersion} does not match ${parsedSource.catalogVersion}`,
-    );
+    throw new Error(`catalog version mismatch: packaged ${catalog.catalogVersion} does not match ${parsedSource.catalogVersion}`);
   }
   if (parsedSource.dataVersion !== catalog.dataVersion) {
-    throw new Error(
-      `data version mismatch: packaged ${catalog.dataVersion} does not match ${parsedSource.dataVersion}`,
-    );
+    throw new Error(`data version mismatch: packaged ${catalog.dataVersion} does not match ${parsedSource.dataVersion}`);
   }
   if (parsedSource.ratingsVersion !== catalog.ratingsVersion) {
-    throw new Error(
-      `ratings version mismatch: packaged ${catalog.ratingsVersion} does not match ${parsedSource.ratingsVersion}`,
-    );
+    throw new Error(`ratings version mismatch: packaged ${catalog.ratingsVersion} does not match ${parsedSource.ratingsVersion}`);
   }
   if (parsedSource.playerVersionIdVersion !== catalog.playerVersionIdVersion) {
     throw new Error(
@@ -131,8 +103,7 @@ export function adaptSourceCatalog(
 
 export function buildCatalogIndex(
   catalog: CapRushCatalog,
-  salaryOf = (player: CapRushSourcePlayer) =>
-    playerSalaryDollars(player.originalOverall, player.seasonKey),
+  salaryOf = (player: CapRushSourcePlayer) => playerSalaryDollars(player.originalOverall, player.seasonKey),
 ): SourceCatalogIndex {
   const byPlayerId = new Map<string, CapRushSourcePlayer[]>();
   const byVersionId = new Map<string, CapRushSourcePlayer>();
@@ -170,9 +141,7 @@ export function buildCatalogIndex(
       slot,
       [...salaries]
         .map(([playerId, salaryDollars]) => ({ playerId, salaryDollars }))
-        .sort(
-          (a, b) => a.salaryDollars - b.salaryDollars || compareStrings(a.playerId, b.playerId),
-        ),
+        .sort((a, b) => a.salaryDollars - b.salaryDollars || compareStrings(a.playerId, b.playerId)),
     );
   }
   return { catalog, byPlayerId, byVersionId, bySlot, playerIds, salaryOptionsBySlot };

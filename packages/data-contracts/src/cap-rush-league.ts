@@ -3,7 +3,12 @@ import { addIssue } from './validation-issue.ts';
 import { playerIdSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { capRushDigestSchema } from './cap-rush-versions.ts';
-import { NBA_CONFERENCE_PLAYOFF_TEAMS, NBA_CONFERENCE_SIZE, NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-format.ts';
+import {
+  NBA_CONFERENCE_PLAYOFF_TEAMS,
+  NBA_CONFERENCE_SIZE,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
+  NBA_TEAM_COUNT,
+} from './nba-league-format.ts';
 import { capRushParticipantCountingShape, leagueValueTotalsShape } from './schema-primitives.ts';
 import { immutableCanonicalSchema } from './season-hash.ts';
 
@@ -11,19 +16,11 @@ export const CAP_RUSH_LEAGUE_VERSION = 'cap-rush-league-v1';
 export const CAP_RUSH_TAKEOVER_TEAMS = NBA_TEAM_COUNT;
 export const CAP_RUSH_CONFERENCE_GAMES_PER_TEAM = NBA_REGULAR_SEASON_GAMES_PER_TEAM;
 export const CAP_RUSH_CONFERENCE_GAMES = (NBA_TEAM_COUNT * NBA_REGULAR_SEASON_GAMES_PER_TEAM) / 2;
-export const CAP_RUSH_CONFERENCE_AI_GAMES =
-  CAP_RUSH_CONFERENCE_GAMES - NBA_REGULAR_SEASON_GAMES_PER_TEAM;
+export const CAP_RUSH_CONFERENCE_AI_GAMES = CAP_RUSH_CONFERENCE_GAMES - NBA_REGULAR_SEASON_GAMES_PER_TEAM;
 export const capRushConferenceSchema = z.enum(['east', 'west']);
 export type CapRushConference = z.infer<typeof capRushConferenceSchema>;
 
-export const capRushDivisionSchema = z.enum([
-  'atlantic',
-  'central',
-  'southeast',
-  'northwest',
-  'pacific',
-  'southwest',
-]);
+export const capRushDivisionSchema = z.enum(['atlantic', 'central', 'southeast', 'northwest', 'pacific', 'southwest']);
 export type CapRushDivision = z.infer<typeof capRushDivisionSchema>;
 
 export const CAP_RUSH_DIVISION_TEAMS = {
@@ -40,10 +37,10 @@ export const CAP_RUSH_CONFERENCE_DIVISIONS = {
   west: ['northwest', 'pacific', 'southwest'],
 } as const satisfies Record<CapRushConference, readonly CapRushDivision[]>;
 
-export const CAP_RUSH_CONFERENCE_NAMES = {
-  east: 'Eastern Conference',
-  west: 'Western Conference',
-} as const satisfies Record<CapRushConference, string>;
+export const CAP_RUSH_CONFERENCE_NAMES = { east: 'Eastern Conference', west: 'Western Conference' } as const satisfies Record<
+  CapRushConference,
+  string
+>;
 
 export interface CapRushFranchiseAlignment {
   readonly franchiseId: string;
@@ -56,18 +53,14 @@ export const CAP_RUSH_FRANCHISE_ALIGNMENT: readonly CapRushFranchiseAlignment[] 
 ).flatMap((division) =>
   CAP_RUSH_DIVISION_TEAMS[division].map((franchiseId) => ({
     franchiseId,
-    conference: (CAP_RUSH_CONFERENCE_DIVISIONS.east as readonly CapRushDivision[]).includes(
-      division,
-    )
+    conference: (CAP_RUSH_CONFERENCE_DIVISIONS.east as readonly CapRushDivision[]).includes(division)
       ? ('east' as const)
       : ('west' as const),
     division,
   })),
 );
 
-const alignmentById = new Map(
-  CAP_RUSH_FRANCHISE_ALIGNMENT.map((entry) => [entry.franchiseId, entry]),
-);
+const alignmentById = new Map(CAP_RUSH_FRANCHISE_ALIGNMENT.map((entry) => [entry.franchiseId, entry]));
 
 export function capRushAlignmentOf(franchiseId: string): CapRushFranchiseAlignment {
   const alignment = alignmentById.get(franchiseId);
@@ -77,9 +70,7 @@ export function capRushAlignmentOf(franchiseId: string): CapRushFranchiseAlignme
   return alignment;
 }
 
-export const capRushLeagueGameIdSchema = z
-  .string()
-  .regex(/^crl-[0-9]{2}-[a-z0-9._:]+-[a-z0-9._:]+$/);
+export const capRushLeagueGameIdSchema = z.string().regex(/^crl-[0-9]{2}-[a-z0-9._:]+-[a-z0-9._:]+$/);
 
 export const CAP_RUSH_LEAGUE_AGGREGATE_VERSION = 'cap-rush-league-aggregate-v1';
 
@@ -127,11 +118,7 @@ export const capRushTeamBoxSchema = z.object({
 export type CapRushTeamBox = z.infer<typeof capRushTeamBoxSchema>;
 
 export const capRushBoxScoreSchema = z
-  .object({
-    home: capRushTeamBoxSchema,
-    away: capRushTeamBoxSchema,
-    overtimePeriods: z.number().int().nonnegative(),
-  })
+  .object({ home: capRushTeamBoxSchema, away: capRushTeamBoxSchema, overtimePeriods: z.number().int().nonnegative() })
   .superRefine((box, ctx) => {
     if (box.home.points === box.away.points) {
       addIssue(ctx, 'a completed game never ends tied');
@@ -181,11 +168,7 @@ export const capRushLeagueGameSchema = z
 export type CapRushLeagueGame = z.infer<typeof capRushLeagueGameSchema>;
 
 export const capRushLeagueResultSchema = z
-  .object({
-    ...capRushLeagueGameIdentityShape,
-    inputDigest: capRushDigestSchema,
-    resultDigest: capRushDigestSchema,
-  })
+  .object({ ...capRushLeagueGameIdentityShape, inputDigest: capRushDigestSchema, resultDigest: capRushDigestSchema })
   .superRefine((game, ctx) => {
     if (game.gameId !== capRushLeagueGameId(game.slot, game.homeTeamId, game.awayTeamId)) {
       addIssue(ctx, 'league result id does not match its identity');
@@ -270,14 +253,7 @@ export const capRushConferenceCutoffSchema = z.object({
   losses: z.number().int().min(0).max(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM),
   pointDifferential: z.number().int(),
   pointsFor: z.number().int(),
-  tieBreak: z.enum([
-    'wins',
-    'head-to-head',
-    'conference',
-    'point-differential',
-    'points-for',
-    'team-id',
-  ]),
+  tieBreak: z.enum(['wins', 'head-to-head', 'conference', 'point-differential', 'points-for', 'team-id']),
 });
 
 export const capRushConferenceTableSchema = z
@@ -332,13 +308,9 @@ const capRushConferenceStandingsValueSchema = z.object({
   qualifiedTeamIds: z.array(z.string().min(1).max(64)).length(16),
   games: z.array(capRushStandingsResultSchema).length(CAP_RUSH_CONFERENCE_GAMES),
 });
-export const capRushConferenceStandingsSchema = immutableCanonicalSchema(
-  capRushConferenceStandingsValueSchema,
-);
+export const capRushConferenceStandingsSchema = immutableCanonicalSchema(capRushConferenceStandingsValueSchema);
 export type CapRushConferenceStandings = z.infer<typeof capRushConferenceStandingsValueSchema>;
 
-export function capRushConferenceStandingsEntries(
-  standings: CapRushConferenceStandings,
-): CapRushLeagueStandingsEntry[] {
+export function capRushConferenceStandingsEntries(standings: CapRushConferenceStandings): CapRushLeagueStandingsEntry[] {
   return [...standings.west.entries, ...standings.east.entries];
 }

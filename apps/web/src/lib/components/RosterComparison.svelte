@@ -39,10 +39,7 @@
     return `${player.franchiseId}/${player.eraId}/${player.playerId}`;
   }
   function openComparison() {
-    lastTrigger =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : (compareButton ?? null);
+    lastTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : (compareButton ?? null);
     open = true;
   }
   function restoreFocus() {
@@ -63,20 +60,14 @@
     if (made === null || attempted === null || attempted <= 0) return '—';
     return percentOneDecimal(made / attempted);
   }
-  function perGame(
-    player: RosterRow,
-    key: 'minutes' | 'points' | 'rebounds' | 'assists' | 'steals' | 'blocks',
-  ): string {
+  function perGame(player: RosterRow, key: 'minutes' | 'points' | 'rebounds' | 'assists' | 'steals' | 'blocks'): string {
     const stats = player.detail?.stats;
     if (!stats) return '…';
     const value = stats[key];
     if (typeof value !== 'number' || stats.gamesPlayed <= 0) return '—';
     return oneDecimal(value / stats.gamesPlayed);
   }
-  function countValue(
-    player: RosterRow,
-    key: 'minutes' | 'points' | 'rebounds' | 'assists' | 'steals' | 'blocks',
-  ): string {
+  function countValue(player: RosterRow, key: 'minutes' | 'points' | 'rebounds' | 'assists' | 'steals' | 'blocks'): string {
     const stats = player.detail?.stats;
     if (!stats) return '…';
     const value = stats[key];
@@ -117,21 +108,7 @@
         return '—';
     }
   }
-  const metrics = [
-    'Games',
-    'Minutes',
-    'Points',
-    'Rebounds',
-    'Assists',
-    'Steals',
-    'Blocks',
-    'FG%',
-    '3P%',
-    'FT%',
-    'TS%',
-    'PER',
-    'Usage',
-  ];
+  const metrics = ['Games', 'Minutes', 'Points', 'Rebounds', 'Assists', 'Steals', 'Blocks', 'FG%', '3P%', 'FT%', 'TS%', 'PER', 'Usage'];
 </script>
 
 {#if selected.length > 0}
@@ -145,9 +122,7 @@
       </p>
       <div class="mt-2 flex min-w-0 flex-wrap gap-2">
         {#each selected as player (selectionKey(player))}
-          <span
-            class="inline-flex max-w-full items-center gap-1.5 rounded-md bg-surface-2 px-2 py-1 text-xs font-semibold"
-          >
+          <span class="inline-flex max-w-full items-center gap-1.5 rounded-md bg-surface-2 px-2 py-1 text-xs font-semibold">
             <span class="truncate">{displayName(player)}</span>
             <Button
               variant="surface"
@@ -198,30 +173,19 @@
   contentClass="max-h-[90dvh] sm:max-w-3xl"
 >
   {#snippet header()}
-    <Dialog.Title class="font-display text-xl font-extrabold tracking-tight uppercase">
-      Player comparison
-    </Dialog.Title>
-    <p class="mt-1 text-xs text-muted-foreground">
-      Side-by-side facts from the selected player-seasons.
-    </p>
+    <Dialog.Title class="font-display text-xl font-extrabold tracking-tight uppercase">Player comparison</Dialog.Title>
+    <p class="mt-1 text-xs text-muted-foreground">Side-by-side facts from the selected player-seasons.</p>
   {/snippet}
 
   <div class="mt-5 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 sm:gap-4">
     {#each selected as player (selectionKey(player))}
       <section class="min-w-0 border-t border-border pt-3 sm:pt-4">
         <div class="flex items-center gap-2.5">
-          <PlayerPortrait
-            {player}
-            {manifest}
-            size="sm"
-            fallbackInitials={player.firstName[0]! + player.lastName[0]!}
-          />
+          <PlayerPortrait {player} {manifest} size="sm" fallbackInitials={player.firstName[0]! + player.lastName[0]!} />
           <div class="min-w-0">
             <h3 class="truncate text-sm font-bold">{displayName(player)}</h3>
             <p class="font-mono text-[11px] text-muted-foreground">
-              {teamLabelFor(manifest, player.franchiseId, player.eraId)} · {eraLabel.get(
-                player.eraId,
-              ) ?? player.eraId}
+              {teamLabelFor(manifest, player.franchiseId, player.eraId)} · {eraLabel.get(player.eraId) ?? player.eraId}
             </p>
           </div>
         </div>
@@ -278,18 +242,14 @@
   {/if}
 
   <div class="mt-4 overflow-hidden rounded-lg border border-border">
-    <div
-      class="grid grid-cols-[minmax(6rem,0.8fr)_minmax(0,1fr)_minmax(0,1fr)] bg-surface-2 font-mono text-[11px] font-bold uppercase"
-    >
+    <div class="grid grid-cols-[minmax(6rem,0.8fr)_minmax(0,1fr)_minmax(0,1fr)] bg-surface-2 font-mono text-[11px] font-bold uppercase">
       <div class="px-2.5 py-2 text-muted-foreground">Stat</div>
       {#each selected as player (selectionKey(player))}
         <div class="truncate px-2.5 py-2 text-right">{displayName(player)}</div>
       {/each}
     </div>
     {#each metrics as metric (metric)}
-      <div
-        class="grid grid-cols-[minmax(6rem,0.8fr)_minmax(0,1fr)_minmax(0,1fr)] border-t border-border/70 text-xs"
-      >
+      <div class="grid grid-cols-[minmax(6rem,0.8fr)_minmax(0,1fr)_minmax(0,1fr)] border-t border-border/70 text-xs">
         <div class="px-2.5 py-2 text-muted-foreground">{metric}</div>
         {#each selected as player (selectionKey(player))}
           <div class="px-2.5 py-2 text-right font-mono font-semibold tabular-nums">

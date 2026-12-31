@@ -1,5 +1,12 @@
 import type { SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
-import { GROUP_NOUNS, PROFILE_RATING_KEYS, slotGroupForSlot, type RatingKey, type SlotGroup, type TendencyKey } from './player-profile-constants.ts';
+import {
+  GROUP_NOUNS,
+  PROFILE_RATING_KEYS,
+  slotGroupForSlot,
+  type RatingKey,
+  type SlotGroup,
+  type TendencyKey,
+} from './player-profile-constants.ts';
 import { defaultSlotForPositions } from './player-profile-archetypes.ts';
 
 export interface ProfileSample {
@@ -23,19 +30,11 @@ export interface PlayerProfileReferences {
 
 const MINIMUM_COHORT_SIZE = 20;
 
-function sampleWeights(cohort: readonly ProfileSample[]): {
-  readonly weights: readonly number[];
-  readonly uniquePlayers: number;
-} {
-  const keys = cohort.map((sample, index) =>
-    sample.playerId ? `player:${sample.playerId}` : `sample:${String(index)}`,
-  );
+function sampleWeights(cohort: readonly ProfileSample[]): { readonly weights: readonly number[]; readonly uniquePlayers: number } {
+  const keys = cohort.map((sample, index) => (sample.playerId ? `player:${sample.playerId}` : `sample:${String(index)}`));
   const counts = new Map<string, number>();
   for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
-  return {
-    weights: keys.map((key) => 1 / (counts.get(key) ?? 1)),
-    uniquePlayers: counts.size,
-  };
+  return { weights: keys.map((key) => 1 / (counts.get(key) ?? 1)), uniquePlayers: counts.size };
 }
 
 interface WeightedValues {
@@ -45,10 +44,7 @@ interface WeightedValues {
   readonly total: number;
 }
 
-function weightedDistribution(
-  values: readonly number[],
-  weights: readonly number[],
-): WeightedValues {
+function weightedDistribution(values: readonly number[], weights: readonly number[]): WeightedValues {
   const byValue = new Map<number, number>();
   values.forEach((value, index) => {
     byValue.set(value, (byValue.get(value) ?? 0) + (weights[index] ?? 0));
@@ -84,9 +80,7 @@ function groupOfSample(sample: ProfileSample): SlotGroup {
   return slotGroupForSlot(slot) ?? 'F';
 }
 
-export function buildPlayerProfileReferences(
-  samples: readonly ProfileSample[],
-): PlayerProfileReferences {
+export function buildPlayerProfileReferences(samples: readonly ProfileSample[]): PlayerProfileReferences {
   const cache = new Map<string, PlayerProfileReference | null>();
   return {
     forSlot(slot: string): PlayerProfileReference | null {
@@ -101,10 +95,7 @@ export function buildPlayerProfileReferences(
   };
 }
 
-function buildGroupReference(
-  samples: readonly ProfileSample[],
-  group: SlotGroup,
-): PlayerProfileReference | null {
+function buildGroupReference(samples: readonly ProfileSample[], group: SlotGroup): PlayerProfileReference | null {
   const cohort = samples.filter((sample) => groupOfSample(sample) === group);
   const { weights, uniquePlayers } = sampleWeights(cohort);
   if (uniquePlayers < MINIMUM_COHORT_SIZE) return null;

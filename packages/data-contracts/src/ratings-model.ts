@@ -31,8 +31,7 @@ export const archetypeMembershipsSchema = z
   .object(archetypeMembershipFields)
   .strict()
   .refine(
-    (memberships) =>
-      Math.abs(Object.values(memberships).reduce((sum, value) => sum + value, 0) - 1) < 0.00001,
+    (memberships) => Math.abs(Object.values(memberships).reduce((sum, value) => sum + value, 0) - 1) < 0.00001,
     'archetype memberships must sum to one',
   );
 export type ArchetypeMemberships = z.infer<typeof archetypeMembershipsSchema>;
@@ -182,34 +181,18 @@ export const ratingsModelArtifactSchema = z
     recognitionPriors: recognitionPriorsSchema.optional(),
     replacementReferenceScore: z.number().min(0).max(100).optional(),
     eraReference: z
-      .object({
-        mean: z.number().min(0).max(100),
-        standardDeviation: z.number().positive(),
-        sampleCount: z.number().int().positive(),
-      })
+      .object({ mean: z.number().min(0).max(100), standardDeviation: z.number().positive(), sampleCount: z.number().int().positive() })
       .optional(),
     eraReferences: z
       .record(
         z.string().regex(/^\d{3}0s$/),
-        z.object({
-          mean: z.number().min(0).max(100),
-          standardDeviation: z.number().positive(),
-          sampleCount: z.number().int().positive(),
-        }),
+        z.object({ mean: z.number().min(0).max(100), standardDeviation: z.number().positive(), sampleCount: z.number().int().positive() }),
       )
       .optional(),
     domainReference: z
       .object({
-        offense: z.object({
-          mean: z.number(),
-          standardDeviation: z.number().positive(),
-          sampleCount: z.number().int().positive(),
-        }),
-        defense: z.object({
-          mean: z.number(),
-          standardDeviation: z.number().positive(),
-          sampleCount: z.number().int().positive(),
-        }),
+        offense: z.object({ mean: z.number(), standardDeviation: z.number().positive(), sampleCount: z.number().int().positive() }),
+        defense: z.object({ mean: z.number(), standardDeviation: z.number().positive(), sampleCount: z.number().int().positive() }),
       })
       .optional(),
     careerPriors: z.record(z.string().min(1), z.number()).optional(),
@@ -258,28 +241,15 @@ export const ratingsModelArtifactSchema = z
       mvpMin: z.number().min(90).max(100),
       rotationMax: z.number().min(0).max(95),
     }),
-    regressionGates: z.array(
-      z.object({
-        playerId: z.string().min(1),
-        min: z.number().min(0).max(100),
-        max: z.number().min(0).max(100),
-      }),
-    ),
+    regressionGates: z.array(z.object({ playerId: z.string().min(1), min: z.number().min(0).max(100), max: z.number().min(0).max(100) })),
     generatedAt: z.iso.datetime(),
   })
   .superRefine((artifact, context) => {
-    if (
-      artifact.schemaVersion >= 3 &&
-      (!artifact.overallScale || artifact.overallScale.modelVersion !== artifact.modelVersion)
-    ) {
+    if (artifact.schemaVersion >= 3 && (!artifact.overallScale || artifact.overallScale.modelVersion !== artifact.modelVersion)) {
       addIssue(context, ['overallScale'], 'v3 artifacts require a matching frozen scale');
     }
     if (artifact.schemaVersion === 4 && !artifact.recognitionPriors?.population) {
-      addIssue(
-        context,
-        ['recognitionPriors'],
-        'v4 artifacts require frozen population and recognition priors',
-      );
+      addIssue(context, ['recognitionPriors'], 'v4 artifacts require frozen population and recognition priors');
     }
   });
 export type RatingsModelArtifact = z.infer<typeof ratingsModelArtifactSchema>;

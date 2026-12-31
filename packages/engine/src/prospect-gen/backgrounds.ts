@@ -1,4 +1,18 @@
-import { OFFSEASON_MOTIVATION_TAGS, PROSPECT_CLASS_THEMES, PROSPECT_REGIONS, type BloodlineParent, type OffseasonMotivation, type Position, type ProspectClassStrengthTier, type ProspectClassTheme, type ProspectHiddenArc, type ProspectOriginPath, type ProspectRegion, type SimulationRatings, type SimulationTendencies } from '@hoop-rush/data-contracts';
+import {
+  OFFSEASON_MOTIVATION_TAGS,
+  PROSPECT_CLASS_THEMES,
+  PROSPECT_REGIONS,
+  type BloodlineParent,
+  type OffseasonMotivation,
+  type Position,
+  type ProspectClassStrengthTier,
+  type ProspectClassTheme,
+  type ProspectHiddenArc,
+  type ProspectOriginPath,
+  type ProspectRegion,
+  type SimulationRatings,
+  type SimulationTendencies,
+} from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
 import backgroundsData from './data/backgrounds.json';
 
@@ -96,9 +110,7 @@ export const ORIGIN_PATH_DEFINITIONS = backgroundsData.originPathDefinitions as 
 
 export const HIDDEN_ARCS = backgroundsData.hiddenArcs as ProspectHiddenArc[];
 
-export const BASE_REGION_WEIGHTS = backgroundsData.baseRegionWeights as Readonly<
-  Record<ProspectRegion, number>
->;
+export const BASE_REGION_WEIGHTS = backgroundsData.baseRegionWeights as Readonly<Record<ProspectRegion, number>>;
 
 export const POSITIONS_ORDER = backgroundsData.positionsOrder as Position[];
 
@@ -106,8 +118,7 @@ export const CLASS_THEME_DEFINITIONS = backgroundsData.classThemeDefinitions as 
   Record<ProspectClassTheme, ClassThemeDefinition>
 >;
 
-export const BLOODLINE_TRAITS =
-  backgroundsData.bloodlineTraits as unknown as readonly BloodlineTraitDefinition[];
+export const BLOODLINE_TRAITS = backgroundsData.bloodlineTraits as unknown as readonly BloodlineTraitDefinition[];
 
 export const COLLEGE_PROGRAMS: readonly string[] = backgroundsData.collegePrograms;
 export const OVERSEAS_CLUBS: readonly string[] = backgroundsData.overseasClubs;
@@ -117,9 +128,7 @@ export const SMALL_SCHOOLS: readonly string[] = backgroundsData.smallSchools;
 export const MOCK_BLOODLINE_ARCHIVE: readonly BloodlineParent[] =
   backgroundsData.mockBloodlineArchive as unknown as readonly BloodlineParent[];
 
-export const PRIMARY_SKILL_PHRASES = backgroundsData.primarySkillPhrases as Readonly<
-  Record<RatingKey, string>
->;
+export const PRIMARY_SKILL_PHRASES = backgroundsData.primarySkillPhrases as Readonly<Record<RatingKey, string>>;
 
 export function chooseClassTheme(rng: Rng): ProspectClassTheme {
   const weights = PROSPECT_CLASS_THEMES.map((theme) => CLASS_THEME_DEFINITIONS[theme].weight);
@@ -127,32 +136,22 @@ export function chooseClassTheme(rng: Rng): ProspectClassTheme {
 }
 
 export function chooseRegion(rng: Rng, theme: ProspectClassTheme): ProspectRegion {
-  const weights = PROSPECT_REGIONS.map(
-    (region) => CLASS_THEME_DEFINITIONS[theme].regionWeights[region],
-  );
+  const weights = PROSPECT_REGIONS.map((region) => CLASS_THEME_DEFINITIONS[theme].regionWeights[region]);
   return rng.weightedPick(PROSPECT_REGIONS, weights);
 }
 
 export function choosePosition(rng: Rng, theme: ProspectClassTheme): Position {
-  const weights = POSITIONS_ORDER.map(
-    (position) => CLASS_THEME_DEFINITIONS[theme].positionWeights[position],
-  );
+  const weights = POSITIONS_ORDER.map((position) => CLASS_THEME_DEFINITIONS[theme].positionWeights[position]);
   return rng.weightedPick(POSITIONS_ORDER, weights);
 }
 
 export function chooseOriginPath(rng: Rng, theme: ProspectClassTheme): ProspectOriginPath {
   const multipliers = CLASS_THEME_DEFINITIONS[theme].originMultipliers;
-  const weights = ROLLABLE_ORIGIN_PATHS.map(
-    (path) => ORIGIN_PATH_DEFINITIONS[path].weight * (multipliers[path] ?? 1),
-  );
+  const weights = ROLLABLE_ORIGIN_PATHS.map((path) => ORIGIN_PATH_DEFINITIONS[path].weight * (multipliers[path] ?? 1));
   return rng.weightedPick(ROLLABLE_ORIGIN_PATHS, weights);
 }
 
-export function chooseHiddenArc(
-  rng: Rng,
-  path: ProspectOriginPath,
-  isUnicorn: boolean,
-): ProspectHiddenArc {
+export function chooseHiddenArc(rng: Rng, path: ProspectOriginPath, isUnicorn: boolean): ProspectHiddenArc {
   const weights = HIDDEN_ARCS.map((arc) => {
     const base = ORIGIN_PATH_DEFINITIONS[path].arcWeights[arc];
     if (isUnicorn) {
@@ -166,9 +165,7 @@ export function chooseHiddenArc(
 }
 
 export function chooseMotivation(rng: Rng, path: ProspectOriginPath): OffseasonMotivation {
-  const weights = OFFSEASON_MOTIVATION_TAGS.map(
-    (tag) => ORIGIN_PATH_DEFINITIONS[path].motivationWeights[tag],
-  );
+  const weights = OFFSEASON_MOTIVATION_TAGS.map((tag) => ORIGIN_PATH_DEFINITIONS[path].motivationWeights[tag]);
   return rng.weightedPick(OFFSEASON_MOTIVATION_TAGS, weights);
 }
 

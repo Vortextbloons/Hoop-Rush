@@ -128,16 +128,8 @@
 <PageShell as="section" width="xl" padding="lg">
   {#if loadError}
     <div class="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
-      <EmptyState
-        kind="error"
-        title="Challenge unavailable"
-        message={loadError}
-        retry={retryChallenge}
-      />
-      <a
-        href={resolve(draftPath)}
-        class="mt-3 inline-flex rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground"
-      >
+      <EmptyState kind="error" title="Challenge unavailable" message={loadError} retry={retryChallenge} />
+      <a href={resolve(draftPath)} class="mt-3 inline-flex rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground">
         Back to the draft
       </a>
     </div>

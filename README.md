@@ -135,9 +135,10 @@ tools/cli                 → `hoop-rush` CLI (sim, audit, data, calibration)
 | `bun run hoop-rush perf universe` | Franchise Universe (MyNBA / Hot Seat) speed: create league, save serialize/deserialize + payload size, state clone, advance/trade/report queries, and a full one-season lifecycle by phase. `--baseline` (default `./perf-universe-baseline.json`) reports regressions. For in-browser page/tab/command timings, open `/franchise-universe?perf=1` for the Perf panel |
 | `bun run hoop-rush` | CLI: sim, mode audits (`classic`/`sandbox`/`rewrite`/`full-court`/`havoc`/`bracket`), perf (`perf report/engine/cap-rush/projection/latency/harness/universe`), and data tools (`bun run hoop-rush help`) |
 
-See the root **AGENTS.md** (agent defaults), checked-in scoped guides
-(`apps/web/AGENTS.md`, `packages/engine/AGENTS.md`, `packages/importer/AGENTS.md`,
-`packages/persistence/AGENTS.md`), and the per-package
+See the root **AGENTS.md** (agent defaults; local-only), the scoped package
+guides (`apps/web/AGENTS.md` and `packages/persistence/AGENTS.md` are checked
+in; `packages/engine/AGENTS.md` and `packages/importer/AGENTS.md` are
+local-only), and the per-package
 guides below for contribution expectations. The mode-registration checklist lives in the header of
 [`packages/application/src/runtime/mode-kit.ts`](packages/application/src/runtime/mode-kit.ts)
 (adding a mode end to end, plus shared multiplayer composition); [multiplayer operations](supabase/README.md)

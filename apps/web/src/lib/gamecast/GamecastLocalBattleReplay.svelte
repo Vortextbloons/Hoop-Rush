@@ -53,15 +53,6 @@
   {onfinished}
 >
   {#snippet children(actions)}
-    <GamecastBattleBroadcast
-      {gameNumber}
-      {frame}
-      progress={playback.progress}
-      {localSide}
-      {minimal}
-      {theme}
-      {teamIdentity}
-      {actions}
-    />
+    <GamecastBattleBroadcast {gameNumber} {frame} progress={playback.progress} {localSide} {minimal} {theme} {teamIdentity} {actions} />
   {/snippet}
 </GamecastLocalReplayShell>

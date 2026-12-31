@@ -9,9 +9,7 @@ import {
 import type { DexieProfileRepository } from './profile.ts';
 
 export interface ParseableSchema<T> {
-  safeParse(
-    value: unknown,
-  ): { success: true; data: T } | { success: false; error: { message: string } };
+  safeParse(value: unknown): { success: true; data: T } | { success: false; error: { message: string } };
 }
 
 export function parseRecord<T>(
@@ -42,16 +40,10 @@ export function saveSchemaVersionOf(row: unknown): number | null {
   return typeof version === 'number' ? version : null;
 }
 
-export function assertSaveSchemaVersion(
-  row: unknown,
-  expected: number,
-  onMismatch: (message: string) => Error,
-): void {
+export function assertSaveSchemaVersion(row: unknown, expected: number, onMismatch: (message: string) => Error): void {
   const version = saveSchemaVersionOf(row);
   if (version !== expected) {
-    throw onMismatch(
-      `stored save schema ${version === null ? 'unknown' : String(version)} does not match current ${String(expected)}`,
-    );
+    throw onMismatch(`stored save schema ${version === null ? 'unknown' : String(version)} does not match current ${String(expected)}`);
   }
 }
 
@@ -69,10 +61,7 @@ function collectIssues(
   out: { issue: ZodIssueLike; path: readonly unknown[] }[],
 ): void {
   for (const issue of issues) {
-    const path = [
-      ...prefix,
-      ...(Array.isArray(issue.path) ? (issue.path as readonly unknown[]) : []),
-    ];
+    const path = [...prefix, ...(Array.isArray(issue.path) ? (issue.path as readonly unknown[]) : [])];
     out.push({ issue, path });
     if (Array.isArray(issue.errors)) {
       collectIssues(issue.errors as ZodIssueLike[], path, out);
@@ -108,11 +97,7 @@ export function versionLiteralDiagnostics(row: unknown, error: unknown): string[
     if (issue.code !== 'invalid_value' && issue.code !== 'invalid_literal') continue;
     const leaf = path[path.length - 1];
     if (typeof leaf !== 'string' || !/version/i.test(leaf)) continue;
-    const expectedValues = Array.isArray(issue.values)
-      ? issue.values
-      : issue.expected === undefined
-        ? []
-        : [issue.expected];
+    const expectedValues = Array.isArray(issue.values) ? issue.values : issue.expected === undefined ? [] : [issue.expected];
     for (const expected of expectedValues) {
       if (typeof expected !== 'string') continue;
       const received = valueAtPath(row, path);
@@ -139,10 +124,7 @@ export function parseVersionedRecord<T>(input: {
   if (parsed.success) return parsed.data;
   const stale = versionLiteralDiagnostics(input.row, parsed.error);
   if (stale.length > 0) {
-    throw input.unsupported(
-      input.staleVersionMessage?.(input.label, stale, parsed.error.message) ??
-        `${input.label}: ${stale.join('; ')}`,
-    );
+    throw input.unsupported(input.staleVersionMessage?.(input.label, stale, parsed.error.message) ?? `${input.label}: ${stale.join('; ')}`);
   }
   throw input.corrupt(`${input.label}: ${parsed.error.message}`);
 }
@@ -175,10 +157,7 @@ export async function scopedNumericRows<T, TKey, TInsertType>(
   index: string,
   scopeId: string,
 ): Promise<T[]> {
-  const rows = await table
-    .where(index)
-    .between([scopeId, -1], [scopeId, Number.MAX_SAFE_INTEGER])
-    .toArray();
+  const rows = await table.where(index).between([scopeId, -1], [scopeId, Number.MAX_SAFE_INTEGER]).toArray();
   return rows;
 }
 
@@ -220,10 +199,7 @@ export interface CommandRowDedupe<TRow> {
 }
 
 export function commandRowsToAppend<TRow>(
-  input: CommandRowDedupe<TRow> & {
-    existing: readonly TRow[];
-    incoming: readonly TRow[];
-  },
+  input: CommandRowDedupe<TRow> & { existing: readonly TRow[]; incoming: readonly TRow[] },
 ): TRow[] {
   const byOrdinal = new Map<number, TRow>();
   const byIdentity = new Map<string, TRow>();
@@ -261,19 +237,12 @@ export async function appendRoomCommandRows<TRow extends { ordinal: number }>(
   incoming.sort((left, right) => left.ordinal - right.ordinal);
   await table.db.transaction('rw', table, async () => {
     const existing = await rowsWhereEquals(table, 'roomId', roomId);
-    const append = commandRowsToAppend({
-      ...dedupe,
-      existing: existing.map(parse),
-      incoming,
-      ordinalOf: (row) => row.ordinal,
-    });
+    const append = commandRowsToAppend({ ...dedupe, existing: existing.map(parse), incoming, ordinalOf: (row) => row.ordinal });
     if (append.length > 0) await table.bulkPut(append);
   });
 }
 
-export async function saveActiveVerification<
-  TRow extends { updatedAtIso: string; verification: unknown },
->(
+export async function saveActiveVerification<TRow extends { updatedAtIso: string; verification: unknown }>(
   table: Table<TRow, string>,
   roomId: string,
   verification: TRow['verification'],
@@ -293,9 +262,7 @@ export async function putResultPreservingVerified<TRow extends { verified: boole
 }): Promise<void> {
   await input.table.db.transaction('rw', input.table, async () => {
     const existing = await input.table.get(input.key);
-    await input.table.put(
-      input.build(existing === undefined ? false : input.parse(existing).verified),
-    );
+    await input.table.put(input.build(existing === undefined ? false : input.parse(existing).verified));
   });
 }
 
@@ -305,9 +272,7 @@ export function averageDraftOverall<T extends { participantId: 'p1' | 'p2' }>(
 ): { p1: number; p2: number } {
   const averageFor = (participantId: 'p1' | 'p2'): number => {
     const roster = picks.filter((pick) => pick.participantId === participantId);
-    return roster.length === 5
-      ? roster.reduce((sum, pick) => sum + overallOf(pick), 0) / 5
-      : Number.NaN;
+    return roster.length === 5 ? roster.reduce((sum, pick) => sum + overallOf(pick), 0) / 5 : Number.NaN;
   };
   return { p1: averageFor('p1'), p2: averageFor('p2') };
 }
@@ -323,7 +288,9 @@ export async function recordSeriesCompletionProfile<TGame extends SeriesGameIden
   games: readonly TGame[];
   averageOriginalOverall: Readonly<Record<'p1' | 'p2', number>>;
   individualEventId?: string;
-  loadGame: (game: TGame) => Promise<{
+  loadGame: (
+    game: TGame,
+  ) => Promise<{
     players: ProfileGameFacts['players'];
     scores: { homeScore: number; awayScore: number } | null;
     individualAchievements?: readonly IndividualAchievement[];
@@ -335,11 +302,7 @@ export async function recordSeriesCompletionProfile<TGame extends SeriesGameIden
   for (const game of input.games) {
     if (game.winner === null) continue;
     const { players, scores, individualAchievements } = await input.loadGame(game);
-    await profiles.recordGame(bindingId, String(game.gameNumber), {
-      won: game.winner === participant,
-      multiplayer: true,
-      players,
-    });
+    await profiles.recordGame(bindingId, String(game.gameNumber), { won: game.winner === participant, multiplayer: true, players });
     if (individualAchievements) individualCandidates.push(...individualAchievements);
     achievementGames.push({
       gameNumber: game.gameNumber,
@@ -385,11 +348,7 @@ export async function compoundRangeRows<T, TKey, TInsertType>(
 export async function readParsedHistory<Row, Parsed, TKey, TInsertType>(
   table: Pick<Table<Row, TKey, TInsertType>, 'orderBy'>,
   parse: (row: Row) => Parsed,
-  options: {
-    index?: string;
-    limit?: number;
-    include?: (row: Row) => boolean;
-  } = {},
+  options: { index?: string; limit?: number; include?: (row: Row) => boolean } = {},
 ): Promise<Parsed[]> {
   const rows = await listCompletedHistory(table, options.index, options.limit);
   return rows.filter((row) => options.include?.(row) ?? true).map((row) => parse(row));

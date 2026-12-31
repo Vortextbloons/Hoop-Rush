@@ -5,33 +5,23 @@
     ordinal = 0,
     total = 10,
     mode = 'duel',
-  }: {
-    turn: 'you' | 'rival' | null;
-    label?: string;
-    ordinal?: number;
-    total?: number;
-    mode?: string;
-  } = $props();
+  }: { turn: 'you' | 'rival' | null; label?: string; ordinal?: number; total?: number; mode?: string } = $props();
 </script>
 
 {#if turn}
   <div class={['turn-status', { yours: turn === 'you' }]} role="status" aria-live="polite">
     <div>
       <p class="turn-label">
-        {mode === 'duel'
-          ? 'Duel draft'
-          : mode === 'sandbox-shared-82'
-            ? 'Sandbox draft'
-            : 'Shared draft'} · Pick {Math.min(ordinal + 1, total)} of {total}
+        {mode === 'duel' ? 'Duel draft' : mode === 'sandbox-shared-82' ? 'Sandbox draft' : 'Shared draft'} · Pick {Math.min(
+          ordinal + 1,
+          total,
+        )} of {total}
       </p>
       <h3>{turn === 'you' ? "You're on the clock" : 'Opponent is picking'}</h3>
       <p class="turn-description">{label}</p>
     </div>
     <div class="turn-rail" aria-hidden="true">
-      {#each Array.from({ length: total }, (_, i) => i) as i (i)}<span
-          class:done={i < ordinal}
-          class:current={i === ordinal}
-        ></span>{/each}
+      {#each Array.from({ length: total }, (_, i) => i) as i (i)}<span class:done={i < ordinal} class:current={i === ordinal}></span>{/each}
     </div>
   </div>
 {/if}

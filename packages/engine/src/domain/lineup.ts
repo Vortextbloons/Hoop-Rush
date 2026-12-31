@@ -25,30 +25,15 @@ export function validateLineup(lineup: Lineup): LineupValidation {
   for (const assignment of lineup.assignments) {
     const { slotIndex, playerId, positions } = assignment;
     if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > 4) {
-      issues.push({
-        code: 'bad-slot',
-        slotIndex: slotIndex,
-        playerId,
-        message: `slot index ${String(slotIndex)} is outside 0..4`,
-      });
+      issues.push({ code: 'bad-slot', slotIndex: slotIndex, playerId, message: `slot index ${String(slotIndex)} is outside 0..4` });
       continue;
     }
     if (seen.has(playerId)) {
-      issues.push({
-        code: 'duplicate-player',
-        slotIndex,
-        playerId,
-        message: `player ${playerId} appears more than once`,
-      });
+      issues.push({ code: 'duplicate-player', slotIndex, playerId, message: `player ${playerId} appears more than once` });
     }
     seen.add(playerId);
     if (covered.has(slotIndex)) {
-      issues.push({
-        code: 'slot-missing',
-        slotIndex,
-        playerId,
-        message: `slot ${String(slotIndex)} is assigned more than once`,
-      });
+      issues.push({ code: 'slot-missing', slotIndex, playerId, message: `slot ${String(slotIndex)} is assigned more than once` });
     }
     covered.add(slotIndex);
     const requirement = slotRequirement(slotIndex);
@@ -63,12 +48,7 @@ export function validateLineup(lineup: Lineup): LineupValidation {
   }
   for (let slotIndex = 0; slotIndex < LINEUP_STRUCTURE.length; slotIndex += 1) {
     if (!covered.has(slotIndex)) {
-      issues.push({
-        code: 'slot-missing',
-        slotIndex: slotIndex,
-        playerId: '',
-        message: `slot ${String(slotIndex)} is not assigned`,
-      });
+      issues.push({ code: 'slot-missing', slotIndex: slotIndex, playerId: '', message: `slot ${String(slotIndex)} is not assigned` });
     }
   }
   return { ok: issues.length === 0, issues };

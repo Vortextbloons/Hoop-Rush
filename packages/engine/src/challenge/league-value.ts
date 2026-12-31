@@ -2,16 +2,8 @@ import type { LeaguePlayerTotals, PlayerBoxScore } from '@hoop-rush/data-contrac
 import { franchiseIdSchema, playerIdSchema } from '@hoop-rush/data-contracts';
 import { trueShootingPct } from '../league/player-stats.ts';
 
-const DEFENSE_WEIGHTS = {
-  steal: 0.6,
-  block: 0.6,
-  defensiveRebound: 0.15,
-  contestedShot: 0.04,
-} as const;
-const PLAYMAKING_WEIGHTS = {
-  assist: 0.5,
-  assistOpportunity: 0.25,
-} as const;
+const DEFENSE_WEIGHTS = { steal: 0.6, block: 0.6, defensiveRebound: 0.15, contestedShot: 0.04 } as const;
+const PLAYMAKING_WEIGHTS = { assist: 0.5, assistOpportunity: 0.25 } as const;
 const TEAM_BONUS = { win: 0.75, loss: -0.75 } as const;
 const CONSISTENCY_PENALTY = 0.08;
 
@@ -81,9 +73,7 @@ export function leagueValueRanking(entry: LeaguePlayerTotals, baselineTs: number
   const meanValue = (entry.totalValueBase - baselineTs * entry.totalShots) / appearances;
   const variance = Math.max(
     0,
-    (entry.totalValueBaseSquared -
-      2 * baselineTs * entry.totalValueShots +
-      baselineTs * baselineTs * entry.totalShotsSquared) /
+    (entry.totalValueBaseSquared - 2 * baselineTs * entry.totalValueShots + baselineTs * baselineTs * entry.totalShotsSquared) /
       appearances -
       meanValue * meanValue,
   );
@@ -99,9 +89,7 @@ export function leagueValueRanking(entry: LeaguePlayerTotals, baselineTs: number
     averageAssists: entry.totalAssists / appearances,
     averageSteals: entry.totalSteals / appearances,
     averageBlocks: entry.totalBlocks / appearances,
-    averageCombined:
-      (entry.totalRebounds + entry.totalAssists + entry.totalSteals + entry.totalBlocks) /
-      appearances,
+    averageCombined: (entry.totalRebounds + entry.totalAssists + entry.totalSteals + entry.totalBlocks) / appearances,
   };
 }
 
@@ -143,11 +131,7 @@ export function emptyLeaguePlayerTotals(teamId: string, playerId: string): Leagu
   };
 }
 
-export function accumulateLeagueAppearance(
-  totals: LeaguePlayerTotals,
-  box: PlayerBoxScore,
-  won: boolean,
-): void {
+export function accumulateLeagueAppearance(totals: LeaguePlayerTotals, box: PlayerBoxScore, won: boolean): void {
   const shots = shotsUsed(box);
   const valueBase = mvpValue(box, 0, won);
   totals.games += 1;

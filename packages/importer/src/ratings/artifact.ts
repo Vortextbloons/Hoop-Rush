@@ -1,5 +1,11 @@
 import { join } from 'node:path';
-import { RATINGS_VERSION, COHORT_NORMALIZATION_VERSION, RATING_MODEL_VERSION, ratingsModelArtifactSchema, type RatingsModelArtifact } from '@hoop-rush/data-contracts';
+import {
+  RATINGS_VERSION,
+  COHORT_NORMALIZATION_VERSION,
+  RATING_MODEL_VERSION,
+  ratingsModelArtifactSchema,
+  type RatingsModelArtifact,
+} from '@hoop-rush/data-contracts';
 import { fileExists, readJson } from '../json.ts';
 import { PUBLIC_DATA } from '../config.ts';
 export const DEFAULT_RATINGS_MODEL_ARTIFACT: RatingsModelArtifact = {
@@ -25,9 +31,7 @@ export const DEFAULT_RATINGS_MODEL_ARTIFACT: RatingsModelArtifact = {
   regressionGates: [],
   generatedAt: '2026-08-03T00:00:00.000Z',
 };
-export function loadRatingsModelArtifact(
-  path = join(PUBLIC_DATA, 'ratings-model.json'),
-): RatingsModelArtifact {
+export function loadRatingsModelArtifact(path = join(PUBLIC_DATA, 'ratings-model.json')): RatingsModelArtifact {
   const memo = ratingsModelArtifactByPath.get(path);
   if (memo !== undefined) return memo;
   const artifact = loadRatingsModelArtifactUncached(path);
@@ -39,33 +43,23 @@ function loadRatingsModelArtifactUncached(path: string): RatingsModelArtifact {
   if (!fileExists(path)) return DEFAULT_RATINGS_MODEL_ARTIFACT;
   const parsed = ratingsModelArtifactSchema.safeParse(readJson(path));
   if (!parsed.success) {
-    throw new Error(
-      `ratings model artifact ${path} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
-    );
+    throw new Error(`ratings model artifact ${path} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
   }
   if (parsed.data.ratingsVersion !== RATINGS_VERSION) {
-    throw new Error(
-      `ratings model artifact ${path} is ${parsed.data.ratingsVersion}; expected ${RATINGS_VERSION}`,
-    );
+    throw new Error(`ratings model artifact ${path} is ${parsed.data.ratingsVersion}; expected ${RATINGS_VERSION}`);
   }
   if (parsed.data.modelVersion !== RATING_MODEL_VERSION) {
-    throw new Error(
-      `ratings model artifact ${path} is ${parsed.data.modelVersion}; expected ${RATING_MODEL_VERSION}`,
-    );
+    throw new Error(`ratings model artifact ${path} is ${parsed.data.modelVersion}; expected ${RATING_MODEL_VERSION}`);
   }
   if (
     !parsed.data.overallScale ||
     parsed.data.overallScale.modelVersion !== RATING_MODEL_VERSION ||
     parsed.data.overallScale.version !== COHORT_NORMALIZATION_VERSION
   ) {
-    throw new Error(
-      `ratings model artifact ${path} requires the current frozen overall scale; run calibrate overall`,
-    );
+    throw new Error(`ratings model artifact ${path} requires the current frozen overall scale; run calibrate overall`);
   }
   if (parsed.data.eraReference === undefined || parsed.data.eraReferences === undefined) {
-    throw new Error(
-      `ratings model artifact ${path} requires frozen era references; run calibrate overall`,
-    );
+    throw new Error(`ratings model artifact ${path} requires frozen era references; run calibrate overall`);
   }
   return parsed.data;
 }

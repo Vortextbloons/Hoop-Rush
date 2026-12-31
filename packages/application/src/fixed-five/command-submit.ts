@@ -1,4 +1,12 @@
-import type { FixedFiveCommand, FixedFiveCommandPayload, FixedFiveCommandReceipt, FixedFiveMultiplayerTransport, FixedFiveParticipantId, Id, CommandId } from '@hoop-rush/data-contracts';
+import type {
+  FixedFiveCommand,
+  FixedFiveCommandPayload,
+  FixedFiveCommandReceipt,
+  FixedFiveMultiplayerTransport,
+  FixedFiveParticipantId,
+  Id,
+  CommandId,
+} from '@hoop-rush/data-contracts';
 import { executeMultiplayerCommand } from '../multiplayer/command-execution.ts';
 import { FIXED_FIVE_COMMAND_POLICY, FIXED_FIVE_SINGLE_ATTEMPT_POLICY } from './policies.ts';
 
@@ -18,10 +26,7 @@ const STALE_RETRY_SAFE_KINDS: ReadonlySet<FixedFiveCommandPayload['kind']> = new
   'confirm-game-result',
 ]);
 
-type FixedFiveOutboundCommand = Omit<FixedFiveCommand, 'ordinal'> & {
-  ordinal?: number;
-  expectedRevision?: number;
-};
+type FixedFiveOutboundCommand = Omit<FixedFiveCommand, 'ordinal'> & { ordinal?: number; expectedRevision?: number };
 
 export interface SubmitFixedFiveCommandInput {
   submitCommand: FixedFiveMultiplayerTransport['submitCommand'];
@@ -40,9 +45,7 @@ export interface SubmitFixedFiveCommandResult {
   retried: boolean;
 }
 
-export async function submitFixedFiveCommand(
-  input: SubmitFixedFiveCommandInput,
-): Promise<SubmitFixedFiveCommandResult> {
+export async function submitFixedFiveCommand(input: SubmitFixedFiveCommandInput): Promise<SubmitFixedFiveCommandResult> {
   const command: FixedFiveOutboundCommand = {
     schemaVersion: 1 as const,
     roomId: input.roomId,
@@ -51,25 +54,15 @@ export async function submitFixedFiveCommand(
     payload: input.payload,
     expectedRevision: input.expectedRevision,
   };
-  const policy =
-    input.retry === false ? FIXED_FIVE_SINGLE_ATTEMPT_POLICY : FIXED_FIVE_COMMAND_POLICY;
+  const policy = input.retry === false ? FIXED_FIVE_SINGLE_ATTEMPT_POLICY : FIXED_FIVE_COMMAND_POLICY;
   let resyncedRevision: number | undefined;
   const report = await executeMultiplayerCommand(
     command,
     {
       submit: (current) => input.submitCommand(current),
-      classify: (receipt) =>
-        receipt.accepted
-          ? 'accepted'
-          : receipt.rejectionCode === 'stale-revision'
-            ? 'stale'
-            : 'rejected',
-      canRetry: () =>
-        STALE_RETRY_SAFE_KINDS.has(input.payload.kind) || input.retryAfterResync?.() === true,
-      revise: (current, receipt) => ({
-        ...current,
-        expectedRevision: Math.max(resyncedRevision ?? receipt.revision, receipt.revision),
-      }),
+      classify: (receipt) => (receipt.accepted ? 'accepted' : receipt.rejectionCode === 'stale-revision' ? 'stale' : 'rejected'),
+      canRetry: () => STALE_RETRY_SAFE_KINDS.has(input.payload.kind) || input.retryAfterResync?.() === true,
+      revise: (current, receipt) => ({ ...current, expectedRevision: Math.max(resyncedRevision ?? receipt.revision, receipt.revision) }),
       resync: async () => {
         const fresh = await input.resync();
         if (typeof fresh === 'number') resyncedRevision = fresh;

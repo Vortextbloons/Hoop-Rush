@@ -21,19 +21,11 @@ export function capRushMultiplayerAchievementAwards(
   }));
 }
 
-export async function bindCapRushMultiplayerProfile(
-  roomId: string,
-  seat: CapRushMultiplayerSeatId,
-): Promise<void> {
+export async function bindCapRushMultiplayerProfile(roomId: string, seat: CapRushMultiplayerSeatId): Promise<void> {
   await selectedProfile();
   await profileRepository().bind(capRushMultiplayerBindingId(roomId), seat);
 }
 
-export async function awardCapRushMultiplayerAchievement(
-  roomId: string,
-  award: CapRushMultiplayerAchievementAward,
-): Promise<void> {
-  await profileRepository().awardAchievements(capRushMultiplayerBindingId(roomId), award.eventId, [
-    award.candidate,
-  ]);
+export async function awardCapRushMultiplayerAchievement(roomId: string, award: CapRushMultiplayerAchievementAward): Promise<void> {
+  await profileRepository().awardAchievements(capRushMultiplayerBindingId(roomId), award.eventId, [award.candidate]);
 }

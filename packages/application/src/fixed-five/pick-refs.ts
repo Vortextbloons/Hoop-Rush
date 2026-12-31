@@ -2,14 +2,8 @@ import type { FixedFiveParticipantId } from '@hoop-rush/data-contracts';
 import type { DraftReplay, FixedFiveCandidate, FixedFivePickRef } from '@hoop-rush/engine';
 import type { FixedFiveSessionAssets } from './session.ts';
 
-function sandboxCandidateForPick(
-  assets: FixedFiveSessionAssets,
-  playerId: string,
-  versionId?: string,
-): FixedFiveCandidate {
-  const candidate =
-    (versionId ? assets.pool.find((entry) => entry.playerVersionId === versionId) : null) ??
-    assets.poolById.get(playerId);
+function sandboxCandidateForPick(assets: FixedFiveSessionAssets, playerId: string, versionId?: string): FixedFiveCandidate {
+  const candidate = (versionId ? assets.pool.find((entry) => entry.playerVersionId === versionId) : null) ?? assets.poolById.get(playerId);
   if (!candidate || candidate.playerId !== playerId) {
     throw new Error(`sandbox pick ${playerId} has no matching pool record`);
   }
@@ -24,12 +18,7 @@ export function refsForParticipant(
   if (replay.mode === 'duel') {
     return replay.state.picks
       .filter((p) => p.participantId === participant)
-      .map((p) => ({
-        playerId: p.playerId,
-        franchiseId: p.franchiseId,
-        eraId: p.eraId,
-        slotIndex: p.slotIndex,
-      }));
+      .map((p) => ({ playerId: p.playerId, franchiseId: p.franchiseId, eraId: p.eraId, slotIndex: p.slotIndex }));
   }
   if (replay.mode === 'sandbox-duel' || replay.mode === 'sandbox-shared-82') {
     return replay.state.picks

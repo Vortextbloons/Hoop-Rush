@@ -55,10 +55,7 @@ export const tradePickSwapAssetSchema = z.object({
   year: z.number().int().min(1900).max(2100),
   protection: pickProtectionSchema,
 });
-export const tradeDraftAssetSchema = z.discriminatedUnion('kind', [
-  tradeDraftPickAssetSchema,
-  tradePickSwapAssetSchema,
-]);
+export const tradeDraftAssetSchema = z.discriminatedUnion('kind', [tradeDraftPickAssetSchema, tradePickSwapAssetSchema]);
 export type TradeDraftAsset = z.infer<typeof tradeDraftAssetSchema>;
 
 export const tradeTeamSchema = z
@@ -141,16 +138,10 @@ export const tradeLeagueSnapshotSchema = z
           );
         }
         if (asset.kind === 'pick' && !teamIds.has(asset.originalTeamId)) {
-          addIssue(
-            ctx,
-            `pick ${asset.assetId} references unknown original team ${asset.originalTeamId}`,
-          );
+          addIssue(ctx, `pick ${asset.assetId} references unknown original team ${asset.originalTeamId}`);
         }
         if (asset.kind === 'swap' && !teamIds.has(asset.counterpartyTeamId)) {
-          addIssue(
-            ctx,
-            `swap ${asset.assetId} references unknown counterparty ${asset.counterpartyTeamId}`,
-          );
+          addIssue(ctx, `swap ${asset.assetId} references unknown counterparty ${asset.counterpartyTeamId}`);
         }
       }
     }
@@ -168,19 +159,10 @@ export const tradeLeagueSnapshotSchema = z
   });
 export type TradeLeagueSnapshot = z.infer<typeof tradeLeagueSnapshotSchema>;
 
-export const tradeGmPersonalitySchema = z.enum([
-  'tank-commander',
-  'win-now-desperate',
-  'analytics-lab',
-  'chaos-gm',
-  'balanced',
-]);
+export const tradeGmPersonalitySchema = z.enum(['tank-commander', 'win-now-desperate', 'analytics-lab', 'chaos-gm', 'balanced']);
 export type TradeGmPersonality = z.infer<typeof tradeGmPersonalitySchema>;
 
-export const tradeGmAssignmentSchema = z.object({
-  teamId: franchiseIdSchema,
-  personality: tradeGmPersonalitySchema,
-});
+export const tradeGmAssignmentSchema = z.object({ teamId: franchiseIdSchema, personality: tradeGmPersonalitySchema });
 export type TradeGmAssignment = z.infer<typeof tradeGmAssignmentSchema>;
 
 export const tradeSideSchema = z.object({
@@ -197,19 +179,15 @@ export type TradeSide = z.infer<typeof tradeSideSchema>;
  * receives the package sent by the side before it. Every side sends its
  * listed players/picks and receives its predecessor's package.
  */
-export const tradeProposalSchema = z
-  .object({
-    sides: z.array(tradeSideSchema).min(2).max(3),
-  })
-  .superRefine((proposal, ctx) => {
-    const seen = new Set<string>();
-    for (const side of proposal.sides) {
-      if (seen.has(side.teamId)) {
-        addIssue(ctx, ['sides'], `duplicate trade team ${side.teamId}`);
-      }
-      seen.add(side.teamId);
+export const tradeProposalSchema = z.object({ sides: z.array(tradeSideSchema).min(2).max(3) }).superRefine((proposal, ctx) => {
+  const seen = new Set<string>();
+  for (const side of proposal.sides) {
+    if (seen.has(side.teamId)) {
+      addIssue(ctx, ['sides'], `duplicate trade team ${side.teamId}`);
     }
-  });
+    seen.add(side.teamId);
+  }
+});
 export type TradeProposal = z.infer<typeof tradeProposalSchema>;
 
 export const tradeOfferSchema = z.object({

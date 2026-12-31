@@ -39,8 +39,6 @@ export type GamecastHomeFormat = 'best-of-2-2-1-1-1' | 'alternating';
 
 export type GamecastVerification = 'pending' | 'verified' | 'mismatch';
 
-export function gamecastOtherParticipant(
-  participantId: GamecastParticipantId,
-): GamecastParticipantId {
+export function gamecastOtherParticipant(participantId: GamecastParticipantId): GamecastParticipantId {
   return participantId === 'p1' ? 'p2' : 'p1';
 }

@@ -60,9 +60,7 @@
       <li
         class="roster-item"
         data-selected={selected ? 'true' : undefined}
-        data-injured={row.injured || row.badges?.some((badge) => badge.kind === 'out')
-          ? 'true'
-          : undefined}
+        data-injured={row.injured || row.badges?.some((badge) => badge.kind === 'out') ? 'true' : undefined}
       >
         <Button
           variant="surface"
@@ -80,12 +78,7 @@
               </span>
             {/if}
             <span class="roster-avatar">
-              <PlayerPortrait
-                playerId={row.portraitId ?? row.id}
-                descriptor={row.portrait}
-                displayName={row.name}
-                variant="circle"
-              />
+              <PlayerPortrait playerId={row.portraitId ?? row.id} descriptor={row.portrait} displayName={row.name} variant="circle" />
             </span>
             <span class="roster-text">
               <span class="roster-name-line">

@@ -1,4 +1,14 @@
-import { havocInstanceSeed, type EraSimulationProfile, type RewriteGameResult, type RewriteLeagueTeam, type RewritePlayer, type LeaguePlayoffSeries, type RewriteRunState, type RewriteScenario, type Seed } from '@hoop-rush/data-contracts';
+import {
+  havocInstanceSeed,
+  type EraSimulationProfile,
+  type RewriteGameResult,
+  type RewriteLeagueTeam,
+  type RewritePlayer,
+  type LeaguePlayoffSeries,
+  type RewriteRunState,
+  type RewriteScenario,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import type { EffectsHook } from '../../game/effects.ts';
 import { PLAYOFF_OPENING_PAIRS, advancePlayoffRound, openingSeries, playoffSeriesFields } from '../../league/playoffs.ts';
 import { simulateLeagueGame, toSimulationPlayer, type LeagueGameDescriptor } from '../../league/season.ts';
@@ -6,7 +16,25 @@ import type { EngineContext } from '../../sim/kernel.ts';
 import { createRng } from '../../sim/rng.ts';
 import type { FullCourtTeamGameInput } from '../../league-game/game.ts';
 import { rewriteRotationForPlayers } from './coaching.ts';
-import { clamp, computeRewriteStandings, ensurePositiveMinutes, finishForLostRound, overallOf, pickStarters, playoffHomeTeamId, realMinutesPerGame, recoverRewriteFatigue, rewriteCpuRotation, rewriteGameStrain, rewriteInjuryProbability, rewriteTeamOf, round1, round2, seriesWinner, seriesWins } from './internal.ts';
+import {
+  clamp,
+  computeRewriteStandings,
+  ensurePositiveMinutes,
+  finishForLostRound,
+  overallOf,
+  pickStarters,
+  playoffHomeTeamId,
+  realMinutesPerGame,
+  recoverRewriteFatigue,
+  rewriteCpuRotation,
+  rewriteGameStrain,
+  rewriteInjuryProbability,
+  rewriteTeamOf,
+  round1,
+  round2,
+  seriesWinner,
+  seriesWins,
+} from './internal.ts';
 import { buildRewriteSchedule, rewritePlayoffDayOffset } from './schedule.ts';
 import { rewriteTacticsFor, rewriteUserEffectsFor, type RewriteUserEffects } from './tactics.ts';
 
@@ -80,25 +108,16 @@ interface SelectedSide {
   starterOut: boolean;
 }
 
-function selectSide(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-  teamId: string,
-  isUser: boolean,
-): SelectedSide {
+function selectSide(state: RewriteRunState, scenario: RewriteScenario, teamId: string, isUser: boolean): SelectedSide {
   const team = rewriteTeamOf(scenario, teamId);
   const teamHealth = state.health[teamId];
   if (teamHealth === undefined) throw new Error(`rewrite: missing health for ${teamId}`);
   let starterOut = false;
   if (isUser) {
     const fullPlan = rewriteRotationForPlayers(team.roster, state.coaching);
-    starterOut = fullPlan.starters.some(
-      (playerId) => (teamHealth.players[playerId]?.injuryGamesRemaining ?? 0) > 0,
-    );
+    starterOut = fullPlan.starters.some((playerId) => (teamHealth.players[playerId]?.injuryGamesRemaining ?? 0) > 0);
   }
-  let eligible = team.roster.filter(
-    (player) => (teamHealth.players[player.playerId]?.injuryGamesRemaining ?? 0) === 0,
-  );
+  let eligible = team.roster.filter((player) => (teamHealth.players[player.playerId]?.injuryGamesRemaining ?? 0) === 0);
   if (eligible.length < 5) {
     const injured = team.roster
       .filter((player) => !eligible.includes(player))
@@ -119,24 +138,16 @@ function selectSide(
     }
   }
   const injuredAtStart = new Set(
-    team.roster
-      .filter((player) => (teamHealth.players[player.playerId]?.injuryGamesRemaining ?? 0) > 0)
-      .map((player) => player.playerId),
+    team.roster.filter((player) => (teamHealth.players[player.playerId]?.injuryGamesRemaining ?? 0) > 0).map((player) => player.playerId),
   );
   if (isUser) {
     const selection = rewriteRotationForPlayers(eligible, state.coaching);
-    const selected = eligible.filter(
-      (player) => (selection.minuteTargets[player.playerId] ?? 0) > 0,
-    );
+    const selected = eligible.filter((player) => (selection.minuteTargets[player.playerId] ?? 0) > 0);
     return {
       team,
       selected,
-      starters: selection.starters.filter((playerId) =>
-        selected.some((p) => p.playerId === playerId),
-      ),
-      minuteTargets: Object.fromEntries(
-        selected.map((player) => [player.playerId, selection.minuteTargets[player.playerId] ?? 0]),
-      ),
+      starters: selection.starters.filter((playerId) => selected.some((p) => p.playerId === playerId)),
+      minuteTargets: Object.fromEntries(selected.map((player) => [player.playerId, selection.minuteTargets[player.playerId] ?? 0])),
       injuredAtStart,
       starterOut,
     };
@@ -153,14 +164,7 @@ function selectSide(
       overallOf(right) - overallOf(left) ||
       (left.playerId < right.playerId ? -1 : 1),
   );
-  return {
-    team,
-    selected,
-    starters: pickStarters(rankedByMinutes),
-    minuteTargets,
-    injuredAtStart,
-    starterOut,
-  };
+  return { team, selected, starters: pickStarters(rankedByMinutes), minuteTargets, injuredAtStart, starterOut };
 }
 
 function teamInput(state: RewriteRunState, side: SelectedSide): FullCourtTeamGameInput {
@@ -172,9 +176,7 @@ function teamInput(state: RewriteRunState, side: SelectedSide): FullCourtTeamGam
     rotation: {
       startingFive: side.starters,
       minuteTargets: side.minuteTargets,
-      substitutionPriority: Object.fromEntries(
-        Object.entries(side.minuteTargets).map(([playerId, minutes]) => [playerId, minutes]),
-      ),
+      substitutionPriority: Object.fromEntries(Object.entries(side.minuteTargets).map(([playerId, minutes]) => [playerId, minutes])),
     },
     availability: side.selected.map((player) => ({
       playerId: player.playerId,
@@ -208,9 +210,7 @@ function buildUserHook(userSideIndex: 0 | 1, effects: RewriteUserEffects): Effec
       return adjustment;
     },
     turnoverAdjustment(facts) {
-      return facts.offenseSide === userSideIndex
-        ? effects.offenseTurnover
-        : effects.defenseTurnover;
+      return facts.offenseSide === userSideIndex ? effects.offenseTurnover : effects.defenseTurnover;
     },
     assistAdjustment(facts) {
       return facts.offenseSide === userSideIndex ? effects.offenseAssist : 0;
@@ -231,15 +231,8 @@ interface SimulatedGameOutcome {
   involvesUser: boolean;
 }
 
-function recoverBeforeTipoff(
-  state: RewriteRunState,
-  teamId: string,
-  dayOffset: number,
-  userTeamId: string,
-): number {
-  const previous = state.games.findLast(
-    (game) => game.homeTeamId === teamId || game.awayTeamId === teamId,
-  );
+function recoverBeforeTipoff(state: RewriteRunState, teamId: string, dayOffset: number, userTeamId: string): number {
+  const previous = state.games.findLast((game) => game.homeTeamId === teamId || game.awayTeamId === teamId);
   const gapDays = previous === undefined ? 0 : Math.max(0, dayOffset - previous.dayOffset);
   const recoveryFocus = teamId === userTeamId && state.coaching.trainingFocus === 'recovery';
   for (const health of Object.values(state.health[teamId]?.players ?? {})) {
@@ -248,16 +241,10 @@ function recoverBeforeTipoff(
   return gapDays;
 }
 
-function seasonPaceProfile(
-  scenario: RewriteScenario,
-  profile: EraSimulationProfile,
-): EraSimulationProfile {
+function seasonPaceProfile(scenario: RewriteScenario, profile: EraSimulationProfile): EraSimulationProfile {
   const seasonPace = Math.min(130, Math.max(1e-6, scenario.seasonLeaguePace));
   if (seasonPace === profile.parameters.pace) return profile;
-  return {
-    ...profile,
-    parameters: { ...profile.parameters, pace: seasonPace },
-  };
+  return { ...profile, parameters: { ...profile.parameters, pace: seasonPace } };
 }
 
 function simulateOneGame(
@@ -269,30 +256,10 @@ function simulateOneGame(
 ): SimulatedGameOutcome {
   const userTeamId = scenario.teamId;
   const involvesUser = descriptor.homeTeamId === userTeamId || descriptor.awayTeamId === userTeamId;
-  const homeSide = selectSide(
-    state,
-    scenario,
-    descriptor.homeTeamId,
-    descriptor.homeTeamId === userTeamId,
-  );
-  const awaySide = selectSide(
-    state,
-    scenario,
-    descriptor.awayTeamId,
-    descriptor.awayTeamId === userTeamId,
-  );
-  const homeGap = recoverBeforeTipoff(
-    state,
-    descriptor.homeTeamId,
-    descriptor.dayOffset,
-    userTeamId,
-  );
-  const awayGap = recoverBeforeTipoff(
-    state,
-    descriptor.awayTeamId,
-    descriptor.dayOffset,
-    userTeamId,
-  );
+  const homeSide = selectSide(state, scenario, descriptor.homeTeamId, descriptor.homeTeamId === userTeamId);
+  const awaySide = selectSide(state, scenario, descriptor.awayTeamId, descriptor.awayTeamId === userTeamId);
+  const homeGap = recoverBeforeTipoff(state, descriptor.homeTeamId, descriptor.dayOffset, userTeamId);
+  const awayGap = recoverBeforeTipoff(state, descriptor.awayTeamId, descriptor.dayOffset, userTeamId);
   const trainingLoadBefore = state.health[userTeamId]?.trainingLoad ?? 20;
 
   let homeInput = teamInput(state, homeSide);
@@ -303,31 +270,21 @@ function simulateOneGame(
     const userSide = descriptor.homeTeamId === userTeamId ? homeSide : awaySide;
     const opponentSide = descriptor.homeTeamId === userTeamId ? awaySide : homeSide;
     userStarterOut = userSide.starterOut;
-    const override =
-      state.emphasisOverride?.gameId === descriptor.gameId ? state.emphasisOverride.emphasis : null;
+    const override = state.emphasisOverride?.gameId === descriptor.gameId ? state.emphasisOverride.emphasis : null;
     const emphasis = override ?? state.coaching.defaultEmphasis;
     const tactics = rewriteTacticsFor(state.coaching, emphasis);
     const topShooter = [...opponentSide.selected].sort(
       (left, right) =>
-        (right.anchors?.pointsPerGame ?? 0) - (left.anchors?.pointsPerGame ?? 0) ||
-        right.tendencies.usageRate - left.tendencies.usageRate,
+        (right.anchors?.pointsPerGame ?? 0) - (left.anchors?.pointsPerGame ?? 0) || right.tendencies.usageRate - left.tendencies.usageRate,
     )[0];
     const developmentPlayer =
       state.coaching.developmentPlayerId === null
         ? undefined
-        : userSide.selected.find(
-            (player) => player.playerId === state.coaching.developmentPlayerId,
-          );
-    const userEffects = rewriteUserEffectsFor(
-      state.coaching,
-      emphasis,
-      state.identityFit,
-      state.playbookMastery,
-      {
-        denyShooterVersion: topShooter?.playerVersionId ?? null,
-        developmentShooterVersion: developmentPlayer?.playerVersionId ?? null,
-      },
-    );
+        : userSide.selected.find((player) => player.playerId === state.coaching.developmentPlayerId);
+    const userEffects = rewriteUserEffectsFor(state.coaching, emphasis, state.identityFit, state.playbookMastery, {
+      denyShooterVersion: topShooter?.playerVersionId ?? null,
+      developmentShooterVersion: developmentPlayer?.playerVersionId ?? null,
+    });
     effects = buildUserHook(descriptor.homeTeamId === userTeamId ? 0 : 1, userEffects);
     const userTeamInput: FullCourtTeamGameInput = {
       ...(descriptor.homeTeamId === userTeamId ? homeInput : awayInput),
@@ -344,10 +301,7 @@ function simulateOneGame(
   const simulated = simulateLeagueGame({
     descriptor,
     seed,
-    gameNumber:
-      descriptor.phase === 'regular'
-        ? descriptor.slot
-        : 100 + (descriptor.round ?? 1) * 10 + (descriptor.gameOrdinal ?? 1),
+    gameNumber: descriptor.phase === 'regular' ? descriptor.slot : 100 + (descriptor.round ?? 1) * 10 + (descriptor.gameOrdinal ?? 1),
     profile,
     home: homeInput,
     away: awayInput,
@@ -376,34 +330,21 @@ function applyPostGameHealth(
   state: RewriteRunState,
   scenario: RewriteScenario,
   descriptor: GameDescriptor,
-  sides: ReadonlyArray<{
-    side: SelectedSide;
-    box: RewriteGameResult['home'];
-    gapDays: number;
-  }>,
+  sides: ReadonlyArray<{ side: SelectedSide; box: RewriteGameResult['home']; gapDays: number }>,
   trainingLoadBefore: number,
 ): string[] {
   const userInjured: string[] = [];
-  const injuryRng = createRng(
-    havocInstanceSeed(state.runSeed, 'rewrite-injury-v1', descriptor.gameId),
-  );
+  const injuryRng = createRng(havocInstanceSeed(state.runSeed, 'rewrite-injury-v1', descriptor.gameId));
   for (const { side, box, gapDays } of sides) {
     const teamHealth = state.health[side.team.teamId];
     if (teamHealth === undefined) continue;
     const isUser = side.team.teamId === scenario.teamId;
     const focus = state.coaching.trainingFocus;
     const gainFactor = isUser
-      ? (focus === 'conditioning'
-          ? 0.88
-          : focus === 'recovery'
-            ? 0.8
-            : focus === 'shooting'
-              ? 1.05
-              : 1) * (trainingLoadBefore > 70 ? 1 + (trainingLoadBefore - 70) / 100 : 1)
+      ? (focus === 'conditioning' ? 0.88 : focus === 'recovery' ? 0.8 : focus === 'shooting' ? 1.05 : 1) *
+        (trainingLoadBefore > 70 ? 1 + (trainingLoadBefore - 70) / 100 : 1)
       : 1;
-    const minutesByPlayer = new Map(
-      box.players.map((player) => [player.playerId, player.seconds / 60]),
-    );
+    const minutesByPlayer = new Map(box.players.map((player) => [player.playerId, player.seconds / 60]));
     for (const player of side.team.roster) {
       const health = teamHealth.players[player.playerId];
       if (health === undefined) continue;
@@ -428,28 +369,16 @@ function applyPostGameHealth(
       const player = side.team.roster.find((candidate) => candidate.playerId === line.playerId);
       if (player === undefined) continue;
       const minutes = line.seconds / 60;
-      const probability = rewriteInjuryProbability(
-        player,
-        minutes,
-        health.fatigue,
-        gapDays,
-        isUser && trainingLoadBefore > 70,
-      );
+      const probability = rewriteInjuryProbability(player, minutes, health.fatigue, gapDays, isUser && trainingLoadBefore > 70);
       if (!injuryRng.chance(probability)) continue;
       const healthyCount = side.team.roster.filter(
         (player) => (teamHealth.players[player.playerId]?.injuryGamesRemaining ?? 0) === 0,
       ).length;
       if (healthyCount <= 6) continue;
       const roll = injuryRng.next();
-      const duration =
-        roll < 0.55
-          ? injuryRng.nextInt(1, 3)
-          : roll < 0.85
-            ? injuryRng.nextInt(4, 7)
-            : injuryRng.nextInt(8, 16);
+      const duration = roll < 0.55 ? injuryRng.nextInt(1, 3) : roll < 0.85 ? injuryRng.nextInt(4, 7) : injuryRng.nextInt(8, 16);
       health.injuryGamesRemaining = duration;
-      health.injuryLabel =
-        INJURY_LABELS[injuryRng.nextInt(0, INJURY_LABELS.length - 1)] ?? 'injury';
+      health.injuryLabel = INJURY_LABELS[injuryRng.nextInt(0, INJURY_LABELS.length - 1)] ?? 'injury';
       health.fatigue = round2(clamp(health.fatigue + 8, 0, 100));
       if (isUser) userInjured.push(line.playerId);
     }
@@ -461,18 +390,12 @@ function applyPostGameHealth(
   return userInjured;
 }
 
-function applyUserProgression(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-  outcome: SimulatedGameOutcome,
-  playoff: boolean,
-): void {
+function applyUserProgression(state: RewriteRunState, scenario: RewriteScenario, outcome: SimulatedGameOutcome, playoff: boolean): void {
   if (!outcome.involvesUser) return;
   const teamHealth = state.health[scenario.teamId];
   const focus = state.coaching.trainingFocus;
   if (teamHealth !== undefined) {
-    const delta =
-      focus === 'shooting' ? 7 : focus === 'conditioning' ? -6 : focus === 'film' ? 2 : -10;
+    const delta = focus === 'shooting' ? 7 : focus === 'conditioning' ? -6 : focus === 'film' ? 2 : -10;
     teamHealth.trainingLoad = clamp(Math.round(teamHealth.trainingLoad + delta), 0, 100);
   }
   const identityTarget = state.coaching.systemId === scenario.nativeSystem ? 92 : 88;
@@ -491,10 +414,7 @@ function consumeOverride(state: RewriteRunState, gameId: string): void {
 
 function seedPlayoffs(state: RewriteRunState, scenario: RewriteScenario): void {
   const standings = computeRewriteStandings(state, scenario);
-  const conferences: Array<readonly { teamId: string; seed: number }[]> = [
-    standings.east,
-    standings.west,
-  ];
+  const conferences: Array<readonly { teamId: string; seed: number }[]> = [standings.east, standings.west];
   const series =
     standings.east.length >= 8 && standings.west.length >= 8
       ? openingSeries(
@@ -511,25 +431,11 @@ function seedPlayoffs(state: RewriteRunState, scenario: RewriteScenario): void {
             const high = rows[highSeed - 1];
             const low = rows[lowSeed - 1];
             if (high === undefined || low === undefined) return [];
-            return [
-              matchupSeries(
-                `r1-${conference === 0 ? 'e' : 'w'}${String(slot)}`,
-                1,
-                slot,
-                high,
-                low,
-              ),
-            ];
+            return [matchupSeries(`r1-${conference === 0 ? 'e' : 'w'}${String(slot)}`, 1, slot, high, low)];
           }),
         );
-  const userQualified = series.some(
-    (entry) => entry.highTeamId === scenario.teamId || entry.lowTeamId === scenario.teamId,
-  );
-  state.playoffs = {
-    series,
-    championTeamId: null,
-    userFinish: userQualified ? null : 'missed',
-  };
+  const userQualified = series.some((entry) => entry.highTeamId === scenario.teamId || entry.lowTeamId === scenario.teamId);
+  state.playoffs = { series, championTeamId: null, userFinish: userQualified ? null : 'missed' };
 }
 
 function matchupSeries(
@@ -541,22 +447,16 @@ function matchupSeries(
 ): LeaguePlayoffSeries {
   const high = first.seed <= second.seed ? first : second;
   const low = high === first ? second : first;
-  return {
-    seriesId,
-    ...playoffSeriesFields(round, seriesSlot, high, low),
-    games: [],
-  };
+  return { seriesId, ...playoffSeriesFields(round, seriesSlot, high, low), games: [] };
 }
 
 function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario): void {
-  const winnerOfSeries = (series: LeaguePlayoffSeries): string | null =>
-    seriesWinner(scenario, series);
+  const winnerOfSeries = (series: LeaguePlayoffSeries): string | null => seriesWinner(scenario, series);
   const roundDone = (round: number): boolean => {
     const roundSeries = state.playoffs.series.filter((series) => series.round === round);
     return roundSeries.length > 0 && roundSeries.every((series) => winnerOfSeries(series) !== null);
   };
-  const hasRound = (round: number): boolean =>
-    state.playoffs.series.some((series) => series.round === round);
+  const hasRound = (round: number): boolean => state.playoffs.series.some((series) => series.round === round);
   const rows = new Map<string, { teamId: string; seed: number }>();
   for (const series of state.playoffs.series) {
     rows.set(series.highTeamId, { teamId: series.highTeamId, seed: series.highSeed });
@@ -564,10 +464,7 @@ function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario)
   }
   const conferenceSeries = (round: number, prefix: 'e' | 'w'): LeaguePlayoffSeries[] =>
     state.playoffs.series
-      .filter(
-        (series) =>
-          series.round === round && series.seriesId.startsWith(`r${String(round)}-${prefix}`),
-      )
+      .filter((series) => series.round === round && series.seriesId.startsWith(`r${String(round)}-${prefix}`))
       .sort((left, right) => left.seriesSlot - right.seriesSlot);
 
   if (roundDone(1) && !hasRound(2)) {
@@ -581,8 +478,7 @@ function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario)
           rows,
           finalsRound: 4,
           winnerOf: winnerOfSeries,
-          seriesOf: (round, slot, high, low) =>
-            matchupSeries(`r2-${prefix}${String(slot)}`, round, slot, high, low),
+          seriesOf: (round, slot, high, low) => matchupSeries(`r2-${prefix}${String(slot)}`, round, slot, high, low),
         }),
       );
     }
@@ -599,8 +495,7 @@ function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario)
           rows,
           finalsRound: 4,
           winnerOf: winnerOfSeries,
-          seriesOf: (round, slot, high, low) =>
-            matchupSeries(`r3-${prefix}${String(slot)}`, round, slot, high, low),
+          seriesOf: (round, slot, high, low) => matchupSeries(`r3-${prefix}${String(slot)}`, round, slot, high, low),
         }),
       );
     }
@@ -615,8 +510,7 @@ function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario)
     const westWinner = winnerOfSeries(westFinal);
     if (eastWinner === null || westWinner === null) return;
     const standings = computeRewriteStandings(state, scenario);
-    const rowOf = (teamId: string) =>
-      [...standings.east, ...standings.west].find((row) => row.teamId === teamId);
+    const rowOf = (teamId: string) => [...standings.east, ...standings.west].find((row) => row.teamId === teamId);
     const eastRow = rowOf(eastWinner);
     const westRow = rowOf(westWinner);
     const eastBetter =
@@ -625,8 +519,7 @@ function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario)
       (eastRow.winPct > westRow.winPct ||
         (eastRow.winPct === westRow.winPct &&
           (eastRow.pointDifferential > westRow.pointDifferential ||
-            (eastRow.pointDifferential === westRow.pointDifferential &&
-              eastRow.pointsFor >= westRow.pointsFor))));
+            (eastRow.pointDifferential === westRow.pointDifferential && eastRow.pointsFor >= westRow.pointsFor))));
     const eastSeed = eastRow?.seed ?? rows.get(eastWinner)?.seed ?? 8;
     const westSeed = westRow?.seed ?? rows.get(westWinner)?.seed ?? 8;
     const finalsRows = new Map([
@@ -641,11 +534,7 @@ function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario)
         finalsRound: 4,
         winnerOf: winnerOfSeries,
         finalsHomeCourtId: () => (eastBetter ? eastWinner : westWinner),
-        seriesOf: (round, slot, high, low) => ({
-          seriesId: 'r4-f0',
-          ...playoffSeriesFields(round, slot, high, low),
-          games: [],
-        }),
+        seriesOf: (round, slot, high, low) => ({ seriesId: 'r4-f0', ...playoffSeriesFields(round, slot, high, low), games: [] }),
       }),
     );
   }
@@ -803,27 +692,19 @@ export function advanceRewritePlayoffs(
     const decided = simulatePlayoffStep(next, scenario, paceProfile, context);
     guard += 1;
     if (decided || guard >= 100) break;
-    const userLive = next.playoffs.series.some(
-      (series) => involvedUser(series) && seriesWinner(scenario, series) === null,
-    );
+    const userLive = next.playoffs.series.some((series) => involvedUser(series) && seriesWinner(scenario, series) === null);
     if (userLive) break;
   }
   void seriesWins;
   return { state: next };
 }
 
-export function rewriteNextUserFixture(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-): RewriteNextUserFixture | null {
+export function rewriteNextUserFixture(state: RewriteRunState, scenario: RewriteScenario): RewriteNextUserFixture | null {
   const userTeamId = scenario.teamId;
   if (state.completedRegularSlots < 82) {
     const slot = state.completedRegularSlots + 1;
     const schedule = buildRewriteSchedule(scenario, state.runSeed);
-    const fixture = schedule.games.find(
-      (game) =>
-        game.slot === slot && (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId),
-    );
+    const fixture = schedule.games.find((game) => game.slot === slot && (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId));
     if (fixture === undefined) return null;
     const userHome = fixture.homeTeamId === userTeamId;
     const opponent = rewriteTeamOf(scenario, userHome ? fixture.awayTeamId : fixture.homeTeamId);
@@ -846,9 +727,7 @@ export function rewriteNextUserFixture(
     };
   }
   const series = state.playoffs.series.find(
-    (entry) =>
-      (entry.highTeamId === userTeamId || entry.lowTeamId === userTeamId) &&
-      seriesWinner(scenario, entry) === null,
+    (entry) => (entry.highTeamId === userTeamId || entry.lowTeamId === userTeamId) && seriesWinner(scenario, entry) === null,
   );
   if (series === undefined) return null;
   const ordinal = series.games.length + 1;

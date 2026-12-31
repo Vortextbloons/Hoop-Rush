@@ -51,8 +51,7 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
  */
 export function useCeremonyDeck(options: CeremonyDeckOptions) {
   const reducedMotion = options.reducedMotion ?? prefersReducedMotion();
-  const readSteps = (): readonly CeremonyStep[] =>
-    typeof options.steps === 'function' ? options.steps() : options.steps;
+  const readSteps = (): readonly CeremonyStep[] => (typeof options.steps === 'function' ? options.steps() : options.steps);
 
   let index = $state(0);
   let finished = $state(false);

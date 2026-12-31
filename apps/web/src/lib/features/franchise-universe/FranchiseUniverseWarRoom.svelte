@@ -16,24 +16,8 @@
     teamSchemeFit,
     type UniverseGamePlanSchemeId,
   } from '@hoop-rush/engine';
-  import type {
-    FranchisePrepId,
-    FranchiseSchemeId,
-    UniverseState,
-    FranchiseUniverseTeam,
-  } from '@hoop-rush/data-contracts';
-  import {
-    Brain,
-    Check,
-    Crosshair,
-    Dumbbell,
-    Hand,
-    Save,
-    Shield,
-    Undo2,
-    Waypoints,
-    Zap,
-  } from '@lucide/svelte';
+  import type { FranchisePrepId, FranchiseSchemeId, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+  import { Brain, Check, Crosshair, Dumbbell, Hand, Save, Shield, Undo2, Waypoints, Zap } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -64,18 +48,13 @@
   };
 
   function asValidatedScheme(schemeId: FranchiseSchemeId | undefined): UniverseGamePlanSchemeId {
-    if (
-      schemeId !== undefined &&
-      (UNIVERSE_GAME_PLAN_SCHEMES as readonly string[]).includes(schemeId)
-    ) {
+    if (schemeId !== undefined && (UNIVERSE_GAME_PLAN_SCHEMES as readonly string[]).includes(schemeId)) {
       return schemeId as UniverseGamePlanSchemeId;
     }
     return recommendedUniverseScheme(roster);
   }
 
-  let schemeId = $state<UniverseGamePlanSchemeId>(
-    untrack(() => asValidatedScheme(run.coaching.schemeId)),
-  );
+  let schemeId = $state<UniverseGamePlanSchemeId>(untrack(() => asValidatedScheme(run.coaching.schemeId)));
   let prepId = $state<FranchisePrepId | ''>(untrack(() => run.coaching.prepId ?? ''));
   let error = $state<string | null>(null);
   let notice = $state<string | null>(null);
@@ -83,57 +62,41 @@
 
   const recommended = $derived(recommendedUniverseScheme(roster));
   const schemeFits = $derived(
-    Object.fromEntries(
-      UNIVERSE_GAME_PLAN_SCHEMES.map((id) => [id, teamSchemeFit(roster, id).fit]),
-    ) as Record<UniverseGamePlanSchemeId, number>,
+    Object.fromEntries(UNIVERSE_GAME_PLAN_SCHEMES.map((id) => [id, teamSchemeFit(roster, id).fit])) as Record<
+      UniverseGamePlanSchemeId,
+      number
+    >,
   );
   const savedScheme = $derived(run.coaching.schemeId);
   const savedPrep = $derived(run.coaching.prepId);
-  const dirty = $derived(
-    schemeId !== savedScheme || (prepId === '' ? undefined : prepId) !== savedPrep,
-  );
+  const dirty = $derived(schemeId !== savedScheme || (prepId === '' ? undefined : prepId) !== savedPrep);
 
-  const nextOpponent = $derived.by(
-    (): { readonly team: FranchiseUniverseTeam; readonly isHome: boolean } | null => {
-      if (run.phase === 'regular-season') {
-        const next = buildUniverseCalendar(run).nextGame;
-        if (next === null) return null;
-        const team = run.teams.find((entry) => entry.teamId === next.opponentTeamId);
+  const nextOpponent = $derived.by((): { readonly team: FranchiseUniverseTeam; readonly isHome: boolean } | null => {
+    if (run.phase === 'regular-season') {
+      const next = buildUniverseCalendar(run).nextGame;
+      if (next === null) return null;
+      const team = run.teams.find((entry) => entry.teamId === next.opponentTeamId);
+      if (team === undefined) return null;
+      return { team, isHome: next.isHome === true };
+    }
+    if (run.phase === 'playoffs' && run.playoffs !== null) {
+      for (const series of [...run.playoffs.series].reverse()) {
+        if (series.highTeamId !== run.userTeamId && series.lowTeamId !== run.userTeamId) continue;
+        const highWins = series.games.filter((game) => game.winnerTeamId === series.highTeamId).length;
+        const lowWins = series.games.filter((game) => game.winnerTeamId === series.lowTeamId).length;
+        if (highWins >= 4 || lowWins >= 4) continue;
+        const opponentId = series.highTeamId === run.userTeamId ? series.lowTeamId : series.highTeamId;
+        const team = run.teams.find((entry) => entry.teamId === opponentId);
         if (team === undefined) return null;
-        return { team, isHome: next.isHome === true };
+        return { team, isHome: series.highTeamId === run.userTeamId };
       }
-      if (run.phase === 'playoffs' && run.playoffs !== null) {
-        for (const series of [...run.playoffs.series].reverse()) {
-          if (series.highTeamId !== run.userTeamId && series.lowTeamId !== run.userTeamId) continue;
-          const highWins = series.games.filter(
-            (game) => game.winnerTeamId === series.highTeamId,
-          ).length;
-          const lowWins = series.games.filter(
-            (game) => game.winnerTeamId === series.lowTeamId,
-          ).length;
-          if (highWins >= 4 || lowWins >= 4) continue;
-          const opponentId =
-            series.highTeamId === run.userTeamId ? series.lowTeamId : series.highTeamId;
-          const team = run.teams.find((entry) => entry.teamId === opponentId);
-          if (team === undefined) return null;
-          return { team, isHome: series.highTeamId === run.userTeamId };
-        }
-      }
-      return null;
-    },
-  );
+    }
+    return null;
+  });
 
-  const opponentRoster = $derived(
-    nextOpponent === null
-      ? []
-      : run.players.filter((player) => player.teamId === nextOpponent.team.teamId),
-  );
-  const opponentProfile = $derived(
-    nextOpponent === null ? null : opponentTendencyProfile(opponentRoster),
-  );
-  const opponentBestPrep = $derived(
-    opponentProfile === null ? null : bestPrepFor(opponentProfile).prepId,
-  );
+  const opponentRoster = $derived(nextOpponent === null ? [] : run.players.filter((player) => player.teamId === nextOpponent.team.teamId));
+  const opponentProfile = $derived(nextOpponent === null ? null : opponentTendencyProfile(opponentRoster));
+  const opponentBestPrep = $derived(opponentProfile === null ? null : bestPrepFor(opponentProfile).prepId);
   const opponentScheme = $derived.by(() => {
     if (nextOpponent === null) return null;
     const scheme = universeTeamSchemeFor(run, nextOpponent.team.teamId);
@@ -161,10 +124,7 @@
   function selectPrep(next: FranchisePrepId | ''): void {
     prepId = next;
     error = null;
-    announcement =
-      next === ''
-        ? 'Pre-game prep set to automatic.'
-        : `${prepLabel(next)} selected. Save the game plan to lock it in.`;
+    announcement = next === '' ? 'Pre-game prep set to automatic.' : `${prepLabel(next)} selected. Save the game plan to lock it in.`;
   }
 
   function discard(): void {
@@ -181,19 +141,14 @@
     error = null;
     notice = null;
     const ok = await controller.dispatch(
-      {
-        type: 'set-hot-seat-coaching',
-        schemeId,
-        prepId: prepId === '' ? null : prepId,
-      },
+      { type: 'set-hot-seat-coaching', schemeId, prepId: prepId === '' ? null : prepId },
       { busyLabel: 'Saving game plan…', successPrefix: 'Game plan saved.' },
     );
     if (ok) {
       notice = 'Game plan saved. It applies from your next game.';
       announcement = notice;
     } else {
-      error =
-        controller.error ?? controller.notice?.text ?? 'Game plan could not be saved. Try again.';
+      error = controller.error ?? controller.notice?.text ?? 'Game plan could not be saved. Try again.';
     }
   }
 
@@ -213,28 +168,17 @@
         <p class="hs-kicker">Scouting &amp; matchup board</p>
         <h3 class="wr-title font-display font-extrabold leading-none uppercase">War room</h3>
         <p class="wr-sub text-[var(--hs-muted)] hs-type-ui">
-          Pick the system your team runs and the pre-game counter you want against the next
-          opponent. Your staff also handles timeouts, closing fives, and challenges in-game.
+          Pick the system your team runs and the pre-game counter you want against the next opponent. Your staff also handles timeouts,
+          closing fives, and challenges in-game.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         {#if dirty}
-          <Button
-            size="sm"
-            tone="ghost"
-            class="hs-fade-enter"
-            disabled={controller.busy}
-            onclick={discard}
-          >
+          <Button size="sm" tone="ghost" class="hs-fade-enter" disabled={controller.busy} onclick={discard}>
             <Undo2 size={14} aria-hidden="true" /> Discard
           </Button>
         {/if}
-        <Button
-          size="sm"
-          tone={dirty ? 'primary' : 'secondary'}
-          disabled={controller.busy || !dirty}
-          onclick={() => void save()}
-        >
+        <Button size="sm" tone={dirty ? 'primary' : 'secondary'} disabled={controller.busy || !dirty} onclick={() => void save()}>
           <Save size={14} aria-hidden="true" /> Save game plan
         </Button>
       </div>
@@ -278,9 +222,7 @@
       />
       <StatTile
         label="Next opponent"
-        value={nextOpponent === null
-          ? 'Offseason'
-          : `${nextOpponent.isHome ? 'vs' : '@'} ${nextOpponent.team.abbreviation}`}
+        value={nextOpponent === null ? 'Offseason' : `${nextOpponent.isHome ? 'vs' : '@'} ${nextOpponent.team.abbreviation}`}
         note={nextOpponent === null
           ? 'Prep board unlocks when the next matchup is set'
           : opponentScheme !== null
@@ -296,13 +238,9 @@
         <div class="wr-block-head">
           <div>
             <p class="hs-kicker">Identity</p>
-            <h4 class="wr-block-title font-display font-extrabold leading-none uppercase">
-              Your system
-            </h4>
+            <h4 class="wr-block-title font-display font-extrabold leading-none uppercase">Your system</h4>
           </div>
-          <span class="text-[var(--hs-muted)] hs-type-label"
-            >Five identities · fit changes with your roster</span
-          >
+          <span class="text-[var(--hs-muted)] hs-type-label">Five identities · fit changes with your roster</span>
         </div>
 
         <div class="wr-scheme-grid" role="group" aria-label="Choose team scheme">
@@ -320,9 +258,8 @@
               data-selected={selected ? 'true' : undefined}
             >
               <span class="wr-card-top">
-                <span
-                  class="wr-card-icon grid place-items-center flex-none text-[var(--hs-ink)]"
-                  aria-hidden="true"><Icon size={18} /></span
+                <span class="wr-card-icon grid place-items-center flex-none text-[var(--hs-ink)]" aria-hidden="true"
+                  ><Icon size={18} /></span
                 >
                 <span class="wr-card-badges">
                   {#if option === recommended}
@@ -358,9 +295,8 @@
               {nextOpponent.team.displayName}
             </h4>
             <p class="wr-scout-identity m-0 text-[var(--hs-muted)] hs-type-label">
-              Opposing staff: <strong>{opponentScheme.identity.label}</strong> · installed {SCHEME_DEFINITIONS[
-                opponentScheme.scheme
-              ].label} ({opponentScheme.fit} fit)
+              Opposing staff: <strong>{opponentScheme.identity.label}</strong> · installed {SCHEME_DEFINITIONS[opponentScheme.scheme].label} ({opponentScheme.fit}
+              fit)
             </p>
           </div>
 
@@ -369,8 +305,7 @@
               <div class="wr-threat-row grid items-center text-[var(--hs-muted)] hs-type-label">
                 <span>{label}</span>
                 <div class="wr-threat-track">
-                  <i class={`tone-${threatTone(value)}`} style:width={`${Math.round(value * 100)}%`}
-                  ></i>
+                  <i class={`tone-${threatTone(value)}`} style:width={`${Math.round(value * 100)}%`}></i>
                 </div>
                 <strong>{Math.round(value * 100)}</strong>
               </div>
@@ -379,9 +314,7 @@
 
           <div class="wr-scout-callout">
             <span class="hs-kicker">Opponent leans on</span>
-            <strong
-              class="wr-threat-name text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold uppercase"
-            >
+            <strong class="wr-threat-name text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold uppercase">
               {opponentProfile.primaryThreat === 'weak-link'
                 ? 'Weak-link hunting'
                 : opponentProfile.primaryThreat === 'alpha'
@@ -399,9 +332,7 @@
         {:else}
           <div class="wr-scout-head">
             <p class="hs-kicker">Next matchup</p>
-            <h4 class="wr-block-title font-display font-extrabold leading-none uppercase">
-              Scouting unlocks next game
-            </h4>
+            <h4 class="wr-block-title font-display font-extrabold leading-none uppercase">Scouting unlocks next game</h4>
             <p class="wr-scout-identity m-0 text-[var(--hs-muted)] hs-type-label">
               {run.phase === 'playoffs'
                 ? 'Finish the current series or advance to the next slate to see the opponent report.'
@@ -416,21 +347,13 @@
       <div class="wr-block-head">
         <div>
           <p class="hs-kicker">Game plan</p>
-          <h4 class="wr-block-title font-display font-extrabold leading-none uppercase">
-            Pre-game counter
-          </h4>
+          <h4 class="wr-block-title font-display font-extrabold leading-none uppercase">Pre-game counter</h4>
           <p class="wr-block-copy text-[var(--hs-muted)] hs-type-label">
-            Your prep changes make and turnover odds against the opponent. Positive edge = your prep
-            counters their lean; negative edge feeds their strengths.
+            Your prep changes make and turnover odds against the opponent. Positive edge = your prep counters their lean; negative edge
+            feeds their strengths.
           </p>
         </div>
-        <Button
-          variant="surface"
-          class="wr-auto"
-          aria-pressed={prepId === ''}
-          disabled={controller.busy}
-          onclick={() => selectPrep('')}
-        >
+        <Button variant="surface" class="wr-auto" aria-pressed={prepId === ''} disabled={controller.busy} onclick={() => selectPrep('')}>
           <span class="wr-auto-dot" aria-hidden="true"></span>
           <span>
             <strong>Auto</strong>
@@ -444,8 +367,7 @@
 
       {#if prepRows.length === 0}
         <p class="wr-empty m-0 text-[var(--hs-muted)] hs-type-label">
-          Pick an opponent to unlock the counter board. Your selected prep stays saved for the next
-          game.
+          Pick an opponent to unlock the counter board. Your selected prep stays saved for the next game.
         </p>
       {:else}
         <div class="wr-prep-grid" role="group" aria-label="Choose pre-game prep">
@@ -463,9 +385,8 @@
               data-tone={row.edge >= 0.12 ? 'good' : row.edge <= -0.12 ? 'bad' : 'neutral'}
             >
               <span class="wr-prep-top">
-                <span
-                  class="wr-card-icon grid place-items-center flex-none text-[var(--hs-ink)]"
-                  aria-hidden="true"><Icon size={17} /></span
+                <span class="wr-card-icon grid place-items-center flex-none text-[var(--hs-ink)]" aria-hidden="true"
+                  ><Icon size={17} /></span
                 >
                 <span class="wr-prep-badges">
                   {#if row.isBest}
@@ -477,25 +398,17 @@
                 </span>
               </span>
               <strong>{row.label}</strong>
-              <span class="wr-prep-desc text-[var(--hs-muted)] hs-type-label"
-                >{row.description}</span
-              >
+              <span class="wr-prep-desc text-[var(--hs-muted)] hs-type-label">{row.description}</span>
               <span class="wr-edge-row">
                 <span class="wr-edge-meter" aria-hidden="true">
                   <i style:width={`${edgePct}%`}></i>
                 </span>
-                <span
-                  class="wr-edge-value text-[var(--hs-ink)] font-mono hs-type-micro font-bold whitespace-nowrap"
-                >
+                <span class="wr-edge-value text-[var(--hs-ink)] font-mono hs-type-micro font-bold whitespace-nowrap">
                   {row.edge >= 0 ? '+' : ''}{Math.round(row.edge * 100)}
                 </span>
               </span>
               <span class="wr-prep-tag text-[var(--hs-dim)] font-mono font-bold uppercase">
-                {row.edge >= 0.12
-                  ? 'Counters their lean'
-                  : row.edge <= -0.12
-                    ? 'Feeds their strength'
-                    : 'Neutral look'}
+                {row.edge >= 0.12 ? 'Counters their lean' : row.edge <= -0.12 ? 'Feeds their strength' : 'Neutral look'}
               </span>
             </Button>
           {/each}
@@ -676,11 +589,7 @@
   :global(.wr-prep-card[data-selected='true']) {
     border-color: var(--hs-select);
     background:
-      radial-gradient(
-        90% 120% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 20%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(90% 120% at 0% 0%, color-mix(in oklab, var(--hs-rim) 20%, transparent) 0%, transparent 68%),
       linear-gradient(180deg, rgb(26 32 42 / 0.96) 0%, rgb(12 15 21 / 0.98) 100%);
     color: var(--hs-ink);
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--hs-select) 46%, transparent);

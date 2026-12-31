@@ -1,8 +1,31 @@
-import { fixedFiveCommandPayloadSchema, fixedFiveCommandSchema, fixedFiveRoomCodeSchema, fixedFiveRoomPhaseSchema, fixedFiveRoomSettingsSchema, fixedFiveRoomSnapshotSchema, fixedFiveVerificationReceiptSchema, type FixedFiveCommandReceipt, type FixedFiveMemberSnapshot, type FixedFiveMultiplayerTransport, type FixedFiveParticipantId, type FixedFiveRoomCode, type FixedFiveRoomSnapshot, type Id } from '@hoop-rush/data-contracts';
+import {
+  fixedFiveCommandPayloadSchema,
+  fixedFiveCommandSchema,
+  fixedFiveRoomCodeSchema,
+  fixedFiveRoomPhaseSchema,
+  fixedFiveRoomSettingsSchema,
+  fixedFiveRoomSnapshotSchema,
+  fixedFiveVerificationReceiptSchema,
+  type FixedFiveCommandReceipt,
+  type FixedFiveMemberSnapshot,
+  type FixedFiveMultiplayerTransport,
+  type FixedFiveParticipantId,
+  type FixedFiveRoomCode,
+  type FixedFiveRoomSnapshot,
+  type Id,
+} from '@hoop-rush/data-contracts';
 import { randomBytes } from '#lib/ids.js';
 import { createInMemoryFixedFiveTransport } from '@hoop-rush/application/fixed-five';
 import { cachedRoomTransport, createRoomClientFactory } from '#lib/supabase-runtime.js';
-import { createRoomTransport, decodeMemberPair, decodeOrdinalPreview, decodeOrdinalRoomDeadline, makeOrdinalReceipt, readyGameFromRow, type RoomTransportOptions } from '#lib/room-transport.js';
+import {
+  createRoomTransport,
+  decodeMemberPair,
+  decodeOrdinalPreview,
+  decodeOrdinalRoomDeadline,
+  makeOrdinalReceipt,
+  readyGameFromRow,
+  type RoomTransportOptions,
+} from '#lib/room-transport.js';
 
 interface FixedFiveRoomRow {
   id: Id;
@@ -44,22 +67,13 @@ interface FixedFiveMemberRow {
 
 const ROOM_COLUMNS =
   'id, code, code_active, mode, source_mode, variant, versions, phase, revision, command_count, digest, result_digest, confirmed_digest, successor_room_id, series, broadcast, game_state, root_seed, deadline_at, deadline_cursor, deadline_participant, deadline_fallback, deadline_pick_ordinal, expires_at, created_at';
-const MEMBER_COLUMNS =
-  'participant_id, online, ready, picks_committed, locked, next_game_ready, last_seen_at';
+const MEMBER_COLUMNS = 'participant_id, online, ready, picks_committed, locked, next_game_ready, last_seen_at';
 const MEMBERS_TABLE = 'fixed_five_room_members';
 
 type FixedFiveCreateInput = Parameters<FixedFiveMultiplayerTransport['create']>[0];
 
 function memberFallback(participantId: FixedFiveParticipantId): FixedFiveMemberSnapshot {
-  return {
-    participantId,
-    online: false,
-    ready: false,
-    picksCommitted: 0,
-    locked: false,
-    nextGameReady: null,
-    lastSeenAt: null,
-  };
+  return { participantId, online: false, ready: false, picksCommitted: 0, locked: false, nextGameReady: null, lastSeenAt: null };
 }
 
 function memberFromRow(row: FixedFiveMemberRow): FixedFiveMemberSnapshot | null {
@@ -75,10 +89,7 @@ function memberFromRow(row: FixedFiveMemberRow): FixedFiveMemberSnapshot | null 
   };
 }
 
-function roomRowToSnapshot(
-  row: FixedFiveRoomRow,
-  memberRows: FixedFiveMemberRow[],
-): FixedFiveRoomSnapshot {
+function roomRowToSnapshot(row: FixedFiveRoomRow, memberRows: FixedFiveMemberRow[]): FixedFiveRoomSnapshot {
   const members = decodeMemberPair(memberRows, memberFromRow, memberFallback);
   const phase = fixedFiveRoomPhaseSchema.parse(row.phase);
   const deadline = decodeOrdinalRoomDeadline({
@@ -89,8 +100,7 @@ function roomRowToSnapshot(
     fallback: row.deadline_fallback,
     pickOrdinal: row.deadline_pick_ordinal,
     fallbackSchema: fixedFiveCommandPayloadSchema,
-    participantOf: (value): FixedFiveParticipantId | null =>
-      value === 'p1' || value === 'p2' ? value : null,
+    participantOf: (value): FixedFiveParticipantId | null => (value === 'p1' || value === 'p2' ? value : null),
   });
   const settings = fixedFiveRoomSettingsSchema.parse({
     schemaVersion: 1,
@@ -158,15 +168,11 @@ function previewSnapshot(code: string, record: Record<string, unknown>): FixedFi
 
 const configuredTransportCache = new Map<string, FixedFiveMultiplayerTransport>();
 
-export function getFixedFiveTransport(
-  options?: RoomTransportOptions,
-): FixedFiveMultiplayerTransport {
+export function getFixedFiveTransport(options?: RoomTransportOptions): FixedFiveMultiplayerTransport {
   return cachedRoomTransport(configuredTransportCache, options, createFixedFiveTransport);
 }
 
-export function createFixedFiveTransport(
-  options?: RoomTransportOptions,
-): FixedFiveMultiplayerTransport {
+export function createFixedFiveTransport(options?: RoomTransportOptions): FixedFiveMultiplayerTransport {
   const clientFactory = createRoomClientFactory(options);
   if (clientFactory === null) {
     return createInMemoryFixedFiveTransport({ clock: Date.now, random: { bytes: randomBytes } });
@@ -186,8 +192,7 @@ export function createFixedFiveTransport(
       codeSchema: fixedFiveRoomCodeSchema,
       commandSchema: fixedFiveCommandSchema,
       memberFallback,
-      roomRowToSnapshot: (row, memberRows) =>
-        roomRowToSnapshot(row as FixedFiveRoomRow, memberRows as FixedFiveMemberRow[]),
+      roomRowToSnapshot: (row, memberRows) => roomRowToSnapshot(row as FixedFiveRoomRow, memberRows as FixedFiveMemberRow[]),
       previewSnapshot,
       createArgs: (settingsInput: FixedFiveCreateInput) => ({
         p_mode: settingsInput.mode,
@@ -202,8 +207,7 @@ export function createFixedFiveTransport(
         p_actor: command.actorParticipantId,
         p_payload: command.payload,
       }),
-      receipt: (command, result, commandId): FixedFiveCommandReceipt =>
-        makeOrdinalReceipt(command.roomId, result, commandId, false),
+      receipt: (command, result, commandId): FixedFiveCommandReceipt => makeOrdinalReceipt(command.roomId, result, commandId, false),
       receiptSchema: fixedFiveVerificationReceiptSchema,
       parsePhase: (value) => fixedFiveRoomPhaseSchema.parse(value),
       guestRemoval: 'rpc',

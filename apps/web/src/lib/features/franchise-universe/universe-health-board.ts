@@ -1,5 +1,18 @@
-import type { UniverseInjurySeverity, UniversePlayer, UniversePlayerHealth, UniverseState, UniverseTrainingStaffQuality } from '@hoop-rush/data-contracts';
-import { universeDurabilityProfile, universeHealthSettingsOf, universeInjurySeverityFromGames, universeInjurySeverityOf, universeLoadProfileFor, universeTrainingProfileOf } from '@hoop-rush/engine';
+import type {
+  UniverseInjurySeverity,
+  UniversePlayer,
+  UniversePlayerHealth,
+  UniverseState,
+  UniverseTrainingStaffQuality,
+} from '@hoop-rush/data-contracts';
+import {
+  universeDurabilityProfile,
+  universeHealthSettingsOf,
+  universeInjurySeverityFromGames,
+  universeInjurySeverityOf,
+  universeLoadProfileFor,
+  universeTrainingProfileOf,
+} from '@hoop-rush/engine';
 import { durabilityHistoryLabel, healthStatusLabel, healthStatusOf, type HealthStatus } from './universe-health-presentation.js';
 import { userRosterOf, userTeamOf } from './universe-presentation.js';
 
@@ -35,9 +48,7 @@ export function riskScaleLabel(scale: number): string {
   return `${scale.toFixed(2)}×`;
 }
 
-export function durabilityRecordLabel(
-  row: Pick<HealthBoardRow, 'historyTier' | 'historyNote'>,
-): string {
+export function durabilityRecordLabel(row: Pick<HealthBoardRow, 'historyTier' | 'historyNote'>): string {
   const label = durabilityHistoryLabel(row.historyTier);
   if (row.historyNote === null || row.historyNote === '' || row.historyNote === label) {
     return label;
@@ -80,13 +91,7 @@ export function buildHealthBoardRows(
   healthPlayers: Readonly<Record<string, UniversePlayerHealth>>,
   referenceDay: number,
 ): HealthBoardRow[] {
-  const statusRank: Record<HealthStatus, number> = {
-    out: 0,
-    resting: 1,
-    returning: 2,
-    'load-watch': 3,
-    available: 4,
-  };
+  const statusRank: Record<HealthStatus, number> = { out: 0, resting: 1, returning: 2, 'load-watch': 3, available: 4 };
   const list = roster.map((player): HealthBoardRow => {
     const health = healthPlayers[player.playerId] ?? null;
     const durability = universeDurabilityProfile(player);
@@ -115,22 +120,12 @@ export function buildHealthBoardRows(
 }
 
 export function summarizeHealthBoard(rows: readonly HealthBoardRow[]): HealthSummaryEntry[] {
-  const counts: Record<HealthStatus, number> = {
-    out: 0,
-    resting: 0,
-    returning: 0,
-    'load-watch': 0,
-    available: 0,
-  };
+  const counts: Record<HealthStatus, number> = { out: 0, resting: 0, returning: 0, 'load-watch': 0, available: 0 };
   for (const row of rows) counts[row.status] += 1;
   const order: readonly HealthStatus[] = ['out', 'resting', 'returning', 'load-watch', 'available'];
   return order
     .filter((status) => counts[status] > 0)
-    .map((status) => ({
-      status,
-      label: healthStatusLabel(status),
-      count: counts[status],
-    }));
+    .map((status) => ({ status, label: healthStatusLabel(status), count: counts[status] }));
 }
 
 export function recentUserInjuriesOf(run: UniverseState, limit = 5) {

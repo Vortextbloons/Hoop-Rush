@@ -1,7 +1,24 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import { LINEUP_STRUCTURE, SAVE_SCHEMA_VERSION, type ClassicDraftState, type EraSimulationProfile, type LeagueRecord, type OpponentBracket, type PeakPlayerSeason, type RunPlayerSelection, type Seed } from '@hoop-rush/data-contracts';
-import { classic, createChallenge, createEngineContext, deriveAttemptSeed, toSimulationPlayer, type ChallengeCreation } from '@hoop-rush/engine';
+import {
+  LINEUP_STRUCTURE,
+  SAVE_SCHEMA_VERSION,
+  type ClassicDraftState,
+  type EraSimulationProfile,
+  type LeagueRecord,
+  type OpponentBracket,
+  type PeakPlayerSeason,
+  type RunPlayerSelection,
+  type Seed,
+} from '@hoop-rush/data-contracts';
+import {
+  classic,
+  createChallenge,
+  createEngineContext,
+  deriveAttemptSeed,
+  toSimulationPlayer,
+  type ChallengeCreation,
+} from '@hoop-rush/engine';
 import { getManifest } from '#lib/data.js';
 import { randomUUID } from '#lib/ids.js';
 import { resolvePlayerRefs } from '#lib/player-refs.js';
@@ -19,10 +36,7 @@ interface ChallengeRunPreamble {
 }
 
 async function loadChallengeRunPreamble(runSeed: Seed): Promise<ChallengeRunPreamble> {
-  const [{ profile, bracket }, league] = await Promise.all([
-    loadRunPreamble(),
-    leaguePrecompute.ensure(runSeed),
-  ]);
+  const [{ profile, bracket }, league] = await Promise.all([loadRunPreamble(), leaguePrecompute.ensure(runSeed)]);
   return { profile, bracket, league, engineVersion: createEngineContext().engineVersion };
 }
 
@@ -65,10 +79,7 @@ export async function startClassicRun(draft: ClassicDraftState, runSeed: Seed): 
   });
   const run = createChallenge({
     ...creation,
-    selections: creation.selections.map((selection, slot) => ({
-      ...selection,
-      seasonKey: players[slot]?.seasonKey,
-    })),
+    selections: creation.selections.map((selection, slot) => ({ ...selection, seasonKey: players[slot]?.seasonKey })),
   });
   const firstAttemptRun = { ...run, runSeed: deriveAttemptSeed(runSeed, 0) };
   await selectedProfile();
@@ -126,10 +137,6 @@ export async function startSandboxRun(players: PeakPlayerSeason[], seed: Seed): 
 
   await selectedProfile();
   await profileRepository().bind(`challenge:${firstAttemptRun.runId}`);
-  await challengeRepository.saveActiveRun({
-    recordId: 'active',
-    saveSchemaVersion: SAVE_SCHEMA_VERSION,
-    run: firstAttemptRun,
-  });
+  await challengeRepository.saveActiveRun({ recordId: 'active', saveSchemaVersion: SAVE_SCHEMA_VERSION, run: firstAttemptRun });
   void goto(resolve('classic/challenge/'));
 }

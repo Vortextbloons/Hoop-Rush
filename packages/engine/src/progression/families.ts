@@ -19,10 +19,7 @@ export const PROGRESSION_SKILL_FAMILIES = [
 
 // Young curves (<=27) are sized so a played rookie closes most of his
 // potential gap by his mid-20s; the post-28 decline segment is unchanged.
-const CURVE_KEYFRAMES: Record<
-  ProgressionSkillFamily,
-  readonly (readonly [age: number, delta: number])[]
-> = {
+const CURVE_KEYFRAMES: Record<ProgressionSkillFamily, readonly (readonly [age: number, delta: number])[]> = {
   athleticism: [
     [16, 3.0],
     [19, 2.8],
@@ -103,9 +100,7 @@ export function progressionBaseDelta(family: ProgressionSkillFamily, age: number
   return interpolateKeyframes(CURVE_KEYFRAMES[family], age);
 }
 
-export function skillFamilyScores(
-  ratings: Readonly<Record<ProgressionRatingKey, number>>,
-): ProgressionFamilyScores {
+export function skillFamilyScores(ratings: Readonly<Record<ProgressionRatingKey, number>>): ProgressionFamilyScores {
   const scoreOf = (family: ProgressionSkillFamily): number => {
     const keys = SKILL_FAMILY_RATINGS[family];
     const total = keys.reduce((sum, key) => sum + ratings[key], 0);

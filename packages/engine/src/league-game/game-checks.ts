@@ -1,6 +1,13 @@
 import { auditSideAccounting } from '../sim/accounting-core.ts';
 import type { FullCourtGameResult, FullCourtTeamResult } from './game-runtime.ts';
-import { FULL_COURT_FOUL_LIMIT, FULL_COURT_MAX_PLAYER_SECONDS, FULL_COURT_MIN_ROSTER, FULL_COURT_OVERTIME_PLAYER_SECONDS, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS } from './rotation.ts';
+import {
+  FULL_COURT_FOUL_LIMIT,
+  FULL_COURT_MAX_PLAYER_SECONDS,
+  FULL_COURT_MIN_ROSTER,
+  FULL_COURT_OVERTIME_PLAYER_SECONDS,
+  FULL_COURT_REGULATION_SECONDS,
+  FULL_COURT_REGULATION_TEAM_SECONDS,
+} from './rotation.ts';
 
 export function fullCourtTeamSeconds(overtimePeriods: number): number {
   return FULL_COURT_REGULATION_SECONDS + overtimePeriods * 5 * 60;
@@ -36,55 +43,35 @@ export function checkFullCourtGameResult(result: FullCourtGameResult): string[] 
       failures.push(`${side}: fewer than five players in the box score`);
     }
     if (team.liveSeconds !== expectedLiveSeconds) {
-      failures.push(
-        `${side}: live seconds (${String(team.liveSeconds)}) != ${String(expectedLiveSeconds)}`,
-      );
+      failures.push(`${side}: live seconds (${String(team.liveSeconds)}) != ${String(expectedLiveSeconds)}`);
     }
     if (team.teamSeconds !== expectedTeamSeconds) {
-      failures.push(
-        `${side}: team seconds (${String(team.teamSeconds)}) != ${String(expectedTeamSeconds)}`,
-      );
+      failures.push(`${side}: team seconds (${String(team.teamSeconds)}) != ${String(expectedTeamSeconds)}`);
     }
     if (Math.abs(team.plannedTeamSeconds - FULL_COURT_REGULATION_TEAM_SECONDS) > 1) {
-      failures.push(
-        `${side}: planned team seconds (${String(team.plannedTeamSeconds)}) != ${String(FULL_COURT_REGULATION_TEAM_SECONDS)}`,
-      );
+      failures.push(`${side}: planned team seconds (${String(team.plannedTeamSeconds)}) != ${String(FULL_COURT_REGULATION_TEAM_SECONDS)}`);
     }
     const plannedLive = team.players.reduce((sum, player) => sum + player.plannedSeconds, 0);
     if (Math.abs(plannedLive - FULL_COURT_REGULATION_TEAM_SECONDS) > 1) {
-      failures.push(
-        `${side}: summed minute targets (${String(plannedLive)}) != ${String(FULL_COURT_REGULATION_TEAM_SECONDS)}`,
-      );
+      failures.push(`${side}: summed minute targets (${String(plannedLive)}) != ${String(FULL_COURT_REGULATION_TEAM_SECONDS)}`);
     }
     for (const player of team.players) {
       if (player.seconds > playerCeiling) {
-        failures.push(
-          `${side}: ${player.playerId} played ${String(player.seconds)}s above ${String(playerCeiling)}s`,
-        );
+        failures.push(`${side}: ${player.playerId} played ${String(player.seconds)}s above ${String(playerCeiling)}s`);
       }
       if (player.seconds < 0) failures.push(`${side}: ${player.playerId} has negative seconds`);
       if (player.fouls > FULL_COURT_FOUL_LIMIT && !player.emergencyContinuation) {
-        failures.push(
-          `${side}: ${player.playerId} has ${String(player.fouls)} fouls without emergency continuation`,
-        );
+        failures.push(`${side}: ${player.playerId} has ${String(player.fouls)} fouls without emergency continuation`);
       }
     }
     const accounting = auditSideAccounting(team.players, box, [], (player) => player.playerId);
     if (accounting.playerPointsTotal !== box.points) {
-      failures.push(
-        `${side}: player points (${String(accounting.playerPointsTotal)}) != team points (${String(box.points)})`,
-      );
+      failures.push(`${side}: player points (${String(accounting.playerPointsTotal)}) != team points (${String(box.points)})`);
     }
     if (!accounting.pointsIdentityOk) {
-      failures.push(
-        `${side}: points ${String(box.points)} != 2*2fg + 3*3fg + 4*4fg + ft (${String(accounting.pointsIdentity)})`,
-      );
+      failures.push(`${side}: points ${String(box.points)} != 2*2fg + 3*3fg + 4*4fg + ft (${String(accounting.pointsIdentity)})`);
     }
-    const makeLabels = {
-      fieldGoal: 'field-goal',
-      three: 'three-point',
-      freeThrow: 'free-throw',
-    } as const;
+    const makeLabels = { fieldGoal: 'field-goal', three: 'three-point', freeThrow: 'free-throw' } as const;
     for (const kind of accounting.makesExceed) {
       if (kind === 'deepFour') continue;
       failures.push(`${side}: ${makeLabels[kind]} makes exceed attempts`);
@@ -100,16 +87,10 @@ export function checkFullCourtGameResult(result: FullCourtGameResult): string[] 
       }
     }
     const other = result[side === 'home' ? 'away' : 'home'];
-    const misses =
-      box.fieldGoals.attempted -
-      box.fieldGoals.made +
-      box.freeThrows.attempted -
-      box.freeThrows.made;
+    const misses = box.fieldGoals.attempted - box.fieldGoals.made + box.freeThrows.attempted - box.freeThrows.made;
     const claimed = box.rebounds.offensive + other.box.rebounds.defensive + other.box.rebounds.team;
     if (misses !== claimed) {
-      failures.push(
-        `${side}: misses (${String(misses)}) != own OReb + opponent DREB/team (${String(claimed)})`,
-      );
+      failures.push(`${side}: misses (${String(misses)}) != own OReb + opponent DREB/team (${String(claimed)})`);
     }
     const stintSecondsByPlayer = new Map<string, number>();
     let stintSeconds = 0;
@@ -122,21 +103,15 @@ export function checkFullCourtGameResult(result: FullCourtGameResult): string[] 
         failures.push(`${side}: stint repeats a player`);
       }
       if (stint.seconds < 0) failures.push(`${side}: stint has negative seconds`);
-      if (stint.startSeconds !== stintSeconds)
-        failures.push(`${side}: noncontiguous lineup stints`);
+      if (stint.startSeconds !== stintSeconds) failures.push(`${side}: noncontiguous lineup stints`);
       stintSeconds += stint.seconds;
       for (const playerId of stint.playerIds) {
         if (!ids.has(playerId)) failures.push(`${side}: stint includes unknown player ${playerId}`);
-        stintSecondsByPlayer.set(
-          playerId,
-          (stintSecondsByPlayer.get(playerId) ?? 0) + stint.seconds,
-        );
+        stintSecondsByPlayer.set(playerId, (stintSecondsByPlayer.get(playerId) ?? 0) + stint.seconds);
       }
     }
     if (stintSeconds !== team.liveSeconds) {
-      failures.push(
-        `${side}: stint seconds (${String(stintSeconds)}) != live seconds (${String(team.liveSeconds)})`,
-      );
+      failures.push(`${side}: stint seconds (${String(stintSeconds)}) != live seconds (${String(team.liveSeconds)})`);
     }
     for (const player of team.players) {
       if ((stintSecondsByPlayer.get(player.playerId) ?? 0) !== player.seconds) {
@@ -145,9 +120,7 @@ export function checkFullCourtGameResult(result: FullCourtGameResult): string[] 
     }
     const stintPoints = team.stints.reduce((sum, stint) => sum + stint.points, 0);
     if (stintPoints !== box.points) {
-      failures.push(
-        `${side}: stint points (${String(stintPoints)}) != team points (${String(box.points)})`,
-      );
+      failures.push(`${side}: stint points (${String(stintPoints)}) != team points (${String(box.points)})`);
     }
   }
 
@@ -158,9 +131,7 @@ export function checkFullCourtGameResult(result: FullCourtGameResult): string[] 
     failures.push('home and away live seconds differ');
   }
   if (result.periodScores.home.length !== 4 + result.overtimePeriods) {
-    failures.push(
-      `period count (${String(result.periodScores.home.length)}) != 4 + OT (${String(result.overtimePeriods)})`,
-    );
+    failures.push(`period count (${String(result.periodScores.home.length)}) != 4 + OT (${String(result.overtimePeriods)})`);
   }
   if (result.periodScores.home.length !== result.periodScores.away.length) {
     failures.push('period score lengths differ');
@@ -168,9 +139,7 @@ export function checkFullCourtGameResult(result: FullCourtGameResult): string[] 
   for (const side of ['home', 'away'] as const) {
     const total = result.periodScores[side].reduce((sum, value) => sum + value, 0);
     if (total !== result[side].box.points) {
-      failures.push(
-        `${side} period scores (${String(total)}) != ${side} points (${String(result[side].box.points)})`,
-      );
+      failures.push(`${side} period scores (${String(total)}) != ${side} points (${String(result[side].box.points)})`);
     }
   }
   if (result.largestDeficit !== undefined) {

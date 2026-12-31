@@ -44,8 +44,5 @@ export function aggregateFixedFivePlayerStats(
       p2Games.push(game.away.players);
     }
   }
-  return {
-    p1: aggregateRoomPlayerStats(p1Games).map(toFixedFiveLine),
-    p2: aggregateRoomPlayerStats(p2Games).map(toFixedFiveLine),
-  };
+  return { p1: aggregateRoomPlayerStats(p1Games).map(toFixedFiveLine), p2: aggregateRoomPlayerStats(p2Games).map(toFixedFiveLine) };
 }

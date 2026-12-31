@@ -1,5 +1,21 @@
-import { idSchema, playerVersionId, type FixedFiveRoomSnapshot, type FixedFiveWorkerTeam, type HoopRushManifest, type PeakPlayerSeason } from '@hoop-rush/data-contracts';
-import { createEngineContext, lockedOf, picksCommittedOf, toSimulationPlayer, type DraftReplay, type FixedFiveCandidate, type FixedFivePickRef, type RoomLogFacts } from '@hoop-rush/engine';
+import {
+  idSchema,
+  playerVersionId,
+  type FixedFiveRoomSnapshot,
+  type FixedFiveWorkerTeam,
+  type HoopRushManifest,
+  type PeakPlayerSeason,
+} from '@hoop-rush/data-contracts';
+import {
+  createEngineContext,
+  lockedOf,
+  picksCommittedOf,
+  toSimulationPlayer,
+  type DraftReplay,
+  type FixedFiveCandidate,
+  type FixedFivePickRef,
+  type RoomLogFacts,
+} from '@hoop-rush/engine';
 import type { FixedFiveSessionAssets } from '@hoop-rush/application/fixed-five';
 import { cachedAssets } from '#lib/assets/cached-assets.js';
 import { z } from 'zod';
@@ -13,19 +29,11 @@ export type FixedFiveAssets = FixedFiveSessionAssets;
 export type PickRef = FixedFivePickRef;
 
 const assets = cachedAssets(async (): Promise<FixedFiveAssets> => {
-  const [{ manifest, profile, bracket }, index] = await Promise.all([
-    loadRunPreamble(),
-    getPlayersIndex(),
-  ]);
+  const [{ manifest, profile, bracket }, index] = await Promise.all([loadRunPreamble(), getPlayersIndex()]);
   const catalog = buildClassicCatalog(manifest, index);
   const pool: FixedFiveCandidate[] = index.players.map((entry) => ({
     playerId: entry.playerId,
-    playerVersionId: playerVersionId(
-      entry.playerId,
-      entry.franchiseId,
-      entry.eraId,
-      entry.seasonKey,
-    ),
+    playerVersionId: playerVersionId(entry.playerId, entry.franchiseId, entry.eraId, entry.seasonKey),
     positions: [...entry.positionsPlayable],
     selectionScore: entry.selectionScore,
     franchiseId: entry.franchiseId,
@@ -63,11 +71,7 @@ export async function buildSimulationTeam(
   return { teamId, displayName, players: [a, b, c, d, e] };
 }
 
-export function overlaySnapshotProgress(
-  snapshot: FixedFiveRoomSnapshot,
-  replay: DraftReplay,
-  facts: RoomLogFacts,
-): FixedFiveRoomSnapshot {
+export function overlaySnapshotProgress(snapshot: FixedFiveRoomSnapshot, replay: DraftReplay, facts: RoomLogFacts): FixedFiveRoomSnapshot {
   return {
     ...snapshot,
     members: snapshot.members.map((member) => ({
@@ -104,10 +108,4 @@ export function saveActivityNow(roomId: string): void {
   }
 }
 
-export {
-  deriveEffectivePhase,
-  isFixedFiveDraftTurn,
-  roomLogFacts,
-  type DraftReplay,
-  type RoomLogFacts,
-} from '@hoop-rush/engine';
+export { deriveEffectivePhase, isFixedFiveDraftTurn, roomLogFacts, type DraftReplay, type RoomLogFacts } from '@hoop-rush/engine';

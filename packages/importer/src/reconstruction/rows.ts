@@ -1,17 +1,10 @@
 import { z } from 'zod';
 
-export const RECONSTRUCTION_SEASONS = [
-  '1979-80',
-  '1980-81',
-  '1981-82',
-  '1982-83',
-  '1983-84',
-] as const;
+export const RECONSTRUCTION_SEASONS = ['1979-80', '1980-81', '1981-82', '1982-83', '1983-84'] as const;
 
 export function seasonIndexFor(season: string): number {
   const index = RECONSTRUCTION_SEASONS.indexOf(season as (typeof RECONSTRUCTION_SEASONS)[number]);
-  if (index === -1)
-    return season < RECONSTRUCTION_SEASONS[0] ? 0 : RECONSTRUCTION_SEASONS.length - 1;
+  if (index === -1) return season < RECONSTRUCTION_SEASONS[0] ? 0 : RECONSTRUCTION_SEASONS.length - 1;
   return index;
 }
 
@@ -57,14 +50,7 @@ export interface RawFeatures {
 export interface FeatureContext {
   ftPriors: Record<PositionGroup, number>;
   twoPctMeans: Record<PositionGroup, number>;
-  missingDefaults: Record<
-    PositionGroup,
-    {
-      heightInches: number;
-      weightLbs: number;
-      age: number;
-    }
-  >;
+  missingDefaults: Record<PositionGroup, { heightInches: number; weightLbs: number; age: number }>;
 }
 
 function ratio(numerator: number | null, denominator: number | null): number | null {
@@ -78,8 +64,7 @@ export function extractRawFeatures(row: ReconstructionRow, context: FeatureConte
   const twoPctMean = context.twoPctMeans[group];
   const defaults = context.missingDefaults[group];
   const ftRatio = ratio(row.ftm, row.fta) ?? 0;
-  const ftPctShrunk =
-    row.ftm !== null && row.fta !== null ? (row.ftm + ftPrior * 80) / (row.fta + 80) : ftPrior;
+  const ftPctShrunk = row.ftm !== null && row.fta !== null ? (row.ftm + ftPrior * 80) / (row.fta + 80) : ftPrior;
   const twoPct = ratio(
     row.fgm !== null && row.tpm !== null ? row.fgm - row.tpm : null,
     row.fga !== null && row.tpa !== null ? row.fga - row.tpa : null,

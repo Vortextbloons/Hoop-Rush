@@ -1,64 +1,56 @@
 import { describe, expect, it } from 'bun:test';
 import type { SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
-import { HIGH_USAGE, RIM_ATTACK, buildScenarioTeam, entryOf, eventsOf, humanSlotMutation, plainSlots, runScenario, scenarioSlot, searchScenario, type ScenarioSlot } from './runtime-test-support.ts';
+import {
+  HIGH_USAGE,
+  RIM_ATTACK,
+  buildScenarioTeam,
+  entryOf,
+  eventsOf,
+  humanSlotMutation,
+  plainSlots,
+  runScenario,
+  scenarioSlot,
+  searchScenario,
+  type ScenarioSlot,
+} from './runtime-test-support.ts';
 
-const FOUL_MAGNET: Partial<SimulationTendencies> = {
-  ...HIGH_USAGE,
-  usageRate: 20,
-  shotRate: 30,
-  foulRate: 20,
-};
+const FOUL_MAGNET: Partial<SimulationTendencies> = { ...HIGH_USAGE, usageRate: 20, shotRate: 30, foulRate: 20 };
 
 describe('havoc tier-2 rules', () => {
   it('cancels the first turnover of a half without an opposing steal', () => {
     const human = buildScenarioTeam('human', humanSlotMutation('PG', 'possession-refund'));
-    const run = searchScenario(
-      24,
-      human,
-      buildScenarioTeam('opponent', plainSlots()),
-      (candidate) => candidate.tape.events.some((event) => event.kind === 'turnover-cancelled'),
+    const run = searchScenario(24, human, buildScenarioTeam('opponent', plainSlots()), (candidate) =>
+      candidate.tape.events.some((event) => event.kind === 'turnover-cancelled'),
     );
     expect(run, 'expected a canceled turnover').not.toBeNull();
     if (run === null) return;
     const cancellation = eventsOf(run, 'turnover-cancelled')[0];
     if (cancellation?.kind !== 'turnover-cancelled') throw new Error('missing cancellation');
-    const turnover = run.tape.events.find(
-      (event) => event.sequence === cancellation.originalSequence,
-    );
+    const turnover = run.tape.events.find((event) => event.sequence === cancellation.originalSequence);
     expect(turnover?.kind).toBe('turnover');
     const refund = eventsOf(run, 'possession-refund')[0];
     expect(refund?.kind).toBe('possession-refund');
     const after = run.tape.events.filter((event) => event.sequence > cancellation.sequence);
     const nextPossession = after.find((event) => event.kind === 'possession-start');
     const samePossessionEvents = after.filter(
-      (event) =>
-        event.kind !== 'possession-start' || event.possessionId === cancellation.possessionId,
+      (event) => event.kind !== 'possession-start' || event.possessionId === cancellation.possessionId,
     );
     expect(nextPossession).toBeDefined();
     expect(samePossessionEvents.length).toBeGreaterThan(0);
-    const line = run.result.home.participants.find(
-      (participant) => participant.instanceId === cancellation.playerInstanceId,
-    );
+    const line = run.result.home.participants.find((participant) => participant.instanceId === cancellation.playerInstanceId);
     const officialTurnovers = run.tape.events.filter(
       (event) =>
         event.kind === 'turnover' &&
         event.playerInstanceId === cancellation.playerInstanceId &&
-        !run.tape.events.some(
-          (candidate2) =>
-            candidate2.kind === 'turnover-cancelled' &&
-            candidate2.originalSequence === event.sequence,
-        ),
+        !run.tape.events.some((candidate2) => candidate2.kind === 'turnover-cancelled' && candidate2.originalSequence === event.sequence),
     ).length;
     expect(line?.turnovers).toBe(officialTurnovers);
   });
 
   it('grants and consumes a rebound-loop extra possession', () => {
     const human = buildScenarioTeam('human', humanSlotMutation('PG', 'rebound-loop'));
-    const run = searchScenario(
-      96,
-      human,
-      buildScenarioTeam('opponent', plainSlots()),
-      (candidate) => candidate.tape.events.some((event) => event.kind === 'rebound-loop'),
+    const run = searchScenario(96, human, buildScenarioTeam('opponent', plainSlots()), (candidate) =>
+      candidate.tape.events.some((event) => event.kind === 'rebound-loop'),
     );
     expect(run, 'expected a rebound-loop grant').not.toBeNull();
     if (run === null) return;
@@ -66,9 +58,7 @@ describe('havoc tier-2 rules', () => {
     if (loop?.kind !== 'rebound-loop') throw new Error('missing rebound loop');
     expect(loop.reboundOrdinal % 3).toBe(0);
     expect(loop.granted).toBeGreaterThanOrEqual(1);
-    const started = run.tape.events.find(
-      (event) => event.kind === 'extra-possession' && event.outcome === 'started',
-    );
+    const started = run.tape.events.find((event) => event.kind === 'extra-possession' && event.outcome === 'started');
     expect(started).toBeDefined();
     if (started?.kind === 'extra-possession' && started.possessionId !== null) {
       const possessionStart = run.tape.events.find(
@@ -84,11 +74,8 @@ describe('havoc tier-2 rules', () => {
 
   it('grants two free throws on an and-one', () => {
     const human = buildScenarioTeam('human', humanSlotMutation('PG', 'and-one-machine'));
-    const run = searchScenario(
-      48,
-      human,
-      buildScenarioTeam('opponent', plainSlots()),
-      (candidate) => candidate.tape.events.some((event) => event.kind === 'and-one-bonus'),
+    const run = searchScenario(48, human, buildScenarioTeam('opponent', plainSlots()), (candidate) =>
+      candidate.tape.events.some((event) => event.kind === 'and-one-bonus'),
     );
     expect(run, 'expected an and-one').not.toBeNull();
     if (run === null) return;
@@ -108,9 +95,7 @@ describe('havoc tier-2 rules', () => {
     );
     const firstTrip = attempts.slice(0, 2);
     expect(firstTrip.length).toBeGreaterThanOrEqual(2);
-    expect(
-      firstTrip.filter((event) => event.kind === 'free-throw-attempt' && event.bonus).length,
-    ).toBe(1);
+    expect(firstTrip.filter((event) => event.kind === 'free-throw-attempt' && event.bonus).length).toBe(1);
   });
 
   it('arms the bounty only on the highest-ranked opponent starter', () => {
@@ -121,14 +106,8 @@ describe('havoc tier-2 rules', () => {
       vertical: 99,
       perimeterDefense: 40,
     };
-    const human = buildScenarioTeam('human', [
-      scenarioSlot('PG', ['the-bounty'], { ratings: blockerRatings }),
-      ...plainSlots().slice(1),
-    ]);
-    const awaySlots: ScenarioSlot[] = plainSlots().map((entry, index) => ({
-      ...entry,
-      overall: index === 4 ? 99 : 70 + index,
-    }));
+    const human = buildScenarioTeam('human', [scenarioSlot('PG', ['the-bounty'], { ratings: blockerRatings }), ...plainSlots().slice(1)]);
+    const awaySlots: ScenarioSlot[] = plainSlots().map((entry, index) => ({ ...entry, overall: index === 4 ? 99 : 70 + index }));
     const away = buildScenarioTeam('opponent', awaySlots);
     const topTarget = away.starters.find((starter) => starter.source.originalOverall === 99);
     expect(topTarget).toBeDefined();
@@ -137,16 +116,12 @@ describe('havoc tier-2 rules', () => {
     );
     expect(run, 'expected a bounty arm').not.toBeNull();
     if (run === null) return;
-    const armed = eventsOf(run, 'bounty').filter(
-      (event) => event.kind === 'bounty' && event.outcome === 'armed',
-    );
+    const armed = eventsOf(run, 'bounty').filter((event) => event.kind === 'bounty' && event.outcome === 'armed');
     for (const event of armed) {
       if (event.kind !== 'bounty') continue;
       expect(event.blockedInstanceId).toBe(topTarget?.instanceId as string | null);
     }
-    const consumed = run.tape.events.find(
-      (event) => event.kind === 'bounty' && event.outcome === 'consumed',
-    );
+    const consumed = run.tape.events.find((event) => event.kind === 'bounty' && event.outcome === 'consumed');
     if (consumed?.kind === 'bounty') {
       const entry = entryOf(run, consumed.scoringSequence);
       expect(entry?.multipliers).toContainEqual({ source: 'the-bounty', factor: 3 });
@@ -155,11 +130,8 @@ describe('havoc tier-2 rules', () => {
 
   it('relieves charged fouls with foul thief without erasing history', () => {
     const human = buildScenarioTeam('human', humanSlotMutation('PG', 'foul-thief'));
-    const run = searchScenario(
-      96,
-      human,
-      buildScenarioTeam('opponent', plainSlots()),
-      (candidate) => candidate.tape.events.some((event) => event.kind === 'foul-relief'),
+    const run = searchScenario(96, human, buildScenarioTeam('opponent', plainSlots()), (candidate) =>
+      candidate.tape.events.some((event) => event.kind === 'foul-relief'),
     );
     expect(run, 'expected foul-thief relief').not.toBeNull();
     if (run === null) return;
@@ -173,9 +145,7 @@ describe('havoc tier-2 rules', () => {
         event.shooterInstanceId === relief.ownerInstanceId,
     );
     expect(drawn.length % 2).toBe(0);
-    const line = run.result.home.participants.find(
-      (participant) => participant.instanceId === relief.ownerInstanceId,
-    );
+    const line = run.result.home.participants.find((participant) => participant.instanceId === relief.ownerInstanceId);
     expect(line?.chargedFouls).toBeLessThanOrEqual(line?.fouls ?? 0);
   });
 });
@@ -185,10 +155,7 @@ describe('havoc fouls and replacements', () => {
     const foulProne: Partial<SimulationTendencies> = { ...FOUL_MAGNET, foulRate: 20 };
     const humanSlots: ScenarioSlot[] = plainSlots().map((entry, index) =>
       index === 4
-        ? scenarioSlot('C', [], {
-            ratings: { ...RIM_ATTACK, strength: 99, interiorDefense: 99, defensiveIq: 10 },
-            tendencies: foulProne,
-          })
+        ? scenarioSlot('C', [], { ratings: { ...RIM_ATTACK, strength: 99, interiorDefense: 99, defensiveIq: 10 }, tendencies: foulProne })
         : scenarioSlot(entry.slot, [], {
             ratings: { ...RIM_ATTACK, strength: 25, interiorDefense: 25, defensiveIq: 60 },
             tendencies: { ...entry.tendencies, foulRate: 0 },
@@ -213,35 +180,24 @@ describe('havoc fouls and replacements', () => {
         human.starters.some((starter) => starter.instanceId === event.outInstanceId),
     );
     if (substitution?.kind !== 'substitution') throw new Error('missing substitution');
-    const replacement = run.input.home.replacements.find(
-      (candidate) => candidate.instanceId === substitution.inInstanceId,
-    );
+    const replacement = run.input.home.replacements.find((candidate) => candidate.instanceId === substitution.inInstanceId);
     expect(replacement).toBeDefined();
     expect(replacement?.kind).toBe('replacement');
     expect(replacement?.ownerInstanceId).toBe(substitution.outInstanceId);
-    const outLine = run.result.home.participants.find(
-      (participant) => participant.instanceId === substitution.outInstanceId,
-    );
+    const outLine = run.result.home.participants.find((participant) => participant.instanceId === substitution.outInstanceId);
     expect(outLine?.fouls).toBeGreaterThanOrEqual(6);
-    const replacementLine = run.result.home.participants.find(
-      (participant) => participant.instanceId === substitution.inInstanceId,
-    );
+    const replacementLine = run.result.home.participants.find((participant) => participant.instanceId === substitution.inInstanceId);
     expect(replacementLine).toBeDefined();
 
     const technicalRun = searchScenario(
       160,
       human,
       away,
-      (candidate) =>
-        candidate.tape.events.some(
-          (event) => event.kind === 'foul' && event.technicalFreeThrows === 1,
-        ),
+      (candidate) => candidate.tape.events.some((event) => event.kind === 'foul' && event.technicalFreeThrows === 1),
       'havoc-tech',
     );
     if (technicalRun !== null) {
-      const technical = technicalRun.tape.events.find(
-        (event) => event.kind === 'foul' && event.technicalFreeThrows === 1,
-      );
+      const technical = technicalRun.tape.events.find((event) => event.kind === 'foul' && event.technicalFreeThrows === 1);
       if (technical?.kind === 'foul') {
         const fouler = [
           ...technicalRun.input.home.starters,
@@ -263,9 +219,7 @@ describe('havoc tier-3 rules', () => {
       ...plainSlots().slice(2),
     ]);
     const run = runScenario(human, buildScenarioTeam('opponent', plainSlots()), 'havoc-clones-0');
-    const entered = run.tape.events.filter(
-      (event) => event.kind === 'clone' && event.outcome === 'entered',
-    );
+    const entered = run.tape.events.filter((event) => event.kind === 'clone' && event.outcome === 'entered');
     expect(entered.length).toBe(2);
     expect(run.result.home.participants.length).toBe(7);
     const clones = run.result.home.participants.filter((line) => line.kind === 'clone');
@@ -278,9 +232,7 @@ describe('havoc tier-3 rules', () => {
       ...run.result.home.participants.map((line) => line.instanceId),
       ...run.result.away.participants.map((line) => line.instanceId),
     ]);
-    expect(cloneInstances.size).toBe(
-      run.result.home.participants.length + run.result.away.participants.length,
-    );
+    expect(cloneInstances.size).toBe(run.result.home.participants.length + run.result.away.participants.length);
     for (const assist of run.tape.events) {
       if (assist.kind !== 'assist') continue;
       expect(assist.assisterInstanceId).not.toBe(assist.scorerInstanceId);
@@ -294,9 +246,7 @@ describe('havoc tier-3 rules', () => {
     let twelveSecondViolations = 0;
     for (let index = 0; index < 8; index += 1) {
       const run = runScenario(human, away, `havoc-time-${String(index)}`);
-      const tipoffEvents = run.tape.events.filter(
-        (event) => event.kind === 'time-lord' && event.source === 'tipoff',
-      );
+      const tipoffEvents = run.tape.events.filter((event) => event.kind === 'time-lord' && event.source === 'tipoff');
       expect(tipoffEvents.length).toBe(2);
       for (const event of tipoffEvents) {
         if (event.kind !== 'time-lord') continue;
@@ -342,15 +292,7 @@ describe('havoc tier-3 rules', () => {
       let attempts = 0;
       let violations = 0;
       for (let index = 0; index < 6; index += 1) {
-        const run = runScenario(
-          human,
-          away,
-          `havoc-rush-pace-${String(pace)}-${String(index)}`,
-          1,
-          {
-            pace,
-          },
-        );
+        const run = runScenario(human, away, `havoc-rush-pace-${String(pace)}-${String(index)}`, 1, { pace });
         for (const event of run.tape.events) {
           if (event.kind === 'shot-attempt' && event.side === 'opponent') attempts += 1;
           if (event.kind === 'shot-clock-violation' && event.limitSeconds === 12) {
@@ -368,47 +310,29 @@ describe('havoc tier-3 rules', () => {
       scenarioSlot('PG', ['body-snatcher'], { tendencies: ownerTendencies }),
       ...plainSlots().slice(1),
     ]);
-    const awaySlots: ScenarioSlot[] = plainSlots().map((entry, index) => ({
-      ...entry,
-      overall: index === 4 ? 95 : 70 + index,
-    }));
+    const awaySlots: ScenarioSlot[] = plainSlots().map((entry, index) => ({ ...entry, overall: index === 4 ? 95 : 70 + index }));
     const away = buildScenarioTeam('opponent', awaySlots);
     const run = searchScenario(96, human, away, (candidate) =>
-      candidate.tape.events.some(
-        (event) => event.kind === 'body-snatcher' && event.outcome === 'applied',
-      ),
+      candidate.tape.events.some((event) => event.kind === 'body-snatcher' && event.outcome === 'applied'),
     );
     expect(run, 'expected a body snatcher application').not.toBeNull();
     if (run === null) return;
-    const applied = eventsOf(run, 'body-snatcher').filter(
-      (event) => event.kind === 'body-snatcher' && event.outcome === 'applied',
-    );
+    const applied = eventsOf(run, 'body-snatcher').filter((event) => event.kind === 'body-snatcher' && event.outcome === 'applied');
     expect(applied.length).toBe(1);
     const firstApplied = applied[0];
     if (firstApplied?.kind !== 'body-snatcher') throw new Error('missing applied event');
     const target = away.starters.find((starter) => starter.source.originalOverall === 95);
     expect(firstApplied.targetInstanceId).toBe(target?.instanceId as string);
     const targetId = firstApplied.targetInstanceId;
-    const targetReplaced = run.tape.events.some(
-      (event) => event.kind === 'substitution' && event.outInstanceId === targetId,
-    );
+    const targetReplaced = run.tape.events.some((event) => event.kind === 'substitution' && event.outInstanceId === targetId);
     if (targetReplaced) {
-      expect(
-        run.tape.events.filter(
-          (event) => event.kind === 'body-snatcher' && event.outcome === 'applied',
-        ).length,
-      ).toBe(1);
+      expect(run.tape.events.filter((event) => event.kind === 'body-snatcher' && event.outcome === 'applied').length).toBe(1);
     }
     const ownerExited = run.tape.events.some(
-      (event) =>
-        event.kind === 'substitution' && event.outInstanceId === firstApplied.ownerInstanceId,
+      (event) => event.kind === 'substitution' && event.outInstanceId === firstApplied.ownerInstanceId,
     );
     if (ownerExited) {
-      expect(
-        run.tape.events.some(
-          (event) => event.kind === 'body-snatcher' && event.outcome === 'ended',
-        ),
-      ).toBe(true);
+      expect(run.tape.events.some((event) => event.kind === 'body-snatcher' && event.outcome === 'ended')).toBe(true);
     }
   });
 
@@ -416,9 +340,7 @@ describe('havoc tier-3 rules', () => {
     const human = buildScenarioTeam('human', humanSlotMutation('PG', 'the-great-equalizer'));
     const away = buildScenarioTeam('opponent', plainSlots());
     const run = runScenario(human, away, 'havoc-equalizer');
-    const applied = run.tape.events.find(
-      (event) => event.kind === 'great-equalizer' && event.outcome === 'applied',
-    );
+    const applied = run.tape.events.find((event) => event.kind === 'great-equalizer' && event.outcome === 'applied');
     expect(applied).toBeDefined();
     if (applied?.kind !== 'great-equalizer') throw new Error('missing equalizer');
     const opponentStarters = new Set(away.starters.map((starter) => starter.instanceId));
@@ -436,13 +358,7 @@ describe('havoc overtime and free throws', () => {
   it('plays overtime periods with powers preserved', () => {
     const human = buildScenarioTeam('human', humanSlotMutation('PG', 'the-great-equalizer'));
     const away = buildScenarioTeam('opponent', plainSlots());
-    const run = searchScenario(
-      384,
-      human,
-      away,
-      (candidate) => candidate.result.overtimePeriods > 0,
-      'havoc-ot',
-    );
+    const run = searchScenario(384, human, away, (candidate) => candidate.result.overtimePeriods > 0, 'havoc-ot');
     expect(run, 'expected an overtime game').not.toBeNull();
     if (run === null) return;
     expect(run.result.home.periods.length).toBe(4 + run.result.overtimePeriods);
@@ -454,29 +370,16 @@ describe('havoc overtime and free throws', () => {
   });
 
   it('gifts the opponent a point per miss under double or nothing without doubling free throws', () => {
-    const human = buildScenarioTeam('human', [
-      scenarioSlot('PG', ['double-or-nothing']),
-      ...plainSlots().slice(1),
-    ]);
-    const run = searchScenario(
-      24,
-      human,
-      buildScenarioTeam('opponent', plainSlots()),
-      (candidate) =>
-        candidate.tape.scoring.some(
-          (entry) =>
-            entry.kind === 'bonus' &&
-            entry.addends.some(
-              (addend) => addend.source === 'double-or-nothing' && addend.points === 1,
-            ),
-        ),
+    const human = buildScenarioTeam('human', [scenarioSlot('PG', ['double-or-nothing']), ...plainSlots().slice(1)]);
+    const run = searchScenario(24, human, buildScenarioTeam('opponent', plainSlots()), (candidate) =>
+      candidate.tape.scoring.some(
+        (entry) => entry.kind === 'bonus' && entry.addends.some((addend) => addend.source === 'double-or-nothing' && addend.points === 1),
+      ),
     );
     expect(run, 'expected a double-or-nothing miss gift').not.toBeNull();
     if (run === null) return;
     const gifts = run.tape.scoring.filter(
-      (entry) =>
-        entry.kind === 'bonus' &&
-        entry.addends.some((addend) => addend.source === 'double-or-nothing'),
+      (entry) => entry.kind === 'bonus' && entry.addends.some((addend) => addend.source === 'double-or-nothing'),
     );
     expect(gifts.length).toBeGreaterThan(0);
     for (const gift of gifts) {
@@ -494,11 +397,8 @@ describe('havoc overtime and free throws', () => {
   it('grants the opponent an extra free throw on double or nothing fouls', () => {
     const human = buildScenarioTeam('human', humanSlotMutation('PG', 'double-or-nothing'));
     const ownerInstanceId = human.starters[0]?.instanceId ?? '';
-    const run = searchScenario(
-      48,
-      human,
-      buildScenarioTeam('opponent', plainSlots()),
-      (candidate) => candidate.tape.events.some((event) => event.kind === 'double-or-nothing-foul'),
+    const run = searchScenario(48, human, buildScenarioTeam('opponent', plainSlots()), (candidate) =>
+      candidate.tape.events.some((event) => event.kind === 'double-or-nothing-foul'),
     );
     expect(run, 'expected a double or nothing foul gift').not.toBeNull();
     if (run === null) return;
@@ -518,9 +418,7 @@ describe('havoc overtime and free throws', () => {
           event.possessionId === foul.possessionId &&
           event.sequence > foul.sequence,
       );
-      expect(attempts.length).toBeGreaterThanOrEqual(
-        foul.freeThrowsAwarded + foul.technicalFreeThrows + 1,
-      );
+      expect(attempts.length).toBeGreaterThanOrEqual(foul.freeThrowsAwarded + foul.technicalFreeThrows + 1);
     }
   });
 
@@ -530,11 +428,8 @@ describe('havoc overtime and free throws', () => {
       scenarioSlot('SG', ['reverse-basketball']),
       ...plainSlots().slice(2),
     ]);
-    const run = searchScenario(
-      48,
-      human,
-      buildScenarioTeam('opponent', plainSlots()),
-      (candidate) => candidate.tape.events.some((event) => event.kind === 'four-point-dunk'),
+    const run = searchScenario(48, human, buildScenarioTeam('opponent', plainSlots()), (candidate) =>
+      candidate.tape.events.some((event) => event.kind === 'four-point-dunk'),
     );
     expect(run, 'expected a four-point dunk scenario').not.toBeNull();
     if (run === null) return;
@@ -556,23 +451,17 @@ describe('havoc team-wide powers and physical mechanisms', () => {
     const away = buildScenarioTeam('opponent', plainSlots());
     const run = searchScenario(8, human, away, (candidate) =>
       candidate.tape.scoring.some(
-        (entry) =>
-          entry.kind === 'field-goal' &&
-          entry.multipliers.some((multiplier) => multiplier.source === 'double-or-nothing'),
+        (entry) => entry.kind === 'field-goal' && entry.multipliers.some((multiplier) => multiplier.source === 'double-or-nothing'),
       ),
     );
     expect(run, 'expected a doubled field goal').not.toBeNull();
     if (run === null) return;
     const doubled = run.tape.scoring.find(
-      (entry) =>
-        entry.kind === 'field-goal' &&
-        entry.multipliers.some((multiplier) => multiplier.source === 'double-or-nothing'),
+      (entry) => entry.kind === 'field-goal' && entry.multipliers.some((multiplier) => multiplier.source === 'double-or-nothing'),
     );
     expect(doubled).toBeDefined();
     if (doubled === undefined) return;
-    expect(
-      doubled.multipliers.filter((multiplier) => multiplier.source === 'double-or-nothing').length,
-    ).toBe(1);
+    expect(doubled.multipliers.filter((multiplier) => multiplier.source === 'double-or-nothing').length).toBe(1);
     expect(doubled.owners.length).toBe(2);
   });
 
@@ -589,9 +478,7 @@ describe('havoc team-wide powers and physical mechanisms', () => {
     const away = buildScenarioTeam('opponent', plainSlots());
     const pgInstanceId = human.starters[0]?.instanceId ?? '';
     const run = searchScenario(96, human, away, (candidate) => {
-      const substitution = candidate.tape.events.find(
-        (event) => event.kind === 'substitution' && event.outInstanceId === pgInstanceId,
-      );
+      const substitution = candidate.tape.events.find((event) => event.kind === 'substitution' && event.outInstanceId === pgInstanceId);
       if (substitution === undefined) return false;
       return candidate.tape.scoring.some(
         (entry) =>
@@ -602,9 +489,7 @@ describe('havoc team-wide powers and physical mechanisms', () => {
     });
     expect(run, 'expected a game where one double owner exits').not.toBeNull();
     if (run === null) return;
-    const substitution = run.tape.events.find(
-      (event) => event.kind === 'substitution' && event.outInstanceId === pgInstanceId,
-    );
+    const substitution = run.tape.events.find((event) => event.kind === 'substitution' && event.outInstanceId === pgInstanceId);
     if (substitution === undefined) return;
     const laterEntries = run.tape.scoring.filter(
       (entry) =>
@@ -621,48 +506,23 @@ describe('havoc team-wide powers and physical mechanisms', () => {
   it('changes simulation outcomes when runtime mechanisms are active', () => {
     const away = buildScenarioTeam('opponent', plainSlots());
     const without = buildScenarioTeam('human', plainSlots());
-    const cases: Array<{
-      label: string;
-      build: () => ReturnType<typeof buildScenarioTeam>;
-    }> = [
+    const cases: Array<{ label: string; build: () => ReturnType<typeof buildScenarioTeam> }> = [
       {
         label: 'body-snatcher',
-        build: () =>
-          buildScenarioTeam('human', [
-            scenarioSlot('PG', ['body-snatcher']),
-            ...plainSlots().slice(1),
-          ]),
+        build: () => buildScenarioTeam('human', [scenarioSlot('PG', ['body-snatcher']), ...plainSlots().slice(1)]),
       },
       {
         label: 'the-great-equalizer',
-        build: () =>
-          buildScenarioTeam('human', [
-            scenarioSlot('PG', ['the-great-equalizer']),
-            ...plainSlots().slice(1),
-          ]),
+        build: () => buildScenarioTeam('human', [scenarioSlot('PG', ['the-great-equalizer']), ...plainSlots().slice(1)]),
       },
-      {
-        label: 'time-lord',
-        build: () =>
-          buildScenarioTeam('human', [scenarioSlot('PG', ['time-lord']), ...plainSlots().slice(1)]),
-      },
-      {
-        label: 'clone-army',
-        build: () =>
-          buildScenarioTeam('human', [
-            scenarioSlot('PG', ['clone-army']),
-            ...plainSlots().slice(1),
-          ]),
-      },
+      { label: 'time-lord', build: () => buildScenarioTeam('human', [scenarioSlot('PG', ['time-lord']), ...plainSlots().slice(1)]) },
+      { label: 'clone-army', build: () => buildScenarioTeam('human', [scenarioSlot('PG', ['clone-army']), ...plainSlots().slice(1)]) },
       {
         label: 'reach',
         build: () =>
           buildScenarioTeam(
             'human',
-            plainSlots().map((entry) => ({
-              ...entry,
-              physical: { reachUnits: 2, wingspanDeltaInches: 18 },
-            })),
+            plainSlots().map((entry) => ({ ...entry, physical: { reachUnits: 2, wingspanDeltaInches: 18 } })),
           ),
       },
       {

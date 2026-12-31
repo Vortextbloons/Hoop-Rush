@@ -101,18 +101,12 @@ function seasonBuildPairQuotas(teamIds: readonly string[]): SeasonSchedulePairQu
     }
   }
   if (remaining !== 0) {
-    throw new Error(
-      `league schedule: could not distribute ${String(extraNeeded)} extra games for ${String(n)} teams`,
-    );
+    throw new Error(`league schedule: could not distribute ${String(extraNeeded)} extra games for ${String(n)} teams`);
   }
   if (oddNeighbors % 2 !== 0) {
     const antipodal = classes[classes.length - 1];
     const nearest = classes[classes.length - 2];
-    if (
-      antipodal !== undefined &&
-      nearest !== undefined &&
-      2 * antipodal.degree === nearest.degree
-    ) {
+    if (antipodal !== undefined && nearest !== undefined && 2 * antipodal.degree === nearest.degree) {
       const antiExtra = extraByDistance.get(antipodal.distance) ?? 0;
       const nearExtra = extraByDistance.get(nearest.distance) ?? 0;
       if (antiExtra === 0 && nearExtra >= 1) {
@@ -194,16 +188,12 @@ function seasonHomeSequence(quota: SeasonSchedulePairQuota): SeasonOrientedGame[
   return sequence;
 }
 
-function seasonBuildCycleSchedule(options: ResolvedSeasonScheduleOptions): {
-  games: SeasonScheduleGame[];
-} {
+function seasonBuildCycleSchedule(options: ResolvedSeasonScheduleOptions): { games: SeasonScheduleGame[] } {
   const teamIds = options.teams.map((team) => team.teamId);
   const rng = createRng(havocInstanceSeed(options.runSeed, options.seedNamespace.order));
   const ordered = shuffle(teamIds, rng);
   const quotas = seasonBuildPairQuotas(ordered);
-  const quotaByPair = new Map(
-    quotas.map((quota) => [leaguePairKey(quota.left, quota.right), quota]),
-  );
+  const quotaByPair = new Map(quotas.map((quota) => [leaguePairKey(quota.left, quota.right), quota]));
   const copyIndexByPair = new Map<string, number>();
   const orientedFor = (a: string, b: string): SeasonOrientedGame => {
     const key = leaguePairKey(a, b);
@@ -256,14 +246,9 @@ function seasonBuildCycleSchedule(options: ResolvedSeasonScheduleOptions): {
       slotsGames.push(slotA, slotB);
     }
   }
-  const shuffledSlots = shuffle(
-    slotsGames,
-    createRng(havocInstanceSeed(options.runSeed, options.seedNamespace.slots)),
-  );
+  const shuffledSlots = shuffle(slotsGames, createRng(havocInstanceSeed(options.runSeed, options.seedNamespace.slots)));
   if (shuffledSlots.length !== 82) {
-    throw new Error(
-      `league schedule: built ${String(shuffledSlots.length)} slots, expected 82 for ${String(n)} teams`,
-    );
+    throw new Error(`league schedule: built ${String(shuffledSlots.length)} slots, expected 82 for ${String(n)} teams`);
   }
   const dayOffsetForSlot = options.dayOffsetForSlot ?? seasonScheduleDayOffset;
   const prefix = options.gameIdPrefix ?? 'rw';
@@ -283,31 +268,20 @@ function seasonBuildCycleSchedule(options: ResolvedSeasonScheduleOptions): {
   return { games };
 }
 
-function seasonDistanceExtra(
-  ordered: readonly string[],
-  quotas: readonly SeasonSchedulePairQuota[],
-  distance: number,
-): number {
+function seasonDistanceExtra(ordered: readonly string[], quotas: readonly SeasonSchedulePairQuota[], distance: number): number {
   const n = ordered.length;
   const a = ordered[0] ?? '';
   const b = ordered[distance % n] ?? '';
-  const quota = quotas.find(
-    (candidate) => leaguePairKey(candidate.left, candidate.right) === leaguePairKey(a, b),
-  );
+  const quota = quotas.find((candidate) => leaguePairKey(candidate.left, candidate.right) === leaguePairKey(a, b));
   if (quota === undefined) throw new Error('league schedule: distance quota missing');
   return quota.games - 2;
 }
 
-function seasonBuildEvenQuotas(
-  options: ResolvedSeasonScheduleOptions,
-  ordered: readonly string[],
-): SeasonSchedulePairQuota[] | null {
+function seasonBuildEvenQuotas(options: ResolvedSeasonScheduleOptions, ordered: readonly string[]): SeasonSchedulePairQuota[] | null {
   const n = ordered.length;
   const extraNeeded = 84 - 2 * n;
   if (extraNeeded < 0) return null;
-  const conferenceOf = new Map<string, string>(
-    options.teams.map((team) => [team.teamId, team.conference]),
-  );
+  const conferenceOf = new Map<string, string>(options.teams.map((team) => [team.teamId, team.conference]));
   const quotas = new Map<string, SeasonSchedulePairQuota>();
   const east = ordered.filter((teamId) => conferenceOf.get(teamId) === 'east');
   const west = ordered.filter((teamId) => conferenceOf.get(teamId) === 'west');
@@ -398,8 +372,7 @@ function seasonBuildEvenQuotas(
   for (const quota of quotas.values()) {
     perTeam.set(quota.left, (perTeam.get(quota.left) ?? 0) + quota.games);
     perTeam.set(quota.right, (perTeam.get(quota.right) ?? 0) + quota.games);
-    const leftHome =
-      quota.games === 3 ? (quota.extraHomeTeamId === quota.left ? 2 : 1) : quota.games / 2;
+    const leftHome = quota.games === 3 ? (quota.extraHomeTeamId === quota.left ? 2 : 1) : quota.games / 2;
     homePerTeam.set(quota.left, (homePerTeam.get(quota.left) ?? 0) + leftHome);
     homePerTeam.set(quota.right, (homePerTeam.get(quota.right) ?? 0) + (quota.games - leftHome));
   }
@@ -409,25 +382,15 @@ function seasonBuildEvenQuotas(
   return [...quotas.values()];
 }
 
-function seasonBuildEvenSchedule(
-  options: ResolvedSeasonScheduleOptions,
-  ordered: readonly string[],
-): SeasonScheduleGame[] | null {
+function seasonBuildEvenSchedule(options: ResolvedSeasonScheduleOptions, ordered: readonly string[]): SeasonScheduleGame[] | null {
   const quotas = seasonBuildEvenQuotas(options, ordered);
   if (quotas === null) return null;
-  const quotaByPair = new Map(
-    quotas.map((quota) => [leaguePairKey(quota.left, quota.right), quota]),
-  );
+  const quotaByPair = new Map(quotas.map((quota) => [leaguePairKey(quota.left, quota.right), quota]));
   const dayOffsetForSlot = options.dayOffsetForSlot ?? seasonScheduleDayOffset;
   const prefix = options.gameIdPrefix ?? 'rw';
   for (let attempt = 0; attempt < 40; attempt += 1) {
-    const rng = createRng(
-      havocInstanceSeed(options.runSeed, options.seedNamespace.even, attempt),
-      attempt,
-    );
-    const pairGames = new Map<string, number>(
-      quotas.map((quota) => [leaguePairKey(quota.left, quota.right), quota.games]),
-    );
+    const rng = createRng(havocInstanceSeed(options.runSeed, options.seedNamespace.even, attempt), attempt);
+    const pairGames = new Map<string, number>(quotas.map((quota) => [leaguePairKey(quota.left, quota.right), quota.games]));
     const rounds = planPerfectMatchingRounds({ pairGames, teams: ordered, rounds: 82, rng });
     if (rounds === null) continue;
     const seen = new Map<string, number>();
@@ -440,8 +403,7 @@ function seasonBuildEvenSchedule(
         if (quota === undefined) continue;
         const ordinal = seen.get(key) ?? 0;
         seen.set(key, ordinal + 1);
-        const leftHome =
-          quota.games === 3 ? (quota.extraHomeTeamId === quota.left ? 2 : 1) : quota.games / 2;
+        const leftHome = quota.games === 3 ? (quota.extraHomeTeamId === quota.left ? 2 : 1) : quota.games / 2;
         const leftIsHome = leftIsHomeAtOrdinal(ordinal, leftHome, quota.games);
         const homeTeamId = leftIsHome ? quota.left : quota.right;
         const awayTeamId = leftIsHome ? quota.right : quota.left;
@@ -467,20 +429,14 @@ export interface SeasonScheduleOptions {
   readonly seedNamespace?: SeasonScheduleSeedNamespace;
 }
 
-export function buildLeagueSeasonSchedule(options: SeasonScheduleOptions): {
-  games: SeasonScheduleGame[];
-} {
+export function buildLeagueSeasonSchedule(options: SeasonScheduleOptions): { games: SeasonScheduleGame[] } {
   const seedNamespace = options.seedNamespace ?? REWRITE_SCHEDULE_SEED_NAMESPACE;
   const withNamespace: ResolvedSeasonScheduleOptions = { ...options, seedNamespace };
   const teamIds = withNamespace.teams.map((team) => team.teamId);
-  const ordered = shuffle(
-    teamIds,
-    createRng(havocInstanceSeed(withNamespace.runSeed, seedNamespace.order)),
-  );
+  const ordered = shuffle(teamIds, createRng(havocInstanceSeed(withNamespace.runSeed, seedNamespace.order)));
   const games =
     withNamespace.teams.length % 2 === 0
-      ? (seasonBuildEvenSchedule(withNamespace, ordered) ??
-        seasonBuildCycleSchedule(withNamespace).games)
+      ? (seasonBuildEvenSchedule(withNamespace, ordered) ?? seasonBuildCycleSchedule(withNamespace).games)
       : seasonBuildCycleSchedule(withNamespace).games;
   return { games };
 }
@@ -493,23 +449,16 @@ export interface RoundRobinScheduleOptions {
   readonly dayOffsetForSlot?: (slot: number) => number;
 }
 
-export function buildRoundRobinSeasonSchedule(options: RoundRobinScheduleOptions): {
-  games: SeasonScheduleGame[];
-} {
+export function buildRoundRobinSeasonSchedule(options: RoundRobinScheduleOptions): { games: SeasonScheduleGame[] } {
   const slots = options.slots ?? 82;
   const teamIds = options.teams.map((team) => team.teamId);
   if (teamIds.length < 2 || teamIds.length % 2 !== 0) {
-    throw new Error(
-      `league schedule: round-robin needs an even team count >= 2 (got ${String(teamIds.length)})`,
-    );
+    throw new Error(`league schedule: round-robin needs an even team count >= 2 (got ${String(teamIds.length)})`);
   }
   if (!Number.isInteger(slots) || slots < 1) {
     throw new Error(`league schedule: slots must be positive (got ${String(slots)})`);
   }
-  const ordered = shuffle(
-    teamIds,
-    createRng(havocInstanceSeed(options.runSeed, 'round-robin-order-v1')),
-  );
+  const ordered = shuffle(teamIds, createRng(havocInstanceSeed(options.runSeed, 'round-robin-order-v1')));
   const n = ordered.length;
   const rounds = n - 1;
   const fixed = ordered[0];

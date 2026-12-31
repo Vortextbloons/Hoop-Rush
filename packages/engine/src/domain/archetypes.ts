@@ -1,4 +1,5 @@
-import type { SimulationPlayer } from '@hoop-rush/data-contracts';export function creationScore(player: SimulationPlayer): number {
+import type { SimulationPlayer } from '@hoop-rush/data-contracts';
+export function creationScore(player: SimulationPlayer): number {
   const r = player.ratings;
   return (r.ballHandling * 0.4 + r.passing * 0.35 + r.offensiveIq * 0.25) / 100;
 }

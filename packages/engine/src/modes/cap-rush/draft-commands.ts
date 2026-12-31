@@ -12,12 +12,7 @@ export function applyCapRushCommand(
 ): CapRushCommandOutcome {
   switch (command.command) {
     case 'create-cap-rush-draft':
-      return rejectCapRushCommand(
-        state,
-        command,
-        'phase-mismatch',
-        'a cap rush draft already exists for this run',
-      );
+      return rejectCapRushCommand(state, command, 'phase-mismatch', 'a cap rush draft already exists for this run');
     case 'choose-cap-rush-position':
     case 'reroll-cap-rush-offer':
     case 'sign-cap-rush-card':

@@ -8,11 +8,7 @@
     CapRushSpinReceipt,
   } from '@hoop-rush/data-contracts';
   import { CAP_RUSH_CAP_LINE_DOLLARS, capRushConferenceRoundName } from '@hoop-rush/data-contracts';
-  import {
-    capRushLeagueMvp,
-    capRushMultiplayerSeatRecord,
-    havocMutationDefinitionOf,
-  } from '@hoop-rush/engine';
+  import { capRushLeagueMvp, capRushMultiplayerSeatRecord, havocMutationDefinitionOf } from '@hoop-rush/engine';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import AchievementReveal from '#lib/features/profile/AchievementReveal.svelte';
@@ -27,21 +23,10 @@
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import SeriesRecap from '#lib/components/screens/SeriesRecap.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
-  import {
-    apronPenaltyRows,
-    apronPenaltyTitle,
-    capStatusClass,
-    capStatusLabel,
-    initialsOf,
-  } from '../cap-rush/cap-rush-presentation.js';
+  import { apronPenaltyRows, apronPenaltyTitle, capStatusClass, capStatusLabel, initialsOf } from '../cap-rush/cap-rush-presentation.js';
   import CapRushMultiplayerStats from './CapRushMultiplayerStats.svelte';
   import CapRushMultiplayerRoster from './CapRushMultiplayerRoster.svelte';
-  import {
-    money,
-    seatLabelFor,
-    seatOrder,
-    teamNameOf,
-  } from './cap-rush-multiplayer-presentation.js';
+  import { money, seatLabelFor, seatOrder, teamNameOf } from './cap-rush-multiplayer-presentation.js';
 
   let {
     state,
@@ -58,8 +43,7 @@
   } = $props();
 
   const seasonMvp = $derived.by(() => {
-    if (state.locked === null || state.season === null || state.season.games.length !== 1230)
-      return null;
+    if (state.locked === null || state.season === null || state.season.games.length !== 1230) return null;
     return capRushLeagueMvp({
       locked: { human: state.locked.seats[localSeat].team, opponents: state.locked.opponents },
       games: [],
@@ -71,47 +55,29 @@
   const locked = $derived(state.locked);
   const season = $derived(state.season);
   const postseason = $derived(state.postseason);
-  const championTeamId = $derived(
-    report?.championTeamId ??
-      postseason?.championTeamId ??
-      state.completion?.championTeamId ??
-      null,
-  );
+  const championTeamId = $derived(report?.championTeamId ?? postseason?.championTeamId ?? state.completion?.championTeamId ?? null);
   const championName = $derived(championTeamId === null ? null : teamName(championTeamId));
-  const championTeam = $derived(
-    championTeamId === null || art === null ? null : art.teamFor(championTeamId),
-  );
+  const championTeam = $derived(championTeamId === null || art === null ? null : art.teamFor(championTeamId));
   const seatViews = $derived.by(() =>
     seatOrder(localSeat).map((seat) => {
       const seatReport = report?.seats[seat] ?? null;
       const lock = locked?.seats[seat] ?? null;
-      const fallbackRecord =
-        locked !== null && season !== null
-          ? capRushMultiplayerSeatRecord(locked, season.games, seat)
-          : null;
+      const fallbackRecord = locked !== null && season !== null ? capRushMultiplayerSeatRecord(locked, season.games, seat) : null;
       const teamId = seatReport?.franchiseId ?? lock?.franchise.franchiseId ?? null;
       return {
         seat,
         teamId,
-        displayName:
-          seatReport?.displayName ?? lock?.franchise.displayName ?? seatLabelFor(seat, localSeat),
+        displayName: seatReport?.displayName ?? lock?.franchise.displayName ?? seatLabelFor(seat, localSeat),
         wins: seatReport?.wins ?? fallbackRecord?.wins ?? null,
         losses: seatReport?.losses ?? fallbackRecord?.losses ?? null,
         payrollDollars: seatReport?.payrollDollars ?? lock?.payrollDollars ?? null,
         payrollStatus: seatReport?.payrollStatus ?? lock?.payrollStatus ?? null,
         outcome: seatReport?.outcome ?? postseason?.outcomes[seat] ?? null,
         spins:
-          lock === null
-            ? []
-            : [lock.spin, ...(lock.additionalSpins ?? [])].filter(
-                (spin): spin is CapRushSpinReceipt => spin !== null,
-              ),
+          lock === null ? [] : [lock.spin, ...(lock.additionalSpins ?? [])].filter((spin): spin is CapRushSpinReceipt => spin !== null),
         mutationSpend:
           seatReport?.spinSpendDollars ??
-          [lock?.spin, ...(lock?.additionalSpins ?? [])].reduce(
-            (sum, spin) => sum + (spin?.priceDollars ?? 0),
-            0,
-          ),
+          [lock?.spin, ...(lock?.additionalSpins ?? [])].reduce((sum, spin) => sum + (spin?.priceDollars ?? 0), 0),
         pointsFor: seatReport?.pointsFor ?? fallbackRecord?.pointsFor ?? null,
         pointsAgainst: seatReport?.pointsAgainst ?? fallbackRecord?.pointsAgainst ?? null,
         isChampion: teamId !== null && teamId === championTeamId,
@@ -122,15 +88,10 @@
     return seatViews.find((detail) => detail.isChampion)?.seat ?? null;
   });
   const championView = $derived(seatViews.find((detail) => detail.isChampion) ?? null);
-  const championRecord = $derived(
-    recordText(championView?.wins ?? null, championView?.losses ?? null),
-  );
+  const championRecord = $derived(recordText(championView?.wins ?? null, championView?.losses ?? null));
   const h2hGames = $derived.by((): CapRushLeagueGame[] => {
     if (season === null || locked === null) return [];
-    const humanTeamIds = new Set([
-      locked.seats.p1.franchise.franchiseId,
-      locked.seats.p2.franchise.franchiseId,
-    ]);
+    const humanTeamIds = new Set([locked.seats.p1.franchise.franchiseId, locked.seats.p2.franchise.franchiseId]);
     return season.games
       .filter((game) => humanTeamIds.has(game.homeTeamId) && humanTeamIds.has(game.awayTeamId))
       .sort((left, right) => left.slot - right.slot);
@@ -140,48 +101,22 @@
     if (left === undefined || right === undefined) return [];
     const roulette = (report?.variant ?? locked?.variant) === 'roulette';
     const moneyText = (value: number | null) => (value === null ? '\u2014' : money(value));
-    const numberText = (value: number | null) =>
-      value === null ? '\u2014' : value.toLocaleString();
+    const numberText = (value: number | null) => (value === null ? '\u2014' : value.toLocaleString());
     const highlight = left.isChampion ? 'left' : right.isChampion ? 'right' : null;
     const rows: ComparisonRow[] = [
-      {
-        label: 'Regular season',
-        left: recordText(left.wins, left.losses),
-        right: recordText(right.wins, right.losses),
-        highlight,
-      },
-      {
-        label: 'Postseason',
-        left: outcomeLabel(left.outcome),
-        right: outcomeLabel(right.outcome),
-      },
+      { label: 'Regular season', left: recordText(left.wins, left.losses), right: recordText(right.wins, right.losses), highlight },
+      { label: 'Postseason', left: outcomeLabel(left.outcome), right: outcomeLabel(right.outcome) },
       { label: 'Points for', left: numberText(left.pointsFor), right: numberText(right.pointsFor) },
-      {
-        label: 'Points against',
-        left: numberText(left.pointsAgainst),
-        right: numberText(right.pointsAgainst),
-      },
-      {
-        label: 'Player payroll',
-        left: moneyText(left.payrollDollars),
-        right: moneyText(right.payrollDollars),
-      },
+      { label: 'Points against', left: numberText(left.pointsAgainst), right: numberText(right.pointsAgainst) },
+      { label: 'Player payroll', left: moneyText(left.payrollDollars), right: moneyText(right.payrollDollars) },
     ];
     if (roulette) {
       rows.push(
-        {
-          label: 'Mutation spend',
-          left: money(left.mutationSpend),
-          right: money(right.mutationSpend),
-        },
+        { label: 'Mutation spend', left: money(left.mutationSpend), right: money(right.mutationSpend) },
         {
           label: 'Total spend',
-          left: moneyText(
-            left.payrollDollars === null ? null : left.payrollDollars + left.mutationSpend,
-          ),
-          right: moneyText(
-            right.payrollDollars === null ? null : right.payrollDollars + right.mutationSpend,
-          ),
+          left: moneyText(left.payrollDollars === null ? null : left.payrollDollars + left.mutationSpend),
+          right: moneyText(right.payrollDollars === null ? null : right.payrollDollars + right.mutationSpend),
         },
       );
     }
@@ -216,9 +151,7 @@
       case 'champion':
         return 'League champion';
       case 'eliminated':
-        return outcome.round === null
-          ? 'Eliminated'
-          : `Eliminated in the ${capRushConferenceRoundName(outcome.round)}`;
+        return outcome.round === null ? 'Eliminated' : `Eliminated in the ${capRushConferenceRoundName(outcome.round)}`;
       case 'not-qualified':
         return 'Missed the playoffs';
       default:
@@ -227,20 +160,14 @@
   }
 
   function payrollMeta(detail: (typeof seatViews)[number]): string {
-    const payroll =
-      detail.payrollDollars === null
-        ? 'Payroll unavailable'
-        : `${money(detail.payrollDollars)} payroll`;
-    return detail.payrollStatus === null
-      ? payroll
-      : `${payroll} \u00b7 ${capStatusLabel(detail.payrollStatus)}`;
+    const payroll = detail.payrollDollars === null ? 'Payroll unavailable' : `${money(detail.payrollDollars)} payroll`;
+    return detail.payrollStatus === null ? payroll : `${payroll} \u00b7 ${capStatusLabel(detail.payrollStatus)}`;
   }
 
   function spinName(seat: CapRushMultiplayerSeatId, spin: CapRushSpinReceipt): string {
     return (
-      locked?.seats[seat].team.starters.find(
-        (starter) => starter.source.playerVersionId === spin.target.playerVersionId,
-      )?.source.displayName ?? spin.target.cardId
+      locked?.seats[seat].team.starters.find((starter) => starter.source.playerVersionId === spin.target.playerVersionId)?.source
+        .displayName ?? spin.target.cardId
     );
   }
 
@@ -248,9 +175,7 @@
     const names = [spin.entry, ...(spin.additionalEntries ?? [])]
       .map((entry) => havocMutationDefinitionOf(entry.mutationId).name)
       .join(' / ');
-    return `${spin.purchase === 'standard' ? 'Mutation Spark' : 'Mutation Surge'} \u00b7 ${money(
-      spin.priceDollars,
-    )} \u00b7 ${names}`;
+    return `${spin.purchase === 'standard' ? 'Mutation Spark' : 'Mutation Surge'} \u00b7 ${money(spin.priceDollars)} \u00b7 ${names}`;
   }
 
   function reviewHeadToHead(gameNumber: number): void {
@@ -263,9 +188,7 @@
   <EmptyState title="No final report yet" surface="none" />
 {:else}
   <ResultScreen
-    eyebrow={(report?.variant ?? locked?.variant) === 'roulette'
-      ? 'Final report / Cap Roulette'
-      : 'Final report / Cap Clash'}
+    eyebrow={(report?.variant ?? locked?.variant) === 'roulette' ? 'Final report / Cap Roulette' : 'Final report / Cap Clash'}
     title={championName ?? 'League complete'}
     aria-label="Final report"
     data-cap-rush-multiplayer-results
@@ -277,9 +200,7 @@
         scoreLabel="Champion regular-season record"
         caption={championName === null ? 'Season summary' : 'League champion'}
         aria-label="League champion"
-        secondary={championSeat === null
-          ? undefined
-          : `${seatLabelFor(championSeat, localSeat)}'s franchise`}
+        secondary={championSeat === null ? undefined : `${seatLabelFor(championSeat, localSeat)}'s franchise`}
       >
         {#snippet badges()}
           {#if championTeam !== null && art !== null}
@@ -310,8 +231,7 @@
     <section class="grid items-start gap-3 md:grid-cols-2" aria-label="Team results">
       {#each seatViews as detail (detail.seat)}
         {@const team = detail.teamId === null ? null : (art?.teamFor(detail.teamId) ?? null)}
-        {@const totalSpend =
-          detail.payrollDollars === null ? null : detail.payrollDollars + detail.mutationSpend}
+        {@const totalSpend = detail.payrollDollars === null ? null : detail.payrollDollars + detail.mutationSpend}
         <Panel
           as="article"
           padding="md"
@@ -320,20 +240,14 @@
           data-seat={detail.seat}
         >
           <SectionHeading
-            eyebrow={detail.isChampion
-              ? `${seatLabelFor(detail.seat, localSeat)} \u00b7 Champion`
-              : seatLabelFor(detail.seat, localSeat)}
+            eyebrow={detail.isChampion ? `${seatLabelFor(detail.seat, localSeat)} \u00b7 Champion` : seatLabelFor(detail.seat, localSeat)}
             title={detail.displayName}
             level={3}
             align="start"
           >
             {#snippet actions()}
               <div class="flex items-center gap-2">
-                {#if detail.isChampion}<Trophy
-                    size={18}
-                    class="shrink-0 text-accent"
-                    aria-label="Champion"
-                  />{/if}
+                {#if detail.isChampion}<Trophy size={18} class="shrink-0 text-accent" aria-label="Champion" />{/if}
                 {#if team !== null && art !== null}
                   <TeamLogo
                     manifest={art.manifest}
@@ -379,9 +293,7 @@
                 <div>
                   <dt class="ui-micro">Unused mutation budget</dt>
                   <dd>
-                    {totalSpend === null
-                      ? '—'
-                      : money(Math.max(0, CAP_RUSH_CAP_LINE_DOLLARS - totalSpend))}
+                    {totalSpend === null ? '—' : money(Math.max(0, CAP_RUSH_CAP_LINE_DOLLARS - totalSpend))}
                   </dd>
                 </div>
               {/if}
@@ -395,9 +307,7 @@
                 <div>
                   <dt class="ui-micro">Point differential</dt>
                   <dd>
-                    {detail.pointsFor >= detail.pointsAgainst ? '+' : ''}{(
-                      detail.pointsFor - detail.pointsAgainst
-                    ).toLocaleString()}
+                    {detail.pointsFor >= detail.pointsAgainst ? '+' : ''}{(detail.pointsFor - detail.pointsAgainst).toLocaleString()}
                   </dd>
                 </div>
               {/if}
@@ -411,15 +321,11 @@
                   {apronPenaltyTitle(detail.payrollStatus)}
                 </p>
                 <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                  {#each apronPenaltyRows(detail.payrollDollars ?? 0) as row (row.label)}<p
-                      class="text-xs text-muted-foreground"
-                    >
+                  {#each apronPenaltyRows(detail.payrollDollars ?? 0) as row (row.label)}<p class="text-xs text-muted-foreground">
                       {row.label}: -{row.reduction}
                     </p>{/each}
                 </div>
-                {#if (report?.variant ?? locked?.variant) === 'roulette'}<p
-                    class="mt-2 text-xs text-muted-foreground"
-                  >
+                {#if (report?.variant ?? locked?.variant) === 'roulette'}<p class="mt-2 text-xs text-muted-foreground">
                     Apron penalties use player salaries. Mutations only reduce the purchase budget.
                   </p>{/if}
               </div>
@@ -430,15 +336,9 @@
           </Disclosure>
 
           {#if (report?.variant ?? locked?.variant) === 'roulette'}
-            <Disclosure
-              summary="Mutations"
-              meta={`${detail.spins.length} purchases \u00b7 ${money(detail.mutationSpend)}`}
-              class="mt-2"
-            >
+            <Disclosure summary="Mutations" meta={`${detail.spins.length} purchases \u00b7 ${money(detail.mutationSpend)}`} class="mt-2">
               <div class="mutation-list">
-                {#if detail.spins.length === 0}<p class="text-xs text-muted-foreground">
-                    No mutations purchased.
-                  </p>{/if}
+                {#if detail.spins.length === 0}<p class="text-xs text-muted-foreground">No mutations purchased.</p>{/if}
                 {#each detail.spins as spin (spin.receiptDigest)}
                   <Disclosure summary={spinName(detail.seat, spin)} meta={spinMeta(spin)}>
                     <div class="mutation-effects">
@@ -449,9 +349,7 @@
                           <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
                             {mutation.description}
                           </p>
-                          {#if mutation.downside}<p
-                              class="mt-1 text-xs leading-relaxed text-destructive"
-                            >
+                          {#if mutation.downside}<p class="mt-1 text-xs leading-relaxed text-destructive">
                               Downside: {mutation.downside}
                             </p>{/if}
                         </div>
@@ -469,8 +367,7 @@
     <section class="grid gap-3 sm:grid-cols-2" aria-label="League awards">
       {#each [{ label: 'MVP', winner: seasonMvp }, { label: 'Finals MVP', winner: finalsMvp }] as award (award.label)}
         {@const isFinals = award.label === 'Finals MVP'}
-        {@const awardTeam =
-          award.winner === null || art === null ? null : art.teamFor(award.winner.teamId)}
+        {@const awardTeam = award.winner === null || art === null ? null : art.teamFor(award.winner.teamId)}
         <MvpCard
           class="h-full"
           subtitle={isFinals ? 'The championship stage' : 'The regular season'}
@@ -507,15 +404,9 @@
             {/if}
           {/snippet}
           {#snippet portrait()}
-            {@const face =
-              award.winner === null ? null : (art?.faceForPlayerId(award.winner.playerId) ?? null)}
+            {@const face = award.winner === null ? null : (art?.faceForPlayerId(award.winner.playerId) ?? null)}
             {#if art !== null && face !== null && award.winner !== null}
-              <PlayerPortrait
-                player={face}
-                manifest={art.manifest}
-                size="fill"
-                fallbackInitials={initialsOf(award.winner.displayName)}
-              />
+              <PlayerPortrait player={face} manifest={art.manifest} size="fill" fallbackInitials={initialsOf(award.winner.displayName)} />
             {:else if award.winner !== null}
               <span class="mvp-initials" aria-hidden="true">
                 {initialsOf(award.winner.displayName)}
@@ -529,15 +420,8 @@
     <CapRushMultiplayerStats {state} {localSeat} {art} />
 
     {#if h2hGames.length > 0}
-      <Disclosure
-        summary="Head-to-head"
-        meta={`${h2hGames.length} regular-season meetings${onreviewgame ? ' \u00b7 Game replays' : ''}`}
-      >
-        <SeriesRecap
-          games={h2hRecap}
-          label="Head-to-head games"
-          onselect={onreviewgame === undefined ? undefined : reviewHeadToHead}
-        />
+      <Disclosure summary="Head-to-head" meta={`${h2hGames.length} regular-season meetings${onreviewgame ? ' \u00b7 Game replays' : ''}`}>
+        <SeriesRecap games={h2hRecap} label="Head-to-head games" onselect={onreviewgame === undefined ? undefined : reviewHeadToHead} />
       </Disclosure>
     {/if}
   </ResultScreen>

@@ -1,12 +1,13 @@
-import type { UniversePlayerGameRecordCategory, UniverseSeasonGameRecord, UniverseSeasonPlayerGameRecord, UniverseSeasonRecordBook, UniverseState } from '@hoop-rush/data-contracts';
+import type {
+  UniversePlayerGameRecordCategory,
+  UniverseSeasonGameRecord,
+  UniverseSeasonPlayerGameRecord,
+  UniverseSeasonRecordBook,
+  UniverseState,
+} from '@hoop-rush/data-contracts';
 import { buildUniverseSeasonRecordBook, universeRegularStatsRows } from '@hoop-rush/engine';
 
-export type RecordBookGameKey =
-  | 'biggestComeback'
-  | 'largestBlowout'
-  | 'mostPoints'
-  | 'fewestPointsAllowed'
-  | 'highestScoringGame';
+export type RecordBookGameKey = 'biggestComeback' | 'largestBlowout' | 'mostPoints' | 'fewestPointsAllowed' | 'highestScoringGame';
 
 export type RecordBookStreakKey = 'longestWinStreak' | 'longestLossStreak';
 
@@ -44,77 +45,35 @@ export interface RecordBookSeasonLeaderEntry {
 export interface UniverseRecordBookView {
   readonly franchiseGames: Readonly<Record<RecordBookGameKey, RecordBookGameEntry | null>>;
   readonly franchiseStreaks: Readonly<Record<RecordBookStreakKey, RecordBookStreakEntry | null>>;
-  readonly franchisePlayerGameHighs: Readonly<
-    Record<UniversePlayerGameRecordCategory, RecordBookPlayerGameEntry | null>
-  >;
-  readonly leagueGameHighs: Readonly<
-    Record<UniversePlayerGameRecordCategory, readonly RecordBookPlayerGameEntry[]>
-  >;
-  readonly seasonLeaders: Readonly<
-    Record<RecordBookSeasonLeaderCategory, readonly RecordBookSeasonLeaderEntry[]>
-  >;
+  readonly franchisePlayerGameHighs: Readonly<Record<UniversePlayerGameRecordCategory, RecordBookPlayerGameEntry | null>>;
+  readonly leagueGameHighs: Readonly<Record<UniversePlayerGameRecordCategory, readonly RecordBookPlayerGameEntry[]>>;
+  readonly seasonLeaders: Readonly<Record<RecordBookSeasonLeaderCategory, readonly RecordBookSeasonLeaderEntry[]>>;
   readonly archivedSeasons: number;
   readonly hasCurrentSeason: boolean;
   readonly hasHistoricalRecords: boolean;
 }
 
-const GAME_CATEGORIES: readonly UniversePlayerGameRecordCategory[] = [
-  'points',
-  'rebounds',
-  'assists',
-  'steals',
-  'blocks',
-  'threes',
-];
-const SEASON_LEADER_CATEGORIES: readonly RecordBookSeasonLeaderCategory[] = [
-  'points',
-  'rebounds',
-  'assists',
-];
+const GAME_CATEGORIES: readonly UniversePlayerGameRecordCategory[] = ['points', 'rebounds', 'assists', 'steals', 'blocks', 'threes'];
+const SEASON_LEADER_CATEGORIES: readonly RecordBookSeasonLeaderCategory[] = ['points', 'rebounds', 'assists'];
 const LEADERBOARD_LIMIT = 10;
 
 function emptyFranchiseGames(): Record<RecordBookGameKey, RecordBookGameEntry | null> {
-  return {
-    biggestComeback: null,
-    largestBlowout: null,
-    mostPoints: null,
-    fewestPointsAllowed: null,
-    highestScoringGame: null,
-  };
+  return { biggestComeback: null, largestBlowout: null, mostPoints: null, fewestPointsAllowed: null, highestScoringGame: null };
 }
 
-function emptyPlayerHighs(): Record<
-  UniversePlayerGameRecordCategory,
-  RecordBookPlayerGameEntry | null
-> {
-  return {
-    points: null,
-    rebounds: null,
-    assists: null,
-    steals: null,
-    blocks: null,
-    threes: null,
-  };
+function emptyPlayerHighs(): Record<UniversePlayerGameRecordCategory, RecordBookPlayerGameEntry | null> {
+  return { points: null, rebounds: null, assists: null, steals: null, blocks: null, threes: null };
 }
 
-function emptyLeagueGameHighs(): Record<
-  UniversePlayerGameRecordCategory,
-  RecordBookPlayerGameEntry[]
-> {
+function emptyLeagueGameHighs(): Record<UniversePlayerGameRecordCategory, RecordBookPlayerGameEntry[]> {
   return { points: [], rebounds: [], assists: [], steals: [], blocks: [], threes: [] };
 }
 
-function emptySeasonLeaders(): Record<
-  RecordBookSeasonLeaderCategory,
-  RecordBookSeasonLeaderEntry[]
-> {
+function emptySeasonLeaders(): Record<RecordBookSeasonLeaderCategory, RecordBookSeasonLeaderEntry[]> {
   return { points: [], rebounds: [], assists: [] };
 }
 
-function gameEntry(
-  seasonKey: string,
-  record: UniverseSeasonGameRecord | null,
-): RecordBookGameEntry | null {
+function gameEntry(seasonKey: string, record: UniverseSeasonGameRecord | null): RecordBookGameEntry | null {
   return record === null ? null : { value: record.value, seasonKey, game: record };
 }
 
@@ -155,11 +114,7 @@ function applySeasonRecordBook(
   }
 
   for (const record of book.playerGameHighs) {
-    const candidate: RecordBookPlayerGameEntry = {
-      value: record.value,
-      seasonKey,
-      record,
-    };
+    const candidate: RecordBookPlayerGameEntry = { value: record.value, seasonKey, record };
     const current = target.playerHighs[record.category];
     if (current === null || candidate.value > current.value) {
       target.playerHighs[record.category] = candidate;
@@ -167,10 +122,7 @@ function applySeasonRecordBook(
   }
 }
 
-function playerGameEntryOf(
-  seasonKey: string,
-  record: UniverseSeasonPlayerGameRecord,
-): RecordBookPlayerGameEntry {
+function playerGameEntryOf(seasonKey: string, record: UniverseSeasonPlayerGameRecord): RecordBookPlayerGameEntry {
   return { value: record.value, seasonKey, record };
 }
 
@@ -180,25 +132,15 @@ function liveLeagueGameEntries(
 ): Record<UniversePlayerGameRecordCategory, RecordBookPlayerGameEntry[]> {
   const teamById = new Map(state.teams.map((team) => [team.teamId, team]));
   const games = [...state.season.games]
-    .filter(
-      (game) =>
-        (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId) &&
-        game.boxScore !== undefined,
-    )
-    .sort(
-      (left, right) =>
-        left.dayOffset - right.dayOffset ||
-        left.slot - right.slot ||
-        left.gameId.localeCompare(right.gameId),
-    );
+    .filter((game) => (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId) && game.boxScore !== undefined)
+    .sort((left, right) => left.dayOffset - right.dayOffset || left.slot - right.slot || left.gameId.localeCompare(right.gameId));
   const result = emptyLeagueGameHighs();
   for (const game of games) {
     for (const line of game.boxScore ?? []) {
       const isUserHome = game.homeTeamId === state.userTeamId;
       const lineIsHome = line.teamId === game.homeTeamId;
       const opponentTeamId = lineIsHome ? game.awayTeamId : game.homeTeamId;
-      const opponentAbbreviation =
-        teamById.get(opponentTeamId)?.abbreviation ?? opponentTeamId.slice(0, 3).toUpperCase();
+      const opponentAbbreviation = teamById.get(opponentTeamId)?.abbreviation ?? opponentTeamId.slice(0, 3).toUpperCase();
       const values: Readonly<Record<UniversePlayerGameRecordCategory, number>> = {
         points: line.points,
         rebounds: line.rebounds,
@@ -230,10 +172,7 @@ function liveLeagueGameEntries(
   return result;
 }
 
-function compareLeaderboardEntries(
-  left: RecordBookPlayerGameEntry,
-  right: RecordBookPlayerGameEntry,
-): number {
+function compareLeaderboardEntries(left: RecordBookPlayerGameEntry, right: RecordBookPlayerGameEntry): number {
   return (
     right.value - left.value ||
     right.seasonKey.localeCompare(left.seasonKey) ||
@@ -242,9 +181,7 @@ function compareLeaderboardEntries(
   );
 }
 
-function currentSeasonLeaders(
-  state: UniverseState,
-): Record<RecordBookSeasonLeaderCategory, RecordBookSeasonLeaderEntry[]> {
+function currentSeasonLeaders(state: UniverseState): Record<RecordBookSeasonLeaderCategory, RecordBookSeasonLeaderEntry[]> {
   const result = emptySeasonLeaders();
   const teamsById = new Map(state.teams.map((team) => [team.teamId, team]));
   const playersById = new Map(state.players.map((player) => [player.playerId, player]));
@@ -275,33 +212,20 @@ function currentSeasonLeaders(
   return result;
 }
 
-function compareSeasonLeaders(
-  left: RecordBookSeasonLeaderEntry,
-  right: RecordBookSeasonLeaderEntry,
-): number {
-  return (
-    right.value - left.value ||
-    right.seasonKey.localeCompare(left.seasonKey) ||
-    left.playerId.localeCompare(right.playerId)
-  );
+function compareSeasonLeaders(left: RecordBookSeasonLeaderEntry, right: RecordBookSeasonLeaderEntry): number {
+  return right.value - left.value || right.seasonKey.localeCompare(left.seasonKey) || left.playerId.localeCompare(right.playerId);
 }
 
 export function buildUniverseRecordBookView(state: UniverseState): UniverseRecordBookView {
   const games = emptyFranchiseGames();
-  const streaks: Record<RecordBookStreakKey, RecordBookStreakEntry | null> = {
-    longestWinStreak: null,
-    longestLossStreak: null,
-  };
+  const streaks: Record<RecordBookStreakKey, RecordBookStreakEntry | null> = { longestWinStreak: null, longestLossStreak: null };
   const playerHighs = emptyPlayerHighs();
   const leagueHighs = emptyLeagueGameHighs();
   const seasonLeaders = emptySeasonLeaders();
   const currentArchived = state.history.some((archive) => archive.seasonKey === state.seasonKey);
   let hasHistoricalRecords = false;
 
-  const addLeagueEntry = (
-    category: UniversePlayerGameRecordCategory,
-    entry: RecordBookPlayerGameEntry,
-  ): void => {
+  const addLeagueEntry = (category: UniversePlayerGameRecordCategory, entry: RecordBookPlayerGameEntry): void => {
     leagueHighs[category].push(entry);
   };
 
@@ -371,13 +295,7 @@ export function buildUniverseRecordBookView(state: UniverseState): UniverseRecor
 export function recentGameLabel(game: UniverseSeasonGameRecord, seasonKey: string): string {
   const venue = game.isHome ? 'vs' : '@';
   const result = game.userPoints > game.opponentPoints ? 'W' : 'L';
-  const overtime =
-    game.overtimePeriods <= 0
-      ? ''
-      : game.overtimePeriods === 1
-        ? ' · OT'
-        : ` · ${String(game.overtimePeriods)}OT`;
-  const phase =
-    game.phase === 'playoff' ? ` · Playoffs${game.slot > 0 ? ` G${String(game.slot)}` : ''}` : '';
+  const overtime = game.overtimePeriods <= 0 ? '' : game.overtimePeriods === 1 ? ' · OT' : ` · ${String(game.overtimePeriods)}OT`;
+  const phase = game.phase === 'playoff' ? ` · Playoffs${game.slot > 0 ? ` G${String(game.slot)}` : ''}` : '';
   return `${seasonKey} · ${venue} ${game.opponentAbbreviation} · ${result} ${String(game.userPoints)}–${String(game.opponentPoints)}${overtime}${phase}`;
 }

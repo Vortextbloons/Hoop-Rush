@@ -37,10 +37,7 @@
   aria-disabled={loading ? true : ariaDisabled}
   data-tone={variant === 'action' ? tone : undefined}
   data-size={variant === 'action' ? size : undefined}
-  class={[
-    variant === 'action' ? 'ui-btn' : variant === 'chip' ? 'ui-chip' : 'ui-surface-action',
-    className,
-  ]}
+  class={[variant === 'action' ? 'ui-btn' : variant === 'chip' ? 'ui-chip' : 'ui-surface-action', className]}
 >
   {@render children?.()}
 </button>

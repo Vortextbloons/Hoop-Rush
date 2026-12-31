@@ -1,9 +1,4 @@
-import type {
-  EraSimulationProfile,
-  ShotZone,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, ShotZone, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
 import type { Rng, WeightedPickTable } from './rng.ts';
 import { buildTrustedWeightedPickTable, buildWeightedPickTable } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
@@ -12,19 +7,9 @@ import { positionMatchWeight } from './position-responsibilities.ts';
 import { creationScore, interiorScoringScore, spacingScore } from '../domain/archetypes.ts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 import { creationResponsibility } from './offense.ts';
-export type ActionType =
-  'isolation' | 'pickAndRoll' | 'pickAndRollRoll' | 'postUp' | 'spotUp' | 'cut' | 'transition';
-export type PossessionStartType =
-  'neutral' | 'madeBasket' | 'deadBall' | 'liveTurnover' | 'defensiveRebound' | 'offensiveRebound';
-export const ACTION_TYPES: readonly ActionType[] = [
-  'isolation',
-  'pickAndRoll',
-  'pickAndRollRoll',
-  'postUp',
-  'spotUp',
-  'cut',
-  'transition',
-];
+export type ActionType = 'isolation' | 'pickAndRoll' | 'pickAndRollRoll' | 'postUp' | 'spotUp' | 'cut' | 'transition';
+export type PossessionStartType = 'neutral' | 'madeBasket' | 'deadBall' | 'liveTurnover' | 'defensiveRebound' | 'offensiveRebound';
+export const ACTION_TYPES: readonly ActionType[] = ['isolation', 'pickAndRoll', 'pickAndRollRoll', 'postUp', 'spotUp', 'cut', 'transition'];
 const ACTION_INDEX: Record<ActionType, number> = {
   isolation: 0,
   pickAndRoll: 1,
@@ -39,10 +24,7 @@ export interface ShotSelection {
   initiator: SimulationPlayer;
   passed: boolean;
 }
-export function initiatorWeight(
-  player: SimulationPlayer,
-  modifiers: PositionResponsibilityModifiers,
-): number {
+export function initiatorWeight(player: SimulationPlayer, modifiers: PositionResponsibilityModifiers): number {
   return creationResponsibility(player) * modifiers.initiation;
 }
 export function teamInitiatorWeights(
@@ -51,10 +33,7 @@ export function teamInitiatorWeights(
   keyOf: (player: SimulationPlayer) => string = (player) => player.playerId,
 ): number[] {
   return team.players.map((p) =>
-    initiatorWeight(
-      p,
-      positionModifiers.get(keyOf(p)) ?? positionModifiers.get(p.playerId) ?? identityModifiers,
-    ),
+    initiatorWeight(p, positionModifiers.get(keyOf(p)) ?? positionModifiers.get(p.playerId) ?? identityModifiers),
   );
 }
 export const identityModifiers: PositionResponsibilityModifiers = {
@@ -68,10 +47,7 @@ export const identityModifiers: PositionResponsibilityModifiers = {
 export function spacingWeight(player: SimulationPlayer): number {
   return 0.55 + 0.9 * spacingScore(player);
 }
-export function actionWeights(
-  initiator: SimulationPlayer,
-  modifiers: PositionResponsibilityModifiers,
-): number[] {
+export function actionWeights(initiator: SimulationPlayer, modifiers: PositionResponsibilityModifiers): number[] {
   const t = initiator.tendencies;
   const transitionWeight = t.transitionRate * (0.5 + initiator.ratings.speed / 100);
   const weights = [
@@ -96,10 +72,7 @@ const ACTION_START_TYPES: readonly PossessionStartType[] = [
   'defensiveRebound',
   'offensiveRebound',
 ];
-export function scaledActionWeights(
-  weights: readonly number[],
-  start: PossessionStartType,
-): number[] {
+export function scaledActionWeights(weights: readonly number[], start: PossessionStartType): number[] {
   const transitionIndex = ACTION_INDEX.transition;
   const scale = ENGINE_CONSTANTS.transitionStartMultiplier[start];
   return ACTION_TYPES.map((_, i) => {
@@ -114,11 +87,7 @@ export function buildActionStartTables(weights: readonly number[]): ActionStartT
   }
   return { byStart };
 }
-export function pickPreparedAction(
-  tables: ActionStartTables,
-  rng: Rng,
-  start: PossessionStartType,
-): ActionType {
+export function pickPreparedAction(tables: ActionStartTables, rng: Rng, start: PossessionStartType): ActionType {
   return rng.weightedPickTable(ACTION_TYPES, tables.byStart[start]);
 }
 export function pickAction(
@@ -140,8 +109,7 @@ export function passProbability(initiator: SimulationPlayer, action: ActionType)
           : action === 'postUp'
             ? 0.35
             : 0.17;
-  const passingFactor =
-    0.65 + initiator.tendencies.passRate / 100 + creationScore(initiator) * 0.15;
+  const passingFactor = 0.65 + initiator.tendencies.passRate / 100 + creationScore(initiator) * 0.15;
   return Math.min(0.97, Math.max(0.05, actionBase * 1.2 * passingFactor));
 }
 export interface TeammateShotWeights {
@@ -165,9 +133,7 @@ export function teammateShotWeightsFor(
       (action === 'pickAndRollRoll'
         ? (0.5 + p.tendencies.pickAndRollRollManRate / 50) *
           (0.6 + 0.4 * interiorScoringScore(p)) *
-          (positionModifiers.get(keyOf(p))?.rollMan ??
-            positionModifiers.get(p.playerId)?.rollMan ??
-            1)
+          (positionModifiers.get(keyOf(p))?.rollMan ?? positionModifiers.get(p.playerId)?.rollMan ?? 1)
         : action === 'postUp'
           ? 0.6 + 0.4 * interiorScoringScore(p)
           : spacingWeight(p)),
@@ -182,20 +148,14 @@ export function pickShot(
   passP?: readonly number[],
 ): ShotSelection {
   const pass =
-    passP === undefined
-      ? passProbability(initiator, action)
-      : (passP[ACTION_INDEX[action]] ?? passProbability(initiator, action));
+    passP === undefined ? passProbability(initiator, action) : (passP[ACTION_INDEX[action]] ?? passProbability(initiator, action));
   if (!rng.chance(pass)) {
     return { shooter: initiator, initiator, passed: false };
   }
   const selected = shots.byAction[ACTION_INDEX[action]];
   if (selected === undefined) throw new Error(`missing finishing distribution for ${action}`);
   if (selected.teammates.length === 0) return { shooter: initiator, initiator, passed: false };
-  return {
-    shooter: rng.weightedPickTable(selected.teammates, selected.pickTable),
-    initiator,
-    passed: true,
-  };
+  return { shooter: rng.weightedPickTable(selected.teammates, selected.pickTable), initiator, passed: true };
 }
 function defenderWeight(defender: SimulationPlayer, zone: ShotZone): number {
   const zoneRating =
@@ -219,14 +179,9 @@ export function defenderBase(
 ): DefenderBase {
   const count = team.players.length;
   const baseSlots = Array.from({ length: count }, (_value, index) => baseSlotOf(index));
-  const weights = SHOT_ZONES.map((zone) =>
-    team.players.map((defender) => defenderWeight(defender, zone)),
-  );
+  const weights = SHOT_ZONES.map((zone) => team.players.map((defender) => defenderWeight(defender, zone)));
   const rimProtection = team.players.map(
-    (defender) =>
-      positionModifiers.get(keyOf(defender))?.rimProtection ??
-      positionModifiers.get(defender.playerId)?.rimProtection ??
-      1,
+    (defender) => positionModifiers.get(keyOf(defender))?.rimProtection ?? positionModifiers.get(defender.playerId)?.rimProtection ?? 1,
   );
   const pickTables: WeightedPickTable[][] = [];
   for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
@@ -235,11 +190,7 @@ export function defenderBase(
     const zoneTables: WeightedPickTable[] = [];
     for (let shooterSlot = 0; shooterSlot < count; shooterSlot += 1) {
       const slotWeights = team.players.map((_, defenderSlot) => {
-        const match = positionMatchWeight(
-          baseSlots[defenderSlot] ?? defenderSlot,
-          baseSlots[shooterSlot] ?? shooterSlot,
-          interior,
-        );
+        const match = positionMatchWeight(baseSlots[defenderSlot] ?? defenderSlot, baseSlots[shooterSlot] ?? shooterSlot, interior);
         const rim = interior ? (rimProtection[defenderSlot] ?? 1) : 1;
         return (zoneWeights[defenderSlot] ?? 0) * match * rim;
       });
@@ -247,44 +198,27 @@ export function defenderBase(
     }
     pickTables.push(zoneTables);
   }
-  return {
-    weights,
-    rimProtection,
-    pickTables,
-  };
+  return { weights, rimProtection, pickTables };
 }
-export function threePointTarget(
-  shooter: SimulationPlayer,
-  profile: EraSimulationProfile,
-  evidence?: HavocEvidence,
-): number {
+export function threePointTarget(shooter: SimulationPlayer, profile: EraSimulationProfile, evidence?: HavocEvidence): number {
   const f = shooter.tendencies;
   const eraThreeRate = profile.parameters.league3PARate;
-  const observedRate = evidence?.isAuthoritative('three-point-volume')
-    ? undefined
-    : shooter.anchors?.threePointAttemptRate;
+  const observedRate = evidence?.isAuthoritative('three-point-volume') ? undefined : shooter.anchors?.threePointAttemptRate;
   const observedPct = shooter.anchors?.threePointPct;
-  const reconstructed = evidence?.isAuthoritative('three-point-volume')
-    ? undefined
-    : shooter.reconstructedThreePoint;
+  const reconstructed = evidence?.isAuthoritative('three-point-volume') ? undefined : shooter.reconstructedThreePoint;
   if (observedRate === undefined) {
     return Math.min(
       0.65,
       Math.max(
         0.01,
-        (f.threePointRate / 100) * ENGINE_CONSTANTS.threePointRateWeight +
-          eraThreeRate * (1 - ENGINE_CONSTANTS.threePointRateWeight),
+        (f.threePointRate / 100) * ENGINE_CONSTANTS.threePointRateWeight + eraThreeRate * (1 - ENGINE_CONSTANTS.threePointRateWeight),
       ),
     );
   }
   if (observedRate === null && reconstructed !== undefined) {
     return Math.min(0.65, Math.max(0.01, reconstructed.attemptRateConservative));
   }
-  if (
-    observedPct === null ||
-    observedRate === null ||
-    observedRate < ENGINE_CONSTANTS.threePointEvidenceMinimum
-  ) {
+  if (observedPct === null || observedRate === null || observedRate < ENGINE_CONSTANTS.threePointEvidenceMinimum) {
     return 0;
   }
   if (observedRate < ENGINE_CONSTANTS.threePointLowVolumeThreshold) {
@@ -295,35 +229,16 @@ export function threePointTarget(
   }
   return Math.min(
     0.65,
-    Math.max(
-      0.01,
-      observedRate * (1 - ENGINE_CONSTANTS.threePointEraPull) +
-        eraThreeRate * ENGINE_CONSTANTS.threePointEraPull,
-    ),
+    Math.max(0.01, observedRate * (1 - ENGINE_CONSTANTS.threePointEraPull) + eraThreeRate * ENGINE_CONSTANTS.threePointEraPull),
   );
 }
-export function blendedZoneWeights(
-  shooter: SimulationPlayer,
-  profile: EraSimulationProfile,
-): number[] {
+export function blendedZoneWeights(shooter: SimulationPlayer, profile: EraSimulationProfile): number[] {
   const f = shooter.tendencies;
   const eraMix = profile.parameters.zoneMix;
-  const tendencyWeights = [
-    f.rimFrequency,
-    f.shortMidFrequency,
-    f.longMidFrequency,
-    f.cornerThreeFrequency,
-    f.aboveBreakThreeFrequency,
-  ];
+  const tendencyWeights = [f.rimFrequency, f.shortMidFrequency, f.longMidFrequency, f.cornerThreeFrequency, f.aboveBreakThreeFrequency];
   const tendencyTotal = tendencyWeights.reduce((sum, value) => sum + value, 0);
   const tendencyMix = tendencyWeights.map((value) => value / Math.max(1e-9, tendencyTotal));
-  const eraWeights = [
-    eraMix.rim,
-    eraMix.shortMid,
-    eraMix.longMid,
-    eraMix.cornerThree,
-    eraMix.aboveBreakThree,
-  ];
+  const eraWeights = [eraMix.rim, eraMix.shortMid, eraMix.longMid, eraMix.cornerThree, eraMix.aboveBreakThree];
   const blend = ENGINE_CONSTANTS.eraZoneMixBlend;
   return eraWeights.map((value, index) => value * (1 - blend) + (tendencyMix[index] ?? 0) * blend);
 }
@@ -349,42 +264,21 @@ export interface ZonePrep {
   base: number[];
   actionPickTables: Record<ActionType, WeightedPickTable>;
 }
-export function zonePrep(
-  shooter: SimulationPlayer,
-  profile: EraSimulationProfile,
-  evidence?: HavocEvidence,
-): ZonePrep {
+export function zonePrep(shooter: SimulationPlayer, profile: EraSimulationProfile, evidence?: HavocEvidence): ZonePrep {
   const blend = blendedZoneWeights(shooter, profile);
   const targetThreeRate = threePointTarget(shooter, profile, evidence);
   const driveRate = shooter.tendencies.driveRate;
   const base = rescaleZoneWeights(blend, targetThreeRate);
   const actionPickTables = Object.fromEntries(
-    ACTION_TYPES.map((action) => [
-      action,
-      buildTrustedWeightedPickTable(applyZonePulls(action, base, driveRate)),
-    ]),
+    ACTION_TYPES.map((action) => [action, buildTrustedWeightedPickTable(applyZonePulls(action, base, driveRate))]),
   ) as Record<ActionType, WeightedPickTable>;
-  return {
-    blend,
-    threePointTarget: targetThreeRate,
-    driveRate,
-    base,
-    actionPickTables,
-  };
+  return { blend, threePointTarget: targetThreeRate, driveRate, base, actionPickTables };
 }
 export function twoPointZoneSharesFromBlend(weights: readonly number[]): [number, number, number] {
   const total = (weights[0] ?? 0) + (weights[1] ?? 0) + (weights[2] ?? 0) || 1;
-  return [
-    (weights[0] ?? 0) / Math.max(1e-9, total),
-    (weights[1] ?? 0) / Math.max(1e-9, total),
-    (weights[2] ?? 0) / Math.max(1e-9, total),
-  ];
+  return [(weights[0] ?? 0) / Math.max(1e-9, total), (weights[1] ?? 0) / Math.max(1e-9, total), (weights[2] ?? 0) / Math.max(1e-9, total)];
 }
-export function applyZonePulls(
-  action: ActionType,
-  base: readonly number[],
-  driveRate: number,
-): number[] {
+export function applyZonePulls(action: ActionType, base: readonly number[], driveRate: number): number[] {
   const weights = base.slice();
   weights[0] = (weights[0] ?? 0) * (action === 'transition' ? 1.1 : action === 'postUp' ? 1.02 : 1);
   if (action === 'isolation' || action === 'pickAndRoll') {

@@ -5,19 +5,35 @@ import { POSITIONS, positionSchema } from './positions.ts';
 import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, havocDigestSchema } from './havoc-versions.ts';
 import { havocCardIdSchema, havocDraftCardSchema, havocDraftOfferSchema, havocOfferIdSchema } from './havoc-draft.ts';
 import { havocClaimKeySchema } from './havoc-profile.ts';
-import { leavePayloadSchema, rematchConfirmPayloadSchema, rematchRequestPayloadSchema, roomCodeSchema, roomMemberBaseShape, roomMembershipSchema, roomParticipantIdSchema, stringVersionLockFields, type SharedRoomTransport } from './multiplayer-room.ts';
+import {
+  leavePayloadSchema,
+  rematchConfirmPayloadSchema,
+  rematchRequestPayloadSchema,
+  roomCodeSchema,
+  roomMemberBaseShape,
+  roomMembershipSchema,
+  roomParticipantIdSchema,
+  stringVersionLockFields,
+  type SharedRoomTransport,
+} from './multiplayer-room.ts';
 import { havocBattleResultSchema, havocBattleTapeSchema } from './havoc-battle.ts';
-import { HAVOC_CURATED_RATING_BANDS, HAVOC_CURATED_RATING_BAND_NAMES, HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT, HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION, HAVOC_MULTIPLAYER_SERIES_GAMES, HAVOC_MULTIPLAYER_SERIES_WINS, HAVOC_MULTIPLAYER_TURNS, HAVOC_MULTIPLAYER_VERSION } from './havoc-multiplayer-versions.ts';
+import {
+  HAVOC_CURATED_RATING_BANDS,
+  HAVOC_CURATED_RATING_BAND_NAMES,
+  HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT,
+  HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+  HAVOC_MULTIPLAYER_SERIES_GAMES,
+  HAVOC_MULTIPLAYER_SERIES_WINS,
+  HAVOC_MULTIPLAYER_TURNS,
+  HAVOC_MULTIPLAYER_VERSION,
+} from './havoc-multiplayer-versions.ts';
 
 export const havocMultiplayerVariantSchema = z.enum(['standard', 'curated']);
 export type HavocMultiplayerVariant = z.infer<typeof havocMultiplayerVariantSchema>;
 export const havocCuratedRatingBandSchema = z.enum(HAVOC_CURATED_RATING_BAND_NAMES);
 export type HavocCuratedRatingBand = z.infer<typeof havocCuratedRatingBandSchema>;
 
-export function havocOverallInCuratedBand(
-  originalOverall: number,
-  band: HavocCuratedRatingBand,
-): boolean {
+export function havocOverallInCuratedBand(originalOverall: number, band: HavocCuratedRatingBand): boolean {
   const bounds = HAVOC_CURATED_RATING_BANDS[band];
   return originalOverall >= bounds.minOverall && originalOverall <= bounds.maxOverall;
 }
@@ -56,12 +72,7 @@ export const havocMultiplayerVersionLocksSchema = z.object({
 export type HavocMultiplayerVersionLocks = z.infer<typeof havocMultiplayerVersionLocksSchema>;
 
 export function defaultHavocMultiplayerVersionLocks(
-  overrides: Partial<
-    Omit<
-      HavocMultiplayerVersionLocks,
-      'schemaVersion' | 'multiplayerVersion' | 'catalogHash' | 'profileHash'
-    >
-  > & {
+  overrides: Partial<Omit<HavocMultiplayerVersionLocks, 'schemaVersion' | 'multiplayerVersion' | 'catalogHash' | 'profileHash'>> & {
     catalogHash: string;
     profileHash: string;
   },
@@ -86,10 +97,7 @@ export const havocMultiplayerRoomSettingsSchema = z.object({
   versions: havocMultiplayerVersionLocksSchema,
 });
 export type HavocMultiplayerRoomSettings = z.infer<typeof havocMultiplayerRoomSettingsSchema>;
-export type HavocMultiplayerRoomSettingsInput = Omit<
-  z.input<typeof havocMultiplayerRoomSettingsSchema>,
-  'schemaVersion'
-> &
+export type HavocMultiplayerRoomSettingsInput = Omit<z.input<typeof havocMultiplayerRoomSettingsSchema>, 'schemaVersion'> &
   Partial<Pick<HavocMultiplayerRoomSettings, 'schemaVersion'>>;
 
 export const havocMultiplayerDraftPickSchema = z.object({
@@ -105,10 +113,7 @@ export const havocMultiplayerDraftPickSchema = z.object({
 });
 export type HavocMultiplayerDraftPick = z.infer<typeof havocMultiplayerDraftPickSchema>;
 
-function pickerFor(
-  firstPicker: HavocMultiplayerParticipantId,
-  turnOrdinal: number,
-): HavocMultiplayerParticipantId {
+function pickerFor(firstPicker: HavocMultiplayerParticipantId, turnOrdinal: number): HavocMultiplayerParticipantId {
   return turnOrdinal % 2 === 0 ? firstPicker : firstPicker === 'p1' ? 'p2' : 'p1';
 }
 
@@ -136,10 +141,7 @@ export const havocMultiplayerDraftStateSchema = z
     }
     const expectedPicks = drafting ? state.turnOrdinal : HAVOC_MULTIPLAYER_TURNS;
     if (state.picks.length !== expectedPicks) {
-      addIssue(
-        ctx,
-        `turn ${String(state.turnOrdinal)} requires ${String(expectedPicks)} completed picks`,
-      );
+      addIssue(ctx, `turn ${String(state.turnOrdinal)} requires ${String(expectedPicks)} completed picks`);
     }
     if (drafting) {
       if (state.offer === null) {
@@ -176,10 +178,7 @@ export const havocMultiplayerDraftStateSchema = z
       if (pick.card.slot !== pick.slot) {
         addIssue(ctx, 'picked card slot does not match the pick slot');
       }
-      if (
-        pick.card.source.playerId !== pick.claimKey.playerId ||
-        pick.card.source.seasonKey !== pick.claimKey.seasonKey
-      ) {
+      if (pick.card.source.playerId !== pick.claimKey.playerId || pick.card.source.seasonKey !== pick.claimKey.seasonKey) {
         addIssue(ctx, 'pick claim key does not match the picked card');
       }
       if (state.claimedPlayerIds[index] !== pick.claimKey.playerId) {
@@ -201,12 +200,8 @@ export const havocMultiplayerDraftStateSchema = z
   });
 export type HavocMultiplayerDraftState = z.infer<typeof havocMultiplayerDraftStateSchema>;
 
-export const havocMultiplayerReadyPayloadSchema = z.object({
-  kind: z.literal('ready'),
-});
-export const havocMultiplayerStartPayloadSchema = z.object({
-  kind: z.literal('start'),
-});
+export const havocMultiplayerReadyPayloadSchema = z.object({ kind: z.literal('ready') });
+export const havocMultiplayerStartPayloadSchema = z.object({ kind: z.literal('start') });
 export const havocMultiplayerPickPayloadSchema = z.object({
   kind: z.literal('pick'),
   turnOrdinal: z
@@ -311,9 +306,7 @@ export const havocMultiplayerCommandRejectionCodeSchema = z.enum([
   'room-full',
   'expired',
 ]);
-export type HavocMultiplayerCommandRejectionCode = z.infer<
-  typeof havocMultiplayerCommandRejectionCodeSchema
->;
+export type HavocMultiplayerCommandRejectionCode = z.infer<typeof havocMultiplayerCommandRejectionCodeSchema>;
 
 export const havocMultiplayerCommandReceiptSchema = z
   .object({
@@ -355,14 +348,7 @@ export const havocMultiplayerBroadcastSchema = z.object({
 });
 export type HavocMultiplayerBroadcast = z.infer<typeof havocMultiplayerBroadcastSchema>;
 
-export const havocMultiplayerSeriesGameStatusSchema = z.enum([
-  'scheduled',
-  'ready',
-  'broadcast',
-  'proposed',
-  'verified',
-  'mismatch',
-]);
+export const havocMultiplayerSeriesGameStatusSchema = z.enum(['scheduled', 'ready', 'broadcast', 'proposed', 'verified', 'mismatch']);
 
 export const havocMultiplayerSeriesGameSchema = z
   .object({
@@ -379,8 +365,7 @@ export const havocMultiplayerSeriesGameSchema = z
     if (game.homeParticipantId === game.awayParticipantId) {
       addIssue(ctx, 'series games require two distinct participants');
     }
-    const decided =
-      game.status === 'proposed' || game.status === 'verified' || game.status === 'mismatch';
+    const decided = game.status === 'proposed' || game.status === 'verified' || game.status === 'mismatch';
     if (decided) {
       if (game.winner === null) {
         addIssue(ctx, 'decided games require a winner');
@@ -420,11 +405,7 @@ export const havocMultiplayerSeriesSnapshotSchema = z
         addIssue(ctx, 'series game numbers must be sequential from 1');
       }
       if (homeParticipantId !== undefined) {
-        const expectedHome = homeCourtGameNumbers.includes(game.gameNumber)
-          ? homeParticipantId
-          : homeParticipantId === 'p1'
-            ? 'p2'
-            : 'p1';
+        const expectedHome = homeCourtGameNumbers.includes(game.gameNumber) ? homeParticipantId : homeParticipantId === 'p1' ? 'p2' : 'p1';
         if (game.homeParticipantId !== expectedHome) {
           addIssue(ctx, 'series games must follow the 2-2-1-1-1 home court pattern');
         }
@@ -437,11 +418,7 @@ export const havocMultiplayerSeriesSnapshotSchema = z
       addIssue(ctx, 'series wins must match the verified games');
     }
     const champion =
-      series.wins.p1 === HAVOC_MULTIPLAYER_SERIES_WINS
-        ? 'p1'
-        : series.wins.p2 === HAVOC_MULTIPLAYER_SERIES_WINS
-          ? 'p2'
-          : null;
+      series.wins.p1 === HAVOC_MULTIPLAYER_SERIES_WINS ? 'p1' : series.wins.p2 === HAVOC_MULTIPLAYER_SERIES_WINS ? 'p2' : null;
     if (series.champion !== champion) {
       addIssue(ctx, 'a champion is crowned only at four wins');
     }
@@ -451,10 +428,7 @@ export const havocMultiplayerSeriesSnapshotSchema = z
         return;
       }
       runningWins[game.winner] += 1;
-      if (
-        runningWins[game.winner] === HAVOC_MULTIPLAYER_SERIES_WINS &&
-        index !== series.games.length - 1
-      ) {
+      if (runningWins[game.winner] === HAVOC_MULTIPLAYER_SERIES_WINS && index !== series.games.length - 1) {
         addIssue(ctx, 'series games cannot continue after a championship');
       }
     });
@@ -487,16 +461,10 @@ export const havocMultiplayerVerificationReceiptSchema = z.object({
   commandIds: z.array(commandIdSchema),
   gameSeeds: z.array(seedSchema),
 });
-export type HavocMultiplayerVerificationReceipt = z.infer<
-  typeof havocMultiplayerVerificationReceiptSchema
->;
+export type HavocMultiplayerVerificationReceipt = z.infer<typeof havocMultiplayerVerificationReceiptSchema>;
 
 const havocMultiplayerRoomIdSchema = z.string().min(1).max(64);
-const havocMultiplayerGameNumberSchema = z
-  .number()
-  .int()
-  .min(1)
-  .max(HAVOC_MULTIPLAYER_SERIES_GAMES);
+const havocMultiplayerGameNumberSchema = z.number().int().min(1).max(HAVOC_MULTIPLAYER_SERIES_GAMES);
 
 export const havocMultiplayerGameOutputSchema = z.object({
   roomId: havocMultiplayerRoomIdSchema,
@@ -519,9 +487,7 @@ export type HavocMultiplayerCommandEntry = z.infer<typeof havocMultiplayerComman
 export const havocMultiplayerActiveStateSchema = z.object({
   roomId: havocMultiplayerRoomIdSchema,
   snapshot: havocMultiplayerRoomSnapshotSchema,
-  verification: z
-    .array(havocMultiplayerVerificationReceiptSchema)
-    .max(HAVOC_MULTIPLAYER_SERIES_GAMES),
+  verification: z.array(havocMultiplayerVerificationReceiptSchema).max(HAVOC_MULTIPLAYER_SERIES_GAMES),
 });
 export type HavocMultiplayerActiveState = z.infer<typeof havocMultiplayerActiveStateSchema>;
 
@@ -553,11 +519,7 @@ export interface HavocMultiplayerTransport extends SharedRoomTransport<
   sync(
     roomId: string,
     afterOrdinal?: number,
-  ): Promise<{
-    snapshot: HavocMultiplayerRoomSnapshot;
-    commands: HavocMultiplayerCommand[];
-    commandCount: number;
-  }>;
+  ): Promise<{ snapshot: HavocMultiplayerRoomSnapshot; commands: HavocMultiplayerCommand[]; commandCount: number }>;
   refetch(roomId: string, afterRevision: number): Promise<HavocMultiplayerCommand[]>;
   submitCommand(command: HavocMultiplayerCommand): Promise<HavocMultiplayerCommandReceipt>;
 }

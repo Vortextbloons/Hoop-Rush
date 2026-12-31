@@ -1,16 +1,42 @@
 import { describe, expect, test } from 'bun:test';
-import { UNIVERSE_DEFAULT_AUTOMATION_SETTINGS, commandIdSchema, franchiseIdSchema, universeStateSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, type UniverseAutomationSettings, type UniverseCommand, type UniverseIncomingTradeOffer, type UniversePlayer, type UniverseState, type Seed, type TradeProposal } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
+  commandIdSchema,
+  franchiseIdSchema,
+  universeStateSchema,
+  playerIdSchema,
+  playerVersionId,
+  seedFromString,
+  seedSchema,
+  type UniverseAutomationSettings,
+  type UniverseCommand,
+  type UniverseIncomingTradeOffer,
+  type UniversePlayer,
+  type UniverseState,
+  type Seed,
+  type TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
-import { applyUniverseCommand, applyUniverseStaffAutomation, autoCompleteUniverseOffseason, createUniverseBaseState, createSyntheticUniversePlayer, defaultUniverseStartingFive, universeAutomationSettingsOf, universeOffseasonBoard, universeScheduleForState, seasonKeyForYear, startUniverseOffseason, type UniverseCommandEnvironment, type UniverseInitialTeam } from './index.ts';
+import {
+  applyUniverseCommand,
+  applyUniverseStaffAutomation,
+  autoCompleteUniverseOffseason,
+  createUniverseBaseState,
+  createSyntheticUniversePlayer,
+  defaultUniverseStartingFive,
+  universeAutomationSettingsOf,
+  universeOffseasonBoard,
+  universeScheduleForState,
+  seasonKeyForYear,
+  startUniverseOffseason,
+  type UniverseCommandEnvironment,
+  type UniverseInitialTeam,
+} from './index.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
 const NOW = '2026-01-01T00:00:00.000Z';
-const ENV: UniverseCommandEnvironment = {
-  nowIso: NOW,
-  profile: DEFAULT_ERA_SIM_PROFILE,
-  context: createEngineContext(),
-};
+const ENV: UniverseCommandEnvironment = { nowIso: NOW, profile: DEFAULT_ERA_SIM_PROFILE, context: createEngineContext() };
 
 function testSeed(label: string): Seed {
   return seedSchema.parse(seedFromString(`hot-seat-automation-test:${label}`));
@@ -34,9 +60,7 @@ function buildLeague(input: { readonly variant?: UniverseState['variant'] } = {}
       const playerId = playerIdSchema.parse(`player-${team.teamId}-${String(playerIndex)}`);
       const primary = primaryPositions[playerIndex] ?? 'SF';
       const isUser = team.teamId === teams[0]?.teamId;
-      const overall = isUser
-        ? (userOveralls[playerIndex] ?? 65)
-        : 68 + ((playerIndex + Number(team.teamId.slice(-1))) % 14);
+      const overall = isUser ? (userOveralls[playerIndex] ?? 65) : 68 + ((playerIndex + Number(team.teamId.slice(-1))) % 14);
       players.push(
         createSyntheticUniversePlayer({
           playerId,
@@ -92,57 +116,33 @@ function settings(patch: Partial<UniverseAutomationSettings> = {}): UniverseAuto
 }
 
 function setSettings(state: UniverseState, patch: Partial<UniverseAutomationSettings>) {
-  return apply(state, {
-    type: 'set-hot-seat-automation-settings',
-    settings: settings(patch),
-  });
+  return apply(state, { type: 'set-hot-seat-automation-settings', settings: settings(patch) });
 }
 
 function userPlayer(state: UniverseState, index: number): UniversePlayer {
-  const player = state.players.find(
-    (entry) => entry.playerId === `player-${state.userTeamId}-${String(index)}`,
-  );
+  const player = state.players.find((entry) => entry.playerId === `player-${state.userTeamId}-${String(index)}`);
   if (player === undefined) throw new Error(`missing user player ${String(index)}`);
   return player;
 }
 
-function partnerPlayer(
-  state: UniverseState,
-  partnerIndex: number,
-  playerIndex: number,
-): UniversePlayer {
+function partnerPlayer(state: UniverseState, partnerIndex: number, playerIndex: number): UniversePlayer {
   const partner = state.teams[partnerIndex];
   if (partner === undefined) throw new Error('missing partner');
-  const player = state.players.find(
-    (entry) => entry.playerId === `player-${partner.teamId}-${String(playerIndex)}`,
-  );
+  const player = state.players.find((entry) => entry.playerId === `player-${partner.teamId}-${String(playerIndex)}`);
   if (player === undefined) throw new Error('missing partner player');
   return player;
 }
 
 function offerFor(
   state: UniverseState,
-  input: {
-    readonly outgoing: UniversePlayer;
-    readonly incoming: UniversePlayer;
-    readonly partnerIndex: number;
-    readonly offerId?: string;
-  },
+  input: { readonly outgoing: UniversePlayer; readonly incoming: UniversePlayer; readonly partnerIndex: number; readonly offerId?: string },
 ): UniverseIncomingTradeOffer {
   const partner = state.teams[input.partnerIndex];
   if (partner === undefined) throw new Error('missing partner');
   const proposal: TradeProposal = {
     sides: [
-      {
-        teamId: state.userTeamId,
-        playerIds: [input.outgoing.playerId],
-        assetIds: [],
-      },
-      {
-        teamId: partner.teamId,
-        playerIds: [input.incoming.playerId],
-        assetIds: [],
-      },
+      { teamId: state.userTeamId, playerIds: [input.outgoing.playerId], assetIds: [] },
+      { teamId: partner.teamId, playerIds: [input.incoming.playerId], assetIds: [] },
     ],
   };
   return {
@@ -184,11 +184,7 @@ describe('hot seat run-level staff automation settings', () => {
       pauseOnLiveOffer: true,
     } as unknown as UniverseState['automation'];
     const parsedOldPolicy = universeStateSchema.parse(oldPolicy);
-    expect(universeAutomationSettingsOf(parsedOldPolicy)).toMatchObject({
-      autoDraft: false,
-      autoRotation: false,
-      autoHealth: false,
-    });
+    expect(universeAutomationSettingsOf(parsedOldPolicy)).toMatchObject({ autoDraft: false, autoRotation: false, autoHealth: false });
   });
 
   test('set-hot-seat-automation-settings persists the policy and round-trips', () => {
@@ -234,9 +230,7 @@ describe('hot seat run-level staff automation settings', () => {
     const incoming = partnerPlayer(state, 1, 4);
     const offer = offerFor(state, { outgoing, incoming, partnerIndex: 1, offerId: 'offer-all' });
     state.incomingTradeOffers = [offer];
-    const before = new Map<string, string>(
-      state.players.map((player) => [String(player.playerId), String(player.teamId)]),
-    );
+    const before = new Map<string, string>(state.players.map((player) => [String(player.playerId), String(player.teamId)]));
     const outcome = setSettings(state, { incomingOffers: 'decline-all' });
     expect(outcome.result.status).toBe('accepted');
     const logged = outcome.state.incomingTradeOffers.find((entry) => entry.offerId === 'offer-all');
@@ -258,29 +252,15 @@ describe('hot seat run-level staff automation settings', () => {
     const benchWing = userPlayer(state, 7);
     const partnerGuard = partnerPlayer(state, 1, 0);
     const partnerBig = partnerPlayer(state, 1, 4);
-    const noNeed = offerFor(state, {
-      outgoing: benchGuard,
-      incoming: partnerGuard,
-      partnerIndex: 1,
-      offerId: 'offer-no-need',
-    });
+    const noNeed = offerFor(state, { outgoing: benchGuard, incoming: partnerGuard, partnerIndex: 1, offerId: 'offer-no-need' });
     // A second offer adds big-man depth, which the user roster is short on,
     // so staff leaves it for the player to review.
-    const needed = offerFor(state, {
-      outgoing: benchWing,
-      incoming: partnerBig,
-      partnerIndex: 1,
-      offerId: 'offer-need',
-    });
+    const needed = offerFor(state, { outgoing: benchWing, incoming: partnerBig, partnerIndex: 1, offerId: 'offer-need' });
     state.incomingTradeOffers = [noNeed, needed];
     const outcome = setSettings(state, { incomingOffers: 'decline-unneeded' });
     expect(outcome.result.status).toBe('accepted');
-    const afterNoNeed = outcome.state.incomingTradeOffers.find(
-      (entry) => entry.offerId === 'offer-no-need',
-    );
-    const afterNeed = outcome.state.incomingTradeOffers.find(
-      (entry) => entry.offerId === 'offer-need',
-    );
+    const afterNoNeed = outcome.state.incomingTradeOffers.find((entry) => entry.offerId === 'offer-no-need');
+    const afterNeed = outcome.state.incomingTradeOffers.find((entry) => entry.offerId === 'offer-need');
     expect(afterNoNeed?.status).toBe('declined');
     expect(afterNoNeed?.resolvedBy).toBe('staff');
     expect(afterNoNeed?.resolutionNote).toContain('need');
@@ -299,18 +279,11 @@ describe('hot seat run-level staff automation settings', () => {
     expect(outcome.state.offseason?.stage).toBe('options-and-extensions');
     expect(outcome.state.offseason?.pendingOptions).toHaveLength(0);
     expect(outcome.state.offseason?.optionDecisions.length).toBeGreaterThan(0);
-    expect(
-      outcome.state.offseason?.extensions.filter(
-        (entry) => entry.teamId === outcome.state.userTeamId,
-      ),
-    ).toHaveLength(0);
+    expect(outcome.state.offseason?.extensions.filter((entry) => entry.teamId === outcome.state.userTeamId)).toHaveLength(0);
     const board = universeOffseasonBoard(outcome.state);
     expect(board?.pendingOptions).toHaveLength(0);
     expect(
-      board?.extensionCandidates.some(
-        (candidate) =>
-          candidate.playerId === userPlayer(outcome.state, 2).playerId && !candidate.offered,
-      ),
+      board?.extensionCandidates.some((candidate) => candidate.playerId === userPlayer(outcome.state, 2).playerId && !candidate.offered),
     ).toBe(true);
     expect(outcome.result.summary).toContain('Staff decided');
   });
@@ -328,11 +301,7 @@ describe('hot seat run-level staff automation settings', () => {
     expect(delegated.result.status).toBe('accepted');
     expect(delegated.state.phase).toBe('options-extensions-fa');
     expect(delegated.state.offseason?.stage).toBe('options-and-extensions');
-    expect(
-      delegated.state.offseason?.extensions.filter(
-        (entry) => entry.teamId === delegated.state.userTeamId,
-      ),
-    ).toHaveLength(0);
+    expect(delegated.state.offseason?.extensions.filter((entry) => entry.teamId === delegated.state.userTeamId)).toHaveLength(0);
 
     const advanced = apply(delegated.state, { type: 'advance-hot-seat-offseason-step' });
     expect(advanced.result.status).toBe('accepted');
@@ -386,31 +355,19 @@ describe('hot seat run-level staff automation settings', () => {
 
     const review = apply(base, {
       type: 'set-hot-seat-automation-settings',
-      settings: settings({
-        autoCompleteOffseason: true,
-        pauseOnLiveOffer: true,
-        incomingOffers: 'review',
-      }),
+      settings: settings({ autoCompleteOffseason: true, pauseOnLiveOffer: true, incomingOffers: 'review' }),
     });
     expect(review.result.status).toBe('accepted');
     expect(review.state.phase).toBe('options-extensions-fa');
     expect(review.state.incomingTradeOffers[0]?.status).toBe('pending');
 
-    const declined = apply(review.state, {
-      type: 'respond-hot-seat-incoming-offer',
-      offerId: 'offer-live',
-      action: 'decline',
-    });
+    const declined = apply(review.state, { type: 'respond-hot-seat-incoming-offer', offerId: 'offer-live', action: 'decline' });
     expect(declined.result.status).toBe('accepted');
     expect(declined.state.phase).toBe('progression-and-retirements');
 
     const noPause = apply(base, {
       type: 'set-hot-seat-automation-settings',
-      settings: settings({
-        autoCompleteOffseason: true,
-        pauseOnLiveOffer: false,
-        incomingOffers: 'review',
-      }),
+      settings: settings({ autoCompleteOffseason: true, pauseOnLiveOffer: false, incomingOffers: 'review' }),
     });
     expect(noPause.result.status).toBe('accepted');
     expect(noPause.state.phase).toBe('progression-and-retirements');
@@ -434,9 +391,7 @@ describe('hot seat run-level staff automation settings', () => {
       expect(outcome.state.phase).toBe('options-extensions-fa');
       expect(outcome.state.draft?.completed).toBe(true);
       expect(outcome.state.draft?.picks.length).toBe(outcome.state.draft?.order.length ?? -1);
-      expect(outcome.state.draft?.lotteryRevealCount).toBe(
-        outcome.state.draft?.lottery.reveal.length ?? -1,
-      );
+      expect(outcome.state.draft?.lotteryRevealCount).toBe(outcome.state.draft?.lottery.reveal.length ?? -1);
       expect(outcome.result.summary).toContain('Staff ran the draft');
       expect(universeStateSchema.parse(outcome.state)).toEqual(outcome.state);
     }
@@ -478,9 +433,7 @@ describe('hot seat run-level staff automation settings', () => {
       .sort((left, right) => String(left.playerId).localeCompare(String(right.playerId)));
     const manualFive = roster.slice(3, 8).map((player) => player.playerId);
     state.coaching.startingFive = [...manualFive];
-    state.coaching.minuteTargets = Object.fromEntries(
-      roster.map((player, index) => [player.playerId, index < 5 ? 48 : 0]),
-    );
+    state.coaching.minuteTargets = Object.fromEntries(roster.map((player, index) => [player.playerId, index < 5 ? 48 : 0]));
     const off = setSettings(state, {});
     expect(off.result.status).toBe('accepted');
     expect(off.state.coaching.startingFive).toEqual([...manualFive]);
@@ -489,12 +442,7 @@ describe('hot seat run-level staff automation settings', () => {
     const second = setSettings(structuredClone(state), { autoRotation: true });
     expect(first.result.status).toBe('accepted');
     expect(first.state.coaching.startingFive).toEqual(defaultUniverseStartingFive(roster));
-    expect(
-      Object.values(first.state.coaching.minuteTargets ?? {}).reduce(
-        (sum, minutes) => sum + minutes,
-        0,
-      ),
-    ).toBe(240);
+    expect(Object.values(first.state.coaching.minuteTargets ?? {}).reduce((sum, minutes) => sum + minutes, 0)).toBe(240);
     expect(first.state.coaching.schemeId).toBeDefined();
     expect(first.state.coaching.prepId).toBeUndefined();
     expect(first.result.summary).toContain('Staff set the rotation');
@@ -514,39 +462,29 @@ describe('hot seat run-level staff automation settings', () => {
     const teamHealth = state.season.health[state.userTeamId];
     if (teamHealth === undefined) throw new Error('missing user health');
     teamHealth.trainingLoad = 80;
-    teamHealth.players[star.playerId] = {
-      ...teamHealth.players[star.playerId]!,
-      fatigue: 90,
-    };
+    teamHealth.players[star.playerId] = { ...teamHealth.players[star.playerId]!, fatigue: 90 };
     const nextGame = universeScheduleForState(state).find(
       (game) =>
-        game.slot > state.season.completedRegularSlots &&
-        (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
+        game.slot > state.season.completedRegularSlots && (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
     );
     if (nextGame === undefined) throw new Error('missing next user game');
 
     const off = setSettings(state, {});
     expect(off.result.status).toBe('accepted');
     expect(off.state.coaching.trainingIntensity).not.toBe('light');
-    expect(off.state.season.health[state.userTeamId]?.players[star.playerId]?.restUntilDay).toBe(
-      null,
-    );
+    expect(off.state.season.health[state.userTeamId]?.players[star.playerId]?.restUntilDay).toBe(null);
 
     const first = setSettings(state, { autoHealth: true });
     const second = setSettings(structuredClone(state), { autoHealth: true });
     for (const outcome of [first, second]) {
       expect(outcome.result.status).toBe('accepted');
       expect(outcome.state.coaching.trainingIntensity).toBe('light');
-      expect(
-        outcome.state.season.health[state.userTeamId]?.players[star.playerId]?.restUntilDay,
-      ).toBe(nextGame.dayOffset);
+      expect(outcome.state.season.health[state.userTeamId]?.players[star.playerId]?.restUntilDay).toBe(nextGame.dayOffset);
       expect(outcome.result.summary).toContain('Staff scheduled rest');
       expect(universeStateSchema.parse(outcome.state)).toEqual(outcome.state);
     }
     expect(first.state.coaching).toEqual(second.state.coaching);
-    expect(first.state.season.health[state.userTeamId]).toEqual(
-      second.state.season.health[state.userTeamId],
-    );
+    expect(first.state.season.health[state.userTeamId]).toEqual(second.state.season.health[state.userTeamId]);
 
     const calm = buildLeague();
     const calmHealth = calm.season.health[calm.userTeamId];
@@ -555,9 +493,7 @@ describe('hot seat run-level staff automation settings', () => {
     const calmOutcome = setSettings(calm, { autoHealth: true });
     expect(calmOutcome.result.status).toBe('accepted');
     expect(calmOutcome.state.coaching.trainingIntensity).not.toBe('light');
-    for (const entry of Object.values(
-      calmOutcome.state.season.health[calm.userTeamId]?.players ?? {},
-    )) {
+    for (const entry of Object.values(calmOutcome.state.season.health[calm.userTeamId]?.players ?? {})) {
       expect(entry.restUntilDay).toBeNull();
     }
   });

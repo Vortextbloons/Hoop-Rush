@@ -69,12 +69,7 @@ export function parseVerifyReport(raw: unknown): NormalizedVerifyReport {
   const wallMs = finiteNonnegative(source.wallMs);
   return {
     base: typeof source.base === 'string' ? source.base : null,
-    mode: {
-      all: source.all === true,
-      fast: source.fast === true,
-      fix: source.fix === true,
-      typeLint: source.typeLint === true,
-    },
+    mode: { all: source.all === true, fast: source.fast === true, fix: source.fix === true, typeLint: source.typeLint === true },
     ...(wallMs !== undefined ? { wallMs } : {}),
     ...(typeof source.generatedAt === 'string' ? { generatedAt: source.generatedAt } : {}),
     results,
@@ -130,24 +125,14 @@ export function harnessEnvironment(): HarnessEnvironment {
   const platform = process.platform;
   const arch = process.arch;
   const cpuCount = cpus().length;
-  return {
-    runtime,
-    platform,
-    arch,
-    cpus: cpuCount,
-    fingerprint: [runtime, platform, arch, String(cpuCount)].join('|'),
-  };
+  return { runtime, platform, arch, cpus: cpuCount, fingerprint: [runtime, platform, arch, String(cpuCount)].join('|') };
 }
 
 export function workspacePackageDirs(root: string = REPO_ROOT): string[] {
   let patterns: string[] = [];
   try {
-    const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
-      workspaces?: { packages?: string[] } | string[];
-    };
-    patterns = Array.isArray(rootPackage.workspaces)
-      ? rootPackage.workspaces
-      : (rootPackage.workspaces?.packages ?? []);
+    const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { workspaces?: { packages?: string[] } | string[] };
+    patterns = Array.isArray(rootPackage.workspaces) ? rootPackage.workspaces : (rootPackage.workspaces?.packages ?? []);
   } catch {
     return [];
   }
@@ -178,9 +163,7 @@ export function discoverHarnessPackages(root: string = REPO_ROOT): HarnessPackag
     }
     let tsbuildinfo = false;
     try {
-      tsbuildinfo = readdirSync(abs, { withFileTypes: true }).some(
-        (entry) => entry.isFile() && entry.name.endsWith('.tsbuildinfo'),
-      );
+      tsbuildinfo = readdirSync(abs, { withFileTypes: true }).some((entry) => entry.isFile() && entry.name.endsWith('.tsbuildinfo'));
     } catch {
       tsbuildinfo = false;
     }
@@ -195,8 +178,7 @@ export function discoverHarnessPackages(root: string = REPO_ROOT): HarnessPackag
 }
 
 const SLOW_TEST_FILE_MS = 5000;
-const TEST_HINT =
-  'split its slowest files (see slowest test files) or confirm --changed scoping covers the run';
+const TEST_HINT = 'split its slowest files (see slowest test files) or confirm --changed scoping covers the run';
 const CHECK_HINT = 'cold typecheck: keep the incremental tsbuildinfo cache warm/restored';
 const LINT_HINT = 'cold lint: keep .eslintcache warm/restored (see CI cache keys)';
 const FORMAT_HINT = 'formatter over the whole tree; prefer bun fmt --changed';
@@ -247,9 +229,7 @@ export function analyzeHarness(input: {
     }))
     .sort((a, b) => b.taskMs - a.taskMs || a.id.localeCompare(b.id));
 
-  const hasOffsets = tasks.every(
-    (task) => task.startOffsetMs !== undefined && task.endOffsetMs !== undefined,
-  );
+  const hasOffsets = tasks.every((task) => task.startOffsetMs !== undefined && task.endOffsetMs !== undefined);
   let criticalPathMs: number;
   let criticalPathSource: PerfHarnessReport['source']['criticalPathSource'];
   if (report.wallMs !== undefined) {
@@ -260,12 +240,7 @@ export function analyzeHarness(input: {
     criticalPathSource = 'measured-offsets';
   } else {
     const formatMs = tasks.filter((t) => t.id === 'format').reduce((s, t) => s + t.ms, 0);
-    const staticMax = Math.max(
-      0,
-      ...tasks
-        .filter((t) => t.id === 'check' || t.id.startsWith('lint') || t.id === 'other')
-        .map((t) => t.ms),
-    );
+    const staticMax = Math.max(0, ...tasks.filter((t) => t.id === 'check' || t.id.startsWith('lint') || t.id === 'other').map((t) => t.ms));
     const testMakespan = greedyMakespan(
       tasks.filter((t) => t.id === 'test').map((t) => t.ms),
       TEST_WORKERS,
@@ -282,9 +257,7 @@ export function analyzeHarness(input: {
   const testTaskDurations = tasks.filter((t) => t.id === 'test').map((t) => t.ms);
   const testWindow =
     testTaskDurations.length > 0 &&
-    tasks
-      .filter((t) => t.id === 'test')
-      .every((t) => t.startOffsetMs !== undefined && t.endOffsetMs !== undefined)
+    tasks.filter((t) => t.id === 'test').every((t) => t.startOffsetMs !== undefined && t.endOffsetMs !== undefined)
       ? Math.max(...tasks.filter((t) => t.id === 'test').map((t) => t.endOffsetMs ?? 0)) -
         Math.min(...tasks.filter((t) => t.id === 'test').map((t) => t.startOffsetMs ?? 0))
       : greedyMakespan(testTaskDurations, TEST_WORKERS);
@@ -317,27 +290,13 @@ export function analyzeHarness(input: {
   const slowestTasks = [...tasks]
     .sort((a, b) => b.ms - a.ms || a.label.localeCompare(b.label))
     .slice(0, input.top)
-    .map((task) => ({
-      label: task.label,
-      ms: Math.round(task.ms),
-      ok: task.ok,
-      phase: task.id,
-    }));
+    .map((task) => ({ label: task.label, ms: Math.round(task.ms), ok: task.ok, phase: task.id }));
 
   const slowestTestFiles = input.packages
     .flatMap((pkg) =>
-      pkg.timings === null
-        ? []
-        : Object.entries(pkg.timings).map(([file, ms]) => ({
-            packageDir: pkg.dir,
-            file,
-            ms: Math.round(ms),
-          })),
+      pkg.timings === null ? [] : Object.entries(pkg.timings).map(([file, ms]) => ({ packageDir: pkg.dir, file, ms: Math.round(ms) })),
     )
-    .sort(
-      (a, b) =>
-        b.ms - a.ms || `${a.packageDir}/${a.file}`.localeCompare(`${b.packageDir}/${b.file}`),
-    )
+    .sort((a, b) => b.ms - a.ms || `${a.packageDir}/${a.file}`.localeCompare(`${b.packageDir}/${b.file}`))
     .slice(0, input.top);
 
   const recommendations: string[] = [];
@@ -345,17 +304,13 @@ export function analyzeHarness(input: {
     const worstFailing = tasks.filter((task) => !task.ok).sort((a, b) => b.ms - a.ms)[0];
     recommendations.push(
       `Fix the ${String(failed)} failing verify task(s) first${
-        worstFailing
-          ? ` (slowest failing: ${worstFailing.label}, ${fmtDuration(worstFailing.ms)})`
-          : ''
+        worstFailing ? ` (slowest failing: ${worstFailing.label}, ${fmtDuration(worstFailing.ms)})` : ''
       }; their timings are included below.`,
     );
   }
   const dominantPhase = phases[0];
   if (dominantPhase && dominantPhase.sharePct >= 35 && taskMsTotal > 0) {
-    const slowestInPhase = tasks
-      .filter((task) => task.id === dominantPhase.id)
-      .sort((a, b) => b.ms - a.ms)[0];
+    const slowestInPhase = tasks.filter((task) => task.id === dominantPhase.id).sort((a, b) => b.ms - a.ms)[0];
     recommendations.push(
       `The ${dominantPhase.id} phase is ${dominantPhase.sharePct.toFixed(1)}% of summed task time — the biggest lever${
         slowestInPhase
@@ -370,9 +325,7 @@ export function analyzeHarness(input: {
       recommendations.push(recommendForTask(slowest.label, slowest.phase, share, slowest.ms));
     }
   }
-  for (const file of slowestTestFiles
-    .filter((entry) => entry.ms >= SLOW_TEST_FILE_MS)
-    .slice(0, 2)) {
+  for (const file of slowestTestFiles.filter((entry) => entry.ms >= SLOW_TEST_FILE_MS).slice(0, 2)) {
     recommendations.push(
       `Slowest test file ${file.packageDir}/${file.file} took ${fmtDuration(file.ms)} in the last recorded run — split or shard it; --parallel with --timings already starts slowest files first.`,
     );
@@ -388,23 +341,17 @@ export function analyzeHarness(input: {
       );
     }
   }
-  for (const pkg of packages
-    .filter((entry) => entry.testMs > 0 && entry.timingsFiles === 0)
-    .slice(0, 3)) {
+  for (const pkg of packages.filter((entry) => entry.testMs > 0 && entry.timingsFiles === 0).slice(0, 3)) {
     recommendations.push(
       `${pkg.dir} recorded test time but has no ${BUN_TIMINGS_FILENAME} — run its test:run/test:changed once (scripts now pass --timings/--update-timings) to record per-file durations.`,
     );
   }
-  for (const pkg of packages
-    .filter((entry) => entry.lintMs > 0 && !entry.eslintCache)
-    .slice(0, 3)) {
+  for (const pkg of packages.filter((entry) => entry.lintMs > 0 && !entry.eslintCache).slice(0, 3)) {
     recommendations.push(
       `${pkg.dir} ran lint with no .eslintcache present — cold lint every run until the cache is written/restored (locally by eslint --cache, in CI by the verify cache).`,
     );
   }
-  for (const pkg of packages
-    .filter((entry) => entry.checkMs > 0 && !entry.tsbuildinfo)
-    .slice(0, 3)) {
+  for (const pkg of packages.filter((entry) => entry.checkMs > 0 && !entry.tsbuildinfo).slice(0, 3)) {
     recommendations.push(
       `${pkg.dir} ran check with no tsbuildinfo present — cold typecheck; keep the incremental build info (local runs and the CI cache both preserve it).`,
     );
@@ -428,57 +375,28 @@ export function analyzeHarness(input: {
       wallMs: Math.round(report.wallMs ?? criticalPathMs),
       criticalPathSource,
     },
-    totals: {
-      taskMs: Math.round(taskMsTotal),
-      criticalPathMs: Math.round(criticalPathMs),
-      taskCount: tasks.length,
-      passed,
-      failed,
-    },
+    totals: { taskMs: Math.round(taskMsTotal), criticalPathMs: Math.round(criticalPathMs), taskCount: tasks.length, passed, failed },
     phases,
     packages,
     slowestTasks,
     slowestTestFiles,
     recommendations: recommendations.slice(0, MAX_RECOMMENDATIONS),
-    baselineComparison: {
-      status: 'not-requested',
-      fingerprintMatched: false,
-      baselineFingerprint: null,
-      regressions: [],
-      deltas: [],
-    },
+    baselineComparison: { status: 'not-requested', fingerprintMatched: false, baselineFingerprint: null, regressions: [], deltas: [] },
     pass: true,
   });
 }
 
-const PHASE_NOISE_MS: Record<string, number> = {
-  format: 250,
-  check: 1000,
-  lint: 1500,
-  'lint:type': 1000,
-  test: 2000,
-  other: 1000,
-};
+const PHASE_NOISE_MS: Record<string, number> = { format: 250, check: 1000, lint: 1500, 'lint:type': 1000, test: 2000, other: 1000 };
 
 export function compareHarnessBaseline(
   current: PerfHarnessReport,
   baseline: PerfHarnessReport,
-): {
-  comparison: PerfHarnessReport['baselineComparison'];
-  failures: string[];
-  details: string[];
-} {
+): { comparison: PerfHarnessReport['baselineComparison']; failures: string[]; details: string[] } {
   const details: string[] = [];
   const skipped = (status: 'skipped-fingerprint', detail: string) => {
     details.push(detail);
     return {
-      comparison: {
-        status,
-        fingerprintMatched: false,
-        baselineFingerprint: baseline.environment.fingerprint,
-        regressions: [],
-        deltas: [],
-      },
+      comparison: { status, fingerprintMatched: false, baselineFingerprint: baseline.environment.fingerprint, regressions: [], deltas: [] },
       failures: [] as string[],
       details,
     };
@@ -497,23 +415,16 @@ export function compareHarnessBaseline(
     );
   }
   details.push('baseline environment fingerprint and verify mode matched');
-  const metrics: Array<{ id: string; label: string; noiseMs: number; cur: number; base: number }> =
-    [
-      {
-        id: 'total',
-        label: 'total task time',
-        noiseMs: 2000,
-        cur: current.totals.taskMs,
-        base: baseline.totals.taskMs,
-      },
-      {
-        id: 'critical-path',
-        label: 'critical path',
-        noiseMs: 2000,
-        cur: current.totals.criticalPathMs,
-        base: baseline.totals.criticalPathMs,
-      },
-    ];
+  const metrics: Array<{ id: string; label: string; noiseMs: number; cur: number; base: number }> = [
+    { id: 'total', label: 'total task time', noiseMs: 2000, cur: current.totals.taskMs, base: baseline.totals.taskMs },
+    {
+      id: 'critical-path',
+      label: 'critical path',
+      noiseMs: 2000,
+      cur: current.totals.criticalPathMs,
+      base: baseline.totals.criticalPathMs,
+    },
+  ];
   const baselinePhases = new Map(baseline.phases.map((phase) => [phase.id, phase.taskMs]));
   for (const phase of current.phases) {
     const base = baselinePhases.get(phase.id);
@@ -532,23 +443,14 @@ export function compareHarnessBaseline(
   for (const metric of metrics) {
     const deltaMs = metric.cur - metric.base;
     const deltaPct = metric.base >= 500 ? (deltaMs / metric.base) * 100 : 0;
-    const delta = {
-      metric: metric.id,
-      label: metric.label,
-      baselineMs: metric.base,
-      currentMs: metric.cur,
-      deltaMs,
-      deltaPct,
-    };
+    const delta = { metric: metric.id, label: metric.label, baselineMs: metric.base, currentMs: metric.cur, deltaMs, deltaPct };
     deltas.push(delta);
     details.push(
       `delta ${metric.label}: ${fmtDuration(metric.base)} → ${fmtDuration(metric.cur)} (${deltaMs >= 0 ? '+' : ''}${deltaPct.toFixed(1)}%)`,
     );
     if (deltaPct > 25 && deltaMs > metric.noiseMs) {
       regressions.push(delta);
-      failures.push(
-        `${metric.label} regressed from ${fmtDuration(metric.base)} to ${fmtDuration(metric.cur)} (+${deltaPct.toFixed(1)}%)`,
-      );
+      failures.push(`${metric.label} regressed from ${fmtDuration(metric.base)} to ${fmtDuration(metric.cur)} (+${deltaPct.toFixed(1)}%)`);
     }
   }
   return {
@@ -579,9 +481,7 @@ function resolveAgainst(root: string, value: string): string {
 
 export function perfHarness(args: PerfHarnessArgs): CliReport {
   const root = args.root ? resolveAgainst(REPO_ROOT, args.root) : REPO_ROOT;
-  const reportPath = args['verify-report']
-    ? resolveAgainst(root, args['verify-report'])
-    : join(root, '.verify-report.json');
+  const reportPath = args['verify-report'] ? resolveAgainst(root, args['verify-report']) : join(root, '.verify-report.json');
   const parsedTop = args.top === undefined ? 10 : parseCount(args.top, '--top', 10);
   const top = parsedTop === 0 ? 10 : parsedTop;
   const failures: string[] = [];
@@ -589,11 +489,11 @@ export function perfHarness(args: PerfHarnessArgs): CliReport {
 
   if (args.run === true) {
     const runStartedAt = Date.now();
-    const run = spawnSync(
-      'bun',
-      [join(REPO_ROOT, 'scripts/verify-agent.mjs'), '--all', '--json', reportPath],
-      { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
-    );
+    const run = spawnSync('bun', [join(REPO_ROOT, 'scripts/verify-agent.mjs'), '--all', '--json', reportPath], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    });
     if (run.status !== 0) {
       const tail = `${run.stdout}${run.stderr}`.trim().split(/\r?\n/).filter(Boolean).slice(-8);
       failures.push(`verify run failed (exit ${String(run.status)})`);
@@ -601,9 +501,7 @@ export function perfHarness(args: PerfHarnessArgs): CliReport {
       if (existsSync(reportPath)) {
         try {
           if (statSync(reportPath).mtimeMs < runStartedAt) {
-            details.push(
-              'warning: verify report predates this run (verify may have stopped before writing)',
-            );
+            details.push('warning: verify report predates this run (verify may have stopped before writing)');
           }
         } catch {
           // Report readability is handled below.
@@ -615,8 +513,7 @@ export function perfHarness(args: PerfHarnessArgs): CliReport {
   const environment = harnessEnvironment();
   let payload: PerfHarnessReport;
   if (!existsSync(reportPath)) {
-    const detail =
-      'no verify report yet; run bun run verify:ci (or perf harness --run) first — it writes .verify-report.json';
+    const detail = 'no verify report yet; run bun run verify:ci (or perf harness --run) first — it writes .verify-report.json';
     failures.push(detail);
     payload = perfHarnessReportSchema.parse({
       schemaVersion: 1,
@@ -636,23 +533,11 @@ export function perfHarness(args: PerfHarnessArgs): CliReport {
       packages: [],
       slowestTasks: [],
       slowestTestFiles: [],
-      recommendations: [
-        'Run bun run verify:ci (or perf harness --run) to record a verify report, then re-run perf harness.',
-      ],
-      baselineComparison: {
-        status: 'not-requested',
-        fingerprintMatched: false,
-        baselineFingerprint: null,
-        regressions: [],
-        deltas: [],
-      },
+      recommendations: ['Run bun run verify:ci (or perf harness --run) to record a verify report, then re-run perf harness.'],
+      baselineComparison: { status: 'not-requested', fingerprintMatched: false, baselineFingerprint: null, regressions: [], deltas: [] },
       pass: false,
     });
-    return makeReport(
-      'perf harness',
-      { run: args.run === true, top },
-      { failures, details, payload },
-    );
+    return makeReport('perf harness', { run: args.run === true, top }, { failures, details, payload });
   }
 
   let report: NormalizedVerifyReport;
@@ -660,19 +545,11 @@ export function perfHarness(args: PerfHarnessArgs): CliReport {
     report = parseVerifyReport(JSON.parse(readFileSync(reportPath, 'utf8')) as unknown);
   } catch (error) {
     failures.push(`verify report unreadable: ${(error as Error).message}`);
-    return makeReport(
-      'perf harness',
-      { run: args.run === true, top },
-      { failures, details, exitCode: EXIT_USAGE_OR_DATA_ERROR },
-    );
+    return makeReport('perf harness', { run: args.run === true, top }, { failures, details, exitCode: EXIT_USAGE_OR_DATA_ERROR });
   }
   if (report.results.length === 0) {
     failures.push('verify report contains no task results; re-run bun run verify:ci');
-    return makeReport(
-      'perf harness',
-      { run: args.run === true, top },
-      { failures, details, exitCode: EXIT_USAGE_OR_DATA_ERROR },
-    );
+    return makeReport('perf harness', { run: args.run === true, top }, { failures, details, exitCode: EXIT_USAGE_OR_DATA_ERROR });
   }
 
   payload = analyzeHarness({
@@ -729,12 +606,7 @@ export function perfHarness(args: PerfHarnessArgs): CliReport {
       return makeReport(
         'perf harness',
         { run: args.run === true, top },
-        {
-          failures: [`cannot write baseline ${path}: ${(error as Error).message}`],
-          details,
-          exitCode: EXIT_USAGE_OR_DATA_ERROR,
-          payload,
-        },
+        { failures: [`cannot write baseline ${path}: ${(error as Error).message}`], details, exitCode: EXIT_USAGE_OR_DATA_ERROR, payload },
       );
     }
   }
@@ -748,9 +620,7 @@ export function perfHarness(args: PerfHarnessArgs): CliReport {
   if (baselinePath !== undefined) {
     let baseline: PerfHarnessReport;
     try {
-      baseline = perfHarnessReportSchema.parse(
-        JSON.parse(readFileSync(baselinePath, 'utf8')) as unknown,
-      );
+      baseline = perfHarnessReportSchema.parse(JSON.parse(readFileSync(baselinePath, 'utf8')) as unknown);
     } catch (error) {
       return makeReport(
         'perf harness',
@@ -785,11 +655,7 @@ export function perfHarness(args: PerfHarnessArgs): CliReport {
   payload = { ...payload, pass: failures.length === 0 && payload.source.available };
   return makeReport(
     'perf harness',
-    {
-      run: args.run === true,
-      top,
-      ...(baselinePath !== undefined ? { baseline: baselinePath } : {}),
-    },
+    { run: args.run === true, top, ...(baselinePath !== undefined ? { baseline: baselinePath } : {}) },
     { failures, details, payload },
   );
 }

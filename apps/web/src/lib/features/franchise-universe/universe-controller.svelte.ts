@@ -1,6 +1,27 @@
-import type { UniverseCommandDraft, HotSeatScenarioRecord, UniverseDraftPlayer, UniverseSaveSummary, UniverseStartingSeason } from '@hoop-rush/application/franchise-universe';
+import type {
+  UniverseCommandDraft,
+  HotSeatScenarioRecord,
+  UniverseDraftPlayer,
+  UniverseSaveSummary,
+  UniverseStartingSeason,
+} from '@hoop-rush/application/franchise-universe';
 import type { UniverseQueryKey, UniverseQueryResult } from './universe-queries.js';
-import type { UniverseDraftTradePreviewView, UniverseOffseasonOfferResult, UniverseRoleExpectation, HotSeatScenarioId, UniverseState, UniverseSetup, UniverseTradeCounter, UniverseTradeEvaluationView, UniverseTradeShopTarget, OffseasonContractOption, OffseasonContractType, LeaguePlayoffSeries, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
+import type {
+  UniverseDraftTradePreviewView,
+  UniverseOffseasonOfferResult,
+  UniverseRoleExpectation,
+  HotSeatScenarioId,
+  UniverseState,
+  UniverseSetup,
+  UniverseTradeCounter,
+  UniverseTradeEvaluationView,
+  UniverseTradeShopTarget,
+  OffseasonContractOption,
+  OffseasonContractType,
+  LeaguePlayoffSeries,
+  TradeOffer,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { NBA_PLAYOFF_SERIES_WINS, hotSeatScenarioIdSchema } from '@hoop-rush/data-contracts';
 import { defaultFrontOfficeSectionFor, universeAutomationSettingsOf, regularSeasonPacingOf, seriesWinnerOf } from '@hoop-rush/engine';
 import { measurePerf, startPerfTimer } from '#lib/perf/franchise-perf.js';
@@ -8,16 +29,22 @@ import { createBrowserUniverseSession } from './universe-session.js';
 import type { BrowserUniverseSession } from './universe-session.js';
 import { assetShortLabel, canOpenFrozenReport, deadlineStatusOf, friendlyErrorMessage, scenarioMetaOf } from './universe-presentation.js';
 import type { UniverseFrontOfficeSection, UniverseHubTab, UniverseTeamSection } from './universe-presentation.js';
-import { _initialViewModeFor, _loadSimPreference, _loadWireSeenCount, _newOfferPauseText, _newPendingOffers, _pendingOfferIdsOf, _saveSimPreference, _saveWireSeenCount } from './universe-controller-storage.ts';
+import {
+  _initialViewModeFor,
+  _loadSimPreference,
+  _loadWireSeenCount,
+  _newOfferPauseText,
+  _newPendingOffers,
+  _pendingOfferIdsOf,
+  _saveSimPreference,
+  _saveWireSeenCount,
+} from './universe-controller-storage.ts';
 import type { UniverseNotice, UniversePlaybackRequest, SaveIndicator, _RevisionCache } from './universe-controller-storage.ts';
 
 export class UniverseController {
   private readonly browserSession: BrowserUniverseSession;
   private readonly controllers = new Map<string, AbortController>();
-  private readonly queryInFlight = new Map<
-    UniverseQueryKey,
-    { revision: number; promise: Promise<void> }
-  >();
+  private readonly queryInFlight = new Map<UniverseQueryKey, { revision: number; promise: Promise<void> }>();
   private disposed = false;
   private noticeTimer: ReturnType<typeof setTimeout> | null = null;
   private batchActive = false;
@@ -26,10 +53,7 @@ export class UniverseController {
   private pendingTradePartnerId: string | null = null;
   private consumedTradePartnerRequest = 0;
   private shopFetchToken = 0;
-  private pendingTradeProposal: {
-    readonly proposal: TradeProposal;
-    readonly offerId: string | null;
-  } | null = null;
+  private pendingTradeProposal: { readonly proposal: TradeProposal; readonly offerId: string | null } | null = null;
 
   private isDisposed(): boolean {
     return this.disposed;
@@ -153,15 +177,11 @@ export class UniverseController {
   });
 
   private prewarmWorker(seasonYear: number, loadCatalog = false): void {
-    const transport = this.browserSession.transport as {
-      warm?: (input: { seasonYear?: number; loadCatalog?: boolean }) => Promise<void>;
-    };
+    const transport = this.browserSession.transport as { warm?: (input: { seasonYear?: number; loadCatalog?: boolean }) => Promise<void> };
     if (typeof transport.warm !== 'function') return;
-    void transport
-      .warm(loadCatalog ? { seasonYear, loadCatalog: true } : { seasonYear })
-      .catch(() => {
-        // Warm-up is best-effort; normal requests retry cached assets on failure.
-      });
+    void transport.warm(loadCatalog ? { seasonYear, loadCatalog: true } : { seasonYear }).catch(() => {
+      // Warm-up is best-effort; normal requests retry cached assets on failure.
+    });
   }
 
   async load(): Promise<void> {
@@ -170,10 +190,7 @@ export class UniverseController {
     this.settingsOpen = false;
     try {
       const [snapshot, records] = await measurePerf('fu:initial-load', () =>
-        Promise.all([
-          this.browserSession.session.loadActive(),
-          this.browserSession.session.listScenarioRecords(),
-        ]),
+        Promise.all([this.browserSession.session.loadActive(), this.browserSession.session.listScenarioRecords()]),
       );
       if (this.isDisposed()) return;
       this.records = records;
@@ -266,20 +283,13 @@ export class UniverseController {
     if (this.isDisposed() || this.busy || this.batchActive) return false;
     this.abortAllQueries();
     this.busy = true;
-    const kindLabel =
-      setup.kind === 'franchise'
-        ? 'Franchise'
-        : setup.kind === 'fantasy-draft'
-          ? 'Fantasy Draft'
-          : 'Hot Seat scenario';
+    const kindLabel = setup.kind === 'franchise' ? 'Franchise' : setup.kind === 'fantasy-draft' ? 'Fantasy Draft' : 'Hot Seat scenario';
     this.busyLabel = `Starting ${kindLabel}…`;
     this.saveStatus = 'saving';
     this.error = null;
     this.clearNotice();
     try {
-      const state = await measurePerf('fu:create-save', () =>
-        this.browserSession.session.startUniverse(setup, name),
-      );
+      const state = await measurePerf('fu:create-save', () => this.browserSession.session.startUniverse(setup, name));
       if (this.isDisposed()) return false;
       this.clearCaches();
       this.run = state;
@@ -294,10 +304,7 @@ export class UniverseController {
       const label = name.trim();
       this.showNotice({
         tone: 'positive',
-        text:
-          label.length > 0
-            ? `Started “${label}”. Save created locally.`
-            : `Started your ${kindLabel}. Save created locally.`,
+        text: label.length > 0 ? `Started “${label}”. Save created locally.` : `Started your ${kindLabel}. Save created locally.`,
       });
       void this.refreshSlots();
       if (this.viewMode === 'report') void this.ensureOutcome();
@@ -353,8 +360,7 @@ export class UniverseController {
     return this.slotAction(
       'Loading save…',
       { abortQueries: true },
-      () =>
-        measurePerf('fu:open-save', () => this.browserSession.session.selectSlot(runId)),
+      () => measurePerf('fu:open-save', () => this.browserSession.session.selectSlot(runId)),
       (state) => {
         this.clearCaches();
         this.run = state;
@@ -366,10 +372,7 @@ export class UniverseController {
         this.teamSection = 'roster';
         this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
         this.saveStatus = 'saved';
-        this.showNotice({
-          tone: 'positive',
-          text: slotName !== undefined ? `Loaded “${slotName}”.` : 'Save loaded.',
-        });
+        this.showNotice({ tone: 'positive', text: slotName !== undefined ? `Loaded “${slotName}”.` : 'Save loaded.' });
         void this.refreshSlots();
         if (this.viewMode === 'report') void this.ensureOutcome();
         else void this.loadVisibleQueries();
@@ -551,13 +554,11 @@ export class UniverseController {
     this.shopError = null;
     this.shoppedLabel =
       target.kind === 'player'
-        ? (state.players.find((player) => player.playerId === target.playerId)?.displayName ??
-          target.playerId)
+        ? (state.players.find((player) => player.playerId === target.playerId)?.displayName ?? target.playerId)
         : (() => {
             const asset = state.draftAssets.find((entry) => entry.pickId === target.assetId);
             if (asset === undefined) return target.assetId;
-            const abbr =
-              state.teams.find((team) => team.teamId === asset.ownerTeamId)?.abbreviation ?? '';
+            const abbr = state.teams.find((team) => team.teamId === asset.ownerTeamId)?.abbreviation ?? '';
             return assetShortLabel(asset, () => abbr);
           })();
     this.shopDialogOpen = true;
@@ -604,10 +605,7 @@ export class UniverseController {
     void this.loadVisibleQueries();
   }
 
-  consumePendingTradeProposal(): {
-    readonly proposal: TradeProposal;
-    readonly offerId: string | null;
-  } | null {
+  consumePendingTradeProposal(): { readonly proposal: TradeProposal; readonly offerId: string | null } | null {
     const pending = this.pendingTradeProposal;
     this.pendingTradeProposal = null;
     return pending;
@@ -626,9 +624,7 @@ export class UniverseController {
         { type: 'respond-hot-seat-incoming-offer', offerId, action: 'decline' },
         {
           busyLabel:
-            offerIds.length === 1
-              ? 'Declining live offer…'
-              : `Declining live offers (${String(index + 1)}/${String(offerIds.length)})…`,
+            offerIds.length === 1 ? 'Declining live offer…' : `Declining live offers (${String(index + 1)}/${String(offerIds.length)})…`,
           fromBatch: true,
         },
       );
@@ -674,26 +670,18 @@ export class UniverseController {
     if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
     if (this.run.phase !== 'regular-season') return false;
     const pacing = regularSeasonPacingOf(this.run);
-    const maxAllowed = pacing.beforeDeadline
-      ? pacing.gamesLeftToLastChance
-      : pacing.afterDeadline
-        ? pacing.gamesLeftToSeasonEnd
-        : 0;
+    const maxAllowed = pacing.beforeDeadline ? pacing.gamesLeftToLastChance : pacing.afterDeadline ? pacing.gamesLeftToSeasonEnd : 0;
     const step = Math.max(0, Math.min(10, Math.floor(count), maxAllowed));
     if (step <= 0) return false;
     if (this.simPreference === 'quick') {
       return this.runRegularBatch(pacing.gamesPlayed + step, {
         quick: true,
         pauseForNewOffers: true,
-        labelFor: (remaining) =>
-          remaining === 1 ? 'Quick simming 1 game…' : `Quick simming ${String(remaining)} games…`,
+        labelFor: (remaining) => (remaining === 1 ? 'Quick simming 1 game…' : `Quick simming ${String(remaining)} games…`),
       });
     }
     if (step === 1) {
-      return this.dispatch(
-        { type: 'advance-hot-seat-regular', slots: 1, record: true },
-        { busyLabel: 'Simming game…', primary: true },
-      );
+      return this.dispatch({ type: 'advance-hot-seat-regular', slots: 1, record: true }, { busyLabel: 'Simming game…', primary: true });
     }
     return this.runRegularBatch(pacing.gamesPlayed + step, { quick: false });
   }
@@ -766,18 +754,11 @@ export class UniverseController {
         const remaining = effectiveTarget - pacing.gamesPlayed;
         if (remaining <= 0) break;
         const pauseForOffers =
-          mode.quick &&
-          mode.pauseForNewOffers === true &&
-          pacing.beforeDeadline &&
-          universeAutomationSettingsOf(current).pauseOnLiveOffer;
+          mode.quick && mode.pauseForNewOffers === true && pacing.beforeDeadline && universeAutomationSettingsOf(current).pauseOnLiveOffer;
         const offersBefore = _pendingOfferIdsOf(current);
         const ok = await this.dispatch(
           mode.quick
-            ? {
-                type: 'advance-hot-seat-regular',
-                slots: Math.min(10, remaining),
-                ...(pauseForOffers ? { pauseForNewOffers: true } : {}),
-              }
+            ? { type: 'advance-hot-seat-regular', slots: Math.min(10, remaining), ...(pauseForOffers ? { pauseForNewOffers: true } : {}) }
             : { type: 'advance-hot-seat-regular', slots: 1 },
           {
             busyLabel: mode.quick
@@ -790,9 +771,7 @@ export class UniverseController {
         const after = this.currentRegularState();
         if (after === null || after.season.completedRegularSlots <= pacing.gamesPlayed) break;
         advancedAny = true;
-        const shouldPause = mode.quick
-          ? pauseForOffers
-          : pacing.beforeDeadline && universeAutomationSettingsOf(after).pauseOnLiveOffer;
+        const shouldPause = mode.quick ? pauseForOffers : pacing.beforeDeadline && universeAutomationSettingsOf(after).pauseOnLiveOffer;
         if (shouldPause) {
           const freshOffers = _newPendingOffers(offersBefore, after);
           if (freshOffers.length > 0) {
@@ -821,8 +800,7 @@ export class UniverseController {
       return this.runRegularBatch(targetSlot, {
         quick: true,
         pauseForNewOffers: true,
-        labelFor: (remaining, effectiveTarget) =>
-          `Quick simming to G${String(effectiveTarget)} (${String(remaining)} left)…`,
+        labelFor: (remaining, effectiveTarget) => `Quick simming to G${String(effectiveTarget)} (${String(remaining)} left)…`,
       });
     }
     return this.runRegularBatch(targetSlot, { quick: false });
@@ -852,21 +830,14 @@ export class UniverseController {
     // A one-game close records like any single-game sim; longer closes stay
     // unrecorded so the GameCast only ever interrupts for a single game.
     return this.dispatch(
-      {
-        type: 'advance-hot-seat-regular',
-        slots: step,
-        ...(step === 1 ? { record: true } : {}),
-      },
+      { type: 'advance-hot-seat-regular', slots: step, ...(step === 1 ? { record: true } : {}) },
       { busyLabel: 'Closing deadline & simming game…', primary: true },
     );
   }
 
   async finishRegularSeason(): Promise<void> {
     if (this.simPreference === 'quick') {
-      await this.runRegularBatch(82, {
-        quick: true,
-        labelFor: (remaining) => `Quick finishing season (${String(remaining)} left)…`,
-      });
+      await this.runRegularBatch(82, { quick: true, labelFor: (remaining) => `Quick finishing season (${String(remaining)} left)…` });
       return;
     }
     await this.runRegularBatch(82, { quick: false });
@@ -890,10 +861,7 @@ export class UniverseController {
    * stepped, even in quick preference, so it can stop at the series edge.
    */
   /** Steps unrecorded playoff slates until `stopWhen` matches or a dispatch stalls. */
-  private async runPlayoffBatch(
-    busyLabel: string,
-    stopWhen: (state: UniverseState) => boolean = () => false,
-  ): Promise<boolean> {
+  private async runPlayoffBatch(busyLabel: string, stopWhen: (state: UniverseState) => boolean = () => false): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
     if (this.run.phase !== 'playoffs') return false;
     this.batchActive = true;
@@ -906,10 +874,7 @@ export class UniverseController {
         const current = this.playoffsRun();
         if (current === null || stopWhen(current)) break;
         const revisionBefore = current.revision;
-        const ok = await this.dispatch(
-          { type: 'advance-hot-seat-playoffs' },
-          { busyLabel, fromBatch: true },
-        );
+        const ok = await this.dispatch({ type: 'advance-hot-seat-playoffs' }, { busyLabel, fromBatch: true });
         if (!ok) break;
         advancedAny = true;
         const after = this.playoffsRun();
@@ -930,10 +895,7 @@ export class UniverseController {
     const target = this.activeUserPlayoffSeries(this.run);
     if (target === null) return false;
     const targetSeriesId = target.seriesId;
-    return this.runPlayoffBatch(
-      'Simming playoff series…',
-      (state) => this.activeUserPlayoffSeries(state)?.seriesId !== targetSeriesId,
-    );
+    return this.runPlayoffBatch('Simming playoff series…', (state) => this.activeUserPlayoffSeries(state)?.seriesId !== targetSeriesId);
   }
 
   /**
@@ -946,10 +908,7 @@ export class UniverseController {
     if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
     if (this.run.phase !== 'playoffs') return false;
     if (this.simPreference === 'quick') {
-      return this.dispatch(
-        { type: 'advance-hot-seat-playoffs', finish: true },
-        { busyLabel: 'Finishing playoffs…', primary: true },
-      );
+      return this.dispatch({ type: 'advance-hot-seat-playoffs', finish: true }, { busyLabel: 'Finishing playoffs…', primary: true });
     }
     return this.runPlayoffBatch('Simming playoff game…');
   }
@@ -1016,12 +975,7 @@ export class UniverseController {
       readonly primary?: boolean;
     } = {},
   ): Promise<boolean> {
-    if (
-      this.isDisposed() ||
-      this.busy ||
-      (this.batchActive && options.fromBatch !== true) ||
-      this.run === null
-    ) {
+    if (this.isDisposed() || this.busy || (this.batchActive && options.fromBatch !== true) || this.run === null) {
       return false;
     }
     const prevPhase = this.run.phase;
@@ -1032,9 +986,7 @@ export class UniverseController {
     this.saveStatus = 'saving';
     this.error = null;
     try {
-      const outcome = await measurePerf(`fu:command ${draft.type}`, () =>
-        this.browserSession.session.dispatch(draft),
-      );
+      const outcome = await measurePerf(`fu:command ${draft.type}`, () => this.browserSession.session.dispatch(draft));
       if (this.isDisposed()) return false;
       this.abortAllQueries();
       this.run = outcome.state;
@@ -1049,27 +1001,19 @@ export class UniverseController {
       if (options.fromBatch !== true) {
         this.showNotice({
           tone: 'positive',
-          text: options.successPrefix
-            ? `${options.successPrefix} ${outcome.result.summary}`
-            : outcome.result.summary,
+          text: options.successPrefix ? `${options.successPrefix} ${outcome.result.summary}` : outcome.result.summary,
         });
       } else {
         this.clearNotice();
       }
       if (outcome.result.playback !== undefined) {
         const playback = outcome.result.playback;
-        this.playback = {
-          game: playback,
-          label: `${playback.result.away.displayName} @ ${playback.result.home.displayName}`,
-        };
+        this.playback = { game: playback, label: `${playback.result.away.displayName} @ ${playback.result.home.displayName}` };
       }
       if (outcome.state.phase !== prevPhase && this.activeTab === 'office') {
         this.frontOfficeSection = defaultFrontOfficeSectionFor(outcome.state);
       }
-      if (
-        (outcome.state.status === 'completed' || outcome.state.status === 'fired') &&
-        this.viewMode !== 'report'
-      ) {
+      if ((outcome.state.status === 'completed' || outcome.state.status === 'fired') && this.viewMode !== 'report') {
         this.viewMode = 'report';
       }
       // Scenario records are only surfaced on the entry shelf, which refreshes
@@ -1154,10 +1098,7 @@ export class UniverseController {
         'draftTradePreview',
         state,
         { proposal },
-        {
-          signal: controller.signal,
-          expectedRevision: state.revision,
-        },
+        { signal: controller.signal, expectedRevision: state.revision },
       );
       if (this.isDisposed() || this.run?.revision !== state.revision) return null;
       return preview;
@@ -1176,10 +1117,7 @@ export class UniverseController {
         'evaluateTrade',
         state,
         { proposal },
-        {
-          signal: controller.signal,
-          expectedRevision: state.revision,
-        },
+        { signal: controller.signal, expectedRevision: state.revision },
       );
       if (this.isDisposed() || this.run?.revision !== state.revision) return null;
       return evaluation;
@@ -1189,10 +1127,7 @@ export class UniverseController {
     }
   }
 
-  async tradeCounters(
-    proposal: TradeProposal,
-    maxCounters = 5,
-  ): Promise<UniverseTradeCounter[] | null> {
+  async tradeCounters(proposal: TradeProposal, maxCounters = 5): Promise<UniverseTradeCounter[] | null> {
     const state = this.run;
     if (this.isDisposed() || state === null) return null;
     const controller = this.replaceController('trade-counters');
@@ -1252,10 +1187,7 @@ export class UniverseController {
       } else if (this.frontOfficeSection === 'transition' && state.phase === 'lottery-and-draft') {
         tasks.push(this.ensureLottery(force));
         tasks.push(this.ensureDraftBoard(force));
-      } else if (
-        this.frontOfficeSection === 'transition' &&
-        state.phase === 'options-extensions-fa'
-      ) {
+      } else if (this.frontOfficeSection === 'transition' && state.phase === 'options-extensions-fa') {
         tasks.push(this.ensureOffseasonBoard(force));
       }
     } else if (this.activeTab === 'league') {
@@ -1341,10 +1273,7 @@ export class UniverseController {
     this.setQueryLoading(key, true);
     this.setQueryError(key, null);
     try {
-      const options = {
-        signal: controller.signal,
-        expectedRevision: state.revision,
-      };
+      const options = { signal: controller.signal, expectedRevision: state.revision };
       const value: unknown = await measurePerf<unknown>(`fu:query ${key}`, () =>
         key === 'wireFeed'
           ? this.browserSession.transport.query('wireFeed', state, { maxSparks: 6 }, options)
@@ -1399,9 +1328,7 @@ export class UniverseController {
   }
 
   private isCancelled(cause: unknown): boolean {
-    return (
-      cause instanceof Error && (/cancelled/i.test(cause.message) || cause.name === 'AbortError')
-    );
+    return cause instanceof Error && (/cancelled/i.test(cause.message) || cause.name === 'AbortError');
   }
 
   dispose(): void {
@@ -1414,8 +1341,4 @@ export class UniverseController {
   }
 }
 
-export type {
-  UniverseNotice,
-  UniversePlaybackRequest,
-  SaveIndicator,
-} from './universe-controller-storage.ts';
+export type { UniverseNotice, UniversePlaybackRequest, SaveIndicator } from './universe-controller-storage.ts';

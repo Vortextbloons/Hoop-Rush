@@ -7,17 +7,9 @@
     position,
     onsearch,
     onposition,
-  }: {
-    search: string;
-    position: number | null;
-    onsearch: (value: string) => void;
-    onposition: (value: number | null) => void;
-  } = $props();
+  }: { search: string; position: number | null; onsearch: (value: string) => void; onposition: (value: number | null) => void } = $props();
 
-  const POSITION_OPTIONS = [
-    { value: 'all', label: 'All' },
-    ...SLOT_LABELS.map((label, index) => ({ value: String(index), label })),
-  ];
+  const POSITION_OPTIONS = [{ value: 'all', label: 'All' }, ...SLOT_LABELS.map((label, index) => ({ value: String(index), label }))];
   const positionValue = $derived(position === null ? 'all' : String(position));
   let query = $state('');
   let lastSynced = '';

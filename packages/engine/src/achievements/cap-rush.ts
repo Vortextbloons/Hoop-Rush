@@ -1,5 +1,20 @@
-import { evaluateIndividualGameAchievements, evaluateIndividualSeasonAchievements, type IndividualAchievement, type IndividualGamePlayerLine } from './individual.ts';
-import type { CapRushVariant, Position, CapRushDraftState, CapRushStoredGame, CapRushStoredPlayoffGame, CapRushLeagueGame, CapRushReport, CapRushTeamBox, HavocGameResult } from '@hoop-rush/data-contracts';
+import {
+  evaluateIndividualGameAchievements,
+  evaluateIndividualSeasonAchievements,
+  type IndividualAchievement,
+  type IndividualGamePlayerLine,
+} from './individual.ts';
+import type {
+  CapRushVariant,
+  Position,
+  CapRushDraftState,
+  CapRushStoredGame,
+  CapRushStoredPlayoffGame,
+  CapRushLeagueGame,
+  CapRushReport,
+  CapRushTeamBox,
+  HavocGameResult,
+} from '@hoop-rush/data-contracts';
 import { POSITIONS } from '@hoop-rush/data-contracts';
 
 export const CAP_RUSH_ACHIEVEMENT_IDS = [
@@ -75,13 +90,7 @@ export interface CapRushReportSource {
   spin: { purchase: string } | null;
   additionalSpins?: readonly { purchase: string }[] | undefined;
   aggregate: { wins: number; losses: number };
-  players: readonly {
-    slot: Position;
-    playerId: string;
-    displayName: string;
-    salaryDollars: number;
-    points: number;
-  }[];
+  players: readonly { slot: Position; playerId: string; displayName: string; salaryDollars: number; points: number }[];
   postseason?: CapRushPostseasonFacts | null | undefined;
 }
 
@@ -113,10 +122,7 @@ export function capRushAchievementFactsFromReport(
     purchasedSpins: report.spin === null ? 0 : 1 + (report.additionalSpins?.length ?? 0),
     wins: report.aggregate.wins,
     losses: report.aggregate.losses,
-    players: report.players.map((player) => ({
-      ...player,
-      originalOverall: overallBySlot.get(player.slot) ?? null,
-    })),
+    players: report.players.map((player) => ({ ...player, originalOverall: overallBySlot.get(player.slot) ?? null })),
     postseason: report.postseason ?? null,
   };
 }
@@ -141,11 +147,7 @@ function userSeriesRecords(postseason: CapRushPostseasonFacts): UserSeriesRecord
     const userTeamId = userTeamIdOf(series);
     if (userTeamId === null) continue;
     const userWins = series.games.filter((game) => game.winnerTeamId === userTeamId).length;
-    records.push({
-      series,
-      userWins,
-      opponentWins: series.games.length - userWins,
-    });
+    records.push({ series, userWins, opponentWins: series.games.length - userWins });
   }
   return records;
 }
@@ -154,9 +156,7 @@ function hasFourDistinctRounds(records: readonly UserSeriesRecord[]): boolean {
   return records.length === 4 && new Set(records.map((record) => record.series.round)).size === 4;
 }
 
-function scoringLeaderOf(
-  players: readonly CapRushAchievementPlayer[],
-): CapRushAchievementPlayer | null {
+function scoringLeaderOf(players: readonly CapRushAchievementPlayer[]): CapRushAchievementPlayer | null {
   const sorted = [...players].sort((left, right) => {
     if (right.points !== left.points) return right.points - left.points;
     const slotOrder = POSITIONS.indexOf(left.slot) - POSITIONS.indexOf(right.slot);
@@ -193,72 +193,38 @@ export function evaluateCapRushAchievements(facts: CapRushAchievementFacts): Cap
   const champion = postseason?.isUserChampion === true;
   const records = postseason === null ? [] : userSeriesRecords(postseason);
   const fourSeries = hasFourDistinctRounds(records);
-  const playoffSweep =
-    fourSeries && records.every((record) => record.userWins === 4 && record.opponentWins === 0);
+  const playoffSweep = fourSeries && records.every((record) => record.userWins === 4 && record.opponentWins === 0);
 
   if (champion && facts.wins + facts.losses === 82 && facts.wins >= 74 && playoffSweep) {
-    unlocks.push({
-      id: '73-9-hold-my-ring',
-      evidence: `${String(facts.wins)}-${String(facts.losses)} season with a 16-0 playoff sweep`,
-    });
+    unlocks.push({ id: '73-9-hold-my-ring', evidence: `${String(facts.wins)}-${String(facts.losses)} season with a 16-0 playoff sweep` });
   }
 
   if (champion && facts.payrollDollars <= MONEYBALL_MAX_PAYROLL_DOLLARS) {
-    unlocks.push({
-      id: 'moneyball',
-      evidence: `Won the title with a ${formatDollars(facts.payrollDollars)} starting-five payroll`,
-    });
+    unlocks.push({ id: 'moneyball', evidence: `Won the title with a ${formatDollars(facts.payrollDollars)} starting-five payroll` });
   }
 
   if (champion && facts.variant === 'roulette' && facts.purchasedSpins === 0) {
-    unlocks.push({
-      id: 'the-dirk-run',
-      evidence: 'Won the Cap Roulette title without purchasing a spin',
-    });
+    unlocks.push({ id: 'the-dirk-run', evidence: 'Won the Cap Roulette title without purchasing a spin' });
   }
 
   if (champion && facts.purchasedSpins >= 2) {
-    unlocks.push({
-      id: 'going-all-in',
-      evidence: `Won the title after purchasing ${String(facts.purchasedSpins)} spins`,
-    });
+    unlocks.push({ id: 'going-all-in', evidence: `Won the title after purchasing ${String(facts.purchasedSpins)} spins` });
   }
 
   if (champion && facts.payrollDollars >= HEATLES_MIN_PAYROLL_DOLLARS) {
-    unlocks.push({
-      id: 'the-heatles',
-      evidence: `Won the title with a ${formatDollars(facts.payrollDollars)} starting-five payroll`,
-    });
+    unlocks.push({ id: 'the-heatles', evidence: `Won the title with a ${formatDollars(facts.payrollDollars)} starting-five payroll` });
   }
 
-  if (
-    postseason !== null &&
-    postseason.isUserChampion &&
-    (postseason.seed === 7 || postseason.seed === 8)
-  ) {
-    unlocks.push({
-      id: 'we-believe-2-0',
-      evidence: `Won the title as the ${String(postseason.seed)} seed`,
-    });
+  if (postseason !== null && postseason.isUserChampion && (postseason.seed === 7 || postseason.seed === 8)) {
+    unlocks.push({ id: 'we-believe-2-0', evidence: `Won the title as the ${String(postseason.seed)} seed` });
   }
 
-  if (
-    champion &&
-    fourSeries &&
-    records.every((record) => record.userWins === 4 && record.opponentWins === 3)
-  ) {
-    unlocks.push({
-      id: 'the-cardiac-kings',
-      evidence: 'Won all four playoff series in seven games',
-    });
+  if (champion && fourSeries && records.every((record) => record.userWins === 4 && record.opponentWins === 3)) {
+    unlocks.push({ id: 'the-cardiac-kings', evidence: 'Won all four playoff series in seven games' });
   }
 
   const scoringLeader = scoringLeaderOf(facts.players);
-  if (
-    champion &&
-    scoringLeader !== null &&
-    scoringLeader.salaryDollars <= LINSANITY_MAX_SALARY_DOLLARS
-  ) {
+  if (champion && scoringLeader !== null && scoringLeader.salaryDollars <= LINSANITY_MAX_SALARY_DOLLARS) {
     unlocks.push({
       id: 'linsanity',
       evidence:
@@ -284,11 +250,7 @@ export function evaluateCapRushAchievements(facts: CapRushAchievementFacts): Cap
   }
 
   const finalsGameSeven = postseason === null ? null : finalsGameSevenOf(postseason);
-  if (
-    champion &&
-    finalsGameSeven !== null &&
-    finalsGameSeven.userPoints - finalsGameSeven.opponentPoints === 1
-  ) {
+  if (champion && finalsGameSeven !== null && finalsGameSeven.userPoints - finalsGameSeven.opponentPoints === 1) {
     unlocks.push({
       id: 'the-shot',
       evidence: `Won Finals Game 7 ${String(finalsGameSeven.userPoints)}-${String(finalsGameSeven.opponentPoints)}`,
@@ -329,12 +291,7 @@ export function capRushProfileAwards(input: {
   const individual: IndividualAchievement[] = [];
   for (const result of [input.game?.result, input.playoffGame?.result]) {
     if (result) {
-      individual.push(
-        ...evaluateIndividualGameAchievements({
-          mode: 'cap-rush',
-          players: havocIndividualLines(result),
-        }),
-      );
+      individual.push(...evaluateIndividualGameAchievements({ mode: 'cap-rush', players: havocIndividualLines(result) }));
     }
   }
   const userTeamId = input.state.locked?.human.teamId ?? null;
@@ -347,12 +304,7 @@ export function capRushProfileAwards(input: {
             ? leagueGame.box.away
             : null;
       if (team !== null) {
-        individual.push(
-          ...evaluateIndividualGameAchievements({
-            mode: 'cap-rush',
-            players: capRushBoxIndividualLines(team),
-          }),
-        );
+        individual.push(...evaluateIndividualGameAchievements({ mode: 'cap-rush', players: capRushBoxIndividualLines(team) }));
       }
     }
   }
@@ -368,19 +320,12 @@ export function capRushProfileAwards(input: {
             points: player.points,
             rebounds: player.rebounds,
             assists: player.assists,
-            fieldGoals: {
-              made: player.fieldGoalsMade,
-              attempted: player.fieldGoalsAttempted,
-            },
+            fieldGoals: { made: player.fieldGoalsMade, attempted: player.fieldGoalsAttempted },
           })),
         });
   const championship =
-    input.report?.postseason &&
-    input.state.postseason?.championTeamId === input.state.locked?.human.teamId &&
-    input.state.locked !== null
-      ? evaluateCapRushAchievements(
-          capRushAchievementFactsFromReport(input.report, input.state.locked.human.starters),
-        )
+    input.report?.postseason && input.state.postseason?.championTeamId === input.state.locked?.human.teamId && input.state.locked !== null
+      ? evaluateCapRushAchievements(capRushAchievementFactsFromReport(input.report, input.state.locked.human.starters))
       : null;
   return { individual, season, championship };
 }

@@ -23,11 +23,7 @@ export function proposalsForGame(
 ): Partial<Record<SeriesParticipantId, string>> {
   const byParticipant: Partial<Record<SeriesParticipantId, string>> = {};
   for (const command of commands) {
-    const payload = command.payload as {
-      kind: string;
-      gameNumber?: number;
-      resultDigest?: string;
-    };
+    const payload = command.payload as { kind: string; gameNumber?: number; resultDigest?: string };
     if (payload.kind !== kind) continue;
     if (payload.gameNumber !== gameNumber) continue;
     if (payload.resultDigest === undefined) continue;
@@ -36,10 +32,7 @@ export function proposalsForGame(
   return byParticipant;
 }
 
-export function withVerificationEntry<TEntry extends { gameNumber: number }>(
-  entries: readonly TEntry[],
-  entry: TEntry,
-): TEntry[] {
+export function withVerificationEntry<TEntry extends { gameNumber: number }>(entries: readonly TEntry[], entry: TEntry): TEntry[] {
   return [...entries.filter((existing) => existing.gameNumber !== entry.gameNumber), entry].sort(
     (left, right) => left.gameNumber - right.gameNumber,
   );
@@ -103,17 +96,11 @@ export class SeriesCoordinator {
     return changed;
   }
 
-  memberReady(
-    members: readonly SeriesMember[],
-    participantId: SeriesParticipantId | null,
-    game: number | null,
-  ): boolean {
+  memberReady(members: readonly SeriesMember[], participantId: SeriesParticipantId | null, game: number | null): boolean {
     return (
       participantId !== null &&
       game !== null &&
-      members.some(
-        (member) => member.participantId === participantId && member.nextGameReady === game,
-      )
+      members.some((member) => member.participantId === participantId && member.nextGameReady === game)
     );
   }
 
@@ -146,23 +133,13 @@ export class SeriesCoordinator {
   }
 
   readyCountdown(opponentReady: boolean, timeoutMs: number, now = this.now()): number | null {
-    if (this.phase !== 'preparing-game' || this.preparingSinceMs === null || opponentReady)
-      return null;
+    if (this.phase !== 'preparing-game' || this.preparingSinceMs === null || opponentReady) return null;
     return Math.max(0, this.preparingSinceMs + timeoutMs - now);
   }
 
-  shouldAutoStart(
-    localReady: boolean,
-    opponentReady: boolean,
-    timeoutMs: number,
-    now = this.now(),
-  ): boolean {
+  shouldAutoStart(localReady: boolean, opponentReady: boolean, timeoutMs: number, now = this.now()): boolean {
     if (this.phase !== 'preparing-game') return false;
-    if (
-      !(localReady && opponentReady) &&
-      !(this.readyCountdown(opponentReady, timeoutMs, now) === 0 && !opponentReady)
-    )
-      return false;
+    if (!(localReady && opponentReady) && !(this.readyCountdown(opponentReady, timeoutMs, now) === 0 && !opponentReady)) return false;
     if (now - this.lastAutoAttemptMs < this.retryMs) return false;
     this.lastAutoAttemptMs = now;
     return true;
@@ -194,9 +171,7 @@ export class SeriesCoordinator {
       propose: () => input.propose(output),
       confirm: (verified) => input.confirm(output, verified),
       verification:
-        input.verification === undefined
-          ? undefined
-          : (verified, peerDigest) => input.verification?.(output, verified, peerDigest),
+        input.verification === undefined ? undefined : (verified, peerDigest) => input.verification?.(output, verified, peerDigest),
       mismatch: input.mismatch,
     });
   }
@@ -215,12 +190,7 @@ export class SeriesCoordinator {
       });
       return;
     }
-    if (
-      input.ownProposal !== input.localDigest ||
-      input.peerProposal === undefined ||
-      this.confirmations.has(game)
-    )
-      return;
+    if (input.ownProposal !== input.localDigest || input.peerProposal === undefined || this.confirmations.has(game)) return;
     const peerProposal = input.peerProposal;
     const verified = peerProposal === input.localDigest;
     if (!this.verifiedGames.has(game)) {

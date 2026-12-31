@@ -11,17 +11,12 @@ export interface OneShotWorkerErrorMessages {
   invalidMessage: string;
 }
 
-export type OneShotWorkerResult<TOutput> =
-  { kind: 'output'; output: TOutput } | { kind: 'error'; message: string };
+export type OneShotWorkerResult<TOutput> = { kind: 'output'; output: TOutput } | { kind: 'error'; message: string };
 
 export interface OneShotWorkerSpec<TPayload, TResponse extends { requestId: string }, TOutput> {
   workerUrl: URL;
   buildRequest(payload: TPayload, requestId: string): unknown;
-  responseSchema: {
-    safeParse(
-      value: unknown,
-    ): { success: true; data: TResponse } | { success: false; error: unknown };
-  };
+  responseSchema: { safeParse(value: unknown): { success: true; data: TResponse } | { success: false; error: unknown } };
   resultOf(response: TResponse): OneShotWorkerResult<TOutput>;
   errorMessages: OneShotWorkerErrorMessages;
   timeoutMs?: number;
@@ -49,9 +44,7 @@ export class OneShotWorkerRunner<TPayload, TResponse extends { requestId: string
     const request = this.spec.buildRequest(payload, requestId);
     const workerUrl = this.spec.workerUrl;
     const createWorker = this.spec.createWorker;
-    const worker =
-      this.worker ??
-      (createWorker ? createWorker(workerUrl) : new Worker(workerUrl, { type: 'module' }));
+    const worker = this.worker ?? (createWorker ? createWorker(workerUrl) : new Worker(workerUrl, { type: 'module' }));
     this.worker = worker;
     return new Promise<TOutput>((resolve, reject) => {
       const timeout = setTimeout(() => {

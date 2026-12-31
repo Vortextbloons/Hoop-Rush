@@ -63,9 +63,7 @@ export function fitRidge(rows: readonly RidgeRow[], penalties: readonly number[]
   for (const row of rows) {
     if (!(row.weight > 0)) continue;
     usableRows += 1;
-    const entries = [...row.columns].filter(
-      ([column, value]) => column >= 0 && column < columnCount && value !== 0,
-    );
+    const entries = [...row.columns].filter(([column, value]) => column >= 0 && column < columnCount && value !== 0);
     for (const [column, value] of entries) {
       rightHand[column] = (rightHand[column] ?? 0) + row.weight * value * row.value;
       for (const [other, otherValue] of entries) {
@@ -84,8 +82,7 @@ export function fitRidge(rows: readonly RidgeRow[], penalties: readonly number[]
   }
 
   for (let column = 0; column < columnCount; column += 1) {
-    matrix[column * columnCount + column] =
-      (matrix[column * columnCount + column] ?? 0) + (penalties[column] ?? 0);
+    matrix[column * columnCount + column] = (matrix[column * columnCount + column] ?? 0) + (penalties[column] ?? 0);
   }
 
   return { coefficients: solve(matrix, rightHand, columnCount) };

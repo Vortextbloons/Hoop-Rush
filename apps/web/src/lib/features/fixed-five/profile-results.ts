@@ -1,5 +1,20 @@
-import { canonicalJson, type AchievementUnlock, type FixedFiveCompetitionResult, type FixedFiveCompetitionRun, type FixedFiveDuelResult, type FixedFiveWorkerResultEntry } from '@hoop-rush/data-contracts';
-import { evaluateIndividualGameAchievements, evaluateIndividualSeasonAchievements, evaluateSeriesAchievements, evaluateSharedSeasonAchievements, individualGameLineFromBoxScore, type IndividualGamePlayerLine, type SeriesAchievementFacts } from '@hoop-rush/engine';
+import {
+  canonicalJson,
+  type AchievementUnlock,
+  type FixedFiveCompetitionResult,
+  type FixedFiveCompetitionRun,
+  type FixedFiveDuelResult,
+  type FixedFiveWorkerResultEntry,
+} from '@hoop-rush/data-contracts';
+import {
+  evaluateIndividualGameAchievements,
+  evaluateIndividualSeasonAchievements,
+  evaluateSeriesAchievements,
+  evaluateSharedSeasonAchievements,
+  individualGameLineFromBoxScore,
+  type IndividualGamePlayerLine,
+  type SeriesAchievementFacts,
+} from '@hoop-rush/engine';
 import { fixedFiveRepository } from './fixed-five-repo.js';
 
 export function fixedFiveCareerFacts(
@@ -11,14 +26,9 @@ export function fixedFiveCareerFacts(
     .filter((entry) => entry.tag === 'h2h' || entry.tag === 'duel' || entry.tag === participant)
     .sort((a, b) => a.game.gameNumber - b.game.gameNumber);
   const expected = result.competition === 'duel' ? result.games.length : 82;
-  if (
-    relevant.length !== expected ||
-    new Set(relevant.map((entry) => entry.game.gameNumber)).size !== expected
-  )
-    return null;
+  if (relevant.length !== expected || new Set(relevant.map((entry) => entry.game.gameNumber)).size !== expected) return null;
   const facts = relevant.map(({ game }) => {
-    const side =
-      game.home.teamId === participant ? 'home' : game.away.teamId === participant ? 'away' : null;
+    const side = game.home.teamId === participant ? 'home' : game.away.teamId === participant ? 'away' : null;
     if (side === null) throw new Error('The match result does not contain your team.');
     return { gameNumber: game.gameNumber, won: game.winner === side, players: game[side].players };
   });
@@ -52,18 +62,12 @@ function fixedFiveSeriesFacts(
   const games: SeriesAchievementFacts['games'][number][] = result.games.map((game) => {
     const entry = byGame.get(game.gameNumber);
     if (!entry) {
-      return {
-        gameNumber: game.gameNumber,
-        winner: game.winner,
-        homeScore: Number.NaN,
-        awayScore: Number.NaN,
-      };
+      return { gameNumber: game.gameNumber, winner: game.winner, homeScore: Number.NaN, awayScore: Number.NaN };
     }
     const home = participantOfTeam(entry.game.home.teamId);
     const away = participantOfTeam(entry.game.away.teamId);
     const entryWinner = entry.game.winner === 'home' ? home : away;
-    const scoresAgree =
-      home !== null && away !== null && home !== away && entryWinner === game.winner;
+    const scoresAgree = home !== null && away !== null && home !== away && entryWinner === game.winner;
     return {
       gameNumber: game.gameNumber,
       winner: game.winner,
@@ -82,19 +86,10 @@ function fixedFiveSeriesFacts(
   };
 }
 
-function fixedFiveSeasonPlayerFacts(
-  games: readonly { players: readonly IndividualGamePlayerLine[] }[],
-) {
+function fixedFiveSeasonPlayerFacts(games: readonly { players: readonly IndividualGamePlayerLine[] }[]) {
   const totals = new Map<
     string,
-    {
-      displayName: string | null;
-      gamesPlayed: number;
-      points: number;
-      rebounds: number;
-      assists: number;
-      fieldGoalsAttempted: number;
-    }
+    { displayName: string | null; gamesPlayed: number; points: number; rebounds: number; assists: number; fieldGoalsAttempted: number }
   >();
   for (const game of games) {
     for (const line of game.players) {
@@ -133,49 +128,32 @@ export function fixedFiveAchievementCandidates(
 ): AchievementUnlock[] {
   const careerFacts = fixedFiveCareerFacts(participant, result, entries);
   if (!careerFacts) return [];
-  const displayNames = new Map(
-    (run?.lineups[participant].players ?? []).map((player) => [
-      player.playerId,
-      player.displayName,
-    ]),
-  );
+  const displayNames = new Map((run?.lineups[participant].players ?? []).map((player) => [player.playerId, player.displayName]));
   const individualMode = run?.mode === 'sandbox' ? 'sandbox' : 'multiplayer';
   const individual = careerFacts.flatMap((game) =>
     evaluateIndividualGameAchievements({
       mode: individualMode,
-      players: game.players.map((line) =>
-        individualGameLineFromBoxScore(line, displayNames.get(line.playerId) ?? null),
-      ),
+      players: game.players.map((line) => individualGameLineFromBoxScore(line, displayNames.get(line.playerId) ?? null)),
     }),
   );
   if (result.competition === 'shared-82') {
     const summary = result.participants.find((entry) => entry.participantId === participant);
     if (!summary) return individual;
-    const sharedWithHuman =
-      new Set(result.participants.map((entry) => entry.participantId)).size === 2;
+    const sharedWithHuman = new Set(result.participants.map((entry) => entry.participantId)).size === 2;
     return [
       ...individual,
       ...evaluateIndividualSeasonAchievements({
         mode: individualMode,
         players: fixedFiveSeasonPlayerFacts(
           careerFacts.map((game) => ({
-            players: game.players.map((line) =>
-              individualGameLineFromBoxScore(line, displayNames.get(line.playerId) ?? null),
-            ),
+            players: game.players.map((line) => individualGameLineFromBoxScore(line, displayNames.get(line.playerId) ?? null)),
           })),
         ),
       }),
-      ...evaluateSharedSeasonAchievements({
-        wins: summary.wins,
-        losses: summary.losses,
-        sharedWithHuman,
-      }),
+      ...evaluateSharedSeasonAchievements({ wins: summary.wins, losses: summary.losses, sharedWithHuman }),
     ];
   }
-  return [
-    ...individual,
-    ...evaluateSeriesAchievements(fixedFiveSeriesFacts(participant, result, entries, run)),
-  ];
+  return [...individual, ...evaluateSeriesAchievements(fixedFiveSeriesFacts(participant, result, entries, run))];
 }
 
 export async function recordFixedFiveCareer(
@@ -188,17 +166,13 @@ export async function recordFixedFiveCareer(
   if (!facts) return;
   const bindingId = `fixed-five:${roomId}`;
   const pending = await fixedFiveRepository.loadPendingResult(roomId);
-  const run =
-    pending && canonicalJson(pending.run.result) === canonicalJson(result) ? pending.run : null;
+  const run = pending && canonicalJson(pending.run.result) === canonicalJson(result) ? pending.run : null;
   const candidates = fixedFiveAchievementCandidates(participant, result, entries, run);
   const winner = result.competition === 'duel' ? result.winner : result.ranking[0];
   if (winner)
     await fixedFiveRepository.recordCareer(
       bindingId,
-      facts.map((game) => ({
-        gameId: String(game.gameNumber),
-        facts: { won: game.won, multiplayer: true, players: game.players },
-      })),
+      facts.map((game) => ({ gameId: String(game.gameNumber), facts: { won: game.won, multiplayer: true, players: game.players } })),
       winner === participant,
       'career',
       candidates,

@@ -1,11 +1,6 @@
 import { clamp, clampRating, safeFloat } from '../json.ts';
 import type { StatsRow } from './stats.ts';
-export function deriveTraits(
-  ratings: Record<string, number>,
-  stats: StatsRow,
-  position: string,
-  rng?: unknown,
-): Record<string, number> {
+export function deriveTraits(ratings: Record<string, number>, stats: StatsRow, position: string, rng?: unknown): Record<string, number> {
   void position;
   void rng;
   const usage = safeFloat(stats.usageRate, 15) || 15;
@@ -19,9 +14,7 @@ export function deriveTraits(
   const coachability = clamp(50 + 60 * 0.2 - ego * 0.1, 20, 99);
   const injuryRisk = clamp(50 - 65 * 0.3, 10, 99);
   const shotCreation = clampRating(60 + (usage - 18) * 0.8);
-  const defensiveVersatility = clampRating(
-    60 + (ratings['defensiveIq'] ?? 55) * 0.3 + (ratings['steal'] ?? 50) * 0.2,
-  );
+  const defensiveVersatility = clampRating(60 + (ratings['defensiveIq'] ?? 55) * 0.3 + (ratings['steal'] ?? 50) * 0.2);
   return {
     workEthic: clampRating(workEthic),
     loyalty: clampRating(loyalty),

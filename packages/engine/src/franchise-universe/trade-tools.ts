@@ -14,15 +14,9 @@ export const UNIVERSE_TRADE_ROSTER_MAX = UNIVERSE_MAX_ROSTER_SIZE;
  * refills every roster to the shared minimum before the next season;
  * the maximum always applies.
  */
-export function universeTradeRosterBoundsForPhase(phase: UniverseState['phase']): {
-  readonly min: number;
-  readonly max: number;
-} {
+export function universeTradeRosterBoundsForPhase(phase: UniverseState['phase']): { readonly min: number; readonly max: number } {
   return {
-    min:
-      phase === 'options-extensions-fa'
-        ? UNIVERSE_TRADE_OFFSEASON_ROSTER_MIN
-        : UNIVERSE_MIN_ROSTER_SIZE,
+    min: phase === 'options-extensions-fa' ? UNIVERSE_TRADE_OFFSEASON_ROSTER_MIN : UNIVERSE_MIN_ROSTER_SIZE,
     max: UNIVERSE_TRADE_ROSTER_MAX,
   };
 }
@@ -31,14 +25,18 @@ export const UNIVERSE_YOUNG_CORE_MAX_AGE = 23;
 export const UNIVERSE_YOUNG_CORE_MIN_OVERALL = 85;
 export const UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO = 0.75;
 
-export { UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO, UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO, _neutralTradeRatiosForIndex, _passesNeutralFairnessForIndex, universePartnerTradeAcceptance, universeTeamTradeAcceptance, universeTeamTradeAcceptanceForIndex } from './trade-acceptance.ts';
+export {
+  UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO,
+  UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO,
+  _neutralTradeRatiosForIndex,
+  _passesNeutralFairnessForIndex,
+  universePartnerTradeAcceptance,
+  universeTeamTradeAcceptance,
+  universeTeamTradeAcceptanceForIndex,
+} from './trade-acceptance.ts';
 export type { UniverseTeamTradeAcceptance } from './trade-acceptance.ts';
 export { universeTradeVerdict } from './trade-verdict.ts';
-export type {
-  UniverseRosterCountAfterTrade,
-  UniverseTradeVerdict,
-  UniverseTradeViolation,
-} from './trade-verdict.ts';
+export type { UniverseRosterCountAfterTrade, UniverseTradeVerdict, UniverseTradeViolation } from './trade-verdict.ts';
 export { universeShopTradeAsset, universeShopTradePlayer, universeShopTradeTarget } from './trade-shop.ts';
 export { universeTradeBlock } from './trade-block.ts';
 export { universeLegalTradeCounters, universeUserTradeEvaluation } from './trade-counters.ts';

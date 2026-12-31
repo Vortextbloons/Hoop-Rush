@@ -10,10 +10,7 @@ export interface FranchiseIdentity {
   teamExternalId: string;
 }
 
-export function franchiseIdentityOf(
-  manifest: HoopRushManifest,
-  franchiseId: string,
-): FranchiseIdentity | null {
+export function franchiseIdentityOf(manifest: HoopRushManifest, franchiseId: string): FranchiseIdentity | null {
   const slot = manifest.modernFranchiseSlots.find((s) => s.franchiseId === franchiseId);
   if (slot === undefined) return null;
   return {
@@ -30,8 +27,7 @@ export function initialsOf(displayName: string): string {
     .split(/\s+/)
     .filter((part) => part.length > 0);
   if (parts.length === 0) return '?';
-  const firstChar = (part: string | undefined): string =>
-    part === undefined || part.length === 0 ? '' : (part[0] ?? '');
+  const firstChar = (part: string | undefined): string => (part === undefined || part.length === 0 ? '' : (part[0] ?? ''));
   if (parts.length === 1) {
     const only = parts[0];
     return only === undefined ? '?' : only.slice(0, 2).toUpperCase();
@@ -40,11 +36,7 @@ export function initialsOf(displayName: string): string {
   return initials === '' ? '?' : initials;
 }
 
-export function teamLabelFor(
-  manifest: HoopRushManifest,
-  franchiseId: string,
-  eraId: string,
-): string {
+export function teamLabelFor(manifest: HoopRushManifest, franchiseId: string, eraId: string): string {
   const identity = resolveEraTeamIdentity(manifest, franchiseId, eraId);
   return identity.abbreviationLabel ?? franchiseAbbreviation(franchiseId);
 }

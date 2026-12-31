@@ -8,11 +8,7 @@
   import FranchiseUniverseStaff from './FranchiseUniverseStaff.svelte';
   import type { UniverseTeamSection } from './universe-presentation.js';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
   const section = $derived(controller.teamSection);

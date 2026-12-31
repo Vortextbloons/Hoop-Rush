@@ -2,17 +2,10 @@ import type { HoopRushManifest } from '../manifest.ts';
 import type { PlayerExternalId, TeamExternalId } from '../ids.ts';
 import type { PeakPlayerSeason } from '../player-season.ts';
 import { franchiseLogoSlug } from '../franchise.ts';
-function applyTemplate(
-  template: string | null | undefined,
-  token: string,
-  value: string,
-): string | null {
+function applyTemplate(template: string | null | undefined, token: string, value: string): string | null {
   return template ? template.replace(token, value) : null;
 }
-export function resolveHeadshotUrl(
-  manifest: HoopRushManifest,
-  playerExternalId: PlayerExternalId,
-): string | null {
+export function resolveHeadshotUrl(manifest: HoopRushManifest, playerExternalId: PlayerExternalId): string | null {
   return applyTemplate(manifest.assets.headshotUrlTemplate, '{playerExternalId}', playerExternalId);
 }
 export function resolveSecondaryHeadshotUrl(
@@ -23,10 +16,7 @@ export function resolveSecondaryHeadshotUrl(
   if (!bbrefId) return null;
   return applyTemplate(manifest.assets.headshotUrlTemplateSecondary, '{altIds.bbref}', bbrefId);
 }
-export function resolveHeadshotUrls(
-  manifest: HoopRushManifest,
-  player: Pick<PeakPlayerSeason, 'playerExternalId' | 'altIds'>,
-): string[] {
+export function resolveHeadshotUrls(manifest: HoopRushManifest, player: Pick<PeakPlayerSeason, 'playerExternalId' | 'altIds'>): string[] {
   const urls: string[] = [];
   const primary = resolveHeadshotUrl(manifest, player.playerExternalId);
   const nbaAvailable = player.altIds?.nbaHeadshotAvailable ?? true;
@@ -55,27 +45,13 @@ export function shouldStallTimeoutHeadshot(
   if (player.altIds?.nbaHeadshotAvailable !== true) return true;
   return urls.slice(attempt + 1).some((candidate) => candidate.includes('basketball-reference'));
 }
-export function resolveLogoUrl(
-  manifest: HoopRushManifest,
-  teamExternalId: TeamExternalId,
-): string | null {
+export function resolveLogoUrl(manifest: HoopRushManifest, teamExternalId: TeamExternalId): string | null {
   return applyTemplate(manifest.assets.logoUrlTemplate, '{teamExternalId}', teamExternalId);
 }
-export function resolveSecondaryLogoUrl(
-  manifest: HoopRushManifest,
-  franchiseId: string,
-): string | null {
-  return applyTemplate(
-    manifest.assets.logoUrlTemplateSecondary,
-    '{teamAbbreviation}',
-    franchiseLogoSlug(franchiseId),
-  );
+export function resolveSecondaryLogoUrl(manifest: HoopRushManifest, franchiseId: string): string | null {
+  return applyTemplate(manifest.assets.logoUrlTemplateSecondary, '{teamAbbreviation}', franchiseLogoSlug(franchiseId));
 }
-export function resolveLogoUrls(
-  manifest: HoopRushManifest,
-  franchiseId: string,
-  teamExternalId: TeamExternalId,
-): string[] {
+export function resolveLogoUrls(manifest: HoopRushManifest, franchiseId: string, teamExternalId: TeamExternalId): string[] {
   const urls: string[] = [];
   const primary = resolveLogoUrl(manifest, teamExternalId);
   if (primary) urls.push(primary);

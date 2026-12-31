@@ -33,8 +33,7 @@ export function revealTabPanel(panelId: string, options: RevealTabPanelOptions =
   const panel = document.getElementById(panelId);
   if (panel === null) return;
   const wide =
-    options.wideStickyOffset !== undefined &&
-    window.matchMedia(`(min-width: ${String(options.wideMinWidth ?? 1080)}px)`).matches;
+    options.wideStickyOffset !== undefined && window.matchMedia(`(min-width: ${String(options.wideMinWidth ?? 1080)}px)`).matches;
   const stickyOffset = wide ? (options.wideStickyOffset ?? 12) : (options.stickyOffset ?? 12);
   if (panel.getBoundingClientRect().top >= stickyOffset) return;
   panel.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });

@@ -7,7 +7,22 @@ import { pickProtectionSchema } from './draft-lab.ts';
 import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
 import { universeInjurySeveritySchema } from './universe-health.ts';
 import { universeIncomingTradeOfferSchema, universeTradeRumorSchema } from './universe.ts';
-import { universeCounterAskSchema, hotSeatFrozenFinancialsSchema, hotSeatFrozenOutcomeSchema, hotSeatFrozenRosterPlayerSchema, hotSeatGradeSchema, hotSeatMandateSchema, universeNegotiationStatusSchema, universeReportCardSchema, universeRequirementResultSchema, universeRoleExpectationSchema, universeRolePromiseSchema, hotSeatScenarioIdSchema, hotSeatSeatAssessmentSchema, hotSeatSeatStatusSchema } from './universe.ts';
+import {
+  universeCounterAskSchema,
+  hotSeatFrozenFinancialsSchema,
+  hotSeatFrozenOutcomeSchema,
+  hotSeatFrozenRosterPlayerSchema,
+  hotSeatGradeSchema,
+  hotSeatMandateSchema,
+  universeNegotiationStatusSchema,
+  universeReportCardSchema,
+  universeRequirementResultSchema,
+  universeRoleExpectationSchema,
+  universeRolePromiseSchema,
+  hotSeatScenarioIdSchema,
+  hotSeatSeatAssessmentSchema,
+  hotSeatSeatStatusSchema,
+} from './universe.ts';
 
 const idString = z.string().min(1).max(96);
 const nonnegativeInt = z.number().int().nonnegative();
@@ -82,12 +97,7 @@ export const UNIVERSE_TRADE_BLOCK_TAGS = [
 export const universeTradeBlockTagSchema = z.enum(UNIVERSE_TRADE_BLOCK_TAGS);
 export type UniverseTradeBlockTag = z.infer<typeof universeTradeBlockTagSchema>;
 
-export const UNIVERSE_TRADE_DIRECTIONS = [
-  'contender',
-  'playoff-chase',
-  'treadmill',
-  'rebuilder',
-] as const;
+export const UNIVERSE_TRADE_DIRECTIONS = ['contender', 'playoff-chase', 'treadmill', 'rebuilder'] as const;
 export const universeTradeDirectionSchema = z.object({
   direction: z.enum(UNIVERSE_TRADE_DIRECTIONS),
   label: z.string().min(1).max(48),
@@ -176,10 +186,7 @@ export const universeLotteryRevealViewSchema = z.object({
 });
 export type UniverseLotteryRevealView = z.infer<typeof universeLotteryRevealViewSchema>;
 
-export const universeOfferViolationSchema = z.object({
-  code: z.string().min(1).max(64),
-  message: z.string().min(1).max(320),
-});
+export const universeOfferViolationSchema = z.object({ code: z.string().min(1).max(64), message: z.string().min(1).max(320) });
 export const universeOfferInterestSchema = z.object({
   legal: z.boolean(),
   violations: z.array(universeOfferViolationSchema).max(8),
@@ -206,20 +213,10 @@ export const universeOffseasonExtensionCandidateSchema = z.object({
   accepted: z.boolean().nullable(),
   reason: z.string().min(1).max(320),
 });
-export type UniverseOffseasonExtensionCandidate = z.infer<
-  typeof universeOffseasonExtensionCandidateSchema
->;
+export type UniverseOffseasonExtensionCandidate = z.infer<typeof universeOffseasonExtensionCandidateSchema>;
 
 export const universeOffseasonOfferSchema = z.object({
-  contractType: z.enum([
-    'cap-space',
-    'bird-rights',
-    'room-exception',
-    'full-mle',
-    'taxpayer-mle',
-    'veteran-minimum',
-    'rookie-scale',
-  ]),
+  contractType: z.enum(['cap-space', 'bird-rights', 'room-exception', 'full-mle', 'taxpayer-mle', 'veteran-minimum', 'rookie-scale']),
   firstYearSalaryDollars: nonnegativeInt,
   years: z.number().int().min(1).max(5),
   option: z.enum(['none', 'team', 'player', 'early-termination']),
@@ -381,15 +378,7 @@ export const universeContractSummarySchema = z.object({
   rookieScale: z.boolean(),
   birdRights: z.boolean(),
   contractType: z
-    .enum([
-      'cap-space',
-      'bird-rights',
-      'room-exception',
-      'full-mle',
-      'taxpayer-mle',
-      'veteran-minimum',
-      'rookie-scale',
-    ])
+    .enum(['cap-space', 'bird-rights', 'room-exception', 'full-mle', 'taxpayer-mle', 'veteran-minimum', 'rookie-scale'])
     .optional(),
   salaryScheduleDollars: z.array(nonnegativeInt).min(1).max(5).optional(),
   annualRaisePercent: z.number().min(0).max(8).optional(),
@@ -418,8 +407,6 @@ export const universeCapSummarySchema = z.object({
   apronPickPenaltyYear: z.number().int().min(1900).max(2100).nullable().optional(),
   apronPenaltyNote: z.string().min(1).max(320).optional(),
 });
-export type UniverseCapSummary = z.infer<typeof universeCapSummarySchema>;export const universeOffseasonOfferResultSchema = z.object({
-  board: universeOffseasonBoardSchema,
-  interest: universeOfferInterestSchema,
-});
+export type UniverseCapSummary = z.infer<typeof universeCapSummarySchema>;
+export const universeOffseasonOfferResultSchema = z.object({ board: universeOffseasonBoardSchema, interest: universeOfferInterestSchema });
 export type UniverseOffseasonOfferResult = z.infer<typeof universeOffseasonOfferResultSchema>;

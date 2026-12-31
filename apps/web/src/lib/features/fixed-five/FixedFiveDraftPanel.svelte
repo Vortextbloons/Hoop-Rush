@@ -1,16 +1,6 @@
 <script lang="ts">
-  import type {
-    FixedFiveParticipantId,
-    FixedFiveRoomMode,
-    PlayersIndexEntry,
-    PlayerId,
-    SlotIndex,
-  } from '@hoop-rush/data-contracts';
-  import {
-    franchiseAbbreviation,
-    playerVersionId,
-    resolveEraTeamIdentity,
-  } from '@hoop-rush/data-contracts';
+  import type { FixedFiveParticipantId, FixedFiveRoomMode, PlayersIndexEntry, PlayerId, SlotIndex } from '@hoop-rush/data-contracts';
+  import { franchiseAbbreviation, playerVersionId, resolveEraTeamIdentity } from '@hoop-rush/data-contracts';
   import ClassicRollReel from '#lib/components/classic/ClassicRollReel.svelte';
   import DraftPoolBrowser from '#lib/components/draft/DraftPoolBrowser.svelte';
   import DraftRoundCard from '#lib/components/draft/DraftRoundCard.svelte';
@@ -36,11 +26,7 @@
   import { formatPositions } from '#lib/player-positions.js';
   import { resolvePlayerRefs } from '#lib/player-refs.js';
   import type { PeakPlayerSeason } from '@hoop-rush/data-contracts';
-  import {
-    isFixedFiveDraftTurn,
-    type DraftReplay,
-    type FixedFiveAssets,
-  } from '#lib/features/fixed-five/fixed-five-room-state.js';
+  import { isFixedFiveDraftTurn, type DraftReplay, type FixedFiveAssets } from '#lib/features/fixed-five/fixed-five-room-state.js';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
@@ -70,10 +56,7 @@
     rollNonce?: number;
     disabled?: boolean;
     deadlineText?: string | null;
-    lastAutopick?: {
-      displayName: string;
-      seedPath: string;
-    } | null;
+    lastAutopick?: { displayName: string; seedPath: string } | null;
     error?: string | null;
     onPick: (player: PlayersIndexEntry, slotIndex: SlotIndex) => void;
     onReroll: (axis: 'franchise' | 'era') => void;
@@ -89,16 +72,9 @@
   let sandboxVisibleGeneration = 0;
   const indexById = $derived(new Map(assets.index.players.map((p) => [p.playerId, p])));
   const indexByVersionId = $derived(
-    new Map(
-      assets.index.players.map((p) => [
-        playerVersionId(p.playerId, p.franchiseId, p.eraId, p.seasonKey),
-        p,
-      ]),
-    ),
+    new Map(assets.index.players.map((p) => [playerVersionId(p.playerId, p.franchiseId, p.eraId, p.seasonKey), p])),
   );
-  const catalogPairs = $derived(
-    assets.catalog.map((e) => ({ franchiseId: e.franchiseId, eraId: e.eraId })),
-  );
+  const catalogPairs = $derived(assets.catalog.map((e) => ({ franchiseId: e.franchiseId, eraId: e.eraId })));
   const franchiseOptions = $derived([...new Set(catalogPairs.map((p) => p.franchiseId))]);
   const eraOptions = $derived([...new Set(catalogPairs.map((p) => p.eraId))]);
   interface RollView {
@@ -178,9 +154,7 @@
       rerollEraSpent: tokens.eraSpent,
       complete: false,
       turn: isFixedFiveDraftTurn(replay, selfId),
-      turnText: isFixedFiveDraftTurn(replay, selfId)
-        ? 'Your pick. Alternating draft.'
-        : 'Opponent is picking…',
+      turnText: isFixedFiveDraftTurn(replay, selfId) ? 'Your pick. Alternating draft.' : 'Opponent is picking…',
     };
   });
   interface SandboxDuelView {
@@ -206,11 +180,7 @@
       pickOrdinal: sandboxReplay.state.pickOrdinal,
       complete,
       turn,
-      turnText: complete
-        ? 'Both fives are set.'
-        : turn
-          ? 'Your pick. Snake draft.'
-          : 'Opponent is picking…',
+      turnText: complete ? 'Both fives are set.' : turn ? 'Your pick. Snake draft.' : 'Opponent is picking…',
       claimedPlayerIds: new Set(sandboxReplay.state.picks.map((p) => p.playerId)),
     };
   });
@@ -221,19 +191,11 @@
       presentation,
     );
   });
-  const sandboxDuelCountLabel = $derived(
-    `${sandboxDuelRows.length} players · ${poolSortLabel(presentation)}`,
-  );
-  const sandboxDuelFit = $derived(
-    sandboxDuelView !== null && !sandboxDuelView.complete && presentation === 'ratings',
-  );
+  const sandboxDuelCountLabel = $derived(`${sandboxDuelRows.length} players · ${poolSortLabel(presentation)}`);
+  const sandboxDuelFit = $derived(sandboxDuelView !== null && !sandboxDuelView.complete && presentation === 'ratings');
   const rollRows = $derived.by((): PlayersIndexEntry[] => {
     if (!rollView || rollView.complete) return [];
-    const rows = classicPoolRows(
-      assets.index,
-      { franchiseId: rollView.franchiseId, eraId: rollView.eraId },
-      presentation,
-    );
+    const rows = classicPoolRows(assets.index, { franchiseId: rollView.franchiseId, eraId: rollView.eraId }, presentation);
     if (replay.mode === 'duel') {
       const claimed = new Set(replay.state.claimedVersionIds);
       return rows.filter((row) => {
@@ -249,32 +211,24 @@
     }
     return rows;
   });
-  const myPicks = $derived.by(
-    (): Array<{
-      playerId: PlayerId;
-      slotIndex: SlotIndex;
-      playerVersionId?: string;
-    }> => {
-      if (replay.mode === 'classic-shared-82') {
-        const draft = selfId === 'p1' ? replay.p1 : replay.p2;
-        return draft.picks.map((p) => ({ playerId: p.playerId, slotIndex: p.slotIndex }));
-      }
-      return replay.state.picks
-        .filter((p) => p.participantId === selfId)
-        .map((p) => ({
-          playerId: p.playerId,
-          slotIndex: p.slotIndex,
-          playerVersionId: 'playerVersionId' in p ? p.playerVersionId : undefined,
-        }));
-    },
-  );
+  const myPicks = $derived.by((): Array<{ playerId: PlayerId; slotIndex: SlotIndex; playerVersionId?: string }> => {
+    if (replay.mode === 'classic-shared-82') {
+      const draft = selfId === 'p1' ? replay.p1 : replay.p2;
+      return draft.picks.map((p) => ({ playerId: p.playerId, slotIndex: p.slotIndex }));
+    }
+    return replay.state.picks
+      .filter((p) => p.participantId === selfId)
+      .map((p) => ({
+        playerId: p.playerId,
+        slotIndex: p.slotIndex,
+        playerVersionId: 'playerVersionId' in p ? p.playerVersionId : undefined,
+      }));
+  });
   const myCourtRows = $derived.by((): (PlayersIndexEntry | null)[] => {
     const rows: (PlayersIndexEntry | null)[] = [null, null, null, null, null];
     for (const pick of myPicks) {
       rows[pick.slotIndex] =
-        (pick.playerVersionId ? indexByVersionId.get(pick.playerVersionId) : null) ??
-        indexById.get(pick.playerId) ??
-        null;
+        (pick.playerVersionId ? indexByVersionId.get(pick.playerVersionId) : null) ?? indexById.get(pick.playerId) ?? null;
     }
     return rows;
   });
@@ -285,35 +239,21 @@
   const allowDisplacement = true;
   const rollManifest = $derived(assets.manifest);
   const rollFranchise = $derived(
-    rollView && !rollView.complete
-      ? (rollManifest.modernFranchiseSlots.find((e) => e.franchiseId === rollView.franchiseId) ??
-          null)
-      : null,
+    rollView && !rollView.complete ? (rollManifest.modernFranchiseSlots.find((e) => e.franchiseId === rollView.franchiseId) ?? null) : null,
   );
-  const rollEra = $derived(
-    rollView && !rollView.complete
-      ? (rollManifest.eras.find((e) => e.eraId === rollView.eraId) ?? null)
-      : null,
-  );
+  const rollEra = $derived(rollView && !rollView.complete ? (rollManifest.eras.find((e) => e.eraId === rollView.eraId) ?? null) : null);
   const rollIdentity = $derived(
-    rollView && !rollView.complete
-      ? resolveEraTeamIdentity(rollManifest, rollView.franchiseId, rollView.eraId)
-      : null,
+    rollView && !rollView.complete ? resolveEraTeamIdentity(rollManifest, rollView.franchiseId, rollView.eraId) : null,
   );
   const rollFranchiseAbbreviation = $derived(
     rollView && !rollView.complete
-      ? (rollIdentity?.abbreviationLabel ??
-          (rollFranchise ? franchiseAbbreviation(rollFranchise.franchiseId) : rollView.franchiseId))
+      ? (rollIdentity?.abbreviationLabel ?? (rollFranchise ? franchiseAbbreviation(rollFranchise.franchiseId) : rollView.franchiseId))
       : '',
   );
   const rollFranchiseDisplayName = $derived(
-    rollView && !rollView.complete
-      ? (rollIdentity?.displayLabel ?? rollFranchise?.displayName ?? null)
-      : null,
+    rollView && !rollView.complete ? (rollIdentity?.displayLabel ?? rollFranchise?.displayName ?? null) : null,
   );
-  const rollEraLabel = $derived(
-    rollView && !rollView.complete ? (rollEra?.label ?? rollView.eraId) : '',
-  );
+  const rollEraLabel = $derived(rollView && !rollView.complete ? (rollEra?.label ?? rollView.eraId) : '');
   const poolHeading = $derived(
     rollView && !rollView.complete && rollFranchise && rollEra && rollIdentity
       ? `${rollIdentity.abbreviationLabel ?? franchiseAbbreviation(rollFranchise.franchiseId)} · ${rollEra.label}`
@@ -383,11 +323,7 @@
     }
     try {
       const players = await resolvePlayerRefs(
-        rows.map((row) => ({
-          playerId: row.playerId,
-          franchiseId: row.franchiseId,
-          eraId: row.eraId,
-        })),
+        rows.map((row) => ({ playerId: row.playerId, franchiseId: row.franchiseId, eraId: row.eraId })),
         assets.manifest,
       );
       if (generation === sandboxVisibleGeneration && sandboxFitActive) {
@@ -399,24 +335,11 @@
   }
   function buildFitReport(pool: PeakPlayerSeason[]) {
     if (resolvedLineupPlayers.length === 0 || pool.length === 0) return null;
-    const lockedSlots = myCourtRows.flatMap((player, index) =>
-      player ? [DRAFT_FIT_SLOT_ORDER[index]!] : [],
-    );
+    const lockedSlots = myCourtRows.flatMap((player, index) => (player ? [DRAFT_FIT_SLOT_ORDER[index]!] : []));
     try {
       return rollFitContext === null
-        ? heuristicDraftPoolReport({
-            pool,
-            locked: resolvedLineupPlayers,
-            lockedSlots,
-            allowDisplacement,
-          })
-        : scoreDraftPoolMemo({
-            pool,
-            locked: resolvedLineupPlayers,
-            lockedSlots,
-            allowDisplacement,
-            context: rollFitContext,
-          });
+        ? heuristicDraftPoolReport({ pool, locked: resolvedLineupPlayers, lockedSlots, allowDisplacement })
+        : scoreDraftPoolMemo({ pool, locked: resolvedLineupPlayers, lockedSlots, allowDisplacement, context: rollFitContext });
     } catch {
       return null;
     }
@@ -429,9 +352,7 @@
   const sandboxFitReport = $derived(sandboxFitActive ? buildFitReport(sandboxPoolDetails) : null);
   function fitByRowFor(report: ReturnType<typeof buildFitReport>, details: PeakPlayerSeason[]) {
     if (report === null) return null;
-    const keyById = new Map<string, string>(
-      details.map((player) => [player.playerId, poolRowKey(player)]),
-    );
+    const keyById = new Map<string, string>(details.map((player) => [player.playerId, poolRowKey(player)]));
     return new Map(
       report.scores.map((entry) => [
         keyById.get(entry.playerId) ?? entry.playerId,
@@ -448,25 +369,16 @@
   }
   const rollFitByRow = $derived(fitByRowFor(rollFitReport, rollPoolDetails));
   const sandboxFitByRow = $derived(fitByRowFor(sandboxFitReport, sandboxPoolDetails));
-  const activeFitReport = $derived(
-    sandboxDuelView && !sandboxDuelView.complete ? sandboxFitReport : rollFitReport,
-  );
+  const activeFitReport = $derived(sandboxDuelView && !sandboxDuelView.complete ? sandboxFitReport : rollFitReport);
   const suggestionPick = $derived(
-    disabled ||
-      (sandboxDuelView && !sandboxDuelView.complete ? !sandboxDuelView.turn : !rollView?.turn)
-      ? undefined
-      : pickSuggested,
+    disabled || (sandboxDuelView && !sandboxDuelView.complete ? !sandboxDuelView.turn : !rollView?.turn) ? undefined : pickSuggested,
   );
   $effect(() => {
     const rows = myCourtRows;
     const manifest = assets.manifest;
     const refs = rows
       .filter((player): player is PlayersIndexEntry => player !== null)
-      .map((player) => ({
-        playerId: player.playerId,
-        franchiseId: player.franchiseId,
-        eraId: player.eraId,
-      }));
+      .map((player) => ({ playerId: player.playerId, franchiseId: player.franchiseId, eraId: player.eraId }));
     if (refs.length === 0) {
       resolvedLineupPlayers = [];
       return;
@@ -507,35 +419,23 @@
     if (rollView?.complete || sandboxDuelView?.complete) return;
     openPicker(player);
   }
-  const takeover = $derived.by(
-    (): {
-      turn: 'you' | 'rival' | null;
-      label: string;
-      ordinal: number;
-      total: number;
-    } => {
-      if (rollView && !rollView.complete && mode === 'duel') {
-        return {
-          turn: rollView.turn ? 'you' : 'rival',
-          label: rollView.turnText,
-          ordinal: rollView.spinKey,
-          total: 10,
-        };
-      }
-      if (sandboxDuelView && !sandboxDuelView.complete) {
-        return {
-          turn: sandboxDuelView.turn ? 'you' : 'rival',
-          label: sandboxDuelView.turnText,
-          ordinal: sandboxDuelView.pickOrdinal,
-          total: 10,
-        };
-      }
-      if (rollView && !rollView.complete) {
-        return { turn: 'you', label: rollView.turnText, ordinal: rollView.round - 1, total: 5 };
-      }
-      return { turn: null, label: '', ordinal: 0, total: 10 };
-    },
-  );
+  const takeover = $derived.by((): { turn: 'you' | 'rival' | null; label: string; ordinal: number; total: number } => {
+    if (rollView && !rollView.complete && mode === 'duel') {
+      return { turn: rollView.turn ? 'you' : 'rival', label: rollView.turnText, ordinal: rollView.spinKey, total: 10 };
+    }
+    if (sandboxDuelView && !sandboxDuelView.complete) {
+      return {
+        turn: sandboxDuelView.turn ? 'you' : 'rival',
+        label: sandboxDuelView.turnText,
+        ordinal: sandboxDuelView.pickOrdinal,
+        total: 10,
+      };
+    }
+    if (rollView && !rollView.complete) {
+      return { turn: 'you', label: rollView.turnText, ordinal: rollView.round - 1, total: 5 };
+    }
+    return { turn: null, label: '', ordinal: 0, total: 10 };
+  });
   let lastSlamCount = $state(0);
   let slamName = $state<string | null>(null);
   $effect(() => {
@@ -551,26 +451,14 @@
   const clockUrgent = $derived(deadlineText ? /0:0\d|0:09|expired/i.test(deadlineText) : false);
   const reelSpinId = $derived.by((): string | null => {
     if (!rollView || rollView.complete) return null;
-    return stableRollAnimationId({
-      mode,
-      nonce: rollNonce,
-      axis: rollAxis,
-    });
+    return stableRollAnimationId({ mode, nonce: rollNonce, axis: rollAxis });
   });
-  const reelSpotlight = $derived<null | 'you' | 'rival'>(
-    mode === 'duel' ? (rollView?.turn ? 'you' : 'rival') : null,
-  );
+  const reelSpotlight = $derived<null | 'you' | 'rival'>(mode === 'duel' ? (rollView?.turn ? 'you' : 'rival') : null);
 </script>
 
 <div class="draft-workspace">
   <div class="draft-status">
-    <FixedFiveTurnTakeover
-      turn={takeover.turn}
-      label={takeover.label}
-      ordinal={takeover.ordinal}
-      total={takeover.total}
-      {mode}
-    />
+    <FixedFiveTurnTakeover turn={takeover.turn} label={takeover.label} ordinal={takeover.ordinal} total={takeover.total} {mode} />
     {#if slamName}
       <p class="pick-slam" role="status" aria-live="polite">
         <span class="pick-slam-ball" aria-hidden="true"></span>
@@ -676,25 +564,18 @@
           <ul class="flex flex-col divide-y divide-border/60">
             {#each myPicks as pick (`${pick.playerId}:${String(pick.slotIndex)}`)}
               {@const row =
-                (pick.playerVersionId ? indexByVersionId.get(pick.playerVersionId) : null) ??
-                indexById.get(pick.playerId) ??
-                null}
+                (pick.playerVersionId ? indexByVersionId.get(pick.playerVersionId) : null) ?? indexById.get(pick.playerId) ?? null}
               <li class="flex min-w-0 items-start gap-3 px-3 py-3 sm:px-4">
                 {#if row}
-                  <PlayerPortrait
-                    player={row}
-                    manifest={rollManifest}
-                    size="sm"
-                    fallbackInitials={row.firstName[0]! + row.lastName[0]!}
-                  />
+                  <PlayerPortrait player={row} manifest={rollManifest} size="sm" fallbackInitials={row.firstName[0]! + row.lastName[0]!} />
                   <span class="min-w-0 flex-1">
                     <span class="block truncate text-sm font-bold">
                       {row.displayName}
                     </span>
                     <span class="mt-0.5 block truncate font-mono text-[11px] text-muted-foreground">
                       {row.seasonKey} · {formatPositions(row.positionsPlayable)} ·
-                      {resolveEraTeamIdentity(rollManifest, row.franchiseId, row.eraId)
-                        .abbreviationLabel ?? franchiseAbbreviation(row.franchiseId)}
+                      {resolveEraTeamIdentity(rollManifest, row.franchiseId, row.eraId).abbreviationLabel ??
+                        franchiseAbbreviation(row.franchiseId)}
                     </span>
                   </span>
                 {:else}

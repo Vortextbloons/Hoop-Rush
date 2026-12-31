@@ -1,6 +1,28 @@
-import { CAP_RUSH_GAME_COUNT, type CapRushBoxScore, type CapRushLeagueGame, type CapRushLeagueResult, type CapRushPlayoffGamePlan, type CapRushReport, type CapRushStandingsGame, type CapRushStoredGame, type CapRushStoredPlayoffGame, type CapRushWorkerGameMessage, type CapRushWorkerLeagueGamesMessage, type CapRushPlayback, type HavocGameResult } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_GAME_COUNT,
+  type CapRushBoxScore,
+  type CapRushLeagueGame,
+  type CapRushLeagueResult,
+  type CapRushPlayoffGamePlan,
+  type CapRushReport,
+  type CapRushStandingsGame,
+  type CapRushStoredGame,
+  type CapRushStoredPlayoffGame,
+  type CapRushWorkerGameMessage,
+  type CapRushWorkerLeagueGamesMessage,
+  type CapRushPlayback,
+  type HavocGameResult,
+} from '@hoop-rush/data-contracts';
 import { CapRushServiceError, type CapRushDraftView, type CapRushService } from '@hoop-rush/application/cap-rush';
-import { buildCapRushConferenceStandings, capRushBoxOf, capRushLeagueFieldOfLocked, capRushNextLeagueSlot, capRushUserLeagueGameOf, soloToBattleInput, soloToBattleTape } from '@hoop-rush/engine';
+import {
+  buildCapRushConferenceStandings,
+  capRushBoxOf,
+  capRushLeagueFieldOfLocked,
+  capRushNextLeagueSlot,
+  capRushUserLeagueGameOf,
+  soloToBattleInput,
+  soloToBattleTape,
+} from '@hoop-rush/engine';
 import { newRequestId } from '#lib/ids.js';
 import type { CapRushRunner } from './cap-rush-runner.ts';
 
@@ -31,11 +53,7 @@ export class CapRushSeasonController {
   error = $state<string | null>(null);
   notice = $state<string | null>(null);
   unsupported = $state(false);
-  playback = $state.raw<{
-    game: number | string;
-    evidence: CapRushPlayback;
-    result: HavocGameResult;
-  } | null>(null);
+  playback = $state.raw<{ game: number | string; evidence: CapRushPlayback; result: HavocGameResult } | null>(null);
   playbackSaving = $state(false);
 
   private readonly service: CapRushService;
@@ -88,9 +106,7 @@ export class CapRushSeasonController {
         if (this.isDestroyed()) return;
         this.aiLeagueGames = [...stored];
         this.aiLeagueGameIds = new Set(stored.map((game) => game.gameId));
-        this.userLeagueGames = new Map(
-          this.userLeagueResultsOf(snapshot.draft).map((game) => [game.gameId, game]),
-        );
+        this.userLeagueGames = new Map(this.userLeagueResultsOf(snapshot.draft).map((game) => [game.gameId, game]));
         this.publishLeagueGames();
       } else {
         this.aiLeagueGames = [];
@@ -101,25 +117,16 @@ export class CapRushSeasonController {
       const regular = this.games.find((game) => game.playback !== undefined);
       const playoff = this.playoffGames.find((game) => game.playback !== undefined);
       if (regular?.playback !== undefined) {
-        this.playback = {
-          game: regular.gameNumber,
-          evidence: regular.playback,
-          result: regular.result,
-        };
+        this.playback = { game: regular.gameNumber, evidence: regular.playback, result: regular.result };
       } else if (playoff?.playback !== undefined && playoff.result !== null) {
-        this.playback = {
-          game: playoff.gameId,
-          evidence: playoff.playback,
-          result: playoff.result,
-        };
+        this.playback = { game: playoff.gameId, evidence: playoff.playback, result: playoff.result };
       } else {
         this.playback = null;
       }
     } catch (error) {
       if (!this.isDestroyed()) {
         this.error = errorMessageOf(error);
-        this.unsupported =
-          error instanceof CapRushServiceError && error.code === 'unsupported-version';
+        this.unsupported = error instanceof CapRushServiceError && error.code === 'unsupported-version';
       }
     } finally {
       if (!this.isDestroyed()) this.loading = false;
@@ -156,9 +163,7 @@ export class CapRushSeasonController {
         locked: view.draft.locked,
         startGame: start,
         count: CAP_RUSH_GAME_COUNT - start + 1,
-        ...(backfill === null
-          ? {}
-          : { backfillLeagueFrom: backfill.from, backfillLeagueTo: backfill.to }),
+        ...(backfill === null ? {} : { backfillLeagueFrom: backfill.from, backfillLeagueTo: backfill.to }),
         handlers: {
           onGame: (message) => this.acceptUserGame(message),
           onLeagueGames: (message) => this.acceptLeagueGames(message),
@@ -203,14 +208,7 @@ export class CapRushSeasonController {
 
   async playNextGame(): Promise<boolean> {
     const view = this.draft;
-    if (
-      this.playback !== null ||
-      this.busy ||
-      this.isDestroyed() ||
-      view === null ||
-      view.draft.locked === null
-    )
-      return false;
+    if (this.playback !== null || this.busy || this.isDestroyed() || view === null || view.draft.locked === null) return false;
     if (view.draft.stage === 'postseason') {
       return this.simulatePostseasonBatch(true);
     }
@@ -241,13 +239,10 @@ export class CapRushSeasonController {
         locked: view.draft.locked,
         startGame: start,
         count: 1,
-        ...(backfill === null
-          ? {}
-          : { backfillLeagueFrom: backfill.from, backfillLeagueTo: backfill.to }),
+        ...(backfill === null ? {} : { backfillLeagueFrom: backfill.from, backfillLeagueTo: backfill.to }),
         handlers: {
           onGame: (message) => {
-            if (message.playback === undefined)
-              throw new Error('The game has no recorded broadcast. Retry the game.');
+            if (message.playback === undefined) throw new Error('The game has no recorded broadcast. Retry the game.');
             return this.acceptUserGame(message);
           },
           onLeagueGames: (message) => this.acceptLeagueGames(message),
@@ -263,11 +258,7 @@ export class CapRushSeasonController {
         this.notice = 'The game did not finish. Accepted results are saved.';
         return false;
       }
-      if (
-        !this.hasPendingPlayback() &&
-        this.draft?.season !== null &&
-        this.draft?.season.completedAt === null
-      ) {
+      if (!this.hasPendingPlayback() && this.draft?.season !== null && this.draft?.season.completedAt === null) {
         const played = this.draft.season.games.length;
         if (played === CAP_RUSH_GAME_COUNT) {
           if (!(await this.ensureLeagueGames())) return false;
@@ -289,8 +280,7 @@ export class CapRushSeasonController {
   }
 
   async simSeries(): Promise<boolean> {
-    if (this.hasPendingPlayback() || this.busy || this.isDestroyed() || this.draft === null)
-      return false;
+    if (this.hasPendingPlayback() || this.busy || this.isDestroyed() || this.draft === null) return false;
     if (this.draft.draft.stage !== 'postseason') return false;
     this.busy = true;
     this.cancelling = false;
@@ -346,8 +336,7 @@ export class CapRushSeasonController {
   }
 
   async advancePostseason(): Promise<boolean> {
-    if (this.hasPendingPlayback() || this.busy || this.isDestroyed() || this.draft === null)
-      return false;
+    if (this.hasPendingPlayback() || this.busy || this.isDestroyed() || this.draft === null) return false;
     if (this.draft.draft.stage === 'locked') {
       if (this.draft.season === null || this.draft.season.games.length !== CAP_RUSH_GAME_COUNT) {
         return false;
@@ -374,8 +363,7 @@ export class CapRushSeasonController {
   }
 
   private async simulatePostseasonBatch(broadcast = false): Promise<boolean> {
-    if (this.hasPendingPlayback() || this.busy || this.isDestroyed() || this.draft === null)
-      return false;
+    if (this.hasPendingPlayback() || this.busy || this.isDestroyed() || this.draft === null) return false;
     this.busy = true;
     this.cancelling = false;
     this.error = null;
@@ -404,10 +392,9 @@ export class CapRushSeasonController {
           return false;
         }
         const userPlan = broadcast ? step.games.find((game) => game.userSide !== null) : undefined;
-        const userGames = await this.simulatePlayoffBatch(
-          userPlan === undefined ? step.games : [userPlan],
-          { broadcast: userPlan !== undefined },
-        );
+        const userGames = await this.simulatePlayoffBatch(userPlan === undefined ? step.games : [userPlan], {
+          broadcast: userPlan !== undefined,
+        });
         if (this.playback !== null) return false;
         if (this.isDestroyed() || userGames === null) return false;
         const outcome = this.draft.postseason?.userOutcome.status ?? 'pending';
@@ -440,9 +427,7 @@ export class CapRushSeasonController {
     if (postseason.series.length === 0) return null;
     const round = Math.max(...postseason.series.map((series) => series.round));
     const series = postseason.series.find(
-      (entry) =>
-        entry.round === round &&
-        (entry.highTeamId === userTeamId || entry.lowTeamId === userTeamId),
+      (entry) => entry.round === round && (entry.highTeamId === userTeamId || entry.lowTeamId === userTeamId),
     );
     if (series === undefined) return null;
     const wins = series.games.filter((game) => game.winnerTeamId === userTeamId).length;
@@ -458,8 +443,7 @@ export class CapRushSeasonController {
     }
     if (!(await this.ensureLeagueGames())) return false;
     const locked = view.draft.locked;
-    if (locked.leagueSchedule === undefined)
-      throw new Error('This legacy season is no longer supported.');
+    if (locked.leagueSchedule === undefined) throw new Error('This legacy season is no longer supported.');
     {
       const leagueById = new Map(this.leagueGames.map((game) => [game.gameId, game]));
       const results: CapRushStandingsGame[] = this.leagueGames.map((game) => ({
@@ -483,10 +467,7 @@ export class CapRushSeasonController {
           awayPoints: humanHome ? opponentPoints : humanPoints,
         });
       }
-      const standings = buildCapRushConferenceStandings({
-        teams: capRushLeagueFieldOfLocked(locked),
-        games: results,
-      });
+      const standings = buildCapRushConferenceStandings({ teams: capRushLeagueFieldOfLocked(locked), games: results });
       await this.service.acceptConferenceStandings(standings);
       if (this.isDestroyed()) return false;
       await this.load();
@@ -578,10 +559,7 @@ export class CapRushSeasonController {
     this.leagueGames = [...this.aiLeagueGames, ...this.userLeagueGames.values()];
   }
 
-  private leagueBackfill(
-    view: CapRushDraftView,
-    startGame: number,
-  ): { from: number; to: number } | null {
+  private leagueBackfill(view: CapRushDraftView, startGame: number): { from: number; to: number } | null {
     const locked = view.draft.locked;
     if (locked === null || locked.leagueSchedule === undefined) return null;
     const next = capRushNextLeagueSlot(locked, view.season?.leagueGamesAccepted ?? 0);
@@ -612,10 +590,7 @@ export class CapRushSeasonController {
         startGame: next,
         count,
         leagueOnly: true,
-        handlers: {
-          onGame: () => {},
-          onLeagueGames: (message) => this.acceptLeagueGames(message),
-        },
+        handlers: { onGame: () => {}, onLeagueGames: (message) => this.acceptLeagueGames(message) },
       });
       if (this.isDestroyed()) return false;
       await this.load();
@@ -634,10 +609,7 @@ export class CapRushSeasonController {
     return this.games.map((game) => this.userLeagueResultOf(locked, game));
   }
 
-  private userLeagueResultOf(
-    locked: NonNullable<CapRushDraftView['draft']['locked']>,
-    game: CapRushStoredGame,
-  ): CapRushLeagueResult {
+  private userLeagueResultOf(locked: NonNullable<CapRushDraftView['draft']['locked']>, game: CapRushStoredGame): CapRushLeagueResult {
     const entry = capRushUserLeagueGameOf(locked, game.gameNumber);
     const humanHome = entry.homeTeamId === locked.human.teamId;
     const homePoints = humanHome ? game.summary.humanPoints : game.summary.opponentPoints;
@@ -671,34 +643,18 @@ export class CapRushSeasonController {
       games,
       handlers: {
         onGame: async (message) => {
-          if (
-            options.broadcast === true &&
-            (message.playback === undefined || message.game.result === null)
-          ) {
+          if (options.broadcast === true && (message.playback === undefined || message.game.result === null)) {
             throw new Error('The playoff game has no recorded broadcast. Retry the game.');
           }
-          const stored =
-            message.playback === undefined
-              ? message.game
-              : {
-                  ...message.game,
-                  playback: { ...message.playback, cursor: 0 },
-                };
+          const stored = message.playback === undefined ? message.game : { ...message.game, playback: { ...message.playback, cursor: 0 } };
           await this.service.acceptPlayoffGame({ summary: stored.summary, stored });
           if (stored.playback !== undefined && stored.result !== null) {
-            this.playback = {
-              game: stored.gameId,
-              evidence: stored.playback,
-              result: stored.result,
-            };
+            this.playback = { game: stored.gameId, evidence: stored.playback, result: stored.result };
             return;
           }
           if (this.isDestroyed()) return;
           if (message.game.summary.userSide !== null) userGames += 1;
-          this.playoffGames = [
-            ...this.playoffGames.filter((entry) => entry.gameId !== message.game.gameId),
-            message.game,
-          ];
+          this.playoffGames = [...this.playoffGames.filter((entry) => entry.gameId !== message.game.gameId), message.game];
           this.draft = this.service.getSnapshot().draft;
         },
         onError: (message) => {
@@ -743,23 +699,14 @@ export class CapRushSeasonController {
     };
   }
 
-  async readLeagueBox(
-    runId: string,
-    game: CapRushLeagueResult,
-  ): Promise<CapRushSelectedBox | null> {
+  async readLeagueBox(runId: string, game: CapRushLeagueResult): Promise<CapRushSelectedBox | null> {
     const userTeamId = this.draft?.draft.locked?.human.teamId ?? null;
-    if (
-      this.draft?.draft.runId === runId &&
-      userTeamId !== null &&
-      (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId)
-    ) {
+    if (this.draft?.draft.runId === runId && userTeamId !== null && (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId)) {
       const regular = this.regularSeasonBoxOf(game.slot);
       if (regular !== null) return regular;
     }
     const storedLeague = await this.service.readLeagueGame(runId, game.gameId);
-    return storedLeague === null
-      ? null
-      : { label: `League game · Slot ${String(game.slot)}`, box: storedLeague.box };
+    return storedLeague === null ? null : { label: `League game · Slot ${String(game.slot)}`, box: storedLeague.box };
   }
 
   seekPlayback(cursor: number): void {
@@ -774,10 +721,7 @@ export class CapRushSeasonController {
 
   private schedulePlaybackPersist(): void {
     if (this.isDestroyed() || this.playbackPersistTimer !== null) return;
-    const delay = Math.max(
-      0,
-      PLAYBACK_PERSIST_INTERVAL_MS - (Date.now() - this.playbackPersistedAtMs),
-    );
+    const delay = Math.max(0, PLAYBACK_PERSIST_INTERVAL_MS - (Date.now() - this.playbackPersistedAtMs));
     this.playbackPersistTimer = setTimeout(() => {
       this.playbackPersistTimer = null;
       this.playbackPersistPromise = this.persistPlaybackCursor();
@@ -816,10 +760,7 @@ export class CapRushSeasonController {
       await this.service.updatePlayback(playback.game, total, true);
       if (this.isDestroyed()) return;
       this.playback = null;
-      if (
-        this.draft?.draft.stage === 'locked' &&
-        this.draft.season?.games.length === CAP_RUSH_GAME_COUNT
-      ) {
+      if (this.draft?.draft.stage === 'locked' && this.draft.season?.games.length === CAP_RUSH_GAME_COUNT) {
         if (!(await this.ensureLeagueGames())) return;
         await this.service.finalizeSeason();
         if (this.isDestroyed()) return;

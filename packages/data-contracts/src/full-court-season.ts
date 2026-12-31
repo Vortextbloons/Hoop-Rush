@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { addIssue } from './validation-issue.ts';import { LINEUP_PAIR_MAX, lineupPairFactSchema, lineupPairOmittedSchema } from './lineup-facts.ts';
+import { addIssue } from './validation-issue.ts';
+import { LINEUP_PAIR_MAX, lineupPairFactSchema, lineupPairOmittedSchema } from './lineup-facts.ts';
 import { nonnegativeIntegerSchema } from './schema-primitives.ts';
 
 const sideSchema = z.enum(['home', 'away']);
@@ -24,12 +25,7 @@ export const fullCourtLineupFactSchema = z
   .object({
     playerIds: z.array(z.string().min(1).max(64)).min(5).max(10),
     players: z
-      .array(
-        z.object({
-          playerId: z.string().min(1).max(64),
-          displayName: z.string().min(1).max(96),
-        }),
-      )
+      .array(z.object({ playerId: z.string().min(1).max(64), displayName: z.string().min(1).max(96) }))
       .min(5)
       .max(10),
     ...lineupTotalsShape,
@@ -42,18 +38,12 @@ export const fullCourtLineupFactSchema = z
     if (new Set(fact.playerIds).size !== fact.playerIds.length) {
       addIssue(context, ['playerIds'], 'Lineup player ids must be unique');
     }
-    if (
-      fact.players.length !== fact.playerIds.length ||
-      fact.players.some((player, index) => player.playerId !== fact.playerIds[index])
-    ) {
+    if (fact.players.length !== fact.playerIds.length || fact.players.some((player, index) => player.playerId !== fact.playerIds[index])) {
       addIssue(context, ['players'], 'Lineup players must match the canonical player ids in order');
     }
   });
 
-export const fullCourtLineupOmittedSchema = z.object({
-  lineups: nonnegativeIntegerSchema,
-  ...lineupTotalsShape,
-});
+export const fullCourtLineupOmittedSchema = z.object({ lineups: nonnegativeIntegerSchema, ...lineupTotalsShape });
 
 export const fullCourtGameLineupsSchema = z
   .object({

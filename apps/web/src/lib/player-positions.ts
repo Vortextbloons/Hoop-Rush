@@ -1,11 +1,5 @@
 export const DETAILED_POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
-const DETAILED_POSITION_NAMES = [
-  'Point Guard',
-  'Shooting Guard',
-  'Small Forward',
-  'Power Forward',
-  'Center',
-] as const;
+const DETAILED_POSITION_NAMES = ['Point Guard', 'Shooting Guard', 'Small Forward', 'Power Forward', 'Center'] as const;
 export const SLOT_LABELS = DETAILED_POSITIONS;
 export const SLOT_NAMES = DETAILED_POSITION_NAMES;
 export const SLOT_INDEXES = [0, 1, 2, 3, 4] as const;
@@ -25,10 +19,7 @@ export const COURT_SLOT_POSITIONS: readonly CourtSlotPosition[] = [
 
 export function courtSlotPositions(mirrored = false): readonly CourtSlotPosition[] {
   if (!mirrored) return COURT_SLOT_POSITIONS;
-  return COURT_SLOT_POSITIONS.map((position) => ({
-    left: 100 - position.left,
-    top: position.top,
-  }));
+  return COURT_SLOT_POSITIONS.map((position) => ({ left: 100 - position.left, top: position.top }));
 }
 const formatPositionsCache = new WeakMap<readonly string[], string>();
 export function formatPositions(positions: readonly string[]): string {

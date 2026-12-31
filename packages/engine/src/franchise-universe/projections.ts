@@ -1,13 +1,19 @@
-import { tradeLeagueSnapshotSchema, type UniverseState, type TradeDraftAsset, type TradeGmAssignment, type TradeLeagueSnapshot, type TradePlayer, type TradeTeam } from '@hoop-rush/data-contracts';
+import {
+  tradeLeagueSnapshotSchema,
+  type UniverseState,
+  type TradeDraftAsset,
+  type TradeGmAssignment,
+  type TradeLeagueSnapshot,
+  type TradePlayer,
+  type TradeTeam,
+} from '@hoop-rush/data-contracts';
 import { computeLeagueStandings, type LeagueStandingRow } from '../league/season.ts';
 import { createTradeLeagueIndex, type TradeLeagueIndex } from '../trade/valuation.ts';
 import { offseasonCapRulesFor, yearsOfServiceForPlayer } from '../offseason/index.ts';
 import { frozenPickAssetIdsForState } from './hard-cap.ts';
 import { clamp, compareIds } from './util.ts';
 
-export function playoffTeamsPerConferenceFor(
-  teams: readonly { conference: 'east' | 'west' }[],
-): number {
+export function playoffTeamsPerConferenceFor(teams: readonly { conference: 'east' | 'west' }[]): number {
   const sizes = { east: 0, west: 0 };
   for (const team of teams) sizes[team.conference] += 1;
   const smallest = Math.min(sizes.east, sizes.west);
@@ -33,23 +39,16 @@ function projectedTeamRecord(
     const clampedWins = clamp(wins, 0, 82);
     return { wins: clampedWins, losses: 82 - clampedWins };
   }
-  const archived = state.history[state.history.length - 1]?.standings.find(
-    (row) => row.teamId === teamId,
-  );
+  const archived = state.history[state.history.length - 1]?.standings.find((row) => row.teamId === teamId);
   if (archived !== undefined) {
-    return {
-      wins: clamp(archived.wins, 0, 82),
-      losses: clamp(82 - archived.wins, 0, 82),
-    };
+    return { wins: clamp(archived.wins, 0, 82), losses: clamp(82 - archived.wins, 0, 82) };
   }
   return { wins: 41, losses: 41 };
 }
 
 export function toTradeLeagueSnapshot(state: UniverseState): TradeLeagueSnapshot {
   const standings = computeUniverseStandings(state);
-  const standingsByTeam = new Map<string, LeagueStandingRow>(
-    [...standings.east, ...standings.west].map((row) => [row.teamId, row]),
-  );
+  const standingsByTeam = new Map<string, LeagueStandingRow>([...standings.east, ...standings.west].map((row) => [row.teamId, row]));
   const assetsByTeam = new Map<string, TradeDraftAsset[]>();
   for (const team of state.teams) assetsByTeam.set(team.teamId, []);
   const maxDraftYear = state.seasonYear + 5;
@@ -86,9 +85,7 @@ export function toTradeLeagueSnapshot(state: UniverseState): TradeLeagueSnapshot
         displayName: team.displayName,
         wins: record.wins,
         losses: record.losses,
-        draftAssets: (assetsByTeam.get(team.teamId) ?? []).sort((left, right) =>
-          compareIds(left.assetId, right.assetId),
-        ),
+        draftAssets: (assetsByTeam.get(team.teamId) ?? []).sort((left, right) => compareIds(left.assetId, right.assetId)),
       };
     });
   const players: TradePlayer[] = [...state.players]
@@ -100,10 +97,7 @@ export function toTradeLeagueSnapshot(state: UniverseState): TradeLeagueSnapshot
       age: clamp(Math.round(player.age), 18, 45),
       overall: clamp(Math.round(player.summaryRatings.overallRating), 40, 100),
       positions: [...player.positions.playable],
-      yearsOfService: yearsOfServiceForPlayer(
-        { age: player.age, draftYear: player.draftYear },
-        state.seasonYear,
-      ),
+      yearsOfService: yearsOfServiceForPlayer({ age: player.age, draftYear: player.draftYear }, state.seasonYear),
       contract: {
         salaryDollars: player.contract.salaryDollars,
         yearsRemaining: player.contract.yearsRemaining,
@@ -115,12 +109,8 @@ export function toTradeLeagueSnapshot(state: UniverseState): TradeLeagueSnapshot
       },
     }));
   const rules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
-  const snapshotAssetIds = new Set(
-    teams.flatMap((team) => team.draftAssets.map((asset) => asset.assetId)),
-  );
-  const frozenPickAssetIds = frozenPickAssetIdsForState(state).filter((assetId) =>
-    snapshotAssetIds.has(assetId),
-  );
+  const snapshotAssetIds = new Set(teams.flatMap((team) => team.draftAssets.map((asset) => asset.assetId)));
+  const frozenPickAssetIds = frozenPickAssetIdsForState(state).filter((assetId) => snapshotAssetIds.has(assetId));
   return tradeLeagueSnapshotSchema.parse({
     schemaVersion: 1,
     seasonYear: state.seasonYear,
@@ -142,9 +132,5 @@ export function toTradeGmAssignments(state: UniverseState): TradeGmAssignment[] 
 }
 
 export function toTradeLeagueIndex(state: UniverseState): TradeLeagueIndex {
-  return createTradeLeagueIndex(
-    toTradeLeagueSnapshot(state),
-    toTradeGmAssignments(state),
-    state.runSeed,
-  );
+  return createTradeLeagueIndex(toTradeLeagueSnapshot(state), toTradeGmAssignments(state), state.runSeed);
 }

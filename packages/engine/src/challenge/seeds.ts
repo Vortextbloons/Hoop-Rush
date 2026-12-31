@@ -25,9 +25,7 @@ export function deriveAttemptSeed(runSeed: Seed, attemptIndex: number): Seed {
 }
 export function deriveLeagueGameSeed(runSeed: Seed, leagueGameIndex: number): Seed {
   if (!Number.isInteger(leagueGameIndex) || leagueGameIndex < 0) {
-    throw new Error(
-      `leagueGameIndex must be a nonnegative integer (got ${String(leagueGameIndex)})`,
-    );
+    throw new Error(`leagueGameIndex must be a nonnegative integer (got ${String(leagueGameIndex)})`);
   }
   return deriveSeed(runSeed, `league-${String(leagueGameIndex)}`);
 }

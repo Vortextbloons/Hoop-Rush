@@ -1,5 +1,10 @@
 import type { PlayerBoxScore, StoredRunRecord } from '@hoop-rush/data-contracts';
-import { evaluateIndividualGameAchievements, evaluateRunAchievements, individualGameLineFromBoxScore, type IndividualGamePlayerLine } from '@hoop-rush/engine';
+import {
+  evaluateIndividualGameAchievements,
+  evaluateRunAchievements,
+  individualGameLineFromBoxScore,
+  type IndividualGamePlayerLine,
+} from '@hoop-rush/engine';
 import type { DexieProfileRepository } from './profile.ts';
 
 /**
@@ -14,9 +19,7 @@ export function individualPlayerLines(
   players: readonly PlayerBoxScore[],
   displayNames: ReadonlyMap<string, string>,
 ): IndividualGamePlayerLine[] {
-  return players.map((line) =>
-    individualGameLineFromBoxScore(line, displayNames.get(line.playerId) ?? null),
-  );
+  return players.map((line) => individualGameLineFromBoxScore(line, displayNames.get(line.playerId) ?? null));
 }
 
 type ChallengeMode = Parameters<typeof evaluateIndividualGameAchievements>[0]['mode'];
@@ -32,18 +35,11 @@ export async function awardChallengeGameAchievements(input: {
   won: boolean;
 }): Promise<void> {
   const gameNumber = String(input.gameNumber);
-  await input.profiles.recordGame(input.bindingId, gameNumber, {
-    won: input.won,
-    multiplayer: false,
-    players: input.homePlayers,
-  });
+  await input.profiles.recordGame(input.bindingId, gameNumber, { won: input.won, multiplayer: false, players: input.homePlayers });
   await input.profiles.awardAchievements(
     input.bindingId,
     `individual:${gameNumber}`,
-    evaluateIndividualGameAchievements({
-      mode: input.mode,
-      players: individualPlayerLines(input.homePlayers, input.displayNames),
-    }),
+    evaluateIndividualGameAchievements({ mode: input.mode, players: individualPlayerLines(input.homePlayers, input.displayNames) }),
   );
 }
 
@@ -59,10 +55,7 @@ export async function awardChallengeSeasonAchievements(
     bindingId,
     'season-individual',
     run.games.flatMap((game) =>
-      evaluateIndividualGameAchievements({
-        mode: run.mode,
-        players: individualPlayerLines(game.home.players, displayNames),
-      }),
+      evaluateIndividualGameAchievements({ mode: run.mode, players: individualPlayerLines(game.home.players, displayNames) }),
     ),
   );
 }

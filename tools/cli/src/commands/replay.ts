@@ -5,16 +5,7 @@ import { gameResultSchema, gameSimulationInputSchema, type GameResult, type Game
 import { makeReport, type CliReport } from '../report.ts';
 import { replayReportSchema } from '../report-schemas.ts';
 import { UsageError } from './sim.ts';
-function readInputJson<T>(
-  path: string,
-  schema: {
-    safeParse(value: unknown): {
-      success: boolean;
-      data?: T;
-    };
-  },
-  what: string,
-): T {
+function readInputJson<T>(path: string, schema: { safeParse(value: unknown): { success: boolean; data?: T } }, what: string): T {
   let raw: string;
   try {
     raw = readFileSync(path, 'utf8');
@@ -39,8 +30,7 @@ function firstDifference(expected: unknown, actual: unknown): string | null {
     if (!(key in expectedObj)) return `.${key} (missing)`;
     if (!(key in actualObj)) return `.${key} (unexpected)`;
     const nested = firstDifference(expectedObj[key], actualObj[key]);
-    if (nested !== null)
-      return `.${key}${nested === '(value)' ? '' : nested === '(type)' ? ' (type)' : nested}`;
+    if (nested !== null) return `.${key}${nested === '(value)' ? '' : nested === '(type)' ? ' (type)' : nested}`;
   }
   return '(value)';
 }
@@ -69,14 +59,8 @@ export function replay(args: { input?: string; expected?: string }): CliReport {
   });
   const details = [
     `seed ${input.seed} · engine ${result.engineVersion}`,
-    identical
-      ? `replay identical (${String(expectedDigest.length)}-char digest)`
-      : `first difference: ${difference ?? 'unknown'}`,
+    identical ? `replay identical (${String(expectedDigest.length)}-char digest)` : `first difference: ${difference ?? 'unknown'}`,
   ];
   const failures = identical ? [] : ['replay differs from the stored expected result'];
-  return makeReport(
-    'replay',
-    { input: inputPath, expected: expectedPath },
-    { details, failures, payload },
-  );
+  return makeReport('replay', { input: inputPath, expected: expectedPath }, { details, failures, payload });
 }

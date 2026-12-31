@@ -9,16 +9,8 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import type { CapRushArt } from './cap-rush-art.ts';
-  import {
-    capRushSpinOutcomeRows,
-    capRushSpinPurchaseLabel,
-    initialsOf,
-  } from './cap-rush-presentation.ts';
-  import type {
-    CapRushSpinClosedMessage,
-    CapRushSpinPurchaseView,
-    CapRushSpinTargetView,
-  } from './cap-rush-spin-workspace.ts';
+  import { capRushSpinOutcomeRows, capRushSpinPurchaseLabel, initialsOf } from './cap-rush-presentation.ts';
+  import type { CapRushSpinClosedMessage, CapRushSpinPurchaseView, CapRushSpinTargetView } from './cap-rush-spin-workspace.ts';
 
   let {
     targets,
@@ -61,9 +53,7 @@
   let selectedKey = $state<string | null>(null);
   const availableTargets = $derived(targets.filter((target) => !target.mutated));
   const selectedTargetKey = $derived(
-    availableTargets.find((target) => target.key === selectedKey)?.key ??
-      availableTargets[0]?.key ??
-      null,
+    availableTargets.find((target) => target.key === selectedKey)?.key ?? availableTargets[0]?.key ?? null,
   );
 </script>
 
@@ -105,8 +95,7 @@
       {#each targets as target (target.key)}
         {@const mutated = target.mutated}
         {@const active = selectedTargetKey === target.key}
-        {@const face =
-          target.facePlayer !== null && art !== null ? art.faceFor(target.facePlayer) : null}
+        {@const face = target.facePlayer !== null && art !== null ? art.faceFor(target.facePlayer) : null}
         <Button
           variant="surface"
           aria-pressed={active}
@@ -119,12 +108,7 @@
           onclick={() => (selectedKey = target.key)}
         >
           {#if face !== null && art !== null}
-            <PlayerPortrait
-              player={face}
-              manifest={art.manifest}
-              size="sm"
-              fallbackInitials={initialsOf(target.name)}
-            />
+            <PlayerPortrait player={face} manifest={art.manifest} size="sm" fallbackInitials={initialsOf(target.name)} />
           {:else}
             <span
               class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
@@ -155,12 +139,7 @@
   </div>
 
   <div class={spaced ? 'mt-5' : undefined} role="group" aria-label="Mutation purchase">
-    <SectionHeading
-      level={3}
-      size="sm"
-      title="Choose your spin"
-      description="Tier odds are exact. The spin is charged when purchased."
-    />
+    <SectionHeading level={3} size="sm" title="Choose your spin" description="Tier odds are exact. The spin is charged when purchased." />
     <div class="mt-2.5 grid gap-2 sm:grid-cols-2">
       {#each purchases as option (option.purchase)}
         {@const purchase = CAP_RUSH_SPIN_PURCHASES[option.purchase]}
@@ -174,9 +153,7 @@
             </p>
           </div>
           <p class="mt-1 text-xs text-muted-foreground">
-            {option.purchase === 'standard'
-              ? 'One mutation, drawn at the odds below.'
-              : 'One to three mutations, drawn as a bundle.'}
+            {option.purchase === 'standard' ? 'One mutation, drawn at the odds below.' : 'One to three mutations, drawn as a bundle.'}
           </p>
           <dl class="mt-3 divide-y divide-line-soft border-t border-line-soft">
             {#each capRushSpinOutcomeRows(option.purchase, purchase.tierOdds) as row (row.tier)}
@@ -189,16 +166,11 @@
             {/each}
           </dl>
           {#if busy}
-            <p
-              class="mt-2.5 text-[11px] leading-snug font-semibold text-muted-foreground"
-              role="status"
-            >
+            <p class="mt-2.5 text-[11px] leading-snug font-semibold text-muted-foreground" role="status">
               Please wait — finishing the last move before another purchase.
             </p>
           {:else if selectedTargetKey === null}
-            <p class="mt-2.5 text-[11px] leading-snug font-semibold text-negative" role="status">
-              Choose a player to mutate first.
-            </p>
+            <p class="mt-2.5 text-[11px] leading-snug font-semibold text-negative" role="status">Choose a player to mutate first.</p>
           {:else if !option.eligible}
             <p class="mt-2.5 text-[11px] leading-snug font-semibold text-negative" role="status">
               Can't buy: only {formatMoney(budgetDollars)} of mutation budget left for a

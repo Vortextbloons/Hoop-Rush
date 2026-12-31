@@ -2,21 +2,9 @@
   import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import type { UniverseState } from '@hoop-rush/data-contracts';
-  import {
-    ArrowLeft,
-    CheckCircle2,
-    Film,
-    LoaderCircle,
-    Newspaper,
-    SlidersHorizontal,
-    TriangleAlert,
-    Trophy,
-    Zap,
-  } from '@lucide/svelte';
+  import { ArrowLeft, CheckCircle2, Film, LoaderCircle, Newspaper, SlidersHorizontal, TriangleAlert, Trophy, Zap } from '@lucide/svelte';
   import CapBar from '#lib/components/CapBar.svelte';
-  import SimActionCluster, {
-    type SimPrimaryAction,
-  } from '#lib/components/basketball/SimActionCluster.svelte';
+  import SimActionCluster, { type SimPrimaryAction } from '#lib/components/basketball/SimActionCluster.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import { formatMillions } from '#lib/format.js';
@@ -53,32 +41,21 @@
     type UniverseShellTab,
   } from './universe-presentation.js';
 
-  let {
-    run,
-    primaryAction = null,
-  }: {
-    run: UniverseState;
-    primaryAction?: { readonly label: string; readonly run: () => void } | null;
-  } = $props();
+  let { run, primaryAction = null }: { run: UniverseState; primaryAction?: { readonly label: string; readonly run: () => void } | null } =
+    $props();
 
   const controller = useUniverseController();
 
   const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
   const capLines = $derived(capPresentation.lines);
-  const payrollDisplay = $derived(
-    displayDollarsOf(capPresentation.payrollDollars, run.header.scenarioId),
-  );
+  const payrollDisplay = $derived(displayDollarsOf(capPresentation.payrollDollars, run.header.scenarioId));
 
   $effect(() => {
     // Gate on the loading flag too, and untrack the fetch itself: this
     // effect reads the query state it triggers, so an untracked,
     // already-loading-aware ensure keeps the fetch from re-triggering
     // itself (effect_update_depth_exceeded).
-    if (
-      controller.standings === null &&
-      controller.queryLoading['standings'] !== true &&
-      controller.queryErrors['standings'] == null
-    ) {
+    if (controller.standings === null && controller.queryLoading['standings'] !== true && controller.queryErrors['standings'] == null) {
       untrack(() => void controller.ensureStandings());
     }
   });
@@ -89,9 +66,7 @@
     return [...data.west, ...data.east].find((row) => row.teamId === run.userTeamId) ?? null;
   });
   const seedLabel = $derived(
-    standingsRow === null
-      ? '—'
-      : `${standingsRow.conference === 'east' ? 'East' : 'West'} #${String(standingsRow.seed)}`,
+    standingsRow === null ? '—' : `${standingsRow.conference === 'east' ? 'East' : 'West'} #${String(standingsRow.seed)}`,
   );
 
   const team = $derived(userTeamOf(run));
@@ -104,21 +79,13 @@
   const steps = $derived(seasonLoopSteps(run.phase));
   const wireBadgeCount = $derived(controller.wireUnreadCount);
   const injuredCount = $derived(
-    Object.values(run.season.health[run.userTeamId]?.players ?? {}).filter(
-      (player) => player.injuryGamesRemaining > 0,
-    ).length,
+    Object.values(run.season.health[run.userTeamId]?.players ?? {}).filter((player) => player.injuryGamesRemaining > 0).length,
   );
   const liveOfferCount = $derived(liveUniverseIncomingOffers(run).length);
-  const primaryBusyLabel = $derived(
-    controller.busy && controller.busyIsPrimaryAction ? controller.busyLabel : null,
-  );
+  const primaryBusyLabel = $derived(controller.busy && controller.busyIsPrimaryAction ? controller.busyLabel : null);
   const clusterPrimary = $derived.by((): SimPrimaryAction | null => {
     if (primaryAction === null) return null;
-    return {
-      label: primaryBusyLabel ?? primaryAction.label,
-      onclick: () => primaryAction.run(),
-      loading: controller.busy,
-    };
+    return { label: primaryBusyLabel ?? primaryAction.label, onclick: () => primaryAction.run(), loading: controller.busy };
   });
   const variant = $derived(variantOfRun(run));
   const brand = $derived(brandOfRun(run));
@@ -134,11 +101,7 @@
   );
   const tabOptions = $derived([
     { value: 'home' as const, label: 'Home', badge: null },
-    {
-      value: 'team' as const,
-      label: 'Team',
-      badge: injuredCount > 0 ? String(injuredCount) : null,
-    },
+    { value: 'team' as const, label: 'Team', badge: injuredCount > 0 ? String(injuredCount) : null },
     {
       value: 'office' as const,
       label: 'Front Office',
@@ -166,10 +129,7 @@
           <span class="hs-shell-phase">{phaseLabel(run.phase)}</span>
           {#if controller.saveStatus !== 'idle'}
             <span class="hs-meta-sep" aria-hidden="true">·</span>
-            <span
-              class="hs-shell-save inline-flex items-center text-[var(--hs-dim)] font-mono hs-type-label font-bold"
-              aria-live="polite"
-            >
+            <span class="hs-shell-save inline-flex items-center text-[var(--hs-dim)] font-mono hs-type-label font-bold" aria-live="polite">
               {#key controller.saveStatus}
                 <span class="inline-flex items-center gap-1">
                   {#if controller.saveStatus === 'saving'}
@@ -185,23 +145,17 @@
           {/if}
         </p>
         <div class="hs-shell-name-row">
-          <h1
-            class="hs-shell-team text-[var(--hs-ink)] font-display font-extrabold uppercase truncate"
-          >
+          <h1 class="hs-shell-team text-[var(--hs-ink)] font-display font-extrabold uppercase truncate">
             {team.displayName}
           </h1>
           <span
             class="hs-shell-seed inline-flex flex-none items-center rounded-full font-mono hs-type-label font-extrabold tabular-nums whitespace-nowrap"
-            aria-label={standingsRow === null
-              ? 'Conference seed loading'
-              : `Current conference seed: ${seedLabel}`}
+            aria-label={standingsRow === null ? 'Conference seed loading' : `Current conference seed: ${seedLabel}`}
           >
             {seedLabel}
           </span>
           {#if titles > 0}
-            <span
-              class="hs-gold-seal hs-enter-fast inline-flex items-center gap-1 rounded-[0.25rem] px-2 py-0.5 hs-type-label font-bold"
-            >
+            <span class="hs-gold-seal hs-enter-fast inline-flex items-center gap-1 rounded-[0.25rem] px-2 py-0.5 hs-type-label font-bold">
               <Trophy size={12} class="hs-gold-text" aria-hidden="true" />
               {titles} title{titles === 1 ? '' : 's'}
             </span>
@@ -212,20 +166,13 @@
 
     <div class="hs-shell-right">
       <div class="hs-shell-pulse flex flex-wrap items-center text-[var(--hs-muted)] hs-type-ui">
-        <div
-          class="hs-shell-record"
-          aria-label={`Record ${record.wins} wins, ${record.losses} losses`}
-        >
-          <strong
-            class="hs-shell-record-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums"
-          >
+        <div class="hs-shell-record" aria-label={`Record ${record.wins} wins, ${record.losses} losses`}>
+          <strong class="hs-shell-record-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums">
             {#key `${record.wins}-${record.losses}`}
               <span class="hs-value-pop">{record.wins}–{record.losses}</span>
             {/key}
           </strong>
-          <span
-            class="hs-shell-record-label text-[var(--hs-dim)] font-mono hs-type-micro uppercase whitespace-nowrap"
-          >
+          <span class="hs-shell-record-label text-[var(--hs-dim)] font-mono hs-type-micro uppercase whitespace-nowrap">
             {#if run.phase === 'regular-season'}
               Game {pacing.gamesPlayed}/{pacing.totalGames}
             {:else}
@@ -240,9 +187,7 @@
         >
           <div class="hs-payroll-id">
             <span class="hs-payroll-label">Payroll</span>
-            <span
-              class="hs-payroll-amount text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums whitespace-nowrap"
-            >
+            <span class="hs-payroll-amount text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums whitespace-nowrap">
               {formatMoneyForScenario(capPresentation.payrollDollars, run.header.scenarioId)}
             </span>
           </div>
@@ -255,10 +200,7 @@
               ariaLabel="Payroll relative to cap and aprons"
               size="md"
             />
-            <div
-              class="hs-payroll-labels flex justify-between text-[var(--hs-dim)] font-mono whitespace-nowrap"
-              aria-hidden="true"
-            >
+            <div class="hs-payroll-labels flex justify-between text-[var(--hs-dim)] font-mono whitespace-nowrap" aria-hidden="true">
               <span>$0</span>
               <span>Cap {formatMillions(capLines.capLineDisplay)}</span>
               <span class="hs-payroll-label-mid">
@@ -276,20 +218,14 @@
 
         <div class="hs-shell-seat">
           {#if ownerPressure}
-            <HotSeatSeatGauge
-              status={outlook?.seatStatus ?? 'safe'}
-              ungraded={run.status === 'continued'}
-              variant="compact"
-            />
+            <HotSeatSeatGauge status={outlook?.seatStatus ?? 'safe'} ungraded={run.status === 'continued'} variant="compact" />
           {/if}
           <span
             class={['hs-shell-deadline', !deadline.open && 'hs-shell-deadline-muted']}
             data-urgent={deadline.urgent ? 'true' : undefined}
           >
             {#if deadline.open}
-              {deadline.lastChance
-                ? 'Deadline: last chance'
-                : `${deadline.label}: ${deadline.value}`}
+              {deadline.lastChance ? 'Deadline: last chance' : `${deadline.label}: ${deadline.value}`}
             {:else}
               {deadline.label}: {deadline.value}
             {/if}
@@ -338,12 +274,7 @@
             <span class="hidden lg:inline">Settings</span>
           </Button>
 
-          <Button
-            size="sm"
-            tone="secondary"
-            class="hs-shell-wire"
-            onclick={() => controller.setWireOpen(true)}
-          >
+          <Button size="sm" tone="secondary" class="hs-shell-wire" onclick={() => controller.setWireOpen(true)}>
             <Newspaper size={14} aria-hidden="true" />
             <span>Wire</span>
             {#if wireBadgeCount > 0}
@@ -368,10 +299,7 @@
                 title={controller.simPreference === 'quick'
                   ? 'Quick sim: advances in chunks without GameCast'
                   : 'Stepped: game-by-game tick and GameCast on single games'}
-                onclick={() =>
-                  controller.setSimPreference(
-                    controller.simPreference === 'quick' ? 'stepped' : 'quick',
-                  )}
+                onclick={() => controller.setSimPreference(controller.simPreference === 'quick' ? 'stepped' : 'quick')}
               >
                 {#if controller.simPreference === 'quick'}
                   <Zap size={14} aria-hidden="true" />
@@ -419,11 +347,7 @@
     border: 1px solid var(--hs-line);
     border-radius: 0.5rem;
     background:
-      radial-gradient(
-        46% 140% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 24%, transparent),
-        transparent 70%
-      ),
+      radial-gradient(46% 140% at 0% 0%, color-mix(in oklab, var(--hs-rim) 24%, transparent), transparent 70%),
       linear-gradient(155deg, #161b24 0%, #10141b 55%, #0b0e13 100%);
     box-shadow:
       inset 0 1px 0 rgb(243 241 235 / 0.08),

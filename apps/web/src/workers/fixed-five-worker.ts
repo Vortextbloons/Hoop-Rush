@@ -1,5 +1,27 @@
-import { createEngineContext, duelGameEvents, duelGameSimulationInput, findWeakestOpponent, fixedFiveDuelGameInputDigest, fixedFiveDuelGameResultDigest, fixedFiveDuelGameTapeDigest, shared82H2HGameInput, simulateRecordedShared82H2HGame, shared82GameEvents, simulateRecordedDuelGame, verifyFixedFiveCompetition } from '@hoop-rush/engine';
-import { FIXED_FIVE_DUEL_TAPE_VERSION, FIXED_FIVE_WORKER_WIRE_VERSION, fixedFiveWorkerMessageSchema, fixedFiveWorkerRequestSchema, type FixedFiveDuelGameOutput, type FixedFiveShared82H2HGameOutput, type FixedFiveWorkerResultEntry, type OpponentBracket } from '@hoop-rush/data-contracts';
+import {
+  createEngineContext,
+  duelGameEvents,
+  duelGameSimulationInput,
+  findWeakestOpponent,
+  fixedFiveDuelGameInputDigest,
+  fixedFiveDuelGameResultDigest,
+  fixedFiveDuelGameTapeDigest,
+  shared82H2HGameInput,
+  simulateRecordedShared82H2HGame,
+  shared82GameEvents,
+  simulateRecordedDuelGame,
+  verifyFixedFiveCompetition,
+} from '@hoop-rush/engine';
+import {
+  FIXED_FIVE_DUEL_TAPE_VERSION,
+  FIXED_FIVE_WORKER_WIRE_VERSION,
+  fixedFiveWorkerMessageSchema,
+  fixedFiveWorkerRequestSchema,
+  type FixedFiveDuelGameOutput,
+  type FixedFiveShared82H2HGameOutput,
+  type FixedFiveWorkerResultEntry,
+  type OpponentBracket,
+} from '@hoop-rush/data-contracts';
 import * as worker from '../lib/workers/worker-protocol';
 const BATCH = 4;
 const PROGRESS_INTERVAL_MS = 250;
@@ -7,11 +29,7 @@ const YIELD_INTERVAL_MS = 8;
 let currentRequestId: string | null = null;
 let requestToken = 0;
 const post = worker.createMessagePoster(fixedFiveWorkerMessageSchema);
-const postError = worker.createSimpleErrorPoster(
-  fixedFiveWorkerMessageSchema,
-  FIXED_FIVE_WORKER_WIRE_VERSION,
-  'fixed-five-error',
-);
+const postError = worker.createSimpleErrorPoster(fixedFiveWorkerMessageSchema, FIXED_FIVE_WORKER_WIRE_VERSION, 'fixed-five-error');
 worker.listenForWorkerRequests(
   fixedFiveWorkerRequestSchema,
   (request) => {
@@ -23,8 +41,7 @@ worker.listenForWorkerRequests(
     requestToken += 1;
     const token = requestToken;
     const progressDue = worker.createWorkerProgress(PROGRESS_INTERVAL_MS);
-    const engineVersion =
-      request.type === 'fixed-five-verify' ? request.versions.engineVersion : request.engineVersion;
+    const engineVersion = request.type === 'fixed-five-verify' ? request.versions.engineVersion : request.engineVersion;
     const context = createEngineContext({ engineVersion });
     void (async () => {
       const pending: FixedFiveWorkerResultEntry[] = [];
@@ -103,18 +120,11 @@ worker.listenForWorkerRequests(
             seed: recorded.seed,
             result: recorded.result,
             tape: recorded.tape,
-            inputDigest: fixedFiveDuelGameInputDigest(
-              duelGameSimulationInput(simulationInput, request.gameNumber),
-            ),
+            inputDigest: fixedFiveDuelGameInputDigest(duelGameSimulationInput(simulationInput, request.gameNumber)),
             resultDigest: fixedFiveDuelGameResultDigest(recorded.result),
             tapeDigest: fixedFiveDuelGameTapeDigest(recorded.tape),
           };
-          post({
-            schemaVersion: FIXED_FIVE_WORKER_WIRE_VERSION,
-            type: 'fixed-five-duel-game',
-            requestId: request.requestId,
-            output,
-          });
+          post({ schemaVersion: FIXED_FIVE_WORKER_WIRE_VERSION, type: 'fixed-five-duel-game', requestId: request.requestId, output });
           return;
         }
         if (request.type === 'fixed-five-shared82-h2h-game') {
@@ -126,11 +136,7 @@ worker.listenForWorkerRequests(
             rootSeed: request.rootSeed,
             dataVersion: request.dataVersion,
           };
-          const recorded = simulateRecordedShared82H2HGame(
-            simulationInput,
-            request.gameNumber,
-            context,
-          );
+          const recorded = simulateRecordedShared82H2HGame(simulationInput, request.gameNumber, context);
           if (token !== requestToken) return;
           const output: FixedFiveShared82H2HGameOutput = {
             schemaVersion: FIXED_FIVE_DUEL_TAPE_VERSION,
@@ -140,9 +146,7 @@ worker.listenForWorkerRequests(
             seed: recorded.seed,
             result: recorded.result,
             tape: recorded.tape,
-            inputDigest: fixedFiveDuelGameInputDigest(
-              shared82H2HGameInput(simulationInput, request.gameNumber),
-            ),
+            inputDigest: fixedFiveDuelGameInputDigest(shared82H2HGameInput(simulationInput, request.gameNumber)),
             resultDigest: fixedFiveDuelGameResultDigest(recorded.result),
             tapeDigest: fixedFiveDuelGameTapeDigest(recorded.tape),
           };
@@ -268,12 +272,7 @@ worker.listenForWorkerRequests(
       } catch (error) {
         if (token !== requestToken) return;
         const message = worker.workerErrorMessage(error);
-        postError(
-          request.requestId,
-          request.type === 'fixed-five-verify'
-            ? message
-            : worker.normalizeShared82SimulationError(message),
-        );
+        postError(request.requestId, request.type === 'fixed-five-verify' ? message : worker.normalizeShared82SimulationError(message));
       }
     })();
   },

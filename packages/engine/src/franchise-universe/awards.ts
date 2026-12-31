@@ -1,4 +1,14 @@
-import type { FranchiseId, UniverseAwardRace, UniverseAwardWinner, UniverseHonorTeam, UniversePlayer, UniversePlayerSeasonStats, UniverseState, FranchiseUniverseTeam, PlayerId } from '@hoop-rush/data-contracts';
+import type {
+  FranchiseId,
+  UniverseAwardRace,
+  UniverseAwardWinner,
+  UniverseHonorTeam,
+  UniversePlayer,
+  UniversePlayerSeasonStats,
+  UniverseState,
+  FranchiseUniverseTeam,
+  PlayerId,
+} from '@hoop-rush/data-contracts';
 import { computeUniverseStandings } from './projections.ts';
 import { formatStatLine } from './phases/game-sim.ts';
 import { compareIds } from './util.ts';
@@ -138,13 +148,7 @@ function voterJitter(key: string, seasonYear: number, runSeed: string, playerId:
   return createRng(`awards-voters:${runSeed}:${String(seasonYear)}:${key}:${playerId}`).next();
 }
 
-function jitteredScore(
-  key: string,
-  seasonYear: number,
-  runSeed: string,
-  candidate: AwardRow,
-  score: number,
-): number {
+function jitteredScore(key: string, seasonYear: number, runSeed: string, candidate: AwardRow, score: number): number {
   const jitter = voterJitter(key, seasonYear, runSeed, candidate.playerId);
   return score * (1 + (jitter - 0.5) * 0.03);
 }
@@ -156,10 +160,7 @@ function mvpScore(candidate: AwardRow): number {
 
 function defensiveScore(candidate: AwardRow): number {
   const player = candidate.player;
-  const defenseRating =
-    player === undefined
-      ? 70
-      : (player.detailedRatings.perimeterDefense + player.detailedRatings.interiorDefense) / 2;
+  const defenseRating = player === undefined ? 70 : (player.detailedRatings.perimeterDefense + player.detailedRatings.interiorDefense) / 2;
   const defensiveRebounds = Math.max(0, candidate.stats.rebounds - candidate.stats.offRebounds);
   return (
     perGame(candidate.stats, candidate.stats.steals) * 4.8 +
@@ -192,13 +193,8 @@ function awardWinnerOf(candidate: AwardRow, awardId: string, title: string): Uni
   };
 }
 
-function rankedRows(
-  pool: readonly AwardRow[],
-  scoreOf: (candidate: AwardRow) => number,
-): AwardRow[] {
-  return [...pool].sort(
-    (left, right) => scoreOf(right) - scoreOf(left) || compareIds(left.playerId, right.playerId),
-  );
+function rankedRows(pool: readonly AwardRow[], scoreOf: (candidate: AwardRow) => number): AwardRow[] {
+  return [...pool].sort((left, right) => scoreOf(right) - scoreOf(left) || compareIds(left.playerId, right.playerId));
 }
 
 function buildRace(input: {
@@ -211,12 +207,7 @@ function buildRace(input: {
   const candidates = rankedRows(input.pool, input.scoreOf)
     .slice(0, 5)
     .map((candidate) => awardWinnerOf(candidate, input.awardId, input.title));
-  return {
-    awardId: input.awardId,
-    title: input.title,
-    candidates,
-    ...(candidates.length === 0 ? { reason: input.emptyReason } : {}),
-  };
+  return { awardId: input.awardId, title: input.title, candidates, ...(candidates.length === 0 ? { reason: input.emptyReason } : {}) };
 }
 
 function positionGroupsOf(candidate: AwardRow): string[] {
@@ -228,17 +219,11 @@ function positionGroupsOf(candidate: AwardRow): string[] {
   return groups;
 }
 
-function pickPositional(
-  remaining: AwardRow[],
-  groups: readonly string[],
-  scoreOf: (candidate: AwardRow) => number,
-): AwardRow[] {
+function pickPositional(remaining: AwardRow[], groups: readonly string[], scoreOf: (candidate: AwardRow) => number): AwardRow[] {
   const picks: AwardRow[] = [];
   for (const group of groups) {
     if (remaining.length === 0) break;
-    remaining.sort(
-      (left, right) => scoreOf(right) - scoreOf(left) || compareIds(left.playerId, right.playerId),
-    );
+    remaining.sort((left, right) => scoreOf(right) - scoreOf(left) || compareIds(left.playerId, right.playerId));
     let index = remaining.findIndex((candidate) => positionGroupsOf(candidate).includes(group));
     if (index < 0) index = 0;
     const [pick] = remaining.splice(index, 1);
@@ -260,26 +245,13 @@ const REGULAR_TEAM_SPECS: readonly RegularTeamSpec[] = [
   { id: 'all-nba-first', title: 'All-NBA First Team', group: 'all-nba', score: 'mvp' },
   { id: 'all-nba-second', title: 'All-NBA Second Team', group: 'all-nba', score: 'mvp' },
   { id: 'all-nba-third', title: 'All-NBA Third Team', group: 'all-nba', score: 'mvp' },
-  {
-    id: 'all-defense-first',
-    title: 'All-Defensive First Team',
-    group: 'all-defense',
-    score: 'defense',
-  },
-  {
-    id: 'all-defense-second',
-    title: 'All-Defensive Second Team',
-    group: 'all-defense',
-    score: 'defense',
-  },
+  { id: 'all-defense-first', title: 'All-Defensive First Team', group: 'all-defense', score: 'defense' },
+  { id: 'all-defense-second', title: 'All-Defensive Second Team', group: 'all-defense', score: 'defense' },
   { id: 'all-rookie-first', title: 'All-Rookie First Team', group: 'all-rookie', score: 'mvp' },
   { id: 'all-rookie-second', title: 'All-Rookie Second Team', group: 'all-rookie', score: 'mvp' },
 ];
 
-function buildRegularTeams(
-  state: UniverseState,
-  qualified: readonly AwardRow[],
-): UniverseHonorTeam[] {
+function buildRegularTeams(state: UniverseState, qualified: readonly AwardRow[]): UniverseHonorTeam[] {
   const pools: Record<RegularTeamSpec['group'], AwardRow[]> = {
     'all-nba': [...qualified],
     'all-defense': [...qualified],
@@ -288,72 +260,34 @@ function buildRegularTeams(
   return REGULAR_TEAM_SPECS.map((spec) => {
     const scoreOf = (candidate: AwardRow) =>
       spec.score === 'defense'
-        ? jitteredScore(
-            'defense',
-            state.seasonYear,
-            state.runSeed,
-            candidate,
-            defensiveScore(candidate),
-          )
+        ? jitteredScore('defense', state.seasonYear, state.runSeed, candidate, defensiveScore(candidate))
         : jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpScore(candidate));
     const picks = pickPositional(pools[spec.group], POSITIONAL_SLOTS, scoreOf);
-    return {
-      id: spec.id,
-      title: spec.title,
-      players: picks.map((candidate) => awardWinnerOf(candidate, spec.id, spec.title)),
-    };
+    return { id: spec.id, title: spec.title, players: picks.map((candidate) => awardWinnerOf(candidate, spec.id, spec.title)) };
   });
 }
 
 const ALL_STAR_TEAM_SPECS = [
-  {
-    id: 'all-star-east-starters',
-    title: 'East All-Star Starters',
-    conference: 'east',
-    role: 'starters',
-  },
-  {
-    id: 'all-star-east-reserves',
-    title: 'East All-Star Reserves',
-    conference: 'east',
-    role: 'reserves',
-  },
-  {
-    id: 'all-star-west-starters',
-    title: 'West All-Star Starters',
-    conference: 'west',
-    role: 'starters',
-  },
-  {
-    id: 'all-star-west-reserves',
-    title: 'West All-Star Reserves',
-    conference: 'west',
-    role: 'reserves',
-  },
+  { id: 'all-star-east-starters', title: 'East All-Star Starters', conference: 'east', role: 'starters' },
+  { id: 'all-star-east-reserves', title: 'East All-Star Reserves', conference: 'east', role: 'reserves' },
+  { id: 'all-star-west-starters', title: 'West All-Star Starters', conference: 'west', role: 'starters' },
+  { id: 'all-star-west-reserves', title: 'West All-Star Reserves', conference: 'west', role: 'reserves' },
 ] as const;
 
-function buildAllStarTeams(
-  state: UniverseState,
-  qualified: readonly AwardRow[],
-): UniverseHonorTeam[] {
-  const mvpOf = (candidate: AwardRow) =>
-    jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpScore(candidate));
+function buildAllStarTeams(state: UniverseState, qualified: readonly AwardRow[]): UniverseHonorTeam[] {
+  const mvpOf = (candidate: AwardRow) => jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpScore(candidate));
   const used = new Set<string>();
   const picksByTeam = new Map<string, { starters: AwardRow[]; reserves: AwardRow[] }>();
   for (const conference of ['east', 'west'] as const) {
     const pool = qualified
       .filter((candidate) => candidate.conference === conference && !used.has(candidate.playerId))
-      .sort(
-        (left, right) => mvpOf(right) - mvpOf(left) || compareIds(left.playerId, right.playerId),
-      );
+      .sort((left, right) => mvpOf(right) - mvpOf(left) || compareIds(left.playerId, right.playerId));
     const remaining = [...pool];
     const starters = pickPositional(remaining, POSITIONAL_SLOTS, mvpOf);
     for (const pick of starters) used.add(pick.playerId);
     const reserves = [...remaining]
       .filter((candidate) => !used.has(candidate.playerId))
-      .sort(
-        (left, right) => mvpOf(right) - mvpOf(left) || compareIds(left.playerId, right.playerId),
-      )
+      .sort((left, right) => mvpOf(right) - mvpOf(left) || compareIds(left.playerId, right.playerId))
       .slice(0, 7);
     for (const pick of reserves) used.add(pick.playerId);
     picksByTeam.set(conference, { starters, reserves });
@@ -361,11 +295,7 @@ function buildAllStarTeams(
   return ALL_STAR_TEAM_SPECS.map((spec) => {
     const picks = picksByTeam.get(spec.conference);
     const selected = spec.role === 'starters' ? (picks?.starters ?? []) : (picks?.reserves ?? []);
-    return {
-      id: spec.id,
-      title: spec.title,
-      players: selected.map((candidate) => awardWinnerOf(candidate, spec.id, spec.title)),
-    };
+    return { id: spec.id, title: spec.title, players: selected.map((candidate) => awardWinnerOf(candidate, spec.id, spec.title)) };
   });
 }
 
@@ -374,12 +304,7 @@ function priorBaselineFor(
   state: UniverseState,
   priorByPlayer: ReadonlyMap<string, UniversePlayerSeasonStats>,
   hasPriorSeasonData: boolean,
-): {
-  pointsPerGame: number;
-  reboundsPerGame: number;
-  assistsPerGame: number;
-  minutesPerGame: number;
-} | null {
+): { pointsPerGame: number; reboundsPerGame: number; assistsPerGame: number; minutesPerGame: number } | null {
   const prior = priorByPlayer.get(candidate.playerId);
   if (prior !== undefined && prior.gamesPlayed >= 20) {
     return {
@@ -406,9 +331,7 @@ function priorBaselineFor(
 
 function buildMipRace(state: UniverseState, qualified: readonly AwardRow[]): UniverseAwardRaceView {
   const priorRows = state.season.priorRegularStats ?? [];
-  const priorByPlayer = new Map(
-    mergeStatsRows(priorRows).map((row) => [row.playerId as string, row]),
-  );
+  const priorByPlayer = new Map(mergeStatsRows(priorRows).map((row) => [row.playerId as string, row]));
   const hasPriorSeasonData = priorRows.length > 0;
   const scored: Array<{ candidate: AwardRow; score: number }> = [];
   let hasReliableBaseline = false;
@@ -423,60 +346,34 @@ function buildMipRace(state: UniverseState, qualified: readonly AwardRow[]): Uni
     const currentMpg = perGame(candidate.stats, candidate.stats.seconds) / 60;
     const rawGap = currentPpg - baseline.pointsPerGame;
     const minuteAdjustedGap =
-      baseline.minutesPerGame > 0
-        ? currentPpg - baseline.pointsPerGame * (currentMpg / baseline.minutesPerGame)
-        : rawGap;
+      baseline.minutesPerGame > 0 ? currentPpg - baseline.pointsPerGame * (currentMpg / baseline.minutesPerGame) : rawGap;
     if (rawGap <= 0 || minuteAdjustedGap <= 0) continue;
     const reboundsGap = currentRpg - baseline.reboundsPerGame;
     const assistsGap = currentApg - baseline.assistsPerGame;
-    const rawScore =
-      0.5 * rawGap +
-      0.5 * minuteAdjustedGap +
-      0.15 * reboundsGap +
-      0.15 * assistsGap +
-      (candidate.winPct - 0.5) * 6;
+    const rawScore = 0.5 * rawGap + 0.5 * minuteAdjustedGap + 0.15 * reboundsGap + 0.15 * assistsGap + (candidate.winPct - 0.5) * 6;
     const score = jitteredScore('mip', state.seasonYear, state.runSeed, candidate, rawScore);
     scored.push({ candidate, score });
   }
-  scored.sort(
-    (left, right) =>
-      right.score - left.score || compareIds(left.candidate.playerId, right.candidate.playerId),
-  );
-  const candidates = scored
-    .slice(0, 5)
-    .map(({ candidate }) => awardWinnerOf(candidate, 'most-improved', AWARD_TITLES.mip));
+  scored.sort((left, right) => right.score - left.score || compareIds(left.candidate.playerId, right.candidate.playerId));
+  const candidates = scored.slice(0, 5).map(({ candidate }) => awardWinnerOf(candidate, 'most-improved', AWARD_TITLES.mip));
   let reason: string | undefined;
   if (candidates.length === 0) {
     reason = hasReliableBaseline
       ? 'No qualified players with a reliable prior-season baseline have improved yet.'
       : 'No reliable prior-season baseline is available yet.';
   }
-  return {
-    awardId: 'most-improved',
-    title: AWARD_TITLES.mip,
-    candidates,
-    ...(reason === undefined ? {} : { reason }),
-  };
+  return { awardId: 'most-improved', title: AWARD_TITLES.mip, candidates, ...(reason === undefined ? {} : { reason }) };
 }
 
 function awardContext(
   state: UniverseState,
   statsRows: readonly UniversePlayerSeasonStats[],
 ): { qualified: AwardRow[]; qualification: number } {
-  const playersById = new Map<string, UniversePlayer>(
-    state.players.map((player) => [player.playerId, player]),
-  );
-  const teamsById = new Map<string, FranchiseUniverseTeam>(
-    state.teams.map((team) => [team.teamId, team]),
-  );
+  const playersById = new Map<string, UniversePlayer>(state.players.map((player) => [player.playerId, player]));
+  const teamsById = new Map<string, FranchiseUniverseTeam>(state.teams.map((team) => [team.teamId, team]));
   const standings = computeUniverseStandings(state);
-  const standingsByTeam = new Map(
-    [...standings.east, ...standings.west].map((row) => [row.teamId, row]),
-  );
-  const maxGames = Math.max(
-    0,
-    ...[...standings.east, ...standings.west].map((row) => row.gamesPlayed),
-  );
+  const standingsByTeam = new Map([...standings.east, ...standings.west].map((row) => [row.teamId, row]));
+  const maxGames = Math.max(0, ...[...standings.east, ...standings.west].map((row) => row.gamesPlayed));
   const qualification = Math.max(1, Math.min(50, Math.round(0.6 * maxGames)));
   const rows = mergeStatsRows(statsRows)
     .filter((stats) => stats.gamesPlayed > 0)
@@ -499,23 +396,15 @@ function awardContext(
         winPct,
       };
     });
-  return {
-    qualified: rows.filter((row) => row.stats.gamesPlayed >= qualification),
-    qualification,
-  };
+  return { qualified: rows.filter((row) => row.stats.gamesPlayed >= qualification), qualification };
 }
 
-function computeAwardsProjection(
-  state: UniverseState,
-  statsRows: readonly UniversePlayerSeasonStats[],
-): AwardProjection {
+function computeAwardsProjection(state: UniverseState, statsRows: readonly UniversePlayerSeasonStats[]): AwardProjection {
   const { qualified } = awardContext(state, statsRows);
-  const mvpOf = (candidate: AwardRow) =>
-    jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpScore(candidate));
+  const mvpOf = (candidate: AwardRow) => jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpScore(candidate));
   const defenseOf = (candidate: AwardRow) =>
     jitteredScore('defense', state.seasonYear, state.runSeed, candidate, defensiveScore(candidate));
-  const sixthOf = (candidate: AwardRow) =>
-    jitteredScore('sixth', state.seasonYear, state.runSeed, candidate, sixthManScore(candidate));
+  const sixthOf = (candidate: AwardRow) => jitteredScore('sixth', state.seasonYear, state.runSeed, candidate, sixthManScore(candidate));
   const mvpRace = buildRace({
     awardId: 'mvp',
     title: AWARD_TITLES.mvp,
@@ -539,9 +428,7 @@ function computeAwardsProjection(
     emptyReason: 'No qualified rookies yet.',
   });
   const mipRace = buildMipRace(state, qualified);
-  const sixthPool = qualified.filter(
-    (candidate) => candidate.stats.starts * 2 < candidate.stats.gamesPlayed,
-  );
+  const sixthPool = qualified.filter((candidate) => candidate.stats.starts * 2 < candidate.stats.gamesPlayed);
   const sixthRace = buildRace({
     awardId: 'sixth-man',
     title: AWARD_TITLES.sixth,
@@ -550,15 +437,8 @@ function computeAwardsProjection(
     emptyReason: 'No qualified bench players yet.',
   });
   const races = [mvpRace, dpoyRace, rookieRace, mipRace, sixthRace];
-  const winners = races.flatMap((race) =>
-    race.candidates[0] === undefined ? [] : [race.candidates[0]],
-  );
-  return {
-    races,
-    winners,
-    regularTeams: buildRegularTeams(state, qualified),
-    allStarTeams: buildAllStarTeams(state, qualified),
-  };
+  const winners = races.flatMap((race) => (race.candidates[0] === undefined ? [] : [race.candidates[0]]));
+  return { races, winners, regularTeams: buildRegularTeams(state, qualified), allStarTeams: buildAllStarTeams(state, qualified) };
 }
 
 function cloneWinner(winner: UniverseAwardWinner): UniverseAwardWinner {
@@ -575,11 +455,7 @@ function cloneRace(race: UniverseAwardRace): UniverseAwardRaceView {
 }
 
 function cloneHonorTeam(team: UniverseHonorTeam): UniverseHonorTeamView {
-  return {
-    id: team.id,
-    title: team.title,
-    players: team.players.map(cloneWinner),
-  };
+  return { id: team.id, title: team.title, players: team.players.map(cloneWinner) };
 }
 
 function addBoxScoreLine(
@@ -663,9 +539,7 @@ function computeFinalsMvp(
     const jitter = voterJitter('finals-mvp', state.seasonYear, state.runSeed, row.playerId);
     return finalsMvpScore(row) * (1 + (jitter - 0.5) * 0.03);
   };
-  const sorted = [...pool].sort(
-    (left, right) => finalsOf(right) - finalsOf(left) || compareIds(left.playerId, right.playerId),
-  );
+  const sorted = [...pool].sort((left, right) => finalsOf(right) - finalsOf(left) || compareIds(left.playerId, right.playerId));
   const winner = sorted[0];
   if (winner === undefined) return null;
   const player = state.players.find((entry) => entry.playerId === winner.playerId);
@@ -704,11 +578,8 @@ export function ensureUniverseAwardsLocks(state: UniverseState): void {
   ) {
     state.season.regularPlayerStats = state.season.playerStats.map((row) => ({ ...row }));
   }
-  const needsAllStar =
-    state.season.completedRegularSlots >= UNIVERSE_ALL_STAR_SLOT &&
-    state.season.allStarTeams === undefined;
-  const needsRegularAwards =
-    state.season.completedRegularSlots >= 82 && state.season.regularAwards === undefined;
+  const needsAllStar = state.season.completedRegularSlots >= UNIVERSE_ALL_STAR_SLOT && state.season.allStarTeams === undefined;
+  const needsRegularAwards = state.season.completedRegularSlots >= 82 && state.season.regularAwards === undefined;
   if (needsAllStar || needsRegularAwards) {
     const statsRows = universeRegularStatsRows(state);
     if (needsAllStar) {
@@ -720,11 +591,7 @@ export function ensureUniverseAwardsLocks(state: UniverseState): void {
       if (state.season.allStarTeams === undefined) {
         state.season.allStarTeams = projection.allStarTeams;
       }
-      state.season.regularAwards = {
-        races: projection.races,
-        winners: projection.winners,
-        honorTeams: projection.regularTeams,
-      };
+      state.season.regularAwards = { races: projection.races, winners: projection.winners, honorTeams: projection.regularTeams };
     }
   }
   if (state.playoffs?.championTeamId != null) {
@@ -734,23 +601,15 @@ export function ensureUniverseAwardsLocks(state: UniverseState): void {
 
 export function buildUniverseAwardsView(state: UniverseState): UniverseAwardsView {
   const statsRows = universeRegularStatsRows(state);
-  const needsProjection =
-    state.season.regularAwards === undefined || state.season.allStarTeams === undefined;
+  const needsProjection = state.season.regularAwards === undefined || state.season.allStarTeams === undefined;
   const projection = needsProjection ? computeAwardsProjection(state, statsRows) : null;
-  const regularFinal =
-    state.season.regularAwards !== undefined || state.season.completedRegularSlots >= 82;
-  const allStarsFinal =
-    state.season.allStarTeams !== undefined ||
-    state.season.completedRegularSlots >= UNIVERSE_ALL_STAR_SLOT;
-  const races = state.season.regularAwards
-    ? state.season.regularAwards.races.map(cloneRace)
-    : (projection?.races ?? []).map(cloneRace);
+  const regularFinal = state.season.regularAwards !== undefined || state.season.completedRegularSlots >= 82;
+  const allStarsFinal = state.season.allStarTeams !== undefined || state.season.completedRegularSlots >= UNIVERSE_ALL_STAR_SLOT;
+  const races = state.season.regularAwards ? state.season.regularAwards.races.map(cloneRace) : (projection?.races ?? []).map(cloneRace);
   const winners = state.season.regularAwards
     ? state.season.regularAwards.winners.map(cloneWinner)
     : regularFinal
-      ? (projection?.races ?? []).flatMap((race) =>
-          race.candidates[0] === undefined ? [] : [cloneWinner(race.candidates[0])],
-        )
+      ? (projection?.races ?? []).flatMap((race) => (race.candidates[0] === undefined ? [] : [cloneWinner(race.candidates[0])]))
       : [];
   const regularTeams = state.season.regularAwards
     ? state.season.regularAwards.honorTeams.map(cloneHonorTeam)
@@ -760,11 +619,5 @@ export function buildUniverseAwardsView(state: UniverseState): UniverseAwardsVie
     : (projection?.allStarTeams ?? []).map(cloneHonorTeam);
   const finalsMvp = finalsMvpForState(state);
   if (finalsMvp !== null) winners.push(cloneWinner(finalsMvp));
-  return {
-    races,
-    teams: [...regularTeams, ...allStarTeams],
-    regularFinal,
-    allStarsFinal,
-    winners,
-  };
+  return { races, teams: [...regularTeams, ...allStarTeams], regularFinal, allStarsFinal, winners };
 }

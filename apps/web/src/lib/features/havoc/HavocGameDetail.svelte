@@ -7,9 +7,7 @@
 
   let { comparison, gameNumber }: { comparison: HavocComparison; gameNumber: number } = $props();
 
-  const game = $derived(
-    comparison.games.find((candidate) => candidate.gameNumber === gameNumber) ?? null,
-  );
+  const game = $derived(comparison.games.find((candidate) => candidate.gameNumber === gameNumber) ?? null);
   const namesByInstance = $derived.by(() => {
     const names = new Map<string, string>();
     for (const slot of comparison.slots) {
@@ -26,11 +24,7 @@
 {#if game === null}
   <p class="text-xs text-muted-foreground">Game {gameNumber} is not part of this comparison.</p>
 {:else}
-  <section
-    aria-labelledby="havoc-game-detail-heading"
-    class="rounded-xl bg-surface-2 p-4"
-    data-havoc-game-detail={game.gameNumber}
-  >
+  <section aria-labelledby="havoc-game-detail-heading" class="rounded-xl bg-surface-2 p-4" data-havoc-game-detail={game.gameNumber}>
     <SectionHeading
       title={`Game ${game.gameNumber} · ${game.humanHome ? 'Home' : 'Away'} vs ${game.opponentId}`}
       headingId="havoc-game-detail-heading"
@@ -58,24 +52,9 @@
       </div>
     </div>
     <StatGrid class="mt-3" columns={3} mobile={2}>
-      <StatTile
-        label="Δ points for"
-        size="sm"
-        valueClass="font-mono font-bold break-words"
-        value={game.deltas.pointsFor}
-      />
-      <StatTile
-        label="Δ points against"
-        size="sm"
-        valueClass="font-mono font-bold break-words"
-        value={game.deltas.pointsAgainst}
-      />
-      <StatTile
-        label="Δ margin"
-        size="sm"
-        valueClass="font-mono font-bold break-words"
-        value={game.deltas.margin}
-      />
+      <StatTile label="Δ points for" size="sm" valueClass="font-mono font-bold break-words" value={game.deltas.pointsFor} />
+      <StatTile label="Δ points against" size="sm" valueClass="font-mono font-bold break-words" value={game.deltas.pointsAgainst} />
+      <StatTile label="Δ margin" size="sm" valueClass="font-mono font-bold break-words" value={game.deltas.margin} />
     </StatGrid>
     {#if game.flips.havocWinNormalLoss || game.flips.normalWinHavocLoss}
       <p class="mt-2 text-xs font-semibold">
@@ -89,9 +68,7 @@
     <div class="mt-3">
       <p class="ui-label" data-tone="muted">Recorded mutation highlights</p>
       {#if game.highlights.length === 0}
-        <p class="mt-1 text-xs text-muted-foreground">
-          No mutation highlights recorded for this game.
-        </p>
+        <p class="mt-1 text-xs text-muted-foreground">No mutation highlights recorded for this game.</p>
       {:else}
         <ul class="mt-1 flex flex-col gap-1">
           {#each game.highlights as highlight, index (index)}
@@ -99,9 +76,7 @@
               {havocPeriodLabel(highlight.period)} · {formatHavocClock(highlight.clockSeconds)} ·
               {#if highlight.kind === 'mutation' && highlight.mutationId !== null}
                 <span class="font-semibold">{mutationNameOf(highlight.mutationId)}</span> —
-                {nameOf(highlight.instanceId)} ({highlight.pointsDelta >= 0
-                  ? '+'
-                  : ''}{highlight.pointsDelta} pts)
+                {nameOf(highlight.instanceId)} ({highlight.pointsDelta >= 0 ? '+' : ''}{highlight.pointsDelta} pts)
               {:else if highlight.kind === 'foul-out'}
                 <span class="font-semibold">Foul out</span> — {nameOf(highlight.instanceId)}
               {:else}

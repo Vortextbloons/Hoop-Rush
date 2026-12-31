@@ -1,4 +1,10 @@
-import type { UniverseGameBoxScoreLine, UniverseGameSummary, UniverseStandingRowView, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import type {
+  UniverseGameBoxScoreLine,
+  UniverseGameSummary,
+  UniverseStandingRowView,
+  UniverseState,
+  FranchiseUniverseTeam,
+} from '@hoop-rush/data-contracts';
 import { teamOf } from './universe-presentation-teams.js';
 import type { SeasonSimLatestResult } from '#lib/components/basketball/season-calendar.ts';
 import { buildUniverseCalendar, type UniverseCalendarGame } from './universe-calendar.js';
@@ -91,49 +97,32 @@ export function universeOtTag(periods: number): string | null {
   return periods === 1 ? 'OT' : `${String(periods)}OT`;
 }
 
-export function universeUserWinOf(
-  game: UniverseGameSummary,
-  userTeamId: UniverseState['userTeamId'],
-): boolean {
+export function universeUserWinOf(game: UniverseGameSummary, userTeamId: UniverseState['userTeamId']): boolean {
   const home = game.homeTeamId === userTeamId;
   return home ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
 }
 
 export { teamOf as universeTeamOf };
 
-export function universeRecordText(
-  teamRecords: ReadonlyMap<string, UniverseTeamRecord>,
-  teamId: string,
-): string {
+export function universeRecordText(teamRecords: ReadonlyMap<string, UniverseTeamRecord>, teamId: string): string {
   const rec = teamRecords.get(teamId) ?? { wins: 0, losses: 0 };
   return `${String(rec.wins)}–${String(rec.losses)}`;
 }
 
-export function universeStandoutOf(
-  game: UniverseGameSummary | null,
-  preferTeamId?: string,
-): UniverseGameBoxScoreLine | null {
+export function universeStandoutOf(game: UniverseGameSummary | null, preferTeamId?: string): UniverseGameBoxScoreLine | null {
   const lines = game?.boxScore;
   if (!lines || lines.length === 0) return null;
-  const pool =
-    preferTeamId !== undefined ? lines.filter((line) => line.teamId === preferTeamId) : lines;
+  const pool = preferTeamId !== undefined ? lines.filter((line) => line.teamId === preferTeamId) : lines;
   const candidates = pool.length > 0 ? pool : lines;
   const scoreOf = (line: UniverseGameBoxScoreLine): number =>
-    line.points +
-    line.rebounds * 1.2 +
-    line.assists * 1.5 +
-    line.steals * 2 +
-    line.blocks * 2 -
-    line.turnovers;
+    line.points + line.rebounds * 1.2 + line.assists * 1.5 + line.steals * 2 + line.blocks * 2 - line.turnovers;
   let best = candidates[0] ?? null;
   let bestScore = best === null ? -Infinity : scoreOf(best);
   for (const line of candidates.slice(1)) {
     const value = scoreOf(line);
     if (
       value > bestScore ||
-      (value === bestScore &&
-        best !== null &&
-        (line.points > best.points || (line.points === best.points && line.seconds > best.seconds)))
+      (value === bestScore && best !== null && (line.points > best.points || (line.points === best.points && line.seconds > best.seconds)))
     ) {
       best = line;
       bestScore = value;
@@ -149,9 +138,7 @@ export function universeFormatStandout(line: UniverseGameBoxScoreLine): string {
 export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): UniverseGameDayModel {
   const { run, standings, busy, selectedEntryKey, inspectorDismissed } = input;
 
-  const teamById = new Map<string, FranchiseUniverseTeam>(
-    run.teams.map((team) => [team.teamId, team]),
-  );
+  const teamById = new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team]));
   const userTeam = userTeamOf(run);
   const record = userRecordOf(run);
   const pacing = regularSeasonPacingOf(run);
@@ -182,11 +169,7 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
   }
 
   const userRegularGames = run.season.games
-    .filter(
-      (game) =>
-        game.phase === 'regular' &&
-        (game.homeTeamId === run.userTeamId || game.awayTeamId === run.userTeamId),
-    )
+    .filter((game) => game.phase === 'regular' && (game.homeTeamId === run.userTeamId || game.awayTeamId === run.userTeamId))
     .sort((a, b) => a.slot - b.slot || a.dayOffset - b.dayOffset);
 
   const regularSummaryByGameId = new Map<string, UniverseGameSummary>();
@@ -227,21 +210,14 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
     };
   })();
 
-  const selectedKey = inspectorDismissed
-    ? null
-    : (selectedEntryKey ?? calendar.nextGame?.key ?? calendar.latestGame?.key ?? null);
+  const selectedKey = inspectorDismissed ? null : (selectedEntryKey ?? calendar.nextGame?.key ?? calendar.latestGame?.key ?? null);
 
-  const selectedEntry =
-    selectedKey === null
-      ? null
-      : (calendar.games.find((entry) => entry.key === selectedKey) ?? null);
+  const selectedEntry = selectedKey === null ? null : (calendar.games.find((entry) => entry.key === selectedKey) ?? null);
 
   const selectedSummary = ((): UniverseGameSummary | null => {
     if (selectedEntry === null) return null;
     if (selectedEntry.playedGame !== null) {
-      return (
-        regularSummaryByGameId.get(selectedEntry.playedGame.gameId) ?? selectedEntry.playedGame
-      );
+      return regularSummaryByGameId.get(selectedEntry.playedGame.gameId) ?? selectedEntry.playedGame;
     }
     return null;
   })();
@@ -258,35 +234,22 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
     ...entry,
     selected: selectedKey === entry.key,
     inPreview:
-      previewTargetSlot !== null &&
-      entry.playedGame === null &&
-      entry.slot > pacing.gamesPlayed &&
-      entry.slot <= previewTargetSlot,
+      previewTargetSlot !== null && entry.playedGame === null && entry.slot > pacing.gamesPlayed && entry.slot <= previewTargetSlot,
     justPlayed: latestRegular?.gameId === entry.key,
   }));
 
   const nextGame = calendar.nextGame;
   const nextOpponent = nextGame === null ? null : teamForId(nextGame.opponentTeamId);
-  const nextAwayTeam =
-    nextGame === null || nextOpponent === null ? null : nextGame.isHome ? nextOpponent : userTeam;
-  const nextHomeTeam =
-    nextGame === null || nextOpponent === null ? null : nextGame.isHome ? userTeam : nextOpponent;
+  const nextAwayTeam = nextGame === null || nextOpponent === null ? null : nextGame.isHome ? nextOpponent : userTeam;
+  const nextHomeTeam = nextGame === null || nextOpponent === null ? null : nextGame.isHome ? userTeam : nextOpponent;
 
   const nextMonthKey = nextGame?.monthKey ?? null;
   const nextMonth = calendar.months.find((month) => month.key === nextMonthKey) ?? null;
   const rawLastSlotInNextMonth =
-    nextMonthKey === null
-      ? 0
-      : (calendar.games.filter((entry) => entry.monthKey === nextMonthKey).at(-1)?.slot ?? 0);
-  const monthTargetSlot = pacing.beforeDeadline
-    ? Math.min(rawLastSlotInNextMonth, pacing.lastOpenTradeGame)
-    : rawLastSlotInNextMonth;
-  const monthCappedByDeadline =
-    pacing.beforeDeadline && rawLastSlotInNextMonth > pacing.lastOpenTradeGame;
-  const simMonthRemaining =
-    nextMonthKey === null || pacing.atLastChance
-      ? 0
-      : Math.max(0, monthTargetSlot - pacing.gamesPlayed);
+    nextMonthKey === null ? 0 : (calendar.games.filter((entry) => entry.monthKey === nextMonthKey).at(-1)?.slot ?? 0);
+  const monthTargetSlot = pacing.beforeDeadline ? Math.min(rawLastSlotInNextMonth, pacing.lastOpenTradeGame) : rawLastSlotInNextMonth;
+  const monthCappedByDeadline = pacing.beforeDeadline && rawLastSlotInNextMonth > pacing.lastOpenTradeGame;
+  const simMonthRemaining = nextMonthKey === null || pacing.atLastChance ? 0 : Math.max(0, monthTargetSlot - pacing.gamesPlayed);
 
   const selectedOpponent = selectedEntry === null ? null : teamForId(selectedEntry.opponentTeamId);
   const selectedUserResult: UniverseSelectedUserResult | null = (() => {
@@ -332,10 +295,7 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
   })();
 
   const selectedCrossesDeadline =
-    selectedEntry !== null &&
-    selectedEntry.playedGame === null &&
-    pacing.beforeDeadline &&
-    selectedEntry.slot > pacing.lastOpenTradeGame;
+    selectedEntry !== null && selectedEntry.playedGame === null && pacing.beforeDeadline && selectedEntry.slot > pacing.lastOpenTradeGame;
 
   return {
     teamById,

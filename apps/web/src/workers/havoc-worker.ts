@@ -1,5 +1,22 @@
-import { HAVOC_WORKER_WIRE_SCHEMA_VERSION, havocLockedInputDigest, havocNextGameBatchSize, havocWorkerMessageSchema, havocWorkerRequestSchema, type HavocWorkerGameResult, type HavocWorkerSimulateRequest, type HavocWorkerTapeRequest } from '@hoop-rush/data-contracts';
-import { buildHavocGameInput, createEngineContext, havocGameResultDigest, havocGameSummaryOf, havocGameTapeDigest, simulateHavocGame, simulateHavocSummaryGame } from '@hoop-rush/engine';
+import {
+  HAVOC_WORKER_WIRE_SCHEMA_VERSION,
+  havocLockedInputDigest,
+  havocNextGameBatchSize,
+  havocWorkerMessageSchema,
+  havocWorkerRequestSchema,
+  type HavocWorkerGameResult,
+  type HavocWorkerSimulateRequest,
+  type HavocWorkerTapeRequest,
+} from '@hoop-rush/data-contracts';
+import {
+  buildHavocGameInput,
+  createEngineContext,
+  havocGameResultDigest,
+  havocGameSummaryOf,
+  havocGameTapeDigest,
+  simulateHavocGame,
+  simulateHavocSummaryGame,
+} from '@hoop-rush/engine';
 import * as worker from '../lib/workers/worker-protocol';
 
 const engineContext = createEngineContext();
@@ -9,16 +26,10 @@ const PROGRESS_INTERVAL_MS = 250;
 const YIELD_INTERVAL_MS = 8;
 
 const post = worker.createParsedMessagePoster(havocWorkerMessageSchema);
-const postError = worker.createGameErrorPoster(
-  havocWorkerMessageSchema,
-  HAVOC_WORKER_WIRE_SCHEMA_VERSION,
-  'havoc-error',
-);
+const postError = worker.createGameErrorPoster(havocWorkerMessageSchema, HAVOC_WORKER_WIRE_SCHEMA_VERSION, 'havoc-error');
 const errorMessage = (error: unknown): string => worker.workerErrorMessage(error, FAILURE_MESSAGE);
 
-function assertRequestDigest(
-  request: HavocWorkerTapeRequest | HavocWorkerSimulateRequest,
-): boolean {
+function assertRequestDigest(request: HavocWorkerTapeRequest | HavocWorkerSimulateRequest): boolean {
   if (havocLockedInputDigest(request.locked) === request.inputDigest) return true;
   postError(
     request.requestId,
@@ -32,11 +43,7 @@ function assertRequestDigest(
 function runTape(request: HavocWorkerTapeRequest): void {
   try {
     if (!assertRequestDigest(request)) return;
-    const input = buildHavocGameInput({
-      locked: request.locked,
-      gameNumber: request.gameNumber,
-      variant: request.variant,
-    });
+    const input = buildHavocGameInput({ locked: request.locked, gameNumber: request.gameNumber, variant: request.variant });
     const { result, tape } = simulateHavocGame(input, engineContext);
     const resultDigest = havocGameResultDigest(result);
     post({
@@ -71,11 +78,7 @@ async function runSimulation(request: HavocWorkerSimulateRequest): Promise<void>
       while (batch.length < target) {
         if (cancelledRequests.has(request.requestId)) break;
         const gameNumber = request.cursor + offset + 1;
-        const input = buildHavocGameInput({
-          locked: request.locked,
-          gameNumber,
-          variant: request.variant,
-        });
+        const input = buildHavocGameInput({ locked: request.locked, gameNumber, variant: request.variant });
         const { result } = simulateHavocSummaryGame(input, engineContext);
         const resultDigest = havocGameResultDigest(result);
         batch.push({

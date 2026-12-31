@@ -1,8 +1,33 @@
-import type { CapRushChoosePositionCommand, CapRushCommand, CapRushCreateDraftCommand, CapRushDraftState, CapRushLockLineupCommand, CapRushOffer, CapRushPurchaseSpinCommand, CapRushRerollOfferCommand, CapRushSignCardCommand, CapRushSkipSpinCommand } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_HARD_LIMIT_DOLLARS, CAP_RUSH_PLAYOFF_FORMULA_VERSION, CAP_RUSH_REROLL_LIMIT, CAP_RUSH_SCHEMA_VERSION, capRushCreateDraftCommandSchema, capRushDraftStateSchema, capRushEmptySeasonState } from '@hoop-rush/data-contracts';
+import type {
+  CapRushChoosePositionCommand,
+  CapRushCommand,
+  CapRushCreateDraftCommand,
+  CapRushDraftState,
+  CapRushLockLineupCommand,
+  CapRushOffer,
+  CapRushPurchaseSpinCommand,
+  CapRushRerollOfferCommand,
+  CapRushSignCardCommand,
+  CapRushSkipSpinCommand,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_HARD_LIMIT_DOLLARS,
+  CAP_RUSH_PLAYOFF_FORMULA_VERSION,
+  CAP_RUSH_REROLL_LIMIT,
+  CAP_RUSH_SCHEMA_VERSION,
+  capRushCreateDraftCommandSchema,
+  capRushDraftStateSchema,
+  capRushEmptySeasonState,
+} from '@hoop-rush/data-contracts';
 import type { CapRushCatalogIndex } from './catalog.ts';
 import { assertCapRushCatalogSourceMatches } from './catalog.ts';
-import { acceptCapRushCommand, rejectCapRushCommand, validateRunAndRevision, type CapRushCommandEnvironment, type CapRushCommandOutcome } from './command-outcome.ts';
+import {
+  acceptCapRushCommand,
+  rejectCapRushCommand,
+  validateRunAndRevision,
+  type CapRushCommandEnvironment,
+  type CapRushCommandOutcome,
+} from './command-outcome.ts';
 import { CapRushCatalogCoverageError, CapRushGenerationError } from './errors.ts';
 import { assertCapRushCatalogCoverage, capRushAssessSigning, capRushOfferLegalCardIds } from './feasibility.ts';
 import { buildCapRushHistoricalField } from './historical-field.ts';
@@ -34,10 +59,7 @@ export function createCapRushDraftState(
   const franchise =
     lockSources === undefined
       ? undefined
-      : capRushAssignFranchise({
-          runSeed: parsed.runSeed,
-          field: capRushLeagueFieldOf(lockSources.bracket),
-        });
+      : capRushAssignFranchise({ runSeed: parsed.runSeed, field: capRushLeagueFieldOf(lockSources.bracket) });
   const state = capRushDraftStateSchema.parse({
     schemaVersion: CAP_RUSH_SCHEMA_VERSION,
     runId: parsed.runId,
@@ -68,20 +90,10 @@ function applyChoosePosition(
   const mismatch = validateRunAndRevision(state, command, environment);
   if (mismatch !== null) return mismatch;
   if (state.stage !== 'select-position') {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'the round already shows an offer',
-    );
+    return rejectCapRushCommand(state, command, 'phase-mismatch', 'the round already shows an offer');
   }
   if (state.picks.some((pick) => pick.slot === command.slot)) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'position-taken',
-      `${command.slot} is already filled`,
-    );
+    return rejectCapRushCommand(state, command, 'position-taken', `${command.slot} is already filled`);
   }
   let offer: CapRushOffer;
   try {
@@ -100,12 +112,7 @@ function applyChoosePosition(
     }
     throw error;
   }
-  const nextState = {
-    ...state,
-    revision: state.revision + 1,
-    stage: 'review-offer' as const,
-    offer: parseCapRushOfferSlice(offer),
-  };
+  const nextState = { ...state, revision: state.revision + 1, stage: 'review-offer' as const, offer: parseCapRushOfferSlice(offer) };
   return acceptCapRushCommand(state, command, nextState);
 }
 
@@ -118,12 +125,7 @@ function applyRerollOffer(
   if (mismatch !== null) return mismatch;
   const offer = state.offer;
   if (state.stage !== 'review-offer' || offer === null) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'rerolling requires an open offer',
-    );
+    return rejectCapRushCommand(state, command, 'phase-mismatch', 'rerolling requires an open offer');
   }
   if (command.offerId !== offer.offerId) {
     return rejectCapRushCommand(
@@ -134,21 +136,11 @@ function applyRerollOffer(
     );
   }
   if (state.rerollsRemaining <= 0) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'reroll-spent',
-      'the draft-wide reroll budget is spent',
-    );
+    return rejectCapRushCommand(state, command, 'reroll-spent', 'the draft-wide reroll budget is spent');
   }
   const protectedCard = offer.cards.find((card) => card.cardId === command.protectedCardId);
   if (protectedCard === undefined) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'protected-card-required',
-      `card ${command.protectedCardId} is not part of the open offer`,
-    );
+    return rejectCapRushCommand(state, command, 'protected-card-required', `card ${command.protectedCardId} is not part of the open offer`);
   }
   let replacement: CapRushOffer;
   try {
@@ -160,9 +152,7 @@ function applyRerollOffer(
       offerRevision: offer.offerRevision + 1,
       picks: state.picks,
       protectedCard,
-      discardedPlayerIds: offer.cards
-        .filter((card) => card.cardId !== protectedCard.cardId)
-        .map((card) => card.source.playerId),
+      discardedPlayerIds: offer.cards.filter((card) => card.cardId !== protectedCard.cardId).map((card) => card.source.playerId),
       rngFactory: environment.rngFactory,
     });
   } catch (error) {
@@ -201,12 +191,7 @@ function applySignCard(
   }
   const card = offer.cards.find((entry) => entry.cardId === command.cardId);
   if (card === undefined) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'card-unknown',
-      `card ${command.cardId} is not part of the open offer`,
-    );
+    return rejectCapRushCommand(state, command, 'card-unknown', `card ${command.cardId} is not part of the open offer`);
   }
   if (capRushOfferLegalCardIds(state, environment.index, [card]).length === 0) {
     const assessment = capRushAssessSigning(state, environment.index, card);
@@ -221,10 +206,7 @@ function applySignCard(
           : `signing ${card.source.displayName} leaves no budget-safe completion`,
     );
   }
-  const picks = [
-    ...state.picks,
-    parseCapRushPickSlice({ pickOrdinal: state.picks.length, slot: card.slot, card }),
-  ];
+  const picks = [...state.picks, parseCapRushPickSlice({ pickOrdinal: state.picks.length, slot: card.slot, card })];
   const complete = picks.length === 5;
   const nextState = {
     ...state,
@@ -233,9 +215,7 @@ function applySignCard(
     round: complete ? state.round : state.round + 1,
     offer: null,
     picks,
-    spin: parseCapRushSpinSlice(
-      complete && state.variant === 'roulette' ? { status: 'pending' } : { status: 'unavailable' },
-    ),
+    spin: parseCapRushSpinSlice(complete && state.variant === 'roulette' ? { status: 'pending' } : { status: 'unavailable' }),
   };
   return acceptCapRushCommand(state, command, nextState);
 }
@@ -251,45 +231,20 @@ function applyPurchaseSpin(
     return rejectCapRushCommand(state, command, 'spin-unavailable', 'Cap Clash has no spin');
   }
   if (state.stage !== 'complete') {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'the spin opens after five signings',
-    );
+    return rejectCapRushCommand(state, command, 'phase-mismatch', 'the spin opens after five signings');
   }
   if (state.spin.status !== 'pending' && state.spin.status !== 'purchased') {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'spin-unavailable',
-      `the spin decision is ${state.spin.status}`,
-    );
+    return rejectCapRushCommand(state, command, 'spin-unavailable', `the spin decision is ${state.spin.status}`);
   }
   const pick = state.picks.find((entry) => entry.card.cardId === command.targetCardId);
   if (pick === undefined) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'target-unknown',
-      `card ${command.targetCardId} is not on this roster`,
-    );
+    return rejectCapRushCommand(state, command, 'target-unknown', `card ${command.targetCardId} is not on this roster`);
   }
-  const receipts =
-    state.spin.status === 'purchased'
-      ? [state.spin.receipt, ...(state.spin.additionalReceipts ?? [])]
-      : [];
+  const receipts = state.spin.status === 'purchased' ? [state.spin.receipt, ...(state.spin.additionalReceipts ?? [])] : [];
   if (receipts.some((receipt) => receipt.target.cardId === command.targetCardId)) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'spin-unavailable',
-      'this player already has a mutation',
-    );
+    return rejectCapRushCommand(state, command, 'spin-unavailable', 'this player already has a mutation');
   }
-  const payroll =
-    capRushPayrollDollars(state.picks) +
-    receipts.reduce((total, receipt) => total + receipt.priceDollars, 0);
+  const payroll = capRushPayrollDollars(state.picks) + receipts.reduce((total, receipt) => total + receipt.priceDollars, 0);
   const eligibility = capRushSpinEligibility(payroll, command.purchase);
   if (!eligibility.eligible) {
     return rejectCapRushCommand(
@@ -313,11 +268,7 @@ function applyPurchaseSpin(
     spin: parseCapRushSpinSlice(
       receipts.length === 0
         ? { status: 'purchased', receipt }
-        : {
-            status: 'purchased',
-            receipt: receipts[0],
-            additionalReceipts: [...receipts.slice(1), receipt],
-          },
+        : { status: 'purchased', receipt: receipts[0], additionalReceipts: [...receipts.slice(1), receipt] },
     ),
   };
   return acceptCapRushCommand(state, command, nextState);
@@ -334,26 +285,12 @@ function applySkipSpin(
     return rejectCapRushCommand(state, command, 'spin-unavailable', 'Cap Clash has no spin');
   }
   if (state.stage !== 'complete') {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'the spin opens after five signings',
-    );
+    return rejectCapRushCommand(state, command, 'phase-mismatch', 'the spin opens after five signings');
   }
   if (state.spin.status !== 'pending') {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'spin-unavailable',
-      `the spin decision is ${state.spin.status}`,
-    );
+    return rejectCapRushCommand(state, command, 'spin-unavailable', `the spin decision is ${state.spin.status}`);
   }
-  const nextState = {
-    ...state,
-    revision: state.revision + 1,
-    spin: parseCapRushSpinSlice({ status: 'skipped' }),
-  };
+  const nextState = { ...state, revision: state.revision + 1, spin: parseCapRushSpinSlice({ status: 'skipped' }) };
   return acceptCapRushCommand(state, command, nextState);
 }
 
@@ -365,28 +302,13 @@ function applyLockLineup(
   const mismatch = validateRunAndRevision(state, command, environment);
   if (mismatch !== null) return mismatch;
   if (state.stage === 'locked') {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'already-locked',
-      'the cap rush lineup is already locked',
-    );
+    return rejectCapRushCommand(state, command, 'already-locked', 'the cap rush lineup is already locked');
   }
   if (state.stage !== 'complete') {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'locking requires a completed draft',
-    );
+    return rejectCapRushCommand(state, command, 'phase-mismatch', 'locking requires a completed draft');
   }
   if (state.variant === 'roulette' && state.spin.status === 'pending') {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'spin-unavailable',
-      'resolve the spin decision before locking',
-    );
+    return rejectCapRushCommand(state, command, 'spin-unavailable', 'resolve the spin decision before locking');
   }
   const matches =
     command.picks.length === state.picks.length &&
@@ -395,40 +317,23 @@ function applyLockLineup(
       return pick !== undefined && pick.slot === entry.slot && pick.card.cardId === entry.cardId;
     });
   if (!matches) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'incomplete-lineup',
-      'the locked picks do not match the completed draft',
-    );
+    return rejectCapRushCommand(state, command, 'incomplete-lineup', 'the locked picks do not match the completed draft');
   }
   const lockSources = environment.lockSources;
   if (lockSources === undefined) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'generation-failed',
-      'locking requires bracket and simulation profile sources',
-    );
+    return rejectCapRushCommand(state, command, 'generation-failed', 'locking requires bracket and simulation profile sources');
   }
   const takeover =
     state.franchise === undefined
       ? undefined
       : {
           franchise: state.franchise,
-          games: buildCapRushLeagueSchedule({
-            runSeed: state.runSeed,
-            field: capRushLeagueFieldOf(lockSources.bracket),
-          }).games,
+          games: buildCapRushLeagueSchedule({ runSeed: state.runSeed, field: capRushLeagueFieldOf(lockSources.bracket) }).games,
         };
   const bracket =
     lockSources.historicalCatalog === undefined
       ? lockSources.bracket
-      : buildCapRushHistoricalField(
-          lockSources.bracket,
-          lockSources.historicalCatalog,
-          state.runSeed,
-        );
+      : buildCapRushHistoricalField(lockSources.bracket, lockSources.historicalCatalog, state.runSeed);
   const locked = buildCapRushLockedInputs({
     runId: state.runId,
     runSeed: state.runSeed,
@@ -440,20 +345,10 @@ function applyLockLineup(
     additionalSpins: state.spin.status === 'purchased' ? state.spin.additionalReceipts : undefined,
     bracket,
     profile: lockSources.profile,
-    playoffProfiles: capRushPlayoffProfilesOf({
-      catalog: lockSources.historicalCatalog,
-      picks: state.picks,
-    }),
+    playoffProfiles: capRushPlayoffProfilesOf({ catalog: lockSources.historicalCatalog, picks: state.picks }),
     ...(takeover === undefined ? {} : { takeover }),
   });
-  const nextState = {
-    ...state,
-    revision: state.revision + 1,
-    stage: 'locked' as const,
-    offer: null,
-    locked,
-    season: state.season,
-  };
+  const nextState = { ...state, revision: state.revision + 1, stage: 'locked' as const, offer: null, locked, season: state.season };
   return acceptCapRushCommand(state, command, nextState);
 }
 export function applyCapRushDraftCommand(

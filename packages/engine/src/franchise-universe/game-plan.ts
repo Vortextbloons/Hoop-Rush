@@ -1,4 +1,11 @@
-import type { FranchisePrepId, FranchiseSchemeId, FranchiseStaffMember, FranchiseTimeline, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
+import type {
+  FranchisePrepId,
+  FranchiseSchemeId,
+  FranchiseStaffMember,
+  FranchiseTimeline,
+  UniversePlayer,
+  UniverseState,
+} from '@hoop-rush/data-contracts';
 import { chooseCoachingIdentity, createCoachingGameExperiment, type CoachingIdentity, type TeamCoachingState } from './systems/coaching.ts';
 import type { UniverseRuntimeGameExperiment } from './runtime-hooks.ts';
 import { initialSchemeFitState, teamSchemeFit } from './systems/schemes.ts';
@@ -9,13 +16,7 @@ import { clamp, compareIds } from './systems/util.ts';
  * Modern Developmental remains a developmental option for staff-driven AI
  * systems; the shipped game plan exposes the same five identities users pick from.
  */
-export const UNIVERSE_GAME_PLAN_SCHEMES = [
-  'pace-and-space',
-  'grit-and-grind',
-  'heliocentric',
-  'motion-read-react',
-  'inside-out',
-] as const;
+export const UNIVERSE_GAME_PLAN_SCHEMES = ['pace-and-space', 'grit-and-grind', 'heliocentric', 'motion-read-react', 'inside-out'] as const;
 export type UniverseGamePlanSchemeId = (typeof UNIVERSE_GAME_PLAN_SCHEMES)[number];
 
 export const UNIVERSE_GAME_PLAN_PREPS = [
@@ -26,9 +27,7 @@ export const UNIVERSE_GAME_PLAN_PREPS = [
 ] as const satisfies readonly FranchisePrepId[];
 
 function rosterForTeam(state: UniverseState, teamId: string): UniversePlayer[] {
-  return state.players
-    .filter((player) => player.teamId === teamId)
-    .sort((left, right) => compareIds(left.playerId, right.playerId));
+  return state.players.filter((player) => player.teamId === teamId).sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 
 function rosterStrength(roster: readonly UniversePlayer[]): number {
@@ -41,9 +40,7 @@ function rosterStrength(roster: readonly UniversePlayer[]): number {
 }
 
 /** Best-fit validated scheme for a roster; deterministic tie-break by id. */
-export function recommendedUniverseScheme(
-  roster: readonly UniversePlayer[],
-): UniverseGamePlanSchemeId {
+export function recommendedUniverseScheme(roster: readonly UniversePlayer[]): UniverseGamePlanSchemeId {
   let best: UniverseGamePlanSchemeId = 'pace-and-space';
   let bestFit = -1;
   for (const schemeId of UNIVERSE_GAME_PLAN_SCHEMES) {
@@ -67,18 +64,50 @@ interface GamePlanCacheEntry {
 
 const gamePlanCache = new WeakMap<UniverseState, GamePlanCacheEntry>();
 
+const gamePlanObjectIds = new WeakMap<object, number>();
+let nextGamePlanObjectId = 1;
+
+function gamePlanObjectId(value: object): number {
+  const existing = gamePlanObjectIds.get(value);
+  if (existing !== undefined) return existing;
+  const id = nextGamePlanObjectId;
+  nextGamePlanObjectId += 1;
+  gamePlanObjectIds.set(value, id);
+  return id;
+}
+
+/**
+ * Cache key for the derived game-plan tables. Ratings/tendencies are only
+ * ever replaced wholesale (progression, injury wear), never mutated field
+ * by field, so object identity plus the primitive fields that do mutate in
+ * place (team, age, overall) detects every change the old field-by-field
+ * string caught — without rebuilding a 300-player string on every call.
+ */
 function gamePlanSignature(state: UniverseState): string {
-  const parts = [
-    `${state.revision}|${state.seasonYear}|${state.userTeamId}|${state.coaching.schemeId ?? ''}|${state.teams.length}`,
-  ];
+  let hash = 0x811c9dc5;
+  const mix = (value: number): void => {
+    hash ^= value;
+    hash = Math.imul(hash, 0x01000193);
+  };
+  const mixText = (text: string): void => {
+    for (let index = 0; index < text.length; index += 1) mix(text.charCodeAt(index));
+    mix(0x2c);
+  };
+  mix(state.revision);
+  mix(state.seasonYear);
+  mixText(state.userTeamId);
+  mixText(state.coaching.schemeId ?? '');
+  mix(state.teams.length);
+  mix(state.players.length);
   for (const player of state.players) {
-    const ratings = player.detailedRatings;
-    const tendencies = player.tendencies;
-    parts.push(
-      `${player.playerId}@${player.teamId}:${player.summaryRatings.overallRating}:${player.age}:${ratings.threePoint}:${ratings.midrange}:${ratings.closeShot}:${ratings.insideScoring}:${ratings.ballHandling}:${ratings.passing}:${ratings.offensiveIq}:${ratings.perimeterDefense}:${ratings.interiorDefense}:${ratings.defensiveIq}:${ratings.steal}:${ratings.block}:${ratings.speed}:${ratings.strength}:${ratings.offensiveRebound}:${ratings.defensiveRebound}:${tendencies.usageRate}:${tendencies.spotUpRate}:${tendencies.isolationRate}:${tendencies.cutRate}:${tendencies.passRate}:${tendencies.postUpRate}:${tendencies.rimFrequency}:${tendencies.cornerThreeFrequency}:${tendencies.aboveBreakThreeFrequency}`,
-    );
+    mix(gamePlanObjectId(player.detailedRatings));
+    mix(gamePlanObjectId(player.tendencies));
+    mix(gamePlanObjectId(player.summaryRatings));
+    mix(gamePlanObjectId(player.positions));
+    mixText(player.teamId);
+    mix(player.age * 131 + Math.round(player.summaryRatings.overallRating * 1000));
   }
-  return parts.join('|');
+  return `${String(state.revision)}|${String(hash >>> 0)}`;
 }
 
 function gamePlanCacheFor(state: UniverseState): GamePlanCacheEntry {
@@ -86,10 +115,7 @@ function gamePlanCacheFor(state: UniverseState): GamePlanCacheEntry {
   const cached = gamePlanCache.get(state);
   if (cached !== undefined && cached.signature === signature) return cached;
   const rankedTeams = state.teams
-    .map((team) => ({
-      teamId: team.teamId,
-      strength: rosterStrength(rosterForTeam(state, team.teamId)),
-    }))
+    .map((team) => ({ teamId: team.teamId, strength: rosterStrength(rosterForTeam(state, team.teamId)) }))
     .sort((left, right) => right.strength - left.strength || compareIds(left.teamId, right.teamId));
   const next: GamePlanCacheEntry = {
     signature,
@@ -103,10 +129,7 @@ function gamePlanCacheFor(state: UniverseState): GamePlanCacheEntry {
   return next;
 }
 
-export function universeCpuTimelineForTeam(
-  state: UniverseState,
-  teamId: string,
-): FranchiseTimeline {
+export function universeCpuTimelineForTeam(state: UniverseState, teamId: string): FranchiseTimeline {
   const cache = gamePlanCacheFor(state);
   const cached = cache.timelines.get(teamId);
   if (cached !== undefined) return cached;
@@ -134,36 +157,24 @@ function headCoachForState(state: UniverseState, teamId: string): FranchiseStaff
   return team?.staff['head-coach'] ?? null;
 }
 
-function staffPrepBonusForState(
-  state: UniverseState,
-  teamId: string,
-): { readonly prepSkillDelta: number; readonly leverIqDelta: number } {
+function staffPrepBonusForState(state: UniverseState, teamId: string): { readonly prepSkillDelta: number; readonly leverIqDelta: number } {
   const team = state.franchiseSystems?.staff?.teams.find((entry) => entry.teamId === teamId);
   if (team === undefined) return { prepSkillDelta: 0, leverIqDelta: 0 };
   const assistant = team.staff['assistant-coach'];
   const scout = team.staff.scout;
   return {
-    prepSkillDelta: Math.round(
-      ((assistant?.attributes.tactics ?? 50) - 55) * 0.16 +
-        ((scout?.attributes.scouting ?? 50) - 55) * 0.08,
-    ),
+    prepSkillDelta: Math.round(((assistant?.attributes.tactics ?? 50) - 55) * 0.16 + ((scout?.attributes.scouting ?? 50) - 55) * 0.08),
     leverIqDelta: Math.round(((assistant?.attributes.tactics ?? 50) - 55) * 0.08),
   };
 }
 
-function coachSchemeLevelFor(
-  head: FranchiseStaffMember | null,
-  schemeId: FranchiseSchemeId,
-): number {
+function coachSchemeLevelFor(head: FranchiseStaffMember | null, schemeId: FranchiseSchemeId): number {
   if (head === null || head.preferredScheme !== schemeId) return 0;
   const blend = head.attributes.tactics * 0.6 + head.attributes.adaptability * 0.4;
   return clamp(Math.round((blend - 50) * 0.35), -12, 12);
 }
 
-export function universeCoachingIdentityFor(
-  state: UniverseState,
-  teamId: string,
-): CoachingIdentity {
+export function universeCoachingIdentityFor(state: UniverseState, teamId: string): CoachingIdentity {
   const cache = gamePlanCacheFor(state);
   const cached = cache.identities.get(teamId);
   if (cached !== undefined) return cached;
@@ -183,11 +194,7 @@ export function universeCoachingIdentityFor(
       staffId: null,
     };
   } else {
-    identity = chooseCoachingIdentity({
-      teamId,
-      timeline: universeCpuTimelineForTeam(state, teamId),
-      staff: head,
-    });
+    identity = chooseCoachingIdentity({ teamId, timeline: universeCpuTimelineForTeam(state, teamId), staff: head });
     if (teamId === state.userTeamId && state.coaching.schemeId !== undefined) {
       identity = { ...identity, preferredScheme: state.coaching.schemeId };
     }
@@ -219,10 +226,7 @@ export function universeTeamSchemeFor(state: UniverseState, teamId: string): Fra
   let scheme: FranchiseSchemeId = recommended;
   if (teamId !== state.userTeamId) {
     const preferred = headCoachForState(state, teamId)?.preferredScheme ?? null;
-    if (
-      preferred !== null &&
-      (UNIVERSE_GAME_PLAN_SCHEMES as readonly string[]).includes(preferred)
-    ) {
+    if (preferred !== null && (UNIVERSE_GAME_PLAN_SCHEMES as readonly string[]).includes(preferred)) {
       scheme = preferred as UniverseGamePlanSchemeId;
     }
   }
@@ -237,12 +241,7 @@ export function universeTeamSchemeFitFor(
   const roster = rosterForTeam(state, teamId);
   const schemeId = universeTeamSchemeFor(state, teamId);
   const head = headCoachForState(state, teamId);
-  return {
-    schemeId,
-    fit: teamSchemeFit(roster, schemeId, {
-      coachSchemeLevel: coachSchemeLevelFor(head, schemeId),
-    }).fit,
-  };
+  return { schemeId, fit: teamSchemeFit(roster, schemeId, { coachSchemeLevel: coachSchemeLevelFor(head, schemeId) }).fit };
 }
 
 /** Build the team coaching setup used by both the game sim and War Room preview. */
@@ -264,14 +263,7 @@ export function universeTeamCoachingFor(state: UniverseState, teamId: string): T
       : head === null
         ? 'Opposing staff installed its best-fit system'
         : `Opposing staff installed ${identity.label}`;
-  const coaching: TeamCoachingState = {
-    teamId,
-    schemeId,
-    reason,
-    identity,
-    fit,
-    coachSchemeLevel,
-  };
+  const coaching: TeamCoachingState = { teamId, schemeId, reason, identity, fit, coachSchemeLevel };
   cache.coaching.set(teamId, coaching);
   return coaching;
 }
@@ -299,12 +291,8 @@ export function createUniverseCoachingExperiment(input: {
     awayTeamId: descriptor.awayTeamId,
     homeCoaching: universeTeamCoachingFor(state, descriptor.homeTeamId),
     awayCoaching: universeTeamCoachingFor(state, descriptor.awayTeamId),
-    ...(prepId !== undefined && descriptor.homeTeamId === state.userTeamId
-      ? { homePrepId: prepId }
-      : {}),
-    ...(prepId !== undefined && descriptor.awayTeamId === state.userTeamId
-      ? { awayPrepId: prepId }
-      : {}),
+    ...(prepId !== undefined && descriptor.homeTeamId === state.userTeamId ? { homePrepId: prepId } : {}),
+    ...(prepId !== undefined && descriptor.awayTeamId === state.userTeamId ? { awayPrepId: prepId } : {}),
     emit: input.emit,
     stats: input.stats,
   });
@@ -325,11 +313,7 @@ export function universeGamePlanIsActive(state: UniverseState): boolean {
  * baseline basketball. The user's own games stay baseline until they pick
  * a plan in the War Room, preserving their untouched seeded results.
  */
-export function universeCoachingExperimentApplies(
-  state: UniverseState,
-  homeTeamId: string,
-  awayTeamId: string,
-): boolean {
+export function universeCoachingExperimentApplies(state: UniverseState, homeTeamId: string, awayTeamId: string): boolean {
   if (universeGamePlanIsActive(state)) return true;
   return homeTeamId !== state.userTeamId && awayTeamId !== state.userTeamId;
 }

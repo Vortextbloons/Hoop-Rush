@@ -23,9 +23,7 @@ function userWinStreak(state: UniverseState): number {
     if (game.phase !== 'regular') continue;
     const userIsHome = game.homeTeamId === userTeamId;
     if (!userIsHome && game.awayTeamId !== userTeamId) continue;
-    const userWon = userIsHome
-      ? game.homePoints > game.awayPoints
-      : game.awayPoints > game.homePoints;
+    const userWon = userIsHome ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
     if (!userWon) break;
     streak += 1;
   }
@@ -37,17 +35,10 @@ function updateInSeasonBadge(state: UniverseState): void {
   if (streak >= 5) {
     const threshold = streak >= 10 ? 'white-hot' : 'heating-up';
     const label = streak >= 10 ? 'White Hot' : 'Heating Up';
-    awardUniverseBadge(state, {
-      id: threshold,
-      label,
-      detail: `${String(streak)}-game win streak`,
-      earnedSeasonKey: state.seasonKey,
-    });
+    awardUniverseBadge(state, { id: threshold, label, detail: `${String(streak)}-game win streak`, earnedSeasonKey: state.seasonKey });
   }
   const standings = computeUniverseStandings(state);
-  const userRow = [...standings.east, ...standings.west].find(
-    (row) => row.teamId === state.userTeamId,
-  );
+  const userRow = [...standings.east, ...standings.west].find((row) => row.teamId === state.userTeamId);
   if (userRow !== undefined && userRow.qualified && userRow.seed <= 4) {
     awardUniverseBadge(state, {
       id: 'home-court',
@@ -60,9 +51,7 @@ function updateInSeasonBadge(state: UniverseState): void {
 
 function updateEndOfSeasonBadge(state: UniverseState): void {
   const standings = computeUniverseStandings(state);
-  const userRow = [...standings.east, ...standings.west].find(
-    (row) => row.teamId === state.userTeamId,
-  );
+  const userRow = [...standings.east, ...standings.west].find((row) => row.teamId === state.userTeamId);
   if (userRow === undefined) return;
   if (userRow.wins >= 50) {
     awardUniverseBadge(state, {
@@ -86,11 +75,7 @@ export function advanceUniverseRegular(
   slots: number,
   profile: EraSimulationProfile,
   context: EngineContext,
-  options?: {
-    readonly record?: boolean;
-    readonly pauseForNewOffers?: boolean;
-    readonly experiment?: UniverseRuntimeHooks;
-  },
+  options?: { readonly record?: boolean; readonly pauseForNewOffers?: boolean; readonly experiment?: UniverseRuntimeHooks },
 ): {
   simulatedSlots: number;
   gamesSimulated: number;
@@ -156,10 +141,7 @@ export function advanceUniverseRegular(
         },
         profile,
         context,
-        {
-          record: options?.record === true,
-          ...(experiment === undefined ? {} : { experiment }),
-        },
+        { record: options?.record === true, ...(experiment === undefined ? {} : { experiment }) },
       );
       gamesSimulated += 1;
       slotGames += 1;
@@ -176,9 +158,7 @@ export function advanceUniverseRegular(
     ensureUniverseAwardsLocks(state);
     simulatedSlots += 1;
     updateInSeasonBadge(state);
-    const pendingBefore = new Set(
-      universePendingIncomingOffers(state).map((offer) => offer.offerId),
-    );
+    const pendingBefore = new Set(universePendingIncomingOffers(state).map((offer) => offer.offerId));
     const market =
       experiment?.skipDefaultAiMarket === true
         ? { tradesExecuted: 0, rumorsCreated: 0, offersCreated: 0 }
@@ -187,9 +167,7 @@ export function advanceUniverseRegular(
     // waste a batch pause or burn their clock inside a chunk.
     autoDeclineIncomingOffers(state);
     offersCreated += market.offersCreated;
-    const hasFreshPending = universePendingIncomingOffers(state).some(
-      (offer) => !pendingBefore.has(offer.offerId),
-    );
+    const hasFreshPending = universePendingIncomingOffers(state).some((offer) => !pendingBefore.has(offer.offerId));
     // Opt-in interactive batches stop right after the slot that produced
     // a fresh offer, so the offer's clock cannot run out later in the
     // same chunk. Default callers (bulk sims, legacy commands) keep
@@ -206,12 +184,5 @@ export function advanceUniverseRegular(
     state.phase = 'playoffs';
     expireUniverseIncomingOffers(state);
   }
-  return {
-    simulatedSlots,
-    gamesSimulated,
-    userGamesSimulated,
-    playback,
-    offersCreated,
-    pausedForNewOffers,
-  };
+  return { simulatedSlots, gamesSimulated, userGamesSimulated, playback, offersCreated, pausedForNewOffers };
 }

@@ -13,10 +13,7 @@ export function buildPlayerPositions(input: {
   peakPrimary: string;
   peakSecondary: readonly string[];
   override?: PositionOverride | null;
-}): {
-  record: PlayerPositionRecord;
-  unknownLabels: string[];
-} {
+}): { record: PlayerPositionRecord; unknownLabels: string[] } {
   const { careerLabels, peakPrimary, peakSecondary, override } = input;
   const allLabels = new Set<string>();
   for (const label of careerLabels) {
@@ -38,13 +35,9 @@ export function buildPlayerPositions(input: {
   if (override !== null && override !== undefined) {
     const overridePrimary: unknown = override.primary;
     const overrideSecondary: unknown = override.secondary;
-    const overrideSecondaryList: unknown[] = Array.isArray(overrideSecondary)
-      ? (overrideSecondary as unknown[])
-      : [];
+    const overrideSecondaryList: unknown[] = Array.isArray(overrideSecondary) ? (overrideSecondary as unknown[]) : [];
     const overridePositions: unknown[] = [overridePrimary, ...overrideSecondaryList];
-    const playable = [...new Set(overridePositions)]
-      .filter((p): p is Position => typeof p === 'string')
-      .sort();
+    const playable = [...new Set(overridePositions)].filter((p): p is Position => typeof p === 'string').sort();
     if (playable.length === 0) {
       throw new Error('empty playable positions for overridden player');
     }

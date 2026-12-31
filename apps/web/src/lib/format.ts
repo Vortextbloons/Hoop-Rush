@@ -30,20 +30,13 @@ export function formatCompact(value: number, maximumFractionDigits = 1): string 
   const fractionDigits = Math.max(0, Math.min(20, Math.trunc(maximumFractionDigits)));
   let formatter = compactFormatters.get(fractionDigits);
   if (formatter === undefined) {
-    formatter = new Intl.NumberFormat('en-US', {
-      notation: 'compact',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: fractionDigits,
-    });
+    formatter = new Intl.NumberFormat('en-US', { notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: fractionDigits });
     compactFormatters.set(fractionDigits, formatter);
   }
   return formatter.format(value);
 }
 
-const countFormatter = new Intl.NumberFormat('en-US', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
+const countFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
 /** Grouped integer via Intl, e.g. 12345 → "12,345". */
 export function formatCount(value: number): string {
@@ -65,32 +58,21 @@ export function ratioPct(made: number, attempted: number): string {
   return attempted === 0 ? '—' : percentOneDecimal(made / attempted);
 }
 
-export function trueShootingRate(
-  points: number,
-  fieldGoalsAttempted: number,
-  freeThrowsAttempted: number,
-): number | null {
+export function trueShootingRate(points: number, fieldGoalsAttempted: number, freeThrowsAttempted: number): number | null {
   const denominator = 2 * (fieldGoalsAttempted + 0.44 * freeThrowsAttempted);
   return denominator <= 0 ? null : points / denominator;
 }
-export function trueShootingPct(
-  points: number,
-  fieldGoalsAttempted: number,
-  freeThrowsAttempted: number,
-): string {
+export function trueShootingPct(points: number, fieldGoalsAttempted: number, freeThrowsAttempted: number): string {
   const rate = trueShootingRate(points, fieldGoalsAttempted, freeThrowsAttempted);
   return rate === null ? '—' : percentOneDecimal(rate);
 }
-export function usagePossessions(
-  fieldGoalsAttempted: number,
-  freeThrowsAttempted: number,
-  turnovers: number,
-): number {
+export function usagePossessions(fieldGoalsAttempted: number, freeThrowsAttempted: number, turnovers: number): number {
   return fieldGoalsAttempted + 0.44 * freeThrowsAttempted + turnovers;
 }
 export function usagePct(playerPossessions: number, teamPossessions: number): string {
   return teamPossessions <= 0 ? '—' : percentOneDecimal(playerPossessions / teamPossessions);
-}export function perGameText(total: number, games: number): string {
+}
+export function perGameText(total: number, games: number): string {
   return oneDecimal(total / Math.max(1, games));
 }
 export interface FormatSignedOptions {
@@ -110,8 +92,7 @@ export function formatMillions(amount: number): string {
   if (!Number.isFinite(amount)) return '—';
   const sign = amount < 0 ? '-' : '';
   const rounded = Math.round(Math.abs(amount) / 100_000);
-  if (amount !== 0 && rounded === 0)
-    return Math.abs(amount) < 1 ? sign + '<$1' : sign + '$' + formatCount(Math.abs(amount));
+  if (amount !== 0 && rounded === 0) return Math.abs(amount) < 1 ? sign + '<$1' : sign + '$' + formatCount(Math.abs(amount));
   const approximate = Math.abs(amount) !== rounded * 100_000 ? '~' : '';
   const text = formatFixed(rounded / 10, 1).replace(/\.0$/, '');
   return `${approximate}${sign}$${text}M`;

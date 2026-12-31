@@ -5,12 +5,7 @@ export interface SafeParsedSchema<T> {
 }
 
 export type CommandAdmissionReason =
-  | 'invalid-command-id'
-  | 'payload-too-large'
-  | 'actor-mismatch'
-  | 'payload-mismatch'
-  | 'stale-revision'
-  | 'illegal-payload';
+  'invalid-command-id' | 'payload-too-large' | 'actor-mismatch' | 'payload-mismatch' | 'stale-revision' | 'illegal-payload';
 
 export interface CommandRejectionCodes<RejectionCode extends string = string> {
   'invalid-command-id': RejectionCode;
@@ -21,11 +16,7 @@ export interface CommandRejectionCodes<RejectionCode extends string = string> {
   'payload-too-large'?: RejectionCode;
 }
 
-export type CommandAdmission<
-  Payload,
-  CommandId extends string = string,
-  RejectionCode extends string = string,
-> =
+export type CommandAdmission<Payload, CommandId extends string = string, RejectionCode extends string = string> =
   | { kind: 'rejected'; reason: CommandAdmissionReason; code: RejectionCode }
   | { kind: 'replayed'; commandId: CommandId; ordinal: number | null }
   | { kind: 'accepted'; commandId: CommandId; payload: Payload; payloadHash: string };
@@ -36,11 +27,7 @@ export interface AcceptedCommandIdentity {
   ordinal: number | null;
 }
 
-export interface CommandAdmissionInput<
-  Payload,
-  CommandId extends string = string,
-  RejectionCode extends string = string,
-> {
+export interface CommandAdmissionInput<Payload, CommandId extends string = string, RejectionCode extends string = string> {
   commandId: unknown;
   actor: string;
   payload: unknown;
@@ -55,17 +42,10 @@ export interface CommandAdmissionInput<
   maxPayloadBytes?: number;
 }
 
-export function decideCommandAdmission<
-  Payload,
-  CommandId extends string = string,
-  RejectionCode extends string = string,
->(
+export function decideCommandAdmission<Payload, CommandId extends string = string, RejectionCode extends string = string>(
   input: CommandAdmissionInput<Payload, CommandId, RejectionCode>,
 ): CommandAdmission<Payload, CommandId, RejectionCode> {
-  const reject = (
-    reason: CommandAdmissionReason,
-    code: RejectionCode,
-  ): CommandAdmission<Payload, CommandId, RejectionCode> => ({
+  const reject = (reason: CommandAdmissionReason, code: RejectionCode): CommandAdmission<Payload, CommandId, RejectionCode> => ({
     kind: 'rejected',
     reason,
     code,
@@ -80,9 +60,7 @@ export function decideCommandAdmission<
     if (new TextEncoder().encode(payloadHash).length > input.maxPayloadBytes) {
       const code = input.codes['payload-too-large'];
       if (code === undefined) {
-        throw new Error(
-          'command admission: maxPayloadBytes is set but no payload-too-large code was provided',
-        );
+        throw new Error('command admission: maxPayloadBytes is set but no payload-too-large code was provided');
       }
       return reject('payload-too-large', code);
     }

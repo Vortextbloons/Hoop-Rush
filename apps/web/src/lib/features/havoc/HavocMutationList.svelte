@@ -1,11 +1,6 @@
 <script lang="ts">
   import type { HavocMutationEntry } from '@hoop-rush/data-contracts';
-  import {
-    havocSpecialistCategoryLabel,
-    mutationDescriptionOf,
-    mutationDownsideOf,
-    mutationNameOf,
-  } from './havoc-presentation';
+  import { havocSpecialistCategoryLabel, mutationDescriptionOf, mutationDownsideOf, mutationNameOf } from './havoc-presentation';
   let {
     mutations,
     compact = false,
@@ -40,8 +35,7 @@
     'hostile-takeover': "Your worst starter takes the opponent's best player's ratings.",
     'buzzer-bandit': 'Late-clock makes count double, but quick misses cost a point.',
     'charity-casino': 'Made free throws worth 3; missed ones gift the opponent 2.',
-    'fusion-dance':
-      'Fuses with the best teammate: better ratings and 99 usage; the teammate plays at 40.',
+    'fusion-dance': 'Fuses with the best teammate: better ratings and 99 usage; the teammate plays at 40.',
     'basketball-darwinism': 'Every made shot degrades the shooter\u2019s scoring ratings by 5.',
   };
 </script>

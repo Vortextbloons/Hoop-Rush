@@ -3,7 +3,13 @@ import { addIssue } from './validation-issue.ts';
 import { positionSchema } from './positions.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 import { capRushCardIdSchema } from './cap-rush-versions.ts';
-import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_DRAFT_ROUNDS, CAP_RUSH_SPIN_PURCHASES, capRushDigestSchema, capRushSpinPurchaseSchema } from './cap-rush-versions.ts';
+import {
+  CAP_RUSH_CAP_LINE_DOLLARS,
+  CAP_RUSH_DRAFT_ROUNDS,
+  CAP_RUSH_SPIN_PURCHASES,
+  capRushDigestSchema,
+  capRushSpinPurchaseSchema,
+} from './cap-rush-versions.ts';
 import { havocEffectiveProfileSchema } from './havoc-profile.ts';
 import { havocMutationEntrySchema, havocTierSchema } from './havoc-mutations.ts';
 
@@ -33,17 +39,13 @@ export const capRushSpinReceiptSchema = z
   })
   .superRefine((receipt, ctx) => {
     const count = 1 + (receipt.additionalEntries?.length ?? 0);
-    const expectedCount =
-      receipt.purchase === 'standard' ? 1 : receipt.tier === 1 ? 3 : receipt.tier === 2 ? 2 : 1;
+    const expectedCount = receipt.purchase === 'standard' ? 1 : receipt.tier === 1 ? 3 : receipt.tier === 2 ? 2 : 1;
     if (count !== expectedCount || (receipt.purchase === 'standard' && receipt.tier === 3)) {
       addIssue(ctx, 'mutation outcome does not match the purchased spin');
     }
     const price = CAP_RUSH_SPIN_PURCHASES[receipt.purchase].priceDollars;
     if (receipt.priceDollars !== price) {
-      addIssue(
-        ctx,
-        `${receipt.purchase} spin costs $${String(price)}, not $${String(receipt.priceDollars)}`,
-      );
+      addIssue(ctx, `${receipt.purchase} spin costs $${String(price)}, not $${String(receipt.priceDollars)}`);
     }
     if (receipt.payrollDollars + price > CAP_RUSH_CAP_LINE_DOLLARS) {
       addIssue(ctx, 'a purchased spin must fit under the normal cap');

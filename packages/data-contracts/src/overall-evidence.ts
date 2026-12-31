@@ -12,35 +12,22 @@ export const overallSeasonEvidenceSchema = z.object({
     z.string().min(1),
     z
       .object({
-        honors: z
-          .array(individualHonorSchema)
-          .refine((honors) => new Set(honors).size === honors.length, 'duplicate honors'),
+        honors: z.array(individualHonorSchema).refine((honors) => new Set(honors).size === honors.length, 'duplicate honors'),
         possessionPace: z.number().min(70).max(150).nullable(),
         paceSource: z.literal('team-totals-possession-estimate').nullable(),
       })
-      .refine(
-        (player) => (player.possessionPace === null) === (player.paceSource === null),
-        'pace source must match availability',
-      ),
+      .refine((player) => (player.possessionPace === null) === (player.paceSource === null), 'pace source must match availability'),
   ),
 });
 export const recognitionPriorsSchema = z.object({
   version: z.literal('recognition-priors-v1'),
   referenceStandardDeviation: z.number().positive(),
   population: z
-    .object({
-      mean: z.number().min(0).max(100),
-      variance: z.number().positive(),
-      sampleCount: z.number().int().min(2),
-    })
+    .object({ mean: z.number().min(0).max(100), variance: z.number().positive(), sampleCount: z.number().int().min(2) })
     .optional(),
   entries: z.partialRecord(
     individualHonorSchema,
-    z.object({
-      mean: z.number().min(0).max(100),
-      variance: z.number().positive(),
-      sampleCount: z.number().int().min(2),
-    }),
+    z.object({ mean: z.number().min(0).max(100), variance: z.number().positive(), sampleCount: z.number().int().min(2) }),
   ),
 });
 export type IndividualHonor = z.infer<typeof individualHonorSchema>;

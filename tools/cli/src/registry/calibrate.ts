@@ -48,11 +48,7 @@ export const calibrateCommands: CommandSpec[] = [
   },
   {
     name: 'calibrate sensitivity',
-    options: {
-      samples: 'string',
-      profile: 'string',
-      era: 'string',
-    },
+    options: { samples: 'string', profile: 'string', era: 'string' },
     help: `  calibrate sensitivity  A/B the single-dimension sensitivity fixtures.
                          --samples N (default 2000)  --profile <path>  --era <eraId>`,
     run: async (args) => {
@@ -62,21 +58,12 @@ export const calibrateCommands: CommandSpec[] = [
   },
   {
     name: 'calibrate ratings',
-    options: {
-      player: 'string',
-      report: 'string',
-      samples: 'string',
-      workers: 'string',
-      output: 'string',
-      manifest: 'string',
-    },
+    options: { player: 'string', report: 'string', samples: 'string', workers: 'string', output: 'string', manifest: 'string' },
     help: `  calibrate ratings      Generate the deterministic paired-simulation Ratings v3 artifact.
                           --samples N (default 256) --workers N --output <path>`,
     run: async (args) => {
       const { calibrateRatings } = await import('../commands/calibrate-ratings.ts');
-      return calibrateRatings(
-        pickU(args, ['samples', 'workers', 'output', 'manifest', 'player', 'report']),
-      );
+      return calibrateRatings(pickU(args, ['samples', 'workers', 'output', 'manifest', 'player', 'report']));
     },
   },
 ];

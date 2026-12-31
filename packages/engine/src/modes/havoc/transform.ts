@@ -1,5 +1,19 @@
-import type { HavocAuthoritativeChannel, HavocEffectiveProfile, HavocMutationPackage, HavocRatingField, HavocSourcePlayer, HavocTendencyField, Position } from '@hoop-rush/data-contracts';
-import { HAVOC_SPECIALIST_CATEGORY_RATINGS, HAVOC_SPECIALIST_CATEGORY_TENDENCIES, HAVOC_TENDENCY_FIELDS, REQUIRED_RATING_KEYS, havocEffectiveProfileSchema } from '@hoop-rush/data-contracts';
+import type {
+  HavocAuthoritativeChannel,
+  HavocEffectiveProfile,
+  HavocMutationPackage,
+  HavocRatingField,
+  HavocSourcePlayer,
+  HavocTendencyField,
+  Position,
+} from '@hoop-rush/data-contracts';
+import {
+  HAVOC_SPECIALIST_CATEGORY_RATINGS,
+  HAVOC_SPECIALIST_CATEGORY_TENDENCIES,
+  HAVOC_TENDENCY_FIELDS,
+  REQUIRED_RATING_KEYS,
+  havocEffectiveProfileSchema,
+} from '@hoop-rush/data-contracts';
 import { havocMutationDefinitionOf } from './mutations.ts';
 import { clampHavocEffectiveHeight, clampHavocWingspanDelta, havocBaselineHeightInches, havocReachUnits } from './physical.ts';
 
@@ -44,9 +58,7 @@ const AUTHORITATIVE_CHANNEL_ORDER: readonly HavocAuthoritativeChannel[] = [
   'offensive-allocation',
 ];
 
-const RATING_KEY_ORDER: ReadonlyMap<HavocRatingField, number> = new Map(
-  REQUIRED_RATING_KEYS.map((field, index) => [field, index]),
-);
+const RATING_KEY_ORDER: ReadonlyMap<HavocRatingField, number> = new Map(REQUIRED_RATING_KEYS.map((field, index) => [field, index]));
 
 function extremeRatingShifts(
   ratings: HavocSourcePlayer['profile']['ratings'],
@@ -54,14 +66,9 @@ function extremeRatingShifts(
   bestDelta: number,
   worstDelta: number,
 ): Map<HavocRatingField, number> {
-  const byKeyOrder = (a: HavocRatingField, b: HavocRatingField): number =>
-    (RATING_KEY_ORDER.get(a) ?? 0) - (RATING_KEY_ORDER.get(b) ?? 0);
-  const strongestFirst = [...REQUIRED_RATING_KEYS].sort(
-    (a, b) => ratings[b] - ratings[a] || byKeyOrder(a, b),
-  );
-  const weakestFirst = [...REQUIRED_RATING_KEYS].sort(
-    (a, b) => ratings[a] - ratings[b] || byKeyOrder(a, b),
-  );
+  const byKeyOrder = (a: HavocRatingField, b: HavocRatingField): number => (RATING_KEY_ORDER.get(a) ?? 0) - (RATING_KEY_ORDER.get(b) ?? 0);
+  const strongestFirst = [...REQUIRED_RATING_KEYS].sort((a, b) => ratings[b] - ratings[a] || byKeyOrder(a, b));
+  const weakestFirst = [...REQUIRED_RATING_KEYS].sort((a, b) => ratings[a] - ratings[b] || byKeyOrder(a, b));
   const shifts = new Map<HavocRatingField, number>();
   for (let index = 0; index < count; index += 1) {
     const strong = strongestFirst[index];
@@ -98,19 +105,13 @@ export function applyHavocMutationPackage(
     for (const operation of definition.operations) {
       switch (operation.op) {
         case 'raise-rating': {
-          ratingFloors.set(
-            operation.field,
-            Math.max(ratingFloors.get(operation.field) ?? 0, operation.value),
-          );
+          ratingFloors.set(operation.field, Math.max(ratingFloors.get(operation.field) ?? 0, operation.value));
           const channel = RATING_CHANNELS[operation.field];
           if (channel !== undefined) channels.add(channel);
           break;
         }
         case 'cap-rating': {
-          ratingCaps.set(
-            operation.field,
-            Math.min(ratingCaps.get(operation.field) ?? 100, operation.value),
-          );
+          ratingCaps.set(operation.field, Math.min(ratingCaps.get(operation.field) ?? 100, operation.value));
           const channel = RATING_CHANNELS[operation.field];
           if (channel !== undefined) channels.add(channel);
           break;
@@ -122,28 +123,19 @@ export function applyHavocMutationPackage(
           break;
         }
         case 'raise-tendency': {
-          tendencyFloors.set(
-            operation.field,
-            Math.max(tendencyFloors.get(operation.field) ?? 0, operation.value),
-          );
+          tendencyFloors.set(operation.field, Math.max(tendencyFloors.get(operation.field) ?? 0, operation.value));
           const channel = TENDENCY_CHANNELS[operation.field];
           if (channel !== undefined) channels.add(channel);
           break;
         }
         case 'cap-tendency': {
-          tendencyCaps.set(
-            operation.field,
-            Math.min(tendencyCaps.get(operation.field) ?? 100, operation.value),
-          );
+          tendencyCaps.set(operation.field, Math.min(tendencyCaps.get(operation.field) ?? 100, operation.value));
           const channel = TENDENCY_CHANNELS[operation.field];
           if (channel !== undefined) channels.add(channel);
           break;
         }
         case 'add-tendency': {
-          tendencyAdds.set(
-            operation.field,
-            (tendencyAdds.get(operation.field) ?? 0) + operation.value,
-          );
+          tendencyAdds.set(operation.field, (tendencyAdds.get(operation.field) ?? 0) + operation.value);
           const channel = TENDENCY_CHANNELS[operation.field];
           if (channel !== undefined) channels.add(channel);
           break;
@@ -171,11 +163,7 @@ export function applyHavocMutationPackage(
           break;
         }
         case 'shift-extreme-ratings': {
-          extremeShift = {
-            count: operation.count,
-            bestDelta: operation.bestDelta,
-            worstDelta: operation.worstDelta,
-          };
+          extremeShift = { count: operation.count, bestDelta: operation.bestDelta, worstDelta: operation.worstDelta };
           break;
         }
         case 'set-category-ratings': {
@@ -223,12 +211,7 @@ export function applyHavocMutationPackage(
   const ratingExtremeShifts =
     extremeShift === null
       ? new Map<HavocRatingField, number>()
-      : extremeRatingShifts(
-          source.profile.ratings,
-          extremeShift.count,
-          extremeShift.bestDelta,
-          extremeShift.worstDelta,
-        );
+      : extremeRatingShifts(source.profile.ratings, extremeShift.count, extremeShift.bestDelta, extremeShift.worstDelta);
   for (const field of ratingExtremeShifts.keys()) {
     const channel = RATING_CHANNELS[field];
     if (channel !== undefined) channels.add(channel);
@@ -236,32 +219,19 @@ export function applyHavocMutationPackage(
 
   const baseline =
     source.physical.heightInches !== null
-      ? {
-          baselineHeightInches: source.physical.heightInches,
-          baselineHeightSource: 'source' as const,
-        }
+      ? { baselineHeightInches: source.physical.heightInches, baselineHeightSource: 'source' as const }
       : options.baselineHeightInches !== undefined
-        ? {
-            baselineHeightInches: options.baselineHeightInches,
-            baselineHeightSource: 'estimated' as const,
-          }
+        ? { baselineHeightInches: options.baselineHeightInches, baselineHeightSource: 'estimated' as const }
         : options.slot !== undefined
           ? havocBaselineHeightInches(source.physical, options.slot)
           : null;
   if (baseline === null) {
-    throw new Error(
-      'havoc transform requires a source height, a baseline height, or a draft slot for the height estimate',
-    );
+    throw new Error('havoc transform requires a source height, a baseline height, or a draft slot for the height estimate');
   }
 
-  const heightInches = clampHavocEffectiveHeight(
-    heightSetInches ?? baseline.baselineHeightInches + heightAddInches - heightSubtractInches,
-  );
+  const heightInches = clampHavocEffectiveHeight(heightSetInches ?? baseline.baselineHeightInches + heightAddInches - heightSubtractInches);
   const effectiveWingspanDelta = clampHavocWingspanDelta(wingspanDeltaInches);
-  const reachUnits = havocReachUnits(
-    heightInches - baseline.baselineHeightInches,
-    effectiveWingspanDelta,
-  );
+  const reachUnits = havocReachUnits(heightInches - baseline.baselineHeightInches, effectiveWingspanDelta);
 
   const ratings = { ...source.profile.ratings };
   for (const field of REQUIRED_RATING_KEYS) {

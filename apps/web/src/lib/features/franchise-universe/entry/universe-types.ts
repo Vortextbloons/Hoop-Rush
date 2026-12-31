@@ -24,38 +24,22 @@ export interface UniverseSetupTeam {
 
 export type { UniverseFranchiseSetup, UniverseFantasyDraftSetup, UniverseSetup, UniverseSetupKind } from '@hoop-rush/data-contracts';
 
-export type {
-  UniverseDraftPlayer,
-  UniverseSaveSummary,
-  UniverseStartingSeason,
-} from '@hoop-rush/application/franchise-universe';
+export type { UniverseDraftPlayer, UniverseSaveSummary, UniverseStartingSeason } from '@hoop-rush/application/franchise-universe';
 
 /** Short alias matching the slot summary's `kind` discriminator. */
 export type UniverseKind = import('@hoop-rush/data-contracts').UniverseSetupKind;
 
 /** Fantasy-draft pool rows are the application's draft-player view. */
-export type UniverseSeasonPlayer =
-  import('@hoop-rush/application/franchise-universe').UniverseDraftPlayer;
+export type UniverseSeasonPlayer = import('@hoop-rush/application/franchise-universe').UniverseDraftPlayer;
 
 /** Slot-management surface used by the save list. */
 export type UniverseSlotController = Pick<
   UniverseController,
-  | 'busy'
-  | 'error'
-  | 'slots'
-  | 'slotsLoading'
-  | 'listSlots'
-  | 'selectSlot'
-  | 'deleteSlot'
-  | 'renameSlot'
-  | 'branchSlot'
+  'busy' | 'error' | 'slots' | 'slotsLoading' | 'listSlots' | 'selectSlot' | 'deleteSlot' | 'renameSlot' | 'branchSlot'
 >;
 
 /** Everything a variant setup component may ask the controller for. */
-export type UniverseSetupController = Pick<
-  UniverseController,
-  'busy' | 'error' | 'listStartingSeasons' | 'listDraftPlayers'
->;
+export type UniverseSetupController = Pick<UniverseController, 'busy' | 'error' | 'listStartingSeasons' | 'listDraftPlayers'>;
 export interface UniverseSetupComponentProps {
   readonly controller: UniverseSetupController;
   onstart: (setup: UniverseSetup, name?: string) => void;

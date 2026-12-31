@@ -40,14 +40,7 @@ export type HavocPickCardCommand = z.infer<typeof havocPickCardCommandSchema>;
 
 export const havocLockLineupCommandSchema = havocRevisionedCommandBaseSchema.extend({
   command: z.literal('lock-havoc-lineup'),
-  picks: z
-    .array(
-      z.object({
-        slot: positionSchema,
-        cardId: havocCardIdSchema,
-      }),
-    )
-    .length(5),
+  picks: z.array(z.object({ slot: positionSchema, cardId: havocCardIdSchema })).length(5),
 });
 export type HavocLockLineupCommand = z.infer<typeof havocLockLineupCommandSchema>;
 
@@ -77,9 +70,7 @@ export const havocCompleteComparisonCommandSchema = havocRevisionedCommandBaseSc
 });
 export type HavocCompleteComparisonCommand = z.infer<typeof havocCompleteComparisonCommandSchema>;
 
-export const havocAbandonRunCommandSchema = havocRevisionedCommandBaseSchema.extend({
-  command: z.literal('abandon-havoc-run'),
-});
+export const havocAbandonRunCommandSchema = havocRevisionedCommandBaseSchema.extend({ command: z.literal('abandon-havoc-run') });
 export type HavocAbandonRunCommand = z.infer<typeof havocAbandonRunCommandSchema>;
 
 export const havocCommandSchema = z.discriminatedUnion('command', [
@@ -115,10 +106,7 @@ export const havocCommandRejectionCodeSchema = z.enum([
   'version-mismatch',
   'already-complete',
 ]);
-export const havocCommandRejectionSchema = z.object({
-  code: havocCommandRejectionCodeSchema,
-  message: z.string().min(1).max(512),
-});
+export const havocCommandRejectionSchema = z.object({ code: havocCommandRejectionCodeSchema, message: z.string().min(1).max(512) });
 
 export const havocCommandResultSchema = z
   .object({

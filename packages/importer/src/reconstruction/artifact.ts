@@ -13,9 +13,7 @@ function reconstructionArtifactPath(): string {
 
 const threePointArtifactByPath = new Map<string, ThreePointReconstructionArtifact>();
 
-export function loadThreePointReconstructionArtifact(
-  path: string = reconstructionArtifactPath(),
-): ThreePointReconstructionArtifact {
+export function loadThreePointReconstructionArtifact(path: string = reconstructionArtifactPath()): ThreePointReconstructionArtifact {
   const memo = threePointArtifactByPath.get(path);
   if (memo !== undefined) return memo;
   const artifact = loadThreePointReconstructionArtifactUncached(path);
@@ -23,19 +21,13 @@ export function loadThreePointReconstructionArtifact(
   return artifact;
 }
 
-function loadThreePointReconstructionArtifactUncached(
-  path: string,
-): ThreePointReconstructionArtifact {
+function loadThreePointReconstructionArtifactUncached(path: string): ThreePointReconstructionArtifact {
   if (!fileExists(path)) {
     throw new Error(`three-point reconstruction artifact missing at ${path}`);
   }
-  const parsed = threePointReconstructionArtifactSchema.safeParse(
-    JSON.parse(readFileSync(path, 'utf8')) as unknown,
-  );
+  const parsed = threePointReconstructionArtifactSchema.safeParse(JSON.parse(readFileSync(path, 'utf8')) as unknown);
   if (!parsed.success) {
-    throw new Error(
-      `three-point reconstruction artifact ${path} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
-    );
+    throw new Error(`three-point reconstruction artifact ${path} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
   }
   return parsed.data;
 }

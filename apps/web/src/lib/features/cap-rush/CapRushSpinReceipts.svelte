@@ -26,9 +26,7 @@
     receiptEffects?: Snippet<[receipt: CapRushSpinReceiptView]> | null;
   } = $props();
 
-  const latestReceipt = $derived(
-    receipts.length === 0 ? null : (receipts[receipts.length - 1] ?? null),
-  );
+  const latestReceipt = $derived(receipts.length === 0 ? null : (receipts[receipts.length - 1] ?? null));
   const previousReceipts = $derived(receipts.slice(0, -1).reverse());
 </script>
 
@@ -41,24 +39,11 @@
 </SectionHeading>
 
 {#if latestReceipt !== null}
-  {@const face =
-    latestReceipt.facePlayer !== null && art !== null
-      ? art.faceFor(latestReceipt.facePlayer)
-      : null}
+  {@const face = latestReceipt.facePlayer !== null && art !== null ? art.faceFor(latestReceipt.facePlayer) : null}
   {#key latestReceipt.key}
-    <Panel
-      as="article"
-      padding="none"
-      class="latest-receipt mt-2.5 flex min-w-0 items-start gap-2.5 p-3 sm:gap-3 sm:p-4"
-      role="status"
-    >
+    <Panel as="article" padding="none" class="latest-receipt mt-2.5 flex min-w-0 items-start gap-2.5 p-3 sm:gap-3 sm:p-4" role="status">
       {#if face !== null && art !== null}
-        <PlayerPortrait
-          player={face}
-          manifest={art.manifest}
-          size="sm"
-          fallbackInitials={initialsOf(latestReceipt.name)}
-        />
+        <PlayerPortrait player={face} manifest={art.manifest} size="sm" fallbackInitials={initialsOf(latestReceipt.name)} />
       {:else}
         <span
           class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
@@ -92,20 +77,14 @@
 {#if previousReceipts.length > 0}
   <ul class="mt-2 grid gap-2 {previousGridClass}">
     {#each previousReceipts as receipt (receipt.key)}
-      {@const face =
-        receipt.facePlayer !== null && art !== null ? art.faceFor(receipt.facePlayer) : null}
+      {@const face = receipt.facePlayer !== null && art !== null ? art.faceFor(receipt.facePlayer) : null}
       <li class="min-w-0">
         <details class="ui-panel group min-w-0" data-padding="none">
           <summary
             class="flex min-h-11 cursor-pointer list-none items-center gap-2 p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {#if face !== null && art !== null}
-              <PlayerPortrait
-                player={face}
-                manifest={art.manifest}
-                size="sm"
-                fallbackInitials={initialsOf(receipt.name)}
-              />
+              <PlayerPortrait player={face} manifest={art.manifest} size="sm" fallbackInitials={initialsOf(receipt.name)} />
             {:else}
               <span
                 class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-[11px] font-extrabold text-muted-foreground"
@@ -130,11 +109,7 @@
               </span>
             </span>
             <RarityTierBadge tier={receipt.tier} size="sm" />
-            <ChevronDown
-              size={14}
-              class="receipt-chevron shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
+            <ChevronDown size={14} class="receipt-chevron shrink-0 text-muted-foreground" aria-hidden="true" />
           </summary>
           <div class="border-t border-line-soft p-2.5">
             <HavocMutationList mutations={receipt.mutations} readable />

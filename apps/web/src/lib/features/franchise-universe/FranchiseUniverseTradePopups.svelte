@@ -23,19 +23,13 @@
    * trades until an offer is accepted here (and confirmed). The only
    * exit into the Trade Room is an explicit "edit in builder".
    */
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
   const playerById = $derived(
-    new Map<PlayerId, UniverseState['players'][number]>(
-      run.players.map((player) => [player.playerId as PlayerId, player]),
-    ),
+    new Map<PlayerId, UniverseState['players'][number]>(run.players.map((player) => [player.playerId as PlayerId, player])),
   );
   const assetById = $derived(new Map(run.draftAssets.map((asset) => [asset.pickId, asset])));
 
@@ -118,14 +112,8 @@
     const partner = teamById.get(offer.partnerTeamId);
     const userSide = offer.proposal.sides.find((side) => side.teamId === run.userTeamId);
     const otherSide = offer.proposal.sides.find((side) => side.teamId !== run.userTeamId);
-    const sendList = [
-      ...(userSide?.playerIds.map(nameOfPlayer) ?? []),
-      ...(userSide?.assetIds.map(labelOfAsset) ?? []),
-    ].join(', ');
-    const recvList = [
-      ...(otherSide?.playerIds.map(nameOfPlayer) ?? []),
-      ...(otherSide?.assetIds.map(labelOfAsset) ?? []),
-    ].join(', ');
+    const sendList = [...(userSide?.playerIds.map(nameOfPlayer) ?? []), ...(userSide?.assetIds.map(labelOfAsset) ?? [])].join(', ');
+    const recvList = [...(otherSide?.playerIds.map(nameOfPlayer) ?? []), ...(otherSide?.assetIds.map(labelOfAsset) ?? [])].join(', ');
     pendingProposal = {
       proposal: offer.proposal,
       partnerName: partner?.displayName ?? offer.partnerTeamId,
@@ -133,18 +121,8 @@
     };
   }
 
-  function requestRespondOffer(
-    offer: UniverseIncomingTradeOffer,
-    action: 'accept' | 'decline',
-  ): void {
-    const lines = tradeProposalLines(
-      offer.proposal,
-      run.userTeamId,
-      playerById,
-      assetById,
-      abbrOf,
-      run.header.scenarioId,
-    );
+  function requestRespondOffer(offer: UniverseIncomingTradeOffer, action: 'accept' | 'decline'): void {
+    const lines = tradeProposalLines(offer.proposal, run.userTeamId, playerById, assetById, abbrOf, run.header.scenarioId);
     const sendList = lines.sent.map((line) => line.label).join(', ');
     const recvList = lines.received.map((line) => line.label).join(', ');
     pendingProposal = {

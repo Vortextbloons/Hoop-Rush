@@ -1,4 +1,10 @@
-import type { HotSeatGrade, UniverseTrainingIntensity, LeaguePlayoffFinish, StarPatienceBand, TradeGmPersonality } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatGrade,
+  UniverseTrainingIntensity,
+  LeaguePlayoffFinish,
+  StarPatienceBand,
+  TradeGmPersonality,
+} from '@hoop-rush/data-contracts';
 import { roleExpectationLabel, userRosterOf } from '@hoop-rush/engine';
 
 export function playoffFinishLabel(finish: LeaguePlayoffFinish | null): string {
@@ -40,9 +46,7 @@ export function gmPersonalityLabel(personality: TradeGmPersonality): string {
   }
 }
 
-export function gmPersonalityTone(
-  personality: TradeGmPersonality,
-): 'positive' | 'accent' | 'negative' | 'neutral' {
+export function gmPersonalityTone(personality: TradeGmPersonality): 'positive' | 'accent' | 'negative' | 'neutral' {
   switch (personality) {
     case 'win-now-desperate':
       return 'negative';

@@ -1,6 +1,13 @@
 import { franchiseAbbreviation, type UniverseSetup } from '@hoop-rush/data-contracts';
 import { scenarioMetaForId } from '../universe-presentation.js';
 import type { UniverseKind, UniverseSetupTeam, UniverseStartingSeason } from './universe-types.js';
+
+export interface VariantCardMeta {
+  readonly blurb: string;
+  readonly facts: readonly string[];
+  readonly stageTitle: string;
+}
+
 export const VARIANT_CARDS: Record<UniverseKind, VariantCardMeta> = {
   franchise: {
     blurb: 'Pick any season and any team. Build a dynasty on your own clock.',
@@ -46,32 +53,19 @@ export function injuryFrequencyFromPreset(preset: string): number | undefined {
 
 export type UniversePickerTeam = UniverseStartingSeason['teams'][number];
 
-export function teamsForSeason(
-  seasons: readonly UniverseStartingSeason[],
-  seasonKey: string,
-): readonly UniversePickerTeam[] {
+export function teamsForSeason(seasons: readonly UniverseStartingSeason[], seasonKey: string): readonly UniversePickerTeam[] {
   return seasons.find((season) => season.seasonKey === seasonKey)?.teams ?? [];
 }
 
-export function selectedTeamFor(
-  teams: readonly UniversePickerTeam[],
-  userTeamId: string,
-): UniversePickerTeam | null {
+export function selectedTeamFor(teams: readonly UniversePickerTeam[], userTeamId: string): UniversePickerTeam | null {
   return teams.find((team) => team.teamId === userTeamId) ?? null;
 }
 
-export function canStartFranchiseRun(
-  seasonKey: string,
-  userTeamId: string,
-  busy: boolean,
-): boolean {
+export function canStartFranchiseRun(seasonKey: string, userTeamId: string, busy: boolean): boolean {
   return seasonKey.length > 0 && userTeamId.length > 0 && !busy;
 }
 
-export function filterUniverseTeams(
-  teams: readonly UniversePickerTeam[],
-  teamQuery: string,
-): readonly UniversePickerTeam[] {
+export function filterUniverseTeams(teams: readonly UniversePickerTeam[], teamQuery: string): readonly UniversePickerTeam[] {
   const query = teamQuery.trim().toLowerCase();
   if (query.length === 0) return teams;
   return teams.filter((team) => {
@@ -80,40 +74,22 @@ export function filterUniverseTeams(
   });
 }
 
-export function slotCountsByKind(
-  slots: readonly { readonly kind: UniverseKind }[],
-): Record<UniverseKind, number> {
-  const counts: Record<UniverseKind, number> = {
-    franchise: 0,
-    'hot-seat': 0,
-    'fantasy-draft': 0,
-  };
+export function slotCountsByKind(slots: readonly { readonly kind: UniverseKind }[]): Record<UniverseKind, number> {
+  const counts: Record<UniverseKind, number> = { franchise: 0, 'hot-seat': 0, 'fantasy-draft': 0 };
   for (const slot of slots) counts[slot.kind] += 1;
   return counts;
 }
 
-export function franchiseFeaturedTeamFor(
-  selectedTeam: UniversePickerTeam | null,
-  seasonKey: string,
-): UniverseSetupTeam | null {
-  return selectedTeam !== null && seasonKey.length > 0
-    ? { teamId: selectedTeam.teamId, name: selectedTeam.name, seasonKey }
-    : null;
+export function franchiseFeaturedTeamFor(selectedTeam: UniversePickerTeam | null, seasonKey: string): UniverseSetupTeam | null {
+  return selectedTeam !== null && seasonKey.length > 0 ? { teamId: selectedTeam.teamId, name: selectedTeam.name, seasonKey } : null;
 }
 
-export function universeFeaturedTeamFor(
-  scenarioId: string | null | undefined,
-): UniverseSetupTeam | null {
+export function universeFeaturedTeamFor(scenarioId: string | null | undefined): UniverseSetupTeam | null {
   const meta = scenarioMetaForId(scenarioId);
-  return meta === null
-    ? null
-    : { teamId: meta.teamId, name: meta.teamName, seasonKey: meta.seasonKey };
+  return meta === null ? null : { teamId: meta.teamId, name: meta.teamName, seasonKey: meta.seasonKey };
 }
 
-export function featuredTeamFor(
-  variant: UniverseKind,
-  sources: UniverseFeaturedTeamSources,
-): UniverseSetupTeam | null {
+export function featuredTeamFor(variant: UniverseKind, sources: UniverseFeaturedTeamSources): UniverseSetupTeam | null {
   switch (variant) {
     case 'franchise':
       return sources.franchise;
@@ -124,10 +100,7 @@ export function featuredTeamFor(
   }
 }
 
-export function featuredDetailFor(
-  variant: UniverseKind,
-  selectedScenarioId: string | null | undefined,
-): string {
+export function featuredDetailFor(variant: UniverseKind, selectedScenarioId: string | null | undefined): string {
   switch (variant) {
     case 'franchise':
       return 'Ungraded · Your clock';
@@ -138,11 +111,7 @@ export function featuredDetailFor(
   }
 }
 
-export function previewSaveNameFor(
-  selectedTeamName: string | undefined,
-  seasonKey: string,
-  saveName: string,
-): string {
+export function previewSaveNameFor(selectedTeamName: string | undefined, seasonKey: string, saveName: string): string {
   if (selectedTeamName === undefined || seasonKey.length === 0) return '';
   const entered = saveName.trim().replace(/\s+/g, ' ').slice(0, 48);
   return entered.length > 0 ? entered : `${selectedTeamName} ${seasonKey}`;
@@ -152,45 +121,24 @@ export function hasCustomSaveNameInput(saveName: string): boolean {
   return saveName.trim().length > 0;
 }
 
-export function teamNameHintForSetup(
-  setup: UniverseSetup,
-  variantTeams: UniverseVariantTeams,
-): string | undefined {
+export function teamNameHintForSetup(setup: UniverseSetup, variantTeams: UniverseVariantTeams): string | undefined {
   return setup.kind === 'fantasy-draft' ? variantTeams['fantasy-draft']?.name : undefined;
 }
 
-export function withInjuryFrequencyForSetup(
-  rawSetup: unknown,
-  injuryFrequency: number | undefined,
-): unknown {
+export function withInjuryFrequencyForSetup(rawSetup: unknown, injuryFrequency: number | undefined): unknown {
   return injuryFrequency === undefined || typeof rawSetup !== 'object' || rawSetup === null
     ? rawSetup
     : { ...(rawSetup as Record<string, unknown>), injuryFrequency };
 }
 
-export function defaultSeasonSelectionFor(
-  seasons: readonly UniverseStartingSeason[],
-): UniverseSeasonSelection {
-  return {
-    seasonKey: seasons[0]?.seasonKey ?? '',
-    userTeamId: seasons[0]?.teams[0]?.teamId ?? '',
-  };
+export function defaultSeasonSelectionFor(seasons: readonly UniverseStartingSeason[]): UniverseSeasonSelection {
+  return { seasonKey: seasons[0]?.seasonKey ?? '', userTeamId: seasons[0]?.teams[0]?.teamId ?? '' };
 }
 
-export function firstTeamIdForSeason(
-  seasons: readonly UniverseStartingSeason[],
-  seasonKey: string,
-): string {
+export function firstTeamIdForSeason(seasons: readonly UniverseStartingSeason[], seasonKey: string): string {
   return seasons.find((season) => season.seasonKey === seasonKey)?.teams[0]?.teamId ?? '';
 }
 
-export function sameUniverseSetupTeam(
-  current: UniverseSetupTeam | null,
-  next: UniverseSetupTeam | null,
-): boolean {
-  return (
-    current?.teamId === next?.teamId &&
-    current?.name === next?.name &&
-    current?.seasonKey === next?.seasonKey
-  );
+export function sameUniverseSetupTeam(current: UniverseSetupTeam | null, next: UniverseSetupTeam | null): boolean {
+  return current?.teamId === next?.teamId && current?.name === next?.name && current?.seasonKey === next?.seasonKey;
 }

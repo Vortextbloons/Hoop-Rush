@@ -14,11 +14,7 @@
     controller,
     franchiseName,
     onLocked,
-  }: {
-    controller: HavocDraftController;
-    franchiseName?: (id: string) => string;
-    onLocked: () => void;
-  } = $props();
+  }: { controller: HavocDraftController; franchiseName?: (id: string) => string; onLocked: () => void } = $props();
   const run = $derived(controller.run);
   const draft = $derived(controller.draft);
   async function lock() {
@@ -48,18 +44,12 @@
       />
       <ActionRow class="mt-6">
         {#snippet primary()}
-          {#if run.comparisonStatus === 'complete'}<Button
-              disabled={controller.busy}
-              onclick={() => void controller.createDraft()}
-            >
+          {#if run.comparisonStatus === 'complete'}<Button disabled={controller.busy} onclick={() => void controller.createDraft()}>
               Draft another squad
             </Button>{/if}
         {/snippet}
         {#snippet secondary()}
-          <ActionLink
-            tone="secondary"
-            href={resolve(run.havocCursor >= 82 ? '/havoc/result' : '/havoc/run')}
-          >
+          <ActionLink tone="secondary" href={resolve(run.havocCursor >= 82 ? '/havoc/result' : '/havoc/run')}>
             {run.havocCursor >= 82 ? 'View season report' : 'Resume season'}
             <ArrowRight size={18} />
           </ActionLink>
@@ -78,11 +68,7 @@
     </PageHeader>
     <ActionRow class="mt-8">
       {#snippet primary()}
-        <Button
-          data-havoc-start
-          disabled={controller.busy}
-          onclick={() => void controller.createDraft()}
-        >
+        <Button data-havoc-start disabled={controller.busy} onclick={() => void controller.createDraft()}>
           <Zap size={18} />
           {controller.busy ? 'Opening draft…' : 'Draft your squad'}
         </Button>
@@ -90,19 +76,13 @@
     </ActionRow>
     <Disclosure summary="How does Havoc work?">
       <p class="h-copy">
-        One player per position, PG through C. One reroll for the whole draft. Rare powers can
-        backfire. Your locked five play 82 games with powers, then the same 82 without.
+        One player per position, PG through C. One reroll for the whole draft. Rare powers can backfire. Your locked five play 82 games with
+        powers, then the same 82 without.
       </p>
     </Disclosure>
   {/if}
   {#if controller.error !== null}<Alert tone="danger">
-      {controller.error}<Button
-        class="mt-3"
-        tone="secondary"
-        onclick={() => void controller.load()}
-      >
-        Try again
-      </Button>
+      {controller.error}<Button class="mt-3" tone="secondary" onclick={() => void controller.load()}>Try again</Button>
       {#if controller.isUnsupportedVersionError()}<Button
           class="mt-3"
           data-havoc-discard-stale

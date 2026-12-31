@@ -12,9 +12,7 @@
 
 <PageShell as="section" width="lg" padding="md" aria-label="Saved Cap Rush run">
   <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-    <ActionLink href={resolve('cap-rush/history/')} tone="ghost" size="sm">
-      ← Run history
-    </ActionLink>
+    <ActionLink href={resolve('cap-rush/history/')} tone="ghost" size="sm">← Run history</ActionLink>
     <p class="ui-micro break-all text-muted-foreground">{runId}</p>
   </div>
 
@@ -23,11 +21,7 @@
   {:else if state.report !== null}
     <CapRushReportView report={state.report} />
   {:else}
-    <EmptyState
-      kind="error"
-      title="Run unavailable"
-      message={state.error ?? `No completed Cap Rush run with id ${runId} was found.`}
-    >
+    <EmptyState kind="error" title="Run unavailable" message={state.error ?? `No completed Cap Rush run with id ${runId} was found.`}>
       {#snippet actions()}
         <ActionLink href={resolve('cap-rush/history/')}>Back to history</ActionLink>
       {/snippet}

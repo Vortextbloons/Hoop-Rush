@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'bun:test';
 import type { HavocLockLineupCommand, HavocRunState, Position } from '@hoop-rush/data-contracts';
-import { HAVOC_DRAFT_ROUNDS, HAVOC_SCHEMA_VERSION, canonicalJson, havocClaimKeyOf, havocLockLineupCommandSchema, havocLockedInputsSchema, havocPickCardCommandSchema, havocRerollOfferCommandSchema, havocRunStateSchema, playerIdSchema, seedSchema, seedFromString } from '@hoop-rush/data-contracts';
-import { buildFixtureBracket, buildHavocCard, buildHavocDraftPick, buildHavocDraftState, buildHavocRunState, buildHavocSourcePlayer } from '@hoop-rush/test-fixtures';
+import {
+  HAVOC_DRAFT_ROUNDS,
+  HAVOC_SCHEMA_VERSION,
+  canonicalJson,
+  havocClaimKeyOf,
+  havocLockLineupCommandSchema,
+  havocLockedInputsSchema,
+  havocPickCardCommandSchema,
+  havocRerollOfferCommandSchema,
+  havocRunStateSchema,
+  playerIdSchema,
+  seedSchema,
+  seedFromString,
+} from '@hoop-rush/data-contracts';
+import {
+  buildFixtureBracket,
+  buildHavocCard,
+  buildHavocDraftPick,
+  buildHavocDraftState,
+  buildHavocRunState,
+  buildHavocSourcePlayer,
+} from '@hoop-rush/test-fixtures';
 import type { HavocLockSources } from './api.ts';
 import { HavocCatalogCoverageError } from './api.ts';
 import { AdaptHavocCatalog } from './catalog.ts';
@@ -9,21 +29,22 @@ import { CreateHavocRunState } from './draft-commands.ts';
 import { HAVOC_MUTATION_DEFINITIONS, teamExclusiveMutationIdsOf } from './mutations.ts';
 import { ApplyHavocCommand } from './run-commands.ts';
 import { HavocStateDigest } from './state-digest.ts';
-import { HAVOC_TEST_RUN_SEED, buildHavocCatalogFixture, buildHavocCreateCommandFixture, buildHavocEnvironmentFixture, buildHavocEraProfileFixture } from './havoc-test-support.ts';
+import {
+  HAVOC_TEST_RUN_SEED,
+  buildHavocCatalogFixture,
+  buildHavocCreateCommandFixture,
+  buildHavocEnvironmentFixture,
+  buildHavocEraProfileFixture,
+} from './havoc-test-support.ts';
 
 const fixture = buildHavocCatalogFixture();
 const environment = buildHavocEnvironmentFixture(fixture.adapted);
-const lockSources: HavocLockSources = {
-  bracket: buildFixtureBracket(),
-  profile: buildHavocEraProfileFixture(),
-};
+const lockSources: HavocLockSources = { bracket: buildFixtureBracket(), profile: buildHavocEraProfileFixture() };
 
 function createDraftState(runSeedOverride?: string): HavocRunState {
   const command = buildHavocCreateCommandFixture(
     fixture,
-    runSeedOverride === undefined
-      ? {}
-      : { runSeed: seedSchema.parse(seedFromString(runSeedOverride)) },
+    runSeedOverride === undefined ? {} : { runSeed: seedSchema.parse(seedFromString(runSeedOverride)) },
   );
   return CreateHavocRunState(command, fixture.adapted, environment);
 }
@@ -42,11 +63,7 @@ function rerollCommand(state: HavocRunState, overrides: Record<string, unknown> 
   });
 }
 
-function pickCommand(
-  state: HavocRunState,
-  cardId: string,
-  overrides: Record<string, unknown> = {},
-) {
+function pickCommand(state: HavocRunState, cardId: string, overrides: Record<string, unknown> = {}) {
   const draft = state.draft;
   if (draft === null) throw new Error('no draft');
   return havocPickCardCommandSchema.parse({
@@ -77,12 +94,7 @@ function lockCommand(state: HavocRunState): HavocLockLineupCommand {
 function pickFirstCard(state: HavocRunState): HavocRunState {
   const card = state.draft?.cards[0];
   if (card === undefined) throw new Error('empty offer');
-  const outcome = ApplyHavocCommand(
-    state,
-    pickCommand(state, card.cardId),
-    environment,
-    lockSources,
-  );
+  const outcome = ApplyHavocCommand(state, pickCommand(state, card.cardId), environment, lockSources);
   expect(outcome.result.status).toBe('accepted');
   return outcome.state;
 }
@@ -168,12 +180,7 @@ describe('havoc draft command flow', () => {
     expect(first.state.draft?.rerollUsed).toBe(true);
     expect(first.state.draft?.offerIndex).toBe(1);
     expect(first.state.draft?.offerId).not.toBe(before);
-    const second = ApplyHavocCommand(
-      first.state,
-      rerollCommand(first.state),
-      environment,
-      lockSources,
-    );
+    const second = ApplyHavocCommand(first.state, rerollCommand(first.state), environment, lockSources);
     expect(second.result.status).toBe('rejected');
     expect(second.result.rejection?.code).toBe('reroll-spent');
     expect(second.state).toBe(first.state);
@@ -190,19 +197,9 @@ describe('havoc draft command flow', () => {
     const state = createDraftState();
     const card = state.draft?.cards[0];
     if (card === undefined) throw new Error('empty offer');
-    const stale = ApplyHavocCommand(
-      state,
-      pickCommand(state, card.cardId, { expectedRevision: 7 }),
-      environment,
-      lockSources,
-    );
+    const stale = ApplyHavocCommand(state, pickCommand(state, card.cardId, { expectedRevision: 7 }), environment, lockSources);
     expect(stale.result.rejection?.code).toBe('stale-revision');
-    const wrongRun = ApplyHavocCommand(
-      state,
-      pickCommand(state, card.cardId, { runId: 'other-run' }),
-      environment,
-      lockSources,
-    );
+    const wrongRun = ApplyHavocCommand(state, pickCommand(state, card.cardId, { runId: 'other-run' }), environment, lockSources);
     expect(wrongRun.result.rejection?.code).toBe('run-mismatch');
     const wrongOffer = ApplyHavocCommand(
       state,
@@ -211,12 +208,7 @@ describe('havoc draft command flow', () => {
       lockSources,
     );
     expect(wrongOffer.result.rejection?.code).toBe('offer-mismatch');
-    const unknown = ApplyHavocCommand(
-      state,
-      pickCommand(state, `hvc-${'f'.repeat(32)}`),
-      environment,
-      lockSources,
-    );
+    const unknown = ApplyHavocCommand(state, pickCommand(state, `hvc-${'f'.repeat(32)}`), environment, lockSources);
     expect(unknown.result.rejection?.code).toBe('unknown-card');
     for (const outcome of [stale, wrongRun, wrongOffer, unknown]) {
       expect(outcome.state).toBe(state);
@@ -229,12 +221,7 @@ describe('havoc draft command flow', () => {
     const card = state.draft?.cards[0];
     if (card === undefined) throw new Error('empty offer');
     const draftedClaim = havocClaimKeyOf(card.source.playerId, card.source.seasonKey ?? '');
-    const outcome = ApplyHavocCommand(
-      state,
-      pickCommand(state, card.cardId),
-      environment,
-      lockSources,
-    );
+    const outcome = ApplyHavocCommand(state, pickCommand(state, card.cardId), environment, lockSources);
     expect(outcome.result.status).toBe('accepted');
     const draft = outcome.state.draft;
     expect(draft?.round).toBe(2);
@@ -246,24 +233,14 @@ describe('havoc draft command flow', () => {
       seasonKey: card.source.seasonKey as NonNullable<typeof card.source.seasonKey>,
     });
     for (const next of draft?.cards ?? []) {
-      expect(havocClaimKeyOf(next.source.playerId, next.source.seasonKey ?? '')).not.toBe(
-        draftedClaim,
-      );
+      expect(havocClaimKeyOf(next.source.playerId, next.source.seasonKey ?? '')).not.toBe(draftedClaim);
     }
   });
 
   it('rejects picking a card whose claim was already drafted', () => {
     const offerId = `hvo-${'a'.repeat(32)}`;
-    const sharedSource = buildHavocSourcePlayer({
-      playerId: playerIdSchema.parse('p-dup-claim'),
-      positions: ['PG'],
-    });
-    const pickedCard = buildHavocCard({
-      slot: 'PG',
-      offerId,
-      cardId: `hvc-${'1'.repeat(32)}`,
-      source: sharedSource,
-    });
+    const sharedSource = buildHavocSourcePlayer({ playerId: playerIdSchema.parse('p-dup-claim'), positions: ['PG'] });
+    const pickedCard = buildHavocCard({ slot: 'PG', offerId, cardId: `hvc-${'1'.repeat(32)}`, source: sharedSource });
     const duplicateCard = buildHavocCard({
       slot: 'SG',
       offerId,
@@ -283,19 +260,13 @@ describe('havoc draft command flow', () => {
           slot: 'SG',
           offerId,
           cardId: `hvc-${'3'.repeat(32)}`,
-          source: buildHavocSourcePlayer({
-            playerId: playerIdSchema.parse('p-other'),
-            positions: ['SG'],
-          }),
+          source: buildHavocSourcePlayer({ playerId: playerIdSchema.parse('p-other'), positions: ['SG'] }),
         }),
         buildHavocCard({
           slot: 'SG',
           offerId,
           cardId: `hvc-${'4'.repeat(32)}`,
-          source: buildHavocSourcePlayer({
-            playerId: playerIdSchema.parse('p-third'),
-            positions: ['SG'],
-          }),
+          source: buildHavocSourcePlayer({ playerId: playerIdSchema.parse('p-third'), positions: ['SG'] }),
         }),
       ],
     });
@@ -326,10 +297,7 @@ describe('havoc draft command flow', () => {
           slot: 'PG',
           offerId,
           cardId: `hvc-${'5'.repeat(32)}`,
-          source: buildHavocSourcePlayer({
-            playerId: playerIdSchema.parse('p-positionless'),
-            positions: ['SG'],
-          }),
+          source: buildHavocSourcePlayer({ playerId: playerIdSchema.parse('p-positionless'), positions: ['SG'] }),
         }),
         buildHavocCard({ slot: 'PG', offerId, cardId: `hvc-${'6'.repeat(32)}` }),
         buildHavocCard({ slot: 'PG', offerId, cardId: `hvc-${'7'.repeat(32)}` }),
@@ -359,9 +327,7 @@ describe('havoc draft command flow', () => {
         cardId: `hvc-${'1'.repeat(32)}`,
         tier: 3,
         mutations: [{ mutationId: 'time-lord' }],
-        source: buildHavocSourcePlayer({
-          playerId: playerIdSchema.parse('p-time-lord-owner'),
-        }),
+        source: buildHavocSourcePlayer({ playerId: playerIdSchema.parse('p-time-lord-owner') }),
       }),
     });
     const blockedCard = buildHavocCard({
@@ -370,10 +336,7 @@ describe('havoc draft command flow', () => {
       cardId: `hvc-${'2'.repeat(32)}`,
       tier: 3,
       mutations: [{ mutationId: 'time-lord' }],
-      source: buildHavocSourcePlayer({
-        playerId: playerIdSchema.parse('p-time-lord-blocked'),
-        positions: ['SG'],
-      }),
+      source: buildHavocSourcePlayer({ playerId: playerIdSchema.parse('p-time-lord-blocked'), positions: ['SG'] }),
     });
     const draft = buildHavocDraftState({
       offerId,
@@ -414,14 +377,9 @@ describe('havoc draft command flow', () => {
         cardId: `hvc-${cardIndex}`,
         tier: 3,
         mutations: [{ mutationId: 'clone-army' }],
-        source: buildHavocSourcePlayer({
-          playerId: playerIdSchema.parse(playerId),
-          positions: [slot],
-        }),
+        source: buildHavocSourcePlayer({ playerId: playerIdSchema.parse(playerId), positions: [slot] }),
       });
-    const priorPick = buildHavocDraftPick(0, {
-      card: cloneCard('PG', '1'.repeat(32), 'p-clone-one'),
-    });
+    const priorPick = buildHavocDraftPick(0, { card: cloneCard('PG', '1'.repeat(32), 'p-clone-one') });
     const secondClone = cloneCard('SG', '2'.repeat(32), 'p-clone-two');
     const draft = buildHavocDraftState({
       offerId,
@@ -438,12 +396,7 @@ describe('havoc draft command flow', () => {
       ],
     });
     const state = buildHavocRunState({ draft });
-    const outcome = ApplyHavocCommand(
-      state,
-      pickCommand(state, secondClone.cardId),
-      environment,
-      lockSources,
-    );
+    const outcome = ApplyHavocCommand(state, pickCommand(state, secondClone.cardId), environment, lockSources);
     expect(outcome.result.status).toBe('accepted');
     expect(outcome.state.draft?.picks).toHaveLength(2);
   });
@@ -475,9 +428,7 @@ describe('havoc draft command flow', () => {
         for (const card of draft.cards) {
           for (const entry of card.mutations) {
             if (exclusive.has(entry.mutationId)) {
-              expect(owned.has(entry.mutationId), `${seed} offered ${entry.mutationId} twice`).toBe(
-                false,
-              );
+              expect(owned.has(entry.mutationId), `${seed} offered ${entry.mutationId} twice`).toBe(false);
             }
           }
         }
@@ -489,10 +440,7 @@ describe('havoc draft command flow', () => {
   it('locks the completed lineup into schema-valid frozen inputs', () => {
     const drafted = draftToCompletion(createDraftState());
     expect(drafted.draft?.status).toBe('complete');
-    const shortPicks = {
-      ...lockCommand(drafted),
-      picks: lockCommand(drafted).picks.slice(0, HAVOC_DRAFT_ROUNDS - 1),
-    };
+    const shortPicks = { ...lockCommand(drafted), picks: lockCommand(drafted).picks.slice(0, HAVOC_DRAFT_ROUNDS - 1) };
     const belowLock = ApplyHavocCommand(drafted, shortPicks, environment, lockSources);
     expect(belowLock.result.status).toBe('rejected');
     expect(belowLock.result.rejection?.code).toBe('incomplete-lineup');
@@ -500,9 +448,7 @@ describe('havoc draft command flow', () => {
       drafted,
       {
         ...lockCommand(drafted),
-        picks: lockCommand(drafted).picks.map((pick, index) =>
-          index === 0 ? { ...pick, cardId: `hvc-${'9'.repeat(32)}` } : pick,
-        ),
+        picks: lockCommand(drafted).picks.map((pick, index) => (index === 0 ? { ...pick, cardId: `hvc-${'9'.repeat(32)}` } : pick)),
       },
       environment,
       lockSources,
@@ -524,24 +470,12 @@ describe('havoc draft command flow', () => {
   });
 
   it('raises HavocCatalogCoverageError when the catalog cannot fill the draft', () => {
-    const keep = new Set([
-      'p-d-lakers-1980s-0',
-      'p-d-lakers-1980s-1',
-      'p-d-lakers-1980s-3',
-      'p-d-lakers-1980s-4',
-      'p-d-lakers-1980s-7',
-    ]);
-    const candidates = fixture.catalog.candidates.filter((candidate) =>
-      keep.has(candidate.playerId),
-    );
+    const keep = new Set(['p-d-lakers-1980s-0', 'p-d-lakers-1980s-1', 'p-d-lakers-1980s-3', 'p-d-lakers-1980s-4', 'p-d-lakers-1980s-7']);
+    const candidates = fixture.catalog.candidates.filter((candidate) => keep.has(candidate.playerId));
     expect(candidates).toHaveLength(keep.size);
     const thinCatalog = AdaptHavocCatalog({ ...fixture.catalog, candidates }, fixture.source);
     expect(() =>
-      CreateHavocRunState(
-        buildHavocCreateCommandFixture(fixture),
-        thinCatalog,
-        buildHavocEnvironmentFixture(thinCatalog),
-      ),
+      CreateHavocRunState(buildHavocCreateCommandFixture(fixture), thinCatalog, buildHavocEnvironmentFixture(thinCatalog)),
     ).toThrow(HavocCatalogCoverageError);
   });
 
@@ -549,12 +483,7 @@ describe('havoc draft command flow', () => {
     const state = createDraftState();
     const card = state.draft?.cards[0];
     if (card === undefined) throw new Error('empty offer');
-    const bareEnvironment = {
-      rngFactory: environment.rngFactory,
-      definitions: environment.definitions,
-    };
-    expect(() =>
-      ApplyHavocCommand(state, pickCommand(state, card.cardId), bareEnvironment, lockSources),
-    ).toThrow(/catalog/);
+    const bareEnvironment = { rngFactory: environment.rngFactory, definitions: environment.definitions };
+    expect(() => ApplyHavocCommand(state, pickCommand(state, card.cardId), bareEnvironment, lockSources)).toThrow(/catalog/);
   });
 });

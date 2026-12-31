@@ -83,8 +83,7 @@ export class HavocResultState {
       }
       const report = await this.service.readReport();
       if (this.isDestroyed()) return;
-      const comparison =
-        snapshot.run.comparisonStatus === 'complete' ? await this.service.readComparison() : null;
+      const comparison = snapshot.run.comparisonStatus === 'complete' ? await this.service.readComparison() : null;
       if (this.isDestroyed()) return;
       this.run = snapshot.run;
       this.report = report;
@@ -108,12 +107,7 @@ export class HavocResultState {
       await this.load();
       if (this.isDestroyed()) return;
       const run = this.run;
-      if (
-        !batch.cancelled &&
-        run !== null &&
-        run.normalCursor >= HAVOC_GAME_COUNT &&
-        run.comparisonStatus === 'running'
-      ) {
+      if (!batch.cancelled && run !== null && run.normalCursor >= HAVOC_GAME_COUNT && run.comparisonStatus === 'running') {
         await this.service.finalizeComparison();
         await this.load();
       } else if (batch.cancelled) {

@@ -1,5 +1,13 @@
 import { UNIVERSE_MAX_ROSTER_SIZE, playerVersionId as makePlayerVersionId } from '@hoop-rush/data-contracts';
-import type { UniverseDraftOrderSlot, UniverseDraftPickResult, UniverseDraftState, UniversePlayer, UniverseProspect, UniverseState, PlayerId } from '@hoop-rush/data-contracts';
+import type {
+  UniverseDraftOrderSlot,
+  UniverseDraftPickResult,
+  UniverseDraftState,
+  UniversePlayer,
+  UniverseProspect,
+  UniverseState,
+  PlayerId,
+} from '@hoop-rush/data-contracts';
 import { assignProgressionTrajectory } from '../../progression/index.ts';
 import { progressionTrajectoryForArc } from '../../prospect-gen/adapters.ts';
 import { contractYearlySalariesFor, rookieScaleDollarsForPick } from '../../offseason/index.ts';
@@ -39,9 +47,7 @@ export function _ledgerDraftPick(
     teamName: team?.displayName ?? slot.teamId,
     trueOverall: prospect.trueOverall,
     scoutedOverall,
-    ...(prospect.historicalPlayerId === undefined
-      ? {}
-      : { historicalPlayerId: prospect.historicalPlayerId }),
+    ...(prospect.historicalPlayerId === undefined ? {} : { historicalPlayerId: prospect.historicalPlayerId }),
     note: `Pick #${String(slot.pickNumber)} (R${String(slot.round)}): ${prospect.displayName} (${String(prospect.trueOverall)} OVR) to ${team?.displayName ?? slot.teamId}.`.slice(
       0,
       320,
@@ -69,9 +75,7 @@ export function _makeDraftPickResult(
     age: prospect.age,
     scoutedOverall: clamp(Math.round(scoutedOverall), 40, 99),
     trueOverall: prospect.trueOverall,
-    ...(prospect.historicalPlayerId === undefined
-      ? {}
-      : { historicalPlayerId: prospect.historicalPlayerId }),
+    ...(prospect.historicalPlayerId === undefined ? {} : { historicalPlayerId: prospect.historicalPlayerId }),
   };
 }
 
@@ -86,11 +90,7 @@ function graduateProspect(
   const nextSeasonKey = seasonKeyForYear(draft.draftYear);
   const playable = [...new Set([prospect.primaryPosition, ...prospect.playablePositions])].sort();
   const careerSeed = universeProgressionCareerSeed(state.runSeed, playerId);
-  const rookieScaleSalary = rookieScaleDollarsForPick(
-    pick.pickNumber,
-    draft.draftYear,
-    state.header.startedSeasonYear,
-  );
+  const rookieScaleSalary = rookieScaleDollarsForPick(pick.pickNumber, draft.draftYear, state.header.startedSeasonYear);
   const rookieRaisePercent = 5;
   return {
     playerId,
@@ -123,8 +123,7 @@ function graduateProspect(
         ? 80
         : prospect.identity?.characterTier === 'professional'
           ? 74
-          : prospect.identity?.characterTier === 'volatile' ||
-              prospect.identity?.characterTier === 'immature'
+          : prospect.identity?.characterTier === 'volatile' || prospect.identity?.characterTier === 'immature'
             ? 58
             : 70,
     ...(prospect.identity === undefined ? {} : { identity: prospect.identity }),
@@ -148,24 +147,13 @@ function graduateProspect(
   };
 }
 
-export function _completeDraft(
-  state: UniverseState,
-  draft: UniverseDraftState,
-  historicalCatalog?: UniverseHistoricalCatalog,
-): void {
+export function _completeDraft(state: UniverseState, draft: UniverseDraftState, historicalCatalog?: UniverseHistoricalCatalog): void {
   if (draft.completed) return;
   const hasHistoricalPicks = draft.picks.some((pick) => pick.historicalPlayerId !== undefined);
   if (hasHistoricalPicks && historicalCatalog === undefined) {
-    throw new Error(
-      'hot seat draft: historicalCatalog is required to graduate historical prospects',
-    );
+    throw new Error('hot seat draft: historicalCatalog is required to graduate historical prospects');
   }
-  const prospects = generateUniverseProspects(
-    state,
-    draft.draftYear,
-    draft.classSeed,
-    historicalCatalog,
-  );
+  const prospects = generateUniverseProspects(state, draft.draftYear, draft.classSeed, historicalCatalog);
   draft.completed = true;
   // Freeze the UDFA pool before graduation/roster trims move players
   // around, so the pool the user sees after the draft never reshuffles.
@@ -175,9 +163,7 @@ export function _completeDraft(
     const prospect = byId.get(pick.prospectId);
     if (prospect === undefined) continue;
     const playerId = (prospect.historicalPlayerId ?? prospect.prospectId) as PlayerId;
-    const existing = state.players.find(
-      (player) => player.playerId === pick.prospectId || player.playerId === playerId,
-    );
+    const existing = state.players.find((player) => player.playerId === pick.prospectId || player.playerId === playerId);
     if (existing !== undefined) continue;
     state.players.push(graduateProspect(state, draft, pick, prospect));
   }
@@ -192,8 +178,7 @@ export function _completeDraft(
         .filter((player) => player.teamId === team.teamId && rosterSlotOf(player) !== 'two-way')
         .sort(
           (left, right) =>
-            left.summaryRatings.overallRating - right.summaryRatings.overallRating ||
-            compareIds(left.playerId, right.playerId),
+            left.summaryRatings.overallRating - right.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
         );
       if (roster.length <= UNIVERSE_MAX_ROSTER_SIZE) break;
       const cut = roster[0];

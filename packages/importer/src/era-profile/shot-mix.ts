@@ -22,34 +22,20 @@ export interface PoolPlayerLike {
     cornerThreeFrequency?: number;
     aboveBreakThreeFrequency?: number;
   };
-  detailedRatings: {
-    freeThrow?: number;
-    passing?: number;
-  };
+  detailedRatings: { freeThrow?: number; passing?: number };
 }
 const round4 = (value: number): number => Math.round(value * 10000) / 10000;
-export function computePoolShotMix(
-  players: readonly PoolPlayerLike[],
-  leagueThreeRate: number,
-): ZoneMix {
+export function computePoolShotMix(players: readonly PoolPlayerLike[], leagueThreeRate: number): ZoneMix {
   const totalUsage = players.reduce((sum, p) => sum + (p.tendencies.usageRate ?? 0), 0) || 1.0;
   const weighted = (
-    zone:
-      | 'rimFrequency'
-      | 'shortMidFrequency'
-      | 'longMidFrequency'
-      | 'cornerThreeFrequency'
-      | 'aboveBreakThreeFrequency',
-  ) =>
-    players.reduce((sum, p) => sum + (p.tendencies[zone] ?? 0) * (p.tendencies.usageRate ?? 0), 0) /
-    totalUsage;
+    zone: 'rimFrequency' | 'shortMidFrequency' | 'longMidFrequency' | 'cornerThreeFrequency' | 'aboveBreakThreeFrequency',
+  ) => players.reduce((sum, p) => sum + (p.tendencies[zone] ?? 0) * (p.tendencies.usageRate ?? 0), 0) / totalUsage;
   const weightedRim = weighted('rimFrequency');
   const weightedShortMid = weighted('shortMidFrequency');
   const weightedLongMid = weighted('longMidFrequency');
   const weightedCorner = weighted('cornerThreeFrequency');
   const weightedAbove = weighted('aboveBreakThreeFrequency');
-  const total =
-    weightedRim + weightedShortMid + weightedLongMid + weightedCorner + weightedAbove || 1.0;
+  const total = weightedRim + weightedShortMid + weightedLongMid + weightedCorner + weightedAbove || 1.0;
   let mix: ZoneMix = {
     rim: weightedRim / total,
     shortMid: weightedShortMid / total,
@@ -85,14 +71,10 @@ export function poolShotMixAndAnchors(eraId: string, leagueThreeRate: number): S
   if (!fileExists(poolPath)) {
     throw new Error(`anchor pool missing: ${poolPath} (run compute_pools first)`);
   }
-  const pool = readJson(poolPath) as {
-    players: PoolPlayerLike[];
-  };
+  const pool = readJson(poolPath) as { players: PoolPlayerLike[] };
   const players = pool.players;
   const mix = computePoolShotMix(players, leagueThreeRate);
-  const ftMean =
-    players.reduce((sum, p) => sum + (p.detailedRatings.freeThrow ?? 50), 0) / players.length;
-  const passMean =
-    players.reduce((sum, p) => sum + (p.detailedRatings.passing ?? 50), 0) / players.length;
+  const ftMean = players.reduce((sum, p) => sum + (p.detailedRatings.freeThrow ?? 50), 0) / players.length;
+  const passMean = players.reduce((sum, p) => sum + (p.detailedRatings.passing ?? 50), 0) / players.length;
   return { mix, ftAnchor: Math.round(ftMean), passAnchor: Math.round(passMean) };
 }

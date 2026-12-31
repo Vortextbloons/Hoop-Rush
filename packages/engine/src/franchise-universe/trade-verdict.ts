@@ -50,9 +50,7 @@ export interface UniverseTradeVerdict {
   readonly rosterCountsAfter: readonly UniverseRosterCountAfterTrade[];
 }
 
-export function _universeTradePhaseRejection(
-  state: UniverseState,
-): UniverseCommandRejection | null {
+export function _universeTradePhaseRejection(state: UniverseState): UniverseCommandRejection | null {
   if (state.phase === 'regular-season') {
     if (state.season.completedRegularSlots >= state.header.tradeDeadlineSlot) {
       return {
@@ -63,10 +61,7 @@ export function _universeTradePhaseRejection(
     return null;
   }
   if (state.phase !== 'options-extensions-fa') {
-    return {
-      code: 'trade-locked',
-      message: `Trades are locked during ${state.phase}.`,
-    };
+    return { code: 'trade-locked', message: `Trades are locked during ${state.phase}.` };
   }
   return null;
 }
@@ -78,56 +73,60 @@ function rosterCountsAfterTrade(
 ): UniverseRosterCountAfterTrade[] {
   void index;
   const counts = _standardSlotCounts(state);
-  const slotByPlayer = new Map(
-    state.players.map((player) => [player.playerId as string, rosterSlotOf(player)]),
-  );
+  const slotByPlayer = new Map(state.players.map((player) => [player.playerId as string, rosterSlotOf(player)]));
   const standardDelta = (playerIds: readonly string[]): number =>
     playerIds.filter((playerId) => slotByPlayer.get(playerId) !== 'two-way').length;
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
     const side = proposal.sides[sideIndex];
     if (side === undefined) continue;
     const incoming = tradeIncomingRefs(proposal, sideIndex);
-    counts.set(
-      side.teamId,
-      (counts.get(side.teamId) ?? 0) -
-        standardDelta(side.playerIds) +
-        standardDelta(incoming.playerIds),
-    );
+    counts.set(side.teamId, (counts.get(side.teamId) ?? 0) - standardDelta(side.playerIds) + standardDelta(incoming.playerIds));
   }
   return [...counts.entries()].map(([teamId, count]) => ({ teamId, count }));
 }
 
-function twoWayCountsAfterTrade(
-  state: UniverseState,
-  proposal: TradeProposal,
-): Map<string, number> {
+function twoWayCountsAfterTrade(state: UniverseState, proposal: TradeProposal): Map<string, number> {
   const counts = _twoWayCounts(state);
-  const slotByPlayer = new Map(
-    state.players.map((player) => [player.playerId as string, rosterSlotOf(player)]),
-  );
+  const slotByPlayer = new Map(state.players.map((player) => [player.playerId as string, rosterSlotOf(player)]));
   const twoWayDelta = (playerIds: readonly string[]): number =>
     playerIds.filter((playerId) => slotByPlayer.get(playerId) === 'two-way').length;
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
     const side = proposal.sides[sideIndex];
     if (side === undefined) continue;
     const incoming = tradeIncomingRefs(proposal, sideIndex);
-    counts.set(
-      side.teamId,
-      (counts.get(side.teamId) ?? 0) -
-        twoWayDelta(side.playerIds) +
-        twoWayDelta(incoming.playerIds),
-    );
+    counts.set(side.teamId, (counts.get(side.teamId) ?? 0) - twoWayDelta(side.playerIds) + twoWayDelta(incoming.playerIds));
   }
   return counts;
+}
+
+export interface TradePayrollSnapshot {
+  readonly salaryByPlayer: ReadonlyMap<string, number>;
+  readonly payrollByTeam: ReadonlyMap<string, number>;
+}
+
+/** One-pass salary/payroll sums for repeated verdict checks over an unchanged state. */
+export function tradePayrollSnapshotOf(state: UniverseState): TradePayrollSnapshot {
+  const salaryByPlayer = new Map<string, number>();
+  const payrollByTeam = new Map<string, number>();
+  for (const player of state.players) {
+    salaryByPlayer.set(player.playerId, player.contract.salaryDollars);
+    payrollByTeam.set(player.teamId, (payrollByTeam.get(player.teamId) ?? 0) + player.contract.salaryDollars);
+  }
+  for (const buyout of state.buyouts) {
+    if (buyout.seasonKey !== state.seasonKey) continue;
+    payrollByTeam.set(buyout.teamId, (payrollByTeam.get(buyout.teamId) ?? 0) + buyout.dueThisSeasonDollars);
+  }
+  return { salaryByPlayer, payrollByTeam };
 }
 
 export function _hardCapViolationsForProposal(
   state: UniverseState,
   proposal: TradeProposal,
+  payroll?: TradePayrollSnapshot,
 ): UniverseTradeViolation[] {
   const violations: UniverseTradeViolation[] = [];
   const salaryOf = (playerId: string): number =>
-    state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
+    payroll?.salaryByPlayer.get(playerId) ?? state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
     const side = proposal.sides[sideIndex];
     if (side === undefined) continue;
@@ -135,7 +134,7 @@ export function _hardCapViolationsForProposal(
     const outgoingSalary = side.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
     const incomingSalary = incoming.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
     const projectedPayrollDollars =
-      universeTeamPayrollDollars(state, side.teamId) - outgoingSalary + incomingSalary;
+      (payroll?.payrollByTeam.get(side.teamId) ?? universeTeamPayrollDollars(state, side.teamId)) - outgoingSalary + incomingSalary;
     const message = universeHardCapViolationMessage(state, side.teamId, projectedPayrollDollars);
     if (message !== null) {
       violations.push({ code: 'hard-cap-exceeded', teamId: side.teamId, message });
@@ -155,14 +154,12 @@ export function _universeTradeVerdictWithIndex(
   const partnerSides = proposal.sides.filter((side) => side.teamId !== state.userTeamId);
   const partnerSide = partnerSides[0];
   const partnerTeamId = partnerSide?.teamId ?? null;
-  const nameOfTeam = (teamId: string): string =>
-    state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
+  const nameOfTeam = (teamId: string): string => state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
   const partnerName = partnerTeamId === null ? 'Partner' : nameOfTeam(partnerTeamId);
   const hardCapViolations = _hardCapViolationsForProposal(state, proposal);
   const refsExist = proposal.sides.every(
     (side) =>
-      side.playerIds.every((playerId) => index.playerById.has(playerId)) &&
-      side.assetIds.every((assetId) => index.assetById.has(assetId)),
+      side.playerIds.every((playerId) => index.playerById.has(playerId)) && side.assetIds.every((assetId) => index.assetById.has(assetId)),
   );
   const partnerAcceptances: UniverseTeamTradeAcceptance[] = refsExist
     ? partnerSides.flatMap((side) => {
@@ -171,15 +168,11 @@ export function _universeTradeVerdictWithIndex(
       })
     : [];
   const partnerAcceptance = partnerAcceptances[0] ?? null;
-  const userAcceptance =
-    refsExist && userSide !== undefined
-      ? _teamTradeAcceptanceWithIndex(index, proposal, state.userTeamId)
-      : null;
+  const userAcceptance = refsExist && userSide !== undefined ? _teamTradeAcceptanceWithIndex(index, proposal, state.userTeamId) : null;
   const rosterCountsAfter = rosterCountsAfterTrade(state, proposal, index);
   const rosterBounds = universeTradeRosterBoundsForPhase(state.phase);
   const baselineStandard = _standardSlotCounts(state);
-  const effectiveMinFor = (teamId: string): number =>
-    Math.min(rosterBounds.min, baselineStandard.get(teamId) ?? rosterBounds.min);
+  const effectiveMinFor = (teamId: string): number => Math.min(rosterBounds.min, baselineStandard.get(teamId) ?? rosterBounds.min);
   const rosterViolations = rosterCountsAfter.filter(
     (entry) => entry.count < effectiveMinFor(entry.teamId) || entry.count > rosterBounds.max,
   );
@@ -210,39 +203,23 @@ export function _universeTradeVerdictWithIndex(
   const rejectingAcceptance = partnerAcceptances.find((entry) => !entry.accepted) ?? null;
   const partnerRejectionMessage =
     rejectingAcceptance !== null
-      ? (rejectingAcceptance.reasons[0] ??
-        `${nameOfTeam(rejectingAcceptance.teamId)} rejected the trade package.`)
+      ? (rejectingAcceptance.reasons[0] ?? `${nameOfTeam(rejectingAcceptance.teamId)} rejected the trade package.`)
       : null;
 
-  const sidesMessage =
-    userSide === undefined || partnerSide === undefined
-      ? 'Trade needs your team and at least one partner team.'
-      : null;
+  const sidesMessage = userSide === undefined || partnerSide === undefined ? 'Trade needs your team and at least one partner team.' : null;
 
   let rejection: UniverseCommandRejection | null = phaseRejection;
   if (rejection === null && sidesMessage !== null) {
     rejection = { code: 'trade-invalid', message: sidesMessage };
   }
   if (rejection === null && !legality.legal) {
-    rejection = {
-      code: 'trade-illegal',
-      message: legality.violations[0]?.message.slice(0, 320) ?? 'Trade is not legal.',
-    };
+    rejection = { code: 'trade-illegal', message: legality.violations[0]?.message.slice(0, 320) ?? 'Trade is not legal.' };
   }
   if (rejection === null && hardCapViolations[0] !== undefined) {
-    rejection = {
-      code: hardCapViolations[0].code,
-      message: hardCapViolations[0].message.slice(0, 320),
-    };
+    rejection = { code: hardCapViolations[0].code, message: hardCapViolations[0].message.slice(0, 320) };
   }
-  if (
-    rejection === null &&
-    (partnerAcceptances.length !== partnerSides.length || userAcceptance === null)
-  ) {
-    rejection = {
-      code: 'trade-invalid',
-      message: sidesMessage ?? 'Trade needs your team and at least one partner team.',
-    };
+  if (rejection === null && (partnerAcceptances.length !== partnerSides.length || userAcceptance === null)) {
+    rejection = { code: 'trade-invalid', message: sidesMessage ?? 'Trade needs your team and at least one partner team.' };
   }
   if (rejection === null && fleecedAcceptance !== null && fleecedMessage !== null) {
     rejection = { code: 'trade-partner-fleeced', message: fleecedMessage };
@@ -258,16 +235,10 @@ export function _universeTradeVerdictWithIndex(
   }
   const firstRosterViolation = rosterViolations[0];
   if (rejection === null && firstRosterViolation !== undefined) {
-    rejection = {
-      code: 'trade-roster-invalid',
-      message: rosterMessage(firstRosterViolation),
-    };
+    rejection = { code: 'trade-roster-invalid', message: rosterMessage(firstRosterViolation) };
   }
   if (rejection === null && twoWayViolations[0] !== undefined) {
-    rejection = {
-      code: 'trade-roster-invalid',
-      message: twoWayViolations[0].message,
-    };
+    rejection = { code: 'trade-roster-invalid', message: twoWayViolations[0].message };
   }
 
   const reasons: string[] = [];
@@ -294,11 +265,7 @@ export function _universeTradeVerdictWithIndex(
     violations.push({ ...violation, message: violation.message.slice(0, 320) });
   }
   if (phaseRejection !== null) {
-    violations.push({
-      code: phaseRejection.code,
-      teamId: null,
-      message: phaseRejection.message.slice(0, 320),
-    });
+    violations.push({ code: phaseRejection.code, teamId: null, message: phaseRejection.message.slice(0, 320) });
   }
   if (sidesMessage !== null) {
     violations.push({ code: 'trade-invalid', teamId: null, message: sidesMessage });
@@ -318,25 +285,13 @@ export function _universeTradeVerdictWithIndex(
     });
   }
   if (userFleecingMessage !== null) {
-    violations.push({
-      code: 'trade-user-fleecing',
-      teamId: state.userTeamId,
-      message: userFleecingMessage.slice(0, 320),
-    });
+    violations.push({ code: 'trade-user-fleecing', teamId: state.userTeamId, message: userFleecingMessage.slice(0, 320) });
   }
   for (const entry of rosterViolations) {
-    violations.push({
-      code: 'trade-roster-invalid',
-      teamId: entry.teamId,
-      message: rosterMessage(entry).slice(0, 320),
-    });
+    violations.push({ code: 'trade-roster-invalid', teamId: entry.teamId, message: rosterMessage(entry).slice(0, 320) });
   }
   for (const entry of twoWayViolations) {
-    violations.push({
-      code: 'trade-roster-invalid',
-      teamId: entry.teamId,
-      message: entry.message.slice(0, 320),
-    });
+    violations.push({ code: 'trade-roster-invalid', teamId: entry.teamId, message: entry.message.slice(0, 320) });
   }
 
   return {
@@ -352,9 +307,7 @@ export function _universeTradeVerdictWithIndex(
     partnerAccepted:
       partnerSides.length > 0 &&
       partnerAcceptances.length === partnerSides.length &&
-      partnerAcceptances.every(
-        (entry) => entry.accepted && !entry.fleeced && !entry.youngCoreBlocked,
-      ) &&
+      partnerAcceptances.every((entry) => entry.accepted && !entry.fleeced && !entry.youngCoreBlocked) &&
       userAcceptance?.fleecing !== true,
     partnerTeamId,
     violations,
@@ -367,9 +320,6 @@ export function _universeTradeVerdictWithIndex(
   };
 }
 
-export function universeTradeVerdict(
-  state: UniverseState,
-  proposal: TradeProposal,
-): UniverseTradeVerdict {
+export function universeTradeVerdict(state: UniverseState, proposal: TradeProposal): UniverseTradeVerdict {
   return _universeTradeVerdictWithIndex(state, proposal, toTradeLeagueIndex(state));
 }

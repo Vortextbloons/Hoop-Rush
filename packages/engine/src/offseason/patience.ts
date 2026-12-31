@@ -1,5 +1,23 @@
-import type { StarPatienceBand, StarPatienceCheck, StarPatienceEvent, StarPatienceEventKind, StarPatienceFactValue, StarPatienceTimeline, StarPatienceTimelineRow, StarPlayoffResult } from '@hoop-rush/data-contracts';
-import { OFFSEASON_MAX_SALARY_DOLLARS, STAR_PATIENCE_CONTENT_MIN, STAR_PATIENCE_EXTENSION_REFUSAL_MIN, STAR_PATIENCE_INITIAL, STAR_PATIENCE_RESTLESS_MIN, starPatienceCheckSchema, starPatienceEventSchema, starPatienceTimelineSchema } from '@hoop-rush/data-contracts';
+import type {
+  StarPatienceBand,
+  StarPatienceCheck,
+  StarPatienceEvent,
+  StarPatienceEventKind,
+  StarPatienceFactValue,
+  StarPatienceTimeline,
+  StarPatienceTimelineRow,
+  StarPlayoffResult,
+} from '@hoop-rush/data-contracts';
+import {
+  OFFSEASON_MAX_SALARY_DOLLARS,
+  STAR_PATIENCE_CONTENT_MIN,
+  STAR_PATIENCE_EXTENSION_REFUSAL_MIN,
+  STAR_PATIENCE_INITIAL,
+  STAR_PATIENCE_RESTLESS_MIN,
+  starPatienceCheckSchema,
+  starPatienceEventSchema,
+  starPatienceTimelineSchema,
+} from '@hoop-rush/data-contracts';
 import { fairSalaryDollarsFor } from '../trade/valuation.ts';
 import { clamp, round1 } from '../domain/math.ts';
 import { expectedRoleForOverall, roleUtilityFor, type ProjectedRole } from './motivation.ts';
@@ -19,12 +37,7 @@ const PLAYOFF_DELTAS: Readonly<Record<StarPlayoffResult, number>> = {
   champion: 12,
 };
 
-const BAND_SEVERITY: Readonly<Record<StarPatienceBand, number>> = {
-  content: 0,
-  restless: 1,
-  'extension-refusal': 2,
-  'trade-demand': 3,
-};
+const BAND_SEVERITY: Readonly<Record<StarPatienceBand, number>> = { content: 0, restless: 1, 'extension-refusal': 2, 'trade-demand': 3 };
 
 function clampInt(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
@@ -164,12 +177,9 @@ function patienceEventFacts(input: {
   };
 }
 
-export function evaluateStarPatienceSeason(
-  input: StarPatienceSeasonInput,
-): StarPatienceSeasonEvaluation {
+export function evaluateStarPatienceSeason(input: StarPatienceSeasonInput): StarPatienceSeasonEvaluation {
   const wins = Math.round(clamp(input.team.wins, 0, 82));
-  const losses =
-    input.team.losses === undefined ? 82 - wins : Math.round(clamp(input.team.losses, 0, 82));
+  const losses = input.team.losses === undefined ? 82 - wins : Math.round(clamp(input.team.losses, 0, 82));
   const games = Math.max(1, wins + losses);
   const winPct = round4(wins / games);
   const winDelta = round1(clamp((winPct - 0.5) * 90, -28, 22));
@@ -220,15 +230,7 @@ export function evaluateStarPatienceSeason(
           previousPatience,
           band,
           previousBand,
-          summary: patienceEventSummary(
-            kind,
-            wins,
-            losses,
-            input.team.playoffResult,
-            previousPatience,
-            patience,
-            band,
-          ),
+          summary: patienceEventSummary(kind, wins, losses, input.team.playoffResult, previousPatience, patience, band),
           facts: patienceEventFacts({
             seasonYear: input.seasonYear,
             wins,
@@ -261,16 +263,7 @@ export function evaluateStarPatienceSeason(
     previousBand,
     band,
     delta,
-    breakdown: {
-      winDelta,
-      playoffDelta,
-      roleDelta,
-      contractDelta,
-      totalDelta,
-      winPct,
-      roleUtility,
-      expectedRoleUtility,
-    },
+    breakdown: { winDelta, playoffDelta, roleDelta, contractDelta, totalDelta, winPct, roleUtility, expectedRoleUtility },
     events,
   };
 }
@@ -296,10 +289,7 @@ export interface StarPatienceTimelineInput {
     readonly age: number;
     readonly salaryDollars: number;
   };
-  readonly team: {
-    readonly teamId: string;
-    readonly teamName: string;
-  };
+  readonly team: { readonly teamId: string; readonly teamName: string };
   readonly initialPatience?: number;
   readonly seasons: readonly StarPatienceTimelineSeasonInput[];
 }
@@ -352,8 +342,7 @@ export function runStarPatienceTimeline(input: StarPatienceTimelineInput): StarP
       }
     }
 
-    const losses =
-      season.teamLosses === undefined ? 82 - Math.round(season.teamWins) : season.teamLosses;
+    const losses = season.teamLosses === undefined ? 82 - Math.round(season.teamWins) : season.teamLosses;
     rows.push({
       seasonYear: season.seasonYear,
       teamWins: Math.round(season.teamWins),
@@ -400,8 +389,7 @@ export function runStarPatienceTimeline(input: StarPatienceTimelineInput): StarP
     events,
     extensionAccepted,
     extensionRefused,
-    tradeDemanded:
-      finalRow.band === 'trade-demand' || events.some((event) => event.kind === 'trade-demand'),
+    tradeDemanded: finalRow.band === 'trade-demand' || events.some((event) => event.kind === 'trade-demand'),
   });
 }
 
@@ -440,14 +428,7 @@ export function buildStarPatienceStressTest(input: {
     team: { teamId: input.subject.teamId, teamName: input.subject.teamName },
     initialPatience: STAR_PATIENCE_INITIAL,
     seasons: [
-      {
-        seasonYear: start,
-        teamWins: 28,
-        teamLosses: 54,
-        playoffResult: 'missed-playoffs',
-        role,
-        contractYearsRemaining: 3,
-      },
+      { seasonYear: start, teamWins: 28, teamLosses: 54, playoffResult: 'missed-playoffs', role, contractYearsRemaining: 3 },
       {
         seasonYear: start + 1,
         teamWins: 27,
@@ -457,22 +438,8 @@ export function buildStarPatienceStressTest(input: {
         contractYearsRemaining: 2,
         extensionOffered: true,
       },
-      {
-        seasonYear: start + 2,
-        teamWins: 30,
-        teamLosses: 52,
-        playoffResult: 'missed-playoffs',
-        role,
-        contractYearsRemaining: 1,
-      },
-      {
-        seasonYear: start + 3,
-        teamWins: 31,
-        teamLosses: 51,
-        playoffResult: 'missed-playoffs',
-        role,
-        contractYearsRemaining: 1,
-      },
+      { seasonYear: start + 2, teamWins: 30, teamLosses: 52, playoffResult: 'missed-playoffs', role, contractYearsRemaining: 1 },
+      { seasonYear: start + 3, teamWins: 31, teamLosses: 51, playoffResult: 'missed-playoffs', role, contractYearsRemaining: 1 },
     ],
   });
 
@@ -489,14 +456,7 @@ export function buildStarPatienceStressTest(input: {
     team: { teamId: input.subject.teamId, teamName: input.subject.teamName },
     initialPatience: STAR_PATIENCE_INITIAL,
     seasons: [
-      {
-        seasonYear: start,
-        teamWins: 58,
-        teamLosses: 24,
-        playoffResult: 'conference-finals',
-        role,
-        contractYearsRemaining: 3,
-      },
+      { seasonYear: start, teamWins: 58, teamLosses: 24, playoffResult: 'conference-finals', role, contractYearsRemaining: 3 },
       {
         seasonYear: start + 1,
         teamWins: 58,
@@ -506,22 +466,8 @@ export function buildStarPatienceStressTest(input: {
         contractYearsRemaining: 2,
         extensionOffered: true,
       },
-      {
-        seasonYear: start + 2,
-        teamWins: 60,
-        teamLosses: 22,
-        playoffResult: 'champion',
-        role,
-        contractYearsRemaining: 4,
-      },
-      {
-        seasonYear: start + 3,
-        teamWins: 62,
-        teamLosses: 20,
-        playoffResult: 'champion',
-        role,
-        contractYearsRemaining: 3,
-      },
+      { seasonYear: start + 2, teamWins: 60, teamLosses: 22, playoffResult: 'champion', role, contractYearsRemaining: 4 },
+      { seasonYear: start + 3, teamWins: 62, teamLosses: 20, playoffResult: 'champion', role, contractYearsRemaining: 3 },
     ],
   });
 
@@ -545,8 +491,7 @@ export function evaluateStarPatienceCheck(input: StarPatienceCheckInput): StarPa
     previousPatience: input.previousPatience ?? STAR_PATIENCE_INITIAL,
   });
   const wins = Math.round(clamp(input.team.wins, 0, 82));
-  const losses =
-    input.team.losses === undefined ? 82 - wins : Math.round(clamp(input.team.losses, 0, 82));
+  const losses = input.team.losses === undefined ? 82 - wins : Math.round(clamp(input.team.losses, 0, 82));
   return starPatienceCheckSchema.parse({
     playerId: input.player.playerId,
     playerName: input.player.displayName,

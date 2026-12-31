@@ -1,11 +1,7 @@
 <script lang="ts">
   import type { ProspectPortraitDescriptor } from '@hoop-rush/data-contracts';
   import { initialsOf } from '#lib/branding.js';
-  import {
-    gearOverlaySrc,
-    portraitImageSrc,
-    prettyPortraitTag,
-  } from '#lib/features/portrait-creator/portrait-creator.js';
+  import { gearOverlaySrc, portraitImageSrc, prettyPortraitTag } from '#lib/features/portrait-creator/portrait-creator.js';
 
   /**
    * Renders one portrait-deck descriptor: the slot's fictional face from

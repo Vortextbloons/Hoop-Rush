@@ -48,10 +48,7 @@
     <div class="ui-sim-action-cluster-utilities">{@render utilities()}</div>
   {/if}
   {#if primary !== null}
-    <div
-      class="ui-sim-action-cluster-primary"
-      data-state={primaryDisabled || primary.disabled === true ? 'disabled' : 'ready'}
-    >
+    <div class="ui-sim-action-cluster-primary" data-state={primaryDisabled || primary.disabled === true ? 'disabled' : 'ready'}>
       <Button
         tone={primary.tone ?? 'primary'}
         size="sm"

@@ -9,11 +9,7 @@ export function parseSeed(raw: string, invalidMessage?: string): Seed {
   }
   return raw as Seed;
 }
-export function requireSeed(
-  raw: string | null | undefined,
-  missingMessage: string,
-  invalidMessage?: string,
-): Seed {
+export function requireSeed(raw: string | null | undefined, missingMessage: string, invalidMessage?: string): Seed {
   if (raw === undefined || raw === null) throw new UsageError(missingMessage);
   return parseSeed(raw, invalidMessage);
 }
@@ -33,10 +29,7 @@ export interface ParsedArgs {
   positional: string[];
   options: Map<string, string | boolean>;
 }
-export function parseArgs(
-  argv: readonly string[],
-  declared: Readonly<Record<string, boolean>>,
-): ParsedArgs {
+export function parseArgs(argv: readonly string[], declared: Readonly<Record<string, boolean>>): ParsedArgs {
   const command: string[] = [];
   const positional: string[] = [];
   const options = new Map<string, string | boolean>();

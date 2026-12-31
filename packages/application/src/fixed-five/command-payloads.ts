@@ -1,4 +1,16 @@
-import { playerVersionId, type FixedFiveCommand, type FixedFiveCommandPayload, type FixedFiveDuelGameOutput, type FixedFiveParticipantId, type FixedFiveRoomMode, type FixedFiveRoomPhase, type FixedFiveRoomSnapshot, type FixedFiveShared82H2HGameOutput, type PlayersIndexEntry, type SlotIndex } from '@hoop-rush/data-contracts';
+import {
+  playerVersionId,
+  type FixedFiveCommand,
+  type FixedFiveCommandPayload,
+  type FixedFiveDuelGameOutput,
+  type FixedFiveParticipantId,
+  type FixedFiveRoomMode,
+  type FixedFiveRoomPhase,
+  type FixedFiveRoomSnapshot,
+  type FixedFiveShared82H2HGameOutput,
+  type PlayersIndexEntry,
+  type SlotIndex,
+} from '@hoop-rush/data-contracts';
 import { computeDueAutopick, isFixedFiveDraftTurn, type DraftReplay } from '@hoop-rush/engine';
 import { otherSeriesParticipant } from '../multiplayer/series-coordinator.ts';
 import type { DeadlineRecovery } from '../multiplayer/deadline-recovery.ts';
@@ -6,8 +18,7 @@ import { ordinalTimeoutCommandId } from '../multiplayer/in-memory-transport-supp
 import { isMissingFunctionError } from './verification-flow.ts';
 import type { FixedFiveSessionAssets } from './session-types.ts';
 
-export type PickCommandResolution =
-  { kind: 'command'; payload: FixedFiveCommandPayload } | { kind: 'error'; message: string };
+export type PickCommandResolution = { kind: 'command'; payload: FixedFiveCommandPayload } | { kind: 'error'; message: string };
 
 const WAIT_FOR_TURN_MESSAGE = 'Wait for your opponent to finish this pick.';
 
@@ -20,12 +31,7 @@ export function resolvePickCommand(input: {
 }): PickCommandResolution {
   const { selfId, mode, replay, player, slot } = input;
   const playerId = player.playerId;
-  const playerVersion = playerVersionId(
-    player.playerId,
-    player.franchiseId,
-    player.eraId,
-    player.seasonKey,
-  );
+  const playerVersion = playerVersionId(player.playerId, player.franchiseId, player.eraId, player.seasonKey);
   const hasOwn = (picks: readonly { participantId: FixedFiveParticipantId; playerId: string }[]) =>
     picks.some((pick) => pick.participantId === selfId && pick.playerId === playerId);
   const turnReady = (): PickCommandResolution | null =>
@@ -36,17 +42,11 @@ export function resolvePickCommand(input: {
       return { kind: 'error', message: 'Draft still syncing. Try again in a moment.' };
     }
     if (hasOwn(replay.state.picks)) {
-      return {
-        kind: 'command',
-        payload: { kind: 'sandbox-reposition', playerId, slotIndex: slot },
-      };
+      return { kind: 'command', payload: { kind: 'sandbox-reposition', playerId, slotIndex: slot } };
     }
     const turnError = turnReady();
     if (turnError) return turnError;
-    return {
-      kind: 'command',
-      payload: { kind: 'sandbox-place', playerId, playerVersionId: playerVersion, slotIndex: slot },
-    };
+    return { kind: 'command', payload: { kind: 'sandbox-place', playerId, playerVersionId: playerVersion, slotIndex: slot } };
   }
 
   if (mode === 'duel') {
@@ -56,42 +56,22 @@ export function resolvePickCommand(input: {
         return { kind: 'error', message: 'No active duel roll.' };
       }
       if (hasOwn(replay.state.picks)) {
-        return {
-          kind: 'command',
-          payload: { kind: 'duel-reposition', playerId, slotIndex: slot },
-        };
+        return { kind: 'command', payload: { kind: 'duel-reposition', playerId, slotIndex: slot } };
       }
       const turnError = turnReady();
       if (turnError) return turnError;
       return {
         kind: 'command',
-        payload: {
-          kind: 'duel-claim',
-          playerId,
-          slotIndex: slot,
-          franchiseId: roll.franchiseId,
-          eraId: roll.eraId,
-        },
+        payload: { kind: 'duel-claim', playerId, slotIndex: slot, franchiseId: roll.franchiseId, eraId: roll.eraId },
       };
     }
     if (replay.mode === 'sandbox-duel') {
       if (hasOwn(replay.state.picks)) {
-        return {
-          kind: 'command',
-          payload: { kind: 'duel-reposition', playerId, slotIndex: slot },
-        };
+        return { kind: 'command', payload: { kind: 'duel-reposition', playerId, slotIndex: slot } };
       }
       const turnError = turnReady();
       if (turnError) return turnError;
-      return {
-        kind: 'command',
-        payload: {
-          kind: 'sandbox-place',
-          playerId,
-          playerVersionId: playerVersion,
-          slotIndex: slot,
-        },
-      };
+      return { kind: 'command', payload: { kind: 'sandbox-place', playerId, playerVersionId: playerVersion, slotIndex: slot } };
     }
     return { kind: 'error', message: 'No active duel roll.' };
   }
@@ -100,9 +80,7 @@ export function resolvePickCommand(input: {
     return { kind: 'command', payload: { kind: 'classic-pick', playerId, slotIndex: slot } };
   }
   const draft = selfId === 'p1' ? replay.p1 : replay.p2;
-  const kind = draft.picks.some((pick) => pick.playerId === playerId)
-    ? 'classic-reposition'
-    : 'classic-pick';
+  const kind = draft.picks.some((pick) => pick.playerId === playerId) ? 'classic-reposition' : 'classic-pick';
   return { kind: 'command', payload: { kind, playerId, slotIndex: slot } };
 }
 
@@ -148,19 +126,13 @@ export function dueAutopickPayload(input: {
   };
 }
 
-export function duelWinnerOf(
-  output: FixedFiveDuelGameOutput | FixedFiveShared82H2HGameOutput,
-): FixedFiveParticipantId {
-  return output.result.winner === 'home'
-    ? output.homeParticipantId
-    : otherSeriesParticipant(output.homeParticipantId);
+export function duelWinnerOf(output: FixedFiveDuelGameOutput | FixedFiveShared82H2HGameOutput): FixedFiveParticipantId {
+  return output.result.winner === 'home' ? output.homeParticipantId : otherSeriesParticipant(output.homeParticipantId);
 }
 
 type GameResultOutput = FixedFiveDuelGameOutput | FixedFiveShared82H2HGameOutput;
 
-export function proposeGameResultPayload(
-  output: GameResultOutput,
-): Extract<FixedFiveCommandPayload, { kind: 'propose-game-result' }> {
+export function proposeGameResultPayload(output: GameResultOutput): Extract<FixedFiveCommandPayload, { kind: 'propose-game-result' }> {
   return {
     kind: 'propose-game-result',
     gameNumber: output.gameNumber,
@@ -175,12 +147,7 @@ export function confirmGameResultPayload(
   output: GameResultOutput,
   verified: boolean,
 ): Extract<FixedFiveCommandPayload, { kind: 'confirm-game-result' }> {
-  return {
-    kind: 'confirm-game-result',
-    gameNumber: output.gameNumber,
-    resultDigest: output.resultDigest,
-    verified,
-  };
+  return { kind: 'confirm-game-result', gameNumber: output.gameNumber, resultDigest: output.resultDigest, verified };
 }
 
 export function commandRejection(
@@ -189,10 +156,7 @@ export function commandRejection(
 ): { notice: string | null; error: string } | null {
   if (receipt.accepted) return null;
   if (receipt.rejectionCode === 'stale-revision') {
-    return {
-      notice: 'Stale command. Resyncing before retry.',
-      error: staleRevisionError(retried),
-    };
+    return { notice: 'Stale command. Resyncing before retry.', error: staleRevisionError(retried) };
   }
   return { notice: null, error: `Command rejected: ${receipt.rejectionCode ?? 'unknown'}` };
 }
@@ -215,18 +179,11 @@ export interface OverdueAutopickHost {
   retryMs: number;
   deadlineDue(cursor: string, now: number): boolean;
   deadlineResolve(input: Parameters<DeadlineRecovery['resolve']>[0]): Promise<void>;
-  commitFallback(
-    payload: DueAutopickPayload,
-    cursor: string,
-    revision: number,
-  ): Promise<{ stored: boolean; revision: number }>;
+  commitFallback(payload: DueAutopickPayload, cursor: string, revision: number): Promise<{ stored: boolean; revision: number }>;
   resolveTimeout(): Promise<{ accepted?: boolean } | null>;
   advanceRevision(revision: number): boolean;
   markReceiptsUnsupported(): void;
-  sendCommand(
-    payload: FixedFiveCommandPayload,
-    options: { actor: FixedFiveParticipantId; commandId: string },
-  ): Promise<boolean>;
+  sendCommand(payload: FixedFiveCommandPayload, options: { actor: FixedFiveParticipantId; commandId: string }): Promise<boolean>;
   sync(): Promise<void>;
   setError(message: string): void;
   friendlyError(error: unknown): string;
@@ -275,10 +232,7 @@ export async function resolveOverdueAutopick(host: OverdueAutopickHost): Promise
         if (isMissingFunctionError(error)) {
           fallback = true;
           host.markReceiptsUnsupported();
-          void host.sendCommand(payload, {
-            actor: participant,
-            commandId: ordinalTimeoutCommandId(deadline.cursor, ordinal),
-          });
+          void host.sendCommand(payload, { actor: participant, commandId: ordinalTimeoutCommandId(deadline.cursor, ordinal) });
           return;
         }
         if (!host.isDisposed()) {

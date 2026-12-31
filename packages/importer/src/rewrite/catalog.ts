@@ -2,20 +2,26 @@ import { join } from 'node:path';
 import { NBA_ROOT, PUBLIC_DATA } from '../config.ts';
 import { readJson, sha256Hex, writeJsonCompact } from '../json.ts';
 import { canonicalPlayerName } from '../identity.ts';
-import { asArray, asRecord, clamp, eraIdOf, numberOf, playerCandidateBaseOf, round1, round2, stringOf, type JsonRecord } from '../shared/catalog-records.ts';
+import {
+  asArray,
+  asRecord,
+  clamp,
+  eraIdOf,
+  numberOf,
+  playerCandidateBaseOf,
+  round1,
+  round2,
+  stringOf,
+  type JsonRecord,
+} from '../shared/catalog-records.ts';
 
 import catalogData from '../data/rewrite-catalog.json';
 
 const SCENARIOS = catalogData.scenarios as unknown as readonly ScenarioSeed[];
 const HISTORICAL_TEAM_NAMES = catalogData.historicalTeamNames as Readonly<
-  Record<
-    string,
-    Readonly<Record<string, { readonly displayName: string; readonly abbreviation: string }>>
-  >
+  Record<string, Readonly<Record<string, { readonly displayName: string; readonly abbreviation: string }>>>
 >;
-const SEASON_COACHES = catalogData.seasonCoaches as Readonly<
-  Record<string, Readonly<Record<string, string>>>
->;
+const SEASON_COACHES = catalogData.seasonCoaches as Readonly<Record<string, Readonly<Record<string, string>>>>;
 
 interface ScenarioSeed {
   readonly id: string;
@@ -33,14 +39,9 @@ interface ScenarioSeed {
   readonly realPlayoffWins: number;
   readonly realPlayoffLosses: number;
   readonly realPlayoffPointDifferential: number;
-  readonly realPlayoffFinish:
-    'missed' | 'first-round' | 'semifinals' | 'conference-finals' | 'finals' | 'champion';
+  readonly realPlayoffFinish: 'missed' | 'first-round' | 'semifinals' | 'conference-finals' | 'finals' | 'champion';
   readonly firstRoundBestOf: 5 | 7;
-  readonly realTeamRatings: {
-    readonly pace: number;
-    readonly offRtg: number;
-    readonly defRtg: number;
-  };
+  readonly realTeamRatings: { readonly pace: number; readonly offRtg: number; readonly defRtg: number };
 }
 
 interface RawPlayer {
@@ -134,8 +135,7 @@ function teamRealStatsOf(input: {
   readonly realLosses: number;
   readonly override?: ScenarioSeed['realTeamRatings'];
 }): JsonRecord {
-  const hasTeamStats =
-    input.stats.length > 0 && input.stats.some((line) => line.teamExternalId !== '');
+  const hasTeamStats = input.stats.length > 0 && input.stats.some((line) => line.teamExternalId !== '');
   const games = Math.max(1, input.realWins + input.realLosses);
   const totals = input.stats.reduce(
     (sum, line) => ({
@@ -149,17 +149,13 @@ function teamRealStatsOf(input: {
     }),
     { points: 0, rebounds: 0, offensiveRebounds: 0, assists: 0, turnovers: 0, fga: 0, fta: 0 },
   );
-  const ordered = [...input.roster].sort(
-    (left, right) => numberOf(right.anchors.minutesPerGame) - numberOf(left.anchors.minutesPerGame),
-  );
+  const ordered = [...input.roster].sort((left, right) => numberOf(right.anchors.minutesPerGame) - numberOf(left.anchors.minutesPerGame));
   const benchPointsEstimate = ordered.slice(5).reduce((sum, player) => {
-    const points =
-      numberOf(player.anchors.pointsPerGame) * numberOf(player.anchors.gamesPlayed, 82);
+    const points = numberOf(player.anchors.pointsPerGame) * numberOf(player.anchors.gamesPlayed, 82);
     return sum + points;
   }, 0);
   const rosterPointsEstimate = ordered.reduce((sum, player) => {
-    const points =
-      numberOf(player.anchors.pointsPerGame) * numberOf(player.anchors.gamesPlayed, 82);
+    const points = numberOf(player.anchors.pointsPerGame) * numberOf(player.anchors.gamesPlayed, 82);
     return sum + points;
   }, 0);
   const estimatedPointsPerGame = rosterPointsEstimate / games;
@@ -168,9 +164,7 @@ function teamRealStatsOf(input: {
     : Math.max(1, games * (input.override?.pace ?? 96));
   const pace = round1(possessions / games);
   const pointsForRating = hasTeamStats ? totals.points : estimatedPointsPerGame * games;
-  const offRtg = input.override
-    ? round1(input.override.offRtg)
-    : round1((pointsForRating / possessions) * 100);
+  const offRtg = input.override ? round1(input.override.offRtg) : round1((pointsForRating / possessions) * 100);
   const defRtg = input.override ? round1(input.override.defRtg) : round1(offRtg - 0.2);
   const netRtg = round1(offRtg - defRtg);
   const homeGames = Math.round(games / 2);
@@ -243,9 +237,7 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
     }
     const players = rosterRaw.map(rawPlayerOf);
     const eraId = eraIdOf(seed.seasonKey);
-    const teamMetaByExternalId = new Map<string, JsonRecord>(
-      teamsRaw.map((team) => [stringOf(team.externalId), team]),
-    );
+    const teamMetaByExternalId = new Map<string, JsonRecord>(teamsRaw.map((team) => [stringOf(team.externalId), team]));
     const teamExternalIds = [...new Set(players.map((player) => player.teamExternalId))].sort();
     const statsByTeam = new Map<string, RawSeasonStats[]>();
     for (const line of statsRaw) {
@@ -261,13 +253,8 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
       const meta = teamMetaByExternalId.get(externalId) ?? {};
       const colorsRaw = asRecord(meta.colors);
       const historical = HISTORICAL_TEAM_NAMES[seed.seasonKey]?.[franchiseId];
-      const displayName =
-        historical?.displayName ??
-        modernNameByFranchise.get(franchiseId) ??
-        stringOf(meta.name, franchiseId);
-      const abbreviation =
-        historical?.abbreviation ??
-        stringOf(meta.abbreviation, franchiseId.slice(0, 3).toUpperCase());
+      const displayName = historical?.displayName ?? modernNameByFranchise.get(franchiseId) ?? stringOf(meta.name, franchiseId);
+      const abbreviation = historical?.abbreviation ?? stringOf(meta.abbreviation, franchiseId.slice(0, 3).toUpperCase());
       const conferenceRaw = stringOf(meta.conference, 'East').toLowerCase();
       const conference = conferenceRaw === 'west' ? 'west' : 'east';
       const winPct = numberOf(standings[externalId], 0.5);
@@ -308,10 +295,7 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
         ...(coachName !== undefined ? { coachName } : {}),
         abbreviation,
         conference,
-        colors: {
-          primary: stringOf(colorsRaw.primary, '#f97316'),
-          secondary: stringOf(colorsRaw.secondary, '#f5f5f4'),
-        },
+        colors: { primary: stringOf(colorsRaw.primary, '#f97316'), secondary: stringOf(colorsRaw.secondary, '#f5f5f4') },
         realWins,
         realLosses,
         realWinPct: round2(realWins / 82),
@@ -323,30 +307,16 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
     if (scenarioTeam === undefined) {
       throw new Error(`Rewrite: scenario team ${seed.franchiseId} missing from ${seed.seasonKey}`);
     }
-    const scenarioRoster = players.filter(
-      (player) =>
-        player.teamExternalId === teamExternalIdFor(seed.franchiseId, franchiseByExternalId),
-    );
+    const scenarioRoster = players.filter((player) => player.teamExternalId === teamExternalIdFor(seed.franchiseId, franchiseByExternalId));
     const lastName = seed.characterName.split(' ').at(-1) ?? seed.characterName;
     const starRaw =
-      scenarioRoster.find(
-        (player) => `${player.firstName} ${player.lastName}` === seed.characterName,
-      ) ??
-      scenarioRoster.find((player) =>
-        `${player.firstName} ${player.lastName}`.includes(lastName),
-      ) ??
-      [...scenarioRoster].sort(
-        (left, right) =>
-          numberOf(right.anchors.pointsPerGame) - numberOf(left.anchors.pointsPerGame),
-      )[0];
+      scenarioRoster.find((player) => `${player.firstName} ${player.lastName}` === seed.characterName) ??
+      scenarioRoster.find((player) => `${player.firstName} ${player.lastName}`.includes(lastName)) ??
+      [...scenarioRoster].sort((left, right) => numberOf(right.anchors.pointsPerGame) - numberOf(left.anchors.pointsPerGame))[0];
     if (starRaw === undefined) {
       throw new Error(`Rewrite: real star ${seed.characterName} missing for ${seed.id}`);
     }
-    const [starFirstName, starLastName] = canonicalPlayerName(
-      starRaw.externalId,
-      starRaw.firstName,
-      starRaw.lastName,
-    );
+    const [starFirstName, starLastName] = canonicalPlayerName(starRaw.externalId, starRaw.firstName, starRaw.lastName);
     const realStar = {
       playerId: `p-${starRaw.externalId}`,
       displayName: `${starFirstName} ${starLastName}`.trim(),
@@ -389,29 +359,17 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
 
   const catalogVersion = 'rewrite-catalog-v1';
   const dataVersion = stringOf(manifest.dataVersion, 'rewrite-local');
-  const content = {
-    schemaVersion: 1,
-    catalogVersion,
-    dataVersion,
-    scenarios,
-  };
+  const content = { schemaVersion: 1, catalogVersion, dataVersion, scenarios };
   return { catalog: content, scenarioCount: scenarios.length, playerCount };
 }
 
-function seasonLeaguePaceOf(
-  seasonDir: string,
-  teams: readonly { readonly realStats: { readonly pace?: unknown } }[],
-): number {
+function seasonLeaguePaceOf(seasonDir: string, teams: readonly { readonly realStats: { readonly pace?: unknown } }[]): number {
   try {
     const rows = asArray(readJson(join(seasonDir, 'stints.json'))).map(asRecord);
     let possessions = 0;
     let minutes = 0;
     for (const row of rows) {
-      possessions +=
-        numberOf(row.fga) +
-        0.44 * numberOf(row.fta) +
-        numberOf(row.turnovers) -
-        numberOf(row.offensiveRebounds);
+      possessions += numberOf(row.fga) + 0.44 * numberOf(row.fta) + numberOf(row.turnovers) - numberOf(row.offensiveRebounds);
       minutes += numberOf(row.minutes);
     }
     if (minutes <= 0 || possessions <= 0) throw new Error('empty stint totals');
@@ -422,10 +380,7 @@ function seasonLeaguePaceOf(
   }
 }
 
-function teamExternalIdFor(
-  franchiseId: string,
-  franchiseByExternalId: ReadonlyMap<string, string>,
-): string {
+function teamExternalIdFor(franchiseId: string, franchiseByExternalId: ReadonlyMap<string, string>): string {
   for (const [externalId, mapped] of franchiseByExternalId) {
     if (mapped === franchiseId) return externalId;
   }
@@ -443,11 +398,5 @@ export function writeRewriteCatalog(): {
   const path = join(PUBLIC_DATA, 'rewrite', 'catalog.json');
   writeJsonCompact(path, catalog);
   const text = JSON.stringify(catalog);
-  return {
-    path,
-    scenarioCount,
-    playerCount,
-    contentHash: sha256Hex(text),
-    bytes: Buffer.byteLength(text, 'utf8'),
-  };
+  return { path, scenarioCount, playerCount, contentHash: sha256Hex(text), bytes: Buffer.byteLength(text, 'utf8') };
 }

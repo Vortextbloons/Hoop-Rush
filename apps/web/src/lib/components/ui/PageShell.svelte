@@ -17,12 +17,6 @@
   } & HTMLAttributes<HTMLElement> = $props();
 </script>
 
-<svelte:element
-  this={as}
-  {...rest}
-  class={['ui-shell', className]}
-  data-width={width}
-  data-padding={padding}
->
+<svelte:element this={as} {...rest} class={['ui-shell', className]} data-width={width} data-padding={padding}>
   {@render children?.()}
 </svelte:element>

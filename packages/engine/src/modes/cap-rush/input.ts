@@ -1,5 +1,12 @@
 import type { CapRushLockedInputs, HavocGameInput, HavocVersionSet } from '@hoop-rush/data-contracts';
-import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, HAVOC_SEED_DERIVATION_VERSION, capRushGameSeed, havocGameInputSchema } from '@hoop-rush/data-contracts';
+import {
+  HAVOC_MUTATION_CATALOG_VERSION,
+  HAVOC_RULES_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  HAVOC_SEED_DERIVATION_VERSION,
+  capRushGameSeed,
+  havocGameInputSchema,
+} from '@hoop-rush/data-contracts';
 
 export function capRushBattleVersionSet(locked: CapRushLockedInputs): HavocVersionSet {
   return {
@@ -17,10 +24,7 @@ export function capRushBattleVersionSet(locked: CapRushLockedInputs): HavocVersi
   };
 }
 
-export function buildCapRushGameInput(input: {
-  readonly locked: CapRushLockedInputs;
-  readonly gameNumber: number;
-}): HavocGameInput {
+export function buildCapRushGameInput(input: { readonly locked: CapRushLockedInputs; readonly gameNumber: number }): HavocGameInput {
   const { locked, gameNumber } = input;
   const entry = locked.schedule[gameNumber - 1];
   if (entry === undefined) {

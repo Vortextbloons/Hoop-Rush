@@ -12,17 +12,7 @@ export function planPlayerMove(
 ): LineupRepositionPlan | null {
   if (!Number.isInteger(targetSlot) || targetSlot < 0 || targetSlot > 4) return null;
   return planLineupReposition(
-    slots.flatMap((player, slotIndex) =>
-      player
-        ? [
-            {
-              playerId: player.playerId,
-              positions: player.positionsPlayable,
-              slotIndex,
-            },
-          ]
-        : [],
-    ),
+    slots.flatMap((player, slotIndex) => (player ? [{ playerId: player.playerId, positions: player.positionsPlayable, slotIndex }] : [])),
     { playerId: subject.playerId, positions: subject.positionsPlayable },
     targetSlot,
   );

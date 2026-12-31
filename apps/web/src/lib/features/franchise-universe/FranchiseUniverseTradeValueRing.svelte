@@ -8,13 +8,7 @@
     accent = 'var(--hs-rim)',
     selected = false,
     class: className = '',
-  }: {
-    overall: number | null;
-    size?: 'sm' | 'md' | 'lg';
-    accent?: string;
-    selected?: boolean;
-    class?: string;
-  } = $props();
+  }: { overall: number | null; size?: 'sm' | 'md' | 'lg'; accent?: string; selected?: boolean; class?: string } = $props();
 
   const radius = 42;
   const circumference = 2 * Math.PI * radius;
@@ -24,9 +18,7 @@
   const dash = $derived((circumference * pct) / 100);
   // One overall color system across Hot Seat: tier color by rating, gold only
   // while the asset is selected in the Trade Room.
-  const stroke = $derived(
-    selected ? TRADE_GOLD : numeric === null ? accent : overallRingColor(numeric),
-  );
+  const stroke = $derived(selected ? TRADE_GOLD : numeric === null ? accent : overallRingColor(numeric));
 </script>
 
 <span
@@ -39,13 +31,7 @@
 >
   <svg viewBox="0 0 100 100" aria-hidden="true">
     <circle class="trade-ring-track" cx="50" cy="50" r={radius}></circle>
-    <circle
-      class="trade-ring-progress"
-      cx="50"
-      cy="50"
-      r={radius}
-      stroke-dasharray={`${dash} ${circumference}`}
-    ></circle>
+    <circle class="trade-ring-progress" cx="50" cy="50" r={radius} stroke-dasharray={`${dash} ${circumference}`}></circle>
   </svg>
   <span class="trade-ring-copy grid place-items-center leading-none text-center">
     <strong>{numeric ?? '—'}</strong>
@@ -135,12 +121,7 @@
   }
 
   .trade-ring[data-selected='true'] {
-    background: radial-gradient(
-      circle at 50% 44%,
-      rgb(255 218 70 / 0.16) 0%,
-      rgb(255 218 70 / 0.04) 56%,
-      transparent 72%
-    );
+    background: radial-gradient(circle at 50% 44%, rgb(255 218 70 / 0.16) 0%, rgb(255 218 70 / 0.04) 56%, transparent 72%);
     border-radius: 999px;
     filter: drop-shadow(0 0 10px rgb(255 218 70 / 0.22));
   }

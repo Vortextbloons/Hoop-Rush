@@ -98,17 +98,10 @@ function completedSeries(facts: SeriesAchievementFacts): CompletedSeries | null 
   if (p1Wins !== 4 && p2Wins !== 4) return null;
   const participantWins = facts.participantId === 'p1' ? p1Wins : p2Wins;
   if (participantWins !== 4) return null;
-  return {
-    participantWins,
-    opponentWins: facts.participantId === 'p1' ? p2Wins : p1Wins,
-    opponentId: otherSeat(facts.participantId),
-  };
+  return { participantWins, opponentWins: facts.participantId === 'p1' ? p2Wins : p1Wins, opponentId: otherSeat(facts.participantId) };
 }
 
-function winsThroughGame(
-  facts: SeriesAchievementFacts,
-  throughGame: number,
-): { participantWins: number; opponentWins: number } {
+function winsThroughGame(facts: SeriesAchievementFacts, throughGame: number): { participantWins: number; opponentWins: number } {
   let p1Wins = 0;
   let p2Wins = 0;
   for (const game of facts.games) {
@@ -116,10 +109,7 @@ function winsThroughGame(
     if (game.winner === 'p1') p1Wins += 1;
     else p2Wins += 1;
   }
-  return {
-    participantWins: facts.participantId === 'p1' ? p1Wins : p2Wins,
-    opponentWins: facts.participantId === 'p1' ? p2Wins : p1Wins,
-  };
+  return { participantWins: facts.participantId === 'p1' ? p1Wins : p2Wins, opponentWins: facts.participantId === 'p1' ? p2Wins : p1Wins };
 }
 
 function formatDollars(value: number): string {
@@ -127,9 +117,7 @@ function formatDollars(value: number): string {
   return `$${grouped}`;
 }
 
-export function evaluateSeriesAchievements(
-  facts: SeriesAchievementFacts,
-): MultiplayerAchievement[] {
+export function evaluateSeriesAchievements(facts: SeriesAchievementFacts): MultiplayerAchievement[] {
   const series = completedSeries(facts);
   if (series === null) return [];
   const achievements: MultiplayerAchievement[] = [];
@@ -137,26 +125,13 @@ export function evaluateSeriesAchievements(
   const afterFour = winsThroughGame(facts, 4);
 
   if (afterFour.participantWins === 1 && afterFour.opponentWins === 3) {
-    achievements.push({
-      id: 'cleveland-this-is-for-you',
-      evidence: 'Came back from 1–3 to win 4–3',
-    });
+    achievements.push({ id: 'cleveland-this-is-for-you', evidence: 'Came back from 1–3 to win 4–3' });
   }
-  if (
-    series.opponentWins === 3 &&
-    afterThree.participantWins === 0 &&
-    afterThree.opponentWins === 3
-  ) {
-    achievements.push({
-      id: 'the-reverse-sweep',
-      evidence: 'Won four straight after falling behind 0–3',
-    });
+  if (series.opponentWins === 3 && afterThree.participantWins === 0 && afterThree.opponentWins === 3) {
+    achievements.push({ id: 'the-reverse-sweep', evidence: 'Won four straight after falling behind 0–3' });
   }
   if (series.opponentWins === 0) {
-    achievements.push({
-      id: 'bring-out-the-brooms',
-      evidence: 'Swept the series 4–0',
-    });
+    achievements.push({ id: 'bring-out-the-brooms', evidence: 'Swept the series 4–0' });
   }
 
   const finalGame = facts.games[facts.games.length - 1];
@@ -173,9 +148,7 @@ export function evaluateSeriesAchievements(
   ) {
     achievements.push({
       id: 'dame-time',
-      evidence:
-        `Won Game 7 by one point ` +
-        `(${String(finalGame.homeScore)}-${String(finalGame.awayScore)})`,
+      evidence: `Won Game 7 by one point ` + `(${String(finalGame.homeScore)}-${String(finalGame.awayScore)})`,
     });
   }
 
@@ -188,9 +161,7 @@ export function evaluateSeriesAchievements(
   ) {
     achievements.push({
       id: 'upset-of-the-year',
-      evidence:
-        `Won with a ${String(participantOverall)} average original OVR lineup ` +
-        `against ${String(opponentOverall)}`,
+      evidence: `Won with a ${String(participantOverall)} average original OVR lineup ` + `against ${String(opponentOverall)}`,
     });
   }
 
@@ -206,30 +177,18 @@ export function evaluateSeriesAchievements(
     opponentPlayerId.length > 0 &&
     rematch.previousOpponentPlayerId === opponentPlayerId
   ) {
-    achievements.push({
-      id: 'the-revenge-tour',
-      evidence: 'Won the rematch after dropping the first series',
-    });
+    achievements.push({ id: 'the-revenge-tour', evidence: 'Won the rematch after dropping the first series' });
   }
 
   return achievements;
 }
 
-export function evaluateSharedSeasonAchievements(
-  facts: SharedSeasonAchievementFacts,
-): MultiplayerAchievement[] {
+export function evaluateSharedSeasonAchievements(facts: SharedSeasonAchievementFacts): MultiplayerAchievement[] {
   if (!facts.sharedWithHuman || facts.wins !== 82 || facts.losses !== 0) return [];
-  return [
-    {
-      id: 'the-splash-brothers',
-      evidence: 'Went 82–0 in a shared season',
-    },
-  ];
+  return [{ id: 'the-splash-brothers', evidence: 'Went 82–0 in a shared season' }];
 }
 
-export function evaluateCapRushMultiplayerAchievements(
-  facts: CapRushMultiplayerAchievementFacts,
-): MultiplayerAchievement[] {
+export function evaluateCapRushMultiplayerAchievements(facts: CapRushMultiplayerAchievementFacts): MultiplayerAchievement[] {
   if (facts.participantId === facts.rivalId) return [];
   const achievements: MultiplayerAchievement[] = [];
   const participantSpend = facts.totalSpendDollars?.[facts.participantId];
@@ -257,14 +216,9 @@ export function evaluateCapRushMultiplayerAchievements(
   if (
     facts.headToHead.length === 2 &&
     headToHeadIds.size === 2 &&
-    facts.headToHead.every(
-      (game) => game.gameId.length > 0 && game.winnerSeat === facts.participantId,
-    )
+    facts.headToHead.every((game) => game.gameId.length > 0 && game.winnerSeat === facts.participantId)
   ) {
-    achievements.push({
-      id: 'season-sweep',
-      evidence: 'Won both regular-season matchups against your rival',
-    });
+    achievements.push({ id: 'season-sweep', evidence: 'Won both regular-season matchups against your rival' });
   }
 
   const finals = facts.finals;
@@ -275,10 +229,7 @@ export function evaluateCapRushMultiplayerAchievements(
     finals.participantTeamId !== finals.rivalTeamId &&
     finals.winnerTeamId === finals.participantTeamId
   ) {
-    achievements.push({
-      id: 'the-finals-rematch',
-      evidence: 'Beat your rival in the Cap Rush Finals',
-    });
+    achievements.push({ id: 'the-finals-rematch', evidence: 'Beat your rival in the Cap Rush Finals' });
   }
 
   return achievements;

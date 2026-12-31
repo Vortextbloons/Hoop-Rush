@@ -8,13 +8,8 @@ import { compareIds } from './util.ts';
  * rollover) or a pick that changed hands kills the offer even inside
  * its clock; acceptance validation would reject it anyway.
  */
-function incomingOfferOwnershipStale(
-  state: UniverseState,
-  offer: UniverseIncomingTradeOffer,
-): boolean {
-  const teamByPlayer = new Map(
-    state.players.map((player) => [player.playerId as string, player.teamId]),
-  );
+function incomingOfferOwnershipStale(state: UniverseState, offer: UniverseIncomingTradeOffer): boolean {
+  const teamByPlayer = new Map(state.players.map((player) => [player.playerId as string, player.teamId]));
   const ownerByAsset = new Map(state.draftAssets.map((asset) => [asset.pickId, asset.ownerTeamId]));
   for (const side of offer.proposal.sides) {
     for (const playerId of side.playerIds) {
@@ -37,11 +32,7 @@ function incomingOfferOwnershipStale(
  * rollover resets the slot counter but not the season key, phase, or
  * ownership facts above.
  */
-export function isUniverseIncomingOfferExpired(
-  state: UniverseState,
-  offer: UniverseIncomingTradeOffer,
-  asOfSlot?: number,
-): boolean {
+export function isUniverseIncomingOfferExpired(state: UniverseState, offer: UniverseIncomingTradeOffer, asOfSlot?: number): boolean {
   if (offer.status !== 'pending') return false;
   if (offer.seasonKey !== state.seasonKey) return true;
   if (incomingOfferOwnershipStale(state, offer)) return true;
@@ -90,10 +81,7 @@ export function expireUniverseIncomingOffers(state: UniverseState, asOfSlot?: nu
 /** Live offers from the offseason window (pending, in-season, unexpired). */
 export function universeHasLiveOffseasonOffer(state: UniverseState): boolean {
   return state.incomingTradeOffers.some(
-    (offer) =>
-      offer.status === 'pending' &&
-      offer.marketWindow === 'offseason' &&
-      !isUniverseIncomingOfferExpired(state, offer),
+    (offer) => offer.status === 'pending' && offer.marketWindow === 'offseason' && !isUniverseIncomingOfferExpired(state, offer),
   );
 }
 
@@ -114,19 +102,14 @@ export function universePendingIncomingOffers(state: UniverseState): UniverseInc
  */
 export function universeTradeDirectionFor(state: UniverseState): UniverseTradeDirection {
   const standings = computeUniverseStandings(state);
-  const row = [...standings.east, ...standings.west].find(
-    (entry) => entry.teamId === state.userTeamId,
-  );
+  const row = [...standings.east, ...standings.west].find((entry) => entry.teamId === state.userTeamId);
   const games = (row?.wins ?? 0) + (row?.losses ?? 0);
   const winPct =
     games > 0
       ? (row?.wins ?? 0) / games
-      : (state.history[state.history.length - 1]?.standings.find(
-          (entry) => entry.teamId === state.userTeamId,
-        )?.wins ?? 41) / 82;
+      : (state.history[state.history.length - 1]?.standings.find((entry) => entry.teamId === state.userTeamId)?.wins ?? 41) / 82;
   const roster = state.players.filter((player) => player.teamId === state.userTeamId);
-  const avgAge =
-    roster.length === 0 ? 27 : roster.reduce((sum, player) => sum + player.age, 0) / roster.length;
+  const avgAge = roster.length === 0 ? 27 : roster.reduce((sum, player) => sum + player.age, 0) / roster.length;
   const mandateKind = state.header.ownerMandate.kind;
   const contenderMandate =
     mandateKind === 'win-championship' ||

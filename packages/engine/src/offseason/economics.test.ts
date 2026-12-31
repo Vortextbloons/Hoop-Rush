@@ -1,7 +1,44 @@
 import { describe, expect, it } from 'bun:test';
-import { OFFSEASON_BIRD_MAX_CONTRACT_YEARS, OFFSEASON_CAP_LINE_DOLLARS, OFFSEASON_FIRST_APRON_DOLLARS, OFFSEASON_MAX_CONTRACT_YEARS, OFFSEASON_MAX_SALARY_DOLLARS, OFFSEASON_SECOND_APRON_DOLLARS, OFFSEASON_TAX_LINE_DOLLARS, franchiseIdSchema, playerIdSchema, seedFromString, seedSchema, tradeLeagueSnapshotSchema, type TradePlayer } from '@hoop-rush/data-contracts';
+import {
+  OFFSEASON_BIRD_MAX_CONTRACT_YEARS,
+  OFFSEASON_CAP_LINE_DOLLARS,
+  OFFSEASON_FIRST_APRON_DOLLARS,
+  OFFSEASON_MAX_CONTRACT_YEARS,
+  OFFSEASON_MAX_SALARY_DOLLARS,
+  OFFSEASON_SECOND_APRON_DOLLARS,
+  OFFSEASON_TAX_LINE_DOLLARS,
+  franchiseIdSchema,
+  playerIdSchema,
+  seedFromString,
+  seedSchema,
+  tradeLeagueSnapshotSchema,
+  type TradePlayer,
+} from '@hoop-rush/data-contracts';
 import { validateTrade } from '../trade/legality.ts';
-import { applyEarlyExtension, buildContractOffer, buildExtensionRecord, buildOffseasonCapSheet, contractGuaranteedDollarsFor, contractSalaryScheduleDollars, contractTotalDollarsFor, decideOption, evaluateEarlyExtensionDecision, evaluateOfferLegality, isNoTradeClauseEligible, maxContractYearsForContractType, maxRaisePercentForContractType, maxSalaryDollarsForPlayer, maxSalaryDollarsForServiceYears, maxSalaryTierForServiceYears, offseasonApronPenaltyForPayroll, offseasonCapRulesFor, offseasonLuxuryTaxFor, rookieScaleDollarsForPick, yearsOfServiceForPlayer, type OffseasonOfferPlayerInfo } from './index.ts';
+import {
+  applyEarlyExtension,
+  buildContractOffer,
+  buildExtensionRecord,
+  buildOffseasonCapSheet,
+  contractGuaranteedDollarsFor,
+  contractSalaryScheduleDollars,
+  contractTotalDollarsFor,
+  decideOption,
+  evaluateEarlyExtensionDecision,
+  evaluateOfferLegality,
+  isNoTradeClauseEligible,
+  maxContractYearsForContractType,
+  maxRaisePercentForContractType,
+  maxSalaryDollarsForPlayer,
+  maxSalaryDollarsForServiceYears,
+  maxSalaryTierForServiceYears,
+  offseasonApronPenaltyForPayroll,
+  offseasonCapRulesFor,
+  offseasonLuxuryTaxFor,
+  rookieScaleDollarsForPick,
+  yearsOfServiceForPlayer,
+  type OffseasonOfferPlayerInfo,
+} from './index.ts';
 
 const SEED = seedSchema.parse(seedFromString('offseason-economics-test-seed'));
 const SEASON_YEAR = 2026;
@@ -11,14 +48,7 @@ const makeOfferId = (() => {
 })();
 
 function offerFor(input: {
-  readonly contractType:
-    | 'cap-space'
-    | 'bird-rights'
-    | 'room-exception'
-    | 'full-mle'
-    | 'taxpayer-mle'
-    | 'veteran-minimum'
-    | 'rookie-scale';
+  readonly contractType: 'cap-space' | 'bird-rights' | 'room-exception' | 'full-mle' | 'taxpayer-mle' | 'veteran-minimum' | 'rookie-scale';
   readonly salaryDollars: number;
   readonly years: number;
   readonly option?: 'none' | 'team' | 'player' | 'early-termination';
@@ -47,20 +77,12 @@ function legality(
   return evaluateOfferLegality({
     capSheet: sheet,
     offer,
-    player: {
-      playerId: 'p-1',
-      age: 27,
-      overall: 80,
-      incumbentTeamId: null,
-      birdRights: false,
-      ...player,
-    },
+    player: { playerId: 'p-1', age: 27, overall: 80, incumbentTeamId: null, birdRights: false, ...player },
     seasonYear: SEASON_YEAR,
   });
 }
 
-const codes = (result: ReturnType<typeof legality>): string[] =>
-  result.violations.map((violation) => violation.code);
+const codes = (result: ReturnType<typeof legality>): string[] => result.violations.map((violation) => violation.code);
 
 describe('season-growing modern cap economics', () => {
   it('grows cap, tax, aprons, max tiers and exceptions by season', () => {
@@ -79,9 +101,7 @@ describe('season-growing modern cap economics', () => {
     expect(later.taxLineDollars).toBeLessThan(later.firstApronDollars);
     expect(later.firstApronDollars).toBeLessThan(later.secondApronDollars);
     expect(offseasonCapRulesFor(2012, 2012).salaryCapDollars).toBe(OFFSEASON_CAP_LINE_DOLLARS);
-    expect(offseasonCapRulesFor(2013, 2012).salaryCapDollars).toBeGreaterThan(
-      OFFSEASON_CAP_LINE_DOLLARS,
-    );
+    expect(offseasonCapRulesFor(2013, 2012).salaryCapDollars).toBeGreaterThan(OFFSEASON_CAP_LINE_DOLLARS);
   });
 
   it('prices and enforces 25/30/35 service max tiers', () => {
@@ -99,22 +119,10 @@ describe('season-growing modern cap economics', () => {
 
     const sheet = buildOffseasonCapSheet({ teamId: 'alpha', payrollDollars: 50_000_000 });
     const player = { age: 27, yearsOfService: 8 } as const;
-    expect(
-      codes(
-        legality(
-          sheet,
-          offerFor({ contractType: 'cap-space', salaryDollars: 38_000_000, years: 4 }),
-          player,
-        ),
-      ),
-    ).toContain('salary-above-player-max');
-    expect(
-      legality(
-        sheet,
-        offerFor({ contractType: 'cap-space', salaryDollars: 37_500_000, years: 4 }),
-        player,
-      ).legal,
-    ).toBe(true);
+    expect(codes(legality(sheet, offerFor({ contractType: 'cap-space', salaryDollars: 38_000_000, years: 4 }), player))).toContain(
+      'salary-above-player-max',
+    );
+    expect(legality(sheet, offerFor({ contractType: 'cap-space', salaryDollars: 37_500_000, years: 4 }), player).legal).toBe(true);
   });
 });
 
@@ -124,9 +132,7 @@ describe('raises, Bird Rights length, options, and clauses', () => {
       contractSalaryScheduleDollars({
         salaryDollars: 10_000_000,
         yearsRemaining: 5,
-        salaryScheduleDollars: Array.from({ length: 5 }, (_, index) =>
-          Math.round(10_000_000 * (1 + (index * 8) / 100)),
-        ),
+        salaryScheduleDollars: Array.from({ length: 5 }, (_, index) => Math.round(10_000_000 * (1 + (index * 8) / 100))),
       }),
     ).toEqual([10_000_000, 10_800_000, 11_600_000, 12_400_000, 13_200_000]);
     expect(maxContractYearsForContractType('bird-rights')).toBe(OFFSEASON_BIRD_MAX_CONTRACT_YEARS);
@@ -134,52 +140,18 @@ describe('raises, Bird Rights length, options, and clauses', () => {
     expect(maxRaisePercentForContractType('bird-rights')).toBe(8);
     expect(maxRaisePercentForContractType('full-mle')).toBe(5);
 
-    const birdOffer = offerFor({
-      contractType: 'bird-rights',
-      salaryDollars: 10_000_000,
-      years: 5,
-      raisePercent: 8,
-      option: 'player',
-    });
+    const birdOffer = offerFor({ contractType: 'bird-rights', salaryDollars: 10_000_000, years: 5, raisePercent: 8, option: 'player' });
     expect(birdOffer.years).toBe(5);
     expect(birdOffer.totalDollars).toBe(contractTotalDollarsFor(10_000_000, 5, 8));
-    expect(birdOffer.guaranteedDollars).toBe(
-      contractGuaranteedDollarsFor(10_000_000, 5, 'player', 8),
-    );
-    const aboveSecond = buildOffseasonCapSheet({
-      teamId: 'alpha',
-      payrollDollars: 190_000_000,
-      birdRightsFreeAgentIds: ['p-1'],
-    });
-    expect(
-      legality(aboveSecond, birdOffer, {
-        age: 32,
-        incumbentTeamId: 'alpha',
-        birdRights: true,
-      }).legal,
-    ).toBe(true);
-    expect(() =>
-      offerFor({ contractType: 'bird-rights', salaryDollars: 10_000_000, years: 6 }),
-    ).toThrow();
-    expect(() =>
-      offerFor({ contractType: 'cap-space', salaryDollars: 10_000_000, years: 5 }),
-    ).toThrow();
-    expect(() =>
-      offerFor({
-        contractType: 'cap-space',
-        salaryDollars: 10_000_000,
-        years: 4,
-        raisePercent: 6,
-      }),
-    ).toThrow();
+    expect(birdOffer.guaranteedDollars).toBe(contractGuaranteedDollarsFor(10_000_000, 5, 'player', 8));
+    const aboveSecond = buildOffseasonCapSheet({ teamId: 'alpha', payrollDollars: 190_000_000, birdRightsFreeAgentIds: ['p-1'] });
+    expect(legality(aboveSecond, birdOffer, { age: 32, incumbentTeamId: 'alpha', birdRights: true }).legal).toBe(true);
+    expect(() => offerFor({ contractType: 'bird-rights', salaryDollars: 10_000_000, years: 6 })).toThrow();
+    expect(() => offerFor({ contractType: 'cap-space', salaryDollars: 10_000_000, years: 5 })).toThrow();
+    expect(() => offerFor({ contractType: 'cap-space', salaryDollars: 10_000_000, years: 4, raisePercent: 6 })).toThrow();
 
     const sheet = buildOffseasonCapSheet({ teamId: 'alpha', payrollDollars: 100_000_000 });
-    const offer = offerFor({
-      contractType: 'cap-space',
-      salaryDollars: 10_000_000,
-      years: 4,
-      raisePercent: 5,
-    });
+    const offer = offerFor({ contractType: 'cap-space', salaryDollars: 10_000_000, years: 4, raisePercent: 5 });
     expect(legality(sheet, offer).legal).toBe(true);
     const rawOverRaise = {
       ...offer,
@@ -191,12 +163,7 @@ describe('raises, Bird Rights length, options, and clauses', () => {
   });
 
   it('supports early termination options decided by the player', () => {
-    const etoOffer = offerFor({
-      contractType: 'cap-space',
-      salaryDollars: 10_000_000,
-      years: 3,
-      option: 'early-termination',
-    });
+    const etoOffer = offerFor({ contractType: 'cap-space', salaryDollars: 10_000_000, years: 3, option: 'early-termination' });
     expect(etoOffer.option).toBe('early-termination');
     expect(etoOffer.guaranteedDollars).toBe(20_000_000);
 
@@ -242,44 +209,24 @@ describe('raises, Bird Rights length, options, and clauses', () => {
     expect(isNoTradeClauseEligible({ yearsOfService: 7, birdRights: true })).toBe(false);
     expect(isNoTradeClauseEligible({ yearsOfService: 8, birdRights: true })).toBe(true);
     expect(isNoTradeClauseEligible({ yearsOfService: 10, birdRights: false })).toBe(false);
-    expect(
-      isNoTradeClauseEligible({
-        yearsOfService: 10,
-        birdRights: true,
-        incumbentTeamId: 'alpha',
-        teamId: 'beta',
-      }),
-    ).toBe(false);
+    expect(isNoTradeClauseEligible({ yearsOfService: 10, birdRights: true, incumbentTeamId: 'alpha', teamId: 'beta' })).toBe(false);
 
-    const aboveSecond = buildOffseasonCapSheet({
-      teamId: 'alpha',
-      payrollDollars: 190_000_000,
-      birdRightsFreeAgentIds: ['p-1'],
-    });
+    const aboveSecond = buildOffseasonCapSheet({ teamId: 'alpha', payrollDollars: 190_000_000, birdRightsFreeAgentIds: ['p-1'] });
     expect(
-      legality(
-        aboveSecond,
-        offerFor({
-          contractType: 'bird-rights',
-          salaryDollars: 20_000_000,
-          years: 3,
-          noTradeClause: true,
-        }),
-        { age: 32, incumbentTeamId: 'alpha', birdRights: true },
-      ).legal,
+      legality(aboveSecond, offerFor({ contractType: 'bird-rights', salaryDollars: 20_000_000, years: 3, noTradeClause: true }), {
+        age: 32,
+        incumbentTeamId: 'alpha',
+        birdRights: true,
+      }).legal,
     ).toBe(true);
     expect(
       codes(
-        legality(
-          aboveSecond,
-          offerFor({
-            contractType: 'bird-rights',
-            salaryDollars: 20_000_000,
-            years: 3,
-            noTradeClause: true,
-          }),
-          { age: 27, yearsOfService: 7, incumbentTeamId: 'alpha', birdRights: true },
-        ),
+        legality(aboveSecond, offerFor({ contractType: 'bird-rights', salaryDollars: 20_000_000, years: 3, noTradeClause: true }), {
+          age: 27,
+          yearsOfService: 7,
+          incumbentTeamId: 'alpha',
+          birdRights: true,
+        }),
       ),
     ).toContain('no-trade-clause-ineligible');
 
@@ -291,13 +238,7 @@ describe('raises, Bird Rights length, options, and clauses', () => {
       overall: 86,
       positions: ['PF'],
       yearsOfService: 12,
-      contract: {
-        salaryDollars: 20_000_000,
-        yearsRemaining: 2,
-        rookieScale: false,
-        option: false,
-        birdRights: true,
-      },
+      contract: { salaryDollars: 20_000_000, yearsRemaining: 2, rookieScale: false, option: false, birdRights: true },
     };
     const decision = evaluateEarlyExtensionDecision({
       player: veteran,
@@ -307,12 +248,7 @@ describe('raises, Bird Rights length, options, and clauses', () => {
       patience: 80,
       seed: SEED,
     });
-    const extension = buildExtensionRecord({
-      player: veteran,
-      team: { teamId: 'alpha', displayName: 'Alpha' },
-      decision,
-      patience: 80,
-    });
+    const extension = buildExtensionRecord({ player: veteran, team: { teamId: 'alpha', displayName: 'Alpha' }, decision, patience: 80 });
     const extended = applyEarlyExtension(veteran, extension);
     if (decision.accepted === true) expect(extended.contract.noTradeClause).toBe(true);
     else expect(extended).toBe(veteran);
@@ -349,28 +285,14 @@ describe('raises, Bird Rights length, options, and clauses', () => {
           age: 26,
           overall: 78,
           positions: ['SG'],
-          contract: {
-            salaryDollars: 30_000_000,
-            yearsRemaining: 2,
-            rookieScale: false,
-            option: false,
-            birdRights: false,
-          },
+          contract: { salaryDollars: 30_000_000, yearsRemaining: 2, rookieScale: false, option: false, birdRights: false },
         },
       ],
     });
     const verdict = validateTrade(snapshot, {
       sides: [
-        {
-          teamId: franchiseIdSchema.parse('alpha'),
-          playerIds: [playerIdSchema.parse('alpha-star')],
-          assetIds: [],
-        },
-        {
-          teamId: franchiseIdSchema.parse('beta'),
-          playerIds: [playerIdSchema.parse('beta-role')],
-          assetIds: [],
-        },
+        { teamId: franchiseIdSchema.parse('alpha'), playerIds: [playerIdSchema.parse('alpha-star')], assetIds: [] },
+        { teamId: franchiseIdSchema.parse('beta'), playerIds: [playerIdSchema.parse('beta-role')], assetIds: [] },
       ],
     });
     expect(verdict.legal).toBe(false);
@@ -385,28 +307,18 @@ describe('luxury tax and apron penalties', () => {
     expect(offseasonLuxuryTaxFor(taxLine + 2_000_000, SEASON_YEAR).billDollars).toBe(3_000_000);
     const bill = offseasonLuxuryTaxFor(taxLine + 20_000_000, SEASON_YEAR);
     expect(bill.overTaxDollars).toBe(20_000_000);
-    expect(bill.billDollars).toBe(
-      5_000_000 * 1.5 + 5_000_000 * 1.75 + 5_000_000 * 2.5 + 5_000_000 * 3.25,
-    );
+    expect(bill.billDollars).toBe(5_000_000 * 1.5 + 5_000_000 * 1.75 + 5_000_000 * 2.5 + 5_000_000 * 3.25);
     expect(bill.brackets).toHaveLength(4);
-    const repeater = offseasonLuxuryTaxFor(taxLine + 2_000_000, SEASON_YEAR, SEASON_YEAR, {
-      repeater: true,
-    });
+    const repeater = offseasonLuxuryTaxFor(taxLine + 2_000_000, SEASON_YEAR, SEASON_YEAR, { repeater: true });
     expect(repeater.billDollars).toBe(5_000_000);
     expect(repeater.brackets[0]?.rate).toBe(2.5);
   });
 
   it('includes apron hard caps, aggregation blocks, and frozen first-round picks', () => {
-    const firstApron = offseasonApronPenaltyForPayroll(
-      OFFSEASON_FIRST_APRON_DOLLARS + 1,
-      SEASON_YEAR,
-    );
+    const firstApron = offseasonApronPenaltyForPayroll(OFFSEASON_FIRST_APRON_DOLLARS + 1, SEASON_YEAR);
     expect(firstApron.hardCappedAt).toBe('first-apron');
     expect(firstApron.draftPickPenalty).toBe('none');
-    const secondApron = offseasonApronPenaltyForPayroll(
-      OFFSEASON_SECOND_APRON_DOLLARS + 1,
-      SEASON_YEAR,
-    );
+    const secondApron = offseasonApronPenaltyForPayroll(OFFSEASON_SECOND_APRON_DOLLARS + 1, SEASON_YEAR);
     expect(secondApron.hardCappedAt).toBe('second-apron');
     expect(secondApron.tradeAggregationBlocked).toBe(true);
     expect(secondApron.draftPickPenalty).toBe('frozen-first-rounder');
@@ -417,11 +329,7 @@ describe('luxury tax and apron penalties', () => {
     const snapshot = tradeLeagueSnapshotSchema.parse({
       schemaVersion: 1,
       seasonYear: SEASON_YEAR,
-      apronThresholds: {
-        salaryCapDollars: 1_000_000,
-        firstApronDollars: 5_000_000,
-        secondApronDollars: 10_000_000,
-      },
+      apronThresholds: { salaryCapDollars: 1_000_000, firstApronDollars: 5_000_000, secondApronDollars: 10_000_000 },
       teams: [
         { teamId: 'alpha', displayName: 'Alpha', wins: 41, losses: 41, draftAssets: [] },
         { teamId: 'beta', displayName: 'Beta', wins: 41, losses: 41, draftAssets: [] },
@@ -434,13 +342,7 @@ describe('luxury tax and apron penalties', () => {
           age: 27,
           overall: 80,
           positions: ['SF'],
-          contract: {
-            salaryDollars: 20_000_000,
-            yearsRemaining: 2,
-            rookieScale: false,
-            option: false,
-            birdRights: false,
-          },
+          contract: { salaryDollars: 20_000_000, yearsRemaining: 2, rookieScale: false, option: false, birdRights: false },
         },
         {
           playerId: 'b-1',
@@ -449,28 +351,14 @@ describe('luxury tax and apron penalties', () => {
           age: 27,
           overall: 80,
           positions: ['SF'],
-          contract: {
-            salaryDollars: 25_000_000,
-            yearsRemaining: 2,
-            rookieScale: false,
-            option: false,
-            birdRights: false,
-          },
+          contract: { salaryDollars: 25_000_000, yearsRemaining: 2, rookieScale: false, option: false, birdRights: false },
         },
       ],
     });
     const result = validateTrade(snapshot, {
       sides: [
-        {
-          teamId: franchiseIdSchema.parse('alpha'),
-          playerIds: [playerIdSchema.parse('a-1')],
-          assetIds: [],
-        },
-        {
-          teamId: franchiseIdSchema.parse('beta'),
-          playerIds: [playerIdSchema.parse('b-1')],
-          assetIds: [],
-        },
+        { teamId: franchiseIdSchema.parse('alpha'), playerIds: [playerIdSchema.parse('a-1')], assetIds: [] },
+        { teamId: franchiseIdSchema.parse('beta'), playerIds: [playerIdSchema.parse('b-1')], assetIds: [] },
       ],
     });
     expect(result.legal).toBe(false);
@@ -492,26 +380,11 @@ describe('rookie scale by draft pick', () => {
 
     const sheet = buildOffseasonCapSheet({ teamId: 'alpha', payrollDollars: 100_000_000 });
     const player = { age: 20, overall: 92, rookieScalePick: 30, yearsOfService: 0 };
+    expect(legality(sheet, offerFor({ contractType: 'rookie-scale', salaryDollars: pick30, years: 4, option: 'team' }), player).legal).toBe(
+      true,
+    );
     expect(
-      legality(
-        sheet,
-        offerFor({ contractType: 'rookie-scale', salaryDollars: pick30, years: 4, option: 'team' }),
-        player,
-      ).legal,
-    ).toBe(true);
-    expect(
-      codes(
-        legality(
-          sheet,
-          offerFor({
-            contractType: 'rookie-scale',
-            salaryDollars: pick1,
-            years: 4,
-            option: 'team',
-          }),
-          player,
-        ),
-      ),
+      codes(legality(sheet, offerFor({ contractType: 'rookie-scale', salaryDollars: pick1, years: 4, option: 'team' }), player)),
     ).toContain('rookie-scale-salary');
   });
 });

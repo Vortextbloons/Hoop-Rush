@@ -3,11 +3,7 @@
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
   import { onMount, untrack } from 'svelte';
   import { LocalGamecastPlayback } from '#lib/gamecast/local-gamecast-playback.svelte.js';
-  import type {
-    HavocBattleInput,
-    HavocBattleResult,
-    HavocBattleTape,
-  } from '@hoop-rush/data-contracts';
+  import type { HavocBattleInput, HavocBattleResult, HavocBattleTape } from '@hoop-rush/data-contracts';
   import GamecastBattleBroadcast from '#lib/gamecast/GamecastBattleBroadcast.svelte';
   import GamecastBattleBox from '#lib/gamecast/GamecastBattleBox.svelte';
   import { GamecastBattlePlaybackStream } from '#lib/gamecast/gamecast-battle-stream.js';
@@ -60,9 +56,7 @@
   const progress = $derived(total === 0 ? 1 : playback.progress);
   const complete = $derived(total === 0 || playback.finished);
   const localSide = $derived(input.home.teamId === localTeamId ? 'home' : 'away');
-  const label = $derived(
-    kind === 'h2h' ? 'Head-to-head' : kind === 'playoff' ? 'Playoff' : 'Game review',
-  );
+  const label = $derived(kind === 'h2h' ? 'Head-to-head' : kind === 'playoff' ? 'Playoff' : 'Game review');
   const matchupLabel = $derived(slot === null ? label : `${label} · Game ${String(slot)}`);
   const boxes = $derived(gamecastBattleFinalBoxes(result));
   const localBox = $derived(boxes.find((box) => box.side === localSide));
@@ -79,16 +73,9 @@
 
 {#snippet teamIdentity(side: 'home' | 'away')}
   {@const team = art?.teamFor(input[side].teamId) ?? null}
-  <span
-    class="inline-flex min-w-0 max-w-full flex-col items-center gap-1 text-center sm:flex-row sm:gap-2 sm:text-left"
-  >
+  <span class="inline-flex min-w-0 max-w-full flex-col items-center gap-1 text-center sm:flex-row sm:gap-2 sm:text-left">
     {#if team !== null && art !== null}
-      <TeamLogo
-        manifest={art.manifest}
-        franchiseId={team.franchiseId}
-        teamExternalId={team.teamExternalId}
-        className="h-7 w-7 shrink-0"
-      />
+      <TeamLogo manifest={art.manifest} franchiseId={team.franchiseId} teamExternalId={team.teamExternalId} className="h-7 w-7 shrink-0" />
     {/if}
     <span
       class="min-w-0 break-words"
@@ -120,13 +107,9 @@
       <h2 class="font-display text-2xl font-extrabold tracking-tight uppercase sm:text-3xl">
         {kind === 'review' ? 'Final' : localWon ? 'You win' : 'Opponent wins'}
       </h2>
-      <div
-        class="grid w-full min-w-0 grid-cols-2 items-center gap-3 sm:flex sm:flex-wrap sm:justify-center"
-      >
+      <div class="grid w-full min-w-0 grid-cols-2 items-center gap-3 sm:flex sm:flex-wrap sm:justify-center">
         {@render teamIdentity(localSide)}
-        <p
-          class="order-last col-span-2 font-display text-5xl sm:order-none font-extrabold tabular-nums sm:text-6xl"
-        >
+        <p class="order-last col-span-2 font-display text-5xl sm:order-none font-extrabold tabular-nums sm:text-6xl">
           <span class="text-primary">{localBox?.score ?? 0}</span>
           <span class="px-2 text-muted-foreground" aria-hidden="true">–</span>
           <span style:color="hsl(212 90% 62%)">{opponentBox?.score ?? 0}</span>
@@ -151,20 +134,13 @@
         <p class="ui-label">
           {matchupLabel} · {speed}×
         </p>
-        <h2
-          class="flex flex-wrap items-center gap-2 font-display text-2xl font-extrabold uppercase tracking-tight"
-        >
+        <h2 class="flex flex-wrap items-center gap-2 font-display text-2xl font-extrabold uppercase tracking-tight">
           {@render teamIdentity(localSide)}
           <span class="text-muted-foreground">vs</span>
           {@render teamIdentity(localSide === 'home' ? 'away' : 'home')}
         </h2>
       </div>
-      <GamecastPlaybackControls
-        paused={playback.paused}
-        complete={false}
-        ontoggle={() => playback.toggle()}
-        onskip={() => playback.skip()}
-      >
+      <GamecastPlaybackControls paused={playback.paused} complete={false} ontoggle={() => playback.toggle()} onskip={() => playback.skip()}>
         {#snippet trailing()}
           <Button size="sm" tone="secondary" onclick={onclose}>Close</Button>
         {/snippet}

@@ -3,7 +3,11 @@ import { havocSetupSchema } from '@hoop-rush/data-contracts';
 import type { MultiplayerModeAdapter, SettingsChoice } from '#lib/modes/types.js';
 import { loadHavocMultiplayerVersionLocks } from './havoc-multiplayer-assets';
 import { getHavocMultiplayerTransport } from './havoc-multiplayer-transport';
-import { inviteLinkForHavocMultiplayerCode, saveHavocMultiplayerMembership, loadLastHavocMultiplayerRoomId } from './havoc-multiplayer-identity';
+import {
+  inviteLinkForHavocMultiplayerCode,
+  saveHavocMultiplayerMembership,
+  loadLastHavocMultiplayerRoomId,
+} from './havoc-multiplayer-identity';
 const settingsFields: readonly SettingsChoice[] = [
   {
     key: 'variant',
@@ -19,24 +23,15 @@ export const havocModeAdapter: MultiplayerModeAdapter = {
   defaults: { variant: 'standard' },
   settingsFields,
   loadRoom: () =>
-    (
-      import('./HavocMultiplayerRoom.svelte') as Promise<{ default: Component<{ roomId: string }> }>
-    ).then((module) => module.default),
+    (import('./HavocMultiplayerRoom.svelte') as Promise<{ default: Component<{ roomId: string }> }>).then((module) => module.default),
   loadLastRoomId: loadLastHavocMultiplayerRoomId,
   settingsSchema: havocSetupSchema,
   async startSettings(_format, setup) {
-    return {
-      gameKind: 'havoc',
-      ...havocSetupSchema.parse(setup),
-      versions: await loadHavocMultiplayerVersionLocks(),
-    };
+    return { gameKind: 'havoc', ...havocSetupSchema.parse(setup), versions: await loadHavocMultiplayerVersionLocks() };
   },
   async createRoom(settings) {
     if (settings.gameKind !== 'havoc') throw new Error('invalid-settings');
-    const created = await getHavocMultiplayerTransport().create({
-      variant: settings.variant,
-      versions: settings.versions,
-    });
+    const created = await getHavocMultiplayerTransport().create({ variant: settings.variant, versions: settings.versions });
     saveHavocMultiplayerMembership(created.membership);
     return { roomId: created.snapshot.roomId, code: created.code };
   },

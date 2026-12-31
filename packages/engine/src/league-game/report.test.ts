@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { createEngineContext } from '../sim/kernel.ts';
-import { buildFullCourtGameReport, fullCourtCompletedGameFacts, fullCourtLineupKey, type FullCourtForfeitGameReport, type FullCourtGameReport, type FullCourtPlayedGameReport } from './report.ts';
+import {
+  buildFullCourtGameReport,
+  fullCourtCompletedGameFacts,
+  fullCourtLineupKey,
+  type FullCourtForfeitGameReport,
+  type FullCourtGameReport,
+  type FullCourtPlayedGameReport,
+} from './report.ts';
 import { simulateRecordedFullCourtGame } from './game.ts';
 import { fullCourtTestInput, fullCourtTestRoster } from './game-test-support.ts';
 
@@ -12,20 +19,14 @@ function playedReport(input: {
   readonly awaySize?: number;
   readonly minuteTargets?: Readonly<Record<string, number>>;
 }) {
-  const homeRoster = fullCourtTestRoster('home', input.homeSize ?? 10, (index) => ({
-    rating: 70 + (index % 4),
-  }));
-  const awayRoster = fullCourtTestRoster('away', input.awaySize ?? 10, (index) => ({
-    rating: 71 + (index % 3),
-  }));
+  const homeRoster = fullCourtTestRoster('home', input.homeSize ?? 10, (index) => ({ rating: 70 + (index % 4) }));
+  const awayRoster = fullCourtTestRoster('away', input.awaySize ?? 10, (index) => ({ rating: 71 + (index % 3) }));
   const { result, tape } = simulateRecordedFullCourtGame(
     fullCourtTestInput({
       seed: input.seed,
       homeRoster,
       awayRoster,
-      ...(input.minuteTargets === undefined
-        ? {}
-        : { homeRotation: { minuteTargets: input.minuteTargets } }),
+      ...(input.minuteTargets === undefined ? {} : { homeRotation: { minuteTargets: input.minuteTargets } }),
     }),
     ctx,
   );
@@ -46,10 +47,7 @@ function asForfeit(report: FullCourtGameReport): FullCourtForfeitGameReport {
   return report;
 }
 
-function sumRows(
-  report: FullCourtPlayedGameReport,
-  field: keyof FullCourtPlayedGameReport['lineupRows'][number],
-): number {
+function sumRows(report: FullCourtPlayedGameReport, field: keyof FullCourtPlayedGameReport['lineupRows'][number]): number {
   return report.lineupRows.reduce((total, row) => {
     const value = row[field];
     if (typeof value !== 'number') throw new Error(`row field ${field} is not numeric`);
@@ -66,9 +64,7 @@ describe('Full Court game report', () => {
     expect(report.status).toBe('played');
     expect(report.userSide).toBe('home');
     expect(report.sampleThreshold).toBe(20);
-    expect(report.lineupRows.length).toBe(
-      new Set(user.stints.map((stint) => fullCourtLineupKey(stint.playerIds))).size,
-    );
+    expect(report.lineupRows.length).toBe(new Set(user.stints.map((stint) => fullCourtLineupKey(stint.playerIds))).size);
     expect(sumRows(report, 'seconds')).toBe(user.liveSeconds);
     expect(sumRows(report, 'offensivePossessions')).toBe(user.box.possessions);
     expect(sumRows(report, 'defensivePossessions')).toBe(opponent.box.possessions);
@@ -84,11 +80,7 @@ describe('Full Court game report', () => {
       expect(row.netRatingPer100).toBe(
         row.offensivePossessions === 0 || row.defensivePossessions === 0
           ? null
-          : Math.round(
-              (row.pointsFor / row.offensivePossessions -
-                row.pointsAgainst / row.defensivePossessions) *
-                1000,
-            ) / 10,
+          : Math.round((row.pointsFor / row.offensivePossessions - row.pointsAgainst / row.defensivePossessions) * 1000) / 10,
       );
       expect(row.sampleMet).toBe(row.pacePossessions >= report.sampleThreshold);
     }
@@ -101,11 +93,7 @@ describe('Full Court game report', () => {
       readonly repeatedKey: string;
     } | null = null;
     for (let attempt = 0; attempt < 30 && found === null; attempt += 1) {
-      const { result, report } = playedReport({
-        seed: `report-repeat-${String(attempt)}`,
-        homeSize: 7,
-        awaySize: 7,
-      });
+      const { result, report } = playedReport({ seed: `report-repeat-${String(attempt)}`, homeSize: 7, awaySize: 7 });
       const keys = result.home.stints.map((stint) => fullCourtLineupKey(stint.playerIds));
       const repeatedKey = keys.find((key, index) => keys.indexOf(key) !== index);
       if (repeatedKey !== undefined) found = { result, report, repeatedKey };
@@ -126,31 +114,16 @@ describe('Full Court game report', () => {
     const homeSize = 12;
     const roster = fullCourtTestRoster('bench', homeSize, (index) => ({ rating: 68 + index }));
     const targetMinutes = [36, 34, 32, 30, 28, 24, 20, 16, 10, 6, 0, 0];
-    const minuteTargets = Object.fromEntries(
-      roster.map((player, index) => [player.playerId, targetMinutes[index] ?? 0]),
-    );
-    const { result, report } = playedReport({
-      seed: 'report-bench',
-      homeSize,
-      awaySize: 9,
-      minuteTargets,
-    });
+    const minuteTargets = Object.fromEntries(roster.map((player, index) => [player.playerId, targetMinutes[index] ?? 0]));
+    const { result, report } = playedReport({ seed: 'report-bench', homeSize, awaySize: 9, minuteTargets });
 
-    const expectedBench = result.home.players.filter(
-      (player) => !player.startedGame && player.seconds > 0,
-    );
+    const expectedBench = result.home.players.filter((player) => !player.startedGame && player.seconds > 0);
     expect(expectedBench.length).toBeGreaterThan(0);
-    expect(report.bench.players.map((player) => player.playerId).sort()).toEqual(
-      expectedBench.map((player) => player.playerId).sort(),
-    );
-    expect(report.bench.points).toBe(
-      expectedBench.reduce((total, player) => total + player.points, 0),
-    );
+    expect(report.bench.players.map((player) => player.playerId).sort()).toEqual(expectedBench.map((player) => player.playerId).sort());
+    expect(report.bench.points).toBe(expectedBench.reduce((total, player) => total + player.points, 0));
     expect(report.bench.starterPoints + report.bench.points).toBe(result.home.box.points);
     expect(report.bench.teamPoints).toBe(result.home.box.points);
-    expect(report.bench.share).toBe(
-      Math.round((report.bench.points / result.home.box.points) * 1000) / 1000,
-    );
+    expect(report.bench.share).toBe(Math.round((report.bench.points / result.home.box.points) * 1000) / 1000);
     expect(report.bench.players.every((player) => player.seconds > 0)).toBe(true);
   });
 
@@ -172,43 +145,24 @@ describe('Full Court game report', () => {
       fullCourtTestInput({ seed: 'report-tamper', homeRoster: fullCourtTestRoster('home', 9) }),
       ctx,
     );
-    const tampered = tape.map((event) =>
-      event.kind === 'trip' ? { ...event, homeScore: event.homeScore + 1 } : event,
+    const tampered = tape.map((event) => (event.kind === 'trip' ? { ...event, homeScore: event.homeScore + 1 } : event));
+    expect(() => buildFullCourtGameReport({ kind: 'played', gameId: 'fc-tamper', userSide: 'home', result, tape: tampered })).toThrow(
+      /tape score/,
     );
-    expect(() =>
-      buildFullCourtGameReport({
-        kind: 'played',
-        gameId: 'fc-tamper',
-        userSide: 'home',
-        result,
-        tape: tampered,
-      }),
-    ).toThrow(/tape score/);
   });
 
   it('attributes emergency technical points to the five on the floor', () => {
     const roster = fullCourtTestRoster('stuck', 5, () => ({ rating: 74, foulRate: 100 }));
     let recorded: ReturnType<typeof simulateRecordedFullCourtGame> | null = null;
     for (let attempt = 15; attempt < 115 && recorded === null; attempt += 1) {
-      const candidate = simulateRecordedFullCourtGame(
-        fullCourtTestInput({ seed: `stuck-${String(attempt)}`, homeRoster: roster }),
-        ctx,
-      );
+      const candidate = simulateRecordedFullCourtGame(fullCourtTestInput({ seed: `stuck-${String(attempt)}`, homeRoster: roster }), ctx);
       if (candidate.tape.some((event) => event.kind === 'technical')) recorded = candidate;
     }
     expect(recorded, 'expected a stuck-foul-out seed within 100 attempts').not.toBeNull();
     if (recorded === null) return;
     const { result, tape } = recorded;
     expect(tape.some((event) => event.kind === 'technical')).toBe(true);
-    const report = asPlayed(
-      buildFullCourtGameReport({
-        kind: 'played',
-        gameId: 'fc-technical',
-        userSide: 'home',
-        result,
-        tape,
-      }),
-    );
+    const report = asPlayed(buildFullCourtGameReport({ kind: 'played', gameId: 'fc-technical', userSide: 'home', result, tape }));
     expect(sumRows(report, 'pointsFor')).toBe(result.home.box.points);
     expect(sumRows(report, 'pointsAgainst')).toBe(result.away.box.points);
     expect(sumRows(report, 'offensivePossessions')).toBe(result.home.box.possessions);
@@ -216,35 +170,18 @@ describe('Full Court game report', () => {
   });
 
   it('reconciles all 200 Standard seeds per lineup against recorded stints', () => {
-    const homeRoster = fullCourtTestRoster('audit-home', 10, (index) => ({
-      rating: 70 + (index % 4),
-    }));
-    const awayRoster = fullCourtTestRoster('audit-away', 10, (index) => ({
-      rating: 71 + (index % 3),
-    }));
+    const homeRoster = fullCourtTestRoster('audit-home', 10, (index) => ({ rating: 70 + (index % 4) }));
+    const awayRoster = fullCourtTestRoster('audit-away', 10, (index) => ({ rating: 71 + (index % 3) }));
 
     for (let index = 0; index < 200; index += 1) {
       const { result, tape } = simulateRecordedFullCourtGame(
-        fullCourtTestInput({
-          seed: `report-batch-${String(index)}`,
-          homeRoster,
-          awayRoster,
-        }),
+        fullCourtTestInput({ seed: `report-batch-${String(index)}`, homeRoster, awayRoster }),
         ctx,
       );
       const report = asPlayed(
-        buildFullCourtGameReport({
-          kind: 'played',
-          gameId: `fc-batch-${String(index)}`,
-          userSide: 'home',
-          result,
-          tape,
-        }),
+        buildFullCourtGameReport({ kind: 'played', gameId: `fc-batch-${String(index)}`, userSide: 'home', result, tape }),
       );
-      const expectedByKey = new Map<
-        string,
-        { seconds: number; points: number; possessions: number }
-      >();
+      const expectedByKey = new Map<string, { seconds: number; points: number; possessions: number }>();
       for (const stint of result.home.stints) {
         const key = fullCourtLineupKey(stint.playerIds);
         const current = expectedByKey.get(key) ?? { seconds: 0, points: 0, possessions: 0 };
@@ -274,28 +211,15 @@ describe('Full Court game report', () => {
       }),
       ctx,
     );
-    const report = asPlayed(
-      buildFullCourtGameReport({
-        kind: 'played',
-        gameId: 'fc-ortg-drtg',
-        userSide: 'home',
-        result,
-        tape,
-      }),
-    );
+    const report = asPlayed(buildFullCourtGameReport({ kind: 'played', gameId: 'fc-ortg-drtg', userSide: 'home', result, tape }));
     const asymmetric = report.lineupRows.find(
-      (row) =>
-        row.offensivePossessions > 0 &&
-        row.defensivePossessions > 0 &&
-        row.offensivePossessions !== row.defensivePossessions,
+      (row) => row.offensivePossessions > 0 && row.defensivePossessions > 0 && row.offensivePossessions !== row.defensivePossessions,
     );
     expect(asymmetric).toBeDefined();
     if (asymmetric === undefined) return;
     const expectedOrtgMinusDrtg =
       Math.round(
-        (asymmetric.pointsFor / asymmetric.offensivePossessions -
-          asymmetric.pointsAgainst / asymmetric.defensivePossessions) *
-          1000,
+        (asymmetric.pointsFor / asymmetric.offensivePossessions - asymmetric.pointsAgainst / asymmetric.defensivePossessions) * 1000,
       ) / 10;
     expect(asymmetric.netRatingPer100).toBe(expectedOrtgMinusDrtg);
   });
@@ -303,18 +227,10 @@ describe('Full Court game report', () => {
   it('rejects a tape that misplaces points between lineups even when final scores match', () => {
     const homeRoster = fullCourtTestRoster('misplace-h', 10);
     const awayRoster = fullCourtTestRoster('misplace-a', 10);
-    let found: {
-      result: ReturnType<typeof playedReport>['result'];
-      tape: ReturnType<typeof playedReport>['tape'];
-    } | null = null;
+    let found: { result: ReturnType<typeof playedReport>['result']; tape: ReturnType<typeof playedReport>['tape'] } | null = null;
     for (let attempt = 0; attempt < 20 && found === null; attempt += 1) {
-      const run = simulateRecordedFullCourtGame(
-        fullCourtTestInput({ seed: `misplace-${String(attempt)}`, homeRoster, awayRoster }),
-        ctx,
-      );
-      const distinctKeys = new Set(
-        run.result.home.stints.map((s) => fullCourtLineupKey(s.playerIds)),
-      );
+      const run = simulateRecordedFullCourtGame(fullCourtTestInput({ seed: `misplace-${String(attempt)}`, homeRoster, awayRoster }), ctx);
+      const distinctKeys = new Set(run.result.home.stints.map((s) => fullCourtLineupKey(s.playerIds)));
       if (distinctKeys.size >= 2) found = run;
     }
     expect(found).not.toBeNull();
@@ -336,32 +252,18 @@ describe('Full Court game report', () => {
     });
     expect(otherTripIndex).toBeGreaterThan(-1);
     const tampered = tape.map((event, index) =>
-      index === otherTripIndex && event.kind === 'trip'
-        ? { ...event, homeUnit: firstStint.playerIds }
-        : event,
+      index === otherTripIndex && event.kind === 'trip' ? { ...event, homeUnit: firstStint.playerIds } : event,
     );
-    expect(() =>
-      buildFullCourtGameReport({
-        kind: 'played',
-        gameId: 'fc-misplace',
-        userSide: 'home',
-        result,
-        tape: tampered,
-      }),
-    ).toThrow(/reconcile/);
+    expect(() => buildFullCourtGameReport({ kind: 'played', gameId: 'fc-misplace', userSide: 'home', result, tape: tampered })).toThrow(
+      /reconcile/,
+    );
   });
 });
 
 describe('Full Court forfeit report', () => {
   it('reports a user forfeit without inventing points or lineups', () => {
     const report = asForfeit(
-      buildFullCourtGameReport({
-        kind: 'forfeit',
-        gameId: 'fc-forfeit-user',
-        gameNumber: 12,
-        userSide: 'home',
-        losingSides: ['home'],
-      }),
+      buildFullCourtGameReport({ kind: 'forfeit', gameId: 'fc-forfeit-user', gameNumber: 12, userSide: 'home', losingSides: ['home'] }),
     );
     expect(report.status).toBe('forfeit');
     expect(report.userForfeit).toBe(true);
@@ -374,13 +276,7 @@ describe('Full Court forfeit report', () => {
 
   it('treats an opponent forfeit as a user win and a double forfeit as no winner', () => {
     const win = asForfeit(
-      buildFullCourtGameReport({
-        kind: 'forfeit',
-        gameId: 'fc-forfeit-opponent',
-        gameNumber: 13,
-        userSide: 'away',
-        losingSides: ['home'],
-      }),
+      buildFullCourtGameReport({ kind: 'forfeit', gameId: 'fc-forfeit-opponent', gameNumber: 13, userSide: 'away', losingSides: ['home'] }),
     );
     expect(win.status).toBe('forfeit');
     expect(win.userWon).toBe(true);
@@ -404,13 +300,7 @@ describe('Full Court forfeit report', () => {
 
   it('rejects an empty losing side list', () => {
     expect(() =>
-      buildFullCourtGameReport({
-        kind: 'forfeit',
-        gameId: 'fc-forfeit-invalid',
-        gameNumber: 15,
-        userSide: 'home',
-        losingSides: [],
-      }),
+      buildFullCourtGameReport({ kind: 'forfeit', gameId: 'fc-forfeit-invalid', gameNumber: 15, userSide: 'home', losingSides: [] }),
     ).toThrow(/forfeit/);
   });
 });

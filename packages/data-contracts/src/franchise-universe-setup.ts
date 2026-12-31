@@ -20,11 +20,7 @@ export const universeSetupSchema = z
       userTeamId: franchiseIdSchema,
       injuryFrequency: injuryFrequencySchema,
     }),
-    z.object({
-      kind: z.literal('hot-seat'),
-      scenarioId: universeStartableScenarioIdSchema,
-      injuryFrequency: injuryFrequencySchema,
-    }),
+    z.object({ kind: z.literal('hot-seat'), scenarioId: universeStartableScenarioIdSchema, injuryFrequency: injuryFrequencySchema }),
     z.object({
       kind: z.literal('fantasy-draft'),
       seasonKey: seasonKeySchema,
@@ -42,4 +38,5 @@ export const universeSetupSchema = z
 
 export type UniverseSetup = z.infer<typeof universeSetupSchema>;
 export type UniverseSetupKind = UniverseSetup['kind'];
-export type UniverseFranchiseSetup = Extract<UniverseSetup, { kind: 'franchise' }>;export type UniverseFantasyDraftSetup = Extract<UniverseSetup, { kind: 'fantasy-draft' }>;
+export type UniverseFranchiseSetup = Extract<UniverseSetup, { kind: 'franchise' }>;
+export type UniverseFantasyDraftSetup = Extract<UniverseSetup, { kind: 'fantasy-draft' }>;

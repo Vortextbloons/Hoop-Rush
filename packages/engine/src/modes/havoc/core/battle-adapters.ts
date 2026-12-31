@@ -1,4 +1,16 @@
-import type { HavocBattleEvent, HavocBattleInput, HavocBattleResult, HavocBattleScoringEntry, HavocBattleTape, HavocEvent, HavocGameInput, HavocGameResult, HavocGameTape, HavocHomeAway, HavocScoringEntry } from '@hoop-rush/data-contracts';
+import type {
+  HavocBattleEvent,
+  HavocBattleInput,
+  HavocBattleResult,
+  HavocBattleScoringEntry,
+  HavocBattleTape,
+  HavocEvent,
+  HavocGameInput,
+  HavocGameResult,
+  HavocGameTape,
+  HavocHomeAway,
+  HavocScoringEntry,
+} from '@hoop-rush/data-contracts';
 import { havocBattleInputSchema, havocBattleResultSchema, havocBattleTapeSchema } from '@hoop-rush/data-contracts';
 
 function oppositeSide(side: HavocHomeAway): HavocHomeAway {
@@ -13,10 +25,7 @@ function battleToSoloSideMapper(humanSide: HavocHomeAway): (side: string) => str
   return (side) => (side === humanSide ? 'human' : 'opponent');
 }
 
-function relabelEvent(
-  event: HavocEvent | HavocBattleEvent,
-  mapSide: (side: string) => string,
-): Record<string, unknown> {
+function relabelEvent(event: HavocEvent | HavocBattleEvent, mapSide: (side: string) => string): Record<string, unknown> {
   const record: Record<string, unknown> = { ...event };
   if ('side' in event) record.side = mapSide(event.side);
   if ('offenseSide' in event) record.offenseSide = mapSide(event.offenseSide);
@@ -37,18 +46,10 @@ export function soloToBattleInput(input: HavocGameInput): HavocBattleInput {
 export function soloToBattleInputValidated(input: HavocGameInput): HavocBattleInput {
   const { humanSide: _humanSide, home, away, ...rest } = input;
   void _humanSide;
-  return {
-    ...rest,
-    home: { ...home, side: 'home' },
-    away: { ...away, side: 'away' },
-  };
+  return { ...rest, home: { ...home, side: 'home' }, away: { ...away, side: 'away' } };
 }
 
-export function battleToSoloResultValidated(
-  result: HavocBattleResult,
-  humanSide: HavocHomeAway,
-  inputDigest: string,
-): HavocGameResult {
+export function battleToSoloResultValidated(result: HavocBattleResult, humanSide: HavocHomeAway, inputDigest: string): HavocGameResult {
   const mapSide = battleToSoloSideMapper(humanSide);
   return {
     ...result,
@@ -57,11 +58,7 @@ export function battleToSoloResultValidated(
     rollups: result.rollups.map((rollup) => ({ ...rollup, side: mapSide(rollup.side) })),
   } as HavocGameResult;
 }
-export function soloToBattleResult(
-  result: HavocGameResult,
-  humanSide: HavocHomeAway,
-  inputDigest: string,
-): HavocBattleResult {
+export function soloToBattleResult(result: HavocGameResult, humanSide: HavocHomeAway, inputDigest: string): HavocBattleResult {
   const mapSide = soloToBattleSideMapper(humanSide);
   return havocBattleResultSchema.parse({
     ...result,
@@ -88,10 +85,7 @@ function relabeledTape(
   };
 }
 
-export function battleToSoloTapeValidated(
-  tape: HavocBattleTape,
-  humanSide: HavocHomeAway,
-): HavocGameTape {
+export function battleToSoloTapeValidated(tape: HavocBattleTape, humanSide: HavocHomeAway): HavocGameTape {
   return relabeledTape(tape, battleToSoloSideMapper(humanSide)) as unknown as HavocGameTape;
 }
 export function soloToBattleTape(tape: HavocGameTape, humanSide: HavocHomeAway): HavocBattleTape {

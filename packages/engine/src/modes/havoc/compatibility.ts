@@ -1,5 +1,15 @@
-import type { HavocMutationDefinition, HavocMutationId, HavocProfileOperation, HavocSpecialistCategory, HavocTier } from '@hoop-rush/data-contracts';
-import { HAVOC_SPECIALIST_CATEGORY_IDS, HAVOC_SPECIALIST_CATEGORY_RATINGS, HAVOC_SPECIALIST_CATEGORY_TENDENCIES } from '@hoop-rush/data-contracts';
+import type {
+  HavocMutationDefinition,
+  HavocMutationId,
+  HavocProfileOperation,
+  HavocSpecialistCategory,
+  HavocTier,
+} from '@hoop-rush/data-contracts';
+import {
+  HAVOC_SPECIALIST_CATEGORY_IDS,
+  HAVOC_SPECIALIST_CATEGORY_RATINGS,
+  HAVOC_SPECIALIST_CATEGORY_TENDENCIES,
+} from '@hoop-rush/data-contracts';
 
 export interface HavocCompatibleBundle {
   readonly tier: HavocTier;
@@ -7,10 +17,7 @@ export interface HavocCompatibleBundle {
   readonly specialistCategories?: readonly HavocSpecialistCategory[];
 }
 
-type FloorOperation = Extract<
-  HavocProfileOperation,
-  { op: 'raise-rating' } | { op: 'raise-tendency' }
->;
+type FloorOperation = Extract<HavocProfileOperation, { op: 'raise-rating' } | { op: 'raise-tendency' }>;
 type CapOperation = Extract<HavocProfileOperation, { op: 'cap-rating' } | { op: 'cap-tendency' }>;
 type SetOperation = Extract<HavocProfileOperation, { op: 'set-rating' }>;
 
@@ -28,15 +35,8 @@ function isSetOperation(operation: HavocProfileOperation): operation is SetOpera
 
 function isHeightOperation(
   operation: HavocProfileOperation,
-): operation is Extract<
-  HavocProfileOperation,
-  { op: 'height-add' } | { op: 'height-set' } | { op: 'height-subtract' }
-> {
-  return (
-    operation.op === 'height-add' ||
-    operation.op === 'height-set' ||
-    operation.op === 'height-subtract'
-  );
+): operation is Extract<HavocProfileOperation, { op: 'height-add' } | { op: 'height-set' } | { op: 'height-subtract' }> {
+  return operation.op === 'height-add' || operation.op === 'height-set' || operation.op === 'height-subtract';
 }
 
 function operationField(operation: HavocProfileOperation): string | null {
@@ -55,10 +55,7 @@ function operationField(operation: HavocProfileOperation): string | null {
   }
 }
 
-export function havocOperationsConflict(
-  left: HavocProfileOperation,
-  right: HavocProfileOperation,
-): boolean {
+export function havocOperationsConflict(left: HavocProfileOperation, right: HavocProfileOperation): boolean {
   if (isHeightOperation(left) && isHeightOperation(right)) {
     if (left.op === 'height-set' || right.op === 'height-set') return true;
     return left.op !== right.op;
@@ -75,10 +72,7 @@ export function havocOperationsConflict(
   return false;
 }
 
-export function havocDefinitionsConflict(
-  left: HavocMutationDefinition,
-  right: HavocMutationDefinition,
-): boolean {
+export function havocDefinitionsConflict(left: HavocMutationDefinition, right: HavocMutationDefinition): boolean {
   for (const leftOperation of left.operations) {
     for (const rightOperation of right.operations) {
       if (havocOperationsConflict(leftOperation, rightOperation)) return true;
@@ -91,10 +85,7 @@ function compareMutationIds(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-function canonicalDefinitionsByTier(
-  definitions: readonly HavocMutationDefinition[],
-  tier: HavocTier,
-): readonly HavocMutationDefinition[] {
+function canonicalDefinitionsByTier(definitions: readonly HavocMutationDefinition[], tier: HavocTier): readonly HavocMutationDefinition[] {
   const seen = new Set<string>();
   const canonical: HavocMutationDefinition[] = [];
   for (const definition of definitions) {
@@ -106,10 +97,7 @@ function canonicalDefinitionsByTier(
   return canonical;
 }
 
-function partnerOperationsAllowCategory(
-  operations: readonly HavocProfileOperation[],
-  category: HavocSpecialistCategory,
-): boolean {
+function partnerOperationsAllowCategory(operations: readonly HavocProfileOperation[], category: HavocSpecialistCategory): boolean {
   const specialistFields = new Set<string>(HAVOC_SPECIALIST_CATEGORY_RATINGS[category]);
   const specialistTendencies = new Set<string>(HAVOC_SPECIALIST_CATEGORY_TENDENCIES[category]);
   for (const operation of operations) {
@@ -144,15 +132,10 @@ export function havocBundleSpecialistCategories(
     .map((mutationId) => byId.get(mutationId))
     .filter((definition): definition is HavocMutationDefinition => definition !== undefined)
     .flatMap((definition) => definition.operations);
-  return HAVOC_SPECIALIST_CATEGORY_IDS.filter((category) =>
-    partnerOperationsAllowCategory(partnerOperations, category),
-  );
+  return HAVOC_SPECIALIST_CATEGORY_IDS.filter((category) => partnerOperationsAllowCategory(partnerOperations, category));
 }
 
-export function enumerateHavocBundles(
-  definitions: readonly HavocMutationDefinition[],
-  tier: HavocTier,
-): readonly HavocCompatibleBundle[] {
+export function enumerateHavocBundles(definitions: readonly HavocMutationDefinition[], tier: HavocTier): readonly HavocCompatibleBundle[] {
   const tierPool = canonicalDefinitionsByTier(definitions, tier);
   if (tier === 3) {
     return tierPool.map((definition) => ({ tier, mutationIds: [definition.mutationId] }));
@@ -163,10 +146,7 @@ export function enumerateHavocBundles(
     for (const tierTwo of tierPool) {
       for (const tierOne of tierOnePool) {
         if (havocDefinitionsConflict(tierTwo, tierOne)) continue;
-        const bundle: HavocCompatibleBundle = {
-          tier,
-          mutationIds: [tierTwo.mutationId, tierOne.mutationId],
-        };
+        const bundle: HavocCompatibleBundle = { tier, mutationIds: [tierTwo.mutationId, tierOne.mutationId] };
         const categories = havocBundleSpecialistCategories(bundle, definitions);
         if (categories.length === 0) continue;
         bundles.push({ ...bundle, specialistCategories: categories });
@@ -185,10 +165,7 @@ export function enumerateHavocBundles(
         if (havocDefinitionsConflict(left, middle)) continue;
         if (havocDefinitionsConflict(left, right)) continue;
         if (havocDefinitionsConflict(middle, right)) continue;
-        const bundle: HavocCompatibleBundle = {
-          tier,
-          mutationIds: [left.mutationId, middle.mutationId, right.mutationId],
-        };
+        const bundle: HavocCompatibleBundle = { tier, mutationIds: [left.mutationId, middle.mutationId, right.mutationId] };
         const categories = havocBundleSpecialistCategories(bundle, definitions);
         if (categories.length === 0) continue;
         bundles.push({ ...bundle, specialistCategories: categories });

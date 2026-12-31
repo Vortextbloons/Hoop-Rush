@@ -1,6 +1,24 @@
 import { UNIVERSE_MAX_ROSTER_SIZE, offseasonSigningSchema } from '@hoop-rush/data-contracts';
-import type { FranchiseId, UniverseOffseasonFreeAgent, UniverseOffseasonState, UniversePlayer, UniverseState, OffseasonContractOffer, OffseasonContractType, OffseasonSigning, OffseasonWave, OffseasonWaveSummary, PlayerId } from '@hoop-rush/data-contracts';
-import { buildContractOffer, contractYearlySalariesFor, evaluateFreeAgentOffers, maxRaisePercentForContractType, offseasonCapRulesFor } from '../offseason/index.ts';
+import type {
+  FranchiseId,
+  UniverseOffseasonFreeAgent,
+  UniverseOffseasonState,
+  UniversePlayer,
+  UniverseState,
+  OffseasonContractOffer,
+  OffseasonContractType,
+  OffseasonSigning,
+  OffseasonWave,
+  OffseasonWaveSummary,
+  PlayerId,
+} from '@hoop-rush/data-contracts';
+import {
+  buildContractOffer,
+  contractYearlySalariesFor,
+  evaluateFreeAgentOffers,
+  maxRaisePercentForContractType,
+  offseasonCapRulesFor,
+} from '../offseason/index.ts';
 import type { FreeAgentOfferCandidate } from '../offseason/index.ts';
 import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../offseason/market.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
@@ -8,7 +26,20 @@ import { ensureHealthForRoster } from './phases/game-sim.ts';
 import { syncUniverseCoaching } from './state.ts';
 import { compareIds } from './util.ts';
 import { _currentWaveOf, _nextSeasonKeyOf } from './offseason-session.ts';
-import { UNIVERSE_FREE_AGENCY_DAY_LIMIT, _RFA_MIN_MATCH_PATIENCE, _freeAgencyDayOf, _freeAgentPlayerOf, _negotiationOf, _offerIdFor, _payscaleForTeam, _persistRolePromise, _standardSlotCountFor, _teamNameOf, _teamOf, _upsertNegotiation } from './offseason-session-support.ts';
+import {
+  UNIVERSE_FREE_AGENCY_DAY_LIMIT,
+  _RFA_MIN_MATCH_PATIENCE,
+  _freeAgencyDayOf,
+  _freeAgentPlayerOf,
+  _negotiationOf,
+  _offerIdFor,
+  _payscaleForTeam,
+  _persistRolePromise,
+  _standardSlotCountFor,
+  _teamNameOf,
+  _teamOf,
+  _upsertNegotiation,
+} from './offseason-session-support.ts';
 import { _generateOfferForTeam, _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
 import { _legalityForUserOffer, _userOfferResult } from './offseason-user-offer.ts';
 
@@ -22,10 +53,7 @@ export function _computeSignedPlayer(
   return {
     ...base,
     teamId,
-    starPatience:
-      teamId !== fa.incumbentTeamId
-        ? universePatienceAfterTeamMove(base.starPatience)
-        : base.starPatience,
+    starPatience: teamId !== fa.incumbentTeamId ? universePatienceAfterTeamMove(base.starPatience) : base.starPatience,
     contract: {
       salaryDollars: contract.firstYearSalaryDollars,
       yearsRemaining: contract.years,
@@ -34,11 +62,7 @@ export function _computeSignedPlayer(
       birdRights: contract.contractType === 'bird-rights',
       contractType: contract.contractType,
       signedSeasonKey: nextSeasonKey,
-      salaryScheduleDollars: contractYearlySalariesFor(
-        contract.firstYearSalaryDollars,
-        contract.years,
-        contract.raisePercent ?? 0,
-      ),
+      salaryScheduleDollars: contractYearlySalariesFor(contract.firstYearSalaryDollars, contract.years, contract.raisePercent ?? 0),
       ...(contract.raisePercent === undefined ? {} : { annualRaisePercent: contract.raisePercent }),
       ...(contract.noTradeClause === true ? { noTradeClause: true } : {}),
     },
@@ -89,17 +113,10 @@ function resolveFreeAgentSigning(input: {
         : Math.round(fa.expectedSalaryDollars * 1.28);
     const incumbentScale = _payscaleForTeam(state, session, incumbentTeam.teamId);
     const canMatchTool =
-      player.contract.rookieScale ||
-      (fa.birdRights &&
-        incumbentScale.capSheet.birdRightsFreeAgentIds.includes(fa.player.playerId));
+      player.contract.rookieScale || (fa.birdRights && incumbentScale.capSheet.birdRightsFreeAgentIds.includes(fa.player.playerId));
     const underCapRoom =
-      incumbentScale.capSheet.tier === 'under-cap' &&
-      winningOffer.firstYearSalaryDollars <= incumbentScale.capSheet.capSpaceDollars;
-    const matchTool: OffseasonContractType | null = canMatchTool
-      ? 'bird-rights'
-      : underCapRoom
-        ? 'cap-space'
-        : null;
+      incumbentScale.capSheet.tier === 'under-cap' && winningOffer.firstYearSalaryDollars <= incumbentScale.capSheet.capSpaceDollars;
+    const matchTool: OffseasonContractType | null = canMatchTool ? 'bird-rights' : underCapRoom ? 'cap-space' : null;
     if (matchTool !== null && winningOffer.firstYearSalaryDollars <= poisonPillLimit) {
       const winnerTeamName = _teamNameOf(state, winningTeamId);
       const matchRaise =
@@ -183,11 +200,7 @@ function resolveFreeAgentSigning(input: {
   return { signing, offersConsidered: offers.length };
 }
 
-export function _autoUserBidsForWave(
-  state: UniverseState,
-  session: UniverseOffseasonState,
-  wave: OffseasonWave,
-): void {
+export function _autoUserBidsForWave(state: UniverseState, session: UniverseOffseasonState, wave: OffseasonWave): void {
   const userTeam = _teamOf(state, state.userTeamId);
   const candidates = session.freeAgents
     .filter(
@@ -205,14 +218,7 @@ export function _autoUserBidsForWave(
   for (const fa of candidates) {
     if (bids >= maxBids) break;
     if (session.signings.some((signing) => signing.playerId === fa.player.playerId)) continue;
-    const offer = _generateOfferForTeam({
-      state,
-      session,
-      fa,
-      wave,
-      teamId: state.userTeamId,
-      personality: userTeam.gmPersonality,
-    });
+    const offer = _generateOfferForTeam({ state, session, fa, wave, teamId: state.userTeamId, personality: userTeam.gmPersonality });
     if (offer === null) continue;
     const interest = _userOfferResult(state, session, fa, offer, []);
     if (interest.interestLabel === 'cold' && bids > 0) continue;
@@ -224,11 +230,7 @@ export function _autoUserBidsForWave(
   }
 }
 
-export function _waveCandidates(
-  state: UniverseState,
-  session: UniverseOffseasonState,
-  wave: OffseasonWave,
-): UniverseOffseasonFreeAgent[] {
+export function _waveCandidates(state: UniverseState, session: UniverseOffseasonState, wave: OffseasonWave): UniverseOffseasonFreeAgent[] {
   void state;
   return session.freeAgents
     .filter(
@@ -249,18 +251,9 @@ export function _processedIdsOf(session: UniverseOffseasonState): Set<string> {
   return new Set(session.dayProcessedPlayerIds ?? []);
 }
 
-function progressForWave(
-  session: UniverseOffseasonState,
-  wave: OffseasonWave,
-): NonNullable<UniverseOffseasonState['waveProgress']> {
+function progressForWave(session: UniverseOffseasonState, wave: OffseasonWave): NonNullable<UniverseOffseasonState['waveProgress']> {
   if (session.waveProgress?.wave === wave) return session.waveProgress;
-  const progress = {
-    wave,
-    processedCount: 0,
-    offerCount: 0,
-    signingCount: 0,
-    totalGuaranteedDollars: 0,
-  };
+  const progress = { wave, processedCount: 0, offerCount: 0, signingCount: 0, totalGuaranteedDollars: 0 };
   session.waveProgress = progress;
   return progress;
 }
@@ -281,9 +274,7 @@ function completeWave(
   session.waves.push(summary);
   session.waveProgress = undefined;
   const wavePlayerIds = new Set(
-    session.freeAgents
-      .filter((fa) => wave === 'wave-3-roster-fill' || fa.wave === wave)
-      .map((fa) => fa.player.playerId),
+    session.freeAgents.filter((fa) => wave === 'wave-3-roster-fill' || fa.wave === wave).map((fa) => fa.player.playerId),
   );
   session.userOffers = session.userOffers.filter((offer) => !wavePlayerIds.has(offer.playerId));
   session.unsignedPlayerIds = session.freeAgents
@@ -314,23 +305,9 @@ function resolveFreeAgentsChunk(
       .filter((team) => team.teamId !== state.userTeamId)
       .sort((left, right) => compareIds(left.teamId, right.teamId));
     for (const team of aiTeams) {
-      const offer = _generateOfferForTeam({
-        state,
-        session,
-        fa,
-        wave,
-        teamId: team.teamId,
-        personality: team.gmPersonality,
-      });
+      const offer = _generateOfferForTeam({ state, session, fa, wave, teamId: team.teamId, personality: team.gmPersonality });
       if (offer === null) continue;
-      offers.push(
-        _offerEvaluationCandidate({
-          state,
-          fa,
-          offer,
-          teamId: team.teamId,
-        }),
-      );
+      offers.push(_offerEvaluationCandidate({ state, fa, offer, teamId: team.teamId }));
     }
     const storedUserOffer = [...session.userOffers]
       .reverse()
@@ -341,35 +318,18 @@ function resolveFreeAgentsChunk(
         firstYearSalaryDollars: storedUserOffer.firstYearSalaryDollars,
         years: storedUserOffer.years,
         option: storedUserOffer.option,
-        ...(storedUserOffer.raisePercent === undefined
-          ? {}
-          : { raisePercent: storedUserOffer.raisePercent }),
-        ...(storedUserOffer.noTradeClause === undefined
-          ? {}
-          : { noTradeClause: storedUserOffer.noTradeClause }),
+        ...(storedUserOffer.raisePercent === undefined ? {} : { raisePercent: storedUserOffer.raisePercent }),
+        ...(storedUserOffer.noTradeClause === undefined ? {} : { noTradeClause: storedUserOffer.noTradeClause }),
       });
       if (legality.legal) {
         const promise = _negotiationOf(session, fa.player.playerId)?.rolePromise;
         offers.push(
-          _offerEvaluationCandidate({
-            state,
-            fa,
-            offer,
-            teamId: state.userTeamId,
-            ...(promise === undefined ? {} : { promise }),
-          }),
+          _offerEvaluationCandidate({ state, fa, offer, teamId: state.userTeamId, ...(promise === undefined ? {} : { promise }) }),
         );
       }
     }
     offerCount += offers.length;
-    const resolved = resolveFreeAgentSigning({
-      state,
-      session,
-      fa,
-      wave,
-      offers,
-      nextSeasonKey,
-    });
+    const resolved = resolveFreeAgentSigning({ state, session, fa, wave, offers, nextSeasonKey });
     if (resolved !== null) {
       signingCount += 1;
       totalGuaranteedDollars += resolved.signing.contract.guaranteedDollars;
@@ -381,23 +341,14 @@ function resolveFreeAgentsChunk(
 export function _advanceOneFreeAgencyDay(
   state: UniverseState,
   session: UniverseOffseasonState,
-): {
-  wave: OffseasonWave;
-  day: number;
-  signingCount: number;
-  processedCount: number;
-  waveCompleted: boolean;
-  completed: boolean;
-} {
+): { wave: OffseasonWave; day: number; signingCount: number; processedCount: number; waveCompleted: boolean; completed: boolean } {
   const wave = _currentWaveOf(session);
   if (wave === null) throw new Error('hot seat offseason: no free-agency wave remaining');
   const day = _freeAgencyDayOf(session) + 1;
   session.freeAgencyDay = day;
   const progress = progressForWave(session, wave);
   const processed = _processedIdsOf(session);
-  const remaining = _waveCandidates(state, session, wave).filter(
-    (fa) => !processed.has(fa.player.playerId),
-  );
+  const remaining = _waveCandidates(state, session, wave).filter((fa) => !processed.has(fa.player.playerId));
   const chunk = remaining.slice(0, UNIVERSE_FREE_AGENCY_DAY_LIMIT);
   const counts =
     chunk.length === 0
@@ -410,9 +361,7 @@ export function _advanceOneFreeAgencyDay(
   const nextProcessed = new Set(processed);
   for (const fa of chunk) nextProcessed.add(fa.player.playerId);
   session.dayProcessedPlayerIds = [...nextProcessed].sort(compareIds) as PlayerId[];
-  const stillRemaining = _waveCandidates(state, session, wave).filter(
-    (fa) => !nextProcessed.has(fa.player.playerId),
-  );
+  const stillRemaining = _waveCandidates(state, session, wave).filter((fa) => !nextProcessed.has(fa.player.playerId));
   let waveCompleted = false;
   if (stillRemaining.length === 0) {
     completeWave(session, wave, progress, progress.processedCount);
@@ -420,12 +369,5 @@ export function _advanceOneFreeAgencyDay(
   }
   syncUniverseCoaching(state);
   ensureHealthForRoster(state);
-  return {
-    wave,
-    day,
-    signingCount: counts.signingCount,
-    processedCount: chunk.length,
-    waveCompleted,
-    completed: session.completed,
-  };
+  return { wave, day, signingCount: counts.signingCount, processedCount: chunk.length, waveCompleted, completed: session.completed };
 }

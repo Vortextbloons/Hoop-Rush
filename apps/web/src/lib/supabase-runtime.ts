@@ -1,5 +1,13 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-import { ROOM_PROTOCOL_VERSION, commandIdSchema, describeLegacyRoomRejection, idSchema, multiplayerRoomSyncSchema, type CommandId, type Id } from '@hoop-rush/data-contracts';
+import {
+  ROOM_PROTOCOL_VERSION,
+  commandIdSchema,
+  describeLegacyRoomRejection,
+  idSchema,
+  multiplayerRoomSyncSchema,
+  type CommandId,
+  type Id,
+} from '@hoop-rush/data-contracts';
 
 let supabaseModulePromise: Promise<typeof import('@supabase/supabase-js')> | null = null;
 
@@ -10,11 +18,7 @@ function loadSupabaseModule(): Promise<typeof import('@supabase/supabase-js')> {
 
 const sharedClients = new Map<string, SupabaseClient>();
 
-export async function supabaseClient(
-  url: string,
-  publishableKey: string,
-  storageKey?: string,
-): Promise<SupabaseClient> {
+export async function supabaseClient(url: string, publishableKey: string, storageKey?: string): Promise<SupabaseClient> {
   const key = `${url}${publishableKey}${storageKey ?? ''}`;
   const existing = sharedClients.get(key);
   if (existing) return existing;
@@ -22,11 +26,7 @@ export async function supabaseClient(
   const loadedClient = sharedClients.get(key);
   if (loadedClient) return loadedClient;
   const client = createClient(url, publishableKey, {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      ...(storageKey ? { storageKey } : {}),
-    },
+    auth: { persistSession: true, autoRefreshToken: true, ...(storageKey ? { storageKey } : {}) },
   });
   sharedClients.set(key, client);
   return client;
@@ -64,18 +64,14 @@ function legacyJwtRole(key: string): string | null {
 export function isUsablePublishableKey(key: string): boolean {
   if (key.length < 20 || /\s/.test(key)) return false;
   const lower = key.toLowerCase();
-  if (lower.includes('your-') || lower.includes('example') || lower.includes('placeholder'))
-    return false;
+  if (lower.includes('your-') || lower.includes('example') || lower.includes('placeholder')) return false;
   if (key.startsWith('sb_secret_')) return false;
   if (key.startsWith('sb_publishable_')) return true;
   if (!key.startsWith('eyJ')) return false;
   return legacyJwtRole(key) === 'anon';
 }
 
-export function readSupabaseEnv(): {
-  url?: string;
-  publishableKey?: string;
-} {
+export function readSupabaseEnv(): { url?: string; publishableKey?: string } {
   const env = import.meta.env as Record<string, unknown>;
   const rawUrl = env['VITE_SUPABASE_URL'];
   const rawKey = env['VITE_SUPABASE_PUBLISHABLE_KEY'];
@@ -83,8 +79,7 @@ export function readSupabaseEnv(): {
   const publishableKey = typeof rawKey === 'string' ? rawKey.trim() : undefined;
   return {
     url: url && isUsableSupabaseUrl(url) ? url : undefined,
-    publishableKey:
-      publishableKey && isUsablePublishableKey(publishableKey) ? publishableKey : undefined,
+    publishableKey: publishableKey && isUsablePublishableKey(publishableKey) ? publishableKey : undefined,
   };
 }
 
@@ -142,16 +137,9 @@ export function createRoomClientFactory(options?: {
   publishableKey?: string;
   storageKey?: string;
 }): (() => Promise<SupabaseClient>) | null {
-  const candidateUrl =
-    typeof options?.url === 'string' ? options.url.trim().replace(/\/+$/, '') : undefined;
-  const candidateKey =
-    typeof options?.publishableKey === 'string' ? options.publishableKey.trim() : undefined;
-  if (
-    !candidateUrl ||
-    !candidateKey ||
-    !isUsableSupabaseUrl(candidateUrl) ||
-    !isUsablePublishableKey(candidateKey)
-  ) {
+  const candidateUrl = typeof options?.url === 'string' ? options.url.trim().replace(/\/+$/, '') : undefined;
+  const candidateKey = typeof options?.publishableKey === 'string' ? options.publishableKey.trim() : undefined;
+  if (!candidateUrl || !candidateKey || !isUsableSupabaseUrl(candidateUrl) || !isUsablePublishableKey(candidateKey)) {
     return null;
   }
   let clientPromise: Promise<SupabaseClient> | null = null;
@@ -250,15 +238,8 @@ export async function fetchRoomRows(options: {
   roomId: string;
 }): Promise<{ room: unknown; members: unknown[] }> {
   const [roomResponse, memberResponse] = await Promise.all([
-    options.client
-      .from(options.roomsTable)
-      .select(options.roomSelect)
-      .eq('id', options.roomId)
-      .single(),
-    options.client
-      .from(options.membersTable)
-      .select(options.membersSelect)
-      .eq('room_id', options.roomId),
+    options.client.from(options.roomsTable).select(options.roomSelect).eq('id', options.roomId).single(),
+    options.client.from(options.membersTable).select(options.membersSelect).eq('room_id', options.roomId),
   ]);
   const roomData: unknown = roomResponse.data;
   if (roomResponse.error) throw new Error('authorization: cannot read room');
@@ -282,12 +263,7 @@ export async function readRoomParticipant(
     resolvedUid = user.data.user?.id;
   }
   if (!resolvedUid) throw new Error('membership: not signed in');
-  const memberResponse = await client
-    .from(membersTable)
-    .select('participant_id')
-    .eq('room_id', roomId)
-    .eq('uid', resolvedUid)
-    .single();
+  const memberResponse = await client.from(membersTable).select('participant_id').eq('room_id', roomId).eq('uid', resolvedUid).single();
   const seat: unknown = memberResponse.data;
   if (memberResponse.error || seat == null) {
     throw new Error('membership: no seat in this room');
@@ -316,18 +292,11 @@ export async function submitRoomVerification(options: {
   if (response.error) throw new Error(`verification submit failed: ${response.error.message}`);
   const record = rpcRecord(response.data);
   if (record['accepted'] !== true) {
-    const rejectionCode =
-      typeof record['rejectionCode'] === 'string' ? record['rejectionCode'] : 'invalid-receipt';
+    const rejectionCode = typeof record['rejectionCode'] === 'string' ? record['rejectionCode'] : 'invalid-receipt';
     const rejectionRevision = rpcNumber(record, 'revision') ?? null;
-    throw Object.assign(new Error(`verification submit rejected: ${rejectionCode}`), {
-      rejectionCode,
-      revision: rejectionRevision,
-    });
+    throw Object.assign(new Error(`verification submit rejected: ${rejectionCode}`), { rejectionCode, revision: rejectionRevision });
   }
-  const receiptId =
-    typeof record['receiptId'] === 'string' && record['receiptId'].length > 0
-      ? record['receiptId']
-      : options.ownReceiptId;
+  const receiptId = typeof record['receiptId'] === 'string' && record['receiptId'].length > 0 ? record['receiptId'] : options.ownReceiptId;
   return { receiptId, revision: rpcNumber(record, 'revision') ?? 0 };
 }
 
@@ -354,12 +323,7 @@ export async function resolveRoomTimeout(options: {
   client: SupabaseClient;
   rpc: string;
   roomId: string;
-}): Promise<{
-  roomId: Id;
-  commandId: CommandId;
-  ordinal: number;
-  revision: number;
-} | null> {
+}): Promise<{ roomId: Id; commandId: CommandId; ordinal: number; revision: number } | null> {
   const response = await options.client.rpc(options.rpc, { p_room_id: options.roomId });
   if (response.error || !response.data) return null;
   const record = rpcRecord(response.data);
@@ -376,12 +340,7 @@ export async function resolveRoomTimeout(options: {
   ) {
     throw new Error('timeout resolve failed: malformed response');
   }
-  return {
-    roomId: idSchema.parse(options.roomId),
-    commandId: commandIdSchema.parse(rpcString(record, 'commandId')),
-    ordinal,
-    revision,
-  };
+  return { roomId: idSchema.parse(options.roomId), commandId: commandIdSchema.parse(rpcString(record, 'commandId')), ordinal, revision };
 }
 
 export function getCachedTransport<T>(cache: Map<string, T>, key: string, create: () => T): T {
@@ -392,12 +351,7 @@ export function getCachedTransport<T>(cache: Map<string, T>, key: string, create
   return created;
 }
 
-export function parseRoomCode<T>(
-  code: string,
-  schema: {
-    safeParse(value: string): { success: true; data: T } | { success: false };
-  },
-): T {
+export function parseRoomCode<T>(code: string, schema: { safeParse(value: string): { success: true; data: T } | { success: false } }): T {
   const clean = code.replace(/\D/g, '').slice(0, 4);
   const parsed = schema.safeParse(clean);
   if (!parsed.success) {
@@ -417,10 +371,7 @@ export interface RpcRoomPayload<Code> {
   participant_id: 'p1' | 'p2' | undefined;
 }
 
-export function rpcRoomPayload<Code>(
-  value: unknown,
-  codeSchema: { parse(value: string): Code },
-): RpcRoomPayload<Code> {
+export function rpcRoomPayload<Code>(value: unknown, codeSchema: { parse(value: string): Code }): RpcRoomPayload<Code> {
   const record = value as Record<string, unknown>;
   const participantRaw = record['participant_id'];
   const rawCode = record['code'];
@@ -454,9 +405,7 @@ export function roomProtocolError(error: { message: string; details?: string | n
     return new Error(describeLegacyRoomRejection(ROOM_PROTOCOL_VERSION));
   }
   if (message.includes('unsupported-protocol')) {
-    return new Error(
-      'This version of the game cannot talk to the server. Reload the page, then start a new room.',
-    );
+    return new Error('This version of the game cannot talk to the server. Reload the page, then start a new room.');
   }
   return new Error(`room sync failed: ${message}`);
 }
@@ -470,11 +419,7 @@ export interface RealtimeRoomRegistryOptions {
 export function createRealtimeRoomRegistry(options: RealtimeRoomRegistryOptions) {
   const rooms = new Map<
     string,
-    {
-      handlers: Map<() => void, ((error: Error) => void) | undefined>;
-      channel: RealtimeChannel | null;
-      subscribed: boolean;
-    }
+    { handlers: Map<() => void, ((error: Error) => void) | undefined>; channel: RealtimeChannel | null; subscribed: boolean }
   >();
 
   function invalidate(roomId: string): void {
@@ -491,9 +436,7 @@ export function createRealtimeRoomRegistry(options: RealtimeRoomRegistryOptions)
       const channel = record?.channel;
       if (!record?.subscribed || !channel) return;
       try {
-        Promise.resolve(
-          channel.send({ type: 'broadcast', event: 'room-changed', payload: payload ?? {} }),
-        ).catch(() => {});
+        Promise.resolve(channel.send({ type: 'broadcast', event: 'room-changed', payload: payload ?? {} })).catch(() => {});
       } catch {
         // Broadcast is a wake-up hint. Room polling still retrieves commands.
       }
@@ -514,12 +457,9 @@ export function createRealtimeRoomRegistry(options: RealtimeRoomRegistryOptions)
             await client.realtime.setAuth();
             const { REALTIME_SUBSCRIBE_STATES } = await loadSupabaseModule();
             const current = rooms.get(roomId);
-            if (!current || current !== target || current.channel || current.handlers.size === 0)
-              return;
+            if (!current || current !== target || current.channel || current.handlers.size === 0) return;
             const channel = client
-              .channel(options.topic(roomId), {
-                config: { private: true, broadcast: { self: false, ack: false } },
-              })
+              .channel(options.topic(roomId), { config: { private: true, broadcast: { self: false, ack: false } } })
               .on('broadcast', { event: 'room-changed' }, () => {
                 invalidate(roomId);
               });
@@ -533,16 +473,12 @@ export function createRealtimeRoomRegistry(options: RealtimeRoomRegistryOptions)
               } else {
                 target.subscribed = false;
                 disconnected = true;
-                failed(
-                  roomId,
-                  new Error(`${options.label} realtime connection ${status.toLowerCase()}`),
-                );
+                failed(roomId, new Error(`${options.label} realtime connection ${status.toLowerCase()}`));
               }
             });
           })
           .catch((error: unknown) => {
-            if (rooms.get(roomId) === target)
-              failed(roomId, error instanceof Error ? error : new Error(String(error)));
+            if (rooms.get(roomId) === target) failed(roomId, error instanceof Error ? error : new Error(String(error)));
           });
       }
       return {

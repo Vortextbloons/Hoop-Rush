@@ -1,13 +1,21 @@
-import type { UniverseLivingAiSnapshot, UniversePlayer, UniverseState, UniverseTeamHealth, UniverseTrainingFocus, UniverseTrainingIntensity, TradeGmPersonality, TradeProposal } from '@hoop-rush/data-contracts';
-import type { UniverseRuntimeHooks, UniverseRuntimeGameExperiment, UniverseRuntimeProgressionPlan, UniverseRuntimeProgressionRequest } from './runtime-hooks.ts';
+import type {
+  UniverseLivingAiSnapshot,
+  UniversePlayer,
+  UniverseState,
+  UniverseTeamHealth,
+  UniverseTrainingFocus,
+  UniverseTrainingIntensity,
+  TradeGmPersonality,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
+import type {
+  UniverseRuntimeHooks,
+  UniverseRuntimeGameExperiment,
+  UniverseRuntimeProgressionPlan,
+  UniverseRuntimeProgressionRequest,
+} from './runtime-hooks.ts';
 
-export const UNIVERSE_TEAM_TIMELINES = [
-  'all-in-contender',
-  'playoff-hopeful',
-  'stuck-in-the-middle',
-  'soft-retool',
-  'full-tank',
-] as const;
+export const UNIVERSE_TEAM_TIMELINES = ['all-in-contender', 'playoff-hopeful', 'stuck-in-the-middle', 'soft-retool', 'full-tank'] as const;
 export type UniverseTeamTimeline = (typeof UNIVERSE_TEAM_TIMELINES)[number];
 
 export const UNIVERSE_TEAM_TIMELINE_LABELS: Readonly<Record<UniverseTeamTimeline, string>> = {
@@ -35,7 +43,8 @@ export const UNIVERSE_PLAYER_ROLE_LABELS: Readonly<Record<UniversePlayerRole, st
   'rim-protector': 'rim protector',
   'glass-cleaner': 'glass cleaner',
   'stretch-big': 'stretch big',
-};export interface UniverseLivingAiFlags {
+};
+export interface UniverseLivingAiFlags {
   readonly rotations: boolean;
   readonly rest: boolean;
   readonly training: boolean;
@@ -242,13 +251,9 @@ export interface UniverseAiExperimentRuntime extends UniverseRuntimeHooks {
   afterSlot(state: UniverseState, slot: number, phase: 'regular' | 'playoff'): void;
   gameExperimentFor(input: {
     readonly state: UniverseState;
-    readonly descriptor: {
-      readonly phase: 'regular' | 'playoff';
-    };
+    readonly descriptor: { readonly phase: 'regular' | 'playoff' };
   }): UniverseRuntimeGameExperiment | null;
-  trainingPlanFor(
-    request: UniverseRuntimeProgressionRequest,
-  ): UniverseRuntimeProgressionPlan | null;
+  trainingPlanFor(request: UniverseRuntimeProgressionRequest): UniverseRuntimeProgressionPlan | null;
   rotationPlanFor(
     state: UniverseState,
     teamId: string,

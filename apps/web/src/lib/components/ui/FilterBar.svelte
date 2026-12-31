@@ -37,34 +37,17 @@
 </script>
 
 <div class={['ui-filter-bar', className]}>
-  <TextField
-    bind:value={search}
-    type="search"
-    label={searchLabel}
-    hideLabel
-    placeholder={searchPlaceholder}
-    class="ui-filter-search"
-  >
+  <TextField bind:value={search} type="search" label={searchLabel} hideLabel placeholder={searchPlaceholder} class="ui-filter-search">
     {#snippet leading()}
       <Search size={15} />
     {/snippet}
   </TextField>
 
   {#if options.length > 0 && onchange !== undefined}
-    <div
-      use:trackScrollEdges
-      class="ui-chip-strip scroll-fade-x ui-filter-pills"
-      role="group"
-      aria-label={optionsLabel}
-    >
+    <div use:trackScrollEdges class="ui-chip-strip scroll-fade-x ui-filter-pills" role="group" aria-label={optionsLabel}>
       {#each options as option (option.value)}
         {@const active = value === option.value}
-        <button
-          type="button"
-          class="ui-chip"
-          aria-pressed={active}
-          onclick={() => onchange(option.value)}
-        >
+        <button type="button" class="ui-chip" aria-pressed={active} onclick={() => onchange(option.value)}>
           {option.label}
         </button>
       {/each}

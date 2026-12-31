@@ -39,9 +39,7 @@
     return franchiseIdentityOf(manifest, teamId);
   }
 
-  function toneClass(
-    tone: 'positive' | 'negative' | 'muted' | 'accent' | 'foreground' | undefined,
-  ): string {
+  function toneClass(tone: 'positive' | 'negative' | 'muted' | 'accent' | 'foreground' | undefined): string {
     if (tone === 'positive') return 'text-positive';
     if (tone === 'negative') return 'text-negative/80';
     if (tone === 'accent') return 'text-accent';
@@ -76,10 +74,7 @@
           <th scope="col" class="px-2 py-2 text-right font-bold">W–L</th>
           <th scope="col" class="hidden px-2 py-2 text-right font-bold sm:table-cell">Diff</th>
           {#each extraColumns as column (column.key)}
-            <th
-              scope="col"
-              class="{hideClass(column.hideBelow)} px-2 py-2 font-bold {alignClass(column.align)}"
-            >
+            <th scope="col" class="{hideClass(column.hideBelow)} px-2 py-2 font-bold {alignClass(column.align)}">
               {column.label}
             </th>
           {/each}
@@ -99,17 +94,9 @@
             </tr>
           {/if}
           {@const identity = identityOf(row.teamId)}
-          <tr
-            class="border-b border-line-soft/50 last:border-0 {row.teamId === userTeamId
-              ? 'bg-primary/5'
-              : ''}"
-          >
+          <tr class="border-b border-line-soft/50 last:border-0 {row.teamId === userTeamId ? 'bg-primary/5' : ''}">
             <td class="px-1 py-2 text-center">
-              <span
-                class="font-mono text-[11px] tabular-nums {row.qualified
-                  ? 'text-foreground'
-                  : 'text-muted-foreground/70'}"
-              >
+              <span class="font-mono text-[11px] tabular-nums {row.qualified ? 'text-foreground' : 'text-muted-foreground/70'}">
                 {row.seed}
               </span>
             </td>
@@ -140,8 +127,7 @@
                   </Button>
                 {:else if row.abbreviation !== undefined}
                   <span
-                    class="shrink-0 font-display text-[13px] leading-tight font-extrabold tracking-wide {row.teamId ===
-                    userTeamId
+                    class="shrink-0 font-display text-[13px] leading-tight font-extrabold tracking-wide {row.teamId === userTeamId
                       ? 'text-primary'
                       : 'text-foreground'}"
                     title={row.displayName}
@@ -149,9 +135,7 @@
                     {row.abbreviation}
                   </span>
                   {#if showFullTeamName}
-                    <span
-                      class="hidden min-w-0 truncate text-[12px] text-muted-foreground md:inline"
-                    >
+                    <span class="hidden min-w-0 truncate text-[12px] text-muted-foreground md:inline">
                       {row.displayName}
                     </span>
                   {/if}
@@ -181,9 +165,7 @@
                   </span>
                 {/if}
                 {#if row.teamId === userTeamId}
-                  <span class="shrink-0 font-mono text-[11px] font-bold tracking-[0.1em] uppercase">
-                    You
-                  </span>
+                  <span class="shrink-0 font-mono text-[11px] font-bold tracking-[0.1em] uppercase"> You </span>
                 {/if}
               </span>
             </td>
@@ -197,8 +179,7 @@
               </span>
             </td>
             <td
-              class="hidden px-2 py-2 text-right font-mono text-[11px] tabular-nums sm:table-cell {row.pointDifferential >
-              0
+              class="hidden px-2 py-2 text-right font-mono text-[11px] tabular-nums sm:table-cell {row.pointDifferential > 0
                 ? 'text-positive'
                 : row.pointDifferential < 0
                   ? 'text-negative/80'
@@ -208,9 +189,7 @@
             </td>
             {#each extraColumns as column (column.key)}
               <td
-                class="{hideClass(
-                  column.hideBelow,
-                )} px-2 py-2 font-mono text-[11px] whitespace-nowrap tabular-nums {alignClass(
+                class="{hideClass(column.hideBelow)} px-2 py-2 font-mono text-[11px] whitespace-nowrap tabular-nums {alignClass(
                   column.align,
                 )} {toneClass(column.tone?.(row))} {column.cellClass ?? ''}"
               >

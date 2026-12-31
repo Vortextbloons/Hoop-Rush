@@ -1,17 +1,8 @@
 <script lang="ts">
   import { resolveLogoUrlsWithHistorical, type HoopRushManifest } from '@hoop-rush/data-contracts';
   import { onMount } from 'svelte';
-  import {
-    franchiseTeamExternalId,
-    isLegacyRasterLogoUrl,
-    teamLogoCandidates,
-  } from '#lib/assets/team-art.js';
-  import {
-    loadSharedArt,
-    teamBadgeFallback,
-    type TeamBadgeFallback,
-    type TeamIdentity,
-  } from '#lib/assets/shared-art.js';
+  import { franchiseTeamExternalId, isLegacyRasterLogoUrl, teamLogoCandidates } from '#lib/assets/team-art.js';
+  import { loadSharedArt, teamBadgeFallback, type TeamBadgeFallback, type TeamIdentity } from '#lib/assets/shared-art.js';
   import { cachedImageObjectUrl } from '#lib/assets/cached-image.js';
   import { useImageFallback } from '#lib/use-image-fallback.svelte.js';
   import TeamBadge from './TeamBadge.svelte';
@@ -43,9 +34,7 @@
   } = $props();
 
   const effectiveFranchiseId = $derived(franchiseId ?? team?.teamId);
-  const effectiveFallbackBadge = $derived(
-    fallbackBadge ?? (team === undefined || team === null ? null : teamBadgeFallback(team)),
-  );
+  const effectiveFallbackBadge = $derived(fallbackBadge ?? (team === undefined || team === null ? null : teamBadgeFallback(team)));
 
   let loadedManifest = $state.raw<HoopRushManifest | null>(null);
   let loadedSrc = $state('');
@@ -74,11 +63,7 @@
   const effectiveExternalId = $derived(teamExternalId ?? selfLoadedExternalId);
   const effectiveCandidates = $derived.by((): string[] => {
     if (logoCandidates.length > 0) return logoCandidates;
-    if (
-      effectiveManifest === null ||
-      effectiveFranchiseId === undefined ||
-      seasonKey === undefined
-    ) {
+    if (effectiveManifest === null || effectiveFranchiseId === undefined || seasonKey === undefined) {
       return [];
     }
     return teamLogoCandidates(effectiveManifest, effectiveFranchiseId, seasonKey);
@@ -86,17 +71,11 @@
   const urls = $derived(
     effectiveManifest === null || effectiveFranchiseId === undefined || effectiveExternalId == null
       ? []
-      : resolveLogoUrlsWithHistorical(
-          effectiveManifest,
-          effectiveFranchiseId,
-          effectiveExternalId,
-          effectiveCandidates,
-        ),
+      : resolveLogoUrlsWithHistorical(effectiveManifest, effectiveFranchiseId, effectiveExternalId, effectiveCandidates),
   );
   const fallback = useImageFallback({
     urls: () => urls,
-    key: () =>
-      `${effectiveFranchiseId ?? ''}:${effectiveExternalId ?? ''}:${effectiveCandidates.join('|')}`,
+    key: () => `${effectiveFranchiseId ?? ''}:${effectiveExternalId ?? ''}:${effectiveCandidates.join('|')}`,
   });
 
   const src = $derived(fallback.src);
@@ -131,11 +110,7 @@
 </script>
 
 {#if isSized}
-  <span
-    class={['team-logo', className]}
-    data-size={size}
-    data-loaded={isLoaded ? 'true' : undefined}
-  >
+  <span class={['team-logo', className]} data-size={size} data-loaded={isLoaded ? 'true' : undefined}>
     {#if effectiveFallbackBadge !== null && !isLoaded}
       <TeamBadge
         abbreviation={effectiveFallbackBadge.abbreviation}

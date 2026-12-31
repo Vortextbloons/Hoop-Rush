@@ -1,18 +1,16 @@
 import { FULL_COURT_TAPE_STAT_FIELDS } from '@hoop-rush/data-contracts';
 import type { FullCourtLineupPairFactRow, FullCourtTapePlayerDelta } from './game-runtime.ts';
-import { addLineupTotals as addSharedLineupTotals, emptyLineupTotals, lineupPossessions, rawLineupNetRatingPer100, type LineupTotals as FullCourtLineupTotals } from '../impact/lineup-totals.ts';
-
-export {
+import {
+  addLineupTotals as addSharedLineupTotals,
   emptyLineupTotals,
   lineupPossessions,
   rawLineupNetRatingPer100,
-  type FullCourtLineupTotals,
-};
+  type LineupTotals as FullCourtLineupTotals,
+} from '../impact/lineup-totals.ts';
 
-export function addLineupTotals(
-  target: FullCourtLineupTotals,
-  source: FullCourtLineupTotals,
-): void {
+export { emptyLineupTotals, lineupPossessions, rawLineupNetRatingPer100, type FullCourtLineupTotals };
+
+export function addLineupTotals(target: FullCourtLineupTotals, source: FullCourtLineupTotals): void {
   addSharedLineupTotals(target, source);
 }
 
@@ -88,10 +86,7 @@ export function applyLineupPairDeltas(
   const homeIds = new Set(homeUnit);
   for (const delta of deltas) {
     const home = homeIds.has(delta.playerId);
-    const add = (
-      value: number | undefined,
-      field: 'Fga' | 'Fta' | 'Turnovers' | 'Assists',
-    ): void => {
+    const add = (value: number | undefined, field: 'Fga' | 'Fta' | 'Turnovers' | 'Assists'): void => {
       const amount = value ?? 0;
       if (amount === 0) return;
       if (home) pair[`home${field}`] += amount;

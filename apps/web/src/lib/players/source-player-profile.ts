@@ -1,5 +1,13 @@
 import type { CapRushSourcePlayer } from '@hoop-rush/data-contracts';
-import { buildPlayerProfile, defaultSlotForPositions, type PlayerProfileInput, type PlayerProfileReferences, type PlayerProfileStatGroup, type PlayerProfileStats, type PlayerProfileView } from '#lib/players/player-profile.js';
+import {
+  buildPlayerProfile,
+  defaultSlotForPositions,
+  type PlayerProfileInput,
+  type PlayerProfileReferences,
+  type PlayerProfileStatGroup,
+  type PlayerProfileStats,
+  type PlayerProfileView,
+} from '#lib/players/player-profile.js';
 
 export interface SourcePlayerProfileOptions {
   readonly slot?: string | null;
@@ -12,8 +20,7 @@ export function sourcePlayerProfileInput(
   franchiseLabel: string,
   options: SourcePlayerProfileOptions = {},
 ): PlayerProfileInput {
-  const slot =
-    options.slot ?? defaultSlotForPositions(player.positions, player.physical.heightInches);
+  const slot = options.slot ?? defaultSlotForPositions(player.positions, player.physical.heightInches);
   return {
     displayName: player.displayName,
     franchiseLabel,
@@ -39,10 +46,6 @@ export function buildSourcePlayerProfile(
   references: PlayerProfileReferences | null,
   options: SourcePlayerProfileOptions = {},
 ): PlayerProfileView {
-  const slot =
-    options.slot ?? defaultSlotForPositions(player.positions, player.physical.heightInches);
-  return buildPlayerProfile(
-    sourcePlayerProfileInput(player, franchiseLabel, { ...options, slot }),
-    references?.forSlot(slot) ?? null,
-  );
+  const slot = options.slot ?? defaultSlotForPositions(player.positions, player.physical.heightInches);
+  return buildPlayerProfile(sourcePlayerProfileInput(player, franchiseLabel, { ...options, slot }), references?.forSlot(slot) ?? null);
 }

@@ -17,8 +17,7 @@ for (const name of readdirSync(poolsDir)
   for (const player of pool.players) {
     if (player.playoffPerformance === undefined) continue;
     const adjustment = loadPlayoffAdjustments(player.seasonKey).get(player.playerExternalId);
-    if (JSON.stringify(player.playoffPerformance.adjustment) === JSON.stringify(adjustment))
-      continue;
+    if (JSON.stringify(player.playoffPerformance.adjustment) === JSON.stringify(adjustment)) continue;
     if (adjustment === undefined) delete player.playoffPerformance.adjustment;
     else player.playoffPerformance.adjustment = adjustment;
     changed = true;

@@ -1,13 +1,7 @@
 <script lang="ts">
   import { traitChipsOf, type PlayerProfileView } from '#lib/players/player-profile.js';
 
-  let {
-    profile,
-    limitPerTone = 3,
-  }: {
-    profile: PlayerProfileView;
-    limitPerTone?: number;
-  } = $props();
+  let { profile, limitPerTone = 3 }: { profile: PlayerProfileView; limitPerTone?: number } = $props();
 
   const chips = $derived(traitChipsOf(profile, limitPerTone));
 </script>

@@ -14,10 +14,7 @@ const SUPERSEDED_MESSAGE = 'the challenge simulation was superseded';
 const CANCELLED_MESSAGE = 'the challenge simulation was cancelled';
 
 function isStopped(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    (error.message === SUPERSEDED_MESSAGE || error.message === CANCELLED_MESSAGE)
-  );
+  return error instanceof Error && (error.message === SUPERSEDED_MESSAGE || error.message === CANCELLED_MESSAGE);
 }
 
 export class ChallengeWorkerJob implements ChallengeJobPort {
@@ -27,11 +24,7 @@ export class ChallengeWorkerJob implements ChallengeJobPort {
   constructor(options: ChallengeWorkerJobOptions = {}) {
     this.transport = new StreamingWorkerRunner({
       createWorker:
-        options.createWorker ??
-        (() =>
-          new Worker(new URL('../../../workers/challenge-worker.ts', import.meta.url), {
-            type: 'module',
-          })),
+        options.createWorker ?? (() => new Worker(new URL('../../../workers/challenge-worker.ts', import.meta.url), { type: 'module' })),
       responseSchema: workerMessageSchema,
       invalidMessage: 'the simulation worker returned an invalid message',
       crashed: 'the simulation worker crashed',

@@ -1,6 +1,25 @@
 import { UNIVERSE_MAX_ROSTER_SIZE, universeOffseasonOfferResultSchema, offseasonSigningSchema } from '@hoop-rush/data-contracts';
-import type { FranchiseId, UniverseOffseasonOfferResult, UniverseRoleExpectation, UniverseState, OffseasonContractOffer, OffseasonContractOption, OffseasonContractType, OffseasonSigning, PlayerId, TradeProposal } from '@hoop-rush/data-contracts';
-import { buildContractOffer, evaluateFreeAgentOffers, evaluateOfferLegality, formatOffseasonMoneyCompact, maxRaisePercentForContractType, offseasonCapRulesFor, yearsOfServiceForPlayer } from '../offseason/index.ts';
+import type {
+  FranchiseId,
+  UniverseOffseasonOfferResult,
+  UniverseRoleExpectation,
+  UniverseState,
+  OffseasonContractOffer,
+  OffseasonContractOption,
+  OffseasonContractType,
+  OffseasonSigning,
+  PlayerId,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
+import {
+  buildContractOffer,
+  evaluateFreeAgentOffers,
+  evaluateOfferLegality,
+  formatOffseasonMoneyCompact,
+  maxRaisePercentForContractType,
+  offseasonCapRulesFor,
+  yearsOfServiceForPlayer,
+} from '../offseason/index.ts';
 import { universeTradeVerdict } from './trade-tools.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
@@ -8,7 +27,16 @@ import { syncUniverseCoaching } from './state.ts';
 import { universeTeamPayrollDollars, signAndTradeHardCapLock, upsertHardCapLock } from './hard-cap.ts';
 import { compareIds } from './util.ts';
 import { _ensureSession, _nextSeasonKeyOf, universeOffseasonBoard } from './offseason-session.ts';
-import { _freeAgencyDayOf, _negotiationOf, _offerIdFor, _payscaleForTeam, _persistRolePromise, _promiseFromInput, _teamNameOf, _upsertNegotiation } from './offseason-session-support.ts';
+import {
+  _freeAgencyDayOf,
+  _negotiationOf,
+  _offerIdFor,
+  _payscaleForTeam,
+  _persistRolePromise,
+  _promiseFromInput,
+  _teamNameOf,
+  _upsertNegotiation,
+} from './offseason-session-support.ts';
 import type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts';
 import { _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
 import { evaluateUniverseFreeAgentOffer } from './offseason-user-offer.ts';
@@ -43,10 +71,7 @@ export interface UniverseSignAndTradeEvaluation {
  * club is hard-capped at the first apron and the incumbent stays under the
  * second. The new deal itself must be option-free.
  */
-export function evaluateUniverseSignAndTrade(
-  state: UniverseState,
-  input: UniverseSignAndTradeInput,
-): UniverseSignAndTradeEvaluation {
+export function evaluateUniverseSignAndTrade(state: UniverseState, input: UniverseSignAndTradeInput): UniverseSignAndTradeEvaluation {
   const session = state.offseason;
   if (session === null) {
     throw new Error('hot seat offseason: start the offseason session before sign-and-trades');
@@ -64,10 +89,7 @@ export function evaluateUniverseSignAndTrade(
     }
   };
   if (incumbentTeamId === state.userTeamId) {
-    add(
-      'snt-incumbent',
-      'Sign-and-trades move a player from his incumbent club — just bid normally for your own free agent.',
-    );
+    add('snt-incumbent', 'Sign-and-trades move a player from his incumbent club — just bid normally for your own free agent.');
   }
   const alreadySigned =
     session.signings.some((signing) => signing.playerId === input.playerId) ||
@@ -84,10 +106,7 @@ export function evaluateUniverseSignAndTrade(
   const outgoingPlayerIds = [...new Set(input.outgoingPlayerIds)];
   const outgoingAssetIds = [...new Set(input.outgoingAssetIds)];
   if (outgoingPlayerIds.length === 0 && outgoingAssetIds.length === 0) {
-    add(
-      'snt-consideration',
-      'The incumbent needs consideration: send at least one player or pick.',
-    );
+    add('snt-consideration', 'The incumbent needs consideration: send at least one player or pick.');
   }
   const userPlayers = state.players.filter((player) => player.teamId === state.userTeamId);
   const userPlayerIds = new Set(userPlayers.map((player) => player.playerId as string));
@@ -96,11 +115,7 @@ export function evaluateUniverseSignAndTrade(
       add('snt-package', `${playerId} is not on your roster.`);
     }
   }
-  const userAssetIds = new Set(
-    state.draftAssets
-      .filter((asset) => asset.ownerTeamId === state.userTeamId)
-      .map((asset) => asset.pickId),
-  );
+  const userAssetIds = new Set(state.draftAssets.filter((asset) => asset.ownerTeamId === state.userTeamId).map((asset) => asset.pickId));
   for (const assetId of outgoingAssetIds) {
     if (!userAssetIds.has(assetId)) {
       add('snt-package', `Pick ${assetId} is not in your cupboard.`);
@@ -111,18 +126,12 @@ export function evaluateUniverseSignAndTrade(
   const incumbentScale = _payscaleForTeam(state, session, incumbentTeamId);
   let contractType: OffseasonContractType | null = null;
   if (fa.birdRights) contractType = 'bird-rights';
-  else if (
-    incumbentScale.capSheet.tier === 'under-cap' &&
-    input.firstYearSalaryDollars <= incumbentScale.capSheet.capSpaceDollars
-  ) {
+  else if (incumbentScale.capSheet.tier === 'under-cap' && input.firstYearSalaryDollars <= incumbentScale.capSheet.capSpaceDollars) {
     contractType = 'cap-space';
   }
   let incumbentOffer: OffseasonContractOffer | null = null;
   if (contractType === null) {
-    add(
-      'snt-tool',
-      `${incumbentTeamName} cannot sign ${fa.player.displayName} first: no Bird Rights and not enough cap space.`,
-    );
+    add('snt-tool', `${incumbentTeamName} cannot sign ${fa.player.displayName} first: no Bird Rights and not enough cap space.`);
   } else {
     incumbentOffer = buildContractOffer({
       offerId: _offerIdFor(fa.wave, incumbentTeamId, fa.player.playerId, contractType),
@@ -135,10 +144,7 @@ export function evaluateUniverseSignAndTrade(
       raisePercent: maxRaisePercentForContractType(contractType),
     });
     const tradePlayer = _tradePlayerFromEntry(fa);
-    const serviceYears = yearsOfServiceForPlayer(
-      { age: tradePlayer.age, yearsOfService: tradePlayer.yearsOfService },
-      state.seasonYear,
-    );
+    const serviceYears = yearsOfServiceForPlayer({ age: tradePlayer.age, yearsOfService: tradePlayer.yearsOfService }, state.seasonYear);
     const legality = evaluateOfferLegality({
       capSheet: incumbentScale.capSheet,
       offer: incumbentOffer,
@@ -149,9 +155,7 @@ export function evaluateUniverseSignAndTrade(
         incumbentTeamId: fa.incumbentTeamId,
         birdRights: fa.birdRights,
         yearsOfService: serviceYears,
-        ...(fa.player.contract.rookieScalePick === undefined
-          ? {}
-          : { rookieScalePick: fa.player.contract.rookieScalePick }),
+        ...(fa.player.contract.rookieScalePick === undefined ? {} : { rookieScalePick: fa.player.contract.rookieScalePick }),
       },
       seasonYear: state.seasonYear,
       baseSeasonYear: state.header.startedSeasonYear,
@@ -185,10 +189,7 @@ export function evaluateUniverseSignAndTrade(
   const userCountAfter = userPlayers.length - outgoingPlayerIds.length + 1;
   const incumbentCountAfter = incumbentRosterCount + outgoingPlayerIds.length - 1;
   if (userCountAfter < 5 || userCountAfter > UNIVERSE_MAX_ROSTER_SIZE) {
-    add(
-      'snt-roster',
-      `Your roster would sit at ${String(userCountAfter)} after the deal (needs 5-${String(UNIVERSE_MAX_ROSTER_SIZE)}).`,
-    );
+    add('snt-roster', `Your roster would sit at ${String(userCountAfter)} after the deal (needs 5-${String(UNIVERSE_MAX_ROSTER_SIZE)}).`);
   }
   if (incumbentCountAfter < 5 || incumbentCountAfter > UNIVERSE_MAX_ROSTER_SIZE) {
     add(
@@ -210,9 +211,7 @@ export function evaluateUniverseSignAndTrade(
       option: 'none',
       raisePercent: maxRaisePercentForContractType(contractType),
     });
-    const promise =
-      _promiseFromInput(state.userTeamId, input) ??
-      _negotiationOf(session, fa.player.playerId)?.rolePromise;
+    const promise = _promiseFromInput(state.userTeamId, input) ?? _negotiationOf(session, fa.player.playerId)?.rolePromise;
     const player = _tradePlayerFromEntry(fa);
     const evaluation = evaluateFreeAgentOffers({
       player: {
@@ -236,17 +235,9 @@ export function evaluateUniverseSignAndTrade(
         }),
       ],
     });
-    consentUserScore =
-      evaluation.evaluated.find((entry) => entry.team.teamId === state.userTeamId)?.score
-        .totalScore ?? null;
-    consentIncumbentScore =
-      evaluation.evaluated.find((entry) => entry.team.teamId === incumbentTeamId)?.score
-        .totalScore ?? null;
-    if (
-      consentUserScore === null ||
-      consentIncumbentScore === null ||
-      consentUserScore < consentIncumbentScore * 0.9
-    ) {
+    consentUserScore = evaluation.evaluated.find((entry) => entry.team.teamId === state.userTeamId)?.score.totalScore ?? null;
+    consentIncumbentScore = evaluation.evaluated.find((entry) => entry.team.teamId === incumbentTeamId)?.score.totalScore ?? null;
+    if (consentUserScore === null || consentIncumbentScore === null || consentUserScore < consentIncumbentScore * 0.9) {
       add(
         'snt-consent',
         `${fa.player.displayName} is not sold on ${_teamNameOf(state, state.userTeamId)} yet (fit ${consentUserScore?.toFixed(1) ?? '?'} vs ${consentIncumbentScore?.toFixed(1) ?? '?'} staying home) — sweeten the money or the role promise.`,
@@ -254,9 +245,7 @@ export function evaluateUniverseSignAndTrade(
     }
 
     const clone = structuredClone(state);
-    clone.players.push(
-      _computeSignedPlayer(fa, incumbentTeamId, incumbentOffer, _nextSeasonKeyOf(state)),
-    );
+    clone.players.push(_computeSignedPlayer(fa, incumbentTeamId, incumbentOffer, _nextSeasonKeyOf(state)));
     const proposal: TradeProposal = {
       sides: [
         {
@@ -264,11 +253,7 @@ export function evaluateUniverseSignAndTrade(
           playerIds: outgoingPlayerIds as TradeProposal['sides'][number]['playerIds'],
           assetIds: outgoingAssetIds,
         },
-        {
-          teamId: incumbentTeamId,
-          playerIds: [fa.player.playerId],
-          assetIds: [],
-        },
+        { teamId: incumbentTeamId, playerIds: [fa.player.playerId], assetIds: [] },
       ],
     };
     const verdict = universeTradeVerdict(clone, proposal);
@@ -300,13 +285,10 @@ export function executeUniverseSignAndTrade(
   }
   const evaluation = evaluateUniverseSignAndTrade(state, input);
   if (!evaluation.legal) {
-    throw new Error(
-      evaluation.violations[0]?.message ?? 'hot seat offseason: sign-and-trade is not legal',
-    );
+    throw new Error(evaluation.violations[0]?.message ?? 'hot seat offseason: sign-and-trade is not legal');
   }
   const fa = session.freeAgents.find((entry) => entry.player.playerId === input.playerId);
-  if (fa === undefined)
-    throw new Error(`hot seat offseason: ${input.playerId} is not a free agent`);
+  if (fa === undefined) throw new Error(`hot seat offseason: ${input.playerId} is not a free agent`);
   if (
     session.signings.some((signing) => signing.playerId === fa.player.playerId) ||
     state.players.some((player) => player.playerId === fa.player.playerId)
@@ -341,9 +323,7 @@ export function executeUniverseSignAndTrade(
     if (asset !== undefined) asset.ownerTeamId = incumbentTeamId as FranchiseId;
   }
   const player = _tradePlayerFromEntry(fa);
-  const outgoingNames = outgoingPlayerIds
-    .map((id) => state.players.find((entry) => entry.playerId === id)?.displayName ?? id)
-    .join(', ');
+  const outgoingNames = outgoingPlayerIds.map((id) => state.players.find((entry) => entry.playerId === id)?.displayName ?? id).join(', ');
   const signing = offseasonSigningSchema.parse({
     playerId: fa.player.playerId,
     displayName: fa.player.displayName,
@@ -370,20 +350,12 @@ export function executeUniverseSignAndTrade(
   upsertHardCapLock(state, signAndTradeHardCapLock(state));
   session.dailySignings = [
     ...(session.dailySignings ?? []),
-    {
-      playerId: fa.player.playerId,
-      day: _freeAgencyDayOf(session),
-      teamId: state.userTeamId,
-      kind: 'sign-and-trade',
-    },
+    { playerId: fa.player.playerId, day: _freeAgencyDayOf(session), teamId: state.userTeamId, kind: 'sign-and-trade' },
   ];
   const processed = _processedIdsOf(session);
   processed.add(fa.player.playerId);
   session.dayProcessedPlayerIds = [...processed].sort(compareIds) as PlayerId[];
-  if (
-    session.waveProgress?.wave === fa.wave ||
-    session.waveProgress?.wave === 'wave-3-roster-fill'
-  ) {
+  if (session.waveProgress?.wave === fa.wave || session.waveProgress?.wave === 'wave-3-roster-fill') {
     session.waveProgress.processedCount += 1;
     session.waveProgress.signingCount += 1;
     session.waveProgress.totalGuaranteedDollars += offer.guaranteedDollars;
@@ -417,8 +389,5 @@ export function universeOffseasonOfferPreview(
   const board = universeOffseasonBoard(state);
   if (board === null) throw new Error('hot seat offseason: no active offseason session');
   const evaluated = evaluateUniverseFreeAgentOffer(state, playerId, offerInput);
-  return universeOffseasonOfferResultSchema.parse({
-    board,
-    interest: evaluated.interest,
-  });
+  return universeOffseasonOfferResultSchema.parse({ board, interest: evaluated.interest });
 }

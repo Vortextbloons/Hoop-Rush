@@ -7,11 +7,7 @@ import { auditHavocSoloIdentity } from './audit-identity.ts';
 
 export { auditHavocSoloIdentity, type HavocSoloAuditFacts } from './audit-identity.ts';
 
-export function auditHavocGame(
-  input: HavocGameInput,
-  result: HavocGameResult,
-  tape?: HavocGameTape,
-): HavocGameAudit {
+export function auditHavocGame(input: HavocGameInput, result: HavocGameResult, tape?: HavocGameTape): HavocGameAudit {
   const findings: HavocAuditFinding[] = [];
   const fail = (code: string, message: string): void => {
     if (findings.length < 200) findings.push({ code, message: message.slice(0, 512) });
@@ -19,20 +15,13 @@ export function auditHavocGame(
 
   const parsed = havocGameResultSchema.safeParse(result);
   if (!parsed.success) {
-    fail(
-      'result-schema',
-      `result does not satisfy havocGameResultSchema: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
-    );
+    fail('result-schema', `result does not satisfy havocGameResultSchema: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
     return { ok: false, findings };
   }
   findings.push(...auditHavocSoloIdentity(input, result));
 
   const battleInput = soloToBattleInput(input);
-  const battleResult = soloToBattleResult(
-    result,
-    input.humanSide,
-    havocBattleGameInputDigest(battleInput),
-  );
+  const battleResult = soloToBattleResult(result, input.humanSide, havocBattleGameInputDigest(battleInput));
   const battleTape = tape === undefined ? undefined : soloToBattleTape(tape, input.humanSide);
   findings.push(...auditHavocBattleGame(battleInput, battleResult, battleTape).findings);
   return { ok: findings.length === 0, findings };

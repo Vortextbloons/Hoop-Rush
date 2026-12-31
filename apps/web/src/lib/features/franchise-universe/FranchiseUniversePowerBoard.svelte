@@ -10,20 +10,12 @@
   import { teamColorsOf } from './universe-presentation.js';
   import { identityForTeam } from './universe-presentation-teams.js';
 
-  let {
-    run,
-    onTeamSelect,
-  }: {
-    run: UniverseState;
-    onTeamSelect: (teamId: string) => void;
-  } = $props();
+  let { run, onTeamSelect }: { run: UniverseState; onTeamSelect: (teamId: string) => void } = $props();
 
   const board = $derived(buildUniversePowerBoard(run));
   type PowerRow = (typeof board.rows)[number];
   type OddsRow = (typeof board.odds)[number];
-  const teamById = $derived(
-    new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])),
-  );
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
   const oddsByTeam = $derived(new Map<string, OddsRow>(board.odds.map((o) => [o.teamId, o])));
 
   // Dual-sided board: both conferences always visible, every team ranked —
@@ -119,11 +111,7 @@
         </span>
 
         <span class="hs-power-logo" aria-hidden="true">
-          <TeamLogo
-            team={identityForTeam(row.teamId, teamById.get(row.teamId), row.abbreviation)}
-            seasonKey={run.seasonKey}
-            size="sm"
-          />
+          <TeamLogo team={identityForTeam(row.teamId, teamById.get(row.teamId), row.abbreviation)} seasonKey={run.seasonKey} size="sm" />
         </span>
 
         <span class="hs-power-id">
@@ -146,9 +134,7 @@
             {#if odds !== undefined}
               Proj {recordLabel(odds.projectedWins, odds.projectedLosses)} ·
             {/if}
-            {conferenceLabel(row.conference)} #{row.currentSeed} · {row.currentQualified
-              ? 'In'
-              : 'Out'} · {row.tierLabel}
+            {conferenceLabel(row.conference)} #{row.currentSeed} · {row.currentQualified ? 'In' : 'Out'} · {row.tierLabel}
           </span>
         </span>
         <span class="hs-col-tier">
@@ -165,21 +151,13 @@
 
         <span class="hs-col-form">
           <strong>L10 {row.last10Wins}–{row.last10Losses}</strong>
-          <span
-            data-tone={row.pointDifferentialPerGame > 0
-              ? 'pos'
-              : row.pointDifferentialPerGame < 0
-                ? 'neg'
-                : 'flat'}
-          >
+          <span data-tone={row.pointDifferentialPerGame > 0 ? 'pos' : row.pointDifferentialPerGame < 0 ? 'neg' : 'flat'}>
             {signed(row.pointDifferentialPerGame)} / game
           </span>
         </span>
 
         <span class="hs-odds-seed-label hs-card-mid-end">
-          {conferenceLabel(row.conference)} #{row.currentSeed} · {row.currentQualified
-            ? 'In the picture'
-            : 'Outside'}
+          {conferenceLabel(row.conference)} #{row.currentSeed} · {row.currentQualified ? 'In the picture' : 'Outside'}
         </span>
       </span>
 
@@ -187,28 +165,21 @@
         <span class="hs-readout hs-readout-power">
           <span class="hs-readout-top">
             <span class="hs-readout-label flex-none text-[var(--hs-dim)] font-extrabold">PWR</span>
-            <strong class="hs-power-score font-display font-extrabold tabular-nums"
-              >{row.powerScore.toFixed(1)}</strong
-            >
+            <strong class="hs-power-score font-display font-extrabold tabular-nums">{row.powerScore.toFixed(1)}</strong>
           </span>
           <span class="hs-meter hs-meter-power" aria-hidden="true">
             <i style:width={`${String(Math.round(row.powerScore))}%`}></i>
           </span>
         </span>
 
-        <span
-          class="hs-readout hs-readout-odds"
-          data-tone={odds === undefined ? 'neutral' : oddsTone(odds.playoffOdds)}
-        >
+        <span class="hs-readout hs-readout-odds" data-tone={odds === undefined ? 'neutral' : oddsTone(odds.playoffOdds)}>
           <span class="hs-readout-top">
             <span class="hs-readout-label flex-none text-[var(--hs-dim)] font-extrabold">PO</span>
             <strong class="hs-odds-value font-display font-extrabold tabular-nums">
               {odds === undefined ? '—' : oddsLabel(odds.playoffOdds)}
             </strong>
             {#if odds !== undefined}
-              <span
-                class="hs-odds-proj text-[var(--hs-muted)] font-mono hs-type-label tabular-nums whitespace-nowrap"
-              >
+              <span class="hs-odds-proj text-[var(--hs-muted)] font-mono hs-type-label tabular-nums whitespace-nowrap">
                 proj {recordLabel(odds.projectedWins, odds.projectedLosses)}
               </span>
             {/if}
@@ -244,52 +215,34 @@
       >
         <span class="hs-you-logo" aria-hidden="true">
           <TeamLogo
-            team={identityForTeam(
-              userRow.teamId,
-              teamById.get(userRow.teamId),
-              userRow.abbreviation,
-            )}
+            team={identityForTeam(userRow.teamId, teamById.get(userRow.teamId), userRow.abbreviation)}
             seasonKey={run.seasonKey}
             size="md"
           />
         </span>
         <span class="hs-you-id">
-          <span class="hs-you-kicker font-mono hs-type-micro font-bold uppercase"
-            >Your franchise · Power #{userRow.rank}</span
-          >
-          <strong
-            class="hs-you-name flex flex-wrap items-center gap-2 overflow-hidden font-display font-extrabold uppercase"
-          >
+          <span class="hs-you-kicker font-mono hs-type-micro font-bold uppercase">Your franchise · Power #{userRow.rank}</span>
+          <strong class="hs-you-name flex flex-wrap items-center gap-2 overflow-hidden font-display font-extrabold uppercase">
             #{userRow.rank}
             {userRow.displayName}
             <span class="hs-power-you flex-none rounded-full font-extrabold uppercase">You</span>
           </strong>
           <span class="hs-you-meta text-[var(--hs-muted)] hs-type-ui tabular-nums">
             {recordLabel(userRow.wins, userRow.losses)} · L10 {userRow.last10Wins}–{userRow.last10Losses}
-            · {signed(userRow.pointDifferentialPerGame)}/game · {conferenceLabel(
-              userRow.conference,
-            )} #{userRow.currentSeed} seed · {userRow.currentQualified
+            · {signed(userRow.pointDifferentialPerGame)}/game · {conferenceLabel(userRow.conference)} #{userRow.currentSeed} seed · {userRow.currentQualified
               ? 'In the playoff picture'
               : 'Outside the playoff picture'}
           </span>
         </span>
         <span class="hs-you-readouts">
           <span class="hs-you-readout">
-            <span
-              class="hs-you-readout-label text-[var(--hs-dim)] hs-type-micro font-extrabold uppercase"
-              >Power</span
-            >
+            <span class="hs-you-readout-label text-[var(--hs-dim)] hs-type-micro font-extrabold uppercase">Power</span>
             <strong>{userRow.powerScore.toFixed(1)}</strong>
-            <span class="text-[var(--hs-muted)] hs-type-label tabular-nums"
-              >{userRow.tierLabel}</span
-            >
+            <span class="text-[var(--hs-muted)] hs-type-label tabular-nums">{userRow.tierLabel}</span>
           </span>
           <span class="hs-you-divider" aria-hidden="true"></span>
           <span class="hs-you-readout" data-tone={oddsTone(userOdds.playoffOdds)}>
-            <span
-              class="hs-you-readout-label text-[var(--hs-dim)] hs-type-micro font-extrabold uppercase"
-              >Playoff odds</span
-            >
+            <span class="hs-you-readout-label text-[var(--hs-dim)] hs-type-micro font-extrabold uppercase">Playoff odds</span>
             <strong>{oddsLabel(userOdds.playoffOdds)}</strong>
             <span class="text-[var(--hs-muted)] hs-type-label tabular-nums">
               proj {recordLabel(userOdds.projectedWins, userOdds.projectedLosses)}
@@ -304,23 +257,17 @@
       {#each [{ key: 'east', label: 'Eastern Conference', rows: eastRows }, { key: 'west', label: 'Western Conference', rows: westRows }] as conf (conf.key)}
         <section class="hs-conf-col" aria-label={`${conf.label} power rankings`}>
           <header class="hs-conf-head">
-            <h3
-              class="hs-conf-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
-            >
+            <h3 class="hs-conf-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">
               {conf.label}
             </h3>
-            <span class="text-[var(--hs-dim)] font-mono hs-type-label tabular-nums"
-              >{conf.rows.length} shown</span
-            >
+            <span class="text-[var(--hs-dim)] font-mono hs-type-label tabular-nums">{conf.rows.length} shown</span>
           </header>
           <ol class="hs-power-list grid m-0 p-0 list-none">
             {#each conf.rows as row, index (row.teamId)}
               {#if index === 0 || conf.rows[index - 1]?.tier !== row.tier}
                 <li class="hs-tier-band" data-tier={row.tier}>
                   <span>{row.tierLabel}</span>
-                  <span class="text-[var(--hs-dim)] font-mono hs-type-label font-bold"
-                    >{tierRangeLabel(row.tier)}</span
-                  >
+                  <span class="text-[var(--hs-dim)] font-mono hs-type-label font-bold">{tierRangeLabel(row.tier)}</span>
                 </li>
               {/if}
               {@render powerRow(row)}
@@ -356,12 +303,7 @@
     border: 1px solid color-mix(in oklab, var(--team-primary) 55%, var(--hs-line));
     border-radius: 0.9rem;
     background:
-      linear-gradient(
-        100deg,
-        color-mix(in oklab, var(--team-primary) 22%, transparent),
-        rgb(243 241 235 / 0.03) 55%,
-        transparent
-      ),
+      linear-gradient(100deg, color-mix(in oklab, var(--team-primary) 22%, transparent), rgb(243 241 235 / 0.03) 55%, transparent),
       var(--hs-surface-well);
     color: var(--hs-ink);
     cursor: pointer;
@@ -704,11 +646,7 @@
     transition: width 240ms ease;
   }
   .hs-meter-power i {
-    background: linear-gradient(
-      90deg,
-      color-mix(in oklab, var(--team-primary) 70%, var(--hs-gold-bright)),
-      var(--team-primary)
-    );
+    background: linear-gradient(90deg, color-mix(in oklab, var(--team-primary) 70%, var(--hs-gold-bright)), var(--team-primary));
   }
   .hs-meter-odds i {
     background: var(--hs-rim);
@@ -921,11 +859,7 @@
     border-left: 3px solid transparent;
     border-radius: 0.5rem;
     background:
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--team-primary) 14%, transparent) 0%,
-        transparent 62%
-      ),
+      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--team-primary) 14%, transparent) 0%, transparent 62%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.055),
@@ -934,26 +868,14 @@
   :global(.hs-power-row:hover) {
     border-color: color-mix(in oklab, var(--team-primary) 55%, var(--hs-line));
     background:
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--team-primary) 20%, transparent) 0%,
-        transparent 62%
-      ),
+      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--team-primary) 20%, transparent) 0%, transparent 62%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
   }
   :global(.hs-power-row[data-user='true']) {
     border-left-color: var(--team-primary);
     background:
-      radial-gradient(
-        72% 72% at 0% 0%,
-        color-mix(in oklab, var(--hs-select) 13%, transparent) 0%,
-        transparent 60%
-      ),
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--team-primary) 16%, transparent) 0%,
-        transparent 62%
-      ),
+      radial-gradient(72% 72% at 0% 0%, color-mix(in oklab, var(--hs-select) 13%, transparent) 0%, transparent 60%),
+      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--team-primary) 16%, transparent) 0%, transparent 62%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
   }
   .hs-card-top {
@@ -1061,11 +983,7 @@
     border: 1px solid color-mix(in oklab, var(--team-primary) 48%, transparent);
     border-radius: 0.55rem;
     background:
-      radial-gradient(
-        110% 110% at 30% 20%,
-        color-mix(in oklab, var(--team-primary) 34%, transparent) 0%,
-        transparent 72%
-      ),
+      radial-gradient(110% 110% at 30% 20%, color-mix(in oklab, var(--team-primary) 34%, transparent) 0%, transparent 72%),
       linear-gradient(180deg, rgb(23 29 39 / 0.95), rgb(10 13 18 / 0.9));
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09);
   }

@@ -26,16 +26,7 @@
   } = $props();
 </script>
 
-<DialogShell
-  {open}
-  {onOpenChange}
-  layout="sheet"
-  size="xl"
-  grabHandle
-  {closeLabel}
-  {headerClass}
-  {contentClass}
->
+<DialogShell {open} {onOpenChange} layout="sheet" size="xl" grabHandle {closeLabel} {headerClass} {contentClass}>
   {#snippet header()}
     <div class="flex flex-wrap items-center gap-3">
       {@render portrait?.()}
@@ -48,11 +39,7 @@
         </Dialog.Description>
       </div>
       <Badge tone={view.sampleMet ? 'primary' : 'neutral'} class="ml-auto shrink-0">
-        {view.inseparable
-          ? 'Inseparable rotation'
-          : view.sampleMet
-            ? 'Qualified sample'
-            : 'Provisional'}
+        {view.inseparable ? 'Inseparable rotation' : view.sampleMet ? 'Qualified sample' : 'Provisional'}
       </Badge>
     </div>
   {/snippet}
@@ -81,18 +68,16 @@
     </dl>
     {#if view.inseparable}
       <p class="text-xs text-muted-foreground">
-        This player shares nearly all recorded floor time with a teammate, so lineup results cannot
-        reliably separate their contributions. The estimate leans on the box-score prior.
+        This player shares nearly all recorded floor time with a teammate, so lineup results cannot reliably separate their contributions.
+        The estimate leans on the box-score prior.
       </p>
     {/if}
     <p class="text-xs text-muted-foreground">
-      Impact averages EPM (box and spacing-stabilized RAPM), LEBRON (luck-adjusted RAPM with
-      role-adjusted priors), and DARKO (recency-weighted projection) in points added or lost per 100
-      possessions versus an average rotation player. Season value is cumulative (impact rate ×
-      recorded on-court possessions), not WAR or a share of team scoring. Players overlap on every
-      possession, so values are not additive and are not reconciled to the team's net scoring
-      margin; opponent and lineup context remain outside player values. Raw on/off compares team net
-      rating with the player on and off the floor in games they played. Fewer than
+      Impact averages EPM (box and spacing-stabilized RAPM), LEBRON (luck-adjusted RAPM with role-adjusted priors), and DARKO
+      (recency-weighted projection) in points added or lost per 100 possessions versus an average rotation player. Season value is
+      cumulative (impact rate × recorded on-court possessions), not WAR or a share of team scoring. Players overlap on every possession, so
+      values are not additive and are not reconciled to the team's net scoring margin; opponent and lineup context remain outside player
+      values. Raw on/off compares team net rating with the player on and off the floor in games they played. Fewer than
       {PLAYER_IMPACT_MIN_POSSESSIONS} independent possessions leaves the estimate provisional.
     </p>
   </div>

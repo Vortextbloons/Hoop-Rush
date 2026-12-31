@@ -54,9 +54,7 @@ function userFixturesOf(state: UniverseState): readonly UserFixture[] {
         isHome,
       };
     })
-    .sort(
-      (a, b) => a.slot - b.slot || a.dayOffset - b.dayOffset || a.gameId.localeCompare(b.gameId),
-    );
+    .sort((a, b) => a.slot - b.slot || a.dayOffset - b.dayOffset || a.gameId.localeCompare(b.gameId));
 }
 
 // The seeded round-robin is a pure function of run seed, season year, and the
@@ -65,18 +63,10 @@ function userFixturesOf(state: UniverseState): readonly UserFixture[] {
 // keeps repeated renders from rebuilding every league fixture; entries are
 // re-derived fresh from `state` on every call, so callers can map/select
 // freely without mutating the cached fixtures.
-let cachedFixtures: {
-  readonly cacheKey: string;
-  readonly fixtures: readonly UserFixture[];
-} | null = null;
+let cachedFixtures: { readonly cacheKey: string; readonly fixtures: readonly UserFixture[] } | null = null;
 
 function cachedUserFixturesOf(state: UniverseState): readonly UserFixture[] {
-  const cacheKey = [
-    state.runSeed,
-    String(state.seasonYear),
-    state.userTeamId,
-    ...state.teams.map((team) => String(team.teamId)),
-  ].join('|');
+  const cacheKey = [state.runSeed, String(state.seasonYear), state.userTeamId, ...state.teams.map((team) => String(team.teamId))].join('|');
   if (cachedFixtures?.cacheKey === cacheKey) return cachedFixtures.fixtures;
   const fixtures = userFixturesOf(state);
   cachedFixtures = { cacheKey, fixtures };
@@ -88,11 +78,7 @@ function playedSummaryOf(
   byGameId: ReadonlyMap<string, UniverseGameSummary>,
   bySlotTeams: ReadonlyMap<string, UniverseGameSummary>,
 ): UniverseGameSummary | null {
-  return (
-    byGameId.get(fixture.gameId) ??
-    bySlotTeams.get(`${String(fixture.slot)}|${fixture.homeTeamId}|${fixture.awayTeamId}`) ??
-    null
-  );
+  return byGameId.get(fixture.gameId) ?? bySlotTeams.get(`${String(fixture.slot)}|${fixture.homeTeamId}|${fixture.awayTeamId}`) ?? null;
 }
 
 function overtimeLabel(overtimePeriods: number): string | null {
@@ -102,9 +88,7 @@ function overtimeLabel(overtimePeriods: number): string | null {
 
 export function buildUniverseCalendar(state: UniverseState): UniverseCalendarModel {
   const fixtures = cachedUserFixturesOf(state);
-  const teamById = new Map<string, FranchiseUniverseTeam>(
-    state.teams.map((team) => [team.teamId, team]),
-  );
+  const teamById = new Map<string, FranchiseUniverseTeam>(state.teams.map((team) => [team.teamId, team]));
 
   const regularSummaries = state.season.games.filter((game) => game.phase === 'regular');
   const byGameId = new Map<string, UniverseGameSummary>();
@@ -122,9 +106,7 @@ export function buildUniverseCalendar(state: UniverseState): UniverseCalendarMod
     lossesByTeam.set(loser, (lossesByTeam.get(loser) ?? 0) + 1);
   }
 
-  const playedByFixture = fixtures.map((fixture) =>
-    playedSummaryOf(fixture, byGameId, bySlotTeams),
-  );
+  const playedByFixture = fixtures.map((fixture) => playedSummaryOf(fixture, byGameId, bySlotTeams));
   const firstUnplayedIndex = playedByFixture.findIndex((summary) => summary === null);
   const totalGames = fixtures.length;
 
@@ -138,16 +120,10 @@ export function buildUniverseCalendar(state: UniverseState): UniverseCalendarMod
     const venuePrefix = fixture.isHome ? 'vs' : '@';
     const isNextGame = index === firstUnplayedIndex;
 
-    const userPoints =
-      playedGame === null ? null : fixture.isHome ? playedGame.homePoints : playedGame.awayPoints;
-    const opponentPoints =
-      playedGame === null ? null : fixture.isHome ? playedGame.awayPoints : playedGame.homePoints;
+    const userPoints = playedGame === null ? null : fixture.isHome ? playedGame.homePoints : playedGame.awayPoints;
+    const opponentPoints = playedGame === null ? null : fixture.isHome ? playedGame.awayPoints : playedGame.homePoints;
     const result =
-      userPoints === null || opponentPoints === null
-        ? null
-        : userPoints > opponentPoints
-          ? ('win' as const)
-          : ('loss' as const);
+      userPoints === null || opponentPoints === null ? null : userPoints > opponentPoints ? ('win' as const) : ('loss' as const);
     const overtimePeriods = playedGame?.overtimePeriods ?? 0;
     const otLabel = overtimeLabel(overtimePeriods);
     const scoreLabel =

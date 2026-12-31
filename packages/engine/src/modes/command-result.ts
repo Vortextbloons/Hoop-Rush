@@ -37,20 +37,15 @@ export function createCommandOutcome<
 
   return {
     accept: (state: State, command: CommandRef, next: State) => outcome(state, command, next, null),
-    reject: (state: State, command: CommandRef, code: Code, message: string) =>
-      outcome(state, command, state, { code, message }),
+    reject: (state: State, command: CommandRef, code: Code, message: string) => outcome(state, command, state, { code, message }),
     validateRunAndRevision: (
       state: State,
       command: CommandRef & { readonly command: string; readonly expectedRevision?: number },
       createCommand?: { readonly command: string; readonly message: string },
     ) => {
-      const reject = (code: RevisionError, message: string) =>
-        outcome(state, command, state, { code, message });
+      const reject = (code: RevisionError, message: string) => outcome(state, command, state, { code, message });
       if (command.runId !== state.runId) {
-        return reject(
-          'run-mismatch',
-          `command targets run ${command.runId}, active state is ${state.runId}`,
-        );
+        return reject('run-mismatch', `command targets run ${command.runId}, active state is ${state.runId}`);
       }
       if (createCommand && command.command === createCommand.command) {
         return reject('phase-mismatch', createCommand.message);

@@ -1,8 +1,5 @@
 export { evaluateLineupStrength } from '../challenge/lineup-eval.ts';
-export {
-  evaluateContextualPlayerValue,
-  evaluateLineupMatchup,
-} from '../challenge/contextual-value.ts';
+export { evaluateContextualPlayerValue, evaluateLineupMatchup } from '../challenge/contextual-value.ts';
 export {
   scoreDraftPool,
   DRAFT_FIT_REFINE_DEFAULT,

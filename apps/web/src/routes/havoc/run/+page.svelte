@@ -43,11 +43,7 @@
     <ServiceErrorPanel title="Havoc could not start" message={serviceError} homeLink />
   </PageShell>
 {:else if hub !== null}
-  <HavocHub
-    {hub}
-    onOpenResult={() => void goto(resolve('havoc/result/'))}
-    onAbandoned={() => void goto(resolve('havoc/'))}
-  />
+  <HavocHub {hub} onOpenResult={() => void goto(resolve('havoc/result/'))} onAbandoned={() => void goto(resolve('havoc/'))} />
 {:else}
   <PageShell width="sm" padding="xl">
     <p class="text-sm text-muted-foreground" role="status">Opening your Havoc season…</p>

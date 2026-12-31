@@ -1,6 +1,37 @@
-import type { CapRushLeagueAggregate, CapRushLeagueGame, CapRushLockedInputs, CapRushMvpEntry, CapRushPlayoffGameSummary, CapRushPlayerSeasonLine, CapRushPostseason, CapRushPostseasonReport, CapRushReport, CapRushSeasonAggregate, CapRushStoredGame, CapRushTeamBox, HavocParticipantLine, HavocTeamResult, LeaguePlayerTotals } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_GAME_COUNT, CAP_RUSH_LEAGUE_VERSION, CAP_RUSH_REPORT_VERSION, CAP_RUSH_SCHEMA_VERSION, POSITIONS, capRushReportSchema, capRushConferenceStandingsEntries } from '@hoop-rush/data-contracts';
-import { accumulateLeagueAppearance, compareLeagueValueRanking, emptyLeaguePlayerTotals, leagueBaselineTrueShooting, leagueValueRanking } from '../../challenge/league-value.ts';
+import type {
+  CapRushLeagueAggregate,
+  CapRushLeagueGame,
+  CapRushLockedInputs,
+  CapRushMvpEntry,
+  CapRushPlayoffGameSummary,
+  CapRushPlayerSeasonLine,
+  CapRushPostseason,
+  CapRushPostseasonReport,
+  CapRushReport,
+  CapRushSeasonAggregate,
+  CapRushStoredGame,
+  CapRushTeamBox,
+  HavocParticipantLine,
+  HavocTeamResult,
+  LeaguePlayerTotals,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_CAP_LINE_DOLLARS,
+  CAP_RUSH_GAME_COUNT,
+  CAP_RUSH_LEAGUE_VERSION,
+  CAP_RUSH_REPORT_VERSION,
+  CAP_RUSH_SCHEMA_VERSION,
+  POSITIONS,
+  capRushReportSchema,
+  capRushConferenceStandingsEntries,
+} from '@hoop-rush/data-contracts';
+import {
+  accumulateLeagueAppearance,
+  compareLeagueValueRanking,
+  emptyLeaguePlayerTotals,
+  leagueBaselineTrueShooting,
+  leagueValueRanking,
+} from '../../challenge/league-value.ts';
 import { capRushHavocBoxScore, capRushPlayerBoxScore } from './box-score.ts';
 import { capRushLeaguePlayerKey, capRushLeaguePlayerTotals } from './league-aggregate.ts';
 
@@ -117,19 +148,14 @@ export function capRushPlayerSeasonLines(input: {
 }
 
 function pickNameOf(locked: CapRushLockedInputs, playerId: string, slot: string): string {
-  const starter = locked.human.starters.find(
-    (candidate) => candidate.slot === slot && candidate.source.playerId === playerId,
-  );
+  const starter = locked.human.starters.find((candidate) => candidate.slot === slot && candidate.source.playerId === playerId);
   return starter?.source.displayName ?? playerId;
 }
 
 export function capRushPostseasonPlayerStats(input: {
   readonly players: readonly CapRushPlayerSeasonLine[];
   readonly games: readonly CapRushPlayoffGameSummary[];
-}): {
-  games: number;
-  players: CapRushPlayerSeasonLine[];
-} | null {
+}): { games: number; players: CapRushPlayerSeasonLine[] } | null {
   const { gamesPlayed, ...countingStats } = emptySlotTotals();
   const fields = Object.keys(countingStats) as (keyof typeof countingStats)[];
   const players = input.players.map((line) => ({ ...line, gamesPlayed, ...countingStats }));
@@ -172,18 +198,12 @@ export function capRushLeagueMvp(input: {
   for (const opponent of input.locked.opponents) {
     teamNames.set(opponent.team.teamId, opponent.team.displayName);
     for (const starter of opponent.team.starters) {
-      names.set(
-        capRushLeaguePlayerKey(opponent.team.teamId, starter.source.playerId),
-        starter.source.displayName,
-      );
+      names.set(capRushLeaguePlayerKey(opponent.team.teamId, starter.source.playerId), starter.source.displayName);
     }
   }
   teamNames.set(input.locked.human.teamId, input.locked.human.displayName);
   for (const starter of input.locked.human.starters) {
-    names.set(
-      capRushLeaguePlayerKey(input.locked.human.teamId, starter.source.playerId),
-      starter.source.displayName,
-    );
+    names.set(capRushLeaguePlayerKey(input.locked.human.teamId, starter.source.playerId), starter.source.displayName);
   }
 
   const foldSide = (side: HavocTeamResult, won: boolean): void => {
@@ -210,20 +230,8 @@ export function capRushLeagueMvp(input: {
     }
   } else if (input.leagueGames !== undefined) {
     for (const game of input.leagueGames) {
-      foldLeagueBox({
-        box: game.box.home,
-        won: game.homePoints > game.awayPoints,
-        totals,
-        names,
-        teamNames,
-      });
-      foldLeagueBox({
-        box: game.box.away,
-        won: game.awayPoints > game.homePoints,
-        totals,
-        names,
-        teamNames,
-      });
+      foldLeagueBox({ box: game.box.home, won: game.homePoints > game.awayPoints, totals, names, teamNames });
+      foldLeagueBox({ box: game.box.away, won: game.awayPoints > game.homePoints, totals, names, teamNames });
     }
   }
 
@@ -276,8 +284,7 @@ function foldLeagueBox(input: {
   input.teamNames.set(input.box.teamId, input.box.displayName);
   for (const line of input.box.participants) {
     const key = capRushLeaguePlayerKey(input.box.teamId, line.playerId);
-    const existing =
-      input.totals.get(key) ?? emptyLeaguePlayerTotals(input.box.teamId, line.playerId);
+    const existing = input.totals.get(key) ?? emptyLeaguePlayerTotals(input.box.teamId, line.playerId);
     accumulateLeagueAppearance(existing, capRushPlayerBoxScore(line), input.won);
     input.totals.set(key, existing);
     input.names.set(key, line.displayName);
@@ -289,10 +296,7 @@ export function capRushWinsPerMillion(wins: number, payrollDollars: number): num
   return wins / (payrollDollars / 1_000_000);
 }
 
-function postseasonReportOf(
-  postseason: CapRushPostseason,
-  locked: CapRushLockedInputs,
-): CapRushPostseasonReport {
+function postseasonReportOf(postseason: CapRushPostseason, locked: CapRushLockedInputs): CapRushPostseasonReport {
   if (postseason.championTeamId === null || postseason.finalsMvp === null) {
     throw new Error('cap rush report requires a completed postseason');
   }
@@ -329,16 +333,12 @@ export function capRushReport(input: {
   readonly leagueAggregate?: CapRushLeagueAggregate | undefined;
 }): CapRushReport {
   if (input.games.length !== CAP_RUSH_GAME_COUNT) {
-    throw new Error(
-      `cap rush report requires ${String(CAP_RUSH_GAME_COUNT)} accepted games (got ${String(input.games.length)})`,
-    );
+    throw new Error(`cap rush report requires ${String(CAP_RUSH_GAME_COUNT)} accepted games (got ${String(input.games.length)})`);
   }
   const payrollDollars = input.locked.payrollDollars;
   const spin = input.locked.spin;
   const additionalSpins = input.locked.additionalSpins ?? [];
-  const spinSpendDollars =
-    (spin?.priceDollars ?? 0) +
-    additionalSpins.reduce((total, receipt) => total + receipt.priceDollars, 0);
+  const spinSpendDollars = (spin?.priceDollars ?? 0) + additionalSpins.reduce((total, receipt) => total + receipt.priceDollars, 0);
   const league = capRushLeagueMvp({
     locked: input.locked,
     games: input.games,
@@ -358,10 +358,7 @@ export function capRushReport(input: {
     unusedCapDollars: CAP_RUSH_CAP_LINE_DOLLARS - payrollDollars - spinSpendDollars,
     winsPerMillion: capRushWinsPerMillion(input.aggregate.wins, payrollDollars),
     aggregate: input.aggregate,
-    apronTriggers: {
-      isolations: input.apronTriggers.isolations,
-      strikes: input.apronTriggers.strikes,
-    },
+    apronTriggers: { isolations: input.apronTriggers.isolations, strikes: input.apronTriggers.strikes },
     targetSlot: input.locked.target.slot,
     targetInstanceId: input.locked.target.instanceId,
     spin:
@@ -382,9 +379,7 @@ export function capRushReport(input: {
             priceDollars: receipt.priceDollars,
             tier: receipt.tier,
             mutationId: receipt.entry.mutationId,
-            additionalMutationIds: (receipt.additionalEntries ?? []).map(
-              (entry) => entry.mutationId,
-            ),
+            additionalMutationIds: (receipt.additionalEntries ?? []).map((entry) => entry.mutationId),
             targetCardId: receipt.target.cardId,
           })),
         }

@@ -30,26 +30,16 @@ export const ENGINE_CONSTANTS = {
   // put the causal cost near 0.3-0.9 TS points per excess usage point;
   // 0.5 is the conservative middle. Excess-only, with a deadband, so
   // players at their established role are untouched.
-  volumeEfficiency: {
-    tsPointsPerUsagePoint: 0.5,
-    deadbandUsagePoints: 3,
-    maxTsPoints: 9,
-  },
+  volumeEfficiency: { tsPointsPerUsagePoint: 0.5, deadbandUsagePoints: 3, maxTsPoints: 9 },
 
-  zoneBaseMake: {
-    rim: 0.62,
-    shortMid: 0.46,
-    longMid: 0.44,
-    cornerThree: 0.43,
-    aboveBreakThree: 0.4,
-  } as const satisfies Record<ShotZone, number>,
-  zoneMakeFloor: {
-    rim: 0.24,
-    shortMid: 0.2,
-    longMid: 0.18,
-    cornerThree: 0.15,
-    aboveBreakThree: 0.12,
-  } as const satisfies Record<ShotZone, number>,
+  zoneBaseMake: { rim: 0.62, shortMid: 0.46, longMid: 0.44, cornerThree: 0.43, aboveBreakThree: 0.4 } as const satisfies Record<
+    ShotZone,
+    number
+  >,
+  zoneMakeFloor: { rim: 0.24, shortMid: 0.2, longMid: 0.18, cornerThree: 0.15, aboveBreakThree: 0.12 } as const satisfies Record<
+    ShotZone,
+    number
+  >,
   skillRange: 0.095,
   contestMax: 0.12,
   contestMin: -0.05,
@@ -140,46 +130,11 @@ export const ENGINE_CONSTANTS = {
   estimateToTripsFactor: 0.93,
 
   positionResponsibility: {
-    PG: {
-      initiation: 1.04,
-      pnrHandler: 1.1,
-      rollMan: 0.94,
-      postUp: 0.94,
-      rebounding: 0.96,
-      rimProtection: 0.9,
-    },
-    SG: {
-      initiation: 1.02,
-      pnrHandler: 1.05,
-      rollMan: 0.94,
-      postUp: 0.94,
-      rebounding: 0.975,
-      rimProtection: 0.9,
-    },
-    SF: {
-      initiation: 1.01,
-      pnrHandler: 1.02,
-      rollMan: 1,
-      postUp: 1.04,
-      rebounding: 1,
-      rimProtection: 0.9,
-    },
-    PF: {
-      initiation: 1.01,
-      pnrHandler: 1.02,
-      rollMan: 1,
-      postUp: 1.04,
-      rebounding: 1.02,
-      rimProtection: 1.04,
-    },
-    C: {
-      initiation: 0.96,
-      pnrHandler: 0.92,
-      rollMan: 1.08,
-      postUp: 1.08,
-      rebounding: 1.05,
-      rimProtection: 1.1,
-    },
+    PG: { initiation: 1.04, pnrHandler: 1.1, rollMan: 0.94, postUp: 0.94, rebounding: 0.96, rimProtection: 0.9 },
+    SG: { initiation: 1.02, pnrHandler: 1.05, rollMan: 0.94, postUp: 0.94, rebounding: 0.975, rimProtection: 0.9 },
+    SF: { initiation: 1.01, pnrHandler: 1.02, rollMan: 1, postUp: 1.04, rebounding: 1, rimProtection: 0.9 },
+    PF: { initiation: 1.01, pnrHandler: 1.02, rollMan: 1, postUp: 1.04, rebounding: 1.02, rimProtection: 1.04 },
+    C: { initiation: 0.96, pnrHandler: 0.92, rollMan: 1.08, postUp: 1.08, rebounding: 1.05, rimProtection: 1.1 },
   } as const satisfies Record<Position, PositionResponsibilityModifiers>,
   positionResponsibilityBound: 0.12,
   positionMatchBonus: 1.35,

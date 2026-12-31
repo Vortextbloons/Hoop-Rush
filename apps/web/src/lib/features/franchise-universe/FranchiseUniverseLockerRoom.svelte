@@ -30,11 +30,7 @@
     userTeamOf,
   } from './universe-presentation.js';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
@@ -53,19 +49,13 @@
       (left, right) => left.patience - right.patience,
     ),
   );
-  const userAlerts = $derived(
-    patienceBoard?.alerts.filter((alert) => alert.teamId === run.userTeamId) ?? [],
-  );
+  const userAlerts = $derived(patienceBoard?.alerts.filter((alert) => alert.teamId === run.userTeamId) ?? []);
 
   const trainingIntensity = $derived(run.coaching.trainingIntensity ?? 'standard');
-  const intensityLevel = $derived(
-    trainingIntensity === 'light' ? 1 : trainingIntensity === 'heavy' ? 3 : 2,
-  );
+  const intensityLevel = $derived(trainingIntensity === 'light' ? 1 : trainingIntensity === 'heavy' ? 3 : 2);
   const developmentPlayerId = $derived(run.coaching.developmentPlayerId ?? null);
   const developmentPlayer = $derived(
-    developmentPlayerId === null
-      ? null
-      : (roster.find((player) => player.playerId === developmentPlayerId) ?? null),
+    developmentPlayerId === null ? null : (roster.find((player) => player.playerId === developmentPlayerId) ?? null),
   );
 
   function patienceMeterTone(patience: number): MeterTone {
@@ -100,19 +90,11 @@
 
   <FranchiseUniverseHealthControls {run} />
 
-  <Panel
-    as="section"
-    padding="md"
-    class="hs-glass hs-glass-rim grid gap-4"
-    aria-labelledby="hs-locker-practice-heading"
-  >
+  <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid gap-4" aria-labelledby="hs-locker-practice-heading">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <p class="hs-kicker">Coaching plan</p>
-        <h3
-          id="hs-locker-practice-heading"
-          class="m-0 mt-0.5 font-display text-2xl leading-none font-extrabold uppercase"
-        >
+        <h3 id="hs-locker-practice-heading" class="m-0 mt-0.5 font-display text-2xl leading-none font-extrabold uppercase">
           Practice &amp; development
         </h3>
       </div>
@@ -148,39 +130,27 @@
           {@const overall = Math.round(developmentPlayer.summaryRatings.overallRating)}
           <div class="flex min-w-0 items-center gap-2.5">
             <span class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--hs-surface-2)]">
-              <PlayerPortrait
-                playerId={developmentPlayer.playerId}
-                displayName={developmentPlayer.displayName}
-                variant="circle"
-              />
+              <PlayerPortrait playerId={developmentPlayer.playerId} displayName={developmentPlayer.displayName} variant="circle" />
             </span>
             <div class="min-w-0">
-              <strong
-                class="block truncate font-display text-xl leading-none font-extrabold uppercase"
-              >
+              <strong class="block truncate font-display text-xl leading-none font-extrabold uppercase">
                 {developmentPlayer.displayName}
               </strong>
               <span class="mt-0.5 block truncate font-mono hs-type-micro text-[var(--hs-muted)]">
-                Age {developmentPlayer.age} · {formatPositions(
-                  developmentPlayer.positions.playable,
-                )} · {overall} OVR · Pot {Math.round(developmentPlayer.potentialOverall)}
+                Age {developmentPlayer.age} · {formatPositions(developmentPlayer.positions.playable)} · {overall} OVR · Pot {Math.round(
+                  developmentPlayer.potentialOverall,
+                )}
               </span>
             </div>
           </div>
           <p class="m-0 flex items-start gap-1.5 text-xs leading-relaxed text-[var(--hs-muted)]">
-            <Sparkles
-              size={13}
-              class="mt-0.5 shrink-0 text-[var(--hs-gold-bright)]"
-              aria-hidden="true"
-            />
+            <Sparkles size={13} class="mt-0.5 shrink-0 text-[var(--hs-gold-bright)]" aria-hidden="true" />
             <span>Gets extra reps and progression priority on top of the team load.</span>
           </p>
         {:else}
           <div class="flex items-center gap-2">
             <Sparkles size={18} class="shrink-0 text-[var(--hs-muted)]" aria-hidden="true" />
-            <strong class="font-display text-2xl leading-none font-extrabold uppercase">
-              Balanced development
-            </strong>
+            <strong class="font-display text-2xl leading-none font-extrabold uppercase"> Balanced development </strong>
           </div>
           <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">
             No single focus selected. Extra reps are spread across the roster’s young players.
@@ -190,21 +160,11 @@
     </div>
   </Panel>
 
-  <Panel
-    as="section"
-    padding="md"
-    class="hs-glass grid gap-3"
-    aria-labelledby="hs-locker-patience-heading"
-  >
+  <Panel as="section" padding="md" class="hs-glass grid gap-3" aria-labelledby="hs-locker-patience-heading">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <p class="hs-kicker">Morale watch</p>
-        <h3
-          id="hs-locker-patience-heading"
-          class="m-0 mt-0.5 font-display text-xl leading-none font-extrabold uppercase"
-        >
-          Star patience
-        </h3>
+        <h3 id="hs-locker-patience-heading" class="m-0 mt-0.5 font-display text-xl leading-none font-extrabold uppercase">Star patience</h3>
       </div>
       <div class="flex shrink-0 items-center gap-2">
         {#if patienceBoard !== null && userPatience.length > 0}
@@ -228,11 +188,7 @@
     {:else if patienceBoard === null && patienceLoading}
       <LoadingState variant="skeleton" lines={3} title="Loading star patience" />
     {:else if patienceBoard === null}
-      <EmptyState
-        surface="none"
-        title="Patience board not loaded yet"
-        message="Load the patience board to see how your stars are feeling."
-      >
+      <EmptyState surface="none" title="Patience board not loaded yet" message="Load the patience board to see how your stars are feeling.">
         {#snippet actions()}
           <Button size="sm" tone="secondary" onclick={() => void controller.ensurePatience(true)}>
             <RefreshCw size={13} aria-hidden="true" /> Load board
@@ -251,19 +207,11 @@
           <article class="hs-locker-card">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="inline-flex min-w-0 items-center gap-2">
-                <span
-                  class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--hs-surface-2)]"
-                >
-                  <PlayerPortrait
-                    playerId={player.playerId}
-                    displayName={player.displayName}
-                    variant="circle"
-                  />
+                <span class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--hs-surface-2)]">
+                  <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="circle" />
                 </span>
                 <span class="min-w-0">
-                  <strong
-                    class="block truncate font-display text-lg leading-none font-extrabold uppercase"
-                  >
+                  <strong class="block truncate font-display text-lg leading-none font-extrabold uppercase">
                     {player.displayName}
                   </strong>
                   <span class="mt-0.5 block font-mono hs-type-micro text-[var(--hs-muted)]">
@@ -272,11 +220,7 @@
                 </span>
               </span>
               <Badge tone={patienceBandTone(player.band)}>
-                <span
-                  class="hs-mood-dot mr-1"
-                  style:background={moodDotColor(player.patience)}
-                  aria-hidden="true"
-                ></span>
+                <span class="hs-mood-dot mr-1" style:background={moodDotColor(player.patience)} aria-hidden="true"></span>
                 {patienceBandLabel(player.band)} · {player.patience}
               </Badge>
             </div>
@@ -290,9 +234,7 @@
                 ariaLabel={`Patience for ${player.displayName}`}
                 valueText={`${player.patience} out of 100`}
               />
-              <span
-                class="w-7 shrink-0 text-right font-mono hs-type-label font-bold text-[var(--hs-ink)]"
-              >
+              <span class="w-7 shrink-0 text-right font-mono hs-type-label font-bold text-[var(--hs-ink)]">
                 {player.patience}
               </span>
             </div>
@@ -315,25 +257,14 @@
     {/if}
 
     {#if userAlerts.length > 0}
-      <div
-        class="grid gap-2 border-t border-[var(--hs-line-soft)] pt-3"
-        role="group"
-        aria-label="Star patience alerts"
-      >
+      <div class="grid gap-2 border-t border-[var(--hs-line-soft)] pt-3" role="group" aria-label="Star patience alerts">
         <p class="hs-kicker">Patience alerts</p>
         {#each userAlerts as alert, index (`${alert.playerId}-${alert.kind}-${index}`)}
-          <Alert
-            tone={alertTone(alert.band)}
-            title={`${alert.playerName} · ${patienceEventKindLabel(alert.kind)}`}
-          >
+          <Alert tone={alertTone(alert.band)} title={`${alert.playerName} · ${patienceEventKindLabel(alert.kind)}`}>
             <div class="grid gap-1.5">
               <span>{alert.summary}</span>
               <span class="inline-flex items-center gap-1.5">
-                <span
-                  class="hs-mood-dot"
-                  style:background={moodDotColor(alert.patience)}
-                  aria-hidden="true"
-                ></span>
+                <span class="hs-mood-dot" style:background={moodDotColor(alert.patience)} aria-hidden="true"></span>
                 <Badge tone={patienceBandTone(alert.band)}>
                   {patienceBandLabel(alert.band)} · {alert.patience}
                 </Badge>
@@ -366,12 +297,7 @@
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius);
     background:
-      radial-gradient(
-        85% 110% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 10%, transparent) 0%,
-        transparent 62%
-      ),
-      var(--hs-surface-well);
+      radial-gradient(85% 110% at 0% 0%, color-mix(in oklab, var(--hs-rim) 10%, transparent) 0%, transparent 62%), var(--hs-surface-well);
   }
 
   .hs-locker-pips {

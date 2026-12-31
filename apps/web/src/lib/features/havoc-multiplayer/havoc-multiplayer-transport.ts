@@ -1,9 +1,51 @@
-import { HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION, HAVOC_MULTIPLAYER_SERIES_GAMES, HAVOC_MULTIPLAYER_SERIES_WINS, commandIdSchema, havocMultiplayerBroadcastSchema, havocMultiplayerCommandPayloadSchema, havocMultiplayerCommandRejectionCodeSchema, havocMultiplayerCommandSchema, havocMultiplayerDeadlineSchema, havocMultiplayerPhaseSchema, havocMultiplayerRoomCodeSchema, havocMultiplayerRoomSettingsSchema, havocMultiplayerRoomSnapshotSchema, havocMultiplayerSeriesSnapshotSchema, havocMultiplayerVariantSchema, havocMultiplayerVersionLocksSchema, havocMultiplayerVerificationReceiptSchema, idSchema, seedSchema, type HavocMultiplayerCommandReceipt, type HavocMultiplayerCommandRejectionCode, type HavocMultiplayerDraftState, type HavocMultiplayerParticipantId, type HavocMultiplayerRoomSnapshot, type HavocMultiplayerSeriesGame, type HavocMultiplayerSeriesSnapshot, type HavocMultiplayerTransport, type Id } from '@hoop-rush/data-contracts';
+import {
+  HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+  HAVOC_MULTIPLAYER_SERIES_GAMES,
+  HAVOC_MULTIPLAYER_SERIES_WINS,
+  commandIdSchema,
+  havocMultiplayerBroadcastSchema,
+  havocMultiplayerCommandPayloadSchema,
+  havocMultiplayerCommandRejectionCodeSchema,
+  havocMultiplayerCommandSchema,
+  havocMultiplayerDeadlineSchema,
+  havocMultiplayerPhaseSchema,
+  havocMultiplayerRoomCodeSchema,
+  havocMultiplayerRoomSettingsSchema,
+  havocMultiplayerRoomSnapshotSchema,
+  havocMultiplayerSeriesSnapshotSchema,
+  havocMultiplayerVariantSchema,
+  havocMultiplayerVersionLocksSchema,
+  havocMultiplayerVerificationReceiptSchema,
+  idSchema,
+  seedSchema,
+  type HavocMultiplayerCommandReceipt,
+  type HavocMultiplayerCommandRejectionCode,
+  type HavocMultiplayerDraftState,
+  type HavocMultiplayerParticipantId,
+  type HavocMultiplayerRoomSnapshot,
+  type HavocMultiplayerSeriesGame,
+  type HavocMultiplayerSeriesSnapshot,
+  type HavocMultiplayerTransport,
+  type Id,
+} from '@hoop-rush/data-contracts';
 import { randomBytes } from '#lib/ids.js';
 import { createInMemoryHavocMultiplayerTransport, havocMultiplayerHomeForGame } from '@hoop-rush/application/havoc-multiplayer';
 import { replayHavocMultiplayerDraft } from '@hoop-rush/engine';
-import { cachedRoomTransport, createRoomClientFactory, parseRoomCode, parseRoomCommandRows, readRoomSync, roomPreviewFields } from '#lib/supabase-runtime.js';
-import { createRoomTransport, decodeMemberPair, makeTimeoutReceiptWithoutOrdinal, readyGameOrNull, type RoomTransportOptions } from '#lib/room-transport.js';
+import {
+  cachedRoomTransport,
+  createRoomClientFactory,
+  parseRoomCode,
+  parseRoomCommandRows,
+  readRoomSync,
+  roomPreviewFields,
+} from '#lib/supabase-runtime.js';
+import {
+  createRoomTransport,
+  decodeMemberPair,
+  makeTimeoutReceiptWithoutOrdinal,
+  readyGameOrNull,
+  type RoomTransportOptions,
+} from '#lib/room-transport.js';
 import { loadHavocMultiplayerDraftAssets, type HavocMultiplayerDraftAssets } from './havoc-multiplayer-assets';
 
 interface HavocMultiplayerRoomRow {
@@ -77,21 +119,11 @@ function participantOf(value: unknown): HavocMultiplayerParticipantId | null {
   return value === 'p1' || value === 'p2' ? value : null;
 }
 
-function memberFallback(
-  participantId: HavocMultiplayerParticipantId,
-): HavocMultiplayerRoomSnapshot['members'][number] {
-  return {
-    participantId,
-    displayName: participantId === 'p1' ? 'Host' : 'Guest',
-    online: false,
-    ready: false,
-    nextGameReady: null,
-  };
+function memberFallback(participantId: HavocMultiplayerParticipantId): HavocMultiplayerRoomSnapshot['members'][number] {
+  return { participantId, displayName: participantId === 'p1' ? 'Host' : 'Guest', online: false, ready: false, nextGameReady: null };
 }
 
-function memberFromRow(
-  row: HavocMultiplayerMemberRow,
-): HavocMultiplayerRoomSnapshot['members'][number] | null {
+function memberFromRow(row: HavocMultiplayerMemberRow): HavocMultiplayerRoomSnapshot['members'][number] | null {
   const participantId = participantOf(row.participant_id);
   if (participantId === null) return null;
   return {
@@ -178,11 +210,7 @@ function seriesSnapshotOf(
       continue;
     }
     const status: HavocMultiplayerSeriesGame['status'] =
-      phase === 'broadcasting' && broadcastGameNumber === gameNumber
-        ? 'broadcast'
-        : readyGames.has(gameNumber)
-          ? 'ready'
-          : 'scheduled';
+      phase === 'broadcasting' && broadcastGameNumber === gameNumber ? 'broadcast' : readyGames.has(gameNumber) ? 'ready' : 'scheduled';
     games.push({
       gameNumber,
       homeParticipantId: home,
@@ -194,14 +222,8 @@ function seriesSnapshotOf(
       tapeDigest: null,
     });
   }
-  const champion =
-    wins.p1 >= HAVOC_MULTIPLAYER_SERIES_WINS
-      ? 'p1'
-      : wins.p2 >= HAVOC_MULTIPLAYER_SERIES_WINS
-        ? 'p2'
-        : null;
-  const sliced =
-    champion !== null && championIndex >= 0 ? games.slice(0, championIndex + 1) : games;
+  const champion = wins.p1 >= HAVOC_MULTIPLAYER_SERIES_WINS ? 'p1' : wins.p2 >= HAVOC_MULTIPLAYER_SERIES_WINS ? 'p2' : null;
+  const sliced = champion !== null && championIndex >= 0 ? games.slice(0, championIndex + 1) : games;
   return havocMultiplayerSeriesSnapshotSchema.parse({ wins, games: sliced, champion });
 }
 
@@ -238,15 +260,8 @@ function roomRowToSnapshot(
       fallback: fallback.success ? fallback.data : null,
     });
   }
-  const readyGames = new Set(
-    memberRows.map((memberRow) => memberRow.next_game_ready).filter((gameNumber) => gameNumber > 0),
-  );
-  const series = seriesSnapshotOf(
-    serverSeriesOf(row.series),
-    phase,
-    broadcast?.gameNumber ?? null,
-    readyGames,
-  );
+  const readyGames = new Set(memberRows.map((memberRow) => memberRow.next_game_ready).filter((gameNumber) => gameNumber > 0));
+  const series = seriesSnapshotOf(serverSeriesOf(row.series), phase, broadcast?.gameNumber ?? null, readyGames);
   return havocMultiplayerRoomSnapshotSchema.parse({
     roomId: idSchema.parse(row.id),
     code: row.code ?? '0000',
@@ -285,26 +300,17 @@ function mapRejectionCode(raw: string | undefined): HavocMultiplayerCommandRejec
   }
 }
 
-function previewSnapshot(
-  code: string,
-  record: Record<string, unknown>,
-): HavocMultiplayerRoomSnapshot {
+function previewSnapshot(code: string, record: Record<string, unknown>): HavocMultiplayerRoomSnapshot {
   const versions = havocMultiplayerVersionLocksSchema.parse(record['versions']);
   const variant = havocMultiplayerVariantSchema.parse(record['variant']);
-  const phase = havocMultiplayerPhaseSchema.parse(
-    typeof record['phase'] === 'string' ? record['phase'] : 'lobby',
-  );
+  const phase = havocMultiplayerPhaseSchema.parse(typeof record['phase'] === 'string' ? record['phase'] : 'lobby');
   const preview = roomPreviewFields(record);
   return havocMultiplayerRoomSnapshotSchema.parse({
     roomId: preview.roomId,
     code: parseRoomCode(code, havocMultiplayerRoomCodeSchema),
     phase,
     revision: preview.revision,
-    settings: havocMultiplayerRoomSettingsSchema.parse({
-      schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
-      variant,
-      versions,
-    }),
+    settings: havocMultiplayerRoomSettingsSchema.parse({ schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION, variant, versions }),
     members: [memberFallback('p1'), memberFallback('p2')],
     draft: null,
     series: null,
@@ -320,33 +326,19 @@ export interface HavocMultiplayerTransportOptions extends RoomTransportOptions {
   loadDraftAssets?: () => Promise<HavocMultiplayerDraftAssets>;
 }
 
-export function getHavocMultiplayerTransport(
-  options?: RoomTransportOptions,
-): HavocMultiplayerTransport {
+export function getHavocMultiplayerTransport(options?: RoomTransportOptions): HavocMultiplayerTransport {
   return cachedRoomTransport(configuredTransportCache, options, createHavocMultiplayerTransport);
 }
 
-export function createHavocMultiplayerTransport(
-  options?: HavocMultiplayerTransportOptions,
-): HavocMultiplayerTransport {
+export function createHavocMultiplayerTransport(options?: HavocMultiplayerTransportOptions): HavocMultiplayerTransport {
   const clientFactory = createRoomClientFactory(options);
   if (clientFactory === null) {
-    return createInMemoryHavocMultiplayerTransport({
-      clock: Date.now,
-      random: { bytes: randomBytes },
-    });
+    return createInMemoryHavocMultiplayerTransport({ clock: Date.now, random: { bytes: randomBytes } });
   }
   const getClient = clientFactory;
   const loadDraftAssets = options?.loadDraftAssets ?? loadHavocMultiplayerDraftAssets;
-  let replayedDraft: {
-    settingsKey: string;
-    rows: HavocMultiplayerCommandRow[];
-    draft: HavocMultiplayerDraftState;
-  } | null = null;
-  function sameCommandLog(
-    previous: readonly HavocMultiplayerCommandRow[],
-    next: readonly HavocMultiplayerCommandRow[],
-  ): boolean {
+  let replayedDraft: { settingsKey: string; rows: HavocMultiplayerCommandRow[]; draft: HavocMultiplayerDraftState } | null = null;
+  function sameCommandLog(previous: readonly HavocMultiplayerCommandRow[], next: readonly HavocMultiplayerCommandRow[]): boolean {
     if (previous === next) return true;
     if (previous.length !== next.length) return false;
     for (let index = 0; index < previous.length; index += 1) {
@@ -394,19 +386,14 @@ export function createHavocMultiplayerTransport(
       cached.rows = commandRows;
       return cached.draft;
     }
-    const commands = commandRows.map((command) =>
-      havocMultiplayerCommandPayloadSchema.parse(command.payload),
-    );
+    const commands = commandRows.map((command) => havocMultiplayerCommandPayloadSchema.parse(command.payload));
     const assets = await loadDraftAssets();
     const draft = replayHavocMultiplayerDraft({
       rootSeed,
       catalog: assets.catalog,
       environment: assets.environment,
       commands,
-      settings: {
-        variant,
-        rulesVersion: versions.rulesVersion,
-      },
+      settings: { variant, rulesVersion: versions.rulesVersion },
     });
     replayedDraft = { settingsKey, rows: commandRows, draft };
     return draft;
@@ -429,17 +416,10 @@ export function createHavocMultiplayerTransport(
       commandIncludeOrdinal: false,
       memberFallback,
       roomRowToSnapshot: (row, memberRows, draft: HavocMultiplayerDraftState | null) =>
-        roomRowToSnapshot(
-          row as HavocMultiplayerRoomRow,
-          memberRows as HavocMultiplayerMemberRow[],
-          draft,
-        ),
+        roomRowToSnapshot(row as HavocMultiplayerRoomRow, memberRows as HavocMultiplayerMemberRow[], draft),
       snapshotExtra: (row, client) => draftFromRow(row as HavocMultiplayerRoomRow, client),
       previewSnapshot,
-      createArgs: (settingsInput) => ({
-        p_versions: settingsInput.versions,
-        p_variant: settingsInput.variant ?? 'standard',
-      }),
+      createArgs: (settingsInput) => ({ p_versions: settingsInput.versions, p_variant: settingsInput.variant ?? 'standard' }),
       resumeCode: (snapshot) => snapshot.code,
       receipt: (command, result, commandId): HavocMultiplayerCommandReceipt => {
         const accepted = result.accepted;
@@ -447,9 +427,7 @@ export function createHavocMultiplayerTransport(
           roomId: idSchema.parse(command.roomId),
           commandId: result.commandId ? commandIdSchema.parse(result.commandId) : commandId,
           accepted,
-          rejectionCode: accepted
-            ? null
-            : (mapRejectionCode(result.rejectionCode) ?? 'unknown-command'),
+          rejectionCode: accepted ? null : (mapRejectionCode(result.rejectionCode) ?? 'unknown-command'),
           revision: result.revision ?? 0,
         };
       },
@@ -463,16 +441,10 @@ export function createHavocMultiplayerTransport(
         let payload = await readRoomSync(client, 'havoc', roomId, cursor);
         let fullRows = payload.commands as unknown as HavocMultiplayerCommandRow[];
         if (cursor >= 0) fullRows = fullRows.length === 0 ? cached : [...cached, ...fullRows];
-        if (
-          fullRows.length !== payload.room['command_count'] ||
-          fullRows.some((command, ordinal) => command.ordinal !== ordinal)
-        ) {
+        if (fullRows.length !== payload.room['command_count'] || fullRows.some((command, ordinal) => command.ordinal !== ordinal)) {
           payload = await readRoomSync(client, 'havoc', roomId, -1);
           fullRows = payload.commands as unknown as HavocMultiplayerCommandRow[];
-          if (
-            fullRows.length !== payload.room['command_count'] ||
-            fullRows.some((command, ordinal) => command.ordinal !== ordinal)
-          )
+          if (fullRows.length !== payload.room['command_count'] || fullRows.some((command, ordinal) => command.ordinal !== ordinal))
             throw new Error('room sync returned an incomplete command log');
         }
         const row = payload.room as unknown as HavocMultiplayerRoomRow;
@@ -487,11 +459,7 @@ export function createHavocMultiplayerTransport(
         );
         const draft = await draftFromRow(row, client, fullRows);
         acceptedLog = { roomId, rows: fullRows };
-        return {
-          snapshot: roomRowToSnapshot(row, members, draft),
-          commands,
-          commandCount: fullRows.length,
-        };
+        return { snapshot: roomRowToSnapshot(row, members, draft), commands, commandCount: fullRows.length };
       },
     },
     getClient,

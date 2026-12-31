@@ -2,15 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NBA_ROOT, PUBLIC_DATA } from '../config.ts';
 import { clamp, fileExists, readJson, sha256File, sha256Hex, writeJsonCompact } from '../json.ts';
-import {
-  asArray,
-  asRecord,
-  eraIdOf,
-  numberOf,
-  playerCandidateBaseOf,
-  stringOf,
-  type JsonRecord,
-} from '../shared/catalog-records.ts';
+import { asArray, asRecord, eraIdOf, numberOf, playerCandidateBaseOf, stringOf, type JsonRecord } from '../shared/catalog-records.ts';
 
 export const UNIVERSE_HISTORICAL_SEASONS = [
   '2012-13',
@@ -69,9 +61,7 @@ export function priorSeasonKeyOf(seasonKey: string): string {
   return `${String(startYear - 1)}-${String(startYear % 100).padStart(2, '0')}`;
 }
 
-export function universeHistoricalSourcePaths(
-  options: UniverseHistoricalCatalogOptions = {},
-): UniverseHistoricalSourcePaths {
+export function universeHistoricalSourcePaths(options: UniverseHistoricalCatalogOptions = {}): UniverseHistoricalSourcePaths {
   const publicDataDir = options.publicDataDir ?? PUBLIC_DATA;
   const nbaRoot = options.nbaRoot ?? NBA_ROOT;
   return {
@@ -90,32 +80,22 @@ export function universeHistoricalSourcePaths(
   };
 }
 
-export function missingUniverseHistoricalSources(
-  options: UniverseHistoricalCatalogOptions = {},
-): string[] {
+export function missingUniverseHistoricalSources(options: UniverseHistoricalCatalogOptions = {}): string[] {
   const paths = universeHistoricalSourcePaths(options);
   const required = [
     paths.manifestPath,
     paths.draftCatalogPath,
-    ...paths.seasons.flatMap((season) => [
-      season.rosterPath,
-      season.teamsPath,
-      season.priorRosterPath,
-    ]),
+    ...paths.seasons.flatMap((season) => [season.rosterPath, season.teamsPath, season.priorRosterPath]),
   ];
   return [...new Set(required)].filter((path) => !fileExists(path));
 }
 
-const HISTORICAL_TEAM_NAMES: Readonly<
-  Record<string, Readonly<Record<string, { displayName: string; abbreviation: string }>>>
-> = {
+const HISTORICAL_TEAM_NAMES: Readonly<Record<string, Readonly<Record<string, { displayName: string; abbreviation: string }>>>> = {
   '2012-13': {
     pelicans: { displayName: 'New Orleans Hornets', abbreviation: 'NOH' },
     hornets: { displayName: 'Charlotte Bobcats', abbreviation: 'CHA' },
   },
-  '2013-14': {
-    hornets: { displayName: 'Charlotte Bobcats', abbreviation: 'CHA' },
-  },
+  '2013-14': { hornets: { displayName: 'Charlotte Bobcats', abbreviation: 'CHA' } },
   '2014-15': {},
 };
 
@@ -139,9 +119,7 @@ interface RawPlayer {
   readonly contractOption: 'none' | 'team' | 'player' | null;
 }
 
-const LATE_DEBUT_DRAFT_OVERRIDES: Readonly<
-  Record<string, { readonly draftYear: number; readonly draftPick: number }>
-> = {
+const LATE_DEBUT_DRAFT_OVERRIDES: Readonly<Record<string, { readonly draftYear: number; readonly draftPick: number }>> = {
   '203457': { draftYear: 2013, draftPick: 6 },
   '1627732': { draftYear: 2016, draftPick: 1 },
   '203954': { draftYear: 2014, draftPick: 3 },
@@ -152,10 +130,7 @@ function rawPlayerOf(value: unknown): RawPlayer {
   const contract = asRecord(player.contract);
   const optionRaw = stringOf(contract.option, 'none');
   const externalId = stringOf(player.externalId);
-  const lateDebut =
-    Math.round(numberOf(player.draftYear, 0)) === 0
-      ? LATE_DEBUT_DRAFT_OVERRIDES[externalId]
-      : undefined;
+  const lateDebut = Math.round(numberOf(player.draftYear, 0)) === 0 ? LATE_DEBUT_DRAFT_OVERRIDES[externalId] : undefined;
   const draftYear = lateDebut?.draftYear ?? Math.round(numberOf(player.draftYear, 0));
   return {
     externalId: stringOf(player.externalId),
@@ -177,12 +152,8 @@ function rawPlayerOf(value: unknown): RawPlayer {
       offenseRating: Math.round(numberOf(asRecord(player.summaryRatings).offenseRating, 68)),
       defenseRating: Math.round(numberOf(asRecord(player.summaryRatings).defenseRating, 68)),
     },
-    contractYearsRemaining:
-      typeof contract.yearsRemaining === 'number'
-        ? clamp(Math.round(contract.yearsRemaining), 1, 5)
-        : null,
-    contractOption:
-      optionRaw === 'team' || optionRaw === 'player' || optionRaw === 'none' ? optionRaw : null,
+    contractYearsRemaining: typeof contract.yearsRemaining === 'number' ? clamp(Math.round(contract.yearsRemaining), 1, 5) : null,
+    contractOption: optionRaw === 'team' || optionRaw === 'player' || optionRaw === 'none' ? optionRaw : null,
   };
 }
 
@@ -209,9 +180,7 @@ export interface UniverseHistoricalCatalogBuildResult {
   readonly provenance: UniverseHistoricalProvenance;
 }
 
-export function buildUniverseHistoricalCatalog(
-  options: UniverseHistoricalCatalogOptions = {},
-): UniverseHistoricalCatalogBuildResult {
+export function buildUniverseHistoricalCatalog(options: UniverseHistoricalCatalogOptions = {}): UniverseHistoricalCatalogBuildResult {
   const sourcePaths = universeHistoricalSourcePaths(options);
   const missing = missingUniverseHistoricalSources(options);
   if (missing.length > 0) {
@@ -223,15 +192,11 @@ export function buildUniverseHistoricalCatalog(
   const manifest = asRecord(readJson(sourcePaths.manifestPath));
   const dataVersion = stringOf(manifest.dataVersion);
   if (dataVersion === '') {
-    throw new Error(
-      `Hot Seat historical catalog: packaged manifest at ${sourcePaths.manifestPath} has no dataVersion`,
-    );
+    throw new Error(`Hot Seat historical catalog: packaged manifest at ${sourcePaths.manifestPath} has no dataVersion`);
   }
   const modernSlots = asArray(manifest.modernFranchiseSlots).map(asRecord);
   if (modernSlots.length === 0) {
-    throw new Error(
-      `Hot Seat historical catalog: packaged manifest at ${sourcePaths.manifestPath} has no modernFranchiseSlots`,
-    );
+    throw new Error(`Hot Seat historical catalog: packaged manifest at ${sourcePaths.manifestPath} has no modernFranchiseSlots`);
   }
   const franchiseByExternalId = new Map<string, string>();
   const modernNameByFranchise = new Map<string, string>();
@@ -265,18 +230,13 @@ export function buildUniverseHistoricalCatalog(
     const dedupedPlayers = new Map<string, RawPlayer>();
     for (const rawPlayer of rosterRaw.map(rawPlayerOf)) {
       const existing = dedupedPlayers.get(rawPlayer.externalId);
-      if (
-        existing === undefined ||
-        numberOf(rawPlayer.anchors.minutesPerGame) > numberOf(existing.anchors.minutesPerGame)
-      ) {
+      if (existing === undefined || numberOf(rawPlayer.anchors.minutesPerGame) > numberOf(existing.anchors.minutesPerGame)) {
         dedupedPlayers.set(rawPlayer.externalId, rawPlayer);
       }
     }
     const players = [...dedupedPlayers.values()];
     const eraId = eraIdOf(seasonKey);
-    const teamMetaByExternalId = new Map<string, JsonRecord>(
-      teamsRaw.map((team) => [stringOf(team.externalId), team]),
-    );
+    const teamMetaByExternalId = new Map<string, JsonRecord>(teamsRaw.map((team) => [stringOf(team.externalId), team]));
     const teamExternalIds = [...new Set(players.map((player) => player.teamExternalId))].sort();
     const teams = teamExternalIds.map((externalId) => {
       const franchiseId = franchiseByExternalId.get(externalId);
@@ -285,15 +245,9 @@ export function buildUniverseHistoricalCatalog(
       }
       const meta = teamMetaByExternalId.get(externalId) ?? {};
       const historical = HISTORICAL_TEAM_NAMES[seasonKey]?.[franchiseId];
-      const displayName =
-        historical?.displayName ??
-        modernNameByFranchise.get(franchiseId) ??
-        stringOf(meta.name, franchiseId);
-      const abbreviation =
-        historical?.abbreviation ??
-        stringOf(meta.abbreviation, franchiseId.slice(0, 3).toUpperCase());
-      const conference =
-        stringOf(meta.conference, 'East').toLowerCase() === 'west' ? 'west' : 'east';
+      const displayName = historical?.displayName ?? modernNameByFranchise.get(franchiseId) ?? stringOf(meta.name, franchiseId);
+      const abbreviation = historical?.abbreviation ?? stringOf(meta.abbreviation, franchiseId.slice(0, 3).toUpperCase());
+      const conference = stringOf(meta.conference, 'East').toLowerCase() === 'west' ? 'west' : 'east';
       const roster = players
         .filter((player) => player.teamExternalId === externalId)
         .sort(
@@ -304,14 +258,7 @@ export function buildUniverseHistoricalCatalog(
         )
         .map((player) => {
           playerCount += 1;
-          return playerCandidateOf({
-            player,
-            franchiseId,
-            eraId,
-            seasonKey,
-            draftCatalogByVersion,
-            priorRosterIds,
-          });
+          return playerCandidateOf({ player, franchiseId, eraId, seasonKey, draftCatalogByVersion, priorRosterIds });
         });
       return { teamId: franchiseId, displayName, abbreviation, conference, roster };
     });
@@ -328,12 +275,7 @@ export function buildUniverseHistoricalCatalog(
   });
 
   const seasons = builtSeasons.map((built) => built.season);
-  const catalog = {
-    schemaVersion: 1,
-    catalogVersion: 'franchise-universe-historical-v1',
-    dataVersion,
-    seasons,
-  };
+  const catalog = { schemaVersion: 1, catalogVersion: 'franchise-universe-historical-v1', dataVersion, seasons };
   return {
     catalog,
     seasonCount: seasons.length,
@@ -361,28 +303,16 @@ export function writeUniverseHistoricalCatalog(
   options: UniverseHistoricalCatalogOptions & { readonly outputPath?: string } = {},
 ): WriteUniverseHistoricalCatalogResult {
   const { catalog, seasonCount, playerCount, provenance } = buildUniverseHistoricalCatalog(options);
-  const path =
-    options.outputPath ??
-    join(options.publicDataDir ?? PUBLIC_DATA, 'franchise-universe', 'catalog.json');
+  const path = options.outputPath ?? join(options.publicDataDir ?? PUBLIC_DATA, 'franchise-universe', 'catalog.json');
   const text = `${JSON.stringify(catalog)}\n`;
   const changed = !fileExists(path) || readFileSync(path, 'utf8') !== text;
   if (changed) writeJsonCompact(path, catalog);
-  return {
-    path,
-    seasonCount,
-    playerCount,
-    contentHash: sha256Hex(text),
-    bytes: Buffer.byteLength(text, 'utf8'),
-    changed,
-    provenance,
-  };
+  return { path, seasonCount, playerCount, contentHash: sha256Hex(text), bytes: Buffer.byteLength(text, 'utf8'), changed, provenance };
 }
 
 if (import.meta.main) {
   const result = writeUniverseHistoricalCatalog();
-  console.log(
-    `Franchise Universe historical catalog: ${result.changed ? 'wrote' : 'unchanged'} ${result.path}`,
-  );
+  console.log(`Franchise Universe historical catalog: ${result.changed ? 'wrote' : 'unchanged'} ${result.path}`);
   console.log(
     `${String(result.seasonCount)} seasons, ${String(result.playerCount)} players, ${String(result.bytes)} bytes, sha256 ${result.contentHash}`,
   );

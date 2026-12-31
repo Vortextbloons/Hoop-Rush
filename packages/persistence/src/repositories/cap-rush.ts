@@ -1,11 +1,90 @@
-import type { CapRushApplyOutcomeInput, CapRushCommand, CapRushCommandResult, CapRushDraftState, CapRushHistoryEntry, CapRushLeagueAggregate, CapRushLeagueGame, CapRushLeagueResult, CapRushLockedInputs, CapRushPlayback, CapRushReport, CapRushStoredGame, CapRushStoredPlayoffGame, CommandId, Id } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_SAVE_SCHEMA_VERSION, canonicalJson, capRushCommandResultSchema, capRushCommandSchema, capRushConferenceStandingsEntries, capRushDraftStateSchema, capRushLeagueGameSchema, capRushReportSchema, capRushStoredGameSchema, capRushStoredPlayoffGameSchema, seasonDigestHex } from '@hoop-rush/data-contracts';
-import { auditHavocBattleGame, capRushProfileAwards, capRushEmptyLeagueAggregate, capRushFoldLeagueAggregate, havocBattleGameInputDigest, soloToBattleResult, capRushStateDigest } from '@hoop-rush/engine';
-import { CAP_RUSH_ACTIVE_DRAFT_RECORD_ID, capRushPlaybackGameKey, storedCapRushCommandRowSchema, storedCapRushDraftProgressEnvelopeRowSchema, storedCapRushDraftProgressRowSchema, storedCapRushGameRowSchema, storedCapRushHistoryRowSchema, storedCapRushLeagueGameResultRowSchema, storedCapRushLeagueGameRowSchema, storedCapRushLockedInputsRowSchema, storedCapRushPlaybackCursorRowSchema, storedCapRushPlaybackEvidenceRowSchema, storedCapRushPlayoffGameRowSchema, storedCapRushReportRowSchema, type CapRushStoredLockedInputsRef, type StoredCapRushDraftProgressRow } from '../schemas/cap-rush-record.ts';
+import type {
+  CapRushApplyOutcomeInput,
+  CapRushCommand,
+  CapRushCommandResult,
+  CapRushDraftState,
+  CapRushHistoryEntry,
+  CapRushLeagueAggregate,
+  CapRushLeagueGame,
+  CapRushLeagueResult,
+  CapRushLockedInputs,
+  CapRushPlayback,
+  CapRushReport,
+  CapRushStoredGame,
+  CapRushStoredPlayoffGame,
+  CommandId,
+  Id,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_SAVE_SCHEMA_VERSION,
+  canonicalJson,
+  capRushCommandResultSchema,
+  capRushCommandSchema,
+  capRushConferenceStandingsEntries,
+  capRushDraftStateSchema,
+  capRushLeagueGameSchema,
+  capRushReportSchema,
+  capRushStoredGameSchema,
+  capRushStoredPlayoffGameSchema,
+  seasonDigestHex,
+} from '@hoop-rush/data-contracts';
+import {
+  auditHavocBattleGame,
+  capRushProfileAwards,
+  capRushEmptyLeagueAggregate,
+  capRushFoldLeagueAggregate,
+  havocBattleGameInputDigest,
+  soloToBattleResult,
+  capRushStateDigest,
+} from '@hoop-rush/engine';
+import {
+  CAP_RUSH_ACTIVE_DRAFT_RECORD_ID,
+  capRushPlaybackGameKey,
+  storedCapRushCommandRowSchema,
+  storedCapRushDraftProgressEnvelopeRowSchema,
+  storedCapRushDraftProgressRowSchema,
+  storedCapRushGameRowSchema,
+  storedCapRushHistoryRowSchema,
+  storedCapRushLeagueGameResultRowSchema,
+  storedCapRushLeagueGameRowSchema,
+  storedCapRushLockedInputsRowSchema,
+  storedCapRushPlaybackCursorRowSchema,
+  storedCapRushPlaybackEvidenceRowSchema,
+  storedCapRushPlayoffGameRowSchema,
+  storedCapRushReportRowSchema,
+  type CapRushStoredLockedInputsRef,
+  type StoredCapRushDraftProgressRow,
+} from '../schemas/cap-rush-record.ts';
 import { HoopRushDatabase } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
-import { assertExpectedRevision, assertOutcomeIdentity, assertOutcomeRevisions, classifyAdvance, readStoredCommand, SaveConflictError, SaveLoadError, SaveStaleError, settledAdvanceResult } from './save-envelope.ts';
-import { assertSaveSchemaVersion, canonicalEquals, deleteWhereEquals, getParsedRecord, makeInvariant, type InvariantFunction, parseOptionalRecord, parseRecord, parseVersionedRecord, readParsedHistory, rowsWhereEquals, runIdOfRow, saveSchemaVersionOf, scopedNumericRows, type ParseableSchema } from './support.ts';
+import {
+  assertExpectedRevision,
+  assertOutcomeIdentity,
+  assertOutcomeRevisions,
+  classifyAdvance,
+  readStoredCommand,
+  SaveConflictError,
+  SaveLoadError,
+  SaveStaleError,
+  settledAdvanceResult,
+} from './save-envelope.ts';
+import {
+  assertSaveSchemaVersion,
+  canonicalEquals,
+  deleteWhereEquals,
+  getParsedRecord,
+  makeInvariant,
+  type InvariantFunction,
+  parseOptionalRecord,
+  parseRecord,
+  parseVersionedRecord,
+  readParsedHistory,
+  rowsWhereEquals,
+  runIdOfRow,
+  saveSchemaVersionOf,
+  scopedNumericRows,
+  type ParseableSchema,
+} from './support.ts';
 
 export type { CapRushApplyOutcomeInput } from '@hoop-rush/data-contracts';
 
@@ -17,11 +96,7 @@ export interface CapRushCompletedRun {
 export class CapRushLoadError extends SaveLoadError {
   readonly code: 'unsupported' | 'malformed';
   constructor(code: 'unsupported' | 'malformed', diagnostics: readonly string[]) {
-    super(
-      code === 'unsupported' ? 'unsupported' : 'corrupt',
-      diagnostics,
-      `cap rush draft could not be loaded: ${diagnostics.join('; ')}`,
-    );
+    super(code === 'unsupported' ? 'unsupported' : 'corrupt', diagnostics, `cap rush draft could not be loaded: ${diagnostics.join('; ')}`);
     this.name = 'CapRushLoadError';
     this.code = code;
   }
@@ -63,24 +138,14 @@ export class CapRushActiveDraftExistsError extends Error {
   }
 }
 
-export function capRushReportCommandError(input: {
-  readonly command: CapRushCommand;
-  readonly report: CapRushReport;
-}): string | null {
-  if (
-    input.command.command !== 'finalize-cap-rush-season' &&
-    input.command.command !== 'finalize-cap-rush-postseason'
-  ) {
+export function capRushReportCommandError(input: { readonly command: CapRushCommand; readonly report: CapRushReport }): string | null {
+  if (input.command.command !== 'finalize-cap-rush-season' && input.command.command !== 'finalize-cap-rush-postseason') {
     return 'a cap rush report requires a finalize command';
   }
   if (input.command.command === 'finalize-cap-rush-postseason') {
-    return input.report.postseason === undefined
-      ? 'a postseason finalize report requires its bracket'
-      : null;
+    return input.report.postseason === undefined ? 'a postseason finalize report requires its bracket' : null;
   }
-  return input.report.postseason === undefined
-    ? null
-    : 'a regular-season report cannot carry a postseason bracket';
+  return input.report.postseason === undefined ? null : 'a regular-season report cannot carry a postseason bracket';
 }
 
 function malformed(message: string): CapRushLoadError {
@@ -100,26 +165,13 @@ function isReadableSaveSchemaVersion(row: unknown): boolean {
 }
 
 function parseStored<T>(schema: ParseableSchema<T>, row: unknown, label: string): T {
-  return parseVersionedRecord({
-    schema,
-    row,
-    label,
-    expectedVersion: CAP_RUSH_SAVE_SCHEMA_VERSION,
-    unsupported,
-    corrupt: malformed,
-  });
+  return parseVersionedRecord({ schema, row, label, expectedVersion: CAP_RUSH_SAVE_SCHEMA_VERSION, unsupported, corrupt: malformed });
 }
 
 const invariant: InvariantFunction = makeInvariant(malformed);
 
 function parseDraftState(row: unknown): CapRushDraftState {
-  return parseVersionedRecord({
-    schema: capRushDraftStateSchema,
-    row,
-    label: 'active cap rush draft',
-    unsupported,
-    corrupt: malformed,
-  });
+  return parseVersionedRecord({ schema: capRushDraftStateSchema, row, label: 'active cap rush draft', unsupported, corrupt: malformed });
 }
 
 interface ActiveDraftEnvelope {
@@ -142,20 +194,14 @@ export class DexieCapRushRepository {
   }
 
   async loadActiveDraft(): Promise<CapRushDraftState | null> {
-    return this.db.transaction('r', [this.db.capRushActive, this.db.capRushLockedInputs], () =>
-      this.readActiveDraft(),
-    );
+    return this.db.transaction('r', [this.db.capRushActive, this.db.capRushLockedInputs], () => this.readActiveDraft());
   }
 
   private async readActiveDraft(): Promise<CapRushDraftState | null> {
     const row: unknown = await this.db.capRushActive.get(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID);
     if (row === undefined) return null;
     assertSaveSchemaVersion(row, CAP_RUSH_SAVE_SCHEMA_VERSION, unsupported);
-    const parsed = parseStored(
-      storedCapRushDraftProgressRowSchema,
-      row,
-      'active cap rush draft progress',
-    );
+    const parsed = parseStored(storedCapRushDraftProgressRowSchema, row, 'active cap rush draft progress');
     const draft = await this.hydrateDraft(parsed);
     if (capRushStateDigest(draft) !== parsed.stateDigest) {
       throw malformed('active cap rush draft digest does not match its state');
@@ -169,11 +215,7 @@ export class DexieCapRushRepository {
       return parseDraftState(parsed.draft);
     }
     const stored = await getParsedRecord(this.db.capRushLockedInputs, parsed.runId, (row) =>
-      parseStored(
-        storedCapRushLockedInputsRowSchema,
-        row,
-        `cap rush locked inputs ${parsed.runId}`,
-      ),
+      parseStored(storedCapRushLockedInputsRowSchema, row, `cap rush locked inputs ${parsed.runId}`),
     );
     if (stored === null) throw malformed('stored cap rush locked inputs are missing');
     if (
@@ -200,11 +242,7 @@ export class DexieCapRushRepository {
   private async readActiveDraftEnvelope(): Promise<ActiveDraftEnvelope | null> {
     const row: unknown = await this.db.capRushActive.get(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID);
     if (row === undefined) return null;
-    const parsed = parseStored(
-      storedCapRushDraftProgressEnvelopeRowSchema,
-      row,
-      'active cap rush draft progress',
-    );
+    const parsed = parseStored(storedCapRushDraftProgressEnvelopeRowSchema, row, 'active cap rush draft progress');
     return {
       runId: parsed.runId,
       revision: parsed.revision,
@@ -220,18 +258,12 @@ export class DexieCapRushRepository {
   ): Promise<CapRushStoredLockedInputsRef | null> {
     const locked = state.locked;
     if (locked === null) {
-      invariant(
-        active === null || active.lockedDigest === null,
-        'a locked cap rush run cannot drop its locked inputs',
-      );
+      invariant(active === null || active.lockedDigest === null, 'a locked cap rush run cannot drop its locked inputs');
       return null;
     }
     const digest = this.digestOfLockedInputs(locked);
     if (active !== null && active.lockedDigest !== null) {
-      invariant(
-        active.lockedDigest === digest,
-        'locked inputs changed after the lineup was locked',
-      );
+      invariant(active.lockedDigest === digest, 'locked inputs changed after the lineup was locked');
       return { runId: state.runId, digest };
     }
     await this.db.capRushLockedInputs.put(
@@ -250,19 +282,14 @@ export class DexieCapRushRepository {
     const stored = await readStoredCommand({
       table: this.db.capRushCommands,
       commandId: commandId as CommandId,
-      parse: (row) =>
-        parseStored(storedCapRushCommandRowSchema, row, `cap rush command ${commandId}`),
+      parse: (row) => parseStored(storedCapRushCommandRowSchema, row, `cap rush command ${commandId}`),
     });
     return stored?.result ?? null;
   }
 
   async applyOutcome(input: CapRushApplyOutcomeInput): Promise<CapRushCommandResult> {
     const result = capRushCommandResultSchema.parse(input.outcome.result);
-    assertExpectedRevision({
-      expectedRevision: input.expectedRevision,
-      revisionBefore: result.revisionBefore,
-      fail: malformed,
-    });
+    assertExpectedRevision({ expectedRevision: input.expectedRevision, revisionBefore: result.revisionBefore, fail: malformed });
     const command = capRushCommandSchema.parse(input.command);
     const state = capRushDraftStateSchema.parse(input.outcome.state);
     assertOutcomeIdentity({
@@ -276,10 +303,7 @@ export class DexieCapRushRepository {
       },
       fail: malformed,
     });
-    invariant(
-      capRushStateDigest(state) === result.stateDigest,
-      'cap rush outcome state digest does not match the receipt',
-    );
+    invariant(capRushStateDigest(state) === result.stateDigest, 'cap rush outcome state digest does not match the receipt');
     const accepted = assertOutcomeRevisions({
       result,
       stateRevision: state.revision,
@@ -290,24 +314,9 @@ export class DexieCapRushRepository {
       },
       fail: malformed,
     });
-    const game = parseOptionalRecord(
-      capRushStoredGameSchema,
-      input.game,
-      'accepted cap rush game',
-      malformed,
-    );
-    const playoffGame = parseOptionalRecord(
-      capRushStoredPlayoffGameSchema,
-      input.playoffGame,
-      'accepted cap rush playoff game',
-      malformed,
-    );
-    const report = parseOptionalRecord(
-      capRushReportSchema,
-      input.report,
-      'cap rush season report',
-      malformed,
-    );
+    const game = parseOptionalRecord(capRushStoredGameSchema, input.game, 'accepted cap rush game', malformed);
+    const playoffGame = parseOptionalRecord(capRushStoredPlayoffGameSchema, input.playoffGame, 'accepted cap rush playoff game', malformed);
+    const report = parseOptionalRecord(capRushReportSchema, input.report, 'cap rush season report', malformed);
     const leagueGames = (input.leagueGames ?? []).map((game) =>
       parseRecord(capRushLeagueGameSchema, game, 'accepted cap rush league game', malformed),
     );
@@ -315,75 +324,39 @@ export class DexieCapRushRepository {
       accepted || (game === null && playoffGame === null && report === null),
       'rejected cap rush commands cannot carry stored artifacts',
     );
-    invariant(
-      accepted || leagueGames.length === 0,
-      'rejected cap rush commands cannot carry league games',
-    );
+    invariant(accepted || leagueGames.length === 0, 'rejected cap rush commands cannot carry league games');
     if (leagueGames.length > 0) {
       invariant(
-        command.command === 'accept-cap-rush-game' ||
-          command.command === 'accept-cap-rush-league-games',
+        command.command === 'accept-cap-rush-game' || command.command === 'accept-cap-rush-league-games',
         'stored league games require an accept command',
       );
-      const acceptedIds =
-        command.command === 'accept-cap-rush-league-games'
-          ? command.leagueGameIds
-          : (command.leagueGameIds ?? []);
-      const slot =
-        command.command === 'accept-cap-rush-league-games' ? command.slot : command.cursor;
-      invariant(
-        acceptedIds.length === leagueGames.length,
-        'accept command does not describe the stored league games',
-      );
+      const acceptedIds = command.command === 'accept-cap-rush-league-games' ? command.leagueGameIds : (command.leagueGameIds ?? []);
+      const slot = command.command === 'accept-cap-rush-league-games' ? command.slot : command.cursor;
+      invariant(acceptedIds.length === leagueGames.length, 'accept command does not describe the stored league games');
       for (const leagueGame of leagueGames) {
-        invariant(
-          acceptedIds.includes(leagueGame.gameId),
-          'stored league game is missing from the accept command',
-        );
+        invariant(acceptedIds.includes(leagueGame.gameId), 'stored league game is missing from the accept command');
         invariant(leagueGame.slot === slot, 'stored league game belongs to another slot');
       }
     }
     if (playoffGame !== null) {
-      invariant(
-        command.command === 'accept-cap-rush-playoff-game',
-        'stored playoff games require a playoff accept command',
-      );
-      invariant(
-        canonicalEquals(command.game, playoffGame.summary),
-        'playoff accept command does not describe the stored game',
-      );
-      invariant(
-        canonicalEquals(command.audit, playoffGame.audit),
-        'stored playoff audit does not match the accept command',
-      );
-      invariant(
-        canonicalEquals(command.result, playoffGame.result),
-        'stored playoff result does not match the accept command',
-      );
+      invariant(command.command === 'accept-cap-rush-playoff-game', 'stored playoff games require a playoff accept command');
+      invariant(canonicalEquals(command.game, playoffGame.summary), 'playoff accept command does not describe the stored game');
+      invariant(canonicalEquals(command.audit, playoffGame.audit), 'stored playoff audit does not match the accept command');
+      invariant(canonicalEquals(command.result, playoffGame.result), 'stored playoff result does not match the accept command');
       const acceptedGame = state.postseason?.series
         .flatMap((series) => series.games)
         .find((entry) => entry.gameId === playoffGame.summary.gameId);
-      invariant(
-        acceptedGame !== undefined,
-        'stored playoff game is missing from the accepted postseason',
-      );
-      invariant(
-        canonicalEquals(acceptedGame, playoffGame.summary),
-        'stored playoff game disagrees with the postseason state',
-      );
+      invariant(acceptedGame !== undefined, 'stored playoff game is missing from the accepted postseason');
+      invariant(canonicalEquals(acceptedGame, playoffGame.summary), 'stored playoff game disagrees with the postseason state');
     }
     if (game !== null) {
-      invariant(
-        command.command === 'accept-cap-rush-game',
-        'stored cap rush games require an accept command',
-      );
+      invariant(command.command === 'accept-cap-rush-game', 'stored cap rush games require an accept command');
       invariant(
         command.cursor === game.gameNumber && canonicalEquals(command.summary, game.summary),
         'accept command does not describe the stored game',
       );
       invariant(
-        game.summary.inputDigest === command.inputDigest &&
-          game.summary.resultDigest === command.resultDigest,
+        game.summary.inputDigest === command.inputDigest && game.summary.resultDigest === command.resultDigest,
         'stored game digests do not match the accept command',
       );
       invariant(
@@ -395,10 +368,7 @@ export class DexieCapRushRepository {
     if (broadcastGame?.playback !== undefined) {
       const playback = broadcastGame.playback;
       const broadcastResult = broadcastGame.result;
-      invariant(
-        broadcastResult !== null && playback.cursor === 0,
-        'a new broadcast requires an initial cursor and user result',
-      );
+      invariant(broadcastResult !== null && playback.cursor === 0, 'a new broadcast requires an initial cursor and user result');
       const inputDigest = havocBattleGameInputDigest(playback.input);
       const audit = auditHavocBattleGame(
         playback.input,
@@ -412,10 +382,7 @@ export class DexieCapRushRepository {
       const reportCommandError = capRushReportCommandError({ command, report });
       if (reportCommandError !== null) throw malformed(reportCommandError);
       invariant(report.runId === result.runId, 'cap rush season report belongs to another run');
-      invariant(
-        state.season.completedAt !== null,
-        'a cap rush season report requires a completed season',
-      );
+      invariant(state.season.completedAt !== null, 'a cap rush season report requires a completed season');
       invariant(
         canonicalEquals(report.aggregate, state.season.aggregate) &&
           canonicalEquals(report.apronTriggers, state.season.apronTriggers) &&
@@ -468,8 +435,7 @@ export class DexieCapRushRepository {
         const existing = await readStoredCommand({
           table: this.db.capRushCommands,
           commandId: result.commandId,
-          parse: (row) =>
-            parseStored(storedCapRushCommandRowSchema, row, `cap rush command ${result.commandId}`),
+          parse: (row) => parseStored(storedCapRushCommandRowSchema, row, `cap rush command ${result.commandId}`),
         });
         const active = await this.readActiveDraftEnvelope();
         const decision = classifyAdvance({
@@ -481,26 +447,16 @@ export class DexieCapRushRepository {
           incomingPayloadOf: (incoming) => [incoming.command, incoming.status],
           resultOf: (row) => row.result,
         });
-        const replayed = settledAdvanceResult(
-          decision,
-          () => new CapRushCommandConflictError(result.commandId),
-        );
+        const replayed = settledAdvanceResult(decision, () => new CapRushCommandConflictError(result.commandId));
         if (replayed !== null) return replayed;
 
         if (command.command !== 'accept-cap-rush-league-games') {
-          const pendingPlayback = await this.db.capRushPlaybackEvidence
-            .where('runId')
-            .equals(result.runId)
-            .count();
+          const pendingPlayback = await this.db.capRushPlaybackEvidence.where('runId').equals(result.runId).count();
           if (pendingPlayback > 0) return null;
         }
 
         if (decision.kind === 'stale') {
-          throw new CapRushStaleRevisionError(
-            result.commandId,
-            result.revisionBefore,
-            active?.revision ?? 0,
-          );
+          throw new CapRushStaleRevisionError(result.commandId, result.revisionBefore, active?.revision ?? 0);
         }
 
         const now = new Date().toISOString();
@@ -538,12 +494,7 @@ export class DexieCapRushRepository {
               }),
             );
             if (playback !== undefined) {
-              await this.putPlayback(
-                result.runId,
-                capRushPlaybackGameKey(game.gameNumber),
-                playback,
-                now,
-              );
+              await this.putPlayback(result.runId, capRushPlaybackGameKey(game.gameNumber), playback, now);
             }
           }
           if (playoffGame !== null) {
@@ -558,12 +509,7 @@ export class DexieCapRushRepository {
               }),
             );
             if (playback !== undefined) {
-              await this.putPlayback(
-                result.runId,
-                capRushPlaybackGameKey(playoffGame.gameId),
-                playback,
-                now,
-              );
+              await this.putPlayback(result.runId, capRushPlaybackGameKey(playoffGame.gameId), playback, now);
             }
           }
           if (leagueGames.length > 0) {
@@ -581,25 +527,16 @@ export class DexieCapRushRepository {
           }
           const profileBindingId = `cap-rush:${result.runId}`;
           const profileAwards =
-            (game || playoffGame?.result || leagueGames.length || report) &&
-            (await this.db.profileBindings.get(profileBindingId))
+            (game || playoffGame?.result || leagueGames.length || report) && (await this.db.profileBindings.get(profileBindingId))
               ? capRushProfileAwards({ state, game, playoffGame, leagueGames, report })
               : null;
           if (profileAwards) {
             const profiles = new DexieProfileRepository(this.db);
             if (profileAwards.individual.length > 0) {
-              await profiles.awardAchievements(
-                profileBindingId,
-                `individual:${result.commandId}`,
-                profileAwards.individual,
-              );
+              await profiles.awardAchievements(profileBindingId, `individual:${result.commandId}`, profileAwards.individual);
             }
             if (profileAwards.season !== null) {
-              await profiles.awardAchievements(
-                profileBindingId,
-                'individual-season',
-                profileAwards.season,
-              );
+              await profiles.awardAchievements(profileBindingId, 'individual-season', profileAwards.season);
             }
           }
           if (report !== null) {
@@ -613,11 +550,7 @@ export class DexieCapRushRepository {
             );
             await this.putHistory(state);
             if (profileAwards?.championship) {
-              await new DexieProfileRepository(this.db).awardAchievements(
-                profileBindingId,
-                'championship',
-                profileAwards.championship,
-              );
+              await new DexieProfileRepository(this.db).awardAchievements(profileBindingId, 'championship', profileAwards.championship);
             }
           }
         }
@@ -641,12 +574,7 @@ export class DexieCapRushRepository {
     return outcome;
   }
 
-  async updatePlayback(
-    runId: string,
-    game: number | string,
-    cursor: number,
-    resolved: boolean,
-  ): Promise<void> {
+  async updatePlayback(runId: string, game: number | string, cursor: number, resolved: boolean): Promise<void> {
     const gameKey = capRushPlaybackGameKey(game);
     const outcome = await this.db.transaction(
       'rw',
@@ -657,11 +585,7 @@ export class DexieCapRushRepository {
           const evidence = await this.db.capRushPlaybackEvidence.get([runId, gameKey]);
           return evidence === undefined ? 'ok' : 'missing';
         }
-        const parsed = parseStored(
-          storedCapRushPlaybackCursorRowSchema,
-          row,
-          `cap rush playback cursor ${runId}/${gameKey}`,
-        );
+        const parsed = parseStored(storedCapRushPlaybackCursorRowSchema, row, `cap rush playback cursor ${runId}/${gameKey}`);
         if (cursor < parsed.cursor) return 'ok';
         if (resolved && cursor !== parsed.total) return 'unfinished';
         if (resolved) {
@@ -671,11 +595,7 @@ export class DexieCapRushRepository {
         }
         if (cursor !== parsed.cursor) {
           await this.db.capRushPlaybackCursors.put(
-            storedCapRushPlaybackCursorRowSchema.parse({
-              ...parsed,
-              cursor,
-              updatedAtIso: new Date().toISOString(),
-            }),
+            storedCapRushPlaybackCursorRowSchema.parse({ ...parsed, cursor, updatedAtIso: new Date().toISOString() }),
           );
         }
         return 'ok';
@@ -687,12 +607,7 @@ export class DexieCapRushRepository {
     }
   }
 
-  private async putPlayback(
-    runId: string,
-    gameKey: string,
-    playback: CapRushPlayback,
-    updatedAtIso: string,
-  ): Promise<void> {
+  private async putPlayback(runId: string, gameKey: string, playback: CapRushPlayback, updatedAtIso: string): Promise<void> {
     await this.db.capRushPlaybackEvidence.put(
       storedCapRushPlaybackEvidenceRowSchema.parse({
         saveSchemaVersion: CAP_RUSH_SAVE_SCHEMA_VERSION,
@@ -715,36 +630,24 @@ export class DexieCapRushRepository {
   }
 
   private async pendingPlaybackOf(runId: string): Promise<Map<string, CapRushPlayback>> {
-    return this.db.transaction(
-      'r',
-      [this.db.capRushPlaybackEvidence, this.db.capRushPlaybackCursors],
-      async () => {
-        const pending = new Map<string, CapRushPlayback>();
-        const evidenceRows = await rowsWhereEquals(this.db.capRushPlaybackEvidence, 'runId', runId);
-        if (evidenceRows.length === 0) return pending;
-        const cursorRows = await rowsWhereEquals(this.db.capRushPlaybackCursors, 'runId', runId);
-        const cursors = new Map<string, number>();
-        for (const row of cursorRows) {
-          const parsed = parseStored(
-            storedCapRushPlaybackCursorRowSchema,
-            row,
-            `cap rush playback cursor ${runId}`,
-          );
-          cursors.set(parsed.gameKey, parsed.cursor);
-        }
-        for (const row of evidenceRows) {
-          const parsed = parseStored(
-            storedCapRushPlaybackEvidenceRowSchema,
-            row,
-            `cap rush playback evidence ${runId}`,
-          );
-          const cursor = cursors.get(parsed.gameKey);
-          if (cursor === undefined) throw malformed('the broadcast cursor is missing');
-          pending.set(parsed.gameKey, { ...parsed.playback, cursor });
-        }
-        return pending;
-      },
-    );
+    return this.db.transaction('r', [this.db.capRushPlaybackEvidence, this.db.capRushPlaybackCursors], async () => {
+      const pending = new Map<string, CapRushPlayback>();
+      const evidenceRows = await rowsWhereEquals(this.db.capRushPlaybackEvidence, 'runId', runId);
+      if (evidenceRows.length === 0) return pending;
+      const cursorRows = await rowsWhereEquals(this.db.capRushPlaybackCursors, 'runId', runId);
+      const cursors = new Map<string, number>();
+      for (const row of cursorRows) {
+        const parsed = parseStored(storedCapRushPlaybackCursorRowSchema, row, `cap rush playback cursor ${runId}`);
+        cursors.set(parsed.gameKey, parsed.cursor);
+      }
+      for (const row of evidenceRows) {
+        const parsed = parseStored(storedCapRushPlaybackEvidenceRowSchema, row, `cap rush playback evidence ${runId}`);
+        const cursor = cursors.get(parsed.gameKey);
+        if (cursor === undefined) throw malformed('the broadcast cursor is missing');
+        pending.set(parsed.gameKey, { ...parsed.playback, cursor });
+      }
+      return pending;
+    });
   }
 
   async clearActiveDraft(): Promise<void> {
@@ -768,8 +671,7 @@ export class DexieCapRushRepository {
         const runId = runIdOfRow(row);
         if (runId === null) return;
         const completed =
-          (await this.db.capRushReports.get(runId as Id)) !== undefined ||
-          (await this.db.capRushHistory.get(runId as Id)) !== undefined;
+          (await this.db.capRushReports.get(runId as Id)) !== undefined || (await this.db.capRushHistory.get(runId as Id)) !== undefined;
         await deleteWhereEquals(this.db.capRushCommands, 'runId', runId);
         await deleteWhereEquals(this.db.capRushPlaybackCursors, 'runId', runId);
         await deleteWhereEquals(this.db.capRushPlaybackEvidence, 'runId', runId);
@@ -794,9 +696,7 @@ export class DexieCapRushRepository {
     const rows = await this.db.capRushPlayoffGames.where('runId').equals(runId).toArray();
     const pending = await this.pendingPlaybackOf(runId);
     return rows
-      .map((row) =>
-        parseStored(storedCapRushPlayoffGameRowSchema, row, `cap rush playoff game ${runId}`),
-      )
+      .map((row) => parseStored(storedCapRushPlayoffGameRowSchema, row, `cap rush playoff game ${runId}`))
       .map((row) => this.gameWithPlayback(row.game, pending, row.game.gameId))
       .sort((left, right) => left.gameId.localeCompare(right.gameId));
   }
@@ -813,22 +713,13 @@ export class DexieCapRushRepository {
   async listLeagueResults(runId: string): Promise<CapRushLeagueResult[]> {
     const rows = await this.db.capRushLeagueGames.where('runId').equals(runId).toArray();
     return rows
-      .map(
-        (row) =>
-          parseStored(
-            storedCapRushLeagueGameResultRowSchema,
-            row,
-            `cap rush league result ${runId}`,
-          ).game,
-      )
+      .map((row) => parseStored(storedCapRushLeagueGameResultRowSchema, row, `cap rush league result ${runId}`).game)
       .sort((left, right) => left.slot - right.slot || left.gameId.localeCompare(right.gameId));
   }
 
   async readLeagueGame(runId: string, gameId: string): Promise<CapRushLeagueGame | null> {
-    const stored = await getParsedRecord(
-      this.db.capRushLeagueGames,
-      [runId, gameId] as [string, string],
-      (row) => parseStored(storedCapRushLeagueGameRowSchema, row, `cap rush league game ${gameId}`),
+    const stored = await getParsedRecord(this.db.capRushLeagueGames, [runId, gameId] as [string, string], (row) =>
+      parseStored(storedCapRushLeagueGameRowSchema, row, `cap rush league game ${gameId}`),
     );
     return stored?.game ?? null;
   }
@@ -837,10 +728,7 @@ export class DexieCapRushRepository {
     const rows = await this.db.capRushLeagueGames.where('runId').equals(runId).toArray();
     if (rows.length === 0) return null;
     const games = rows
-      .map(
-        (row) =>
-          parseStored(storedCapRushLeagueGameRowSchema, row, `cap rush league game ${runId}`).game,
-      )
+      .map((row) => parseStored(storedCapRushLeagueGameRowSchema, row, `cap rush league game ${runId}`).game)
       .sort((left, right) => left.slot - right.slot || left.gameId.localeCompare(right.gameId));
     return capRushFoldLeagueAggregate(capRushEmptyLeagueAggregate(), games);
   }
@@ -855,11 +743,10 @@ export class DexieCapRushRepository {
   }
 
   async listHistory(): Promise<CapRushHistoryEntry[]> {
-    return readParsedHistory(
-      this.db.capRushHistory,
-      (row) => this.historyEntryOf(row, 'cap rush history'),
-      { index: 'completedAtIso', include: isReadableSaveSchemaVersion },
-    );
+    return readParsedHistory(this.db.capRushHistory, (row) => this.historyEntryOf(row, 'cap rush history'), {
+      index: 'completedAtIso',
+      include: isReadableSaveSchemaVersion,
+    });
   }
 
   async readReport(runId: string): Promise<CapRushReport | null> {
@@ -878,11 +765,7 @@ export class DexieCapRushRepository {
   }
 
   private historyEntryOf(row: unknown, label: string): CapRushHistoryEntry {
-    const { saveSchemaVersion: _saveSchemaVersion, ...entry } = parseStored(
-      storedCapRushHistoryRowSchema,
-      row,
-      label,
-    );
+    const { saveSchemaVersion: _saveSchemaVersion, ...entry } = parseStored(storedCapRushHistoryRowSchema, row, label);
     return entry;
   }
 
@@ -890,12 +773,8 @@ export class DexieCapRushRepository {
     const locked = state.locked;
     invariant(locked !== null, 'a completed cap rush run requires locked inputs');
     const postseason = state.postseason;
-    const completedAtIso =
-      postseason?.phase === 'complete' ? postseason.completedAt : state.season.completedAt;
-    invariant(
-      completedAtIso !== null,
-      'an incomplete cap rush season cannot be written to history',
-    );
+    const completedAtIso = postseason?.phase === 'complete' ? postseason.completedAt : state.season.completedAt;
+    invariant(completedAtIso !== null, 'an incomplete cap rush season cannot be written to history');
     const aggregate = state.season.aggregate;
     const historyPostseason =
       postseason?.phase === 'complete' &&
@@ -906,16 +785,9 @@ export class DexieCapRushRepository {
             const entries = capRushConferenceStandingsEntries(postseason.standings);
             const champion = entries.find((entry) => entry.teamId === postseason.championTeamId);
             const user = entries.find((entry) => entry.teamId === locked.human.teamId);
-            invariant(
-              champion !== undefined,
-              'a completed postseason champion is missing from the standings',
-            );
+            invariant(champion !== undefined, 'a completed postseason champion is missing from the standings');
             const conference =
-              'conference' in champion
-                ? user !== undefined && 'conference' in user
-                  ? user.conference
-                  : champion.conference
-                : undefined;
+              'conference' in champion ? (user !== undefined && 'conference' in user ? user.conference : champion.conference) : undefined;
             return {
               championTeamId: champion.teamId,
               championName: champion.displayName,

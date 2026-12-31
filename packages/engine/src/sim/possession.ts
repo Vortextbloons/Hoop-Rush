@@ -18,11 +18,7 @@ export interface GameState {
   secondsRemaining: number;
 }
 export function createGameState(): GameState {
-  return {
-    periodFouls: [0, 0],
-    periodIndex: 0,
-    secondsRemaining: 0,
-  };
+  return { periodFouls: [0, 0], periodIndex: 0, secondsRemaining: 0 };
 }
 export interface TripContext {
   rng: Rng;
@@ -74,10 +70,7 @@ export function resolveTrip(ctx: TripContext, offenseSide: SideIndex): TripResol
   } finally {
     ctx.apron?.endPossession();
   }
-  return {
-    secondsElapsed: startedRemaining - ctx.state.secondsRemaining,
-    ended,
-  };
+  return { secondsElapsed: startedRemaining - ctx.state.secondsRemaining, ended };
 }
 function unitVersionIdsOf(team: SimulationTeam): readonly string[] {
   return team.players.map((player) => player.playerVersionId ?? `missing:${player.playerId}`);

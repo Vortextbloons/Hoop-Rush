@@ -1,9 +1,7 @@
 import type { GameResult, PlayerBoxScore, TeamBoxScore } from '@hoop-rush/data-contracts';
 import { auditSideAccounting } from './accounting-core.ts';
 function missesOf(box: TeamBoxScore): number {
-  return (
-    box.fieldGoals.attempted - box.fieldGoals.made + box.freeThrows.attempted - box.freeThrows.made
-  );
+  return box.fieldGoals.attempted - box.fieldGoals.made + box.freeThrows.attempted - box.freeThrows.made;
 }
 export function checkGameResult(result: GameResult): string[] {
   const failures: string[] = [];
@@ -22,20 +20,14 @@ export function checkGameResult(result: GameResult): string[] {
       failures.push(`${side}: duplicate player ids in lineup`);
     }
     if (players.some((p) => p.minutes !== 48 + result.overtimePeriods * 5)) {
-      failures.push(
-        `${side}: player minutes must equal 48 + 5*OT (${String(48 + result.overtimePeriods * 5)}) with no bench`,
-      );
+      failures.push(`${side}: player minutes must equal 48 + 5*OT (${String(48 + result.overtimePeriods * 5)}) with no bench`);
     }
     const accounting = auditSideAccounting(players, box, team.shotZones, (p) => p.playerId);
     if (accounting.playerPointsTotal !== box.points) {
-      failures.push(
-        `${side}: player points (${String(accounting.playerPointsTotal)}) != team points (${String(box.points)})`,
-      );
+      failures.push(`${side}: player points (${String(accounting.playerPointsTotal)}) != team points (${String(box.points)})`);
     }
     if (!accounting.pointsIdentityOk) {
-      failures.push(
-        `${side}: points ${String(box.points)} != 2*2fg + 3*3fg + 4*4fg + ft (${String(accounting.pointsIdentity)})`,
-      );
+      failures.push(`${side}: points ${String(box.points)} != 2*2fg + 3*3fg + 4*4fg + ft (${String(accounting.pointsIdentity)})`);
     }
     if (accounting.makesExceed.includes('fieldGoal')) {
       failures.push(`${side}: field-goal makes exceed attempts`);
@@ -52,18 +44,14 @@ export function checkGameResult(result: GameResult): string[] {
     }
     for (const row of accounting.reconciliations) {
       if (row.playerTotal !== row.teamValue) {
-        failures.push(
-          `${side}: player ${row.label} (${String(row.playerTotal)}) != team ${row.label} (${String(row.teamValue)})`,
-        );
+        failures.push(`${side}: player ${row.label} (${String(row.playerTotal)}) != team ${row.label} (${String(row.teamValue)})`);
       }
     }
     if (box.diagnostics) {
       const d = box.diagnostics;
       const misses = missesOf(box);
       if (!accounting.reboundOpportunitiesOk) {
-        failures.push(
-          `${side}: rebound opportunities (${String(d.reboundOpportunities)}) exceed misses (${String(misses)})`,
-        );
+        failures.push(`${side}: rebound opportunities (${String(d.reboundOpportunities)}) exceed misses (${String(misses)})`);
       }
       const liveMisses = misses - otherBox.rebounds.team;
       if (d.reboundOpportunities !== liveMisses) {
@@ -80,60 +68,41 @@ export function checkGameResult(result: GameResult): string[] {
         failures.push(`${side}: player contested shots != team contested shots`);
       }
       if (!accounting.offensiveReboundChancesOk) {
-        failures.push(
-          `${side}: player offensive-rebound chances != 5 * team rebound opportunities`,
-        );
+        failures.push(`${side}: player offensive-rebound chances != 5 * team rebound opportunities`);
       }
       const otherDiagnostics = otherBox.diagnostics;
       if (
         otherDiagnostics &&
-        players.reduce(
-          (acc, p) => acc + (p.diagnostics ? p.diagnostics.defensiveReboundChances : 0),
-          0,
-        ) !==
+        players.reduce((acc, p) => acc + (p.diagnostics ? p.diagnostics.defensiveReboundChances : 0), 0) !==
           otherDiagnostics.reboundOpportunities * 5
       ) {
-        failures.push(
-          `${side}: player defensive-rebound chances != 5 * opponent rebound opportunities`,
-        );
+        failures.push(`${side}: player defensive-rebound chances != 5 * opponent rebound opportunities`);
       }
     }
     for (const zone of accounting.zoneSplits) {
       if (zone.playerAttempts !== zone.teamAttempts) {
-        failures.push(
-          `${side}: player zone attempts (${zone.zone}) ${String(zone.playerAttempts)} != team ${String(zone.teamAttempts)}`,
-        );
+        failures.push(`${side}: player zone attempts (${zone.zone}) ${String(zone.playerAttempts)} != team ${String(zone.teamAttempts)}`);
       }
       if (zone.playerMakes !== zone.teamMakes) {
-        failures.push(
-          `${side}: player zone makes (${zone.zone}) ${String(zone.playerMakes)} != team ${String(zone.teamMakes)}`,
-        );
+        failures.push(`${side}: player zone makes (${zone.zone}) ${String(zone.playerMakes)} != team ${String(zone.teamMakes)}`);
       }
     }
     for (const usage of accounting.usageViolations) {
-      failures.push(
-        `${side}: usage ${usage.usage.toFixed(2)} != fga + 0.44*fta + tov (${usage.identity.toFixed(2)})`,
-      );
+      failures.push(`${side}: usage ${usage.usage.toFixed(2)} != fga + 0.44*fta + tov (${usage.identity.toFixed(2)})`);
     }
     for (const assist of accounting.assistOpportunityViolations) {
-      failures.push(
-        `${side}: assist opportunities (${String(assist.assistOpportunities)}) < assists (${String(assist.assists)})`,
-      );
+      failures.push(`${side}: assist opportunities (${String(assist.assistOpportunities)}) < assists (${String(assist.assists)})`);
     }
     const rebounds = box.rebounds;
     const misses = missesOf(box);
     const claimed = rebounds.offensive + otherBox.rebounds.defensive + otherBox.rebounds.team;
     if (misses !== claimed) {
-      failures.push(
-        `${side}: misses (${String(misses)}) != own OReb + opponent DREB/team (${String(claimed)})`,
-      );
+      failures.push(`${side}: misses (${String(misses)}) != own OReb + opponent DREB/team (${String(claimed)})`);
     }
     const opponentMisses = missesOf(otherBox);
     const opponentRecoveries = otherBox.rebounds.offensive + rebounds.defensive + rebounds.team;
     if (opponentRecoveries !== opponentMisses) {
-      failures.push(
-        `${side}: opponent miss recoveries (${String(opponentRecoveries)}) != opponent misses (${String(opponentMisses)})`,
-      );
+      failures.push(`${side}: opponent miss recoveries (${String(opponentRecoveries)}) != opponent misses (${String(opponentMisses)})`);
     }
     if (box.possessions < box.fieldGoals.attempted - rebounds.offensive + box.turnovers) {
       failures.push(`${side}: possessions below minimal trip count`);
@@ -144,22 +113,16 @@ export function checkGameResult(result: GameResult): string[] {
   const homeTotal = result.periodScores.home.reduce((a, b) => a + b, 0);
   const awayTotal = result.periodScores.away.reduce((a, b) => a + b, 0);
   if (homeTotal !== result.home.box.points) {
-    failures.push(
-      `home period scores (${String(homeTotal)}) != home points (${String(result.home.box.points)})`,
-    );
+    failures.push(`home period scores (${String(homeTotal)}) != home points (${String(result.home.box.points)})`);
   }
   if (awayTotal !== result.away.box.points) {
-    failures.push(
-      `away period scores (${String(awayTotal)}) != away points (${String(result.away.box.points)})`,
-    );
+    failures.push(`away period scores (${String(awayTotal)}) != away points (${String(result.away.box.points)})`);
   }
   if (result.periodScores.home.length !== result.periodScores.away.length) {
     failures.push(`period score lengths differ`);
   }
   if (result.periodScores.home.length !== 4 + result.overtimePeriods) {
-    failures.push(
-      `period count (${String(result.periodScores.home.length)}) != 4 + OT (${String(result.overtimePeriods)})`,
-    );
+    failures.push(`period count (${String(result.periodScores.home.length)}) != 4 + OT (${String(result.overtimePeriods)})`);
   }
   if (result.home.box.points === result.away.box.points) {
     failures.push('tied final score: exactly one winner required');

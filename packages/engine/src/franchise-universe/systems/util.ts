@@ -10,25 +10,18 @@ export { mean as average };
  * across the promotion from prototype to shipped systems.
  */
 export function franchiseSeed(runSeed: Seed, ...parts: readonly (string | number)[]): Seed {
-  return seedSchema.parse(
-    seasonDigestHex(['hoop-rush-franchise-lab-v1', runSeed, ...parts.map(String)].join('\u0000')),
-  );
+  return seedSchema.parse(seasonDigestHex(['hoop-rush-franchise-lab-v1', runSeed, ...parts.map(String)].join('\u0000')));
 }
 
 export function teamRoster(state: UniverseState, teamId: string): UniversePlayer[] {
-  return state.players
-    .filter((player) => player.teamId === teamId)
-    .sort((left, right) => compareIds(left.playerId, right.playerId));
+  return state.players.filter((player) => player.teamId === teamId).sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 
 export function projectMinutes(player: UniversePlayer): number {
   return player.anchors?.minutesPerGame ?? player.stamina.historicalMpg ?? 20;
 }
 
-export function teamGamesPlayed(
-  state: UniverseState,
-  teamId: string,
-): { wins: number; losses: number } {
+export function teamGamesPlayed(state: UniverseState, teamId: string): { wins: number; losses: number } {
   let wins = 0;
   let losses = 0;
   for (const game of state.season.games) {

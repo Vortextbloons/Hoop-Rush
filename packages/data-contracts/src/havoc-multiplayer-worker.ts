@@ -21,9 +21,7 @@ export const havocMultiplayerWorkerGameOutputSchema = z.object({
   resultDigest: havocDigestSchema,
   tapeDigest: havocDigestSchema,
 });
-export type HavocMultiplayerWorkerGameOutput = z.infer<
-  typeof havocMultiplayerWorkerGameOutputSchema
->;
+export type HavocMultiplayerWorkerGameOutput = z.infer<typeof havocMultiplayerWorkerGameOutputSchema>;
 
 export const havocMultiplayerWorkerResponseSchema = z.discriminatedUnion('kind', [
   z.object({

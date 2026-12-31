@@ -1,4 +1,13 @@
-import type { ContextualReason, ContextualReasonCode, EraSimulationProfile, ProjectionModelArtifact, ProjectionReferenceFive, ProjectionSlot, SlotIndex, SimulationPlayer } from '@hoop-rush/data-contracts';
+import type {
+  ContextualReason,
+  ContextualReasonCode,
+  EraSimulationProfile,
+  ProjectionModelArtifact,
+  ProjectionReferenceFive,
+  ProjectionSlot,
+  SlotIndex,
+  SimulationPlayer,
+} from '@hoop-rush/data-contracts';
 import { seasonDigestHex } from '@hoop-rush/data-contracts';
 import { PROJECTION_SLOTS } from '@hoop-rush/data-contracts';
 import { canPlay } from '../domain/positions.ts';
@@ -178,10 +187,7 @@ function assignedFromSlots(
   return assigned;
 }
 
-function assignedFromPlan(
-  plan: ReturnType<typeof planLineupReposition>,
-  players: readonly SimulationPlayer[],
-): DraftAssignedLineup | null {
+function assignedFromPlan(plan: ReturnType<typeof planLineupReposition>, players: readonly SimulationPlayer[]): DraftAssignedLineup | null {
   if (plan === null) return null;
   const byId = new Map(players.map((player) => [player.playerId, player]));
   const assigned: DraftAssignedLineup = [null, null, null, null, null];
@@ -200,24 +206,14 @@ function repositionPlanFor(
 ): ReturnType<typeof planLineupReposition> {
   return planLineupReposition(
     assigned.flatMap((player, slotIndex) =>
-      player === null
-        ? []
-        : [
-            {
-              playerId: player.playerId,
-              positions: player.positions,
-              slotIndex: slotIndex,
-            },
-          ],
+      player === null ? [] : [{ playerId: player.playerId, positions: player.positions, slotIndex: slotIndex }],
     ),
     { playerId: candidate.playerId, positions: candidate.positions },
     targetSlot,
   );
 }
 
-function projectionLineupOf(
-  assigned: readonly (SimulationPlayer | null)[],
-): ProjectionLineup | null {
+function projectionLineupOf(assigned: readonly (SimulationPlayer | null)[]): ProjectionLineup | null {
   if (assigned.length !== PROJECTION_SLOTS.length || assigned.some((player) => player === null)) {
     return null;
   }
@@ -228,10 +224,7 @@ function projectionLineupOf(
   }) as ProjectionLineup;
 }
 
-function projectionReferences(
-  model: ProjectionModelArtifact,
-  eraId: string,
-): ProjectionReferenceFive[] {
+function projectionReferences(model: ProjectionModelArtifact, eraId: string): ProjectionReferenceFive[] {
   return [neutralReference(model, eraId), ...archetypeReferences(model, eraId)];
 }
 
@@ -244,13 +237,7 @@ function projectedNetRatings(
   const lineup = projectionLineupOf(assigned);
   if (lineup === null) return null;
   return references.map(
-    (reference) =>
-      projectBaseFive({
-        lineup,
-        referenceId: reference.referenceId,
-        eraProfile,
-        model,
-      }).ratings.netRating,
+    (reference) => projectBaseFive({ lineup, referenceId: reference.referenceId, eraProfile, model }).ratings.netRating,
   );
 }
 
@@ -266,10 +253,7 @@ function candidateCanBePlaced(
   });
 }
 
-function betterRefinedProjection(
-  next: DraftFitRefinedProjection,
-  current: DraftFitRefinedProjection | null,
-): boolean {
+function betterRefinedProjection(next: DraftFitRefinedProjection, current: DraftFitRefinedProjection | null): boolean {
   if (current === null) return true;
   if (next.netDelta !== current.netDelta) return next.netDelta > current.netDelta;
   if (next.worstNetDelta !== current.worstNetDelta) {
@@ -294,10 +278,7 @@ export function scoreDraftPool(input: {
   const lockedIds = new Set(input.locked.map((player) => player.playerId));
   const pool = input.candidates.filter((candidate) => !lockedIds.has(candidate.playerId));
   const finish = (scores: DraftFitScore[], refinedCount: number): DraftFitReport => {
-    const top = (refinedCount > 0 ? scores.filter((entry) => entry.refined) : scores).slice(
-      0,
-      DRAFT_FIT_TOP_COUNT,
-    );
+    const top = (refinedCount > 0 ? scores.filter((entry) => entry.refined) : scores).slice(0, DRAFT_FIT_TOP_COUNT);
     const seen = new Set<DraftFitNeed>();
     const missingNeeds: DraftFitNeed[] = [];
     for (const entry of top.slice(0, 3)) {
@@ -382,22 +363,14 @@ export function scoreDraftPool(input: {
   const refineTopN =
     input.projection === undefined
       ? 0
-      : Math.max(
-          0,
-          Math.min(
-            DRAFT_FIT_REFINE_MAX,
-            Math.floor(input.projection.refineTopN ?? DRAFT_FIT_REFINE_DEFAULT),
-          ),
-        );
+      : Math.max(0, Math.min(DRAFT_FIT_REFINE_MAX, Math.floor(input.projection.refineTopN ?? DRAFT_FIT_REFINE_DEFAULT)));
   const refined = new Map<string, DraftFitRefinedProjection>();
   if (refineTopN > 0 && input.projection !== undefined) {
     try {
       const { eraProfile, model } = input.projection;
       const references = projectionReferences(model, eraProfile.eraId);
       const baseAssigned = currentAssigned;
-      const baseFives = references.map((reference) =>
-        fillWithReference(baseAssigned, reference.players),
-      );
+      const baseFives = references.map((reference) => fillWithReference(baseAssigned, reference.players));
       const baseNets = baseFives.some((five) => five === null)
         ? null
         : references.map((reference, referenceIndex) => {
@@ -411,18 +384,12 @@ export function scoreDraftPool(input: {
           for (let targetIndex = 0; targetIndex < PROJECTION_SLOTS.length; targetIndex += 1) {
             try {
               const plan = repositionPlanFor(baseAssigned, entry.candidate, targetIndex);
-              if (
-                plan === null ||
-                (!(input.allowDisplacement ?? true) &&
-                  plan.moves.some((move) => move.fromSlot !== null))
-              ) {
+              if (plan === null || (!(input.allowDisplacement ?? true) && plan.moves.some((move) => move.fromSlot !== null))) {
                 continue;
               }
               const assigned = assignedFromPlan(plan, [...input.locked, entry.candidate]);
               if (assigned === null) continue;
-              const fiveByReference = references.map((reference) =>
-                fillWithReference(assigned, reference.players),
-              );
+              const fiveByReference = references.map((reference) => fillWithReference(assigned, reference.players));
               if (fiveByReference.some((five) => five === null)) continue;
               const allCandidateNets = references.map((reference, referenceIndex) => {
                 const five = fiveByReference[referenceIndex];
@@ -441,9 +408,7 @@ export function scoreDraftPool(input: {
                 netDelta: round1(mean(deltas)),
                 neutralNetDelta: round1(deltas[0] ?? 0),
                 worstNetDelta: round1(Math.min(...deltas)),
-                netRating: round1(
-                  mean(allCandidateNets.filter((net): net is number => net !== null)),
-                ),
+                netRating: round1(mean(allCandidateNets.filter((net): net is number => net !== null))),
                 recommendedSlot: targetSlot,
                 rearrangementCount: Math.max(0, plan.moves.length - 1),
               };
@@ -471,16 +436,8 @@ export function scoreDraftPool(input: {
       const neutralDelta = (rb?.neutralNetDelta ?? 0) - (ra?.neutralNetDelta ?? 0);
       if (neutralDelta !== 0) return neutralDelta;
       return compareRanked(
-        {
-          score: 0,
-          baseOverall: a.fit.baseOverall,
-          playerId: a.candidate.playerId,
-        },
-        {
-          score: 0,
-          baseOverall: b.fit.baseOverall,
-          playerId: b.candidate.playerId,
-        },
+        { score: 0, baseOverall: a.fit.baseOverall, playerId: a.candidate.playerId },
+        { score: 0, baseOverall: b.fit.baseOverall, playerId: b.candidate.playerId },
       );
     });
   const rest = eligibleScreened.filter((entry) => !refined.has(entry.candidate.playerId));
@@ -509,8 +466,7 @@ function toScore(
     netRating: projection?.netRating ?? null,
     tier: projection === null ? tierOfHeuristic(fit.fitDelta) : tierOfRefined(projection.netDelta),
     primaryNeed,
-    reasonLabel:
-      topReason?.label ?? (projection === null ? 'Balanced fit' : 'Best projected lineup lift'),
+    reasonLabel: topReason?.label ?? (projection === null ? 'Balanced fit' : 'Best projected lineup lift'),
     warningLabel: warning?.label ?? null,
     recommendedSlot: projection?.recommendedSlot ?? null,
     rearrangementCount: projection?.rearrangementCount ?? 0,

@@ -1,14 +1,23 @@
 import type { RewriteLeagueTeam, RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
-import { addBoxScoreCountingTotals, boxScoreCountingTotalsOf, type BoxScoreCountingField, effectiveFieldGoalPct, emptyBoxScoreCountingTotals, formatShootingPct, perGameValue, shootingPct, teamBoxTotalsOf, teamPaceRatingsOf, trueShootingPct } from '../../league/player-stats.ts';
+import {
+  addBoxScoreCountingTotals,
+  boxScoreCountingTotalsOf,
+  type BoxScoreCountingField,
+  effectiveFieldGoalPct,
+  emptyBoxScoreCountingTotals,
+  formatShootingPct,
+  perGameValue,
+  shootingPct,
+  teamBoxTotalsOf,
+  teamPaceRatingsOf,
+  trueShootingPct,
+} from '../../league/player-stats.ts';
 import { teamRecordOfGames } from '../../league/standings.ts';
 import { round1, round2, rewriteTeamOf, userRegularRecord, type RewriteStandingRowInternal } from './internal.ts';
 
 export type RewriteStandingRow = RewriteStandingRowInternal;
 
-export function rewriteLastTenRecord(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-): { wins: number; losses: number } {
+export function rewriteLastTenRecord(state: RewriteRunState, scenario: RewriteScenario): { wins: number; losses: number } {
   const record = teamRecordOfGames(state.games, scenario.teamId, { phase: 'regular', last: 10 });
   return { wins: record.wins, losses: record.losses };
 }
@@ -69,13 +78,7 @@ export function rewriteTeamStats(state: RewriteRunState, teamId: string): Rewrit
       else awayLosses += 1;
     }
   }
-  const rawRatings = teamPaceRatingsOf({
-    games,
-    pointsFor,
-    pointsAgainst,
-    possessionsFor: possFor,
-    possessionsAgainst: possAgainst,
-  });
+  const rawRatings = teamPaceRatingsOf({ games, pointsFor, pointsAgainst, possessionsFor: possFor, possessionsAgainst: possAgainst });
   const pace = round1(rawRatings.pace);
   const offRtg = round1(rawRatings.offRtg);
   const defRtg = round1(rawRatings.defRtg);
@@ -110,15 +113,11 @@ export interface RewriteHistoryTracker {
   delta: number;
 }
 
-export function rewriteHistoryTracker(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-): RewriteHistoryTracker {
+export function rewriteHistoryTracker(state: RewriteRunState, scenario: RewriteScenario): RewriteHistoryTracker {
   const record = userRegularRecord(state, scenario);
   const winPace = record.gamesPlayed === 0 ? 0 : round1((record.wins / record.gamesPlayed) * 82);
   const realTotal = scenario.realWins + scenario.realLosses;
-  const realWinPace =
-    realTotal === 0 ? scenario.realWins : round1((scenario.realWins / realTotal) * 82);
+  const realWinPace = realTotal === 0 ? scenario.realWins : round1((scenario.realWins / realTotal) * 82);
   return {
     wins: record.wins,
     losses: record.losses,
@@ -165,12 +164,7 @@ export interface RewritePlayerAggregate {
 
 export type PlayerAggregate = RewritePlayerAggregate;
 
-function emptyAggregate(
-  playerId: string,
-  displayName: string,
-  team: RewriteLeagueTeam,
-  playerExternalId = '',
-): PlayerAggregate {
+function emptyAggregate(playerId: string, displayName: string, team: RewriteLeagueTeam, playerExternalId = ''): PlayerAggregate {
   return {
     playerId,
     playerExternalId,
@@ -201,9 +195,7 @@ export function rewritePlayerAggregates(
   options: RewritePlayerAggregatesOptions,
 ): RewritePlayerAggregate[] {
   const byKey = new Map<string, PlayerAggregate>();
-  const teamById = new Map<string, RewriteLeagueTeam>(
-    scenario.teams.map((team) => [team.teamId, team]),
-  );
+  const teamById = new Map<string, RewriteLeagueTeam>(scenario.teams.map((team) => [team.teamId, team]));
   for (const game of state.games) {
     if (game.phase !== options.phase) continue;
     if (options.round !== undefined && game.round !== options.round) continue;
@@ -217,12 +209,7 @@ export function rewritePlayerAggregates(
         let agg = byKey.get(key);
         if (agg === undefined) {
           const known = team.roster.find((player) => player.playerId === line.playerId);
-          agg = emptyAggregate(
-            line.playerId,
-            known?.displayName ?? line.playerId,
-            team,
-            known?.playerExternalId ?? '',
-          );
+          agg = emptyAggregate(line.playerId, known?.displayName ?? line.playerId, team, known?.playerExternalId ?? '');
           byKey.set(key, agg);
         }
         if (line.seconds <= 0) continue;
@@ -230,9 +217,7 @@ export function rewritePlayerAggregates(
         if (line.started) agg.starts += 1;
         agg.seconds += line.seconds;
         addBoxScoreCountingTotals(agg, line);
-        const categories = [line.points, line.rebounds, line.assists].filter(
-          (value) => value >= 10,
-        ).length;
+        const categories = [line.points, line.rebounds, line.assists].filter((value) => value >= 10).length;
         if (categories >= 3) agg.tripleDoubles += 1;
         else if (categories === 2) agg.doubleDoubles += 1;
         if (decidedBy) {
@@ -291,10 +276,7 @@ interface RosterRateStats {
 
 export interface RewriteRosterStatsRow
   extends
-    Pick<
-      RewritePlayerAggregate,
-      'playerId' | 'playerExternalId' | 'displayName' | 'gamesPlayed' | 'starts'
-    >,
+    Pick<RewritePlayerAggregate, 'playerId' | 'playerExternalId' | 'displayName' | 'gamesPlayed' | 'starts'>,
     RosterCountingStats,
     RosterRateStats {
   pos: string;
@@ -309,8 +291,7 @@ function countingStatsOf(source: RosterCountingStats): RosterCountingStats {
 }
 
 function rateStatsOf(line: RosterCountingStats, games: number): RosterRateStats {
-  const perGameOf = (field: keyof RosterCountingStats): number =>
-    games === 0 ? 0 : line[field] / games;
+  const perGameOf = (field: keyof RosterCountingStats): number => (games === 0 ? 0 : line[field] / games);
   return {
     minutesPerGame: perGameOf('seconds') / 60,
     pointsPerGame: perGameOf('points'),
@@ -344,16 +325,11 @@ export function rewriteRosterStats(
     if (game.phase !== phase) continue;
     if (game.homeTeamId === teamId || game.awayTeamId === teamId) games += 1;
   }
-  const aggregates = rewritePlayerAggregates(state, scenario, {
-    phase,
-    teamIds: new Set([teamId]),
-  });
+  const aggregates = rewritePlayerAggregates(state, scenario, { phase, teamIds: new Set([teamId]) });
   const byPlayerId = new Map(aggregates.map((agg) => [agg.playerId, agg]));
 
   const rows: RewriteRosterStatsRow[] = team.roster.map((player) => {
-    const agg =
-      byPlayerId.get(player.playerId) ??
-      emptyAggregate(player.playerId, player.displayName, team, player.playerExternalId);
+    const agg = byPlayerId.get(player.playerId) ?? emptyAggregate(player.playerId, player.displayName, team, player.playerExternalId);
     return {
       playerId: agg.playerId,
       playerExternalId: player.playerExternalId,
@@ -371,11 +347,7 @@ export function rewriteRosterStats(
     totalsCounting.seconds += agg.seconds;
     addBoxScoreCountingTotals(totalsCounting, agg);
   }
-  const totals: RewriteRosterStatsTotals = {
-    games,
-    ...totalsCounting,
-    ...rateStatsOf(totalsCounting, games),
-  };
+  const totals: RewriteRosterStatsTotals = { games, ...totalsCounting, ...rateStatsOf(totalsCounting, games) };
 
   return { rows, totals };
 }
@@ -408,68 +380,47 @@ function playerEntries(
     if (right.agg.points !== left.agg.points) return right.agg.points - left.agg.points;
     return left.agg.playerId < right.agg.playerId ? -1 : 1;
   });
-  return sorted.slice(0, 15).map((row, index) => ({
-    rank: index + 1,
-    name: row.agg.displayName,
-    teamId: row.agg.teamId,
-    teamName: row.agg.teamName,
-    playerId: row.agg.playerId,
-    value: row.value,
-    displayValue: row.displayValue,
-    secondary: row.secondary,
-  }));
+  return sorted
+    .slice(0, 15)
+    .map((row, index) => ({
+      rank: index + 1,
+      name: row.agg.displayName,
+      teamId: row.agg.teamId,
+      teamName: row.agg.teamName,
+      playerId: row.agg.playerId,
+      value: row.value,
+      displayValue: row.displayValue,
+      secondary: row.secondary,
+    }));
 }
 
-export function rewriteLeaderboards(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-): RewriteLeaderboardBoard[] {
+export function rewriteLeaderboards(state: RewriteRunState, scenario: RewriteScenario): RewriteLeaderboardBoard[] {
   const aggregates = rewritePlayerAggregates(state, scenario, { phase: 'regular' });
   const qualGames = gamesQualification(state);
   const maxGames = maxTeamRegularGames(state);
   const ratio = maxGames / 82;
   const qualified = aggregates.filter((agg) => agg.gamesPlayed > 0 && agg.gamesPlayed >= qualGames);
   const played = aggregates.filter((agg) => agg.gamesPlayed > 0);
-  const abbreviationOf = (teamId: string): string =>
-    scenario.teams.find((team) => team.teamId === teamId)?.abbreviation ?? teamId;
-  const gpSecondary = (agg: PlayerAggregate): string =>
-    `${abbreviationOf(agg.teamId)} · ${String(agg.gamesPlayed)} GP`;
+  const abbreviationOf = (teamId: string): string => scenario.teams.find((team) => team.teamId === teamId)?.abbreviation ?? teamId;
+  const gpSecondary = (agg: PlayerAggregate): string => `${abbreviationOf(agg.teamId)} · ${String(agg.gamesPlayed)} GP`;
 
-  const perGameBoard = (
-    id: string,
-    label: string,
-    field: keyof PlayerAggregate,
-  ): RewriteLeaderboardBoard => ({
+  const perGameBoard = (id: string, label: string, field: keyof PlayerAggregate): RewriteLeaderboardBoard => ({
     id,
     label,
     group: 'per-game' as const,
     entries: playerEntries(
       qualified.map((agg) => {
         const value = round2(perGame(agg, field));
-        return {
-          agg,
-          value,
-          displayValue: formatPerGame(perGame(agg, field)),
-          secondary: gpSecondary(agg),
-        };
+        return { agg, value, displayValue: formatPerGame(perGame(agg, field)), secondary: gpSecondary(agg) };
       }),
     ),
   });
-  const totalsBoard = (
-    id: string,
-    label: string,
-    field: keyof PlayerAggregate,
-  ): RewriteLeaderboardBoard => ({
+  const totalsBoard = (id: string, label: string, field: keyof PlayerAggregate): RewriteLeaderboardBoard => ({
     id,
     label,
     group: 'totals' as const,
     entries: playerEntries(
-      played.map((agg) => ({
-        agg,
-        value: agg[field] as number,
-        displayValue: String(agg[field]),
-        secondary: gpSecondary(agg),
-      })),
+      played.map((agg) => ({ agg, value: agg[field] as number, displayValue: String(agg[field]), secondary: gpSecondary(agg) })),
     ),
   });
   const efficiencyBoard = (
@@ -490,21 +441,13 @@ export function rewriteLeaderboards(
           .filter((agg) => attemptsOf(agg) > 0 && attemptsOf(agg) >= threshold)
           .map((agg) => {
             const value = round2(pctOf(agg));
-            return {
-              agg,
-              value,
-              displayValue: formatShootingPct(value),
-              secondary: `${String(makesOf(agg))}/${String(attemptsOf(agg))}`,
-            };
+            return { agg, value, displayValue: formatShootingPct(value), secondary: `${String(makesOf(agg))}/${String(attemptsOf(agg))}` };
           }),
       ),
     };
   };
 
-  const teamRows = scenario.teams.map((team) => ({
-    team,
-    stats: rewriteTeamStats(state, team.teamId),
-  }));
+  const teamRows = scenario.teams.map((team) => ({ team, stats: rewriteTeamStats(state, team.teamId) }));
   const teamBoard = (
     id: string,
     label: string,
@@ -524,16 +467,18 @@ export function rewriteLeaderboards(
       id,
       label,
       group: 'team' as const,
-      entries: rows.slice(0, 15).map(({ team, stats, value }, index) => ({
-        rank: index + 1,
-        name: team.displayName,
-        teamId: team.teamId,
-        teamName: team.displayName,
-        playerId: null,
-        value: round2(value),
-        displayValue: displayOf(stats),
-        secondary: `${String(stats.wins)}-${String(stats.losses)}`,
-      })),
+      entries: rows
+        .slice(0, 15)
+        .map(({ team, stats, value }, index) => ({
+          rank: index + 1,
+          name: team.displayName,
+          teamId: team.teamId,
+          teamName: team.displayName,
+          playerId: null,
+          value: round2(value),
+          displayValue: displayOf(stats),
+          secondary: `${String(stats.wins)}-${String(stats.losses)}`,
+        })),
     };
   };
 
@@ -587,12 +532,7 @@ export function rewriteLeaderboards(
       entries: playerEntries(
         qualified.map((agg) => {
           const value = round2(perGame(agg, 'steals') + perGame(agg, 'blocks'));
-          return {
-            agg,
-            value,
-            displayValue: formatPerGame(perGame(agg, 'steals') + perGame(agg, 'blocks')),
-            secondary: gpSecondary(agg),
-          };
+          return { agg, value, displayValue: formatPerGame(perGame(agg, 'steals') + perGame(agg, 'blocks')), secondary: gpSecondary(agg) };
         }),
       ),
     },
@@ -601,12 +541,7 @@ export function rewriteLeaderboards(
       label: 'Games Played',
       group: 'ironman' as const,
       entries: playerEntries(
-        played.map((agg) => ({
-          agg,
-          value: agg.gamesPlayed,
-          displayValue: String(agg.gamesPlayed),
-          secondary: gpSecondary(agg),
-        })),
+        played.map((agg) => ({ agg, value: agg.gamesPlayed, displayValue: String(agg.gamesPlayed), secondary: gpSecondary(agg) })),
       ),
     },
     {
@@ -642,12 +577,7 @@ export function rewriteLeaderboards(
       entries: playerEntries(
         played
           .filter((agg) => agg.tripleDoubles > 0)
-          .map((agg) => ({
-            agg,
-            value: agg.tripleDoubles,
-            displayValue: String(agg.tripleDoubles),
-            secondary: gpSecondary(agg),
-          })),
+          .map((agg) => ({ agg, value: agg.tripleDoubles, displayValue: String(agg.tripleDoubles), secondary: gpSecondary(agg) })),
       ),
     },
     teamBoard(

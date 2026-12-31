@@ -21,11 +21,7 @@ function proposalKey(proposal: TradeProposal): string {
   });
 }
 
-function namesOf(
-  state: UniverseState,
-  playerIds: readonly string[],
-  assetIds: readonly string[],
-): string {
+function namesOf(state: UniverseState, playerIds: readonly string[], assetIds: readonly string[]): string {
   const parts: string[] = [];
   for (const playerId of playerIds) {
     const name = state.players.find((player) => player.playerId === playerId)?.displayName;
@@ -51,15 +47,10 @@ export function universeLegalTradeCounters(
   const userSide = proposal.sides[userSideIndex];
   const partnerSide = proposal.sides.find((side) => side.teamId !== state.userTeamId);
   if (userSide === undefined || partnerSide === undefined) return [];
-  const partnerName =
-    state.teams.find((team) => team.teamId === partnerSide.teamId)?.displayName ??
-    partnerSide.teamId;
+  const partnerName = state.teams.find((team) => team.teamId === partnerSide.teamId)?.displayName ?? partnerSide.teamId;
   const counters: UniverseTradeCounter[] = [];
   const seen = new Set<string>();
-  const addCounter = (input: {
-    kind: UniverseTradeCounter['kind'];
-    proposal: TradeProposal;
-  }): void => {
+  const addCounter = (input: { kind: UniverseTradeCounter['kind']; proposal: TradeProposal }): void => {
     const canonical = `${input.kind}:${proposalKey(input.proposal)}`;
     if (seen.has(canonical)) return;
     if (!_universeTradeVerdictWithIndex(state, input.proposal, index).executable) return;
@@ -68,12 +59,7 @@ export function universeLegalTradeCounters(
     const userEval = evaluation.teams.find((entry) => entry.teamId === state.userTeamId);
     if (partnerEval === undefined || !partnerEval.accepted || userEval === undefined) return;
     seen.add(canonical);
-    const counterId = universeLedgerEntryId(
-      state.runSeed,
-      'trade-counter',
-      state.seasonYear,
-      canonical,
-    );
+    const counterId = universeLedgerEntryId(state.runSeed, 'trade-counter', state.seasonYear, canonical);
     const counterSides = input.proposal.sides;
     const counterUser = counterSides.find((side) => side.teamId === state.userTeamId);
     const counterPartner = counterSides.find((side) => side.teamId === partnerSide.teamId);
@@ -92,11 +78,7 @@ export function universeLegalTradeCounters(
     );
   };
 
-  const originalPartnerAccepted = _universeTradeVerdictWithIndex(
-    state,
-    proposal,
-    index,
-  ).partnerAccepted;
+  const originalPartnerAccepted = _universeTradeVerdictWithIndex(state, proposal, index).partnerAccepted;
 
   const targets: Array<{ kind: 'player' | 'draft-asset'; id: string }> = [
     ...userSide.playerIds.map((id) => ({ kind: 'player' as const, id })),
@@ -108,9 +90,7 @@ export function universeLegalTradeCounters(
   const twoTeam = proposal.sides.length === 2;
   for (const target of twoTeam ? targets : []) {
     if (target.kind === 'player') {
-      const owned = index.playersByTeam
-        .get(state.userTeamId)
-        ?.some((player) => player.playerId === target.id);
+      const owned = index.playersByTeam.get(state.userTeamId)?.some((player) => player.playerId === target.id);
       if (owned !== true) continue;
     } else {
       const asset = state.draftAssets.find((entry) => entry.pickId === target.id);
@@ -120,9 +100,7 @@ export function universeLegalTradeCounters(
     try {
       offers = findTradeOffers(index, _shopTargetFor(target, state.userTeamId), {
         maxOffers: 5,
-        filterCandidate: _universeCandidateFilter(state, index, {
-          partnerTeamId: partnerSide.teamId,
-        }),
+        filterCandidate: _universeCandidateFilter(state, index, { partnerTeamId: partnerSide.teamId }),
       });
     } catch {
       continue;
@@ -136,16 +114,11 @@ export function universeLegalTradeCounters(
   // Every listed counter still clears the partner's acceptance threshold.
   partnerOffers.sort(
     (left, right) =>
-      left.partnerIncomingValue -
-        left.partnerOutgoingValue -
-        (right.partnerIncomingValue - right.partnerOutgoingValue) ||
+      left.partnerIncomingValue - left.partnerOutgoingValue - (right.partnerIncomingValue - right.partnerOutgoingValue) ||
       compareIds(left.offerId, right.offerId),
   );
   for (const offer of partnerOffers) {
-    addCounter({
-      kind: 'partner-package',
-      proposal: offer.proposal,
-    });
+    addCounter({ kind: 'partner-package', proposal: offer.proposal });
     if (counters.length >= maxCounters) return counters;
   }
 
@@ -153,17 +126,8 @@ export function universeLegalTradeCounters(
     const usedPlayers = new Set(userSide.playerIds);
     const usedAssets = new Set(userSide.assetIds);
     const userAssetCandidates = state.draftAssets
-      .filter(
-        (asset) =>
-          asset.ownerTeamId === state.userTeamId &&
-          asset.draftYear > state.seasonYear &&
-          !usedAssets.has(asset.pickId),
-      )
-      .map((asset) => ({
-        kind: 'asset' as const,
-        id: asset.pickId,
-        value: draftAssetTradeValue(index, asset.pickId, state.userTeamId),
-      }))
+      .filter((asset) => asset.ownerTeamId === state.userTeamId && asset.draftYear > state.seasonYear && !usedAssets.has(asset.pickId))
+      .map((asset) => ({ kind: 'asset' as const, id: asset.pickId, value: draftAssetTradeValue(index, asset.pickId, state.userTeamId) }))
       .sort((left, right) => left.value - right.value || compareIds(left.id, right.id))
       .slice(0, 4);
     const userPlayerCandidates = (index.playersByTeam.get(state.userTeamId) ?? [])
@@ -183,17 +147,10 @@ export function universeLegalTradeCounters(
               playerIds: [...userSide.playerIds, ...(extra.kind === 'player' ? [extra.id] : [])],
               assetIds: [...userSide.assetIds, ...(extra.kind === 'asset' ? [extra.id] : [])],
             }
-          : {
-              teamId: side.teamId,
-              playerIds: [...side.playerIds],
-              assetIds: [...side.assetIds],
-            },
+          : { teamId: side.teamId, playerIds: [...side.playerIds], assetIds: [...side.assetIds] },
       ) as TradeProposal['sides'];
       const nextProposal = tradeProposalSchema.parse({ sides: nextSides });
-      addCounter({
-        kind: 'add-sweetener',
-        proposal: nextProposal,
-      });
+      addCounter({ kind: 'add-sweetener', proposal: nextProposal });
       if (counters.length >= maxCounters) break;
     }
     // Pair sweeteners: when no single chip lifts the package over the
@@ -202,24 +159,13 @@ export function universeLegalTradeCounters(
       // Pairs draw on the strongest remaining chips: two firsts can clear
       // a bar no single sweetener reaches without breaking roster counts.
       const strongAssets = state.draftAssets
-        .filter(
-          (asset) =>
-            asset.ownerTeamId === state.userTeamId &&
-            asset.draftYear > state.seasonYear &&
-            !usedAssets.has(asset.pickId),
-        )
-        .map((asset) => ({
-          id: asset.pickId,
-          value: draftAssetTradeValue(index, asset.pickId, state.userTeamId),
-        }))
+        .filter((asset) => asset.ownerTeamId === state.userTeamId && asset.draftYear > state.seasonYear && !usedAssets.has(asset.pickId))
+        .map((asset) => ({ id: asset.pickId, value: draftAssetTradeValue(index, asset.pickId, state.userTeamId) }))
         .sort((left, right) => right.value - left.value || compareIds(left.id, right.id))
         .slice(0, 4);
       const strongPlayers = (index.playersByTeam.get(state.userTeamId) ?? [])
         .filter((player) => !usedPlayers.has(player.playerId))
-        .map((player) => ({
-          id: player.playerId,
-          value: playerTradeValue(index, player.playerId, state.userTeamId),
-        }))
+        .map((player) => ({ id: player.playerId, value: playerTradeValue(index, player.playerId, state.userTeamId) }))
         .sort((left, right) => right.value - left.value || compareIds(left.id, right.id))
         .slice(0, 2);
       const pairCombos: Array<readonly [string, string]> = [];
@@ -244,10 +190,7 @@ export function universeLegalTradeCounters(
       if (firstPlayer !== undefined && secondPlayer !== undefined) {
         pairCombos.push([firstPlayer.id, secondPlayer.id]);
       }
-      const assetIdsOf = new Set([
-        ...userAssetCandidates.map((entry) => entry.id),
-        ...strongAssets.map((entry) => entry.id),
-      ]);
+      const assetIdsOf = new Set([...userAssetCandidates.map((entry) => entry.id), ...strongAssets.map((entry) => entry.id)]);
       for (const [extraA, extraB] of pairCombos) {
         if (counters.length >= maxCounters) break;
         const extras = [extraA, extraB];
@@ -258,17 +201,10 @@ export function universeLegalTradeCounters(
                 playerIds: [...userSide.playerIds, ...extras.filter((id) => !assetIdsOf.has(id))],
                 assetIds: [...userSide.assetIds, ...extras.filter((id) => assetIdsOf.has(id))],
               }
-            : {
-                teamId: side.teamId,
-                playerIds: [...side.playerIds],
-                assetIds: [...side.assetIds],
-              },
+            : { teamId: side.teamId, playerIds: [...side.playerIds], assetIds: [...side.assetIds] },
         ) as TradeProposal['sides'];
         const nextProposal = tradeProposalSchema.parse({ sides: nextSides });
-        addCounter({
-          kind: 'add-sweetener',
-          proposal: nextProposal,
-        });
+        addCounter({ kind: 'add-sweetener', proposal: nextProposal });
       }
     }
   }
@@ -284,12 +220,10 @@ export function universeUserTradeEvaluation(
   if (userSideIndex < 0) return null;
   const userSide = proposal.sides[userSideIndex];
   if (userSide === undefined) return null;
-  return evaluateTeamTradeSide(
-    index,
-    state.userTeamId,
-    tradeIncomingRefs(proposal, userSideIndex),
-    { playerIds: userSide.playerIds, assetIds: userSide.assetIds },
-  );
+  return evaluateTeamTradeSide(index, state.userTeamId, tradeIncomingRefs(proposal, userSideIndex), {
+    playerIds: userSide.playerIds,
+    assetIds: userSide.assetIds,
+  });
 }
 
 /**

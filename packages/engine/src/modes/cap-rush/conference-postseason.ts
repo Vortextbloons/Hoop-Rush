@@ -1,5 +1,20 @@
-import type { CapRushConferencePostseason, CapRushConferenceStandings, CapRushConferenceSeries, CapRushFinalsMvp, CapRushLeagueStandingsEntry, CapRushPlayoffGamePlan, Seed } from '@hoop-rush/data-contracts';
-import { NBA_PLAYOFF_ROUNDS, capRushPlayoffSeriesId, capRushSeriesConferenceOf, capRushSeriesComplete, capRushSeriesWins, capRushSeriesWinner } from '@hoop-rush/data-contracts';
+import type {
+  CapRushConferencePostseason,
+  CapRushConferenceStandings,
+  CapRushConferenceSeries,
+  CapRushFinalsMvp,
+  CapRushLeagueStandingsEntry,
+  CapRushPlayoffGamePlan,
+  Seed,
+} from '@hoop-rush/data-contracts';
+import {
+  NBA_PLAYOFF_ROUNDS,
+  capRushPlayoffSeriesId,
+  capRushSeriesConferenceOf,
+  capRushSeriesComplete,
+  capRushSeriesWins,
+  capRushSeriesWinner,
+} from '@hoop-rush/data-contracts';
 import { advancePlayoffRound, openingSeries, playoffSeriesFields, playoffSeriesForTeam } from '../../league/playoffs.ts';
 import { capRushFinalsMvpOf, capRushNextPlayoffGamePlan } from './playoff-shared.ts';
 import { capRushFinalsHomeCourtOf } from './conference-standings.ts';
@@ -18,9 +33,7 @@ function seriesOf(
   };
 }
 
-export function capRushConferenceOpeningSeries(
-  standings: CapRushConferenceStandings,
-): CapRushConferenceSeries[] {
+export function capRushConferenceOpeningSeries(standings: CapRushConferenceStandings): CapRushConferenceSeries[] {
   return openingSeries(
     [standings.west.entries, standings.east.entries],
     (seriesSlot, homeCourt, road) => seriesOf(1, seriesSlot, homeCourt, road),
@@ -36,9 +49,7 @@ export function capRushConferenceSeriesForTeam(
   return playoffSeriesForTeam(postseason.series, teamId, round) ?? null;
 }
 
-function createNextRound(input: {
-  readonly postseason: CapRushConferencePostseason;
-}): CapRushConferenceSeries[] {
+function createNextRound(input: { readonly postseason: CapRushConferencePostseason }): CapRushConferenceSeries[] {
   const { postseason } = input;
   const standings = postseason.standings;
   if (standings === null || postseason.series.length === 0) return [];
@@ -59,12 +70,7 @@ function createNextRound(input: {
       if (left.conference === right.conference) {
         throw new Error('cap rush bracket: the Finals requires one champion per conference');
       }
-      return capRushFinalsHomeCourtOf({
-        leftTeamId: left.teamId,
-        rightTeamId: right.teamId,
-        standings,
-        games: standings.games,
-      });
+      return capRushFinalsHomeCourtOf({ leftTeamId: left.teamId, rightTeamId: right.teamId, standings, games: standings.games });
     },
     incompleteSeriesMessage: () => 'cap rush bracket: incomplete series',
     unknownWinnerMessage: (teamId) => `cap rush bracket: unknown team ${teamId}`,
@@ -75,30 +81,18 @@ export function capRushRefreshConferencePostseason(input: {
   readonly postseason: CapRushConferencePostseason;
   readonly userTeamId: string;
 }): CapRushConferencePostseason {
-  let next: CapRushConferencePostseason = {
-    ...input.postseason,
-    series: [...input.postseason.series],
-  };
+  let next: CapRushConferencePostseason = { ...input.postseason, series: [...input.postseason.series] };
   const standings = next.standings;
   if (standings !== null && next.phase === 'playoffs' && next.series.length > 0) {
     const latestRound = Math.max(...next.series.map((series) => series.round));
     const userSeries = capRushConferenceSeriesForTeam(next, input.userTeamId, latestRound);
-    if (
-      userSeries !== null &&
-      capRushSeriesComplete(userSeries) &&
-      capRushSeriesWinner(userSeries) !== input.userTeamId
-    ) {
-      next = {
-        ...next,
-        userOutcome: { status: 'eliminated', round: latestRound },
-      };
+    if (userSeries !== null && capRushSeriesComplete(userSeries) && capRushSeriesWinner(userSeries) !== input.userTeamId) {
+      next = { ...next, userOutcome: { status: 'eliminated', round: latestRound } };
     }
   }
   const added = createNextRound({ postseason: next });
   if (added.length > 0) next = { ...next, series: [...next.series, ...added] };
-  const finals = next.series.find(
-    (series) => series.round === NBA_PLAYOFF_ROUNDS && series.seriesSlot === 0,
-  );
+  const finals = next.series.find((series) => series.round === NBA_PLAYOFF_ROUNDS && series.seriesSlot === 0);
   const finalsWinner = finals === undefined ? null : capRushSeriesWinner(finals);
   if (finalsWinner !== null) {
     const decided = finalsWinner === input.userTeamId;
@@ -144,9 +138,7 @@ export function capRushConferencePostseasonStep(input: {
     .filter((series) => series.round === currentRound)
     .sort((left, right) => left.seriesSlot - right.seriesSlot);
   const userAlive = postseason.userOutcome.status === 'pending';
-  const userSeries = userAlive
-    ? capRushConferenceSeriesForTeam(postseason, input.userTeamId, currentRound)
-    : null;
+  const userSeries = userAlive ? capRushConferenceSeriesForTeam(postseason, input.userTeamId, currentRound) : null;
   const games: CapRushPlayoffGamePlan[] = [];
   for (const series of current) {
     if (series === userSeries) continue;
@@ -154,15 +146,10 @@ export function capRushConferencePostseasonStep(input: {
     games.push(nextGamePlanOf({ series, runSeed: input.runSeed, userTeamId: input.userTeamId }));
   }
   if (userSeries !== null && !capRushSeriesComplete(userSeries)) {
-    games.push(
-      nextGamePlanOf({ series: userSeries, runSeed: input.runSeed, userTeamId: input.userTeamId }),
-    );
+    games.push(nextGamePlanOf({ series: userSeries, runSeed: input.runSeed, userTeamId: input.userTeamId }));
   }
   if (games.length === 0) {
-    if (
-      postseason.series.length === 15 &&
-      postseason.series.every((series) => capRushSeriesComplete(series))
-    ) {
+    if (postseason.series.length === 15 && postseason.series.every((series) => capRushSeriesComplete(series))) {
       return { kind: 'finalize' };
     }
     return { kind: 'games', games: [] };
@@ -170,15 +157,10 @@ export function capRushConferencePostseasonStep(input: {
   return { kind: 'games', games };
 }
 
-export function capRushConferenceFinalsMvp(
-  postseason: CapRushConferencePostseason,
-  userTeamId: string,
-): CapRushFinalsMvp | null {
+export function capRushConferenceFinalsMvp(postseason: CapRushConferencePostseason, userTeamId: string): CapRushFinalsMvp | null {
   const champion = postseason.championTeamId;
   if (champion === null) return null;
-  const finals = postseason.series.find(
-    (series) => series.round === NBA_PLAYOFF_ROUNDS && series.seriesSlot === 0,
-  );
+  const finals = postseason.series.find((series) => series.round === NBA_PLAYOFF_ROUNDS && series.seriesSlot === 0);
   if (finals === undefined || capRushSeriesWinner(finals) !== champion) return null;
   return capRushFinalsMvpOf({ games: finals.games, championTeamId: champion, userTeamId });
 }

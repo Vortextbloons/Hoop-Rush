@@ -1,7 +1,19 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { POOL_SCHEMA_VERSION, type CoverageSummary, type PeakPlayerSeason, type PlayerSeasonStats, type ProvenanceMap, type RatingProfile, type SimulationAnchors, type SimulationRatings, type SimulationTendencies, type SummaryRatings, type UnavailabilityReason } from '@hoop-rush/data-contracts';
+import {
+  POOL_SCHEMA_VERSION,
+  type CoverageSummary,
+  type PeakPlayerSeason,
+  type PlayerSeasonStats,
+  type ProvenanceMap,
+  type RatingProfile,
+  type SimulationAnchors,
+  type SimulationRatings,
+  type SimulationTendencies,
+  type SummaryRatings,
+  type UnavailabilityReason,
+} from '@hoop-rush/data-contracts';
 import { NBA_ROOT, PUBLIC_DATA } from '../config.ts';
 import { fileExists, safeFloat } from '../json.ts';
 
@@ -115,20 +127,11 @@ export type PoolPlayer = {
   lastName: string;
   displayName: string;
   playerExternalId: string;
-  altIds: Pick<
-    NonNullable<PeakPlayerSeason['altIds']>,
-    'bbref' | 'nbaHeadshotAvailable' | 'photoUrl'
-  > | null;
-  positions: Pick<
-    PeakPlayerSeason['positions'],
-    'primary' | 'secondary' | 'playable' | 'sourceLabels' | 'normalizationVersion'
-  >;
+  altIds: Pick<NonNullable<PeakPlayerSeason['altIds']>, 'bbref' | 'nbaHeadshotAvailable' | 'photoUrl'> | null;
+  positions: Pick<PeakPlayerSeason['positions'], 'primary' | 'secondary' | 'playable' | 'sourceLabels' | 'normalizationVersion'>;
   heightInches: PeakPlayerSeason['heightInches'];
   weightLbs: PeakPlayerSeason['weightLbs'];
-  eligibility: Pick<
-    PeakPlayerSeason['eligibility'],
-    'minimumTeamGames' | 'teamGames' | 'teamMinutes'
-  >;
+  eligibility: Pick<PeakPlayerSeason['eligibility'], 'minimumTeamGames' | 'teamGames' | 'teamMinutes'>;
   selectionScore: number;
   selectionScoreVersion: string;
   stats: PlayerSeasonStats;
@@ -148,12 +151,7 @@ export type PoolPlayer = {
   provenance: ProvenanceMap;
   source: Pick<
     PeakPlayerSeason['source'],
-    | 'dataVersion'
-    | 'ratingsVersion'
-    | 'selectionScoreVersion'
-    | 'sourceVersion'
-    | 'derivationMethodVersion'
-    | 'lineageRuleVersion'
+    'dataVersion' | 'ratingsVersion' | 'selectionScoreVersion' | 'sourceVersion' | 'derivationMethodVersion' | 'lineageRuleVersion'
   >;
   reconstructedThreePoint?: PeakPlayerSeason['reconstructedThreePoint'];
 };
@@ -162,27 +160,13 @@ export type Pool = {
   dataVersion: string;
   franchiseId: string;
   eraId: string;
-  eligibility: {
-    minimumTeamGames: number;
-  };
+  eligibility: { minimumTeamGames: number };
   coverageSummary: CoverageSummary;
   players: PoolPlayer[];
 };
-export type PoolBuildFailure = {
-  reason: UnavailabilityReason;
-  detail: string;
-  firstSupportedSeason?: string;
-};
-export function failure(
-  reason: UnavailabilityReason,
-  detail: string,
-  firstSupportedSeason?: string,
-): PoolBuildFailure {
-  return {
-    reason,
-    detail,
-    ...(firstSupportedSeason !== undefined ? { firstSupportedSeason } : {}),
-  };
+export type PoolBuildFailure = { reason: UnavailabilityReason; detail: string; firstSupportedSeason?: string };
+export function failure(reason: UnavailabilityReason, detail: string, firstSupportedSeason?: string): PoolBuildFailure {
+  return { reason, detail, ...(firstSupportedSeason !== undefined ? { firstSupportedSeason } : {}) };
 }
 export function asNumberOrNull(value: unknown): number | null {
   if (typeof value === 'number') {
@@ -194,11 +178,7 @@ export function listSeasonKeys(): string[] {
   return readdirSync(NBA_ROOT, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter(
-      (name) =>
-        fileExists(join(NBA_ROOT, name, 'roster.json')) ||
-        fileExists(join(NBA_ROOT, name, 'stints.json')),
-    )
+    .filter((name) => fileExists(join(NBA_ROOT, name, 'roster.json')) || fileExists(join(NBA_ROOT, name, 'stints.json')))
     .sort();
 }
 export function formatList(values: readonly string[]): string {

@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { franchiseIdSchema, playerIdSchema, universeDevelopmentStatsSchema, type UniversePlayerSeasonStats } from '@hoop-rush/data-contracts';
+import {
+  franchiseIdSchema,
+  playerIdSchema,
+  universeDevelopmentStatsSchema,
+  type UniversePlayerSeasonStats,
+} from '@hoop-rush/data-contracts';
 import { buildUniverseDevelopmentStats } from './development-history.ts';
 
 function statsRow(overrides: Partial<UniversePlayerSeasonStats>): UniversePlayerSeasonStats {
@@ -31,15 +36,7 @@ describe('buildUniverseDevelopmentStats', () => {
   test('clamps per-game rates to the schema maxima (overtime-heavy sample)', () => {
     // 54 minutes per game over 10 games: averages above the 48 cap.
     const stats = buildUniverseDevelopmentStats(
-      statsRow({
-        seconds: 10 * 54 * 60,
-        points: 900,
-        rebounds: 500,
-        assists: 500,
-        steals: 300,
-        blocks: 300,
-        turnovers: 300,
-      }),
+      statsRow({ seconds: 10 * 54 * 60, points: 900, rebounds: 500, assists: 500, steals: 300, blocks: 300, turnovers: 300 }),
       { index: 40, offense: -40, defense: 40 },
     );
     expect(stats).not.toBeNull();
@@ -57,9 +54,7 @@ describe('buildUniverseDevelopmentStats', () => {
   });
 
   test('leaves ordinary lines untouched', () => {
-    const stats = buildUniverseDevelopmentStats(
-      statsRow({ seconds: 82 * 36 * 60, points: 82 * 27, gamesPlayed: 82, starts: 82 }),
-    );
+    const stats = buildUniverseDevelopmentStats(statsRow({ seconds: 82 * 36 * 60, points: 82 * 27, gamesPlayed: 82, starts: 82 }));
     expect(stats?.minutesPerGame).toBe(36);
     expect(stats?.pointsPerGame).toBe(27);
   });

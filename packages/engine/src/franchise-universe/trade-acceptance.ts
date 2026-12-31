@@ -4,7 +4,12 @@ import { tradePredecessorIndex } from '../trade/legality.ts';
 import type { TradeLeagueIndex } from '../trade/valuation.ts';
 import { draftAssetTradeValue, neutralPackageTradeValue, playerTradeValue } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
-import { UNIVERSE_TRADE_GAIN_RATIO_LIMIT, UNIVERSE_YOUNG_CORE_MAX_AGE, UNIVERSE_YOUNG_CORE_MIN_OVERALL, UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO } from './trade-tools.ts';
+import {
+  UNIVERSE_TRADE_GAIN_RATIO_LIMIT,
+  UNIVERSE_YOUNG_CORE_MAX_AGE,
+  UNIVERSE_YOUNG_CORE_MIN_OVERALL,
+  UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO,
+} from './trade-tools.ts';
 
 export interface UniverseTeamTradeAcceptance {
   readonly teamId: string;
@@ -46,10 +51,7 @@ export function _rawPackageValueFor(
  * partners, fleecing returns, and young-core dumps, while a user may still
  * freely overpay (a low gain ratio for the user is never itself a block).
  */
-function incomingSideFor(
-  proposal: TradeProposal,
-  sideIndex: number,
-): TradeProposal['sides'][number] | undefined {
+function incomingSideFor(proposal: TradeProposal, sideIndex: number): TradeProposal['sides'][number] | undefined {
   return proposal.sides[tradePredecessorIndex(proposal.sides.length, sideIndex)];
 }
 
@@ -78,10 +80,7 @@ export function _teamTradeAcceptanceWithIndex(
   for (const playerId of side.playerIds) {
     const player = index.playerById.get(playerId);
     if (player === undefined) continue;
-    if (
-      player.age > UNIVERSE_YOUNG_CORE_MAX_AGE ||
-      player.overall < UNIVERSE_YOUNG_CORE_MIN_OVERALL
-    ) {
+    if (player.age > UNIVERSE_YOUNG_CORE_MAX_AGE || player.overall < UNIVERSE_YOUNG_CORE_MIN_OVERALL) {
       continue;
     }
     const playerValue = playerTradeValue(index, playerId, teamId);
@@ -137,10 +136,7 @@ export const UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO = 0.78;
 export const UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO = 1.28;
 
 /** Neutral incoming/outgoing ratio per side, or null when outgoing value is not positive. */
-export function _neutralTradeRatiosForIndex(
-  index: ReturnType<typeof toTradeLeagueIndex>,
-  proposal: TradeProposal,
-): (number | null)[] {
+export function _neutralTradeRatiosForIndex(index: ReturnType<typeof toTradeLeagueIndex>, proposal: TradeProposal): (number | null)[] {
   return proposal.sides.map((side, sideIndex) => {
     const incoming = incomingSideFor(proposal, sideIndex);
     if (incoming === undefined) return null;
@@ -170,10 +166,7 @@ export function _passesNeutralFairnessForIndex(
   return true;
 }
 
-export function universePartnerTradeAcceptance(
-  state: UniverseState,
-  proposal: TradeProposal,
-): UniverseTeamTradeAcceptance | null {
+export function universePartnerTradeAcceptance(state: UniverseState, proposal: TradeProposal): UniverseTeamTradeAcceptance | null {
   const userSide = proposal.sides.find((side) => side.teamId === state.userTeamId);
   const partnerSide = proposal.sides.find((side) => side.teamId !== state.userTeamId);
   if (userSide === undefined || partnerSide === undefined) return null;

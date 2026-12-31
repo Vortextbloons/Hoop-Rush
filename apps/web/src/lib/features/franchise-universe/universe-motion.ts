@@ -9,9 +9,5 @@ export function flipDurationMs(): number {
 }
 
 export function revealTabPanel(panelId: string): void {
-  sharedRevealTabPanel(panelId, {
-    stickyOffset: 12,
-    wideStickyOffset: 176,
-    wideMinWidth: 1080,
-  });
+  sharedRevealTabPanel(panelId, { stickyOffset: 12, wideStickyOffset: 176, wideMinWidth: 1080 });
 }

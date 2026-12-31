@@ -24,10 +24,7 @@ interface StageReport {
   peerDeliveryMs: TimingStats;
   syncReadMs: TimingStats;
   clientToClientMs: TimingStats;
-  clientToClientVsSinglePlayer: {
-    p50Multiplier: number;
-    p95Multiplier: number;
-  };
+  clientToClientVsSinglePlayer: { p50Multiplier: number; p95Multiplier: number };
 }
 
 interface HarnessReport {
@@ -186,10 +183,7 @@ async function submitCommand(
   });
   if (error) throw new Error(`command submit failed: ${error.message}`);
   const result = data as { accepted?: boolean; rejection_code?: string | null } | null;
-  return {
-    accepted: result?.accepted === true,
-    rejectionCode: result?.rejection_code ?? null,
-  };
+  return { accepted: result?.accepted === true, rejectionCode: result?.rejection_code ?? null };
 }
 
 async function readCommandsAfter(
@@ -243,12 +237,7 @@ async function runPair(
       (c) =>
         c.on(
           'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'fixed_five_room_commands',
-            filter: `room_id=eq.${roomId}`,
-          },
+          { event: 'INSERT', schema: 'public', table: 'fixed_five_room_commands', filter: `room_id=eq.${roomId}` },
           (payload) => {
             const commandId = (payload.new as { command_id?: unknown } | undefined)?.command_id;
             if (typeof commandId !== 'string') return;
@@ -297,12 +286,7 @@ async function runPair(
   }
   const sender =
     transport === 'broadcast'
-      ? await subscribeChannel(
-          clientA,
-          `profile-fixed-five:${roomId}`,
-          (c) => c,
-          config.eventTimeoutMs,
-        )
+      ? await subscribeChannel(clientA, `profile-fixed-five:${roomId}`, (c) => c, config.eventTimeoutMs)
       : transport === 'room-broadcast'
         ? await subscribeChannel(clientA, `fixed-five:${roomId}`, (c) => c, config.eventTimeoutMs, {
             config: { private: true, broadcast: { self: false, ack: false } },
@@ -339,19 +323,11 @@ async function runPair(
           pending.delete(commandId);
           throw new Error(`command rejected (${submitted.rejectionCode ?? 'unknown'})`);
         }
-        void sender.send({
-          type: 'broadcast',
-          event: 'room-changed',
-          payload: { commandId, probe },
-        });
+        void sender.send({ type: 'broadcast', event: 'room-changed', payload: { commandId, probe } });
       } else {
         if (!sender) throw new Error('broadcast sender channel missing');
         const sentAt = performance.now();
-        void sender.send({
-          type: 'broadcast',
-          event: 'latency-ping',
-          payload: { commandId, probe },
-        });
+        void sender.send({ type: 'broadcast', event: 'latency-ping', payload: { commandId, probe } });
         submitAckMs = performance.now() - sentAt;
       }
 
@@ -381,13 +357,7 @@ async function runPair(
       const singlePlayerRoundTripMs = performance.now() - baselineStart;
 
       if (i >= config.warmupPerPair) {
-        samples.push({
-          singlePlayerRoundTripMs,
-          submitAckMs,
-          peerDeliveryMs,
-          syncReadMs,
-          clientToClientMs,
-        });
+        samples.push({ singlePlayerRoundTripMs, submitAckMs, peerDeliveryMs, syncReadMs, clientToClientMs });
       }
     }
   } finally {
@@ -410,9 +380,7 @@ async function cleanupRooms(roomIds: readonly string[]): Promise<void> {
     }
     await sql.end();
   } catch (error) {
-    console.error(
-      `room cleanup skipped: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    console.error(`room cleanup skipped: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -463,10 +431,7 @@ async function main(): Promise<void> {
   const transports: Transport[] = (process.env.TRANSPORTS ?? 'cdc,broadcast')
     .split(',')
     .map((part) => part.trim())
-    .filter(
-      (part): part is Transport =>
-        part === 'cdc' || part === 'broadcast' || part === 'room-broadcast',
-    );
+    .filter((part): part is Transport => part === 'cdc' || part === 'broadcast' || part === 'room-broadcast');
   if (transports.length === 0) throw new Error('TRANSPORTS must include cdc and/or broadcast');
 
   const config: HarnessReport['config'] = {
@@ -482,21 +447,13 @@ async function main(): Promise<void> {
   mkdirSync(resultsDir, { recursive: true });
 
   const runId = randomUUID().slice(0, 8);
-  const report: HarnessReport = {
-    generatedAt: new Date().toISOString(),
-    config,
-    stages: [],
-    roomIds: [],
-    errors: [],
-  };
+  const report: HarnessReport = { generatedAt: new Date().toISOString(), config, stages: [], roomIds: [], errors: [] };
 
   try {
     for (const transport of config.transports) {
       for (const roomPairs of config.pairMatrix) {
         const started = performance.now();
-        console.log(
-          `stage: ${transport}, ${roomPairs} concurrent room pair(s), ${config.messagesPerPair} messages each`,
-        );
+        console.log(`stage: ${transport}, ${roomPairs} concurrent room pair(s), ${config.messagesPerPair} messages each`);
         const results = await Promise.all(
           Array.from({ length: roomPairs }, (_, pairIndex) =>
             runPair(config, transport, pairIndex, runId, (roomId) => report.roomIds.push(roomId)),

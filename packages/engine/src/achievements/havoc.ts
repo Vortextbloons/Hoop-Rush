@@ -103,14 +103,8 @@ export function havocAchievementFactsFromRun(input: HavocRunSource): HavocAchiev
       for (const rollup of result.rollups) {
         if (rollup.side !== 'human' || rollup.mutationId !== 'body-snatcher') continue;
         if (bodySnatcher !== null && bodySnatcher.swapPoints >= rollup.swapPoints) continue;
-        const line = human.participants.find(
-          (participant) => participant.instanceId === rollup.ownerInstanceId,
-        );
-        bodySnatcher = {
-          instanceId: rollup.ownerInstanceId,
-          displayName: line?.displayName ?? null,
-          swapPoints: rollup.swapPoints,
-        };
+        const line = human.participants.find((participant) => participant.instanceId === rollup.ownerInstanceId);
+        bodySnatcher = { instanceId: rollup.ownerInstanceId, displayName: line?.displayName ?? null, swapPoints: rollup.swapPoints };
       }
       return {
         gameNumber: result.gameNumber,
@@ -129,9 +123,7 @@ export function havocAchievementFactsFromRun(input: HavocRunSource): HavocAchiev
     wins: input.totals.wins,
     losses: input.totals.losses,
     games,
-    mutationIds: input.starters.flatMap((starter) =>
-      starter.mutationPackage.map((entry) => entry.mutationId),
-    ),
+    mutationIds: input.starters.flatMap((starter) => starter.mutationPackage.map((entry) => entry.mutationId)),
     comparison:
       input.comparison === undefined || input.comparison === null
         ? null
@@ -140,9 +132,7 @@ export function havocAchievementFactsFromRun(input: HavocRunSource): HavocAchiev
             havocWins: input.comparison.havoc.wins,
             normalWins: input.comparison.normal.wins,
             winsGained: input.comparison.winsGained,
-            havocWinsNormalLosses: input.comparison.games.filter(
-              (game) => game.flips.havocWinNormalLoss,
-            ).length,
+            havocWinsNormalLosses: input.comparison.games.filter((game) => game.flips.havocWinNormalLoss).length,
           },
   };
 }
@@ -153,9 +143,7 @@ interface CloneOutscoringFacts {
   outscored: readonly HavocParticipantFacts[];
 }
 
-function cloneOutscoringThreeStarters(
-  games: readonly HavocGameFacts[],
-): CloneOutscoringFacts | null {
+function cloneOutscoringThreeStarters(games: readonly HavocGameFacts[]): CloneOutscoringFacts | null {
   for (const game of games) {
     const starters = game.participants.filter((participant) => participant.kind === 'starter');
     for (const clone of game.participants) {
@@ -220,10 +208,7 @@ export function evaluateHavocAchievements(facts: HavocAchievementFacts): HavocAc
   }
 
   if (facts.seasonGames === 82 && facts.wins === 82 && facts.losses === 0) {
-    unlocks.push({
-      id: 'the-monstars',
-      evidence: 'Finished the Havoc season 82-0',
-    });
+    unlocks.push({ id: 'the-monstars', evidence: 'Finished the Havoc season 82-0' });
   }
 
   let spaceJam: { game: HavocGameFacts; bodySnatcher: HavocBodySnatcherFacts } | null = null;
@@ -266,9 +251,7 @@ export function evaluateHavocAchievements(facts: HavocAchievementFacts): HavocAc
     if (tierOne !== undefined && tierTwo !== undefined && tierThree !== undefined) {
       unlocks.push({
         id: 'havoc-built-different',
-        evidence:
-          `Won ${String(facts.wins)} games with tier-1 ${tierOne}, ` +
-          `tier-2 ${tierTwo}, and tier-3 ${tierThree} mutations`,
+        evidence: `Won ${String(facts.wins)} games with tier-1 ${tierOne}, ` + `tier-2 ${tierTwo}, and tier-3 ${tierThree} mutations`,
       });
     }
   }

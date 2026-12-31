@@ -80,14 +80,7 @@ export function compareTimedBaselines(input: {
       const baseMs = baselineMetric[field];
       const curMs = currentMetric[field];
       const deltaPct = baseMs >= 0.05 ? ((curMs - baseMs) / baseMs) * 100 : 0;
-      deltas.push({
-        metric: field,
-        measurement: metric.id,
-        label: metric.label,
-        baselineMs: baseMs,
-        currentMs: curMs,
-        deltaPct,
-      });
+      deltas.push({ metric: field, measurement: metric.id, label: metric.label, baselineMs: baseMs, currentMs: curMs, deltaPct });
       input.details.push(
         `delta ${metric.label} ${field}: ${baseMs.toFixed(2)} → ${curMs.toFixed(2)} ms (${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}%)`,
       );

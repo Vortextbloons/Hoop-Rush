@@ -1,8 +1,19 @@
 import type { Component } from 'svelte';
 import type { RouteId } from '$app/types';
 import type { z } from 'zod';
-import type { ModeId, MultiplayerFormatId, MultiplayerGameKind, MultiplayerMatchSettings, MultiplayerSetup } from '@hoop-rush/data-contracts';
-import type { DexieCapRushRepository, DexieChallengeRepository, DexieHavocRepository, DexieUniverseRepository } from '@hoop-rush/persistence';
+import type {
+  ModeId,
+  MultiplayerFormatId,
+  MultiplayerGameKind,
+  MultiplayerMatchSettings,
+  MultiplayerSetup,
+} from '@hoop-rush/data-contracts';
+import type {
+  DexieCapRushRepository,
+  DexieChallengeRepository,
+  DexieHavocRepository,
+  DexieUniverseRepository,
+} from '@hoop-rush/persistence';
 
 export interface SettingsChoice {
   key: string;
@@ -20,10 +31,7 @@ export interface MultiplayerModeAdapter {
   loadRoom: () => Promise<Component<{ roomId: string }>>;
   loadLastRoomId: () => string | null;
   settingsSchema: z.ZodType<MultiplayerSetup>;
-  startSettings: (
-    format: MultiplayerFormatId,
-    settings: MultiplayerSetup,
-  ) => Promise<MultiplayerMatchSettings>;
+  startSettings: (format: MultiplayerFormatId, settings: MultiplayerSetup) => Promise<MultiplayerMatchSettings>;
   createRoom: (settings: MultiplayerMatchSettings) => Promise<{ roomId: string; code: string }>;
   previewRoom: (code: string) => Promise<{ phase: string }>;
   joinRoom: (code: string) => Promise<{ roomId: string; code: string }>;

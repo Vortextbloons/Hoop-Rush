@@ -1,5 +1,16 @@
-import type { UniverseAwardWinner, UniverseHonorTeam, UniverseSeasonArchive, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
-import { buildUniverseAwardsView, type UniverseAwardRaceView, type UniverseAwardsView, type UniverseHonorTeamView } from '@hoop-rush/engine';
+import type {
+  UniverseAwardWinner,
+  UniverseHonorTeam,
+  UniverseSeasonArchive,
+  UniverseState,
+  FranchiseUniverseTeam,
+} from '@hoop-rush/data-contracts';
+import {
+  buildUniverseAwardsView,
+  type UniverseAwardRaceView,
+  type UniverseAwardsView,
+  type UniverseHonorTeamView,
+} from '@hoop-rush/engine';
 import { teamMapOf } from './universe-presentation-teams.ts';
 
 export type { UniverseAwardRaceView, UniverseAwardsView, UniverseHonorTeamView };
@@ -84,11 +95,7 @@ export function isAllStarTeam(team: UniverseHonorTeam): boolean {
 }
 
 export function isAllLeagueTeam(team: UniverseHonorTeam): boolean {
-  return (
-    team.id.startsWith('all-nba-') ||
-    team.id.startsWith('all-defense-') ||
-    team.id.startsWith('all-rookie-')
-  );
+  return team.id.startsWith('all-nba-') || team.id.startsWith('all-defense-') || team.id.startsWith('all-rookie-');
 }
 
 export function shortBadgeForAward(awardId: string): string | null {
@@ -108,9 +115,7 @@ export function shortBadgeForAward(awardId: string): string | null {
   }
 }
 
-export function sortMajorRaces(
-  races: readonly UniverseAwardRaceView[],
-): readonly UniverseAwardRaceView[] {
+export function sortMajorRaces(races: readonly UniverseAwardRaceView[]): readonly UniverseAwardRaceView[] {
   return [...races].sort((left, right) => {
     const lp = RACE_ORDER.get(left.awardId) ?? 99;
     const rp = RACE_ORDER.get(right.awardId) ?? 99;
@@ -118,20 +123,14 @@ export function sortMajorRaces(
   });
 }
 
-export function splitAllStarTeams(
-  teams: readonly UniverseHonorTeam[],
-): readonly UniverseAllStarConferenceGroup[] {
+export function splitAllStarTeams(teams: readonly UniverseHonorTeam[]): readonly UniverseAllStarConferenceGroup[] {
   const byId = new Map(teams.filter(isAllStarTeam).map((team) => [team.id, team]));
   if (byId.size === 0) return [];
 
   const groups: UniverseAllStarConferenceGroup[] = [];
   for (const conference of ['east', 'west'] as const) {
-    const starterTeam = byId.get(
-      conference === 'east' ? ALL_STAR_SPEC_IDS.eastStarters : ALL_STAR_SPEC_IDS.westStarters,
-    );
-    const reserveTeam = byId.get(
-      conference === 'east' ? ALL_STAR_SPEC_IDS.eastReserves : ALL_STAR_SPEC_IDS.westReserves,
-    );
+    const starterTeam = byId.get(conference === 'east' ? ALL_STAR_SPEC_IDS.eastStarters : ALL_STAR_SPEC_IDS.westStarters);
+    const reserveTeam = byId.get(conference === 'east' ? ALL_STAR_SPEC_IDS.eastReserves : ALL_STAR_SPEC_IDS.westReserves);
     if (starterTeam === undefined && reserveTeam === undefined) continue;
 
     const label = conference === 'east' ? 'Eastern Conference' : 'Western Conference';
@@ -148,11 +147,7 @@ export function splitAllStarTeams(
   return groups;
 }
 
-export function categorizeUniverseAwards(
-  view: UniverseAwardsView,
-  userTeamId: string,
-  hasChampion: boolean,
-): UniverseCategorizedAwards {
+export function categorizeUniverseAwards(view: UniverseAwardsView, userTeamId: string, hasChampion: boolean): UniverseCategorizedAwards {
   const winnerIds = new Set(view.winners.map((winner) => winner.awardId));
   const postseasonRaces = view.races.filter((race) => isFinalsMvpAward(race.awardId));
   const majorRaces = sortMajorRaces(view.races.filter((race) => !isFinalsMvpAward(race.awardId)));
@@ -160,9 +155,7 @@ export function categorizeUniverseAwards(
   const allLeagueTeams = view.teams.filter(isAllLeagueTeam);
   const otherTeams = view.teams.filter((team) => !isAllStarTeam(team) && !isAllLeagueTeam(team));
 
-  const finalsMvpWinner = hasChampion
-    ? (view.winners.find((winner) => isFinalsMvpAward(winner.awardId)) ?? null)
-    : null;
+  const finalsMvpWinner = hasChampion ? (view.winners.find((winner) => isFinalsMvpAward(winner.awardId)) ?? null) : null;
 
   const userHighlights: UniverseUserHighlight[] = [];
   let userWinnerCount = 0;
@@ -236,16 +229,8 @@ export function archiveToAwardsView(archive: UniverseSeasonArchive): UniverseAwa
   return {
     races: archive.awards
       .filter((award) => !isFinalsMvpAward(award.awardId))
-      .map((award) => ({
-        awardId: award.awardId,
-        title: award.title,
-        candidates: [award],
-      })),
-    teams: honorTeams.map((team) => ({
-      id: team.id,
-      title: team.title,
-      players: [...team.players],
-    })),
+      .map((award) => ({ awardId: award.awardId, title: award.title, candidates: [award] })),
+    teams: honorTeams.map((team) => ({ id: team.id, title: team.title, players: [...team.players] })),
     regularFinal: true,
     allStarsFinal: honorTeams.some(isAllStarTeam),
     winners: [...archive.awards],
@@ -262,10 +247,7 @@ export function parseStatChips(statLine: string, maxChips = 5): readonly Univers
     .map((part) => {
       const match = part.match(/^([+-]?\d+(?:\.\d+)?%?)\s+(.+)$/);
       if (match) {
-        return {
-          value: match[1] ?? part,
-          label: (match[2] ?? '').trim(),
-        };
+        return { value: match[1] ?? part, label: (match[2] ?? '').trim() };
       }
       return { value: part, label: '' };
     });
@@ -288,17 +270,12 @@ export function slotLabelForHonorTeam(team: UniverseHonorTeam, index: number): s
   return ['G', 'G', 'F', 'F', 'C'][index] ?? String(index + 1);
 }
 
-export function teamLookupOf(
-  run: Pick<UniverseState, 'teams'>,
-): Map<string, FranchiseUniverseTeam> {
+export function teamLookupOf(run: Pick<UniverseState, 'teams'>): Map<string, FranchiseUniverseTeam> {
   return teamMapOf(run.teams);
 }
 
 export function playoffGamesPlayedCount(run: UniverseState): number {
-  const fromSeries = (run.playoffs?.series ?? []).reduce(
-    (sum, series) => sum + series.games.length,
-    0,
-  );
+  const fromSeries = (run.playoffs?.series ?? []).reduce((sum, series) => sum + series.games.length, 0);
   const fromSeasonGames = run.season.games.filter((game) => game.phase === 'playoff').length;
   return Math.max(fromSeries, fromSeasonGames);
 }
@@ -320,11 +297,7 @@ export function isAwardsNightSeen(
   }
 }
 
-export function markAwardsNightSeen(
-  runId: string,
-  seasonKey: string,
-  storage: Pick<Storage, 'setItem'> | null = safeLocalStorage(),
-): void {
+export function markAwardsNightSeen(runId: string, seasonKey: string, storage: Pick<Storage, 'setItem'> | null = safeLocalStorage()): void {
   if (!storage || !runId || !seasonKey) return;
   try {
     storage.setItem(awardsNightStorageKey(runId, seasonKey), '1');
@@ -334,10 +307,7 @@ export function markAwardsNightSeen(
 }
 
 /** Cheap guards checked before building the full awards view. */
-export function awardsNightAutoOpenReady(
-  run: UniverseState,
-  storage: Pick<Storage, 'getItem'> | null = safeLocalStorage(),
-): boolean {
+export function awardsNightAutoOpenReady(run: UniverseState, storage: Pick<Storage, 'getItem'> | null = safeLocalStorage()): boolean {
   if (run.status === 'fired' || run.status === 'completed') return false;
   if (run.phase !== 'playoffs') return false;
   if (run.playoffs?.championTeamId != null) return false;
@@ -362,9 +332,7 @@ export function shouldAutoOpenAwardsNight(
 export function isReplayAvailableForRun(run: UniverseState, view: UniverseAwardsView): boolean {
   if (view.winners.length > 0) return true;
   if (view.teams.some((team) => team.players.length > 0)) return true;
-  return run.history.some(
-    (entry) => entry.awards.length > 0 || archiveHonorTeamsOf(entry).length > 0,
-  );
+  return run.history.some((entry) => entry.awards.length > 0 || archiveHonorTeamsOf(entry).length > 0);
 }
 
 export interface UniversePostseasonHonorRow {
@@ -419,12 +387,7 @@ export type AwardsNightSlide =
       readonly conferences: readonly UniverseAllStarConferenceGroup[];
       readonly allStarsFinal: boolean;
     }
-  | {
-      readonly id: string;
-      readonly kind: 'honor-teams';
-      readonly label: string;
-      readonly teams: readonly UniverseHonorTeam[];
-    }
+  | { readonly id: string; readonly kind: 'honor-teams'; readonly label: string; readonly teams: readonly UniverseHonorTeam[] }
   | {
       readonly id: string;
       readonly kind: 'finale';
@@ -494,16 +457,9 @@ export function buildAwardsNightSlides(input: {
     });
   }
 
-  const leagueTeams = [...categorized.allLeagueTeams, ...categorized.otherTeams].filter(
-    (team) => team.players.length > 0,
-  );
+  const leagueTeams = [...categorized.allLeagueTeams, ...categorized.otherTeams].filter((team) => team.players.length > 0);
   if (leagueTeams.length > 0) {
-    slides.push({
-      id: `honor-teams:${seasonKey}`,
-      kind: 'honor-teams',
-      label: 'All-League',
-      teams: leagueTeams,
-    });
+    slides.push({ id: `honor-teams:${seasonKey}`, kind: 'honor-teams', label: 'All-League', teams: leagueTeams });
   }
 
   slides.push({

@@ -21,19 +21,12 @@ export interface ResolvePlayerFaceOptions {
   readonly fallbackToDisplayName?: boolean;
 }
 
-export function playerFaceIndex(input: {
-  readonly players: readonly FaceIndexEntry[];
-}): PlayerFaceIndex {
+export function playerFaceIndex(input: { readonly players: readonly FaceIndexEntry[] }): PlayerFaceIndex {
   const byVersion = new Map<string, FaceIndexEntry>();
   const byPlayerId = new Map<string, FaceIndexEntry>();
   const byDisplayName = new Map<string, FaceIndexEntry>();
   for (const entry of input.players) {
-    const version = playerVersionId(
-      entry.playerId,
-      entry.franchiseId,
-      entry.eraId,
-      entry.seasonKey,
-    );
+    const version = playerVersionId(entry.playerId, entry.franchiseId, entry.eraId, entry.seasonKey);
     if (!byVersion.has(version)) byVersion.set(version, entry);
     if (!byPlayerId.has(entry.playerId)) byPlayerId.set(entry.playerId, entry);
     if (!byDisplayName.has(entry.displayName)) byDisplayName.set(entry.displayName, entry);
@@ -80,9 +73,7 @@ export function resolvePlayerFace(
   if (query.franchiseId || query.seasonKey) {
     const scoped = index.entries.find(
       (entry) =>
-        (playerId
-          ? entry.playerId === playerId
-          : options.fallbackToDisplayName && entry.displayName === query.displayName) &&
+        (playerId ? entry.playerId === playerId : options.fallbackToDisplayName && entry.displayName === query.displayName) &&
         (!query.franchiseId || entry.franchiseId === query.franchiseId) &&
         (!query.seasonKey || entry.seasonKey === query.seasonKey),
     );

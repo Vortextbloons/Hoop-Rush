@@ -52,17 +52,12 @@ export function summaryAnchors(anchors: JsonRecord): JsonRecord {
     fieldGoalPct: numberOf(anchors.fieldGoalPct),
     threePointPct: typeof anchors.threePointPct === 'number' ? anchors.threePointPct : null,
     freeThrowPct: numberOf(anchors.freeThrowPct),
-    threePointAttemptRate:
-      typeof anchors.threePointAttemptRate === 'number' ? anchors.threePointAttemptRate : null,
+    threePointAttemptRate: typeof anchors.threePointAttemptRate === 'number' ? anchors.threePointAttemptRate : null,
     freeThrowAttemptRate: numberOf(anchors.freeThrowAttemptRate),
-    threePointPctShrunk:
-      typeof anchors.threePointPctShrunk === 'number' ? anchors.threePointPctShrunk : null,
-    freeThrowPctShrunk:
-      typeof anchors.freeThrowPctShrunk === 'number' ? anchors.freeThrowPctShrunk : null,
-    threePointPctPrior:
-      typeof anchors.threePointPctPrior === 'number' ? anchors.threePointPctPrior : null,
-    freeThrowPctPrior:
-      typeof anchors.freeThrowPctPrior === 'number' ? anchors.freeThrowPctPrior : null,
+    threePointPctShrunk: typeof anchors.threePointPctShrunk === 'number' ? anchors.threePointPctShrunk : null,
+    freeThrowPctShrunk: typeof anchors.freeThrowPctShrunk === 'number' ? anchors.freeThrowPctShrunk : null,
+    threePointPctPrior: typeof anchors.threePointPctPrior === 'number' ? anchors.threePointPctPrior : null,
+    freeThrowPctPrior: typeof anchors.freeThrowPctPrior === 'number' ? anchors.freeThrowPctPrior : null,
     rateShrinkAttempts: Math.round(numberOf(anchors.rateShrinkAttempts, 0)),
   };
 }
@@ -104,15 +99,9 @@ export function playerCandidateBaseOf(input: {
   ].sort();
   const primary =
     override?.primary ??
-    (playable.includes(primaryPositionForSource(player.position))
-      ? primaryPositionForSource(player.position)
-      : (playable[0] ?? 'SF'));
+    (playable.includes(primaryPositionForSource(player.position)) ? primaryPositionForSource(player.position) : (playable[0] ?? 'SF'));
   const secondary = playable.filter((position) => position !== primary);
-  const [canonicalFirstName, canonicalLastName] = canonicalPlayerName(
-    player.externalId,
-    player.firstName,
-    player.lastName,
-  );
+  const [canonicalFirstName, canonicalLastName] = canonicalPlayerName(player.externalId, player.firstName, player.lastName);
   const minutesPerGame = numberOf(player.anchors.minutesPerGame, 0);
   const gamesPlayed = Math.round(numberOf(player.anchors.gamesPlayed, 0));
   const existing = input.draftCatalogByVersion.get(versionId);
@@ -121,30 +110,16 @@ export function playerCandidateBaseOf(input: {
       ? (existing.stamina as JsonRecord)
       : {
           rating: Math.round(
-            clamp(
-              45 +
-                (Math.min(minutesPerGame, 36) / 36) * 28 +
-                (player.age <= 27 ? 8 : player.age <= 31 ? 4 : 0),
-              45,
-              95,
-            ),
+            clamp(45 + (Math.min(minutesPerGame, 36) / 36) * 28 + (player.age <= 27 ? 8 : player.age <= 31 ? 4 : 0), 45, 95),
           ),
           historicalMpg: minutesPerGame,
           derivationVersion: SEASON_STAMINA_VERSION,
         };
   const durability =
-    existing !== undefined &&
-    typeof existing.durability === 'object' &&
-    existing.durability !== null
+    existing !== undefined && typeof existing.durability === 'object' && existing.durability !== null
       ? (existing.durability as JsonRecord)
       : {
-          rating: Math.round(
-            clamp(
-              55 + (Math.min(gamesPlayed, 82) / 82) * 35 - Math.max(0, player.age - 30) * 1.5,
-              45,
-              95,
-            ),
-          ),
+          rating: Math.round(clamp(55 + (Math.min(gamesPlayed, 82) / 82) * 35 - Math.max(0, player.age - 30) * 1.5, 45, 95)),
           derivationVersion: SEASON_DURABILITY_VERSION,
         };
   return {

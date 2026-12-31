@@ -1,4 +1,11 @@
-import type { UniverseCommand, UniverseCommandResult, HotSeatScenarioId, UniverseState, UniverseSetup, Seed } from '@hoop-rush/data-contracts';
+import type {
+  UniverseCommand,
+  UniverseCommandResult,
+  HotSeatScenarioId,
+  UniverseState,
+  UniverseSetup,
+  Seed,
+} from '@hoop-rush/data-contracts';
 import type { HotSeatScenarioRecord, UniverseDraftPlayer, UniverseSaveSummary, UniverseStartingSeason } from './contract.ts';
 import type { ModeClockPort, ModeIdPort, ModeRngPort } from '../runtime/index.ts';
 

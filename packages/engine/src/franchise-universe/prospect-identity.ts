@@ -1,4 +1,21 @@
-import { REQUIRED_RATING_KEYS, type UniverseBodyType, type UniverseCharacterTier, type UniverseCombineMeasurables, type UniverseInjuryHistoryTier, type UniversePlayer, type UniversePlayerIdentity, type UniverseProspectTrait, type UniverseScoutReport, type UniverseWorkEthicTier, type Position, type ProspectSkillRatings, type ScoutingLevel, type SeasonDraftCandidate, type Seed, type SimulationRatings } from '@hoop-rush/data-contracts';
+import {
+  REQUIRED_RATING_KEYS,
+  type UniverseBodyType,
+  type UniverseCharacterTier,
+  type UniverseCombineMeasurables,
+  type UniverseInjuryHistoryTier,
+  type UniversePlayer,
+  type UniversePlayerIdentity,
+  type UniverseProspectTrait,
+  type UniverseScoutReport,
+  type UniverseWorkEthicTier,
+  type Position,
+  type ProspectSkillRatings,
+  type ScoutingLevel,
+  type SeasonDraftCandidate,
+  type Seed,
+  type SimulationRatings,
+} from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
 
 import { clamp } from '../domain/math.ts';
@@ -78,9 +95,7 @@ export function originLabelForEra(draftYear: number, rng: ReturnType<typeof crea
   if (draftYear < 2006) {
     if (roll < 0.22) return 'Prep-to-pro · high school';
     if (roll < 0.38) return pick(rng, INTERNATIONAL_ORIGINS);
-    return roll < 0.62
-      ? `One-and-done · ${pick(rng, COLLEGE_PROGRAMS)}`
-      : `College · ${pick(rng, COLLEGE_PROGRAMS)}`;
+    return roll < 0.62 ? `One-and-done · ${pick(rng, COLLEGE_PROGRAMS)}` : `College · ${pick(rng, COLLEGE_PROGRAMS)}`;
   }
   if (draftYear < 2020) {
     if (roll < 0.5) return `One-and-done · ${pick(rng, COLLEGE_PROGRAMS)}`;
@@ -178,29 +193,14 @@ export function buildProspectIdentity(input: ProspectIdentityInput): UniversePla
 
   const height = input.heightInches ?? 78;
   const weight = input.weightLbs ?? 210;
-  const wingspanInches = Math.round(
-    clamp(height + Math.floor(rng.next() * 8) - (input.primaryPosition === 'PG' ? 2 : 0), 62, 104),
-  );
+  const wingspanInches = Math.round(clamp(height + Math.floor(rng.next() * 8) - (input.primaryPosition === 'PG' ? 2 : 0), 62, 104));
   const standingReachInches = Math.round(clamp(height + 8 + Math.floor(rng.next() * 6), 68, 122));
-  const bodyType = bodyTypeFor(
-    input.primaryPosition,
-    height,
-    weight,
-    wingspanInches,
-    ratings.strength,
-  );
+  const bodyType = bodyTypeFor(input.primaryPosition, height, weight, wingspanInches, ratings.strength);
 
-  const verticalInches =
-    Math.round(clamp(ratings.vertical * 0.38 + (rng.next() * 6 - 3), 18, 48) * 10) / 10;
-  const laneAgilitySeconds =
-    Math.round(clamp(12.4 - ratings.speed * 0.028 + (rng.next() * 0.8 - 0.4), 9.2, 14.5) * 100) /
-    100;
-  const threeQuarterSprintSeconds =
-    Math.round(clamp(3.9 - ratings.speed * 0.011 + (rng.next() * 0.24 - 0.12), 2.7, 4.3) * 100) /
-    100;
-  const benchPressReps = Math.round(
-    clamp(ratings.strength * 0.22 - 4 + (rng.next() * 6 - 3), 0, 32),
-  );
+  const verticalInches = Math.round(clamp(ratings.vertical * 0.38 + (rng.next() * 6 - 3), 18, 48) * 10) / 10;
+  const laneAgilitySeconds = Math.round(clamp(12.4 - ratings.speed * 0.028 + (rng.next() * 0.8 - 0.4), 9.2, 14.5) * 100) / 100;
+  const threeQuarterSprintSeconds = Math.round(clamp(3.9 - ratings.speed * 0.011 + (rng.next() * 0.24 - 0.12), 2.7, 4.3) * 100) / 100;
+  const benchPressReps = Math.round(clamp(ratings.strength * 0.22 - 4 + (rng.next() * 6 - 3), 0, 32));
   const combine: UniverseCombineMeasurables = {
     verticalInches,
     laneAgilitySeconds,
@@ -210,19 +210,11 @@ export function buildProspectIdentity(input: ProspectIdentityInput): UniversePla
     standingReachInches,
   };
 
-  const workEthicScore = Math.round(
-    clamp(52 + (rng.next() * 2 - 1) * 26 + ratings.offensiveIq * 0.12, 5, 99),
-  );
+  const workEthicScore = Math.round(clamp(52 + (rng.next() * 2 - 1) * 26 + ratings.offensiveIq * 0.12, 5, 99));
   const characterScore = Math.round(clamp(55 + (rng.next() * 2 - 1) * 28, 5, 99));
-  const coachabilityScore = Math.round(
-    clamp(Math.round((workEthicScore + characterScore) / 2 + (rng.next() * 16 - 8)), 0, 100),
-  );
+  const coachabilityScore = Math.round(clamp(Math.round((workEthicScore + characterScore) / 2 + (rng.next() * 16 - 8)), 0, 100));
   const competitivenessScore = Math.round(
-    clamp(
-      workEthicScore * 0.55 + characterScore * 0.25 + ratings.steal * 0.2 + (rng.next() * 10 - 5),
-      0,
-      100,
-    ),
+    clamp(workEthicScore * 0.55 + characterScore * 0.25 + ratings.steal * 0.2 + (rng.next() * 10 - 5), 0, 100),
   );
 
   const workEthicTier: UniverseWorkEthicTier =
@@ -271,16 +263,12 @@ export function buildProspectIdentity(input: ProspectIdentityInput): UniversePla
     injuryHistoryTier = durabilityRoll < 0.5 ? 'major-answered' : 'recurrent';
     injuryGamesMissed = rng.nextInt(30, 80);
     injuryHistoryNote =
-      injuryHistoryTier === 'major-answered'
-        ? 'One major injury, fully cleared since'
-        : 'Repeated time missed, needs monitoring';
+      injuryHistoryTier === 'major-answered' ? 'One major injury, fully cleared since' : 'Repeated time missed, needs monitoring';
   } else {
     injuryHistoryTier = durabilityRoll < 0.45 ? 'major-red-flag' : 'recurrent';
     injuryGamesMissed = rng.nextInt(45, 110);
     injuryHistoryNote =
-      injuryHistoryTier === 'major-red-flag'
-        ? 'Major injury history — medical red flag'
-        : 'Chronic availability concerns';
+      injuryHistoryTier === 'major-red-flag' ? 'Major injury history — medical red flag' : 'Chronic availability concerns';
   }
   if (input.staminaRating < 58 && injuryHistoryTier === 'clean') {
     injuryHistoryTier = 'minor';
@@ -297,8 +285,7 @@ export function buildProspectIdentity(input: ProspectIdentityInput): UniversePla
   if (characterTier === 'volatile' || characterTier === 'immature') traits.push('hot-head');
   if (workEthicTier === 'inconsistent' || workEthicTier === 'low') traits.push('needs-structure');
   if (injuryHistoryTier === 'clean' && durability >= 80) traits.push('iron-man');
-  if (injuryHistoryTier === 'major-red-flag' || injuryHistoryTier === 'recurrent')
-    traits.push('raw');
+  if (injuryHistoryTier === 'major-red-flag' || injuryHistoryTier === 'recurrent') traits.push('raw');
   if (ratings.offensiveIq >= 72 && ratings.defensiveIq >= 68) traits.push('film-junkie');
   if (input.age <= 19 && workEthicScore >= 66) traits.push('early-bloomer');
   if (input.age >= 21 && workEthicScore < 66) traits.push('late-bloomer');
@@ -309,8 +296,7 @@ export function buildProspectIdentity(input: ProspectIdentityInput): UniversePla
   // Word the archetype from the comp label when the caller computed one, so
   // the detail line can never call a 7-foot center a "wing" or a "creator".
   // The legacy threshold path stays position-aware for centers/big forwards.
-  const compWord =
-    input.compArchetype === undefined ? undefined : ARCHETYPE_WORDS[input.compArchetype];
+  const compWord = input.compArchetype === undefined ? undefined : ARCHETYPE_WORDS[input.compArchetype];
   const archetypeWord =
     compWord ??
     (input.primaryPosition === 'C'
@@ -404,8 +390,7 @@ export function scoutReportFor(
   seed: Seed,
 ): UniverseScoutReport {
   const rng = createRng(`${seed}:report:${prospectId}:${scoutingLevel}`);
-  const fuzz = (value: number, range: number): number =>
-    Math.round(clamp(value + (rng.next() * 2 - 1) * range, 0, 100));
+  const fuzz = (value: number, range: number): number => Math.round(clamp(value + (rng.next() * 2 - 1) * range, 0, 100));
   const fuzzOptional = (value: number | null, range: number): number | null =>
     value === null ? null : Math.round((value + (rng.next() * 2 - 1) * range) * 10) / 10;
 
@@ -450,19 +435,12 @@ export function scoutReportFor(
       archetypeDetail: identity.archetypeDetail,
       originLabel: identity.originLabel,
       bodyType: identity.bodyType,
-      wingspanInches:
-        rng.next() < 0.55
-          ? Math.round(clamp((identity.wingspanInches ?? 80) + (rng.next() * 4 - 2), 62, 104))
-          : null,
+      wingspanInches: rng.next() < 0.55 ? Math.round(clamp((identity.wingspanInches ?? 80) + (rng.next() * 4 - 2), 62, 104)) : null,
       combine: {
         verticalInches: rng.next() < 0.5 ? fuzzOptional(identity.combine.verticalInches, 3) : null,
-        laneAgilitySeconds:
-          rng.next() < 0.3 ? fuzzOptional(identity.combine.laneAgilitySeconds, 0.35) : null,
-        threeQuarterSprintSeconds:
-          rng.next() < 0.3 ? fuzzOptional(identity.combine.threeQuarterSprintSeconds, 0.15) : null,
-        benchPressReps: verifiedBench
-          ? Math.round(clamp((identity.combine.benchPressReps ?? 10) + (rng.next() * 4 - 2), 0, 35))
-          : null,
+        laneAgilitySeconds: rng.next() < 0.3 ? fuzzOptional(identity.combine.laneAgilitySeconds, 0.35) : null,
+        threeQuarterSprintSeconds: rng.next() < 0.3 ? fuzzOptional(identity.combine.threeQuarterSprintSeconds, 0.15) : null,
+        benchPressReps: verifiedBench ? Math.round(clamp((identity.combine.benchPressReps ?? 10) + (rng.next() * 4 - 2), 0, 35)) : null,
         wingspanInches: identity.wingspanInches,
         standingReachInches: rng.next() < 0.4 ? identity.combine.standingReachInches : null,
       },
@@ -478,13 +456,8 @@ export function scoutReportFor(
       competitivenessScore: fuzz(identity.competitivenessScore, 14),
       injuryHistoryTier: identity.injuryHistoryTier,
       injuryHistoryNote: identity.injuryHistoryNote,
-      injuryGamesMissed:
-        rng.next() < 0.7
-          ? Math.round(clamp(identity.injuryGamesMissed + (rng.next() * 10 - 5), 0, 240))
-          : null,
-      traits: identity.traits.filter(
-        (trait) => trait === 'raw' || trait === 'polished' || trait === 'iron-man',
-      ),
+      injuryGamesMissed: rng.next() < 0.7 ? Math.round(clamp(identity.injuryGamesMissed + (rng.next() * 10 - 5), 0, 240)) : null,
+      traits: identity.traits.filter((trait) => trait === 'raw' || trait === 'polished' || trait === 'iron-man'),
     };
   }
 
@@ -500,9 +473,7 @@ export function scoutReportFor(
       laneAgilitySeconds: fuzzOptional(identity.combine.laneAgilitySeconds, 0.12),
       threeQuarterSprintSeconds: fuzzOptional(identity.combine.threeQuarterSprintSeconds, 0.06),
       benchPressReps:
-        identity.combine.benchPressReps === null
-          ? null
-          : Math.round(clamp(identity.combine.benchPressReps + (rng.next() * 2 - 1), 0, 35)),
+        identity.combine.benchPressReps === null ? null : Math.round(clamp(identity.combine.benchPressReps + (rng.next() * 2 - 1), 0, 35)),
       wingspanInches: identity.wingspanInches,
       standingReachInches: identity.combine.standingReachInches,
     },
@@ -547,8 +518,7 @@ export type HistoricalArchetype =
   | 'volatile-spark'
   | 'steady-pro';
 
-export type HistoricalGrowthCurve =
-  'early-peak' | 'standard-peak' | 'late-bloom' | 'ageless-plateau' | 'boom-or-bust';
+export type HistoricalGrowthCurve = 'early-peak' | 'standard-peak' | 'late-bloom' | 'ageless-plateau' | 'boom-or-bust';
 
 export interface HistoricalCareerFacts {
   /** Distinct catalog seasons observed for this player (longevity proxy). */
@@ -586,9 +556,7 @@ function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 /** Single-season career facts for builders that only see one catalog row. */
-export function careerFactsForCandidate(
-  candidate: Pick<SeasonDraftCandidate, 'anchors'>,
-): HistoricalCareerFacts {
+export function careerFactsForCandidate(candidate: Pick<SeasonDraftCandidate, 'anchors'>): HistoricalCareerFacts {
   const anchors = candidate.anchors;
   const played = anchors?.gamesPlayed ?? 0;
   return {
@@ -695,12 +663,8 @@ export function deriveHistoricalIdentity(
       jitter(),
   );
   const coachabilityScore = clampScore(56 + workEthicScore * 0.22 - egoScore * 0.16 + jitter());
-  const competitivenessScore = clampScore(
-    workEthicScore * 0.48 + egoScore * 0.3 + ratings.steal * 0.16 + jitter(),
-  );
-  const characterScore = clampScore(
-    mentorAuraScore * 0.36 + coachabilityScore * 0.42 + (volatilityScore < 48 ? 10 : -4) + jitter(),
-  );
+  const competitivenessScore = clampScore(workEthicScore * 0.48 + egoScore * 0.3 + ratings.steal * 0.16 + jitter());
+  const characterScore = clampScore(mentorAuraScore * 0.36 + coachabilityScore * 0.42 + (volatilityScore < 48 ? 10 : -4) + jitter());
 
   const headroom = Math.round(player.potentialOverall) - Math.round(overall);
   let archetype: HistoricalArchetype = 'steady-pro';
@@ -715,12 +679,7 @@ export function deriveHistoricalIdentity(
     (mentorAuraScore >= 40 || ratings.defensiveIq >= 70)
   ) {
     archetype = 'ironman-floor-raiser';
-  } else if (
-    player.age >= 29 &&
-    egoScore < 56 &&
-    ratings.offensiveIq >= 70 &&
-    mentorAuraScore >= 38
-  ) {
+  } else if (player.age >= 29 && egoScore < 56 && ratings.offensiveIq >= 70 && mentorAuraScore >= 38) {
     archetype = 'quiet-craft-vet';
   } else if (player.trajectory === 'Late Bloomer' && ratings.offensiveIq >= 66) {
     archetype = 'late-blooming-craft';
@@ -778,9 +737,7 @@ function historicalCharacterTierFor(score: number): UniversePlayerIdentity['char
   return 'immature';
 }
 
-function historicalInjuryTierFor(
-  injuryPronenessScore: number,
-): UniversePlayerIdentity['injuryHistoryTier'] {
+function historicalInjuryTierFor(injuryPronenessScore: number): UniversePlayerIdentity['injuryHistoryTier'] {
   if (injuryPronenessScore <= 15) return 'clean';
   if (injuryPronenessScore <= 32) return 'minor';
   if (injuryPronenessScore <= 52) return 'recurrent';
@@ -794,13 +751,8 @@ function historicalInjuryTierFor(
  * aging resistance, and injury tiers exactly as it would for a prospect.
  * Any pre-existing identity detail (body/combine) is preserved.
  */
-export function historicalSchemaIdentityFor(
-  profile: HistoricalIdentityProfile,
-  player: UniversePlayer,
-): UniversePlayerIdentity {
-  const sorted = [...REQUIRED_RATING_KEYS].sort(
-    (left, right) => player.detailedRatings[right] - player.detailedRatings[left],
-  );
+export function historicalSchemaIdentityFor(profile: HistoricalIdentityProfile, player: UniversePlayer): UniversePlayerIdentity {
+  const sorted = [...REQUIRED_RATING_KEYS].sort((left, right) => player.detailedRatings[right] - player.detailedRatings[left]);
   const traits: UniversePlayerIdentity['traits'] = [];
   if (profile.workEthicScore >= 70) traits.push('gym-rat');
   if (profile.mentorAuraScore >= 68) traits.push('locker-room-glue');

@@ -6,11 +6,7 @@
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import HavocSquadReport from './HavocSquadReport.svelte';
   import HavocLineupLock from './HavocLineupLock.svelte';
-  import {
-    havocComparisonStatusLabel,
-    havocRecordLabel,
-    mutationEntriesSummary,
-  } from './havoc-presentation';
+  import { havocComparisonStatusLabel, havocRecordLabel, mutationEntriesSummary } from './havoc-presentation';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
@@ -32,12 +28,7 @@
 </script>
 
 <PageShell as="section" width="xl" padding="lg" data-havoc-run-detail>
-  <a
-    href={resolve('havoc/history/')}
-    class="font-mono text-xs text-muted-foreground underline-offset-4 hover:underline"
-  >
-    ← Run history
-  </a>
+  <a href={resolve('havoc/history/')} class="font-mono text-xs text-muted-foreground underline-offset-4 hover:underline"> ← Run history </a>
 
   {#if state.detailLoading}
     <p class="mt-6 font-mono text-sm text-muted-foreground" aria-live="polite">Loading run…</p>
@@ -52,9 +43,7 @@
         title={`${havocRecordLabel(run.havocWins, run.havocLosses)}${run.perfectSeason ? ' · 82–0' : ''}`}
       >
         {#snippet actions()}
-          {#if run.completionState === 'abandoned'}<Badge tone="neutral">
-              Unsuccessful run preserved
-            </Badge>{/if}
+          {#if run.completionState === 'abandoned'}<Badge tone="neutral">Unsuccessful run preserved</Badge>{/if}
         {/snippet}
       </PageHeader>
       <p class="mt-1 text-sm text-muted-foreground" data-havoc-detail-comparison-status>
@@ -73,18 +62,8 @@
         <Panel as="section" padding="md">
           <SectionHeading title="Record" level={2} size="sm" />
           <StatGrid class="mt-3" columns={2} mobile={2} gap="md">
-            <StatTile
-              label="Havoc record"
-              size="sm"
-              valueClass="font-mono"
-              value={havocRecordLabel(run.havocWins, run.havocLosses)}
-            />
-            <StatTile
-              label="Normal record"
-              size="sm"
-              valueClass="font-mono"
-              data-havoc-detail-normal-record
-            >
+            <StatTile label="Havoc record" size="sm" valueClass="font-mono" value={havocRecordLabel(run.havocWins, run.havocLosses)} />
+            <StatTile label="Normal record" size="sm" valueClass="font-mono" data-havoc-detail-normal-record>
               {#if comparisonComplete && comparison !== null}
                 {havocRecordLabel(comparison.normal.wins, comparison.normal.losses)}
               {:else}
@@ -137,9 +116,7 @@
           <ul class="mt-3 flex flex-col gap-2">
             {#each run.lineup as slot (slot.slot)}
               <li class="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1">
-                <span
-                  class="w-8 shrink-0 font-mono text-xs font-bold text-muted-foreground uppercase"
-                >
+                <span class="w-8 shrink-0 font-mono text-xs font-bold text-muted-foreground uppercase">
                   {slot.slot}
                 </span>
                 <div class="min-w-0 flex-1">

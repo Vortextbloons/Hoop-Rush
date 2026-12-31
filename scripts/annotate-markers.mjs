@@ -7,9 +7,7 @@ const ROOT = process.cwd();
 const POOLS_DIR = join(ROOT, 'apps', 'web', 'static', 'data', 'pools');
 const CACHE_PATH = join(ROOT, '.raw_nba_cache', 'nba_headshot_status.json');
 const PHOTO_CACHE_PATH = join(ROOT, '.raw_nba_cache', 'wikipedia_photos.json');
-const wikipediaPhotos = existsSync(PHOTO_CACHE_PATH)
-  ? JSON.parse(readFileSync(PHOTO_CACHE_PATH, 'utf8'))
-  : {};
+const wikipediaPhotos = existsSync(PHOTO_CACHE_PATH) ? JSON.parse(readFileSync(PHOTO_CACHE_PATH, 'utf8')) : {};
 const FALLBACK_CACHE_PATH = join(ROOT, '.raw_nba_cache', 'fallback_photos.json');
 const photos = {
   ...(existsSync(FALLBACK_CACHE_PATH) ? JSON.parse(readFileSync(FALLBACK_CACHE_PATH, 'utf8')) : {}),
@@ -20,8 +18,7 @@ const CONCURRENCY = 8;
 const REQUEST_TIMEOUT_MS = 15000;
 const MAX_ATTEMPTS = 3;
 const HEADSHOT_URL = 'https://cdn.nba.com/headshots/nba/latest/1040x760/{id}.png';
-const USER_AGENT =
-  'HoopRush/1.0 (https://github.com/Vortextbloons/Hoop-Rush; build-time asset resolver)';
+const USER_AGENT = 'HoopRush/1.0 (https://github.com/Vortextbloons/Hoop-Rush; build-time asset resolver)';
 const httpAgent = new http.Agent({ keepAlive: true, maxSockets: CONCURRENCY });
 const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: CONCURRENCY });
 
@@ -52,26 +49,16 @@ function requestOnce(url, redirects = 0) {
     const client = isHttp ? http : https;
     const req = client.request(
       target,
-      {
-        method: 'HEAD',
-        agent: isHttp ? httpAgent : httpsAgent,
-        headers: { 'User-Agent': USER_AGENT },
-      },
+      { method: 'HEAD', agent: isHttp ? httpAgent : httpsAgent, headers: { 'User-Agent': USER_AGENT } },
       (res) => {
         res.resume();
-        if (
-          res.statusCode >= 300 &&
-          res.statusCode < 400 &&
-          res.headers.location &&
-          redirects < 5
-        ) {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects < 5) {
           const next = new URL(res.headers.location, target).toString();
           resolve(requestOnce(next, redirects + 1));
           return;
         }
         const rawLength = res.headers['content-length'];
-        const contentLength =
-          rawLength === undefined || Array.isArray(rawLength) ? null : Number(rawLength);
+        const contentLength = rawLength === undefined || Array.isArray(rawLength) ? null : Number(rawLength);
         resolve({ status: res.statusCode ?? 0, contentLength });
       },
     );
@@ -233,9 +220,7 @@ for (const name of files) {
 }
 saveCache();
 if (unknownIds.size > 0) {
-  process.stdout.write(
-    `warning: ${unknownIds.size} player(s) could not be checked; existing flags left unchanged\n`,
-  );
+  process.stdout.write(`warning: ${unknownIds.size} player(s) could not be checked; existing flags left unchanged\n`);
   process.exitCode = 1;
 }
 process.stdout.write(`done: ${annotated} pools annotated, ${upToDate} up-to-date\n`);

@@ -17,10 +17,7 @@
     onRetryH2H,
   }: {
     mode: FixedFiveRoomMode;
-    progress?: {
-      completed: number;
-      total: number;
-    } | null;
+    progress?: { completed: number; total: number } | null;
     entries?: FixedFiveWorkerResultEntry[];
     selfId?: 'p1' | 'p2';
     h2hPendingGame?: number | null;
@@ -154,13 +151,7 @@
           label = `G${g.gameNumber}`;
         }
         const opponent = entry.tag === 'h2h' ? 'H2H' : (g.away.displayName ?? 'OPP');
-        return {
-          label,
-          score: `${home}–${away}`,
-          youWon,
-          opponent,
-          key: `${entry.tag}-${g.gameNumber}`,
-        };
+        return { label, score: `${home}–${away}`, youWon, opponent, key: `${entry.tag}-${g.gameNumber}` };
       });
   });
   function laneName(id: 'p1' | 'p2'): string {
@@ -170,16 +161,12 @@
 
 {#snippet h2hControls()}
   {#if h2hPendingGame !== null}
-    <div
-      class="flex flex-wrap items-center justify-between gap-3 border-y border-primary/30 bg-primary/5 px-4 py-3"
-    >
+    <div class="flex flex-wrap items-center justify-between gap-3 border-y border-primary/30 bg-primary/5 px-4 py-3">
       <p class="text-sm text-muted-foreground" role="status">
         Head-to-head game {h2hPendingGame} is next. Continue when you're ready.
       </p>
       {#if onContinueH2H}
-        <Button size="sm" class="min-h-11" onclick={onContinueH2H}>
-          Continue to head-to-head game
-        </Button>
+        <Button size="sm" class="min-h-11" onclick={onContinueH2H}>Continue to head-to-head game</Button>
       {/if}
     </div>
   {:else if h2hError || h2hSimulatingGame !== null}
@@ -196,9 +183,7 @@
         </p>
       {/if}
       {#if onRetryH2H}
-        <Button tone="secondary" size="sm" class="min-h-11" onclick={onRetryH2H}>
-          Retry head-to-head game
-        </Button>
+        <Button tone="secondary" size="sm" class="min-h-11" onclick={onRetryH2H}>Retry head-to-head game</Button>
       {/if}
     </div>
   {/if}
@@ -208,13 +193,7 @@
   {#if ticker.length > 0}
     <ul class="grid gap-2 sm:grid-cols-3" aria-label="Latest games">
       {#each ticker as t (t.key)}
-        <li
-          class="ticker-card {t.youWon === null
-            ? ''
-            : t.youWon
-              ? 'ticker-card--win'
-              : 'ticker-card--loss'}"
-        >
+        <li class="ticker-card {t.youWon === null ? '' : t.youWon ? 'ticker-card--win' : 'ticker-card--loss'}">
           <span class="font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
             {t.label}
           </span>
@@ -245,13 +224,7 @@
     <span class="scorebug-team scorebug-team--you">
       <span class="scorebug-abbr">YOU</span>
       <span class="scorebug-num">
-        {isDuel
-          ? selfId === 'p1'
-            ? duelScore.p1
-            : duelScore.p2
-          : selfId === 'p1'
-            ? sharedLive.p1Wins
-            : sharedLive.p2Wins}
+        {isDuel ? (selfId === 'p1' ? duelScore.p1 : duelScore.p2) : selfId === 'p1' ? sharedLive.p1Wins : sharedLive.p2Wins}
       </span>
     </span>
     <span class="scorebug-mid">
@@ -267,13 +240,7 @@
     </span>
     <span class="scorebug-team scorebug-team--opp">
       <span class="scorebug-num">
-        {isDuel
-          ? selfId === 'p1'
-            ? duelScore.p2
-            : duelScore.p1
-          : selfId === 'p1'
-            ? sharedLive.p2Wins
-            : sharedLive.p1Wins}
+        {isDuel ? (selfId === 'p1' ? duelScore.p2 : duelScore.p1) : selfId === 'p1' ? sharedLive.p2Wins : sharedLive.p1Wins}
       </span>
       <span class="scorebug-abbr">OPP</span>
     </span>
@@ -285,20 +252,14 @@
       <div class="showdown-duel">
         <div class="duel-lane">
           <p class="ui-label text-muted-foreground">{laneName('p1')}</p>
-          <p
-            class="font-display text-5xl font-extrabold tabular-nums sm:text-6xl"
-            aria-live="polite"
-          >
+          <p class="font-display text-5xl font-extrabold tabular-nums sm:text-6xl" aria-live="polite">
             {duelScore.p1}
           </p>
         </div>
         <div class="vs-puck" aria-hidden="true"><span>VS</span></div>
         <div class="duel-lane">
           <p class="ui-label text-muted-foreground">{laneName('p2')}</p>
-          <p
-            class="font-display text-5xl font-extrabold tabular-nums sm:text-6xl"
-            aria-live="polite"
-          >
+          <p class="font-display text-5xl font-extrabold tabular-nums sm:text-6xl" aria-live="polite">
             {duelScore.p2}
           </p>
         </div>
@@ -306,22 +267,14 @@
       <ol class="mt-2 flex items-center justify-center gap-2" aria-label="Duel series progress">
         {#each duelDots as dot, i (i)}
           <li
-            class="duel-dot {dot.winner === null
-              ? ''
-              : dot.winner === selfId
-                ? 'duel-dot--win'
-                : 'duel-dot--loss'}"
-            title={dot.winner === null
-              ? `Game ${i + 1} pending`
-              : `Game ${i + 1}: ${dot.winner === selfId ? 'you' : 'opp'}`}
+            class="duel-dot {dot.winner === null ? '' : dot.winner === selfId ? 'duel-dot--win' : 'duel-dot--loss'}"
+            title={dot.winner === null ? `Game ${i + 1} pending` : `Game ${i + 1}: ${dot.winner === selfId ? 'you' : 'opp'}`}
           >
             {#if dot.winner !== null}{dot.winner === selfId ? 'W' : 'L'}{:else}{i + 1}{/if}
           </li>
         {/each}
       </ol>
-      <p class="mt-2 text-center text-xs text-muted-foreground" role="status">
-        First to four wins the series.
-      </p>
+      <p class="mt-2 text-center text-xs text-muted-foreground" role="status">First to four wins the series.</p>
       <div class="mt-4">{@render h2hControls()}</div>
       <div class="mt-4">{@render latestGames()}</div>
       {@render gameLog()}
@@ -333,18 +286,10 @@
         title="Your season, game by game"
         metrics={[
           { label: 'Your record', value: `${String(selfWins)}–${String(selfLosses)}` },
-          {
-            label: 'Differential',
-            value: selfDiffLabel,
-          },
-          {
-            label: 'Head-to-head',
-            value: `${selfId === 'p1' ? sharedLive.h2hP1 : sharedLive.h2hP2} wins`,
-          },
+          { label: 'Differential', value: selfDiffLabel },
+          { label: 'Head-to-head', value: `${selfId === 'p1' ? sharedLive.h2hP1 : sharedLive.h2hP2} wins` },
         ]}
-        statusLabel={calendar.nextGame === null
-          ? 'Season complete'
-          : `Game ${String(calendar.nextGame.gameNumber)} of 82`}
+        statusLabel={calendar.nextGame === null ? 'Season complete' : `Game ${String(calendar.nextGame.gameNumber)} of 82`}
         months={calendar.months}
         games={calendar.games}
         label="Your 82-game schedule"

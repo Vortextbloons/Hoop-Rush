@@ -30,11 +30,7 @@ function playerBoxScoreOf(line: PlayerBoxLine): PlayerBoxScore {
     fieldGoals: { made: line.fieldGoalsMade, attempted: line.fieldGoalsAttempted },
     threes: { made: line.threesMade, attempted: line.threesAttempted },
     freeThrows: { made: line.freeThrowsMade, attempted: line.freeThrowsAttempted },
-    rebounds: {
-      total: line.rebounds,
-      offensive: line.offensiveRebounds,
-      defensive: line.defensiveRebounds,
-    },
+    rebounds: { total: line.rebounds, offensive: line.offensiveRebounds, defensive: line.defensiveRebounds },
     assists: line.assists,
     steals: line.steals,
     blocks: line.blocks,

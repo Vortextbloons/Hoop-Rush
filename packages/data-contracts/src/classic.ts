@@ -8,10 +8,7 @@ export const classicVariantSchema = z.enum(['ratings', 'ball-knowledge']);
 export type ClassicVariant = z.infer<typeof classicVariantSchema>;
 export const classicRoundSchema = z.number().int().min(1).max(5);
 export const classicDraftStatusSchema = z.enum(['drafting', 'complete']);
-export const classicRollContextSchema = z.object({
-  franchiseId: franchiseIdSchema,
-  eraId: eraIdSchema,
-});
+export const classicRollContextSchema = z.object({ franchiseId: franchiseIdSchema, eraId: eraIdSchema });
 export type ClassicRollContext = z.infer<typeof classicRollContextSchema>;
 export const classicRerollStateSchema = z.object({
   franchiseSpent: z.boolean(),
@@ -54,10 +51,7 @@ export const classicCompletedDraftSchema = z.object({
   picks: z.array(classicPickSchema).length(5),
 });
 export type ClassicCompletedDraft = z.infer<typeof classicCompletedDraftSchema>;
-export const classicCatalogPlayerSchema = z.object({
-  playerId: playerIdSchema,
-  positions: positionUnionSchema,
-});
+export const classicCatalogPlayerSchema = z.object({ playerId: playerIdSchema, positions: positionUnionSchema });
 export const classicCatalogEntrySchema = z.object({
   franchiseId: franchiseIdSchema,
   eraId: eraIdSchema,

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 
 export const REWRITE_ACHIEVEMENT_IDS = [
   'rewrite-takeover',
@@ -12,9 +13,22 @@ export const REWRITE_ACHIEVEMENT_IDS = [
   'rewrite-dominant-postseason',
 ] as const;
 
-export type RewriteAchievementId = (typeof REWRITE_ACHIEVEMENT_IDS)[number];export const REWRITE_ACHIEVEMENT_CATALOG: Readonly<
-  Record<RewriteAchievementId, RewriteAchievementDefinition>
-> = {
+export type RewriteAchievementId = (typeof REWRITE_ACHIEVEMENT_IDS)[number];
+
+export const rewriteAchievementIdSchema = z.enum(REWRITE_ACHIEVEMENT_IDS);
+
+export type RewriteAchievementCategory = 'rewrite';
+
+export type RewriteAchievementRarity = 'rare' | 'epic' | 'legendary' | 'mythic';
+
+export interface RewriteAchievementDefinition {
+  readonly name: string;
+  readonly description: string;
+  readonly category: RewriteAchievementCategory;
+  readonly rarity: RewriteAchievementRarity;
+}
+
+export const REWRITE_ACHIEVEMENT_CATALOG: Readonly<Record<RewriteAchievementId, RewriteAchievementDefinition>> = {
   'rewrite-takeover': {
     name: 'Rewrite Takeover',
     description: 'Win the championship in any Rewrite scenario.',
@@ -71,9 +85,11 @@ export type RewriteAchievementId = (typeof REWRITE_ACHIEVEMENT_IDS)[number];expo
   },
   'rewrite-dominant-postseason': {
     name: 'Dominant Postseason',
-    description:
-      'Win the championship with at least 12 playoff wins and a +75 or better playoff point differential.',
+    description: 'Win the championship with at least 12 playoff wins and a +75 or better playoff point differential.',
     category: 'rewrite',
     rarity: 'legendary',
   },
 };
+
+export const rewriteAchievementUnlockSchema = z.object({ id: rewriteAchievementIdSchema, evidence: z.string().min(1).max(250) });
+export type RewriteAchievementUnlock = z.infer<typeof rewriteAchievementUnlockSchema>;

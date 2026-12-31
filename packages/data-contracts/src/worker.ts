@@ -11,13 +11,8 @@ export const workerSimulateRequestSchema = z.object({
   profile: eraSimulationProfileSchema,
   engineVersion: z.string().min(1).max(64),
 });
-export const workerCancelRequestSchema = z.object({
-  ...workerEnvelopeShape(WORKER_WIRE_SCHEMA_VERSION, 'cancel'),
-});
-export const workerRequestSchema = z.discriminatedUnion('type', [
-  workerSimulateRequestSchema,
-  workerCancelRequestSchema,
-]);
+export const workerCancelRequestSchema = z.object({ ...workerEnvelopeShape(WORKER_WIRE_SCHEMA_VERSION, 'cancel') });
+export const workerRequestSchema = z.discriminatedUnion('type', [workerSimulateRequestSchema, workerCancelRequestSchema]);
 export const workerResultsMessageSchema = z.object({
   ...workerEnvelopeShape(WORKER_WIRE_SCHEMA_VERSION, 'results'),
   fromGameNumber: z.number().int().min(1).max(82),

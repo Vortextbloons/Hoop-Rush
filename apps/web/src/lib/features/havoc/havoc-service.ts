@@ -1,5 +1,11 @@
 import { HavocSession, type HavocRunnerPort, type HavocRunRepositoryPort, type HavocService } from '@hoop-rush/application/havoc';
-import { idSchema, type EraSimulationProfile, type HoopRushManifest, type OpponentBracket, type SeasonDraftCatalog } from '@hoop-rush/data-contracts';
+import {
+  idSchema,
+  type EraSimulationProfile,
+  type HoopRushManifest,
+  type OpponentBracket,
+  type SeasonDraftCatalog,
+} from '@hoop-rush/data-contracts';
 import { getManifest } from '#lib/data.js';
 import { newRequestId, newSeasonId, seasonRootSeed } from '#lib/ids.js';
 import { getPersistence } from '#lib/persistence.js';
@@ -40,9 +46,7 @@ function profileAwareHavocRepository(repository: HavocRunRepositoryPort): HavocR
 
 export function createHavocService(options: CreateHavocServiceOptions = {}): HavocService {
   const baseRepository = options.repository ?? getPersistence().havocRepository;
-  const repository = options.repository
-    ? baseRepository
-    : profileAwareHavocRepository(baseRepository);
+  const repository = options.repository ? baseRepository : profileAwareHavocRepository(baseRepository);
   return new HavocSession({
     repository,
     runner: options.runner ?? new HavocRunner(),

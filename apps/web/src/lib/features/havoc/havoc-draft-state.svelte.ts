@@ -21,8 +21,7 @@ export class HavocDraftController {
 
   private setError(error: unknown): void {
     this.unsupportedSave =
-      (error instanceof HavocLoadError && error.code === 'unsupported') ||
-      (error instanceof SaveLoadError && error.kind === 'unsupported');
+      (error instanceof HavocLoadError && error.code === 'unsupported') || (error instanceof SaveLoadError && error.kind === 'unsupported');
     this.error = errorMessageOf(error);
   }
 
@@ -41,10 +40,7 @@ export class HavocDraftController {
   }
 
   private async runCommand(
-    command: () => Promise<{
-      status: 'accepted' | 'rejected';
-      rejection: { message: string } | null;
-    }>,
+    command: () => Promise<{ status: 'accepted' | 'rejected'; rejection: { message: string } | null }>,
   ): Promise<boolean> {
     if (this.busy) return false;
     this.busy = true;

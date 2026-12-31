@@ -1,8 +1,44 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { isAbsolute, resolve } from 'node:path';
-import { ENGINE_VERSION, adaptCapRushCatalog, applyCapRushCommand, buildCapRushCatalogIndex, buildCapRushConferenceStandings, capRushConferencePostseasonStep, capRushLeagueFieldOfLocked, capRushOfferLegalCardIds, capRushUserLeagueGameOf, createCapRushDraftState, createEngineContext, simulateCapRushGame, simulateCapRushLeagueSlot, simulateCapRushPlayoffGame, type CapRushStandingsGame } from '@hoop-rush/engine';
-import { CAP_RUSH_SCHEMA_VERSION, CAP_RUSH_RULES_VERSION, CAP_RUSH_SALARY_CURVE_VERSION, CAP_RUSH_SEED_DERIVATION_VERSION, POSITIONS, capRushAcceptGameCommandSchema, capRushAcceptLeagueGamesCommandSchema, capRushAcceptPlayoffGameCommandSchema, capRushAcceptStandingsCommandSchema, capRushFinalizePostseasonCommandSchema, capRushFinalizeSeasonCommandSchema, commandIdSchema, idSchema, opponentBracketSchema, seedFromString, seedSchema, seasonDraftCatalogIdentityHash, type CapRushCommand, type CapRushLeagueGame } from '@hoop-rush/data-contracts';
+import {
+  ENGINE_VERSION,
+  adaptCapRushCatalog,
+  applyCapRushCommand,
+  buildCapRushCatalogIndex,
+  buildCapRushConferenceStandings,
+  capRushConferencePostseasonStep,
+  capRushLeagueFieldOfLocked,
+  capRushOfferLegalCardIds,
+  capRushUserLeagueGameOf,
+  createCapRushDraftState,
+  createEngineContext,
+  simulateCapRushGame,
+  simulateCapRushLeagueSlot,
+  simulateCapRushPlayoffGame,
+  type CapRushStandingsGame,
+} from '@hoop-rush/engine';
+import {
+  CAP_RUSH_SCHEMA_VERSION,
+  CAP_RUSH_RULES_VERSION,
+  CAP_RUSH_SALARY_CURVE_VERSION,
+  CAP_RUSH_SEED_DERIVATION_VERSION,
+  POSITIONS,
+  capRushAcceptGameCommandSchema,
+  capRushAcceptLeagueGamesCommandSchema,
+  capRushAcceptPlayoffGameCommandSchema,
+  capRushAcceptStandingsCommandSchema,
+  capRushFinalizePostseasonCommandSchema,
+  capRushFinalizeSeasonCommandSchema,
+  commandIdSchema,
+  idSchema,
+  opponentBracketSchema,
+  seedFromString,
+  seedSchema,
+  seasonDraftCatalogIdentityHash,
+  type CapRushCommand,
+  type CapRushLeagueGame,
+} from '@hoop-rush/data-contracts';
 import { parseCount } from '../args.ts';
 import { compareTimedBaselines, timingStats, type BaselineMetric, type TimedMetric } from '../benchmark-support.ts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
@@ -39,13 +75,7 @@ interface RunResult {
     postseasonSteps: number;
     postseasonRounds: number;
   };
-  markers: {
-    championTeamId: string | null;
-    userOutcome: string;
-    seasonLastResultDigest: string;
-    isolations: number;
-    strikes: number;
-  };
+  markers: { championTeamId: string | null; userOutcome: string; seasonLastResultDigest: string; isolations: number; strikes: number };
   payrollDollars: number;
   payrollStatus: 'under-cap' | 'first-apron' | 'second-apron';
   auditFailures: number;
@@ -66,14 +96,9 @@ function bootstrap() {
   const profile = data.eraProfile('2010s');
   const bracketEntry = manifest.bracket;
   const catalogEntry = manifest.draftCatalog;
-  const profileEntry = manifest.eraSimulationProfiles.find(
-    (entry) => entry.eraId === profile.eraId,
-  );
-  if (!bracketEntry || !catalogEntry || !profileEntry)
-    throw new Error('missing packaged artifacts');
-  const bracket = opponentBracketSchema.parse(
-    JSON.parse(readFileSync(resolve(dir, bracketEntry.url), 'utf8')) as unknown,
-  );
+  const profileEntry = manifest.eraSimulationProfiles.find((entry) => entry.eraId === profile.eraId);
+  if (!bracketEntry || !catalogEntry || !profileEntry) throw new Error('missing packaged artifacts');
+  const bracket = opponentBracketSchema.parse(JSON.parse(readFileSync(resolve(dir, bracketEntry.url), 'utf8')) as unknown);
   const source = {
     catalogVersion: catalog.catalogVersion,
     catalogHash: seasonDraftCatalogIdentityHash(catalogEntry),
@@ -108,10 +133,7 @@ function bootstrap() {
   };
 }
 
-function draftState(
-  fixtures: ReturnType<typeof bootstrap>,
-  policy: Policy,
-): ReturnType<typeof createCapRushDraftState> {
+function draftState(fixtures: ReturnType<typeof bootstrap>, policy: Policy): ReturnType<typeof createCapRushDraftState> {
   const { index, lockSources, versionSet, source } = fixtures;
   const runSeed = seedSchema.parse(seedFromString(`cap-rush-benchmark-v1:${policy}`));
   let state = createCapRushDraftState(
@@ -149,43 +171,25 @@ function draftState(
           ? right.salaryDollars - left.salaryDollars ||
             right.source.originalOverall - left.source.originalOverall ||
             left.cardId.localeCompare(right.cardId)
-          : Math.abs(left.source.originalOverall - 85) -
-              Math.abs(right.source.originalOverall - 85) ||
+          : Math.abs(left.source.originalOverall - 85) - Math.abs(right.source.originalOverall - 85) ||
             left.cardId.localeCompare(right.cardId),
       );
     const card = legal[0];
     if (!card) throw new Error('no legal card');
-    apply({
-      ...base(),
-      command: 'sign-cap-rush-card',
-      offerId: offer.offerId,
-      cardId: card.cardId,
-    });
+    apply({ ...base(), command: 'sign-cap-rush-card', offerId: offer.offerId, cardId: card.cardId });
   }
   if (state.spin.status === 'pending') apply({ ...base(), command: 'skip-cap-rush-spin' });
-  apply({
-    ...base(),
-    command: 'lock-cap-rush-lineup',
-    picks: state.picks.map((pick) => ({ slot: pick.slot, cardId: pick.card.cardId })),
-  });
+  apply({ ...base(), command: 'lock-cap-rush-lineup', picks: state.picks.map((pick) => ({ slot: pick.slot, cardId: pick.card.cardId })) });
   return state;
 }
 
-function runPolicy(
-  fixtures: ReturnType<typeof bootstrap>,
-  policy: Policy,
-  initial: ReturnType<typeof createCapRushDraftState>,
-): RunResult {
+function runPolicy(fixtures: ReturnType<typeof bootstrap>, policy: Policy, initial: ReturnType<typeof createCapRushDraftState>): RunResult {
   const { index, lockSources } = fixtures;
   const context = createEngineContext();
   let state = initial;
   const locked = state.locked;
   if (!locked) throw new Error('missing lock');
-  if (
-    locked.payrollStatus !== 'under-cap' &&
-    locked.payrollStatus !== 'first-apron' &&
-    locked.payrollStatus !== 'second-apron'
-  ) {
+  if (locked.payrollStatus !== 'under-cap' && locked.payrollStatus !== 'first-apron' && locked.payrollStatus !== 'second-apron') {
     throw new Error('benchmark run is over the hard limit');
   }
   const phases = Object.fromEntries(PHASE_KEYS.map((key) => [key, 0])) as Phases;
@@ -259,25 +263,11 @@ function runPolicy(
     });
   }
   timed('seasonFinalize', () => {
-    apply(
-      capRushFinalizeSeasonCommandSchema.parse({
-        ...base(),
-        command: 'finalize-cap-rush-season',
-      }),
-    );
+    apply(capRushFinalizeSeasonCommandSchema.parse({ ...base(), command: 'finalize-cap-rush-season' }));
   });
   timed('standings', () => {
-    const standings = buildCapRushConferenceStandings({
-      teams: capRushLeagueFieldOfLocked(locked),
-      games: standingsGames,
-    });
-    apply(
-      capRushAcceptStandingsCommandSchema.parse({
-        ...base(),
-        command: 'accept-cap-rush-standings',
-        standings,
-      }),
-    );
+    const standings = buildCapRushConferenceStandings({ teams: capRushLeagueFieldOfLocked(locked), games: standingsGames });
+    apply(capRushAcceptStandingsCommandSchema.parse({ ...base(), command: 'accept-cap-rush-standings', standings }));
   });
 
   let postseasonUserGames = 0;
@@ -292,23 +282,14 @@ function runPolicy(
     }
     let step: ReturnType<typeof capRushConferencePostseasonStep> | undefined;
     timed('postseasonStep', () => {
-      step = capRushConferencePostseasonStep({
-        postseason,
-        runSeed: state.runSeed,
-        userTeamId: locked.human.teamId,
-      });
+      step = capRushConferencePostseasonStep({ postseason, runSeed: state.runSeed, userTeamId: locked.human.teamId });
     });
     const current = step;
     if (current === undefined) throw new Error('missing postseason step');
     if (current.kind === 'complete') break;
     if (current.kind === 'finalize') {
       timed('postseasonFinalize', () => {
-        apply(
-          capRushFinalizePostseasonCommandSchema.parse({
-            ...base(),
-            command: 'finalize-cap-rush-postseason',
-          }),
-        );
+        apply(capRushFinalizePostseasonCommandSchema.parse({ ...base(), command: 'finalize-cap-rush-postseason' }));
       });
       continue;
     }
@@ -343,17 +324,8 @@ function runPolicy(
   }
 
   phases.seasonTotal =
-    phases.seasonSimulate +
-    phases.seasonAccept +
-    phases.leagueSimulate +
-    phases.leagueAccept +
-    phases.seasonFinalize +
-    phases.standings;
-  phases.postseasonTotal =
-    phases.postseasonStep +
-    phases.postseasonSimulate +
-    phases.postseasonAccept +
-    phases.postseasonFinalize;
+    phases.seasonSimulate + phases.seasonAccept + phases.leagueSimulate + phases.leagueAccept + phases.seasonFinalize + phases.standings;
+  phases.postseasonTotal = phases.postseasonStep + phases.postseasonSimulate + phases.postseasonAccept + phases.postseasonFinalize;
   phases.total = phases.seasonTotal + phases.postseasonTotal;
 
   return {
@@ -384,26 +356,17 @@ function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-export function capRushBenchmark(args: {
-  samples?: string;
-  policy?: string;
-  baseline?: string;
-  'write-baseline'?: string;
-}): CliReport {
+export function capRushBenchmark(args: { samples?: string; policy?: string; baseline?: string; 'write-baseline'?: string }): CliReport {
   const samples = Math.max(1, parseCount(args.samples, '--samples', 3));
   const selected = args.policy ?? 'both';
   if (selected !== 'both' && selected !== 'balanced' && selected !== 'premium') {
     return makeReport(
       'cap-rush benchmark',
       { samples, policy: selected },
-      {
-        failures: ['--policy must be one of both, balanced, premium'],
-        exitCode: EXIT_USAGE_OR_DATA_ERROR,
-      },
+      { failures: ['--policy must be one of both, balanced, premium'], exitCode: EXIT_USAGE_OR_DATA_ERROR },
     );
   }
-  const policies: readonly Policy[] =
-    selected === 'both' ? POLICIES : selected === 'balanced' ? ['balanced'] : ['premium'];
+  const policies: readonly Policy[] = selected === 'both' ? POLICIES : selected === 'balanced' ? ['balanced'] : ['premium'];
   const fixtures = bootstrap();
   const contextFingerprint = [
     process.version,
@@ -441,9 +404,7 @@ export function capRushBenchmark(args: {
         }
       }
       if (run.counts.standingsGames !== 1230) {
-        failures.push(
-          `${policy} standings cover ${String(run.counts.standingsGames)} of 1230 games`,
-        );
+        failures.push(`${policy} standings cover ${String(run.counts.standingsGames)} of 1230 games`);
       }
     }
     const consistent =
@@ -504,13 +465,7 @@ export function capRushBenchmark(args: {
     fixture: 'packaged-2010s-v1',
     samples,
     policies: policyReports,
-    baselineComparison: {
-      status: 'not-requested',
-      fingerprintMatched: false,
-      baselineFingerprint: null,
-      regressions: [],
-      deltas: [],
-    },
+    baselineComparison: { status: 'not-requested', fingerprintMatched: false, baselineFingerprint: null, regressions: [], deltas: [] },
   });
 
   if (args['write-baseline']) {
@@ -525,13 +480,10 @@ export function capRushBenchmark(args: {
   if (args.baseline) {
     const path = resolvePath(args.baseline);
     try {
-      const baseline = capRushBenchmarkReportSchema.parse(
-        JSON.parse(readFileSync(path, 'utf8')) as unknown,
-      );
+      const baseline = capRushBenchmarkReportSchema.parse(JSON.parse(readFileSync(path, 'utf8')) as unknown);
       const baselineMetrics: Record<string, TimedMetric> = {};
       for (const report of baseline.policies) {
-        for (const key of PHASE_KEYS)
-          baselineMetrics[`${report.policy}.${key}`] = report.phases[key];
+        for (const key of PHASE_KEYS) baselineMetrics[`${report.policy}.${key}`] = report.phases[key];
       }
       const comparison = compareTimedBaselines({
         currentFingerprint: payload.environment.fingerprint,

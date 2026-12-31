@@ -1,8 +1,7 @@
 import type { UniverseCommand, UniversePhase, UniverseState } from '@hoop-rush/data-contracts';
 
 export type UniverseWorkspaceSection = 'trade' | 'transition' | 'assets';
-export type UniversePrimaryActionKind =
-  'regular-season' | 'playoffs' | 'draft' | 'offseason' | 'progression' | 'next-season';
+export type UniversePrimaryActionKind = 'regular-season' | 'playoffs' | 'draft' | 'offseason' | 'progression' | 'next-season';
 
 export interface UniversePhaseDescriptor {
   readonly id: UniversePhase;
@@ -14,22 +13,9 @@ export interface UniversePhaseDescriptor {
   readonly commands: readonly UniverseCommand['type'][];
 }
 
-const ROSTER_COMMANDS = [
-  'set-hot-seat-rotation',
-  'set-hot-seat-coaching',
-  'set-hot-seat-health-settings',
-  'set-hot-seat-rest',
-] as const;
-const TRADE_COMMANDS = [
-  'execute-hot-seat-trade',
-  'respond-hot-seat-incoming-offer',
-  'edit-hot-seat-incoming-offer',
-] as const;
-const ROSTER_MOVE_COMMANDS = [
-  'waive-hot-seat-player',
-  'sign-hot-seat-free-agent',
-  'convert-hot-seat-roster-slot',
-] as const;
+const ROSTER_COMMANDS = ['set-hot-seat-rotation', 'set-hot-seat-coaching', 'set-hot-seat-health-settings', 'set-hot-seat-rest'] as const;
+const TRADE_COMMANDS = ['execute-hot-seat-trade', 'respond-hot-seat-incoming-offer', 'edit-hot-seat-incoming-offer'] as const;
+const ROSTER_MOVE_COMMANDS = ['waive-hot-seat-player', 'sign-hot-seat-free-agent', 'convert-hot-seat-roster-slot'] as const;
 const AUTOMATION_COMMANDS = ['set-hot-seat-automation-settings'] as const;
 
 export const UNIVERSE_PHASE_DESCRIPTORS: readonly UniversePhaseDescriptor[] = [
@@ -40,13 +26,7 @@ export const UNIVERSE_PHASE_DESCRIPTORS: readonly UniversePhaseDescriptor[] = [
     next: 'playoffs',
     primaryAction: 'regular-season',
     defaultFrontOfficeSection: 'trade',
-    commands: [
-      'advance-hot-seat-regular',
-      ...TRADE_COMMANDS,
-      ...ROSTER_COMMANDS,
-      ...ROSTER_MOVE_COMMANDS,
-      ...AUTOMATION_COMMANDS,
-    ],
+    commands: ['advance-hot-seat-regular', ...TRADE_COMMANDS, ...ROSTER_COMMANDS, ...ROSTER_MOVE_COMMANDS, ...AUTOMATION_COMMANDS],
   },
   {
     id: 'playoffs',
@@ -122,9 +102,7 @@ export const UNIVERSE_PHASE_DESCRIPTORS: readonly UniversePhaseDescriptor[] = [
   },
 ];
 
-const DESCRIPTOR_BY_PHASE = new Map(
-  UNIVERSE_PHASE_DESCRIPTORS.map((descriptor) => [descriptor.id, descriptor] as const),
-);
+const DESCRIPTOR_BY_PHASE = new Map(UNIVERSE_PHASE_DESCRIPTORS.map((descriptor) => [descriptor.id, descriptor] as const));
 
 export function universePhaseDescriptor(phase: UniversePhase): UniversePhaseDescriptor {
   const descriptor = DESCRIPTOR_BY_PHASE.get(phase);
@@ -142,22 +120,12 @@ export interface UniversePhaseStep {
   readonly state: 'complete' | 'current' | 'upcoming';
 }
 
-function stepsFor(
-  phases: readonly UniversePhase[],
-  current: UniversePhase,
-): readonly UniversePhaseStep[] {
+function stepsFor(phases: readonly UniversePhase[], current: UniversePhase): readonly UniversePhaseStep[] {
   const currentIndex = phases.indexOf(current);
   return phases.map((phase, index) => ({
     id: phase,
     label: universePhaseDescriptor(phase).stepLabel,
-    state:
-      currentIndex < 0
-        ? 'upcoming'
-        : index < currentIndex
-          ? 'complete'
-          : index === currentIndex
-            ? 'current'
-            : 'upcoming',
+    state: currentIndex < 0 ? 'upcoming' : index < currentIndex ? 'complete' : index === currentIndex ? 'current' : 'upcoming',
   }));
 }
 
@@ -185,9 +153,7 @@ export function seasonTransitionSteps(phase: UniversePhase): readonly UniversePh
   return stepsFor(TRANSITION_PHASES, phase);
 }
 
-export function defaultFrontOfficeSectionFor(
-  state: Pick<UniverseState, 'phase' | 'season' | 'header'>,
-): UniverseWorkspaceSection {
+export function defaultFrontOfficeSectionFor(state: Pick<UniverseState, 'phase' | 'season' | 'header'>): UniverseWorkspaceSection {
   const descriptor = universePhaseDescriptor(state.phase);
   if (state.phase === 'regular-season') {
     return state.season.completedRegularSlots < state.header.tradeDeadlineSlot ? 'trade' : 'assets';

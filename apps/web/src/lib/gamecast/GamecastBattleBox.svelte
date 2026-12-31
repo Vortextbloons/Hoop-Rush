@@ -5,18 +5,9 @@
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
-  import {
-    ratioPct,
-    perGameText,
-    trueShootingPct,
-    usagePct,
-    usagePossessions,
-  } from '#lib/format.js';
+  import { ratioPct, perGameText, trueShootingPct, usagePct, usagePossessions } from '#lib/format.js';
   import { gamecastBattleParticipantKindLabel } from './gamecast-battle-labels';
-  import type {
-    GamecastBattleParticipantLine,
-    GamecastBattleSideBox,
-  } from './gamecast-battle-view';
+  import type { GamecastBattleParticipantLine, GamecastBattleSideBox } from './gamecast-battle-view';
 
   let {
     boxes,
@@ -47,18 +38,10 @@
     };
   });
 
-  const orderedBoxes = $derived([
-    ...boxes.filter((box) => box.side === localSide),
-    ...boxes.filter((box) => box.side !== localSide),
-  ]);
+  const orderedBoxes = $derived([...boxes.filter((box) => box.side === localSide), ...boxes.filter((box) => box.side !== localSide)]);
 
   function faceOf(line: GamecastBattleParticipantLine) {
-    return sharedArt === null
-      ? null
-      : faceEntryFor(sharedArt, {
-          playerId: line.sourcePlayerId,
-          displayName: line.displayName,
-        });
+    return sharedArt === null ? null : faceEntryFor(sharedArt, { playerId: line.sourcePlayerId, displayName: line.displayName });
   }
 
   function statOf(value: number): string {
@@ -69,42 +52,21 @@
     return side === localSide ? 'You' : 'Opponent';
   }
 
-  function columnsFor(
-    teamUsage: number,
-  ): readonly PlayerStatColumn<GamecastBattleParticipantLine>[] {
+  function columnsFor(teamUsage: number): readonly PlayerStatColumn<GamecastBattleParticipantLine>[] {
     return [
-      {
-        key: 'role',
-        label: 'Role',
-        align: 'start',
-        value: (line) => gamecastBattleParticipantKindLabel(line.kind),
-        cellClass: 'ui-micro',
-      },
+      { key: 'role', label: 'Role', align: 'start', value: (line) => gamecastBattleParticipantKindLabel(line.kind), cellClass: 'ui-micro' },
       { key: 'points', label: 'Pts', value: (line) => statOf(line.points), cellClass: 'hm-pts' },
-      {
-        key: 'fieldGoalPct',
-        label: 'FG%',
-        value: (line) => ratioPct(line.fieldGoalsMade, line.fieldGoalsAttempted),
-      },
-      {
-        key: 'freeThrowPct',
-        label: 'FT%',
-        value: (line) => ratioPct(line.freeThrowsMade, line.freeThrowsAttempted),
-      },
+      { key: 'fieldGoalPct', label: 'FG%', value: (line) => ratioPct(line.fieldGoalsMade, line.fieldGoalsAttempted) },
+      { key: 'freeThrowPct', label: 'FT%', value: (line) => ratioPct(line.freeThrowsMade, line.freeThrowsAttempted) },
       {
         key: 'trueShootingPct',
         label: 'TS%',
-        value: (line) =>
-          trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted),
+        value: (line) => trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted),
       },
       {
         key: 'usagePct',
         label: 'USG%',
-        value: (line) =>
-          usagePct(
-            usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers),
-            teamUsage,
-          ),
+        value: (line) => usagePct(usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers), teamUsage),
       },
       { key: 'rebounds', label: 'Reb', value: (line) => statOf(line.rebounds) },
       { key: 'assists', label: 'Ast', value: (line) => statOf(line.assists) },
@@ -118,16 +80,10 @@
   const boxStats = $derived.by(() =>
     orderedBoxes.map((box) => {
       const teamUsage = box.lines.reduce(
-        (total, line) =>
-          total +
-          usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers),
+        (total, line) => total + usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers),
         0,
       );
-      return {
-        box,
-        topPoints: Math.max(0, ...box.lines.map((line) => line.points)),
-        columns: columnsFor(teamUsage),
-      };
+      return { box, topPoints: Math.max(0, ...box.lines.map((line) => line.points)), columns: columnsFor(teamUsage) };
     }),
   );
 </script>
@@ -135,12 +91,7 @@
 <div class="hm-boxes-container">
   <div class="hm-boxes" data-havoc-multiplayer-boxes data-theme={theme}>
     {#each boxStats as { box, topPoints, columns } (box.side)}
-      <section
-        class="hm-box"
-        data-side={box.side}
-        data-local={box.side === localSide}
-        aria-label={`${labelOf(box.side)} box score`}
-      >
+      <section class="hm-box" data-side={box.side} data-local={box.side === localSide} aria-label={`${labelOf(box.side)} box score`}>
         <header class="hm-box-head">
           <span class="hm-box-label" data-side={box.side}>
             {#if teamIdentity}{@render teamIdentity(box.side)}{:else}{labelOf(box.side)}{/if}
@@ -155,20 +106,11 @@
         <ul class="hm-box-cards" aria-label={`${labelOf(box.side)} player card stats`}>
           {#each box.lines as line (line.instanceId)}
             {@const face = faceOf(line)}
-            <li
-              data-kind={line.kind}
-              data-top-scorer={topPoints > 0 && line.points === topPoints}
-              data-negative={line.points < 0}
-            >
+            <li data-kind={line.kind} data-top-scorer={topPoints > 0 && line.points === topPoints} data-negative={line.points < 0}>
               <div class="hm-box-card-head">
                 <span class="hm-box-art">
                   {#if sharedArt !== null && face !== null}
-                    <PlayerPortrait
-                      player={face}
-                      manifest={sharedArt.manifest}
-                      size="sm"
-                      fallbackInitials={initialsOf(line.displayName)}
-                    />
+                    <PlayerPortrait player={face} manifest={sharedArt.manifest} size="sm" fallbackInitials={initialsOf(line.displayName)} />
                   {:else}
                     <span class="hm-box-art-initials" aria-hidden="true">
                       {initialsOf(line.displayName)}
@@ -216,12 +158,7 @@
               <span class="ui-stats-player">
                 <span class="hm-box-art">
                   {#if sharedArt !== null && face !== null}
-                    <PlayerPortrait
-                      player={face}
-                      manifest={sharedArt.manifest}
-                      size="sm"
-                      fallbackInitials={initialsOf(line.displayName)}
-                    />
+                    <PlayerPortrait player={face} manifest={sharedArt.manifest} size="sm" fallbackInitials={initialsOf(line.displayName)} />
                   {:else}
                     <span class="hm-box-art-initials" aria-hidden="true">
                       {initialsOf(line.displayName)}
@@ -231,9 +168,7 @@
                 <span class="ui-stats-player-text">
                   <span class="ui-stats-player-name">{line.displayName}</span>
                   <span class="ui-micro">{line.slot}</span>
-                  {#if topPoints > 0 && line.points === topPoints}<span class="hm-top-scorer">
-                      Top scorer
-                    </span>{/if}
+                  {#if topPoints > 0 && line.points === topPoints}<span class="hm-top-scorer"> Top scorer </span>{/if}
                 </span>
               </span>
             {/snippet}
@@ -265,11 +200,7 @@
   .hm-boxes[data-theme='duel'] {
     --box-border: var(--color-line-soft);
     --box-card: var(--color-surface-1);
-    --box-head: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--color-card) 92%, white 8%),
-      var(--color-card)
-    );
+    --box-head: linear-gradient(180deg, color-mix(in srgb, var(--color-card) 92%, white 8%), var(--color-card));
     --box-line: var(--color-line-soft);
     --box-muted: var(--color-muted-foreground);
     --box-accent: var(--color-primary);

@@ -49,11 +49,7 @@
     if (manifest === null) return null;
     const identity = franchiseIdentityOf(manifest, teamId);
     if (identity === null) return null;
-    return {
-      franchiseId: identity.franchiseId,
-      teamExternalId: identity.teamExternalId,
-      abbreviation: identity.abbreviation,
-    };
+    return { franchiseId: identity.franchiseId, teamExternalId: identity.teamExternalId, abbreviation: identity.abbreviation };
   }
 
   function styleOf(teamId: string): string | null {

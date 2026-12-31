@@ -15,10 +15,7 @@ export function auditHavocSoloIdentity(
     findings.push({ code: 'input-identity', message: 'result human side differs from input' });
   }
   if (result.inputDigest !== (facts.inputDigest ?? havocGameInputDigest(input))) {
-    findings.push({
-      code: 'input-digest',
-      message: 'result input digest does not match the supplied input',
-    });
+    findings.push({ code: 'input-digest', message: 'result input digest does not match the supplied input' });
   }
   return findings;
 }

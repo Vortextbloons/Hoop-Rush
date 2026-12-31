@@ -1,4 +1,16 @@
-import type { EraSimulationProfile, FixedFiveCommand, FixedFiveCompetitionResult, FixedFiveLineupEntry, FixedFiveParticipantId, FixedFiveReceiptGameSeed, FixedFiveVerificationReceipt, FixedFiveVersionLocks, OpponentBracket, Seed, SimulationTeam } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  FixedFiveCommand,
+  FixedFiveCompetitionResult,
+  FixedFiveLineupEntry,
+  FixedFiveParticipantId,
+  FixedFiveReceiptGameSeed,
+  FixedFiveVerificationReceipt,
+  FixedFiveVersionLocks,
+  OpponentBracket,
+  Seed,
+  SimulationTeam,
+} from '@hoop-rush/data-contracts';
 import { canonicalJson, contentHashSchema, fixedFiveCompetitionResultSchema, seasonDigestHex } from '@hoop-rush/data-contracts';
 export type { FixedFiveReceiptGameSeed, FixedFiveVerificationReceipt };
 import type { EngineContext } from '../../sim/kernel.ts';
@@ -13,34 +25,16 @@ export interface FixedFiveVerificationInput {
   versions: FixedFiveVersionLocks;
   challenge: string;
   acceptedCommands: readonly FixedFiveCommand[];
-  lineups: {
-    p1: FixedFiveLineupEntry;
-    p2: FixedFiveLineupEntry;
-  };
+  lineups: { p1: FixedFiveLineupEntry; p2: FixedFiveLineupEntry };
   result: FixedFiveCompetitionResult;
   resultDigest: string;
   bracket: OpponentBracket;
   profile: EraSimulationProfile;
   dataVersion: string;
 }
-export type FixedFiveVerificationResult =
-  | {
-      ok: true;
-      receipt: FixedFiveVerificationReceipt;
-    }
-  | {
-      ok: false;
-      failures: string[];
-    };
-function teamOf(
-  participantId: FixedFiveParticipantId,
-  entry: FixedFiveLineupEntry,
-): SimulationTeam {
-  return {
-    teamId: participantId,
-    displayName: participantId === 'p1' ? 'Player 1' : 'Player 2',
-    players: [...entry.players],
-  };
+export type FixedFiveVerificationResult = { ok: true; receipt: FixedFiveVerificationReceipt } | { ok: false; failures: string[] };
+function teamOf(participantId: FixedFiveParticipantId, entry: FixedFiveLineupEntry): SimulationTeam {
+  return { teamId: participantId, displayName: participantId === 'p1' ? 'Player 1' : 'Player 2', players: [...entry.players] };
 }
 function receiptDigestOf(receipt: Omit<FixedFiveVerificationReceipt, 'receiptDigest'>): string {
   const material = canonicalJson(receipt);
@@ -48,10 +42,7 @@ function receiptDigestOf(receipt: Omit<FixedFiveVerificationReceipt, 'receiptDig
     `${seasonDigestHex(`fixed-five-receipt-v1:${material}`)}${seasonDigestHex(`fixed-five-receipt-v2:${material}`)}`,
   );
 }
-export function verifyFixedFiveCompetition(
-  input: FixedFiveVerificationInput,
-  context: EngineContext,
-): FixedFiveVerificationResult {
+export function verifyFixedFiveCompetition(input: FixedFiveVerificationInput, context: EngineContext): FixedFiveVerificationResult {
   const failures: string[] = [];
   const parsedResult = fixedFiveCompetitionResultSchema.safeParse(input.result);
   if (!parsedResult.success) {
@@ -86,14 +77,7 @@ export function verifyFixedFiveCompetition(
   try {
     if (input.competition === 'shared-82') {
       const recomputed = simulateShared82(
-        {
-          p1Team,
-          p2Team,
-          bracket: input.bracket,
-          profile: input.profile,
-          rootSeed: input.rootSeed,
-          dataVersion: input.dataVersion,
-        },
+        { p1Team, p2Team, bracket: input.bracket, profile: input.profile, rootSeed: input.rootSeed, dataVersion: input.dataVersion },
         context,
       );
       if (canonicalJson(recomputed.result) !== canonicalJson(input.result)) {
@@ -101,40 +85,20 @@ export function verifyFixedFiveCompetition(
       }
       const weakest = findWeakestOpponent(input.bracket);
       const h2hNumbers = new Set(
-        input.bracket.schedule
-          .filter((entry) => entry.opponentId === weakest.opponentId)
-          .map((entry) => entry.gameNumber),
+        input.bracket.schedule.filter((entry) => entry.opponentId === weakest.opponentId).map((entry) => entry.gameNumber),
       );
       gameSeeds = [];
       for (let gameNumber = 1; gameNumber <= 82; gameNumber += 1) {
         if (h2hNumbers.has(gameNumber)) {
-          gameSeeds.push({
-            gameNumber,
-            seed: fixedFiveH2HSeed(input.rootSeed, gameNumber),
-            tag: 'h2h',
-          });
+          gameSeeds.push({ gameNumber, seed: fixedFiveH2HSeed(input.rootSeed, gameNumber), tag: 'h2h' });
           continue;
         }
-        gameSeeds.push({
-          gameNumber,
-          seed: fixedFiveSharedGameSeed(input.rootSeed, 'p1', gameNumber),
-          tag: 'p1',
-        });
-        gameSeeds.push({
-          gameNumber,
-          seed: fixedFiveSharedGameSeed(input.rootSeed, 'p2', gameNumber),
-          tag: 'p2',
-        });
+        gameSeeds.push({ gameNumber, seed: fixedFiveSharedGameSeed(input.rootSeed, 'p1', gameNumber), tag: 'p1' });
+        gameSeeds.push({ gameNumber, seed: fixedFiveSharedGameSeed(input.rootSeed, 'p2', gameNumber), tag: 'p2' });
       }
     } else {
       const recomputed = simulateDuelSeries(
-        {
-          p1Team,
-          p2Team,
-          profile: input.profile,
-          rootSeed: input.rootSeed,
-          dataVersion: input.dataVersion,
-        },
+        { p1Team, p2Team, profile: input.profile, rootSeed: input.rootSeed, dataVersion: input.dataVersion },
         context,
       );
       if (canonicalJson(recomputed.result) !== canonicalJson(input.result)) {
@@ -142,17 +106,11 @@ export function verifyFixedFiveCompetition(
       }
       gameSeeds = [];
       for (let gameNumber = 1; gameNumber <= recomputed.games.length; gameNumber += 1) {
-        gameSeeds.push({
-          gameNumber,
-          seed: fixedFiveDuelGameSeed(input.rootSeed, gameNumber),
-          tag: 'duel',
-        });
+        gameSeeds.push({ gameNumber, seed: fixedFiveDuelGameSeed(input.rootSeed, gameNumber), tag: 'duel' });
       }
     }
   } catch (error) {
-    failures.push(
-      `recomputation failed: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    failures.push(`recomputation failed: ${error instanceof Error ? error.message : String(error)}`);
   }
   const expectedDigest = fixedFiveResultDigest({
     rootSeed: input.rootSeed,
@@ -178,8 +136,5 @@ export function verifyFixedFiveCompetition(
     gameSeeds,
     resultDigest: input.resultDigest,
   };
-  return {
-    ok: true,
-    receipt: { ...receiptBase, receiptDigest: receiptDigestOf(receiptBase) },
-  };
+  return { ok: true, receipt: { ...receiptBase, receiptDigest: receiptDigestOf(receiptBase) } };
 }

@@ -11,18 +11,10 @@ export function universeAutomationSettingsOf(state: {
   readonly offseason?: { readonly delegated?: boolean } | null;
 }): UniverseAutomationSettings {
   if (state.automation !== undefined) {
-    return {
-      ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
-      ...state.automation,
-    };
+    return { ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS, ...state.automation };
   }
   if (state.offseason?.delegated === true) {
-    return {
-      ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
-      offseasonOptions: true,
-      offseasonExtensions: true,
-      offseasonFreeAgency: true,
-    };
+    return { ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS, offseasonOptions: true, offseasonExtensions: true, offseasonFreeAgency: true };
   }
   return { ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS };
 }

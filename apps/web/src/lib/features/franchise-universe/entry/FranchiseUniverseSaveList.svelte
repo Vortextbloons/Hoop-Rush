@@ -12,11 +12,7 @@
   import { isDarkLogoTeam, phaseLabel } from '../universe-presentation.js';
   import { franchiseTeamIdentity, franchiseTeamVars } from './franchise-team-style.js';
   import { UNIVERSE_KIND_LABELS, UNIVERSE_KINDS } from './universe-setup.js';
-  import type {
-    UniverseKind,
-    UniverseSaveSummary,
-    UniverseSlotController,
-  } from './universe-types.js';
+  import type { UniverseKind, UniverseSaveSummary, UniverseSlotController } from './universe-types.js';
 
   let { controller }: { controller: UniverseSlotController } = $props();
 
@@ -34,9 +30,7 @@
     for (const slot of slots) counts.set(slot.kind, (counts.get(slot.kind) ?? 0) + 1);
     return counts;
   });
-  const filtered = $derived(
-    kindFilter === 'all' ? sorted : sorted.filter((slot) => slot.kind === kindFilter),
-  );
+  const filtered = $derived(kindFilter === 'all' ? sorted : sorted.filter((slot) => slot.kind === kindFilter));
 
   function statusLabel(status: UniverseSaveSummary['status']): string | null {
     switch (status) {
@@ -113,9 +107,7 @@
       <p class="hs-label m-0">Your archive</p>
       <h2 id="universe-saves-heading" class="hs-heading mt-0.5 mb-0">Saved franchises</h2>
     </div>
-    <span
-      class="fu-save-count inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
-    >
+    <span class="fu-save-count inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap">
       <Archive size={14} aria-hidden="true" />
       {sorted.length}
       {sorted.length === 1 ? 'save' : 'saves'}
@@ -124,21 +116,12 @@
 
   {#if sorted.length > 0}
     <div class="fu-save-filters" role="group" aria-label="Filter saves by game style">
-      <Button
-        variant="chip"
-        aria-pressed={kindFilter === 'all'}
-        onclick={() => (kindFilter = 'all')}
-      >
+      <Button variant="chip" aria-pressed={kindFilter === 'all'} onclick={() => (kindFilter = 'all')}>
         All · {sorted.length}
       </Button>
       {#each UNIVERSE_KINDS as kind (kind)}
         {@const count = kindCounts.get(kind) ?? 0}
-        <Button
-          variant="chip"
-          aria-pressed={kindFilter === kind}
-          disabled={count === 0}
-          onclick={() => (kindFilter = kind)}
-        >
+        <Button variant="chip" aria-pressed={kindFilter === kind} disabled={count === 0} onclick={() => (kindFilter = kind)}>
           {UNIVERSE_KIND_LABELS[kind]} · {count}
         </Button>
       {/each}
@@ -166,34 +149,17 @@
       class="fu-saves-empty"
     >
       {#snippet actions()}
-        <Button size="sm" tone="secondary" onclick={() => (kindFilter = 'all')}>
-          Show all saves
-        </Button>
+        <Button size="sm" tone="secondary" onclick={() => (kindFilter = 'all')}>Show all saves</Button>
       {/snippet}
     </EmptyState>
   {:else}
     <ul class="fu-save-list" aria-label={`${FRANCHISE_UNIVERSE_NAME} saves`}>
       {#each filtered as slot (slot.runId)}
         {@const abbreviation = franchiseAbbreviation(slot.userTeamId)}
-        <li
-          class="fu-save-card"
-          data-active={slot.isActive ? 'true' : undefined}
-          style={franchiseTeamVars(slot.userTeamId)}
-        >
-          <span class="fu-save-watermark font-display font-extrabold" aria-hidden="true"
-            >{abbreviation}</span
-          >
-          <div
-            class="fu-save-logo"
-            data-plate={isDarkLogoTeam(slot.userTeamId) ? 'true' : undefined}
-            aria-hidden="true"
-          >
-            <TeamLogo
-              franchiseId={slot.userTeamId}
-              team={franchiseTeamIdentity(slot.userTeamId)}
-              seasonKey={slot.seasonKey}
-              size="lg"
-            />
+        <li class="fu-save-card" data-active={slot.isActive ? 'true' : undefined} style={franchiseTeamVars(slot.userTeamId)}>
+          <span class="fu-save-watermark font-display font-extrabold" aria-hidden="true">{abbreviation}</span>
+          <div class="fu-save-logo" data-plate={isDarkLogoTeam(slot.userTeamId) ? 'true' : undefined} aria-hidden="true">
+            <TeamLogo franchiseId={slot.userTeamId} team={franchiseTeamIdentity(slot.userTeamId)} seasonKey={slot.seasonKey} size="lg" />
           </div>
 
           <div class="fu-save-main">
@@ -212,14 +178,11 @@
               />
             {:else}
               <div class="fu-save-title-row">
-                <strong
-                  class="fu-save-name text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate"
+                <strong class="fu-save-name text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate"
                   >{slot.name}</strong
                 >
                 {#if slot.isActive}
-                  <span
-                    class="fu-save-active inline-flex items-center gap-1 rounded-full hs-type-micro font-bold whitespace-nowrap"
-                  >
+                  <span class="fu-save-active inline-flex items-center gap-1 rounded-full hs-type-micro font-bold whitespace-nowrap">
                     <Check size={12} strokeWidth={3} aria-hidden="true" /> Active
                   </span>
                 {/if}
@@ -256,17 +219,8 @@
 
           <div class="fu-save-actions">
             {#if editingRunId === slot.runId}
-              <Button
-                tone="primary"
-                size="sm"
-                loading={controller.busy}
-                onclick={() => void saveRename(slot)}
-              >
-                Save name
-              </Button>
-              <Button tone="secondary" size="sm" disabled={controller.busy} onclick={cancelRename}>
-                Cancel
-              </Button>
+              <Button tone="primary" size="sm" loading={controller.busy} onclick={() => void saveRename(slot)}>Save name</Button>
+              <Button tone="secondary" size="sm" disabled={controller.busy} onclick={cancelRename}>Cancel</Button>
             {:else}
               <Button
                 tone="primary"
@@ -412,11 +366,7 @@
     border: 1px solid var(--hs-line);
     border-radius: 0.5rem;
     background:
-      radial-gradient(
-        90% 160% at 100% 0%,
-        color-mix(in oklab, var(--fu-team) 13%, transparent) 0%,
-        transparent 60%
-      ),
+      radial-gradient(90% 160% at 100% 0%, color-mix(in oklab, var(--fu-team) 13%, transparent) 0%, transparent 60%),
       linear-gradient(165deg, #151a23 0%, #0f1218 78%);
     box-shadow:
       inset 0 1px 0 rgb(243 241 235 / 0.05),
@@ -436,11 +386,7 @@
   .fu-save-card[data-active='true'] {
     border-color: color-mix(in oklab, var(--hs-select) 46%, var(--hs-line-strong));
     background:
-      radial-gradient(
-        90% 160% at 100% 0%,
-        color-mix(in oklab, var(--fu-team) 20%, transparent) 0%,
-        transparent 60%
-      ),
+      radial-gradient(90% 160% at 100% 0%, color-mix(in oklab, var(--fu-team) 20%, transparent) 0%, transparent 60%),
       linear-gradient(165deg, #1a1f29 0%, #11141b 78%);
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--hs-select) 16%, transparent),

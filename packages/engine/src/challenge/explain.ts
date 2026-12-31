@@ -12,10 +12,7 @@ export interface OpponentSeasonTotals {
   fieldGoals: MadeAttempted;
   threes: MadeAttempted;
   freeThrows: MadeAttempted;
-  rebounds: {
-    offensive: number;
-    defensive: number;
-  };
+  rebounds: { offensive: number; defensive: number };
   turnovers: number;
   possessions: number;
   shotZones: ShotZoneSummary[];
@@ -23,13 +20,7 @@ export interface OpponentSeasonTotals {
   reboundOpportunities: number;
 }
 export function opponentSeasonTotals(run: ChallengeRun): OpponentSeasonTotals {
-  const zoneTotals = new Map<
-    ShotZone,
-    {
-      attempts: number;
-      makes: number;
-    }
-  >();
+  const zoneTotals = new Map<ShotZone, { attempts: number; makes: number }>();
   const totals: OpponentSeasonTotals = {
     gamesPlayed: 0,
     points: 0,
@@ -69,11 +60,7 @@ export function opponentSeasonTotals(run: ChallengeRun): OpponentSeasonTotals {
       zoneTotals.set(zone.zone, acc);
     }
   }
-  totals.shotZones = [...zoneTotals.entries()].map(([zone, acc]) => ({
-    zone,
-    attempts: acc.attempts,
-    makes: acc.makes,
-  }));
+  totals.shotZones = [...zoneTotals.entries()].map(([zone, acc]) => ({ zone, attempts: acc.attempts, makes: acc.makes }));
   return totals;
 }
 export interface ZoneComparison {
@@ -116,13 +103,7 @@ export function explainSeason(run: ChallengeRun): SeasonExplanation {
   }
   const userPossessions = Math.max(1, team.possessions);
   const netRatingPer100 = ((team.points - opponents.points) / userPossessions) * 100;
-  const userZoneTotals = new Map<
-    ShotZone,
-    {
-      attempts: number;
-      makes: number;
-    }
-  >();
+  const userZoneTotals = new Map<ShotZone, { attempts: number; makes: number }>();
   for (const game of run.games) {
     for (const zone of game.home.shotZones) {
       const acc = userZoneTotals.get(zone.zone) ?? { attempts: 0, makes: 0 };
@@ -154,40 +135,22 @@ export function explainSeason(run: ChallengeRun): SeasonExplanation {
   }
   const opponentMisses = Math.max(
     1,
-    opponents.fieldGoals.attempted -
-      opponents.fieldGoals.made +
-      opponents.freeThrows.attempted -
-      opponents.freeThrows.made,
+    opponents.fieldGoals.attempted - opponents.fieldGoals.made + opponents.freeThrows.attempted - opponents.freeThrows.made,
   );
   const opponentOffensiveReboundRate = opponents.rebounds.offensive / opponentMisses;
-  const defensiveReboundPct = pct(
-    team.rebounds.defensive,
-    team.rebounds.defensive + opponents.rebounds.offensive,
-  );
+  const defensiveReboundPct = pct(team.rebounds.defensive, team.rebounds.defensive + opponents.rebounds.offensive);
   let usageLeader: UsageLeader | null = null;
   const teamUsage = usageOf(team.fieldGoals.attempted, team.freeThrows.attempted, team.turnovers);
   if (teamUsage > 0) {
-    let leader: {
-      playerId: string;
-      usage: number;
-    } | null = null;
+    let leader: { playerId: string; usage: number } | null = null;
     for (const player of run.aggregates.players) {
-      const usage = usageOf(
-        player.fieldGoals.attempted,
-        player.freeThrows.attempted,
-        player.turnovers,
-      );
+      const usage = usageOf(player.fieldGoals.attempted, player.freeThrows.attempted, player.turnovers);
       if (leader === null || usage > leader.usage) {
         leader = { playerId: player.playerId, usage };
       }
     }
     if (leader && leader.usage / teamUsage >= t.usageShare) {
-      usageLeader = {
-        playerId: leader.playerId,
-        playerUsage: leader.usage,
-        teamUsage,
-        usageShare: leader.usage / teamUsage,
-      };
+      usageLeader = { playerId: leader.playerId, playerUsage: leader.usage, teamUsage, usageShare: leader.usage / teamUsage };
     }
   }
   return {

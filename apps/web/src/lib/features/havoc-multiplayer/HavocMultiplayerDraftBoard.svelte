@@ -88,12 +88,7 @@
       resolved = havocRevealResolve(reveal, accepted);
       reveal = resolved.state;
     }
-    if (
-      resolved.acceptedCardId === null ||
-      reducedMotion ||
-      element === null ||
-      sourceRect === null
-    ) {
+    if (resolved.acceptedCardId === null || reducedMotion || element === null || sourceRect === null) {
       return;
     }
     await tick();
@@ -102,9 +97,7 @@
 
   function playSelectionMove(element: HTMLElement, sourceRect: DOMRect, slot: string): void {
     if (ghost !== null) return;
-    const target = document.querySelector<HTMLElement>(
-      `[data-havoc-lineup-side="${lineupSide}"][data-havoc-lineup-slot="${slot}"]`,
-    );
+    const target = document.querySelector<HTMLElement>(`[data-havoc-lineup-side="${lineupSide}"][data-havoc-lineup-slot="${slot}"]`);
     if (target === null) return;
     const targetRect = target.getBoundingClientRect();
     if (targetRect.width === 0 && targetRect.height === 0) return;
@@ -126,11 +119,7 @@
     const animation = clone.animate(
       [
         { transform: 'translate(0, 0) scale(1)', opacity: 1, offset: 0 },
-        {
-          transform: `translate(${String(dx)}px, ${String(dy)}px) scale(${String(scale)})`,
-          opacity: 0.15,
-          offset: 1,
-        },
+        { transform: `translate(${String(dx)}px, ${String(dy)}px) scale(${String(scale)})`, opacity: 0.15, offset: 1 },
       ],
       { duration: HAVOC_REVEAL_SELECTION_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
     );

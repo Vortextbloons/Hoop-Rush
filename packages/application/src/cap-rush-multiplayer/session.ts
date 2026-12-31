@@ -1,8 +1,27 @@
-import type { CapRushMultiplayerCommand, CapRushMultiplayerCommandPayload, CapRushMultiplayerCommandReceipt, CapRushMultiplayerLockedInputs, CapRushMultiplayerPlayoffState, CapRushMultiplayerRoomSnapshot, CapRushMultiplayerSeatId, CapRushMultiplayerState, CapRushMultiplayerSync, CapRushMultiplayerTransport, CapRushLeagueGame, CapRushPlayoffGameSummary } from '@hoop-rush/data-contracts';
+import type {
+  CapRushMultiplayerCommand,
+  CapRushMultiplayerCommandPayload,
+  CapRushMultiplayerCommandReceipt,
+  CapRushMultiplayerLockedInputs,
+  CapRushMultiplayerPlayoffState,
+  CapRushMultiplayerRoomSnapshot,
+  CapRushMultiplayerSeatId,
+  CapRushMultiplayerState,
+  CapRushMultiplayerSync,
+  CapRushMultiplayerTransport,
+  CapRushLeagueGame,
+  CapRushPlayoffGameSummary,
+} from '@hoop-rush/data-contracts';
 import { canonicalJson, playerIdSchema } from '@hoop-rush/data-contracts';
 import { CoalescedTask, SessionEvents } from '../runtime/index.ts';
 import { CommandRecovery, executeMultiplayerCommand } from '../multiplayer/command-execution.ts';
-import { capRushMultiplayerLockDigest, capRushMultiplayerStateDigest, createCapRushMultiplayerState, replayCapRushMultiplayerLog, type CapRushMultiplayerEnvironment } from '@hoop-rush/engine';
+import {
+  capRushMultiplayerLockDigest,
+  capRushMultiplayerStateDigest,
+  createCapRushMultiplayerState,
+  replayCapRushMultiplayerLog,
+  type CapRushMultiplayerEnvironment,
+} from '@hoop-rush/engine';
 import { capRushMultiplayerDeadlineOf, capRushMultiplayerNextSlot, capRushMultiplayerPendingH2H } from './recruitment-deadline.ts';
 
 const STALE_RETRY_SAFE: ReadonlySet<CapRushMultiplayerCommandPayload['kind']> = new Set([
@@ -16,11 +35,7 @@ const STALE_RETRY_SAFE: ReadonlySet<CapRushMultiplayerCommandPayload['kind']> = 
   'simulate-playoff-step',
 ]);
 const MAX_STALE_ATTEMPTS = 3;
-const STALE_RETRY_POLICY = {
-  intent: 'multiplayer-command',
-  conflict: 'resync-retry',
-  maxAttempts: MAX_STALE_ATTEMPTS,
-} as const;
+const STALE_RETRY_POLICY = { intent: 'multiplayer-command', conflict: 'resync-retry', maxAttempts: MAX_STALE_ATTEMPTS } as const;
 
 export interface CapRushMultiplayerSessionDeps {
   readonly transport: CapRushMultiplayerTransport;
@@ -204,17 +219,8 @@ export class CapRushMultiplayerSession {
     return this.send({ kind: 'start' });
   }
 
-  async bid(
-    round: number,
-    playerId: string,
-    totalDollars: number,
-  ): Promise<CapRushMultiplayerCommandReceipt> {
-    return this.send({
-      kind: 'bid',
-      round,
-      playerId: playerIdSchema.parse(playerId),
-      totalDollars,
-    });
+  async bid(round: number, playerId: string, totalDollars: number): Promise<CapRushMultiplayerCommandReceipt> {
+    return this.send({ kind: 'bid', round, playerId: playerIdSchema.parse(playerId), totalDollars });
   }
 
   async endAuctionEarly(round: number, agree: boolean): Promise<CapRushMultiplayerCommandReceipt> {
@@ -227,15 +233,8 @@ export class CapRushMultiplayerSession {
     return receipt;
   }
 
-  async purchaseMutation(
-    purchase: 'standard' | 'surge',
-    targetPlayerId: string,
-  ): Promise<CapRushMultiplayerCommandReceipt> {
-    return this.send({
-      kind: 'purchase-mutation',
-      purchase,
-      targetPlayerId: playerIdSchema.parse(targetPlayerId),
-    });
+  async purchaseMutation(purchase: 'standard' | 'surge', targetPlayerId: string): Promise<CapRushMultiplayerCommandReceipt> {
+    return this.send({ kind: 'purchase-mutation', purchase, targetPlayerId: playerIdSchema.parse(targetPlayerId) });
   }
 
   async skipMutation(): Promise<CapRushMultiplayerCommandReceipt> {
@@ -248,17 +247,11 @@ export class CapRushMultiplayerSession {
     return this.send({ kind: 'confirm-lock', stateDigest: digest });
   }
 
-  async chooseBlockPlan(
-    block: number,
-    choice: 'sim' | 'simcast',
-  ): Promise<CapRushMultiplayerCommandReceipt> {
+  async chooseBlockPlan(block: number, choice: 'sim' | 'simcast'): Promise<CapRushMultiplayerCommandReceipt> {
     return this.send({ kind: 'choose-block-plan', block, choice });
   }
 
-  async simulateRange(
-    slot: number,
-    throughSlot: number,
-  ): Promise<CapRushMultiplayerCommandReceipt> {
+  async simulateRange(slot: number, throughSlot: number): Promise<CapRushMultiplayerCommandReceipt> {
     return this.send({ kind: 'simulate-range', slot, throughSlot });
   }
 
@@ -270,17 +263,8 @@ export class CapRushMultiplayerSession {
     return this.send({ kind: 'simulate-playoff-step', round });
   }
 
-  async acceptSlot(
-    slot: number,
-    games: readonly CapRushLeagueGame[],
-    throughSlot?: number,
-  ): Promise<CapRushMultiplayerCommandReceipt> {
-    return this.send({
-      kind: 'accept-slot',
-      slot,
-      games: [...games],
-      ...(throughSlot === undefined ? {} : { throughSlot }),
-    });
+  async acceptSlot(slot: number, games: readonly CapRushLeagueGame[], throughSlot?: number): Promise<CapRushMultiplayerCommandReceipt> {
+    return this.send({ kind: 'accept-slot', slot, games: [...games], ...(throughSlot === undefined ? {} : { throughSlot }) });
   }
 
   async ackSlot(slot: number): Promise<CapRushMultiplayerCommandReceipt> {
@@ -296,17 +280,11 @@ export class CapRushMultiplayerSession {
     return this.send({ kind: 'ack-broadcast', ...input });
   }
 
-  async choosePlayoffPlan(
-    round: number,
-    choice: 'sim' | 'simcast',
-  ): Promise<CapRushMultiplayerCommandReceipt> {
+  async choosePlayoffPlan(round: number, choice: 'sim' | 'simcast'): Promise<CapRushMultiplayerCommandReceipt> {
     return this.send({ kind: 'choose-playoff-plan', round, choice });
   }
 
-  async acceptPlayoffStep(
-    round: number,
-    games: readonly CapRushPlayoffGameSummary[],
-  ): Promise<CapRushMultiplayerCommandReceipt> {
+  async acceptPlayoffStep(round: number, games: readonly CapRushPlayoffGameSummary[]): Promise<CapRushMultiplayerCommandReceipt> {
     return this.send({ kind: 'accept-playoff-step', round, games: [...games] });
   }
 
@@ -342,10 +320,7 @@ export class CapRushMultiplayerSession {
   }
 
   pendingH2H() {
-    return capRushMultiplayerPendingH2H({
-      state: this.state,
-      locked: this.state.locked,
-    });
+    return capRushMultiplayerPendingH2H({ state: this.state, locked: this.state.locked });
   }
 
   async verifyLog(): Promise<boolean> {
@@ -356,11 +331,7 @@ export class CapRushMultiplayerSession {
     const history = await this.deps.transport.sync(this.deps.roomId, -1);
     if (this.isDisposed()) return false;
     const expectedDigest = capRushMultiplayerStateDigest(this.state);
-    const input = {
-      rootSeed: this.snapshot.rootSeed,
-      commands: history.commands,
-      variant: this.snapshot.settings.variant,
-    };
+    const input = { rootSeed: this.snapshot.rootSeed, commands: history.commands, variant: this.snapshot.settings.variant };
     const digest = this.deps.verifyLog
       ? await this.deps.verifyLog(input)
       : replayCapRushMultiplayerLog({ ...input, environment: this.deps.environment }).stateDigest;
@@ -378,10 +349,7 @@ export class CapRushMultiplayerSession {
     return this.disposed;
   }
 
-  private adopt(
-    snapshot: CapRushMultiplayerRoomSnapshot,
-    fetched: readonly CapRushMultiplayerCommand[],
-  ): void {
+  private adopt(snapshot: CapRushMultiplayerRoomSnapshot, fetched: readonly CapRushMultiplayerCommand[]): void {
     if (this.snapshot !== null && snapshot.revision < this.snapshot.revision) return;
     if (this.snapshot !== null && fetched.length === 0 && sameSnapshot(this.snapshot, snapshot)) {
       return;
@@ -389,27 +357,23 @@ export class CapRushMultiplayerSession {
     this.snapshot = snapshot;
     if (fetched.length > 0) {
       const seen = new Set(this.commands.map((command) => command.commandId));
-      const merged = [
-        ...this.commands,
-        ...fetched.filter((command) => !seen.has(command.commandId)),
-      ].sort((left, right) => left.ordinal - right.ordinal);
+      const merged = [...this.commands, ...fetched.filter((command) => !seen.has(command.commandId))].sort(
+        (left, right) => left.ordinal - right.ordinal,
+      );
       this.commands = merged;
     }
     this.state = snapshot.state ?? createCapRushMultiplayerState(snapshot.rootSeed);
     this.events.publish();
   }
 
-  private async send(
-    payload: CapRushMultiplayerCommandPayload,
-  ): Promise<CapRushMultiplayerCommandReceipt> {
+  private async send(payload: CapRushMultiplayerCommandPayload): Promise<CapRushMultiplayerCommandReceipt> {
     const pendingId = this.recovery.pendingId(payload);
     if (pendingId !== undefined) {
       const history = await this.deps.transport.sync(this.deps.roomId, -1);
       if (this.isDisposed()) throw new Error('the room session was disposed');
       this.adopt(history.snapshot, history.commands);
       const committed = history.commands.find(
-        (command) =>
-          command.commandId === pendingId && command.actorParticipantId === this.deps.seat,
+        (command) => command.commandId === pendingId && command.actorParticipantId === this.deps.seat,
       );
       if (committed !== undefined) {
         this.recovery.settled(payload);
@@ -427,26 +391,15 @@ export class CapRushMultiplayerSession {
     const commandId = this.recovery.id(payload, () => this.deps.newCommandId());
     const resynced = { value: false };
     const report = await executeMultiplayerCommand(
-      {
-        roomId: this.deps.roomId,
-        commandId,
-        actorParticipantId: this.deps.seat,
-        expectedRevision: this.snapshot?.revision ?? 0,
-        payload,
-      },
+      { roomId: this.deps.roomId, commandId, actorParticipantId: this.deps.seat, expectedRevision: this.snapshot?.revision ?? 0, payload },
       {
         submit: (command) => this.deps.transport.submitCommand(command),
         classify: (receipt) => {
           if (receipt.accepted) return 'accepted';
-          return receipt.rejectionCode === 'stale-revision' && STALE_RETRY_SAFE.has(payload.kind)
-            ? 'stale'
-            : 'rejected';
+          return receipt.rejectionCode === 'stale-revision' && STALE_RETRY_SAFE.has(payload.kind) ? 'stale' : 'rejected';
         },
         canRetry: () => !this.isDisposed(),
-        revise: (command) => ({
-          ...command,
-          expectedRevision: this.snapshot?.revision ?? 0,
-        }),
+        revise: (command) => ({ ...command, expectedRevision: this.snapshot?.revision ?? 0 }),
         resync: async () => {
           resynced.value = true;
           await this.refresh(false);
@@ -465,11 +418,7 @@ export class CapRushMultiplayerSession {
     }
     if (receipt.accepted) {
       const accepted = this.deps.transport.acceptedSnapshot?.(this.deps.roomId) ?? null;
-      if (
-        accepted !== null &&
-        (this.snapshot === null || accepted.revision > this.snapshot.revision)
-      )
-        this.adopt(accepted, []);
+      if (accepted !== null && (this.snapshot === null || accepted.revision > this.snapshot.revision)) this.adopt(accepted, []);
       else if (accepted === null) await this.refresh();
     } else {
       await this.refresh();
@@ -479,16 +428,9 @@ export class CapRushMultiplayerSession {
 }
 
 function snapshotKey(snapshot: CapRushMultiplayerRoomSnapshot): string {
-  return canonicalJson({
-    ...snapshot,
-    settings: snapshot.settings.variant,
-    state: snapshot.state === null,
-  });
+  return canonicalJson({ ...snapshot, settings: snapshot.settings.variant, state: snapshot.state === null });
 }
 
-function sameSnapshot(
-  left: CapRushMultiplayerRoomSnapshot,
-  right: CapRushMultiplayerRoomSnapshot,
-): boolean {
+function sameSnapshot(left: CapRushMultiplayerRoomSnapshot, right: CapRushMultiplayerRoomSnapshot): boolean {
   return snapshotKey(left) === snapshotKey(right);
 }

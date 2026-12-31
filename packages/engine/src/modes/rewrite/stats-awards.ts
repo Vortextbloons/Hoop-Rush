@@ -1,6 +1,24 @@
 import type { RewritePlayer, RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
-import { computeRewriteStandings, overallOf, playerById, realMinutesPerGame, realPointsPerGame, round1, round2, seriesWinner } from './internal.ts';
-import { formatPerGame, gamesQualification, perGame, rewritePlayerAggregates, rewriteTeamStats, trueShooting, type PlayerAggregate, type RewriteStandingRow } from './stats-aggregates.ts';
+import {
+  computeRewriteStandings,
+  overallOf,
+  playerById,
+  realMinutesPerGame,
+  realPointsPerGame,
+  round1,
+  round2,
+  seriesWinner,
+} from './internal.ts';
+import {
+  formatPerGame,
+  gamesQualification,
+  perGame,
+  rewritePlayerAggregates,
+  rewriteTeamStats,
+  trueShooting,
+  type PlayerAggregate,
+  type RewriteStandingRow,
+} from './stats-aggregates.ts';
 
 export interface RewriteAwardCandidate {
   playerId: string | null;
@@ -51,14 +69,7 @@ function candidateOf(
 function singleAwardBoard(
   scenario: RewriteScenario,
   standingsByTeam: ReadonlyMap<string, RewriteStandingRow>,
-  input: {
-    id: string;
-    title: string;
-    subtitle: string;
-    description: string;
-    candidates: RewriteAwardCandidate[];
-    decided: boolean;
-  },
+  input: { id: string; title: string; subtitle: string; description: string; candidates: RewriteAwardCandidate[]; decided: boolean },
 ): RewriteAwardBoard {
   void standingsByTeam;
   const candidates = input.candidates.slice(0, 5);
@@ -95,20 +106,14 @@ function lineupAwardBoard(input: {
   };
 }
 
-export function rewriteAwards(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-): { awards: RewriteAwardBoard[] } {
+export function rewriteAwards(state: RewriteRunState, scenario: RewriteScenario): { awards: RewriteAwardBoard[] } {
   const aggregates = rewritePlayerAggregates(state, scenario, { phase: 'regular' });
   const qualGames = gamesQualification(state);
   const regularDecided = state.completedRegularSlots >= 82;
   const standings = computeRewriteStandings(state, scenario);
-  const standingsByTeam = new Map(
-    [...standings.east, ...standings.west].map((row) => [row.teamId, row]),
-  );
+  const standingsByTeam = new Map([...standings.east, ...standings.west].map((row) => [row.teamId, row]));
   const qualified = aggregates.filter((agg) => agg.gamesPlayed > 0 && agg.gamesPlayed >= qualGames);
-  const playerKnown = (agg: PlayerAggregate): RewritePlayer | undefined =>
-    playerById(scenario, agg.playerId)?.player;
+  const playerKnown = (agg: PlayerAggregate): RewritePlayer | undefined => playerById(scenario, agg.playerId)?.player;
   const teamRecordText = (teamId: string): string => {
     const row = standingsByTeam.get(teamId);
     return row === undefined ? '' : ` ${String(row.wins)}-${String(row.losses)} team record.`;
@@ -133,9 +138,7 @@ export function rewriteAwards(
     const known = playerKnown(agg);
     const ratings = known?.detailedRatings;
     const defenseRating =
-      ratings !== undefined
-        ? (ratings.perimeterDefense + ratings.interiorDefense) / 2
-        : (known?.summaryRatings.defenseRating ?? 70);
+      ratings !== undefined ? (ratings.perimeterDefense + ratings.interiorDefense) / 2 : (known?.summaryRatings.defenseRating ?? 70);
     return (
       perGame(agg, 'steals') * 1.8 +
       perGame(agg, 'blocks') * 1.7 +
@@ -151,10 +154,7 @@ export function rewriteAwards(
     summaryOf: (agg: PlayerAggregate) => string,
   ): RewriteAwardCandidate[] =>
     [...pool]
-      .sort(
-        (left, right) =>
-          scoreOf(right) - scoreOf(left) || (left.playerId < right.playerId ? -1 : 1),
-      )
+      .sort((left, right) => scoreOf(right) - scoreOf(left) || (left.playerId < right.playerId ? -1 : 1))
       .map((agg) => candidateOf(scenario, agg, scoreOf(agg), summaryOf(agg)));
 
   const mvpCandidates = sortedCandidates(
@@ -165,8 +165,7 @@ export function rewriteAwards(
   const dpoyCandidates = sortedCandidates(
     qualified,
     defensiveScore,
-    (agg) =>
-      `Disrupts possessions at the point of attack and the rim.${teamRecordText(agg.teamId)}`,
+    (agg) => `Disrupts possessions at the point of attack and the rim.${teamRecordText(agg.teamId)}`,
   );
   const minutesByTeam = new Map<string, Array<{ playerId: string; mpg: number }>>();
   for (const agg of aggregates) {
@@ -186,15 +185,12 @@ export function rewriteAwards(
     topTwoMinutesByTeam.set(teamId, new Set(topTwo));
   }
   const sixthEligible = (agg: PlayerAggregate): boolean =>
-    agg.starts * 2 < agg.gamesPlayed &&
-    !(topTwoMinutesByTeam.get(agg.teamId)?.has(agg.playerId) ?? false);
+    agg.starts * 2 < agg.gamesPlayed && !(topTwoMinutesByTeam.get(agg.teamId)?.has(agg.playerId) ?? false);
   const sixthPool = qualified.filter(sixthEligible);
   const sixthCandidates = sortedCandidates(
     sixthPool.length > 0 ? sixthPool : qualified.filter((agg) => agg.starts * 2 < agg.gamesPlayed),
-    (agg) =>
-      perGame(agg, 'points') + perGame(agg, 'rebounds') * 0.4 + perGame(agg, 'assists') * 0.4,
-    (agg) =>
-      `Relied on off the bench in ${String(agg.gamesPlayed - agg.starts)} of ${String(agg.gamesPlayed)} games.`,
+    (agg) => perGame(agg, 'points') + perGame(agg, 'rebounds') * 0.4 + perGame(agg, 'assists') * 0.4,
+    (agg) => `Relied on off the bench in ${String(agg.gamesPlayed - agg.starts)} of ${String(agg.gamesPlayed)} games.`,
   );
   const scoringCandidates = sortedCandidates(
     qualified,
@@ -223,10 +219,7 @@ export function rewriteAwards(
       const score = 0.5 * rawGap + 0.5 * minuteAdjustedGap + (winPct - 0.5) * 6;
       return [{ agg, score }];
     })
-    .sort(
-      (left, right) =>
-        right.score - left.score || (left.agg.playerId < right.agg.playerId ? -1 : 1),
-    )
+    .sort((left, right) => right.score - left.score || (left.agg.playerId < right.agg.playerId ? -1 : 1))
     .map(({ agg, score }) =>
       candidateOf(
         scenario,
@@ -239,8 +232,7 @@ export function rewriteAwards(
     .filter((agg) => agg.clutchGames > 0)
     .sort(
       (left, right) =>
-        right.clutchProduction / Math.max(1, right.clutchGames) -
-          left.clutchProduction / Math.max(1, left.clutchGames) ||
+        right.clutchProduction / Math.max(1, right.clutchGames) - left.clutchProduction / Math.max(1, left.clutchGames) ||
         right.clutchPoints - left.clutchPoints,
     )
     .map((agg) =>
@@ -264,34 +256,20 @@ export function rewriteAwards(
     }
     strengths.set(team.teamId, workload === 0 ? 70 : weighted / workload);
   }
-  const meanStrength =
-    [...strengths.values()].reduce((sum, value) => sum + value, 0) / Math.max(1, strengths.size);
+  const meanStrength = [...strengths.values()].reduce((sum, value) => sum + value, 0) / Math.max(1, strengths.size);
   const coachCandidates: RewriteAwardCandidate[] = scenario.teams
     .map((team) => {
       const stats = rewriteTeamStats(state, team.teamId);
-      const expected = Math.round(
-        Math.max(
-          4,
-          Math.min(78, 41 + ((strengths.get(team.teamId) ?? meanStrength) - meanStrength) * 2.4),
-        ),
-      );
+      const expected = Math.round(Math.max(4, Math.min(78, 41 + ((strengths.get(team.teamId) ?? meanStrength) - meanStrength) * 2.4)));
       const paceWins = stats.games === 0 ? expected : round1((stats.wins / stats.games) * 82);
-      return {
-        team,
-        stats,
-        expected,
-        paceWins,
-        score: round1(paceWins - expected),
-      };
+      return { team, stats, expected, paceWins, score: round1(paceWins - expected) };
     })
     .filter((row) => row.stats.games > 0)
     .sort((left, right) => right.score - left.score)
     .slice(0, 5)
     .map((row) => ({
       playerId: null,
-      displayName:
-        row.team.coachName ??
-        (row.team.teamId === scenario.teamId ? scenario.coachName : row.team.displayName),
+      displayName: row.team.coachName ?? (row.team.teamId === scenario.teamId ? scenario.coachName : row.team.displayName),
       teamId: row.team.teamId,
       teamName: row.team.displayName,
       isUserTeam: row.team.teamId === scenario.teamId,
@@ -347,16 +325,7 @@ export function rewriteAwards(
     decided: boolean,
   ): RewriteAwardBoard => {
     if (!decided) {
-      return {
-        id,
-        title,
-        subtitle,
-        description,
-        winner: null,
-        finalists: [],
-        candidates: [],
-        decided: false,
-      };
+      return { id, title, subtitle, description, winner: null, finalists: [], candidates: [], decided: false };
     }
     const pool = rewritePlayerAggregates(state, scenario, {
       phase: 'playoff',
@@ -366,8 +335,7 @@ export function rewriteAwards(
     const candidates = [...pool]
       .sort(
         (left, right) =>
-          right.points / Math.max(1, right.gamesPlayed) -
-            left.points / Math.max(1, left.gamesPlayed) || right.assists - left.assists,
+          right.points / Math.max(1, right.gamesPlayed) - left.points / Math.max(1, left.gamesPlayed) || right.assists - left.assists,
       )
       .slice(0, 5)
       .map((agg) =>
@@ -392,10 +360,8 @@ export function rewriteAwards(
 
   const eastFinalSeries = state.playoffs.series.find((series) => series.seriesId === 'r3-e0');
   const westFinalSeries = state.playoffs.series.find((series) => series.seriesId === 'r3-w0');
-  const eastFinalWinner =
-    eastFinalSeries === undefined ? null : seriesWinner(scenario, eastFinalSeries);
-  const westFinalWinner =
-    westFinalSeries === undefined ? null : seriesWinner(scenario, westFinalSeries);
+  const eastFinalWinner = eastFinalSeries === undefined ? null : seriesWinner(scenario, eastFinalSeries);
+  const westFinalWinner = westFinalSeries === undefined ? null : seriesWinner(scenario, westFinalSeries);
   const champion = state.playoffs.championTeamId;
 
   return {

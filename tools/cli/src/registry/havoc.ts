@@ -6,12 +6,7 @@ import type { CommandSpec } from './core.ts';
 export const havocCommands: CommandSpec[] = [
   {
     name: 'havoc simulate',
-    options: {
-      seed: 'string',
-      picks: 'string',
-      comparison: 'flag',
-      manifest: 'string',
-    },
+    options: { seed: 'string', picks: 'string', comparison: 'flag', manifest: 'string' },
     help: `  havoc simulate         Run a headless Havoc draft + simulated battle series.
                          --seed <hex>          Run seed (required)
                          --picks <n>           Draft picks per side (default 8)
@@ -39,18 +34,10 @@ export const havocCommands: CommandSpec[] = [
       const { havocAudit } = await import('../commands/havoc-audit.ts');
       const inline = args.command[2] ?? null;
       const trailing = args.positional[0] ?? null;
-      if (
-        args.command.length > 3 ||
-        args.positional.length > 1 ||
-        (inline !== null && trailing !== null)
-      ) {
+      if (args.command.length > 3 || args.positional.length > 1 || (inline !== null && trailing !== null)) {
         throw new UsageError('havoc audit accepts at most one report path');
       }
-      return havocAudit({
-        input: n(args, 'input'),
-        positional: inline ?? trailing,
-        manifest: n(args, 'manifest'),
-      });
+      return havocAudit({ input: n(args, 'input'), positional: inline ?? trailing, manifest: n(args, 'manifest') });
     },
   },
 ];

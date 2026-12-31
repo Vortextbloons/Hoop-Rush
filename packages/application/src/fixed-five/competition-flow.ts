@@ -1,9 +1,31 @@
-import type { FixedFiveCompetitionRun, FixedFiveDuelGameOutput, FixedFiveShared82H2HGameOutput, FixedFiveWorkerResultEntry, FixedFiveWorkerTeam, Seed } from '@hoop-rush/data-contracts';
-import { assembleCompetitionRun, computeCompetitionDigest, findWeakestOpponent, h2hGameNumbersFor, summarizeWorkerEntries, type DraftReplay, type FixedFivePickRef } from '@hoop-rush/engine';
+import type {
+  FixedFiveCompetitionRun,
+  FixedFiveDuelGameOutput,
+  FixedFiveShared82H2HGameOutput,
+  FixedFiveWorkerResultEntry,
+  FixedFiveWorkerTeam,
+  Seed,
+} from '@hoop-rush/data-contracts';
+import {
+  assembleCompetitionRun,
+  computeCompetitionDigest,
+  findWeakestOpponent,
+  h2hGameNumbersFor,
+  summarizeWorkerEntries,
+  type DraftReplay,
+  type FixedFivePickRef,
+} from '@hoop-rush/engine';
 import { FixedFiveFlowBase } from './flow-base.ts';
 import { FixedFiveSimulationGate, type FixedFiveSimulationReason } from './simulation-gate.ts';
 import { refsForParticipant } from './pick-refs.ts';
-import type { FixedFiveFlowContext, FixedFiveLocalResult, FixedFiveRoomSession, FixedFiveRoomSessionDeps, FixedFiveRoomSessionSnapshot, FixedFiveRunnerPort } from './session.ts';
+import type {
+  FixedFiveFlowContext,
+  FixedFiveLocalResult,
+  FixedFiveRoomSession,
+  FixedFiveRoomSessionDeps,
+  FixedFiveRoomSessionSnapshot,
+  FixedFiveRunnerPort,
+} from './session.ts';
 
 type CompetitionSnapshot = Pick<
   FixedFiveRoomSessionSnapshot,
@@ -95,9 +117,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
       simError: this.simError,
       progress: this.progress,
       simEntries: this.simEntries,
-      revealedEntries: this.simEntries.filter(
-        (entry) => entry.game.gameNumber <= this.revealedThroughGameNumber,
-      ),
+      revealedEntries: this.simEntries.filter((entry) => entry.game.gameNumber <= this.revealedThroughGameNumber),
       revealedThroughGameNumber: this.revealedThroughGameNumber,
       statsEntries: this.statsEntries,
       statsBuilding: this.statsState === 'running',
@@ -161,9 +181,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
   maybeStart(): void {
     if (this.host.isDisposed()) return;
     const shared82 = this.room?.settings.mode !== 'duel';
-    const canSimulate =
-      this.phase === 'simulating' ||
-      (shared82 && (this.phase === 'broadcasting' || this.phase === 'game-results'));
+    const canSimulate = this.phase === 'simulating' || (shared82 && (this.phase === 'broadcasting' || this.phase === 'game-results'));
     if (canSimulate && !this.simStarted && !this.simError && this.room?.rootSeed) {
       void this.startSimulation(this.simulationReason);
     }
@@ -220,9 +238,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
   }
 
   private hasCompleteEntry(gameNumber: number, h2hGameNumbers: number[]): boolean {
-    const entryCount = this.simEntries.filter(
-      (entry) => entry.game.gameNumber === gameNumber,
-    ).length;
+    const entryCount = this.simEntries.filter((entry) => entry.game.gameNumber === gameNumber).length;
     return entryCount >= (h2hGameNumbers.includes(gameNumber) ? 1 : 2);
   }
 
@@ -295,16 +311,12 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
       resultDigest: digest,
       weakestReplacedOpponentId: summary.weakestReplacedOpponentId,
     });
-    return {
-      run,
-      localResult: localResultOf(teams, summary.result, digest, summary.weakestReplacedOpponentId),
-    };
+    return { run, localResult: localResultOf(teams, summary.result, digest, summary.weakestReplacedOpponentId) };
   }
 
   private async startSimulation(reason: FixedFiveSimulationReason): Promise<void> {
     if (this.host.isDisposed()) return;
-    if (this.simStarted || !this.room || !this.assets || !this.room.rootSeed || !this.replay)
-      return;
+    if (this.simStarted || !this.room || !this.assets || !this.room.rootSeed || !this.replay) return;
     if (!this.simulationGate.tryStart(reason)) return;
     this.simStarted = true;
     this.simError = null;
@@ -317,9 +329,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
       if (!rootSeed) throw new Error('the room is not ready to simulate');
       const loaded: { pending: { run: FixedFiveCompetitionRun } | null } = { pending: null };
       const teams = await this.buildTeams(assets, replay, async () => {
-        loaded.pending = await this.deps.repository
-          .loadPendingResult(this.roomId)
-          .catch(() => null);
+        loaded.pending = await this.deps.repository.loadPendingResult(this.roomId).catch(() => null);
       });
       if (!teams) return;
       const pending = loaded.pending;
@@ -334,9 +344,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
         const h2hGameNumbers = room.settings.mode === 'duel' ? [] : h2hNumbers(assets);
         const broadcastsComplete =
           h2hGameNumbers.length > 0 &&
-          h2hGameNumbers.every(
-            (gameNumber) => gameNumber <= (room.seasonBroadcast?.lastCompletedGameNumber ?? 0),
-          );
+          h2hGameNumbers.every((gameNumber) => gameNumber <= (room.seasonBroadcast?.lastCompletedGameNumber ?? 0));
         if (room.settings.mode === 'duel' || (room.broadcast === null && broadcastsComplete)) {
           this.localResult = pendingResult;
           if (room.settings.mode !== 'duel') this.revealedThroughGameNumber = 82;
@@ -351,10 +359,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
       this.simEntries = [];
       this.seasonResult = null;
       this.seasonWorkerComplete = false;
-      this.revealedThroughGameNumber = Math.max(
-        this.revealedThroughGameNumber,
-        room.seasonBroadcast?.lastCompletedGameNumber ?? 0,
-      );
+      this.revealedThroughGameNumber = Math.max(this.revealedThroughGameNumber, room.seasonBroadcast?.lastCompletedGameNumber ?? 0);
       this.progress = { completed: 0, total: room.settings.mode === 'duel' ? 7 : 161 };
       this.host.publish();
       const active = this.deps.createRunner((event) => {
@@ -364,10 +369,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
           this.host.publish();
         } else if (event.kind === 'results') {
           this.simEntries = [...this.simEntries, ...event.entries];
-          this.progress = {
-            completed: this.simEntries.length,
-            total: this.progress?.total ?? this.simEntries.length,
-          };
+          this.progress = { completed: this.simEntries.length, total: this.progress?.total ?? this.simEntries.length };
           this.host.publish();
         } else if (event.kind === 'shared82-h2h-game') {
           this.acceptShared82Output(event.output);
@@ -423,8 +425,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
       if (this.pendingRun && this.pendingRun.resultDigest !== localResult.digest) {
         throw new Error('the saved season result does not match the reconstructed games');
       }
-      if (!this.pendingRun)
-        await this.deps.repository.savePendingResult(this.roomId, run, this.selfId);
+      if (!this.pendingRun) await this.deps.repository.savePendingResult(this.roomId, run, this.selfId);
       if (this.host.isDisposed()) return;
       this.simulationGate.finish();
       if (room.settings.mode === 'duel') {
@@ -501,14 +502,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
     const room = this.room;
     const assets = this.assets;
     const localResult = this.localResult;
-    if (
-      this.statsState === 'running' ||
-      !room ||
-      !assets ||
-      !room.rootSeed ||
-      !this.replay ||
-      !localResult
-    ) {
+    if (this.statsState === 'running' || !room || !assets || !room.rootSeed || !this.replay || !localResult) {
       return;
     }
     this.statsState = 'running';
@@ -516,18 +510,8 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
     try {
       const rootSeed = room.rootSeed;
       if (!rootSeed) return;
-      const p1Team = await this.deps.buildTeam(
-        assets.manifest,
-        'p1',
-        'Player 1',
-        localResult.p1.refs,
-      );
-      const p2Team = await this.deps.buildTeam(
-        assets.manifest,
-        'p2',
-        'Player 2',
-        localResult.p2.refs,
-      );
+      const p1Team = await this.deps.buildTeam(assets.manifest, 'p1', 'Player 1', localResult.p1.refs);
+      const p2Team = await this.deps.buildTeam(assets.manifest, 'p2', 'Player 2', localResult.p2.refs);
       if (this.host.isDisposed()) {
         this.statsState = 'settled';
         return;
@@ -585,11 +569,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
     const room = this.room;
     const series = room?.series;
     if (!room || !series) return null;
-    if (
-      room.phase === 'preparing-game' ||
-      room.phase === 'broadcasting' ||
-      room.phase === 'game-results'
-    ) {
+    if (room.phase === 'preparing-game' || room.phase === 'broadcasting' || room.phase === 'game-results') {
       const current = series.currentGameNumber;
       if (current !== null && !this.duelOutputs[current]) return current;
       return null;
@@ -733,9 +713,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
   }
 
   resetShared82Game(gameNumber: number): void {
-    this.shared82Outputs = Object.fromEntries(
-      Object.entries(this.shared82Outputs).filter(([key]) => Number(key) !== gameNumber),
-    );
+    this.shared82Outputs = Object.fromEntries(Object.entries(this.shared82Outputs).filter(([key]) => Number(key) !== gameNumber));
     this.singleError = null;
     this.stopSingle();
   }
@@ -745,12 +723,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
   }
 
   startShared82Game(gameNumber: number): void {
-    if (
-      this.host.isDisposed() ||
-      !this.host.isShared82Broadcast() ||
-      this.shared82Outputs[gameNumber] ||
-      this.simulatingGame !== null
-    ) {
+    if (this.host.isDisposed() || !this.host.isShared82Broadcast() || this.shared82Outputs[gameNumber] || this.simulatingGame !== null) {
       return;
     }
     const room = this.room;

@@ -51,20 +51,14 @@
     {#if onspeedchange !== null}
       <span class="bc-speed-group" role="group" aria-label="Playback speed">
         {#each speedOptions as option (option)}
-          <TogglePill
-            active={speed === option}
-            aria-label={`Playback speed ${option} times`}
-            onclick={() => onspeedchange?.(option)}
-          >
+          <TogglePill active={speed === option} aria-label={`Playback speed ${option} times`} onclick={() => onspeedchange?.(option)}>
             {option}×
           </TogglePill>
         {/each}
       </span>
     {/if}
     {#if onskip !== null}
-      <Button {size} tone="secondary" disabled={skipDisabled} onclick={onskip}>
-        Skip to final
-      </Button>
+      <Button {size} tone="secondary" disabled={skipDisabled} onclick={onskip}>Skip to final</Button>
     {/if}
   {/if}
 </div>

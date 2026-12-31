@@ -6,10 +6,16 @@ import { playerTradeValue } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { rosterSlotOf } from './roster.ts';
 import { compareIds } from './util.ts';
-import { UNIVERSE_TRADE_GAIN_RATIO_LIMIT, UNIVERSE_YOUNG_CORE_MAX_AGE, UNIVERSE_YOUNG_CORE_MIN_OVERALL, UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO, universeTradeRosterBoundsForPhase } from './trade-tools.ts';
+import {
+  UNIVERSE_TRADE_GAIN_RATIO_LIMIT,
+  UNIVERSE_YOUNG_CORE_MAX_AGE,
+  UNIVERSE_YOUNG_CORE_MIN_OVERALL,
+  UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO,
+  universeTradeRosterBoundsForPhase,
+} from './trade-tools.ts';
 import { _standardSlotCounts, _twoWayCounts } from './trade-support.ts';
 import { _rawPackageValueFor } from './trade-acceptance.ts';
-import { _hardCapViolationsForProposal, _universeTradePhaseRejection } from './trade-verdict.ts';
+import { _hardCapViolationsForProposal, _universeTradePhaseRejection, tradePayrollSnapshotOf } from './trade-verdict.ts';
 
 export function _universeCandidateFilter(
   state: UniverseState,
@@ -22,24 +28,22 @@ export function _universeCandidateFilter(
 }) => boolean {
   const bounds = universeTradeRosterBoundsForPhase(state.phase);
   const phaseLocked = _universeTradePhaseRejection(state) !== null;
+  const payroll = tradePayrollSnapshotOf(state);
   const baseCounts = _standardSlotCounts(state);
   const baseTwoWayCounts = _twoWayCounts(state);
-  const slotByPlayer = new Map(
-    state.players.map((player) => [player.playerId as string, rosterSlotOf(player)]),
-  );
+  const slotByPlayer = new Map(state.players.map((player) => [player.playerId as string, rosterSlotOf(player)]));
   const invalidBaseline = new Set<string>();
   for (const team of state.teams) {
     const count = baseCounts.get(team.teamId) ?? 0;
     if (count > bounds.max) invalidBaseline.add(team.teamId);
   }
-  const effectiveMinFor = (teamId: string): number =>
-    Math.min(bounds.min, baseCounts.get(teamId) ?? bounds.min);
+  const effectiveMinFor = (teamId: string): number => Math.min(bounds.min, baseCounts.get(teamId) ?? bounds.min);
   const ratioLimit = UNIVERSE_TRADE_GAIN_RATIO_LIMIT;
   const minRatio = 1 / ratioLimit;
   const youngReturnRatio = UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO;
   return ({ proposal, partnerTeamId, partnerEvaluation }) => {
     if (phaseLocked) return false;
-    if (_hardCapViolationsForProposal(state, proposal).length > 0) return false;
+    if (_hardCapViolationsForProposal(state, proposal, payroll).length > 0) return false;
     if (options.partnerTeamId !== undefined && partnerTeamId !== options.partnerTeamId) {
       return false;
     }
@@ -56,26 +60,17 @@ export function _universeCandidateFilter(
     const twoWayDelta = (playerIds: readonly string[]): number =>
       playerIds.filter((playerId) => slotByPlayer.get(playerId) === 'two-way').length;
     const partnerUserCount =
-      (baseCounts.get(state.userTeamId) ?? 0) -
-      standardDelta(userSide.playerIds) +
-      standardDelta(partnerSide.playerIds);
+      (baseCounts.get(state.userTeamId) ?? 0) - standardDelta(userSide.playerIds) + standardDelta(partnerSide.playerIds);
     if (partnerUserCount < effectiveMinFor(state.userTeamId) || partnerUserCount > bounds.max) {
       return false;
     }
-    const partnerCount =
-      (baseCounts.get(partnerTeamId) ?? 0) -
-      standardDelta(partnerSide.playerIds) +
-      standardDelta(userSide.playerIds);
+    const partnerCount = (baseCounts.get(partnerTeamId) ?? 0) - standardDelta(partnerSide.playerIds) + standardDelta(userSide.playerIds);
     if (partnerCount < effectiveMinFor(partnerTeamId) || partnerCount > bounds.max) return false;
     const userTwoWayCount =
-      (baseTwoWayCounts.get(state.userTeamId) ?? 0) -
-      twoWayDelta(userSide.playerIds) +
-      twoWayDelta(partnerSide.playerIds);
+      (baseTwoWayCounts.get(state.userTeamId) ?? 0) - twoWayDelta(userSide.playerIds) + twoWayDelta(partnerSide.playerIds);
     if (userTwoWayCount > UNIVERSE_TWO_WAY_MAX) return false;
     const partnerTwoWayCount =
-      (baseTwoWayCounts.get(partnerTeamId) ?? 0) -
-      twoWayDelta(partnerSide.playerIds) +
-      twoWayDelta(userSide.playerIds);
+      (baseTwoWayCounts.get(partnerTeamId) ?? 0) - twoWayDelta(partnerSide.playerIds) + twoWayDelta(userSide.playerIds);
     if (partnerTwoWayCount > UNIVERSE_TWO_WAY_MAX) return false;
 
     const partnerIncomingRaw = _rawPackageValueFor(index, partnerTeamId, userSide);
@@ -87,10 +82,7 @@ export function _universeCandidateFilter(
     for (const playerId of partnerSide.playerIds) {
       const player = index.playerById.get(playerId);
       if (player === undefined) continue;
-      if (
-        player.age <= UNIVERSE_YOUNG_CORE_MAX_AGE &&
-        player.overall >= UNIVERSE_YOUNG_CORE_MIN_OVERALL
-      ) {
+      if (player.age <= UNIVERSE_YOUNG_CORE_MAX_AGE && player.overall >= UNIVERSE_YOUNG_CORE_MIN_OVERALL) {
         const value = playerTradeValue(index, playerId, partnerTeamId);
         if (value > 0 && partnerIncomingRaw < value * youngReturnRatio) return false;
       }
@@ -137,31 +129,25 @@ function shopTradeTargetWithIndex(
   });
 }
 
+export interface UniverseShopTradeOptions {
+  readonly maxOffers?: number;
+  /** Reuse a caller-built index across shops over an unchanged state. */
+  readonly index?: ReturnType<typeof toTradeLeagueIndex>;
+}
+
 export function universeShopTradeTarget(
   state: UniverseState,
   target: UniverseTradeShopTarget,
-  options: { readonly maxOffers?: number } = {},
+  options: UniverseShopTradeOptions = {},
 ): TradeOffer[] {
-  return shopTradeTargetWithIndex(state, toTradeLeagueIndex(state), target, options);
+  return shopTradeTargetWithIndex(state, options.index ?? toTradeLeagueIndex(state), target, options);
 }
 
-export function universeShopTradePlayer(
-  state: UniverseState,
-  playerId: string,
-  options: { readonly maxOffers?: number } = {},
-): TradeOffer[] {
-  return universeShopTradeTarget(
-    state,
-    { kind: 'player', playerId: playerId as PlayerId },
-    options,
-  );
+export function universeShopTradePlayer(state: UniverseState, playerId: string, options: UniverseShopTradeOptions = {}): TradeOffer[] {
+  return universeShopTradeTarget(state, { kind: 'player', playerId: playerId as PlayerId }, options);
 }
 
-export function universeShopTradeAsset(
-  state: UniverseState,
-  assetId: string,
-  options: { readonly maxOffers?: number } = {},
-): TradeOffer[] {
+export function universeShopTradeAsset(state: UniverseState, assetId: string, options: UniverseShopTradeOptions = {}): TradeOffer[] {
   return universeShopTradeTarget(state, { kind: 'draft-asset', assetId }, options);
 }
 export function _universeIncomingTradeOffersWithIndex(
@@ -179,18 +165,12 @@ export function _universeIncomingTradeOffersWithIndex(
   // slot, different next week.
   const pool = ranked.slice(0, 8);
   const windowStart = pool.length === 0 ? 0 : state.season.completedRegularSlots % pool.length;
-  const userPlayers =
-    pool.length <= 3 ? pool : [0, 1, 2].map((offset) => pool[(windowStart + offset) % pool.length]);
+  const userPlayers = pool.length <= 3 ? pool : [0, 1, 2].map((offset) => pool[(windowStart + offset) % pool.length]);
   const perTarget: TradeOffer[][] = [];
   const seen = new Set<string>();
   for (const player of userPlayers) {
     if (player === undefined) continue;
-    const playerOffers = shopTradeTargetWithIndex(
-      state,
-      index,
-      { kind: 'player', playerId: player.playerId },
-      { maxOffers: limit },
-    );
+    const playerOffers = shopTradeTargetWithIndex(state, index, { kind: 'player', playerId: player.playerId }, { maxOffers: limit });
     const fresh: TradeOffer[] = [];
     for (const offer of playerOffers) {
       const key = `${offer.partnerTeamId}:${(offer.proposal.sides[0]?.playerIds ?? []).join(',')}:${(offer.proposal.sides[1]?.playerIds ?? []).join(',')}:${(offer.proposal.sides[1]?.assetIds ?? []).join(',')}`;
@@ -200,9 +180,7 @@ export function _universeIncomingTradeOffersWithIndex(
     }
     fresh.sort(
       (left, right) =>
-        right.returnValueToShopTeam -
-          right.outgoingValueFromShopTeam -
-          (left.returnValueToShopTeam - left.outgoingValueFromShopTeam) ||
+        right.returnValueToShopTeam - right.outgoingValueFromShopTeam - (left.returnValueToShopTeam - left.outgoingValueFromShopTeam) ||
         compareIds(left.offerId, right.offerId),
     );
     perTarget.push(fresh);

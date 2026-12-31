@@ -3,11 +3,7 @@ import { pickU } from './core.ts';
 
 import type { CommandSpec } from './core.ts';
 
-const surfaceOptions = {
-  samples: 'string',
-  baseline: 'string',
-  'write-baseline': 'string',
-} as const;
+const surfaceOptions = { samples: 'string', baseline: 'string', 'write-baseline': 'string' } as const;
 
 const deviceOptions = {
   'device-profile': 'string',
@@ -16,12 +12,7 @@ const deviceOptions = {
   'storage-latency-ms': 'string',
 } as const;
 
-const devicePick = [
-  'device-profile',
-  'cpu-load-threads',
-  'memory-pressure-mb',
-  'storage-latency-ms',
-] as const;
+const devicePick = ['device-profile', 'cpu-load-threads', 'memory-pressure-mb', 'storage-latency-ms'] as const;
 const deviceHelp = `                          --device-profile desktop|low-end
                            --cpu-load-threads N --memory-pressure-mb N --storage-latency-ms N
                            (low-end simulates a weak device on this machine: CPU oversubscription,
@@ -56,14 +47,7 @@ ${deviceHelp} (device flags apply to the engine section)`,
     run: async (args) => {
       const { perfReport } = await import('../commands/perf.ts');
       return perfReport({
-        ...pickU(args, [
-          'samples',
-          'baseline',
-          'write-baseline',
-          'cap-rush-baseline',
-          'latency-path',
-          ...devicePick,
-        ]),
+        ...pickU(args, ['samples', 'baseline', 'write-baseline', 'cap-rush-baseline', 'latency-path', ...devicePick]),
         projection: hasOption(args, 'projection'),
         harness: hasOption(args, 'harness'),
         universe: hasOption(args, 'universe'),
@@ -84,12 +68,7 @@ ${deviceHelp}
   },
   {
     name: 'perf cap-rush',
-    options: {
-      samples: 'string',
-      'cap-rush-baseline': 'string',
-      'write-baseline': 'string',
-      policy: 'string',
-    },
+    options: { samples: 'string', 'cap-rush-baseline': 'string', 'write-baseline': 'string', policy: 'string' },
     help: `  perf cap-rush          Cap Rush draft/season/postseason phase timings.
                           --samples N --cap-rush-baseline <path> --write-baseline <path> --policy <name>
                           (Canonical home of the former 'cap-rush benchmark'.)`,
@@ -100,13 +79,7 @@ ${deviceHelp}
   },
   {
     name: 'perf universe',
-    options: {
-      samples: 'string',
-      teams: 'string',
-      baseline: 'string',
-      'write-baseline': 'string',
-      manifest: 'string',
-    },
+    options: { samples: 'string', teams: 'string', baseline: 'string', 'write-baseline': 'string', manifest: 'string' },
     help: `  perf universe          Franchise Universe (MyNBA / Hot Seat) lifecycle timings:
                           create league, save serialize/deserialize + size, state clone,
                           advance 10 slots, trade offers, report card, and a full
@@ -119,9 +92,7 @@ ${deviceHelp}
                           --manifest <p>        Packaged-data manifest override`,
     run: async (args) => {
       const { perfUniverse } = await import('../commands/perf.ts');
-      return perfUniverse(
-        pickU(args, ['samples', 'teams', 'baseline', 'write-baseline', 'manifest']),
-      );
+      return perfUniverse(pickU(args, ['samples', 'teams', 'baseline', 'write-baseline', 'manifest']));
     },
   },
   {
@@ -143,22 +114,12 @@ ${deviceHelp}
                           --latency-path <p>  Results latest.json path`,
     run: async (args) => {
       const { perfLatency } = await import('../commands/perf.ts');
-      return perfLatency({
-        run: hasOption(args, 'run'),
-        'latency-path': pickU(args, ['latency-path'])['latency-path'],
-      });
+      return perfLatency({ run: hasOption(args, 'run'), 'latency-path': pickU(args, ['latency-path'])['latency-path'] });
     },
   },
   {
     name: 'perf harness',
-    options: {
-      run: 'flag',
-      'verify-report': 'string',
-      baseline: 'string',
-      'write-baseline': 'string',
-      top: 'string',
-      root: 'string',
-    },
+    options: { run: 'flag', 'verify-report': 'string', baseline: 'string', 'write-baseline': 'string', top: 'string', root: 'string' },
     help: `  perf harness           Audit the test/verify harness itself from the last verify run:
                           phase shares (format/check/lint/test), slowest tasks & test files
                           (bun .bun-test-timings.json), cache warmth, and baseline regressions.
@@ -171,10 +132,7 @@ ${deviceHelp}
                           verify pass/fail itself is in totals.failed.`,
     run: async (args) => {
       const { perfHarness } = await import('../commands/perf-harness.ts');
-      return perfHarness({
-        run: hasOption(args, 'run'),
-        ...pickU(args, ['verify-report', 'baseline', 'write-baseline', 'top', 'root']),
-      });
+      return perfHarness({ run: hasOption(args, 'run'), ...pickU(args, ['verify-report', 'baseline', 'write-baseline', 'top', 'root']) });
     },
   },
 ];

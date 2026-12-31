@@ -8,8 +8,7 @@ export function capRushStateDigest(state: CapRushDraftState): string {
   return cachedLockedStateDigest({
     prefix: CAP_RUSH_STATE_DIGEST_PREFIX,
     state,
-    cacheableLock:
-      state.locked !== null && hasCachedCanonicalJson(state.locked) ? state.locked : null,
+    cacheableLock: state.locked !== null && hasCachedCanonicalJson(state.locked) ? state.locked : null,
     encodeLock: (lock) => canonicalJson(lock),
   });
 }

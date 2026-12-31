@@ -122,11 +122,7 @@
   padding: 14px 18px;
 }
 .havoc-world .h-card-art {
-  background: radial-gradient(
-    ellipse at bottom,
-    color-mix(in srgb, var(--card-color) 45%, var(--h-surface-1)),
-    var(--h-surface-1) 75%
-  );
+  background: radial-gradient(ellipse at bottom, color-mix(in srgb, var(--card-color) 45%, var(--h-surface-1)), var(--h-surface-1) 75%);
 }
 .havoc-world .h-card-body {
   padding: 20px;

@@ -2,11 +2,7 @@ import type { UniverseDraftBoardEntry, UniverseDraftBoardView, UniverseLotteryRe
 
 export type UniverseDraftStage = 'lottery' | 'prospects' | 'draft';
 
-export const UNIVERSE_DRAFT_STAGES: readonly UniverseDraftStage[] = [
-  'lottery',
-  'prospects',
-  'draft',
-];
+export const UNIVERSE_DRAFT_STAGES: readonly UniverseDraftStage[] = ['lottery', 'prospects', 'draft'];
 
 export function draftBoardHasStarted(board: UniverseDraftBoardView | null): boolean {
   if (board === null) return false;
@@ -60,11 +56,7 @@ export function lotteryRevealHoldMs(pickNumber: number, reducedMotion: boolean):
  * the user's own pick earns a small bonus beat. Reduced motion disables
  * auto-advance entirely (0) so the player steps through picks manually.
  */
-export function draftPickRevealHoldMs(
-  pickNumber: number,
-  isUserPick: boolean,
-  reducedMotion: boolean,
-): number {
+export function draftPickRevealHoldMs(pickNumber: number, isUserPick: boolean, reducedMotion: boolean): number {
   if (reducedMotion) return 0;
   let hold: number;
   if (pickNumber <= 1) hold = 2600;
@@ -74,17 +66,11 @@ export function draftPickRevealHoldMs(
   return isUserPick ? hold + 400 : hold;
 }
 
-export function universeDraftStageUnlocked(
-  stage: UniverseDraftStage,
-  lottery: UniverseLotteryRevealView | null,
-): boolean {
+export function universeDraftStageUnlocked(stage: UniverseDraftStage, lottery: UniverseLotteryRevealView | null): boolean {
   if (stage === 'lottery') return true;
   return lottery?.fullyRevealed === true;
 }
 
-export function topDraftProspects(
-  entries: readonly UniverseDraftBoardEntry[],
-  limit = 5,
-): UniverseDraftBoardEntry[] {
+export function topDraftProspects(entries: readonly UniverseDraftBoardEntry[], limit = 5): UniverseDraftBoardEntry[] {
   return entries.slice(0, Math.max(0, limit));
 }

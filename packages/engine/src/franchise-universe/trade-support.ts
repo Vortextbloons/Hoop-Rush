@@ -31,9 +31,7 @@ export function _assetShortLabel(asset: UniverseDraftAsset): string {
 }
 
 export function _shopTargetFor(
-  target:
-    | { readonly kind: 'player'; readonly id: string }
-    | { readonly kind: 'draft-asset'; readonly id: string },
+  target: { readonly kind: 'player'; readonly id: string } | { readonly kind: 'draft-asset'; readonly id: string },
   teamId: string,
 ): TradeShopTarget {
   if (target.kind === 'player') {

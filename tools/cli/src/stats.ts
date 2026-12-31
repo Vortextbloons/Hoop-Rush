@@ -10,7 +10,8 @@ export function round2(value: number): number {
 }
 export function round3(value: number): number {
   return roundTo(value, 3);
-}export function formatPercent(value: number, digits = 1): string {
+}
+export function formatPercent(value: number, digits = 1): string {
   return `${(value * 100).toFixed(digits)}%`;
 }
 export interface Spread {
@@ -33,12 +34,7 @@ export function spread(values: readonly number[]): Spread {
   const meanValue = sum / values.length;
   let squared = 0;
   for (const value of values) squared += (value - meanValue) * (value - meanValue);
-  return {
-    mean: round3(meanValue),
-    min: round3(min),
-    max: round3(max),
-    stddev: round3(Math.sqrt(squared / values.length)),
-  };
+  return { mean: round3(meanValue), min: round3(min), max: round3(max), stddev: round3(Math.sqrt(squared / values.length)) };
 }
 export function mean(values: readonly number[]): number {
   if (values.length === 0) return 0;

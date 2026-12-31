@@ -1,4 +1,11 @@
-import type { UniverseGameSummary, UniversePlayer, UniversePlayerSeasonStats, UniverseStandingRowView, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import type {
+  UniverseGameSummary,
+  UniversePlayer,
+  UniversePlayerSeasonStats,
+  UniverseStandingRowView,
+  UniverseState,
+  FranchiseUniverseTeam,
+} from '@hoop-rush/data-contracts';
 
 /**
  * Section ownership for the single League and History tabs. The shell only
@@ -18,13 +25,9 @@ export function defaultLeagueSection(hasSeededPlayoffs: boolean): LeagueSection 
  * Open on Awards once a completed season exists (races locked or archived
  * honors to show); a first-season run opens on the franchise Legacy ledger.
  */
-export function defaultHistorySection(
-  run: Pick<UniverseState, 'history' | 'playoffs'>,
-): HistorySection {
+export function defaultHistorySection(run: Pick<UniverseState, 'history' | 'playoffs'>): HistorySection {
   const hasCompletedSeason =
-    run.history.length > 0 ||
-    (run.playoffs !== null &&
-      (run.playoffs.series.length > 0 || run.playoffs.championTeamId !== null));
+    run.history.length > 0 || (run.playoffs !== null && (run.playoffs.series.length > 0 || run.playoffs.championTeamId !== null));
   return hasCompletedSeason ? 'awards' : 'legacy';
 }
 
@@ -56,9 +59,7 @@ function pctOf(made: number, attempts: number): number | null {
 }
 
 /** Per-game line for one player, or null when they have not played yet. */
-export function perGameOf(
-  line: UniversePlayerSeasonStats | null | undefined,
-): PlayerPerGame | null {
+export function perGameOf(line: UniversePlayerSeasonStats | null | undefined): PlayerPerGame | null {
   if (line === undefined || line === null || line.gamesPlayed <= 0) return null;
   const games = line.gamesPlayed;
   return {
@@ -79,45 +80,33 @@ export function perGameOf(
 }
 
 /** True shooting percentage from season totals, or null with no scoring attempts. */
-export function trueShootingPctOf(
-  line: UniversePlayerSeasonStats | null | undefined,
-): number | null {
+export function trueShootingPctOf(line: UniversePlayerSeasonStats | null | undefined): number | null {
   if (line === undefined || line === null || line.gamesPlayed <= 0) return null;
   const denominator = 2 * (line.fga + 0.44 * line.fta);
   return denominator > 0 ? line.points / denominator : null;
 }
 
-export function seasonLineOf(
-  lines: readonly UniversePlayerSeasonStats[],
-  playerId: string,
-): UniversePlayerSeasonStats | null {
+export function seasonLineOf(lines: readonly UniversePlayerSeasonStats[], playerId: string): UniversePlayerSeasonStats | null {
   return lines.find((line) => line.playerId === playerId) ?? null;
 }
 
 /** Roster for one team, best overall first (name breaks ties). */
-export function rosterOfPlayers(
-  players: readonly UniversePlayer[],
-  teamId: string,
-): readonly UniversePlayer[] {
+export function rosterOfPlayers(players: readonly UniversePlayer[], teamId: string): readonly UniversePlayer[] {
   return players
     .filter((player) => player.teamId === teamId)
     .sort(
       (left, right) =>
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-        left.displayName.localeCompare(right.displayName),
+        right.summaryRatings.overallRating - left.summaryRatings.overallRating || left.displayName.localeCompare(right.displayName),
     );
 }
 /** Average overall across the top `count` players (the everyday rotation). */
-export function rotationAverageOverall(
-  players: readonly UniversePlayer[],
-  count = 8,
-): number | null {
+export function rotationAverageOverall(players: readonly UniversePlayer[], count = 8): number | null {
   if (players.length === 0) return null;
   const top = [...players]
     .sort((left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating)
     .slice(0, Math.max(1, count));
   return top.reduce((sum, player) => sum + player.summaryRatings.overallRating, 0) / top.length;
-}/** Games behind from wins/losses: ((leaderW - W) + (L - leaderL)) / 2. */
+} /** Games behind from wins/losses: ((leaderW - W) + (L - leaderL)) / 2. */
 export function gamesBehindOf(
   leader: Pick<UniverseStandingRowView, 'wins' | 'losses'>,
   row: Pick<UniverseStandingRowView, 'wins' | 'losses'>,
@@ -167,11 +156,7 @@ export interface CutoffContext {
   readonly cutoffSeed: number;
 }
 
-export function cutoffContextOf(
-  rows: readonly UniverseStandingRowView[],
-  teamId: string,
-  cutoffSeed = 8,
-): CutoffContext | null {
+export function cutoffContextOf(rows: readonly UniverseStandingRowView[], teamId: string, cutoffSeed = 8): CutoffContext | null {
   const sorted = [...rows].sort((left, right) => left.seed - right.seed);
   const row = sorted.find((entry) => entry.teamId === teamId);
   if (row === undefined) return null;
@@ -191,9 +176,7 @@ export function cutoffContextOf(
     gamesBehindLeader: leader !== null ? gamesBehindOf(leader, row) : null,
     inPlayoffs,
     cutoffGap,
-    cutoffTeamAbbreviation: inPlayoffs
-      ? (chaserRow?.abbreviation ?? null)
-      : (cutoffRow?.abbreviation ?? null),
+    cutoffTeamAbbreviation: inPlayoffs ? (chaserRow?.abbreviation ?? null) : (cutoffRow?.abbreviation ?? null),
     cutoffSeed,
   };
 }
@@ -219,25 +202,14 @@ export interface TeamSplits {
 }
 
 function compareGames(left: UniverseGameSummary, right: UniverseGameSummary): number {
-  return (
-    left.slot - right.slot ||
-    left.dayOffset - right.dayOffset ||
-    left.gameId.localeCompare(right.gameId)
-  );
+  return left.slot - right.slot || left.dayOffset - right.dayOffset || left.gameId.localeCompare(right.gameId);
 }
 
 /** Home/away and last-10 splits plus the most recent result, from regular-season games. */
-export function teamSplitsOf(
-  games: readonly UniverseGameSummary[],
-  teams: readonly FranchiseUniverseTeam[],
-  teamId: string,
-): TeamSplits {
+export function teamSplitsOf(games: readonly UniverseGameSummary[], teams: readonly FranchiseUniverseTeam[], teamId: string): TeamSplits {
   const teamById = new Map(teams.map((team) => [team.teamId, team]));
   const relevant = games
-    .filter(
-      (game) =>
-        game.phase === 'regular' && (game.homeTeamId === teamId || game.awayTeamId === teamId),
-    )
+    .filter((game) => game.phase === 'regular' && (game.homeTeamId === teamId || game.awayTeamId === teamId))
     .sort(compareGames);
 
   let homeWins = 0;

@@ -1,9 +1,49 @@
-import type { EraSimulationProfile, HavocCatalog, HavocCatalogSource, HavocCreateDraftCommand, HavocGameResult, HavocHighlight, HavocLockedInputs, HavocMutationRollup, HavocParticipant, HavocParticipantLine, HavocStatLine, HavocTeamResult, Position, SeasonDraftCandidate, SeasonDraftCatalog, Seed } from '@hoop-rush/data-contracts';
-import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, PLAYER_VERSION_ID_VERSION, POSITION_NORMALIZATION_VERSION, RATINGS_VERSION, SEASON_DRAFT_CATALOG_VERSION, SEASON_DURABILITY_VERSION, SEASON_STAMINA_VERSION, contentHashSchema, eraSimulationProfileSchema, havocCreateDraftCommandSchema, havocGameResultSchema, havocGameSeed, playerIdSchema, playerVersionId, seasonDraftCandidateSchema, seasonDraftCatalogSchema, seasonKeySchema, seedFromString, seedSchema } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  HavocCatalog,
+  HavocCatalogSource,
+  HavocCreateDraftCommand,
+  HavocGameResult,
+  HavocHighlight,
+  HavocLockedInputs,
+  HavocMutationRollup,
+  HavocParticipant,
+  HavocParticipantLine,
+  HavocStatLine,
+  HavocTeamResult,
+  Position,
+  SeasonDraftCandidate,
+  SeasonDraftCatalog,
+  Seed,
+} from '@hoop-rush/data-contracts';
+import {
+  HAVOC_MUTATION_CATALOG_VERSION,
+  HAVOC_RULES_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  PLAYER_VERSION_ID_VERSION,
+  POSITION_NORMALIZATION_VERSION,
+  RATINGS_VERSION,
+  SEASON_DRAFT_CATALOG_VERSION,
+  SEASON_DURABILITY_VERSION,
+  SEASON_STAMINA_VERSION,
+  contentHashSchema,
+  eraSimulationProfileSchema,
+  havocCreateDraftCommandSchema,
+  havocGameResultSchema,
+  havocGameSeed,
+  playerIdSchema,
+  playerVersionId,
+  seasonDraftCandidateSchema,
+  seasonDraftCatalogSchema,
+  seasonKeySchema,
+  seedFromString,
+  seedSchema,
+} from '@hoop-rush/data-contracts';
 import { buildHavocEraProfile, buildHavocVersionSet, buildSeasonDraftCandidate, buildSeasonDraftCatalog } from '@hoop-rush/test-fixtures';
 import { createRng } from '../../sim/rng.ts';
 import type { HavocStoredGame } from './api.ts';
-import { AdaptHavocCatalog } from './catalog.ts';import { havocGameResultDigest } from './digests.ts';
+import { AdaptHavocCatalog } from './catalog.ts';
+import { havocGameResultDigest } from './digests.ts';
 import type { HavocCommandEnvironment } from './draft-commands.ts';
 import { createHavocCommandEnvironment } from './draft-commands.ts';
 import { HAVOC_MUTATION_DEFINITIONS } from './mutations.ts';
@@ -36,10 +76,7 @@ export function buildHavocCatalogFixture(): HavocCatalogFixture {
 }
 
 export function buildHavocEnvironmentFixture(adapted: HavocCatalog): HavocCommandEnvironment {
-  return createHavocCommandEnvironment(adapted, {
-    rngFactory: createRng,
-    definitions: HAVOC_MUTATION_DEFINITIONS,
-  });
+  return createHavocCommandEnvironment(adapted, { rngFactory: createRng, definitions: HAVOC_MUTATION_DEFINITIONS });
 }
 
 export function buildHavocEraProfileFixture(): EraSimulationProfile {
@@ -81,10 +118,7 @@ export function zeroLine(): HavocStatLine {
   };
 }
 
-export function lineFor(
-  participant: HavocParticipant,
-  overrides?: Partial<HavocStatLine>,
-): HavocParticipantLine {
+export function lineFor(participant: HavocParticipant, overrides?: Partial<HavocStatLine>): HavocParticipantLine {
   return {
     instanceId: participant.instanceId,
     kind: participant.kind,
@@ -115,21 +149,14 @@ export function syntheticStoredGame(
   inputDigest = 'a'.repeat(32),
 ): HavocStoredGame {
   const entry = locked.schedule[gameNumber - 1];
-  if (entry === undefined)
-    throw new Error(`test: no schedule entry for game ${String(gameNumber)}`);
+  if (entry === undefined) throw new Error(`test: no schedule entry for game ${String(gameNumber)}`);
   const humanSide = entry.humanHome ? 'home' : 'away';
   const humanParticipants = [
     ...locked.human.starters,
-    ...locked.human.replacements.filter(
-      (participant) => spec.lines?.[participant.instanceId] !== undefined,
-    ),
-    ...locked.human.clones.filter(
-      (participant) => spec.lines?.[participant.instanceId] !== undefined,
-    ),
+    ...locked.human.replacements.filter((participant) => spec.lines?.[participant.instanceId] !== undefined),
+    ...locked.human.clones.filter((participant) => spec.lines?.[participant.instanceId] !== undefined),
   ];
-  const humanLines = humanParticipants.map((participant) =>
-    lineFor(participant, spec.lines?.[participant.instanceId]),
-  );
+  const humanLines = humanParticipants.map((participant) => lineFor(participant, spec.lines?.[participant.instanceId]));
   const opponent = locked.opponents.find((candidate) => candidate.opponentId === entry.opponentId);
   if (opponent === undefined) throw new Error('test: unknown opponent');
   const opponentLines = opponent.team.starters.map((participant) => lineFor(participant));
@@ -188,8 +215,7 @@ export function syntheticStoredGame(
     humanSide,
     home,
     away,
-    winner:
-      spec.humanScore > spec.opponentScore ? humanSide : humanSide === 'home' ? 'away' : 'home',
+    winner: spec.humanScore > spec.opponentScore ? humanSide : humanSide === 'home' ? 'away' : 'home',
     overtimePeriods: 0,
     inputDigest,
     rollups: spec.rollups ?? [],
@@ -206,9 +232,7 @@ export function buildStoredSet(
 ): HavocStoredGame[] {
   const count = options.count ?? GAME_COUNT;
   const inputDigest = options.inputDigest ?? 'a'.repeat(32);
-  return Array.from({ length: count }, (_value, index) =>
-    syntheticStoredGame(locked, index + 1, variant, specFor(index + 1), inputDigest),
-  );
+  return Array.from({ length: count }, (_value, index) => syntheticStoredGame(locked, index + 1, variant, specFor(index + 1), inputDigest));
 }
 
 export function mutationRollup(
@@ -247,11 +271,7 @@ export function customCandidate(input: {
   readonly playable: readonly [Position, ...Position[]];
   readonly overall: number;
 }): SeasonDraftCandidate {
-  const base = buildSeasonDraftCandidate({
-    franchiseId: input.franchiseId,
-    eraId: '1990s',
-    index: input.index,
-  });
+  const base = buildSeasonDraftCandidate({ franchiseId: input.franchiseId, eraId: '1990s', index: input.index });
   return seasonDraftCandidateSchema.parse({
     ...base,
     playerId: playerIdSchema.parse(input.playerId),
@@ -264,11 +284,7 @@ export function customCandidate(input: {
       playable: [...input.playable],
       normalizationVersion: base.positions.normalizationVersion,
     },
-    summaryRatings: {
-      overallRating: input.overall,
-      offenseRating: input.overall,
-      defenseRating: input.overall,
-    },
+    summaryRatings: { overallRating: input.overall, offenseRating: input.overall, defenseRating: input.overall },
   });
 }
 
@@ -285,11 +301,7 @@ export function customCatalog(candidates: readonly SeasonDraftCandidate[]): Seas
     staminaVersion: SEASON_STAMINA_VERSION,
     durabilityVersion: SEASON_DURABILITY_VERSION,
     pools: [
-      {
-        franchiseId: first.franchiseId,
-        eraId: first.eraId,
-        playerVersionIds: candidates.map((candidate) => candidate.playerVersionId),
-      },
+      { franchiseId: first.franchiseId, eraId: first.eraId, playerVersionIds: candidates.map((candidate) => candidate.playerVersionId) },
     ],
     candidates: [...candidates],
   });

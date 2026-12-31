@@ -64,9 +64,7 @@
   }
 
   const initialStored = storedLook();
-  const initialSlot =
-    (initialStored === null ? null : findDeckSlot(manifest, initialStored.descriptor.portraitId)) ??
-    manifest.slots[0]!;
+  const initialSlot = (initialStored === null ? null : findDeckSlot(manifest, initialStored.descriptor.portraitId)) ?? manifest.slots[0]!;
 
   let displayName = $state(initialStored?.displayName ?? 'Your Prospect');
   let descriptor = $state(initialStored?.descriptor ?? slotToDescriptor(initialSlot));
@@ -104,10 +102,7 @@
     const desired = { ...current, ...patch };
     const target = findSlotForAppearance(manifest, currentSlot, desired);
     if (target === null) {
-      showMessage(
-        'No face in the deck matches that combination — try loosening another trait.',
-        'danger',
-      );
+      showMessage('No face in the deck matches that combination — try loosening another trait.', 'danger');
       return;
     }
     descriptor = slotToDescriptor(target, descriptor.recipe, desired);
@@ -141,10 +136,7 @@
       return null;
     }
     try {
-      return {
-        displayName: name,
-        descriptor: slotToDescriptor(currentSlot, descriptor.recipe, descriptor.appearance),
-      };
+      return { displayName: name, descriptor: slotToDescriptor(currentSlot, descriptor.recipe, descriptor.appearance) };
     } catch {
       showMessage('This look does not pass validation — try a different face or gear.', 'danger');
       return null;
@@ -178,19 +170,13 @@
       copied = true;
       showMessage('Look JSON copied — it drops straight onto a created player later.');
     } catch {
-      showMessage(
-        'Clipboard unavailable here — hit Save to keep this look in the browser.',
-        'danger',
-      );
+      showMessage('Clipboard unavailable here — hit Save to keep this look in the browser.', 'danger');
     }
   }
 
   const faceGearOptions = $derived([
     { value: 'none' as PortraitFaceGear, label: 'None' },
-    ...currentSlot.compatibleFaceGear.map((gear) => ({
-      value: gear as PortraitFaceGear,
-      label: prettyPortraitTag(gear),
-    })),
+    ...currentSlot.compatibleFaceGear.map((gear) => ({ value: gear as PortraitFaceGear, label: prettyPortraitTag(gear) })),
   ]);
 </script>
 
@@ -204,12 +190,7 @@
   <div class="creator-grid">
     <div class="creator-preview-col">
       <Panel padding="md" aria-label="Portrait preview">
-        <DeckPortrait
-          {descriptor}
-          {displayName}
-          eager={true}
-          showPlaceholderMeta={!hasPhotoSource}
-        />
+        <DeckPortrait {descriptor} {displayName} eager={true} showPlaceholderMeta={!hasPhotoSource} />
         <div class="creator-badges">
           <Badge tone={descriptor.tier === 'hero' ? 'accent' : 'neutral'}>
             {descriptor.tier === 'hero' ? 'Hero face' : 'Standard face'}
@@ -222,9 +203,7 @@
           {#if appearance !== undefined}
             <Badge>{prettyPortraitTag(appearance.skinTone)} skin</Badge>
             <Badge>
-              {appearance.hairColor === null
-                ? 'No hair'
-                : `${prettyPortraitTag(appearance.hairColor)} hair`}
+              {appearance.hairColor === null ? 'No hair' : `${prettyPortraitTag(appearance.hairColor)} hair`}
             </Badge>
             <Badge>{prettyPortraitTag(appearance.noseShape)} nose</Badge>
           {/if}
@@ -325,9 +304,7 @@
             surface="none"
           >
             {#snippet actions()}
-              <Button size="sm" onclick={() => (filters = { ...EMPTY_CREATOR_FILTERS })}>
-                Clear filters
-              </Button>
+              <Button size="sm" onclick={() => (filters = { ...EMPTY_CREATOR_FILTERS })}>Clear filters</Button>
             {/snippet}
           </EmptyState>
         {:else}
@@ -347,9 +324,7 @@
                 <DeckPortrait descriptor={slotPreviewDescriptor(slot)} />
                 <span class="creator-tile-id">{slot.portraitId}</span>
                 <span class="creator-tile-meta">
-                  {prettyPortraitTag(slot.buildVibe)} · {slot.styleTag === null
-                    ? 'natural'
-                    : prettyPortraitTag(slot.styleTag)}
+                  {prettyPortraitTag(slot.buildVibe)} · {slot.styleTag === null ? 'natural' : prettyPortraitTag(slot.styleTag)}
                 </span>
               </Button>
             {/each}
@@ -360,8 +335,7 @@
       <Panel padding="md" aria-label="Face traits">
         <p class="ui-label" data-tone="muted">Face traits</p>
         <p class="ui-micro creator-trait-hint">
-          Basic traits — changing one jumps to the closest matching face in the deck, keeping your
-          build, region, and recipe.
+          Basic traits — changing one jumps to the closest matching face in the deck, keeping your build, region, and recipe.
         </p>
         <div class="creator-recipe">
           <Select
@@ -390,9 +364,7 @@
             onchange={(event) => {
               const target = event.currentTarget;
               if (target instanceof HTMLSelectElement) {
-                patchAppearance({
-                  hairColor: target.value === 'none' ? null : (target.value as PortraitHairColor),
-                });
+                patchAppearance({ hairColor: target.value === 'none' ? null : (target.value as PortraitHairColor) });
               }
             }}
           >
@@ -431,37 +403,25 @@
             label="Crop"
             value={recipe.cropVariant}
             onchange={(value) => patchRecipe({ cropVariant: value })}
-            options={PORTRAIT_CROP_VARIANTS.map((option) => ({
-              value: option,
-              label: prettyPortraitTag(option),
-            }))}
+            options={PORTRAIT_CROP_VARIANTS.map((option) => ({ value: option, label: prettyPortraitTag(option) }))}
           />
           <SegmentedControl
             label="Collar"
             value={recipe.collarVibe}
             onchange={(value) => patchRecipe({ collarVibe: value })}
-            options={PORTRAIT_COLLAR_VIBES.map((option) => ({
-              value: option,
-              label: prettyPortraitTag(option),
-            }))}
+            options={PORTRAIT_COLLAR_VIBES.map((option) => ({ value: option, label: prettyPortraitTag(option) }))}
           />
           <SegmentedControl
             label="Lighting"
             value={recipe.lightingMood}
             onchange={(value) => patchRecipe({ lightingMood: value })}
-            options={PORTRAIT_LIGHTING_MOODS.map((option) => ({
-              value: option,
-              label: prettyPortraitTag(option),
-            }))}
+            options={PORTRAIT_LIGHTING_MOODS.map((option) => ({ value: option, label: prettyPortraitTag(option) }))}
           />
           <SegmentedControl
             label="Era filter"
             value={recipe.eraFilter}
             onchange={(value) => patchRecipe({ eraFilter: value })}
-            options={PORTRAIT_ERA_FILTERS.map((option) => ({
-              value: option,
-              label: option,
-            }))}
+            options={PORTRAIT_ERA_FILTERS.map((option) => ({ value: option, label: option }))}
           />
           <SegmentedControl
             label="Mirror"
@@ -469,17 +429,11 @@
             onchange={(value) => patchRecipe({ mirror: value === 'on' })}
             options={[
               { value: 'off', label: 'Normal' },
-              {
-                value: 'on',
-                label: 'Mirrored',
-                disabled: !currentSlot.symmetrical,
-              },
+              { value: 'on', label: 'Mirrored', disabled: !currentSlot.symmetrical },
             ]}
           />
           {#if !currentSlot.symmetrical}
-            <p class="ui-micro creator-hint">
-              This face is not symmetrical enough to mirror safely.
-            </p>
+            <p class="ui-micro creator-hint">This face is not symmetrical enough to mirror safely.</p>
           {/if}
           <Select
             label="Face gear"

@@ -1,4 +1,12 @@
-import { slotGroupOf, type AutoDraftPick, type DraftOrderSlot, type DraftTeam, type GmPersonality, type Position, type ScoutedProspect } from '@hoop-rush/data-contracts';
+import {
+  slotGroupOf,
+  type AutoDraftPick,
+  type DraftOrderSlot,
+  type DraftTeam,
+  type GmPersonality,
+  type Position,
+  type ScoutedProspect,
+} from '@hoop-rush/data-contracts';
 
 import { createRng } from '../sim/rng.ts';
 import { clamp, round2 } from '../domain/math.ts';
@@ -34,10 +42,7 @@ interface CandidateScore {
   chaosCrush: boolean;
 }
 
-function rosterCounts(state: TeamState): {
-  byPosition: Map<Position, number>;
-  byGroup: Map<string, number>;
-} {
+function rosterCounts(state: TeamState): { byPosition: Map<Position, number>; byGroup: Map<string, number> } {
   const byPosition = new Map<Position, number>();
   const byGroup = new Map<string, number>();
   const all = [...state.team.rosterPositions, ...state.draftedPrimaryPositions];
@@ -67,8 +72,7 @@ function positionalNeedBonus(state: TeamState, prospect: ScoutedProspect): numbe
   }
   if ((byPosition.get(prospect.primaryPosition) ?? 0) >= 2) bonus -= 2;
   const versatileFit = prospect.playablePositions.some(
-    (position) =>
-      position !== prospect.primaryPosition && (byGroup.get(slotGroupOf(position)) ?? 0) === 0,
+    (position) => position !== prospect.primaryPosition && (byGroup.get(slotGroupOf(position)) ?? 0) === 0,
   );
   if (versatileFit) bonus += 1.5;
   return bonus;
@@ -77,11 +81,7 @@ function positionalNeedBonus(state: TeamState, prospect: ScoutedProspect): numbe
 function personalityBonus(personality: GmPersonality, prospect: ScoutedProspect): number {
   const spread = prospect.ceilingOverall - prospect.floorOverall;
   if (personality === 'win-now') {
-    return clamp(
-      (prospect.age - 21) * 1.2 + (prospect.floorOverall - 70) * 0.08 - spread * 0.06,
-      -6,
-      8,
-    );
+    return clamp((prospect.age - 21) * 1.2 + (prospect.floorOverall - 70) * 0.08 - spread * 0.06, -6, 8);
   }
   if (personality === 'youth-movement') {
     return clamp(
@@ -93,17 +93,9 @@ function personalityBonus(personality: GmPersonality, prospect: ScoutedProspect)
     );
   }
   if (personality === 'chaos') {
-    return clamp(
-      (21 - prospect.age) * 0.65 + (prospect.ceilingOverall - prospect.scoutedOverall) * 0.35,
-      -4,
-      9,
-    );
+    return clamp((21 - prospect.age) * 0.65 + (prospect.ceilingOverall - prospect.scoutedOverall) * 0.35, -4, 9);
   }
-  return clamp(
-    (21 - prospect.age) * 0.3 + (prospect.ceilingOverall - prospect.floorOverall) * 0.05,
-    -3,
-    4,
-  );
+  return clamp((21 - prospect.age) * 0.3 + (prospect.ceilingOverall - prospect.floorOverall) * 0.05, -3, 4);
 }
 
 /**
@@ -126,12 +118,7 @@ function skillFitBonus(prospect: ScoutedProspect): number {
   return clamp((fit - 70) * 0.08, -2.4, 2.4);
 }
 
-function scoreCandidate(
-  state: TeamState,
-  prospect: ScoutedProspect,
-  jitter = 0,
-  chaosCrush = false,
-): CandidateScore {
+function scoreCandidate(state: TeamState, prospect: ScoutedProspect, jitter = 0, chaosCrush = false): CandidateScore {
   const positionalNeed = positionalNeedBonus(state, prospect);
   const personality = personalityBonus(state.team.gmPersonality, prospect);
   const skillFit = skillFitBonus(prospect);
@@ -150,14 +137,7 @@ function scoreCandidate(
     }
   }
   const crushBonus = chaosCrush ? 9.5 : 0;
-  const score =
-    prospect.scoutedOverall +
-    positionalNeed +
-    personality +
-    centerAdjustment +
-    skillFit +
-    jitter +
-    crushBonus;
+  const score = prospect.scoutedOverall + positionalNeed + personality + centerAdjustment + skillFit + jitter + crushBonus;
   return {
     prospect,
     score,
@@ -179,11 +159,7 @@ function groupWord(position: Position): string {
   return 'big';
 }
 
-function reasoningFor(
-  state: TeamState,
-  picked: CandidateScore,
-  bestOverallRemaining: number,
-): string {
+function reasoningFor(state: TeamState, picked: CandidateScore, bestOverallRemaining: number): string {
   const prospect = picked.prospect;
   const { byPosition, byGroup } = rosterCounts(state);
   const drivers: string[] = [];
@@ -191,10 +167,7 @@ function reasoningFor(
   if ((byPosition.get(prospect.primaryPosition) ?? 0) === 0) {
     needDrivers.push({ text: `fills the ${prospect.primaryPosition} need`, weight: 3 });
   } else if ((byGroup.get(slotGroupOf(prospect.primaryPosition)) ?? 0) <= 1) {
-    needDrivers.push({
-      text: `props up a thin ${groupWord(prospect.primaryPosition)} rotation`,
-      weight: 2,
-    });
+    needDrivers.push({ text: `props up a thin ${groupWord(prospect.primaryPosition)} rotation`, weight: 2 });
   }
   if (state.team.gmPersonality === 'win-now' && prospect.age >= 22 && picked.personality > 1) {
     needDrivers.push({
@@ -208,21 +181,14 @@ function reasoningFor(
       weight: 4,
     });
   }
-  if (
-    state.team.gmPersonality === 'youth-movement' &&
-    prospect.age <= 20 &&
-    prospect.ceilingOverall - prospect.scoutedOverall >= 6
-  ) {
+  if (state.team.gmPersonality === 'youth-movement' && prospect.age <= 20 && prospect.ceilingOverall - prospect.scoutedOverall >= 6) {
     needDrivers.push({
       text: `youth-movement bet on a ${String(prospect.age)}-year-old with a ${String(prospect.ceilingOverall)} ceiling (${String(prospect.floorOverall)}-${String(prospect.ceilingOverall)} range)`,
       weight: 3,
     });
   }
   if (prospect.primaryPosition === 'C' && state.team.hasFranchiseCenter) {
-    needDrivers.push({
-      text: 'talent outweighed the center logjam behind a franchise center',
-      weight: 2,
-    });
+    needDrivers.push({ text: 'talent outweighed the center logjam behind a franchise center', weight: 2 });
   }
   if (picked.skillFit >= 1.5) {
     const fitWord =
@@ -285,22 +251,14 @@ export function runAutoDraft(input: AutoDraftInput): AutoDraftPick[] {
     }
     let crushProspectId: string | null = null;
     if (input.seed !== undefined && state.team.gmPersonality === 'chaos') {
-      const chaosRng = createRng(
-        `${input.seed}:autodraft:chaos-reach:${String(slot.pickNumber)}:${state.team.teamId}`,
-      );
+      const chaosRng = createRng(`${input.seed}:autodraft:chaos-reach:${String(slot.pickNumber)}:${state.team.teamId}`);
       if (slot.round === 1 && chaosRng.chance(0.15)) {
         const sortedByScouted = [...remaining.values()].sort(
-          (a, b) =>
-            b.scoutedOverall - a.scoutedOverall ||
-            b.ceilingOverall - a.ceilingOverall ||
-            (a.prospectId < b.prospectId ? -1 : 1),
+          (a, b) => b.scoutedOverall - a.scoutedOverall || b.ceilingOverall - a.ceilingOverall || (a.prospectId < b.prospectId ? -1 : 1),
         );
         const reachBand = sortedByScouted
           .slice(4, 14)
-          .filter(
-            (prospect) =>
-              prospect.age <= 21 && prospect.ceilingOverall - prospect.scoutedOverall >= 5,
-          );
+          .filter((prospect) => prospect.age <= 21 && prospect.ceilingOverall - prospect.scoutedOverall >= 5);
         if (reachBand.length > 0) {
           crushProspectId = chaosRng.pick(reachBand).prospectId;
         }
@@ -310,10 +268,7 @@ export function runAutoDraft(input: AutoDraftInput): AutoDraftPick[] {
       const jitter =
         input.seed === undefined
           ? 0
-          : (createRng(
-              `${input.seed}:autodraft:jitter:${String(slot.pickNumber)}:${state.team.teamId}:${prospect.prospectId}`,
-            ).next() *
-              2 -
+          : (createRng(`${input.seed}:autodraft:jitter:${String(slot.pickNumber)}:${state.team.teamId}:${prospect.prospectId}`).next() * 2 -
               1) *
             1.4;
       return scoreCandidate(state, prospect, jitter, prospect.prospectId === crushProspectId);
@@ -323,9 +278,7 @@ export function runAutoDraft(input: AutoDraftInput): AutoDraftPick[] {
     pool.sort(compareCandidates);
     const picked = pool[0];
     if (picked === undefined) throw new Error('runAutoDraft: no candidate could be scored');
-    const bestOverallRemaining = Math.max(
-      ...scored.map((candidate) => candidate.prospect.scoutedOverall),
-    );
+    const bestOverallRemaining = Math.max(...scored.map((candidate) => candidate.prospect.scoutedOverall));
     const prospect = picked.prospect;
     picks.push({
       pickNumber: slot.pickNumber,

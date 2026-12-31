@@ -1,10 +1,6 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type {
-    BracketOpponent,
-    ContextualPlayerValue,
-    PeakPlayerSeason,
-  } from '@hoop-rush/data-contracts';
+  import type { BracketOpponent, ContextualPlayerValue, PeakPlayerSeason } from '@hoop-rush/data-contracts';
   import {
     evaluateContextualPlayerValue,
     evaluateLineupMatchup,
@@ -33,8 +29,7 @@
   } = $props();
   const hideRatings = $derived(presentation === 'ball-knowledge');
   const topSuggestions = $derived.by((): DraftFitScore[] => {
-    const candidates =
-      refinedCount > 0 ? (poolScores ?? []).filter((score) => score.refined) : (poolScores ?? []);
+    const candidates = refinedCount > 0 ? (poolScores ?? []).filter((score) => score.refined) : (poolScores ?? []);
     const seen = new Set<string>();
     const suggestions: DraftFitScore[] = [];
     for (const score of candidates) {
@@ -47,9 +42,7 @@
   });
   const showSuggestions = $derived(!hideRatings && topSuggestions.length > 0);
   const needsText = $derived(
-    missingNeeds.length === 0
-      ? null
-      : `Needs: ${missingNeeds.map((need) => FIT_NEED_META[need].label).join(' · ')}`,
+    missingNeeds.length === 0 ? null : `Needs: ${missingNeeds.map((need) => FIT_NEED_META[need].label).join(' · ')}`,
   );
   const values = $derived.by((): ContextualPlayerValue[] => {
     const simulationPlayers = players.map(toSimulationPlayer);
@@ -57,13 +50,7 @@
       evaluateContextualPlayerValue(
         player,
         simulationPlayers.filter((_, teammateIndex) => teammateIndex !== index),
-        opponent
-          ? {
-              teamId: opponent.teamId,
-              displayName: opponent.displayName,
-              players: opponent.players,
-            }
-          : undefined,
+        opponent ? { teamId: opponent.teamId, displayName: opponent.displayName, players: opponent.players } : undefined,
       ),
     );
   });
@@ -89,12 +76,7 @@
   <div class="flex flex-wrap items-start justify-between gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
     <div>
       <p class="font-mono text-[11px] tracking-[0.14em] text-primary uppercase">Context</p>
-      <h2
-        id="draft-value-heading"
-        class="font-display text-lg font-extrabold tracking-tight uppercase"
-      >
-        Lineup fit
-      </h2>
+      <h2 id="draft-value-heading" class="font-display text-lg font-extrabold tracking-tight uppercase">Lineup fit</h2>
     </div>
     {#if lineupMatchup && !hideRatings}
       <span class="font-mono text-[11px] text-muted-foreground">
@@ -105,9 +87,7 @@
   {#if showSuggestions}
     <div class="border-b border-border/60 px-3 py-3 sm:px-4" data-fit-top>
       <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 class="font-mono text-[11px] font-bold tracking-[0.14em] text-primary uppercase">
-          Suggested picks
-        </h3>
+        <h3 class="font-mono text-[11px] font-bold tracking-[0.14em] text-primary uppercase">Suggested picks</h3>
         {#if needsText}
           <span class="font-mono text-[11px] text-muted-foreground">{needsText}</span>
         {/if}
@@ -127,8 +107,7 @@
                 : 'border-border/60 bg-surface-2 hover:bg-surface-3'}"
             >
               <span
-                class="grid h-5 w-5 shrink-0 place-items-center rounded-full font-mono text-[11px] font-extrabold {rank ===
-                0
+                class="grid h-5 w-5 shrink-0 place-items-center rounded-full font-mono text-[11px] font-extrabold {rank === 0
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-surface-3 text-muted-foreground'}"
                 aria-hidden="true"
@@ -195,9 +174,7 @@
     </p>
   {/if}
   {#if players.length < 2}
-    <p class="px-3 py-3 text-sm text-muted-foreground sm:p-4">
-      Choose at least two players to see marginal fit.
-    </p>
+    <p class="px-3 py-3 text-sm text-muted-foreground sm:p-4">Choose at least two players to see marginal fit.</p>
   {:else if hideRatings}
     <ul class="divide-y divide-border/60">
       {#each players as player, index (playerRowKey(player, index))}
@@ -209,9 +186,7 @@
         </li>
       {/each}
     </ul>
-    <p class="border-t border-border/60 px-4 py-3 text-xs text-muted-foreground">
-      Ratings hidden in Ball Knowledge. Draft on memory.
-    </p>
+    <p class="border-t border-border/60 px-4 py-3 text-xs text-muted-foreground">Ratings hidden in Ball Knowledge. Draft on memory.</p>
   {:else}
     <ul class="divide-y divide-border/60">
       {#each players as player, index (playerRowKey(player, index))}

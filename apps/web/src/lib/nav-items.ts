@@ -1,12 +1,5 @@
 import type { Component } from 'svelte';
-export type NavItem = {
-  id: string;
-  label: string;
-  href: string | null;
-  icon: Component<{
-    class?: string;
-  }>;
-};
+export type NavItem = { id: string; label: string; href: string | null; icon: Component<{ class?: string }> };
 function normalizeRouteId(routeId: string): string {
   return routeId.length > 1 && routeId.endsWith('/') ? routeId.slice(0, -1) : routeId;
 }

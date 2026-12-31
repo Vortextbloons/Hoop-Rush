@@ -1,4 +1,31 @@
-import { UNIVERSE_DEFAULT_AUTOMATION_SETTINGS, UNIVERSE_DEFAULT_HEALTH_SETTINGS, UNIVERSE_STATE_SCHEMA_VERSION, UNIVERSE_TRADE_DEADLINE_SLOT, universeStateSchema, type FranchiseId, type FranchiseUniverseCoaching, type UniverseDraftAsset, type UniverseHeader, type UniverseHealthSettings, type HotSeatMandate, type UniversePlayer, type UniversePlayerHealth, type HotSeatScenarioId, type UniverseSeasonState, type UniverseState, type FranchiseUniverseTeam, type UniverseTeamHealth, type UniverseRunVariant, type PickProtection, type Seed, type TradeDraftAsset, type TradeGmAssignment, type TradeLeagueSnapshot, type TradePlayer, tradeLeagueSnapshotSchema } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
+  UNIVERSE_DEFAULT_HEALTH_SETTINGS,
+  UNIVERSE_STATE_SCHEMA_VERSION,
+  UNIVERSE_TRADE_DEADLINE_SLOT,
+  universeStateSchema,
+  type FranchiseId,
+  type FranchiseUniverseCoaching,
+  type UniverseDraftAsset,
+  type UniverseHeader,
+  type UniverseHealthSettings,
+  type HotSeatMandate,
+  type UniversePlayer,
+  type UniversePlayerHealth,
+  type HotSeatScenarioId,
+  type UniverseSeasonState,
+  type UniverseState,
+  type FranchiseUniverseTeam,
+  type UniverseTeamHealth,
+  type UniverseRunVariant,
+  type PickProtection,
+  type Seed,
+  type TradeDraftAsset,
+  type TradeGmAssignment,
+  type TradeLeagueSnapshot,
+  type TradePlayer,
+  tradeLeagueSnapshotSchema,
+} from '@hoop-rush/data-contracts';
 import { assignTradeGmPersonalities } from '../trade/gm.ts';
 import { createRng } from '../sim/rng.ts';
 import { emptyUniversePlayerHealth } from './health.ts';
@@ -44,10 +71,7 @@ export interface CreateUniverseBaseStateInput {
  * league defaults when the player did not choose one.
  */
 export function universeHealthSettingsForSetup(injuryFrequency?: number): UniverseHealthSettings {
-  return {
-    ...UNIVERSE_DEFAULT_HEALTH_SETTINGS,
-    ...(injuryFrequency === undefined ? {} : { injuryFrequency }),
-  };
+  return { ...UNIVERSE_DEFAULT_HEALTH_SETTINGS, ...(injuryFrequency === undefined ? {} : { injuryFrequency }) };
 }
 
 function protectionForRoll(roll: number, round: 1 | 2): PickProtection {
@@ -67,9 +91,7 @@ export function buildInitialDraftAssets(
     for (let offset = 1; offset <= 5; offset += 1) {
       const draftYear = seasonYear + offset;
       for (const round of [1, 2] as const) {
-        const rng = createRng(
-          `${String(universeScheduleSeed(runSeed, draftYear))}:picks:${team.teamId}:${String(round)}`,
-        );
+        const rng = createRng(`${String(universeScheduleSeed(runSeed, draftYear))}:picks:${team.teamId}:${String(round)}`);
         assets.push({
           pickId: `pick-${team.teamId}-${String(draftYear)}-r${String(round)}`,
           kind: 'pick',
@@ -91,9 +113,7 @@ export function ensureFutureDraftAssets(
   seasonYear: number,
   runSeed: Seed,
 ): UniverseDraftAsset[] {
-  const retained = existing
-    .filter((asset) => asset.draftYear > seasonYear)
-    .map((asset) => ({ ...asset }));
+  const retained = existing.filter((asset) => asset.draftYear > seasonYear).map((asset) => ({ ...asset }));
   const present = new Set(retained.map((asset) => asset.pickId));
   const originalKeys = new Set(
     retained
@@ -107,9 +127,7 @@ export function ensureFutureDraftAssets(
         const key = `${team.teamId}:${String(draftYear)}:${String(round)}`;
         const pickId = `pick-${team.teamId}-${String(draftYear)}-r${String(round)}`;
         if (present.has(pickId) || originalKeys.has(key)) continue;
-        const rng = createRng(
-          `${String(universeScheduleSeed(runSeed, draftYear))}:picks:${team.teamId}:${String(round)}`,
-        );
+        const rng = createRng(`${String(universeScheduleSeed(runSeed, draftYear))}:picks:${team.teamId}:${String(round)}`);
         retained.push({
           pickId,
           kind: 'pick',
@@ -168,9 +186,7 @@ function assignGmPersonalities(
     overall: Math.max(40, Math.min(100, Math.round(player.summaryRatings.overallRating))),
     positions: [...player.positions.playable],
     yearsOfService:
-      player.draftYear !== null
-        ? Math.max(0, Math.min(30, seasonYear - player.draftYear))
-        : Math.max(0, Math.min(30, player.age - 19)),
+      player.draftYear !== null ? Math.max(0, Math.min(30, seasonYear - player.draftYear)) : Math.max(0, Math.min(30, player.age - 19)),
     contract: {
       salaryDollars: player.contract.salaryDollars,
       yearsRemaining: player.contract.yearsRemaining,
@@ -190,10 +206,7 @@ function assignGmPersonalities(
       .map((player) => player.overall)
       .sort((left, right) => right - left)
       .slice(0, 5);
-    const average =
-      topFive.length === 0
-        ? 82
-        : topFive.reduce((sum, overall) => sum + overall, 0) / topFive.length;
+    const average = topFive.length === 0 ? 82 : topFive.reduce((sum, overall) => sum + overall, 0) / topFive.length;
     return Math.max(18, Math.min(68, Math.round(41 + (average - 82) * 2)));
   };
   const snapshot: TradeLeagueSnapshot = tradeLeagueSnapshotSchema.parse({
@@ -233,8 +246,7 @@ export function chooseOwnerMandate(input: {
   }
   const ranked = [...input.teams].sort(
     (left, right) =>
-      (strengthByTeam.get(right.teamId) ?? 0) - (strengthByTeam.get(left.teamId) ?? 0) ||
-      compareIds(left.teamId, right.teamId),
+      (strengthByTeam.get(right.teamId) ?? 0) - (strengthByTeam.get(left.teamId) ?? 0) || compareIds(left.teamId, right.teamId),
   );
   const rank = ranked.findIndex((team) => team.teamId === input.userTeamId) + 1;
   const count = Math.max(1, ranked.length);
@@ -277,18 +289,9 @@ export function chooseOwnerMandate(input: {
   };
 }
 
-export function createDefaultCoaching(
-  players: readonly UniversePlayer[],
-  userTeamId: string,
-): FranchiseUniverseCoaching {
-  const roster = players
-    .filter((player) => player.teamId === userTeamId)
-    .sort((left, right) => compareIds(left.playerId, right.playerId));
-  return {
-    startingFive: defaultUniverseStartingFive(roster),
-    trainingIntensity: 'standard',
-    schemeId: recommendedUniverseScheme(roster),
-  };
+export function createDefaultCoaching(players: readonly UniversePlayer[], userTeamId: string): FranchiseUniverseCoaching {
+  const roster = players.filter((player) => player.teamId === userTeamId).sort((left, right) => compareIds(left.playerId, right.playerId));
+  return { startingFive: defaultUniverseStartingFive(roster), trainingIntensity: 'standard', schemeId: recommendedUniverseScheme(roster) };
 }
 
 export function syncUniverseCoaching(state: UniverseState): void {
@@ -300,43 +303,30 @@ export function syncUniverseCoaching(state: UniverseState): void {
   const filteredTargets =
     coaching.minuteTargets === undefined
       ? undefined
-      : Object.fromEntries(
-          Object.entries(coaching.minuteTargets).filter(([playerId]) => userIds.has(playerId)),
-        );
+      : Object.fromEntries(Object.entries(coaching.minuteTargets).filter(([playerId]) => userIds.has(playerId)));
   const hasTargets = filteredTargets !== undefined && Object.keys(filteredTargets).length > 0;
   const resolution = resolveUniverseRotation(
     userRoster,
     {
       ...(coaching.startingFive === undefined ? {} : { startingFive: coaching.startingFive }),
       ...(hasTargets ? { minuteTargets: filteredTargets } : {}),
-      ...(coaching.developmentPlayerId === undefined
-        ? {}
-        : { developmentPlayerId: coaching.developmentPlayerId }),
+      ...(coaching.developmentPlayerId === undefined ? {} : { developmentPlayerId: coaching.developmentPlayerId }),
     },
     null,
-    {
-      phase: state.phase,
-      twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId),
-    },
+    { phase: state.phase, twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId) },
   );
   const startingFive = coaching.startingFive === undefined ? undefined : [...resolution.starters];
   const minuteTargets = hasTargets ? { ...resolution.minuteTargets } : undefined;
   const developmentPlayerId =
-    coaching.developmentPlayerId !== undefined &&
-    coaching.developmentPlayerId !== null &&
-    userIds.has(coaching.developmentPlayerId)
+    coaching.developmentPlayerId !== undefined && coaching.developmentPlayerId !== null && userIds.has(coaching.developmentPlayerId)
       ? coaching.developmentPlayerId
       : undefined;
   state.coaching = {
     ...(startingFive === undefined ? {} : { startingFive }),
     ...(minuteTargets === undefined ? {} : { minuteTargets }),
     ...(developmentPlayerId === undefined ? {} : { developmentPlayerId }),
-    ...(coaching.trainingIntensity === undefined
-      ? {}
-      : { trainingIntensity: coaching.trainingIntensity }),
-    ...(coaching.trainingFocus === undefined || coaching.trainingFocus === null
-      ? {}
-      : { trainingFocus: coaching.trainingFocus }),
+    ...(coaching.trainingIntensity === undefined ? {} : { trainingIntensity: coaching.trainingIntensity }),
+    ...(coaching.trainingFocus === undefined || coaching.trainingFocus === null ? {} : { trainingFocus: coaching.trainingFocus }),
     ...(coaching.offseasonProgram === undefined || coaching.offseasonProgram === null
       ? {}
       : { offseasonProgram: coaching.offseasonProgram }),
@@ -345,13 +335,9 @@ export function syncUniverseCoaching(state: UniverseState): void {
   };
   // Promises follow the player only while they remain on the promising team.
   if (state.rolePromises !== undefined) {
-    const teamByPlayer = new Map(
-      state.players.map((player) => [player.playerId as string, player.teamId]),
-    );
+    const teamByPlayer = new Map(state.players.map((player) => [player.playerId as string, player.teamId]));
     state.rolePromises = Object.fromEntries(
-      Object.entries(state.rolePromises).filter(
-        ([playerId, promise]) => teamByPlayer.get(playerId) === promise.teamId,
-      ),
+      Object.entries(state.rolePromises).filter(([playerId, promise]) => teamByPlayer.get(playerId) === promise.teamId),
     );
   }
 }
@@ -368,11 +354,7 @@ export function emptySeasonState(
       const playerId = player.playerId as UniversePlayerHealth['playerId'];
       teamPlayers[playerId] = emptyUniversePlayerHealth(playerId);
     }
-    health[team.teamId] = {
-      teamId: team.teamId as UniverseTeamHealth['teamId'],
-      players: teamPlayers,
-      trainingLoad: 20,
-    };
+    health[team.teamId] = { teamId: team.teamId as UniverseTeamHealth['teamId'], players: teamPlayers, trainingLoad: 20 };
   }
   return { completedRegularSlots: 0, games: [], playerStats: [], health };
 }
@@ -380,8 +362,7 @@ export function emptySeasonState(
 export function createUniverseBaseState(input: CreateUniverseBaseStateInput): UniverseState {
   const seasonKey = seasonKeyForYear(input.seasonYear);
   const variant = input.variant;
-  const legacyScenarioRun =
-    input.scenarioId !== undefined && (variant === undefined || variant === 'hot-seat');
+  const legacyScenarioRun = input.scenarioId !== undefined && (variant === undefined || variant === 'hot-seat');
   if (legacyScenarioRun && input.clockYears !== undefined && input.clockYears !== 4) {
     throw new Error('hot seat: scenario runs use a four-season clock');
   }
@@ -389,9 +370,7 @@ export function createUniverseBaseState(input: CreateUniverseBaseStateInput): Un
   if (!Number.isInteger(clockYears) || clockYears < 1 || clockYears > 5) {
     throw new Error('hot seat: clockYears must be an integer between 1 and 5');
   }
-  const teamsInitial = [...input.teams].sort((left, right) =>
-    compareIds(left.teamId, right.teamId),
-  );
+  const teamsInitial = [...input.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
   const playerIds = new Set<string>();
   for (const player of input.players) {
     if (playerIds.has(player.playerId)) {
@@ -404,13 +383,7 @@ export function createUniverseBaseState(input: CreateUniverseBaseStateInput): Un
     throw new Error(`hot seat: user team ${input.userTeamId} is not in the league`);
   }
   const players = [...input.players]
-    .map((player) => ({
-      ...player,
-      contract: {
-        ...player.contract,
-        signedSeasonKey: player.contract.signedSeasonKey ?? seasonKey,
-      },
-    }))
+    .map((player) => ({ ...player, contract: { ...player.contract, signedSeasonKey: player.contract.signedSeasonKey ?? seasonKey } }))
     .sort((left, right) => compareIds(left.playerId, right.playerId));
   for (const player of players) {
     if (!teamIds.has(player.teamId)) {
@@ -418,17 +391,8 @@ export function createUniverseBaseState(input: CreateUniverseBaseStateInput): Un
     }
   }
   const draftAssets = buildInitialDraftAssets(teamsInitial, input.seasonYear, input.runSeed);
-  const gmByTeam = assignGmPersonalities(
-    teamsInitial,
-    players,
-    input.seasonYear,
-    input.runSeed,
-    draftAssets,
-  );
-  const teams: FranchiseUniverseTeam[] = teamsInitial.map((team) => ({
-    ...team,
-    gmPersonality: gmByTeam.get(team.teamId) ?? 'balanced',
-  }));
+  const gmByTeam = assignGmPersonalities(teamsInitial, players, input.seasonYear, input.runSeed, draftAssets);
+  const teams: FranchiseUniverseTeam[] = teamsInitial.map((team) => ({ ...team, gmPersonality: gmByTeam.get(team.teamId) ?? 'balanced' }));
   const header: UniverseHeader = {
     clockYears,
     startedSeasonYear: input.seasonYear,
@@ -437,12 +401,7 @@ export function createUniverseBaseState(input: CreateUniverseBaseStateInput): Un
       input.ownerMandate ??
       (legacyScenarioRun
         ? scenarioMandateFor(input.scenarioId)
-        : chooseOwnerMandate({
-            teams: teamsInitial,
-            players,
-            userTeamId: input.userTeamId,
-            clockYears,
-          })),
+        : chooseOwnerMandate({ teams: teamsInitial, players, userTeamId: input.userTeamId, clockYears })),
     stretchBadge: null,
     stretchBadges: [],
     ...(input.scenarioId === undefined ? {} : { scenarioId: input.scenarioId }),
@@ -486,9 +445,7 @@ export function createUniverseBaseState(input: CreateUniverseBaseStateInput): Un
     freeAgentPlayers: [],
     hardCapLocks: [],
     frozenFirstRoundPicks: [],
-    ...((input.persistedMorale ?? true)
-      ? { persistedMorale: emptyPersistedMoraleStore(teamsInitial.map((team) => team.teamId)) }
-      : {}),
+    ...((input.persistedMorale ?? true) ? { persistedMorale: emptyPersistedMoraleStore(teamsInitial.map((team) => team.teamId)) } : {}),
   };
   return universeStateSchema.parse(state);
 }

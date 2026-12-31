@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'bun:test';
-import { STAR_PATIENCE_CONTENT_MIN, STAR_PATIENCE_EXTENSION_REFUSAL_MIN, STAR_PATIENCE_RESTLESS_MIN, starPatienceEventSchema } from '@hoop-rush/data-contracts';
-import { STAR_PATIENCE_BAND_LABELS, buildStarPatienceStressTest, evaluateStarPatienceCheck, evaluateStarPatienceSeason, isExtensionRefused, patienceBandFor, runStarPatienceTimeline } from './index.ts';
+import {
+  STAR_PATIENCE_CONTENT_MIN,
+  STAR_PATIENCE_EXTENSION_REFUSAL_MIN,
+  STAR_PATIENCE_RESTLESS_MIN,
+  starPatienceEventSchema,
+} from '@hoop-rush/data-contracts';
+import {
+  STAR_PATIENCE_BAND_LABELS,
+  buildStarPatienceStressTest,
+  evaluateStarPatienceCheck,
+  evaluateStarPatienceSeason,
+  isExtensionRefused,
+  patienceBandFor,
+  runStarPatienceTimeline,
+} from './index.ts';
 import type { ProjectedRole } from './motivation.ts';
 
-const STAR_ROLE: ProjectedRole = {
-  rotationRank: 1,
-  projectedMinutes: 35,
-  usageRate: 0.3,
-};
+const STAR_ROLE: ProjectedRole = { rotationRank: 1, projectedMinutes: 35, usageRate: 0.3 };
 
-const FOURTH_OPTION: ProjectedRole = {
-  rotationRank: 4,
-  projectedMinutes: 24,
-  usageRate: 0.15,
-};
+const FOURTH_OPTION: ProjectedRole = { rotationRank: 4, projectedMinutes: 24, usageRate: 0.15 };
 
 const MAX_SALARY = 43_750_000;
 
@@ -21,13 +26,7 @@ function seasonInput(overrides: {
   readonly previousPatience: number;
   readonly wins?: number;
   readonly losses?: number;
-  readonly playoffResult?:
-    | 'missed-playoffs'
-    | 'first-round'
-    | 'second-round'
-    | 'conference-finals'
-    | 'finals'
-    | 'champion';
+  readonly playoffResult?: 'missed-playoffs' | 'first-round' | 'second-round' | 'conference-finals' | 'finals' | 'champion';
   readonly role?: ProjectedRole;
   readonly contractYearsRemaining?: number;
   readonly salaryDollars?: number;
@@ -95,29 +94,18 @@ describe('star patience thresholds', () => {
     expect(event?.facts.delta).toBe(-20);
     expect(event?.summary).toContain('Leaks and rumors surface');
     expect(starPatienceEventSchema.safeParse(event).success).toBe(true);
-    expect(
-      evaluateStarPatienceSeason(seasonInput({ previousPatience: 70 })).events[0]?.eventId,
-    ).toBe(event?.eventId);
+    expect(evaluateStarPatienceSeason(seasonInput({ previousPatience: 70 })).events[0]?.eventId).toBe(event?.eventId);
   });
 
   it('crosses Extension Refusal then Formal Trade Demand on further losing seasons', () => {
-    const extensionRefusal = evaluateStarPatienceSeason(
-      seasonInput({
-        previousPatience: 50,
-        contractYearsRemaining: 2,
-      }),
-    );
+    const extensionRefusal = evaluateStarPatienceSeason(seasonInput({ previousPatience: 50, contractYearsRemaining: 2 }));
     expect(extensionRefusal.patience).toBe(27);
     expect(extensionRefusal.band).toBe('extension-refusal');
     expect(extensionRefusal.events.map((event) => event.kind)).toEqual(['extension-refusal']);
     expect(isExtensionRefused(extensionRefusal.patience)).toBe(true);
 
     const tradeDemand = evaluateStarPatienceSeason(
-      seasonInput({
-        previousPatience: extensionRefusal.patience,
-        wins: 30,
-        contractYearsRemaining: 1,
-      }),
+      seasonInput({ previousPatience: extensionRefusal.patience, wins: 30, contractYearsRemaining: 1 }),
     );
     expect(tradeDemand.patience).toBe(1);
     expect(tradeDemand.band).toBe('trade-demand');
@@ -127,38 +115,21 @@ describe('star patience thresholds', () => {
   });
 
   it('accounts for role/minutes expectations and contract status', () => {
-    const normal = evaluateStarPatienceSeason(
-      seasonInput({ previousPatience: 70, wins: 41, playoffResult: 'first-round' }),
-    );
+    const normal = evaluateStarPatienceSeason(seasonInput({ previousPatience: 70, wins: 41, playoffResult: 'first-round' }));
     const underused = evaluateStarPatienceSeason(
-      seasonInput({
-        previousPatience: 70,
-        wins: 41,
-        playoffResult: 'first-round',
-        role: FOURTH_OPTION,
-      }),
+      seasonInput({ previousPatience: 70, wins: 41, playoffResult: 'first-round', role: FOURTH_OPTION }),
     );
     expect(underused.breakdown.roleDelta).toBeLessThan(-20);
     expect(underused.patience).toBeLessThan(normal.patience);
 
     const expiring = evaluateStarPatienceSeason(
-      seasonInput({
-        previousPatience: 70,
-        wins: 41,
-        playoffResult: 'first-round',
-        contractYearsRemaining: 1,
-      }),
+      seasonInput({ previousPatience: 70, wins: 41, playoffResult: 'first-round', contractYearsRemaining: 1 }),
     );
     expect(expiring.breakdown.contractDelta).toBe(-5);
     expect(expiring.patience).toBeLessThan(normal.patience);
 
     const underpaid = evaluateStarPatienceSeason(
-      seasonInput({
-        previousPatience: 70,
-        wins: 41,
-        playoffResult: 'first-round',
-        salaryDollars: 5_000_000,
-      }),
+      seasonInput({ previousPatience: 70, wins: 41, playoffResult: 'first-round', salaryDollars: 5_000_000 }),
     );
     expect(underpaid.breakdown.contractDelta).toBeLessThan(normal.breakdown.contractDelta);
   });
@@ -166,21 +137,8 @@ describe('star patience thresholds', () => {
   it('evaluates a one-season star patience check with structured events', () => {
     const check = evaluateStarPatienceCheck({
       seasonYear: 2026,
-      player: {
-        playerId: 'p-star',
-        displayName: 'Test Star',
-        overall: 99,
-        age: 27,
-        salaryDollars: MAX_SALARY,
-        contractYearsRemaining: 1,
-      },
-      team: {
-        teamId: 'alpha',
-        teamName: 'Alpha',
-        wins: 28,
-        losses: 54,
-        playoffResult: 'missed-playoffs',
-      },
+      player: { playerId: 'p-star', displayName: 'Test Star', overall: 99, age: 27, salaryDollars: MAX_SALARY, contractYearsRemaining: 1 },
+      team: { teamId: 'alpha', teamName: 'Alpha', wins: 28, losses: 54, playoffResult: 'missed-playoffs' },
       role: STAR_ROLE,
     });
     expect(check.patience).toBe(42);
@@ -209,11 +167,7 @@ describe('star patience stress test and timelines', () => {
     const stuck = stress.stuck;
     expect(stuck.finalBand).toBe('trade-demand');
     expect(stuck.finalPatience).toBe(0);
-    expect(stuck.events.map((event) => event.kind)).toEqual([
-      'leak-rumor',
-      'extension-refusal',
-      'trade-demand',
-    ]);
+    expect(stuck.events.map((event) => event.kind)).toEqual(['leak-rumor', 'extension-refusal', 'trade-demand']);
     expect(stuck.extensionRefused).toBe(true);
     expect(stuck.extensionAccepted).toBe(false);
     expect(stuck.tradeDemanded).toBe(true);
@@ -263,22 +217,14 @@ describe('star patience stress test and timelines', () => {
     const first = buildStarPatienceStressTest({ subject, seasonYear: 2026 });
     const second = buildStarPatienceStressTest({ subject, seasonYear: 2026 });
     expect(second).toEqual(first);
-    expect(
-      first.stuck.events.every((event) => starPatienceEventSchema.safeParse(event).success),
-    ).toBe(true);
+    expect(first.stuck.events.every((event) => starPatienceEventSchema.safeParse(event).success)).toBe(true);
   });
 
   it('can run a custom timeline and flags extension refusal only once patience is low', () => {
     const base = {
       scenarioId: 'custom',
       scenarioLabel: 'Custom Star',
-      player: {
-        playerId: 'p-star',
-        displayName: 'Test Star',
-        overall: 95,
-        age: 29,
-        salaryDollars: MAX_SALARY,
-      },
+      player: { playerId: 'p-star', displayName: 'Test Star', overall: 95, age: 29, salaryDollars: MAX_SALARY },
       team: { teamId: 'alpha', teamName: 'Alpha' },
       initialPatience: 48,
     };

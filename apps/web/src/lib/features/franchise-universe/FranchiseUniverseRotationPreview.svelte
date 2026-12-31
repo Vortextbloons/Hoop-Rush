@@ -5,18 +5,11 @@
 
   const SLOT_LABELS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 
-  let {
-    projection,
-  }: {
-    projection: UniverseRotationProjection;
-  } = $props();
+  let { projection }: { projection: UniverseRotationProjection } = $props();
 
   const starterSet = $derived(new Set(projection.starters));
 
-  function toRow(
-    player: UniverseRotationProjection['players'][number],
-    slotIndex: number | null,
-  ): RotationPreviewRow {
+  function toRow(player: UniverseRotationProjection['players'][number], slotIndex: number | null): RotationPreviewRow {
     return {
       id: player.playerId,
       name: player.displayName,
@@ -41,28 +34,11 @@
         const player = byId.get(playerId);
         return player === undefined ? null : { player, index };
       })
-      .filter(
-        (
-          entry,
-        ): entry is { player: UniverseRotationProjection['players'][number]; index: number } =>
-          entry !== null,
-      )
+      .filter((entry): entry is { player: UniverseRotationProjection['players'][number]; index: number } => entry !== null)
       .map(({ player, index }) => toRow(player, index));
-    const reserves = projection.players
-      .filter((player) => !starterSet.has(player.playerId))
-      .map((player) => toRow(player, null));
-    return {
-      starters,
-      reserves,
-      warnings: [...projection.warnings],
-      totalMinutes: projection.minuteTotal,
-    };
+    const reserves = projection.players.filter((player) => !starterSet.has(player.playerId)).map((player) => toRow(player, null));
+    return { starters, reserves, warnings: [...projection.warnings], totalMinutes: projection.minuteTotal };
   });
 </script>
 
-<RotationPreview
-  {model}
-  targetTotal={240}
-  kicker="Game plan preview"
-  title="What the sim will run"
-/>
+<RotationPreview {model} targetTotal={240} kicker="Game plan preview" title="What the sim will run" />

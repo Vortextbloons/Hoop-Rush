@@ -1,9 +1,11 @@
 import type { CapRushMultiplayerSeatId, CapRushMultiplayerState } from '@hoop-rush/data-contracts';
-import { capRushMultiplayerHumanFinals, evaluateCapRushMultiplayerAchievements, type CapRushMultiplayerAchievementFacts } from '@hoop-rush/engine';
+import {
+  capRushMultiplayerHumanFinals,
+  evaluateCapRushMultiplayerAchievements,
+  type CapRushMultiplayerAchievementFacts,
+} from '@hoop-rush/engine';
 
-type CapRushMultiplayerAchievement = ReturnType<
-  typeof evaluateCapRushMultiplayerAchievements
->[number];
+type CapRushMultiplayerAchievement = ReturnType<typeof evaluateCapRushMultiplayerAchievements>[number];
 
 function rivalSeat(seat: CapRushMultiplayerSeatId): CapRushMultiplayerSeatId {
   return seat === 'p1' ? 'p2' : 'p1';
@@ -20,17 +22,8 @@ export function capRushMultiplayerAchievementFacts(input: {
   const participantTeamId = locked.seats[input.seat].franchise.franchiseId;
   const rivalTeamId = locked.seats[rivalId].franchise.franchiseId;
   const report = input.state.report;
-  const championTeamId =
-    report?.championTeamId ??
-    input.state.completion?.championTeamId ??
-    input.state.postseason?.championTeamId ??
-    null;
-  const championSeat =
-    championTeamId === participantTeamId
-      ? input.seat
-      : championTeamId === rivalTeamId
-        ? rivalId
-        : null;
+  const championTeamId = report?.championTeamId ?? input.state.completion?.championTeamId ?? input.state.postseason?.championTeamId ?? null;
+  const championSeat = championTeamId === participantTeamId ? input.seat : championTeamId === rivalTeamId ? rivalId : null;
 
   const totalSpendDollars = report
     ? {
@@ -47,32 +40,16 @@ export function capRushMultiplayerAchievementFacts(input: {
         (game.winnerTeamId === participantTeamId || game.winnerTeamId === rivalTeamId),
     )
     .sort((left, right) => left.slot - right.slot)
-    .map((game) => ({
-      gameId: game.gameId,
-      winnerSeat: game.winnerTeamId === participantTeamId ? input.seat : rivalId,
-    }));
+    .map((game) => ({ gameId: game.gameId, winnerSeat: game.winnerTeamId === participantTeamId ? input.seat : rivalId }));
 
-  const finalsSeries =
-    input.state.postseason === null
-      ? null
-      : capRushMultiplayerHumanFinals(locked, input.state.postseason);
-  const finalsTeamIds =
-    finalsSeries === null ? [] : [finalsSeries.highTeamId, finalsSeries.lowTeamId];
+  const finalsSeries = input.state.postseason === null ? null : capRushMultiplayerHumanFinals(locked, input.state.postseason);
+  const finalsTeamIds = finalsSeries === null ? [] : [finalsSeries.highTeamId, finalsSeries.lowTeamId];
   const finals =
-    championTeamId !== null &&
-    finalsTeamIds.includes(participantTeamId) &&
-    finalsTeamIds.includes(rivalTeamId)
+    championTeamId !== null && finalsTeamIds.includes(participantTeamId) && finalsTeamIds.includes(rivalTeamId)
       ? { participantTeamId, rivalTeamId, winnerTeamId: championTeamId }
       : null;
 
-  return {
-    participantId: input.seat,
-    rivalId,
-    championSeat,
-    totalSpendDollars,
-    headToHead,
-    finals,
-  };
+  return { participantId: input.seat, rivalId, championSeat, totalSpendDollars, headToHead, finals };
 }
 
 export function capRushMultiplayerAchievements(input: {

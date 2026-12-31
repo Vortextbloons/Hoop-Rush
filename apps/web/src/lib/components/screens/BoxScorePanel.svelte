@@ -9,15 +9,9 @@
     class: className = '',
     children,
     ...rest
-  }: {
-    label: string;
-    teams: readonly BoxScoreTeam[];
-    children: Snippet;
-  } & Omit<HTMLAttributes<HTMLElement>, 'children'> = $props();
+  }: { label: string; teams: readonly BoxScoreTeam[]; children: Snippet } & Omit<HTMLAttributes<HTMLElement>, 'children'> = $props();
 
-  const periodCount = $derived(
-    teams.reduce((max, team) => Math.max(max, team.periods?.length ?? 0), 0),
-  );
+  const periodCount = $derived(teams.reduce((max, team) => Math.max(max, team.periods?.length ?? 0), 0));
   const periodHeaders = $derived(Array.from({ length: periodCount }, (_, index) => index + 1));
 </script>
 

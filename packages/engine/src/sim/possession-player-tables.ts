@@ -16,9 +16,7 @@ import { POSSESSION_INPUT_DOUBLES } from './wasm/possession-layout.gen.ts';
 
 export const _AUTHORITATIVE_CHANNELS = havocAuthoritativeChannelSchema.options;
 export const _ALL_AUTHORITATIVE: HavocEvidence = { isAuthoritative: () => true };
-export const _POSSESSION_START_INDEX = new Map(
-  POSSESSION_STARTS.map((start, index) => [start, index]),
-);
+export const _POSSESSION_START_INDEX = new Map(POSSESSION_STARTS.map((start, index) => [start, index]));
 export const _NO_STRUCK: readonly [null, null] = [null, null];
 
 export interface _PickTableEntry {
@@ -48,21 +46,12 @@ export const _teamTablesContentCache = new Map<string, _CachedTeamTables>();
 export const _contentStablePreps = new WeakMap<TeamPrep, string>();
 const profileContentIds = new WeakMap<EraSimulationProfile, number>();
 const playerContentIds = new WeakMap<SimulationPlayer, number>();
-const playerBlockCache = new WeakMap<
-  SimulationPlayer,
-  { readonly value: Float64Array; readonly max: Float64Array }
->();
+const playerBlockCache = new WeakMap<SimulationPlayer, { readonly value: Float64Array; readonly max: Float64Array }>();
 const playerShotBaseCache = new WeakMap<
   EraSimulationProfile,
-  WeakMap<
-    SimulationPlayer,
-    { readonly anchor: number | null; readonly penalty: number; readonly data: Float64Array }
-  >
+  WeakMap<SimulationPlayer, { readonly anchor: number | null; readonly penalty: number; readonly data: Float64Array }>
 >();
-const playerAssistPasserCache = new WeakMap<
-  EraSimulationProfile,
-  WeakMap<SimulationPlayer, Float64Array>
->();
+const playerAssistPasserCache = new WeakMap<EraSimulationProfile, WeakMap<SimulationPlayer, Float64Array>>();
 const playerFinisherCache = new WeakMap<SimulationPlayer, Float64Array>();
 const playerContestCache = new WeakMap<SimulationPlayer, Map<number, Float64Array>>();
 export const _staticScratch = new Float64Array(POSSESSION_INPUT_DOUBLES);
@@ -113,10 +102,7 @@ export function _teamTablesContentKey(
   return key;
 }
 
-export function _blockTablesForPlayer(player: SimulationPlayer): {
-  readonly value: Float64Array;
-  readonly max: Float64Array;
-} {
+export function _blockTablesForPlayer(player: SimulationPlayer): { readonly value: Float64Array; readonly max: Float64Array } {
   const cached = playerBlockCache.get(player);
   if (cached !== undefined) return cached;
   const cells = ACTION_TYPES.length * SHOT_ZONES.length;
@@ -151,8 +137,7 @@ export function _shotBaseDataForPlayer(
     playerShotBaseCache.set(profile, byPlayer);
   }
   const existing = byPlayer.get(player);
-  if (existing !== undefined && existing.anchor === anchor && existing.penalty === penalty)
-    return existing.data;
+  if (existing !== undefined && existing.anchor === anchor && existing.penalty === penalty) return existing.data;
   const actionCount = ACTION_TYPES.length;
   const zoneCount = SHOT_ZONES.length;
   const cells = actionCount * zoneCount;
@@ -174,10 +159,7 @@ export function _shotBaseDataForPlayer(
   return data;
 }
 
-export function _assistPasserFactorsForPlayer(
-  player: SimulationPlayer,
-  profile: EraSimulationProfile,
-): Float64Array {
+export function _assistPasserFactorsForPlayer(player: SimulationPlayer, profile: EraSimulationProfile): Float64Array {
   let byPlayer = playerAssistPasserCache.get(profile);
   if (byPlayer === undefined) {
     byPlayer = new WeakMap();
@@ -193,8 +175,7 @@ export function _assistPasserFactorsForPlayer(
     for (let actionIndex = 0; actionIndex < actionCount; actionIndex += 1) {
       const actionFactor = base * (assistActionFactors[actionIndex] ?? 1) * passing;
       for (let zoneIndex = 0; zoneIndex < zoneCount; zoneIndex += 1) {
-        cached[actionIndex * zoneCount + zoneIndex] =
-          actionFactor * (assistZoneFactors[zoneIndex] ?? 1);
+        cached[actionIndex * zoneCount + zoneIndex] = actionFactor * (assistZoneFactors[zoneIndex] ?? 1);
       }
     }
     byPlayer.set(player, cached);
@@ -216,10 +197,7 @@ export function _finisherFactorsForPlayer(player: SimulationPlayer): Float64Arra
   return cached;
 }
 
-export function _contestPenaltiesForPlayer(
-  defender: SimulationPlayer,
-  responsibilitySlot: number,
-): Float64Array {
+export function _contestPenaltiesForPlayer(defender: SimulationPlayer, responsibilitySlot: number): Float64Array {
   let bySlot = playerContestCache.get(defender);
   if (bySlot === undefined) {
     bySlot = new Map();
@@ -331,27 +309,12 @@ function assistActionFactor(action: ActionType): number {
 }
 
 function assistZoneFactor(zone: ShotZone): number {
-  return zone === 'rim'
-    ? 1.15
-    : zone === 'shortMid'
-      ? 1.05
-      : zone === 'longMid'
-        ? 0.95
-        : zone === 'cornerThree'
-          ? 1.1
-          : 1;
+  return zone === 'rim' ? 1.15 : zone === 'shortMid' ? 1.05 : zone === 'longMid' ? 0.95 : zone === 'cornerThree' ? 1.1 : 1;
 }
 
-function assistPasserBase(
-  profile: EraSimulationProfile,
-  passer: SimulationPlayer,
-  evidence: HavocEvidence | undefined,
-): number {
+function assistPasserBase(profile: EraSimulationProfile, passer: SimulationPlayer, evidence: HavocEvidence | undefined): number {
   const anchorAuthoritative = evidence?.isAuthoritative('assist-anchor') ?? false;
-  const roleFactor =
-    anchorAuthoritative || !passer.anchors
-      ? 1
-      : 0.75 + Math.min(1, passer.anchors.assistsPerGame / 8) * 0.25;
+  const roleFactor = anchorAuthoritative || !passer.anchors ? 1 : 0.75 + Math.min(1, passer.anchors.assistsPerGame / 8) * 0.25;
   const creation = 0.6 + 0.7 * creationScore(passer);
   return profile.parameters.assistRate * C.assistCreditScale * roleFactor * creation;
 }
@@ -372,18 +335,8 @@ export function buildShotVariants(
       const penalty = prep.volumePenalty.get(keyOf(player)) ?? 0;
       for (const action of ACTION_TYPES) {
         for (const zone of SHOT_ZONES) {
-          const index =
-            (playerIndex * 7 + ACTION_TYPES.indexOf(action)) * 5 + SHOT_ZONES.indexOf(zone);
-          const values = shotComponents(
-            player,
-            profile,
-            zone,
-            action,
-            prep.spacing,
-            anchor,
-            variants[variant]?.(player),
-            penalty,
-          );
+          const index = (playerIndex * 7 + ACTION_TYPES.indexOf(action)) * 5 + SHOT_ZONES.indexOf(zone);
+          const values = shotComponents(player, profile, zone, action, prep.spacing, anchor, variants[variant]?.(player), penalty);
           for (let component = 0; component < 7; component += 1) {
             const array = arrays[component];
             if (array !== undefined) array[index] = values[component] ?? 0;
@@ -409,8 +362,7 @@ export function buildBlockVariants(
     players.forEach((player, playerIndex) => {
       for (const action of ACTION_TYPES) {
         for (const zone of SHOT_ZONES) {
-          const index =
-            (playerIndex * 7 + ACTION_TYPES.indexOf(action)) * 5 + SHOT_ZONES.indexOf(zone);
+          const index = (playerIndex * 7 + ACTION_TYPES.indexOf(action)) * 5 + SHOT_ZONES.indexOf(zone);
           const components = blockComponents(player, zone, action, variants[variant]?.(player));
           value[index] = components[0];
           maximum[index] = components[1];
@@ -436,17 +388,7 @@ export function buildAssistVariants(
       for (const shooter of players) {
         for (const action of ACTION_TYPES) {
           for (const zone of SHOT_ZONES) {
-            values.push(
-              assistBase(
-                profile,
-                passingAnchorFactor,
-                initiator,
-                action,
-                zone,
-                shooter,
-                variants[variant]?.(initiator),
-              ),
-            );
+            values.push(assistBase(profile, passingAnchorFactor, initiator, action, zone, shooter, variants[variant]?.(initiator)));
           }
         }
       }

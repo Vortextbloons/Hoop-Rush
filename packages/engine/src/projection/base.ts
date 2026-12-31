@@ -1,4 +1,17 @@
-import type { BaseFiveProjection, BaseFiveProjectionInput, ProjectionCreation, ProjectionDefense, ProjectionLedger, ProjectionPlayerContribution, ProjectionSide, ProjectionSlot, ProjectionSpacing, ProjectionReferenceFive, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+import type {
+  BaseFiveProjection,
+  BaseFiveProjectionInput,
+  ProjectionCreation,
+  ProjectionDefense,
+  ProjectionLedger,
+  ProjectionPlayerContribution,
+  ProjectionSide,
+  ProjectionSlot,
+  ProjectionSpacing,
+  ProjectionReferenceFive,
+  SimulationPlayer,
+  SimulationTeam,
+} from '@hoop-rush/data-contracts';
 import { PROJECTION_SLOTS, PROJECTION_SCHEMA_VERSION, seasonDigestHex } from '@hoop-rush/data-contracts';
 import { canPlay } from '../domain/positions.ts';
 import { mean } from '../domain/math.ts';
@@ -12,36 +25,17 @@ const referenceTeamCache = new WeakMap<readonly SimulationPlayer[], SimulationTe
 function referenceTeamOf(reference: ProjectionReferenceFive): SimulationTeam {
   let team = referenceTeamCache.get(reference.players);
   if (team === undefined) {
-    team = {
-      teamId: 'projection-reference',
-      displayName: `Reference ${reference.referenceId}`,
-      players: [...reference.players],
-    };
+    team = { teamId: 'projection-reference', displayName: `Reference ${reference.referenceId}`, players: [...reference.players] };
     referenceTeamCache.set(reference.players, team);
   }
   return team;
 }
-const DEFAULT_SCALES: Record<
-  string,
-  {
-    baseline: number;
-    perPoint: number;
-  }
-> = {
+const DEFAULT_SCALES: Record<string, { baseline: number; perPoint: number }> = {
   creation: { baseline: 0.5, perPoint: 0.01 },
   spacing: { baseline: 0.5, perPoint: 0.01 },
   defense: { baseline: 55, perPoint: 1 },
 };
-function normalize(
-  raw: number,
-  key: string,
-  scale?: {
-    baseline: number;
-    perPoint: number;
-    min: number;
-    max: number;
-  },
-): number {
+function normalize(raw: number, key: string, scale?: { baseline: number; perPoint: number; min: number; max: number }): number {
   const fallback = DEFAULT_SCALES[key] ?? DEFAULT_SCALES.defense ?? { baseline: 55, perPoint: 1 };
   const baseline = scale?.baseline ?? fallback.baseline;
   const perPoint = scale?.perPoint ?? fallback.perPoint;
@@ -49,45 +43,26 @@ function normalize(
   const max = scale?.max ?? 100;
   return normalizeValue(raw, baseline, perPoint, min, max);
 }
-function ratingMean(
-  players: readonly SimulationPlayer[],
-  key: keyof SimulationPlayer['ratings'],
-): number {
+function ratingMean(players: readonly SimulationPlayer[], key: keyof SimulationPlayer['ratings']): number {
   return mean(players.map((player) => player.ratings[key]));
 }
-function tendencyMean(
-  players: readonly SimulationPlayer[],
-  key: keyof SimulationPlayer['tendencies'],
-): number {
+function tendencyMean(players: readonly SimulationPlayer[], key: keyof SimulationPlayer['tendencies']): number {
   return mean(players.map((player) => player.tendencies[key]));
 }
 function creationAbility(player: SimulationPlayer): number {
-  return (
-    (player.ratings.ballHandling * 0.4 +
-      player.ratings.passing * 0.35 +
-      player.ratings.offensiveIq * 0.25) /
-    100
-  );
+  return (player.ratings.ballHandling * 0.4 + player.ratings.passing * 0.35 + player.ratings.offensiveIq * 0.25) / 100;
 }
 function coverageOf(players: readonly SimulationPlayer[], prep: TeamPrep): ProjectionDefense {
   const perimeterCoverage = ratingMean(players, 'perimeterDefense');
   const interiorCoverage = ratingMean(players, 'interiorDefense');
-  const rimProtection =
-    ratingMean(players, 'block') * 0.6 + ratingMean(players, 'interiorDefense') * 0.4;
-  const stealOpportunity =
-    ratingMean(players, 'steal') * 0.7 + tendencyMean(players, 'stealAttemptRate') * 0.3;
-  const blockOpportunity =
-    ratingMean(players, 'block') * 0.7 + tendencyMean(players, 'blockAttemptRate') * 0.3;
+  const rimProtection = ratingMean(players, 'block') * 0.6 + ratingMean(players, 'interiorDefense') * 0.4;
+  const stealOpportunity = ratingMean(players, 'steal') * 0.7 + tendencyMean(players, 'stealAttemptRate') * 0.3;
+  const blockOpportunity = ratingMean(players, 'block') * 0.7 + tendencyMean(players, 'blockAttemptRate') * 0.3;
   const foulExposure = tendencyMean(players, 'foulRate');
   const heightScore = mean(
-    players.map((player) =>
-      player.heightInches === null ? 0 : (Math.max(0, player.heightInches - 72) / 24) * 100,
-    ),
+    players.map((player) => (player.heightInches === null ? 0 : (Math.max(0, player.heightInches - 72) / 24) * 100)),
   );
-  const defensiveRebounding =
-    ratingMean(players, 'defensiveRebound') * 0.6 +
-    ratingMean(players, 'vertical') * 0.25 +
-    heightScore * 0.15;
+  const defensiveRebounding = ratingMean(players, 'defensiveRebound') * 0.6 + ratingMean(players, 'vertical') * 0.25 + heightScore * 0.15;
   const pressure = prep.pressure;
   const score = Math.min(
     100,
@@ -119,12 +94,7 @@ function coverageOf(players: readonly SimulationPlayer[], prep: TeamPrep): Proje
 function creationOf(input: {
   facts: LedgerSide;
   players: readonly SimulationPlayer[];
-  scale?: {
-    baseline: number;
-    perPoint: number;
-    min: number;
-    max: number;
-  };
+  scale?: { baseline: number; perPoint: number; min: number; max: number };
 }): ProjectionCreation {
   const { facts, players, scale } = input;
   const initiatorShares = facts.players.map((row) => row.initiatorShare);
@@ -142,8 +112,7 @@ function creationOf(input: {
     if (p > 0) entropy -= p * Math.log(p);
   }
   const diversity = entropy / Math.log(Math.max(2, actionShares.length));
-  const raw =
-    creationMass * 0.75 + diversity * 0.15 + Math.min(1, facts.passOpportunity / 60) * 0.1;
+  const raw = creationMass * 0.75 + diversity * 0.15 + Math.min(1, facts.passOpportunity / 60) * 0.1;
   const sortedShares = [...initiatorShares].sort((a, b) => b - a);
   return {
     score: normalize(raw, 'creation', scale),
@@ -182,11 +151,7 @@ function validateAndBuildTeam(input: BaseFiveProjectionInput): SimulationTeam {
     if (entry === undefined) throw new Error(`projection: missing slot ${slot}`);
     return entry.player;
   });
-  return {
-    teamId: 'projection-lineup',
-    displayName: 'Projection Lineup',
-    players: ordered,
-  };
+  return { teamId: 'projection-lineup', displayName: 'Projection Lineup', players: ordered };
 }
 function inputMaterial(input: BaseFiveProjectionInput, referenceId: string): string {
   const entries = input.lineup
@@ -218,29 +183,10 @@ function sideOf(input: {
   coverage: ProjectionDefense;
   expectedOpponentShotQuality: number;
   spacingRaw: number;
-  spacingScale?: {
-    baseline: number;
-    perPoint: number;
-    min: number;
-    max: number;
-  };
-  creationScale?: {
-    baseline: number;
-    perPoint: number;
-    min: number;
-    max: number;
-  };
+  spacingScale?: { baseline: number; perPoint: number; min: number; max: number };
+  creationScale?: { baseline: number; perPoint: number; min: number; max: number };
 }): ProjectionSide {
-  const {
-    facts,
-    players,
-    slots,
-    coverage,
-    expectedOpponentShotQuality,
-    spacingRaw,
-    spacingScale,
-    creationScale,
-  } = input;
+  const { facts, players, slots, coverage, expectedOpponentShotQuality, spacingRaw, spacingScale, creationScale } = input;
   const spacing: ProjectionSpacing = {
     score: normalize(spacingRaw, 'spacing', spacingScale),
     raw: spacingRaw,
@@ -258,9 +204,7 @@ function sideOf(input: {
     initiatorShare: row.initiatorShare,
     creationShare: creationAbility(row.player) * 100,
     spacingContribution:
-      ((row.player.ratings.threePoint / 100) *
-        (0.4 + 0.6 * (row.player.tendencies.threePointRate / 100))) /
-      Math.max(1, players.length),
+      ((row.player.ratings.threePoint / 100) * (0.4 + 0.6 * (row.player.tendencies.threePointRate / 100))) / Math.max(1, players.length),
     expectedShots: row.expectedShots,
     expectedMakes: row.expectedMakes,
     expectedPoints: row.expectedPoints,
@@ -278,9 +222,7 @@ function sideOf(input: {
     turnoverCauses: facts.turnoverCauses,
     actions: facts.actions,
     zones: facts.zones,
-    shooters: Object.fromEntries(
-      PROJECTION_SLOTS.map((slot, index) => [slot, facts.shooters[index] ?? 0]),
-    ) as ProjectionSide['shooters'],
+    shooters: Object.fromEntries(PROJECTION_SLOTS.map((slot, index) => [slot, facts.shooters[index] ?? 0])) as ProjectionSide['shooters'],
     players: contributions,
   };
 }
@@ -290,13 +232,7 @@ export function projectBaseFive(input: BaseFiveProjectionInput): BaseFiveProject
   const referenceTeam = referenceTeamOf(reference);
   const prep = prepareTeam(team, input.eraProfile);
   const referencePrep = prepareTeam(referenceTeam, input.eraProfile);
-  const expected = projectExpectedLedger({
-    team,
-    prep,
-    opponent: referenceTeam,
-    opponentPrep: referencePrep,
-    profile: input.eraProfile,
-  });
+  const expected = projectExpectedLedger({ team, prep, opponent: referenceTeam, opponentPrep: referencePrep, profile: input.eraProfile });
   const coverage = coverageOf(team.players, prep);
   const offense = sideOf({
     facts: expected.offense,
@@ -366,12 +302,7 @@ export function projectBaseFive(input: BaseFiveProjectionInput): BaseFiveProject
     })),
     offense,
     defense,
-    ratings: {
-      offensiveRating,
-      defensiveRatingAllowed,
-      netRating,
-      expectedPossessions: 100,
-    },
+    ratings: { offensiveRating, defensiveRatingAllowed, netRating, expectedPossessions: 100 },
     weaknesses,
   };
 }

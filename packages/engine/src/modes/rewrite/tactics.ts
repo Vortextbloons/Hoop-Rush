@@ -1,15 +1,15 @@
 import type { FullCourtTactics, RewriteCoaching, RewriteEmphasis, RewriteSystemId } from '@hoop-rush/data-contracts';
-export const REWRITE_SYSTEM_GAMEPLAN_PRESETS: Readonly<
-  Record<RewriteSystemId, RewriteSystemPreset>
-> = {
+export interface RewriteSystemPreset {
+  gameplan: RewriteCoaching['gameplan'];
+  trainingFocus: RewriteCoaching['trainingFocus'];
+}
+
+export const REWRITE_SYSTEM_GAMEPLAN_PRESETS: Readonly<Record<RewriteSystemId, RewriteSystemPreset>> = {
   'inside-out': {
     gameplan: { pace: 2, helpDefense: 2, crashBoards: 3, runSets: 4, defensiveAggression: 2 },
     trainingFocus: 'conditioning',
   },
-  triangle: {
-    gameplan: { pace: 2, helpDefense: 2, crashBoards: 2, runSets: 4, defensiveAggression: 2 },
-    trainingFocus: 'conditioning',
-  },
+  triangle: { gameplan: { pace: 2, helpDefense: 2, crashBoards: 2, runSets: 4, defensiveAggression: 2 }, trainingFocus: 'conditioning' },
   'defense-first': {
     gameplan: { pace: 2, helpDefense: 4, crashBoards: 3, runSets: 2, defensiveAggression: 3 },
     trainingFocus: 'conditioning',
@@ -42,10 +42,7 @@ function clampMillionths(value: number): number {
   return Math.max(-16_000, Math.min(16_000, Math.round(value)));
 }
 
-export function rewriteTacticsFor(
-  coaching: RewriteCoaching,
-  emphasis: RewriteEmphasis,
-): FullCourtTactics {
+export function rewriteTacticsFor(coaching: RewriteCoaching, emphasis: RewriteEmphasis): FullCourtTactics {
   const plan = coaching.gameplan;
   const pace = plan.pace <= 1 ? 'slow' : plan.pace >= 3 ? 'fast' : 'balanced';
   let offense: FullCourtTactics['offense'] = 'balanced';
@@ -72,23 +69,18 @@ export function rewriteUserEffectsFor(
   emphasis: RewriteEmphasis,
   identityFit: number,
   playbookMastery: number,
-  options: {
-    denyShooterVersion: string | null;
-    developmentShooterVersion: string | null;
-  },
+  options: { denyShooterVersion: string | null; developmentShooterVersion: string | null },
 ): RewriteUserEffects {
   const plan = coaching.gameplan;
   const fitBonus = (identityFit - 50) * 36;
   const masteryBonus = (playbookMastery - 50) * 28;
-  let offenseMake =
-    (plan.runSets - 2) * 2200 + (plan.crashBoards - 2) * 900 + fitBonus + masteryBonus;
+  let offenseMake = (plan.runSets - 2) * 2200 + (plan.crashBoards - 2) * 900 + fitBonus + masteryBonus;
   let defenseMake = (2 - plan.helpDefense) * 2400 + (2 - plan.defensiveAggression) * 900;
   if (emphasis === 'pack-paint') defenseMake -= 2800;
   if (emphasis === 'pressure-ballhandler') defenseMake += 3600;
   if (coaching.trainingFocus === 'film') defenseMake -= 2200;
   if (coaching.trainingFocus === 'shooting') offenseMake += 1400;
-  const offenseTurnover =
-    (2 - plan.runSets) * 1800 - (playbookMastery - 50) * 34 - (identityFit - 50) * 16;
+  const offenseTurnover = (2 - plan.runSets) * 1800 - (playbookMastery - 50) * 34 - (identityFit - 50) * 16;
   let defenseTurnover = (plan.defensiveAggression - 2) * 2800;
   if (emphasis === 'pressure-ballhandler') defenseTurnover += 9000;
   const offenseAssist = (plan.runSets - 2) * 7000 + (playbookMastery - 50) * 55;
@@ -99,7 +91,6 @@ export function rewriteUserEffectsFor(
     defenseTurnover: clampMillionths(defenseTurnover),
     offenseAssist: clampMillionths(offenseAssist * 2),
     denyShooterVersion: emphasis === 'deny-top-shooter' ? options.denyShooterVersion : null,
-    developmentShooterVersion:
-      coaching.trainingFocus === 'shooting' ? options.developmentShooterVersion : null,
+    developmentShooterVersion: coaching.trainingFocus === 'shooting' ? options.developmentShooterVersion : null,
   };
 }

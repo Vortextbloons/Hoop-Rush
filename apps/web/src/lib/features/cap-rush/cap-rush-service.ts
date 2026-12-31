@@ -12,11 +12,7 @@ import { profileRepository, selectedProfile, withRepositoryHooks } from '#lib/fe
 export interface CreateCapRushServiceOptions {
   repository?: CapRushDraftRepositoryPort;
   loadCatalog?: () => Promise<SeasonDraftCatalog>;
-  loadPreamble?: () => Promise<{
-    manifest: HoopRushManifest;
-    profile: EraSimulationProfile;
-    bracket: OpponentBracket;
-  }>;
+  loadPreamble?: () => Promise<{ manifest: HoopRushManifest; profile: EraSimulationProfile; bracket: OpponentBracket }>;
   newRunId?: () => string;
   newCommandId?: () => string;
 }
@@ -59,11 +55,7 @@ export function createCapRushService(options: CreateCapRushServiceOptions = {}):
           return {
             ...preamble,
             manifest: { ...preamble.manifest, bracket: entry },
-            bracket: capRushBracketWithRosterMetadata(
-              preamble.bracket,
-              metadata,
-              entry.contentHash,
-            ),
+            bracket: capRushBracketWithRosterMetadata(preamble.bracket, metadata, entry.contentHash),
           };
         }),
     },

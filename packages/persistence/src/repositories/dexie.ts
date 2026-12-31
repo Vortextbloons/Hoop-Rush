@@ -3,18 +3,84 @@ import type { PlayerProfile, ProfileBinding, ProfileGame, ProfileSelection } fro
 import { SAVE_SCHEMA_VERSION } from '@hoop-rush/data-contracts';
 import { challengeRunProgressDigest } from '@hoop-rush/engine';
 import { classicDraftRecordSchema, type StoredClassicDraft } from '../schemas/classic-draft-record.ts';
-import { activeGameRowSchema, activeRunCheckpointSchema, checkpointFromRun, completedRunIndexSchema, runFromCheckpoint, storedRunRecordSchema, type ActiveGameAppend, type ActiveRunCheckpoint, type ActiveGameRow, type CompletedRunIndex, type StoredRunRecord } from '../schemas/run-record.ts';
+import {
+  activeGameRowSchema,
+  activeRunCheckpointSchema,
+  checkpointFromRun,
+  completedRunIndexSchema,
+  runFromCheckpoint,
+  storedRunRecordSchema,
+  type ActiveGameAppend,
+  type ActiveRunCheckpoint,
+  type ActiveGameRow,
+  type CompletedRunIndex,
+  type StoredRunRecord,
+} from '../schemas/run-record.ts';
 import type { PromoteActiveToCompletedExpectation } from '@hoop-rush/data-contracts';
-import type { StoredFixedFiveActive, StoredFixedFiveCommandRow, StoredFixedFiveCompleted, StoredFixedFiveHistoryIndex, StoredFixedFivePendingResult } from '../schemas/fixed-five-record.ts';
-import type { StoredHavocActiveRun, StoredHavocLockedInputs, StoredHavocCommandRow, StoredHavocCompletedRun, StoredHavocGameRow, StoredHavocHistoryRow, StoredHavocRetainedTape } from '../schemas/havoc-record.ts';
-import type { StoredHavocMultiplayerActive, StoredHavocMultiplayerCommandRow, StoredHavocMultiplayerCompleted, StoredHavocMultiplayerHistoryIndex, StoredHavocMultiplayerResultRow } from '../schemas/havoc-multiplayer-record.ts';
-import { type StoredCapRushCommandRow, type StoredCapRushDraftProgressRow, type StoredCapRushGameRow, type StoredCapRushHistoryRow, type StoredCapRushLeagueGameRow, type StoredCapRushLockedInputsRow, type StoredCapRushPlaybackCursorRow, type StoredCapRushPlaybackEvidenceRow, type StoredCapRushPlayoffGameRow, type StoredCapRushReportRow } from '../schemas/cap-rush-record.ts';
-import type { StoredCapRushMultiplayerActiveRow, StoredCapRushMultiplayerCommandRow, StoredCapRushMultiplayerCompletedRow, StoredCapRushMultiplayerGameRow, StoredCapRushMultiplayerHistoryRow } from '../schemas/cap-rush-multiplayer-record.ts';
-import type { StoredUniverseActive, StoredUniverseRun, StoredHotSeatScenarioRecord, StoredUniverseSlotSummary } from '../schemas/universe-record.ts';
+import type {
+  StoredFixedFiveActive,
+  StoredFixedFiveCommandRow,
+  StoredFixedFiveCompleted,
+  StoredFixedFiveHistoryIndex,
+  StoredFixedFivePendingResult,
+} from '../schemas/fixed-five-record.ts';
+import type {
+  StoredHavocActiveRun,
+  StoredHavocLockedInputs,
+  StoredHavocCommandRow,
+  StoredHavocCompletedRun,
+  StoredHavocGameRow,
+  StoredHavocHistoryRow,
+  StoredHavocRetainedTape,
+} from '../schemas/havoc-record.ts';
+import type {
+  StoredHavocMultiplayerActive,
+  StoredHavocMultiplayerCommandRow,
+  StoredHavocMultiplayerCompleted,
+  StoredHavocMultiplayerHistoryIndex,
+  StoredHavocMultiplayerResultRow,
+} from '../schemas/havoc-multiplayer-record.ts';
+import {
+  type StoredCapRushCommandRow,
+  type StoredCapRushDraftProgressRow,
+  type StoredCapRushGameRow,
+  type StoredCapRushHistoryRow,
+  type StoredCapRushLeagueGameRow,
+  type StoredCapRushLockedInputsRow,
+  type StoredCapRushPlaybackCursorRow,
+  type StoredCapRushPlaybackEvidenceRow,
+  type StoredCapRushPlayoffGameRow,
+  type StoredCapRushReportRow,
+} from '../schemas/cap-rush-record.ts';
+import type {
+  StoredCapRushMultiplayerActiveRow,
+  StoredCapRushMultiplayerCommandRow,
+  StoredCapRushMultiplayerCompletedRow,
+  StoredCapRushMultiplayerGameRow,
+  StoredCapRushMultiplayerHistoryRow,
+} from '../schemas/cap-rush-multiplayer-record.ts';
+import type {
+  StoredUniverseActive,
+  StoredUniverseRun,
+  StoredHotSeatScenarioRecord,
+  StoredUniverseSlotSummary,
+} from '../schemas/universe-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
 import { DexieProfileRepository } from './profile.ts';
 import { awardChallengeGameAchievements, awardChallengeSeasonAchievements } from './profile-awards.ts';
-import { clearStores, FULL_COURT_SAVE_TABLES, GAME_MODE_SAVE_TABLES, HOOP_RUSH_DATABASE_STORES_V15, HOOP_RUSH_DATABASE_STORES_V25, HOOP_RUSH_DATABASE_STORES_V32, HOOP_RUSH_DATABASE_STORES_V33, HOOP_RUSH_DATABASE_STORES_V34, HOOP_RUSH_DATABASE_STORES_V35, HOOP_RUSH_DATABASE_STORES_V36, HOOP_RUSH_DATABASE_STORES_V37 } from './dexie-stores.ts';
+import {
+  clearStores,
+  FULL_COURT_SAVE_TABLES,
+  GAME_MODE_SAVE_TABLES,
+  HOOP_RUSH_DATABASE_STORES_V15,
+  HOOP_RUSH_DATABASE_STORES_V25,
+  HOOP_RUSH_DATABASE_STORES_V32,
+  HOOP_RUSH_DATABASE_STORES_V33,
+  HOOP_RUSH_DATABASE_STORES_V34,
+  HOOP_RUSH_DATABASE_STORES_V35,
+  HOOP_RUSH_DATABASE_STORES_V36,
+  HOOP_RUSH_DATABASE_STORES_V37,
+} from './dexie-stores.ts';
 
 export {
   HOOP_RUSH_DATABASE_STORES,
@@ -83,9 +149,7 @@ export class HoopRushDatabase extends Dexie {
     super(name);
     this.version(15)
       .stores(HOOP_RUSH_DATABASE_STORES_V15)
-      .upgrade((transaction) =>
-        clearStores(transaction, Object.keys(HOOP_RUSH_DATABASE_STORES_V15)),
-      );
+      .upgrade((transaction) => clearStores(transaction, Object.keys(HOOP_RUSH_DATABASE_STORES_V15)));
     this.version(25)
       .stores(HOOP_RUSH_DATABASE_STORES_V25)
       .upgrade((transaction) => clearStores(transaction, GAME_MODE_SAVE_TABLES));
@@ -103,17 +167,13 @@ export class HoopRushDatabase extends Dexie {
     // layout; profiles and every unrelated mode save stay untouched.
     this.version(36)
       .stores(HOOP_RUSH_DATABASE_STORES_V36)
-      .upgrade((transaction) =>
-        clearStores(transaction, ['hotSeatActive', 'hotSeatScenarioRecords']),
-      );
+      .upgrade((transaction) => clearStores(transaction, ['hotSeatActive', 'hotSeatScenarioRecords']));
     // v37 (Franchise Universe rename): reset the named-slot saves into the
     // universe* stores; profiles and every unrelated mode save stay
     // untouched. hotSeatScenarioRecords keeps its name (Hot Seat variant).
     this.version(37)
       .stores(HOOP_RUSH_DATABASE_STORES_V37)
-      .upgrade((transaction) =>
-        clearStores(transaction, ['hotSeatRuns', 'hotSeatSlotSummaries', 'hotSeatActive']),
-      );
+      .upgrade((transaction) => clearStores(transaction, ['hotSeatRuns', 'hotSeatSlotSummaries', 'hotSeatActive']));
   }
 }
 export class DexieChallengeRepository {
@@ -124,10 +184,7 @@ export class DexieChallengeRepository {
   async saveActiveRun(record: StoredRunRecord): Promise<void> {
     const validated = storedRunRecordSchema.parse(record);
     const games = validated.run.games;
-    const baseCheckpoint = checkpointFromRun({
-      ...validated,
-      run: { ...validated.run, games: [] },
-    });
+    const baseCheckpoint = checkpointFromRun({ ...validated, run: { ...validated.run, games: [] } });
     const checkpoint = activeRunCheckpointSchema.parse({
       ...baseCheckpoint,
       gamesPlayed: games.length,
@@ -153,11 +210,7 @@ export class DexieChallengeRepository {
   async appendActiveGames(inputs: readonly ActiveGameAppend[]): Promise<void> {
     if (inputs.length === 0) return;
     const rows = inputs.map((input) =>
-      activeGameRowSchema.parse({
-        runId: input.runId,
-        gameNumber: input.gameNumber,
-        result: input.result,
-      }),
+      activeGameRowSchema.parse({ runId: input.runId, gameNumber: input.gameNumber, result: input.result }),
     );
     const lastInput = inputs[inputs.length - 1];
     if (lastInput === undefined) return;
@@ -167,28 +220,14 @@ export class DexieChallengeRepository {
     const updatedAtIso = new Date().toISOString();
     await this.db.transaction(
       'rw',
-      [
-        this.db.active,
-        this.db.activeGames,
-        this.db.profileBindings,
-        this.db.profileGames,
-        this.db.profiles,
-        this.db.archivedProfiles,
-      ],
+      [this.db.active, this.db.activeGames, this.db.profileBindings, this.db.profileGames, this.db.profiles, this.db.archivedProfiles],
       async () => {
         const checkpoint = await this.db.active.get(ACTIVE_RECORD_ID);
         if (checkpoint === undefined) {
           throw new Error('appendActiveGames: no active run checkpoint to update');
         }
         const { runId, gamesPlayed, mode, players } = activeRunCheckpointSchema
-          .pick({
-            recordId: true,
-            saveSchemaVersion: true,
-            runId: true,
-            gamesPlayed: true,
-            mode: true,
-            players: true,
-          })
+          .pick({ recordId: true, saveSchemaVersion: true, runId: true, gamesPlayed: true, mode: true, players: true })
           .parse(checkpoint);
         for (const row of rows) {
           if (row.runId !== runId) {
@@ -198,9 +237,7 @@ export class DexieChallengeRepository {
         let expectedGameNumber = gamesPlayed + 1;
         for (const row of rows) {
           if (row.gameNumber !== expectedGameNumber) {
-            throw new Error(
-              `appendActiveGames: game ${String(row.gameNumber)} is out of order; expected ${String(expectedGameNumber)}`,
-            );
+            throw new Error(`appendActiveGames: game ${String(row.gameNumber)} is out of order; expected ${String(expectedGameNumber)}`);
           }
           expectedGameNumber += 1;
         }
@@ -209,9 +246,7 @@ export class DexieChallengeRepository {
         const bindingId = `challenge:${runId}`;
         if (await this.db.profileBindings.get(bindingId)) {
           const profiles = new DexieProfileRepository(this.db);
-          const displayNames = new Map(
-            players.map((player) => [player.playerId, player.displayName]),
-          );
+          const displayNames = new Map(players.map((player) => [player.playerId, player.displayName]));
           for (const row of rows) {
             await awardChallengeGameAchievements({
               profiles,
@@ -231,10 +266,7 @@ export class DexieChallengeRepository {
     const checkpoint = await this.db.active.get(ACTIVE_RECORD_ID);
     if (checkpoint === undefined) return null;
     const validatedCheckpoint = activeRunCheckpointSchema.parse(checkpoint);
-    const rows = await this.db.activeGames
-      .where('runId')
-      .equals(validatedCheckpoint.runId)
-      .sortBy('gameNumber');
+    const rows = await this.db.activeGames.where('runId').equals(validatedCheckpoint.runId).sortBy('gameNumber');
     const results = rows.map((row) => activeGameRowSchema.parse(row).result);
     return storedRunRecordSchema.parse({
       recordId: ACTIVE_RECORD_ID,
@@ -295,10 +327,7 @@ export class DexieChallengeRepository {
         if (validatedCheckpoint.runId !== validatedRun.run.runId) {
           throw new Error('promoteActiveToCompleted: runId does not match the active checkpoint');
         }
-        const rows = await this.db.activeGames
-          .where('runId')
-          .equals(validatedCheckpoint.runId)
-          .sortBy('gameNumber');
+        const rows = await this.db.activeGames.where('runId').equals(validatedCheckpoint.runId).sortBy('gameNumber');
         const storedGamesPlayed = validatedCheckpoint.gamesPlayed;
         const storedRun = runFromCheckpoint(
           validatedCheckpoint,
@@ -309,9 +338,7 @@ export class DexieChallengeRepository {
           storedRun.games.length !== expected.expectedGamesPlayed ||
           challengeRunProgressDigest(storedRun) !== expected.expectedRunDigest
         ) {
-          throw new Error(
-            'promoteActiveToCompleted: the active run moved before the promotion could apply',
-          );
+          throw new Error('promoteActiveToCompleted: the active run moved before the promotion could apply');
         }
         await this.db.active.delete(ACTIVE_RECORD_ID);
         await this.db.activeGames.clear();
@@ -330,9 +357,7 @@ export class DexieChallengeRepository {
     return rows.map((row) => completedRunIndexSchema.parse(row));
   }
   async loadCompletedRun(runId: string): Promise<StoredRunRecord | null> {
-    return getParsedRecord(this.db.completed, runId, (record) =>
-      storedRunRecordSchema.parse(record),
-    );
+    return getParsedRecord(this.db.completed, runId, (record) => storedRunRecordSchema.parse(record));
   }
   async clearHistory(): Promise<void> {
     await this.db.transaction('rw', this.db.completed, this.db.history, async () => {
@@ -342,15 +367,10 @@ export class DexieChallengeRepository {
   }
   async saveClassicDraft(record: StoredClassicDraft): Promise<void> {
     const validated = classicDraftRecordSchema.parse(record);
-    await this.db.classicDrafts.put({
-      ...validated,
-      updatedAtIso: new Date().toISOString(),
-    });
+    await this.db.classicDrafts.put({ ...validated, updatedAtIso: new Date().toISOString() });
   }
   async loadClassicDraft(): Promise<StoredClassicDraft | null> {
-    return getParsedRecord(this.db.classicDrafts, CLASSIC_DRAFT_RECORD_ID, (record) =>
-      classicDraftRecordSchema.parse(record),
-    );
+    return getParsedRecord(this.db.classicDrafts, CLASSIC_DRAFT_RECORD_ID, (record) => classicDraftRecordSchema.parse(record));
   }
   async clearClassicDraft(): Promise<void> {
     await this.db.classicDrafts.delete(CLASSIC_DRAFT_RECORD_ID);
@@ -358,20 +378,14 @@ export class DexieChallengeRepository {
   async promoteClassicDraftToRun(record: StoredRunRecord, draftId: string): Promise<void> {
     const validatedRun = storedRunRecordSchema.parse(record);
     const checkpoint = checkpointFromRun(validatedRun);
-    await this.db.transaction(
-      'rw',
-      this.db.active,
-      this.db.activeGames,
-      this.db.classicDrafts,
-      async () => {
-        const storedDraft = await this.db.classicDrafts.get(CLASSIC_DRAFT_RECORD_ID);
-        if (storedDraft !== undefined && storedDraft.draft.draftId !== draftId) {
-          throw new Error('promoteClassicDraftToRun: draftId mismatch');
-        }
-        await this.db.activeGames.clear();
-        await this.db.active.put(checkpoint);
-        await this.db.classicDrafts.delete(CLASSIC_DRAFT_RECORD_ID);
-      },
-    );
+    await this.db.transaction('rw', this.db.active, this.db.activeGames, this.db.classicDrafts, async () => {
+      const storedDraft = await this.db.classicDrafts.get(CLASSIC_DRAFT_RECORD_ID);
+      if (storedDraft !== undefined && storedDraft.draft.draftId !== draftId) {
+        throw new Error('promoteClassicDraftToRun: draftId mismatch');
+      }
+      await this.db.activeGames.clear();
+      await this.db.active.put(checkpoint);
+      await this.db.classicDrafts.delete(CLASSIC_DRAFT_RECORD_ID);
+    });
   }
 }

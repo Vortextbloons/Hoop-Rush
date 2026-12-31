@@ -24,12 +24,7 @@
   } = $props();
 </script>
 
-<div
-  class="trade-package"
-  data-compact={compact ? 'true' : undefined}
-  role="group"
-  aria-label="Trade package"
->
+<div class="trade-package" data-compact={compact ? 'true' : undefined} role="group" aria-label="Trade package">
   <section class="trade-package-side" aria-label="You send">
     <div class="trade-package-head flex justify-between gap-2">
       <span class="trade-package-side-id">
@@ -110,9 +105,7 @@
 
   .trade-package-side-receive {
     border-color: rgb(255 218 70 / 0.22);
-    background:
-      radial-gradient(100% 120% at 0% 0%, rgb(255 218 70 / 0.07), transparent 62%),
-      rgb(8 11 15 / 0.52);
+    background: radial-gradient(100% 120% at 0% 0%, rgb(255 218 70 / 0.07), transparent 62%), rgb(8 11 15 / 0.52);
   }
 
   .trade-package-head {

@@ -35,11 +35,7 @@ export function gamecastProgressPct(progress: number): number {
   return Math.round(Math.min(1, Math.max(0, Number.isNaN(progress) ? 0 : progress)) * 100);
 }
 
-export function gamecastRevealedCount<T>(
-  items: readonly T[],
-  progress: number,
-  counted: (item: T) => boolean,
-): number {
+export function gamecastRevealedCount<T>(items: readonly T[], progress: number, counted: (item: T) => boolean): number {
   if (items.length === 0 || Number.isNaN(progress)) return 0;
   const clamped = Math.min(1, Math.max(0, progress));
   if (clamped >= 1) return items.length;
@@ -58,10 +54,7 @@ export function gamecastRevealedCount<T>(
   return count;
 }
 
-export function gamecastVisibleState(
-  output: Pick<GamecastRecordedGame, 'tape'>,
-  visibleCount: number,
-): GamecastVisibleState {
+export function gamecastVisibleState(output: Pick<GamecastRecordedGame, 'tape'>, visibleCount: number): GamecastVisibleState {
   const events = output.tape;
   const count = clampedCursorCount(events.length, visibleCount);
   const homePlayerLines = Array.from({ length: 5 }, () => zeroLine());
@@ -73,11 +66,7 @@ export function gamecastVisibleState(
     const event = events[index];
     if (event === undefined) continue;
     if (event.kind === 'period') {
-      periods.push({
-        period: event.period,
-        homeScore: event.homeScore,
-        awayScore: event.awayScore,
-      });
+      periods.push({ period: event.period, homeScore: event.homeScore, awayScore: event.awayScore });
       continue;
     }
     for (let side = 0; side < 2; side += 1) {

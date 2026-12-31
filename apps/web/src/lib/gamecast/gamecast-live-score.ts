@@ -21,17 +21,12 @@ export function gamecastLiveScore(
   finished: boolean,
 ): GamecastLiveScore {
   const opponentSide = userSide === 'home' ? 'away' : 'home';
-  const userScore = finished
-    ? result[userSide].box.points
-    : userSide === 'home'
-      ? (frame?.homeScore ?? 0)
-      : (frame?.awayScore ?? 0);
+  const userScore = finished ? result[userSide].box.points : userSide === 'home' ? (frame?.homeScore ?? 0) : (frame?.awayScore ?? 0);
   const opponentScore = finished
     ? result[opponentSide].box.points
     : userSide === 'home'
       ? (frame?.awayScore ?? 0)
       : (frame?.homeScore ?? 0);
-  const leader =
-    userScore === opponentScore ? null : userScore > opponentScore ? 'local' : 'opponent';
+  const leader = userScore === opponentScore ? null : userScore > opponentScore ? 'local' : 'opponent';
   return { userScore, opponentScore, leader };
 }

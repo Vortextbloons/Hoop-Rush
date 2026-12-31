@@ -1,8 +1,21 @@
-import type { HavocAbandonRunCommand, HavocAcceptGameCommand, HavocAcceptNormalGameCommand, HavocCommand, HavocCompleteComparisonCommand, HavocRunState } from '@hoop-rush/data-contracts';
+import type {
+  HavocAbandonRunCommand,
+  HavocAcceptGameCommand,
+  HavocAcceptNormalGameCommand,
+  HavocCommand,
+  HavocCompleteComparisonCommand,
+  HavocRunState,
+} from '@hoop-rush/data-contracts';
 import { HAVOC_GAME_COUNT } from '@hoop-rush/data-contracts';
 import type { HavocCommandOutcome, HavocLockSources } from './api.ts';
 import { FoldHavocAggregate } from './aggregate.ts';
-import { acceptHavocCommand, applyHavocDraftCommand, rejectHavocCommand, validateHavocRunAndRevision as validateRunAndRevision, type HavocCommandEnvironment } from './draft-commands.ts';
+import {
+  acceptHavocCommand,
+  applyHavocDraftCommand,
+  rejectHavocCommand,
+  validateHavocRunAndRevision as validateRunAndRevision,
+  type HavocCommandEnvironment,
+} from './draft-commands.ts';
 
 function isFinished(state: HavocRunState): boolean {
   return state.completionState === 'complete' || state.completionState === 'abandoned';
@@ -10,19 +23,11 @@ function isFinished(state: HavocRunState): boolean {
 
 type AcceptGameCommand = HavocAcceptGameCommand | HavocAcceptNormalGameCommand;
 
-function beginAcceptGame(
-  state: HavocRunState,
-  command: AcceptGameCommand,
-): HavocCommandOutcome | null {
+function beginAcceptGame(state: HavocRunState, command: AcceptGameCommand): HavocCommandOutcome | null {
   const mismatch = validateRunAndRevision(state, command);
   if (mismatch !== null) return mismatch;
   if (state.phase !== 'run' || state.locked === null) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'phase-mismatch',
-      `${command.command} requires a locked run`,
-    );
+    return rejectHavocCommand(state, command, 'phase-mismatch', `${command.command} requires a locked run`);
   }
   if (isFinished(state)) {
     return rejectHavocCommand(state, command, 'already-complete', 'the run is no longer active');
@@ -37,12 +42,7 @@ function validateAcceptGameProgress(
   cursor: number,
 ): HavocCommandOutcome | null {
   if (command.summary.variant !== variant) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'phase-mismatch',
-      `${command.command} requires a ${variant} variant summary`,
-    );
+    return rejectHavocCommand(state, command, 'phase-mismatch', `${command.command} requires a ${variant} variant summary`);
   }
   if (command.cursor !== cursor + 1) {
     return rejectHavocCommand(
@@ -63,19 +63,11 @@ function validateAcceptGameProgress(
   return null;
 }
 
-function applyAcceptHavocGame(
-  state: HavocRunState,
-  command: HavocAcceptGameCommand,
-): HavocCommandOutcome {
+function applyAcceptHavocGame(state: HavocRunState, command: HavocAcceptGameCommand): HavocCommandOutcome {
   const mismatch = beginAcceptGame(state, command);
   if (mismatch !== null) return mismatch;
   if (state.havocCursor >= HAVOC_GAME_COUNT) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'already-complete',
-      'all 82 havoc games are already accepted',
-    );
+    return rejectHavocCommand(state, command, 'already-complete', 'all 82 havoc games are already accepted');
   }
   const progressMismatch = validateAcceptGameProgress(state, command, 'havoc', state.havocCursor);
   if (progressMismatch !== null) return progressMismatch;
@@ -90,35 +82,17 @@ function applyAcceptHavocGame(
   });
 }
 
-function applyAcceptHavocNormalGame(
-  state: HavocRunState,
-  command: HavocAcceptNormalGameCommand,
-): HavocCommandOutcome {
+function applyAcceptHavocNormalGame(state: HavocRunState, command: HavocAcceptNormalGameCommand): HavocCommandOutcome {
   const mismatch = beginAcceptGame(state, command);
   if (mismatch !== null) return mismatch;
   if (state.comparisonStatus === 'unsupported') {
-    return rejectHavocCommand(
-      state,
-      command,
-      'version-mismatch',
-      'the normal comparison is unsupported for these versions',
-    );
+    return rejectHavocCommand(state, command, 'version-mismatch', 'the normal comparison is unsupported for these versions');
   }
   if (state.havocCursor < HAVOC_GAME_COUNT) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'cursor-mismatch',
-      'the normal season starts only after all 82 havoc games are accepted',
-    );
+    return rejectHavocCommand(state, command, 'cursor-mismatch', 'the normal season starts only after all 82 havoc games are accepted');
   }
   if (state.normalCursor >= HAVOC_GAME_COUNT) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'already-complete',
-      'all 82 normal games are already accepted',
-    );
+    return rejectHavocCommand(state, command, 'already-complete', 'all 82 normal games are already accepted');
   }
   const progressMismatch = validateAcceptGameProgress(state, command, 'normal', state.normalCursor);
   if (progressMismatch !== null) return progressMismatch;
@@ -134,43 +108,20 @@ function applyAcceptHavocNormalGame(
   });
 }
 
-function applyCompleteHavocComparison(
-  state: HavocRunState,
-  command: HavocCompleteComparisonCommand,
-): HavocCommandOutcome {
+function applyCompleteHavocComparison(state: HavocRunState, command: HavocCompleteComparisonCommand): HavocCommandOutcome {
   const mismatch = validateRunAndRevision(state, command);
   if (mismatch !== null) return mismatch;
   if (state.phase !== 'run' || state.locked === null) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'complete-havoc-comparison requires a locked run',
-    );
+    return rejectHavocCommand(state, command, 'phase-mismatch', 'complete-havoc-comparison requires a locked run');
   }
   if (isFinished(state) || state.comparisonStatus === 'complete') {
-    return rejectHavocCommand(
-      state,
-      command,
-      'already-complete',
-      'the comparison is already final',
-    );
+    return rejectHavocCommand(state, command, 'already-complete', 'the comparison is already final');
   }
   if (state.comparisonStatus === 'unsupported') {
-    return rejectHavocCommand(
-      state,
-      command,
-      'version-mismatch',
-      'the normal comparison is unsupported for these versions',
-    );
+    return rejectHavocCommand(state, command, 'version-mismatch', 'the normal comparison is unsupported for these versions');
   }
   if (state.havocCursor < HAVOC_GAME_COUNT || state.normalCursor < HAVOC_GAME_COUNT) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'cursor-mismatch',
-      'both 82-game seasons must be accepted before the comparison completes',
-    );
+    return rejectHavocCommand(state, command, 'cursor-mismatch', 'both 82-game seasons must be accepted before the comparison completes');
   }
   const mvpPick = state.locked.picks.find((pick) => pick.slot === command.mvp.slot);
   if (
@@ -178,12 +129,7 @@ function applyCompleteHavocComparison(
     mvpPick.card.source.playerId !== command.mvp.playerId ||
     mvpPick.card.source.playerVersionId !== command.mvp.playerVersionId
   ) {
-    return rejectHavocCommand(
-      state,
-      command,
-      'digest-mismatch',
-      'the MVP does not match the locked lineup',
-    );
+    return rejectHavocCommand(state, command, 'digest-mismatch', 'the MVP does not match the locked lineup');
   }
   return acceptHavocCommand(state, command, {
     ...state,
@@ -193,27 +139,16 @@ function applyCompleteHavocComparison(
   });
 }
 
-function applyAbandonHavocRun(
-  state: HavocRunState,
-  command: HavocAbandonRunCommand,
-): HavocCommandOutcome {
+function applyAbandonHavocRun(state: HavocRunState, command: HavocAbandonRunCommand): HavocCommandOutcome {
   const mismatch = validateRunAndRevision(state, command);
   if (mismatch !== null) return mismatch;
   if (state.phase === 'draft') {
-    return acceptHavocCommand(state, command, {
-      ...state,
-      revision: state.revision + 1,
-      completionState: 'abandoned',
-    });
+    return acceptHavocCommand(state, command, { ...state, revision: state.revision + 1, completionState: 'abandoned' });
   }
   if (isFinished(state)) {
     return rejectHavocCommand(state, command, 'already-complete', 'the run is no longer active');
   }
-  return acceptHavocCommand(state, command, {
-    ...state,
-    revision: state.revision + 1,
-    completionState: 'abandoned',
-  });
+  return acceptHavocCommand(state, command, { ...state, revision: state.revision + 1, completionState: 'abandoned' });
 }
 
 export function ApplyHavocCommand(
@@ -224,12 +159,7 @@ export function ApplyHavocCommand(
 ): HavocCommandOutcome {
   switch (command.command) {
     case 'create-havoc-draft':
-      return rejectHavocCommand(
-        state,
-        command,
-        'phase-mismatch',
-        'create-havoc-draft starts a new run through CreateHavocRunState',
-      );
+      return rejectHavocCommand(state, command, 'phase-mismatch', 'create-havoc-draft starts a new run through CreateHavocRunState');
     case 'reroll-havoc-offer':
     case 'pick-havoc-card':
     case 'lock-havoc-lineup':

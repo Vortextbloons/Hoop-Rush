@@ -1,5 +1,24 @@
-import type { CapRushMultiplayerMarket, CapRushMultiplayerMarketPlayer, CapRushSourcePlayer, Position, Seed } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_MULTIPLAYER_BUCKET_RECIPE, CAP_RUSH_MULTIPLAYER_MARKET_SIZE, CAP_RUSH_MULTIPLAYER_MARKET_VERSION, CAP_RUSH_MULTIPLAYER_MAX_GENERATION_ATTEMPTS, CAP_RUSH_MULTIPLAYER_POOL_SIZE, CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, POSITIONS, canonicalJson, capRushMultiplayerMarketBucketSeed, capRushMultiplayerMarketSchema, capRushMultiplayerMarketSeed, seasonDigestHex } from '@hoop-rush/data-contracts';
+import type {
+  CapRushMultiplayerMarket,
+  CapRushMultiplayerMarketPlayer,
+  CapRushSourcePlayer,
+  Position,
+  Seed,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_MULTIPLAYER_BUCKET_RECIPE,
+  CAP_RUSH_MULTIPLAYER_MARKET_SIZE,
+  CAP_RUSH_MULTIPLAYER_MARKET_VERSION,
+  CAP_RUSH_MULTIPLAYER_MAX_GENERATION_ATTEMPTS,
+  CAP_RUSH_MULTIPLAYER_POOL_SIZE,
+  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
+  POSITIONS,
+  canonicalJson,
+  capRushMultiplayerMarketBucketSeed,
+  capRushMultiplayerMarketSchema,
+  capRushMultiplayerMarketSeed,
+  seasonDigestHex,
+} from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../../../sim/rng.ts';
 import type { CapRushCatalogIndex } from '../catalog.ts';
 import { capRushSalaryDollars } from '../salary.ts';
@@ -34,17 +53,14 @@ function peakVersions(index: CapRushCatalogIndex): CapRushSourcePlayer[] {
       if (
         best === null ||
         version.originalOverall > best.originalOverall ||
-        (version.originalOverall === best.originalOverall &&
-          version.playerVersionId < best.playerVersionId)
+        (version.originalOverall === best.originalOverall && version.playerVersionId < best.playerVersionId)
       ) {
         best = version;
       }
     }
     if (best !== null) peaks.push(best);
   }
-  peaks.sort((left, right) =>
-    left.playerId < right.playerId ? -1 : left.playerId > right.playerId ? 1 : 0,
-  );
+  peaks.sort((left, right) => (left.playerId < right.playerId ? -1 : left.playerId > right.playerId ? 1 : 0));
   return peaks;
 }
 
@@ -68,9 +84,7 @@ function tryBuildAttempt(input: {
       if (candidates.length < rule.count) {
         return null;
       }
-      const rng = createRng(
-        capRushMultiplayerMarketBucketSeed(input.rootSeed, input.attempt, position, rule.bucket),
-      );
+      const rng = createRng(capRushMultiplayerMarketBucketSeed(input.rootSeed, input.attempt, position, rule.bucket));
       const picked = shuffle(candidates, rng).slice(0, rule.count);
       for (const player of picked) {
         used.add(player.playerId);
@@ -84,10 +98,7 @@ function tryBuildAttempt(input: {
           seasonKey: player.seasonKey,
           originalOverall: player.originalOverall,
           soloSalaryDollars: capRushSalaryDollars(player.originalOverall, player.seasonKey),
-          minimumBidDollars: capRushMultiplayerMinimumBidDollars(
-            player.originalOverall,
-            player.seasonKey,
-          ),
+          minimumBidDollars: capRushMultiplayerMinimumBidDollars(player.originalOverall, player.seasonKey),
           source: player,
         });
       }
@@ -134,12 +145,7 @@ export function buildCapRushMultiplayerMarket(input: {
 }): CapRushMultiplayerMarket {
   const peaks = peakVersions(input.index);
   for (let attempt = 0; attempt < CAP_RUSH_MULTIPLAYER_MAX_GENERATION_ATTEMPTS; attempt += 1) {
-    const market = tryBuildAttempt({
-      index: input.index,
-      rootSeed: input.rootSeed,
-      attempt,
-      peaks,
-    });
+    const market = tryBuildAttempt({ index: input.index, rootSeed: input.rootSeed, attempt, peaks });
     if (market !== null) return capRushMultiplayerMarketSchema.parse(market);
   }
   throw new CapRushMultiplayerMarketError(
@@ -148,10 +154,7 @@ export function buildCapRushMultiplayerMarket(input: {
   );
 }
 
-export function capRushMultiplayerMarketPlayerOf(
-  market: CapRushMultiplayerMarket,
-  playerId: string,
-): CapRushMultiplayerMarketPlayer {
+export function capRushMultiplayerMarketPlayerOf(market: CapRushMultiplayerMarket, playerId: string): CapRushMultiplayerMarketPlayer {
   const player = market.players.find((entry) => entry.playerId === playerId);
   if (player === undefined) {
     throw new CapRushMultiplayerMarketError(null, `market has no player ${playerId}`);

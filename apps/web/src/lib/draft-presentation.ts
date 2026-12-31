@@ -16,17 +16,11 @@ function compareNameAsc(a: PlayersIndexEntry, b: PlayersIndexEntry): number {
     a.playerId.localeCompare(b.playerId)
   );
 }
-export function sortDraftRows(
-  rows: PlayersIndexEntry[],
-  presentation: DraftPresentation,
-): PlayersIndexEntry[] {
+export function sortDraftRows(rows: PlayersIndexEntry[], presentation: DraftPresentation): PlayersIndexEntry[] {
   const compare = presentation === 'ball-knowledge' ? compareNameAsc : compareOverallDesc;
   return [...rows].sort(compare);
 }
-export function ratingBadges(
-  player: PlayersIndexEntry,
-  presentation: DraftPresentation,
-): RatingBadge[] {
+export function ratingBadges(player: PlayersIndexEntry, presentation: DraftPresentation): RatingBadge[] {
   if (presentation === 'ball-knowledge') return [];
   return [{ label: 'O', value: player.overall }];
 }

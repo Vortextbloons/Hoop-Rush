@@ -19,18 +19,11 @@ function assetLabel(asset: UniverseDraftAsset): string {
   return `${String(asset.draftYear)} ${round}-round pick (${asset.protection})`;
 }
 
-function movePlayerHealth(
-  state: UniverseState,
-  playerId: string,
-  fromTeamId: string,
-  toTeamId: string,
-): void {
+function movePlayerHealth(state: UniverseState, playerId: string, fromTeamId: string, toTeamId: string): void {
   const fromHealth = state.season.health[fromTeamId];
   const entry = fromHealth?.players[playerId];
   if (fromHealth !== undefined) {
-    fromHealth.players = Object.fromEntries(
-      Object.entries(fromHealth.players).filter(([entryId]) => entryId !== playerId),
-    );
+    fromHealth.players = Object.fromEntries(Object.entries(fromHealth.players).filter(([entryId]) => entryId !== playerId));
   }
   let toHealth = state.season.health[toTeamId];
   if (toHealth === undefined) {
@@ -78,8 +71,7 @@ function applyTradeMutation(
     if (userTeam !== undefined && partnerTeam !== undefined) {
       const incomingRefs = tradeIncomingRefs(proposal, userSideIndex);
       const userEval = evaluationTeams.find((entry) => entry.teamId === next.userTeamId);
-      const playerName = (id: string): string =>
-        next.players.find((player) => player.playerId === id)?.displayName ?? id;
+      const playerName = (id: string): string => next.players.find((player) => player.playerId === id)?.displayName ?? id;
       const outgoingNames = userSide.playerIds.map(playerName).slice(0, 15);
       const incomingNames = [...incomingRefs.playerIds].map(playerName).slice(0, 15);
       const outgoingAssets = userSide.assetIds
@@ -98,21 +90,10 @@ function applyTradeMutation(
         next.seasonYear,
         `${String(next.revision + 1)}:${next.userTeamId}:${String(outgoingNames.length)}:${String(incomingNames.length)}:${partnerSides.map((side) => side.teamId).join('+')}`,
       );
-      const incomingSummary = describeTradePieces(
-        incomingNames,
-        incomingAssets,
-        'no players or picks',
-      );
-      const outgoingSummary = describeTradePieces(
-        outgoingNames,
-        outgoingAssets,
-        'no players or picks',
-      );
+      const incomingSummary = describeTradePieces(incomingNames, incomingAssets, 'no players or picks');
+      const outgoingSummary = describeTradePieces(outgoingNames, outgoingAssets, 'no players or picks');
       const partnerNames = partnerSides
-        .map(
-          (side) =>
-            next.teams.find((team) => team.teamId === side.teamId)?.displayName ?? side.teamId,
-        )
+        .map((side) => next.teams.find((team) => team.teamId === side.teamId)?.displayName ?? side.teamId)
         .join(' + ');
       const rawNote = `${userTeam.displayName} traded with ${partnerNames}: got ${incomingSummary}; sent ${outgoingSummary}.`;
       const note = rawNote.length <= 320 ? rawNote : `${rawNote.slice(0, 319)}…`;
@@ -145,9 +126,7 @@ function executeUniverseTradeWithIndex(
   if (verdict.rejection !== null) return { ok: false, rejection: verdict.rejection };
   const partnerNames = proposal.sides
     .filter((side) => side.teamId !== next.userTeamId)
-    .map(
-      (side) => next.teams.find((team) => team.teamId === side.teamId)?.displayName ?? side.teamId,
-    )
+    .map((side) => next.teams.find((team) => team.teamId === side.teamId)?.displayName ?? side.teamId)
     .join(' + ');
   const partnerName = partnerNames === '' ? 'Partner' : partnerNames;
   const proposalEval = evaluateTradeProposal(index, proposal);
@@ -156,28 +135,20 @@ function executeUniverseTradeWithIndex(
   for (const offer of next.incomingTradeOffers) {
     if (offer.status === 'pending' && proposalSidesKey(offer.proposal) === executedKey) {
       offer.status = 'accepted';
-      offer.resolvedSlot =
-        next.phase === 'regular-season' ? next.season.completedRegularSlots : null;
+      offer.resolvedSlot = next.phase === 'regular-season' ? next.season.completedRegularSlots : null;
     }
   }
   return ok(`Executed trade with ${partnerName}.`, note === null ? [] : [note]);
 }
 
-export function executeUniverseTrade(
-  next: UniverseState,
-  proposal: TradeProposal,
-): CommandHandlerResult {
+export function executeUniverseTrade(next: UniverseState, proposal: TradeProposal): CommandHandlerResult {
   return executeUniverseTradeWithIndex(next, proposal, toTradeLeagueIndex(next));
 }
 
 export function proposalSidesKey(proposal: TradeProposal): string {
   return JSON.stringify(
     proposal.sides
-      .map((side) => ({
-        teamId: side.teamId,
-        playerIds: [...side.playerIds].sort(),
-        assetIds: [...side.assetIds].sort(),
-      }))
+      .map((side) => ({ teamId: side.teamId, playerIds: [...side.playerIds].sort(), assetIds: [...side.assetIds].sort() }))
       .sort((left, right) => compareIds(left.teamId, right.teamId)),
   );
 }
@@ -193,30 +164,16 @@ function resolveIncomingOffer(
   expireUniverseIncomingOffers(next);
   const offer = next.incomingTradeOffers.find((entry) => entry.offerId === offerId);
   if (offer === undefined) {
-    return {
-      ok: false,
-      rejection: { code: 'incoming-offer-not-found', message: `No incoming offer ${offerId}.` },
-    };
+    return { ok: false, rejection: { code: 'incoming-offer-not-found', message: `No incoming offer ${offerId}.` } };
   }
   if (offer.status !== 'pending' || isUniverseIncomingOfferExpired(next, offer)) {
-    return {
-      ok: false,
-      rejection: {
-        code: 'incoming-offer-expired',
-        message: `${offer.partnerTeamName}'s offer is no longer live.`,
-      },
-    };
+    return { ok: false, rejection: { code: 'incoming-offer-expired', message: `${offer.partnerTeamName}'s offer is no longer live.` } };
   }
   return { ok: true, offer };
 }
 
 export function handleRespondIncomingOffer(
-  ctx: CommandContext<
-    Extract<
-      import('@hoop-rush/data-contracts').UniverseCommand,
-      { type: 'respond-hot-seat-incoming-offer' }
-    >
-  >,
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').UniverseCommand, { type: 'respond-hot-seat-incoming-offer' }>>,
 ): TradeDispatchOutcome {
   const { next, command } = ctx;
   const resolved = resolveIncomingOffer(next, command.offerId);
@@ -237,32 +194,21 @@ export function handleRespondIncomingOffer(
 }
 
 export function handleEditIncomingOffer(
-  ctx: CommandContext<
-    Extract<
-      import('@hoop-rush/data-contracts').UniverseCommand,
-      { type: 'edit-hot-seat-incoming-offer' }
-    >
-  >,
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').UniverseCommand, { type: 'edit-hot-seat-incoming-offer' }>>,
 ): TradeDispatchOutcome {
   const { next, command } = ctx;
   const resolved = resolveIncomingOffer(next, command.offerId);
   if (!resolved.ok) return resolved;
   const { offer } = resolved;
   if (!command.proposal.sides.some((side) => side.teamId === next.userTeamId)) {
-    return {
-      ok: false,
-      rejection: { code: 'trade-invalid', message: 'Edited package must include your team.' },
-    };
+    return { ok: false, rejection: { code: 'trade-invalid', message: 'Edited package must include your team.' } };
   }
   const index = toTradeLeagueIndex(next);
   const verdict = _universeTradeVerdictWithIndex(next, command.proposal, index);
   if (!verdict.executable) {
     return {
       ok: false,
-      rejection: verdict.rejection ?? {
-        code: 'trade-rejected',
-        message: `${offer.partnerTeamName} rejected the edited package.`,
-      },
+      rejection: verdict.rejection ?? { code: 'trade-rejected', message: `${offer.partnerTeamName} rejected the edited package.` },
     };
   }
   const executed = executeUniverseTradeWithIndex(next, command.proposal, index);
@@ -271,16 +217,11 @@ export function handleEditIncomingOffer(
   offer.edited = true;
   offer.status = 'accepted';
   offer.resolvedSlot = next.phase === 'regular-season' ? next.season.completedRegularSlots : null;
-  return ok(
-    `Counter accepted: executed edited deal with ${offer.partnerTeamName}.`,
-    executed.notes,
-  );
+  return ok(`Counter accepted: executed edited deal with ${offer.partnerTeamName}.`, executed.notes);
 }
 
 export function handleExecuteTrade(
-  ctx: CommandContext<
-    Extract<import('@hoop-rush/data-contracts').UniverseCommand, { type: 'execute-hot-seat-trade' }>
-  >,
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').UniverseCommand, { type: 'execute-hot-seat-trade' }>>,
 ): TradeDispatchOutcome {
   return executeUniverseTrade(ctx.next, ctx.command.proposal);
 }

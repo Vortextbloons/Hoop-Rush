@@ -1,4 +1,15 @@
-import type { CapRushFranchiseAssignment, CapRushLockedPick, CapRushMultiplayerMarket, CapRushMultiplayerSeatId, CapRushMultiplayerSeatLock, CapRushMultiplayerSigning, CapRushSourcePlayer, CapRushSpinReceipt, HavocTeamInput, Seed } from '@hoop-rush/data-contracts';
+import type {
+  CapRushFranchiseAssignment,
+  CapRushLockedPick,
+  CapRushMultiplayerMarket,
+  CapRushMultiplayerSeatId,
+  CapRushMultiplayerSeatLock,
+  CapRushMultiplayerSigning,
+  CapRushSourcePlayer,
+  CapRushSpinReceipt,
+  HavocTeamInput,
+  Seed,
+} from '@hoop-rush/data-contracts';
 import { POSITIONS, havocInstanceIdSchema, havocInstanceSeed, seasonDigestHex } from '@hoop-rush/data-contracts';
 import { capRushPayrollStatus } from '../salary.ts';
 import { capRushTeamInput } from '../team.ts';
@@ -10,9 +21,7 @@ export function capRushMultiplayerInstanceIdOf(
   purpose: string,
   ...keys: readonly (string | number)[]
 ): string {
-  return havocInstanceIdSchema.parse(
-    `hvi-${havocInstanceSeed(rootSeed, `human-${seat}-${purpose}`, ...keys)}`,
-  );
+  return havocInstanceIdSchema.parse(`hvi-${havocInstanceSeed(rootSeed, `human-${seat}-${purpose}`, ...keys)}`);
 }
 
 export function capRushMultiplayerCardId(marketDigest: string, playerId: string): string {
@@ -43,18 +52,13 @@ export function buildCapRushMultiplayerTeam(input: {
   readonly displayName: string;
 }): HavocTeamInput {
   if (input.picks.length !== POSITIONS.length) {
-    throw new Error(
-      `cap rush multiplayer: a seat needs five picks (got ${String(input.picks.length)})`,
-    );
+    throw new Error(`cap rush multiplayer: a seat needs five picks (got ${String(input.picks.length)})`);
   }
   const receipts = receiptTargets(input.spin, input.additionalSpins);
   const sourceOf = (pick: CapRushLockedPick): CapRushSourcePlayer => {
     const source = input.sources.get(pick.playerId);
     if (source === undefined) {
-      throw new CapRushMultiplayerCompletionError(
-        input.seat,
-        `cap rush multiplayer: no source for ${pick.playerId}`,
-      );
+      throw new CapRushMultiplayerCompletionError(input.seat, `cap rush multiplayer: no source for ${pick.playerId}`);
     }
     return source;
   };
@@ -68,12 +72,9 @@ export function buildCapRushMultiplayerTeam(input: {
       const receipt = receipts.get(pick.cardId);
       return receipt ? [receipt.entry, ...(receipt.additionalEntries ?? [])] : [];
     },
-    starterInstanceIdOf: (pick) =>
-      capRushMultiplayerInstanceIdOf(input.rootSeed, input.seat, 'starter', pick.pickOrdinal),
-    replacementInstanceIdOf: (pick) =>
-      capRushMultiplayerInstanceIdOf(input.rootSeed, input.seat, 'replacement', pick.pickOrdinal),
-    missingStarterError: (ordinal) =>
-      new Error(`cap rush multiplayer: missing starter ${String(ordinal)}`),
+    starterInstanceIdOf: (pick) => capRushMultiplayerInstanceIdOf(input.rootSeed, input.seat, 'starter', pick.pickOrdinal),
+    replacementInstanceIdOf: (pick) => capRushMultiplayerInstanceIdOf(input.rootSeed, input.seat, 'replacement', pick.pickOrdinal),
+    missingStarterError: (ordinal) => new Error(`cap rush multiplayer: missing starter ${String(ordinal)}`),
   });
 }
 
@@ -87,10 +88,7 @@ export function capRushMultiplayerPicksOf(
   for (const signing of signings.filter((entry) => entry.seat === seat)) {
     const player = market.players.find((entry) => entry.playerId === signing.playerId);
     if (player === undefined) {
-      throw new CapRushMultiplayerCompletionError(
-        seat,
-        `cap rush multiplayer: market has no player ${signing.playerId}`,
-      );
+      throw new CapRushMultiplayerCompletionError(seat, `cap rush multiplayer: market has no player ${signing.playerId}`);
     }
     const pickOrdinal = POSITIONS.indexOf(signing.position);
     if (pickOrdinal < 0) {
@@ -130,12 +128,7 @@ export function capRushMultiplayerHighestPaidOf(input: {
     pickOrdinal: highest.pickOrdinal,
     cardId: highest.cardId,
     slot: highest.slot,
-    instanceId: capRushMultiplayerInstanceIdOf(
-      input.rootSeed,
-      input.seat,
-      'starter',
-      highest.pickOrdinal,
-    ),
+    instanceId: capRushMultiplayerInstanceIdOf(input.rootSeed, input.seat, 'starter', highest.pickOrdinal),
   };
 }
 
@@ -151,10 +144,7 @@ export function buildCapRushMultiplayerSeatLock(input: {
 }): CapRushMultiplayerSeatLock {
   const { picks, sources } = capRushMultiplayerPicksOf(input.market, input.signings, input.seat);
   if (picks.length !== POSITIONS.length) {
-    throw new CapRushMultiplayerCompletionError(
-      input.seat,
-      `cap rush multiplayer: ${input.seat} has ${String(picks.length)} signings`,
-    );
+    throw new CapRushMultiplayerCompletionError(input.seat, `cap rush multiplayer: ${input.seat} has ${String(picks.length)} signings`);
   }
   const payrollDollars = picks.reduce((total, pick) => total + pick.salaryDollars, 0);
   const payrollStatus = capRushPayrollStatus(payrollDollars);
@@ -175,11 +165,7 @@ export function buildCapRushMultiplayerSeatLock(input: {
     }),
     payrollDollars,
     payrollStatus,
-    target: capRushMultiplayerHighestPaidOf({
-      rootSeed: input.rootSeed,
-      seat: input.seat,
-      picks,
-    }),
+    target: capRushMultiplayerHighestPaidOf({ rootSeed: input.rootSeed, seat: input.seat, picks }),
     spin: input.spin,
     ...(input.additionalSpins?.length ? { additionalSpins: [...input.additionalSpins] } : {}),
     ready: input.ready ?? false,

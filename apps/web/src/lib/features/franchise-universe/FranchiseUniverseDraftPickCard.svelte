@@ -27,9 +27,7 @@
     onShop: () => void;
   } = $props();
 
-  const clubTeamId = $derived(
-    asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId,
-  );
+  const clubTeamId = $derived(asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId);
   const clubAbbr = $derived(originTeam?.abbreviation ?? abbrOf(clubTeamId));
   const clubColors = $derived(teamColorsOf(clubTeamId));
   const assetLabel = $derived(assetShortLabel(asset, abbrOf));
@@ -37,11 +35,7 @@
   const headline = $derived(asset.kind === 'swap' ? `Swap vs ${clubAbbr}` : `${clubAbbr} pick`);
   const subline = $derived(asset.kind === 'swap' ? 'Pick swap rights' : `Originally ${clubAbbr}`);
   const protectionLabel = $derived(
-    asset.protection === 'unprotected'
-      ? 'Unprotected'
-      : asset.protection === 'lottery'
-        ? 'Lottery protected'
-        : 'Top-3 protected',
+    asset.protection === 'unprotected' ? 'Unprotected' : asset.protection === 'lottery' ? 'Lottery protected' : 'Top-3 protected',
   );
   const accessibleLabel = $derived(
     `${assetLabel}, ${roundLabel} round ${asset.kind === 'swap' ? 'swap' : 'pick'}, ${protectionLabel}${
@@ -60,9 +54,7 @@
 >
   <div class="pick-year-block">
     <strong class="pick-year">{asset.draftYear}</strong>
-    <span class="pick-round hs-type-micro font-extrabold leading-none uppercase"
-      >{roundLabel} round</span
-    >
+    <span class="pick-round hs-type-micro font-extrabold leading-none uppercase">{roundLabel} round</span>
   </div>
 
   <div class="pick-body">
@@ -74,9 +66,7 @@
       <span class="pick-club-tile pick-club-tile-abbr" aria-hidden="true">{clubAbbr}</span>
     {/if}
     <div class="pick-copy">
-      <strong class="pick-headline font-extrabold leading-none uppercase truncate"
-        >{headline}</strong
-      >
+      <strong class="pick-headline font-extrabold leading-none uppercase truncate">{headline}</strong>
       <span class="pick-subline hs-type-micro tabular-nums truncate">{subline}</span>
       <span
         class="pick-stamp"
@@ -104,9 +94,7 @@
       class="pick-shop"
       disabled={!canShop || busy}
       title={shopLockReason ?? `Shop ${assetLabel} in Trade Room`}
-      aria-label={shopLockReason !== null
-        ? `Shop ${assetLabel} disabled: ${shopLockReason}`
-        : `Shop ${assetLabel}`}
+      aria-label={shopLockReason !== null ? `Shop ${assetLabel} disabled: ${shopLockReason}` : `Shop ${assetLabel}`}
       onclick={onShop}
     >
       {#if canShop}
@@ -152,11 +140,7 @@
   /* First-rounders carry the premium gold wash; second-rounders stay quiet steel. */
   .pick-card[data-round='1'] {
     background:
-      radial-gradient(
-        120% 150% at 0% 0%,
-        color-mix(in oklab, var(--hs-select, #ffda46) 13%, transparent) 0%,
-        transparent 58%
-      ),
+      radial-gradient(120% 150% at 0% 0%, color-mix(in oklab, var(--hs-select, #ffda46) 13%, transparent) 0%, transparent 58%),
       linear-gradient(180deg, rgb(24 26 24 / 0.94) 0%, rgb(10 12 11 / 0.84) 100%);
   }
 
@@ -212,11 +196,7 @@
     border: 1px solid color-mix(in oklab, var(--pick-club) 48%, transparent);
     border-radius: 0.42rem;
     background:
-      radial-gradient(
-        110% 110% at 30% 20%,
-        color-mix(in oklab, var(--pick-club) 34%, transparent) 0%,
-        transparent 72%
-      ),
+      radial-gradient(110% 110% at 30% 20%, color-mix(in oklab, var(--pick-club) 34%, transparent) 0%, transparent 72%),
       linear-gradient(180deg, rgb(23 29 39 / 0.95), rgb(10 13 18 / 0.9));
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09);
   }

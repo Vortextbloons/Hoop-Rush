@@ -39,19 +39,12 @@ export function validateFullCourtHealthProfiles(
   return parsed;
 }
 
-export function writeFullCourtHealthProfiles(
-  dataDir: string,
-  profiles: FullCourtHealthProfileSet,
-): FullCourtHealthProfileAsset {
+export function writeFullCourtHealthProfiles(dataDir: string, profiles: FullCourtHealthProfileSet): FullCourtHealthProfileAsset {
   const path = join(dataDir, FULL_COURT_HEALTH_PROFILES_ASSET);
   const text = `${JSON.stringify(profiles)}\n`;
   const changed = !fileExists(path) || readFileSync(path, 'utf8') !== text;
   if (changed) writeJsonCompact(path, profiles);
-  return {
-    url: FULL_COURT_HEALTH_PROFILES_ASSET,
-    contentHash: sha256Hex(text),
-    changed,
-  };
+  return { url: FULL_COURT_HEALTH_PROFILES_ASSET, contentHash: sha256Hex(text), changed };
 }
 
 export interface PackageFullCourtHealthOptions {
@@ -66,9 +59,7 @@ export interface PackageFullCourtHealthResult {
   readonly profiles: FullCourtHealthProfileSet;
 }
 
-export function packageFullCourtHealthProfiles(
-  options: PackageFullCourtHealthOptions,
-): PackageFullCourtHealthResult {
+export function packageFullCourtHealthProfiles(options: PackageFullCourtHealthOptions): PackageFullCourtHealthResult {
   const catalogPath = join(options.dataDir, 'draft-catalog.json');
   if (!fileExists(catalogPath)) {
     throw new Error(`Full Court health profiles need a packaged draft catalog at ${catalogPath}`);
@@ -86,10 +77,7 @@ export function packageFullCourtHealthProfiles(
     status = 'written';
   } else if (fileExists(evidencePath)) {
     profiles = validateFullCourtHealthProfiles(
-      deriveFullCourtHealthProfiles(catalog, readJson(evidencePath), {
-        catalogHash,
-        evidenceHash: sha256File(evidencePath),
-      }),
+      deriveFullCourtHealthProfiles(catalog, readJson(evidencePath), { catalogHash, evidenceHash: sha256File(evidencePath) }),
       catalog,
       catalogHash,
     );
@@ -104,15 +92,7 @@ export function packageFullCourtHealthProfiles(
   }
 
   if (status === 'preserved') {
-    return {
-      status,
-      asset: {
-        url: FULL_COURT_HEALTH_PROFILES_ASSET,
-        contentHash: sha256File(assetPath),
-        changed: false,
-      },
-      profiles,
-    };
+    return { status, asset: { url: FULL_COURT_HEALTH_PROFILES_ASSET, contentHash: sha256File(assetPath), changed: false }, profiles };
   }
   const asset = writeFullCourtHealthProfiles(options.dataDir, profiles);
   return { status: asset.changed ? 'written' : 'unchanged', asset, profiles };

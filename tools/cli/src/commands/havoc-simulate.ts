@@ -2,7 +2,29 @@ import { HAVOC_MUTATION_DEFINITIONS } from '@hoop-rush/engine';
 import { HAVOC_GAME_COUNT, type HavocMutationDefinition, type Seed } from '@hoop-rush/data-contracts';
 import { requireSeed, UsageError } from '../args.ts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
-import { HavocCliError, acceptHavocCliVariant, adaptHavocCliCatalog, canonicalHavocComparisonOf, canonicalHavocReportOf, havocCliDraftPlanOf, havocCliGameNumbers, havocCliLineupOf, havocCliLockSourcesOf, havocCliPicksSchema, havocCliReportDigest, havocSimulateReportSchema, loadHavocCliAssets, lockedInputsDigest, readHavocJsonFile, replayHavocCliDraft, simulateHavocCliVariant, type HavocCliAssets, type HavocCliDraftPlan, type HavocCliFailure, type HavocSimulateReport } from '../havoc-cli-support.ts';
+import {
+  HavocCliError,
+  acceptHavocCliVariant,
+  adaptHavocCliCatalog,
+  canonicalHavocComparisonOf,
+  canonicalHavocReportOf,
+  havocCliDraftPlanOf,
+  havocCliGameNumbers,
+  havocCliLineupOf,
+  havocCliLockSourcesOf,
+  havocCliPicksSchema,
+  havocCliReportDigest,
+  havocSimulateReportSchema,
+  loadHavocCliAssets,
+  lockedInputsDigest,
+  readHavocJsonFile,
+  replayHavocCliDraft,
+  simulateHavocCliVariant,
+  type HavocCliAssets,
+  type HavocCliDraftPlan,
+  type HavocCliFailure,
+  type HavocSimulateReport,
+} from '../havoc-cli-support.ts';
 import { createHavocCommandEnvironment, HavocStateDigest } from '@hoop-rush/engine';
 
 export interface HavocCliSimulationOptions {
@@ -29,9 +51,7 @@ function mutationNamesOf(mutations: readonly { mutationId: string }[]): string {
     .join(' + ');
 }
 
-export function runHavocCliSimulation(
-  options: HavocCliSimulationOptions,
-): HavocCliSimulationResult {
+export function runHavocCliSimulation(options: HavocCliSimulationOptions): HavocCliSimulationResult {
   const started = performance.now();
   const assets = options.assets ?? loadHavocCliAssets();
   const catalog = adaptHavocCliCatalog(assets);
@@ -54,28 +74,13 @@ export function runHavocCliSimulation(
       `--comparison requires the full ${String(HAVOC_GAME_COUNT)}-game season (got ${String(gameNumbers.length)})`,
     );
   }
-  const havoc = simulateHavocCliVariant({
-    locked: replay.locked,
-    variant: 'havoc',
-    gameNumbers,
-    retainResults: options.comparison,
-  });
+  const havoc = simulateHavocCliVariant({ locked: replay.locked, variant: 'havoc', gameNumbers, retainResults: options.comparison });
   const normal = options.comparison
-    ? simulateHavocCliVariant({
-        locked: replay.locked,
-        variant: 'normal',
-        gameNumbers,
-        retainResults: true,
-      })
+    ? simulateHavocCliVariant({ locked: replay.locked, variant: 'normal', gameNumbers, retainResults: true })
     : null;
   let acceptedState = replay.state;
   if (havoc.failures.length === 0) {
-    acceptedState = acceptHavocCliVariant({
-      state: acceptedState,
-      environment,
-      lockSources,
-      run: havoc,
-    });
+    acceptedState = acceptHavocCliVariant({ state: acceptedState, environment, lockSources, run: havoc });
   }
   let comparison: HavocSimulateReport['comparison'] = null;
   let derivedReport: HavocSimulateReport['report'] = null;
@@ -86,24 +91,9 @@ export function runHavocCliSimulation(
     havoc.results.length === HAVOC_GAME_COUNT &&
     normal.results.length === HAVOC_GAME_COUNT
   ) {
-    acceptedState = acceptHavocCliVariant({
-      state: acceptedState,
-      environment,
-      lockSources,
-      run: normal,
-    });
-    comparison = canonicalHavocComparisonOf({
-      runId,
-      locked: replay.locked,
-      havoc,
-      normal,
-    });
-    derivedReport = canonicalHavocReportOf({
-      state: acceptedState,
-      havoc,
-      normal,
-      comparison,
-    });
+    acceptedState = acceptHavocCliVariant({ state: acceptedState, environment, lockSources, run: normal });
+    comparison = canonicalHavocComparisonOf({ runId, locked: replay.locked, havoc, normal });
+    derivedReport = canonicalHavocReportOf({ state: acceptedState, havoc, normal, comparison });
   }
   const failures: HavocCliFailure[] = [...havoc.failures, ...(normal?.failures ?? [])];
   const lineup = havocCliLineupOf(replay.locked.picks);
@@ -126,31 +116,18 @@ export function runHavocCliSimulation(
       stateDigest: HavocStateDigest(replay.state),
     },
     havoc: { variant: 'havoc', games: [...havoc.games], aggregate: havoc.aggregate },
-    normal:
-      normal === null
-        ? null
-        : { variant: 'normal', games: [...normal.games], aggregate: normal.aggregate },
+    normal: normal === null ? null : { variant: 'normal', games: [...normal.games], aggregate: normal.aggregate },
     comparison,
     report: derivedReport,
     failures,
-    audits: {
-      games: havoc.games.length + (normal?.games.length ?? 0),
-      findings: havoc.auditFindings + (normal?.auditFindings ?? 0),
-    },
+    audits: { games: havoc.games.length + (normal?.games.length ?? 0), findings: havoc.auditFindings + (normal?.auditFindings ?? 0) },
     pass: failures.length === 0,
   });
-  const reportWithDigest = havocSimulateReportSchema.parse({
-    ...report,
-    reportDigest: havocCliReportDigest(report),
-  });
+  const reportWithDigest = havocSimulateReportSchema.parse({ ...report, reportDigest: havocCliReportDigest(report) });
   return { report: reportWithDigest, durationMs: performance.now() - started };
 }
 
-function renderGameLines(
-  label: string,
-  variant: HavocSimulateReport['havoc'],
-  details: string[],
-): void {
+function renderGameLines(label: string, variant: HavocSimulateReport['havoc'], details: string[]): void {
   details.push(`${label}: ${String(variant.games.length)} games`);
   for (const game of variant.games) {
     details.push(
@@ -165,21 +142,14 @@ export function havocSimulate(args: {
   comparison: boolean;
   manifest: string | null;
 }): CliReport {
-  const input = {
-    seed: args.seed,
-    picks: args.picks,
-    comparison: args.comparison,
-    manifest: args.manifest,
-  };
+  const input = { seed: args.seed, picks: args.picks, comparison: args.comparison, manifest: args.manifest };
   try {
     const seed = requireSeed(args.seed, 'havoc simulate requires --seed <hex>');
     let plan: HavocCliDraftPlan = { pins: null, rerollRound: null };
     if (args.picks !== null) {
       const parsed = havocCliPicksSchema.safeParse(readHavocJsonFile(args.picks));
       if (!parsed.success) {
-        throw new UsageError(
-          `picks ${args.picks} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
-        );
+        throw new UsageError(`picks ${args.picks} fails validation: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
       }
       plan = havocCliDraftPlanOf(parsed.data);
     }
@@ -191,8 +161,7 @@ export function havocSimulate(args: {
       ...(assets === undefined ? {} : { assets }),
     });
     const failures = report.failures.map(
-      (failure) =>
-        `${failure.variant} game ${String(failure.gameNumber)}: ${failure.code}: ${failure.message}`,
+      (failure) => `${failure.variant} game ${String(failure.gameNumber)}: ${failure.code}: ${failure.message}`,
     );
     const details = [
       `seed ${report.runSeed} · run ${report.runId} · draft ${report.draft.mode}${report.draft.rerollUsed ? ` · reroll round ${String(report.draft.rerollRound)}` : ''}`,
@@ -231,9 +200,6 @@ export function havocSimulate(args: {
     if (error instanceof UsageError) throw error;
     const message = error instanceof Error ? error.message : String(error);
     const code = error instanceof HavocCliError ? `${error.code}: ` : '';
-    return makeReport('havoc simulate', input, {
-      failures: [`${code}${message}`],
-      exitCode: EXIT_USAGE_OR_DATA_ERROR,
-    });
+    return makeReport('havoc simulate', input, { failures: [`${code}${message}`], exitCode: EXIT_USAGE_OR_DATA_ERROR });
   }
 }

@@ -13,11 +13,7 @@ export function loadTeamRecords(season: string): Map<string, number> {
   return new Map(Object.entries(records));
 }
 
-export function observedTeamRecord(
-  stats: StatsRow,
-  rosterTeamId: unknown,
-  records: ReadonlyMap<string, number>,
-): number | null {
+export function observedTeamRecord(stats: StatsRow, rosterTeamId: unknown, records: ReadonlyMap<string, number>): number | null {
   const teamId = typeof stats.teamExternalId === 'string' ? stats.teamExternalId : rosterTeamId;
   return typeof teamId === 'string' ? (records.get(teamId) ?? null) : null;
 }
@@ -63,8 +59,7 @@ export function loadOverallTracking(season: string): Map<string, OverallTracking
   return new Map(Object.entries(rows).map(([id, row]) => [id, { ...row, leagueRimFgPct }]));
 }
 
-type PlayerEvidence = OverallSeasonEvidence['players'][string] &
-  Pick<OverallSeasonEvidence, 'leagueTrueShooting'>;
+type PlayerEvidence = OverallSeasonEvidence['players'][string] & Pick<OverallSeasonEvidence, 'leagueTrueShooting'>;
 export function loadOverallEvidence(season: string, required = false): Map<string, PlayerEvidence> {
   const path = join(NBA_ROOT, season, 'overall-evidence.json');
   if (!fileExists(path)) {

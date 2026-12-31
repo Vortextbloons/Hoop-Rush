@@ -32,10 +32,7 @@
   } = $props();
   function franchiseName(franchiseId: string | null): string {
     if (!franchiseId) return 'Mixed lineup';
-    return (
-      manifest?.modernFranchiseSlots.find((e) => e.franchiseId === franchiseId)?.displayName ??
-      franchiseId
-    );
+    return manifest?.modernFranchiseSlots.find((e) => e.franchiseId === franchiseId)?.displayName ?? franchiseId;
   }
   function franchiseLabel(franchiseId: string | null): string {
     return franchiseId ? franchiseAbbreviation(franchiseId) : 'Mixed';
@@ -45,9 +42,7 @@
     return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
   }
   const emptyHrefResolved = $derived(resolve(emptyHref));
-  const continueHrefResolved = $derived(
-    continueHref === null ? null : resolve('/classic/challenge'),
-  );
+  const continueHrefResolved = $derived(continueHref === null ? null : resolve('/classic/challenge'));
   function resultHref(runId: string): string {
     return `${resolve('/classic/result')}?runId=${encodeURIComponent(runId)}`;
   }
@@ -65,11 +60,7 @@
   </div>
 {:else}
   {#if active && active.status === 'active' && continueHrefResolved !== null}
-    <Panel
-      padding="md"
-      class="mt-8 border-line-strong bg-surface-2"
-      aria-label={`${modeLabel} active challenge`}
-    >
+    <Panel padding="md" class="mt-8 border-line-strong bg-surface-2" aria-label={`${modeLabel} active challenge`}>
       <SectionHeading title="Active challenge" level={2} size="sm" align="start" />
       <p class="mt-1 text-sm text-muted-foreground">
         {franchiseName(active.franchiseId)} · {eraName(manifest, active.eraId)} · game
@@ -90,9 +81,7 @@
           </span>
         {/snippet}
         {#snippet title()}
-          <span
-            class="font-display block truncate text-base font-extrabold tracking-tight uppercase"
-          >
+          <span class="font-display block truncate text-base font-extrabold tracking-tight uppercase">
             {#if isClassic}
               Classic · {variantLabel(row.variant ?? 'ratings')}
             {:else}

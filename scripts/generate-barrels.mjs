@@ -67,9 +67,7 @@ const dcInternal = new Set([
 ]);
 {
   const lines = [HEADER];
-  for (const file of listTsFiles(dcBase, { exclude: new Set(['index.ts', ...dcInternal]) }).filter(
-    (f) => !f.endsWith('.gen.ts'),
-  )) {
+  for (const file of listTsFiles(dcBase, { exclude: new Set(['index.ts', ...dcInternal]) }).filter((f) => !f.endsWith('.gen.ts'))) {
     lines.push(`export * from './${file}';`);
   }
   lines.push('');
@@ -108,12 +106,7 @@ const engineBase = join(root, 'packages/engine/src');
     process.exit(2);
   }
   const tail = current.slice(markerAt + marker.length);
-  const head = [
-    HEADER.replace(/\n$/, ''),
-    '// <generated>',
-    ...areas.map((area) => `export * from '${area}';`),
-    marker,
-  ].join('\n');
+  const head = [HEADER.replace(/\n$/, ''), '// <generated>', ...areas.map((area) => `export * from '${area}';`), marker].join('\n');
   outputs.set(indexPath, head + tail);
 }
 
@@ -125,10 +118,7 @@ function collectNames(file, seen = new Set()) {
   if (seen.has(file)) return names;
   seen.add(file);
   const text = readFileSync(file, 'utf8');
-  for (const m of text.matchAll(
-    /^export\s+(?:const|function|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm,
-  ))
-    names.add(m[1]);
+  for (const m of text.matchAll(/^export\s+(?:const|function|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
   for (const m of text.matchAll(/^export\s*\{([^}]+)\}\s*from\s*'([^']+)'/g)) {
     for (const part of m[1].split(',')) {
       const p = part.trim();
@@ -150,8 +140,7 @@ const appBase = join(root, 'packages/application/src');
   const duplicates = [];
   for (const dir of subpaths) {
     for (const name of collectNames(join(appBase, dir, 'index.ts'))) {
-      if (owner.has(name) && owner.get(name) !== dir)
-        duplicates.push(`${name} (${owner.get(name)} + ${dir})`);
+      if (owner.has(name) && owner.get(name) !== dir) duplicates.push(`${name} (${owner.get(name)} + ${dir})`);
       owner.set(name, dir);
     }
   }

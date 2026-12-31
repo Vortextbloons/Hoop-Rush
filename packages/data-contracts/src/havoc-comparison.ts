@@ -2,7 +2,14 @@ import { z } from 'zod';
 import { playerIdSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import { HAVOC_COMPARISON_VERSION, HAVOC_MVP_INDEX_WEIGHTS, HAVOC_MVP_INDEX_VERSION, HAVOC_REPORT_VERSION, HAVOC_SCHEMA_VERSION, havocVersionSetSchema } from './havoc-versions.ts';
+import {
+  HAVOC_COMPARISON_VERSION,
+  HAVOC_MVP_INDEX_WEIGHTS,
+  HAVOC_MVP_INDEX_VERSION,
+  HAVOC_REPORT_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  havocVersionSetSchema,
+} from './havoc-versions.ts';
 import { havocHighlightSchema, havocParticipantKindSchema, havocStatLineSchema } from './havoc-game.ts';
 import { havocMutationEntrySchema, havocMutationIdSchema } from './havoc-mutations.ts';
 
@@ -22,15 +29,8 @@ export const havocMatchedGameSchema = z.object({
     outcome: z.enum(['win', 'loss']),
     resultDigest: z.string().min(1).max(64),
   }),
-  deltas: z.object({
-    pointsFor: z.number().int(),
-    pointsAgainst: z.number().int(),
-    margin: z.number().int(),
-  }),
-  flips: z.object({
-    havocWinNormalLoss: z.boolean(),
-    normalWinHavocLoss: z.boolean(),
-  }),
+  deltas: z.object({ pointsFor: z.number().int(), pointsAgainst: z.number().int(), margin: z.number().int() }),
+  flips: z.object({ havocWinNormalLoss: z.boolean(), normalWinHavocLoss: z.boolean() }),
   highlights: z.array(havocHighlightSchema).max(8),
 });
 export type HavocMatchedGame = z.infer<typeof havocMatchedGameSchema>;
@@ -78,11 +78,7 @@ export const havocSlotComparisonSchema = z.object({
   havoc: havocSlotSideSchema,
   normal: havocSlotSideSchema,
   deltas: havocStatDeltaSchema,
-  productionIndex: z.object({
-    havoc: z.number().int(),
-    normal: z.number().int(),
-    gain: z.number().int(),
-  }),
+  productionIndex: z.object({ havoc: z.number().int(), normal: z.number().int(), gain: z.number().int() }),
 });
 export type HavocSlotComparison = z.infer<typeof havocSlotComparisonSchema>;
 

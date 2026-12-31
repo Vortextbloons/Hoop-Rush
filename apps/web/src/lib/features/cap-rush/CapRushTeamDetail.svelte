@@ -19,11 +19,7 @@
   import { formatMillions, recordLabel } from '#lib/format.js';
   import CapRushPlayoffMark from './CapRushPlayoffMark.svelte';
   import CapRushPlayoffPanel from './CapRushPlayoffPanel.svelte';
-  import {
-    capRushPlayoffCoverage,
-    capRushPlayoffRowFor,
-    capRushPlayoffStatusOf,
-  } from './cap-rush-playoff-presentation.ts';
+  import { capRushPlayoffCoverage, capRushPlayoffRowFor, capRushPlayoffStatusOf } from './cap-rush-playoff-presentation.ts';
   import Panel from '#lib/components/ui/Panel.svelte';
 
   let {
@@ -45,9 +41,7 @@
   } = $props();
 
   const team = $derived(
-    locked.human.teamId === teamId
-      ? locked.human
-      : (locked.opponents.find((entry) => entry.team.teamId === teamId)?.team ?? null),
+    locked.human.teamId === teamId ? locked.human : (locked.opponents.find((entry) => entry.team.teamId === teamId)?.team ?? null),
   );
   const teamSeason = $derived(team === null ? null : (art?.opponentSeasonFor(team) ?? null));
   const isUserTeam = $derived(locked.human.teamId === teamId);
@@ -69,9 +63,7 @@
     }
     return { wins, losses, seed: null };
   });
-  const salaries = $derived(
-    isUserTeam ? new Map(locked.picks.map((pick) => [pick.slot, pick.salaryDollars])) : null,
-  );
+  const salaries = $derived(isUserTeam ? new Map(locked.picks.map((pick) => [pick.slot, pick.salaryDollars])) : null);
   type RosterStarter = NonNullable<typeof team>['starters'][number];
   const rosterColumns = $derived.by((): readonly PlayerStatColumn<RosterStarter>[] => {
     const columns: PlayerStatColumn<RosterStarter>[] = [
@@ -81,11 +73,7 @@
         label: 'Season',
         align: 'center',
         hideBelow: 'sm',
-        value: (row) =>
-          row.source.seasonKey ??
-          art?.opponentMetadataFor(row.source)?.seasonKey ??
-          teamSeason ??
-          '\u2014',
+        value: (row) => row.source.seasonKey ?? art?.opponentMetadataFor(row.source)?.seasonKey ?? teamSeason ?? '\u2014',
       },
       {
         key: 'ovr',
@@ -134,9 +122,7 @@
   let selectedPlayerVersionId = $state<string | null>(null);
   const selectedPlayer = $derived.by(() => {
     if (selectedPlayerVersionId === null) return null;
-    const starter = (team?.starters ?? []).find(
-      (candidate) => candidate.source.playerVersionId === selectedPlayerVersionId,
-    );
+    const starter = (team?.starters ?? []).find((candidate) => candidate.source.playerVersionId === selectedPlayerVersionId);
     if (starter === undefined) return null;
     const row = capRushPlayoffRowFor(locked, starter.source.playerVersionId);
     return row === null ? null : { starter, row };
@@ -151,10 +137,7 @@
 
   function opponentName(opponentId: string): string {
     if (locked.human.teamId === opponentId) return locked.human.displayName;
-    return (
-      locked.opponents.find((entry) => entry.team.teamId === opponentId)?.team.displayName ??
-      opponentId
-    );
+    return locked.opponents.find((entry) => entry.team.teamId === opponentId)?.team.displayName ?? opponentId;
   }
 </script>
 
@@ -171,22 +154,16 @@
   />
 
   <div class="flex flex-wrap items-center gap-2">
-    <span
-      class="rounded-lg border border-line-soft bg-surface-1 px-2.5 py-1 font-mono text-[11px] uppercase"
-    >
+    <span class="rounded-lg border border-line-soft bg-surface-1 px-2.5 py-1 font-mono text-[11px] uppercase">
       {recordLabel(record.wins, record.losses)}
     </span>
     {#if record.seed !== null}
-      <span
-        class="rounded-lg border border-line-soft bg-surface-1 px-2.5 py-1 font-mono text-[11px] uppercase"
-      >
+      <span class="rounded-lg border border-line-soft bg-surface-1 px-2.5 py-1 font-mono text-[11px] uppercase">
         Seed {record.seed}
       </span>
     {/if}
     {#if isUserTeam}
-      <span
-        class="rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1 font-mono text-[11px] text-accent uppercase"
-      >
+      <span class="rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1 font-mono text-[11px] text-accent uppercase">
         {capStatusLabel(locked.payrollStatus)} · {formatMillions(locked.payrollDollars)}
       </span>
     {/if}
@@ -206,16 +183,9 @@
           {@const playoffRow = capRushPlayoffRowFor(locked, starter.source.playerVersionId)}
           <span class="flex min-w-0 items-center gap-2">
             {#if face !== null && art !== null}
-              <PlayerPortrait
-                player={face}
-                manifest={art.manifest}
-                size="sm"
-                fallbackInitials={initialsOf(starter.source.displayName)}
-              />
+              <PlayerPortrait player={face} manifest={art.manifest} size="sm" fallbackInitials={initialsOf(starter.source.displayName)} />
             {:else}
-              <span
-                class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-3 font-display text-[11px] font-bold"
-              >
+              <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-3 font-display text-[11px] font-bold">
                 {initialsOf(starter.source.displayName)}
               </span>
             {/if}
@@ -242,9 +212,7 @@
 
   <Panel as="section" padding="none" aria-label="Playoff performance coverage" class="p-3">
     <div class="flex items-center justify-between gap-2">
-      <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
-        Playoff form
-      </p>
+      <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">Playoff form</p>
       {#if playoffCoverage.withEvidence > 0}
         <span class="font-mono text-[11px] tabular-nums text-muted-foreground">
           {playoffCoverage.withEvidence}/{playoffCoverage.total} sampled
@@ -260,13 +228,8 @@
   </Panel>
 
   {#if isUserTeam && penalties.length > 0}
-    <section
-      aria-label="Active payroll effects"
-      class="rounded-xl border border-accent/30 bg-accent/5 p-3"
-    >
-      <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-accent uppercase">
-        Active effects
-      </p>
+    <section aria-label="Active payroll effects" class="rounded-xl border border-accent/30 bg-accent/5 p-3">
+      <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-accent uppercase">Active effects</p>
       <ul class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
         {#each penalties as penalty (penalty.label)}
           <li class="flex items-baseline justify-between gap-2 text-[11px]">
@@ -280,19 +243,13 @@
 
   {#if schedule.length > 0}
     <section aria-label="Team schedule" class="rounded-xl border border-line-soft">
-      <p
-        class="px-3 pt-2 font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
-      >
-        Schedule
-      </p>
+      <p class="px-3 pt-2 font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">Schedule</p>
       <div class="max-h-72 overflow-y-auto">
         <table class="w-full border-collapse text-left">
           <tbody>
             {#each schedule as game (game.gameId)}
               <tr class="border-t border-line-soft/60">
-                <td
-                  class="w-10 px-3 py-1.5 font-mono text-[11px] text-muted-foreground tabular-nums"
-                >
+                <td class="w-10 px-3 py-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
                   {game.slot}
                 </td>
                 <td class="px-2 py-1.5 font-mono text-[11px] text-muted-foreground uppercase">
@@ -305,14 +262,8 @@
                 </td>
                 <td class="px-3 py-1.5 text-right">
                   {#if game.result !== null && onGameSelect}
-                    {@const userPoints =
-                      game.result.homeTeamId === teamId
-                        ? game.result.homePoints
-                        : game.result.awayPoints}
-                    {@const otherPoints =
-                      game.result.homeTeamId === teamId
-                        ? game.result.awayPoints
-                        : game.result.homePoints}
+                    {@const userPoints = game.result.homeTeamId === teamId ? game.result.homePoints : game.result.awayPoints}
+                    {@const otherPoints = game.result.homeTeamId === teamId ? game.result.awayPoints : game.result.homePoints}
                     <Button
                       variant="surface"
                       class="rounded border border-line-soft px-2 py-0.5 font-mono text-[11px] tabular-nums hover:border-primary hover:text-primary {game
@@ -335,8 +286,7 @@
     </section>
   {:else if locked.leagueSchedule === undefined && isUserTeam}
     <p class="text-[11px] text-muted-foreground">
-      This completed run has no stored league schedule. Discard outdated saves and start a fresh
-      draft to browse the full league.
+      This completed run has no stored league schedule. Discard outdated saves and start a fresh draft to browse the full league.
     </p>
   {/if}
 </div>

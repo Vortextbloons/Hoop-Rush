@@ -3,13 +3,7 @@ import { join } from 'node:path';
 import { ensureDir, writeJsonRetry } from '../json.ts';
 import { computeEraProfile, ERA_SIM_DIR, erasWithData, type EraDef } from './profile.ts';
 export { computeEraProfile, eraSeasons, erasWithData, packagedSeasons, target } from './profile.ts';
-export type {
-  CalibrationTarget,
-  EraDef,
-  EraProfileTargets,
-  EraSimParameters,
-  EraSimProfile,
-} from './profile.ts';
+export type { CalibrationTarget, EraDef, EraProfileTargets, EraSimParameters, EraSimProfile } from './profile.ts';
 export { deriveLeagueAggregates } from './aggregates.ts';
 export type { LeagueAggregates, StintRow } from './aggregates.ts';
 export { computePoolShotMix, poolShotMixAndAnchors } from './shot-mix.ts';

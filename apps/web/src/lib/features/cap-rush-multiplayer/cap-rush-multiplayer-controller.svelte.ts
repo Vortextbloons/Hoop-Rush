@@ -1,4 +1,13 @@
-import type { CapRushLeagueScheduleEntry, CapRushMultiplayerPhase, CapRushMultiplayerSeatId, CapRushMultiplayerState, CapRushPlayoffGamePlan, HavocBattleInput, HavocBattleResult, HavocBattleTape } from '@hoop-rush/data-contracts';
+import type {
+  CapRushLeagueScheduleEntry,
+  CapRushMultiplayerPhase,
+  CapRushMultiplayerSeatId,
+  CapRushMultiplayerState,
+  CapRushPlayoffGamePlan,
+  HavocBattleInput,
+  HavocBattleResult,
+  HavocBattleTape,
+} from '@hoop-rush/data-contracts';
 import { CapRushMultiplayerSession, type CapRushMultiplayerSessionView } from '@hoop-rush/application/cap-rush-multiplayer';
 import { capRushMultiplayerHumanFinals, capRushMultiplayerCurrentRound, capRushMultiplayerPlayoffPlans } from '@hoop-rush/engine';
 import { newSeasonId } from '#lib/ids.js';
@@ -7,7 +16,11 @@ import { getCapRushMultiplayerData } from './cap-rush-multiplayer-assets.js';
 import { capRushPlaybackResolved, commandErrorLabel, type CapRushBidAttempt } from './cap-rush-multiplayer-presentation.js';
 import { getCapRushMultiplayerTransport } from './cap-rush-multiplayer-transport.js';
 import { CapRushMultiplayerRunner } from './cap-rush-multiplayer-runner.js';
-import { awardCapRushMultiplayerAchievement, bindCapRushMultiplayerProfile, capRushMultiplayerAchievementAwards } from './cap-rush-multiplayer-achievements.js';
+import {
+  awardCapRushMultiplayerAchievement,
+  bindCapRushMultiplayerProfile,
+  capRushMultiplayerAchievementAwards,
+} from './cap-rush-multiplayer-achievements.js';
 import { visibilityTickScheduler } from '../multiplayer/visibility-tick-scheduler.js';
 
 const POLL_MS = 10_000;
@@ -66,9 +79,7 @@ export class CapRushMultiplayerController {
 
   constructor(roomId: string, deps: CapRushMultiplayerControllerDeps = {}) {
     this.roomId = roomId;
-    this.scheduleTick =
-      deps.scheduleTick ??
-      ((tick, intervalMs) => visibilityTickScheduler(tick, intervalMs, HIDDEN_POLL_MS));
+    this.scheduleTick = deps.scheduleTick ?? ((tick, intervalMs) => visibilityTickScheduler(tick, intervalMs, HIDDEN_POLL_MS));
   }
 
   get state(): CapRushMultiplayerState | null {
@@ -100,10 +111,7 @@ export class CapRushMultiplayerController {
       const membership = await transport.resume(this.roomId);
       if (this.isDisposed()) return;
       this.bindProfile(membership.participantId);
-      const [data, initialSync] = await Promise.all([
-        dataPromise,
-        transport.sync(this.roomId, 2_147_483_647),
-      ]);
+      const [data, initialSync] = await Promise.all([dataPromise, transport.sync(this.roomId, 2_147_483_647)]);
       if (this.isDisposed()) return;
       this.session = new CapRushMultiplayerSession({
         transport,
@@ -188,11 +196,7 @@ export class CapRushMultiplayerController {
     await this.run(() => this.session?.start());
   }
 
-  async placeBid(input: {
-    readonly round: number;
-    readonly playerId: string;
-    readonly totalDollars: number;
-  }): Promise<boolean> {
+  async placeBid(input: { readonly round: number; readonly playerId: string; readonly totalDollars: number }): Promise<boolean> {
     if (this.busy || this.isDisposed() || this.session === null) return false;
     this.suppressedError = null;
     this.bidAttempt = { ...input, state: 'pending', code: null };
@@ -253,10 +257,7 @@ export class CapRushMultiplayerController {
       const slot = session.nextSlot();
       if (slot === null) return;
       const nextH2H = state.season.h2hSlots.find((entry) => entry >= slot);
-      const throughSlot = Math.min(
-        state.season.block.endpoint,
-        nextH2H === slot ? slot : (nextH2H ?? 83) - 1,
-      );
+      const throughSlot = Math.min(state.season.block.endpoint, nextH2H === slot ? slot : (nextH2H ?? 83) - 1);
       await session.simulateRange(slot, throughSlot);
     });
   }
@@ -266,10 +267,7 @@ export class CapRushMultiplayerController {
       const session = this.session;
       const state = this.state;
       if (session === null || state?.season === null || state?.season === undefined) return;
-      const accepted = state.season.games.reduce(
-        (highest, game) => Math.max(highest, game.slot),
-        0,
-      );
+      const accepted = state.season.games.reduce((highest, game) => Math.max(highest, game.slot), 0);
       if (state.season.slotAcks[this.seat] < accepted) {
         await session.ackSlot(accepted);
       }
@@ -284,10 +282,7 @@ export class CapRushMultiplayerController {
     const state = this.state;
     if (state?.postseason === null || state?.postseason === undefined) return;
     await this.run(() =>
-      this.session?.choosePlayoffPlan(
-        capRushMultiplayerCurrentRound(state.postseason as NonNullable<typeof state.postseason>),
-        choice,
-      ),
+      this.session?.choosePlayoffPlan(capRushMultiplayerCurrentRound(state.postseason as NonNullable<typeof state.postseason>), choice),
     );
   }
 
@@ -299,10 +294,7 @@ export class CapRushMultiplayerController {
         return;
       }
       if (state.locked === null || !this.isHost) return;
-      const plans = capRushMultiplayerPlayoffPlans({
-        locked: state.locked,
-        state: state.postseason,
-      });
+      const plans = capRushMultiplayerPlayoffPlans({ locked: state.locked, state: state.postseason });
       if (plans.length === 0) return;
       const round = capRushMultiplayerCurrentRound(state.postseason);
       let postseason = state.postseason;
@@ -326,13 +318,7 @@ export class CapRushMultiplayerController {
     const entry = state?.locked?.leagueSchedule.find((candidate) => candidate.gameId === gameId);
     const game = state?.season?.games.find((candidate) => candidate.gameId === gameId);
     if (entry === undefined || game === undefined) return;
-    await this.loadTape({
-      gameId,
-      kind: 'h2h',
-      speed: 2,
-      slot: game.slot,
-      entry,
-    });
+    await this.loadTape({ gameId, kind: 'h2h', speed: 2, slot: game.slot, entry });
   }
 
   async reviewGame(gameId: string): Promise<void> {
@@ -350,22 +336,12 @@ export class CapRushMultiplayerController {
     }
     const finals = capRushMultiplayerHumanFinals(state.locked, state.postseason);
     if (finals !== null) {
-      const pending = finals.games.find(
-        (game) => !capRushPlaybackResolved(state.season, game.gameId, this.seat),
-      );
+      const pending = finals.games.find((game) => !capRushPlaybackResolved(state.season, game.gameId, this.seat));
       if (pending !== undefined)
-        await this.loadTape({
-          gameId: pending.gameId,
-          kind: 'playoff',
-          speed: 2,
-          plan: { ...pending, isFinals: true },
-        });
+        await this.loadTape({ gameId: pending.gameId, kind: 'playoff', speed: 2, plan: { ...pending, isFinals: true } });
       return;
     }
-    const plans = capRushMultiplayerPlayoffPlans({
-      locked: state.locked,
-      state: state.postseason,
-    });
+    const plans = capRushMultiplayerPlayoffPlans({ locked: state.locked, state: state.postseason });
     const entry = plans.find((candidate) => candidate.seat === this.seat) ?? plans[0];
     if (entry === undefined) return;
     await this.loadTape({
@@ -388,20 +364,10 @@ export class CapRushMultiplayerController {
       const session = this.session;
       if (session === null) return;
       if (broadcast.kind === 'h2h') {
-        await session.ackBroadcast({
-          gameId: broadcast.gameId,
-          cursor: total,
-          total,
-          resolved: true,
-        });
+        await session.ackBroadcast({ gameId: broadcast.gameId, cursor: total, total, resolved: true });
         return;
       }
-      await session.ackPlayoffPlayback({
-        gameId: broadcast.gameId,
-        cursor: total,
-        total,
-        resolved: true,
-      });
+      await session.ackPlayoffPlayback({ gameId: broadcast.gameId, cursor: total, total, resolved: true });
     });
     this.broadcast = null;
   }
@@ -425,14 +391,7 @@ export class CapRushMultiplayerController {
     readonly plan?: CapRushPlayoffGamePlan;
   }): Promise<void> {
     const locked = this.state?.locked;
-    if (
-      this.isDisposed() ||
-      this.busy ||
-      this.broadcastLoading ||
-      locked === null ||
-      locked === undefined
-    )
-      return;
+    if (this.isDisposed() || this.busy || this.broadcastLoading || locked === null || locked === undefined) return;
     this.broadcastLoading = true;
     this.error = null;
     try {
@@ -488,8 +447,7 @@ export class CapRushMultiplayerController {
 
   private deadlineAtIso(): string | null {
     try {
-      const deadline =
-        typeof this.session?.deadline === 'function' ? this.session.deadline() : null;
+      const deadline = typeof this.session?.deadline === 'function' ? this.session.deadline() : null;
       return deadline?.atIso ?? null;
     } catch {
       return null;
@@ -501,17 +459,13 @@ export class CapRushMultiplayerController {
     if (state?.phase === 'postseason' && state.locked != null && state.postseason !== null) {
       const finals = capRushMultiplayerHumanFinals(state.locked, state.postseason);
       if (finals !== null) {
-        const pending = finals.games.find(
-          (game) => !capRushPlaybackResolved(state.season, game.gameId, this.seat),
-        );
+        const pending = finals.games.find((game) => !capRushPlaybackResolved(state.season, game.gameId, this.seat));
         if (pending !== undefined) {
           if (allowRefresh) await this.refreshRoom();
           return false;
         }
         const waiting = finals.games.some((game) =>
-          (['p1', 'p2'] as const).some(
-            (seat) => !capRushPlaybackResolved(state.season, game.gameId, seat),
-          ),
+          (['p1', 'p2'] as const).some((seat) => !capRushPlaybackResolved(state.season, game.gameId, seat)),
         );
         if (waiting) {
           if (allowRefresh) await this.refreshRoom();

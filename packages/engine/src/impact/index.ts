@@ -16,10 +16,4 @@ export {
   type PlayerImpactSummary,
 } from './impact.ts';
 export { fitRidge, type RidgeFit, type RidgeRow } from './regression.ts';
-export {
-  addLineupTotals,
-  emptyLineupTotals,
-  lineupPossessions,
-  rawLineupNetRatingPer100,
-  type LineupTotals,
-} from './lineup-totals.ts';
+export { addLineupTotals, emptyLineupTotals, lineupPossessions, rawLineupNetRatingPer100, type LineupTotals } from './lineup-totals.ts';

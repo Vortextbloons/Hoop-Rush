@@ -74,10 +74,7 @@ export interface EraProfileTargets {
   assistsPerGame: CalibrationTarget;
   assistRate: CalibrationTarget;
   personalFoulsPerGame: CalibrationTarget;
-  zoneMix: Record<
-    'rim' | 'shortMid' | 'longMid' | 'cornerThree' | 'aboveBreakThree',
-    CalibrationTarget
-  >;
+  zoneMix: Record<'rim' | 'shortMid' | 'longMid' | 'cornerThree' | 'aboveBreakThree', CalibrationTarget>;
   closeGameRate: CalibrationTarget;
   blowoutRate: CalibrationTarget;
   overtimeRate: CalibrationTarget;
@@ -103,22 +100,14 @@ export function packagedSeasons(): string[] {
   return readdirSync(NBA_ROOT, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter(
-      (name) =>
-        existsSync(join(NBA_ROOT, name, 'stints.json')) ||
-        existsSync(join(NBA_ROOT, name, 'roster.json')),
-    )
+    .filter((name) => existsSync(join(NBA_ROOT, name, 'stints.json')) || existsSync(join(NBA_ROOT, name, 'roster.json')))
     .sort();
 }
 export function eraSeasons(era: EraDef): string[] {
-  return packagedSeasons().filter(
-    (season) => era.fromSeasonKey <= season && season <= era.toSeasonKey,
-  );
+  return packagedSeasons().filter((season) => era.fromSeasonKey <= season && season <= era.toSeasonKey);
 }
 export function erasWithData(): EraDef[] {
-  const manifest = readJson(join(PUBLIC_DATA, 'manifest.json')) as {
-    eras: EraDef[];
-  };
+  const manifest = readJson(join(PUBLIC_DATA, 'manifest.json')) as { eras: EraDef[] };
   return manifest.eras.filter((era) => eraSeasons(era).length > 0);
 }
 function derivedProvenance(fields: string[]): ParameterProvenance {
@@ -198,10 +187,7 @@ export function computeEraProfile(era: EraDef): EraSimProfile {
   const tripPace = pace * ESTIMATE_TO_TRIPS_FACTOR;
   const ppg = a.points / a.teamGames;
   const standardPossessions = a.fga + 0.44 * a.fta;
-  const tsPct =
-    a.possessions !== null
-      ? a.points / (2.0 * a.possessions)
-      : a.points / (2.0 * standardPossessions);
+  const tsPct = a.possessions !== null ? a.points / (2.0 * a.possessions) : a.points / (2.0 * standardPossessions);
   const fgPct = a.fgm / Math.max(1.0, a.fga);
   const efgPct = a.tpm !== null ? (a.fgm + 0.5 * a.tpm) / Math.max(1.0, a.fga) : fgPct;
   const threePct = a.tpm !== null && a.tpa !== null ? a.tpm / Math.max(1.0, a.tpa) : 0;
@@ -212,57 +198,33 @@ export function computeEraProfile(era: EraDef): EraSimProfile {
       ? a.pairs.turnoverPerPossession.tov / Math.max(1.0, a.pairs.turnoverPerPossession.possessions)
       : null;
   const tovPerTrip = tovPerPoss !== null ? tovPerPoss / ESTIMATE_TO_TRIPS_FACTOR : null;
-  const stealShare =
-    a.pairs.stealShare !== null && a.pairs.stealShare.tov > 0
-      ? a.pairs.stealShare.stl / a.pairs.stealShare.tov
-      : null;
+  const stealShare = a.pairs.stealShare !== null && a.pairs.stealShare.tov > 0 ? a.pairs.stealShare.stl / a.pairs.stealShare.tov : null;
   const orebRate =
-    a.pairs.reboundSplit !== null
-      ? a.pairs.reboundSplit.oreb /
-        Math.max(1.0, a.pairs.reboundSplit.oreb + a.pairs.reboundSplit.dreb)
-      : null;
+    a.pairs.reboundSplit !== null ? a.pairs.reboundSplit.oreb / Math.max(1.0, a.pairs.reboundSplit.oreb + a.pairs.reboundSplit.dreb) : null;
   const assistRate = a.ast / Math.max(1.0, a.fgm);
-  const foulsPerPoss =
-    a.possessions !== null
-      ? a.pf / Math.max(1.0, a.possessions)
-      : a.pf / Math.max(1.0, standardPossessions);
+  const foulsPerPoss = a.possessions !== null ? a.pf / Math.max(1.0, a.possessions) : a.pf / Math.max(1.0, standardPossessions);
   const orebPerGame = a.oreb !== null ? a.oreb / a.teamGames : null;
   const astPerGame = a.ast / a.teamGames;
   const tovPerGame = a.tov !== null ? a.tov / a.teamGames : null;
   const ftaPerGame = a.fta / a.teamGames;
   const pfPerGame = a.pf / a.teamGames;
-  parameterProvenance['pace'] =
-    paceRaw !== null
-      ? derivedProvenance(['fga', 'fta', 'oreb', 'tov'])
-      : estimatedProvenance(['prior']);
+  parameterProvenance['pace'] = paceRaw !== null ? derivedProvenance(['fga', 'fta', 'oreb', 'tov']) : estimatedProvenance(['prior']);
   parameterProvenance['league3PARate'] =
-    a.tpa !== null
-      ? derivedProvenance(['tpa', 'fga'])
-      : ruleProvenance(['prior'], 'league-rule-no-three-point-line');
+    a.tpa !== null ? derivedProvenance(['tpa', 'fga']) : ruleProvenance(['prior'], 'league-rule-no-three-point-line');
   parameterProvenance['leagueTsPct'] = derivedProvenance(['points', 'fga', 'fta', 'oreb', 'tov']);
   parameterProvenance['leagueFtaPerFga'] = derivedProvenance(['fta', 'fga']);
   parameterProvenance['leagueFtPct'] = derivedProvenance(['ftm', 'fta']);
   parameterProvenance['turnoverPerPossession'] =
-    tovPerPoss !== null
-      ? derivedProvenance(['tov', 'possessions'])
-      : estimatedProvenance(['prior']);
-  parameterProvenance['stealShareOfTurnovers'] =
-    stealShare !== null ? derivedProvenance(['stl', 'tov']) : estimatedProvenance(['prior']);
-  parameterProvenance['offensiveReboundRate'] =
-    orebRate !== null ? derivedProvenance(['oreb', 'dreb']) : estimatedProvenance(['prior']);
+    tovPerPoss !== null ? derivedProvenance(['tov', 'possessions']) : estimatedProvenance(['prior']);
+  parameterProvenance['stealShareOfTurnovers'] = stealShare !== null ? derivedProvenance(['stl', 'tov']) : estimatedProvenance(['prior']);
+  parameterProvenance['offensiveReboundRate'] = orebRate !== null ? derivedProvenance(['oreb', 'dreb']) : estimatedProvenance(['prior']);
   parameterProvenance['assistRate'] = derivedProvenance(['ast', 'fgm']);
   parameterProvenance['foulsPerPossession'] = derivedProvenance(['pf', 'possessions']);
-  parameterProvenance['shootingFoulShare'] = estimatedProvenance(
-    ['prior'],
-    'unavailable',
-    'not-derivable-from-box-scores',
-  );
+  parameterProvenance['shootingFoulShare'] = estimatedProvenance(['prior'], 'unavailable', 'not-derivable-from-box-scores');
   parameterProvenance['freeThrowAnchorRating'] = anchorKind;
   parameterProvenance['assistAnchorRating'] = anchorKind;
   parameterProvenance['zoneMix'] =
-    a.tpa !== null
-      ? derivedProvenance(['pool-tendencies', 'tpa', 'fga'])
-      : ruleProvenance(['prior'], 'league-rule-no-three-point-line');
+    a.tpa !== null ? derivedProvenance(['pool-tendencies', 'tpa', 'fga']) : ruleProvenance(['prior'], 'league-rule-no-three-point-line');
   const first = seasons[0] as string;
   const last = seasons[seasons.length - 1] as string;
   const parameters: EraSimParameters = {
@@ -271,14 +233,9 @@ export function computeEraProfile(era: EraDef): EraSimProfile {
     leagueTsPct: round4(tsPct),
     leagueFtaPerFga: round4(ftaPerFga),
     leagueFtPct: round4(ftPct),
-    turnoverPerPossession:
-      tovPerTrip !== null
-        ? round4(tovPerTrip)
-        : ERA_RULE_ESTIMATES.turnoverPerPossessionBeforeTracking,
-    stealShareOfTurnovers:
-      stealShare !== null ? round4(stealShare) : ERA_RULE_ESTIMATES.stealShareBeforeTracking,
-    offensiveReboundRate:
-      orebRate !== null ? round4(orebRate) : ERA_RULE_ESTIMATES.offensiveReboundRateBeforeSplits,
+    turnoverPerPossession: tovPerTrip !== null ? round4(tovPerTrip) : ERA_RULE_ESTIMATES.turnoverPerPossessionBeforeTracking,
+    stealShareOfTurnovers: stealShare !== null ? round4(stealShare) : ERA_RULE_ESTIMATES.stealShareBeforeTracking,
+    offensiveReboundRate: orebRate !== null ? round4(orebRate) : ERA_RULE_ESTIMATES.offensiveReboundRateBeforeSplits,
     assistRate: round4(assistRate),
     foulsPerPossession: round4(foulsPerPoss),
     shootingFoulShare: ERA_RULE_ESTIMATES.shootingFoulShare,
@@ -307,22 +264,10 @@ export function computeEraProfile(era: EraDef): EraSimProfile {
       threePointPct: target(threePct, 0.02),
       freeThrowsAttemptedPerGame: target(ftaPerGame, 3),
       freeThrowPct: target(ftPct, 0.02),
-      turnoversPerGame: target(
-        tovPerGame ?? pace * ERA_RULE_ESTIMATES.turnoverPerPossessionBeforeTracking,
-        1.5,
-      ),
-      turnoversPerPossession: target(
-        tovPerPoss ?? ERA_RULE_ESTIMATES.turnoverPerPossessionBeforeTracking,
-        0.012,
-      ),
-      offensiveReboundsPerGame: target(
-        orebPerGame ?? pace * ERA_RULE_ESTIMATES.offensiveReboundRateBeforeSplits * 0.5,
-        1.5,
-      ),
-      offensiveReboundRate: target(
-        orebRate ?? ERA_RULE_ESTIMATES.offensiveReboundRateBeforeSplits,
-        0.02,
-      ),
+      turnoversPerGame: target(tovPerGame ?? pace * ERA_RULE_ESTIMATES.turnoverPerPossessionBeforeTracking, 1.5),
+      turnoversPerPossession: target(tovPerPoss ?? ERA_RULE_ESTIMATES.turnoverPerPossessionBeforeTracking, 0.012),
+      offensiveReboundsPerGame: target(orebPerGame ?? pace * ERA_RULE_ESTIMATES.offensiveReboundRateBeforeSplits * 0.5, 1.5),
+      offensiveReboundRate: target(orebRate ?? ERA_RULE_ESTIMATES.offensiveReboundRateBeforeSplits, 0.02),
       assistsPerGame: target(astPerGame, 2.5),
       assistRate: target(assistRate, 0.03),
       personalFoulsPerGame: target(pfPerGame, 2.5),

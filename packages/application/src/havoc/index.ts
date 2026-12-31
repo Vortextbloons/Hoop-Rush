@@ -14,10 +14,4 @@ export {
   type HavocSimulationProgress,
   type HavocWatchSession,
 } from './contract.ts';
-export type {
-  HavocAssetPort,
-  HavocBatchHandlers,
-  HavocIdPort,
-  HavocRunRepositoryPort,
-  HavocRunnerPort,
-} from './ports.ts';
+export type { HavocAssetPort, HavocBatchHandlers, HavocIdPort, HavocRunRepositoryPort, HavocRunnerPort } from './ports.ts';

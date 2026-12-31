@@ -1,5 +1,25 @@
 import { z } from 'zod';
-import { HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION, HAVOC_MULTIPLAYER_SERIES_GAMES, HAVOC_MULTIPLAYER_SERIES_WINS, commandIdSchema, havocBattleResultSchema, havocBattleTapeSchema, havocDigestSchema, havocMultiplayerActiveStateSchema, havocMultiplayerCommandEntrySchema, havocMultiplayerCommandPayloadSchema, havocMultiplayerCompletionRecapSchema, havocMultiplayerGameOutputSchema, havocMultiplayerParticipantIdSchema, havocMultiplayerSeriesMvpSchema, type HavocMultiplayerActiveState, type HavocMultiplayerCommandEntry, type HavocMultiplayerCompletionRecap, type HavocMultiplayerGameOutput, type HavocMultiplayerSeriesMvp } from '@hoop-rush/data-contracts';
+import {
+  HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+  HAVOC_MULTIPLAYER_SERIES_GAMES,
+  HAVOC_MULTIPLAYER_SERIES_WINS,
+  commandIdSchema,
+  havocBattleResultSchema,
+  havocBattleTapeSchema,
+  havocDigestSchema,
+  havocMultiplayerActiveStateSchema,
+  havocMultiplayerCommandEntrySchema,
+  havocMultiplayerCommandPayloadSchema,
+  havocMultiplayerCompletionRecapSchema,
+  havocMultiplayerGameOutputSchema,
+  havocMultiplayerParticipantIdSchema,
+  havocMultiplayerSeriesMvpSchema,
+  type HavocMultiplayerActiveState,
+  type HavocMultiplayerCommandEntry,
+  type HavocMultiplayerCompletionRecap,
+  type HavocMultiplayerGameOutput,
+  type HavocMultiplayerSeriesMvp,
+} from '@hoop-rush/data-contracts';
 
 const roomIdSchema = z.string().min(1).max(64);
 const roomRecordIdSchema = z.string().min(1).max(64);
@@ -22,10 +42,7 @@ export type {
 };
 
 export const storedHavocMultiplayerActiveSchema = havocMultiplayerActiveStateSchema
-  .extend({
-    saveSchemaVersion: z.literal(HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION),
-    updatedAtIso: isoDateSchema,
-  })
+  .extend({ saveSchemaVersion: z.literal(HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION), updatedAtIso: isoDateSchema })
   .superRefine((row, ctx) => {
     if (row.snapshot.roomId !== row.roomId) {
       ctx.addIssue({ code: 'custom', message: 'stored snapshot room id does not match its row' });
@@ -42,9 +59,7 @@ export const storedHavocMultiplayerCommandRowSchema = z.object({
   payload: havocMultiplayerCommandPayloadSchema,
   storedAtIso: isoDateSchema,
 });
-export type StoredHavocMultiplayerCommandRow = z.infer<
-  typeof storedHavocMultiplayerCommandRowSchema
->;
+export type StoredHavocMultiplayerCommandRow = z.infer<typeof storedHavocMultiplayerCommandRowSchema>;
 
 export const storedHavocMultiplayerResultRowSchema = z
   .object({
@@ -81,6 +96,4 @@ export const storedHavocMultiplayerHistoryIndexSchema = z.object({
   wins: z.number().int().min(1).max(HAVOC_MULTIPLAYER_SERIES_WINS),
   completedAtIso: isoDateSchema,
 });
-export type StoredHavocMultiplayerHistoryIndex = z.infer<
-  typeof storedHavocMultiplayerHistoryIndexSchema
->;
+export type StoredHavocMultiplayerHistoryIndex = z.infer<typeof storedHavocMultiplayerHistoryIndexSchema>;

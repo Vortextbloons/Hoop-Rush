@@ -1,24 +1,13 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
   import type { UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
-  import {
-    AlertTriangle,
-    ArrowLeftRight,
-    Check,
-    ChevronRight,
-    Sparkles,
-    Ticket,
-  } from '@lucide/svelte';
+  import { AlertTriangle, ArrowLeftRight, Check, ChevronRight, Sparkles, Ticket } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
-  import {
-    buildUniverseTimeline,
-    type TimelineEvent,
-    type TimelineEventKind,
-  } from './universe-timeline.ts';
+  import { buildUniverseTimeline, type TimelineEvent, type TimelineEventKind } from './universe-timeline.ts';
   import { teamColorsOf, variantOfRun } from './universe-presentation.js';
   import { identityForTeam } from './universe-presentation-teams.js';
 
@@ -30,9 +19,7 @@
       ? 'Trades, draft picks, free-agent moves, and injuries across your Hot Seat run.'
       : 'Trades, draft picks, free-agent moves, and injuries across this franchise save.',
   );
-  const teamById = $derived(
-    new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])),
-  );
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
 
   type TimelineFilter = 'all' | 'trades' | 'draft' | 'injuries' | 'signings';
   let filter = $state<TimelineFilter>('all');
@@ -40,14 +27,10 @@
 
   const events = $derived(buildUniverseTimeline(run));
   const counts = $derived.by(() => {
-    const trade = events.filter(
-      (event) => event.kind === 'trade' || event.kind === 'league-trade',
-    ).length;
+    const trade = events.filter((event) => event.kind === 'trade' || event.kind === 'league-trade').length;
     const draft = events.filter((event) => event.kind === 'draft').length;
     const injury = events.filter((event) => event.kind === 'injury').length;
-    const signing = events.filter(
-      (event) => event.kind === 'signing' || event.kind === 'extension' || event.kind === 'option',
-    ).length;
+    const signing = events.filter((event) => event.kind === 'signing' || event.kind === 'extension' || event.kind === 'option').length;
     return { all: events.length, trade, draft, injury, signing };
   });
   const visibleEvents = $derived(
@@ -61,16 +44,10 @@
         }),
   );
   const profilePlayer = $derived(
-    profilePlayerId === null
-      ? null
-      : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
+    profilePlayerId === null ? null : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
   );
 
-  const filters: readonly {
-    readonly value: TimelineFilter;
-    readonly label: string;
-    readonly count: () => number;
-  }[] = [
+  const filters: readonly { readonly value: TimelineFilter; readonly label: string; readonly count: () => number }[] = [
     { value: 'all', label: 'All events', count: () => counts.all },
     { value: 'trades', label: 'Trades', count: () => counts.trade },
     { value: 'draft', label: 'Draft', count: () => counts.draft },
@@ -79,9 +56,7 @@
   ];
 
   function canOpenEvent(event: TimelineEvent): boolean {
-    return (
-      event.playerId !== null && run.players.some((player) => player.playerId === event.playerId)
-    );
+    return event.playerId !== null && run.players.some((player) => player.playerId === event.playerId);
   }
 
   function openEvent(event: TimelineEvent): void {
@@ -113,21 +88,13 @@
       <span class="hs-timeline-logos relative inline-flex items-center" aria-hidden="true">
         {#each event.teamIds as teamId (teamId)}
           <span class="hs-timeline-logo" style={`--logo-color:${teamColorsOf(teamId).primary}`}>
-            <TeamLogo
-              team={identityForTeam(teamId, teamById.get(teamId))}
-              seasonKey={run.seasonKey}
-              size="sm"
-            />
+            <TeamLogo team={identityForTeam(teamId, teamById.get(teamId))} seasonKey={run.seasonKey} size="sm" />
           </span>
         {/each}
         <ArrowLeftRight size={11} class="hs-timeline-swap" aria-hidden="true" />
       </span>
     {:else if event.teamIds.length === 1}
-      <span
-        class="hs-timeline-logo"
-        style={`--logo-color:${teamColorsOf(event.teamIds[0] ?? '').primary}`}
-        aria-hidden="true"
-      >
+      <span class="hs-timeline-logo" style={`--logo-color:${teamColorsOf(event.teamIds[0] ?? '').primary}`} aria-hidden="true">
         <TeamLogo
           team={identityForTeam(event.teamIds[0] ?? '', teamById.get(event.teamIds[0] ?? ''))}
           seasonKey={run.seasonKey}
@@ -135,10 +102,7 @@
         />
       </span>
     {:else}
-      <span
-        class="hs-timeline-icon grid place-items-center rounded-full text-[var(--hs-muted)]"
-        data-kind={event.kind}
-      >
+      <span class="hs-timeline-icon grid place-items-center rounded-full text-[var(--hs-muted)]" data-kind={event.kind}>
         {@render kindIcon(event, 16)}
       </span>
     {/if}
@@ -156,17 +120,13 @@
     <span class="hs-timeline-card-top">
       <Badge tone={event.tone}>{event.badgeLabel}</Badge>
       {#if event.teamAbbreviation !== null && event.teamIds.length === 0}
-        <span class="hs-timeline-team text-[var(--hs-muted)] font-mono hs-type-micro font-bold"
-          >{event.teamAbbreviation}</span
-        >
+        <span class="hs-timeline-team text-[var(--hs-muted)] font-mono hs-type-micro font-bold">{event.teamAbbreviation}</span>
       {/if}
       {#if event.involvesUserTeam}
         <span class="hs-timeline-you hs-type-micro font-bold">Your franchise</span>
       {/if}
       {#if event.context !== null}
-        <span class="hs-timeline-context text-[var(--hs-dim)] hs-type-micro tabular-nums"
-          >{event.context}</span
-        >
+        <span class="hs-timeline-context text-[var(--hs-dim)] hs-type-micro tabular-nums">{event.context}</span>
       {/if}
       {#if canOpenEvent(event)}
         <ChevronRight size={14} class="hs-timeline-chevron" aria-hidden="true" />
@@ -190,11 +150,7 @@
 
   <div class="ui-chip-strip" role="group" aria-label="Timeline filters">
     {#each filters as item (item.value)}
-      <Button
-        variant="chip"
-        aria-pressed={filter === item.value}
-        onclick={() => (filter = item.value)}
-      >
+      <Button variant="chip" aria-pressed={filter === item.value} onclick={() => (filter = item.value)}>
         {item.label}
         {#if item.count() > 0}
           ({item.count()})
@@ -220,9 +176,7 @@
               variant="surface"
               class="hs-timeline-row"
               data-user={event.involvesUserTeam ? 'true' : undefined}
-              style={event.involvesUserTeam
-                ? `--team-primary:${teamColorsOf(run.userTeamId).primary}`
-                : undefined}
+              style={event.involvesUserTeam ? `--team-primary:${teamColorsOf(run.userTeamId).primary}` : undefined}
               aria-label={`View ${event.playerName ?? event.title} player profile`}
               aria-haspopup="dialog"
               onclick={() => openEvent(event)}
@@ -233,9 +187,7 @@
             <div
               class="hs-timeline-row"
               data-user={event.involvesUserTeam ? 'true' : undefined}
-              style={event.involvesUserTeam
-                ? `--team-primary:${teamColorsOf(run.userTeamId).primary}`
-                : undefined}
+              style={event.involvesUserTeam ? `--team-primary:${teamColorsOf(run.userTeamId).primary}` : undefined}
             >
               {@render eventBody(event)}
             </div>
@@ -246,11 +198,7 @@
   {/if}
 </FranchiseUniverseSectionPanel>
 
-<FranchiseUniversePlayerProfileDialog
-  {run}
-  player={profilePlayer}
-  onClose={() => (profilePlayerId = null)}
-/>
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
   :global(.hs-timeline-row) {

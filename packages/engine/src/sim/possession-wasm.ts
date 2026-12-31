@@ -7,8 +7,41 @@ import type { WeightedPickTable } from './rng.ts';
 import { ACTION_TYPES } from './usage.ts';
 import { encodeTeamActionAndShotTables, encodeTeamPickTables } from './possession-tables.ts';
 import { getPossessionWasmModule } from './wasm-host.ts';
-import { POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET, POSSESSION_HOOK_FOUL_BONUS_ATTEMPTS, POSSESSION_HOOK_FOUL_DOUBLE_OR_NOTHING_FREE_THROWS, POSSESSION_HOOK_FOUL_DOUBLES, POSSESSION_HOOK_FOUL_FREE_THROWS_AWARDED, POSSESSION_HOOK_FOUL_TECHNICAL_FOR_DEFENSE, POSSESSION_HOOK_FOUL_TECHNICAL_FREE_THROWS, POSSESSION_HOOK_SHOT_PLAN_BLOCK_POINT_DELTA, POSSESSION_HOOK_SHOT_PLAN_CONTEST_POINT_DELTA, POSSESSION_HOOK_SHOT_PLAN_CONTEST_SCALE, POSSESSION_HOOK_SHOT_PLAN_DEFENDER_SLOT, POSSESSION_HOOK_SHOT_PLAN_DOUBLES, POSSESSION_HOOK_SHOT_PLAN_MAKE_POINT_DELTA, POSSESSION_HOOK_SHOT_PLAN_PUTBACK, POSSESSION_HOOK_SHOT_PLAN_REACH_BLOCK_POINT_DELTA, POSSESSION_HOOK_SHOT_PLAN_REACH_CONTEST_POINT_DELTA, POSSESSION_HOOK_SHOT_PLAN_RESERVED, POSSESSION_HOOK_SHOT_PLAN_SHOT_KIND } from './wasm/possession-layout.gen.ts';
-import { _TEAM_TABLES_CONTENT_LIMIT, _assistPasserFactorsForPlayer, _blockTablesForPlayer, _contentStablePreps, _contestPenaltiesForPlayer, _finisherFactorsForPlayer, _pickScratchWriter, _playerVersion, _restScratchWriter, _shotBaseDataForPlayer, _teamTablesCache, _teamTablesContentCache, _teamTablesContentKey } from './possession-player-tables.ts';
+import {
+  POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET,
+  POSSESSION_HOOK_FOUL_BONUS_ATTEMPTS,
+  POSSESSION_HOOK_FOUL_DOUBLE_OR_NOTHING_FREE_THROWS,
+  POSSESSION_HOOK_FOUL_DOUBLES,
+  POSSESSION_HOOK_FOUL_FREE_THROWS_AWARDED,
+  POSSESSION_HOOK_FOUL_TECHNICAL_FOR_DEFENSE,
+  POSSESSION_HOOK_FOUL_TECHNICAL_FREE_THROWS,
+  POSSESSION_HOOK_SHOT_PLAN_BLOCK_POINT_DELTA,
+  POSSESSION_HOOK_SHOT_PLAN_CONTEST_POINT_DELTA,
+  POSSESSION_HOOK_SHOT_PLAN_CONTEST_SCALE,
+  POSSESSION_HOOK_SHOT_PLAN_DEFENDER_SLOT,
+  POSSESSION_HOOK_SHOT_PLAN_DOUBLES,
+  POSSESSION_HOOK_SHOT_PLAN_MAKE_POINT_DELTA,
+  POSSESSION_HOOK_SHOT_PLAN_PUTBACK,
+  POSSESSION_HOOK_SHOT_PLAN_REACH_BLOCK_POINT_DELTA,
+  POSSESSION_HOOK_SHOT_PLAN_REACH_CONTEST_POINT_DELTA,
+  POSSESSION_HOOK_SHOT_PLAN_RESERVED,
+  POSSESSION_HOOK_SHOT_PLAN_SHOT_KIND,
+} from './wasm/possession-layout.gen.ts';
+import {
+  _TEAM_TABLES_CONTENT_LIMIT,
+  _assistPasserFactorsForPlayer,
+  _blockTablesForPlayer,
+  _contentStablePreps,
+  _contestPenaltiesForPlayer,
+  _finisherFactorsForPlayer,
+  _pickScratchWriter,
+  _playerVersion,
+  _restScratchWriter,
+  _shotBaseDataForPlayer,
+  _teamTablesCache,
+  _teamTablesContentCache,
+  _teamTablesContentKey,
+} from './possession-player-tables.ts';
 import type { _CachedTeamTables, _RelativePickTable, _Runtime } from './possession-player-tables.ts';
 import { _evidenceState, _playerAt, _teamIndex, _wasmState } from './possession-static.ts';
 
@@ -36,10 +69,7 @@ export function _buildCachedTeamTables(
     return existing;
   }
   const extraKey = _contentStablePreps.get(prep);
-  const contentKey =
-    extraKey !== undefined
-      ? _teamTablesContentKey(team, prep, profile, passingAnchorFactor, extraKey)
-      : null;
+  const contentKey = extraKey !== undefined ? _teamTablesContentKey(team, prep, profile, passingAnchorFactor, extraKey) : null;
   if (contentKey !== null) {
     const shared = _teamTablesContentCache.get(contentKey);
     if (shared !== undefined) {
@@ -70,24 +100,14 @@ export function _buildCachedTeamTables(
     restTables.push({ offset: _restScratchWriter.length, entry: { items, table: value } });
     _restScratchWriter.pushTable(value);
   };
-  encodeTeamActionAndShotTables(
-    _restScratchWriter,
-    pushRest,
-    prep,
-    team.players,
-    keyOf,
-    'possession',
-  );
+  encodeTeamActionAndShotTables(_restScratchWriter, pushRest, prep, team.players, keyOf, 'possession');
   _restScratchWriter.reserve(count * zoneCount + 18 * cellCount + count);
   const contestBuf = _restScratchWriter.buffer;
   for (let slot = 0; slot < count; slot += 1) {
     const defender = team.players[slot];
     if (defender === undefined) continue;
     const responsibilitySlot = prep.responsibilitySlots[slot] ?? slot;
-    contestBuf.set(
-      _contestPenaltiesForPlayer(defender, responsibilitySlot),
-      _restScratchWriter.length,
-    );
+    contestBuf.set(_contestPenaltiesForPlayer(defender, responsibilitySlot), _restScratchWriter.length);
     _restScratchWriter.length += zoneCount;
   }
   const shotStart = _restScratchWriter.length;
@@ -128,8 +148,7 @@ export function _buildCachedTeamTables(
   _restScratchWriter.length = shotStart + 14 * cellCount;
   for (let playerIndex = 0; playerIndex < count; playerIndex += 1) {
     const player = team.players[playerIndex];
-    _restScratchWriter.buffer[_restScratchWriter.length] =
-      player === undefined ? -1 : (prep.twoPointAnchor.get(keyOf(player)) ?? -1);
+    _restScratchWriter.buffer[_restScratchWriter.length] = player === undefined ? -1 : (prep.twoPointAnchor.get(keyOf(player)) ?? -1);
     _restScratchWriter.length += 1;
   }
   const blockStart = _restScratchWriter.length;
@@ -204,8 +223,7 @@ export function _wasmRuntime(): _PossessionWasm {
     if (_wasmState.sharedWasm === null) throw new Error('possession: kernel is not initialized');
     return _wasmState.sharedWasm;
   };
-  const memoryView = (pointer: number, length: number): Float64Array =>
-    new Float64Array(kernel().memory.buffer, pointer, length);
+  const memoryView = (pointer: number, length: number): Float64Array => new Float64Array(kernel().memory.buffer, pointer, length);
   const current = (): _Runtime => {
     if (_wasmState.activeRuntime === null) throw new Error('possession: no active trip runtime');
     return _wasmState.activeRuntime;
@@ -213,14 +231,12 @@ export function _wasmRuntime(): _PossessionWasm {
   const instance = new WebAssembly.Instance(getPossessionWasmModule(), {
     env: {
       ...Object.fromEntries(
-        ['derived_create', 'derived_next_host', 'derived_pick_host', 'derived_int_host'].map(
-          (name) => [
-            name,
-            () => {
-              throw new Error('possession: derived RNG requires battle context');
-            },
-          ],
-        ),
+        ['derived_create', 'derived_next_host', 'derived_pick_host', 'derived_int_host'].map((name) => [
+          name,
+          () => {
+            throw new Error('possession: derived RNG requires battle context');
+          },
+        ]),
       ),
       rng_next: () => current().ctx.rng.next(),
       rng_chance: (probability: number) => (current().ctx.rng.chance(probability) ? 1 : 0),
@@ -229,9 +245,7 @@ export function _wasmRuntime(): _PossessionWasm {
         const offset = (pointer - kernel().input_ptr()) / 8;
         const entry = runtime.current?.pickTables.get(offset);
         if (entry === undefined) {
-          throw new Error(
-            `possession: missing pick table offset=${String(offset)} length=${String(length)}`,
-          );
+          throw new Error(`possession: missing pick table offset=${String(offset)} length=${String(length)}`);
         }
         if (entry.items.length + 1 !== length) {
           throw new Error('possession: pick table length mismatch');
@@ -265,34 +279,17 @@ export function _wasmRuntime(): _PossessionWasm {
       },
       hook_cancel_turnover: (offense: number, handler: number) => {
         const ctx = current().ctx;
-        return ctx.havoc?.cancelTurnover(
-          offense as SideIndex,
-          _playerAt(ctx, offense as SideIndex, handler),
-        )
-          ? 1
-          : 0;
+        return ctx.havoc?.cancelTurnover(offense as SideIndex, _playerAt(ctx, offense as SideIndex, handler)) ? 1 : 0;
       },
       hook_turnover: (offense: number, handler: number, cancelled: number) => {
         const ctx = current().ctx;
-        ctx.havoc?.onTurnover(
-          offense as SideIndex,
-          _playerAt(ctx, offense as SideIndex, handler),
-          cancelled !== 0,
-        );
+        ctx.havoc?.onTurnover(offense as SideIndex, _playerAt(ctx, offense as SideIndex, handler), cancelled !== 0);
       },
       hook_steal: (defense: number, stealer: number) => {
         const ctx = current().ctx;
         ctx.havoc?.onSteal(defense as SideIndex, _playerAt(ctx, defense as SideIndex, stealer));
       },
-      hook_shot_plan: (
-        out: number,
-        offense: number,
-        defense: number,
-        shooter: number,
-        zone: number,
-        action: number,
-        passed: number,
-      ) => {
+      hook_shot_plan: (out: number, offense: number, defense: number, shooter: number, zone: number, action: number, passed: number) => {
         const ctx = current().ctx;
         if (ctx.havoc === undefined) return 0;
         const offenseSide = offense as SideIndex;
@@ -307,18 +304,14 @@ export function _wasmRuntime(): _PossessionWasm {
         });
         const prep = ctx.preps[defenseSide];
         const slot =
-          plan.defender === null
-            ? -1
-            : (prep.slotByPlayerId.get(prep.keyOf(plan.defender)) ??
-              _teamIndex(ctx, defenseSide, plan.defender));
+          plan.defender === null ? -1 : (prep.slotByPlayerId.get(prep.keyOf(plan.defender)) ?? _teamIndex(ctx, defenseSide, plan.defender));
         const target = memoryView(out, POSSESSION_HOOK_SHOT_PLAN_DOUBLES);
         target[POSSESSION_HOOK_SHOT_PLAN_DEFENDER_SLOT] = slot;
         target[POSSESSION_HOOK_SHOT_PLAN_CONTEST_SCALE] = plan.coverage.contestScale;
         target[POSSESSION_HOOK_SHOT_PLAN_CONTEST_POINT_DELTA] = plan.coverage.contestPointDelta;
         target[POSSESSION_HOOK_SHOT_PLAN_MAKE_POINT_DELTA] = plan.coverage.makePointDelta;
         target[POSSESSION_HOOK_SHOT_PLAN_BLOCK_POINT_DELTA] = plan.coverage.blockPointDelta;
-        target[POSSESSION_HOOK_SHOT_PLAN_SHOT_KIND] =
-          plan.shotKind === 'dunk' ? 2 : plan.shotKind === 'layup' ? 1 : 0;
+        target[POSSESSION_HOOK_SHOT_PLAN_SHOT_KIND] = plan.shotKind === 'dunk' ? 2 : plan.shotKind === 'layup' ? 1 : 0;
         target[POSSESSION_HOOK_SHOT_PLAN_PUTBACK] = plan.putback ? 1 : 0;
         target[POSSESSION_HOOK_SHOT_PLAN_RESERVED] = 0;
         if (plan.defender === null && ctx.havoc.shotReach !== undefined) {
@@ -327,10 +320,8 @@ export function _wasmRuntime(): _PossessionWasm {
             const defender = defenders[index];
             if (defender === undefined) continue;
             const reach = ctx.havoc.shotReach(defender, SHOT_ZONES[zone] ?? 'rim');
-            target[POSSESSION_HOOK_SHOT_PLAN_REACH_CONTEST_POINT_DELTA + index] =
-              reach.contestPointDelta;
-            target[POSSESSION_HOOK_SHOT_PLAN_REACH_BLOCK_POINT_DELTA + index] =
-              reach.blockPointDelta;
+            target[POSSESSION_HOOK_SHOT_PLAN_REACH_CONTEST_POINT_DELTA + index] = reach.contestPointDelta;
+            target[POSSESSION_HOOK_SHOT_PLAN_REACH_BLOCK_POINT_DELTA + index] = reach.blockPointDelta;
           }
         }
         return 1;
@@ -365,8 +356,7 @@ export function _wasmRuntime(): _PossessionWasm {
         target[POSSESSION_HOOK_FOUL_BONUS_ATTEMPTS] = awards.bonusAttempts;
         target[POSSESSION_HOOK_FOUL_TECHNICAL_FREE_THROWS] = awards.technicalFreeThrows;
         target[POSSESSION_HOOK_FOUL_TECHNICAL_FOR_DEFENSE] = awards.technicalForDefense ? 1 : 0;
-        target[POSSESSION_HOOK_FOUL_DOUBLE_OR_NOTHING_FREE_THROWS] =
-          awards.doubleOrNothingFreeThrows;
+        target[POSSESSION_HOOK_FOUL_DOUBLE_OR_NOTHING_FREE_THROWS] = awards.doubleOrNothingFreeThrows;
         return 1;
       },
       hook_field_goal: (
@@ -394,13 +384,9 @@ export function _wasmRuntime(): _PossessionWasm {
         });
         const layout = runtime.current;
         if (layout !== null && layout.hasHavoc && ctx.havoc !== undefined) {
-          const evidenceOffset =
-            POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET + layout.count[0] + layout.count[1];
+          const evidenceOffset = POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET + layout.count[0] + layout.count[1];
           const index = evidenceOffset + (offenseSide === 0 ? 0 : layout.count[0]) + shooter;
-          const target = memoryView(
-            _wasmRuntime().input_ptr() + (layout.dynamicOffset + index) * 8,
-            1,
-          );
+          const target = memoryView(_wasmRuntime().input_ptr() + (layout.dynamicOffset + index) * 8, 1);
           target[0] = _evidenceState(ctx, _playerAt(ctx, offenseSide, shooter));
         }
       },
@@ -423,30 +409,19 @@ export function _wasmRuntime(): _PossessionWasm {
       },
       hook_rebound: (side: number, rebounder: number, offensive: number) => {
         const ctx = current().ctx;
-        ctx.havoc?.onRebound(
-          side as SideIndex,
-          _playerAt(ctx, side as SideIndex, rebounder),
-          offensive !== 0,
-        );
+        ctx.havoc?.onRebound(side as SideIndex, _playerAt(ctx, side as SideIndex, rebounder), offensive !== 0);
       },
       hook_block: (defense: number, blocker: number, shooter: number) => {
         const ctx = current().ctx;
         const defenseSide = defense as SideIndex;
-        ctx.havoc?.onBlock(
-          defenseSide,
-          _playerAt(ctx, defenseSide, blocker),
-          _playerAt(ctx, (1 - defenseSide) as SideIndex, shooter),
-        );
+        ctx.havoc?.onBlock(defenseSide, _playerAt(ctx, defenseSide, blocker), _playerAt(ctx, (1 - defenseSide) as SideIndex, shooter));
       },
       hook_pass_intercepted: (passer: number, defender: number) => {
         const runtime = current();
         const ctx = runtime.ctx;
         const offenseSide = runtime.currentOffense;
         const defenseSide = (1 - offenseSide) as SideIndex;
-        ctx.apron?.onPassIntercepted?.(
-          _playerAt(ctx, offenseSide, passer),
-          _playerAt(ctx, defenseSide, defender),
-        );
+        ctx.apron?.onPassIntercepted?.(_playerAt(ctx, offenseSide, passer), _playerAt(ctx, defenseSide, defender));
       },
       hook_effects_trip: (
         _handlerValid: number,
@@ -467,12 +442,8 @@ export function _wasmRuntime(): _PossessionWasm {
           homeUnit: ctx.teamUnits[0],
           awayUnit: ctx.teamUnits[1],
           handler: _playerVersion(_playerAt(ctx, offense, handler)),
-          ...(shooterValid !== 0
-            ? { shooter: _playerVersion(_playerAt(ctx, offense, shooter)) }
-            : {}),
-          ...(defenderValid !== 0
-            ? { defender: _playerVersion(_playerAt(ctx, defense, defender)) }
-            : {}),
+          ...(shooterValid !== 0 ? { shooter: _playerVersion(_playerAt(ctx, offense, shooter)) } : {}),
+          ...(defenderValid !== 0 ? { defender: _playerVersion(_playerAt(ctx, defense, defender)) } : {}),
           reboundContestCounts: [rebound0, rebound1],
         });
       },

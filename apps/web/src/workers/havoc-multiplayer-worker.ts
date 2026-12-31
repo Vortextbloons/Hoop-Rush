@@ -1,5 +1,17 @@
-import { HAVOC_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION, havocMultiplayerWorkerRequestSchema, havocMultiplayerWorkerResponseSchema, type HavocMultiplayerWorkerGameOutput } from '@hoop-rush/data-contracts';
-import { auditHavocBattleGame, createEngineContext, havocBattleGameInputDigest, havocBattleGameResultDigest, havocBattleGameTapeDigest, simulateHavocBattleGame } from '@hoop-rush/engine';
+import {
+  HAVOC_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION,
+  havocMultiplayerWorkerRequestSchema,
+  havocMultiplayerWorkerResponseSchema,
+  type HavocMultiplayerWorkerGameOutput,
+} from '@hoop-rush/data-contracts';
+import {
+  auditHavocBattleGame,
+  createEngineContext,
+  havocBattleGameInputDigest,
+  havocBattleGameResultDigest,
+  havocBattleGameTapeDigest,
+  simulateHavocBattleGame,
+} from '@hoop-rush/engine';
 import * as worker from '../lib/workers/worker-protocol';
 
 let currentRequestId: string | null = null;
@@ -25,11 +37,7 @@ worker.listenForWorkerRequests(
         const audit = auditHavocBattleGame(request.input, result, tape);
         if (!audit.ok) {
           if (token !== requestToken) return;
-          postError(
-            request.requestId,
-            'audit-failure',
-            audit.findings.map((finding) => `${finding.code}: ${finding.message}`).join('; '),
-          );
+          postError(request.requestId, 'audit-failure', audit.findings.map((finding) => `${finding.code}: ${finding.message}`).join('; '));
           return;
         }
         const output: HavocMultiplayerWorkerGameOutput = {
@@ -54,11 +62,7 @@ worker.listenForWorkerRequests(
     })();
   },
   () => {
-    postError(
-      currentRequestId ?? 'unknown',
-      'invalid-request',
-      'havoc multiplayer worker received an invalid request',
-    );
+    postError(currentRequestId ?? 'unknown', 'invalid-request', 'havoc multiplayer worker received an invalid request');
   },
 );
 

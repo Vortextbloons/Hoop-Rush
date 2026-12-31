@@ -17,9 +17,7 @@ export const HOT_SEAT_SCENARIOS: readonly HotSeatScenarioDefinition[] = [
   DET_2023_SCENARIO,
 ];
 
-export function hotSeatScenarioDefinition(
-  scenarioId: HotSeatScenarioId,
-): HotSeatScenarioDefinition {
+export function hotSeatScenarioDefinition(scenarioId: HotSeatScenarioId): HotSeatScenarioDefinition {
   const definition = HOT_SEAT_SCENARIOS.find((scenario) => scenario.id === scenarioId);
   if (definition === undefined) {
     throw new Error(`hot seat scenario: unknown scenario ${scenarioId}`);

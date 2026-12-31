@@ -2,7 +2,16 @@ import { z } from 'zod';
 import { commandIdSchema, idSchema, playerIdSchema } from './ids.ts';
 import { runCommandIdentityShape } from './command-envelope.ts';
 import { tradeProposalSchema } from './trade.ts';
-import { UNIVERSE_MAX_PLAYER_MINUTES, UNIVERSE_STARTING_FIVE_SIZE, universeOffseasonProgramSchema, universePhaseSchema, universeRoleExpectationSchema, universeStatusSchema, universeTrainingFocusSchema, universeTrainingIntensitySchema } from './universe.ts';
+import {
+  UNIVERSE_MAX_PLAYER_MINUTES,
+  UNIVERSE_STARTING_FIVE_SIZE,
+  universeOffseasonProgramSchema,
+  universePhaseSchema,
+  universeRoleExpectationSchema,
+  universeStatusSchema,
+  universeTrainingFocusSchema,
+  universeTrainingIntensitySchema,
+} from './universe.ts';
 import { UNIVERSE_INJURY_FREQUENCY_MAX, UNIVERSE_MAX_REST_DAYS, universeTrainingStaffQualitySchema } from './universe-health.ts';
 import { offseasonContractOptionSchema, offseasonContractTypeSchema } from './offseason.ts';
 import { fullCourtGameResultSchema, fullCourtTapeEventSchema } from './full-court-tape.ts';
@@ -40,10 +49,7 @@ export const advanceUniversePlayoffsCommandSchema = z.object({
   record: z.boolean().optional(),
 });
 
-export const runUniverseDraftCommandSchema = z.object({
-  ...runCommandIdentityShape,
-  type: z.literal('run-hot-seat-draft'),
-});
+export const runUniverseDraftCommandSchema = z.object({ ...runCommandIdentityShape, type: z.literal('run-hot-seat-draft') });
 
 export const makeUniverseDraftPickCommandSchema = z.object({
   ...runCommandIdentityShape,
@@ -91,10 +97,7 @@ export const setUniverseRotationCommandSchema = z
     ...runCommandIdentityShape,
     type: z.literal('set-hot-seat-rotation'),
     startingFive: z.array(playerIdSchema).length(UNIVERSE_STARTING_FIVE_SIZE).nullable().optional(),
-    minuteTargets: z
-      .record(playerIdSchema, z.number().int().min(0).max(UNIVERSE_MAX_PLAYER_MINUTES))
-      .nullable()
-      .optional(),
+    minuteTargets: z.record(playerIdSchema, z.number().int().min(0).max(UNIVERSE_MAX_PLAYER_MINUTES)).nullable().optional(),
   })
   .superRefine((command, ctx) => {
     if (command.startingFive === undefined && command.minuteTargets === undefined) {
@@ -192,10 +195,7 @@ export const signUniverseUdfaCommandSchema = z.object({
   contractKind: z.enum(['standard', 'two-way']).optional(),
 });
 
-export const startUniverseOffseasonCommandSchema = z.object({
-  ...runCommandIdentityShape,
-  type: z.literal('start-hot-seat-offseason'),
-});
+export const startUniverseOffseasonCommandSchema = z.object({ ...runCommandIdentityShape, type: z.literal('start-hot-seat-offseason') });
 
 export const decideUniverseOptionCommandSchema = z.object({
   ...runCommandIdentityShape,
@@ -273,10 +273,7 @@ export const setUniverseAutomationSettingsCommandSchema = z.object({
   settings: universeAutomationSettingsSchema,
 });
 
-export const continueUniverseRunCommandSchema = z.object({
-  ...runCommandIdentityShape,
-  type: z.literal('continue-hot-seat-run'),
-});
+export const continueUniverseRunCommandSchema = z.object({ ...runCommandIdentityShape, type: z.literal('continue-hot-seat-run') });
 
 export const setUniverseHealthSettingsCommandSchema = z
   .object({
@@ -337,10 +334,7 @@ export const universeCommandSchema = z.discriminatedUnion('type', [
 ]);
 export type UniverseCommand = z.infer<typeof universeCommandSchema>;
 
-export const universeCommandRejectionSchema = z.object({
-  code: z.string().min(1).max(64),
-  message: z.string().min(1).max(320),
-});
+export const universeCommandRejectionSchema = z.object({ code: z.string().min(1).max(64), message: z.string().min(1).max(320) });
 export type UniverseCommandRejection = z.infer<typeof universeCommandRejectionSchema>;
 
 /**

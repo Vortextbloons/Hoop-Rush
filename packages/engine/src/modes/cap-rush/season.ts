@@ -1,4 +1,13 @@
-import type { CapRushGameSummary, CapRushLockedInputs, CapRushSeasonAggregate, CapRushStoredGame, HavocGameAudit, HavocGameInput, HavocGameResult, HavocGameTape } from '@hoop-rush/data-contracts';
+import type {
+  CapRushGameSummary,
+  CapRushLockedInputs,
+  CapRushSeasonAggregate,
+  CapRushStoredGame,
+  HavocGameAudit,
+  HavocGameInput,
+  HavocGameResult,
+  HavocGameTape,
+} from '@hoop-rush/data-contracts';
 import { CAP_RUSH_GAME_COUNT } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { havocGameInputDigest, havocGameResultDigest } from '../havoc/digests.ts';
@@ -16,10 +25,7 @@ export interface CapRushGameSimulation {
   readonly summary: CapRushGameSummary;
   readonly facts: readonly CapRushApronFact[];
 }
-export function capRushFoldAggregate(
-  aggregate: CapRushSeasonAggregate,
-  summary: CapRushGameSummary,
-): CapRushSeasonAggregate {
+export function capRushFoldAggregate(aggregate: CapRushSeasonAggregate, summary: CapRushGameSummary): CapRushSeasonAggregate {
   const games = aggregate.games + 1;
   const wins = aggregate.wins + (summary.won ? 1 : 0);
   const losses = aggregate.losses + (summary.won ? 0 : 1);
@@ -45,9 +51,7 @@ export function simulateCapRushGame(input: {
   const apron = capRushApronRuntimeFor(locked, humanSide);
   const battleInput = soloToBattleInputValidated(soloInput);
   const withTape = input.includeTape !== false;
-  const fullBattle = withTape
-    ? simulateValidatedHavocBattleGame(battleInput, input.context, { apron })
-    : null;
+  const fullBattle = withTape ? simulateValidatedHavocBattleGame(battleInput, input.context, { apron }) : null;
   const battle = fullBattle ?? simulateHavocBattleSummary(battleInput, input.context, { apron });
   const entry = locked.schedule[gameNumber - 1];
   if (entry === undefined) {
@@ -87,10 +91,5 @@ export function simulateCapRushGame(input: {
 }
 
 export function capRushStoredGameOf(simulation: CapRushGameSimulation): CapRushStoredGame {
-  return {
-    gameNumber: simulation.summary.gameNumber,
-    summary: simulation.summary,
-    audit: simulation.audit,
-    result: simulation.result,
-  };
+  return { gameNumber: simulation.summary.gameNumber, summary: simulation.summary, audit: simulation.audit, result: simulation.result };
 }

@@ -1,4 +1,9 @@
-import { PROGRESSION_TENDENCY_KEYS, type ProgressionRatingKey, type ProgressionTendencyKey, type ProgressionTendencyShift } from '@hoop-rush/data-contracts';
+import {
+  PROGRESSION_TENDENCY_KEYS,
+  type ProgressionRatingKey,
+  type ProgressionTendencyKey,
+  type ProgressionTendencyShift,
+} from '@hoop-rush/data-contracts';
 import { clamp, roundTo } from './utils.ts';
 
 export type TendencyRecord = Record<ProgressionTendencyKey, number>;
@@ -23,11 +28,7 @@ export interface PlaystyleReinventionResult {
   style: ReinventionStyle | null;
 }
 
-function detectStyle(
-  tendencies: TendencyRecord,
-  ratings: RatingRecord,
-  positions: readonly string[],
-): ReinventionStyle {
+function detectStyle(tendencies: TendencyRecord, ratings: RatingRecord, positions: readonly string[]): ReinventionStyle {
   const rimPressure =
     tendencies.driveRate * 1.1 +
     tendencies.rimFrequency * 0.9 +
@@ -42,12 +43,8 @@ function detectStyle(
     (tendencies.cornerThreeFrequency + tendencies.aboveBreakThreeFrequency) * 0.35 +
     tendencies.longMidFrequency * 0.25;
   const creation =
-    tendencies.isolationRate * 0.8 +
-    tendencies.pickAndRollBallHandlerRate * 0.9 +
-    tendencies.passRate * 0.7 +
-    tendencies.usageRate * 0.35;
-  const post =
-    tendencies.postUpRate * 1.4 + (positions.includes('C') ? 6 : 0) + ratings.strength * 0.06;
+    tendencies.isolationRate * 0.8 + tendencies.pickAndRollBallHandlerRate * 0.9 + tendencies.passRate * 0.7 + tendencies.usageRate * 0.35;
+  const post = tendencies.postUpRate * 1.4 + (positions.includes('C') ? 6 : 0) + ratings.strength * 0.06;
   const scored: readonly (readonly [ReinventionStyle, number])[] = [
     ['slasher', rimPressure],
     ['shooter', perimeter],
@@ -65,24 +62,15 @@ function detectStyle(
   return best;
 }
 
-function slasherBranch(
-  tendencies: TendencyRecord,
-  ratings: RatingRecord,
-): 'perimeter' | 'playmaking' | 'midrange' {
-  if (
-    ratings.passing >= 66 &&
-    ratings.offensiveIq >= 60 &&
-    (tendencies.passRate >= 10 || ratings.ballHandling >= 65)
-  ) {
+function slasherBranch(tendencies: TendencyRecord, ratings: RatingRecord): 'perimeter' | 'playmaking' | 'midrange' {
+  if (ratings.passing >= 66 && ratings.offensiveIq >= 60 && (tendencies.passRate >= 10 || ratings.ballHandling >= 65)) {
     return 'playmaking';
   }
   if (ratings.threePoint >= 55 || ratings.midrange >= 60) return 'perimeter';
   return 'midrange';
 }
 
-export function applyPlaystyleReinvention(
-  input: PlaystyleReinventionInput,
-): PlaystyleReinventionResult {
+export function applyPlaystyleReinvention(input: PlaystyleReinventionInput): PlaystyleReinventionResult {
   const { tendencies, ratings, positions, age, athleticDelta, reinventionMultiplier } = input;
   const unchanged: TendencyRecord = { ...tendencies };
   if (age < 30) {
@@ -219,9 +207,7 @@ function applyTendencyChanges(
   return { tendencies: next, topShift, style };
 }
 
-function developmentTendencyChanges(
-  input: PlaystyleReinventionInput,
-): Partial<Record<ProgressionTendencyKey, number>> | null {
+function developmentTendencyChanges(input: PlaystyleReinventionInput): Partial<Record<ProgressionTendencyKey, number>> | null {
   const { athleticDelta, shootingDelta = 0, iqDelta = 0 } = input;
   const changes: Partial<Record<ProgressionTendencyKey, number>> = {};
   const add = (key: ProgressionTendencyKey, amount: number): void => {

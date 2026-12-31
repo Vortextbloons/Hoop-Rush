@@ -1,15 +1,6 @@
 <script lang="ts">
   import type { UniverseState } from '@hoop-rush/data-contracts';
-  import {
-    ArrowLeft,
-    ArrowRight,
-    CheckCircle2,
-    CircleSlash,
-    RotateCcw,
-    ShieldAlert,
-    Trophy,
-    XCircle,
-  } from '@lucide/svelte';
+  import { ArrowLeft, ArrowRight, CheckCircle2, CircleSlash, RotateCcw, ShieldAlert, Trophy, XCircle } from '@lucide/svelte';
   import AwardCard from '#lib/components/screens/AwardCard.svelte';
   import ChampionshipClothBanner from '#lib/components/screens/ChampionshipClothBanner.svelte';
   import MvpCard from '#lib/components/screens/MvpCard.svelte';
@@ -40,22 +31,14 @@
     seatStatusTone,
     teamIdentityOf,
   } from './universe-presentation.js';
-  import {
-    buildUniverseReportModel,
-    universeReportAwardTeamMetaOf,
-  } from './universe-report-presenter.js';
+  import { buildUniverseReportModel, universeReportAwardTeamMetaOf } from './universe-report-presenter.js';
 
   let {
     run,
     onBackToShelf,
     onReplay,
     onReturnToHub,
-  }: {
-    run: UniverseState;
-    onBackToShelf: () => void;
-    onReplay: () => void;
-    onReturnToHub: () => void;
-  } = $props();
+  }: { run: UniverseState; onBackToShelf: () => void; onReplay: () => void; onReturnToHub: () => void } = $props();
 
   const controller = useUniverseController();
 
@@ -97,10 +80,7 @@
   }
 
   async function continuePlay(): Promise<void> {
-    const ok = await controller.dispatch(
-      { type: 'continue-hot-seat-run' },
-      { busyLabel: 'Unlocking continued play…' },
-    );
+    const ok = await controller.dispatch({ type: 'continue-hot-seat-run' }, { busyLabel: 'Unlocking continued play…' });
     if (ok) {
       onReturnToHub();
     }
@@ -116,17 +96,13 @@
     <Alert tone="danger" title="Report query failed">
       {queryError}
       {#snippet actions()}
-        <Button size="sm" tone="secondary" onclick={() => void controller.ensureOutcome(true)}>
-          Retry
-        </Button>
+        <Button size="sm" tone="secondary" onclick={() => void controller.ensureOutcome(true)}>Retry</Button>
       {/snippet}
     </Alert>
   {/if}
 
   <header class="hs-report-masthead">
-    <div
-      class="hs-report-meta relative flex flex-wrap items-center text-[var(--hs-muted)] font-mono hs-type-micro"
-    >
+    <div class="hs-report-meta relative flex flex-wrap items-center text-[var(--hs-muted)] font-mono hs-type-micro">
       <span>The Hoop Rush Chronicle · Final Edition</span>
       <span>
         {run.header.startedSeasonYear}–{frozen?.seasonYear ?? run.seasonYear}
@@ -144,13 +120,9 @@
               </span>
               <div class="min-w-0">
                 <p class="hs-kicker text-[#d8d2c4]">
-                  {isFired
-                    ? 'Ownership decision · Relieved of duties'
-                    : `${team.displayName} · Window closed`}
+                  {isFired ? 'Ownership decision · Relieved of duties' : `${team.displayName} · Window closed`}
                 </p>
-                <h1
-                  class="hs-report-headline m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
-                >
+                <h1 class="hs-report-headline m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">
                   {report?.headline ?? (isFired ? `Fired by ${shortName}` : 'Final Edition')}
                 </h1>
               </div>
@@ -217,9 +189,7 @@
         </Button>
       </div>
       {#if canContinue}
-        <span class="text-xs text-[var(--hs-muted)]">
-          Continued seasons never alter your frozen grade or best record.
-        </span>
+        <span class="text-xs text-[var(--hs-muted)]"> Continued seasons never alter your frozen grade or best record. </span>
       {/if}
     </div>
   </header>
@@ -228,10 +198,7 @@
     <section class="hs-report-receipts" aria-label="Front-page receipts">
       {#each report.receipts as receipt, index (receipt.id)}
         <article
-          class={[
-            'hs-report-receipt grid gap-1.5 p-4',
-            index > 0 ? 'border-t border-[var(--hs-line)] md:border-t-0 md:border-l' : '',
-          ]}
+          class={['hs-report-receipt grid gap-1.5 p-4', index > 0 ? 'border-t border-[var(--hs-line)] md:border-t-0 md:border-l' : '']}
           style={`--i:${String(index)};`}
         >
           <span class="hs-kicker">{receipt.label}</span>
@@ -304,11 +271,7 @@
                   <TeamLogo team={fMeta.identity} seasonKey={row.seasonKey} size="xs" />
                 {/snippet}
                 {#snippet portrait()}
-                  <PlayerPortrait
-                    playerId={fmvp.playerId ?? ''}
-                    displayName={fmvp.displayName ?? 'Finals MVP'}
-                    variant="circle"
-                  />
+                  <PlayerPortrait playerId={fmvp.playerId ?? ''} displayName={fmvp.displayName ?? 'Finals MVP'} variant="circle" />
                 {/snippet}
               </MvpCard>
             {/if}
@@ -316,9 +279,7 @@
         </div>
       {:else}
         <Panel as="div" padding="sm" class="hs-glass">
-          <p class="m-0 text-xs text-[var(--hs-muted)]">
-            No Finals MVP winners were recorded in this run's saved archives.
-          </p>
+          <p class="m-0 text-xs text-[var(--hs-muted)]">No Finals MVP winners were recorded in this run's saved archives.</p>
         </Panel>
       {/if}
     </section>
@@ -362,15 +323,9 @@
       <p class="m-0 text-sm text-[var(--hs-muted)]">{finalAssessment.expectationDetail}</p>
       <ul class="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
         {#each finalAssessment.requirements as req (req.id)}
-          <li
-            class="flex items-start gap-2 rounded-[0.3rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.5)] px-3 py-2"
-          >
+          <li class="flex items-start gap-2 rounded-[0.3rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.5)] px-3 py-2">
             {#if req.met}
-              <CheckCircle2
-                size={16}
-                class="mt-0.5 shrink-0 text-[var(--hs-good)]"
-                aria-hidden="true"
-              />
+              <CheckCircle2 size={16} class="mt-0.5 shrink-0 text-[var(--hs-good)]" aria-hidden="true" />
             {:else}
               <XCircle size={16} class="mt-0.5 shrink-0 text-[var(--hs-bad)]" aria-hidden="true" />
             {/if}
@@ -385,26 +340,15 @@
   {/if}
 
   {#if report?.scoreBreakdown && report.scoreBreakdown.length > 0}
-    <Disclosure
-      summary="Score breakdown"
-      meta={`${report.score.toFixed(1)} total points`}
-      class="hs-report-disclosure"
-    >
+    <Disclosure summary="Score breakdown" meta={`${report.score.toFixed(1)} total points`} class="hs-report-disclosure">
       <div class="grid gap-1.5">
         {#each report.scoreBreakdown as comp (comp.id)}
-          <div
-            class="flex items-baseline justify-between gap-3 border-b border-[var(--hs-line-soft)] py-1.5 last:border-0"
-          >
+          <div class="flex items-baseline justify-between gap-3 border-b border-[var(--hs-line-soft)] py-1.5 last:border-0">
             <div>
               <strong class="text-xs font-semibold">{comp.label}</strong>
               <p class="m-0 text-xs text-[var(--hs-muted)]">{comp.detail}</p>
             </div>
-            <span
-              class={[
-                'hs-mono-num shrink-0 text-sm font-bold',
-                comp.points >= 0 ? 'text-[var(--hs-good)]' : 'text-[var(--hs-bad)]',
-              ]}
-            >
+            <span class={['hs-mono-num shrink-0 text-sm font-bold', comp.points >= 0 ? 'text-[var(--hs-good)]' : 'text-[var(--hs-bad)]']}>
               {comp.points >= 0 ? '+' : ''}{comp.points.toFixed(1)}
             </span>
           </div>
@@ -480,16 +424,10 @@
                   >
                     <div class="mt-2.5 flex items-center gap-2.5">
                       <div class="h-10 w-10 shrink-0">
-                        <PlayerPortrait
-                          playerId={award.playerId ?? ''}
-                          displayName={award.displayName ?? 'Player'}
-                          variant="circle"
-                        />
+                        <PlayerPortrait playerId={award.playerId ?? ''} displayName={award.displayName ?? 'Player'} variant="circle" />
                       </div>
                       <div class="min-w-0">
-                        <p
-                          class="m-0 truncate font-display text-lg leading-none font-extrabold uppercase text-[var(--hs-ink)]"
-                        >
+                        <p class="m-0 truncate font-display text-lg leading-none font-extrabold uppercase text-[var(--hs-ink)]">
                           {award.displayName ?? '—'}
                         </p>
                         <div class="mt-1 flex items-center gap-1.5">
@@ -508,10 +446,7 @@
             {#if archiveTeams.length > 0}
               <FranchiseUniverseAwardTeams
                 allStars={archiveAllStars}
-                allLeagueTeams={[
-                  ...archiveLeagueTeams,
-                  ...archiveTeams.filter((t) => !isAllStarTeam(t) && !isAllLeagueTeam(t)),
-                ]}
+                allLeagueTeams={[...archiveLeagueTeams, ...archiveTeams.filter((t) => !isAllStarTeam(t) && !isAllLeagueTeam(t))]}
                 showAllStars={archiveAllStars.length > 0}
                 showAllLeague={archiveLeagueTeams.length > 0}
                 {teamById}
@@ -522,9 +457,7 @@
                 compact
               />
             {:else}
-              <p class="m-0 text-xs text-[var(--hs-dim)]">
-                Lineup honors were not stored in this earlier season archive.
-              </p>
+              <p class="m-0 text-xs text-[var(--hs-dim)]">Lineup honors were not stored in this earlier season archive.</p>
             {/if}
           </div>
         </Disclosure>
@@ -533,16 +466,10 @@
   </section>
 
   {#if run.gmLedger.length > 0}
-    <Disclosure
-      summary="Permanent GM ledger"
-      meta={`${run.gmLedger.length} moves`}
-      class="hs-report-disclosure"
-    >
+    <Disclosure summary="Permanent GM ledger" meta={`${run.gmLedger.length} moves`} class="hs-report-disclosure">
       <div class="grid gap-1.5">
         {#each [...run.gmLedger].reverse() as entry (entry.entryId)}
-          <p
-            class="m-0 border-b border-[var(--hs-line-soft)] py-1.5 text-xs text-[var(--hs-muted)] last:border-0"
-          >
+          <p class="m-0 border-b border-[var(--hs-line-soft)] py-1.5 text-xs text-[var(--hs-muted)] last:border-0">
             <strong class="font-mono text-[var(--hs-ink)]">{entry.seasonKey}</strong> — {entry.note}
           </p>
         {/each}
@@ -588,11 +515,7 @@
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius);
     background:
-      radial-gradient(
-        60% 120% at 88% 0%,
-        color-mix(in oklab, var(--hs-rim) 28%, transparent),
-        transparent 65%
-      ),
+      radial-gradient(60% 120% at 88% 0%, color-mix(in oklab, var(--hs-rim) 28%, transparent), transparent 65%),
       linear-gradient(155deg, #171d28, #0a0d13);
   }
   .hs-report-masthead::before {
@@ -607,8 +530,7 @@
     position: absolute;
     inset: 0;
     background-image:
-      linear-gradient(rgb(243 241 235 / 0.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(243 241 235 / 0.025) 1px, transparent 1px);
+      linear-gradient(rgb(243 241 235 / 0.025) 1px, transparent 1px), linear-gradient(90deg, rgb(243 241 235 / 0.025) 1px, transparent 1px);
     background-size: 1.4rem 1.4rem;
     pointer-events: none;
   }

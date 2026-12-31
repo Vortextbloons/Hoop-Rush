@@ -1,4 +1,16 @@
-import type { HavocCommandResult, HavocComparison, HavocDraftCard, HavocDraftState, HavocGameResult, HavocGameSummary, HavocGameTape, HavocMutationEntry, HavocReport, HavocVariant, Position } from '@hoop-rush/data-contracts';
+import type {
+  HavocCommandResult,
+  HavocComparison,
+  HavocDraftCard,
+  HavocDraftState,
+  HavocGameResult,
+  HavocGameSummary,
+  HavocGameTape,
+  HavocMutationEntry,
+  HavocReport,
+  HavocVariant,
+  Position,
+} from '@hoop-rush/data-contracts';
 import { ModeServiceError } from '../runtime/index.ts';
 
 export interface HavocHistoryView {
@@ -95,13 +107,7 @@ export interface HavocWatchSession {
 }
 
 export type HavocServiceErrorCode =
-  | 'no-active-run'
-  | 'invalid-phase'
-  | 'storage'
-  | 'simulation'
-  | 'cancelled'
-  | 'unsupported-version'
-  | 'internal';
+  'no-active-run' | 'invalid-phase' | 'storage' | 'simulation' | 'cancelled' | 'unsupported-version' | 'internal';
 
 export class HavocServiceError extends ModeServiceError<HavocServiceErrorCode> {
   constructor(code: HavocServiceErrorCode, message: string) {
@@ -114,19 +120,12 @@ export interface HavocService {
   getSnapshot(): HavocActiveSnapshot;
   loadActive(): Promise<HavocActiveSnapshot>;
   listHistory(): Promise<HavocHistoryView[]>;
-  readCompletedRun(runId: string): Promise<{
-    run: HavocRunView;
-    report: HavocReport | null;
-    comparison: HavocComparison | null;
-  } | null>;
+  readCompletedRun(runId: string): Promise<{ run: HavocRunView; report: HavocReport | null; comparison: HavocComparison | null } | null>;
   createDraft(): Promise<HavocCommandResult>;
   rerollOffer(): Promise<HavocCommandResult>;
   pickCard(cardId: string): Promise<HavocCommandResult>;
   lockLineup(): Promise<HavocCommandResult>;
-  simulateRange(input: {
-    variant: HavocVariant;
-    count: number | 'remaining';
-  }): Promise<HavocBatchResult>;
+  simulateRange(input: { variant: HavocVariant; count: number | 'remaining' }): Promise<HavocBatchResult>;
   cancelSimulation(): Promise<void>;
   watchGame(input: { gameNumber: number; variant: HavocVariant }): Promise<HavocWatchSession>;
   acceptGame(input: { gameNumber: number; variant: HavocVariant }): Promise<HavocCommandResult>;

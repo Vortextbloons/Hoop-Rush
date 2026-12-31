@@ -6,8 +6,7 @@
  * and verdict presentation.
  */
 
-export type TradeVerdictTone =
-  'empty' | 'incomplete' | 'pending' | 'approved' | 'declined' | 'illegal' | 'locked' | 'error';
+export type TradeVerdictTone = 'empty' | 'incomplete' | 'pending' | 'approved' | 'declined' | 'illegal' | 'locked' | 'error';
 
 export interface TradeVerdictView {
   readonly tone: TradeVerdictTone;

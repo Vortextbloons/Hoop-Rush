@@ -58,9 +58,7 @@ export class ChallengeResultQueue {
     while (next !== undefined) {
       const expected = this.expectedNext + batch.length;
       if (next.gameNumber !== expected) {
-        this.options.fail(
-          `out-of-order result: expected game ${String(expected)}, got ${String(next.gameNumber)}`,
-        );
+        this.options.fail(`out-of-order result: expected game ${String(expected)}, got ${String(next.gameNumber)}`);
         return null;
       }
       batch.push(next);
@@ -87,9 +85,7 @@ export class ChallengeResultQueue {
         const next = this.results[this.head];
         if (next === undefined) return;
         if (next.gameNumber !== this.expectedNext) {
-          this.options.fail(
-            `out-of-order result: expected game ${String(this.expectedNext)}, got ${String(next.gameNumber)}`,
-          );
+          this.options.fail(`out-of-order result: expected game ${String(this.expectedNext)}, got ${String(next.gameNumber)}`);
           return;
         }
         this.head += 1;
@@ -101,8 +97,7 @@ export class ChallengeResultQueue {
         this.nextRevealAt += intervalMs;
       }
     } catch (error) {
-      if (this.options.current())
-        this.options.fail(error instanceof Error ? error.message : String(error));
+      if (this.options.current()) this.options.fail(error instanceof Error ? error.message : String(error));
     } finally {
       this.pumping = false;
     }

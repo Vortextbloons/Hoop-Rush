@@ -1,13 +1,17 @@
-import { CAP_RUSH_CONFERENCE_GAMES, CAP_RUSH_MULTIPLAYER_PLAYBACK_ACK_LIMIT, type CapRushMultiplayerArrayPatch, type CapRushMultiplayerSeasonPatch, type CapRushMultiplayerState, type CapRushMultiplayerStatePatch } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_CONFERENCE_GAMES,
+  CAP_RUSH_MULTIPLAYER_PLAYBACK_ACK_LIMIT,
+  type CapRushMultiplayerArrayPatch,
+  type CapRushMultiplayerSeasonPatch,
+  type CapRushMultiplayerState,
+  type CapRushMultiplayerStatePatch,
+} from '@hoop-rush/data-contracts';
 
 type SeasonState = NonNullable<CapRushMultiplayerState['season']>;
 type SeasonFields = NonNullable<CapRushMultiplayerSeasonPatch['fields']>;
 type StateFields = NonNullable<CapRushMultiplayerStatePatch['fields']>;
 
-function arrayPatch<T>(
-  base: readonly T[],
-  next: readonly T[],
-): CapRushMultiplayerArrayPatch<T> | undefined {
+function arrayPatch<T>(base: readonly T[], next: readonly T[]): CapRushMultiplayerArrayPatch<T> | undefined {
   if (base === next) return undefined;
   let common = 0;
   while (common < base.length && common < next.length && base[common] === next[common]) common += 1;
@@ -18,19 +22,14 @@ function arrayPatch<T>(
   return { mode: 'replace', values: [...next] };
 }
 
-function seasonPatch(
-  base: SeasonState,
-  next: SeasonState,
-): CapRushMultiplayerSeasonPatch | undefined {
+function seasonPatch(base: SeasonState, next: SeasonState): CapRushMultiplayerSeasonPatch | undefined {
   const fields: SeasonFields = {};
   for (const key of Object.keys(next) as (keyof SeasonState)[]) {
-    if (key !== 'games' && key !== 'playbackAcks' && base[key] !== next[key])
-      Object.assign(fields, { [key]: next[key] });
+    if (key !== 'games' && key !== 'playbackAcks' && base[key] !== next[key]) Object.assign(fields, { [key]: next[key] });
   }
   const games = arrayPatch(base.games, next.games);
   const playbackAcks = arrayPatch(base.playbackAcks, next.playbackAcks);
-  if (Object.keys(fields).length === 0 && games === undefined && playbackAcks === undefined)
-    return undefined;
+  if (Object.keys(fields).length === 0 && games === undefined && playbackAcks === undefined) return undefined;
   return {
     ...(Object.keys(fields).length === 0 ? {} : { fields }),
     ...(games === undefined ? {} : { games }),
@@ -69,23 +68,14 @@ export function applyCapRushMultiplayerStatePatch(
   base: CapRushMultiplayerState,
   patch: CapRushMultiplayerStatePatch,
 ): CapRushMultiplayerState {
-  let candidate: CapRushMultiplayerState =
-    patch.fields === undefined ? base : { ...base, ...patch.fields };
+  let candidate: CapRushMultiplayerState = patch.fields === undefined ? base : { ...base, ...patch.fields };
   if (patch.season !== undefined) {
     const season = candidate.season;
     if (season === null) throw new Error('a season patch needs a base season');
-    const next: SeasonState = {
-      ...season,
-      ...(patch.season.fields ?? {}),
-    };
-    if (patch.season.games !== undefined)
-      next.games = applyArray(season.games, patch.season.games, CAP_RUSH_CONFERENCE_GAMES);
+    const next: SeasonState = { ...season, ...(patch.season.fields ?? {}) };
+    if (patch.season.games !== undefined) next.games = applyArray(season.games, patch.season.games, CAP_RUSH_CONFERENCE_GAMES);
     if (patch.season.playbackAcks !== undefined)
-      next.playbackAcks = applyArray(
-        season.playbackAcks,
-        patch.season.playbackAcks,
-        CAP_RUSH_MULTIPLAYER_PLAYBACK_ACK_LIMIT,
-      );
+      next.playbackAcks = applyArray(season.playbackAcks, patch.season.playbackAcks, CAP_RUSH_MULTIPLAYER_PLAYBACK_ACK_LIMIT);
     candidate = { ...candidate, season: next };
   }
   return candidate;

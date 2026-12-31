@@ -5,19 +5,9 @@
   import Button from '#lib/components/ui/Button.svelte';
   import { buildUniverseCalendar } from './universe-calendar.js';
   import { useUniverseController } from './universe-context.js';
-  import {
-    isDarkLogoTeam,
-    regularSeasonPacingOf,
-    teamColorsOf,
-    teamIdentityOf,
-    userTeamOf,
-  } from './universe-presentation.js';
+  import { isDarkLogoTeam, regularSeasonPacingOf, teamColorsOf, teamIdentityOf, userTeamOf } from './universe-presentation.js';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
@@ -25,9 +15,7 @@
   const pacing = $derived(regularSeasonPacingOf(run));
   const calendar = $derived(buildUniverseCalendar(run));
   const nextGame = $derived(calendar.nextGame);
-  const teamById = $derived(
-    new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])),
-  );
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])));
 
   const teamRecords = $derived.by(() => {
     const records = new Map<string, { wins: number; losses: number }>();
@@ -58,9 +46,7 @@
     return map;
   });
 
-  const nextOpponent = $derived(
-    nextGame === null ? null : (teamById.get(nextGame.opponentTeamId) ?? null),
-  );
+  const nextOpponent = $derived(nextGame === null ? null : (teamById.get(nextGame.opponentTeamId) ?? null));
   const awayTeam = $derived.by((): FranchiseUniverseTeam | null => {
     if (nextGame === null) return null;
     if (nextGame.isHome) {
@@ -117,19 +103,13 @@
     </span>
     <div class="hs-marquee-team-copy">
       <div class="hs-marquee-team-top">
-        <span class="hs-marquee-abbr text-[var(--hs-ink)] font-display font-extrabold"
-          >{team.abbreviation}</span
-        >
+        <span class="hs-marquee-abbr text-[var(--hs-ink)] font-display font-extrabold">{team.abbreviation}</span>
         {#if isUser}
           <span class="hs-marquee-you rounded-full font-extrabold uppercase">You</span>
         {/if}
       </div>
-      <strong class="hs-marquee-name text-[var(--hs-muted)] hs-type-ui font-semibold truncate"
-        >{team.displayName}</strong
-      >
-      <div
-        class="hs-marquee-team-meta flex flex-wrap items-center text-[var(--hs-dim)] font-mono hs-type-label"
-      >
+      <strong class="hs-marquee-name text-[var(--hs-muted)] hs-type-ui font-semibold truncate">{team.displayName}</strong>
+      <div class="hs-marquee-team-meta flex flex-wrap items-center text-[var(--hs-dim)] font-mono hs-type-label">
         <span class="text-[var(--hs-ink)] font-bold">{rec.wins}–{rec.losses}</span>
         {#if seed !== undefined}
           <span>{team.conference === 'east' ? 'East' : 'West'} #{seed}</span>
@@ -146,9 +126,7 @@
     aria-label={`Next game: ${awayTeam.displayName} at ${homeTeam.displayName}, ${nextGame.dateLabel}, game ${nextGame.slot} of ${pacing.totalGames}`}
   >
     <div class="hs-marquee-top">
-      <p
-        class="hs-marquee-kicker inline-flex flex-wrap items-center m-0 text-[var(--hs-muted)] font-mono hs-type-ui font-bold uppercase"
-      >
+      <p class="hs-marquee-kicker inline-flex flex-wrap items-center m-0 text-[var(--hs-muted)] font-mono hs-type-ui font-bold uppercase">
         <span class="hs-marquee-live-dot" aria-hidden="true"></span>
         <span>Next game</span>
         <span class="hs-meta-sep" aria-hidden="true">·</span>
@@ -162,27 +140,15 @@
       <div class="hs-marquee-teams hs-enter-fast">
         {@render teamSpotlight(awayTeam, 'away')}
         <div class="hs-marquee-center" aria-hidden="true">
-          <span class="hs-marquee-at text-[var(--hs-dim)] font-display font-extrabold leading-none"
-            >@</span
-          >
-          <span
-            class="hs-marquee-date text-[var(--hs-muted)] hs-type-micro font-bold whitespace-nowrap"
-            >{nextGame.dateLabel}</span
-          >
-          <span class="hs-marquee-slot text-[var(--hs-dim)] font-mono"
-            >G{nextGame.slot} / {pacing.totalGames}</span
-          >
+          <span class="hs-marquee-at text-[var(--hs-dim)] font-display font-extrabold leading-none">@</span>
+          <span class="hs-marquee-date text-[var(--hs-muted)] hs-type-micro font-bold whitespace-nowrap">{nextGame.dateLabel}</span>
+          <span class="hs-marquee-slot text-[var(--hs-dim)] font-mono">G{nextGame.slot} / {pacing.totalGames}</span>
         </div>
         {@render teamSpotlight(homeTeam, 'home')}
       </div>
     {/key}
 
-    <p
-      class="hs-marquee-live"
-      role="status"
-      aria-live="polite"
-      data-hidden={liveStatus === null ? 'true' : undefined}
-    >
+    <p class="hs-marquee-live" role="status" aria-live="polite" data-hidden={liveStatus === null ? 'true' : undefined}>
       <span class="hs-marquee-live-dot" aria-hidden="true"></span>
       <span>{liveStatus ?? ''}</span>
     </p>
@@ -191,14 +157,9 @@
   <section class="hs-marquee hs-glass" aria-label="Regular season complete">
     <div class="hs-marquee-empty">
       <p class="hs-label text-[var(--hs-rim-text)]">Regular season · {run.seasonKey}</p>
-      <h2
-        class="hs-marquee-empty-title m-0 text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase"
-      >
-        Season complete
-      </h2>
+      <h2 class="hs-marquee-empty-title m-0 text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase">Season complete</h2>
       <p class="hs-body max-w-[52ch]">
-        All {pacing.totalGames} regular-season games are in the books. Keep an eye on the standings while
-        the postseason picture settles.
+        All {pacing.totalGames} regular-season games are in the books. Keep an eye on the standings while the postseason picture settles.
       </p>
       <Button tone="primary" class="hs-sim-cta" onclick={() => controller.setTab('league')}>
         View league <ArrowRight size={15} aria-hidden="true" />

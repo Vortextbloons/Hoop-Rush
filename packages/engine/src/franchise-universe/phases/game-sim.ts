@@ -1,14 +1,58 @@
-import type { EraSimulationProfile, FranchiseId, UniverseGameBoxScoreLine, UniverseGameLineups, UniverseGameSummary, UniversePlayer, UniversePlayerHealth, UniversePlayerSeasonStats, UniverseState, UniverseTeamHealth, PlayerId, SimulationPlayer } from '@hoop-rush/data-contracts';
-import { FULL_COURT_MAX_ROTATION_PLAYERS, UNIVERSE_TWO_WAY_GAME_LIMIT, universeGamePlaybackSchema, type UniverseGamePlayback } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  FranchiseId,
+  UniverseGameBoxScoreLine,
+  UniverseGameLineups,
+  UniverseGameSummary,
+  UniversePlayer,
+  UniversePlayerHealth,
+  UniversePlayerSeasonStats,
+  UniverseState,
+  UniverseTeamHealth,
+  PlayerId,
+  SimulationPlayer,
+} from '@hoop-rush/data-contracts';
+import {
+  FULL_COURT_MAX_ROTATION_PLAYERS,
+  UNIVERSE_TWO_WAY_GAME_LIMIT,
+  universeGamePlaybackSchema,
+  type UniverseGamePlayback,
+} from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { createRng } from '../../sim/rng.ts';
 import { leagueGameStrain, recoverLeagueFatigueWithProfile } from '../../league/health.ts';
 import { cpuRotationFor, ensurePositiveMinutes, pickStarters } from '../../league/rotation.ts';
 import { buildRoundRobinSeasonSchedule, type SeasonScheduleGame } from '../../league/schedule.ts';
 import { simulateLeagueGame, toSimulationPlayer, type LeagueGameDescriptor, type LeagueGameResult } from '../../league/season.ts';
-import type { FullCourtGameLineupFacts, FullCourtGameResult, FullCourtInGameInjury, FullCourtTeamGameInput } from '../../league-game/game.ts';
+import type {
+  FullCourtGameLineupFacts,
+  FullCourtGameResult,
+  FullCourtInGameInjury,
+  FullCourtTeamGameInput,
+} from '../../league-game/game.ts';
 import { buildFullCourtGameLineupsFromFacts } from '../../league-game/report.ts';
-import { UNIVERSE_POST_GAME_INJURY_SHARE, advanceUniverseInjuryAfterMissedGame, advanceUniverseReturnAfterGame, applyUniverseInjuryToHealth, applyPermanentInjuryWear, createUniverseInjuryEvent, emptyUniversePlayerHealth, expireUniverseRestAfterGame, universeHealthSettingsOf, universeInGameInjuryHazardFor, universeInjuryProbabilityFor, universeRecoveryScaleOf, universeRestingForDay, universeTrainingIntensityOf, universeTrainingProfileOf, normalizeUniversePlayerHealth, recordUniverseInjuryEvent, recordUniverseRecentLoad, sampleUniverseInjury, updateUniverseTrainingLoadAfterGame } from '../health.ts';
+import {
+  UNIVERSE_POST_GAME_INJURY_SHARE,
+  advanceUniverseInjuryAfterMissedGame,
+  advanceUniverseReturnAfterGame,
+  applyUniverseInjuryToHealth,
+  applyPermanentInjuryWear,
+  createUniverseInjuryEvent,
+  emptyUniversePlayerHealth,
+  expireUniverseRestAfterGame,
+  universeHealthSettingsOf,
+  universeInGameInjuryHazardFor,
+  universeInjuryProbabilityFor,
+  universeRecoveryScaleOf,
+  universeRestingForDay,
+  universeTrainingIntensityOf,
+  universeTrainingProfileOf,
+  normalizeUniversePlayerHealth,
+  recordUniverseInjuryEvent,
+  recordUniverseRecentLoad,
+  sampleUniverseInjury,
+  updateUniverseTrainingLoadAfterGame,
+} from '../health.ts';
 import { universeGameInjurySeed, universeGameSeed, universeScheduleSeed } from '../seeds.ts';
 
 import { clamp, compareIds, round1, round2 } from '../util.ts';
@@ -29,9 +73,7 @@ export function scheduleForState(state: UniverseState): SeasonScheduleGame[] {
 }
 
 export function teamRosterOf(state: UniverseState, teamId: string): UniversePlayer[] {
-  return state.players
-    .filter((player) => player.teamId === teamId)
-    .sort((left, right) => compareIds(left.playerId, right.playerId));
+  return state.players.filter((player) => player.teamId === teamId).sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 
 function rostersByTeamOf(state: UniverseState): Map<string, UniversePlayer[]> {
@@ -50,11 +92,7 @@ function rostersByTeamOf(state: UniverseState): Map<string, UniversePlayer[]> {
   return grouped;
 }
 
-function ensureTeamHealthRecord(
-  state: UniverseState,
-  teamId: string,
-  roster: readonly UniversePlayer[],
-): UniverseTeamHealth {
+function ensureTeamHealthRecord(state: UniverseState, teamId: string, roster: readonly UniversePlayer[]): UniverseTeamHealth {
   const existing = state.season.health[teamId];
   if (existing !== undefined && existing.teamId === teamId) {
     let needsRebuild = false;
@@ -85,15 +123,9 @@ function ensureTeamHealthRecord(
   for (const player of roster) {
     const previous = existing?.players[player.playerId];
     players[player.playerId] =
-      previous === undefined
-        ? emptyUniversePlayerHealth(player.playerId)
-        : normalizeUniversePlayerHealth(previous);
+      previous === undefined ? emptyUniversePlayerHealth(player.playerId) : normalizeUniversePlayerHealth(previous);
   }
-  const next: UniverseTeamHealth = {
-    teamId: teamId as UniverseTeamHealth['teamId'],
-    players,
-    trainingLoad: existing?.trainingLoad ?? 20,
-  };
+  const next: UniverseTeamHealth = { teamId: teamId as UniverseTeamHealth['teamId'], players, trainingLoad: existing?.trainingLoad ?? 20 };
   state.season.health[teamId] = next;
   return next;
 }
@@ -105,10 +137,7 @@ export function ensureHealthForRoster(state: UniverseState): void {
   }
 }
 
-function ensureTeamHealthEntry(
-  state: UniverseState,
-  teamId: string,
-): UniverseTeamHealth | undefined {
+function ensureTeamHealthEntry(state: UniverseState, teamId: string): UniverseTeamHealth | undefined {
   if (!state.teams.some((team) => team.teamId === teamId)) {
     return state.season.health[teamId];
   }
@@ -143,16 +172,11 @@ const REGULATION_TEAM_MINUTES = 240;
  * Already-legal distributions pass through untouched, so ordinary seeded
  * rotations are preserved; only defective targets are repaired.
  */
-function legalizeMinuteTargets(
-  selected: readonly UniversePlayer[],
-  targets: Readonly<Record<string, number>>,
-): Record<string, number> {
+function legalizeMinuteTargets(selected: readonly UniversePlayer[], targets: Readonly<Record<string, number>>): Record<string, number> {
   const legal: Record<string, number> = {};
   for (const player of selected) {
     const raw = targets[player.playerId] ?? 0;
-    legal[player.playerId] = Number.isFinite(raw)
-      ? Math.max(0, Math.min(LEGAL_MINUTE_CAP, Math.round(raw)))
-      : 0;
+    legal[player.playerId] = Number.isFinite(raw) ? Math.max(0, Math.min(LEGAL_MINUTE_CAP, Math.round(raw))) : 0;
   }
   if (selected.length < 5) return legal;
   const byMinutesDesc = (left: UniversePlayer, right: UniversePlayer): number =>
@@ -161,17 +185,13 @@ function legalizeMinuteTargets(
     compareIds(left.playerId, right.playerId);
   let sum = selected.reduce((total, player) => total + (legal[player.playerId] ?? 0), 0);
   while (sum > REGULATION_TEAM_MINUTES) {
-    const donor = [...selected]
-      .sort(byMinutesDesc)
-      .find((player) => (legal[player.playerId] ?? 0) > 0);
+    const donor = [...selected].sort(byMinutesDesc).find((player) => (legal[player.playerId] ?? 0) > 0);
     if (donor === undefined) break;
     legal[donor.playerId] = (legal[donor.playerId] ?? 0) - 1;
     sum -= 1;
   }
   while (sum < REGULATION_TEAM_MINUTES) {
-    const receiver = [...selected]
-      .sort(byMinutesDesc)
-      .find((player) => (legal[player.playerId] ?? 0) < LEGAL_MINUTE_CAP);
+    const receiver = [...selected].sort(byMinutesDesc).find((player) => (legal[player.playerId] ?? 0) < LEGAL_MINUTE_CAP);
     if (receiver === undefined) break;
     legal[receiver.playerId] = (legal[receiver.playerId] ?? 0) + 1;
     sum += 1;
@@ -228,10 +248,7 @@ function selectSide(
       selected: [...resolution.selected],
       starters: [...resolution.starters],
       minuteTargets: Object.fromEntries(
-        resolution.selected.map((player) => [
-          player.playerId,
-          resolution.minuteTargets[player.playerId] ?? 0,
-        ]),
+        resolution.selected.map((player) => [player.playerId, resolution.minuteTargets[player.playerId] ?? 0]),
       ),
       injuredAtStart,
       restingAtStart,
@@ -248,9 +265,7 @@ function selectSide(
           roster
             .filter(
               (player) =>
-                player.rosterSlot === 'two-way' &&
-                (teamHealth.players[player.playerId]?.gamesPlayed ?? 0) >=
-                  UNIVERSE_TWO_WAY_GAME_LIMIT,
+                player.rosterSlot === 'two-way' && (teamHealth.players[player.playerId]?.gamesPlayed ?? 0) >= UNIVERSE_TWO_WAY_GAME_LIMIT,
             )
             .map((player) => player.playerId as string),
         )
@@ -266,8 +281,7 @@ function selectSide(
       .filter((player) => !eligible.includes(player))
       .sort(
         (left, right) =>
-          right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-          compareIds(left.playerId, right.playerId),
+          right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
       );
     const extra = [...eligible];
     for (const player of injured) {
@@ -300,24 +314,19 @@ function selectSide(
       .filter((player) => (labPlan.minuteTargets[player.playerId] ?? 0) > 0)
       .sort(
         (left, right) =>
-          (labPlan.minuteTargets[right.playerId] ?? 0) -
-            (labPlan.minuteTargets[left.playerId] ?? 0) ||
+          (labPlan.minuteTargets[right.playerId] ?? 0) - (labPlan.minuteTargets[left.playerId] ?? 0) ||
           right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
           compareIds(left.playerId, right.playerId),
       );
     if (customSelected.length >= 5) {
       const cappedSelected =
-        customSelected.length > FULL_COURT_MAX_ROTATION_PLAYERS
-          ? customSelected.slice(0, FULL_COURT_MAX_ROTATION_PLAYERS)
-          : customSelected;
+        customSelected.length > FULL_COURT_MAX_ROTATION_PLAYERS ? customSelected.slice(0, FULL_COURT_MAX_ROTATION_PLAYERS) : customSelected;
       const rawTargets: Record<string, number> = {};
       for (const player of cappedSelected) {
         rawTargets[player.playerId] = labPlan.minuteTargets[player.playerId] ?? 0;
       }
       const legal = legalizeMinuteTargets(cappedSelected, rawTargets);
-      const map = new Map(
-        cappedSelected.map((player) => [player.playerId, legal[player.playerId] ?? 0]),
-      );
+      const map = new Map(cappedSelected.map((player) => [player.playerId, legal[player.playerId] ?? 0]));
       const requestedStarters = (labPlan.starters ?? []).filter((playerId) =>
         cappedSelected.some((player) => player.playerId === playerId),
       );
@@ -356,9 +365,7 @@ function selectSide(
     rawMinuteTargets[player.playerId] = allocation[index] ?? 0;
   });
   const legalTargets = legalizeMinuteTargets(selected, rawMinuteTargets);
-  const cappedMap = new Map(
-    selected.map((player) => [player.playerId, legalTargets[player.playerId] ?? 0]),
-  );
+  const cappedMap = new Map(selected.map((player) => [player.playerId, legalTargets[player.playerId] ?? 0]));
   applyUniverseReturnMinuteLimits(selected, cappedMap, teamHealth, new Set());
   const minuteTargets: Record<string, number> = Object.fromEntries(cappedMap);
   const rankedByMinutes = [...selected].sort(
@@ -419,9 +426,7 @@ function simulationPlayerFor(state: UniverseState, player: UniversePlayer): Simu
   const simPlayer = toSimulationPlayer(player);
   const adjusted = moodAdjustedRatings(state, player);
   const candidate: SimulationPlayer =
-    adjusted === undefined
-      ? simPlayer
-      : { ...simPlayer, ratings: adjusted.ratings, tendencies: adjusted.tendencies };
+    adjusted === undefined ? simPlayer : { ...simPlayer, ratings: adjusted.ratings, tendencies: adjusted.tendencies };
   universeSimulationPlayerCache.set(player, {
     player: candidate,
     chemistry,
@@ -445,12 +450,7 @@ function teamInput(state: UniverseState, side: SelectedSide): FullCourtTeamGameI
   const minuteLimits: Record<string, number> = {};
   for (const player of side.selected) {
     const entry = teamHealth?.players[player.playerId];
-    if (
-      entry !== undefined &&
-      (entry.returnGamesRemaining ?? 0) > 0 &&
-      entry.minutesLimit !== null &&
-      entry.minutesLimit !== undefined
-    ) {
+    if (entry !== undefined && (entry.returnGamesRemaining ?? 0) > 0 && entry.minutesLimit !== null && entry.minutesLimit !== undefined) {
       minuteLimits[player.playerId] = entry.minutesLimit;
     }
   }
@@ -478,15 +478,8 @@ function teamInput(state: UniverseState, side: SelectedSide): FullCourtTeamGameI
   };
 }
 
-function recoverBeforeTipoff(
-  state: UniverseState,
-  teamId: string,
-  dayOffset: number,
-  experiment?: UniverseRuntimeHooks,
-): number {
-  const previous = state.season.games.findLast(
-    (game) => game.homeTeamId === teamId || game.awayTeamId === teamId,
-  );
+function recoverBeforeTipoff(state: UniverseState, teamId: string, dayOffset: number, experiment?: UniverseRuntimeHooks): number {
+  const previous = state.season.games.findLast((game) => game.homeTeamId === teamId || game.awayTeamId === teamId);
   const gapDays = previous === undefined ? 0 : Math.max(0, dayOffset - previous.dayOffset);
   const teamHealth = state.season.health[teamId];
   const teamControlled = experiment?.allTeamsAi === true ? false : teamId === state.userTeamId;
@@ -499,11 +492,7 @@ function recoverBeforeTipoff(
   return gapDays;
 }
 
-function ensurePlayerStats(
-  rows: UniversePlayerSeasonStats[],
-  playerId: PlayerId,
-  teamId: FranchiseId,
-): UniversePlayerSeasonStats {
+function ensurePlayerStats(rows: UniversePlayerSeasonStats[], playerId: PlayerId, teamId: FranchiseId): UniversePlayerSeasonStats {
   let entry = rows.find((row) => row.playerId === playerId);
   if (entry === undefined) {
     entry = {
@@ -569,11 +558,7 @@ function isFinalsGame(state: UniverseState, descriptor: LeagueGameDescriptor): b
   return descriptor.round === state.playoffs.totalRounds;
 }
 
-function applyFinalsStats(
-  state: UniverseState,
-  descriptor: LeagueGameDescriptor,
-  result: LeagueGameResult,
-): void {
+function applyFinalsStats(state: UniverseState, descriptor: LeagueGameDescriptor, result: LeagueGameResult): void {
   if (!isFinalsGame(state, descriptor)) return;
   state.season.finalsPlayerStats ??= [];
   accumulateBoxStats(state.season.finalsPlayerStats, result);
@@ -634,8 +619,7 @@ function applyInGameInjuries(
       side.selected.find((candidate) => candidate.playerId === injury.playerId) ??
       state.players.find((candidate) => candidate.playerId === injury.playerId);
     if (player === undefined) continue;
-    const teamControlled =
-      experiment?.allTeamsAi === true ? false : injury.teamId === state.userTeamId;
+    const teamControlled = experiment?.allTeamsAi === true ? false : injury.teamId === state.userTeamId;
     const trainingIntensity = experiment?.trainingIntensityFor?.(injury.teamId) ?? undefined;
     const outcome = sampleUniverseInjury(injuryRng, {
       state,
@@ -692,8 +676,7 @@ function applyPostGameHealth(
     const teamHealthPlayers = teamHealth.players;
     const minutesByPlayer = minutesByTeamPlayer.get(side.teamId) ?? new Map<string, number>();
     const roster = teamRosterOf(state, side.teamId);
-    const teamControlled =
-      experiment?.allTeamsAi === true ? false : side.teamId === state.userTeamId;
+    const teamControlled = experiment?.allTeamsAi === true ? false : side.teamId === state.userTeamId;
     const trainingIntensity = experiment?.trainingIntensityFor?.(side.teamId) ?? undefined;
     const injuryRiskScale = experiment?.injuryRiskScaleFor?.(side.teamId) ?? undefined;
     const training = universeTrainingProfileOf(state, teamControlled, trainingIntensity);
@@ -716,13 +699,7 @@ function applyPostGameHealth(
       }
       if (wasInjured) {
         health.gamesMissed += 1;
-        advanceUniverseInjuryAfterMissedGame(
-          state,
-          player,
-          health,
-          teamControlled,
-          trainingIntensity,
-        );
+        advanceUniverseInjuryAfterMissedGame(state, player, health, teamControlled, trainingIntensity);
       }
       expireUniverseRestAfterGame(health, descriptor.dayOffset);
     }
@@ -753,9 +730,7 @@ function applyPostGameHealth(
         }) * UNIVERSE_POST_GAME_INJURY_SHARE,
       );
       if (!injuryRng.chance(probability)) continue;
-      const healthyCount = roster.filter(
-        (candidate) => (teamHealthPlayers[candidate.playerId]?.injuryGamesRemaining ?? 0) === 0,
-      ).length;
+      const healthyCount = roster.filter((candidate) => (teamHealthPlayers[candidate.playerId]?.injuryGamesRemaining ?? 0) === 0).length;
       if (healthyCount <= 6) continue;
       const outcome = sampleUniverseInjury(injuryRng, {
         state,
@@ -789,8 +764,7 @@ function applyPostGameHealth(
         : experiment.allTeamsAi === true
           ? trainingIntensity !== undefined
           : teamControlled || trainingIntensity !== undefined;
-    const trainingIntensityForLoad =
-      trainingIntensity ?? (teamControlled ? universeTrainingIntensityOf(state) : 'standard');
+    const trainingIntensityForLoad = trainingIntensity ?? (teamControlled ? universeTrainingIntensityOf(state) : 'standard');
     teamHealth.trainingLoad = updateUniverseTrainingLoadAfterGame({
       current: teamHealth.trainingLoad,
       isUser: trainingControlled,
@@ -813,8 +787,7 @@ function compactBoxScoreForUserGame(
   result: LeagueGameResult,
   sides: ReadonlyArray<SelectedSide>,
 ): UniverseGameBoxScoreLine[] | undefined {
-  const isUserGame =
-    result.homeTeamId === state.userTeamId || result.awayTeamId === state.userTeamId;
+  const isUserGame = result.homeTeamId === state.userTeamId || result.awayTeamId === state.userTeamId;
   if (!isUserGame) return undefined;
   const displayNameByPlayerId = new Map<string, string>();
   for (const side of sides) {
@@ -857,18 +830,8 @@ function compactUserGameLineups(
   gameId: string,
   userSide: 'home' | 'away',
 ): UniverseGameLineups {
-  const summary = buildFullCourtGameLineupsFromFacts({
-    kind: 'played',
-    gameId,
-    userSide,
-    result,
-    facts,
-  });
-  return {
-    side: summary.side,
-    pairs: summary.pairs,
-    omittedPairs: summary.omittedPairs,
-  };
+  const summary = buildFullCourtGameLineupsFromFacts({ kind: 'played', gameId, userSide, result, facts });
+  return { side: summary.side, pairs: summary.pairs, omittedPairs: summary.omittedPairs };
 }
 
 export interface UniverseGameSimulation {
@@ -889,28 +852,12 @@ export function simulateUniverseGame(
   ensureHealthForRoster(state);
   const experiment = options?.experiment;
   const seed = universeGameSeed(state.runSeed, state.seasonYear, descriptor.gameId);
-  const gameNumber =
-    descriptor.phase === 'regular'
-      ? descriptor.slot
-      : 100 + (descriptor.round ?? 1) * 10 + (descriptor.gameOrdinal ?? 1);
-  const externalLabGame =
-    options?.experiment?.gameExperimentFor?.({
-      state,
-      descriptor,
-      profile,
-      gameNumber,
-    }) ?? null;
+  const gameNumber = descriptor.phase === 'regular' ? descriptor.slot : 100 + (descriptor.round ?? 1) * 10 + (descriptor.gameOrdinal ?? 1);
+  const externalLabGame = options?.experiment?.gameExperimentFor?.({ state, descriptor, profile, gameNumber }) ?? null;
   const labGame =
     externalLabGame ??
     (universeCoachingExperimentApplies(state, descriptor.homeTeamId, descriptor.awayTeamId)
-      ? createUniverseCoachingExperiment({
-          state,
-          descriptor,
-          seed,
-          gameNumber,
-          emit: () => {},
-          stats: createCoachingRuntimeStats(),
-        })
+      ? createUniverseCoachingExperiment({ state, descriptor, seed, gameNumber, emit: () => {}, stats: createCoachingRuntimeStats() })
       : null);
   const homeSide = selectSide(
     state,
@@ -930,23 +877,9 @@ export function simulateUniverseGame(
     profile,
     labGame,
   );
-  const homeGap = recoverBeforeTipoff(
-    state,
-    descriptor.homeTeamId,
-    descriptor.dayOffset,
-    experiment,
-  );
-  const awayGap = recoverBeforeTipoff(
-    state,
-    descriptor.awayTeamId,
-    descriptor.dayOffset,
-    experiment,
-  );
-  const applyTeamPlan = (
-    input: FullCourtTeamGameInput,
-    side: 'home' | 'away',
-    selectedSide: SelectedSide,
-  ): FullCourtTeamGameInput => {
+  const homeGap = recoverBeforeTipoff(state, descriptor.homeTeamId, descriptor.dayOffset, experiment);
+  const awayGap = recoverBeforeTipoff(state, descriptor.awayTeamId, descriptor.dayOffset, experiment);
+  const applyTeamPlan = (input: FullCourtTeamGameInput, side: 'home' | 'away', selectedSide: SelectedSide): FullCourtTeamGameInput => {
     const plan =
       labGame?.teamPlan?.({
         state,
@@ -963,14 +896,9 @@ export function simulateUniverseGame(
       }) ?? null;
     if (plan === null) return input;
     const selectedIds = new Set(selectedSide.selected.map((player) => player.playerId as string));
-    const closingFive =
-      plan.closingFive === undefined
-        ? undefined
-        : plan.closingFive.filter((playerId) => selectedIds.has(playerId));
+    const closingFive = plan.closingFive === undefined ? undefined : plan.closingFive.filter((playerId) => selectedIds.has(playerId));
     const rotation =
-      closingFive !== undefined && new Set(closingFive).size === 5
-        ? { ...(input.rotation ?? {}), closingFive }
-        : input.rotation;
+      closingFive !== undefined && new Set(closingFive).size === 5 ? { ...(input.rotation ?? {}), closingFive } : input.rotation;
     return {
       ...input,
       ...(plan.tactics === undefined ? {} : { tactics: plan.tactics }),
@@ -982,12 +910,7 @@ export function simulateUniverseGame(
   const awayInput = applyTeamPlan(teamInput(state, awaySide), 'away', awaySide);
   const homeHazards = inGameHazardsFor(state, homeSide, descriptor, homeGap, experiment);
   const awayHazards = inGameHazardsFor(state, awaySide, descriptor, awayGap, experiment);
-  const userSide =
-    descriptor.homeTeamId === state.userTeamId
-      ? 'home'
-      : descriptor.awayTeamId === state.userTeamId
-        ? 'away'
-        : null;
+  const userSide = descriptor.homeTeamId === state.userTeamId ? 'home' : descriptor.awayTeamId === state.userTeamId ? 'away' : null;
   const isUserGame = userSide !== null;
   const record = options?.record === true && isUserGame;
   const { result, raw, tape, lineupFacts, inGameInjuries } = simulateLeagueGame({
@@ -1005,21 +928,12 @@ export function simulateUniverseGame(
     ...(labGame?.coach === undefined ? {} : { coach: labGame.coach }),
     inGameInjuryHazards: { home: homeHazards, away: awayHazards },
   });
-  const injuryRng = createRng(
-    universeGameInjurySeed(state.runSeed, state.seasonYear, descriptor.gameId),
-  );
+  const injuryRng = createRng(universeGameInjurySeed(state.runSeed, state.seasonYear, descriptor.gameId));
   const sidesByTeam = new Map<string, SelectedSide>([
     [homeSide.teamId, homeSide],
     [awaySide.teamId, awaySide],
   ]);
-  const inGameInjuredByTeam = applyInGameInjuries(
-    state,
-    descriptor,
-    inGameInjuries,
-    sidesByTeam,
-    injuryRng,
-    experiment,
-  );
+  const inGameInjuredByTeam = applyInGameInjuries(state, descriptor, inGameInjuries, sidesByTeam, injuryRng, experiment);
   applyPostGameHealth(
     state,
     descriptor,
@@ -1032,20 +946,14 @@ export function simulateUniverseGame(
     injuryRng,
     experiment,
   );
-  if (
-    descriptor.phase === 'playoff' &&
-    state.season.regularPlayerStats === undefined &&
-    state.season.completedRegularSlots >= 82
-  ) {
+  if (descriptor.phase === 'playoff' && state.season.regularPlayerStats === undefined && state.season.completedRegularSlots >= 82) {
     state.season.regularPlayerStats = state.season.playerStats.map((row) => ({ ...row }));
   }
   applyBoxStats(state, result);
   applyFinalsStats(state, descriptor, result);
   const boxScore = compactBoxScoreForUserGame(state, result, [homeSide, awaySide]);
   const lineups =
-    userSide !== null && lineupFacts !== null
-      ? compactUserGameLineups(raw, lineupFacts, descriptor.gameId, userSide)
-      : undefined;
+    userSide !== null && lineupFacts !== null ? compactUserGameLineups(raw, lineupFacts, descriptor.gameId, userSide) : undefined;
   const summary: UniverseGameSummary = {
     gameId: result.gameId,
     phase: result.phase,
@@ -1059,30 +967,21 @@ export function simulateUniverseGame(
     homePoints: result.homePoints,
     awayPoints: result.awayPoints,
     overtimePeriods: result.overtimePeriods,
-    largestDeficit: {
-      home: result.largestDeficit.home,
-      away: result.largestDeficit.away,
-    },
+    largestDeficit: { home: result.largestDeficit.home, away: result.largestDeficit.away },
     ...(boxScore === undefined ? {} : { boxScore }),
     ...(lineups === undefined ? {} : { lineups }),
   };
   state.season.games.push(summary);
-  const playback =
-    record && tape !== null && tape.length > 0
-      ? universeGamePlaybackSchema.parse({ result: raw, tape })
-      : null;
+  const playback = record && tape !== null && tape.length > 0 ? universeGamePlaybackSchema.parse({ result: raw, tape }) : null;
   return { summary, result, playback };
 }
 
-export function universePlayerStatsMap(
-  state: UniverseState,
-): Map<string, UniversePlayerSeasonStats> {
+export function universePlayerStatsMap(state: UniverseState): Map<string, UniversePlayerSeasonStats> {
   return new Map(state.season.playerStats.map((row) => [row.playerId, row]));
 }
 
 export function formatStatLine(stats: UniversePlayerSeasonStats): string {
   const games = stats.gamesPlayed;
-  const perGame = (value: number): string =>
-    games === 0 ? '0.0' : round1(value / games).toFixed(1);
+  const perGame = (value: number): string => (games === 0 ? '0.0' : round1(value / games).toFixed(1));
   return `${perGame(stats.points)} PPG · ${perGame(stats.rebounds)} RPG · ${perGame(stats.assists)} APG`;
 }

@@ -14,18 +14,8 @@
   import { seasonStatColumns } from '#lib/components/season-stat-columns.js';
   import { formatPositions } from '#lib/player-positions.js';
   import type { DraftPresentation } from '#lib/draft-presentation.js';
-  import type {
-    FixedFivePlayerStatLine,
-    FixedFivePlayerStats,
-  } from '#lib/features/fixed-five/fixed-five-player-stats.js';
-  import {
-    oneDecimal,
-    percentOneDecimal,
-    perGameText,
-    trueShootingPct,
-    usagePct,
-    usagePossessions,
-  } from '#lib/format.js';
+  import type { FixedFivePlayerStatLine, FixedFivePlayerStats } from '#lib/features/fixed-five/fixed-five-player-stats.js';
+  import { oneDecimal, percentOneDecimal, perGameText, trueShootingPct, usagePct, usagePossessions } from '#lib/format.js';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import ActionRow from '#lib/components/ui/ActionRow.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -97,9 +87,7 @@
     { value: 'you', label: 'You' },
     { value: 'opp', label: 'Opponent' },
   ] as const;
-  const statsPid = $derived<'p1' | 'p2'>(
-    statsSide === 'you' ? selfId : selfId === 'p1' ? 'p2' : 'p1',
-  );
+  const statsPid = $derived<'p1' | 'p2'>(statsSide === 'you' ? selfId : selfId === 'p1' ? 'p2' : 'p1');
   const statsEntries = $derived(statsPid === 'p1' ? p1Rows : p2Rows);
   const statsLines = $derived.by((): Map<string, FixedFivePlayerStatLine> => {
     const lines = stats ? (statsPid === 'p1' ? stats.p1 : stats.p2) : [];
@@ -107,17 +95,11 @@
   });
   const statsRows = $derived.by((): StatsRow[] | null => {
     if (statsState !== 'ready' || !stats) return null;
-    return statsEntries.map((entry, slotIndex) => ({
-      slotIndex,
-      entry,
-      line: entry ? statsLines.get(entry.playerId) : undefined,
-    }));
+    return statsEntries.map((entry, slotIndex) => ({ slotIndex, entry, line: entry ? statsLines.get(entry.playerId) : undefined }));
   });
   const statsTeamUsage = $derived(
     [...statsLines.values()].reduce(
-      (total, line) =>
-        total +
-        usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers),
+      (total, line) => total + usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers),
       0,
     ),
   );
@@ -135,36 +117,18 @@
     steals: (row) => (row.line ? statValue(row.line.steals, row.line.games) : '—'),
     blocks: (row) => (row.line ? statValue(row.line.blocks, row.line.games) : '—'),
     turnovers: (row) => (row.line ? statValue(row.line.turnovers, row.line.games) : '—'),
-    fgPct: (row) =>
-      row.line ? pctStr(row.line.fieldGoalsMade, row.line.fieldGoalsAttempted) : '—',
+    fgPct: (row) => (row.line ? pctStr(row.line.fieldGoalsMade, row.line.fieldGoalsAttempted) : '—'),
     threePct: (row) => (row.line ? pctStr(row.line.threesMade, row.line.threesAttempted) : '—'),
-    ftPct: (row) =>
-      row.line ? pctStr(row.line.freeThrowsMade, row.line.freeThrowsAttempted) : '—',
-    tsPct: (row) =>
-      row.line
-        ? trueShootingPct(
-            row.line.points,
-            row.line.fieldGoalsAttempted,
-            row.line.freeThrowsAttempted,
-          )
-        : '—',
+    ftPct: (row) => (row.line ? pctStr(row.line.freeThrowsMade, row.line.freeThrowsAttempted) : '—'),
+    tsPct: (row) => (row.line ? trueShootingPct(row.line.points, row.line.fieldGoalsAttempted, row.line.freeThrowsAttempted) : '—'),
     usagePct: (row) =>
       row.line
-        ? usagePct(
-            usagePossessions(
-              row.line.fieldGoalsAttempted,
-              row.line.freeThrowsAttempted,
-              row.line.turnovers,
-            ),
-            statsTeamUsage,
-          )
+        ? usagePct(usagePossessions(row.line.fieldGoalsAttempted, row.line.freeThrowsAttempted, row.line.turnovers), statsTeamUsage)
         : '—',
   });
   const modeLabel = $derived(mode === 'duel' ? 'Duel · Best of 7' : 'Season · 82 games');
   const modeDetailLabel = $derived(modeDetail ?? modeLabel);
-  const youWon = $derived(
-    result.competition === 'duel' ? result.winner === selfId : result.ranking[0] === selfId,
-  );
+  const youWon = $derived(result.competition === 'duel' ? result.winner === selfId : result.ranking[0] === selfId);
   const shared = $derived(result.competition === 'shared-82' ? result : null);
   const duel = $derived(result.competition === 'duel' ? result : null);
   const youShared = $derived(shared?.participants.find((p) => p.participantId === selfId) ?? null);
@@ -172,68 +136,46 @@
   function laneName(id: 'p1' | 'p2'): string {
     return id === selfId ? 'You' : 'Opponent';
   }
-  const duelScores = $derived.by(
-    (): Array<{
-      gameNumber: number;
-      youScore: number | null;
-      oppScore: number | null;
-      won: boolean;
-    }> => {
-      if (!duel) return [];
-      const duelEntries = entries
-        .filter((e) => e.tag === 'duel')
-        .slice()
-        .sort((a, b) => a.game.gameNumber - b.game.gameNumber);
-      return duel.games.map((g) => {
-        const entry = duelEntries.find((e) => e.game.gameNumber === g.gameNumber);
-        let youScore: number | null = null;
-        let oppScore: number | null = null;
-        if (entry) {
-          const homeIsSelf = entry.game.home.teamId === selfId;
-          youScore = homeIsSelf ? entry.game.home.box.points : entry.game.away.box.points;
-          oppScore = homeIsSelf ? entry.game.away.box.points : entry.game.home.box.points;
-        }
-        return { gameNumber: g.gameNumber, youScore, oppScore, won: g.winner === selfId };
-      });
-    },
-  );
-  const h2hScores = $derived.by(
-    (): Array<{
-      gameNumber: number;
-      youScore: number | null;
-      oppScore: number | null;
-      won: boolean;
-    }> => {
-      if (!shared) return [];
-      const h2hEntries = entries
-        .filter((e) => e.tag === 'h2h')
-        .slice()
-        .sort((a, b) => a.game.gameNumber - b.game.gameNumber);
-      return h2hEntries.map((entry) => {
-        const homeIsSelf = selfId === 'p1';
-        const youScore = homeIsSelf ? entry.game.home.box.points : entry.game.away.box.points;
-        const oppScore = homeIsSelf ? entry.game.away.box.points : entry.game.home.box.points;
-        const won = homeIsSelf ? entry.game.winner === 'home' : entry.game.winner === 'away';
-        return { gameNumber: entry.game.gameNumber, youScore, oppScore, won };
-      });
-    },
-  );
+  const duelScores = $derived.by((): Array<{ gameNumber: number; youScore: number | null; oppScore: number | null; won: boolean }> => {
+    if (!duel) return [];
+    const duelEntries = entries
+      .filter((e) => e.tag === 'duel')
+      .slice()
+      .sort((a, b) => a.game.gameNumber - b.game.gameNumber);
+    return duel.games.map((g) => {
+      const entry = duelEntries.find((e) => e.game.gameNumber === g.gameNumber);
+      let youScore: number | null = null;
+      let oppScore: number | null = null;
+      if (entry) {
+        const homeIsSelf = entry.game.home.teamId === selfId;
+        youScore = homeIsSelf ? entry.game.home.box.points : entry.game.away.box.points;
+        oppScore = homeIsSelf ? entry.game.away.box.points : entry.game.home.box.points;
+      }
+      return { gameNumber: g.gameNumber, youScore, oppScore, won: g.winner === selfId };
+    });
+  });
+  const h2hScores = $derived.by((): Array<{ gameNumber: number; youScore: number | null; oppScore: number | null; won: boolean }> => {
+    if (!shared) return [];
+    const h2hEntries = entries
+      .filter((e) => e.tag === 'h2h')
+      .slice()
+      .sort((a, b) => a.game.gameNumber - b.game.gameNumber);
+    return h2hEntries.map((entry) => {
+      const homeIsSelf = selfId === 'p1';
+      const youScore = homeIsSelf ? entry.game.home.box.points : entry.game.away.box.points;
+      const oppScore = homeIsSelf ? entry.game.away.box.points : entry.game.home.box.points;
+      const won = homeIsSelf ? entry.game.winner === 'home' : entry.game.winner === 'away';
+      return { gameNumber: entry.game.gameNumber, youScore, oppScore, won };
+    });
+  });
 
   const gameRows = $derived(duel ? duelScores : h2hScores);
 
-  const youWins = $derived(
-    duel ? (selfId === 'p1' ? duel.p1Wins : duel.p2Wins) : (youShared?.wins ?? 0),
-  );
+  const youWins = $derived(duel ? (selfId === 'p1' ? duel.p1Wins : duel.p2Wins) : (youShared?.wins ?? 0));
 
-  const oppWins = $derived(
-    duel ? (selfId === 'p1' ? duel.p2Wins : duel.p1Wins) : (oppShared?.wins ?? 0),
-  );
+  const oppWins = $derived(duel ? (selfId === 'p1' ? duel.p2Wins : duel.p1Wins) : (oppShared?.wins ?? 0));
 
-  const gamesPlayedLabel = $derived(
-    duel
-      ? `after ${duel.stoppedAtGame} game${duel.stoppedAtGame === 1 ? '' : 's'}`
-      : 'after 82 games',
-  );
+  const gamesPlayedLabel = $derived(duel ? `after ${duel.stoppedAtGame} game${duel.stoppedAtGame === 1 ? '' : 's'}` : 'after 82 games');
   const seriesNote = $derived(
     duel
       ? Math.max(duel.p1Wins, duel.p2Wins) === 4 && Math.min(duel.p1Wins, duel.p2Wins) === 0
@@ -299,48 +241,23 @@
     const data = comparison;
     if (!data) return null;
     return [
-      {
-        label: 'Points per game',
-        left: perGameText(data.you.points, data.games),
-        right: perGameText(data.opp.points, data.games),
-      },
-      {
-        label: 'FG%',
-        left: pctStr(data.you.fgm, data.you.fga),
-        right: pctStr(data.opp.fgm, data.opp.fga),
-      },
-      {
-        label: '3P%',
-        left: pctStr(data.you.tpm, data.you.tpa),
-        right: pctStr(data.opp.tpm, data.opp.tpa),
-      },
+      { label: 'Points per game', left: perGameText(data.you.points, data.games), right: perGameText(data.opp.points, data.games) },
+      { label: 'FG%', left: pctStr(data.you.fgm, data.you.fga), right: pctStr(data.opp.fgm, data.opp.fga) },
+      { label: '3P%', left: pctStr(data.you.tpm, data.you.tpa), right: pctStr(data.opp.tpm, data.opp.tpa) },
       {
         label: 'TS%',
         left: trueShootingPct(data.you.points, data.you.fga, data.you.fta),
         right: trueShootingPct(data.opp.points, data.opp.fga, data.opp.fta),
       },
-      {
-        label: 'Rebounds per game',
-        left: perGameText(data.you.reb, data.games),
-        right: perGameText(data.opp.reb, data.games),
-      },
-      {
-        label: 'Turnovers per game',
-        left: perGameText(data.you.tov, data.games),
-        right: perGameText(data.opp.tov, data.games),
-      },
+      { label: 'Rebounds per game', left: perGameText(data.you.reb, data.games), right: perGameText(data.opp.reb, data.games) },
+      { label: 'Turnovers per game', left: perGameText(data.you.tov, data.games), right: perGameText(data.opp.tov, data.games) },
     ];
   });
   const seriesRecapGames = $derived(
     duelScores.map((game) => ({
       gameNumber: game.gameNumber,
       won: game.won,
-      score:
-        game.youScore !== null && game.oppScore !== null
-          ? `${game.youScore}–${game.oppScore}`
-          : game.won
-            ? 'W'
-            : 'L',
+      score: game.youScore !== null && game.oppScore !== null ? `${game.youScore}–${game.oppScore}` : game.won ? 'W' : 'L',
     })),
   );
   const summaryDate = $derived.by(() => {
@@ -349,9 +266,7 @@
     if (Number.isNaN(d.getTime())) return '—';
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   });
-  const heroEyebrow = $derived(
-    !verified ? 'Result awaiting verification' : duel ? 'Series complete' : 'Season complete',
-  );
+  const heroEyebrow = $derived(!verified ? 'Result awaiting verification' : duel ? 'Series complete' : 'Season complete');
   function cardStatColumns(line: FixedFivePlayerStatLine): [string, string][][] {
     const perGame = (value: number) => statValue(value, line.games);
     return [
@@ -367,13 +282,7 @@
         ['AST', perGame(line.assists)],
         ['STL', perGame(line.steals)],
         ['BLK / TOV', `${perGame(line.blocks)} / ${perGame(line.turnovers)}`],
-        [
-          'USG%',
-          usagePct(
-            usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers),
-            statsTeamUsage,
-          ),
-        ],
+        ['USG%', usagePct(usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers), statsTeamUsage)],
       ],
     ];
   }
@@ -396,9 +305,7 @@
 {#snippet resultHero()}
   <ResultHero
     score={`${youWins}-${oppWins}`}
-    scoreLabel={duel
-      ? `Series score ${youWins} to ${oppWins}`
-      : `Record ${youWins} wins to ${oppWins}`}
+    scoreLabel={duel ? `Series score ${youWins} to ${oppWins}` : `Record ${youWins} wins to ${oppWins}`}
     caption={seriesNote}
     secondary={gamesPlayedLabel}
     meta={roomCode ? `Room ${roomCode} · ${modeDetailLabel}` : modeDetailLabel}
@@ -409,12 +316,7 @@
 {#snippet resultActions()}
   <ActionRow>
     {#snippet primary()}
-      <Button
-        tone="primary"
-        onclick={() => onRematch?.()}
-        disabled={rematchBusy || rematchWaiting}
-        loading={rematchBusy}
-      >
+      <Button tone="primary" onclick={() => onRematch?.()} disabled={rematchBusy || rematchWaiting} loading={rematchBusy}>
         {rematchBusy ? 'Preparing rematch…' : rematchLabel}
         <ArrowRight size={16} aria-hidden="true" />
       </Button>
@@ -445,33 +347,16 @@
   {:else if shared && youShared && oppShared}
     {@const diffText = (d: number) => `Diff ${d >= 0 ? '+' : ''}${d} · Final`}
     {@const seasonTiles = [
-      {
-        label: 'You',
-        value: `${youShared.wins} - ${youShared.losses}`,
-        note: diffText(youShared.differential),
-      },
-      {
-        label: 'Opp',
-        value: `${oppShared.wins} - ${oppShared.losses}`,
-        note: diffText(oppShared.differential),
-      },
-      {
-        label: 'H2H',
-        value: `${youShared.h2hWins} - ${oppShared.h2hWins}`,
-        note: 'Head to head · Final',
-      },
+      { label: 'You', value: `${youShared.wins} - ${youShared.losses}`, note: diffText(youShared.differential) },
+      { label: 'Opp', value: `${oppShared.wins} - ${oppShared.losses}`, note: diffText(oppShared.differential) },
+      { label: 'H2H', value: `${youShared.h2hWins} - ${oppShared.h2hWins}`, note: 'Head to head · Final' },
       { label: 'Tie-break', value: 'Wins → diff → seed', note: 'H2H mirrored' },
     ]}
-    <div
-      class="grid grid-cols-2 gap-3 px-4 py-4 sm:grid-cols-4 sm:px-6"
-      aria-label="Season summary"
-    >
+    <div class="grid grid-cols-2 gap-3 px-4 py-4 sm:grid-cols-4 sm:px-6" aria-label="Season summary">
       {#each seasonTiles as tile (tile.label)}
         <Panel padding="none" class="border-primary/25 p-3 text-center sm:p-4">
           <p class="font-mono text-[11px] text-muted-foreground uppercase">{tile.label}</p>
-          <p
-            class="font-display mt-1 text-lg leading-tight font-extrabold break-words tabular-nums sm:text-2xl"
-          >
+          <p class="font-display mt-1 text-lg leading-tight font-extrabold break-words tabular-nums sm:text-2xl">
             {tile.value}
           </p>
           <p class="mt-1 font-mono text-[11px] leading-snug text-muted-foreground">{tile.note}</p>
@@ -481,27 +366,13 @@
   {/if}
 
   <div id="fixed-five-match-tabs" class="border-y border-border/60 px-4 sm:px-6">
-    <Tabs
-      label="Match sections"
-      value={tab}
-      options={tabOptions}
-      onchange={(next) => (tab = next)}
-      variant="underline"
-      idPrefix="match"
-    />
+    <Tabs label="Match sections" value={tab} options={tabOptions} onchange={(next) => (tab = next)} variant="underline" idPrefix="match" />
   </div>
 
   <div id="fixed-five-result-panel">
-    <div
-      role="tabpanel"
-      id={`match-panel-${tab}`}
-      aria-labelledby={`match-tab-${tab}`}
-      tabindex="0"
-    >
+    <div role="tabpanel" id={`match-panel-${tab}`} aria-labelledby={`match-tab-${tab}`} tabindex="0">
       {#if tab === 'overview'}
-        <div
-          class="grid gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-stretch"
-        >
+        <div class="grid gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-stretch">
           {#each ['p1', 'p2'] as const as pid, pi (pid)}
             {@const rows = pid === 'p1' ? p1Rows : p2Rows}
             {@const isYou = pid === selfId}
@@ -514,12 +385,7 @@
                 </span>
               </div>
             {/if}
-            <Panel
-              as="section"
-              padding="none"
-              aria-label={isYou ? 'Your five' : 'Opponent five'}
-              class="p-4"
-            >
+            <Panel as="section" padding="none" aria-label={isYou ? 'Your five' : 'Opponent five'} class="p-4">
               <h3 class="ui-label">
                 {isYou ? 'Your five' : 'Opponent five'}
               </h3>
@@ -527,12 +393,7 @@
                 {#each rows as r, i (i)}
                   <li class="flex min-w-0 items-center gap-3 py-2.5">
                     {#if r}
-                      <PlayerPortrait
-                        player={r}
-                        {manifest}
-                        size="sm"
-                        fallbackInitials={r.firstName[0]! + r.lastName[0]!}
-                      />
+                      <PlayerPortrait player={r} {manifest} size="sm" fallbackInitials={r.firstName[0]! + r.lastName[0]!} />
                       <span class="min-w-0 flex-1">
                         <span class="block truncate text-sm font-bold">{r.displayName}</span>
                         <span class="block truncate font-mono text-[11px] text-muted-foreground">
@@ -540,9 +401,7 @@
                         </span>
                       </span>
                       <span class="shrink-0 font-mono text-sm font-bold tabular-nums">
-                        {ppgByPlayerId.has(r.playerId)
-                          ? `${oneDecimal(ppgByPlayerId.get(r.playerId)!)} `
-                          : '— '}
+                        {ppgByPlayerId.has(r.playerId) ? `${oneDecimal(ppgByPlayerId.get(r.playerId)!)} ` : '— '}
                         <span class="text-[11px] font-normal text-muted-foreground">PPG</span>
                       </span>
                     {:else}
@@ -572,12 +431,7 @@
               {#snippet portrait()}
                 {@const entry = mvp?.entry}
                 {#if entry}
-                  <PlayerPortrait
-                    player={entry}
-                    {manifest}
-                    size="fill"
-                    fallbackInitials={entry.firstName[0]! + entry.lastName[0]!}
-                  />
+                  <PlayerPortrait player={entry} {manifest} size="fill" fallbackInitials={entry.firstName[0]! + entry.lastName[0]!} />
                 {/if}
               {/snippet}
             </MvpCard>
@@ -585,12 +439,7 @@
             <Panel as="section" padding="none" aria-label="Series MVP" class="p-4">
               <h3 class="ui-label">Series MVP</h3>
               {#if statsState === 'building'}
-                <EmptyState
-                  class="mt-3"
-                  kind="loading"
-                  surface="none"
-                  title="Finding the series MVP…"
-                />
+                <EmptyState class="mt-3" kind="loading" surface="none" title="Finding the series MVP…" />
               {:else}
                 <EmptyState class="mt-3" surface="none" title="MVP needs simulated games.">
                   {#snippet actions()}
@@ -617,18 +466,8 @@
             {@const summaryRows = [
               { icon: Calendar, label: 'Date', value: summaryDate },
               { icon: Gamepad2, label: 'Mode', value: modeDetailLabel },
-              {
-                icon: Clock,
-                label: 'Games',
-                value: duel
-                  ? `${duel.stoppedAtGame} played · first to 4`
-                  : '82 per side · H2H mirrored',
-              },
-              {
-                icon: Trophy,
-                label: 'Winner',
-                value: youWon ? `You (${youWins}–${oppWins})` : `Opponent (${oppWins}–${youWins})`,
-              },
+              { icon: Clock, label: 'Games', value: duel ? `${duel.stoppedAtGame} played · first to 4` : '82 per side · H2H mirrored' },
+              { icon: Trophy, label: 'Winner', value: youWon ? `You (${youWins}–${oppWins})` : `Opponent (${oppWins}–${youWins})` },
             ]}
             <ul class="mt-3 flex flex-col gap-3 text-sm">
               {#each summaryRows as row (row.label)}
@@ -659,29 +498,21 @@
               <p class="font-mono text-[11px] text-muted-foreground">No digest recorded yet.</p>
             {/if}
             <p class="mt-2 font-mono text-[11px] text-muted-foreground">
-              Wins → differential → seeded tie-break · both clients simulate locally and confirm the
-              digest.
+              Wins → differential → seeded tie-break · both clients simulate locally and confirm the digest.
             </p>
           </Disclosure>
         </div>
       {:else if tab === 'games'}
         <div class="p-4 sm:p-6">
           {#if duel || h2hScores.length > 0}
-            <ol
-              class="grid gap-3 sm:grid-cols-2"
-              aria-label={duel ? 'All series games' : 'Head-to-head games'}
-            >
+            <ol class="grid gap-3 sm:grid-cols-2" aria-label={duel ? 'All series games' : 'Head-to-head games'}>
               {#each gameRows as g (g.gameNumber)}
                 <Panel as="li" padding="none" class="border-primary/25 p-4">
                   <div class="flex items-center justify-between">
                     <span class="font-mono text-xs text-muted-foreground">
                       {duel ? `Game ${g.gameNumber}` : `H2H · Game ${g.gameNumber}`}
                     </span>
-                    <span
-                      class="font-mono text-xs font-bold tracking-widest uppercase {g.won
-                        ? 'text-positive'
-                        : 'text-primary'}"
-                    >
+                    <span class="font-mono text-xs font-bold tracking-widest uppercase {g.won ? 'text-positive' : 'text-primary'}">
                       {g.won ? 'Win' : 'Loss'}
                     </span>
                   </div>
@@ -694,27 +525,21 @@
                       </span>
                     {/if}
                   </p>
-                  <p class="mt-1 font-mono text-[11px] text-muted-foreground uppercase">
-                    You · Opp · Final
-                  </p>
+                  <p class="mt-1 font-mono text-[11px] text-muted-foreground uppercase">You · Opp · Final</p>
                   {#if g.youScore === null}
-                    <p class="mt-1 text-xs text-muted-foreground">
-                      Score streams in once the simulated games rebuild on this device.
-                    </p>
+                    <p class="mt-1 text-xs text-muted-foreground">Score streams in once the simulated games rebuild on this device.</p>
                   {/if}
                 </Panel>
               {/each}
             </ol>
             {#if duel && duelScores.every((g) => g.youScore === null)}
               <p class="mt-3 text-xs text-muted-foreground">
-                Scores need the simulated games, which are not on this device yet. Win/loss comes
-                from the verified result.
+                Scores need the simulated games, which are not on this device yet. Win/loss comes from the verified result.
               </p>
             {/if}
             {#if !duel}
               <p class="mt-3 text-xs text-muted-foreground">
-                Head-to-head games simulate once and mirror into both records. The remaining
-                gauntlet games run against the shared bracket.
+                Head-to-head games simulate once and mirror into both records. The remaining gauntlet games run against the shared bracket.
               </p>
             {/if}
           {:else if shared && youShared && oppShared}
@@ -727,19 +552,15 @@
                 <Panel padding="none" class="p-4 text-center">
                   <p class="font-mono text-[11px] text-muted-foreground uppercase">{side.label}</p>
                   <p class="font-display mt-1 text-4xl font-extrabold tabular-nums">
-                    {side.shared.wins}<span class="text-muted-foreground">–</span>{side.shared
-                      .losses}
+                    {side.shared.wins}<span class="text-muted-foreground">–</span>{side.shared.losses}
                   </p>
                   <p class="mt-1 font-mono text-[11px] text-muted-foreground">
-                    Diff {side.shared.differential >= 0 ? '+' : ''}{side.shared.differential} · H2H {side
-                      .shared.h2hWins}
+                    Diff {side.shared.differential >= 0 ? '+' : ''}{side.shared.differential} · H2H {side.shared.h2hWins}
                   </p>
                 </Panel>
               {/each}
             </div>
-            <p class="mt-3 text-xs text-muted-foreground">
-              Per-game scores rebuild on this device after the simulated games stream back.
-            </p>
+            <p class="mt-3 text-xs text-muted-foreground">Per-game scores rebuild on this device after the simulated games stream back.</p>
           {/if}
         </div>
       {:else if tab === 'players'}
@@ -810,9 +631,7 @@
                     </div>
                   </div>
                   {#if line}
-                    <div
-                      class="mt-3 grid min-w-0 grid-cols-2 gap-x-4 text-xs font-mono tabular-nums"
-                    >
+                    <div class="mt-3 grid min-w-0 grid-cols-2 gap-x-4 text-xs font-mono tabular-nums">
                       {#each cardStatColumns(line) as column, columnIndex (columnIndex)}
                         <div class="min-w-0 divide-y divide-border/40">
                           {#each column as [label, value] (label)}
@@ -830,16 +649,9 @@
             {/snippet}
             {#snippet empty()}
               {#if statsState === 'building'}
-                <EmptyState
-                  kind="loading"
-                  surface="none"
-                  title="Building player stats from the simulated games…"
-                />
+                <EmptyState kind="loading" surface="none" title="Building player stats from the simulated games…" />
               {:else}
-                <EmptyState
-                  surface="none"
-                  title="Stats need the simulated games, which are not on this device."
-                >
+                <EmptyState surface="none" title="Stats need the simulated games, which are not on this device.">
                   {#snippet actions()}
                     {#if onRebuildStats}
                       <Button onclick={onRebuildStats}>Build player stats</Button>

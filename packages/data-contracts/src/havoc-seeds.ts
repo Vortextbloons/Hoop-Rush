@@ -7,11 +7,7 @@ type Seed = z.infer<typeof seedSchema>;
 
 function havocSeed(...parts: readonly (string | number)[]): Seed {
   return seedSchema.parse(
-    seasonDigestHex(
-      [HAVOC_SEED_DERIVATION_VERSION, HAVOC_SEED_ROOT, ...parts.map((part) => String(part))].join(
-        '\u0000',
-      ),
-    ),
+    seasonDigestHex([HAVOC_SEED_DERIVATION_VERSION, HAVOC_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000')),
   );
 }
 
@@ -66,10 +62,6 @@ export function havocGameSeed(runSeed: Seed, gameNumber: number): Seed {
   assertGameNumber(gameNumber);
   return havocSeed(runSeed, 'game', gameNumber, 'basketball');
 }
-export function havocInstanceSeed(
-  runSeed: Seed,
-  purpose: string,
-  ...keys: readonly (string | number)[]
-): Seed {
+export function havocInstanceSeed(runSeed: Seed, purpose: string, ...keys: readonly (string | number)[]): Seed {
   return havocSeed(runSeed, 'instance', purpose, ...keys);
 }

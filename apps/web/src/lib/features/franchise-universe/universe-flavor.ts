@@ -1,9 +1,24 @@
 import type { FranchiseId, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
 import { universeRegularStatsRows } from '@hoop-rush/engine';
 import { formatHeightLabel } from '#lib/components/basketball/player-hero.ts';
-import { buildPlayerProfileReferences, type PlayerProfileReference, type PlayerProfileReferences, type ProfileSample } from '#lib/players/player-profile-references.ts';
+import {
+  buildPlayerProfileReferences,
+  type PlayerProfileReference,
+  type PlayerProfileReferences,
+  type ProfileSample,
+} from '#lib/players/player-profile-references.ts';
 import { archetypeOf, defaultSlotForPositions } from '#lib/players/player-profile-archetypes.ts';
-import { HABIT_RULES, MAX_STRENGTHS, MAX_WEAKNESSES, STRENGTH_RULES, WEAKNESS_RULES, allTraitsOf, summaryOf, traitsOf, type TraitContext } from '#lib/players/player-profile-traits.ts';
+import {
+  HABIT_RULES,
+  MAX_STRENGTHS,
+  MAX_WEAKNESSES,
+  STRENGTH_RULES,
+  WEAKNESS_RULES,
+  allTraitsOf,
+  summaryOf,
+  traitsOf,
+  type TraitContext,
+} from '#lib/players/player-profile-traits.ts';
 import { formatMoneyForScenario, motivationLabel } from './universe-presentation.js';
 import { ordinal } from './universe-ordinal.js';
 
@@ -74,9 +89,7 @@ function capitalize(value: string): string {
   return value.length === 0 ? value : `${value[0]?.toUpperCase()}${value.slice(1)}`;
 }
 
-export function leagueSamplesOf(
-  state: Pick<UniverseState, 'players' | 'freeAgentPlayers'>,
-): ProfileSample[] {
+export function leagueSamplesOf(state: Pick<UniverseState, 'players' | 'freeAgentPlayers'>): ProfileSample[] {
   return [...state.players, ...(state.freeAgentPlayers ?? [])].map((player) => ({
     positions: player.positions.playable,
     playerId: player.playerId,
@@ -87,9 +100,7 @@ export function leagueSamplesOf(
 }
 
 /** Slot-group percentile references over the live league (same builder the source catalogs use). */
-export function leagueReferencesOf(
-  state: Pick<UniverseState, 'players' | 'freeAgentPlayers'>,
-): PlayerProfileReferences {
+export function leagueReferencesOf(state: Pick<UniverseState, 'players' | 'freeAgentPlayers'>): PlayerProfileReferences {
   return buildPlayerProfileReferences(leagueSamplesOf(state));
 }
 
@@ -109,10 +120,7 @@ interface FlavorContext {
   readonly userTeamId: string;
   readonly payrollByTeamId: ReadonlyMap<string, number>;
   readonly usageRankByPlayerId: ReadonlyMap<string, number>;
-  readonly projectionByPlayerId: ReadonlyMap<
-    string,
-    { readonly starter: boolean; readonly projectedMinutes: number }
-  >;
+  readonly projectionByPlayerId: ReadonlyMap<string, { readonly starter: boolean; readonly projectedMinutes: number }>;
   readonly motivationByPlayerId: ReadonlyMap<string, string>;
   readonly latestInjuryByPlayerId: ReadonlyMap<string, string>;
   readonly completedRegularSlots: number;
@@ -126,10 +134,7 @@ function buildFlavorContext(
   const payrollByTeamId = new Map<string, number>();
   const playersByTeam = new Map<string, UniversePlayer[]>();
   for (const player of state.players) {
-    payrollByTeamId.set(
-      player.teamId,
-      (payrollByTeamId.get(player.teamId) ?? 0) + player.contract.salaryDollars,
-    );
+    payrollByTeamId.set(player.teamId, (payrollByTeamId.get(player.teamId) ?? 0) + player.contract.salaryDollars);
     const mates = playersByTeam.get(player.teamId) ?? [];
     mates.push(player);
     playersByTeam.set(player.teamId, mates);
@@ -137,11 +142,7 @@ function buildFlavorContext(
   const usageRankByPlayerId = new Map<string, number>();
   for (const mates of playersByTeam.values()) {
     [...mates]
-      .sort(
-        (left, right) =>
-          right.tendencies.usageRate - left.tendencies.usageRate ||
-          left.playerId.localeCompare(right.playerId),
-      )
+      .sort((left, right) => right.tendencies.usageRate - left.tendencies.usageRate || left.playerId.localeCompare(right.playerId))
       .forEach((player, index) => usageRankByPlayerId.set(player.playerId, index));
   }
   const motivationByPlayerId = new Map<string, string>();
@@ -152,9 +153,7 @@ function buildFlavorContext(
   for (const event of state.injuryEvents) {
     latestInjuryByPlayerId.set(
       event.playerId,
-      event.seasonKey === state.seasonKey
-        ? event.injuryLabel
-        : `${event.injuryLabel} (${event.seasonKey})`,
+      event.seasonKey === state.seasonKey ? event.injuryLabel : `${event.injuryLabel} (${event.seasonKey})`,
     );
   }
   return {
@@ -201,18 +200,10 @@ function contractTellsOf(player: UniversePlayer, context: FlavorContext): string
   }
   const schedule = contract.salaryScheduleDollars;
   if (!contract.rookieScale && contract.yearsRemaining === 1 && contract.salaryDollars > 0) {
-    tells.push(
-      `Prove-it year · ${formatMoneyForScenario(contract.salaryDollars, context.scenarioId)} expiring`,
-    );
+    tells.push(`Prove-it year · ${formatMoneyForScenario(contract.salaryDollars, context.scenarioId)} expiring`);
   }
-  if (
-    schedule !== undefined &&
-    schedule.length >= 2 &&
-    (schedule[1] ?? 0) > contract.salaryDollars
-  ) {
-    tells.push(
-      `Raise to ${formatMoneyForScenario(schedule[1] ?? 0, context.scenarioId)} next season`,
-    );
+  if (schedule !== undefined && schedule.length >= 2 && (schedule[1] ?? 0) > contract.salaryDollars) {
+    tells.push(`Raise to ${formatMoneyForScenario(schedule[1] ?? 0, context.scenarioId)} next season`);
   }
   if (contract.noTradeClause === true) tells.push('No-trade clause');
   const payroll = context.payrollByTeamId.get(player.teamId) ?? 0;
@@ -228,10 +219,7 @@ function moodTellOf(player: UniversePlayer, context: FlavorContext): string | nu
   return player.starPatience >= 45 ? 'Restless' : 'Losing patience';
 }
 
-function developmentTellsOf(player: UniversePlayer): {
-  readonly tell: string | null;
-  readonly short: string | null;
-} {
+function developmentTellsOf(player: UniversePlayer): { readonly tell: string | null; readonly short: string | null } {
   const history = player.developmentHistory ?? [];
   const last = history.at(-1);
   if (last === undefined) return { tell: null, short: null };
@@ -251,10 +239,7 @@ function developmentTellsOf(player: UniversePlayer): {
   }
   const firstDrop = priorDeltas.every((value) => value >= 0);
   const magnitude = String(Math.abs(delta));
-  return {
-    tell: `−${magnitude} last summer${firstDrop ? ' · first drop' : ''}`,
-    short: `−${magnitude}`,
-  };
+  return { tell: `−${magnitude} last summer${firstDrop ? ' · first drop' : ''}`, short: `−${magnitude}` };
 }
 
 function physicalTellOf(player: UniversePlayer): string | null {
@@ -265,11 +250,7 @@ function physicalTellOf(player: UniversePlayer): string | null {
     }
   }
   const primary = player.positions.primary;
-  if (
-    (primary === 'PG' || primary === 'SG') &&
-    player.heightInches !== null &&
-    player.heightInches >= 79
-  ) {
+  if ((primary === 'PG' || primary === 'SG') && player.heightInches !== null && player.heightInches >= 79) {
     return `Oversized guard at ${formatHeightLabel(player.heightInches)}`;
   }
   if (primary === 'C' && player.heightInches !== null && player.heightInches <= 80) {
@@ -290,10 +271,7 @@ function rosterSlotTellOf(player: UniversePlayer, context: FlavorContext): strin
   return null;
 }
 
-export function playerFlavorOf(
-  player: UniversePlayer,
-  context: FlavorContext,
-): UniversePlayerFlavor {
+export function playerFlavorOf(player: UniversePlayer, context: FlavorContext): UniversePlayerFlavor {
   const slot = defaultSlotForPositions(player.positions.playable, player.heightInches);
   const reference: PlayerProfileReference | null = context.references.forSlot(slot);
   const traitContext: TraitContext = {
@@ -362,10 +340,7 @@ export function playerFlavorOf(
 }
 
 const EMPTY_PROJECTION: FlavorContext['projectionByPlayerId'] = new Map();
-const flavorMapCache = new WeakMap<
-  UniverseState,
-  Map<FlavorContext['projectionByPlayerId'], Map<string, UniversePlayerFlavor>>
->();
+const flavorMapCache = new WeakMap<UniverseState, Map<FlavorContext['projectionByPlayerId'], Map<string, UniversePlayerFlavor>>>();
 
 /**
  * Flavor for every rostered player in one pass. Callers build this once per
@@ -402,11 +377,7 @@ export function playerFlavorForState(
   player: UniversePlayer,
   projectionByPlayerId?: FlavorContext['projectionByPlayerId'],
 ): UniversePlayerFlavor {
-  const context = buildFlavorContext(
-    state,
-    referencesForState(state),
-    projectionByPlayerId ?? EMPTY_PROJECTION,
-  );
+  const context = buildFlavorContext(state, referencesForState(state), projectionByPlayerId ?? EMPTY_PROJECTION);
   return playerFlavorOf(player, context);
 }
 
@@ -436,28 +407,10 @@ interface TeamRateLine {
 function teamRateLinesOf(state: UniverseState): TeamRateLine[] {
   const totals = new Map<
     string,
-    {
-      fga: number;
-      fta: number;
-      tpa: number;
-      tov: number;
-      points: number;
-      rebounds: number;
-      offReb: number;
-      assists: number;
-    }
+    { fga: number; fta: number; tpa: number; tov: number; points: number; rebounds: number; offReb: number; assists: number }
   >();
   for (const row of universeRegularStatsRows(state)) {
-    const line = totals.get(row.teamId) ?? {
-      fga: 0,
-      fta: 0,
-      tpa: 0,
-      tov: 0,
-      points: 0,
-      rebounds: 0,
-      offReb: 0,
-      assists: 0,
-    };
+    const line = totals.get(row.teamId) ?? { fga: 0, fta: 0, tpa: 0, tov: 0, points: 0, rebounds: 0, offReb: 0, assists: 0 };
     line.fga += row.fga;
     line.fta += row.fta;
     line.tpa += row.tpa;
@@ -500,12 +453,7 @@ function teamRateLinesOf(state: UniverseState): TeamRateLine[] {
   return lines;
 }
 
-function rankOf(
-  lines: readonly TeamRateLine[],
-  teamId: string,
-  key: keyof TeamRateLine,
-  descending = true,
-): number {
+function rankOf(lines: readonly TeamRateLine[], teamId: string, key: keyof TeamRateLine, descending = true): number {
   const sorted = [...lines].sort((left, right) => {
     const a = Number(left[key]);
     const b = Number(right[key]);
@@ -542,12 +490,7 @@ function computeTeamFlavorOf(state: UniverseState, teamId: string): TeamFlavor {
     };
     const paceRank = rankOf(lines, teamId, 'pace');
     if (paceRank <= 3) {
-      consider(
-        paceRank,
-        paceRank === 1
-          ? 'Fastest tempo in the league'
-          : `${ordinal(paceRank)} in pace (${mine.pace.toFixed(1)} poss/g)`,
-      );
+      consider(paceRank, paceRank === 1 ? 'Fastest tempo in the league' : `${ordinal(paceRank)} in pace (${mine.pace.toFixed(1)} poss/g)`);
     } else if (paceRank > leagueSize - 3) {
       consider(
         paceRank,
@@ -557,28 +500,22 @@ function computeTeamFlavorOf(state: UniverseState, teamId: string): TeamFlavor {
       );
     }
     const threeRank = rankOf(lines, teamId, 'threeRate');
-    if (threeRank <= 3)
-      consider(threeRank, `Lives behind the arc — ${ordinal(threeRank)} in 3-point rate`);
+    if (threeRank <= 3) consider(threeRank, `Lives behind the arc — ${ordinal(threeRank)} in 3-point rate`);
     const ftRank = rankOf(lines, teamId, 'ftRate');
     if (ftRank <= 3) consider(ftRank, `Lives at the line — ${ordinal(ftRank)} in free-throw rate`);
     const tovRank = rankOf(lines, teamId, 'tovRate');
-    if (tovRank <= 3)
-      consider(tovRank, `Loose with the ball — ${ordinal(tovRank)} in turnover rate`);
+    if (tovRank <= 3) consider(tovRank, `Loose with the ball — ${ordinal(tovRank)} in turnover rate`);
     const rebRank = rankOf(lines, teamId, 'rebPerGame');
     if (rebRank <= 3) consider(rebRank, `Crashes the glass — ${ordinal(rebRank)} in rebounds/g`);
     const offRebRank = rankOf(lines, teamId, 'offRebPerGame');
-    if (offRebRank <= 3)
-      consider(offRebRank, `Hunts second chances — ${ordinal(offRebRank)} in offensive rebounds/g`);
+    if (offRebRank <= 3) consider(offRebRank, `Hunts second chances — ${ordinal(offRebRank)} in offensive rebounds/g`);
     const astRank = rankOf(lines, teamId, 'astPerGame');
     if (astRank <= 3) consider(astRank, `Shares the ball — ${ordinal(astRank)} in assists/g`);
     const ptsRank = rankOf(lines, teamId, 'ptsPerGame');
     if (ptsRank <= 3) consider(ptsRank, `Bucket-getters — ${ordinal(ptsRank)} in scoring/g`);
     const defRank = rankOf(lines, teamId, 'allowedPerGame', false);
     if (defRank <= 3) {
-      consider(
-        defRank,
-        `Stingy defense — allows ${mine.allowedPerGame.toFixed(1)}/g (${ordinal(defRank)} fewest)`,
-      );
+      consider(defRank, `Stingy defense — allows ${mine.allowedPerGame.toFixed(1)}/g (${ordinal(defRank)} fewest)`);
     }
     candidates.sort((left, right) => right.extremity - left.extremity);
     identityLine =
@@ -610,8 +547,7 @@ function computeTeamFlavorOf(state: UniverseState, teamId: string): TeamFlavor {
   const coreAges = [...roster]
     .sort(
       (left, right) =>
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-        left.playerId.localeCompare(right.playerId),
+        right.summaryRatings.overallRating - left.summaryRatings.overallRating || left.playerId.localeCompare(right.playerId),
     )
     .slice(0, 8)
     .map((player) => player.age);
@@ -623,19 +559,14 @@ function computeTeamFlavorOf(state: UniverseState, teamId: string): TeamFlavor {
           .filter((player) => player.teamId === team.teamId)
           .sort(
             (left, right) =>
-              right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-              left.playerId.localeCompare(right.playerId),
+              right.summaryRatings.overallRating - left.summaryRatings.overallRating || left.playerId.localeCompare(right.playerId),
           )
           .slice(0, 8)
           .map((player) => player.age);
-        return ages.length === 0
-          ? null
-          : { teamId: team.teamId, average: ages.reduce((a, b) => a + b, 0) / ages.length };
+        return ages.length === 0 ? null : { teamId: team.teamId, average: ages.reduce((a, b) => a + b, 0) / ages.length };
       })
       .filter((value): value is { teamId: FranchiseId; average: number } => value !== null)
-      .sort(
-        (left, right) => right.average - left.average || left.teamId.localeCompare(right.teamId),
-      );
+      .sort((left, right) => right.average - left.average || left.teamId.localeCompare(right.teamId));
     const oldestRank = leagueCoreAges.findIndex((entry) => entry.teamId === teamId) + 1;
     if (oldestRank === 1 && leagueCoreAges.length >= 8) {
       construction.push(`Oldest core in the league (avg ${averageAge.toFixed(1)})`);
@@ -665,11 +596,7 @@ export interface StandingsMathRow {
   readonly abbreviation: string;
 }
 
-export function standingsTellOf(
-  rows: readonly StandingsMathRow[],
-  teamId: string,
-  playoffTeams = 6,
-): string | null {
+export function standingsTellOf(rows: readonly StandingsMathRow[], teamId: string, playoffTeams = 6): string | null {
   const sorted = [...rows].sort((left, right) => left.seed - right.seed);
   const mine = sorted.find((row) => row.teamId === teamId);
   if (mine === undefined || mine.gamesPlayed <= 0) return null;

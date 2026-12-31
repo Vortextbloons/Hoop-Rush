@@ -63,26 +63,16 @@ const LIVE_FIELD_MAP = {
 
 type LiveCounterKey = keyof typeof LIVE_FIELD_MAP;
 
-export type LeagueLiveLine = {
-  readonly playerId: string;
-  readonly displayName: string;
-  readonly startedGame: boolean;
-} & Record<LiveCounterKey, number>;
+export type LeagueLiveLine = { readonly playerId: string; readonly displayName: string; readonly startedGame: boolean } & Record<
+  LiveCounterKey,
+  number
+>;
 
-const STAT_INDEX = new Map(
-  FULL_COURT_TAPE_STAT_FIELDS.map((field, index) => [field, index] as const),
-);
-const ZERO_COUNTERS = Object.fromEntries(
-  Object.keys(LIVE_FIELD_MAP).map((key) => [key, 0]),
-) as Record<LiveCounterKey, number>;
+const STAT_INDEX = new Map(FULL_COURT_TAPE_STAT_FIELDS.map((field, index) => [field, index] as const));
+const ZERO_COUNTERS = Object.fromEntries(Object.keys(LIVE_FIELD_MAP).map((key) => [key, 0])) as Record<LiveCounterKey, number>;
 
 function blankLiveLine(player: PlayerLine): LeagueLiveLine {
-  return {
-    playerId: player.playerId,
-    displayName: player.displayName,
-    startedGame: player.startedGame,
-    ...ZERO_COUNTERS,
-  };
+  return { playerId: player.playerId, displayName: player.displayName, startedGame: player.startedGame, ...ZERO_COUNTERS };
 }
 
 function finalLiveLine(player: PlayerLine): LeagueLiveLine {
@@ -101,8 +91,7 @@ function finalLiveLine(player: PlayerLine): LeagueLiveLine {
 
 function applyDelta(line: LeagueLiveLine, delta: { readonly line: readonly number[] }): void {
   for (const key of Object.keys(LIVE_FIELD_MAP) as LiveCounterKey[]) {
-    for (const field of LIVE_FIELD_MAP[key])
-      line[key] += delta.line[STAT_INDEX.get(field) ?? -1] ?? 0;
+    for (const field of LIVE_FIELD_MAP[key]) line[key] += delta.line[STAT_INDEX.get(field) ?? -1] ?? 0;
   }
 }
 
@@ -144,10 +133,7 @@ function nextFrame(frame: Frame, event: FullCourtTapeEvent, names: FrameNames): 
   const timing = { period: event.period, clockSeconds: event.clockSeconds };
   if (event.kind === 'trip') {
     const caption =
-      [
-        scoreCaption(names.homeName, event.homeScore - frame.homeScore),
-        scoreCaption(names.awayName, event.awayScore - frame.awayScore),
-      ]
+      [scoreCaption(names.homeName, event.homeScore - frame.homeScore), scoreCaption(names.awayName, event.awayScore - frame.awayScore)]
         .filter((part): part is string => part !== null)
         .join(' · ') || NEXT_CAPTIONS[event.nextPossessionStart];
     return {
@@ -189,10 +175,7 @@ function nextFrame(frame: Frame, event: FullCourtTapeEvent, names: FrameNames): 
 
 const FEED_TAIL = 16;
 
-export function leagueUnitNameFor(
-  team: FullCourtGameResult['home'],
-  playerIds: readonly string[],
-): string | null {
+export function leagueUnitNameFor(team: FullCourtGameResult['home'], playerIds: readonly string[]): string | null {
   return unitNameForPlayerIds(
     team.units,
     team.players.map((player) => player.playerId),
@@ -209,11 +192,7 @@ export function leaguePossessionLabel(
 }
 
 export function leagueGamecastFold(game: Pick<LeagueGamecastGame, 'result' | 'tape'>): {
-  viewAt(cursor: number): {
-    frame: Frame;
-    box: { home: LeagueLiveLine[]; away: LeagueLiveLine[] };
-    feed: FeedLine[];
-  };
+  viewAt(cursor: number): { frame: Frame; box: { home: LeagueLiveLine[]; away: LeagueLiveLine[] }; feed: FeedLine[] };
 } {
   const tape = game.tape ?? [];
   const homePlayers = game.result.home.players;
@@ -262,10 +241,7 @@ export function leagueGamecastFold(game: Pick<LeagueGamecastGame, 'result' | 'ta
           side: frame.side,
           kind: frame.kind ?? event.kind,
           summary: frame.caption,
-          points:
-            frame.side === 0
-              ? frame.homeScore - previous.homeScore
-              : frame.awayScore - previous.awayScore,
+          points: frame.side === 0 ? frame.homeScore - previous.homeScore : frame.awayScore - previous.awayScore,
         });
         if (feed.length > FEED_TAIL) feed.shift();
       }
@@ -281,11 +257,7 @@ export function leagueGamecastFold(game: Pick<LeagueGamecastGame, 'result' | 'ta
   };
 }
 
-export function leaguePossessionCursor(
-  tape: readonly FullCourtTapeEvent[],
-  cursor: number,
-  direction: -1 | 1,
-): number {
+export function leaguePossessionCursor(tape: readonly FullCourtTapeEvent[], cursor: number, direction: -1 | 1): number {
   const frameIndex = clampedCursorCount(tape.length, cursor);
   const start = direction === 1 ? frameIndex : Math.min(tape.length - 1, frameIndex - 2);
   for (let index = start; index >= 0 && index < tape.length; index += direction) {

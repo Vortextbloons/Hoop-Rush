@@ -53,11 +53,7 @@
   import DraftRoundCard from '#lib/components/draft/DraftRoundCard.svelte';
   import ClassicRollReel from '#lib/components/classic/ClassicRollReel.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import {
-    DraftSlotPickerState,
-    loadManifestAndIndex,
-    useDraftLineupRefs,
-  } from '#lib/draft-setup.svelte.js';
+  import { DraftSlotPickerState, loadManifestAndIndex, useDraftLineupRefs } from '#lib/draft-setup.svelte.js';
   import DraftSlotPickerHost from '#lib/components/draft/DraftSlotPickerHost.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -163,9 +159,7 @@
     clearDataLoaderCaches();
     loadClassicData();
   }
-  const catalog = $derived.by(() =>
-    manifest && index ? buildClassicCatalog(manifest, index) : [],
-  );
+  const catalog = $derived.by(() => (manifest && index ? buildClassicCatalog(manifest, index) : []));
   const presentation = $derived(presentationForVariant(draft?.variant ?? 'ratings'));
   // $state+$effect, not $derived: prerender must never touch url.searchParams, and initial render stays non-sandbox.
   // eslint-disable-next-line svelte/prefer-writable-derived -- prerender-safe client-only preset
@@ -181,19 +175,11 @@
   }
   const roll = $derived(draft?.roll ?? null);
 
-  const rollFranchise = $derived(
-    roll
-      ? (manifest?.modernFranchiseSlots.find((e) => e.franchiseId === roll.franchiseId) ?? null)
-      : null,
-  );
+  const rollFranchise = $derived(roll ? (manifest?.modernFranchiseSlots.find((e) => e.franchiseId === roll.franchiseId) ?? null) : null);
 
-  const rollEra = $derived(
-    roll ? (manifest?.eras.find((e) => e.eraId === roll.eraId) ?? null) : null,
-  );
+  const rollEra = $derived(roll ? (manifest?.eras.find((e) => e.eraId === roll.eraId) ?? null) : null);
 
-  const rollIdentity = $derived(
-    manifest && roll ? resolveEraTeamIdentity(manifest, roll.franchiseId, roll.eraId) : null,
-  );
+  const rollIdentity = $derived(manifest && roll ? resolveEraTeamIdentity(manifest, roll.franchiseId, roll.eraId) : null);
 
   const rollRows = $derived(index && roll ? classicPoolRows(index, roll, presentation) : []);
   const poolHeading = $derived(
@@ -210,9 +196,7 @@
   );
 
   const rowByPickKey = $derived(
-    index
-      ? new Map(index.players.map((p) => [`${p.playerId}|${p.franchiseId}|${p.eraId}`, p] as const))
-      : null,
+    index ? new Map(index.players.map((p) => [`${p.playerId}|${p.franchiseId}|${p.eraId}`, p] as const)) : null,
   );
   function rowForPick(pick: ClassicPick): IndexRow | null {
     return rowByPickKey?.get(`${pick.playerId}|${pick.franchiseId}|${pick.eraId}`) ?? null;
@@ -266,12 +250,7 @@
     const context = fitContext;
     if (!context || poolDetails.length === 0 || lineup.players.length === 0) return null;
     try {
-      return scoreDraftPoolMemo({
-        pool: poolDetails,
-        locked: lineup.players,
-        lockedSlots: lockedDraftSlots(slots),
-        context,
-      });
+      return scoreDraftPoolMemo({ pool: poolDetails, locked: lineup.players, lockedSlots: lockedDraftSlots(slots), context });
     } catch {
       return null;
     }
@@ -279,13 +258,9 @@
   const fitByRow = $derived(fitRowsByPoolRow(fitReport, poolDetails));
   const pickedCount = $derived(slots.filter((player) => player !== null).length);
   const franchiseRerollAvailable = $derived(
-    draft && catalog.length > 0
-      ? classic.classicRerollAvailable(draft, 'franchise', catalog)
-      : false,
+    draft && catalog.length > 0 ? classic.classicRerollAvailable(draft, 'franchise', catalog) : false,
   );
-  const eraRerollAvailable = $derived(
-    draft && catalog.length > 0 ? classic.classicRerollAvailable(draft, 'era', catalog) : false,
-  );
+  const eraRerollAvailable = $derived(draft && catalog.length > 0 ? classic.classicRerollAvailable(draft, 'era', catalog) : false);
   async function persist(next: ClassicDraftState): Promise<ClassicDraftState> {
     await saveClassicDraftState(next);
     return next;
@@ -311,13 +286,7 @@
     try {
       spinning = true;
       const next = classic.createClassicDraft(
-        {
-          draftId: randomUUID(),
-          variant,
-          seed: classicDraftSeed(),
-          dataVersion: manifest.dataVersion,
-          catalog,
-        },
+        { draftId: randomUUID(), variant, seed: classicDraftSeed(), dataVersion: manifest.dataVersion, catalog },
         createEngineContext(),
       );
       const saved = await persist(next);
@@ -366,10 +335,7 @@
     try {
       const alreadyDrafted = draft.picks.some((p) => p.playerId === player.playerId);
       const next = alreadyDrafted
-        ? classic.repositionClassicPlayer(draft, catalog, {
-            playerId: player.playerId,
-            slotIndex: slotIndex as SlotIndex,
-          })
+        ? classic.repositionClassicPlayer(draft, catalog, { playerId: player.playerId, slotIndex: slotIndex as SlotIndex })
         : classic.draftClassicPlayer(
             draft,
             catalog,
@@ -424,11 +390,7 @@
 <PageShell as="section" width="xl" padding="md">
   <PageHeader
     eyebrow="Quick Play"
-    title={sandboxPreset
-      ? 'Draft any five'
-      : draft
-        ? `Quick Play · ${variantLabel(draft.variant)}`
-        : 'Pick a format, play 82'}
+    title={sandboxPreset ? 'Draft any five' : draft ? `Quick Play · ${variantLabel(draft.variant)}` : 'Pick a format, play 82'}
   >
     {#snippet actions()}
       <ActionLink href={resolve('/')} tone="ghost" size="sm">Back</ActionLink>
@@ -437,12 +399,7 @@
 
   {#if manifestError}
     <div class="mt-8">
-      <EmptyState
-        kind="error"
-        title="Data unavailable"
-        message="Couldn't load data. Try again."
-        retry={retryClassicData}
-      />
+      <EmptyState kind="error" title="Data unavailable" message="Couldn't load data. Try again." retry={retryClassicData} />
     </div>
   {:else if !manifest}
     <div class="mt-8">
@@ -451,12 +408,7 @@
   {:else}
     {#if indexError}
       <div class="mt-8">
-        <EmptyState
-          kind="error"
-          title="Players unavailable"
-          message="Couldn't load data. Try again."
-          retry={retryClassicData}
-        />
+        <EmptyState kind="error" title="Players unavailable" message="Couldn't load data. Try again." retry={retryClassicData} />
       </div>
     {:else if !index}
       <div class="mt-8">
@@ -469,12 +421,7 @@
             <span class="font-semibold text-foreground">Sandbox free</span>
             — any five peak seasons. No rounds, no rerolls.
           </p>
-          <Button
-            tone="ghost"
-            size="sm"
-            class="text-sm text-primary hover:underline"
-            onclick={showClassicFormats}
-          >
+          <Button tone="ghost" size="sm" class="text-sm text-primary hover:underline" onclick={showClassicFormats}>
             All Quick Play formats
           </Button>
         </div>
@@ -482,12 +429,7 @@
       </div>
     {:else if draftError}
       <div class="mt-8">
-        <EmptyState
-          kind="error"
-          title="Draft unavailable"
-          message={draftError}
-          retry={retryClassicData}
-        />
+        <EmptyState kind="error" title="Draft unavailable" message={draftError} retry={retryClassicData} />
       </div>
     {:else if !draftLoaded}
       <div class="mt-8">
@@ -510,12 +452,7 @@
             </p>
             <span class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">
               Start Ratings draft
-              <span
-                aria-hidden="true"
-                class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-              >
-                →
-              </span>
+              <span aria-hidden="true" class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"> → </span>
             </span>
           </Button>
           <Button
@@ -523,20 +460,11 @@
             onclick={() => startDraft('ball-knowledge')}
             class="group flex h-full min-h-44 flex-col border-t-2 border-primary bg-card px-5 py-6 text-left transition-colors hover:bg-surface-2 sm:p-7"
           >
-            <h3 class="font-display text-4xl font-extrabold tracking-tight uppercase">
-              Ball Knowledge
-            </h3>
-            <p class="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
-              Ratings hidden. Draft on memory.
-            </p>
+            <h3 class="font-display text-4xl font-extrabold tracking-tight uppercase">Ball Knowledge</h3>
+            <p class="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">Ratings hidden. Draft on memory.</p>
             <span class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">
               Start Ball Knowledge draft
-              <span
-                aria-hidden="true"
-                class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-              >
-                →
-              </span>
+              <span aria-hidden="true" class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"> → </span>
             </span>
           </Button>
           <Button
@@ -544,35 +472,24 @@
             onclick={chooseSandboxFormat}
             class="group flex h-full min-h-44 flex-col border-t-2 border-primary bg-card px-5 py-6 text-left transition-colors hover:bg-surface-2 sm:p-7"
           >
-            <h3 class="font-display text-4xl font-extrabold tracking-tight uppercase">
-              Sandbox Free
-            </h3>
+            <h3 class="font-display text-4xl font-extrabold tracking-tight uppercase">Sandbox Free</h3>
             <p class="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
               Any five peak seasons. No rounds, no rerolls — you choose every slot.
             </p>
             <span class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">
               Start Sandbox free draft
-              <span
-                aria-hidden="true"
-                class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-              >
-                →
-              </span>
+              <span aria-hidden="true" class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"> → </span>
             </span>
           </Button>
         </div>
         {#if setupError}
-          <p
-            class="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
-          >
+          <p class="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
             {setupError}
           </p>
         {/if}
       </div>
     {:else}
-      <div
-        class="mt-10 flex flex-col gap-6 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:pb-4"
-      >
+      <div class="mt-10 flex flex-col gap-6 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:pb-4">
         {#if draft.status === 'drafting' && roll}
           {#if rollFranchise && rollEra}
             <DraftRoundCard
@@ -583,8 +500,7 @@
               franchiseId={roll.franchiseId}
               teamExternalId={rollFranchise.teamExternalId}
               logoCandidates={rollIdentity?.logoCandidates ?? []}
-              franchiseAbbreviation={rollIdentity?.abbreviationLabel ??
-                franchiseAbbreviation(roll.franchiseId)}
+              franchiseAbbreviation={rollIdentity?.abbreviationLabel ?? franchiseAbbreviation(roll.franchiseId)}
               franchiseDisplayName={rollIdentity?.displayLabel ?? rollFranchise.displayName}
               eraLabel={rollEra.label}
               {franchiseRerollAvailable}
@@ -635,40 +551,27 @@
             </div>
           {/if}
           {#if actionError}
-            <p
-              class="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
-            >
+            <p class="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
               {actionError}
             </p>
           {/if}
           <div class="border-t-2 border-primary bg-card">
             <div class="px-3 py-3 sm:px-4">
-              <h3 class="font-display text-lg font-extrabold tracking-tight uppercase">
-                Your five
-              </h3>
+              <h3 class="font-display text-lg font-extrabold tracking-tight uppercase">Your five</h3>
             </div>
             <ul class="flex flex-col divide-y divide-border/60">
               {#each draft.picks as pick (pick.round)}
                 {@const row = rowForPick(pick)}
                 <li class="flex items-start gap-3 px-3 py-3 sm:px-4">
-                  <span
-                    class="mt-1 w-14 shrink-0 font-mono text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase"
-                  >
+                  <span class="mt-1 w-14 shrink-0 font-mono text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
                     Round {pick.round}
                   </span>
                   {#if row}
-                    <PlayerPortrait
-                      player={row}
-                      {manifest}
-                      size="sm"
-                      fallbackInitials={row.firstName[0]! + row.lastName[0]!}
-                    />
+                    <PlayerPortrait player={row} {manifest} size="sm" fallbackInitials={row.firstName[0]! + row.lastName[0]!} />
 
                     <span class="min-w-0 flex-1">
                       <span class="block truncate text-sm font-bold">{row.displayName}</span>
-                      <span
-                        class="mt-0.5 block truncate font-mono text-[11px] text-muted-foreground"
-                      >
+                      <span class="mt-0.5 block truncate font-mono text-[11px] text-muted-foreground">
                         {row.seasonKey} · {formatPositions(row.positionsPlayable)} · {resolveEraTeamIdentity(
                           manifest!,
                           row.franchiseId,

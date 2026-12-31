@@ -1,4 +1,11 @@
-import type { FranchiseId, UniverseContract, HotSeatMandate, PickProtection, SeasonDraftCandidate, SeasonKey } from '@hoop-rush/data-contracts';
+import type {
+  FranchiseId,
+  UniverseContract,
+  HotSeatMandate,
+  PickProtection,
+  SeasonDraftCandidate,
+  SeasonKey,
+} from '@hoop-rush/data-contracts';
 
 /**
  * Startable scenario ids. This mirrors `UNIVERSE_STARTABLE_SCENARIO_IDS` in

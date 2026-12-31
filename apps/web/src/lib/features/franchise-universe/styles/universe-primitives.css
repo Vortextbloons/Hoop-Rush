@@ -205,11 +205,7 @@
 
 .hs-root .ui-tabs[data-variant='underline'] .ui-tab[aria-selected='true'] {
   color: var(--hs-ink);
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    color-mix(in oklab, var(--hs-rim) 14%, transparent) 100%
-  );
+  background: linear-gradient(180deg, transparent 0%, color-mix(in oklab, var(--hs-rim) 14%, transparent) 100%);
 }
 
 .hs-root .ui-tabs[data-variant='underline'] .ui-tab::after {

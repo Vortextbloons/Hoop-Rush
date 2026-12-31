@@ -1,13 +1,6 @@
 <script lang="ts">
-  import type {
-    CapRushMultiplayerSeatId,
-    CapRushMultiplayerState,
-    CapRushPostseasonUserOutcome,
-  } from '@hoop-rush/data-contracts';
-  import {
-    capRushConferenceRoundName,
-    capRushConferenceStandingsEntries,
-  } from '@hoop-rush/data-contracts';
+  import type { CapRushMultiplayerSeatId, CapRushMultiplayerState, CapRushPostseasonUserOutcome } from '@hoop-rush/data-contracts';
+  import { capRushConferenceRoundName, capRushConferenceStandingsEntries } from '@hoop-rush/data-contracts';
   import {
     capRushMultiplayerCurrentRound,
     capRushMultiplayerHumanFinals,
@@ -22,13 +15,7 @@
   import { initialsOf } from '../cap-rush/cap-rush-presentation.js';
   import CapRushStandings from '../cap-rush/CapRushStandings.svelte';
   import CapRushBracket from '../cap-rush/CapRushBracket.svelte';
-  import {
-    capRushPlaybackResolved,
-    playoffSeriesSeat,
-    seatLabelFor,
-    seatOrder,
-    teamNameOf,
-  } from './cap-rush-multiplayer-presentation.js';
+  import { capRushPlaybackResolved, playoffSeriesSeat, seatLabelFor, seatOrder, teamNameOf } from './cap-rush-multiplayer-presentation.js';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import PlayoffSeriesWins from '#lib/components/screens/PlayoffSeriesWins.svelte';
@@ -57,38 +44,22 @@
 
   let showingPlayoffs = $state(false);
   const postseason = $derived(game.postseason);
-  const playoffsStarted = $derived(
-    postseason?.series.some((series) => series.games.length > 0) ?? false,
-  );
+  const playoffsStarted = $derived(postseason?.series.some((series) => series.games.length > 0) ?? false);
   const showLeagueResults = $derived(!showingPlayoffs && !playoffsStarted);
   const locked = $derived(game.locked);
   const orderedSeats = $derived(seatOrder(localSeat));
   const otherSeat = $derived(localSeat === 'p1' ? ('p2' as const) : ('p1' as const));
-  const localTeamId = $derived(
-    locked === null ? null : locked.seats[localSeat].franchise.franchiseId,
-  );
-  const displayedSeriesSeat = $derived(
-    postseason === null ? null : playoffSeriesSeat(postseason.outcomes, localSeat),
-  );
+  const localTeamId = $derived(locked === null ? null : locked.seats[localSeat].franchise.franchiseId);
+  const displayedSeriesSeat = $derived(postseason === null ? null : playoffSeriesSeat(postseason.outcomes, localSeat));
   const displayedSeriesTeamId = $derived(
-    locked === null || displayedSeriesSeat === null
-      ? null
-      : locked.seats[displayedSeriesSeat].franchise.franchiseId,
+    locked === null || displayedSeriesSeat === null ? null : locked.seats[displayedSeriesSeat].franchise.franchiseId,
   );
   const standings = $derived(postseason?.standings ?? null);
   const championTeamId = $derived(postseason?.championTeamId ?? null);
   const championName = $derived(championTeamId === null ? null : teamName(championTeamId));
-  const championTeam = $derived(
-    championTeamId === null || art === null ? null : art.teamFor(championTeamId),
-  );
-  const currentRound = $derived(
-    postseason === null ? 1 : capRushMultiplayerCurrentRound(postseason),
-  );
-  const forcedFinals = $derived(
-    locked !== null &&
-      postseason !== null &&
-      capRushMultiplayerHumanFinals(locked, postseason) !== null,
-  );
+  const championTeam = $derived(championTeamId === null || art === null ? null : art.teamFor(championTeamId));
+  const currentRound = $derived(postseason === null ? 1 : capRushMultiplayerCurrentRound(postseason));
+  const forcedFinals = $derived(locked !== null && postseason !== null && capRushMultiplayerHumanFinals(locked, postseason) !== null);
   const pendingFinalsGame = $derived.by(() => {
     if (locked === null || postseason === null) return null;
     return (
@@ -100,9 +71,7 @@
   const localPlan = $derived(postseason?.plans[localSeat] ?? null);
   const otherPlan = $derived(postseason?.plans[otherSeat] ?? null);
   const bothPlans = $derived(localPlan !== null && otherPlan !== null);
-  const hasOpenSeries = $derived(
-    postseason !== null && postseason.series.some((series) => capRushSeriesWinner(series) === null),
-  );
+  const hasOpenSeries = $derived(postseason !== null && postseason.series.some((series) => capRushSeriesWinner(series) === null));
   const championSeat = $derived.by((): CapRushMultiplayerSeatId | null => {
     if (locked === null || championTeamId === null) return null;
     for (const seat of orderedSeats) {
@@ -119,10 +88,7 @@
         teamId,
         name: locked.seats[seat].franchise.displayName,
         seed: seedOf(teamId),
-        record:
-          game.season === null
-            ? null
-            : capRushMultiplayerSeatRecord(locked, game.season.games, seat),
+        record: game.season === null ? null : capRushMultiplayerSeatRecord(locked, game.season.games, seat),
         outcome: postseason.outcomes[seat],
       };
     });
@@ -134,10 +100,7 @@
 
   function seedOf(teamId: string): number | null {
     if (standings === null) return null;
-    return (
-      capRushConferenceStandingsEntries(standings).find((entry) => entry.teamId === teamId)?.seed ??
-      null
-    );
+    return capRushConferenceStandingsEntries(standings).find((entry) => entry.teamId === teamId)?.seed ?? null;
   }
 
   function outcomeLabel(outcome: CapRushPostseasonUserOutcome): string {
@@ -145,9 +108,7 @@
       case 'champion':
         return 'League champion';
       case 'eliminated':
-        return outcome.round === null
-          ? 'Eliminated'
-          : `Eliminated in the ${capRushConferenceRoundName(outcome.round)}`;
+        return outcome.round === null ? 'Eliminated' : `Eliminated in the ${capRushConferenceRoundName(outcome.round)}`;
       case 'not-qualified':
         return 'Missed the playoffs';
       default:
@@ -167,11 +128,7 @@
             Postseason · {championTeamId === null ? `round ${currentRound} of 4` : 'complete'}
           </p>
           <h2 class="font-display text-2xl font-extrabold tracking-tight uppercase">
-            {showLeagueResults
-              ? 'League results'
-              : championTeamId === null
-                ? capRushConferenceRoundName(currentRound)
-                : 'Champion crowned'}
+            {showLeagueResults ? 'League results' : championTeamId === null ? capRushConferenceRoundName(currentRound) : 'Champion crowned'}
           </h2>
         </div>
       </header>
@@ -180,8 +137,7 @@
         {#each seatDetails as detail (detail.seat)}
           {@const team = art === null ? null : art.teamFor(detail.teamId)}
           <li
-            class="flex min-w-0 flex-col gap-4 rounded-xl border bg-surface-2 p-4 sm:p-5 {detail.seat ===
-            localSeat
+            class="flex min-w-0 flex-col gap-4 rounded-xl border bg-surface-2 p-4 sm:p-5 {detail.seat === localSeat
               ? 'border-primary/40'
               : 'border-border'}"
             data-seat={detail.seat}
@@ -203,22 +159,15 @@
                 </span>
               {/if}
               <div class="min-w-0 flex-1">
-                <p
-                  class="font-mono text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase"
-                >
+                <p class="font-mono text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
                   {seatLabelFor(detail.seat, localSeat)}
                 </p>
-                <p
-                  class="font-display text-xl leading-tight font-extrabold break-words uppercase sm:text-2xl"
-                >
+                <p class="font-display text-xl leading-tight font-extrabold break-words uppercase sm:text-2xl">
                   {detail.name}
                 </p>
               </div>
               {#if showLeagueResults && detail.seed !== null}
-                <span
-                  class="seed-badge {detail.seed <= 8 ? 'seed-qualified' : ''}"
-                  aria-label={`Conference seed ${detail.seed}`}
-                >
+                <span class="seed-badge {detail.seed <= 8 ? 'seed-qualified' : ''}" aria-label={`Conference seed ${detail.seed}`}>
                   <span class="seed-label">Seed</span>
                   <span class="seed-number">
                     <span class="seed-hash" aria-hidden="true">#</span>{detail.seed}
@@ -228,27 +177,16 @@
               {/if}
             </div>
             {#if showLeagueResults && detail.record !== null}
-              <div
-                class="flex flex-wrap items-end justify-between gap-3 border-t border-line-soft pt-4"
-              >
+              <div class="flex flex-wrap items-end justify-between gap-3 border-t border-line-soft pt-4">
                 <div>
-                  <p
-                    class="mb-1 font-mono text-[11px] tracking-wider text-muted-foreground uppercase"
-                  >
-                    Regular season
-                  </p>
-                  <p
-                    class="font-display text-4xl leading-none font-extrabold tabular-nums sm:text-5xl"
-                  >
-                    {detail.record.wins}<span class="px-1 text-muted-foreground">
-                      &ndash;
-                    </span>{detail.record.losses}
+                  <p class="mb-1 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">Regular season</p>
+                  <p class="font-display text-4xl leading-none font-extrabold tabular-nums sm:text-5xl">
+                    {detail.record.wins}<span class="px-1 text-muted-foreground"> &ndash; </span>{detail.record.losses}
                   </p>
                 </div>
                 {#if showLeagueResults && detail.seed !== null}
                   <span
-                    class="rounded-md px-2 py-1 font-mono text-[11px] font-bold tracking-wide uppercase {detail.seed <=
-                    8
+                    class="rounded-md px-2 py-1 font-mono text-[11px] font-bold tracking-wide uppercase {detail.seed <= 8
                       ? 'bg-accent/10 text-accent'
                       : 'bg-surface-3 text-muted-foreground'}"
                   >
@@ -258,14 +196,8 @@
               </div>
             {/if}
             {#if !showLeagueResults}
-              <p
-                class="text-sm font-bold {detail.seed !== null && detail.seed <= 8
-                  ? 'text-accent'
-                  : 'text-muted-foreground'}"
-              >
-                {detail.seed !== null && detail.seed <= 8
-                  ? 'Qualified for playoffs'
-                  : 'Missed playoffs'}
+              <p class="text-sm font-bold {detail.seed !== null && detail.seed <= 8 ? 'text-accent' : 'text-muted-foreground'}">
+                {detail.seed !== null && detail.seed <= 8 ? 'Qualified for playoffs' : 'Missed playoffs'}
               </p>
               <p class="text-xs text-muted-foreground">{outcomeLabel(detail.outcome)}</p>
             {/if}
@@ -279,17 +211,14 @@
               <h3 class="font-display text-xl font-extrabold uppercase">
                 {capRushConferenceRoundName(series.round)}
               </h3>
-              <p class="font-mono text-[11px] text-muted-foreground uppercase">
-                Best of seven &middot; First to 4
-              </p>
+              <p class="font-mono text-[11px] text-muted-foreground uppercase">Best of seven &middot; First to 4</p>
             </header>
             <div class="mt-4 grid gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
               {#each [series.highTeamId, series.lowTeamId] as teamId, index (teamId)}
                 {@const identity = art?.teamFor(teamId) ?? null}
                 {@const wins = capRushSeriesWins(series, teamId)}
                 <div
-                  class="flex min-w-0 items-center gap-3 rounded-xl border p-3 {teamId ===
-                  localTeamId
+                  class="flex min-w-0 items-center gap-3 rounded-xl border p-3 {teamId === localTeamId
                     ? 'border-primary/50 bg-primary/10'
                     : 'border-line-soft bg-card'} {index === 1 ? 'sm:order-3' : ''}"
                 >
@@ -308,17 +237,11 @@
                     <p class="font-display text-lg leading-tight font-extrabold uppercase">
                       {teamName(teamId)}
                     </p>
-                    {#if wins >= 4}<p
-                        class="font-mono text-[11px] font-bold text-positive uppercase"
-                      >
-                        Series won
-                      </p>{/if}
+                    {#if wins >= 4}<p class="font-mono text-[11px] font-bold text-positive uppercase">Series won</p>{/if}
                   </div>
                   <PlayoffSeriesWins {wins} won={wins >= 4} />
                 </div>
-                {#if index === 0}<span
-                    class="hidden text-center font-mono text-[11px] text-muted-foreground uppercase sm:order-2 sm:block"
-                  >
+                {#if index === 0}<span class="hidden text-center font-mono text-[11px] text-muted-foreground uppercase sm:order-2 sm:block">
                     vs
                   </span>{/if}
               {/each}
@@ -343,18 +266,14 @@
     {:else if standings === null}
       <Panel as="section" padding="none" class="p-4">
         <p class="ui-label text-muted-foreground">Bracket</p>
-        <h2 class="font-display text-2xl font-extrabold tracking-tight uppercase">
-          Waiting for final standings
-        </h2>
+        <h2 class="font-display text-2xl font-extrabold tracking-tight uppercase">Waiting for final standings</h2>
       </Panel>
     {:else}
       <Panel as="section" padding="none" class="flex min-w-0 flex-col gap-3 p-4">
         <header>
           <p class="ui-label text-muted-foreground">Playoffs</p>
           <h2 class="font-display text-2xl font-extrabold tracking-tight uppercase">
-            {championTeamId === null
-              ? `${capRushConferenceRoundName(currentRound)}`
-              : 'League complete'}
+            {championTeamId === null ? `${capRushConferenceRoundName(currentRound)}` : 'League complete'}
           </h2>
         </header>
 
@@ -390,9 +309,7 @@
             </div>
           {/if}
         {:else}
-          <div
-            class="flex min-w-0 flex-col gap-2 rounded-xl border border-accent/50 bg-accent/10 p-3"
-          >
+          <div class="flex min-w-0 flex-col gap-2 rounded-xl border border-accent/50 bg-accent/10 p-3">
             <div class="flex min-w-0 items-center gap-2">
               {#if championTeam !== null && art !== null}
                 <TeamLogo
@@ -419,12 +336,7 @@
         {/if}
       </Panel>
 
-      <CapRushBracket
-        series={postseason.series}
-        {standings}
-        manifest={art?.manifest ?? null}
-        userTeamId={localTeamId}
-      />
+      <CapRushBracket series={postseason.series} {standings} manifest={art?.manifest ?? null} userTeamId={localTeamId} />
     {/if}
   </div>
 {/if}
@@ -446,11 +358,7 @@
   .seed-qualified {
     color: var(--color-primary);
     border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
-    background: linear-gradient(
-      155deg,
-      color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-1)),
-      var(--color-surface-1)
-    );
+    background: linear-gradient(155deg, color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-1)), var(--color-surface-1));
     box-shadow: inset 0 2px 0 color-mix(in srgb, var(--color-primary) 25%, transparent);
   }
   .seed-label {

@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { positionSchema } from './positions.ts';
 import { playerIdSchema } from './ids.ts';
 import { havocInstanceIdSchema } from './havoc-profile.ts';
-import { CAP_RUSH_SCHEMA_VERSION, capRushPayrollStatusSchema, type CapRushPayrollStatus } from './cap-rush-versions.ts';export const capRushIsolationReasonSchema = z.enum(['give-me-the-ball', 'hero-ball']);
+import { CAP_RUSH_SCHEMA_VERSION, capRushPayrollStatusSchema, type CapRushPayrollStatus } from './cap-rush-versions.ts';
+export const capRushIsolationReasonSchema = z.enum(['give-me-the-ball', 'hero-ball']);
 export type CapRushIsolationReason = z.infer<typeof capRushIsolationReasonSchema>;
 
 export const capRushApronSideSchema = z.enum(['home', 'away']);

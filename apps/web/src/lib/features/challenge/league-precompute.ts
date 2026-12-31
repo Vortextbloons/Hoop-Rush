@@ -1,15 +1,17 @@
 import type { EraSimulationProfile, LeagueRecord, Seed } from '@hoop-rush/data-contracts';
-import { leagueWorkerMessageSchema, leagueWorkerRequestSchema, type LeagueWorkerMessage, type OpponentBracketCore } from '@hoop-rush/data-contracts';
+import {
+  leagueWorkerMessageSchema,
+  leagueWorkerRequestSchema,
+  type LeagueWorkerMessage,
+  type OpponentBracketCore,
+} from '@hoop-rush/data-contracts';
 import { newRequestId } from '#lib/ids.js';
 import { loadRunPreamble } from '#lib/run-preamble.js';
 import { StreamingWorkerRunner } from '#lib/workers/streaming-worker.js';
 
 export interface LeaguePrecomputeDeps {
   createWorker: () => Worker;
-  loadPreamble: () => Promise<{
-    profile: EraSimulationProfile;
-    bracket: OpponentBracketCore;
-  }>;
+  loadPreamble: () => Promise<{ profile: EraSimulationProfile; bracket: OpponentBracketCore }>;
 }
 
 const MAX_CACHED_RECORDS = 4;
@@ -17,8 +19,7 @@ const MAX_CACHED_RECORDS = 4;
 const SUPERSEDED_MESSAGE = 'the league precompute was superseded';
 
 const defaultDeps: LeaguePrecomputeDeps = {
-  createWorker: () =>
-    new Worker(new URL('../../../workers/league-worker.ts', import.meta.url), { type: 'module' }),
+  createWorker: () => new Worker(new URL('../../../workers/league-worker.ts', import.meta.url), { type: 'module' }),
   loadPreamble: () => loadRunPreamble(),
 };
 
@@ -77,14 +78,7 @@ export class LeaguePrecompute {
       const { profile, bracket } = await this.deps.loadPreamble();
       if (this.pending !== pending) return;
       const record = await this.transport.run({
-        request: leagueWorkerRequestSchema.parse({
-          schemaVersion: 1,
-          type: 'compute',
-          requestId,
-          seed,
-          bracket,
-          profile,
-        }),
+        request: leagueWorkerRequestSchema.parse({ schemaVersion: 1, type: 'compute', requestId, seed, bracket, profile }),
         requestId,
         concurrent: { kind: 'supersede', message: SUPERSEDED_MESSAGE },
         completeOf: (message) => (message.type === 'result' ? message.record : null),

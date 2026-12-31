@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'bun:test';
-import { franchiseIdSchema, type DraftPickObligation, type DraftProspect, type DraftTeam, type LotteryEntry, type Position, type ProspectSkillRatings, type ScoutedProspect } from '@hoop-rush/data-contracts';
+import {
+  franchiseIdSchema,
+  type DraftPickObligation,
+  type DraftProspect,
+  type DraftTeam,
+  type LotteryEntry,
+  type Position,
+  type ProspectSkillRatings,
+  type ScoutedProspect,
+} from '@hoop-rush/data-contracts';
 import { runAutoDraft } from './auto-draft.ts';
 import { NBA_LOTTERY_ODDS_PCT, lotteryOddsPctForSlot, pickProtectionTriggered, resolveDraftLottery } from './lottery.ts';
 import { simulateDraftNight } from './night.ts';
@@ -55,13 +64,7 @@ function makeScouted(overrides: Partial<ScoutedProspect> = {}): ScoutedProspect 
     floorOverall: scoutedOverall - 5,
     ceilingOverall: scoutedOverall + 5,
     scoutedSkills: flatSkills(75),
-    skillTiers: {
-      shooting: 'B',
-      creation: 'B',
-      defense: 'B',
-      rebounding: 'B',
-      athleticism: 'B',
-    },
+    skillTiers: { shooting: 'B', creation: 'B', defense: 'B', rebounding: 'B', athleticism: 'B' },
     compArchetype: 'Rotation Swingman',
     blurb: 'Rotation Swingman (SF) — a steady wing.',
     ...overrides,
@@ -91,9 +94,7 @@ function obligation(overrides: Partial<DraftPickObligation> = {}): DraftPickObli
 
 describe('NBA lottery odds', () => {
   test('matches the flattened table: worst three at 14.0%, #14 at 0.5%, summing to 100', () => {
-    expect([...NBA_LOTTERY_ODDS_PCT]).toEqual([
-      14.0, 14.0, 14.0, 12.5, 10.5, 9.0, 7.5, 6.0, 4.5, 3.0, 2.0, 1.5, 1.0, 0.5,
-    ]);
+    expect([...NBA_LOTTERY_ODDS_PCT]).toEqual([14.0, 14.0, 14.0, 12.5, 10.5, 9.0, 7.5, 6.0, 4.5, 3.0, 2.0, 1.5, 1.0, 0.5]);
     const total = NBA_LOTTERY_ODDS_PCT.reduce((sum, odds) => sum + odds, 0);
     expect(total).toBeCloseTo(100, 6);
     expect(lotteryOddsPctForSlot(1)).toBe(14.0);
@@ -106,13 +107,9 @@ describe('NBA lottery odds', () => {
     const trials = 3000;
     const winsBySlot = new Array<number>(15).fill(0);
     for (let i = 0; i < trials; i += 1) {
-      const result = resolveDraftLottery({
-        entries: makeEntries(),
-        rng: createRng(`odds-test-${String(i)}`),
-      });
+      const result = resolveDraftLottery({ entries: makeEntries(), rng: createRng(`odds-test-${String(i)}`) });
       const winner = result.reveal.find((entry) => entry.finalPick === 1);
-      if (winner !== undefined)
-        winsBySlot[winner.preLotterySlot] = (winsBySlot[winner.preLotterySlot] ?? 0) + 1;
+      if (winner !== undefined) winsBySlot[winner.preLotterySlot] = (winsBySlot[winner.preLotterySlot] ?? 0) + 1;
     }
     const rateFor = (slot: number): number => (winsBySlot[slot] ?? 0) / trials;
     for (const slot of [1, 2, 3]) {
@@ -124,13 +121,8 @@ describe('NBA lottery odds', () => {
   });
 
   test('reveal is a permutation and non-top-4 teams keep inverse-record order', () => {
-    const result = resolveDraftLottery({
-      entries: makeEntries(),
-      rng: createRng('permutation-seed'),
-    });
-    expect(result.reveal.map((entry) => entry.finalPick)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
-    ]);
+    const result = resolveDraftLottery({ entries: makeEntries(), rng: createRng('permutation-seed') });
+    expect(result.reveal.map((entry) => entry.finalPick)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
     expect(new Set(result.reveal.map((entry) => entry.teamId)).size).toBe(14);
     const rest = result.reveal.filter((entry) => entry.finalPick >= 5);
     const preSlots = rest.map((entry) => entry.preLotterySlot);
@@ -165,17 +157,11 @@ describe('pick protection and swap conveyance', () => {
   });
 
   test('unprotected pick conveys to the holder with a clear note', () => {
-    const result = resolveDraftLottery({
-      entries: makeEntries(),
-      picks: [obligation()],
-      rng: createRng('convey-seed'),
-    });
+    const result = resolveDraftLottery({ entries: makeEntries(), picks: [obligation()], rng: createRng('convey-seed') });
     const conveyance = result.conveyances.find((entry) => entry.pickId === 'pick-1');
     expect(conveyance?.outcome).toBe('conveyed');
     expect(conveyance?.note).toContain('conveys to Lottery 14');
-    const resolved = result.resolvedPicks.find(
-      (pick) => pick.originalTeamId === tid('lottery-team-1'),
-    );
+    const resolved = result.resolvedPicks.find((pick) => pick.originalTeamId === tid('lottery-team-1'));
     expect(resolved?.ownerTeamId).toBe(tid('lottery-team-14'));
   });
 
@@ -185,11 +171,7 @@ describe('pick protection and swap conveyance', () => {
     let retained: ReturnType<typeof resolveDraftLottery> | undefined;
     let conveyed: ReturnType<typeof resolveDraftLottery> | undefined;
     for (let i = 0; i < 200 && (retained === undefined || conveyed === undefined); i += 1) {
-      const result = resolveDraftLottery({
-        entries,
-        picks: [protectedPick],
-        rng: createRng(`top3-search-${String(i)}`),
-      });
+      const result = resolveDraftLottery({ entries, picks: [protectedPick], rng: createRng(`top3-search-${String(i)}`) });
       const note = result.conveyances.find((entry) => entry.pickId === 'pick-1');
       if (note?.outcome === 'protected-retained' && retained === undefined) retained = result;
       if (note?.outcome === 'conveyed' && conveyed === undefined) conveyed = result;
@@ -210,9 +192,7 @@ describe('pick protection and swap conveyance', () => {
     });
     expect(result.conveyances[0]?.outcome).toBe('protected-retained');
     expect(result.conveyances[0]?.note).toContain('Lottery protection triggered');
-    const resolved = result.resolvedPicks.find(
-      (pick) => pick.originalTeamId === tid('lottery-team-1'),
-    );
+    const resolved = result.resolvedPicks.find((pick) => pick.originalTeamId === tid('lottery-team-1'));
     expect(resolved?.ownerTeamId).toBe(tid('lottery-team-1'));
   });
 
@@ -227,36 +207,22 @@ describe('pick protection and swap conveyance', () => {
     let exercised: ReturnType<typeof resolveDraftLottery> | undefined;
     let declined: ReturnType<typeof resolveDraftLottery> | undefined;
     for (let i = 0; i < 400 && (exercised === undefined || declined === undefined); i += 1) {
-      const result = resolveDraftLottery({
-        entries,
-        picks: [swapPick],
-        rng: createRng(`swap-search-${String(i)}`),
-      });
-      const note = result.conveyances.find(
-        (entry) => entry.outcome === 'swapped' || entry.outcome === 'swap-declined',
-      );
+      const result = resolveDraftLottery({ entries, picks: [swapPick], rng: createRng(`swap-search-${String(i)}`) });
+      const note = result.conveyances.find((entry) => entry.outcome === 'swapped' || entry.outcome === 'swap-declined');
       if (note?.outcome === 'swapped' && exercised === undefined) exercised = result;
       if (note?.outcome === 'swap-declined' && declined === undefined) declined = result;
     }
     expect(exercised).toBeDefined();
     expect(declined).toBeDefined();
-    expect(exercised?.conveyances.some((entry) => entry.note.includes('Swap exercised'))).toBe(
-      true,
-    );
-    const holderSlot = exercised?.resolvedPicks.find(
-      (pick) => pick.originalTeamId === tid('lottery-team-1'),
-    );
+    expect(exercised?.conveyances.some((entry) => entry.note.includes('Swap exercised'))).toBe(true);
+    const holderSlot = exercised?.resolvedPicks.find((pick) => pick.originalTeamId === tid('lottery-team-1'));
     expect(holderSlot?.ownerTeamId).toBe(tid('lottery-team-10'));
     expect(declined?.conveyances.some((entry) => entry.note.includes('Swap declined'))).toBe(true);
   });
 
   test('rejects duplicate obligations and non-lottery swap counterparties', () => {
     expect(() =>
-      resolveDraftLottery({
-        entries: makeEntries(),
-        picks: [obligation(), obligation({ pickId: 'pick-2' })],
-        rng: createRng('dup-seed'),
-      }),
+      resolveDraftLottery({ entries: makeEntries(), picks: [obligation(), obligation({ pickId: 'pick-2' })], rng: createRng('dup-seed') }),
     ).toThrow('duplicate pick obligation');
     expect(() =>
       resolveDraftLottery({
@@ -314,11 +280,7 @@ describe('scouting fog of war', () => {
   });
 
   test('scouting is deterministic and per-prospect independent', () => {
-    const other = makeProspect({
-      prospectId: 'prospect-2',
-      displayName: 'Prospect Two',
-      trueOverall: 70,
-    });
+    const other = makeProspect({ prospectId: 'prospect-2', displayName: 'Prospect Two', trueOverall: 70 });
     const together = scoutProspects([prospect, other], 'basic', 'class-seed');
     const alone = scoutProspects([prospect], 'basic', 'class-seed');
     expect(alone[0]).toEqual(together[0]);
@@ -327,11 +289,7 @@ describe('scouting fog of war', () => {
 
   test('rejects inconsistent true ratings', () => {
     expect(() =>
-      scoutProspect(
-        makeProspect({ trueOverall: 90, trueFloorOverall: 95, trueCeilingOverall: 99 }),
-        'basic',
-        createRng('bad-prospect'),
-      ),
+      scoutProspect(makeProspect({ trueOverall: 90, trueFloorOverall: 95, trueCeilingOverall: 99 }), 'basic', createRng('bad-prospect')),
     ).toThrow('inconsistent true ratings');
   });
 
@@ -374,30 +332,11 @@ describe('scouting fog of war', () => {
 describe('rotation-aware auto-draft', () => {
   test('balanced GM takes the best player available on the scouted board', () => {
     const board = [
-      makeScouted({
-        prospectId: 'wing-88',
-        displayName: 'Wing88',
-        primaryPosition: 'SF',
-        scoutedOverall: 88,
-      }),
-      makeScouted({
-        prospectId: 'wing-92',
-        displayName: 'Wing92',
-        primaryPosition: 'PF',
-        scoutedOverall: 92,
-      }),
-      makeScouted({
-        prospectId: 'wing-84',
-        displayName: 'Wing84',
-        primaryPosition: 'SF',
-        scoutedOverall: 84,
-      }),
+      makeScouted({ prospectId: 'wing-88', displayName: 'Wing88', primaryPosition: 'SF', scoutedOverall: 88 }),
+      makeScouted({ prospectId: 'wing-92', displayName: 'Wing92', primaryPosition: 'PF', scoutedOverall: 92 }),
+      makeScouted({ prospectId: 'wing-84', displayName: 'Wing84', primaryPosition: 'SF', scoutedOverall: 84 }),
     ];
-    const picks = runAutoDraft({
-      order: [{ pickNumber: 1, round: 1, teamId: tid('team-a') }],
-      board,
-      teams: [makeTeam()],
-    });
+    const picks = runAutoDraft({ order: [{ pickNumber: 1, round: 1, teamId: tid('team-a') }], board, teams: [makeTeam()] });
     expect(picks[0]?.prospectId).toBe('wing-92');
     expect(picks[0]?.reasoning.length).toBeGreaterThan(0);
   });
@@ -405,24 +344,10 @@ describe('rotation-aware auto-draft', () => {
   test('positional need can outweigh a small BPA gap', () => {
     const team = makeTeam({ rosterPositions: ['SF', 'PF', 'C', 'SF'] });
     const board = [
-      makeScouted({
-        prospectId: 'wing-88',
-        displayName: 'Wing88',
-        primaryPosition: 'SF',
-        scoutedOverall: 88,
-      }),
-      makeScouted({
-        prospectId: 'guard-85',
-        displayName: 'Guard85',
-        primaryPosition: 'PG',
-        scoutedOverall: 85,
-      }),
+      makeScouted({ prospectId: 'wing-88', displayName: 'Wing88', primaryPosition: 'SF', scoutedOverall: 88 }),
+      makeScouted({ prospectId: 'guard-85', displayName: 'Guard85', primaryPosition: 'PG', scoutedOverall: 85 }),
     ];
-    const picks = runAutoDraft({
-      order: [{ pickNumber: 1, round: 1, teamId: tid('team-a') }],
-      board,
-      teams: [team],
-    });
+    const picks = runAutoDraft({ order: [{ pickNumber: 1, round: 1, teamId: tid('team-a') }], board, teams: [team] });
     expect(picks[0]?.prospectId).toBe('guard-85');
     expect(picks[0]?.scoreComponents.positionalNeed).toBeGreaterThan(3);
   });
@@ -434,26 +359,14 @@ describe('rotation-aware auto-draft', () => {
       displayName: 'Glass PF',
       primaryPosition: 'PF',
       scoutedOverall: 82,
-      scoutedSkills: {
-        shooting: 62,
-        creation: 55,
-        defense: 90,
-        rebounding: 95,
-        athleticism: 72,
-      },
+      scoutedSkills: { shooting: 62, creation: 55, defense: 90, rebounding: 95, athleticism: 72 },
     });
     const softTouch = makeScouted({
       prospectId: 'pf-soft',
       displayName: 'Soft PF',
       primaryPosition: 'PF',
       scoutedOverall: 82,
-      scoutedSkills: {
-        shooting: 62,
-        creation: 55,
-        defense: 62,
-        rebounding: 58,
-        athleticism: 72,
-      },
+      scoutedSkills: { shooting: 62, creation: 55, defense: 62, rebounding: 58, athleticism: 72 },
     });
     const picks = runAutoDraft({
       order: [{ pickNumber: 1, round: 1, teamId: tid('team-a') }],
@@ -485,16 +398,8 @@ describe('rotation-aware auto-draft', () => {
       ceilingOverall: 92,
     });
     const order = [{ pickNumber: 1, round: 1, teamId: tid('team-a') }] as const;
-    const winNow = runAutoDraft({
-      order,
-      board: [veteran, youngster],
-      teams: [makeTeam({ gmPersonality: 'win-now' })],
-    });
-    const youth = runAutoDraft({
-      order,
-      board: [veteran, youngster],
-      teams: [makeTeam({ gmPersonality: 'youth-movement' })],
-    });
+    const winNow = runAutoDraft({ order, board: [veteran, youngster], teams: [makeTeam({ gmPersonality: 'win-now' })] });
+    const youth = runAutoDraft({ order, board: [veteran, youngster], teams: [makeTeam({ gmPersonality: 'youth-movement' })] });
     expect(winNow[0]?.prospectId).toBe('veteran');
     expect(winNow[0]?.reasoning.toLowerCase()).toContain('win-now');
     expect(youth[0]?.prospectId).toBe('youngster');
@@ -556,18 +461,8 @@ describe('rotation-aware auto-draft', () => {
 
   test('drafts from the scouted view only: the highest scouted prospect wins', () => {
     const board = [
-      makeScouted({
-        prospectId: 'low-scouted',
-        displayName: 'Low',
-        scoutedOverall: 70,
-        ceilingOverall: 95,
-      }),
-      makeScouted({
-        prospectId: 'high-scouted',
-        displayName: 'High',
-        scoutedOverall: 90,
-        ceilingOverall: 91,
-      }),
+      makeScouted({ prospectId: 'low-scouted', displayName: 'Low', scoutedOverall: 70, ceilingOverall: 95 }),
+      makeScouted({ prospectId: 'high-scouted', displayName: 'High', scoutedOverall: 90, ceilingOverall: 91 }),
     ];
     const picks = runAutoDraft({
       order: [{ pickNumber: 1, round: 1, teamId: tid('team-a') }],
@@ -594,13 +489,7 @@ describe('rotation-aware auto-draft', () => {
       const picks = runAutoDraft({
         order: [{ pickNumber: 1, round: 1, teamId: tid('team-chaos') }],
         board,
-        teams: [
-          makeTeam({
-            teamId: tid('team-chaos'),
-            gmPersonality: 'chaos',
-            rosterPositions: ['PG', 'SG', 'SF', 'PF', 'C'],
-          }),
-        ],
+        teams: [makeTeam({ teamId: tid('team-chaos'), gmPersonality: 'chaos', rosterPositions: ['PG', 'SG', 'SF', 'PF', 'C'] })],
         seed: `chaos-reach-test-${String(i)}`,
       });
       if (picks[0]?.reasoning.toLowerCase().includes('chaos gm fell in love')) {
@@ -615,18 +504,13 @@ describe('rotation-aware auto-draft', () => {
 describe('full draft night simulation', () => {
   function makeNightInput(seed = 'night-seed') {
     const entries = makeEntries();
-    const playoffIds = Array.from({ length: 16 }, (_, index) =>
-      tid(`playoff-team-${String(index + 1)}`),
-    );
+    const playoffIds = Array.from({ length: 16 }, (_, index) => tid(`playoff-team-${String(index + 1)}`));
     const teams: DraftTeam[] = [
       ...entries.map((entry, index): DraftTeam => ({
         teamId: entry.teamId,
         displayName: entry.displayName,
-        gmPersonality:
-          index % 3 === 0 ? 'win-now' : index % 3 === 1 ? 'youth-movement' : 'balanced',
-        rosterPositions: (['PG', 'SG', 'SF', 'PF', 'C'] as Position[]).filter(
-          (_, pos) => pos !== index % 5,
-        ),
+        gmPersonality: index % 3 === 0 ? 'win-now' : index % 3 === 1 ? 'youth-movement' : 'balanced',
+        rosterPositions: (['PG', 'SG', 'SF', 'PF', 'C'] as Position[]).filter((_, pos) => pos !== index % 5),
         hasFranchiseCenter: index % 4 === 0,
       })),
       ...playoffIds.map((teamId, index): DraftTeam => ({
@@ -658,11 +542,7 @@ describe('full draft night simulation', () => {
       scoutingLevel: 'basic' as const,
       lotteryEntries: entries,
       pickObligations: [
-        obligation({
-          pickId: 'night-pick',
-          protection: 'top-3',
-          currentHolderTeamId: playoffIds[0] ?? tid('playoff-team-1'),
-        }),
+        obligation({ pickId: 'night-pick', protection: 'top-3', currentHolderTeamId: playoffIds[0] ?? tid('playoff-team-1') }),
       ],
       playoffTeamIds: playoffIds,
       teams,
@@ -678,16 +558,10 @@ describe('full draft night simulation', () => {
     expect(first.draftPicks.length).toBe(60);
     expect(new Set(first.draftPicks.map((pick) => pick.prospectId)).size).toBe(60);
     expect(first.lottery.reveal.length).toBe(14);
-    const roundOneTeams = first.draftPicks
-      .filter((pick) => pick.round === 1)
-      .map((pick) => pick.teamId);
-    const roundTwoTeams = first.draftPicks
-      .filter((pick) => pick.round === 2)
-      .map((pick) => pick.teamId);
+    const roundOneTeams = first.draftPicks.filter((pick) => pick.round === 1).map((pick) => pick.teamId);
+    const roundTwoTeams = first.draftPicks.filter((pick) => pick.round === 2).map((pick) => pick.teamId);
     const expectedRoundTwo = [
-      ...[...input.lotteryEntries]
-        .sort((a, b) => a.preLotterySlot - b.preLotterySlot)
-        .map((entry) => entry.teamId),
+      ...[...input.lotteryEntries].sort((a, b) => a.preLotterySlot - b.preLotterySlot).map((entry) => entry.teamId),
       ...input.playoffTeamIds,
     ];
     expect(roundTwoTeams).toEqual(expectedRoundTwo);
@@ -700,8 +574,6 @@ describe('full draft night simulation', () => {
 
   test('rejects a prospect pool too small for two rounds', () => {
     const input = makeNightInput();
-    expect(() => simulateDraftNight({ ...input, prospects: input.prospects.slice(0, 40) })).toThrow(
-      'at least 60 prospects',
-    );
+    expect(() => simulateDraftNight({ ...input, prospects: input.prospects.slice(0, 40) })).toThrow('at least 60 prospects');
   });
 });

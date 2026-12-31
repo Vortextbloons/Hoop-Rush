@@ -1,15 +1,32 @@
 import type { UniverseCommand, UniverseState } from '@hoop-rush/data-contracts';
-import { ensureUniverseDraftStarted, executeUniverseDraftTrade, inviteUniverseSummerLeague, makeUniverseDraftPick, revealUniverseLottery, runUniverseDraft, scoutUniverseProspect, signUniverseUdfa, simulateUniverseDraftPicks } from '../phases/draft.ts';
-import { counted, guard, moneyLabel, ok, reject, requirePhase, type CommandContext, type CommandHandlerResult, type UniverseCommandEnvironment } from './command-support.ts';
+import {
+  ensureUniverseDraftStarted,
+  executeUniverseDraftTrade,
+  inviteUniverseSummerLeague,
+  makeUniverseDraftPick,
+  revealUniverseLottery,
+  runUniverseDraft,
+  scoutUniverseProspect,
+  signUniverseUdfa,
+  simulateUniverseDraftPicks,
+} from '../phases/draft.ts';
+import {
+  counted,
+  guard,
+  moneyLabel,
+  ok,
+  reject,
+  requirePhase,
+  type CommandContext,
+  type CommandHandlerResult,
+  type UniverseCommandEnvironment,
+} from './command-support.ts';
 
 function draftPhaseBlocked(ctx: CommandContext): CommandHandlerResult | null {
   return requirePhase(ctx, 'lottery-and-draft');
 }
 
-function transitionIfDraftComplete(
-  next: UniverseState,
-  historicalCatalog?: UniverseCommandEnvironment['historicalCatalog'],
-): boolean {
+function transitionIfDraftComplete(next: UniverseState, historicalCatalog?: UniverseCommandEnvironment['historicalCatalog']): boolean {
   const draft = next.draft;
   if (draft === null) return false;
   if (!draft.completed && draft.order.length > 0 && draft.picks.length >= draft.order.length) {
@@ -22,14 +39,9 @@ function transitionIfDraftComplete(
   return false;
 }
 
-function alreadyComplete(
-  env: UniverseCommandEnvironment,
-  next: UniverseState,
-): CommandHandlerResult | null {
+function alreadyComplete(env: UniverseCommandEnvironment, next: UniverseState): CommandHandlerResult | null {
   if (!transitionIfDraftComplete(next, env.historicalCatalog)) return null;
-  return ok('Draft already complete; advancing to the offseason.', [
-    'Draft complete; phase is now options-extensions-fa.',
-  ]);
+  return ok('Draft already complete; advancing to the offseason.', ['Draft complete; phase is now options-extensions-fa.']);
 }
 
 function prepareDraftOrComplete(ctx: CommandContext): CommandHandlerResult | null {
@@ -39,9 +51,7 @@ function prepareDraftOrComplete(ctx: CommandContext): CommandHandlerResult | nul
   return alreadyComplete(ctx.env, ctx.next);
 }
 
-export function handleRunDraft(
-  ctx: CommandContext<Extract<UniverseCommand, { type: 'run-hot-seat-draft' }>>,
-): CommandHandlerResult {
+export function handleRunDraft(ctx: CommandContext<Extract<UniverseCommand, { type: 'run-hot-seat-draft' }>>): CommandHandlerResult {
   const blocked = prepareDraftOrComplete(ctx);
   if (blocked !== null) return blocked;
   const { next, env } = ctx;
@@ -77,16 +87,11 @@ export function handleMakeDraftPick(
       autoPicks = simulateUniverseDraftPicks(next, env.historicalCatalog).picksMade;
     }
     const completed = transitionIfDraftComplete(next, env.historicalCatalog);
-    return ok(
-      `Selected ${result.result.prospectName} at pick #${String(result.result.pickNumber)}.`,
-      [
-        ...(autoRevealed ? ['Lottery auto-revealed to complete the legacy pick command.'] : []),
-        ...(autoPicks > 0
-          ? [`Simulated ${counted(autoPicks, 'AI pick')} to the next user turn.`]
-          : []),
-        ...(completed ? ['Draft complete; phase is now options-extensions-fa.'] : []),
-      ],
-    );
+    return ok(`Selected ${result.result.prospectName} at pick #${String(result.result.pickNumber)}.`, [
+      ...(autoRevealed ? ['Lottery auto-revealed to complete the legacy pick command.'] : []),
+      ...(autoPicks > 0 ? [`Simulated ${counted(autoPicks, 'AI pick')} to the next user turn.`] : []),
+      ...(completed ? ['Draft complete; phase is now options-extensions-fa.'] : []),
+    ]);
   });
 }
 
@@ -147,10 +152,7 @@ export function handleExecuteDraftTrade(
   const { next, command, env } = ctx;
   ensureUniverseDraftStarted(next);
   if (transitionIfDraftComplete(next, env.historicalCatalog)) {
-    return reject(
-      'draft-complete',
-      'The draft is complete; use the regular trade room in the offseason.',
-    );
+    return reject('draft-complete', 'The draft is complete; use the regular trade room in the offseason.');
   }
   return guard('draft-trade-rejected', 'Draft-night trade failed.', () => {
     const traded = executeUniverseDraftTrade(next, command.proposal);
@@ -167,16 +169,14 @@ export function handleInviteSummerLeague(
   ensureUniverseDraftStarted(next);
   return guard('summer-league-invite-failed', 'Summer-league invite failed.', () => {
     const invited = inviteUniverseSummerLeague(next, command.prospectId, env.historicalCatalog);
-    return ok(
-      `${invited.line.displayName} invited to summer league (${String(invited.line.pointsPerGame)} pts/g).`,
-      [invited.line.note, `${String(invited.invitesRemaining)} invites left.`],
-    );
+    return ok(`${invited.line.displayName} invited to summer league (${String(invited.line.pointsPerGame)} pts/g).`, [
+      invited.line.note,
+      `${String(invited.invitesRemaining)} invites left.`,
+    ]);
   });
 }
 
-export function handleSignUdfa(
-  ctx: CommandContext<Extract<UniverseCommand, { type: 'sign-hot-seat-udfa' }>>,
-): CommandHandlerResult {
+export function handleSignUdfa(ctx: CommandContext<Extract<UniverseCommand, { type: 'sign-hot-seat-udfa' }>>): CommandHandlerResult {
   const blocked = requirePhase(ctx, ['lottery-and-draft', 'options-extensions-fa']);
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
@@ -185,9 +185,7 @@ export function handleSignUdfa(
     next.phase = 'options-extensions-fa';
   }
   return guard('udfa-signing-failed', 'UDFA signing failed.', () => {
-    const signed = signUniverseUdfa(next, command.prospectId, env.historicalCatalog, {
-      contractKind: command.contractKind ?? 'standard',
-    });
+    const signed = signUniverseUdfa(next, command.prospectId, env.historicalCatalog, { contractKind: command.contractKind ?? 'standard' });
     return ok(
       `Signed UDFA ${signed.player.displayName} (${String(signed.player.summaryRatings.overallRating)} OVR) to a ${signed.contractKind === 'two-way' ? 'two-way' : 'standard minimum'} deal (${moneyLabel(signed.player.contract.salaryDollars)}/yr).`,
       signed.contractKind === 'two-way'

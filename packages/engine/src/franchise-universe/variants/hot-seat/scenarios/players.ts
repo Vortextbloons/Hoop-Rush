@@ -1,4 +1,14 @@
-import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE, playerVersionId, type FranchiseId, type UniverseContract, type UniversePlayer, type PlayerId, type Position, type Seed } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
+  playerVersionId,
+  type FranchiseId,
+  type UniverseContract,
+  type UniversePlayer,
+  type PlayerId,
+  type Position,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor, rookieScaleDollarsFor } from '../../../../offseason/index.ts';
 import { assignProgressionTrajectory, careerPotentialOverall, resolveCareerTrajectoryProfile } from '../../../../progression/index.ts';
 import { createRng } from '../../../../sim/rng.ts';
@@ -7,7 +17,12 @@ import { createSyntheticUniversePlayer, syntheticNameForSeed } from '../../../pl
 import { createUniverseReplacementPlayer } from '../../../replacement-player.ts';
 import { universeProgressionCareerSeed, universeReplacementNameSeed, universeReplacementSeed } from '../../../seeds.ts';
 import { clamp, compareIds } from '../../../util.ts';
-import type { UniverseHistoricalPlayer, UniverseHistoricalSeason, HotSeatScenarioContractSpec, HotSeatScenarioDefinition } from './types.ts';
+import type {
+  UniverseHistoricalPlayer,
+  UniverseHistoricalSeason,
+  HotSeatScenarioContractSpec,
+  HotSeatScenarioDefinition,
+} from './types.ts';
 
 import { historicalOpeningCapDollarsForYear, universeSimulationDollarsForSeasonYear } from './economics.ts';
 
@@ -61,11 +76,7 @@ function derivedAge(player: UniverseHistoricalPlayer, seasonYear: number, runSee
 
 export function historicalContractFor(
   player: UniverseHistoricalPlayer,
-  input: {
-    readonly seasonYear: number;
-    readonly runSeed: Seed;
-    readonly specs: readonly HotSeatScenarioContractSpec[];
-  },
+  input: { readonly seasonYear: number; readonly runSeed: Seed; readonly specs: readonly HotSeatScenarioContractSpec[] },
 ): UniverseContract {
   const spec = contractSpecFor(player, input.specs);
   if (spec !== undefined) {
@@ -81,9 +92,7 @@ export function historicalContractFor(
   const overall = player.summaryRatings.overallRating;
   const draftYear = player.draftYear ?? null;
   const yearsSinceDraft = draftYear !== null && draftYear > 0 ? input.seasonYear - draftYear : null;
-  const isRookieScale =
-    player.isRookie === true ||
-    (yearsSinceDraft !== null && yearsSinceDraft >= 0 && yearsSinceDraft <= 3);
+  const isRookieScale = player.isRookie === true || (yearsSinceDraft !== null && yearsSinceDraft >= 0 && yearsSinceDraft <= 3);
   if (isRookieScale) {
     // rookieScaleDollarsFor already prices in simulation (cap-line) units.
     const elapsed = yearsSinceDraft ?? 0;
@@ -98,14 +107,9 @@ export function historicalContractFor(
   }
   const rng = createRng(`${input.runSeed}:historical-contract:${player.playerId}`);
   const yearsRemaining =
-    player.contractYearsRemaining != null
-      ? clamp(Math.round(player.contractYearsRemaining), 1, 5)
-      : 1 + rng.nextInt(0, 2);
+    player.contractYearsRemaining != null ? clamp(Math.round(player.contractYearsRemaining), 1, 5) : 1 + rng.nextInt(0, 2);
   return {
-    salaryDollars: universeSimulationDollarsForSeasonYear(
-      historicalSalaryDollarsFor(overall, input.seasonYear),
-      input.seasonYear,
-    ),
+    salaryDollars: universeSimulationDollarsForSeasonYear(historicalSalaryDollarsFor(overall, input.seasonYear), input.seasonYear),
     yearsRemaining,
     optionType: player.contractOption ?? 'none',
     rookieScale: false,
@@ -138,11 +142,7 @@ export function toUniverseHistoricalPlayer(
     displayName: player.displayName,
     teamId: input.teamId,
     age,
-    positions: {
-      primary: player.positions.primary,
-      secondary: [...player.positions.secondary],
-      playable: [...player.positions.playable],
-    },
+    positions: { primary: player.positions.primary, secondary: [...player.positions.secondary], playable: [...player.positions.playable] },
     heightInches: player.heightInches,
     weightLbs: player.weightLbs,
     summaryRatings: player.summaryRatings,
@@ -151,9 +151,7 @@ export function toUniverseHistoricalPlayer(
     stamina: player.stamina,
     durability: player.durability,
     ...(player.anchors !== undefined ? { anchors: player.anchors } : {}),
-    ...(player.reconstructedThreePoint !== undefined
-      ? { reconstructedThreePoint: player.reconstructedThreePoint }
-      : {}),
+    ...(player.reconstructedThreePoint !== undefined ? { reconstructedThreePoint: player.reconstructedThreePoint } : {}),
     isRookie: player.isRookie ?? false,
     draftYear: player.draftYear ?? null,
     trajectory,
@@ -161,11 +159,7 @@ export function toUniverseHistoricalPlayer(
     potentialOverall,
     starPatience: clamp(basePatience + patienceRng.nextInt(-6, 6), 0, 100),
     contract: {
-      ...historicalContractFor(player, {
-        seasonYear: input.seasonYear,
-        runSeed: input.runSeed,
-        specs: input.specs,
-      }),
+      ...historicalContractFor(player, { seasonYear: input.seasonYear, runSeed: input.runSeed, specs: input.specs }),
       signedSeasonKey: input.seasonKey,
     },
   };
@@ -174,18 +168,11 @@ export function toUniverseHistoricalPlayer(
   // age, grow, and stay healthy as distinct people instead of blank
   // slates. Single-row facts here — builders with a full catalog can
   // enrich later without changing this contract.
-  const historicalProfile = deriveHistoricalIdentity(
-    converted,
-    careerFactsForCandidate(player),
-    input.runSeed,
-  );
+  const historicalProfile = deriveHistoricalIdentity(converted, careerFactsForCandidate(player), input.runSeed);
   return { ...converted, identity: historicalSchemaIdentityFor(historicalProfile, converted) };
 }
 
-function matchesMove(
-  player: UniverseHistoricalPlayer,
-  move: HotSeatScenarioDefinition['rosterMoves'][number],
-): boolean {
+function matchesMove(player: UniverseHistoricalPlayer, move: HotSeatScenarioDefinition['rosterMoves'][number]): boolean {
   if (move.playerId !== undefined) return move.playerId === player.playerId;
   return move.playerName !== undefined && move.playerName === player.displayName;
 }
@@ -211,9 +198,7 @@ export interface BuildHistoricalSeasonPlayersInput {
  * previously generated name in the league so depth names stay unique
  * and clear of historical identities.
  */
-export function buildHistoricalSeasonPlayers(
-  input: BuildHistoricalSeasonPlayersInput,
-): UniversePlayer[] {
+export function buildHistoricalSeasonPlayers(input: BuildHistoricalSeasonPlayersInput): UniversePlayer[] {
   const { season, runSeed } = input;
   const seasonYear = input.seasonYear ?? season.seasonYear;
   const seasonKey = input.seasonKey ?? season.seasonKey;
@@ -226,9 +211,7 @@ export function buildHistoricalSeasonPlayers(
   for (const move of rosterMoves) {
     if (move.kind === 'remove-player') {
       const pool = move.fromTeamId !== undefined ? placed.get(move.fromTeamId) : undefined;
-      const source =
-        pool ??
-        [...placed.values()].find((roster) => roster.some((player) => matchesMove(player, move)));
+      const source = pool ?? [...placed.values()].find((roster) => roster.some((player) => matchesMove(player, move)));
       if (source !== undefined) {
         const index = source.findIndex((player) => matchesMove(player, move));
         if (index >= 0) source.splice(index, 1);
@@ -239,9 +222,7 @@ export function buildHistoricalSeasonPlayers(
       let moving: UniverseHistoricalPlayer | undefined;
       for (const [teamId, roster] of placed) {
         const index = roster.findIndex(
-          (player) =>
-            matchesMove(player, move) &&
-            (move.fromTeamId === undefined || teamId === move.fromTeamId),
+          (player) => matchesMove(player, move) && (move.fromTeamId === undefined || teamId === move.fromTeamId),
         );
         if (index >= 0) {
           moving = roster[index];
@@ -266,9 +247,7 @@ export function buildHistoricalSeasonPlayers(
   // Reserve every historical name in the placed pools up front so generated
   // depth names can never collide with a historical identity on any team,
   // including teams processed later in this loop.
-  const takenNames = new Set<string>(
-    [...placed.values()].flatMap((roster) => roster.map((player) => player.displayName)),
-  );
+  const takenNames = new Set<string>([...placed.values()].flatMap((roster) => roster.map((player) => player.displayName)));
   const players: UniversePlayer[] = [];
   for (const team of [...season.teams].sort((a, b) => compareIds(a.teamId, b.teamId))) {
     const roster = placed.get(team.teamId) ?? [];
@@ -276,32 +255,18 @@ export function buildHistoricalSeasonPlayers(
       (right.anchors?.minutesPerGame ?? 0) - (left.anchors?.minutesPerGame ?? 0) ||
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
       compareIds(left.playerId, right.playerId);
-    const isProtected = (player: UniverseHistoricalPlayer): boolean =>
-      protectedNames.has(player.displayName);
-    const ranked = [
-      ...roster.filter(isProtected).sort(rank),
-      ...roster.filter((player) => !isProtected(player)).sort(rank),
-    ];
+    const isProtected = (player: UniverseHistoricalPlayer): boolean => protectedNames.has(player.displayName);
+    const ranked = [...roster.filter(isProtected).sort(rank), ...roster.filter((player) => !isProtected(player)).sort(rank)];
     const trimmed = ranked.slice(0, UNIVERSE_MAX_ROSTER_SIZE);
     if (trimmed.length === 0) {
-      throw new Error(
-        `hot seat ${input.label}: team ${team.teamId} has no historical players to build a roster from`,
-      );
+      throw new Error(`hot seat ${input.label}: team ${team.teamId} has no historical players to build a roster from`);
     }
     let teamCount = 0;
     for (const candidate of trimmed) {
       if (seen.has(candidate.playerId)) continue;
       seen.add(candidate.playerId);
       teamCount += 1;
-      players.push(
-        toUniverseHistoricalPlayer(candidate, {
-          teamId: team.teamId,
-          seasonYear,
-          seasonKey,
-          runSeed,
-          specs: contractSpecs,
-        }),
-      );
+      players.push(toUniverseHistoricalPlayer(candidate, { teamId: team.teamId, seasonYear, seasonKey, runSeed, specs: contractSpecs }));
     }
     // Short historical catalogs (eight rotation players) are valid opening
     // rosters: keep every historical player and pad only the missing slots
@@ -309,8 +274,7 @@ export function buildHistoricalSeasonPlayers(
     let supplementIndex = 0;
     while (teamCount < UNIVERSE_MIN_ROSTER_SIZE) {
       supplementIndex += 1;
-      const playerId =
-        `hs-depth-${String(seasonYear)}-${team.teamId}-${String(supplementIndex)}` as PlayerId;
+      const playerId = `hs-depth-${String(seasonYear)}-${team.teamId}-${String(supplementIndex)}` as PlayerId;
       const depth = createUniverseReplacementPlayer({
         runSeed,
         seasonYear,
@@ -331,34 +295,12 @@ export function buildHistoricalSeasonPlayers(
       players.push(depth);
     }
   }
-  return players.sort(
-    (left, right) =>
-      compareIds(left.teamId, right.teamId) || compareIds(left.playerId, right.playerId),
-  );
+  return players.sort((left, right) => compareIds(left.teamId, right.teamId) || compareIds(left.playerId, right.playerId));
 }
 
-const CUSTOM_ROSTER_POSITIONS = [
-  'PG',
-  'SG',
-  'SF',
-  'PF',
-  'C',
-  'PG',
-  'SG',
-  'SF',
-  'PF',
-  'C',
-  'PG',
-  'SG',
-] as const;
+const CUSTOM_ROSTER_POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C', 'PG', 'SG', 'SF', 'PF', 'C', 'PG', 'SG'] as const;
 
-const CUSTOM_ROSTER_ADJACENT: Readonly<Record<Position, Position>> = {
-  PG: 'SG',
-  SG: 'PG',
-  SF: 'PF',
-  PF: 'SF',
-  C: 'PF',
-};
+const CUSTOM_ROSTER_ADJACENT: Readonly<Record<Position, Position>> = { PG: 'SG', SG: 'PG', SF: 'PF', PF: 'SF', C: 'PF' };
 
 const CUSTOM_ROSTER_ORIGINS = [
   'Veteran · G League',
@@ -385,9 +327,7 @@ export function buildScenarioCustomUserRoster(input: {
   const { definition, runSeed } = input;
   const spec = definition.customUserRoster;
   if (spec === undefined) {
-    throw new Error(
-      `hot seat scenario ${definition.id}: custom user roster requested without a spec`,
-    );
+    throw new Error(`hot seat scenario ${definition.id}: custom user roster requested without a spec`);
   }
   const teamId = definition.userTeamId;
   const seasonYear = definition.seasonYear;
@@ -399,18 +339,14 @@ export function buildScenarioCustomUserRoster(input: {
     const slot = index + 1;
     const primary = CUSTOM_ROSTER_POSITIONS[index % CUSTOM_ROSTER_POSITIONS.length] ?? 'SF';
     const adjacent = CUSTOM_ROSTER_ADJACENT[primary] ?? 'SG';
-    const playerId =
-      `hs-nothing-${String(seasonYear)}-${teamId}-${String(slot).padStart(2, '0')}` as PlayerId;
+    const playerId = `hs-nothing-${String(seasonYear)}-${teamId}-${String(slot).padStart(2, '0')}` as PlayerId;
     const draw = createRng(`${runSeed}:nothing-draw:${playerId}`);
     const featuredName = definition.featuredPlayerNames[index];
     let displayName: string;
     if (featuredName !== undefined && !taken.has(featuredName)) {
       displayName = featuredName;
     } else {
-      displayName = syntheticNameForSeed({
-        seed: universeReplacementNameSeed(runSeed, seasonYear, teamId, slot),
-        takenNames: taken,
-      });
+      displayName = syntheticNameForSeed({ seed: universeReplacementNameSeed(runSeed, seasonYear, teamId, slot), takenNames: taken });
     }
     taken.add(displayName);
     players.push(

@@ -1,4 +1,15 @@
-import type { EraSimulationProfile, FullCourtOffensiveHierarchy, FullCourtTactics, UniverseCommand, UniversePlayer, UniverseState, UniverseTeamHealth, UniverseTrainingIntensity, ProgressionSkillFamily, Seed } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  FullCourtOffensiveHierarchy,
+  FullCourtTactics,
+  UniverseCommand,
+  UniversePlayer,
+  UniverseState,
+  UniverseTeamHealth,
+  UniverseTrainingIntensity,
+  ProgressionSkillFamily,
+  Seed,
+} from '@hoop-rush/data-contracts';
 import type { EffectsHook } from '../game/effects.ts';
 import type { FullCourtCoachContext, FullCourtCoachDecision } from '../league-game/game.ts';
 import type { LeagueGameDescriptor } from '../league/season.ts';
@@ -83,18 +94,9 @@ export interface UniverseRuntimeHooks {
   /** One-time setup before a command handler runs on the cloned next state. */
   prepare?(state: UniverseState): void;
   /** Post-command hook after a successful handler, before state validation. */
-  afterCommand?(
-    state: UniverseState,
-    command: UniverseCommand,
-    phaseBefore: UniverseState['phase'],
-  ): void;
+  afterCommand?(state: UniverseState, command: UniverseCommand, phaseBefore: UniverseState['phase']): void;
   beforeSlot?(state: UniverseState, slot: number, phase: 'regular' | 'playoff'): void;
-  afterSlot?(
-    state: UniverseState,
-    slot: number,
-    phase: 'regular' | 'playoff',
-    info: UniverseRuntimeSlotInfo,
-  ): void;
+  afterSlot?(state: UniverseState, slot: number, phase: 'regular' | 'playoff', info: UniverseRuntimeSlotInfo): void;
   gameExperimentFor?(input: {
     readonly state: UniverseState;
     readonly descriptor: LeagueGameDescriptor;
@@ -105,7 +107,5 @@ export interface UniverseRuntimeHooks {
   trainingIntensityFor?(teamId: string): UniverseTrainingIntensity | null;
   /** Sports-science / load-management injury risk multiplier for AI teams. */
   injuryRiskScaleFor?(teamId: string): number | null;
-  trainingPlanFor?(
-    request: UniverseRuntimeProgressionRequest,
-  ): UniverseRuntimeProgressionPlan | null;
+  trainingPlanFor?(request: UniverseRuntimeProgressionRequest): UniverseRuntimeProgressionPlan | null;
 }

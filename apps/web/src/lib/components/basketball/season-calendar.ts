@@ -1,5 +1,10 @@
 import type { TeamIdentity } from '#lib/assets/shared-art.js';
-import { formatSeasonShortDateFromDate, seasonMonthKeyFromDate, seasonMonthYearForMonthKey, seasonShortMonthForMonthKey } from '#lib/season-calendar-dates.js';
+import {
+  formatSeasonShortDateFromDate,
+  seasonMonthKeyFromDate,
+  seasonMonthYearForMonthKey,
+  seasonShortMonthForMonthKey,
+} from '#lib/season-calendar-dates.js';
 
 export interface SeasonCalendarGame {
   readonly key: string;
@@ -74,13 +79,8 @@ export interface SeasonMonthBucketInput {
   readonly result?: 'win' | 'loss' | null;
 }
 
-export function buildSeasonMonths(
-  entries: readonly SeasonMonthBucketInput[],
-): SeasonCalendarMonth[] {
-  const seen = new Map<
-    string,
-    { month: SeasonCalendarMonth; count: number; wins: number; losses: number }
-  >();
+export function buildSeasonMonths(entries: readonly SeasonMonthBucketInput[]): SeasonCalendarMonth[] {
+  const seen = new Map<string, { month: SeasonCalendarMonth; count: number; wins: number; losses: number }>();
   for (const entry of entries) {
     let bucket = seen.get(entry.monthKey);
     if (bucket === undefined) {
@@ -89,10 +89,7 @@ export function buildSeasonMonths(
         month: {
           key: entry.monthKey,
           label,
-          shortLabel:
-            entry.monthShortLabel ??
-            label.split(' ')[0]?.slice(0, 3) ??
-            seasonShortMonthForMonthKey(entry.monthKey),
+          shortLabel: entry.monthShortLabel ?? label.split(' ')[0]?.slice(0, 3) ?? seasonShortMonthForMonthKey(entry.monthKey),
           meta: null,
         },
         count: 0,
@@ -129,10 +126,7 @@ export interface SeasonCalendarEntryDraft {
   readonly detailLabel?: string | null;
 }
 
-export type SeasonCalendarBuiltGame<TEntry extends SeasonCalendarEntryDraft> = Omit<
-  TEntry,
-  'date'
-> & {
+export type SeasonCalendarBuiltGame<TEntry extends SeasonCalendarEntryDraft> = Omit<TEntry, 'date'> & {
   readonly day: number;
   readonly dateLabel: string;
   readonly monthKey: string;
@@ -147,35 +141,21 @@ export interface SeasonCalendarModel<TGame extends SeasonCalendarGame = SeasonCa
 
 export function buildSeasonCalendarModel<TEntry extends SeasonCalendarEntryDraft>(input: {
   readonly entries: readonly TEntry[];
-  readonly nextGameOf?: (
-    games: readonly SeasonCalendarBuiltGame<TEntry>[],
-  ) => SeasonCalendarBuiltGame<TEntry> | null | undefined;
-  readonly latestGameOf?: (
-    games: readonly SeasonCalendarBuiltGame<TEntry>[],
-  ) => SeasonCalendarBuiltGame<TEntry> | null | undefined;
+  readonly nextGameOf?: (games: readonly SeasonCalendarBuiltGame<TEntry>[]) => SeasonCalendarBuiltGame<TEntry> | null | undefined;
+  readonly latestGameOf?: (games: readonly SeasonCalendarBuiltGame<TEntry>[]) => SeasonCalendarBuiltGame<TEntry> | null | undefined;
 }): SeasonCalendarModel<SeasonCalendarBuiltGame<TEntry>> {
   const games: SeasonCalendarBuiltGame<TEntry>[] = input.entries.map((entry) => {
     const { date, ...rest } = entry;
-    return {
-      ...rest,
-      day: date.getUTCDate(),
-      dateLabel: formatSeasonShortDateFromDate(date),
-      monthKey: seasonMonthKeyFromDate(date),
-    };
+    return { ...rest, day: date.getUTCDate(), dateLabel: formatSeasonShortDateFromDate(date), monthKey: seasonMonthKeyFromDate(date) };
   });
-  const months = buildSeasonMonths(
-    games.map((game) => ({ monthKey: game.monthKey, result: game.result })),
-  );
+  const months = buildSeasonMonths(games.map((game) => ({ monthKey: game.monthKey, result: game.result })));
   const resolvedNext = input.nextGameOf?.(games);
   const nextGame =
-    resolvedNext === undefined
-      ? (games.find((game) => game.result === null || game.result === undefined) ?? null)
-      : resolvedNext;
+    resolvedNext === undefined ? (games.find((game) => game.result === null || game.result === undefined) ?? null) : resolvedNext;
   const resolvedLatest = input.latestGameOf?.(games);
   const latestGame =
     resolvedLatest === undefined
-      ? ([...games].reverse().find((game) => game.result !== null && game.result !== undefined) ??
-        null)
+      ? ([...games].reverse().find((game) => game.result !== null && game.result !== undefined) ?? null)
       : resolvedLatest;
   return { months, games, nextGame, latestGame };
 }
@@ -236,11 +216,7 @@ function utcMonthKey(date: Date): string {
 export function buildSeasonCalendarBoard(options: {
   readonly months: readonly SeasonCalendarMonth[];
   readonly games: readonly SeasonCalendarGame[];
-  readonly offDayTitle?: (cell: {
-    readonly monthKey: string;
-    readonly day: number;
-    readonly label: string;
-  }) => string | null;
+  readonly offDayTitle?: (cell: { readonly monthKey: string; readonly day: number; readonly label: string }) => string | null;
 }): SeasonCalendarBoard {
   const shortLabelByMonth = new Map(options.months.map((month) => [month.key, month.shortLabel]));
 
@@ -278,11 +254,7 @@ export function buildSeasonCalendarBoard(options: {
   const rangeStart = addUtcDays(firstDate, -firstDate.getUTCDay());
   const rangeEnd = addUtcDays(lastDate, 6 - lastDate.getUTCDay());
   const cells: SeasonCalendarCell[] = [];
-  for (
-    let cursor = rangeStart;
-    cursor.getTime() <= rangeEnd.getTime();
-    cursor = addUtcDays(cursor, 1)
-  ) {
+  for (let cursor = rangeStart; cursor.getTime() <= rangeEnd.getTime(); cursor = addUtcDays(cursor, 1)) {
     const monthKey = utcMonthKey(cursor);
     const day = cursor.getUTCDate();
     const key = `${monthKey}-${String(day)}`;
@@ -294,21 +266,12 @@ export function buildSeasonCalendarBoard(options: {
         key,
         monthKey,
         day,
-        dateLabel:
-          firstGame?.dateLabel ??
-          `${shortLabelByMonth.get(monthKey) ?? seasonShortMonthForMonthKey(monthKey)} ${String(day)}`,
+        dateLabel: firstGame?.dateLabel ?? `${shortLabelByMonth.get(monthKey) ?? seasonShortMonthForMonthKey(monthKey)} ${String(day)}`,
         games,
       });
     } else {
       const label = `${shortLabelByMonth.get(monthKey) ?? seasonShortMonthForMonthKey(monthKey)} ${String(day)}`;
-      cells.push({
-        kind: 'off',
-        key,
-        monthKey,
-        day,
-        dateLabel: label,
-        title: options.offDayTitle?.({ monthKey, day, label }) ?? null,
-      });
+      cells.push({ kind: 'off', key, monthKey, day, dateLabel: label, title: options.offDayTitle?.({ monthKey, day, label }) ?? null });
     }
   }
 
@@ -325,8 +288,7 @@ export function buildSeasonCalendarBoard(options: {
 export function seasonGameAriaLabel(game: SeasonCalendarGame): string {
   const prefix = seasonGameOpponentPrefix(game);
   const ariaPrefix = prefix === '@' ? 'at' : prefix;
-  const venuePart =
-    ariaPrefix === '' ? game.opponentDisplayName : `${ariaPrefix} ${game.opponentDisplayName}`;
+  const venuePart = ariaPrefix === '' ? game.opponentDisplayName : `${ariaPrefix} ${game.opponentDisplayName}`;
   const parts = [`${game.dateLabel}, ${venuePart}`];
   if (game.result !== null && game.result !== undefined) {
     parts.push(game.result === 'win' ? 'won' : 'lost');

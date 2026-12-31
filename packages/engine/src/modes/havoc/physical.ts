@@ -11,17 +11,11 @@ export interface HavocBaselineHeight {
   readonly baselineHeightSource: 'source' | 'estimated';
 }
 
-export function havocBaselineHeightInches(
-  physical: HavocPhysicalSnapshot,
-  slot: Position,
-): HavocBaselineHeight {
+export function havocBaselineHeightInches(physical: HavocPhysicalSnapshot, slot: Position): HavocBaselineHeight {
   if (physical.heightInches !== null) {
     return { baselineHeightInches: physical.heightInches, baselineHeightSource: 'source' };
   }
-  return {
-    baselineHeightInches: HAVOC_ESTIMATED_HEIGHT_BY_SLOT[slot],
-    baselineHeightSource: 'estimated',
-  };
+  return { baselineHeightInches: HAVOC_ESTIMATED_HEIGHT_BY_SLOT[slot], baselineHeightSource: 'estimated' };
 }
 
 export function clampHavocEffectiveHeight(inches: number): number {

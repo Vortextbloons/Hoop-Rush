@@ -62,56 +62,35 @@
   let art = $state.raw<CapRushArt | null>(null);
   onMount(() => {
     let mounted = true;
-    void Promise.allSettled([getManifest(), getPlayersIndex(), loadCapRushArt()]).then(
-      ([branding, index, loadedArt]) => {
-        if (!mounted) return;
-        if (branding.status === 'fulfilled') manifest = branding.value;
-        if (index.status === 'fulfilled') playerIndex = index.value;
-        if (loadedArt.status === 'fulfilled') art = loadedArt.value;
-      },
-    );
+    void Promise.allSettled([getManifest(), getPlayersIndex(), loadCapRushArt()]).then(([branding, index, loadedArt]) => {
+      if (!mounted) return;
+      if (branding.status === 'fulfilled') manifest = branding.value;
+      if (index.status === 'fulfilled') playerIndex = index.value;
+      if (loadedArt.status === 'fulfilled') art = loadedArt.value;
+    });
     return () => {
       mounted = false;
     };
   });
 
-  const players = $derived(
-    report.players
-      .slice()
-      .sort((left, right) => POSITIONS.indexOf(left.slot) - POSITIONS.indexOf(right.slot)),
-  );
+  const players = $derived(report.players.slice().sort((left, right) => POSITIONS.indexOf(left.slot) - POSITIONS.indexOf(right.slot)));
   const penaltyRows = $derived(apronPenaltyRows(report.payrollDollars));
-  const spins = $derived(
-    report.spin === null ? [] : [report.spin, ...(report.additionalSpins ?? [])],
-  );
+  const spins = $derived(report.spin === null ? [] : [report.spin, ...(report.additionalSpins ?? [])]);
   const aggregate = $derived(report.aggregate);
   const winsPerMillion = $derived(report.winsPerMillion);
   const mvp = $derived(report.mvp);
   const postseason = $derived(report.postseason ?? null);
   const roundName = capRushConferenceRoundName;
   const seasonTeams = $derived([{ name: 'Your five', isUser: true }, { name: 'Opponents' }]);
-  const championIdentity = $derived(
-    art === null || postseason?.championTeamId == null
-      ? null
-      : art.teamFor(postseason.championTeamId),
-  );
+  const championIdentity = $derived(art === null || postseason?.championTeamId == null ? null : art.teamFor(postseason.championTeamId));
   const userIdentity = $derived(
-    art === null || report.franchise === undefined || report.franchise === null
-      ? null
-      : art.teamFor(report.franchise.franchiseId),
+    art === null || report.franchise === undefined || report.franchise === null ? null : art.teamFor(report.franchise.franchiseId),
   );
   const mvpIdentity = $derived(art === null || mvp === null ? null : art.teamFor(mvp.teamId));
   const finalsMvpFace = $derived(
-    postseason === null
-      ? null
-      : (playerIndex?.players.find((entry) => entry.playerId === postseason.finalsMvp.playerId) ??
-          null),
+    postseason === null ? null : (playerIndex?.players.find((entry) => entry.playerId === postseason.finalsMvp.playerId) ?? null),
   );
-  const leagueMvpFace = $derived(
-    mvp === null
-      ? null
-      : (playerIndex?.players.find((entry) => entry.playerId === mvp.playerId) ?? null),
-  );
+  const leagueMvpFace = $derived(mvp === null ? null : (playerIndex?.players.find((entry) => entry.playerId === mvp.playerId) ?? null));
   type StatsPhase = 'regular' | 'postseason';
   type StatsView = StatsPhase | 'compare';
   type StatsRow = CapRushPlayerSeasonLine & { phase: StatsPhase };
@@ -123,12 +102,7 @@
   ];
   let statsView = $state<StatsView>('regular');
   const playoffStats = $derived(
-    postseason === null
-      ? null
-      : capRushPostseasonPlayerStats({
-          players,
-          games: postseason.series.flatMap((series) => series.games),
-        }),
+    postseason === null ? null : capRushPostseasonPlayerStats({ players, games: postseason.series.flatMap((series) => series.games) }),
   );
   const postseasonMessage = $derived(
     postseason?.userOutcome.status === 'not-qualified'
@@ -141,10 +115,7 @@
     if (postseason.userOutcome.status === 'not-qualified') {
       return `Your ${recordLabel(aggregate.wins, aggregate.losses)} regular season missed the top eight.`;
     }
-    const round =
-      postseason.userOutcome.round === null
-        ? 'postseason'
-        : roundName(postseason.userOutcome.round).toLowerCase();
+    const round = postseason.userOutcome.round === null ? 'postseason' : roundName(postseason.userOutcome.round).toLowerCase();
     return `Your run ended in the ${round}. The bracket finished without you.`;
   });
   const regularRows = $derived(players.map((line): StatsRow => ({ ...line, phase: 'regular' })));
@@ -157,14 +128,9 @@
   const statRows = $derived.by(() => {
     if (statsView === 'postseason') return playoffRows;
     if (!comparing) return regularRows;
-    return [...regularRows, ...playoffRows].sort(
-      (left, right) => POSITIONS.indexOf(left.slot) - POSITIONS.indexOf(right.slot),
-    );
+    return [...regularRows, ...playoffRows].sort((left, right) => POSITIONS.indexOf(left.slot) - POSITIONS.indexOf(right.slot));
   });
-  const usageByPhase = $derived({
-    regular: capRushTeamUsage(regularRows),
-    postseason: capRushTeamUsage(playoffRows),
-  });
+  const usageByPhase = $derived({ regular: capRushTeamUsage(regularRows), postseason: capRushTeamUsage(playoffRows) });
 
   const statColumns = seasonStatColumns<StatsRow>({
     points: (line) => formatAverage(line.points, line.gamesPlayed),
@@ -176,13 +142,9 @@
     fgPct: (line) => ratioPct(line.fieldGoalsMade, line.fieldGoalsAttempted),
     threePct: (line) => ratioPct(line.threesMade, line.threesAttempted),
     ftPct: (line) => ratioPct(line.freeThrowsMade, line.freeThrowsAttempted),
-    tsPct: (line) =>
-      trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted),
+    tsPct: (line) => trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted),
     usagePct: (line) =>
-      usagePct(
-        usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers),
-        usageByPhase[line.phase],
-      ),
+      usagePct(usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers), usageByPhase[line.phase]),
   });
 
   function capTone(status: CapRushPayrollStatus): BadgeTone {
@@ -214,22 +176,12 @@
     {#snippet icon()}<Trophy size={18} aria-hidden="true" />{/snippet}
     {#snippet logo()}
       {#if manifest && mvpIdentity}
-        <TeamLogo
-          {manifest}
-          franchiseId={mvpIdentity.franchiseId}
-          teamExternalId={mvpIdentity.teamExternalId}
-          className="h-full w-full"
-        />
+        <TeamLogo {manifest} franchiseId={mvpIdentity.franchiseId} teamExternalId={mvpIdentity.teamExternalId} className="h-full w-full" />
       {/if}
     {/snippet}
     {#snippet portrait()}
       {#if manifest && leagueMvpFace}
-        <PlayerPortrait
-          player={leagueMvpFace}
-          {manifest}
-          size="fill"
-          fallbackInitials={initialsOf(mvp?.displayName ?? '')}
-        />
+        <PlayerPortrait player={leagueMvpFace} {manifest} size="fill" fallbackInitials={initialsOf(mvp?.displayName ?? '')} />
       {:else if mvp !== null}
         <span class="report-initials" aria-hidden="true">{initialsOf(mvp.displayName)}</span>
       {/if}
@@ -265,21 +217,9 @@
       {/snippet}
     </ResultHero>
     <StatGrid class="mt-4" columns={3} mobile={2} gap="md">
-      <StatTile
-        label="Points / game"
-        size="lg"
-        value={formatAverage(aggregate.pointsFor, aggregate.games)}
-      />
-      <StatTile
-        label="Allowed / game"
-        size="lg"
-        value={formatAverage(aggregate.pointsAgainst, aggregate.games)}
-      />
-      <StatTile
-        label="Margin / game"
-        size="lg"
-        value={formatAverage(aggregate.pointsFor - aggregate.pointsAgainst, aggregate.games)}
-      />
+      <StatTile label="Points / game" size="lg" value={formatAverage(aggregate.pointsFor, aggregate.games)} />
+      <StatTile label="Allowed / game" size="lg" value={formatAverage(aggregate.pointsAgainst, aggregate.games)} />
+      <StatTile label="Margin / game" size="lg" value={formatAverage(aggregate.pointsFor - aggregate.pointsAgainst, aggregate.games)} />
     </StatGrid>
   {/snippet}
 
@@ -306,11 +246,7 @@
             eager
           />
         {:else}
-          <Trophy
-            size={34}
-            class="shrink-0 {postseason.isUserChampion ? 'text-accent' : 'text-muted-foreground'}"
-            aria-hidden="true"
-          />
+          <Trophy size={34} class="shrink-0 {postseason.isUserChampion ? 'text-accent' : 'text-muted-foreground'}" aria-hidden="true" />
         {/if}
       {/snippet}
       {#snippet badges()}
@@ -334,18 +270,9 @@
         team={postseason.championName}
         position={`${postseason.finalsMvp.slot} · ${postseason.finalsMvp.games} Finals games`}
         stats={[
-          {
-            label: 'PTS',
-            value: formatAverage(postseason.finalsMvp.totalPoints, postseason.finalsMvp.games),
-          },
-          {
-            label: 'REB',
-            value: formatAverage(postseason.finalsMvp.totalRebounds, postseason.finalsMvp.games),
-          },
-          {
-            label: 'AST',
-            value: formatAverage(postseason.finalsMvp.totalAssists, postseason.finalsMvp.games),
-          },
+          { label: 'PTS', value: formatAverage(postseason.finalsMvp.totalPoints, postseason.finalsMvp.games) },
+          { label: 'REB', value: formatAverage(postseason.finalsMvp.totalRebounds, postseason.finalsMvp.games) },
+          { label: 'AST', value: formatAverage(postseason.finalsMvp.totalAssists, postseason.finalsMvp.games) },
         ]}
       >
         {#snippet icon()}<Crown size={18} aria-hidden="true" />{/snippet}
@@ -361,12 +288,7 @@
         {/snippet}
         {#snippet portrait()}
           {#if manifest && finalsMvpFace}
-            <PlayerPortrait
-              player={finalsMvpFace}
-              {manifest}
-              size="fill"
-              fallbackInitials={initialsOf(postseason.finalsMvp.displayName)}
-            />
+            <PlayerPortrait player={finalsMvpFace} {manifest} size="fill" fallbackInitials={initialsOf(postseason.finalsMvp.displayName)} />
           {:else}
             <span class="report-initials" aria-hidden="true">
               {initialsOf(postseason.finalsMvp.displayName)}
@@ -384,8 +306,7 @@
     />
   {:else}
     <Alert tone="info">
-      This is a regular-season run. It was played before Cap Rush postseasons existed, so it has no
-      bracket or Finals MVP.
+      This is a regular-season run. It was played before Cap Rush postseasons existed, so it has no bracket or Finals MVP.
     </Alert>
     <div class="grid gap-4 md:grid-cols-2">
       {@render leagueMvpCard()}
@@ -394,12 +315,7 @@
 
   <Panel as="section" padding="md" aria-label="Season finances">
     <StatGrid columns={report.variant === 'roulette' ? 4 : 3} mobile={2} gap="md">
-      <StatTile
-        label="Player payroll"
-        size="md"
-        surface="tile"
-        value={formatMillions(report.payrollDollars)}
-      />
+      <StatTile label="Player payroll" size="md" surface="tile" value={formatMillions(report.payrollDollars)} />
       {#if report.variant === 'roulette'}
         <StatTile
           label="Mutation spend"
@@ -409,12 +325,7 @@
           value={report.spinSpendDollars === 0 ? 'None' : formatMillions(report.spinSpendDollars)}
         />
       {/if}
-      <StatTile
-        label="Total spend"
-        size="md"
-        surface="tile"
-        value={formatMillions(report.totalSpendDollars)}
-      />
+      <StatTile label="Total spend" size="md" surface="tile" value={formatMillions(report.totalSpendDollars)} />
       <StatTile
         label="Unused normal-cap budget"
         size="md"
@@ -468,12 +379,7 @@
             class="grid h-[110px] items-end justify-items-center bg-surface-2/60 max-[429px]:h-auto max-[429px]:min-h-[7rem] max-[429px]:[grid-row:2/span_2]"
           >
             {#if manifest && face}
-              <PlayerPortrait
-                player={face}
-                {manifest}
-                size="xl"
-                fallbackInitials={initialsOf(line.displayName)}
-              />
+              <PlayerPortrait player={face} {manifest} size="xl" fallbackInitials={initialsOf(line.displayName)} />
             {:else}
               <span class="report-initials" aria-hidden="true">{initialsOf(line.displayName)}</span>
             {/if}
@@ -513,14 +419,7 @@
               <div class="min-w-0">
                 <dt class="ui-micro">USG%</dt>
                 <dd class="text-xs font-extrabold whitespace-nowrap tabular-nums">
-                  {usagePct(
-                    usagePossessions(
-                      line.fieldGoalsAttempted,
-                      line.freeThrowsAttempted,
-                      line.turnovers,
-                    ),
-                    usageByPhase.regular,
-                  )}
+                  {usagePct(usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers), usageByPhase.regular)}
                 </dd>
               </div>
             </dl>
@@ -539,15 +438,10 @@
           <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {#each spins as spin (spin.targetCardId)}
               {@const mutation = havocMutationDefinitionOf(spin.mutationId)}
-              {@const spinTarget =
-                players.find((line) => line.cardId === spin.targetCardId) ?? null}
+              {@const spinTarget = players.find((line) => line.cardId === spin.targetCardId) ?? null}
               <Disclosure
                 summary={mutation.name}
-                meta={`${
-                  spinTarget === null
-                    ? spin.targetCardId
-                    : `${spinTarget.displayName} - ${spinTarget.slot}`
-                } · ${
+                meta={`${spinTarget === null ? spin.targetCardId : `${spinTarget.displayName} - ${spinTarget.slot}`} · ${
                   spin.purchase === 'standard' ? 'Mutation Spark' : 'Mutation Surge'
                 } · ${formatMillions(spin.priceDollars)}`}
               >
@@ -557,8 +451,7 @@
                     {spinTarget.adjustments > 0 ? '+' : ''}{spinTarget.adjustments} direct mutation points
                   </p>
                   <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    Recorded scoring adjustments for this player across all their powers. Rating
-                    effects are described below.
+                    Recorded scoring adjustments for this player across all their powers. Rating effects are described below.
                   </p>
                 {/if}
                 <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
@@ -586,12 +479,7 @@
   <Panel as="section" padding="md" aria-label="Season statistics">
     <SectionHeading eyebrow="The box score" title="Season statistics" level={3} />
     <div class="mt-3">
-      <SegmentedControl
-        options={statsOptions}
-        value={statsView}
-        onchange={(view) => (statsView = view)}
-        label="Statistics split"
-      />
+      <SegmentedControl options={statsOptions} value={statsView} onchange={(view) => (statsView = view)} label="Statistics split" />
     </div>
     {#if statsView !== 'regular' && playoffStats === null}
       <p class="mt-3 text-sm text-muted-foreground" role="status">{postseasonMessage}</p>
@@ -620,12 +508,7 @@
             {:else}
               <span class="ui-stats-player">
                 {#if manifest && face}
-                  <PlayerPortrait
-                    player={face}
-                    {manifest}
-                    size="sm"
-                    fallbackInitials={initialsOf(line.displayName)}
-                  />
+                  <PlayerPortrait player={face} {manifest} size="sm" fallbackInitials={initialsOf(line.displayName)} />
                 {:else}
                   <span class="ui-stats-player-fallback">{initialsOf(line.displayName)}</span>
                 {/if}
@@ -655,18 +538,14 @@
       <p class="ui-micro font-bold">Applied penalties</p>
       <p class="mt-1 text-sm font-bold">{apronPenaltyTitle(report.payrollStatus)}</p>
       {#if report.payrollStatus === 'first-apron' || report.payrollStatus === 'second-apron'}
-        <p class="mt-1 text-xs text-muted-foreground">
-          Intercepted passes are not included in season effect totals.
-        </p>
+        <p class="mt-1 text-xs text-muted-foreground">Intercepted passes are not included in season effect totals.</p>
       {/if}
       {#if penaltyRows.length > 0}
         <dl class="mt-3 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
           {#each penaltyRows as row (row.label)}
             <div class="flex items-center justify-between gap-3 border-t border-line-soft py-2">
               <dt class="text-xs font-semibold">{row.label}</dt>
-              <dd
-                class="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary tabular-nums"
-              >
+              <dd class="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary tabular-nums">
                 &minus;{row.reduction}
               </dd>
             </div>
@@ -679,20 +558,10 @@
         <p class="ui-label" data-tone="muted">Season effects</p>
         <StatGrid class="mt-2" columns={2} mobile={1}>
           {#if report.apronTriggers.isolations > 0}
-            <StatTile
-              label="Forced isolations"
-              size="lg"
-              surface="tile"
-              value={formatCount(report.apronTriggers.isolations)}
-            />
+            <StatTile label="Forced isolations" size="lg" surface="tile" value={formatCount(report.apronTriggers.isolations)} />
           {/if}
           {#if report.payrollStatus === 'second-apron' || report.apronTriggers.strikes > 0}
-            <StatTile
-              label="Defensive strikes"
-              size="lg"
-              surface="tile"
-              value={formatCount(report.apronTriggers.strikes)}
-            />
+            <StatTile label="Defensive strikes" size="lg" surface="tile" value={formatCount(report.apronTriggers.strikes)} />
           {/if}
         </StatGrid>
       </div>

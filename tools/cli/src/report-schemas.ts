@@ -70,10 +70,7 @@ export const simSeasonReportSchema = z.object({
           reboundsPerGame: z.number(),
           turnoversPerGame: z.number(),
           usagePerGame: z.number(),
-          variance: z.object({
-            fieldGoalRatio: z.number(),
-            freeThrowRatio: z.number(),
-          }),
+          variance: z.object({ fieldGoalRatio: z.number(), freeThrowRatio: z.number() }),
         }),
       ),
     }),
@@ -173,18 +170,9 @@ export const simChallengeReportSchema = z.object({
       blocks: z.number().int().nonnegative(),
       turnovers: z.number().int().nonnegative(),
       fouls: z.number().int().nonnegative(),
-      fieldGoals: z.object({
-        made: z.number().int().nonnegative(),
-        attempted: z.number().int().nonnegative(),
-      }),
-      threes: z.object({
-        made: z.number().int().nonnegative(),
-        attempted: z.number().int().nonnegative(),
-      }),
-      freeThrows: z.object({
-        made: z.number().int().nonnegative(),
-        attempted: z.number().int().nonnegative(),
-      }),
+      fieldGoals: z.object({ made: z.number().int().nonnegative(), attempted: z.number().int().nonnegative() }),
+      threes: z.object({ made: z.number().int().nonnegative(), attempted: z.number().int().nonnegative() }),
+      freeThrows: z.object({ made: z.number().int().nonnegative(), attempted: z.number().int().nonnegative() }),
     }),
   ),
   teamPossessions: z.number().int().nonnegative(),
@@ -281,11 +269,7 @@ export const benchmarkReportSchema = z.object({
   challenge82Ops: z.number().nonnegative().default(0),
   rssMb: z.number().nonnegative().default(0),
   heapUsedMb: z.number().nonnegative(),
-  heap: z.object({
-    beforeMb: z.number().nonnegative(),
-    afterMb: z.number().nonnegative(),
-    deltaMb: z.number(),
-  }),
+  heap: z.object({ beforeMb: z.number().nonnegative(), afterMb: z.number().nonnegative(), deltaMb: z.number() }),
   baselineComparison: benchmarkBaselineComparisonSchema,
 });
 
@@ -364,11 +348,7 @@ export const classicAuditReportSchema = z.object({
   poolsChecked: z.number().int().nonnegative(),
   minSlotCoverage: z.number().int().nonnegative(),
   rolls: z.array(
-    z.object({
-      round: z.number().int().min(1).max(5),
-      franchiseId: z.string().min(1).max(64),
-      eraId: z.string().min(1).max(64),
-    }),
+    z.object({ round: z.number().int().min(1).max(5), franchiseId: z.string().min(1).max(64), eraId: z.string().min(1).max(64) }),
   ),
   picks: z.array(modeAuditPickSchema),
   deterministic: z.boolean(),
@@ -381,12 +361,7 @@ export const sandboxAuditReportSchema = z.object({
   poolsChecked: z.number().int().nonnegative(),
   playersChecked: z.number().int().nonnegative(),
   failures: z.number().int().nonnegative(),
-  worstPools: z.array(
-    z.object({
-      pool: z.string().min(1).max(128),
-      failures: z.number().int().nonnegative(),
-    }),
-  ),
+  worstPools: z.array(z.object({ pool: z.string().min(1).max(128), failures: z.number().int().nonnegative() })),
   pass: z.boolean(),
 });
 export const rewriteAuditReportSchema = z.object({
@@ -411,9 +386,7 @@ const perfSectionSchema = z.object({
   id: z.string().min(1).max(64),
   ok: z.boolean(),
   headline: z.string().min(1).max(256),
-  baselineStatus: z
-    .enum(['not-requested', 'matched', 'skipped-fingerprint', 'regressed', 'unavailable'])
-    .nullable(),
+  baselineStatus: z.enum(['not-requested', 'matched', 'skipped-fingerprint', 'regressed', 'unavailable']).nullable(),
 });
 export const perfReportSchema = z.object({
   schemaVersion: z.literal(1),
@@ -499,11 +472,7 @@ export const perfUniverseReportSchema = z.object({
   }),
   saveSizeBytes: byteStatsSchema,
   phases: perfUniversePhasesSchema,
-  heap: z.object({
-    beforeMb: z.number().nonnegative(),
-    afterMb: z.number().nonnegative(),
-    deltaMb: z.number(),
-  }),
+  heap: z.object({ beforeMb: z.number().nonnegative(), afterMb: z.number().nonnegative(), deltaMb: z.number() }),
   baselineComparison: benchmarkBaselineComparisonSchema,
 });
 const harnessTimingDeltaSchema = z.object({
@@ -536,12 +505,7 @@ export const perfHarnessReportSchema = z.object({
     available: z.boolean(),
     detail: z.string().min(1).max(256),
     base: z.string().nullable(),
-    mode: z.object({
-      all: z.boolean(),
-      fast: z.boolean(),
-      fix: z.boolean(),
-      typeLint: z.boolean(),
-    }),
+    mode: z.object({ all: z.boolean(), fast: z.boolean(), fix: z.boolean(), typeLint: z.boolean() }),
     wallMs: z.number().nonnegative(),
     criticalPathSource: z.enum(['measured-wall', 'measured-offsets', 'estimated', 'unavailable']),
   }),
@@ -580,19 +544,10 @@ export const perfHarnessReportSchema = z.object({
     }),
   ),
   slowestTasks: z.array(
-    z.object({
-      label: z.string().min(1).max(256),
-      ms: z.number().nonnegative(),
-      ok: z.boolean(),
-      phase: z.string().min(1).max(32),
-    }),
+    z.object({ label: z.string().min(1).max(256), ms: z.number().nonnegative(), ok: z.boolean(), phase: z.string().min(1).max(32) }),
   ),
   slowestTestFiles: z.array(
-    z.object({
-      packageDir: z.string().min(1).max(128),
-      file: z.string().min(1).max(512),
-      ms: z.number().nonnegative(),
-    }),
+    z.object({ packageDir: z.string().min(1).max(128), file: z.string().min(1).max(512), ms: z.number().nonnegative() }),
   ),
   recommendations: z.array(z.string().min(1).max(384)),
   baselineComparison: harnessBaselineComparisonSchema,

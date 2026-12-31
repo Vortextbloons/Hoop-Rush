@@ -85,7 +85,7 @@ export type AchievementCatalogEntry = {
   name: string;
   description: string;
   category: AchievementCategory;
-  icon: Component<{ class?: string }>;
+  icon: Component<{ class?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
   rarity?: AchievementRarity;
 };
 
@@ -97,7 +97,7 @@ const FULL_COURT_CATEGORY: Record<FullCourtAchievementCategory, AchievementCateg
   'front-office': 'full-court-front-office',
 };
 
-function fullCourtEntry<const Icon extends Component<{ class?: string }>>(
+function fullCourtEntry<const Icon extends Component<{ class?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>>(
   id: FullCourtAchievementId,
   icon: Icon,
 ) {
@@ -195,7 +195,7 @@ const fullCourtCatalog = {
   'the-30-million-bench': fullCourtEntry('the-30-million-bench', Coins),
 } satisfies Record<FullCourtAchievementId, AchievementCatalogEntry>;
 
-const DIRECT_ACHIEVEMENT_ICONS: Record<string, Component<{ class?: string }>> = {
+const DIRECT_ACHIEVEMENT_ICONS: Record<string, Component<{ class?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>> = {
   Trophy,
   Target,
   ClipboardList,
@@ -253,8 +253,7 @@ const directAchievementCatalog = Object.fromEntries(
   }),
 ) as Record<AchievementUnlock['id'], AchievementCatalogEntry>;
 
-export const achievementCatalog = {
-  ...directAchievementCatalog,
-  ...fullCourtCatalog,
-  ...rewriteCatalog,
-} satisfies Record<AchievementUnlock['id'], AchievementCatalogEntry>;
+export const achievementCatalog = { ...directAchievementCatalog, ...fullCourtCatalog, ...rewriteCatalog } satisfies Record<
+  AchievementUnlock['id'],
+  AchievementCatalogEntry
+>;

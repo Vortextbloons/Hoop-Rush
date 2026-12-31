@@ -113,8 +113,7 @@ function prepareDraftTrade(
   }
   // The initiator is the user's side for user trades; CPU-vs-CPU draft-night
   // trades (the auto-draft pass) initiate from the buying team (sides[0]).
-  const initiatorSide =
-    proposal.sides.find((side) => side.teamId === state.userTeamId) ?? proposal.sides[0];
+  const initiatorSide = proposal.sides.find((side) => side.teamId === state.userTeamId) ?? proposal.sides[0];
   const partnerSide = proposal.sides.find((side) => side.teamId !== initiatorSide?.teamId);
   if (initiatorSide === undefined || partnerSide === undefined) {
     throw new Error('hot seat draft: trade needs exactly two teams');
@@ -173,9 +172,7 @@ function prepareDraftTrade(
         throw new Error(`hot seat draft: ${playerId} is not on ${side.teamId}`);
       }
       if (player.contract.noTradeClause === true) {
-        throw new Error(
-          `hot seat draft: ${player.displayName} has a no-trade clause and cannot be traded without consent`,
-        );
+        throw new Error(`hot seat draft: ${player.displayName} has a no-trade clause and cannot be traded without consent`);
       }
     }
   }
@@ -206,8 +203,7 @@ function prepareDraftTrade(
   const index = toTradeLeagueIndex(virtual);
   const legality = validateTrade(index.snapshot, proposal);
   const evaluation = evaluateTradeProposal(index, proposal);
-  const salaryOf = (playerId: string): number =>
-    state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
+  const salaryOf = (playerId: string): number => state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
   for (const [side, other] of [
     [initiatorSide, partnerSide],
     [partnerSide, initiatorSide],
@@ -234,10 +230,7 @@ function prepareDraftTrade(
 }
 
 /** Price a draft-night package without executing it (never mutates state). */
-export function evaluateUniverseDraftTrade(
-  state: UniverseState,
-  proposal: TradeProposal,
-): UniverseDraftTradePreview {
+export function evaluateUniverseDraftTrade(state: UniverseState, proposal: TradeProposal): UniverseDraftTradePreview {
   if (state.draft === null) {
     const message = 'hot seat draft: the draft has not started';
     return {
@@ -246,10 +239,7 @@ export function evaluateUniverseDraftTrade(
       partnerAccepted: null,
       partnerTeamId:
         proposal.sides.find(
-          (side) =>
-            side.teamId !==
-            (proposal.sides.find((entry) => entry.teamId === state.userTeamId) ?? proposal.sides[0])
-              ?.teamId,
+          (side) => side.teamId !== (proposal.sides.find((entry) => entry.teamId === state.userTeamId) ?? proposal.sides[0])?.teamId,
         )?.teamId ?? null,
       reasons: [message],
       violations: [{ code: 'draft-trade-invalid', message }],
@@ -257,23 +247,16 @@ export function evaluateUniverseDraftTrade(
     };
   }
   const fallbackCounts = (): UniverseDraftTradeRosterCount[] => {
-    const initiatorSide =
-      proposal.sides.find((side) => side.teamId === state.userTeamId) ?? proposal.sides[0];
+    const initiatorSide = proposal.sides.find((side) => side.teamId === state.userTeamId) ?? proposal.sides[0];
     const partnerSide = proposal.sides.find((side) => side.teamId !== initiatorSide?.teamId);
     if (initiatorSide === undefined || partnerSide === undefined) return [];
     return [initiatorSide, partnerSide].map((side) => {
       const counts = rosterCountsForTeam(state, side.teamId);
-      return {
-        teamId: side.teamId,
-        standard: counts.standardSlotsUsed,
-        twoWay: counts.twoWay,
-      };
+      return { teamId: side.teamId, standard: counts.standardSlotsUsed, twoWay: counts.twoWay };
     });
   };
   const partnerSideOf = (): FranchiseId | null => {
-    const initiatorId = (
-      proposal.sides.find((side) => side.teamId === state.userTeamId) ?? proposal.sides[0]
-    )?.teamId;
+    const initiatorId = (proposal.sides.find((side) => side.teamId === state.userTeamId) ?? proposal.sides[0])?.teamId;
     return proposal.sides.find((side) => side.teamId !== initiatorId)?.teamId ?? null;
   };
   let prepared: ReturnType<typeof prepareDraftTrade>;
@@ -291,22 +274,15 @@ export function evaluateUniverseDraftTrade(
       rosterCountsAfter: fallbackCounts(),
     };
   }
-  const partnerEval = prepared.evaluation.teams.find(
-    (entry) => entry.teamId === prepared.partnerTeamId,
-  );
+  const partnerEval = prepared.evaluation.teams.find((entry) => entry.teamId === prepared.partnerTeamId);
   const partnerAccepted = partnerEval?.accepted ?? false;
   const violations: UniverseDraftTradeViolation[] = [
-    ...prepared.legality.violations.map((violation) => ({
-      code: violation.code,
-      message: violation.message,
-    })),
+    ...prepared.legality.violations.map((violation) => ({ code: violation.code, message: violation.message })),
     ...prepared.rosterViolations,
   ];
   const reasons: string[] = violations.map((violation) => violation.message);
   if (!partnerAccepted) {
-    reasons.push(
-      partnerEval?.vetoes[0] ?? `${prepared.partnerTeamId} rejected the draft-night package.`,
-    );
+    reasons.push(partnerEval?.vetoes[0] ?? `${prepared.partnerTeamId} rejected the draft-night package.`);
   }
   const legal = prepared.legality.legal && prepared.rosterViolations.length === 0;
   return {
@@ -326,16 +302,11 @@ export function evaluateUniverseDraftTrade(
  * state once the prepared package clears legality, roster bounds, and
  * the partner GM.
  */
-export function executeUniverseDraftTrade(
-  state: UniverseState,
-  proposal: TradeProposal,
-): { summary: string; partnerTeamId: FranchiseId } {
+export function executeUniverseDraftTrade(state: UniverseState, proposal: TradeProposal): { summary: string; partnerTeamId: FranchiseId } {
   const prepared = prepareDraftTrade(state, proposal);
   const { draft, initiatorSide, partnerSide, partnerTeamId } = prepared;
   if (!prepared.legality.legal) {
-    throw new Error(
-      prepared.legality.violations[0]?.message ?? 'hot seat draft: trade is not legal',
-    );
+    throw new Error(prepared.legality.violations[0]?.message ?? 'hot seat draft: trade is not legal');
   }
   const partnerEval = prepared.evaluation.teams.find((entry) => entry.teamId === partnerTeamId);
   if (partnerEval === undefined || !partnerEval.accepted) {
@@ -364,30 +335,21 @@ export function executeUniverseDraftTrade(
       if (asset !== undefined) asset.ownerTeamId = other.teamId;
     }
   }
-  const partnerName =
-    state.teams.find((team) => team.teamId === partnerTeamId)?.displayName ?? partnerTeamId;
+  const partnerName = state.teams.find((team) => team.teamId === partnerTeamId)?.displayName ?? partnerTeamId;
   const labelFor = (assetId: string): string => {
     const slot = draft.order.find((entry) => entry.pickId === assetId);
-    if (slot !== undefined)
-      return `Pick #${String(slot.pickNumber)} (${String(slot.originalTeamId)})`;
+    if (slot !== undefined) return `Pick #${String(slot.pickNumber)} (${String(slot.originalTeamId)})`;
     const asset = state.draftAssets.find((entry) => entry.pickId === assetId);
-    return asset === undefined
-      ? assetId
-      : `${String(asset.draftYear)} ${asset.round === 1 ? '1st' : '2nd'}-round pick`;
+    return asset === undefined ? assetId : `${String(asset.draftYear)} ${asset.round === 1 ? '1st' : '2nd'}-round pick`;
   };
   const note = [
     `Sent: ${[...initiatorSide.playerIds.map((id) => state.players.find((p) => p.playerId === id)?.displayName ?? id), ...initiatorSide.assetIds.map(labelFor)].join(', ') || 'nothing'}`,
     `Got: ${[...partnerSide.playerIds.map((id) => state.players.find((p) => p.playerId === id)?.displayName ?? id), ...partnerSide.assetIds.map(labelFor)].join(', ') || 'nothing'}`,
   ].join(' · ');
-  const initiatorName =
-    state.teams.find((team) => team.teamId === initiatorSide.teamId)?.displayName ??
-    initiatorSide.teamId;
+  const initiatorName = state.teams.find((team) => team.teamId === initiatorSide.teamId)?.displayName ?? initiatorSide.teamId;
   const summary =
     initiatorSide.teamId === state.userTeamId
       ? `Draft-night trade with ${partnerName}: ${note}`
       : `Draft-night trade (${initiatorName} ↔ ${partnerName}): ${note}`;
-  return {
-    summary: summary.slice(0, 320),
-    partnerTeamId,
-  };
+  return { summary: summary.slice(0, 320), partnerTeamId };
 }

@@ -1,9 +1,6 @@
 import type { FixedFiveFlowContext } from './session.ts';
 
-export class FixedFiveFlowBase<
-  TDeps extends { roomId: string },
-  THost extends { context(): FixedFiveFlowContext },
-> {
+export class FixedFiveFlowBase<TDeps extends { roomId: string }, THost extends { context(): FixedFiveFlowContext }> {
   protected readonly deps: TDeps;
   protected readonly host: THost;
 

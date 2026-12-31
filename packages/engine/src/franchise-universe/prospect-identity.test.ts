@@ -1,15 +1,56 @@
 import { describe, expect, test } from 'bun:test';
-import { franchiseIdSchema, universePlayerIdentitySchema, universeProspectSchema, universeStateSchema, playerIdSchema, playerVersionId, seasonKeySchema, seedFromString, seedSchema, type UniversePlayer, type UniversePlayerSeasonStats, type UniverseState, type Seed, type TradeProposal } from '@hoop-rush/data-contracts';
+import {
+  franchiseIdSchema,
+  universePlayerIdentitySchema,
+  universeProspectSchema,
+  universeStateSchema,
+  playerIdSchema,
+  playerVersionId,
+  seasonKeySchema,
+  seedFromString,
+  seedSchema,
+  type UniversePlayer,
+  type UniversePlayerSeasonStats,
+  type UniverseState,
+  type Seed,
+  type TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
 import { offseasonCapRulesFor } from '../offseason/index.ts';
 import { classStrengthOffsetFor, createUniverseProspect, createUniverseProspectClass } from './player-factory.ts';
 import { ORIGIN_PATH_DEFINITIONS } from '../prospect-gen/backgrounds.ts';
-import { advanceUniverseProgression, createSyntheticUniversePlayer, evaluateUniverseDraftTrade, executeUniverseDraftTrade, generateUniverseProspects, generateUniverseUdfaProspects, historicalDraftYears, universeDraftBoard, universeUdfaMinimumDollars, inviteUniverseSummerLeague, revealUniverseLottery, runUniverseDraft, scoutUniverseProspect, scoutReportFor, signUniverseUdfa, simulateUniverseDraftPicks, startUniverseDraft, type UniverseInitialTeam } from './index.ts';
+import {
+  advanceUniverseProgression,
+  createSyntheticUniversePlayer,
+  evaluateUniverseDraftTrade,
+  executeUniverseDraftTrade,
+  generateUniverseProspects,
+  generateUniverseUdfaProspects,
+  historicalDraftYears,
+  universeDraftBoard,
+  universeUdfaMinimumDollars,
+  inviteUniverseSummerLeague,
+  revealUniverseLottery,
+  runUniverseDraft,
+  scoutUniverseProspect,
+  scoutReportFor,
+  signUniverseUdfa,
+  simulateUniverseDraftPicks,
+  startUniverseDraft,
+  type UniverseInitialTeam,
+} from './index.ts';
 import { UNIVERSE_TWO_WAY_SALARY_DOLLARS, rosterCountsForTeam } from './roster.ts';
 import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
 import { createUniverseBaseState } from './state.ts';
 import { seasonKeyForYear } from './util.ts';
-import { careerFactsForCandidate, deriveHistoricalIdentity, historicalSchemaIdentityFor, injuryRiskMultiplier, workEthicGrowthMultiplier, type HistoricalCareerFacts } from './prospect-identity.ts';
+import {
+  careerFactsForCandidate,
+  deriveHistoricalIdentity,
+  historicalSchemaIdentityFor,
+  injuryRiskMultiplier,
+  workEthicGrowthMultiplier,
+  type HistoricalCareerFacts,
+} from './prospect-identity.ts';
 import { toUniverseHistoricalPlayer } from './variants/hot-seat/scenarios/players.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
@@ -19,8 +60,7 @@ function testSeed(label: string): Seed {
 }
 
 function must<T>(value: T | null | undefined, label: string): T {
-  if (value === null || value === undefined)
-    throw new Error(`prospect-identity test: expected ${label} to be defined`);
+  if (value === null || value === undefined) throw new Error(`prospect-identity test: expected ${label} to be defined`);
   return value;
 }
 
@@ -104,20 +144,10 @@ describe('prospect identity generation', () => {
   });
 
   test('origins respect era boundaries', () => {
-    const modern = createUniverseProspect({
-      draftYear: 2024,
-      index: 3,
-      classSeed: RUN_SEED,
-      profileSeed: testSeed('era-modern'),
-    });
+    const modern = createUniverseProspect({ draftYear: 2024, index: 3, classSeed: RUN_SEED, profileSeed: testSeed('era-modern') });
     expect(modern.identity).toBeDefined();
     const oldClass = Array.from({ length: 20 }, (_, i) =>
-      createUniverseProspect({
-        draftYear: 1988,
-        index: i,
-        classSeed: RUN_SEED,
-        profileSeed: testSeed(`era-old-${String(i)}`),
-      }),
+      createUniverseProspect({ draftYear: 1988, index: i, classSeed: RUN_SEED, profileSeed: testSeed(`era-old-${String(i)}`) }),
     );
     for (const prospect of oldClass) {
       // Prep-to-pro / one-and-done paths (and their labels) did not exist yet.
@@ -177,29 +207,19 @@ describe('generated profile coherence', () => {
       expect(center.identity?.archetypeDetail).not.toContain('creator');
       expect(center.tendencies.pickAndRollBallHandlerRate).toBeLessThanOrEqual(20);
     }
-    const meanPnr = (rows: typeof prospects) =>
-      rows.reduce((sum, p) => sum + p.tendencies.pickAndRollBallHandlerRate, 0) / rows.length;
+    const meanPnr = (rows: typeof prospects) => rows.reduce((sum, p) => sum + p.tendencies.pickAndRollBallHandlerRate, 0) / rows.length;
     expect(meanPnr(centers)).toBeLessThan(meanPnr(guards) - 10);
   });
 
   test('partial historical class fills to a full 60 with generated prospects', () => {
     const seasonKey = seasonKeySchema.parse('2012-13');
     const makeReal = (playerId: string, pick: number, name: string, index: number) => {
-      const base = buildSeasonDraftCandidate({
-        franchiseId: 'team-01',
-        eraId: '2010s',
-        index,
-      });
+      const base = buildSeasonDraftCandidate({ franchiseId: 'team-01', eraId: '2010s', index });
       const id = playerIdSchema.parse(playerId);
       return {
         ...base,
         playerId: id,
-        playerVersionId: playerVersionId(
-          id,
-          franchiseIdSchema.parse('team-01'),
-          '2010s',
-          seasonKey,
-        ),
+        playerVersionId: playerVersionId(id, franchiseIdSchema.parse('team-01'), '2010s', seasonKey),
         franchiseId: franchiseIdSchema.parse('team-01'),
         seasonKey,
         displayName: name,
@@ -229,12 +249,7 @@ describe('generated profile coherence', () => {
               displayName: 'Team 2',
               abbreviation: 'T2',
               conference: 'west',
-              roster: [
-                {
-                  ...makeReal('p-real-beta', 2, 'Beta Guard', 2),
-                  franchiseId: franchiseIdSchema.parse('team-02'),
-                },
-              ],
+              roster: [{ ...makeReal('p-real-beta', 2, 'Beta Guard', 2), franchiseId: franchiseIdSchema.parse('team-02') }],
             },
           ],
         },
@@ -261,12 +276,7 @@ describe('generated profile coherence', () => {
 
 describe('scout report fog', () => {
   test('basic hides character and combine; workout verifies them', () => {
-    const prospect = createUniverseProspect({
-      draftYear: 2027,
-      index: 2,
-      classSeed: RUN_SEED,
-      profileSeed: testSeed('fog'),
-    });
+    const prospect = createUniverseProspect({ draftYear: 2027, index: 2, classSeed: RUN_SEED, profileSeed: testSeed('fog') });
     const identity = must(prospect.identity, 'prospect identity');
     const basic = scoutReportFor(prospect.prospectId, identity, 'basic', RUN_SEED);
     expect(basic.characterTier).toBe('unknown');
@@ -284,12 +294,7 @@ describe('scout report fog', () => {
   });
 
   test('unscouted report knows almost nothing', () => {
-    const prospect = createUniverseProspect({
-      draftYear: 2027,
-      index: 1,
-      classSeed: RUN_SEED,
-      profileSeed: testSeed('fog-unscouted'),
-    });
+    const prospect = createUniverseProspect({ draftYear: 2027, index: 1, classSeed: RUN_SEED, profileSeed: testSeed('fog-unscouted') });
     const identity = must(prospect.identity, 'prospect identity');
     const report = scoutReportFor(prospect.prospectId, identity, 'unscouted', RUN_SEED);
     expect(report.workEthicTier).toBe('unknown');
@@ -305,9 +310,7 @@ describe('scout report fog', () => {
     expect(board).not.toBeNull();
     const confirmedBoard = must(board, 'draft board');
     expect(confirmedBoard.reports).toHaveLength(confirmedBoard.prospects.length);
-    expect(new Set(confirmedBoard.reports.map((r) => r.prospectId))).toEqual(
-      new Set(confirmedBoard.prospects.map((p) => p.prospectId)),
-    );
+    expect(new Set(confirmedBoard.reports.map((r) => r.prospectId))).toEqual(new Set(confirmedBoard.prospects.map((p) => p.prospectId)));
   });
 });
 
@@ -373,12 +376,8 @@ describe('live draft-night trades', () => {
     // Pick values follow the original team's projection, so not every swap
     // clears the partner GM's threshold; find the deterministic acceptable
     // pair (offering a better-projected pick for a worse one) and trade it.
-    let traded: {
-      state: UniverseState;
-      partnerTeamId: UniverseState['userTeamId'];
-      userPickId: string;
-      partnerPickId: string;
-    } | null = null;
+    let traded: { state: UniverseState; partnerTeamId: UniverseState['userTeamId']; userPickId: string; partnerPickId: string } | null =
+      null;
     for (const userSlot of userSlots) {
       for (const partnerSlot of partnerSlots) {
         const attempt = structuredClone(base);
@@ -389,12 +388,7 @@ describe('live draft-night trades', () => {
               { teamId: partnerSlot.teamId, playerIds: [], assetIds: [partnerSlot.pickId] },
             ],
           });
-          traded = {
-            state: attempt,
-            partnerTeamId: result.partnerTeamId,
-            userPickId: userSlot.pickId,
-            partnerPickId: partnerSlot.pickId,
-          };
+          traded = { state: attempt, partnerTeamId: result.partnerTeamId, userPickId: userSlot.pickId, partnerPickId: partnerSlot.pickId };
           break;
         } catch {
           continue;
@@ -405,12 +399,8 @@ describe('live draft-night trades', () => {
     expect(traded).not.toBeNull();
     const confirmedTrade = must(traded, 'completed draft-night trade');
     const order = draftOf(confirmedTrade.state).order;
-    expect(order.find((s) => s.pickId === confirmedTrade.userPickId)?.teamId).toBe(
-      confirmedTrade.partnerTeamId,
-    );
-    expect(order.find((s) => s.pickId === confirmedTrade.partnerPickId)?.teamId).toBe(
-      confirmedTrade.state.userTeamId,
-    );
+    expect(order.find((s) => s.pickId === confirmedTrade.userPickId)?.teamId).toBe(confirmedTrade.partnerTeamId);
+    expect(order.find((s) => s.pickId === confirmedTrade.partnerPickId)?.teamId).toBe(confirmedTrade.state.userTeamId);
     expect(universeStateSchema.parse(confirmedTrade.state)).toEqual(confirmedTrade.state);
   });
 
@@ -430,10 +420,7 @@ describe('live draft-night trades', () => {
       const draft = draftOf(state);
       const hasSecond = state.draftAssets.some(
         (asset) =>
-          asset.kind === 'pick' &&
-          asset.ownerTeamId === buyer.teamId &&
-          asset.round === 2 &&
-          asset.draftYear === draft.draftYear + 1,
+          asset.kind === 'pick' && asset.ownerTeamId === buyer.teamId && asset.round === 2 && asset.draftYear === draft.draftYear + 1,
       );
       if (!hasSecond) {
         state.draftAssets.push({
@@ -493,10 +480,7 @@ describe('UDFA pool stability and signing terms', () => {
   test('pool never rerolls a signed prospect across signings and reload', () => {
     const state = completedDraft();
     const before = generateUniverseUdfaProspects(state);
-    const [first, second] = [
-      must(before[0], 'first UDFA prospect'),
-      must(before[1], 'second UDFA prospect'),
-    ];
+    const [first, second] = [must(before[0], 'first UDFA prospect'), must(before[1], 'second UDFA prospect')];
 
     signUniverseUdfa(state, first.prospectId);
     expect(generateUniverseUdfaProspects(state)).toEqual(before);
@@ -517,12 +501,8 @@ describe('UDFA pool stability and signing terms', () => {
     const draftYear = draftOf(state).draftYear;
     const baseSeasonYear = state.header.startedSeasonYear;
     expect(signed.contractKind).toBe('standard');
-    expect(signed.player.contract.salaryDollars).toBe(
-      offseasonCapRulesFor(draftYear, baseSeasonYear).veteranMinimumDollars,
-    );
-    expect(signed.player.contract.salaryDollars).toBe(
-      universeUdfaMinimumDollars(draftYear, baseSeasonYear),
-    );
+    expect(signed.player.contract.salaryDollars).toBe(offseasonCapRulesFor(draftYear, baseSeasonYear).veteranMinimumDollars);
+    expect(signed.player.contract.salaryDollars).toBe(universeUdfaMinimumDollars(draftYear, baseSeasonYear));
     expect(signed.player.contract.contractType).toBe('veteran-minimum');
     expect(signed.player.contract.yearsRemaining).toBe(2);
     expect(signed.player.rosterSlot).toBe('standard');
@@ -533,21 +513,11 @@ describe('UDFA pool stability and signing terms', () => {
     const pool = generateUniverseUdfaProspects(state);
     const countsBefore = rosterCountsForTeam(state, state.userTeamId);
 
-    const first = signUniverseUdfa(
-      state,
-      must(pool[0], 'first UDFA prospect').prospectId,
-      undefined,
-      {
-        contractKind: 'two-way',
-      },
-    );
+    const first = signUniverseUdfa(state, must(pool[0], 'first UDFA prospect').prospectId, undefined, { contractKind: 'two-way' });
     expect(first.contractKind).toBe('two-way');
     expect(first.player.rosterSlot).toBe('two-way');
     expect(first.player.contract.salaryDollars).toBe(
-      Math.round(
-        offseasonCapRulesFor(draftOf(state).draftYear, state.header.startedSeasonYear)
-          .veteranMinimumDollars / 2,
-      ),
+      Math.round(offseasonCapRulesFor(draftOf(state).draftYear, state.header.startedSeasonYear).veteranMinimumDollars / 2),
     );
     expect(first.player.contract.salaryDollars).not.toBe(UNIVERSE_TWO_WAY_SALARY_DOLLARS);
     expect(first.player.contract.yearsRemaining).toBe(1);
@@ -556,14 +526,10 @@ describe('UDFA pool stability and signing terms', () => {
     expect(counts.twoWay).toBe(countsBefore.twoWay + 1);
     expect(counts.standardSlotsUsed).toBe(countsBefore.standardSlotsUsed);
 
-    signUniverseUdfa(state, must(pool[1], 'second UDFA prospect').prospectId, undefined, {
-      contractKind: 'two-way',
-    });
-    expect(() =>
-      signUniverseUdfa(state, must(pool[2], 'third UDFA prospect').prospectId, undefined, {
-        contractKind: 'two-way',
-      }),
-    ).toThrow(/two-way slots are taken/);
+    signUniverseUdfa(state, must(pool[1], 'second UDFA prospect').prospectId, undefined, { contractKind: 'two-way' });
+    expect(() => signUniverseUdfa(state, must(pool[2], 'third UDFA prospect').prospectId, undefined, { contractKind: 'two-way' })).toThrow(
+      /two-way slots are taken/,
+    );
     // The remaining UDFA can still take a standard spot inside the sign limit.
     const standard = signUniverseUdfa(state, must(pool[2], 'third UDFA prospect').prospectId);
     expect(standard.contractKind).toBe('standard');
@@ -586,18 +552,9 @@ describe('UDFA pool stability and signing terms', () => {
       const standard = signUniverseUdfa(state, must(pool[0], 'first UDFA prospect').prospectId);
       expect(standard.contractKind).toBe('standard');
       expect(standard.player.contract.salaryDollars).toBe(minimum);
-      expect(standard.player.contract.salaryDollars).toBe(
-        universeUdfaMinimumDollars(draftYear, baseSeasonYear),
-      );
+      expect(standard.player.contract.salaryDollars).toBe(universeUdfaMinimumDollars(draftYear, baseSeasonYear));
 
-      const twoWay = signUniverseUdfa(
-        state,
-        must(pool[1], 'second UDFA prospect').prospectId,
-        undefined,
-        {
-          contractKind: 'two-way',
-        },
-      );
+      const twoWay = signUniverseUdfa(state, must(pool[1], 'second UDFA prospect').prospectId, undefined, { contractKind: 'two-way' });
       expect(twoWay.contractKind).toBe('two-way');
       expect(twoWay.player.contract.salaryDollars).toBe(Math.round(minimum / 2));
     }
@@ -613,32 +570,21 @@ describe('draft-night packages', () => {
     return state;
   }
 
-  function futurePickOf(
-    state: UniverseState,
-    teamId: string,
-    round: 1 | 2,
-  ): { pickId: string } | undefined {
+  function futurePickOf(state: UniverseState, teamId: string, round: 1 | 2): { pickId: string } | undefined {
     return state.draftAssets.find(
       (asset) =>
-        asset.kind === 'pick' &&
-        asset.ownerTeamId === teamId &&
-        asset.draftYear > draftOf(state).draftYear &&
-        asset.round === round,
+        asset.kind === 'pick' && asset.ownerTeamId === teamId && asset.draftYear > draftOf(state).draftYear && asset.round === round,
     );
   }
 
   test('preview prices a future-pick package without mutating, and execution moves every piece', () => {
     const base = startedDraft();
     const draft = draftOf(base);
-    const userLive = draft.order
-      .slice(draft.picks.length)
-      .filter((slot) => slot.teamId === base.userTeamId);
+    const userLive = draft.order.slice(draft.picks.length).filter((slot) => slot.teamId === base.userTeamId);
     const userFuture = futurePickOf(base, base.userTeamId, 1);
     const userPlayer = [...base.players]
       .filter((player) => player.teamId === base.userTeamId)
-      .sort(
-        (left, right) => left.summaryRatings.overallRating - right.summaryRatings.overallRating,
-      )[0];
+      .sort((left, right) => left.summaryRatings.overallRating - right.summaryRatings.overallRating)[0];
     expect(userLive.length).toBeGreaterThan(0);
     expect(userFuture).toBeDefined();
     expect(userPlayer).toBeDefined();
@@ -654,9 +600,7 @@ describe('draft-night packages', () => {
       const partnerFuture = futurePickOf(base, partnerTeamId, 1);
       const partnerPlayer = [...base.players]
         .filter((player) => player.teamId === partnerTeamId)
-        .sort(
-          (left, right) => left.summaryRatings.overallRating - right.summaryRatings.overallRating,
-        )[0];
+        .sort((left, right) => left.summaryRatings.overallRating - right.summaryRatings.overallRating)[0];
       const candidates: TradeProposal[] = [
         {
           sides: [
@@ -666,31 +610,19 @@ describe('draft-night packages', () => {
         },
         {
           sides: [
-            {
-              teamId: base.userTeamId,
-              playerIds: [],
-              assetIds: [firstUserLive.pickId, confirmedUserFuture.pickId],
-            },
+            { teamId: base.userTeamId, playerIds: [], assetIds: [firstUserLive.pickId, confirmedUserFuture.pickId] },
             { teamId: partnerTeamId, playerIds: [], assetIds: [partnerSlot.pickId] },
           ],
         },
         {
           sides: [
             { teamId: base.userTeamId, playerIds: [], assetIds: [firstUserLive.pickId] },
-            {
-              teamId: partnerTeamId,
-              playerIds: [],
-              assetIds: [partnerSlot.pickId, partnerFuture?.pickId ?? ''].filter(Boolean),
-            },
+            { teamId: partnerTeamId, playerIds: [], assetIds: [partnerSlot.pickId, partnerFuture?.pickId ?? ''].filter(Boolean) },
           ],
         },
         {
           sides: [
-            {
-              teamId: base.userTeamId,
-              playerIds: [confirmedUserPlayer.playerId],
-              assetIds: [confirmedUserFuture.pickId],
-            },
+            { teamId: base.userTeamId, playerIds: [confirmedUserPlayer.playerId], assetIds: [confirmedUserFuture.pickId] },
             {
               teamId: partnerTeamId,
               playerIds: partnerPlayer === undefined ? [] : [partnerPlayer.playerId],
@@ -738,9 +670,7 @@ describe('draft-night packages', () => {
       }
     }
     for (const playerId of userSide.playerIds) {
-      expect(base.players.find((player) => player.playerId === playerId)?.teamId).toBe(
-        partnerTeamId,
-      );
+      expect(base.players.find((player) => player.playerId === playerId)?.teamId).toBe(partnerTeamId);
     }
     expect(universeStateSchema.parse(base)).toEqual(base);
   });
@@ -775,18 +705,13 @@ describe('draft-night packages', () => {
     partnerPlayer.contract.noTradeClause = true;
     const partnerProposal: TradeProposal = {
       sides: [
-        {
-          teamId: state.userTeamId,
-          playerIds: [],
-          assetIds: [must(draft.order[draft.picks.length], 'next live slot').pickId],
-        },
+        { teamId: state.userTeamId, playerIds: [], assetIds: [must(draft.order[draft.picks.length], 'next live slot').pickId] },
         { teamId: partnerSlot.teamId, playerIds: [partnerPlayer.playerId], assetIds: [] },
       ],
     };
     // User's first remaining slot may be the partner's own in edge orders; use an owned one.
     must(partnerProposal.sides[0], 'user side').assetIds = [
-      draft.order.slice(draft.picks.length).find((slot) => slot.teamId === state.userTeamId)
-        ?.pickId ?? '',
+      draft.order.slice(draft.picks.length).find((slot) => slot.teamId === state.userTeamId)?.pickId ?? '',
     ];
     const partnerPreview = evaluateUniverseDraftTrade(state, partnerProposal);
     expect(partnerPreview.executable).toBe(false);
@@ -853,21 +778,12 @@ describe('draft-night packages', () => {
 describe('historical eras outside the four scenarios', () => {
   test('2019 class resolves real identities from a later snapshot season and graduates them', () => {
     const seasonKey = seasonKeySchema.parse('2023-24');
-    const race = buildSeasonDraftCandidate({
-      franchiseId: 'team-01',
-      eraId: '2010s',
-      index: 3,
-    });
+    const race = buildSeasonDraftCandidate({ franchiseId: 'team-01', eraId: '2010s', index: 3 });
     const realPlayerId = 'p-hist-2019';
     const realPlayer = {
       ...race,
       playerId: playerIdSchema.parse(realPlayerId),
-      playerVersionId: playerVersionId(
-        playerIdSchema.parse(realPlayerId),
-        franchiseIdSchema.parse('team-01'),
-        '2010s',
-        seasonKey,
-      ),
+      playerVersionId: playerVersionId(playerIdSchema.parse(realPlayerId), franchiseIdSchema.parse('team-01'), '2010s', seasonKey),
       franchiseId: franchiseIdSchema.parse('team-01'),
       seasonKey,
       displayName: 'Era Wing 2019',
@@ -877,11 +793,7 @@ describe('historical eras outside the four scenarios', () => {
       draftPick: 1,
       summaryRatings: { ...race.summaryRatings, overallRating: 90 },
     };
-    const filler = buildSeasonDraftCandidate({
-      franchiseId: 'team-02',
-      eraId: '2010s',
-      index: 4,
-    });
+    const filler = buildSeasonDraftCandidate({ franchiseId: 'team-02', eraId: '2010s', index: 4 });
     const catalog: UniverseHistoricalCatalog = {
       schemaVersion: 1,
       catalogVersion: 'test-era-catalog',
@@ -960,9 +872,7 @@ describe('historical eras outside the four scenarios', () => {
     for (const pick of draftOf(parsed).picks) {
       expect(
         parsed.players.some(
-          (player) =>
-            player.playerId === pick.prospectId ||
-            player.playerId === (pick.historicalPlayerId as typeof pick.prospectId),
+          (player) => player.playerId === pick.prospectId || player.playerId === (pick.historicalPlayerId as typeof pick.prospectId),
         ),
       ).toBe(true);
     }
@@ -973,12 +883,7 @@ describe('identity sim effects', () => {
   test('work-ethic and injury multipliers are monotonic', () => {
     expect(workEthicGrowthMultiplier(undefined)).toBe(1);
     expect(injuryRiskMultiplier(undefined)).toBe(1);
-    const baseProspect = createUniverseProspect({
-      draftYear: 2027,
-      index: 0,
-      classSeed: RUN_SEED,
-      profileSeed: testSeed('mult'),
-    });
+    const baseProspect = createUniverseProspect({ draftYear: 2027, index: 0, classSeed: RUN_SEED, profileSeed: testSeed('mult') });
     const base = must(baseProspect.identity, 'prospect identity');
     const relentless = workEthicGrowthMultiplier({ ...base, workEthicScore: 95 });
     const low = workEthicGrowthMultiplier({ ...base, workEthicScore: 15 });
@@ -992,12 +897,7 @@ describe('identity sim effects', () => {
   test('relentless prospects outgrow identical low-motor twins in progression', () => {
     const makeState = (workEthicScore: number): UniverseState => {
       const state = buildLeague();
-      const prospect = createUniverseProspect({
-        draftYear: 2027,
-        index: 4,
-        classSeed: RUN_SEED,
-        profileSeed: testSeed('twin'),
-      });
+      const prospect = createUniverseProspect({ draftYear: 2027, index: 4, classSeed: RUN_SEED, profileSeed: testSeed('twin') });
       const userPlayers = state.players.filter((p) => p.teamId === state.userTeamId);
       const hero = must(userPlayers[0], 'first user player');
       const twin: UniversePlayer = {
@@ -1028,23 +928,15 @@ describe('identity sim effects', () => {
       lowState.players.find((p) => p.playerId === heroId),
       'low-motor hero',
     );
-    const ratingSum = (player: UniversePlayer): number =>
-      Object.values(player.detailedRatings).reduce((sum, v) => sum + v, 0);
+    const ratingSum = (player: UniversePlayer): number => Object.values(player.detailedRatings).reduce((sum, v) => sum + v, 0);
     expect(ratingSum(relentlessHero)).toBeGreaterThan(ratingSum(lowHero));
-    expect(relentlessHero.summaryRatings.overallRating).toBeGreaterThanOrEqual(
-      lowHero.summaryRatings.overallRating,
-    );
+    expect(relentlessHero.summaryRatings.overallRating).toBeGreaterThanOrEqual(lowHero.summaryRatings.overallRating);
   });
 
   test('buried prospects lose ceiling (dynamic potential) while played twins keep pace', () => {
     const makeState = (actualMinutes: number): UniverseState => {
       const state = buildLeague();
-      const prospect = createUniverseProspect({
-        draftYear: 2027,
-        index: 4,
-        classSeed: RUN_SEED,
-        profileSeed: testSeed('twin'),
-      });
+      const prospect = createUniverseProspect({ draftYear: 2027, index: 4, classSeed: RUN_SEED, profileSeed: testSeed('twin') });
       const userPlayers = state.players.filter((p) => p.teamId === state.userTeamId);
       const hero = must(userPlayers[0], 'first user player');
       const twin: UniversePlayer = {
@@ -1103,9 +995,7 @@ describe('identity sim effects', () => {
     );
     expect(buriedHero.potentialOverall).toBeLessThan(92);
     expect(playedHero.potentialOverall).toBeGreaterThanOrEqual(buriedHero.potentialOverall);
-    expect(playedHero.summaryRatings.overallRating).toBeGreaterThan(
-      buriedHero.summaryRatings.overallRating,
-    );
+    expect(playedHero.summaryRatings.overallRating).toBeGreaterThan(buriedHero.summaryRatings.overallRating);
   });
 });
 
@@ -1122,12 +1012,7 @@ describe('historical identity derivation (catalog veterans)', () => {
     const playerId = playerIdSchema.parse('hist-vet-blank');
     return createSyntheticUniversePlayer({
       playerId,
-      playerVersionId: playerVersionId(
-        playerId,
-        franchiseIdSchema.parse('lakers'),
-        'hot-seat',
-        seasonKeyForYear(2026),
-      ),
+      playerVersionId: playerVersionId(playerId, franchiseIdSchema.parse('lakers'), 'hot-seat', seasonKeyForYear(2026)),
       displayName: 'Blank Veteran',
       teamId: franchiseIdSchema.parse('lakers'),
       age: 24,
@@ -1136,13 +1021,7 @@ describe('historical identity derivation (catalog veterans)', () => {
       overall: 86,
       seed: testSeed('hist-vet-profile'),
       trajectorySeed: testSeed('hist-vet-career'),
-      contract: {
-        salaryDollars: 20_000_000,
-        yearsRemaining: 3,
-        optionType: 'none',
-        rookieScale: false,
-        birdRights: true,
-      },
+      contract: { salaryDollars: 20_000_000, yearsRemaining: 3, optionType: 'none', rookieScale: false, birdRights: true },
       isRookie: false,
       draftYear: null,
     });
@@ -1157,56 +1036,29 @@ describe('historical identity derivation (catalog veterans)', () => {
     // baseline, so assert the gap below rather than an absolute band.
     expect(healthy.injuryPronenessScore).toBeLessThan(40);
 
-    const fragile = deriveHistoricalIdentity(
-      veteran,
-      { ...HEALTHY_FACTS, lowAvailabilitySeasons: 3, ironSeasons: 0 },
-      RUN_SEED,
-    );
+    const fragile = deriveHistoricalIdentity(veteran, { ...HEALTHY_FACTS, lowAvailabilitySeasons: 3, ironSeasons: 0 }, RUN_SEED);
     expect(fragile.injuryPronenessScore).toBeGreaterThan(healthy.injuryPronenessScore + 30);
     expect(fragile.archetype).toBe('fragile-high-ceiling');
 
-    const schemaIdentity = universePlayerIdentitySchema.parse(
-      historicalSchemaIdentityFor(healthy, veteran),
-    );
+    const schemaIdentity = universePlayerIdentitySchema.parse(historicalSchemaIdentityFor(healthy, veteran));
     expect(schemaIdentity.workEthicScore).toBe(healthy.workEthicScore);
     expect(new Set(schemaIdentity.traits).size).toBe(schemaIdentity.traits.length);
     expect(schemaIdentity.traits.length).toBeLessThanOrEqual(4);
-    expect(injuryRiskMultiplier(historicalSchemaIdentityFor(fragile, veteran))).toBeGreaterThan(
-      injuryRiskMultiplier(schemaIdentity),
-    );
+    expect(injuryRiskMultiplier(historicalSchemaIdentityFor(fragile, veteran))).toBeGreaterThan(injuryRiskMultiplier(schemaIdentity));
   });
 
   test('single-candidate facts read anchored availability', () => {
-    const candidate = buildSeasonDraftCandidate({
-      franchiseId: 'lakers',
-      eraId: '1990s',
-      index: 3,
-    });
+    const candidate = buildSeasonDraftCandidate({ franchiseId: 'lakers', eraId: '1990s', index: 3 });
     const anchors = must(candidate.anchors, 'fixture anchors');
-    const iron = careerFactsForCandidate({
-      ...candidate,
-      anchors: { ...anchors, gamesPlayed: 78, minutesPerGame: 34 },
-    });
-    expect(iron).toMatchObject({
-      catalogSeasons: 1,
-      totalGames: 78,
-      lowAvailabilitySeasons: 0,
-      ironSeasons: 1,
-    });
-    const worn = careerFactsForCandidate({
-      ...candidate,
-      anchors: { ...anchors, gamesPlayed: 41, minutesPerGame: 30 },
-    });
+    const iron = careerFactsForCandidate({ ...candidate, anchors: { ...anchors, gamesPlayed: 78, minutesPerGame: 34 } });
+    expect(iron).toMatchObject({ catalogSeasons: 1, totalGames: 78, lowAvailabilitySeasons: 0, ironSeasons: 1 });
+    const worn = careerFactsForCandidate({ ...candidate, anchors: { ...anchors, gamesPlayed: 41, minutesPerGame: 30 } });
     expect(worn.lowAvailabilitySeasons).toBe(1);
     expect(worn.ironSeasons).toBe(0);
   });
 
   test('historical conversion assigns a deterministic derived identity', () => {
-    const candidate = buildSeasonDraftCandidate({
-      franchiseId: 'lakers',
-      eraId: '1990s',
-      index: 3,
-    });
+    const candidate = buildSeasonDraftCandidate({ franchiseId: 'lakers', eraId: '1990s', index: 3 });
     const anchors = must(candidate.anchors, 'fixture anchors');
     const historical = {
       ...candidate,
@@ -1225,31 +1077,19 @@ describe('historical identity derivation (catalog veterans)', () => {
     } as const;
     const converted = toUniverseHistoricalPlayer(historical, input);
     const parsed = universePlayerIdentitySchema.parse(must(converted.identity, 'derived identity'));
-    const profile = deriveHistoricalIdentity(
-      converted,
-      careerFactsForCandidate(historical),
-      RUN_SEED,
-    );
+    const profile = deriveHistoricalIdentity(converted, careerFactsForCandidate(historical), RUN_SEED);
     expect(parsed.workEthicScore).toBe(profile.workEthicScore);
     expect(toUniverseHistoricalPlayer(historical, input).identity).toEqual(converted.identity);
 
-    const worn = toUniverseHistoricalPlayer(
-      { ...historical, anchors: { ...anchors, gamesPlayed: 41, minutesPerGame: 30 } },
-      input,
-    );
-    expect(injuryRiskMultiplier(worn.identity)).toBeGreaterThan(
-      injuryRiskMultiplier(converted.identity),
-    );
+    const worn = toUniverseHistoricalPlayer({ ...historical, anchors: { ...anchors, gamesPlayed: 41, minutesPerGame: 30 } }, input);
+    expect(injuryRiskMultiplier(worn.identity)).toBeGreaterThan(injuryRiskMultiplier(converted.identity));
   });
 });
 
 describe('draft variance and AI scouting boards', () => {
   test('class strength shifts whole classes between thin and loaded years', () => {
     const years = Array.from({ length: 40 }, (_, index) => 2027 + index);
-    const scanned = years.map((year) => ({
-      year,
-      offset: classStrengthOffsetFor(RUN_SEED, year),
-    }));
+    const scanned = years.map((year) => ({ year, offset: classStrengthOffsetFor(RUN_SEED, year) }));
     const weak = must(
       scanned.reduce((a, b) => (a.offset <= b.offset ? a : b)),
       'weakest year',
@@ -1303,9 +1143,7 @@ describe('draft variance and AI scouting boards', () => {
       revealUniverseLottery(workedOut, 99);
       const workedResult = simulateUniverseDraftPicks(workedOut);
       expect(workedResult.picksMade).toBe(plainResult.picksMade);
-      expect(draftOf(workedOut).picks.map((pick) => [pick.pickNumber, pick.prospectId])).toEqual(
-        expected,
-      );
+      expect(draftOf(workedOut).picks.map((pick) => [pick.pickNumber, pick.prospectId])).toEqual(expected);
       compared += 1;
     }
     expect(compared).toBeGreaterThan(0);

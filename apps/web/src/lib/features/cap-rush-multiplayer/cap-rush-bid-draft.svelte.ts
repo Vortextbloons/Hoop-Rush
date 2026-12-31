@@ -53,9 +53,7 @@ export class CapRushBidDraft {
   }
 
   adjust(deltaDollars: number): void {
-    this.setTotal(
-      Math.max(this.minimumDollars, (this.proposedTotal ?? this.minimumDollars) + deltaDollars),
-    );
+    this.setTotal(Math.max(this.minimumDollars, (this.proposedTotal ?? this.minimumDollars) + deltaDollars));
   }
 
   setTotal(totalDollars: number): void {

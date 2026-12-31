@@ -51,11 +51,7 @@
     games: readonly SeasonCalendarGame[];
     onSelectGame?: ((key: string) => void) | undefined;
     offDay?: Snippet<[SeasonCalendarOffCell]> | null;
-    offDayTitle?: (cell: {
-      readonly monthKey: string;
-      readonly day: number;
-      readonly label: string;
-    }) => string | null;
+    offDayTitle?: (cell: { readonly monthKey: string; readonly day: number; readonly label: string }) => string | null;
     label?: string;
     simulating?: boolean;
     simActions?: Snippet | undefined;
@@ -81,17 +77,9 @@
   } = $props();
 
   const liveStatus = $derived(
-    formatSeasonSimStatus({
-      simulating,
-      statusLabel,
-      recordLabel,
-      latest: latestResult,
-      explicitLine: simStatusLine,
-    }),
+    formatSeasonSimStatus({ simulating, statusLabel, recordLabel, latest: latestResult, explicitLine: simStatusLine }),
   );
-  const speedText = $derived(
-    simSpeedLabel ?? (simSpeed === 'fast' ? 'FAST' : simSpeed === 'normal' ? '1×' : null),
-  );
+  const speedText = $derived(simSpeedLabel ?? (simSpeed === 'fast' ? 'FAST' : simSpeed === 'normal' ? '1×' : null));
 </script>
 
 <div class="season-sim-surface">
@@ -119,11 +107,7 @@
     </div>
 
     <div class="sim-actions">
-      <SimActionCluster
-        primary={primaryAction ?? null}
-        reservePrimary={primaryAction !== undefined}
-        {primaryPlaceholder}
-      >
+      <SimActionCluster primary={primaryAction ?? null} reservePrimary={primaryAction !== undefined} {primaryPlaceholder}>
         {#snippet utilities()}
           {#if simulating && onToggleSpeed !== undefined && speedText !== null}
             <Button
@@ -139,13 +123,7 @@
             </Button>
           {/if}
           {#if simulating && onStop !== undefined}
-            <Button
-              tone="danger"
-              size="sm"
-              class="sim-stop-btn"
-              disabled={stopRequested}
-              onclick={() => onStop?.()}
-            >
+            <Button tone="danger" size="sm" class="sim-stop-btn" disabled={stopRequested} onclick={() => onStop?.()}>
               <Square size={11} aria-hidden="true" />
               {stopRequested ? 'STOPPING' : stopLabel}
             </Button>
@@ -183,10 +161,7 @@
 <style>
   .season-sim-surface {
     --sim-line: var(--color-border, var(--bcast-line, var(--rw-line, rgb(255 255 255 / 0.11))));
-    --sim-line-soft: var(
-      --color-line-soft,
-      var(--bcast-line-soft, var(--rw-line-soft, rgb(255 255 255 / 0.06)))
-    );
+    --sim-line-soft: var(--color-line-soft, var(--bcast-line-soft, var(--rw-line-soft, rgb(255 255 255 / 0.06))));
     --sim-bg: var(--color-background, var(--bcast-bg, var(--rw-bg, #0c0d11)));
     --sim-bg-elev: var(--color-surface-1, var(--bcast-bg-elev, var(--rw-bg-elev, #16171d)));
     --sim-ink: var(--color-foreground, var(--bcast-ink, var(--rw-ink, #f8f9fb)));

@@ -1,10 +1,37 @@
 import { describe, expect, test } from 'bun:test';
-import { PORTRAIT_AGE_LOOKS, PORTRAIT_BUILD_VIBES, PORTRAIT_FACE_GEAR_TAGS, PORTRAIT_OVERLAY_FACE_GEAR_TAGS, PORTRAIT_REGION_BUCKETS, PORTRAIT_STYLE_TAGS, PROSPECT_PORTRAIT_DECK_VERSION, PROSPECT_PORTRAIT_HERO_FRAMING_SPEC, PROSPECT_PORTRAIT_STYLE_SPEC, portraitDeckManifestSchema, portraitDeckSlotSchema, portraitSourceSchema, prospectPortraitDescriptorSchema, type PortraitDeckManifest, type PortraitDeckSlot, type PortraitRegionBucket } from '@hoop-rush/data-contracts';
-import { buildPortraitGenerationBlueprint, countPortraitDeckTags, createMockPortraitDeckManifest, createPortraitDeckState, dealClassPortraits, fillPortraitPromptTemplate, retirePortraitDealsBeforeYear, rollPortraitRecipe, simulateProspectDynasty, type PortraitDealCandidate } from './index.ts';
+import {
+  PORTRAIT_AGE_LOOKS,
+  PORTRAIT_BUILD_VIBES,
+  PORTRAIT_FACE_GEAR_TAGS,
+  PORTRAIT_OVERLAY_FACE_GEAR_TAGS,
+  PORTRAIT_REGION_BUCKETS,
+  PORTRAIT_STYLE_TAGS,
+  PROSPECT_PORTRAIT_DECK_VERSION,
+  PROSPECT_PORTRAIT_HERO_FRAMING_SPEC,
+  PROSPECT_PORTRAIT_STYLE_SPEC,
+  portraitDeckManifestSchema,
+  portraitDeckSlotSchema,
+  portraitSourceSchema,
+  prospectPortraitDescriptorSchema,
+  type PortraitDeckManifest,
+  type PortraitDeckSlot,
+  type PortraitRegionBucket,
+} from '@hoop-rush/data-contracts';
+import {
+  buildPortraitGenerationBlueprint,
+  countPortraitDeckTags,
+  createMockPortraitDeckManifest,
+  createPortraitDeckState,
+  dealClassPortraits,
+  fillPortraitPromptTemplate,
+  retirePortraitDealsBeforeYear,
+  rollPortraitRecipe,
+  simulateProspectDynasty,
+  type PortraitDealCandidate,
+} from './index.ts';
 
 function slot(overrides: Partial<PortraitDeckSlot> & { portraitId: string }): PortraitDeckSlot {
-  const tier =
-    overrides.tier ?? (overrides.portraitId.startsWith('pp-hero-') ? 'hero' : 'standard');
+  const tier = overrides.tier ?? (overrides.portraitId.startsWith('pp-hero-') ? 'hero' : 'standard');
   return {
     portraitId: overrides.portraitId,
     tier,
@@ -39,9 +66,7 @@ function manifestOf(slots: PortraitDeckSlot[]): PortraitDeckManifest {
   });
 }
 
-function candidate(
-  overrides: Partial<PortraitDealCandidate> & { prospectId: string },
-): PortraitDealCandidate {
+function candidate(overrides: Partial<PortraitDealCandidate> & { prospectId: string }): PortraitDealCandidate {
   return {
     prospectId: overrides.prospectId,
     pickRank: overrides.pickRank ?? 10,
@@ -77,9 +102,7 @@ describe('mock portrait deck manifest v2', () => {
     expect(new Set(manifest.slots.map((entry) => entry.portraitId)).size).toBe(328);
     expect(manifest).toEqual(createMockPortraitDeckManifest());
     for (const entry of manifest.slots) {
-      expect(entry.portraitId.startsWith(entry.tier === 'hero' ? 'pp-hero-' : 'pp-std-')).toBe(
-        true,
-      );
+      expect(entry.portraitId.startsWith(entry.tier === 'hero' ? 'pp-hero-' : 'pp-std-')).toBe(true);
       expect(PORTRAIT_BUILD_VIBES.includes(entry.buildVibe)).toBe(true);
       expect(PORTRAIT_AGE_LOOKS.includes(entry.ageLook)).toBe(true);
       expect(PORTRAIT_REGION_BUCKETS.includes(entry.regionBucket)).toBe(true);
@@ -105,16 +128,10 @@ describe('mock portrait deck manifest v2', () => {
       expect(counts.byRegionBucket[regionBucket]).toBeGreaterThan(0);
       for (const buildVibe of PORTRAIT_BUILD_VIBES) {
         const hasStandard = manifest.slots.some(
-          (entry) =>
-            entry.tier === 'standard' &&
-            entry.regionBucket === regionBucket &&
-            entry.buildVibe === buildVibe,
+          (entry) => entry.tier === 'standard' && entry.regionBucket === regionBucket && entry.buildVibe === buildVibe,
         );
         const hasHero = manifest.slots.some(
-          (entry) =>
-            entry.tier === 'hero' &&
-            entry.regionBucket === regionBucket &&
-            entry.buildVibe === buildVibe,
+          (entry) => entry.tier === 'hero' && entry.regionBucket === regionBucket && entry.buildVibe === buildVibe,
         );
         expect(hasStandard).toBe(true);
         expect(hasHero).toBe(true);
@@ -140,18 +157,11 @@ describe('mock portrait deck manifest v2', () => {
 
   test('schema blocks face gear on non-compatible slots and hero slots without face-gear support', () => {
     expect(
-      portraitDeckSlotSchema.safeParse(
-        slot({
-          portraitId: 'pp-std-001',
-          supportsFaceGear: false,
-          compatibleFaceGear: ['clear-mask'],
-        }),
-      ).success,
+      portraitDeckSlotSchema.safeParse(slot({ portraitId: 'pp-std-001', supportsFaceGear: false, compatibleFaceGear: ['clear-mask'] }))
+        .success,
     ).toBe(false);
     expect(
-      portraitDeckSlotSchema.safeParse(
-        slot({ portraitId: 'pp-hero-001', supportsFaceGear: false, compatibleFaceGear: [] }),
-      ).success,
+      portraitDeckSlotSchema.safeParse(slot({ portraitId: 'pp-hero-001', supportsFaceGear: false, compatibleFaceGear: [] })).success,
     ).toBe(false);
     const descriptorBase = {
       portraitId: 'pp-std-001',
@@ -201,11 +211,7 @@ describe('mock portrait deck manifest v2', () => {
     const sources = [
       { kind: 'deck', deckId: 'mock-portrait-deck-v2' },
       { kind: 'local-upload', assetRef: 'local://myplayer/face-01.png' },
-      {
-        kind: 'one-time-ai',
-        cacheKey: 'cache/hero-pp-hero-001',
-        promptTemplateId: 'hero-headshot-v1',
-      },
+      { kind: 'one-time-ai', cacheKey: 'cache/hero-pp-hero-001', promptTemplateId: 'hero-headshot-v1' },
       { kind: 'external-pack-ref', packRef: 'community-pack-1', assetId: 'face-42' },
     ];
     for (const source of sources) {
@@ -225,21 +231,13 @@ describe('portrait recipe, swag rolls, and mirror/gear gates', () => {
     let heroGears = 0;
     for (let index = 0; index < 80; index += 1) {
       const seed = `recipe-gate-${String(index)}`;
-      const asymmetricRecipe = rollPortraitRecipe({
-        seed,
-        slot: asymmetric,
-        candidate: baseCandidate,
-      });
+      const asymmetricRecipe = rollPortraitRecipe({ seed, slot: asymmetric, candidate: baseCandidate });
       expect(asymmetricRecipe.mirror).toBe(false);
       expect(asymmetricRecipe.faceGear).toBe('none');
       expect(asymmetricRecipe.eraFilter).toBe('2030s');
       expect(asymmetricRecipe.rimTintTeamId).toBeNull();
       expect(PORTRAIT_BUILD_VIBES.length).toBe(3);
-      const symmetricRecipe = rollPortraitRecipe({
-        seed,
-        slot: symmetric,
-        candidate: baseCandidate,
-      });
+      const symmetricRecipe = rollPortraitRecipe({ seed, slot: symmetric, candidate: baseCandidate });
       if (symmetricRecipe.mirror) symmetricMirrors += 1;
       const heroRecipe = rollPortraitRecipe({ seed, slot: hero, candidate: baseCandidate });
       if (heroRecipe.faceGear !== 'none') {
@@ -295,9 +293,7 @@ describe('portrait recipe, swag rolls, and mirror/gear gates', () => {
     expect(recipe.eraFilter).toBe('2040s');
     expect(['tight', 'standard', 'wide']).toContain(recipe.cropVariant);
     expect(['tank', 'compression-tee', 'hoodie', 'draft-suit-cap']).toContain(recipe.collarVibe);
-    expect(['team-glow', '90s-flash', 'cold-villain-red', 'midnight-ice']).toContain(
-      recipe.lightingMood,
-    );
+    expect(['team-glow', '90s-flash', 'cold-villain-red', 'midnight-ice']).toContain(recipe.lightingMood);
   });
 });
 
@@ -320,9 +316,7 @@ describe('portrait deck anti-clone invariants and graceful fallback', () => {
       state: first.nextState,
       candidates: [candidate({ prospectId: 'p2', classYear: 2028 })],
     });
-    expect(first.descriptors.get('p1')?.portraitId).not.toBe(
-      second.descriptors.get('p2')?.portraitId,
-    );
+    expect(first.descriptors.get('p1')?.portraitId).not.toBe(second.descriptors.get('p2')?.portraitId);
     expect(second.fallbackCounts['active-collision-forced']).toBe(0);
   });
 
@@ -335,10 +329,7 @@ describe('portrait deck anti-clone invariants and graceful fallback', () => {
       seed: 'active-lock',
       manifest,
       state: createPortraitDeckState(22),
-      candidates: [
-        candidate({ prospectId: 'p1', classYear: 2027 }),
-        candidate({ prospectId: 'p2', classYear: 2027 }),
-      ],
+      candidates: [candidate({ prospectId: 'p1', classYear: 2027 }), candidate({ prospectId: 'p2', classYear: 2027 })],
     });
     expect(first.descriptors.size).toBe(2);
     const ids = [...first.descriptors.values()].map((entry) => entry.portraitId);
@@ -419,24 +410,9 @@ describe('portrait deck anti-clone invariants and graceful fallback', () => {
 
   test('graceful fallback relaxes ageLook, then regionBucket, then buildVibe with diagnostics', () => {
     const manifest = manifestOf([
-      slot({
-        portraitId: 'pp-std-001',
-        buildVibe: 'guard',
-        ageLook: 'rookie',
-        regionBucket: 'north-american',
-      }),
-      slot({
-        portraitId: 'pp-std-002',
-        buildVibe: 'guard',
-        ageLook: 'vet',
-        regionBucket: 'north-american',
-      }),
-      slot({
-        portraitId: 'pp-std-003',
-        buildVibe: 'guard',
-        ageLook: 'rookie',
-        regionBucket: 'african',
-      }),
+      slot({ portraitId: 'pp-std-001', buildVibe: 'guard', ageLook: 'rookie', regionBucket: 'north-american' }),
+      slot({ portraitId: 'pp-std-002', buildVibe: 'guard', ageLook: 'vet', regionBucket: 'north-american' }),
+      slot({ portraitId: 'pp-std-003', buildVibe: 'guard', ageLook: 'rookie', regionBucket: 'african' }),
     ]);
     const first = dealClassPortraits({
       seed: 'fallback-ladder',
@@ -496,26 +472,14 @@ describe('portrait deck anti-clone invariants and graceful fallback', () => {
     expect(third.descriptors.get('p3')?.regionBucket).toBe('african');
     expect(third.fallbackCounts['region-bucket-relaxed']).toBe(1);
     const bigManifest = manifestOf([
-      slot({
-        portraitId: 'pp-std-001',
-        buildVibe: 'guard',
-        ageLook: 'rookie',
-        regionBucket: 'north-american',
-      }),
+      slot({ portraitId: 'pp-std-001', buildVibe: 'guard', ageLook: 'rookie', regionBucket: 'north-american' }),
     ]);
     const bigDeal = dealClassPortraits({
       seed: 'fallback-build',
       manifest: bigManifest,
       state: createPortraitDeckState(22),
       candidates: [
-        candidate({
-          prospectId: 'big',
-          classYear: 2027,
-          primaryPosition: 'C',
-          heightInches: 85,
-          age: 27,
-          heritageBucket: 'east-asian',
-        }),
+        candidate({ prospectId: 'big', classYear: 2027, primaryPosition: 'C', heightInches: 85, age: 27, heritageBucket: 'east-asian' }),
       ],
     });
     expect(bigDeal.descriptors.get('big')?.portraitId).toBe('pp-std-001');
@@ -535,26 +499,9 @@ describe('portrait deck anti-clone invariants and graceful fallback', () => {
       manifest,
       state: createPortraitDeckState(22),
       candidates: [
-        candidate({
-          prospectId: 'lot-1',
-          pickRank: 1,
-          lotteryPick: true,
-          projectedStarter: true,
-          division: 'div-0',
-        }),
-        candidate({
-          prospectId: 'lot-2',
-          pickRank: 2,
-          lotteryPick: true,
-          projectedStarter: true,
-          division: 'div-1',
-        }),
-        candidate({
-          prospectId: 'late-3',
-          pickRank: 10,
-          lotteryPick: false,
-          projectedStarter: false,
-        }),
+        candidate({ prospectId: 'lot-1', pickRank: 1, lotteryPick: true, projectedStarter: true, division: 'div-0' }),
+        candidate({ prospectId: 'lot-2', pickRank: 2, lotteryPick: true, projectedStarter: true, division: 'div-1' }),
+        candidate({ prospectId: 'late-3', pickRank: 10, lotteryPick: false, projectedStarter: false }),
       ],
     });
     const first = dealt.descriptors.get('lot-1');
@@ -575,14 +522,7 @@ describe('portrait deck anti-clone invariants and graceful fallback', () => {
       manifest,
       state: createPortraitDeckState(22),
       candidates: [
-        candidate({
-          prospectId: 'starter-1',
-          classYear: 2027,
-          pickRank: 1,
-          lotteryPick: true,
-          projectedStarter: true,
-          division: 'div-0',
-        }),
+        candidate({ prospectId: 'starter-1', classYear: 2027, pickRank: 1, lotteryPick: true, projectedStarter: true, division: 'div-0' }),
       ],
     });
     const second = dealClassPortraits({
@@ -590,14 +530,7 @@ describe('portrait deck anti-clone invariants and graceful fallback', () => {
       manifest,
       state: first.nextState,
       candidates: [
-        candidate({
-          prospectId: 'starter-2',
-          classYear: 2028,
-          pickRank: 1,
-          lotteryPick: true,
-          projectedStarter: true,
-          division: 'div-0',
-        }),
+        candidate({ prospectId: 'starter-2', classYear: 2028, pickRank: 1, lotteryPick: true, projectedStarter: true, division: 'div-0' }),
       ],
     });
     const firstFamily = first.descriptors.get('starter-1')?.familyPoolTag;
@@ -618,10 +551,7 @@ describe('portrait deck anti-clone invariants and graceful fallback', () => {
       }),
     ).toThrow('no standard portrait slots');
 
-    const mixed = manifestOf([
-      slot({ portraitId: 'pp-std-001' }),
-      slot({ portraitId: 'pp-hero-001', tier: 'hero' }),
-    ]);
+    const mixed = manifestOf([slot({ portraitId: 'pp-std-001' }), slot({ portraitId: 'pp-hero-001', tier: 'hero' })]);
     const dealt = dealClassPortraits({
       seed: 'hero-unicorn',
       manifest: mixed,
@@ -647,15 +577,7 @@ describe('portrait deck anti-clone invariants and graceful fallback', () => {
         seed: 'hero-unicorn-late',
         manifest: mixed,
         state: createPortraitDeckState(22),
-        candidates: [
-          candidate({
-            prospectId: 'unicorn-late',
-            classYear: 2027,
-            pickRank: 4,
-            lotteryPick: true,
-            isUnicorn: true,
-          }),
-        ],
+        candidates: [candidate({ prospectId: 'unicorn-late', classYear: 2027, pickRank: 4, lotteryPick: true, isUnicorn: true })],
       }),
     ).toThrow('top-3');
   });
@@ -669,13 +591,7 @@ describe('portrait deck anti-clone invariants and graceful fallback', () => {
       seed: 'bloodline-look',
       manifest,
       state: createPortraitDeckState(22),
-      candidates: [
-        candidate({
-          prospectId: 'bloodline-kid',
-          classYear: 2027,
-          bloodlineParentFamily: 'parent-fam',
-        }),
-      ],
+      candidates: [candidate({ prospectId: 'bloodline-kid', classYear: 2027, bloodlineParentFamily: 'parent-fam' })],
     });
     const descriptor = dealt.descriptors.get('bloodline-kid');
     expect(descriptor?.familyPoolTag).toBe('parent-fam');
@@ -686,12 +602,7 @@ describe('portrait deck anti-clone invariants and graceful fallback', () => {
 });
 
 describe('20-year and 25-year dynasty anti-clone audits', () => {
-  const result = simulateProspectDynasty({
-    seed: 'prospect-gen-7',
-    classes: 20,
-    classSize: 15,
-    cooldownYears: 22,
-  });
+  const result = simulateProspectDynasty({ seed: 'prospect-gen-7', classes: 20, classSize: 15, cooldownYears: 22 });
 
   test('passes every anti-clone gate with zero violations and records fallback diagnostics', () => {
     expect(result.audit.classesSimulated).toBe(20);
@@ -714,12 +625,8 @@ describe('20-year and 25-year dynasty anti-clone audits', () => {
   });
 
   test('produces varied themes, regions, origins, arcs, nicknames, unicorns and blueprints', () => {
-    expect(
-      Object.values(result.audit.themeCounts).filter((count) => count > 0).length,
-    ).toBeGreaterThanOrEqual(4);
-    expect(
-      Object.values(result.audit.regionCounts).filter((count) => count > 0).length,
-    ).toBeGreaterThanOrEqual(10);
+    expect(Object.values(result.audit.themeCounts).filter((count) => count > 0).length).toBeGreaterThanOrEqual(4);
+    expect(Object.values(result.audit.regionCounts).filter((count) => count > 0).length).toBeGreaterThanOrEqual(10);
     expect(Object.values(result.audit.originCounts).filter((count) => count > 0).length).toBe(6);
     expect(result.audit.nicknameCount).toBeGreaterThan(20);
     expect(result.audit.unicornCount).toBeGreaterThan(0);
@@ -748,9 +655,7 @@ describe('20-year and 25-year dynasty anti-clone audits', () => {
     const deals = result.deckState.deals;
     expect(deals).toHaveLength(300);
     for (let year = 2027; year <= 2046; year += 1) {
-      const active = deals.filter(
-        (deal) => deal.classYear <= year && (deal.retiredYear ?? deal.retireAtYear) > year,
-      );
+      const active = deals.filter((deal) => deal.classYear <= year && (deal.retiredYear ?? deal.retireAtYear) > year);
       expect(new Set(active.map((deal) => deal.portraitId)).size).toBe(active.length);
     }
     const seenPortraitIds = deals.map((deal) => deal.portraitId);
@@ -758,9 +663,7 @@ describe('20-year and 25-year dynasty anti-clone audits', () => {
   });
 
   test('hero slots are only assigned to top-three unicorns', () => {
-    const heroDeals = result.deckState.deals.filter((deal) =>
-      deal.portraitId.startsWith('pp-hero-'),
-    );
+    const heroDeals = result.deckState.deals.filter((deal) => deal.portraitId.startsWith('pp-hero-'));
     for (const deal of heroDeals) {
       expect(deal.pickRank).toBeLessThanOrEqual(3);
       const draftClass = result.classes.find((entry) => entry.classYear === deal.classYear);
@@ -770,20 +673,8 @@ describe('20-year and 25-year dynasty anti-clone audits', () => {
   });
 
   test('25-year run is deterministic and stays collision/cooldown free', () => {
-    const first = simulateProspectDynasty({
-      seed: 'portrait-deck-25',
-      classes: 25,
-      classSize: 12,
-      startYear: 2025,
-      cooldownYears: 22,
-    });
-    const second = simulateProspectDynasty({
-      seed: 'portrait-deck-25',
-      classes: 25,
-      classSize: 12,
-      startYear: 2025,
-      cooldownYears: 22,
-    });
+    const first = simulateProspectDynasty({ seed: 'portrait-deck-25', classes: 25, classSize: 12, startYear: 2025, cooldownYears: 22 });
+    const second = simulateProspectDynasty({ seed: 'portrait-deck-25', classes: 25, classSize: 12, startYear: 2025, cooldownYears: 22 });
     expect(second.audit.determinismDigest).toBe(first.audit.determinismDigest);
     expect(second.classes).toEqual(first.classes);
     expect(first.audit.classesSimulated).toBe(25);

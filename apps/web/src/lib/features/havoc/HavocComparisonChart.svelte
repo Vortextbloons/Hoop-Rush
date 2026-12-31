@@ -7,11 +7,7 @@
     comparison,
     selectedGame,
     onSelect,
-  }: {
-    comparison: HavocComparison;
-    selectedGame: number | null;
-    onSelect: (gameNumber: number) => void;
-  } = $props();
+  }: { comparison: HavocComparison; selectedGame: number | null; onSelect: (gameNumber: number) => void } = $props();
 
   const games = $derived(comparison.games);
   const values = $derived(games.flatMap((game) => [game.havoc.humanScore, game.normal.humanScore]));
@@ -37,14 +33,10 @@
   }
 
   const havocPolyline = $derived(
-    games
-      .map((game, index) => `${xFor(index).toFixed(1)},${yFor(game.havoc.humanScore).toFixed(1)}`)
-      .join(' '),
+    games.map((game, index) => `${xFor(index).toFixed(1)},${yFor(game.havoc.humanScore).toFixed(1)}`).join(' '),
   );
   const normalPolyline = $derived(
-    games
-      .map((game, index) => `${xFor(index).toFixed(1)},${yFor(game.normal.humanScore).toFixed(1)}`)
-      .join(' '),
+    games.map((game, index) => `${xFor(index).toFixed(1)},${yFor(game.normal.humanScore).toFixed(1)}`).join(' '),
   );
   const selectedIndex = $derived(
     selectedGame === null
@@ -65,11 +57,7 @@
 <figure class="min-w-0" data-havoc-comparison-chart>
   <figcaption class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
     <span class="inline-flex items-center gap-1.5">
-      <span
-        aria-hidden="true"
-        class="inline-block h-2 w-4 rounded-full"
-        style="background-color: var(--color-tier-1)"
-      ></span>
+      <span aria-hidden="true" class="inline-block h-2 w-4 rounded-full" style="background-color: var(--color-tier-1)"></span>
       Havoc points
     </span>
     <span class="inline-flex items-center gap-1.5">
@@ -122,9 +110,8 @@
   </div>
   {#if selectedDetail !== null}
     <p class="mt-2 text-xs text-muted-foreground" data-havoc-chart-selected>
-      Game {selectedDetail.gameNumber}: Havoc {selectedDetail.havoc.humanScore}–{selectedDetail
-        .havoc.opponentScore}, Normal {selectedDetail.normal.humanScore}–{selectedDetail.normal
-        .opponentScore}
+      Game {selectedDetail.gameNumber}: Havoc {selectedDetail.havoc.humanScore}–{selectedDetail.havoc.opponentScore}, Normal {selectedDetail
+        .normal.humanScore}–{selectedDetail.normal.opponentScore}
     </p>
   {/if}
   <div class="havoc-scroll-x mt-2 overflow-x-auto rounded-lg border border-border/50">
@@ -134,14 +121,7 @@
       aria-label="Per-game points for the Havoc and Normal seasons across 82 games"
       class="w-full min-w-[38rem] touch-manipulation sm:min-w-[46rem]"
     >
-      <line
-        x1={plotLeft}
-        y1={plotBottom}
-        x2={plotRight}
-        y2={plotBottom}
-        stroke="currentColor"
-        class="text-border"
-      />
+      <line x1={plotLeft} y1={plotBottom} x2={plotRight} y2={plotBottom} stroke="currentColor" class="text-border" />
       <polyline
         points={normalPolyline}
         fill="none"
@@ -150,20 +130,8 @@
         stroke-width="1.5"
         stroke-dasharray="4 3"
       />
-      <polyline
-        points={havocPolyline}
-        fill="none"
-        style="stroke: var(--color-tier-1)"
-        stroke-width="2"
-      />
-      <line
-        x1={plotLeft}
-        y1={deltaCenter}
-        x2={plotRight}
-        y2={deltaCenter}
-        stroke="currentColor"
-        class="text-border"
-      />
+      <polyline points={havocPolyline} fill="none" style="stroke: var(--color-tier-1)" stroke-width="2" />
+      <line x1={plotLeft} y1={deltaCenter} x2={plotRight} y2={deltaCenter} stroke="currentColor" class="text-border" />
       {#each games as game, index (game.gameNumber)}
         {@const delta = game.deltas.pointsFor}
         {@const barHeight = (Math.abs(delta) / maxDelta) * deltaAmplitude}
@@ -186,8 +154,7 @@
           class="text-primary"
           role="button"
           tabindex="0"
-          aria-label="Game {game.gameNumber}: Havoc {game.havoc.humanScore}, Normal {game.normal
-            .humanScore}. View details"
+          aria-label="Game {game.gameNumber}: Havoc {game.havoc.humanScore}, Normal {game.normal.humanScore}. View details"
           data-havoc-chart-game={game.gameNumber}
           onclick={() => onSelect(game.gameNumber)}
           onkeydown={(event) => {

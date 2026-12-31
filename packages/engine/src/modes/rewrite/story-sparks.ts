@@ -1,4 +1,14 @@
-import type { RewriteGameResult, RewritePlayer, RewritePlayerBox, RewriteRunState, RewriteScenario, RewriteTier, StorySpark, StorySparkKind, StorySparkReport } from '@hoop-rush/data-contracts';
+import type {
+  RewriteGameResult,
+  RewritePlayer,
+  RewritePlayerBox,
+  RewriteRunState,
+  RewriteScenario,
+  RewriteTier,
+  StorySpark,
+  StorySparkKind,
+  StorySparkReport,
+} from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
 import { overallOf, realMinutesPerGame, round1, round2 } from './internal.ts';
 
@@ -103,10 +113,7 @@ function shootingFacts(line: RewritePlayerBox, appearance: Appearance): StorySpa
   };
 }
 
-function buildPlayerInfo(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-): Map<string, PlayerInfo> {
+function buildPlayerInfo(state: RewriteRunState, scenario: RewriteScenario): Map<string, PlayerInfo> {
   const map = new Map<string, PlayerInfo>();
   for (const team of scenario.teams) {
     for (const player of team.roster) {
@@ -126,38 +133,20 @@ function buildPlayerInfo(
 }
 
 function fallbackPlayer(playerId: string, teamId: string, teamName: string): PlayerInfo {
-  return {
-    playerId,
-    displayName: playerId,
-    teamId,
-    teamName,
-    overall: 0,
-    anchorPpg: 0,
-    anchorMpg: 0,
-    tier: undefined,
-  };
+  return { playerId, displayName: playerId, teamId, teamName, overall: 0, anchorPpg: 0, anchorMpg: 0, tier: undefined };
 }
 
 const isStarTier = (player: PlayerInfo): boolean =>
-  player.overall >= 86 ||
-  (player.tier === 'star' && player.overall >= 80) ||
-  (player.anchorMpg >= 32 && player.overall >= 84);
+  player.overall >= 86 || (player.tier === 'star' && player.overall >= 80) || (player.anchorMpg >= 32 && player.overall >= 84);
 
-const isHighScorer = (player: PlayerInfo): boolean =>
-  player.tier === 'star' || player.overall >= 84 || player.anchorPpg >= 18;
+const isHighScorer = (player: PlayerInfo): boolean => player.tier === 'star' || player.overall >= 84 || player.anchorPpg >= 18;
 
 const isBenchRole = (player: PlayerInfo): boolean =>
-  player.tier === 'bench' ||
-  (player.tier !== 'star' && player.anchorMpg > 0 && player.anchorMpg < 22);
+  player.tier === 'bench' || (player.tier !== 'star' && player.anchorMpg > 0 && player.anchorMpg < 22);
 
-function runStorySparkDetection(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-  options: StorySparkDetectorOptions,
-): StorySpark[] {
+function runStorySparkDetection(state: RewriteRunState, scenario: RewriteScenario, options: StorySparkDetectorOptions): StorySpark[] {
   const players = buildPlayerInfo(state, scenario);
-  const teamNameOf = (teamId: string): string =>
-    scenario.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
+  const teamNameOf = (teamId: string): string => scenario.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
 
   const appearances: Appearance[] = [];
   const byPlayer = new Map<string, Appearance[]>();
@@ -196,13 +185,7 @@ function runStorySparkDetection(
       for (const line of side.box.players) {
         if (line.seconds <= 0) continue;
         const known = players.get(line.playerId);
-        const player =
-          known ??
-          fallbackPlayer(
-            line.playerId,
-            side.teamId,
-            side.box.displayName || teamNameOf(side.teamId),
-          );
+        const player = known ?? fallbackPlayer(line.playerId, side.teamId, side.box.displayName || teamNameOf(side.teamId));
         const appearance: Appearance = {
           game,
           line,
@@ -262,8 +245,7 @@ function runStorySparkDetection(
       candidates.push(
         makeSpark({
           kind: 'empty-stats',
-          dramaScore:
-            70 + Math.min(18, Math.abs(appearance.margin) / 2) + Math.max(0, 0.42 - fgPct) * 24,
+          dramaScore: 70 + Math.min(18, Math.abs(appearance.margin) / 2) + Math.max(0, 0.42 - fgPct) * 24,
           title: `${String(line.points)} PTS on ${String(line.fgm)}-for-${String(line.fga)} in a ${String(Math.abs(appearance.margin))}-point loss`,
           summary: `${player.displayName} scored ${String(line.points)} on ${String(line.fgm)}-for-${String(line.fga)} shooting as ${player.teamName} fell ${String(Math.abs(appearance.margin))} points short against ${appearance.opponentName}. Big number, rough night, loud debate.`,
           player,
@@ -297,10 +279,7 @@ function runStorySparkDetection(
     const prior = playerAppearances
       .slice(0, playerAppearances.indexOf(appearance))
       .filter((entry) => entry.opponentTeamId === appearance.opponentTeamId);
-    const priorAvg =
-      prior.length > 0
-        ? prior.reduce((sum, entry) => sum + entry.line.points, 0) / prior.length
-        : null;
+    const priorAvg = prior.length > 0 ? prior.reduce((sum, entry) => sum + entry.line.points, 0) / prior.length : null;
     let revengeGame = false;
 
     if (priorAvg !== null && priorAvg <= 14 && line.points >= 32 && line.points >= priorAvg + 18) {
@@ -391,10 +370,7 @@ function runStorySparkDetection(
         const avgPoints = totalPoints / 3;
         const avgMinutes = window.reduce((sum, entry) => sum + entry.minutes, 0) / 3;
         const outside = list.filter((_, index) => index < start || index >= start + 3);
-        const baseline =
-          outside.length >= 2
-            ? outside.reduce((sum, entry) => sum + entry.line.points, 0) / outside.length
-            : info.anchorPpg;
+        const baseline = outside.length >= 2 ? outside.reduce((sum, entry) => sum + entry.line.points, 0) / outside.length : info.anchorPpg;
         if (totalPoints < 36 || avgPoints < 12 || avgPoints < baseline + 6 || avgMinutes < 14) {
           continue;
         }
@@ -466,9 +442,7 @@ function runStorySparkDetection(
     }
   }
 
-  const rosterByTeam = new Map<string, readonly RewritePlayer[]>(
-    scenario.teams.map((team) => [team.teamId, team.roster]),
-  );
+  const rosterByTeam = new Map<string, readonly RewritePlayer[]>(scenario.teams.map((team) => [team.teamId, team.roster]));
   for (const [teamId, teamGames] of gamesByTeam) {
     if (teamGames.length < 3) continue;
     for (const player of rosterByTeam.get(teamId) ?? []) {
@@ -492,8 +466,7 @@ function runStorySparkDetection(
       for (let start = 0; start + 3 <= teamGames.length; start += 1) {
         const windowGames = teamGames.slice(start, start + 3);
         const windowMinutes = minutesByGame.slice(start, start + 3);
-        const avgMinutes =
-          windowMinutes.reduce((sum, value) => sum + value, 0) / windowMinutes.length;
+        const avgMinutes = windowMinutes.reduce((sum, value) => sum + value, 0) / windowMinutes.length;
         const wins = windowGames.filter((entry) => entry.won).length;
         const playedInWindow = windowMinutes.filter((value) => value > 0).length;
         if (avgMinutes > 16 || wins > 1 || playedInWindow < 2) continue;
@@ -525,9 +498,7 @@ function runStorySparkDetection(
   }
 
   for (const team of scenario.teams) {
-    const regular = (gamesByTeam.get(team.teamId) ?? []).filter(
-      (entry) => entry.game.phase === 'regular',
-    );
+    const regular = (gamesByTeam.get(team.teamId) ?? []).filter((entry) => entry.game.phase === 'regular');
     if (regular.length < 8) continue;
     const wins = regular.filter((entry) => entry.won).length;
     const losses = regular.length - wins;
@@ -568,9 +539,7 @@ function runStorySparkDetection(
 
   if (options.includeChaosDeck !== false && appearances.length > 0 && state.games.length > 0) {
     const chance = Math.max(0, Math.min(1, options.chaosChance ?? 0.55));
-    const rng = createRng(
-      `${state.runSeed}:story-sparks-chaos:v1:${String(state.games.length)}:${String(appearances.length)}`,
-    );
+    const rng = createRng(`${state.runSeed}:story-sparks-chaos:v1:${String(state.games.length)}:${String(appearances.length)}`);
     if (rng.chance(chance)) {
       const topScorers = [...appearances]
         .sort(
@@ -580,8 +549,7 @@ function runStorySparkDetection(
             (left.player.playerId < right.player.playerId ? -1 : 1),
         )
         .slice(0, 5);
-      const anchor: Appearance | undefined =
-        topScorers.length > 0 ? rng.pick(topScorers) : undefined;
+      const anchor: Appearance | undefined = topScorers.length > 0 ? rng.pick(topScorers) : undefined;
       if (anchor !== undefined) {
         const name = anchor.player.displayName;
         const hooks: Array<{ hookKind: string; label: string; note: string }> = [
@@ -620,12 +588,7 @@ function runStorySparkDetection(
               opponentTeamId: anchor.opponentTeamId,
               opponentName: anchor.opponentName,
               games: [anchor.game],
-              facts: {
-                ...shootingFacts(anchor.line, anchor),
-                hookKind: hook.hookKind,
-                flavorNote: hook.note,
-                flavorOnly: true,
-              },
+              facts: { ...shootingFacts(anchor.line, anchor), hookKind: hook.hookKind, flavorNote: hook.note, flavorOnly: true },
             }),
           );
         }
@@ -646,9 +609,7 @@ function runStorySparkDetection(
   const selected: StorySpark[] = [];
   const maxSparks = Math.max(1, Math.min(5, Math.floor(options.maxSparks ?? 5) || 5));
   const reservedChaos =
-    options.includeChaosDeck !== false && maxSparks >= 2
-      ? (ranked.find((spark) => spark.kind === 'chaos-deck') ?? null)
-      : null;
+    options.includeChaosDeck !== false && maxSparks >= 2 ? (ranked.find((spark) => spark.kind === 'chaos-deck') ?? null) : null;
   const nonChaosCap = reservedChaos === null ? maxSparks : maxSparks - 1;
   for (const spark of ranked) {
     if (reservedChaos !== null && spark.sparkId === reservedChaos.sparkId) continue;

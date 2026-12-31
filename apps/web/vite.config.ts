@@ -45,11 +45,7 @@ function engineWasmChunkPlugin(): Plugin {
                   codeSplitting: {
                     groups: [
                       ...(existing.groups ?? []),
-                      {
-                        name: 'hoop-engine-sim',
-                        test: 'sim/wasm/possession-wasm.gen.ts',
-                        priority: 20,
-                      },
+                      { name: 'hoop-engine-sim', test: 'sim/wasm/possession-wasm.gen.ts', priority: 20 },
                     ],
                   },
                 },
@@ -63,10 +59,7 @@ function engineWasmChunkPlugin(): Plugin {
 }
 
 function devProbeStubPlugin(): Plugin {
-  const stubs: Record<string, string> = {
-    '/global/health': '{"ok":true}',
-    '/json/version': '{"Browser":"","Protocol-Version":"1.3"}',
-  };
+  const stubs: Record<string, string> = { '/global/health': '{"ok":true}', '/json/version': '{"Browser":"","Protocol-Version":"1.3"}' };
 
   return {
     name: 'hoop-rush-dev-probe-stub',
@@ -93,15 +86,10 @@ export default defineConfig({
     sveltekit({
       preprocess: vitePreprocess(),
       compilerOptions: {
-        warningFilter: (warning) =>
-          warning.code !== 'const_tag_deprecated' && warning.code !== 'class_directive_deprecated',
+        warningFilter: (warning) => warning.code !== 'const_tag_deprecated' && warning.code !== 'class_directive_deprecated',
       },
       adapter: adapter({ fallback: 'index.html', precompress: true }),
-      paths: {
-        base: process.argv.includes('dev')
-          ? ''
-          : ((process.env.BASE_PATH ?? '') as '' | `/${string}`),
-      },
+      paths: { base: process.argv.includes('dev') ? '' : ((process.env.BASE_PATH ?? '') as '' | `/${string}`) },
     }),
     engineWasmChunkPlugin(),
     tailwindcss(),
@@ -117,13 +105,7 @@ export default defineConfig({
     ],
     exclude: ['@hoop-rush/engine', '@hoop-rush/data-contracts', '@hoop-rush/persistence'],
   },
-  environments: {
-    ssr: {
-      optimizeDeps: {
-        include: ['@lucide/svelte'],
-      },
-    },
-  },
+  environments: { ssr: { optimizeDeps: { include: ['@lucide/svelte'] } } },
   build: {
     rolldownOptions: {
       output: {
@@ -136,15 +118,10 @@ export default defineConfig({
                 if (id.includes('node_modules/bits-ui')) return 'vendor-bits-ui';
                 if (id.includes('node_modules/dexie')) return 'vendor-dexie';
                 if (id.includes('node_modules/@lucide/')) return 'vendor-lucide';
-                if (
-                  id.includes('packages/data-contracts') ||
-                  id.includes('@hoop-rush/data-contracts')
-                )
-                  return 'hoop-data-contracts';
+                if (id.includes('packages/data-contracts') || id.includes('@hoop-rush/data-contracts')) return 'hoop-data-contracts';
                 if (id.includes('packages/engine') || id.includes('@hoop-rush/engine'))
                   return isEngineSimModule(id) ? 'hoop-engine-sim' : 'hoop-engine-core';
-                if (id.includes('packages/persistence') || id.includes('@hoop-rush/persistence'))
-                  return 'hoop-persistence';
+                if (id.includes('packages/persistence') || id.includes('@hoop-rush/persistence')) return 'hoop-persistence';
                 return null;
               },
             },
@@ -159,11 +136,7 @@ export default defineConfig({
     strictPort: true,
 
     allowedHosts: true,
-    watch: {
-      ignored: [buildDir, `${buildDir}/**`],
-    },
-    fs: {
-      allow: ['../..'],
-    },
+    watch: { ignored: [buildDir, `${buildDir}/**`] },
+    fs: { allow: ['../..'] },
   },
 });

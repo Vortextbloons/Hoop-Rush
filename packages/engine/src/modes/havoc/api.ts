@@ -43,10 +43,7 @@ export interface GenerateHavocOfferInput {
   readonly ownedTeamExclusiveMutationIds?: readonly HavocMutationId[];
 }
 
-export type GenerateHavocOffer = (
-  input: GenerateHavocOfferInput,
-  environment: HavocDraftEnvironment,
-) => HavocDraftOffer;
+export type GenerateHavocOffer = (input: GenerateHavocOfferInput, environment: HavocDraftEnvironment) => HavocDraftOffer;
 
 export interface HavocLockSources {
   readonly bracket: OpponentBracket;

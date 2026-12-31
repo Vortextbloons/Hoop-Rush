@@ -9,11 +9,10 @@
     label = 'Game recap',
     class: className = '',
     ...rest
-  }: {
-    games: readonly SeriesRecapGame[];
-    onselect?: ((gameNumber: number) => void) | undefined;
-    label?: string;
-  } & Omit<HTMLAttributes<HTMLOListElement>, 'onselect'> = $props();
+  }: { games: readonly SeriesRecapGame[]; onselect?: ((gameNumber: number) => void) | undefined; label?: string } & Omit<
+    HTMLAttributes<HTMLOListElement>,
+    'onselect'
+  > = $props();
 </script>
 
 {#snippet rowContent(game: SeriesRecapGame)}

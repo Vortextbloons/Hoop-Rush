@@ -1,8 +1,23 @@
-﻿import type { CapRushApronFact, CapRushApronRules, CapRushIsolationReason, CapRushPayrollStatus, Position, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+﻿import type {
+  CapRushApronFact,
+  CapRushApronRules,
+  CapRushIsolationReason,
+  CapRushPayrollStatus,
+  Position,
+  SimulationPlayer,
+  SimulationTeam,
+} from '@hoop-rush/data-contracts';
 import { CAP_RUSH_SCHEMA_VERSION } from '@hoop-rush/data-contracts';
 import type { SideIndex } from '../../sim/recorder.ts';
 import { apronPlayerKeyOf } from '../../sim/apron-runtime.ts';
-import { APRON_FACT_PASS_INTERCEPTION, APRON_FACT_STRIKE, apronPayrollCode, createApronState, trackApronState, untrackApronState } from './apron-wasm-runtime.ts';
+import {
+  APRON_FACT_PASS_INTERCEPTION,
+  APRON_FACT_STRIKE,
+  apronPayrollCode,
+  createApronState,
+  trackApronState,
+  untrackApronState,
+} from './apron-wasm-runtime.ts';
 import type { BattleKernel } from '../havoc/core/battle-wasm.ts';
 
 export interface CapRushApronSpec {
@@ -48,12 +63,7 @@ export class CapRushApronRuntime {
     trackApronState(this, state);
   }
 
-  battleApronState(): {
-    side: SideIndex;
-    payroll: 1 | 2;
-    handle: number;
-    targetInstanceId: string;
-  } {
+  battleApronState(): { side: SideIndex; payroll: 1 | 2; handle: number; targetInstanceId: string } {
     return {
       side: this.spec.side,
       payroll: apronPayrollCode(this.spec.rules),
@@ -135,10 +145,7 @@ export class CapRushApronRuntime {
 
   onPassIntercepted(passer: SimulationPlayer, defender: SimulationPlayer): void {
     if (this.kernel.apron_record_interception(this.handle) !== 0) return;
-    this.interceptions.push({
-      passerPlayerId: passer.playerId,
-      defenderPlayerId: defender.playerId,
-    });
+    this.interceptions.push({ passerPlayerId: passer.playerId, defenderPlayerId: defender.playerId });
     this.recordedFacts();
   }
 
@@ -229,9 +236,7 @@ export function capRushApronRuntimeFor(
     targetInstanceId: locked.target.instanceId,
     targetSlot: locked.target.slot,
   });
-  const starter = locked.human.starters.find(
-    (candidate) => candidate.instanceId === locked.target.instanceId,
-  );
+  const starter = locked.human.starters.find((candidate) => candidate.instanceId === locked.target.instanceId);
   if (starter !== undefined) {
     apron.bindTargetId(starter.source.playerId, starter.source.playerVersionId);
   }

@@ -1,17 +1,22 @@
-import type { CapRushLeagueGame, CapRushMultiplayerLockedInputs, CapRushMultiplayerPlayoffState, CapRushMultiplayerReport, CapRushMultiplayerSeatId, CapRushMultiplayerSeatReport } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_MULTIPLAYER_REPORT_VERSION, CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, capRushMultiplayerReportSchema } from '@hoop-rush/data-contracts';
+import type {
+  CapRushLeagueGame,
+  CapRushMultiplayerLockedInputs,
+  CapRushMultiplayerPlayoffState,
+  CapRushMultiplayerReport,
+  CapRushMultiplayerSeatId,
+  CapRushMultiplayerSeatReport,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_MULTIPLAYER_REPORT_VERSION,
+  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
+  capRushMultiplayerReportSchema,
+} from '@hoop-rush/data-contracts';
 import { capRushWinsPerMillion } from '../report.ts';
 import { capRushMultiplayerSeatRecord } from './league.ts';
 
-function spinSpendOf(
-  input: CapRushMultiplayerLockedInputs,
-  seat: CapRushMultiplayerSeatId,
-): number {
+function spinSpendOf(input: CapRushMultiplayerLockedInputs, seat: CapRushMultiplayerSeatId): number {
   const lock = input.seats[seat];
-  return [lock.spin, ...(lock.additionalSpins ?? [])].reduce(
-    (total, receipt) => total + (receipt?.priceDollars ?? 0),
-    0,
-  );
+  return [lock.spin, ...(lock.additionalSpins ?? [])].reduce((total, receipt) => total + (receipt?.priceDollars ?? 0), 0);
 }
 
 function seatReportOf(input: {
@@ -57,10 +62,7 @@ export function buildCapRushMultiplayerReport(input: {
     rootSeed: input.locked.rootSeed,
     variant: input.locked.variant,
     championTeamId: champion,
-    seats: {
-      p1: seatReportOf({ ...input, seat: 'p1' }),
-      p2: seatReportOf({ ...input, seat: 'p2' }),
-    },
+    seats: { p1: seatReportOf({ ...input, seat: 'p1' }), p2: seatReportOf({ ...input, seat: 'p2' }) },
     finalsMvp: input.postseason.finalsMvp,
     completedAtIso: input.completedAtIso,
   });

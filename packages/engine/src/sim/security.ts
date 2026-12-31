@@ -3,12 +3,7 @@ import { expectedNonShootingFouls } from './fouls.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';
 export function defenderPressure(defender: SimulationPlayer): number {
-  return (
-    (defender.ratings.perimeterDefense * 0.5 +
-      defender.ratings.steal * 0.3 +
-      defender.ratings.defensiveIq * 0.2) /
-    100
-  );
+  return (defender.ratings.perimeterDefense * 0.5 + defender.ratings.steal * 0.3 + defender.ratings.defensiveIq * 0.2) / 100;
 }
 export function eraPossEstimatePerTrip(profile: EraSimulationProfile): number | null {
   const t = profile.targets;
@@ -62,12 +57,9 @@ export function stealProbability(stealAbility: number, profile: EraSimulationPro
   const totalRate = profile.parameters.turnoverPerPossession;
   const eligible = Math.max(ENGINE_CONSTANTS.turnoverMin, eligibleTurnoverRate(totalRate, profile));
   const p =
-    ((profile.parameters.stealShareOfTurnovers * totalRate) / eligible) *
-    (1 + (stealAbility - ENGINE_CONSTANTS.stealNeutralAbility) / 100);
+    ((profile.parameters.stealShareOfTurnovers * totalRate) / eligible) * (1 + (stealAbility - ENGINE_CONSTANTS.stealNeutralAbility) / 100);
   return Math.min(0.9, Math.max(0.3, p));
 }
 export function stealerWeights(defense: SimulationTeam): number[] {
-  return defense.players.map((d) =>
-    Math.max(0.5, d.ratings.steal * (0.6 + d.tendencies.stealAttemptRate / 20)),
-  );
+  return defense.players.map((d) => Math.max(0.5, d.ratings.steal * (0.6 + d.tendencies.stealAttemptRate / 20)));
 }

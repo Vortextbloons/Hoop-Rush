@@ -24,10 +24,7 @@ const windowCache = new WeakMap<
   { locked: CapRushMultiplayerLockedInputs; window: CapRushMultiplayerSeasonWindow }
 >();
 const maxSlotCache = new WeakMap<readonly CapRushLeagueGame[], number>();
-const averageCache = new WeakMap<
-  readonly CapRushLeagueGame[],
-  ReadonlyMap<string, CapRushMultiplayerPlayerAverage>
->();
+const averageCache = new WeakMap<readonly CapRushLeagueGame[], ReadonlyMap<string, CapRushMultiplayerPlayerAverage>>();
 
 function highestSlot(games: readonly CapRushLeagueGame[]): number {
   const cached = maxSlotCache.get(games);
@@ -75,12 +72,7 @@ export function capRushMultiplayerPlayerAverages(
       for (const line of side.participants) {
         const entry = totals.get(line.playerId);
         if (entry === undefined) {
-          totals.set(line.playerId, {
-            games: 1,
-            points: line.points,
-            rebounds: line.rebounds,
-            assists: line.assists,
-          });
+          totals.set(line.playerId, { games: 1, points: line.points, rebounds: line.rebounds, assists: line.assists });
           continue;
         }
         totals.set(line.playerId, {

@@ -1,4 +1,10 @@
-import type { HavocMultiplayerParticipantId, HavocMultiplayerPhase, HavocMultiplayerSeriesGame, HavocMultiplayerSeriesSnapshot, Position } from '@hoop-rush/data-contracts';
+import type {
+  HavocMultiplayerParticipantId,
+  HavocMultiplayerPhase,
+  HavocMultiplayerSeriesGame,
+  HavocMultiplayerSeriesSnapshot,
+  Position,
+} from '@hoop-rush/data-contracts';
 import type { HavocMultiplayerSeriesMvp } from '@hoop-rush/persistence';
 import type { GamecastSeries, GamecastSeriesGame } from '#lib/gamecast/gamecast-types.js';
 import { gameVerificationOf } from '#lib/features/multiplayer/room-presenter-plumbing.js';
@@ -51,9 +57,7 @@ export function havocMultiplayerSecondsLeft(ms: number | null): number | null {
   return Math.max(0, Math.ceil(ms / 1000));
 }
 
-export function havocMultiplayerCurrentGameNumber(
-  series: HavocMultiplayerSeriesSnapshot | null,
-): number | null {
+export function havocMultiplayerCurrentGameNumber(series: HavocMultiplayerSeriesSnapshot | null): number | null {
   return series?.games.find((game) => game.status !== 'verified')?.gameNumber ?? null;
 }
 
@@ -67,9 +71,7 @@ export function havocMultiplayerLocalSide(
   return game.homeParticipantId === localParticipantId ? 'home' : 'away';
 }
 
-export function havocMultiplayerGamecastSeries(
-  series: HavocMultiplayerSeriesSnapshot | null,
-): GamecastSeries | null {
+export function havocMultiplayerGamecastSeries(series: HavocMultiplayerSeriesSnapshot | null): GamecastSeries | null {
   if (!series) return null;
   const games: GamecastSeriesGame[] = [];
   for (const game of series.games) {
@@ -126,10 +128,7 @@ export function havocMultiplayerSeriesRows(
 }
 
 export interface HavocMultiplayerSeriesOutput {
-  result: {
-    home: { points: number };
-    away: { points: number };
-  };
+  result: { home: { points: number }; away: { points: number } };
 }
 
 export interface HavocMultiplayerMvpPickSource {
@@ -142,7 +141,5 @@ export function havocMultiplayerMvpPick<T extends HavocMultiplayerMvpPickSource>
   mvp: HavocMultiplayerSeriesMvp | null,
 ): T | null {
   if (!mvp) return null;
-  return (
-    picks.find((pick) => pick.participantId === mvp.participantId && pick.slot === mvp.slot) ?? null
-  );
+  return picks.find((pick) => pick.participantId === mvp.participantId && pick.slot === mvp.slot) ?? null;
 }

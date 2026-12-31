@@ -39,9 +39,7 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): UniverseSt
     throw new Error(`universe franchise: season ${setup.seasonKey} needs at least 2 teams`);
   }
   if (!season.teams.some((team) => team.teamId === setup.userTeamId)) {
-    throw new Error(
-      `universe franchise: user team ${setup.userTeamId} missing from ${setup.seasonKey}`,
-    );
+    throw new Error(`universe franchise: user team ${setup.userTeamId} missing from ${setup.seasonKey}`);
   }
   const teams: UniverseInitialTeam[] = season.teams.map((team) => ({
     teamId: team.teamId,
@@ -49,11 +47,7 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): UniverseSt
     abbreviation: team.abbreviation,
     conference: team.conference,
   }));
-  const players = buildHistoricalSeasonPlayers({
-    season,
-    runSeed: input.runSeed,
-    label: `franchise ${setup.seasonKey}`,
-  });
+  const players = buildHistoricalSeasonPlayers({ season, runSeed: input.runSeed, label: `franchise ${setup.seasonKey}` });
   return createUniverseBaseState({
     runId: input.runId,
     runSeed: input.runSeed,
@@ -94,15 +88,12 @@ export function startingTeamPreviewOf(team: UniverseHistoricalTeam): {
   readonly coreOverall: number | null;
 } {
   const ranked = [...team.roster].sort(
-    (left, right) =>
-      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-      compareIds(left.playerId, right.playerId),
+    (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
   );
   const star = ranked[0];
   if (star === undefined) return { starPlayerName: null, topOverall: null, coreOverall: null };
   const core = ranked.slice(0, 5);
-  const coreMean =
-    core.reduce((sum, player) => sum + player.summaryRatings.overallRating, 0) / core.length;
+  const coreMean = core.reduce((sum, player) => sum + player.summaryRatings.overallRating, 0) / core.length;
   return {
     starPlayerName: star.displayName,
     topOverall: Math.round(star.summaryRatings.overallRating),
@@ -111,26 +102,13 @@ export function startingTeamPreviewOf(team: UniverseHistoricalTeam): {
 }
 
 /** Season/team rows for the MyNBA setup picker, straight from the catalog. */
-export function listUniverseStartingSeasons(
-  catalog: UniverseHistoricalCatalog,
-): UniverseStartingSeasonSummary[] {
+export function listUniverseStartingSeasons(catalog: UniverseHistoricalCatalog): UniverseStartingSeasonSummary[] {
   return [...catalog.seasons]
-    .sort(
-      (left, right) =>
-        left.seasonYear - right.seasonYear || compareIds(left.seasonKey, right.seasonKey),
-    )
+    .sort((left, right) => left.seasonYear - right.seasonYear || compareIds(left.seasonKey, right.seasonKey))
     .map((season) => ({
       seasonKey: season.seasonKey,
       teams: [...season.teams]
-        .sort(
-          (left, right) =>
-            left.displayName.localeCompare(right.displayName) ||
-            compareIds(left.teamId, right.teamId),
-        )
-        .map((team) => ({
-          teamId: team.teamId,
-          name: team.displayName,
-          ...startingTeamPreviewOf(team),
-        })),
+        .sort((left, right) => left.displayName.localeCompare(right.displayName) || compareIds(left.teamId, right.teamId))
+        .map((team) => ({ teamId: team.teamId, name: team.displayName, ...startingTeamPreviewOf(team) })),
     }));
 }

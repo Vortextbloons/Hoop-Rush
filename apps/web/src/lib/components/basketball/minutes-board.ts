@@ -16,37 +16,22 @@ export interface MinutesBoardSummary {
   readonly budgetSummary: string;
 }
 
-export function summarizeMinutesBoard(
-  groups: readonly MinutesBoardGroup[],
-  budgetTotal: number,
-): MinutesBoardSummary {
+export function summarizeMinutesBoard(groups: readonly MinutesBoardGroup[], budgetTotal: number): MinutesBoardSummary {
   const allRows = groups.flatMap((group) => group.rows);
   const lockedCount = allRows.filter((row) => row.locked === true).length;
   const activeCount = allRows.filter((row) => row.minutes > 0).length;
   const dnpCount = allRows.length - activeCount;
   const totalMinutes = allRows.reduce((sum, row) => sum + row.minutes, 0);
   const remainingMinutes = budgetTotal - totalMinutes;
-  const budgetState: MinutesBoardBudgetState =
-    remainingMinutes === 0 ? 'balanced' : remainingMinutes < 0 ? 'over' : 'under';
-  const budgetTone: MinutesBoardBudgetTone =
-    remainingMinutes === 0 ? 'positive' : remainingMinutes < 0 ? 'negative' : 'primary';
+  const budgetState: MinutesBoardBudgetState = remainingMinutes === 0 ? 'balanced' : remainingMinutes < 0 ? 'over' : 'under';
+  const budgetTone: MinutesBoardBudgetTone = remainingMinutes === 0 ? 'positive' : remainingMinutes < 0 ? 'negative' : 'primary';
   const budgetSummary =
     remainingMinutes === 0
       ? `All ${String(budgetTotal)} minutes assigned.`
       : remainingMinutes > 0
         ? `${String(remainingMinutes)} ${remainingMinutes === 1 ? 'minute' : 'minutes'} left to assign.`
         : `${String(Math.abs(remainingMinutes))} ${Math.abs(remainingMinutes) === 1 ? 'minute' : 'minutes'} over ${String(budgetTotal)}.`;
-  return {
-    allRows,
-    lockedCount,
-    activeCount,
-    dnpCount,
-    totalMinutes,
-    remainingMinutes,
-    budgetState,
-    budgetTone,
-    budgetSummary,
-  };
+  return { allRows, lockedCount, activeCount, dnpCount, totalMinutes, remainingMinutes, budgetState, budgetTone, budgetSummary };
 }
 
 export interface MinutesBoardGroupTotal {
@@ -58,22 +43,12 @@ export interface MinutesBoardGroupTotal {
   readonly count: number;
 }
 
-export function groupMinutesTotals(
-  groups: readonly MinutesBoardGroup[],
-  budgetTotal: number,
-): readonly MinutesBoardGroupTotal[] {
+export function groupMinutesTotals(groups: readonly MinutesBoardGroup[], budgetTotal: number): readonly MinutesBoardGroupTotal[] {
   return groups.map((group) => {
     const total = group.rows.reduce((sum, row) => sum + row.minutes, 0);
     const pct = budgetTotal > 0 ? Math.round((total / budgetTotal) * 100) : 0;
     const active = group.rows.filter((row) => row.minutes > 0).length;
-    return {
-      key: group.key,
-      label: group.label,
-      total,
-      pct,
-      active,
-      count: group.rows.length,
-    };
+    return { key: group.key, label: group.label, total, pct, active, count: group.rows.length };
   });
 }
 
@@ -99,13 +74,7 @@ export function minutesBudgetSegments(
   const over = remainingMinutes < 0;
   return groupTotals.map((group, index) => {
     const widthPct = over ? (group.total / totalMinutes) * 100 : (group.total / budgetTotal) * 100;
-    const tone: MinutesBoardSegmentTone = over
-      ? index % 2 === 0
-        ? 'negative'
-        : 'warning'
-      : index % 2 === 0
-        ? 'primary'
-        : 'accent';
+    const tone: MinutesBoardSegmentTone = over ? (index % 2 === 0 ? 'negative' : 'warning') : index % 2 === 0 ? 'primary' : 'accent';
     return {
       label: group.label,
       total: group.total,
@@ -118,9 +87,7 @@ export function minutesBudgetSegments(
 }
 
 export function minutesScaleMarks(maxPerPlayer: number): number[] {
-  return [
-    ...new Set([0, 0.25, 0.5, 0.75, 1].map((fraction) => Math.round(fraction * maxPerPlayer))),
-  ];
+  return [...new Set([0, 0.25, 0.5, 0.75, 1].map((fraction) => Math.round(fraction * maxPerPlayer)))];
 }
 
 export function clampMinutes(value: number, maxPerPlayer: number): number {
@@ -128,10 +95,7 @@ export function clampMinutes(value: number, maxPerPlayer: number): number {
   return Math.max(0, Math.min(maxPerPlayer, Math.round(value)));
 }
 
-export function isMinutesRowDisabled(
-  row: Pick<MinutesBoardRow, 'disabled' | 'locked'>,
-  disabled: boolean,
-): boolean {
+export function isMinutesRowDisabled(row: Pick<MinutesBoardRow, 'disabled' | 'locked'>, disabled: boolean): boolean {
   return disabled || row.disabled === true || row.locked === true;
 }
 

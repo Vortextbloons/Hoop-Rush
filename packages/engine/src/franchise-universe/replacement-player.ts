@@ -1,4 +1,12 @@
-import { playerVersionId, type FranchiseId, type UniversePlayer, type PlayerId, type Position, type SeasonKey, type Seed } from '@hoop-rush/data-contracts';
+import {
+  playerVersionId,
+  type FranchiseId,
+  type UniversePlayer,
+  type PlayerId,
+  type Position,
+  type SeasonKey,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor } from '../offseason/index.ts';
 import { createRng } from '../sim/rng.ts';
 import { createSyntheticUniversePlayer, syntheticNameForSeed } from './player-factory.ts';
@@ -8,15 +16,7 @@ import { universeProgressionCareerSeed, universeReplacementNameSeed, universeRep
 const REPLACEMENT_POSITIONS: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 
 function adjacentPosition(primary: Position): Position {
-  return primary === 'PG'
-    ? 'SG'
-    : primary === 'SG'
-      ? 'PG'
-      : primary === 'SF'
-        ? 'PF'
-        : primary === 'PF'
-          ? 'SF'
-          : 'PF';
+  return primary === 'PG' ? 'SG' : primary === 'SG' ? 'PG' : primary === 'SF' ? 'PF' : primary === 'PF' ? 'SF' : 'PF';
 }
 
 /**
@@ -93,10 +93,8 @@ export function createUniverseReplacementPlayer(input: {
     seed,
     trajectorySeed: universeProgressionCareerSeed(input.runSeed, input.playerId),
     contract: {
-      salaryDollars: offseasonCapRulesFor(
-        input.capSeasonYear ?? input.seasonYear,
-        input.baseSeasonYear ?? input.seasonYear,
-      ).veteranMinimumDollars,
+      salaryDollars: offseasonCapRulesFor(input.capSeasonYear ?? input.seasonYear, input.baseSeasonYear ?? input.seasonYear)
+        .veteranMinimumDollars,
       yearsRemaining: 1,
       optionType: 'none',
       rookieScale: false,

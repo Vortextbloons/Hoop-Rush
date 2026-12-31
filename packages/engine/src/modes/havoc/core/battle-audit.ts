@@ -1,4 +1,13 @@
-import type { HavocAuditFinding, HavocBattleInput, HavocBattleResult, HavocBattleTape, HavocBattleTeamInput, HavocGameAudit, HavocParticipant, HavocTeamResult } from '@hoop-rush/data-contracts';
+import type {
+  HavocAuditFinding,
+  HavocBattleInput,
+  HavocBattleResult,
+  HavocBattleTape,
+  HavocBattleTeamInput,
+  HavocGameAudit,
+  HavocParticipant,
+  HavocTeamResult,
+} from '@hoop-rush/data-contracts';
 import { havocBattleResultSchema } from '@hoop-rush/data-contracts';
 import { OVERTIME_PERIOD_SECONDS, REGULATION_PERIOD_SECONDS } from '../../../sim/clock.ts';
 import type { SideIndex } from '../../../sim/recorder.ts';
@@ -10,10 +19,7 @@ const REGULATION_SECONDS = 4 * REGULATION_PERIOD_SECONDS;
 
 type AuditParticipant = AuditParticipantRecord;
 
-const auditParticipantCache = new WeakMap<
-  HavocParticipant,
-  [AuditParticipant | null, AuditParticipant | null]
->();
+const auditParticipantCache = new WeakMap<HavocParticipant, [AuditParticipant | null, AuditParticipant | null]>();
 
 function auditParticipantOf(participant: HavocParticipant, side: 0 | 1): AuditParticipant {
   let bySide = auditParticipantCache.get(participant);
@@ -52,24 +58,17 @@ function auditBattleIdentity(
   if (facts.resultValidated !== true) {
     const parsed = havocBattleResultSchema.safeParse(result);
     if (!parsed.success) {
-      fail(
-        'result-schema',
-        `result does not satisfy havocBattleResultSchema: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
-      );
+      fail('result-schema', `result does not satisfy havocBattleResultSchema: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
       return null;
     }
   }
-  if (result.gameNumber !== input.gameNumber)
-    fail('input-identity', 'result game number differs from input');
+  if (result.gameNumber !== input.gameNumber) fail('input-identity', 'result game number differs from input');
   if (result.variant !== input.variant) fail('input-identity', 'result variant differs from input');
   if (result.seed !== input.seed) fail('input-identity', 'result seed differs from input');
   if (result.home.teamId !== input.home.teamId || result.away.teamId !== input.away.teamId) {
     fail('input-identity', 'result team ids differ from input');
   }
-  if (
-    result.home.displayName !== input.home.displayName ||
-    result.away.displayName !== input.away.displayName
-  ) {
+  if (result.home.displayName !== input.home.displayName || result.away.displayName !== input.away.displayName) {
     fail('input-identity', 'result team display names differ from input');
   }
   if (result.inputDigest !== (facts.inputDigest ?? havocBattleGameInputDigest(input))) {
@@ -80,11 +79,7 @@ function auditBattleIdentity(
   }
 
   const participants = new Map<string, AuditParticipant>();
-  const addTeamParticipants = (
-    team: HavocTeamResult,
-    sideIndex: SideIndex,
-    source: HavocBattleTeamInput,
-  ): void => {
+  const addTeamParticipants = (team: HavocTeamResult, sideIndex: SideIndex, source: HavocBattleTeamInput): void => {
     const side = sideIndex === 0 ? 0 : 1;
     for (const group of [source.starters, source.replacements, source.clones]) {
       for (const participant of group) {
@@ -100,10 +95,8 @@ function auditBattleIdentity(
       if (participant.sideIndex !== sideIndex) {
         fail('identity', `result line ${line.instanceId} is on the wrong side`);
       }
-      if (participant.kind !== line.kind)
-        fail('identity', `result line ${line.instanceId} kind mismatch`);
-      if (participant.slot !== line.slot)
-        fail('identity', `result line ${line.instanceId} slot mismatch`);
+      if (participant.kind !== line.kind) fail('identity', `result line ${line.instanceId} kind mismatch`);
+      if (participant.slot !== line.slot) fail('identity', `result line ${line.instanceId} slot mismatch`);
       if (participant.ownerInstanceId !== line.ownerInstanceId) {
         fail('identity', `result line ${line.instanceId} owner mismatch`);
       }
@@ -162,8 +155,7 @@ export function auditHavocBattleGame(
   if (participants === null) return { ok: false, findings };
 
   if (tape !== undefined) {
-    if (tape.gameNumber !== input.gameNumber)
-      fail('tape-identity', 'tape game number differs from input');
+    if (tape.gameNumber !== input.gameNumber) fail('tape-identity', 'tape game number differs from input');
     if (tape.variant !== input.variant) fail('tape-identity', 'tape variant differs from input');
     if (tape.seed !== input.seed) fail('tape-identity', 'tape seed differs from input');
     auditBattleSemanticStream(input, result, tape, participants, fail);
@@ -172,17 +164,11 @@ export function auditHavocBattleGame(
   return { ok: findings.length === 0, findings };
 }
 
-function checkResultInternals(
-  result: HavocBattleResult,
-  fail: (code: string, message: string) => void,
-): void {
+function checkResultInternals(result: HavocBattleResult, fail: (code: string, message: string) => void): void {
   for (const team of [result.home, result.away]) {
     const periodSum = team.periods.reduce((sum, points) => sum + points, 0);
     if (periodSum !== team.points) {
-      fail(
-        'period-ledger',
-        `${team.side} period totals ${String(periodSum)} != team points ${String(team.points)}`,
-      );
+      fail('period-ledger', `${team.side} period totals ${String(periodSum)} != team points ${String(team.points)}`);
     }
     const participantPoints = team.participants.reduce((sum, line) => sum + line.points, 0);
     if (participantPoints + team.teamBonusPoints !== team.points) {
@@ -195,10 +181,8 @@ function checkResultInternals(
       if (line.fieldGoals.made > line.fieldGoals.attempted) {
         fail('counts', `${line.instanceId} made field goals exceed attempts`);
       }
-      if (line.threes.made > line.threes.attempted)
-        fail('counts', `${line.instanceId} made threes exceed attempts`);
-      if (line.threes.made > line.fieldGoals.made)
-        fail('counts', `${line.instanceId} made threes exceed field goals`);
+      if (line.threes.made > line.threes.attempted) fail('counts', `${line.instanceId} made threes exceed attempts`);
+      if (line.threes.made > line.fieldGoals.made) fail('counts', `${line.instanceId} made threes exceed field goals`);
       if (line.freeThrows.made > line.freeThrows.attempted) {
         fail('counts', `${line.instanceId} made free throws exceed attempts`);
       }
@@ -212,14 +196,12 @@ function checkResultInternals(
       if (line.chargedFouls > line.fouls) {
         fail('fouls', `${line.instanceId} charged fouls exceed committed fouls`);
       }
-      const nominal =
-        (line.fieldGoals.made - line.threes.made) * 2 + line.threes.made * 3 + line.freeThrows.made;
+      const nominal = (line.fieldGoals.made - line.threes.made) * 2 + line.threes.made * 3 + line.freeThrows.made;
       if (line.adjustments !== line.points - nominal) {
         fail('points-ledger', `${line.instanceId} adjustments disagree with points minus nominal`);
       }
     }
-    const nominal =
-      (team.fieldGoals.made - team.threes.made) * 2 + team.threes.made * 3 + team.freeThrows.made;
+    const nominal = (team.fieldGoals.made - team.threes.made) * 2 + team.threes.made * 3 + team.freeThrows.made;
     if (team.adjustments !== team.points - nominal) {
       fail('points-ledger', `${team.side} adjustments disagree with points minus nominal`);
     }
@@ -241,11 +223,7 @@ function checkResultInternals(
   }
 }
 
-function checkCourtTime(
-  result: HavocBattleResult,
-  gameSeconds: number,
-  fail: (code: string, message: string) => void,
-): void {
+function checkCourtTime(result: HavocBattleResult, gameSeconds: number, fail: (code: string, message: string) => void): void {
   for (const team of [result.home, result.away]) {
     let cloneSeconds = 0;
     let totalSeconds = 0;
@@ -265,16 +243,10 @@ function checkCourtTime(
       );
     }
     if (totalSeconds !== team.courtSeconds) {
-      fail(
-        'court-time',
-        `${team.side} participant seconds ${String(totalSeconds)} != team court seconds`,
-      );
+      fail('court-time', `${team.side} participant seconds ${String(totalSeconds)} != team court seconds`);
     }
     if (nonCloneSeconds !== 5 * gameSeconds) {
-      fail(
-        'court-time',
-        `${team.side} non-clone seconds ${String(nonCloneSeconds)} != 5*game seconds`,
-      );
+      fail('court-time', `${team.side} non-clone seconds ${String(nonCloneSeconds)} != 5*game seconds`);
     }
   }
 }

@@ -8,24 +8,11 @@
     latest,
     score,
     children,
-  }: {
-    ordinal: number;
-    home: boolean;
-    won: boolean;
-    latest: boolean;
-    score: Snippet;
-    children?: Snippet;
-  } = $props();
+  }: { ordinal: number; home: boolean; won: boolean; latest: boolean; score: Snippet; children?: Snippet } = $props();
 </script>
 
-<li
-  class={[
-    'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line-soft bg-surface-1 px-3 py-2',
-    { latest },
-  ]}
->
-  <span class="font-mono text-[11px] font-bold text-muted-foreground uppercase">Game {ordinal}</span
-  >
+<li class={['flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line-soft bg-surface-1 px-3 py-2', { latest }]}>
+  <span class="font-mono text-[11px] font-bold text-muted-foreground uppercase">Game {ordinal}</span>
   <span class="font-mono text-[11px] text-muted-foreground uppercase">
     {home ? 'Home' : 'Away'}
   </span>

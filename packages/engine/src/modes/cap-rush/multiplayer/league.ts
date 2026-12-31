@@ -1,4 +1,13 @@
-import type { CapRushApronFact, CapRushLeagueGame, CapRushLeagueScheduleEntry, CapRushMultiplayerLockedInputs, CapRushMultiplayerSeatId, HavocBattleInput, HavocBattleResult, HavocBattleTape } from '@hoop-rush/data-contracts';
+import type {
+  CapRushApronFact,
+  CapRushLeagueGame,
+  CapRushLeagueScheduleEntry,
+  CapRushMultiplayerLockedInputs,
+  CapRushMultiplayerSeatId,
+  HavocBattleInput,
+  HavocBattleResult,
+  HavocBattleTape,
+} from '@hoop-rush/data-contracts';
 import { capRushLeagueGameSchema } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import { simulateValidatedHavocBattleGame } from '../../havoc/core/battle-game.ts';
@@ -15,26 +24,16 @@ export interface CapRushMultiplayerSlotSimulation {
   readonly facts: readonly CapRushApronFact[];
 }
 
-export function capRushMultiplayerSlotEntries(
-  locked: CapRushMultiplayerLockedInputs,
-  slot: number,
-): CapRushLeagueScheduleEntry[] {
+export function capRushMultiplayerSlotEntries(locked: CapRushMultiplayerLockedInputs, slot: number): CapRushLeagueScheduleEntry[] {
   return locked.leagueSchedule
     .filter((entry) => entry.slot === slot)
     .sort((left, right) => (left.gameId < right.gameId ? -1 : left.gameId > right.gameId ? 1 : 0));
 }
 
 export function capRushMultiplayerH2HSlots(locked: CapRushMultiplayerLockedInputs): number[] {
-  const ids = new Set([
-    locked.seats.p1.franchise.franchiseId,
-    locked.seats.p2.franchise.franchiseId,
-  ]);
+  const ids = new Set([locked.seats.p1.franchise.franchiseId, locked.seats.p2.franchise.franchiseId]);
   return [
-    ...new Set(
-      locked.leagueSchedule
-        .filter((entry) => ids.has(entry.homeTeamId) && ids.has(entry.awayTeamId))
-        .map((entry) => entry.slot),
-    ),
+    ...new Set(locked.leagueSchedule.filter((entry) => ids.has(entry.homeTeamId) && ids.has(entry.awayTeamId)).map((entry) => entry.slot)),
   ].sort((left, right) => left - right);
 }
 
@@ -49,18 +48,13 @@ export function capRushMultiplayerSimulateGame(input: {
   readonly input: HavocBattleInput;
   readonly result: HavocBattleResult;
 } {
-  const battleInput = capRushMultiplayerGameInputFor({
-    locked: input.locked,
-    entry: input.entry,
-  });
+  const battleInput = capRushMultiplayerGameInputFor({ locked: input.locked, entry: input.entry });
   const apron = capRushMultiplayerApronFor({
     locked: input.locked,
     homeTeamId: input.entry.homeTeamId,
     awayTeamId: input.entry.awayTeamId,
   });
-  const battle = simulateValidatedHavocBattleGame(battleInput, input.context, {
-    apron: apron?.hooks,
-  });
+  const battle = simulateValidatedHavocBattleGame(battleInput, input.context, { apron: apron?.hooks });
   const game = capRushLeagueGameSchema.parse({
     gameId: input.entry.gameId,
     slot: input.entry.slot,
@@ -68,10 +62,7 @@ export function capRushMultiplayerSimulateGame(input: {
     awayTeamId: input.entry.awayTeamId,
     homePoints: battle.result.home.points,
     awayPoints: battle.result.away.points,
-    winnerTeamId:
-      battle.result.home.points > battle.result.away.points
-        ? input.entry.homeTeamId
-        : input.entry.awayTeamId,
+    winnerTeamId: battle.result.home.points > battle.result.away.points ? input.entry.homeTeamId : input.entry.awayTeamId,
     box: capRushBoxOf(battle.result.home, battle.result.away, battle.result.overtimePeriods),
     inputDigest: battle.result.inputDigest,
     resultDigest: havocBattleGameResultDigest(battle.result),
@@ -105,18 +96,9 @@ export function simulateCapRushMultiplayerSlot(input: {
   const facts: CapRushApronFact[] = [];
   const tapeIds = new Set(input.tapeGameIds ?? []);
   const midpoint = Math.ceil(entries.length / 2);
-  const selected =
-    input.partition === undefined
-      ? entries
-      : input.partition === 0
-        ? entries.slice(0, midpoint)
-        : entries.slice(midpoint);
+  const selected = input.partition === undefined ? entries : input.partition === 0 ? entries.slice(0, midpoint) : entries.slice(midpoint);
   for (const entry of selected) {
-    const simulated = capRushMultiplayerSimulateGame({
-      locked: input.locked,
-      entry,
-      context: input.context,
-    });
+    const simulated = capRushMultiplayerSimulateGame({ locked: input.locked, entry, context: input.context });
     games.push(simulated.game);
     if (tapeIds.has(entry.gameId)) tapes.set(entry.gameId, simulated.tape);
     facts.push(...simulated.facts);
@@ -124,10 +106,7 @@ export function simulateCapRushMultiplayerSlot(input: {
   return { games, tapes, facts };
 }
 
-export function capRushMultiplayerStandings(
-  locked: CapRushMultiplayerLockedInputs,
-  games: readonly CapRushLeagueGame[],
-) {
+export function capRushMultiplayerStandings(locked: CapRushMultiplayerLockedInputs, games: readonly CapRushLeagueGame[]) {
   return buildCapRushConferenceStandings({
     teams: capRushMultiplayerFieldOfLocked(locked),
     games: games.map((game) => ({

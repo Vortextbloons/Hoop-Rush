@@ -52,10 +52,7 @@
   function sign(cardId: string): void {
     void controller?.sign(cardId);
   }
-  function purchaseSpin(
-    purchase: Parameters<CapRushDraftController['purchaseSpin']>[0],
-    targetCardId: string,
-  ): void {
+  function purchaseSpin(purchase: Parameters<CapRushDraftController['purchaseSpin']>[0], targetCardId: string): void {
     void controller?.purchaseSpin(purchase, targetCardId);
   }
   function skipSpin(): void {
@@ -93,12 +90,8 @@
   {#if controller.loading}
     <PageShell width="lg" padding="2xl">
       <p class="ui-label text-muted-foreground">Loading the draft room…</p>
-      <div
-        class="mt-4 h-3 w-48 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none"
-      ></div>
-      <div
-        class="mt-2 h-3 w-72 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none"
-      ></div>
+      <div class="mt-4 h-3 w-48 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none"></div>
+      <div class="mt-2 h-3 w-72 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none"></div>
     </PageShell>
   {:else if controller.draft !== null && stage === 'abandoned'}
     <PageShell as="section" width="sm" padding="xl">
@@ -106,16 +99,10 @@
         <p class="ui-label text-muted-foreground">
           {variantLabel(controller.draft.draft.variant)} · Run abandoned
         </p>
-        <h1 class="font-display mt-2 text-2xl font-extrabold tracking-tight uppercase">
-          This run is over.
-        </h1>
-        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-          This run never finished the season. It has no report.
-        </p>
+        <h1 class="font-display mt-2 text-2xl font-extrabold tracking-tight uppercase">This run is over.</h1>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">This run never finished the season. It has no report.</p>
         <div class="mt-4 flex flex-wrap items-center gap-2">
-          <Button tone="primary" class="min-h-11" disabled={controller.busy} onclick={discard}>
-            Start a new draft
-          </Button>
+          <Button tone="primary" class="min-h-11" disabled={controller.busy} onclick={discard}>Start a new draft</Button>
           <a
             href={resolve('cap-rush/history/')}
             class="inline-flex min-h-11 items-center rounded-xl border border-line-strong px-4 text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
@@ -133,9 +120,7 @@
       <p class="ui-label text-muted-foreground">
         Opening the {stage === 'completed' ? 'season report' : 'season'}…
       </p>
-      <div
-        class="mt-4 h-3 w-48 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none"
-      ></div>
+      <div class="mt-4 h-3 w-48 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none"></div>
     </PageShell>
   {:else if controller.draft !== null}
     <CapRushDraftBoard

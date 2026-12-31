@@ -1,9 +1,21 @@
 import { UNIVERSE_UDFA_POOL_SIZE, OFFSEASON_CAP_BASE_SEASON_YEAR } from '@hoop-rush/data-contracts';
-import type { UniverseDraftState, UniverseProspect, UniverseScoutReport, UniverseState, UniverseSummerLeagueLine, ScoutedProspect } from '@hoop-rush/data-contracts';
+import type {
+  UniverseDraftState,
+  UniverseProspect,
+  UniverseScoutReport,
+  UniverseState,
+  UniverseSummerLeagueLine,
+  ScoutedProspect,
+} from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
 import { scoutProspect } from '../../draft-lab/index.ts';
 import { universeProspectProfileSeed, universeScoutingSeed } from '../seeds.ts';
-import { createUniverseProspect, createUniverseUdfaProspects, universeProspectCount, newProspectClassBuildState } from '../player-factory.ts';
+import {
+  createUniverseProspect,
+  createUniverseUdfaProspects,
+  universeProspectCount,
+  newProspectClassBuildState,
+} from '../player-factory.ts';
 import { normalizeNameKey } from '../../prospect-gen/names.ts';
 import { buildProspectIdentity, scoutReportFor } from '../prospect-identity.ts';
 import { universeVeteranMinimumDollarsForSeason } from '../roster.ts';
@@ -16,12 +28,7 @@ export function _scoutingBoardOf(
   draft: UniverseDraftState,
   historicalCatalog?: UniverseHistoricalCatalog,
 ): { prospects: UniverseProspect[]; scouted: ScoutedProspect[]; reports: UniverseScoutReport[] } {
-  const prospects = generateUniverseProspects(
-    state,
-    draft.draftYear,
-    draft.classSeed,
-    historicalCatalog,
-  );
+  const prospects = generateUniverseProspects(state, draft.draftYear, draft.classSeed, historicalCatalog);
   const workoutIds = new Set(draft.workoutProspectIds);
   const scoutingSeed = universeScoutingSeed(state.runSeed, draft.draftYear);
   const scouted = prospects
@@ -44,46 +51,23 @@ export function _scoutingBoardOf(
     if (fallbackIdentity !== undefined) {
       return scoutReportFor(prospect.prospectId, fallbackIdentity, level, scoutingSeed);
     }
-    return scoutReportFor(
-      prospect.prospectId,
-      buildFallbackIdentity(prospect),
-      level,
-      scoutingSeed,
-    );
+    return scoutReportFor(prospect.prospectId, buildFallbackIdentity(prospect), level, scoutingSeed);
   });
   if (!draft.completed) return { prospects, scouted, reports };
   // After the final pick the remaining class tail is the UDFA pool.
   const udfaProspects = generateUniverseUdfaProspects(state, historicalCatalog);
   const udfaScouted = udfaProspects
     .map((prospect) =>
-      scoutProspect(
-        _prospectToDraftProspect(prospect),
-        'basic',
-        createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`),
-      ),
+      scoutProspect(_prospectToDraftProspect(prospect), 'basic', createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`)),
     )
-    .sort(
-      (left, right) =>
-        right.scoutedOverall - left.scoutedOverall || compareIds(left.prospectId, right.prospectId),
-    );
+    .sort((left, right) => right.scoutedOverall - left.scoutedOverall || compareIds(left.prospectId, right.prospectId));
   const udfaReports = udfaProspects.map((prospect) =>
-    scoutReportFor(
-      prospect.prospectId,
-      prospect.identity ?? buildFallbackIdentity(prospect),
-      'basic',
-      scoutingSeed,
-    ),
+    scoutReportFor(prospect.prospectId, prospect.identity ?? buildFallbackIdentity(prospect), 'basic', scoutingSeed),
   );
-  return {
-    prospects: [...prospects, ...udfaProspects],
-    scouted: [...scouted, ...udfaScouted],
-    reports: [...reports, ...udfaReports],
-  };
+  return { prospects: [...prospects, ...udfaProspects], scouted: [...scouted, ...udfaScouted], reports: [...reports, ...udfaReports] };
 }
 
-function buildFallbackIdentity(
-  prospect: UniverseProspect,
-): NonNullable<UniverseProspect['identity']> {
+function buildFallbackIdentity(prospect: UniverseProspect): NonNullable<UniverseProspect['identity']> {
   // Prospects built without identity (older fixtures) still need a report:
   // derive a neutral measured identity from their physicals and health.
   return buildProspectIdentity({
@@ -105,11 +89,7 @@ function buildFallbackIdentity(
 export function universeDraftBoard(
   state: UniverseState,
   historicalCatalog?: UniverseHistoricalCatalog,
-): {
-  prospects: UniverseProspect[];
-  scouted: ScoutedProspect[];
-  reports: UniverseScoutReport[];
-} | null {
+): { prospects: UniverseProspect[]; scouted: ScoutedProspect[]; reports: UniverseScoutReport[] } | null {
   const draft = state.draft;
   if (draft === null) return null;
   return _scoutingBoardOf(state, draft, historicalCatalog);
@@ -122,28 +102,20 @@ export function universeDraftBoard(
  * so counting them would reroll the signed prospect — same `prospectId`,
  * new name and body — on every refresh after a signing.
  */
-function buildUniverseUdfaPool(
-  state: UniverseState,
-  historicalCatalog?: UniverseHistoricalCatalog,
-): UniverseProspect[] {
+function buildUniverseUdfaPool(state: UniverseState, historicalCatalog?: UniverseHistoricalCatalog): UniverseProspect[] {
   const draft = state.draft;
   if (draft === null) return [];
   const signedProspectIds = new Set<string>(draft.udfaSignedProspectIds);
   const takenNames = new Set<string>([
-    ...state.players
-      .filter((player) => !signedProspectIds.has(player.playerId))
-      .map((player) => player.displayName),
-    ...generateUniverseProspects(state, draft.draftYear, draft.classSeed, historicalCatalog).map(
-      (prospect) => prospect.displayName,
-    ),
+    ...state.players.filter((player) => !signedProspectIds.has(player.playerId)).map((player) => player.displayName),
+    ...generateUniverseProspects(state, draft.draftYear, draft.classSeed, historicalCatalog).map((prospect) => prospect.displayName),
   ]);
   const pool = createUniverseUdfaProspects({
     draftYear: draft.draftYear,
     classSeed: draft.classSeed,
     runSeed: state.runSeed,
     count: UNIVERSE_UDFA_POOL_SIZE,
-    profileSeedFor: (index) =>
-      universeProspectProfileSeed(state.runSeed, draft.draftYear, String(index)),
+    profileSeedFor: (index) => universeProspectProfileSeed(state.runSeed, draft.draftYear, String(index)),
     takenNames,
   });
   // Belt-and-braces: the factory already avoids taken names, but a
@@ -155,10 +127,7 @@ function buildUniverseUdfaPool(
     const index = universeProspectCount() + offset;
     let candidate = prospect;
     let guard = 0;
-    while (
-      takenNames.has(candidate.displayName) ||
-      guardState.usedNameKeys.has(normalizeNameKey(candidate.displayName))
-    ) {
+    while (takenNames.has(candidate.displayName) || guardState.usedNameKeys.has(normalizeNameKey(candidate.displayName))) {
       guard += 1;
       if (guard > 32) break;
       candidate = createUniverseProspect({
@@ -187,10 +156,7 @@ function buildUniverseUdfaPool(
  * before the snapshot existed build it on first freeze/signing, with
  * already-signed UDFAs excluded from collisions (see buildUniverseUdfaPool).
  */
-export function _freezeUniverseUdfaPool(
-  state: UniverseState,
-  historicalCatalog?: UniverseHistoricalCatalog,
-): UniverseProspect[] {
+export function _freezeUniverseUdfaPool(state: UniverseState, historicalCatalog?: UniverseHistoricalCatalog): UniverseProspect[] {
   const draft = state.draft;
   if (draft === null) return [];
   if (draft.udfaProspects === undefined) {
@@ -200,10 +166,7 @@ export function _freezeUniverseUdfaPool(
 }
 
 /** Post-draft UDFA pool for a started draft (frozen at completion when present). */
-export function generateUniverseUdfaProspects(
-  state: UniverseState,
-  historicalCatalog?: UniverseHistoricalCatalog,
-): UniverseProspect[] {
+export function generateUniverseUdfaProspects(state: UniverseState, historicalCatalog?: UniverseHistoricalCatalog): UniverseProspect[] {
   const draft = state.draft;
   if (draft === null) return [];
   return draft.udfaProspects ?? buildUniverseUdfaPool(state, historicalCatalog);
@@ -215,10 +178,7 @@ export function generateUniverseUdfaProspects(
  * base it falls back to the shared cap base season, matching the
  * historical single-argument behaviour.
  */
-export function universeUdfaMinimumDollars(
-  draftYear: number,
-  baseSeasonYear: number = OFFSEASON_CAP_BASE_SEASON_YEAR,
-): number {
+export function universeUdfaMinimumDollars(draftYear: number, baseSeasonYear: number = OFFSEASON_CAP_BASE_SEASON_YEAR): number {
   return universeVeteranMinimumDollarsForSeason(draftYear, baseSeasonYear);
 }
 
@@ -227,23 +187,14 @@ export function _summerLeagueLineFor(
   draft: UniverseDraftState,
   prospect: UniverseProspect,
 ): UniverseSummerLeagueLine {
-  const rng = createRng(
-    `${universeScoutingSeed(state.runSeed, draft.draftYear)}:summer:${prospect.prospectId}`,
-  );
+  const rng = createRng(`${universeScoutingSeed(state.runSeed, draft.draftYear)}:summer:${prospect.prospectId}`);
   const workEthic = prospect.identity?.workEthicScore ?? 60;
   const talent = prospect.trueOverall;
-  const pointsPerGame =
-    Math.round(
-      clamp(4 + (talent - 55) * 0.32 + (workEthic - 60) * 0.06 + (rng.next() * 6 - 3), 0, 38) * 10,
-    ) / 10;
-  const reboundsPerGame =
-    Math.round(clamp(prospect.skills.rebounding * 0.09 + (rng.next() * 3 - 1.5), 0, 16) * 10) / 10;
-  const assistsPerGame =
-    Math.round(clamp(prospect.skills.creation * 0.07 + (rng.next() * 2.4 - 1.2), 0, 12) * 10) / 10;
+  const pointsPerGame = Math.round(clamp(4 + (talent - 55) * 0.32 + (workEthic - 60) * 0.06 + (rng.next() * 6 - 3), 0, 38) * 10) / 10;
+  const reboundsPerGame = Math.round(clamp(prospect.skills.rebounding * 0.09 + (rng.next() * 3 - 1.5), 0, 16) * 10) / 10;
+  const assistsPerGame = Math.round(clamp(prospect.skills.creation * 0.07 + (rng.next() * 2.4 - 1.2), 0, 12) * 10) / 10;
   const pickedAt = draft.picks.find((pick) => pick.prospectId === prospect.prospectId);
-  const standout =
-    pointsPerGame >= 16 ||
-    (pickedAt === undefined && prospect.trueOverall >= 68 && pointsPerGame >= 13);
+  const standout = pointsPerGame >= 16 || (pickedAt === undefined && prospect.trueOverall >= 68 && pointsPerGame >= 13);
   const note = standout
     ? `${prospect.displayName} flashed in Vegas — ${String(pointsPerGame)} pts a night caught the staff's eye.`
     : `${prospect.displayName} showed ${pointsPerGame >= 10 ? 'rotation-level flashes' : 'a quieter week'} (${String(pointsPerGame)}/${String(reboundsPerGame)}/${String(assistsPerGame)}).`;

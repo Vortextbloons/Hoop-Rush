@@ -1,4 +1,11 @@
-import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE, type UniversePlayer, type UniverseSeasonArchive, type UniverseState, type PlayerId } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
+  type UniversePlayer,
+  type UniverseSeasonArchive,
+  type UniverseState,
+  type PlayerId,
+} from '@hoop-rush/data-contracts';
 import { contractSalaryScheduleDollars } from '../../offseason/index.ts';
 import { awardUniverseBadge } from '../badges.ts';
 import { carryOverUniverseHealthForNewSeason } from '../health.ts';
@@ -12,15 +19,9 @@ import { expireUniverseIncomingOffers } from '../trade-tools.ts';
 import { emptySeasonState, ensureFutureDraftAssets, syncUniverseCoaching } from '../state.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
 
-function ageContract(
-  player: UniversePlayer,
-  nextSeasonKey: UniverseState['seasonKey'],
-): UniversePlayer | null {
+function ageContract(player: UniversePlayer, nextSeasonKey: UniverseState['seasonKey']): UniversePlayer | null {
   if (player.contract.signedSeasonKey === nextSeasonKey) {
-    return {
-      ...player,
-      isRookie: player.draftYear !== null && seasonKeyForYear(player.draftYear) === nextSeasonKey,
-    };
+    return { ...player, isRookie: player.draftYear !== null && seasonKeyForYear(player.draftYear) === nextSeasonKey };
   }
   const yearsRemaining = player.contract.yearsRemaining - 1;
   if (yearsRemaining <= 0) return null;
@@ -34,11 +35,7 @@ function ageContract(
     contract.salaryDollars = nextSchedule[0] ?? player.contract.salaryDollars;
     contract.salaryScheduleDollars = nextSchedule;
   }
-  return {
-    ...player,
-    isRookie: player.draftYear !== null && seasonKeyForYear(player.draftYear) === nextSeasonKey,
-    contract,
-  };
+  return { ...player, isRookie: player.draftYear !== null && seasonKeyForYear(player.draftYear) === nextSeasonKey, contract };
 }
 
 /** What the season roll moved under the hood, surfaced in the command receipt. */
@@ -70,10 +67,7 @@ function enforceRosterBounds(
       .sort((left, right) => compareIds(left.playerId, right.playerId));
     let standard = roster.filter((player) => rosterSlotOf(player) === 'standard');
     let counter = 0;
-    while (
-      standard.length < UNIVERSE_MIN_ROSTER_SIZE &&
-      roster.length < UNIVERSE_MIN_ROSTER_SIZE + 2
-    ) {
+    while (standard.length < UNIVERSE_MIN_ROSTER_SIZE && roster.length < UNIVERSE_MIN_ROSTER_SIZE + 2) {
       counter += 1;
       const candidateId = `hs-rep-${String(state.seasonYear + 1)}-${team.teamId}-${String(counter)}`;
       if (state.players.some((player) => player.playerId === candidateId)) continue;
@@ -99,8 +93,7 @@ function enforceRosterBounds(
     while (standard.length > UNIVERSE_MAX_ROSTER_SIZE) {
       const sorted = [...standard].sort(
         (left, right) =>
-          left.summaryRatings.overallRating - right.summaryRatings.overallRating ||
-          compareIds(left.playerId, right.playerId),
+          left.summaryRatings.overallRating - right.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
       );
       const cut = sorted[0];
       if (cut === undefined) break;
@@ -112,8 +105,7 @@ function enforceRosterBounds(
     while (twoWays.length > 2) {
       const sorted = [...twoWays].sort(
         (left, right) =>
-          left.summaryRatings.overallRating - right.summaryRatings.overallRating ||
-          compareIds(left.playerId, right.playerId),
+          left.summaryRatings.overallRating - right.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
       );
       const cut = sorted[0];
       if (cut === undefined) break;
@@ -125,11 +117,7 @@ function enforceRosterBounds(
   }
   state.players = nextPlayers.sort((left, right) => compareIds(left.playerId, right.playerId));
   for (const cut of cutPlayers.sort((a, b) => compareIds(a.playerId, b.playerId))) {
-    addPlayerToFreeAgentPool(state, {
-      ...cut,
-      consecutiveTenDayStints: 0,
-      tenDayTeamId: null,
-    });
+    addPlayerToFreeAgentPool(state, { ...cut, consecutiveTenDayStints: 0, tenDayTeamId: null });
   }
   return { cutPlayers, replacementCount };
 }
@@ -155,11 +143,7 @@ function rollUniverseToNextSeason(state: UniverseState): UniverseRollSummary {
   // Expired contracts (including finished 10-day and two-way deals) and
   // unsigned offseason free agents become signable from the pool.
   for (const player of expiredPlayers.sort((a, b) => compareIds(a.playerId, b.playerId))) {
-    addPlayerToFreeAgentPool(state, {
-      ...player,
-      consecutiveTenDayStints: 0,
-      tenDayTeamId: null,
-    });
+    addPlayerToFreeAgentPool(state, { ...player, consecutiveTenDayStints: 0, tenDayTeamId: null });
   }
   let unsignedFreeAgentCount = 0;
   if (state.offseason !== null) {
@@ -178,12 +162,7 @@ function rollUniverseToNextSeason(state: UniverseState): UniverseRollSummary {
       });
     }
   }
-  state.draftAssets = ensureFutureDraftAssets(
-    state.teams,
-    state.draftAssets,
-    nextSeasonYear,
-    state.runSeed,
-  );
+  state.draftAssets = ensureFutureDraftAssets(state.teams, state.draftAssets, nextSeasonYear, state.runSeed);
   const bounds = enforceRosterBounds(state, nextSeasonKey);
   // Carry assessed freezes into the new season (last draft's freeze is
   // now in the past and drops) and assess the new season's payroll
@@ -236,8 +215,7 @@ export function advanceUniverseNextSeason(state: UniverseState): {
       earnedSeasonKey: archive.seasonKey,
     });
     const titleCount =
-      (state.careerTotals?.titles ?? 0) +
-      state.history.filter((entry) => entry.championTeamId === state.userTeamId).length;
+      (state.careerTotals?.titles ?? 0) + state.history.filter((entry) => entry.championTeamId === state.userTeamId).length;
     if (titleCount >= 2) {
       awardUniverseBadge(state, {
         id: 'dynasty-builder',
@@ -276,10 +254,7 @@ export function advanceUniverseNextSeason(state: UniverseState): {
   return { completed: false, archive, roll };
 }
 
-export function continueUniverseRunState(state: UniverseState): {
-  rolledSeason: boolean;
-  status: UniverseState['status'];
-} {
+export function continueUniverseRunState(state: UniverseState): { rolledSeason: boolean; status: UniverseState['status'] } {
   if (state.frozenOutcome === null) {
     if (state.status === 'completed') {
       freezeCompletedHotSeatOutcome(state);
@@ -289,9 +264,7 @@ export function continueUniverseRunState(state: UniverseState): {
   }
   if (state.status === 'completed') {
     const stayInSummer =
-      state.header.scenarioId !== undefined &&
-      state.frozenOutcome?.kind === 'completed' &&
-      state.phase !== 'next-season-setup';
+      state.header.scenarioId !== undefined && state.frozenOutcome?.kind === 'completed' && state.phase !== 'next-season-setup';
     if (!stayInSummer) {
       rollUniverseToNextSeason(state);
       state.status = 'continued';

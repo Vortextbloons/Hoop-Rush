@@ -1,6 +1,37 @@
 import { describe, expect, it } from 'bun:test';
 import type { SimulationPlayer } from '@hoop-rush/data-contracts';
-import { FULL_COURT_FOUL_LIMIT, FULL_COURT_FATIGUE_STEPS, FULL_COURT_HARD_CAP_BUFFER_SECONDS, FULL_COURT_MAX_PLAYER_SECONDS, FULL_COURT_MAX_ROSTER, FULL_COURT_MIN_ROSTER, FULL_COURT_PACE_DEVIATION_SECONDS, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS, FULL_COURT_SEVERE_FATIGUE_ENERGY, FULL_COURT_TIRED_ENERGY, FullCourtSetupError, drainedEnergy, fatigueLevelOf, fatiguePenaltyOf, fatiguedPlayer, fullCourtEraMarginScale, fullCourtHardCapReached, isClosingWindow, isGarbageTimeWindow, planSubstitution, projectFullCourtRotation, recoveredEnergy, resolveRotationPlan, staminaProfileOf, type FullCourtRotationContext, type FullCourtRotationPlan, type FullCourtRotationPlanInput, type FullCourtRotationSnapshot, type FullCourtSetupErrorCode } from './rotation.ts';
+import {
+  FULL_COURT_FOUL_LIMIT,
+  FULL_COURT_FATIGUE_STEPS,
+  FULL_COURT_HARD_CAP_BUFFER_SECONDS,
+  FULL_COURT_MAX_PLAYER_SECONDS,
+  FULL_COURT_MAX_ROSTER,
+  FULL_COURT_MIN_ROSTER,
+  FULL_COURT_PACE_DEVIATION_SECONDS,
+  FULL_COURT_REGULATION_SECONDS,
+  FULL_COURT_REGULATION_TEAM_SECONDS,
+  FULL_COURT_SEVERE_FATIGUE_ENERGY,
+  FULL_COURT_TIRED_ENERGY,
+  FullCourtSetupError,
+  drainedEnergy,
+  fatigueLevelOf,
+  fatiguePenaltyOf,
+  fatiguedPlayer,
+  fullCourtEraMarginScale,
+  fullCourtHardCapReached,
+  isClosingWindow,
+  isGarbageTimeWindow,
+  planSubstitution,
+  projectFullCourtRotation,
+  recoveredEnergy,
+  resolveRotationPlan,
+  staminaProfileOf,
+  type FullCourtRotationContext,
+  type FullCourtRotationPlan,
+  type FullCourtRotationPlanInput,
+  type FullCourtRotationSnapshot,
+  type FullCourtSetupErrorCode,
+} from './rotation.ts';
 import { fullCourtTestPlayer, fullCourtTestRoster } from './game-test-support.ts';
 
 function expectSetupError(run: () => unknown, code: FullCourtSetupErrorCode): void {
@@ -22,10 +53,7 @@ function startingIds(plan: FullCourtRotationPlan): string[] {
   return plan.startingSlots.map((index) => plan.roster[index]?.playerId ?? '');
 }
 
-function snapshotOfPlan(
-  plan: FullCourtRotationPlan,
-  overrides: Partial<FullCourtRotationSnapshot> = {},
-): FullCourtRotationSnapshot {
+function snapshotOfPlan(plan: FullCourtRotationPlan, overrides: Partial<FullCourtRotationSnapshot> = {}): FullCourtRotationSnapshot {
   return {
     plan,
     slots: plan.startingSlots,
@@ -38,47 +66,24 @@ function snapshotOfPlan(
   };
 }
 
-const EARLY: FullCourtRotationContext = {
-  globalSeconds: 600,
-  period: 0,
-  periodSecondsRemaining: 120,
-  scoreMargin: 0,
-};
+const EARLY: FullCourtRotationContext = { globalSeconds: 600, period: 0, periodSecondsRemaining: 120, scoreMargin: 0 };
 
-const CLOSING: FullCourtRotationContext = {
-  globalSeconds: 2760,
-  period: 3,
-  periodSecondsRemaining: 60,
-  scoreMargin: 3,
-};
+const CLOSING: FullCourtRotationContext = { globalSeconds: 2760, period: 3, periodSecondsRemaining: 60, scoreMargin: 3 };
 
 describe('rotation plan construction', () => {
   it('rejects rosters outside five to twelve players', () => {
     expectSetupError(() => resolveRotationPlan([]), 'roster-size');
-    expectSetupError(
-      () => resolveRotationPlan(fullCourtTestRoster('tiny', FULL_COURT_MIN_ROSTER - 1)),
-      'roster-size',
-    );
-    expectSetupError(
-      () => resolveRotationPlan(fullCourtTestRoster('huge', FULL_COURT_MAX_ROSTER + 1)),
-      'roster-size',
-    );
-    expect(() =>
-      resolveRotationPlan(fullCourtTestRoster('min', FULL_COURT_MIN_ROSTER)),
-    ).not.toThrow();
-    expect(() =>
-      resolveRotationPlan(fullCourtTestRoster('max', FULL_COURT_MAX_ROSTER)),
-    ).not.toThrow();
+    expectSetupError(() => resolveRotationPlan(fullCourtTestRoster('tiny', FULL_COURT_MIN_ROSTER - 1)), 'roster-size');
+    expectSetupError(() => resolveRotationPlan(fullCourtTestRoster('huge', FULL_COURT_MAX_ROSTER + 1)), 'roster-size');
+    expect(() => resolveRotationPlan(fullCourtTestRoster('min', FULL_COURT_MIN_ROSTER))).not.toThrow();
+    expect(() => resolveRotationPlan(fullCourtTestRoster('max', FULL_COURT_MAX_ROSTER))).not.toThrow();
   });
 
   it('rejects duplicate players', () => {
     const roster = fullCourtTestRoster('dup', 6);
     const first = roster[0];
     if (first === undefined) throw new Error('fixture missing');
-    expectSetupError(
-      () => resolveRotationPlan([first, ...roster.slice(1), first]),
-      'duplicate-player',
-    );
+    expectSetupError(() => resolveRotationPlan([first, ...roster.slice(1), first]), 'duplicate-player');
   });
 
   it('requires five available players and honors the availability seam', () => {
@@ -115,11 +120,7 @@ describe('rotation plan construction', () => {
 
   it('gives deep reserves fewer minutes than established rotation players', () => {
     const roster = Array.from({ length: 12 }, (_, index) =>
-      fullCourtTestPlayer({
-        index,
-        prefix: 'depth',
-        minutesPerGame: index < 5 ? 34 : index < 9 ? 18 : 6,
-      }),
+      fullCourtTestPlayer({ index, prefix: 'depth', minutesPerGame: index < 5 ? 34 : index < 9 ? 18 : 6 }),
     );
     const { targetSeconds } = resolveRotationPlan(roster);
     expect(targetSeconds[0]).toBeGreaterThan(30 * 60);
@@ -154,9 +155,7 @@ describe('rotation plan construction', () => {
     );
 
     expect(plan.targetSeconds[0] ?? 0).toBeLessThan(baseline.targetSeconds[0] ?? 0);
-    expect(plan.targetSeconds.reduce((sum, value) => sum + value, 0)).toBe(
-      FULL_COURT_REGULATION_TEAM_SECONDS,
-    );
+    expect(plan.targetSeconds.reduce((sum, value) => sum + value, 0)).toBe(FULL_COURT_REGULATION_TEAM_SECONDS);
   });
 
   it('keeps an explicit legal plan unchanged and normalizes an illegal one', () => {
@@ -168,9 +167,7 @@ describe('rotation plan construction', () => {
     });
     const exact = resolveRotationPlan(roster, { minuteTargets: legal });
     expect(exact.notes.map((note) => note.code)).not.toContain('targets-scaled');
-    expect(exact.targetSeconds.reduce((sum, value) => sum + value, 0)).toBe(
-      FULL_COURT_REGULATION_TEAM_SECONDS,
-    );
+    expect(exact.targetSeconds.reduce((sum, value) => sum + value, 0)).toBe(FULL_COURT_REGULATION_TEAM_SECONDS);
 
     const short: Record<string, number> = {};
     roster.forEach((player) => {
@@ -178,16 +175,12 @@ describe('rotation plan construction', () => {
     });
     const scaled = resolveRotationPlan(roster, { minuteTargets: short });
     expect(scaled.notes.map((note) => note.code)).toContain('targets-scaled');
-    expect(scaled.targetSeconds.reduce((sum, value) => sum + value, 0)).toBe(
-      FULL_COURT_REGULATION_TEAM_SECONDS,
-    );
+    expect(scaled.targetSeconds.reduce((sum, value) => sum + value, 0)).toBe(FULL_COURT_REGULATION_TEAM_SECONDS);
   });
 
   it('fills a short minute plan from available reserves and gives injured players zero minutes', () => {
     const roster = fullCourtTestRoster('short-handed', 8);
-    const minuteTargets = Object.fromEntries(
-      roster.map((player, index) => [player.playerId, index < 5 ? 48 : 0]),
-    );
+    const minuteTargets = Object.fromEntries(roster.map((player, index) => [player.playerId, index < 5 ? 48 : 0]));
     const plan = resolveRotationPlan(roster, { minuteTargets }, [
       { playerId: roster[0]?.playerId ?? '', available: false, reason: 'injury' },
     ]);
@@ -199,27 +192,11 @@ describe('rotation plan construction', () => {
   it('rejects out-of-range minute targets and malformed lineups', () => {
     const roster = fullCourtTestRoster('bad', 7);
     const target = roster[0]?.playerId ?? '';
-    expectSetupError(
-      () => resolveRotationPlan(roster, { minuteTargets: { [target]: 49 } }),
-      'invalid-target',
-    );
-    expectSetupError(
-      () => resolveRotationPlan(roster, { minuteTargets: { [target]: -1 } }),
-      'invalid-target',
-    );
-    expectSetupError(
-      () => resolveRotationPlan(roster, { startingFive: [target] }),
-      'invalid-lineup',
-    );
-    expectSetupError(
-      () => resolveRotationPlan(roster, { startingFive: [target, target, target, target, target] }),
-      'invalid-lineup',
-    );
-    expectSetupError(
-      () =>
-        resolveRotationPlan(roster, { startingFive: ['ghost', target, target, target, target] }),
-      'invalid-lineup',
-    );
+    expectSetupError(() => resolveRotationPlan(roster, { minuteTargets: { [target]: 49 } }), 'invalid-target');
+    expectSetupError(() => resolveRotationPlan(roster, { minuteTargets: { [target]: -1 } }), 'invalid-target');
+    expectSetupError(() => resolveRotationPlan(roster, { startingFive: [target] }), 'invalid-lineup');
+    expectSetupError(() => resolveRotationPlan(roster, { startingFive: [target, target, target, target, target] }), 'invalid-lineup');
+    expectSetupError(() => resolveRotationPlan(roster, { startingFive: ['ghost', target, target, target, target] }), 'invalid-lineup');
   });
 
   it('substitutes an unavailable starter instead of fielding four', () => {
@@ -236,12 +213,7 @@ describe('rotation plan construction', () => {
   it('derives stamina from workload and honors catalog ratings', () => {
     const lowMinutes = fullCourtTestPlayer({ prefix: 'low', index: 0, minutesPerGame: 14 });
     const highMinutes = fullCourtTestPlayer({ prefix: 'high', index: 0, minutesPerGame: 40 });
-    const sparse = fullCourtTestPlayer({
-      prefix: 'sparse',
-      index: 0,
-      minutesPerGame: 40,
-      gamesPlayed: 1,
-    });
+    const sparse = fullCourtTestPlayer({ prefix: 'sparse', index: 0, minutesPerGame: 40, gamesPlayed: 1 });
     const unknown: SimulationPlayer = { ...lowMinutes, anchors: undefined };
 
     const low = staminaProfileOf(lowMinutes);
@@ -278,12 +250,8 @@ describe('rotation plan construction', () => {
     expect(fatiguePenaltyOf(0)).toBe(0);
     expect(fatiguePenaltyOf(FULL_COURT_FATIGUE_STEPS)).toBe(1);
     expect(fatiguePenaltyOf(1)).toBeGreaterThan(0);
-    expect(fatiguePenaltyOf(2) - fatiguePenaltyOf(1)).toBeGreaterThan(
-      fatiguePenaltyOf(1) - fatiguePenaltyOf(0),
-    );
-    expect(fatiguePenaltyOf(3) - fatiguePenaltyOf(2)).toBeGreaterThan(
-      fatiguePenaltyOf(2) - fatiguePenaltyOf(1),
-    );
+    expect(fatiguePenaltyOf(2) - fatiguePenaltyOf(1)).toBeGreaterThan(fatiguePenaltyOf(1) - fatiguePenaltyOf(0));
+    expect(fatiguePenaltyOf(3) - fatiguePenaltyOf(2)).toBeGreaterThan(fatiguePenaltyOf(2) - fatiguePenaltyOf(1));
 
     const base = fullCourtTestPlayer({ prefix: 'fat', index: 0, rating: 80 });
     expect(fatiguedPlayer(base, 0)).toBe(base);
@@ -334,9 +302,7 @@ describe('substitution decisions', () => {
   it('replaces a severely fatigued player with a fresher reserve', () => {
     const plan = resolveRotationPlan(fullCourtTestRoster('tired', 8));
     const out = plan.startingSlots[0] ?? 0;
-    const energies = plan.roster.map((_player, index) =>
-      index === out ? FULL_COURT_SEVERE_FATIGUE_ENERGY - 0.05 : 1,
-    );
+    const energies = plan.roster.map((_player, index) => (index === out ? FULL_COURT_SEVERE_FATIGUE_ENERGY - 0.05 : 1));
     const stintSeconds = plan.startingSlots.map(() => 600);
     const decision = planSubstitution(snapshotOfPlan(plan, { energies, stintSeconds }), EARLY);
     expect(decision.kind).toBe('swap');
@@ -351,12 +317,8 @@ describe('substitution decisions', () => {
     const starters = roster.slice(0, 5).map((player) => player.playerId);
     const plan = resolveRotationPlan(roster, { startingFive: starters });
     const pointGuard = plan.startingSlots[0] ?? 0;
-    const fouls = plan.roster.map((_player, index) =>
-      index === pointGuard ? FULL_COURT_FOUL_LIMIT : 0,
-    );
-    const playedSeconds = plan.roster.map((_player, index) =>
-      index === 7 ? 0 : (plan.targetSeconds[index] ?? 0),
-    );
+    const fouls = plan.roster.map((_player, index) => (index === pointGuard ? FULL_COURT_FOUL_LIMIT : 0));
+    const playedSeconds = plan.roster.map((_player, index) => (index === 7 ? 0 : (plan.targetSeconds[index] ?? 0)));
     const decision = planSubstitution(snapshotOfPlan(plan, { fouls, playedSeconds }), EARLY);
     expect(decision.kind).toBe('swap');
     if (decision.kind !== 'swap') return;
@@ -384,16 +346,8 @@ describe('substitution decisions', () => {
     const starters = roster.slice(0, 5).map((player) => player.playerId);
     const plan = resolveRotationPlan(roster, { startingFive: starters });
     const pointGuard = plan.startingSlots[0] ?? 0;
-    const energies = plan.roster.map((_player, index) =>
-      index === pointGuard ? FULL_COURT_TIRED_ENERGY - 0.05 : index === 5 ? 0.6 : 1,
-    );
-    const decision = planSubstitution(
-      snapshotOfPlan(plan, {
-        energies,
-        stintSeconds: plan.startingSlots.map(() => 600),
-      }),
-      EARLY,
-    );
+    const energies = plan.roster.map((_player, index) => (index === pointGuard ? FULL_COURT_TIRED_ENERGY - 0.05 : index === 5 ? 0.6 : 1));
+    const decision = planSubstitution(snapshotOfPlan(plan, { energies, stintSeconds: plan.startingSlots.map(() => 600) }), EARLY);
     expect(decision.kind).toBe('swap');
     if (decision.kind !== 'swap') return;
     expect(decision.reason).toBe('fatigue');
@@ -406,16 +360,8 @@ describe('substitution decisions', () => {
     const starters = roster.slice(0, 5).map((player) => player.playerId);
     const plan = resolveRotationPlan(roster, { startingFive: starters });
     const pointGuard = plan.startingSlots[0] ?? 0;
-    const energies = plan.roster.map((_player, index) =>
-      index === pointGuard ? 0.1 : index === 5 ? 0.2 : 1,
-    );
-    const decision = planSubstitution(
-      snapshotOfPlan(plan, {
-        energies,
-        stintSeconds: plan.startingSlots.map(() => 600),
-      }),
-      EARLY,
-    );
+    const energies = plan.roster.map((_player, index) => (index === pointGuard ? 0.1 : index === 5 ? 0.2 : 1));
+    const decision = planSubstitution(snapshotOfPlan(plan, { energies, stintSeconds: plan.startingSlots.map(() => 600) }), EARLY);
     expect(decision.kind).toBe('swap');
     if (decision.kind !== 'swap') return;
     expect(decision.reason).toBe('fatigue');
@@ -455,13 +401,7 @@ describe('substitution decisions', () => {
       closingFive,
       units: [{ name: 'Second Five', playerIds: closingFive, plannedMinutes: 6 }],
       rules: [
-        {
-          ruleId: 'foul',
-          kind: 'foul-trouble',
-          playerId: ids[0] ?? '',
-          foulLimit: 2,
-          replacementPlayerId: ids[5] ?? '',
-        },
+        { ruleId: 'foul', kind: 'foul-trouble', playerId: ids[0] ?? '', foulLimit: 2, replacementPlayerId: ids[5] ?? '' },
         {
           ruleId: 'closing',
           kind: 'closing-lineup',
@@ -473,9 +413,7 @@ describe('substitution decisions', () => {
     } as unknown as FullCourtRotationPlanInput;
     const automatic = resolveRotationPlan(roster, { startingFive, closingFive });
     const plan = resolveRotationPlan(roster, legacy);
-    expect(plan.units).toEqual([
-      { name: 'Second Five', rosterIndices: plan.closingSlots.slice(0, 5), plannedMinutes: 6 },
-    ]);
+    expect(plan.units).toEqual([{ name: 'Second Five', rosterIndices: plan.closingSlots.slice(0, 5), plannedMinutes: 6 }]);
     expect(plan.startingSlots).toEqual(automatic.startingSlots);
     expect(plan.closingSlots).toEqual(automatic.closingSlots);
     expect(plan.targetSeconds).toEqual(automatic.targetSeconds);
@@ -488,14 +426,10 @@ describe('substitution decisions', () => {
       legalWindow: true,
     };
     const stintSeconds = plan.startingSlots.map(() => 120);
-    expect(planSubstitution(snapshotOfPlan(plan, { stintSeconds }), secondQuarter).kind).toBe(
-      'none',
-    );
+    expect(planSubstitution(snapshotOfPlan(plan, { stintSeconds }), secondQuarter).kind).toBe('none');
 
     const fouls = plan.roster.map((_player, index) => (index === 0 ? 2 : 0));
-    expect(
-      planSubstitution(snapshotOfPlan(plan, { fouls }), { ...EARLY, legalWindow: true }).kind,
-    ).toBe('none');
+    expect(planSubstitution(snapshotOfPlan(plan, { fouls }), { ...EARLY, legalWindow: true }).kind).toBe('none');
 
     const closing = planSubstitution(snapshotOfPlan(plan), CLOSING);
     expect(closing.kind).toBe('swap');
@@ -519,9 +453,7 @@ describe('substitution decisions', () => {
       if (swap.kind !== 'swap') return;
       expect(swap.reason).toBe('fatigue');
       expect(swap.outIndex).toBe(tired);
-      const slots = snapshot.slots.map((slot, index) =>
-        index === swap.slot ? swap.inIndex : slot,
-      );
+      const slots = snapshot.slots.map((slot, index) => (index === swap.slot ? swap.inIndex : slot));
       expect(planSubstitution({ ...snapshot, slots }, CLOSING).kind).toBe('none');
     },
   );
@@ -529,13 +461,8 @@ describe('substitution decisions', () => {
   it('does not pull a starter before the minimum stint elapses', () => {
     const plan = resolveRotationPlan(fullCourtTestRoster('stint', 9));
     const out = plan.startingSlots[0] ?? 0;
-    const energies = plan.roster.map((_player, index) =>
-      index === out ? FULL_COURT_TIRED_ENERGY - 0.05 : 1,
-    );
-    const decision = planSubstitution(
-      snapshotOfPlan(plan, { energies, stintSeconds: plan.startingSlots.map(() => 30) }),
-      EARLY,
-    );
+    const energies = plan.roster.map((_player, index) => (index === out ? FULL_COURT_TIRED_ENERGY - 0.05 : 1));
+    const decision = planSubstitution(snapshotOfPlan(plan, { energies, stintSeconds: plan.startingSlots.map(() => 30) }), EARLY);
     expect(decision.kind).toBe('none');
   });
 
@@ -550,14 +477,9 @@ describe('substitution decisions', () => {
     const starSlot = plan.startingSlots.indexOf(0);
     expect(starSlot).toBeGreaterThanOrEqual(0);
 
-    const behind = plan.roster.map((_player, index) =>
-      index === 0 ? (plan.targetSeconds[0] ?? 0) : 0,
-    );
+    const behind = plan.roster.map((_player, index) => (index === 0 ? (plan.targetSeconds[0] ?? 0) : 0));
     const decision = planSubstitution(
-      snapshotOfPlan(plan, {
-        playedSeconds: behind,
-        stintSeconds: plan.startingSlots.map((index) => (index === 0 ? 900 : 10)),
-      }),
+      snapshotOfPlan(plan, { playedSeconds: behind, stintSeconds: plan.startingSlots.map((index) => (index === 0 ? 900 : 10)) }),
       EARLY,
     );
     expect(decision.kind).toBe('swap');
@@ -588,12 +510,8 @@ describe('substitution decisions', () => {
     if (capped === undefined) throw new Error('fixture missing');
     const plan = resolveRotationPlan(roster, { minuteLimits: { [capped.playerId]: 22 } });
     const cap = 22 * 60;
-    expect(fullCourtHardCapReached(plan, 0, cap - FULL_COURT_HARD_CAP_BUFFER_SECONDS - 1, 0)).toBe(
-      false,
-    );
-    expect(fullCourtHardCapReached(plan, 0, cap - FULL_COURT_HARD_CAP_BUFFER_SECONDS, 0)).toBe(
-      true,
-    );
+    expect(fullCourtHardCapReached(plan, 0, cap - FULL_COURT_HARD_CAP_BUFFER_SECONDS - 1, 0)).toBe(false);
+    expect(fullCourtHardCapReached(plan, 0, cap - FULL_COURT_HARD_CAP_BUFFER_SECONDS, 0)).toBe(true);
     expect(fullCourtHardCapReached(plan, 0, cap + 5 * 60 - 1, 4)).toBe(true);
     expect(fullCourtHardCapReached(plan, 0, cap + 3 * 60, 4)).toBe(false);
     expect(fullCourtHardCapReached(plan, 1, 48 * 60, 0)).toBe(false);
@@ -606,11 +524,7 @@ describe('substitution decisions', () => {
     const energies = plan.roster.map((_player, index) => (index === stuck ? 0 : 1));
     const emergency = plan.roster.map((_player, index) => index === stuck);
     const decision = planSubstitution(
-      snapshotOfPlan(plan, {
-        energies,
-        emergency,
-        stintSeconds: plan.startingSlots.map(() => 900),
-      }),
+      snapshotOfPlan(plan, { energies, emergency, stintSeconds: plan.startingSlots.map(() => 900) }),
       EARLY,
     );
     if (decision.kind === 'swap') expect(decision.outIndex).not.toBe(stuck);
@@ -618,10 +532,7 @@ describe('substitution decisions', () => {
 
   it('leaves a healthy rotation alone', () => {
     const plan = resolveRotationPlan(fullCourtTestRoster('healthy', 8));
-    const decision = planSubstitution(
-      snapshotOfPlan(plan, { stintSeconds: plan.startingSlots.map(() => 120) }),
-      EARLY,
-    );
+    const decision = planSubstitution(snapshotOfPlan(plan, { stintSeconds: plan.startingSlots.map(() => 120) }), EARLY);
     expect(decision.kind).toBe('none');
   });
 
@@ -633,11 +544,7 @@ describe('substitution decisions', () => {
     });
     const out = plan.startingSlots[3] ?? 0;
     const fouls = plan.roster.map((_player, index) => (index === out ? FULL_COURT_FOUL_LIMIT : 0));
-    const run = () =>
-      planSubstitution(
-        snapshotOfPlan(plan, { fouls, playedSeconds: plan.roster.map(() => 0) }),
-        EARLY,
-      );
+    const run = () => planSubstitution(snapshotOfPlan(plan, { fouls, playedSeconds: plan.roster.map(() => 0) }), EARLY);
     const first = run();
     const second = run();
     expect(first).toEqual(second);
@@ -652,12 +559,7 @@ describe('substitution decisions', () => {
   });
 
   it('empties the bench in a decided fourth quarter instead of closing with starters', () => {
-    const garbage: FullCourtRotationContext = {
-      globalSeconds: 2580,
-      period: 3,
-      periodSecondsRemaining: 300,
-      scoreMargin: 24,
-    };
+    const garbage: FullCourtRotationContext = { globalSeconds: 2580, period: 3, periodSecondsRemaining: 300, scoreMargin: 24 };
     expect(isGarbageTimeWindow(garbage)).toBe(true);
     // Tiered by clock: 25+ from 12:00 out, 20+ from 9:00 out, 15+ in the final 6:00.
     expect(isGarbageTimeWindow({ ...garbage, scoreMargin: 14 })).toBe(false);
@@ -670,11 +572,7 @@ describe('substitution decisions', () => {
     // margins (1990s shipped profile vs the 2020s baseline).
     expect(fullCourtEraMarginScale({ pace: 94.581, leagueTsPct: 0.5609 })).toBeCloseTo(1, 5);
     expect(fullCourtEraMarginScale({ pace: 95.017, leagueTsPct: 0.5207 })).toBeCloseTo(0.93, 2);
-    const scaled: FullCourtRotationContext = {
-      ...garbage,
-      scoreMargin: 18,
-      periodSecondsRemaining: 500,
-    };
+    const scaled: FullCourtRotationContext = { ...garbage, scoreMargin: 18, periodSecondsRemaining: 500 };
     expect(isGarbageTimeWindow(scaled)).toBe(false);
     expect(isGarbageTimeWindow({ ...scaled, garbageMarginScale: 0.85 })).toBe(true);
     expect(isGarbageTimeWindow({ ...scaled, garbageMarginScale: 1.1 })).toBe(false);
@@ -689,24 +587,17 @@ describe('substitution decisions', () => {
     }
 
     // Same margin too early in the quarter is not garbage time yet.
-    expect(
-      planSubstitution(snapshotOfPlan(plan), { ...garbage, periodSecondsRemaining: 600 }).kind,
-    ).toBe('none');
+    expect(planSubstitution(snapshotOfPlan(plan), { ...garbage, periodSecondsRemaining: 600 }).kind).toBe('none');
   });
 
   it('keeps the pace threshold generous enough for a 48-minute game', () => {
     const plan = resolveRotationPlan(fullCourtTestRoster('pace2', 8));
-    const expectedAtQuarter = plan.roster.map(
-      (_player, index) => (plan.targetSeconds[index] ?? 0) * 0.25,
-    );
+    const expectedAtQuarter = plan.roster.map((_player, index) => (plan.targetSeconds[index] ?? 0) * 0.25);
     const played = expectedAtQuarter.map((value) => value + FULL_COURT_PACE_DEVIATION_SECONDS - 1);
-    const decision = planSubstitution(
-      snapshotOfPlan(plan, {
-        playedSeconds: played,
-        stintSeconds: plan.startingSlots.map(() => 200),
-      }),
-      { ...EARLY, globalSeconds: FULL_COURT_REGULATION_SECONDS * 0.25 },
-    );
+    const decision = planSubstitution(snapshotOfPlan(plan, { playedSeconds: played, stintSeconds: plan.startingSlots.map(() => 200) }), {
+      ...EARLY,
+      globalSeconds: FULL_COURT_REGULATION_SECONDS * 0.25,
+    });
     expect(decision.kind).toBe('none');
   });
 });
@@ -718,35 +609,22 @@ describe('star staggering', () => {
     const first = ids[0];
     const second = ids[1];
     if (first === undefined || second === undefined) throw new Error('fixture missing');
-    const plan = resolveRotationPlan(
-      roster,
-      { startingFive: ids.slice(0, 5), staggerStars: true },
-      [],
-      { scorerPlayerIds: [first, second] },
-    );
+    const plan = resolveRotationPlan(roster, { startingFive: ids.slice(0, 5), staggerStars: true }, [], {
+      scorerPlayerIds: [first, second],
+    });
     return { roster, ids, plan };
   }
 
-  function paceSnapshot(
-    plan: FullCourtRotationPlan,
-    leadSeconds: number,
-  ): FullCourtRotationSnapshot {
+  function paceSnapshot(plan: FullCourtRotationPlan, leadSeconds: number): FullCourtRotationSnapshot {
     const playedSeconds = plan.roster.map(() => 0);
     playedSeconds[0] = (plan.targetSeconds[0] ?? 0) + leadSeconds;
     playedSeconds[1] = (plan.targetSeconds[1] ?? 0) + leadSeconds;
-    return snapshotOfPlan(plan, {
-      slots: [0, 2, 3, 4, 5],
-      playedSeconds,
-      stintSeconds: plan.startingSlots.map(() => 600),
-    });
+    return snapshotOfPlan(plan, { slots: [0, 2, 3, 4, 5], playedSeconds, stintSeconds: plan.startingSlots.map(() => 600) });
   }
 
   it('redirects a pace swap to the other assigned scorer', () => {
     const { ids, plan } = staggerFixture('stagger-redirect');
-    const decision = planSubstitution(
-      paceSnapshot(plan, FULL_COURT_PACE_DEVIATION_SECONDS + 60),
-      EARLY,
-    );
+    const decision = planSubstitution(paceSnapshot(plan, FULL_COURT_PACE_DEVIATION_SECONDS + 60), EARLY);
     expect(decision.kind).toBe('swap');
     if (decision.kind !== 'swap') return;
     expect(decision.reason).toBe('minute-target');
@@ -760,19 +638,13 @@ describe('star staggering', () => {
   it('leaves ordinary rotation choices alone when disabled or unassigned', () => {
     const { roster, ids, plan } = staggerFixture('stagger-disabled');
     const disabled = resolveRotationPlan(roster, { startingFive: ids.slice(0, 5) });
-    const unassigned = resolveRotationPlan(roster, {
-      startingFive: ids.slice(0, 5),
-      staggerStars: true,
-    });
+    const unassigned = resolveRotationPlan(roster, { startingFive: ids.slice(0, 5), staggerStars: true });
     expect(disabled.staggerStars).toBe(false);
     expect(unassigned.staggerStars).toBe(true);
     expect(unassigned.scorerIndices).toEqual([]);
 
     for (const candidate of [disabled, unassigned]) {
-      const decision = planSubstitution(
-        paceSnapshot(candidate, FULL_COURT_PACE_DEVIATION_SECONDS + 60),
-        EARLY,
-      );
+      const decision = planSubstitution(paceSnapshot(candidate, FULL_COURT_PACE_DEVIATION_SECONDS + 60), EARLY);
       expect(decision.kind).toBe('swap');
       if (decision.kind !== 'swap') continue;
       expect(decision.reason).toBe('minute-target');
@@ -807,13 +679,8 @@ describe('star staggering', () => {
         },
       ],
     } as unknown as FullCourtRotationPlanInput;
-    const plan = resolveRotationPlan(roster, legacy, [], {
-      scorerPlayerIds: [ids[0] ?? '', ids[1] ?? ''],
-    });
-    const decision = planSubstitution(
-      paceSnapshot(plan, FULL_COURT_PACE_DEVIATION_SECONDS + 60),
-      EARLY,
-    );
+    const plan = resolveRotationPlan(roster, legacy, [], { scorerPlayerIds: [ids[0] ?? '', ids[1] ?? ''] });
+    const decision = planSubstitution(paceSnapshot(plan, FULL_COURT_PACE_DEVIATION_SECONDS + 60), EARLY);
     expect(decision.kind).toBe('swap');
     if (decision.kind !== 'swap') return;
     expect(decision.reason).toBe('minute-target');
@@ -825,10 +692,7 @@ describe('star staggering', () => {
   it('lets a disqualification remove the last assigned scorer', () => {
     const { plan } = staggerFixture('stagger-foul');
     const fouls = plan.roster.map((_player, index) => (index === 0 ? FULL_COURT_FOUL_LIMIT : 0));
-    const decision = planSubstitution(
-      snapshotOfPlan(plan, { slots: [0, 2, 3, 4, 5], fouls }),
-      EARLY,
-    );
+    const decision = planSubstitution(snapshotOfPlan(plan, { slots: [0, 2, 3, 4, 5], fouls }), EARLY);
     expect(decision.kind).toBe('swap');
     if (decision.kind !== 'swap') return;
     expect(decision.reason).toBe('foul-out');
@@ -837,25 +701,13 @@ describe('star staggering', () => {
 
   it('keeps a tired last scorer when no fresher assigned scorer exists', () => {
     const { roster, ids } = staggerFixture('stagger-hold');
-    const availability = roster.map((player, index) => ({
-      playerId: player.playerId,
-      available: index !== 1,
-    }));
-    const plan = resolveRotationPlan(
-      roster,
-      { startingFive: ids.slice(0, 5), staggerStars: true },
-      availability,
-      { scorerPlayerIds: [ids[0] ?? '', ids[1] ?? ''] },
-    );
-    const energies = plan.roster.map((_player, index) =>
-      index === 0 ? FULL_COURT_TIRED_ENERGY - 0.05 : 1,
-    );
+    const availability = roster.map((player, index) => ({ playerId: player.playerId, available: index !== 1 }));
+    const plan = resolveRotationPlan(roster, { startingFive: ids.slice(0, 5), staggerStars: true }, availability, {
+      scorerPlayerIds: [ids[0] ?? '', ids[1] ?? ''],
+    });
+    const energies = plan.roster.map((_player, index) => (index === 0 ? FULL_COURT_TIRED_ENERGY - 0.05 : 1));
     const decision = planSubstitution(
-      snapshotOfPlan(plan, {
-        slots: [0, 2, 3, 4, 5],
-        energies,
-        stintSeconds: plan.startingSlots.map(() => 600),
-      }),
+      snapshotOfPlan(plan, { slots: [0, 2, 3, 4, 5], energies, stintSeconds: plan.startingSlots.map(() => 600) }),
       EARLY,
     );
     expect(decision.kind).toBe('none');
@@ -863,23 +715,12 @@ describe('star staggering', () => {
 
   it('lets an exhausted scorer leave when no assigned scorer is available', () => {
     const { roster, ids } = staggerFixture('stagger-tired');
-    const availability = roster.map((player, index) => ({
-      playerId: player.playerId,
-      available: index !== 1,
-    }));
-    const plan = resolveRotationPlan(
-      roster,
-      { startingFive: ids.slice(0, 5), staggerStars: true },
-      availability,
-      { scorerPlayerIds: [ids[0] ?? '', ids[1] ?? ''] },
-    );
-    const energies = plan.roster.map((_player, index) =>
-      index === 0 ? FULL_COURT_SEVERE_FATIGUE_ENERGY - 0.05 : 1,
-    );
-    const decision = planSubstitution(
-      snapshotOfPlan(plan, { energies, stintSeconds: plan.startingSlots.map(() => 600) }),
-      EARLY,
-    );
+    const availability = roster.map((player, index) => ({ playerId: player.playerId, available: index !== 1 }));
+    const plan = resolveRotationPlan(roster, { startingFive: ids.slice(0, 5), staggerStars: true }, availability, {
+      scorerPlayerIds: [ids[0] ?? '', ids[1] ?? ''],
+    });
+    const energies = plan.roster.map((_player, index) => (index === 0 ? FULL_COURT_SEVERE_FATIGUE_ENERGY - 0.05 : 1));
+    const decision = planSubstitution(snapshotOfPlan(plan, { energies, stintSeconds: plan.startingSlots.map(() => 600) }), EARLY);
     expect(decision.kind).toBe('swap');
     if (decision.kind !== 'swap') return;
     expect(decision.reason).toBe('fatigue');
@@ -890,10 +731,7 @@ describe('star staggering', () => {
 
   it('adds no substitution on a healthy dead ball', () => {
     const { plan } = staggerFixture('stagger-healthy');
-    const decision = planSubstitution(
-      snapshotOfPlan(plan, { stintSeconds: plan.startingSlots.map(() => 120) }),
-      EARLY,
-    );
+    const decision = planSubstitution(snapshotOfPlan(plan, { stintSeconds: plan.startingSlots.map(() => 120) }), EARLY);
     expect(decision.kind).toBe('none');
   });
 });
@@ -902,13 +740,9 @@ describe('rotation projection', () => {
   it('projects 240 team minutes and bounded end energy for a valid plan', () => {
     const roster = fullCourtTestRoster('projection', 9);
     const startingFive = roster.slice(0, 5).map((player) => player.playerId);
-    const minuteTargets = Object.fromEntries(
-      roster.map((player, index) => [player.playerId, index < 5 ? 36 : 15]),
-    );
+    const minuteTargets = Object.fromEntries(roster.map((player, index) => [player.playerId, index < 5 ? 36 : 15]));
     const projection = projectFullCourtRotation(roster, { startingFive, minuteTargets });
-    expect(projection.seconds.reduce((sum, seconds) => sum + seconds, 0)).toBe(
-      FULL_COURT_REGULATION_TEAM_SECONDS,
-    );
+    expect(projection.seconds.reduce((sum, seconds) => sum + seconds, 0)).toBe(FULL_COURT_REGULATION_TEAM_SECONDS);
     expect(projection.seconds.slice(0, 5).every((seconds) => seconds > 0)).toBe(true);
     expect(projection.energy.every((energy) => energy >= 0 && energy <= 1)).toBe(true);
     expect(projection.samples).toEqual([]);
@@ -917,18 +751,11 @@ describe('rotation projection', () => {
   it('shows a low-stamina heavy-minute plan losing minutes to fatigue', () => {
     const roster = fullCourtTestRoster('projection-fatigue', 9);
     const startingFive = roster.slice(0, 5).map((player) => player.playerId);
-    const minuteTargets = Object.fromEntries(
-      roster.map((player, index) => [player.playerId, index < 5 ? 46 : 2.5]),
-    );
-    const availability = (staminaRating: number) =>
-      roster.map((player) => ({ playerId: player.playerId, available: true, staminaRating }));
+    const minuteTargets = Object.fromEntries(roster.map((player, index) => [player.playerId, index < 5 ? 46 : 2.5]));
+    const availability = (staminaRating: number) => roster.map((player) => ({ playerId: player.playerId, available: true, staminaRating }));
     const starterSeconds = (projection: ReturnType<typeof projectFullCourtRotation>) =>
       projection.seconds.slice(0, 5).reduce((sum, seconds) => sum + seconds, 0);
-    const high = projectFullCourtRotation(
-      roster,
-      { startingFive, minuteTargets },
-      availability(95),
-    );
+    const high = projectFullCourtRotation(roster, { startingFive, minuteTargets }, availability(95));
     const low = projectFullCourtRotation(roster, { startingFive, minuteTargets }, availability(45));
     expect(starterSeconds(low)).toBeLessThan(starterSeconds(high));
   });

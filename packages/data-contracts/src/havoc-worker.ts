@@ -52,9 +52,7 @@ export const havocWorkerTapeRequestSchema = z.object({
 });
 export type HavocWorkerTapeRequest = z.infer<typeof havocWorkerTapeRequestSchema>;
 
-export const havocWorkerCancelRequestSchema = z.object({
-  ...workerEnvelopeShape(HAVOC_WORKER_WIRE_SCHEMA_VERSION, 'havoc-cancel'),
-});
+export const havocWorkerCancelRequestSchema = z.object({ ...workerEnvelopeShape(HAVOC_WORKER_WIRE_SCHEMA_VERSION, 'havoc-cancel') });
 
 export const havocWorkerRequestSchema = z.discriminatedUnion('type', [
   havocWorkerSimulateRequestSchema,
@@ -133,12 +131,7 @@ export const havocWorkerTapeMessageSchema = z.object({
 });
 export type HavocWorkerTapeMessage = z.infer<typeof havocWorkerTapeMessageSchema>;
 
-export const havocWorkerErrorCodeSchema = z.enum([
-  'invariant-failure',
-  'audit-failure',
-  'cancelled',
-  'internal',
-]);
+export const havocWorkerErrorCodeSchema = z.enum(['invariant-failure', 'audit-failure', 'cancelled', 'internal']);
 export const havocWorkerErrorMessageSchema = z.object({
   ...workerEnvelopeShape(HAVOC_WORKER_WIRE_SCHEMA_VERSION, 'havoc-error'),
   code: havocWorkerErrorCodeSchema,

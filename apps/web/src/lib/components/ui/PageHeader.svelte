@@ -7,13 +7,7 @@
     description = null,
     actions = null,
     class: className = '',
-  }: {
-    eyebrow: string;
-    title: string | Snippet;
-    description?: string | null;
-    actions?: Snippet | null;
-    class?: string;
-  } = $props();
+  }: { eyebrow: string; title: string | Snippet; description?: string | null; actions?: Snippet | null; class?: string } = $props();
 </script>
 
 <header class={['ui-page-header', className]}>

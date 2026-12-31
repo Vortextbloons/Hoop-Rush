@@ -8,31 +8,22 @@ const lowend = existsSync(lowendPath) ? JSON.parse(readFileSync(lowendPath, 'utf
 const cap = JSON.parse(readFileSync(resolve(root, 'perf-cap-rush-baseline.json'), 'utf8'));
 const universePath = resolve(root, 'perf-universe-baseline.json');
 const universe = existsSync(universePath) ? JSON.parse(readFileSync(universePath, 'utf8')) : null;
-const lat = JSON.parse(
-  readFileSync(resolve(root, 'tools/latency-harness/results/latest.json'), 'utf8'),
-);
+const lat = JSON.parse(readFileSync(resolve(root, 'tools/latency-harness/results/latest.json'), 'utf8'));
 
 const f2 = (n) => n.toFixed(2);
 const esc = (s) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
-function hbars(
-  rows,
-  { w = 640, barH = 16, gap = 5, colors = ['var(--chart-1)', 'var(--chart-2)'] } = {},
-) {
+function hbars(rows, { w = 640, barH = 16, gap = 5, colors = ['var(--chart-1)', 'var(--chart-2)'] } = {}) {
   const max = Math.max(...rows.flatMap((r) => r.values.map((v) => v.value)), 0.001);
   const labelW = 150;
   const valW = 86;
   const plotW = w - labelW - valW;
   const h = rows.length * (barH * 2 + gap) + 8;
   let x = 0;
-  const parts = [
-    `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" style="font-family:var(--font-sans)">`,
-  ];
+  const parts = [`<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" style="font-family:var(--font-sans)">`];
   for (const row of rows) {
     const y = x;
-    parts.push(
-      `<text x="0" y="${y + barH - 4}" font-size="12" fill="var(--foreground)">${esc(row.label)}</text>`,
-    );
+    parts.push(`<text x="0" y="${y + barH - 4}" font-size="12" fill="var(--foreground)">${esc(row.label)}</text>`);
     row.values.forEach((v, i) => {
       const bw = Math.max(1.5, (v.value / max) * plotW);
       const by = y + i * barH + 2;
@@ -86,9 +77,7 @@ const phaseNames = [
 const phaseRows = balanced
   ? phaseNames.map((name) => ({
       label: name,
-      values: [
-        { value: balanced.phases[name].medianMs, text: `${f2(balanced.phases[name].medianMs)} ms` },
-      ],
+      values: [{ value: balanced.phases[name].medianMs, text: `${f2(balanced.phases[name].medianMs)} ms` }],
     }))
   : [];
 
@@ -114,10 +103,7 @@ const universeRows = universe
   ? [...universePhaseKeys, ...universeSeasonKeys].map((key) => ({
       label: key,
       values: [
-        {
-          value: universe.phases[key].medianMs,
-          text: `${f2(universe.phases[key].medianMs)} ms med`,
-        },
+        { value: universe.phases[key].medianMs, text: `${f2(universe.phases[key].medianMs)} ms med` },
         { value: universe.phases[key].p95Ms, text: `${f2(universe.phases[key].p95Ms)} ms p95` },
       ],
     }))
@@ -273,16 +259,6 @@ const html = `<!doctype html>
 const out = resolve(root, 'perf-dashboard.html');
 writeFileSync(out, html, 'utf8');
 console.log('wrote', out, html.length, 'bytes');
-console.log(
-  'singleGame median',
-  engine.singleGame.medianMs,
-  'challenge82',
-  engine.challenge82.medianMs,
-);
-console.log(
-  'cap balanced total',
-  balanced?.phases?.total?.medianMs,
-  'premium total',
-  capPolicies[1]?.phases?.total?.medianMs,
-);
+console.log('singleGame median', engine.singleGame.medianMs, 'challenge82', engine.challenge82.medianMs);
+console.log('cap balanced total', balanced?.phases?.total?.medianMs, 'premium total', capPolicies[1]?.phases?.total?.medianMs);
 console.log('latency stages', (lat.stages ?? []).length, 'generatedAt', lat.generatedAt);

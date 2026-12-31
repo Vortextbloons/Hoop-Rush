@@ -20,10 +20,7 @@ export interface RecordedGameOutput {
   result: GameResult;
   tape: GameTapeEvent[];
 }
-export function simulateRecordedGame(
-  input: GameSimulationInput,
-  context: EngineContext,
-): RecordedGameOutput {
+export function simulateRecordedGame(input: GameSimulationInput, context: EngineContext): RecordedGameOutput {
   const tape: GameTapeEvent[] = [];
   let previousHome = emptyLines();
   let previousAway = emptyLines();
@@ -32,12 +29,8 @@ export function simulateRecordedGame(
   let index = 0;
   const observers: GameObservers = {
     onTrip: (observation) => {
-      const homeDeltas = observation.homeLines.map((line, slot) =>
-        lineDelta(line, previousHome[slot] ?? []),
-      );
-      const awayDeltas = observation.awayLines.map((line, slot) =>
-        lineDelta(line, previousAway[slot] ?? []),
-      );
+      const homeDeltas = observation.homeLines.map((line, slot) => lineDelta(line, previousHome[slot] ?? []));
+      const awayDeltas = observation.awayLines.map((line, slot) => lineDelta(line, previousAway[slot] ?? []));
       const trip: GameTapeTrip = {
         kind: 'trip',
         index,
@@ -61,13 +54,7 @@ export function simulateRecordedGame(
       previousAwayTeam = [...observation.awayTeamLine] as GameTapeStatLine;
     },
     onPeriod: (observation) => {
-      tape.push({
-        kind: 'period',
-        index,
-        period: observation.period,
-        homeScore: observation.homeScore,
-        awayScore: observation.awayScore,
-      });
+      tape.push({ kind: 'period', index, period: observation.period, homeScore: observation.homeScore, awayScore: observation.awayScore });
       index += 1;
     },
   };

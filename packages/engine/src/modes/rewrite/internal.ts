@@ -1,4 +1,10 @@
-import { type RewriteLeagueTeam, type LeaguePlayoffFinish, type RewritePlayer, type RewriteRunState, type RewriteScenario } from '@hoop-rush/data-contracts';
+import {
+  type RewriteLeagueTeam,
+  type LeaguePlayoffFinish,
+  type RewritePlayer,
+  type RewriteRunState,
+  type RewriteScenario,
+} from '@hoop-rush/data-contracts';
 import { clamp, round1, round2 } from '../../domain/math.ts';
 import { playoffHomeTeamIdOf, seriesWinnerOf, seriesWinsOf, winsNeededForBestOf } from '../../league/playoffs.ts';
 import { leagueGameStrain, leagueInjuryProbability, recoverLeagueFatigue } from '../../league/health.ts';
@@ -33,11 +39,7 @@ export function rewriteInjuryProbability(
   return leagueInjuryProbability(player, minutes, fatigue, gapDays, trainingLoadHigh);
 }
 
-export function recoverRewriteFatigue(
-  fatigue: number,
-  days: number,
-  recoveryFocus: boolean,
-): number {
+export function recoverRewriteFatigue(fatigue: number, days: number, recoveryFocus: boolean): number {
   return recoverLeagueFatigue(fatigue, days, recoveryFocus);
 }
 
@@ -49,10 +51,7 @@ export function overallOf(player: RewritePlayer): number {
   return overallOfPlayer(player);
 }
 
-export function playerById(
-  scenario: RewriteScenario,
-  playerId: string,
-): { player: RewritePlayer; team: RewriteLeagueTeam } | undefined {
+export function playerById(scenario: RewriteScenario, playerId: string): { player: RewritePlayer; team: RewriteLeagueTeam } | undefined {
   for (const team of scenario.teams) {
     const player = team.roster.find((candidate) => candidate.playerId === playerId);
     if (player !== undefined) return { player, team };
@@ -158,9 +157,7 @@ export function computeRewriteStandings(
     state.games,
     { qualifiedPerConference: 8 },
   );
-  const teamById = new Map<string, RewriteLeagueTeam>(
-    scenario.teams.map((team) => [team.teamId, team]),
-  );
+  const teamById = new Map<string, RewriteLeagueTeam>(scenario.teams.map((team) => [team.teamId, team]));
   const withScenario = (row: (typeof standings.east)[number]): RewriteStandingRowInternal => {
     const team = teamById.get(row.teamId);
     return {
@@ -184,10 +181,7 @@ export function computeRewriteStandings(
       streak: row.streak,
     };
   };
-  return {
-    east: standings.east.map(withScenario),
-    west: standings.west.map(withScenario),
-  };
+  return { east: standings.east.map(withScenario), west: standings.west.map(withScenario) };
 }
 
 export function userRegularRecord(
@@ -198,10 +192,7 @@ export function userRegularRecord(
   return { wins: record.wins, losses: record.losses, gamesPlayed: record.gamesPlayed };
 }
 
-export function deriveUserPlayoffFinish(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-): LeaguePlayoffFinish {
+export function deriveUserPlayoffFinish(state: RewriteRunState, scenario: RewriteScenario): LeaguePlayoffFinish {
   if (state.playoffs.userFinish !== null) return state.playoffs.userFinish;
   if (state.playoffs.championTeamId === scenario.teamId) return 'champion';
   for (const series of state.playoffs.series) {
@@ -226,9 +217,5 @@ export function userPlayoffRecord(
   scenario: RewriteScenario,
 ): { wins: number; losses: number; pointDifferential: number } {
   const record = teamRecordOfGames(state.games, scenario.teamId, { phase: 'playoff' });
-  return {
-    wins: record.wins,
-    losses: record.losses,
-    pointDifferential: record.pointDifferential,
-  };
+  return { wins: record.wins, losses: record.losses, pointDifferential: record.pointDifferential };
 }

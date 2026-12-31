@@ -67,7 +67,5 @@ export function derivePlayoffPerformance(
 export function loadPlayoffAdjustments(season: string): Map<string, PlayoffAdjustment> {
   const path = join(NBA_ROOT, season, 'postseason-adjustments.json');
   if (!fileExists(path)) return new Map();
-  return new Map(
-    Object.entries(z.record(z.string(), playoffAdjustmentSchema).parse(readJson(path))),
-  );
+  return new Map(Object.entries(z.record(z.string(), playoffAdjustmentSchema).parse(readJson(path))));
 }

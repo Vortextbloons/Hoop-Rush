@@ -1,5 +1,18 @@
 import type { EraSimulationProfile, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
-import { ACTION_TYPES, actionWeights, buildActionStartTables, defenderBase, passProbability, teamInitiatorWeights, teammateShotWeightsFor, zonePrep, type ActionStartTables, type DefenderBase, type TeammateShots, type ZonePrep } from './usage.ts';
+import {
+  ACTION_TYPES,
+  actionWeights,
+  buildActionStartTables,
+  defenderBase,
+  passProbability,
+  teamInitiatorWeights,
+  teammateShotWeightsFor,
+  zonePrep,
+  type ActionStartTables,
+  type DefenderBase,
+  type TeammateShots,
+  type ZonePrep,
+} from './usage.ts';
 import { buildWeightedPickTable, type WeightedPickTable } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { teamSpacing, twoPointAnchorFactor } from './shooting.ts';
@@ -8,7 +21,14 @@ import { rebounderWeights, teamMean } from './rebounding.ts';
 import { foulerWeights, freeThrowProbability, freeThrowShooterWeights } from './fouls.ts';
 import { responsibilityModifiersForSlot } from './position-responsibilities.ts';
 import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './constants.ts';
-import { baselineAttemptsPer36, finishingDemand, OFFENSIVE_ALLOCATION_VERSION, shotVolumePenalty, teamFieldGoalAttemptsPer36, type FinishingDemand } from './offense.ts';
+import {
+  baselineAttemptsPer36,
+  finishingDemand,
+  OFFENSIVE_ALLOCATION_VERSION,
+  shotVolumePenalty,
+  teamFieldGoalAttemptsPer36,
+  type FinishingDemand,
+} from './offense.ts';
 export function enginePlayerKey(player: SimulationPlayer): string {
   return player.playerVersionId ?? player.playerId;
 }
@@ -21,12 +41,7 @@ export interface TeamPrepOptions {
   reboundMeanReach?: (player: SimulationPlayer) => number;
 }
 export interface TeamPrep {
-  offense: {
-    version: string;
-    demands: FinishingDemand[];
-    creatorShares: number[];
-    shotShares: number[];
-  };
+  offense: { version: string; demands: FinishingDemand[]; creatorShares: number[]; shotShares: number[] };
   slotByPlayerId: Map<string, number>;
   responsibilitySlots: readonly number[];
   keyOf: (player: SimulationPlayer) => string;
@@ -66,10 +81,7 @@ interface PlayerStaticPrep {
   readonly actionPickTablesBySlot: Map<number, ActionStartTables>;
 }
 
-const playerStaticPrepCache = new WeakMap<
-  EraSimulationProfile,
-  WeakMap<SimulationPlayer, PlayerStaticPrep>
->();
+const playerStaticPrepCache = new WeakMap<EraSimulationProfile, WeakMap<SimulationPlayer, PlayerStaticPrep>>();
 
 function playerStaticPrepFor(
   player: SimulationPlayer,
@@ -149,8 +161,7 @@ function computeShotShares(input: {
     const actions = actionWeightsByPlayer.get(key) ?? [];
     const total = actions.reduce((sum, weight) => sum + weight, 0);
     ACTION_TYPES.forEach((_, actionIndex) => {
-      const mass =
-        ((creatorShares[index] ?? 0) * (actions[actionIndex] ?? 0)) / Math.max(1e-9, total);
+      const mass = ((creatorShares[index] ?? 0) * (actions[actionIndex] ?? 0)) / Math.max(1e-9, total);
       const pass = passPByPlayer.get(key)?.[actionIndex] ?? 0;
       shotShares[index] = (shotShares[index] ?? 0) + mass * (1 - pass);
       const receivers = input.teammateShotsByPlayer.get(key)?.byAction[actionIndex];
@@ -159,8 +170,7 @@ function computeShotShares(input: {
         const slot = input.slotByPlayerId.get(keyOf(receiver));
         if (slot === undefined) return;
         shotShares[slot] =
-          (shotShares[slot] ?? 0) +
-          (mass * pass * (receivers.weights[receiverIndex] ?? 0)) / Math.max(1e-9, receiverTotal);
+          (shotShares[slot] ?? 0) + (mass * pass * (receivers.weights[receiverIndex] ?? 0)) / Math.max(1e-9, receiverTotal);
       });
     });
   });
@@ -183,10 +193,7 @@ function volumePenaltiesFor(input: {
   input.players.forEach((player, index) => {
     const demand = input.demands[index];
     if (demand === undefined) return;
-    const baselineAtt36 =
-      demand.source === 'tendency'
-        ? demand.attemptsPer36 * fallbackScale
-        : baselineAttemptsPer36(demand);
+    const baselineAtt36 = demand.source === 'tendency' ? demand.attemptsPer36 * fallbackScale : baselineAttemptsPer36(demand);
     penalties.set(
       input.keyOf(player),
       shotVolumePenalty({
@@ -204,15 +211,9 @@ function volumePenaltiesFor(input: {
  * allocation fields. Tactics/hierarchy rewrites call this so forced volume
  * is priced the same way prepareTeam prices lineup-driven volume.
  */
-export function withShotVolumePenalties(
-  prep: TeamPrep,
-  players: readonly SimulationPlayer[],
-  profile: EraSimulationProfile,
-): TeamPrep {
+export function withShotVolumePenalties(prep: TeamPrep, players: readonly SimulationPlayer[], profile: EraSimulationProfile): TeamPrep {
   const creatorTotal = prep.initiatorWeights.reduce((sum, weight) => sum + weight, 0);
-  const creatorShares = prep.initiatorWeights.map(
-    (weight) => weight / Math.max(1e-9, creatorTotal),
-  );
+  const creatorShares = prep.initiatorWeights.map((weight) => weight / Math.max(1e-9, creatorTotal));
   const shotShares = computeShotShares({
     players,
     keyOf: prep.keyOf,
@@ -226,25 +227,13 @@ export function withShotVolumePenalties(
   return {
     ...prep,
     offense: { ...prep.offense, creatorShares, shotShares },
-    volumePenalty: volumePenaltiesFor({
-      players,
-      keyOf: prep.keyOf,
-      demands: prep.offense.demands,
-      shotShares,
-      teamFgaPer36,
-    }),
+    volumePenalty: volumePenaltiesFor({ players, keyOf: prep.keyOf, demands: prep.offense.demands, shotShares, teamFgaPer36 }),
   };
 }
 
-export function prepareTeam(
-  team: SimulationTeam,
-  profile: EraSimulationProfile,
-  options: TeamPrepOptions = {},
-): TeamPrep {
+export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile, options: TeamPrepOptions = {}): TeamPrep {
   const players = team.players;
-  const responsibilitySlots = players.map(
-    (player, index) => options.responsibilitySlotOf?.(player, index) ?? index,
-  );
+  const responsibilitySlots = players.map((player, index) => options.responsibilitySlotOf?.(player, index) ?? index);
   const keyOf = options.keyOf ?? enginePlayerKey;
   const evidenceOf = options.evidenceOf;
   const slotByPlayerId = new Map<string, number>();
@@ -279,16 +268,11 @@ export function prepareTeam(
     twoPointAnchorByPlayer.set(key, p.twoPointAnchor);
     const demand = finishingDemand(player, evidence);
     demands.push(demand);
-    finishingWeights.push(
-      (demand.attemptsPer36 / allocation.neutralAttemptsPer36) **
-        allocation.finishingDemandExponent,
-    );
+    finishingWeights.push((demand.attemptsPer36 / allocation.neutralAttemptsPer36) ** allocation.finishingDemandExponent);
     pressureTotal += p.pressure;
     stealTotal += player.ratings.steal;
   }
-  const demandByKey = new Map(
-    players.map((player, index) => [keyOf(player), finishingWeights[index] ?? 0]),
-  );
+  const demandByKey = new Map(players.map((player, index) => [keyOf(player), finishingWeights[index] ?? 0]));
   const teammateListsByKey = new Map<string, SimulationPlayer[]>();
   for (const player of players) {
     const key = keyOf(player);
@@ -301,22 +285,14 @@ export function prepareTeam(
     const key = keyOf(player);
     const teammates = teammateListsByKey.get(key) ?? [];
     const byAction = ACTION_TYPES.map((action) =>
-      teammateShotWeightsFor(
-        teammates,
-        action,
-        positionModifiersByPlayer,
-        keyOf,
-        (receiver) => demandByKey.get(keyOf(receiver)) ?? 0,
-      ),
+      teammateShotWeightsFor(teammates, action, positionModifiersByPlayer, keyOf, (receiver) => demandByKey.get(keyOf(receiver)) ?? 0),
     );
     teammateShotsByPlayer.set(key, { byAction });
     passPByPlayer.set(
       key,
       ACTION_TYPES.map((action, actionIndex) => {
         const stylePass = passProbability(player, action);
-        const self =
-          ((finishingWeights[index] ?? 0) * Math.max(1, players.length - 1) * (1 - stylePass)) /
-          stylePass;
+        const self = ((finishingWeights[index] ?? 0) * Math.max(1, players.length - 1) * (1 - stylePass)) / stylePass;
         const peers = byAction[actionIndex]?.pickTable.total ?? 0;
         return peers / Math.max(1e-9, self + peers);
       }),
@@ -336,13 +312,7 @@ export function prepareTeam(
     slotByPlayerId,
   });
   const teamFgaPer36 = teamFieldGoalAttemptsPer36(profile);
-  const volumePenalty = volumePenaltiesFor({
-    players,
-    keyOf,
-    demands,
-    shotShares,
-    teamFgaPer36,
-  });
+  const volumePenalty = volumePenaltiesFor({ players, keyOf, demands, shotShares, teamFgaPer36 });
   const offensiveRebounderWeights = rebounderWeights(
     team,
     true,
@@ -373,24 +343,15 @@ export function prepareTeam(
     actionPickTables: actionPickTablesByPlayer,
     teammateShots: teammateShotsByPlayer,
     rebounderWeights: [offensiveRebounderWeights, defensiveRebounderWeights],
-    rebounderPickTables: [
-      buildWeightedPickTable(offensiveRebounderWeights),
-      buildWeightedPickTable(defensiveRebounderWeights),
-    ],
+    rebounderPickTables: [buildWeightedPickTable(offensiveRebounderWeights), buildWeightedPickTable(defensiveRebounderWeights)],
     foulerWeights: teamFoulerWeights,
     foulerPickTable: buildWeightedPickTable(teamFoulerWeights),
     freeThrowShooterWeights: teamFreeThrowShooterWeights,
     freeThrowShooterPickTable: buildWeightedPickTable(teamFreeThrowShooterWeights),
     stealerWeights: teamStealerWeights,
     stealerPickTable: buildWeightedPickTable(teamStealerWeights),
-    offensiveReboundMean: teamMean(team, 'offensiveRebound', {
-      reachOf: options.reboundMeanReach,
-      divisor,
-    }),
-    defensiveReboundMean: teamMean(team, 'defensiveRebound', {
-      reachOf: options.reboundMeanReach,
-      divisor,
-    }),
+    offensiveReboundMean: teamMean(team, 'offensiveRebound', { reachOf: options.reboundMeanReach, divisor }),
+    defensiveReboundMean: teamMean(team, 'defensiveRebound', { reachOf: options.reboundMeanReach, divisor }),
     pressure: pressureTotal / Math.max(1e-9, divisor),
     stealAbility: stealTotal / Math.max(1e-9, divisor),
     spacing: teamSpacing(team),
@@ -398,12 +359,7 @@ export function prepareTeam(
     twoPointAnchor: twoPointAnchorByPlayer,
     volumePenalty,
     positionModifiers: positionModifiersByPlayer,
-    defenderBase: defenderBase(
-      team,
-      positionModifiersByPlayer,
-      keyOf,
-      (index) => responsibilitySlots[index] ?? index,
-    ),
+    defenderBase: defenderBase(team, positionModifiersByPlayer, keyOf, (index) => responsibilitySlots[index] ?? index),
     freeThrowP,
     passP: passPByPlayer,
   };

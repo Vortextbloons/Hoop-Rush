@@ -30,23 +30,14 @@
   const face = $derived(
     sharedArt === null
       ? null
-      : faceEntryFor(sharedArt, {
-          playerId: mvp.playerId,
-          playerVersionId: mvp.playerVersionId,
-          displayName: mvp.displayName,
-        }),
+      : faceEntryFor(sharedArt, { playerId: mvp.playerId, playerVersionId: mvp.playerVersionId, displayName: mvp.displayName }),
   );
 </script>
 
 <MvpCard label="Your Havoc MVP" name={mvp.displayName} position={mvp.slot} data-havoc-mvp>
   {#snippet portrait()}
     {#if sharedArt !== null && face !== null}
-      <PlayerPortrait
-        player={face}
-        manifest={sharedArt.manifest}
-        size="fill"
-        fallbackInitials={initialsOf(mvp.displayName)}
-      />
+      <PlayerPortrait player={face} manifest={sharedArt.manifest} size="fill" fallbackInitials={initialsOf(mvp.displayName)} />
     {:else}
       <span class="havoc-mvp-initials" aria-hidden="true">{initialsOf(mvp.displayName)}</span>
     {/if}
@@ -78,9 +69,8 @@
     />
   </StatGrid>
   <p class="mt-3 text-xs leading-relaxed text-muted-foreground">
-    Index = {formula}. Each slot's starter, replacement, and clone totals are included; the highest
-    gain wins. Ties use the mutated index, then draft order. The index is a transparent award rule,
-    not exact causal value.
+    Index = {formula}. Each slot's starter, replacement, and clone totals are included; the highest gain wins. Ties use the mutated index,
+    then draft order. The index is a transparent award rule, not exact causal value.
   </p>
 </Disclosure>
 

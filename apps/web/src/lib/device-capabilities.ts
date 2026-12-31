@@ -27,17 +27,8 @@ export function detectLowEndDevice(): boolean {
   try {
     const nav = navigator as NavigatorWithHints;
     if (nav.connection?.saveData === true) return true;
-    if (
-      typeof nav.deviceMemory === 'number' &&
-      nav.deviceMemory > 0 &&
-      nav.deviceMemory < LOW_DEVICE_MEMORY_GB
-    )
-      return true;
-    if (
-      typeof nav.hardwareConcurrency === 'number' &&
-      nav.hardwareConcurrency > 0 &&
-      nav.hardwareConcurrency <= LOW_HARDWARE_CONCURRENCY
-    )
+    if (typeof nav.deviceMemory === 'number' && nav.deviceMemory > 0 && nav.deviceMemory < LOW_DEVICE_MEMORY_GB) return true;
+    if (typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency > 0 && nav.hardwareConcurrency <= LOW_HARDWARE_CONCURRENCY)
       return true;
     if (prefersReducedMotion()) return true;
     return false;
@@ -120,9 +111,7 @@ export function deferIdle(work: () => void, timeoutMs = 2000): void {
   setTimeout(work, 0);
 }
 
-export function isLiteModeActive(
-  preference: LiteModePreference = readLiteModePreference(),
-): boolean {
+export function isLiteModeActive(preference: LiteModePreference = readLiteModePreference()): boolean {
   if (preference === 'on') return true;
   if (preference === 'off') return false;
   return detectLowEndDevice();

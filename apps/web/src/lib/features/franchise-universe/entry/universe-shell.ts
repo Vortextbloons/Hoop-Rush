@@ -20,8 +20,7 @@ export type UniverseVariant = UniverseKind;
 export type UniverseShellTab = 'home' | 'team' | 'office' | 'league' | 'history';
 
 /** Controller tab values today; the shell maps onto these, never vice versa. */
-export type UniverseControllerTab =
-  'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
+export type UniverseControllerTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
 /**
  * League/History in-tab sections are owned by the league/history peer
  * (`LeagueSection` / `HistorySection` in hot-seat/hot-seat-league.ts): the
@@ -36,7 +35,7 @@ export function leagueSectionDeepLink(tab: UniverseControllerTab): 'news' | null
 
 export function historySectionDeepLink(tab: UniverseControllerTab): 'awards' | null {
   return tab === 'awards' ? 'awards' : null;
-}/** Anything carrying the canonical top-level variant field. */
+} /** Anything carrying the canonical top-level variant field. */
 export type UniverseVariantSource = Pick<UniverseState, 'variant'>;
 
 /** The run's variant via the engine helper (absent -> 'hot-seat'). */
@@ -54,12 +53,7 @@ export interface UniverseVariantBrand {
 
 export function variantBrand(kind: UniverseVariant): UniverseVariantBrand {
   const shortLabel = UNIVERSE_KIND_LABELS[kind];
-  return {
-    kind,
-    label: `${FRANCHISE_UNIVERSE_NAME} · ${shortLabel}`,
-    shortLabel,
-    blurb: UNIVERSE_KIND_BLURBS[kind],
-  };
+  return { kind, label: `${FRANCHISE_UNIVERSE_NAME} · ${shortLabel}`, shortLabel, blurb: UNIVERSE_KIND_BLURBS[kind] };
 }
 
 export function brandOfRun(run: UniverseVariantSource): UniverseVariantBrand {
@@ -84,14 +78,9 @@ export function showsChallengeReport(kind: UniverseVariant): boolean {
 }
 
 /** "Year 2 of 4" on the Hot Seat clock; open-ended "Year 2" everywhere else. */
-export function clockLabelForRun(
-  run: Pick<UniverseState, 'seasonYear' | 'header'>,
-  kind: UniverseVariant,
-): string {
+export function clockLabelForRun(run: Pick<UniverseState, 'seasonYear' | 'header'>, kind: UniverseVariant): string {
   const seasonIndex = run.seasonYear - run.header.startedSeasonYear + 1;
-  return showsSeasonClock(kind)
-    ? `Year ${String(seasonIndex)} of ${String(run.header.clockYears)}`
-    : `Year ${String(seasonIndex)}`;
+  return showsSeasonClock(kind) ? `Year ${String(seasonIndex)} of ${String(run.header.clockYears)}` : `Year ${String(seasonIndex)}`;
 }
 
 /**
@@ -112,10 +101,7 @@ export interface UniverseRunBriefing {
 export function runBriefing(kind: UniverseVariant): UniverseRunBriefing {
   switch (kind) {
     case 'hot-seat':
-      return {
-        title: 'Owner mandate',
-        copy: UNIVERSE_KIND_BLURBS[kind],
-      };
+      return { title: 'Owner mandate', copy: UNIVERSE_KIND_BLURBS[kind] };
     case 'fantasy-draft':
       return {
         title: 'Fantasy Draft',
@@ -138,11 +124,7 @@ function parseHexColor(value: string): { r: number; g: number; b: number } | nul
       .split('')
       .map((char) => char + char)
       .join('');
-  return {
-    r: Number.parseInt(hex.slice(0, 2), 16),
-    g: Number.parseInt(hex.slice(2, 4), 16),
-    b: Number.parseInt(hex.slice(4, 6), 16),
-  };
+  return { r: Number.parseInt(hex.slice(0, 2), 16), g: Number.parseInt(hex.slice(2, 4), 16), b: Number.parseInt(hex.slice(4, 6), 16) };
 }
 
 function relativeLuminance(rgb: { r: number; g: number; b: number }): number {
@@ -167,16 +149,12 @@ export function inkForBackground(background: string): string {
   const bg = relativeLuminance(rgb);
   const light = relativeLuminance(parseHexColor(LIGHT_INK) ?? { r: 247, g: 249, b: 252 });
   const dark = relativeLuminance(parseHexColor(DARK_INK) ?? { r: 9, g: 11, b: 15 });
-  const contrastWith = (lum: number): number =>
-    (Math.max(lum, bg) + 0.05) / (Math.min(lum, bg) + 0.05);
+  const contrastWith = (lum: number): number => (Math.max(lum, bg) + 0.05) / (Math.min(lum, bg) + 0.05);
   return contrastWith(light) >= contrastWith(dark) ? LIGHT_INK : DARK_INK;
 }
 
 /** Inline theme vars from the run's actual team colors (never a scenario default). */
-export function themeVarsForTeamColors(colors: {
-  readonly primary: string;
-  readonly secondary: string;
-}): string {
+export function themeVarsForTeamColors(colors: { readonly primary: string; readonly secondary: string }): string {
   return `--hs-rim:${colors.primary};--hs-rim-2:${colors.secondary};--hs-rim-ink:${inkForBackground(colors.primary)};--ui-accent:${colors.primary};--ui-accent-2:${colors.secondary};--ui-accent-ink:var(--hs-rim-ink);--ui-accent-text:var(--hs-rim-text);--ui-accent-soft:color-mix(in oklab, ${colors.primary} 16%, transparent);--ui-accent-border:color-mix(in oklab, ${colors.primary} 52%, transparent);`;
 }
 

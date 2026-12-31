@@ -8,12 +8,7 @@
     message,
     tone = 'negative',
     homeLink = false,
-  }: {
-    title: string;
-    message: string;
-    tone?: 'negative' | 'destructive';
-    homeLink?: boolean;
-  } = $props();
+  }: { title: string; message: string; tone?: 'negative' | 'destructive'; homeLink?: boolean } = $props();
 </script>
 
 <Alert tone="danger" data-error-tone={tone}>

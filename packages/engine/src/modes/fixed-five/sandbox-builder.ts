@@ -12,39 +12,19 @@ export interface FixedFiveCandidate {
   eraId: string;
 }
 export interface SandboxBuilderState {
-  placements: Array<{
-    playerId: PlayerId;
-    slotIndex: SlotIndex;
-    playerVersionId?: string;
-  }>;
+  placements: Array<{ playerId: PlayerId; slotIndex: SlotIndex; playerVersionId?: string }>;
   locked: boolean;
 }
 export type SandboxBuilderCommand =
-  | {
-      kind: 'sandbox-place';
-      playerId: PlayerId;
-      slotIndex: SlotIndex;
-    }
-  | {
-      kind: 'sandbox-reposition';
-      playerId: PlayerId;
-      slotIndex: SlotIndex;
-    }
-  | {
-      kind: 'sandbox-remove';
-      slotIndex: SlotIndex;
-    }
-  | {
-      kind: 'sandbox-lock';
-    };
+  | { kind: 'sandbox-place'; playerId: PlayerId; slotIndex: SlotIndex }
+  | { kind: 'sandbox-reposition'; playerId: PlayerId; slotIndex: SlotIndex }
+  | { kind: 'sandbox-remove'; slotIndex: SlotIndex }
+  | { kind: 'sandbox-lock' };
 const FALLBACK_POSITIONS: Position[] = ['PG'];
 export function createSandboxBuilder(): SandboxBuilderState {
   return { placements: [], locked: false };
 }
-function candidateById(
-  pool: readonly FixedFiveCandidate[],
-  playerId: PlayerId,
-): FixedFiveCandidate | null {
+function candidateById(pool: readonly FixedFiveCandidate[], playerId: PlayerId): FixedFiveCandidate | null {
   return pool.find((c) => c.playerId === playerId) ?? null;
 }
 function candidateForPlacement(
@@ -67,11 +47,7 @@ function openSlots(state: SandboxBuilderState): SlotIndex[] {
 }
 export function selectionKeepsFeasibility(
   pool: readonly FixedFiveCandidate[],
-  placed: ReadonlyArray<{
-    playerId: PlayerId;
-    slotIndex: SlotIndex;
-    playerVersionId?: string;
-  }>,
+  placed: ReadonlyArray<{ playerId: PlayerId; slotIndex: SlotIndex; playerVersionId?: string }>,
 ): boolean {
   const usedIds = new Set<string>();
   for (const p of placed) {
@@ -97,11 +73,7 @@ export function selectionKeepsFeasibility(
   const open = ([0, 1, 2, 3, 4] as SlotIndex[]).filter((s) => !occupiedSlots.has(s));
   const tryFill = (slotIdx: number, chosen: FixedFiveCandidate[]): boolean => {
     if (slotIdx === open.length) {
-      const full: Array<{
-        playerId: PlayerId;
-        slotIndex: SlotIndex;
-        playerVersionId?: string;
-      }> = [];
+      const full: Array<{ playerId: PlayerId; slotIndex: SlotIndex; playerVersionId?: string }> = [];
       for (const p of placed) full.push(p);
       for (const c of chosen) {
         const slotAt = open[chosen.indexOf(c)];
@@ -135,11 +107,7 @@ export function selectionKeepsFeasibility(
 }
 function assignLineupFeasible(
   pool: readonly FixedFiveCandidate[],
-  placed: ReadonlyArray<{
-    playerId: PlayerId;
-    slotIndex: SlotIndex;
-    playerVersionId?: string;
-  }>,
+  placed: ReadonlyArray<{ playerId: PlayerId; slotIndex: SlotIndex; playerVersionId?: string }>,
 ): boolean {
   const occupied = new Set(placed.map((p) => p.slotIndex));
   const open = ([0, 1, 2, 3, 4] as SlotIndex[]).filter((s) => !occupied.has(s));
@@ -161,12 +129,7 @@ function assignLineupFeasible(
           const slotIndex = usedList.indexOf(id);
           const slotFor = open[slotIndex];
           if (slotFor === undefined) throw new Error('sandbox feasibility ran out of slots');
-          return {
-            playerId: id,
-            slotIndex: slotFor,
-            playerVersionId: c?.playerVersionId,
-            positions: c?.positions ?? FALLBACK_POSITIONS,
-          };
+          return { playerId: id, slotIndex: slotFor, playerVersionId: c?.playerVersionId, positions: c?.positions ?? FALLBACK_POSITIONS };
         }),
       ];
       void trial;
@@ -199,9 +162,7 @@ export function applySandboxBuilderCommand(
     const withoutSlot = state.placements.filter((p) => p.slotIndex !== command.slotIndex);
     const next = [...withoutSlot, { playerId: command.playerId, slotIndex: command.slotIndex }];
     if (!selectionKeepsFeasibility(pool, next)) {
-      throw new Error(
-        `placing ${command.playerId} in slot ${String(command.slotIndex)} leaves no legal completion`,
-      );
+      throw new Error(`placing ${command.playerId} in slot ${String(command.slotIndex)} leaves no legal completion`);
     }
     return { placements: [...next].sort((a, b) => a.slotIndex - b.slotIndex), locked: false };
   }
@@ -214,30 +175,18 @@ export function applySandboxBuilderCommand(
       state.placements.map((placement) => {
         const placed = candidateById(pool, placement.playerId);
         if (!placed) throw new Error(`unknown player ${placement.playerId}`);
-        return {
-          playerId: placement.playerId,
-          positions: placed.positions,
-          slotIndex: placement.slotIndex,
-        };
+        return { playerId: placement.playerId, positions: placed.positions, slotIndex: placement.slotIndex };
       }),
       { playerId: candidate.playerId, positions: candidate.positions },
       command.slotIndex,
     );
     if (plan === null) {
-      throw new Error(
-        `no legal reposition for ${command.playerId} to slot ${String(command.slotIndex)}`,
-      );
+      throw new Error(`no legal reposition for ${command.playerId} to slot ${String(command.slotIndex)}`);
     }
-    return {
-      placements: plan.placements.sort((a, b) => a.slotIndex - b.slotIndex),
-      locked: false,
-    };
+    return { placements: plan.placements.sort((a, b) => a.slotIndex - b.slotIndex), locked: false };
   }
   if (command.kind === 'sandbox-remove') {
-    return {
-      placements: state.placements.filter((p) => p.slotIndex !== command.slotIndex),
-      locked: false,
-    };
+    return { placements: state.placements.filter((p) => p.slotIndex !== command.slotIndex), locked: false };
   }
   if (nextIsFull(state) && selectionKeepsFeasibility(pool, state.placements)) {
     return { ...state, locked: true };
@@ -253,10 +202,7 @@ export interface SandboxSafeMove {
   slotIndex: SlotIndex;
   selectionScore: number;
 }
-export function enumerateSandboxSafeMoves(
-  pool: readonly FixedFiveCandidate[],
-  state: SandboxBuilderState,
-): SandboxSafeMove[] {
+export function enumerateSandboxSafeMoves(pool: readonly FixedFiveCandidate[], state: SandboxBuilderState): SandboxSafeMove[] {
   if (state.locked) return [];
   const used = new Set(state.placements.map((p) => p.playerId));
   const open = openSlots(state);
@@ -277,8 +223,7 @@ export function enumerateSandboxSafeMoves(
   }
   return moves.sort((a, b) => {
     if (b.selectionScore !== a.selectionScore) return b.selectionScore - a.selectionScore;
-    if (a.playerVersionId !== b.playerVersionId)
-      return a.playerVersionId < b.playerVersionId ? -1 : 1;
+    if (a.playerVersionId !== b.playerVersionId) return a.playerVersionId < b.playerVersionId ? -1 : 1;
     return a.slotIndex - b.slotIndex;
   });
 }

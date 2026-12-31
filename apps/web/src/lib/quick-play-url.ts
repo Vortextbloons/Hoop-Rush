@@ -13,11 +13,7 @@ export interface UrlStateValidation {
 }
 export type QuickPlayHref = `/classic?${string}`;
 const SLOT_PATTERN = /^([^@]+)@([^/]+)\/([^/]+)$/;
-export function parseQuickPlayUrl(
-  url: URL,
-  manifest: HoopRushManifest | null,
-  index: PlayersIndex | null,
-): UrlStateValidation {
+export function parseQuickPlayUrl(url: URL, manifest: HoopRushManifest | null, index: PlayersIndex | null): UrlStateValidation {
   if (manifest === null && index === null) {
     return { ok: false, state: null, error: 'Data is still loading.' };
   }
@@ -69,18 +65,9 @@ export function parseQuickPlayUrl(
   if (index !== null) {
     const rows: PlayersIndexEntry[] = [];
     for (const slot of slots) {
-      const entry = index.players.find(
-        (p) =>
-          p.playerId === slot.playerId &&
-          p.franchiseId === slot.franchiseId &&
-          p.eraId === slot.eraId,
-      );
+      const entry = index.players.find((p) => p.playerId === slot.playerId && p.franchiseId === slot.franchiseId && p.eraId === slot.eraId);
       if (!entry) {
-        return {
-          ok: false,
-          state: null,
-          error: `Some drafted players are not in the players index: ${slot.playerId}.`,
-        };
+        return { ok: false, state: null, error: `Some drafted players are not in the players index: ${slot.playerId}.` };
       }
       rows.push(entry);
     }
@@ -94,26 +81,15 @@ export function parseQuickPlayUrl(
     });
     if (!validation.ok) {
       const issue = validation.issues[0];
-      return {
-        ok: false,
-        state: null,
-        error: issue ? `Lineup is not legal: ${issue.message}` : 'Lineup is not legal.',
-      };
+      return { ok: false, state: null, error: issue ? `Lineup is not legal: ${issue.message}` : 'Lineup is not legal.' };
     }
   }
-  return {
-    ok: true,
-    state: { slots, seed },
-    error: null,
-  };
+  return { ok: true, state: { slots, seed }, error: null };
 }
 export function buildQuickPlaySandboxHref(slots: RunPlayerSelection[]): QuickPlayHref {
   const params = new URLSearchParams();
   params.set('variant', 'sandbox');
-  params.set(
-    'slots',
-    slots.map((slot) => `${slot.playerId}@${slot.franchiseId}/${slot.eraId}`).join(','),
-  );
+  params.set('slots', slots.map((slot) => `${slot.playerId}@${slot.franchiseId}/${slot.eraId}`).join(','));
   return `/classic?${params.toString()}`;
 }
 export function generateSeed(): Seed {

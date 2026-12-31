@@ -2,10 +2,7 @@ import type { ProjectionModelArtifact, ProjectionWeakness } from '@hoop-rush/dat
 export interface WeaknessComponentValues {
   [code: string]: number;
 }
-export function identifyWeaknesses(
-  model: ProjectionModelArtifact,
-  values: WeaknessComponentValues,
-): ProjectionWeakness[] {
+export function identifyWeaknesses(model: ProjectionModelArtifact, values: WeaknessComponentValues): ProjectionWeakness[] {
   const weaknesses: ProjectionWeakness[] = [];
   for (const policy of model.weaknesses) {
     const value = values[policy.code];
@@ -17,11 +14,7 @@ export function identifyWeaknesses(
       severity: policy.severity,
       threshold: policy.threshold,
       value,
-      evidence: [
-        policy.message
-          .replaceAll('{value}', value.toFixed(1))
-          .replaceAll('{threshold}', String(policy.threshold)),
-      ],
+      evidence: [policy.message.replaceAll('{value}', value.toFixed(1)).replaceAll('{threshold}', String(policy.threshold))],
     });
   }
   return weaknesses;

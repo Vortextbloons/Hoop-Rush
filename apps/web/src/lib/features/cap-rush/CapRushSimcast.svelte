@@ -11,27 +11,17 @@
   import { capRushPlaybackItems } from './cap-rush-playback.js';
   import type { CapRushSeasonController } from './cap-rush-season-state.svelte.js';
   import { GamecastPlaybackLifecycle } from '#lib/gamecast/gamecast-playback-lifecycle.svelte.js';
-  import {
-    gamecastBattlePlaybackFold,
-    type GamecastBattlePlaybackItem,
-  } from '#lib/gamecast/gamecast-battle-playback.js';
-  import {
-    gamecastBattleLiveBoxFold,
-    gamecastBattleFinalBoxes,
-  } from '#lib/gamecast/gamecast-battle-view.js';
+  import { gamecastBattlePlaybackFold, type GamecastBattlePlaybackItem } from '#lib/gamecast/gamecast-battle-playback.js';
+  import { gamecastBattleLiveBoxFold, gamecastBattleFinalBoxes } from '#lib/gamecast/gamecast-battle-view.js';
   import GamecastBattleBox from '#lib/gamecast/GamecastBattleBox.svelte';
-  import GamecastLivePanels, {
-    type GamecastLivePanelRow,
-    type GamecastLivePanelSide,
-  } from '#lib/gamecast/GamecastLivePanels.svelte';
+  import GamecastLivePanels, { type GamecastLivePanelRow, type GamecastLivePanelSide } from '#lib/gamecast/GamecastLivePanels.svelte';
   import GamecastPlaybackControls from '#lib/gamecast/GamecastPlaybackControls.svelte';
   import { formatHavocClock, havocPeriodLabel } from '#lib/features/havoc/havoc-presentation.js';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
 
-  let { controller, art = null }: { controller: CapRushSeasonController; art?: CapRushArt | null } =
-    $props();
+  let { controller, art = null }: { controller: CapRushSeasonController; art?: CapRushArt | null } = $props();
   let boxOpen = $state(false);
   const playback = $derived(controller.playback);
   let itemsTape: unknown = null;
@@ -51,12 +41,7 @@
   });
   const cursor = $derived(playback?.evidence.cursor ?? 0);
   const playbackClock = new GamecastPlaybackLifecycle(
-    () => ({
-      total: items.length,
-      maxCursor: items.length,
-      cursor,
-      seek: (next) => controller.seekPlayback(next),
-    }),
+    () => ({ total: items.length, maxCursor: items.length, cursor, seek: (next) => controller.seekPlayback(next) }),
     () => controller.error === null,
   );
   const paused = $derived(playbackClock.paused);
@@ -85,9 +70,7 @@
     new Map(
       playback === null
         ? []
-        : [...playback.result.home.participants, ...playback.result.away.participants].map(
-            (line) => [line.instanceId, line.displayName],
-          ),
+        : [...playback.result.home.participants, ...playback.result.away.participants].map((line) => [line.instanceId, line.displayName]),
     ),
   );
   const context = $derived({
@@ -127,11 +110,7 @@
     }));
   });
   const leader = $derived(
-    localBox?.score === opponentBox?.score
-      ? null
-      : (localBox?.score ?? 0) > (opponentBox?.score ?? 0)
-        ? 'local'
-        : 'opponent',
+    localBox?.score === opponentBox?.score ? null : (localBox?.score ?? 0) > (opponentBox?.score ?? 0) ? 'local' : 'opponent',
   );
 
   let windowItems: readonly GamecastBattlePlaybackItem[] | null = null;
@@ -159,10 +138,7 @@
       }
     }
     windowCursor = count;
-    return {
-      possessions: { ...windowPossessions },
-      possession: windowPossession,
-    };
+    return { possessions: { ...windowPossessions }, possession: windowPossession };
   });
   const possession = $derived(playbackWindow.possession);
 
@@ -182,18 +158,8 @@
   {#snippet scoreboard()}
     <GamecastScoreboardHeader
       teams={[
-        {
-          key: 'local',
-          label: 'You',
-          score: localBox?.score ?? 0,
-          side: localBox?.side,
-        },
-        {
-          key: 'opponent',
-          label: 'Opponent',
-          score: opponentBox?.score ?? 0,
-          side: opponentBox?.side,
-        },
+        { key: 'local', label: 'You', score: localBox?.score ?? 0, side: localBox?.side },
+        { key: 'opponent', label: 'Opponent', score: opponentBox?.score ?? 0, side: opponentBox?.side },
       ]}
       {leader}
       complete={finished}
@@ -212,8 +178,7 @@
       {/snippet}
       {#snippet teamDetail(_side, entry)}
         {@const box = entry.key === 'local' ? localBox : opponentBox}
-        {@const teamId =
-          playback === null || box === undefined ? '' : playback.result[box.side].teamId}
+        {@const teamId = playback === null || box === undefined ? '' : playback.result[box.side].teamId}
         {@const identity = art?.teamFor(teamId)}
         <span class="simcast-team-name">
           {#if identity && art}<TeamLogo
@@ -263,8 +228,7 @@
     {/if}
     <GamecastLivePanels {sides}>
       {#snippet avatar(row)}
-        {@const face =
-          row.sourcePlayerId === undefined ? null : art?.faceForPlayerId(row.sourcePlayerId)}
+        {@const face = row.sourcePlayerId === undefined ? null : art?.faceForPlayerId(row.sourcePlayerId)}
         {#if face && art}<PlayerPortrait
             manifest={art.manifest}
             player={face}

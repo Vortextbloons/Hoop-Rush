@@ -5,10 +5,7 @@ function evidence(text: string): string {
   return text.length <= 250 ? text : text.slice(0, 250);
 }
 
-export function evaluateRewriteAchievements(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-): AchievementUnlock[] {
+export function evaluateRewriteAchievements(state: RewriteRunState, scenario: RewriteScenario): AchievementUnlock[] {
   const unlocks: Array<{ id: RewriteAchievementId; evidence: string }> = [];
   const add = (id: RewriteAchievementId, text: string): void => {
     unlocks.push({ id, evidence: evidence(text) });
@@ -16,27 +13,15 @@ export function evaluateRewriteAchievements(
   const fidelity = rewriteFidelity(state, scenario);
   const completed = state.status === 'completed';
   if (fidelity.champion) {
-    add(
-      'rewrite-takeover',
-      `Won the ${scenario.seasonKey} championship with the ${scenario.teamName}.`,
-    );
+    add('rewrite-takeover', `Won the ${scenario.seasonKey} championship with the ${scenario.teamName}.`);
     if (scenario.realChampion) {
-      add(
-        'rewrite-banner',
-        `Raised another banner in a real-champion scenario (${scenario.seasonKey} ${scenario.teamName}).`,
-      );
+      add('rewrite-banner', `Raised another banner in a real-champion scenario (${scenario.seasonKey} ${scenario.teamName}).`);
     }
     if (state.playbookMastery >= 95) {
-      add(
-        'rewrite-peak-title',
-        `Won the title at ${String(Math.round(state.playbookMastery))}% Playbook Mastery (peak form).`,
-      );
+      add('rewrite-peak-title', `Won the title at ${String(Math.round(state.playbookMastery))}% Playbook Mastery (peak form).`);
     }
     if (fidelity.revisionist) {
-      add(
-        'rewrite-revisionist',
-        `Won the title running ${state.coaching.systemId} instead of the native ${scenario.nativeSystem}.`,
-      );
+      add('rewrite-revisionist', `Won the title running ${state.coaching.systemId} instead of the native ${scenario.nativeSystem}.`);
     }
     if (fidelity.dominantPostseason) {
       add(
@@ -46,10 +31,7 @@ export function evaluateRewriteAchievements(
     }
   }
   if (fidelity.wins > scenario.realWins && scenario.realWins >= 70) {
-    add(
-      'rewrite-record-breaker',
-      `Beat a ${String(scenario.realWins)}-win real team's record with ${String(fidelity.wins)} wins.`,
-    );
+    add('rewrite-record-breaker', `Beat a ${String(scenario.realWins)}-win real team's record with ${String(fidelity.wins)} wins.`);
   }
   if (completed && fidelity.stamp === 'matched') {
     add(
@@ -67,17 +49,11 @@ export function evaluateRewriteAchievements(
     const awards = rewriteAwards(state, scenario).awards;
     const rookie = awards.find((award) => award.id === 'rookie-of-the-year');
     if (rookie?.winner?.teamId === scenario.teamId && rookie.winner.playerId !== null) {
-      add(
-        'rewrite-rookie-of-the-year',
-        `${rookie.winner.displayName} won Rookie of the Year with the ${scenario.teamName}.`,
-      );
+      add('rewrite-rookie-of-the-year', `${rookie.winner.displayName} won Rookie of the Year with the ${scenario.teamName}.`);
     }
     const coach = awards.find((award) => award.id === 'coach-of-the-year');
     if (coach?.winner?.teamId === scenario.teamId) {
-      add(
-        'rewrite-coach-of-the-year',
-        `${coach.winner.displayName} won Coach of the Year with the ${scenario.teamName}.`,
-      );
+      add('rewrite-coach-of-the-year', `${coach.winner.displayName} won Coach of the Year with the ${scenario.teamName}.`);
     }
   }
   return unlocks;

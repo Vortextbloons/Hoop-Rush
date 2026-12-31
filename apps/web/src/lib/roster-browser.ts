@@ -2,16 +2,7 @@ import type { PlayersIndexEntry, PlayerSeasonStats, RosterDetailsEntry } from '@
 import { oneDecimal, percentOneDecimal } from './format';
 export type RosterRow = PlayersIndexEntry & { detail: RosterDetailsEntry | null };
 export type RosterListItem<T = RosterRow> =
-  | {
-      type: 'group';
-      franchiseId: string;
-      eraId: string;
-      count: number;
-    }
-  | {
-      type: 'player';
-      player: T;
-    };
+  { type: 'group'; franchiseId: string; eraId: string; count: number } | { type: 'player'; player: T };
 export interface RosterColumn {
   key: string;
   label: string;
@@ -20,17 +11,7 @@ export interface RosterColumn {
   hideBelow?: 'md' | 'lg';
 }
 export type RosterSortId =
-  | 'none'
-  | 'name'
-  | 'overall'
-  | 'offense'
-  | 'defense'
-  | 'points'
-  | 'per'
-  | 'season'
-  | 'team'
-  | 'decade'
-  | 'position';
+  'none' | 'name' | 'overall' | 'offense' | 'defense' | 'points' | 'per' | 'season' | 'team' | 'decade' | 'position';
 export type RosterSortDirection = 'asc' | 'desc';
 export function defaultDirection(sortId: RosterSortId): RosterSortDirection {
   switch (sortId) {
@@ -54,13 +35,7 @@ export interface RosterFilters {
   position: 'PG' | 'SG' | 'SF' | 'PF' | 'C' | null;
   query: string;
 }
-const POSITION_ORDER: Readonly<Record<string, number>> = {
-  PG: 0,
-  SG: 1,
-  SF: 2,
-  PF: 3,
-  C: 4,
-};
+const POSITION_ORDER: Readonly<Record<string, number>> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
 const textCollator = new Intl.Collator();
 const lowercaseNameCache = new WeakMap<PlayersIndexEntry, string>();
 export function lowercaseName(row: PlayersIndexEntry): string {
@@ -75,11 +50,7 @@ function seasonStartYear(seasonKey: string): number {
   return Number.parseInt(seasonKey, 10);
 }
 function compareName(a: PlayersIndexEntry, b: PlayersIndexEntry): number {
-  return (
-    textCollator.compare(a.lastName, b.lastName) ||
-    textCollator.compare(a.firstName, b.firstName) ||
-    0
-  );
+  return textCollator.compare(a.lastName, b.lastName) || textCollator.compare(a.firstName, b.firstName) || 0;
 }
 function compareBy<T>(
   rows: RosterRow[],
@@ -96,11 +67,7 @@ function compareBy<T>(
 function compareNumber(a: number, b: number): number {
   return a - b;
 }
-function compareDetailBy(
-  rows: RosterRow[],
-  value: (detail: RosterDetailsEntry) => number,
-  direction: RosterSortDirection,
-): RosterRow[] {
+function compareDetailBy(rows: RosterRow[], value: (detail: RosterDetailsEntry) => number, direction: RosterSortDirection): RosterRow[] {
   const sign = direction === 'asc' ? 1 : -1;
   return [...rows].sort((a, b) => {
     if (!a.detail || !b.detail) {
@@ -114,11 +81,7 @@ function compareDetailBy(
 function compareText(a: string, b: string): number {
   return textCollator.compare(a, b);
 }
-export function sortRoster(
-  rows: RosterRow[],
-  sortId: RosterSortId,
-  direction: RosterSortDirection,
-): RosterRow[] {
+export function sortRoster(rows: RosterRow[], sortId: RosterSortId, direction: RosterSortDirection): RosterRow[] {
   switch (sortId) {
     case 'none':
       return [...rows];
@@ -141,12 +104,7 @@ export function sortRoster(
     case 'decade':
       return compareBy(rows, (r) => r.eraId, direction, compareText);
     case 'position':
-      return compareBy(
-        rows,
-        (r) => POSITION_ORDER[r.positionsPlayable[0] ?? ''] ?? 99,
-        direction,
-        compareNumber,
-      );
+      return compareBy(rows, (r) => POSITION_ORDER[r.positionsPlayable[0] ?? ''] ?? 99, direction, compareNumber);
   }
 }
 export function filterRoster(rows: RosterRow[], filters: RosterFilters): RosterRow[] {
@@ -163,10 +121,7 @@ export function filterRoster(rows: RosterRow[], filters: RosterFilters): RosterR
       (!query || lowercaseName(row).includes(query)),
   );
 }
-export function paginateGroupedRows<T extends PlayersIndexEntry>(
-  rows: T[],
-  count: number,
-): RosterListItem<T>[] {
+export function paginateGroupedRows<T extends PlayersIndexEntry>(rows: T[], count: number): RosterListItem<T>[] {
   const counts = new Map<string, number>();
   for (const row of rows) {
     const key = `${row.franchiseId}/${row.eraId}`;
@@ -179,12 +134,7 @@ export function paginateGroupedRows<T extends PlayersIndexEntry>(
     const key = `${row.franchiseId}/${row.eraId}`;
     if (!seen.has(key)) {
       seen.add(key);
-      page.push({
-        type: 'group',
-        franchiseId: row.franchiseId,
-        eraId: row.eraId,
-        count: counts.get(key) ?? 0,
-      });
+      page.push({ type: 'group', franchiseId: row.franchiseId, eraId: row.eraId, count: counts.get(key) ?? 0 });
       if (players >= count) break;
     }
     page.push({ type: 'player', player: row });

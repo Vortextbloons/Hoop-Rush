@@ -56,9 +56,7 @@
       firstScroll = false;
       return;
     }
-    const target = [...stripEl.querySelectorAll('[data-item-id]')].find(
-      (entry) => entry.getAttribute('data-item-id') === id,
-    );
+    const target = [...stripEl.querySelectorAll('[data-item-id]')].find((entry) => entry.getAttribute('data-item-id') === id);
     target?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   });
 
@@ -93,22 +91,10 @@
       {@render featured(featuredItem)}
 
       <div class="scenario-stage-arrows">
-        <Button
-          variant="surface"
-          class="scenario-stage-arrow"
-          tabindex={-1}
-          aria-label="Previous era"
-          onclick={() => step(-1)}
-        >
+        <Button variant="surface" class="scenario-stage-arrow" tabindex={-1} aria-label="Previous era" onclick={() => step(-1)}>
           <ChevronLeft size={20} />
         </Button>
-        <Button
-          variant="surface"
-          class="scenario-stage-arrow"
-          tabindex={-1}
-          aria-label="Next era"
-          onclick={() => step(1)}
-        >
+        <Button variant="surface" class="scenario-stage-arrow" tabindex={-1} aria-label="Next era" onclick={() => step(1)}>
           <ChevronRight size={20} />
         </Button>
       </div>
@@ -123,14 +109,7 @@
       {/if}
     </div>
 
-    <div
-      class="scenario-strip"
-      role="listbox"
-      aria-label={stripLabel}
-      tabindex="0"
-      onkeydown={handleKeydown}
-      bind:this={stripEl}
-    >
+    <div class="scenario-strip" role="listbox" aria-label={stripLabel} tabindex="0" onkeydown={handleKeydown} bind:this={stripEl}>
       {#each items as item, index (getId(item))}
         {@const selected = getId(item) === selectedId}
         <Button
@@ -181,8 +160,7 @@
       radial-gradient(
         70% 110% at 78% 42%,
         color-mix(in oklab, var(--scenario-accent, var(--rw-accent, #d4f536)) 62%, transparent) 0%,
-        color-mix(in oklab, var(--scenario-accent-2, var(--rw-accent-2, #f5b82e)) 28%, transparent)
-          48%,
+        color-mix(in oklab, var(--scenario-accent-2, var(--rw-accent-2, #f5b82e)) 28%, transparent) 48%,
         transparent 80%
       ),
       linear-gradient(
@@ -198,11 +176,7 @@
     inset: -30% -10% auto auto;
     width: 65%;
     height: 160%;
-    background: repeating-linear-gradient(
-      -28deg,
-      rgb(255 255 255 / 0.03) 0 18px,
-      transparent 18px 46px
-    );
+    background: repeating-linear-gradient(-28deg, rgb(255 255 255 / 0.03) 0 18px, transparent 18px 46px);
     mask-image: radial-gradient(circle at 70% 50%, black 15%, transparent 72%);
     -webkit-mask-image: radial-gradient(circle at 70% 50%, black 15%, transparent 72%);
   }

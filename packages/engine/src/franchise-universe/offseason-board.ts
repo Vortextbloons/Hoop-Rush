@@ -1,6 +1,20 @@
 import { universeOffseasonBoardSchema } from '@hoop-rush/data-contracts';
-import type { UniverseOffseasonBoard, UniverseOffseasonExtensionCandidate, UniverseOffseasonState, UniverseState } from '@hoop-rush/data-contracts';
-import { agentFocusForMotivation, extensionSalaryDollars, extensionYearsRemaining, isEarlyExtensionEligible, patienceBandFor, projectRoleForPlayer, roleFromPromise, roleUtilityFor } from '../offseason/index.ts';
+import type {
+  UniverseOffseasonBoard,
+  UniverseOffseasonExtensionCandidate,
+  UniverseOffseasonState,
+  UniverseState,
+} from '@hoop-rush/data-contracts';
+import {
+  agentFocusForMotivation,
+  extensionSalaryDollars,
+  extensionYearsRemaining,
+  isEarlyExtensionEligible,
+  patienceBandFor,
+  projectRoleForPlayer,
+  roleFromPromise,
+  roleUtilityFor,
+} from '../offseason/index.ts';
 import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../offseason/market.ts';
 import { clamp, compareIds } from './util.ts';
 import { _currentWaveOf } from './offseason-session.ts';
@@ -12,10 +26,7 @@ function buildCapSheetForBoard(state: UniverseState, session: UniverseOffseasonS
   return _payscaleForTeam(state, session, state.userTeamId).capSheet;
 }
 
-export function _boardFromSession(
-  state: UniverseState,
-  session: UniverseOffseasonState,
-): UniverseOffseasonBoard {
+export function _boardFromSession(state: UniverseState, session: UniverseOffseasonState): UniverseOffseasonBoard {
   if (state.offseason === null) throw new Error('hot seat offseason: session missing');
   const capSheet = buildCapSheetForBoard(state, session);
   const pendingOptions = session.pendingOptions.map((entry) => ({
@@ -28,9 +39,7 @@ export function _boardFromSession(
   const userRoster = state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort(
-      (left, right) =>
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-        compareIds(left.playerId, right.playerId),
+      (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
     );
   const extensionByPlayer = new Map<string, (typeof session.extensions)[number]>();
   for (const entry of session.extensions) extensionByPlayer.set(entry.playerId, entry);
@@ -47,21 +56,13 @@ export function _boardFromSession(
       overall: clamp(Math.round(player.summaryRatings.overallRating), 40, 100),
       salaryDollars: player.contract.salaryDollars,
       yearsRemaining: player.contract.yearsRemaining,
-      expectedSalaryDollars: extensionSalaryDollars(
-        tradePlayer,
-        state.seasonYear,
-        state.header.startedSeasonYear,
-      ),
+      expectedSalaryDollars: extensionSalaryDollars(tradePlayer, state.seasonYear, state.header.startedSeasonYear),
       offeredYearsRemaining: extensionYearsRemaining(tradePlayer),
       patience: player.starPatience,
       band: patienceBandFor(player.starPatience),
       offered: existing !== undefined,
       accepted: existing === undefined ? null : existing.accepted,
-      reason:
-        existing?.reason ??
-        (eligible
-          ? 'Eligible for an early extension offer.'
-          : 'Not eligible for an early extension.'),
+      reason: existing?.reason ?? (eligible ? 'Eligible for an early extension offer.' : 'Not eligible for an early extension.'),
     });
   }
   const signedPlayerIds = new Set(session.signings.map((signing) => signing.playerId));
@@ -69,12 +70,8 @@ export function _boardFromSession(
   for (const offer of session.userOffers) {
     if (offer.teamId === state.userTeamId) userOfferByPlayer.set(offer.playerId, offer);
   }
-  const negotiationByPlayer = new Map(
-    (session.negotiations ?? []).map((entry) => [entry.playerId, entry] as const),
-  );
-  const userRolePlayers = _rosterRolePlayers(
-    state.players.filter((player) => player.teamId === state.userTeamId),
-  );
+  const negotiationByPlayer = new Map((session.negotiations ?? []).map((entry) => [entry.playerId, entry] as const));
+  const userRolePlayers = _rosterRolePlayers(state.players.filter((player) => player.teamId === state.userTeamId));
   const freeAgents = [...session.freeAgents]
     .sort(
       (left, right) =>
@@ -89,32 +86,17 @@ export function _boardFromSession(
       const negotiation = negotiationByPlayer.get(fa.player.playerId) ?? null;
       const scores = _pitchScoresForTeam(state, fa, state.userTeamId);
       const userRole = projectRoleForPlayer(tradePlayer, userRolePlayers);
-      const userPitch = _pitchForTeam(
-        state,
-        fa,
-        state.userTeamId,
-        userRole,
-        negotiation?.rolePromise,
-        scores,
-      );
+      const userPitch = _pitchForTeam(state, fa, state.userTeamId, userRole, negotiation?.rolePromise, scores);
       const effectiveUserRole =
         userPitch.role !== undefined
-          ? roleFromPromise({
-              role: userPitch.role,
-              ...(userPitch.minutes === undefined ? {} : { minutes: userPitch.minutes }),
-            })
+          ? roleFromPromise({ role: userPitch.role, ...(userPitch.minutes === undefined ? {} : { minutes: userPitch.minutes }) })
           : userRole;
       const focus = agentFocusForMotivation(fa.motivation);
       const focusScore =
         focus === 'money'
           ? userOffer === undefined
             ? 40
-            : Math.min(
-                100,
-                Math.round(
-                  (userOffer.firstYearSalaryDollars / Math.max(1, fa.expectedSalaryDollars)) * 100,
-                ),
-              )
+            : Math.min(100, Math.round((userOffer.firstYearSalaryDollars / Math.max(1, fa.expectedSalaryDollars)) * 100))
           : focus === 'role'
             ? Math.round(roleUtilityFor(effectiveUserRole))
             : focus === 'contender'
@@ -143,24 +125,14 @@ export function _boardFromSession(
                 firstYearSalaryDollars: userOffer.firstYearSalaryDollars,
                 years: userOffer.years,
                 option: userOffer.option,
-                ...(userOffer.raisePercent === undefined
-                  ? {}
-                  : { raisePercent: userOffer.raisePercent }),
-                ...(userOffer.noTradeClause === undefined
-                  ? {}
-                  : { noTradeClause: userOffer.noTradeClause }),
+                ...(userOffer.raisePercent === undefined ? {} : { raisePercent: userOffer.raisePercent }),
+                ...(userOffer.noTradeClause === undefined ? {} : { noTradeClause: userOffer.noTradeClause }),
               },
         pitch: {
           money:
             userOffer === undefined
               ? 40
-              : Math.min(
-                  100,
-                  Math.round(
-                    (userOffer.firstYearSalaryDollars / Math.max(1, fa.expectedSalaryDollars)) *
-                      100,
-                  ),
-                ),
+              : Math.min(100, Math.round((userOffer.firstYearSalaryDollars / Math.max(1, fa.expectedSalaryDollars)) * 100)),
           role: Math.round(roleUtilityFor(effectiveUserRole)),
           contender: scores.contender,
           loyalty: scores.loyalty,
@@ -187,13 +159,9 @@ export function _boardFromSession(
                   ? {}
                   : {
                       role: negotiation.rolePromise.role,
-                      ...(negotiation.rolePromise.minutes === undefined
-                        ? {}
-                        : { minutes: negotiation.rolePromise.minutes }),
+                      ...(negotiation.rolePromise.minutes === undefined ? {} : { minutes: negotiation.rolePromise.minutes }),
                     }),
-                ...(negotiation.counterAsk === undefined
-                  ? {}
-                  : { counterAsk: negotiation.counterAsk }),
+                ...(negotiation.counterAsk === undefined ? {} : { counterAsk: negotiation.counterAsk }),
                 agentNote: negotiation.agentNote,
               },
         ...(negotiation?.rolePromise === undefined ? {} : { rolePromise: negotiation.rolePromise }),
@@ -215,18 +183,14 @@ export function _boardFromSession(
       const wave = _currentWaveOf(session);
       if (wave === null) return 0;
       const processed = _processedIdsOf(session);
-      const remaining = _waveCandidates(state, session, wave).filter(
-        (fa) => !processed.has(fa.player.playerId),
-      ).length;
+      const remaining = _waveCandidates(state, session, wave).filter((fa) => !processed.has(fa.player.playerId)).length;
       return (session.waveProgress?.processedCount ?? 0) + remaining;
     })(),
     recentSignings: [...session.signings]
       .slice(-6)
       .reverse()
       .map((signing) => {
-        const daily = [...(session.dailySignings ?? [])]
-          .reverse()
-          .find((entry) => entry.playerId === signing.playerId);
+        const daily = [...(session.dailySignings ?? [])].reverse().find((entry) => entry.playerId === signing.playerId);
         return {
           playerId: signing.playerId,
           displayName: signing.displayName,

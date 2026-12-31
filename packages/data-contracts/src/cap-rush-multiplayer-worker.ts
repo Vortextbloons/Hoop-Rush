@@ -3,20 +3,25 @@ import { seasonDraftCatalogSchema } from './season-draft-catalog.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import { capRushCatalogSourceSchema } from './cap-rush-versions.ts';
 import { capRushMultiplayerVersionLocksSchema } from './cap-rush-multiplayer-versions.ts';
-import { capRushMultiplayerCommandSchema, capRushMultiplayerCommandRejectionCodeSchema, capRushMultiplayerStateSchema } from './cap-rush-multiplayer.ts';
+import {
+  capRushMultiplayerCommandSchema,
+  capRushMultiplayerCommandRejectionCodeSchema,
+  capRushMultiplayerStateSchema,
+} from './cap-rush-multiplayer.ts';
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { idSchema } from './ids.ts';
 import { capRushLeagueGameSchema, capRushLeagueScheduleEntrySchema } from './cap-rush-league.ts';
 import { capRushPlayoffGamePlanSchema, capRushPlayoffGameSummarySchema } from './cap-rush-postseason.ts';
-import { capRushMultiplayerLockedInputsSchema, capRushMultiplayerPlaybackAckSchema, capRushMultiplayerSeasonStateSchema } from './cap-rush-multiplayer-league.ts';
+import {
+  capRushMultiplayerLockedInputsSchema,
+  capRushMultiplayerPlaybackAckSchema,
+  capRushMultiplayerSeasonStateSchema,
+} from './cap-rush-multiplayer-league.ts';
 import { havocBattleInputSchema, havocBattleResultSchema, havocBattleTapeSchema } from './havoc-battle.ts';
 import { CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION } from './cap-rush-multiplayer-versions.ts';
 
-const base = z.object({
-  schemaVersion: z.literal(CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION),
-  requestId: idSchema,
-});
+const base = z.object({ schemaVersion: z.literal(CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION), requestId: idSchema });
 
 const capRushMultiplayerWorkerEnvironmentSchema = z.object({
   variant: z.enum(['clash', 'roulette']),
@@ -34,11 +39,8 @@ function capRushMultiplayerArrayPatchSchema<T extends z.ZodType>(item: T) {
   ]);
 }
 
-export const capRushMultiplayerLeagueGamePatchSchema =
-  capRushMultiplayerArrayPatchSchema(capRushLeagueGameSchema);
-export const capRushMultiplayerPlaybackAckPatchSchema = capRushMultiplayerArrayPatchSchema(
-  capRushMultiplayerPlaybackAckSchema,
-);
+export const capRushMultiplayerLeagueGamePatchSchema = capRushMultiplayerArrayPatchSchema(capRushLeagueGameSchema);
+export const capRushMultiplayerPlaybackAckPatchSchema = capRushMultiplayerArrayPatchSchema(capRushMultiplayerPlaybackAckSchema);
 
 function hasDefinedFields(fields: Record<string, unknown>): boolean {
   return !Object.values(fields).includes(undefined);
@@ -55,31 +57,22 @@ export const capRushMultiplayerSeasonPatchSchema = z.object({
   playbackAcks: capRushMultiplayerPlaybackAckPatchSchema.optional(),
 });
 
-const capRushMultiplayerStatePatchFieldsSchema = capRushMultiplayerStateSchema
-  .partial()
-  .refine(hasDefinedFields);
+const capRushMultiplayerStatePatchFieldsSchema = capRushMultiplayerStateSchema.partial().refine(hasDefinedFields);
 
 export const capRushMultiplayerStatePatchSchema = z
-  .object({
-    fields: capRushMultiplayerStatePatchFieldsSchema.optional(),
-    season: capRushMultiplayerSeasonPatchSchema.optional(),
-  })
+  .object({ fields: capRushMultiplayerStatePatchFieldsSchema.optional(), season: capRushMultiplayerSeasonPatchSchema.optional() })
   .superRefine((patch, ctx) => {
     if (patch.fields?.season !== undefined && patch.season !== undefined) {
       addIssue(ctx, 'a state patch cannot carry both a season field and a season delta');
     }
   });
 
-export type CapRushMultiplayerArrayPatch<T> =
-  { mode: 'append'; values: T[] } | { mode: 'replace'; values: T[] };
+export type CapRushMultiplayerArrayPatch<T> = { mode: 'append'; values: T[] } | { mode: 'replace'; values: T[] };
 export type CapRushMultiplayerSeasonPatch = z.infer<typeof capRushMultiplayerSeasonPatchSchema>;
 export type CapRushMultiplayerStatePatch = z.infer<typeof capRushMultiplayerStatePatchSchema>;
 
 export const capRushMultiplayerWorkerRequestSchema = z.discriminatedUnion('kind', [
-  base.extend({
-    kind: z.literal('cap-rush-multiplayer-hydrate'),
-    environment: capRushMultiplayerWorkerEnvironmentSchema,
-  }),
+  base.extend({ kind: z.literal('cap-rush-multiplayer-hydrate'), environment: capRushMultiplayerWorkerEnvironmentSchema }),
   base
     .extend({
       kind: z.literal('cap-rush-multiplayer-project'),
@@ -94,9 +87,7 @@ export const capRushMultiplayerWorkerRequestSchema = z.discriminatedUnion('kind'
     .refine((value) => value.state !== undefined || value.baseDigest !== undefined, {
       error: 'a projection needs a state or a base digest',
     })
-    .refine((value) => value.verifyLog !== true || value.state !== undefined, {
-      error: 'a verification projection needs the root state',
-    }),
+    .refine((value) => value.verifyLog !== true || value.state !== undefined, { error: 'a verification projection needs the root state' }),
   base.extend({
     kind: z.literal('cap-rush-multiplayer-slot'),
     roomId: idSchema,
@@ -124,9 +115,7 @@ export const capRushMultiplayerWorkerRequestSchema = z.discriminatedUnion('kind'
     .refine((value) => (value.entry === undefined) !== (value.plan === undefined), {
       error: 'a tape request needs exactly one schedule entry or playoff plan',
     }),
-  base.extend({
-    kind: z.literal('cap-rush-multiplayer-cancel'),
-  }),
+  base.extend({ kind: z.literal('cap-rush-multiplayer-cancel') }),
 ]);
 export type CapRushMultiplayerWorkerRequest = z.infer<typeof capRushMultiplayerWorkerRequestSchema>;
 
@@ -181,9 +170,7 @@ const capRushMultiplayerWorkerProjectionMessageSchema = base
   });
 
 export const capRushMultiplayerWorkerMessageSchema = z.union([
-  base.extend({
-    kind: z.literal('cap-rush-multiplayer-hydrated'),
-  }),
+  base.extend({ kind: z.literal('cap-rush-multiplayer-hydrated') }),
   base.extend({
     kind: z.literal('cap-rush-multiplayer-rejection'),
     code: capRushMultiplayerCommandRejectionCodeSchema,

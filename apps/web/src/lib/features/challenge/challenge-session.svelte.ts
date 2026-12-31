@@ -29,11 +29,7 @@ export class ChallengeRunPresenter {
           return getEraSimulationProfile(entry);
         },
       },
-      clock: {
-        now: () => performance.now(),
-        nowIso: () => new Date().toISOString(),
-        sleep: (ms) => sleep(ms),
-      },
+      clock: { now: () => performance.now(), nowIso: () => new Date().toISOString(), sleep: (ms) => sleep(ms) },
     });
     this.session = session;
     this.unsubscribe = session.subscribe(() => {

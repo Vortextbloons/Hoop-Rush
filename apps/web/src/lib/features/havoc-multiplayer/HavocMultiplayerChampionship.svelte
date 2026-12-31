@@ -1,15 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Handshake, RefreshCcw, Trophy } from '@lucide/svelte';
-  import type {
-    HavocMultiplayerDraftPick,
-    HavocMultiplayerParticipantId,
-    HavocMultiplayerSeriesSnapshot,
-  } from '@hoop-rush/data-contracts';
-  import type {
-    HavocMultiplayerGameOutput,
-    HavocMultiplayerSeriesMvp,
-  } from '@hoop-rush/persistence';
+  import type { HavocMultiplayerDraftPick, HavocMultiplayerParticipantId, HavocMultiplayerSeriesSnapshot } from '@hoop-rush/data-contracts';
+  import type { HavocMultiplayerGameOutput, HavocMultiplayerSeriesMvp } from '@hoop-rush/persistence';
   import HavocMutationList from '#lib/features/havoc/HavocMutationList.svelte';
   import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
   import { initialsOf } from '#lib/branding.js';
@@ -21,10 +14,7 @@
   import { gamecastBattleFinalBoxes } from '#lib/gamecast/gamecast-battle-view.js';
   import { havocMultiplayerSeriesStats } from './havoc-multiplayer-series-stats';
   import { mutationNameOf, formatSignedPoints } from '#lib/features/havoc/havoc-presentation.js';
-  import {
-    havocMultiplayerMvpPick,
-    havocMultiplayerSeriesRows,
-  } from './havoc-multiplayer-room-view';
+  import { havocMultiplayerMvpPick, havocMultiplayerSeriesRows } from './havoc-multiplayer-room-view';
   import type { ComparisonRow, SeriesRecapGame } from '#lib/components/ui/types.js';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -87,9 +77,7 @@
   const mvpStats = $derived(
     stats.boxes
       .find((box) => box.side === (mvpIsLocal ? 'home' : 'away'))
-      ?.lines.find(
-        (line) => line.sourcePlayerId === mvpPick?.card.source.playerId && line.kind === 'starter',
-      ),
+      ?.lines.find((line) => line.sourcePlayerId === mvpPick?.card.source.playerId && line.kind === 'starter'),
   );
   const mvpCardStats = $derived(
     mvpStats !== undefined && stats.games > 0
@@ -123,26 +111,12 @@
         perGameText(sum('turnovers'), stats.games),
       ];
     });
-    return [
-      'Points per game',
-      'FG%',
-      'FT%',
-      'TS%',
-      'Player rebounds per game',
-      'Assists per game',
-      'Turnovers per game',
-    ].map((label, index) => ({
-      label,
-      local: teams[0]?.[index] ?? '—',
-      opponent: teams[1]?.[index] ?? '—',
-    }));
+    return ['Points per game', 'FG%', 'FT%', 'TS%', 'Player rebounds per game', 'Assists per game', 'Turnovers per game'].map(
+      (label, index) => ({ label, local: teams[0]?.[index] ?? '—', opponent: teams[1]?.[index] ?? '—' }),
+    );
   });
   const comparisonRows = $derived<ComparisonRow[]>(
-    comparison.map((entry) => ({
-      label: entry.label,
-      left: entry.local,
-      right: entry.opponent,
-    })),
+    comparison.map((entry) => ({ label: entry.label, left: entry.local, right: entry.opponent })),
   );
   const recapGames = $derived<SeriesRecapGame[]>(
     rows.map((row) => ({
@@ -173,11 +147,7 @@
     <Trophy size={30} aria-hidden="true" class="text-primary" />
   {/snippet}
   {#snippet hero()}
-    <ResultHero
-      score={`${localWins}–${opponentWins}`}
-      caption="Best of seven · first to four wins"
-      scoreLabel="Series score"
-    />
+    <ResultHero score={`${localWins}–${opponentWins}`} caption="Best of seven · first to four wins" scoreLabel="Series score" />
   {/snippet}
 
   <div class="hm-top-grid">
@@ -204,12 +174,7 @@
                       seasonKey: source.seasonKey,
                     })}
               {#if sharedArt !== null && face !== null}
-                <PlayerPortrait
-                  player={face}
-                  manifest={sharedArt.manifest}
-                  size="fill"
-                  fallbackInitials={initialsOf(source.displayName)}
-                />
+                <PlayerPortrait player={face} manifest={sharedArt.manifest} size="fill" fallbackInitials={initialsOf(source.displayName)} />
               {:else}
                 <span class="hm-mvp-initials" aria-hidden="true">
                   {initialsOf(source.displayName)}
@@ -252,12 +217,7 @@
     <SeriesRecap games={recapGames} label="Series game results" />
   </Panel>
 
-  <Panel
-    as="section"
-    padding="md"
-    class="hm-player-stats grid gap-2.5"
-    aria-label="Series player stats"
-  >
+  <Panel as="section" padding="md" class="hm-player-stats grid gap-2.5" aria-label="Series player stats">
     <div class="hm-stats-head">
       <SectionHeading title="Series player stats" level={3} size="md" />
       {#if stats.games > 0}
@@ -273,17 +233,11 @@
       {/if}
     </div>
     <p class="ui-label" data-tone="muted">
-      Averages per series game from {stats.games} of {series.games.filter(
-        (game) => game.status === 'verified',
-      ).length} verified games available on this device
+      Averages per series game from {stats.games} of {series.games.filter((game) => game.status === 'verified').length} verified games available
+      on this device
     </p>
     {#if stats.games > 0}
-      <GamecastBattleBox
-        boxes={selectedBoxes}
-        localSide="home"
-        perGame={true}
-        games={stats.games}
-      />
+      <GamecastBattleBox boxes={selectedBoxes} localSide="home" perGame={true} games={stats.games} />
     {:else}
       <p class="hm-no-mvp">Box scores are not available on this device.</p>
     {/if}
@@ -293,22 +247,14 @@
     {#if stats.abilities.length > 0}
       <div class="hm-games-scroll">
         <table>
-          <caption class="sr-only">
-            Recorded ability effects across available verified games
-          </caption>
+          <caption class="sr-only"> Recorded ability effects across available verified games </caption>
           <thead>
             <tr>
-              <th scope="col">Team</th><th scope="col">Player</th><th scope="col">Ability</th><th
-                scope="col"
-              >
-                Triggers
-              </th><th scope="col">Points Δ</th><th scope="col">FT granted</th><th scope="col">
-                TO canceled
-              </th><th scope="col">Extra poss. earned</th><th scope="col">Extra poss. used</th><th
-                scope="col"
-              >
-                Points in swap
-              </th><th scope="col">Active seconds</th><th scope="col">Rating changes</th>
+              <th scope="col">Team</th><th scope="col">Player</th><th scope="col">Ability</th><th scope="col"> Triggers </th><th scope="col"
+                >Points Δ</th
+              ><th scope="col">FT granted</th><th scope="col"> TO canceled </th><th scope="col">Extra poss. earned</th><th scope="col"
+                >Extra poss. used</th
+              ><th scope="col"> Points in swap </th><th scope="col">Active seconds</th><th scope="col">Rating changes</th>
             </tr>
           </thead>
           <tbody>
@@ -330,9 +276,7 @@
       </div>
     {:else}
       <p class="hm-no-mvp">
-        {stats.games > 0
-          ? 'No ability triggers recorded in the available games.'
-          : 'Ability stats are not available on this device.'}
+        {stats.games > 0 ? 'No ability triggers recorded in the available games.' : 'Ability stats are not available on this device.'}
       </p>
     {/if}
   </Disclosure>
@@ -344,14 +288,11 @@
       {#if output && row.status === 'verified'}
         <section class="border-t border-line-soft pt-3">
           <p class="ui-label text-muted-foreground">
-            Game {row.gameNumber} · {statusLabel(row)} · {row.localIsHome
-              ? row.homeScore
-              : row.awayScore}–{row.localIsHome ? row.awayScore : row.homeScore}
+            Game {row.gameNumber} · {statusLabel(row)} · {row.localIsHome ? row.homeScore : row.awayScore}–{row.localIsHome
+              ? row.awayScore
+              : row.homeScore}
           </p>
-          <GamecastBattleBox
-            boxes={gamecastBattleFinalBoxes(output.result)}
-            localSide={row.localIsHome ? 'home' : 'away'}
-          />
+          <GamecastBattleBox boxes={gamecastBattleFinalBoxes(output.result)} localSide={row.localIsHome ? 'home' : 'away'} />
         </section>
       {/if}
     {/each}
@@ -364,24 +305,14 @@
       </p>
     {:else if rivalRematchRequested && !myRematchRequested}
       <p class="hm-rematch-note" role="status">Your opponent wants a rematch.</p>
-      <Button
-        type="button"
-        data-havoc-multiplayer-confirm-rematch
-        disabled={rematchBusy}
-        onclick={onconfirmrematch}
-      >
+      <Button type="button" data-havoc-multiplayer-confirm-rematch disabled={rematchBusy} onclick={onconfirmrematch}>
         <Handshake size={16} aria-hidden="true" /> Accept rematch
       </Button>
     {:else if myRematchRequested}
       <p class="hm-rematch-note" role="status">Waiting for your opponent to accept…</p>
     {:else}
       <p class="hm-rematch-note">Run it back with the same squads?</p>
-      <Button
-        type="button"
-        data-havoc-multiplayer-request-rematch
-        disabled={rematchBusy}
-        onclick={onrematch}
-      >
+      <Button type="button" data-havoc-multiplayer-request-rematch disabled={rematchBusy} onclick={onrematch}>
         <RefreshCcw size={16} aria-hidden="true" /> Request rematch
       </Button>
     {/if}
@@ -464,8 +395,7 @@
     border-bottom: 1px solid var(--h-line-soft, var(--color-line-soft));
   }
   tbody tr {
-    border-top: 1px solid
-      color-mix(in srgb, var(--h-line-soft, var(--color-line-soft)) 55%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--h-line-soft, var(--color-line-soft)) 55%, transparent);
   }
   tbody tr:first-child {
     border-top: 0;

@@ -1,9 +1,31 @@
 import { describe, expect, test } from 'bun:test';
-import { UNIVERSE_DEFAULT_HEALTH_SETTINGS, franchiseIdSchema, universeStateSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_DEFAULT_HEALTH_SETTINGS,
+  franchiseIdSchema,
+  universeStateSchema,
+  playerIdSchema,
+  playerVersionId,
+  seedFromString,
+  seedSchema,
+  type UniversePlayer,
+  type UniverseState,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
 import { createRng } from '../sim/rng.ts';
-import { applyUniverseCommand, createUniverseBaseState, createSyntheticUniversePlayer, universeDurabilityProfile, universeHealthSettingsOf, universeInjuryProbabilityFor, universeRotationProjection, universeTrainingProfileOf, sampleUniverseInjury, type UniverseCommandEnvironment } from './index.ts';
+import {
+  applyUniverseCommand,
+  createUniverseBaseState,
+  createSyntheticUniversePlayer,
+  universeDurabilityProfile,
+  universeHealthSettingsOf,
+  universeInjuryProbabilityFor,
+  universeRotationProjection,
+  universeTrainingProfileOf,
+  sampleUniverseInjury,
+  type UniverseCommandEnvironment,
+} from './index.ts';
 import { scheduleForState, simulateUniverseGame } from './phases/game-sim.ts';
 import { advanceUniverseProgression } from './phases/progression.ts';
 import { applyPermanentInjuryWear, carryOverUniverseHealthForNewSeason } from './health.ts';
@@ -20,16 +42,11 @@ function testSeed(label: string): Seed {
 }
 
 function must<T>(value: T | null | undefined, label: string): T {
-  if (value === null || value === undefined)
-    throw new Error(`health test: expected ${label} to be defined`);
+  if (value === null || value === undefined) throw new Error(`health test: expected ${label} to be defined`);
   return value;
 }
 
-function healthEntry(
-  state: UniverseState,
-  teamId: UniverseState['userTeamId'],
-  playerId: UniversePlayer['playerId'],
-) {
+function healthEntry(state: UniverseState, teamId: UniverseState['userTeamId'], playerId: UniversePlayer['playerId']) {
   return must(must(state.season.health[teamId], 'team health').players[playerId], 'health entry');
 }
 
@@ -37,12 +54,7 @@ function buildLeague(): UniverseState {
   const seasonYear = 2026;
   const seasonKey = seasonKeyForYear(seasonYear);
   const teams = [
-    {
-      teamId: USER_TEAM,
-      displayName: 'User Team',
-      abbreviation: 'USR',
-      conference: 'east' as const,
-    },
+    { teamId: USER_TEAM, displayName: 'User Team', abbreviation: 'USR', conference: 'east' as const },
     { teamId: OPP_TEAM, displayName: 'Opponent', abbreviation: 'OPP', conference: 'west' as const },
   ];
   const positions = ['PG', 'SG', 'SF', 'PF', 'C', 'PG', 'SG', 'SF', 'PF', 'C'] as const;
@@ -90,21 +102,12 @@ function buildLeague(): UniverseState {
   });
 }
 
-const ENV: UniverseCommandEnvironment = {
-  nowIso: NOW,
-  profile: DEFAULT_ERA_SIM_PROFILE,
-  context: createEngineContext(),
-};
+const ENV: UniverseCommandEnvironment = { nowIso: NOW, profile: DEFAULT_ERA_SIM_PROFILE, context: createEngineContext() };
 
 function apply(state: UniverseState, payload: Record<string, unknown>) {
   return applyUniverseCommand(
     state,
-    {
-      ...payload,
-      commandId: `cmd-${String(state.revision + 1)}`,
-      runId: state.runId,
-      expectedRevision: state.revision,
-    } as never,
+    { ...payload, commandId: `cmd-${String(state.revision + 1)}`, runId: state.runId, expectedRevision: state.revision } as never,
     ENV,
   );
 }
@@ -118,8 +121,7 @@ function userRoster(state: UniverseState): UniversePlayer[] {
 function nextUserDescriptor(state: UniverseState) {
   const fixture = scheduleForState(state).find(
     (game) =>
-      game.slot > state.season.completedRegularSlots &&
-      (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
+      game.slot > state.season.completedRegularSlots && (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
   );
   if (fixture === undefined) throw new Error('missing user fixture');
   return {
@@ -142,16 +144,9 @@ describe('hot seat health controls and depth', () => {
     expect(universeHealthSettingsOf(state).injuryFrequency).toBe(55);
     expect(universeHealthSettingsOf(state).trainingStaffQuality).toBe('standard');
 
-    const updated = apply(state, {
-      type: 'set-hot-seat-health-settings',
-      injuryFrequency: 25,
-      trainingStaffQuality: 'elite',
-    });
+    const updated = apply(state, { type: 'set-hot-seat-health-settings', injuryFrequency: 25, trainingStaffQuality: 'elite' });
     expect(updated.result.status).toBe('accepted');
-    expect(universeHealthSettingsOf(updated.state)).toEqual({
-      injuryFrequency: 25,
-      trainingStaffQuality: 'elite',
-    });
+    expect(universeHealthSettingsOf(updated.state)).toEqual({ injuryFrequency: 25, trainingStaffQuality: 'elite' });
     expect(universeStateSchema.parse(updated.state)).toEqual(updated.state);
 
     const light = universeTrainingProfileOf({
@@ -170,11 +165,7 @@ describe('hot seat health controls and depth', () => {
   test('rest days remove a player from the rotation and expire after the game', () => {
     const state = buildLeague();
     const star = must(userRoster(state)[0], 'first user player');
-    const rested = apply(state, {
-      type: 'set-hot-seat-rest',
-      playerId: star.playerId,
-      restDays: 1,
-    });
+    const rested = apply(state, { type: 'set-hot-seat-rest', playerId: star.playerId, restDays: 1 });
     expect(rested.result.status).toBe('accepted');
     const health = rested.state.season.health[USER_TEAM]?.players[star.playerId];
     expect(health?.restUntilDay).not.toBeNull();
@@ -182,39 +173,21 @@ describe('hot seat health controls and depth', () => {
     const row = projection.players.find((player) => player.playerId === star.playerId);
     expect(row?.resting).toBe(true);
     expect(row?.projectedMinutes).toBe(0);
-    expect(
-      projection.warnings.some((warning) => warning.includes('Resting projected starter')),
-    ).toBe(true);
+    expect(projection.warnings.some((warning) => warning.includes('Resting projected starter'))).toBe(true);
 
     const before = structuredClone(rested.state);
     const descriptor = nextUserDescriptor(before);
-    const simulated = simulateUniverseGame(
-      before,
-      descriptor,
-      DEFAULT_ERA_SIM_PROFILE,
-      createEngineContext(),
-    );
-    const box =
-      simulated.result.homeTeamId === USER_TEAM ? simulated.result.home : simulated.result.away;
-    expect(box.players.some((line) => line.playerId === star.playerId && line.seconds > 0)).toBe(
-      false,
-    );
+    const simulated = simulateUniverseGame(before, descriptor, DEFAULT_ERA_SIM_PROFILE, createEngineContext());
+    const box = simulated.result.homeTeamId === USER_TEAM ? simulated.result.home : simulated.result.away;
+    expect(box.players.some((line) => line.playerId === star.playerId && line.seconds > 0)).toBe(false);
     const after = before.season.health[USER_TEAM]?.players[star.playerId];
     expect(after?.restUntilDay).toBeNull();
     expect(after?.gamesMissed).toBe(0);
 
-    const cleared = apply(rested.state, {
-      type: 'set-hot-seat-rest',
-      playerId: star.playerId,
-      restDays: 0,
-    });
+    const cleared = apply(rested.state, { type: 'set-hot-seat-rest', playerId: star.playerId, restDays: 0 });
     expect(cleared.result.status).toBe('accepted');
     expect(cleared.state.season.health[USER_TEAM]?.players[star.playerId]?.restUntilDay).toBeNull();
-    const invalid = apply(rested.state, {
-      type: 'set-hot-seat-rest',
-      playerId: 'not-on-roster',
-      restDays: 1,
-    });
+    const invalid = apply(rested.state, { type: 'set-hot-seat-rest', playerId: 'not-on-roster', restDays: 1 });
     expect(invalid.result.status).toBe('rejected');
     expect(invalid.result.rejection?.code).toBe('rest-invalid');
   });
@@ -230,16 +203,9 @@ describe('hot seat health controls and depth', () => {
     entry.injurySeverity = 'short-term';
 
     const firstDescriptor = nextUserDescriptor(state);
-    const first = simulateUniverseGame(
-      state,
-      firstDescriptor,
-      DEFAULT_ERA_SIM_PROFILE,
-      createEngineContext(),
-    );
+    const first = simulateUniverseGame(state, firstDescriptor, DEFAULT_ERA_SIM_PROFILE, createEngineContext());
     const firstBox = first.result.homeTeamId === USER_TEAM ? first.result.home : first.result.away;
-    expect(
-      firstBox.players.some((line) => line.playerId === star.playerId && line.seconds > 0),
-    ).toBe(false);
+    expect(firstBox.players.some((line) => line.playerId === star.playerId && line.seconds > 0)).toBe(false);
     const recovered = healthEntry(state, USER_TEAM, star.playerId);
     expect(recovered.injuryGamesRemaining).toBe(0);
     expect(recovered.injuryLabel).toBeNull();
@@ -253,27 +219,16 @@ describe('hot seat health controls and depth', () => {
     expect(row?.returnGamesRemaining ?? 0).toBeGreaterThan(0);
     expect(row?.minutesLimit ?? 0).toBeGreaterThan(0);
     expect(row?.projectedMinutes ?? 0).toBeLessThanOrEqual(row?.minutesLimit ?? 0);
-    expect(projection.warnings.some((warning) => warning.includes('Returning from injury'))).toBe(
-      true,
-    );
+    expect(projection.warnings.some((warning) => warning.includes('Returning from injury'))).toBe(true);
 
     state.season.completedRegularSlots = firstDescriptor.slot;
     const limit = recovered.minutesLimit ?? 0;
     let guard = 0;
-    while (
-      guard < 6 &&
-      (healthEntry(state, USER_TEAM, star.playerId).returnGamesRemaining ?? 0) > 0
-    ) {
+    while (guard < 6 && (healthEntry(state, USER_TEAM, star.playerId).returnGamesRemaining ?? 0) > 0) {
       guard += 1;
       const descriptor = nextUserDescriptor(state);
-      const simulated = simulateUniverseGame(
-        state,
-        descriptor,
-        DEFAULT_ERA_SIM_PROFILE,
-        createEngineContext(),
-      );
-      const box =
-        simulated.result.homeTeamId === USER_TEAM ? simulated.result.home : simulated.result.away;
+      const simulated = simulateUniverseGame(state, descriptor, DEFAULT_ERA_SIM_PROFILE, createEngineContext());
+      const box = simulated.result.homeTeamId === USER_TEAM ? simulated.result.home : simulated.result.away;
       const line = box.players.find((player) => player.playerId === star.playerId);
       if (line !== undefined && line.seconds > 0) {
         const overtimeAllowance = simulated.result.overtimePeriods * 5;
@@ -291,9 +246,7 @@ describe('hot seat health controls and depth', () => {
     const base = buildLeague();
     base.healthSettings = { injuryFrequency: 0, trainingStaffQuality: 'standard' };
     const oppStar = must(
-      base.players
-        .filter((player) => player.teamId === OPP_TEAM)
-        .sort((left, right) => (left.playerId < right.playerId ? -1 : 1))[0],
+      base.players.filter((player) => player.teamId === OPP_TEAM).sort((left, right) => (left.playerId < right.playerId ? -1 : 1))[0],
       'first opponent player',
     );
     const state = structuredClone(base);
@@ -313,26 +266,15 @@ describe('hot seat health controls and depth', () => {
     state.season.completedRegularSlots = firstDescriptor.slot;
     let guard = 0;
     let sawMinutes = false;
-    while (
-      guard < 6 &&
-      (healthEntry(state, OPP_TEAM, oppStar.playerId).returnGamesRemaining ?? 0) > 0
-    ) {
+    while (guard < 6 && (healthEntry(state, OPP_TEAM, oppStar.playerId).returnGamesRemaining ?? 0) > 0) {
       guard += 1;
       const descriptor = nextUserDescriptor(state);
-      const simulated = simulateUniverseGame(
-        state,
-        descriptor,
-        DEFAULT_ERA_SIM_PROFILE,
-        createEngineContext(),
-      );
-      const box =
-        simulated.result.homeTeamId === OPP_TEAM ? simulated.result.home : simulated.result.away;
+      const simulated = simulateUniverseGame(state, descriptor, DEFAULT_ERA_SIM_PROFILE, createEngineContext());
+      const box = simulated.result.homeTeamId === OPP_TEAM ? simulated.result.home : simulated.result.away;
       const line = box.players.find((player) => player.playerId === oppStar.playerId);
       if (line !== undefined && line.seconds > 0) {
         sawMinutes = true;
-        expect(line.seconds / 60).toBeLessThanOrEqual(
-          limit + simulated.result.overtimePeriods * 5 + 0.01,
-        );
+        expect(line.seconds / 60).toBeLessThanOrEqual(limit + simulated.result.overtimePeriods * 5 + 0.01);
       }
       state.season.completedRegularSlots = descriptor.slot;
     }
@@ -347,13 +289,7 @@ describe('hot seat health controls and depth', () => {
     const basePlayer = must(userRoster(state)[0], 'first user player');
     const baseIdentity = buildProspectIdentity({
       primaryPosition: basePlayer.positions.primary,
-      skills: {
-        shooting: 72,
-        creation: 72,
-        defense: 72,
-        rebounding: 72,
-        athleticism: 72,
-      },
+      skills: { shooting: 72, creation: 72, defense: 72, rebounding: 72, athleticism: 72 },
       detailedRatings: basePlayer.detailedRatings,
       heightInches: basePlayer.heightInches,
       weightLbs: basePlayer.weightLbs,
@@ -363,18 +299,8 @@ describe('hot seat health controls and depth', () => {
       age: basePlayer.age,
       seed: testSeed('durability-identity'),
     });
-    const cleanIdentity = {
-      ...baseIdentity,
-      injuryHistoryTier: 'clean' as const,
-      injuryGamesMissed: 0,
-      traits: [],
-    };
-    const fragileIdentity = {
-      ...baseIdentity,
-      injuryHistoryTier: 'major-red-flag' as const,
-      injuryGamesMissed: 140,
-      traits: [],
-    };
+    const cleanIdentity = { ...baseIdentity, injuryHistoryTier: 'clean' as const, injuryGamesMissed: 0, traits: [] };
+    const fragileIdentity = { ...baseIdentity, injuryHistoryTier: 'major-red-flag' as const, injuryGamesMissed: 140, traits: [] };
     const clean = { ...basePlayer, identity: cleanIdentity };
     const fragile = { ...basePlayer, identity: fragileIdentity };
     const cleanDurability = universeDurabilityProfile(clean);
@@ -384,10 +310,7 @@ describe('hot seat health controls and depth', () => {
 
     const health = healthEntry(state, USER_TEAM, basePlayer.playerId);
     const context = {
-      state: {
-        ...state,
-        healthSettings: { injuryFrequency: 55, trainingStaffQuality: 'standard' as const },
-      },
+      state: { ...state, healthSettings: { injuryFrequency: 55, trainingStaffQuality: 'standard' as const } },
       health: { ...health, fatigue: 50 },
       minutes: 32,
       gapDays: 1,
@@ -402,28 +325,19 @@ describe('hot seat health controls and depth', () => {
     const elite = universeInjuryProbabilityFor({
       ...context,
       player: clean,
-      state: {
-        ...state,
-        healthSettings: { injuryFrequency: 55, trainingStaffQuality: 'elite' },
-      },
+      state: { ...state, healthSettings: { injuryFrequency: 55, trainingStaffQuality: 'elite' } },
     });
     const basic = universeInjuryProbabilityFor({
       ...context,
       player: clean,
-      state: {
-        ...state,
-        healthSettings: { injuryFrequency: 55, trainingStaffQuality: 'basic' },
-      },
+      state: { ...state, healthSettings: { injuryFrequency: 55, trainingStaffQuality: 'basic' } },
     });
     expect(elite).toBeLessThan(basic);
 
     const off = universeInjuryProbabilityFor({
       ...context,
       player: clean,
-      state: {
-        ...state,
-        healthSettings: { injuryFrequency: 0, trainingStaffQuality: 'standard' },
-      },
+      state: { ...state, healthSettings: { injuryFrequency: 0, trainingStaffQuality: 'standard' } },
     });
     expect(off).toBe(0);
 
@@ -431,16 +345,8 @@ describe('hot seat health controls and depth', () => {
     const rngB = createRng('hot-seat-health-sample');
     const seen = new Set<string>();
     for (let index = 0; index < 500; index += 1) {
-      const first = sampleUniverseInjury(rngA, {
-        state,
-        player: fragile,
-        phase: 'regular',
-      });
-      const second = sampleUniverseInjury(rngB, {
-        state,
-        player: fragile,
-        phase: 'regular',
-      });
+      const first = sampleUniverseInjury(rngA, { state, player: fragile, phase: 'regular' });
+      const second = sampleUniverseInjury(rngB, { state, player: fragile, phase: 'regular' });
       expect(first).toEqual(second);
       seen.add(first.severity);
     }
@@ -474,24 +380,11 @@ describe('hot seat health controls and depth', () => {
     } | null = null;
     for (let gameIndex = 0; gameIndex < 10 && found === null; gameIndex += 1) {
       const descriptor = nextUserDescriptor(state);
-      const simulated = simulateUniverseGame(
-        state,
-        descriptor,
-        DEFAULT_ERA_SIM_PROFILE,
-        createEngineContext(),
-        { record: true },
-      );
+      const simulated = simulateUniverseGame(state, descriptor, DEFAULT_ERA_SIM_PROFILE, createEngineContext(), { record: true });
       state.season.completedRegularSlots = descriptor.slot;
-      const event = state.injuryEvents.find(
-        (entry) => entry.inGame === true && entry.teamId === USER_TEAM,
-      );
+      const event = state.injuryEvents.find((entry) => entry.inGame === true && entry.teamId === USER_TEAM);
       if (event !== undefined && simulated.playback !== null) {
-        found = {
-          event,
-          state: structuredClone(state),
-          result: simulated.result,
-          playback: simulated.playback,
-        };
+        found = { event, state: structuredClone(state), result: simulated.result, playback: simulated.playback };
       }
     }
     if (found === null) throw new Error('expected a deterministic in-game injury within ten games');
@@ -508,19 +401,12 @@ describe('hot seat health controls and depth', () => {
     expect(line?.seconds ?? 0).toBeGreaterThan(0);
     expect(
       playback.tape.some(
-        (tapeEvent) =>
-          tapeEvent.kind === 'substitution' &&
-          tapeEvent.reason === 'injury' &&
-          tapeEvent.outPlayerId === event.playerId,
+        (tapeEvent) => tapeEvent.kind === 'substitution' && tapeEvent.reason === 'injury' && tapeEvent.outPlayerId === event.playerId,
       ),
     ).toBe(true);
     expect(
-      playback.result.home.players.some(
-        (player) => player.playerId === event.playerId && player.injuredInGame === true,
-      ) ||
-        playback.result.away.players.some(
-          (player) => player.playerId === event.playerId && player.injuredInGame === true,
-        ),
+      playback.result.home.players.some((player) => player.playerId === event.playerId && player.injuredInGame === true) ||
+        playback.result.away.players.some((player) => player.playerId === event.playerId && player.injuredInGame === true),
     ).toBe(true);
 
     const healthAfter = found.state.season.health[USER_TEAM]?.players[event.playerId];
@@ -528,9 +414,7 @@ describe('hot seat health controls and depth', () => {
     expect(healthAfter?.injuryLabel).toBe(event.injuryLabel);
     expect(universeStateSchema.parse(found.state)).toEqual(found.state);
     const totalPoints = box.players.reduce((sum, player) => sum + player.points, 0);
-    expect(totalPoints).toBe(
-      result.homeTeamId === USER_TEAM ? result.homePoints : result.awayPoints,
-    );
+    expect(totalPoints).toBe(result.homeTeamId === USER_TEAM ? result.homePoints : result.awayPoints);
   });
 
   test('offseason rehab carries over severe injuries, preserves schema bounds, and retires career-enders', () => {

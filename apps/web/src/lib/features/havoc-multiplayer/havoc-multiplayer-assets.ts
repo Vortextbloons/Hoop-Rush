@@ -1,5 +1,22 @@
-import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, HAVOC_SEED_DERIVATION_VERSION, defaultHavocMultiplayerVersionLocks, type HavocCatalog, type HavocMultiplayerVersionLocks, type HavocVersionSet } from '@hoop-rush/data-contracts';
-import { AdaptHavocCatalog, ENGINE_VERSION, HAVOC_MUTATION_DEFINITIONS, createEngineContext, createHavocCommandEnvironment, createRng, type HavocCommandEnvironment } from '@hoop-rush/engine';
+import {
+  HAVOC_MUTATION_CATALOG_VERSION,
+  HAVOC_RULES_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  HAVOC_SEED_DERIVATION_VERSION,
+  defaultHavocMultiplayerVersionLocks,
+  type HavocCatalog,
+  type HavocMultiplayerVersionLocks,
+  type HavocVersionSet,
+} from '@hoop-rush/data-contracts';
+import {
+  AdaptHavocCatalog,
+  ENGINE_VERSION,
+  HAVOC_MUTATION_DEFINITIONS,
+  createEngineContext,
+  createHavocCommandEnvironment,
+  createRng,
+  type HavocCommandEnvironment,
+} from '@hoop-rush/engine';
 import type { HavocMultiplayerSessionAssets } from '@hoop-rush/application/havoc-multiplayer';
 import { cachedAssets } from '#lib/assets/cached-assets.js';
 import { seasonDraftCatalogSourceOf } from '#lib/assets/season-draft-catalog.js';
@@ -48,10 +65,7 @@ const draftAssets = cachedAssets(async (): Promise<HavocMultiplayerDraftAssets> 
   const loaded = await assets.load();
   return {
     catalog: loaded.catalog,
-    environment: createHavocCommandEnvironment(loaded.catalog, {
-      rngFactory: createRng,
-      definitions: HAVOC_MUTATION_DEFINITIONS,
-    }),
+    environment: createHavocCommandEnvironment(loaded.catalog, { rngFactory: createRng, definitions: HAVOC_MUTATION_DEFINITIONS }),
   };
 });
 

@@ -5,11 +5,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import {
-    compactStatLine,
-    slotLabelForHonorTeam,
-    type UniverseAllStarConferenceGroup,
-  } from './universe-awards.js';
+  import { compactStatLine, slotLabelForHonorTeam, type UniverseAllStarConferenceGroup } from './universe-awards.js';
   import { flipDurationMs } from './universe-motion.js';
   import { teamMetaFromMap } from './universe-presentation-teams.js';
 
@@ -60,26 +56,17 @@
 
     <div class="grid gap-3 min-[900px]:grid-cols-2">
       {#each allStars as group (group.conference)}
-        <article
-          class="hs-team-card"
-          data-conference={group.conference}
-          data-compact={compact ? 'true' : undefined}
-        >
+        <article class="hs-team-card" data-conference={group.conference} data-compact={compact ? 'true' : undefined}>
           <header class="hs-team-head">
             <div>
-              <h4
-                class="hs-team-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]"
-              >
+              <h4 class="hs-team-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]">
                 {group.label}
               </h4>
               <p class="hs-team-sub">
                 {group.starters.length} starters, {group.reserves.length} reserves
               </p>
             </div>
-            <span
-              class="hs-conf-tag inline-flex items-center font-bold text-[var(--hs-ink)]"
-              data-conference={group.conference}
-            >
+            <span class="hs-conf-tag inline-flex items-center font-bold text-[var(--hs-ink)]" data-conference={group.conference}>
               {group.conference === 'east' ? 'East' : 'West'}
             </span>
           </header>
@@ -96,33 +83,23 @@
                     data-user={isUser ? 'true' : undefined}
                     style={`--row-accent:${meta.colors.primary};--row-i:${i};`}
                   >
-                    <span
-                      class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold"
-                      data-tier="starter"
-                    >
+                    <span class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold" data-tier="starter">
                       {['G', 'G', 'F', 'F', 'C'][i] ?? 'S'}
                     </span>
                     <div class="hs-face-sm">
-                      <PlayerPortrait
-                        playerId={player.playerId ?? ''}
-                        displayName={player.displayName ?? 'Player'}
-                        variant="circle"
-                      />
+                      <PlayerPortrait playerId={player.playerId ?? ''} displayName={player.displayName ?? 'Player'} variant="circle" />
                     </div>
                     <div class="min-w-0 grid gap-0.5">
                       <div class="flex min-w-0 items-baseline gap-1.5">
                         <strong class="truncate hs-type-body font-bold text-[var(--hs-ink)]">
                           {player.displayName ?? '—'}
                         </strong>
-                        <span
-                          class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]"
-                        >
+                        <span class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]">
                           {meta.abbr}
                         </span>
                         {#if isUser}
-                          <span
-                            class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold"
-                            title="Your franchise">You</span
+                          <span class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold" title="Your franchise"
+                            >You</span
                           >
                         {/if}
                       </div>
@@ -149,31 +126,21 @@
                     data-user={isUser ? 'true' : undefined}
                     style={`--row-accent:${meta.colors.primary};--row-i:${group.starters.length + i};`}
                   >
-                    <span
-                      class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold"
-                      data-tier="reserve">R</span
-                    >
+                    <span class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold" data-tier="reserve">R</span>
                     <div class="hs-face-sm">
-                      <PlayerPortrait
-                        playerId={player.playerId ?? ''}
-                        displayName={player.displayName ?? 'Player'}
-                        variant="circle"
-                      />
+                      <PlayerPortrait playerId={player.playerId ?? ''} displayName={player.displayName ?? 'Player'} variant="circle" />
                     </div>
                     <div class="min-w-0 grid gap-0.5">
                       <div class="flex min-w-0 items-baseline gap-1.5">
                         <strong class="truncate hs-type-ui font-semibold text-[var(--hs-ink)]">
                           {player.displayName ?? '—'}
                         </strong>
-                        <span
-                          class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]"
-                        >
+                        <span class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]">
                           {meta.abbr}
                         </span>
                         {#if isUser}
-                          <span
-                            class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold"
-                            title="Your franchise">You</span
+                          <span class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold" title="Your franchise"
+                            >You</span
                           >
                         {/if}
                       </div>
@@ -215,20 +182,13 @@
       </span>
     </div>
 
-    <div
-      class={[
-        'grid gap-3',
-        compact ? 'min-[760px]:grid-cols-2' : 'min-[760px]:grid-cols-2 min-[1180px]:grid-cols-3',
-      ]}
-    >
+    <div class={['grid gap-3', compact ? 'min-[760px]:grid-cols-2' : 'min-[760px]:grid-cols-2 min-[1180px]:grid-cols-3']}>
       {#each lineupTeams as team (team.id)}
         {@const hasUser = team.players.some((p) => p.teamId === userTeamId)}
         <article class="hs-team-card" data-user-group={hasUser ? 'true' : undefined}>
           <header class="hs-team-head">
             <div class="min-w-0">
-              <h4
-                class="hs-team-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]"
-              >
+              <h4 class="hs-team-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]">
                 {team.title}
               </h4>
               <p class="hs-team-sub">
@@ -254,18 +214,11 @@
                   data-user={isUser ? 'true' : undefined}
                   style={`--row-accent:${meta.colors.primary};--row-i:${i};`}
                 >
-                  <span
-                    class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold"
-                    data-tier="league"
-                  >
+                  <span class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold" data-tier="league">
                     {slotLabelForHonorTeam(team, i)}
                   </span>
                   <div class="hs-face-sm">
-                    <PlayerPortrait
-                      playerId={player.playerId ?? ''}
-                      displayName={player.displayName ?? 'Player'}
-                      variant="circle"
-                    />
+                    <PlayerPortrait playerId={player.playerId ?? ''} displayName={player.displayName ?? 'Player'} variant="circle" />
                   </div>
                   <div class="min-w-0 grid gap-0.5">
                     <div class="flex min-w-0 items-baseline gap-1.5">
@@ -276,9 +229,8 @@
                         {meta.abbr}
                       </span>
                       {#if isUser}
-                        <span
-                          class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold"
-                          title="Your franchise">You</span
+                        <span class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold" title="Your franchise"
+                          >You</span
                         >
                       {/if}
                     </div>
@@ -325,12 +277,7 @@
     content: '';
     position: absolute;
     inset: -45% -30%;
-    background: linear-gradient(
-      105deg,
-      transparent 40%,
-      rgb(255 246 220 / 0.12) 50%,
-      transparent 60%
-    );
+    background: linear-gradient(105deg, transparent 40%, rgb(255 246 220 / 0.12) 50%, transparent 60%);
     translate: -130% 0;
     opacity: 0;
     pointer-events: none;

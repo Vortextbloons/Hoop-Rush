@@ -82,21 +82,10 @@ function rosterTalentOf(state: UniverseState, teamId: string): number {
   return ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length;
 }
 
-function recentFormOf(
-  state: UniverseState,
-  teamId: string,
-): { readonly wins: number; readonly losses: number } {
+function recentFormOf(state: UniverseState, teamId: string): { readonly wins: number; readonly losses: number } {
   const regular = state.season.games
-    .filter(
-      (game) =>
-        game.phase === 'regular' && (game.homeTeamId === teamId || game.awayTeamId === teamId),
-    )
-    .sort(
-      (left, right) =>
-        left.dayOffset - right.dayOffset ||
-        left.slot - right.slot ||
-        left.gameId.localeCompare(right.gameId),
-    );
+    .filter((game) => game.phase === 'regular' && (game.homeTeamId === teamId || game.awayTeamId === teamId))
+    .sort((left, right) => left.dayOffset - right.dayOffset || left.slot - right.slot || left.gameId.localeCompare(right.gameId));
   const last10 = regular.slice(-10);
   let wins = 0;
   for (const game of last10) {
@@ -117,10 +106,7 @@ function powerScoreOf(input: {
   const reliability = Math.min(1, input.gamesPlayed / 20);
   const talentScore = (input.talent - 75) * 0.9;
   const resultScore = (input.winPct - 0.5) * 60 + input.diffPerGame * 2.6;
-  const recentScore =
-    input.last10WinPct === null
-      ? 0
-      : (input.last10WinPct - input.winPct) * 15 * Math.min(1, input.gamesPlayed / 10);
+  const recentScore = input.last10WinPct === null ? 0 : (input.last10WinPct - input.winPct) * 15 * Math.min(1, input.gamesPlayed / 10);
   const raw = 50 + talentScore * (1 - 0.55 * reliability) + resultScore * reliability + recentScore;
   return round1(Math.max(0, Math.min(100, raw)));
 }
@@ -148,10 +134,7 @@ function simulatePlayoffOdds(input: {
     readonly currentQualified: boolean;
     readonly strength: number;
   }[];
-  readonly remainingFixtures: readonly {
-    readonly homeTeamId: string;
-    readonly awayTeamId: string;
-  }[];
+  readonly remainingFixtures: readonly { readonly homeTeamId: string; readonly awayTeamId: string }[];
   readonly seed: string;
   readonly qualifiedPerConference: number;
 }): Map<string, PlayoffOddsProjection> {
@@ -172,14 +155,7 @@ function simulatePlayoffOdds(input: {
   const count = input.rows.length;
   if (fixtures.length === 0) {
     return new Map(
-      input.rows.map((row) => [
-        row.teamId,
-        {
-          projectedWins: row.wins,
-          projectedLosses: row.losses,
-          odds: row.currentQualified ? 1 : 0,
-        },
-      ]),
+      input.rows.map((row) => [row.teamId, { projectedWins: row.wins, projectedLosses: row.losses, odds: row.currentQualified ? 1 : 0 }]),
     );
   }
 
@@ -201,8 +177,7 @@ function simulatePlayoffOdds(input: {
       wins[index] = input.rows[index]?.wins ?? 0;
     }
     for (const fixture of fixtures) {
-      if (rng.next() < fixture.homeWinProbability)
-        wins[fixture.homeIndex] = (wins[fixture.homeIndex] ?? 0) + 1;
+      if (rng.next() < fixture.homeWinProbability) wins[fixture.homeIndex] = (wins[fixture.homeIndex] ?? 0) + 1;
       else wins[fixture.awayIndex] = (wins[fixture.awayIndex] ?? 0) + 1;
     }
     for (let index = 0; index < count; index += 1) {
@@ -215,8 +190,7 @@ function simulatePlayoffOdds(input: {
         if (winDiff !== 0) return winDiff;
         const currentDiff = (input.rows[right]?.wins ?? 0) - (input.rows[left]?.wins ?? 0);
         if (currentDiff !== 0) return currentDiff;
-        const pointDiff =
-          (input.rows[right]?.pointDifferential ?? 0) - (input.rows[left]?.pointDifferential ?? 0);
+        const pointDiff = (input.rows[right]?.pointDifferential ?? 0) - (input.rows[left]?.pointDifferential ?? 0);
         if (pointDiff !== 0) return pointDiff;
         return (input.rows[left]?.teamId ?? '').localeCompare(input.rows[right]?.teamId ?? '');
       });
@@ -230,26 +204,15 @@ function simulatePlayoffOdds(input: {
     input.rows.map((row, index) => {
       const projectedWins = Math.round((winsSum[index] ?? 0) / POWER_SIMULATIONS);
       const projectedLosses = Math.max(0, 82 - projectedWins);
-      return [
-        row.teamId,
-        {
-          odds: (playoffCounts[index] ?? 0) / POWER_SIMULATIONS,
-          projectedWins,
-          projectedLosses,
-        },
-      ];
+      return [row.teamId, { odds: (playoffCounts[index] ?? 0) / POWER_SIMULATIONS, projectedWins, projectedLosses }];
     }),
   );
 }
 
 export function buildUniversePowerBoard(state: UniverseState): FranchiseUniversePowerBoard {
   const standings = computeUniverseStandings(state);
-  const standingRows = new Map(
-    [...standings.east, ...standings.west].map((row) => [row.teamId, row] as const),
-  );
-  const talentByTeam = new Map(
-    state.teams.map((team) => [team.teamId, rosterTalentOf(state, team.teamId)]),
-  );
+  const standingRows = new Map([...standings.east, ...standings.west].map((row) => [row.teamId, row] as const));
+  const talentByTeam = new Map(state.teams.map((team) => [team.teamId, rosterTalentOf(state, team.teamId)]));
   const strengthByTeam = new Map<string, number>();
   for (const team of state.teams) {
     const row = standingRows.get(team.teamId);
@@ -257,16 +220,11 @@ export function buildUniversePowerBoard(state: UniverseState): FranchiseUniverse
     const diffPerGame = games > 0 && row !== undefined ? row.pointDifferential / games : 0;
     const talent = talentByTeam.get(team.teamId) ?? 70;
     const reliability = Math.min(1, games / 20);
-    strengthByTeam.set(
-      team.teamId,
-      (talent - 75) * 0.9 * (1 - 0.4 * reliability) + diffPerGame * reliability,
-    );
+    strengthByTeam.set(team.teamId, (talent - 75) * 0.9 * (1 - 0.4 * reliability) + diffPerGame * reliability);
   }
 
   const completedRegularSlots = Math.min(82, state.season.completedRegularSlots);
-  const remainingFixtures = scheduleForState(state).filter(
-    (fixture) => fixture.slot > completedRegularSlots,
-  );
+  const remainingFixtures = scheduleForState(state).filter((fixture) => fixture.slot > completedRegularSlots);
   const oddsRowsInput = state.teams.map((team) => {
     const row = standingRows.get(team.teamId);
     return {
@@ -293,8 +251,7 @@ export function buildUniversePowerBoard(state: UniverseState): FranchiseUniverse
     const row = standingRows.get(team.teamId);
     const gamesPlayed = row === undefined ? 0 : row.wins + row.losses;
     const winPct = row?.winPct ?? 0;
-    const diffPerGame =
-      gamesPlayed > 0 && row !== undefined ? row.pointDifferential / gamesPlayed : 0;
+    const diffPerGame = gamesPlayed > 0 && row !== undefined ? row.pointDifferential / gamesPlayed : 0;
     const recent = recentFormOf(state, team.teamId);
     const talent = talentByTeam.get(team.teamId) ?? 70;
     const powerScore = powerScoreOf({
@@ -302,8 +259,7 @@ export function buildUniversePowerBoard(state: UniverseState): FranchiseUniverse
       gamesPlayed,
       winPct,
       diffPerGame,
-      last10WinPct:
-        recent.wins + recent.losses > 0 ? recent.wins / (recent.wins + recent.losses) : null,
+      last10WinPct: recent.wins + recent.losses > 0 ? recent.wins / (recent.wins + recent.losses) : null,
     });
     const odds = oddsByTeam.get(team.teamId);
     return {

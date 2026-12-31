@@ -1,14 +1,23 @@
-import { contentHashSchema, type ContentHash, type FixedFiveCommandPayload, type FixedFiveVerificationReceipt } from '@hoop-rush/data-contracts';
+import {
+  contentHashSchema,
+  type ContentHash,
+  type FixedFiveCommandPayload,
+  type FixedFiveVerificationReceipt,
+} from '@hoop-rush/data-contracts';
 import { buildFixedFiveVerificationInput } from '@hoop-rush/engine';
 import { z } from 'zod';
 import { FixedFiveFlowBase } from './flow-base.ts';
-import type { FixedFiveLocalResult, FixedFiveRoomSession, FixedFiveRoomSessionDeps, FixedFiveRoomSessionSnapshot, FixedFiveRunnerPort } from './session.ts';
+import type {
+  FixedFiveLocalResult,
+  FixedFiveRoomSession,
+  FixedFiveRoomSessionDeps,
+  FixedFiveRoomSessionSnapshot,
+  FixedFiveRunnerPort,
+} from './session.ts';
 
 const VERIFY_GUARD_PREFIX = 'hoop-rush:fixed-five:verify:';
 
-type VerificationOutcome =
-  | { kind: 'verified'; receipt: FixedFiveVerificationReceipt }
-  | { kind: 'failed'; failures: string[] };
+type VerificationOutcome = { kind: 'verified'; receipt: FixedFiveVerificationReceipt } | { kind: 'failed'; failures: string[] };
 
 const verifyGuardSchema = z.object({
   submittedPropose: contentHashSchema.nullable().optional(),
@@ -26,10 +35,7 @@ export function isMissingFunctionError(e: unknown): boolean {
 }
 
 export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
-  Pick<
-    FixedFiveRoomSessionDeps,
-    'roomId' | 'transport' | 'createRunner' | 'guardStorage' | 'friendlyError'
-  >,
+  Pick<FixedFiveRoomSessionDeps, 'roomId' | 'transport' | 'createRunner' | 'guardStorage' | 'friendlyError'>,
   FixedFiveRoomSession
 > {
   private verificationRunner: FixedFiveRunnerPort | null = null;
@@ -170,9 +176,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     const foreign = proposals.filter((p) => p.actor !== this.selfId);
     const matchingProposal = proposals.some((p) => p.digest === myDigest);
     const iProposed = proposals.some((p) => p.actor === this.selfId && p.digest === myDigest);
-    const iConfirmed = this.facts.confirms.some(
-      (c) => c.actor === this.selfId && c.digest === myDigest && c.verified,
-    );
+    const iConfirmed = this.facts.confirms.some((c) => c.actor === this.selfId && c.digest === myDigest && c.verified);
     if (iProposed && this.submittedPropose !== myDigest) {
       this.submittedPropose = myDigest;
       this.saveVerifyGuards();
@@ -215,9 +219,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     this.host.publish();
     const first = foreign[0];
     if (!first) return;
-    const iDenied = this.facts.confirms.some(
-      (c) => c.actor === this.selfId && c.digest === first.digest && !c.verified,
-    );
+    const iDenied = this.facts.confirms.some((c) => c.actor === this.selfId && c.digest === first.digest && !c.verified);
     void (async () => {
       if (this.submittedPropose !== myDigest) await this.proposeDigest(myDigest);
       if (!iDenied) await this.confirmDigest(first.digest, false);
@@ -230,12 +232,8 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     if (this.receiptsUnsupported) return;
     if (this.verificationReceipt || this.verificationError || this.verificationInFlight) return;
     const myDigest = localResult.digest;
-    const ownConfirmed = this.facts.confirms.some(
-      (c) => c.actor === this.selfId && c.digest === myDigest && c.verified,
-    );
-    const foreignConfirmed = this.facts.confirms.some(
-      (c) => c.actor !== this.selfId && c.digest === myDigest && c.verified,
-    );
+    const ownConfirmed = this.facts.confirms.some((c) => c.actor === this.selfId && c.digest === myDigest && c.verified);
+    const foreignConfirmed = this.facts.confirms.some((c) => c.actor !== this.selfId && c.digest === myDigest && c.verified);
     if (!ownConfirmed || !foreignConfirmed) return;
     void this.prepareReceipt();
   }
@@ -262,9 +260,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
       prefix = 'receipt:';
     }
     if (receiptDigest === null || receiptId === null) return;
-    const foreignVerified = this.facts.confirms.filter(
-      (c) => c.actor !== this.selfId && c.digest === receiptDigest && c.verified,
-    );
+    const foreignVerified = this.facts.confirms.filter((c) => c.actor !== this.selfId && c.digest === receiptDigest && c.verified);
     if (foreignVerified.length === 0) return;
     const pairKey = `${prefix}${receiptDigest}:${String(foreignVerified.length)}`;
     if (this.completedPairKey === pairKey) return;
@@ -273,11 +269,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
 
   private maybeFail(): void {
     if (this.host.isDisposed() || !this.room || this.failSent) return;
-    if (
-      this.phase === 'completed' ||
-      this.phase === 'integrity-failed' ||
-      this.phase === 'expired'
-    ) {
+    if (this.phase === 'completed' || this.phase === 'integrity-failed' || this.phase === 'expired') {
       return;
     }
     const digests = new Set(this.facts.proposals.map((p) => p.digest));
@@ -308,11 +300,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     }
   }
 
-  private async submitDigest(
-    action: 'propose' | 'confirm',
-    payload: FixedFiveCommandPayload,
-    onAccepted: () => boolean,
-  ): Promise<void> {
+  private async submitDigest(action: 'propose' | 'confirm', payload: FixedFiveCommandPayload, onAccepted: () => boolean): Promise<void> {
     await this.withBusy(action, async () => {
       const ok = await this.host.sendCommand(payload);
       if (ok && !this.host.isDisposed() && onAccepted()) {
@@ -331,15 +319,11 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
   }
 
   private confirmDigest(digest: ContentHash, verified: boolean): Promise<void> {
-    return this.submitDigest(
-      'confirm',
-      { kind: 'confirm-result', resultDigest: digest, verified },
-      () => {
-        if (!verified) return false;
-        this.confirmedFor = digest;
-        return true;
-      },
-    );
+    return this.submitDigest('confirm', { kind: 'confirm-result', resultDigest: digest, verified }, () => {
+      if (!verified) return false;
+      this.confirmedFor = digest;
+      return true;
+    });
   }
 
   private async runCompleteOnce(receiptId: string, pairKey: string | null): Promise<void> {
@@ -433,9 +417,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     }
   }
 
-  private runVerification(
-    input: Parameters<FixedFiveRunnerPort['verify']>[0],
-  ): Promise<VerificationOutcome> {
+  private runVerification(input: Parameters<FixedFiveRunnerPort['verify']>[0]): Promise<VerificationOutcome> {
     return new Promise((resolve) => {
       const active = this.deps.createRunner((event) => {
         if (
@@ -466,11 +448,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
     if (this.receiptSubmitInFlight || this.submittedReceipt === receipt.receiptDigest) return;
     this.receiptSubmitInFlight = true;
     try {
-      const out = await this.deps.transport.submitVerification(
-        this.roomId,
-        receipt,
-        this.room?.revision,
-      );
+      const out = await this.deps.transport.submitVerification(this.roomId, receipt, this.room?.revision);
       if (this.host.isDisposed()) return;
       this.submittedReceipt = out.receiptId;
       if (this.room && out.revision > this.room.revision) {
@@ -479,12 +457,8 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
       this.host.publish();
       this.host.runAutoFlows();
     } catch (e) {
-      const revision =
-        typeof e === 'object' && e !== null && 'revision' in e && typeof e.revision === 'number'
-          ? e.revision
-          : null;
-      const rejectionCode =
-        typeof e === 'object' && e !== null && 'rejectionCode' in e ? e.rejectionCode : null;
+      const revision = typeof e === 'object' && e !== null && 'revision' in e && typeof e.revision === 'number' ? e.revision : null;
+      const rejectionCode = typeof e === 'object' && e !== null && 'rejectionCode' in e ? e.rejectionCode : null;
       if (revision !== null && this.room && revision > this.room.revision) {
         this.host.advanceRevision(revision);
       }
@@ -497,8 +471,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
         }
       } else if (rejectionCode === 'invalid-receipt') {
         if (!this.host.isDisposed()) {
-          this.verificationError =
-            'The server rejected the verification receipt for this accepted command log.';
+          this.verificationError = 'The server rejected the verification receipt for this accepted command log.';
         }
       } else if (isMissingFunctionError(e)) {
         this.markReceiptsUnsupported();

@@ -29,11 +29,7 @@ interface SeasonPlayer {
   perGameFieldGoalAttempts: number[];
   perGameFreeThrowAttempts: number[];
 }
-export function simSeason(args: {
-  fixture?: string;
-  samples?: string;
-  profile?: string;
-}): CliReport {
+export function simSeason(args: { fixture?: string; samples?: string; profile?: string }): CliReport {
   const fixtureId = args.fixture ?? 'equal';
   const seasonSamples = parseCount(args.samples, '--samples', 1);
   if (seasonSamples < 1 || seasonSamples > 10) {
@@ -44,27 +40,17 @@ export function simSeason(args: {
   }
   const profile = loadProfile();
   const fixture = loadFixture(fixtureId);
-  const allSeasons: Array<{
-    season: number;
-    players: SeasonPlayer[];
-  }> = [];
+  const allSeasons: Array<{ season: number; players: SeasonPlayer[] }> = [];
   const varianceFailures: string[] = [];
   for (let s = 0; s < seasonSamples; s += 1) {
     const players = new Map<string, SeasonPlayer>();
     for (let g = 0; g < 82; g += 1) {
-      const input = buildInput({
-        fixture,
-        profile,
-        seed: fixtureSeed(fixtureId, s * 1000 + g),
-        variant: false,
-      });
+      const input = buildInput({ fixture, profile, seed: fixtureSeed(fixtureId, s * 1000 + g), variant: false });
       const { result } = runSingleGame(input);
       for (const box of result.home.players) {
         const acc = players.get(box.playerId) ?? {
           playerId: box.playerId,
-          displayName:
-            fixture.home.players.find((p) => p.playerId === box.playerId)?.displayName ??
-            box.playerId,
+          displayName: fixture.home.players.find((p) => p.playerId === box.playerId)?.displayName ?? box.playerId,
           games: 0,
           points: 0,
           fieldGoalMakes: 0,
@@ -94,12 +80,8 @@ export function simSeason(args: {
         acc.rebounds += box.rebounds.total;
         acc.turnovers += box.turnovers;
         if (box.diagnostics) acc.usage += box.diagnostics.usage;
-        acc.perGameFieldGoalPct.push(
-          box.fieldGoals.attempted > 0 ? box.fieldGoals.made / box.fieldGoals.attempted : 0,
-        );
-        acc.perGameFreeThrowPct.push(
-          box.freeThrows.attempted > 0 ? box.freeThrows.made / box.freeThrows.attempted : 0,
-        );
+        acc.perGameFieldGoalPct.push(box.fieldGoals.attempted > 0 ? box.fieldGoals.made / box.fieldGoals.attempted : 0);
+        acc.perGameFreeThrowPct.push(box.freeThrows.attempted > 0 ? box.freeThrows.made / box.freeThrows.attempted : 0);
         acc.perGameFieldGoalAttempts.push(box.fieldGoals.attempted);
         acc.perGameFreeThrowAttempts.push(box.freeThrows.attempted);
         players.set(box.playerId, acc);
@@ -126,18 +108,10 @@ export function simSeason(args: {
           usagePerGame: round1(p.usage / games),
           variance: {
             fieldGoalRatio: round2(
-              varianceRatio(
-                p.perGameFieldGoalPct,
-                p.perGameFieldGoalAttempts,
-                p.fieldGoalMakes / Math.max(1, p.fieldGoalAttempts),
-              ),
+              varianceRatio(p.perGameFieldGoalPct, p.perGameFieldGoalAttempts, p.fieldGoalMakes / Math.max(1, p.fieldGoalAttempts)),
             ),
             freeThrowRatio: round2(
-              varianceRatio(
-                p.perGameFreeThrowPct,
-                p.perGameFreeThrowAttempts,
-                p.freeThrowMakes / Math.max(1, p.freeThrowAttempts),
-              ),
+              varianceRatio(p.perGameFreeThrowPct, p.perGameFreeThrowAttempts, p.freeThrowMakes / Math.max(1, p.freeThrowAttempts)),
             ),
           },
         };
@@ -151,19 +125,11 @@ export function simSeason(args: {
       for (const [label, ratio] of [
         [
           'fieldGoal',
-          varianceRatio(
-            p.perGameFieldGoalPct,
-            p.perGameFieldGoalAttempts,
-            p.fieldGoalMakes / Math.max(1, p.fieldGoalAttempts),
-          ),
+          varianceRatio(p.perGameFieldGoalPct, p.perGameFieldGoalAttempts, p.fieldGoalMakes / Math.max(1, p.fieldGoalAttempts)),
         ],
         [
           'freeThrow',
-          varianceRatio(
-            p.perGameFreeThrowPct,
-            p.perGameFreeThrowAttempts,
-            p.freeThrowMakes / Math.max(1, p.freeThrowAttempts),
-          ),
+          varianceRatio(p.perGameFreeThrowPct, p.perGameFreeThrowAttempts, p.freeThrowMakes / Math.max(1, p.freeThrowAttempts)),
         ],
       ] as const) {
         if (games < 20 || ratio < RATIO_BAND[0] || ratio > RATIO_BAND[1]) {
@@ -195,17 +161,9 @@ export function simSeason(args: {
       ),
     ]),
   ];
-  return makeReport(
-    'sim season',
-    { fixture: fixtureId, seasons: seasonSamples },
-    { details, failures: varianceFailures, payload },
-  );
+  return makeReport('sim season', { fixture: fixtureId, seasons: seasonSamples }, { details, failures: varianceFailures, payload });
 }
-function varianceRatio(
-  perGameRates: readonly number[],
-  perGameAttempts: readonly number[],
-  seasonRate: number,
-): number {
+function varianceRatio(perGameRates: readonly number[], perGameAttempts: readonly number[], seasonRate: number): number {
   const games = perGameRates.length;
   if (games === 0) return 0;
   const mean = perGameRates.reduce((a, b) => a + b, 0) / games;

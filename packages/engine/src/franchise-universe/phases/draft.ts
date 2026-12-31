@@ -1,13 +1,45 @@
-import { UNIVERSE_DRAFT_WORKOUT_LIMIT, UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT, UNIVERSE_TWO_WAY_MAX, UNIVERSE_UDFA_SIGN_LIMIT, universeDraftStateSchema, universeLotteryRevealViewSchema, playerVersionId as makePlayerVersionId } from '@hoop-rush/data-contracts';
-import type { DraftTeam, FranchiseId, UniverseDraftOrderSlot, UniverseDraftPickResult, UniverseDraftState, UniverseLotteryRevealView, UniversePlayer, UniverseProspect, UniverseState, UniverseSummerLeagueLine, PlayerId } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_DRAFT_WORKOUT_LIMIT,
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT,
+  UNIVERSE_TWO_WAY_MAX,
+  UNIVERSE_UDFA_SIGN_LIMIT,
+  universeDraftStateSchema,
+  universeLotteryRevealViewSchema,
+  playerVersionId as makePlayerVersionId,
+} from '@hoop-rush/data-contracts';
+import type {
+  DraftTeam,
+  FranchiseId,
+  UniverseDraftOrderSlot,
+  UniverseDraftPickResult,
+  UniverseDraftState,
+  UniverseLotteryRevealView,
+  UniversePlayer,
+  UniverseProspect,
+  UniverseState,
+  UniverseSummerLeagueLine,
+  PlayerId,
+} from '@hoop-rush/data-contracts';
 import { runAutoDraft, scoutProspect } from '../../draft-lab/index.ts';
 import { createRng } from '../../sim/rng.ts';
 import { assignProgressionTrajectory } from '../../progression/index.ts';
 import { progressionTrajectoryForArc } from '../../prospect-gen/adapters.ts';
 import { offseasonApronPenaltyForPayroll } from '../../offseason/index.ts';
 import { ensureUniverseAwardsLocks } from '../awards.ts';
-import { universeAutoDraftSeed, universeDraftClassSeed, universeLedgerEntryId, universeProgressionCareerSeed, universeScoutingSeed } from '../seeds.ts';
-import { activeFrozenFirstRoundPicks, universeHardCapViolationMessage, universeTeamPayrollDollars, syncSecondApronPickFreezes } from '../hard-cap.ts';
+import {
+  universeAutoDraftSeed,
+  universeDraftClassSeed,
+  universeLedgerEntryId,
+  universeProgressionCareerSeed,
+  universeScoutingSeed,
+} from '../seeds.ts';
+import {
+  activeFrozenFirstRoundPicks,
+  universeHardCapViolationMessage,
+  universeTeamPayrollDollars,
+  syncSecondApronPickFreezes,
+} from '../hard-cap.ts';
 import { deadMoneyDueThisSeason, universeTwoWaySalaryDollarsForSeason, rosterCountsForTeam, twoWayEligibilityReason } from '../roster.ts';
 import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
 import { clamp, compareIds, seasonKeyForYear } from '../util.ts';
@@ -16,14 +48,16 @@ import { executeUniverseDraftTrade } from './draft-trade.ts';
 import { _buildLottery } from './draft-lottery.ts';
 import type { _LotteryBuild } from './draft-lottery.ts';
 import { _prospectToDraftProspect, generateUniverseProspects } from './draft-prospects.ts';
-import { _freezeUniverseUdfaPool, _scoutingBoardOf, _summerLeagueLineFor, generateUniverseUdfaProspects, universeUdfaMinimumDollars } from './draft-board.ts';
+import {
+  _freezeUniverseUdfaPool,
+  _scoutingBoardOf,
+  _summerLeagueLineFor,
+  generateUniverseUdfaProspects,
+  universeUdfaMinimumDollars,
+} from './draft-board.ts';
 import { _completeDraft, _ledgerDraftPick, _makeDraftPickResult } from './draft-picks.ts';
 
-function buildDraftOrder(
-  state: UniverseState,
-  resolution: _LotteryBuild,
-  draftYear: number,
-): UniverseDraftOrderSlot[] {
+function buildDraftOrder(state: UniverseState, resolution: _LotteryBuild, draftYear: number): UniverseDraftOrderSlot[] {
   const originalOrder: FranchiseId[] = resolution.fullOrder;
   if (originalOrder.length !== state.teams.length) {
     throw new Error('hot seat draft: draft order does not cover every team');
@@ -36,24 +70,12 @@ function buildDraftOrder(
     for (const originalTeamId of roundOrder) {
       const asset = state.draftAssets.find(
         (entry) =>
-          entry.kind === 'pick' &&
-          entry.draftYear === draftYear &&
-          entry.round === round &&
-          entry.originalTeamId === originalTeamId,
+          entry.kind === 'pick' && entry.draftYear === draftYear && entry.round === round && entry.originalTeamId === originalTeamId,
       );
-      const pickId =
-        asset?.pickId ?? `pick-${originalTeamId}-${String(draftYear)}-r${String(round)}`;
+      const pickId = asset?.pickId ?? `pick-${originalTeamId}-${String(draftYear)}-r${String(round)}`;
       const owner: FranchiseId =
-        round === 1
-          ? (resolvedOwner.get(originalTeamId) ?? asset?.ownerTeamId ?? originalTeamId)
-          : (asset?.ownerTeamId ?? originalTeamId);
-      order.push({
-        pickNumber,
-        round,
-        pickId,
-        originalTeamId,
-        teamId: owner,
-      });
+        round === 1 ? (resolvedOwner.get(originalTeamId) ?? asset?.ownerTeamId ?? originalTeamId) : (asset?.ownerTeamId ?? originalTeamId);
+      order.push({ pickNumber, round, pickId, originalTeamId, teamId: owner });
       pickNumber += 1;
     }
   }
@@ -68,15 +90,9 @@ function buildDraftOrder(
   );
   for (const team of state.teams) {
     const payrollDollars =
-      state.players
-        .filter((player) => player.teamId === team.teamId)
-        .reduce((sum, player) => sum + player.contract.salaryDollars, 0) +
+      state.players.filter((player) => player.teamId === team.teamId).reduce((sum, player) => sum + player.contract.salaryDollars, 0) +
       deadMoneyDueThisSeason(state, team.teamId);
-    const penalty = offseasonApronPenaltyForPayroll(
-      payrollDollars,
-      state.seasonYear,
-      state.header.startedSeasonYear,
-    );
+    const penalty = offseasonApronPenaltyForPayroll(payrollDollars, state.seasonYear, state.header.startedSeasonYear);
     if (penalty.draftPickPenalty !== 'none') penalizedTeamIds.add(team.teamId);
   }
   if (penalizedTeamIds.size === 0) return order;
@@ -84,10 +100,7 @@ function buildDraftOrder(
   const roundTwo = order.filter((slot) => slot.round === 2);
   const cleanRoundOne = roundOne.filter((slot) => !penalizedTeamIds.has(slot.originalTeamId));
   const frozenRoundOne = roundOne.filter((slot) => penalizedTeamIds.has(slot.originalTeamId));
-  return [...cleanRoundOne, ...frozenRoundOne, ...roundTwo].map((slot, index) => ({
-    ...slot,
-    pickNumber: index + 1,
-  }));
+  return [...cleanRoundOne, ...frozenRoundOne, ...roundTwo].map((slot, index) => ({ ...slot, pickNumber: index + 1 }));
 }
 
 export function startUniverseDraft(state: UniverseState): UniverseDraftState {
@@ -122,26 +135,17 @@ export function universeLotteryRevealView(state: UniverseState): UniverseLottery
   const draft = state.draft;
   if (draft === null) return null;
   const revealCount = Math.min(draft.lotteryRevealCount, draft.lottery.reveal.length);
-  const resolvedByOriginal = new Map(
-    draft.lottery.resolvedPicks.map((pick) => [pick.originalTeamId as string, pick]),
-  );
+  const resolvedByOriginal = new Map(draft.lottery.resolvedPicks.map((pick) => [pick.originalTeamId as string, pick]));
   const protectedByPick = new Map(
-    draft.lottery.conveyances
-      .filter((entry) => entry.outcome === 'protected-retained')
-      .map((entry) => [entry.pickId, entry]),
+    draft.lottery.conveyances.filter((entry) => entry.outcome === 'protected-retained').map((entry) => [entry.pickId, entry]),
   );
   const picks = draft.lottery.reveal.slice(0, revealCount).map((entry) => {
     const resolved = resolvedByOriginal.get(entry.teamId);
     const ownerTeamId = resolved?.ownerTeamId ?? entry.teamId;
     const protectedRetained = [...protectedByPick.values()].some(
-      (conveyance) =>
-        conveyance.finalPick === entry.finalPick && conveyance.originalTeamId === entry.teamId,
+      (conveyance) => conveyance.finalPick === entry.finalPick && conveyance.originalTeamId === entry.teamId,
     );
-    return {
-      ...entry,
-      ownerTeamId,
-      protectedRetained,
-    };
+    return { ...entry, ownerTeamId, protectedRetained };
   });
   const conveyances = draft.lottery.conveyances.filter((entry) => entry.finalPick <= revealCount);
   const firstRoundObligations = state.draftAssets
@@ -178,12 +182,7 @@ export function revealUniverseLottery(
   const requested = Math.max(1, Math.min(total - draft.lotteryRevealCount, Math.floor(entries)));
   const newlyRevealed = requested;
   draft.lotteryRevealCount += requested;
-  return {
-    revealed: draft.lotteryRevealCount,
-    total,
-    fullyRevealed: draft.lotteryRevealCount >= total,
-    newlyRevealed,
-  };
+  return { revealed: draft.lotteryRevealCount, total, fullyRevealed: draft.lotteryRevealCount >= total, newlyRevealed };
 }
 
 export function scoutUniverseProspect(
@@ -197,9 +196,7 @@ export function scoutUniverseProspect(
     throw new Error(`hot seat draft: prospect ${prospectId} already completed a workout`);
   }
   if (draft.workoutProspectIds.length >= UNIVERSE_DRAFT_WORKOUT_LIMIT) {
-    throw new Error(
-      `hot seat draft: workout budget exhausted (${String(UNIVERSE_DRAFT_WORKOUT_LIMIT)} prospects max)`,
-    );
+    throw new Error(`hot seat draft: workout budget exhausted (${String(UNIVERSE_DRAFT_WORKOUT_LIMIT)} prospects max)`);
   }
   const { prospects } = _scoutingBoardOf(state, draft, historicalCatalog);
   if (!prospects.some((prospect) => prospect.prospectId === prospectId)) {
@@ -220,9 +217,7 @@ const DRAFT_NEED_MIN_OVERALL = 62;
 /** A center only blocks other centers when he is actually a franchise-caliber one. */
 const FRANCHISE_CENTER_MIN_OVERALL = 80;
 
-function draftedPositionsByTeamOf(
-  draft: UniverseDraftState,
-): Record<string, UniverseDraftPickResult['primaryPosition'][]> {
+function draftedPositionsByTeamOf(draft: UniverseDraftState): Record<string, UniverseDraftPickResult['primaryPosition'][]> {
   const byTeam: Record<string, UniverseDraftPickResult['primaryPosition'][]> = {};
   for (const pick of draft.picks) {
     const list = byTeam[pick.teamId as string] ?? [];
@@ -246,9 +241,7 @@ function draftTeamsForState(state: UniverseState): DraftTeam[] {
         gmPersonality: _mapGmPersonality(team.gmPersonality),
         rosterPositions: rosterPositions as DraftTeam['rosterPositions'],
         hasFranchiseCenter: roster.some(
-          (player) =>
-            player.positions.playable.includes('C') &&
-            player.summaryRatings.overallRating >= FRANCHISE_CENTER_MIN_OVERALL,
+          (player) => player.positions.playable.includes('C') && player.summaryRatings.overallRating >= FRANCHISE_CENTER_MIN_OVERALL,
         ),
       };
     })
@@ -262,9 +255,7 @@ function cpuRosterCoreOverall(state: UniverseState, teamId: string): number {
     .map((player) => player.summaryRatings.overallRating)
     .sort((left, right) => right - left)
     .slice(0, 5);
-  return overalls.length === 0
-    ? 0
-    : overalls.reduce((sum, value) => sum + value, 0) / overalls.length;
+  return overalls.length === 0 ? 0 : overalls.reduce((sum, value) => sum + value, 0) / overalls.length;
 }
 
 /**
@@ -295,10 +286,7 @@ function maybeCpuTradeUpForSlot(
   if (orderIndex < 0) return;
   const upcoming = draft.order
     .slice(orderIndex + 1, orderIndex + 5)
-    .filter(
-      (entry) =>
-        entry.round === 1 && entry.teamId !== state.userTeamId && entry.teamId !== slot.teamId,
-    );
+    .filter((entry) => entry.round === 1 && entry.teamId !== state.userTeamId && entry.teamId !== slot.teamId);
   if (upcoming.length === 0) return;
   const buyerSlot = [...upcoming].sort((left, right) => {
     const leftTeam = state.teams.find((team) => team.teamId === left.teamId);
@@ -321,9 +309,7 @@ function maybeCpuTradeUpForSlot(
         : buyerTeam?.gmPersonality === 'tank-commander'
           ? 0.05
           : 0.22;
-  const rng = createRng(
-    `${autoDraftSeed}:cpu-pick-trade:${String(slot.pickNumber)}:${slot.teamId}:${buyerSlot.teamId}`,
-  );
+  const rng = createRng(`${autoDraftSeed}:cpu-pick-trade:${String(slot.pickNumber)}:${slot.teamId}:${buyerSlot.teamId}`);
   if (!rng.chance(chance)) return;
 
   const futureSecond = state.draftAssets.find(
@@ -335,10 +321,7 @@ function maybeCpuTradeUpForSlot(
       asset.protection === 'unprotected',
   );
   const liveSecond = draft.order.find(
-    (entry) =>
-      entry.teamId === buyerSlot.teamId &&
-      entry.round === 2 &&
-      entry.pickNumber > draft.picks.length,
+    (entry) => entry.teamId === buyerSlot.teamId && entry.round === 2 && entry.pickNumber > draft.picks.length,
   );
   const compensationId = futureSecond?.pickId ?? liveSecond?.pickId;
   if (compensationId === undefined) return;
@@ -351,19 +334,14 @@ function maybeCpuTradeUpForSlot(
   try {
     summary = executeUniverseDraftTrade(state, {
       sides: [
-        {
-          teamId: buyerSlot.teamId,
-          playerIds: [],
-          assetIds: [buyerSlot.pickId, compensationId],
-        },
+        { teamId: buyerSlot.teamId, playerIds: [], assetIds: [buyerSlot.pickId, compensationId] },
         { teamId: slot.teamId, playerIds: [], assetIds: [slot.pickId] },
       ],
     }).summary;
   } catch {
     return;
   }
-  const teamNameOf = (teamId: string): string =>
-    state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
+  const teamNameOf = (teamId: string): string => state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
   const transaction = {
     transactionId: universeLedgerEntryId(
       state.runSeed,
@@ -379,10 +357,7 @@ function maybeCpuTradeUpForSlot(
     teamBId: slot.teamId,
     teamBName: teamNameOf(slot.teamId),
     teamAOutgoingPlayerNames: [],
-    teamAOutgoingAssetLabels: [
-      `Pick #${String(buyerSlot.pickNumber)} (${String(buyerSlot.originalTeamId)})`,
-      compensationLabel,
-    ],
+    teamAOutgoingAssetLabels: [`Pick #${String(buyerSlot.pickNumber)} (${String(buyerSlot.originalTeamId)})`, compensationLabel],
     teamBOutgoingPlayerNames: [],
     teamBOutgoingAssetLabels: [`Pick #${String(slot.pickNumber)} (${String(slot.originalTeamId)})`],
     teamANetGain: 0,
@@ -394,9 +369,7 @@ function maybeCpuTradeUpForSlot(
     teamCNetGain: null,
     summary: summary.slice(0, 320),
   };
-  if (
-    !state.leagueTransactions.some((entry) => entry.transactionId === transaction.transactionId)
-  ) {
+  if (!state.leagueTransactions.some((entry) => entry.transactionId === transaction.transactionId)) {
     state.leagueTransactions = [...state.leagueTransactions, transaction].slice(-200);
   }
 }
@@ -434,14 +407,9 @@ function advanceDraftWithAutoPicks(
       .map((prospect) => {
         if (isUserSlot) {
           const level = workoutIds.has(prospect.prospectId) ? 'full-workout' : draft.scoutingLevel;
-          return scoutProspect(
-            _prospectToDraftProspect(prospect),
-            level,
-            createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`),
-          );
+          return scoutProspect(_prospectToDraftProspect(prospect), level, createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`));
         }
-        const level: 'basic' | 'full-workout' =
-          team?.gmPersonality === 'analytics-lab' ? 'full-workout' : 'basic';
+        const level: 'basic' | 'full-workout' = team?.gmPersonality === 'analytics-lab' ? 'full-workout' : 'basic';
         return scoutProspect(
           _prospectToDraftProspect(prospect),
           level,
@@ -455,8 +423,7 @@ function advanceDraftWithAutoPicks(
       seed: autoDraftSeed,
       draftedPositionsByTeam: draftedPositionsByTeamOf(draft),
     });
-    if (autoPick === undefined)
-      throw new Error(`hot seat draft: missing auto pick ${String(slot.pickNumber)}`);
+    if (autoPick === undefined) throw new Error(`hot seat draft: missing auto pick ${String(slot.pickNumber)}`);
     const prospect = prospectById.get(autoPick.prospectId);
     if (prospect === undefined) {
       throw new Error(`hot seat draft: unknown prospect ${autoPick.prospectId}`);
@@ -508,10 +475,7 @@ export function simulateUniverseDraftPicks(
 export function runUniverseDraft(
   state: UniverseState,
   historicalCatalog?: UniverseHistoricalCatalog,
-): {
-  picksMade: number;
-  completed: boolean;
-} {
+): { picksMade: number; completed: boolean } {
   const draft = ensureUniverseDraftStarted(state);
   if (draft.completed) return { picksMade: 0, completed: true };
   draft.lotteryRevealCount = draft.lottery.reveal.length;
@@ -545,13 +509,7 @@ export function makeUniverseDraftPick(
     throw new Error(`hot seat draft: unknown prospect ${prospectId}`);
   }
   const scoutedProspect = scouted.find((entry) => entry.prospectId === prospectId);
-  const result = _makeDraftPickResult(
-    state,
-    draft,
-    slot,
-    prospect,
-    scoutedProspect?.scoutedOverall ?? prospect.trueOverall,
-  );
+  const result = _makeDraftPickResult(state, draft, slot, prospect, scoutedProspect?.scoutedOverall ?? prospect.trueOverall);
   draft.picks.push(result);
   _ledgerDraftPick(state, draft, slot, prospect, result.scoutedOverall);
   if (draft.picks.length >= draft.order.length) {
@@ -567,17 +525,10 @@ function findClassOrUdfaProspect(
   prospectId: string,
   historicalCatalog?: UniverseHistoricalCatalog,
 ): UniverseProspect | undefined {
-  const inClass = generateUniverseProspects(
-    state,
-    draft.draftYear,
-    draft.classSeed,
-    historicalCatalog,
-  );
+  const inClass = generateUniverseProspects(state, draft.draftYear, draft.classSeed, historicalCatalog);
   const found = inClass.find((prospect) => prospect.prospectId === prospectId);
   if (found !== undefined) return found;
-  return generateUniverseUdfaProspects(state, historicalCatalog).find(
-    (prospect) => prospect.prospectId === prospectId,
-  );
+  return generateUniverseUdfaProspects(state, historicalCatalog).find((prospect) => prospect.prospectId === prospectId);
 }
 
 /**
@@ -596,34 +547,24 @@ export function inviteUniverseSummerLeague(
     throw new Error(`hot seat draft: ${prospectId} is already invited to summer league`);
   }
   if (draft.summerLeagueInviteIds.length >= UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT) {
-    throw new Error(
-      `hot seat draft: summer-league roster full (${String(UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT)} invites max)`,
-    );
+    throw new Error(`hot seat draft: summer-league roster full (${String(UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT)} invites max)`);
   }
   const prospect = findClassOrUdfaProspect(state, draft, prospectId, historicalCatalog);
   if (prospect === undefined) {
     throw new Error(`hot seat draft: unknown prospect ${prospectId}`);
   }
-  const alreadyRostered = state.players.some(
-    (player) => player.playerId === prospectId || player.playerId === prospect.historicalPlayerId,
-  );
+  const alreadyRostered = state.players.some((player) => player.playerId === prospectId || player.playerId === prospect.historicalPlayerId);
   const signedElsewhere =
     prospect.historicalPlayerId !== undefined &&
-    state.draft?.picks.some(
-      (pick) => pick.prospectId === prospectId && pick.teamId !== state.userTeamId,
-    );
+    state.draft?.picks.some((pick) => pick.prospectId === prospectId && pick.teamId !== state.userTeamId);
   if (
     alreadyRostered &&
-    !draft.picks.some(
-      (pick) => pick.teamId === state.userTeamId && pick.prospectId === prospectId,
-    ) &&
+    !draft.picks.some((pick) => pick.teamId === state.userTeamId && pick.prospectId === prospectId) &&
     signedElsewhere
   ) {
     throw new Error(`hot seat draft: ${prospect.displayName} is already signed elsewhere`);
   }
-  if (
-    draft.picks.some((pick) => pick.prospectId === prospectId && pick.teamId !== state.userTeamId)
-  ) {
+  if (draft.picks.some((pick) => pick.prospectId === prospectId && pick.teamId !== state.userTeamId)) {
     throw new Error(`hot seat draft: ${prospect.displayName} was drafted by another team`);
   }
   const line = _summerLeagueLineFor(state, draft, prospect);
@@ -661,9 +602,7 @@ export function signUniverseUdfa(
     throw new Error(`hot seat draft: ${prospectId} is already signed`);
   }
   if (draft.udfaSignedProspectIds.length >= UNIVERSE_UDFA_SIGN_LIMIT) {
-    throw new Error(
-      `hot seat draft: UDFA signing limit reached (${String(UNIVERSE_UDFA_SIGN_LIMIT)} max)`,
-    );
+    throw new Error(`hot seat draft: UDFA signing limit reached (${String(UNIVERSE_UDFA_SIGN_LIMIT)} max)`);
   }
   if (draft.picks.some((pick) => pick.prospectId === prospectId)) {
     throw new Error(`hot seat draft: ${prospectId} was drafted — not a UDFA`);
@@ -671,16 +610,12 @@ export function signUniverseUdfa(
   const counts = rosterCountsForTeam(state, state.userTeamId);
   if (contractKind === 'two-way') {
     if (counts.twoWay >= UNIVERSE_TWO_WAY_MAX) {
-      throw new Error(
-        `hot seat draft: both two-way slots are taken (${String(UNIVERSE_TWO_WAY_MAX)} max)`,
-      );
+      throw new Error(`hot seat draft: both two-way slots are taken (${String(UNIVERSE_TWO_WAY_MAX)} max)`);
     }
   } else if (counts.standardSlotsUsed >= UNIVERSE_MAX_ROSTER_SIZE) {
     throw new Error('hot seat draft: roster is full — cut or trade a player before signing a UDFA');
   }
-  const prospect = _freezeUniverseUdfaPool(state, historicalCatalog).find(
-    (entry) => entry.prospectId === prospectId,
-  );
+  const prospect = _freezeUniverseUdfaPool(state, historicalCatalog).find((entry) => entry.prospectId === prospectId);
   if (prospect === undefined) {
     // A drafted-class name can be signed only if it somehow went undrafted
     // (class smaller than the order); fall back to the class prospect.
@@ -706,9 +641,7 @@ function signUndraftedProspect(
   const nextSeasonKey = seasonKeyForYear(draft.draftYear);
   const playable = [...new Set([prospect.primaryPosition, ...prospect.playablePositions])].sort();
   const careerSeed = universeProgressionCareerSeed(state.runSeed, playerId);
-  const summerLine = draft.summerLeagueLines.find(
-    (line) => line.prospectId === prospect.prospectId,
-  );
+  const summerLine = draft.summerLeagueLines.find((line) => line.prospectId === prospect.prospectId);
   // Summer-league standouts earn a modest development bump on signing:
   // proven against pros, not a ratings rewrite.
   const showcaseBump = summerLine?.standout === true ? 2 : 0;
@@ -792,12 +725,7 @@ function signUndraftedProspect(
   const team = state.teams.find((entry) => entry.teamId === state.userTeamId);
   state.gmLedger.push({
     kind: 'draft-pick',
-    entryId: universeLedgerEntryId(
-      state.runSeed,
-      'udfa',
-      state.seasonYear,
-      `${String(draft.draftYear)}:${prospect.prospectId}`,
-    ),
+    entryId: universeLedgerEntryId(state.runSeed, 'udfa', state.seasonYear, `${String(draft.draftYear)}:${prospect.prospectId}`),
     seasonKey: state.seasonKey,
     pickId: `udfa-${prospect.prospectId}`,
     pickNumber: 60,
@@ -808,9 +736,7 @@ function signUndraftedProspect(
     teamName: team?.displayName ?? state.userTeamId,
     trueOverall: prospect.trueOverall,
     scoutedOverall: prospect.trueOverall,
-    ...(prospect.historicalPlayerId === undefined
-      ? {}
-      : { historicalPlayerId: prospect.historicalPlayerId }),
+    ...(prospect.historicalPlayerId === undefined ? {} : { historicalPlayerId: prospect.historicalPlayerId }),
     note: `UDFA signing: ${prospect.displayName} (${String(prospect.trueOverall)} OVR) to ${team?.displayName ?? state.userTeamId} on a ${contractKind === 'two-way' ? 'two-way' : 'standard minimum'} deal.`.slice(
       0,
       320,
@@ -820,14 +746,6 @@ function signUndraftedProspect(
 }
 
 export { generateUniverseProspects } from './draft-prospects.ts';
-export {
-  generateUniverseUdfaProspects,
-  universeDraftBoard,
-  universeUdfaMinimumDollars,
-} from './draft-board.ts';
+export { generateUniverseUdfaProspects, universeDraftBoard, universeUdfaMinimumDollars } from './draft-board.ts';
 export { evaluateUniverseDraftTrade, executeUniverseDraftTrade } from './draft-trade.ts';
-export type {
-  UniverseDraftTradePreview,
-  UniverseDraftTradeRosterCount,
-  UniverseDraftTradeViolation,
-} from './draft-trade.ts';
+export type { UniverseDraftTradePreview, UniverseDraftTradeRosterCount, UniverseDraftTradeViolation } from './draft-trade.ts';

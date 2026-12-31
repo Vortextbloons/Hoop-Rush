@@ -17,9 +17,7 @@ export interface FictionalFaceSource {
   readonly predictedAge: number;
 }
 
-export const FICTIONAL_FACE_SOURCES = faceSourcesData as Readonly<
-  Record<string, FictionalFaceSource>
->;
+export const FICTIONAL_FACE_SOURCES = faceSourcesData as Readonly<Record<string, FictionalFaceSource>>;
 
 export function fictionalFaceSourceFor(portraitId: string): FictionalFaceSource | null {
   return FICTIONAL_FACE_SOURCES[portraitId] ?? null;

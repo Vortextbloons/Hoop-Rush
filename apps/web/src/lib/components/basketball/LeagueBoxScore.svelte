@@ -6,9 +6,7 @@
 
   import type { LeagueBoxTeam } from './league-box.js';
 
-  type Columns<Row> =
-    | readonly PlayerStatColumn<Row>[]
-    | ((team: LeagueBoxTeam<Row>) => readonly PlayerStatColumn<Row>[]);
+  type Columns<Row> = readonly PlayerStatColumn<Row>[] | ((team: LeagueBoxTeam<Row>) => readonly PlayerStatColumn<Row>[]);
 
   let {
     label,
@@ -36,9 +34,7 @@
     tableClass?: string;
   } = $props();
 
-  const periods = $derived(
-    teams.reduce((max, team) => Math.max(max, team.periods?.length ?? 0), 0),
-  );
+  const periods = $derived(teams.reduce((max, team) => Math.max(max, team.periods?.length ?? 0), 0));
   const periodNumbers = $derived(Array.from({ length: periods }, (_, index) => index + 1));
 
   function teamClass(team: LeagueBoxTeam<Row>): string {
@@ -46,9 +42,7 @@
   }
 
   function columnsFor(team: LeagueBoxTeam<Row>): readonly PlayerStatColumn<Row>[] {
-    return typeof columns === 'function'
-      ? (columns as (team: LeagueBoxTeam<Row>) => readonly PlayerStatColumn<Row>[])(team)
-      : columns;
+    return typeof columns === 'function' ? (columns as (team: LeagueBoxTeam<Row>) => readonly PlayerStatColumn<Row>[])(team) : columns;
   }
 </script>
 
@@ -59,19 +53,13 @@
     <div class="border-b border-line-soft px-4 py-3 sm:px-5">
       <p class="ui-label text-muted-foreground">{label}</p>
       <div class="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <span
-          class="truncate text-sm font-bold {teamClass(firstTeam)}"
-          title={firstTeam.displayName}
-        >
+        <span class="truncate text-sm font-bold {teamClass(firstTeam)}" title={firstTeam.displayName}>
           {firstTeam.displayName}
         </span>
         <span class="font-display text-2xl font-extrabold tabular-nums">
           {firstTeam.points}–{secondTeam.points}
         </span>
-        <span
-          class="truncate text-right text-sm font-bold {teamClass(secondTeam)}"
-          title={secondTeam.displayName}
-        >
+        <span class="truncate text-right text-sm font-bold {teamClass(secondTeam)}" title={secondTeam.displayName}>
           {secondTeam.displayName}
         </span>
       </div>
@@ -103,9 +91,7 @@
             <tr class="border-t border-line-soft/60">
               <th
                 scope="row"
-                class="sticky left-0 z-10 max-w-40 truncate bg-card px-3 py-1.5 text-[11px] font-bold {teamClass(
-                  team,
-                )}"
+                class="sticky left-0 z-10 max-w-40 truncate bg-card px-3 py-1.5 text-[11px] font-bold {teamClass(team)}"
                 title={team.displayName}
               >
                 {team.displayName}

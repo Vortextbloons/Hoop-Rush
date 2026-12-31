@@ -1,5 +1,11 @@
 import type { UniverseGameSummary, UniversePlayerSeasonStats, UniverseState } from '@hoop-rush/data-contracts';
-import { buildPlayerImpact, type PlayerImpactBoxRow, type PlayerImpactGameObservation, type PlayerImpactSummary, type PlayerImpactRow } from '../impact/index.ts';
+import {
+  buildPlayerImpact,
+  type PlayerImpactBoxRow,
+  type PlayerImpactGameObservation,
+  type PlayerImpactSummary,
+  type PlayerImpactRow,
+} from '../impact/index.ts';
 import { universeRegularStatsRows } from './awards.ts';
 
 export interface UniverseImpactSummary extends PlayerImpactSummary {
@@ -30,9 +36,7 @@ const EMPTY_STATS = {
 } satisfies Partial<UniversePlayerSeasonStats>;
 
 function playerRowsOf(state: UniverseState): PlayerImpactBoxRow[] {
-  const statsByPlayer = new Map(
-    universeRegularStatsRows(state).map((row) => [row.playerId, row] as const),
-  );
+  const statsByPlayer = new Map(universeRegularStatsRows(state).map((row) => [row.playerId, row] as const));
   return state.players.map((player) => {
     const stats = statsByPlayer.get(player.playerId) ?? EMPTY_STATS;
     const minutes = stats.seconds / 60;
@@ -58,16 +62,12 @@ function playerRowsOf(state: UniverseState): PlayerImpactBoxRow[] {
   });
 }
 
-function impactGamesForTeam(
-  games: readonly UniverseGameSummary[],
-  teamId: string,
-): PlayerImpactGameObservation[] {
+function impactGamesForTeam(games: readonly UniverseGameSummary[], teamId: string): PlayerImpactGameObservation[] {
   const observations: PlayerImpactGameObservation[] = [];
   for (const game of games) {
     const lineups = game.lineups;
     if (lineups === undefined || lineups.pairs.length === 0) continue;
-    const teamSide =
-      game.homeTeamId === teamId ? 'home' : game.awayTeamId === teamId ? 'away' : null;
+    const teamSide = game.homeTeamId === teamId ? 'home' : game.awayTeamId === teamId ? 'away' : null;
     if (teamSide === null) continue;
     const opponent = teamSide === 'home' ? game.awayTeamId : game.homeTeamId;
     observations.push({
@@ -109,25 +109,18 @@ function impactGamesForTeam(
 
 function regularUserGamesOf(state: UniverseState): UniverseGameSummary[] {
   return state.season.games.filter(
-    (game) =>
-      game.phase === 'regular' &&
-      (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
+    (game) => game.phase === 'regular' && (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
   );
 }
 
 function recordedLineupGamesOf(state: UniverseState): UniverseGameSummary[] {
-  return regularUserGamesOf(state).filter(
-    (game) => game.lineups !== undefined && game.lineups.pairs.length > 0,
-  );
+  return regularUserGamesOf(state).filter((game) => game.lineups !== undefined && game.lineups.pairs.length > 0);
 }
 
 export function buildUniverseImpact(state: UniverseState): UniverseImpactSummary {
   const regularUserGames = regularUserGamesOf(state);
   const games = impactGamesForTeam(recordedLineupGamesOf(state), state.userTeamId);
-  const summary = buildPlayerImpact({
-    games,
-    playerRows: playerRowsOf(state),
-  });
+  const summary = buildPlayerImpact({ games, playerRows: playerRowsOf(state) });
   return { ...summary, regularGames: regularUserGames.length };
 }
 
@@ -153,9 +146,7 @@ export function buildUniverseLeagueImpact(state: UniverseState): UniverseLeagueI
   }
   const rows = [...bestByPlayer.values()].sort(
     (left, right) =>
-      right.index - left.index ||
-      right.seasonValue - left.seasonValue ||
-      left.player.playerId.localeCompare(right.player.playerId),
+      right.index - left.index || right.seasonValue - left.seasonValue || left.player.playerId.localeCompare(right.player.playerId),
   );
   return {
     gamesRecorded: recordedGames.length,

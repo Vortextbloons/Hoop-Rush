@@ -87,9 +87,7 @@ export function parseTradeLabSeed(raw: string | undefined): Seed {
   if (/^\d+$/.test(trimmed)) {
     return seedSchema.parse(seedFromString(`hoop-trade-lab-seed:${trimmed}`));
   }
-  throw new UsageError(
-    `--seed must be a nonnegative integer or a 16-64 char hex seed (got "${raw}")`,
-  );
+  throw new UsageError(`--seed must be a nonnegative integer or a 16-64 char hex seed (got "${raw}")`);
 }
 
 export function latestTradeLabSeason(catalog: SeasonDraftCatalog): number {
@@ -122,28 +120,11 @@ export function buildTradeLabState(args: { season?: string; seed?: string }): Tr
   const catalog = packaged.draftCatalog();
   const seasonYear = parseTradeLabSeason(args.season, catalog);
   const seed = parseTradeLabSeed(args.seed);
-  const teams = packaged.manifest.modernFranchiseSlots.map((slot) => ({
-    teamId: slot.franchiseId,
-    displayName: slot.displayName,
-  }));
-  const snapshot = buildTradeLeagueSnapshot({
-    seasonYear,
-    seed,
-    teams,
-    prospects: tradeProspectsFromDraftCatalog(catalog),
-  });
+  const teams = packaged.manifest.modernFranchiseSlots.map((slot) => ({ teamId: slot.franchiseId, displayName: slot.displayName }));
+  const snapshot = buildTradeLeagueSnapshot({ seasonYear, seed, teams, prospects: tradeProspectsFromDraftCatalog(catalog) });
   const gmAssignments = assignTradeGmPersonalities(snapshot, seed);
   const index = createTradeLeagueIndex(snapshot, gmAssignments, seed);
-  return {
-    packaged,
-    catalog,
-    seasonYear,
-    seasonKey: tradeSeasonKey(seasonYear),
-    seed,
-    snapshot,
-    gmAssignments,
-    index,
-  };
+  return { packaged, catalog, seasonYear, seasonKey: tradeSeasonKey(seasonYear), seed, snapshot, gmAssignments, index };
 }
 
 function compareIds(left: string, right: string): number {
@@ -201,18 +182,11 @@ function targetPlayerSummary(index: TradeLeagueIndex, player: TradePlayer): stri
   return `${player.displayName} · ${teamName(index, player.teamId)} · ${player.positions.join('/')}, ${String(player.overall)} OVR, age ${String(player.age)}, ${formatMillions(player.contract.salaryDollars)} x${String(player.contract.yearsRemaining)}${contractFlags(player)}`;
 }
 
-function targetAssetSummary(
-  index: TradeLeagueIndex,
-  teamId: string,
-  asset: TradeDraftAsset,
-): string {
+function targetAssetSummary(index: TradeLeagueIndex, teamId: string, asset: TradeDraftAsset): string {
   return `${describeDraftAsset(index, asset)} owned by ${teamName(index, teamId)}`;
 }
 
-function selectSuperstarTarget(index: TradeLeagueIndex): {
-  readonly player: TradePlayer;
-  readonly offers: readonly TradeOffer[];
-} {
+function selectSuperstarTarget(index: TradeLeagueIndex): { readonly player: TradePlayer; readonly offers: readonly TradeOffer[] } {
   const sorted = [...index.snapshot.players].sort((left, right) => {
     if (right.overall !== left.overall) return right.overall - left.overall;
     const leftValue = playerBaseTradeValue(left, index.snapshot.seasonYear);
@@ -234,24 +208,15 @@ function selectSuperstarTarget(index: TradeLeagueIndex): {
   return { player: star, offers };
 }
 
-function selectBloatedVeteranTarget(index: TradeLeagueIndex): {
-  readonly player: TradePlayer;
-  readonly bloatDollars: number;
-  readonly offers: readonly TradeOffer[];
-} | null {
+function selectBloatedVeteranTarget(
+  index: TradeLeagueIndex,
+): { readonly player: TradePlayer; readonly bloatDollars: number; readonly offers: readonly TradeOffer[] } | null {
   const candidates = index.snapshot.players
     .map((player) => ({
       player,
-      bloatDollars:
-        player.contract.salaryDollars -
-        fairSalaryDollarsFor(player.overall, index.snapshot.seasonYear),
+      bloatDollars: player.contract.salaryDollars - fairSalaryDollarsFor(player.overall, index.snapshot.seasonYear),
     }))
-    .filter(
-      (entry) =>
-        entry.player.age >= 30 &&
-        entry.player.contract.yearsRemaining >= 2 &&
-        entry.bloatDollars > 0,
-    )
+    .filter((entry) => entry.player.age >= 30 && entry.player.contract.yearsRemaining >= 2 && entry.bloatDollars > 0)
     .sort((left, right) => {
       if (right.bloatDollars !== left.bloatDollars) return right.bloatDollars - left.bloatDollars;
       if (right.player.contract.salaryDollars !== left.player.contract.salaryDollars) {
@@ -262,15 +227,9 @@ function selectBloatedVeteranTarget(index: TradeLeagueIndex): {
     });
   if (candidates.length === 0) return null;
 
-  let firstWithOffers: {
-    player: TradePlayer;
-    bloatDollars: number;
-    offers: readonly TradeOffer[];
-  } | null = null;
+  let firstWithOffers: { player: TradePlayer; bloatDollars: number; offers: readonly TradeOffer[] } | null = null;
   for (const candidate of candidates.slice(0, 6)) {
-    const offers = shopTradePlayer(index, candidate.player.teamId, candidate.player.playerId, {
-      maxOffers: 5,
-    });
+    const offers = shopTradePlayer(index, candidate.player.teamId, candidate.player.playerId, { maxOffers: 5 });
     if (offers.length >= 3) {
       return { ...candidate, offers };
     }
@@ -281,9 +240,7 @@ function selectBloatedVeteranTarget(index: TradeLeagueIndex): {
   if (firstWithOffers !== null) return firstWithOffers;
   const fallback = candidates[0];
   if (fallback === undefined) return null;
-  const offers = shopTradePlayer(index, fallback.player.teamId, fallback.player.playerId, {
-    maxOffers: 5,
-  });
+  const offers = shopTradePlayer(index, fallback.player.teamId, fallback.player.playerId, { maxOffers: 5 });
   return { ...fallback, offers };
 }
 
@@ -292,11 +249,7 @@ function selectUnprotectedFirstTarget(index: TradeLeagueIndex): {
   readonly asset: TradeDraftAsset;
   readonly offers: readonly TradeOffer[];
 } {
-  const candidates: Array<{
-    teamId: string;
-    asset: TradeDraftAsset;
-    wins: number;
-  }> = [];
+  const candidates: Array<{ teamId: string; asset: TradeDraftAsset; wins: number }> = [];
   for (const team of index.snapshot.teams) {
     for (const asset of team.draftAssets) {
       if (asset.kind === 'pick' && asset.round === 1 && asset.protection === 'unprotected') {
@@ -316,9 +269,7 @@ function selectUnprotectedFirstTarget(index: TradeLeagueIndex): {
   if (chosen === undefined) {
     throw new UsageError('trade lab: the snapshot has no unprotected first-round pick');
   }
-  const offers = shopTradeDraftAsset(index, chosen.teamId, chosen.asset.assetId, {
-    maxOffers: 5,
-  });
+  const offers = shopTradeDraftAsset(index, chosen.teamId, chosen.asset.assetId, { maxOffers: 5 });
   return { teamId: chosen.teamId, asset: chosen.asset, offers };
 }
 
@@ -332,12 +283,7 @@ function combinationsOfFour<T>(items: readonly T[]): T[][] {
           const second = items[b];
           const third = items[c];
           const fourth = items[d];
-          if (
-            first === undefined ||
-            second === undefined ||
-            third === undefined ||
-            fourth === undefined
-          ) {
+          if (first === undefined || second === undefined || third === undefined || fourth === undefined) {
             continue;
           }
           combos.push([first, second, third, fourth]);
@@ -366,10 +312,7 @@ function runFourBenchForStarCheck(index: TradeLeagueIndex): CheeseCheckResult {
   const sellerId = star.teamId;
   const buyers = index.teams
     .filter((team) => team.teamId !== sellerId)
-    .map((team) => ({
-      team,
-      payroll: index.payrollByTeam.get(team.teamId) ?? 0,
-    }))
+    .map((team) => ({ team, payroll: index.payrollByTeam.get(team.teamId) ?? 0 }))
     .sort((left, right) => {
       if (left.payroll !== right.payroll) return left.payroll - right.payroll;
       return compareIds(left.team.teamId, right.team.teamId);
@@ -399,16 +342,8 @@ function runFourBenchForStarCheck(index: TradeLeagueIndex): CheeseCheckResult {
     for (const bench of combinationsOfFour(pool)) {
       if (bench.some((player) => player.overall > 75)) continue;
       const proposal = makeProposal(
-        {
-          teamId: buyer.team.teamId,
-          playerIds: bench.map((player) => player.playerId),
-          assetIds: [],
-        },
-        {
-          teamId: sellerId,
-          playerIds: [star.playerId],
-          assetIds: [],
-        },
+        { teamId: buyer.team.teamId, playerIds: bench.map((player) => player.playerId), assetIds: [] },
+        { teamId: sellerId, playerIds: [star.playerId], assetIds: [] },
       );
       const legality = validateTrade(index.snapshot, proposal);
       const sellerEvaluation = evaluateTeamTradeSide(
@@ -417,13 +352,7 @@ function runFourBenchForStarCheck(index: TradeLeagueIndex): CheeseCheckResult {
         { playerIds: bench.map((player) => player.playerId), assetIds: [] },
         { playerIds: [star.playerId], assetIds: [] },
       );
-      const scenario: Scenario = {
-        buyerId: buyer.team.teamId,
-        bench,
-        proposal,
-        legality,
-        sellerEvaluation,
-      };
+      const scenario: Scenario = { buyerId: buyer.team.teamId, bench, proposal, legality, sellerEvaluation };
       if (legality.legal) {
         if (sellerEvaluation.accepted) {
           legalAccepted = scenario;
@@ -447,10 +376,7 @@ function runFourBenchForStarCheck(index: TradeLeagueIndex): CheeseCheckResult {
   const partnerAccepted = sellerEvaluation.accepted;
   const blocked = !salaryLegal || !partnerAccepted;
   const benchNames = chosen.bench
-    .map(
-      (player) =>
-        `${player.displayName} (${String(player.overall)} OVR, ${formatMillions(player.contract.salaryDollars)})`,
-    )
+    .map((player) => `${player.displayName} (${String(player.overall)} OVR, ${formatMillions(player.contract.salaryDollars)})`)
     .join(', ');
   const verdict = blocked
     ? !salaryLegal && !partnerAccepted
@@ -477,9 +403,7 @@ function runFourBenchForStarCheck(index: TradeLeagueIndex): CheeseCheckResult {
       `buyer: ${teamName(index, chosen.buyerId)}`,
       `package: ${benchNames}`,
       `anti-cheese value: 4-man bench package = ${benchValue.toFixed(1)} pts vs ${star.displayName} = ${starValue.toFixed(1)} pts (${((benchValue / Math.max(1, starValue)) * 100).toFixed(0)}% of star value)`,
-      ...(sellerEvaluation.vetoes.length > 0
-        ? [`GM veto: ${sellerEvaluation.vetoes.join(' ')}`]
-        : []),
+      ...(sellerEvaluation.vetoes.length > 0 ? [`GM veto: ${sellerEvaluation.vetoes.join(' ')}`] : []),
     ],
     proposal: chosen.proposal,
   };
@@ -504,16 +428,8 @@ function runDumpBadContractCheck(index: TradeLeagueIndex, veteran: TradePlayer):
   let fallback: Scenario | null = null;
   for (const contender of contenders) {
     const proposal = makeProposal(
-      {
-        teamId: badTeamId,
-        playerIds: [veteran.playerId],
-        assetIds: [],
-      },
-      {
-        teamId: contender.teamId,
-        playerIds: [],
-        assetIds: [],
-      },
+      { teamId: badTeamId, playerIds: [veteran.playerId], assetIds: [] },
+      { teamId: contender.teamId, playerIds: [], assetIds: [] },
     );
     const legality = validateTrade(index.snapshot, proposal);
     const contenderEvaluation = evaluateTeamTradeSide(
@@ -523,13 +439,7 @@ function runDumpBadContractCheck(index: TradeLeagueIndex, veteran: TradePlayer):
       { playerIds: [], assetIds: [] },
     );
     const payroll = tradeTeamPayrollDollars(index.snapshot, contender.teamId);
-    const scenario: Scenario = {
-      contenderId: contender.teamId,
-      proposal,
-      legality,
-      contenderEvaluation,
-      payroll,
-    };
+    const scenario: Scenario = { contenderId: contender.teamId, proposal, legality, contenderEvaluation, payroll };
     const hasContenderViolation = legality.violations.some(
       (violation) =>
         violation.teamId === contender.teamId &&
@@ -574,11 +484,7 @@ function runDumpBadContractCheck(index: TradeLeagueIndex, veteran: TradePlayer):
         !salaryLegal || !partnerAccepted
           ? `Blocked: ${teamName(index, contender.teamId)} rejected the dump (${contenderEvaluation.incomingValue.toFixed(1)} pts incoming, ${salaryLegal ? 'salary legal' : 'salary illegal'}).`
           : 'EXPLOIT ACCEPTED: a contender absorbed the bloated contract for nothing.',
-      violations: legality.violations.map((violation) => ({
-        code: violation.code,
-        teamId: violation.teamId,
-        message: violation.message,
-      })),
+      violations: legality.violations.map((violation) => ({ code: violation.code, teamId: violation.teamId, message: violation.message })),
       details: [`veteran: ${describePlayer(index, veteran)}`],
       proposal,
     };
@@ -615,10 +521,7 @@ function runDumpBadContractCheck(index: TradeLeagueIndex, veteran: TradePlayer):
 
 function runSecondApronAggregationCheck(index: TradeLeagueIndex): CheeseCheckResult {
   const teamsByPayroll = [...index.teams]
-    .map((team) => ({
-      team,
-      payroll: tradeTeamPayrollDollars(index.snapshot, team.teamId),
-    }))
+    .map((team) => ({ team, payroll: tradeTeamPayrollDollars(index.snapshot, team.teamId) }))
     .sort((left, right) => {
       if (right.payroll !== left.payroll) return right.payroll - left.payroll;
       return compareIds(left.team.teamId, right.team.teamId);
@@ -655,31 +558,19 @@ function runSecondApronAggregationCheck(index: TradeLeagueIndex): CheeseCheckRes
         if (playerB === undefined) continue;
         const pair = [playerA, playerB];
         const pairSalary = playerA.contract.salaryDollars + playerB.contract.salaryDollars;
-        const maxPairSalary = Math.max(
-          playerA.contract.salaryDollars,
-          playerB.contract.salaryDollars,
-        );
+        const maxPairSalary = Math.max(playerA.contract.salaryDollars, playerB.contract.salaryDollars);
         for (const target of targets) {
           const targetSalary = target.contract.salaryDollars;
           if (targetSalary <= maxPairSalary || targetSalary > pairSalary) continue;
           const projected = entry.payroll - pairSalary + targetSalary;
           if (projected <= secondApron) continue;
           const proposal = makeProposal(
-            {
-              teamId,
-              playerIds: [playerA.playerId, playerB.playerId],
-              assetIds: [],
-            },
-            {
-              teamId: target.teamId,
-              playerIds: [target.playerId],
-              assetIds: [],
-            },
+            { teamId, playerIds: [playerA.playerId, playerB.playerId], assetIds: [] },
+            { teamId: target.teamId, playerIds: [target.playerId], assetIds: [] },
           );
           const legality = validateTrade(index.snapshot, proposal);
           const aggregation = legality.violations.find(
-            (violation) =>
-              violation.code === 'second-apron-aggregation' && violation.teamId === teamId,
+            (violation) => violation.code === 'second-apron-aggregation' && violation.teamId === teamId,
           );
           if (aggregation === undefined) continue;
           const scenario: Scenario = {
@@ -692,8 +583,7 @@ function runSecondApronAggregationCheck(index: TradeLeagueIndex): CheeseCheckRes
             payroll: entry.payroll,
           };
           const onlyAggregation = legality.violations.every(
-            (violation) =>
-              violation.code === 'second-apron-aggregation' && violation.teamId === teamId,
+            (violation) => violation.code === 'second-apron-aggregation' && violation.teamId === teamId,
           );
           if (onlyAggregation) {
             clean = scenario;
@@ -734,10 +624,7 @@ function runSecondApronAggregationCheck(index: TradeLeagueIndex): CheeseCheckRes
   const outgoingNames = chosen.outgoing
     .map((player) => `${player.displayName} (${formatMillions(player.contract.salaryDollars)})`)
     .join(' + ');
-  const combinedOutgoing = chosen.outgoing.reduce(
-    (total, player) => total + player.contract.salaryDollars,
-    0,
-  );
+  const combinedOutgoing = chosen.outgoing.reduce((total, player) => total + player.contract.salaryDollars, 0);
   return {
     id: 'second-apron-aggregation',
     name: 'Illegal second-apron salary aggregation (two players for one bigger contract)',
@@ -770,12 +657,7 @@ export const labTradePayloadSchema = z.object({
   teamCount: z.number().int(),
   playerCount: z.number().int(),
   gmAssignments: z.array(tradeGmAssignmentSchema).length(30),
-  gmCounts: z.array(
-    z.object({
-      personality: tradeGmPersonalitySchema,
-      count: z.number().int().nonnegative(),
-    }),
-  ),
+  gmCounts: z.array(z.object({ personality: tradeGmPersonalitySchema, count: z.number().int().nonnegative() })),
   shopSamples: z.array(
     z.object({
       label: z.string(),
@@ -794,13 +676,7 @@ export const labTradePayloadSchema = z.object({
       salaryLegal: z.boolean(),
       partnerAccepted: z.boolean().nullable(),
       verdict: z.string(),
-      violations: z.array(
-        z.object({
-          code: z.string(),
-          teamId: z.string().nullable(),
-          message: z.string(),
-        }),
-      ),
+      violations: z.array(z.object({ code: z.string(), teamId: z.string().nullable(), message: z.string() })),
       details: z.array(z.string()),
       proposal: tradeProposalSchema,
     }),
@@ -842,8 +718,7 @@ export function formatLabTradeLines(
   }
   lines.push(
     `GM personalities: ${TRADE_GM_PERSONALITIES.map(
-      (personality) =>
-        `${TRADE_GM_PERSONALITY_LABELS[personality]} ${String(counts.get(personality) ?? 0)}`,
+      (personality) => `${TRADE_GM_PERSONALITY_LABELS[personality]} ${String(counts.get(personality) ?? 0)}`,
     ).join(' · ')}`,
   );
 
@@ -918,9 +793,7 @@ export function labTrade(args: { season?: string; seed?: string }): CliReport {
     [...index.snapshot.players]
       .map((player) => ({
         player,
-        bloatDollars:
-          player.contract.salaryDollars -
-          fairSalaryDollarsFor(player.overall, index.snapshot.seasonYear),
+        bloatDollars: player.contract.salaryDollars - fairSalaryDollarsFor(player.overall, index.snapshot.seasonYear),
       }))
       .sort((left, right) => right.bloatDollars - left.bloatDollars)[0]?.player;
   if (bloatPlayer === undefined) throw new Error('trade lab: no bloated-veteran candidate found');
@@ -933,8 +806,7 @@ export function labTrade(args: { season?: string; seed?: string }): CliReport {
   const allCheeseBlocked = cheese.every((check) => check.blocked);
   const gmCounts = TRADE_GM_PERSONALITIES.map((personality: TradeGmPersonality) => ({
     personality,
-    count: state.gmAssignments.filter((assignment) => assignment.personality === personality)
-      .length,
+    count: state.gmAssignments.filter((assignment) => assignment.personality === personality).length,
   }));
 
   const payload = labTradePayloadSchema.parse({
@@ -963,11 +835,7 @@ export function labTrade(args: { season?: string; seed?: string }): CliReport {
       salaryLegal: check.salaryLegal,
       partnerAccepted: check.partnerAccepted,
       verdict: check.verdict,
-      violations: check.violations.map((violation) => ({
-        code: violation.code,
-        teamId: violation.teamId,
-        message: violation.message,
-      })),
+      violations: check.violations.map((violation) => ({ code: violation.code, teamId: violation.teamId, message: violation.message })),
       details: check.details,
       proposal: check.proposal,
     })),
@@ -975,9 +843,7 @@ export function labTrade(args: { season?: string; seed?: string }): CliReport {
   });
 
   const details = formatLabTradeLines(state, shopSamples, cheese);
-  const failures = allCheeseBlocked
-    ? []
-    : ['one or more cheese stress tests were not blocked by the trade engine'];
+  const failures = allCheeseBlocked ? [] : ['one or more cheese stress tests were not blocked by the trade engine'];
 
   return makeReport(
     'lab trade',
@@ -988,11 +854,6 @@ export function labTrade(args: { season?: string; seed?: string }): CliReport {
       teamCount: state.snapshot.teams.length,
       playerCount: state.snapshot.players.length,
     },
-    {
-      details,
-      failures,
-      payload,
-      exitCode: failures.length === 0 ? 0 : 1,
-    },
+    { details, failures, payload, exitCode: failures.length === 0 ? 0 : 1 },
   );
 }

@@ -32,10 +32,7 @@ export const MULTIPLAYER_SINGLE_ATTEMPT_POLICY = {
   maxAttempts: 1,
 } as const satisfies SubmissionPolicy;
 
-export async function executeMultiplayerCommand<
-  const TCommand extends { commandId: string },
-  TReceipt,
->(
+export async function executeMultiplayerCommand<const TCommand extends { commandId: string }, TReceipt>(
   command: TCommand,
   attempt: SubmissionAttempt<TCommand, TReceipt>,
   policy: SubmissionPolicy = MULTIPLAYER_SINGLE_ATTEMPT_POLICY,

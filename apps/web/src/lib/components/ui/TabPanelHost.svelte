@@ -50,9 +50,7 @@
     void tick().then(() =>
       revealTabPanel(panelId, {
         stickyOffset: revealStickyOffset,
-        ...(revealWideStickyOffset === undefined
-          ? {}
-          : { wideStickyOffset: revealWideStickyOffset, wideMinWidth: revealWideMinWidth }),
+        ...(revealWideStickyOffset === undefined ? {} : { wideStickyOffset: revealWideStickyOffset, wideMinWidth: revealWideMinWidth }),
       }),
     );
   });

@@ -29,21 +29,14 @@ interface FirstRoundResolution {
  * once and stops a pick already conveyed to a third team from also being
  * promised to a swap holder.
  */
-function resolveFirstRoundOwners(
-  state: UniverseState,
-  fullOrder: readonly FranchiseId[],
-  draftYear: number,
-): FirstRoundResolution {
-  const nameOf = (teamId: string): string =>
-    state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
+function resolveFirstRoundOwners(state: UniverseState, fullOrder: readonly FranchiseId[], draftYear: number): FirstRoundResolution {
+  const nameOf = (teamId: string): string => state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
   const slots: ResolvedFirstRoundSlot[] = fullOrder.map((originalTeamId, index) => ({
     finalPick: index + 1,
     originalTeamId,
     ownerTeamId: originalTeamId,
   }));
-  const slotByOriginal = new Map<string, ResolvedFirstRoundSlot>(
-    slots.map((slot) => [slot.originalTeamId as string, slot]),
-  );
+  const slotByOriginal = new Map<string, ResolvedFirstRoundSlot>(slots.map((slot) => [slot.originalTeamId as string, slot]));
   const conveyances: UniverseLotteryResult['conveyances'] = [];
   const consumedPickIds = new Set<string>();
   for (const slot of slots) {
@@ -87,10 +80,7 @@ function resolveFirstRoundOwners(
     const counterSlot = slotByOriginal.get(swap.counterpartyTeamId);
     if (holderSlot === undefined || counterSlot === undefined) continue;
     if (holderSlot.originalTeamId === counterSlot.originalTeamId) continue;
-    if (
-      swappedOriginals.has(holderSlot.originalTeamId) ||
-      swappedOriginals.has(counterSlot.originalTeamId)
-    ) {
+    if (swappedOriginals.has(holderSlot.originalTeamId) || swappedOriginals.has(counterSlot.originalTeamId)) {
       continue;
     }
     if (holderSlot.ownerTeamId !== swap.ownerTeamId) continue;
@@ -110,13 +100,7 @@ function resolveFirstRoundOwners(
       note: `Swap exercised: ${nameOf(swap.ownerTeamId)} takes Pick #${String(counterSlot.finalPick)}.`,
     });
   }
-  return {
-    slots,
-    ownersByOriginal: new Map(
-      slots.map((slot) => [slot.originalTeamId as string, slot.ownerTeamId]),
-    ),
-    conveyances,
-  };
+  return { slots, ownersByOriginal: new Map(slots.map((slot) => [slot.originalTeamId as string, slot.ownerTeamId])), conveyances };
 }
 
 export interface _LotteryBuild {
@@ -156,9 +140,7 @@ export function _buildLottery(state: UniverseState): _LotteryBuild {
   const top: typeof entries = [];
   const drawCount = Math.min(4, remaining.length);
   while (top.length < drawCount) {
-    const weights = remaining.map((entry) =>
-      lotteryOddsPctForSlot(Math.min(entry.preLotterySlot, 14)),
-    );
+    const weights = remaining.map((entry) => lotteryOddsPctForSlot(Math.min(entry.preLotterySlot, 14)));
     const winner = _weightedDraw(remaining, weights, rng);
     top.push(winner);
     remaining.splice(remaining.indexOf(winner), 1);
@@ -187,14 +169,9 @@ export function _buildLottery(state: UniverseState): _LotteryBuild {
         compareIds(left.teamId, right.teamId),
     )
     .map((row) => row.teamId as FranchiseId);
-  const fullOrder: FranchiseId[] = [
-    ...finalOrder.map((entry) => entry.teamId as FranchiseId),
-    ...nonLotteryOrder,
-  ];
+  const fullOrder: FranchiseId[] = [...finalOrder.map((entry) => entry.teamId as FranchiseId), ...nonLotteryOrder];
   const roundTwoOrder: FranchiseId[] = [
-    ...[...entries]
-      .sort((left, right) => left.preLotterySlot - right.preLotterySlot)
-      .map((entry) => entry.teamId as FranchiseId),
+    ...[...entries].sort((left, right) => left.preLotterySlot - right.preLotterySlot).map((entry) => entry.teamId as FranchiseId),
     ...nonLotteryOrder,
   ];
   if (fullOrder.length !== state.teams.length) {
@@ -203,17 +180,9 @@ export function _buildLottery(state: UniverseState): _LotteryBuild {
   const resolution = resolveFirstRoundOwners(state, fullOrder, draftYear);
   const resolved: UniverseLotteryResult['resolvedPicks'] = resolution.slots
     .filter((slot) => lotterySet.has(slot.originalTeamId))
-    .map((slot) => ({
-      finalPick: slot.finalPick,
-      originalTeamId: slot.originalTeamId,
-      ownerTeamId: slot.ownerTeamId,
-    }))
+    .map((slot) => ({ finalPick: slot.finalPick, originalTeamId: slot.originalTeamId, ownerTeamId: slot.ownerTeamId }))
     .sort((left, right) => left.finalPick - right.finalPick);
   const conveyances = resolution.conveyances.filter((entry) => entry.finalPick <= 14);
-  const lottery = universeLotteryResultSchema.parse({
-    reveal,
-    conveyances,
-    resolvedPicks: resolved,
-  });
+  const lottery = universeLotteryResultSchema.parse({ reveal, conveyances, resolvedPicks: resolved });
   return { lottery, fullOrder, roundTwoOrder, ownersByOriginal: resolution.ownersByOriginal };
 }

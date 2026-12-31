@@ -53,9 +53,7 @@
 
   const awayWon = $derived(awayPoints > homePoints);
   const homeWon = $derived(homePoints > awayPoints);
-  const otBadge = $derived(
-    overtimePeriods <= 0 ? null : overtimePeriods === 1 ? 'OT' : `${String(overtimePeriods)}OT`,
-  );
+  const otBadge = $derived(overtimePeriods <= 0 ? null : overtimePeriods === 1 ? 'OT' : `${String(overtimePeriods)}OT`);
 
   function formatMinutes(seconds: number): string {
     const wholeSeconds = Math.max(0, Math.round(seconds));
@@ -69,13 +67,7 @@
   }
 
   const columns: readonly PlayerStatColumn<UniverseGameBoxScoreLine>[] = [
-    {
-      key: 'min',
-      label: 'MIN',
-      value: (row) => formatMinutes(row.seconds),
-      sortValue: (row) => row.seconds,
-      align: 'end',
-    },
+    { key: 'min', label: 'MIN', value: (row) => formatMinutes(row.seconds), sortValue: (row) => row.seconds, align: 'end' },
     {
       key: 'pts',
       label: 'PTS',
@@ -84,44 +76,11 @@
       align: 'end',
       cellClass: 'font-bold text-[var(--hs-ink)]',
     },
-    {
-      key: 'reb',
-      label: 'REB',
-      value: (row) => row.rebounds,
-      sortValue: (row) => row.rebounds,
-      align: 'end',
-    },
-    {
-      key: 'ast',
-      label: 'AST',
-      value: (row) => row.assists,
-      sortValue: (row) => row.assists,
-      align: 'end',
-    },
-    {
-      key: 'stl',
-      label: 'STL',
-      value: (row) => row.steals,
-      sortValue: (row) => row.steals,
-      align: 'end',
-      hideBelow: 'sm',
-    },
-    {
-      key: 'blk',
-      label: 'BLK',
-      value: (row) => row.blocks,
-      sortValue: (row) => row.blocks,
-      align: 'end',
-      hideBelow: 'sm',
-    },
-    {
-      key: 'tov',
-      label: 'TO',
-      value: (row) => row.turnovers,
-      sortValue: (row) => row.turnovers,
-      align: 'end',
-      hideBelow: 'sm',
-    },
+    { key: 'reb', label: 'REB', value: (row) => row.rebounds, sortValue: (row) => row.rebounds, align: 'end' },
+    { key: 'ast', label: 'AST', value: (row) => row.assists, sortValue: (row) => row.assists, align: 'end' },
+    { key: 'stl', label: 'STL', value: (row) => row.steals, sortValue: (row) => row.steals, align: 'end', hideBelow: 'sm' },
+    { key: 'blk', label: 'BLK', value: (row) => row.blocks, sortValue: (row) => row.blocks, align: 'end', hideBelow: 'sm' },
+    { key: 'tov', label: 'TO', value: (row) => row.turnovers, sortValue: (row) => row.turnovers, align: 'end', hideBelow: 'sm' },
     {
       key: 'fg',
       label: 'FG',
@@ -152,8 +111,7 @@
       activeLines,
       columns,
       sort,
-      (left, right) =>
-        right.seconds - left.seconds || left.displayName.localeCompare(right.displayName),
+      (left, right) => right.seconds - left.seconds || left.displayName.localeCompare(right.displayName),
     ),
   );
 
@@ -229,10 +187,7 @@
   }
 </script>
 
-<div
-  class="hs-box"
-  style="--ui-stats-line:var(--hs-line);--ui-stats-row-line:var(--hs-line-soft);--ui-stats-muted:var(--hs-muted);"
->
+<div class="hs-box" style="--ui-stats-line:var(--hs-line);--ui-stats-row-line:var(--hs-line-soft);--ui-stats-muted:var(--hs-muted);">
   <div class="hs-box-board">
     <div
       class="hs-box-side"
@@ -249,9 +204,7 @@
         </span>
         <span class="block truncate hs-type-label text-[var(--hs-muted)]">Away</span>
       </div>
-      <strong class="hs-box-score-num font-extrabold tabular-nums text-[var(--hs-ink)]"
-        >{awayPoints}</strong
-      >
+      <strong class="hs-box-score-num font-extrabold tabular-nums text-[var(--hs-ink)]">{awayPoints}</strong>
     </div>
 
     <div class="hs-box-mid grid text-center whitespace-nowrap">
@@ -270,9 +223,7 @@
       data-user={homeTeam.teamId === userTeamId ? 'true' : undefined}
       style={`--team-accent:${homeAccent}`}
     >
-      <strong class="hs-box-score-num font-extrabold tabular-nums text-[var(--hs-ink)]"
-        >{homePoints}</strong
-      >
+      <strong class="hs-box-score-num font-extrabold tabular-nums text-[var(--hs-ink)]">{homePoints}</strong>
       <div class="min-w-0 text-right">
         <span class="block truncate font-display text-lg leading-none font-extrabold uppercase">
           {homeTeam.abbreviation}
@@ -286,11 +237,7 @@
   </div>
 
   {#if !hasBoxScore}
-    <EmptyState
-      surface="none"
-      title="Score only"
-      message="Player box scores were not stored for this older saved game."
-    />
+    <EmptyState surface="none" title="Score only" message="Player box scores were not stored for this older saved game." />
   {:else}
     <PlayerStatsSection
       ariaLabel={`${awayTeam.abbreviation} at ${homeTeam.abbreviation} box score`}
@@ -316,10 +263,7 @@
           <span class="ui-stats-player-text">
             <span class="ui-stats-player-name">{row.displayName}</span>
             {#if row.injuredInGame === true}
-              <span
-                class="hs-box-inj inline-flex items-center font-bold"
-                title="Left game with an injury">INJ</span
-              >
+              <span class="hs-box-inj inline-flex items-center font-bold" title="Left game with an injury">INJ</span>
             {/if}
           </span>
         </span>
@@ -344,11 +288,7 @@
     padding: 0.7rem 0.85rem;
     border: 1px solid var(--hs-line);
     border-radius: 0.35rem;
-    background: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--hs-surface-2) 86%, transparent) 0%,
-      var(--hs-surface-1) 100%
-    );
+    background: linear-gradient(180deg, color-mix(in oklab, var(--hs-surface-2) 86%, transparent) 0%, var(--hs-surface-1) 100%);
   }
 
   .hs-box-side {

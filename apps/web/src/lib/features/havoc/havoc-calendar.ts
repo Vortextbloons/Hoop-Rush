@@ -35,19 +35,10 @@ export function buildHavocCalendar(input: {
       date: seasonCalendarDateFromKey(seasonKey, seasonGameDayOffsetForSlot(slot)),
       key: `havoc-${String(slot)}`,
       gameNumber: slot,
-      opponentDisplayName:
-        isNext && input.nextOpponentDisplayName != null
-          ? input.nextOpponentDisplayName
-          : `Game ${String(slot)}`,
-      isHome:
-        summary !== null
-          ? summary.humanSide === 'home'
-          : isNext && input.nextHumanHome != null
-            ? input.nextHumanHome
-            : undefined,
+      opponentDisplayName: isNext && input.nextOpponentDisplayName != null ? input.nextOpponentDisplayName : `Game ${String(slot)}`,
+      isHome: summary !== null ? summary.humanSide === 'home' : isNext && input.nextHumanHome != null ? input.nextHumanHome : undefined,
       slotLabel: `G${String(slot)}`,
-      scoreLabel:
-        summary === null ? null : `${String(summary.humanScore)}–${String(summary.opponentScore)}`,
+      scoreLabel: summary === null ? null : `${String(summary.humanScore)}–${String(summary.opponentScore)}`,
       result: summary?.outcome ?? null,
       isNext,
       justPlayed: slot === input.justPlayedGameNumber,

@@ -27,8 +27,7 @@ export function buildCapRushSeasonCalendar(input: {
   readonly justPlayedGameNumber?: number | null;
 }): CapRushSeasonCalendarModel {
   const summaryByNumber = new Map(input.summaries.map((game) => [game.gameNumber, game]));
-  const nextGameNumber =
-    input.schedule.find((entry) => !summaryByNumber.has(entry.gameNumber))?.gameNumber ?? null;
+  const nextGameNumber = input.schedule.find((entry) => !summaryByNumber.has(entry.gameNumber))?.gameNumber ?? null;
 
   return buildSeasonCalendarModel({
     entries: input.schedule.map((entry) => {
@@ -44,10 +43,7 @@ export function buildCapRushSeasonCalendar(input: {
         seasonKey: input.opponentSeasonOf?.(entry.opponentId) ?? null,
         isHome: summary?.humanHome ?? entry.humanHome,
         slotLabel: `G${String(slot)}`,
-        scoreLabel:
-          summary === null
-            ? null
-            : `${String(summary.humanPoints)}–${String(summary.opponentPoints)}`,
+        scoreLabel: summary === null ? null : `${String(summary.humanPoints)}–${String(summary.opponentPoints)}`,
         result: summary === null ? null : summary.won ? 'win' : 'loss',
         isNext: slot === nextGameNumber,
         selected: input.selectedGameNumber === slot,

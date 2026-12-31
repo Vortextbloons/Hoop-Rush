@@ -46,10 +46,7 @@ function pointsText(points: number): string {
 }
 
 function hasReboundDelta(line: readonly number[]): boolean {
-  return (
-    (line[OFFENSIVE_REBOUNDS] ?? 0) + (line[DEFENSIVE_REBOUNDS] ?? 0) + (line[TEAM_REBOUNDS] ?? 0) >
-    0
-  );
+  return (line[OFFENSIVE_REBOUNDS] ?? 0) + (line[DEFENSIVE_REBOUNDS] ?? 0) + (line[TEAM_REBOUNDS] ?? 0) > 0;
 }
 
 function soleScorerId(output: GamecastRecordedGame, trip: GameTapeTrip): string | null {
@@ -103,10 +100,7 @@ export function gamecastTeamOf(
   return output.homeParticipantId === participantId ? 'home' : 'away';
 }
 
-export function gamecastFeedLines(
-  output: GamecastRecordedGame,
-  visibleCount: number,
-): GamecastFeedLine[] {
+export function gamecastFeedLines(output: GamecastRecordedGame, visibleCount: number): GamecastFeedLine[] {
   const count = clampedCursorCount(output.tape.length, visibleCount);
   const lines: GamecastFeedLine[] = [];
   for (let index = 0; index < count; index += 1) {

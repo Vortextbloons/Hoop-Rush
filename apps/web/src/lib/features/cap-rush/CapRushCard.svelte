@@ -15,13 +15,7 @@
   import CapStatusBadge from '#lib/components/CapStatusBadge.svelte';
   import { formatMillions } from '#lib/format.js';
   import type { CapRushArt } from './cap-rush-art.ts';
-  import {
-    bucketClass,
-    bucketLabel,
-    capStatusLabel,
-    capStatusShortLabel,
-    initialsOf,
-  } from './cap-rush-presentation.ts';
+  import { bucketClass, bucketLabel, capStatusLabel, capStatusShortLabel, initialsOf } from './cap-rush-presentation.ts';
   import { NO_APRON, capRushApronStrip, capRushProjectedApron } from './cap-rush-player-profile.ts';
 
   let {
@@ -49,20 +43,11 @@
   const initials = $derived(initialsOf(player.displayName));
   const status = $derived(capRushPayrollStatus(entry.signing.payrollAfterSigning));
 
-  const apron = $derived.by(() =>
-    entry.signing.legal
-      ? capRushProjectedApron(player, entry.signing.payrollAfterSigning)
-      : NO_APRON,
-  );
+  const apron = $derived.by(() => (entry.signing.legal ? capRushProjectedApron(player, entry.signing.payrollAfterSigning) : NO_APRON));
   const apronStrip = $derived(capRushApronStrip(apron));
 
   const profile = $derived(
-    buildSourcePlayerProfile(
-      player,
-      team?.abbreviation ?? franchiseAbbreviation(player.franchiseId),
-      references,
-      { slot: card.slot },
-    ),
+    buildSourcePlayerProfile(player, team?.abbreviation ?? franchiseAbbreviation(player.franchiseId), references, { slot: card.slot }),
   );
 
   let expanded = $state(false);
@@ -105,13 +90,7 @@
   <div class="flex min-w-0 flex-col gap-1.5 p-2 sm:p-2.5">
     <div class="flex w-full items-start gap-2">
       {#if face !== null && art !== null}
-        <PlayerPortrait
-          player={face}
-          manifest={art.manifest}
-          size="sm"
-          fallbackInitials={initials}
-          eager
-        />
+        <PlayerPortrait player={face} manifest={art.manifest} size="sm" fallbackInitials={initials} eager />
       {:else}
         <span
           class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
@@ -127,16 +106,9 @@
           </p>
           <RatingBadge value={player.originalOverall} size="sm" class="shrink-0" />
         </div>
-        <p
-          class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[11px] text-muted-foreground"
-        >
+        <p class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[11px] text-muted-foreground">
           {#if team !== null && art !== null}
-            <TeamLogo
-              manifest={art.manifest}
-              franchiseId={team.franchiseId}
-              teamExternalId={team.teamExternalId}
-              className="h-3.5 w-3.5"
-            />
+            <TeamLogo manifest={art.manifest} franchiseId={team.franchiseId} teamExternalId={team.teamExternalId} className="h-3.5 w-3.5" />
           {/if}
           <span class="truncate uppercase">
             {team?.abbreviation ?? franchiseAbbreviation(player.franchiseId)} ·
@@ -147,11 +119,7 @@
     </div>
 
     <div class="flex w-full flex-wrap items-center gap-1">
-      <span
-        class="rounded border px-1 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] {bucketClass(
-          card.bucket,
-        )}"
-      >
+      <span class="rounded border px-1 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] {bucketClass(card.bucket)}">
         {bucketLabel(card.bucket)}
       </span>
       <span
@@ -170,44 +138,25 @@
     onclick={() => (expanded = !expanded)}
   >
     <span>{expanded ? 'Playstyle' : 'Show playstyle'}</span>
-    <ChevronDown
-      size={11}
-      class="shrink-0 transition-transform {expanded ? 'rotate-180' : ''}"
-      aria-hidden="true"
-    />
+    <ChevronDown size={11} class="shrink-0 transition-transform {expanded ? 'rotate-180' : ''}" aria-hidden="true" />
   </Button>
 
   {#if expanded}
     <div id={`${card.cardId}-playstyle`} class="mx-2 mt-1.5 grid shrink-0 gap-2 sm:mx-2.5">
-      <p
-        class="w-full truncate font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-accent"
-      >
+      <p class="w-full truncate font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-accent">
         {profile.archetype}
       </p>
       <PlayerTraitChips {profile} />
-      <Button
-        tone="secondary"
-        size="sm"
-        class="min-h-11 justify-self-center"
-        onclick={() => openSheet('ratings')}
-      >
-        All attributes
-      </Button>
+      <Button tone="secondary" size="sm" class="min-h-11 justify-self-center" onclick={() => openSheet('ratings')}>All attributes</Button>
     </div>
   {/if}
 
   <div class="mx-2 mt-auto border-t border-line-soft py-1.5 sm:mx-2.5">
     <div class="flex items-baseline justify-between gap-1.5">
-      <p
-        class="font-display text-base leading-[1.2] font-extrabold tracking-tight tabular-nums sm:text-xl"
-      >
+      <p class="font-display text-base leading-[1.2] font-extrabold tracking-tight tabular-nums sm:text-xl">
         {formatMillions(card.salaryDollars)}
       </p>
-      <CapStatusBadge
-        {status}
-        shortLabel={capStatusShortLabel(status)}
-        class="shrink-0 px-1.5 py-0.5 text-[11px]"
-      />
+      <CapStatusBadge {status} shortLabel={capStatusShortLabel(status)} class="shrink-0 px-1.5 py-0.5 text-[11px]" />
     </div>
     {#if entry.signing.legal && entry.signing.projectedPayroll !== null}
       <p class="mt-1 font-mono text-[11px] leading-snug text-muted-foreground">
@@ -239,15 +188,7 @@
 
   <div class="p-2 pt-0 sm:p-2.5">
     {#if protectMode}
-      <Button
-        tone="primary"
-        size="sm"
-        class="min-h-11 w-full"
-        {disabled}
-        onclick={() => onProtect(card.cardId)}
-      >
-        Keep this card
-      </Button>
+      <Button tone="primary" size="sm" class="min-h-11 w-full" {disabled} onclick={() => onProtect(card.cardId)}>Keep this card</Button>
     {:else}
       <Button
         tone="primary"

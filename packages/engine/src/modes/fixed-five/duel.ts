@@ -20,23 +20,11 @@ export interface DuelDraftState {
   rootSeed: Seed;
   firstPicker: 'p1' | 'p2';
   pickOrdinal: number;
-  currentRoll: {
-    franchiseId: FranchiseId;
-    eraId: EraId;
-  } | null;
+  currentRoll: { franchiseId: FranchiseId; eraId: EraId } | null;
   picks: DuelDraftPick[];
   claimedPairs: string[];
   claimedVersionIds: string[];
-  rerolls: {
-    p1: {
-      franchiseSpent: boolean;
-      eraSpent: boolean;
-    };
-    p2: {
-      franchiseSpent: boolean;
-      eraSpent: boolean;
-    };
-  };
+  rerolls: { p1: { franchiseSpent: boolean; eraSpent: boolean }; p2: { franchiseSpent: boolean; eraSpent: boolean } };
   status: 'drafting' | 'complete';
 }
 function pairKey(franchiseId: string, eraId: string): string {
@@ -50,9 +38,7 @@ export function duelCurrentPicker(state: DuelDraftState): 'p1' | 'p2' {
   return state.pickOrdinal % 2 === 0 ? state.firstPicker : otherParticipant(state.firstPicker);
 }
 function participantSlotUsage(state: DuelDraftState, participantId: 'p1' | 'p2'): Set<SlotIndex> {
-  return new Set(
-    state.picks.filter((p) => p.participantId === participantId).map((p) => p.slotIndex),
-  );
+  return new Set(state.picks.filter((p) => p.participantId === participantId).map((p) => p.slotIndex));
 }
 function participantLineupPlayers(
   state: DuelDraftState,
@@ -64,11 +50,8 @@ function participantLineupPlayers(
     .filter((pick) => pick.participantId === participantId)
     .map((pick) => {
       const candidate = poolById.get(pick.playerId);
-      const entry = catalog.find(
-        (e) => e.franchiseId === pick.franchiseId && e.eraId === pick.eraId,
-      );
-      const positions =
-        candidate?.positions ?? entry?.players.find((p) => p.playerId === pick.playerId)?.positions;
+      const entry = catalog.find((e) => e.franchiseId === pick.franchiseId && e.eraId === pick.eraId);
+      const positions = candidate?.positions ?? entry?.players.find((p) => p.playerId === pick.playerId)?.positions;
       if (!positions) throw new Error(`${pick.playerId} has no catalog record`);
       return { playerId: pick.playerId, positions, slotIndex: pick.slotIndex };
     });
@@ -117,10 +100,7 @@ function rollPair(
   kind: 'initial' | 'franchise-reroll' | 'era-reroll',
   candidates: ClassicDraftCatalog[number][],
   context: EngineContext,
-): {
-  franchiseId: FranchiseId;
-  eraId: EraId;
-} {
+): { franchiseId: FranchiseId; eraId: EraId } {
   if (candidates.length === 0) {
     throw new Error(`no eligible duel pool for pick ${String(pickOrdinal)}`);
   }
@@ -149,10 +129,7 @@ export function createDuelDraft(
     picks: [],
     claimedPairs: [],
     claimedVersionIds: [],
-    rerolls: {
-      p1: { franchiseSpent: false, eraSpent: false },
-      p2: { franchiseSpent: false, eraSpent: false },
-    },
+    rerolls: { p1: { franchiseSpent: false, eraSpent: false }, p2: { franchiseSpent: false, eraSpent: false } },
     status: 'drafting',
   };
   const candidates = duelRollCandidates(catalog, poolById, initial, 'initial');
@@ -171,24 +148,19 @@ export function rerollDuel(
   const picker = duelCurrentPicker(state);
   if (actor !== picker) throw new Error(`it is ${picker}'s pick, not ${actor}'s`);
   const tokens = state.rerolls[actor];
-  if (axis === 'franchise' && tokens.franchiseSpent)
-    throw new Error('duel franchise reroll already spent');
+  if (axis === 'franchise' && tokens.franchiseSpent) throw new Error('duel franchise reroll already spent');
   if (axis === 'era' && tokens.eraSpent) throw new Error('duel era reroll already spent');
   if (!state.currentRoll) throw new Error('duel reroll requires an active roll');
   const kind = axis === 'franchise' ? 'franchise-reroll' : 'era-reroll';
   const candidates = duelRollCandidates(catalog, poolById, state, kind);
-  if (candidates.length === 0)
-    throw new Error(`no alternative duel ${axis} for pick ${String(state.pickOrdinal)}`);
+  if (candidates.length === 0) throw new Error(`no alternative duel ${axis} for pick ${String(state.pickOrdinal)}`);
   const roll = rollPair(state.rootSeed, state.pickOrdinal, kind, candidates, context);
   return {
     ...state,
     currentRoll: roll,
     rerolls: {
       ...state.rerolls,
-      [actor]: {
-        franchiseSpent: axis === 'franchise' ? true : tokens.franchiseSpent,
-        eraSpent: axis === 'era' ? true : tokens.eraSpent,
-      },
+      [actor]: { franchiseSpent: axis === 'franchise' ? true : tokens.franchiseSpent, eraSpent: axis === 'era' ? true : tokens.eraSpent },
     },
   };
 }
@@ -244,9 +216,7 @@ export function claimDuelPlayer(
       input.slotIndex,
     );
     if (plan === null) {
-      throw new Error(
-        `no legal placement for ${input.playerId} at slot ${String(input.slotIndex)}`,
-      );
+      throw new Error(`no legal placement for ${input.playerId} at slot ${String(input.slotIndex)}`);
     }
     picks = applyLineupPlacements(state.picks, picker, plan.placements);
   }
@@ -264,24 +234,9 @@ export function claimDuelPlayer(
   const claimedVersionIds = [...state.claimedVersionIds, versionId];
   const nextOrdinal = state.pickOrdinal + 1;
   if (picks.length === 10) {
-    return {
-      ...state,
-      picks,
-      claimedPairs,
-      claimedVersionIds,
-      pickOrdinal: nextOrdinal,
-      currentRoll: null,
-      status: 'complete',
-    };
+    return { ...state, picks, claimedPairs, claimedVersionIds, pickOrdinal: nextOrdinal, currentRoll: null, status: 'complete' };
   }
-  const interim: DuelDraftState = {
-    ...state,
-    picks,
-    claimedPairs,
-    claimedVersionIds,
-    pickOrdinal: nextOrdinal,
-    currentRoll: null,
-  };
+  const interim: DuelDraftState = { ...state, picks, claimedPairs, claimedVersionIds, pickOrdinal: nextOrdinal, currentRoll: null };
   const candidates = duelRollCandidates(catalog, poolById, interim, 'initial');
   const nextRoll = rollPair(state.rootSeed, nextOrdinal, 'initial', candidates, context);
   return { ...interim, currentRoll: nextRoll };
@@ -295,17 +250,14 @@ export function repositionDuelPlayer(
   if (state.status !== 'drafting') {
     throw new Error(`duel reposition requires a drafting state (got ${state.status})`);
   }
-  const pick = state.picks.find(
-    (entry) => entry.participantId === input.actor && entry.playerId === input.playerId,
-  );
+  const pick = state.picks.find((entry) => entry.participantId === input.actor && entry.playerId === input.playerId);
   if (!pick) {
     throw new Error(`player ${input.playerId} is not on ${input.actor}'s five`);
   }
   if (pick.slotIndex === input.slotIndex) return state;
   const candidate = poolById.get(input.playerId);
   const entry = catalog.find((e) => e.franchiseId === pick.franchiseId && e.eraId === pick.eraId);
-  const positions =
-    candidate?.positions ?? entry?.players.find((p) => p.playerId === input.playerId)?.positions;
+  const positions = candidate?.positions ?? entry?.players.find((p) => p.playerId === input.playerId)?.positions;
   if (!positions) throw new Error(`${input.playerId} has no catalog record`);
   if (!canPlay(positions, slotRequirement(input.slotIndex))) {
     throw new Error(`${input.playerId} cannot play slot ${String(input.slotIndex)}`);

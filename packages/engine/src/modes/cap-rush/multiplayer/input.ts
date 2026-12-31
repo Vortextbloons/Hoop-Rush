@@ -1,11 +1,25 @@
-import type { CapRushLeagueScheduleEntry, CapRushMultiplayerLockedInputs, CapRushPlayoffGamePlan, HavocBattleInput, HavocBattleTeamInput, HavocTeamInput, HavocVersionSet } from '@hoop-rush/data-contracts';
-import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, HAVOC_SEED_DERIVATION_VERSION, capRushLeagueGameSeed, capRushPlayoffGameSeed, havocBattleInputSchema } from '@hoop-rush/data-contracts';
+import type {
+  CapRushLeagueScheduleEntry,
+  CapRushMultiplayerLockedInputs,
+  CapRushPlayoffGamePlan,
+  HavocBattleInput,
+  HavocBattleTeamInput,
+  HavocTeamInput,
+  HavocVersionSet,
+} from '@hoop-rush/data-contracts';
+import {
+  HAVOC_MUTATION_CATALOG_VERSION,
+  HAVOC_RULES_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  HAVOC_SEED_DERIVATION_VERSION,
+  capRushLeagueGameSeed,
+  capRushPlayoffGameSeed,
+  havocBattleInputSchema,
+} from '@hoop-rush/data-contracts';
 import { capRushMultiplayerTeamById } from './locked.ts';
 import { capRushPlayoffTeam } from '../playoff.ts';
 
-export function capRushMultiplayerBattleVersionSet(
-  locked: CapRushMultiplayerLockedInputs,
-): HavocVersionSet {
+export function capRushMultiplayerBattleVersionSet(locked: CapRushMultiplayerLockedInputs): HavocVersionSet {
   return {
     schemaVersion: HAVOC_SCHEMA_VERSION,
     rulesVersion: HAVOC_RULES_VERSION,
@@ -55,26 +69,15 @@ export function capRushMultiplayerPlayoffInputFor(input: {
   readonly plan: CapRushPlayoffGamePlan;
 }): HavocBattleInput {
   const performance = input.locked.playoffPerformance?.p1;
-  const home = capRushPlayoffTeam({
-    team: capRushMultiplayerTeamById(input.locked, input.plan.homeTeamId),
-    performance,
-  });
-  const away = capRushPlayoffTeam({
-    team: capRushMultiplayerTeamById(input.locked, input.plan.awayTeamId),
-    performance,
-  });
+  const home = capRushPlayoffTeam({ team: capRushMultiplayerTeamById(input.locked, input.plan.homeTeamId), performance });
+  const away = capRushPlayoffTeam({ team: capRushMultiplayerTeamById(input.locked, input.plan.awayTeamId), performance });
   return havocBattleInputSchema.parse({
     schemaVersion: HAVOC_SCHEMA_VERSION,
     rulesVersion: HAVOC_RULES_VERSION,
     mutationCatalogVersion: HAVOC_MUTATION_CATALOG_VERSION,
     gameNumber: playoffGameNumber(input.plan),
     variant: 'havoc',
-    seed: capRushPlayoffGameSeed(
-      input.locked.rootSeed,
-      input.plan.round,
-      input.plan.seriesSlot,
-      input.plan.gameOrdinal,
-    ),
+    seed: capRushPlayoffGameSeed(input.locked.rootSeed, input.plan.round, input.plan.seriesSlot, input.plan.gameOrdinal),
     profile: input.locked.profile,
     home: battleTeamOf(home, 'home'),
     away: battleTeamOf(away, 'away'),

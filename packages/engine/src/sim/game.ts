@@ -35,10 +35,7 @@ function playFixedFivePeriods(
   state: ReturnType<typeof createGameState>,
   tripContext: ReturnType<typeof createTripContext>,
   observers?: GameObservers,
-): {
-  overtimePeriods: number;
-  winner: 'home' | 'away';
-} {
+): { overtimePeriods: number; winner: 'home' | 'away' } {
   let offense: SideIndex = rng.chance(0.5) ? 0 : 1;
   let secondsRemaining = REGULATION_PERIOD_SECONDS;
   let period = 0;
@@ -50,11 +47,7 @@ function playFixedFivePeriods(
           `simulation: exceeded hard cap ${String(MAX_PERIODS_HARD_CAP)} periods without a winner (${String(recorder.sides[0].points)}-${String(recorder.sides[1].points)})`,
         );
       }
-      observers?.onPeriod?.({
-        period,
-        homeScore: recorder.sides[0].points,
-        awayScore: recorder.sides[1].points,
-      });
+      observers?.onPeriod?.({ period, homeScore: recorder.sides[0].points, awayScore: recorder.sides[1].points });
       recorder.nextPeriod();
       secondsRemaining = period < 4 ? REGULATION_PERIOD_SECONDS : OVERTIME_PERIOD_SECONDS;
       state.periodIndex = period;
@@ -111,13 +104,7 @@ function simulatePreparedGame(
   const state = createGameState();
   const tripContext = createTripContext(rng, recorder, state, profile, teams, undefined, preps);
   tripContext.externalRng = context.rngFactory !== createRng;
-  const { overtimePeriods, winner } = playFixedFivePeriods(
-    rng,
-    recorder,
-    state,
-    tripContext,
-    observers,
-  );
+  const { overtimePeriods, winner } = playFixedFivePeriods(rng, recorder, state, tripContext, observers);
   const side = (index: SideIndex): GameResult['home'] => ({
     teamId: index === 0 ? input.home.teamId : input.away.teamId,
     displayName: index === 0 ? input.home.displayName : input.away.displayName,
@@ -137,10 +124,7 @@ function simulatePreparedGame(
     profileVersion: profile.profileVersion,
     home: side(0),
     away: side(1),
-    periodScores: {
-      home: recorder.sides[0].periodPoints,
-      away: recorder.sides[1].periodPoints,
-    },
+    periodScores: { home: recorder.sides[0].periodPoints, away: recorder.sides[1].periodPoints },
     winner,
     overtimePeriods,
     facts: [],
@@ -149,20 +133,11 @@ function simulatePreparedGame(
   return result;
 }
 
-export function simulateGame(
-  input: GameSimulationInput,
-  context: EngineContext,
-  observers?: GameObservers,
-): GameResult {
+export function simulateGame(input: GameSimulationInput, context: EngineContext, observers?: GameObservers): GameResult {
   return simulatePreparedGame(input, context, observers);
 }
-export function createGameBatchSimulator(
-  context: EngineContext,
-): (input: GameSimulationInput, observers?: GameObservers) => GameResult {
-  const profiles = new WeakMap<
-    GameSimulationInput['profile'],
-    WeakMap<SimulationTeam['players'], TeamPrep>
-  >();
+export function createGameBatchSimulator(context: EngineContext): (input: GameSimulationInput, observers?: GameObservers) => GameResult {
+  const profiles = new WeakMap<GameSimulationInput['profile'], WeakMap<SimulationTeam['players'], TeamPrep>>();
   return (input, observers) => {
     let teams = profiles.get(input.profile);
     if (teams === undefined) {

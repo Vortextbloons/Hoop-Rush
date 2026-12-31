@@ -51,8 +51,7 @@ export type FullCourtAchievementId = (typeof FULL_COURT_ACHIEVEMENT_IDS)[number]
 
 export const fullCourtAchievementIdSchema = z.enum(FULL_COURT_ACHIEVEMENT_IDS);
 
-export type FullCourtAchievementCategory =
-  'roster' | 'coaching' | 'injuries' | 'championship' | 'front-office';
+export type FullCourtAchievementCategory = 'roster' | 'coaching' | 'injuries' | 'championship' | 'front-office';
 
 export type FullCourtAchievementRarity = 'rare' | 'epic' | 'legendary' | 'mythic';
 
@@ -63,15 +62,8 @@ export interface FullCourtAchievementDefinition {
   readonly rarity: FullCourtAchievementRarity;
 }
 
-export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
-  Record<FullCourtAchievementId, FullCourtAchievementDefinition>
-> = {
-  'bench-mob': {
-    name: 'Bench Mob',
-    description: 'Score 50 or more bench points in a single game.',
-    category: 'roster',
-    rarity: 'rare',
-  },
+export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<Record<FullCourtAchievementId, FullCourtAchievementDefinition>> = {
+  'bench-mob': { name: 'Bench Mob', description: 'Score 50 or more bench points in a single game.', category: 'roster', rarity: 'rare' },
   'the-chess-match': {
     name: 'The Chess Match',
     description: 'Win a playoff series after trailing 3-1.',
@@ -116,8 +108,7 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   },
   'no-vip-section': {
     name: 'No VIP Section',
-    description:
-      'Win a championship with every drafted player averaging at least 12 minutes in the playoffs.',
+    description: 'Win a championship with every drafted player averaging at least 12 minutes in the playoffs.',
     category: 'roster',
     rarity: 'epic',
   },
@@ -129,15 +120,13 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   },
   'the-expendables': {
     name: 'The Expendables',
-    description:
-      'Win 55+ games with at least five players below 75 OVR who each average 10+ minutes.',
+    description: 'Win 55+ games with at least five players below 75 OVR who each average 10+ minutes.',
     category: 'roster',
     rarity: 'epic',
   },
   'not-in-the-starting-five': {
     name: 'Not in the Starting Five',
-    description:
-      'Have a primarily bench player finish as your team leading scorer in the regular season.',
+    description: 'Have a primarily bench player finish as your team leading scorer in the regular season.',
     category: 'roster',
     rarity: 'rare',
   },
@@ -149,8 +138,7 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   },
   'welcome-to-the-grindhouse': {
     name: 'Welcome to the Grindhouse',
-    description:
-      "Finish with the league's best defensive rating and bottom-five pace, then win a title.",
+    description: "Finish with the league's best defensive rating and bottom-five pace, then win a title.",
     category: 'coaching',
     rarity: 'legendary',
   },
@@ -186,22 +174,19 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   },
   'out-of-the-laboratory': {
     name: 'Out of the Laboratory',
-    description:
-      'Win 20 games using a custom unit that outscores opponents by 10+ points per 100 possessions over 200+ minutes.',
+    description: 'Win 20 games using a custom unit that outscores opponents by 10+ points per 100 possessions over 200+ minutes.',
     category: 'coaching',
     rarity: 'epic',
   },
   'pick-your-poison': {
     name: 'Pick Your Poison',
-    description:
-      'Have at least six different players lead your team in scoring across a single postseason.',
+    description: 'Have at least six different players lead your team in scoring across a single postseason.',
     category: 'coaching',
     rarity: 'rare',
   },
   'the-mastermind': {
     name: 'The Mastermind',
-    description:
-      'Win a championship in Mastermind Coach using custom rotations, units, defensive matchups, and tactical rules.',
+    description: 'Win a championship in Mastermind Coach using custom rotations, units, defensive matchups, and tactical rules.',
     category: 'coaching',
     rarity: 'epic',
   },
@@ -213,8 +198,7 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   },
   'the-hospital-ring': {
     name: 'The Hospital Ring',
-    description:
-      'Win a championship after at least three rotation players each miss 15+ regular-season games due to injury.',
+    description: 'Win a championship after at least three rotation players each miss 15+ regular-season games due to injury.',
     category: 'injuries',
     rarity: 'legendary',
   },
@@ -238,8 +222,7 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   },
   'the-show-goes-on': {
     name: 'The Show Goes On',
-    description:
-      'Win an entire playoff series without your regular-season leading scorer, who is unavailable due to injury.',
+    description: 'Win an entire playoff series without your regular-season leading scorer, who is unavailable due to injury.',
     category: 'injuries',
     rarity: 'epic',
   },
@@ -251,8 +234,7 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   },
   'the-iron-curtain': {
     name: 'The Iron Curtain',
-    description:
-      'Have all five opening-night starters appear in all 82 regular-season games while winning 60+.',
+    description: 'Have all five opening-night starters appear in all 82 regular-season games while winning 60+.',
     category: 'injuries',
     rarity: 'epic',
   },
@@ -264,8 +246,7 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   },
   'the-1995-rockets': {
     name: 'The 1995 Rockets',
-    description:
-      'Win a championship as the sixth seed or lower without home-court advantage in any series.',
+    description: 'Win a championship as the sixth seed or lower without home-court advantage in any series.',
     category: 'championship',
     rarity: 'legendary',
   },
@@ -277,8 +258,7 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   },
   'road-warriors': {
     name: 'Road Warriors',
-    description:
-      'Win every away game during a championship postseason, with at least six away games played.',
+    description: 'Win every away game during a championship postseason, with at least six away games played.',
     category: 'championship',
     rarity: 'legendary',
   },
@@ -290,8 +270,7 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   },
   'the-grand-slam': {
     name: 'The Grand Slam',
-    description:
-      'Have your team win MVP, DPOY, Sixth Man of the Year, Finals MVP, and the championship in one season.',
+    description: 'Have your team win MVP, DPOY, Sixth Man of the Year, Finals MVP, and the championship in one season.',
     category: 'championship',
     rarity: 'mythic',
   },
@@ -307,12 +286,7 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
     category: 'championship',
     rarity: 'epic',
   },
-  'lights-out': {
-    name: 'Lights Out',
-    description: 'Win a Finals game by 40+ points.',
-    category: 'championship',
-    rarity: 'epic',
-  },
+  'lights-out': { name: 'Lights Out', description: 'Win a Finals game by 40+ points.', category: 'championship', rarity: 'epic' },
   'the-last-dance': {
     name: 'The Last Dance',
     description: 'Win a championship with at least eight drafted player versions from the 1990s.',
@@ -339,15 +313,11 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   },
   'the-30-million-bench': {
     name: 'The $30 Million Bench',
-    description:
-      'Win a championship with a bench costing $30M or less and averaging 30+ points per game.',
+    description: 'Win a championship with a bench costing $30M or less and averaging 30+ points per game.',
     category: 'front-office',
     rarity: 'epic',
   },
 };
 
-export const fullCourtAchievementUnlockSchema = z.object({
-  id: fullCourtAchievementIdSchema,
-  evidence: z.string().min(1).max(250),
-});
+export const fullCourtAchievementUnlockSchema = z.object({ id: fullCourtAchievementIdSchema, evidence: z.string().min(1).max(250) });
 export type FullCourtAchievementUnlock = z.infer<typeof fullCourtAchievementUnlockSchema>;

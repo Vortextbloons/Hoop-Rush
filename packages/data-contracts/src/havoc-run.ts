@@ -14,10 +14,7 @@ export const havocScheduleEntrySchema = z.object({
 });
 export type HavocScheduleEntry = z.infer<typeof havocScheduleEntrySchema>;
 
-export const havocFrozenOpponentSchema = z.object({
-  opponentId: z.string().min(1).max(64),
-  team: havocTeamInputSchema,
-});
+export const havocFrozenOpponentSchema = z.object({ opponentId: z.string().min(1).max(64), team: havocTeamInputSchema });
 export type HavocFrozenOpponent = z.infer<typeof havocFrozenOpponentSchema>;
 
 export const havocLockedInputsSchema = z
@@ -40,9 +37,7 @@ export const havocLockedInputsSchema = z
       if (entry.gameNumber !== index + 1) {
         addIssue(ctx, 'schedule game numbers must be sequential from 1');
       }
-      const opponent = locked.opponents.find(
-        (candidate) => candidate.opponentId === entry.opponentId,
-      );
+      const opponent = locked.opponents.find((candidate) => candidate.opponentId === entry.opponentId);
       if (opponent === undefined) {
         addIssue(ctx, `schedule references unknown opponent ${entry.opponentId}`);
       } else if (opponent.team.side !== 'opponent' || opponent.team.clones.length !== 0) {
@@ -61,10 +56,7 @@ export const havocLockedInputsSchema = z
   });
 export type HavocLockedInputs = z.infer<typeof havocLockedInputsSchema>;
 
-const frozenLocks = new WeakMap<
-  HavocLockedInputs,
-  { json: string; inputDigest?: string; snapshotDigest?: string }
->();
+const frozenLocks = new WeakMap<HavocLockedInputs, { json: string; inputDigest?: string; snapshotDigest?: string }>();
 
 function freezeLockedValue(value: object): void {
   for (const child of Object.values(value as Record<string, unknown>)) {
@@ -73,10 +65,7 @@ function freezeLockedValue(value: object): void {
   Object.freeze(value);
 }
 
-export function freezeHavocLockedInputs(
-  locked: HavocLockedInputs,
-  knownCanonicalJson?: string,
-): HavocLockedInputs {
+export function freezeHavocLockedInputs(locked: HavocLockedInputs, knownCanonicalJson?: string): HavocLockedInputs {
   if (!frozenLocks.has(locked)) {
     freezeLockedValue(locked);
     frozenLocks.set(locked, { json: knownCanonicalJson ?? canonicalJson(locked) });
@@ -120,21 +109,10 @@ export const havocSeasonAggregateSchema = z
   });
 export type HavocSeasonAggregate = z.infer<typeof havocSeasonAggregateSchema>;
 
-export const havocComparisonStatusSchema = z.enum([
-  'not-started',
-  'running',
-  'complete',
-  'unsupported',
-]);
+export const havocComparisonStatusSchema = z.enum(['not-started', 'running', 'complete', 'unsupported']);
 export type HavocComparisonStatus = z.infer<typeof havocComparisonStatusSchema>;
 
-export const havocCompletionStateSchema = z.enum([
-  'draft',
-  'season',
-  'comparison',
-  'complete',
-  'abandoned',
-]);
+export const havocCompletionStateSchema = z.enum(['draft', 'season', 'comparison', 'complete', 'abandoned']);
 export type HavocCompletionState = z.infer<typeof havocCompletionStateSchema>;
 
 export const havocRunProgressSchema = z
@@ -178,8 +156,7 @@ export const havocRunProgressSchema = z
       addIssue(ctx, 'a perfect season requires all 82 havoc games');
     }
     if (state.havocCursor === HAVOC_GAME_COUNT) {
-      const perfect =
-        state.havocAggregate.games === HAVOC_GAME_COUNT && state.havocAggregate.losses === 0;
+      const perfect = state.havocAggregate.games === HAVOC_GAME_COUNT && state.havocAggregate.losses === 0;
       if (state.perfectSeason !== perfect) {
         addIssue(ctx, 'perfect-season flag disagrees with the aggregate');
       }
@@ -188,7 +165,5 @@ export const havocRunProgressSchema = z
       addIssue(ctx, 'complete runs require a complete comparison');
     }
   });
-export const havocRunStateSchema = havocRunProgressSchema.safeExtend({
-  locked: havocLockedInputsSchema.nullable(),
-});
+export const havocRunStateSchema = havocRunProgressSchema.safeExtend({ locked: havocLockedInputsSchema.nullable() });
 export type HavocRunState = z.infer<typeof havocRunStateSchema>;

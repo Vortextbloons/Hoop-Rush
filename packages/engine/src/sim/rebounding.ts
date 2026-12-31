@@ -4,36 +4,23 @@ import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './consta
 export function teamMean(
   team: SimulationTeam,
   rating: keyof SimulationPlayer['ratings'],
-  options?: {
-    reachOf?: (player: SimulationPlayer) => number;
-    divisor?: number;
-  },
+  options?: { reachOf?: (player: SimulationPlayer) => number; divisor?: number },
 ): number {
   const divisor = options?.divisor ?? team.players.length;
   return (
     team.players.reduce((sum, p) => {
-      const tendencyFactor =
-        rating === 'offensiveRebound' ? 0.75 + p.tendencies.crashOffensiveGlassRate / 40 : 1;
+      const tendencyFactor = rating === 'offensiveRebound' ? 0.75 + p.tendencies.crashOffensiveGlassRate / 40 : 1;
       const contribution = p.ratings[rating] * tendencyFactor;
       const reach = options?.reachOf?.(p) ?? 0;
       return sum + (reach === 0 ? contribution : Math.max(0, contribution + reach));
     }, 0) / Math.max(1e-9, divisor)
   );
 }
-export function offensiveReboundProbability(
-  offMean: number,
-  defMean: number,
-  zone: ShotZone,
-  profile: EraSimulationProfile,
-): number {
+export function offensiveReboundProbability(offMean: number, defMean: number, zone: ShotZone, profile: EraSimulationProfile): number {
   const c = ENGINE_CONSTANTS;
   const ratio = (offMean - defMean) / c.offensiveReboundRange;
-  const zoneAdjust =
-    zone === 'rim' || zone === 'shortMid'
-      ? c.offensiveReboundRimBonus
-      : -c.offensiveReboundPerimeterPenalty;
-  const base =
-    profile.parameters.offensiveReboundRate + ratio * c.offensiveReboundScale + zoneAdjust;
+  const zoneAdjust = zone === 'rim' || zone === 'shortMid' ? c.offensiveReboundRimBonus : -c.offensiveReboundPerimeterPenalty;
+  const base = profile.parameters.offensiveReboundRate + ratio * c.offensiveReboundScale + zoneAdjust;
   return Math.min(0.45, Math.max(0.12, base));
 }
 export function rebounderWeights(
@@ -50,29 +37,21 @@ export function rebounderWeights(
     const anchors = authoritative ? undefined : p.anchors;
     const heightContribution = p.heightInches === null ? 0 : Math.max(0, p.heightInches - 72) * 0.8;
     const weightContribution = p.weightLbs === null ? 0 : Math.max(0, p.weightLbs - 180) * 0.03;
-    const responsibility =
-      positionModifiers?.get(keyOf(p))?.rebounding ??
-      positionModifiers?.get(p.playerId)?.rebounding ??
-      1;
+    const responsibility = positionModifiers?.get(keyOf(p))?.rebounding ?? positionModifiers?.get(p.playerId)?.rebounding ?? 1;
     const scale = weightScale?.(p) ?? 1;
     const crash = offensive ? 0.75 + p.tendencies.crashOffensiveGlassRate / 40 : 1;
     let evidenceScale = 1;
     if (anchors && anchors.minutesPerGame > 0 && anchors.gamesPlayed > 0) {
       const c = ENGINE_CONSTANTS;
       const minutes = anchors.gamesPlayed * anchors.minutesPerGame;
-      const confidence =
-        Math.min(1, minutes / c.reboundEvidenceMinutes) * c.reboundEvidenceMaxWeight;
+      const confidence = Math.min(1, minutes / c.reboundEvidenceMinutes) * c.reboundEvidenceMaxWeight;
       const rateRatio = Math.min(
         c.reboundEvidenceMaxRateRatio,
         (anchors.reboundsPerGame * 36) / (anchors.minutesPerGame * c.reboundEvidenceReferencePer36),
       );
       evidenceScale += confidence * (rateRatio - 1);
     }
-    const weight =
-      p.ratings[rating] * crash * evidenceScale +
-      p.ratings.vertical * 0.25 +
-      heightContribution +
-      weightContribution;
+    const weight = p.ratings[rating] * crash * evidenceScale + p.ratings.vertical * 0.25 + heightContribution + weightContribution;
     return Math.max(0.5, weight) * responsibility * scale;
   });
 }

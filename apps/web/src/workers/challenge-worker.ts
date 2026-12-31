@@ -21,9 +21,7 @@ worker.listenForWorkerRequests(
     currentRequestId = request.requestId;
     requestToken += 1;
     const token = requestToken;
-    const context = createEngineContext({
-      engineVersion: request.engineVersion,
-    });
+    const context = createEngineContext({ engineVersion: request.engineVersion });
     void (async () => {
       const simulate = createGameBatchSimulator(context);
       let delivered = 0;
@@ -41,24 +39,12 @@ worker.listenForWorkerRequests(
             delivered += 1;
           }
           if (token !== requestToken) break;
-          post({
-            schemaVersion: 1,
-            type: 'results',
-            requestId: request.requestId,
-            fromGameNumber: gameNumber,
-            results,
-          });
+          post({ schemaVersion: 1, type: 'results', requestId: request.requestId, fromGameNumber: gameNumber, results });
           const pause = yieldDue();
           if (pause !== null) await pause;
         }
         if (token === requestToken) {
-          post({
-            schemaVersion: 1,
-            type: 'complete',
-            requestId: request.requestId,
-            gamesDelivered: delivered,
-            cancelled: false,
-          });
+          post({ schemaVersion: 1, type: 'complete', requestId: request.requestId, gamesDelivered: delivered, cancelled: false });
         }
       } catch (error) {
         postError(request.requestId, worker.workerErrorMessage(error));

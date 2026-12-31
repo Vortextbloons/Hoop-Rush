@@ -5,39 +5,22 @@
   import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import { tradeBlockTagLabel, type TradeAssetLine } from './universe-trade.js';
 
-  let {
-    line,
-    compact = false,
-  }: {
-    line: TradeAssetLine;
-    compact?: boolean;
-  } = $props();
+  let { line, compact = false }: { line: TradeAssetLine; compact?: boolean } = $props();
 
   const tags = $derived(line.kind === 'player' ? (line.tags ?? []) : []);
   const valueLabel = $derived(line.valueLabel ?? null);
-  const showTrailing = $derived(
-    valueLabel !== null || (line.kind === 'player' && line.overall !== null),
-  );
+  const showTrailing = $derived(valueLabel !== null || (line.kind === 'player' && line.overall !== null));
   // Render " · "-separated meta/stat segments as unbreakable units so
   // wrapping happens cleanly between segments, never after a separator
   // dot or inside a value like "top-3".
   const metaParts = $derived(line.meta.split(' · ').filter((part) => part !== ''));
-  const statParts = $derived(
-    line.kind === 'player' && line.statLine
-      ? line.statLine.split(' · ').filter((part) => part !== '')
-      : [],
-  );
+  const statParts = $derived(line.kind === 'player' && line.statLine ? line.statLine.split(' · ').filter((part) => part !== '') : []);
 </script>
 
 <li class="trade-asset-line" data-compact={compact ? 'true' : undefined}>
   {#if line.kind === 'player' && line.playerId !== null}
     <span class="trade-asset-avatar" aria-hidden="true">
-      <PlayerPortrait
-        playerId={line.playerId}
-        displayName={line.label}
-        descriptor={line.descriptor}
-        variant="circle"
-      />
+      <PlayerPortrait playerId={line.playerId} displayName={line.label} descriptor={line.descriptor} variant="circle" />
     </span>
   {:else if line.kind === 'pick'}
     <PickIcon
@@ -73,10 +56,7 @@
       </span>
     {/if}
     {#if tags.length > 0}
-      <span
-        class="trade-asset-tags"
-        aria-label={`Market tags: ${tags.map(tradeBlockTagLabel).join(', ')}`}
-      >
+      <span class="trade-asset-tags" aria-label={`Market tags: ${tags.map(tradeBlockTagLabel).join(', ')}`}>
         {#each tags.slice(0, 3) as tag (tag)}
           <span class="trade-asset-tag" data-tag={tag}>{tradeBlockTagLabel(tag)}</span>
         {/each}

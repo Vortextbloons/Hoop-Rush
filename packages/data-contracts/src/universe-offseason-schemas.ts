@@ -1,6 +1,17 @@
 import { z } from 'zod';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
-import { offseasonContractOfferSchema, offseasonContractOptionSchema, offseasonExtensionSchema, offseasonMotivationSchema, offseasonOptionDecisionSchema, offseasonHardCapSchema, offseasonOptionTypeSchema, offseasonSigningSchema, offseasonWaveSchema, offseasonWaveSummarySchema } from './offseason.ts';
+import {
+  offseasonContractOfferSchema,
+  offseasonContractOptionSchema,
+  offseasonExtensionSchema,
+  offseasonMotivationSchema,
+  offseasonOptionDecisionSchema,
+  offseasonHardCapSchema,
+  offseasonOptionTypeSchema,
+  offseasonSigningSchema,
+  offseasonWaveSchema,
+  offseasonWaveSummarySchema,
+} from './offseason.ts';
 import { _shortName } from './universe-core.ts';
 import { universePlayerSchema } from './universe-player.ts';
 import { UNIVERSE_MAX_PLAYER_MINUTES, universeRoleExpectationSchema, universeRolePromiseSchema } from './universe-coaching.ts';
@@ -27,11 +38,7 @@ export const universeOffseasonOptionPromptSchema = z.object({
 });
 export type UniverseOffseasonOptionPrompt = z.infer<typeof universeOffseasonOptionPromptSchema>;
 
-export const UNIVERSE_OFFSEASON_STAGES = [
-  'options-and-extensions',
-  'free-agency',
-  'completed',
-] as const;
+export const UNIVERSE_OFFSEASON_STAGES = ['options-and-extensions', 'free-agency', 'completed'] as const;
 export const universeOffseasonStageSchema = z.enum(UNIVERSE_OFFSEASON_STAGES);
 /**
  * The camp's counter-ask after a bid: the terms the agent says would get
@@ -145,7 +152,4 @@ export const universeRetirementRecordSchema = z.object({
 });
 export type UniverseRetirementRecord = z.infer<typeof universeRetirementRecordSchema>;
 
-export const universeProgressionStateSchema = z.object({
-  completed: z.boolean(),
-  retirements: z.array(universeRetirementRecordSchema),
-});
+export const universeProgressionStateSchema = z.object({ completed: z.boolean(), retirements: z.array(universeRetirementRecordSchema) });

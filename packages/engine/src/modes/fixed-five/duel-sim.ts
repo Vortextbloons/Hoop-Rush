@@ -1,4 +1,13 @@
-import type { EraSimulationProfile, FixedFiveDuelResult, FixedFiveParticipantId, GameResult, GameSimulationInput, GameTapeEvent, Seed, SimulationTeam } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  FixedFiveDuelResult,
+  FixedFiveParticipantId,
+  GameResult,
+  GameSimulationInput,
+  GameTapeEvent,
+  Seed,
+  SimulationTeam,
+} from '@hoop-rush/data-contracts';
 import { checkGameResult } from '../../sim/invariants.ts';
 import { createGameBatchSimulator } from '../../sim/game.ts';
 import { simulateRecordedGame } from '../../sim/tape.ts';
@@ -22,10 +31,7 @@ export function duelHomeParticipantId(gameNumber: number): FixedFiveParticipantI
   return gameNumber % 2 === 1 ? 'p1' : 'p2';
 }
 
-export function duelGameSimulationInput(
-  input: DuelSimulationInput,
-  gameNumber: number,
-): GameSimulationInput {
+export function duelGameSimulationInput(input: DuelSimulationInput, gameNumber: number): GameSimulationInput {
   const homeParticipantId = duelHomeParticipantId(gameNumber);
   const home = homeParticipantId === 'p1' ? input.p1Team : input.p2Team;
   const away = homeParticipantId === 'p1' ? input.p2Team : input.p1Team;
@@ -49,16 +55,11 @@ export interface RecordedDuelGame {
   tape: GameTapeEvent[];
 }
 
-export function simulateRecordedDuelGame(
-  input: DuelSimulationInput,
-  gameNumber: number,
-  context: EngineContext,
-): RecordedDuelGame {
+export function simulateRecordedDuelGame(input: DuelSimulationInput, gameNumber: number, context: EngineContext): RecordedDuelGame {
   const simulationInput = duelGameSimulationInput(input, gameNumber);
   const { result, tape } = simulateRecordedGame(simulationInput, context);
   const failures = checkGameResult(result);
-  if (failures.length > 0)
-    throw new Error(`duel game ${String(gameNumber)} failed invariants: ${failures.join('; ')}`);
+  if (failures.length > 0) throw new Error(`duel game ${String(gameNumber)} failed invariants: ${failures.join('; ')}`);
   const homeParticipantId = duelHomeParticipantId(gameNumber);
   return {
     gameNumber,
@@ -70,10 +71,7 @@ export function simulateRecordedDuelGame(
   };
 }
 
-export function* duelGameEvents(
-  input: DuelSimulationInput,
-  context: EngineContext,
-): Generator<DuelGameEvent, void, undefined> {
+export function* duelGameEvents(input: DuelSimulationInput, context: EngineContext): Generator<DuelGameEvent, void, undefined> {
   let p1Wins = 0;
   let p2Wins = 0;
   const simulate = createGameBatchSimulator(context);
@@ -81,8 +79,7 @@ export function* duelGameEvents(
     if (p1Wins === 4 || p2Wins === 4) break;
     const result = simulate(duelGameSimulationInput(input, gameNumber));
     const failures = checkGameResult(result);
-    if (failures.length > 0)
-      throw new Error(`duel game ${String(gameNumber)} failed invariants: ${failures.join('; ')}`);
+    if (failures.length > 0) throw new Error(`duel game ${String(gameNumber)} failed invariants: ${failures.join('; ')}`);
     yield { tag: 'duel', game: result };
     const homeIsP1 = result.home.teamId === input.p1Team.teamId;
     const p1Won = (result.winner === 'home') === homeIsP1;
@@ -90,10 +87,7 @@ export function* duelGameEvents(
     else p2Wins += 1;
   }
 }
-export function simulateDuelSeries(
-  input: DuelSimulationInput,
-  context: EngineContext,
-): DuelSimulationOutput {
+export function simulateDuelSeries(input: DuelSimulationInput, context: EngineContext): DuelSimulationOutput {
   const games: GameResult[] = [];
   for (const event of duelGameEvents(input, context)) {
     games.push(event.game);

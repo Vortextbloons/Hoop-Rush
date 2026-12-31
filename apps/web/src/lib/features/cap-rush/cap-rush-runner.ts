@@ -1,4 +1,17 @@
-import { CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, capRushWorkerMessageSchema, type CapRushLockedInputs, type CapRushPlayoffGamePlan, type CapRushWorkerCompleteMessage, type CapRushWorkerGameMessage, type CapRushWorkerLeagueGamesMessage, type CapRushWorkerMessage, type CapRushWorkerPlayoffGameMessage, type CapRushWorkerPlayoffsCompleteMessage, type CapRushWorkerProgressMessage, type CapRushWorkerRequest } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
+  capRushWorkerMessageSchema,
+  type CapRushLockedInputs,
+  type CapRushPlayoffGamePlan,
+  type CapRushWorkerCompleteMessage,
+  type CapRushWorkerGameMessage,
+  type CapRushWorkerLeagueGamesMessage,
+  type CapRushWorkerMessage,
+  type CapRushWorkerPlayoffGameMessage,
+  type CapRushWorkerPlayoffsCompleteMessage,
+  type CapRushWorkerProgressMessage,
+  type CapRushWorkerRequest,
+} from '@hoop-rush/data-contracts';
 import { CapRushParallelWorker } from './cap-rush-parallel-worker';
 import { StreamingWorkerRunner } from '#lib/workers/streaming-worker.js';
 import { LockCache } from '#lib/workers/worker-protocol.js';
@@ -22,18 +35,13 @@ interface RunJobInput<TComplete> {
   concurrentMessage: string;
   completeOf: (message: CapRushWorkerMessage) => TComplete | null;
   errorAfterQueue: boolean;
-  stream?: {
-    matches: (message: CapRushWorkerMessage) => boolean;
-    handle: (message: CapRushWorkerMessage) => void | Promise<void>;
-  };
+  stream?: { matches: (message: CapRushWorkerMessage) => boolean; handle: (message: CapRushWorkerMessage) => void | Promise<void> };
   onProgress?: (message: CapRushWorkerProgressMessage) => void;
   onError?: (message: { code: string; message: string; gameNumber: number | null }) => void;
 }
 
 function defaultWorker(): Worker {
-  return new Worker(new URL('../../../workers/cap-rush-worker.ts', import.meta.url), {
-    type: 'module',
-  });
+  return new Worker(new URL('../../../workers/cap-rush-worker.ts', import.meta.url), { type: 'module' });
 }
 
 export class CapRushRunner {
@@ -47,8 +55,7 @@ export class CapRushRunner {
     const requestedWorkers = options.parallelism ?? reportedCores - 1;
     const parallelism = Math.min(8, Math.max(1, Math.floor(requestedWorkers || 1)));
     this.transport = new StreamingWorkerRunner({
-      createWorker:
-        parallelism > 1 ? () => new CapRushParallelWorker(createWorker, parallelism) : createWorker,
+      createWorker: parallelism > 1 ? () => new CapRushParallelWorker(createWorker, parallelism) : createWorker,
       responseSchema: capRushWorkerMessageSchema,
       invalidMessage: 'cap rush worker sent an unrecognised message',
       crashed: 'cap rush worker crashed',
@@ -84,12 +91,8 @@ export class CapRushRunner {
         count: input.count,
         includeTape: input.includeTape,
         ...(input.leagueOnly === undefined ? {} : { leagueOnly: input.leagueOnly }),
-        ...(input.backfillLeagueFrom === undefined
-          ? {}
-          : { backfillLeagueFrom: input.backfillLeagueFrom }),
-        ...(input.backfillLeagueTo === undefined
-          ? {}
-          : { backfillLeagueTo: input.backfillLeagueTo }),
+        ...(input.backfillLeagueFrom === undefined ? {} : { backfillLeagueFrom: input.backfillLeagueFrom }),
+        ...(input.backfillLeagueTo === undefined ? {} : { backfillLeagueTo: input.backfillLeagueTo }),
       },
       requestId: input.requestId,
       runId: input.locked.runId,
@@ -97,8 +100,7 @@ export class CapRushRunner {
       completeOf: (message) => (message.type === 'cap-rush-complete' ? message : null),
       errorAfterQueue: true,
       stream: {
-        matches: (message) =>
-          message.type === 'cap-rush-game' || message.type === 'cap-rush-league-games',
+        matches: (message) => message.type === 'cap-rush-game' || message.type === 'cap-rush-league-games',
         handle: (message) => {
           if (message.type === 'cap-rush-game') return input.handlers.onGame(message);
           if (message.type === 'cap-rush-league-games') {
@@ -160,15 +162,10 @@ export class CapRushRunner {
           return new Error(`${message.code}: ${message.message}`);
         },
         drainOnError: input.errorAfterQueue,
-        cancelRequest: {
-          schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION,
-          type: 'cap-rush-cancel',
-          requestId: input.requestId,
-        },
+        cancelRequest: { schemaVersion: CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, type: 'cap-rush-cancel', requestId: input.requestId },
         handle: (message, enqueue) => {
           if (message.type === 'cap-rush-progress') input.onProgress?.(message);
-          else if (input.stream?.matches(message) === true)
-            enqueue(() => input.stream?.handle(message));
+          else if (input.stream?.matches(message) === true) enqueue(() => input.stream?.handle(message));
         },
       });
       if (this.workerGeneration === generation) this.hydrated.set(input.runId, true);
@@ -179,13 +176,8 @@ export class CapRushRunner {
     }
   }
 
-  private lockRequestFields(locked: CapRushLockedInputs): {
-    runId: CapRushLockedInputs['runId'];
-    locked?: CapRushLockedInputs;
-  } {
-    return this.hydrated.has(locked.runId)
-      ? { runId: locked.runId }
-      : { runId: locked.runId, locked };
+  private lockRequestFields(locked: CapRushLockedInputs): { runId: CapRushLockedInputs['runId']; locked?: CapRushLockedInputs } {
+    return this.hydrated.has(locked.runId) ? { runId: locked.runId } : { runId: locked.runId, locked };
   }
 
   destroy(): void {

@@ -1,4 +1,11 @@
-import type { DraftProspect, ProgressionTrajectory, ProspectHiddenArc, ProspectProfile, ScoutedProspect, ScoutingLevel } from '@hoop-rush/data-contracts';
+import type {
+  DraftProspect,
+  ProgressionTrajectory,
+  ProspectHiddenArc,
+  ProspectProfile,
+  ScoutedProspect,
+  ScoutingLevel,
+} from '@hoop-rush/data-contracts';
 import { scoutProspect } from '../draft-lab/scouting.ts';
 import { createRng } from '../sim/rng.ts';
 
@@ -17,16 +24,8 @@ export function toDraftProspect(prospect: ProspectProfile): DraftProspect {
   };
 }
 
-export function toScoutedProspect(
-  prospect: ProspectProfile,
-  scoutingLevel: ScoutingLevel,
-  seed: string,
-): ScoutedProspect {
-  return scoutProspect(
-    toDraftProspect(prospect),
-    scoutingLevel,
-    createRng(`${seed}:prospect-scouting:${prospect.prospectId}`),
-  );
+export function toScoutedProspect(prospect: ProspectProfile, scoutingLevel: ScoutingLevel, seed: string): ScoutedProspect {
+  return scoutProspect(toDraftProspect(prospect), scoutingLevel, createRng(`${seed}:prospect-scouting:${prospect.prospectId}`));
 }
 
 export function progressionTrajectoryForArc(arc: ProspectHiddenArc): ProgressionTrajectory {

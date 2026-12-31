@@ -19,22 +19,10 @@ export interface AccountingTeamDiagnostics {
 }
 export interface AccountingPlayerInput {
   points: number;
-  fieldGoals: {
-    made: number;
-    attempted: number;
-  };
-  threes: {
-    made: number;
-    attempted: number;
-  };
-  freeThrows: {
-    made: number;
-    attempted: number;
-  };
-  rebounds: {
-    offensive: number;
-    defensive: number;
-  };
+  fieldGoals: { made: number; attempted: number };
+  threes: { made: number; attempted: number };
+  freeThrows: { made: number; attempted: number };
+  rebounds: { offensive: number; defensive: number };
   assists: number;
   steals: number;
   blocks: number;
@@ -45,24 +33,10 @@ export interface AccountingPlayerInput {
 }
 export interface AccountingBoxInput {
   points: number;
-  fieldGoals: {
-    made: number;
-    attempted: number;
-  };
-  threes: {
-    made: number;
-    attempted: number;
-  };
-  freeThrows: {
-    made: number;
-    attempted: number;
-  };
-  rebounds: {
-    offensive: number;
-    defensive: number;
-    team: number;
-    total: number;
-  };
+  fieldGoals: { made: number; attempted: number };
+  threes: { made: number; attempted: number };
+  freeThrows: { made: number; attempted: number };
+  rebounds: { offensive: number; defensive: number; team: number; total: number };
   assists: number;
   steals: number;
   blocks: number;
@@ -78,32 +52,14 @@ export interface SideAccountingViolations {
   pointsIdentityOk: boolean;
   assistsExceedMade: boolean;
   reboundBucketsOk: boolean;
-  reconciliations: Array<{
-    label: string;
-    playerTotal: number;
-    teamValue: number;
-  }>;
+  reconciliations: Array<{ label: string; playerTotal: number; teamValue: number }>;
   reboundOpportunitiesOk: boolean;
   assistedUnassistedOk: boolean;
   contestedShotsOk: boolean;
   offensiveReboundChancesOk: boolean;
-  zoneSplits: Array<{
-    zone: string;
-    playerAttempts: number;
-    teamAttempts: number;
-    playerMakes: number;
-    teamMakes: number;
-  }>;
-  usageViolations: Array<{
-    playerKey: string;
-    usage: number;
-    identity: number;
-  }>;
-  assistOpportunityViolations: Array<{
-    playerKey: string;
-    assistOpportunities: number;
-    assists: number;
-  }>;
+  zoneSplits: Array<{ zone: string; playerAttempts: number; teamAttempts: number; playerMakes: number; teamMakes: number }>;
+  usageViolations: Array<{ playerKey: string; usage: number; identity: number }>;
+  assistOpportunityViolations: Array<{ playerKey: string; assistOpportunities: number; assists: number }>;
 }
 export function auditSideAccounting<P extends AccountingPlayerInput>(
   players: readonly P[],
@@ -111,8 +67,7 @@ export function auditSideAccounting<P extends AccountingPlayerInput>(
   teamShotZones: readonly AccountingShotZones[],
   keyOf: (player: P) => string,
 ): SideAccountingViolations {
-  const sumOf = (select: (p: P) => number): number =>
-    players.reduce((acc, p) => acc + select(p), 0);
+  const sumOf = (select: (p: P) => number): number => players.reduce((acc, p) => acc + select(p), 0);
   const playerPointsTotal = sumOf((p) => p.points);
   const fgm = box.fieldGoals.made;
   const fga = box.fieldGoals.attempted;
@@ -159,8 +114,7 @@ export function auditSideAccounting<P extends AccountingPlayerInput>(
     reboundOpportunitiesOk = d.reboundOpportunities <= misses;
     assistedUnassistedOk = d.assistedFieldGoals + d.unassistedFieldGoals === fgm;
     contestedShotsOk = playerDiag((p) => p.contestedShots) === d.contestedShots;
-    offensiveReboundChancesOk =
-      playerDiag((p) => p.offensiveReboundChances) === d.reboundOpportunities * 5;
+    offensiveReboundChancesOk = playerDiag((p) => p.offensiveReboundChances) === d.reboundOpportunities * 5;
   }
   const hasAnyDiagnostics = Boolean(d) || players.some((p) => p.diagnostics);
   const zoneSplits: SideAccountingViolations['zoneSplits'] = [];
@@ -170,9 +124,7 @@ export function auditSideAccounting<P extends AccountingPlayerInput>(
     for (const zone of teamShotZones) {
       zoneSplits.push({
         zone: zone.zone,
-        playerAttempts: playerDiag(
-          (p) => p.shotZones.find((z) => z.zone === zone.zone)?.attempts ?? 0,
-        ),
+        playerAttempts: playerDiag((p) => p.shotZones.find((z) => z.zone === zone.zone)?.attempts ?? 0),
         teamAttempts: zone.attempts,
         playerMakes: playerDiag((p) => p.shotZones.find((z) => z.zone === zone.zone)?.makes ?? 0),
         teamMakes: zone.makes,
@@ -186,11 +138,7 @@ export function auditSideAccounting<P extends AccountingPlayerInput>(
         usageViolations.push({ playerKey: keyOf(p), usage: pd.usage, identity: usageIdentity });
       }
       if (pd.assistOpportunities < p.assists) {
-        assistOpportunityViolations.push({
-          playerKey: keyOf(p),
-          assistOpportunities: pd.assistOpportunities,
-          assists: p.assists,
-        });
+        assistOpportunityViolations.push({ playerKey: keyOf(p), assistOpportunities: pd.assistOpportunities, assists: p.assists });
       }
     }
   }
@@ -200,8 +148,7 @@ export function auditSideAccounting<P extends AccountingPlayerInput>(
     pointsIdentityOk: box.points === pointsIdentity,
     makesExceed,
     assistsExceedMade: box.assists > fgm,
-    reboundBucketsOk:
-      box.rebounds.offensive + box.rebounds.defensive + box.rebounds.team === box.rebounds.total,
+    reboundBucketsOk: box.rebounds.offensive + box.rebounds.defensive + box.rebounds.team === box.rebounds.total,
     reconciliations,
     reboundOpportunitiesOk,
     assistedUnassistedOk,

@@ -20,44 +20,30 @@ export function universeTradeBlock(state: UniverseState): UniverseTradeBlock {
     for (const playerId of userSide?.playerIds ?? []) targetedPlayers.add(playerId);
     for (const assetId of userSide?.assetIds ?? []) targetedAssets.add(assetId);
   }
-  const patienceByPlayer = new Map(
-    state.players.map((player) => [player.playerId as string, player.starPatience]),
-  );
+  const patienceByPlayer = new Map(state.players.map((player) => [player.playerId as string, player.starPatience]));
   const roster = [...(index.playersByTeam.get(state.userTeamId) ?? [])].sort(
     (left, right) => right.overall - left.overall || compareIds(left.playerId, right.playerId),
   );
-  const assets = [...(index.assetsByTeam.get(state.userTeamId) ?? [])].sort((left, right) =>
-    compareIds(left.assetId, right.assetId),
-  );
+  const assets = [...(index.assetsByTeam.get(state.userTeamId) ?? [])].sort((left, right) => compareIds(left.assetId, right.assetId));
   const tagsForPlayer = (player: (typeof roster)[number]): UniverseTradeBlockTag[] => {
     const tags: UniverseTradeBlockTag[] = [];
-    const youngCore =
-      player.age <= UNIVERSE_YOUNG_CORE_MAX_AGE &&
-      player.overall >= UNIVERSE_YOUNG_CORE_MIN_OVERALL;
+    const youngCore = player.age <= UNIVERSE_YOUNG_CORE_MAX_AGE && player.overall >= UNIVERSE_YOUNG_CORE_MIN_OVERALL;
     if (youngCore) tags.push('untouchable');
     if (player.overall >= 88 && player.age <= 27) tags.push('franchise-core');
     if (targetedPlayers.has(player.playerId)) tags.push('rival-interest');
     const patience = patienceByPlayer.get(player.playerId);
-    if (
-      patience !== undefined &&
-      patienceBandFor(patience) === 'trade-demand' &&
-      player.overall >= 78
-    ) {
+    if (patience !== undefined && patienceBandFor(patience) === 'trade-demand' && player.overall >= 78) {
       tags.push('demand-watch');
     }
     if (player.contract.yearsRemaining === 1 && player.age >= 29) tags.push('expiring');
     if (
-      (direction.direction === 'contender' &&
-        player.contract.yearsRemaining <= 2 &&
-        player.age >= 28 &&
-        player.overall >= 74) ||
+      (direction.direction === 'contender' && player.contract.yearsRemaining <= 2 && player.age >= 28 && player.overall >= 74) ||
       (direction.direction === 'rebuilder' && player.age >= 27 && player.overall >= 72) ||
       (direction.direction !== 'contender' && player.contract.yearsRemaining === 1)
     ) {
       tags.push('available');
     }
-    if (playerContractSurplusDollars(player, index.snapshot.seasonYear) < 0)
-      tags.push('salary-match');
+    if (playerContractSurplusDollars(player, index.snapshot.seasonYear) < 0) tags.push('salary-match');
     return _prioritizeTags(tags);
   };
   const tagsForAsset = (asset: (typeof assets)[number]): UniverseTradeBlockTag[] => {

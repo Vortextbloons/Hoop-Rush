@@ -75,22 +75,13 @@ export const storedHavocCommandRowSchema = z
   })
   .superRefine((row, ctx) => {
     if (row.result.commandId !== row.commandId) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'stored command result does not match its command id',
-      });
+      ctx.addIssue({ code: 'custom', message: 'stored command result does not match its command id' });
     }
     if (row.result.runId !== row.runId) {
       ctx.addIssue({ code: 'custom', message: 'stored command result does not match its run id' });
     }
-    if (
-      row.command !== null &&
-      (row.command.commandId !== row.commandId || row.command.runId !== row.runId)
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'stored command payload does not match its envelope',
-      });
+    if (row.command !== null && (row.command.commandId !== row.commandId || row.command.runId !== row.runId)) {
+      ctx.addIssue({ code: 'custom', message: 'stored command payload does not match its envelope' });
     }
   });
 export type StoredHavocCommandRow = z.infer<typeof storedHavocCommandRowSchema>;
@@ -111,10 +102,7 @@ export const storedHavocGameRowSchema = z
       ctx.addIssue({ code: 'custom', message: 'stored game result number does not match its row' });
     }
     if (row.result.variant !== row.variant) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'stored game result variant does not match its row',
-      });
+      ctx.addIssue({ code: 'custom', message: 'stored game result variant does not match its row' });
     }
   });
 export type StoredHavocGameRow = z.infer<typeof storedHavocGameRowSchema>;

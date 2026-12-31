@@ -6,7 +6,16 @@ import { idSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { havocInstanceIdSchema } from './havoc-profile.ts';
 import { havocGameAuditSchema, havocGameResultSchema } from './havoc-game.ts';
-import { CAP_RUSH_GAME_COUNT, CAP_RUSH_REPORT_VERSION, CAP_RUSH_SCHEMA_VERSION, capRushCardIdSchema, capRushDigestSchema, capRushPayrollStatusSchema, capRushSpinPurchaseSchema, capRushVariantSchema } from './cap-rush-versions.ts';
+import {
+  CAP_RUSH_GAME_COUNT,
+  CAP_RUSH_REPORT_VERSION,
+  CAP_RUSH_SCHEMA_VERSION,
+  capRushCardIdSchema,
+  capRushDigestSchema,
+  capRushPayrollStatusSchema,
+  capRushSpinPurchaseSchema,
+  capRushVariantSchema,
+} from './cap-rush-versions.ts';
 import { capRushFranchiseAssignmentSchema } from './cap-rush-lock.ts';
 import { CAP_RUSH_CONFERENCE_AI_GAMES, CAP_RUSH_LEAGUE_VERSION } from './cap-rush-league.ts';
 import { havocMutationIdSchema, havocTierSchema } from './havoc-mutations.ts';
@@ -164,8 +173,7 @@ export const capRushReportSchema = z
     if (
       report.spin !== null &&
       report.spinSpendDollars !==
-        report.spin.priceDollars +
-          (report.additionalSpins ?? []).reduce((total, spin) => total + spin.priceDollars, 0)
+        report.spin.priceDollars + (report.additionalSpins ?? []).reduce((total, spin) => total + spin.priceDollars, 0)
     ) {
       addIssue(ctx, 'spin spend must equal the purchased price');
     }
@@ -210,14 +218,7 @@ export type CapRushSeasonState = z.infer<typeof capRushSeasonStateSchema>;
 
 export const capRushEmptySeasonState = (): CapRushSeasonState => ({
   games: [],
-  aggregate: {
-    games: 0,
-    wins: 0,
-    losses: 0,
-    pointsFor: 0,
-    pointsAgainst: 0,
-    perfectSeason: false,
-  },
+  aggregate: { games: 0, wins: 0, losses: 0, pointsFor: 0, pointsAgainst: 0, perfectSeason: false },
   apronTriggers: { isolations: 0, strikes: 0 },
   completedAt: null,
   leagueGamesAccepted: 0,

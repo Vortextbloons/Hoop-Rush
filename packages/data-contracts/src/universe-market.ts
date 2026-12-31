@@ -35,10 +35,7 @@ export const universeDraftLedgerEntrySchema = z.object({
 });
 export type UniverseDraftLedgerEntry = z.infer<typeof universeDraftLedgerEntrySchema>;
 
-export const universeGmLedgerEntrySchema = z.discriminatedUnion('kind', [
-  universeTradeLedgerEntrySchema,
-  universeDraftLedgerEntrySchema,
-]);
+export const universeGmLedgerEntrySchema = z.discriminatedUnion('kind', [universeTradeLedgerEntrySchema, universeDraftLedgerEntrySchema]);
 export const universeLeagueTransactionSchema = z.object({
   transactionId: z.string().min(1).max(96),
   seasonKey: seasonKeySchema,
@@ -68,13 +65,7 @@ export const universeLeagueTransactionSchema = z.object({
  * the notable ones on state lets the wire surface them so the league reads
  * as something that happens between the user's games, not just to them.
  */
-export const UNIVERSE_LEAGUE_STORY_KINDS = [
-  'timeline-pivot',
-  'rest',
-  'shutdown',
-  'signing',
-  'callup',
-] as const;
+export const UNIVERSE_LEAGUE_STORY_KINDS = ['timeline-pivot', 'rest', 'shutdown', 'signing', 'callup'] as const;
 export const universeLeagueStoryKindSchema = z.enum(UNIVERSE_LEAGUE_STORY_KINDS);
 export type UniverseLeagueStoryKind = z.infer<typeof universeLeagueStoryKindSchema>;
 
@@ -90,12 +81,7 @@ export const universeLeagueStorySchema = z.object({
   headline: z.string().min(1).max(160),
   detail: z.string().min(1).max(320),
 });
-export const UNIVERSE_TRADE_MARKET_WINDOWS = [
-  'quiet-early',
-  'ramp-up',
-  'deadline-week',
-  'offseason',
-] as const;
+export const UNIVERSE_TRADE_MARKET_WINDOWS = ['quiet-early', 'ramp-up', 'deadline-week', 'offseason'] as const;
 export const universeTradeMarketWindowSchema = z.enum(UNIVERSE_TRADE_MARKET_WINDOWS);
 export type UniverseTradeMarketWindow = z.infer<typeof universeTradeMarketWindowSchema>;
 
@@ -139,12 +125,7 @@ export const universeTradeRumorSchema = z.object({
 });
 export type UniverseTradeRumor = z.infer<typeof universeTradeRumorSchema>;
 
-export const UNIVERSE_INCOMING_OFFER_STATUSES = [
-  'pending',
-  'accepted',
-  'declined',
-  'expired',
-] as const;
+export const UNIVERSE_INCOMING_OFFER_STATUSES = ['pending', 'accepted', 'declined', 'expired'] as const;
 export const universeIncomingOfferStatusSchema = z.enum(UNIVERSE_INCOMING_OFFER_STATUSES);
 /**
  * A rival offer sitting in the user's inbox until it is answered or its

@@ -16,11 +16,7 @@ export function _mapGmPersonality(personality: TradeGmPersonality): GmPersonalit
   }
 }
 
-export function _weightedDraw<T>(
-  items: readonly T[],
-  weights: readonly number[],
-  rng: ReturnType<typeof createRng>,
-): T {
+export function _weightedDraw<T>(items: readonly T[], weights: readonly number[], rng: ReturnType<typeof createRng>): T {
   let total = 0;
   for (const weight of weights) total += weight;
   let roll = rng.next() * total;

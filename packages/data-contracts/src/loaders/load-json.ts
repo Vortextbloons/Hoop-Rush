@@ -8,9 +8,7 @@ export interface LoadJsonAssetOptions<T> {
 export async function loadJsonAsset<T>(url: string, options: LoadJsonAssetOptions<T>): Promise<T> {
   const response = await fetch(url, options.init);
   if (!response.ok) {
-    throw new Error(
-      `${options.label} request failed: ${String(response.status)} ${response.statusText}`,
-    );
+    throw new Error(`${options.label} request failed: ${String(response.status)} ${response.statusText}`);
   }
   const bytes = await response.arrayBuffer();
   if (options.expectedHash !== undefined) {

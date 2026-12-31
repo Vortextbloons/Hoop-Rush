@@ -5,11 +5,7 @@
     snapshot,
     selfId = 'p1',
     profiles = [],
-  }: {
-    snapshot: FixedFiveRoomSnapshot;
-    selfId?: 'p1' | 'p2';
-    profiles?: PublicProfile[];
-  } = $props();
+  }: { snapshot: FixedFiveRoomSnapshot; selfId?: 'p1' | 'p2'; profiles?: PublicProfile[] } = $props();
   const seats = $derived([selfId, selfId === 'p1' ? 'p2' : 'p1'] as const);
   const drafting = $derived(snapshot.phase === 'drafting');
 </script>
@@ -25,16 +21,13 @@
               ? '🏀'
               : profile.avatar === 'crown'
                 ? '👑'
-                : profile.name.slice(0, 2).toUpperCase()}{:else if member}<UserRound
+                : profile.name.slice(0, 2).toUpperCase()}{:else if member}<UserRound size={21} aria-hidden="true" />{:else}<Users
               size={21}
               aria-hidden="true"
-            />{:else}<Users size={21} aria-hidden="true" />{/if}
+            />{/if}
         </span>
         <div class="player-name">
-          <strong
-            class:profile-blue={profile?.nameColor === 'blue'}
-            class:profile-orange={profile?.nameColor === 'orange'}
-          >
+          <strong class:profile-blue={profile?.nameColor === 'blue'} class:profile-orange={profile?.nameColor === 'orange'}>
             {profile?.name ?? (id === selfId ? 'You' : member ? 'Opponent' : 'Open seat')}
           </strong><small>
             {id === 'p1' ? 'Room host' : member ? 'Challenger' : 'Waiting for a challenger'}
@@ -47,11 +40,9 @@
       {#if member && snapshot.phase !== 'lobby'}
         <div class="seat-progress">
           <span>
-            {member.locked || member.picksCommitted === 5
-              ? 'Five is set'
-              : drafting
-                ? 'Building lineup'
-                : 'Lineup'}<strong>{member.picksCommitted}/5</strong>
+            {member.locked || member.picksCommitted === 5 ? 'Five is set' : drafting ? 'Building lineup' : 'Lineup'}<strong
+              >{member.picksCommitted}/5</strong
+            >
           </span>
           <div class="pick-pips" aria-label={`${member.picksCommitted} of 5 picks made`}>
             {#each [0, 1, 2, 3, 4] as pick (pick)}<span class:filled={pick < member.picksCommitted}>

@@ -1,4 +1,11 @@
-import { FULL_COURT_DEFAULT_TACTICS, type EraSimulationProfile, type FullCourtOffensiveHierarchy, type FullCourtTactics, type ShotZone, type SimulationPlayer } from '@hoop-rush/data-contracts';
+import {
+  FULL_COURT_DEFAULT_TACTICS,
+  type EraSimulationProfile,
+  type FullCourtOffensiveHierarchy,
+  type FullCourtTactics,
+  type ShotZone,
+  type SimulationPlayer,
+} from '@hoop-rush/data-contracts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 import type { EffectsHook } from '../game/effects.ts';
 import { withShotVolumePenalties, type TeamPrep } from '../sim/prepare.ts';
@@ -7,29 +14,11 @@ import { buildTrustedWeightedPickTable } from '../sim/rng.ts';
 import { twoPointAnchorFactor } from '../sim/shooting.ts';
 import { ACTION_TYPES, applyZonePulls, type ActionType, type TeammateShots, type ZonePrep } from '../sim/usage.ts';
 
-const PACE_SCALE: Readonly<Record<FullCourtTactics['pace'], number>> = {
-  slow: 0.94,
-  balanced: 1,
-  fast: 1.06,
-};
+const PACE_SCALE: Readonly<Record<FullCourtTactics['pace'], number>> = { slow: 0.94, balanced: 1, fast: 1.06 };
 
-const OFFENSE_ZONE_SCALE: Readonly<
-  Record<'perimeter' | 'interior', Readonly<Record<ShotZone, number>>>
-> = {
-  perimeter: {
-    rim: 0.85,
-    shortMid: 0.9,
-    longMid: 0.8,
-    cornerThree: 1.25,
-    aboveBreakThree: 1.2,
-  },
-  interior: {
-    rim: 1.3,
-    shortMid: 1.15,
-    longMid: 0.8,
-    cornerThree: 0.75,
-    aboveBreakThree: 0.85,
-  },
+const OFFENSE_ZONE_SCALE: Readonly<Record<'perimeter' | 'interior', Readonly<Record<ShotZone, number>>>> = {
+  perimeter: { rim: 0.85, shortMid: 0.9, longMid: 0.8, cornerThree: 1.25, aboveBreakThree: 1.2 },
+  interior: { rim: 1.3, shortMid: 1.15, longMid: 0.8, cornerThree: 0.75, aboveBreakThree: 0.85 },
 };
 
 const PROTECT_PAINT_ZONE_SCALE: Readonly<Record<ShotZone, number>> = {
@@ -83,39 +72,18 @@ export function resolveFullCourtTactics(tactics: FullCourtTactics | undefined): 
   return {
     ...(tactics.ballMovement === true ? { ballMovement: true } : {}),
     pace: tacticValue(tactics.pace, ['slow', 'balanced', 'fast'], 'balanced', 'pace'),
-    offense: tacticValue(
-      tactics.offense,
-      ['balanced', 'perimeter', 'interior', 'ball-movement'],
-      'balanced',
-      'offense',
-    ),
-    defense: tacticValue(
-      tactics.defense,
-      ['balanced', 'pressure', 'protect-paint'],
-      'balanced',
-      'defense',
-    ),
+    offense: tacticValue(tactics.offense, ['balanced', 'perimeter', 'interior', 'ball-movement'], 'balanced', 'offense'),
+    defense: tacticValue(tactics.defense, ['balanced', 'pressure', 'protect-paint'], 'balanced', 'defense'),
   };
 }
 
-export function fullCourtPaceMultiplier(
-  tactics: readonly [FullCourtTactics, FullCourtTactics],
-): number {
+export function fullCourtPaceMultiplier(tactics: readonly [FullCourtTactics, FullCourtTactics]): number {
   return (PACE_SCALE[tactics[0].pace] + PACE_SCALE[tactics[1].pace]) / 2;
 }
 
-export function fullCourtProfiledPace(
-  profile: EraSimulationProfile,
-  multiplier: number,
-): EraSimulationProfile {
+export function fullCourtProfiledPace(profile: EraSimulationProfile, multiplier: number): EraSimulationProfile {
   if (multiplier === 1) return profile;
-  return {
-    ...profile,
-    parameters: {
-      ...profile.parameters,
-      pace: Math.min(130, Math.max(1e-6, profile.parameters.pace * multiplier)),
-    },
-  };
+  return { ...profile, parameters: { ...profile.parameters, pace: Math.min(130, Math.max(1e-6, profile.parameters.pace * multiplier)) } };
 }
 
 export function fullCourtPressureEnergyScale(tactics: FullCourtTactics): number {
@@ -130,10 +98,7 @@ export function applyFullCourtTacticsToPrep(
   opponentDefense: FullCourtTactics['defense'],
   hierarchy?: FullCourtOffensiveHierarchy,
 ): TeamPrep {
-  const zoneChanged =
-    own.offense === 'perimeter' ||
-    own.offense === 'interior' ||
-    opponentDefense === 'protect-paint';
+  const zoneChanged = own.offense === 'perimeter' || own.offense === 'interior' || opponentDefense === 'protect-paint';
   const pressure = own.defense === 'pressure';
   const protectPaint = own.defense === 'protect-paint';
   if (
@@ -149,12 +114,7 @@ export function applyFullCourtTacticsToPrep(
 
   let next = prep;
   if (zoneChanged) {
-    next = withTacticalZonePrep(
-      next,
-      players,
-      profile,
-      combinedZoneScale(own.offense, opponentDefense),
-    );
+    next = withTacticalZonePrep(next, players, profile, combinedZoneScale(own.offense, opponentDefense));
   }
   if (own.offense === 'ball-movement' || own.ballMovement === true) {
     next = { ...next, passP: adjustedPassProbabilities(next.passP) };
@@ -190,9 +150,7 @@ export function applyFullCourtHierarchyToPrep(
   opponentDefense: FullCourtTactics['defense'],
 ): TeamPrep {
   if (hierarchy === undefined) return prep;
-  const unit = hierarchy.unitRoles?.find((entry) =>
-    entry.playerIds.every((id) => players.some((player) => player.playerId === id)),
-  );
+  const unit = hierarchy.unitRoles?.find((entry) => entry.playerIds.every((id) => players.some((player) => player.playerId === id)));
   const primary = unit?.primaryPlayerId ?? hierarchy.primaryPlayerId;
   const handler = unit?.floorGeneralPlayerId ?? hierarchy.floorGeneralPlayerId;
   const roles = new Map<string, OffensiveHierarchyRole>();
@@ -208,8 +166,7 @@ export function applyFullCourtHierarchyToPrep(
   const activeIds = new Set<string>(players.map((player) => player.playerId));
   const activeReads = new Map(
     Object.entries(hierarchy.passingReads ?? {}).filter(
-      ([passer, targets]) =>
-        activeIds.has(passer) && targets.some((target) => activeIds.has(target)),
+      ([passer, targets]) => activeIds.has(passer) && targets.some((target) => activeIds.has(target)),
     ),
   );
   if (activeReads.size === 0 && players.every((player) => !roles.has(player.playerId))) return prep;
@@ -222,9 +179,7 @@ export function applyFullCourtHierarchyToPrep(
     return { ...creation, finish: scale.finish };
   });
 
-  const initiatorWeights = prep.initiatorWeights.map(
-    (weight, index) => weight * (scales[index]?.initiate ?? 1),
-  );
+  const initiatorWeights = prep.initiatorWeights.map((weight, index) => weight * (scales[index]?.initiate ?? 1));
   const teammateShots = new Map<string, TeammateShots>();
   for (const [key, shots] of prep.teammateShots) {
     const handlerIndex = indexByKey.get(key);
@@ -239,11 +194,7 @@ export function applyFullCourtHierarchyToPrep(
           const readScale = read === 0 ? 2 : read === 1 ? 1.5 : 1;
           return (action.weights[teammateIndex] ?? 0) * finishScale * readScale;
         });
-        return {
-          teammates: action.teammates,
-          weights,
-          pickTable: buildTrustedWeightedPickTable(weights),
-        };
+        return { teammates: action.teammates, weights, pickTable: buildTrustedWeightedPickTable(weights) };
       }),
     });
   }
@@ -251,20 +202,9 @@ export function applyFullCourtHierarchyToPrep(
   for (const [key, values] of prep.passP) {
     const index = indexByKey.get(key);
     const passScale = index === undefined ? 1 : (scales[index]?.pass ?? 1);
-    passP.set(
-      key,
-      passScale === 1 && roles.size === 0
-        ? values
-        : values.map((value) => Math.min(0.97, Math.max(0.05, value * passScale))),
-    );
+    passP.set(key, passScale === 1 && roles.size === 0 ? values : values.map((value) => Math.min(0.97, Math.max(0.05, value * passScale))));
   }
-  return {
-    ...prep,
-    initiatorWeights,
-    initiatorPickTable: buildTrustedWeightedPickTable(initiatorWeights),
-    teammateShots,
-    passP,
-  };
+  return { ...prep, initiatorWeights, initiatorPickTable: buildTrustedWeightedPickTable(initiatorWeights), teammateShots, passP };
 }
 
 function roleScaleFor(
@@ -275,8 +215,7 @@ function roleScaleFor(
   const base = HIERARCHY_ROLE_MULTIPLIERS[role];
   const readiness =
     HIERARCHY_READINESS_FLOOR +
-    (1 - HIERARCHY_READINESS_FLOOR) *
-      Math.min(1, Math.max(0, player.tendencies.usageRate / HIERARCHY_USAGE_REFERENCE));
+    (1 - HIERARCHY_READINESS_FLOOR) * Math.min(1, Math.max(0, player.tendencies.usageRate / HIERARCHY_USAGE_REFERENCE));
   const matchup = hierarchyMatchupFactor(player, opponentDefense);
   return {
     finish: boundedHierarchyScale(1 + (base.finish - 1) * readiness * matchup),
@@ -285,10 +224,7 @@ function roleScaleFor(
   };
 }
 
-function hierarchyMatchupFactor(
-  player: SimulationPlayer,
-  opponentDefense: FullCourtTactics['defense'],
-): number {
+function hierarchyMatchupFactor(player: SimulationPlayer, opponentDefense: FullCourtTactics['defense']): number {
   if (opponentDefense !== 'protect-paint') return 1;
   const tendencies = player.tendencies;
   const total =
@@ -312,15 +248,9 @@ function boundedHierarchyScale(value: number): number {
   return Math.min(HIERARCHY_SCALE_CEILING, Math.max(HIERARCHY_SCALE_FLOOR, value));
 }
 
-export function fullCourtMakeAdjustment(
-  defense: FullCourtTactics['defense'],
-  own?: FullCourtTactics,
-): number {
+export function fullCourtMakeAdjustment(defense: FullCourtTactics['defense'], own?: FullCourtTactics): number {
   const defenseConcession = defense === 'pressure' ? PRESSURE_MAKE_CONCESSION_MILLIONTHS : 0;
-  const ballMovementBonus =
-    own !== undefined && (own.offense === 'ball-movement' || own.ballMovement)
-      ? BALL_MOVEMENT_MAKE_MILLIONTHS
-      : 0;
+  const ballMovementBonus = own !== undefined && (own.offense === 'ball-movement' || own.ballMovement) ? BALL_MOVEMENT_MAKE_MILLIONTHS : 0;
   return defenseConcession + ballMovementBonus;
 }
 
@@ -350,10 +280,7 @@ export function fullCourtTacticsEffects(
   const side = (index: SideIndex): FullCourtTactics => tactics[index];
   return {
     makeAdjustment(facts) {
-      return (
-        (base?.makeAdjustment(facts) ?? 0) +
-        make(side(facts.defenseSide).defense, side(facts.offenseSide))
-      );
+      return (base?.makeAdjustment(facts) ?? 0) + make(side(facts.defenseSide).defense, side(facts.offenseSide));
     },
     turnoverAdjustment(facts) {
       return (base?.turnoverAdjustment(facts) ?? 0) + turnover(side(facts.offenseSide));
@@ -376,12 +303,7 @@ export function fullCourtTacticsEffects(
   };
 }
 
-function tacticValue<T extends string>(
-  value: T | undefined,
-  allowed: readonly T[],
-  fallback: T,
-  field: string,
-): T {
+function tacticValue<T extends string>(value: T | undefined, allowed: readonly T[], fallback: T, field: string): T {
   if (value === undefined) return fallback;
   if (!allowed.includes(value)) {
     throw new Error(`full court: unknown ${field} tactic ${value}`);
@@ -389,12 +311,8 @@ function tacticValue<T extends string>(
   return value;
 }
 
-function combinedZoneScale(
-  offense: FullCourtTactics['offense'],
-  defense: FullCourtTactics['defense'],
-): readonly number[] {
-  const own =
-    offense === 'perimeter' || offense === 'interior' ? OFFENSE_ZONE_SCALE[offense] : undefined;
+function combinedZoneScale(offense: FullCourtTactics['offense'], defense: FullCourtTactics['defense']): readonly number[] {
+  const own = offense === 'perimeter' || offense === 'interior' ? OFFENSE_ZONE_SCALE[offense] : undefined;
   const faced = defense === 'protect-paint' ? PROTECT_PAINT_ZONE_SCALE : undefined;
   return SHOT_ZONES.map((zone) => (own?.[zone] ?? 1) * (faced?.[zone] ?? 1));
 }
@@ -415,15 +333,11 @@ function withTacticalZonePrep(
     const base = scaled(zones.base, scale);
     const baseTotal = totalOf(base);
     const actionPickTables = Object.fromEntries(
-      ACTION_TYPES.map((action) => [
-        action,
-        buildTrustedWeightedPickTable(applyZonePulls(action, base, zones.driveRate)),
-      ]),
+      ACTION_TYPES.map((action) => [action, buildTrustedWeightedPickTable(applyZonePulls(action, base, zones.driveRate))]),
     ) as Record<ActionType, ZonePrep['actionPickTables'][ActionType]>;
     zonePrep.set(key, {
       blend,
-      threePointTarget:
-        baseTotal > 0 ? ((base[3] ?? 0) + (base[4] ?? 0)) / baseTotal : zones.threePointTarget,
+      threePointTarget: baseTotal > 0 ? ((base[3] ?? 0) + (base[4] ?? 0)) / baseTotal : zones.threePointTarget,
       driveRate: zones.driveRate,
       base,
       actionPickTables,
@@ -433,9 +347,7 @@ function withTacticalZonePrep(
   return { ...prep, zonePrep, twoPointAnchor };
 }
 
-function adjustedPassProbabilities(
-  passP: ReadonlyMap<string, readonly number[]>,
-): Map<string, number[]> {
+function adjustedPassProbabilities(passP: ReadonlyMap<string, readonly number[]>): Map<string, number[]> {
   const adjusted = new Map<string, number[]>();
   for (const [key, values] of passP) {
     adjusted.set(

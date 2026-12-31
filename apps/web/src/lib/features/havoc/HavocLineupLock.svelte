@@ -30,13 +30,7 @@
   });
 </script>
 
-<Panel
-  as="section"
-  padding="md"
-  class={compact ? 'compact' : ''}
-  aria-label={title}
-  data-havoc-lineup
->
+<Panel as="section" padding="md" class={compact ? 'compact' : ''} aria-label={title} data-havoc-lineup>
   <header class="lineup-heading">
     <SectionHeading {title} level={2} size="md" />
     <span class="lineup-count">{slots.length}/5</span>
@@ -56,12 +50,7 @@
       <li class="lineup-card">
         <div class="lineup-portrait">
           {#if sharedArt !== null && face !== null}
-            <PlayerPortrait
-              player={face}
-              manifest={sharedArt.manifest}
-              size="sm"
-              fallbackInitials={initialsOf(slot.displayName)}
-            />
+            <PlayerPortrait player={face} manifest={sharedArt.manifest} size="sm" fallbackInitials={initialsOf(slot.displayName)} />
           {:else}
             <span class="lineup-initials" aria-hidden="true">{initialsOf(slot.displayName)}</span>
           {/if}
@@ -86,8 +75,8 @@
   </ul>
   <Disclosure summary="What happens if a player fouls out?">
     <p class="text-xs leading-relaxed text-muted-foreground">
-      At six personal fouls, an unmutated copy of the same player-season takes over. The replacement
-      has no powers and stays in the game through further fouls.
+      At six personal fouls, an unmutated copy of the same player-season takes over. The replacement has no powers and stays in the game
+      through further fouls.
     </p>
   </Disclosure>
 </Panel>

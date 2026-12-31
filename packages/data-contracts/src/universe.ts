@@ -5,7 +5,14 @@ import { starPatienceEventSchema } from './offseason.ts';
 import { UNIVERSE_MAX_HISTORY_SEASONS, UNIVERSE_STATE_SCHEMA_VERSION } from './universe-versions.ts';
 import { universeHealthSettingsSchema } from './universe-health.ts';
 import { universeAutomationSettingsSchema } from './universe-automation.ts';
-import { _idString, _isoDateTime, _nonnegativeInt, universePhaseSchema, universeStatusSchema, universeRunVariantSchema } from './universe-core.ts';
+import {
+  _idString,
+  _isoDateTime,
+  _nonnegativeInt,
+  universePhaseSchema,
+  universeStatusSchema,
+  universeRunVariantSchema,
+} from './universe-core.ts';
 import type { HotSeatScenarioId } from './universe-core.ts';
 import { universePlayerSchema } from './universe-player.ts';
 import { universeLivingAiSnapshotSchema } from './universe-living-ai.ts';
@@ -13,10 +20,21 @@ import { universeFranchiseSystemsSchema } from './universe-systems.ts';
 import { universeBuyoutSchema, universeDraftAssetSchema, universeTeamSchema } from './universe-roster.ts';
 import { universeCoachingSchema, universeHeaderSchema, universeRolePromiseSchema } from './universe-coaching.ts';
 import type { HotSeatMandate } from './universe-coaching.ts';
-import { universeGmLedgerEntrySchema, universeIncomingTradeOfferSchema, universeLeagueStorySchema, universeLeagueTransactionSchema, universeTradeRumorSchema } from './universe-market.ts';
+import {
+  universeGmLedgerEntrySchema,
+  universeIncomingTradeOfferSchema,
+  universeLeagueStorySchema,
+  universeLeagueTransactionSchema,
+  universeTradeRumorSchema,
+} from './universe-market.ts';
 import { universeInjuryEventSchema } from './universe-game.ts';
 import { universeDraftStateSchema, universePlayoffStateSchema, universeSeasonStateSchema } from './universe-season.ts';
-import { hotSeatFrozenFirstPickSchema, universeHardCapLockSchema, universeOffseasonStateSchema, universeProgressionStateSchema } from './universe-offseason-schemas.ts';
+import {
+  hotSeatFrozenFirstPickSchema,
+  universeHardCapLockSchema,
+  universeOffseasonStateSchema,
+  universeProgressionStateSchema,
+} from './universe-offseason-schemas.ts';
 import { universeSeasonArchiveSchema } from './universe-records.ts';
 import { universeCareerTotalsSchema, hotSeatFrozenOutcomeSchema, hotSeatSeatAssessmentSchema } from './hot-seat-outcome.ts';
 
@@ -103,11 +121,7 @@ export const universeStateSchema = z
     }
     const variant = state.variant ?? 'hot-seat';
     const ungradedEndless = variant === 'franchise' || variant === 'fantasy-draft';
-    if (
-      variant === 'hot-seat' &&
-      state.header.scenarioId !== undefined &&
-      state.header.clockYears !== 4
-    ) {
+    if (variant === 'hot-seat' && state.header.scenarioId !== undefined && state.header.clockYears !== 4) {
       addIssue(ctx, ['header', 'clockYears'], 'scenario runs use a four-season clock');
     }
     if (ungradedEndless) {
@@ -130,18 +144,11 @@ export const universeStateSchema = z
       if (state.seatAssessments.length > state.header.clockYears) {
         addIssue(ctx, ['seatAssessments'], 'seat assessments cannot exceed the clock length');
       }
-      if (
-        state.status === 'continued' &&
-        state.frozenOutcome?.kind === 'completed' &&
-        state.history.length < state.header.clockYears
-      ) {
+      if (state.status === 'continued' && state.frozenOutcome?.kind === 'completed' && state.history.length < state.header.clockYears) {
         addIssue(ctx, ['history'], 'continued runs must preserve the scored history window');
       }
     }
-    if (
-      (state.status === 'fired' || state.status === 'continued') &&
-      state.frozenOutcome === null
-    ) {
+    if ((state.status === 'fired' || state.status === 'continued') && state.frozenOutcome === null) {
       addIssue(ctx, ['frozenOutcome'], 'fired and continued runs require a frozen outcome');
     }
     if (state.status === 'active' && state.frozenOutcome !== null) {
@@ -168,19 +175,11 @@ export const universeStateSchema = z
     const freeAgentIds = new Set<string>();
     for (const player of state.freeAgentPlayers) {
       if (playerIds.has(player.playerId) || freeAgentIds.has(player.playerId)) {
-        addIssue(
-          ctx,
-          ['freeAgentPlayers'],
-          `free agent ${player.playerId} duplicates a rostered or pooled player`,
-        );
+        addIssue(ctx, ['freeAgentPlayers'], `free agent ${player.playerId} duplicates a rostered or pooled player`);
       }
       freeAgentIds.add(player.playerId);
       if (!teamIds.has(player.teamId)) {
-        addIssue(
-          ctx,
-          ['freeAgentPlayers'],
-          `free agent ${player.playerId} references unknown team`,
-        );
+        addIssue(ctx, ['freeAgentPlayers'], `free agent ${player.playerId} references unknown team`);
       }
     }
     const assetIds = new Set<string>();
@@ -203,11 +202,7 @@ export const universeStateSchema = z
     const frozenKeys = new Set<string>();
     for (const frozen of state.frozenFirstRoundPicks) {
       if (!teamIds.has(frozen.originalTeamId)) {
-        addIssue(
-          ctx,
-          ['frozenFirstRoundPicks'],
-          `frozen pick references unknown original team ${frozen.originalTeamId}`,
-        );
+        addIssue(ctx, ['frozenFirstRoundPicks'], `frozen pick references unknown original team ${frozen.originalTeamId}`);
       }
       const frozenKey = `${frozen.originalTeamId}:${String(frozen.draftYear)}`;
       if (frozenKeys.has(frozenKey)) {
@@ -233,10 +228,7 @@ export const universeStateSchema = z
     const scenarioId = state.header.scenarioId;
     if (scenarioId === undefined) return state;
     if (!Object.hasOwn(SCENARIO_MANDATE_ALIGNMENT, scenarioId)) return state;
-    const aligned = alignScenarioMandateWith(
-      scenarioId as HotSeatScenarioId,
-      state.header.ownerMandate,
-    );
+    const aligned = alignScenarioMandateWith(scenarioId as HotSeatScenarioId, state.header.ownerMandate);
     if (
       aligned.kind === state.header.ownerMandate.kind &&
       aligned.label === state.header.ownerMandate.label &&
@@ -267,8 +259,7 @@ const SCENARIO_MANDATE_ALIGNMENT: Readonly<
   'okc-2012': {
     kind: 'win-titles',
     label: 'Win 2 Championships',
-    description:
-      'Keep Kevin Durant, Russell Westbrook, and James Harden and raise two banners inside the 4-year window.',
+    description: 'Keep Kevin Durant, Russell Westbrook, and James Harden and raise two banners inside the 4-year window.',
     targetTitles: 2,
     targetSeriesWins: null,
   },
@@ -282,8 +273,7 @@ const SCENARIO_MANDATE_ALIGNMENT: Readonly<
   'bkn-2013': {
     kind: 'reach-finals',
     label: 'Reach the NBA Finals',
-    description:
-      'Finish the post-Boston trade push and reach the NBA Finals inside the 4-year window.',
+    description: 'Finish the post-Boston trade push and reach the NBA Finals inside the 4-year window.',
     targetTitles: null,
     targetSeriesWins: null,
   },
@@ -297,17 +287,13 @@ const SCENARIO_MANDATE_ALIGNMENT: Readonly<
   'det-2023': {
     kind: 'win-playoff-series',
     label: 'Win a Playoff Series From Nothing',
-    description:
-      'Start with twelve 40-overall minimums and win a playoff series inside the 4-year window.',
+    description: 'Start with twelve 40-overall minimums and win a playoff series inside the 4-year window.',
     targetTitles: null,
     targetSeriesWins: 1,
   },
 };
 
-function alignScenarioMandateWith(
-  scenarioId: HotSeatScenarioId,
-  mandate: HotSeatMandate,
-): HotSeatMandate {
+function alignScenarioMandateWith(scenarioId: HotSeatScenarioId, mandate: HotSeatMandate): HotSeatMandate {
   const override = SCENARIO_MANDATE_ALIGNMENT[scenarioId];
   return {
     ...mandate,
@@ -372,7 +358,21 @@ export {
   universeDemandStageSchema,
   universePlayerSchema,
 } from './universe-player.ts';
-export type { UniverseContract, UniverseWorkEthicTier, UniverseCharacterTier, UniverseInjuryHistoryTier, UniverseBodyType, UniverseProspectTrait, UniverseCombineMeasurables, UniversePlayerIdentity, UniverseScoutReport, UniverseDevelopmentStats, UniverseDemandStage, UniversePlayer, UniverseRosterSlot } from './universe-player.ts';
+export type {
+  UniverseContract,
+  UniverseWorkEthicTier,
+  UniverseCharacterTier,
+  UniverseInjuryHistoryTier,
+  UniverseBodyType,
+  UniverseProspectTrait,
+  UniverseCombineMeasurables,
+  UniversePlayerIdentity,
+  UniverseScoutReport,
+  UniverseDevelopmentStats,
+  UniverseDemandStage,
+  UniversePlayer,
+  UniverseRosterSlot,
+} from './universe-player.ts';
 export {
   universeBuyoutSchema,
   universeTeamSchema,
@@ -381,7 +381,13 @@ export {
   universeDraftAssetSchema,
   universeProspectSchema,
 } from './universe-roster.ts';
-export type { UniverseBuyout, FranchiseUniverseTeam, UniverseDraftPickAsset, UniverseDraftAsset, UniverseProspect } from './universe-roster.ts';
+export type {
+  UniverseBuyout,
+  FranchiseUniverseTeam,
+  UniverseDraftPickAsset,
+  UniverseDraftAsset,
+  UniverseProspect,
+} from './universe-roster.ts';
 export {
   universeTrainingIntensitySchema,
   UNIVERSE_ROLE_EXPECTATIONS,
@@ -401,7 +407,17 @@ export {
   universeStretchBadgeSchema,
   universeHeaderSchema,
 } from './universe-coaching.ts';
-export type { UniverseTrainingIntensity, UniverseRoleExpectation, UniverseRolePromise, UniverseTrainingFocus, UniverseOffseasonProgram, FranchiseUniverseCoaching, HotSeatMandate, UniverseStretchBadge, UniverseHeader } from './universe-coaching.ts';
+export type {
+  UniverseTrainingIntensity,
+  UniverseRoleExpectation,
+  UniverseRolePromise,
+  UniverseTrainingFocus,
+  UniverseOffseasonProgram,
+  FranchiseUniverseCoaching,
+  HotSeatMandate,
+  UniverseStretchBadge,
+  UniverseHeader,
+} from './universe-coaching.ts';
 export {
   universeTradeLedgerEntrySchema,
   universeDraftLedgerEntrySchema,
@@ -419,7 +435,15 @@ export {
   universeIncomingOfferStatusSchema,
   universeIncomingTradeOfferSchema,
 } from './universe-market.ts';
-export type { UniverseTradeLedgerEntry, UniverseDraftLedgerEntry, UniverseLeagueStoryKind, UniverseTradeMarketWindow, UniverseTradeRumorKind, UniverseTradeRumor, UniverseIncomingTradeOffer } from './universe-market.ts';
+export type {
+  UniverseTradeLedgerEntry,
+  UniverseDraftLedgerEntry,
+  UniverseLeagueStoryKind,
+  UniverseTradeMarketWindow,
+  UniverseTradeRumorKind,
+  UniverseTradeRumor,
+  UniverseIncomingTradeOffer,
+} from './universe-market.ts';
 export {
   universeGameBoxScoreLineSchema,
   universeGameLargestDeficitSchema,
@@ -432,7 +456,16 @@ export {
   universeAwardRaceSchema,
   universeAwardsLockSchema,
 } from './universe-game.ts';
-export type { UniverseGameBoxScoreLine, UniverseInjuryEvent, UniverseGameLineups, UniverseGameSummary, UniversePlayerSeasonStats, UniverseAwardWinner, UniverseHonorTeam, UniverseAwardRace } from './universe-game.ts';
+export type {
+  UniverseGameBoxScoreLine,
+  UniverseInjuryEvent,
+  UniverseGameLineups,
+  UniverseGameSummary,
+  UniversePlayerSeasonStats,
+  UniverseAwardWinner,
+  UniverseHonorTeam,
+  UniverseAwardRace,
+} from './universe-game.ts';
 export {
   universePlayerHealthSchema,
   universeTeamHealthSchema,
@@ -472,7 +505,15 @@ export {
   universeRetirementRecordSchema,
   universeProgressionStateSchema,
 } from './universe-offseason-schemas.ts';
-export type { UniverseOffseasonFreeAgent, UniverseOffseasonOptionPrompt, UniverseNegotiation, UniverseHardCapLock, HotSeatFrozenFirstPick, UniverseOffseasonState, UniverseRetirementRecord } from './universe-offseason-schemas.ts';
+export type {
+  UniverseOffseasonFreeAgent,
+  UniverseOffseasonOptionPrompt,
+  UniverseNegotiation,
+  UniverseHardCapLock,
+  HotSeatFrozenFirstPick,
+  UniverseOffseasonState,
+  UniverseRetirementRecord,
+} from './universe-offseason-schemas.ts';
 export {
   universeStandingRowSchema,
   universePlayerLeaderSchema,
@@ -484,7 +525,15 @@ export {
   universeSeasonRecordBookSchema,
   universeSeasonArchiveSchema,
 } from './universe-records.ts';
-export type { UniverseStandingRow, UniversePlayerLeader, UniversePlayerGameRecordCategory, UniverseSeasonGameRecord, UniverseSeasonPlayerGameRecord, UniverseSeasonRecordBook, UniverseSeasonArchive } from './universe-records.ts';
+export type {
+  UniverseStandingRow,
+  UniversePlayerLeader,
+  UniversePlayerGameRecordCategory,
+  UniverseSeasonGameRecord,
+  UniverseSeasonPlayerGameRecord,
+  UniverseSeasonRecordBook,
+  UniverseSeasonArchive,
+} from './universe-records.ts';
 export {
   UNIVERSE_GRADES,
   hotSeatGradeSchema,
@@ -500,4 +549,15 @@ export {
   universeCareerTotalsSchema,
   hotSeatFrozenOutcomeSchema,
 } from './hot-seat-outcome.ts';
-export type { HotSeatGrade, HotSeatScoreComponent, HotSeatFrozenRosterPlayer, HotSeatFrozenFinancials, UniverseReportCard, HotSeatSeatStatus, HotSeatRequirementResult, HotSeatSeatAssessment, UniverseCareerTotals, HotSeatFrozenOutcome } from './hot-seat-outcome.ts';
+export type {
+  HotSeatGrade,
+  HotSeatScoreComponent,
+  HotSeatFrozenRosterPlayer,
+  HotSeatFrozenFinancials,
+  UniverseReportCard,
+  HotSeatSeatStatus,
+  HotSeatRequirementResult,
+  HotSeatSeatAssessment,
+  UniverseCareerTotals,
+  HotSeatFrozenOutcome,
+} from './hot-seat-outcome.ts';

@@ -18,13 +18,7 @@
   } = $props();
 
   const text = $derived(
-    localReady && opponentReady
-      ? bothReady
-      : opponentReady
-        ? opponentReadyText
-        : localReady
-          ? localReadyText
-          : neitherText,
+    localReady && opponentReady ? bothReady : opponentReady ? opponentReadyText : localReady ? localReadyText : neitherText,
   );
 </script>
 

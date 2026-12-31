@@ -11,10 +11,7 @@ export type CapRushCatalogIndex = SourceCatalogIndex;
 
 const sharedIndexes = new WeakMap<SeasonDraftCatalog, CapRushCatalogIndex>();
 
-export function capRushCatalogIndexOf(
-  catalog: SeasonDraftCatalog,
-  source: CapRushCatalogSource,
-): CapRushCatalogIndex {
+export function capRushCatalogIndexOf(catalog: SeasonDraftCatalog, source: CapRushCatalogSource): CapRushCatalogIndex {
   const cached = sharedIndexes.get(catalog);
   if (cached !== undefined) return cached;
   const index = buildCatalogIndex(adaptSourceCatalog(catalog, source));

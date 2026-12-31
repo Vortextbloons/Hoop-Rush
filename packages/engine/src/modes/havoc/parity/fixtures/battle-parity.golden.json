@@ -1,9 +1,6 @@
 {
   "note": "Seeded result, tape, audit, and digest baseline after turnover and steal calibration; re-pinned for the v30 recalibration (anchored-3P and rebound-evidence rebalance in shared prep).",
-  "baseline": {
-    "engineVersion": "m3-engine-v30",
-    "runtime": "Production Rust battle and possession runtime"
-  },
+  "baseline": { "engineVersion": "m3-engine-v30", "runtime": "Production Rust battle and possession runtime" },
   "scenarios": [
     {
       "id": "havoc-plain-solo",
@@ -207,11 +204,7 @@
       "kind": "battle",
       "seedText": "parity-cap-rush-first-0",
       "seed": "991f1770991f1770991f1770991f1770",
-      "apron": {
-        "side": 0,
-        "payrollStatus": "first-apron",
-        "targetSlot": "C"
-      },
+      "apron": { "side": 0, "payrollStatus": "first-apron", "targetSlot": "C" },
       "expected": {
         "resultHash": "fa597f46aca064921526536c1a38e696",
         "tapeHash": "edca392b70301987a6b2b06d84a973fb",
@@ -239,11 +232,7 @@
       "kind": "battle",
       "seedText": "parity-cap-rush-second-0",
       "seed": "c6c11f5cc6c11f5cc6c11f5cc6c11f5c",
-      "apron": {
-        "side": 1,
-        "payrollStatus": "second-apron",
-        "targetSlot": "C"
-      },
+      "apron": { "side": 1, "payrollStatus": "second-apron", "targetSlot": "C" },
       "expected": {
         "resultHash": "a9e310bfa67fefab4abeeb8da80126ef",
         "tapeHash": "0485171840838154feb85f22da652ae8",
@@ -271,11 +260,7 @@
       "kind": "battle",
       "seedText": "parity-cap-rush-first-mutated-0",
       "seed": "cc0d7bc7cc0d7bc7cc0d7bc7cc0d7bc7",
-      "apron": {
-        "side": 0,
-        "payrollStatus": "first-apron",
-        "targetSlot": "C"
-      },
+      "apron": { "side": 0, "payrollStatus": "first-apron", "targetSlot": "C" },
       "expected": {
         "resultHash": "be8deb00d52732343e20e3126e2f8f50",
         "tapeHash": "5426acd4e38a6b4833f525bea9dea124",
@@ -303,11 +288,7 @@
       "kind": "battle",
       "seedText": "parity-cap-rush-second-mutated-0",
       "seed": "f97fbe1bf97fbe1bf97fbe1bf97fbe1b",
-      "apron": {
-        "side": 1,
-        "payrollStatus": "second-apron",
-        "targetSlot": "C"
-      },
+      "apron": { "side": 1, "payrollStatus": "second-apron", "targetSlot": "C" },
       "expected": {
         "resultHash": "25f758b82f0c18441ff6ccee020d24a8",
         "tapeHash": "714f6443d2713847c958c659c5aac3f3",

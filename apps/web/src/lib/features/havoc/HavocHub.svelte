@@ -16,22 +16,12 @@
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import SeasonSimSurface from '#lib/components/basketball/SeasonSimSurface.svelte';
-  let {
-    hub,
-    onOpenResult,
-    onAbandoned,
-  }: { hub: HavocHubState; onOpenResult: () => void; onAbandoned: () => void } = $props();
+  let { hub, onOpenResult, onAbandoned }: { hub: HavocHubState; onOpenResult: () => void; onAbandoned: () => void } = $props();
   let abandonOpen = $state(false);
   const run = $derived(hub.run);
   const baseline = $derived((run?.havocCursor ?? 0) >= HAVOC_GAME_COUNT);
-  const finalizing = $derived(
-    baseline &&
-      (run?.normalCursor ?? 0) >= HAVOC_GAME_COUNT &&
-      run?.comparisonStatus !== 'complete',
-  );
-  const comparisonSeason = $derived(
-    baseline && !finalizing && ((run?.normalCursor ?? 0) > 0 || hub.progress?.variant === 'normal'),
-  );
+  const finalizing = $derived(baseline && (run?.normalCursor ?? 0) >= HAVOC_GAME_COUNT && run?.comparisonStatus !== 'complete');
+  const comparisonSeason = $derived(baseline && !finalizing && ((run?.normalCursor ?? 0) > 0 || hub.progress?.variant === 'normal'));
   const normalPass = $derived(comparisonSeason || finalizing);
   const through = $derived(normalPass ? (run?.normalCursor ?? 0) : (run?.havocCursor ?? 0));
   const activeSummaries = $derived(normalPass ? hub.normalGames : hub.games);
@@ -42,9 +32,7 @@
       nextOpponentDisplayName: normalPass ? null : (run?.nextOpponentDisplayName ?? null),
       nextHumanHome: normalPass ? null : (run?.nextHumanHome ?? null),
       justPlayedGameNumber:
-        hub.progress !== null &&
-        ((normalPass && hub.progress.variant === 'normal') ||
-          (!normalPass && hub.progress.variant === 'havoc'))
+        hub.progress !== null && ((normalPass && hub.progress.variant === 'normal') || (!normalPass && hub.progress.variant === 'havoc'))
           ? hub.progress.latestGameNumber
           : null,
     }),
@@ -85,17 +73,13 @@
 </script>
 
 <PageShell as="section" width="xl" padding="lg" data-havoc-hub>
-  {#if hub.loading && run === null}<p class="text-sm text-muted-foreground" aria-live="polite">
-      Getting your squad ready…
-    </p>
+  {#if hub.loading && run === null}<p class="text-sm text-muted-foreground" aria-live="polite">Getting your squad ready…</p>
   {:else if run === null && hub.error !== null}
     <EmptyState kind="error" title="Havoc run unavailable" message={hub.error}>
       {#snippet actions()}
         <Button size="sm" tone="secondary" onclick={() => void hub.load()}>Try again</Button>
         {#if hub.isUnsupportedVersionError()}
-          <Button size="sm" tone="secondary" onclick={() => void discardStale()}>
-            Discard outdated run
-          </Button>
+          <Button size="sm" tone="secondary" onclick={() => void discardStale()}>Discard outdated run</Button>
         {/if}
         <ActionLink href={resolve('havoc/')} tone="secondary">Back to Havoc</ActionLink>
       {/snippet}
@@ -131,16 +115,9 @@
     <div class="mt-6" aria-busy={hub.busy}>
       <SeasonSimSurface
         eyebrow={normalPass ? 'Without powers' : 'With powers'}
-        title={finalizing
-          ? 'Finishing your report'
-          : normalPass
-            ? 'Playing the comparison season'
-            : 'Playing your season'}
+        title={finalizing ? 'Finishing your report' : normalPass ? 'Playing the comparison season' : 'Playing your season'}
         metrics={[
-          {
-            label: 'With powers',
-            value: havocRecordLabel(run.havocWins, run.havocLosses),
-          },
+          { label: 'With powers', value: havocRecordLabel(run.havocWins, run.havocLosses) },
           {
             label: 'Without powers',
             value:
@@ -151,9 +128,7 @@
           {
             label: 'Comparison',
             value:
-              through >= HAVOC_GAME_COUNT && normalPass
-                ? 'In the books'
-                : `${String(through)} / ${String(HAVOC_GAME_COUNT)} this pass`,
+              through >= HAVOC_GAME_COUNT && normalPass ? 'In the books' : `${String(through)} / ${String(HAVOC_GAME_COUNT)} this pass`,
           },
         ]}
         {statusLabel}
@@ -193,9 +168,7 @@
     {#if !hub.busy}
       <ActionRow class="mt-6">
         {#snippet tertiary()}
-          <Button tone="ghost" data-havoc-abandon onclick={() => (abandonOpen = true)}>
-            Retire this squad
-          </Button>
+          <Button tone="ghost" data-havoc-abandon onclick={() => (abandonOpen = true)}>Retire this squad</Button>
         {/snippet}
       </ActionRow>
     {/if}

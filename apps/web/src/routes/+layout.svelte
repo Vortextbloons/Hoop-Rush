@@ -20,12 +20,7 @@
   ];
   const routeId = $derived(page.route.id);
   type ShellMode = 'default' | 'rewrite' | 'havoc' | 'hotseat';
-  const MODE_THEME_COLORS: Record<ShellMode, string> = {
-    default: '#0f1115',
-    rewrite: '#0c0d11',
-    havoc: '#141b39',
-    hotseat: '#090b0f',
-  };
+  const MODE_THEME_COLORS: Record<ShellMode, string> = { default: '#0f1115', rewrite: '#0c0d11', havoc: '#141b39', hotseat: '#090b0f' };
   function shellModeForRoute(id: string | null): ShellMode {
     if (id?.startsWith('/havoc')) return 'havoc';
     if (id?.startsWith('/rewrite')) return 'rewrite';
@@ -40,11 +35,7 @@
   // steps aside.
   const isUniverseRoute = $derived(routeId === '/hot-seat' || routeId === '/franchise-universe');
   const showBottomNav = $derived(
-    routeId === '/' ||
-      routeId === '/roster' ||
-      routeId === '/multiplayer' ||
-      routeId === '/profile' ||
-      routeId === '/creator',
+    routeId === '/' || routeId === '/roster' || routeId === '/multiplayer' || routeId === '/profile' || routeId === '/creator',
   );
   $effect(() => {
     if (!browser) return;
@@ -98,9 +89,7 @@
             class="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-[var(--ui-control-radius-sm,0.5rem)] px-1 text-muted-foreground outline-none transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:px-2"
           >
             <ArrowLeft class="h-4 w-4" aria-hidden="true" />
-            <span class="hidden font-mono text-xs font-bold tracking-wide uppercase sm:inline">
-              Modes
-            </span>
+            <span class="hidden font-mono text-xs font-bold tracking-wide uppercase sm:inline"> Modes </span>
           </a>
         {/if}
         <a
@@ -116,9 +105,7 @@
             fetchpriority="high"
             decoding="async"
           />
-          <span
-            class="truncate font-display text-xl font-extrabold tracking-tight uppercase md:text-2xl"
-          >
+          <span class="truncate font-display text-xl font-extrabold tracking-tight uppercase md:text-2xl">
             Hoop <span class="text-primary">Rush</span>
           </span>
         </a>

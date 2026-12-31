@@ -8,8 +8,7 @@ export function HavocStateDigest(state: HavocRunState): string {
   return cachedLockedStateDigest({
     prefix: HAVOC_STATE_DIGEST_PREFIX,
     state,
-    cacheableLock:
-      state.locked !== null && hasFrozenHavocLockedInputs(state.locked) ? state.locked : null,
+    cacheableLock: state.locked !== null && hasFrozenHavocLockedInputs(state.locked) ? state.locked : null,
     encodeLock: canonicalHavocLockedInputs,
   });
 }

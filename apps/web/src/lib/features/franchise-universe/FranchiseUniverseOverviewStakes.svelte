@@ -20,11 +20,7 @@
   } from './universe-presentation.js';
   import { UNIVERSE_WATCHOUT_LIMIT, watchoutsForRun } from './universe-watchouts.js';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
@@ -53,11 +49,7 @@
   // spelled out for assistive tech.
   const formDots = $derived.by(() => {
     const results = run.season.games
-      .filter(
-        (game) =>
-          game.phase === 'regular' &&
-          (game.homeTeamId === run.userTeamId || game.awayTeamId === run.userTeamId),
-      )
+      .filter((game) => game.phase === 'regular' && (game.homeTeamId === run.userTeamId || game.awayTeamId === run.userTeamId))
       .sort((left, right) => left.dayOffset - right.dayOffset)
       .slice(-10)
       .map((game) => {
@@ -67,20 +59,13 @@
         return scored > allowed;
       });
     const wins = results.filter(Boolean).length;
-    return {
-      results,
-      wins,
-      losses: results.length - wins,
-      sequenceLabel: results.map((won) => (won ? 'W' : 'L')).join(' '),
-    };
+    return { results, wins, losses: results.length - wins, sequenceLabel: results.map((won) => (won ? 'W' : 'L')).join(' ') };
   });
 </script>
 
 <aside
   class="hs-stakes hs-deck"
-  aria-label={ownerPressure
-    ? 'Franchise mandate, core, and watch-outs'
-    : 'Run briefing, core, and watch-outs'}
+  aria-label={ownerPressure ? 'Franchise mandate, core, and watch-outs' : 'Run briefing, core, and watch-outs'}
 >
   {#if ownerPressure}
     <section class="hs-stakes-section hs-stakes-mandate">
@@ -106,9 +91,7 @@
       </p>
 
       <div class="hs-stakes-progress">
-        <div
-          class="hs-stakes-progress-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label font-semibold"
-        >
+        <div class="hs-stakes-progress-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label font-semibold">
           <span>{progress.label}</span>
           <strong class="hs-score-lg text-[var(--hs-ink)]">
             {progress.current}<small> / {progress.target} {progress.unit}</small>
@@ -150,26 +133,14 @@
       {/if}
 
       {#if requirements.length > 0}
-        <Disclosure
-          summary="Annual seat checklist"
-          meta={`${metCount}/${requirements.length} met`}
-          class="hs-stakes-disclosure"
-        >
+        <Disclosure summary="Annual seat checklist" meta={`${metCount}/${requirements.length} met`} class="hs-stakes-disclosure">
           <ul class="m-0 grid list-none gap-2 p-0">
             {#each requirements as req (req.id)}
               <li class="flex items-start gap-2 hs-type-ui leading-snug">
                 {#if req.met}
-                  <CheckCircle2
-                    size={14}
-                    class="mt-0.5 shrink-0 text-[var(--hs-good)]"
-                    aria-hidden="true"
-                  />
+                  <CheckCircle2 size={14} class="mt-0.5 shrink-0 text-[var(--hs-good)]" aria-hidden="true" />
                 {:else}
-                  <AlertTriangle
-                    size={14}
-                    class="mt-0.5 shrink-0 text-[var(--hs-warn)]"
-                    aria-hidden="true"
-                  />
+                  <AlertTriangle size={14} class="mt-0.5 shrink-0 text-[var(--hs-warn)]" aria-hidden="true" />
                 {/if}
                 <div class="min-w-0">
                   <strong class="text-[var(--hs-ink)]">{req.label}:</strong>
@@ -203,19 +174,11 @@
   <section class="hs-stakes-section hs-stakes-core hs-deck-band" aria-label={core.label}>
     <div class="hs-stakes-section-head flex items-center justify-between gap-2">
       <p class="hs-label">{core.label}</p>
-      <span
-        class="hs-stakes-section-tag text-[var(--hs-muted)] hs-type-label font-semibold leading-none"
-        >{core.cards.length} key</span
-      >
+      <span class="hs-stakes-section-tag text-[var(--hs-muted)] hs-type-label font-semibold leading-none">{core.cards.length} key</span>
     </div>
     <div class="grid gap-2">
       {#each core.cards as member (member.name)}
-        <div
-          class={[
-            'hs-stakes-core-card',
-            member.onTeam || !core.mandatory ? 'is-on-team' : 'is-missing',
-          ]}
-        >
+        <div class={['hs-stakes-core-card', member.onTeam || !core.mandatory ? 'is-on-team' : 'is-missing']}>
           <div
             class="hs-stakes-portrait"
             style:border-color={member.onTeam
@@ -224,36 +187,20 @@
                 ? 'var(--hs-bad)'
                 : 'var(--hs-line)'}
           >
-            <PlayerPortrait
-              playerId={member.player?.playerId ?? ''}
-              displayName={member.name}
-              variant="circle"
-            />
+            <PlayerPortrait playerId={member.player?.playerId ?? ''} displayName={member.name} variant="circle" />
           </div>
           <div class="min-w-0 flex-1">
-            <strong
-              class="hs-stakes-player-name min-w-0 text-[var(--hs-ink)] hs-type-body font-bold truncate"
-              title={member.name}>{member.name}</strong
+            <strong class="hs-stakes-player-name min-w-0 text-[var(--hs-ink)] hs-type-body font-bold truncate" title={member.name}
+              >{member.name}</strong
             >
             {#if member.onTeam && member.player !== null}
-              <span
-                class="hs-stakes-player-meta inline-flex items-center text-[var(--hs-muted)] hs-type-label tabular-nums"
-              >
-                <span
-                  class="hs-mood-dot"
-                  style:background={moodDotColor(member.player.starPatience)}
-                  aria-hidden="true"
-                ></span>
+              <span class="hs-stakes-player-meta inline-flex items-center text-[var(--hs-muted)] hs-type-label tabular-nums">
+                <span class="hs-mood-dot" style:background={moodDotColor(member.player.starPatience)} aria-hidden="true"></span>
                 <RatingRing overall={member.player.summaryRatings.overallRating} size="xs" />
                 <span>Patience {member.player.starPatience}</span>
               </span>
             {:else}
-              <span
-                class={[
-                  'block hs-type-label font-semibold',
-                  core.mandatory ? 'text-[var(--hs-bad)]' : 'text-[var(--hs-muted)]',
-                ]}
-              >
+              <span class={['block hs-type-label font-semibold', core.mandatory ? 'text-[var(--hs-bad)]' : 'text-[var(--hs-muted)]']}>
                 {core.mandatory ? 'Off roster' : 'Departed'}
               </span>
             {/if}
@@ -271,9 +218,7 @@
   <section class="hs-stakes-section hs-stakes-watchouts hs-deck-band" aria-label="Watch-outs">
     <div class="hs-stakes-section-head flex items-center justify-between gap-2">
       <span class="hs-label">Watch-outs</span>
-      <span
-        class="hs-stakes-section-tag text-[var(--hs-muted)] hs-type-label font-semibold leading-none"
-      >
+      <span class="hs-stakes-section-tag text-[var(--hs-muted)] hs-type-label font-semibold leading-none">
         {watchouts.length === 0 ? 'All clear' : `${String(watchouts.length)} flagged`}
       </span>
     </div>
@@ -352,11 +297,7 @@
   .hs-stakes-mandate {
     border-top: 3px solid var(--hs-rim);
     background:
-      radial-gradient(
-        92% 80% at 6% 0%,
-        color-mix(in oklab, var(--hs-rim) 18%, transparent) 0%,
-        transparent 68%
-      ),
+      radial-gradient(92% 80% at 6% 0%, color-mix(in oklab, var(--hs-rim) 18%, transparent) 0%, transparent 68%),
       linear-gradient(180deg, #141923 0%, var(--hs-surface-1) 100%);
   }
 

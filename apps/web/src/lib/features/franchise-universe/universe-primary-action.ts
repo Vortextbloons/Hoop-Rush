@@ -7,25 +7,16 @@ export interface UniversePrimaryAction {
   readonly run: () => void;
 }
 
-export function primaryActionFor(
-  controller: UniverseController,
-  run: UniverseState,
-): UniversePrimaryAction | null {
+export function primaryActionFor(controller: UniverseController, run: UniverseState): UniversePrimaryAction | null {
   const descriptor = universePhaseDescriptor(run.phase);
   switch (descriptor.primaryAction) {
     case 'regular-season': {
       const pacing = regularSeasonPacingOf(run);
       if (pacing.atLastChance) {
-        return {
-          label: 'Close deadline',
-          run: () => void controller.closeDeadlineAndSim(),
-        };
+        return { label: 'Close deadline', run: () => void controller.closeDeadlineAndSim() };
       }
       if (pacing.afterDeadline && pacing.gamesLeftToSeasonEnd > 10) {
-        return {
-          label: 'Finish regular season',
-          run: () => void controller.finishRegularSeason(),
-        };
+        return { label: 'Finish regular season', run: () => void controller.finishRegularSeason() };
       }
       const step = Math.max(1, pacing.simTenStep);
       const quick = controller.simPreference === 'quick';
@@ -44,19 +35,12 @@ export function primaryActionFor(
       };
     }
     case 'playoffs':
-      return {
-        label: 'Finish playoffs',
-        run: () => void controller.finishPlayoffs(),
-      };
+      return { label: 'Finish playoffs', run: () => void controller.finishPlayoffs() };
     case 'draft':
       if (run.draft?.completed === true) {
         return {
           label: 'Start offseason',
-          run: () =>
-            void controller.dispatch(
-              { type: 'run-hot-seat-draft' },
-              { busyLabel: 'Opening offseason…', primary: true },
-            ),
+          run: () => void controller.dispatch({ type: 'run-hot-seat-draft' }, { busyLabel: 'Opening offseason…', primary: true }),
         };
       }
       if (controller.activeTab !== 'office' || controller.frontOfficeSection !== 'transition') {
@@ -73,28 +57,20 @@ export function primaryActionFor(
       }
       return {
         label: 'Auto-draft rest',
-        run: () =>
-          void controller.dispatch(
-            { type: 'run-hot-seat-draft' },
-            { busyLabel: 'Completing draft…', primary: true },
-          ),
+        run: () => void controller.dispatch({ type: 'run-hot-seat-draft' }, { busyLabel: 'Completing draft…', primary: true }),
       };
     case 'offseason': {
       const action = offseasonPrimaryActionOf({
         offseasonCompleted: run.offseason?.completed === true,
         offseasonStarted: run.offseason !== null,
-        inOffseasonView:
-          controller.activeTab === 'office' && controller.frontOfficeSection === 'transition',
+        inOffseasonView: controller.activeTab === 'office' && controller.frontOfficeSection === 'transition',
       });
       switch (action.kind) {
         case 'continue-to-progression':
           return {
             label: 'Continue to progression',
             run: () =>
-              void controller.dispatch(
-                { type: 'advance-hot-seat-offseason' },
-                { busyLabel: 'Opening progression…', primary: true },
-              ),
+              void controller.dispatch({ type: 'advance-hot-seat-offseason' }, { busyLabel: 'Opening progression…', primary: true }),
           };
         case 'open-offseason':
           return {
@@ -106,11 +82,7 @@ export function primaryActionFor(
         case 'start-offseason':
           return {
             label: 'Start offseason',
-            run: () =>
-              void controller.dispatch(
-                { type: 'start-hot-seat-offseason' },
-                { busyLabel: 'Opening offseason…', primary: true },
-              ),
+            run: () => void controller.dispatch({ type: 'start-hot-seat-offseason' }, { busyLabel: 'Opening offseason…', primary: true }),
           };
         case 'auto-complete': {
           const automation = universeAutomationSettingsOf(run);
@@ -124,10 +96,7 @@ export function primaryActionFor(
           if (hasOffseasonPolicy) {
             const offseason = run.offseason;
             if (offseason === null || offseason.pendingOptions.length > 0) {
-              return {
-                label: 'Resolve team options',
-                run: () => controller.openFrontOffice('transition'),
-              };
+              return { label: 'Resolve team options', run: () => controller.openFrontOffice('transition') };
             }
             const openingFreeAgency = offseason.stage === 'options-and-extensions';
             return {
@@ -135,20 +104,14 @@ export function primaryActionFor(
               run: () =>
                 void controller.dispatch(
                   { type: 'advance-hot-seat-offseason-step' },
-                  {
-                    busyLabel: openingFreeAgency ? 'Opening free agency…' : 'Resolving wave…',
-                    primary: true,
-                  },
+                  { busyLabel: openingFreeAgency ? 'Opening free agency…' : 'Resolving wave…', primary: true },
                 ),
             };
           }
           return {
             label: 'Auto-complete',
             run: () =>
-              void controller.dispatch(
-                { type: 'advance-hot-seat-offseason' },
-                { busyLabel: 'Completing offseason…', primary: true },
-              ),
+              void controller.dispatch({ type: 'advance-hot-seat-offseason' }, { busyLabel: 'Completing offseason…', primary: true }),
           };
         }
       }
@@ -156,20 +119,13 @@ export function primaryActionFor(
     case 'progression':
       return {
         label: 'Run progression',
-        run: () =>
-          void controller.dispatch(
-            { type: 'advance-hot-seat-progression' },
-            { busyLabel: 'Progressing league…', primary: true },
-          ),
+        run: () => void controller.dispatch({ type: 'advance-hot-seat-progression' }, { busyLabel: 'Progressing league…', primary: true }),
       };
     case 'next-season':
       return {
         label: 'Next season',
         run: () =>
-          void controller.dispatch(
-            { type: 'advance-hot-seat-next-season' },
-            { busyLabel: 'Rolling to next season…', primary: true },
-          ),
+          void controller.dispatch({ type: 'advance-hot-seat-next-season' }, { busyLabel: 'Rolling to next season…', primary: true }),
       };
   }
 }

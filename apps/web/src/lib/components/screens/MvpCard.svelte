@@ -34,9 +34,7 @@
 
   const visibleStats = $derived(stats.slice(0, 4));
   const statLine = $derived(visibleStats.map((stat) => `${stat.value} ${stat.label}`).join(' · '));
-  const metaLine = $derived(
-    [team, position].filter((part): part is string => part !== null && part.length > 0).join(' · '),
-  );
+  const metaLine = $derived([team, position].filter((part): part is string => part !== null && part.length > 0).join(' · '));
   const empty = $derived(name === null || name.trim().length === 0);
   const cardTitle = $derived(label ?? 'Award');
 </script>

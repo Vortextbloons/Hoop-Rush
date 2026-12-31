@@ -1,4 +1,21 @@
-import { PORTRAIT_AGE_LOOKS, PORTRAIT_BUILD_VIBES, PORTRAIT_PROMPT_TEMPLATES, PORTRAIT_REGION_BUCKETS, PORTRAIT_TIERS, PROSPECT_PORTRAIT_DECK_VERSION, PROSPECT_PORTRAIT_HERO_FRAMING_SPEC, PROSPECT_PORTRAIT_STYLE_SPEC, portraitGenerationBlueprintSchema, type PortraitAgeLook, type PortraitBuildVibe, type PortraitGenerationBlueprint, type PortraitGenerationBucket, type PortraitRegionBucket, type PortraitTier, type ProspectDraftClass } from '@hoop-rush/data-contracts';
+import {
+  PORTRAIT_AGE_LOOKS,
+  PORTRAIT_BUILD_VIBES,
+  PORTRAIT_PROMPT_TEMPLATES,
+  PORTRAIT_REGION_BUCKETS,
+  PORTRAIT_TIERS,
+  PROSPECT_PORTRAIT_DECK_VERSION,
+  PROSPECT_PORTRAIT_HERO_FRAMING_SPEC,
+  PROSPECT_PORTRAIT_STYLE_SPEC,
+  portraitGenerationBlueprintSchema,
+  type PortraitAgeLook,
+  type PortraitBuildVibe,
+  type PortraitGenerationBlueprint,
+  type PortraitGenerationBucket,
+  type PortraitRegionBucket,
+  type PortraitTier,
+  type ProspectDraftClass,
+} from '@hoop-rush/data-contracts';
 import { ageLookForAge, buildTagFor } from './util.ts';
 
 export const DEFAULT_PORTRAIT_BLUEPRINT_HEADROOM_PCT = 25;
@@ -13,36 +30,23 @@ interface BucketDemand {
   assignedCount: number;
 }
 
-function bucketKey(
-  tier: PortraitTier,
-  buildVibe: PortraitBuildVibe,
-  regionBucket: PortraitRegionBucket,
-  ageLook: PortraitAgeLook,
-): string {
+function bucketKey(tier: PortraitTier, buildVibe: PortraitBuildVibe, regionBucket: PortraitRegionBucket, ageLook: PortraitAgeLook): string {
   return `${tier}|${buildVibe}|${regionBucket}|${ageLook}`;
 }
 
-function sortBucketEntries(
-  left: PortraitGenerationBucket,
-  right: PortraitGenerationBucket,
-): number {
+function sortBucketEntries(left: PortraitGenerationBucket, right: PortraitGenerationBucket): number {
   return (
     PORTRAIT_TIERS.indexOf(left.tier) - PORTRAIT_TIERS.indexOf(right.tier) ||
     PORTRAIT_BUILD_VIBES.indexOf(left.buildVibe) - PORTRAIT_BUILD_VIBES.indexOf(right.buildVibe) ||
-    PORTRAIT_REGION_BUCKETS.indexOf(left.regionBucket) -
-      PORTRAIT_REGION_BUCKETS.indexOf(right.regionBucket) ||
+    PORTRAIT_REGION_BUCKETS.indexOf(left.regionBucket) - PORTRAIT_REGION_BUCKETS.indexOf(right.regionBucket) ||
     PORTRAIT_AGE_LOOKS.indexOf(left.ageLook) - PORTRAIT_AGE_LOOKS.indexOf(right.ageLook)
   );
 }
 
-export function buildPortraitGenerationBlueprint(
-  input: BuildPortraitGenerationBlueprintInput,
-): PortraitGenerationBlueprint {
+export function buildPortraitGenerationBlueprint(input: BuildPortraitGenerationBlueprintInput): PortraitGenerationBlueprint {
   const safetyHeadroomPct = input.safetyHeadroomPct ?? DEFAULT_PORTRAIT_BLUEPRINT_HEADROOM_PCT;
   if (!Number.isInteger(safetyHeadroomPct) || safetyHeadroomPct < 0 || safetyHeadroomPct > 100) {
-    throw new Error(
-      `portrait blueprint safetyHeadroomPct must be an integer in 0..100 (got ${String(safetyHeadroomPct)})`,
-    );
+    throw new Error(`portrait blueprint safetyHeadroomPct must be an integer in 0..100 (got ${String(safetyHeadroomPct)})`);
   }
   const demandByKey = new Map<string, BucketDemand>();
   const touch = (
@@ -98,9 +102,7 @@ export function buildPortraitGenerationBlueprint(
   const totalRecommendedBase = buckets
     .filter((bucket) => bucket.tier === 'standard')
     .reduce((sum, bucket) => sum + bucket.recommendedCount, 0);
-  const totalRecommendedHero = buckets
-    .filter((bucket) => bucket.tier === 'hero')
-    .reduce((sum, bucket) => sum + bucket.recommendedCount, 0);
+  const totalRecommendedHero = buckets.filter((bucket) => bucket.tier === 'hero').reduce((sum, bucket) => sum + bucket.recommendedCount, 0);
 
   return portraitGenerationBlueprintSchema.parse({
     schemaVersion: 1,

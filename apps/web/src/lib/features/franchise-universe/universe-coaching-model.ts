@@ -1,17 +1,37 @@
-import { UNIVERSE_TWO_WAY_GAME_LIMIT, type UniverseOffseasonProgram, type UniversePlayer, type UniverseRotationProjection, type UniverseState, type UniverseTeamHealth, type UniverseTrainingFocus, type UniverseTrainingIntensity, type PlayerId } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_TWO_WAY_GAME_LIMIT,
+  type UniverseOffseasonProgram,
+  type UniversePlayer,
+  type UniverseRotationProjection,
+  type UniverseState,
+  type UniverseTeamHealth,
+  type UniverseTrainingFocus,
+  type UniverseTrainingIntensity,
+  type PlayerId,
+} from '@hoop-rush/data-contracts';
 import { universeRotationProjectionFor } from '@hoop-rush/engine';
 import { formatPositions } from '#lib/player-positions.js';
 import type { RosterListBadge, RosterListRow } from '#lib/ui/player-view.js';
 import { offseasonProgramLabel, trainingFocusLabel, trainingIntensityLabel } from './universe-presentation.js';
-import { rotationDraftCoaching, rotationDraftSignature, validateRotationDraft, type UniverseRotationDraft, type UniverseRotationValidation } from './universe-rotation-draft.js';
+import {
+  rotationDraftCoaching,
+  rotationDraftSignature,
+  validateRotationDraft,
+  type UniverseRotationDraft,
+  type UniverseRotationPresetId,
+  type UniverseRotationValidation,
+} from './universe-rotation-draft.js';
+
+export interface UniverseRotationPresetOption {
+  readonly id: UniverseRotationPresetId;
+  readonly label: string;
+  readonly count: number;
+  readonly hint: string;
+}
+
 export const UNIVERSE_ROTATION_PRESET_OPTIONS: ReadonlyArray<UniverseRotationPresetOption> = [
   { id: 'tight-8', label: 'Tight 8', count: 8, hint: 'Playoff crunch · heavy starter load' },
-  {
-    id: 'balanced-9',
-    label: 'Balanced 9',
-    count: 9,
-    hint: 'Standard rotation · even bench minutes',
-  },
+  { id: 'balanced-9', label: 'Balanced 9', count: 9, hint: 'Standard rotation · even bench minutes' },
   { id: 'deep-10', label: 'Deep 10', count: 10, hint: 'Load management · deeper bench run' },
 ];
 
@@ -44,10 +64,7 @@ export interface UniverseCoachingTabOption {
 
 export function universeTwoWayGamesPlayedOf(run: UniverseState): Map<string, number> {
   return new Map(
-    Object.entries(run.season.health[run.userTeamId]?.players ?? {}).map(([playerId, entry]) => [
-      playerId,
-      entry.gamesPlayed,
-    ]),
+    Object.entries(run.season.health[run.userTeamId]?.players ?? {}).map(([playerId, entry]) => [playerId, entry.gamesPlayed]),
   );
 }
 
@@ -94,10 +111,8 @@ export function universeCoachingPreviewOf(
       {
         ...run.coaching,
         trainingIntensity: plan.intensity,
-        trainingFocus:
-          plan.trainingFocus === '' ? null : (plan.trainingFocus as UniverseTrainingFocus),
-        offseasonProgram:
-          plan.offseasonProgram === '' ? null : (plan.offseasonProgram as UniverseOffseasonProgram),
+        trainingFocus: plan.trainingFocus === '' ? null : (plan.trainingFocus as UniverseTrainingFocus),
+        offseasonProgram: plan.offseasonProgram === '' ? null : (plan.offseasonProgram as UniverseOffseasonProgram),
         developmentPlayerId: plan.devPlayerId === '' ? null : (plan.devPlayerId as PlayerId),
       },
       draft,
@@ -124,18 +139,12 @@ export function universePlanSummaryOf(
     },
     {
       label: 'Skill focus',
-      value:
-        plan.trainingFocus === ''
-          ? 'Balanced'
-          : trainingFocusLabel(plan.trainingFocus as UniverseTrainingFocus),
+      value: plan.trainingFocus === '' ? 'Balanced' : trainingFocusLabel(plan.trainingFocus as UniverseTrainingFocus),
       changed: plan.trainingFocus !== (run.coaching.trainingFocus ?? ''),
     },
     {
       label: 'Summer',
-      value:
-        plan.offseasonProgram === ''
-          ? 'No program'
-          : offseasonProgramLabel(plan.offseasonProgram as UniverseOffseasonProgram),
+      value: plan.offseasonProgram === '' ? 'No program' : offseasonProgramLabel(plan.offseasonProgram as UniverseOffseasonProgram),
       changed: plan.offseasonProgram !== (run.coaching.offseasonProgram ?? ''),
     },
   ];
@@ -147,21 +156,9 @@ export function universeCoachingTabOptionsOf(input: {
   readonly schemeId: UniverseState['coaching']['schemeId'];
 }): readonly UniverseCoachingTabOption[] {
   return [
-    {
-      value: 'rotation',
-      label: 'Rotation',
-      badge: input.rotationDirty ? 'Unsaved' : null,
-    },
-    {
-      value: 'warroom',
-      label: 'War room',
-      badge: input.schemeId === undefined ? 'New' : null,
-    },
-    {
-      value: 'methodology',
-      label: 'Methodology',
-      badge: input.coachingDirty ? 'Unsaved' : null,
-    },
+    { value: 'rotation', label: 'Rotation', badge: input.rotationDirty ? 'Unsaved' : null },
+    { value: 'warroom', label: 'War room', badge: input.schemeId === undefined ? 'New' : null },
+    { value: 'methodology', label: 'Methodology', badge: input.coachingDirty ? 'Unsaved' : null },
   ];
 }
 
@@ -180,24 +177,12 @@ export function buildUniverseCoachingModel(input: UniverseCoachingModelInput) {
   const coachingDirty = universeCoachingDirtyOf(run, plan);
   const preview = universeCoachingPreviewOf(run, roster, health, draft, plan);
   const devPreviewMinutes =
-    plan.devPlayerId === ''
-      ? null
-      : (preview.players.find((entry) => entry.playerId === plan.devPlayerId)?.projectedMinutes ??
-        null);
+    plan.devPlayerId === '' ? null : (preview.players.find((entry) => entry.playerId === plan.devPlayerId)?.projectedMinutes ?? null);
   const devTension = devPreviewMinutes !== null && devPreviewMinutes < 12;
-  const devPlayer =
-    plan.devPlayerId === ''
-      ? null
-      : (roster.find((player) => player.playerId === plan.devPlayerId) ?? null);
+  const devPlayer = plan.devPlayerId === '' ? null : (roster.find((player) => player.playerId === plan.devPlayerId) ?? null);
   const planSummary = universePlanSummaryOf(run, plan, devPlayer);
-  const coachingTabOptions = universeCoachingTabOptionsOf({
-    rotationDirty,
-    coachingDirty,
-    schemeId: run.coaching.schemeId,
-  });
-  const rotationActiveCount = roster.filter(
-    (player) => (draft.minuteTargets[player.playerId] ?? 0) > 0,
-  ).length;
+  const coachingTabOptions = universeCoachingTabOptionsOf({ rotationDirty, coachingDirty, schemeId: run.coaching.schemeId });
+  const rotationActiveCount = roster.filter((player) => (draft.minuteTargets[player.playerId] ?? 0) > 0).length;
 
   return {
     injuredIds,
@@ -223,9 +208,7 @@ export function buildUniverseDevelopmentRows(input: {
 }): RosterListRow[] {
   const { roster, preview, draft, injuredIds } = input;
   const query = input.devSearch.trim().toLowerCase();
-  const minutesById = new Map(
-    preview.players.map((entry) => [entry.playerId, entry.projectedMinutes]),
-  );
+  const minutesById = new Map(preview.players.map((entry) => [entry.playerId, entry.projectedMinutes]));
   return roster
     .filter((player) => query === '' || player.displayName.toLowerCase().includes(query))
     .map((player) => {

@@ -1,6 +1,14 @@
 import { capRushCatalogIndexOf, ENGINE_VERSION, type CapRushMultiplayerEnvironment } from '@hoop-rush/engine';
 import type { CapRushMultiplayerVersionLocks, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_MULTIPLAYER_MARKET_VERSION, CAP_RUSH_MULTIPLAYER_PRICING_VERSION, CAP_RUSH_MULTIPLAYER_RULES_VERSION, CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, CAP_RUSH_MULTIPLAYER_SEED_DERIVATION_VERSION, CAP_RUSH_MULTIPLAYER_VERSION, capRushMultiplayerVersionLocksSchema } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_MULTIPLAYER_MARKET_VERSION,
+  CAP_RUSH_MULTIPLAYER_PRICING_VERSION,
+  CAP_RUSH_MULTIPLAYER_RULES_VERSION,
+  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
+  CAP_RUSH_MULTIPLAYER_SEED_DERIVATION_VERSION,
+  CAP_RUSH_MULTIPLAYER_VERSION,
+  capRushMultiplayerVersionLocksSchema,
+} from '@hoop-rush/data-contracts';
 import { cachedAssets } from '#lib/assets/cached-assets.js';
 import { seasonDraftCatalogSourceOf } from '#lib/assets/season-draft-catalog.js';
 import { loadCapRushRosterMetadata, loadDraftCatalogWithPlayoffs } from '#lib/data-assets.js';
@@ -27,11 +35,7 @@ async function buildData(): Promise<CapRushMultiplayerData> {
     'The Cap Rush multiplayer data assets are unavailable.',
     '2010s',
   );
-  const bracket = capRushBracketWithRosterMetadata(
-    preamble.bracket,
-    metadata,
-    bracketEntry.contentHash,
-  );
+  const bracket = capRushBracketWithRosterMetadata(preamble.bracket, metadata, bracketEntry.contentHash);
   const versionLocks = capRushMultiplayerVersionLocksSchema.parse({
     schemaVersion: CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
     multiplayerVersion: CAP_RUSH_MULTIPLAYER_VERSION,

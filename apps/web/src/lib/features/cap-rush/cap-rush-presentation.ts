@@ -1,4 +1,11 @@
-import type { CapRushBucket, CapRushHistoryPostseason, CapRushPayrollStatus, CapRushPlayerSeasonLine, CapRushSpinPurchaseId, CapRushVariant } from '@hoop-rush/data-contracts';
+import type {
+  CapRushBucket,
+  CapRushHistoryPostseason,
+  CapRushPayrollStatus,
+  CapRushPlayerSeasonLine,
+  CapRushSpinPurchaseId,
+  CapRushVariant,
+} from '@hoop-rush/data-contracts';
 import { usagePossessions } from '#lib/format.js';
 import { capRushConferenceRoundName, capRushRoundName } from '@hoop-rush/data-contracts';
 import { capRushApronProgress, capRushApronReductions, type CapRushApronReduction } from '@hoop-rush/engine';
@@ -18,10 +25,8 @@ export function postseasonOutcomeLabel(postseason: CapRushHistoryPostseason): st
 
 export function postseasonResultClass(postseason: CapRushHistoryPostseason): string {
   if (postseason.isUserChampion) return 'border-accent/50 bg-accent/10 text-accent';
-  if (postseason.userStatus === 'not-qualified')
-    return 'border-line-strong bg-surface-2 text-muted-foreground';
-  if (postseason.userStatus === 'eliminated')
-    return 'border-negative/40 bg-negative/10 text-negative';
+  if (postseason.userStatus === 'not-qualified') return 'border-line-strong bg-surface-2 text-muted-foreground';
+  if (postseason.userStatus === 'eliminated') return 'border-negative/40 bg-negative/10 text-negative';
   return 'border-primary/40 bg-primary/10 text-primary';
 }
 
@@ -117,12 +122,10 @@ export interface ApronPenaltyRow {
 }
 
 export function apronPenaltyRows(payrollDollars: number): ApronPenaltyRow[] {
-  return capRushApronReductions(payrollDollars).map(
-    (entry: CapRushApronReduction): ApronPenaltyRow => ({
-      label: RATING_LABELS[entry.field] ?? entry.field,
-      reduction: entry.reduction,
-    }),
-  );
+  return capRushApronReductions(payrollDollars).map((entry: CapRushApronReduction): ApronPenaltyRow => ({
+    label: RATING_LABELS[entry.field] ?? entry.field,
+    reduction: entry.reduction,
+  }));
 }
 
 export function apronPressurePercent(payrollDollars: number): number {
@@ -154,10 +157,7 @@ export type CapRushCountingField =
   | 'threesMade'
   | 'threesAttempted';
 
-export function capRushLineTotal(
-  lines: readonly CapRushPlayerSeasonLine[],
-  field: CapRushCountingField,
-): number {
+export function capRushLineTotal(lines: readonly CapRushPlayerSeasonLine[], field: CapRushCountingField): number {
   return lines.reduce((total, line) => total + line[field], 0);
 }
 

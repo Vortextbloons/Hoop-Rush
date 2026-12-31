@@ -2,8 +2,7 @@ import type { FullCourtTapeEvent, UniverseGamePlayback } from '@hoop-rush/data-c
 import { formatClock } from '#lib/format.js';
 
 export type GamecastMomentSide = 'user' | 'opponent';
-export type GamecastMomentKind =
-  'lead-change' | 'tie' | 'quarter' | 'overtime' | 'buzzer-beater' | 'injury';
+export type GamecastMomentKind = 'lead-change' | 'tie' | 'quarter' | 'overtime' | 'buzzer-beater' | 'injury';
 
 export interface GamecastMoment {
   readonly id: string;
@@ -90,21 +89,14 @@ function scoreDeltaFor(event: FullCourtTapeEvent, previous: FrameSnapshot): Scor
     return { home, away, scoringSide: null, points: 0 };
   }
   if (event.kind === 'technical' && event.made) {
-    return event.side === 0
-      ? { home: 1, away: 0, scoringSide: 0, points: 1 }
-      : { home: 0, away: 1, scoringSide: 1, points: 1 };
+    return event.side === 0 ? { home: 1, away: 0, scoringSide: 0, points: 1 } : { home: 0, away: 1, scoringSide: 1, points: 1 };
   }
   return null;
 }
 
 function nextFrameFor(event: FullCourtTapeEvent, previous: FrameSnapshot): FrameSnapshot {
   if (event.kind === 'period') {
-    return {
-      period: event.period,
-      clockSeconds: (event.period < 4 ? 12 : 5) * 60,
-      homeScore: event.homeScore,
-      awayScore: event.awayScore,
-    };
+    return { period: event.period, clockSeconds: (event.period < 4 ? 12 : 5) * 60, homeScore: event.homeScore, awayScore: event.awayScore };
   }
   const delta = scoreDeltaFor(event, previous);
   return {
@@ -115,14 +107,8 @@ function nextFrameFor(event: FullCourtTapeEvent, previous: FrameSnapshot): Frame
   };
 }
 
-function isQuarterFinalTrip(
-  lastTripByPeriod: ReadonlyMap<number, number>,
-  index: number,
-  event: FullCourtTapeEvent,
-): boolean {
-  return (
-    event.kind === 'trip' && event.clockSeconds <= 0 && lastTripByPeriod.get(event.period) === index
-  );
+function isQuarterFinalTrip(lastTripByPeriod: ReadonlyMap<number, number>, index: number, event: FullCourtTapeEvent): boolean {
+  return event.kind === 'trip' && event.clockSeconds <= 0 && lastTripByPeriod.get(event.period) === index;
 }
 
 export function buildUniverseGamecastTimeline(
@@ -149,10 +135,8 @@ export function buildUniverseGamecastTimeline(
   }
   const injuredPlayers: string[] = [];
 
-  const sideFor = (side: 0 | 1): GamecastMomentSide =>
-    side === userSideIndex ? 'user' : 'opponent';
-  const teamNameFor = (side: GamecastMomentSide): string =>
-    side === 'user' ? userTeamName : opponentTeamName;
+  const sideFor = (side: 0 | 1): GamecastMomentSide => (side === userSideIndex ? 'user' : 'opponent');
+  const teamNameFor = (side: GamecastMomentSide): string => (side === 'user' ? userTeamName : opponentTeamName);
   const scoreText = (frame: FrameSnapshot): string => {
     const userScore = frame[userSide === 'home' ? 'homeScore' : 'awayScore'];
     const opponentScore = frame[userSide === 'home' ? 'awayScore' : 'homeScore'];
@@ -166,12 +150,7 @@ export function buildUniverseGamecastTimeline(
     return `${teamNameFor(sideFor(leader))} leads by ${String(margin)}`;
   };
 
-  const OPENING_FRAME: FrameSnapshot = {
-    period: 0,
-    clockSeconds: 12 * 60,
-    homeScore: 0,
-    awayScore: 0,
-  };
+  const OPENING_FRAME: FrameSnapshot = { period: 0, clockSeconds: 12 * 60, homeScore: 0, awayScore: 0 };
   const frames: FrameSnapshot[] = [OPENING_FRAME];
   const runs: RunSnapshot[] = [{ side: null, points: 0 }];
   const milestones: StoredMilestone[] = [];
@@ -181,17 +160,8 @@ export function buildUniverseGamecastTimeline(
   const window = Math.max(2, Math.ceil(events.length * 0.08));
   let finalBuzzerBeater = false;
 
-  const pushMilestone = (
-    start: number,
-    priority: number,
-    moment: Omit<GamecastMoment, 'id'>,
-  ): void => {
-    milestones.push({
-      start,
-      end: start + window,
-      priority,
-      moment: { ...moment, id: `${moment.kind}:${String(start)}` },
-    });
+  const pushMilestone = (start: number, priority: number, moment: Omit<GamecastMoment, 'id'>): void => {
+    milestones.push({ start, end: start + window, priority, moment: { ...moment, id: `${moment.kind}:${String(start)}` } });
   };
 
   let currentRun: RunSnapshot = { side: null, points: 0 };
@@ -244,11 +214,7 @@ export function buildUniverseGamecastTimeline(
       const late = frame.period >= 3 && frame.clockSeconds <= 300;
       const endsPeriod = lastTripByPeriod.get(frame.period) === index;
       const line = `${scoreText(frame)} · ${periodLabel(frame.period)} ${clockLabel(frame.clockSeconds)}`;
-      const buzzerBeater =
-        frame.clockSeconds <= 3 &&
-        endsPeriod &&
-        afterLeader === scoringSide &&
-        beforeLeader !== scoringSide;
+      const buzzerBeater = frame.clockSeconds <= 3 && endsPeriod && afterLeader === scoringSide && beforeLeader !== scoringSide;
 
       currentRun =
         currentRun.side === scoringSide
@@ -265,8 +231,7 @@ export function buildUniverseGamecastTimeline(
         });
         if (frame.period >= totalPeriods - 1) finalBuzzerBeater = true;
       } else {
-        const flipped =
-          beforeLeader !== null && beforeLeader !== afterLeader && afterLeader !== null;
+        const flipped = beforeLeader !== null && beforeLeader !== afterLeader && afterLeader !== null;
         const lateGoAhead = late && beforeLeader === null && afterLeader === scoringSide;
         if (flipped || lateGoAhead) {
           pushMilestone(cursor, 4, {
@@ -305,17 +270,11 @@ export function buildUniverseGamecastTimeline(
     outcome: userPoints > opponentPoints ? 'win' : 'loss',
     notes: [
       ...(game.result.overtimePeriods > 0
-        ? [
-            game.result.overtimePeriods === 1
-              ? 'Overtime'
-              : `${String(game.result.overtimePeriods)}OT`,
-          ]
+        ? [game.result.overtimePeriods === 1 ? 'Overtime' : `${String(game.result.overtimePeriods)}OT`]
         : []),
       ...(finalBuzzerBeater ? ['Buzzer beater'] : []),
       ...(injuredPlayers.length > 0
-        ? [
-            `Injury: ${injuredPlayers.slice(0, 2).join(', ')}${injuredPlayers.length > 2 ? ` +${String(injuredPlayers.length - 2)}` : ''}`,
-          ]
+        ? [`Injury: ${injuredPlayers.slice(0, 2).join(', ')}${injuredPlayers.length > 2 ? ` +${String(injuredPlayers.length - 2)}` : ''}`]
         : []),
     ],
     score: `${String(userPoints)}–${String(opponentPoints)}`,
@@ -345,22 +304,13 @@ export function buildUniverseGamecastTimeline(
       const runSnapshot = runs[count] ?? { side: null, points: 0 };
       const run =
         runSnapshot.side !== null && runSnapshot.points >= 6
-          ? {
-              side: sideFor(runSnapshot.side),
-              points: runSnapshot.points,
-              label: `${String(runSnapshot.points)}–0 run`,
-            }
+          ? { side: sideFor(runSnapshot.side), points: runSnapshot.points, label: `${String(runSnapshot.points)}–0 run` }
           : null;
 
       const margin = Math.abs(frame.homeScore - frame.awayScore);
       const clutch = frame.period >= 3 && frame.clockSeconds <= 120 && margin <= 3;
 
-      return {
-        moment: chosen?.moment ?? null,
-        run,
-        clutch,
-        final: null,
-      };
+      return { moment: chosen?.moment ?? null, run, clutch, final: null };
     },
   };
 }

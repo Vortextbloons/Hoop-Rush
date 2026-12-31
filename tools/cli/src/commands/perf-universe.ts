@@ -2,7 +2,15 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { isAbsolute, resolve } from 'node:path';
 import { universeStateSchema, type UniverseCommand, type UniverseState } from '@hoop-rush/data-contracts';
-import { applyUniverseCommand, buildUniverseReportCard, createEngineContext, createUniverseRuntimeDriver, universeEraProfileForSeason, universeTradeOffersForUserBestPlayer, type UniverseCommandEnvironment } from '@hoop-rush/engine';
+import {
+  applyUniverseCommand,
+  buildUniverseReportCard,
+  createEngineContext,
+  createUniverseRuntimeDriver,
+  universeEraProfileForSeason,
+  universeTradeOffersForUserBestPlayer,
+  type UniverseCommandEnvironment,
+} from '@hoop-rush/engine';
 import { parseCount, UsageError } from '../args.ts';
 import { compareTimedBaselines, timingStats, type TimedMetric } from '../benchmark-support.ts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
@@ -88,29 +96,19 @@ function makeLeagueEnv(args: {
   eraId: string;
 }): LeagueEnv {
   const profile = resolveEraProfile(args.packaged, undefined, args.eraId);
-  return {
-    base: { nowIso: LAB_NOW_ISO, profile, context: createEngineContext() },
-    baseProfile: profile,
-  };
+  return { base: { nowIso: LAB_NOW_ISO, profile, context: createEngineContext() }, baseProfile: profile };
 }
 
 function envForState(env: LeagueEnv, state: UniverseState): UniverseCommandEnvironment {
   return {
     ...env.base,
-    profile: universeEraProfileForSeason(env.baseProfile, {
-      seasonYear: state.seasonYear,
-      baseSeasonYear: state.header.startedSeasonYear,
-    }),
+    profile: universeEraProfileForSeason(env.baseProfile, { seasonYear: state.seasonYear, baseSeasonYear: state.header.startedSeasonYear }),
     experiment: createUniverseRuntimeDriver(state),
   };
 }
 
 let commandCounter = 0;
-function runCommand(
-  state: UniverseState,
-  draft: CommandDraft,
-  env: LeagueEnv,
-): { state: UniverseState; ms: number } {
+function runCommand(state: UniverseState, draft: CommandDraft, env: LeagueEnv): { state: UniverseState; ms: number } {
   commandCounter += 1;
   const command = {
     ...draft,
@@ -129,23 +127,13 @@ function runCommand(
   return { state: outcome.state, ms };
 }
 
-function advanceRegularChunk(
-  state: UniverseState,
-  env: LeagueEnv,
-): { state: UniverseState; ms: number } {
+function advanceRegularChunk(state: UniverseState, env: LeagueEnv): { state: UniverseState; ms: number } {
   const remaining = 82 - state.season.completedRegularSlots;
-  return runCommand(
-    state,
-    { type: 'advance-hot-seat-regular', slots: Math.max(1, Math.min(10, remaining)) },
-    env,
-  );
+  return runCommand(state, { type: 'advance-hot-seat-regular', slots: Math.max(1, Math.min(10, remaining)) }, env);
 }
 
 /** Plays one season from the current phase to the next regular season (or run end). */
-function playOneSeason(
-  initialState: UniverseState,
-  env: LeagueEnv,
-): { state: UniverseState; buckets: Partial<Record<PhaseKey, number>> } {
+function playOneSeason(initialState: UniverseState, env: LeagueEnv): { state: UniverseState; buckets: Partial<Record<PhaseKey, number>> } {
   const buckets: Partial<Record<PhaseKey, number>> = {};
   const add = (key: PhaseKey, ms: number) => {
     buckets[key] = (buckets[key] ?? 0) + ms;
@@ -156,11 +144,7 @@ function playOneSeason(
   while (guard < 200) {
     guard += 1;
     if (state.status !== 'active') break;
-    if (
-      state.phase === 'regular-season' &&
-      state.seasonYear !== startYear &&
-      state.season.completedRegularSlots === 0
-    ) {
+    if (state.phase === 'regular-season' && state.seasonYear !== startYear && state.season.completedRegularSlots === 0) {
       break;
     }
     switch (state.phase) {
@@ -221,9 +205,7 @@ export function universeBenchmark(args: {
     throw new UsageError(`--teams must be an even number from 6 to 30 (got ${String(teamCount)})`);
   }
   const context = createEngineContext();
-  const phaseSamples = Object.fromEntries(
-    PHASE_KEYS.map((key) => [key, [] as number[]]),
-  ) as unknown as Record<PhaseKey, number[]>;
+  const phaseSamples = Object.fromEntries(PHASE_KEYS.map((key) => [key, [] as number[]])) as unknown as Record<PhaseKey, number[]>;
   const saveSizeSamples: number[] = [];
   let playerCount = 0;
   let tradeOffersFound = 0;
@@ -237,11 +219,7 @@ export function universeBenchmark(args: {
       teamCount,
       years: 4,
     });
-    const env = makeLeagueEnv({
-      manifest: args.manifest,
-      packaged: warm.packaged,
-      eraId: warm.eraId,
-    });
+    const env = makeLeagueEnv({ manifest: args.manifest, packaged: warm.packaged, eraId: warm.eraId });
     void runCommand(warm.state, { type: 'advance-hot-seat-regular', slots: 10 }, env);
   }
 
@@ -250,20 +228,11 @@ export function universeBenchmark(args: {
     commandCounter = 0;
     const seed = resolveUniverseSeed(`perf-universe-${String(i)}`);
     let started = performance.now();
-    const built = buildInitialUniverseLeague({
-      manifest: args.manifest,
-      seed,
-      teamCount,
-      years: 4,
-    });
+    const built = buildInitialUniverseLeague({ manifest: args.manifest, seed, teamCount, years: 4 });
     phaseSamples.createLeague.push(performance.now() - started);
     dataVersion = built.packaged.manifest.dataVersion;
     playerCount = built.state.players.length;
-    const env = makeLeagueEnv({
-      manifest: args.manifest,
-      packaged: built.packaged,
-      eraId: built.eraId,
-    });
+    const env = makeLeagueEnv({ manifest: args.manifest, packaged: built.packaged, eraId: built.eraId });
 
     started = performance.now();
     const json = JSON.stringify(built.state);
@@ -304,9 +273,7 @@ export function universeBenchmark(args: {
   }
   const heapAfterMb = process.memoryUsage().heapUsed / 1024 / 1024;
 
-  const phases = Object.fromEntries(
-    PHASE_KEYS.map((key) => [key, timingStats(phaseSamples[key])]),
-  ) as unknown as PerfUniversePhases;
+  const phases = Object.fromEntries(PHASE_KEYS.map((key) => [key, timingStats(phaseSamples[key])])) as unknown as PerfUniversePhases;
   const fingerprint = [
     process.version,
     process.platform,
@@ -321,13 +288,7 @@ export function universeBenchmark(args: {
   const payload = perfUniverseReportSchema.parse({
     schemaVersion: 1,
     command: 'perf universe',
-    environment: {
-      node: process.version,
-      platform: process.platform,
-      arch: process.arch,
-      cpus: cpus().length,
-      fingerprint,
-    },
+    environment: { node: process.version, platform: process.platform, arch: process.arch, cpus: cpus().length, fingerprint },
     engineVersion: context.engineVersion,
     dataVersion,
     fixture: `universe-${String(teamCount)}-team`,
@@ -340,13 +301,7 @@ export function universeBenchmark(args: {
       afterMb: Math.round(heapAfterMb * 100) / 100,
       deltaMb: heapAfterMb - heapBeforeMb,
     },
-    baselineComparison: {
-      status: 'not-requested',
-      fingerprintMatched: false,
-      baselineFingerprint: null,
-      regressions: [],
-      deltas: [],
-    },
+    baselineComparison: { status: 'not-requested', fingerprintMatched: false, baselineFingerprint: null, regressions: [], deltas: [] },
   });
 
   const failures: string[] = [];
@@ -357,8 +312,7 @@ export function universeBenchmark(args: {
   }
   if (sizes.medianBytes <= 0) failures.push('serialized save size is zero');
 
-  const fmt = (key: PhaseKey) =>
-    `${phases[key].medianMs.toFixed(2)} ms med · p95 ${phases[key].p95Ms.toFixed(2)} ms`;
+  const fmt = (key: PhaseKey) => `${phases[key].medianMs.toFixed(2)} ms med · p95 ${phases[key].p95Ms.toFixed(2)} ms`;
   const details = [
     `environment: node ${payload.environment.node} · ${payload.environment.platform}/${payload.environment.arch} · ${String(payload.environment.cpus)} cpus`,
     `environment fingerprint: ${payload.environment.fingerprint}`,
@@ -395,9 +349,7 @@ export function universeBenchmark(args: {
   if (args.baseline) {
     const path = resolveBaselinePath(args.baseline);
     try {
-      const baseline = perfUniverseReportSchema.parse(
-        JSON.parse(readFileSync(path, 'utf8')) as unknown,
-      );
+      const baseline = perfUniverseReportSchema.parse(JSON.parse(readFileSync(path, 'utf8')) as unknown);
       const comparison = compareTimedBaselines({
         currentFingerprint: payload.environment.fingerprint,
         baselineFingerprint: baseline.environment.fingerprint,

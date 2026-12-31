@@ -4,16 +4,11 @@ import { teamColorsOf, teamIdentityOf } from './universe-presentation-theme.ts';
 type TeamLike = Pick<FranchiseUniverseTeam, 'teamId' | 'abbreviation' | 'displayName'>;
 type IdentityLike = Pick<FranchiseUniverseTeam, 'teamId' | 'abbreviation'>;
 
-export function teamMapOf(
-  teams: readonly FranchiseUniverseTeam[],
-): Map<string, FranchiseUniverseTeam> {
+export function teamMapOf(teams: readonly FranchiseUniverseTeam[]): Map<string, FranchiseUniverseTeam> {
   return new Map(teams.map((team) => [team.teamId, team]));
 }
 
-export function teamOf(
-  teamById: ReadonlyMap<string, FranchiseUniverseTeam>,
-  teamId: string,
-): FranchiseUniverseTeam {
+export function teamOf(teamById: ReadonlyMap<string, FranchiseUniverseTeam>, teamId: string): FranchiseUniverseTeam {
   return (
     teamById.get(teamId) ?? {
       teamId: teamId as FranchiseUniverseTeam['teamId'],
@@ -36,32 +31,19 @@ function fallbackAbbr(teamId: string, fallbackName = ''): string {
 /** Canonical team presentation metadata with the neutral fallback for unknown ids. */
 export function teamMetaOf(teamId: string, team?: TeamLike | null, fallbackName = '') {
   if (team !== undefined && team !== null) {
-    return {
-      identity: teamIdentityOf(team),
-      abbr: team.abbreviation,
-      name: team.displayName,
-      colors: teamColorsOf(team.teamId),
-    };
+    return { identity: teamIdentityOf(team), abbr: team.abbreviation, name: team.displayName, colors: teamColorsOf(team.teamId) };
   }
   const abbreviation = fallbackAbbr(teamId, fallbackName);
   const colors = teamColorsOf(teamId);
   return {
-    identity: {
-      teamId: teamId as FranchiseUniverseTeam['teamId'],
-      abbreviation,
-      colors,
-    },
+    identity: { teamId: teamId as FranchiseUniverseTeam['teamId'], abbreviation, colors },
     abbr: abbreviation,
     name: fallbackName || teamId,
     colors,
   };
 }
 
-export function teamMetaFromMap(
-  teamById: ReadonlyMap<string, TeamLike>,
-  teamId: string,
-  fallbackName = '',
-) {
+export function teamMetaFromMap(teamById: ReadonlyMap<string, TeamLike>, teamId: string, fallbackName = '') {
   return teamMetaOf(teamId, teamById.get(teamId), fallbackName);
 }
 
@@ -75,11 +57,7 @@ export function teamMetaFromList(teams: readonly TeamLike[], teamId: string, fal
 
 export function identityForTeam(teamId: string, team?: IdentityLike | null, fallbackName = '') {
   if (team !== undefined && team !== null) return teamIdentityOf(team);
-  return {
-    teamId,
-    abbreviation: fallbackAbbr(teamId, fallbackName),
-    colors: teamColorsOf(teamId),
-  };
+  return { teamId, abbreviation: fallbackAbbr(teamId, fallbackName), colors: teamColorsOf(teamId) };
 }
 
 export function ownerAbbrOf(teamId: string, team?: IdentityLike | null): string {
@@ -98,10 +76,7 @@ export function movementLabel(movement: number): string {
   return 'Held its slot';
 }
 
-export function upsideLabelOf(prospect: {
-  readonly floorOverall: number;
-  readonly ceilingOverall: number;
-}): string {
+export function upsideLabelOf(prospect: { readonly floorOverall: number; readonly ceilingOverall: number }): string {
   const spread = prospect.ceilingOverall - prospect.floorOverall;
   if (spread >= 14) return 'Boom-or-bust';
   if (spread >= 9) return 'High upside';

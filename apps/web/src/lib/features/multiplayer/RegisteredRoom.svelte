@@ -18,9 +18,7 @@
 
 {#key attempt}
   {#await implementation}
-    <p class="mx-auto max-w-6xl p-6 text-sm text-muted-foreground" role="status">
-      Opening your room…
-    </p>
+    <p class="mx-auto max-w-6xl p-6 text-sm text-muted-foreground" role="status">Opening your room…</p>
   {:then Room}
     <Room {roomId} />
   {:catch error}

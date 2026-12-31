@@ -1,42 +1,100 @@
 import { describe, expect, it } from 'bun:test';
 import { buildFixtureBracket, buildLegalSimulationTeam, buildRolesTeam, seedFromString } from '@hoop-rush/test-fixtures';
-import type { ClassicDraftCatalog, ClassicDraftState, EraId, EraSimulationProfile, FixedFiveLineupEntry, FranchiseId, PlayerId, Position, SimulationPlayer } from '@hoop-rush/data-contracts';
-import { CLASSIC_DRAFT_SCHEMA_VERSION, LINEUP_STRUCTURE, commandIdSchema, contentHashSchema, eraIdSchema, franchiseIdSchema, idSchema, playerIdSchema, seedSchema } from '@hoop-rush/data-contracts';
+import type {
+  ClassicDraftCatalog,
+  ClassicDraftState,
+  EraId,
+  EraSimulationProfile,
+  FixedFiveLineupEntry,
+  FranchiseId,
+  PlayerId,
+  Position,
+  SimulationPlayer,
+} from '@hoop-rush/data-contracts';
+import {
+  CLASSIC_DRAFT_SCHEMA_VERSION,
+  LINEUP_STRUCTURE,
+  commandIdSchema,
+  contentHashSchema,
+  eraIdSchema,
+  franchiseIdSchema,
+  idSchema,
+  playerIdSchema,
+  seedSchema,
+} from '@hoop-rush/data-contracts';
 import type { FixedFiveCommand } from '@hoop-rush/data-contracts';
 const pid = (value: string): PlayerId => playerIdSchema.parse(value);
 const fid = (value: string): FranchiseId => franchiseIdSchema.parse(value);
 const eid = (value: string): EraId => eraIdSchema.parse(value);
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../../sim/kernel.ts';
-import { applyClassicBuilderCommand, createClassicDraft, createParticipantClassicDraft, repositionClassicPlayer } from '../classic/draft.ts';
-import { FIXED_FIVE_TIEBREAK_PATH, fixedFiveAutopickSeed, fixedFiveDraftSeed, fixedFiveDuelGameSeed, fixedFiveFirstPicker, fixedFiveH2HSeed, fixedFiveParticipantSeed, fixedFiveSharedGameSeed, fixedFiveTiebreakWinner } from './seeds.ts';
+import {
+  applyClassicBuilderCommand,
+  createClassicDraft,
+  createParticipantClassicDraft,
+  repositionClassicPlayer,
+} from '../classic/draft.ts';
+import {
+  FIXED_FIVE_TIEBREAK_PATH,
+  fixedFiveAutopickSeed,
+  fixedFiveDraftSeed,
+  fixedFiveDuelGameSeed,
+  fixedFiveFirstPicker,
+  fixedFiveH2HSeed,
+  fixedFiveParticipantSeed,
+  fixedFiveSharedGameSeed,
+  fixedFiveTiebreakWinner,
+} from './seeds.ts';
 import { applySandboxBuilderCommand, createSandboxBuilder, enumerateSandboxSafeMoves, type FixedFiveCandidate } from './sandbox-builder.ts';
-import { claimDuelPlayer, createDuelDraft, duelAlternationHolds, duelCurrentPicker, isDuelComplete, repositionDuelPlayer, rerollDuel, type DuelDraftPick, type DuelDraftState } from './duel.ts';
-import { claimSandboxDuelPlayer, createSandboxDuelDraft, repositionSandboxDuelPlayer, sandboxDuelPicker, sandboxDuelSnakeOrderHolds, type SandboxDuelPick, type SandboxDuelState } from './sandbox-duel.ts';
+import {
+  claimDuelPlayer,
+  createDuelDraft,
+  duelAlternationHolds,
+  duelCurrentPicker,
+  isDuelComplete,
+  repositionDuelPlayer,
+  rerollDuel,
+  type DuelDraftPick,
+  type DuelDraftState,
+} from './duel.ts';
+import {
+  claimSandboxDuelPlayer,
+  createSandboxDuelDraft,
+  repositionSandboxDuelPlayer,
+  sandboxDuelPicker,
+  sandboxDuelSnakeOrderHolds,
+  type SandboxDuelPick,
+  type SandboxDuelState,
+} from './sandbox-duel.ts';
 import { chooseAutopick, chooseSandboxAutopicksUntilFull, enumerateSandboxDuelSafeMoves, enumerateClassicSafeMoves } from './timeout.ts';
-import { findWeakestOpponent, h2hGameNumbersFor, simulateRecordedShared82H2HGame, shared82GameEvents, simulateShared82 } from './shared82.ts';
-import { duelGameEvents, duelGameSimulationInput, duelHomeParticipantId, simulateDuelSeries, simulateRecordedDuelGame } from './duel-sim.ts';
-import { fixedFiveDuelGameInputDigest, fixedFiveDuelGameResultDigest, fixedFiveDuelGameTapeDigest, fixedFiveResultDigest } from './digest.ts';
+import {
+  findWeakestOpponent,
+  h2hGameNumbersFor,
+  simulateRecordedShared82H2HGame,
+  shared82GameEvents,
+  simulateShared82,
+} from './shared82.ts';
+import {
+  duelGameEvents,
+  duelGameSimulationInput,
+  duelHomeParticipantId,
+  simulateDuelSeries,
+  simulateRecordedDuelGame,
+} from './duel-sim.ts';
+import {
+  fixedFiveDuelGameInputDigest,
+  fixedFiveDuelGameResultDigest,
+  fixedFiveDuelGameTapeDigest,
+  fixedFiveResultDigest,
+} from './digest.ts';
 import { verifyFixedFiveCompetition } from './verification.ts';
 const context = createEngineContext();
 const ROOT = seedSchema.parse(seedFromString('fixed-five-golden'));
 function candidatePool(): FixedFiveCandidate[] {
-  const defs: Array<{
-    playerId: string;
-    positions: FixedFiveCandidate['positions'];
-    score: number;
-    franchiseId: string;
-    eraId: string;
-  }> = [
+  const defs: Array<{ playerId: string; positions: FixedFiveCandidate['positions']; score: number; franchiseId: string; eraId: string }> = [
     { playerId: pid(`p-g1`), positions: ['PG'], score: 90, franchiseId: 'lakers', eraId: '1990s' },
     { playerId: pid(`p-g2`), positions: ['SG'], score: 88, franchiseId: 'lakers', eraId: '1990s' },
-    {
-      playerId: 'p-g3',
-      positions: ['PG', 'SG'],
-      score: 85,
-      franchiseId: 'celtics',
-      eraId: '1990s',
-    },
+    { playerId: 'p-g3', positions: ['PG', 'SG'], score: 85, franchiseId: 'celtics', eraId: '1990s' },
     { playerId: pid(`p-f1`), positions: ['SF'], score: 87, franchiseId: 'bulls', eraId: '1990s' },
     { playerId: pid(`p-f2`), positions: ['PF'], score: 86, franchiseId: 'bulls', eraId: '1990s' },
     { playerId: 'p-f3', positions: ['SF', 'PF'], score: 84, franchiseId: 'heat', eraId: '2000s' },
@@ -56,10 +114,7 @@ function classicCatalog(): ClassicDraftCatalog {
   const entry = (
     franchiseId: string,
     eraId: string,
-    players: Array<{
-      playerId: string;
-      positions: Position[];
-    }>,
+    players: Array<{ playerId: string; positions: Position[] }>,
   ): ClassicDraftCatalog[number] => ({
     franchiseId: fid(franchiseId),
     eraId: eid(eraId),
@@ -108,10 +163,7 @@ function duelCatalog(): ClassicDraftCatalog {
   }
   return catalog;
 }
-function duelPool(): {
-  pool: FixedFiveCandidate[];
-  byId: Map<string, FixedFiveCandidate>;
-} {
+function duelPool(): { pool: FixedFiveCandidate[]; byId: Map<string, FixedFiveCandidate> } {
   const pool: FixedFiveCandidate[] = [];
   for (let n = 1; n <= 12; n += 1) {
     pool.push(
@@ -159,10 +211,7 @@ function duelPool(): {
   }
   return { pool, byId: new Map(pool.map((c) => [c.playerId, c])) };
 }
-function slotForPosition(
-  positions: FixedFiveCandidate['positions'],
-  used: Set<number>,
-): 0 | 1 | 2 | 3 | 4 {
+function slotForPosition(positions: FixedFiveCandidate['positions'], used: Set<number>): 0 | 1 | 2 | 3 | 4 {
   for (const s of [0, 1, 2, 3, 4] as const) {
     if (used.has(s)) continue;
     if (positions.includes(LINEUP_STRUCTURE[s])) return s;
@@ -195,13 +244,7 @@ describe('sandbox builder', () => {
   it('rejects illegal slot assignments on the same path solo and multiplayer share', () => {
     const pool = candidatePool();
     const state = createSandboxBuilder();
-    expect(() =>
-      applySandboxBuilderCommand(state, pool, {
-        kind: 'sandbox-place',
-        playerId: pid(`p-c1`),
-        slotIndex: 0,
-      }),
-    ).toThrow();
+    expect(() => applySandboxBuilderCommand(state, pool, { kind: 'sandbox-place', playerId: pid(`p-c1`), slotIndex: 0 })).toThrow();
   });
   it('enumerates only feasible safe moves', () => {
     const pool = candidatePool();
@@ -267,11 +310,7 @@ describe('sandbox builder', () => {
       locked: false,
     };
 
-    const moved = applySandboxBuilderCommand(state, pool, {
-      kind: 'sandbox-reposition',
-      playerId: pid('a'),
-      slotIndex: 2,
-    });
+    const moved = applySandboxBuilderCommand(state, pool, { kind: 'sandbox-reposition', playerId: pid('a'), slotIndex: 2 });
 
     expect(moved.placements).toEqual([
       { playerId: pid('d'), slotIndex: 0 },
@@ -286,28 +325,14 @@ describe('classic reducer', () => {
   it('wraps solo draft functions without changing default behavior', () => {
     const catalog = classicCatalog();
     const seed = fixedFiveDraftSeed(ROOT, 'p1');
-    const solo = createParticipantClassicDraft(
-      'draft-p1',
-      'ratings',
-      seed,
-      'data-v1',
-      catalog,
-      context,
-    );
+    const solo = createParticipantClassicDraft('draft-p1', 'ratings', seed, 'data-v1', catalog, context);
     expect(solo.roll).not.toBeNull();
     expect(solo.seed).toBe(seed);
   });
   it('supports an optional eligibility policy', () => {
     const catalog = classicCatalog();
     const seed = fixedFiveDraftSeed(ROOT, 'p1');
-    const state = createParticipantClassicDraft(
-      'draft-p1',
-      'ratings',
-      seed,
-      'data-v1',
-      catalog,
-      context,
-    );
+    const state = createParticipantClassicDraft('draft-p1', 'ratings', seed, 'data-v1', catalog, context);
     const rerolled = applyClassicBuilderCommand(
       state,
       catalog,
@@ -319,31 +344,11 @@ describe('classic reducer', () => {
   });
   it('repositions Classic picks through a deep legal chain', () => {
     const deepCatalog: ClassicDraftCatalog = [
-      {
-        franchiseId: fid('lakers'),
-        eraId: eid('1990s'),
-        players: [{ playerId: pid('a'), positions: ['PG', 'SF'] }],
-      },
-      {
-        franchiseId: fid('lakers'),
-        eraId: eid('2010s'),
-        players: [{ playerId: pid('e'), positions: ['SG'] }],
-      },
-      {
-        franchiseId: fid('bulls'),
-        eraId: eid('1990s'),
-        players: [{ playerId: pid('b'), positions: ['SF', 'PF'] }],
-      },
-      {
-        franchiseId: fid('celtics'),
-        eraId: eid('1990s'),
-        players: [{ playerId: pid('c'), positions: ['PF', 'C'] }],
-      },
-      {
-        franchiseId: fid('heat'),
-        eraId: eid('2000s'),
-        players: [{ playerId: pid('d'), positions: ['C', 'PG'] }],
-      },
+      { franchiseId: fid('lakers'), eraId: eid('1990s'), players: [{ playerId: pid('a'), positions: ['PG', 'SF'] }] },
+      { franchiseId: fid('lakers'), eraId: eid('2010s'), players: [{ playerId: pid('e'), positions: ['SG'] }] },
+      { franchiseId: fid('bulls'), eraId: eid('1990s'), players: [{ playerId: pid('b'), positions: ['SF', 'PF'] }] },
+      { franchiseId: fid('celtics'), eraId: eid('1990s'), players: [{ playerId: pid('c'), positions: ['PF', 'C'] }] },
+      { franchiseId: fid('heat'), eraId: eid('2000s'), players: [{ playerId: pid('d'), positions: ['C', 'PG'] }] },
     ];
     const base = createParticipantClassicDraft(
       'deep-reposition',
@@ -359,50 +364,15 @@ describe('classic reducer', () => {
       round: 5,
       roll: null,
       picks: [
-        {
-          round: 1,
-          playerId: pid('a'),
-          franchiseId: fid('lakers'),
-          eraId: eid('1990s'),
-          slotIndex: 0,
-        },
-        {
-          round: 2,
-          playerId: pid('e'),
-          franchiseId: fid('lakers'),
-          eraId: eid('2010s'),
-          slotIndex: 1,
-        },
-        {
-          round: 3,
-          playerId: pid('b'),
-          franchiseId: fid('bulls'),
-          eraId: eid('1990s'),
-          slotIndex: 2,
-        },
-        {
-          round: 4,
-          playerId: pid('c'),
-          franchiseId: fid('celtics'),
-          eraId: eid('1990s'),
-          slotIndex: 3,
-        },
-        {
-          round: 5,
-          playerId: pid('d'),
-          franchiseId: fid('heat'),
-          eraId: eid('2000s'),
-          slotIndex: 4,
-        },
+        { round: 1, playerId: pid('a'), franchiseId: fid('lakers'), eraId: eid('1990s'), slotIndex: 0 },
+        { round: 2, playerId: pid('e'), franchiseId: fid('lakers'), eraId: eid('2010s'), slotIndex: 1 },
+        { round: 3, playerId: pid('b'), franchiseId: fid('bulls'), eraId: eid('1990s'), slotIndex: 2 },
+        { round: 4, playerId: pid('c'), franchiseId: fid('celtics'), eraId: eid('1990s'), slotIndex: 3 },
+        { round: 5, playerId: pid('d'), franchiseId: fid('heat'), eraId: eid('2000s'), slotIndex: 4 },
       ],
     };
 
-    const moved = applyClassicBuilderCommand(
-      state,
-      deepCatalog,
-      { kind: 'classic-reposition', playerId: pid('a'), slotIndex: 2 },
-      context,
-    );
+    const moved = applyClassicBuilderCommand(state, deepCatalog, { kind: 'classic-reposition', playerId: pid('a'), slotIndex: 2 }, context);
 
     expect(moved.picks.map((pick) => [pick.playerId, pick.slotIndex])).toEqual([
       [pid('a'), 2],
@@ -423,13 +393,9 @@ describe('duel draft', () => {
       const picker = duelCurrentPicker(state);
       const roll = state.currentRoll;
       if (!roll) throw new Error('duel draft is missing its roll');
-      const entry = catalog.find(
-        (e) => e.franchiseId === roll.franchiseId && e.eraId === roll.eraId,
-      );
+      const entry = catalog.find((e) => e.franchiseId === roll.franchiseId && e.eraId === roll.eraId);
       expect(entry).toBeDefined();
-      const used = new Set<number>(
-        state.picks.filter((p) => p.participantId === picker).map((p) => p.slotIndex),
-      );
+      const used = new Set<number>(state.picks.filter((p) => p.participantId === picker).map((p) => p.slotIndex));
       const claimed = new Set(state.claimedVersionIds);
       const option = entry?.players.find((p) => {
         const candidate = byId.get(p.playerId);
@@ -448,13 +414,7 @@ describe('duel draft', () => {
       const candidate = byId.get(option.playerId);
       const positions = candidate?.positions ?? option.positions;
       const slot = slotForPosition(positions, used);
-      state = claimDuelPlayer(
-        state,
-        catalog,
-        byId,
-        { playerId: option.playerId, slotIndex: slot, actor: picker },
-        context,
-      );
+      state = claimDuelPlayer(state, catalog, byId, { playerId: option.playerId, slotIndex: slot, actor: picker }, context);
     }
     expect(isDuelComplete(state)).toBe(true);
     expect(duelAlternationHolds(state)).toBe(true);
@@ -469,9 +429,7 @@ describe('duel draft', () => {
     let state = createDuelDraft(ROOT, catalog, byId, context, 'p1');
     const picker = duelCurrentPicker(state);
     state = rerollDuel(state, catalog, byId, 'franchise', picker, context);
-    expect(() =>
-      rerollDuel(state, catalog, byId, 'franchise', duelCurrentPicker(state), context),
-    ).toThrow();
+    expect(() => rerollDuel(state, catalog, byId, 'franchise', duelCurrentPicker(state), context)).toThrow();
   });
 });
 describe('sandbox snake draft', () => {
@@ -480,18 +438,7 @@ describe('sandbox snake draft', () => {
     let state = createSandboxDuelDraft(ROOT);
     const first = state.firstPicker;
     const other = first === 'p1' ? 'p2' : 'p1';
-    const expectedOrder: ('p1' | 'p2')[] = [
-      first,
-      other,
-      other,
-      first,
-      first,
-      other,
-      other,
-      first,
-      first,
-      other,
-    ];
+    const expectedOrder: ('p1' | 'p2')[] = [first, other, other, first, first, other, other, first, first, other];
 
     for (let i = 0; i < expectedOrder.length; i += 1) {
       const actor = expectedOrder[i];
@@ -517,9 +464,7 @@ describe('sandbox snake draft', () => {
     const openState = createSandboxDuelDraft(ROOT);
     const firstCandidate = pool.find((candidate) => candidate.playerId === firstPick.playerId);
     if (!firstCandidate) throw new Error('sandbox snake test is missing its first candidate');
-    const mismatchedCandidate = pool.find(
-      (candidate) => candidate.playerId !== firstCandidate.playerId,
-    );
+    const mismatchedCandidate = pool.find((candidate) => candidate.playerId !== firstCandidate.playerId);
     if (!mismatchedCandidate) throw new Error('sandbox snake test is missing a second candidate');
     expect(() =>
       claimSandboxDuelPlayer(openState, pool, {
@@ -529,10 +474,7 @@ describe('sandbox snake draft', () => {
         actor: first,
       }),
     ).toThrow(/unknown player/);
-    const variant = {
-      ...firstCandidate,
-      playerVersionId: `${firstCandidate.playerVersionId}-variant`,
-    };
+    const variant = { ...firstCandidate, playerVersionId: `${firstCandidate.playerVersionId}-variant` };
     const variantPool = [variant, ...pool];
     const claimed = claimSandboxDuelPlayer(openState, variantPool, {
       playerId: firstCandidate.playerId,
@@ -558,13 +500,8 @@ describe('multiplayer repositioning', () => {
     { playerId: pid('r-c'), positions: ['PF', 'C'] },
     { playerId: pid('r-d'), positions: ['C', 'PG'] },
   ];
-  function chainAssets(): {
-    catalog: ClassicDraftCatalog;
-    byId: Map<string, FixedFiveCandidate>;
-  } {
-    const catalog: ClassicDraftCatalog = [
-      { franchiseId: fid('lakers'), eraId: eid('1990s'), players: chainPlayers },
-    ];
+  function chainAssets(): { catalog: ClassicDraftCatalog; byId: Map<string, FixedFiveCandidate> } {
+    const catalog: ClassicDraftCatalog = [{ franchiseId: fid('lakers'), eraId: eid('1990s'), players: chainPlayers }];
     const pool: FixedFiveCandidate[] = chainPlayers.map((player, index) => ({
       playerId: player.playerId,
       playerVersionId: `pv-${player.playerId}`,
@@ -575,12 +512,7 @@ describe('multiplayer repositioning', () => {
     }));
     return { catalog, byId: new Map(pool.map((candidate) => [candidate.playerId, candidate])) };
   }
-  function duelPick(
-    ordinal: number,
-    participantId: 'p1' | 'p2',
-    playerId: string,
-    slotIndex: 0 | 1 | 2 | 3 | 4,
-  ): DuelDraftPick {
+  function duelPick(ordinal: number, participantId: 'p1' | 'p2', playerId: string, slotIndex: 0 | 1 | 2 | 3 | 4): DuelDraftPick {
     return {
       pickOrdinal: ordinal,
       participantId,
@@ -591,19 +523,8 @@ describe('multiplayer repositioning', () => {
       slotIndex,
     };
   }
-  function sandboxPick(
-    ordinal: number,
-    participantId: 'p1' | 'p2',
-    playerId: string,
-    slotIndex: 0 | 1 | 2 | 3 | 4,
-  ): SandboxDuelPick {
-    return {
-      pickOrdinal: ordinal,
-      participantId,
-      playerId: pid(playerId),
-      playerVersionId: `pv-${playerId}`,
-      slotIndex,
-    };
+  function sandboxPick(ordinal: number, participantId: 'p1' | 'p2', playerId: string, slotIndex: 0 | 1 | 2 | 3 | 4): SandboxDuelPick {
+    return { pickOrdinal: ordinal, participantId, playerId: pid(playerId), playerVersionId: `pv-${playerId}`, slotIndex };
   }
   const rerollTokens = { franchiseSpent: false, eraSpent: false };
   it('repositions a duel player through a deep chain without changing the turn', () => {
@@ -626,11 +547,7 @@ describe('multiplayer repositioning', () => {
       status: 'drafting',
     };
     expect(duelCurrentPicker(state)).toBe('p2');
-    const moved = repositionDuelPlayer(state, catalog, byId, {
-      playerId: pid('r-a'),
-      slotIndex: 2,
-      actor: 'p1',
-    });
+    const moved = repositionDuelPlayer(state, catalog, byId, { playerId: pid('r-a'), slotIndex: 2, actor: 'p1' });
     expect(moved.picks.map((pick) => [pick.playerId, pick.slotIndex])).toEqual([
       [pid('r-a'), 2],
       [pid('r-e'), 1],
@@ -657,26 +574,14 @@ describe('multiplayer repositioning', () => {
       rerolls: { p1: { ...rerollTokens }, p2: { ...rerollTokens } },
       status: 'drafting',
     };
+    expect(() => repositionDuelPlayer(state, catalog, byId, { playerId: pid('r-e'), slotIndex: 3, actor: 'p1' })).toThrow(
+      /not on p1's five/,
+    );
+    expect(() => repositionDuelPlayer(state, catalog, byId, { playerId: pid('r-a'), slotIndex: 1, actor: 'p1' })).toThrow(
+      /cannot play slot/,
+    );
     expect(() =>
-      repositionDuelPlayer(state, catalog, byId, {
-        playerId: pid('r-e'),
-        slotIndex: 3,
-        actor: 'p1',
-      }),
-    ).toThrow(/not on p1's five/);
-    expect(() =>
-      repositionDuelPlayer(state, catalog, byId, {
-        playerId: pid('r-a'),
-        slotIndex: 1,
-        actor: 'p1',
-      }),
-    ).toThrow(/cannot play slot/);
-    expect(() =>
-      repositionDuelPlayer({ ...state, status: 'complete' }, catalog, byId, {
-        playerId: pid('r-a'),
-        slotIndex: 2,
-        actor: 'p1',
-      }),
+      repositionDuelPlayer({ ...state, status: 'complete' }, catalog, byId, { playerId: pid('r-a'), slotIndex: 2, actor: 'p1' }),
     ).toThrow(/requires a drafting state/);
   });
   it('repositions and displaces sandbox snake picks while preserving feasibility', () => {
@@ -695,11 +600,7 @@ describe('multiplayer repositioning', () => {
       ],
       status: 'drafting',
     };
-    const moved = repositionSandboxDuelPlayer(state, pool, {
-      playerId: pid('p-g3'),
-      slotIndex: 1,
-      actor: 'p1',
-    });
+    const moved = repositionSandboxDuelPlayer(state, pool, { playerId: pid('p-g3'), slotIndex: 1, actor: 'p1' });
     expect(moved.picks.map((pick) => [pick.playerId, pick.slotIndex])).toEqual([
       [pid('p-g3'), 1],
       [pid('p-g1'), 0],
@@ -732,55 +633,17 @@ describe('multiplayer repositioning', () => {
       roll: null,
       rerolls: { franchiseSpent: false, eraSpent: false },
       picks: [
-        {
-          round: 1,
-          playerId: pid('r-a'),
-          franchiseId: fid('lakers'),
-          eraId: eid('1990s'),
-          slotIndex: 0,
-        },
-        {
-          round: 2,
-          playerId: pid('r-e'),
-          franchiseId: fid('lakers'),
-          eraId: eid('1990s'),
-          slotIndex: 1,
-        },
-        {
-          round: 3,
-          playerId: pid('r-b'),
-          franchiseId: fid('lakers'),
-          eraId: eid('1990s'),
-          slotIndex: 2,
-        },
-        {
-          round: 4,
-          playerId: pid('r-c'),
-          franchiseId: fid('lakers'),
-          eraId: eid('1990s'),
-          slotIndex: 3,
-        },
-        {
-          round: 5,
-          playerId: pid('r-d'),
-          franchiseId: fid('lakers'),
-          eraId: eid('1990s'),
-          slotIndex: 4,
-        },
+        { round: 1, playerId: pid('r-a'), franchiseId: fid('lakers'), eraId: eid('1990s'), slotIndex: 0 },
+        { round: 2, playerId: pid('r-e'), franchiseId: fid('lakers'), eraId: eid('1990s'), slotIndex: 1 },
+        { round: 3, playerId: pid('r-b'), franchiseId: fid('lakers'), eraId: eid('1990s'), slotIndex: 2 },
+        { round: 4, playerId: pid('r-c'), franchiseId: fid('lakers'), eraId: eid('1990s'), slotIndex: 3 },
+        { round: 5, playerId: pid('r-d'), franchiseId: fid('lakers'), eraId: eid('1990s'), slotIndex: 4 },
       ],
     };
-    expect(() =>
-      repositionClassicPlayer(
-        state,
-        catalog,
-        { playerId: pid('r-a'), slotIndex: 2 },
-        { requireDrafting: true },
-      ),
-    ).toThrow(/requires a drafting state/);
-    const moved = repositionClassicPlayer(state, catalog, {
-      playerId: pid('r-a'),
-      slotIndex: 2,
-    });
+    expect(() => repositionClassicPlayer(state, catalog, { playerId: pid('r-a'), slotIndex: 2 }, { requireDrafting: true })).toThrow(
+      /requires a drafting state/,
+    );
+    const moved = repositionClassicPlayer(state, catalog, { playerId: pid('r-a'), slotIndex: 2 });
     expect(moved.picks.map((pick) => [pick.playerId, pick.slotIndex])).toEqual([
       [pid('r-a'), 2],
       [pid('r-e'), 1],
@@ -790,9 +653,7 @@ describe('multiplayer repositioning', () => {
     ]);
   });
   it('rejects sandbox snake repositions that lose completion feasibility', () => {
-    const tinyPool = candidatePool().filter((candidate) =>
-      ['p-g3', 'p-f1', 'p-c1'].includes(candidate.playerId),
-    );
+    const tinyPool = candidatePool().filter((candidate) => ['p-g3', 'p-f1', 'p-c1'].includes(candidate.playerId));
     const state: SandboxDuelState = {
       rootSeed: ROOT,
       firstPicker: 'p1',
@@ -801,20 +662,14 @@ describe('multiplayer repositioning', () => {
       picks: [sandboxPick(0, 'p1', 'p-g3', 1), sandboxPick(1, 'p1', 'p-f1', 2)],
       status: 'drafting',
     };
-    expect(() =>
-      repositionSandboxDuelPlayer(state, tinyPool, {
-        playerId: pid('p-g3'),
-        slotIndex: 0,
-        actor: 'p1',
-      }),
-    ).toThrow(/no legal completion/);
+    expect(() => repositionSandboxDuelPlayer(state, tinyPool, { playerId: pid('p-g3'), slotIndex: 0, actor: 'p1' })).toThrow(
+      /no legal completion/,
+    );
   });
 });
 describe('timeout autopick', () => {
   it('ranks by selectionScore desc, versionId asc, slot asc and draws from top eight', () => {
-    const single = [
-      { playerId: pid('c'), playerVersionId: 'pv-c', slotIndex: 0 as const, selectionScore: 90 },
-    ];
+    const single = [{ playerId: pid('c'), playerVersionId: 'pv-c', slotIndex: 0 as const, selectionScore: 90 }];
     expect(chooseAutopick(ROOT, 'duel', 'p1', 0, single).playerId).toBe(pid('c'));
     const candidates = [
       { playerId: pid('a'), playerVersionId: 'pv-b', slotIndex: 1 as const, selectionScore: 80 },
@@ -839,35 +694,17 @@ describe('timeout autopick', () => {
   });
   it('repeats sandbox autopicks until full then locks', () => {
     const pool = candidatePool();
-    const picks = chooseSandboxAutopicksUntilFull(
-      ROOT,
-      'sandbox-shared-82',
-      'p1',
-      0,
-      pool,
-      createSandboxBuilder(),
-    );
+    const picks = chooseSandboxAutopicksUntilFull(ROOT, 'sandbox-shared-82', 'p1', 0, pool, createSandboxBuilder());
     expect(picks.length).toBe(5);
     let state = createSandboxBuilder();
     for (const pick of picks) {
-      state = applySandboxBuilderCommand(state, pool, {
-        kind: 'sandbox-place',
-        playerId: pick.playerId,
-        slotIndex: pick.slotIndex,
-      });
+      state = applySandboxBuilderCommand(state, pool, { kind: 'sandbox-place', playerId: pick.playerId, slotIndex: pick.slotIndex });
     }
     state = applySandboxBuilderCommand(state, pool, { kind: 'sandbox-lock' });
     expect(state.locked).toBe(true);
   });
   it('uses the rootSeed/timeout-autopick/mode/participant/pickOrdinal path', () => {
-    const candidates = [
-      {
-        playerId: pid('p-g1'),
-        playerVersionId: 'pv-p-g1',
-        slotIndex: 0 as const,
-        selectionScore: 90,
-      },
-    ];
+    const candidates = [{ playerId: pid('p-g1'), playerVersionId: 'pv-p-g1', slotIndex: 0 as const, selectionScore: 90 }];
     const pick = chooseAutopick(ROOT, 'classic-shared-82', 'p2', 3, candidates);
     expect(pick.seedPath).toBe('rootSeed/timeout-autopick/classic-shared-82/p2/3');
   });
@@ -881,19 +718,14 @@ describe('shared82 linked gauntlets', () => {
     const p1Team = buildLegalSimulationTeam({ teamId: 'p1', displayName: 'P1' });
     const p2Team = buildLegalSimulationTeam({ teamId: 'p2', displayName: 'P2' });
     const profile: EraSimulationProfile = DEFAULT_ERA_SIM_PROFILE;
-    const out = simulateShared82(
-      { p1Team, p2Team, bracket, profile, rootSeed: ROOT, dataVersion: 'data-v1' },
-      context,
-    );
+    const out = simulateShared82({ p1Team, p2Team, bracket, profile, rootSeed: ROOT, dataVersion: 'data-v1' }, context);
     expect(out.p1Games.length).toBe(82);
     expect(out.p2Games.length).toBe(82);
     expect(out.result.gamesPerParticipant).toBe(82);
     expect(out.uniqueSimulations).toBe(82 + 82 - h2h.length);
     expect(out.result.h2hGameNumbers).toEqual(h2h);
     expect(out.result.weakestReplacedOpponentId).toBe(weakest.opponentId);
-    const remaining = bracket.opponents
-      .map((o) => o.opponentId)
-      .filter((id) => id !== weakest.opponentId);
+    const remaining = bracket.opponents.map((o) => o.opponentId).filter((id) => id !== weakest.opponentId);
     expect(remaining.length).toBe(29);
     for (const game of out.p1Games) {
       if (h2h.includes(game.gameNumber)) {
@@ -911,14 +743,8 @@ describe('shared82 linked gauntlets', () => {
     const p1Team = buildLegalSimulationTeam({ teamId: 'p1', displayName: 'P1' });
     const p2Team = buildLegalSimulationTeam({ teamId: 'p2', displayName: 'P2' });
     const profile: EraSimulationProfile = DEFAULT_ERA_SIM_PROFILE;
-    const first = simulateShared82(
-      { p1Team, p2Team, bracket, profile, rootSeed: ROOT, dataVersion: 'data-v1' },
-      context,
-    );
-    const second = simulateShared82(
-      { p1Team, p2Team, bracket, profile, rootSeed: ROOT, dataVersion: 'data-v1' },
-      context,
-    );
+    const first = simulateShared82({ p1Team, p2Team, bracket, profile, rootSeed: ROOT, dataVersion: 'data-v1' }, context);
+    const second = simulateShared82({ p1Team, p2Team, bracket, profile, rootSeed: ROOT, dataVersion: 'data-v1' }, context);
     expect(JSON.stringify(first.result)).toBe(JSON.stringify(second.result));
   });
 });
@@ -926,10 +752,7 @@ describe('duel series', () => {
   it('stops immediately at four wins and derives seeds per game', () => {
     const p1Team = buildLegalSimulationTeam({ teamId: 'p1', displayName: 'P1' });
     const p2Team = buildLegalSimulationTeam({ teamId: 'p2', displayName: 'P2' });
-    const out = simulateDuelSeries(
-      { p1Team, p2Team, profile: DEFAULT_ERA_SIM_PROFILE, rootSeed: ROOT, dataVersion: 'data-v1' },
-      context,
-    );
+    const out = simulateDuelSeries({ p1Team, p2Team, profile: DEFAULT_ERA_SIM_PROFILE, rootSeed: ROOT, dataVersion: 'data-v1' }, context);
     expect(out.result.games.length).toBeGreaterThanOrEqual(4);
     expect(out.result.games.length).toBeLessThanOrEqual(7);
     expect([out.result.p1Wins, out.result.p2Wins].includes(4)).toBe(true);
@@ -937,20 +760,13 @@ describe('duel series', () => {
     for (const game of out.result.games) {
       expect(game.seed).toBe(fixedFiveDuelGameSeed(ROOT, game.gameNumber));
     }
-    const again = simulateDuelSeries(
-      { p1Team, p2Team, profile: DEFAULT_ERA_SIM_PROFILE, rootSeed: ROOT, dataVersion: 'data-v1' },
-      context,
-    );
+    const again = simulateDuelSeries({ p1Team, p2Team, profile: DEFAULT_ERA_SIM_PROFILE, rootSeed: ROOT, dataVersion: 'data-v1' }, context);
     expect(JSON.stringify(out.result)).toBe(JSON.stringify(again.result));
   });
 });
 describe('recorded duel games', () => {
   it('records each played game identically to the bulk series for both draft styles', () => {
-    const configs: Array<{
-      label: string;
-      p1Team: SimulationPlayer[];
-      p2Team: SimulationPlayer[];
-    }> = [
+    const configs: Array<{ label: string; p1Team: SimulationPlayer[]; p2Team: SimulationPlayer[] }> = [
       {
         label: 'classic',
         p1Team: buildLegalSimulationTeam({ teamId: 'p1', displayName: 'P1' }).players,
@@ -980,19 +796,11 @@ describe('recorded duel games', () => {
         expect(recorded.result.home.teamId).toBe(recorded.homeParticipantId);
         expect(recorded.result.away.teamId).toBe(recorded.awayParticipantId);
         expect(recorded.tape.length).toBeGreaterThan(0);
-        const inputDigest = fixedFiveDuelGameInputDigest(
-          duelGameSimulationInput(input, game.gameNumber),
-        );
+        const inputDigest = fixedFiveDuelGameInputDigest(duelGameSimulationInput(input, game.gameNumber));
         const repeat = simulateRecordedDuelGame(input, game.gameNumber, context);
-        expect(fixedFiveDuelGameInputDigest(duelGameSimulationInput(input, game.gameNumber))).toBe(
-          inputDigest,
-        );
-        expect(fixedFiveDuelGameResultDigest(repeat.result)).toBe(
-          fixedFiveDuelGameResultDigest(recorded.result),
-        );
-        expect(fixedFiveDuelGameTapeDigest(repeat.tape)).toBe(
-          fixedFiveDuelGameTapeDigest(recorded.tape),
-        );
+        expect(fixedFiveDuelGameInputDigest(duelGameSimulationInput(input, game.gameNumber))).toBe(inputDigest);
+        expect(fixedFiveDuelGameResultDigest(repeat.result)).toBe(fixedFiveDuelGameResultDigest(recorded.result));
+        expect(fixedFiveDuelGameTapeDigest(repeat.tape)).toBe(fixedFiveDuelGameTapeDigest(recorded.tape));
       }
     }
   });
@@ -1002,14 +810,7 @@ describe('fixed-five generator parity', () => {
     const bracket = buildFixtureBracket();
     const p1Team = buildLegalSimulationTeam({ teamId: 'p1', displayName: 'P1' });
     const p2Team = buildLegalSimulationTeam({ teamId: 'p2', displayName: 'P2' });
-    const input = {
-      p1Team,
-      p2Team,
-      bracket,
-      profile: DEFAULT_ERA_SIM_PROFILE,
-      rootSeed: ROOT,
-      dataVersion: 'data-v1',
-    };
+    const input = { p1Team, p2Team, bracket, profile: DEFAULT_ERA_SIM_PROFILE, rootSeed: ROOT, dataVersion: 'data-v1' };
     const events = [...shared82GameEvents(input, context)];
     const bulk = simulateShared82(input, context);
     const weakest = findWeakestOpponent(bracket);
@@ -1036,31 +837,18 @@ describe('fixed-five generator parity', () => {
     const bracket = buildFixtureBracket();
     const p1Team = buildLegalSimulationTeam({ teamId: 'p1', displayName: 'P1' });
     const p2Team = buildLegalSimulationTeam({ teamId: 'p2', displayName: 'P2' });
-    const input = {
-      p1Team,
-      p2Team,
-      bracket,
-      profile: DEFAULT_ERA_SIM_PROFILE,
-      rootSeed: ROOT,
-      dataVersion: 'data-v1',
-    };
+    const input = { p1Team, p2Team, bracket, profile: DEFAULT_ERA_SIM_PROFILE, rootSeed: ROOT, dataVersion: 'data-v1' };
     const ordinary = [...shared82GameEvents(input, context)];
     const recorded = [...shared82GameEvents(input, context, 1, { recordH2H: true })];
     expect(recorded.map((event) => event.game)).toStrictEqual(ordinary.map((event) => event.game));
-    expect(
-      recorded.filter((event) => event.tag !== 'h2h').every((event) => !('tape' in event)),
-    ).toBe(true);
+    expect(recorded.filter((event) => event.tag !== 'h2h').every((event) => !('tape' in event))).toBe(true);
     const h2hNumbers = h2hGameNumbersFor(bracket, findWeakestOpponent(bracket).opponentId);
     for (const gameNumber of h2hNumbers) {
-      const event = recorded.find(
-        (entry) => entry.tag === 'h2h' && entry.game.gameNumber === gameNumber,
-      );
+      const event = recorded.find((entry) => entry.tag === 'h2h' && entry.game.gameNumber === gameNumber);
       expect(event?.tag).toBe('h2h');
       if (!event || event.tag !== 'h2h') throw new Error(`missing H2H game ${String(gameNumber)}`);
       expect(event.tape?.length).toBeGreaterThan(0);
-      expect(simulateRecordedShared82H2HGame(input, gameNumber, context).result).toStrictEqual(
-        event.game,
-      );
+      expect(simulateRecordedShared82H2HGame(input, gameNumber, context).result).toStrictEqual(event.game);
     }
   });
   it('yields duel games that rebuild the bulk series including the early stop', () => {
@@ -1185,24 +973,11 @@ describe('competition verification receipts', () => {
     const p1Team = buildLegalSimulationTeam({ teamId: 'p1', displayName: 'P1' });
     const p2Team = buildLegalSimulationTeam({ teamId: 'p2', displayName: 'P2' });
     const out = simulateShared82(
-      {
-        p1Team,
-        p2Team,
-        bracket,
-        profile: DEFAULT_ERA_SIM_PROFILE,
-        rootSeed: ROOT,
-        dataVersion: 'data-v1',
-      },
+      { p1Team, p2Team, bracket, profile: DEFAULT_ERA_SIM_PROFILE, rootSeed: ROOT, dataVersion: 'data-v1' },
       context,
     );
     const lineups = { p1: lineupEntryOf(p1Team.players), p2: lineupEntryOf(p2Team.players) };
-    const resultDigest = fixedFiveResultDigest({
-      rootSeed: ROOT,
-      versions: VERSIONS,
-      lineups,
-      acceptedCommands: [],
-      result: out.result,
-    });
+    const resultDigest = fixedFiveResultDigest({ rootSeed: ROOT, versions: VERSIONS, lineups, acceptedCommands: [], result: out.result });
     return { bracket, lineups, out, resultDigest };
   })();
   it('issues a receipt for a recomputation that matches the submitted result', () => {
@@ -1252,9 +1027,7 @@ describe('competition verification receipts', () => {
       result: {
         ...base.result,
         participants: base.result.participants.map((participant, index) =>
-          index === 0
-            ? { ...participant, wins: participant.wins - 1, losses: participant.losses + 1 }
-            : participant,
+          index === 0 ? { ...participant, wins: participant.wins - 1, losses: participant.losses + 1 } : participant,
         ),
       } as typeof base.result,
     };
@@ -1263,19 +1036,13 @@ describe('competition verification receipts', () => {
     if (resultCheck.ok) throw new Error('expected rejection');
     expect(resultCheck.failures.join('; ')).toMatch(/recomputed shared-82 result/);
 
-    const digestCheck = verifyFixedFiveCompetition(
-      { ...base, resultDigest: contentHashSchema.parse('0'.repeat(64)) },
-      context,
-    );
+    const digestCheck = verifyFixedFiveCompetition({ ...base, resultDigest: contentHashSchema.parse('0'.repeat(64)) }, context);
     expect(digestCheck.ok).toBe(false);
     if (digestCheck.ok) throw new Error('expected rejection');
     expect(digestCheck.failures.join('; ')).toMatch(/digest/);
 
     const swappedPlayers = [...base.lineups.p1.players].reverse();
-    const lineupCheck = verifyFixedFiveCompetition(
-      { ...base, lineups: { ...base.lineups, p1: lineupEntryOf(swappedPlayers) } },
-      context,
-    );
+    const lineupCheck = verifyFixedFiveCompetition({ ...base, lineups: { ...base.lineups, p1: lineupEntryOf(swappedPlayers) } }, context);
     expect(lineupCheck.ok).toBe(false);
 
     const commandCheck = verifyFixedFiveCompetition(
@@ -1301,24 +1068,9 @@ describe('competition verification receipts', () => {
   it('issues a receipt for a duel recomputation', () => {
     const p1Team = buildLegalSimulationTeam({ teamId: 'p1', displayName: 'P1' });
     const p2Team = buildLegalSimulationTeam({ teamId: 'p2', displayName: 'P2' });
-    const out = simulateDuelSeries(
-      {
-        p1Team,
-        p2Team,
-        profile: DEFAULT_ERA_SIM_PROFILE,
-        rootSeed: ROOT,
-        dataVersion: 'data-v1',
-      },
-      context,
-    );
+    const out = simulateDuelSeries({ p1Team, p2Team, profile: DEFAULT_ERA_SIM_PROFILE, rootSeed: ROOT, dataVersion: 'data-v1' }, context);
     const lineups = { p1: lineupEntryOf(p1Team.players), p2: lineupEntryOf(p2Team.players) };
-    const resultDigest = fixedFiveResultDigest({
-      rootSeed: ROOT,
-      versions: VERSIONS,
-      lineups,
-      acceptedCommands: [],
-      result: out.result,
-    });
+    const resultDigest = fixedFiveResultDigest({ rootSeed: ROOT, versions: VERSIONS, lineups, acceptedCommands: [], result: out.result });
     const verified = verifyFixedFiveCompetition(
       {
         roomId: 'room-duel',
@@ -1346,10 +1098,7 @@ describe('classic safe moves', () => {
     const catalog = classicCatalog();
     const byId = poolById(candidatePool());
     const seed = seedSchema.parse(seedFromString('classic-safe'));
-    const state = createClassicDraft(
-      { draftId: 'd', variant: 'ratings', seed, dataVersion: 'data-v1', catalog },
-      context,
-    );
+    const state = createClassicDraft({ draftId: 'd', variant: 'ratings', seed, dataVersion: 'data-v1', catalog }, context);
     const moves = enumerateClassicSafeMoves(catalog, byId, state);
     expect(moves.length).toBeGreaterThan(0);
   });

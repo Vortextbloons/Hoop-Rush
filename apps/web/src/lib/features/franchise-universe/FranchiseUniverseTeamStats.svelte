@@ -16,20 +16,9 @@
   import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import { buildUniverseTeamStats } from './universe-team-stats.ts';
   import FranchiseUniversePlayerProduction from './FranchiseUniversePlayerProduction.svelte';
-  import {
-    teamColorsOf,
-    teamIdentityOf,
-    userRosterOf,
-    userTeamOf,
-  } from './universe-presentation.js';
+  import { teamColorsOf, teamIdentityOf, userRosterOf, userTeamOf } from './universe-presentation.js';
 
-  let {
-    run,
-    onOpenProfile,
-  }: {
-    run: UniverseState;
-    onOpenProfile?: (playerId: string) => void;
-  } = $props();
+  let { run, onOpenProfile }: { run: UniverseState; onOpenProfile?: (playerId: string) => void } = $props();
 
   let playerView = $state<'perGame' | 'impact'>('perGame');
   let impactOrder = $state<'rate' | 'seasonValue'>('rate');
@@ -40,29 +29,19 @@
   const summary = $derived(buildUniverseTeamStats(run));
   const impact = $derived(buildUniverseImpact(run));
   const roster = $derived(userRosterOf(run));
-  const rosterById = $derived(
-    new Map<string, UniversePlayer>(roster.map((player) => [player.playerId, player])),
-  );
+  const rosterById = $derived(new Map<string, UniversePlayer>(roster.map((player) => [player.playerId, player])));
   const impactRows = $derived.by(() => {
     const rows = impact.rows.filter((row) => rosterById.has(row.player.playerId));
     return [...rows].sort((left, right) =>
       impactOrder === 'rate'
-        ? right.index - left.index ||
-          right.seasonValue - left.seasonValue ||
-          left.player.playerId.localeCompare(right.player.playerId)
-        : right.seasonValue - left.seasonValue ||
-          right.index - left.index ||
-          left.player.playerId.localeCompare(right.player.playerId),
+        ? right.index - left.index || right.seasonValue - left.seasonValue || left.player.playerId.localeCompare(right.player.playerId)
+        : right.seasonValue - left.seasonValue || right.index - left.index || left.player.playerId.localeCompare(right.player.playerId),
     );
   });
   const selectedImpact = $derived(
-    selectedPlayerId === null
-      ? null
-      : (impactRows.find((row) => row.player.playerId === selectedPlayerId) ?? null),
+    selectedPlayerId === null ? null : (impactRows.find((row) => row.player.playerId === selectedPlayerId) ?? null),
   );
-  const selectedPlayer = $derived(
-    selectedPlayerId === null ? null : (rosterById.get(selectedPlayerId) ?? null),
-  );
+  const selectedPlayer = $derived(selectedPlayerId === null ? null : (rosterById.get(selectedPlayerId) ?? null));
   const healthPlayers = $derived(run.season.health[team.teamId]?.players ?? {});
 
   const headlineKeys = new Set(['offensive-rating', 'defensive-rating', 'net-rating', 'pace']);
@@ -72,22 +51,12 @@
   // the Team stats panel; possession-based ratings and advanced stats below.
   const ratingStats = $derived(headlineStats.filter((stat) => stat.key !== 'net-rating'));
   const headlinePointStats = $derived(
-    summary.traditional.filter((stat) =>
-      ['points', 'points-allowed', 'point-differential'].includes(stat.key),
-    ),
+    summary.traditional.filter((stat) => ['points', 'points-allowed', 'point-differential'].includes(stat.key)),
   );
   const perGameStats = $derived(
-    summary.traditional.filter(
-      (stat) => !['points', 'points-allowed', 'point-differential'].includes(stat.key),
-    ),
+    summary.traditional.filter((stat) => !['points', 'points-allowed', 'point-differential'].includes(stat.key)),
   );
-  const recordTone = $derived(
-    summary.wins > summary.losses
-      ? 'positive'
-      : summary.wins < summary.losses
-        ? 'negative'
-        : 'neutral',
-  );
+  const recordTone = $derived(summary.wins > summary.losses ? 'positive' : summary.wins < summary.losses ? 'negative' : 'neutral');
 
   function statTone(value: string): 'default' | 'primary' | 'negative' {
     if (value.startsWith('+')) return 'primary';
@@ -222,25 +191,17 @@
                     onclick={() => (selectedPlayerId = player.playerId)}
                   >
                     <span class="hs-impact-face">
-                      <PlayerPortrait
-                        playerId={player.playerId}
-                        displayName={player.displayName}
-                        variant="circle"
-                      />
+                      <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="circle" />
                     </span>
                     <span class="hs-impact-id">
                       <strong>{player.displayName}</strong>
                       <span>
-                        {player.positions.primary} · {row.games} GP{row.sampleMet
-                          ? ''
-                          : ' · provisional'}
+                        {player.positions.primary} · {row.games} GP{row.sampleMet ? '' : ' · provisional'}
                       </span>
                     </span>
                     <span class="hs-impact-stat hs-impact-stat--primary">
                       <span>IMPACT</span>
-                      <strong
-                        class={row.index > 0 ? 'is-positive' : row.index < 0 ? 'is-negative' : ''}
-                      >
+                      <strong class={row.index > 0 ? 'is-positive' : row.index < 0 ? 'is-negative' : ''}>
                         {formatImpact(row.index)}
                       </strong>
                     </span>
@@ -273,8 +234,8 @@
             {/each}
           </ul>
           <p class="hs-team-stats-footnote m-0 text-[var(--hs-muted)] hs-type-ui">
-            Provisional rows are below {PLAYER_IMPACT_MIN_POSSESSIONS} independent possessions. Tap a
-            player for the model breakdown, box-score percentiles, and game-by-game net rating.
+            Provisional rows are below {PLAYER_IMPACT_MIN_POSSESSIONS} independent possessions. Tap a player for the model breakdown, box-score
+            percentiles, and game-by-game net rating.
           </p>
         {/if}
       </FranchiseUniverseSectionPanel>
@@ -290,22 +251,12 @@
           <span class="text-xs text-[var(--hs-muted)]">Per game · regular season</span>
         {/snippet}
 
-        <p
-          class="hs-team-stats-subhead flex flex-wrap items-center justify-between gap-2 font-display font-extrabold uppercase"
-        >
-          Ratings
-        </p>
+        <p class="hs-team-stats-subhead flex flex-wrap items-center justify-between gap-2 font-display font-extrabold uppercase">Ratings</p>
         <div class="hs-headline-strip" aria-label="Team ratings">
           {#each ratingStats as stat (stat.key)}
             <div class="hs-headline-cell">
               <span>{stat.label}</span>
-              <strong
-                class={statTone(stat.value) === 'primary'
-                  ? 'is-positive'
-                  : statTone(stat.value) === 'negative'
-                    ? 'is-negative'
-                    : ''}
-              >
+              <strong class={statTone(stat.value) === 'primary' ? 'is-positive' : statTone(stat.value) === 'negative' ? 'is-negative' : ''}>
                 {stat.value}
               </strong>
               {#if stat.note !== null}
@@ -315,13 +266,10 @@
           {/each}
         </div>
         <p class="hs-team-stats-footnote m-0 text-[var(--hs-muted)] hs-type-ui">
-          Ratings and pace use estimated possessions (FGA + 0.44 FTA + TOV) from your team’s
-          regular-season games.
+          Ratings and pace use estimated possessions (FGA + 0.44 FTA + TOV) from your team’s regular-season games.
         </p>
 
-        <p
-          class="hs-team-stats-subhead flex flex-wrap items-center justify-between gap-2 font-display font-extrabold uppercase"
-        >
+        <p class="hs-team-stats-subhead flex flex-wrap items-center justify-between gap-2 font-display font-extrabold uppercase">
           Per game
         </p>
         <StatGrid columns={3} mobile={2} gap="sm">
@@ -330,9 +278,7 @@
           {/each}
         </StatGrid>
 
-        <p
-          class="hs-team-stats-subhead flex flex-wrap items-center justify-between gap-2 font-display font-extrabold uppercase"
-        >
+        <p class="hs-team-stats-subhead flex flex-wrap items-center justify-between gap-2 font-display font-extrabold uppercase">
           Advanced
         </p>
         <StatGrid columns={2} mobile={2} gap="sm">
@@ -356,11 +302,7 @@
   >
     {#snippet portrait()}
       <span class="hs-impact-dialog-portrait">
-        <PlayerPortrait
-          playerId={selectedPlayer.playerId}
-          displayName={selectedPlayer.displayName}
-          variant="circle"
-        />
+        <PlayerPortrait playerId={selectedPlayer.playerId} displayName={selectedPlayer.displayName} variant="circle" />
       </span>
     {/snippet}
   </PlayerImpactDialog>

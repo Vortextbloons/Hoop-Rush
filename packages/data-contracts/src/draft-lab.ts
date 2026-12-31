@@ -19,19 +19,7 @@ export type GmPersonality = z.infer<typeof gmPersonalitySchema>;
 export const pickProtectionSchema = z.enum(['unprotected', 'top-3', 'lottery']);
 export type PickProtection = z.infer<typeof pickProtectionSchema>;
 
-export const skillGradeSchema = z.enum([
-  'A+',
-  'A',
-  'A-',
-  'B+',
-  'B',
-  'B-',
-  'C+',
-  'C',
-  'C-',
-  'D',
-  'F',
-]);
+export const skillGradeSchema = z.enum(['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F']);
 export type SkillGrade = z.infer<typeof skillGradeSchema>;
 
 export const prospectSkillRatingsSchema = z.object({
@@ -58,18 +46,10 @@ export const draftProspectSchema = z
   })
   .superRefine((prospect, ctx) => {
     if (prospect.trueFloorOverall > prospect.trueOverall) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'trueFloorOverall must be <= trueOverall',
-        path: ['trueFloorOverall'],
-      });
+      ctx.addIssue({ code: 'custom', message: 'trueFloorOverall must be <= trueOverall', path: ['trueFloorOverall'] });
     }
     if (prospect.trueOverall > prospect.trueCeilingOverall) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'trueOverall must be <= trueCeilingOverall',
-        path: ['trueCeilingOverall'],
-      });
+      ctx.addIssue({ code: 'custom', message: 'trueOverall must be <= trueCeilingOverall', path: ['trueCeilingOverall'] });
     }
   });
 export type DraftProspect = z.infer<typeof draftProspectSchema>;
@@ -98,18 +78,10 @@ export const scoutedProspectSchema = z
   })
   .superRefine((prospect, ctx) => {
     if (prospect.floorOverall > prospect.scoutedOverall) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'floorOverall must be <= scoutedOverall',
-        path: ['floorOverall'],
-      });
+      ctx.addIssue({ code: 'custom', message: 'floorOverall must be <= scoutedOverall', path: ['floorOverall'] });
     }
     if (prospect.scoutedOverall > prospect.ceilingOverall) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'scoutedOverall must be <= ceilingOverall',
-        path: ['ceilingOverall'],
-      });
+      ctx.addIssue({ code: 'custom', message: 'scoutedOverall must be <= ceilingOverall', path: ['ceilingOverall'] });
     }
   });
 export type ScoutedProspect = z.infer<typeof scoutedProspectSchema>;
@@ -140,12 +112,7 @@ export const lotteryRevealEntrySchema = z.object({
   oddsPct: z.number().min(0).max(100),
   movement: z.number().int(),
 });
-export const pickConveyanceOutcomeSchema = z.enum([
-  'conveyed',
-  'protected-retained',
-  'swapped',
-  'swap-declined',
-]);
+export const pickConveyanceOutcomeSchema = z.enum(['conveyed', 'protected-retained', 'swapped', 'swap-declined']);
 export const pickConveyanceSchema = z.object({
   pickId: z.string().min(1).max(64),
   finalPick: z.number().int().min(1).max(14),
@@ -226,10 +193,7 @@ export const draftNightResultSchema = z.object({
   lottery: draftLotteryResultSchema,
   scoutedBoard: z.array(scoutedProspectSchema),
   draftPicks: z.array(autoDraftPickSchema),
-  grading: z.object({
-    reaches: z.array(draftNightGradingEntrySchema),
-    steals: z.array(draftNightGradingEntrySchema),
-  }),
+  grading: z.object({ reaches: z.array(draftNightGradingEntrySchema), steals: z.array(draftNightGradingEntrySchema) }),
 });
 export type DraftNightResult = z.infer<typeof draftNightResultSchema>;
 
@@ -249,11 +213,7 @@ export const draftNightInputSchema = z
     for (const entry of input.lotteryEntries) {
       slots.add(entry.preLotterySlot);
       if (lotteryTeams.has(entry.teamId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `duplicate lottery team ${entry.teamId}`,
-          path: ['lotteryEntries'],
-        });
+        ctx.addIssue({ code: 'custom', message: `duplicate lottery team ${entry.teamId}`, path: ['lotteryEntries'] });
       }
       lotteryTeams.add(entry.teamId);
     }
@@ -267,29 +227,17 @@ export const draftNightInputSchema = z
     const playoffTeams = new Set<string>();
     for (const teamId of input.playoffTeamIds) {
       if (playoffTeams.has(teamId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `duplicate playoff team ${teamId}`,
-          path: ['playoffTeamIds'],
-        });
+        ctx.addIssue({ code: 'custom', message: `duplicate playoff team ${teamId}`, path: ['playoffTeamIds'] });
       }
       playoffTeams.add(teamId);
       if (lotteryTeams.has(teamId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `playoff team ${teamId} is also a lottery team`,
-          path: ['playoffTeamIds'],
-        });
+        ctx.addIssue({ code: 'custom', message: `playoff team ${teamId} is also a lottery team`, path: ['playoffTeamIds'] });
       }
     }
     const prospectIds = new Set<string>();
     for (const prospect of input.prospects) {
       if (prospectIds.has(prospect.prospectId)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `duplicate prospect ${prospect.prospectId}`,
-          path: ['prospects'],
-        });
+        ctx.addIssue({ code: 'custom', message: `duplicate prospect ${prospect.prospectId}`, path: ['prospects'] });
       }
       prospectIds.add(prospect.prospectId);
     }

@@ -45,10 +45,7 @@ export const dataCommands: CommandSpec[] = [
                           --verify-logos   Fetch each segment's primary logo candidate`,
     run: async (args) => {
       const { dataLineageAudit } = await import('../commands/data-lineage-audit.ts');
-      return dataLineageAudit({
-        input: parseOption(args, 'input', DEFAULT_MANIFEST),
-        verifyLogos: hasOption(args, 'verify-logos'),
-      });
+      return dataLineageAudit({ input: parseOption(args, 'input', DEFAULT_MANIFEST), verifyLogos: hasOption(args, 'verify-logos') });
     },
   },
   {

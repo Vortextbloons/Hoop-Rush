@@ -1,5 +1,27 @@
-import type { HavocComparison, HavocDifference, HavocGameResult, HavocMatchedGame, HavocMutationStat, HavocMvp, HavocSeasonTotals, HavocSlotComparison, HavocSlotParticipantLine, HavocSlotSide, HavocStatLine, HavocTeamResult } from '@hoop-rush/data-contracts';
-import { HAVOC_COMPARISON_VERSION, HAVOC_MUTATION_IDS, HAVOC_MVP_INDEX_WEIGHTS, HAVOC_MVP_INDEX_VERSION, HAVOC_SCHEMA_VERSION, POSITIONS, havocComparisonSchema, havocGameSeed } from '@hoop-rush/data-contracts';
+import type {
+  HavocComparison,
+  HavocDifference,
+  HavocGameResult,
+  HavocMatchedGame,
+  HavocMutationStat,
+  HavocMvp,
+  HavocSeasonTotals,
+  HavocSlotComparison,
+  HavocSlotParticipantLine,
+  HavocSlotSide,
+  HavocStatLine,
+  HavocTeamResult,
+} from '@hoop-rush/data-contracts';
+import {
+  HAVOC_COMPARISON_VERSION,
+  HAVOC_MUTATION_IDS,
+  HAVOC_MVP_INDEX_WEIGHTS,
+  HAVOC_MVP_INDEX_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  POSITIONS,
+  havocComparisonSchema,
+  havocGameSeed,
+} from '@hoop-rush/data-contracts';
 import type { CompareHavocSeasonsInput, HavocStoredGame } from './api.ts';
 import { addHavocStatLine, zeroHavocStatLine } from './aggregate.ts';
 
@@ -68,16 +90,12 @@ function alignGames(
   locked: CompareHavocSeasonsInput['locked'],
 ): Map<number, HavocStoredGame> {
   if (games.length !== MATCHED_GAMES) {
-    throw new Error(
-      `havoc comparison: expected ${String(MATCHED_GAMES)} ${variant} games, got ${String(games.length)}`,
-    );
+    throw new Error(`havoc comparison: expected ${String(MATCHED_GAMES)} ${variant} games, got ${String(games.length)}`);
   }
   const byNumber = new Map<number, HavocStoredGame>();
   for (const game of games) {
     if (game.gameNumber < 1 || game.gameNumber > MATCHED_GAMES) {
-      throw new Error(
-        `havoc comparison: ${variant} game number out of range (${String(game.gameNumber)})`,
-      );
+      throw new Error(`havoc comparison: ${variant} game number out of range (${String(game.gameNumber)})`);
     }
     if (byNumber.has(game.gameNumber)) {
       throw new Error(`havoc comparison: duplicate ${variant} game ${String(game.gameNumber)}`);
@@ -95,26 +113,18 @@ function alignGames(
     }
     const result = game.result;
     if (result.gameNumber !== gameNumber) {
-      throw new Error(
-        `havoc comparison: ${variant} stored game ${String(gameNumber)} carries result game ${String(result.gameNumber)}`,
-      );
+      throw new Error(`havoc comparison: ${variant} stored game ${String(gameNumber)} carries result game ${String(result.gameNumber)}`);
     }
     if (result.variant !== variant) {
-      throw new Error(
-        `havoc comparison: game ${String(gameNumber)} ${variant} slot carries variant ${result.variant}`,
-      );
+      throw new Error(`havoc comparison: game ${String(gameNumber)} ${variant} slot carries variant ${result.variant}`);
     }
     const expectedSeed = havocGameSeed(locked.runSeed, gameNumber);
     if (result.seed !== expectedSeed) {
-      throw new Error(
-        `havoc comparison: game ${String(gameNumber)} ${variant} seed does not match the shared game seed`,
-      );
+      throw new Error(`havoc comparison: game ${String(gameNumber)} ${variant} seed does not match the shared game seed`);
     }
     const expectedSide = entry.humanHome ? 'home' : 'away';
     if (result.humanSide !== expectedSide) {
-      throw new Error(
-        `havoc comparison: game ${String(gameNumber)} ${variant} human side ${result.humanSide} != schedule ${expectedSide}`,
-      );
+      throw new Error(`havoc comparison: game ${String(gameNumber)} ${variant} human side ${result.humanSide} != schedule ${expectedSide}`);
     }
   }
   return byNumber;
@@ -138,12 +148,7 @@ function slotSide(starterInstanceId: string, games: readonly HavocStoredGame[]):
       }
       let aggregate = instances.get(line.instanceId);
       if (aggregate === undefined) {
-        aggregate = {
-          kind: line.kind,
-          instanceId: line.instanceId,
-          displayName: line.displayName,
-          line: zeroHavocStatLine(),
-        };
+        aggregate = { kind: line.kind, instanceId: line.instanceId, displayName: line.displayName, line: zeroHavocStatLine() };
         instances.set(line.instanceId, aggregate);
         order.push(line.instanceId);
       }
@@ -154,21 +159,14 @@ function slotSide(starterInstanceId: string, games: readonly HavocStoredGame[]):
     throw new Error(`havoc comparison: no participant lines for starter ${starterInstanceId}`);
   }
   if (order.length > 3) {
-    throw new Error(
-      `havoc comparison: starter ${starterInstanceId} maps to ${String(order.length)} participant identities (max 3)`,
-    );
+    throw new Error(`havoc comparison: starter ${starterInstanceId} maps to ${String(order.length)} participant identities (max 3)`);
   }
   const lines = order.map((instanceId) => {
     const aggregate = instances.get(instanceId);
     if (aggregate === undefined) {
       throw new Error(`havoc comparison: lost participant aggregate ${instanceId}`);
     }
-    return {
-      kind: aggregate.kind,
-      instanceId: aggregate.instanceId,
-      displayName: aggregate.displayName,
-      line: aggregate.line,
-    };
+    return { kind: aggregate.kind, instanceId: aggregate.instanceId, displayName: aggregate.displayName, line: aggregate.line };
   });
   const combined = zeroHavocStatLine();
   for (const line of lines) addHavocStatLine(combined, line.line);
@@ -221,11 +219,7 @@ function buildSlots(
       havoc,
       normal,
       deltas: statDelta(havoc.combined, normal.combined),
-      productionIndex: {
-        havoc: havocIndex,
-        normal: normalIndex,
-        gain: havocIndex - normalIndex,
-      },
+      productionIndex: { havoc: havocIndex, normal: normalIndex, gain: havocIndex - normalIndex },
     };
   });
 }
@@ -344,16 +338,10 @@ function differenceOf(game: HavocMatchedGame): HavocDifference {
   };
 }
 
-function rankedDifferences(
-  differences: readonly HavocDifference[],
-  direction: 'positive' | 'negative',
-): HavocDifference[] {
-  const filtered = differences.filter((difference) =>
-    direction === 'positive' ? difference.pointsDelta > 0 : difference.pointsDelta < 0,
-  );
+function rankedDifferences(differences: readonly HavocDifference[], direction: 'positive' | 'negative'): HavocDifference[] {
+  const filtered = differences.filter((difference) => (direction === 'positive' ? difference.pointsDelta > 0 : difference.pointsDelta < 0));
   filtered.sort((a, b) => {
-    const delta =
-      direction === 'positive' ? b.pointsDelta - a.pointsDelta : a.pointsDelta - b.pointsDelta;
+    const delta = direction === 'positive' ? b.pointsDelta - a.pointsDelta : a.pointsDelta - b.pointsDelta;
     return delta !== 0 ? delta : a.gameNumber - b.gameNumber;
   });
   return filtered.slice(0, MAX_DIFFERENCES);
@@ -402,10 +390,7 @@ export function compareHavocSeasons(input: CompareHavocSeasonsInput): HavocCompa
         pointsAgainst: havocOpponent.points - normalOpponent.points,
         margin: havocMargin - normalMargin,
       },
-      flips: {
-        havocWinNormalLoss: havocWin && !normalWin,
-        normalWinHavocLoss: !havocWin && normalWin,
-      },
+      flips: { havocWinNormalLoss: havocWin && !normalWin, normalWinHavocLoss: !havocWin && normalWin },
       highlights: havocGame.result.highlights.slice(0, MAX_HIGHLIGHTS),
     });
   }

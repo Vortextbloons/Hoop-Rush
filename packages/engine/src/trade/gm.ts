@@ -1,7 +1,23 @@
-import type { Seed, TradeGmAssignment, TradeGmPersonality, TradeLeagueSnapshot, TradePlayer, TradeProposal } from '@hoop-rush/data-contracts';
+import type {
+  Seed,
+  TradeGmAssignment,
+  TradeGmPersonality,
+  TradeLeagueSnapshot,
+  TradePlayer,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../sim/rng.ts';
 import { formatTradeDollars, tradeIncomingRefs, validateTrade, type TradeLegalityResult } from './legality.ts';
-import { TRADE_GM_PERSONALITIES, isAgingStar, isImmediateStarter, packageTradeValueForTeam, playerContractSurplusDollars, tradeGmWeightsFor, type TradeAssetRefs, type TradeLeagueIndex } from './valuation.ts';
+import {
+  TRADE_GM_PERSONALITIES,
+  isAgingStar,
+  isImmediateStarter,
+  packageTradeValueForTeam,
+  playerContractSurplusDollars,
+  tradeGmWeightsFor,
+  type TradeAssetRefs,
+  type TradeLeagueIndex,
+} from './valuation.ts';
 
 export interface TeamTradeEvaluation {
   readonly teamId: string;
@@ -67,13 +83,7 @@ function quotasFor(teamCount: number): Map<TradeGmPersonality, number> {
     total -= 1;
   }
   let cursor = 0;
-  const remainderOrder: readonly TradeGmPersonality[] = [
-    'analytics-lab',
-    'tank-commander',
-    'win-now-desperate',
-    'chaos-gm',
-    'balanced',
-  ];
+  const remainderOrder: readonly TradeGmPersonality[] = ['analytics-lab', 'tank-commander', 'win-now-desperate', 'chaos-gm', 'balanced'];
   while (total < teamCount) {
     const personality = remainderOrder[cursor % remainderOrder.length] ?? 'balanced';
     quotas.set(personality, (quotas.get(personality) ?? 0) + 1);
@@ -83,16 +93,9 @@ function quotasFor(teamCount: number): Map<TradeGmPersonality, number> {
   return quotas;
 }
 
-function teamAffinity(
-  team: TradeLeagueSnapshot['teams'][number],
-  roster: readonly TradePlayer[],
-  personality: TradeGmPersonality,
-): number {
+function teamAffinity(team: TradeLeagueSnapshot['teams'][number], roster: readonly TradePlayer[], personality: TradeGmPersonality): number {
   const winPct = team.wins / 82;
-  const averageAge =
-    roster.length === 0
-      ? 27
-      : roster.reduce((total, player) => total + player.age, 0) / roster.length;
+  const averageAge = roster.length === 0 ? 27 : roster.reduce((total, player) => total + player.age, 0) / roster.length;
   if (personality === 'tank-commander') {
     const rebuildRoom = Math.max(0, 0.5 - winPct);
     const youthRoom = Math.max(0, 28 - averageAge) / 10;
@@ -107,33 +110,24 @@ function teamAffinity(
   return 1.1;
 }
 
-export function assignTradeGmPersonalities(
-  snapshot: TradeLeagueSnapshot,
-  seed: Seed,
-): TradeGmAssignment[] {
+export function assignTradeGmPersonalities(snapshot: TradeLeagueSnapshot, seed: Seed): TradeGmAssignment[] {
   const rng = createRng(`${seed}:trade-gm-assign:${String(snapshot.seasonYear)}`);
   const quotas = quotasFor(snapshot.teams.length);
   const orderedTeams = shuffle(snapshot.teams, rng);
   const assigned = new Map<string, TradeGmPersonality>();
 
   for (const team of orderedTeams) {
-    const available = TRADE_GM_PERSONALITIES.filter(
-      (personality) => (quotas.get(personality) ?? 0) > 0,
-    );
+    const available = TRADE_GM_PERSONALITIES.filter((personality) => (quotas.get(personality) ?? 0) > 0);
     const roster = snapshot.players.filter((player) => player.teamId === team.teamId);
     const weights = available.map((personality) => teamAffinity(team, roster, personality));
-    const personality =
-      available.length === 1 ? available[0] : rng.weightedPick(available, weights);
+    const personality = available.length === 1 ? available[0] : rng.weightedPick(available, weights);
     if (personality === undefined) throw new Error('trade GM assignment has no personalities');
     quotas.set(personality, (quotas.get(personality) ?? 0) - 1);
     assigned.set(team.teamId, personality);
   }
 
   return snapshot.teams
-    .map((team) => ({
-      teamId: team.teamId,
-      personality: assigned.get(team.teamId) ?? 'balanced',
-    }))
+    .map((team) => ({ teamId: team.teamId, personality: assigned.get(team.teamId) ?? 'balanced' }))
     .sort((left, right) => {
       if (left.teamId < right.teamId) return -1;
       if (left.teamId > right.teamId) return 1;
@@ -145,11 +139,7 @@ function refsKey(refs: TradeAssetRefs): string {
   return `${[...refs.playerIds].sort().join(',')}|${[...refs.assetIds].sort().join(',')}`;
 }
 
-function proposalThresholdKey(
-  teamId: string,
-  incoming: TradeAssetRefs,
-  outgoing: TradeAssetRefs,
-): string {
+function proposalThresholdKey(teamId: string, incoming: TradeAssetRefs, outgoing: TradeAssetRefs): string {
   return `${teamId}:${refsKey(incoming)}>${refsKey(outgoing)}`;
 }
 
@@ -173,9 +163,7 @@ function tradeVetoes(
   const vetoes: string[] = [];
   for (const player of incomingPlayers) {
     if (personality === 'tank-commander' && isAgingStar(player)) {
-      vetoes.push(
-        `Tank Commander refuses aging star ${player.displayName} (age ${String(player.age)}, ${String(player.overall)} OVR).`,
-      );
+      vetoes.push(`Tank Commander refuses aging star ${player.displayName} (age ${String(player.age)}, ${String(player.overall)} OVR).`);
     }
     if (personality === 'analytics-lab') {
       const surplus = playerContractSurplusDollars(player, index.snapshot.seasonYear);
@@ -192,17 +180,10 @@ function tradeVetoes(
     const incomingBlueChipPlayer = incomingPlayers.some((player) => player.overall >= 82);
     const incomingUnprotectedFirst = incoming.assetIds.some((assetId) => {
       const asset = index.assetById.get(assetId);
-      return (
-        asset !== undefined &&
-        asset.kind === 'pick' &&
-        asset.round === 1 &&
-        asset.protection === 'unprotected'
-      );
+      return asset !== undefined && asset.kind === 'pick' && asset.round === 1 && asset.protection === 'unprotected';
     });
     if (!incomingBlueChipPlayer && !incomingUnprotectedFirst) {
-      vetoes.push(
-        'No blue-chip headliner for a franchise star (requires an 82+ OVR player or an unprotected 1st-round pick).',
-      );
+      vetoes.push('No blue-chip headliner for a franchise star (requires an 82+ OVR player or an unprotected 1st-round pick).');
     }
   }
   return vetoes;
@@ -218,17 +199,11 @@ function acceptanceThreshold(
 ): number {
   const weights = tradeGmWeightsFor(personality);
   let threshold = weights.acceptanceThreshold;
-  if (
-    personality === 'win-now-desperate' &&
-    weights.starterAcceptanceThreshold !== null &&
-    incomingPlayers.some(isImmediateStarter)
-  ) {
+  if (personality === 'win-now-desperate' && weights.starterAcceptanceThreshold !== null && incomingPlayers.some(isImmediateStarter)) {
     threshold = weights.starterAcceptanceThreshold;
   }
   if (personality === 'chaos-gm') {
-    const rng = createRng(
-      `${index.seed}:trade-chaos-threshold:${proposalThresholdKey(teamId, incoming, outgoing)}`,
-    );
+    const rng = createRng(`${index.seed}:trade-chaos-threshold:${proposalThresholdKey(teamId, incoming, outgoing)}`);
     threshold = 0.9 + rng.next() * 0.22;
   }
   return Math.round(threshold * 10_000) / 10_000;
@@ -245,16 +220,8 @@ export function evaluateTeamTradeSide(
   const outgoingPlayers = lookupPlayers(index, outgoing.playerIds);
   const incomingValue = packageTradeValueForTeam(index, teamId, incoming);
   const outgoingValue = packageTradeValueForTeam(index, teamId, outgoing);
-  const threshold = acceptanceThreshold(
-    index,
-    teamId,
-    personality,
-    incoming,
-    outgoing,
-    incomingPlayers,
-  );
-  const requiredNetGain =
-    outgoingValue > 0 ? Math.round(outgoingValue * (threshold - 1) * 100) / 100 : 0;
+  const threshold = acceptanceThreshold(index, teamId, personality, incoming, outgoing, incomingPlayers);
+  const requiredNetGain = outgoingValue > 0 ? Math.round(outgoingValue * (threshold - 1) * 100) / 100 : 0;
   const rawNetGain = incomingValue - outgoingValue;
   const netGain = Math.round(rawNetGain * 100) / 100;
   const vetoes = tradeVetoes(index, personality, incoming, incomingPlayers, outgoingPlayers);
@@ -262,14 +229,8 @@ export function evaluateTeamTradeSide(
   return {
     teamId,
     personality,
-    incoming: {
-      playerIds: [...incoming.playerIds],
-      assetIds: [...incoming.assetIds],
-    },
-    outgoing: {
-      playerIds: [...outgoing.playerIds],
-      assetIds: [...outgoing.assetIds],
-    },
+    incoming: { playerIds: [...incoming.playerIds], assetIds: [...incoming.assetIds] },
+    outgoing: { playerIds: [...outgoing.playerIds], assetIds: [...outgoing.assetIds] },
     incomingValue,
     outgoingValue,
     netGain,
@@ -290,10 +251,7 @@ function refsExist(index: TradeLeagueIndex, refs: TradeAssetRefs): boolean {
   return true;
 }
 
-export function evaluateTradeProposal(
-  index: TradeLeagueIndex,
-  proposal: TradeProposal,
-): TradeProposalEvaluation {
+export function evaluateTradeProposal(index: TradeLeagueIndex, proposal: TradeProposal): TradeProposalEvaluation {
   const legality = validateTrade(index.snapshot, proposal);
   const teams: TeamTradeEvaluation[] = [];
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
@@ -309,9 +267,6 @@ export function evaluateTradeProposal(
     legal: legality.legal,
     legality,
     teams,
-    acceptedByAll:
-      legality.legal &&
-      teams.length === proposal.sides.length &&
-      teams.every((team) => team.accepted),
+    acceptedByAll: legality.legal && teams.length === proposal.sides.length && teams.every((team) => team.accepted),
   };
 }

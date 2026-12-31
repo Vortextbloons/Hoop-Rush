@@ -1,4 +1,15 @@
-import { WIRE_PERSONAS, wireAiFeedResponseSchema, wireEraSchema, wireFeedSchema, type StorySpark, type WireAiFeedResponse, type WireEra, type WireFeed, type WireFeedPost, type WirePersona } from '@hoop-rush/data-contracts';
+import {
+  WIRE_PERSONAS,
+  wireAiFeedResponseSchema,
+  wireEraSchema,
+  wireFeedSchema,
+  type StorySpark,
+  type WireAiFeedResponse,
+  type WireEra,
+  type WireFeed,
+  type WireFeedPost,
+  type WirePersona,
+} from '@hoop-rush/data-contracts';
 
 export { WIRE_PERSONAS };
 export type { WireEra, WireFeed, WireFeedPost, WirePersona };
@@ -14,8 +25,7 @@ export const WIRE_PERSONA_LABELS: Record<WirePersona, string> = {
 
 export class WireFeedValidationError extends Error {}
 
-const fit = (text: string, max: number): string =>
-  text.length <= max ? text : `${text.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
+const fit = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, Math.max(0, max - 1)).trimEnd()}…`);
 
 function factLine(spark: StorySpark): string {
   const facts = spark.facts;
@@ -24,8 +34,7 @@ function factLine(spark: StorySpark): string {
     const value = facts[key];
     return typeof value === 'number' ? value : null;
   };
-  const multiGame =
-    spark.kind === 'bench-heater' || spark.kind === 'slump' || spark.kind === 'minutes-drama';
+  const multiGame = spark.kind === 'bench-heater' || spark.kind === 'slump' || spark.kind === 'minutes-drama';
   if (!multiGame && num('points') !== null) parts.push(`${String(num('points'))} PTS`);
   if (num('rebounds') !== null) parts.push(`${String(num('rebounds'))} REB`);
   if (num('assists') !== null) parts.push(`${String(num('assists'))} AST`);
@@ -46,27 +55,13 @@ function factLine(spark: StorySpark): string {
 }
 
 const QUOTES: Record<string, readonly string[]> = {
-  won: [
-    'We did our job. Somebody else can do the talking.',
-    'Film does not lie, and neither does the scoreboard. Next question.',
-  ],
-  lost: [
-    'We saw the film. Nobody in that locker room is running from that one.',
-    'That one is on us. We will answer it on the floor.',
-  ],
-  drama: [
-    'Ask me again after the next win. Actually, ask me anyway.',
-    'I said what I said. Box score says the rest.',
-  ],
+  won: ['We did our job. Somebody else can do the talking.', 'Film does not lie, and neither does the scoreboard. Next question.'],
+  lost: ['We saw the film. Nobody in that locker room is running from that one.', 'That one is on us. We will answer it on the floor.'],
+  drama: ['Ask me again after the next win. Actually, ask me anyway.', 'I said what I said. Box score says the rest.'],
 };
 
 function quoteFor(spark: StorySpark): string {
-  const pool =
-    spark.facts.won === true
-      ? QUOTES['won']
-      : spark.facts.won === false
-        ? QUOTES['lost']
-        : QUOTES['drama'];
+  const pool = spark.facts.won === true ? QUOTES['won'] : spark.facts.won === false ? QUOTES['lost'] : QUOTES['drama'];
   const index = Math.abs(spark.sparkId.length) % (pool?.length ?? 1);
   return pool?.[index] ?? 'No comment beyond the box score.';
 }
@@ -90,10 +85,8 @@ export function heroDetailFor(spark: StorySpark): string {
     case 'monster-night': {
       const blocks = num('blocks');
       const steals = num('steals');
-      if (blocks !== null && blocks >= 5)
-        return `${String(points)} points with ${String(blocks)} blocks`;
-      if (steals !== null && steals >= 4)
-        return `${String(points)} points with ${String(steals)} steals`;
+      if (blocks !== null && blocks >= 5) return `${String(points)} points with ${String(blocks)} blocks`;
+      if (steals !== null && steals >= 4) return `${String(points)} points with ${String(steals)} steals`;
       return `${String(points)} points${shooting}`;
     }
     case 'revenge-game':
@@ -142,11 +135,7 @@ export function assignWirePersonas(sparks: readonly StorySpark[]): WirePersonaAs
   return assignments;
 }
 
-function templatePostText(
-  persona: WirePersona,
-  spark: StorySpark,
-  era: WireEra,
-): { headline: string; body: string } {
+function templatePostText(persona: WirePersona, spark: StorySpark, era: WireEra): { headline: string; body: string } {
   const subject = spark.playerName ?? spark.teamName ?? 'The league';
   const line = factLine(spark);
   const modern = era === 'modern';
@@ -187,17 +176,11 @@ function templatePostText(
       return modern
         ? {
             headline: fit(`Cherry-picked and peer-reviewed by the timeline: ${line}`, 160),
-            body: fit(
-              `${spark.summary} Filtered exactly how we like it: ${line}. Small sample, enormous vibes, zero apologies.`,
-              360,
-            ),
+            body: fit(`${spark.summary} Filtered exactly how we like it: ${line}. Small sample, enormous vibes, zero apologies.`, 360),
           }
         : {
             headline: fit(`_BY THE NUMBERS_: ${line}`, 160),
-            body: fit(
-              `${spark.summary} As the agate clerks would put it: ${line}. Clip and save.`,
-              360,
-            ),
+            body: fit(`${spark.summary} As the agate clerks would put it: ${line}. Clip and save.`, 360),
           };
     case 'petty-fan':
       return modern
@@ -219,23 +202,14 @@ function templatePostText(
       const flavorNote = typeof spark.facts.flavorNote === 'string' ? spark.facts.flavorNote : null;
       if (flavorNote !== null) {
         return modern
-          ? {
-              headline: fit(`Locker-room buzz: ${subject}`, 160),
-              body: fit(`${flavorNote} No official comment from ${subject} yet.`, 360),
-            }
+          ? { headline: fit(`Locker-room buzz: ${subject}`, 160), body: fit(`${flavorNote} No official comment from ${subject} yet.`, 360) }
           : {
               headline: fit(`NOTES FROM THE PRESS ROOM: ${subject}`, 160),
-              body: fit(
-                `${flavorNote} Reporters are still waiting on an on-the-record reply.`,
-                360,
-              ),
+              body: fit(`${flavorNote} Reporters are still waiting on an on-the-record reply.`, 360),
             };
       }
       return modern
-        ? {
-            headline: fit(`Postgame, no filter: ${subject}`, 160),
-            body: fit(`“${quoteFor(spark)}”`, 360),
-          }
+        ? { headline: fit(`Postgame, no filter: ${subject}`, 160), body: fit(`“${quoteFor(spark)}”`, 360) }
         : {
             headline: fit(`FROM THE PRESS ROOM: ${subject}`, 160),
             body: fit(`“${quoteFor(spark)}” — as heard on the late radio hit.`, 360),
@@ -245,17 +219,11 @@ function templatePostText(
       return modern
         ? {
             headline: fit(`Captain Obvious checks in: ${subject}`, 160),
-            body: fit(
-              `${spark.summary} When that happens, the other team usually has to play better. Just an observation.`,
-              360,
-            ),
+            body: fit(`${spark.summary} When that happens, the other team usually has to play better. Just an observation.`, 360),
           }
         : {
             headline: fit(`CAPTAIN OBVIOUS SAYS IT PLAIN: ${subject}`, 160),
-            body: fit(
-              `${spark.summary} Folks, that is what the scoreboard says. Play better defense, win more games.`,
-              360,
-            ),
+            body: fit(`${spark.summary} Folks, that is what the scoreboard says. Play better defense, win more games.`, 360),
           };
   }
 }
@@ -277,38 +245,18 @@ export function buildTemplateFeed(sparks: readonly StorySpark[], era: WireEra): 
       era,
       source: 'template',
       model: null,
-      posts: [
-        {
-          persona: 'insider',
-          era,
-          sparkId: null,
-          playerName: null,
-          teamName: null,
-          headline: quiet.headline,
-          body: quiet.body,
-        },
-      ],
+      posts: [{ persona: 'insider', era, sparkId: null, playerName: null, teamName: null, headline: quiet.headline, body: quiet.body }],
     });
   }
   const posts = assignWirePersonas(sparks).map(({ persona, spark }) => {
     const { headline, body } = templatePostText(persona, spark, era);
-    return {
-      persona,
-      era,
-      sparkId: spark.sparkId,
-      playerName: spark.playerName,
-      teamName: spark.teamName,
-      headline,
-      body,
-    };
+    return { persona, era, sparkId: spark.sparkId, playerName: spark.playerName, teamName: spark.teamName, headline, body };
   });
   return wireFeedSchema.parse({ schemaVersion: 1, era, source: 'template', model: null, posts });
 }
 
 export function formatWireFeed(feed: WireFeed): string[] {
-  const lines: string[] = [
-    `Hoop Wire (${feed.era} skin · source: ${feed.source}${feed.model === null ? '' : ` · model: ${feed.model}`})`,
-  ];
+  const lines: string[] = [`Hoop Wire (${feed.era} skin · source: ${feed.source}${feed.model === null ? '' : ` · model: ${feed.model}`})`];
   for (const post of feed.posts) {
     const subject = post.playerName ?? post.teamName ?? post.sparkId ?? 'League-wide';
     lines.push('', `[${WIRE_PERSONA_LABELS[post.persona]}] ${subject}`, post.headline, post.body);
@@ -316,21 +264,13 @@ export function formatWireFeed(feed: WireFeed): string[] {
   return lines;
 }
 
-export function buildWirePrompt(
-  sparks: readonly StorySpark[],
-  era: WireEra,
-): { system: string; user: string } {
+export function buildWirePrompt(sparks: readonly StorySpark[], era: WireEra): { system: string; user: string } {
   const eraSkin =
     era === 'modern'
       ? 'modern NBA social/podcast voice: timelines, burner accounts, group chats, hashtags sparingly'
       : 'classic newspaper back-page and sports-talk radio voice: agate-type box scores, letter-to-the-editor callers, press-room quotes';
   const assignments = assignWirePersonas(sparks);
-  const userLines: string[] = [
-    `Era: ${era}`,
-    '',
-    'Assignments. Write exactly one post per persona using only its own block:',
-    '',
-  ];
+  const userLines: string[] = [`Era: ${era}`, '', 'Assignments. Write exactly one post per persona using only its own block:', ''];
   for (const assignment of assignments) {
     const { persona, spark } = assignment;
     const marginValue = spark.facts.margin;
@@ -343,13 +283,8 @@ export function buildWirePrompt(
             ? `lost by ${String(Math.abs(marginValue))}`
             : 'tied';
     const multiGame =
-      spark.kind === 'bench-heater' ||
-      spark.kind === 'slump' ||
-      spark.kind === 'minutes-drama' ||
-      spark.kind === 'timeline-divergence';
-    const opponentText = multiGame
-      ? 'various over the stretch'
-      : (spark.opponentTeamName ?? 'none');
+      spark.kind === 'bench-heater' || spark.kind === 'slump' || spark.kind === 'minutes-drama' || spark.kind === 'timeline-divergence';
+    const opponentText = multiGame ? 'various over the stretch' : (spark.opponentTeamName ?? 'none');
     const resultText = multiGame ? `tonight: ${result}` : result;
     userLines.push(
       `${persona} -> spark ${spark.sparkId}`,
@@ -450,17 +385,10 @@ function extractJsonObject(text: string): unknown {
 
 type AiFeedPostInput = WireAiFeedResponse['posts'][number];
 
-export function parseWireFeedResponse(
-  text: string,
-  sparks: readonly StorySpark[],
-  era: WireEra,
-  model: string,
-): WireFeed {
+export function parseWireFeedResponse(text: string, sparks: readonly StorySpark[], era: WireEra, model: string): WireFeed {
   const parsed = wireAiFeedResponseSchema.safeParse(extractJsonObject(text));
   if (!parsed.success) {
-    throw new WireFeedValidationError(
-      `model feed fails schema: ${parsed.error.issues[0]?.message ?? 'unknown'}`,
-    );
+    throw new WireFeedValidationError(`model feed fails schema: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
   }
   const byId = new Map(sparks.map((spark) => [spark.sparkId, spark]));
   const allAllowed = new Set<string>();
@@ -477,34 +405,22 @@ export function parseWireFeedResponse(
     }
     if (spark !== undefined) {
       if (post.playerName !== null && post.playerName !== spark.playerName) {
-        throw new WireFeedValidationError(
-          `model feed names ${post.playerName} for a spark about ${spark.playerName ?? 'someone else'}`,
-        );
+        throw new WireFeedValidationError(`model feed names ${post.playerName} for a spark about ${spark.playerName ?? 'someone else'}`);
       }
       if (post.teamName !== null && post.teamName !== spark.teamName) {
-        throw new WireFeedValidationError(
-          `model feed names team ${post.teamName} for a spark about ${String(spark.teamName)}`,
-        );
+        throw new WireFeedValidationError(`model feed names team ${post.teamName} for a spark about ${String(spark.teamName)}`);
       }
     } else {
-      if (
-        post.playerName !== null &&
-        !sparks.some((candidate) => candidate.playerName === post.playerName)
-      ) {
+      if (post.playerName !== null && !sparks.some((candidate) => candidate.playerName === post.playerName)) {
         throw new WireFeedValidationError(`model feed invents player name: ${post.playerName}`);
       }
-      if (
-        post.teamName !== null &&
-        !sparks.some((candidate) => candidate.teamName === post.teamName)
-      ) {
+      if (post.teamName !== null && !sparks.some((candidate) => candidate.teamName === post.teamName)) {
         throw new WireFeedValidationError(`model feed invents team name: ${post.teamName}`);
       }
     }
     const combined = `${post.headline} ${post.body}`;
     if (/\bbaseline\b/i.test(combined)) {
-      throw new WireFeedValidationError(
-        `model feed uses the word baseline (persona: ${post.persona})`,
-      );
+      throw new WireFeedValidationError(`model feed uses the word baseline (persona: ${post.persona})`);
     }
     if (/\bOVR\b/i.test(combined)) {
       throw new WireFeedValidationError(`model feed uses the word OVR (persona: ${post.persona})`);
@@ -519,16 +435,12 @@ export function parseWireFeedResponse(
         .trim()
         .replace(/[.!?]+$/, '');
     if (normalize(post.body).startsWith(normalize(post.headline))) {
-      throw new WireFeedValidationError(
-        `model feed repeats its headline in the body (persona: ${post.persona})`,
-      );
+      throw new WireFeedValidationError(`model feed repeats its headline in the body (persona: ${post.persona})`);
     }
     const allowed = spark === undefined ? allAllowed : allowedNumbersForSpark(spark);
     for (const token of extractNumbers(`${post.headline} ${post.body}`)) {
       if (!allowed.has(canonicalNumber(token))) {
-        throw new WireFeedValidationError(
-          `model feed uses ungrounded number ${token} (persona: ${post.persona})`,
-        );
+        throw new WireFeedValidationError(`model feed uses ungrounded number ${token} (persona: ${post.persona})`);
       }
     }
     return {
@@ -554,9 +466,7 @@ export function parseWireFeedResponse(
   if (validByPersona.size === 0) {
     throw new WireFeedValidationError(firstError ?? 'model feed contains no valid posts');
   }
-  const templateByPersona = new Map(
-    buildTemplateFeed(sparks, era).posts.map((post) => [post.persona, post]),
-  );
+  const templateByPersona = new Map(buildTemplateFeed(sparks, era).posts.map((post) => [post.persona, post]));
   let filled = false;
   const posts: WireFeedPost[] = [];
   for (const persona of WIRE_PERSONAS) {
@@ -571,11 +481,5 @@ export function parseWireFeedResponse(
       }
     }
   }
-  return wireFeedSchema.parse({
-    schemaVersion: 1,
-    era,
-    source: filled ? 'mixed' : 'ai',
-    model,
-    posts,
-  });
+  return wireFeedSchema.parse({ schemaVersion: 1, era, source: filled ? 'mixed' : 'ai', model, posts });
 }

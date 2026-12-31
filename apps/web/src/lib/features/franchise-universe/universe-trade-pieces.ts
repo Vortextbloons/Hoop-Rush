@@ -1,4 +1,12 @@
-import type { UniverseIncomingTradeOffer, UniversePlayer, UniverseState, FranchiseUniverseTeam, UniverseTradeRumor, Position, ProspectPortraitDescriptor } from '@hoop-rush/data-contracts';
+import type {
+  UniverseIncomingTradeOffer,
+  UniversePlayer,
+  UniverseState,
+  FranchiseUniverseTeam,
+  UniverseTradeRumor,
+  Position,
+  ProspectPortraitDescriptor,
+} from '@hoop-rush/data-contracts';
 import { universePendingIncomingOffers } from '@hoop-rush/engine';
 import type { TradePieceOptionView } from '#lib/components/basketball/trade/trade-view.ts';
 import { formatMoneyForScenario, formatSignedMoneyForScenario } from './universe-presentation.js';
@@ -69,53 +77,26 @@ export function tradeMarketWindowOf(input: {
   readonly tradeDeadlineSlot: number;
 }): { readonly key: TradeMarketWindowKey; readonly label: string; readonly detail: string } {
   if (input.phase === 'options-extensions-fa') {
-    return {
-      key: 'offseason',
-      label: 'Offseason market',
-      detail: 'Post-free-agency deals are live on the wire.',
-    };
+    return { key: 'offseason', label: 'Offseason market', detail: 'Post-free-agency deals are live on the wire.' };
   }
   if (input.phase !== 'regular-season') {
-    return {
-      key: 'quiet-early',
-      label: 'Market quiet',
-      detail: 'The phone tree wakes up with the season.',
-    };
+    return { key: 'quiet-early', label: 'Market quiet', detail: 'The phone tree wakes up with the season.' };
   }
   const slot = input.completedRegularSlots;
   const deadline = input.tradeDeadlineSlot;
   if (slot >= deadline) {
-    return {
-      key: 'deadline-week',
-      label: 'Deadline passed',
-      detail: 'The in-season window is shut.',
-    };
+    return { key: 'deadline-week', label: 'Deadline passed', detail: 'The in-season window is shut.' };
   }
   if (slot >= deadline - 6) {
-    return {
-      key: 'deadline-week',
-      label: 'Deadline week',
-      detail: 'Phones are hot — rivals close or fold by the slot.',
-    };
+    return { key: 'deadline-week', label: 'Deadline week', detail: 'Phones are hot — rivals close or fold by the slot.' };
   }
   if (slot >= deadline - 13) {
-    return {
-      key: 'ramp-up',
-      label: 'Ramp-up',
-      detail: 'Buyers and sellers are starting to blink first.',
-    };
+    return { key: 'ramp-up', label: 'Ramp-up', detail: 'Buyers and sellers are starting to blink first.' };
   }
-  return {
-    key: 'quiet-early',
-    label: 'Quiet early market',
-    detail: 'Feelers and rumors — real frameworks take shape later.',
-  };
+  return { key: 'quiet-early', label: 'Quiet early market', detail: 'Feelers and rumors — real frameworks take shape later.' };
 }
 
-export function incomingOfferExpiryLabel(offer: {
-  readonly expiresSlot: number | null;
-  readonly marketWindow: string;
-}): string {
+export function incomingOfferExpiryLabel(offer: { readonly expiresSlot: number | null; readonly marketWindow: string }): string {
   if (offer.marketWindow === 'offseason' || offer.expiresSlot === null) {
     return 'Lapses when the offseason ends';
   }
@@ -128,9 +109,7 @@ export function incomingOfferExpiryLabel(offer: {
  * shop pitches are not included — those live on the trade block with
  * no clock.
  */
-export function liveUniverseIncomingOffers(
-  run: UniverseState,
-): readonly UniverseIncomingTradeOffer[] {
+export function liveUniverseIncomingOffers(run: UniverseState): readonly UniverseIncomingTradeOffer[] {
   // Legacy saves and partial test fixtures may omit the inbox entirely.
   if (!Array.isArray(run.incomingTradeOffers) || run.incomingTradeOffers.length === 0) return [];
   return universePendingIncomingOffers(run);
@@ -156,22 +135,11 @@ export const TRADE_BLOCK_TAG_LABELS: Readonly<Record<string, string>> = {
 export function tradeBlockTagLabel(tag: string): string {
   return TRADE_BLOCK_TAG_LABELS[tag] ?? tag;
 }
-export function tradeSalaryImpact(
-  currentSim: number,
-  outgoingSim: number,
-  incomingSim: number,
-): TradeSalaryImpact {
-  return {
-    currentSim,
-    projectedSim: Math.max(0, currentSim - outgoingSim + incomingSim),
-    deltaSim: incomingSim - outgoingSim,
-  };
+export function tradeSalaryImpact(currentSim: number, outgoingSim: number, incomingSim: number): TradeSalaryImpact {
+  return { currentSim, projectedSim: Math.max(0, currentSim - outgoingSim + incomingSim), deltaSim: incomingSim - outgoingSim };
 }
 
-export function formatSignedTradeMoney(
-  simulationDollars: number,
-  scenarioId: string | undefined,
-): string {
+export function formatSignedTradeMoney(simulationDollars: number, scenarioId: string | undefined): string {
   if (simulationDollars > 0) {
     return `+${formatMoneyForScenario(simulationDollars, scenarioId)}`;
   }
@@ -193,23 +161,14 @@ export function toggleTradePieceId(ids: readonly string[], id: string): string[]
   return ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id];
 }
 
-export function sumTradeSalaries(
-  ids: readonly string[],
-  salaryOf: (id: string) => number | undefined,
-): number {
+export function sumTradeSalaries(ids: readonly string[], salaryOf: (id: string) => number | undefined): number {
   return ids.reduce((sum, id) => sum + (salaryOf(id) ?? 0), 0);
 }
 
-export function filterTradePieces(
-  pieces: readonly TradePieceOptionView[],
-  query: string,
-): TradePieceOptionView[] {
+export function filterTradePieces(pieces: readonly TradePieceOptionView[], query: string): TradePieceOptionView[] {
   const needle = query.trim().toLowerCase();
   if (needle === '') return [...pieces];
-  return pieces.filter(
-    (piece) =>
-      piece.label.toLowerCase().includes(needle) || piece.meta.toLowerCase().includes(needle),
-  );
+  return pieces.filter((piece) => piece.label.toLowerCase().includes(needle) || piece.meta.toLowerCase().includes(needle));
 }
 
 export function playerTradePieceOf(
@@ -217,11 +176,7 @@ export function playerTradePieceOf(
   scenarioId: string | undefined,
   tags: readonly string[] = [],
   archetype: string | null = null,
-  extras: {
-    readonly statLine?: string | null;
-    readonly valueLabel?: string | null;
-    readonly includeContractTags?: boolean;
-  } = {},
+  extras: { readonly statLine?: string | null; readonly valueLabel?: string | null; readonly includeContractTags?: boolean } = {},
 ): TradePieceOptionView {
   const locked = player.contract.noTradeClause === true;
   const contractTags: string[] = [];
@@ -258,9 +213,7 @@ export interface TeamRecord {
   readonly losses: number;
 }
 
-export function teamRecordsMapOf(
-  run: Pick<UniverseState, 'teams' | 'season'>,
-): Map<string, TeamRecord> {
+export function teamRecordsMapOf(run: Pick<UniverseState, 'teams' | 'season'>): Map<string, TeamRecord> {
   const records = new Map<string, TeamRecord>();
   for (const team of run.teams) records.set(team.teamId, { wins: 0, losses: 0 });
   for (const game of run.season.games) {
@@ -380,8 +333,7 @@ export function tradeMarketPulseOf(input: {
     .filter((rumor) => rumor.proposal?.sides.some((side) => side.teamId === run.userTeamId))
     .sort((a, b) => b.confidence - a.confidence)[0];
   if (userRumor !== undefined) {
-    const otherId =
-      userRumor.teamId === run.userTeamId ? userRumor.partnerTeamId : userRumor.teamId;
+    const otherId = userRumor.teamId === run.userTeamId ? userRumor.partnerTeamId : userRumor.teamId;
     const team = otherId ? (teamById.get(otherId) ?? null) : null;
     return {
       kind: 'rumor',

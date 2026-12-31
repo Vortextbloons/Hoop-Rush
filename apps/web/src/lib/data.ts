@@ -1,9 +1,33 @@
-import { loadPool, parseEraSimulationProfile, parseFaceIndex, parseOpponentBracket, parsePlayersIndex, parseRosterDetails, type HoopRushManifest, type FranchiseEraPool, type PoolIndexEntry, type SimProfileIndexEntry, type OpponentIndexEntry, type EraSimulationProfile, type FaceIndex, type OpponentBracket, type PlayersIndex, type RosterDetails } from '@hoop-rush/data-contracts';
+import {
+  loadPool,
+  parseEraSimulationProfile,
+  parseFaceIndex,
+  parseOpponentBracket,
+  parsePlayersIndex,
+  parseRosterDetails,
+  type HoopRushManifest,
+  type FranchiseEraPool,
+  type PoolIndexEntry,
+  type SimProfileIndexEntry,
+  type OpponentIndexEntry,
+  type EraSimulationProfile,
+  type FaceIndex,
+  type OpponentBracket,
+  type PlayersIndex,
+  type RosterDetails,
+} from '@hoop-rush/data-contracts';
 import { resolveAssetUrl } from './asset-url';
 import { isLiteMode } from './device-capabilities';
 import { readCachedPool, writeCachedPool } from './pool-cache';
 import { clearDraftCatalogMergeCache } from './data-assets';
-import { clearManifestAssetCaches, clearManifestCache, getManifest, loadManifestAsset, reloadManifest, retryWithFreshManifest } from './manifest-assets';
+import {
+  clearManifestAssetCaches,
+  clearManifestCache,
+  getManifest,
+  loadManifestAsset,
+  reloadManifest,
+  retryWithFreshManifest,
+} from './manifest-assets';
 
 export { getManifest, reloadManifest };
 
@@ -39,18 +63,10 @@ export function getPool(entry: PoolIndexEntry): Promise<FranchiseEraPool> {
   rememberPool(key, promise);
   return promise;
 }
-function findPoolEntry(
-  manifest: HoopRushManifest,
-  franchiseId: string,
-  eraId: string,
-): PoolIndexEntry | null {
+function findPoolEntry(manifest: HoopRushManifest, franchiseId: string, eraId: string): PoolIndexEntry | null {
   return manifest.pools.find((p) => p.franchiseId === franchiseId && p.eraId === eraId) ?? null;
 }
-async function loadPoolForKey(
-  franchiseId: string,
-  eraId: string,
-  key: string,
-): Promise<FranchiseEraPool> {
+async function loadPoolForKey(franchiseId: string, eraId: string, key: string): Promise<FranchiseEraPool> {
   const manifest = await getManifest();
   const entry = findPoolEntry(manifest, franchiseId, eraId);
   if (!entry) {
@@ -59,10 +75,7 @@ async function loadPoolForKey(
   const cached = await readCachedPool(key, entry.contentHash);
   if (cached) return cached;
   const load = (url: string, contentHash: string, bustCache = false) =>
-    loadPool(
-      bustCache ? cacheBustedUrl(resolveAssetUrl(url)) : resolveAssetUrl(url),
-      contentHash,
-    ).then((pool) => {
+    loadPool(bustCache ? cacheBustedUrl(resolveAssetUrl(url)) : resolveAssetUrl(url), contentHash).then((pool) => {
       void writeCachedPool(key, contentHash, pool);
       return pool;
     });
@@ -78,9 +91,7 @@ async function loadPoolForKey(
   }
 }
 
-export function getEraSimulationProfile(
-  entry: SimProfileIndexEntry,
-): Promise<EraSimulationProfile> {
+export function getEraSimulationProfile(entry: SimProfileIndexEntry): Promise<EraSimulationProfile> {
   return loadManifestAsset({
     key: `data/era-profile/${entry.eraId}`,
     label: 'era simulation profile',
@@ -98,9 +109,7 @@ export function getBracket(entry: OpponentIndexEntry): Promise<OpponentBracket> 
     label: 'opponent bracket',
     parse: parseOpponentBracket,
     entry,
-    find: (manifest) =>
-      (entry.url === manifest.capRushBracket?.url ? manifest.capRushBracket : manifest.bracket) ??
-      null,
+    find: (manifest) => (entry.url === manifest.capRushBracket?.url ? manifest.capRushBracket : manifest.bracket) ?? null,
     missingMessage: 'The opponent bracket is unavailable.',
     retryOnHashMismatch: true,
   });

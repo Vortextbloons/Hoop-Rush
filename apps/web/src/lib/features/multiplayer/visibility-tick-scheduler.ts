@@ -1,8 +1,4 @@
-export function visibilityTickScheduler(
-  tick: () => void,
-  intervalMs: number,
-  hiddenIntervalMs = 1000,
-): () => void {
+export function visibilityTickScheduler(tick: () => void, intervalMs: number, hiddenIntervalMs = 1000): () => void {
   if (typeof document === 'undefined') {
     const timer = setInterval(tick, intervalMs);
     return () => {
@@ -11,10 +7,7 @@ export function visibilityTickScheduler(
   }
   let timer: ReturnType<typeof setInterval>;
   const schedule = () => {
-    timer = setInterval(
-      tick,
-      document.hidden ? Math.max(intervalMs, hiddenIntervalMs) : intervalMs,
-    );
+    timer = setInterval(tick, document.hidden ? Math.max(intervalMs, hiddenIntervalMs) : intervalMs);
   };
   const changed = () => {
     clearInterval(timer);

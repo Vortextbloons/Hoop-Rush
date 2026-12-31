@@ -8,9 +8,7 @@
   // Keep this as a plain redirect (preserving ?variant=) so old links land
   // in the setup flow instead of a dead screen.
   const variant = page.url.searchParams.get('variant');
-  const target = variant
-    ? resolve(`/franchise-universe?variant=${variant}`)
-    : resolve('/franchise-universe');
+  const target = variant ? resolve(`/franchise-universe?variant=${variant}`) : resolve('/franchise-universe');
 
   onMount(() => {
     let mounted = true;

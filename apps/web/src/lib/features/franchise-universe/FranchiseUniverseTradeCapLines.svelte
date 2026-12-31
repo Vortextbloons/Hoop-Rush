@@ -1,19 +1,9 @@
 <script lang="ts">
   import { ArrowRight } from '@lucide/svelte';
   import { formatMoneyForScenario } from './universe-presentation.js';
-  import {
-    formatSignedTradeMoney,
-    salaryDeltaToneOf,
-    type TradeCapLineDisplay,
-  } from './universe-trade.js';
+  import { formatSignedTradeMoney, salaryDeltaToneOf, type TradeCapLineDisplay } from './universe-trade.js';
 
-  let {
-    lines,
-    scenarioId,
-  }: {
-    lines: readonly TradeCapLineDisplay[];
-    scenarioId: string | undefined;
-  } = $props();
+  let { lines, scenarioId }: { lines: readonly TradeCapLineDisplay[]; scenarioId: string | undefined } = $props();
 </script>
 
 {#if lines.length > 0}
@@ -25,9 +15,7 @@
     </div>
     {#each lines as line (line.label)}
       <div class="trade-cap-line">
-        <strong class="trade-cap-line-team hs-type-label font-extrabold truncate"
-          >{line.label}</strong
-        >
+        <strong class="trade-cap-line-team hs-type-label font-extrabold truncate">{line.label}</strong>
         <span class="trade-cap-line-money">
           {formatMoneyForScenario(line.beforeDollars, scenarioId)}
         </span>

@@ -1,9 +1,5 @@
 <script lang="ts">
-  import type {
-    FranchiseCrisisLevel,
-    FranchiseStaffRole,
-    UniverseState,
-  } from '@hoop-rush/data-contracts';
+  import type { FranchiseCrisisLevel, FranchiseStaffRole, UniverseState } from '@hoop-rush/data-contracts';
   import {
     STAFF_ROLE_LABELS,
     crisisLevelLabel,
@@ -23,19 +19,11 @@
   const scenarioId = $derived(run.header.scenarioId);
   const staffSnapshot = $derived(run.franchiseSystems?.staff);
   const crisisSnapshot = $derived(run.franchiseSystems?.crisis);
-  const userStaffTeam = $derived(
-    staffSnapshot?.teams.find((team) => team.teamId === run.userTeamId) ?? null,
-  );
+  const userStaffTeam = $derived(staffSnapshot?.teams.find((team) => team.teamId === run.userTeamId) ?? null);
   const crisisEvaluation = $derived(evaluateTeamCrisis(run, run.userTeamId));
-  const userCrisisState = $derived(
-    crisisSnapshot?.teams.find((team) => team.teamId === run.userTeamId) ?? null,
-  );
+  const userCrisisState = $derived(crisisSnapshot?.teams.find((team) => team.teamId === run.userTeamId) ?? null);
   const era = $derived(
-    eraEconomicSnapshot({
-      seasonYear: run.seasonYear,
-      baseSeasonYear: run.header.startedSeasonYear,
-      eraEvolution: true,
-    }),
+    eraEconomicSnapshot({ seasonYear: run.seasonYear, baseSeasonYear: run.header.startedSeasonYear, eraEvolution: true }),
   );
   const committed = $derived(
     userStaffTeam === null
@@ -45,15 +33,9 @@
           0,
         ),
   );
-  const recentMoves = $derived(
-    staffSnapshot === undefined ? [] : [...staffSnapshot.hireLog].reverse().slice(0, 6),
-  );
+  const recentMoves = $derived(staffSnapshot === undefined ? [] : [...staffSnapshot.hireLog].reverse().slice(0, 6));
   const staffRoles = Object.keys(STAFF_ROLE_LABELS) as FranchiseStaffRole[];
-  const performedTier = $derived(
-    staffQualityLabel(
-      performanceStaffQualityTier(userStaffTeam?.staff['performance-staff']?.quality ?? 50),
-    ),
-  );
+  const performedTier = $derived(staffQualityLabel(performanceStaffQualityTier(userStaffTeam?.staff['performance-staff']?.quality ?? 50)));
 
   function crisisTone(level: FranchiseCrisisLevel): 'positive' | 'accent' | 'negative' {
     if (level === 'stable') return 'positive';
@@ -70,9 +52,8 @@
 
   {#if staffSnapshot === undefined || crisisSnapshot === undefined}
     <Alert tone="info" title="Operations come online with your first advance">
-      Your staff market, injury-crisis office, and year-fitted era model initialize when the season
-      advances. Staff budgets, performance staffing, and era economics are locked to this run&apos;s
-      seed and calendar.
+      Your staff market, injury-crisis office, and year-fitted era model initialize when the season advances. Staff budgets, performance
+      staffing, and era economics are locked to this run&apos;s seed and calendar.
     </Alert>
   {/if}
 
@@ -80,55 +61,32 @@
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <p class="hs-kicker">Basketball operations</p>
-        <h3
-          id="hs-staff-budget-heading"
-          class="m-0 mt-0.5 font-display text-2xl leading-none font-extrabold uppercase"
-        >
-          Staff room
-        </h3>
+        <h3 id="hs-staff-budget-heading" class="m-0 mt-0.5 font-display text-2xl leading-none font-extrabold uppercase">Staff room</h3>
       </div>
       <Badge tone="neutral">{run.seasonKey}</Badge>
     </div>
 
     <div class="hs-staff-stats hs-staff-stats-4">
       <div class="hs-staff-stat">
-        <span
-          class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
-          >Staff budget</span
-        >
-        <strong
-          class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
-        >
-          {userStaffTeam === null
-            ? '—'
-            : formatMoneyForScenario(userStaffTeam.budgetDollars, scenarioId)}
+        <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Staff budget</span>
+        <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">
+          {userStaffTeam === null ? '—' : formatMoneyForScenario(userStaffTeam.budgetDollars, scenarioId)}
         </strong>
       </div>
       <div class="hs-staff-stat">
-        <span
-          class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
-          >Committed</span
-        >
-        <strong
-          class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
-        >
+        <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Committed</span>
+        <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">
           {userStaffTeam === null ? '—' : formatMoneyForScenario(committed, scenarioId)}
         </strong>
         {#if userStaffTeam !== null}
           <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label">
-            {String(Math.round((committed / Math.max(1, userStaffTeam.budgetDollars)) * 100))}% of
-            budget
+            {String(Math.round((committed / Math.max(1, userStaffTeam.budgetDollars)) * 100))}% of budget
           </span>
         {/if}
       </div>
       <div class="hs-staff-stat">
-        <span
-          class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
-          >Head coach</span
-        >
-        <strong
-          class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
-        >
+        <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Head coach</span>
+        <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">
           {userStaffTeam?.staff['head-coach']?.displayName ?? 'Vacant'}
         </strong>
         {#if userStaffTeam?.staff['head-coach']?.personality}
@@ -138,17 +96,9 @@
         {/if}
       </div>
       <div class="hs-staff-stat">
-        <span
-          class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
-          >Performance tier</span
-        >
-        <strong
-          class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
-          >{performedTier}</strong
-        >
-        <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label"
-          >Injury prevention &amp; recovery</span
-        >
+        <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Performance tier</span>
+        <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">{performedTier}</strong>
+        <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label">Injury prevention &amp; recovery</span>
       </div>
     </div>
 
@@ -160,9 +110,7 @@
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div class="min-w-0">
                 <span class="hs-kicker">{STAFF_ROLE_LABELS[role]}</span>
-                <strong
-                  class="block truncate font-display text-xl leading-tight font-extrabold uppercase"
-                >
+                <strong class="block truncate font-display text-xl leading-tight font-extrabold uppercase">
                   {member?.displayName ?? 'Vacant'}
                 </strong>
                 {#if member !== null}
@@ -175,13 +123,7 @@
                 {/if}
               </div>
               {#if member !== null}
-                <Badge
-                  tone={member.quality >= 78
-                    ? 'positive'
-                    : member.quality >= 55
-                      ? 'accent'
-                      : 'neutral'}
-                >
+                <Badge tone={member.quality >= 78 ? 'positive' : member.quality >= 55 ? 'accent' : 'neutral'}>
                   {member.quality} Q
                 </Badge>
               {/if}
@@ -196,9 +138,7 @@
                 <span
                   class="hs-staff-attr inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label tabular-nums whitespace-nowrap"
                 >
-                  <strong>{member.yearsRemaining}</strong> yr{member.yearsRemaining === 1
-                    ? ''
-                    : 's'}
+                  <strong>{member.yearsRemaining}</strong> yr{member.yearsRemaining === 1 ? '' : 's'}
                 </span>
                 <span
                   class="hs-staff-attr inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label tabular-nums whitespace-nowrap"
@@ -233,9 +173,8 @@
               <span class="text-[var(--hs-muted)]"> · {STAFF_ROLE_LABELS[move.role]}</span>
             </span>
             <Badge tone={move.kind === 'hire' ? 'positive' : 'negative'}>
-              {move.kind === 'hire' ? 'Hired' : 'Fired'} · {run.teams.find(
-                (team) => team.teamId === move.teamId,
-              )?.abbreviation ?? move.teamId}
+              {move.kind === 'hire' ? 'Hired' : 'Fired'} · {run.teams.find((team) => team.teamId === move.teamId)?.abbreviation ??
+                move.teamId}
             </Badge>
           </div>
         {/each}
@@ -248,10 +187,7 @@
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
           <p class="hs-kicker">Injury crisis office</p>
-          <h3
-            id="hs-staff-crisis-heading"
-            class="m-0 mt-0.5 font-display text-xl leading-none font-extrabold uppercase"
-          >
+          <h3 id="hs-staff-crisis-heading" class="m-0 mt-0.5 font-display text-xl leading-none font-extrabold uppercase">
             Roster emergency plan
           </h3>
         </div>
@@ -262,64 +198,44 @@
       </div>
       <div class="hs-staff-stats hs-staff-stats-3">
         <div class="hs-staff-stat">
-          <span
-            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
-            >Injured / rotation</span
-          >
-          <strong
-            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
-          >
+          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Injured / rotation</span>
+          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">
             {String(crisisEvaluation.injuredCount)} / {String(crisisEvaluation.rotationInjured)}
           </strong>
         </div>
         <div class="hs-staff-stat">
-          <span
-            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
-            >Healthy bodies</span
-          >
-          <strong
-            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
-          >
+          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Healthy bodies</span>
+          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">
             {String(crisisEvaluation.availableHealthy)}
           </strong>
         </div>
         <div class="hs-staff-stat">
-          <span
-            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
-            >Hardship signings</span
-          >
-          <strong
-            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
-          >
+          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Hardship signings</span>
+          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">
             {String(userCrisisState?.hardshipSignings ?? 0)}
           </strong>
         </div>
       </div>
       {#if crisisEvaluation.disabledPlayer !== null}
         <Alert tone="warning" title="Disabled Player Exception filed">
-          {crisisEvaluation.disabledPlayer.player.displayName} ({crisisEvaluation.disabledPlayer
-            .injuryLabel}) is out {String(crisisEvaluation.disabledPlayer.gamesOut)} games. The exception
-          allowance is one contract, applied automatically when the roster needs an emergency body.
+          {crisisEvaluation.disabledPlayer.player.displayName} ({crisisEvaluation.disabledPlayer.injuryLabel}) is out {String(
+            crisisEvaluation.disabledPlayer.gamesOut,
+          )} games. The exception allowance is one contract, applied automatically when the roster needs an emergency body.
         </Alert>
       {:else if crisisEvaluation.level === 'stable'}
         <p class="m-0 text-sm leading-relaxed text-[var(--hs-muted)]">
-          No emergency exception active. When the roster falls into a hardship window, the front
-          office signs a role-matched replacement automatically.
+          No emergency exception active. When the roster falls into a hardship window, the front office signs a role-matched replacement
+          automatically.
         </p>
       {:else}
         <p class="m-0 text-sm leading-relaxed text-[var(--hs-muted)]">
-          Short-handed window active. Load management caps heavy legs and the front office watches
-          for a hardship signing trigger.
+          Short-handed window active. Load management caps heavy legs and the front office watches for a hardship signing trigger.
         </p>
       {/if}
-      <div
-        class="hs-staff-foot flex flex-wrap text-[var(--hs-muted)] font-mono hs-type-ui tabular-nums"
-      >
+      <div class="hs-staff-foot flex flex-wrap text-[var(--hs-muted)] font-mono hs-type-ui tabular-nums">
         <span>Load-managed games {String(userCrisisState?.loadManagedGames ?? 0)}</span>
         <span>
-          DPE granted {String(
-            userCrisisState?.disabledExceptionSeasonYear === run.seasonYear ? 1 : 0,
-          )}
+          DPE granted {String(userCrisisState?.disabledExceptionSeasonYear === run.seasonYear ? 1 : 0)}
         </span>
         <span>Crisis episodes {String(userCrisisState?.crisisEpisodes ?? 0)}</span>
       </div>
@@ -329,10 +245,7 @@
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
           <p class="hs-kicker">League economy &amp; style</p>
-          <h3
-            id="hs-staff-era-heading"
-            class="m-0 mt-0.5 font-display text-xl leading-none font-extrabold uppercase"
-          >
+          <h3 id="hs-staff-era-heading" class="m-0 mt-0.5 font-display text-xl leading-none font-extrabold uppercase">
             {run.seasonYear} era model
           </h3>
         </div>
@@ -343,64 +256,42 @@
       </div>
       <div class="hs-staff-stats hs-staff-stats-2">
         <div class="hs-staff-stat">
-          <span
-            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
-            >Salary cap</span
-          >
-          <strong
-            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Salary cap</span>
+          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
             >{formatMillions(era.salaryCapDollars)}</strong
           >
-          <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label"
-            >Tax {formatMillions(era.taxLineDollars)}</span
-          >
+          <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label">Tax {formatMillions(era.taxLineDollars)}</span>
         </div>
         <div class="hs-staff-stat">
-          <span
-            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
-            >Second apron</span
-          >
-          <strong
-            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Second apron</span>
+          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
             >{formatMillions(era.secondApronDollars)}</strong
           >
         </div>
         <div class="hs-staff-stat">
-          <span
-            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
-            >Pace</span
-          >
-          <strong
-            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Pace</span>
+          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
             >{era.pace.toFixed(1)}</strong
           >
         </div>
         <div class="hs-staff-stat">
-          <span
-            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
-            >Three-point rate</span
-          >
-          <strong
-            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Three-point rate</span>
+          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
             >{`${(era.threePointRate * 100).toFixed(1)}%`}</strong
           >
         </div>
       </div>
       <p class="m-0 text-sm leading-relaxed text-[var(--hs-muted)]">
-        Year-interpolated historical anchors set league pace, shot mix, cap growth, and contract
-        repricing from your {String(run.header.startedSeasonYear)} opening season. Forward evolution keeps
-        the style curve drifting across long runs.
+        Year-interpolated historical anchors set league pace, shot mix, cap growth, and contract repricing from your {String(
+          run.header.startedSeasonYear,
+        )} opening season. Forward evolution keeps the style curve drifting across long runs.
       </p>
       <div class="hs-staff-era-foot">
-        <span
-          class="hs-staff-era-chip inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-ui whitespace-nowrap"
-        >
+        <span class="hs-staff-era-chip inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-ui whitespace-nowrap">
           <Briefcase size={14} aria-hidden="true" />
           Cap growth ×{era.capGrowthFactorFromOpening.toFixed(3)} from opening season
         </span>
-        <span
-          class="hs-staff-era-chip inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-ui whitespace-nowrap"
-        >
+        <span class="hs-staff-era-chip inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-ui whitespace-nowrap">
           <ShieldCheck size={14} aria-hidden="true" />
           Contract model active
         </span>
@@ -422,11 +313,7 @@
     border: 1px solid var(--hs-line);
     border-radius: 0.56rem;
     background:
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
-        transparent 64%
-      ),
+      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.055),
@@ -480,11 +367,7 @@
     border: 1px solid var(--hs-line);
     border-radius: 0.5rem;
     background:
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%,
-        transparent 64%
-      ),
+      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.055),

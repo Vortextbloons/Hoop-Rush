@@ -60,19 +60,12 @@
   const teams = $derived(seasons.find((s) => s.seasonKey === seasonKey)?.teams ?? []);
   const selectedTeam = $derived.by((): UniverseSetupTeam | null => {
     const team = teams.find((entry) => entry.teamId === userTeamId);
-    return team !== undefined && seasonKey.length > 0
-      ? { teamId: team.teamId, name: team.name, seasonKey }
-      : null;
+    return team !== undefined && seasonKey.length > 0 ? { teamId: team.teamId, name: team.name, seasonKey } : null;
   });
   const summary = $derived(summarizeFantasySelection(players, pickedIds));
   /** Projected payroll of the drafted twelve vs the sim cap line (salaries come from the worker pool). */
-  const pickedPayroll = $derived(
-    summary.picked.reduce((sum, player) => sum + (player.salaryDollars ?? 0), 0),
-  );
-  const payrollKnown = $derived(
-    summary.picked.length > 0 &&
-      summary.picked.every((player) => player.salaryDollars !== undefined),
-  );
+  const pickedPayroll = $derived(summary.picked.reduce((sum, player) => sum + (player.salaryDollars ?? 0), 0));
+  const payrollKnown = $derived(summary.picked.length > 0 && summary.picked.every((player) => player.salaryDollars !== undefined));
   const overCapLine = $derived(payrollKnown && pickedPayroll > OFFSEASON_CAP_LINE_DOLLARS);
   const starterIds = $derived(new Set(summary.previewStarters.map((p) => p.playerId)));
   const poolCounts = $derived(fantasySlotPoolCounts(players));
@@ -81,9 +74,7 @@
   const filteredCount = $derived(filtered.length);
 
   const picksRemaining = $derived(FANTASY_DRAFT_REQUIRED_PICKS - pickedIds.length);
-  const canStart = $derived(
-    seasonKey.length > 0 && userTeamId.length > 0 && summary.complete && !controller.busy,
-  );
+  const canStart = $derived(seasonKey.length > 0 && userTeamId.length > 0 && summary.complete && !controller.busy);
   const startHint = $derived.by(() => {
     if (picksRemaining > 0) {
       return `Draft ${String(picksRemaining)} more ${picksRemaining === 1 ? 'player' : 'players'} to reach ${String(FANTASY_DRAFT_REQUIRED_PICKS)}.`;
@@ -147,20 +138,12 @@
   });
 
   function teamIdentity(teamId: string) {
-    return {
-      teamId,
-      abbreviation: franchiseAbbreviation(teamId),
-      colors: teamColorsOf(teamId),
-    };
+    return { teamId, abbreviation: franchiseAbbreviation(teamId), colors: teamColorsOf(teamId) };
   }
 
   function teamSnapshot(season: string, teamId: string): UniverseSetupTeam | null {
-    const team = seasons
-      .find((entry) => entry.seasonKey === season)
-      ?.teams.find((entry) => entry.teamId === teamId);
-    return team !== undefined && season.length > 0
-      ? { teamId: team.teamId, name: team.name, seasonKey: season }
-      : null;
+    const team = seasons.find((entry) => entry.seasonKey === season)?.teams.find((entry) => entry.teamId === teamId);
+    return team !== undefined && season.length > 0 ? { teamId: team.teamId, name: team.name, seasonKey: season } : null;
   }
 
   function onSeasonChange(next: string): void {
@@ -199,9 +182,8 @@
 
 <div class="grid gap-4">
   <p class="hs-body m-0 max-w-[62ch]">
-    Pick a season and team, then draft {FANTASY_DRAFT_REQUIRED_PICKS} players from that year onto your
-    roster. Field a legal five from playable positions — the sim runs your twelve, ungraded, on your own
-    clock.
+    Pick a season and team, then draft {FANTASY_DRAFT_REQUIRED_PICKS} players from that year onto your roster. Field a legal five from playable
+    positions — the sim runs your twelve, ungraded, on your own clock.
   </p>
 
   {#if loading}
@@ -216,20 +198,12 @@
     />
   {:else}
     <div class="grid gap-3 sm:grid-cols-2">
-      <Select
-        label="Season"
-        value={seasonKey}
-        onchange={(e) => onSeasonChange(e.currentTarget.value)}
-      >
+      <Select label="Season" value={seasonKey} onchange={(e) => onSeasonChange(e.currentTarget.value)}>
         {#each seasons as season (season.seasonKey)}
           <option value={season.seasonKey}>{season.seasonKey}</option>
         {/each}
       </Select>
-      <Select
-        label="Your team"
-        value={userTeamId}
-        onchange={(e) => onTeamChange(e.currentTarget.value)}
-      >
+      <Select label="Your team" value={userTeamId} onchange={(e) => onTeamChange(e.currentTarget.value)}>
         {#each teams as team (team.teamId)}
           <option value={team.teamId}>{team.name}</option>
         {/each}
@@ -245,10 +219,7 @@
           optionsLabel="Filter by position"
           options={[
             { value: 'all' as const, label: 'All · ' + String(players.length) },
-            ...FANTASY_DRAFT_SLOTS.map((slot) => ({
-              value: slot,
-              label: slot + ' · ' + String(poolCounts[slot]),
-            })),
+            ...FANTASY_DRAFT_SLOTS.map((slot) => ({ value: slot, label: slot + ' · ' + String(poolCounts[slot]) })),
           ]}
           value={positionFilter}
           onchange={(next) => (positionFilter = next)}
@@ -259,13 +230,7 @@
           <Alert tone="danger" title="Players could not be loaded">
             {playersError}
             {#snippet actions()}
-              <Button
-                size="sm"
-                tone="secondary"
-                onclick={() => void loadPlayersForSeason(seasonKey)}
-              >
-                Try again
-              </Button>
+              <Button size="sm" tone="secondary" onclick={() => void loadPlayersForSeason(seasonKey)}>Try again</Button>
             {/snippet}
           </Alert>
         {:else if players.length === 0}
@@ -275,10 +240,7 @@
             surface="none"
           />
         {:else}
-          <ul
-            class="hs-fantasy-pool grid max-h-[24rem] gap-2 overflow-y-auto pr-1"
-            aria-label="Available players"
-          >
+          <ul class="hs-fantasy-pool grid max-h-[24rem] gap-2 overflow-y-auto pr-1" aria-label="Available players">
             {#each visiblePlayers as player (player.playerId)}
               <li>
                 <DraftProspectRow
@@ -286,18 +248,12 @@
                   picked={isPicked(player.playerId)}
                   aria-pressed={isPicked(player.playerId)}
                   aria-label={`${isPicked(player.playerId) ? 'Remove' : 'Draft'} ${player.displayName}, ${slotLabel(player)}, overall ${String(player.overall)}`}
-                  disabled={!isPicked(player.playerId) &&
-                    pickedIds.length >= FANTASY_DRAFT_REQUIRED_PICKS}
+                  disabled={!isPicked(player.playerId) && pickedIds.length >= FANTASY_DRAFT_REQUIRED_PICKS}
                   onclick={() => toggle(player.playerId)}
                 >
                   {#snippet leading()}
                     <DraftTeamPlate size="xs" dark={isDarkLogoTeam(player.teamId)}>
-                      <TeamLogo
-                        franchiseId={player.teamId}
-                        team={teamIdentity(player.teamId)}
-                        {seasonKey}
-                        size="xs"
-                      />
+                      <TeamLogo franchiseId={player.teamId} team={teamIdentity(player.teamId)} {seasonKey} size="xs" />
                     </DraftTeamPlate>
                   {/snippet}
                   {#snippet meta()}
@@ -307,9 +263,7 @@
                     <span class="grid justify-items-end leading-none">
                       <span class="hs-num text-lg font-extrabold">{player.overall}</span>
                       {#if player.salaryDollars !== undefined}
-                        <span class="hs-type-label text-[var(--hs-muted)]"
-                          >{formatMillions(player.salaryDollars)}</span
-                        >
+                        <span class="hs-type-label text-[var(--hs-muted)]">{formatMillions(player.salaryDollars)}</span>
                       {/if}
                     </span>
                     {#if isPicked(player.playerId)}
@@ -332,8 +286,7 @@
             />
           {:else if filteredCount > visiblePlayers.length}
             <p class="hs-body m-0">
-              Showing the top {visiblePlayers.length} of {filteredCount} — narrow the search or position
-              to find a player.
+              Showing the top {visiblePlayers.length} of {filteredCount} — narrow the search or position to find a player.
             </p>
           {/if}
         {/if}
@@ -343,17 +296,10 @@
         {#if selectedTeam}
           <div class="hs-fantasy-team-head">
             <DraftTeamPlate size="lg" dark={isDarkLogoTeam(selectedTeam.teamId)}>
-              <TeamLogo
-                franchiseId={selectedTeam.teamId}
-                team={teamIdentity(selectedTeam.teamId)}
-                {seasonKey}
-                size="sm"
-              />
+              <TeamLogo franchiseId={selectedTeam.teamId} team={teamIdentity(selectedTeam.teamId)} {seasonKey} size="sm" />
             </DraftTeamPlate>
             <span class="min-w-0">
-              <strong
-                class="block truncate font-display text-lg leading-none font-extrabold uppercase"
-              >
+              <strong class="block truncate font-display text-lg leading-none font-extrabold uppercase">
                 {selectedTeam.name}
               </strong>
               <span class="hs-mono-num hs-type-label text-[var(--hs-muted)]">
@@ -398,11 +344,7 @@
             {#each FANTASY_DRAFT_SLOTS as slot (slot)}
               <div class="flex items-center gap-2 hs-type-ui">
                 <span class="hs-mono-num w-8 font-bold">{slot}</span>
-                <span
-                  class="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full"
-                  style="background: var(--hs-surface-2)"
-                  aria-hidden="true"
-                >
+                <span class="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full" style="background: var(--hs-surface-2)" aria-hidden="true">
                   <span
                     class="block h-full rounded-full"
                     style={`width: ${String(Math.min(100, summary.coverage[slot] * 34))}%; background: ${summary.coverage[slot] > 0 ? 'var(--hs-select)' : 'transparent'}`}
@@ -423,17 +365,10 @@
               <li>
                 <DraftProspectRow title={player.displayName}>
                   {#snippet meta()}
-                    {slotLabel(player)} · {player.overall}{starterIds.has(player.playerId)
-                      ? ' · starting five preview'
-                      : ''}
+                    {slotLabel(player)} · {player.overall}{starterIds.has(player.playerId) ? ' · starting five preview' : ''}
                   {/snippet}
                   {#snippet trailing()}
-                    <Button
-                      size="sm"
-                      tone="ghost"
-                      aria-label={`Remove ${player.displayName}`}
-                      onclick={() => toggle(player.playerId)}
-                    >
+                    <Button size="sm" tone="ghost" aria-label={`Remove ${player.displayName}`} onclick={() => toggle(player.playerId)}>
                       <X size={14} aria-hidden="true" />
                     </Button>
                   {/snippet}
@@ -452,13 +387,7 @@
       align="start"
       primaryWidth="100%"
       hint={startHint}
-      primary={{
-        label: 'Start fantasy draft',
-        icon: startIcon,
-        loading: controller.busy,
-        disabled: !canStart,
-        onclick: start,
-      }}
+      primary={{ label: 'Start fantasy draft', icon: startIcon, loading: controller.busy, disabled: !canStart, onclick: start }}
     />
   {/if}
 </div>

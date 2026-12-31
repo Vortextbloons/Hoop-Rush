@@ -32,22 +32,10 @@ export function createUniverseState(input: CreateUniverseStateInput): UniverseSt
       return universeStateSchema.parse({ ...state, variant: 'hot-seat' });
     }
     case 'franchise': {
-      return buildFranchiseState({
-        setup,
-        catalog: input.catalog,
-        runId: input.runId,
-        runSeed: input.runSeed,
-        nowIso: input.nowIso,
-      });
+      return buildFranchiseState({ setup, catalog: input.catalog, runId: input.runId, runSeed: input.runSeed, nowIso: input.nowIso });
     }
     case 'fantasy-draft': {
-      return buildFantasyDraftState({
-        setup,
-        catalog: input.catalog,
-        runId: input.runId,
-        runSeed: input.runSeed,
-        nowIso: input.nowIso,
-      });
+      return buildFantasyDraftState({ setup, catalog: input.catalog, runId: input.runId, runSeed: input.runSeed, nowIso: input.nowIso });
     }
   }
 }

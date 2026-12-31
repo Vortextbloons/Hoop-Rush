@@ -6,12 +6,7 @@ import type { CommandSpec } from './core.ts';
 export const importCommands: CommandSpec[] = [
   {
     name: 'import ratings',
-    options: {
-      seasons: 'string',
-      'force-ratings': 'flag',
-      'overall-only': 'flag',
-      workers: 'string',
-    },
+    options: { seasons: 'string', 'force-ratings': 'flag', 'overall-only': 'flag', workers: 'string' },
     help: `  import ratings         Derive ratings/tendencies/traits/contracts from fetched
                          raw-data roster + season-stats (Python stays the fetch
                          layer only). --seasons 2024-25,2023-24 (comma-separated)

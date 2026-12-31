@@ -1,9 +1,7 @@
 import { idSchema, type Id } from '@hoop-rush/data-contracts';
 
 export interface MembershipSchema<TMembership extends { roomId: string }> {
-  safeParse(
-    value: unknown,
-  ): { success: true; data: TMembership } | { success: false; error?: unknown };
+  safeParse(value: unknown): { success: true; data: TMembership } | { success: false; error?: unknown };
 }
 
 export interface MembershipStore<TMembership extends { roomId: string }> {

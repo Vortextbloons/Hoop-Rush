@@ -6,19 +6,13 @@ const LEAGUE_TARGET_MAX = 85;
 const LEAGUE_BAND_RADIUS = 15;
 
 export function historicalLeagueStrengthTarget(rng: Rng): number {
-  return (
-    LEAGUE_TARGET_MIN + ((rng.next() + rng.next()) / 2) * (LEAGUE_TARGET_MAX - LEAGUE_TARGET_MIN)
-  );
+  return LEAGUE_TARGET_MIN + ((rng.next() + rng.next()) / 2) * (LEAGUE_TARGET_MAX - LEAGUE_TARGET_MIN);
 }
 
-export function chooseHistoricalTeam<T extends { readonly distance: number }>(
-  choices: readonly T[],
-  rng: Rng,
-): T {
+export function chooseHistoricalTeam<T extends { readonly distance: number }>(choices: readonly T[], rng: Rng): T {
   const inBand = choices.filter((choice) => choice.distance <= LEAGUE_BAND_RADIUS);
   const nearestDistance = Math.min(...choices.map((choice) => choice.distance));
-  const eligible =
-    inBand.length > 0 ? inBand : choices.filter((choice) => choice.distance === nearestDistance);
+  const eligible = inBand.length > 0 ? inBand : choices.filter((choice) => choice.distance === nearestDistance);
   return rng.weightedPick(
     eligible,
     eligible.map((choice) => 1 + Math.max(0, 1 - choice.distance / LEAGUE_BAND_RADIUS)),
@@ -51,16 +45,11 @@ export function adjacentHistoricalPlayers(
   seasonKey: SeasonKey,
 ): SeasonDraftCandidate[] {
   const year = Number(seasonKey.slice(0, 4));
-  return [...seasons].flatMap(([key, players]) =>
-    Math.abs(Number(key.slice(0, 4)) - year) === 1 ? players : [],
-  );
+  return [...seasons].flatMap(([key, players]) => (Math.abs(Number(key.slice(0, 4)) - year) === 1 ? players : []));
 }
 
 export function compareHistoricalMinutes(a: SeasonDraftCandidate, b: SeasonDraftCandidate): number {
-  return (
-    (b.anchors?.minutesPerGame ?? 0) - (a.anchors?.minutesPerGame ?? 0) ||
-    a.playerVersionId.localeCompare(b.playerVersionId)
-  );
+  return (b.anchors?.minutesPerGame ?? 0) - (a.anchors?.minutesPerGame ?? 0) || a.playerVersionId.localeCompare(b.playerVersionId);
 }
 
 export function historicalLineupOf(
@@ -69,13 +58,10 @@ export function historicalLineupOf(
   adjacentLimit = 0,
 ): SeasonDraftCandidate[] | null {
   const ordered = [...candidates].sort(compareHistoricalMinutes);
-  const byPosition = POSITIONS.map((position) =>
-    ordered.filter((player) => player.positions.playable.includes(position)),
-  );
+  const byPosition = POSITIONS.map((position) => ordered.filter((player) => player.positions.playable.includes(position)));
   if (
     byPosition.some((players) => players.length === 0) ||
-    byPosition.filter((players) => players.every((player) => player.seasonKey !== seasonKey))
-      .length > adjacentLimit
+    byPosition.filter((players) => players.every((player) => player.seasonKey !== seasonKey)).length > adjacentLimit
   )
     return null;
   const selected: SeasonDraftCandidate[] = [];

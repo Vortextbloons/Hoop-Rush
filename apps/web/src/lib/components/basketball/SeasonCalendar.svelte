@@ -26,11 +26,7 @@
     label?: string;
     onSelectGame?: ((key: string) => void) | undefined;
     offDay?: Snippet<[SeasonCalendarOffCell]> | null;
-    offDayTitle?: (cell: {
-      readonly monthKey: string;
-      readonly day: number;
-      readonly label: string;
-    }) => string | null;
+    offDayTitle?: (cell: { readonly monthKey: string; readonly day: number; readonly label: string }) => string | null;
   } = $props();
 
   const board = $derived(buildSeasonCalendarBoard({ months, games, offDayTitle }));
@@ -43,9 +39,7 @@
   });
   const nextGameKey = $derived(games.find((game) => game.isNext)?.key ?? null);
   const selectedGameKey = $derived(games.find((game) => game.selected)?.key ?? null);
-  const lastPlayedKey = $derived(
-    [...games].reverse().find((game) => game.result !== null)?.key ?? null,
-  );
+  const lastPlayedKey = $derived([...games].reverse().find((game) => game.result !== null)?.key ?? null);
 
   let viewport = $state<HTMLDivElement | null>(null);
   let activeMonthKey = $state('');
@@ -53,17 +47,11 @@
   let previousNextKey: string | null = null;
 
   function prefersReducedMotion(): boolean {
-    return (
-      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
+    return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   function queryGame(container: HTMLElement, key: string): HTMLElement | null {
-    return (
-      [...container.querySelectorAll<HTMLElement>('[data-game-key]')].find(
-        (element) => element.dataset.gameKey === key,
-      ) ?? null
-    );
+    return [...container.querySelectorAll<HTMLElement>('[data-game-key]')].find((element) => element.dataset.gameKey === key) ?? null;
   }
 
   function stickyHeaderOffset(container: HTMLElement): number {
@@ -73,37 +61,24 @@
 
   function queryMonthAnchor(container: HTMLElement, monthKey: string): HTMLElement | null {
     return (
-      [...container.querySelectorAll<HTMLElement>('[data-month-anchor]')].find(
-        (element) => element.dataset.monthAnchor === monthKey,
-      ) ?? null
+      [...container.querySelectorAll<HTMLElement>('[data-month-anchor]')].find((element) => element.dataset.monthAnchor === monthKey) ??
+      null
     );
   }
 
-  function scrollGameIntoView(
-    container: HTMLElement,
-    key: string,
-    align: 'center' | 'nearest',
-    behavior: ScrollBehavior,
-  ): void {
+  function scrollGameIntoView(container: HTMLElement, key: string, align: 'center' | 'nearest', behavior: ScrollBehavior): void {
     const target = queryGame(container, key);
     if (target === null) return;
     const containerRect = container.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
     const topInset = stickyHeaderOffset(container);
     if (align === 'nearest') {
-      const visible =
-        targetRect.bottom > containerRect.top + topInset + 8 &&
-        targetRect.top < containerRect.bottom - 8;
+      const visible = targetRect.bottom > containerRect.top + topInset + 8 && targetRect.top < containerRect.bottom - 8;
       if (visible) return;
     }
     const usableHeight = Math.max(1, container.clientHeight - topInset);
-    const offset =
-      topInset +
-      (align === 'center'
-        ? (usableHeight - targetRect.height) * 0.35
-        : 0.5 * (usableHeight - targetRect.height));
-    const top =
-      container.scrollTop + (targetRect.top - containerRect.top) - Math.max(topInset, offset);
+    const offset = topInset + (align === 'center' ? (usableHeight - targetRect.height) * 0.35 : 0.5 * (usableHeight - targetRect.height));
+    const top = container.scrollTop + (targetRect.top - containerRect.top) - Math.max(topInset, offset);
     container.scrollTo({ top: Math.max(0, top), behavior });
   }
 
@@ -128,13 +103,8 @@
     const anchor = queryMonthAnchor(container, monthKey);
     if (anchor === null) return;
     const top =
-      container.scrollTop +
-      (anchor.getBoundingClientRect().top - container.getBoundingClientRect().top) -
-      stickyHeaderOffset(container);
-    container.scrollTo({
-      top: Math.max(0, top),
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-    });
+      container.scrollTop + (anchor.getBoundingClientRect().top - container.getBoundingClientRect().top) - stickyHeaderOffset(container);
+    container.scrollTo({ top: Math.max(0, top), behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     activeMonthKey = monthKey;
   }
 
@@ -184,12 +154,7 @@
     </span>
     <span class="g-logo">
       {#if game.opponentTeam}
-        <TeamLogo
-          team={game.opponentTeam}
-          seasonKey={game.seasonKey ?? undefined}
-          size="lg"
-          className="g-logo-el"
-        />
+        <TeamLogo team={game.opponentTeam} seasonKey={game.seasonKey ?? undefined} size="lg" className="g-logo-el" />
       {/if}
     </span>
     <span class="g-opp">
@@ -248,11 +213,7 @@
         {#each board.cells as cell (cell.key)}
           {@const anchorMonth = monthAnchorByCellKey.get(cell.key)}
           {#if cell.kind === 'off'}
-            <div
-              class="cell cell-off"
-              data-month-anchor={anchorMonth}
-              title={cell.title ?? undefined}
-            >
+            <div class="cell cell-off" data-month-anchor={anchorMonth} title={cell.title ?? undefined}>
               <span class="cell-date">{cell.dateLabel}</span>
               {#if offDay !== null}
                 <div class="off-slot" aria-hidden="true">{@render offDay(cell)}</div>
@@ -274,14 +235,8 @@
 <style>
   .cal {
     --cal-line: var(--color-border, var(--bcast-line, var(--rw-line, rgb(255 255 255 / 0.11))));
-    --cal-line-soft: var(
-      --color-line-soft,
-      var(--bcast-line-soft, var(--rw-line-soft, rgb(255 255 255 / 0.06)))
-    );
-    --cal-line-strong: var(
-      --color-border-strong,
-      var(--bcast-line-strong, var(--rw-line-strong, rgb(255 255 255 / 0.2)))
-    );
+    --cal-line-soft: var(--color-line-soft, var(--bcast-line-soft, var(--rw-line-soft, rgb(255 255 255 / 0.06))));
+    --cal-line-strong: var(--color-border-strong, var(--bcast-line-strong, var(--rw-line-strong, rgb(255 255 255 / 0.2))));
     --cal-bg-deep: var(--color-background, var(--bcast-bg, var(--rw-bg, #0c0d11)));
     --cal-bg-elev: var(--color-surface-1, var(--bcast-bg-elev, var(--rw-bg-elev, #16171d)));
     --cal-bg-panel: var(--color-surface-2, var(--bcast-bg-panel, var(--rw-bg-panel, #1c1e26)));
@@ -463,11 +418,7 @@
   }
   :global(.game[data-next='true']) {
     border-left-color: var(--cal-lime);
-    background: linear-gradient(
-      90deg,
-      color-mix(in oklab, var(--cal-lime) 12%, transparent),
-      var(--cal-bg-elev) 60%
-    );
+    background: linear-gradient(90deg, color-mix(in oklab, var(--cal-lime) 12%, transparent), var(--cal-bg-elev) 60%);
   }
   :global(.game[data-selected='true']) {
     outline: 2px solid var(--cal-ink);

@@ -1,16 +1,15 @@
 import type { HavocBattleResult, HavocMultiplayerParticipantId, HavocMultiplayerSeriesGame } from '@hoop-rush/data-contracts';
-import { gamecastBattleFinalBoxes, type GamecastBattleParticipantLine, type GamecastBattleSideBox } from '#lib/gamecast/gamecast-battle-view.js';
+import {
+  gamecastBattleFinalBoxes,
+  type GamecastBattleParticipantLine,
+  type GamecastBattleSideBox,
+} from '#lib/gamecast/gamecast-battle-view.js';
 
 type SeriesResult = Pick<HavocBattleResult, 'home' | 'away' | 'rollups'>;
 type Ability = HavocBattleResult['rollups'][number];
 
 export function havocMultiplayerSeriesStats(
-  series: {
-    games: readonly Pick<
-      HavocMultiplayerSeriesGame,
-      'gameNumber' | 'status' | 'homeParticipantId'
-    >[];
-  },
+  series: { games: readonly Pick<HavocMultiplayerSeriesGame, 'gameNumber' | 'status' | 'homeParticipantId'>[] },
   outputs: Readonly<Record<number, { result: SeriesResult }>>,
   localParticipantId: HavocMultiplayerParticipantId,
 ) {
@@ -80,9 +79,7 @@ export function havocMultiplayerSeriesStats(
     }
     for (const rollup of output.result.rollups) {
       if (rollup.triggers === 0) continue;
-      const owner = output.result[rollup.side].participants.find(
-        (line) => line.instanceId === rollup.ownerInstanceId,
-      );
+      const owner = output.result[rollup.side].participants.find((line) => line.instanceId === rollup.ownerInstanceId);
       const side = rollup.side === localSide ? 'home' : 'away';
       const key = `${side}:${owner?.sourcePlayerId ?? rollup.ownerInstanceId}:${owner?.slot ?? ''}:${rollup.mutationId}`;
       let combined = abilities.get(key);

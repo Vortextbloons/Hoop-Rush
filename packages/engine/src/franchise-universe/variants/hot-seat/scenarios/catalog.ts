@@ -35,10 +35,7 @@ const MODERN_CONFERENCE: Readonly<Record<string, 'east' | 'west'>> = {
   jazz: 'west',
 };
 
-export function historicalSeasonOf(
-  catalog: UniverseHistoricalCatalog,
-  seasonKey: string,
-): UniverseHistoricalSeason | undefined {
+export function historicalSeasonOf(catalog: UniverseHistoricalCatalog, seasonKey: string): UniverseHistoricalSeason | undefined {
   return catalog.seasons.find((season) => season.seasonKey === seasonKey);
 }
 
@@ -89,9 +86,7 @@ export function historicalCatalogFromRewrite(catalog: RewriteCatalog): UniverseH
  * draftYear, and each season only holds a pool subset, so this is a
  * fallback source — the dedicated historical catalog is authoritative.
  */
-export function historicalCatalogFromDraftCatalog(
-  catalog: SeasonDraftCatalog,
-): UniverseHistoricalCatalog {
+export function historicalCatalogFromDraftCatalog(catalog: SeasonDraftCatalog): UniverseHistoricalCatalog {
   const bySeason = new Map<string, Map<string, UniverseHistoricalPlayer[]>>();
   for (const candidate of catalog.candidates) {
     let teams = bySeason.get(candidate.seasonKey);
@@ -100,13 +95,7 @@ export function historicalCatalogFromDraftCatalog(
       bySeason.set(candidate.seasonKey, teams);
     }
     const roster = teams.get(candidate.franchiseId) ?? [];
-    roster.push({
-      ...candidate,
-      draftYear: null,
-      draftPick: null,
-      contractYearsRemaining: null,
-      contractOption: null,
-    });
+    roster.push({ ...candidate, draftYear: null, draftPick: null, contractYearsRemaining: null, contractOption: null });
     teams.set(candidate.franchiseId, roster);
   }
   const seasons: UniverseHistoricalSeason[] = [...bySeason.entries()].map(([seasonKey, teams]) => ({
@@ -115,8 +104,7 @@ export function historicalCatalogFromDraftCatalog(
     teams: [...teams.entries()]
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([teamId, roster]) => ({
-        teamId:
-          roster[0]?.franchiseId ?? (teamId as UniverseHistoricalSeason['teams'][number]['teamId']),
+        teamId: roster[0]?.franchiseId ?? (teamId as UniverseHistoricalSeason['teams'][number]['teamId']),
         displayName: teamId,
         abbreviation: franchiseAbbreviation(teamId),
         conference: MODERN_CONFERENCE[teamId] ?? 'east',

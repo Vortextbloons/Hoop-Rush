@@ -66,13 +66,7 @@
   const scenarioId = $derived(run.header.scenarioId);
   const liveCount = $derived(offers.filter((view) => view.source === 'live').length);
   const viewState = $derived<'loading' | 'error' | 'empty' | 'ready'>(
-    busy && offers.length === 0
-      ? 'loading'
-      : error !== null && offers.length === 0
-        ? 'error'
-        : offers.length === 0
-          ? 'empty'
-          : 'ready',
+    busy && offers.length === 0 ? 'loading' : error !== null && offers.length === 0 ? 'error' : offers.length === 0 ? 'empty' : 'ready',
   );
   const title = $derived(
     busy && offers.length === 0
@@ -160,12 +154,7 @@
   {#snippet after()}
     {#if onDeclineAll !== undefined && liveCount > 1}
       <div class="incoming-decline-all">
-        <Button
-          size="sm"
-          tone="ghost"
-          disabled={acceptDisabled || cycleLocked}
-          onclick={() => onDeclineAll?.()}
-        >
+        <Button size="sm" tone="ghost" disabled={acceptDisabled || cycleLocked} onclick={() => onDeclineAll?.()}>
           Decline all {String(liveCount)} live offers
         </Button>
         <span class="incoming-decline-all-note">Market pitches stay untouched.</span>

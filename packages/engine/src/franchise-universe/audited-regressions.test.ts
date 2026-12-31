@@ -1,5 +1,17 @@
 import { describe, expect, test } from 'bun:test';
-import { franchiseIdSchema, universeStateSchema, playerIdSchema, playerVersionId, seasonKeySchema, seedFromString, seedSchema, type UniverseDraftAsset, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
+import {
+  franchiseIdSchema,
+  universeStateSchema,
+  playerIdSchema,
+  playerVersionId,
+  seasonKeySchema,
+  seedFromString,
+  seedSchema,
+  type UniverseDraftAsset,
+  type UniversePlayer,
+  type UniverseState,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { cpuRotationFor, rotationForPlayers, type LeagueRotationPlayer } from '../league/rotation.ts';
 import { simulatePlayerProgression } from '../progression/index.ts';
@@ -66,10 +78,7 @@ describe('rotation minute conservation', () => {
       rotationPlayer('e', 30),
       rotationPlayer('f', 30),
     ];
-    const pinnedSelection = rotationForPlayers(pinned, {
-      tiers: {},
-      minuteTargets: { a: 40, b: 40, c: 40, d: 40, e: 40, f: 40 },
-    });
+    const pinnedSelection = rotationForPlayers(pinned, { tiers: {}, minuteTargets: { a: 40, b: 40, c: 40, d: 40, e: 40, f: 40 } });
     expect(targetsOf(pinned, pinnedSelection.minuteTargets).reduce((s, v) => s + v, 0)).toBe(240);
     expect(Math.max(...targetsOf(pinned, pinnedSelection.minuteTargets))).toBeLessThanOrEqual(48);
 
@@ -77,10 +86,7 @@ describe('rotation minute conservation', () => {
       rotationPlayer('pinned', 30),
       ...Array.from({ length: 5 }, (_, index) => rotationPlayer(`z-${String(index)}`, 0)),
     ];
-    const zeroSelection = rotationForPlayers(zeroUnlocked, {
-      tiers: {},
-      minuteTargets: { pinned: 30 },
-    });
+    const zeroSelection = rotationForPlayers(zeroUnlocked, { tiers: {}, minuteTargets: { pinned: 30 } });
     const zeroValues = targetsOf(zeroUnlocked, zeroSelection.minuteTargets);
     expect(zeroValues.reduce((sum, value) => sum + value, 0)).toBe(240);
     expect(Math.max(...zeroValues)).toBeLessThanOrEqual(48);
@@ -139,22 +145,13 @@ function syntheticPlayer(
     draftYear: null,
   });
   if (input.mpg !== undefined) {
-    return {
-      ...player,
-      stamina: { ...player.stamina, historicalMpg: input.mpg, rating: player.stamina.rating },
-    };
+    return { ...player, stamina: { ...player.stamina, historicalMpg: input.mpg, rating: player.stamina.rating } };
   }
   return player;
 }
 
-const EAST_FILLERS = Array.from(
-  { length: 12 },
-  (_, index) => `east-${String(index + 4).padStart(2, '0')}`,
-);
-const WEST_FILLERS = Array.from(
-  { length: 14 },
-  (_, index) => `west-${String(index + 2).padStart(2, '0')}`,
-);
+const EAST_FILLERS = Array.from({ length: 12 }, (_, index) => `east-${String(index + 4).padStart(2, '0')}`);
+const WEST_FILLERS = Array.from({ length: 14 }, (_, index) => `west-${String(index + 2).padStart(2, '0')}`);
 const EAST_IDS = ['celtics', 'nets', 'hawks', ...EAST_FILLERS];
 const WEST_IDS = ['spurs', ...WEST_FILLERS];
 
@@ -183,10 +180,7 @@ function buildLeague30(options: {
   for (const team of teams) {
     for (let index = 0; index < 8; index += 1) {
       players.push(
-        syntheticPlayer(`p-${team.teamId}-${String(index)}`, team.teamId, options.seasonYear, {
-          overall: 68 + ((index * 3) % 10),
-          index,
-        }),
+        syntheticPlayer(`p-${team.teamId}-${String(index)}`, team.teamId, options.seasonYear, { overall: 68 + ((index * 3) % 10), index }),
       );
     }
   }
@@ -246,12 +240,7 @@ function setPickAsset(
   asset.protection = protection;
 }
 
-function addSwapAsset(
-  state: UniverseState,
-  holder: string,
-  counterparty: string,
-  draftYear: number,
-): void {
+function addSwapAsset(state: UniverseState, holder: string, counterparty: string, draftYear: number): void {
   const asset: UniverseDraftAsset = {
     pickId: `swap-${holder}-${counterparty}-${String(draftYear)}`,
     kind: 'swap',
@@ -267,10 +256,7 @@ function addSwapAsset(
 function roundOneSlot(state: UniverseState, originalTeamId: string) {
   const draft = state.draft;
   if (draft === null) throw new Error('missing draft');
-  const slot = draft.order.find(
-    (entry) =>
-      entry.round === 1 && entry.originalTeamId === franchiseIdSchema.parse(originalTeamId),
-  );
+  const slot = draft.order.find((entry) => entry.round === 1 && entry.originalTeamId === franchiseIdSchema.parse(originalTeamId));
   if (slot === undefined) throw new Error(`missing round-1 slot for ${originalTeamId}`);
   return slot;
 }
@@ -285,37 +271,18 @@ describe('hot seat game simulation with zero-MPG eligible players', () => {
     const userTeamId = 'audited-sixers';
     const oppTeamId = 'audited-opp';
     const teams: UniverseInitialTeam[] = [
-      {
-        teamId: franchiseIdSchema.parse(userTeamId),
-        displayName: 'Audited Sixers',
-        abbreviation: 'PHI',
-        conference: 'east',
-      },
-      {
-        teamId: franchiseIdSchema.parse(oppTeamId),
-        displayName: 'Audited Opponent',
-        abbreviation: 'OPP',
-        conference: 'west',
-      },
+      { teamId: franchiseIdSchema.parse(userTeamId), displayName: 'Audited Sixers', abbreviation: 'PHI', conference: 'east' },
+      { teamId: franchiseIdSchema.parse(oppTeamId), displayName: 'Audited Opponent', abbreviation: 'OPP', conference: 'west' },
     ];
     const positiveIds = ['pos-a', 'pos-b', 'pos-c', 'pos-d'];
     const zeroIds = ['zero-a', 'zero-b'];
     const injuredIds = ['inj-a', 'inj-b'];
     const players = [
-      ...positiveIds.map((id, index) =>
-        syntheticPlayer(`p-${id}`, userTeamId, seasonYear, { overall: 76 - index, mpg: 30 }),
-      ),
-      ...zeroIds.map((id, index) =>
-        syntheticPlayer(`p-${id}`, userTeamId, seasonYear, { overall: 82 - index, mpg: 0 }),
-      ),
-      ...injuredIds.map((id) =>
-        syntheticPlayer(`p-${id}`, userTeamId, seasonYear, { overall: 70, mpg: 24 }),
-      ),
+      ...positiveIds.map((id, index) => syntheticPlayer(`p-${id}`, userTeamId, seasonYear, { overall: 76 - index, mpg: 30 })),
+      ...zeroIds.map((id, index) => syntheticPlayer(`p-${id}`, userTeamId, seasonYear, { overall: 82 - index, mpg: 0 })),
+      ...injuredIds.map((id) => syntheticPlayer(`p-${id}`, userTeamId, seasonYear, { overall: 70, mpg: 24 })),
       ...Array.from({ length: 8 }, (_, index) =>
-        syntheticPlayer(`p-opp-${String(index)}`, oppTeamId, seasonYear, {
-          overall: 72,
-          mpg: 28,
-        }),
+        syntheticPlayer(`p-opp-${String(index)}`, oppTeamId, seasonYear, { overall: 72, mpg: 28 }),
       ),
     ];
     const state = createUniverseBaseState({
@@ -357,9 +324,7 @@ describe('hot seat game simulation with zero-MPG eligible players', () => {
     for (const line of userBox.players) {
       expect(line.seconds).toBeLessThanOrEqual(maxSeconds);
     }
-    const playedIds = new Set(
-      userBox.players.filter((line) => line.seconds > 0).map((line) => line.playerId),
-    );
+    const playedIds = new Set(userBox.players.filter((line) => line.seconds > 0).map((line) => line.playerId));
     for (const id of zeroIds) expect(playedIds.has(`p-${id}`)).toBe(true);
     for (const id of injuredIds) {
       expect(playedIds.has(`p-${id}`)).toBe(false);
@@ -374,18 +339,10 @@ describe('hot seat game simulation with zero-MPG eligible players', () => {
 // ---------------------------------------------------------------------------
 
 describe('hot seat draft swap resolution', () => {
-  const fillersMixed = [
-    ...EAST_FILLERS.slice(0, 6),
-    ...WEST_FILLERS.slice(0, 7),
-    ...EAST_FILLERS.slice(6),
-    ...WEST_FILLERS.slice(7),
-  ];
+  const fillersMixed = [...EAST_FILLERS.slice(0, 6), ...WEST_FILLERS.slice(0, 7), ...EAST_FILLERS.slice(6), ...WEST_FILLERS.slice(7)];
 
   test('playoff holder swaps into a lottery counterparty pick (Boston/Nets 2017 shape)', () => {
-    const state = buildLeague30({
-      seasonYear: 2016,
-      strongestFirst: ['celtics', 'spurs', ...fillersMixed, 'hawks', 'nets'],
-    });
+    const state = buildLeague30({ seasonYear: 2016, strongestFirst: ['celtics', 'spurs', ...fillersMixed, 'hawks', 'nets'] });
     setPickAsset(state, 'nets', 2017, 'nets');
     setPickAsset(state, 'celtics', 2017, 'celtics');
     addSwapAsset(state, 'celtics', 'nets', 2017);
@@ -394,15 +351,9 @@ describe('hot seat draft swap resolution', () => {
     expect(roundOneSlot(state, 'celtics').teamId).toBe(franchiseIdSchema.parse('nets'));
     expect(roundOneSlot(state, 'nets').pickNumber).toBeLessThanOrEqual(14);
     expect(roundOneSlot(state, 'celtics').pickNumber).toBeGreaterThanOrEqual(15);
-    const resolvedNets = draft.lottery.resolvedPicks.find(
-      (pick) => pick.originalTeamId === franchiseIdSchema.parse('nets'),
-    );
+    const resolvedNets = draft.lottery.resolvedPicks.find((pick) => pick.originalTeamId === franchiseIdSchema.parse('nets'));
     expect(resolvedNets?.ownerTeamId).toBe(franchiseIdSchema.parse('celtics'));
-    expect(
-      draft.lottery.conveyances.some(
-        (entry) => entry.outcome === 'swapped' && entry.holderTeamId === 'celtics',
-      ),
-    ).toBe(true);
+    expect(draft.lottery.conveyances.some((entry) => entry.outcome === 'swapped' && entry.holderTeamId === 'celtics')).toBe(true);
     const roundOne = draft.order.filter((slot) => slot.round === 1);
     expect(new Set(roundOne.map((slot) => slot.originalTeamId as string)).size).toBe(30);
     expect(new Set(draft.order.map((slot) => slot.pickId)).size).toBe(draft.order.length);
@@ -420,12 +371,8 @@ describe('hot seat draft swap resolution', () => {
       setPickAsset(state, 'hawks', 2017, 'hawks');
       addSwapAsset(state, 'hawks', 'nets', 2017);
       const draft = startUniverseDraft(state);
-      const netsFinal = draft.lottery.resolvedPicks.find(
-        (pick) => pick.originalTeamId === franchiseIdSchema.parse('nets'),
-      )?.finalPick;
-      const hawksFinal = draft.lottery.resolvedPicks.find(
-        (pick) => pick.originalTeamId === franchiseIdSchema.parse('hawks'),
-      )?.finalPick;
+      const netsFinal = draft.lottery.resolvedPicks.find((pick) => pick.originalTeamId === franchiseIdSchema.parse('nets'))?.finalPick;
+      const hawksFinal = draft.lottery.resolvedPicks.find((pick) => pick.originalTeamId === franchiseIdSchema.parse('hawks'))?.finalPick;
       if (netsFinal === undefined || hawksFinal === undefined) throw new Error('missing picks');
       if (netsFinal < hawksFinal) {
         expect(roundOneSlot(state, 'nets').teamId).toBe(franchiseIdSchema.parse('hawks'));
@@ -453,11 +400,7 @@ function histPlayer(input: {
   readonly games?: number;
   readonly threePoint?: number;
 }): UniverseHistoricalPlayer {
-  const base = buildSeasonDraftCandidate({
-    franchiseId: 'sixers',
-    eraId: '2010s',
-    index: 3,
-  });
+  const base = buildSeasonDraftCandidate({ franchiseId: 'sixers', eraId: '2010s', index: 3 });
   const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const pid = playerIdSchema.parse(`p-audited-${slug}`);
   return {
@@ -467,15 +410,8 @@ function histPlayer(input: {
     franchiseId: franchiseIdSchema.parse('sixers'),
     seasonKey: seasonKeySchema.parse(input.seasonKey),
     displayName: input.name,
-    summaryRatings: {
-      overallRating: input.overall,
-      offenseRating: input.overall,
-      defenseRating: input.overall,
-    },
-    detailedRatings:
-      input.threePoint === undefined
-        ? base.detailedRatings
-        : { ...base.detailedRatings, threePoint: input.threePoint },
+    summaryRatings: { overallRating: input.overall, offenseRating: input.overall, defenseRating: input.overall },
+    detailedRatings: input.threePoint === undefined ? base.detailedRatings : { ...base.detailedRatings, threePoint: input.threePoint },
     stamina: { ...base.stamina, historicalMpg: input.mpg ?? 24 },
     anchors: {
       gamesPlayed: input.games ?? 60,
@@ -529,104 +465,22 @@ function class2013Catalog(): UniverseHistoricalCatalog {
       seasonKey: '2013-14',
       seasonYear: 2013,
       roster: [
-        histPlayer({
-          name: 'Bust One',
-          seasonKey: '2013-14',
-          overall: 42,
-          age: 20,
-          draftPick: 1,
-          mpg: 13,
-          games: 52,
-        }),
-        histPlayer({
-          name: 'Raw Two',
-          seasonKey: '2013-14',
-          overall: 42,
-          age: 19,
-          draftPick: 2,
-          mpg: 29,
-          games: 79,
-        }),
-        histPlayer({
-          name: 'Redshirt Three',
-          seasonKey: '2013-14',
-          overall: 78,
-          age: 19,
-          draftPick: 3,
-          mpg: 0,
-          games: 0,
-        }),
-        histPlayer({
-          name: 'Only Sample Five',
-          seasonKey: '2013-14',
-          overall: 40,
-          age: 21,
-          draftPick: 5,
-          mpg: 22,
-          games: 82,
-        }),
-        histPlayer({
-          name: 'Normal Ten',
-          seasonKey: '2013-14',
-          overall: 69,
-          age: 19,
-          draftPick: 10,
-          mpg: 30,
-          games: 80,
-          threePoint: 90,
-        }),
-        histPlayer({
-          name: 'Fringe Fourteen',
-          seasonKey: '2013-14',
-          overall: 75,
-          age: 20,
-          draftPick: 14,
-          mpg: 28,
-          games: 70,
-        }),
+        histPlayer({ name: 'Bust One', seasonKey: '2013-14', overall: 42, age: 20, draftPick: 1, mpg: 13, games: 52 }),
+        histPlayer({ name: 'Raw Two', seasonKey: '2013-14', overall: 42, age: 19, draftPick: 2, mpg: 29, games: 79 }),
+        histPlayer({ name: 'Redshirt Three', seasonKey: '2013-14', overall: 78, age: 19, draftPick: 3, mpg: 0, games: 0 }),
+        histPlayer({ name: 'Only Sample Five', seasonKey: '2013-14', overall: 40, age: 21, draftPick: 5, mpg: 22, games: 82 }),
+        histPlayer({ name: 'Normal Ten', seasonKey: '2013-14', overall: 69, age: 19, draftPick: 10, mpg: 30, games: 80, threePoint: 90 }),
+        histPlayer({ name: 'Fringe Fourteen', seasonKey: '2013-14', overall: 75, age: 20, draftPick: 14, mpg: 28, games: 70 }),
       ],
     },
     {
       seasonKey: '2014-15',
       seasonYear: 2014,
       roster: [
-        histPlayer({
-          name: 'Bust One',
-          seasonKey: '2014-15',
-          overall: 65,
-          age: 21,
-          draftPick: 1,
-          mpg: 16,
-          games: 57,
-        }),
-        histPlayer({
-          name: 'Raw Two',
-          seasonKey: '2014-15',
-          overall: 75,
-          age: 20,
-          draftPick: 2,
-          mpg: 33,
-          games: 59,
-        }),
-        histPlayer({
-          name: 'Redshirt Three',
-          seasonKey: '2014-15',
-          overall: 89,
-          age: 20,
-          draftPick: 3,
-          mpg: 34,
-          games: 81,
-        }),
-        histPlayer({
-          name: 'Normal Ten',
-          seasonKey: '2014-15',
-          overall: 74,
-          age: 20,
-          draftPick: 10,
-          mpg: 32,
-          games: 78,
-          threePoint: 90,
-        }),
+        histPlayer({ name: 'Bust One', seasonKey: '2014-15', overall: 65, age: 21, draftPick: 1, mpg: 16, games: 57 }),
+        histPlayer({ name: 'Raw Two', seasonKey: '2014-15', overall: 75, age: 20, draftPick: 2, mpg: 33, games: 59 }),
+        histPlayer({ name: 'Redshirt Three', seasonKey: '2014-15', overall: 89, age: 20, draftPick: 3, mpg: 34, games: 81 }),
+        histPlayer({ name: 'Normal Ten', seasonKey: '2014-15', overall: 74, age: 20, draftPick: 10, mpg: 32, games: 78, threePoint: 90 }),
       ],
     },
   ]);
@@ -634,22 +488,13 @@ function class2013Catalog(): UniverseHistoricalCatalog {
 
 describe('historical prospect estimation', () => {
   test('elite picks on tiny or crushed rookie samples become credible prospects, not 40s', () => {
-    const result = buildHistoricalDraftClass({
-      catalog: class2013Catalog(),
-      draftYear: 2013,
-      runSeed: RUN_SEED,
-    });
+    const result = buildHistoricalDraftClass({ catalog: class2013Catalog(), draftYear: 2013, runSeed: RUN_SEED });
     const byName = new Map(result.prospects.map((prospect) => [prospect.displayName, prospect]));
     const bustOne = byName.get('Bust One');
     const rawTwo = byName.get('Raw Two');
     const onlyFive = byName.get('Only Sample Five');
     const redshirt = byName.get('Redshirt Three');
-    if (
-      bustOne === undefined ||
-      rawTwo === undefined ||
-      onlyFive === undefined ||
-      redshirt === undefined
-    ) {
+    if (bustOne === undefined || rawTwo === undefined || onlyFive === undefined || redshirt === undefined) {
       throw new Error('missing prospects');
     }
     expect(bustOne.trueOverall).toBeGreaterThanOrEqual(63);
@@ -671,15 +516,7 @@ describe('historical prospect estimation', () => {
   test('draft-slot priors lift equal-evidence picks in slot order on average across seeds', () => {
     const rosterFor = (seasonKey: string, overall: number, age: number) =>
       Array.from({ length: 14 }, (_, index) =>
-        histPlayer({
-          name: `Equal Evidence ${String(index + 1)}`,
-          seasonKey,
-          overall,
-          age,
-          draftPick: index + 1,
-          mpg: 28,
-          games: 75,
-        }),
+        histPlayer({ name: `Equal Evidence ${String(index + 1)}`, seasonKey, overall, age, draftPick: index + 1, mpg: 28, games: 75 }),
       );
     const catalog = histCatalog([
       { seasonKey: '2013-14', seasonYear: 2013, roster: rosterFor('2013-14', 65, 20) },
@@ -689,11 +526,7 @@ describe('historical prospect estimation', () => {
     let pick14Total = 0;
     const trials = 8;
     for (let trial = 0; trial < trials; trial += 1) {
-      const result = buildHistoricalDraftClass({
-        catalog,
-        draftYear: 2013,
-        runSeed: testSeed(`equal-evidence-${String(trial)}`),
-      });
+      const result = buildHistoricalDraftClass({ catalog, draftYear: 2013, runSeed: testSeed(`equal-evidence-${String(trial)}`) });
       const pick1 = result.prospects.find((p) => p.displayName === 'Equal Evidence 1');
       const pick14 = result.prospects.find((p) => p.displayName === 'Equal Evidence 14');
       if (pick1 === undefined || pick14 === undefined) throw new Error('missing prospects');
@@ -708,11 +541,7 @@ describe('historical prospect estimation', () => {
   });
 
   test('prospect ceiling actually drives progression growth', () => {
-    const result = buildHistoricalDraftClass({
-      catalog: class2013Catalog(),
-      draftYear: 2013,
-      runSeed: RUN_SEED,
-    });
+    const result = buildHistoricalDraftClass({ catalog: class2013Catalog(), draftYear: 2013, runSeed: RUN_SEED });
     const normal = result.prospects.find((prospect) => prospect.displayName === 'Normal Ten');
     if (normal === undefined) throw new Error('missing prospect');
     const baseInput = {
@@ -745,15 +574,9 @@ describe('historical prospect estimation', () => {
 
   test('synthetic prospects correlate with class position and carry real headroom', () => {
     const prospects = Array.from({ length: 60 }, (_, index) =>
-      createUniverseProspect({
-        draftYear: 2027,
-        index,
-        classSeed: RUN_SEED,
-        profileSeed: testSeed(`synthetic-profile-${String(index)}`),
-      }),
+      createUniverseProspect({ draftYear: 2027, index, classSeed: RUN_SEED, profileSeed: testSeed(`synthetic-profile-${String(index)}`) }),
     );
-    const meanOf = (values: readonly number[]) =>
-      values.reduce((sum, value) => sum + value, 0) / values.length;
+    const meanOf = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
     const topFive = meanOf(prospects.slice(0, 5).map((p) => p.trueOverall));
     const middle = meanOf(prospects.slice(25, 30).map((p) => p.trueOverall));
     const tail = meanOf(prospects.slice(55).map((p) => p.trueOverall));
@@ -763,9 +586,7 @@ describe('historical prospect estimation', () => {
       expect(prospect.trueOverall).toBeGreaterThanOrEqual(70);
     }
     for (const prospect of prospects) {
-      expect(prospect.trueCeilingOverall).toBeGreaterThanOrEqual(
-        Math.min(99, prospect.trueOverall + 6),
-      );
+      expect(prospect.trueCeilingOverall).toBeGreaterThanOrEqual(Math.min(99, prospect.trueOverall + 6));
       expect(prospect.trueFloorOverall).toBeLessThanOrEqual(prospect.trueOverall);
     }
   });

@@ -2,10 +2,7 @@ import type { UniversePlayer, HotSeatSeatStatus, UniverseState, FranchiseUnivers
 import { getHotSeatScenarioRule, userRosterOf } from '@hoop-rush/engine';
 import { scenarioMetaForId } from './universe-presentation-theme.ts';
 
-export function userRecordOf(state: UniverseState): {
-  readonly wins: number;
-  readonly losses: number;
-} {
+export function userRecordOf(state: UniverseState): { readonly wins: number; readonly losses: number } {
   let wins = 0;
   let losses = 0;
   for (const game of state.season.games) {
@@ -44,9 +41,7 @@ export function titlesWonByUser(state: UniverseState): number {
 }
 
 export function finalsMadeByUser(state: UniverseState): number {
-  return state.history.filter(
-    (archive) => archive.userPlayoffFinish === 'finals' || archive.userPlayoffFinish === 'champion',
-  ).length;
+  return state.history.filter((archive) => archive.userPlayoffFinish === 'finals' || archive.userPlayoffFinish === 'champion').length;
 }
 
 export function seriesWinsByUser(state: UniverseState): number {
@@ -76,45 +71,21 @@ export function mandateProgressOf(state: UniverseState): {
 } {
   const mandate = state.header.ownerMandate;
   if (mandate.kind === 'win-titles') {
-    return {
-      label: 'Championship progress',
-      current: titlesWonByUser(state),
-      target: mandate.targetTitles ?? 2,
-      unit: 'banners',
-    };
+    return { label: 'Championship progress', current: titlesWonByUser(state), target: mandate.targetTitles ?? 2, unit: 'banners' };
   }
   if (mandate.kind === 'reach-finals') {
-    return {
-      label: 'NBA Finals target',
-      current: finalsMadeByUser(state),
-      target: 1,
-      unit: 'trip',
-    };
+    return { label: 'NBA Finals target', current: finalsMadeByUser(state), target: 1, unit: 'trip' };
   }
   if (mandate.kind === 'win-playoff-series') {
-    return {
-      label: 'Playoff series target',
-      current: seriesWinsByUser(state),
-      target: mandate.targetSeriesWins ?? 1,
-      unit: 'series win',
-    };
+    return { label: 'Playoff series target', current: seriesWinsByUser(state), target: mandate.targetSeriesWins ?? 1, unit: 'series win' };
   }
-  return {
-    label: 'Championship progress',
-    current: titlesWonByUser(state),
-    target: 1,
-    unit: 'banner',
-  };
+  return { label: 'Championship progress', current: titlesWonByUser(state), target: 1, unit: 'banner' };
 }
 
 export function scenarioCoreCards(state: UniverseState): {
   readonly label: string;
   readonly mandatory: boolean;
-  readonly cards: readonly {
-    readonly name: string;
-    readonly onTeam: boolean;
-    readonly player: UniversePlayer | null;
-  }[];
+  readonly cards: readonly { readonly name: string; readonly onTeam: boolean; readonly player: UniversePlayer | null }[];
 } {
   const roster = userRosterOf(state);
   const scenarioId = state.header.scenarioId;
@@ -122,18 +93,8 @@ export function scenarioCoreCards(state: UniverseState): {
   if (meta === null) {
     // Ordinary franchise/Fantasy runs have no scripted core:
     // spotlight the roster's top-rated players as-skated today.
-    const top = [...roster]
-      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)
-      .slice(0, 3);
-    return {
-      label: 'Roster core',
-      mandatory: false,
-      cards: top.map((player) => ({
-        name: player.displayName,
-        onTeam: true,
-        player,
-      })),
-    };
+    const top = [...roster].sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating).slice(0, 3);
+    return { label: 'Roster core', mandatory: false, cards: top.map((player) => ({ name: player.displayName, onTeam: true, player })) };
   }
   const rule = getHotSeatScenarioRule(scenarioId);
   if (rule !== null && rule.corePlayers.length > 0) {
@@ -141,10 +102,7 @@ export function scenarioCoreCards(state: UniverseState): {
       label: rule.corePlayers.length > 1 ? 'Mandatory core' : 'Franchise cornerstone',
       mandatory: true,
       cards: rule.corePlayers.map((core) => {
-        const player =
-          roster.find((entry) =>
-            core.tokens.some((tok) => entry.displayName.toLowerCase().includes(tok)),
-          ) ?? null;
+        const player = roster.find((entry) => core.tokens.some((tok) => entry.displayName.toLowerCase().includes(tok))) ?? null;
         return { name: core.label, onTeam: player !== null, player };
       }),
     };
@@ -184,59 +142,22 @@ export function seatHeatMeta(
   }
   switch (status) {
     case 'safe':
-      return {
-        label: 'Seat safe',
-        color: '#4ade80',
-        bg: 'rgb(34 197 94 / 0.14)',
-        border: 'rgb(34 197 94 / 0.45)',
-        level: 2,
-        pipColors,
-      };
+      return { label: 'Seat safe', color: '#4ade80', bg: 'rgb(34 197 94 / 0.14)', border: 'rgb(34 197 94 / 0.45)', level: 2, pipColors };
     case 'warm':
-      return {
-        label: 'Seat warm',
-        color: '#fcd34d',
-        bg: 'rgb(245 158 11 / 0.16)',
-        border: 'rgb(245 158 11 / 0.5)',
-        level: 3,
-        pipColors,
-      };
+      return { label: 'Seat warm', color: '#fcd34d', bg: 'rgb(245 158 11 / 0.16)', border: 'rgb(245 158 11 / 0.5)', level: 3, pipColors };
     case 'hot':
-      return {
-        label: 'Hot seat',
-        color: '#fb923c',
-        bg: 'rgb(249 115 22 / 0.18)',
-        border: 'rgb(249 115 22 / 0.55)',
-        level: 4,
-        pipColors,
-      };
+      return { label: 'Hot seat', color: '#fb923c', bg: 'rgb(249 115 22 / 0.18)', border: 'rgb(249 115 22 / 0.55)', level: 4, pipColors };
     case 'final-warning':
-      return {
-        label: 'Final warning',
-        color: '#fca5a5',
-        bg: 'rgb(239 68 68 / 0.2)',
-        border: 'rgb(239 68 68 / 0.62)',
-        level: 4,
-        pipColors,
-      };
+      return { label: 'Final warning', color: '#fca5a5', bg: 'rgb(239 68 68 / 0.2)', border: 'rgb(239 68 68 / 0.62)', level: 4, pipColors };
     case 'fired':
-      return {
-        label: 'Fired',
-        color: '#fca5a5',
-        bg: 'rgb(239 68 68 / 0.22)',
-        border: 'rgb(239 68 68 / 0.65)',
-        level: 4,
-        pipColors,
-      };
+      return { label: 'Fired', color: '#fca5a5', bg: 'rgb(239 68 68 / 0.22)', border: 'rgb(239 68 68 / 0.65)', level: 4, pipColors };
   }
 }
 
 export function isDarkLogoTeam(teamId: string): boolean {
   return teamId === 'spurs' || teamId === 'nets';
-}export function assetShortLabel(
-  asset: UniverseState['draftAssets'][number],
-  teamAbbr: (id: string) => string,
-): string {
+}
+export function assetShortLabel(asset: UniverseState['draftAssets'][number], teamAbbr: (id: string) => string): string {
   const round = asset.round === 1 ? '1st' : '2nd';
   if (asset.kind === 'swap') {
     return `${String(asset.draftYear)} ${round} swap vs ${teamAbbr(asset.counterpartyTeamId)}`;

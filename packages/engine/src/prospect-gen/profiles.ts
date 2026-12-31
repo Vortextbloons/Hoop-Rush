@@ -37,14 +37,9 @@ import {
 import { generateProspectName, normalizeNameKey, regionNamePool } from './names.ts';
 import { clamp, formatHeight, positionLabel, round2, seededRngSeed } from './util.ts';
 
-export type ProspectCore = Omit<
-  ProspectProfile,
-  'prospectId' | 'hypeTag' | 'nickname' | 'portrait'
->;
+export type ProspectCore = Omit<ProspectProfile, 'prospectId' | 'hypeTag' | 'nickname' | 'portrait'>;
 
-export const POSITION_RATING_OFFSETS: Readonly<
-  Record<Position, Readonly<Record<RatingKey, number>>>
-> = {
+export const POSITION_RATING_OFFSETS: Readonly<Record<Position, Readonly<Record<RatingKey, number>>>> = {
   PG: {
     insideScoring: -4,
     closeShot: -2,
@@ -286,12 +281,7 @@ export const EMPHASIS_PACKAGES: readonly EmphasisPackage[] = [
   {
     id: 'shooting',
     ratingDelta: { threePoint: 7, midrange: 6, freeThrow: 5 },
-    tendencyDelta: {
-      threePointRate: 5,
-      spotUpRate: 3,
-      aboveBreakThreeFrequency: 3,
-      cornerThreeFrequency: 2,
-    },
+    tendencyDelta: { threePointRate: 5, spotUpRate: 3, aboveBreakThreeFrequency: 3, cornerThreeFrequency: 2 },
     positionWeights: { PG: 14, SG: 18, SF: 16, PF: 10, C: 4 },
   },
   {
@@ -303,13 +293,7 @@ export const EMPHASIS_PACKAGES: readonly EmphasisPackage[] = [
   {
     id: 'creation',
     ratingDelta: { ballHandling: 7, passing: 6, offensiveIq: 5 },
-    tendencyDelta: {
-      usageRate: 3,
-      passRate: 4,
-      pickAndRollBallHandlerRate: 5,
-      driveRate: 3,
-      isolationRate: 2,
-    },
+    tendencyDelta: { usageRate: 3, passRate: 4, pickAndRollBallHandlerRate: 5, driveRate: 3, isolationRate: 2 },
     positionWeights: { PG: 22, SG: 14, SF: 8, PF: 3, C: 1 },
   },
   {
@@ -326,13 +310,7 @@ export const EMPHASIS_PACKAGES: readonly EmphasisPackage[] = [
   },
   {
     id: 'defense',
-    ratingDelta: {
-      perimeterDefense: 6,
-      interiorDefense: 5,
-      defensiveIq: 6,
-      steal: 4,
-      block: 3,
-    },
+    ratingDelta: { perimeterDefense: 6, interiorDefense: 5, defensiveIq: 6, steal: 4, block: 3 },
     tendencyDelta: { stealAttemptRate: 4, blockAttemptRate: 3, foulRate: 0.3 },
     positionWeights: { PG: 12, SG: 14, SF: 16, PF: 14, C: 12 },
   },
@@ -380,13 +358,7 @@ const BODY_RANGES: Readonly<Record<Position, { readonly height: readonly [number
   C: { height: [81, 88] },
 };
 
-export const WEIGHT_FACTORS: Readonly<Record<Position, number>> = {
-  PG: 2.35,
-  SG: 2.45,
-  SF: 2.6,
-  PF: 2.8,
-  C: 3.0,
-};
+export const WEIGHT_FACTORS: Readonly<Record<Position, number>> = { PG: 2.35, SG: 2.45, SF: 2.6, PF: 2.8, C: 3.0 };
 
 export const ADJACENT_POSITIONS: Readonly<Record<Position, readonly Position[]>> = {
   PG: ['SG'],
@@ -396,10 +368,7 @@ export const ADJACENT_POSITIONS: Readonly<Record<Position, readonly Position[]>>
   C: ['PF'],
 };
 
-export function pickEmphasis(
-  rng: ReturnType<typeof createRng>,
-  position: Position,
-): EmphasisPackage {
+export function pickEmphasis(rng: ReturnType<typeof createRng>, position: Position): EmphasisPackage {
   const weights = EMPHASIS_PACKAGES.map((entry) => entry.positionWeights[position]);
   return rng.weightedPick(EMPHASIS_PACKAGES, weights);
 }
@@ -438,10 +407,7 @@ function buildBody(input: {
       height = 78 + input.rng.nextInt(0, 2);
     }
   } else if (input.originPath === 'late-bloomer') {
-    if (
-      (input.primaryPosition === 'PF' || input.primaryPosition === 'C') &&
-      input.rng.chance(0.55)
-    ) {
+    if ((input.primaryPosition === 'PF' || input.primaryPosition === 'C') && input.rng.chance(0.55)) {
       height = clamp(81 + input.rng.nextInt(0, 2), 81, 84);
       formerGuardBig = true;
       weirdBuildLabel = `former point guard (${formatHeight(height)})`;
@@ -470,13 +436,7 @@ function buildBody(input: {
     playable.add('SF');
   }
   if (input.isUnicorn && input.primaryPosition === 'C') playable.add('PF');
-  return {
-    heightInches: height,
-    weightLbs: weight,
-    playablePositions: [...playable].sort(),
-    formerGuardBig,
-    weirdBuildLabel,
-  };
+  return { heightInches: height, weightLbs: weight, playablePositions: [...playable].sort(), formerGuardBig, weirdBuildLabel };
 }
 
 function buildRatings(input: {
@@ -543,27 +503,16 @@ function buildRatings(input: {
   const tendencies = simulationTendenciesSchema.parse(rawTendencies);
 
   const ratings = raw;
-  let summary = progressionSummaryOf(
-    simulationRatingsSchema.parse(roundRatings(ratings)),
-    tendencies,
-    [input.primaryPosition],
-  );
+  let summary = progressionSummaryOf(simulationRatingsSchema.parse(roundRatings(ratings)), tendencies, [input.primaryPosition]);
   for (let pass = 0; pass < 2; pass += 1) {
     const shift = input.targetOverall - summary.overall;
     if (shift === 0) break;
     for (const key of REQUIRED_RATING_KEYS) {
       ratings[key] = clamp(ratings[key] + shift, 25, 99);
     }
-    summary = progressionSummaryOf(
-      simulationRatingsSchema.parse(roundRatings(ratings)),
-      tendencies,
-      [input.primaryPosition],
-    );
+    summary = progressionSummaryOf(simulationRatingsSchema.parse(roundRatings(ratings)), tendencies, [input.primaryPosition]);
   }
-  return {
-    ratings: simulationRatingsSchema.parse(roundRatings(ratings)),
-    tendencies,
-  };
+  return { ratings: simulationRatingsSchema.parse(roundRatings(ratings)), tendencies };
 }
 
 function roundRatings(ratings: Record<RatingKey, number>): Record<RatingKey, number> {
@@ -577,15 +526,9 @@ function roundRatings(ratings: Record<RatingKey, number>): Record<RatingKey, num
 export function draftSkillsOf(ratings: SimulationRatings) {
   const clampSkill = (value: number): number => Math.round(clamp(value, 0, 100));
   return {
-    shooting: clampSkill(
-      ratings.threePoint * 0.45 + ratings.midrange * 0.3 + ratings.freeThrow * 0.25,
-    ),
-    creation: clampSkill(
-      ratings.ballHandling * 0.4 + ratings.passing * 0.35 + ratings.offensiveIq * 0.25,
-    ),
-    defense: clampSkill(
-      (ratings.perimeterDefense + ratings.interiorDefense + ratings.defensiveIq) / 3,
-    ),
+    shooting: clampSkill(ratings.threePoint * 0.45 + ratings.midrange * 0.3 + ratings.freeThrow * 0.25),
+    creation: clampSkill(ratings.ballHandling * 0.4 + ratings.passing * 0.35 + ratings.offensiveIq * 0.25),
+    defense: clampSkill((ratings.perimeterDefense + ratings.interiorDefense + ratings.defensiveIq) / 3),
     rebounding: clampSkill((ratings.offensiveRebound + ratings.defensiveRebound) / 2),
     athleticism: clampSkill((ratings.speed + ratings.strength + ratings.vertical) / 3),
   };
@@ -617,10 +560,7 @@ export interface GenerateProspectCoreInput {
   readonly isUnicorn: boolean;
   readonly usedNameKeys: Set<string>;
   readonly classSurnames: Map<string, number>;
-  readonly bloodline?: {
-    readonly parent: BloodlineParent;
-    readonly relation: ProspectBloodlineRelation;
-  };
+  readonly bloodline?: { readonly parent: BloodlineParent; readonly relation: ProspectBloodlineRelation };
 }
 
 export function generateProspectCore(input: GenerateProspectCoreInput): ProspectCore {
@@ -649,9 +589,7 @@ export function generateProspectCore(input: GenerateProspectCoreInput): Prospect
   });
   const emphasis = pickEmphasis(ratingRng, input.primaryPosition);
   const trait =
-    input.originPath === 'bloodline' && input.bloodline !== undefined
-      ? bloodlineTraitFor(input.bloodline.parent.signatureTrait)
-      : null;
+    input.originPath === 'bloodline' && input.bloodline !== undefined ? bloodlineTraitFor(input.bloodline.parent.signatureTrait) : null;
   const { ratings, tendencies } = buildRatings({
     rng: ratingRng,
     primaryPosition: input.primaryPosition,
@@ -670,12 +608,8 @@ export function generateProspectCore(input: GenerateProspectCoreInput): Prospect
   const arcRng = createRng(seededRngSeed(input.seed, 'arc', input.classYear, input.index));
   const hiddenArc = chooseHiddenArc(arcRng, input.originPath, input.isUnicorn);
   const pathDef = ORIGIN_PATH_DEFINITIONS[input.originPath];
-  const floorSpread = input.isUnicorn
-    ? 2 + storyRng.nextInt(0, 2)
-    : storyRng.nextInt(pathDef.floorSpread[0], pathDef.floorSpread[1]);
-  const ceilingSpread = input.isUnicorn
-    ? 3 + storyRng.nextInt(0, 4)
-    : storyRng.nextInt(pathDef.ceilingSpread[0], pathDef.ceilingSpread[1]);
+  const floorSpread = input.isUnicorn ? 2 + storyRng.nextInt(0, 2) : storyRng.nextInt(pathDef.floorSpread[0], pathDef.floorSpread[1]);
+  const ceilingSpread = input.isUnicorn ? 3 + storyRng.nextInt(0, 4) : storyRng.nextInt(pathDef.ceilingSpread[0], pathDef.ceilingSpread[1]);
   const trueOverall = summary.overall;
   const trueFloorOverall = clamp(trueOverall - floorSpread, 40, trueOverall);
   const trueCeilingOverall = clamp(trueOverall + ceilingSpread, trueOverall, 99);
@@ -705,14 +639,9 @@ export function generateProspectCore(input: GenerateProspectCoreInput): Prospect
     };
   }
 
-  const topRatingKey = [...REQUIRED_RATING_KEYS].sort(
-    (left, right) => ratings[right] - ratings[left],
-  )[0] as RatingKey;
+  const topRatingKey = [...REQUIRED_RATING_KEYS].sort((left, right) => ratings[right] - ratings[left])[0] as RatingKey;
   const skillPhrase = trait?.bioSkillPhrase ?? PRIMARY_SKILL_PHRASES[topRatingKey];
-  const originShort =
-    input.originPath === 'bloodline'
-      ? parentName
-      : (originDetail.split('·')[1]?.trim() ?? originDetail);
+  const originShort = input.originPath === 'bloodline' ? parentName : (originDetail.split('·')[1]?.trim() ?? originDetail);
   const regionLabel = regionNamePool(input.region).label;
   const bioTemplate = storyRng.pick(pathDef.bioTemplates);
   const rawBio = bioTemplate
@@ -759,11 +688,7 @@ export function generateProspectCore(input: GenerateProspectCoreInput): Prospect
     isGenerationalUnicorn: input.isUnicorn,
     ratings,
     tendencies,
-    summaryRatings: {
-      overallRating: summary.overall,
-      offenseRating: summary.offense,
-      defenseRating: summary.defense,
-    },
+    summaryRatings: { overallRating: summary.overall, offenseRating: summary.offense, defenseRating: summary.defense },
     trueOverall,
     trueFloorOverall,
     trueCeilingOverall,

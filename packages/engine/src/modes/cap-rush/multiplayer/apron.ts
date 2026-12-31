@@ -9,11 +9,7 @@ export interface CapRushMultiplayerApron {
   readonly dispose: () => void;
 }
 
-function runtimeFor(
-  locked: CapRushMultiplayerLockedInputs,
-  team: HavocTeamInput,
-  side: 'home' | 'away',
-): CapRushApronRuntime | undefined {
+function runtimeFor(locked: CapRushMultiplayerLockedInputs, team: HavocTeamInput, side: 'home' | 'away'): CapRushApronRuntime | undefined {
   const seat =
     locked.seats.p1.franchise.franchiseId === team.teamId
       ? locked.seats.p1
@@ -22,12 +18,7 @@ function runtimeFor(
         : undefined;
   if (seat === undefined) return undefined;
   return capRushApronRuntimeFor(
-    {
-      versionSet: { rulesVersion: CAP_RUSH_RULES_VERSION },
-      payrollStatus: seat.payrollStatus,
-      target: seat.target,
-      human: seat.team,
-    },
+    { versionSet: { rulesVersion: CAP_RUSH_RULES_VERSION }, payrollStatus: seat.payrollStatus, target: seat.target, human: seat.team },
     side,
   );
 }
@@ -37,20 +28,10 @@ export function capRushMultiplayerApronFor(input: {
   readonly homeTeamId: string;
   readonly awayTeamId: string;
 }): CapRushMultiplayerApron | undefined {
-  const home = runtimeFor(
-    input.locked,
-    capRushMultiplayerTeam(input.locked, input.homeTeamId),
-    'home',
-  );
-  const away = runtimeFor(
-    input.locked,
-    capRushMultiplayerTeam(input.locked, input.awayTeamId),
-    'away',
-  );
+  const home = runtimeFor(input.locked, capRushMultiplayerTeam(input.locked, input.homeTeamId), 'home');
+  const away = runtimeFor(input.locked, capRushMultiplayerTeam(input.locked, input.awayTeamId), 'away');
   if (home === undefined && away === undefined) return undefined;
-  const runtimes = [home, away].filter(
-    (entry): entry is CapRushApronRuntime => entry !== undefined,
-  );
+  const runtimes = [home, away].filter((entry): entry is CapRushApronRuntime => entry !== undefined);
   return {
     hooks: {
       beginPossession(offense) {
@@ -97,10 +78,7 @@ export function capRushMultiplayerApronFor(input: {
   };
 }
 
-function capRushMultiplayerTeam(
-  locked: CapRushMultiplayerLockedInputs,
-  teamId: string,
-): HavocTeamInput {
+function capRushMultiplayerTeam(locked: CapRushMultiplayerLockedInputs, teamId: string): HavocTeamInput {
   if (locked.seats.p1.franchise.franchiseId === teamId) return locked.seats.p1.team;
   if (locked.seats.p2.franchise.franchiseId === teamId) return locked.seats.p2.team;
   const opponent = locked.opponents.find((entry) => entry.team.teamId === teamId);

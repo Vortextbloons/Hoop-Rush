@@ -81,9 +81,7 @@
         // (the loader clears its cache on failure, so retrying re-loads).
         if (!cancelled) {
           referencesError =
-            cause instanceof Error && cause.message.length > 0
-              ? cause.message
-              : 'Player profile details could not be loaded.';
+            cause instanceof Error && cause.message.length > 0 ? cause.message : 'Player profile details could not be loaded.';
         }
       });
     return () => {
@@ -108,28 +106,16 @@
     })),
   );
   const spin = $derived(view.spin);
-  const receipts = $derived(
-    spin?.state.status === 'purchased'
-      ? [spin.state.receipt, ...(spin.state.additionalReceipts ?? [])]
-      : [],
-  );
+  const receipts = $derived(spin?.state.status === 'purchased' ? [spin.state.receipt, ...(spin.state.additionalReceipts ?? [])] : []);
   const eligibleTargets = $derived(
-    (spin?.targets ?? []).filter(
-      (entry) => !receipts.some((receipt) => receipt.target.cardId === entry.cardId),
-    ),
+    (spin?.targets ?? []).filter((entry) => !receipts.some((receipt) => receipt.target.cardId === entry.cardId)),
   );
   const spinSpend = $derived(receipts.reduce((total, receipt) => total + receipt.priceDollars, 0));
-  const mutationBudget = $derived(
-    Math.max(0, CAP_RUSH_CAP_LINE_DOLLARS - view.payrollDollars - spinSpend),
-  );
-  const spinDecisionOpen = $derived(
-    spin?.state.status === 'pending' || spin?.state.status === 'purchased',
-  );
+  const mutationBudget = $derived(Math.max(0, CAP_RUSH_CAP_LINE_DOLLARS - view.payrollDollars - spinSpend));
+  const spinDecisionOpen = $derived(spin?.state.status === 'pending' || spin?.state.status === 'purchased');
   const anyPurchaseEligible = $derived((spin?.purchases ?? []).some((option) => option.eligible));
   const allTargetsMutated = $derived(spin !== null && eligibleTargets.length === 0);
-  const decisionOpen = $derived(
-    spinDecisionOpen && eligibleTargets.length > 0 && anyPurchaseEligible,
-  );
+  const decisionOpen = $derived(spinDecisionOpen && eligibleTargets.length > 0 && anyPurchaseEligible);
   const spinHeading = $derived.by(() => {
     if (spin === null) return 'Draft complete';
     switch (spin.state.status) {
@@ -158,17 +144,12 @@
   }
 
   function mutationNames(receipt: CapRushSpinReceipt): string {
-    return [receipt.entry, ...(receipt.additionalEntries ?? [])]
-      .map((entry) => mutationNameOf(entry.mutationId))
-      .join(' / ');
+    return [receipt.entry, ...(receipt.additionalEntries ?? [])].map((entry) => mutationNameOf(entry.mutationId)).join(' / ');
   }
 
   function purchaseCostSummary(): string {
     return (spin?.purchases ?? [])
-      .map(
-        (option) =>
-          `${capRushSpinPurchaseLabel(option.purchase)} ${formatMillions(option.priceDollars)}`,
-      )
+      .map((option) => `${capRushSpinPurchaseLabel(option.purchase)} ${formatMillions(option.priceDollars)}`)
       .join(' · ');
   }
 
@@ -182,12 +163,7 @@
       facePlayer: entry.player,
     })),
   );
-  const spinPurchaseViews = $derived(
-    (spin?.purchases ?? []).map((option) => ({
-      purchase: option.purchase,
-      eligible: option.eligible,
-    })),
-  );
+  const spinPurchaseViews = $derived((spin?.purchases ?? []).map((option) => ({ purchase: option.purchase, eligible: option.eligible })));
   const spinReceiptViews = $derived(
     receipts.map((receipt) => {
       const target = targetFor(receipt.target.cardId);
@@ -208,10 +184,7 @@
     decisionOpen
       ? null
       : allTargetsMutated
-        ? {
-            title: 'Every player already has a mutation.',
-            body: 'One purchase per player. Lock the lineup to open the season.',
-          }
+        ? { title: 'Every player already has a mutation.', body: 'One purchase per player. Lock the lineup to open the season.' }
         : {
             title: 'No spin fits the normal cap.',
             body: `${formatMillions(mutationBudget)} mutation budget left. ${purchaseCostSummary()}.`,
@@ -234,21 +207,12 @@
   }
 </script>
 
-<PageShell
-  width="full"
-  padding="none"
-  class="px-3 pt-4 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:px-6 md:pb-10"
->
+<PageShell width="full" padding="none" class="px-3 pt-4 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:px-6 md:pb-10">
   {#if referencesError !== null}
     <Alert tone="warning" title="Player profile details unavailable" class="mb-4">
       {referencesError} Heights and profile details are limited; drafting and salaries are unaffected.
       {#snippet actions()}
-        <Button
-          size="sm"
-          tone="secondary"
-          class="mt-2 min-h-10 px-3 text-xs font-bold"
-          onclick={() => referencesRetry++}
-        >
+        <Button size="sm" tone="secondary" class="mt-2 min-h-10 px-3 text-xs font-bold" onclick={() => referencesRetry++}>
           Retry loading details
         </Button>
       {/snippet}
@@ -285,9 +249,7 @@
       <p class="ui-label">
         {variantLabel(draft.variant)} · Draft night
       </p>
-      <h1
-        class="font-display mt-2 text-3xl leading-[0.95] font-extrabold tracking-tight uppercase sm:text-4xl"
-      >
+      <h1 class="font-display mt-2 text-3xl leading-[0.95] font-extrabold tracking-tight uppercase sm:text-4xl">
         {#if complete}
           Your five are set.
         {:else if draft.stage === 'select-position'}
@@ -302,12 +264,7 @@
         </p>
       {/if}
     </div>
-    <StepIndicator
-      steps={progressSteps}
-      variant="chips"
-      ariaLabel="Draft progress"
-      class="shrink-0"
-    />
+    <StepIndicator steps={progressSteps} variant="chips" ariaLabel="Draft progress" class="shrink-0" />
   </header>
 
   <div class="mt-4 space-y-3">
@@ -332,19 +289,12 @@
             <div class="min-w-0 flex-1">
               <p class="ui-micro">Cap room</p>
               <p
-                class="font-display text-lg leading-none font-extrabold tabular-nums {view.remainingRoomDollars <
-                0
-                  ? 'text-negative'
-                  : ''}"
+                class="font-display text-lg leading-none font-extrabold tabular-nums {view.remainingRoomDollars < 0 ? 'text-negative' : ''}"
               >
                 {formatMillions(view.remainingRoomDollars)}
               </p>
             </div>
-            <CapStatusBadge
-              status={view.status}
-              shortLabel={capStatusShortLabel(view.status)}
-              class="shrink-0 px-1.5 py-0.5 text-[11px]"
-            />
+            <CapStatusBadge status={view.status} shortLabel={capStatusShortLabel(view.status)} class="shrink-0 px-1.5 py-0.5 text-[11px]" />
             <a
               href="#cap-rush-lineup"
               class="flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-border bg-surface-1 px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -371,9 +321,7 @@
                 <p class="ui-label text-muted-foreground">
                   Round {draft.round} of 5
                 </p>
-                <h2 class="font-display mt-1 text-xl font-extrabold tracking-tight uppercase">
-                  Which slot do you fill?
-                </h2>
+                <h2 class="font-display mt-1 text-xl font-extrabold tracking-tight uppercase">Which slot do you fill?</h2>
               </div>
               <span class="font-mono text-[11px] text-muted-foreground">
                 {draft.picks.length}/5 signed
@@ -408,8 +356,7 @@
               {/each}
             </div>
             <p class="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-              Choosing a position opens ten cards at that exact slot. You cannot change the position
-              after the offer appears.
+              Choosing a position opens ten cards at that exact slot. You cannot change the position after the offer appears.
             </p>
           </Panel>
         {:else if draft.stage === 'review-offer' && offer !== null}
@@ -419,31 +366,14 @@
                 <p class="ui-label text-muted-foreground">
                   Round {draft.round} of 5 · {offer.slot}
                 </p>
-                <h2
-                  class="font-display mt-1 hidden text-xl font-extrabold tracking-tight uppercase sm:block"
-                >
-                  Ten cards, one signing
-                </h2>
+                <h2 class="font-display mt-1 hidden text-xl font-extrabold tracking-tight uppercase sm:block">Ten cards, one signing</h2>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 {#if protectMode}
                   <span class="text-[11px] font-semibold text-accent">Pick one card to keep</span>
-                  <Button
-                    tone="secondary"
-                    size="sm"
-                    class="min-h-11"
-                    onclick={() => (protectMode = false)}
-                  >
-                    Cancel
-                  </Button>
+                  <Button tone="secondary" size="sm" class="min-h-11" onclick={() => (protectMode = false)}>Cancel</Button>
                 {:else if draft.rerollsRemaining > 0}
-                  <Button
-                    tone="secondary"
-                    size="sm"
-                    class="min-h-11"
-                    disabled={busy}
-                    onclick={() => (protectMode = true)}
-                  >
+                  <Button tone="secondary" size="sm" class="min-h-11" disabled={busy} onclick={() => (protectMode = true)}>
                     <Shuffle size={14} aria-hidden="true" />
                     Keep one & reroll
                   </Button>
@@ -454,37 +384,22 @@
               </div>
             </div>
 
-            <div
-              class="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:gap-2.5 md:grid-cols-3 xl:grid-cols-4"
-            >
+            <div class="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:gap-2.5 md:grid-cols-3 xl:grid-cols-4">
               {#each view.cards as entry (entry.card.cardId)}
-                <CapRushCard
-                  {entry}
-                  {protectMode}
-                  disabled={busy}
-                  {art}
-                  {references}
-                  onSign={sign}
-                  onProtect={protect}
-                />
+                <CapRushCard {entry} {protectMode} disabled={busy} {art} {references} onSign={sign} onProtect={protect} />
               {/each}
             </div>
             {#if protectMode}
               <p class="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-                The protected card keeps its player, salary, bucket and display spot. The other nine
-                are replaced, and this reroll cannot be undone.
+                The protected card keeps its player, salary, bucket and display spot. The other nine are replaced, and this reroll cannot be
+                undone.
               </p>
             {/if}
           </section>
         {:else if complete}
           <Panel as="section" padding="none" class="p-4 sm:p-5" aria-label="Draft summary">
             {#if spin !== null}
-              <SectionHeading
-                eyebrow="Cap Roulette"
-                title={spinHeading}
-                description={spinDescription}
-                level={2}
-              />
+              <SectionHeading eyebrow="Cap Roulette" title={spinHeading} description={spinDescription} level={2} />
 
               {#if spinDecisionOpen}
                 <CapRushSpinDecision
@@ -506,16 +421,10 @@
               {/if}
 
               {#if spin.state.status === 'pending' || view.canLock}
-                <div
-                  class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line-soft pt-3"
-                >
+                <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line-soft pt-3">
                   {#if spin.state.status === 'pending'}
-                    <Button tone="secondary" disabled={busy} onclick={onSkipSpin}>
-                      Skip mutations
-                    </Button>
-                    <p class="text-xs leading-snug text-muted-foreground">
-                      Keep your five unmutated. Lock the lineup after skipping.
-                    </p>
+                    <Button tone="secondary" disabled={busy} onclick={onSkipSpin}>Skip mutations</Button>
+                    <p class="text-xs leading-snug text-muted-foreground">Keep your five unmutated. Lock the lineup after skipping.</p>
                   {:else if view.canLock}
                     <Button tone="primary" disabled={busy} onclick={onLock}>
                       <Lock size={15} aria-hidden="true" />
@@ -534,20 +443,13 @@
 
               {#if receipts.length > 0}
                 <div class="mt-5 border-t border-line-soft pt-4">
-                  <CapRushSpinReceipts
-                    receipts={spinReceiptViews}
-                    spendDollars={spinSpend}
-                    formatMoney={formatMillions}
-                    {art}
-                  />
+                  <CapRushSpinReceipts receipts={spinReceiptViews} spendDollars={spinSpend} formatMoney={formatMillions} {art} />
                 </div>
               {/if}
             {/if}
 
             {#if spin === null && view.canLock}
-              <div
-                class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line-soft pt-3"
-              >
+              <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line-soft pt-3">
                 <Button tone="primary" disabled={busy} onclick={onLock}>
                   <Lock size={15} aria-hidden="true" />
                   Lock the lineup
@@ -583,25 +485,12 @@
         {#if confirmAbandon}
           <div class="rounded-xl border border-negative/40 bg-negative/10 p-3">
             <p class="text-xs font-bold text-negative">Discard this draft?</p>
-            <p class="mt-1 text-[11px] text-muted-foreground">
-              Every pick, salary and reroll in this run is lost.
-            </p>
+            <p class="mt-1 text-[11px] text-muted-foreground">Every pick, salary and reroll in this run is lost.</p>
             <div class="mt-2 flex flex-wrap gap-2">
-              <Button
-                tone="danger"
-                class="min-h-11 px-3 text-xs font-bold disabled:opacity-50"
-                disabled={busy}
-                onclick={onDiscard}
-              >
+              <Button tone="danger" class="min-h-11 px-3 text-xs font-bold disabled:opacity-50" disabled={busy} onclick={onDiscard}>
                 Discard draft
               </Button>
-              <Button
-                tone="secondary"
-                class="min-h-11 px-3 text-xs font-semibold"
-                onclick={() => (confirmAbandon = false)}
-              >
-                Cancel
-              </Button>
+              <Button tone="secondary" class="min-h-11 px-3 text-xs font-semibold" onclick={() => (confirmAbandon = false)}>Cancel</Button>
             </div>
           </div>
         {:else}

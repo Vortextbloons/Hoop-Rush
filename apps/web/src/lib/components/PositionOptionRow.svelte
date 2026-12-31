@@ -22,14 +22,7 @@
   } = $props();
 </script>
 
-<Button
-  variant="surface"
-  aria-label={ariaLabel}
-  {disabled}
-  onclick={onSelect}
-  class="ui-pos-option"
-  data-tone={tone}
->
+<Button variant="surface" aria-label={ariaLabel} {disabled} onclick={onSelect} class="ui-pos-option" data-tone={tone}>
   <span class="ui-pos-badge">{slotLabel}</span>
   <span class="min-w-0 flex-1">
     {#if incumbent !== null}

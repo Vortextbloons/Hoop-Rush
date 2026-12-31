@@ -1,8 +1,31 @@
-import { FULL_COURT_LINEUP_SUMMARY_VERSION, FULL_COURT_MAX_GAME_LINEUP_FACTS, FULL_COURT_MAX_GAME_LINEUP_PAIRS, type FullCourtGameLineups } from '@hoop-rush/data-contracts';
-import type { FullCourtGameLineupFacts, FullCourtGameResult, FullCourtLineupFactRow, FullCourtLineupPairFactRow, FullCourtPlayerLine, FullCourtTapeEvent } from './game.ts';
+import {
+  FULL_COURT_LINEUP_SUMMARY_VERSION,
+  FULL_COURT_MAX_GAME_LINEUP_FACTS,
+  FULL_COURT_MAX_GAME_LINEUP_PAIRS,
+  type FullCourtGameLineups,
+} from '@hoop-rush/data-contracts';
+import type {
+  FullCourtGameLineupFacts,
+  FullCourtGameResult,
+  FullCourtLineupFactRow,
+  FullCourtLineupPairFactRow,
+  FullCourtPlayerLine,
+  FullCourtTapeEvent,
+} from './game.ts';
 import { checkFullCourtGameResult } from './game.ts';
 import { round1 } from '../domain/math.ts';
-import { addLineupTotals, applyLineupPairDeltas, emptyLineupTotals, lineupFactKey, lineupPairAccumulatorFor, lineupPairFactOf, lineupPossessions, rawLineupNetRatingPer100, type FullCourtLineupPairAccumulator, type FullCourtLineupRowAccumulator } from './lineup-facts.ts';
+import {
+  addLineupTotals,
+  applyLineupPairDeltas,
+  emptyLineupTotals,
+  lineupFactKey,
+  lineupPairAccumulatorFor,
+  lineupPairFactOf,
+  lineupPossessions,
+  rawLineupNetRatingPer100,
+  type FullCourtLineupPairAccumulator,
+  type FullCourtLineupRowAccumulator,
+} from './lineup-facts.ts';
 
 export const FULL_COURT_LINEUP_SAMPLE_POSSESSIONS = 100;
 
@@ -10,7 +33,8 @@ export type FullCourtReportSide = 'home' | 'away';
 
 function oppositeSide(side: FullCourtReportSide): FullCourtReportSide {
   return side === 'home' ? 'away' : 'home';
-}export function fullCourtLineupKey(playerIds: readonly string[]): string {
+}
+export function fullCourtLineupKey(playerIds: readonly string[]): string {
   if (playerIds.length === 0) throw new Error('Full Court lineup requires at least one player');
   if (new Set(playerIds).size !== playerIds.length) {
     throw new Error('Full Court lineup repeats a player');
@@ -172,13 +196,7 @@ function pairAccumulatorFor(
   homeUnit: readonly string[],
   awayUnit: readonly string[],
 ): PairAccumulator {
-  return lineupPairAccumulatorFor(
-    pairs,
-    fullCourtLineupKey(homeUnit),
-    fullCourtLineupKey(awayUnit),
-    homeUnit,
-    awayUnit,
-  );
+  return lineupPairAccumulatorFor(pairs, fullCourtLineupKey(homeUnit), fullCourtLineupKey(awayUnit), homeUnit, awayUnit);
 }
 
 function roundToTenth(value: number): number {
@@ -187,34 +205,21 @@ function roundToTenth(value: number): number {
   return Object.is(rounded, -0) ? 0 : rounded;
 }
 
-function playerMapOf(
-  result: FullCourtGameResult,
-  side: FullCourtReportSide,
-): Map<string, FullCourtPlayerLine> {
+function playerMapOf(result: FullCourtGameResult, side: FullCourtReportSide): Map<string, FullCourtPlayerLine> {
   return new Map(result[side].players.map((player) => [String(player.playerId), player]));
 }
 
-function accumulatorFor(
-  rows: Map<string, RowAccumulator>,
-  playerIds: readonly string[],
-): RowAccumulator {
+function accumulatorFor(rows: Map<string, RowAccumulator>, playerIds: readonly string[]): RowAccumulator {
   const key = fullCourtLineupKey(playerIds);
   const existing = rows.get(key);
   if (existing !== undefined) return existing;
   const sorted = [...playerIds].sort();
-  const created: RowAccumulator = {
-    playerIds: sorted,
-    key,
-    ...emptyLineupTotals(),
-  };
+  const created: RowAccumulator = { playerIds: sorted, key, ...emptyLineupTotals() };
   rows.set(key, created);
   return created;
 }
 
-function buildRows(
-  result: FullCourtGameResult,
-  side: FullCourtReportSide,
-): Map<string, RowAccumulator> {
+function buildRows(result: FullCourtGameResult, side: FullCourtReportSide): Map<string, RowAccumulator> {
   const rows = new Map<string, RowAccumulator>();
   const team = result[side];
   for (const stint of team.stints) {
@@ -223,9 +228,7 @@ function buildRows(
   }
   const seconds = [...rows.values()].reduce((total, row) => total + row.seconds, 0);
   if (seconds !== team.liveSeconds) {
-    throw new Error(
-      `Full Court report: ${side} stints cover ${String(seconds)}s, expected ${String(team.liveSeconds)}s`,
-    );
+    throw new Error(`Full Court report: ${side} stints cover ${String(seconds)}s, expected ${String(team.liveSeconds)}s`);
   }
   return rows;
 }
@@ -270,10 +273,7 @@ function scanTape(
       const awayRow = rowForSide('away', rowsBySide, event.awayUnit);
       addPoints(homeRow, awayRow, homeDelta);
       addPoints(awayRow, homeRow, awayDelta);
-      const pair =
-        pairRows === undefined
-          ? null
-          : pairAccumulatorFor(pairRows, event.homeUnit, event.awayUnit);
+      const pair = pairRows === undefined ? null : pairAccumulatorFor(pairRows, event.homeUnit, event.awayUnit);
       if (pair !== null) {
         pair.homePoints += homeDelta;
         pair.awayPoints += awayDelta;
@@ -294,9 +294,7 @@ function scanTape(
 
     if (event.kind === 'substitution') {
       const side: FullCourtReportSide = event.side === 0 ? 'home' : 'away';
-      currentUnits[side] = currentUnits[side].map((playerId) =>
-        playerId === event.outPlayerId ? event.inPlayerId : playerId,
-      );
+      currentUnits[side] = currentUnits[side].map((playerId) => (playerId === event.outPlayerId ? event.inPlayerId : playerId));
       continue;
     }
 
@@ -306,8 +304,7 @@ function scanTape(
       const homeRow = rowForSide('home', rowsBySide, homeUnit);
       const awayRow = rowForSide('away', rowsBySide, awayUnit);
       if (event.made) {
-        const pair =
-          pairRows === undefined ? null : pairAccumulatorFor(pairRows, homeUnit, awayUnit);
+        const pair = pairRows === undefined ? null : pairAccumulatorFor(pairRows, homeUnit, awayUnit);
         if (event.side === 0) {
           addPoints(homeRow, awayRow, 1);
           if (pair !== null) pair.homePoints += 1;
@@ -329,17 +326,11 @@ function scanTape(
   }
 }
 
-function verifyRows(
-  result: FullCourtGameResult,
-  rowsBySide: Readonly<Record<FullCourtReportSide, Map<string, RowAccumulator>>>,
-): void {
+function verifyRows(result: FullCourtGameResult, rowsBySide: Readonly<Record<FullCourtReportSide, Map<string, RowAccumulator>>>): void {
   for (const side of ['home', 'away'] as const) {
     const opponent = oppositeSide(side);
     const team = result[side];
-    const expectedByKey = new Map<
-      string,
-      { seconds: number; points: number; possessions: number }
-    >();
+    const expectedByKey = new Map<string, { seconds: number; points: number; possessions: number }>();
     for (const stint of team.stints) {
       const key = fullCourtLineupKey(stint.playerIds);
       const current = expectedByKey.get(key) ?? { seconds: 0, points: 0, possessions: 0 };
@@ -360,17 +351,14 @@ function verifyRows(
         row.pointsFor !== expected.points ||
         row.offensivePossessions !== expected.possessions
       ) {
-        throw new Error(
-          `Full Court report: ${side} lineup ${row.key} does not reconcile with stints`,
-        );
+        throw new Error(`Full Court report: ${side} lineup ${row.key} does not reconcile with stints`);
       }
     }
     const totals = emptyLineupTotals();
     for (const row of rows) addLineupTotals(totals, row);
     const failures: string[] = [];
     if (totals.seconds !== team.liveSeconds) failures.push('lineup seconds');
-    if (totals.offensivePossessions !== team.box.possessions)
-      failures.push('offensive possessions');
+    if (totals.offensivePossessions !== team.box.possessions) failures.push('offensive possessions');
     if (totals.defensivePossessions !== result[opponent].box.possessions) {
       failures.push('defensive possessions');
     }
@@ -393,22 +381,13 @@ function benchOf(result: FullCourtGameResult, side: FullCourtReportSide): FullCo
       seconds: player.seconds,
       minutes: roundToTenth(player.seconds / 60),
     }))
-    .sort(
-      (left, right) =>
-        right.points - left.points ||
-        right.seconds - left.seconds ||
-        left.playerId.localeCompare(right.playerId),
-    );
+    .sort((left, right) => right.points - left.points || right.seconds - left.seconds || left.playerId.localeCompare(right.playerId));
   const points = benchPlayers.reduce((total, player) => total + player.points, 0);
-  const starterPoints = team.players
-    .filter((player) => player.startedGame)
-    .reduce((total, player) => total + player.points, 0);
+  const starterPoints = team.players.filter((player) => player.startedGame).reduce((total, player) => total + player.points, 0);
   const teamPoints = team.box.points;
   const teamBonusPoints = team.teamBonusPoints ?? 0;
   if (starterPoints + points + teamBonusPoints !== teamPoints) {
-    throw new Error(
-      'Full Court report: starter, bench, and bonus points do not match the team total',
-    );
+    throw new Error('Full Court report: starter, bench, and bonus points do not match the team total');
   }
   return {
     points,
@@ -452,10 +431,7 @@ function verifiedTapeRows(
   if (tape.length === 0) {
     throw new Error(`Full Court report: game ${gameId} has no possession tape`);
   }
-  const rowsBySide = {
-    home: buildRows(result, 'home'),
-    away: buildRows(result, 'away'),
-  };
+  const rowsBySide = { home: buildRows(result, 'home'), away: buildRows(result, 'away') };
   scanTape(result, tape, rowsBySide, pairRows);
   verifyRows(result, rowsBySide);
   return rowsBySide;
@@ -483,10 +459,7 @@ function verifiedFactRows(
   result: FullCourtGameResult,
   facts: FullCourtGameLineupFacts,
 ): Record<FullCourtReportSide, Map<string, RowAccumulator>> {
-  const rowsBySide = {
-    home: factRowsOf(facts.home),
-    away: factRowsOf(facts.away),
-  };
+  const rowsBySide = { home: factRowsOf(facts.home), away: factRowsOf(facts.away) };
   verifyRows(result, rowsBySide);
   return rowsBySide;
 }
@@ -499,15 +472,7 @@ function lineupRowsOf(
 ): FullCourtLineupRow[] {
   const names = playerMapOf(result, side);
   return [...rows[side].values()]
-    .map((row) =>
-      fullCourtLineupCoreRow(
-        row.key,
-        row,
-        (playerId) => names.get(playerId)?.displayName,
-        threshold,
-        'Full Court report',
-      ),
-    )
+    .map((row) => fullCourtLineupCoreRow(row.key, row, (playerId) => names.get(playerId)?.displayName, threshold, 'Full Court report'))
     .sort((left, right) => right.seconds - left.seconds || left.key.localeCompare(right.key));
 }
 
@@ -518,10 +483,7 @@ function pairSummaryOf(
   const sorted = [...facts].sort((left, right) => {
     const leftKey = `${left.homePlayerIds.join('|')}~${left.awayPlayerIds.join('|')}`;
     const rightKey = `${right.homePlayerIds.join('|')}~${right.awayPlayerIds.join('|')}`;
-    return (
-      right.homePossessions + right.awayPossessions - left.homePossessions - left.awayPossessions ||
-      leftKey.localeCompare(rightKey)
-    );
+    return right.homePossessions + right.awayPossessions - left.homePossessions - left.awayPossessions || leftKey.localeCompare(rightKey);
   });
   const retained = sorted.slice(0, maxPairs);
   const dropped = sorted.slice(maxPairs);
@@ -554,16 +516,10 @@ function lineupSummary(
   pairs: readonly FullCourtLineupPairFactRow[],
 ): FullCourtGameLineups {
   const pairSummary = pairSummaryOf(pairs, FULL_COURT_MAX_GAME_LINEUP_PAIRS);
-  const pairHomePoints =
-    pairSummary.pairs.reduce((total, pair) => total + pair.homePoints, 0) +
-    pairSummary.omittedPairs.homePoints;
-  const pairAwayPoints =
-    pairSummary.pairs.reduce((total, pair) => total + pair.awayPoints, 0) +
-    pairSummary.omittedPairs.awayPoints;
+  const pairHomePoints = pairSummary.pairs.reduce((total, pair) => total + pair.homePoints, 0) + pairSummary.omittedPairs.homePoints;
+  const pairAwayPoints = pairSummary.pairs.reduce((total, pair) => total + pair.awayPoints, 0) + pairSummary.omittedPairs.awayPoints;
   if (pairHomePoints !== result.home.box.points || pairAwayPoints !== result.away.box.points) {
-    throw new Error(
-      `Full Court report: lineup pair points do not reconcile with game ${String(result.gameNumber)}`,
-    );
+    throw new Error(`Full Court report: lineup pair points do not reconcile with game ${String(result.gameNumber)}`);
   }
   const lineupRows = lineupRowsOf(result, side, rows, threshold);
   const retained = lineupRows.slice(0, maxLineups);
@@ -576,28 +532,19 @@ function lineupSummary(
     sampleThreshold: threshold,
     lineups: retained.map((row) => ({
       playerIds: [...row.playerIds],
-      players: row.players.map((player) => ({
-        playerId: player.playerId,
-        displayName: player.displayName,
-      })),
+      players: row.players.map((player) => ({ playerId: player.playerId, displayName: player.displayName })),
       seconds: row.seconds,
       offensivePossessions: row.offensivePossessions,
       defensivePossessions: row.defensivePossessions,
       pointsFor: row.pointsFor,
       pointsAgainst: row.pointsAgainst,
     })),
-    omitted: {
-      lineups: dropped.length,
-      ...omittedTotals,
-    },
+    omitted: { lineups: dropped.length, ...omittedTotals },
     ...pairSummary,
   };
 }
 
-function playedReport(
-  input: FullCourtPlayedGameInput,
-  options: FullCourtGameReportOptions,
-): FullCourtPlayedGameReport {
+function playedReport(input: FullCourtPlayedGameInput, options: FullCourtGameReportOptions): FullCourtPlayedGameReport {
   const threshold = sampleThresholdOf(options);
   checkedPlayedResult(input.result, input.gameId);
   const rowsBySide = verifiedTapeRows(input.result, input.tape, input.gameId);
@@ -623,11 +570,7 @@ function playedReport(
 
 function forfeitReport(input: FullCourtForfeitGameInput): FullCourtForfeitGameReport {
   const sides = new Set(input.losingSides);
-  if (
-    input.losingSides.length < 1 ||
-    input.losingSides.length > 2 ||
-    sides.size !== input.losingSides.length
-  ) {
+  if (input.losingSides.length < 1 || input.losingSides.length > 2 || sides.size !== input.losingSides.length) {
     throw new Error('Full Court report: a forfeit requires one or two distinct losing sides');
   }
   const opponentSide = oppositeSide(input.userSide);
@@ -649,10 +592,7 @@ function forfeitReport(input: FullCourtForfeitGameInput): FullCourtForfeitGameRe
   };
 }
 
-export function buildFullCourtGameReport(
-  input: FullCourtGameReportInput,
-  options: FullCourtGameReportOptions = {},
-): FullCourtGameReport {
+export function buildFullCourtGameReport(input: FullCourtGameReportInput, options: FullCourtGameReportOptions = {}): FullCourtGameReport {
   return input.kind === 'played' ? playedReport(input, options) : forfeitReport(input);
 }
 export function buildFullCourtGameLineupsFromFacts(
@@ -663,19 +603,10 @@ export function buildFullCourtGameLineupsFromFacts(
   const threshold = sampleThresholdOf(options);
   checkedPlayedResult(input.result, input.gameId);
   const rowsBySide = verifiedFactRows(input.result, input.facts);
-  return lineupSummary(
-    input.result,
-    input.userSide,
-    rowsBySide,
-    threshold,
-    maxLineups,
-    input.facts.pairs,
-  );
+  return lineupSummary(input.result, input.userSide, rowsBySide, threshold, maxLineups, input.facts.pairs);
 }
 
-export function fullCourtCompletedGameFacts(
-  report: FullCourtGameReport,
-): FullCourtCompletedGameFacts | null {
+export function fullCourtCompletedGameFacts(report: FullCourtGameReport): FullCourtCompletedGameFacts | null {
   if (report.status === 'forfeit') return null;
   return {
     gameId: report.gameId,

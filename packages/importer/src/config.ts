@@ -4,8 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 const SRC_DIR = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = resolve(SRC_DIR, '..');
 export const REPO_ROOT = resolve(PACKAGE_ROOT, '..', '..');
-export const PUBLIC_DATA =
-  process.env.HOOP_RUSH_PUBLIC_DATA ?? join(REPO_ROOT, 'apps', 'web', 'static', 'data');
+export const PUBLIC_DATA = process.env.HOOP_RUSH_PUBLIC_DATA ?? join(REPO_ROOT, 'apps', 'web', 'static', 'data');
 export const NBA_ROOT = process.env.HOOP_RUSH_NBA_ROOT ?? join(REPO_ROOT, 'raw-data', 'nba');
 export const RAW_CACHE = join(REPO_ROOT, '.raw_nba_cache');
 export const DEFAULT_SEASONS = [

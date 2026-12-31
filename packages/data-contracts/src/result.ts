@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { playerIdSchema } from './ids.ts';
-import { boxCountingTailShape, madeAttemptedBoxSchema, reboundsBoxSchema, shootingTrioShape, teamReboundsBoxSchema } from './schema-primitives.ts';
+import {
+  boxCountingTailShape,
+  madeAttemptedBoxSchema,
+  reboundsBoxSchema,
+  shootingTrioShape,
+  teamReboundsBoxSchema,
+} from './schema-primitives.ts';
 export const SHOT_ZONES = ['rim', 'shortMid', 'longMid', 'cornerThree', 'aboveBreakThree'] as const;
 export const shotZoneSchema = z.enum(SHOT_ZONES);
 export type ShotZone = z.infer<typeof shotZoneSchema>;
@@ -53,14 +59,7 @@ export const periodScoresSchema = z.object({
   away: z.array(z.number().int().nonnegative()).min(4).max(12),
 });
 export const explanationFactSchema = z.object({
-  kind: z.enum([
-    'turnoverMargin',
-    'shotEfficiency',
-    'offensiveRebounds',
-    'freeThrows',
-    'usage',
-    'overtime',
-  ]),
+  kind: z.enum(['turnoverMargin', 'shotEfficiency', 'offensiveRebounds', 'freeThrows', 'usage', 'overtime']),
   teamId: z.string().min(1).max(64),
   magnitude: z.number(),
   evidence: z.record(z.string(), z.number()),

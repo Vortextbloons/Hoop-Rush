@@ -36,11 +36,7 @@ function roundHalfUp(numerator: number, denominator: number): number {
 }
 
 export function playerSalaryThousands(overall: number): number {
-  if (
-    !Number.isInteger(overall) ||
-    overall < CAP_RUSH_MIN_OVERALL ||
-    overall > CAP_RUSH_MAX_OVERALL
-  ) {
+  if (!Number.isInteger(overall) || overall < CAP_RUSH_MIN_OVERALL || overall > CAP_RUSH_MAX_OVERALL) {
     throw new Error(
       `salary requires an integer overall in ${String(CAP_RUSH_MIN_OVERALL)}..${String(CAP_RUSH_MAX_OVERALL)} (got ${String(overall)})`,
     );
@@ -77,14 +73,9 @@ export function playerSalaryDollars(overall: number, seasonKey: string): number 
   return roundHalfUp(playerSalaryThousands(overall) * 115 * eraPercent, 10_000) * 1_000;
 }
 
-export function payrollStatusFor(
-  payrollDollars: number,
-  thresholds: PayrollThresholds,
-): CapRushPayrollStatus {
+export function payrollStatusFor(payrollDollars: number, thresholds: PayrollThresholds): CapRushPayrollStatus {
   if (!Number.isInteger(payrollDollars) || payrollDollars < 0) {
-    throw new Error(
-      `payroll must be a nonnegative integer dollar amount (got ${String(payrollDollars)})`,
-    );
+    throw new Error(`payroll must be a nonnegative integer dollar amount (got ${String(payrollDollars)})`);
   }
   if (payrollDollars <= thresholds.capLineDollars) return 'under-cap';
   if (payrollDollars <= thresholds.firstApronDollars) return 'first-apron';
@@ -98,9 +89,7 @@ function roundHalfUpValue(value: number): number {
 
 export function apronProgress(payrollDollars: number, money: ApronMoney): number {
   if (!Number.isInteger(payrollDollars) || payrollDollars < 0) {
-    throw new Error(
-      `apron progress requires a nonnegative integer dollar payroll (got ${String(payrollDollars)})`,
-    );
+    throw new Error(`apron progress requires a nonnegative integer dollar payroll (got ${String(payrollDollars)})`);
   }
   const span = money.hardLimitDollars - money.capLineDollars;
   if (span <= 0) {
@@ -117,10 +106,7 @@ function apronReductionsAtProgress(progress: number): Partial<Record<RatingField
   return table;
 }
 
-function reducedRatings(
-  ratings: SimulationRatings,
-  reductions: Partial<Record<RatingField, number>>,
-): SimulationRatings {
+function reducedRatings(ratings: SimulationRatings, reductions: Partial<Record<RatingField, number>>): SimulationRatings {
   const next = { ...ratings };
   for (const key of Object.keys(reductions) as RatingField[]) {
     const reduction = reductions[key];
@@ -130,11 +116,7 @@ function reducedRatings(
   return next;
 }
 
-export function effectiveRatings(
-  ratings: SimulationRatings,
-  payrollDollars: number,
-  money: ApronMoney,
-): SimulationRatings {
+export function effectiveRatings(ratings: SimulationRatings, payrollDollars: number, money: ApronMoney): SimulationRatings {
   return reducedRatings(ratings, apronReductionsAtProgress(apronProgress(payrollDollars, money)));
 }
 export interface ApronReduction {
@@ -142,10 +124,7 @@ export interface ApronReduction {
   readonly reduction: number;
 }
 
-export function apronReductions(
-  payrollDollars: number,
-  money: ApronMoney,
-): readonly ApronReduction[] {
+export function apronReductions(payrollDollars: number, money: ApronMoney): readonly ApronReduction[] {
   const table = apronReductionsAtProgress(apronProgress(payrollDollars, money));
   return (Object.keys(table) as RatingField[])
     .map((field) => ({ field, reduction: table[field] ?? 0 }))

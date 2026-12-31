@@ -23,9 +23,7 @@
 
 <ul class={['room-seat-list', className]}>
   {#each members as member (member.participantId)}
-    {@const seatName = nameOf
-      ? nameOf(member)
-      : (member.displayName ?? member.participantId.toUpperCase())}
+    {@const seatName = nameOf ? nameOf(member) : (member.displayName ?? member.participantId.toUpperCase())}
     <li class:local={member.participantId === localParticipantId}>
       <strong class="seat-name" title={seatName}>{seatName}</strong>
       <span class="seat-meta">

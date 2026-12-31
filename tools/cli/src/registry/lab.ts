@@ -15,10 +15,7 @@ export const labCommands: CommandSpec[] = [
                               bun run hoop-rush lab smoke --only <lab,lab>`,
     run: async (args) => {
       const { labOverview } = await import('../commands/lab-overview.ts');
-      return labOverview({
-        verbose: hasOption(args, 'verbose'),
-        extraTokens: args.command.slice(1).concat(args.positional),
-      });
+      return labOverview({ verbose: hasOption(args, 'verbose'), extraTokens: args.command.slice(1).concat(args.positional) });
     },
   },
   {
@@ -33,10 +30,7 @@ export const labCommands: CommandSpec[] = [
       const { labInfo } = await import('../commands/lab-overview.ts');
       const inline = args.command.slice(2).join(' ').trim();
       const trailing = args.positional.join(' ').trim();
-      return labInfo({
-        id: inline !== '' ? inline : trailing,
-        verbose: hasOption(args, 'verbose'),
-      });
+      return labInfo({ id: inline !== '' ? inline : trailing, verbose: hasOption(args, 'verbose') });
     },
   },
   {
@@ -51,21 +45,12 @@ export const labCommands: CommandSpec[] = [
                          --format json         Machine-readable timings + results`,
     run: async (args) => {
       const { labSmoke } = await import('../commands/lab-smoke.ts');
-      return labSmoke({
-        only: s(args, 'only'),
-        jobs: s(args, 'jobs'),
-        'timeout-ms': s(args, 'timeout-ms'),
-      });
+      return labSmoke({ only: s(args, 'only'), jobs: s(args, 'jobs'), 'timeout-ms': s(args, 'timeout-ms') });
     },
   },
   {
     name: 'lab progression',
-    options: {
-      seed: 'string',
-      years: 'string',
-      mentorship: 'string',
-      manifest: 'string',
-    },
+    options: { seed: 'string', years: 'string', mentorship: 'string', manifest: 'string' },
     help: `  lab progression        Simulate a seeded offseason player progression cohort from
                          real catalog players and print year-by-year aging tables plus
                          a league-wide sanity summary.
@@ -144,11 +129,7 @@ export const labCommands: CommandSpec[] = [
   },
   {
     name: 'lab draft',
-    options: {
-      class: 'string',
-      seed: 'string',
-      'scouting-level': 'string',
-    },
+    options: { class: 'string', seed: 'string', 'scouting-level': 'string' },
     help: `  lab draft              Simulate a seeded two-round draft night from the
                          packaged draft catalog for a rookie class year.
                          --class <year>       Rookie class year (default 2024)
@@ -156,19 +137,12 @@ export const labCommands: CommandSpec[] = [
                          --scouting-level <level>  basic|full-workout`,
     run: async (args) => {
       const { labDraft } = await import('../commands/lab-draft.ts');
-      return labDraft({
-        class: s(args, 'class'),
-        seed: s(args, 'seed'),
-        'scouting-level': s(args, 'scouting-level'),
-      });
+      return labDraft({ class: s(args, 'class'), seed: s(args, 'seed'), 'scouting-level': s(args, 'scouting-level') });
     },
   },
   {
     name: 'lab trade',
-    options: {
-      season: 'string',
-      seed: 'string',
-    },
+    options: { season: 'string', seed: 'string' },
     help: `  lab trade              Inspect the headless trade engine on a real 30-team
                          league snapshot: GM personalities, Shop Player/Pick offers,
                          and the automated cheese stress test.
@@ -176,10 +150,7 @@ export const labCommands: CommandSpec[] = [
                          --seed <n|hex>       Run seed; integers derive a hex seed`,
     run: async (args) => {
       const { labTrade } = await import('../commands/lab-trade.ts');
-      return labTrade({
-        season: s(args, 'season'),
-        seed: s(args, 'seed'),
-      });
+      return labTrade({ season: s(args, 'season'), seed: s(args, 'seed') });
     },
   },
   {
@@ -305,10 +276,7 @@ export const labCommands: CommandSpec[] = [
   },
   {
     name: 'lab free-agency',
-    options: {
-      season: 'string',
-      seed: 'string',
-    },
+    options: { season: 'string', seed: 'string' },
     help: `  lab free-agency        Inspect the headless offseason engine on a real 30-team
                          league snapshot: expiring contracts, option decisions, early
                          extensions, aprons/exceptions, a 3-wave free-agent market with
@@ -317,10 +285,7 @@ export const labCommands: CommandSpec[] = [
                          --seed <n|hex>       Run seed; integers derive a hex seed`,
     run: async (args) => {
       const { labFreeAgency } = await import('../commands/lab-free-agency.ts');
-      return labFreeAgency({
-        season: s(args, 'season'),
-        seed: s(args, 'seed'),
-      });
+      return labFreeAgency({ season: s(args, 'season'), seed: s(args, 'seed') });
     },
   },
 ];

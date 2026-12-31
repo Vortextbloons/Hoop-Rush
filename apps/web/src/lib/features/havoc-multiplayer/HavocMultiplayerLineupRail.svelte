@@ -61,12 +61,7 @@
         <li data-havoc-lineup-slot={slot.slot} data-havoc-lineup-side={side}>
           <span class="hm-rail-art">
             {#if sharedArt !== null && face !== null}
-              <PlayerPortrait
-                player={face}
-                manifest={sharedArt.manifest}
-                size="sm"
-                fallbackInitials={initialsOf(slot.displayName)}
-              />
+              <PlayerPortrait player={face} manifest={sharedArt.manifest} size="sm" fallbackInitials={initialsOf(slot.displayName)} />
             {:else}
               <span class="hm-rail-initials" aria-hidden="true">
                 {initialsOf(slot.displayName)}
@@ -75,10 +70,7 @@
           </span>
           <div class="hm-rail-body">
             <div class="hm-rail-meta">
-              <span class="hm-rail-slot">{slot.slot}</span><RarityTierBadge
-                tier={slot.tier}
-                size="sm"
-              />
+              <span class="hm-rail-slot">{slot.slot}</span><RarityTierBadge tier={slot.tier} size="sm" />
             </div>
             <span class="hm-rail-name">{slot.displayName}</span>
             <span class="hm-rail-mutations">

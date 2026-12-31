@@ -49,25 +49,14 @@
   {#snippet header()}
     <Dialog.Title class="sr-only">{player?.displayName ?? 'Player profile'}</Dialog.Title>
     <Dialog.Description class="sr-only">
-      Overall rating, full attribute ratings, season production, season-by-season development
-      history, career outlook, and contract for the selected player.
+      Overall rating, full attribute ratings, season production, season-by-season development history, career outlook, and contract for the
+      selected player.
     </Dialog.Description>
   {/snippet}
   {#if player !== null}
     {#key player.playerId}
-      <div
-        class="hs-profile-scope hs-enter-fast"
-        data-scenario={scenarioId}
-        style={themeVarsForScenario(scenarioId)}
-      >
-        <FranchiseUniversePlayerProfile
-          {run}
-          {player}
-          {patienceValue}
-          {starter}
-          {tierLabel}
-          {tierHighlight}
-        />
+      <div class="hs-profile-scope hs-enter-fast" data-scenario={scenarioId} style={themeVarsForScenario(scenarioId)}>
+        <FranchiseUniversePlayerProfile {run} {player} {patienceValue} {starter} {tierLabel} {tierHighlight} />
       </div>
     {/key}
   {/if}

@@ -70,11 +70,7 @@
     border: 1px solid color-mix(in oklab, #f5b82e 45%, rgb(255 255 255 / 0.11));
     border-radius: 0.3rem;
     background:
-      radial-gradient(
-        70% 120% at 20% 0%,
-        color-mix(in oklab, var(--rw-accent, #1968b8) 34%, transparent) 0%,
-        transparent 60%
-      ),
+      radial-gradient(70% 120% at 20% 0%, color-mix(in oklab, var(--rw-accent, #1968b8) 34%, transparent) 0%, transparent 60%),
       linear-gradient(140deg, #191b23 0%, #0d0e13 100%);
   }
 

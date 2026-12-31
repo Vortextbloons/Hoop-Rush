@@ -21,11 +21,7 @@ export interface UniverseWatchout {
 /** How many watch-outs the hub panel lists before rolling up a count. */
 export const UNIVERSE_WATCHOUT_LIMIT = 3;
 
-const SEVERITY_RANK: Readonly<Record<UniverseWatchoutSeverity, number>> = {
-  danger: 0,
-  warning: 1,
-  note: 2,
-};
+const SEVERITY_RANK: Readonly<Record<UniverseWatchoutSeverity, number>> = { danger: 0, warning: 1, note: 2 };
 
 /** Below this overall a disgruntled player is a locker-room problem, not a star-demand risk. */
 const STAR_OVERALL_MIN = 78;
@@ -51,18 +47,14 @@ export function watchoutsForRun(run: UniverseState): UniverseWatchout[] {
   const moodiestStar = userPlayers
     .filter((player) => player.summaryRatings.overallRating >= STAR_OVERALL_MIN)
     .sort(
-      (left, right) =>
-        left.starPatience - right.starPatience ||
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating,
+      (left, right) => left.starPatience - right.starPatience || right.summaryRatings.overallRating - left.summaryRatings.overallRating,
     )[0];
   if (moodiestStar !== undefined && moodiestStar.starPatience < PATIENCE_WARNING_MAX) {
     const danger = moodiestStar.starPatience < PATIENCE_DANGER_MAX;
     watchouts.push({
       id: 'star-patience',
       severity: danger ? 'danger' : 'warning',
-      title: danger
-        ? `${moodiestStar.displayName}'s patience is fracturing`
-        : `${moodiestStar.displayName} is getting restless`,
+      title: danger ? `${moodiestStar.displayName}'s patience is fracturing` : `${moodiestStar.displayName} is getting restless`,
       detail: danger
         ? `Star patience is ${String(moodiestStar.starPatience)} — a trade demand is brewing unless the season turns.`
         : `Star patience is ${String(moodiestStar.starPatience)} and drifting down.`,
@@ -102,23 +94,17 @@ export function watchoutsForRun(run: UniverseState): UniverseWatchout[] {
       id: 'long-injury',
       severity: longestOut.games >= 25 ? 'danger' : 'warning',
       title: `${longestOut.name} out ~${String(longestOut.games)} games`,
-      detail:
-        'Plan the rotation around the absence — cover minutes are coming from the deep bench.',
+      detail: 'Plan the rotation around the absence — cover minutes are coming from the deep bench.',
     });
   }
 
   // Expiring incoming offers: decide before the deadline rush buries them.
   const expiringOffers = run.incomingTradeOffers.filter(
-    (offer) =>
-      offer.status === 'pending' &&
-      offer.expiresSlot !== null &&
-      offer.expiresSlot - completed <= OFFER_EXPIRY_WINDOW_SLOTS,
+    (offer) => offer.status === 'pending' && offer.expiresSlot !== null && offer.expiresSlot - completed <= OFFER_EXPIRY_WINDOW_SLOTS,
   );
   if (expiringOffers.length > 0) {
     const soonest = Math.min(...expiringOffers.map((offer) => offer.expiresSlot ?? completed));
-    const firstPartner = expiringOffers.sort(
-      (left, right) => (left.expiresSlot ?? 0) - (right.expiresSlot ?? 0),
-    )[0]?.partnerTeamName;
+    const firstPartner = expiringOffers.sort((left, right) => (left.expiresSlot ?? 0) - (right.expiresSlot ?? 0))[0]?.partnerTeamName;
     watchouts.push({
       id: 'expiring-offers',
       severity: soonest - completed <= 1 ? 'danger' : 'warning',
@@ -148,11 +134,7 @@ export function watchoutsForRun(run: UniverseState): UniverseWatchout[] {
 
   // Deadline proximity: quiet seasons still need the date on the hub.
   const deadlineIn = run.header.tradeDeadlineSlot - completed;
-  if (
-    run.phase === 'regular-season' &&
-    deadlineIn >= 1 &&
-    deadlineIn <= DEADLINE_NOTE_WINDOW_SLOTS
-  ) {
+  if (run.phase === 'regular-season' && deadlineIn >= 1 && deadlineIn <= DEADLINE_NOTE_WINDOW_SLOTS) {
     watchouts.push({
       id: 'trade-deadline',
       severity: 'note',
@@ -161,9 +143,5 @@ export function watchoutsForRun(run: UniverseState): UniverseWatchout[] {
     });
   }
 
-  return watchouts.sort(
-    (left, right) =>
-      SEVERITY_RANK[left.severity] - SEVERITY_RANK[right.severity] ||
-      left.id.localeCompare(right.id),
-  );
+  return watchouts.sort((left, right) => SEVERITY_RANK[left.severity] - SEVERITY_RANK[right.severity] || left.id.localeCompare(right.id));
 }

@@ -10,13 +10,7 @@ import { simulationPlayerSchema } from './simulation.ts';
 export const PROJECTION_SLOTS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 export const projectionSlotSchema = z.enum(PROJECTION_SLOTS);
 export type ProjectionSlot = z.infer<typeof projectionSlotSchema>;
-export const PROJECTION_MATCHUP_ARCHETYPES = [
-  'neutral',
-  'perimeter',
-  'interior',
-  'pressure',
-  'size-switch',
-] as const;
+export const PROJECTION_MATCHUP_ARCHETYPES = ['neutral', 'perimeter', 'interior', 'pressure', 'size-switch'] as const;
 export const projectionMatchupArchetypeSchema = z.enum(PROJECTION_MATCHUP_ARCHETYPES);
 export type ProjectionMatchupArchetype = z.infer<typeof projectionMatchupArchetypeSchema>;
 export const projectionReferenceFiveSchema = z.object({
@@ -162,16 +156,10 @@ export const projectionModelArtifactSchema = z
             .max(PROJECTION_MATCHUP_ARCHETYPES.length - 1),
         }),
       )
-      .refine((references) => Object.keys(references).length >= 1, {
-        error: 'the model must carry at least one era reference set',
-      }),
+      .refine((references) => Object.keys(references).length >= 1, { error: 'the model must carry at least one era reference set' }),
     scales: z.record(z.string().min(1).max(64), projectionComponentScaleSchema),
     componentWeights: z.record(z.string().min(1).max(64), z.number().min(0)),
-    weights: z.object({
-      basketballMean: z.literal(0.4),
-      rotationMean: z.literal(0.35),
-      robustnessMean: z.literal(0.25),
-    }),
+    weights: z.object({ basketballMean: z.literal(0.4), rotationMean: z.literal(0.35), robustnessMean: z.literal(0.25) }),
     weaknesses: z.array(projectionWeaknessPolicySchema),
     search: projectionSearchPolicySchema,
     cohorts: projectionCohortPolicySchema,
@@ -181,11 +169,7 @@ export const projectionModelArtifactSchema = z
     for (const [key, scale] of Object.entries(model.scales)) {
       const declared = PROJECTION_COMPONENT_HIGHER_IS_BETTER[key];
       if (declared === undefined || declared === scale.higherIsBetter) continue;
-      addIssue(
-        ctx,
-        ['scales', key, 'higherIsBetter'],
-        `scale ${key} must declare higherIsBetter=${String(declared)}`,
-      );
+      addIssue(ctx, ['scales', key, 'higherIsBetter'], `scale ${key} must declare higherIsBetter=${String(declared)}`);
     }
   });
 export type ProjectionModelArtifact = z.infer<typeof projectionModelArtifactSchema>;
@@ -258,18 +242,9 @@ export const projectionDefenseSchema = z.object({
   expectedOpponentShotQuality: z.number(),
 });
 export type ProjectionDefense = z.infer<typeof projectionDefenseSchema>;
-export const projectionActionDistributionSchema = z.record(
-  z.string().min(1).max(32),
-  z.number().min(0).max(1),
-);
-export const projectionZoneDistributionSchema = z.record(
-  z.string().min(1).max(32),
-  z.number().min(0).max(1),
-);
-export const projectionShooterDistributionSchema = z.record(
-  projectionSlotSchema,
-  z.number().min(0).max(1),
-);
+export const projectionActionDistributionSchema = z.record(z.string().min(1).max(32), z.number().min(0).max(1));
+export const projectionZoneDistributionSchema = z.record(z.string().min(1).max(32), z.number().min(0).max(1));
+export const projectionShooterDistributionSchema = z.record(projectionSlotSchema, z.number().min(0).max(1));
 export const projectionPlayerContributionSchema = z.object({
   slot: projectionSlotSchema,
   playerId: playerIdSchema,
@@ -338,10 +313,7 @@ export const baseFiveProjectionSchema = z
     if (projection.ratings.defensiveRatingAllowed !== projection.defense.ledger.points) {
       addIssue(ctx, 'defensiveRatingAllowed must equal the defense ledger points');
     }
-    if (
-      projection.ratings.netRating !==
-      projection.ratings.offensiveRating - projection.ratings.defensiveRatingAllowed
-    ) {
+    if (projection.ratings.netRating !== projection.ratings.offensiveRating - projection.ratings.defensiveRatingAllowed) {
       addIssue(ctx, 'netRating must equal offensiveRating minus defensiveRatingAllowed');
     }
     const offensePlayers = projection.offense.players;
@@ -359,13 +331,7 @@ export interface ProjectionPlayerInput {
   slot: ProjectionSlot;
 }
 export interface BaseFiveProjectionInput {
-  lineup: readonly [
-    ProjectionPlayerInput,
-    ProjectionPlayerInput,
-    ProjectionPlayerInput,
-    ProjectionPlayerInput,
-    ProjectionPlayerInput,
-  ];
+  lineup: readonly [ProjectionPlayerInput, ProjectionPlayerInput, ProjectionPlayerInput, ProjectionPlayerInput, ProjectionPlayerInput];
   eraProfile: EraSimulationProfile;
   model: ProjectionModelArtifact;
   referenceId?: string;

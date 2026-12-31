@@ -1,11 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import {
-    SLOT_INDEXES,
-    SLOT_LABELS,
-    courtSlotPositions,
-    type CourtSlotPosition,
-  } from '#lib/player-positions.js';
+  import { SLOT_INDEXES, SLOT_LABELS, courtSlotPositions, type CourtSlotPosition } from '#lib/player-positions.js';
 
   export interface CourtSlotInfo {
     readonly index: number;
@@ -57,11 +52,7 @@
     overflow: hidden;
     border-radius: var(--court-radius-mobile, var(--court-radius, 0.625rem));
     background: var(--color-court-wood);
-    background-image: repeating-linear-gradient(
-      90deg,
-      var(--court-grain, rgba(255, 255, 255, 0.07)) 0 2px,
-      transparent 2px 64px
-    );
+    background-image: repeating-linear-gradient(90deg, var(--court-grain, rgba(255, 255, 255, 0.07)) 0 2px, transparent 2px 64px);
     box-shadow: inset 0 0 70px var(--court-shade, rgba(78, 39, 6, 0.28));
   }
   @media (min-width: 640px) {
@@ -92,8 +83,7 @@
     width: var(--court-key-width, 150px);
     height: var(--court-key-height, 225px);
     transform: translateX(-50%);
-    border: 2px solid
-      var(--court-key-line, var(--court-line-soft, var(--court-line, rgba(255, 255, 255, 0.68))));
+    border: 2px solid var(--court-key-line, var(--court-line-soft, var(--court-line, rgba(255, 255, 255, 0.68))));
     border-radius: 0 0 var(--court-key-radius, 85px) var(--court-key-radius, 85px);
   }
   .court-arc {

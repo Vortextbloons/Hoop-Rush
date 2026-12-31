@@ -1,7 +1,21 @@
-import type { UniverseDraftAsset, UniversePlayer, UniverseTeamTradeEvaluationView, UniverseTradeEvaluationView, PlayerId, TradeProposal, TradeSide } from '@hoop-rush/data-contracts';
+import type {
+  UniverseDraftAsset,
+  UniversePlayer,
+  UniverseTeamTradeEvaluationView,
+  UniverseTradeEvaluationView,
+  PlayerId,
+  TradeProposal,
+  TradeSide,
+} from '@hoop-rush/data-contracts';
 import type { TradeVerdictView } from '#lib/components/basketball/trade/trade-view.ts';
 import { assetShortLabel, teamColorsOf } from './universe-presentation.js';
-import { playerTradePieceOf, tradeValueLabelOf, type TradeAssetLine, type TradeProposalLines, type TradeSideLineExtras } from './universe-trade-pieces.ts';
+import {
+  playerTradePieceOf,
+  tradeValueLabelOf,
+  type TradeAssetLine,
+  type TradeProposalLines,
+  type TradeSideLineExtras,
+} from './universe-trade-pieces.ts';
 
 export interface TradeVerdictInput {
   readonly hasUserSide: boolean;
@@ -25,14 +39,7 @@ export function buildTradeSideLines(
   for (const playerId of side.playerIds) {
     const player = playerById.get(playerId);
     if (player === undefined) {
-      lines.push({
-        kind: 'player',
-        id: playerId,
-        playerId: null,
-        label: playerId,
-        meta: 'Player details unavailable',
-        overall: null,
-      });
+      lines.push({ kind: 'player', id: playerId, playerId: null, label: playerId, meta: 'Player details unavailable', overall: null });
       continue;
     }
     const piece = playerTradePieceOf(player, scenarioId, [], null, {
@@ -58,12 +65,7 @@ export function buildTradeSideLines(
   for (const assetId of side.assetIds) {
     const asset = assetById.get(assetId);
     if (asset === undefined) {
-      lines.push({
-        kind: 'pick',
-        id: assetId,
-        label: assetId,
-        meta: 'Draft asset details unavailable',
-      });
+      lines.push({ kind: 'pick', id: assetId, label: assetId, meta: 'Draft asset details unavailable' });
       continue;
     }
     const kindLabel = asset.kind === 'swap' ? 'Pick swap' : 'Draft pick';
@@ -94,10 +96,7 @@ export function tradeProposalLines(
 ): TradeProposalLines {
   const userIndex = proposal.sides.findIndex((side) => side.teamId === userTeamId);
   const userSide = userIndex >= 0 ? proposal.sides[userIndex] : undefined;
-  const predecessor =
-    userIndex >= 0
-      ? proposal.sides[(userIndex - 1 + proposal.sides.length) % proposal.sides.length]
-      : undefined;
+  const predecessor = userIndex >= 0 ? proposal.sides[(userIndex - 1 + proposal.sides.length) % proposal.sides.length] : undefined;
   if (userSide === undefined || predecessor === undefined) {
     return { sent: [], received: [], receivedFromTeamId: null };
   }
@@ -108,19 +107,13 @@ export function tradeProposalLines(
   };
 }
 
-export function offerValueDelta(offer: {
-  readonly returnValueToShopTeam: number;
-  readonly outgoingValueFromShopTeam: number;
-}): number {
+export function offerValueDelta(offer: { readonly returnValueToShopTeam: number; readonly outgoingValueFromShopTeam: number }): number {
   return offer.returnValueToShopTeam - offer.outgoingValueFromShopTeam;
 }
 
-export function sortOffersByValue<
-  T extends {
-    readonly returnValueToShopTeam: number;
-    readonly outgoingValueFromShopTeam: number;
-  },
->(offers: readonly T[]): T[] {
+export function sortOffersByValue<T extends { readonly returnValueToShopTeam: number; readonly outgoingValueFromShopTeam: number }>(
+  offers: readonly T[],
+): T[] {
   return [...offers].sort((left, right) => offerValueDelta(right) - offerValueDelta(left));
 }
 export function tradeVerdictOf(input: TradeVerdictInput): TradeVerdictView {
@@ -166,8 +159,7 @@ export function tradeVerdictOf(input: TradeVerdictInput): TradeVerdictView {
   }
   const evaluation = input.evaluation;
   if (!input.deadlineOpen) {
-    let detail =
-      'You can keep planning this package, but it cannot be executed until the window opens.';
+    let detail = 'You can keep planning this package, but it cannot be executed until the window opens.';
     if (evaluation !== null && !evaluation.legal) {
       detail = 'The trade window is locked, and this package also has rule violations below.';
     } else if (evaluation !== null && !evaluation.partnerAccepted) {
@@ -241,8 +233,7 @@ export function tradeCapLinesOf(
   payrollOf: (teamId: string) => number,
   salaryOf: (playerId: string) => number | undefined,
 ): TradeCapLineView[] {
-  const salarySum = (ids: readonly string[]): number =>
-    ids.reduce((sum, id) => sum + (salaryOf(id) ?? 0), 0);
+  const salarySum = (ids: readonly string[]): number => ids.reduce((sum, id) => sum + (salaryOf(id) ?? 0), 0);
   return proposal.sides.map((side, index) => {
     const predecessor = proposal.sides[(index - 1 + proposal.sides.length) % proposal.sides.length];
     const outgoing = salarySum(side.playerIds);
@@ -276,18 +267,11 @@ export interface TradePartnerClosenessView {
   readonly pct: number;
 }
 
-export function tradePartnerClosenessOf(
-  team: UniverseTeamTradeEvaluationView | null,
-): TradePartnerClosenessView | null {
+export function tradePartnerClosenessOf(team: UniverseTeamTradeEvaluationView | null): TradePartnerClosenessView | null {
   if (team === null) return null;
   const requiredIncomingValue = Math.max(0, team.outgoingValue + team.requiredNetGain);
   const incomingValue = Math.max(0, team.incomingValue);
-  const rawPct =
-    requiredIncomingValue > 0
-      ? (incomingValue / requiredIncomingValue) * 100
-      : incomingValue > 0
-        ? 100
-        : 0;
+  const rawPct = requiredIncomingValue > 0 ? (incomingValue / requiredIncomingValue) * 100 : incomingValue > 0 ? 100 : 0;
   return {
     teamId: team.teamId,
     accepted: team.accepted,
@@ -311,9 +295,7 @@ export interface TradeBlockerView {
  * rival-GM vetoes — deduplicated so the deal tray can list each reason
  * once, in the words the engine produced it.
  */
-export function tradeEvaluationBlockersOf(
-  evaluation: UniverseTradeEvaluationView | null,
-): TradeBlockerView[] {
+export function tradeEvaluationBlockersOf(evaluation: UniverseTradeEvaluationView | null): TradeBlockerView[] {
   if (evaluation === null) return [];
   const seen = new Set<string>();
   const blockers: TradeBlockerView[] = [];

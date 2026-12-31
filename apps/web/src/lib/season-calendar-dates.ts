@@ -1,17 +1,4 @@
-export const SEASON_MONTH_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-] as const;
+export const SEASON_MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
 export const SEASON_MONTH_LONG = [
   'January',
@@ -45,13 +32,11 @@ export function seasonCalendarDateFromKey(seasonKey: string, dayOffset: number):
 
 export function formatSeasonShortDateFromDate(date: Date): string {
   return `${SEASON_MONTH_SHORT[date.getUTCMonth()] ?? 'Oct'} ${String(date.getUTCDate())}`;
-}export function seasonMonthKeyFromDate(date: Date): string {
+}
+export function seasonMonthKeyFromDate(date: Date): string {
   return `${String(date.getUTCFullYear())}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
-export function parseSeasonMonthKey(monthKey: string): {
-  readonly year: number;
-  readonly monthIndex: number;
-} {
+export function parseSeasonMonthKey(monthKey: string): { readonly year: number; readonly monthIndex: number } {
   const [yearText = '2024', monthText = '01'] = monthKey.split('-');
   const year = Number.parseInt(yearText, 10) || 2024;
   const monthIndex = Math.min(11, Math.max(0, (Number.parseInt(monthText, 10) || 1) - 1));

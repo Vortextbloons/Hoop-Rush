@@ -1,10 +1,5 @@
 <script lang="ts">
-  import type {
-    UniverseState,
-    FranchiseUniverseTeam,
-    WireFeedPost,
-    WirePersona,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseState, FranchiseUniverseTeam, WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
   import { WIRE_PERSONAS } from '@hoop-rush/data-contracts';
   import {
     BadgeCheck,
@@ -48,11 +43,7 @@
       const parsed: unknown = JSON.parse(raw);
       if (!Array.isArray(parsed)) return new Set();
       const valid = new Set<string>(WIRE_PERSONAS);
-      return new Set(
-        parsed.filter(
-          (value): value is WirePersona => typeof value === 'string' && valid.has(value),
-        ),
-      );
+      return new Set(parsed.filter((value): value is WirePersona => typeof value === 'string' && valid.has(value)));
     } catch {
       return new Set();
     }
@@ -70,9 +61,7 @@
 
   function matchesTopic(post: WireFeedPost, topicLabel: string): boolean {
     const needle = topicLabel.toLowerCase();
-    return [post.headline, post.body, post.teamName ?? '', post.playerName ?? ''].some((value) =>
-      value.toLowerCase().includes(needle),
-    );
+    return [post.headline, post.body, post.teamName ?? '', post.playerName ?? ''].some((value) => value.toLowerCase().includes(needle));
   }
 
   let filter = $state<WireFilter>('all');
@@ -101,12 +90,7 @@
   const visibleRumors = $derived(rumorsExpanded ? rumors : rumors.slice(0, 4));
   const recentGames = $derived.by(() =>
     [...run.season.games]
-      .sort(
-        (left, right) =>
-          left.slot - right.slot ||
-          left.dayOffset - right.dayOffset ||
-          left.gameId.localeCompare(right.gameId),
-      )
+      .sort((left, right) => left.slot - right.slot || left.dayOffset - right.dayOffset || left.gameId.localeCompare(right.gameId))
       .slice(-30)
       .reverse()
       .slice(0, 5),
@@ -191,27 +175,14 @@
           </h3>
           <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold">For you</span>
           {#if topic !== null}
-            <Button
-              variant="chip"
-              onclick={() => (topic = null)}
-              aria-label={`Clear topic filter ${topic}`}
-            >
+            <Button variant="chip" onclick={() => (topic = null)} aria-label={`Clear topic filter ${topic}`}>
               {topic}
               <X size={12} aria-hidden="true" />
             </Button>
           {/if}
         </div>
-        <Button
-          size="sm"
-          tone="ghost"
-          disabled={wireLoading}
-          onclick={() => void controller.ensureWire(true)}
-        >
-          <RefreshCw
-            size={13}
-            class={wireLoading ? 'animate-spin' : undefined}
-            aria-hidden="true"
-          />
+        <Button size="sm" tone="ghost" disabled={wireLoading} onclick={() => void controller.ensureWire(true)}>
+          <RefreshCw size={13} class={wireLoading ? 'animate-spin' : undefined} aria-hidden="true" />
           Refresh
         </Button>
       </div>
@@ -224,17 +195,9 @@
           postToWire();
         }}
       >
-        <FranchiseUniverseWireAvatar
-          team={userTeam}
-          seasonKey={run.seasonKey}
-          initials={userTeam.abbreviation.slice(0, 2)}
-          size="lg"
-        />
+        <FranchiseUniverseWireAvatar team={userTeam} seasonKey={run.seasonKey} initials={userTeam.abbreviation.slice(0, 2)} size="lg" />
         <div class="min-w-0 flex-1">
-          <label
-            class="hs-wire-composer-label text-[var(--hs-muted)] hs-type-label font-bold"
-            for="hs-wire-composer-input"
-          >
+          <label class="hs-wire-composer-label text-[var(--hs-muted)] hs-type-label font-bold" for="hs-wire-composer-input">
             Say it for the timeline…
           </label>
           <textarea
@@ -245,9 +208,7 @@
             placeholder="Hot take, trade rumour, or victory lap — the Wire is listening."
             bind:value={draft}></textarea>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[var(--hs-dim)] hs-type-micro"
-              >Session only — your take stays in this tab.</span
-            >
+            <span class="text-[var(--hs-dim)] hs-type-micro">Session only — your take stays in this tab.</span>
             <span class="ml-auto flex items-center gap-2">
               <span
                 class="hs-wire-composer-count text-[var(--hs-muted)] font-mono hs-type-micro tabular-nums"
@@ -282,8 +243,7 @@
               aria-pressed={filter === persona}
               onclick={() => (filter = persona)}
             >
-              <span class="hs-wire-filter-dot" style:background={meta.color} aria-hidden="true"
-              ></span>
+              <span class="hs-wire-filter-dot" style:background={meta.color} aria-hidden="true"></span>
               {meta.label} <span>{personaCounts.get(persona) ?? 0}</span>
             </Button>
           {/each}
@@ -393,8 +353,7 @@
           >
             Latest scores
           </h3>
-          <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold">Finals only</span
-          >
+          <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold">Finals only</span>
         </div>
         {#if recentGames.length === 0}
           <p class="hs-around-empty-copy m-0 text-[var(--hs-muted)] hs-type-label">
@@ -407,15 +366,10 @@
               {@const home = teamOf(teamById, game.homeTeamId)}
               {@const awayWon = game.awayPoints > game.homePoints}
               {@const margin = Math.abs(game.awayPoints - game.homePoints)}
-              {@const involvesUser =
-                game.homeTeamId === run.userTeamId || game.awayTeamId === run.userTeamId}
+              {@const involvesUser = game.homeTeamId === run.userTeamId || game.awayTeamId === run.userTeamId}
               <article class="hs-around-score" data-user={involvesUser ? 'true' : undefined}>
                 <div class="flex items-center gap-1.5">
-                  <span
-                    class="hs-mono-num hs-type-micro font-bold tracking-[0.08em] text-[var(--hs-dim)] uppercase"
-                  >
-                    Final
-                  </span>
+                  <span class="hs-mono-num hs-type-micro font-bold tracking-[0.08em] text-[var(--hs-dim)] uppercase"> Final </span>
                   {#if game.phase === 'playoff'}
                     <Badge tone="accent">Playoff</Badge>
                   {/if}
@@ -479,12 +433,7 @@
             <Megaphone size={15} aria-hidden="true" /> League rumors
           </h3>
           {#if rumors.length > 4}
-            <Button
-              tone="ghost"
-              size="sm"
-              aria-expanded={rumorsExpanded}
-              onclick={() => (rumorsExpanded = !rumorsExpanded)}
-            >
+            <Button tone="ghost" size="sm" aria-expanded={rumorsExpanded} onclick={() => (rumorsExpanded = !rumorsExpanded)}>
               {rumorsExpanded ? 'Fewer rumors' : 'All rumors'}
               {#if rumorsExpanded}
                 <ChevronUp size={13} aria-hidden="true" />
@@ -493,9 +442,7 @@
               {/if}
             </Button>
           {:else}
-            <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold"
-              >Rumor mill</span
-            >
+            <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold">Rumor mill</span>
           {/if}
         </div>
         {#if visibleRumors.length === 0}
@@ -505,23 +452,13 @@
         {:else}
           <div class="hs-around-rumors">
             {#each visibleRumors as rumor (rumor.id)}
-              {@const rumorTeam =
-                rumor.teamId !== null ? (teamById.get(rumor.teamId) ?? null) : null}
+              {@const rumorTeam = rumor.teamId !== null ? (teamById.get(rumor.teamId) ?? null) : null}
               <article class="hs-around-rumor" data-tag={rumor.tag}>
                 <div class="hs-around-rumor-meta">
-                  <span
-                    class="hs-around-rumor-tag text-[var(--hs-muted)] font-mono font-bold uppercase"
-                    >{rumor.tag}</span
-                  >
+                  <span class="hs-around-rumor-tag text-[var(--hs-muted)] font-mono font-bold uppercase">{rumor.tag}</span>
                   {#if rumorTeam !== null}
-                    <span
-                      class="inline-flex items-center gap-1 text-[var(--hs-ink)] hs-type-micro font-bold"
-                    >
-                      <TeamLogo
-                        team={teamIdentityOf(rumorTeam)}
-                        seasonKey={run.seasonKey}
-                        size="xs"
-                      />
+                    <span class="inline-flex items-center gap-1 text-[var(--hs-ink)] hs-type-micro font-bold">
+                      <TeamLogo team={teamIdentityOf(rumorTeam)} seasonKey={run.seasonKey} size="xs" />
                       {rumorTeam.abbreviation}
                     </span>
                   {/if}
@@ -544,14 +481,11 @@
             >
               <Flame size={15} aria-hidden="true" /> Trending now
             </h3>
-            <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold"
-              >On the Wire</span
-            >
+            <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold">On the Wire</span>
           </div>
           <div class="hs-around-topics">
             {#each trending as trendingTopic (trendingTopic.label)}
-              {@const topicTeam =
-                trendingTopic.kind === 'team' ? findWireTeam(run.teams, trendingTopic.label) : null}
+              {@const topicTeam = trendingTopic.kind === 'team' ? findWireTeam(run.teams, trendingTopic.label) : null}
               <Button
                 variant="surface"
                 class="hs-around-topic"
@@ -561,43 +495,27 @@
                 onclick={() => toggleTopic(trendingTopic.label)}
               >
                 {#if topicTeam !== null}
-                  <span
-                    class="hs-around-topic-icon inline-grid flex-none place-items-center text-[var(--hs-muted)]"
-                  >
-                    <TeamLogo
-                      team={teamIdentityOf(topicTeam)}
-                      seasonKey={run.seasonKey}
-                      size="xs"
-                    />
+                  <span class="hs-around-topic-icon inline-grid flex-none place-items-center text-[var(--hs-muted)]">
+                    <TeamLogo team={teamIdentityOf(topicTeam)} seasonKey={run.seasonKey} size="xs" />
                   </span>
                 {:else if trendingTopic.kind === 'hashtag'}
-                  <span
-                    class="hs-around-topic-icon inline-grid flex-none place-items-center text-[var(--hs-muted)]"
+                  <span class="hs-around-topic-icon inline-grid flex-none place-items-center text-[var(--hs-muted)]"
                     ><Hash size={14} aria-hidden="true" /></span
                   >
                 {:else}
-                  <span
-                    class="hs-around-topic-icon inline-grid flex-none place-items-center text-[var(--hs-muted)]"
-                  >
+                  <span class="hs-around-topic-icon inline-grid flex-none place-items-center text-[var(--hs-muted)]">
                     <UserRound size={14} aria-hidden="true" />
                   </span>
                 {/if}
                 <span class="min-w-0 flex-1 text-left">
-                  <span class="hs-around-topic-label hs-type-label font-bold truncate"
-                    >{trendingTopic.label}</span
-                  >
+                  <span class="hs-around-topic-label hs-type-label font-bold truncate">{trendingTopic.label}</span>
                   <span class="hs-around-topic-meta">
-                    {trendingTopic.kind === 'hashtag'
-                      ? 'Hashtag'
-                      : trendingTopic.kind === 'player'
-                        ? 'Player'
-                        : 'Team'}
+                    {trendingTopic.kind === 'hashtag' ? 'Hashtag' : trendingTopic.kind === 'player' ? 'Player' : 'Team'}
                     · {trendingTopic.mentions} mention{trendingTopic.mentions === 1 ? '' : 's'}
                   </span>
                 </span>
                 {#if topic === trendingTopic.label}
-                  <span class="hs-around-topic-active font-mono font-bold uppercase">Filtering</span
-                  >
+                  <span class="hs-around-topic-active font-mono font-bold uppercase">Filtering</span>
                 {/if}
               </Button>
             {/each}
@@ -612,8 +530,7 @@
           >
             <Users size={15} aria-hidden="true" /> Who to follow
           </h3>
-          <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold">Wire voices</span
-          >
+          <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold">Wire voices</span>
         </div>
         <div class="grid gap-2">
           {#each WIRE_PERSONAS as voice (voice)}
@@ -622,9 +539,7 @@
             <div class="hs-around-voice">
               <FranchiseUniverseWireAvatar persona={voice} size="md" />
               <span class="min-w-0 flex-1">
-                <span
-                  class="hs-around-voice-name flex items-center text-[var(--hs-ink)] hs-type-label font-bold truncate"
-                >
+                <span class="hs-around-voice-name flex items-center text-[var(--hs-ink)] hs-type-label font-bold truncate">
                   {meta.name}
                   {#if meta.verified}
                     <span class="hs-around-voice-verified">
@@ -632,10 +547,7 @@
                     </span>
                   {/if}
                 </span>
-                <span
-                  class="hs-around-voice-meta text-[var(--hs-dim)] hs-type-micro truncate"
-                  title={`${meta.handle} · ${meta.tagline}`}
-                >
+                <span class="hs-around-voice-meta text-[var(--hs-dim)] hs-type-micro truncate" title={`${meta.handle} · ${meta.tagline}`}>
                   {meta.handle} · {meta.tagline}
                 </span>
               </span>

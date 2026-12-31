@@ -44,8 +44,7 @@
     detailExtra?: Snippet<[Row]> | null;
   } = $props();
 
-  const topPointsOf = (side: GamecastLivePanelSide<Row>): number =>
-    Math.max(0, ...side.rows.map((row) => row.points));
+  const topPointsOf = (side: GamecastLivePanelSide<Row>): number => Math.max(0, ...side.rows.map((row) => row.points));
 </script>
 
 {#snippet rowContent(row: Row, hot: boolean)}
@@ -88,9 +87,9 @@
         <strong class="bc-panel-score">{side.score}</strong>
       </header>
       <div class="bc-panel-cols" aria-hidden="true">
-        <span>Player</span><span>PTS</span><span>REB</span><span>AST</span><span>TO</span><span>
-          FG%
-        </span><span>{secondaryStat === 'threes' ? '3P%' : 'FT%'}</span>
+        <span>Player</span><span>PTS</span><span>REB</span><span>AST</span><span>TO</span><span> FG% </span><span
+          >{secondaryStat === 'threes' ? '3P%' : 'FT%'}</span
+        >
       </div>
       <ul class="bc-rows">
         {#each side.rows as row (row.key)}
@@ -115,10 +114,7 @@
           {/if}
         {/each}
       </ul>
-      <p
-        class="px-4 py-2 font-mono text-xs text-muted-foreground {bonus === 0 ? 'invisible' : ''}"
-        aria-hidden={bonus === 0}
-      >
+      <p class="px-4 py-2 font-mono text-xs text-muted-foreground {bonus === 0 ? 'invisible' : ''}" aria-hidden={bonus === 0}>
         Team bonus {bonus > 0 ? '+' : ''}{bonus}
       </p>
     </section>

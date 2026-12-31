@@ -1,23 +1,11 @@
 <script lang="ts">
-  import {
-    POSITIONS,
-    type CapRushDraftState,
-    type CapRushPlayerSeasonLine,
-    type CapRushStoredGame,
-  } from '@hoop-rush/data-contracts';
+  import { POSITIONS, type CapRushDraftState, type CapRushPlayerSeasonLine, type CapRushStoredGame } from '@hoop-rush/data-contracts';
   import type { CapRushSeasonView } from '@hoop-rush/application/cap-rush';
   import { capRushPlayerSeasonLines } from '@hoop-rush/engine';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import { seasonStatColumns } from '#lib/components/season-stat-columns.js';
-  import {
-    formatAverage,
-    formatMillions,
-    formatShootingPercentage,
-    trueShootingPct,
-    usagePct,
-    usagePossessions,
-  } from '#lib/format.js';
+  import { formatAverage, formatMillions, formatShootingPercentage, trueShootingPct, usagePct, usagePossessions } from '#lib/format.js';
   import type { CapRushArt } from './cap-rush-art.ts';
   import { capRushTeamUsage, initialsOf } from './cap-rush-presentation.ts';
 
@@ -56,13 +44,9 @@
     fgPct: (line) => formatShootingPercentage(line.fieldGoalsMade, line.fieldGoalsAttempted),
     threePct: (line) => formatShootingPercentage(line.threesMade, line.threesAttempted),
     ftPct: (line) => formatShootingPercentage(line.freeThrowsMade, line.freeThrowsAttempted),
-    tsPct: (line) =>
-      trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted),
+    tsPct: (line) => trueShootingPct(line.points, line.fieldGoalsAttempted, line.freeThrowsAttempted),
     usagePct: (line) =>
-      usagePct(
-        usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers),
-        teamUsagePossessions,
-      ),
+      usagePct(usagePossessions(line.fieldGoalsAttempted, line.freeThrowsAttempted, line.turnovers), teamUsagePossessions),
   });
 </script>
 
@@ -100,12 +84,7 @@
       </span>
       {#if art !== null}
         {#if face !== null}
-          <PlayerPortrait
-            player={face}
-            manifest={art.manifest}
-            size="sm"
-            fallbackInitials={initialsOf(line.displayName)}
-          />
+          <PlayerPortrait player={face} manifest={art.manifest} size="sm" fallbackInitials={initialsOf(line.displayName)} />
         {:else}
           <span
             class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
@@ -125,8 +104,7 @@
   {/snippet}
   {#snippet empty()}
     <p class="text-xs leading-relaxed text-muted-foreground">
-      Season averages need the stored box scores from this run. They appear as games are played and
-      accepted in this session.
+      Season averages need the stored box scores from this run. They appear as games are played and accepted in this session.
     </p>
   {/snippet}
 </PlayerStatsSection>

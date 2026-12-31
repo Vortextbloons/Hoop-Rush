@@ -24,10 +24,7 @@
 >
   <ul class="flex flex-col gap-3">
     {#each state.entries as entry (entry.runId)}
-      <HistoryEntryCard
-        href={resolve('/havoc/history/[runId]', { runId: entry.runId })}
-        data-havoc-history-entry={entry.runId}
-      >
+      <HistoryEntryCard href={resolve('/havoc/history/[runId]', { runId: entry.runId })} data-havoc-history-entry={entry.runId}>
         {#snippet title()}
           <span class="font-display text-lg font-extrabold tracking-tight uppercase">
             {havocRecordLabel(entry.havocWins, entry.havocLosses)}

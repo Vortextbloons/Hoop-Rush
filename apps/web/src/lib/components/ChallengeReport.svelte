@@ -1,14 +1,5 @@
 <script lang="ts">
-  import {
-    ArrowRight,
-    Calendar,
-    Gamepad2,
-    Pencil,
-    RefreshCw,
-    RotateCcw,
-    ShieldCheck,
-    Trophy,
-  } from '@lucide/svelte';
+  import { ArrowRight, Calendar, Gamepad2, Pencil, RefreshCw, RotateCcw, ShieldCheck, Trophy } from '@lucide/svelte';
   import type {
     ChallengeRun,
     ExplanationFact,
@@ -79,9 +70,7 @@
   const aggregates = $derived(run.aggregates ?? null);
   const record = $derived(aggregates?.team ?? null);
   const franchiseIdentity = $derived(
-    manifest === null || run.franchiseId === null || run.franchiseId === undefined
-      ? null
-      : franchiseIdentityOf(manifest, run.franchiseId),
+    manifest === null || run.franchiseId === null || run.franchiseId === undefined ? null : franchiseIdentityOf(manifest, run.franchiseId),
   );
   const mvp = $derived(run.games.length > 0 ? leagueMvp(run) : null);
   const mvpFace = $derived.by(() => {
@@ -89,18 +78,14 @@
     if (!current) return null;
     const record = byId?.get(current.playerId) ?? indexById?.get(current.playerId);
     if (record) return record;
-    return {
-      playerId: playerIdSchema.parse(current.playerId),
-      playerExternalId: '',
-      altIds: null,
-    } satisfies Pick<PeakPlayerSeason, 'playerId' | 'playerExternalId' | 'altIds'>;
+    return { playerId: playerIdSchema.parse(current.playerId), playerExternalId: '', altIds: null } satisfies Pick<
+      PeakPlayerSeason,
+      'playerId' | 'playerExternalId' | 'altIds'
+    >;
   });
   const seasonTable = $derived.by(() => {
     if (!byId) {
-      return [] as Array<{
-        player: PeakPlayer;
-        aggregate: PlayerSeasonAggregate;
-      }>;
+      return [] as Array<{ player: PeakPlayer; aggregate: PlayerSeasonAggregate }>;
     }
     const playersById = byId;
     return run.players
@@ -110,28 +95,13 @@
         if (!aggregate || !player) return null;
         return { player, aggregate };
       })
-      .filter(
-        (
-          row,
-        ): row is {
-          player: PeakPlayer;
-          aggregate: PlayerSeasonAggregate;
-        } => row !== null,
-      );
+      .filter((row): row is { player: PeakPlayer; aggregate: PlayerSeasonAggregate } => row !== null);
   });
   const displayAggregates = $derived.by(() => {
     if (!aggregates) return null;
-    return {
-      team: aggregates.team,
-      players: aggregates.players.map((p) => perGamePlayer(p)),
-    } satisfies RunAggregates;
+    return { team: aggregates.team, players: aggregates.players.map((p) => perGamePlayer(p)) } satisfies RunAggregates;
   });
-  type SeasonStatsRow = {
-    aggregate: PlayerSeasonAggregate;
-    raw: PlayerSeasonAggregate;
-    player: PeakPlayer | null;
-    index: number;
-  };
+  type SeasonStatsRow = { aggregate: PlayerSeasonAggregate; raw: PlayerSeasonAggregate; player: PeakPlayer | null; index: number };
   const seasonStatsRows = $derived.by((): SeasonStatsRow[] | null => {
     if (!displayAggregates || !aggregates) return null;
     return displayAggregates.players.map((aggregate, index) => ({
@@ -153,12 +123,7 @@
         fgPct: (row) => ratioPct(row.raw.fieldGoals.made, row.raw.fieldGoals.attempted),
         threePct: (row) => ratioPct(row.raw.threes.made, row.raw.threes.attempted),
         ftPct: (row) => ratioPct(row.raw.freeThrows.made, row.raw.freeThrows.attempted),
-        tsPct: (row) =>
-          trueShootingPct(
-            row.raw.points,
-            row.raw.fieldGoals.attempted,
-            row.raw.freeThrows.attempted,
-          ),
+        tsPct: (row) => trueShootingPct(row.raw.points, row.raw.fieldGoals.attempted, row.raw.freeThrows.attempted),
         usagePct: (row) => usagePct(row.raw, aggregates!.team),
         fgAttempts: (row) => formatAggregateStat(row.aggregate.fieldGoals.attempted),
         threeAttempts: (row) => formatAggregateStat(row.aggregate.threes.attempted),
@@ -169,9 +134,7 @@
     ),
   );
   const gamesPlayed = $derived(Math.max(1, record?.gamesPlayed ?? run.games.length));
-  const opponentPoints = $derived(
-    run.games.reduce((total, game) => total + game.away.box.points, 0),
-  );
+  const opponentPoints = $derived(run.games.reduce((total, game) => total + game.away.box.points, 0));
   const opponentPointsPerGame = $derived(opponentPoints / gamesPlayed);
   const pointDifferential = $derived((record?.points ?? 0) - opponentPoints);
   const opponentTotals = $derived.by(() => {
@@ -207,22 +170,15 @@
         : `after ${gamesPlayed} game${gamesPlayed === 1 ? '' : 's'}`,
   );
   const explanation = $derived(explainSeason(run));
-  const firstLoss = $derived.by(
-    (): {
-      game: GameResult;
-      opponentName: string;
-    } | null => {
-      const gameNumber = run.firstLossGameNumber;
-      if (gameNumber === null) return null;
-      const game = run.games.find((candidate) => candidate.gameNumber === gameNumber);
-      if (!game) return null;
-      const scheduled = run.bracket.schedule[gameNumber - 1];
-      const opponent = run.bracket.opponents.find(
-        (candidate) => candidate.opponentId === scheduled?.opponentId,
-      );
-      return { game, opponentName: opponent?.displayName ?? game.away.displayName };
-    },
-  );
+  const firstLoss = $derived.by((): { game: GameResult; opponentName: string } | null => {
+    const gameNumber = run.firstLossGameNumber;
+    if (gameNumber === null) return null;
+    const game = run.games.find((candidate) => candidate.gameNumber === gameNumber);
+    if (!game) return null;
+    const scheduled = run.bracket.schedule[gameNumber - 1];
+    const opponent = run.bracket.opponents.find((candidate) => candidate.opponentId === scheduled?.opponentId);
+    return { game, opponentName: opponent?.displayName ?? game.away.displayName };
+  });
   function teamName(teamId: string, opponentName: string): string {
     return teamId === 'user' ? 'Your five' : opponentName;
   }
@@ -239,11 +195,8 @@
       case 'freeThrows':
         return `${team} had ${String(evidence.teamFreeThrowAttempts)} free-throw attempts to ${String(evidence.opponentFreeThrowAttempts)}.`;
       case 'usage': {
-        const player = game[fact.teamId === 'user' ? 'home' : 'away'].players.find(
-          (candidate) => candidate.playerId === fact.playerIds[0],
-        );
-        const playerName = seasonTable.find((row) => row.aggregate.playerId === player?.playerId)
-          ?.player.displayName;
+        const player = game[fact.teamId === 'user' ? 'home' : 'away'].players.find((candidate) => candidate.playerId === fact.playerIds[0]);
+        const playerName = seasonTable.find((row) => row.aggregate.playerId === player?.playerId)?.player.displayName;
         return player
           ? `${playerName ?? player.playerId} consumed ${Math.round(Number(evidence.usageShare) * 100)}% of ${team}'s estimated usage (${String(evidence.playerUsage)} of ${String(evidence.teamUsage)}).`
           : `${team} concentrated ${Math.round(Number(evidence.usageShare) * 100)}% of estimated usage in one player.`;
@@ -253,9 +206,7 @@
     }
   }
   const netRatingLabel = $derived(
-    explanation.netRatingPer100 >= 0
-      ? `+${oneDecimal(explanation.netRatingPer100)}`
-      : oneDecimal(explanation.netRatingPer100),
+    explanation.netRatingPer100 >= 0 ? `+${oneDecimal(explanation.netRatingPer100)}` : oneDecimal(explanation.netRatingPer100),
   );
   const usageLeaderName = $derived.by(() => {
     const leader = explanation.usageLeader;
@@ -263,15 +214,7 @@
     const row = seasonTable.find((candidate) => candidate.aggregate.playerId === leader.playerId);
     return row?.player.displayName ?? leader.playerId;
   });
-  const ZONE_NAMES: Readonly<
-    Record<
-      string,
-      {
-        label: string;
-        noun: string;
-      }
-    >
-  > = {
+  const ZONE_NAMES: Readonly<Record<string, { label: string; noun: string }>> = {
     rim: { label: 'at the rim', noun: 'rim' },
     shortMid: { label: 'from short mid-range', noun: 'short mid-range' },
     longMid: { label: 'from long mid-range', noun: 'long mid-range' },
@@ -288,11 +231,8 @@
     return percentOneDecimal(rate);
   }
   function usagePct(raw: PlayerSeasonAggregate, team: RunAggregates['team']): string {
-    const possessionEstimate = (p: {
-      fieldGoals: MadeAttempted;
-      freeThrows: MadeAttempted;
-      turnovers: number;
-    }) => p.fieldGoals.attempted + 0.44 * p.freeThrows.attempted + p.turnovers;
+    const possessionEstimate = (p: { fieldGoals: MadeAttempted; freeThrows: MadeAttempted; turnovers: number }) =>
+      p.fieldGoals.attempted + 0.44 * p.freeThrows.attempted + p.turnovers;
     const player = possessionEstimate(raw);
     const teamTotal = possessionEstimate(team);
     if (teamTotal <= 0) return '—';
@@ -378,29 +318,15 @@
   {/if}
 {/snippet}
 
-<ResultScreen
-  class="mt-8"
-  eyebrow={modeLabel}
-  title="Season complete"
-  badges={resultBadges}
-  hero={resultHero}
-  actions={resultActions}
->
+<ResultScreen class="mt-8" eyebrow={modeLabel} title="Season complete" badges={resultBadges} hero={resultHero} actions={resultActions}>
   {#if lastGames.length > 0}
-    <div
-      class="grid grid-cols-2 gap-3 px-4 py-4 sm:grid-cols-4 sm:px-6"
-      aria-label="Standout games"
-    >
+    <div class="grid grid-cols-2 gap-3 px-4 py-4 sm:grid-cols-4 sm:px-6" aria-label="Standout games">
       {#each lastGames as game (game.gameNumber)}
         {@const won = game.winner === 'home'}
         <Panel padding="none" class="border-primary/25 p-3 text-center sm:p-4">
           <div class="flex items-center justify-between">
             <span class="font-mono text-[11px] text-muted-foreground">G{game.gameNumber}</span>
-            <span
-              class="font-mono text-[11px] font-bold tracking-widest uppercase {won
-                ? 'text-positive'
-                : 'text-primary'}"
-            >
+            <span class="font-mono text-[11px] font-bold tracking-widest uppercase {won ? 'text-positive' : 'text-primary'}">
               {won ? 'Win' : 'Loss'}
             </span>
           </div>
@@ -427,12 +353,7 @@
   </div>
 
   <div id="season-result-panel">
-    <div
-      role="tabpanel"
-      id={`season-panel-${tab}`}
-      aria-labelledby={`season-tab-${tab}`}
-      tabindex="0"
-    >
+    <div role="tabpanel" id={`season-panel-${tab}`} aria-labelledby={`season-tab-${tab}`} tabindex="0">
       {#if tab === 'overview'}
         <div class="p-4 sm:p-6">
           <Panel as="section" padding="none" aria-label="Your five" class="p-4">
@@ -463,12 +384,7 @@
                 {/each}
               </ul>
             {:else}
-              <EmptyState
-                class="mt-3"
-                kind="loading"
-                surface="none"
-                title="Loading player details…"
-              />
+              <EmptyState class="mt-3" kind="loading" surface="none" title="Loading player details…" />
             {/if}
           </Panel>
         </div>
@@ -489,12 +405,7 @@
             >
               {#snippet portrait()}
                 {#if mvpFace && manifest}
-                  <PlayerPortrait
-                    player={mvpFace}
-                    {manifest}
-                    size="fill"
-                    fallbackInitials={mvp.playerName.slice(0, 2).toUpperCase()}
-                  />
+                  <PlayerPortrait player={mvpFace} {manifest} size="fill" fallbackInitials={mvp.playerName.slice(0, 2).toUpperCase()} />
                 {/if}
               {/snippet}
             </MvpCard>
@@ -509,11 +420,7 @@
                 class="mt-2"
                 rightLabel="Opp avg"
                 rows={[
-                  {
-                    label: 'Points per game',
-                    left: perGameValue(record.points, gamesPlayed),
-                    right: oneDecimal(opponentPointsPerGame),
-                  },
+                  { label: 'Points per game', left: perGameValue(record.points, gamesPlayed), right: oneDecimal(opponentPointsPerGame) },
                   {
                     label: 'FG%',
                     left: ratioPct(record.fieldGoals.made, record.fieldGoals.attempted),
@@ -526,16 +433,8 @@
                   },
                   {
                     label: 'TS%',
-                    left: trueShootingPct(
-                      record.points,
-                      record.fieldGoals.attempted,
-                      record.freeThrows.attempted,
-                    ),
-                    right: trueShootingPct(
-                      opponentTotals.points,
-                      opponentTotals.fga,
-                      opponentTotals.fta,
-                    ),
+                    left: trueShootingPct(record.points, record.fieldGoals.attempted, record.freeThrows.attempted),
+                    right: trueShootingPct(opponentTotals.points, opponentTotals.fga, opponentTotals.fta),
                   },
                   {
                     label: 'Rebounds per game',
@@ -560,9 +459,9 @@
                   <Gamepad2 class="h-4 w-4 text-muted-foreground" />
                 </span>
                 <span>
-                  <span class="block font-mono text-[11px] text-muted-foreground uppercase">
-                    Mode
-                  </span><span class="font-semibold">{modeLabel}</span>
+                  <span class="block font-mono text-[11px] text-muted-foreground uppercase"> Mode </span><span class="font-semibold"
+                    >{modeLabel}</span
+                  >
                 </span>
               </li>
               <li class="flex items-center gap-3">
@@ -570,9 +469,7 @@
                   <Calendar class="h-4 w-4 text-muted-foreground" />
                 </span>
                 <span>
-                  <span class="block font-mono text-[11px] text-muted-foreground uppercase">
-                    Season
-                  </span><span class="font-semibold">
+                  <span class="block font-mono text-[11px] text-muted-foreground uppercase"> Season </span><span class="font-semibold">
                     {franchiseLabel(run.franchiseId)} · {era?.label ?? run.eraId}
                   </span>
                 </span>
@@ -582,9 +479,9 @@
                   <ShieldCheck class="h-4 w-4 text-muted-foreground" />
                 </span>
                 <span>
-                  <span class="block font-mono text-[11px] text-muted-foreground uppercase">
-                    Games
-                  </span><span class="font-semibold">{gamesPlayed} played</span>
+                  <span class="block font-mono text-[11px] text-muted-foreground uppercase"> Games </span><span class="font-semibold"
+                    >{gamesPlayed} played</span
+                  >
                 </span>
               </li>
               <li class="flex items-center gap-3">
@@ -592,12 +489,8 @@
                   <Trophy class="h-4 w-4 text-muted-foreground" />
                 </span>
                 <span>
-                  <span class="block font-mono text-[11px] text-muted-foreground uppercase">
-                    Record
-                  </span><span class="font-semibold">
-                    {#if record}{record.wins}–{record.losses}{run.outcome === 'perfect'
-                        ? ' · perfect'
-                        : ''}{:else}—{/if}
+                  <span class="block font-mono text-[11px] text-muted-foreground uppercase"> Record </span><span class="font-semibold">
+                    {#if record}{record.wins}–{record.losses}{run.outcome === 'perfect' ? ' · perfect' : ''}{:else}—{/if}
                   </span>
                 </span>
               </li>
@@ -612,8 +505,7 @@
             </p>
             <p class="mt-1 break-all font-mono text-[11px] text-muted-foreground">{run.runSeed}</p>
             <p class="mt-2 font-mono text-[11px] text-muted-foreground">
-              Data {run.versions.dataVersion} · Engine {run.versions.engineVersion} · Bracket {run
-                .versions.bracketVersion}
+              Data {run.versions.dataVersion} · Engine {run.versions.engineVersion} · Bracket {run.versions.bracketVersion}
             </p>
           </Disclosure>
         </div>
@@ -623,17 +515,9 @@
             <GameStrip {run} games={run.games} compact />
           </Panel>
           {#if firstLoss}
-            <section
-              aria-labelledby="first-loss-heading"
-              class="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:p-5"
-            >
+            <section aria-labelledby="first-loss-heading" class="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:p-5">
               <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <SectionHeading
-                  title="First loss"
-                  headingId="first-loss-heading"
-                  level={2}
-                  size="md"
-                >
+                <SectionHeading title="First loss" headingId="first-loss-heading" level={2} size="md">
                   {#snippet actions()}
                     <span class="font-mono text-[11px] text-muted-foreground">
                       Game {firstLoss.game.gameNumber}
@@ -642,8 +526,7 @@
                 </SectionHeading>
               </div>
               <p class="mt-2 text-sm font-semibold">
-                {firstLoss.opponentName} won {firstLoss.game.away.box.points}–{firstLoss.game.home
-                  .box.points}.
+                {firstLoss.opponentName} won {firstLoss.game.away.box.points}–{firstLoss.game.home.box.points}.
               </p>
               {#if firstLoss.game.facts.length > 0}
                 <ul class="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
@@ -749,11 +632,7 @@
                       <div class="flex items-center justify-between gap-2 py-1.5">
                         <span class="text-muted-foreground">TS%</span>
                         <span class="font-semibold text-foreground">
-                          {trueShootingPct(
-                            raw.points,
-                            raw.fieldGoals.attempted,
-                            raw.freeThrows.attempted,
-                          )}
+                          {trueShootingPct(raw.points, raw.fieldGoals.attempted, raw.freeThrows.attempted)}
                         </span>
                       </div>
                       <div class="flex items-center justify-between gap-2 py-1.5">
@@ -808,9 +687,7 @@
                       </div>
                     </div>
                   </div>
-                  <div
-                    class="flex items-center justify-between gap-2 border-t border-border/40 py-1.5 text-xs font-mono tabular-nums"
-                  >
+                  <div class="flex items-center justify-between gap-2 border-t border-border/40 py-1.5 text-xs font-mono tabular-nums">
                     <span class="text-muted-foreground">TOV</span>
                     <span class="font-semibold text-foreground">
                       {formatAggregateStat(aggregate.turnovers)}
@@ -821,12 +698,7 @@
             {/snippet}
           </PlayerStatsSection>
           {#if byId === null}
-            <EmptyState
-              class="mt-3"
-              kind="loading"
-              surface="none"
-              title="Loading player details…"
-            />
+            <EmptyState class="mt-3" kind="loading" surface="none" title="Loading player details…" />
           {/if}
         </section>
       {:else}
@@ -841,36 +713,16 @@
                 {/snippet}
               </SectionHeading>
               <StatGrid class="mt-4" columns={5} mobile={2}>
-                <StatTile
-                  label="Your PPG"
-                  size="md"
-                  surface="tile"
-                  value={perGameValue(record.points, gamesPlayed)}
-                />
-                <StatTile
-                  label="Opponent PPG"
-                  size="md"
-                  surface="tile"
-                  value={oneDecimal(opponentPointsPerGame)}
-                />
+                <StatTile label="Your PPG" size="md" surface="tile" value={perGameValue(record.points, gamesPlayed)} />
+                <StatTile label="Opponent PPG" size="md" surface="tile" value={oneDecimal(opponentPointsPerGame)} />
                 <StatTile
                   label="Point diff"
                   size="md"
                   surface="tile"
                   value={`${pointDifferential >= 0 ? '+' : ''}${perGameValue(pointDifferential, gamesPlayed)}`}
                 />
-                <StatTile
-                  label="Pace"
-                  size="md"
-                  surface="tile"
-                  value={perGameValue(record.possessions, gamesPlayed)}
-                />
-                <StatTile
-                  label="Rebounds/G"
-                  size="md"
-                  surface="tile"
-                  value={perGameValue(record.rebounds.total, gamesPlayed)}
-                />
+                <StatTile label="Pace" size="md" surface="tile" value={perGameValue(record.possessions, gamesPlayed)} />
+                <StatTile label="Rebounds/G" size="md" surface="tile" value={perGameValue(record.rebounds.total, gamesPlayed)} />
               </StatGrid>
               <div class="mt-3 grid gap-2 font-mono text-xs sm:grid-cols-5">
                 <p>
@@ -887,11 +739,7 @@
                 </p>
                 <p>
                   <span class="text-muted-foreground">TS%</span>
-                  {trueShootingPct(
-                    record.points,
-                    record.fieldGoals.attempted,
-                    record.freeThrows.attempted,
-                  )}
+                  {trueShootingPct(record.points, record.fieldGoals.attempted, record.freeThrows.attempted)}
                 </p>
                 <p>
                   <span class="text-muted-foreground">TOV/G</span>
@@ -930,9 +778,7 @@
                 <li class="rounded-lg border border-border bg-surface-1 p-3">
                   <span class="font-semibold">This lineup was weak on the defensive glass.</span>
                   <span class="text-muted-foreground">
-                    &nbsp;Opponents grabbed {percentOneDecimal(
-                      explanation.opponentOffensiveReboundRate,
-                    )} of their own misses.
+                    &nbsp;Opponents grabbed {percentOneDecimal(explanation.opponentOffensiveReboundRate)} of their own misses.
                   </span>
                 </li>
               {/if}
@@ -940,8 +786,7 @@
                 <li class="rounded-lg border border-border bg-surface-1 p-3">
                   <span class="font-semibold">{usageLeaderName}</span>
                   <span class="text-muted-foreground">
-                    &nbsp;consumed {(explanation.usageLeader.usageShare * 100).toFixed(0)}% of
-                    estimated usage.
+                    &nbsp;consumed {(explanation.usageLeader.usageShare * 100).toFixed(0)}% of estimated usage.
                   </span>
                 </li>
               {/if}

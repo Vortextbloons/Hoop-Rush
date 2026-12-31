@@ -1,9 +1,19 @@
 import { describe, expect, test } from 'bun:test';
-import type { CapRushMultiplayerCommand, CapRushMultiplayerCommandPayload, CapRushMultiplayerSeatId, CapRushMultiplayerState } from '@hoop-rush/data-contracts';
+import type {
+  CapRushMultiplayerCommand,
+  CapRushMultiplayerCommandPayload,
+  CapRushMultiplayerSeatId,
+  CapRushMultiplayerState,
+} from '@hoop-rush/data-contracts';
 import { CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, commandIdSchema, idSchema } from '@hoop-rush/data-contracts';
 import { capRushTestSetup } from '../cap-rush-test-support.ts';
 import { createEngineContext } from '../../../sim/kernel.ts';
-import { applyCapRushMultiplayerCommand, capRushMultiplayerLockDigest, capRushMultiplayerStateDigest, createCapRushMultiplayerState } from './state.ts';
+import {
+  applyCapRushMultiplayerCommand,
+  capRushMultiplayerLockDigest,
+  capRushMultiplayerStateDigest,
+  createCapRushMultiplayerState,
+} from './state.ts';
 import { replayCapRushMultiplayerLog } from './replay.ts';
 import { capRushMultiplayerAcceptedThrough, simulateCapRushMultiplayerSlot } from './league.ts';
 import { capRushMultiplayerCurrentRound, capRushMultiplayerPlayoffPlans, simulateCapRushMultiplayerPlayoffGame } from './postseason.ts';
@@ -98,10 +108,7 @@ describe('cap rush multiplayer shared league', () => {
       const accepted = capRushMultiplayerAcceptedThrough(state.season?.games ?? []);
       for (let slot = accepted + 1; slot <= season.block.endpoint; slot += 1) {
         const nextH2H = [...h2hSlots].find((entry) => entry >= slot);
-        const throughSlot = Math.min(
-          season.block.endpoint,
-          nextH2H === slot ? slot : (nextH2H ?? 83) - 1,
-        );
+        const throughSlot = Math.min(season.block.endpoint, nextH2H === slot ? slot : (nextH2H ?? 83) - 1);
         const games = [];
         for (let current = slot; current <= throughSlot; current += 1) {
           games.push(
@@ -124,11 +131,7 @@ describe('cap rush multiplayer shared league', () => {
               expectedRevision: ordinal,
               actorParticipantId: 'p1',
               acceptedAtIso: at(),
-              payload: {
-                kind: 'accept-slot',
-                slot: current,
-                games: games.filter((game) => game.slot === current),
-              },
+              payload: { kind: 'accept-slot', slot: current, games: games.filter((game) => game.slot === current) },
             },
             environment,
           );
@@ -136,28 +139,14 @@ describe('cap rush multiplayer shared league', () => {
           sequential = outcome.state;
         }
         run('p1', { kind: 'simulate-range', slot, throughSlot });
-        expect(capRushMultiplayerStateDigest(state)).toBe(
-          capRushMultiplayerStateDigest(sequential),
-        );
+        expect(capRushMultiplayerStateDigest(state)).toBe(capRushMultiplayerStateDigest(sequential));
         if (h2hSlots.has(slot)) {
           const locked = state.locked as NonNullable<CapRushMultiplayerState['locked']>;
-          const ids = new Set([
-            locked.seats.p1.franchise.franchiseId,
-            locked.seats.p2.franchise.franchiseId,
-          ]);
-          const game = state.season?.games.find(
-            (entry) =>
-              entry.slot === slot && ids.has(entry.homeTeamId) && ids.has(entry.awayTeamId),
-          );
+          const ids = new Set([locked.seats.p1.franchise.franchiseId, locked.seats.p2.franchise.franchiseId]);
+          const game = state.season?.games.find((entry) => entry.slot === slot && ids.has(entry.homeTeamId) && ids.has(entry.awayTeamId));
           if (game === undefined) throw new Error('no head-to-head game');
           for (const seat of ['p1', 'p2'] as const) {
-            run(seat, {
-              kind: 'ack-broadcast',
-              gameId: game.gameId,
-              cursor: 1,
-              total: 1,
-              resolved: true,
-            });
+            run(seat, { kind: 'ack-broadcast', gameId: game.gameId, cursor: 1, total: 1, resolved: true });
           }
         }
         if (h2hSlots.has(slot)) {
@@ -210,9 +199,7 @@ describe('cap rush multiplayer shared league', () => {
       );
       if (!expected.ok) throw new Error(expected.message);
       run('p1', { kind: 'simulate-playoff-step', round });
-      expect(capRushMultiplayerStateDigest(state)).toBe(
-        capRushMultiplayerStateDigest(expected.state),
-      );
+      expect(capRushMultiplayerStateDigest(state)).toBe(capRushMultiplayerStateDigest(expected.state));
     }
     expect(state.postseason?.championTeamId).not.toBeNull();
     expect(state.postseason?.series).toHaveLength(15);
@@ -227,11 +214,7 @@ describe('cap rush multiplayer shared league', () => {
     expect(report.seats.p1.wins + report.seats.p1.losses).toBe(82);
     expect(report.seats.p2.wins + report.seats.p2.losses).toBe(82);
 
-    const replayed = replayCapRushMultiplayerLog({
-      rootSeed,
-      commands,
-      environment,
-    });
+    const replayed = replayCapRushMultiplayerLog({ rootSeed, commands, environment });
     expect(replayed.stateDigest).toBe(capRushMultiplayerStateDigest(state));
     expect(replayed.state.phase).toBe('completed');
   }, 600_000);

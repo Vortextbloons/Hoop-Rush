@@ -2,8 +2,7 @@ import type { UniverseState } from '@hoop-rush/data-contracts';
 import { universeInjurySeverityFromGames } from '@hoop-rush/engine';
 import { injurySeverityLabel } from './universe-health-presentation.js';
 
-export type TimelineEventKind =
-  'trade' | 'league-trade' | 'draft' | 'injury' | 'signing' | 'extension' | 'option';
+export type TimelineEventKind = 'trade' | 'league-trade' | 'draft' | 'injury' | 'signing' | 'extension' | 'option';
 
 export type TimelineTone = 'primary' | 'accent' | 'negative' | 'neutral' | 'positive';
 
@@ -50,9 +49,7 @@ export function buildUniverseTimeline(state: UniverseState): readonly TimelineEv
         context: entry.seasonKey,
         playerId: null,
         playerName: null,
-        teamAbbreviation:
-          teamById.get(state.userTeamId)?.abbreviation ??
-          state.userTeamId.slice(0, 3).toUpperCase(),
+        teamAbbreviation: teamById.get(state.userTeamId)?.abbreviation ?? state.userTeamId.slice(0, 3).toUpperCase(),
         teamIds: [state.userTeamId, entry.partnerTeamId],
         involvesUserTeam: true,
         sortKey: seasonYear * 1_000_000 + 450_000 + index,
@@ -70,8 +67,7 @@ export function buildUniverseTimeline(state: UniverseState): readonly TimelineEv
         context: `${String(seasonYearOf(entry.seasonKey) + 1)} draft class`,
         playerId: entry.historicalPlayerId ?? null,
         playerName: entry.prospectName,
-        teamAbbreviation:
-          teamById.get(entry.teamId)?.abbreviation ?? entry.teamId.slice(0, 3).toUpperCase(),
+        teamAbbreviation: teamById.get(entry.teamId)?.abbreviation ?? entry.teamId.slice(0, 3).toUpperCase(),
         teamIds: [entry.teamId],
         involvesUserTeam: true,
         sortKey: seasonYear * 1_000_000 + 800_000 + index,
@@ -81,8 +77,7 @@ export function buildUniverseTimeline(state: UniverseState): readonly TimelineEv
 
   for (const [index, transaction] of state.leagueTransactions.entries()) {
     const seasonYear = seasonYearOf(transaction.seasonKey);
-    const involvedUser =
-      transaction.teamAId === state.userTeamId || transaction.teamBId === state.userTeamId;
+    const involvedUser = transaction.teamAId === state.userTeamId || transaction.teamBId === state.userTeamId;
     events.push({
       id: `league-trade:${transaction.transactionId}`,
       kind: 'league-trade',
@@ -92,10 +87,7 @@ export function buildUniverseTimeline(state: UniverseState): readonly TimelineEv
       detail: transaction.summary,
       badgeLabel: 'League trade',
       tone: involvedUser ? 'accent' : 'neutral',
-      context:
-        transaction.slot === null
-          ? transaction.seasonKey
-          : `${transaction.seasonKey} · Slot ${String(transaction.slot)}`,
+      context: transaction.slot === null ? transaction.seasonKey : `${transaction.seasonKey} · Slot ${String(transaction.slot)}`,
       playerId: null,
       playerName: null,
       teamAbbreviation: null,
@@ -107,15 +99,9 @@ export function buildUniverseTimeline(state: UniverseState): readonly TimelineEv
 
   for (const [index, event] of state.injuryEvents.entries()) {
     const seasonYear = event.seasonYear;
-    const severity =
-      event.severity ??
-      (event.seasonEnding === true
-        ? 'season-ending'
-        : universeInjurySeverityFromGames(event.gamesOut));
+    const severity = event.severity ?? (event.seasonEnding === true ? 'season-ending' : universeInjurySeverityFromGames(event.gamesOut));
     const duration =
-      severity === 'season-ending'
-        ? 'out for the season'
-        : `out ${String(event.gamesOut)} ${event.gamesOut === 1 ? 'game' : 'games'}`;
+      severity === 'season-ending' ? 'out for the season' : `out ${String(event.gamesOut)} ${event.gamesOut === 1 ? 'game' : 'games'}`;
     events.push({
       id: `injury:${event.eventId}`,
       kind: 'injury',
@@ -131,8 +117,7 @@ export function buildUniverseTimeline(state: UniverseState): readonly TimelineEv
       context: `${event.seasonKey} · ${event.phase === 'playoff' ? 'Playoffs' : `Game day ${String(event.dayOffset)}`}`,
       playerId: event.playerId,
       playerName: event.displayName,
-      teamAbbreviation:
-        teamById.get(event.teamId)?.abbreviation ?? event.teamId.slice(0, 3).toUpperCase(),
+      teamAbbreviation: teamById.get(event.teamId)?.abbreviation ?? event.teamId.slice(0, 3).toUpperCase(),
       teamIds: [event.teamId],
       involvesUserTeam: event.teamId === state.userTeamId,
       sortKey: seasonYear * 1_000_000 + event.dayOffset * 1_000 + (event.slot ?? 0) * 10 + index,
@@ -156,8 +141,7 @@ export function buildUniverseTimeline(state: UniverseState): readonly TimelineEv
         context: `${state.seasonKey} · Free agency`,
         playerId: signing.playerId,
         playerName: signing.displayName,
-        teamAbbreviation:
-          teamById.get(signing.teamId)?.abbreviation ?? signing.teamId.slice(0, 3).toUpperCase(),
+        teamAbbreviation: teamById.get(signing.teamId)?.abbreviation ?? signing.teamId.slice(0, 3).toUpperCase(),
         teamIds: [signing.teamId],
         involvesUserTeam: signing.teamId === state.userTeamId,
         sortKey: base + index,
@@ -177,9 +161,7 @@ export function buildUniverseTimeline(state: UniverseState): readonly TimelineEv
         context: `${state.seasonKey} · Extension`,
         playerId: extension.playerId,
         playerName: extension.displayName,
-        teamAbbreviation:
-          teamById.get(extension.teamId)?.abbreviation ??
-          extension.teamId.slice(0, 3).toUpperCase(),
+        teamAbbreviation: teamById.get(extension.teamId)?.abbreviation ?? extension.teamId.slice(0, 3).toUpperCase(),
         teamIds: [extension.teamId],
         involvesUserTeam: extension.teamId === state.userTeamId,
         sortKey: base + 100 + index,
@@ -199,8 +181,7 @@ export function buildUniverseTimeline(state: UniverseState): readonly TimelineEv
         context: `${state.seasonKey} · ${decision.optionType === 'team' ? 'Team' : 'Player'} option`,
         playerId: decision.playerId,
         playerName: decision.displayName,
-        teamAbbreviation:
-          teamById.get(decision.teamId)?.abbreviation ?? decision.teamId.slice(0, 3).toUpperCase(),
+        teamAbbreviation: teamById.get(decision.teamId)?.abbreviation ?? decision.teamId.slice(0, 3).toUpperCase(),
         teamIds: [decision.teamId],
         involvesUserTeam: true,
         sortKey: base + 200 + index,
@@ -208,7 +189,5 @@ export function buildUniverseTimeline(state: UniverseState): readonly TimelineEv
     }
   }
 
-  return [...events].sort(
-    (left, right) => right.sortKey - left.sortKey || right.id.localeCompare(left.id),
-  );
+  return [...events].sort((left, right) => right.sortKey - left.sortKey || right.id.localeCompare(left.id));
 }

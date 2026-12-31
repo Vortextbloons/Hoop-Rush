@@ -1,7 +1,26 @@
 import type { z } from 'zod';
-import { checkGameResult, createChallenge, createEngineContext, evaluateLineupStrength, simulateChallenge, toSimulationPlayer } from '@hoop-rush/engine';
+import {
+  checkGameResult,
+  createChallenge,
+  createEngineContext,
+  evaluateLineupStrength,
+  simulateChallenge,
+  toSimulationPlayer,
+} from '@hoop-rush/engine';
 import type { SimulationPlayer } from '@hoop-rush/data-contracts';
-import { POSITION_SLOTS, franchiseIdSchema, idSchema, playerIdSchema, type EraSimulationProfile, type FranchiseEraPool, type GameResult, type GameSimulationInput, type SimulationTeam, playableSlotGroups, slotGroupOf } from '@hoop-rush/data-contracts';
+import {
+  POSITION_SLOTS,
+  franchiseIdSchema,
+  idSchema,
+  playerIdSchema,
+  type EraSimulationProfile,
+  type FranchiseEraPool,
+  type GameResult,
+  type GameSimulationInput,
+  type SimulationTeam,
+  playableSlotGroups,
+  slotGroupOf,
+} from '@hoop-rush/data-contracts';
 import { makeReport, type CliReport } from '../report.ts';
 import { calibrationMetricSchema, calibrateRunReportSchema, calibrateSensitivityReportSchema } from '../report-schemas.ts';
 import { buildInput, fixtureSeed, loadFixture, runSingleGame, UsageError } from './sim.ts';
@@ -89,9 +108,7 @@ export function leagueAverageTeam(pool: FranchiseEraPool): SimulationTeam {
   const averagedAnchors =
     averageProfile !== undefined
       ? ({
-          ...Object.fromEntries(
-            Object.entries(meanAnchors).map(([key, value]) => [key, Number(value.toFixed(4))]),
-          ),
+          ...Object.fromEntries(Object.entries(meanAnchors).map(([key, value]) => [key, Number(value.toFixed(4))])),
           threePointPct: null,
           threePointAttemptRate: null,
         } as SimulationPlayer['anchors'])
@@ -107,29 +124,19 @@ export function leagueAverageTeam(pool: FranchiseEraPool): SimulationTeam {
       weightLbs: sample.weightLbs,
       ratings,
       tendencies,
-      ...(averagedAnchors !== undefined
-        ? { anchors: averagedAnchors, reconstructedThreePoint: averageProfile }
-        : {}),
+      ...(averagedAnchors !== undefined ? { anchors: averagedAnchors, reconstructedThreePoint: averageProfile } : {}),
     })),
   };
 }
-export function poolStrengthLineups(pool: FranchiseEraPool): {
-  strong: SimulationTeam;
-  weak: SimulationTeam;
-} {
+export function poolStrengthLineups(pool: FranchiseEraPool): { strong: SimulationTeam; weak: SimulationTeam } {
   const SLOTS: SimulationPlayer['positions'][] = POSITION_SLOTS.map((position) => [position]);
   const pick = (players: typeof pool.players): SimulationTeam => {
     const remaining = [...players];
-    const chosen: Array<{
-      player: (typeof pool.players)[number];
-      positions: SimulationPlayer['positions'];
-    }> = [];
+    const chosen: Array<{ player: (typeof pool.players)[number]; positions: SimulationPlayer['positions'] }> = [];
     for (const slot of SLOTS) {
       const requirement = slot[0];
       if (!requirement) throw new UsageError('pool cannot form a legal lineup');
-      const index = remaining.findIndex((p) =>
-        playableSlotGroups(p.positions.playable).includes(slotGroupOf(requirement)),
-      );
+      const index = remaining.findIndex((p) => playableSlotGroups(p.positions.playable).includes(slotGroupOf(requirement)));
       if (index < 0) throw new UsageError('pool cannot form a legal lineup');
       const player = remaining[index];
       if (!player) throw new UsageError('pool cannot form a legal lineup');
@@ -139,15 +146,10 @@ export function poolStrengthLineups(pool: FranchiseEraPool): {
     return {
       teamId: 'pool-lineup',
       displayName: 'Pool Lineup',
-      players: chosen.map(({ player, positions }) => ({
-        ...toSimulationPlayer(player),
-        positions,
-      })),
+      players: chosen.map(({ player, positions }) => ({ ...toSimulationPlayer(player), positions })),
     };
   };
-  const byScoreDesc = [...pool.players].sort(
-    (a, b) => b.selectionScore - a.selectionScore || a.playerId.localeCompare(b.playerId),
-  );
+  const byScoreDesc = [...pool.players].sort((a, b) => b.selectionScore - a.selectionScore || a.playerId.localeCompare(b.playerId));
   const n = byScoreDesc.length;
   const strongBand = byScoreDesc.slice(0, Math.max(10, Math.ceil(n * 0.25)));
   const weakStart = Math.floor(n * 0.35);
@@ -204,11 +206,7 @@ function newAccumulator(): MetricAccumulator {
     zoneAttempts: { rim: 0, shortMid: 0, longMid: 0, cornerThree: 0, aboveBreakThree: 0 },
   };
 }
-function accumulate(
-  acc: MetricAccumulator,
-  input: GameSimulationInput,
-  trackHomeWin: boolean,
-): number {
+function accumulate(acc: MetricAccumulator, input: GameSimulationInput, trackHomeWin: boolean): number {
   const result = runSingleGame(input).result;
   const b = result.home.box;
   const other = result.away.box;
@@ -285,9 +283,7 @@ export function calibrateRun(args: {
     invariantFailures += accumulate(equalAcc, equalInput, true);
     invariantFailures += accumulate(strongWeakAcc, swInput, true);
   }
-  const openingOpponent = bracket.opponents.find(
-    (o) => o.opponentId === `lakers-${profile.eraId}-opening`,
-  );
+  const openingOpponent = bracket.opponents.find((o) => o.opponentId === `lakers-${profile.eraId}-opening`);
   let openingWinRateVsStrongUser: number | null = null;
   if (openingOpponent) {
     let wins = 0;
@@ -300,29 +296,17 @@ export function calibrateRun(args: {
         dataVersion: profile.dataVersion,
         profile,
         home: { ...strong, teamId: 'user', displayName: 'User Lineup' },
-        away: {
-          teamId: openingOpponent.teamId,
-          displayName: openingOpponent.displayName,
-          players: openingOpponent.players,
-        },
+        away: { teamId: openingOpponent.teamId, displayName: openingOpponent.displayName, players: openingOpponent.players },
       };
       const oppResult = runSingleGame(oppInput).result;
       if (oppResult.winner === 'home') wins += 1;
     }
     openingWinRateVsStrongUser = games === 0 ? null : 1 - wins / games;
   }
-  const bracketDistribution: Array<{
-    opponentId: string;
-    recordedWinRate: number;
-    observedWinRate: number;
-    recordedPercentile: number;
-  }> = [];
+  const bracketDistribution: Array<{ opponentId: string; recordedWinRate: number; observedWinRate: number; recordedPercentile: number }> =
+    [];
   for (const opponent of bracket.opponents) {
-    const team: SimulationTeam = {
-      teamId: opponent.teamId,
-      displayName: opponent.displayName,
-      players: opponent.players,
-    };
+    const team: SimulationTeam = { teamId: opponent.teamId, displayName: opponent.displayName, players: opponent.players };
     const measurement = evaluateLineupStrength(team, context, profile, {
       samplesPerBenchmark: Math.max(3, Math.floor(opponentGames / 3)),
       seedBase: `calibrate-opp-${opponent.opponentId}`,
@@ -395,9 +379,7 @@ export function calibrateRun(args: {
           `${m.key}: observed ${m.observed.toFixed(4)} outside ${(m.target - m.tolerance).toFixed(4)}..${(m.target + m.tolerance).toFixed(4)}`,
         );
       } else if (m.status === 'skippedInsufficientSample' && !allowSkipped) {
-        failures.push(
-          `${m.key}: skipped (sample ${String(m.sample)} below minimum ${String(m.minimumSample)})`,
-        );
+        failures.push(`${m.key}: skipped (sample ${String(m.sample)} below minimum ${String(m.minimumSample)})`);
       }
     }
   }
@@ -414,11 +396,7 @@ export function calibrateRun(args: {
     `bracket remeasurement: median observed win rate ${payload.bracketMedianObservedWinRate === null ? 'n/a' : `${(payload.bracketMedianObservedWinRate * 100).toFixed(1)}%`} (${String(payload.bracketDistribution?.length ?? 0)} opponents)`,
     `82-0 completion rate: ${payload.perfectRunRate === null ? 'n/a' : `${(payload.perfectRunRate * 100).toFixed(1)}%`} over ${String(payload.challengeRuns)} runs (informational)`,
   ];
-  return makeReport(
-    'calibrate run',
-    { profile: profile.profileVersion, samples },
-    { details, failures, payload },
-  );
+  return makeReport('calibrate run', { profile: profile.profileVersion, samples }, { details, failures, payload });
 }
 function buildMetrics(
   equal: MetricAccumulator,
@@ -457,11 +435,7 @@ function buildMetrics(
     metric(
       'stealShareOfTurnovers',
       equal.steals / Math.max(1, equal.tov),
-      {
-        value: profile.parameters.stealShareOfTurnovers,
-        tolerance: 0.04,
-        minimumSample: t.turnoversPerGame.minimumSample,
-      },
+      { value: profile.parameters.stealShareOfTurnovers, tolerance: 0.04, minimumSample: t.turnoversPerGame.minimumSample },
       n,
     ),
     metric('offensiveReboundsPerGame', perGame(equal.oreb), t.offensiveReboundsPerGame, n),
@@ -472,18 +446,8 @@ function buildMetrics(
     metric('zoneMix.rim', (equal.zoneAttempts.rim ?? 0) / fga, t.zoneMix.rim, n),
     metric('zoneMix.shortMid', (equal.zoneAttempts.shortMid ?? 0) / fga, t.zoneMix.shortMid, n),
     metric('zoneMix.longMid', (equal.zoneAttempts.longMid ?? 0) / fga, t.zoneMix.longMid, n),
-    metric(
-      'zoneMix.cornerThree',
-      (equal.zoneAttempts.cornerThree ?? 0) / fga,
-      t.zoneMix.cornerThree,
-      n,
-    ),
-    metric(
-      'zoneMix.aboveBreakThree',
-      (equal.zoneAttempts.aboveBreakThree ?? 0) / fga,
-      t.zoneMix.aboveBreakThree,
-      n,
-    ),
+    metric('zoneMix.cornerThree', (equal.zoneAttempts.cornerThree ?? 0) / fga, t.zoneMix.cornerThree, n),
+    metric('zoneMix.aboveBreakThree', (equal.zoneAttempts.aboveBreakThree ?? 0) / fga, t.zoneMix.aboveBreakThree, n),
     metric('closeGameRate', equal.closeGames / n, t.closeGameRate, n),
     metric('blowoutRate', equal.blowouts / n, t.blowoutRate, n),
     metric('overtimeRate', equal.overtime / n, t.overtimeRate, n),
@@ -494,11 +458,7 @@ function buildMetrics(
 function metric(
   key: string,
   observed: number,
-  target: {
-    value: number;
-    tolerance: number;
-    minimumSample: number;
-  },
+  target: { value: number; tolerance: number; minimumSample: number },
   sample: number,
 ): z.infer<typeof calibrationMetricSchema> {
   if (sample < target.minimumSample) {
@@ -513,8 +473,7 @@ function metric(
       minimumSample: target.minimumSample,
     };
   }
-  const inRange =
-    observed >= target.value - target.tolerance && observed <= target.value + target.tolerance;
+  const inRange = observed >= target.value - target.tolerance && observed <= target.value + target.tolerance;
   return {
     key,
     target: target.value,
@@ -539,10 +498,7 @@ interface RoleAccumulator {
   teamMisses: number;
   opponentMisses: number;
 }
-function buildRoleMetrics(
-  samples: number,
-  profile: EraSimulationProfile,
-): Array<z.infer<typeof calibrationMetricSchema>> {
+function buildRoleMetrics(samples: number, profile: EraSimulationProfile): Array<z.infer<typeof calibrationMetricSchema>> {
   const roleTargets = profile.targets.playerRoles;
   if (roleTargets.length === 0) return [];
   const fixture = loadFixture('roles');
@@ -566,9 +522,7 @@ function buildRoleMetrics(
     for (const side of [result.home, result.away] as const) {
       const opponent = side === result.home ? result.away : result.home;
       const misses = (team: GameResult['home']) =>
-        team.box.fieldGoals.attempted -
-        team.box.fieldGoals.made +
-        (team.box.freeThrows.attempted - team.box.freeThrows.made);
+        team.box.fieldGoals.attempted - team.box.fieldGoals.made + (team.box.freeThrows.attempted - team.box.freeThrows.made);
       side.players.forEach((box, slotIndex) => {
         const acc = slots[slotIndex];
         if (!acc) return;
@@ -601,11 +555,7 @@ function buildRoleMetrics(
   });
   return roleTargets.map(({ key, target }) => metric(key, observed[key] ?? 0, target, roleSamples));
 }
-const SENSITIVITY_FAMILIES: Array<{
-  id: string;
-  direction: string;
-  pass: (base: number, changed: number) => boolean;
-}> = [
+const SENSITIVITY_FAMILIES: Array<{ id: string; direction: string; pass: (base: number, changed: number) => boolean }> = [
   { id: 'sens-shooting', direction: 'points up', pass: (b, c) => c > b * 1.02 },
   { id: 'sens-creation', direction: 'initiator usage share up', pass: (b, c) => c > b * 1.05 },
   { id: 'sens-passing', direction: 'assists up', pass: (b, c) => c > b * 1.02 },
@@ -616,12 +566,7 @@ const SENSITIVITY_FAMILIES: Array<{
   { id: 'sens-pace', direction: 'possessions up', pass: (b, c) => c > b * 1.1 },
   { id: 'sens-shot-mix', direction: 'three-point share up', pass: (b, c) => c > b * 1.1 },
 ];
-export function calibrateSensitivity(args: {
-  manifest?: string;
-  samples?: string;
-  profile?: string;
-  era?: string;
-}): CliReport {
+export function calibrateSensitivity(args: { manifest?: string; samples?: string; profile?: string; era?: string }): CliReport {
   const samples = parseCount(args.samples, '--samples', 2000);
   const data = createPackagedData(args.manifest);
   const profile = resolveEraProfile(data, args.profile, args.era);
@@ -651,10 +596,7 @@ export function calibrateSensitivity(args: {
     ? []
     : metrics
         .filter((m) => !m.pass)
-        .map(
-          (m) =>
-            `${m.family}: expected ${m.direction}, got base ${m.baseValue.toFixed(2)} -> changed ${m.changedValue.toFixed(2)}`,
-        );
+        .map((m) => `${m.family}: expected ${m.direction}, got base ${m.baseValue.toFixed(2)} -> changed ${m.changedValue.toFixed(2)}`);
   const details = [
     `engine ${payload.engineVersion} · ${String(samples)} samples per family`,
     ...metrics.map(
@@ -679,11 +621,7 @@ function sampleMetric(
   }
   return total / Math.max(1, samples);
 }
-function metricValue(
-  fixtureId: string,
-  home: GameResult['home'],
-  away: GameResult['away'],
-): number {
+function metricValue(fixtureId: string, home: GameResult['home'], away: GameResult['away']): number {
   switch (fixtureId) {
     case 'sens-creation': {
       const player = home.players.find((p) => p.playerId === 'p-fixture-1');

@@ -20,11 +20,7 @@ export const PLAYER_ACHIEVEMENT_IDS = [
   'leeverything',
 ] as const;
 
-export const SANDBOX_ACHIEVEMENT_IDS = [
-  'the-dream-team',
-  'laker-legacy',
-  'old-school-legends',
-] as const;
+export const SANDBOX_ACHIEVEMENT_IDS = ['the-dream-team', 'laker-legacy', 'old-school-legends'] as const;
 
 export type ClassicAchievementId = (typeof CLASSIC_ACHIEVEMENT_IDS)[number];
 export type PlayerAchievementId = (typeof PLAYER_ACHIEVEMENT_IDS)[number];
@@ -36,11 +32,7 @@ export interface AchievementEvidence<Id extends string = SeasonAchievementId> {
   evidence: string;
 }
 
-const SHOOTING_CLUB_MINIMUM_ATTEMPTS = {
-  fieldGoals: 600,
-  threes: 205,
-  freeThrows: 140,
-} as const;
+const SHOOTING_CLUB_MINIMUM_ATTEMPTS = { fieldGoals: 600, threes: 205, freeThrows: 140 } as const;
 
 export interface SeasonGameFacts {
   opponentFranchiseId: string;
@@ -97,9 +89,7 @@ function percentage(value: number): string {
 }
 
 function isEligibleFullSeason(facts: SeasonAchievementFacts): boolean {
-  return (
-    facts.status === 'finished' && facts.gamesPlayed === 82 && facts.wins + facts.losses === 82
-  );
+  return facts.status === 'finished' && facts.gamesPlayed === 82 && facts.wins + facts.losses === 82;
 }
 
 function originalOveralls(facts: SeasonAchievementFacts): number[] | null {
@@ -116,11 +106,7 @@ function decadeStartYear(player: SeasonPlayerFacts): number | null {
   return match?.[1] === undefined ? null : Number(match[1]);
 }
 
-function seasonShootingLine(player: SeasonPlayerFacts): {
-  fieldGoalPct: number;
-  threePointPct: number;
-  freeThrowPct: number;
-} | null {
+function seasonShootingLine(player: SeasonPlayerFacts): { fieldGoalPct: number; threePointPct: number; freeThrowPct: number } | null {
   if (
     player.fieldGoals.attempted < SHOOTING_CLUB_MINIMUM_ATTEMPTS.fieldGoals ||
     player.threes.attempted < SHOOTING_CLUB_MINIMUM_ATTEMPTS.threes ||
@@ -138,9 +124,7 @@ function seasonShootingLine(player: SeasonPlayerFacts): {
 export function seasonAchievementFactsFromRun(run: ChallengeRun): SeasonAchievementFacts {
   const playerById = new Map(run.players.map((player) => [player.playerId, player]));
   const rerolls = run.classicDraft?.rerolls;
-  const selectionById = new Map(
-    (run.selections ?? []).map((selection) => [selection.playerId, selection]),
-  );
+  const selectionById = new Map((run.selections ?? []).map((selection) => [selection.playerId, selection]));
   return {
     mode: run.mode,
     status: run.status,
@@ -174,17 +158,13 @@ export function seasonAchievementFactsFromRun(run: ChallengeRun): SeasonAchievem
         freeThrows: aggregate.freeThrows,
         sourceFranchiseId: selection?.franchiseId ?? null,
         eraId: selection?.eraId ?? null,
-        ...(selection?.seasonKey
-          ? { seasonStartYear: Number(selection.seasonKey.slice(0, 4)) }
-          : {}),
+        ...(selection?.seasonKey ? { seasonStartYear: Number(selection.seasonKey.slice(0, 4)) } : {}),
       };
     }),
   };
 }
 
-export function evaluateClassicAchievements(
-  facts: SeasonAchievementFacts,
-): AchievementEvidence<ClassicAchievementId>[] {
+export function evaluateClassicAchievements(facts: SeasonAchievementFacts): AchievementEvidence<ClassicAchievementId>[] {
   if (facts.mode !== 'classic' || !isEligibleFullSeason(facts)) return [];
   const unlocks: AchievementEvidence<ClassicAchievementId>[] = [];
 
@@ -196,23 +176,12 @@ export function evaluateClassicAchievements(
     unlocks.push({ id: 'one-game-short', evidence: '81-1 season' });
   }
 
-  if (
-    facts.wins >= 70 &&
-    facts.rerollsUsed !== null &&
-    !facts.rerollsUsed.franchise &&
-    !facts.rerollsUsed.era
-  ) {
-    unlocks.push({
-      id: 'the-popovich-way',
-      evidence: `${String(facts.wins)} wins without using a franchise or era reroll`,
-    });
+  if (facts.wins >= 70 && facts.rerollsUsed !== null && !facts.rerollsUsed.franchise && !facts.rerollsUsed.era) {
+    unlocks.push({ id: 'the-popovich-way', evidence: `${String(facts.wins)} wins without using a franchise or era reroll` });
   }
 
   if (facts.wins >= 75 && facts.variant === 'ball-knowledge') {
-    unlocks.push({
-      id: 'ball-dont-lie',
-      evidence: `${String(facts.wins)} wins with Ball Knowledge`,
-    });
+    unlocks.push({ id: 'ball-dont-lie', evidence: `${String(facts.wins)} wins with Ball Knowledge` });
   }
 
   const overalls = originalOveralls(facts);
@@ -228,10 +197,7 @@ export function evaluateClassicAchievements(
     if (game.won && game.margin >= 15) beatenFranchises.add(game.opponentFranchiseId);
   }
   if (beatenFranchises.size >= 30) {
-    unlocks.push({
-      id: '30-for-30',
-      evidence: `Beat ${String(beatenFranchises.size)} opponent franchises by 15+`,
-    });
+    unlocks.push({ id: '30-for-30', evidence: `Beat ${String(beatenFranchises.size)} opponent franchises by 15+` });
   }
 
   if (facts.wins >= 70 && overalls !== null) {
@@ -247,9 +213,7 @@ export function evaluateClassicAchievements(
   return unlocks;
 }
 
-export function evaluatePlayerAchievements(
-  facts: SeasonAchievementFacts,
-): AchievementEvidence<PlayerAchievementId>[] {
+export function evaluatePlayerAchievements(facts: SeasonAchievementFacts): AchievementEvidence<PlayerAchievementId>[] {
   if (!isEligibleFullSeason(facts)) return [];
   const unlocks: AchievementEvidence<PlayerAchievementId>[] = [];
 
@@ -286,15 +250,8 @@ export function evaluatePlayerAchievements(
     }
   }
 
-  if (
-    facts.wins >= 65 &&
-    facts.players.length === 5 &&
-    facts.players.every((player) => perGame(player.points, facts.gamesPlayed) >= 15)
-  ) {
-    unlocks.push({
-      id: 'the-beautiful-game',
-      evidence: `All five starters at 15+ PPG with ${String(facts.wins)} wins`,
-    });
+  if (facts.wins >= 65 && facts.players.length === 5 && facts.players.every((player) => perGame(player.points, facts.gamesPlayed) >= 15)) {
+    unlocks.push({ id: 'the-beautiful-game', evidence: `All five starters at 15+ PPG with ${String(facts.wins)} wins` });
   }
 
   for (const player of facts.players) {
@@ -338,27 +295,20 @@ export function evaluatePlayerAchievements(
   return unlocks;
 }
 
-export function evaluateSandboxAchievements(
-  facts: SeasonAchievementFacts,
-): AchievementEvidence<SandboxAchievementId>[] {
+export function evaluateSandboxAchievements(facts: SeasonAchievementFacts): AchievementEvidence<SandboxAchievementId>[] {
   if (!isEligibleFullSeason(facts)) return [];
   const unlocks: AchievementEvidence<SandboxAchievementId>[] = [];
 
   if (facts.mode === 'sandbox' && facts.wins >= 70 && facts.players.length === 5) {
     const decades = facts.players.map(decadeStartYear);
     if (decades.every((year) => year !== null) && new Set(decades).size === 5) {
-      unlocks.push({
-        id: 'the-dream-team',
-        evidence: `${String(facts.wins)} wins with players from five different decades`,
-      });
+      unlocks.push({ id: 'the-dream-team', evidence: `${String(facts.wins)} wins with players from five different decades` });
     }
   }
 
   if (facts.wins >= 70 && facts.players.length === 5) {
     const franchises = facts.players.map((player) => player.sourceFranchiseId);
-    const decades = new Set(
-      facts.players.map(decadeStartYear).filter((year): year is number => year !== null),
-    );
+    const decades = new Set(facts.players.map(decadeStartYear).filter((year): year is number => year !== null));
     if (
       franchises.every((franchiseId): franchiseId is string => franchiseId !== null) &&
       new Set(franchises).size === 1 &&
@@ -388,24 +338,15 @@ export function evaluateSandboxAchievements(
   return unlocks;
 }
 
-export function evaluateAchievements(
-  facts: SeasonAchievementFacts,
-): AchievementEvidence<SeasonAchievementId | IndividualAchievementId>[] {
+export function evaluateAchievements(facts: SeasonAchievementFacts): AchievementEvidence<SeasonAchievementId | IndividualAchievementId>[] {
   return [
     ...evaluateClassicAchievements(facts),
     ...evaluatePlayerAchievements(facts),
     ...evaluateSandboxAchievements(facts),
-    ...(isEligibleFullSeason(facts)
-      ? evaluateIndividualSeasonAchievements({
-          mode: facts.mode,
-          players: facts.players,
-        })
-      : []),
+    ...(isEligibleFullSeason(facts) ? evaluateIndividualSeasonAchievements({ mode: facts.mode, players: facts.players }) : []),
   ];
 }
 
-export function evaluateRunAchievements(
-  run: ChallengeRun,
-): AchievementEvidence<SeasonAchievementId | IndividualAchievementId>[] {
+export function evaluateRunAchievements(run: ChallengeRun): AchievementEvidence<SeasonAchievementId | IndividualAchievementId>[] {
   return evaluateAchievements(seasonAchievementFactsFromRun(run));
 }

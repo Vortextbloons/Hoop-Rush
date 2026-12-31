@@ -17,26 +17,9 @@ export const HAVOC_REROLL_LIMIT = 1;
 export const HAVOC_OFFER_TARGET_RADIUS = 3;
 export const HAVOC_PERSONAL_FOUL_LIMIT = 6;
 export const HAVOC_SEED_ROOT = 'havoc-v1';
-export const HAVOC_TIER_PROBABILITIES = {
-  1: 0.6,
-  2: 0.3,
-  3: 0.1,
-} as const;
-export const HAVOC_MVP_INDEX_WEIGHTS = {
-  points: 10,
-  rebounds: 12,
-  assists: 15,
-  steals: 30,
-  blocks: 30,
-  turnovers: -10,
-} as const;
-export const HAVOC_ESTIMATED_HEIGHT_BY_SLOT = {
-  PG: 74,
-  SG: 77,
-  SF: 80,
-  PF: 82,
-  C: 84,
-} as const;
+export const HAVOC_TIER_PROBABILITIES = { 1: 0.6, 2: 0.3, 3: 0.1 } as const;
+export const HAVOC_MVP_INDEX_WEIGHTS = { points: 10, rebounds: 12, assists: 15, steals: 30, blocks: 30, turnovers: -10 } as const;
+export const HAVOC_ESTIMATED_HEIGHT_BY_SLOT = { PG: 74, SG: 77, SF: 80, PF: 82, C: 84 } as const;
 
 export const havocDigestSchema = z.string().regex(/^[0-9a-f]{32}$/);
 

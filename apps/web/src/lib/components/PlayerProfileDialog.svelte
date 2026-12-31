@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HoopRushManifest, PlayersIndexEntry } from '@hoop-rush/data-contracts';
+  import type { FaceIndexEntry, HoopRushManifest } from '@hoop-rush/data-contracts';
   import PlayerProfileSheet, { type ProfileTab } from './PlayerProfileSheet.svelte';
   import type { PlayerApronView } from '#lib/players/player-apron.js';
   import type { PlayerProfileView } from '#lib/players/player-profile.js';
@@ -19,13 +19,9 @@
     onOpenChange: (open: boolean) => void;
     profile: PlayerProfileView | null;
     apron?: PlayerApronView | null;
-    face?: PlayersIndexEntry | null;
+    face?: FaceIndexEntry | null;
     manifest?: HoopRushManifest | null;
-    money?: {
-      readonly salaryLabel: string;
-      readonly statusLabel: string;
-      readonly note: string | null;
-    } | null;
+    money?: { readonly salaryLabel: string; readonly statusLabel: string; readonly note: string | null } | null;
     tabs?: readonly ProfileTab[];
     tab?: ProfileTab;
   } = $props();
@@ -36,15 +32,5 @@
 </script>
 
 {#if profile !== null}
-  <PlayerProfileSheet
-    {profile}
-    {open}
-    {onOpenChange}
-    {apron}
-    {face}
-    {manifest}
-    {money}
-    {tabs}
-    bind:tab
-  />
+  <PlayerProfileSheet {profile} {open} {onOpenChange} {apron} {face} {manifest} {money} {tabs} bind:tab />
 {/if}

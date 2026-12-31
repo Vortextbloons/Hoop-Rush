@@ -4,10 +4,7 @@ import { createMembershipStore } from '#lib/multiplayer-membership.js';
 export function friendlyFixedFiveJoinError(error: unknown): string {
   return friendlyMultiplayerError(error, (message) => {
     const lower = message.toLowerCase();
-    if (
-      lower.includes('anonymous sign-ins are disabled') ||
-      lower.includes('anonymous sign ins are disabled')
-    )
+    if (lower.includes('anonymous sign-ins are disabled') || lower.includes('anonymous sign ins are disabled'))
       return 'Online play is disabled on the server right now. Solo Classic and Sandbox still work.';
     if (!message) return 'Something went wrong joining the room.';
     return null;

@@ -1,5 +1,32 @@
-import type { BracketOpponent, EraSimulationProfile, HavocDraftPick, HavocFrozenOpponent, HavocLockedInputs, HavocParticipant, HavocPlayerProfile, HavocScheduleEntry, HavocSourcePlayer, HavocTeamInput, HavocVersionSet, OpponentBracket, Position, Seed, SimulationPlayer } from '@hoop-rush/data-contracts';
-import { HAVOC_SCHEMA_VERSION, POSITIONS, havocInstanceIdSchema, havocInstanceSeed, havocLockedInputsSchema, havocPlayerProfileSchema, havocSourcePlayerSchema, havocTeamInputSchema, slotGroupOf, summaryRatingsOfRatings } from '@hoop-rush/data-contracts';
+import type {
+  BracketOpponent,
+  EraSimulationProfile,
+  HavocDraftPick,
+  HavocFrozenOpponent,
+  HavocLockedInputs,
+  HavocParticipant,
+  HavocPlayerProfile,
+  HavocScheduleEntry,
+  HavocSourcePlayer,
+  HavocTeamInput,
+  HavocVersionSet,
+  OpponentBracket,
+  Position,
+  Seed,
+  SimulationPlayer,
+} from '@hoop-rush/data-contracts';
+import {
+  HAVOC_SCHEMA_VERSION,
+  POSITIONS,
+  havocInstanceIdSchema,
+  havocInstanceSeed,
+  havocLockedInputsSchema,
+  havocPlayerProfileSchema,
+  havocSourcePlayerSchema,
+  havocTeamInputSchema,
+  slotGroupOf,
+  summaryRatingsOfRatings,
+} from '@hoop-rush/data-contracts';
 import { copyHavocEffectiveProfile, copyHavocPlayerProfile } from './catalog.ts';
 import { applyHavocMutationPackage } from './transform.ts';
 
@@ -16,21 +43,14 @@ function opponentSourceOf(
   player: SimulationPlayer,
   slot: Position,
 ): HavocSourcePlayer {
-  const fallback = summaryRatingsOfRatings(
-    player.ratings,
-    player.tendencies,
-    profile.parameters.league3PARate,
-    slotGroupOf(slot),
-  );
+  const fallback = summaryRatingsOfRatings(player.ratings, player.tendencies, profile.parameters.league3PARate, slotGroupOf(slot));
   const catalogOverall = player.overall;
   const havocProfile: HavocPlayerProfile = copyHavocPlayerProfile(
     havocPlayerProfileSchema.parse({
       ratings: player.ratings,
       tendencies: player.tendencies,
       ...(player.anchors === undefined ? {} : { anchors: player.anchors }),
-      ...(player.reconstructedThreePoint === undefined
-        ? {}
-        : { reconstructedThreePoint: player.reconstructedThreePoint }),
+      ...(player.reconstructedThreePoint === undefined ? {} : { reconstructedThreePoint: player.reconstructedThreePoint }),
     }),
   );
   return havocSourcePlayerSchema.parse({
@@ -49,24 +69,14 @@ function opponentSourceOf(
 }
 
 function opponentSlotPlayers(opponent: BracketOpponent): readonly SimulationPlayer[] {
-  const bySlot: (SimulationPlayer | undefined)[] = [
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-  ];
+  const bySlot: (SimulationPlayer | undefined)[] = [undefined, undefined, undefined, undefined, undefined];
   for (const assignment of opponent.lineup.assignments) {
     if (bySlot[assignment.slotIndex] !== undefined) {
-      throw new Error(
-        `havoc opponent ${opponent.opponentId} has a duplicate lineup slot ${String(assignment.slotIndex)}`,
-      );
+      throw new Error(`havoc opponent ${opponent.opponentId} has a duplicate lineup slot ${String(assignment.slotIndex)}`);
     }
     const player = opponent.players.find((candidate) => candidate.playerId === assignment.playerId);
     if (player === undefined) {
-      throw new Error(
-        `havoc opponent ${opponent.opponentId} lineup references unknown player ${assignment.playerId}`,
-      );
+      throw new Error(`havoc opponent ${opponent.opponentId} lineup references unknown player ${assignment.playerId}`);
     }
     bySlot[assignment.slotIndex] = player;
   }
@@ -94,18 +104,8 @@ export function buildHavocOpponentTeam(input: {
       throw new Error(`havoc opponent ${input.opponent.opponentId} lineup is incomplete`);
     }
     const source = opponentSourceOf(input.opponent, input.profile, player, slot);
-    const starterInstanceId = instanceIdOf(
-      input.runSeed,
-      'opponent-starter',
-      input.opponent.opponentId,
-      index,
-    );
-    const replacementInstanceId = instanceIdOf(
-      input.runSeed,
-      'opponent-replacement',
-      input.opponent.opponentId,
-      index,
-    );
+    const starterInstanceId = instanceIdOf(input.runSeed, 'opponent-starter', input.opponent.opponentId, index);
+    const replacementInstanceId = instanceIdOf(input.runSeed, 'opponent-replacement', input.opponent.opponentId, index);
     starters.push({
       instanceId: starterInstanceId,
       kind: 'starter',
@@ -148,22 +148,13 @@ export function buildHavocSchedule(bracket: OpponentBracket): HavocScheduleEntry
     if (!opponentIds.has(entry.opponentId)) {
       throw new Error(`havoc bracket schedule references unknown opponent ${entry.opponentId}`);
     }
-    return {
-      gameNumber: entry.gameNumber,
-      opponentId: entry.opponentId,
-      humanHome: entry.gameNumber % 2 === 1,
-    };
+    return { gameNumber: entry.gameNumber, opponentId: entry.opponentId, humanHome: entry.gameNumber % 2 === 1 };
   });
 }
 
-export function buildHavocHumanTeam(input: {
-  readonly runSeed: Seed;
-  readonly picks: readonly HavocDraftPick[];
-}): HavocTeamInput {
+export function buildHavocHumanTeam(input: { readonly runSeed: Seed; readonly picks: readonly HavocDraftPick[] }): HavocTeamInput {
   if (input.picks.length !== POSITIONS.length) {
-    throw new Error(
-      `havoc human team requires five locked picks (got ${String(input.picks.length)})`,
-    );
+    throw new Error(`havoc human team requires five locked picks (got ${String(input.picks.length)})`);
   }
   const starters = input.picks.map((pick, ordinal) => ({
     instanceId: instanceIdOf(input.runSeed, 'human-starter', ordinal),

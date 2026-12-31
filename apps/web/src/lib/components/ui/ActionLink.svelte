@@ -10,12 +10,7 @@
     class: className = '',
     children,
     ...rest
-  }: {
-    href: string;
-    tone?: ButtonTone;
-    size?: ButtonSize;
-    children: Snippet;
-  } & Omit<HTMLAnchorAttributes, 'href' | 'children'> = $props();
+  }: { href: string; tone?: ButtonTone; size?: ButtonSize; children: Snippet } & Omit<HTMLAnchorAttributes, 'href' | 'children'> = $props();
 </script>
 
 <a {...rest} {href} class={['ui-btn', className]} data-tone={tone} data-size={size}>

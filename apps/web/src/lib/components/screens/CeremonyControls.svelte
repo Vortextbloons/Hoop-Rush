@@ -42,11 +42,7 @@
 
   const statusText = $derived(
     status ??
-      (deck.total === 0
-        ? ''
-        : `${String(deck.index + 1)} / ${String(deck.total)}${
-            deck.current?.label ? ` · ${deck.current.label}` : ''
-          }`),
+      (deck.total === 0 ? '' : `${String(deck.index + 1)} / ${String(deck.total)}${deck.current?.label ? ` · ${deck.current.label}` : ''}`),
   );
   const currentDotState = $derived((dotIndex: number): 'done' | 'current' | 'upcoming' => {
     if (deck.isFinished || dotIndex < deck.index) return 'done';
@@ -64,9 +60,7 @@
             variant="surface"
             class="ui-ceremony-dot"
             data-state={currentDotState(dotIndex)}
-            aria-label={`Go to ${step.label ?? `step ${String(dotIndex + 1)}`} (${String(
-              dotIndex + 1,
-            )} of ${String(deck.total)})`}
+            aria-label={`Go to ${step.label ?? `step ${String(dotIndex + 1)}`} (${String(dotIndex + 1)} of ${String(deck.total)})`}
             aria-current={dotIndex === deck.index ? 'step' : undefined}
             onclick={() => deck.goTo(dotIndex)}
           ></Button>
@@ -77,13 +71,7 @@
 
   <div class="ui-ceremony-controls-row">
     <div class="ui-ceremony-controls-cluster">
-      <Button
-        size="sm"
-        tone="secondary"
-        disabled={deck.isFirst}
-        aria-label={prevLabel}
-        onclick={() => deck.prev()}
-      >
+      <Button size="sm" tone="secondary" disabled={deck.isFirst} aria-label={prevLabel} onclick={() => deck.prev()}>
         <ChevronLeft size={15} aria-hidden="true" />
         {prevLabel}
       </Button>
@@ -121,12 +109,7 @@
           {skipLabel}
         </Button>
       {/if}
-      <Button
-        size="sm"
-        tone="primary"
-        disabled={deck.total === 0 || deck.isFinished}
-        onclick={() => deck.next()}
-      >
+      <Button size="sm" tone="primary" disabled={deck.total === 0 || deck.isFinished} onclick={() => deck.next()}>
         {deck.isLast ? finishLabel : nextLabel}
         <ChevronRight size={15} aria-hidden="true" />
       </Button>

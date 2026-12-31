@@ -1,4 +1,12 @@
-import { playerVersionId, type CapRushSourcePlayer, type HavocSourcePlayer, type HavocTeamInput, type CapRushRosterMetadata, type HoopRushManifest, type PlayersIndexEntry } from '@hoop-rush/data-contracts';
+import {
+  playerVersionId,
+  type CapRushSourcePlayer,
+  type HavocSourcePlayer,
+  type HavocTeamInput,
+  type CapRushRosterMetadata,
+  type FaceIndexEntry,
+  type HoopRushManifest,
+} from '@hoop-rush/data-contracts';
 import { loadCapRushRosterMetadata } from '#lib/data-assets.js';
 import { capRushOpponentMetadataOf } from './cap-rush-opponent-metadata.js';
 import { getManifest } from '#lib/data.js';
@@ -9,8 +17,8 @@ export interface CapRushArt {
   readonly manifest: HoopRushManifest;
   opponentMetadataFor(source: HavocSourcePlayer): CapRushRosterMetadata['players'][number] | null;
   opponentSeasonFor(team: HavocTeamInput): string | null;
-  faceFor(player: CapRushSourcePlayer): PlayersIndexEntry | null;
-  faceForPlayerId(playerId: string): PlayersIndexEntry | null;
+  faceFor(player: CapRushSourcePlayer): FaceIndexEntry | null;
+  faceForPlayerId(playerId: string): FaceIndexEntry | null;
   teamFor(franchiseId: string): FranchiseIdentity | null;
 }
 
@@ -29,10 +37,7 @@ export async function loadCapRushArt(): Promise<CapRushArt> {
     opponentSeasonFor(team) {
       const seasons = new Set(
         team.starters.flatMap((starter) => {
-          const matched =
-            rosterMetadata === null
-              ? null
-              : capRushOpponentMetadataOf(starter.source, rosterMetadata);
+          const matched = rosterMetadata === null ? null : capRushOpponentMetadataOf(starter.source, rosterMetadata);
           const season = starter.source.seasonKey ?? matched?.seasonKey;
           return season === undefined ? [] : [season];
         }),
@@ -41,11 +46,7 @@ export async function loadCapRushArt(): Promise<CapRushArt> {
     },
     faceFor(player) {
       if (faceIndex === null) return null;
-      return (
-        faceIndex.byVersion.get(
-          playerVersionId(player.playerId, player.franchiseId, player.eraId, player.seasonKey),
-        ) ?? null
-      );
+      return faceIndex.byVersion.get(playerVersionId(player.playerId, player.franchiseId, player.eraId, player.seasonKey)) ?? null;
     },
     faceForPlayerId(playerId) {
       return faceIndex?.byPlayerId.get(playerId) ?? null;

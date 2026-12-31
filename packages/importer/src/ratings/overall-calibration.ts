@@ -36,18 +36,10 @@ const referenceStatsSchema = z.looseObject({
   gamesPlayed: z.number().int().nonnegative(),
   minutes: z.number().nonnegative().nullable(),
   ...Object.fromEntries(
-    [
-      'points',
-      'rebounds',
-      'assists',
-      'steals',
-      'blocks',
-      'fga',
-      'fta',
-      'turnovers',
-      'tsPct',
-      'usageRate',
-    ].map((key) => [key, z.number().nullable().optional()]),
+    ['points', 'rebounds', 'assists', 'steals', 'blocks', 'fga', 'fta', 'turnovers', 'tsPct', 'usageRate'].map((key) => [
+      key,
+      z.number().nullable().optional(),
+    ]),
   ),
 });
 const referenceRosterSchema = z.looseObject({
@@ -60,12 +52,7 @@ const referenceRosterSchema = z.looseObject({
   age: z.number().nullable().optional(),
 });
 export function fitRecognitionPriors(
-  samples: readonly {
-    key: string;
-    score: number;
-    defense: number;
-    honors: readonly IndividualHonor[];
-  }[],
+  samples: readonly { key: string; score: number; defense: number; honors: readonly IndividualHonor[] }[],
 ): RecognitionPriors {
   const byKey = new Map<string, (typeof samples)[number]>();
   for (const sample of samples) {
@@ -80,31 +67,21 @@ export function fitRecognitionPriors(
     byKey.set(sample.key, sample);
   }
   const unique = [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
-  const mean = (values: readonly number[]) =>
-    values.reduce((sum, value) => sum + value, 0) / values.length;
+  const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
   const variance = (values: readonly number[]) => {
     const center = mean(values);
-    return (
-      values.reduce((sum, value) => sum + (value - center) ** 2, 0) / Math.max(1, values.length - 1)
-    );
+    return values.reduce((sum, value) => sum + (value - center) ** 2, 0) / Math.max(1, values.length - 1);
   };
   const entries: RecognitionPriors['entries'] = {};
   for (const honor of individualHonorSchema.options) {
     const values = unique
       .filter((sample) => sample.honors.includes(honor))
       .map((sample) => (honor.startsWith('DEF') ? sample.defense : sample.score));
-    if (values.length >= 2)
-      entries[honor] = {
-        mean: mean(values),
-        variance: Math.max(1, variance(values)),
-        sampleCount: values.length,
-      };
+    if (values.length >= 2) entries[honor] = { mean: mean(values), variance: Math.max(1, variance(values)), sampleCount: values.length };
   }
   return recognitionPriorsSchema.parse({
     version: 'recognition-priors-v1',
-    referenceStandardDeviation: Math.sqrt(
-      Math.max(1, variance(unique.map((sample) => sample.score))),
-    ),
+    referenceStandardDeviation: Math.sqrt(Math.max(1, variance(unique.map((sample) => sample.score)))),
     population: {
       mean: mean(unique.map((sample) => sample.score)),
       variance: Math.max(1, variance(unique.map((sample) => sample.score))),
@@ -164,31 +141,19 @@ export function buildOverallScale(
   });
 }
 
-export function calibrateOverallScale(
-  output = join(PUBLIC_DATA, 'ratings-model.json'),
-): OverallScale {
+export function calibrateOverallScale(output = join(PUBLIC_DATA, 'ratings-model.json')): OverallScale {
   output = resolve(REPO_ROOT, output);
   const seasonScores = new Map<string, number>();
   const samples = new Map<
     string,
-    {
-      id: string;
-      season: string;
-      base: number;
-      postseason: number;
-      replacement: boolean;
-      offense: number;
-      defense: number;
-    }
+    { id: string; season: string; base: number; postseason: number; replacement: boolean; offense: number; defense: number }
   >();
   const eraSamples = new Map<string, number[]>();
   const threePointReconstruction = loadThreePointReconstructionArtifact();
   const seasons = DEFAULT_SEASONS.filter((season) => season <= '2025-26').sort();
   for (const season of seasons) {
     const directory = join(NBA_ROOT, season);
-    const stats = z
-      .array(referenceStatsSchema)
-      .parse(readJson(join(directory, 'season-stats.json')));
+    const stats = z.array(referenceStatsSchema).parse(readJson(join(directory, 'season-stats.json')));
     const byId = new Map(stats.map((row) => [row.playerExternalId, row]));
     const roster = z.array(referenceRosterSchema).parse(readJson(join(directory, 'roster.json')));
     const era = seasonContext(season);
@@ -206,8 +171,7 @@ export function calibrateOverallScale(
         playerId: `p-${id}`,
         stats: { ...row, ...overlays.get(id), ...tracking.get(id), ...evidence.get(id) },
         teamWinPct: observedTeamRecord(row, player.teamExternalId, teamRecords),
-        position:
-          positionOverrideFor(id)?.primary ?? primaryPositionForSource(player.position ?? 'SF'),
+        position: positionOverrideFor(id)?.primary ?? primaryPositionForSource(player.position ?? 'SF'),
         heightInches: player.heightInches ?? null,
         weightLbs: player.weightLbs ?? null,
         age: typeof row.age === 'number' ? row.age : (player.age ?? null),
@@ -247,40 +211,22 @@ export function calibrateOverallScale(
   }
   const referenceFor = (scores: readonly number[]) => {
     const mean = scores.reduce((sum, score) => sum + score, 0) / scores.length;
-    const variance =
-      scores.reduce((sum, score) => sum + (score - mean) ** 2, 0) / Math.max(1, scores.length - 1);
-    return {
-      mean,
-      standardDeviation: Math.sqrt(Math.max(1, variance)),
-      sampleCount: scores.length,
-    };
+    const variance = scores.reduce((sum, score) => sum + (score - mean) ** 2, 0) / Math.max(1, scores.length - 1);
+    return { mean, standardDeviation: Math.sqrt(Math.max(1, variance)), sampleCount: scores.length };
   };
   const eraReference = referenceFor([...samples.values()].map((sample) => sample.base));
-  const eraReferences = Object.fromEntries(
-    [...eraSamples].map(([decade, scores]) => [decade, referenceFor(scores)]),
-  );
+  const eraReferences = Object.fromEntries([...eraSamples].map(([decade, scores]) => [decade, referenceFor(scores)]));
   const referenceArtifact = { ...DEFAULT_RATINGS_MODEL_ARTIFACT, eraReference, eraReferences };
   const replacementSamples: number[] = [];
   for (const [key, sample] of samples) {
     const score =
-      Math.round(
-        (sample.base +
-          eraAdjustmentFor(sample.base, sample.season, referenceArtifact) +
-          sample.postseason) *
-          10000,
-      ) / 10000;
+      Math.round((sample.base + eraAdjustmentFor(sample.base, sample.season, referenceArtifact) + sample.postseason) * 10000) / 10000;
     seasonScores.set(key, score);
     if (sample.replacement) replacementSamples.push(score);
   }
   const scale = buildOverallScale(
     [...seasonScores].map(([key, score]) => ({ key, score })),
-    {
-      firstSeason: seasons[0],
-      lastSeason: seasons.at(-1),
-      minimumGames: 0,
-      minimumMinutes: 400,
-      population: 'player-seasons',
-    },
+    { firstSeason: seasons[0], lastSeason: seasons.at(-1), minimumGames: 0, minimumMinutes: 400, population: 'player-seasons' },
   );
   const careerPriors: Record<string, number> = {};
   const scoresByPlayer = new Map<string, { season: string; score: number }[]>();
@@ -316,8 +262,7 @@ export function calibrateOverallScale(
     eraReferences,
     domainReference,
     careerPriors,
-    replacementReferenceScore:
-      replacementSamples.reduce((sum, score) => sum + score, 0) / replacementSamples.length,
+    replacementReferenceScore: replacementSamples.reduce((sum, score) => sum + score, 0) / replacementSamples.length,
     modelVersion: RATING_MODEL_VERSION,
     ratingsVersion: RATINGS_VERSION,
     overallScale: scale,

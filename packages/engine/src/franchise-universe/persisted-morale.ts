@@ -1,5 +1,19 @@
-import type { UniversePersistedMorale, UniversePlayer, UniverseState, SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
-import { DEMAND_STAGE_ORDER, moodIdentityProxies, moodNudgeFor, nextDemandStage, nextPersistedMood, nextTeamChemistryResolved, type MoodIdentityProxies } from './systems/mood.ts';
+import type {
+  UniversePersistedMorale,
+  UniversePlayer,
+  UniverseState,
+  SimulationRatings,
+  SimulationTendencies,
+} from '@hoop-rush/data-contracts';
+import {
+  DEMAND_STAGE_ORDER,
+  moodIdentityProxies,
+  moodNudgeFor,
+  nextDemandStage,
+  nextPersistedMood,
+  nextTeamChemistryResolved,
+  type MoodIdentityProxies,
+} from './systems/mood.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext } from './morale.ts';
 import { clamp, round1 } from './util.ts';
 export function emptyPersistedMoraleStore(teamIds: readonly string[]): UniversePersistedMorale {
@@ -54,10 +68,7 @@ export function moodAdjustedRatings(
   for (const [key, shift] of Object.entries(nudge.tendencies)) {
     tendencies[key] = clamp(round1((tendencies[key] ?? 0) + (shift ?? 0)), 0, 100);
   }
-  return {
-    ratings: ratings as SimulationRatings,
-    tendencies: tendencies as SimulationTendencies,
-  };
+  return { ratings: ratings as SimulationRatings, tendencies: tendencies as SimulationTendencies };
 }
 
 function recentWindowWinPctByTeam(state: UniverseState): Map<string, number> {
@@ -151,8 +162,7 @@ export function advancePersistedMorale(state: UniverseState): void {
         mood = round1(mood + (62 - mood) * 0.4);
       }
 
-      const shortBlocks =
-        derived.minutesRatio < 0.65 ? (store.shortMinutesBlocks[player.playerId] ?? 0) + 1 : 0;
+      const shortBlocks = derived.minutesRatio < 0.65 ? (store.shortMinutesBlocks[player.playerId] ?? 0) + 1 : 0;
       store.shortMinutesBlocks[player.playerId] = shortBlocks;
 
       const isSpotlight = (proxies?.egoScore ?? 0) >= 65 || player.tendencies.usageRate >= 27;
@@ -190,16 +200,9 @@ export function advancePersistedMorale(state: UniverseState): void {
       player.moodSeasonYear = state.seasonYear;
 
       if (player.summaryRatings.overallRating >= 74) {
-        const syncedTarget = clamp(
-          Math.round(8 + mood * 0.78 + (derived.winPct - 0.5) * 10),
-          0,
-          100,
-        );
-        const patienceTarget =
-          stage === 'formal-demand' ? Math.min(syncedTarget, 22) : syncedTarget;
-        player.starPatience = Math.round(
-          player.starPatience + (patienceTarget - player.starPatience) * 0.08,
-        );
+        const syncedTarget = clamp(Math.round(8 + mood * 0.78 + (derived.winPct - 0.5) * 10), 0, 100);
+        const patienceTarget = stage === 'formal-demand' ? Math.min(syncedTarget, 22) : syncedTarget;
+        player.starPatience = Math.round(player.starPatience + (patienceTarget - player.starPatience) * 0.08);
       }
     }
   }

@@ -16,12 +16,7 @@
     label = undefined,
     shortLabel = undefined,
     class: className = '',
-  }: {
-    status: CapRushPayrollStatus;
-    label?: string;
-    shortLabel?: string;
-    class?: string;
-  } = $props();
+  }: { status: CapRushPayrollStatus; label?: string; shortLabel?: string; class?: string } = $props();
 
   const fullLabel = $derived(label ?? capStatusLabel(status));
 </script>

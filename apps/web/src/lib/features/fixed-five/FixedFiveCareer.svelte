@@ -1,8 +1,5 @@
 <script lang="ts">
-  import type {
-    FixedFiveCompetitionResult,
-    FixedFiveWorkerResultEntry,
-  } from '@hoop-rush/data-contracts';
+  import type { FixedFiveCompetitionResult, FixedFiveWorkerResultEntry } from '@hoop-rush/data-contracts';
   import { recordFixedFiveCareer } from './profile-results.js';
   import AchievementReveal from '#lib/features/profile/AchievementReveal.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -29,8 +26,7 @@
         if (!cancelled) recorded = true;
       },
       (cause: unknown) => {
-        if (!cancelled)
-          error = cause instanceof Error ? cause.message : 'Could not save career progress.';
+        if (!cancelled) error = cause instanceof Error ? cause.message : 'Could not save career progress.';
       },
     );
     return () => {

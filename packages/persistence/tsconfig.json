@@ -1,7 +1,1 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["node", "bun"]
-  },
-  "include": ["src"]
-}
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "types": ["node", "bun"] }, "include": ["src"] }

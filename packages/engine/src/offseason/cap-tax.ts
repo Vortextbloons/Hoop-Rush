@@ -47,9 +47,7 @@ export function offseasonLuxuryTaxFor(
   options: { readonly repeater?: boolean } = {},
 ): OffseasonLuxuryTaxResult {
   if (!Number.isInteger(payrollDollars) || payrollDollars < 0) {
-    throw new Error(
-      `offseason payroll must be a nonnegative integer dollar amount (got ${String(payrollDollars)})`,
-    );
+    throw new Error(`offseason payroll must be a nonnegative integer dollar amount (got ${String(payrollDollars)})`);
   }
   const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
   const overTaxDollars = Math.max(0, payrollDollars - rules.taxLineDollars);
@@ -76,14 +74,7 @@ export function offseasonLuxuryTaxFor(
     remaining -= taxableDollars;
     step += 1;
   }
-  return {
-    taxLineDollars: rules.taxLineDollars,
-    taxablePayrollDollars: payrollDollars,
-    overTaxDollars,
-    billDollars,
-    repeater,
-    brackets,
-  };
+  return { taxLineDollars: rules.taxLineDollars, taxablePayrollDollars: payrollDollars, overTaxDollars, billDollars, repeater, brackets };
 }
 
 export interface OffseasonApronPenalty {
@@ -95,21 +86,12 @@ export interface OffseasonApronPenalty {
   readonly description: string;
 }
 
-export function offseasonApronPenaltyFor(
-  tier: OffseasonPayrollTier,
-  seasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
-): OffseasonApronPenalty {
+export function offseasonApronPenaltyFor(tier: OffseasonPayrollTier, seasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR): OffseasonApronPenalty {
   assertSeasonYear(seasonYear);
   if (tier === 'above-second-apron') {
     return {
       hardCappedAt: 'second-apron',
-      blockedContractTypes: [
-        'cap-space',
-        'room-exception',
-        'full-mle',
-        'taxpayer-mle',
-        'rookie-scale',
-      ],
+      blockedContractTypes: ['cap-space', 'room-exception', 'full-mle', 'taxpayer-mle', 'rookie-scale'],
       tradeAggregationBlocked: true,
       draftPickPenalty: 'frozen-first-rounder',
       draftPickPenaltyYear: seasonYear + 1,
@@ -142,8 +124,5 @@ export function offseasonApronPenaltyForPayroll(
   seasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
   baseSeasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
 ): OffseasonApronPenalty {
-  return offseasonApronPenaltyFor(
-    offseasonPayrollTierFor(payrollDollars, seasonYear, baseSeasonYear),
-    seasonYear,
-  );
+  return offseasonApronPenaltyFor(offseasonPayrollTierFor(payrollDollars, seasonYear, baseSeasonYear), seasonYear);
 }

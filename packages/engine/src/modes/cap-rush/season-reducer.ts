@@ -1,6 +1,19 @@
-import type { CapRushAcceptGameCommand, CapRushAcceptLeagueGamesCommand, CapRushCommand, CapRushDraftState, CapRushFinalizeSeasonCommand, CapRushLeagueScheduleEntry } from '@hoop-rush/data-contracts';
+import type {
+  CapRushAcceptGameCommand,
+  CapRushAcceptLeagueGamesCommand,
+  CapRushCommand,
+  CapRushDraftState,
+  CapRushFinalizeSeasonCommand,
+  CapRushLeagueScheduleEntry,
+} from '@hoop-rush/data-contracts';
 import { CAP_RUSH_CONFERENCE_AI_GAMES, CAP_RUSH_GAME_COUNT, capRushEmptyConferencePostseason } from '@hoop-rush/data-contracts';
-import { acceptCapRushCommand, rejectCapRushCommand, validateRunAndRevision, type CapRushCommandEnvironment, type CapRushCommandOutcome } from './command-outcome.ts';
+import {
+  acceptCapRushCommand,
+  rejectCapRushCommand,
+  validateRunAndRevision,
+  type CapRushCommandEnvironment,
+  type CapRushCommandOutcome,
+} from './command-outcome.ts';
 import { capRushLeagueSlotGames, capRushNextLeagueSlot } from './league-simulation.ts';
 import { parseCapRushPostseasonSlice, parseCapRushSeasonSlice } from './state-slice-parse.ts';
 import { capRushFoldAggregate } from './season.ts';
@@ -18,26 +31,13 @@ function validateLeagueSlotGames(
 ): CapRushCommandOutcome | null {
   const expectedIds = expected.map((game) => game.gameId).sort();
   const suppliedIds = [...gameIds].sort();
-  if (
-    expectedIds.length !== suppliedIds.length ||
-    expectedIds.some((gameId, index) => suppliedIds[index] !== gameId)
-  ) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'digest-mismatch',
-      'the background league games do not match the accepted slot',
-    );
+  if (expectedIds.length !== suppliedIds.length || expectedIds.some((gameId, index) => suppliedIds[index] !== gameId)) {
+    return rejectCapRushCommand(state, command, 'digest-mismatch', 'the background league games do not match the accepted slot');
   }
   const slotPrefix = `crl-${String(slot).padStart(2, '0')}-`;
   for (const gameId of gameIds) {
     if (!gameId.startsWith(slotPrefix)) {
-      return rejectCapRushCommand(
-        state,
-        command,
-        'digest-mismatch',
-        'a background league game belongs to another slot',
-      );
+      return rejectCapRushCommand(state, command, 'digest-mismatch', 'a background league game belongs to another slot');
     }
   }
   return null;
@@ -54,12 +54,7 @@ function applyAcceptGame(
     return rejectCapRushCommand(state, command, 'not-locked', 'the lineup is not locked');
   }
   if (state.season.completedAt !== null) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'season-complete',
-      'the season is already complete',
-    );
+    return rejectCapRushCommand(state, command, 'season-complete', 'the season is already complete');
   }
   const expected = state.season.games.length + 1;
   if (command.cursor !== expected) {
@@ -71,32 +66,14 @@ function applyAcceptGame(
     );
   }
   if (command.summary.gameNumber !== command.cursor) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'digest-mismatch',
-      'the accepted summary does not describe the cursor game',
-    );
+    return rejectCapRushCommand(state, command, 'digest-mismatch', 'the accepted summary does not describe the cursor game');
   }
   const entry = state.locked.schedule[command.cursor - 1];
   if (entry === undefined || entry.opponentId !== command.summary.opponentId) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'digest-mismatch',
-      'the accepted summary does not match the frozen schedule',
-    );
+    return rejectCapRushCommand(state, command, 'digest-mismatch', 'the accepted summary does not match the frozen schedule');
   }
-  if (
-    command.summary.inputDigest !== command.inputDigest ||
-    command.summary.resultDigest !== command.resultDigest
-  ) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'digest-mismatch',
-      'the accept envelope digests disagree with the summary digests',
-    );
+  if (command.summary.inputDigest !== command.inputDigest || command.summary.resultDigest !== command.resultDigest) {
+    return rejectCapRushCommand(state, command, 'digest-mismatch', 'the accept envelope digests disagree with the summary digests');
   }
   let leagueGamesAccepted = state.season.leagueGamesAccepted ?? 0;
   if (state.locked.leagueSchedule !== undefined && command.leagueGameIds !== undefined) {
@@ -135,30 +112,15 @@ function applyAcceptLeagueGames(
     return rejectCapRushCommand(state, command, 'not-locked', 'the lineup is not locked');
   }
   if (state.locked.leagueSchedule === undefined) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'phase-mismatch',
-      'this run does not use background league games',
-    );
+    return rejectCapRushCommand(state, command, 'phase-mismatch', 'this run does not use background league games');
   }
   if (state.season.completedAt !== null) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'season-complete',
-      'the season is already complete',
-    );
+    return rejectCapRushCommand(state, command, 'season-complete', 'the season is already complete');
   }
   const accepted = state.season.leagueGamesAccepted ?? 0;
   const nextSlot = capRushNextLeagueSlot(state.locked, accepted);
   if (nextSlot === null) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'stale-cursor',
-      'all background league games are already accepted',
-    );
+    return rejectCapRushCommand(state, command, 'stale-cursor', 'all background league games are already accepted');
   }
   if (command.slot !== nextSlot) {
     return rejectCapRushCommand(
@@ -175,10 +137,7 @@ function applyAcceptLeagueGames(
   const nextState = {
     ...state,
     revision: state.revision + 1,
-    season: parseCapRushSeasonSlice({
-      ...state.season,
-      leagueGamesAccepted: accepted + expected.length,
-    }),
+    season: parseCapRushSeasonSlice({ ...state.season, leagueGamesAccepted: accepted + expected.length }),
   };
   return acceptCapRushCommand(state, command, nextState);
 }
@@ -194,12 +153,7 @@ function applyFinalizeSeason(
     return rejectCapRushCommand(state, command, 'not-locked', 'the lineup is not locked');
   }
   if (state.season.completedAt !== null) {
-    return rejectCapRushCommand(
-      state,
-      command,
-      'season-complete',
-      'the season is already complete',
-    );
+    return rejectCapRushCommand(state, command, 'season-complete', 'the season is already complete');
   }
   if (state.season.games.length !== CAP_RUSH_GAME_COUNT) {
     return rejectCapRushCommand(
@@ -209,10 +163,7 @@ function applyFinalizeSeason(
       `the season has ${String(state.season.games.length)} of ${String(CAP_RUSH_GAME_COUNT)} games`,
     );
   }
-  if (
-    state.locked.leagueSchedule !== undefined &&
-    (state.season.leagueGamesAccepted ?? 0) !== CAP_RUSH_CONFERENCE_AI_GAMES
-  ) {
+  if (state.locked.leagueSchedule !== undefined && (state.season.leagueGamesAccepted ?? 0) !== CAP_RUSH_CONFERENCE_AI_GAMES) {
     return rejectCapRushCommand(
       state,
       command,

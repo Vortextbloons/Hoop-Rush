@@ -19,18 +19,9 @@
   import { perGameOf, seasonLineOf } from './universe-league.ts';
   import { revealTabPanel } from './universe-motion.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import {
-    deadlineStatusOf,
-    formatMoneyForScenario,
-    userRosterOf,
-    userTeamOf,
-  } from './universe-presentation.js';
+  import { deadlineStatusOf, formatMoneyForScenario, userRosterOf, userTeamOf } from './universe-presentation.js';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
@@ -39,25 +30,13 @@
   const roster = $derived(userRosterOf(run));
   const deadline = $derived(deadlineStatusOf(run));
   const tradeLockReason = $derived(
-    deadline.open
-      ? null
-      : run.phase === 'regular-season'
-        ? 'Trade deadline passed'
-        : 'Trades locked during this phase',
+    deadline.open ? null : run.phase === 'regular-season' ? 'Trade deadline passed' : 'Trades locked during this phase',
   );
   const patienceBoard = $derived(controller.patienceBoard);
   const healthPlayers = $derived(run.season.health[run.userTeamId]?.players ?? {});
   const projection = $derived(universeRotationProjection(run));
   const projectionByPlayerId = $derived(
-    new Map(
-      projection.players.map((player) => [
-        player.playerId,
-        {
-          starter: player.starter,
-          projectedMinutes: player.projectedMinutes,
-        },
-      ]),
-    ),
+    new Map(projection.players.map((player) => [player.playerId, { starter: player.starter, projectedMinutes: player.projectedMinutes }])),
   );
 
   const slotCounts = $derived(rosterCountsForTeam(run, run.userTeamId));
@@ -80,25 +59,19 @@
   });
   const selectedPlayer = $derived(roster[selectedIndex] ?? null);
   const inspectedPlayer = $derived(
-    inspectedPlayerId === null
-      ? null
-      : (roster.find((player) => player.playerId === inspectedPlayerId) ?? null),
+    inspectedPlayerId === null ? null : (roster.find((player) => player.playerId === inspectedPlayerId) ?? null),
   );
   const selectedPerGame = $derived(
-    selectedPlayer === null
-      ? null
-      : perGameOf(seasonLineOf(run.season.playerStats, selectedPlayer.playerId)),
+    selectedPlayer === null ? null : perGameOf(seasonLineOf(run.season.playerStats, selectedPlayer.playerId)),
   );
 
   const rosterOutOfBounds = $derived(
     slotCounts.standardSlotsUsed > UNIVERSE_MAX_ROSTER_SIZE ||
-      (run.phase !== 'options-extensions-fa' &&
-        slotCounts.standardSlotsUsed < UNIVERSE_MIN_ROSTER_SIZE),
+      (run.phase !== 'options-extensions-fa' && slotCounts.standardSlotsUsed < UNIVERSE_MIN_ROSTER_SIZE),
   );
   const shopAvailable = $derived(deadline.open && !controller.busy);
   const shopDisabledReason = $derived(
-    tradeLockReason ??
-      (controller.busy ? 'Save in progress' : !deadline.open ? 'Shopping unavailable' : null),
+    tradeLockReason ?? (controller.busy ? 'Save in progress' : !deadline.open ? 'Shopping unavailable' : null),
   );
 
   function patienceOf(player: UniversePlayer) {
@@ -133,8 +106,8 @@
 <div class="hs-grid-safe grid w-full min-w-0 gap-3">
   {#if rosterOutOfBounds}
     <Alert tone="warning" title="Standard slots outside bounds">
-      Keep {UNIVERSE_MIN_ROSTER_SIZE}–{UNIVERSE_MAX_ROSTER_SIZE} standard-slot players (currently {slotCounts.standardSlotsUsed}).
-      Open the Moves tab to sign a free agent or a 10-day deal.
+      Keep {UNIVERSE_MIN_ROSTER_SIZE}–{UNIVERSE_MAX_ROSTER_SIZE} standard-slot players (currently {slotCounts.standardSlotsUsed}). Open the
+      Moves tab to sign a free agent or a 10-day deal.
     </Alert>
   {/if}
 
@@ -157,12 +130,7 @@
   {#key rosterView}
     <div class="hs-enter min-w-0">
       {#if rosterView === 'roster'}
-        <div
-          role="tabpanel"
-          id="hs-roster-view-panel-roster"
-          aria-labelledby="hs-roster-view-tab-roster"
-          class="hs-tab-panel min-w-0"
-        >
+        <div role="tabpanel" id="hs-roster-view-panel-roster" aria-labelledby="hs-roster-view-tab-roster" class="hs-tab-panel min-w-0">
           <Panel as="section" padding="sm" class="hs-glass grid gap-3">
             <h2 class="sr-only">{team.displayName} roster</h2>
             <div class="flex flex-wrap items-center justify-end gap-3 px-1 pt-1">
@@ -207,19 +175,13 @@
                   flavor={flavorByPlayerId.get(selectedPlayer.playerId) ?? null}
                   teamAbbreviation={team.abbreviation}
                   starter={projectionByPlayerId.get(selectedPlayer.playerId)?.starter ?? false}
-                  projectedMinutes={projectionByPlayerId.get(selectedPlayer.playerId)
-                    ?.projectedMinutes ?? 0}
+                  projectedMinutes={projectionByPlayerId.get(selectedPlayer.playerId)?.projectedMinutes ?? 0}
                   injured={(healthPlayers[selectedPlayer.playerId]?.injuryGamesRemaining ?? 0) > 0}
-                  injuryGamesRemaining={healthPlayers[selectedPlayer.playerId]
-                    ?.injuryGamesRemaining ?? 0}
+                  injuryGamesRemaining={healthPlayers[selectedPlayer.playerId]?.injuryGamesRemaining ?? 0}
                   injurySeverity={healthPlayers[selectedPlayer.playerId]?.injurySeverity ?? null}
                   developmentFocus={run.coaching.developmentPlayerId === selectedPlayer.playerId}
-                  patienceValue={patienceOf(selectedPlayer)?.patience ??
-                    selectedPlayer.starPatience}
-                  salaryLabel={formatMoneyForScenario(
-                    selectedPlayer.contract.salaryDollars,
-                    scenarioId,
-                  )}
+                  patienceValue={patienceOf(selectedPlayer)?.patience ?? selectedPlayer.starPatience}
+                  salaryLabel={formatMoneyForScenario(selectedPlayer.contract.salaryDollars, scenarioId)}
                   formatDollars={(sim) => formatMoneyForScenario(sim, scenarioId)}
                   perGame={selectedPerGame}
                   positionLabel={formatPositions(selectedPlayer.positions.playable)}
@@ -235,12 +197,7 @@
           </Panel>
         </div>
       {:else if rosterView === 'moves'}
-        <div
-          role="tabpanel"
-          id="hs-roster-view-panel-moves"
-          aria-labelledby="hs-roster-view-tab-moves"
-          class="hs-tab-panel min-w-0"
-        >
+        <div role="tabpanel" id="hs-roster-view-panel-moves" aria-labelledby="hs-roster-view-tab-moves" class="hs-tab-panel min-w-0">
           <FranchiseUniverseRosterMoves {run} />
         </div>
       {:else}
@@ -261,9 +218,7 @@
   {run}
   player={inspectedPlayer}
   patienceValue={inspectedPlayer !== null ? (patienceOf(inspectedPlayer)?.patience ?? null) : null}
-  starter={inspectedPlayer !== null
-    ? (projectionByPlayerId.get(inspectedPlayer.playerId)?.starter ?? null)
-    : null}
+  starter={inspectedPlayer !== null ? (projectionByPlayerId.get(inspectedPlayer.playerId)?.starter ?? null) : null}
   onClose={() => (inspectedPlayerId = null)}
 />
 

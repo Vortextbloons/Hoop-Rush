@@ -1,8 +1,38 @@
 ﻿import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { z } from 'zod';
-import { POSITION_SLOTS, PROJECTION_COMPONENT_HIGHER_IS_BETTER, PROJECTION_MODEL_VERSION, PROJECTION_TARGETS_VERSION, contentHashSchema, eraIdSchema, fnv1a32, parseProjectionModelArtifact, playerIdSchema, seedFromString, seedSchema, simulationRatingsSchema, simulationTeamSchema, simulationTendenciesSchema, type BaseFiveProjectionInput, type EraSimulationProfile, type ProjectionMatchupArchetype, type ProjectionModelArtifact, type ProjectionReferenceFive, type ProjectionTargets, type SimulationPlayer, type SimulationTeam } from '@hoop-rush/data-contracts';
-import { createEngineContext, ENGINE_VERSION, projectBaseFive, simulateGame, toSimulationPlayer, type EngineContext } from '@hoop-rush/engine';
+import {
+  POSITION_SLOTS,
+  PROJECTION_COMPONENT_HIGHER_IS_BETTER,
+  PROJECTION_MODEL_VERSION,
+  PROJECTION_TARGETS_VERSION,
+  contentHashSchema,
+  eraIdSchema,
+  fnv1a32,
+  parseProjectionModelArtifact,
+  playerIdSchema,
+  seedFromString,
+  seedSchema,
+  simulationRatingsSchema,
+  simulationTeamSchema,
+  simulationTendenciesSchema,
+  type BaseFiveProjectionInput,
+  type EraSimulationProfile,
+  type ProjectionMatchupArchetype,
+  type ProjectionModelArtifact,
+  type ProjectionReferenceFive,
+  type ProjectionTargets,
+  type SimulationPlayer,
+  type SimulationTeam,
+} from '@hoop-rush/data-contracts';
+import {
+  createEngineContext,
+  ENGINE_VERSION,
+  projectBaseFive,
+  simulateGame,
+  toSimulationPlayer,
+  type EngineContext,
+} from '@hoop-rush/engine';
 import { parseCount } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { createPackagedData, PackagedData, REPO_ROOT } from './data-loader.ts';
@@ -19,13 +49,7 @@ function lineupInput(players: readonly SimulationPlayer[]): BaseFiveProjectionIn
     throw new Error(`projection: need exactly five players, got ${String(players.length)}`);
   }
   const [g1, g2, f1, f2, c] = players;
-  if (
-    g1 === undefined ||
-    g2 === undefined ||
-    f1 === undefined ||
-    f2 === undefined ||
-    c === undefined
-  ) {
+  if (g1 === undefined || g2 === undefined || f1 === undefined || f2 === undefined || c === undefined) {
     throw new Error('projection: lineup is missing a slot');
   }
   return [
@@ -38,14 +62,7 @@ function lineupInput(players: readonly SimulationPlayer[]): BaseFiveProjectionIn
 }
 const manifestProjectionSchema = z.looseObject({
   projection: z
-    .looseObject({
-      model: z
-        .looseObject({
-          url: z.string().optional(),
-          contentHash: z.string().optional(),
-        })
-        .optional(),
-    })
+    .looseObject({ model: z.looseObject({ url: z.string().optional(), contentHash: z.string().optional() }).optional() })
     .optional(),
 });
 const baseFixtureSchema = z.looseObject({
@@ -53,13 +70,8 @@ const baseFixtureSchema = z.looseObject({
   away: simulationTeamSchema.optional(),
   lineup: simulationTeamSchema.optional(),
 });
-const manifestWriteSchema = z.looseObject({
-  projection: z.unknown().optional(),
-});
-function loadModel(
-  manifestPath: string | null | undefined,
-  modelPath: string | null | undefined,
-): ProjectionModelArtifact {
+const manifestWriteSchema = z.looseObject({ projection: z.unknown().optional() });
+function loadModel(manifestPath: string | null | undefined, modelPath: string | null | undefined): ProjectionModelArtifact {
   if (modelPath !== null && modelPath !== undefined) {
     const value = readJson(modelPath);
     return parseProjectionModelArtifact(value);
@@ -84,9 +96,7 @@ function loadModel(
   }
   return parsed;
 }
-const SLOT_POSITIONS: SimulationPlayer['positions'][] = POSITION_SLOTS.map((position) => [
-  position,
-]);
+const SLOT_POSITIONS: SimulationPlayer['positions'][] = POSITION_SLOTS.map((position) => [position]);
 interface PoolPlayerView {
   player: SimulationPlayer;
   eraId: string;
@@ -105,83 +115,52 @@ function eraPlayers(data: PackagedData, eraId: string): PoolPlayerView[] {
   }
   return players;
 }
-function archetypeFilter(archetype: ProjectionMatchupArchetype): {
-  (player: SimulationPlayer): boolean;
-  kind: 'neutral' | 'trait';
-} {
+function archetypeFilter(archetype: ProjectionMatchupArchetype): { (player: SimulationPlayer): boolean; kind: 'neutral' | 'trait' } {
   switch (archetype) {
     case 'neutral':
       return Object.assign(() => true, { kind: 'neutral' as const });
     case 'perimeter':
-      return Object.assign(
-        (p: SimulationPlayer) => p.ratings.threePoint >= 55 || p.tendencies.threePointRate >= 25,
-        { kind: 'trait' as const },
-      );
+      return Object.assign((p: SimulationPlayer) => p.ratings.threePoint >= 55 || p.tendencies.threePointRate >= 25, {
+        kind: 'trait' as const,
+      });
     case 'interior':
-      return Object.assign(
-        (p: SimulationPlayer) => p.ratings.insideScoring >= 65 || p.tendencies.rimFrequency >= 45,
-        { kind: 'trait' as const },
-      );
+      return Object.assign((p: SimulationPlayer) => p.ratings.insideScoring >= 65 || p.tendencies.rimFrequency >= 45, {
+        kind: 'trait' as const,
+      });
     case 'pressure':
-      return Object.assign(
-        (p: SimulationPlayer) => p.ratings.perimeterDefense >= 60 || p.ratings.steal >= 60,
-        { kind: 'trait' as const },
-      );
+      return Object.assign((p: SimulationPlayer) => p.ratings.perimeterDefense >= 60 || p.ratings.steal >= 60, { kind: 'trait' as const });
     case 'size-switch':
       return Object.assign(
-        (p: SimulationPlayer) =>
-          (p.heightInches ?? 0) >= 79 &&
-          (p.ratings.interiorDefense >= 55 || p.ratings.defensiveIq >= 60),
+        (p: SimulationPlayer) => (p.heightInches ?? 0) >= 79 && (p.ratings.interiorDefense >= 55 || p.ratings.defensiveIq >= 60),
         { kind: 'trait' as const },
       );
   }
 }
 const meanOf = mean;
-function aggregateReferencePlayer(
-  candidates: readonly SimulationPlayer[],
-  slotIndex: number,
-  label: string,
-): SimulationPlayer {
+function aggregateReferencePlayer(candidates: readonly SimulationPlayer[], slotIndex: number, label: string): SimulationPlayer {
   const position = SLOT_POSITIONS[slotIndex]?.[0] ?? 'PG';
   const group = candidates.filter((player) => player.positions.includes(position));
   const pool = group.length > 0 ? group : candidates;
   const ratingsRaw: Record<string, number> = Object.fromEntries(
     Object.keys(pool[0]?.ratings ?? {}).map((key) => [
       key,
-      Math.round(
-        Math.min(
-          100,
-          Math.max(0, meanOf(pool.map((p) => p.ratings[key as keyof SimulationPlayer['ratings']]))),
-        ),
-      ),
+      Math.round(Math.min(100, Math.max(0, meanOf(pool.map((p) => p.ratings[key as keyof SimulationPlayer['ratings']]))))),
     ]),
   );
   const ratingsParsed = simulationRatingsSchema.safeParse(ratingsRaw);
   if (!ratingsParsed.success) {
-    throw new Error(
-      `projection: aggregated ratings failed validation: ${ratingsParsed.error.issues[0]?.message ?? 'invalid'}`,
-    );
+    throw new Error(`projection: aggregated ratings failed validation: ${ratingsParsed.error.issues[0]?.message ?? 'invalid'}`);
   }
   const ratings: Pick<SimulationPlayer, 'ratings'>['ratings'] = ratingsParsed.data;
   const tendenciesRaw: Record<string, number> = Object.fromEntries(
     Object.keys(pool[0]?.tendencies ?? {}).map((key) => [
       key,
-      Math.round(
-        Math.min(
-          100,
-          Math.max(
-            0,
-            meanOf(pool.map((p) => p.tendencies[key as keyof SimulationPlayer['tendencies']])),
-          ),
-        ),
-      ),
+      Math.round(Math.min(100, Math.max(0, meanOf(pool.map((p) => p.tendencies[key as keyof SimulationPlayer['tendencies']]))))),
     ]),
   );
   const tendenciesParsed = simulationTendenciesSchema.safeParse(tendenciesRaw);
   if (!tendenciesParsed.success) {
-    throw new Error(
-      `projection: aggregated tendencies failed validation: ${tendenciesParsed.error.issues[0]?.message ?? 'invalid'}`,
-    );
+    throw new Error(`projection: aggregated tendencies failed validation: ${tendenciesParsed.error.issues[0]?.message ?? 'invalid'}`);
   }
   const tendencies: Pick<SimulationPlayer, 'tendencies'>['tendencies'] = tendenciesParsed.data;
   const anchored = pool.filter((player) => player.anchors !== undefined);
@@ -189,35 +168,20 @@ function aggregateReferencePlayer(
     anchored.length > 0
       ? {
           gamesPlayed: Math.round(meanOf(anchored.map((p) => p.anchors?.gamesPlayed ?? 0))),
-          minutesPerGame:
-            Math.round(meanOf(anchored.map((p) => p.anchors?.minutesPerGame ?? 0)) * 10) / 10,
-          pointsPerGame:
-            Math.round(meanOf(anchored.map((p) => p.anchors?.pointsPerGame ?? 0)) * 10) / 10,
-          reboundsPerGame:
-            Math.round(meanOf(anchored.map((p) => p.anchors?.reboundsPerGame ?? 0)) * 10) / 10,
-          offensiveReboundsPerGame:
-            Math.round(meanOf(anchored.map((p) => p.anchors?.offensiveReboundsPerGame ?? 0)) * 10) /
-            10,
-          defensiveReboundsPerGame:
-            Math.round(meanOf(anchored.map((p) => p.anchors?.defensiveReboundsPerGame ?? 0)) * 10) /
-            10,
-          assistsPerGame:
-            Math.round(meanOf(anchored.map((p) => p.anchors?.assistsPerGame ?? 0)) * 10) / 10,
-          stealsPerGame:
-            Math.round(meanOf(anchored.map((p) => p.anchors?.stealsPerGame ?? 0)) * 10) / 10,
-          blocksPerGame:
-            Math.round(meanOf(anchored.map((p) => p.anchors?.blocksPerGame ?? 0)) * 10) / 10,
-          turnoversPerGame:
-            Math.round(meanOf(anchored.map((p) => p.anchors?.turnoversPerGame ?? 0)) * 10) / 10,
-          fieldGoalPct:
-            Math.round(meanOf(anchored.map((p) => p.anchors?.fieldGoalPct ?? 0)) * 1000) / 1000,
+          minutesPerGame: Math.round(meanOf(anchored.map((p) => p.anchors?.minutesPerGame ?? 0)) * 10) / 10,
+          pointsPerGame: Math.round(meanOf(anchored.map((p) => p.anchors?.pointsPerGame ?? 0)) * 10) / 10,
+          reboundsPerGame: Math.round(meanOf(anchored.map((p) => p.anchors?.reboundsPerGame ?? 0)) * 10) / 10,
+          offensiveReboundsPerGame: Math.round(meanOf(anchored.map((p) => p.anchors?.offensiveReboundsPerGame ?? 0)) * 10) / 10,
+          defensiveReboundsPerGame: Math.round(meanOf(anchored.map((p) => p.anchors?.defensiveReboundsPerGame ?? 0)) * 10) / 10,
+          assistsPerGame: Math.round(meanOf(anchored.map((p) => p.anchors?.assistsPerGame ?? 0)) * 10) / 10,
+          stealsPerGame: Math.round(meanOf(anchored.map((p) => p.anchors?.stealsPerGame ?? 0)) * 10) / 10,
+          blocksPerGame: Math.round(meanOf(anchored.map((p) => p.anchors?.blocksPerGame ?? 0)) * 10) / 10,
+          turnoversPerGame: Math.round(meanOf(anchored.map((p) => p.anchors?.turnoversPerGame ?? 0)) * 10) / 10,
+          fieldGoalPct: Math.round(meanOf(anchored.map((p) => p.anchors?.fieldGoalPct ?? 0)) * 1000) / 1000,
           threePointPct: null,
-          freeThrowPct:
-            Math.round(meanOf(anchored.map((p) => p.anchors?.freeThrowPct ?? 0)) * 1000) / 1000,
+          freeThrowPct: Math.round(meanOf(anchored.map((p) => p.anchors?.freeThrowPct ?? 0)) * 1000) / 1000,
           threePointAttemptRate: null,
-          freeThrowAttemptRate:
-            Math.round(meanOf(anchored.map((p) => p.anchors?.freeThrowAttemptRate ?? 0)) * 1000) /
-            1000,
+          freeThrowAttemptRate: Math.round(meanOf(anchored.map((p) => p.anchors?.freeThrowAttemptRate ?? 0)) * 1000) / 1000,
         }
       : undefined;
   if (anchors !== undefined) {
@@ -241,67 +205,25 @@ function aggregateReferencePlayer(
       ? {
           modelVersion: firstReconstructed.modelVersion,
           accuracyConservative:
-            Math.round(
-              meanOf(
-                reconstructed.map((p) => p.reconstructedThreePoint?.accuracyConservative ?? 0),
-              ) * 1000,
-            ) / 1000,
-          accuracyMean:
-            Math.round(
-              meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.accuracyMean ?? 0)) * 1000,
-            ) / 1000,
-          accuracyStdDev:
-            Math.round(
-              meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.accuracyStdDev ?? 0)) *
-                1000,
-            ) / 1000,
+            Math.round(meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.accuracyConservative ?? 0)) * 1000) / 1000,
+          accuracyMean: Math.round(meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.accuracyMean ?? 0)) * 1000) / 1000,
+          accuracyStdDev: Math.round(meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.accuracyStdDev ?? 0)) * 1000) / 1000,
           attemptRateConservative:
-            Math.round(
-              meanOf(
-                reconstructed.map((p) => p.reconstructedThreePoint?.attemptRateConservative ?? 0),
-              ) * 1000,
-            ) / 1000,
-          attemptRateMean:
-            Math.round(
-              meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.attemptRateMean ?? 0)) *
-                1000,
-            ) / 1000,
-          attemptRateStdDev:
-            Math.round(
-              meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.attemptRateStdDev ?? 0)) *
-                1000,
-            ) / 1000,
+            Math.round(meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.attemptRateConservative ?? 0)) * 1000) / 1000,
+          attemptRateMean: Math.round(meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.attemptRateMean ?? 0)) * 1000) / 1000,
+          attemptRateStdDev: Math.round(meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.attemptRateStdDev ?? 0)) * 1000) / 1000,
           confidence: 'medium',
-          floor:
-            Math.round(
-              meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.floor ?? 0)) * 1000,
-            ) / 1000,
+          floor: Math.round(meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.floor ?? 0)) * 1000) / 1000,
           zoneFloors: {
-            cornerThree:
-              Math.round(
-                meanOf(
-                  reconstructed.map((p) => p.reconstructedThreePoint?.zoneFloors.cornerThree ?? 0),
-                ) * 1000,
-              ) / 1000,
+            cornerThree: Math.round(meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.zoneFloors.cornerThree ?? 0)) * 1000) / 1000,
             aboveBreakThree:
-              Math.round(
-                meanOf(
-                  reconstructed.map(
-                    (p) => p.reconstructedThreePoint?.zoneFloors.aboveBreakThree ?? 0,
-                  ),
-                ) * 1000,
-              ) / 1000,
+              Math.round(meanOf(reconstructed.map((p) => p.reconstructedThreePoint?.zoneFloors.aboveBreakThree ?? 0)) * 1000) / 1000,
           },
-          evidence: {
-            missingFeatures: 0,
-            sourceFields: ['pool-aggregate'],
-          },
+          evidence: { missingFeatures: 0, sourceFields: ['pool-aggregate'] },
         }
       : undefined;
   return {
-    playerId: playerIdSchema.parse(
-      `ref-${label.toLowerCase().replaceAll(' ', '-')}-s${String(slotIndex + 1)}`,
-    ),
+    playerId: playerIdSchema.parse(`ref-${label.toLowerCase().replaceAll(' ', '-')}-s${String(slotIndex + 1)}`),
     displayName: label,
     positions: SLOT_POSITIONS[slotIndex] ?? ['PG'],
     heightInches: Math.round(meanOf(pool.map((p) => p.heightInches ?? 0))),
@@ -327,9 +249,13 @@ function deriveReferenceFive(
     3: `${archetype === 'neutral' ? 'Neutral' : capitalize(archetype)} F2`,
     4: `${archetype === 'neutral' ? 'Neutral' : capitalize(archetype)} C`,
   };
-  const five = [0, 1, 2, 3, 4].map((slotIndex) =>
-    aggregateReferencePlayer(population, slotIndex, labels[slotIndex] ?? 'Reference'),
-  ) as [SimulationPlayer, SimulationPlayer, SimulationPlayer, SimulationPlayer, SimulationPlayer];
+  const five = [0, 1, 2, 3, 4].map((slotIndex) => aggregateReferencePlayer(population, slotIndex, labels[slotIndex] ?? 'Reference')) as [
+    SimulationPlayer,
+    SimulationPlayer,
+    SimulationPlayer,
+    SimulationPlayer,
+    SimulationPlayer,
+  ];
   const referenceId = `ref-${eraId}-${archetype}`;
   const parsedEraId = eraIdSchema.parse(eraId);
   return {
@@ -346,20 +272,12 @@ function capitalize(value: string): string {
 function scaleDirection(key: string): boolean {
   return PROJECTION_COMPONENT_HIGHER_IS_BETTER[key] ?? true;
 }
-export function deriveProjectionModel(data: PackagedData): {
-  model: ProjectionModelArtifact;
-  populationSizes: Record<string, number>;
-} {
+export function deriveProjectionModel(data: PackagedData): { model: ProjectionModelArtifact; populationSizes: Record<string, number> } {
   const eraIds = data.manifest.eraSimulationProfiles.map((entry) => entry.eraId);
   const references: ProjectionModelArtifact['references'] = {};
   const eraProfileVersions: Record<string, string> = {};
   const populationSizes: Record<string, number> = {};
-  const archetypes: ProjectionMatchupArchetype[] = [
-    'perimeter',
-    'interior',
-    'pressure',
-    'size-switch',
-  ];
+  const archetypes: ProjectionMatchupArchetype[] = ['perimeter', 'interior', 'pressure', 'size-switch'];
   for (const eraId of eraIds) {
     const pooled = eraPlayers(data, eraId);
     const players = pooled.map((entry) => entry.player);
@@ -379,27 +297,9 @@ export function deriveProjectionModel(data: PackagedData): {
     eraProfileVersions,
     references,
     scales: {
-      creation: {
-        baseline: 0.5,
-        perPoint: 0.01,
-        min: 0,
-        max: 100,
-        higherIsBetter: scaleDirection('creation'),
-      },
-      spacing: {
-        baseline: 0.5,
-        perPoint: 0.01,
-        min: 0,
-        max: 100,
-        higherIsBetter: scaleDirection('spacing'),
-      },
-      defense: {
-        baseline: 55,
-        perPoint: 1,
-        min: 0,
-        max: 100,
-        higherIsBetter: scaleDirection('defense'),
-      },
+      creation: { baseline: 0.5, perPoint: 0.01, min: 0, max: 100, higherIsBetter: scaleDirection('creation') },
+      spacing: { baseline: 0.5, perPoint: 0.01, min: 0, max: 100, higherIsBetter: scaleDirection('spacing') },
+      defense: { baseline: 55, perPoint: 1, min: 0, max: 100, higherIsBetter: scaleDirection('defense') },
     },
     componentWeights: { creation: 1, spacing: 1, defense: 1 },
     weights: { basketballMean: 0.4, rotationMean: 0.35, robustnessMean: 0.25 },
@@ -542,21 +442,14 @@ export function buildProjectionTargets(): ProjectionTargets {
     },
   };
 }
-export function projectionBuild(input: {
-  manifest?: string | null;
-  out?: string | null;
-  write: boolean;
-  verbose: boolean;
-}): CliReport {
+export function projectionBuild(input: { manifest?: string | null; out?: string | null; write: boolean; verbose: boolean }): CliReport {
   const { manifest: manifestPath, out, write, verbose } = input;
   const data = loadData(manifestPath);
   const { model, populationSizes } = deriveProjectionModel(data);
   const content = `${JSON.stringify(model, null, 2)}\n`;
   const details = [
     `model ${model.modelVersion} with ${String(Object.keys(model.references).length)} era reference sets`,
-    ...Object.entries(populationSizes).map(
-      ([eraId, size]) => `  ${eraId}: ${String(size)} pooled players`,
-    ),
+    ...Object.entries(populationSizes).map(([eraId, size]) => `  ${eraId}: ${String(size)} pooled players`),
     ...Object.entries(model.references).map(
       ([eraId, set]) =>
         `  ${eraId}: neutral=${set.neutral.referenceHash.slice(0, 12)} archetypes=${set.archetypes
@@ -565,30 +458,18 @@ export function projectionBuild(input: {
     ),
   ];
   if (write) {
-    mkdirSync(dirname(out ?? resolve(PROJECTION_DIR, 'projection-model.json')), {
-      recursive: true,
-    });
+    mkdirSync(dirname(out ?? resolve(PROJECTION_DIR, 'projection-model.json')), { recursive: true });
     const target = out ?? resolve(PROJECTION_DIR, 'projection-model.json');
     writeFileSync(target, content);
     details.push(`wrote ${target} (${String(content.length)} bytes)`);
     const manifestRaw = readJson(manifestPath ?? MANIFEST_PATH);
     const manifestParsed = manifestWriteSchema.safeParse(manifestRaw);
     if (!manifestParsed.success) {
-      return makeReport(
-        'projection build',
-        { manifest: manifestPath ?? 'default', write },
-        { details, failures: ['manifest is invalid'] },
-      );
+      return makeReport('projection build', { manifest: manifestPath ?? 'default', write }, { details, failures: ['manifest is invalid'] });
     }
     const manifest = manifestParsed.data;
-    const existingProjection =
-      typeof manifest.projection === 'object' && manifest.projection !== null
-        ? manifest.projection
-        : {};
-    manifest.projection = {
-      ...existingProjection,
-      model: { url: 'projection/projection-model.json', contentHash: sha256Hex(content) },
-    };
+    const existingProjection = typeof manifest.projection === 'object' && manifest.projection !== null ? manifest.projection : {};
+    manifest.projection = { ...existingProjection, model: { url: 'projection/projection-model.json', contentHash: sha256Hex(content) } };
     writeFileSync(manifestPath ?? MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`);
     details.push(`manifest projection.model hash updated`);
   } else {
@@ -598,11 +479,7 @@ export function projectionBuild(input: {
     details.push(`weakness policy: ${model.weaknesses.map((w) => w.code).join(', ')}`);
     details.push(`search policy: ${JSON.stringify(model.search)}`);
   }
-  return makeReport(
-    'projection build',
-    { manifest: manifestPath ?? 'default', write },
-    { details },
-  );
+  return makeReport('projection build', { manifest: manifestPath ?? 'default', write }, { details });
 }
 export function projectionBase(input: {
   fixture: string | null | undefined;
@@ -620,39 +497,23 @@ export function projectionBase(input: {
   const profile = data.eraProfile(rawEraId);
   const referenceSet = model.references[eraId];
   if (referenceSet === undefined) {
-    return makeReport(
-      'projection base',
-      { era: eraId },
-      { failures: [`no reference set for era ${eraId} in the model artifact`] },
-    );
+    return makeReport('projection base', { era: eraId }, { failures: [`no reference set for era ${eraId} in the model artifact`] });
   }
   let team: SimulationTeam;
   if (fixture !== null && fixture !== undefined) {
     const fixtureRaw = readJson(fixture);
     const fixtureParsed = baseFixtureSchema.safeParse(fixtureRaw);
     if (!fixtureParsed.success) {
-      return makeReport(
-        'projection base',
-        { fixture },
-        { failures: [`fixture ${fixture} is invalid`] },
-      );
+      return makeReport('projection base', { fixture }, { failures: [`fixture ${fixture} is invalid`] });
     }
     const fixtureValue = fixtureParsed.data;
     const candidate = fixtureValue.home ?? fixtureValue.lineup ?? fixtureValue.away;
     if (candidate === undefined) {
-      return makeReport(
-        'projection base',
-        { fixture },
-        { failures: [`fixture ${fixture} has no home/away/lineup team`] },
-      );
+      return makeReport('projection base', { fixture }, { failures: [`fixture ${fixture} has no home/away/lineup team`] });
     }
     team = candidate;
   } else {
-    return makeReport(
-      'projection base',
-      { era: eraId },
-      { failures: ['--fixture is required (lineup projection source)'] },
-    );
+    return makeReport('projection base', { era: eraId }, { failures: ['--fixture is required (lineup projection source)'] });
   }
   const projection = projectBaseFive({
     lineup: lineupInput(team.players),
@@ -699,9 +560,7 @@ interface CalibrationStats {
 }
 function spearman(projected: number[], simulated: number[]): number {
   const rank = (values: number[]): number[] => {
-    const order = values
-      .map((value, index) => ({ value, index }))
-      .sort((a, b) => a.value - b.value);
+    const order = values.map((value, index) => ({ value, index })).sort((a, b) => a.value - b.value);
     const ranks = new Array<number>(values.length).fill(0);
     order.forEach((entry, position) => {
       ranks[entry.index] = position;
@@ -747,24 +606,9 @@ function projectSimulateLineup(input: {
   context: EngineContext;
   games: number;
   seedBase: string;
-}): {
-  projected: {
-    ortg: number;
-    drtg: number;
-    net: number;
-  };
-  simulated: {
-    ortg: number;
-    drtg: number;
-    net: number;
-  };
-} {
+}): { projected: { ortg: number; drtg: number; net: number }; simulated: { ortg: number; drtg: number; net: number } } {
   const { lineup, reference, profile, model, context, games, seedBase } = input;
-  const projection = projectBaseFive({
-    lineup: lineupInput(lineup.players),
-    eraProfile: profile,
-    model,
-  });
+  const projection = projectBaseFive({ lineup: lineupInput(lineup.players), eraProfile: profile, model });
   let lineupPoints = 0;
   let lineupPoss = 0;
   let opponentPoints = 0;
@@ -808,19 +652,12 @@ function projectSimulateLineup(input: {
     simulated,
   };
 }
-export function buildLineupCohort(
-  data: PackagedData,
-  eraId: string,
-  count: number,
-  seedNamespace: string,
-): SimulationTeam[] {
+export function buildLineupCohort(data: PackagedData, eraId: string, count: number, seedNamespace: string): SimulationTeam[] {
   const players = eraPlayers(data, eraId).map((entry) => entry.player);
   const legal = new Map<string, SimulationTeam>();
   const guardIndices = players
     .map((player, index) => ({ player, index }))
-    .filter(
-      (entry) => entry.player.positions.includes('PG') || entry.player.positions.includes('SG'),
-    )
+    .filter((entry) => entry.player.positions.includes('PG') || entry.player.positions.includes('SG'))
     .map((entry) => entry.index);
   for (const guardIndex of seededOrder(guardIndices.length, seedNamespace)) {
     const guard = guardIndices[guardIndex];
@@ -829,12 +666,7 @@ export function buildLineupCohort(
     for (let offset = 1; offset < players.length && legal.size < count * 8; offset += 1) {
       const five: SimulationPlayer[] = [first];
       let cursor = guardIndex;
-      const neededPositions: Array<Pick<SimulationPlayer, 'positions'>['positions']> = [
-        ['SG'],
-        ['SF'],
-        ['PF'],
-        ['C'],
-      ];
+      const neededPositions: Array<Pick<SimulationPlayer, 'positions'>['positions']> = [['SG'], ['SF'], ['PF'], ['C']];
       for (const position of neededPositions) {
         const needed = position[0];
         if (needed === undefined) continue;
@@ -854,8 +686,7 @@ export function buildLineupCohort(
           .map((p) => p.playerId)
           .sort()
           .join(',');
-        if (!legal.has(key))
-          legal.set(key, { teamId: 'cohort', displayName: 'Cohort', players: five });
+        if (!legal.has(key)) legal.set(key, { teamId: 'cohort', displayName: 'Cohort', players: five });
       }
       if (legal.size >= count) break;
     }
@@ -865,9 +696,7 @@ export function buildLineupCohort(
 }
 function seededOrder(length: number, namespace: string): number[] {
   const order = Array.from({ length }, (_, index) => index);
-  const offsets = order.map(
-    (value) => fnv1a32(`${namespace}#${String(value)}`) % Math.max(1, order.length),
-  );
+  const offsets = order.map((value) => fnv1a32(`${namespace}#${String(value)}`) % Math.max(1, order.length));
   return order
     .map((value, index) => ({ value, rank: offsets[index] ?? 0 }))
     .sort((a, b) => a.rank - b.rank || a.value - b.value)
@@ -943,10 +772,7 @@ export function projectionCalibrateBase(input: {
     ['net rating MAE', stats.netRatingMae <= targets.gates.netRatingMaeMax],
     ['net rating bias', Math.abs(stats.netRatingBias) <= targets.gates.netRatingBiasMax],
     ['rank correlation', stats.rankCorrelation >= targets.gates.rankCorrelationMin],
-    [
-      'pairwise ordering accuracy',
-      stats.pairwiseOrderingAccuracy >= targets.gates.pairwiseOrderingAccuracyMin,
-    ],
+    ['pairwise ordering accuracy', stats.pairwiseOrderingAccuracy >= targets.gates.pairwiseOrderingAccuracyMin],
   ];
   if (!validate) {
     const enforceGates = gamesPerLineup > 25;
@@ -962,11 +788,7 @@ export function projectionCalibrateBase(input: {
     if (verbose && failures.length > 0) {
       details.push(...failures);
     }
-    return makeReport(
-      'projection calibrate-base',
-      { era: eraId, samples: gamesPerLineup },
-      { details, failures, payload: stats },
-    );
+    return makeReport('projection calibrate-base', { era: eraId, samples: gamesPerLineup }, { details, failures, payload: stats });
   }
   const failures: string[] = [];
   for (const [label, passed] of gateChecks) {
@@ -976,25 +798,10 @@ export function projectionCalibrateBase(input: {
   if (verbose && failures.length > 0) {
     details.push(...failures);
   }
-  return makeReport(
-    'projection validate',
-    { era: eraId, samples: gamesPerLineup },
-    { details, failures, payload: stats },
-  );
+  return makeReport('projection validate', { era: eraId, samples: gamesPerLineup }, { details, failures, payload: stats });
 }
 function summarize(
-  rows: Array<{
-    projected: {
-      ortg: number;
-      drtg: number;
-      net: number;
-    };
-    simulated: {
-      ortg: number;
-      drtg: number;
-      net: number;
-    };
-  }>,
+  rows: Array<{ projected: { ortg: number; drtg: number; net: number }; simulated: { ortg: number; drtg: number; net: number } }>,
   gamesPerLineup: number,
 ): CalibrationStats {
   const projOrtg = rows.map((row) => row.projected.ortg);
@@ -1004,8 +811,7 @@ function summarize(
   const projNet = rows.map((row) => row.projected.net);
   const simNet = rows.map((row) => row.simulated.net);
   const mae = (a: number[], b: number[]) =>
-    a.reduce((sum, value, index) => sum + Math.abs(value - (b[index] ?? 0)), 0) /
-    Math.max(1, a.length);
+    a.reduce((sum, value, index) => sum + Math.abs(value - (b[index] ?? 0)), 0) / Math.max(1, a.length);
   const netBias = mean(projNet) - mean(simNet);
   return {
     lineups: rows.length,
@@ -1035,24 +841,11 @@ export function projectionBenchmark(input: {
   const profile = data.eraProfile(rawEraId);
   const referenceSet = model.references[eraId];
   if (referenceSet === undefined) {
-    return makeReport(
-      'projection benchmark',
-      { era: eraId },
-      { failures: [`no reference set for era ${eraId} in the model artifact`] },
-    );
+    return makeReport('projection benchmark', { era: eraId }, { failures: [`no reference set for era ${eraId} in the model artifact`] });
   }
-  const lineups = buildLineupCohort(
-    data,
-    eraId,
-    Math.max(8, Math.min(64, samples)),
-    'projection-benchmark/lineups',
-  );
+  const lineups = buildLineupCohort(data, eraId, Math.max(8, Math.min(64, samples)), 'projection-benchmark/lineups');
   if (lineups.length === 0) {
-    return makeReport(
-      'projection benchmark',
-      { era: eraId },
-      { failures: ['no legal lineups to benchmark'] },
-    );
+    return makeReport('projection benchmark', { era: eraId }, { failures: ['no legal lineups to benchmark'] });
   }
   for (const lineup of lineups) {
     projectBaseFive({ lineup: lineupInput(lineup.players), eraProfile: profile, model });
@@ -1061,11 +854,7 @@ export function projectionBenchmark(input: {
   for (let round = 0; round < 3; round += 1) {
     for (const lineup of lineups) {
       const start = performance.now();
-      projectBaseFive({
-        lineup: lineupInput(lineup.players),
-        eraProfile: profile,
-        model,
-      });
+      projectBaseFive({ lineup: lineupInput(lineup.players), eraProfile: profile, model });
       timings.push(performance.now() - start);
     }
   }

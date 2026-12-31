@@ -18,22 +18,14 @@
   import FranchiseUniverseReport from './FranchiseUniverseReport.svelte';
   import { UniverseController } from './universe-controller.svelte.js';
   import { provideUniverseController } from './universe-context.js';
-  import {
-    scenarioMetaForId,
-    scenarioMetaOf,
-    themeVarsForScenario,
-  } from './universe-presentation.js';
+  import { scenarioMetaForId, scenarioMetaOf, themeVarsForScenario } from './universe-presentation.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import FranchiseUniverseEntry from './entry/FranchiseUniverseEntry.svelte';
   import { validateUniverseSetup } from './entry/universe-setup.js';
   import type { UniverseKind } from './entry/universe-types.js';
   import './styles/universe.css';
 
-  let {
-    initialVariant = null,
-  }: {
-    initialVariant?: UniverseKind | null;
-  } = $props();
+  let { initialVariant = null }: { initialVariant?: UniverseKind | null } = $props();
 
   let controller = $state.raw<UniverseController | null>(null);
 
@@ -75,17 +67,12 @@
       controller.error = validated.message;
       return;
     }
-    await controller.startUniverse(
-      validated.setup,
-      `${scenarioMetaOf(scenarioId).teamName} — Hot Seat`,
-    );
+    await controller.startUniverse(validated.setup, `${scenarioMetaOf(scenarioId).teamName} — Hot Seat`);
   }
 
   const activeRun = $derived(controller?.run ?? null);
   const activeScenarioId = $derived(activeRun?.header.scenarioId ?? controller?.selectedScenarioId);
-  const backdropMode = $derived<'entry' | 'hub'>(
-    controller?.viewMode === 'hub' && activeRun !== null ? 'hub' : 'entry',
-  );
+  const backdropMode = $derived<'entry' | 'hub'>(controller?.viewMode === 'hub' && activeRun !== null ? 'hub' : 'entry');
   const playback = $derived(controller?.playback ?? null);
   const playbackHomeTeam = $derived(
     playback === null || activeRun === null
@@ -142,11 +129,7 @@
   padding="none"
   class="hs-mode-page px-2 pt-2 pb-[calc(var(--bottom-chrome-height,0px)+1.25rem)] sm:px-3 sm:pt-3 md:px-4 md:pt-3.5 md:pb-10"
 >
-  <div
-    class="hs-root hs-shell"
-    data-scenario={activeScenarioId}
-    style={themeVarsForScenario(activeScenarioId)}
-  >
+  <div class="hs-root hs-shell" data-scenario={activeScenarioId} style={themeVarsForScenario(activeScenarioId)}>
     <FranchiseUniverseArenaBackdrop mode={backdropMode} />
 
     {#if controller?.viewMode !== 'hub'}
@@ -188,9 +171,7 @@
           <Alert tone="danger" title={`${FRANCHISE_UNIVERSE_NAME} failed to load`}>
             {controller.error}
             {#snippet actions()}
-              <Button size="sm" tone="secondary" onclick={() => void controller?.load()}>
-                Retry
-              </Button>
+              <Button size="sm" tone="secondary" onclick={() => void controller?.load()}>Retry</Button>
             {/snippet}
           </Alert>
         {:else if controller.viewMode === 'report' && activeRun !== null}
@@ -224,12 +205,8 @@
             >
               {#snippet header()}
                 <div class="min-w-0">
-                  <p class="m-0 text-xs font-semibold text-[var(--hs-muted)]">
-                    Gamecast · read-only replay
-                  </p>
-                  <h3
-                    class="m-0 font-display text-xl leading-tight font-extrabold break-words uppercase sm:text-2xl"
-                  >
+                  <p class="m-0 text-xs font-semibold text-[var(--hs-muted)]">Gamecast · read-only replay</p>
+                  <h3 class="m-0 font-display text-xl leading-tight font-extrabold break-words uppercase sm:text-2xl">
                     {playback.label}
                   </h3>
                 </div>

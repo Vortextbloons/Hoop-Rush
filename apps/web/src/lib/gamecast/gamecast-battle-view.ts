@@ -1,4 +1,12 @@
-import type { HavocBattleEvent, HavocBattleResult, HavocBattleScoringEntry, HavocHomeAway, HavocParticipantLine, HavocParticipantKind, Position } from '@hoop-rush/data-contracts';
+import type {
+  HavocBattleEvent,
+  HavocBattleResult,
+  HavocBattleScoringEntry,
+  HavocHomeAway,
+  HavocParticipantLine,
+  HavocParticipantKind,
+  Position,
+} from '@hoop-rush/data-contracts';
 import type { GamecastBattleVisibleState } from './gamecast-battle-playback';
 
 export interface GamecastBattleParticipantLine {
@@ -30,10 +38,7 @@ export interface GamecastBattleSideBox {
   lines: GamecastBattleParticipantLine[];
 }
 
-type ParticipantSource = Pick<
-  HavocParticipantLine,
-  'instanceId' | 'displayName' | 'kind' | 'slot' | 'ownerInstanceId'
-> &
+type ParticipantSource = Pick<HavocParticipantLine, 'instanceId' | 'displayName' | 'kind' | 'slot' | 'ownerInstanceId'> &
   Partial<Pick<HavocParticipantLine, 'sourcePlayerId'>>;
 
 const SIDES: readonly HavocHomeAway[] = ['home', 'away'];
@@ -62,13 +67,7 @@ function blankLine(participant: ParticipantSource): GamecastBattleParticipantLin
 }
 
 function fallbackLine(instanceId: string): GamecastBattleParticipantLine {
-  return blankLine({
-    instanceId,
-    displayName: `Instance ${instanceId.slice(-4)}`,
-    kind: 'starter',
-    slot: 'PG',
-    ownerInstanceId: null,
-  });
+  return blankLine({ instanceId, displayName: `Instance ${instanceId.slice(-4)}`, kind: 'starter', slot: 'PG', ownerInstanceId: null });
 }
 
 function finalLine(participant: HavocParticipantLine): GamecastBattleParticipantLine {
@@ -106,10 +105,7 @@ function eventSideOf(event: HavocBattleEvent): HavocHomeAway | null {
   }
 }
 
-function foldEventInto(
-  resolve: (instanceId: string) => GamecastBattleParticipantLine,
-  event: HavocBattleEvent,
-): void {
+function foldEventInto(resolve: (instanceId: string) => GamecastBattleParticipantLine, event: HavocBattleEvent): void {
   switch (event.kind) {
     case 'shot-attempt': {
       const line = resolve(event.shooterInstanceId);
@@ -269,15 +265,11 @@ class LiveBoxFolder implements GamecastBattleLiveBoxFold {
     return this.lines.boxes(this.result, visible);
   }
 }
-export function gamecastBattleLiveBoxFold(
-  result: Pick<HavocBattleResult, 'home' | 'away'>,
-): GamecastBattleLiveBoxFold {
+export function gamecastBattleLiveBoxFold(result: Pick<HavocBattleResult, 'home' | 'away'>): GamecastBattleLiveBoxFold {
   return new LiveBoxFolder(result);
 }
 
-export function gamecastBattleFinalBoxes(
-  result: Pick<HavocBattleResult, 'home' | 'away'>,
-): GamecastBattleSideBox[] {
+export function gamecastBattleFinalBoxes(result: Pick<HavocBattleResult, 'home' | 'away'>): GamecastBattleSideBox[] {
   return SIDES.map((side) => {
     const team = result[side];
     return {

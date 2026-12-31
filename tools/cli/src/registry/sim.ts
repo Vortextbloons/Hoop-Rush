@@ -7,11 +7,7 @@ import type { CommandSpec } from './core.ts';
 export const simCommands: CommandSpec[] = [
   {
     name: 'sim game',
-    options: {
-      input: 'string',
-      seed: 'string',
-      profile: 'string',
-    },
+    options: { input: 'string', seed: 'string', profile: 'string' },
     help: `  sim game               Simulate one game from a fixture with an explicit seed.
                           --input <fixture-id>   equal|strong-medium|strong-weak (default none)
                           --seed <hex>           Explicit game seed (required)
@@ -39,9 +35,7 @@ export const simCommands: CommandSpec[] = [
                           --workers N           Chunks; results never depend on the count`,
     run: async (args) => {
       const { simBatch } = await import('../commands/sim.ts');
-      return simBatch(
-        pickU(args, ['fixture', 'seed-from', 'seed-to', 'samples', 'workers', 'profile']),
-      );
+      return simBatch(pickU(args, ['fixture', 'seed-from', 'seed-to', 'samples', 'workers', 'profile']));
     },
   },
   {
@@ -57,13 +51,7 @@ export const simCommands: CommandSpec[] = [
   },
   {
     name: 'sim challenge',
-    options: {
-      lineup: 'string',
-      seed: 'string',
-      era: 'string',
-      profile: 'string',
-      bracket: 'string',
-    },
+    options: { lineup: 'string', seed: 'string', era: 'string', profile: 'string', bracket: 'string' },
     help: `  sim challenge          Run one complete 82-game challenge against the frozen bracket.
                          --lineup <ref[,...]>  Five players in G,G,F,F,C slot order
                                               (required). Refs are ids or names:
@@ -142,10 +130,7 @@ export const simCommands: CommandSpec[] = [
                          --input <game-input.json> --expected <game-result.json>`,
     run: async (args) => {
       const { replay } = await import('../commands/replay.ts');
-      return replay({
-        input: s(args, 'input'),
-        expected: s(args, 'expected'),
-      });
+      return replay({ input: s(args, 'input'), expected: s(args, 'expected') });
     },
   },
 ];

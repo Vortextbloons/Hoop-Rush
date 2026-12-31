@@ -31,72 +31,14 @@ import { ageLookForAge, buildTagFor, eraFilterForYear, seededRngSeed } from './u
 
 export type { PortraitDealRecord, PortraitDeckState } from '@hoop-rush/data-contracts';
 
-export const REGION_BUCKET_FALLBACK_ORDER: Readonly<
-  Record<PortraitRegionBucket, readonly PortraitRegionBucket[]>
-> = {
-  'north-american': [
-    'north-american',
-    'african',
-    'latino',
-    'european',
-    'mediterranean',
-    'pacific-islander',
-    'east-asian',
-  ],
-  african: [
-    'african',
-    'north-american',
-    'latino',
-    'european',
-    'mediterranean',
-    'pacific-islander',
-    'east-asian',
-  ],
-  european: [
-    'european',
-    'north-american',
-    'mediterranean',
-    'latino',
-    'african',
-    'pacific-islander',
-    'east-asian',
-  ],
-  mediterranean: [
-    'mediterranean',
-    'european',
-    'latino',
-    'north-american',
-    'african',
-    'pacific-islander',
-    'east-asian',
-  ],
-  latino: [
-    'latino',
-    'north-american',
-    'mediterranean',
-    'european',
-    'african',
-    'pacific-islander',
-    'east-asian',
-  ],
-  'east-asian': [
-    'east-asian',
-    'north-american',
-    'pacific-islander',
-    'european',
-    'latino',
-    'african',
-    'mediterranean',
-  ],
-  'pacific-islander': [
-    'pacific-islander',
-    'north-american',
-    'east-asian',
-    'latino',
-    'european',
-    'african',
-    'mediterranean',
-  ],
+export const REGION_BUCKET_FALLBACK_ORDER: Readonly<Record<PortraitRegionBucket, readonly PortraitRegionBucket[]>> = {
+  'north-american': ['north-american', 'african', 'latino', 'european', 'mediterranean', 'pacific-islander', 'east-asian'],
+  african: ['african', 'north-american', 'latino', 'european', 'mediterranean', 'pacific-islander', 'east-asian'],
+  european: ['european', 'north-american', 'mediterranean', 'latino', 'african', 'pacific-islander', 'east-asian'],
+  mediterranean: ['mediterranean', 'european', 'latino', 'north-american', 'african', 'pacific-islander', 'east-asian'],
+  latino: ['latino', 'north-american', 'mediterranean', 'european', 'african', 'pacific-islander', 'east-asian'],
+  'east-asian': ['east-asian', 'north-american', 'pacific-islander', 'european', 'latino', 'african', 'mediterranean'],
+  'pacific-islander': ['pacific-islander', 'north-american', 'east-asian', 'latino', 'european', 'african', 'mediterranean'],
 };
 export const HERITAGE_FALLBACK_ORDER = REGION_BUCKET_FALLBACK_ORDER;
 
@@ -168,17 +110,12 @@ export function lotteryPickCountFor(classSize: number): number {
 
 export function createPortraitDeckState(cooldownYears = 22): PortraitDeckState {
   if (!Number.isInteger(cooldownYears) || cooldownYears < 20 || cooldownYears > 25) {
-    throw new Error(
-      `portrait deck cooldownYears must be an integer between 20 and 25 (got ${String(cooldownYears)})`,
-    );
+    throw new Error(`portrait deck cooldownYears must be an integer between 20 and 25 (got ${String(cooldownYears)})`);
   }
   return portraitDeckStateSchema.parse({ cooldownYears, deals: [] });
 }
 
-export function retirePortraitDealsBeforeYear(
-  state: PortraitDeckState,
-  classYear: number,
-): PortraitDeckState {
+export function retirePortraitDealsBeforeYear(state: PortraitDeckState, classYear: number): PortraitDeckState {
   const deals = state.deals.map((deal) => {
     if (deal.retiredYear === null && deal.retireAtYear <= classYear) {
       return { ...deal, retiredYear: deal.retireAtYear };
@@ -193,11 +130,7 @@ function isDealActiveAtYear(deal: PortraitDealRecord, classYear: number): boolea
   return deal.classYear <= classYear && endYear > classYear;
 }
 
-function isDealOnCooldownAtYear(
-  deal: PortraitDealRecord,
-  classYear: number,
-  cooldownYears: number,
-): boolean {
+function isDealOnCooldownAtYear(deal: PortraitDealRecord, classYear: number, cooldownYears: number): boolean {
   if (isDealActiveAtYear(deal, classYear)) return true;
   const endYear = deal.retiredYear ?? deal.retireAtYear;
   return classYear - endYear < cooldownYears;
@@ -235,12 +168,7 @@ function swagProfileOf(candidate: PortraitDealCandidate): SwagProfile {
     usageRate >= 24 ||
     threePointRate >= 32 ||
     driveRate >= 24;
-  return {
-    ruggedBig,
-    flashyScorer,
-    lottery: candidate.pickRank <= 5,
-    isUnicorn: candidate.isUnicorn,
-  };
+  return { ruggedBig, flashyScorer, lottery: candidate.pickRank <= 5, isUnicorn: candidate.isUnicorn };
 }
 
 function collarWeightsFor(profile: SwagProfile): number[] {
@@ -311,25 +239,11 @@ export function rollPortraitRecipe(input: {
   readonly slot: PortraitDeckSlot;
   readonly candidate: PortraitDealCandidate;
 }): ProspectPortraitDescriptor['recipe'] {
-  const rng = createRng(
-    seededRngSeed(input.seed, 'recipe', input.candidate.classYear, input.candidate.prospectId),
-  );
+  const rng = createRng(seededRngSeed(input.seed, 'recipe', input.candidate.classYear, input.candidate.prospectId));
   const profile = swagProfileOf(input.candidate);
-  const cropVariant = rollWeighted<PortraitCropVariant>(
-    rng,
-    PORTRAIT_CROP_VARIANTS,
-    cropWeightsFor(profile),
-  );
-  const collarVibe = rollWeighted<PortraitCollarVibe>(
-    rng,
-    PORTRAIT_COLLAR_VIBES,
-    collarWeightsFor(profile),
-  );
-  const lightingMood = rollWeighted<PortraitLightingMood>(
-    rng,
-    PORTRAIT_LIGHTING_MOODS,
-    lightingWeightsFor(profile),
-  );
+  const cropVariant = rollWeighted<PortraitCropVariant>(rng, PORTRAIT_CROP_VARIANTS, cropWeightsFor(profile));
+  const collarVibe = rollWeighted<PortraitCollarVibe>(rng, PORTRAIT_COLLAR_VIBES, collarWeightsFor(profile));
+  const lightingMood = rollWeighted<PortraitLightingMood>(rng, PORTRAIT_LIGHTING_MOODS, lightingWeightsFor(profile));
   return {
     mirror: input.slot.symmetrical && rng.chance(0.38),
     cropVariant,
@@ -378,14 +292,11 @@ function emptyFallbackCounts(): Record<PortraitFallbackReason, number> {
 export function dealClassPortraits(input: DealClassPortraitsInput): DealClassPortraitsResult {
   const cooldownYears = input.cooldownYears ?? input.state.cooldownYears;
   if (!Number.isInteger(cooldownYears) || cooldownYears < 20 || cooldownYears > 25) {
-    throw new Error(
-      `portrait deck cooldownYears must be an integer between 20 and 25 (got ${String(cooldownYears)})`,
-    );
+    throw new Error(`portrait deck cooldownYears must be an integer between 20 and 25 (got ${String(cooldownYears)})`);
   }
   const sortedCandidates = [...input.candidates].sort(
     (left, right) =>
-      left.pickRank - right.pickRank ||
-      (left.prospectId < right.prospectId ? -1 : left.prospectId > right.prospectId ? 1 : 0),
+      left.pickRank - right.pickRank || (left.prospectId < right.prospectId ? -1 : left.prospectId > right.prospectId ? 1 : 0),
   );
   const deals = [...input.state.deals];
   const descriptors = new Map<string, ProspectPortraitDescriptor>();
@@ -402,21 +313,16 @@ export function dealClassPortraits(input: DealClassPortraitsInput): DealClassPor
   let cooldownRelaxedDeals = 0;
   let activeCollisionForcedDeals = 0;
 
-  const tierSlots = (tier: 'standard' | 'hero'): PortraitDeckSlot[] =>
-    input.manifest.slots.filter((slot) => slot.tier === tier);
+  const tierSlots = (tier: 'standard' | 'hero'): PortraitDeckSlot[] => input.manifest.slots.filter((slot) => slot.tier === tier);
 
   for (const candidate of sortedCandidates) {
     if (candidate.isUnicorn && candidate.pickRank > 3) {
-      throw new Error(
-        `portrait deck: unicorn ${candidate.prospectId} must be a top-3 pick (got #${String(candidate.pickRank)})`,
-      );
+      throw new Error(`portrait deck: unicorn ${candidate.prospectId} must be a top-3 pick (got #${String(candidate.pickRank)})`);
     }
     const tier = candidate.isUnicorn ? 'hero' : 'standard';
     const allTierSlots = tierSlots(tier);
     if (allTierSlots.length === 0) {
-      throw new Error(
-        `portrait deck: manifest has no ${tier} portrait slots for ${candidate.prospectId}`,
-      );
+      throw new Error(`portrait deck: manifest has no ${tier} portrait slots for ${candidate.prospectId}`);
     }
     const buildVibe = buildTagFor(candidate.primaryPosition, candidate.heightInches);
     const ageLook = ageLookForAge(candidate.age);
@@ -426,18 +332,11 @@ export function dealClassPortraits(input: DealClassPortraitsInput): DealClassPor
     const ageOrder = AGE_FALLBACK_ORDER[ageLook];
     const seed = seededRngSeed(input.seed, 'portrait', candidate.classYear, candidate.prospectId);
     const sameClassLotteryFamilies = new Set(
-      deals
-        .filter((deal) => deal.classYear === candidate.classYear && deal.lotteryPick)
-        .map((deal) => deal.familyPoolTag),
+      deals.filter((deal) => deal.classYear === candidate.classYear && deal.lotteryPick).map((deal) => deal.familyPoolTag),
     );
     const activeDivisionStarterFamilies = new Set(
       deals
-        .filter(
-          (deal) =>
-            deal.division === candidate.division &&
-            deal.projectedStarter &&
-            isDealActiveAtYear(deal, candidate.classYear),
-        )
+        .filter((deal) => deal.division === candidate.division && deal.projectedStarter && isDealActiveAtYear(deal, candidate.classYear))
         .map((deal) => deal.familyPoolTag),
     );
     const priorDealsByPortrait = new Map<string, PortraitDealRecord[]>();
@@ -449,18 +348,13 @@ export function dealClassPortraits(input: DealClassPortraitsInput): DealClassPor
 
     const evaluateSlot = (slot: PortraitDeckSlot): SlotEvaluation => {
       const prior = priorDealsByPortrait.get(slot.portraitId) ?? [];
-      const lastDealYear =
-        prior.length === 0 ? -1 : Math.max(...prior.map((deal) => deal.classYear));
+      const lastDealYear = prior.length === 0 ? -1 : Math.max(...prior.map((deal) => deal.classYear));
       return {
         slot,
         buildRank: buildOrder.indexOf(slot.buildVibe),
         regionRank: regionOrder.indexOf(slot.regionBucket),
         ageRank: ageOrder.indexOf(slot.ageLook),
-        bloodlineRank:
-          candidate.bloodlineParentFamily !== null &&
-          slot.familyPoolTag === candidate.bloodlineParentFamily
-            ? 0
-            : 1,
+        bloodlineRank: candidate.bloodlineParentFamily !== null && slot.familyPoolTag === candidate.bloodlineParentFamily ? 0 : 1,
         unusedRank: prior.length === 0 ? 0 : 1,
         lastDealYear,
         tieBreaker: fnv1a32(`${seed}|${slot.portraitId}`) >>> 0,
@@ -481,25 +375,16 @@ export function dealClassPortraits(input: DealClassPortraitsInput): DealClassPor
       options: { readonly enforceActive: boolean; readonly enforceCooldown: boolean },
     ): boolean => {
       const prior = priorDealsByPortrait.get(slot.portraitId) ?? [];
-      if (
-        options.enforceActive &&
-        prior.some((deal) => isDealActiveAtYear(deal, candidate.classYear))
-      ) {
+      if (options.enforceActive && prior.some((deal) => isDealActiveAtYear(deal, candidate.classYear))) {
         return false;
       }
-      if (
-        options.enforceCooldown &&
-        prior.some((deal) => isDealOnCooldownAtYear(deal, candidate.classYear, cooldownYears))
-      ) {
+      if (options.enforceCooldown && prior.some((deal) => isDealOnCooldownAtYear(deal, candidate.classYear, cooldownYears))) {
         return false;
       }
       return true;
     };
 
-    const pickBest = (
-      predicate: (slot: PortraitDeckSlot) => boolean,
-      mode: 'standard' | 'oldest-first',
-    ): SlotEvaluation | null => {
+    const pickBest = (predicate: (slot: PortraitDeckSlot) => boolean, mode: 'standard' | 'oldest-first'): SlotEvaluation | null => {
       const pool = allTierSlots.filter(predicate).map(evaluateSlot);
       if (pool.length === 0) return null;
       pool.sort((left, right) => {
@@ -563,9 +448,7 @@ export function dealClassPortraits(input: DealClassPortraitsInput): DealClassPor
     if (chosen === null) {
       chosen = pickBest(
         (slot) =>
-          slot.buildVibe !== buildVibe &&
-          guardsAllow(slot, true) &&
-          availableAllow(slot, { enforceActive: true, enforceCooldown: true }),
+          slot.buildVibe !== buildVibe && guardsAllow(slot, true) && availableAllow(slot, { enforceActive: true, enforceCooldown: true }),
         'standard',
       );
       if (chosen !== null) {
@@ -577,10 +460,7 @@ export function dealClassPortraits(input: DealClassPortraitsInput): DealClassPor
 
     // 5. Relax same-class / same-division lookalike guards, still active-safe and cooled down.
     if (chosen === null) {
-      chosen = pickBest(
-        (slot) => availableAllow(slot, { enforceActive: true, enforceCooldown: true }),
-        'oldest-first',
-      );
+      chosen = pickBest((slot) => availableAllow(slot, { enforceActive: true, enforceCooldown: true }), 'oldest-first');
       if (chosen !== null) {
         if (chosen.slot.buildVibe !== buildVibe) reasons.add('build-vibe-relaxed');
         if (chosen.slot.ageLook !== ageLook) reasons.add('age-look-relaxed');
@@ -591,10 +471,7 @@ export function dealClassPortraits(input: DealClassPortraitsInput): DealClassPor
 
     // 6. Fall back to the oldest non-active ID, relaxing cooldown with a diagnostic.
     if (chosen === null) {
-      chosen = pickBest(
-        (slot) => availableAllow(slot, { enforceActive: true, enforceCooldown: false }),
-        'oldest-first',
-      );
+      chosen = pickBest((slot) => availableAllow(slot, { enforceActive: true, enforceCooldown: false }), 'oldest-first');
       if (chosen !== null) {
         if (chosen.slot.buildVibe !== buildVibe) reasons.add('build-vibe-relaxed');
         if (chosen.slot.ageLook !== ageLook) reasons.add('age-look-relaxed');
@@ -616,18 +493,13 @@ export function dealClassPortraits(input: DealClassPortraitsInput): DealClassPor
     }
 
     if (chosen === null) {
-      throw new Error(
-        `portrait deck: no ${tier} slot could be assigned to ${candidate.prospectId} (${String(candidate.classYear)})`,
-      );
+      throw new Error(`portrait deck: no ${tier} slot could be assigned to ${candidate.prospectId} (${String(candidate.classYear)})`);
     }
 
     const slot = chosen.slot;
     const fallbackReasons = canonicalReasons(reasons);
     const recipe = rollPortraitRecipe({ seed: input.seed, slot, candidate });
-    const bloodlinePoolTag =
-      candidate.bloodlineParentFamily === null
-        ? null
-        : `bloodline:${candidate.bloodlineParentFamily}`.slice(0, 64);
+    const bloodlinePoolTag = candidate.bloodlineParentFamily === null ? null : `bloodline:${candidate.bloodlineParentFamily}`.slice(0, 64);
     const descriptor: ProspectPortraitDescriptor = {
       portraitId: slot.portraitId,
       tier: slot.tier,
@@ -644,10 +516,7 @@ export function dealClassPortraits(input: DealClassPortraitsInput): DealClassPor
     };
     descriptors.set(candidate.prospectId, descriptor);
     if (slot.tier === 'hero') heroDeals += 1;
-    if (
-      candidate.bloodlineParentFamily !== null &&
-      slot.familyPoolTag === candidate.bloodlineParentFamily
-    ) {
+    if (candidate.bloodlineParentFamily !== null && slot.familyPoolTag === candidate.bloodlineParentFamily) {
       bloodlineLookalikeMatches += 1;
     }
     if (everDealt.has(slot.portraitId)) recycledSlots += 1;
@@ -717,19 +586,9 @@ export function countPortraitDeckTags(manifest: PortraitDeckManifest): {
 } {
   const byBuildVibe: Record<PortraitBuildVibe, number> = { guard: 0, wing: 0, big: 0 };
   const byAgeLook: Record<PortraitAgeLook, number> = { rookie: 0, prime: 0, vet: 0 };
-  const byRegionBucket = Object.fromEntries(
-    PORTRAIT_REGION_BUCKETS.map((bucket) => [bucket, 0]),
-  ) as Record<PortraitRegionBucket, number>;
-  const byStyleTag = Object.fromEntries(PORTRAIT_STYLE_TAGS.map((tag) => [tag, 0])) as Record<
-    PortraitStyleTag,
-    number
-  >;
-  const bySourceKind: Record<PortraitSourceKind, number> = {
-    deck: 0,
-    'local-upload': 0,
-    'one-time-ai': 0,
-    'external-pack-ref': 0,
-  };
+  const byRegionBucket = Object.fromEntries(PORTRAIT_REGION_BUCKETS.map((bucket) => [bucket, 0])) as Record<PortraitRegionBucket, number>;
+  const byStyleTag = Object.fromEntries(PORTRAIT_STYLE_TAGS.map((tag) => [tag, 0])) as Record<PortraitStyleTag, number>;
+  const bySourceKind: Record<PortraitSourceKind, number> = { deck: 0, 'local-upload': 0, 'one-time-ai': 0, 'external-pack-ref': 0 };
   let standard = 0;
   let hero = 0;
   let symmetricalSlots = 0;

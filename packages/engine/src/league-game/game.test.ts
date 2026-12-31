@@ -1,8 +1,29 @@
 import { describe, expect, it } from 'bun:test';
 import { fullCourtGameResultSchema, fullCourtTapeEventSchema, type FullCourtCoachingRule } from '@hoop-rush/data-contracts';
 import { createEngineContext } from '../sim/kernel.ts';
-import { checkFullCourtGameResult, fullCourtGameDigest, fullCourtPlayerSecondCeiling, fullCourtStreamSeed, fullCourtTeamSeconds, runFullCourtGame, simulateFullCourtGame, simulateRecordedFullCourtGame, type FullCourtGameResult, type FullCourtPlayerLine } from './game.ts';
-import { FULL_COURT_FOUL_LIMIT, FULL_COURT_MAX_ROSTER, FULL_COURT_MIN_ROSTER, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS, FullCourtSetupError, allocateSeconds, resolveRotationPlan, unitNameForPlayerIds } from './rotation.ts';
+import {
+  checkFullCourtGameResult,
+  fullCourtGameDigest,
+  fullCourtPlayerSecondCeiling,
+  fullCourtStreamSeed,
+  fullCourtTeamSeconds,
+  runFullCourtGame,
+  simulateFullCourtGame,
+  simulateRecordedFullCourtGame,
+  type FullCourtGameResult,
+  type FullCourtPlayerLine,
+} from './game.ts';
+import {
+  FULL_COURT_FOUL_LIMIT,
+  FULL_COURT_MAX_ROSTER,
+  FULL_COURT_MIN_ROSTER,
+  FULL_COURT_REGULATION_SECONDS,
+  FULL_COURT_REGULATION_TEAM_SECONDS,
+  FullCourtSetupError,
+  allocateSeconds,
+  resolveRotationPlan,
+  unitNameForPlayerIds,
+} from './rotation.ts';
 import { availabilityOf, fullCourtTestInput, fullCourtTestRoster, fullCourtTestSeed, staminaOf } from './game-test-support.ts';
 
 const ctx = createEngineContext();
@@ -22,10 +43,7 @@ function benchPlayers(result: FullCourtGameResult, side: 'home' | 'away'): FullC
 describe('full court game accounting', () => {
   it('accounts for exactly 240 player-minutes per side in regulation', () => {
     const roster = fullCourtTestRoster('acct', 9);
-    const result = simulateFullCourtGame(
-      fullCourtTestInput({ seed: 'acct', homeRoster: roster }),
-      ctx,
-    );
+    const result = simulateFullCourtGame(fullCourtTestInput({ seed: 'acct', homeRoster: roster }), ctx);
     expect(result.overtimePeriods).toBe(0);
     expect(result.home.liveSeconds).toBe(FULL_COURT_REGULATION_SECONDS);
     expect(result.home.teamSeconds).toBe(FULL_COURT_REGULATION_TEAM_SECONDS);
@@ -52,14 +70,7 @@ describe('full court game accounting', () => {
     const awayRoster = fullCourtTestRoster('ot-away', 8, () => ({ rating: 74 }));
     let found: FullCourtGameResult | null = null;
     for (let attempt = 0; attempt < 400 && found === null; attempt += 1) {
-      const candidate = simulateFullCourtGame(
-        fullCourtTestInput({
-          seed: `ot-${String(attempt)}`,
-          homeRoster: roster,
-          awayRoster,
-        }),
-        ctx,
-      );
+      const candidate = simulateFullCourtGame(fullCourtTestInput({ seed: `ot-${String(attempt)}`, homeRoster: roster, awayRoster }), ctx);
       if (candidate.overtimePeriods > 0) found = candidate;
     }
     expect(found, 'expected an overtime game within 400 seeds').not.toBeNull();
@@ -72,10 +83,7 @@ describe('full court game accounting', () => {
 
   it('reconciles lineup stints to team totals and points', () => {
     const roster = fullCourtTestRoster('stints', 10);
-    const result = simulateFullCourtGame(
-      fullCourtTestInput({ seed: 'stints', homeRoster: roster }),
-      ctx,
-    );
+    const result = simulateFullCourtGame(fullCourtTestInput({ seed: 'stints', homeRoster: roster }), ctx);
     for (const side of ['home', 'away'] as const) {
       const team = result[side];
       const stintSeconds = team.stints.reduce((sum, stint) => sum + stint.seconds, 0);
@@ -105,20 +113,14 @@ describe('full court game accounting', () => {
       targets[player.playerId] = minutes[index] ?? 0;
     });
     const result = simulateFullCourtGame(
-      fullCourtTestInput({
-        seed: 'ceiling',
-        homeRoster: roster,
-        homeRotation: { minuteTargets: targets },
-      }),
+      fullCourtTestInput({ seed: 'ceiling', homeRoster: roster, homeRotation: { minuteTargets: targets } }),
       ctx,
     );
     const ceiling = fullCourtPlayerSecondCeiling(result.overtimePeriods);
     for (const player of playersOf(result, 'home')) {
       expect(player.seconds).toBeLessThanOrEqual(ceiling);
     }
-    expect(result.home.disqualifications).toBe(
-      result.home.players.filter((player) => player.foulsOut).length,
-    );
+    expect(result.home.disqualifications).toBe(result.home.players.filter((player) => player.foulsOut).length);
     const bench = benchPlayers(result, 'home');
     expect(bench.length).toBeGreaterThan(0);
     const benchSeconds = bench.reduce((sum, player) => sum + player.seconds, 0);
@@ -138,11 +140,7 @@ describe('full court game accounting', () => {
       targets[player.playerId] = index < 5 ? 30 : 22.5;
     });
     const result = simulateFullCourtGame(
-      fullCourtTestInput({
-        seed: 'stintchange',
-        homeRoster: roster,
-        homeRotation: { minuteTargets: targets },
-      }),
+      fullCourtTestInput({ seed: 'stintchange', homeRoster: roster, homeRotation: { minuteTargets: targets } }),
       ctx,
     );
     expect(result.home.stints.length).toBeGreaterThan(1);
@@ -158,10 +156,7 @@ describe('full court game accounting', () => {
 
   it('attributes each stint to the five on the floor when the points were scored', () => {
     const roster = fullCourtTestRoster('attribution', 9, () => ({ rating: 72 }));
-    const result = simulateFullCourtGame(
-      fullCourtTestInput({ seed: 'attribution', homeRoster: roster }),
-      ctx,
-    );
+    const result = simulateFullCourtGame(fullCourtTestInput({ seed: 'attribution', homeRoster: roster }), ctx);
     for (const stint of result.home.stints) {
       expect(stint.points).toBeGreaterThanOrEqual(0);
       expect(stint.possessions).toBeGreaterThanOrEqual(0);
@@ -178,38 +173,19 @@ describe('full court game accounting', () => {
     const roster = fullCourtTestRoster('scheduled', 10, () => ({ rating: 74 }));
     const startingFive = roster.slice(0, 5).map((player) => player.playerId);
     const playerIds = roster.slice(5).map((player) => player.playerId);
-    const rotation = {
-      startingFive,
-      minuteTargets: Object.fromEntries(roster.map((player) => [player.playerId, 24])),
-    };
+    const rotation = { startingFive, minuteTargets: Object.fromEntries(roster.map((player) => [player.playerId, 24])) };
     const input = fullCourtTestInput({
       seed: 'scheduled',
       homeRoster: roster,
-      homeRotation: {
-        ...rotation,
-        units: [{ name: 'Bench five', playerIds, plannedMinutes: 3 }],
-      },
+      homeRotation: { ...rotation, units: [{ name: 'Bench five', playerIds, plannedMinutes: 3 }] },
     });
-    const baseline = simulateFullCourtGame(
-      fullCourtTestInput({
-        seed: 'scheduled',
-        homeRoster: roster,
-        homeRotation: rotation,
-      }),
-      ctx,
-    );
+    const baseline = simulateFullCourtGame(fullCourtTestInput({ seed: 'scheduled', homeRoster: roster, homeRotation: rotation }), ctx);
     const { result, tape } = simulateRecordedFullCourtGame(input, ctx);
     expect(fullCourtGameDigest(result)).toBe(fullCourtGameDigest(baseline));
-    expect(result.home.units).toEqual([
-      { name: 'Bench five', rosterIndices: [5, 6, 7, 8, 9], plannedMinutes: 3 },
-    ]);
-    expect(
-      tape.some((event) => event.kind === 'substitution' && event.reason === 'coach-rule'),
-    ).toBe(false);
+    expect(result.home.units).toEqual([{ name: 'Bench five', rosterIndices: [5, 6, 7, 8, 9], plannedMinutes: 3 }]);
+    expect(tape.some((event) => event.kind === 'substitution' && event.reason === 'coach-rule')).toBe(false);
     expect(checkFullCourtGameResult(result)).toEqual([]);
-    expect(fullCourtGameDigest(result)).toBe(
-      fullCourtGameDigest(simulateFullCourtGame(input, ctx)),
-    );
+    expect(fullCourtGameDigest(result)).toBe(fullCourtGameDigest(simulateFullCourtGame(input, ctx)));
   });
 
   it('records configured named units without changing the seeded game result', () => {
@@ -217,18 +193,12 @@ describe('full court game accounting', () => {
     const startingFive = roster.slice(0, 5).map((player) => player.playerId);
     const minuteTargets = Object.fromEntries(roster.map((player) => [player.playerId, 30]));
     const rotation = { startingFive, minuteTargets };
-    const baseline = simulateFullCourtGame(
-      fullCourtTestInput({ seed: 'namedunits', homeRoster: roster, homeRotation: rotation }),
-      ctx,
-    );
+    const baseline = simulateFullCourtGame(fullCourtTestInput({ seed: 'namedunits', homeRoster: roster, homeRotation: rotation }), ctx);
     const withUnits = simulateFullCourtGame(
       fullCourtTestInput({
         seed: 'namedunits',
         homeRoster: roster,
-        homeRotation: {
-          ...rotation,
-          units: [{ name: 'Opening Five', playerIds: startingFive }],
-        },
+        homeRotation: { ...rotation, units: [{ name: 'Opening Five', playerIds: startingFive }] },
       }),
       ctx,
     );
@@ -249,10 +219,7 @@ describe('full court game accounting', () => {
 
   it('keeps five eligible players on the floor through disqualifications', () => {
     const roster = fullCourtTestRoster('fouls', 8, () => ({ rating: 74, foulRate: 60 }));
-    const result = simulateFullCourtGame(
-      fullCourtTestInput({ seed: 'fouls', homeRoster: roster }),
-      ctx,
-    );
+    const result = simulateFullCourtGame(fullCourtTestInput({ seed: 'fouls', homeRoster: roster }), ctx);
     for (const stint of result.home.stints) {
       expect(stint.playerIds).toHaveLength(FULL_COURT_MIN_ROSTER);
     }
@@ -265,20 +232,11 @@ describe('full court game accounting', () => {
   });
 
   it('charges a technical for the sixth foul when the roster has no replacement', () => {
-    const roster = fullCourtTestRoster('stuck', FULL_COURT_MIN_ROSTER, () => ({
-      rating: 74,
-      foulRate: 100,
-    }));
+    const roster = fullCourtTestRoster('stuck', FULL_COURT_MIN_ROSTER, () => ({ rating: 74, foulRate: 100 }));
     let recorded: ReturnType<typeof simulateRecordedFullCourtGame> | null = null;
     for (let attempt = 15; attempt < 115 && recorded === null; attempt += 1) {
-      const candidate = simulateRecordedFullCourtGame(
-        fullCourtTestInput({ seed: `stuck-${String(attempt)}`, homeRoster: roster }),
-        ctx,
-      );
-      if (
-        candidate.result.home.players.some((entry) => entry.emergencyContinuation) &&
-        candidate.result.home.technicalFouls === 1
-      ) {
+      const candidate = simulateRecordedFullCourtGame(fullCourtTestInput({ seed: `stuck-${String(attempt)}`, homeRoster: roster }), ctx);
+      if (candidate.result.home.players.some((entry) => entry.emergencyContinuation) && candidate.result.home.technicalFouls === 1) {
         recorded = candidate;
       }
     }
@@ -288,10 +246,7 @@ describe('full court game accounting', () => {
     const player = result.home.players.find((entry) => entry.emergencyContinuation);
     expect(player?.fouls).toBe(FULL_COURT_FOUL_LIMIT);
     expect(result.home.technicalFouls).toBe(1);
-    expect(tape.find((event) => event.kind === 'technical')).toMatchObject({
-      againstPlayerId: player?.playerId,
-      side: 1,
-    });
+    expect(tape.find((event) => event.kind === 'technical')).toMatchObject({ againstPlayerId: player?.playerId, side: 1 });
     let homeScore = 0;
     let awayScore = 0;
     const largestDeficit = { home: 0, away: 0 };
@@ -312,12 +267,7 @@ describe('full court game accounting', () => {
 });
 
 function controlledDiagnosticsResult(seed: string, prefix: string): Mutable<FullCourtGameResult> {
-  const result = mutableClone(
-    simulateFullCourtGame(
-      fullCourtTestInput({ seed, homeRoster: fullCourtTestRoster(prefix, 9) }),
-      ctx,
-    ),
-  );
+  const result = mutableClone(simulateFullCourtGame(fullCourtTestInput({ seed, homeRoster: fullCourtTestRoster(prefix, 9) }), ctx));
   for (const side of ['home', 'away'] as const) {
     const team = result[side];
     for (const player of team.players) {
@@ -374,10 +324,7 @@ describe('full court diagnostics parity', () => {
 
 describe('full court determinism and recording', () => {
   it('repeats the identical result and digest for the same seed', () => {
-    const input = fullCourtTestInput({
-      seed: 'determinism',
-      homeRoster: fullCourtTestRoster('det', 9),
-    });
+    const input = fullCourtTestInput({ seed: 'determinism', homeRoster: fullCourtTestRoster('det', 9) });
     const first = simulateFullCourtGame(input, ctx);
     const second = simulateFullCourtGame(input, ctx);
     expect(fullCourtGameDigest(first)).toBe(fullCourtGameDigest(second));
@@ -388,20 +335,14 @@ describe('full court determinism and recording', () => {
     const roster = fullCourtTestRoster('seeds', 9);
     const digests = new Set<string>();
     for (let index = 0; index < 6; index += 1) {
-      const result = simulateFullCourtGame(
-        fullCourtTestInput({ seed: `seeds-${String(index)}`, homeRoster: roster }),
-        ctx,
-      );
+      const result = simulateFullCourtGame(fullCourtTestInput({ seed: `seeds-${String(index)}`, homeRoster: roster }), ctx);
       digests.add(fullCourtGameDigest(result));
     }
     expect(digests.size).toBe(6);
   });
 
   it('recording is opt-in and never changes the canonical result', () => {
-    const input = fullCourtTestInput({
-      seed: 'recording',
-      homeRoster: fullCourtTestRoster('rec', 10),
-    });
+    const input = fullCourtTestInput({ seed: 'recording', homeRoster: fullCourtTestRoster('rec', 10) });
     const plain = runFullCourtGame(input, ctx);
     const recorded = simulateRecordedFullCourtGame(input, ctx);
     expect(plain.tape).toBeNull();
@@ -454,32 +395,17 @@ describe('full court determinism and recording', () => {
         scoreMarginMax: 40,
         lineup: ids.slice(4),
       },
-      {
-        ruleId: 'foul-trouble',
-        kind: 'foul-trouble',
-        playerId: ids[0] ?? '',
-        foulLimit: 1,
-      },
+      { ruleId: 'foul-trouble', kind: 'foul-trouble', playerId: ids[0] ?? '', foulLimit: 1 },
     ];
-    const input = fullCourtTestInput({
-      seed: 'rule-game',
-      homeRoster: roster,
-      homeRotation: { startingFive: ids.slice(0, 5), rules },
-    });
+    const input = fullCourtTestInput({ seed: 'rule-game', homeRoster: roster, homeRotation: { startingFive: ids.slice(0, 5), rules } });
     const baseline = simulateRecordedFullCourtGame(
-      fullCourtTestInput({
-        seed: 'rule-game',
-        homeRoster: roster,
-        homeRotation: { startingFive: ids.slice(0, 5) },
-      }),
+      fullCourtTestInput({ seed: 'rule-game', homeRoster: roster, homeRotation: { startingFive: ids.slice(0, 5) } }),
       ctx,
     );
     const { result, tape } = simulateRecordedFullCourtGame(input, ctx);
     expect(result).toEqual(baseline.result);
     expect(tape).toEqual(baseline.tape);
-    expect(
-      tape.some((event) => event.kind === 'substitution' && event.reason === 'coach-rule'),
-    ).toBe(false);
+    expect(tape.some((event) => event.kind === 'substitution' && event.reason === 'coach-rule')).toBe(false);
     expect(checkFullCourtGameResult(result)).toEqual([]);
     const replay = simulateRecordedFullCourtGame(input, ctx);
     expect(fullCourtGameDigest(replay.result)).toBe(fullCourtGameDigest(result));
@@ -487,10 +413,7 @@ describe('full court determinism and recording', () => {
   });
 
   it('limits tactical substitutions within a period to dead-ball trips', () => {
-    const input = fullCourtTestInput({
-      seed: 'tactical-substitution-window',
-      homeRoster: fullCourtTestRoster('subs', 10),
-    });
+    const input = fullCourtTestInput({ seed: 'tactical-substitution-window', homeRoster: fullCourtTestRoster('subs', 10) });
     const { tape } = simulateRecordedFullCourtGame(input, ctx);
     let liveStart: string | null = null;
     let observed = 0;
@@ -510,12 +433,8 @@ describe('full court determinism and recording', () => {
       fullCourtTestInput({ seed: 'quarter-openers', homeRoster: fullCourtTestRoster('tip', 8) }),
       ctx,
     );
-    const openingSides = [0, 1, 2, 3].map((period) =>
-      tape.find((event) => event.kind === 'trip' && event.period === period),
-    );
-    const [first, second, third, fourth] = openingSides.map((event) =>
-      event?.kind === 'trip' ? event.offense : undefined,
-    );
+    const openingSides = [0, 1, 2, 3].map((period) => tape.find((event) => event.kind === 'trip' && event.period === period));
+    const [first, second, third, fourth] = openingSides.map((event) => (event?.kind === 'trip' ? event.offense : undefined));
     expect(first).toBeDefined();
     expect(second).toBeDefined();
     expect(second).not.toBe(first);
@@ -570,9 +489,7 @@ describe('full court fatigue', () => {
     const spentLate = (spent[2] ?? 0) + (spent[3] ?? 0);
     expect(spentLate).toBeLessThan(0);
     expect(spentLate).toBeLessThan(freshLate - 3);
-    expect(spentLate - (spent[0] ?? 0) + (spent[1] ?? 0)).toBeLessThan(
-      freshLate - (fresh[0] ?? 0) + (fresh[1] ?? 0),
-    );
+    expect(spentLate - (spent[0] ?? 0) + (spent[1] ?? 0)).toBeLessThan(freshLate - (fresh[0] ?? 0) + (fresh[1] ?? 0));
   });
 
   it('lets a capable reserve beat a heavily fatigued starter over matched seeds', () => {
@@ -584,32 +501,15 @@ describe('full court fatigue', () => {
       ...starters.map((player) => ({ playerId: player.playerId, available: true, stamina: 0 })),
       ...reserves.map((player) => ({ playerId: player.playerId, available: true, stamina: 1 })),
     ];
-    const tiredOnly = starters.map((player) => ({
-      playerId: player.playerId,
-      available: true,
-      stamina: 0,
-    }));
+    const tiredOnly = starters.map((player) => ({ playerId: player.playerId, available: true, stamina: 0 }));
 
     let deepBetter = 0;
     let fiveBetter = 0;
     for (let attempt = 0; attempt < 256; attempt += 1) {
       const seed = `bench-${String(attempt)}`;
-      const five = simulateFullCourtGame(
-        fullCourtTestInput({
-          seed,
-          homeRoster: starters,
-          awayRoster,
-          homeAvailability: tiredOnly,
-        }),
-        ctx,
-      );
+      const five = simulateFullCourtGame(fullCourtTestInput({ seed, homeRoster: starters, awayRoster, homeAvailability: tiredOnly }), ctx);
       const bench = simulateFullCourtGame(
-        fullCourtTestInput({
-          seed,
-          homeRoster: deep,
-          awayRoster,
-          homeAvailability: fatigueStarters,
-        }),
+        fullCourtTestInput({ seed, homeRoster: deep, awayRoster, homeAvailability: fatigueStarters }),
         ctx,
       );
       const fiveMargin = five.home.box.points - five.away.box.points;
@@ -632,21 +532,11 @@ describe('full court fatigue', () => {
     for (let attempt = 0; attempt < 24; attempt += 1) {
       const seed = `elite-${String(attempt)}`;
       const strong = simulateFullCourtGame(
-        fullCourtTestInput({
-          seed,
-          homeRoster: elite,
-          awayRoster,
-          homeAvailability: eliteStamina,
-        }),
+        fullCourtTestInput({ seed, homeRoster: elite, awayRoster, homeAvailability: eliteStamina }),
         ctx,
       );
       const plain = simulateFullCourtGame(
-        fullCourtTestInput({
-          seed,
-          homeRoster: average,
-          awayRoster,
-          homeAvailability: averageStamina,
-        }),
+        fullCourtTestInput({ seed, homeRoster: average, awayRoster, homeAvailability: averageStamina }),
         ctx,
       );
       if (strong.home.box.points > strong.away.box.points) eliteWins += 1;
@@ -662,11 +552,7 @@ describe('full court fatigue', () => {
       targets[player.playerId] = index < 5 ? 48 : 0;
     });
     const result = simulateFullCourtGame(
-      fullCourtTestInput({
-        seed: 'benchonly',
-        homeRoster: roster,
-        homeRotation: { minuteTargets: targets },
-      }),
+      fullCourtTestInput({ seed: 'benchonly', homeRoster: roster, homeRotation: { minuteTargets: targets } }),
       ctx,
     );
     const unused = playersOf(result, 'home').filter((player) => player.seconds === 0);
@@ -688,18 +574,12 @@ describe('full court fatigue', () => {
       targets[player.playerId] = index < 5 ? 48 : 0;
     });
     const { result, tape } = simulateRecordedFullCourtGame(
-      fullCourtTestInput({
-        seed: 'swap',
-        homeRoster: roster,
-        homeRotation: { minuteTargets: targets },
-      }),
+      fullCourtTestInput({ seed: 'swap', homeRoster: roster, homeRotation: { minuteTargets: targets } }),
       ctx,
     );
     const swaps = tape.filter((event) => event.kind === 'substitution' && event.side === 0);
     expect(swaps.length).toBeGreaterThan(0);
-    const byId = new Map<string, FullCourtPlayerLine>(
-      result.home.players.map((player) => [player.playerId, player]),
-    );
+    const byId = new Map<string, FullCourtPlayerLine>(result.home.players.map((player) => [player.playerId, player]));
     for (const event of swaps) {
       if (event.kind !== 'substitution') continue;
       const out = byId.get(event.outPlayerId);
@@ -716,10 +596,7 @@ describe('full court fatigue', () => {
   });
 
   it('enters a zero-target reserve in an emergency', () => {
-    const roster = fullCourtTestRoster('emergency', 6, (index) => ({
-      rating: 74,
-      foulRate: index < 5 ? 100 : 2,
-    }));
+    const roster = fullCourtTestRoster('emergency', 6, (index) => ({ rating: 74, foulRate: index < 5 ? 100 : 2 }));
     const targets: Record<string, number> = {};
     roster.forEach((player, index) => {
       targets[player.playerId] = index < 5 ? 48 : 0;
@@ -727,11 +604,7 @@ describe('full court fatigue', () => {
     let sawReserve = false;
     for (let attempt = 0; attempt < 10 && !sawReserve; attempt += 1) {
       const result = simulateFullCourtGame(
-        fullCourtTestInput({
-          seed: `emergency-${String(attempt)}`,
-          homeRoster: roster,
-          homeRotation: { minuteTargets: targets },
-        }),
+        fullCourtTestInput({ seed: `emergency-${String(attempt)}`, homeRoster: roster, homeRotation: { minuteTargets: targets } }),
         ctx,
       );
       sawReserve = benchPlayers(result, 'home').some((player) => player.seconds > 0);
@@ -743,33 +616,16 @@ describe('full court fatigue', () => {
 
 describe('full court input validation', () => {
   it('refuses rosters smaller than five and duplicate team ids', () => {
-    const input = fullCourtTestInput({
-      seed: 'small',
-      homeRoster: fullCourtTestRoster('small', FULL_COURT_MIN_ROSTER),
-    });
-    expect(() =>
-      runFullCourtGame(
-        { ...input, home: { ...input.home, roster: input.home.roster.slice(0, 4) } },
-        ctx,
-      ),
-    ).toThrow(FullCourtSetupError);
-    expect(() =>
-      runFullCourtGame(
-        {
-          ...input,
-          away: { ...input.away, teamId: input.home.teamId },
-        },
-        ctx,
-      ),
-    ).toThrow(FullCourtSetupError);
+    const input = fullCourtTestInput({ seed: 'small', homeRoster: fullCourtTestRoster('small', FULL_COURT_MIN_ROSTER) });
+    expect(() => runFullCourtGame({ ...input, home: { ...input.home, roster: input.home.roster.slice(0, 4) } }, ctx)).toThrow(
+      FullCourtSetupError,
+    );
+    expect(() => runFullCourtGame({ ...input, away: { ...input.away, teamId: input.home.teamId } }, ctx)).toThrow(FullCourtSetupError);
   });
 
   it('accepts a twelve-player roster', () => {
     const roster = fullCourtTestRoster('twelve', FULL_COURT_MAX_ROSTER);
-    const result = simulateFullCourtGame(
-      fullCourtTestInput({ seed: 'twelve', homeRoster: roster }),
-      ctx,
-    );
+    const result = simulateFullCourtGame(fullCourtTestInput({ seed: 'twelve', homeRoster: roster }), ctx);
     expect(result.home.players).toHaveLength(FULL_COURT_MAX_ROSTER);
     expect(checkFullCourtGameResult(result)).toEqual([]);
   });
@@ -811,9 +667,7 @@ describe('rotation allocation arithmetic', () => {
     const roster = fullCourtTestRoster('six', 6);
     const plan = resolveRotationPlan(roster);
     expect(plan.targetSeconds.filter((seconds) => seconds > 0)).toHaveLength(6);
-    expect(plan.targetSeconds.reduce((sum, value) => sum + value, 0)).toBe(
-      FULL_COURT_REGULATION_TEAM_SECONDS,
-    );
+    expect(plan.targetSeconds.reduce((sum, value) => sum + value, 0)).toBe(FULL_COURT_REGULATION_TEAM_SECONDS);
   });
 });
 

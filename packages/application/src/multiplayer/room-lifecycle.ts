@@ -6,15 +6,8 @@ export type RoomParticipantId = 'p1' | 'p2';
 
 export interface RoomSessionTransport<TSnapshot, TMembership, TTransient> {
   resume(roomId: string): Promise<{ snapshot: TSnapshot; membership: TMembership }>;
-  subscribe(
-    roomId: string,
-    onSnapshot: () => void,
-    onError: (error: unknown) => void,
-  ): { unsubscribe: () => void };
-  subscribeTransient?(
-    roomId: string,
-    listener: (event: TTransient) => void,
-  ): { unsubscribe: () => void };
+  subscribe(roomId: string, onSnapshot: () => void, onError: (error: unknown) => void): { unsubscribe: () => void };
+  subscribeTransient?(roomId: string, listener: (event: TTransient) => void): { unsubscribe: () => void };
 }
 
 export interface RoomSessionRepository<TVerification, TCompleted, TOutput> {
@@ -24,13 +17,8 @@ export interface RoomSessionRepository<TVerification, TCompleted, TOutput> {
   complete(recap: TCompleted): Promise<void>;
 }
 
-export function roomVersionLocksMatch<TLocks extends object>(
-  locks: TLocks,
-  expected: Partial<TLocks>,
-): boolean {
-  return (Object.keys(expected) as Array<keyof TLocks>).every(
-    (key) => locks[key] === expected[key],
-  );
+export function roomVersionLocksMatch<TLocks extends object>(locks: TLocks, expected: Partial<TLocks>): boolean {
+  return (Object.keys(expected) as Array<keyof TLocks>).every((key) => locks[key] === expected[key]);
 }
 
 export function shouldCreateRematch(input: {
@@ -79,11 +67,7 @@ export class RoomLifecycle {
     this.detach();
     this.roomId = roomId;
     const generation = this.generation;
-    const attachment = {
-      generation,
-      roomId,
-      current: () => !this.disposed && this.generation === generation && this.roomId === roomId,
-    };
+    const attachment = { generation, roomId, current: () => !this.disposed && this.generation === generation && this.roomId === roomId };
     if (!this.disposed) this.setConnection('connecting');
     return attachment;
   }
@@ -101,12 +85,7 @@ export class RoomLifecycle {
     if (attachment.current()) this.setConnection('error');
   }
 
-  configureRefresh(
-    attachment: RoomAttachment,
-    refresh: () => Promise<void>,
-    schedule: TickScheduler,
-    intervalMs: number,
-  ): void {
+  configureRefresh(attachment: RoomAttachment, refresh: () => Promise<void>, schedule: TickScheduler, intervalMs: number): void {
     if (!attachment.current()) return;
     this.stopPolling?.();
     const task = new CoalescedTask(async () => {

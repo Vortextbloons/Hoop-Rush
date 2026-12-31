@@ -1,10 +1,5 @@
 <script lang="ts">
-  import type {
-    UniverseDraftAsset,
-    UniversePlayer,
-    FranchiseUniverseTeam,
-    Position,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseDraftAsset, UniversePlayer, FranchiseUniverseTeam, Position } from '@hoop-rush/data-contracts';
   import { Lock, Search } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -14,11 +9,7 @@
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import FranchiseUniverseTradeValueRing from './FranchiseUniverseTradeValueRing.svelte';
-  import {
-    assetShortLabel,
-    formatMoneyForScenario,
-    teamColorsOf,
-  } from './universe-presentation.js';
+  import { assetShortLabel, formatMoneyForScenario, teamColorsOf } from './universe-presentation.js';
   import { draftAssetTradePieceOf, playerTradePieceOf } from './universe-trade.js';
   import type { UniversePlayerFlavor } from './universe-flavor.js';
 
@@ -82,9 +73,7 @@
         if (query !== '' && !player.displayName.toLowerCase().includes(query)) return false;
         return true;
       })
-      .sort(
-        (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating,
-      );
+      .sort((left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating);
   });
 
   const filteredAssets = $derived.by(() => {
@@ -99,14 +88,10 @@
     });
   });
 
-  const selectedPlayer = $derived(
-    players.find((player) => player.playerId === selectedPlayerId) ?? null,
-  );
+  const selectedPlayer = $derived(players.find((player) => player.playerId === selectedPlayerId) ?? null);
   const selectedAsset = $derived(assets.find((asset) => asset.pickId === selectedAssetId) ?? null);
 
-  const selectedPlayerOvr = $derived(
-    selectedPlayer === null ? null : Math.round(selectedPlayer.summaryRatings.overallRating),
-  );
+  const selectedPlayerOvr = $derived(selectedPlayer === null ? null : Math.round(selectedPlayer.summaryRatings.overallRating));
   const selectedPlayerOption = $derived(
     selectedPlayer === null || selectedPlayer.contract.optionType === 'none'
       ? null
@@ -134,28 +119,17 @@
   function shopPlayerPiece(player: UniversePlayer) {
     const flavor = flavorByPlayerId?.get(player.playerId) ?? null;
     return {
-      ...playerTradePieceOf(
-        player,
-        scenarioId,
-        flavor?.topTrait != null ? [flavor.topTrait] : [],
-        flavor?.archetype ?? null,
-      ),
+      ...playerTradePieceOf(player, scenarioId, flavor?.topTrait != null ? [flavor.topTrait] : [], flavor?.archetype ?? null),
       meta: `${player.positions.primary}${flavor !== null ? ` \u00B7 ${flavor.archetype}` : ''} \u00B7 Age ${String(player.age)} \u00B7 ${String(player.contract.yearsRemaining)}y left`,
     };
   }
 
   function shopPickPiece(asset: UniverseDraftAsset) {
-    return {
-      ...draftAssetTradePieceOf(asset, abbrOf),
-      trailingLabel: `${String(asset.draftYear)} R${String(asset.round)}`,
-    };
+    return { ...draftAssetTradePieceOf(asset, abbrOf), trailingLabel: `${String(asset.draftYear)} R${String(asset.round)}` };
   }
 </script>
 
-<div
-  class="shop-picker grid gap-3 min-w-0"
-  style={`--team-primary:${teamColors.primary};--team-secondary:${teamColors.secondary};`}
->
+<div class="shop-picker grid gap-3 min-w-0" style={`--team-primary:${teamColors.primary};--team-secondary:${teamColors.secondary};`}>
   <div class="shop-toolbar">
     <SegmentedControl
       label="Target type"
@@ -187,17 +161,10 @@
   </div>
 
   <div class="shop-workspace">
-    <section
-      class="shop-browser"
-      aria-label={kind === 'player'
-        ? 'Players available to shop'
-        : 'Draft assets available to shop'}
-    >
+    <section class="shop-browser" aria-label={kind === 'player' ? 'Players available to shop' : 'Draft assets available to shop'}>
       {#if kind === 'player'}
         {#if players.length === 0}
-          <p class="shop-browser-note m-0 text-[var(--hs-muted)] hs-type-micro">
-            No players on your roster are available to shop.
-          </p>
+          <p class="shop-browser-note m-0 text-[var(--hs-muted)] hs-type-micro">No players on your roster are available to shop.</p>
         {:else if filteredPlayers.length === 0}
           <div class="shop-browser-empty grid text-[var(--hs-muted)] hs-type-micro">
             <strong>No players match</strong>
@@ -230,9 +197,7 @@
           </div>
         {/if}
       {:else if assets.length === 0}
-        <p class="shop-browser-note m-0 text-[var(--hs-muted)] hs-type-micro">
-          No owned picks or swaps are available to shop yet.
-        </p>
+        <p class="shop-browser-note m-0 text-[var(--hs-muted)] hs-type-micro">No owned picks or swaps are available to shop yet.</p>
       {:else if filteredAssets.length === 0}
         <div class="shop-browser-empty grid text-[var(--hs-muted)] hs-type-micro">
           <strong>No picks match</strong>
@@ -244,9 +209,7 @@
           <div class="shop-pick-grid">
             {#each filteredAssets as asset (asset.pickId)}
               {@const active = asset.pickId === selectedAssetId}
-              {@const clubColors = teamColorsOf(
-                asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId,
-              )}
+              {@const clubColors = teamColorsOf(asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId)}
               <TradePieceOptionRow
                 piece={shopPickPiece(asset)}
                 selected={active}
@@ -274,15 +237,11 @@
       {#if kind === 'player' && selectedPlayer !== null && selectedPlayerOvr !== null}
         {@const player = selectedPlayer}
         <article class="shop-target-card">
-          <span class="shop-target-watermark font-display font-extrabold" aria-hidden="true"
-            >{team.abbreviation}</span
-          >
+          <span class="shop-target-watermark font-display font-extrabold" aria-hidden="true">{team.abbreviation}</span>
           <header class="shop-target-head">
             <div class="min-w-0">
               <p class="hs-kicker">Selected target</p>
-              <h4
-                class="shop-target-name text-[var(--hs-ink)] font-display font-extrabold uppercase"
-              >
+              <h4 class="shop-target-name text-[var(--hs-ink)] font-display font-extrabold uppercase">
                 {player.displayName}
               </h4>
               <p class="shop-target-sub">
@@ -360,23 +319,18 @@
               Shop target
             </Button>
             <p class="shop-target-note" class:shop-target-note-generic={disabledReason === null}>
-              {disabledReason ??
-                'Rival GMs respond with their best legal offers. Tweak any package in the Builder.'}
+              {disabledReason ?? 'Rival GMs respond with their best legal offers. Tweak any package in the Builder.'}
             </p>
           </div>
         </article>
       {:else if kind === 'draft-asset' && selectedAsset !== null}
         {@const asset = selectedAsset}
         <article class="shop-target-card shop-target-card-pick">
-          <span class="shop-target-watermark font-display font-extrabold" aria-hidden="true"
-            >{team.abbreviation}</span
-          >
+          <span class="shop-target-watermark font-display font-extrabold" aria-hidden="true">{team.abbreviation}</span>
           <header class="shop-target-head">
             <div class="min-w-0">
               <p class="hs-kicker">Selected target</p>
-              <h4
-                class="shop-target-name text-[var(--hs-ink)] font-display font-extrabold uppercase"
-              >
+              <h4 class="shop-target-name text-[var(--hs-ink)] font-display font-extrabold uppercase">
                 {assetShortLabel(asset, abbrOf)}
               </h4>
               <p class="shop-target-sub">
@@ -387,17 +341,13 @@
               kind={asset.kind === 'swap' ? 'swap' : 'pick'}
               round={asset.round}
               draftYear={asset.draftYear}
-              accent={teamColorsOf(
-                asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId,
-              ).primary}
+              accent={teamColorsOf(asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId).primary}
               size="lg"
             />
           </header>
 
           <div class="shop-target-pick-hero" aria-hidden="true">
-            <span class="shop-target-pick-year font-display font-extrabold leading-none"
-              >{asset.draftYear}</span
-            >
+            <span class="shop-target-pick-year font-display font-extrabold leading-none">{asset.draftYear}</span>
             <span class="shop-target-pick-round text-[var(--hs-muted)] hs-type-ui">
               {asset.round === 1 ? '1st' : '2nd'} round
             </span>
@@ -439,8 +389,7 @@
               Shop target
             </Button>
             <p class="shop-target-note" class:shop-target-note-generic={disabledReason === null}>
-              {disabledReason ??
-                'Draft picks carry no salary and cleanly match most packages. Tweak any offer in the Builder.'}
+              {disabledReason ?? 'Draft picks carry no salary and cleanly match most packages. Tweak any offer in the Builder.'}
             </p>
           </div>
         </article>
@@ -576,20 +525,14 @@
     min-height: 10.5rem;
     border-radius: var(--hs-radius-sm);
     background:
-      radial-gradient(
-        70% 80% at 50% 100%,
-        color-mix(in oklab, var(--hs-rim) 30%, transparent),
-        transparent 72%
-      ),
-      rgb(8 10 15 / 0.4);
+      radial-gradient(70% 80% at 50% 100%, color-mix(in oklab, var(--hs-rim) 30%, transparent), transparent 72%), rgb(8 10 15 / 0.4);
   }
   .shop-target-portrait::before {
     content: '';
     position: absolute;
     inset: 0;
     background-image:
-      linear-gradient(rgb(243 241 235 / 0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(243 241 235 / 0.03) 1px, transparent 1px);
+      linear-gradient(rgb(243 241 235 / 0.03) 1px, transparent 1px), linear-gradient(90deg, rgb(243 241 235 / 0.03) 1px, transparent 1px);
     background-size: 1.1rem 1.1rem;
   }
   .shop-target-portrait-inner {

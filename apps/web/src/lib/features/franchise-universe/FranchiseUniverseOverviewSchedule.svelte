@@ -2,17 +2,9 @@
   import type { UniverseState } from '@hoop-rush/data-contracts';
   import FranchiseUniverseGameDay from './FranchiseUniverseGameDay.svelte';
   import { useUniverseController } from './universe-context.js';
-  import {
-    deadlineStatusOf,
-    regularSeasonPacingOf,
-    userRecordOf,
-  } from './universe-presentation.js';
+  import { deadlineStatusOf, regularSeasonPacingOf, userRecordOf } from './universe-presentation.js';
 
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 

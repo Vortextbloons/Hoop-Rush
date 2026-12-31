@@ -11,12 +11,7 @@
     ariaLabel,
     gapClass = 'gap-2',
     children = null,
-  }: {
-    title: string;
-    ariaLabel: string;
-    gapClass?: string;
-    children?: Snippet | null;
-  } = $props();
+  }: { title: string; ariaLabel: string; gapClass?: string; children?: Snippet | null } = $props();
 </script>
 
 <section class={['grid', gapClass]} aria-label={ariaLabel}>

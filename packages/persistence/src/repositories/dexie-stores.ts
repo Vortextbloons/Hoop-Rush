@@ -72,14 +72,9 @@ export const HOOP_RUSH_DATABASE_STORES_V24: Record<string, string> = {
   fullCourtNextGamePlans: 'runId',
 };
 
-export const HOOP_RUSH_DATABASE_STORES_V25: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V24,
-  fullCourtActive: 'recordId',
-};
+export const HOOP_RUSH_DATABASE_STORES_V25: Record<string, string> = { ...HOOP_RUSH_DATABASE_STORES_V24, fullCourtActive: 'recordId' };
 
-export const HOOP_RUSH_DATABASE_STORES_V32: Record<string, string> = {
-  ...HOOP_RUSH_DATABASE_STORES_V25,
-};
+export const HOOP_RUSH_DATABASE_STORES_V32: Record<string, string> = { ...HOOP_RUSH_DATABASE_STORES_V25 };
 
 export const HOOP_RUSH_DATABASE_STORES_V33: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V32,
@@ -94,9 +89,7 @@ export const HOOP_RUSH_DATABASE_STORES_V34: Record<string, string | null> = {
 };
 
 export const HOOP_RUSH_DATABASE_STORES_V35: Record<string, string> = {
-  ...(Object.fromEntries(
-    Object.entries(HOOP_RUSH_DATABASE_STORES_V34).filter(([, spec]) => spec !== null),
-  ) as Record<string, string>),
+  ...(Object.fromEntries(Object.entries(HOOP_RUSH_DATABASE_STORES_V34).filter(([, spec]) => spec !== null)) as Record<string, string>),
   hotSeatActive: 'recordId',
   hotSeatScenarioRecords: 'scenarioId',
 };
@@ -118,10 +111,7 @@ const RETIRED_STANDALONE_STORES = [
 
 export const HOOP_RUSH_DATABASE_STORES_V36: Record<string, string | null> = {
   ...HOOP_RUSH_DATABASE_STORES_V35,
-  ...(Object.fromEntries(RETIRED_STANDALONE_STORES.map((name) => [name, null])) as Record<
-    string,
-    null
-  >),
+  ...(Object.fromEntries(RETIRED_STANDALONE_STORES.map((name) => [name, null])) as Record<string, null>),
   hotSeatRuns: 'runId, updatedAtIso',
   hotSeatSlotSummaries: 'runId, updatedAtIso',
 };
@@ -144,32 +134,17 @@ export const HOOP_RUSH_DATABASE_STORES = Object.fromEntries(
   Object.entries(HOOP_RUSH_DATABASE_STORES_V37).filter(([, spec]) => spec !== null),
 ) as Record<string, string>;
 
-const PROFILE_SAVE_TABLES = [
-  'profiles',
-  'profileBindings',
-  'profileGames',
-  'profileSelection',
-  'archivedProfiles',
-] as const;
+const PROFILE_SAVE_TABLES = ['profiles', 'profileBindings', 'profileGames', 'profileSelection', 'archivedProfiles'] as const;
 
 export const GAME_MODE_SAVE_TABLES = Object.keys(HOOP_RUSH_DATABASE_STORES_V25).filter(
   (name) => !(PROFILE_SAVE_TABLES as readonly string[]).includes(name),
 );
 
-export const FULL_COURT_SAVE_TABLES = GAME_MODE_SAVE_TABLES.filter((name) =>
-  name.startsWith('fullCourt'),
-);
+export const FULL_COURT_SAVE_TABLES = GAME_MODE_SAVE_TABLES.filter((name) => name.startsWith('fullCourt'));
 
 export function clearStores(
-  transaction: {
-    storeNames: readonly string[];
-    table(name: string): { clear(): Promise<unknown> };
-  },
+  transaction: { storeNames: readonly string[]; table(name: string): { clear(): Promise<unknown> } },
   names: readonly string[],
 ): Promise<unknown> {
-  return Dexie.Promise.all(
-    names
-      .filter((name) => transaction.storeNames.includes(name))
-      .map((name) => transaction.table(name).clear()),
-  );
+  return Dexie.Promise.all(names.filter((name) => transaction.storeNames.includes(name)).map((name) => transaction.table(name).clear()));
 }

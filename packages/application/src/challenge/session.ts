@@ -1,12 +1,19 @@
 import { ChallengeResultQueue } from './result-queue.ts';
-import { SAVE_SCHEMA_VERSION, type ActiveGameAppend, type ChallengeRun, type CompletedRunIndex, type EraSimulationProfile, type GameResult, type StoredRunRecord } from '@hoop-rush/data-contracts';
+import {
+  SAVE_SCHEMA_VERSION,
+  type ActiveGameAppend,
+  type ChallengeRun,
+  type CompletedRunIndex,
+  type EraSimulationProfile,
+  type GameResult,
+  type StoredRunRecord,
+} from '@hoop-rush/data-contracts';
 import { acceptGameResult, challengeRunProgressDigest } from '@hoop-rush/engine';
 import { SessionEvents } from '../runtime/index.ts';
 import type { ChallengeAssetPort, ChallengeClockPort, ChallengeJobEvents, ChallengeJobPort, ChallengeRunRepositoryPort } from './ports.ts';
 
 export const REVEAL_INTERVAL_MS = 36;
-export type ChallengePhase =
-  'idle' | 'loading' | 'starting' | 'running' | 'paused' | 'completing' | 'finished' | 'error';
+export type ChallengePhase = 'idle' | 'loading' | 'starting' | 'running' | 'paused' | 'completing' | 'finished' | 'error';
 export interface ChallengeSessionSnapshot {
   run: ChallengeRun | null;
   phase: ChallengePhase;
@@ -51,12 +58,7 @@ export class ChallengeSession {
     this.clock = options.clock;
   }
   getSnapshot(): ChallengeSessionSnapshot {
-    return {
-      run: this.run,
-      phase: this.phase,
-      error: this.error,
-      loadError: this.loadError,
-    };
+    return { run: this.run, phase: this.phase, error: this.error, loadError: this.loadError };
   }
   subscribe(listener: () => void): () => void {
     return this.events.subscribe(listener);
@@ -69,8 +71,7 @@ export class ChallengeSession {
   }
   async load(): Promise<void> {
     if (this.isDisposed()) return;
-    if (this.phase === 'running' || this.phase === 'starting' || this.phase === 'completing')
-      return;
+    if (this.phase === 'running' || this.phase === 'starting' || this.phase === 'completing') return;
     const token = this.invalidate();
     this.phase = 'loading';
     this.run = null;
@@ -138,12 +139,7 @@ export class ChallengeSession {
     )
       return;
     const fast = options.reducedMotion || options.fastSim === true;
-    const execution: ChallengeExecution = {
-      token: this.invalidate(),
-      reducedMotion: options.reducedMotion,
-      fast,
-      reveal: null,
-    };
+    const execution: ChallengeExecution = { token: this.invalidate(), reducedMotion: options.reducedMotion, fast, reveal: null };
     this.execution = execution;
     this.error = null;
     this.phase = 'starting';
@@ -285,10 +281,7 @@ export class ChallengeSession {
         },
       );
     } catch (error) {
-      if (!this.abandoned(token))
-        this.fail(
-          `could not save the game: ${error instanceof Error ? error.message : String(error)}`,
-        );
+      if (!this.abandoned(token)) this.fail(`could not save the game: ${error instanceof Error ? error.message : String(error)}`);
       return false;
     }
     if (this.abandoned(token)) return false;
@@ -312,9 +305,7 @@ export class ChallengeSession {
       );
     } catch (error) {
       if (this.abandoned(token)) return;
-      this.fail(
-        `could not save the completed run: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.fail(`could not save the completed run: ${error instanceof Error ? error.message : String(error)}`);
       return;
     }
     if (this.abandoned(token)) return;
@@ -323,12 +314,7 @@ export class ChallengeSession {
   }
   private async promote(run: ChallengeRun): Promise<void> {
     const completedAtIso = this.clock.nowIso();
-    const completed: StoredRunRecord = {
-      recordId: run.runId,
-      saveSchemaVersion: SAVE_SCHEMA_VERSION,
-      run,
-      updatedAtIso: completedAtIso,
-    };
+    const completed: StoredRunRecord = { recordId: run.runId, saveSchemaVersion: SAVE_SCHEMA_VERSION, run, updatedAtIso: completedAtIso };
     const index: CompletedRunIndex = {
       recordId: run.runId,
       runId: run.runId,

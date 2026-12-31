@@ -1,9 +1,5 @@
 <script lang="ts">
-  import type {
-    UniverseRetirementRecord,
-    UniverseState,
-    FranchiseUniverseTeam,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseRetirementRecord, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { AlertTriangle, Flag, TrendingDown, TrendingUp, Trophy } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -11,11 +7,7 @@
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { identityForTeam } from './universe-presentation-teams.js';
 
-  import {
-    progressionRecapOf,
-    progressionWatchlistOf,
-    type ProgressionRecapRow,
-  } from './universe-progression.js';
+  import { progressionRecapOf, progressionWatchlistOf, type ProgressionRecapRow } from './universe-progression.js';
 
   /**
    * The progression desk's two faces: the pre-run watchlist (who may
@@ -23,15 +15,9 @@
    * did). Renders nothing outside those two windows so callers can mount
    * it unconditionally next to the Run / Roll buttons.
    */
-  let {
-    run,
-  }: {
-    run: UniverseState;
-  } = $props();
+  let { run }: { run: UniverseState } = $props();
 
-  const teamById = $derived(
-    new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])),
-  );
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
 
   const watchlist = $derived(progressionWatchlistOf(run));
   const recap = $derived(progressionRecapOf(run));
@@ -48,9 +34,7 @@
   );
   const topMovers = $derived(recap.leagueMovers.slice(0, 2));
   const hasBigNews = $derived(starRetirements.length > 0 || topMovers.length > 0);
-  const leagueDetailsMeta = $derived(
-    `${String(recap.leagueRetirements.length)} retirements · ${String(recap.leagueMovers.length)} movers`,
-  );
+  const leagueDetailsMeta = $derived(`${String(recap.leagueRetirements.length)} retirements · ${String(recap.leagueMovers.length)} movers`);
 
   function deltaLabel(delta: number): string {
     return delta > 0 ? `+${String(delta)}` : String(delta);
@@ -58,10 +42,7 @@
 
   type WatchKind = 'retire' | 'breakout' | 'veteran' | 'decline';
 
-  function watchKindOf(entry: {
-    readonly reason: string;
-    readonly careerEnding: boolean;
-  }): WatchKind {
+  function watchKindOf(entry: { readonly reason: string; readonly careerEnding: boolean }): WatchKind {
     if (entry.careerEnding) return 'retire';
     if (entry.reason.startsWith('Breakout')) return 'breakout';
     if (entry.reason.includes('veteran star')) return 'veteran';
@@ -72,21 +53,13 @@
 {#snippet retiredRow(record: UniverseRetirementRecord, isUser: boolean)}
   <li class="hs-retired-row" data-user={isUser ? 'true' : undefined}>
     <span class="hs-prog-face hs-prog-face-retired" aria-hidden="true">
-      <PlayerPortrait
-        playerId={record.playerId}
-        displayName={record.displayName}
-        variant="circle"
-      />
+      <PlayerPortrait playerId={record.playerId} displayName={record.displayName} variant="circle" />
     </span>
     <span class="min-w-0 flex-1">
       <strong class="hs-prog-name text-[var(--hs-ink)] hs-type-subhead font-bold truncate">
         {record.displayName}
         {#if record.teamId !== null}
-          <TeamLogo
-            team={identityForTeam(record.teamId, teamById.get(record.teamId))}
-            seasonKey={run.seasonKey}
-            size="xs"
-          />
+          <TeamLogo team={identityForTeam(record.teamId, teamById.get(record.teamId))} seasonKey={run.seasonKey} size="xs" />
         {/if}
       </strong>
       <span class="hs-prog-sub text-[var(--hs-muted)] font-mono hs-type-ui tabular-nums">
@@ -108,11 +81,7 @@
       <strong class="hs-prog-name text-[var(--hs-ink)] hs-type-subhead font-bold truncate">
         {row.displayName}
         {#if row.userTeam === false}
-          <TeamLogo
-            team={identityForTeam(row.teamId, teamById.get(row.teamId))}
-            seasonKey={run.seasonKey}
-            size="xs"
-          />
+          <TeamLogo team={identityForTeam(row.teamId, teamById.get(row.teamId))} seasonKey={run.seasonKey} size="xs" />
           <span class="hs-mono-num font-semibold text-[var(--hs-muted)]">
             · {row.teamAbbreviation}
           </span>
@@ -136,9 +105,7 @@
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
         <p class="hs-kicker">Before you run it</p>
-        <h3 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
-          Progression watchlist
-        </h3>
+        <h3 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">Progression watchlist</h3>
       </div>
       <Badge tone={watchlist.length > 0 ? 'accent' : 'neutral'}>
         {watchlist.length} flagged
@@ -146,41 +113,27 @@
     </div>
     {#if watchlist.length === 0}
       <p class="m-0 text-sm text-[var(--hs-muted)]">
-        No obvious risks — no career-ending injuries, aging veterans, or breakout candidates with
-        real headroom.
+        No obvious risks — no career-ending injuries, aging veterans, or breakout candidates with real headroom.
       </p>
     {:else}
-      <ul
-        class="hs-prog-watch-grid grid m-0 p-0 list-none"
-        aria-label="Players at risk of decline or retirement, and breakout candidates"
-      >
+      <ul class="hs-prog-watch-grid grid m-0 p-0 list-none" aria-label="Players at risk of decline or retirement, and breakout candidates">
         {#each watchlist as entry (entry.playerId)}
           {@const kind = watchKindOf(entry)}
           <li class="hs-prog-row" data-user={entry.userTeam ? 'true' : undefined} data-kind={kind}>
             <span class="hs-prog-face" aria-hidden="true">
-              <PlayerPortrait
-                playerId={entry.playerId}
-                displayName={entry.displayName}
-                variant="circle"
-              />
+              <PlayerPortrait playerId={entry.playerId} displayName={entry.displayName} variant="circle" />
             </span>
             <span class="min-w-0 flex-1">
               <strong class="hs-prog-name text-[var(--hs-ink)] hs-type-subhead font-bold truncate">
                 {entry.displayName}
                 {#if entry.userTeam === false}
-                  <TeamLogo
-                    team={identityForTeam(entry.teamId, teamById.get(entry.teamId))}
-                    seasonKey={run.seasonKey}
-                    size="xs"
-                  />
+                  <TeamLogo team={identityForTeam(entry.teamId, teamById.get(entry.teamId))} seasonKey={run.seasonKey} size="xs" />
                   <span class="hs-mono-num font-semibold text-[var(--hs-muted)]">
                     · {entry.teamAbbreviation}
                   </span>
                 {/if}
               </strong>
-              <span class="hs-prog-sub text-[var(--hs-muted)] font-mono hs-type-ui tabular-nums"
-                >{entry.reason}</span
-              >
+              <span class="hs-prog-sub text-[var(--hs-muted)] font-mono hs-type-ui tabular-nums">{entry.reason}</span>
             </span>
             <span
               class="hs-prog-kind inline-grid flex-none place-items-center rounded-full text-[var(--hs-muted)]"
@@ -211,9 +164,7 @@
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
         <p class="hs-kicker">What just happened</p>
-        <h3 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
-          Progression recap
-        </h3>
+        <h3 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">Progression recap</h3>
       </div>
       <Badge tone={retiredCount > 0 ? 'accent' : 'neutral'}>
         {retiredCount} retirement{retiredCount === 1 ? '' : 's'}
@@ -231,10 +182,7 @@
       </div>
     {/if}
 
-    <div
-      class="hs-prog-cols"
-      data-single={recap.gainers.length === 0 || recap.losers.length === 0 ? 'true' : undefined}
-    >
+    <div class="hs-prog-cols" data-single={recap.gainers.length === 0 || recap.losers.length === 0 ? 'true' : undefined}>
       <div class="grid content-start gap-1.5">
         <p class="hs-kicker">Your risers</p>
         {#if recap.gainers.length === 0}
@@ -272,10 +220,7 @@
           </ul>
         {/if}
         {#if topMovers.length > 0}
-          <ul
-            class="hs-prog-movers m-0 grid list-none gap-0 p-0"
-            aria-label="Biggest league-wide rating swings"
-          >
+          <ul class="hs-prog-movers m-0 grid list-none gap-0 p-0" aria-label="Biggest league-wide rating swings">
             {#each topMovers as row (row.playerId)}
               {@render moverRow(row)}
             {/each}
@@ -300,10 +245,7 @@
           {#if recap.leagueMovers.length > 0}
             <div class="grid gap-2">
               <p class="hs-kicker">All league movers</p>
-              <ul
-                class="hs-prog-movers m-0 grid list-none gap-0 p-0"
-                aria-label="All notable league-wide rating swings"
-              >
+              <ul class="hs-prog-movers m-0 grid list-none gap-0 p-0" aria-label="All notable league-wide rating swings">
                 {#each recap.leagueMovers as row (row.playerId)}
                   {@render moverRow(row)}
                 {/each}
@@ -328,11 +270,7 @@
     border: 1px solid var(--hs-line);
     border-radius: 0.56rem;
     background:
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
-        transparent 64%
-      ),
+      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.055),

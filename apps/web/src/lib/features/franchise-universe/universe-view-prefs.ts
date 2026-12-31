@@ -21,9 +21,7 @@ const KEY_PREFIX = 'hoop-rush.hot-seat.view:';
 
 export function viewPrefKey(screen: string, scope?: string): string {
   const clean = (value: string): string => value.replace(/[^a-zA-Z0-9:_-]/g, '-');
-  return scope === undefined
-    ? `${KEY_PREFIX}${clean(screen)}`
-    : `${KEY_PREFIX}${clean(screen)}:${clean(scope)}`;
+  return scope === undefined ? `${KEY_PREFIX}${clean(screen)}` : `${KEY_PREFIX}${clean(screen)}:${clean(scope)}`;
 }
 
 /**
@@ -46,11 +44,7 @@ export function readViewPrefs<T>(
   }
 }
 
-export function writeViewPrefs(
-  key: string,
-  value: unknown,
-  storage: ViewPrefStorage | null = viewPrefStorage(),
-): void {
+export function writeViewPrefs(key: string, value: unknown, storage: ViewPrefStorage | null = viewPrefStorage()): void {
   try {
     storage?.setItem(key, JSON.stringify(value));
   } catch {
@@ -63,9 +57,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
-  return typeof value === 'string' && (allowed as readonly string[]).includes(value)
-    ? (value as T)
-    : fallback;
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 }
 
 export function boundedString(value: unknown, fallback = '', maxLength = 100): string {

@@ -1,4 +1,13 @@
-import type { HavocBattleEvent, HavocBattleResult, HavocBattleScoringEntry, HavocBattleTape, HavocEvent, HavocHomeAway, HavocMutationId, HavocSide } from '@hoop-rush/data-contracts';
+import type {
+  HavocBattleEvent,
+  HavocBattleResult,
+  HavocBattleScoringEntry,
+  HavocBattleTape,
+  HavocEvent,
+  HavocHomeAway,
+  HavocMutationId,
+  HavocSide,
+} from '@hoop-rush/data-contracts';
 import { havocMutationDefinitionOf } from '@hoop-rush/engine';
 import { gamecastPeriodLabel } from './gamecast-broadcast-view';
 import { clampedCursorCount, gamecastRevealedCount } from './gamecast-playback';
@@ -19,9 +28,7 @@ export interface GamecastBattleAbilityNames {
   readonly awayName: string;
 }
 
-export function gamecastBattleAbilityNames(
-  result: Pick<HavocBattleResult, 'home' | 'away'>,
-): GamecastBattleAbilityNames {
+export function gamecastBattleAbilityNames(result: Pick<HavocBattleResult, 'home' | 'away'>): GamecastBattleAbilityNames {
   const names = new Map<string, string>();
   const sides = new Map<string, HavocHomeAway>();
   for (const side of ['home', 'away'] as const) {
@@ -44,10 +51,7 @@ export interface GamecastBattleEventNameContext {
   humanSide: HavocHomeAway;
 }
 
-function sideTeamNameOf(
-  context: GamecastBattleEventNameContext,
-  side: HavocSide | HavocHomeAway,
-): string {
+function sideTeamNameOf(context: GamecastBattleEventNameContext, side: HavocSide | HavocHomeAway): string {
   if (side === 'home') return context.homeName;
   if (side === 'away') return context.awayName;
   if (side === 'human') {
@@ -56,9 +60,7 @@ function sideTeamNameOf(
   return context.humanSide === 'home' ? context.awayName : context.homeName;
 }
 
-export function gamecastBattleEventMutationIdOf(
-  event: HavocEvent | HavocBattleEvent,
-): HavocMutationId | null {
+export function gamecastBattleEventMutationIdOf(event: HavocEvent | HavocBattleEvent): HavocMutationId | null {
   switch (event.kind) {
     case 'four-point-dunk':
       return 'four-point-dunk';
@@ -113,10 +115,7 @@ export function gamecastBattleEventMutationIdOf(
   }
 }
 
-export function gamecastBattleEventTextOf(
-  event: HavocEvent | HavocBattleEvent,
-  context: GamecastBattleEventNameContext,
-): string {
+export function gamecastBattleEventTextOf(event: HavocEvent | HavocBattleEvent, context: GamecastBattleEventNameContext): string {
   const name = (instanceId: string): string => context.playerName(instanceId);
   switch (event.kind) {
     case 'period-start':
@@ -142,10 +141,8 @@ export function gamecastBattleEventTextOf(
     case 'turnover-cancelled':
       return `${name(event.playerInstanceId)} turnover cancelled (Possession Refund)`;
     case 'foul': {
-      const shooter =
-        event.shooterInstanceId === null ? '' : ` on ${name(event.shooterInstanceId)}`;
-      const bonus =
-        event.freeThrowsAwarded > 0 ? `, ${String(event.freeThrowsAwarded)} free throws` : '';
+      const shooter = event.shooterInstanceId === null ? '' : ` on ${name(event.shooterInstanceId)}`;
+      const bonus = event.freeThrowsAwarded > 0 ? `, ${String(event.freeThrowsAwarded)} free throws` : '';
       const technical = event.technicalFreeThrows > 0 ? ', technical free throw' : '';
       return `${name(event.foulerInstanceId)} foul${shooter}${bonus}${technical}`;
     }
@@ -180,8 +177,7 @@ export function gamecastBattleEventTextOf(
     case 'rebound-loop':
       return `${name(event.ownerInstanceId)} Rebound Loop #${String(event.reboundOrdinal)}: +${String(event.granted)} extra possession`;
     case 'bounty': {
-      const blocked =
-        event.blockedInstanceId === null ? '' : ` on ${name(event.blockedInstanceId)}`;
+      const blocked = event.blockedInstanceId === null ? '' : ` on ${name(event.blockedInstanceId)}`;
       return `The Bounty ${event.outcome}${blocked}`;
     }
     case 'foul-relief':
@@ -219,10 +215,7 @@ export function gamecastBattleEventTextOf(
   }
 }
 
-export function gamecastBattleAbilityLineOf(
-  event: HavocBattleEvent,
-  source: GamecastBattleAbilityNames,
-): GamecastBattleAbilityLine | null {
+export function gamecastBattleAbilityLineOf(event: HavocBattleEvent, source: GamecastBattleAbilityNames): GamecastBattleAbilityLine | null {
   const mutationId = gamecastBattleEventMutationIdOf(event);
   if (mutationId === null || event.kind === 'turnover-cancelled') return null;
   const owner = 'ownerInstanceId' in event ? event.ownerInstanceId : null;
@@ -370,10 +363,7 @@ export function gamecastBattlePlaybackItems(tape: HavocBattleTape): GamecastBatt
   return items;
 }
 
-export function gamecastBattleVisibleItemCount(
-  items: readonly GamecastBattlePlaybackItem[],
-  progress: number,
-): number {
+export function gamecastBattleVisibleItemCount(items: readonly GamecastBattlePlaybackItem[], progress: number): number {
   return gamecastRevealedCount(items, progress, (item) => item.kind === 'scoring');
 }
 
@@ -390,14 +380,7 @@ class IncrementalFold implements GamecastBattlePlaybackFold {
 
   constructor(items: readonly GamecastBattlePlaybackItem[]) {
     this.items = items;
-    this.view = {
-      homeScore: 0,
-      awayScore: 0,
-      period: 1,
-      clockSeconds: DEFAULT_PERIOD_SECONDS,
-      events: this.events,
-      scoring: this.scoring,
-    };
+    this.view = { homeScore: 0, awayScore: 0, period: 1, clockSeconds: DEFAULT_PERIOD_SECONDS, events: this.events, scoring: this.scoring };
   }
 
   private rebuild(count: number): GamecastBattleVisibleState {
@@ -453,14 +436,10 @@ class IncrementalFold implements GamecastBattlePlaybackFold {
   }
 }
 
-export function gamecastBattlePlaybackFold(
-  items: readonly GamecastBattlePlaybackItem[],
-): GamecastBattlePlaybackFold {
+export function gamecastBattlePlaybackFold(items: readonly GamecastBattlePlaybackItem[]): GamecastBattlePlaybackFold {
   return new IncrementalFold(items);
 }
-export function gamecastBattleParticipantNames(
-  output: Pick<GamecastBattleOutput, 'result'>,
-): Map<string, string> {
+export function gamecastBattleParticipantNames(output: Pick<GamecastBattleOutput, 'result'>): Map<string, string> {
   const names = new Map<string, string>();
   for (const team of [output.result.home, output.result.away]) {
     for (const participant of team.participants) {

@@ -1,6 +1,21 @@
-import type { EraSimulationProfile, FranchiseId, UniverseGamePlayback, UniversePlayoffState, UniverseState, LeaguePlayoffFinish, LeaguePlayoffSeries } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  FranchiseId,
+  UniverseGamePlayback,
+  UniversePlayoffState,
+  UniverseState,
+  LeaguePlayoffFinish,
+  LeaguePlayoffSeries,
+} from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
-import { advancePlayoffRound, playoffHomeTeamIdOf, playoffSeriesFields, seriesWinnerOf, winsNeededForBestOf, PLAYOFF_OPENING_PAIRS } from '../../league/playoffs.ts';
+import {
+  advancePlayoffRound,
+  playoffHomeTeamIdOf,
+  playoffSeriesFields,
+  seriesWinnerOf,
+  winsNeededForBestOf,
+  PLAYOFF_OPENING_PAIRS,
+} from '../../league/playoffs.ts';
 import { ensureUniverseAwardsLocks, lockUniverseFinalsMvp } from '../awards.ts';
 import { awardUniverseBadge } from '../badges.ts';
 import { computeUniverseStandings, playoffTeamsPerConferenceFor } from '../projections.ts';
@@ -14,10 +29,7 @@ function seriesWinner(series: LeaguePlayoffSeries): string | null {
   return seriesWinnerOf(series, SERIES_WINS_NEEDED);
 }
 
-export function finishForLostRoundForTotal(
-  round: number,
-  totalRounds: number,
-): LeaguePlayoffFinish {
+export function finishForLostRoundForTotal(round: number, totalRounds: number): LeaguePlayoffFinish {
   if (round >= totalRounds) return 'finals';
   if (round === totalRounds - 1) return 'conference-finals';
   if (round === totalRounds - 2) return 'semifinals';
@@ -41,11 +53,7 @@ function matchupSeries(
   high: { teamId: string; seed: number },
   low: { teamId: string; seed: number },
 ): LeaguePlayoffSeries {
-  return {
-    seriesId,
-    ...playoffSeriesFields(round, seriesSlot, high, low),
-    games: [],
-  };
+  return { seriesId, ...playoffSeriesFields(round, seriesSlot, high, low), games: [] };
 }
 
 export function seedUniversePlayoffs(state: UniverseState): UniversePlayoffState {
@@ -77,15 +85,8 @@ export function seedUniversePlayoffs(state: UniverseState): UniversePlayoffState
       );
     }
   }
-  const userQualified = series.some(
-    (entry) => entry.highTeamId === state.userTeamId || entry.lowTeamId === state.userTeamId,
-  );
-  return {
-    totalRounds,
-    series,
-    championTeamId: null,
-    userFinish: userQualified ? null : 'missed',
-  };
+  const userQualified = series.some((entry) => entry.highTeamId === state.userTeamId || entry.lowTeamId === state.userTeamId);
+  return { totalRounds, series, championTeamId: null, userFinish: userQualified ? null : 'missed' };
 }
 
 function maybeAdvanceRounds(state: UniverseState): void {
@@ -98,13 +99,9 @@ function maybeAdvanceRounds(state: UniverseState): void {
   }
   const roundSeries = (round: number, prefix: 'e' | 'w'): LeaguePlayoffSeries[] =>
     playoffs.series
-      .filter(
-        (series) =>
-          series.round === round && series.seriesId.startsWith(`r${String(round)}-${prefix}`),
-      )
+      .filter((series) => series.round === round && series.seriesId.startsWith(`r${String(round)}-${prefix}`))
       .sort((left, right) => left.seriesSlot - right.seriesSlot);
-  const hasRound = (round: number): boolean =>
-    playoffs.series.some((series) => series.round === round);
+  const hasRound = (round: number): boolean => playoffs.series.some((series) => series.round === round);
   const roundDone = (round: number): boolean => {
     const list = playoffs.series.filter((series) => series.round === round);
     return list.length > 0 && list.every((series) => seriesWinner(series) !== null);
@@ -122,24 +119,14 @@ function maybeAdvanceRounds(state: UniverseState): void {
           finalsRound: playoffs.totalRounds,
           winnerOf: seriesWinner,
           seriesOf: (nextRound, slot, high, low) =>
-            matchupSeries(
-              `r${String(nextRound)}-${prefix}${String(slot)}`,
-              nextRound,
-              slot,
-              high,
-              low,
-            ),
+            matchupSeries(`r${String(nextRound)}-${prefix}${String(slot)}`, nextRound, slot, high, low),
         }),
       );
     }
     return;
   }
   const finalConferenceRound = playoffs.totalRounds - 1;
-  if (
-    roundDone(finalConferenceRound) &&
-    !hasRound(playoffs.totalRounds) &&
-    playoffs.totalRounds > 1
-  ) {
+  if (roundDone(finalConferenceRound) && !hasRound(playoffs.totalRounds) && playoffs.totalRounds > 1) {
     const eastFinal = roundSeries(finalConferenceRound, 'e')[0];
     const westFinal = roundSeries(finalConferenceRound, 'w')[0];
     if (eastFinal === undefined || westFinal === undefined) return;
@@ -207,26 +194,11 @@ export function advanceUniversePlayoffs(
     readonly record?: boolean;
     readonly experiment?: UniverseRuntimeHooks;
   },
-): {
-  championReached: boolean;
-  gamesSimulated: number;
-  userGamesSimulated: number;
-  playback: UniverseGamePlayback | null;
-} {
+): { championReached: boolean; gamesSimulated: number; userGamesSimulated: number; playback: UniverseGamePlayback | null } {
   if (options?.finish !== true && options?.maxGames === undefined) {
-    return advanceUniversePlayoffStep(
-      state,
-      profile,
-      context,
-      undefined,
-      options?.record === true,
-      options?.experiment,
-    );
+    return advanceUniversePlayoffStep(state, profile, context, undefined, options?.record === true, options?.experiment);
   }
-  const budget =
-    options.finish === true
-      ? Number.POSITIVE_INFINITY
-      : Math.max(1, Math.floor(options.maxGames ?? 1));
+  const budget = options.finish === true ? Number.POSITIVE_INFINITY : Math.max(1, Math.floor(options.maxGames ?? 1));
   let gamesSimulated = 0;
   let userGamesSimulated = 0;
   let championReached = false;
@@ -256,29 +228,18 @@ function advanceUniversePlayoffStep(
   gameBudget?: number,
   record = false,
   experiment?: UniverseRuntimeHooks,
-): {
-  championReached: boolean;
-  gamesSimulated: number;
-  userGamesSimulated: number;
-  playback: UniverseGamePlayback | null;
-} {
+): { championReached: boolean; gamesSimulated: number; userGamesSimulated: number; playback: UniverseGamePlayback | null } {
   ensureUniverseAwardsLocks(state);
   ensureUniversePlayoffsSeeded(state);
   const playoffs = state.playoffs;
-  if (playoffs === null)
-    return { championReached: false, gamesSimulated: 0, userGamesSimulated: 0, playback: null };
+  if (playoffs === null) return { championReached: false, gamesSimulated: 0, userGamesSimulated: 0, playback: null };
   if (playoffs.championTeamId !== null) {
     lockUniverseFinalsMvp(state);
     return { championReached: true, gamesSimulated: 0, userGamesSimulated: 0, playback: null };
   }
   const active = playoffs.series
     .filter((series) => seriesWinner(series) === null)
-    .sort(
-      (left, right) =>
-        left.round - right.round ||
-        left.seriesSlot - right.seriesSlot ||
-        compareIds(left.seriesId, right.seriesId),
-    );
+    .sort((left, right) => left.round - right.round || left.seriesSlot - right.seriesSlot || compareIds(left.seriesId, right.seriesId));
   let simulatedCount = 0;
   let userSimulatedCount = 0;
   let playback: UniverseGamePlayback | null = null;
@@ -318,8 +279,7 @@ function advanceUniversePlayoffStep(
       dayOffset: simulated.summary.dayOffset,
       homePoints: simulated.summary.homePoints,
       awayPoints: simulated.summary.awayPoints,
-      winnerTeamId:
-        simulated.summary.homePoints > simulated.summary.awayPoints ? homeTeamId : awayTeamId,
+      winnerTeamId: simulated.summary.homePoints > simulated.summary.awayPoints ? homeTeamId : awayTeamId,
     });
     simulatedCount += 1;
     if (homeTeamId === state.userTeamId || awayTeamId === state.userTeamId) {
@@ -347,20 +307,10 @@ function advanceUniversePlayoffStep(
       if (champion === state.userTeamId) playoffs.userFinish = 'champion';
       lockUniverseFinalsMvp(state);
       updatePlayoffBadges(state);
-      return {
-        championReached: true,
-        gamesSimulated: simulatedCount,
-        userGamesSimulated: userSimulatedCount,
-        playback,
-      };
+      return { championReached: true, gamesSimulated: simulatedCount, userGamesSimulated: userSimulatedCount, playback };
     }
   }
-  return {
-    championReached: false,
-    gamesSimulated: simulatedCount,
-    userGamesSimulated: userSimulatedCount,
-    playback,
-  };
+  return { championReached: false, gamesSimulated: simulatedCount, userGamesSimulated: userSimulatedCount, playback };
 }
 
 function updatePlayoffBadges(state: UniverseState): void {
@@ -397,11 +347,6 @@ function updatePlayoffBadges(state: UniverseState): void {
     });
   }
   if (finish === 'champion') {
-    awardUniverseBadge(state, {
-      id: 'champion',
-      label: 'Champions',
-      detail: `${state.seasonKey} title`,
-      earnedSeasonKey: state.seasonKey,
-    });
+    awardUniverseBadge(state, { id: 'champion', label: 'Champions', detail: `${state.seasonKey} title`, earnedSeasonKey: state.seasonKey });
   }
 }

@@ -30,11 +30,7 @@ export function runPythonFetch(args: string[], options: RunPythonOptions = {}): 
       } else if (signal !== null) {
         reject(new Error(`python fetch layer terminated by signal ${signal}`));
       } else {
-        reject(
-          new Error(
-            `python fetch layer exited with code ${code === null ? 'unknown' : String(code)}`,
-          ),
-        );
+        reject(new Error(`python fetch layer exited with code ${code === null ? 'unknown' : String(code)}`));
       }
     });
   });

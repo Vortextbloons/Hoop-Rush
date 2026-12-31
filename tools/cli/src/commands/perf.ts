@@ -38,31 +38,21 @@ export function readLatencySummary(path: string = LATENCY_LATEST_PATH): LatencyS
     return {
       available: false,
       generatedAt: null,
-      detail:
-        'no latency results yet; run bun tools/latency-harness/scripts/run.ts (needs Docker + local Supabase)',
+      detail: 'no latency results yet; run bun tools/latency-harness/scripts/run.ts (needs Docker + local Supabase)',
       tracks: [],
     };
   }
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8')) as {
       generatedAt?: unknown;
-      stages?: Array<{
-        transport?: unknown;
-        roomPairs?: unknown;
-        clientToClientMs?: { p50Ms?: unknown; p95Ms?: unknown };
-      }>;
+      stages?: Array<{ transport?: unknown; roomPairs?: unknown; clientToClientMs?: { p50Ms?: unknown; p95Ms?: unknown } }>;
       errors?: unknown;
     };
     const tracks: LatencyTrack[] = [];
     for (const stage of raw.stages ?? []) {
       const median = stage.clientToClientMs?.p50Ms;
       const p95 = stage.clientToClientMs?.p95Ms;
-      if (
-        typeof stage.transport !== 'string' ||
-        typeof median !== 'number' ||
-        typeof p95 !== 'number'
-      )
-        continue;
+      if (typeof stage.transport !== 'string' || typeof median !== 'number' || typeof p95 !== 'number') continue;
       tracks.push({
         transport: stage.transport,
         roomPairs: typeof stage.roomPairs === 'number' ? stage.roomPairs : 0,
@@ -71,12 +61,7 @@ export function readLatencySummary(path: string = LATENCY_LATEST_PATH): LatencyS
       });
     }
     if (tracks.length === 0) {
-      return {
-        available: false,
-        generatedAt: null,
-        detail: 'latency results contain no usable stages',
-        tracks,
-      };
+      return { available: false, generatedAt: null, detail: 'latency results contain no usable stages', tracks };
     }
     const errorCount = Array.isArray(raw.errors) ? raw.errors.length : 0;
     return {
@@ -89,12 +74,7 @@ export function readLatencySummary(path: string = LATENCY_LATEST_PATH): LatencyS
       tracks,
     };
   } catch (error) {
-    return {
-      available: false,
-      generatedAt: null,
-      detail: `latency results unreadable: ${(error as Error).message}`,
-      tracks: [],
-    };
+    return { available: false, generatedAt: null, detail: `latency results unreadable: ${(error as Error).message}`, tracks: [] };
   }
 }
 
@@ -135,9 +115,7 @@ export function perfCapRush(args: PerfSurfaceArgs): CliReport {
   return capRushBenchmark({
     samples: args.samples,
     policy: args.policy,
-    baseline:
-      args['cap-rush-baseline'] ??
-      (existsSync(DEFAULT_CAP_RUSH_BASELINE) ? DEFAULT_CAP_RUSH_BASELINE : undefined),
+    baseline: args['cap-rush-baseline'] ?? (existsSync(DEFAULT_CAP_RUSH_BASELINE) ? DEFAULT_CAP_RUSH_BASELINE : undefined),
     'write-baseline': args['write-baseline'],
   });
 }
@@ -145,9 +123,7 @@ export function perfCapRush(args: PerfSurfaceArgs): CliReport {
 export function perfUniverse(args: PerfSurfaceArgs): CliReport {
   return universeBenchmark({
     samples: args.samples,
-    baseline:
-      args.baseline ??
-      (existsSync(DEFAULT_UNIVERSE_BASELINE) ? DEFAULT_UNIVERSE_BASELINE : undefined),
+    baseline: args.baseline ?? (existsSync(DEFAULT_UNIVERSE_BASELINE) ? DEFAULT_UNIVERSE_BASELINE : undefined),
     'write-baseline': args['write-baseline'],
     manifest: args.manifest,
     teams: args.teams,
@@ -169,12 +145,7 @@ export function perfLatency(args: { run?: boolean; 'latency-path'?: string }): C
   const details: string[] = [];
   if (args.run === true) {
     const script = resolve(REPO_ROOT, 'tools/latency-harness/scripts/run.ts');
-    const run = spawnSync('bun', [script], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      env: process.env,
-      maxBuffer: 16 * 1024 * 1024,
-    });
+    const run = spawnSync('bun', [script], { cwd: REPO_ROOT, encoding: 'utf8', env: process.env, maxBuffer: 16 * 1024 * 1024 });
     if (run.status !== 0) {
       const tail = `${run.stdout}${run.stderr}`.trim().split(/\r?\n/).filter(Boolean).slice(-8);
       failures.push(`latency harness run failed (exit ${String(run.status)})`);
@@ -209,8 +180,7 @@ function firstTimingLine(details: readonly string[]): string {
 function baselineStatusOf(report: CliReport): PerfReport['sections'][number]['baselineStatus'] {
   const payload = report.payload as { baselineComparison?: { status?: string } } | undefined;
   const status = payload?.baselineComparison?.status;
-  if (status === 'matched' || status === 'skipped-fingerprint' || status === 'regressed')
-    return status;
+  if (status === 'matched' || status === 'skipped-fingerprint' || status === 'regressed') return status;
   if (status === 'not-requested') return 'not-requested';
   return 'unavailable';
 }
@@ -231,9 +201,7 @@ export function perfReport(args: {
 }): CliReport {
   const samples = parseCount(args.samples, '--samples', 50);
   const engineBaseline = args.baseline ?? defaultEngineBaseline(args['device-profile']);
-  const capRushBaseline =
-    args['cap-rush-baseline'] ??
-    (existsSync(DEFAULT_CAP_RUSH_BASELINE) ? DEFAULT_CAP_RUSH_BASELINE : undefined);
+  const capRushBaseline = args['cap-rush-baseline'] ?? (existsSync(DEFAULT_CAP_RUSH_BASELINE) ? DEFAULT_CAP_RUSH_BASELINE : undefined);
 
   const failures: string[] = [];
   const details: string[] = [];
@@ -248,8 +216,7 @@ export function perfReport(args: {
     'memory-pressure-mb': args['memory-pressure-mb'],
     'storage-latency-ms': args['storage-latency-ms'],
   });
-  const enginePayload = engine.payload as
-    { singleGame?: { medianMs: number }; challenge82?: { medianMs: number } } | undefined;
+  const enginePayload = engine.payload as { singleGame?: { medianMs: number }; challenge82?: { medianMs: number } } | undefined;
   sections.push({
     id: 'engine-benchmark',
     ok: engine.ok,
@@ -262,12 +229,8 @@ export function perfReport(args: {
   if (!engine.ok) failures.push(...engine.failures.map((f) => `engine-benchmark: ${f}`));
   details.push(...engine.details.map((d) => `engine-benchmark: ${d}`));
 
-  const capRush = capRushBenchmark({
-    samples: String(Math.min(samples, 20)),
-    baseline: capRushBaseline,
-  });
-  const capPayload = capRush.payload as
-    { policies?: Array<{ policy: string; phases: { total: { medianMs: number } } }> } | undefined;
+  const capRush = capRushBenchmark({ samples: String(Math.min(samples, 20)), baseline: capRushBaseline });
+  const capPayload = capRush.payload as { policies?: Array<{ policy: string; phases: { total: { medianMs: number } } }> } | undefined;
   const capHeadline = capPayload?.policies?.[0];
   sections.push({
     id: 'cap-rush-benchmark',
@@ -284,10 +247,7 @@ export function perfReport(args: {
   if (args.universe === true) {
     const universe = perfUniverse({ samples: String(Math.min(samples, 3)) });
     const universePayload = universe.payload as
-      | {
-          phases: { seasonTotal: { medianMs: number }; createLeague: { medianMs: number } };
-          saveSizeBytes: { medianBytes: number };
-        }
+      | { phases: { seasonTotal: { medianMs: number }; createLeague: { medianMs: number } }; saveSizeBytes: { medianBytes: number } }
       | undefined;
     sections.push({
       id: 'universe-benchmark',
@@ -310,8 +270,7 @@ export function perfReport(args: {
       headline: firstTimingLine(projection.details),
       baselineStatus: baselineStatusOf(projection),
     });
-    if (!projection.ok)
-      failures.push(...projection.failures.map((f) => `projection-benchmark: ${f}`));
+    if (!projection.ok) failures.push(...projection.failures.map((f) => `projection-benchmark: ${f}`));
     details.push(...projection.details.map((d) => `projection-benchmark: ${d}`));
   }
 
@@ -340,12 +299,7 @@ export function perfReport(args: {
     if (!harness.ok) failures.push(...harness.failures.map((f) => `harness-audit: ${f}`));
     details.push(
       ...harness.details
-        .filter(
-          (d) =>
-            d.startsWith('phase ') ||
-            d.startsWith('slowest task:') ||
-            d.startsWith('recommendation:'),
-        )
+        .filter((d) => d.startsWith('phase ') || d.startsWith('slowest task:') || d.startsWith('recommendation:'))
         .slice(0, 16)
         .map((d) => `harness-audit: ${d}`),
     );
@@ -358,8 +312,7 @@ export function perfReport(args: {
     );
   }
 
-  const firstPayload = engine.payload as
-    { engineVersion?: string; dataVersion?: string } | undefined;
+  const firstPayload = engine.payload as { engineVersion?: string; dataVersion?: string } | undefined;
   const payload = perfReportSchema.parse({
     schemaVersion: 1,
     command: 'perf report',

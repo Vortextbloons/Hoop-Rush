@@ -39,12 +39,7 @@ describe('salary matching by apron tier', () => {
     });
     const legal = validateTrade(
       legalSnapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstPlayerIds: ['a-out'],
-        secondTeamId: 'beta',
-        secondPlayerIds: ['b-in'],
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['a-out'], secondTeamId: 'beta', secondPlayerIds: ['b-in'] }),
     );
     expect(legal.legal).toBe(true);
 
@@ -62,12 +57,7 @@ describe('salary matching by apron tier', () => {
     });
     const illegal = validateTrade(
       illegalSnapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstPlayerIds: ['a-out'],
-        secondTeamId: 'beta',
-        secondPlayerIds: ['b-in'],
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['a-out'], secondTeamId: 'beta', secondPlayerIds: ['b-in'] }),
     );
     expect(illegal.legal).toBe(false);
     expect(illegal.violations[0]?.code).toBe('below-first-apron-matching');
@@ -94,31 +84,19 @@ describe('salary matching by apron tier', () => {
     });
     const absorbTwenty = validateTrade(
       snapshot,
-      makeProposal({
-        firstTeamId: 'absorber',
-        secondTeamId: 'dumper',
-        secondPlayerIds: ['dump-20'],
-      }),
+      makeProposal({ firstTeamId: 'absorber', secondTeamId: 'dumper', secondPlayerIds: ['dump-20'] }),
     );
     expect(absorbTwenty.legal).toBe(true);
-    const absorberMatching = absorbTwenty.teams.find(
-      (team) => team.teamId === 'absorber',
-    )?.matching;
+    const absorberMatching = absorbTwenty.teams.find((team) => team.teamId === 'absorber')?.matching;
     expect(absorberMatching?.capSpaceAvailableDollars).toBe(65_000_000);
     expect(absorberMatching?.allowedIncomingDollars).toBe(65_000_000);
 
     const absorbTooMuch = validateTrade(
       snapshot,
-      makeProposal({
-        firstTeamId: 'absorber',
-        secondTeamId: 'dumper',
-        secondPlayerIds: ['dump-66'],
-      }),
+      makeProposal({ firstTeamId: 'absorber', secondTeamId: 'dumper', secondPlayerIds: ['dump-66'] }),
     );
     expect(absorbTooMuch.legal).toBe(false);
-    expect(
-      absorbTooMuch.violations.some((violation) => violation.code === 'below-first-apron-matching'),
-    ).toBe(true);
+    expect(absorbTooMuch.violations.some((violation) => violation.code === 'below-first-apron-matching')).toBe(true);
   });
 
   it('enforces strict 100% matching for teams projecting over the first apron without the $250k cushion', () => {
@@ -138,12 +116,7 @@ describe('salary matching by apron tier', () => {
     });
     const exact = validateTrade(
       exactSnapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstPlayerIds: ['a-out'],
-        secondTeamId: 'beta',
-        secondPlayerIds: ['b-in'],
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['a-out'], secondTeamId: 'beta', secondPlayerIds: ['b-in'] }),
     );
     expect(exact.legal).toBe(true);
     expect(exact.teams.find((team) => team.teamId === 'alpha')?.matching?.tier).toBe('first-apron');
@@ -154,12 +127,7 @@ describe('salary matching by apron tier', () => {
     });
     const over = validateTrade(
       overSnapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstPlayerIds: ['a-out'],
-        secondTeamId: 'beta',
-        secondPlayerIds: ['b-in'],
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['a-out'], secondTeamId: 'beta', secondPlayerIds: ['b-in'] }),
     );
     expect(over.legal).toBe(false);
     const violation = over.violations.find((entry) => entry.code === 'first-apron-matching');
@@ -183,20 +151,11 @@ describe('salary matching by apron tier', () => {
     });
     const result = validateTrade(
       snapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstPlayerIds: ['a-out'],
-        secondTeamId: 'beta',
-        secondPlayerIds: ['b-in'],
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['a-out'], secondTeamId: 'beta', secondPlayerIds: ['b-in'] }),
     );
-    expect(result.teams.find((team) => team.teamId === 'alpha')?.matching?.tier).toBe(
-      'first-apron',
-    );
+    expect(result.teams.find((team) => team.teamId === 'alpha')?.matching?.tier).toBe('first-apron');
     expect(result.legal).toBe(false);
-    expect(result.violations.some((violation) => violation.code === 'first-apron-matching')).toBe(
-      true,
-    );
+    expect(result.violations.some((violation) => violation.code === 'first-apron-matching')).toBe(true);
   });
 
   it('allows a single-contract swap at the second apron when 100% matching holds', () => {
@@ -215,12 +174,7 @@ describe('salary matching by apron tier', () => {
     });
     const result = validateTrade(
       snapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstPlayerIds: ['a-out'],
-        secondTeamId: 'beta',
-        secondPlayerIds: ['b-in'],
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['a-out'], secondTeamId: 'beta', secondPlayerIds: ['b-in'] }),
     );
     expect(result.legal).toBe(true);
     const matching = result.teams.find((team) => team.teamId === 'alpha')?.matching;
@@ -245,17 +199,10 @@ describe('salary matching by apron tier', () => {
     });
     const result = validateTrade(
       snapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstPlayerIds: ['a-out-1', 'a-out-2'],
-        secondTeamId: 'beta',
-        secondPlayerIds: ['b-in'],
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['a-out-1', 'a-out-2'], secondTeamId: 'beta', secondPlayerIds: ['b-in'] }),
     );
     expect(result.legal).toBe(false);
-    expect(result.violations.map((violation) => violation.code)).toEqual([
-      'second-apron-aggregation',
-    ]);
+    expect(result.violations.map((violation) => violation.code)).toEqual(['second-apron-aggregation']);
     expect(result.violations[0]?.message).toContain('cannot aggregate');
     expect(result.violations[0]?.message).toContain('$40,000,000');
     expect(result.violations[0]?.message).toContain('$35,000,000');
@@ -277,12 +224,7 @@ describe('salary matching by apron tier', () => {
     });
     const result = validateTrade(
       snapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstPlayerIds: ['a-out'],
-        secondTeamId: 'beta',
-        secondPlayerIds: ['b-in'],
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['a-out'], secondTeamId: 'beta', secondPlayerIds: ['b-in'] }),
     );
     expect(result.legal).toBe(false);
     const violation = result.violations.find((entry) => entry.code === 'second-apron-matching');
@@ -306,17 +248,10 @@ describe('salary matching by apron tier', () => {
     });
     const result = validateTrade(
       snapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstPlayerIds: ['a-out-1', 'a-out-2'],
-        secondTeamId: 'beta',
-        secondPlayerIds: ['b-in'],
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['a-out-1', 'a-out-2'], secondTeamId: 'beta', secondPlayerIds: ['b-in'] }),
     );
     expect(result.legal).toBe(true);
-    expect(result.teams.find((team) => team.teamId === 'alpha')?.matching?.tier).toBe(
-      'first-apron',
-    );
+    expect(result.teams.find((team) => team.teamId === 'alpha')?.matching?.tier).toBe('first-apron');
   });
 });
 
@@ -326,16 +261,12 @@ describe('trade structure validation', () => {
       {
         teamId: 'alpha',
         displayName: 'Alpha',
-        draftAssets: [
-          makePickAsset({ assetId: 'pick-alpha-2027', originalTeamId: 'alpha', year: 2027 }),
-        ],
+        draftAssets: [makePickAsset({ assetId: 'pick-alpha-2027', originalTeamId: 'alpha', year: 2027 })],
       },
       {
         teamId: 'beta',
         displayName: 'Beta',
-        draftAssets: [
-          makePickAsset({ assetId: 'pick-beta-2027', originalTeamId: 'beta', year: 2027 }),
-        ],
+        draftAssets: [makePickAsset({ assetId: 'pick-beta-2027', originalTeamId: 'beta', year: 2027 })],
       },
     ],
     players: [
@@ -349,19 +280,12 @@ describe('trade structure validation', () => {
   }
 
   it('rejects empty trades, same-team trades, and unknown teams', () => {
-    expect(codesFor(makeProposal({ firstTeamId: 'alpha', secondTeamId: 'beta' }))).toContain(
-      'empty-trade',
-    );
+    expect(codesFor(makeProposal({ firstTeamId: 'alpha', secondTeamId: 'beta' }))).toContain('empty-trade');
     // The runtime proposal schema refuses duplicate teams outright, so
     // the schema-built helper throws before legality ever runs.
-    expect(() =>
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstPlayerIds: ['p-a'],
-        secondTeamId: 'alpha',
-        secondPlayerIds: ['p-a'],
-      }),
-    ).toThrow('duplicate trade team alpha');
+    expect(() => makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['p-a'], secondTeamId: 'alpha', secondPlayerIds: ['p-a'] })).toThrow(
+      'duplicate trade team alpha',
+    );
     // An unparsed same-team proposal still reaches the verdict layer,
     // which rejects it as a same-team trade.
     const sameTeamProposal = {
@@ -372,47 +296,19 @@ describe('trade structure validation', () => {
     } as unknown as ReturnType<typeof makeProposal>;
     expect(codesFor(sameTeamProposal)).toContain('same-team');
     expect(
-      codesFor(
-        makeProposal({
-          firstTeamId: 'ghosts',
-          firstPlayerIds: ['p-a'],
-          secondTeamId: 'beta',
-          secondPlayerIds: ['p-b'],
-        }),
-      ),
+      codesFor(makeProposal({ firstTeamId: 'ghosts', firstPlayerIds: ['p-a'], secondTeamId: 'beta', secondPlayerIds: ['p-b'] })),
     ).toContain('unknown-team');
   });
 
   it('rejects unknown, unowned, and duplicate players and draft assets', () => {
     expect(
-      codesFor(
-        makeProposal({
-          firstTeamId: 'alpha',
-          firstPlayerIds: ['missing'],
-          secondTeamId: 'beta',
-          secondPlayerIds: ['p-b'],
-        }),
-      ),
+      codesFor(makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['missing'], secondTeamId: 'beta', secondPlayerIds: ['p-b'] })),
     ).toContain('unknown-player');
     expect(
-      codesFor(
-        makeProposal({
-          firstTeamId: 'alpha',
-          firstPlayerIds: ['p-b'],
-          secondTeamId: 'beta',
-          secondPlayerIds: ['p-a'],
-        }),
-      ),
+      codesFor(makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['p-b'], secondTeamId: 'beta', secondPlayerIds: ['p-a'] })),
     ).toContain('player-not-owned');
     expect(
-      codesFor(
-        makeProposal({
-          firstTeamId: 'alpha',
-          firstPlayerIds: ['p-a'],
-          secondTeamId: 'beta',
-          secondPlayerIds: ['p-a'],
-        }),
-      ),
+      codesFor(makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['p-a'], secondTeamId: 'beta', secondPlayerIds: ['p-a'] })),
     ).toContain('duplicate-player');
     expect(
       codesFor(
@@ -435,9 +331,7 @@ describe('trade structure validation', () => {
         secondPlayerIds: ['p-b'],
       }),
     );
-    expect(notOwned.violations.some((violation) => violation.code === 'asset-not-owned')).toBe(
-      true,
-    );
+    expect(notOwned.violations.some((violation) => violation.code === 'asset-not-owned')).toBe(true);
     expect(
       codesFor(
         makeProposal({
@@ -453,19 +347,10 @@ describe('trade structure validation', () => {
 
   it('formats dollar amounts deterministically and returns identical results on repeat validation', () => {
     expect(formatTradeDollars(60_250_000)).toBe('$60,250,000');
-    const proposal = makeProposal({
-      firstTeamId: 'alpha',
-      firstPlayerIds: ['p-a'],
-      secondTeamId: 'beta',
-      secondPlayerIds: ['p-b'],
-    });
+    const proposal = makeProposal({ firstTeamId: 'alpha', firstPlayerIds: ['p-a'], secondTeamId: 'beta', secondPlayerIds: ['p-b'] });
     expect(validateTrade(snapshot, proposal)).toEqual(validateTrade(snapshot, proposal));
-    expect(DEFAULT_TRADE_APRON_THRESHOLDS.salaryCapDollars).toBeLessThan(
-      DEFAULT_TRADE_APRON_THRESHOLDS.firstApronDollars,
-    );
-    expect(DEFAULT_TRADE_APRON_THRESHOLDS.firstApronDollars).toBeLessThan(
-      DEFAULT_TRADE_APRON_THRESHOLDS.secondApronDollars,
-    );
+    expect(DEFAULT_TRADE_APRON_THRESHOLDS.salaryCapDollars).toBeLessThan(DEFAULT_TRADE_APRON_THRESHOLDS.firstApronDollars);
+    expect(DEFAULT_TRADE_APRON_THRESHOLDS.firstApronDollars).toBeLessThan(DEFAULT_TRADE_APRON_THRESHOLDS.secondApronDollars);
   });
 
   it('enforces the Stepien Rule on consecutive future 1st-round picks', () => {
@@ -481,13 +366,7 @@ describe('trade structure validation', () => {
             makePickAsset({ assetId: 'a-2029-r1', originalTeamId: 'alpha', year: 2029 }),
           ],
         },
-        {
-          teamId: 'beta',
-          displayName: 'Beta',
-          draftAssets: [
-            makePickAsset({ assetId: 'b-2028-r1', originalTeamId: 'beta', year: 2028 }),
-          ],
-        },
+        { teamId: 'beta', displayName: 'Beta', draftAssets: [makePickAsset({ assetId: 'b-2028-r1', originalTeamId: 'beta', year: 2028 })] },
       ],
       players: [
         { id: 'p-a', teamId: 'alpha', overall: 80, salaryDollars: 10_000_000 },
@@ -496,24 +375,14 @@ describe('trade structure validation', () => {
     });
     const consecutive = validateTrade(
       stepienSnapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstAssetIds: ['a-2027-r1', 'a-2028-r1'],
-        secondTeamId: 'beta',
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstAssetIds: ['a-2027-r1', 'a-2028-r1'], secondTeamId: 'beta' }),
     );
     expect(consecutive.legal).toBe(false);
-    expect(consecutive.violations.some((violation) => violation.code === 'stepien-rule')).toBe(
-      true,
-    );
+    expect(consecutive.violations.some((violation) => violation.code === 'stepien-rule')).toBe(true);
 
     const alternating = validateTrade(
       stepienSnapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstAssetIds: ['a-2027-r1', 'a-2029-r1'],
-        secondTeamId: 'beta',
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstAssetIds: ['a-2027-r1', 'a-2029-r1'], secondTeamId: 'beta' }),
     );
     expect(alternating.legal).toBe(true);
 
@@ -543,13 +412,7 @@ describe('trade structure validation', () => {
             makePickAsset({ assetId: 'a-2029-r1', originalTeamId: 'alpha', year: 2029 }),
           ],
         },
-        {
-          teamId: 'beta',
-          displayName: 'Beta',
-          draftAssets: [
-            makePickAsset({ assetId: 'b-2027-r1', originalTeamId: 'beta', year: 2027 }),
-          ],
-        },
+        { teamId: 'beta', displayName: 'Beta', draftAssets: [makePickAsset({ assetId: 'b-2027-r1', originalTeamId: 'beta', year: 2027 })] },
       ],
       players: [
         { id: 'p-a', teamId: 'alpha', overall: 80, salaryDollars: 10_000_000 },
@@ -558,11 +421,7 @@ describe('trade structure validation', () => {
     });
     const frozen = validateTrade(
       frozenSnapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstAssetIds: ['a-2027-r1'],
-        secondTeamId: 'beta',
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstAssetIds: ['a-2027-r1'], secondTeamId: 'beta' }),
     );
     expect(frozen.legal).toBe(false);
     const violation = frozen.violations.find((entry) => entry.code === 'second-apron-pick-frozen');
@@ -574,11 +433,7 @@ describe('trade structure validation', () => {
     // A different first-rounder from the same team is not frozen.
     const unfrozen = validateTrade(
       frozenSnapshot,
-      makeProposal({
-        firstTeamId: 'alpha',
-        firstAssetIds: ['a-2029-r1'],
-        secondTeamId: 'beta',
-      }),
+      makeProposal({ firstTeamId: 'alpha', firstAssetIds: ['a-2029-r1'], secondTeamId: 'beta' }),
     );
     expect(unfrozen.legal).toBe(true);
   });

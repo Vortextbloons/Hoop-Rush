@@ -1,12 +1,7 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
   import type { SettingsChoice, SettingsProps } from './types';
-  let {
-    fields,
-    value,
-    onchange,
-    disabled = false,
-  }: SettingsProps & { fields: readonly SettingsChoice[] } = $props();
+  let { fields, value, onchange, disabled = false }: SettingsProps & { fields: readonly SettingsChoice[] } = $props();
 </script>
 
 {#each fields as field (field.key)}

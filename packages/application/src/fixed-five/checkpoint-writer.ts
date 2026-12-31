@@ -4,9 +4,7 @@ import type { FixedFiveRoomRepositoryPort } from './session.ts';
 function fallbackKey(fallback: unknown): string {
   if (fallback === null || fallback === undefined) return '';
   if (typeof fallback !== 'object') return JSON.stringify(fallback);
-  const entries = Object.entries(fallback as Record<string, unknown>).sort(([left], [right]) =>
-    left < right ? -1 : left > right ? 1 : 0,
-  );
+  const entries = Object.entries(fallback as Record<string, unknown>).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
   return JSON.stringify(entries);
 }
 
@@ -39,13 +37,7 @@ function snapshotKey(snapshot: FixedFiveRoomSnapshot, cursor: number): string {
   const deadlineKey =
     deadline === null
       ? ''
-      : [
-          deadline.cursor,
-          deadline.participantId,
-          deadline.deadlineAt,
-          deadline.pickOrdinal,
-          fallbackKey(deadline.fallback),
-        ]
+      : [deadline.cursor, deadline.participantId, deadline.deadlineAt, deadline.pickOrdinal, fallbackKey(deadline.fallback)]
           .map(field)
           .join(':');
   const series = snapshot.series;
@@ -53,30 +45,17 @@ function snapshotKey(snapshot: FixedFiveRoomSnapshot, cursor: number): string {
     series === null
       ? ''
       : series.games
-          .map((game) =>
-            [game.gameNumber, game.homeParticipantId, game.awayParticipantId, game.winner]
-              .map(field)
-              .join(':'),
-          )
+          .map((game) => [game.gameNumber, game.homeParticipantId, game.awayParticipantId, game.winner].map(field).join(':'))
           .join(';');
   const seriesKey =
-    series === null
-      ? ''
-      : [series.p1Wins, series.p2Wins, series.currentGameNumber, series.champion, seriesGames]
-          .map(field)
-          .join(':');
+    series === null ? '' : [series.p1Wins, series.p2Wins, series.currentGameNumber, series.champion, seriesGames].map(field).join(':');
   const broadcast = snapshot.broadcast;
-  const broadcastKey =
-    broadcast === null
-      ? ''
-      : [broadcast.gameNumber, broadcast.startedAtIso, broadcast.durationMs].map(field).join(':');
+  const broadcastKey = broadcast === null ? '' : [broadcast.gameNumber, broadcast.startedAtIso, broadcast.durationMs].map(field).join(':');
   const seasonBroadcast = snapshot.seasonBroadcast;
   const seasonBroadcastKey =
     seasonBroadcast === null
       ? ''
-      : [seasonBroadcast.lastCompletedGameNumber, seasonBroadcast.eligibleGameNumbers.join(',')]
-          .map(field)
-          .join(':');
+      : [seasonBroadcast.lastCompletedGameNumber, seasonBroadcast.eligibleGameNumbers.join(',')].map(field).join(':');
   return JSON.stringify([
     cursor,
     snapshot.roomId,
@@ -113,14 +92,9 @@ export class FixedFiveCheckpointWriter {
   private savedCursor: number | null = null;
   private error: string | null = null;
 
-  private readonly repository: Pick<
-    FixedFiveRoomRepositoryPort,
-    'appendCommand' | 'saveActiveSnapshot'
-  >;
+  private readonly repository: Pick<FixedFiveRoomRepositoryPort, 'appendCommand' | 'saveActiveSnapshot'>;
 
-  constructor(
-    repository: Pick<FixedFiveRoomRepositoryPort, 'appendCommand' | 'saveActiveSnapshot'>,
-  ) {
+  constructor(repository: Pick<FixedFiveRoomRepositoryPort, 'appendCommand' | 'saveActiveSnapshot'>) {
     this.repository = repository;
   }
 
@@ -144,17 +118,12 @@ export class FixedFiveCheckpointWriter {
       this.error = null;
       return true;
     } catch (error) {
-      if (current())
-        this.error = `Could not save room progress: ${error instanceof Error ? error.message : String(error)}`;
+      if (current()) this.error = `Could not save room progress: ${error instanceof Error ? error.message : String(error)}`;
       return false;
     }
   }
 
-  async saveSnapshot(
-    snapshot: FixedFiveRoomSnapshot,
-    cursor: number,
-    current: () => boolean,
-  ): Promise<boolean> {
+  async saveSnapshot(snapshot: FixedFiveRoomSnapshot, cursor: number, current: () => boolean): Promise<boolean> {
     try {
       if (this.savedSnapshot === snapshot && this.savedCursor === cursor) {
         this.error = null;
@@ -171,8 +140,7 @@ export class FixedFiveCheckpointWriter {
       this.error = null;
       return true;
     } catch (error) {
-      if (current())
-        this.error = `Could not save room progress: ${error instanceof Error ? error.message : String(error)}`;
+      if (current()) this.error = `Could not save room progress: ${error instanceof Error ? error.message : String(error)}`;
       return false;
     }
   }
