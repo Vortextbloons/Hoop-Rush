@@ -16,7 +16,7 @@ import { hexSeed } from '../challenge/seeds.ts';
 import type { EffectsHook } from '../game/effects.ts';
 import { freeThrowProbability } from '../sim/fouls.ts';
 import { eraProfileContentId, markTeamPrepContentStable, simulationPlayerContentId } from '../sim/possession-wasm.ts';
-import { prepareTeam, type TeamPrep } from '../sim/prepare.ts';
+import { LEAGUE_TALENT_COMPRESSION, prepareTeam, type TeamPrep } from '../sim/prepare.ts';
 import { GameRecorder, type SideIndex } from '../sim/recorder.ts';
 import type { TripContext } from '../sim/possession.ts';
 import { type Rng } from '../sim/rng.ts';
@@ -333,7 +333,7 @@ export class RotationRuntime {
       SHARED_PREP_CACHE.set(sharedKey, prep);
     }
     if (prep === undefined) {
-      const rawPrep = prepareTeam(team, this.profile);
+      const rawPrep = prepareTeam(team, this.profile, { talentCompression: LEAGUE_TALENT_COMPRESSION });
       prep = applyFullCourtTacticsToPrep(rawPrep, players, this.profile, this.tactics, this.opponentDefense, this.hierarchy);
       markTeamPrepContentStable(prep, prep === rawPrep ? '' : tacticsKey);
       SHARED_PREP_CACHE.set(sharedKey, prep);

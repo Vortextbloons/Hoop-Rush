@@ -4,7 +4,7 @@ import type { GameRecorder, SideIndex } from './recorder.ts';
 import type { ActionType, PossessionStartType } from './usage.ts';
 import type { HavocRuntimeHooks, HavocEvidence } from './havoc-runtime.ts';
 import type { ApronRuntimeHooks } from './apron-runtime.ts';
-import { prepareTeam, type TeamPrep } from './prepare.ts';
+import { prepareTeam, type TeamPrep, type TeamPrepOptions } from './prepare.ts';
 import { assistBase, resolvePossessionTripWithWasm } from './possession-wasm.ts';
 import type { EffectsHook } from '../game/effects.ts';
 
@@ -37,6 +37,7 @@ export interface TripContext {
   apron?: ApronRuntimeHooks;
   disqualificationLimit?: number;
   externalRng?: boolean;
+  prepOptions?: TeamPrepOptions;
 }
 export function createTripContext(
   rng: Rng,
@@ -46,6 +47,7 @@ export function createTripContext(
   teams: [SimulationTeam, SimulationTeam],
   effects?: EffectsHook,
   preps?: [TeamPrep, TeamPrep],
+  prepOptions?: TeamPrepOptions,
 ): TripContext {
   return {
     rng,
@@ -55,10 +57,11 @@ export function createTripContext(
     teams,
     teamUnits: [unitVersionIdsOf(teams[0]), unitVersionIdsOf(teams[1])],
     personalFouls: [new Map<string, number>(), new Map<string, number>()],
-    preps: preps ?? [prepareTeam(teams[0], profile), prepareTeam(teams[1], profile)],
+    preps: preps ?? [prepareTeam(teams[0], profile, prepOptions), prepareTeam(teams[1], profile, prepOptions)],
     passingAnchorFactor: 0.5 + (profile.parameters.assistAnchorRating - 50) / 100,
     possessionStart: 'neutral',
     ...(effects !== undefined ? { effects } : {}),
+    ...(prepOptions !== undefined ? { prepOptions } : {}),
   };
 }
 export function resolveTrip(ctx: TripContext, offenseSide: SideIndex): TripResolution {

@@ -55,6 +55,7 @@
   } from './universe-presentation.js';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
   import { toggleTradePieceId, tradeBlockTagLabel, type UniverseTradeRoomView, type TradeBlockerView } from './universe-trade.js';
+  import { confirmPendingTrade, type PendingTradeConfirmation } from './universe-trade-confirm.js';
 
   let {
     run,
@@ -135,18 +136,15 @@
   let countersError = $state<string | null>(null);
   let profilePlayer = $state<UniversePlayer | null>(null);
 
-  let pendingProposal = $state<{
-    readonly proposal: TradeProposal;
-    readonly partnerName: string;
-    readonly summary: string;
-    readonly confirmLabel?: string;
-    readonly offerId?: string;
-    readonly action?: 'accept' | 'decline' | 'edit';
-    readonly partnerEvaluation?: UniverseTeamTradeEvaluationView | null;
-    readonly blockers?: readonly TradeBlockerView[];
-    readonly canExecute?: boolean;
-    readonly canAskCounters?: boolean;
-  } | null>(null);
+  let pendingProposal = $state<
+    (PendingTradeConfirmation & {
+      readonly proposal: TradeProposal;
+      readonly partnerEvaluation?: UniverseTeamTradeEvaluationView | null;
+      readonly blockers?: readonly TradeBlockerView[];
+      readonly canExecute?: boolean;
+      readonly canAskCounters?: boolean;
+    }) | null
+  >(null);
 
   const {
     scenarioId,
@@ -565,34 +563,7 @@
     const pending = pendingProposal;
     if (pending === null || pending.canExecute === false) return;
     pendingProposal = null;
-    let ok: boolean;
-    if (pending.action === 'decline' && pending.offerId !== undefined) {
-      ok = await controller.dispatch(
-        { type: 'respond-hot-seat-incoming-offer', offerId: pending.offerId, action: 'decline' },
-        { busyLabel: `Declining ${pending.partnerName}'s offer…` },
-      );
-    } else if (pending.action === 'accept' && pending.offerId !== undefined) {
-      ok = await controller.dispatch(
-        { type: 'respond-hot-seat-incoming-offer', offerId: pending.offerId, action: 'accept' },
-        { busyLabel: `Accepting ${pending.partnerName}'s offer…` },
-      );
-    } else if (pending.action === 'edit' && pending.offerId !== undefined) {
-      ok = await controller.dispatch(
-        { type: 'edit-hot-seat-incoming-offer', offerId: pending.offerId, proposal: pending.proposal },
-        { busyLabel: `Sending counter to ${pending.partnerName}…` },
-      );
-    } else {
-      ok = await controller.dispatch(
-        { type: 'execute-hot-seat-trade', proposal: pending.proposal },
-        { busyLabel: `Completing trade with ${pending.partnerName}…` },
-      );
-    }
-    if (ok) {
-      clearBuilder();
-      controller.shopOffers = null;
-      controller.setShopDialogOpen(false);
-      if (pending.action !== 'decline') controller.setIncomingOffersOpen(false);
-    }
+    if (await confirmPendingTrade(controller, pending)) clearBuilder();
   }
 </script>
 

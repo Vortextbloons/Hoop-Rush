@@ -5,7 +5,7 @@ import { MAX_PERIODS_HARD_CAP, OVERTIME_PERIOD_SECONDS, REGULATION_PERIOD_SECOND
 import { GameRecorder, recorderPlayerStatLine, recorderSideStatLine, type SideIndex } from './recorder.ts';
 import { createGameState, createTripContext, resolveTrip } from './possession.ts';
 import { buildFacts } from './facts.ts';
-import { prepareTeam, type TeamPrep } from './prepare.ts';
+import { LEAGUE_TALENT_COMPRESSION, prepareTeam, type TeamPrep } from './prepare.ts';
 
 export interface TripObservation {
   period: number;
@@ -102,7 +102,9 @@ function simulatePreparedGame(
   const teams: [SimulationTeam, SimulationTeam] = [input.home, input.away];
   const recorder = new GameRecorder();
   const state = createGameState();
-  const tripContext = createTripContext(rng, recorder, state, profile, teams, undefined, preps);
+  const tripContext = createTripContext(rng, recorder, state, profile, teams, undefined, preps, {
+    talentCompression: LEAGUE_TALENT_COMPRESSION,
+  });
   tripContext.externalRng = context.rngFactory !== createRng;
   const { overtimePeriods, winner } = playFixedFivePeriods(rng, recorder, state, tripContext, observers);
   const side = (index: SideIndex): GameResult['home'] => ({
@@ -147,7 +149,7 @@ export function createGameBatchSimulator(context: EngineContext): (input: GameSi
     const preps = [input.home, input.away].map((team) => {
       let prep = teams.get(team.players);
       if (prep === undefined) {
-        prep = prepareTeam(team, input.profile);
+        prep = prepareTeam(team, input.profile, { talentCompression: LEAGUE_TALENT_COMPRESSION });
         teams.set(team.players, prep);
       }
       return prep;

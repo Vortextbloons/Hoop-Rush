@@ -92,7 +92,11 @@ interface EraStyleAnchor {
   readonly zoneMix: Readonly<Record<ShotZone, number>>;
 }
 
-/** Packaged era-profile anchors (1960s..2020s) used for year-level interpolation. */
+/**
+ * Packaged era-profile anchors (1960s..2020s) used for year-level interpolation.
+ * Mirrors apps/web/static/data/era-sim/*.json parameters — refresh whenever
+ * profiles are regenerated (`bun run hoop-rush import era-profile`).
+ */
 export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
   {
     year: 1965,
@@ -126,11 +130,11 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 75,
     assistAnchorRating: 59,
-    zoneMix: { rim: 0.2744, shortMid: 0.4305, longMid: 0.2952, cornerThree: 0, aboveBreakThree: 0 },
+    zoneMix: { rim: 0.2743, shortMid: 0.4303, longMid: 0.2954, cornerThree: 0, aboveBreakThree: 0 },
   },
   {
     year: 1985,
-    pace: 102.201,
+    pace: 103.717,
     league3PARate: 0.044,
     leagueTsPct: 0.5227,
     leagueFtaPerFga: 0.3299,
@@ -143,11 +147,11 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 74,
     assistAnchorRating: 60,
-    zoneMix: { rim: 0.2922, shortMid: 0.4231, longMid: 0.2407, cornerThree: 0.0175, aboveBreakThree: 0.0265 },
+    zoneMix: { rim: 0.2906, shortMid: 0.424, longMid: 0.2413, cornerThree: 0.0175, aboveBreakThree: 0.0265 },
   },
   {
     year: 1995,
-    pace: 95.017,
+    pace: 95.635,
     league3PARate: 0.1477,
     leagueTsPct: 0.5207,
     leagueFtaPerFga: 0.321,
@@ -164,7 +168,7 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
   },
   {
     year: 2005,
-    pace: 93.046,
+    pace: 93.207,
     league3PARate: 0.2002,
     leagueTsPct: 0.5177,
     leagueFtaPerFga: 0.3104,
@@ -177,11 +181,11 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 74,
     assistAnchorRating: 58,
-    zoneMix: { rim: 0.283, shortMid: 0.3225, longMid: 0.1942, cornerThree: 0.0818, aboveBreakThree: 0.1184 },
+    zoneMix: { rim: 0.282, shortMid: 0.323, longMid: 0.1948, cornerThree: 0.0815, aboveBreakThree: 0.1187 },
   },
   {
     year: 2015,
-    pace: 92.987,
+    pace: 97.087,
     league3PARate: 0.2915,
     leagueTsPct: 0.528,
     leagueFtaPerFga: 0.2719,
@@ -192,13 +196,13 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     assistRate: 0.5866,
     foulsPerPossession: 0.2074,
     shootingFoulShare: 0.55,
-    freeThrowAnchorRating: 73,
+    freeThrowAnchorRating: 74,
     assistAnchorRating: 63,
-    zoneMix: { rim: 0.2671, shortMid: 0.2782, longMid: 0.1633, cornerThree: 0.1168, aboveBreakThree: 0.1747 },
+    zoneMix: { rim: 0.266, shortMid: 0.2788, longMid: 0.1637, cornerThree: 0.1171, aboveBreakThree: 0.1744 },
   },
   {
     year: 2023,
-    pace: 94.581,
+    pace: 100.573,
     league3PARate: 0.4036,
     leagueTsPct: 0.5609,
     leagueFtaPerFga: 0.2535,
@@ -211,7 +215,7 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 75,
     assistAnchorRating: 61,
-    zoneMix: { rim: 0.27, shortMid: 0.1947, longMid: 0.1318, cornerThree: 0.1621, aboveBreakThree: 0.2414 },
+    zoneMix: { rim: 0.2714, shortMid: 0.1938, longMid: 0.1312, cornerThree: 0.1621, aboveBreakThree: 0.2414 },
   },
 ];
 

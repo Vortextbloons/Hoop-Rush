@@ -49,7 +49,6 @@ export class UniverseController {
   private noticeTimer: ReturnType<typeof setTimeout> | null = null;
   private batchActive = false;
   private pendingShopTarget: UniverseTradeShopTarget | null = null;
-  private consumedTradeViewRequest = 0;
   private pendingTradePartnerId: string | null = null;
   private consumedTradePartnerRequest = 0;
   private shopFetchToken = 0;
@@ -79,8 +78,6 @@ export class UniverseController {
   settingsOpen = $state(false);
   /** Wire ledger/patience total already seen for the active run (see setWireOpen). */
   wireSeenCount = $state(0);
-  /** Monotonic request for the Trade Room to show its live Offers view. */
-  tradeViewRequest = $state(0);
   /** Monotonic request for the Trade Room to preselect a partner team (team-sheet deep link). */
   tradePartnerRequest = $state(0);
   /** Monotonic request for the Trade Room to shop a specific player or draft asset. */
@@ -119,10 +116,6 @@ export class UniverseController {
 
   constructor(browserSession?: BrowserUniverseSession) {
     this.browserSession = browserSession ?? createBrowserUniverseSession();
-  }
-
-  recordFor(scenarioId: HotSeatScenarioId): HotSeatScenarioRecord | null {
-    return this.records.find((record) => record.scenarioId === scenarioId) ?? null;
   }
 
   /**
@@ -495,34 +488,6 @@ export class UniverseController {
   setIncomingOffersOpen(open: boolean): void {
     this.incomingOffersOpen = open;
     if (open) void this.ensureTradeBlock();
-  }
-
-  /** Legacy alias: reviewing offers no longer routes into the Trade Room. */
-  openTradeOffers(): void {
-    this.openIncomingOffers();
-  }
-
-  /** Whether a Trade Room deep link is still waiting to be consumed. */
-  hasPendingTradeRequest(): boolean {
-    return (
-      this.tradeViewRequest > this.consumedTradeViewRequest ||
-      this.tradePartnerRequest > this.consumedTradePartnerRequest ||
-      this.pendingShopTarget !== null ||
-      this.pendingTradeProposal !== null
-    );
-  }
-
-  /**
-   * True exactly once per `openTradeOffers()` request, whoever asks first
-   * (mount-time check or the reactive effect), so remounting the Trade
-   * Room never re-opens the Offers view unprompted.
-   */
-  consumeTradeViewRequest(): boolean {
-    if (this.tradeViewRequest > this.consumedTradeViewRequest) {
-      this.consumedTradeViewRequest = this.tradeViewRequest;
-      return true;
-    }
-    return false;
   }
 
   /**

@@ -57,7 +57,7 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
       players: teams[side].players.filter((player) => apronPlayerKeyOf(player) !== key),
     };
     if (pool.players.length !== teams[side].players.length - 1) continue;
-    adjustedPreps[side] = prepareTeam(pool, profile, { aggregateDivisor: 5 });
+    adjustedPreps[side] = prepareTeam(pool, profile, { ...ctx.prepOptions, aggregateDivisor: 5 });
   }
   const eraPoss = eraPossEstimatePerTrip(profile) ?? 1;
   const buffer = directToWasm ? _inputView(_wasmRuntime().input_ptr(), POSSESSION_INPUT_DOUBLES) : _staticScratch;

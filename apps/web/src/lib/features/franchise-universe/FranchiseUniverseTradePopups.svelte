@@ -15,6 +15,7 @@
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
   import { tradeProposalLines } from './universe-trade.js';
   import { buildUniverseTradeRoomModel } from './universe-trade-room-model.js';
+  import { confirmPendingTrade, type PendingTradeConfirmation } from './universe-trade-confirm.js';
 
   /**
    * Hub-level trade offer decks. Clicking Shop on a roster player/pick or
@@ -98,15 +99,7 @@
     if (controller.incomingOffersOpen) void controller.ensureTradeBlock();
   });
 
-  let pendingProposal = $state<{
-    readonly proposal: TradeProposal | null;
-    readonly partnerName: string;
-    readonly summary: string;
-    readonly confirmLabel?: string;
-    readonly offerId?: string;
-    readonly offerIds?: readonly string[];
-    readonly action?: 'accept' | 'decline' | 'decline-all';
-  } | null>(null);
+  let pendingProposal = $state<PendingTradeConfirmation | null>(null);
 
   function requestExecuteOffer(offer: TradeOffer): void {
     const partner = teamById.get(offer.partnerTeamId);
@@ -183,34 +176,7 @@
     const pending = pendingProposal;
     if (pending === null) return;
     pendingProposal = null;
-    let ok: boolean;
-    if (pending.action === 'decline-all') {
-      const declined = await controller.declineAllLiveOffers(pending.offerIds ?? []);
-      ok = declined > 0;
-      if (ok) controller.setIncomingOffersOpen(false);
-    } else if (pending.action === 'decline' && pending.offerId !== undefined) {
-      ok = await controller.dispatch(
-        { type: 'respond-hot-seat-incoming-offer', offerId: pending.offerId, action: 'decline' },
-        { busyLabel: `Declining ${pending.partnerName}'s offer…` },
-      );
-    } else if (pending.action === 'accept' && pending.offerId !== undefined) {
-      ok = await controller.dispatch(
-        { type: 'respond-hot-seat-incoming-offer', offerId: pending.offerId, action: 'accept' },
-        { busyLabel: `Accepting ${pending.partnerName}'s offer…` },
-      );
-    } else if (pending.proposal !== null) {
-      ok = await controller.dispatch(
-        { type: 'execute-hot-seat-trade', proposal: pending.proposal },
-        { busyLabel: `Completing trade with ${pending.partnerName}…` },
-      );
-    } else {
-      ok = false;
-    }
-    if (ok) {
-      controller.shopOffers = null;
-      controller.setShopDialogOpen(false);
-      if (pending.action !== 'decline') controller.setIncomingOffersOpen(false);
-    }
+    await confirmPendingTrade(controller, pending);
   }
 </script>
 

@@ -39,6 +39,89 @@ export interface TeamPrepOptions {
   aggregateDivisor?: number;
   rebounderWeightScale?: (player: SimulationPlayer) => number;
   reboundMeanReach?: (player: SimulationPlayer) => number;
+  /**
+   * League-scoped talent gain compression: fraction of each rating's
+   * deviation from the league anchor (70) retained when building tables.
+   * 1 (default) is identity; battle modes omit it so their pinned seeded
+   * behavior is untouched.
+   */
+  talentCompression?: number;
+}
+
+/** Fraction of rating deviation from league mean retained in league prep. */
+export const LEAGUE_TALENT_COMPRESSION = 0.45;
+/** Per-rating league means (2020s packaged pools) used as compression anchors. */
+const TALENT_COMPRESSION_ANCHORS: Readonly<Partial<Record<keyof SimulationPlayer['ratings'], number>>> = {
+  ballHandling: 61.9,
+  block: 59.0,
+  closeShot: 61.3,
+  defensiveIq: 64.9,
+  defensiveRebound: 60.0,
+  freeThrow: 76.2,
+  insideScoring: 64.9,
+  interiorDefense: 52.2,
+  midrange: 60.2,
+  offensiveIq: 63.1,
+  offensiveRebound: 47.4,
+  passing: 64.1,
+  perimeterDefense: 63.4,
+  speed: 67.8,
+  steal: 60.1,
+  strength: 59.6,
+  threePoint: 60.2,
+  vertical: 64.2,
+};
+const TALENT_COMPRESSION_ANCHOR = 70;
+
+const compressedPlayerCache = new WeakMap<SimulationPlayer, Map<string, SimulationPlayer>>();
+
+function compressedPlayerFor(player: SimulationPlayer, keep: number, profile: EraSimulationProfile): SimulationPlayer {
+  const cacheKey = `${String(keep)}|${profile.profileVersion}`;
+  let byKeep = compressedPlayerCache.get(player);
+  if (byKeep === undefined) {
+    byKeep = new Map();
+    compressedPlayerCache.set(player, byKeep);
+  }
+  const cached = byKeep.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const ratings = { ...player.ratings };
+  for (const key of Object.keys(ratings) as Array<keyof typeof ratings>) {
+    const value = ratings[key];
+    const anchor = TALENT_COMPRESSION_ANCHORS[key] ?? TALENT_COMPRESSION_ANCHOR;
+    ratings[key] = Math.min(100, Math.max(0, anchor + (value - anchor) * keep));
+  }
+  // Anchor-derived make percentages carry most of the talent spread; pull
+  // their deviations from league targets toward zero by the same fraction.
+  const leagueFg = profile.targets.fieldGoalPct.value;
+  const league3 = profile.targets.threePointPct.value;
+  const toward = (value: number, league: number): number => league + (value - league) * keep;
+  const anchors =
+    player.anchors === undefined
+      ? undefined
+      : {
+          ...player.anchors,
+          fieldGoalPct: toward(player.anchors.fieldGoalPct, leagueFg),
+          threePointPct:
+            player.anchors.threePointPct === null || player.anchors.threePointPct === undefined
+              ? player.anchors.threePointPct
+              : toward(player.anchors.threePointPct, league3),
+        };
+  const reconstructed =
+    player.reconstructedThreePoint === undefined
+      ? undefined
+      : {
+          ...player.reconstructedThreePoint,
+          accuracyConservative: toward(player.reconstructedThreePoint.accuracyConservative, league3),
+          accuracyMean: toward(player.reconstructedThreePoint.accuracyMean, league3),
+        };
+  const compressed = {
+    ...player,
+    ratings,
+    ...(anchors !== undefined ? { anchors } : {}),
+    ...(reconstructed !== undefined ? { reconstructedThreePoint: reconstructed } : {}),
+  };
+  byKeep.set(cacheKey, compressed);
+  return compressed;
 }
 export interface TeamPrep {
   offense: { version: string; demands: FinishingDemand[]; creatorShares: number[]; shotShares: number[] };
@@ -232,7 +315,12 @@ export function withShotVolumePenalties(prep: TeamPrep, players: readonly Simula
 }
 
 export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile, options: TeamPrepOptions = {}): TeamPrep {
-  const players = team.players;
+  const compression = options.talentCompression;
+  const effectiveTeam =
+    compression !== undefined && compression < 1
+      ? { ...team, players: team.players.map((player) => compressedPlayerFor(player, compression, profile)) }
+      : team;
+  const players = effectiveTeam.players;
   const responsibilitySlots = players.map((player, index) => options.responsibilitySlotOf?.(player, index) ?? index);
   const keyOf = options.keyOf ?? enginePlayerKey;
   const evidenceOf = options.evidenceOf;
@@ -299,7 +387,7 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
     );
   });
   const divisor = options.aggregateDivisor ?? players.length;
-  const initiatorWeights = teamInitiatorWeights(team, positionModifiersByPlayer, keyOf);
+  const initiatorWeights = teamInitiatorWeights(effectiveTeam, positionModifiersByPlayer, keyOf);
   const creatorTotal = initiatorWeights.reduce((sum, weight) => sum + weight, 0);
   const creatorShares = initiatorWeights.map((weight) => weight / Math.max(1e-9, creatorTotal));
   const shotShares = computeShotShares({
@@ -314,7 +402,7 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
   const teamFgaPer36 = teamFieldGoalAttemptsPer36(profile);
   const volumePenalty = volumePenaltiesFor({ players, keyOf, demands, shotShares, teamFgaPer36 });
   const offensiveRebounderWeights = rebounderWeights(
-    team,
+    effectiveTeam,
     true,
     positionModifiersByPlayer,
     keyOf,
@@ -322,16 +410,16 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
     options.rebounderWeightScale,
   );
   const defensiveRebounderWeights = rebounderWeights(
-    team,
+    effectiveTeam,
     false,
     positionModifiersByPlayer,
     keyOf,
     evidenceOf,
     options.rebounderWeightScale,
   );
-  const teamFoulerWeights = foulerWeights(team);
-  const teamFreeThrowShooterWeights = freeThrowShooterWeights(team);
-  const teamStealerWeights = stealerWeights(team);
+  const teamFoulerWeights = foulerWeights(effectiveTeam);
+  const teamFreeThrowShooterWeights = freeThrowShooterWeights(effectiveTeam);
+  const teamStealerWeights = stealerWeights(effectiveTeam);
   return {
     offense: { version: OFFENSIVE_ALLOCATION_VERSION, demands, creatorShares, shotShares },
     slotByPlayerId,
@@ -350,16 +438,16 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
     freeThrowShooterPickTable: buildWeightedPickTable(teamFreeThrowShooterWeights),
     stealerWeights: teamStealerWeights,
     stealerPickTable: buildWeightedPickTable(teamStealerWeights),
-    offensiveReboundMean: teamMean(team, 'offensiveRebound', { reachOf: options.reboundMeanReach, divisor }),
-    defensiveReboundMean: teamMean(team, 'defensiveRebound', { reachOf: options.reboundMeanReach, divisor }),
+    offensiveReboundMean: teamMean(effectiveTeam, 'offensiveRebound', { reachOf: options.reboundMeanReach, divisor }),
+    defensiveReboundMean: teamMean(effectiveTeam, 'defensiveRebound', { reachOf: options.reboundMeanReach, divisor }),
     pressure: pressureTotal / Math.max(1e-9, divisor),
     stealAbility: stealTotal / Math.max(1e-9, divisor),
-    spacing: teamSpacing(team),
+    spacing: teamSpacing(effectiveTeam),
     zonePrep: zonePrepByPlayer,
     twoPointAnchor: twoPointAnchorByPlayer,
     volumePenalty,
     positionModifiers: positionModifiersByPlayer,
-    defenderBase: defenderBase(team, positionModifiersByPlayer, keyOf, (index) => responsibilitySlots[index] ?? index),
+    defenderBase: defenderBase(effectiveTeam, positionModifiersByPlayer, keyOf, (index) => responsibilitySlots[index] ?? index),
     freeThrowP,
     passP: passPByPlayer,
   };
