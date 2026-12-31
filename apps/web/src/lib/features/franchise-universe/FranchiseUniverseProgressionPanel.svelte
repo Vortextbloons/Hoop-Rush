@@ -259,22 +259,13 @@
 {/if}
 
 <style>
-  /* Same rim-lit card surface as the draft-class and team-option cards. */
+  /* Borderless block — rows inside carry their own hairlines. */
   .hs-prog-panel {
     position: relative;
     display: grid;
     gap: 0.85rem;
     min-width: 0;
-    overflow: hidden;
-    padding: 1rem 1.1rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.56rem;
-    background:
-      radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%, transparent 64%),
-      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.055),
-      0 18px 38px -30px rgb(0 0 0 / 0.94);
+    padding: 0.2rem 0.1rem;
   }
   /* Watchlist rows pair up on wide screens so a short list doesn't strand
      a void between the name and the OVR block. */

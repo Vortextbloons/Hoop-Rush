@@ -17,26 +17,42 @@
   const steps = $derived(seasonLoopSteps(run.phase));
   const currentStep = $derived(Math.max(1, steps.findIndex((step) => step.state === 'current') + 1));
   const draftCompletePending = $derived(run.phase === 'lottery-and-draft' && run.draft?.completed === true);
+  const showProgression = $derived(run.phase === 'progression-and-retirements' || run.phase === 'next-season-setup');
 </script>
 
 <section class="hs-phase-desk hs-glass hs-glass-rim" aria-label={`${phaseLabel(run.phase)} command desk`}>
-  <span class="hs-phase-ghost font-display font-extrabold" aria-hidden="true">{currentStep}</span>
-  <div class="hs-phase-copy">
-    <p class="hs-label text-[var(--hs-rim-text)]">
-      {run.seasonKey} · {clockLabelForRun(run, variant)} · {team.abbreviation}
-    </p>
-    <h2 class="hs-phase-title m-0 font-display font-extrabold uppercase">
-      {phaseLabel(run.phase)}
-    </h2>
-
-    {#key `${run.phase}:${draftCompletePending ? 'draft-done' : 'phase'}`}
-      <div class="hs-enter-fast grid content-start gap-[0.72rem]">
-        {#if draftCompletePending}
-          <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
+  <div class="hs-phase-top">
+    <div class="hs-phase-copy">
+      <p class="hs-label text-[var(--hs-rim-text)]">
+        {run.seasonKey} · {clockLabelForRun(run, variant)} · {team.abbreviation} · Phase {currentStep} of {steps.length}
+      </p>
+      <h2 class="hs-phase-title m-0 font-display font-extrabold uppercase">
+        {phaseLabel(run.phase)}
+      </h2>
+      {#key `${run.phase}:${draftCompletePending ? 'draft-done' : 'phase'}`}
+        <p class="hs-phase-body hs-enter-fast m-0 text-[var(--hs-muted)] hs-type-subhead">
+          {#if draftCompletePending}
             Every draft pick is complete. Advance directly into the offseason desk to decide team options, pitch extensions, and bid in free
             agency.
-          </p>
-          <div class="hs-phase-actions">
+          {:else if run.phase === 'lottery-and-draft'}
+            Reveal the draft lottery, spend up to 3 private workouts on prospects, and draft the next cornerstone piece for {team.displayName}.
+          {:else if run.phase === 'options-extensions-fa'}
+            Decide team options, pitch early extensions, work trades, and compete across three free agency waves.
+          {:else if run.phase === 'progression-and-retirements'}
+            Process player growth, aging curves, and league retirements before rolling the calendar into the next season.
+          {:else if ownerPressure}
+            Roll the calendar forward to lock this season into the franchise archive and trigger the annual ownership review.
+          {:else}
+            Roll the calendar forward to lock this season into franchise history and start the next year.
+          {/if}
+        </p>
+      {/key}
+    </div>
+
+    <div class="hs-phase-actions">
+      {#key `${run.phase}:${draftCompletePending ? 'draft-done' : 'phase'}`}
+        <div class="hs-phase-actions-row hs-enter-fast">
+          {#if draftCompletePending}
             <Button
               tone="secondary"
               disabled={controller.busy}
@@ -45,32 +61,16 @@
             >
               Start offseason <ArrowRight size={16} aria-hidden="true" />
             </Button>
-          </div>
-        {:else if run.phase === 'lottery-and-draft'}
-          <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
-            Reveal the draft lottery, spend up to 3 private workouts on prospects, and draft the next cornerstone piece for {team.displayName}.
-          </p>
-          <div class="hs-phase-actions">
+          {:else if run.phase === 'lottery-and-draft'}
             <Button tone="secondary" onclick={() => controller.openFrontOffice('transition')}>
               Open Lottery &amp; Draft <ArrowRight size={16} aria-hidden="true" />
             </Button>
-          </div>
-        {:else if run.phase === 'options-extensions-fa'}
-          <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
-            Decide team options, pitch early extensions, work trades, and compete across three free agency waves.
-          </p>
-          <div class="hs-phase-actions">
+          {:else if run.phase === 'options-extensions-fa'}
             <Button tone="secondary" onclick={() => controller.openFrontOffice('transition')}>
               Open Offseason <ArrowRight size={16} aria-hidden="true" />
             </Button>
             <Button tone="secondary" onclick={() => controller.openFrontOffice('trade')}>Trade desk</Button>
-          </div>
-        {:else if run.phase === 'progression-and-retirements'}
-          <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
-            Process player growth, aging curves, and league retirements before rolling the calendar into the next season.
-          </p>
-          <FranchiseUniverseProgressionPanel {run} />
-          <div class="hs-phase-actions">
+          {:else if run.phase === 'progression-and-retirements'}
             <Button
               tone="secondary"
               disabled={controller.busy}
@@ -78,17 +78,7 @@
             >
               Run progression <ArrowRight size={16} aria-hidden="true" />
             </Button>
-          </div>
-        {:else}
-          <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
-            {#if ownerPressure}
-              Roll the calendar forward to lock this season into the franchise archive and trigger the annual ownership review.
-            {:else}
-              Roll the calendar forward to lock this season into franchise history and start the next year.
-            {/if}
-          </p>
-          <FranchiseUniverseProgressionPanel {run} />
-          <div class="hs-phase-actions">
+          {:else}
             <Button
               tone="secondary"
               disabled={controller.busy}
@@ -97,31 +87,26 @@
               {nextSeasonLabel}
               <ArrowRight size={16} aria-hidden="true" />
             </Button>
-          </div>
-        {/if}
-      </div>
-    {/key}
+          {/if}
+        </div>
+      {/key}
+    </div>
   </div>
 
-  <div class="hs-phase-side">
-    <div class="hs-phase-side-head">
-      <span class="hs-label">Season clock</span>
-      <span class="hs-phase-side-count text-[var(--hs-muted)] hs-type-ui font-semibold">Phase {currentStep} / {steps.length}</span>
+  {#if showProgression}
+    <div class="hs-phase-progression">
+      <FranchiseUniverseProgressionPanel {run} />
     </div>
-    <strong class="hs-phase-side-year text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
-      >{run.seasonKey.replace('-', '–')}</strong
-    >
-  </div>
+  {/if}
 </section>
 
 <style>
   .hs-phase-desk {
     position: relative;
     display: grid;
+    gap: 0.85rem;
     min-width: 0;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.3rem;
-    padding: 1.6rem 1.5rem 1.7rem;
+    padding: 1rem 1.25rem;
     overflow: hidden;
     border-radius: 0.5rem;
     background:
@@ -129,149 +114,91 @@
       radial-gradient(42% 100% at 100% 0%, color-mix(in oklab, var(--hs-rim-2) 12%, transparent) 0%, transparent 68%),
       linear-gradient(155deg, #171c25 0%, #10141b 58%, #0b0e13 100%);
   }
-
-  .hs-phase-ghost {
-    display: none;
+  .hs-phase-desk::before {
+    content: '';
     position: absolute;
-    top: -1.25rem;
-    right: 0.75rem;
-    z-index: 0;
-    color: transparent;
-    -webkit-text-stroke: 1px color-mix(in oklab, var(--hs-gold) 24%, transparent);
-    font-size: clamp(10rem, 22vw, 17rem);
-    line-height: 0.8;
-    pointer-events: none;
+    inset: 0 0 auto;
+    height: 2px;
+    background: linear-gradient(90deg, var(--hs-rim), var(--hs-rim-2));
   }
-
   :global([data-lite]) .hs-phase-desk {
     background: var(--hs-surface-1);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     box-shadow: none;
   }
-
-  .hs-phase-copy {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    align-content: start;
-    gap: 0.85rem;
+  .hs-phase-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7rem 2rem;
     min-width: 0;
   }
-
+  .hs-phase-copy {
+    display: grid;
+    gap: 0.35rem;
+    flex: 1 1 24rem;
+    min-width: 0;
+  }
   .hs-phase-title {
     color: #ffffff;
-    font-size: clamp(2.6rem, 5.2vw, 4.4rem);
-    line-height: 0.86;
+    font-size: clamp(2rem, 4vw, 3.2rem);
+    line-height: 0.92;
     letter-spacing: 0.01em;
     text-shadow: 0 2px 0 rgb(0 0 0 / 0.28);
     text-wrap: balance;
   }
-
   .hs-phase-body {
-    max-width: 62ch;
-    line-height: 1.55;
+    max-width: 56ch;
+    line-height: 1.5;
   }
-
   .hs-phase-actions {
+    flex: none;
+    margin-left: auto;
+    min-width: 0;
+  }
+  .hs-phase-actions-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    padding-top: 0.15rem;
   }
-
   .hs-phase-actions :global(.ui-btn) {
     min-height: 2.75rem;
   }
-
-  .hs-phase-side {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    align-content: start;
-    gap: 0.55rem;
+  .hs-phase-progression {
     min-width: 0;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
-
-  .hs-phase-side-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.3rem 0.5rem;
-  }
-
-  .hs-phase-side-year {
-    font-size: clamp(2.9rem, 4.8vw, 3.9rem);
-    line-height: 0.86;
-    letter-spacing: -0.01em;
-  }
-
-  /* Phones: the desk's desktop padding/type would eat most of the width;
-     actions go full-width so the one job of the screen is thumb-sized. */
+  /* Phones: actions go full-width so the one job of the screen is
+     thumb-sized. */
   @media (max-width: 759px) {
     .hs-phase-desk {
-      gap: 1rem;
-      padding: 1.1rem 0.95rem 1.15rem;
+      padding: 1rem 0.95rem;
     }
     .hs-phase-title {
-      font-size: clamp(2rem, 9vw, 2.6rem);
+      font-size: clamp(1.9rem, 8vw, 2.4rem);
     }
-    .hs-phase-side-year {
-      font-size: clamp(2.2rem, 8vw, 2.9rem);
+    .hs-phase-actions {
+      flex: 1 1 100%;
+      margin-left: 0;
     }
     .hs-phase-actions :global(.ui-btn) {
-      flex: 1 1 100%;
+      flex: 1 1 auto;
       justify-content: center;
     }
-    .hs-phase-actions :global(.ui-btn:only-child) {
-      flex-basis: 100%;
-    }
   }
-
-  @media (min-width: 760px) {
-    .hs-phase-desk {
-      grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
-      align-items: center;
-      gap: 2rem;
-      padding: 1.8rem 1.7rem 1.9rem;
-    }
-    .hs-phase-ghost {
-      display: block;
-    }
-    .hs-phase-side {
-      padding-left: 1.6rem;
-      border-left: 1px solid var(--hs-line-soft);
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
     .hs-phase-desk {
-      gap: 1.6rem;
-      padding: 2.05rem 1.95rem 2.15rem;
-    }
-    .hs-phase-copy {
-      gap: 0.8784rem;
+      gap: 0.95rem;
+      padding: 1.15rem 1.4rem;
     }
     .hs-phase-body {
       font-size: 1.062rem;
     }
-    .hs-phase-actions {
+    .hs-phase-actions-row {
       gap: 0.61rem;
-      padding-top: 0.183rem;
-    }
-    .hs-phase-side {
-      gap: 0.67rem;
-      padding-left: 1.9rem;
-    }
-    .hs-phase-side-head {
-      gap: 0.366rem 0.61rem;
-    }
-    .hs-phase-side-count {
-      font-size: 0.889rem;
     }
   }
 </style>

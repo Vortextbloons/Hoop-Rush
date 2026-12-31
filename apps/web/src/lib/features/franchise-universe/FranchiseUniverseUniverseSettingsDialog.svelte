@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { Dialog } from 'bits-ui';
   import {
+    UNIVERSE_DEFAULT_SETTINGS,
     UNIVERSE_SETTING_CATEGORIES,
     UNIVERSE_SETTING_DEFINITIONS,
     labelForUniverseSettingValue,
@@ -84,7 +85,9 @@
     wasOpen = open;
   });
 
-  const editableDefinitions = UNIVERSE_SETTING_DEFINITIONS.filter((definition) => definition.editPolicy === 'editable');
+  // Resettable = not locked in this dialog's mode: during setup every row
+  // (including creation-only rules) resets; in a save only live-editable rows do.
+  const resettableDefinitions = $derived(UNIVERSE_SETTING_DEFINITIONS.filter((definition) => !isLocked(definition)));
 
   function isLocked(definition: UniverseSettingDefinition): boolean {
     return mode === 'save' && definition.editPolicy === 'creation-only';
@@ -105,17 +108,23 @@
     UNIVERSE_SETTING_DEFINITIONS.map((definition) => definition.key).filter((key) => draft[key] !== snapshot[key]),
   );
   const changedCount = $derived(changedKeys.length);
-  const editableAtDefaults = $derived(editableDefinitions.every((definition) => draft[definition.key] === definition.default));
+  const resettableAtDefaults = $derived(resettableDefinitions.every((definition) => draft[definition.key] === definition.default));
+  // Applied custom values (snapshot) vs today's defaults — distinct from unsaved edits.
+  const snapshotCustomCount = $derived(
+    UNIVERSE_SETTING_DEFINITIONS.filter((definition) => snapshot[definition.key] !== UNIVERSE_DEFAULT_SETTINGS[definition.key]).length,
+  );
   const footerHint = $derived(
     applying
       ? mode === 'save'
         ? 'Saving…'
         : 'Applying…'
-      : changedCount === 0
-        ? mode === 'save'
+      : changedCount > 0
+        ? `${String(changedCount)} setting${changedCount === 1 ? '' : 's'} changed`
+        : mode === 'save'
           ? 'No changes to apply.'
-          : 'Default rules.'
-        : `${String(changedCount)} setting${changedCount === 1 ? '' : 's'} changed`,
+          : snapshotCustomCount > 0
+            ? `${String(snapshotCustomCount)} custom setting${snapshotCustomCount === 1 ? '' : 's'} applied`
+            : 'Default rules.',
   );
 
   function defaultPosition(definition: UniverseSettingDefinition): string {

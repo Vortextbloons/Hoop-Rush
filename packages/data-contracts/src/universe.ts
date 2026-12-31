@@ -4,7 +4,7 @@ import { franchiseIdSchema, idSchema, seedSchema, seasonKeySchema } from './ids.
 import { starPatienceEventSchema } from './offseason.ts';
 import { UNIVERSE_MAX_HISTORY_SEASONS, UNIVERSE_STATE_SCHEMA_VERSION } from './universe-versions.ts';
 import { universeHealthSettingsSchema } from './universe-health.ts';
-import { universeSettingsSchema } from './universe-settings.ts';
+import { universeSettingsStorageSchema } from './universe-settings.ts';
 import { universeAutomationSettingsSchema } from './universe-automation.ts';
 import {
   _idString,
@@ -98,11 +98,12 @@ export const universeStateSchema = z
     /** Health controls (legacy injury-frequency mirror + training staff quality). */
     healthSettings: universeHealthSettingsSchema.optional(),
     /**
-     * The seven Universe run rules, materialized for new saves. Absent on
-     * legacy saves: readers resolve defaults (injury frequency from the old
-     * healthSettings mirror) and history drift stays unknown/locked.
+     * Persisted Universe run rules (partial by design). Absent on legacy
+     * saves; any missing field resolves to its registry default at runtime
+     * (injury frequency from the old healthSettings mirror), and a missing
+     * historyDrift permanently marks the history choice as unknown/locked.
      */
-    universeSettings: universeSettingsSchema.optional(),
+    universeSettings: universeSettingsStorageSchema.optional(),
     /** Run-level staff delegation and trade-desk policy; absent on older saves. */
     automation: universeAutomationSettingsSchema.optional(),
     /** Waive/buyout dead money recorded this run (old saves default to none). */

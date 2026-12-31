@@ -38,8 +38,8 @@ export interface TripContext {
   disqualificationLimit?: number;
   externalRng?: boolean;
   prepOptions?: TeamPrepOptions;
-  /** Made threes per player key (defensive adaptation heat), 5v5 trips. */
-  adaptationThreeMade?: Map<string, number>;
+  /** Coverage heat per player key (defensive adaptation), 5v5 trips. */
+  adaptationHeat?: Map<string, number>;
 }
 export function createTripContext(
   rng: Rng,
@@ -62,7 +62,7 @@ export function createTripContext(
     preps: preps ?? [prepareTeam(teams[0], profile, prepOptions), prepareTeam(teams[1], profile, prepOptions)],
     passingAnchorFactor: 0.5 + (profile.parameters.assistAnchorRating - 50) / 100,
     possessionStart: 'neutral',
-    adaptationThreeMade: new Map<string, number>(),
+    adaptationHeat: new Map<string, number>(),
     ...(effects !== undefined ? { effects } : {}),
     ...(prepOptions !== undefined ? { prepOptions } : {}),
   };

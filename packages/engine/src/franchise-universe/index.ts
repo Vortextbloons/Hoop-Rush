@@ -126,6 +126,7 @@ export {
   interpolateUniverseSlider,
   resolveUniverseSettings,
   resolveUniverseSettingsForSetup,
+  toPersistedUniverseSettings,
   universeHistoryDriftOf,
   universeSettingsOf,
   type ResolvedUniverseSettings,

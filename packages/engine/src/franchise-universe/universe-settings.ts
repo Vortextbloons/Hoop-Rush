@@ -1,6 +1,8 @@
 import {
   UNIVERSE_DEFAULT_SETTINGS,
   UNIVERSE_HISTORY_DRIFT_BY_DESTINY,
+  UNIVERSE_SETTING_KEYS,
+  type PersistedUniverseSettings,
   type UniverseDestinyMode,
   type UniverseSettings,
 } from '@hoop-rush/data-contracts';
@@ -28,29 +30,46 @@ export interface ResolvedUniverseSettings {
 }
 
 interface UniverseSettingsStateLike {
-  readonly universeSettings?: UniverseSettings | null;
+  readonly universeSettings?: PersistedUniverseSettings | null;
   readonly healthSettings?: { readonly injuryFrequency?: number | null } | null;
 }
 
 /**
  * Effective run rules for any state shape (including pre-settings saves).
- * Stored `universeSettings` win; missing fields fall back to today's
- * behavior — injury frequency from the legacy health mirror (including
- * zero), everything else neutral. History drift on a legacy save is
- * reported through `historyDriftKnown` by the companion accessor, never
- * inferred from player ratings.
+ * Persisted `universeSettings` win field-by-field; any missing field (a
+ * legacy save, or a slider added after the save was written) falls back to
+ * today's behavior — injury frequency from the legacy health mirror
+ * (including zero), everything else neutral. History is known only when a
+ * `historyDrift` was actually recorded; the resolved placeholder value on
+ * legacy saves is never treated as a recorded choice.
  */
 export function resolveUniverseSettings(state: UniverseSettingsStateLike): ResolvedUniverseSettings {
   const stored = state.universeSettings ?? undefined;
-  const legacyFrequency = state.healthSettings?.injuryFrequency;
-  const values: UniverseSettings = {
-    ...UNIVERSE_DEFAULT_SETTINGS,
-    ...(stored ?? {}),
-    ...(stored === undefined && legacyFrequency !== undefined && legacyFrequency !== null
-      ? { injuryFrequency: clamp(Math.round(legacyFrequency), 0, 150) }
-      : {}),
-  };
-  return { values, historyDriftKnown: stored !== undefined };
+  const values: UniverseSettings = { ...UNIVERSE_DEFAULT_SETTINGS };
+  if (stored !== undefined) {
+    for (const key of UNIVERSE_SETTING_KEYS) {
+      const value = stored[key];
+      if (value !== undefined) values[key] = value;
+    }
+  }
+  if (stored?.injuryFrequency === undefined) {
+    const legacyFrequency = state.healthSettings?.injuryFrequency;
+    if (legacyFrequency !== undefined && legacyFrequency !== null) {
+      values.injuryFrequency = clamp(Math.round(legacyFrequency), 0, 150);
+    }
+  }
+  return { values, historyDriftKnown: stored?.historyDrift !== undefined };
+}
+
+/**
+ * Persist resolved values for storage. An unknown history choice stays
+ * absent (never materialized as a fictional recorded drift), so legacy
+ * saves keep reporting their history as unknown across edits and reloads.
+ */
+export function toPersistedUniverseSettings(resolved: ResolvedUniverseSettings): PersistedUniverseSettings {
+  const persisted: PersistedUniverseSettings = { ...resolved.values };
+  if (!resolved.historyDriftKnown) delete persisted.historyDrift;
+  return persisted;
 }
 
 /** Effective settings values (see resolveUniverseSettings for legacy history handling). */

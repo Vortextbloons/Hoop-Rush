@@ -146,20 +146,23 @@ export const ENGINE_CONSTANTS = {
     selfCreationScale: 0.05,
     passedCreationMax: 0.055,
     selfCreationMax: 0.035,
-    creationFloor: -0.03,
+    creationFloor: -0.015,
     pressureNeutral: 0.68,
-    pressureWeight: 0.7,
+    pressureWeight: 0.35,
     actionRiskShare: 0.35,
-    rimDeterrenceMax: 0.42,
-    rimDeterrencePivot: 76,
+    rimDeterrenceMax: 0.22,
+    rimDeterrencePivot: 79,
     rimDeterrenceRange: 40,
-    reboundExtraScale: 0.048,
+    reboundExtraScale: 0.04,
     assistedVolumePenaltyShare: 0.7,
     // League-mean recalibration: interaction effects (deterrence selection,
     // assisted-shot discount, risk selection) lift raw FG% several points;
     // this uniform make-probability offset restores the league mean while
     // preserving differential effects. League-scoped like the rest of the pass.
-    leagueMakeOffset: 0.016,
+    leagueMakeOffset: 0.024,
+    // Extra rim-only offset: deterrence selection + baseline-block division
+    // lift rim% more than other zones.
+    leagueRimMakeOffsetExtra: 0.008,
     paceFactorMin: 0.93,
     paceFactorMax: 1.09,
     adaptationStrength: 1,

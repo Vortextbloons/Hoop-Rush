@@ -11,7 +11,7 @@ import { convertRosterSlot, rosterMovePhaseError, signFreeAgentToTeam, waivePlay
 import { syncUniverseCoaching } from '../state.ts';
 import { prepLabel } from '../systems/coaching.ts';
 import { SCHEME_DEFINITIONS } from '../systems/schemes.ts';
-import { resolveUniverseSettings } from '../universe-settings.ts';
+import { resolveUniverseSettings, toPersistedUniverseSettings } from '../universe-settings.ts';
 import { counted, guard, moneyLabel, ok, reject, type CommandContext, type CommandHandlerResult } from './command-support.ts';
 
 export function nextUserGameDayOffset(state: UniverseState): number | null {
@@ -149,7 +149,8 @@ export function handleSetUniverseSettings(
       `${labels} ${lockedKeys.length === 1 ? 'is' : 'are'} set at creation and cannot be changed in this save.`,
     );
   }
-  const current = resolveUniverseSettings(next).values;
+  const resolved = resolveUniverseSettings(next);
+  const current = resolved.values;
   const changedKeys = UNIVERSE_SETTING_DEFINITIONS.map((definition) => definition.key).filter(
     (key: UniverseSettingKey) => command.settings[key] !== undefined && command.settings[key] !== current[key],
   );
@@ -158,7 +159,9 @@ export function handleSetUniverseSettings(
     const value = command.settings[key];
     if (value !== undefined) updated[key] = value;
   }
-  next.universeSettings = updated;
+  // Persist through the storage shape so an unknown legacy history stays
+  // absent instead of being materialized as a fictional recorded drift.
+  next.universeSettings = toPersistedUniverseSettings({ values: updated, historyDriftKnown: resolved.historyDriftKnown });
   // healthSettings.injuryFrequency is a legacy mirror only — keep it in sync
   // with the owning run settings so no second independent value exists.
   next.healthSettings = { ...universeHealthSettingsOf(next), injuryFrequency: updated.injuryFrequency };
@@ -185,8 +188,13 @@ export function handleSetHealthSettings(
   };
   next.healthSettings = updated;
   if (command.injuryFrequency !== undefined) {
-    // Retained legacy command: frequency follows the same single owner.
-    next.universeSettings = { ...resolveUniverseSettings(next).values, injuryFrequency: updated.injuryFrequency };
+    // Retained legacy command: frequency follows the same single owner,
+    // preserving unknown-history status on legacy saves.
+    const resolved = resolveUniverseSettings(next);
+    next.universeSettings = toPersistedUniverseSettings({
+      values: { ...resolved.values, injuryFrequency: updated.injuryFrequency },
+      historyDriftKnown: resolved.historyDriftKnown,
+    });
   }
   return ok(
     `Health settings updated (injury frequency ${String(updated.injuryFrequency)}%, ${staffQualityLabel(updated.trainingStaffQuality)} staff).`,

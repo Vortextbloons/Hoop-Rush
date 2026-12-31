@@ -210,47 +210,42 @@ export function labelForUniverseSettingValue(definition: UniverseSettingDefiniti
   return definition.namedStops?.find((stop) => stop.value === value)?.label ?? null;
 }
 
-const sliderValueSchema = (min: number, max: number) => z.number().int().min(min).max(max);
+/**
+ * Every settings schema/default derives from the registry above — adding a
+ * slider is one definition plus its engine calculation, never a second
+ * hand-written shape. (The registry lives in this module, so the field
+ * schemas are generated from it in declaration order.)
+ */
+const settingsShape: Record<UniverseSettingKey, z.ZodNumber> = Object.fromEntries(
+  UNIVERSE_SETTING_DEFINITIONS.map((definition) => [
+    definition.key,
+    z.number().int().min(definition.min).max(definition.max),
+  ]),
+) as Record<UniverseSettingKey, z.ZodNumber>;
 
-/** Fully resolved run rules for a new save. Strict: unknown keys are rejected. */
-export const universeSettingsSchema = z
-  .object({
-    historyDrift: sliderValueSchema(0, 100),
-    injuryFrequency: sliderValueSchema(0, UNIVERSE_INJURY_FREQUENCY_MAX),
-    injurySeverity: sliderValueSchema(0, 100),
-    injuryDuration: sliderValueSchema(0, 100),
-    fatigueAccumulation: sliderValueSchema(0, 100),
-    incomingTradeOffers: sliderValueSchema(0, 100),
-    draftClassQuality: sliderValueSchema(0, 100),
-  })
-  .strict();
+/** Fully resolved run rules used at creation. Strict: unknown keys are rejected. */
+export const universeSettingsSchema = z.object(settingsShape).strict();
 export type UniverseSettings = z.infer<typeof universeSettingsSchema>;
 
-/** Changed-values-only patch for live edits. Strict, and at least one key. */
-export const universeSettingsPatchSchema = z
-  .object({
-    historyDrift: sliderValueSchema(0, 100).optional(),
-    injuryFrequency: sliderValueSchema(0, UNIVERSE_INJURY_FREQUENCY_MAX).optional(),
-    injurySeverity: sliderValueSchema(0, 100).optional(),
-    injuryDuration: sliderValueSchema(0, 100).optional(),
-    fatigueAccumulation: sliderValueSchema(0, 100).optional(),
-    incomingTradeOffers: sliderValueSchema(0, 100).optional(),
-    draftClassQuality: sliderValueSchema(0, 100).optional(),
-  })
-  .strict()
-  .superRefine((patch, ctx) => {
-    if (UNIVERSE_SETTING_KEYS.every((key) => patch[key] === undefined)) {
-      ctx.addIssue({ code: 'custom', path: [], message: 'settings patch needs at least one value to change' });
-    }
-  });
+/**
+ * Persisted run rules inside a save. Deliberately partial: a field added by
+ * a later build is simply absent from older saves and resolves to its
+ * registry default at runtime, so introducing a slider can never invalidate
+ * existing saves at load. `historyDrift` carries extra meaning here — its
+ * absence is the permanent record that a legacy save never recorded a
+ * history choice (unknown/locked), as opposed to a recorded 50.
+ */
+export const universeSettingsStorageSchema = universeSettingsSchema.partial();
+export type PersistedUniverseSettings = z.infer<typeof universeSettingsStorageSchema>;
+
+/** Changed-values-only patch for live edits: the storage shape, with at least one key. */
+export const universeSettingsPatchSchema = universeSettingsStorageSchema.superRefine((patch, ctx) => {
+  if (UNIVERSE_SETTING_KEYS.every((key) => patch[key] === undefined)) {
+    ctx.addIssue({ code: 'custom', path: [], message: 'settings patch needs at least one value to change' });
+  }
+});
 export type UniverseSettingsPatch = z.infer<typeof universeSettingsPatchSchema>;
 
-export const UNIVERSE_DEFAULT_SETTINGS: UniverseSettings = {
-  historyDrift: 50,
-  injuryFrequency: UNIVERSE_INJURY_FREQUENCY_DEFAULT,
-  injurySeverity: 50,
-  injuryDuration: 50,
-  fatigueAccumulation: 50,
-  incomingTradeOffers: 50,
-  draftClassQuality: 50,
-};
+export const UNIVERSE_DEFAULT_SETTINGS: UniverseSettings = Object.fromEntries(
+  UNIVERSE_SETTING_DEFINITIONS.map((definition) => [definition.key, definition.default]),
+) as UniverseSettings;

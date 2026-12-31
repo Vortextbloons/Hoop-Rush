@@ -117,7 +117,7 @@ export function pressureVsSlots(
       weighted += weight * defenderPressure(defender);
       total += weight;
     }
-    return total > 0 ? 0.65 * (weighted / total) + 0.35 * teamPressure : teamPressure;
+    return total > 0 ? 0.8 * (weighted / total) + 0.2 * teamPressure : teamPressure;
   });
 }
 
@@ -128,18 +128,14 @@ export function pressureVsSlots(
  * does not. Scales with his share of team initiation.
  */
 export function creationBurdenExtrPressure(players: readonly SimulationPlayer[], creatorShares: readonly number[]): number[] {
-  const tuner = ENGINE_CONSTANTS.interaction;
   const scores = players.map((player) => creationScore(player));
   const sorted = [...scores].sort((a, b) => b - a);
-  const topCreator = sorted[0] ?? 0;
   const lineupCapacity = ((sorted[0] ?? 0) + (sorted[1] ?? 0)) / 2;
   return players.map((_, index) => {
     const share = creatorShares[index] ?? 0;
     const ownGap = Math.max(0, 0.68 - (scores[index] ?? 0));
     const lineupGap = Math.max(0, 0.66 - lineupCapacity);
     const burden = (ownGap * 0.22 + lineupGap * 0.3) * Math.min(2.2, share * 5);
-    void tuner;
-    void topCreator;
     return clamp(burden, 0, 0.16);
   });
 }
@@ -167,10 +163,10 @@ function baselineBlockTable(): number[] {
       ballHandling: 70,
       passing: 70,
       offensiveIq: 70,
-      defensiveIq: 72,
-      perimeterDefense: 72,
-      interiorDefense: 72,
-      block: 70,
+      defensiveIq: 74,
+      perimeterDefense: 76,
+      interiorDefense: 78,
+      block: 76,
       steal: 62,
       offensiveRebound: 65,
       defensiveRebound: 70,
@@ -252,8 +248,25 @@ export function buildInteractionBlock(input: {
     });
   });
 
-  // Action-specific turnover risk, normalized per handler so its expected
-  // value equals an assigned share of that handler's total turnover budget.
+  // Action-specific turnover risk. The kernel checks security first, then
+  // action risk only for survivors, so the two stages are conditional:
+  //   P(turnover) = s + (1 - s) * E[a | survived]
+  // We target E[a] = A (a share of the handler budget, inflated for the
+  // share of possessions that never reach the shot phase) and solve
+  // s = (T - A) / (1 - A) so the combined probability equals the budget T.
+  // Defensive pressure sensitivity is action-specific (pick-and-roll
+  // deliveries suffer most from pressure; spot-ups least) so pressure
+  // discriminates between actions instead of normalizing away.
+  const ACTION_PRESSURE_SENSITIVITY: Record<ActionType, number> = {
+    isolation: 1.2,
+    pickAndRoll: 1.6,
+    pickAndRollRoll: 1.4,
+    postUp: 0.9,
+    spotUp: 0.3,
+    cut: 0.6,
+    transition: 0.8,
+  };
+  const ACTION_REACH_SHARE = 0.95;
   const actionRisk = new Array<number>(count * INTERACTION_ACTION_COUNT).fill(0);
   const securityScale = new Array<number>(count).fill(1);
   offense.forEach((player, i) => {
@@ -261,20 +274,23 @@ export function buildInteractionBlock(input: {
     if (totalBudget <= 0) return;
     const passingWeakness = clamp((82 - player.ratings.passing) / 42, 0.35, 1.9);
     const handlingWeakness = clamp((80 - player.ratings.ballHandling) / 45, 0.4, 1.8);
-    const pressureFactor = 0.65 + Math.max(0, (pressure[i] ?? 0.68) - 0.6) * 1.3;
+    const pressureExcess = Math.max(0, (pressure[i] ?? 0.68) - 0.6);
     const actionWeights = offensePrep.actionWeights.get(offensePrep.keyOf(player)) ?? [];
     const passP = offensePrep.passP.get(offensePrep.keyOf(player)) ?? [];
     const rawRisks = ACTION_TYPES.map((action, actionIndex) => {
       const passShare = passP[actionIndex] ?? 0;
       const difficulty = ACTION_DIFFICULTY[action];
+      const pressureFactor = 0.65 + pressureExcess * 1.3 * ACTION_PRESSURE_SENSITIVITY[action];
       return difficulty * pressureFactor * (passShare * passingWeakness + (1 - passShare) * 0.5 * handlingWeakness);
     });
     const weightTotal = actionWeights.reduce((sum, value) => sum + value, 0);
     const expectedRaw =
       weightTotal > 0 ? ACTION_TYPES.reduce((sum, _, a) => sum + ((actionWeights[a] ?? 0) / weightTotal) * (rawRisks[a] ?? 0), 0) : 0;
     const share = clamp(tuner.actionRiskShare * (0.6 + 0.4 * passingWeakness), 0.16, 0.55);
-    securityScale[i] = 1 - share;
-    const scale = expectedRaw > 1e-9 ? (totalBudget * share) / expectedRaw : 0;
+    const targetConditional = Math.min(totalBudget * 0.85, (totalBudget * share) / ACTION_REACH_SHARE);
+    const securityProb = clamp((totalBudget - targetConditional) / Math.max(1e-9, 1 - targetConditional), 0.005, totalBudget);
+    securityScale[i] = securityProb / totalBudget;
+    const scale = expectedRaw > 1e-9 ? targetConditional / expectedRaw : 0;
     ACTION_TYPES.forEach((_, actionIndex) => {
       actionRisk[i * INTERACTION_ACTION_COUNT + actionIndex] = clamp((rawRisks[actionIndex] ?? 0) * scale, 0, 0.3);
     });
@@ -297,10 +313,9 @@ export function buildInteractionBlock(input: {
   const baselineBlock = [...cachedBaselineBlock];
 
   const ratio = clamp((offensePrep.offensiveReboundMean - defensePrep.defensiveReboundMean) / 50, -1.3, 1.3);
-  const reboundDelta = SHOT_ZONES.map((zone, zoneIndex) => {
+  const reboundDelta = SHOT_ZONES.map((_zone, zoneIndex) => {
     const zoneExtra = zoneIndex < 2 ? tuner.reboundExtraScale * 0.22 : -tuner.reboundExtraScale * 0.18;
-    void zone;
-    return clamp(ratio * tuner.reboundExtraScale + zoneExtra, -0.06, 0.09);
+    return clamp(ratio * tuner.reboundExtraScale + zoneExtra, -0.045, 0.075);
   });
 
   const selfVolumePenalty = offense.map((player) => offensePrep.selfVolumePenalty.get(offensePrep.keyOf(player)) ?? 0);

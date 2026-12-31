@@ -40,11 +40,8 @@
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import Select from '#lib/components/ui/Select.svelte';
-  import StatGrid from '#lib/components/ui/StatGrid.svelte';
-  import StatTile from '#lib/components/ui/StatTile.svelte';
-  import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
-  import { formatFixed } from '#lib/format.js';
+  import { formatFixed, formatMillions } from '#lib/format.js';
   import { formatPositions } from '#lib/player-positions.js';
   import FranchiseUniverseDraftPickCard from './FranchiseUniverseDraftPickCard.svelte';
   import FranchiseUniverseDraftRoom from './FranchiseUniverseDraftRoom.svelte';
@@ -481,40 +478,37 @@
         <FranchiseUniverseTradeRoom {run} />
       {:else if section === 'transition'}
         <div class="grid min-w-0 gap-4">
-          <Panel as="section" padding="roomy" class="hs-glass hs-glass-rim grid gap-3">
-            <SectionHeading level={2} size="lg" eyebrow="Season transition" title={phaseLabel(run.phase)}>
-              <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
-                {#if run.phase === 'lottery-and-draft'}
-                  Reveal the lottery, work out prospects, and draft the next piece of your roster.
-                {:else if run.phase === 'options-extensions-fa'}
-                  Decide options and extensions, then work three free-agency waves.
-                {:else if run.phase === 'progression-and-retirements'}
-                  Run player growth, aging, and retirements before rolling the calendar.
-                {:else if run.phase === 'next-season-setup'}
-                  {#if ownerPressure}
-                    Lock this season into the archive and trigger the next ownership review.
+          {#if run.phase !== 'options-extensions-fa'}
+            <Panel as="section" padding="roomy" class="hs-glass hs-glass-rim grid gap-3">
+              <SectionHeading level={2} size="lg" eyebrow="Season transition" title={phaseLabel(run.phase)}>
+                <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
+                  {#if run.phase === 'lottery-and-draft'}
+                    Reveal the lottery, work out prospects, and draft the next piece of your roster.
+                  {:else if run.phase === 'progression-and-retirements'}
+                    Run player growth, aging, and retirements before rolling the calendar.
+                  {:else if run.phase === 'next-season-setup'}
+                    {#if ownerPressure}
+                      Lock this season into the archive and trigger the next ownership review.
+                    {:else}
+                      Lock this season into the archive and roll the calendar into the next year.
+                    {/if}
                   {:else}
-                    Lock this season into the archive and roll the calendar into the next year.
+                    The postseason, lottery, draft, free agency, and progression run through here once the regular season ends.
                   {/if}
-                {:else}
-                  The postseason, lottery, draft, free agency, and progression run through here once the regular season ends.
-                {/if}
-              </p>
-              {#snippet actions()}
-                <div class="hidden min-w-0 shrink-0 md:block">
-                  <StepIndicator steps={transitionSteps} variant="chips" ariaLabel="Season transition steps" />
-                </div>
-              {/snippet}
-            </SectionHeading>
-            <div class="min-w-0 md:hidden">
-              <StepIndicator steps={transitionSteps} variant="chips" ariaLabel="Season transition steps" />
-            </div>
-          </Panel>
+                </p>
+              </SectionHeading>
+            </Panel>
+          {/if}
 
           {#if run.phase === 'lottery-and-draft'}
             <FranchiseUniverseDraftRoom {run} />
           {:else if run.phase === 'options-extensions-fa'}
-            <section class="hs-offseason-desk grid min-w-0 gap-4" aria-label="Options, extensions and free agency">
+            <Panel
+              as="section"
+              padding="md"
+              class="hs-offseason-desk hs-glass hs-glass-rim grid min-w-0 gap-4"
+              aria-label="Options, extensions and free agency"
+            >
               <SectionHeading
                 level={2}
                 size="lg"
@@ -544,16 +538,71 @@
                         <SlidersHorizontal size={14} aria-hidden="true" />
                         Game settings
                       </Button>
-                      <Button
-                        size="sm"
-                        tone="ghost"
-                        title="Hand the rest of the offseason to staff"
-                        disabled={controller.busy}
-                        onclick={() =>
-                          void controller.dispatch({ type: 'advance-hot-seat-offseason' }, { busyLabel: 'Auto-completing offseason…' })}
-                      >
-                        Auto-complete
-                      </Button>
+                      {#if offseason.stage !== 'free-agency'}
+                        <Button
+                          size="sm"
+                          tone="ghost"
+                          title="Hand the rest of the offseason to staff"
+                          disabled={controller.busy}
+                          onclick={() =>
+                            void controller.dispatch({ type: 'advance-hot-seat-offseason' }, { busyLabel: 'Auto-completing offseason…' })}
+                        >
+                          Auto-complete
+                        </Button>
+                      {:else}
+                        <Button
+                          size="sm"
+                          tone="ghost"
+                          title="Hand the remaining free-agency waves to staff"
+                          disabled={controller.busy}
+                          onclick={() =>
+                            void controller.dispatch(
+                              { type: 'advance-hot-seat-offseason' },
+                              { busyLabel: 'Auto-resolving remaining offseason…' },
+                            )}
+                        >
+                          <FastForward size={15} aria-hidden="true" />
+                          Auto-resolve remaining
+                        </Button>
+                      {/if}
+                      {#if offseason.stage === 'options-and-extensions'}
+                        <Button
+                          size="sm"
+                          tone="primary"
+                          disabled={controller.busy || offseason.pendingOptions.length > 0}
+                          title={offseason.pendingOptions.length > 0
+                            ? `Decide ${offseason.pendingOptions.length} team option${offseason.pendingOptions.length === 1 ? '' : 's'} first`
+                            : 'Open free agency'}
+                          onclick={() =>
+                            void controller.dispatch({ type: 'advance-hot-seat-offseason-step' }, { busyLabel: 'Opening Free Agency…' })}
+                        >
+                          Open Free Agency <ArrowRight size={15} aria-hidden="true" />
+                        </Button>
+                      {:else if offseason.stage === 'free-agency'}
+                        <Button
+                          size="sm"
+                          tone="secondary"
+                          disabled={controller.busy}
+                          onclick={() =>
+                            void controller.dispatch(
+                              { type: 'advance-hot-seat-offseason-step' },
+                              { busyLabel: 'Resolving free agency wave…' },
+                            )}
+                        >
+                          Resolve {waveLabel(offseason.currentWave)}
+                          <ArrowRight size={15} aria-hidden="true" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          tone="primary"
+                          disabled={controller.busy}
+                          onclick={() =>
+                            void controller.dispatch({ type: 'advance-hot-seat-free-agency-day' }, { busyLabel: 'Advancing market day…' })}
+                        >
+                          <CalendarDays size={15} aria-hidden="true" />
+                          Advance day {Number(offseason.freeAgencyDay ?? 0) + 1}
+                        </Button>
+                      {/if}
                     {/if}
                   </div>
                 {/snippet}
@@ -582,55 +631,69 @@
                   </Button>
                 </div>
               {:else}
-                <div class="hs-offseason-summary grid min-w-0 gap-3">
-                  <StatGrid columns={2} mobile={2} gap="sm">
-                    <StatTile label="Payroll" value={formatMoneyForScenario(offseason.capSheet.payrollDollars, scenarioId)} size="roomy" />
-                    <StatTile
-                      label="Cap space"
-                      value={formatMoneyForScenario(offseason.capSheet.capSpaceDollars, scenarioId)}
-                      size="roomy"
-                    />
-                  </StatGrid>
-                  <CapBar
-                    payrollDollars={displayDollarsOf(offseason.capSheet.payrollDollars, scenarioId)}
-                    hardLimitDollars={capPresentation.lines.secondApronDisplay}
-                    capLineDollars={capPresentation.lines.capLineDisplay}
-                    firstApronDollars={capPresentation.lines.firstApronDisplay}
-                    ariaLabel="Offseason payroll"
-                    size="md"
-                  />
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <Badge tone={capTierTone(offseason.capSheet.tier)}>
-                      {capTierLabel(offseason.capSheet.tier)}
-                    </Badge>
-                    {#each offseason.capSheet.tools as tool (tool.tool)}
-                      <Badge tone={tool.available ? 'positive' : 'neutral'}>
-                        {contractTypeLabel(tool.tool)}
-                        {#if tool.available}
-                          · {formatMoneyForScenario(tool.maxSalaryDollars, scenarioId)}
-                        {/if}
-                      </Badge>
-                    {/each}
+                <div class="hs-oc-capstrip">
+                  <div class="hs-oc-capstat">
+                    <span>Payroll</span>
+                    <strong>{formatMoneyForScenario(offseason.capSheet.payrollDollars, scenarioId)}</strong>
                   </div>
+                  <div class="hs-oc-capstat">
+                    <span>Cap space</span>
+                    <strong>{formatMoneyForScenario(offseason.capSheet.capSpaceDollars, scenarioId)}</strong>
+                  </div>
+                  <div class="hs-oc-capbar">
+                    <CapBar
+                      payrollDollars={displayDollarsOf(offseason.capSheet.payrollDollars, scenarioId)}
+                      hardLimitDollars={capPresentation.lines.secondApronDisplay}
+                      capLineDollars={capPresentation.lines.capLineDisplay}
+                      firstApronDollars={capPresentation.lines.firstApronDisplay}
+                      ariaLabel="Offseason payroll"
+                      size="md"
+                    />
+                    <div class="hs-oc-caplabels" aria-hidden="true">
+                      <span>$0</span>
+                      <span>Cap {formatMillions(capPresentation.lines.capLineDisplay)}</span>
+                      <span class="hs-oc-caplabel-mid">1st {formatMillions(capPresentation.lines.firstApronDisplay)}</span>
+                      <span class="hs-oc-caplabel-mid">2nd {formatMillions(capPresentation.lines.secondApronDisplay)}</span>
+                    </div>
+                  </div>
+                  <Badge tone={capTierTone(offseason.capSheet.tier)}>
+                    {capTierLabel(offseason.capSheet.tier)}
+                  </Badge>
+                </div>
+                <div class="hs-oc-tools">
+                  {#each offseason.capSheet.tools as tool (tool.tool)}
+                    <Badge tone={tool.available ? 'positive' : 'neutral'}>
+                      {contractTypeLabel(tool.tool)}
+                      {#if tool.available}
+                        · {formatMoneyForScenario(tool.maxSalaryDollars, scenarioId)}
+                      {/if}
+                    </Badge>
+                  {/each}
                 </div>
 
                 {#key offseason.stage}
                   <div class="hs-enter-fast flex min-w-0 flex-col gap-4">
                     {#if offseason.stage === 'options-and-extensions'}
-                      <section class="grid min-w-0 gap-3" aria-label="Team options">
+                      <section class="grid min-w-0 gap-3" aria-label="Contract decisions">
                         <div class="flex flex-wrap items-end justify-between gap-2">
                           <div>
                             <p class="hs-kicker">Offseason desk</p>
-                            <h3 class="hs-heading m-0 mt-0.5">Team options</h3>
+                            <h3 class="hs-heading m-0 mt-0.5">Contract decisions</h3>
                           </div>
-                          <Badge tone="neutral">
-                            {offseason.pendingOptions.length} pending
+                          <Badge tone={offseason.pendingOptions.length > 0 ? 'neutral' : 'positive'}>
+                            {visibleOptions.length - offseason.pendingOptions.length} of {visibleOptions.length} decided
                           </Badge>
                         </div>
-                        {#if visibleOptions.length === 0}
-                          <p class="m-0 text-sm text-[var(--hs-muted)]">All team options resolved.</p>
-                        {:else}
-                          <CardGrid columns={2} mobile={1} gap="md" class="hs-oc-grid">
+                        <div class="hs-oc-decision-progress" aria-hidden="true">
+                          <i
+                            style:width={`${visibleOptions.length > 0 ? ((visibleOptions.length - offseason.pendingOptions.length) / visibleOptions.length) * 100 : 0}%`}
+                          ></i>
+                        </div>
+                        <CardGrid columns={2} mobile={1} gap="md" class="hs-oc-grid">
+                          {#if visibleOptions.length === 0}
+                            <p class="hs-oc-group-empty">All team options resolved.</p>
+                          {:else}
+                            <p class="hs-oc-group-label">Team options</p>
                             {#each visibleOptions as entry (entry.opt.playerId)}
                               {@const opt = entry.opt}
                               {@const exercise = entry.exercise}
@@ -649,10 +712,7 @@
                                   </span>
                                   <span class="hs-oc-id">
                                     <strong>{opt.displayName}</strong>
-                                    <span class="hs-oc-meta m-0 hs-type-label font-bold uppercase truncate">
-                                      {formatMoneyForScenario(opt.salaryDollars, scenarioId)} team option
-                                    </span>
-                                    <span class="hs-oc-sub text-[var(--hs-muted)] hs-type-ui">{opt.recommendation}</span>
+                                    <span class="hs-oc-rec">{opt.recommendation}</span>
                                   </span>
                                 </div>
                                 {#snippet footer()}
@@ -692,31 +752,21 @@
                                 {/snippet}
                               </Card>
                             {/each}
-                          </CardGrid>
-                        {/if}
-                      </section>
-
-                      <section class="grid min-w-0 gap-3" aria-label="Early extensions">
-                        <div class="flex flex-wrap items-end justify-between gap-2">
-                          <div>
-                            <p class="hs-kicker">Early extensions</p>
-                            <h3 class="hs-heading m-0 mt-0.5">Sign-or-lose candidates</h3>
-                          </div>
-                          <Badge tone="neutral">
-                            {offseason.extensionCandidates.length} eligible
-                          </Badge>
-                        </div>
-                        {#if offseason.extensionCandidates.length === 0}
-                          <p class="m-0 text-sm text-[var(--hs-muted)]">No eligible extensions right now.</p>
-                        {:else}
-                          <CardGrid columns={2} mobile={1} gap="md" class="hs-oc-grid">
+                          {/if}
+                          <p class="hs-oc-group-label">
+                            Early extensions
+                            <span class="hs-oc-group-count">{offseason.extensionCandidates.length} eligible</span>
+                          </p>
+                          {#if offseason.extensionCandidates.length === 0}
+                            <p class="hs-oc-group-empty">No eligible extensions right now.</p>
+                          {:else}
                             {#each offseason.extensionCandidates as cand (cand.playerId)}
                               {@const salary = extSalaryOf(cand.playerId, cand.expectedSalaryDollars)}
                               {@const offer = salaryFromMillions(salary, scenarioId)}
                               {@const years = Number(extYearsOf(cand.playerId, cand.offeredYearsRemaining))}
                               {@const validYears = Number.isInteger(years) && years >= 1 && years <= 5}
 
-                              <Card as="article" padding="none" class="hs-oc-card">
+                              <Card as="article" padding="none" class="hs-oc-card" data-decided={cand.offered ? 'true' : undefined}>
                                 <div class="hs-oc-top">
                                   <span class="hs-oc-kicker font-mono hs-type-micro font-extrabold uppercase">Early extension</span>
                                   <span class="hs-oc-top-right">
@@ -802,29 +852,9 @@
                                 {/snippet}
                               </Card>
                             {/each}
-                          </CardGrid>
-                        {/if}
+                          {/if}
+                        </CardGrid>
                       </section>
-
-                      <div class="hs-oc-progress">
-                        {#if offseason.pendingOptions.length > 0}
-                          <p class="m-0 text-sm text-[var(--hs-muted)]">
-                            Decide {offseason.pendingOptions.length} team option{offseason.pendingOptions.length === 1 ? '' : 's'} to open free
-                            agency.
-                          </p>
-                        {:else}
-                          <span></span>
-                        {/if}
-                        <Button
-                          tone="primary"
-                          class="hs-oc-progress-btn"
-                          disabled={controller.busy || offseason.pendingOptions.length > 0}
-                          onclick={() =>
-                            void controller.dispatch({ type: 'advance-hot-seat-offseason-step' }, { busyLabel: 'Opening Free Agency…' })}
-                        >
-                          Open Free Agency <ArrowRight size={15} aria-hidden="true" />
-                        </Button>
-                      </div>
                     {:else if offseason.stage === 'free-agency'}
                       <div
                         class="fa-day-strip flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 px-1 py-2"
@@ -860,48 +890,6 @@
                               No signings yet — advance a day to open the floodgates.
                             </span>
                           {/each}
-                        </span>
-                        <span class="fa-day-actions">
-                          <Button
-                            tone="ghost"
-                            class="fa-day-auto"
-                            title="Hand the remaining free-agency waves to staff"
-                            disabled={controller.busy}
-                            onclick={() =>
-                              void controller.dispatch(
-                                { type: 'advance-hot-seat-offseason' },
-                                { busyLabel: 'Auto-resolving remaining offseason…' },
-                              )}
-                          >
-                            <FastForward size={15} aria-hidden="true" />
-                            Auto-resolve remaining
-                          </Button>
-                          <Button
-                            tone="secondary"
-                            class="fa-day-resolve"
-                            disabled={controller.busy}
-                            onclick={() =>
-                              void controller.dispatch(
-                                { type: 'advance-hot-seat-offseason-step' },
-                                { busyLabel: 'Resolving free agency wave…' },
-                              )}
-                          >
-                            Resolve {waveLabel(offseason.currentWave)}
-                            <ArrowRight size={15} aria-hidden="true" />
-                          </Button>
-                          <Button
-                            tone="primary"
-                            class="fa-day-advance"
-                            disabled={controller.busy}
-                            onclick={() =>
-                              void controller.dispatch(
-                                { type: 'advance-hot-seat-free-agency-day' },
-                                { busyLabel: 'Advancing market day…' },
-                              )}
-                          >
-                            <CalendarDays size={15} aria-hidden="true" />
-                            Advance day {Number(offseason.freeAgencyDay ?? 0) + 1}
-                          </Button>
                         </span>
                       </div>
                       <div class="grid min-w-0 items-stretch gap-5 lg:grid-cols-[minmax(19rem,24rem)_minmax(0,1fr)]">
@@ -1448,7 +1436,7 @@
                   </div>
                 {/key}
               {/if}
-            </section>
+            </Panel>
           {:else if run.phase === 'progression-and-retirements'}
             <Card as="section" padding="none" class="hs-oc-card hs-phase-bar">
               <SectionHeading level={2} size="lg" eyebrow="League progression" title="Run progression" />
@@ -1821,28 +1809,6 @@
     min-height: 2.9rem;
     font-weight: 800;
   }
-  .fa-day-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.55rem;
-    margin-left: auto;
-  }
-  :global(.fa-day-advance) {
-    min-height: 2.75rem;
-    padding-inline: 1.15rem;
-    font-weight: 800;
-  }
-  :global(.fa-day-resolve) {
-    min-height: 2.75rem;
-    padding-inline: 1rem;
-    font-weight: 700;
-  }
-  :global(.fa-day-auto) {
-    min-height: 2.75rem;
-    padding-inline: 0.85rem;
-    font-weight: 600;
-  }
 
   .fa-rfa-note {
     border-left: 3px solid var(--hs-gold);
@@ -1941,9 +1907,111 @@
   :global(.hs-oc-card:hover) {
     border-color: color-mix(in oklab, var(--hs-gold) 42%, var(--hs-line));
   }
+  :global(.hs-oc-card:not([data-variant='dossier']):hover) {
+    transform: translateY(-2px);
+  }
   /* Card padding lives here; the dossier Panel takes tokenized padding. */
   :global(.hs-oc-card:not([data-variant='dossier'])) {
     padding: 0.8rem 0.85rem 0.85rem;
+  }
+  /* Decided cards collapse to a one-line stamp so pending decisions
+     rise into the space they vacate. */
+  :global(.hs-oc-card[data-decided='true']:not([data-variant='dossier'])) {
+    padding: 0.65rem 0.85rem;
+  }
+  :global(.hs-oc-card[data-decided='true'] .hs-oc-portrait) {
+    display: none;
+  }
+  :global(.hs-oc-card[data-decided='true'] .hs-oc-body) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :global(.hs-oc-card[data-decided='true'] .hs-oc-id strong) {
+    font-size: 1.25rem;
+  }
+  .hs-oc-rec {
+    color: color-mix(in oklab, var(--hs-ink) 82%, transparent);
+    font-size: 0.92rem;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  /* Cap strip: payroll + space amounts beside a stretching scale bar,
+     exception tools as one quiet row underneath. */
+  .hs-oc-capstrip {
+    display: grid;
+    grid-template-columns: auto auto minmax(10rem, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    min-width: 0;
+  }
+  .hs-oc-capstat {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+  .hs-oc-capstat span {
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .hs-oc-capstat strong {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 0.95;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .hs-oc-capbar {
+    min-width: 0;
+  }
+  .hs-oc-caplabels {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.35rem;
+    margin-top: 0.15rem;
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.54rem;
+    white-space: nowrap;
+  }
+  @media (max-width: 760px) {
+    .hs-oc-caplabel-mid {
+      display: none;
+    }
+  }
+  .hs-oc-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  @media (max-width: 760px) {
+    .hs-oc-capstrip {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .hs-oc-capbar {
+      flex: 1 1 100%;
+      order: 3;
+    }
+  }
+  @media (min-width: 1024px) {
+    :global(.hs-oc-card:not([data-variant='dossier'])) {
+      padding: 0.976rem 1.037rem 1.037rem;
+    }
+    .hs-oc-amount {
+      font-size: 1.83rem;
+    }
+    .hs-oc-id strong {
+      font-size: clamp(1.83rem, 2.562vw, 2.379rem);
+    }
+    .hs-oc-capstat strong {
+      font-size: 1.83rem;
+    }
   }
   .hs-oc-top {
     display: flex;
@@ -2039,12 +2107,14 @@
     letter-spacing: 0.04em;
   }
   .hs-oc-decided[data-exercise='true'] {
-    border-color: color-mix(in oklab, var(--hs-good) 55%, transparent);
+    border: 1px solid color-mix(in oklab, var(--hs-good) 55%, transparent);
+    border-radius: 0.4rem;
     background: color-mix(in oklab, var(--hs-good) 10%, transparent);
     color: var(--hs-good);
   }
   .hs-oc-decided[data-exercise='false'] {
-    border-color: color-mix(in oklab, var(--hs-bad) 45%, transparent);
+    border: 1px solid color-mix(in oklab, var(--hs-bad) 45%, transparent);
+    border-radius: 0.4rem;
     background: color-mix(in oklab, var(--hs-bad) 8%, transparent);
     color: var(--hs-bad);
   }
@@ -2072,31 +2142,53 @@
     font-size: 0.9rem;
     line-height: 1.55;
   }
-  /* Sticky progress bar: the Open Free Agency action stays pinned to the
-     bottom of the scroll area so advancing never requires scrolling past
-     the whole desk first. */
-  .hs-oc-progress {
-    position: sticky;
-    bottom: 0.75rem;
-    z-index: 6;
+  /* One grid, two decision groups: full-width group labels separate
+     team options from early extensions without doubling headings. */
+  .hs-oc-group-label {
+    grid-column: 1 / -1;
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem;
-    margin-inline: 0.5rem;
-    padding: 0.8rem 0.9rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.5rem;
-    background: color-mix(in oklab, #0b0e14 88%, transparent);
-    box-shadow: 0 -14px 36px -18px rgb(0 0 0 / 0.85);
-    backdrop-filter: blur(10px);
+    align-items: baseline;
+    gap: 0.5rem;
+    margin: 0;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
   }
-  :global(.hs-oc-progress-btn) {
-    min-height: 3rem;
-    padding-inline: 1.5rem;
-    font-size: 1rem;
-    font-weight: 800;
+  .hs-oc-group-label:not(:first-child) {
+    margin-top: 0.4rem;
+  }
+  .hs-oc-group-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--hs-line-soft);
+  }
+  .hs-oc-decision-progress {
+    height: 0.3rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--hs-surface-well) 85%, black);
+  }
+  .hs-oc-decision-progress i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, color-mix(in oklab, var(--hs-rim) 62%, #ffffff) 0%, var(--hs-rim) 100%);
+    transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .hs-oc-group-count {
+    color: var(--hs-dim);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .hs-oc-group-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--hs-muted);
+    font-size: 0.875rem;
   }
   @media (max-width: 640px) {
     :global(.hs-oc-card:not([data-variant='dossier'])) {
@@ -2113,12 +2205,6 @@
     }
     .hs-oc-amount {
       font-size: 1.2rem;
-    }
-    .hs-oc-progress {
-      margin-inline: 0;
-    }
-    :global(.hs-oc-progress-btn) {
-      flex: 1 1 auto;
     }
   }
   /* Phase action bar: heading left, the big commit button right — slimmer

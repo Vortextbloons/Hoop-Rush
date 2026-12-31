@@ -13,7 +13,10 @@ import {
 import { prepareTeam } from './prepare.ts';
 import { checkGameResult } from './invariants.ts';
 import { createEngineContext } from './kernel.ts';
-import { simulateGame } from './game.ts';
+import { createGameBatchSimulator, simulateGame } from './game.ts';
+import { simulateRecordedGame } from './tape.ts';
+import { buildLegalSimulationTeam } from '@hoop-rush/test-fixtures';
+import { fixedFiveDuelGameResultDigest, fixedFiveDuelGameTapeDigest } from '../modes/fixed-five/digest.ts';
 import { seedSchema } from '@hoop-rush/data-contracts';
 import { seedFromString } from '@hoop-rush/test-fixtures';
 
@@ -168,7 +171,7 @@ describe('interaction block', () => {
       turnoverBase: offense.map(() => 0.13),
     }).tables;
     const isolationCell = 0 * 7 + 0;
-    expect(vsGobert.rimDeterrence[isolationCell]).toBeGreaterThan(0.08);
+    expect(vsGobert.rimDeterrence[isolationCell]).toBeGreaterThan(0.05);
     expect(vsWeak.rimDeterrence[isolationCell]).toBeLessThan(0.02);
   });
 
@@ -219,5 +222,28 @@ describe('interaction-pass accounting', () => {
       context,
     );
     expect(checkGameResult(result)).toEqual([]);
+  });
+
+  // Fixed-five duels opt out of the interaction pass and must keep the
+  // legacy (v31) box-score accounting — including missed shooting-foul
+  // FGAs — so result/tape digests stay reproducible. This pin fails if
+  // duel-path accounting drifts. (Historical v31 receipts additionally
+  // differ by the embedded engineVersion string, intentionally bumped.)
+  it('pins legacy duel-path result and tape digests', () => {
+    const context = createEngineContext();
+    const input = {
+      schemaVersion: 2 as const,
+      seed: seedSchema.parse(seedFromString('fixed-five-duel-early-stop-v26-0')),
+      gameNumber: 1,
+      dataVersion: 'data-v1',
+      profile,
+      home: buildLegalSimulationTeam({ teamId: 'p1', displayName: 'P1' }),
+      away: buildLegalSimulationTeam({ teamId: 'p2', displayName: 'P2' }),
+    };
+    const bulk = createGameBatchSimulator(context, { interactionPass: false })(input);
+    expect(fixedFiveDuelGameResultDigest(bulk)).toBe('fbddf1d9ccae140da90a0f0fd4bc678984181c9af7aecbae633691ace560c70a');
+    const recorded = simulateRecordedGame(input, context, { interactionPass: false });
+    expect(fixedFiveDuelGameResultDigest(recorded.result)).toBe(fixedFiveDuelGameResultDigest(bulk));
+    expect(fixedFiveDuelGameTapeDigest(recorded.tape)).toBe('dee56b965f52cd6ab2f875a8adac9b46afb1602de58798b1dc42d1031fe35d9d');
   });
 });

@@ -163,10 +163,10 @@ function writeDynamic(runtime: _Runtime, offense: SideIndex): void {
   }
   // Adaptation heat rides spare dynamic slots 33..42 (free when both sides
   // field five: header 13 + personal 10 + evidence 10 ends at 33).
-  if (layout.count[0] === 5 && layout.count[1] === 5 && ctx.adaptationThreeMade !== undefined) {
+  if (layout.count[0] === 5 && layout.count[1] === 5 && ctx.adaptationHeat !== undefined) {
     for (const side of [0, 1] as const) {
       ctx.teams[side].players.forEach((player, slot) => {
-        values[33 + side * 5 + slot] = ctx.adaptationThreeMade?.get(ctx.preps[side].keyOf(player)) ?? 0;
+        values[33 + side * 5 + slot] = ctx.adaptationHeat?.get(ctx.preps[side].keyOf(player)) ?? 0;
       });
     }
   }
@@ -278,10 +278,10 @@ function applyOutput(runtime: _Runtime, output: Float64Array): void {
       cursor += POSSESSION_STAT_FIELDS;
     }
   }
-  if (layout.count[0] === 5 && layout.count[1] === 5 && ctx.adaptationThreeMade !== undefined) {
+  if (layout.count[0] === 5 && layout.count[1] === 5 && ctx.adaptationHeat !== undefined) {
     for (const side of [0, 1] as const) {
       ctx.teams[side].players.forEach((player, slot) => {
-        ctx.adaptationThreeMade?.set(ctx.preps[side].keyOf(player), output[916 + side * 5 + slot] ?? 0);
+        ctx.adaptationHeat?.set(ctx.preps[side].keyOf(player), output[916 + side * 5 + slot] ?? 0);
       });
     }
   }

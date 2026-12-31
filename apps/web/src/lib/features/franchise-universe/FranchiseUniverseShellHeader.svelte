@@ -3,11 +3,9 @@
   import { resolve } from '$app/paths';
   import type { UniverseState } from '@hoop-rush/data-contracts';
   import { ArrowLeft, CheckCircle2, Film, LoaderCircle, Newspaper, SlidersHorizontal, TriangleAlert, Trophy, Zap } from '@lucide/svelte';
-  import CapBar from '#lib/components/CapBar.svelte';
   import SimActionCluster, { type SimPrimaryAction } from '#lib/components/basketball/SimActionCluster.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import { formatMillions } from '#lib/format.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import Button from '#lib/components/ui/Button.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
@@ -23,7 +21,6 @@
     clockLabelForRun,
     controllerTabForShellTab,
     deadlineStatusOf,
-    displayDollarsOf,
     formatMoneyForScenario,
     isDarkLogoTeam,
     phaseLabel,
@@ -45,8 +42,6 @@
   const controller = useUniverseController();
 
   const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
-  const capLines = $derived(capPresentation.lines);
-  const payrollDisplay = $derived(displayDollarsOf(capPresentation.payrollDollars, run.header.scenarioId));
 
   $effect(() => {
     // Gate on the loading flag too, and untrack the fetch itself: this
@@ -157,154 +152,130 @@
       </div>
     </div>
 
-    <div class="hs-shell-right">
-      <div class="hs-shell-pulse flex flex-wrap items-center text-[var(--hs-muted)] hs-type-ui">
-        <div class="hs-shell-record" aria-label={`Record ${record.wins} wins, ${record.losses} losses`}>
-          <strong class="hs-shell-record-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums">
-            {#key `${record.wins}-${record.losses}`}
-              <span class="hs-value-pop">{record.wins}–{record.losses}</span>
-            {/key}
-          </strong>
-          <span class="hs-shell-record-label text-[var(--hs-dim)] font-mono hs-type-micro uppercase whitespace-nowrap">
-            {#if run.phase === 'regular-season'}
-              Game {pacing.gamesPlayed}/{pacing.totalGames}
-            {:else}
-              Season record
-            {/if}
-          </span>
-        </div>
-
-        <div
-          class="hs-shell-payroll"
-          aria-label={`Payroll ${formatMoneyForScenario(capPresentation.payrollDollars, run.header.scenarioId)}, ${capTierLabel(capPresentation.tier)}`}
-        >
-          <div class="hs-payroll-id">
-            <span class="hs-payroll-label">Payroll</span>
-            <span class="hs-payroll-amount text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums whitespace-nowrap">
-              {formatMoneyForScenario(capPresentation.payrollDollars, run.header.scenarioId)}
-            </span>
-          </div>
-          <div class="hs-payroll-barwrap">
-            <CapBar
-              payrollDollars={payrollDisplay}
-              hardLimitDollars={capLines.secondApronDisplay}
-              capLineDollars={capLines.capLineDisplay}
-              firstApronDollars={capLines.firstApronDisplay}
-              ariaLabel="Payroll relative to cap and aprons"
-              size="md"
-            />
-            <div class="hs-payroll-labels flex justify-between text-[var(--hs-dim)] font-mono whitespace-nowrap" aria-hidden="true">
-              <span>$0</span>
-              <span>Cap {formatMillions(capLines.capLineDisplay)}</span>
-              <span class="hs-payroll-label-mid">
-                1st {formatMillions(capLines.firstApronDisplay)}
-              </span>
-              <span class="hs-payroll-label-mid">
-                2nd {formatMillions(capLines.secondApronDisplay)}
-              </span>
-            </div>
-          </div>
-          <Badge tone={capTierTone(capPresentation.tier)}>
-            {capTierLabel(capPresentation.tier)}
-          </Badge>
-        </div>
-
-        <div class="hs-shell-seat">
-          {#if ownerPressure}
-            <HotSeatSeatGauge status={outlook?.seatStatus ?? 'safe'} ungraded={run.status === 'continued'} variant="compact" />
+    <div class="hs-shell-pulse flex flex-wrap items-center text-[var(--hs-muted)] hs-type-ui">
+      <div class="hs-shell-record" aria-label={`Record ${record.wins} wins, ${record.losses} losses`}>
+        <strong class="hs-shell-record-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums">
+          {#key `${record.wins}-${record.losses}`}
+            <span class="hs-value-pop">{record.wins}–{record.losses}</span>
+          {/key}
+        </strong>
+        <span class="hs-shell-record-label text-[var(--hs-dim)] font-mono hs-type-micro uppercase whitespace-nowrap">
+          {#if run.phase === 'regular-season'}
+            Game {pacing.gamesPlayed}/{pacing.totalGames}
+          {:else}
+            Season record
           {/if}
-          <span
-            class={['hs-shell-deadline', !deadline.open && 'hs-shell-deadline-muted']}
-            data-urgent={deadline.urgent ? 'true' : undefined}
-          >
-            {#if deadline.open}
-              {deadline.lastChance ? 'Deadline: last chance' : `${deadline.label}: ${deadline.value}`}
-            {:else}
-              {deadline.label}: {deadline.value}
-            {/if}
-          </span>
-        </div>
+        </span>
       </div>
 
-      <div class="hs-shell-actions">
-        <span class="hs-shell-nav-actions">
-          <a
-            class="hs-shell-modes inline-flex items-center text-[var(--hs-muted)] hs-type-ui font-bold"
-            href={resolve('/')}
-            aria-label="Back to modes menu"
-          >
-            <ArrowLeft size={14} aria-hidden="true" />
-            <span>Modes</span>
-          </a>
-
-          <Button
-            size="sm"
-            tone="ghost"
-            aria-label={ownerPressure ? 'Back to Pressure Wall' : 'Back to saves'}
-            onclick={() => controller.backToShelf()}
-          >
-            <ArrowLeft size={14} aria-hidden="true" />
-            <span class="hidden sm:inline">{ownerPressure ? 'Wall' : 'Saves'}</span>
-          </Button>
-
-          {#if canOpenFrozenReport(run)}
-            <Button size="sm" tone="ghost" onclick={() => controller.openFrozenReport()}>
-              {showsChallengeReport(variant) ? 'Challenge report' : 'Report'}
-            </Button>
-          {/if}
-        </span>
-
-        <span class="hs-shell-tool-actions">
-          <Button
-            size="sm"
-            tone="ghost"
-            class="hs-shell-staff"
-            aria-label="Game settings: staff, trade desk, and display"
-            title="Staff, trade desk & display settings"
-            onclick={() => controller.setSettingsOpen(true)}
-          >
-            <SlidersHorizontal size={14} aria-hidden="true" />
-            <span class="hidden lg:inline">Settings</span>
-          </Button>
-
-          <Button size="sm" tone="secondary" class="hs-shell-wire" onclick={() => controller.setWireOpen(true)}>
-            <Newspaper size={14} aria-hidden="true" />
-            <span>Wire</span>
-            {#if wireBadgeCount > 0}
-              {#key wireBadgeCount}
-                <span class="hs-wire-count hs-value-pop">{wireBadgeCount}</span>
-              {/key}
-            {/if}
-          </Button>
-        </span>
-
-        <div class="hs-shell-sim-cluster">
-          <SimActionCluster primary={clusterPrimary} reservePrimary primaryPlaceholder="Sim">
-            {#snippet utilities()}
-              <Button
-                size="sm"
-                tone="ghost"
-                class="hs-sim-pref"
-                aria-pressed={controller.simPreference === 'quick'}
-                aria-label={controller.simPreference === 'quick'
-                  ? 'Quick sim mode. Switch to stepped sim mode.'
-                  : 'Stepped sim mode with GameCast replays. Switch to quick sim mode.'}
-                title={controller.simPreference === 'quick'
-                  ? 'Quick sim: advances in chunks without GameCast'
-                  : 'Stepped: game-by-game tick and GameCast on single games'}
-                onclick={() => controller.setSimPreference(controller.simPreference === 'quick' ? 'stepped' : 'quick')}
-              >
-                {#if controller.simPreference === 'quick'}
-                  <Zap size={14} aria-hidden="true" />
-                  <span class="hidden lg:inline">Quick sim</span>
-                {:else}
-                  <Film size={14} aria-hidden="true" />
-                  <span class="hidden lg:inline">Replay on</span>
-                {/if}
-              </Button>
-            {/snippet}
-          </SimActionCluster>
+      <div
+        class="hs-shell-payroll"
+        aria-label={`Payroll ${formatMoneyForScenario(capPresentation.payrollDollars, run.header.scenarioId)}, ${capTierLabel(capPresentation.tier)}`}
+      >
+        <div class="hs-payroll-id">
+          <span class="hs-payroll-label">Payroll</span>
+          <span class="hs-payroll-amount text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums whitespace-nowrap">
+            {formatMoneyForScenario(capPresentation.payrollDollars, run.header.scenarioId)}
+          </span>
         </div>
+        <Badge tone={capTierTone(capPresentation.tier)}>
+          {capTierLabel(capPresentation.tier)}
+        </Badge>
+      </div>
+
+      {#if ownerPressure}
+        <div class="hs-shell-seat">
+          <HotSeatSeatGauge status={outlook?.seatStatus ?? 'safe'} ungraded={run.status === 'continued'} variant="compact" />
+        </div>
+      {/if}
+    </div>
+
+    <div class="hs-shell-actions">
+      <span class="hs-shell-nav-actions">
+        <a
+          class="hs-shell-modes inline-flex items-center text-[var(--hs-muted)] hs-type-ui font-bold"
+          href={resolve('/')}
+          aria-label="Back to modes menu"
+        >
+          <ArrowLeft size={14} aria-hidden="true" />
+          <span>Modes</span>
+        </a>
+
+        <Button
+          size="sm"
+          tone="ghost"
+          aria-label={ownerPressure ? 'Back to Pressure Wall' : 'Back to saves'}
+          onclick={() => controller.backToShelf()}
+        >
+          <ArrowLeft size={14} aria-hidden="true" />
+          <span class="hidden sm:inline">{ownerPressure ? 'Wall' : 'Saves'}</span>
+        </Button>
+
+        {#if canOpenFrozenReport(run)}
+          <Button size="sm" tone="ghost" onclick={() => controller.openFrozenReport()}>
+            {showsChallengeReport(variant) ? 'Challenge report' : 'Report'}
+          </Button>
+        {/if}
+      </span>
+
+      <span class="hs-shell-tool-actions">
+        <Button
+          size="sm"
+          tone="ghost"
+          class="hs-shell-staff"
+          aria-label="Game settings: staff, trade desk, and display"
+          title="Staff, trade desk & display settings"
+          onclick={() => controller.setSettingsOpen(true)}
+        >
+          <SlidersHorizontal size={14} aria-hidden="true" />
+          <span class="hidden lg:inline">Settings</span>
+        </Button>
+
+        <Button size="sm" tone="secondary" class="hs-shell-wire" onclick={() => controller.setWireOpen(true)}>
+          <Newspaper size={14} aria-hidden="true" />
+          <span>Wire</span>
+          {#if wireBadgeCount > 0}
+            {#key wireBadgeCount}
+              <span class="hs-wire-count hs-value-pop">{wireBadgeCount}</span>
+            {/key}
+          {/if}
+        </Button>
+      </span>
+
+      <span class={['hs-shell-deadline', !deadline.open && 'hs-shell-deadline-muted']} data-urgent={deadline.urgent ? 'true' : undefined}>
+        {#if deadline.open}
+          {deadline.lastChance ? 'Deadline: last chance' : `${deadline.label}: ${deadline.value}`}
+        {:else}
+          {deadline.label}: {deadline.value}
+        {/if}
+      </span>
+
+      <div class="hs-shell-sim-cluster">
+        <SimActionCluster primary={clusterPrimary} reservePrimary primaryPlaceholder="Sim">
+          {#snippet utilities()}
+            <Button
+              size="sm"
+              tone="ghost"
+              class="hs-sim-pref"
+              aria-pressed={controller.simPreference === 'quick'}
+              aria-label={controller.simPreference === 'quick'
+                ? 'Quick sim mode. Switch to stepped sim mode.'
+                : 'Stepped sim mode with GameCast replays. Switch to quick sim mode.'}
+              title={controller.simPreference === 'quick'
+                ? 'Quick sim: advances in chunks without GameCast'
+                : 'Stepped: game-by-game tick and GameCast on single games'}
+              onclick={() => controller.setSimPreference(controller.simPreference === 'quick' ? 'stepped' : 'quick')}
+            >
+              {#if controller.simPreference === 'quick'}
+                <Zap size={14} aria-hidden="true" />
+                <span class="hidden lg:inline">Quick sim</span>
+              {:else}
+                <Film size={14} aria-hidden="true" />
+                <span class="hidden lg:inline">Replay on</span>
+              {/if}
+            </Button>
+          {/snippet}
+        </SimActionCluster>
       </div>
     </div>
   </div>
@@ -362,13 +333,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.45rem 0.65rem;
+    gap: 0.5rem 1rem;
     min-width: 0;
   }
   .hs-shell-identity {
     display: flex;
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     align-items: center;
     gap: 0.7rem;
     min-width: 0;
@@ -377,8 +347,8 @@
     display: inline-grid;
     flex: none;
     place-items: center;
-    width: 4.4rem;
-    height: 4.4rem;
+    width: 4.8rem;
+    height: 4.8rem;
   }
   .hs-shell-crest :global(.team-logo[data-size='xl']) {
     width: 100%;
@@ -412,7 +382,7 @@
     min-width: 0;
   }
   .hs-shell-team {
-    font-size: clamp(1.9rem, 3.2vw, 2.7rem);
+    font-size: clamp(2rem, 3.4vw, 3rem);
     line-height: 0.9;
   }
   .hs-shell-seed {
@@ -424,32 +394,16 @@
     background: var(--hs-rim-soft);
     color: var(--hs-rim-text);
   }
-  .hs-shell-right {
-    display: flex;
-    flex: 0 1 auto;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.45rem;
-    margin-left: auto;
-    min-width: 0;
-  }
   .hs-shell-pulse {
-    justify-content: flex-end;
-    gap: 0.95rem;
+    gap: 1.25rem;
   }
   .hs-shell-record {
-    display: inline-flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.4rem;
-    width: 9.2rem;
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
   }
   .hs-shell-record-value {
-    font-size: 1.35rem;
-  }
-  .hs-shell-record-label {
-    text-align: right;
+    font-size: 1.6rem;
   }
   .hs-shell-payroll {
     display: inline-flex;
@@ -470,27 +424,7 @@
     text-transform: uppercase;
   }
   .hs-payroll-amount {
-    min-width: 5.2rem;
-    font-size: 1.35rem;
-  }
-  .hs-payroll-barwrap {
-    width: 12rem;
-    min-width: 9.5rem;
-  }
-  .hs-payroll-labels {
-    gap: 0.35rem;
-    margin-top: 0.15rem;
-    font-size: 0.54rem;
-  }
-  @media (max-width: 639px) {
-    .hs-payroll-barwrap {
-      width: 9.5rem;
-      min-width: 8.5rem;
-    }
-    /* $0 / Cap labels carry the scale on small screens; 1st/2nd stay in the aria-label. */
-    .hs-payroll-label-mid {
-      display: none;
-    }
+    font-size: 1.5rem;
   }
   .hs-shell-seat,
   .hs-shell-deadline {
@@ -503,7 +437,6 @@
   }
   .hs-shell-deadline {
     justify-content: center;
-    min-width: 10.8rem;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -572,9 +505,7 @@
     min-width: 0;
     max-width: 100%;
   }
-  /* Tabs and the season-phase rail share one row on md+ instead of the
-     rail taking a dedicated full-width row under them. Labels drop out
-     below 1280px (numbered dots only) so the row never overflows. */
+  /* Tabs span the full header width on md+. */
   @media (min-width: 768px) {
     .hs-shell-nav {
       display: flex;
@@ -646,34 +577,43 @@
   .hs-shell-sim-cluster :global(.ui-sim-action-cluster-primary[data-state='inapplicable']) {
     opacity: 0.55;
   }
-  @media (min-width: 640px) {
-    .hs-shell-seat {
-      min-width: 18.25rem;
-      justify-content: flex-end;
+  @media (min-width: 1024px) {
+    /* Desktop: identity | stats | actions zones share one line; the
+       1fr actions column absorbs free space at the right edge. */
+    .hs-shell-banner {
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      gap: 0.5rem 1.5rem;
+    }
+    .hs-shell-pulse {
+      border-left: 1px solid var(--hs-line-soft);
+      padding-left: 1.25rem;
+    }
+    .hs-shell-actions {
+      justify-self: end;
     }
   }
-  @media (max-width: 1100px) {
-    /* Title + scorebar no longer fit on one line: stack the scorebar as a
-       full-width left-aligned row instead of right-floating fragments. */
-    .hs-shell-right,
-    .hs-shell-pulse,
+  @media (min-width: 640px) and (max-width: 1023px) {
+    /* Tablet / small laptop: stats pin right on row one; actions span
+       row two with the deadline + sim cluster pinned right. */
+    .hs-shell-pulse {
+      margin-left: auto;
+    }
     .hs-shell-actions {
-      justify-content: flex-start;
       width: 100%;
-      margin-left: 0;
+      justify-content: flex-start;
+    }
+    .hs-shell-deadline {
+      margin-left: auto;
     }
     .hs-shell-sim-cluster {
-      padding-left: 0;
-      border: 0;
-    }
-    .hs-shell-sim-cluster :global(.ui-sim-action-cluster) {
-      justify-content: flex-end;
+      margin-left: 0.8rem;
     }
   }
   /* Phones: one symmetric stack — identity row, an equal two-cell
-     Record | Payroll scorebar with the seat/deadline strip full-width
-     beneath it, one row of utility buttons, then the Sim primary as a
-     full-width thumb target. Nothing wraps into a ragged scatter. */
+     Record | Payroll scorebar (seat gauge full-width beneath it when
+     present), a deadline strip atop the actions, one row of utility
+     buttons, then the Sim primary as a full-width thumb target. */
   @media (max-width: 639px) {
     .hs-shell-header {
       padding: 0.6rem 0.65rem 0.5rem;
@@ -715,12 +655,6 @@
       padding: 0.15rem 0.45rem;
       font-size: 0.68rem;
     }
-    .hs-shell-right {
-      display: grid;
-      gap: 0.5rem;
-      width: 100%;
-      margin-left: 0;
-    }
     .hs-shell-pulse {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -733,13 +667,10 @@
       background: rgb(8 10 14 / 0.45);
     }
     .hs-shell-record {
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
+      justify-items: center;
       gap: 0.12rem;
-      width: auto;
       min-width: 0;
-      padding: 0.4rem 0.4rem;
+      padding: 0.4rem;
       text-align: center;
     }
     .hs-shell-record-label {
@@ -776,10 +707,6 @@
       min-width: 0;
       font-size: 1.15rem;
     }
-    .hs-payroll-barwrap {
-      width: 100%;
-      min-width: 0;
-    }
     .hs-shell-payroll :global(.ui-badge) {
       padding: 0.12rem 0.5rem;
       font-size: 0.68rem;
@@ -794,6 +721,8 @@
       background: rgb(243 241 235 / 0.03);
     }
     .hs-shell-deadline {
+      flex: 1 1 100%;
+      order: -1;
       min-width: 0;
       min-height: 0;
       font-size: 0.75rem;

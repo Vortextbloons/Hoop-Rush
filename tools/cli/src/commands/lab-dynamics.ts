@@ -56,6 +56,8 @@ interface DynamicsTestDef {
   readonly baselineId: string;
   readonly benchmark: string;
   readonly variants: readonly DynamicsVariantDef[];
+  /** Explicit opponent five (vs the mirror five) for head-to-head tests. */
+  readonly opponentSlots?: readonly SlotSpec[];
 }
 
 const TESTS: readonly DynamicsTestDef[] = [
@@ -635,6 +637,86 @@ const TESTS: readonly DynamicsTestDef[] = [
       },
     ],
   },
+  {
+    id: 'G1',
+    title: 'Defensive Stacking: paint-clog defense vs elite spacing offense',
+    eraId: '2010s',
+    mirrorSeason: '2016-17',
+    baselineId: 'average-offense',
+    benchmark:
+      'Opponent is the T1 paint-clog five (Roberson/Allen/Wallace/Jordan/Mutombo). Question: can elite spacing/creation punish defensive stacking the way it should? Compare elite-spacing ORtg/rim% vs average-offense against the same stacked defense; paint-clog DRtg here should be far worse than its 73.3 vs the mirror five if spacing/creation exploitation works.',
+    opponentSlots: [
+      ref('Andre Roberson', '2016-17'),
+      ref('Tony Allen', '2015-16'),
+      ref('Ben Wallace', '2003-04'),
+      ref('DeAndre Jordan', '2016-17'),
+      ref('Dikembe Mutombo', '2002-03'),
+    ],
+    variants: [
+      {
+        id: 'elite-spacing',
+        label: '2016-17 Warriors (elite spacing + creation)',
+        slots: [
+          ref('Stephen Curry', '2016-17'),
+          ref('Klay Thompson', '2016-17'),
+          ref('Kevin Durant', '2016-17'),
+          ref('Draymond Green', '2016-17'),
+          ref('Zaza Pachulia', '2016-17'),
+        ],
+      },
+      {
+        id: 'average-offense',
+        label: '2004-05 Suns with average PG (baseline)',
+        slots: [
+          ref('Juan Dixon', '2004-05'),
+          ref('Joe Johnson', '2004-05'),
+          ref('Quentin Richardson', '2004-05'),
+          ref('Shawn Marion', '2004-05'),
+          ref("Amar'e Stoudemire", '2004-05'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'G2',
+    title: 'Defensive Stacking: Gobert shell vs stretch five / post-heavy',
+    eraId: '2020s',
+    mirrorSeason: '2020-21',
+    baselineId: 'post-heavy',
+    benchmark:
+      'Opponent is the 2020-21 Jazz with Gobert. Question: can a stretch five pull Gobert away from the rim and score more efficiently than a post/iso-heavy offense feeding into him? Compare stretch-five vs post-heavy ORtg/rim% against the same Gobert defense.',
+    opponentSlots: [
+      ref('Mike Conley', '2020-21'),
+      ref('Donovan Mitchell', '2020-21'),
+      ref('Bojan Bogdanovic', '2020-21'),
+      ref('Joe Ingles', '2020-21'),
+      ref('Rudy Gobert', '2020-21'),
+    ],
+    variants: [
+      {
+        id: 'stretch-five',
+        label: 'Curry/Klay/Korver/Draymond/Horford (pull the center out)',
+        slots: [
+          ref('Stephen Curry', '2015-16'),
+          ref('Klay Thompson', '2015-16'),
+          ref('Kyle Korver', '2014-15'),
+          ref('Draymond Green', '2015-16'),
+          ref('Al Horford', '2015-16'),
+        ],
+      },
+      {
+        id: 'post-heavy',
+        label: '2022-23 Nuggets shell with Embiid (feed the post, baseline)',
+        slots: [
+          ref('Jamal Murray', '2022-23'),
+          ref('Kentavious Caldwell-Pope', '2022-23'),
+          ref('Michael Porter Jr.', '2022-23'),
+          ref('Aaron Gordon', '2022-23'),
+          ref('Joel Embiid', '2022-23'),
+        ],
+      },
+    ],
+  },
 ];
 
 export const DYNAMICS_TEST_IDS = TESTS.map((test) => test.id);
@@ -819,6 +901,8 @@ interface GameRecord {
   readonly ortg: number;
   readonly drtg: number;
   readonly poss: number;
+  readonly bbrefPoss: number;
+  readonly pace48: number;
   readonly teamEfg: number;
   readonly oppEfg: number;
   readonly players: readonly PlayerGameLine[];
@@ -883,6 +967,7 @@ interface TeamTotals {
   oppRimMade: number;
   oppRimAtt: number;
   assistedFg: number;
+  otPeriods: number;
   margins: number[];
 }
 
@@ -916,6 +1001,7 @@ function emptyTotals(): TeamTotals {
     oppRimMade: 0,
     oppRimAtt: 0,
     assistedFg: 0,
+    otPeriods: 0,
     margins: [],
   };
 }
@@ -926,6 +1012,7 @@ function addGame(totals: TeamTotals, result: GameResult, venue: 'home' | 'away')
   const obox = opp.box;
   const margin = box.points - obox.points;
   totals.games += 1;
+  totals.otPeriods += result.overtimePeriods;
   totals.wins += margin > 0 ? 1 : 0;
   totals.pts += box.points;
   totals.oppPts += obox.points;
@@ -959,6 +1046,26 @@ function addGame(totals: TeamTotals, result: GameResult, venue: 'home' | 'away')
 }
 
 const pct = (made: number, att: number): number => (att === 0 ? 0 : made / att);
+
+/**
+ * Possession definitions used across this harness (single source):
+ * - trips: kernel-simulated possessions (box.possessions).
+ * - BBRef possessions: trips / 0.93, mirroring the engine's
+ *   estimateToTripsFactor that converts era-profile pace into trip clocks.
+ *   Pace and per-100-possession ratings use this definition so they are
+ *   comparable to real league benchmarks.
+ * - estimated possessions: box-score FGA + 0.44·FTA + TOV − ORB (the
+ *   standard BBRef estimator; reported for cross-checking, not used as a
+ *   rating denominator).
+ * - pace48: BBRef pace normalized to a 48-minute game.
+ */
+const TRIPS_PER_BBREF_POSSESSION = 0.93;
+function bbrefPossessions(trips: number): number {
+  return trips / TRIPS_PER_BBREF_POSSESSION;
+}
+function pace48(bbrefPossPerGame: number, overtimePeriodsPerGame: number): number {
+  return (bbrefPossPerGame * 48) / (48 + 5 * overtimePeriodsPerGame);
+}
 const round4 = (value: number): number => Math.round(value * 10000) / 10000;
 const round2 = (value: number): number => Math.round(value * 100) / 100;
 
@@ -968,13 +1075,12 @@ function teamRates(totals: TeamTotals) {
   const g = Math.max(1, totals.games);
   const marginMean = totals.margins.reduce((sum, value) => sum + value, 0) / g;
   const marginSd = Math.sqrt(totals.margins.reduce((sum, value) => sum + (value - marginMean) ** 2, 0) / Math.max(1, totals.games - 1));
-  // Kernel counts trips; BBRef possessions = trips / 0.93 (the engine's
-  // estimateToTripsFactor). Pace/ratings use the BBRef definition so they
-  // are comparable to real league benchmarks.
-  const bbrefPoss = poss / 0.93;
-  const oppBbrefPoss = oppPoss / 0.93;
+  const bbrefPoss = bbrefPossessions(poss);
+  const oppBbrefPoss = bbrefPossessions(oppPoss);
   const ortg = (totals.pts / bbrefPoss) * 100;
   const drtg = (totals.oppPts / oppBbrefPoss) * 100;
+  const pace = bbrefPoss / g;
+  const estPossPerGame = (totals.fga + 0.44 * totals.fta + totals.tov - totals.orb) / g;
   return {
     games: totals.games,
     wins: totals.wins,
@@ -988,7 +1094,9 @@ function teamRates(totals: TeamTotals) {
     ortg: round2(ortg),
     drtg: round2(drtg),
     netRtg: round2(ortg - drtg),
-    pace: round2(bbrefPoss / g),
+    pace: round2(pace),
+    pace48: round2(pace48(pace, totals.otPeriods / g)),
+    estPossPerGame: round2(estPossPerGame),
     fgPct: round4(pct(totals.fgm, totals.fga)),
     efgPct: round4(pct(totals.fgm + 0.5 * totals.tpm, totals.fga)),
     tsPct: round4(totals.pts / Math.max(1, 2 * (totals.fga + 0.44 * totals.fta))),
@@ -1157,15 +1265,18 @@ function runVariantGames(args: {
     }
     void teamInvolvements;
     const poss = Math.max(1, side.box.possessions);
+    const bbrefPoss = bbrefPossessions(poss);
     const efg = pct(side.box.fieldGoals.made + 0.5 * side.box.threes.made, side.box.fieldGoals.attempted);
     records.push({
       index: i,
       venue,
       margin: side.box.points - opp.box.points,
       won: side.box.points > opp.box.points,
-      ortg: (side.box.points / poss) * 100,
-      drtg: (opp.box.points / Math.max(1, opp.box.possessions)) * 100,
+      ortg: (side.box.points / bbrefPoss) * 100,
+      drtg: (opp.box.points / bbrefPossessions(Math.max(1, opp.box.possessions))) * 100,
       poss: side.box.possessions,
+      bbrefPoss,
+      pace48: pace48(bbrefPoss, result.overtimePeriods),
       teamEfg: efg,
       oppEfg: pct(opp.box.fieldGoals.made + 0.5 * opp.box.threes.made, opp.box.fieldGoals.attempted),
       players: lines,
@@ -1191,6 +1302,8 @@ const teamRatesSchema = z.object({
   drtg: z.number(),
   netRtg: z.number(),
   pace: z.number(),
+  pace48: z.number(),
+  estPossPerGame: z.number(),
   fgPct: z.number(),
   efgPct: z.number(),
   tsPct: z.number(),
@@ -1403,7 +1516,17 @@ export function runDynamicsLab(args: LabDynamicsArgs): { payload: LabDynamicsPay
   for (const testDef of TESTS.filter((test) => wanted.includes(test.id))) {
     const eraId = args.era ?? testDef.eraId;
     const profile = resolveEraProfile(data, undefined, eraId);
-    const opponent = buildMirrorTeam(data, testDef.id, testDef.mirrorSeason);
+    const opponent =
+      testDef.opponentSlots !== undefined
+        ? buildLineup(
+            data,
+            testDef.id,
+            { id: 'opponent', label: 'Custom opponent', slots: testDef.opponentSlots },
+            testDef.mirrorSeason,
+            catalogCache,
+            new Set(),
+          )
+        : buildMirrorTeam(data, testDef.id, testDef.mirrorSeason);
     if (firstOpponent === null) firstOpponent = opponent;
     const usedMirrorIds = new Set(opponent.resolved.map((info) => info.playerId));
     const runs: VariantRun[] = [];

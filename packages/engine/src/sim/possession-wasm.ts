@@ -148,9 +148,11 @@ export function _buildCachedTeamTables(
         shotBuf.set(slice, dst1);
         if (component === 5 && prep.interactionPass) {
           const leagueOffset = C.interaction.leagueMakeOffset;
+          const rimExtra = C.interaction.leagueRimMakeOffsetExtra;
           for (let cell = 0; cell < perPlayerCells; cell += 1) {
-            shotBuf[dst0 + cell] = (shotBuf[dst0 + cell] ?? 0) - leagueOffset;
-            shotBuf[dst1 + cell] = (shotBuf[dst1 + cell] ?? 0) - leagueOffset;
+            const offset = leagueOffset + (cell % zoneCount === 0 ? rimExtra : 0);
+            shotBuf[dst0 + cell] = (shotBuf[dst0 + cell] ?? 0) - offset;
+            shotBuf[dst1 + cell] = (shotBuf[dst1 + cell] ?? 0) - offset;
           }
         }
       }
