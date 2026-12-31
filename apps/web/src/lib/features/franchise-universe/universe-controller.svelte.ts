@@ -316,39 +316,27 @@ export class UniverseController {
     }
   }
 
-  /** Switches the active slot to `runId` and opens that run. */
-  async selectSlot(runId: string): Promise<boolean> {
+  /** Runs a slot mutation with shared busy/error teardown; `after` runs before the result is returned. */
+  private async slotAction<T>(
+    label: string,
+    options: { readonly abortQueries?: boolean; readonly saving?: boolean },
+    action: () => Promise<T>,
+    after: (value: T) => void,
+  ): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive) return false;
-    this.abortAllQueries();
+    if (options.abortQueries === true) this.abortAllQueries();
     this.busy = true;
-    this.busyLabel = 'Loading save…';
+    this.busyLabel = label;
+    if (options.saving === true) this.saveStatus = 'saving';
     this.error = null;
-    const slotName = this.slots.find((slot) => slot.runId === runId)?.name;
     try {
-      const state = await measurePerf('fu:open-save', () =>
-        this.browserSession.session.selectSlot(runId),
-      );
+      const value = await action();
       if (this.isDisposed()) return false;
-      this.clearCaches();
-      this.run = state;
-      this.settingsOpen = false;
-      this.syncWireSeenForRun(state.runId);
-      this.adoptScenarioSelection(state);
-      this.viewMode = _initialViewModeFor(state);
-      this.activeTab = 'home';
-      this.teamSection = 'roster';
-      this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
-      this.saveStatus = 'saved';
-      this.showNotice({
-        tone: 'positive',
-        text: slotName !== undefined ? `Loaded “${slotName}”.` : 'Save loaded.',
-      });
-      void this.refreshSlots();
-      if (this.viewMode === 'report') void this.ensureOutcome();
-      else void this.loadVisibleQueries();
+      after(value);
       return true;
     } catch (cause) {
       if (this.isDisposed()) return false;
+      if (options.saving === true) this.saveStatus = 'error';
       this.error = friendlyErrorMessage(cause);
       return false;
     } finally {
@@ -357,85 +345,81 @@ export class UniverseController {
         this.busyLabel = null;
       }
     }
+  }
+
+  /** Switches the active slot to `runId` and opens that run. */
+  async selectSlot(runId: string): Promise<boolean> {
+    const slotName = this.slots.find((slot) => slot.runId === runId)?.name;
+    return this.slotAction(
+      'Loading save…',
+      { abortQueries: true },
+      () =>
+        measurePerf('fu:open-save', () => this.browserSession.session.selectSlot(runId)),
+      (state) => {
+        this.clearCaches();
+        this.run = state;
+        this.settingsOpen = false;
+        this.syncWireSeenForRun(state.runId);
+        this.adoptScenarioSelection(state);
+        this.viewMode = _initialViewModeFor(state);
+        this.activeTab = 'home';
+        this.teamSection = 'roster';
+        this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
+        this.saveStatus = 'saved';
+        this.showNotice({
+          tone: 'positive',
+          text: slotName !== undefined ? `Loaded “${slotName}”.` : 'Save loaded.',
+        });
+        void this.refreshSlots();
+        if (this.viewMode === 'report') void this.ensureOutcome();
+        else void this.loadVisibleQueries();
+      },
+    );
   }
 
   /** Branches a slot into an independent copy (same seed/state); the branch is not activated. */
   async branchSlot(runId: string): Promise<boolean> {
-    if (this.isDisposed() || this.busy || this.batchActive) return false;
-    this.busy = true;
-    this.busyLabel = 'Branching save…';
-    this.error = null;
-    try {
-      await this.browserSession.session.branchSlot(runId);
-      if (this.isDisposed()) return false;
-      this.showNotice({ tone: 'positive', text: 'Save branched — timeline copied.' });
-      void this.refreshSlots();
-      return true;
-    } catch (cause) {
-      if (this.isDisposed()) return false;
-      this.error = friendlyErrorMessage(cause);
-      return false;
-    } finally {
-      if (!this.isDisposed()) {
-        this.busy = false;
-        this.busyLabel = null;
-      }
-    }
+    return this.slotAction(
+      'Branching save…',
+      {},
+      () => this.browserSession.session.branchSlot(runId),
+      () => {
+        this.showNotice({ tone: 'positive', text: 'Save branched — timeline copied.' });
+        void this.refreshSlots();
+      },
+    );
   }
 
   /** Deletes a slot; deleting the active slot returns to the shelf. */
   async deleteSlot(runId: string): Promise<boolean> {
-    if (this.isDisposed() || this.busy || this.batchActive) return false;
-    this.abortAllQueries();
-    this.busy = true;
-    this.busyLabel = 'Deleting save…';
-    this.error = null;
     const wasActive = this.run?.runId === runId;
-    try {
-      await this.browserSession.session.deleteSlot(runId);
-      if (this.isDisposed()) return false;
-      if (wasActive) {
-        this.clearCaches();
-        this.run = null;
-        this.viewMode = 'shelf';
-        this.saveStatus = 'idle';
-      }
-      this.showNotice({ tone: 'positive', text: 'Save deleted.' });
-      void this.refreshSlots();
-      return true;
-    } catch (cause) {
-      if (this.isDisposed()) return false;
-      this.error = friendlyErrorMessage(cause);
-      return false;
-    } finally {
-      if (!this.isDisposed()) {
-        this.busy = false;
-        this.busyLabel = null;
-      }
-    }
+    return this.slotAction(
+      'Deleting save…',
+      { abortQueries: true },
+      () => this.browserSession.session.deleteSlot(runId),
+      () => {
+        if (wasActive) {
+          this.clearCaches();
+          this.run = null;
+          this.viewMode = 'shelf';
+          this.saveStatus = 'idle';
+        }
+        this.showNotice({ tone: 'positive', text: 'Save deleted.' });
+        void this.refreshSlots();
+      },
+    );
   }
 
   async renameSlot(runId: string, name: string): Promise<boolean> {
-    if (this.isDisposed() || this.busy || this.batchActive) return false;
-    this.busy = true;
-    this.busyLabel = 'Renaming save…';
-    this.error = null;
-    try {
-      await this.browserSession.session.renameSlot(runId, name);
-      if (this.isDisposed()) return false;
-      this.showNotice({ tone: 'positive', text: 'Save renamed.' });
-      void this.refreshSlots();
-      return true;
-    } catch (cause) {
-      if (this.isDisposed()) return false;
-      this.error = friendlyErrorMessage(cause);
-      return false;
-    } finally {
-      if (!this.isDisposed()) {
-        this.busy = false;
-        this.busyLabel = null;
-      }
-    }
+    return this.slotAction(
+      'Renaming save…',
+      {},
+      () => this.browserSession.session.renameSlot(runId, name),
+      () => {
+        this.showNotice({ tone: 'positive', text: 'Save renamed.' });
+        void this.refreshSlots();
+      },
+    );
   }
 
   openActiveRun(): void {
@@ -698,12 +682,12 @@ export class UniverseController {
     const step = Math.max(0, Math.min(10, Math.floor(count), maxAllowed));
     if (step <= 0) return false;
     if (this.simPreference === 'quick') {
-      return this.runRegularQuick(
-        pacing.gamesPlayed + step,
-        (remaining) =>
+      return this.runRegularBatch(pacing.gamesPlayed + step, {
+        quick: true,
+        pauseForNewOffers: true,
+        labelFor: (remaining) =>
           remaining === 1 ? 'Quick simming 1 game…' : `Quick simming ${String(remaining)} games…`,
-        { pauseForNewOffers: true },
-      );
+      });
     }
     if (step === 1) {
       return this.dispatch(
@@ -711,7 +695,7 @@ export class UniverseController {
         { busyLabel: 'Simming game…', primary: true },
       );
     }
-    return this.runRegularStepped(pacing.gamesPlayed + step);
+    return this.runRegularBatch(pacing.gamesPlayed + step, { quick: false });
   }
 
   closePlayback(): void {
@@ -748,13 +732,20 @@ export class UniverseController {
   }
 
   /**
-   * Game-by-game advance: sim one slot per dispatch (unrecorded, so no
-   * GameCast interrupts), publishing each result to the run state as it
-   * lands — the calendar, form pills, and latest result tick through one
-   * game at a time, and Pause stops cleanly between games. Stops at the
-   * target slot or the trade-deadline last-chance game, whichever is first.
+   * Shared regular-season batch loop. Stepped mode advances one unrecorded
+   * game per dispatch so GameCast can interrupt; quick mode advances up to
+   * ten games per dispatch with optional live-offer short-circuiting. Both
+   * stop at the target slot or the trade-deadline last-chance game and
+   * honour Pause between dispatches.
    */
-  private async runRegularStepped(requestedTargetSlot: number): Promise<boolean> {
+  private async runRegularBatch(
+    requestedTargetSlot: number,
+    mode: {
+      readonly quick: boolean;
+      readonly pauseForNewOffers?: boolean;
+      readonly labelFor?: (remaining: number, effectiveTarget: number) => string;
+    },
+  ): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive) return false;
     if (this.currentRegularState() === null) return false;
     const normalizedTarget = Math.floor(requestedTargetSlot);
@@ -772,26 +763,37 @@ export class UniverseController {
         if (pacing.atLastChance) break;
         const ceiling = pacing.beforeDeadline ? pacing.lastOpenTradeGame : pacing.totalGames;
         const effectiveTarget = Math.min(normalizedTarget, ceiling);
-        if (effectiveTarget - pacing.gamesPlayed <= 0) break;
+        const remaining = effectiveTarget - pacing.gamesPlayed;
+        if (remaining <= 0) break;
+        const pauseForOffers =
+          mode.quick &&
+          mode.pauseForNewOffers === true &&
+          pacing.beforeDeadline &&
+          universeAutomationSettingsOf(current).pauseOnLiveOffer;
         const offersBefore = _pendingOfferIdsOf(current);
         const ok = await this.dispatch(
-          { type: 'advance-hot-seat-regular', slots: 1 },
-          { busyLabel: `Simming G${String(pacing.gamesPlayed + 1)}…`, fromBatch: true },
+          mode.quick
+            ? {
+                type: 'advance-hot-seat-regular',
+                slots: Math.min(10, remaining),
+                ...(pauseForOffers ? { pauseForNewOffers: true } : {}),
+              }
+            : { type: 'advance-hot-seat-regular', slots: 1 },
+          {
+            busyLabel: mode.quick
+              ? (mode.labelFor?.(remaining, effectiveTarget) ?? 'Quick simming…')
+              : `Simming G${String(pacing.gamesPlayed + 1)}…`,
+            fromBatch: true,
+          },
         );
         if (!ok) return advancedAny;
-        const stepped = this.currentRegularState();
-        if (stepped === null) break;
-        if (stepped.season.completedRegularSlots <= pacing.gamesPlayed) break;
-        advancedAny = true;
-        // A fresh live offer pauses the batch right away so its clock
-        // never runs out mid-sim without the user seeing it — unless the
-        // player switched the live-offer pause off in staff settings.
         const after = this.currentRegularState();
-        if (
-          after !== null &&
-          pacing.beforeDeadline &&
-          universeAutomationSettingsOf(after).pauseOnLiveOffer
-        ) {
+        if (after === null || after.season.completedRegularSlots <= pacing.gamesPlayed) break;
+        advancedAny = true;
+        const shouldPause = mode.quick
+          ? pauseForOffers
+          : pacing.beforeDeadline && universeAutomationSettingsOf(after).pauseOnLiveOffer;
+        if (shouldPause) {
           const freshOffers = _newPendingOffers(offersBefore, after);
           if (freshOffers.length > 0) {
             this.showNotice({ tone: 'positive', text: _newOfferPauseText(freshOffers) }, 7000);
@@ -814,83 +816,16 @@ export class UniverseController {
     else void this.loadVisibleQueries();
   }
 
-  private async runRegularQuick(
-    requestedTargetSlot: number,
-    labelFor: (remaining: number, effectiveTarget: number) => string,
-    options: { readonly pauseForNewOffers?: boolean } = {},
-  ): Promise<boolean> {
-    if (this.isDisposed() || this.busy || this.batchActive) return false;
-    if (this.currentRegularState() === null) return false;
-    const normalizedTarget = Math.floor(requestedTargetSlot);
-    if (!Number.isFinite(normalizedTarget)) return false;
-    this.batchActive = true;
-    this.batchSimulating = true;
-    this.simStopRequested = false;
-    let advancedAny = false;
-    try {
-      while (this.shouldContinueBatch()) {
-        const current = this.currentRegularState();
-        if (current === null) break;
-        const pacing = regularSeasonPacingOf(current);
-        if (pacing.atLastChance) break;
-        const ceiling = pacing.beforeDeadline ? pacing.lastOpenTradeGame : pacing.totalGames;
-        const effectiveTarget = Math.min(normalizedTarget, ceiling);
-        const remaining = effectiveTarget - pacing.gamesPlayed;
-        if (remaining <= 0) break;
-        // Interactive quick sims keep the efficient 10-game chunks and
-        // opt in to the engine short-circuit: the engine stops the chunk
-        // right after the slot that produced a fresh offer, then this
-        // loop pauses on it. Explicit full sims (finishRegularSeason)
-        // omit the opt-in and run every chunk to completion.
-        const pauseForOffers =
-          options.pauseForNewOffers === true &&
-          pacing.beforeDeadline &&
-          universeAutomationSettingsOf(current).pauseOnLiveOffer;
-        const step = Math.min(10, remaining);
-        const offersBefore = _pendingOfferIdsOf(current);
-        const ok = await this.dispatch(
-          {
-            type: 'advance-hot-seat-regular',
-            slots: step,
-            ...(pauseForOffers ? { pauseForNewOffers: true } : {}),
-          },
-          { busyLabel: labelFor(remaining, effectiveTarget), fromBatch: true },
-        );
-        if (!ok) return advancedAny;
-        const after = this.currentRegularState();
-        if (after === null) break;
-        // Only count real progress: a dispatch that advanced nothing
-        // (or an engine pause mid-chunk, which still lands partial
-        // progress) must not spin the loop or claim the target.
-        if (after.season.completedRegularSlots <= pacing.gamesPlayed) break;
-        advancedAny = true;
-        if (pauseForOffers) {
-          const freshOffers = _newPendingOffers(offersBefore, after);
-          if (freshOffers.length > 0) {
-            this.showNotice({ tone: 'positive', text: _newOfferPauseText(freshOffers) }, 7000);
-            break;
-          }
-        }
-      }
-      return advancedAny;
-    } finally {
-      this.batchActive = false;
-      this.batchSimulating = false;
-      this.simStopRequested = false;
-      this.refreshAfterBatch(advancedAny);
-    }
-  }
-
   async simRegularToSlot(targetSlot: number): Promise<boolean> {
     if (this.simPreference === 'quick') {
-      return this.runRegularQuick(
-        targetSlot,
-        (remaining, effectiveTarget) =>
+      return this.runRegularBatch(targetSlot, {
+        quick: true,
+        pauseForNewOffers: true,
+        labelFor: (remaining, effectiveTarget) =>
           `Quick simming to G${String(effectiveTarget)} (${String(remaining)} left)…`,
-        { pauseForNewOffers: true },
-      );
+      });
     }
-    return this.runRegularStepped(targetSlot);
+    return this.runRegularBatch(targetSlot, { quick: false });
   }
 
   async simToDeadline(): Promise<boolean> {
@@ -899,13 +834,13 @@ export class UniverseController {
     const pacing = regularSeasonPacingOf(state);
     if (pacing.gamesLeftToLastChance <= 0) return false;
     if (this.simPreference === 'quick') {
-      return this.runRegularQuick(
-        pacing.lastOpenTradeGame,
-        (remaining) => `Quick simming to deadline (${String(remaining)} left)…`,
-        { pauseForNewOffers: true },
-      );
+      return this.runRegularBatch(pacing.lastOpenTradeGame, {
+        quick: true,
+        pauseForNewOffers: true,
+        labelFor: (remaining) => `Quick simming to deadline (${String(remaining)} left)…`,
+      });
     }
-    return this.runRegularStepped(pacing.lastOpenTradeGame);
+    return this.runRegularBatch(pacing.lastOpenTradeGame, { quick: false });
   }
 
   async closeDeadlineAndSim(): Promise<boolean> {
@@ -928,13 +863,13 @@ export class UniverseController {
 
   async finishRegularSeason(): Promise<void> {
     if (this.simPreference === 'quick') {
-      await this.runRegularQuick(
-        82,
-        (remaining) => `Quick finishing season (${String(remaining)} left)…`,
-      );
+      await this.runRegularBatch(82, {
+        quick: true,
+        labelFor: (remaining) => `Quick finishing season (${String(remaining)} left)…`,
+      });
       return;
     }
-    await this.runRegularStepped(82);
+    await this.runRegularBatch(82, { quick: false });
   }
 
   async simPlayoffGame(): Promise<boolean> {
@@ -954,13 +889,13 @@ export class UniverseController {
    * round never starts, and Pause stops cleanly between games. Always
    * stepped, even in quick preference, so it can stop at the series edge.
    */
-  async simPlayoffSeries(): Promise<boolean> {
+  /** Steps unrecorded playoff slates until `stopWhen` matches or a dispatch stalls. */
+  private async runPlayoffBatch(
+    busyLabel: string,
+    stopWhen: (state: UniverseState) => boolean = () => false,
+  ): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
     if (this.run.phase !== 'playoffs') return false;
-    const target = this.activeUserPlayoffSeries(this.run);
-    if (target === null) return false;
-    const targetSeriesId = target.seriesId;
-
     this.batchActive = true;
     this.batchSimulating = true;
     this.simStopRequested = false;
@@ -969,19 +904,16 @@ export class UniverseController {
       for (let guard = 0; guard < 512; guard += 1) {
         if (!this.shouldContinueBatch()) break;
         const current = this.playoffsRun();
-        if (current === null) break;
-        if (this.activeUserPlayoffSeries(current)?.seriesId !== targetSeriesId) break;
+        if (current === null || stopWhen(current)) break;
         const revisionBefore = current.revision;
         const ok = await this.dispatch(
           { type: 'advance-hot-seat-playoffs' },
-          { busyLabel: 'Simming playoff series…', fromBatch: true },
+          { busyLabel, fromBatch: true },
         );
         if (!ok) break;
         advancedAny = true;
         const after = this.playoffsRun();
-        if (after === null) break;
-        if (after.revision === revisionBefore) break;
-        if (this.activeUserPlayoffSeries(after)?.seriesId !== targetSeriesId) break;
+        if (after === null || after.revision === revisionBefore || stopWhen(after)) break;
       }
       return advancedAny;
     } finally {
@@ -990,6 +922,18 @@ export class UniverseController {
       this.simStopRequested = false;
       this.refreshAfterBatch(advancedAny);
     }
+  }
+
+  async simPlayoffSeries(): Promise<boolean> {
+    if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
+    if (this.run.phase !== 'playoffs') return false;
+    const target = this.activeUserPlayoffSeries(this.run);
+    if (target === null) return false;
+    const targetSeriesId = target.seriesId;
+    return this.runPlayoffBatch(
+      'Simming playoff series…',
+      (state) => this.activeUserPlayoffSeries(state)?.seriesId !== targetSeriesId,
+    );
   }
 
   /**
@@ -1007,34 +951,7 @@ export class UniverseController {
         { busyLabel: 'Finishing playoffs…', primary: true },
       );
     }
-
-    this.batchActive = true;
-    this.batchSimulating = true;
-    this.simStopRequested = false;
-    let advancedAny = false;
-    try {
-      for (let guard = 0; guard < 512; guard += 1) {
-        if (!this.shouldContinueBatch()) break;
-        const current = this.playoffsRun();
-        if (current === null) break;
-        const revisionBefore = current.revision;
-        const ok = await this.dispatch(
-          { type: 'advance-hot-seat-playoffs' },
-          { busyLabel: 'Simming playoff game…', fromBatch: true },
-        );
-        if (!ok) break;
-        advancedAny = true;
-        const after = this.playoffsRun();
-        if (after === null) break;
-        if (after.revision === revisionBefore) break;
-      }
-      return advancedAny;
-    } finally {
-      this.batchActive = false;
-      this.batchSimulating = false;
-      this.simStopRequested = false;
-      this.refreshAfterBatch(advancedAny);
-    }
+    return this.runPlayoffBatch('Simming playoff game…');
   }
 
   setFrontOfficeSection(section: UniverseFrontOfficeSection): void {

@@ -23,26 +23,15 @@ imports engine, never the reverse.
   `GamecastBattleBox.svelte`, which Havoc multiplayer and Cap Rush share. Keep
   mode labels, controls, and series-specific stats in `features/<mode>/`.
 - Mode sessions live in `@hoop-rush/application` behind ports:
-  `challenge/`, `cap-rush/`, `cap-rush-multiplayer/`, `full-court/`, `havoc/`,
-  `fixed-five/`, `havoc-multiplayer/`,
+  `challenge/`, `cap-rush/`, `cap-rush-multiplayer/`, `franchise-universe/`,
+  `havoc/`, `fixed-five/`, `havoc-multiplayer/`,
   and `multiplayer/` (lobby). Web
   composes them with browser adapters. Do not reintroduce Dexie, workers, or
   localStorage into the application package.
 - `challenge/`: classic/sandbox run views and the worker job transport.
 - `cap-rush/`: Cap Rush draft, season, postseason, and playback views with
   their state presenters and the parallel worker runner.
-- `full-court/`: Full Court Standard draft and season hub, local save
-  composition, and regular-season and playoff worker transport. The
-  durable active-run pointer is Dexie
-  (`fullCourtDraftRepository.loadActiveRunId` / `saveActiveRunId` /
-  `clearActiveRunId`), not localStorage. Opening a run is read-only;
-  `startSeason()`, `startPlayoffs()`, and `finishRun()` are explicit.
-- `rewrite/`: solo Rewrite mode — twelve historical scenarios, franchise hub
-  (overview, roster, coaching, league, history), season report with awards
-  ceremony and Real vs Sim comparison, static catalog/art loaders, browser
-  controller, and the Rewrite worker runner. Saves live in Dexie
-  `rewriteRuns`/`rewriteActive` (v33). The catalog is generated with
-  `bun run hoop-rush import rewrite-catalog`.
+- 
 - `cap-rush-multiplayer/`: Cap Rush room views, auction draft controller,
   presenter, transport, runner, and derived state.
 - `havoc/`: havoc views, presenters, runner (transport), and service
@@ -95,7 +84,8 @@ imports engine, never the reverse.
 
 ## High-risk files (read top to bottom before editing)
 
-- `src/routes/classic/+page.svelte` and `src/routes/sandbox/+page.svelte`:
+- `src/routes/classic/+page.svelte` (Classic, including the Sandbox
+  free-build variant — there is no separate sandbox route):
   keep the `mounted`-flag discipline. Post-destroy async writes or navigation
   without the guard break with Svelte update-depth errors.
 - `src/lib/features/challenge/challenge-job.ts`: worker transport only

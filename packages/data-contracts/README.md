@@ -12,8 +12,11 @@ workers embed.
   package retains their schemas and transport interfaces.
 - Storage record wrappers belong in `@hoop-rush/persistence`; worker messages,
   multiplayer protocols, and simulation artifacts belong here.
-- Version literals live in `src/versions.ts` (1.0 surface) and
-  `src/season-versions.ts` (shared draft-catalog and projection artifacts).
+- Version literals live in `src/versions.ts` (1.0 surface),
+  `src/season-versions.ts` (shared draft-catalog and projection artifacts),
+  and per-mode files (`cap-rush-versions.ts`, `cap-rush-multiplayer-versions.ts`,
+  `collection-versions.ts`, `fixed-five-versions.ts`, `havoc-versions.ts`,
+  `havoc-multiplayer-versions.ts`, `universe-versions.ts`).
   Never hardcode a version literal elsewhere. Import the constant so a bump
   fails closed in TypeScript.
 - `src/supabase-types.gen.ts` is generated from `supabase gen types`, and
@@ -31,9 +34,13 @@ workers embed.
   the client-side legacy-room rejection message.
 - Domain groups: `run.ts`, `bracket.ts`, `classic.ts`, `player-season.ts`,
   `season-*.ts` (hash, identity, versions, the shared draft catalog, and the
-  split playoff-profile artifact), `havoc-*.ts`,
-  `fixed-five*.ts`, `collection*.ts` (player catalog artifacts, not the
-  removed Ultimate Run mode), `projection*.ts`, `worker.ts`, `league-worker.ts`.
+  split playoff-profile artifact), `havoc-*.ts`, `cap-rush-*.ts`,
+  `fixed-five*.ts`, `franchise-universe-*.ts` / `universe-*.ts` (Franchise
+  Universe state, setup, and Hot Seat scenarios), `full-court-*.ts` (schemas
+  retained for the Fantasy Draft variant; standalone Full Court is retired),
+  `rewrite*.ts` (historical catalog source), `collection*.ts` (player catalog
+  artifacts, not the removed Ultimate Run mode), `projection*.ts`, `worker.ts`,
+  `league-worker.ts`.
 - `src/loaders/`: packaged-artifact parsing helpers used by the web client
   (`collection-catalog.ts` for `static/data/collection/`).
 `canonicalJsonData` and `canonicalJsonDataDigest` accept `JsonData` that has

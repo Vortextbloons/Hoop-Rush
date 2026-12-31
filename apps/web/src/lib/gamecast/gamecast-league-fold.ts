@@ -18,6 +18,7 @@ const REASON_LABELS: Record<Substitution['reason'], string> = {
   'minute-target': 'minute target',
   'minute-limit': 'minute limit',
   'closing-five': 'closing five',
+  'garbage-time': 'garbage time',
   'coach-rule': 'coach rule',
   'emergency-continuation': 'emergency',
 };

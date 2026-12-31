@@ -99,8 +99,10 @@ browser rebuilds from the root seed and complete compact log. Supabase stores
 coordination metadata and the command log only. Revision checks and command
 IDs retain conflict detection and idempotent retries.
 
-Deploy `20261101041259_cap_rush_local_simulation_protocol.sql` and
-`20261101041731_cap_rush_retired_protocol_snapshot.sql` before the v2 client.
+Those protocol changes shipped in the November 2026 migrations and are now
+part of the squashed baseline chain (see the adoption runbook below); a fresh
+database gets them from `20261229000000_baseline.sql` onward, in order, before
+the v2 client.
 Version 1 rooms require a new match. Their records remain untouched; their
 sync response omits the large historical state/log and the v2 client explains
 that a new match is required.

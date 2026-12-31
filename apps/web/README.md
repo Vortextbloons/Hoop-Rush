@@ -12,10 +12,12 @@ routes/ and lib/features/<mode>/  ->  @hoop-rush/application sessions  ->  engin
 ```
 
 - Mode code lives under `src/lib/features/<mode>/` (challenge, cap-rush,
-  cap-rush-multiplayer, full-court, rewrite, havoc, fixed-five,
-  havoc-multiplayer, profile).
+  cap-rush-multiplayer, franchise-universe, havoc, fixed-five,
+  havoc-multiplayer, portrait-creator, profile).
   Shared room entry and presentation infrastructure lives in
-  `src/lib/features/multiplayer/`.
+  `src/lib/features/multiplayer/`. The retired standalone Full Court and
+  Rewrite routes (`routes/full-court/`, `routes/rewrite/`) are redirects into
+  Franchise Universe (Fantasy Draft / historical challenges).
 - `src/lib/modes/catalog.ts` registers discovery, formats, preserved routes,
   and lazy settings and room adapters. Add modes through this catalog and their
   validated data-contracts settings; shared entry and shell views stay generic.
@@ -23,7 +25,8 @@ routes/ and lib/features/<mode>/  ->  @hoop-rush/application sessions  ->  engin
   its 4-digit code and lobby phase. Room layouts scope mode sessions.
 - Mode sessions (`ChallengeSession`, `CapRushSession`,
   `CapRushMultiplayerSession`, `HavocSession`,
-  `FixedFiveRoomSession`, `HavocMultiplayerSession`) live in
+  `FixedFiveRoomSession`, `HavocMultiplayerSession`, and the Franchise
+  Universe session under `franchise-universe/`) live in
   `@hoop-rush/application` behind ports. Web composes them with browser
   adapters. Do not reintroduce Dexie, workers, or localStorage into the
   application package.
@@ -45,7 +48,7 @@ routes/ and lib/features/<mode>/  ->  @hoop-rush/application sessions  ->  engin
 
 - Saves go through `@hoop-rush/persistence` repositories composed by
   `getPersistence()` in `src/lib/persistence.ts`, one `HoopRushDatabase` on the
-  `hoop-rush-saves-v2` namespace. The only other direct Dexie uses are the
+  `hoop-rush-saves-v3` namespace. The only other direct Dexie uses are the
   content-addressed asset cache (`src/lib/pool-cache.ts`) and the `liveQuery`
   subscription in `src/lib/features/profile/AchievementReveal.svelte`.
 - `static/data/**` is generated. Never edit it by hand. Regenerate with the CLI

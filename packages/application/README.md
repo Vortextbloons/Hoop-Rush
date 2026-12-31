@@ -27,6 +27,7 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
 @hoop-rush/application/havoc    havoc session + run/history view contract
 @hoop-rush/application/havoc-multiplayer havoc room session and ports
 @hoop-rush/application/multiplayer room lifecycle, commands, and series coordination
+@hoop-rush/application/franchise-universe universe session (Franchise / Hot Seat / Fantasy Draft)
 ```
 
 ## Current exports
@@ -47,7 +48,8 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
   proposal/confirmation tracking across Havoc and Fixed Five Duel.
   Their adapters retain deterministic replay, inputs, digests, audits, timeout
   selection, recaps, and protocol-specific transitions. See
-  [the mode extension guide](../../ADDING_MODES.md).
+  [the mode-kit header](src/runtime/mode-kit.ts) (the cross-package
+  mode-registration checklist).
 
 - `runSubmission` and submission policies/report types: the retry and
   conflict policy runtime shared by every mode (`src/submission.ts`).
@@ -135,7 +137,9 @@ Stage 6 landed: storage and multiplayer adapters simplified.
 - 6c: the IndexedDB namespace moved to `hoop-rush-saves-v2` at a single Dexie
   version; the v1→v22 migration chain, Collection legacy read paths, and the
   unused engine `migrateCollection*` exports were deleted. Web composes one
-  `HoopRushDatabase` instance through `$lib/persistence`.
+  `HoopRushDatabase` instance through `$lib/persistence`. (Superseded since:
+  the namespace is now `hoop-rush-saves-v3` and Dexie is at v37 — see
+  `packages/persistence/AGENTS.md`.)
 - 6d: multiplayer replay and deterministic transitions live in the engine
   (`modes/fixed-five/log.ts`); the web room-state
   module keeps asset loading, player-ref resolution, and snapshot overlay only.

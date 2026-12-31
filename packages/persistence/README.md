@@ -1,7 +1,8 @@
 # @hoop-rush/persistence
 
 IndexedDB/Dexie adapters for challenge (classic/sandbox), cap-rush, havoc,
-fixed-five, havoc-multiplayer, profiles, and Hot Seat / MyNBA saves.
+fixed-five, havoc-multiplayer, profiles, and Franchise Universe saves
+(including Hot Seat scenario records).
 Record-level schemas live here; domain schemas stay in
 `@hoop-rush/data-contracts`. See **AGENTS.md** in this package for namespace
 rules and testing notes.
@@ -11,20 +12,24 @@ rules and testing notes.
 - **Schema source of truth**: `@hoop-rush/data-contracts`. Storage wrappers in
   `src/schemas/` add only record-level envelope fields; never re-declare a
   domain schema or enum.
-- **Storage namespace**: one database, `hoop-rush-saves-v2`
+- **Storage namespace**: one database, `hoop-rush-saves-v3`
   (`HOOP_RUSH_DATABASE_NAME` in `repositories/dexie.ts`). The previous
-  `hoop-rush-saves` database is never read or migrated. **Dexie versions 15
-  through 23 are supported**: each upgrades additively to 24 and keeps its
-  records. Databases older than 15 reset local saves, history, and profiles
-  during upgrade so users start fresh. Do not restore historical migrations.
-- **Hot Seat / MyNBA save layout.** Dexie v36 resets the obsolete single-save
-  Hot Seat stores and drops the retired standalone Full Court and Rewrite
-  stores while preserving profiles and unrelated saves. `hotSeatRuns` (key
-  `runId`) stores full validated `HotSeatState` slots, `hotSeatSlotSummaries`
-  (key `runId`, index `updatedAtIso`) stores lightweight save-manager metadata
-  for `listSlots`, and `hotSeatActive` is the durable active-slot pointer.
-  `hotSeatScenarioRecords` keeps global best/final scenario records. `saveRun`
-  compare-and-swaps against the active slot's revision.
+  `hoop-rush-saves-v2` and `hoop-rush-saves` databases are never read or
+  migrated (old saves dropped for a fresh start, 2026-12-30). Dexie store maps
+  live in `repositories/dexie-stores.ts` (current version 37); upgrades are
+  additive except at the documented resets (v25 clears game-mode saves, v31
+  drops Full Court saves, v32 removes Hoop Legacy tables, v36 drops the
+  retired standalone Full Court/Rewrite stores and resets Hot Seat slots, v37
+  renames slots to Universe stores). Databases older than 15 reset local
+  saves, history, and profiles during upgrade. Do not restore historical
+  migrations. See **AGENTS.md** for the per-version detail.
+- **Franchise Universe save layout.** Dexie v37 stores full validated
+  `UniverseState` slots in `universeRuns` (key `runId`), lightweight
+  save-manager metadata in `universeSlotSummaries` (key `runId`, index
+  `updatedAtIso`) for `listSlots`, and the durable active-slot pointer in
+  `universeActive`. `hotSeatScenarioRecords` keeps its name and stores global
+  best/final scenario records. `saveRun` compare-and-swaps against the active
+  slot's revision.
 - **Cap Rush save layout.** Save schema 5 keeps the immutable locked inputs in
   `capRushLockedInputs`, writes only a reference into `capRushActive`, and
   stores league games once in `capRushLeagueGames` (results and aggregates are
@@ -53,10 +58,11 @@ rules and testing notes.
 ## Layout
 
 - `src/index.ts`: runtime surface (repositories and record schemas).
-- `src/repositories/`: `dexie.ts`, `cap-rush.ts`, `cap-rush-multiplayer.ts`,
-  `havoc.ts`, `fixed-five.ts`, `havoc-multiplayer.ts`, `hot-seat.ts`,
-  `profile.ts`, `support.ts`, `save-envelope.ts`.
-- `src/schemas/`: record envelopes per mode, including `hot-seat-record.ts`.
+- `src/repositories/`: `dexie.ts`, `dexie-stores.ts`, `cap-rush.ts`,
+  `cap-rush-multiplayer.ts`, `havoc.ts`, `fixed-five.ts`,
+  `havoc-multiplayer.ts`, `franchise-universe.ts`, `profile.ts`,
+  `profile-awards.ts`, `support.ts`, `save-envelope.ts`.
+- `src/schemas/`: record envelopes per mode, including `universe-record.ts`.
 - `src/testing/`: fake-IndexedDB test support.
 
 ## Verification

@@ -46,12 +46,8 @@ Progress **saves in your browser** (IndexedDB). No account required for solo mod
 <td>Salary-cap draft: five historical seasons at fixed positions, apron pressure, optional mutation spins. Then an 82-game season (and postseason) built from that payroll puzzle. Still chasing 82-0 when the build allows it.</td>
 </tr>
 <tr>
-<td><strong>Full Court</strong></td>
-<td>Draft 6–12 players under a War Chest budget, manage 48-minute rotations, fatigue, injuries, and coaching through 82 games and four playoff rounds.</td>
-</tr>
-<tr>
-<td><strong>Rewrite</strong></td>
-<td>Take over a real team in a historical scenario and coach its actual 82-game season and playoffs — graded against what really happened.</td>
+<td><strong>Franchise Universe</strong></td>
+<td>Run a franchise season after season: roster and rotation decisions, trades, drafts, injuries, and coaching across multiple seasons. Includes the <strong>Hot Seat</strong> historical scenarios and the <strong>Fantasy Draft</strong> variant (the former Full Court draft-a-team experience); historical Rewrite scenarios now live here too.</td>
 </tr>
 </table>
 
@@ -84,7 +80,7 @@ Classic, Sandbox, and Havoc share a **fixed opponent set** and **82-game road**,
 | **Hoop Havoc** | Mutated five-man drafts, then a **best-of-seven** broadcast. |
 | **Cap Rush** | Cap Clash / Cap Roulette: salary-cap auction drafts and shared season progression (see lobby formats). |
 
-Solo **Classic, Sandbox, Havoc, Cap Rush, Full Court, and Rewrite** work offline in the browser. Multiplayer formats need the hosted coordination service.
+Solo **Classic (including Sandbox free-build), Havoc, Cap Rush, and Franchise Universe** work offline in the browser. Multiplayer formats need the hosted coordination service.
 
 ---
 
@@ -123,6 +119,7 @@ packages/engine           → basketball & mode logic
 packages/data-contracts   → schemas & packaged data
 packages/persistence      → local saves (Dexie)
 packages/importer           → NBA data import pipeline
+packages/test-fixtures    → deterministic test builders
 tools/cli                 → `hoop-rush` CLI (sim, audit, data, calibration)
 ```
 
@@ -139,13 +136,17 @@ tools/cli                 → `hoop-rush` CLI (sim, audit, data, calibration)
 | `bun run hoop-rush` | CLI: sim, mode audits (`classic`/`sandbox`/`rewrite`/`full-court`/`havoc`/`bracket`), perf (`perf report/engine/cap-rush/projection/latency/harness/universe`), and data tools (`bun run hoop-rush help`) |
 
 See the root **AGENTS.md** (agent defaults), checked-in scoped guides
-(`apps/web/AGENTS.md`, `packages/persistence/AGENTS.md`), and the per-package
-guides below for contribution expectations. [Adding a game mode](ADDING_MODES.md) covers mode registration and
-shared multiplayer composition; [multiplayer operations](supabase/README.md)
+(`apps/web/AGENTS.md`, `packages/engine/AGENTS.md`, `packages/importer/AGENTS.md`,
+`packages/persistence/AGENTS.md`), and the per-package
+guides below for contribution expectations. The mode-registration checklist lives in the header of
+[`packages/application/src/runtime/mode-kit.ts`](packages/application/src/runtime/mode-kit.ts)
+(adding a mode end to end, plus shared multiplayer composition); [multiplayer operations](supabase/README.md)
 covers compatible migration and release checks. Per-package architecture guides:
 
 ```
 apps/web/AGENTS.md                 web client mode layout, workers, high-risk files
+packages/engine/AGENTS.md          determinism, seeded RNG, Wasm kernel rules
+packages/importer/AGENTS.md        data pipeline boundaries
 packages/persistence/AGENTS.md     Dexie namespace, record envelopes, storage rules
 packages/application/README.md     application sessions and submission runtime
 packages/engine/README.md          basketball and mode rules, boundary rules

@@ -2,7 +2,8 @@
 
 TypeScript mode rules with one shared Rust/Wasm possession kernel. This package owns possession
 simulation, ratings effects, challenge and league aggregates, havoc, cap-rush,
-full-court, rewrite, fixed-five, and classic draft flows.
+franchise-universe (including the former Full Court fantasy-draft flow and the
+historical/Rewrite scenario catalogs), fixed-five, and classic draft flows.
 
 ## Boundary rules
 
@@ -25,12 +26,19 @@ full-court, rewrite, fixed-five, and classic draft flows.
 - `src/sim/wasm/possession.rs`: the single shared Rust/Wasm trip and battle kernel,
   bundled by `wasm/possession-wasm.gen.ts`. Standard fixed-five games run a
   TypeScript period loop in `src/sim/game.ts` over `resolveTrip`.
-- `src/modes/`: `havoc/`, `cap-rush/`, `full-court/`, `rewrite/`,
-  `fixed-five/`, `classic/`, `sandbox/`, plus shared `shared/` helpers.
+- `src/modes/`: `havoc/`, `cap-rush/`, `rewrite/` (historical catalog source
+  for Franchise Universe scenarios), `fixed-five/`, `classic/`, `sandbox/`,
+  plus shared `shared/` helpers. There is no `full-court/` mode here; that
+  experience lives in `src/franchise-universe/` as Fantasy Draft.
+- `src/franchise-universe/`: league/universe rules and variants (`franchise/`,
+  `hot-seat/`, `fantasy-draft/`) with shared `systems/`.
 - `src/challenge/`: challenge aggregate, league simulation, seeds.
 - `src/league/`: shared 30-team schedule, standings, playoffs, player stats.
 - `src/projection/`, `src/bracket/`: projection model and bracket generation.
 - `src/game/`: shared simulation hooks (`effects.ts`).
+- Supporting systems: `draft-lab/`, `impact/`, `league-game/`, `offseason/`,
+  `progression/`, `prospect-gen/`, `trade/`, `wire/`, `achievements/`, and
+  `profile.ts` (achievement math; persistence only records results).
 - `src/index.ts`: package export surface.
 
 ## Mode ownership

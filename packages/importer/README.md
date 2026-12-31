@@ -64,7 +64,9 @@ bun run hoop-rush data validate
 
 `pools/compute.test.ts` covers pool derivation and manifest updates.
 `ratings/overall.test.ts` covers the Overall scale. `scripts/import-nba` holds
-the Python fetch layer (`bun run test:import-nba`).
+the Python fetch layer; it has no dedicated automated test runner (there is no
+`test:import-nba` script), so validate acquisition changes by regenerating
+artifacts and running `bun run hoop-rush data validate`.
 
 ## Full Court historical health
 
