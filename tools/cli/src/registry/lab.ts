@@ -224,7 +224,7 @@ export const labCommands: CommandSpec[] = [
                          (repeat with bkn-2013, sas-2023, det-2023; a fired outcome is a
                          legitimate terminal result, not a lab failure)`,
     run: async (args) => {
-      const { labHotSeat } = await import('../commands/lab-hot-seat.ts');
+      const { labHotSeat } = await import('../commands/lab-franchise-universe.ts');
       return labHotSeat({
         seed: s(args, 'seed'),
         years: s(args, 'years'),

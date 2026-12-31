@@ -31,7 +31,7 @@
   import Select from '#lib/components/ui/Select.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
   import type { HotSeatController } from '../universe-controller.svelte.js';
-  import HotSeatEntry from '../hot-seat/HotSeatEntry.svelte';
+  import HotSeatEntry from '../variants/hot-seat/HotSeatEntry.svelte';
   import { isDarkLogoTeam, scenarioMetaOf } from '../universe-presentation.js';
   import FantasyDraftSetup from '../variants/fantasy-draft/FantasyDraftSetup.svelte';
   import {

@@ -15,9 +15,9 @@ import {
   createHotSeatState,
   createSyntheticHotSeatPlayer,
   type HotSeatInitialTeam,
-} from '../modes/hot-seat/index.ts';
+} from '../index.ts';
 import { hotSeatTeamSchemeFor, hotSeatTeamCoachingFor } from '../game-plan.ts';
-import { seasonKeyForYear } from '../modes/hot-seat/util.ts';
+import { seasonKeyForYear } from '../util.ts';
 import { offseasonCapRulesFor } from '../../offseason/index.ts';
 import {
   SCHEME_DEFINITIONS,

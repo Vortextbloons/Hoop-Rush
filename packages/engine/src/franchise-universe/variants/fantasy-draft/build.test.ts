@@ -16,7 +16,7 @@ import {
   buildFantasyDraftState,
   fantasyDraftCanFieldStartingFive,
   validateFantasyDraftSelection,
-} from './fantasy-draft.ts';
+} from './build.ts';
 import type {
   HotSeatHistoricalCatalog,
   HotSeatHistoricalPlayer,

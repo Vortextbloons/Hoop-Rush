@@ -2,7 +2,7 @@
   import { page } from '$app/state';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import HotSeatMode from '#lib/features/franchise-universe/FranchiseUniverseMode.svelte';
-  import { parseMyNbaVariant } from '#lib/features/mynba/my-nba-setup.js';
+  import { parseMyNbaVariant } from '#lib/features/franchise-universe/entry/universe-setup.js';
 
   const initialVariant = $derived(parseMyNbaVariant(page.url.searchParams.get('variant')));
 </script>

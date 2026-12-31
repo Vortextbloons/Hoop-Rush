@@ -11,8 +11,8 @@
 //   (classic frozen namespace, projection subset) is preserved verbatim.
 // - packages/engine/src/modes/index.ts: generated from modes/<dir>/index.ts.
 // - packages/data-contracts/src/index.ts: generated from every top-level
-//   schema file plus loaders/, except the hot-seat split internals, which
-//   hot-seat.ts re-exports by name (their `_`-prefixed helpers stay internal).
+//   schema file plus loaders/, except the universe split internals, which
+//   universe.ts re-exports by name (their `_`-prefixed helpers stay internal).
 // - packages/application/src/index.ts: generated root re-exporting every
 //   subpath barrel, so the root and subpath entry points agree.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -49,20 +49,20 @@ const dcInternal = new Set([
   // package, deliberately absent from the public barrel.
   'collection-primitives.ts',
   'command-envelope.ts',
-  'hot-seat-versions.ts',
+  'universe-versions.ts',
   'multiplayer-room.ts',
   'schema-primitives.ts',
   'supabase-types.gen.ts',
   'validation-issue.ts',
-  'hot-seat-core.ts',
-  'hot-seat-player.ts',
-  'hot-seat-roster.ts',
-  'hot-seat-coaching.ts',
-  'hot-seat-market.ts',
-  'hot-seat-game.ts',
-  'hot-seat-season.ts',
-  'hot-seat-offseason-schemas.ts',
-  'hot-seat-records.ts',
+  'universe-core.ts',
+  'universe-player.ts',
+  'universe-roster.ts',
+  'universe-coaching.ts',
+  'universe-market.ts',
+  'universe-game.ts',
+  'universe-season.ts',
+  'universe-offseason-schemas.ts',
+  'universe-records.ts',
   'hot-seat-outcome.ts',
 ]);
 {

@@ -8,7 +8,7 @@ import {
   summarizeFantasySelection,
   toggleFantasyPick,
 } from './fantasy-draft-selection.ts';
-import type { MyNbaSeasonPlayer } from './my-nba-types.js';
+import type { MyNbaSeasonPlayer } from '../../entry/universe-types.js';
 
 function player(
   playerId: string,

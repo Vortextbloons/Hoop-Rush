@@ -21,7 +21,7 @@ import {
 } from '../testing/repo-test-support.ts';
 import type { StoredHotSeatActive } from '../schemas/universe-record.ts';
 import { HOOP_RUSH_DATABASE_STORES_V35, HoopRushDatabase } from './dexie.ts';
-import { createHotSeatRepository } from './hot-seat.ts';
+import { createHotSeatRepository } from './franchise-universe.ts';
 import { SaveConflictError, SaveLoadError, SaveStaleError } from './save-envelope.ts';
 
 afterEach(restoreIndexedDb);

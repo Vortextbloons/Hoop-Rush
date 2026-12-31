@@ -5,7 +5,7 @@ import {
   type Position,
 } from '@hoop-rush/data-contracts';
 import { fantasyDraftCanFieldStartingFive } from '@hoop-rush/engine';
-import type { MyNbaSeasonPlayer } from './my-nba-types.js';
+import type { MyNbaSeasonPlayer } from '../../entry/universe-types.js';
 
 /**
  * Pure selection logic for FantasyDraftSetup. Legality uses the exact

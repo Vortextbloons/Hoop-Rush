@@ -37,7 +37,7 @@
     MyNbaSetupComponentProps,
     MyNbaSetupTeam,
     MyNbaStartingSeason,
-  } from './my-nba-types.js';
+  } from '../../entry/universe-types.js';
 
   const VISIBLE_LIMIT = 80;
 
