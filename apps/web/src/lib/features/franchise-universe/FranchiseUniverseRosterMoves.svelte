@@ -362,7 +362,8 @@
           <p class="hs-confirm-money flex items-baseline text-[var(--hs-muted)] hs-type-ui">
             <strong>{money(confirmTerms.buyoutDollars)}</strong>
             <span>
-              dead money · {money(confirmTerms.dueThisSeasonDollars)} due this season of {money(confirmTerms.remainingGuaranteedDollars)} remaining
+              dead money · {money(confirmTerms.dueThisSeasonDollars)} due this season{#if confirmTerms.futureYears.length > 0}
+                + {confirmTerms.futureYears.length} future yr{/if} of {money(confirmTerms.remainingGuaranteedDollars)} remaining
             </span>
           </p>
         </div>
@@ -386,9 +387,11 @@
       {#each roster as player (player.playerId)}
         {@const slot = rosterSlotOf(player)}
         {@const twoWayReason =
-          counts.twoWay >= UNIVERSE_TWO_WAY_MAX
-            ? `Two-way slots full (${counts.twoWay}/${UNIVERSE_TWO_WAY_MAX})`
-            : twoWayEligibilityReason(player)}
+          slot === 'standard'
+            ? `Guaranteed standard contracts cannot be converted down to a two-way deal.`
+            : counts.twoWay >= UNIVERSE_TWO_WAY_MAX
+              ? `Two-way slots full (${counts.twoWay}/${UNIVERSE_TWO_WAY_MAX})`
+              : twoWayEligibilityReason(player)}
         {@const standardReason =
           slot === 'two-way' && counts.standardSlotsUsed >= UNIVERSE_MAX_ROSTER_SIZE
             ? `Standard slots full (${counts.standardSlotsUsed}/${UNIVERSE_MAX_ROSTER_SIZE})`

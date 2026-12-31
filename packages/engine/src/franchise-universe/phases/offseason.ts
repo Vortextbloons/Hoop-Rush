@@ -18,6 +18,7 @@ import { ensureUniverseAwardsLocks } from '../awards.ts';
 import { toTradeGmAssignments, toTradeLeagueSnapshot } from '../projections.ts';
 import { ensureHealthForRoster } from './game-sim.ts';
 import { applyUniverseStarPatience, universePatienceAfterTeamMove, universePlayoffResultsByTeam } from '../patience.ts';
+import { restorePlayerHealthToTeam } from '../roster.ts';
 import { runUniverseOffseasonAiTrades } from '../ai-gm.ts';
 import { syncUniverseCoaching } from '../state.ts';
 import { universeOffseasonSeed } from '../seeds.ts';
@@ -92,7 +93,14 @@ export function advanceUniverseOffseason(state: UniverseState): {
   ensureUniverseAwardsLocks(state);
   const nextSeasonKey = seasonKeyForYear(state.seasonYear + 1);
   applyUniverseStarPatience(state);
-  const snapshot = toTradeLeagueSnapshot(state);
+  const careerEndingPlayers = state.players.filter(
+    (player) => state.season.health[player.teamId]?.players[player.playerId]?.careerEnding === true,
+  );
+  const careerEndingIds = new Set(careerEndingPlayers.map((player) => player.playerId as string));
+  const snapshot = toTradeLeagueSnapshot({
+    ...state,
+    players: careerEndingIds.size === 0 ? state.players : state.players.filter((player) => !careerEndingIds.has(player.playerId)),
+  });
   const result = runOffseasonFreeAgency(snapshot, {
     seed: universeOffseasonSeed(state.runSeed, state.seasonYear),
     seasonYear: state.seasonYear,
@@ -139,6 +147,14 @@ export function advanceUniverseOffseason(state: UniverseState): {
       contract,
       starPatience: finalPlayer.teamId !== existing.teamId ? universePatienceAfterTeamMove(existing.starPatience) : existing.starPatience,
     });
+    if (finalPlayer.teamId !== existing.teamId) {
+      restorePlayerHealthToTeam(state, finalPlayer.teamId, existing.playerId, existing.teamId);
+    }
+  }
+  for (const injuredPlayer of careerEndingPlayers) {
+    if (!nextPlayers.some((entry) => entry.playerId === injuredPlayer.playerId)) {
+      nextPlayers.push(injuredPlayer);
+    }
   }
   const keptIds = new Set(nextPlayers.map((player) => player.playerId as string));
   const removedIds = state.players

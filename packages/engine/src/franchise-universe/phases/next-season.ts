@@ -14,7 +14,7 @@ import { createUniverseReplacementPlayer } from '../replacement-player.ts';
 import { pruneHardCapLocksForSeason, syncSecondApronPickFreezes } from '../hard-cap.ts';
 import { freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
 import { isUngradedUniverseRun } from '../run-variant.ts';
-import { addPlayerToFreeAgentPool, rosterSlotOf } from '../roster.ts';
+import { UNIVERSE_FREE_AGENT_HEALTH_KEY, addPlayerToFreeAgentPool, rosterSlotOf } from '../roster.ts';
 import { expireUniverseIncomingOffers } from '../trade-tools.ts';
 import { emptySeasonState, ensureFutureDraftAssets, syncUniverseCoaching } from '../state.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
@@ -46,6 +46,18 @@ export interface UniverseRollSummary {
   readonly cutCount: number;
   readonly cutNames: readonly string[];
   readonly replacementCount: number;
+}
+
+function retentionScoreForCut(player: UniversePlayer, roster: readonly UniversePlayer[]): number {
+  const overall = player.summaryRatings.overallRating;
+  const potentialHeadroom = Math.max(0, player.potentialOverall - overall);
+  const youthBonus = player.age <= 22 ? 6 : player.age <= 25 ? 3 : player.age >= 33 ? -3 : 0;
+  const rookieBonus = player.isRookie || player.contract.rookieScale ? 4 : 0;
+  const contractYearsBonus = Math.max(0, player.contract.yearsRemaining - 1) * 1.5;
+  const samePosCount = roster.filter((other) => other.positions.primary === player.positions.primary).length;
+  const scarcityBonus = samePosCount <= 2 ? 2.5 : samePosCount >= 5 ? -1.5 : 0;
+  const costPenalty = Math.min(4, player.contract.salaryDollars / 15_000_000);
+  return overall + potentialHeadroom * 0.45 + youthBonus + rookieBonus + contractYearsBonus + scarcityBonus - costPenalty * 0.35;
 }
 
 function enforceRosterBounds(
@@ -93,7 +105,7 @@ function enforceRosterBounds(
     while (standard.length > UNIVERSE_MAX_ROSTER_SIZE) {
       const sorted = [...standard].sort(
         (left, right) =>
-          left.summaryRatings.overallRating - right.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
+          retentionScoreForCut(left, standard) - retentionScoreForCut(right, standard) || compareIds(left.playerId, right.playerId),
       );
       const cut = sorted[0];
       if (cut === undefined) break;
@@ -105,7 +117,7 @@ function enforceRosterBounds(
     while (twoWays.length > 2) {
       const sorted = [...twoWays].sort(
         (left, right) =>
-          left.summaryRatings.overallRating - right.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
+          retentionScoreForCut(left, roster) - retentionScoreForCut(right, roster) || compareIds(left.playerId, right.playerId),
       );
       const cut = sorted[0];
       if (cut === undefined) break;
@@ -178,6 +190,21 @@ function rollUniverseToNextSeason(state: UniverseState): UniverseRollSummary {
       const prior = teamPrev[playerId];
       if (prior === undefined) continue;
       teamNext[playerId] = carryOverUniverseHealthForNewSeason(prior, playerId as PlayerId);
+    }
+  }
+  const prevPoolHealth = previousHealth[UNIVERSE_FREE_AGENT_HEALTH_KEY];
+  if (prevPoolHealth !== undefined && Object.keys(prevPoolHealth.players).length > 0) {
+    const nextPoolPlayers: Record<string, (typeof prevPoolHealth.players)[string]> = {};
+    for (const [playerId, prior] of Object.entries(prevPoolHealth.players)) {
+      if (!state.freeAgentPlayers.some((player) => player.playerId === playerId)) continue;
+      nextPoolPlayers[playerId] = carryOverUniverseHealthForNewSeason(prior, playerId as PlayerId);
+    }
+    if (Object.keys(nextPoolPlayers).length > 0) {
+      state.season.health[UNIVERSE_FREE_AGENT_HEALTH_KEY] = {
+        teamId: UNIVERSE_FREE_AGENT_HEALTH_KEY,
+        players: nextPoolPlayers,
+        trainingLoad: 0,
+      };
     }
   }
   if (priorRegularStats !== undefined) {

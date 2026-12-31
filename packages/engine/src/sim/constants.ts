@@ -153,6 +153,13 @@ export const ENGINE_CONSTANTS = {
     rimDeterrenceMax: 0.22,
     rimDeterrencePivot: 79,
     rimDeterrenceRange: 40,
+    // Per-defender rim involvement for rebounding commitment and fouls.
+    // Relative to the same rating scale as rim deterrence, pivoted near an
+    // average defender so only genuine rim protectors pay the tradeoff.
+    defenderRimPivot: 72,
+    defenderRimRange: 30,
+    rimFoulScale: 0.35,
+    closeoutFoulScale: 0.25,
     reboundExtraScale: 0.04,
     assistedVolumePenaltyShare: 0.7,
     // League-mean recalibration: interaction effects (deterrence selection,

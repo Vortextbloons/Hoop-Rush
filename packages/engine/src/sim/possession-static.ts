@@ -116,8 +116,7 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
     const defensePrep = preps[other];
     const shooters = counts[other];
     const keyOf = (player: SimulationPlayer): string => prep.keyOf(player);
-    let interactionBlock: readonly number[] = neutralInteractionBlock(team.players.length);
-    let interactionDeterrenceMax = 0;
+    let interactionBlock: readonly number[] = neutralInteractionBlock(team.players.length, shooters);
 
     if (ctx.havoc === undefined) {
       const cached = _buildCachedTeamTables(team, prep, profile, ctx.passingAnchorFactor);
@@ -160,7 +159,6 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
           turnoverBase,
         });
         interactionBlock = built.block;
-        interactionDeterrenceMax = Math.max(0, ...built.tables.rimDeterrence);
         for (let i = 0; i < teamCount; i += 1) {
           const prob = Math.max(0.01, (turnoverBase[i] ?? 0) * (built.tables.securityScale[i] ?? 1));
           buffer[turnoverStart + i] = prob;
@@ -188,14 +186,6 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
           const defender = defenders[defIdx];
           if (defender === undefined) continue;
           const rates = shootingFoulRatesForPair(shooter, defender, profile);
-          if (interactionDeterrenceMax > 0) {
-            // Rim commitment costs fouls: deterrence-heavy defenses contest
-            // harder at the rim and pay for it at the line.
-            const foulScale = 1 + interactionDeterrenceMax * 1.2;
-            for (let z = 0; z < rates.length; z += 1) {
-              rates[z] = Math.min(0.32, (rates[z] ?? 0) * foulScale);
-            }
-          }
           buffer.set(rates, length);
           length += SHOT_ZONES.length;
         }

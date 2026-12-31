@@ -21,8 +21,10 @@ import {
 } from '../offseason/index.ts';
 import type { FreeAgentOfferCandidate } from '../offseason/index.ts';
 import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../offseason/market.ts';
+import { universeHardCapViolationMessage, universeTeamPayrollDollars } from './hard-cap.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
+import { restorePlayerHealthToTeam } from './roster.ts';
 import { syncUniverseCoaching } from './state.ts';
 import { compareIds } from './util.ts';
 import { _currentWaveOf, _nextSeasonKeyOf } from './offseason-session.ts';
@@ -117,7 +119,9 @@ function resolveFreeAgentSigning(input: {
     const underCapRoom =
       incumbentScale.capSheet.tier === 'under-cap' && winningOffer.firstYearSalaryDollars <= incumbentScale.capSheet.capSpaceDollars;
     const matchTool: OffseasonContractType | null = canMatchTool ? 'bird-rights' : underCapRoom ? 'cap-space' : null;
-    if (matchTool !== null && winningOffer.firstYearSalaryDollars <= poisonPillLimit) {
+    const projectedIncumbentPayroll = universeTeamPayrollDollars(state, incumbentTeam.teamId) + winningOffer.firstYearSalaryDollars;
+    const matchHardCapViolation = universeHardCapViolationMessage(state, incumbentTeam.teamId, projectedIncumbentPayroll);
+    if (matchTool !== null && winningOffer.firstYearSalaryDollars <= poisonPillLimit && matchHardCapViolation === null) {
       const winnerTeamName = _teamNameOf(state, winningTeamId);
       const matchRaise =
         winningOffer.raisePercent === undefined
@@ -166,6 +170,7 @@ function resolveFreeAgentSigning(input: {
   const existingPlayer = state.players.find((entry) => entry.playerId === fa.player.playerId);
   if (existingPlayer === undefined) {
     state.players.push(_computeSignedPlayer(fa, winnerTeam.teamId, winningOffer, nextSeasonKey));
+    restorePlayerHealthToTeam(state, winnerTeam.teamId, fa.player.playerId, fa.incumbentTeamId);
   }
   state.players.sort((left, right) => compareIds(left.playerId, right.playerId));
   session.signings.push(signing);

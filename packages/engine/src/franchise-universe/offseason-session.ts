@@ -88,6 +88,10 @@ export function startUniverseOffseason(state: UniverseState): UniverseOffseasonS
   const playersSorted = [...state.players].sort((left, right) => compareIds(left.playerId, right.playerId));
   for (const player of playersSorted) {
     if (player.contract.yearsRemaining !== 1) continue;
+    if (state.season.health[player.teamId]?.players[player.playerId]?.careerEnding === true) {
+      // Medical retirements resolve before options and free agency.
+      continue;
+    }
     const team = _teamOf(state, player.teamId);
     if (player.contract.optionType === 'none') {
       _expirePlayerToFreeAgency(state, session, player);

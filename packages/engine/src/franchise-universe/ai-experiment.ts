@@ -888,19 +888,9 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
     }
   };
 
-  const applyBossFightBoost = (state: UniverseState): void => {
-    for (const rivalTeamId of bossOpponentByTeam.keys()) {
-      if (bossTeams.has(rivalTeamId)) continue;
-      if (rivalTeamId === state.userTeamId) continue;
-      const rotation = sortedByOverall(teamRoster(state, rivalTeamId)).slice(0, 8);
-      for (const player of rotation) {
-        const health = injuryEntry(state, rivalTeamId, player.playerId);
-        if (health === undefined) continue;
-        if ((health.injuryGamesRemaining ?? 0) > 0) continue;
-        health.fatigue = Math.max(0, Math.round((health.fatigue - 8) * 10) / 10);
-      }
-    }
-  };
+  // Artificial boss-fight fatigue recovery removed so dominant teams face
+  // real basketball adjustments (rotation weighting / rest strategy) rather
+  // than free physiological recovery exclusive to CPU opponents.
 
   const applyLivingRest = (state: UniverseState, slot: number, fixtures: readonly SeasonScheduleGame[]): void => {
     const teams = [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
@@ -1527,7 +1517,6 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
       const fixtures = fixturesBySlot.get(slot) ?? [];
       updateBossMatchups(state, fixtures);
       applyLivingRest(state, slot, fixtures);
-      applyBossFightBoost(state);
       persistStateSnapshot(state);
     },
     afterSlot(state, slot, phase) {

@@ -20,21 +20,41 @@ const mean = (values: readonly number[]): number => values.reduce((sum, value) =
 
 export const INTERACTION_ZONE_COUNT = SHOT_ZONES.length;
 export const INTERACTION_ACTION_COUNT = ACTION_TYPES.length;
+export const INTERACTION_CELLS = INTERACTION_ACTION_COUNT * INTERACTION_ZONE_COUNT;
 /** possessionStart index order mirrored in Rust: neutral, made, dead, liveTov, defReb, offReb. */
 export const INTERACTION_START_FACTORS: readonly number[] = [1, 1.01, 1.03, 0.88, 0.97, 0.97];
 
-export function interactionBlockSize(count: number): number {
-  const cells = INTERACTION_ACTION_COUNT * INTERACTION_ZONE_COUNT;
-  return count * cells * 2 + count * INTERACTION_ACTION_COUNT * 2 + 35 + 5 + count * 2 + 1 + 6 + 1;
+export function interactionBlockOffsets(count: number, defenders = count): {
+  readonly pace: number;
+  readonly startFactors: number;
+  readonly adaptation: number;
+  readonly defenderRim: number;
+  readonly foulScale: number;
+  readonly interactionActive: number;
+  readonly size: number;
+} {
+  const creation = count * INTERACTION_CELLS * 2;
+  const actionAndDeterrence = count * INTERACTION_ACTION_COUNT * 2;
+  const pace = creation + actionAndDeterrence + 35 + 5 + count * 2;
+  const startFactors = pace + 1;
+  const adaptation = startFactors + 6;
+  const defenderRim = adaptation + 1;
+  const foulScale = defenderRim + defenders;
+  const interactionActive = foulScale + count * defenders * INTERACTION_CELLS;
+  return { pace, startFactors, adaptation, defenderRim, foulScale, interactionActive, size: interactionActive + 1 };
+}
+
+export function interactionBlockSize(count: number, defenders = count): number {
+  return interactionBlockOffsets(count, defenders).size;
 }
 
 /** Neutral block for battle paths: every effect is exactly zero / factor 1. */
-export function neutralInteractionBlock(count: number): number[] {
-  const block = new Array<number>(interactionBlockSize(count)).fill(0);
-  const cells = INTERACTION_ACTION_COUNT * INTERACTION_ZONE_COUNT;
-  const paceOffset = count * cells * 2 + count * INTERACTION_ACTION_COUNT * 2 + 35 + 5 + count * 2;
-  block[paceOffset] = 1;
-  for (let i = 0; i < 6; i += 1) block[paceOffset + 1 + i] = 1;
+export function neutralInteractionBlock(count: number, defenders = count): number[] {
+  const offsets = interactionBlockOffsets(count, defenders);
+  const block = new Array<number>(offsets.size).fill(0);
+  block[offsets.pace] = 1;
+  for (let i = 0; i < 6; i += 1) block[offsets.startFactors + i] = 1;
+  for (let i = 0; i < count * defenders * INTERACTION_CELLS; i += 1) block[offsets.foulScale + i] = 1;
   return block;
 }
 
@@ -54,7 +74,15 @@ export interface InteractionTables {
   readonly burden: number[];
   /** Matchup-weighted defensive pressure facing each offensive slot. */
   readonly pressureVsSlot: number[];
+  /** Per-defender rim involvement (0..1) for the opposing defense. */
+  readonly defenderRim: number[];
+  /** Per shooter × defender × action × zone shooting-foul multiplier. */
+  readonly foulScale: number[];
+  /** Explicit interaction/accounting activation flag (replaces block heuristics). */
+  readonly interactionActive: boolean;
 }
+
+const RIM_FOUL_ZONE_WEIGHTS: readonly number[] = [1, 0.32, 0.06, 0, 0];
 
 const ACTION_CREATION_SCALE: Record<ActionType, number> = {
   isolation: 0.9,
@@ -250,10 +278,11 @@ export function buildInteractionBlock(input: {
 
   // Action-specific turnover risk. The kernel checks security first, then
   // action risk only for survivors, so the two stages are conditional:
-  //   P(turnover) = s + (1 - s) * E[a | survived]
-  // We target E[a] = A (a share of the handler budget, inflated for the
-  // share of possessions that never reach the shot phase) and solve
-  // s = (T - A) / (1 - A) so the combined probability equals the budget T.
+  //   P(turnover) = s + (1 - s) * reach * E[a | reached]
+  // Let A = reach * E[a | reached] be the unconditional action allocation
+  // (a share of the handler budget). Solving s = (T - A) / (1 - A) makes the
+  // combined probability equal the budget T exactly, including the share of
+  // trips that never reach the action check.
   // Defensive pressure sensitivity is action-specific (pick-and-roll
   // deliveries suffer most from pressure; spot-ups least) so pressure
   // discriminates between actions instead of normalizing away.
@@ -287,8 +316,9 @@ export function buildInteractionBlock(input: {
     const expectedRaw =
       weightTotal > 0 ? ACTION_TYPES.reduce((sum, _, a) => sum + ((actionWeights[a] ?? 0) / weightTotal) * (rawRisks[a] ?? 0), 0) : 0;
     const share = clamp(tuner.actionRiskShare * (0.6 + 0.4 * passingWeakness), 0.16, 0.55);
-    const targetConditional = Math.min(totalBudget * 0.85, (totalBudget * share) / ACTION_REACH_SHARE);
-    const securityProb = clamp((totalBudget - targetConditional) / Math.max(1e-9, 1 - targetConditional), 0.005, totalBudget);
+    const actionAllocation = Math.min(totalBudget * 0.85, totalBudget * share);
+    const targetConditional = actionAllocation / ACTION_REACH_SHARE;
+    const securityProb = clamp((totalBudget - actionAllocation) / Math.max(1e-9, 1 - actionAllocation), 0.005, totalBudget);
     securityScale[i] = securityProb / totalBudget;
     const scale = expectedRaw > 1e-9 ? targetConditional / expectedRaw : 0;
     ACTION_TYPES.forEach((_, actionIndex) => {
@@ -298,6 +328,7 @@ export function buildInteractionBlock(input: {
 
   // Rim deterrence from the actual defensive lineup's rim protection.
   const rimRatings = defense.map((d) => d.ratings.block * 0.45 + d.ratings.interiorDefense * 0.35 + d.ratings.defensiveIq * 0.2);
+  const defenderRim = rimRatings.map((rating) => clamp((rating - tuner.defenderRimPivot) / tuner.defenderRimRange, 0, 1));
   const rimSorted = [...rimRatings].sort((a, b) => b - a);
   const rimStrength = ((rimSorted[0] ?? 70) + mean(rimSorted.slice(0, 3))) / 2;
   const deterrenceBase = clamp((rimStrength - tuner.rimDeterrencePivot) / tuner.rimDeterrenceRange, 0, 1) * tuner.rimDeterrenceMax;
@@ -306,6 +337,37 @@ export function buildInteractionBlock(input: {
     const driveFactor = clamp(0.65 + player.tendencies.driveRate / 60, 0.65, 1.3);
     ACTION_TYPES.forEach((action, actionIndex) => {
       rimDeterrence[i * INTERACTION_ACTION_COUNT + actionIndex] = clamp(deterrenceBase * ACTION_DRIVE[action] * driveFactor, 0, 0.6);
+    });
+  });
+
+  // Shooting-foul adjustments depend on the actual contesting defender's rim
+  // involvement, action, and shot zone. Rim protectors pay for contesting
+  // drives and, to a lesser degree, floaters; perimeter contests stay
+  // neutral unless a rim-bound defender is actually mismatched closing out
+  // on a perimeter shooter.
+  const foulScale = new Array<number>(count * defense.length * INTERACTION_CELLS).fill(1);
+  offense.forEach((shooter, shooterIndex) => {
+    const shooterThreat = clamp((shooter.ratings.threePoint - 68) / 24, 0, 1);
+    defense.forEach((defender, defenderIndex) => {
+      const rimInvolvement = defenderRim[defenderIndex] ?? 0;
+      const closeout =
+        rimInvolvement *
+        shooterThreat *
+        clamp((78 - defender.ratings.perimeterDefense) / 22, 0, 1) *
+        tuner.closeoutFoulScale;
+      ACTION_TYPES.forEach((action, actionIndex) => {
+        const drive = ACTION_DRIVE[action];
+        const closeoutAction = clamp(1 - 0.25 * drive, 0.55, 1);
+        SHOT_ZONES.forEach((_zone, zoneIndex) => {
+          const zoneWeight = RIM_FOUL_ZONE_WEIGHTS[zoneIndex] ?? 0;
+          const scale =
+            zoneIndex < 3
+              ? 1 + rimInvolvement * tuner.rimFoulScale * drive * zoneWeight
+              : 1 + closeout * closeoutAction * (zoneIndex === 2 ? 0.35 : 1);
+          const cell = ((shooterIndex * defense.length + defenderIndex) * INTERACTION_ACTION_COUNT + actionIndex) * INTERACTION_ZONE_COUNT;
+          foulScale[cell + zoneIndex] = clamp(scale, 1, 1.6);
+        });
+      });
     });
   });
 
@@ -335,6 +397,9 @@ export function buildInteractionBlock(input: {
     paceFactor,
     ...INTERACTION_START_FACTORS,
     count === 5 && defense.length === 5 ? tuner.adaptationStrength : 0,
+    ...defenderRim,
+    ...foulScale,
+    1,
   ];
   const tables: InteractionTables = {
     creationPassed,
@@ -349,6 +414,9 @@ export function buildInteractionBlock(input: {
     securityScale,
     burden,
     pressureVsSlot: pressure,
+    defenderRim,
+    foulScale,
+    interactionActive: true,
   };
   return { block, tables };
 }

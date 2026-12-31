@@ -6,6 +6,7 @@ import {
   buildInteractionBlock,
   creationBurdenExtrPressure,
   gravityBonuses,
+  interactionBlockOffsets,
   interactionBlockSize,
   neutralInteractionBlock,
   shootingThreat,
@@ -19,6 +20,9 @@ import { buildLegalSimulationTeam } from '@hoop-rush/test-fixtures';
 import { fixedFiveDuelGameResultDigest, fixedFiveDuelGameTapeDigest } from '../modes/fixed-five/digest.ts';
 import { seedSchema } from '@hoop-rush/data-contracts';
 import { seedFromString } from '@hoop-rush/test-fixtures';
+import { createRng } from './rng.ts';
+import { createGameState, createTripContext, resolveTrip } from './possession.ts';
+import { GameRecorder } from './recorder.ts';
 
 function player(patch: Omit<Partial<SimulationPlayer>, 'playerId'> & { playerId: string }): SimulationPlayer {
   return buildSimulationPlayer({
@@ -178,11 +182,187 @@ describe('interaction block', () => {
   it('neutral block has the exact wire size with unit pace factors', () => {
     const block = neutralInteractionBlock(5);
     expect(block).toHaveLength(interactionBlockSize(5));
-    const cells = 7 * 5;
-    const paceOffset = 5 * cells * 2 + 5 * 7 * 2 + 35 + 5 + 5 * 2;
-    expect(block[paceOffset]).toBe(1);
-    expect(block[paceOffset + 1]).toBe(1);
-    expect(block[paceOffset + 7]).toBe(0);
+    const offsets = interactionBlockOffsets(5);
+    expect(block[offsets.pace]).toBe(1);
+    expect(block[offsets.startFactors]).toBe(1);
+    expect(block[offsets.adaptation]).toBe(0);
+    expect(block[offsets.interactionActive]).toBe(0);
+    for (let index = offsets.foulScale; index < offsets.interactionActive; index += 1) expect(block[index]).toBe(1);
+  });
+
+  it('normalizes conditional action turnover risk to the handler budget', () => {
+    const offense = [elitePasser('budget-handler'), rimRunner('r1'), rimRunner('r2'), rimRunner('r3'), rimRunner('r4')];
+    const defense = offense.map((_, i) => player({ playerId: `bd${String(i)}` }));
+    const offensePrep = prepareTeam({ teamId: 'o', displayName: 'O', players: offense }, profile, { interactionPass: true });
+    const defensePrep = prepareTeam({ teamId: 'd', displayName: 'D', players: defense }, profile, { interactionPass: true });
+    const base = 0.2;
+    const { tables } = buildInteractionBlock({
+      offense,
+      offensePrep,
+      defense,
+      defensePrep,
+      turnoverBase: offense.map((_, i) => (i === 0 ? base : 0)),
+    });
+    const key = offensePrep.keyOf(offense[0]!);
+    const weights = offensePrep.actionWeights.get(key) ?? [];
+    const weightTotal = weights.reduce((sum, value) => sum + value, 0);
+    let conditionalRisk = 0;
+    for (let action = 0; action < 7; action += 1) {
+      conditionalRisk += ((weights[action] ?? 0) / weightTotal) * (tables.actionRisk[action] ?? 0);
+    }
+    const security = base * (tables.securityScale[0] ?? 0);
+    const combined = security + (1 - security) * 0.95 * conditionalRisk;
+    expect(combined).toBeCloseTo(base, 4);
+  });
+
+  it('applies rim-protection foul adjustments only to involved interior contests', () => {
+    const offense = [
+      player({ playerId: 'poor-shooter', ratings: { ...SIMULATION_RATINGS, threePoint: 55 }, tendencies: { ...SIMULATION_TENDENCIES, threePointRate: 5 } }),
+      shooter('stretch-five', 88, 35),
+      rimRunner('r1'),
+      rimRunner('r2'),
+      rimRunner('r3'),
+    ];
+    const gobert = player({ playerId: 'gobert', ratings: { ...SIMULATION_RATINGS, block: 98, interiorDefense: 96, defensiveIq: 92 } });
+    const guard = player({ playerId: 'guard', ratings: { ...SIMULATION_RATINGS, block: 55, interiorDefense: 58, defensiveIq: 65 } });
+    const defense = [guard, player({ playerId: 'd2' }), player({ playerId: 'd3' }), player({ playerId: 'd4' }), gobert];
+    const offensePrep = prepareTeam({ teamId: 'o', displayName: 'O', players: offense }, profile, { interactionPass: true });
+    const defensePrep = prepareTeam({ teamId: 'd', displayName: 'D', players: defense }, profile, { interactionPass: true });
+    const { tables } = buildInteractionBlock({
+      offense,
+      offensePrep,
+      defense,
+      defensePrep,
+      turnoverBase: offense.map(() => 0.13),
+    });
+    const scale = (shooterIndex: number, defenderIndex: number, action: number, zone: number): number =>
+      tables.foulScale[((shooterIndex * defense.length + defenderIndex) * 7 + action) * 5 + zone] ?? 1;
+    const isolation = 0;
+    const spotUp = 4;
+    // Gobert contesting a rim drive is significant; the guard's is much smaller.
+    expect(scale(0, 4, isolation, 0)).toBeGreaterThan(1.15);
+    expect(scale(0, 0, isolation, 0)).toBeLessThan(scale(0, 4, isolation, 0));
+    // Interior drives pay more than floaters; perimeter contests with a
+    // non-shooting threat are completely neutral.
+    expect(scale(0, 4, isolation, 0)).toBeGreaterThan(scale(0, 4, isolation, 1));
+    expect(scale(0, 4, spotUp, 3)).toBe(1);
+    expect(scale(0, 4, spotUp, 4)).toBe(1);
+    // A rim-bound defender closing out on a stretch five is a real mismatch.
+    expect(scale(1, 4, spotUp, 4)).toBeGreaterThan(1.02);
+    expect(tables.defenderRim[4]!).toBeGreaterThan(tables.defenderRim[0]!);
+    expect(tables.interactionActive).toBe(true);
+  });
+});
+
+describe('possession correctness regressions', () => {
+  it('decays adaptation heat for players sitting on the bench', () => {
+    const teams = [
+      {
+        teamId: 'h',
+        displayName: 'H',
+        players: [player({ playerId: 'h0' }), player({ playerId: 'h1' }), player({ playerId: 'h2' }), player({ playerId: 'h3' }), player({ playerId: 'h4' })],
+      },
+      {
+        teamId: 'a',
+        displayName: 'A',
+        players: [player({ playerId: 'a0' }), player({ playerId: 'a1' }), player({ playerId: 'a2' }), player({ playerId: 'a3' }), player({ playerId: 'a4' })],
+      },
+    ] as const;
+    const preps = teams.map((team) => prepareTeam(team, profile, { interactionPass: true })) as [
+      ReturnType<typeof prepareTeam>,
+      ReturnType<typeof prepareTeam>,
+    ];
+    const recorder = new GameRecorder();
+    const state = createGameState();
+    state.secondsRemaining = 600;
+    const ctx = createTripContext(createRng(seedFromString('bench-heat-decay')), recorder, state, profile, [teams[0], teams[1]], undefined, preps);
+    ctx.adaptationHeat!.set('bench-player-key', 4);
+    ctx.adaptationHeat!.set(preps[0].keyOf(teams[0].players[0]!), 2);
+    resolveTrip(ctx, 0);
+    expect(ctx.adaptationHeat!.get('bench-player-key')!).toBeCloseTo(4 * 0.96, 6);
+  });
+
+  it('does not charge an offense for its own rim protection on the glass', () => {
+    const defense = {
+      teamId: 'defense',
+      displayName: 'Defense',
+      players: Array.from({ length: 5 }, (_, i) => player({ playerId: `def-${String(i)}` })),
+    };
+    const defensePrep = prepareTeam(defense, profile, { interactionPass: true });
+    const offenseWithRim = (teamId: string, rim: Partial<typeof SIMULATION_RATINGS>) => {
+      const team = {
+        teamId,
+        displayName: teamId,
+        players: Array.from({ length: 5 }, (_, i) =>
+          player({
+            playerId: `${teamId}-${String(i)}`,
+            positions: [i === 0 ? 'PG' : i === 4 ? 'C' : 'SF'],
+            ratings: { ...SIMULATION_RATINGS, ...rim },
+          }),
+        ),
+      };
+      return { team, prep: prepareTeam(team, profile, { interactionPass: true }) };
+    };
+    const strong = offenseWithRim('strong-offense', { block: 98, interiorDefense: 96, defensiveIq: 92 });
+    const weak = offenseWithRim('weak-offense', { block: 50, interiorDefense: 52, defensiveIq: 55 });
+    const runTrips = (entry: ReturnType<typeof offenseWithRim>): { rebounds: number; points: number } => {
+      let rebounds = 0;
+      let points = 0;
+      for (let trial = 0; trial < 160; trial += 1) {
+        const recorder = new GameRecorder();
+        const state = createGameState();
+        state.secondsRemaining = 600;
+        const ctx = createTripContext(
+          createRng(seedFromString(`rim-reversal-${String(trial)}`)),
+          recorder,
+          state,
+          profile,
+          [entry.team, defense],
+          undefined,
+          [entry.prep, defensePrep],
+        );
+        resolveTrip(ctx, 0);
+        rebounds += recorder.sides[0].offensiveRebounds;
+        points += recorder.sides[0].points;
+      }
+      return { rebounds, points };
+    };
+    expect(runTrips(strong)).toEqual(runTrips(weak));
+  });
+
+  it('protects the late-game tying three from coverage adaptation reroutes', () => {
+    const homePlayers = Array.from({ length: 5 }, (_, i) => shooter(`home-three-${String(i)}`, 92, 55));
+    const awayPlayers = Array.from({ length: 5 }, (_, i) => player({ playerId: `away-${String(i)}` }));
+    const home = { teamId: 'home', displayName: 'Home', players: homePlayers };
+    const away = { teamId: 'away', displayName: 'Away', players: awayPlayers };
+    const homePrep = prepareTeam(home, profile, { interactionPass: true });
+    const awayPrep = prepareTeam(away, profile, { interactionPass: true });
+    let threeAttempts = 0;
+    let twoAttempts = 0;
+    for (let trial = 0; trial < 60; trial += 1) {
+      const recorder = new GameRecorder();
+      recorder.sides[0].points = 100;
+      recorder.sides[1].points = 103;
+      const state = createGameState();
+      state.periodIndex = 3;
+      state.secondsRemaining = 25;
+      const ctx = createTripContext(
+        createRng(seedFromString(`late-tying-three-${String(trial)}`)),
+        recorder,
+        state,
+        profile,
+        [home, away],
+        undefined,
+        [homePrep, awayPrep],
+      );
+      for (const p of homePlayers) ctx.adaptationHeat!.set(homePrep.keyOf(p), 8);
+      resolveTrip(ctx, 0);
+      const zones = recorder.sides[0].zoneAttempts;
+      threeAttempts += zones.cornerThree + zones.aboveBreakThree;
+      twoAttempts += zones.rim + zones.shortMid + zones.longMid;
+    }
+    expect(threeAttempts).toBeGreaterThan(0);
+    expect(twoAttempts).toBe(0);
   });
 });
 

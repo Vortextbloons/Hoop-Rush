@@ -76,7 +76,22 @@ export function resolveTrip(ctx: TripContext, offenseSide: SideIndex): TripResol
   } finally {
     ctx.apron?.endPossession();
   }
+  decayBenchAdaptationHeat(ctx);
   return { secondsElapsed: startedRemaining - ctx.state.secondsRemaining, ended };
+}
+/** Match the kernel's per-shot 0.96 heat decay for players sitting on the bench. */
+export function decayBenchAdaptationHeat(ctx: TripContext, decay = 0.96): void {
+  const heat = ctx.adaptationHeat;
+  if (heat === undefined || heat.size === 0) return;
+  if (ctx.teams[0].players.length !== 5 || ctx.teams[1].players.length !== 5) return;
+  const active = new Set<string>();
+  for (const side of [0, 1] as const) {
+    const prep = ctx.preps[side];
+    for (const player of ctx.teams[side].players) active.add(prep.keyOf(player));
+  }
+  for (const [key, value] of heat) {
+    if (!active.has(key)) heat.set(key, value * decay);
+  }
 }
 function unitVersionIdsOf(team: SimulationTeam): readonly string[] {
   return team.players.map((player) => player.playerVersionId ?? `missing:${player.playerId}`);

@@ -22,7 +22,8 @@ import { minutesBaselineOf } from '../../league/rotation.ts';
 import { ensureUniverseAwardsLocks, universeRegularStatsRows } from '../awards.ts';
 import { buildUniverseDevelopmentStats } from '../development-history.ts';
 import { buildUniverseLeagueImpact } from '../impact.ts';
-import { ensureHealthForRoster, universePlayerStatsMap } from './game-sim.ts';
+import { ensureHealthForRoster } from './game-sim.ts';
+import { UNIVERSE_FREE_AGENT_HEALTH_KEY } from '../roster.ts';
 import { computeUniverseStandings } from '../projections.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext, type PlayerMoraleAssessment } from '../morale.ts';
 import { universeProgressionCareerSeed } from '../seeds.ts';
@@ -457,8 +458,19 @@ export function advanceUniverseProgression(
   options?: { readonly experiment?: UniverseRuntimeHooks },
 ): { progressed: number; retirements: UniverseRetirementRecord[] } {
   ensureUniverseAwardsLocks(state);
-  const statsByPlayer = universePlayerStatsMap(state);
-  const regularStatsByPlayer = new Map(universeRegularStatsRows(state).map((row) => [row.playerId, row] as const));
+  const regularStatsRows = universeRegularStatsRows(state);
+  const regularStatsByPlayer = new Map(regularStatsRows.map((row) => [row.playerId, row] as const));
+  const hasRegularStatsSnapshot = regularStatsRows.length > 0;
+  const regularGamesByTeam = new Map<string, number>();
+  for (const game of state.season.games) {
+    if (game.phase !== 'regular') continue;
+    regularGamesByTeam.set(game.homeTeamId, (regularGamesByTeam.get(game.homeTeamId) ?? 0) + 1);
+    regularGamesByTeam.set(game.awayTeamId, (regularGamesByTeam.get(game.awayTeamId) ?? 0) + 1);
+  }
+  const regularMaxGamesByTeam = new Map<string, number>();
+  for (const row of regularStatsRows) {
+    regularMaxGamesByTeam.set(row.teamId, Math.max(regularMaxGamesByTeam.get(row.teamId) ?? 0, row.gamesPlayed));
+  }
   const impactByPlayer = new Map(buildUniverseLeagueImpact(state).rows.map((row) => [row.player.playerId, row] as const));
   const seasonIndex = Math.max(0, state.seasonYear - state.header.startedSeasonYear);
   const retirements: UniverseRetirementRecord[] = [];
@@ -489,7 +501,13 @@ export function advanceUniverseProgression(
       usageLeaderByTeam.set(entry.teamId, entry.playerId);
     }
   }
-  const teamGamesPlayed = Math.max(0, ...state.players.map((entry) => statsByPlayer.get(entry.playerId)?.gamesPlayed ?? 0));
+  const teamRegularGamesFor = (teamId: string): number => {
+    const scheduled = regularGamesByTeam.get(teamId);
+    if (scheduled !== undefined && scheduled > 0) return Math.min(82, scheduled);
+    const maxFromStats = regularMaxGamesByTeam.get(teamId);
+    if (maxFromStats !== undefined && maxFromStats > 0) return Math.min(82, maxFromStats);
+    return 0;
+  };
   const thermostat = leagueTalentThermostat(state.players);
   const isUserTeam = (player: UniversePlayer): boolean => player.teamId === state.userTeamId;
 
@@ -513,18 +531,22 @@ export function advanceUniverseProgression(
       nextPlayers.push(player);
       continue;
     }
-    const stats = statsByPlayer.get(player.playerId);
+    const regularStats = regularStatsByPlayer.get(player.playerId);
+    const teamRegularGames = teamRegularGamesFor(player.teamId);
     // Minutes actually played drive development. A zero-appearance season
-    // earns only capped practice reps, not full baseline-minutes credit —
-    // sitting behind veterans cannot out-develop playing 8 MPG.
+    // (including a player omitted by the box-score accumulator when a
+    // regular-season snapshot exists) earns only capped practice reps.
     const minutes =
-      stats === undefined
-        ? minutesBaselineOf(player)
-        : stats.gamesPlayed > 0
-          ? stats.seconds / 60 / stats.gamesPlayed
+      regularStats === undefined
+        ? hasRegularStatsSnapshot
+          ? clamp(minutesBaselineOf(player) * 0.35, 0, 8)
+          : minutesBaselineOf(player)
+        : regularStats.gamesPlayed > 0
+          ? regularStats.seconds / 60 / regularStats.gamesPlayed
           : clamp(minutesBaselineOf(player) * 0.35, 0, 8);
     const minutesPerGame = clamp(Math.round(minutes * 10) / 10, 0, 48);
-    const gamesMissedThisSeason = Math.max(0, teamGamesPlayed - (stats?.gamesPlayed ?? teamGamesPlayed));
+    const gamesMissedThisSeason =
+      hasRegularStatsSnapshot && teamRegularGames > 0 ? Math.max(0, teamRegularGames - (regularStats?.gamesPlayed ?? 0)) : 0;
     const role: ProgressionRole = progressionRoleOf(player.summaryRatings.overallRating, minutesPerGame);
     const careerSeed = universeProgressionCareerSeed(state.runSeed, player.playerId);
     const mentorshipLevel = mentorshipFor(state, player);
@@ -757,6 +779,104 @@ export function advanceUniverseProgression(
     });
   }
   state.players = nextPlayers.sort((left, right) => compareIds(left.playerId, right.playerId));
+  // Age, regress/develop, and retire unsigned free agents so the pool never
+  // freezes veterans at their release-day age or overall.
+  const nextFreeAgents: UniversePlayer[] = [];
+  const poolHealth = state.season.health[UNIVERSE_FREE_AGENT_HEALTH_KEY];
+  for (const player of [...state.freeAgentPlayers].sort((left, right) => compareIds(left.playerId, right.playerId))) {
+    const healthEntry = poolHealth?.players[player.playerId];
+    if (healthEntry?.careerEnding === true) {
+      retirements.push({
+        playerId: player.playerId,
+        displayName: player.displayName,
+        teamId: player.teamId,
+        age: Math.min(60, player.age),
+        overall: Math.round(player.summaryRatings.overallRating),
+        seasonKey: state.seasonKey,
+        reason: `Career-ending ${healthEntry.injuryLabel ?? 'catastrophic injury'}`.slice(0, 120),
+      });
+      if (poolHealth !== undefined) {
+        poolHealth.players = Object.fromEntries(Object.entries(poolHealth.players).filter(([entryId]) => entryId !== player.playerId));
+      }
+      continue;
+    }
+    const faMinutes = player.age <= 24 ? 6 : 2;
+    const careerSeed = universeProgressionCareerSeed(state.runSeed, player.playerId);
+    const result = simulatePlayerProgression({
+      seed: careerSeed,
+      years: 1,
+      yearOffset: seasonIndex,
+      player: {
+        playerId: player.playerId,
+        displayName: player.displayName,
+        positions: player.positions.playable,
+        age: player.age,
+        ratings: player.detailedRatings,
+        tendencies: player.tendencies,
+        minutesPerGame: faMinutes,
+        mentorship: 'none',
+        trajectory: player.trajectory,
+        ...(player.boomOrBustOutcome === undefined ? {} : { boomOrBustOutcome: player.boomOrBustOutcome }),
+        role: progressionRoleOf(player.summaryRatings.overallRating, faMinutes),
+        peakOverall: player.peakOverall,
+        potentialOverall: player.potentialOverall,
+        baselineSummary: player.summaryRatings,
+      },
+    });
+    const last = result.rows[result.rows.length - 1];
+    if (last === undefined) {
+      nextFreeAgents.push({ ...player, age: clamp(player.age + 1, 18, 45) });
+      continue;
+    }
+    const finalOverall = Math.round(last.overall);
+    const attritionChance = lateCareerAttritionChance({ age: last.age, overall: finalOverall, peakOverall: result.peakOverall });
+    const attrited =
+      attritionChance > 0 &&
+      createRng(`${state.runSeed}:fa-late-attrition:${String(state.seasonYear)}:${player.playerId}`).next() < attritionChance;
+    if (result.retirement !== null || attrited || last.age > 42 || (last.age >= 36 && finalOverall < 66)) {
+      retirements.push({
+        playerId: player.playerId,
+        displayName: player.displayName,
+        teamId: player.teamId,
+        age: Math.min(60, last.age),
+        overall: finalOverall,
+        seasonKey: state.seasonKey,
+        reason: 'Retired from free agency',
+      });
+      if (poolHealth !== undefined) {
+        poolHealth.players = Object.fromEntries(Object.entries(poolHealth.players).filter(([entryId]) => entryId !== player.playerId));
+      }
+      continue;
+    }
+    const durabilityLoss = last.age >= 32 ? 1 : 0;
+    const nextDurability = { ...player.durability, rating: clamp(Math.round(player.durability.rating - durabilityLoss), 45, 95) };
+    const nextPotentialOverall = dynamicPotentialAfterSeason({
+      runSeed: state.runSeed,
+      seasonYear: state.seasonYear,
+      player,
+      profile: resolveCareerTrajectoryProfile(careerSeed, player.playerId, player.trajectory),
+      previousOverall: Math.round(player.summaryRatings.overallRating),
+      finalOverall,
+      nextAge: last.age,
+      resultPotentialOverall: result.potentialOverall,
+      resultPeakOverall: result.peakOverall,
+    });
+    nextFreeAgents.push({
+      ...player,
+      age: clamp(last.age, 18, 45),
+      detailedRatings: last.ratings,
+      tendencies: last.tendencies,
+      durability: nextDurability,
+      summaryRatings: { overallRating: finalOverall, offenseRating: Math.round(last.offense), defenseRating: Math.round(last.defense) },
+      peakOverall: Math.max(player.peakOverall, result.peakOverall, finalOverall),
+      potentialOverall: nextPotentialOverall,
+      trajectory: result.trajectory,
+    });
+  }
+  nextFreeAgents.sort(
+    (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
+  );
+  state.freeAgentPlayers = nextFreeAgents.slice(0, 400);
   state.progression = { completed: true, retirements };
   syncUniverseCoaching(state);
   ensureHealthForRoster(state);

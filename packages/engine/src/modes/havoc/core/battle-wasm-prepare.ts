@@ -441,7 +441,7 @@ export function _buildBattleTeamBlock(
   append(assistVariants[1] ?? assistVariants[0] ?? []);
   for (let index = 0; index < team.players.length * 2; index += 1) data.push(0);
   data.push(0);
-  append(neutralInteractionBlock(team.players.length));
+  append(neutralInteractionBlock(team.players.length, defense.prepared.team.players.length));
   if (adjusted === undefined) {
     data.push(0);
     data.push(0);

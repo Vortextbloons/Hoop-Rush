@@ -259,28 +259,28 @@ function cpuRosterCoreOverall(state: UniverseState, teamId: string): number {
 }
 
 /**
- * Seeded CPU draft-night trade-up: when real talent (77+ true overall) is
- * still on the board at a CPU slot in round 1, a contender picking within
- * the next few slots can move up to grab him, paying with its own later
- * first-rounder plus a second (next year's unprotected 2nd, or its live
- * second-rounder this year). The package runs through the same legality,
- * roster, and GM-acceptance gates as a user draft-night trade, and the
- * swap rewrites the live order in place. User slots are never touched.
+ * Seeded CPU draft-night trade-up: when a contender picking within the next
+ * few slots evaluates the best remaining prospect on its own scouting board
+ * at 77+ (never peeking at trueOverall), it can move up to grab him, paying
+ * with its own later first-rounder plus a second (next year's unprotected
+ * 2nd, or its live second-rounder this year). The package runs through the
+ * same legality, roster, and GM-acceptance gates as a user draft-night
+ * trade, and the swap rewrites the live order in place. User slots are
+ * never touched.
  */
 function maybeCpuTradeUpForSlot(
   state: UniverseState,
   draft: UniverseDraftState,
   slot: UniverseDraftOrderSlot,
   prospects: readonly UniverseProspect[],
+  scoutingSeed: string,
   autoDraftSeed: string,
 ): void {
   if (slot.round !== 1 || slot.pickNumber < 2 || slot.pickNumber > 24) return;
   if (slot.teamId === state.userTeamId) return;
   const pickedIds = new Set(draft.picks.map((pick) => pick.prospectId));
-  const bestRemaining = prospects
-    .filter((prospect) => !pickedIds.has(prospect.prospectId))
-    .reduce((best, prospect) => Math.max(best, prospect.trueOverall), 0);
-  if (bestRemaining < 77) return;
+  const remainingProspects = prospects.filter((prospect) => !pickedIds.has(prospect.prospectId));
+  if (remainingProspects.length === 0) return;
 
   const orderIndex = draft.order.findIndex((entry) => entry.pickId === slot.pickId);
   if (orderIndex < 0) return;
@@ -301,6 +301,16 @@ function maybeCpuTradeUpForSlot(
   })[0];
   if (buyerSlot === undefined) return;
   const buyerTeam = state.teams.find((team) => team.teamId === buyerSlot.teamId);
+  const buyerLevel: 'basic' | 'full-workout' = buyerTeam?.gmPersonality === 'analytics-lab' ? 'full-workout' : 'basic';
+  const buyerBestScoutedOverall = remainingProspects.reduce((best, prospect) => {
+    const scouted = scoutProspect(
+      _prospectToDraftProspect(prospect),
+      buyerLevel,
+      createRng(`${scoutingSeed}:ai-board:${buyerSlot.teamId}:${prospect.prospectId}`),
+    );
+    return Math.max(best, scouted.scoutedOverall);
+  }, 0);
+  if (buyerBestScoutedOverall < 77) return;
   const chance =
     buyerTeam?.gmPersonality === 'win-now-desperate'
       ? 0.4
@@ -398,7 +408,7 @@ function advanceDraftWithAutoPicks(
   for (const slot of slotsToRun) {
     // A contender picking just behind this CPU slot may trade up for the
     // falling talent before the pick is made (rewrites slot.teamId).
-    maybeCpuTradeUpForSlot(state, draft, slot, prospects, autoDraftSeed);
+    maybeCpuTradeUpForSlot(state, draft, slot, prospects, scoutingSeed, autoDraftSeed);
     const team = state.teams.find((entry) => entry.teamId === slot.teamId);
     const isUserSlot = slot.teamId === state.userTeamId;
     const pickedIds = new Set(draft.picks.map((pick) => pick.prospectId));

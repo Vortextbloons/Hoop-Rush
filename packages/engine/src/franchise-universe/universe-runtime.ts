@@ -1,10 +1,18 @@
-import type { UniverseCommand, UniverseState, ProgressionSkillFamily, UniverseTrainingIntensity } from '@hoop-rush/data-contracts';
+import type {
+  FranchiseId,
+  PlayerId,
+  UniverseCommand,
+  UniverseLeagueStoryKind,
+  UniverseState,
+  ProgressionSkillFamily,
+  UniverseTrainingIntensity,
+} from '@hoop-rush/data-contracts';
 import { createUniverseFranchiseAiDriver } from './ai-experiment.ts';
 import { createUniverseCoachingExperiment, universeCoachingExperimentApplies, universeCpuTimelineForTeam } from './game-plan.ts';
-import { universeGameSeed } from './seeds.ts';
+import { universeGameSeed, universeLedgerEntryId } from './seeds.ts';
 import type { UniverseRuntimeGameExperiment, UniverseRuntimeHooks, UniverseRuntimeProgressionPlan } from './runtime-hooks.ts';
 import { createCoachingRuntimeStats } from './systems/coaching.ts';
-import { NO_FRANCHISE_EVENTS } from './systems/events.ts';
+import { NO_FRANCHISE_EVENTS, type FranchiseEventDraft, type FranchiseEventSink } from './systems/events.ts';
 import { clamp, round2, teamGamesPlayed } from './systems/util.ts';
 import { repriceContractsForEra } from './systems/era-fidelity.ts';
 import {
@@ -90,6 +98,46 @@ export function createUniverseRuntimeDriver(initialState: UniverseState): Univer
     }
   };
 
+  const createLeagueStorySink = (state: UniverseState, slot: number | null): FranchiseEventSink => {
+    return (draft: FranchiseEventDraft) => {
+      if (draft.importance < 2) return;
+      const teamId = (draft.teamId ?? state.userTeamId) as FranchiseId;
+      const teamName = state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
+      const playerId = (draft.playerId ?? null) as PlayerId | null;
+      const playerName = playerId === null ? null : (state.players.find((player) => player.playerId === playerId)?.displayName ?? null);
+      const kind: UniverseLeagueStoryKind =
+        draft.kind === 'crisis-hardship-signing' || draft.kind === 'crisis-disabled-exception'
+          ? 'signing'
+          : draft.kind === 'crisis-load-management'
+            ? 'rest'
+            : draft.kind === 'staff-fire'
+              ? 'shutdown'
+              : 'timeline-pivot';
+      const storyId = universeLedgerEntryId(
+        state.runSeed,
+        'league-story',
+        state.seasonYear,
+        `sys:${draft.kind}:${teamId}:${String(slot ?? 'off')}:${draft.headline.slice(0, 32)}`,
+      );
+      if (state.leagueStories.some((story) => story.storyId === storyId)) return;
+      state.leagueStories = [
+        ...state.leagueStories,
+        {
+          storyId,
+          seasonKey: state.seasonKey,
+          slot: slot === null ? null : Math.max(0, Math.min(82, slot)),
+          kind,
+          teamId,
+          teamName: teamName.slice(0, 96),
+          playerId,
+          playerName: playerName === null ? null : playerName.slice(0, 96),
+          headline: draft.headline.slice(0, 160),
+          detail: draft.detail.slice(0, 320),
+        },
+      ].slice(-240);
+    };
+  };
+
   const rollStaffForCompletedSeason = (state: UniverseState): void => {
     if (staffState === null) return;
     if (staffState.lastRolledSeasonYear === state.seasonYear) return;
@@ -101,7 +149,7 @@ export function createUniverseRuntimeDriver(initialState: UniverseState): Univer
       const plan = state.livingAi?.plans.find((entry) => entry.teamId === team.teamId);
       timelines.set(team.teamId, plan?.timeline ?? universeCpuTimelineForTeam(state, team.teamId));
     }
-    advanceStaffMarket({ state, staffState, timelines, winsByTeam, emit: NO_FRANCHISE_EVENTS });
+    advanceStaffMarket({ state, staffState, timelines, winsByTeam, emit: createLeagueStorySink(state, null) });
     staffState.lastRolledSeasonYear = state.seasonYear;
     applyStaffQualityToHealthSettings(state, staffState);
   };
@@ -128,7 +176,7 @@ export function createUniverseRuntimeDriver(initialState: UniverseState): Univer
       ensureSystems(state);
       if (phase === 'regular') {
         if (crisisState !== null) {
-          runCrisisManagement({ state, crisisState, slot, phase, emit: NO_FRANCHISE_EVENTS });
+          runCrisisManagement({ state, crisisState, slot, phase, emit: createLeagueStorySink(state, slot) });
         }
         applyStaffHealthSettings(state);
         applyStaffRecoveryEdge(state);

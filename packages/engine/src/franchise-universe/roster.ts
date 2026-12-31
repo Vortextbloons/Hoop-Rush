@@ -12,11 +12,11 @@ import {
   type UniverseRosterSlot,
   type UniverseState,
 } from '@hoop-rush/data-contracts';
-import { offseasonCapRulesFor } from '../offseason/index.ts';
+import { contractSalaryScheduleDollars, offseasonCapRulesFor } from '../offseason/index.ts';
 import { universeHardCapViolationMessage, universeTeamPayrollDollars } from './hard-cap.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
 import { universeLedgerEntryId } from './seeds.ts';
-import { compareIds } from './util.ts';
+import { compareIds, seasonKeyForYear } from './util.ts';
 
 /**
  * Roster-slot rules for Hot Seat: 12-15 standard slots (an active 10-day
@@ -89,15 +89,32 @@ export function rosterCountsForTeam(state: UniverseState, teamId: string): Unive
   return { standard, tenDay, standardSlotsUsed: standard + tenDay, twoWay, total: roster.length };
 }
 
+export const UNIVERSE_FREE_AGENT_HEALTH_KEY = 'free-agent-pool' as FranchiseId;
+
 export function twoWayEligibilityReason(player: UniversePlayer): string | null {
   if (rosterSlotOf(player) === 'two-way') return null;
   if (player.isRookie || player.age <= 27) return null;
   return `${player.displayName} is ${String(player.age)}; two-way slots are for rookies and players aged 27 or younger.`;
 }
+
+export function twoWayConversionReason(player: UniversePlayer): string | null {
+  const slot = rosterSlotOf(player);
+  if (slot === 'standard') {
+    return `Guaranteed standard contracts cannot be converted down to a two-way deal; waive ${player.displayName} or wait for expiration.`;
+  }
+  return twoWayEligibilityReason(player);
+}
+
+export interface UniverseBuyoutFutureYear {
+  readonly seasonKey: UniverseState['seasonKey'];
+  readonly dueDollars: number;
+}
+
 export interface UniverseBuyoutTerms {
   readonly remainingGuaranteedDollars: number;
   readonly buyoutDollars: number;
   readonly dueThisSeasonDollars: number;
+  readonly futureYears: readonly UniverseBuyoutFutureYear[];
 }
 
 function remainingSeasonFraction(state: UniverseState): number {
@@ -110,9 +127,23 @@ function remainingSeasonFraction(state: UniverseState): number {
 }
 
 export function buyoutTermsFor(player: UniversePlayer, negotiated: boolean, state: UniverseState): UniverseBuyoutTerms {
-  const remainingGuaranteedDollars = player.contract.salaryDollars * Math.max(1, player.contract.yearsRemaining);
-  const buyoutDollars = Math.round(remainingGuaranteedDollars * (negotiated ? 1 - UNIVERSE_BUYOUT_DISCOUNT_RATE : 1));
-  return { remainingGuaranteedDollars, buyoutDollars, dueThisSeasonDollars: Math.round(buyoutDollars * remainingSeasonFraction(state)) };
+  const years = Math.max(1, player.contract.yearsRemaining);
+  const schedule = contractSalaryScheduleDollars(player.contract).slice(0, years);
+  while (schedule.length < years) {
+    schedule.push(schedule[schedule.length - 1] ?? player.contract.salaryDollars);
+  }
+  const remainingGuaranteedDollars = schedule.reduce((sum, salary) => sum + salary, 0);
+  const discountFactor = negotiated ? 1 - UNIVERSE_BUYOUT_DISCOUNT_RATE : 1;
+  const currentYearSalary = schedule[0] ?? player.contract.salaryDollars;
+  const dueThisSeasonDollars = Math.round(currentYearSalary * discountFactor * remainingSeasonFraction(state));
+  const futureYears: UniverseBuyoutFutureYear[] = [];
+  for (let offset = 1; offset < schedule.length; offset += 1) {
+    const dueDollars = Math.round((schedule[offset] ?? player.contract.salaryDollars) * discountFactor);
+    if (dueDollars <= 0) continue;
+    futureYears.push({ seasonKey: seasonKeyForYear(state.seasonYear + offset), dueDollars });
+  }
+  const buyoutDollars = Math.round(remainingGuaranteedDollars * discountFactor);
+  return { remainingGuaranteedDollars, buyoutDollars, dueThisSeasonDollars, futureYears };
 }
 
 /** Dead money due this season for one team (counts toward payroll). */
@@ -122,17 +153,48 @@ export function deadMoneyDueThisSeason(state: UniverseState, teamId: string): nu
     .reduce((sum, buyout) => sum + buyout.dueThisSeasonDollars, 0);
 }
 
-function removeHealthEntry(state: UniverseState, teamId: string, playerId: string): void {
-  const health = state.season.health[teamId];
-  if (health === undefined) return;
-  health.players = Object.fromEntries(Object.entries(health.players).filter(([entryId]) => entryId !== playerId));
+/** Move a player's medical record into the persistent free-agent pool bucket. */
+export function preservePlayerHealthForPool(state: UniverseState, fromTeamId: string, playerId: UniversePlayer['playerId']): void {
+  const fromHealth = state.season.health[fromTeamId];
+  const entry = fromHealth?.players[playerId];
+  if (fromHealth !== undefined && entry !== undefined) {
+    let poolHealth = state.season.health[UNIVERSE_FREE_AGENT_HEALTH_KEY];
+    if (poolHealth === undefined) {
+      poolHealth = { teamId: UNIVERSE_FREE_AGENT_HEALTH_KEY, players: {}, trainingLoad: 0 };
+      state.season.health[UNIVERSE_FREE_AGENT_HEALTH_KEY] = poolHealth;
+    }
+    poolHealth.players[playerId] = { ...entry, playerId };
+    fromHealth.players = Object.fromEntries(Object.entries(fromHealth.players).filter(([entryId]) => entryId !== playerId));
+  }
 }
 
-function addHealthEntry(state: UniverseState, teamId: string, playerId: UniversePlayer['playerId']): void {
+/** Restore a player's preserved medical record onto their new team, creating a fresh record only if none exists. */
+export function restorePlayerHealthToTeam(
+  state: UniverseState,
+  teamId: string,
+  playerId: UniversePlayer['playerId'],
+  previousTeamId?: string,
+): void {
   let health = state.season.health[teamId];
   if (health === undefined) {
     health = { teamId: teamId as FranchiseId, players: {}, trainingLoad: 20 };
     state.season.health[teamId] = health;
+  }
+  const poolHealth = state.season.health[UNIVERSE_FREE_AGENT_HEALTH_KEY];
+  const fromPool = poolHealth?.players[playerId];
+  if (fromPool !== undefined && poolHealth !== undefined) {
+    health.players[playerId] = { ...fromPool, playerId };
+    poolHealth.players = Object.fromEntries(Object.entries(poolHealth.players).filter(([entryId]) => entryId !== playerId));
+    return;
+  }
+  if (previousTeamId !== undefined && previousTeamId !== teamId) {
+    const prevHealth = state.season.health[previousTeamId];
+    const fromPrev = prevHealth?.players[playerId];
+    if (fromPrev !== undefined && prevHealth !== undefined) {
+      health.players[playerId] = { ...fromPrev, playerId };
+      prevHealth.players = Object.fromEntries(Object.entries(prevHealth.players).filter(([entryId]) => entryId !== playerId));
+      return;
+    }
   }
   if (health.players[playerId] === undefined) {
     health.players[playerId] = {
@@ -147,10 +209,19 @@ function addHealthEntry(state: UniverseState, teamId: string, playerId: Universe
   }
 }
 
-/** Move a player out of the league roster into the unsigned pool. */
+/** Trim buyout history to 200 entries without ever discarding active or future-season obligations. */
+function pruneBuyoutLedger(buyouts: UniverseBuyout[], activeSeasonKey: UniverseState['seasonKey']): UniverseBuyout[] {
+  if (buyouts.length <= 200) return buyouts;
+  const activeOrFuture = buyouts.filter((entry) => entry.seasonKey >= activeSeasonKey);
+  const historical = buyouts.filter((entry) => entry.seasonKey < activeSeasonKey);
+  const remainingSlots = Math.max(0, 200 - activeOrFuture.length);
+  return [...historical.slice(-remainingSlots), ...activeOrFuture].slice(0, 200);
+}
+
+/** Move a player out of the league roster into the unsigned pool while preserving medical state. */
 export function addPlayerToFreeAgentPool(state: UniverseState, player: UniversePlayer): void {
   state.players = state.players.filter((entry) => entry.playerId !== player.playerId);
-  removeHealthEntry(state, player.teamId, player.playerId);
+  preservePlayerHealthForPool(state, player.teamId, player.playerId);
   const poolEntry: UniversePlayer = { ...player, tenDayExpiresAtSlot: null };
   state.freeAgentPlayers = state.freeAgentPlayers.filter((entry) => entry.playerId !== player.playerId);
   state.freeAgentPlayers.push(poolEntry);
@@ -179,13 +250,9 @@ export function waivePlayerFromTeam(input: {
     throw new Error(`hot seat roster: ${playerId} is not on the ${teamId} roster`);
   }
   const terms = buyoutTermsFor(player, negotiated, state);
+  const baseKey = `${teamId}:${playerId}:${String(state.buyouts.length)}:${String(state.revision)}`;
   const buyout: UniverseBuyout = {
-    buyoutId: universeLedgerEntryId(
-      state.runSeed,
-      'buyout',
-      state.seasonYear,
-      `${teamId}:${playerId}:${String(state.buyouts.length)}:${String(state.revision)}`,
-    ),
+    buyoutId: universeLedgerEntryId(state.runSeed, 'buyout', state.seasonYear, baseKey),
     teamId: teamId as FranchiseId,
     playerId: player.playerId,
     displayName: player.displayName,
@@ -196,7 +263,19 @@ export function waivePlayerFromTeam(input: {
     buyoutDollars: terms.buyoutDollars,
     dueThisSeasonDollars: terms.dueThisSeasonDollars,
   };
-  state.buyouts = [...state.buyouts, buyout].slice(-200);
+  const futureEntries: UniverseBuyout[] = terms.futureYears.map((future) => ({
+    buyoutId: universeLedgerEntryId(state.runSeed, 'buyout', state.seasonYear, `${baseKey}:${future.seasonKey}`),
+    teamId: teamId as FranchiseId,
+    playerId: player.playerId,
+    displayName: player.displayName,
+    seasonKey: future.seasonKey,
+    slot: null,
+    negotiated,
+    remainingGuaranteedDollars: terms.remainingGuaranteedDollars,
+    buyoutDollars: terms.buyoutDollars,
+    dueThisSeasonDollars: future.dueDollars,
+  }));
+  state.buyouts = pruneBuyoutLedger([...state.buyouts, buyout, ...futureEntries], state.seasonKey);
   addPlayerToFreeAgentPool(state, player);
   return { playerName: player.displayName, buyout };
 }
@@ -314,7 +393,7 @@ export function signFreeAgentToTeam(input: {
   state.freeAgentPlayers.splice(poolIndex, 1);
   state.players.push(player);
   state.players.sort((left, right) => compareIds(left.playerId, right.playerId));
-  addHealthEntry(state, teamId, player.playerId);
+  restorePlayerHealthToTeam(state, teamId, player.playerId, previousTeamId);
   return {
     playerName: player.displayName,
     salaryDollars: player.contract.salaryDollars,
@@ -349,7 +428,7 @@ export function convertRosterSlot(input: {
     if (counts.twoWay >= UNIVERSE_TWO_WAY_MAX) {
       throw new Error(`hot seat roster: both two-way slots are taken (${String(UNIVERSE_TWO_WAY_MAX)} max)`);
     }
-    const reason = twoWayEligibilityReason(player);
+    const reason = twoWayConversionReason(player);
     if (reason !== null) throw new Error(`hot seat roster: ${reason}`);
     player.contract = {
       ...player.contract,

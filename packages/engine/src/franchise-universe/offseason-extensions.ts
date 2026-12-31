@@ -12,13 +12,21 @@ import {
   isEarlyExtensionEligible,
   isNoTradeClauseEligible,
 } from '../offseason/index.ts';
+import { preservePlayerHealthForPool } from './roster.ts';
 import { universeOffseasonSeed } from './seeds.ts';
 import { compareIds } from './util.ts';
 import { _createFreeAgentEntry, _teamNameOf, _toTradePlayer } from './offseason-session-support.ts';
 
 export function _expirePlayerToFreeAgency(state: UniverseState, session: UniverseOffseasonState, player: UniversePlayer): void {
   const teamId = player.teamId;
+  const healthEntry = state.season.health[teamId]?.players[player.playerId];
+  if (healthEntry?.careerEnding === true) {
+    // Players with career-ending injuries cannot enter free agency; leave them
+    // rostered with their medical flag intact so progression formally retires them.
+    return;
+  }
   const teamName = _teamNameOf(state, teamId);
+  preservePlayerHealthForPool(state, teamId, player.playerId);
   state.players = state.players.filter((entry) => entry.playerId !== player.playerId);
   const entry = _createFreeAgentEntry(state, player, teamId, teamName);
   session.freeAgents.push(entry);
