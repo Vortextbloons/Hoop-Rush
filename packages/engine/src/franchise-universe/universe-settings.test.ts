@@ -37,6 +37,7 @@ import {
   runProactiveAiTrades,
   resolveUniverseSettingsForSetup,
   universeFatigueStrainScale,
+  universeGrowthScale,
   universeHealthSettingsOf,
   universeHistoryDriftOf,
   universeIncomingOfferChance,
@@ -44,6 +45,8 @@ import {
   universeInjuryProbabilityFor,
   universeInjurySeverityMultiplier,
   universeSettingsOf,
+  universeTradeStandardsForValue,
+  universeTradeStandardsOf,
   sampleUniverseInjury,
   type UniverseCommandEnvironment,
   type UniverseHistoricalCatalog,
@@ -1022,5 +1025,50 @@ describe('settings storage compatibility, isolation, and rollover', () => {
     });
     expect(resolveUniverseSettings(state).historyDriftKnown).toBe(true);
     expect(universeStateSchema.parse(state)).toEqual(state);
+  });
+});
+
+describe('player growth and rival trade standards sliders', () => {
+  test('growth scale hits its stops exactly, neutral included', () => {
+    expect(universeGrowthScale(0)).toBe(0.5);
+    expect(universeGrowthScale(25)).toBe(0.75);
+    expect(universeGrowthScale(50)).toBe(1);
+    expect(universeGrowthScale(75)).toBe(1.5);
+    expect(universeGrowthScale(100)).toBe(2);
+  });
+
+  test('trade standards reproduce today’s safeguards at neutral and widen/narrow around them', () => {
+    expect(universeTradeStandardsForValue(50)).toEqual({ gainRatioLimit: 1.6, neutralMinRatio: 0.78, neutralMaxRatio: 1.28 });
+    const loose = universeTradeStandardsForValue(0);
+    expect(loose.gainRatioLimit).toBeGreaterThan(1.6);
+    expect(loose.neutralMinRatio).toBeLessThan(0.78);
+    expect(loose.neutralMaxRatio).toBeGreaterThan(1.28);
+    const strict = universeTradeStandardsForValue(100);
+    expect(strict.gainRatioLimit).toBeLessThan(1.6);
+    expect(strict.neutralMinRatio).toBeGreaterThan(0.78);
+    expect(strict.neutralMaxRatio).toBeLessThan(1.28);
+  });
+
+  test('both new sliders resolve to neutral on saves that predate them', () => {
+    const resolved = resolveUniverseSettings({});
+    expect(resolved.values.playerGrowth).toBe(50);
+    expect(resolved.values.rivalTradeStandards).toBe(50);
+    expect(universeGrowthScale(resolved.values.playerGrowth)).toBe(1);
+    expect(universeTradeStandardsOf({})).toEqual(universeTradeStandardsForValue(50));
+    expect(universeTradeStandardsOf({ universeSettings: { rivalTradeStandards: 0 } }).gainRatioLimit).toBeGreaterThan(1.6);
+    expect(universeTradeStandardsOf({ universeSettings: { rivalTradeStandards: 100 } }).gainRatioLimit).toBeLessThan(1.6);
+  });
+
+  test('both new sliders are editable live rules with their own timing', () => {
+    expect(universeSettingDefinitionFor('playerGrowth')).toMatchObject({
+      default: 50,
+      editPolicy: 'editable',
+      effectiveTiming: 'next-progression',
+    });
+    expect(universeSettingDefinitionFor('rivalTradeStandards')).toMatchObject({
+      default: 50,
+      editPolicy: 'editable',
+      effectiveTiming: 'next-market-check',
+    });
   });
 });

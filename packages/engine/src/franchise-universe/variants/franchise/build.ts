@@ -69,6 +69,7 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): UniverseSt
     players,
     healthSettings: { injuryFrequency: settings.injuryFrequency, trainingStaffQuality: 'standard' },
     universeSettings: settings,
+    ...(setup.automation === undefined ? {} : { automation: setup.automation }),
   });
 }
 

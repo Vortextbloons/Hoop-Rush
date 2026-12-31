@@ -1,5 +1,10 @@
 export interface RidgeRow {
-  readonly columns: ReadonlyMap<number, number>;
+  readonly columns?: ReadonlyMap<number, number>;
+  /**
+   * Compact sparse design: each entry encodes a column index and a ±1 value.
+   * Nonnegative entries are +1; negative entries encode -1 as `-(column + 1)`.
+   */
+  readonly signedColumns?: readonly number[];
   readonly value: number;
   readonly weight: number;
 }
@@ -59,15 +64,39 @@ export function fitRidge(rows: readonly RidgeRow[], penalties: readonly number[]
   const matrix = new Float64Array(columnCount * columnCount);
   const rightHand = new Float64Array(columnCount);
   let usableRows = 0;
+  const entryColumns: number[] = [];
+  const entryValues: number[] = [];
 
   for (const row of rows) {
     if (!(row.weight > 0)) continue;
     usableRows += 1;
-    const entries = [...row.columns].filter(([column, value]) => column >= 0 && column < columnCount && value !== 0);
-    for (const [column, value] of entries) {
+    let entryCount = 0;
+    const signed = row.signedColumns;
+    if (signed !== undefined) {
+      for (let index = 0; index < signed.length; index += 1) {
+        const entry = signed[index]!;
+        const column = entry >= 0 ? entry : -entry - 1;
+        if (column >= columnCount) continue;
+        entryColumns[entryCount] = column;
+        entryValues[entryCount] = entry >= 0 ? 1 : -1;
+        entryCount += 1;
+      }
+    } else if (row.columns !== undefined) {
+      for (const [column, value] of row.columns) {
+        if (column < 0 || column >= columnCount || value === 0) continue;
+        entryColumns[entryCount] = column;
+        entryValues[entryCount] = value;
+        entryCount += 1;
+      }
+    }
+    for (let index = 0; index < entryCount; index += 1) {
+      const column = entryColumns[index]!;
+      const value = entryValues[index]!;
       rightHand[column] = (rightHand[column] ?? 0) + row.weight * value * row.value;
-      for (const [other, otherValue] of entries) {
+      for (let otherIndex = 0; otherIndex < entryCount; otherIndex += 1) {
+        const other = entryColumns[otherIndex]!;
         if (other < column) continue;
+        const otherValue = entryValues[otherIndex]!;
         const contribution = row.weight * value * otherValue;
         const upper = column * columnCount + other;
         const lower = other * columnCount + column;

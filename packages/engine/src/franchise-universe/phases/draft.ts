@@ -1,4 +1,5 @@
 import {
+  slotGroupOf,
   UNIVERSE_DRAFT_WORKOUT_LIMIT,
   UNIVERSE_MAX_ROSTER_SIZE,
   UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT,
@@ -212,6 +213,83 @@ export function scoutUniverseProspect(
   };
 }
 
+/**
+ * Staff workout assignment: spend the remaining workout budget on the top
+ * of your own board (same order the draft room reads), skipping names
+ * already worked out or off the board. Returns how many were assigned.
+ */
+export function autoAssignUniverseDraftWorkouts(state: UniverseState, historicalCatalog?: UniverseHistoricalCatalog): number {
+  const draft = ensureUniverseDraftStarted(state);
+  if (draft.completed) return 0;
+  const remaining = UNIVERSE_DRAFT_WORKOUT_LIMIT - draft.workoutProspectIds.length;
+  if (remaining <= 0) return 0;
+  const { scouted } = _scoutingBoardOf(state, draft, historicalCatalog);
+  const workedOut = new Set(draft.workoutProspectIds);
+  const drafted = new Set(draft.picks.map((pick) => String(pick.prospectId)));
+  let assigned = 0;
+  for (const prospect of scouted) {
+    if (assigned >= remaining) break;
+    if (workedOut.has(prospect.prospectId) || drafted.has(String(prospect.prospectId))) continue;
+    draft.workoutProspectIds.push(prospect.prospectId);
+    assigned += 1;
+  }
+  return assigned;
+}
+
+/**
+ * Staff UDFA signings after the draft: fill open standard slots (up to the
+ * signing limit) with the best available undrafted prospects, nudged
+ * toward the thinnest position groups on the roster. Manual legality
+ * (limits, slots, hard cap) still applies per signing; failures skip.
+ */
+export function autoSignUniverseUdfas(state: UniverseState, historicalCatalog?: UniverseHistoricalCatalog): number {
+  const draft = ensureUniverseDraftStarted(state);
+  if (!draft.completed) return 0;
+  const signedIds = new Set(draft.udfaSignedProspectIds.map(String));
+  const draftedIds = new Set(draft.picks.map((pick) => String(pick.prospectId)));
+  const groupCounts = { G: 0, F: 0, C: 0 } as Record<string, number>;
+  for (const player of state.players) {
+    if (player.teamId !== state.userTeamId) continue;
+    for (const position of player.positions.playable) {
+      const group = slotGroupOf(position) as string;
+      groupCounts[group] = (groupCounts[group] ?? 0) + 1;
+    }
+  }
+  const pool = _freezeUniverseUdfaPool(state, historicalCatalog)
+    .filter(
+      (prospect) =>
+        !signedIds.has(String(prospect.prospectId)) &&
+        !draftedIds.has(String(prospect.prospectId)) &&
+        !state.players.some((player) => String(player.playerId) === String(prospect.historicalPlayerId ?? prospect.prospectId)),
+    )
+    .sort((left, right) => {
+      const scoreOf = (prospect: UniverseProspect): number => {
+        const group = slotGroupOf(prospect.primaryPosition) as string;
+        const thinness = (groupCounts[group] ?? 0) <= 2 ? 4 : (groupCounts[group] ?? 0) === 3 ? 2 : 0;
+        return prospect.summaryRatings.overallRating + thinness;
+      };
+      return (
+        scoreOf(right) - scoreOf(left) ||
+        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+        left.age - right.age ||
+        compareIds(left.prospectId, right.prospectId)
+      );
+    });
+  let signed = 0;
+  for (const prospect of pool) {
+    if (draft.udfaSignedProspectIds.length >= UNIVERSE_UDFA_SIGN_LIMIT) break;
+    if (rosterCountsForTeam(state, state.userTeamId).standardSlotsUsed >= UNIVERSE_MAX_ROSTER_SIZE) break;
+    try {
+      signUniverseUdfa(state, prospect.prospectId, historicalCatalog);
+      signed += 1;
+    } catch {
+      // Hard-cap or eligibility refusal: staff move to the next name.
+      continue;
+    }
+  }
+  return signed;
+}
+
 /** Below this overall a rostered player does not fill a positional need. */
 const DRAFT_NEED_MIN_OVERALL = 62;
 /** A center only blocks other centers when he is actually a franchise-caliber one. */
@@ -231,10 +309,18 @@ function draftTeamsForState(state: UniverseState): DraftTeam[] {
   return state.teams
     .map((team) => {
       const roster = state.players.filter((player) => player.teamId === team.teamId);
-      const rosterPositions = roster
+      // Need reads should reflect the talent that actually plays: rank by
+      // overall before taking the rotation slice, not roster-storage order.
+      const rosterPositions = [...roster]
+        .sort(
+          (left, right) =>
+            right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
+        )
         .filter((player) => player.summaryRatings.overallRating >= DRAFT_NEED_MIN_OVERALL)
         .map((player) => player.positions.primary)
         .slice(0, 20);
+      const plan = state.livingAi?.organizationalPlans?.find((entry) => entry.teamId === team.teamId) ?? null;
+      const coreOverall = cpuRosterCoreOverall(state, team.teamId);
       return {
         teamId: team.teamId,
         displayName: team.displayName.slice(0, 64),
@@ -243,6 +329,8 @@ function draftTeamsForState(state: UniverseState): DraftTeam[] {
         hasFranchiseCenter: roster.some(
           (player) => player.positions.playable.includes('C') && player.summaryRatings.overallRating >= FRANCHISE_CENTER_MIN_OVERALL,
         ),
+        contending: plan !== null ? plan.direction === 'contend-now' : coreOverall >= 82,
+        rebuilding: plan !== null ? plan.direction === 'build-around-youth' || plan.direction === 'cap-reset' : coreOverall < 79,
       };
     })
     .sort((left, right) => compareIds(left.teamId, right.teamId));
@@ -585,6 +673,51 @@ export function inviteUniverseSummerLeague(
     invitesUsed: draft.summerLeagueInviteIds.length,
     invitesRemaining: UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT - draft.summerLeagueInviteIds.length,
   };
+}
+
+/**
+ * Staff summer-league invites: your own drafted picks first (in pick order),
+ * then — once the draft is complete — your signed UDFAs and the best
+ * remaining names on your board, until the invite limit fills. Prospects
+ * drafted by rivals are skipped by the same legality the manual invite
+ * enforces; staff never spends a slot on a name it cannot invite.
+ */
+export function autoInviteUniverseSummerLeague(state: UniverseState, historicalCatalog?: UniverseHistoricalCatalog): number {
+  const draft = state.draft;
+  if (draft === null) return 0;
+  const remaining = UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT - draft.summerLeagueInviteIds.length;
+  if (remaining <= 0) return 0;
+  const ordered: string[] = [];
+  const seen = new Set<string>();
+  const push = (prospectId: string): void => {
+    const key = String(prospectId);
+    if (seen.has(key)) return;
+    seen.add(key);
+    ordered.push(key);
+  };
+  for (const pick of draft.picks) {
+    if (String(pick.teamId) === String(state.userTeamId)) push(String(pick.prospectId));
+  }
+  if (draft.completed) {
+    for (const prospectId of draft.udfaSignedProspectIds) push(String(prospectId));
+    const { scouted } = _scoutingBoardOf(state, draft, historicalCatalog);
+    for (const prospect of scouted) push(String(prospect.prospectId));
+  }
+  const alreadyInvited = new Set(draft.summerLeagueInviteIds.map(String));
+  let invited = 0;
+  for (const prospectId of ordered) {
+    if (invited >= remaining) break;
+    if (alreadyInvited.has(prospectId)) continue;
+    try {
+      inviteUniverseSummerLeague(state, prospectId, historicalCatalog);
+      invited += 1;
+    } catch {
+      // Drafted elsewhere, already rostered, or otherwise ineligible: staff
+      // move to the next name instead of spending the slot.
+      continue;
+    }
+  }
+  return invited;
 }
 
 export type UniverseUdfaContractKind = 'standard' | 'two-way';

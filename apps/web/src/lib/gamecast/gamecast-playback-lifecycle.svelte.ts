@@ -3,6 +3,26 @@ import { GAMECAST_TICK_MS, gamecastPlaybackStep } from './gamecast-playback.js';
 export type GamecastPlaybackSpeed = 1 | 2 | 4;
 
 const PLAYBACK_SPEEDS: readonly GamecastPlaybackSpeed[] = [1, 2, 4];
+const SPEED_STORAGE_KEY = 'hoop-rush.gamecast.speed';
+
+/** Last chosen playback speed on this device; 4× when unset or unavailable. */
+function loadStoredSpeed(): GamecastPlaybackSpeed {
+  try {
+    if (typeof localStorage === 'undefined') return 4;
+    const raw = Number(localStorage.getItem(SPEED_STORAGE_KEY));
+    return PLAYBACK_SPEEDS.includes(raw as GamecastPlaybackSpeed) ? (raw as GamecastPlaybackSpeed) : 4;
+  } catch {
+    return 4;
+  }
+}
+
+function storeSpeed(speed: GamecastPlaybackSpeed): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(SPEED_STORAGE_KEY, String(speed));
+  } catch {
+    // Preference persistence is best-effort.
+  }
+}
 
 interface GamecastPlaybackSource {
   readonly total: number;
@@ -15,12 +35,14 @@ export interface GamecastPlaybackLifecycleOptions {
   readonly tickMs?: number | (() => number);
   readonly stepSize?: number | ((total: number) => number);
   readonly initialPaused?: boolean;
+  /** Starting speed; defaults to the last speed chosen on this device (4× if none). */
+  readonly initialSpeed?: GamecastPlaybackSpeed;
   readonly onAdvance?: () => void;
 }
 
 export class GamecastPlaybackLifecycle {
   paused = $state(false);
-  speed = $state<GamecastPlaybackSpeed>(4);
+  speed = $state<GamecastPlaybackSpeed>(loadStoredSpeed());
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
@@ -29,6 +51,7 @@ export class GamecastPlaybackLifecycle {
     private readonly options: GamecastPlaybackLifecycleOptions = {},
   ) {
     this.paused = options.initialPaused ?? false;
+    if (options.initialSpeed !== undefined && PLAYBACK_SPEEDS.includes(options.initialSpeed)) this.speed = options.initialSpeed;
   }
 
   get finished(): boolean {
@@ -88,7 +111,9 @@ export class GamecastPlaybackLifecycle {
   }
 
   setSpeed(speed: GamecastPlaybackSpeed): void {
-    if (PLAYBACK_SPEEDS.includes(speed)) this.speed = speed;
+    if (!PLAYBACK_SPEEDS.includes(speed)) return;
+    this.speed = speed;
+    storeSpeed(speed);
   }
 
   scrub(cursor: number): void {

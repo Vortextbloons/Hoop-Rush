@@ -81,17 +81,18 @@ export function playersForTeam(state: UniverseState, teamId: string): UniversePl
   return state.players.filter((player) => player.teamId === teamId).sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 export function rosterCountsForTeam(state: UniverseState, teamId: string): UniverseRosterCounts {
-  const roster = playersForTeam(state, teamId);
   let standard = 0;
   let tenDay = 0;
   let twoWay = 0;
-  for (const player of roster) {
+  for (let index = 0; index < state.players.length; index += 1) {
+    const player = state.players[index]!;
+    if (player.teamId !== teamId) continue;
     const slot = rosterSlotOf(player);
     if (slot === 'standard') standard += 1;
     else if (slot === 'ten-day') tenDay += 1;
     else twoWay += 1;
   }
-  return { standard, tenDay, standardSlotsUsed: standard + tenDay, twoWay, total: roster.length };
+  return { standard, tenDay, standardSlotsUsed: standard + tenDay, twoWay, total: standard + tenDay + twoWay };
 }
 
 export const UNIVERSE_FREE_AGENT_HEALTH_KEY = 'free-agent-pool' as FranchiseId;

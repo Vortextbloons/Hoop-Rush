@@ -42,12 +42,25 @@ export function ageSalaryFactor(age: number): number {
 }
 
 export function expectedMarketSalaryDollars(
-  player: { readonly age: number; readonly overall: number; readonly yearsOfService?: number; readonly draftYear?: number | null },
+  player: {
+    readonly age: number;
+    readonly overall: number;
+    readonly yearsOfService?: number;
+    readonly draftYear?: number | null;
+    /** Optional ceiling context (Franchise Universe): young players price partly on potential. */
+    readonly potentialOverall?: number;
+  },
   seasonYear: number,
   baseSeasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
 ): number {
   const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
-  const fair = fairSalaryDollarsFor(player.overall, seasonYear);
+  let fair = fairSalaryDollarsFor(player.overall, seasonYear);
+  if (player.potentialOverall !== undefined && player.potentialOverall > player.overall) {
+    const upsideWeight = player.age <= 23 ? 0.4 : player.age <= 26 ? 0.28 : player.age <= 29 ? 0.15 : player.age <= 31 ? 0.07 : 0;
+    if (upsideWeight > 0) {
+      fair = Math.round(fair * (1 - upsideWeight) + fairSalaryDollarsFor(player.potentialOverall, seasonYear) * upsideWeight);
+    }
+  }
   const adjusted = fair * ageSalaryFactor(player.age);
   const playerMax = maxSalaryDollarsForPlayer(
     {

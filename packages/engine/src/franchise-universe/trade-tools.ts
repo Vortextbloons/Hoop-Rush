@@ -1,5 +1,6 @@
 import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE } from '@hoop-rush/data-contracts';
 import type { UniverseState } from '@hoop-rush/data-contracts';
+import { interpolateUniverseSlider, resolveUniverseSettings } from './universe-settings.ts';
 
 export const UNIVERSE_TRADE_OFFSEASON_ROSTER_MIN = 5;
 export const UNIVERSE_TRADE_ROSTER_MAX = UNIVERSE_MAX_ROSTER_SIZE;
@@ -24,10 +25,34 @@ export const UNIVERSE_TRADE_GAIN_RATIO_LIMIT = 1.6;
 export const UNIVERSE_YOUNG_CORE_MAX_AGE = 23;
 export const UNIVERSE_YOUNG_CORE_MIN_OVERALL = 85;
 export const UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO = 0.75;
+/** Neutral fairness band for AI-generated deals (see trade-acceptance.ts). */
+export const UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO = 0.78;
+export const UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO = 1.28;
+
+export interface UniverseTradeStandards {
+  readonly gainRatioLimit: number;
+  readonly neutralMinRatio: number;
+  readonly neutralMaxRatio: number;
+}
+
+/**
+ * Rival trade standards for a slider position. Neutral reproduces today's
+ * safeguards exactly (1.6x outer rail, 0.78–1.28 neutral band); loose lets
+ * rivals stomach lopsided returns, strict holds every deal near fair value.
+ */
+export function universeTradeStandardsForValue(value: number): UniverseTradeStandards {
+  return {
+    gainRatioLimit: interpolateUniverseSlider(value, 2.5, UNIVERSE_TRADE_GAIN_RATIO_LIMIT, 1.25),
+    neutralMinRatio: interpolateUniverseSlider(value, 0.6, UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO, 0.9),
+    neutralMaxRatio: interpolateUniverseSlider(value, 1.6, UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO, 1.12),
+  };
+}
+
+export function universeTradeStandardsOf(state: Pick<UniverseState, 'universeSettings' | 'healthSettings'>): UniverseTradeStandards {
+  return universeTradeStandardsForValue(resolveUniverseSettings(state).values.rivalTradeStandards);
+}
 
 export {
-  UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO,
-  UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO,
   _neutralTradeRatiosForIndex,
   _passesNeutralFairnessForIndex,
   universePartnerTradeAcceptance,

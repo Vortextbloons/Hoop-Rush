@@ -18,6 +18,8 @@
     type TradeBlockerView,
     type TradeCapLineDisplay,
   } from './universe-trade.js';
+  import { GraduationCap } from '@lucide/svelte';
+  import { mentorTradeImpactOf } from './universe-trade-mentor.ts';
 
   let {
     run,
@@ -82,6 +84,7 @@
         ).map((line) => ({ label: abbrOf(line.teamId), ...line })),
   );
   const closeness = $derived(tradePartnerClosenessOf(partnerEvaluation));
+  const mentorImpact = $derived(mentorTradeImpactOf(run, proposal));
   const partnerLabel = $derived(
     partnerEvaluation === null ? null : (teamById.get(partnerEvaluation.teamId)?.abbreviation ?? abbrOf(partnerEvaluation.teamId)),
   );
@@ -164,6 +167,14 @@
     {/if}
     {#if closeness !== null && partnerLabel !== null}
       <FranchiseUniverseTradeClosenessBar {closeness} teamLabel={partnerLabel} />
+    {/if}
+    {#if mentorImpact !== null}
+      <Alert tone={mentorImpact.tone === 'warning' ? 'warning' : 'success'} title={mentorImpact.headline}>
+        {#snippet icon()}
+          <GraduationCap size={16} aria-hidden="true" />
+        {/snippet}
+        {mentorImpact.detail}
+      </Alert>
     {/if}
   </div>
 

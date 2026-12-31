@@ -99,12 +99,12 @@ export function moodNudgeFor(input: MoodNudgeInput): MoodNudge {
     addRating('offensiveIq', (input.profile.clutchPoiseScore - 60) * 0.03);
   }
   if (input.chemistry >= 68) {
-    addRating('threePoint', 1);
-    addTendency('spotUpRate', 3);
+    addRating('threePoint', 2);
+    addTendency('spotUpRate', 5);
   }
   if (input.chemistry <= 42) {
-    addRating('passing', -1);
-    addRating('ballHandling', -1);
+    addRating('passing', -2);
+    addRating('ballHandling', -2);
   }
   return { ratings: ratings as Partial<SimulationRatings>, tendencies: tendencies as Partial<SimulationTendencies> };
 }
@@ -252,8 +252,16 @@ export function moodIdentityProxies(facts: MoodIdentityFacts): MoodIdentityProxi
   const traits = facts.traits ?? [];
   return {
     workEthicScore,
-    egoScore: clamp(Math.round(30 + competitiveness * 0.35 + Math.max(0, facts.usageRate - 18) * 1.1), 0, 100),
-    volatilityScore: clamp(Math.round(85 - characterScore * 0.55 + (traits.includes('hot-head') ? 10 : 0)), 10, 95),
+    egoScore: clamp(
+      Math.round(30 + competitiveness * 0.35 + Math.max(0, facts.usageRate - 18) * 1.1 + (traits.includes('alpha-mentality') ? 12 : 0)),
+      0,
+      100,
+    ),
+    volatilityScore: clamp(
+      Math.round(85 - characterScore * 0.55 + (traits.includes('hot-head') ? 10 : 0) + (traits.includes('streaky') ? 14 : 0)),
+      10,
+      95,
+    ),
     mentorAuraScore: clamp(
       Math.round(
         (facts.age >= 30 ? 30 + (facts.age - 30) * 3 : facts.age >= 27 ? 14 : 0) +

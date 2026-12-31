@@ -1,9 +1,8 @@
 import type { EraSimulationProfile, ShotZone, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
 import type { Rng, WeightedPickTable } from './rng.ts';
-import { buildTrustedWeightedPickTable, buildWeightedPickTable } from './rng.ts';
+import { buildTrustedWeightedPickTable } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './constants.ts';
-import { positionMatchWeight } from './position-responsibilities.ts';
 import { creationScore, interiorScoringScore, spacingScore } from '../domain/archetypes.ts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 import { creationResponsibility } from './offense.ts';
@@ -32,9 +31,17 @@ export function teamInitiatorWeights(
   positionModifiers: ReadonlyMap<string, PositionResponsibilityModifiers>,
   keyOf: (player: SimulationPlayer) => string = (player) => player.playerId,
 ): number[] {
-  return team.players.map((p) =>
-    initiatorWeight(p, positionModifiers.get(keyOf(p)) ?? positionModifiers.get(p.playerId) ?? identityModifiers),
-  );
+  const weights = new Array<number>(team.players.length);
+  for (let index = 0; index < team.players.length; index += 1) {
+    const player = team.players[index];
+    if (player === undefined) {
+      weights[index] = 0;
+      continue;
+    }
+    const modifiers = positionModifiers.get(keyOf(player)) ?? positionModifiers.get(player.playerId) ?? identityModifiers;
+    weights[index] = initiatorWeight(player, modifiers);
+  }
+  return weights;
 }
 export const identityModifiers: PositionResponsibilityModifiers = {
   initiation: 1,
@@ -75,15 +82,28 @@ const ACTION_START_TYPES: readonly PossessionStartType[] = [
 export function scaledActionWeights(weights: readonly number[], start: PossessionStartType): number[] {
   const transitionIndex = ACTION_INDEX.transition;
   const scale = ENGINE_CONSTANTS.transitionStartMultiplier[start];
-  return ACTION_TYPES.map((_, i) => {
+  const scaled = new Array<number>(ACTION_TYPES.length);
+  for (let i = 0; i < ACTION_TYPES.length; i += 1) {
     const raw = weights[i] ?? 0;
-    return Math.max(0, i === transitionIndex ? raw * scale : raw);
-  });
+    scaled[i] = Math.max(0, i === transitionIndex ? raw * scale : raw);
+  }
+  return scaled;
 }
 export function buildActionStartTables(weights: readonly number[]): ActionStartTables {
   const byStart = {} as Record<PossessionStartType, WeightedPickTable>;
-  for (const start of ACTION_START_TYPES) {
-    byStart[start] = buildWeightedPickTable(scaledActionWeights(weights, start));
+  const transitionIndex = ACTION_INDEX.transition;
+  for (let startIndex = 0; startIndex < ACTION_START_TYPES.length; startIndex += 1) {
+    const start = ACTION_START_TYPES[startIndex]!;
+    const scale = ENGINE_CONSTANTS.transitionStartMultiplier[start];
+    const clamped = new Array<number>(ACTION_TYPES.length);
+    let total = 0;
+    for (let i = 0; i < ACTION_TYPES.length; i += 1) {
+      const raw = weights[i] ?? 0;
+      const value = Math.max(0, i === transitionIndex ? raw * scale : raw);
+      clamped[i] = value;
+      total += value;
+    }
+    byStart[start] = { weights: clamped, total };
   }
   return { byStart };
 }
@@ -161,20 +181,29 @@ export function pickShot(
   if (selected.teammates.length === 0) return { shooter: initiator, initiator, passed: false };
   return { shooter: rng.weightedPickTable(selected.teammates, selected.pickTable), initiator, passed: true };
 }
-function defenderWeight(defender: SimulationPlayer, zone: ShotZone): number {
-  const zoneRating =
-    zone === 'rim' || zone === 'shortMid'
-      ? defender.ratings.interiorDefense
-      : zone === 'longMid'
-        ? (defender.ratings.interiorDefense + defender.ratings.perimeterDefense) / 2
-        : defender.ratings.perimeterDefense;
-  return Math.max(0.25, (zoneRating - 45) / 35);
-}
 export interface DefenderBase {
   weights: number[][];
   rimProtection: number[];
-  pickTables: WeightedPickTable[][];
+  baseSlots: readonly number[];
 }
+const defenderWeightCache = new WeakMap<SimulationPlayer, Float64Array>();
+
+function defenderWeightRow(player: SimulationPlayer): Float64Array {
+  const cached = defenderWeightCache.get(player);
+  if (cached !== undefined) return cached;
+  const interior = player.ratings.interiorDefense;
+  const perimeter = player.ratings.perimeterDefense;
+  const longMid = (interior + perimeter) / 2;
+  const row = new Float64Array(SHOT_ZONES.length);
+  row[0] = Math.max(0.25, (interior - 45) / 35);
+  row[1] = Math.max(0.25, (interior - 45) / 35);
+  row[2] = Math.max(0.25, (longMid - 45) / 35);
+  row[3] = Math.max(0.25, (perimeter - 45) / 35);
+  row[4] = Math.max(0.25, (perimeter - 45) / 35);
+  defenderWeightCache.set(player, row);
+  return row;
+}
+
 export function defenderBase(
   team: SimulationTeam,
   positionModifiers: ReadonlyMap<string, PositionResponsibilityModifiers>,
@@ -182,27 +211,47 @@ export function defenderBase(
   baseSlotOf: (index: number) => number = (index) => index,
 ): DefenderBase {
   const count = team.players.length;
-  const baseSlots = Array.from({ length: count }, (_value, index) => baseSlotOf(index));
-  const weights = SHOT_ZONES.map((zone) => team.players.map((defender) => defenderWeight(defender, zone)));
-  const rimProtection = team.players.map(
-    (defender) => positionModifiers.get(keyOf(defender))?.rimProtection ?? positionModifiers.get(defender.playerId)?.rimProtection ?? 1,
-  );
-  const pickTables: WeightedPickTable[][] = [];
-  for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
-    const interior = zoneIndex === 0 || zoneIndex === 1;
-    const zoneWeights = weights[zoneIndex] ?? [];
-    const zoneTables: WeightedPickTable[] = [];
-    for (let shooterSlot = 0; shooterSlot < count; shooterSlot += 1) {
-      const slotWeights = team.players.map((_, defenderSlot) => {
-        const match = positionMatchWeight(baseSlots[defenderSlot] ?? defenderSlot, baseSlots[shooterSlot] ?? shooterSlot, interior);
-        const rim = interior ? (rimProtection[defenderSlot] ?? 1) : 1;
-        return (zoneWeights[defenderSlot] ?? 0) * match * rim;
-      });
-      zoneTables.push(buildTrustedWeightedPickTable(slotWeights));
-    }
-    pickTables.push(zoneTables);
+  const baseSlots = new Array<number>(count);
+  for (let index = 0; index < count; index += 1) baseSlots[index] = baseSlotOf(index);
+  const playerWeights: Float64Array[] = new Array<Float64Array>(count);
+  for (let defenderSlot = 0; defenderSlot < count; defenderSlot += 1) {
+    playerWeights[defenderSlot] = defenderWeightRow(team.players[defenderSlot]!);
   }
-  return { weights, rimProtection, pickTables };
+  const zoneCount = SHOT_ZONES.length;
+  const weights = new Array<number[]>(zoneCount);
+  for (let zoneIndex = 0; zoneIndex < zoneCount; zoneIndex += 1) {
+    const row = new Array<number>(count);
+    for (let defenderSlot = 0; defenderSlot < count; defenderSlot += 1) {
+      row[defenderSlot] = playerWeights[defenderSlot]![zoneIndex]!;
+    }
+    weights[zoneIndex] = row;
+  }
+  const rimProtection = new Array<number>(count);
+  for (let defenderSlot = 0; defenderSlot < count; defenderSlot += 1) {
+    const defender = team.players[defenderSlot]!;
+    rimProtection[defenderSlot] =
+      positionModifiers.get(keyOf(defender))?.rimProtection ?? positionModifiers.get(defender.playerId)?.rimProtection ?? 1;
+  }
+  return { weights, rimProtection, baseSlots };
+}
+
+export function defenderWeightedTable(base: DefenderBase, zoneIndex: number, shooterSlot: number, count: number): WeightedPickTable {
+  const interior = zoneIndex === 0 || zoneIndex === 1;
+  const matchBonus = interior ? ENGINE_CONSTANTS.positionMatchBonus : ENGINE_CONSTANTS.perimeterMatchBonus;
+  const zoneWeights = base.weights[zoneIndex] ?? [];
+  const baseSlots = base.baseSlots;
+  const shooterBaseSlot = baseSlots[shooterSlot] ?? shooterSlot;
+  const slotWeights = new Array<number>(count);
+  let total = 0;
+  for (let defenderSlot = 0; defenderSlot < count; defenderSlot += 1) {
+    const defenderBaseSlot = baseSlots[defenderSlot] ?? defenderSlot;
+    const match = defenderBaseSlot === shooterBaseSlot ? matchBonus : 1;
+    const rim = interior ? (base.rimProtection[defenderSlot] ?? 1) : 1;
+    const value = Math.max(0, (zoneWeights[defenderSlot] ?? 0) * match * rim);
+    slotWeights[defenderSlot] = value;
+    total += value;
+  }
+  return { weights: slotWeights, total };
 }
 export function threePointTarget(shooter: SimulationPlayer, profile: EraSimulationProfile, evidence?: HavocEvidence): number {
   const f = shooter.tendencies;
@@ -247,12 +296,16 @@ export function blendedZoneWeights(shooter: SimulationPlayer, profile: EraSimula
   return eraWeights.map((value, index) => value * (1 - blend) + (tendencyMix[index] ?? 0) * blend);
 }
 export function rescaleZoneWeights(blend: readonly number[], targetThreeRate: number): number[] {
-  const weights = blend.slice();
-  const currentThree = (weights[3] ?? 0) + (weights[4] ?? 0);
-  const currentTwo = Math.max(
-    1e-9,
-    weights.reduce((sum, value, index) => (index < 3 ? sum + value : sum), 0),
-  );
+  let currentTwo = 0;
+  let currentThree = 0;
+  const weights = new Array<number>(blend.length);
+  for (let index = 0; index < blend.length; index += 1) {
+    const value = blend[index] ?? 0;
+    weights[index] = value;
+    if (index < 3) currentTwo += value;
+    else if (index < 5) currentThree += value;
+  }
+  if (currentTwo < 1e-9) currentTwo = 1e-9;
   const targetTwoRate = 1 - targetThreeRate;
   const threeScale = targetThreeRate / Math.max(1e-9, currentThree);
   const twoScale = targetTwoRate / currentTwo;
@@ -268,15 +321,50 @@ export interface ZonePrep {
   base: number[];
   actionPickTables: Record<ActionType, WeightedPickTable>;
 }
+const zonePrepCache = new WeakMap<EraSimulationProfile, WeakMap<object, Map<string, ZonePrep>>>();
+const zonePrepObjectIds = new WeakMap<object, number>();
+let nextZonePrepObjectId = 1;
+function zonePrepObjectId(value: object | undefined | null): number {
+  if (value === undefined || value === null) return 0;
+  const existing = zonePrepObjectIds.get(value);
+  if (existing !== undefined) return existing;
+  const id = nextZonePrepObjectId;
+  nextZonePrepObjectId += 1;
+  zonePrepObjectIds.set(value, id);
+  return id;
+}
+
 export function zonePrep(shooter: SimulationPlayer, profile: EraSimulationProfile, evidence?: HavocEvidence): ZonePrep {
+  // Zone preparation reads tendencies/anchors (not ratings), so fatigue
+  // variants of the same player share it.
+  let cacheKey: string | null = null;
+  if (evidence === undefined) {
+    let byTendencies = zonePrepCache.get(profile);
+    if (byTendencies === undefined) {
+      byTendencies = new WeakMap();
+      zonePrepCache.set(profile, byTendencies);
+    }
+    let byKey = byTendencies.get(shooter.tendencies);
+    if (byKey === undefined) {
+      byKey = new Map();
+      byTendencies.set(shooter.tendencies, byKey);
+    }
+    cacheKey = `${String(zonePrepObjectId(shooter.anchors))}|${String(zonePrepObjectId(shooter.reconstructedThreePoint))}`;
+    const cached = byKey.get(cacheKey);
+    if (cached !== undefined) return cached;
+  }
   const blend = blendedZoneWeights(shooter, profile);
   const targetThreeRate = threePointTarget(shooter, profile, evidence);
   const driveRate = shooter.tendencies.driveRate;
   const base = rescaleZoneWeights(blend, targetThreeRate);
-  const actionPickTables = Object.fromEntries(
-    ACTION_TYPES.map((action) => [action, buildTrustedWeightedPickTable(applyZonePulls(action, base, driveRate))]),
-  ) as Record<ActionType, WeightedPickTable>;
-  return { blend, threePointTarget: targetThreeRate, driveRate, base, actionPickTables };
+  const actionPickTables = {} as Record<ActionType, WeightedPickTable>;
+  for (let actionIndex = 0; actionIndex < ACTION_TYPES.length; actionIndex += 1) {
+    const action = ACTION_TYPES[actionIndex]!;
+    actionPickTables[action] = buildTrustedWeightedPickTable(applyZonePulls(action, base, driveRate));
+  }
+  const result: ZonePrep = { blend, threePointTarget: targetThreeRate, driveRate, base, actionPickTables };
+  if (cacheKey !== null) zonePrepCache.get(profile)?.get(shooter.tendencies)?.set(cacheKey, result);
+  return result;
 }
 export function twoPointZoneSharesFromBlend(weights: readonly number[]): [number, number, number] {
   const total = (weights[0] ?? 0) + (weights[1] ?? 0) + (weights[2] ?? 0) || 1;

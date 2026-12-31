@@ -7,11 +7,11 @@ import { toTradeLeagueIndex } from './projections.ts';
 import { rosterSlotOf } from './roster.ts';
 import { compareIds } from './util.ts';
 import {
-  UNIVERSE_TRADE_GAIN_RATIO_LIMIT,
   UNIVERSE_YOUNG_CORE_MAX_AGE,
   UNIVERSE_YOUNG_CORE_MIN_OVERALL,
   UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO,
   universeTradeRosterBoundsForPhase,
+  universeTradeStandardsOf,
 } from './trade-tools.ts';
 import { _standardSlotCounts, _twoWayCounts } from './trade-support.ts';
 import { _rawPackageValueFor } from './trade-acceptance.ts';
@@ -38,7 +38,7 @@ export function _universeCandidateFilter(
     if (count > bounds.max) invalidBaseline.add(team.teamId);
   }
   const effectiveMinFor = (teamId: string): number => Math.min(bounds.min, baseCounts.get(teamId) ?? bounds.min);
-  const ratioLimit = UNIVERSE_TRADE_GAIN_RATIO_LIMIT;
+  const ratioLimit = universeTradeStandardsOf(state).gainRatioLimit;
   const minRatio = 1 / ratioLimit;
   const youngReturnRatio = UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO;
   return ({ proposal, partnerTeamId, partnerEvaluation }) => {
@@ -99,7 +99,7 @@ function shopTradeTargetWithIndex(
   state: UniverseState,
   index: ReturnType<typeof toTradeLeagueIndex>,
   target: UniverseTradeShopTarget,
-  options: { readonly maxOffers?: number } = {},
+  options: UniverseShopTradeOptions = {},
 ): TradeOffer[] {
   const maxOffers = options.maxOffers ?? 5;
   const phaseLocked = _universeTradePhaseRejection(state) !== null;
@@ -111,7 +111,7 @@ function shopTradeTargetWithIndex(
     if (phaseLocked) return [];
     return shopTradePlayer(index, state.userTeamId, target.playerId, {
       maxOffers,
-      filterCandidate: _universeCandidateFilter(state, index),
+      filterCandidate: options.filterCandidate ?? _universeCandidateFilter(state, index),
     });
   }
   const asset = state.draftAssets.find((entry) => entry.pickId === target.assetId);
@@ -125,7 +125,7 @@ function shopTradeTargetWithIndex(
   }
   return shopTradeDraftAsset(index, state.userTeamId, target.assetId, {
     maxOffers,
-    filterCandidate: _universeCandidateFilter(state, index),
+    filterCandidate: options.filterCandidate ?? _universeCandidateFilter(state, index),
   });
 }
 
@@ -133,6 +133,12 @@ export interface UniverseShopTradeOptions {
   readonly maxOffers?: number;
   /** Reuse a caller-built index across shops over an unchanged state. */
   readonly index?: ReturnType<typeof toTradeLeagueIndex>;
+  /** Internal: reuse the universe candidate filter across shops in one market pass. */
+  readonly filterCandidate?: (input: {
+    readonly proposal: TradeProposal;
+    readonly partnerTeamId: string;
+    readonly partnerEvaluation: ReturnType<typeof evaluateTeamTradeSide>;
+  }) => boolean;
 }
 
 export function universeShopTradeTarget(

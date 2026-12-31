@@ -7,6 +7,7 @@
   import Card from '#lib/components/ui/Card.svelte';
   import CardGrid from '#lib/components/ui/CardGrid.svelte';
   import { topDraftProspects } from './universe-draft-flow.js';
+  import { prospectTraitLabel } from './universe-flavor.js';
   import { formatHeightInches, formatWeightLbs } from './universe-draft-presenter.ts';
   import { gradeToneOf, upsideLabelOf } from './universe-presentation-teams.ts';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
@@ -181,6 +182,16 @@
                     <span data-kind="weakness">− {entry.redFlag}</span>
                   {/if}
                 </p>
+              {/if}
+              {#if entry.report !== undefined && entry.report.traits.length > 0}
+                <p class="hs-class-traits">
+                  {#each entry.report.traits as trait (trait)}
+                    <span>{prospectTraitLabel(trait)}</span>
+                  {/each}
+                </p>
+              {/if}
+              {#if entry.shadesOf}
+                <p class="hs-class-shades">Shades of {entry.shadesOf.join(' · ')}</p>
               {/if}
             </div>
           </div>
@@ -445,6 +456,30 @@
 
   .hs-class-flags span[data-kind='weakness'] {
     color: var(--hs-bad);
+  }
+
+  .hs-class-traits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.45rem;
+    margin: 0.15rem 0 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--hs-muted);
+  }
+
+  .hs-class-traits span {
+    padding: 0.08rem 0.4rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .hs-class-shades {
+    margin: 0.15rem 0 0;
+    font-size: 0.78rem;
+    font-style: italic;
+    color: var(--hs-muted);
   }
 
   .hs-class-card-foot {

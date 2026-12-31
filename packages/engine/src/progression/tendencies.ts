@@ -236,5 +236,24 @@ function developmentTendencyChanges(input: PlaystyleReinventionInput): Partial<R
     add('turnoverRate', -0.2 * q);
   }
 
+  // Role expansion: a young player who is genuinely improving earns a
+  // bigger slice of the offense. Usage/shot creation tendencies were
+  // previously frozen under 30, so OVR could climb +10 while the shot
+  // diet never changed. Bounded (~+1.1 usage/yr at full signal) and
+  // gated on real improvement plus a development-window age.
+  const improving = Math.max(shootingDelta, iqDelta, athleticDelta);
+  if (input.age <= 26 && improving > 0.5) {
+    const s = clamp(improving / 1.5, 0, 1);
+    add('usageRate', 1.1 * s);
+    add('shotRate', 0.9 * s);
+    if (input.positions.some((p) => p === 'PG' || p === 'SG' || p === 'SF')) {
+      add('isolationRate', 0.6 * s);
+      if (iqDelta > 0.25) add('pickAndRollBallHandlerRate', 0.4 * s);
+    }
+    if (input.positions.some((p) => p === 'C' || p === 'PF')) {
+      add('postUpRate', 0.5 * s);
+    }
+  }
+
   return Object.keys(changes).length > 0 ? changes : null;
 }

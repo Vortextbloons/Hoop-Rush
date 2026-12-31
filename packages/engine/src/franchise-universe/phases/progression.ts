@@ -1,21 +1,26 @@
 import type {
   UniversePlayer,
+  UniversePlayerSeasonStats,
   UniverseRetirementRecord,
   UniverseState,
   UniverseTrainingFocus,
   UniverseTrainingIntensity,
   ProgressionMentorship,
   ProgressionRole,
+  SimulationAnchors,
   SimulationRatings,
+  SimulationTendencies,
 } from '@hoop-rush/data-contracts';
 import type { ProgressionSkillFamily } from '@hoop-rush/data-contracts';
 import {
-  SKILL_FAMILY_RATINGS,
+  GROWTH_FAMILY_RATINGS,
+  growthFamilyScores,
   progressionRoleOf,
   progressionSummaryOf,
   resolveCareerTrajectoryProfile,
   simulatePlayerProgression,
   type CareerTrajectoryProfile,
+  type GrowthFamily,
 } from '../../progression/index.ts';
 import { createRng } from '../../sim/rng.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
@@ -28,23 +33,41 @@ import { computeUniverseStandings } from '../projections.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext, type PlayerMoraleAssessment } from '../morale.ts';
 import { universeProgressionCareerSeed } from '../seeds.ts';
 import { syncUniverseCoaching } from '../state.ts';
+import { resolveUniverseSettings, universeGrowthScale } from '../universe-settings.ts';
 import { coachabilityFor, workEthicGrowthMultiplier } from '../prospect-identity.ts';
 import type { UniverseRuntimeHooks } from '../runtime-hooks.ts';
 import { clamp, compareIds } from '../util.ts';
 
-const FOCUS_FAMILY: Readonly<Record<UniverseTrainingFocus, ProgressionSkillFamily>> = {
+const FOCUS_FAMILY: Readonly<Record<UniverseTrainingFocus, GrowthFamily>> = {
   shooting: 'shooting',
-  defense: 'defense',
-  playmaking: 'iq',
+  defense: 'perimeterDefense',
+  playmaking: 'playmaking',
   rebounding: 'rebounding',
   athleticism: 'athleticism',
-  iq: 'iq',
+  iq: 'playmaking',
 };
+
+/** Lab/experiment plans still speak in legacy families; map onto growth families at the boundary. */
+function legacyFocusToGrowth(family: ProgressionSkillFamily | null | undefined): GrowthFamily | null {
+  if (family === null || family === undefined) return null;
+  switch (family) {
+    case 'shooting':
+      return 'shooting';
+    case 'iq':
+      return 'playmaking';
+    case 'defense':
+      return 'perimeterDefense';
+    case 'athleticism':
+      return 'athleticism';
+    case 'rebounding':
+      return 'rebounding';
+  }
+}
 
 export interface UniverseTrainingModifiers {
   readonly growth: number;
   readonly decline: number;
-  readonly focusFamily: ProgressionSkillFamily | null;
+  readonly focusFamily: GrowthFamily | null;
   readonly focusGrowth: number;
   readonly active: boolean;
 }
@@ -62,7 +85,7 @@ export interface UniverseTrainingModifiers {
  */
 export function universeTrainingModifiers(input: {
   readonly intensity: UniverseTrainingIntensity;
-  readonly focusFamily: ProgressionSkillFamily | null;
+  readonly focusFamily: GrowthFamily | null;
   readonly offseasonProgram: UniverseState['coaching']['offseasonProgram'];
   readonly developmentFocus: boolean;
   readonly developmentMinutes: number;
@@ -129,7 +152,7 @@ function applyFractionalDelta(current: number, extra: number, seedKey: string): 
 
 function applyTrainingToRatings(input: {
   readonly ratings: SimulationRatings;
-  readonly familyDeltas: Readonly<Record<ProgressionSkillFamily, number>>;
+  readonly familyDeltas: Readonly<Record<GrowthFamily, number>>;
   readonly modifiers: UniverseTrainingModifiers;
   readonly offseasonProgram: UniverseState['coaching']['offseasonProgram'];
   readonly developmentFocus: boolean;
@@ -139,10 +162,14 @@ function applyTrainingToRatings(input: {
 }): SimulationRatings {
   const { modifiers } = input;
   if (!modifiers.active) return input.ratings;
-  const extraFamilies: readonly ProgressionSkillFamily[] =
-    input.offseasonProgram === 'skills' ? ['shooting', 'iq'] : input.offseasonProgram === 'strength' ? ['athleticism', 'rebounding'] : [];
+  const extraFamilies: readonly GrowthFamily[] =
+    input.offseasonProgram === 'skills'
+      ? ['shooting', 'playmaking']
+      : input.offseasonProgram === 'strength'
+        ? ['athleticism', 'rebounding']
+        : [];
   const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
-  for (const family of Object.keys(SKILL_FAMILY_RATINGS) as ProgressionSkillFamily[]) {
+  for (const family of Object.keys(GROWTH_FAMILY_RATINGS) as GrowthFamily[]) {
     const delta = input.familyDeltas[family];
     let multiplier = delta >= 0 ? modifiers.growth : modifiers.decline;
     if (delta >= 0) {
@@ -150,7 +177,7 @@ function applyTrainingToRatings(input: {
       else if (extraFamilies.includes(family)) multiplier *= 1.25;
     }
     const extra = delta * (multiplier - 1);
-    for (const key of SKILL_FAMILY_RATINGS[family]) {
+    for (const key of GROWTH_FAMILY_RATINGS[family]) {
       const current = next[key] ?? 0;
       next[key] = clamp(applyFractionalDelta(current, extra, `${input.seedKey}:training:${family}:${key}`), 0, 100);
     }
@@ -158,7 +185,7 @@ function applyTrainingToRatings(input: {
   // Development focus with real minutes earns a visible rep bonus in the
   // trained family (shooting when no focus is chosen).
   if (input.developmentFocus && input.developmentMinutes >= 10 && input.age < 30 && modifiers.focusFamily !== null) {
-    for (const key of SKILL_FAMILY_RATINGS[modifiers.focusFamily]) {
+    for (const key of GROWTH_FAMILY_RATINGS[modifiers.focusFamily]) {
       next[key] = clamp((next[key] ?? 0) + 1, 0, 100);
     }
   }
@@ -173,7 +200,7 @@ function applyTrainingToRatings(input: {
  */
 function applyIdentityToRatings(input: {
   readonly ratings: SimulationRatings;
-  readonly familyDeltas: Readonly<Record<ProgressionSkillFamily, number>>;
+  readonly familyDeltas: Readonly<Record<GrowthFamily, number>>;
   readonly identity: UniversePlayer['identity'];
   readonly seedKey: string;
 }): SimulationRatings {
@@ -181,20 +208,26 @@ function applyIdentityToRatings(input: {
   if (growth === 1) return input.ratings;
   const decline = clamp(2 - growth, 0.75, 1.25);
   const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
-  for (const family of Object.keys(SKILL_FAMILY_RATINGS) as ProgressionSkillFamily[]) {
+  for (const family of Object.keys(GROWTH_FAMILY_RATINGS) as GrowthFamily[]) {
     const delta = input.familyDeltas[family];
     const multiplier = delta >= 0 ? growth : decline;
     const extra = delta * (multiplier - 1);
     if (extra === 0) continue;
-    for (const key of SKILL_FAMILY_RATINGS[family]) {
+    for (const key of GROWTH_FAMILY_RATINGS[family]) {
       next[key] = clamp(applyFractionalDelta(next[key] ?? 0, extra, `${input.seedKey}:identity:${family}:${key}`), 0, 100);
     }
   }
   return next as SimulationRatings;
 }
 
-function mentorshipFor(state: UniverseState, player: UniversePlayer): ProgressionMentorship {
-  const teammates = state.players.filter((entry) => entry.teamId === player.teamId && entry.playerId !== player.playerId);
+/**
+ * Mentorship tier a player receives from `roster` (his own team, e.g. a
+ * hypothetical post-trade roster). This is the one owner of the thresholds
+ * progression pays out on, so trade previews can price the same
+ * development environment without re-deriving the rule.
+ */
+export function universityMentorshipForRoster(roster: readonly UniversePlayer[], player: UniversePlayer): ProgressionMentorship {
+  const teammates = roster.filter((entry) => entry.playerId !== player.playerId);
   if (teammates.some((entry) => entry.age >= 30 && entry.summaryRatings.overallRating >= 80 && minutesBaselineOf(entry) >= 24)) {
     // Uncoachable prospects cannot cash in elite mentorship.
     return coachabilityFor(player.identity) < 38 ? 'standard' : 'elite';
@@ -202,14 +235,46 @@ function mentorshipFor(state: UniverseState, player: UniversePlayer): Progressio
   if (teammates.some((entry) => entry.age >= 27 && entry.summaryRatings.overallRating >= 75)) {
     return 'standard';
   }
+  // Coach-favorite prospects earn standard mentorship from any older pro.
+  if (player.identity?.traits.includes('coach-favorite') === true && teammates.some((entry) => entry.age >= 28)) {
+    return 'standard';
+  }
   return 'none';
+}
+
+/**
+ * Young frontcourt-capable players grow into additional playable positions
+ * (strength + size thresholds); positions were previously frozen for life.
+ */
+function evolvedPositionsFor(player: UniversePlayer, ratings: SimulationRatings): UniversePlayer['positions'] {
+  const playable = new Set<string>(player.positions.playable);
+  const height = player.heightInches ?? 0;
+  if (player.age <= 24 && ratings.strength >= 72) {
+    if (height >= 79 && (player.positions.primary === 'SF' || player.positions.primary === 'PF')) playable.add('PF');
+    if (height >= 81 && (player.positions.primary === 'PF' || player.positions.primary === 'C')) playable.add('C');
+    if (height >= 81 && player.positions.primary === 'SF') playable.add('C');
+  }
+  if (playable.size === player.positions.playable.length) return player.positions;
+  const sorted = [...playable].sort() as UniversePlayer['positions']['playable'];
+  return {
+    primary: player.positions.primary,
+    secondary: sorted.filter((pos) => pos !== player.positions.primary).slice(0, 4),
+    playable: sorted,
+  };
+}
+
+function mentorshipFor(state: UniverseState, player: UniversePlayer): ProgressionMentorship {
+  return universityMentorshipForRoster(
+    state.players.filter((entry) => entry.teamId === player.teamId),
+    player,
+  );
 }
 
 function aiTrainingPlanFor(
   state: UniverseState,
   teamId: string,
   player: UniversePlayer,
-): { intensity: UniverseTrainingIntensity; focusFamily: ProgressionSkillFamily | null; developmentFocus: boolean } {
+): { intensity: UniverseTrainingIntensity; focusFamily: GrowthFamily | null; developmentFocus: boolean } {
   const team = state.teams.find((entry) => entry.teamId === teamId);
   const personality = team?.gmPersonality ?? 'balanced';
   if (personality === 'tank-commander') {
@@ -231,7 +296,7 @@ function aiTrainingPlanFor(
     return { intensity: 'heavy', focusFamily: null, developmentFocus: false };
   }
   if (personality === 'analytics-lab') {
-    return { intensity: 'standard', focusFamily: player.age <= 25 ? 'defense' : 'shooting', developmentFocus: false };
+    return { intensity: 'standard', focusFamily: player.age <= 25 ? 'perimeterDefense' : 'shooting', developmentFocus: false };
   }
   if (personality === 'chaos-gm') {
     const rng = createRng(`${state.runSeed}:ai-train:${teamId}:${String(state.seasonYear)}`);
@@ -242,9 +307,63 @@ function aiTrainingPlanFor(
 }
 
 /**
+ * Prior-season performance signal for progression: true-shooting efficiency
+ * and lineup impact versus role expectation, shrunk by sample reliability.
+ * Deterministic and purely a function of already-recorded season stats, so
+ * no-stats seeded paths (tests, first-season fixtures) stay neutral.
+ */
+export interface UniversePerformanceContext {
+  readonly efficiencyTerm: number;
+  readonly earnedRole: boolean;
+  readonly gamesPlayed: number;
+}
+
+export function universePerformanceContextOf(input: {
+  readonly stats: UniversePlayerSeasonStats | undefined;
+  readonly impactIndex: number | undefined;
+  readonly baselineMinutes: number;
+}): UniversePerformanceContext {
+  const { stats } = input;
+  if (stats === undefined || stats.gamesPlayed <= 0) {
+    return { efficiencyTerm: 0, earnedRole: false, gamesPlayed: 0 };
+  }
+  const minutesPerGame = stats.seconds / 60 / stats.gamesPlayed;
+  const tsDenom = 2 * (stats.fga + 0.44 * stats.fta);
+  const ts = tsDenom > 0 ? stats.points / tsDenom : 0;
+  const reliability = clamp(Math.min(stats.gamesPlayed / 40, 1) * Math.min(1, stats.fga / 200 + 0.25), 0, 1);
+  const tsTerm = clamp((ts - 0.555) / 0.07, -1, 1);
+  const impactTerm = input.impactIndex === undefined ? 0 : clamp(input.impactIndex / 7, -1, 1);
+  const efficiencyTerm = clamp((0.55 * tsTerm + 0.45 * impactTerm) * reliability, -1, 1);
+  return {
+    efficiencyTerm,
+    earnedRole: stats.gamesPlayed >= 20 && minutesPerGame - input.baselineMinutes >= 4,
+    gamesPlayed: stats.gamesPlayed,
+  };
+}
+
+/** Seeded pick of 2–3 signature skills from the player's strongest-rated pool. */
+function signatureSkillKeys(ratings: SimulationRatings, rng: ReturnType<typeof createRng>, count = 3): string[] {
+  const record = ratings as unknown as Record<string, number>;
+  const pool = Object.keys(record)
+    .sort((a, b) => (record[b] ?? 0) - (record[a] ?? 0))
+    .slice(0, 7);
+  const bag = [...pool];
+  const picked: string[] = [];
+  while (picked.length < count && bag.length > 0) {
+    picked.push(bag.splice(rng.nextInt(0, bag.length - 1), 1)[0]!);
+  }
+  return picked;
+}
+
+/**
  * Controlled-chaos season shift applied on top of baseline progression so
  * leagues experience genuine breakout leaps, sophomore slumps, aging cliffs,
- * and rare late-career bounces without destroying determinism.
+ * and rare late-career bounces without destroying determinism. Breakouts,
+ * slumps, and renaissances are *targeted* at 2–3 signature skills instead
+ * of a flat shift across every rating; the broad veteran slide stays broad
+ * (aging is systemic) but cliffs spare non-signature skills half damage.
+ * Prior-season efficiency/earned role nudges the odds so breakouts are
+ * partly played into rather than purely rolled.
  */
 function controlledChaosRatingShift(input: {
   readonly state: UniverseState;
@@ -253,6 +372,7 @@ function controlledChaosRatingShift(input: {
   readonly ratings: SimulationRatings;
   readonly minutesPerGame: number;
   readonly overall: number;
+  readonly performance?: UniversePerformanceContext;
 }): { ratings: SimulationRatings; deltaApplied: number } {
   const rng = createRng(
     `${universeProgressionCareerSeed(input.state.runSeed, input.player.playerId)}:hs-chaos:${String(input.seasonIndex)}`,
@@ -260,7 +380,10 @@ function controlledChaosRatingShift(input: {
   const { player, minutesPerGame } = input;
   const age = player.age + 1;
   const workEthic = player.identity?.workEthicScore ?? 60;
+  const efficiencyTerm = input.performance?.efficiencyTerm ?? 0;
   let shift = 0;
+  let targeted = false;
+  let cliff = false;
 
   if (age <= 25 && minutesPerGame >= 12) {
     let breakoutChance = 0.045;
@@ -268,13 +391,21 @@ function controlledChaosRatingShift(input: {
     else if (player.trajectory === 'Boom-or-Bust') breakoutChance += 0.055;
     else if (player.trajectory === 'Late Bloomer' && age >= 22) breakoutChance += 0.05;
     if (workEthic >= 75) breakoutChance += 0.03;
+    if (player.identity?.traits.includes('early-bloomer') === true) breakoutChance += 0.03;
     if (minutesPerGame >= 26) breakoutChance += 0.025;
-    const slumpChance = player.trajectory === 'Boom-or-Bust' ? 0.065 : workEthic < 42 ? 0.06 : 0.025;
+    if (efficiencyTerm > 0) breakoutChance += 0.04 * efficiencyTerm;
+    else breakoutChance *= 1 + efficiencyTerm * 0.5;
+    if (input.performance?.earnedRole === true) breakoutChance += 0.02;
+    breakoutChance = clamp(breakoutChance, 0.005, 0.4);
+    let slumpChance = player.trajectory === 'Boom-or-Bust' ? 0.065 : workEthic < 42 ? 0.06 : 0.025;
+    if (efficiencyTerm < 0) slumpChance += 0.045 * -efficiencyTerm;
     const roll = rng.next();
     if (roll < breakoutChance) {
       shift = rng.nextInt(3, 6);
+      targeted = true;
     } else if (roll < breakoutChance + slumpChance) {
       shift = -rng.nextInt(2, 5);
+      targeted = true;
     }
   } else if (age >= 32) {
     // Realistic mid-30s aging slide + occasional cliff year; Ageless Ironmen
@@ -305,19 +436,29 @@ function controlledChaosRatingShift(input: {
     const roll = rng.next();
     if (roll < cliffChance) {
       shift = isExplosive && mileageHigh ? -rng.nextInt(4, 7) : -rng.nextInt(3, 6);
+      cliff = true;
     } else if (roll < cliffChance + renaissanceChance) {
       shift = rng.nextInt(1, 2);
+      targeted = true;
     } else {
       shift = -Math.round(scaledSlide * (0.6 + rng.next() * 0.8));
+      if (efficiencyTerm < -0.3) shift -= 1;
     }
   }
 
   if (shift === 0) return { ratings: input.ratings, deltaApplied: 0 };
   const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
+  const signature = targeted || cliff ? new Set(signatureSkillKeys(input.ratings, rng)) : null;
   for (const key of Object.keys(next)) {
     const isAthletic = key === 'speed' || key === 'vertical' || key === 'strength';
     const isIq = key === 'offensiveIq' || key === 'defensiveIq' || key === 'passing';
-    const weight = shift < 0 && age >= 32 ? (isAthletic ? 1.35 : isIq ? 0.45 : 0.9) : 1;
+    let weight = shift < 0 && age >= 32 ? (isAthletic ? 1.35 : isIq ? 0.45 : 0.9) : 1;
+    if (targeted) {
+      weight = signature?.has(key) === true ? 1 : 0;
+    } else if (cliff && signature !== null && !signature.has(key) && !isAthletic) {
+      weight *= 0.5;
+    }
+    if (weight === 0) continue;
     next[key] = clamp(Math.round((next[key] ?? 0) + shift * weight), 20, 99);
   }
   return { ratings: next as SimulationRatings, deltaApplied: shift };
@@ -433,24 +574,268 @@ export function lateCareerAttritionChance(input: { readonly age: number; readonl
 }
 
 /** Scales positive family growth (touch squeeze, wrong environment, lost
- * summer, thermostat) with the same fractional rounding as training. */
+ * summer, thermostat) with the same fractional rounding as training.
+ * `declineScale` is separate on purpose: the run-rule growth slider drives
+ * both breakout speed and decline speed (its help text promises both), while
+ * the environmental factors above only ever damped realized growth. At the
+ * neutral setting both scales are 1 and seeded progression is untouched. */
 function applyGrowthScaleToRatings(input: {
   readonly ratings: SimulationRatings;
-  readonly familyDeltas: Readonly<Record<ProgressionSkillFamily, number>>;
+  readonly familyDeltas: Readonly<Record<GrowthFamily, number>>;
   readonly scale: number;
+  readonly declineScale?: number;
   readonly seedKey: string;
 }): SimulationRatings {
-  if (input.scale === 1) return input.ratings;
+  const declineScale = input.declineScale ?? 1;
+  if (input.scale === 1 && declineScale === 1) return input.ratings;
   const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
-  for (const family of Object.keys(SKILL_FAMILY_RATINGS) as ProgressionSkillFamily[]) {
+  for (const family of Object.keys(GROWTH_FAMILY_RATINGS) as GrowthFamily[]) {
     const delta = input.familyDeltas[family];
-    if (delta <= 0) continue;
-    const extra = delta * (input.scale - 1);
-    for (const key of SKILL_FAMILY_RATINGS[family]) {
-      next[key] = clamp(applyFractionalDelta(next[key] ?? 0, extra, `${input.seedKey}:growthscale:${family}:${key}`), 0, 100);
+    if (delta > 0) {
+      if (input.scale === 1) continue;
+      const extra = delta * (input.scale - 1);
+      for (const key of GROWTH_FAMILY_RATINGS[family]) {
+        next[key] = clamp(applyFractionalDelta(next[key] ?? 0, extra, `${input.seedKey}:growthscale:${family}:${key}`), 0, 100);
+      }
+    } else if (delta < 0) {
+      if (declineScale === 1) continue;
+      const extra = delta * (declineScale - 1);
+      for (const key of GROWTH_FAMILY_RATINGS[family]) {
+        next[key] = clamp(applyFractionalDelta(next[key] ?? 0, extra, `${input.seedKey}:growthdecline:${family}:${key}`), 0, 100);
+      }
     }
   }
   return next as SimulationRatings;
+}
+
+/**
+ * Training-focus tendency nudges: ratings work without a matching shot-diet
+ * change is invisible in the box score, so a focus also leans the player's
+ * tendencies toward the trained skill (shooting focus raises 3PA/spot-up
+ * diet, playmaking focus raises creation load, etc.), scaled by real reps.
+ */
+function applyFocusTendencies(input: {
+  readonly tendencies: SimulationTendencies;
+  readonly modifiers: UniverseTrainingModifiers;
+  readonly developmentFocus: boolean;
+  readonly developmentMinutes: number;
+  readonly age: number;
+}): SimulationTendencies {
+  const { modifiers } = input;
+  if (!modifiers.active && !input.developmentFocus) return input.tendencies;
+  const scale = input.developmentMinutes >= 10 ? 1 : 0.35;
+  const changes: Partial<Record<keyof SimulationTendencies, number>> = {};
+  const add = (key: keyof SimulationTendencies, amount: number): void => {
+    changes[key] = (changes[key] ?? 0) + amount * scale;
+  };
+  switch (modifiers.focusFamily) {
+    case 'shooting':
+      add('threePointRate', 0.9);
+      add('spotUpRate', 0.7);
+      add('cornerThreeFrequency', 0.3);
+      add('aboveBreakThreeFrequency', 0.4);
+      break;
+    case 'playmaking':
+      add('usageRate', 0.7);
+      add('isolationRate', 0.6);
+      add('pickAndRollBallHandlerRate', 0.7);
+      add('passRate', 0.5);
+      break;
+    case 'perimeterDefense':
+      add('stealAttemptRate', 0.5);
+      add('foulRate', -0.2);
+      break;
+    case 'rimProtection':
+      add('blockAttemptRate', 0.5);
+      break;
+    case 'athleticism':
+      add('transitionRate', 0.5);
+      add('driveRate', 0.5);
+      break;
+    case 'rebounding':
+      add('crashOffensiveGlassRate', 0.6);
+      break;
+    case null:
+      break;
+  }
+  // Development reps with real minutes expand the young player's role.
+  if (input.developmentFocus && input.developmentMinutes >= 10 && input.age < 30) {
+    add('usageRate', 0.6);
+    add('shotRate', 0.5);
+  }
+  if (Object.keys(changes).length === 0) return input.tendencies;
+  const next: Record<string, number> = { ...(input.tendencies as unknown as Record<string, number>) };
+  for (const [key, amount] of Object.entries(changes)) {
+    next[key] = clamp((next[key] ?? 0) + amount, 0, 100);
+  }
+  // Keep the shot-zone budget: renormalize zone frequencies to their prior sum.
+  const zoneKeys = ['rimFrequency', 'shortMidFrequency', 'longMidFrequency', 'cornerThreeFrequency', 'aboveBreakThreeFrequency'];
+  const beforeSum = zoneKeys.reduce((sum, key) => sum + (input.tendencies[key as keyof SimulationTendencies] ?? 0), 0);
+  const afterSum = zoneKeys.reduce((sum, key) => sum + (next[key] ?? 0), 0);
+  if (beforeSum > 0 && afterSum > 0 && Math.abs(afterSum - beforeSum) > 0.01) {
+    for (const key of zoneKeys) next[key] = clamp((next[key] ?? 0) * (beforeSum / afterSum), 0, 100);
+  }
+  return next as unknown as SimulationTendencies;
+}
+
+/** Rating-implied shooting expectations used to thaw imported anchors toward current profile. */
+function ratingImpliedTargets(ratings: SimulationRatings, tendencies: SimulationTendencies) {
+  const exp3P = clamp(0.355 + (ratings.threePoint - 75) * 0.0045, 0.22, 0.46);
+  const exp2P = clamp(0.52 + ((ratings.insideScoring + ratings.closeShot + ratings.midrange) / 3 - 75) * 0.004, 0.36, 0.64);
+  const expFT = clamp(0.75 + (ratings.freeThrow - 75) * 0.008, 0.45, 0.97);
+  let target3paRate = clamp(0.65 * 0.36 + 0.35 * (tendencies.threePointRate / 100), 0, 0.6);
+  // Unlock: a developed jumper with real 3PT diet is no longer locked at ~0.
+  if (ratings.threePoint >= 78 && tendencies.threePointRate >= 38) target3paRate = Math.max(target3paRate, 0.2);
+  const tendencyFga36 = clamp(tendencies.shotRate * 0.36 * 0.65 + tendencies.usageRate * 0.5 * 0.35, 0.5, 30);
+  return {
+    exp3P,
+    exp2P,
+    expFT,
+    expFG: target3paRate * exp3P + (1 - target3paRate) * exp2P,
+    target3paRate,
+    tendencyFga36,
+    targetFtaRate: clamp(tendencies.freeThrowRate / 100, 0.04, 0.55),
+  };
+}
+
+function blendAnchor(prior: number, actual: number | null, target: number, wActual: number, wTarget: number): number {
+  const a = actual === null ? 0 : wActual;
+  return prior * (1 - a - wTarget) + (actual ?? prior) * a + target * wTarget;
+}
+
+/**
+ * Thaw a player's imported anchors toward (a) the season just played and
+ * (b) what his current ratings/tendencies imply. Season 1 is untouched
+ * (no thaw runs before a season is played); with ~0.4–0.45 rating weight
+ * plus actuals, the frozen deviations shrink geometrically and imported
+ * stars converge to the same physics as generated rookies by ~Year 3–4.
+ * Anchorless (synthetic) players stay anchorless.
+ */
+function thawedAnchorsFor(input: {
+  readonly anchors: UniversePlayer['anchors'];
+  readonly reconstructed: UniversePlayer['reconstructedThreePoint'];
+  readonly ratings: SimulationRatings;
+  readonly tendencies: SimulationTendencies;
+  readonly stats: UniversePlayerSeasonStats | undefined;
+  readonly newBaselineMpg: number;
+}): { readonly anchors: SimulationAnchors | undefined; readonly reconstructed: UniversePlayer['reconstructedThreePoint'] } {
+  const prior = input.anchors;
+  if (prior === undefined) return { anchors: undefined, reconstructed: input.reconstructed };
+  const { ratings, tendencies, stats } = input;
+  const targets = ratingImpliedTargets(ratings, tendencies);
+  const played = stats !== undefined && stats.gamesPlayed > 0 ? stats : undefined;
+  const mpgA = played === undefined ? null : played.seconds / 60 / played.gamesPlayed;
+  const wA = played === undefined ? 0 : played.gamesPlayed >= 30 ? 0.45 : played.gamesPlayed >= 10 ? 0.3 : 0.15;
+  const fgA = played !== undefined && played.fga >= 100 ? played.fgm / played.fga : null;
+  const tpA = played !== undefined && played.tpa >= 40 ? played.tpm / played.tpa : null;
+  const ftA = played !== undefined && played.fta >= 30 ? played.ftm / played.fta : null;
+  const tpaRateA = played !== undefined && played.fga >= 100 ? played.tpa / played.fga : null;
+  const ftaRateA = played !== undefined && played.fga >= 100 ? played.fta / played.fga : null;
+  const fgaPerGA = played === undefined ? null : played.fga / played.gamesPlayed;
+  const perGameAt = (value: number): number | null => {
+    if (played === undefined || mpgA === null || mpgA <= 0) return null;
+    const ratio = clamp(input.newBaselineMpg / mpgA, 0.5, 1.8);
+    return (value / played.gamesPlayed) * ratio;
+  };
+  const threePointPct =
+    prior.threePointPct === null
+      ? ratings.threePoint >= 70 && tendencies.threePointRate >= 28
+        ? blendAnchor(targets.exp3P, tpA, targets.exp3P, wA, 0.4)
+        : tpA === null
+          ? null
+          : blendAnchor(targets.exp3P, tpA, targets.exp3P, wA, 0.4)
+      : clamp(blendAnchor(prior.threePointPct, tpA, targets.exp3P, wA, 0.4), 0, 1);
+  const anchors: SimulationAnchors = {
+    ...prior,
+    gamesPlayed: played === undefined ? prior.gamesPlayed : played.gamesPlayed,
+    minutesPerGame: clamp(input.newBaselineMpg, 0, 48),
+    pointsPerGame: perGameAt(played?.points ?? 0) === null ? prior.pointsPerGame : (perGameAt(played!.points) ?? prior.pointsPerGame),
+    fieldGoalAttemptsPerGame: clamp(
+      blendAnchor(
+        prior.fieldGoalAttemptsPerGame ?? prior.pointsPerGame * 2,
+        fgaPerGA,
+        (targets.tendencyFga36 * input.newBaselineMpg) / 36,
+        wA + 0.05,
+        0.3,
+      ),
+      0,
+      60,
+    ),
+    reboundsPerGame:
+      perGameAt(played?.rebounds ?? 0) === null ? prior.reboundsPerGame : (perGameAt(played!.rebounds) ?? prior.reboundsPerGame),
+    offensiveReboundsPerGame:
+      perGameAt(played?.offRebounds ?? 0) === null
+        ? prior.offensiveReboundsPerGame
+        : (perGameAt(played!.offRebounds) ?? prior.offensiveReboundsPerGame),
+    defensiveReboundsPerGame:
+      perGameAt(played?.rebounds ?? 0) === null
+        ? prior.defensiveReboundsPerGame
+        : clamp(
+            ((played!.rebounds - played!.offRebounds) / played!.gamesPlayed) *
+              clamp(input.newBaselineMpg / Math.max(1, mpgA ?? 1), 0.5, 1.8),
+            0,
+            30,
+          ),
+    assistsPerGame: perGameAt(played?.assists ?? 0) === null ? prior.assistsPerGame : (perGameAt(played!.assists) ?? prior.assistsPerGame),
+    stealsPerGame: perGameAt(played?.steals ?? 0) === null ? prior.stealsPerGame : (perGameAt(played!.steals) ?? prior.stealsPerGame),
+    blocksPerGame: perGameAt(played?.blocks ?? 0) === null ? prior.blocksPerGame : (perGameAt(played!.blocks) ?? prior.blocksPerGame),
+    turnoversPerGame:
+      perGameAt(played?.turnovers ?? 0) === null ? prior.turnoversPerGame : (perGameAt(played!.turnovers) ?? prior.turnoversPerGame),
+    fieldGoalPct: clamp(blendAnchor(prior.fieldGoalPct, fgA, targets.expFG, wA, 0.4), 0, 1),
+    threePointPct: threePointPct === null ? null : clamp(threePointPct, 0, 1),
+    freeThrowPct: clamp(blendAnchor(prior.freeThrowPct, ftA, targets.expFT, wA, 0.4), 0, 1),
+    threePointAttemptRate: clamp(
+      blendAnchor(prior.threePointAttemptRate ?? targets.target3paRate, tpaRateA, targets.target3paRate, wA, 0.45),
+      0,
+      1,
+    ),
+    freeThrowAttemptRate: clamp(blendAnchor(prior.freeThrowAttemptRate, ftaRateA, targets.targetFtaRate, wA, 0.3), 0, 1),
+  };
+  const reconstructed =
+    input.reconstructed === undefined
+      ? undefined
+      : {
+          ...input.reconstructed,
+          accuracyConservative: clamp(blendAnchor(input.reconstructed.accuracyConservative, tpA, targets.exp3P, wA * 0.8, 0.4), 0, 1),
+          accuracyMean: clamp(blendAnchor(input.reconstructed.accuracyMean, tpA, targets.exp3P, wA * 0.8, 0.4), 0, 1),
+          attemptRateConservative: clamp(
+            blendAnchor(input.reconstructed.attemptRateConservative, tpaRateA, targets.target3paRate, wA, 0.45),
+            0,
+            1,
+          ),
+          attemptRateMean: clamp(blendAnchor(input.reconstructed.attemptRateMean, tpaRateA, targets.target3paRate, wA, 0.45), 0, 1),
+        };
+  return { anchors, reconstructed };
+}
+
+/**
+ * Minutes baseline thaw: blend toward actual MPG played and an OVR-based
+ * prior so future auto rotations and development minutes reflect the
+ * player he became, not his import/creation day workload. This is what
+ * lets breakouts steal minutes and decliners lose them on CPU teams.
+ */
+function thawedMinutesBaseline(input: {
+  readonly priorBaseline: number;
+  readonly actualMpg: number | null;
+  readonly finalOverall: number;
+}): number {
+  const ovrPrior = clamp(14 + (input.finalOverall - 60) * 0.55, 8, 38);
+  const target = input.actualMpg === null ? ovrPrior : 0.65 * input.actualMpg + 0.35 * ovrPrior;
+  const w = input.actualMpg === null ? 0.3 : 0.5;
+  return Math.round(clamp(input.priorBaseline * (1 - w) + target * w, 0, 40) * 10) / 10;
+}
+
+function growthFamilyDeltasOf(before: SimulationRatings, after: SimulationRatings): Record<GrowthFamily, number> {
+  const b = growthFamilyScores(before);
+  const a = growthFamilyScores(after);
+  return {
+    athleticism: a.athleticism - b.athleticism,
+    shooting: a.shooting - b.shooting,
+    playmaking: a.playmaking - b.playmaking,
+    perimeterDefense: a.perimeterDefense - b.perimeterDefense,
+    rimProtection: a.rimProtection - b.rimProtection,
+    rebounding: a.rebounding - b.rebounding,
+  };
 }
 
 export function advanceUniverseProgression(
@@ -492,6 +877,10 @@ export function advanceUniverseProgression(
     }
   }
   const thermostat = leagueTalentThermostat(state.players);
+  // Run-rule growth slider: scales realized growth AND decline for every
+  // rostered player (the unsigned pool keeps its lean path). Exactly 1 at
+  // the neutral stop, so default saves keep their seeded progression.
+  const growthSettingScale = universeGrowthScale(resolveUniverseSettings(state).values.playerGrowth);
   const isUserTeam = (player: UniversePlayer): boolean => player.teamId === state.userTeamId;
 
   for (const player of [...state.players].sort((left, right) => compareIds(left.playerId, right.playerId))) {
@@ -530,6 +919,13 @@ export function advanceUniverseProgression(
     // Physical injury absences (from the medical record) drive lost-summer
     // growth penalties and durability loss — healthy coach DNPs do not.
     const injuryGamesMissed = Math.max(0, healthEntry?.gamesMissed ?? 0);
+    // Prior-season performance (efficiency + impact, sample-shrunk): plays
+    // into growth/chaos odds instead of purely blind seeded rolls.
+    const performance = universePerformanceContextOf({
+      stats: regularStats,
+      impactIndex: impactByPlayer.get(player.playerId)?.index,
+      baselineMinutes: minutesBaselineOf(player),
+    });
     const role: ProgressionRole = progressionRoleOf(player.summaryRatings.overallRating, minutesPerGame);
     const careerSeed = universeProgressionCareerSeed(state.runSeed, player.playerId);
     const mentorshipLevel = mentorshipFor(state, player);
@@ -575,7 +971,7 @@ export function advanceUniverseProgression(
       labPlan?.intensity ?? (userPlan ? (state.coaching.trainingIntensity ?? 'standard') : (cpuPlan?.intensity ?? 'standard'));
     const focusFamily =
       labPlan !== null && 'focusFamily' in labPlan
-        ? (labPlan.focusFamily ?? null)
+        ? legacyFocusToGrowth(labPlan.focusFamily ?? null)
         : userPlan
           ? state.coaching.trainingFocus !== undefined && state.coaching.trainingFocus !== null
             ? FOCUS_FAMILY[state.coaching.trainingFocus]
@@ -593,9 +989,10 @@ export function advanceUniverseProgression(
       modifiers = { ...modifiers, growth: clamp(modifiers.growth * labPlan.growthMultiplier, 0.35, 2.4), active: true };
     }
     const fractionalSeedKey = `${state.runSeed}:hs-fractional:${String(state.seasonYear)}:${player.playerId}`;
+    const growthDeltas = growthFamilyDeltasOf(player.detailedRatings, last.ratings);
     const trainingAdjusted = applyTrainingToRatings({
       ratings: last.ratings,
-      familyDeltas: last.familyDeltas,
+      familyDeltas: growthDeltas,
       modifiers,
       offseasonProgram: userPlan ? state.coaching.offseasonProgram : undefined,
       developmentFocus,
@@ -605,7 +1002,7 @@ export function advanceUniverseProgression(
     });
     const identityRatings = applyIdentityToRatings({
       ratings: trainingAdjusted,
-      familyDeltas: last.familyDeltas,
+      familyDeltas: growthDeltas,
       identity: player.identity,
       seedKey: fractionalSeedKey,
     });
@@ -630,10 +1027,21 @@ export function advanceUniverseProgression(
       growthScale *= 0.65;
     }
     if (player.age <= 26 && injuryGamesMissed >= 18) growthScale *= 0.55;
+    // Raw prospects lag early, then polish fast once the picture slows down.
+    if (player.identity?.traits.includes('raw') === true) {
+      if (player.age <= 22) growthScale *= 0.85;
+      else if (player.age <= 27) growthScale *= 1.12;
+    }
+    // Played into it: efficient, high-impact seasons (and minutes earned
+    // above baseline) grow a little faster; struggles dampen growth.
+    growthScale *= 1 + 0.16 * performance.efficiencyTerm;
+    if (performance.earnedRole) growthScale *= 1.05;
+    growthScale = clamp(growthScale, 0.3, 1.6) * growthSettingScale;
     const growthScaledRatings = applyGrowthScaleToRatings({
       ratings: identityRatings,
-      familyDeltas: last.familyDeltas,
+      familyDeltas: growthDeltas,
       scale: growthScale,
+      declineScale: growthSettingScale,
       seedKey: fractionalSeedKey,
     });
     const chaos = controlledChaosRatingShift({
@@ -643,6 +1051,7 @@ export function advanceUniverseProgression(
       ratings: growthScaledRatings,
       minutesPerGame,
       overall: last.overall,
+      performance,
     });
     const adjustedRatings = chaos.ratings;
     // Contract-year spike: a rare one-summer overperformance in his two
@@ -658,16 +1067,14 @@ export function advanceUniverseProgression(
       const spikeRoll = createRng(`${state.runSeed}:contract-spike:${String(state.seasonYear)}:${player.playerId}`).next();
       if (spikeRoll < 0.08) {
         const ratingsRecord = adjustedRatings as unknown as Record<string, number>;
-        const familyAvg = (family: ProgressionSkillFamily): number => {
-          const keys = SKILL_FAMILY_RATINGS[family];
+        const familyAvg = (family: GrowthFamily): number => {
+          const keys = GROWTH_FAMILY_RATINGS[family];
           return keys.reduce((sum, key) => sum + (ratingsRecord[key] ?? 0), 0) / keys.length;
         };
-        const topFamilies = (Object.keys(SKILL_FAMILY_RATINGS) as ProgressionSkillFamily[])
-          .sort((a, b) => familyAvg(b) - familyAvg(a))
-          .slice(0, 2);
+        const topFamilies = (Object.keys(GROWTH_FAMILY_RATINGS) as GrowthFamily[]).sort((a, b) => familyAvg(b) - familyAvg(a)).slice(0, 2);
         const bumped: Record<string, number> = { ...ratingsRecord };
         for (const family of topFamilies) {
-          for (const key of SKILL_FAMILY_RATINGS[family]) {
+          for (const key of GROWTH_FAMILY_RATINGS[family]) {
             bumped[key] = clamp((bumped[key] ?? 0) + 2, 0, 99);
           }
         }
@@ -744,12 +1151,40 @@ export function advanceUniverseProgression(
       resultPotentialOverall: result.potentialOverall,
       resultPeakOverall: result.peakOverall,
     });
+    const finalTendencies = applyFocusTendencies({
+      tendencies: last.tendencies,
+      modifiers,
+      developmentFocus,
+      developmentMinutes,
+      age: player.age,
+    });
+    const newBaselineMpg = thawedMinutesBaseline({
+      priorBaseline: minutesBaselineOf(player),
+      actualMpg: regularStats !== undefined && regularStats.gamesPlayed > 0 ? minutesPerGame : null,
+      finalOverall,
+    });
+    const thawed = thawedAnchorsFor({
+      anchors: player.anchors,
+      reconstructed: player.reconstructedThreePoint,
+      ratings: finalRatings,
+      tendencies: finalTendencies,
+      stats: regularStats,
+      newBaselineMpg,
+    });
     nextPlayers.push({
       ...player,
+      ...(thawed.anchors === undefined ? {} : { anchors: thawed.anchors }),
+      ...(thawed.reconstructed === undefined ? {} : { reconstructedThreePoint: thawed.reconstructed }),
+      positions: evolvedPositionsFor(player, finalRatings),
+      stamina: {
+        ...player.stamina,
+        historicalMpg: newBaselineMpg,
+        rating: clamp(player.stamina.rating - (last.age >= 34 ? 1 : 0) - (last.age >= 38 ? 1 : 0), 40, 95),
+      },
       developmentHistory: [...(player.developmentHistory ?? []), developmentEntry].slice(-20),
       age: clamp(last.age, 18, 45),
       detailedRatings: finalRatings,
-      tendencies: last.tendencies,
+      tendencies: finalTendencies,
       durability: nextDurability,
       summaryRatings: {
         overallRating: finalOverall,
@@ -844,8 +1279,25 @@ export function advanceUniverseProgression(
       resultPotentialOverall: result.potentialOverall,
       resultPeakOverall: result.peakOverall,
     });
+    const faBaselineMpg = thawedMinutesBaseline({ priorBaseline: minutesBaselineOf(player), actualMpg: null, finalOverall });
+    const faThawed = thawedAnchorsFor({
+      anchors: player.anchors,
+      reconstructed: player.reconstructedThreePoint,
+      ratings: last.ratings,
+      tendencies: last.tendencies,
+      stats: undefined,
+      newBaselineMpg: faBaselineMpg,
+    });
     nextFreeAgents.push({
       ...player,
+      ...(faThawed.anchors === undefined ? {} : { anchors: faThawed.anchors }),
+      ...(faThawed.reconstructed === undefined ? {} : { reconstructedThreePoint: faThawed.reconstructed }),
+      positions: evolvedPositionsFor(player, last.ratings),
+      stamina: {
+        ...player.stamina,
+        historicalMpg: faBaselineMpg,
+        rating: clamp(player.stamina.rating - (last.age >= 34 ? 1 : 0) - (last.age >= 38 ? 1 : 0), 40, 95),
+      },
       age: clamp(last.age, 18, 45),
       detailedRatings: last.ratings,
       tendencies: last.tendencies,

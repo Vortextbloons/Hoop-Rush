@@ -5,11 +5,15 @@ import type { TradeLeagueIndex } from '../trade/valuation.ts';
 import { draftAssetTradeValue, neutralPackageTradeValue, playerTradeValue } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import {
+  UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO,
+  UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO,
   UNIVERSE_TRADE_GAIN_RATIO_LIMIT,
   UNIVERSE_YOUNG_CORE_MAX_AGE,
   UNIVERSE_YOUNG_CORE_MIN_OVERALL,
   UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO,
 } from './trade-tools.ts';
+
+export { UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO, UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO } from './trade-tools.ts';
 
 export interface UniverseTeamTradeAcceptance {
   readonly teamId: string;
@@ -44,7 +48,7 @@ export function _rawPackageValueFor(
  * legal counters, and AI-vs-AI execution. `accepted` is the shared GM
  * evaluation (thresholds and vetoes). The raw-value safeguards use
  * undiminished per-team values: `fleecing` means this team receives more
- * than 1.6x what it sends in raw value, `fleeced` is the mirror image, and
+ * than the run's gain-ratio limit (1.6x at neutral standards) in raw value, `fleeced` is the mirror image, and
  * `youngCoreBlocked` means the team is sending a player aged 23 or younger
  * at 85+ overall for under 75% of that player's raw value to the sender.
  * Callers decide which flags block: rival-facing offers filter out fleeced
@@ -74,8 +78,9 @@ export function _teamTradeAcceptanceWithIndex(
   const incomingRawValue = _rawPackageValueFor(index, teamId, other);
   const outgoingRawValue = _rawPackageValueFor(index, teamId, side);
   const gainRatio = outgoingRawValue > 0 ? incomingRawValue / outgoingRawValue : null;
-  const fleecing = gainRatio !== null && gainRatio > UNIVERSE_TRADE_GAIN_RATIO_LIMIT;
-  const fleeced = gainRatio !== null && gainRatio < 1 / UNIVERSE_TRADE_GAIN_RATIO_LIMIT;
+  const gainRatioLimit = index.tradeStandards?.gainRatioLimit ?? UNIVERSE_TRADE_GAIN_RATIO_LIMIT;
+  const fleecing = gainRatio !== null && gainRatio > gainRatioLimit;
+  const fleeced = gainRatio !== null && gainRatio < 1 / gainRatioLimit;
   let youngCoreBlocked = false;
   for (const playerId of side.playerIds) {
     const player = index.playerById.get(playerId);
@@ -89,8 +94,8 @@ export function _teamTradeAcceptanceWithIndex(
     }
   }
   const reasons: string[] = [...evaluation.vetoes];
-  if (fleecing) reasons.push('Raw return exceeds 1.6x the outgoing raw value.');
-  if (fleeced) reasons.push('Raw return is below 0.625x the outgoing raw value.');
+  if (fleecing) reasons.push(`Raw return exceeds ${gainRatioLimit}x the outgoing raw value.`);
+  if (fleeced) reasons.push(`Raw return is below ${Number((1 / gainRatioLimit).toFixed(3))}x the outgoing raw value.`);
   if (youngCoreBlocked) reasons.push('Young franchise player moved below 75% of his raw value.');
   return {
     teamId,
@@ -125,15 +130,14 @@ export function universeTeamTradeAcceptanceForIndex(
 /**
  * Neutral fairness band for AI-generated deals. Each side's incoming
  * package, valued without any personality distortion, must be worth
- * between 78% and 128% of what it sends out. The raw-value safeguards
- * (0.625x-1.6x) stay as the outer anti-fleecing rail for user-negotiated
+ * between the run's neutral standards (78%–128% at the neutral stop; the
+ * constants live in trade-tools.ts) of what it sends out. The raw-value
+ * safeguards stay as the outer anti-fleecing rail for user-negotiated
  * trades; this tighter band is what stops the AI from manufacturing deals
  * that only "work" because two GMs price the same assets wildly
  * differently (a win-now GM pricing firsts at 60 cents on the dollar
  * against a tank pricing them at 145).
  */
-export const UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO = 0.78;
-export const UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO = 1.28;
 
 /** Neutral incoming/outgoing ratio per side, or null when outgoing value is not positive. */
 export function _neutralTradeRatiosForIndex(index: ReturnType<typeof toTradeLeagueIndex>, proposal: TradeProposal): (number | null)[] {
@@ -156,8 +160,8 @@ export function _neutralTradeRatiosForIndex(index: ReturnType<typeof toTradeLeag
 export function _passesNeutralFairnessForIndex(
   index: ReturnType<typeof toTradeLeagueIndex>,
   proposal: TradeProposal,
-  minRatio: number = UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO,
-  maxRatio: number = UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO,
+  minRatio: number = index.tradeStandards?.neutralMinRatio ?? UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO,
+  maxRatio: number = index.tradeStandards?.neutralMaxRatio ?? UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO,
 ): boolean {
   for (const ratio of _neutralTradeRatiosForIndex(index, proposal)) {
     if (ratio === null) continue;

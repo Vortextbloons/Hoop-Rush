@@ -4,6 +4,7 @@ import { franchiseIdSchema, playerIdSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { pickProtectionSchema } from './draft-lab.ts';
 import { NBA_REGULAR_SEASON_GAMES_PER_TEAM } from './nba-league-format.ts';
+import { universeDemandStageSchema } from './universe-player.ts';
 
 export const TRADE_SCHEMA_VERSION = 1 as const;
 export const TRADE_MAX_PICK_YEARS_OUT = 5 as const;
@@ -27,6 +28,16 @@ export const tradePlayerSchema = z.object({
   positions: z.array(positionSchema).min(1).max(5),
   contract: tradeContractSchema,
   yearsOfService: z.number().int().min(0).max(30).optional(),
+  /**
+   * Optional Franchise Universe market context (absent on Cap Rush/legacy
+   * snapshots, where valuation stays neutral): ceiling-blind pricing was
+   * making can't-miss prospects and finished products trade identically.
+   */
+  potentialOverall: z.number().int().min(40).max(100).optional(),
+  peakOverall: z.number().int().min(40).max(100).optional(),
+  durabilityRating: z.number().int().min(0).max(100).optional(),
+  impactIndex: z.number().min(-25).max(25).optional(),
+  demandStage: universeDemandStageSchema.optional(),
 });
 export type TradePlayer = z.infer<typeof tradePlayerSchema>;
 

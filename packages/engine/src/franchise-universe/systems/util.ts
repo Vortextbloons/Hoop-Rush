@@ -1,4 +1,4 @@
-import { seedSchema, seasonDigestHex, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
+import { seasonDigestHex, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
 
 import { clamp, compareIds, mean, round1, round2 } from '../../domain/math.ts';
 export { clamp, compareIds, round1, round2 };
@@ -10,7 +10,7 @@ export { mean as average };
  * across the promotion from prototype to shipped systems.
  */
 export function franchiseSeed(runSeed: Seed, ...parts: readonly (string | number)[]): Seed {
-  return seedSchema.parse(seasonDigestHex(['hoop-rush-franchise-lab-v1', runSeed, ...parts.map(String)].join('\u0000')));
+  return seasonDigestHex(['hoop-rush-franchise-lab-v1', runSeed, ...parts.map(String)].join('\u0000')) as Seed;
 }
 
 export function teamRoster(state: UniverseState, teamId: string): UniversePlayer[] {

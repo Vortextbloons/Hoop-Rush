@@ -12,7 +12,14 @@ import { withShotVolumePenalties, type TeamPrep } from '../sim/prepare.ts';
 import type { SideIndex } from '../sim/recorder.ts';
 import { buildTrustedWeightedPickTable } from '../sim/rng.ts';
 import { twoPointAnchorFactor } from '../sim/shooting.ts';
-import { ACTION_TYPES, applyZonePulls, rescaleZoneWeights, type ActionType, type TeammateShots, type ZonePrep } from '../sim/usage.ts';
+import {
+  ACTION_TYPES,
+  rescaleZoneWeights,
+  type ActionType,
+  type TeammateShots,
+  type TeammateShotWeights,
+  type ZonePrep,
+} from '../sim/usage.ts';
 
 const PACE_SCALE: Readonly<Record<FullCourtTactics['pace'], number>> = { slow: 0.94, balanced: 1, fast: 1.06 };
 
@@ -117,7 +124,7 @@ export function applyFullCourtTacticsToPrep(
   let next = prep;
   if (zoneChanged) {
     const scales = tacticalZoneScales(own.offense, opponentDefense);
-    next = withTacticalZonePrep(next, players, profile, scales.own, scales.faced);
+    next = withTacticalZonePrep(next, players, profile, scales);
   }
   if (own.offense === 'ball-movement' || own.ballMovement === true) {
     next = { ...next, passP: adjustedPassProbabilities(next.passP) };
@@ -153,61 +160,156 @@ export function applyFullCourtHierarchyToPrep(
   opponentDefense: FullCourtTactics['defense'],
 ): TeamPrep {
   if (hierarchy === undefined) return prep;
-  const unit = hierarchy.unitRoles?.find((entry) => entry.playerIds.every((id) => players.some((player) => player.playerId === id)));
+  let unit: NonNullable<typeof hierarchy.unitRoles>[number] | undefined;
+  if (hierarchy.unitRoles !== undefined) {
+    for (let u = 0; u < hierarchy.unitRoles.length; u += 1) {
+      const entry = hierarchy.unitRoles[u]!;
+      let allActive = true;
+      for (let i = 0; i < entry.playerIds.length; i += 1) {
+        const id = entry.playerIds[i]!;
+        let found = false;
+        for (let p = 0; p < players.length; p += 1) {
+          if (players[p]!.playerId === id) {
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          allActive = false;
+          break;
+        }
+      }
+      if (allActive) {
+        unit = entry;
+        break;
+      }
+    }
+  }
   const primary = unit?.primaryPlayerId ?? hierarchy.primaryPlayerId;
   const handler = unit?.floorGeneralPlayerId ?? hierarchy.floorGeneralPlayerId;
-  const roles = new Map<string, OffensiveHierarchyRole>();
-  if (hierarchy.secondaryPlayerId !== undefined) {
-    roles.set(hierarchy.secondaryPlayerId, 'secondary');
+  const secondary = hierarchy.secondaryPlayerId;
+  // Replicate the original role precedence without allocating a Map:
+  // secondary first, then floor-general (if not already assigned), then
+  // primary overriding whatever was set for that same id.
+  let rolesSize = 0;
+  const roleIds: string[] = [];
+  if (secondary !== undefined) roleIds.push(secondary);
+  if (handler !== undefined && !roleIds.includes(handler)) roleIds.push(handler);
+  if (primary !== undefined && !roleIds.includes(primary)) roleIds.push(primary);
+  rolesSize = roleIds.length;
+  if (rolesSize === 0 && hierarchy.passingReads === undefined) return prep;
+
+  const roleByIndex = new Array<OffensiveHierarchyRole | undefined>(players.length);
+  const readsByIndex = new Array<readonly string[] | undefined>(players.length);
+  let hasActiveRole = false;
+  let hasActiveRead = false;
+  for (let index = 0; index < players.length; index += 1) {
+    const player = players[index]!;
+    const id = player.playerId;
+    const role: OffensiveHierarchyRole | undefined =
+      id === primary ? 'primary' : id === secondary ? 'secondary' : id === handler ? 'floor-general' : undefined;
+    roleByIndex[index] = role;
+    if (role !== undefined) hasActiveRole = true;
+    const targets = hierarchy.passingReads?.[id];
+    if (targets !== undefined) {
+      let hasActiveTarget = false;
+      for (let t = 0; t < targets.length; t += 1) {
+        const targetId = targets[t]!;
+        for (let p = 0; p < players.length; p += 1) {
+          if (players[p]!.playerId === targetId) {
+            hasActiveTarget = true;
+            break;
+          }
+        }
+        if (hasActiveTarget) break;
+      }
+      if (hasActiveTarget) {
+        readsByIndex[index] = targets;
+        hasActiveRead = true;
+      }
+    }
   }
-  if (handler !== undefined && !roles.has(handler)) roles.set(handler, 'floor-general');
-  if (primary !== undefined) roles.set(primary, 'primary');
-  if (roles.size === 0 && hierarchy.passingReads === undefined) return prep;
-
-  const indexByKey = new Map<string, number>();
-  players.forEach((player, index) => indexByKey.set(prep.keyOf(player), index));
-  const activeIds = new Set<string>(players.map((player) => player.playerId));
-  const activeReads = new Map(
-    Object.entries(hierarchy.passingReads ?? {}).filter(
-      ([passer, targets]) => activeIds.has(passer) && targets.some((target) => activeIds.has(target)),
-    ),
-  );
-  if (activeReads.size === 0 && players.every((player) => !roles.has(player.playerId))) return prep;
-  const scales = players.map((player): OffensiveRoleScale => {
-    const role = roles.get(player.playerId);
-    if (role === undefined) return IDENTITY_ROLE_SCALE;
+  if (!hasActiveRead && !hasActiveRole) return prep;
+  const scales = new Array<OffensiveRoleScale>(players.length);
+  let initiatorsChanged = false;
+  for (let index = 0; index < players.length; index += 1) {
+    const player = players[index]!;
+    const role = roleByIndex[index];
+    if (role === undefined) {
+      scales[index] = IDENTITY_ROLE_SCALE;
+      continue;
+    }
     const scale = roleScaleFor(role, player, opponentDefense);
-    if (role === 'floor-general' || player.playerId !== handler) return scale;
-    const creation = roleScaleFor('floor-general', player, opponentDefense);
-    return { ...creation, finish: scale.finish };
-  });
+    let resolved = scale;
+    if (role !== 'floor-general' && player.playerId === handler) {
+      const creation = roleScaleFor('floor-general', player, opponentDefense);
+      resolved = { ...creation, finish: scale.finish };
+    }
+    scales[index] = resolved;
+    if (resolved.initiate !== 1) initiatorsChanged = true;
+  }
 
-  const initiatorWeights = prep.initiatorWeights.map((weight, index) => weight * (scales[index]?.initiate ?? 1));
+  let initiatorWeights = prep.initiatorWeights;
+  let initiatorPickTable = prep.initiatorPickTable;
+  if (initiatorsChanged) {
+    const nextWeights = new Array<number>(prep.initiatorWeights.length);
+    for (let index = 0; index < prep.initiatorWeights.length; index += 1) {
+      nextWeights[index] = (prep.initiatorWeights[index] ?? 0) * (scales[index]?.initiate ?? 1);
+    }
+    initiatorWeights = nextWeights;
+    initiatorPickTable = buildTrustedWeightedPickTable(nextWeights);
+  }
   const teammateShots = new Map<string, TeammateShots>();
   for (const [key, shots] of prep.teammateShots) {
-    const handlerIndex = indexByKey.get(key);
-    const passer = handlerIndex === undefined ? undefined : players[handlerIndex];
-    const reads = passer === undefined ? undefined : activeReads.get(passer.playerId);
-    teammateShots.set(key, {
-      byAction: shots.byAction.map((action) => {
-        const weights = action.teammates.map((teammate, teammateIndex) => {
-          const index = indexByKey.get(prep.keyOf(teammate));
+    const handlerIndex = prep.slotByPlayerId.get(key);
+    const reads = handlerIndex === undefined ? undefined : readsByIndex[handlerIndex];
+    const byAction = new Array<TeammateShotWeights>(shots.byAction.length);
+    for (let actionIndex = 0; actionIndex < shots.byAction.length; actionIndex += 1) {
+      const action = shots.byAction[actionIndex]!;
+      let needsRewrite = reads !== undefined && reads.length > 0;
+      if (!needsRewrite) {
+        for (let teammateIndex = 0; teammateIndex < action.teammates.length; teammateIndex += 1) {
+          const teammate = action.teammates[teammateIndex]!;
+          const index = prep.slotByPlayerId.get(prep.keyOf(teammate));
           const finishScale = index === undefined ? 1 : (scales[index]?.finish ?? 1);
-          const read = reads?.indexOf(teammate.playerId);
-          const readScale = read === 0 ? 2 : read === 1 ? 1.5 : 1;
-          return (action.weights[teammateIndex] ?? 0) * finishScale * readScale;
-        });
-        return { teammates: action.teammates, weights, pickTable: buildTrustedWeightedPickTable(weights) };
-      }),
-    });
+          if (finishScale !== 1) {
+            needsRewrite = true;
+            break;
+          }
+        }
+      }
+      if (!needsRewrite) {
+        byAction[actionIndex] = action;
+        continue;
+      }
+      const weights = new Array<number>(action.weights.length);
+      for (let teammateIndex = 0; teammateIndex < action.weights.length; teammateIndex += 1) {
+        const teammate = action.teammates[teammateIndex]!;
+        const index = prep.slotByPlayerId.get(prep.keyOf(teammate));
+        const finishScale = index === undefined ? 1 : (scales[index]?.finish ?? 1);
+        const read = reads?.indexOf(teammate.playerId);
+        const readScale = read === 0 ? 2 : read === 1 ? 1.5 : 1;
+        weights[teammateIndex] = (action.weights[teammateIndex] ?? 0) * finishScale * readScale;
+      }
+      byAction[actionIndex] = { teammates: action.teammates, weights, pickTable: buildTrustedWeightedPickTable(weights) };
+    }
+    teammateShots.set(key, { byAction });
   }
   const passP = new Map<string, number[]>();
   for (const [key, values] of prep.passP) {
-    const index = indexByKey.get(key);
+    const index = prep.slotByPlayerId.get(key);
     const passScale = index === undefined ? 1 : (scales[index]?.pass ?? 1);
-    passP.set(key, passScale === 1 && roles.size === 0 ? values : values.map((value) => Math.min(0.97, Math.max(0.05, value * passScale))));
+    if (passScale === 1 && rolesSize === 0) {
+      passP.set(key, values as number[]);
+      continue;
+    }
+    const adjusted = new Array<number>(values.length);
+    for (let valueIndex = 0; valueIndex < values.length; valueIndex += 1) {
+      adjusted[valueIndex] = Math.min(0.97, Math.max(0.05, (values[valueIndex] ?? 0) * passScale));
+    }
+    passP.set(key, adjusted);
   }
-  return { ...prep, initiatorWeights, initiatorPickTable: buildTrustedWeightedPickTable(initiatorWeights), teammateShots, passP };
+  return { ...prep, initiatorWeights, initiatorPickTable, teammateShots, passP };
 }
 
 function roleScaleFor(
@@ -314,56 +416,104 @@ function tacticValue<T extends string>(value: T | undefined, allowed: readonly T
   return value;
 }
 
+const tacticalZoneScaleCache = new Map<string, { readonly own: readonly number[]; readonly faced: readonly number[] }>();
+
 function tacticalZoneScales(
   offense: FullCourtTactics['offense'],
   defense: FullCourtTactics['defense'],
 ): { readonly own: readonly number[]; readonly faced: readonly number[] } {
+  const cacheKey = `${offense}|${defense}`;
+  const cached = tacticalZoneScaleCache.get(cacheKey);
+  if (cached !== undefined) return cached;
   const own = offense === 'perimeter' || offense === 'interior' ? OFFENSE_ZONE_SCALE[offense] : undefined;
   const faced = defense === 'protect-paint' ? PROTECT_PAINT_ZONE_SCALE : undefined;
-  return {
-    own: SHOT_ZONES.map((zone) => own?.[zone] ?? 1),
-    faced: SHOT_ZONES.map((zone) => faced?.[zone] ?? 1),
-  };
+  const scales = { own: SHOT_ZONES.map((zone) => own?.[zone] ?? 1), faced: SHOT_ZONES.map((zone) => faced?.[zone] ?? 1) };
+  tacticalZoneScaleCache.set(cacheKey, scales);
+  return scales;
 }
 
 function threeShareOf(values: readonly number[]): number {
-  const total = totalOf(values);
+  let total = 0;
+  for (let index = 0; index < values.length; index += 1) total += values[index] ?? 0;
   return total > 0 ? ((values[3] ?? 0) + (values[4] ?? 0)) / total : 0;
 }
+
+const tacticalZonePrepCache = new WeakMap<ZonePrep, WeakMap<object, ZonePrep>>();
 
 function withTacticalZonePrep(
   prep: TeamPrep,
   players: readonly SimulationPlayer[],
   profile: EraSimulationProfile,
-  ownScale: readonly number[],
-  facedScale: readonly number[],
+  scales: { readonly own: readonly number[]; readonly faced: readonly number[] },
 ): TeamPrep {
   const zonePrep = new Map(prep.zonePrep);
   const twoPointAnchor = new Map(prep.twoPointAnchor);
-  for (const player of players) {
+  const ownScale = scales.own;
+  const facedScale = scales.faced;
+  for (let playerIndex = 0; playerIndex < players.length; playerIndex += 1) {
+    const player = players[playerIndex]!;
     const key = prep.keyOf(player);
     const zones = prep.zonePrep.get(key);
     if (zones === undefined) continue;
-    // Opponent paint protection shifts the diet for real; the offense's own
-    // scheme tilt is mean-centered so it redistributes within 2PT/3PT groups
-    // without double-counting tendencies that already encode the scheme.
-    const afterFaced = scaled(zones.base, facedScale);
-    const facedThreeShare = threeShareOf(afterFaced);
-    const base = rescaleZoneWeights(scaled(afterFaced, ownScale), facedThreeShare);
-    const blendAfterFaced = scaled(zones.blend, facedScale);
-    const blend = normalized(rescaleZoneWeights(scaled(blendAfterFaced, ownScale), threeShareOf(blendAfterFaced)));
-    const baseTotal = totalOf(base);
-    const actionPickTables = Object.fromEntries(
-      ACTION_TYPES.map((action) => [action, buildTrustedWeightedPickTable(applyZonePulls(action, base, zones.driveRate))]),
-    ) as Record<ActionType, ZonePrep['actionPickTables'][ActionType]>;
-    zonePrep.set(key, {
-      blend,
-      threePointTarget: baseTotal > 0 ? ((base[3] ?? 0) + (base[4] ?? 0)) / baseTotal : zones.threePointTarget,
-      driveRate: zones.driveRate,
-      base,
-      actionPickTables,
-    });
-    twoPointAnchor.set(key, twoPointAnchorFactor(player, profile, blend));
+    let byScales = tacticalZonePrepCache.get(zones);
+    if (byScales === undefined) {
+      byScales = new WeakMap();
+      tacticalZonePrepCache.set(zones, byScales);
+    }
+    let transformed = byScales.get(scales);
+    if (transformed === undefined) {
+      // Opponent paint protection shifts the diet for real; the offense's own
+      // scheme tilt is mean-centered so it redistributes within 2PT/3PT groups
+      // without double-counting tendencies that already encode the scheme.
+      const afterFaced = new Array<number>(5);
+      for (let zoneIndex = 0; zoneIndex < 5; zoneIndex += 1) {
+        afterFaced[zoneIndex] = (zones.base[zoneIndex] ?? 0) * (facedScale[zoneIndex] ?? 1);
+      }
+      const facedThreeShare = threeShareOf(afterFaced);
+      const ownScaled = new Array<number>(5);
+      for (let zoneIndex = 0; zoneIndex < 5; zoneIndex += 1) {
+        ownScaled[zoneIndex] = (afterFaced[zoneIndex] ?? 0) * (ownScale[zoneIndex] ?? 1);
+      }
+      const base = rescaleZoneWeights(ownScaled, facedThreeShare);
+      const blendAfterFaced = new Array<number>(5);
+      for (let zoneIndex = 0; zoneIndex < 5; zoneIndex += 1) {
+        blendAfterFaced[zoneIndex] = (zones.blend[zoneIndex] ?? 0) * (facedScale[zoneIndex] ?? 1);
+      }
+      const blendOwnScaled = new Array<number>(5);
+      for (let zoneIndex = 0; zoneIndex < 5; zoneIndex += 1) {
+        blendOwnScaled[zoneIndex] = (blendAfterFaced[zoneIndex] ?? 0) * (ownScale[zoneIndex] ?? 1);
+      }
+      const blend = normalized(rescaleZoneWeights(blendOwnScaled, threeShareOf(blendAfterFaced)));
+      const baseTotal = totalOf(base);
+      const actionPickTables = {} as Record<ActionType, ZonePrep['actionPickTables'][ActionType]>;
+      for (let actionIndex = 0; actionIndex < ACTION_TYPES.length; actionIndex += 1) {
+        const action = ACTION_TYPES[actionIndex]!;
+        const weights = base.slice();
+        weights[0] = (weights[0] ?? 0) * (action === 'transition' ? 1.1 : action === 'postUp' ? 1.02 : 1);
+        if (action === 'isolation' || action === 'pickAndRoll') {
+          weights[0] = weights[0]! * (0.9 + Math.min(40, zones.driveRate) / 100);
+        }
+        weights[1] = (weights[1] ?? 0) * (action === 'postUp' ? 1.05 : 1);
+        const clamped = new Array<number>(weights.length);
+        let total = 0;
+        for (let zoneIndex = 0; zoneIndex < weights.length; zoneIndex += 1) {
+          const value = Math.max(0, weights[zoneIndex] ?? 0);
+          clamped[zoneIndex] = value;
+          total += value;
+        }
+        actionPickTables[action] = { weights: clamped, total };
+      }
+      transformed = {
+        blend,
+        threePointTarget: baseTotal > 0 ? ((base[3] ?? 0) + (base[4] ?? 0)) / baseTotal : zones.threePointTarget,
+        driveRate: zones.driveRate,
+        base,
+        actionPickTables,
+      };
+      byScales.set(scales, transformed);
+    }
+    zonePrep.set(key, transformed);
+    twoPointAnchor.set(key, twoPointAnchorFactor(player, profile, transformed.blend));
   }
   return { ...prep, zonePrep, twoPointAnchor };
 }
@@ -371,23 +521,28 @@ function withTacticalZonePrep(
 function adjustedPassProbabilities(passP: ReadonlyMap<string, readonly number[]>): Map<string, number[]> {
   const adjusted = new Map<string, number[]>();
   for (const [key, values] of passP) {
-    adjusted.set(
-      key,
-      values.map((value) => Math.min(1, Math.max(0.05, value + BALL_MOVEMENT_PASS_DELTA))),
-    );
+    const next = new Array<number>(values.length);
+    for (let index = 0; index < values.length; index += 1) {
+      next[index] = Math.min(1, Math.max(0.05, (values[index] ?? 0) + BALL_MOVEMENT_PASS_DELTA));
+    }
+    adjusted.set(key, next);
   }
   return adjusted;
 }
 
-function scaled(values: readonly number[], scale: readonly number[]): number[] {
-  return values.map((value, index) => value * (scale[index] ?? 1));
-}
-
 function totalOf(values: readonly number[]): number {
-  return values.reduce((sum, value) => sum + value, 0);
+  let total = 0;
+  for (let index = 0; index < values.length; index += 1) total += values[index] ?? 0;
+  return total;
 }
 
 function normalized(values: readonly number[]): number[] {
   const total = totalOf(values);
-  return total > 0 ? values.map((value) => value / total) : [...values];
+  const result = new Array<number>(values.length);
+  if (total > 0) {
+    for (let index = 0; index < values.length; index += 1) result[index] = (values[index] ?? 0) / total;
+  } else {
+    for (let index = 0; index < values.length; index += 1) result[index] = values[index] ?? 0;
+  }
+  return result;
 }

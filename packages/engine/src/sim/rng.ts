@@ -5,24 +5,25 @@ export interface WeightedPickTable {
   readonly total: number;
 }
 export function buildWeightedPickTable(weights: readonly number[]): WeightedPickTable {
-  const clamped: number[] = [];
+  const clamped = new Array<number>(weights.length);
   let total = 0;
-  for (const weight of weights) {
+  for (let index = 0; index < weights.length; index += 1) {
+    const weight = weights[index];
     if (typeof weight !== 'number' || !Number.isFinite(weight)) {
       throw new Error('weightedPick: weights must be finite numbers');
     }
     const value = Math.max(0, weight);
-    clamped.push(value);
+    clamped[index] = value;
     total += value;
   }
   return { weights: clamped, total };
 }
 export function buildTrustedWeightedPickTable(weights: readonly number[]): WeightedPickTable {
-  const clamped: number[] = [];
+  const clamped = new Array<number>(weights.length);
   let total = 0;
-  for (const weight of weights) {
-    const value = Math.max(0, weight);
-    clamped.push(value);
+  for (let index = 0; index < weights.length; index += 1) {
+    const value = Math.max(0, weights[index] ?? 0);
+    clamped[index] = value;
     total += value;
   }
   return { weights: clamped, total };

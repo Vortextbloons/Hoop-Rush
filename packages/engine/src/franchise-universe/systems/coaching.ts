@@ -67,10 +67,7 @@ const PREP_META: Readonly<Record<FranchisePrepId, { readonly label: string; read
     label: 'Stay Home on Shooters',
     description: 'Chase shooters off the line; concedes paint touches and driving lanes.',
   },
-  'pack-the-paint': {
-    label: 'Pack the Paint',
-    description: 'Wall off the rim and post; concedes clean catch-and-shoot threes.',
-  },
+  'pack-the-paint': { label: 'Pack the Paint', description: 'Wall off the rim and post; concedes clean catch-and-shoot threes.' },
   'attack-weak-link': {
     label: 'Attack the Weak Link',
     description: 'Hunt the weakest perimeter defender every trip; fails against elite, connected defenses.',
@@ -385,10 +382,26 @@ export function pickClosingFive(roster: readonly UniversePlayer[], style: Closin
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
       compareIds(left.playerId, right.playerId),
   );
-  if (style !== 'small-ball') return sorted.slice(0, 5).map((player) => player.playerId);
+  // Cornerstone guarantee: the team's best offensive player always closes.
+  // A defense-first or small-ball unit that benches the franchise creator
+  // for the whole fourth quarter erased real scoring-title minutes.
+  const cornerstone = [...roster].sort(
+    (left, right) =>
+      offensiveScore(right) - offensiveScore(left) ||
+      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+      compareIds(left.playerId, right.playerId),
+  )[0]!;
+  if (style !== 'small-ball') {
+    const picked = [cornerstone];
+    for (const player of sorted) {
+      if (picked.length >= 5) break;
+      if (player.playerId !== cornerstone.playerId) picked.push(player);
+    }
+    return picked.map((player) => player.playerId);
+  }
   // Keep at most one traditional big in the small-ball unit when possible.
-  const picked: UniversePlayer[] = [];
-  let bigs = 0;
+  const picked: UniversePlayer[] = [cornerstone];
+  let bigs = cornerstone.positions.playable.includes('C') || cornerstone.positions.playable.includes('PF') ? 1 : 0;
   for (const player of sorted) {
     if (picked.length >= 5) break;
     const big = player.positions.playable.includes('C') || player.positions.playable.includes('PF');
@@ -598,9 +611,15 @@ export function createCoachingGameExperiment(input: CoachingGameInput): Universe
     return 'small-ball';
   };
 
+  let cachedPlayersRef: UniverseState['players'] | null = null;
+  let cachedStatePlayers: Map<string, UniversePlayer> | null = null;
   const rosterForContext = (context: FullCourtCoachContext, side: 0 | 1): UniversePlayer[] => {
     const entries = side === 0 ? context.homeRoster : context.awayRoster;
-    const statePlayers = new Map<string, UniversePlayer>(input.state.players.map((player) => [player.playerId, player]));
+    if (cachedStatePlayers === null || cachedPlayersRef !== input.state.players) {
+      cachedPlayersRef = input.state.players;
+      cachedStatePlayers = new Map<string, UniversePlayer>(input.state.players.map((player) => [player.playerId, player]));
+    }
+    const statePlayers = cachedStatePlayers;
     const result: UniversePlayer[] = [];
     const fouls = side === 0 ? context.homeFouls : context.awayFouls;
     for (const entry of entries) {

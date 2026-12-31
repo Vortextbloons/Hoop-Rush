@@ -39,6 +39,20 @@
     }
   }
 
+  function verdictTone(verdict: DraftRecapPick['verdict']): 'positive' | 'primary' | 'neutral' | 'negative' {
+    switch (verdict) {
+      case 'Steal':
+      case 'Solid value':
+        return 'positive';
+      case 'Slight reach':
+        return 'neutral';
+      case 'Reach':
+        return 'negative';
+      case 'Fair':
+        return 'primary';
+    }
+  }
+
   function developmentDelta(pick: DraftRecapPick): string | null {
     if (pick.currentOverall === null) return null;
     const delta = pick.currentOverall - pick.trueOverall;
@@ -80,6 +94,9 @@
                 {draftClass.picks.length}
                 {draftClass.picks.length === 1 ? 'pick' : 'picks'}
               </span>
+              {#if draftClass.classVerdict !== null}
+                <span class="text-xs font-bold text-[var(--hs-gold-bright)]">{draftClass.classVerdict}</span>
+              {/if}
             </div>
             {#if draftClass.bestPick !== null}
               <span class="hs-draft-best inline-flex flex-wrap items-center text-[var(--hs-muted)] hs-type-label">
@@ -152,6 +169,9 @@
     <span>{pick.currentOverall === null ? 'draft OVR' : 'current OVR'}</span>
   </span>
   <span class="hs-draft-pick-side">
+    {#if pick.verdict !== 'Fair'}
+      <Badge tone={verdictTone(pick.verdict)}>{pick.verdict}</Badge>
+    {/if}
     <Badge tone={statusTone(pick.status)}>{statusLabel(pick.status)}</Badge>
     <span class="hs-draft-pick-delta text-[var(--hs-dim)] hs-type-micro tabular-nums whitespace-nowrap">
       {#if delta !== null}

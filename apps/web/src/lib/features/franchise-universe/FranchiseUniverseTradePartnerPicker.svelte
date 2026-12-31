@@ -17,6 +17,7 @@
     teamIdentityOf,
   } from './universe-presentation.js';
   import { teamRecordLabelOf, type TeamRecord } from './universe-trade.js';
+  import type { RivalIntel } from './universe-rival-intel.ts';
 
   let {
     teams,
@@ -30,6 +31,7 @@
     payrollByTeamId = undefined,
     scenarioId = undefined,
     hotTeamIds = undefined,
+    intelByTeamId = undefined,
     trigger = 'button',
     open: openProp = undefined,
     onOpenChange = undefined,
@@ -46,6 +48,8 @@
     payrollByTeamId?: ReadonlyMap<string, number> | undefined;
     scenarioId?: string | undefined;
     hotTeamIds?: ReadonlySet<string> | undefined;
+    /** Rival front-office briefing per team, shown on tiles and the selected partner. */
+    intelByTeamId?: ReadonlyMap<string, RivalIntel> | undefined;
     /** 'none' renders no inline trigger — the caller opens the dialog itself. */
     trigger?: 'button' | 'none';
     /** Controlled open state; falls back to internal state when omitted. */
@@ -151,6 +155,20 @@
         <p class="partner-picker-note">{note}</p>
       {/if}
     </div>
+
+    {#if selectedTeam !== null}
+      {@const intel = intelByTeamId?.get(selectedTeam.teamId)}
+      {#if intel !== undefined}
+        <div class="partner-intel" aria-label={`Front-office briefing for ${selectedTeam.displayName}`}>
+          <p class="partner-intel-head">
+            {selectedTeam.abbreviation} — {intel.headline}
+          </p>
+          {#each intel.lines as line (line)}
+            <p class="partner-intel-line">{line}</p>
+          {/each}
+        </div>
+      {/if}
+    {/if}
   </section>
 {/if}
 
@@ -209,6 +227,7 @@
         {@const capTier = capTierByTeamId?.get(team.teamId) ?? null}
         {@const payroll = payrollByTeamId?.get(team.teamId)}
         {@const isHot = hotTeamIds?.has(team.teamId) ?? false}
+        {@const intel = intelByTeamId?.get(team.teamId)}
         <Button
           variant="surface"
           class="partner-tile"
@@ -246,6 +265,11 @@
                 {gmPersonalityLabel(team.gmPersonality)} GM
               </Badge>
             </span>
+            {#if intel !== undefined}
+              <span class="partner-tile-intel" data-urgency={intel.urgency} title={intel.lines.join(' ')}>
+                {intel.headline}{intel.lines[0] !== undefined ? ` · ${intel.lines[0]}` : ''}
+              </span>
+            {/if}
           </span>
           {#if active}
             <span class="partner-tile-check" aria-hidden="true">
@@ -367,6 +391,51 @@
     color: var(--hs-muted, #a8b0be);
     font-size: 0.72rem;
     line-height: 1.35;
+  }
+
+  .partner-intel {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.45rem;
+    background: rgb(10 13 18 / 0.72);
+  }
+
+  .partner-intel-head {
+    margin: 0;
+    color: var(--hs-ink, #f3f1eb);
+    font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .partner-intel-line {
+    margin: 0;
+    color: var(--hs-muted, #a8b0be);
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
+
+  .partner-tile-intel {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--hs-muted, #a8b0be);
+    font-size: 0.66rem;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .partner-tile-intel[data-urgency='seller'] {
+    color: var(--trade-gold, #ffda46);
+  }
+
+  .partner-tile-intel[data-urgency='buyer'] {
+    color: #7dd3fc;
   }
 
   :global(.partner-picker-dialog) {

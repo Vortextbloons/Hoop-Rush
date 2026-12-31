@@ -1,4 +1,18 @@
-export { PROGRESSION_SKILL_FAMILIES, SKILL_FAMILY_RATINGS, progressionBaseDelta, skillFamilyScores } from './families.ts';
+export {
+  GROWTH_FAMILY_RATINGS,
+  GROWTH_FAMILY_STREAM,
+  PROGRESSION_GROWTH_FAMILIES,
+  PROGRESSION_MAX_YEARLY_GAIN,
+  PROGRESSION_MAX_YEARLY_LOSS,
+  PROGRESSION_SKILL_FAMILIES,
+  SKILL_FAMILY_RATINGS,
+  growthFamilyScores,
+  progressionBaseDelta,
+  progressionGrowthBaseDelta,
+  progressionSoftCapFactor,
+  skillFamilyScores,
+  type GrowthFamily,
+} from './families.ts';
 export {
   assignProgressionTrajectory,
   careerPotentialOverall,

@@ -52,6 +52,7 @@
     'next-game': 'Applies from the next game',
     'next-new-injury': 'Applies to the next new injury',
     'next-market-check': 'Applies at the next market check',
+    'next-progression': 'Applies from the next progression phase',
   };
 
   const CATEGORY_DESCRIPTIONS: Readonly<Record<UniverseSettingDefinition['category'], { setup: string; save: string }>> = {
@@ -207,8 +208,8 @@
       </div>
     </div>
     <Dialog.Description class="us-desc">
-      Seven rules for careers, health and trade offers — the same balance for you and every CPU team where it applies. The middle of each
-      slider is today's game; push a rule either way and the season will feel it.
+      {UNIVERSE_SETTING_DEFINITIONS.length} rules for careers, health and trade offers — the same balance for you and every CPU team where it
+      applies. The middle of each slider is today's game; push a rule either way and the season will feel it.
     </Dialog.Description>
   {/snippet}
 

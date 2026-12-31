@@ -1,9 +1,9 @@
-import { seasonDigestHex, seedSchema, type Seed } from '@hoop-rush/data-contracts';
+import { seasonDigestHex, type Seed } from '@hoop-rush/data-contracts';
 
 const UNIVERSE_SEED_ROOT = 'hoop-rush-hot-seat-v1';
 
 function universeSeed(...parts: readonly (string | number)[]): Seed {
-  return seedSchema.parse(seasonDigestHex([UNIVERSE_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000')));
+  return seasonDigestHex([UNIVERSE_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000')) as Seed;
 }
 
 export function universeGameSeed(runSeed: Seed, seasonYear: number, gameId: string): Seed {

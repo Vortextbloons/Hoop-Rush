@@ -61,5 +61,10 @@ export function stealProbability(stealAbility: number, profile: EraSimulationPro
   return Math.min(0.9, Math.max(0.3, p));
 }
 export function stealerWeights(defense: SimulationTeam): number[] {
-  return defense.players.map((d) => Math.max(0.5, d.ratings.steal * (0.6 + d.tendencies.stealAttemptRate / 20)));
+  const weights = new Array<number>(defense.players.length);
+  for (let index = 0; index < defense.players.length; index += 1) {
+    const d = defense.players[index]!;
+    weights[index] = Math.max(0.5, d.ratings.steal * (0.6 + d.tendencies.stealAttemptRate / 20));
+  }
+  return weights;
 }

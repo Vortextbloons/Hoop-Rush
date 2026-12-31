@@ -32,7 +32,9 @@ export function rebounderWeights(
   weightScale?: (player: SimulationPlayer) => number,
 ): number[] {
   const rating = offensive ? 'offensiveRebound' : 'defensiveRebound';
-  return team.players.map((p) => {
+  const weights = new Array<number>(team.players.length);
+  for (let index = 0; index < team.players.length; index += 1) {
+    const p = team.players[index]!;
     const authoritative = evidenceOf?.(p)?.isAuthoritative('rebound-weights') ?? false;
     const anchors = authoritative ? undefined : p.anchors;
     const heightContribution = p.heightInches === null ? 0 : Math.max(0, p.heightInches - 72) * 0.8;
@@ -52,6 +54,7 @@ export function rebounderWeights(
       evidenceScale += confidence * (rateRatio - 1);
     }
     const weight = p.ratings[rating] * crash * evidenceScale + p.ratings.vertical * 0.25 + heightContribution + weightContribution;
-    return Math.max(0.5, weight) * responsibility * scale;
-  });
+    weights[index] = Math.max(0.5, weight) * responsibility * scale;
+  }
+  return weights;
 }

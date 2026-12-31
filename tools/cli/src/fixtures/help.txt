@@ -186,6 +186,21 @@ Commands:
                            done
                          (repeat with bkn-2013, sas-2023, det-2023; a fired outcome is a
                          legitimate terminal result, not a lab failure)
+  lab universe-stress    Franchise Universe stress tests through the shipped
+                         Universe harness (real Franchise seasons 2012-13..2026-27
+                         from the Universe catalog; older seasons via the season
+                         draft catalog), stopped at regular-season end: league
+                         scoring environment, top-10 PPG leaderboard, standings,
+                         and prompt pass/fail checks. No trades are attempted.
+                         --league <seasonKey|custom|wild|all>  Season to sim
+                                              (default 2018-19), a synthetic 30-team
+                                              3-archetype lab (custom), the six wild
+                                              torture lineups as 8 Universe teams (wild),
+                                              or every run (all)
+                         --seed <n|hex>       Run seed (folder default 1)
+                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
+                         --catalog <path>     Franchise Universe historical catalog
+                                              (default apps/web/static/data/franchise-universe/catalog.json)
   lab dynamics           Controlled A/B dynamics tests (LeBron/Nash/Jokic/Curry
                          spacing/usage-cannibalization/defense-anchor/torture lineups):
                          fixed shells with one swapped slot, every variant against

@@ -5,6 +5,7 @@ import type {
   PickProtection,
   SeasonDraftCandidate,
   SeasonKey,
+  UniverseAutomationSettings,
   UniverseDestinyMode,
   UniverseSettings,
 } from '@hoop-rush/data-contracts';
@@ -133,4 +134,6 @@ export interface CreateHotSeatScenarioStateInput {
   readonly destiny?: UniverseDestinyMode;
   /** Resolved Universe Settings; wins over the legacy fields above. */
   readonly settings?: UniverseSettings;
+  /** Staff delegation preset chosen at creation; merged over the manual defaults. */
+  readonly automation?: Partial<UniverseAutomationSettings>;
 }

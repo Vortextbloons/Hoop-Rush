@@ -8,6 +8,7 @@ import {
   type FranchiseUniverseCoaching,
   type UniverseDraftAsset,
   type UniverseHeader,
+  type UniverseAutomationSettings,
   type UniverseHealthSettings,
   type UniverseSettings,
   type HotSeatMandate,
@@ -58,6 +59,8 @@ export interface CreateUniverseBaseStateInput {
   readonly healthSettings?: UniverseHealthSettings;
   /** Resolved Universe Settings, materialized on the new save when supplied by a variant builder. */
   readonly universeSettings?: UniverseSettings;
+  /** Staff delegation preset chosen at creation; merged over the manual defaults. */
+  readonly automation?: Partial<UniverseAutomationSettings>;
   /**
    * Persisted mood/chemistry + demand pipeline. Defaults on for new runs;
    * pass false to reproduce legacy derived-only behavior (headless lab
@@ -332,6 +335,7 @@ export function syncUniverseCoaching(state: UniverseState): void {
       : { offseasonProgram: coaching.offseasonProgram }),
     ...(coaching.schemeId === undefined ? {} : { schemeId: coaching.schemeId }),
     ...(coaching.prepId === undefined ? {} : { prepId: coaching.prepId }),
+    ...(coaching.schemeFitByTeam === undefined ? {} : { schemeFitByTeam: coaching.schemeFitByTeam }),
   };
   // Promises follow the player only while they remain on the promising team.
   if (state.rolePromises !== undefined) {
@@ -433,7 +437,7 @@ export function createUniverseBaseState(input: CreateUniverseBaseStateInput): Un
     injuryEvents: [],
     healthSettings: input.healthSettings ?? { ...UNIVERSE_DEFAULT_HEALTH_SETTINGS },
     ...(input.universeSettings === undefined ? {} : { universeSettings: { ...input.universeSettings } }),
-    automation: { ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS },
+    automation: { ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS, ...(input.automation ?? {}) },
     buyouts: [],
     freeAgentPlayers: [],
     hardCapLocks: [],

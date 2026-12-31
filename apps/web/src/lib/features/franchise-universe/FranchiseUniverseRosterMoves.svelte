@@ -7,13 +7,7 @@
     UNIVERSE_TWO_WAY_GAME_LIMIT,
     UNIVERSE_TWO_WAY_MAX,
   } from '@hoop-rush/data-contracts';
-  import {
-    buyoutTermsFor,
-    rosterCountsForTeam,
-    rosterSlotOf,
-    twoWayConversionReason,
-    twoWayEligibilityReason,
-  } from '@hoop-rush/engine';
+  import { buyoutTermsFor, rosterCountsForTeam, rosterSlotOf, twoWayConversionReason, twoWayEligibilityReason } from '@hoop-rush/engine';
   import { ArrowLeftRight, Clock, Lock, Search, UserPlus } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';

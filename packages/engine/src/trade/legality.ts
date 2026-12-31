@@ -279,6 +279,177 @@ function structuralViolations(snapshot: TradeLeagueSnapshot, proposal: TradeProp
   return violations;
 }
 
+/**
+ * Fast legality-only path used by trade search: mirrors `validateTrade`'s
+ * accept/reject decision without building violation messages or result
+ * objects, and exits on the first failed check.
+ */
+export function isTradeProposalLegal(
+  snapshot: TradeLeagueSnapshot,
+  proposal: TradeProposal,
+  thresholds?: TradeApronThresholds,
+  assumeValidStructure = false,
+): boolean {
+  const data = structuralDataFor(snapshot);
+  const { payrollByTeam, teamById, playerById, assetOwnerById } = data;
+  const sides = proposal.sides;
+  if (!assumeValidStructure) {
+    let exchangeCount = 0;
+    for (let sideIndex = 0; sideIndex < sides.length; sideIndex += 1) {
+      const side = sides[sideIndex]!;
+      exchangeCount += side.playerIds.length + side.assetIds.length;
+      if (!teamById.has(side.teamId)) return false;
+      for (let prior = 0; prior < sideIndex; prior += 1) {
+        if (sides[prior]!.teamId === side.teamId) return false;
+      }
+    }
+    if (exchangeCount === 0) return false;
+
+    const seenPlayerIds: string[] = [];
+    const seenAssetIds: string[] = [];
+    for (let sideIndex = 0; sideIndex < sides.length; sideIndex += 1) {
+      const side = sides[sideIndex]!;
+      const playerIds = side.playerIds;
+      for (let i = 0; i < playerIds.length; i += 1) {
+        const playerId = playerIds[i]!;
+        for (let prior = 0; prior < seenPlayerIds.length; prior += 1) {
+          if (seenPlayerIds[prior] === playerId) return false;
+        }
+        seenPlayerIds.push(playerId);
+        const player = playerById.get(playerId);
+        if (player === undefined || player.teamId !== side.teamId || player.contract.noTradeClause === true) return false;
+      }
+      const assetIds = side.assetIds;
+      for (let i = 0; i < assetIds.length; i += 1) {
+        const assetId = assetIds[i]!;
+        for (let prior = 0; prior < seenAssetIds.length; prior += 1) {
+          if (seenAssetIds[prior] === assetId) return false;
+        }
+        seenAssetIds.push(assetId);
+        const owner = assetOwnerById.get(assetId);
+        if (owner === undefined || owner !== side.teamId) return false;
+      }
+    }
+  }
+
+  const resolvedThresholds = thresholds ?? snapshot.apronThresholds ?? DEFAULT_TRADE_APRON_THRESHOLDS;
+  const frozenAssetIds = snapshot.frozenPickAssetIds;
+  const frozenCount = assumeValidStructure || frozenAssetIds === undefined ? 0 : frozenAssetIds.length;
+  for (let sideIndex = 0; sideIndex < sides.length; sideIndex += 1) {
+    const side = sides[sideIndex]!;
+    const otherSide = sides[tradePredecessorIndex(sides.length, sideIndex)]!;
+    const team = teamById.get(side.teamId)!;
+
+    let outgoingSalaryDollars = 0;
+    let largestOutgoingSalary = -1;
+    let outgoingPlayersCount = 0;
+    for (let i = 0; i < side.playerIds.length; i += 1) {
+      const player = playerById.get(side.playerIds[i]!);
+      if (player === undefined) continue;
+      outgoingPlayersCount += 1;
+      const salary = player.contract.salaryDollars;
+      outgoingSalaryDollars += salary;
+      if (salary > largestOutgoingSalary) largestOutgoingSalary = salary;
+    }
+    let incomingSalaryDollars = 0;
+    let incomingPlayersCount = 0;
+    for (let i = 0; i < otherSide.playerIds.length; i += 1) {
+      const player = playerById.get(otherSide.playerIds[i]!);
+      if (player === undefined) continue;
+      incomingPlayersCount += 1;
+      incomingSalaryDollars += player.contract.salaryDollars;
+    }
+
+    const payrollDollars = payrollByTeam.get(side.teamId) ?? 0;
+    const projectedPayrollDollars = payrollDollars - outgoingSalaryDollars + incomingSalaryDollars;
+    const tier = tierForProjectedPayroll(projectedPayrollDollars, resolvedThresholds);
+    if (incomingSalaryDollars > 0) {
+      if (
+        tier === 'second-apron' &&
+        incomingPlayersCount > 0 &&
+        outgoingPlayersCount > 1 &&
+        incomingSalaryDollars > largestOutgoingSalary
+      ) {
+        return false;
+      }
+      let allowedIncomingDollars: number;
+      if (tier === 'below-first-apron') {
+        const capSpaceAvailableDollars = Math.max(0, resolvedThresholds.salaryCapDollars - (payrollDollars - outgoingSalaryDollars));
+        const expandedLimit = expandedMatchingLimit(outgoingSalaryDollars);
+        allowedIncomingDollars = Math.max(expandedLimit, capSpaceAvailableDollars);
+      } else {
+        allowedIncomingDollars = outgoingSalaryDollars;
+      }
+      if (incomingSalaryDollars > allowedIncomingDollars) return false;
+    }
+
+    if (side.assetIds.length === 0) continue;
+    if (frozenCount > 0) {
+      for (let i = 0; i < side.assetIds.length; i += 1) {
+        if (frozenAssetIds?.includes(side.assetIds[i]!) === true) return false;
+      }
+    }
+    let hasOwnedFirstRound = false;
+    for (let i = 0; i < team.draftAssets.length; i += 1) {
+      const asset = team.draftAssets[i]!;
+      if (asset.kind !== 'pick' || asset.round !== 1) continue;
+      for (let j = 0; j < side.assetIds.length; j += 1) {
+        if (side.assetIds[j] === asset.assetId) {
+          hasOwnedFirstRound = true;
+          break;
+        }
+      }
+      if (hasOwnedFirstRound) break;
+    }
+    if (!hasOwnedFirstRound) continue;
+    const otherTeam = teamById.get(otherSide.teamId);
+    let maxOwnedFirstYear = snapshot.seasonYear;
+    const outgoingYears: number[] = [];
+    const remainingYears: number[] = [];
+    for (let i = 0; i < team.draftAssets.length; i += 1) {
+      const asset = team.draftAssets[i]!;
+      if (asset.kind !== 'pick' || asset.round !== 1) continue;
+      if (asset.year > maxOwnedFirstYear) maxOwnedFirstYear = asset.year;
+      let outgoing = false;
+      for (let j = 0; j < side.assetIds.length; j += 1) {
+        if (side.assetIds[j] === asset.assetId) {
+          outgoing = true;
+          break;
+        }
+      }
+      if (outgoing) outgoingYears.push(asset.year);
+      else remainingYears.push(asset.year);
+    }
+    if (otherTeam !== undefined) {
+      for (let i = 0; i < otherTeam.draftAssets.length; i += 1) {
+        const asset = otherTeam.draftAssets[i]!;
+        if (asset.kind !== 'pick' || asset.round !== 1) continue;
+        for (let j = 0; j < otherSide.assetIds.length; j += 1) {
+          if (otherSide.assetIds[j] === asset.assetId) {
+            remainingYears.push(asset.year);
+            break;
+          }
+        }
+      }
+    }
+    for (let i = 0; i < outgoingYears.length; i += 1) {
+      const year = outgoingYears[i]!;
+      for (let step = 0; step < 2; step += 1) {
+        const startYear = step === 0 ? year - 1 : year;
+        if (startYear <= snapshot.seasonYear || startYear + 1 > maxOwnedFirstYear) continue;
+        let hasStart = false;
+        let hasNext = false;
+        for (let r = 0; r < remainingYears.length; r += 1) {
+          if (remainingYears[r] === startYear) hasStart = true;
+          else if (remainingYears[r] === startYear + 1) hasNext = true;
+        }
+        if (!hasStart && !hasNext) return false;
+      }
+    }
+  }
+  return true;
+}
+
 export function validateTrade(
   snapshot: TradeLeagueSnapshot,
   proposal: TradeProposal,

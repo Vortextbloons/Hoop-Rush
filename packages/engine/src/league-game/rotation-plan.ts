@@ -15,6 +15,7 @@ import {
   FULL_COURT_GARBAGE_TIME_LATE_WINDOW_SECONDS,
   FULL_COURT_GARBAGE_TIME_MARGIN,
   FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS,
+  FULL_COURT_GARBAGE_WORKLOAD_FRACTION,
   FULL_COURT_HALFTIME_RECOVERY,
   FULL_COURT_MAX_PLAYER_MINUTES,
   FULL_COURT_MAX_PLAYER_SECONDS,
@@ -525,15 +526,19 @@ export function isClosingWindow(context: FullCourtRotationContext): boolean {
   );
 }
 
-function benchCandidates(snapshot: FullCourtRotationSnapshot, excluded?: (index: number) => boolean): number[] {
-  const onCourt = new Set(snapshot.slots);
+function benchCandidates(snapshot: FullCourtRotationSnapshot, hardCapPeriod?: number): number[] {
+  const slots = snapshot.slots;
+  let activeMask = 0;
+  for (let slot = 0; slot < slots.length; slot += 1) activeMask |= 1 << slots[slot]!;
   const result: number[] = [];
   for (let index = 0; index < snapshot.plan.roster.length; index += 1) {
-    if (onCourt.has(index)) continue;
+    if ((activeMask & (1 << index)) !== 0) continue;
     if (snapshot.plan.available[index] !== true) continue;
     if (snapshot.injured?.[index] === true) continue;
     if ((snapshot.fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT) continue;
-    if (excluded?.(index) === true) continue;
+    if (hardCapPeriod !== undefined && fullCourtHardCapReached(snapshot.plan, index, snapshot.playedSeconds[index] ?? 0, hardCapPeriod)) {
+      continue;
+    }
     result.push(index);
   }
   return result;
@@ -620,10 +625,10 @@ function withScorerCoverage(
   snapshot: FullCourtRotationSnapshot,
   decision: Extract<FullCourtSubstitutionDecision, { kind: 'swap' }>,
   allowedIncoming?: ReadonlySet<number>,
-  excluded?: (index: number) => boolean,
+  hardCapPeriod?: number,
 ): FullCourtSubstitutionDecision | null {
   if (!benchesLastScorer(snapshot, decision.outIndex, decision.inIndex)) return decision;
-  const candidates = benchCandidates(snapshot, excluded).filter(
+  const candidates = benchCandidates(snapshot, hardCapPeriod).filter(
     (index) => snapshot.plan.scorerIndices.includes(index) && (allowedIncoming === undefined || allowedIncoming.has(index)),
   );
   const replacement = pickFreshest(snapshot, candidates, FULL_COURT_SEVERE_FATIGUE_ENERGY);
@@ -640,9 +645,7 @@ export function planSubstitution(
   _retiredRuleState?: unknown,
 ): FullCourtSubstitutionDecision {
   void _retiredRuleState;
-  const atHardCap = (index: number): boolean =>
-    fullCourtHardCapReached(snapshot.plan, index, snapshot.playedSeconds[index] ?? 0, context.period);
-  const bench = benchCandidates(snapshot, atHardCap);
+  const bench = benchCandidates(snapshot, context.period);
 
   for (const [slot, outIndex] of snapshot.slots.entries()) {
     if (snapshot.injured?.[outIndex] !== true) continue;
@@ -666,7 +669,7 @@ export function planSubstitution(
   }
 
   for (const [slot, outIndex] of snapshot.slots.entries()) {
-    if (!atHardCap(outIndex)) continue;
+    if (!fullCourtHardCapReached(snapshot.plan, outIndex, snapshot.playedSeconds[outIndex] ?? 0, context.period)) continue;
     if (!mayLeave(snapshot, outIndex)) continue;
     const candidates = slotCandidatesFor(snapshot, slot, bench);
     const byNeed = pickHighestNeed(snapshot, candidates);
@@ -697,6 +700,7 @@ export function planSubstitution(
     let outIndex = -1;
     for (const [slot, index] of snapshot.slots.entries()) {
       if (!mayLeave(snapshot, index) || !core.has(index)) continue;
+      if ((snapshot.playedSeconds[index] ?? 0) < FULL_COURT_GARBAGE_WORKLOAD_FRACTION * (snapshot.plan.targetSeconds[index] ?? 0)) continue;
       if (outIndex === -1 || priorityOf(snapshot, index) > priorityOf(snapshot, outIndex)) {
         outSlot = slot;
         outIndex = index;
@@ -748,7 +752,7 @@ export function planSubstitution(
         snapshot,
         { kind: 'swap', slot: outSlot, outIndex, inIndex: incoming, reason: 'closing-five' },
         new Set(closing),
-        atHardCap,
+        context.period,
       );
       if (covered === null) break;
       return covered;
@@ -790,7 +794,7 @@ export function planSubstitution(
           snapshot,
           { kind: 'swap', slot: outSlot, outIndex, inIndex: incoming, reason: 'minute-target' },
           undefined,
-          atHardCap,
+          context.period,
         );
         if (covered !== null) return covered;
       }
@@ -820,7 +824,7 @@ export function planSubstitution(
     snapshot,
     { kind: 'swap', slot: tiredSlot, outIndex: tiredIndex, inIndex: fresh, reason: 'fatigue' },
     undefined,
-    atHardCap,
+    context.period,
   );
   return covered ?? { kind: 'none' };
 }

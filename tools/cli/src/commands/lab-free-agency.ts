@@ -1,6 +1,5 @@
 import {
   buildStarPatienceStressTest,
-  buildTradeLeagueSnapshot,
   expectedMarketSalaryDollars,
   formatOffseasonMoneyCompact,
   OFFSEASON_CONTRACT_TYPE_LABELS,
@@ -8,8 +7,6 @@ import {
   OFFSEASON_WAVE_LABELS,
   runOffseasonFreeAgency,
   STAR_PATIENCE_BAND_LABELS,
-  tradeProspectsFromDraftCatalog,
-  tradeSeasonKey,
 } from '@hoop-rush/engine';
 import {
   franchiseAbbreviation,
@@ -28,8 +25,6 @@ import {
   offseasonSigningToolSchema,
   offseasonWaveSummarySchema,
   playerIdSchema,
-  seedFromString,
-  seedSchema,
   starPatienceCheckSchema,
   starPatienceEventSchema,
   starPatienceTimelineSchema,
@@ -64,7 +59,7 @@ function compareStrings(left: string, right: string): number {
 
 export function buildFreeAgencyLabState(args: { season?: string; seed?: string }): FreeAgencyLabState {
   const base = buildLabLeagueBase(args, 'hoop-free-agency-lab-seed');
-  const { packaged, catalog, seasonYear, seed, snapshot } = base;
+  const { seasonYear, seed, snapshot } = base;
   const result = runOffseasonFreeAgency(snapshot, { seed, seasonYear });
   const subjectPlayer = [...snapshot.players].sort((left, right) => {
     if (right.overall !== left.overall) return right.overall - left.overall;

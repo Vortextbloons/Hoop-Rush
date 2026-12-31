@@ -5,6 +5,7 @@ import {
   seedFromString,
   seedSchema,
   hoopRushManifestSchema,
+  universeCommandResultSchema,
   universeStateSchema,
   universeWorkerMessageSchema,
   verifySha256,
@@ -336,11 +337,24 @@ export class UniverseWorkerCore {
       const fields = await this.executeRequest(request);
       this.throwIfCancelled(request.requestId);
       const parseStart = perf === null ? 0 : workerNowMs();
-      const message = universeWorkerMessageSchema.parse({
-        schemaVersion: UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
-        requestId: request.requestId,
-        ...fields,
-      });
+      // Dispatched states are produced by the engine (and persisted states are
+      // validated on load; created states are validated at creation). Parsing
+      // the full 2-10MB state schema again here would clone and validate the
+      // whole payload on the worker for every command. Validate the small
+      // result envelope instead and keep the state object identity intact.
+      const message: UniverseWorkerMessage =
+        fields.type === 'hot-seat-dispatched'
+          ? ({
+              schemaVersion: UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
+              requestId: request.requestId,
+              ...fields,
+              result: universeCommandResultSchema.parse(fields.result),
+            } as UniverseWorkerMessage)
+          : universeWorkerMessageSchema.parse({
+              schemaVersion: UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
+              requestId: request.requestId,
+              ...fields,
+            });
       if (perf !== null) {
         perf({
           requestId: request.requestId,

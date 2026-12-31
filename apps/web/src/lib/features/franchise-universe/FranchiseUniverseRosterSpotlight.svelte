@@ -194,6 +194,24 @@
     {#if flavor?.developmentTell != null}
       <span>{flavor.developmentTell}</span>
     {/if}
+    {#if flavor?.arcTell != null}
+      <span>{flavor.arcTell}</span>
+    {/if}
+    {#if flavor?.potentialTell != null}
+      <span>{flavor.potentialTell}</span>
+    {/if}
+    {#if flavor?.ironManTell != null}
+      <span>{flavor.ironManTell}</span>
+    {/if}
+    {#if flavor?.freeThrowTell != null}
+      <span>{flavor.freeThrowTell}</span>
+    {/if}
+    {#if flavor?.deepBallTell != null}
+      <span>{flavor.deepBallTell}</span>
+    {/if}
+    {#if flavor?.injuryStintTell != null}
+      <span>{flavor.injuryStintTell}</span>
+    {/if}
     {#if flavor?.contractTell != null}
       <span>{flavor.contractTell}</span>
     {/if}

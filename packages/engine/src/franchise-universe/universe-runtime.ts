@@ -90,7 +90,7 @@ export function createUniverseRuntimeDriver(initialState: UniverseState): Univer
     for (const team of state.teams) {
       if (team.teamId === state.userTeamId) continue;
       const performance = staffPerformanceForTeam(staffState, team.teamId);
-      const recoveryEdge = clamp(((performance.recovery - 55) / 100) * 0.5, -0.1, 0.4);
+      const recoveryEdge = clamp(((performance.recovery - 55) / 100) * 2.2, -1.2, 3);
       if (recoveryEdge === 0) continue;
       const health = state.season.health[team.teamId]?.players;
       if (health === undefined) continue;

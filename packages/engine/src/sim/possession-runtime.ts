@@ -1,7 +1,7 @@
-import { SHOT_ZONES } from '../domain/zones.ts';
 import type { GameRecorder, RecorderPlayer, RecorderSide, SideIndex } from './recorder.ts';
 import type { TripContext } from './possession.ts';
 import { POSSESSION_STARTS } from './possession-tables.ts';
+
 import {
   POSSESSION_DYNAMIC_DOUBLES,
   POSSESSION_DYNAMIC_FORCED_ACTOR,
@@ -149,102 +149,136 @@ function writeDynamic(runtime: _Runtime, offense: SideIndex): void {
   let cursor = POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET;
   for (const side of [0, 1] as const) {
     const prep = ctx.preps[side];
+    const keys = prep.playerKeys;
     const personalFouls = ctx.personalFouls[side];
-    for (const player of ctx.teams[side].players) {
-      values[cursor] = personalFouls.get(prep.keyOf(player)) ?? 0;
+    const players = ctx.teams[side].players;
+    for (let index = 0; index < players.length; index += 1) {
+      const key = keys[index];
+      values[cursor] = key === undefined ? (personalFouls[prep.keyOf(players[index]!)] ?? 0) : (personalFouls[key] ?? 0);
       cursor += 1;
     }
   }
-  for (const side of [0, 1] as const) {
-    for (const player of ctx.teams[side].players) {
-      values[cursor] = ctx.havoc === undefined ? 0 : _evidenceState(ctx, player);
-      cursor += 1;
+  const havoc = ctx.havoc;
+  if (havoc === undefined) {
+    const evidenceCount = ctx.teams[0].players.length + ctx.teams[1].players.length;
+    for (let index = 0; index < evidenceCount; index += 1) values[cursor + index] = 0;
+    cursor += evidenceCount;
+  } else {
+    for (const side of [0, 1] as const) {
+      const players = ctx.teams[side].players;
+      for (let index = 0; index < players.length; index += 1) {
+        values[cursor] = _evidenceState(ctx, players[index]!);
+        cursor += 1;
+      }
     }
   }
   // Adaptation heat rides spare dynamic slots 33..42 (free when both sides
   // field five: header 13 + personal 10 + evidence 10 ends at 33).
-  if (layout.count[0] === 5 && layout.count[1] === 5 && ctx.adaptationHeat !== undefined) {
-    for (const side of [0, 1] as const) {
-      ctx.teams[side].players.forEach((player, slot) => {
-        values[33 + side * 5 + slot] = ctx.adaptationHeat?.get(ctx.preps[side].keyOf(player)) ?? 0;
-      });
+  const heat = ctx.adaptationHeat;
+  if (layout.count[0] === 5 && layout.count[1] === 5 && heat !== undefined) {
+    const keys0 = ctx.preps[0].playerKeys;
+    const keys1 = ctx.preps[1].playerKeys;
+    const players0 = ctx.teams[0].players;
+    const players1 = ctx.teams[1].players;
+    for (let slot = 0; slot < 5; slot += 1) {
+      const key0 = keys0[slot];
+      const key1 = keys1[slot];
+      values[33 + slot] = key0 === undefined ? (heat.get(ctx.preps[0].keyOf(players0[slot]!)) ?? 0) : (heat.get(key0) ?? 0);
+      values[38 + slot] = key1 === undefined ? (heat.get(ctx.preps[1].keyOf(players1[slot]!)) ?? 0) : (heat.get(key1) ?? 0);
     }
   }
 }
 
 function applyTeam(team: RecorderSide, data: Float64Array, offset: number): void {
-  const points = data[offset + POSSESSION_STAT_POINTS] ?? 0;
+  const points = data[offset + POSSESSION_STAT_POINTS]!;
   team.points += points;
-  team.fieldGoalMakes += data[offset + POSSESSION_STAT_FIELD_GOAL_MAKES] ?? 0;
-  team.fieldGoalAttempts += data[offset + POSSESSION_STAT_FIELD_GOAL_ATTEMPTS] ?? 0;
-  team.threeMakes += data[offset + POSSESSION_STAT_THREE_MAKES] ?? 0;
-  team.threeAttempts += data[offset + POSSESSION_STAT_THREE_ATTEMPTS] ?? 0;
-  team.freeThrowMakes += data[offset + POSSESSION_STAT_FREE_THROW_MAKES] ?? 0;
-  team.freeThrowAttempts += data[offset + POSSESSION_STAT_FREE_THROW_ATTEMPTS] ?? 0;
-  team.offensiveRebounds += data[offset + POSSESSION_STAT_OFFENSIVE_REBOUNDS] ?? 0;
-  team.defensiveRebounds += data[offset + POSSESSION_STAT_DEFENSIVE_REBOUNDS] ?? 0;
-  team.assists += data[offset + POSSESSION_STAT_ASSISTS] ?? 0;
-  team.steals += data[offset + POSSESSION_STAT_STEALS] ?? 0;
-  team.blocks += data[offset + POSSESSION_STAT_BLOCKS] ?? 0;
-  team.turnovers += data[offset + POSSESSION_STAT_TURNOVERS] ?? 0;
-  team.fouls += data[offset + POSSESSION_STAT_FOULS] ?? 0;
-  team.teamRebounds += data[offset + POSSESSION_STAT_TEAM_REBOUNDS] ?? 0;
-  team.possessions += data[offset + POSSESSION_STAT_POSSESSIONS] ?? 0;
-  team.freeThrowTrips += data[offset + POSSESSION_STAT_FREE_THROW_TRIPS] ?? 0;
-  team.reboundOpportunities += data[offset + POSSESSION_STAT_REBOUND_OPPORTUNITIES] ?? 0;
-  team.assistedFieldGoals += data[offset + POSSESSION_STAT_ASSISTED_FIELD_GOALS] ?? 0;
-  team.unassistedFieldGoals += data[offset + POSSESSION_STAT_UNASSISTED_FIELD_GOALS] ?? 0;
-  team.shotClockViolations += data[offset + POSSESSION_STAT_SHOT_CLOCK_VIOLATIONS] ?? 0;
+  team.fieldGoalMakes += data[offset + POSSESSION_STAT_FIELD_GOAL_MAKES]!;
+  team.fieldGoalAttempts += data[offset + POSSESSION_STAT_FIELD_GOAL_ATTEMPTS]!;
+  team.threeMakes += data[offset + POSSESSION_STAT_THREE_MAKES]!;
+  team.threeAttempts += data[offset + POSSESSION_STAT_THREE_ATTEMPTS]!;
+  team.freeThrowMakes += data[offset + POSSESSION_STAT_FREE_THROW_MAKES]!;
+  team.freeThrowAttempts += data[offset + POSSESSION_STAT_FREE_THROW_ATTEMPTS]!;
+  team.offensiveRebounds += data[offset + POSSESSION_STAT_OFFENSIVE_REBOUNDS]!;
+  team.defensiveRebounds += data[offset + POSSESSION_STAT_DEFENSIVE_REBOUNDS]!;
+  team.assists += data[offset + POSSESSION_STAT_ASSISTS]!;
+  team.steals += data[offset + POSSESSION_STAT_STEALS]!;
+  team.blocks += data[offset + POSSESSION_STAT_BLOCKS]!;
+  team.turnovers += data[offset + POSSESSION_STAT_TURNOVERS]!;
+  team.fouls += data[offset + POSSESSION_STAT_FOULS]!;
+  team.teamRebounds += data[offset + POSSESSION_STAT_TEAM_REBOUNDS]!;
+  team.possessions += data[offset + POSSESSION_STAT_POSSESSIONS]!;
+  team.freeThrowTrips += data[offset + POSSESSION_STAT_FREE_THROW_TRIPS]!;
+  team.reboundOpportunities += data[offset + POSSESSION_STAT_REBOUND_OPPORTUNITIES]!;
+  team.assistedFieldGoals += data[offset + POSSESSION_STAT_ASSISTED_FIELD_GOALS]!;
+  team.unassistedFieldGoals += data[offset + POSSESSION_STAT_UNASSISTED_FIELD_GOALS]!;
+  team.shotClockViolations += data[offset + POSSESSION_STAT_SHOT_CLOCK_VIOLATIONS]!;
   if (points !== 0) {
-    const last = team.periodPoints.length - 1;
-    team.periodPoints[last] = (team.periodPoints[last] ?? 0) + points;
+    const periodPoints = team.periodPoints;
+    const last = periodPoints.length - 1;
+    periodPoints[last] = periodPoints[last]! + points;
   }
-  for (let index = 0; index < SHOT_ZONES.length; index += 1) {
-    const zone = SHOT_ZONES[index];
-    if (zone === undefined) continue;
-    team.zoneAttempts[zone] += data[offset + POSSESSION_STAT_ZONE_ATTEMPTS + index] ?? 0;
-    team.zoneMakes[zone] += data[offset + POSSESSION_STAT_ZONE_MAKES + index] ?? 0;
-  }
+  const zoneAttempts = team.zoneAttempts;
+  const zoneMakes = team.zoneMakes;
+  const a = offset + POSSESSION_STAT_ZONE_ATTEMPTS;
+  const m = offset + POSSESSION_STAT_ZONE_MAKES;
+  zoneAttempts.rim += data[a]!;
+  zoneAttempts.shortMid += data[a + 1]!;
+  zoneAttempts.longMid += data[a + 2]!;
+  zoneAttempts.cornerThree += data[a + 3]!;
+  zoneAttempts.aboveBreakThree += data[a + 4]!;
+  zoneMakes.rim += data[m]!;
+  zoneMakes.shortMid += data[m + 1]!;
+  zoneMakes.longMid += data[m + 2]!;
+  zoneMakes.cornerThree += data[m + 3]!;
+  zoneMakes.aboveBreakThree += data[m + 4]!;
 }
 
 function applyPlayer(player: RecorderPlayer, data: Float64Array, offset: number): void {
-  player.points += data[offset + POSSESSION_STAT_POINTS] ?? 0;
-  player.fieldGoalMakes += data[offset + POSSESSION_STAT_FIELD_GOAL_MAKES] ?? 0;
-  player.fieldGoalAttempts += data[offset + POSSESSION_STAT_FIELD_GOAL_ATTEMPTS] ?? 0;
-  player.threeMakes += data[offset + POSSESSION_STAT_THREE_MAKES] ?? 0;
-  player.threeAttempts += data[offset + POSSESSION_STAT_THREE_ATTEMPTS] ?? 0;
-  player.freeThrowMakes += data[offset + POSSESSION_STAT_FREE_THROW_MAKES] ?? 0;
-  player.freeThrowAttempts += data[offset + POSSESSION_STAT_FREE_THROW_ATTEMPTS] ?? 0;
-  player.offensiveRebounds += data[offset + POSSESSION_STAT_OFFENSIVE_REBOUNDS] ?? 0;
-  player.defensiveRebounds += data[offset + POSSESSION_STAT_DEFENSIVE_REBOUNDS] ?? 0;
-  player.assists += data[offset + POSSESSION_STAT_ASSISTS] ?? 0;
-  player.steals += data[offset + POSSESSION_STAT_STEALS] ?? 0;
-  player.blocks += data[offset + POSSESSION_STAT_BLOCKS] ?? 0;
-  player.turnovers += data[offset + POSSESSION_STAT_TURNOVERS] ?? 0;
-  player.fouls += data[offset + POSSESSION_STAT_FOULS] ?? 0;
-  player.assistOpportunities += data[offset + POSSESSION_STAT_ASSIST_OPPORTUNITIES] ?? 0;
-  player.offensiveReboundChances += data[offset + POSSESSION_STAT_OFFENSIVE_REBOUND_CHANCES] ?? 0;
-  player.defensiveReboundChances += data[offset + POSSESSION_STAT_DEFENSIVE_REBOUND_CHANCES] ?? 0;
-  player.contestedShots += data[offset + POSSESSION_STAT_CONTESTED_SHOTS] ?? 0;
-  for (let index = 0; index < SHOT_ZONES.length; index += 1) {
-    const zone = SHOT_ZONES[index];
-    if (zone === undefined) continue;
-    player.zoneAttempts[zone] += data[offset + POSSESSION_STAT_ZONE_ATTEMPTS + index] ?? 0;
-    player.zoneMakes[zone] += data[offset + POSSESSION_STAT_ZONE_MAKES + index] ?? 0;
-  }
+  player.points += data[offset + POSSESSION_STAT_POINTS]!;
+  player.fieldGoalMakes += data[offset + POSSESSION_STAT_FIELD_GOAL_MAKES]!;
+  player.fieldGoalAttempts += data[offset + POSSESSION_STAT_FIELD_GOAL_ATTEMPTS]!;
+  player.threeMakes += data[offset + POSSESSION_STAT_THREE_MAKES]!;
+  player.threeAttempts += data[offset + POSSESSION_STAT_THREE_ATTEMPTS]!;
+  player.freeThrowMakes += data[offset + POSSESSION_STAT_FREE_THROW_MAKES]!;
+  player.freeThrowAttempts += data[offset + POSSESSION_STAT_FREE_THROW_ATTEMPTS]!;
+  player.offensiveRebounds += data[offset + POSSESSION_STAT_OFFENSIVE_REBOUNDS]!;
+  player.defensiveRebounds += data[offset + POSSESSION_STAT_DEFENSIVE_REBOUNDS]!;
+  player.assists += data[offset + POSSESSION_STAT_ASSISTS]!;
+  player.steals += data[offset + POSSESSION_STAT_STEALS]!;
+  player.blocks += data[offset + POSSESSION_STAT_BLOCKS]!;
+  player.turnovers += data[offset + POSSESSION_STAT_TURNOVERS]!;
+  player.fouls += data[offset + POSSESSION_STAT_FOULS]!;
+  player.assistOpportunities += data[offset + POSSESSION_STAT_ASSIST_OPPORTUNITIES]!;
+  player.offensiveReboundChances += data[offset + POSSESSION_STAT_OFFENSIVE_REBOUND_CHANCES]!;
+  player.defensiveReboundChances += data[offset + POSSESSION_STAT_DEFENSIVE_REBOUND_CHANCES]!;
+  player.contestedShots += data[offset + POSSESSION_STAT_CONTESTED_SHOTS]!;
+  const zoneAttempts = player.zoneAttempts;
+  const zoneMakes = player.zoneMakes;
+  const a = offset + POSSESSION_STAT_ZONE_ATTEMPTS;
+  const m = offset + POSSESSION_STAT_ZONE_MAKES;
+  zoneAttempts.rim += data[a]!;
+  zoneAttempts.shortMid += data[a + 1]!;
+  zoneAttempts.longMid += data[a + 2]!;
+  zoneAttempts.cornerThree += data[a + 3]!;
+  zoneAttempts.aboveBreakThree += data[a + 4]!;
+  zoneMakes.rim += data[m]!;
+  zoneMakes.shortMid += data[m + 1]!;
+  zoneMakes.longMid += data[m + 2]!;
+  zoneMakes.cornerThree += data[m + 3]!;
+  zoneMakes.aboveBreakThree += data[m + 4]!;
 }
 
 function applyOutput(runtime: _Runtime, output: Float64Array): void {
   const ctx = runtime.ctx;
   const layout = runtime.current;
   if (layout === null) throw new Error('possession: static preparation missing');
-  ctx.state.secondsRemaining = output[POSSESSION_OUTPUT_SECONDS_REMAINING] ?? 0;
+  ctx.state.secondsRemaining = output[POSSESSION_OUTPUT_SECONDS_REMAINING]!;
   const periodFouls = ctx.state.periodFouls;
-  periodFouls[0] = output[POSSESSION_OUTPUT_PERIOD_FOULS] ?? 0;
-  periodFouls[1] = output[POSSESSION_OUTPUT_PERIOD_FOULS + 1] ?? 0;
-  const start = POSSESSION_STARTS[output[POSSESSION_OUTPUT_POSSESSION_START_INDEX] ?? 0];
+  periodFouls[0] = output[POSSESSION_OUTPUT_PERIOD_FOULS]!;
+  periodFouls[1] = output[POSSESSION_OUTPUT_PERIOD_FOULS + 1]!;
+  const start = POSSESSION_STARTS[output[POSSESSION_OUTPUT_POSSESSION_START_INDEX]!];
   if (start !== undefined) ctx.possessionStart = start;
-  const clock = output[POSSESSION_OUTPUT_SHOT_CLOCK] ?? -1;
+  const clock = output[POSSESSION_OUTPUT_SHOT_CLOCK]!;
   if (clock >= 0) {
     const target = ctx.shotClock ?? { remaining: clock };
     target.remaining = clock;
@@ -253,22 +287,32 @@ function applyOutput(runtime: _Runtime, output: Float64Array): void {
     delete ctx.shotClock;
   }
   let cursor = POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET;
+  let foulsChanged = false;
   for (const side of [0, 1] as const) {
-    const prep = ctx.preps[side];
-    for (const player of ctx.teams[side].players) {
-      ctx.personalFouls[side].set(prep.keyOf(player), output[cursor] ?? 0);
+    const keys = ctx.preps[side].playerKeys;
+    const personalFouls = ctx.personalFouls[side];
+    const players = ctx.teams[side].players;
+    for (let index = 0; index < players.length; index += 1) {
+      const key = keys[index] ?? ctx.preps[side].keyOf(players[index]!);
+      const next = output[cursor]!;
+      if (personalFouls[key] !== next) {
+        personalFouls[key] = next;
+        foulsChanged = true;
+      }
       cursor += 1;
     }
   }
+  if (foulsChanged) ctx.foulsChanged = true;
+  const recorder = runtime.recorder;
   for (const side of [0, 1] as const) {
     const count = layout.count[side];
-    const recorder = runtime.recorder;
     applyTeam(recorder.sides[side], output, cursor);
     cursor += POSSESSION_STAT_FIELDS;
     const active = recorder.activeRosterIndices(side);
+    const sidePlayers = recorder.players[side];
     for (let slot = 0; slot < count; slot += 1) {
       const rosterIndex = active[slot];
-      const player = rosterIndex === undefined ? undefined : recorder.players[side][rosterIndex];
+      const player = rosterIndex === undefined ? undefined : sidePlayers[rosterIndex];
       if (player === undefined) {
         throw new Error(
           `possession: missing recorder player side=${String(side)} slot=${String(slot)} count=${String(count)} active=${String(active.length)} roster=${String(rosterIndex)}`,
@@ -278,11 +322,17 @@ function applyOutput(runtime: _Runtime, output: Float64Array): void {
       cursor += POSSESSION_STAT_FIELDS;
     }
   }
-  if (layout.count[0] === 5 && layout.count[1] === 5 && ctx.adaptationHeat !== undefined) {
-    for (const side of [0, 1] as const) {
-      ctx.teams[side].players.forEach((player, slot) => {
-        ctx.adaptationHeat?.set(ctx.preps[side].keyOf(player), output[916 + side * 5 + slot] ?? 0);
-      });
+  const heat = ctx.adaptationHeat;
+  if (layout.count[0] === 5 && layout.count[1] === 5 && heat !== undefined) {
+    const keys0 = ctx.preps[0].playerKeys;
+    const keys1 = ctx.preps[1].playerKeys;
+    const players0 = ctx.teams[0].players;
+    const players1 = ctx.teams[1].players;
+    for (let slot = 0; slot < 5; slot += 1) {
+      const key0 = keys0[slot];
+      const key1 = keys1[slot];
+      heat.set(key0 ?? ctx.preps[0].keyOf(players0[slot]!), output[916 + slot]!);
+      heat.set(key1 ?? ctx.preps[1].keyOf(players1[slot]!), output[921 + slot]!);
     }
   }
 }

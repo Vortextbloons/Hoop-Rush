@@ -228,7 +228,7 @@
         <CheckCircle2 size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
         <div class="min-w-0">
           <strong>All quiet</strong>
-          <span>No patience, health, offer, or deadline fires right now.</span>
+          <span>No patience, health, cap, contract, offer, or deadline fires right now.</span>
         </div>
       </div>
     {:else}
@@ -249,7 +249,7 @@
       {/each}
       {#if overflowWatchouts > 0}
         <p class="hs-watchouts-more m-0 text-[var(--hs-muted)] hs-type-label">
-          +{overflowWatchouts} more — see the Locker Room, Staff, and Trade Room.
+          +{overflowWatchouts} more — see the Locker Room, Staff, Front Office, and Trade Room.
         </p>
       {/if}
     {/if}

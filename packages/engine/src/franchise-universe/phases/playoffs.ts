@@ -20,6 +20,9 @@ import { ensureUniverseAwardsLocks, lockUniverseFinalsMvp } from '../awards.ts';
 import { awardUniverseBadge } from '../badges.ts';
 import { computeUniverseStandings, playoffTeamsPerConferenceFor } from '../projections.ts';
 import type { UniverseRuntimeHooks } from '../runtime-hooks.ts';
+import { applyUniverseAutoDevelopmentFocus, applyUniverseAutoHealth, applyUniverseAutoRotation } from '../automation-duties.ts';
+import { universeAutomationSettingsOf } from '../automation-settings.ts';
+import { syncUniverseCoaching } from '../state.ts';
 import { simulateUniverseGame } from './game-sim.ts';
 import { compareIds } from '../util.ts';
 
@@ -194,9 +197,30 @@ export function advanceUniversePlayoffs(
     readonly record?: boolean;
     readonly experiment?: UniverseRuntimeHooks;
   },
-): { championReached: boolean; gamesSimulated: number; userGamesSimulated: number; playback: UniverseGamePlayback | null } {
+): {
+  championReached: boolean;
+  gamesSimulated: number;
+  userGamesSimulated: number;
+  playback: UniverseGamePlayback | null;
+  staffNotes: readonly string[];
+} {
+  const staffSettings = universeAutomationSettingsOf(state);
+  const staffNotes: string[] = [];
+  const runStaffDuties = (): void => {
+    if (staffSettings.autoDevelopmentFocus) {
+      const focusNote = applyUniverseAutoDevelopmentFocus(state);
+      if (focusNote !== null) staffNotes.push(focusNote);
+    }
+    if (staffSettings.autoHealth) staffNotes.push(...applyUniverseAutoHealth(state).notes);
+    if (staffSettings.autoRotation) {
+      const rotationNote = applyUniverseAutoRotation(state);
+      if (rotationNote !== null) staffNotes.push(rotationNote);
+    }
+    syncUniverseCoaching(state);
+  };
   if (options?.finish !== true && options?.maxGames === undefined) {
-    return advanceUniversePlayoffStep(state, profile, context, undefined, options?.record === true, options?.experiment);
+    runStaffDuties();
+    return { ...advanceUniversePlayoffStep(state, profile, context, undefined, options?.record === true, options?.experiment), staffNotes };
   }
   const budget = options.finish === true ? Number.POSITIVE_INFINITY : Math.max(1, Math.floor(options.maxGames ?? 1));
   let gamesSimulated = 0;
@@ -204,6 +228,7 @@ export function advanceUniversePlayoffs(
   let championReached = false;
   let playback: UniverseGamePlayback | null = null;
   for (let guard = 0; guard < 512 && gamesSimulated < budget; guard += 1) {
+    runStaffDuties();
     const step = advanceUniversePlayoffStep(
       state,
       profile,
@@ -218,7 +243,7 @@ export function advanceUniversePlayoffs(
     if (step.playback !== null) playback = step.playback;
     if (step.championReached || step.gamesSimulated === 0) break;
   }
-  return { championReached, gamesSimulated, userGamesSimulated, playback };
+  return { championReached, gamesSimulated, userGamesSimulated, playback, staffNotes };
 }
 
 function advanceUniversePlayoffStep(

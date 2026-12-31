@@ -23,14 +23,15 @@ import { type Rng } from '../sim/rng.ts';
 import {
   FULL_COURT_FOUL_LIMIT,
   FULL_COURT_HALFTIME_RECOVERY,
+  FULL_COURT_HARD_CAP_BUFFER_SECONDS,
+  FULL_COURT_OVERTIME_PLAYER_SECONDS,
   FULL_COURT_PERIOD_BREAK_RECOVERY,
-  drainedEnergy,
+  FULL_COURT_BENCH_RECOVERY_SECONDS,
+  FULL_COURT_STAMINA_SECONDS,
   fatigueBucketOf,
   fatigueLevelOf,
   fatiguedPlayer,
-  fullCourtHardCapReached,
   planSubstitution,
-  recoveredEnergy,
   type FullCourtAvailabilityEntry,
   type FullCourtRotationContext,
   type FullCourtRotationPlan,
@@ -225,6 +226,7 @@ export class RotationRuntime {
   readonly side: SideIndex;
   readonly teamId: string;
   readonly displayName: string;
+  readonly pressureEnergyScale: number;
   readonly slots: number[];
   readonly energy: number[];
   readonly playedSeconds: number[];
@@ -263,6 +265,7 @@ export class RotationRuntime {
     this.side = side;
     this.teamId = teamId;
     this.displayName = displayName;
+    this.pressureEnergyScale = fullCourtPressureEnergyScale(tactics);
     this.profile = profile;
     this.tactics = tactics;
     this.opponentDefense = opponentDefense;
@@ -298,13 +301,16 @@ export class RotationRuntime {
   }
 
   hasHealthyReserve(): boolean {
-    return this.plan.roster.some(
-      (_player, index) =>
-        !this.slots.includes(index) &&
-        this.plan.available[index] === true &&
-        this.injured[index] !== true &&
-        (this.fouls[index] ?? 0) < FULL_COURT_FOUL_LIMIT,
-    );
+    const roster = this.plan.roster;
+    let activeMask = 0;
+    for (let slot = 0; slot < this.slots.length; slot += 1) activeMask |= 1 << this.slots[slot]!;
+    for (let index = 0; index < roster.length; index += 1) {
+      if ((activeMask & (1 << index)) !== 0) continue;
+      if (this.plan.available[index] !== true || this.injured[index] === true) continue;
+      if ((this.fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT) continue;
+      return true;
+    }
+    return false;
   }
 
   activeRecorderIndices(): readonly number[] {
@@ -352,7 +358,9 @@ export class RotationRuntime {
 
   private buildLineup(key: number | string): LineupState {
     const cached = this.prepCache.get(key);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) {
+      return cached;
+    }
     const indices = this.activeRecorderIndices();
     const players = indices.map((index) => fatiguedPlayer(this.playerAt(index), this.levelOf(index), this.playerCache[index]));
     const team: SimulationTeam = { teamId: this.teamId, displayName: this.displayName, players };
@@ -417,6 +425,10 @@ export class RotationRuntime {
   }
 
   snapshot(): FullCourtRotationSnapshot {
+    const stintSeconds = new Array<number>(this.slots.length);
+    for (let slot = 0; slot < this.slots.length; slot += 1) {
+      stintSeconds[slot] = this.stintSeconds[this.slots[slot]!] ?? 0;
+    }
     return {
       plan: this.plan,
       slots: this.slots,
@@ -425,7 +437,7 @@ export class RotationRuntime {
       emergency: this.emergency,
       injured: this.injured,
       playedSeconds: this.playedSeconds,
-      stintSeconds: this.slots.map((index) => this.stintSeconds[index] ?? 0),
+      stintSeconds,
     };
   }
 
@@ -499,12 +511,14 @@ export function drawInGameInjuries(
     const side = runtime.side === 0 ? 'home' : 'away';
     const sideHazards = hazards[side];
     if (sideHazards === undefined) continue;
+    let hasHealthyReserve: boolean | null = null;
     for (const index of runtime.slots) {
       if (runtime.injured[index] === true) continue;
       const player = runtime.playerAt(index);
       const hazard = sideHazards[player.playerId];
       if (hazard === undefined || hazard <= 0) continue;
-      if (!runtime.hasHealthyReserve()) continue;
+      hasHealthyReserve ??= runtime.hasHealthyReserve();
+      if (!hasHealthyReserve) break;
       const probability = 1 - Math.exp(-hazard * secondsElapsed);
       if (!rng.chance(probability)) continue;
       runtime.injure(index);
@@ -524,18 +538,33 @@ export function chargeTime(
   for (const runtime of runtimes) {
     let active = 0;
     for (const index of runtime.slots) active |= 1 << index;
-    const exertionSeconds = seconds * fullCourtPressureEnergyScale(runtime.tactics) * Math.max(0, fatigueScale);
-    for (let index = 0; index < runtime.plan.roster.length; index += 1) {
-      const energy = runtime.energy[index] ?? 0;
-      const stamina = runtime.plan.stamina[index];
-      if (stamina === undefined) {
-        throw new Error(`full court: missing stamina profile at index ${String(index)}`);
+    const exertionSeconds = seconds * runtime.pressureEnergyScale * Math.max(0, fatigueScale);
+    const recoveryDelta = seconds / FULL_COURT_BENCH_RECOVERY_SECONDS;
+    const rosterLength = runtime.plan.roster.length;
+    const energies = runtime.energy;
+    const staminaProfiles = runtime.plan.stamina;
+    const playedSeconds = runtime.playedSeconds;
+    const stintSeconds = runtime.stintSeconds;
+    for (let index = 0; index < rosterLength; index += 1) {
+      const energy = energies[index]!;
+      if ((active & (1 << index)) !== 0) {
+        const stamina = staminaProfiles[index];
+        if (stamina === undefined) {
+          throw new Error(`full court: missing stamina profile at index ${String(index)}`);
+        }
+        const bar = FULL_COURT_STAMINA_SECONDS * stamina.capacityScale;
+        let next = energy - (exertionSeconds * stamina.exertionPerSecond) / bar;
+        if (next < 0) next = 0;
+        else if (next > 1) next = 1;
+        energies[index] = next;
+        playedSeconds[index] = playedSeconds[index]! + seconds;
+        stintSeconds[index] = stintSeconds[index]! + seconds;
+      } else {
+        let next = energy + recoveryDelta;
+        if (next < 0) next = 0;
+        else if (next > 1) next = 1;
+        energies[index] = next;
       }
-      const onCourt = (active & (1 << index)) !== 0;
-      runtime.energy[index] = onCourt ? drainedEnergy(energy, stamina, exertionSeconds) : recoveredEnergy(energy, seconds);
-      if (!onCourt) continue;
-      runtime.playedSeconds[index] = (runtime.playedSeconds[index] ?? 0) + seconds;
-      runtime.stintSeconds[index] = (runtime.stintSeconds[index] ?? 0) + seconds;
     }
     runtime.teamSecondsPlayed += seconds;
     effects?.recordStintSeconds(runtime.side, seconds, runtime.lineup.units);
@@ -562,13 +591,17 @@ export function refreshFouls(runtimes: readonly RotationRuntime[], ctx: TripCont
   const charges: FoulCharge[] = [];
   for (const runtime of runtimes) {
     const map = ctx.personalFouls[runtime.side];
-    runtime.plan.playerKeys.forEach((key, index) => {
+    const keys = runtime.plan.playerKeys;
+    for (let index = 0; index < keys.length; index += 1) {
+      const key = keys[index];
+      if (key === undefined) continue;
       const previous = runtime.fouls[index] ?? 0;
-      const current = map.get(key) ?? 0;
+      const current = map[key] ?? 0;
+      if (current === previous) continue;
       runtime.fouls[index] = current;
       const count = current - Math.max(previous, FULL_COURT_FOUL_LIMIT - 1);
       if (count > 0) charges.push({ side: runtime.side, playerIndex: index, count });
-    });
+    }
   }
   return charges;
 }
@@ -659,15 +692,38 @@ export function resolveSubstitutions(
     garbageMarginScale: request.garbageMarginScale,
   };
   for (const runtime of runtimes) {
-    const disqualified = runtime.slots.find(
-      (index) => (runtime.fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT && runtime.emergency[index] !== true,
-    );
-    const injured = runtime.slots.some((index) => runtime.injured[index] === true);
-    const capped = runtime.slots.some((index) =>
-      fullCourtHardCapReached(runtime.plan, index, runtime.playedSeconds[index] ?? 0, request.period),
-    );
-    const forced = disqualified !== undefined || injured || capped;
-    if (!forced && !request.legalWindow) continue;
+    if (!request.legalWindow) {
+      let forced = false;
+      const slots = runtime.slots;
+      const fouls = runtime.fouls;
+      const emergency = runtime.emergency;
+      const injured = runtime.injured;
+      const playedSeconds = runtime.playedSeconds;
+      const hardCaps = runtime.plan.hardCapSeconds;
+      const overtimeSeconds = Math.max(0, request.period - 3) * FULL_COURT_OVERTIME_PLAYER_SECONDS - FULL_COURT_HARD_CAP_BUFFER_SECONDS;
+      for (let slot = 0; slot < slots.length; slot += 1) {
+        const index = slots[slot]!;
+        if (emergency[index] !== true && (fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT) {
+          forced = true;
+          break;
+        }
+        if (injured[index] === true) {
+          forced = true;
+          break;
+        }
+        if (hardCaps !== undefined) {
+          const cap = hardCaps[index];
+          if (cap !== undefined && cap !== null) {
+            const played = playedSeconds[index] ?? 0;
+            if (played > 0 && played >= cap + overtimeSeconds) {
+              forced = true;
+              break;
+            }
+          }
+        }
+      }
+      if (!forced) continue;
+    }
     for (let attempt = 0; attempt < MAX_SUBSTITUTIONS_PER_BOUNDARY; attempt += 1) {
       const decision = planSubstitution(runtime.snapshot(), context);
       if (decision.kind === 'none') break;
@@ -707,6 +763,8 @@ export function refreshLineups(runtimes: readonly [RotationRuntime, RotationRunt
   return homeChanged || awayChanged;
 }
 
+const activeKeySets = new WeakMap<LineupState, WeakMap<LineupState, ReadonlySet<string>>>();
+
 export function syncKernel(
   ctx: TripContext,
   runtimes: readonly [RotationRuntime, RotationRuntime],
@@ -714,9 +772,26 @@ export function syncKernel(
   effects: EffectsHook | undefined,
 ): void {
   const [home, away] = runtimes;
-  ctx.teams = [home.lineup.team, away.lineup.team];
-  ctx.preps = [home.lineup.prep, away.lineup.prep];
-  ctx.teamUnits = [home.lineup.units, away.lineup.units];
+  ctx.teams[0] = home.lineup.team;
+  ctx.teams[1] = away.lineup.team;
+  ctx.preps[0] = home.lineup.prep;
+  ctx.preps[1] = away.lineup.prep;
+  ctx.teamUnits[0] = home.lineup.units;
+  ctx.teamUnits[1] = away.lineup.units;
+  let byAway = activeKeySets.get(home.lineup);
+  if (byAway === undefined) {
+    byAway = new WeakMap();
+    activeKeySets.set(home.lineup, byAway);
+  }
+  let activeKeys = byAway.get(away.lineup);
+  if (activeKeys === undefined) {
+    const created = new Set<string>();
+    for (const unit of home.lineup.units) created.add(unit);
+    for (const unit of away.lineup.units) created.add(unit);
+    activeKeys = created;
+    byAway.set(away.lineup, activeKeys);
+  }
+  ctx.activePlayerKeys = activeKeys;
   setRecorderActiveUnits(recorder, 0, home.activeRecorderIndices());
   setRecorderActiveUnits(recorder, 1, away.activeRecorderIndices());
   effects?.setActiveUnits(home.lineup.units, away.lineup.units);

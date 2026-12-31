@@ -1,4 +1,4 @@
-import type { FranchiseId, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
+import type { FranchiseId, UniversePlayer, UniversePlayerSeasonStats, UniverseState } from '@hoop-rush/data-contracts';
 import { universeRegularStatsRows } from '@hoop-rush/engine';
 import { formatHeightLabel } from '#lib/components/basketball/player-hero.ts';
 import {
@@ -59,6 +59,18 @@ export interface UniversePlayerFlavor {
   readonly developmentTell: string | null;
   /** Compact delta form (`+2`, `−1`, `Steady`) for crowded table meta lines. */
   readonly developmentTellShort: string | null;
+  /** Multi-summer slope (`Climbing arc · +4 over 3 summers`) over the last three recorded steps. */
+  readonly arcTell: string | null;
+  /** Untapped ceiling from the persisted potential (`+7 to potential`). */
+  readonly potentialTell: string | null;
+  /** Has not missed a game in a season old enough to mean it. */
+  readonly ironManTell: string | null;
+  /** Foul-baiting weakness confirmed by the FT line (`Hack target · 54% FT`). */
+  readonly freeThrowTell: string | null;
+  /** Shot diet skews heavily to three (`Deep-ball diet · 48% threes`). */
+  readonly deepBallTell: string | null;
+  /** Repeated injury stints this season (`3 injury stints this season`). */
+  readonly injuryStintTell: string | null;
   readonly physicalTell: string | null;
   readonly historicalMpgTell: string | null;
   readonly motivationTell: string | null;
@@ -67,7 +79,7 @@ export interface UniversePlayerFlavor {
   readonly identity: PlayerIdentityFlavor | null;
 }
 
-const TRAIT_LABELS: Readonly<Record<string, string>> = {
+export const PROSPECT_TRAIT_LABELS: Readonly<Record<string, string>> = {
   'gym-rat': 'Gym rat',
   'film-junkie': 'Film junkie',
   'late-bloomer': 'Late bloomer',
@@ -84,6 +96,11 @@ const TRAIT_LABELS: Readonly<Record<string, string>> = {
   polished: 'Polished',
   'iron-man': 'Iron man',
 };
+
+/** Display label for a prospect trait key; unknown keys pass through unchanged. */
+export function prospectTraitLabel(trait: string): string {
+  return PROSPECT_TRAIT_LABELS[trait] ?? trait;
+}
 
 function capitalize(value: string): string {
   return value.length === 0 ? value : `${value[0]?.toUpperCase()}${value.slice(1)}`;
@@ -123,6 +140,8 @@ interface FlavorContext {
   readonly projectionByPlayerId: ReadonlyMap<string, { readonly starter: boolean; readonly projectedMinutes: number }>;
   readonly motivationByPlayerId: ReadonlyMap<string, string>;
   readonly latestInjuryByPlayerId: ReadonlyMap<string, string>;
+  readonly statsByPlayerId: ReadonlyMap<string, UniversePlayerSeasonStats>;
+  readonly injuryStintsByPlayerId: ReadonlyMap<string, number>;
   readonly completedRegularSlots: number;
 }
 
@@ -150,11 +169,19 @@ function buildFlavorContext(
     motivationByPlayerId.set(fa.player.playerId, motivationLabel(fa.motivation));
   }
   const latestInjuryByPlayerId = new Map<string, string>();
+  const injuryStintsByPlayerId = new Map<string, number>();
   for (const event of state.injuryEvents) {
     latestInjuryByPlayerId.set(
       event.playerId,
       event.seasonKey === state.seasonKey ? event.injuryLabel : `${event.injuryLabel} (${event.seasonKey})`,
     );
+    if (event.seasonKey === state.seasonKey) {
+      injuryStintsByPlayerId.set(event.playerId, (injuryStintsByPlayerId.get(event.playerId) ?? 0) + 1);
+    }
+  }
+  const statsByPlayerId = new Map<string, UniversePlayerSeasonStats>();
+  for (const row of universeRegularStatsRows(state)) {
+    statsByPlayerId.set(row.playerId, row);
   }
   return {
     references,
@@ -165,6 +192,8 @@ function buildFlavorContext(
     projectionByPlayerId,
     motivationByPlayerId,
     latestInjuryByPlayerId,
+    statsByPlayerId,
+    injuryStintsByPlayerId,
     completedRegularSlots: state.season.completedRegularSlots,
   };
 }
@@ -199,7 +228,13 @@ function contractTellsOf(player: UniversePlayer, context: FlavorContext): string
     );
   }
   const schedule = contract.salaryScheduleDollars;
-  if (!contract.rookieScale && contract.yearsRemaining === 1 && contract.salaryDollars > 0) {
+  if (contract.yearsRemaining === 1 && contract.optionType !== 'none' && contract.salaryDollars > 0) {
+    tells.push(
+      contract.optionType === 'early-termination'
+        ? 'Early-termination option'
+        : `${contract.optionType === 'team' ? 'Team' : 'Player'} option · ${formatMoneyForScenario(contract.salaryDollars, context.scenarioId)}`,
+    );
+  } else if (!contract.rookieScale && contract.yearsRemaining === 1 && contract.salaryDollars > 0) {
     tells.push(`Prove-it year · ${formatMoneyForScenario(contract.salaryDollars, context.scenarioId)} expiring`);
   }
   if (schedule !== undefined && schedule.length >= 2 && (schedule[1] ?? 0) > contract.salaryDollars) {
@@ -219,16 +254,16 @@ function moodTellOf(player: UniversePlayer, context: FlavorContext): string | nu
   return player.starPatience >= 45 ? 'Restless' : 'Losing patience';
 }
 
-function developmentTellsOf(player: UniversePlayer): { readonly tell: string | null; readonly short: string | null } {
+function developmentTellsOf(player: UniversePlayer): {
+  readonly tell: string | null;
+  readonly short: string | null;
+  readonly arc: string | null;
+} {
   const history = player.developmentHistory ?? [];
   const last = history.at(-1);
-  if (last === undefined) return { tell: null, short: null };
+  if (last === undefined) return { tell: null, short: null, arc: null };
   const currentOverall = Math.round(player.summaryRatings.overallRating);
   const delta = currentOverall - Math.round(last.overall);
-  if (delta > 0) {
-    return { tell: `+${String(delta)} last summer`, short: `+${String(delta)}` };
-  }
-  if (delta === 0) return { tell: 'Held steady last summer', short: 'Steady' };
   const priorDeltas: number[] = [];
   for (let index = 1; index < history.length; index += 1) {
     const entry = history[index];
@@ -237,9 +272,25 @@ function developmentTellsOf(player: UniversePlayer): { readonly tell: string | n
       priorDeltas.push(Math.round(entry.overall) - Math.round(previous.overall));
     }
   }
+  // Multi-summer slope over the last three recorded steps (history deltas
+  // plus the step into the current overall) — a rising or fading arc is a
+  // different scouting fact than any single summer's move.
+  const steps = [...priorDeltas, delta].slice(-3);
+  let arc: string | null = null;
+  if (steps.length >= 2 && steps.every((value) => value > 0)) {
+    const total = steps.reduce((sum, value) => sum + value, 0);
+    arc = `Climbing arc · +${String(total)} over ${String(steps.length)} summers`;
+  } else if (steps.length >= 2 && steps.every((value) => value < 0)) {
+    const total = steps.reduce((sum, value) => sum + value, 0);
+    arc = `Fading arc · −${String(Math.abs(total))} over ${String(steps.length)} summers`;
+  }
+  if (delta > 0) {
+    return { tell: `+${String(delta)} last summer`, short: `+${String(delta)}`, arc };
+  }
+  if (delta === 0) return { tell: 'Held steady last summer', short: 'Steady', arc };
   const firstDrop = priorDeltas.every((value) => value >= 0);
   const magnitude = String(Math.abs(delta));
-  return { tell: `−${magnitude} last summer${firstDrop ? ' · first drop' : ''}`, short: `−${magnitude}` };
+  return { tell: `−${magnitude} last summer${firstDrop ? ' · first drop' : ''}`, short: `−${magnitude}`, arc };
 }
 
 function physicalTellOf(player: UniversePlayer): string | null {
@@ -269,6 +320,23 @@ function rosterSlotTellOf(player: UniversePlayer, context: FlavorContext): strin
     return '10-Day';
   }
   return null;
+}
+
+/** Season volume tells from the recorded stat line: availability, FT line, shot diet. */
+function volumeTellsOf(
+  player: UniversePlayer,
+  context: FlavorContext,
+): { readonly ironMan: string | null; readonly freeThrow: string | null; readonly deepBall: string | null } {
+  const row = context.statsByPlayerId.get(player.playerId) ?? null;
+  if (row === null) return { ironMan: null, freeThrow: null, deepBall: null };
+  const ironMan =
+    context.completedRegularSlots >= 20 && row.gamesPlayed >= 20 && row.gamesPlayed >= context.completedRegularSlots - 1
+      ? 'Iron man · no games missed'
+      : null;
+  const freeThrow = row.fta >= 60 && row.ftm / row.fta < 0.62 ? `Hack target · ${String(Math.round((row.ftm / row.fta) * 100))}% FT` : null;
+  const deepBall =
+    row.fga >= 120 && row.tpa / row.fga >= 0.45 ? `Deep-ball diet · ${String(Math.round((row.tpa / row.fga) * 100))}% threes` : null;
+  return { ironMan, freeThrow, deepBall };
 }
 
 export function playerFlavorOf(player: UniversePlayer, context: FlavorContext): UniversePlayerFlavor {
@@ -302,6 +370,7 @@ export function playerFlavorOf(player: UniversePlayer, context: FlavorContext): 
   const topTrait = strengths[0]?.label ?? habits[0]?.label ?? null;
   const contractTells = contractTellsOf(player, context);
   const developmentTells = developmentTellsOf(player);
+  const volumeTells = volumeTellsOf(player, context);
   const identity = player.identity;
   return {
     archetype,
@@ -316,6 +385,18 @@ export function playerFlavorOf(player: UniversePlayer, context: FlavorContext): 
     moodTell: moodTellOf(player, context),
     developmentTell: developmentTells.tell,
     developmentTellShort: developmentTells.short,
+    arcTell: developmentTells.arc,
+    potentialTell: (() => {
+      const gap = player.potentialOverall - Math.round(player.summaryRatings.overallRating);
+      return gap >= 6 ? `+${String(gap)} to potential` : null;
+    })(),
+    ironManTell: volumeTells.ironMan,
+    freeThrowTell: volumeTells.freeThrow,
+    deepBallTell: volumeTells.deepBall,
+    injuryStintTell: (() => {
+      const stints = context.injuryStintsByPlayerId.get(player.playerId) ?? 0;
+      return stints >= 2 ? `${String(stints)} injury stints this season` : null;
+    })(),
     physicalTell: physicalTellOf(player),
     historicalMpgTell:
       identity === undefined && player.draftYear !== null && player.stamina.historicalMpg >= 28
@@ -330,7 +411,7 @@ export function playerFlavorOf(player: UniversePlayer, context: FlavorContext): 
         : {
             originLabel: identity.originLabel,
             bodyTypeLabel: capitalize(identity.bodyType),
-            traits: identity.traits.slice(0, 2).map((trait) => TRAIT_LABELS[trait] ?? trait),
+            traits: identity.traits.slice(0, 2).map((trait) => prospectTraitLabel(trait)),
             swingSkill: identity.swingSkill,
             workEthicTier: capitalize(identity.workEthicTier),
             characterTier: capitalize(identity.characterTier),
@@ -517,6 +598,79 @@ function computeTeamFlavorOf(state: UniverseState, teamId: string): TeamFlavor {
     if (defRank <= 3) {
       consider(defRank, `Stingy defense — allows ${mine.allowedPerGame.toFixed(1)}/g (${ordinal(defRank)} fewest)`);
     }
+    // Bottom extremes are identity too: a team can be defined by what it
+    // cannot do, and the table should say so before the record does.
+    const defAllowRank = rankOf(lines, teamId, 'allowedPerGame', true);
+    if (defAllowRank <= 3) {
+      consider(
+        defAllowRank,
+        defAllowRank === 1
+          ? `Leakiest defense in the league — allows ${mine.allowedPerGame.toFixed(1)}/g`
+          : `Soft defense — ${ordinal(defAllowRank)} most points allowed/g`,
+      );
+    }
+    const tovFewestRank = rankOf(lines, teamId, 'tovRate', false);
+    if (tovFewestRank <= 3) {
+      consider(
+        tovFewestRank,
+        tovFewestRank === 1
+          ? 'Lowest turnover rate in the league'
+          : `Takes care of the ball — ${ordinal(tovFewestRank)} fewest turnovers per possession`,
+      );
+    }
+    const rebFewestRank = rankOf(lines, teamId, 'rebPerGame', false);
+    if (rebFewestRank <= 3) {
+      consider(rebFewestRank, `Gets outrebounded — ${ordinal(rebFewestRank)} fewest rebounds/g`);
+    }
+    const astFewestRank = rankOf(lines, teamId, 'astPerGame', false);
+    if (astFewestRank <= 3) {
+      consider(astFewestRank, `Ball sticks — ${ordinal(astFewestRank)} fewest assists/g`);
+    }
+    const ptsFewestRank = rankOf(lines, teamId, 'ptsPerGame', false);
+    if (ptsFewestRank <= 3) {
+      consider(ptsFewestRank, `Struggles to score — ${ordinal(ptsFewestRank)} fewest points/g`);
+    }
+    // Form and late-game identity come from the game log itself: the
+    // trailing streak and the record in games decided by five or fewer.
+    const teamGames = state.season.games
+      .filter((game) => game.phase === 'regular' && (game.homeTeamId === teamId || game.awayTeamId === teamId))
+      .sort((left, right) => left.slot - right.slot || left.dayOffset - right.dayOffset || left.gameId.localeCompare(right.gameId));
+    const wonOf = (game: (typeof teamGames)[number]): boolean =>
+      game.homeTeamId === teamId ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
+    let streakLength = 0;
+    let streakWon: boolean | null = null;
+    for (let index = teamGames.length - 1; index >= 0; index -= 1) {
+      const game = teamGames[index];
+      if (game === undefined) break;
+      const won = wonOf(game);
+      if (streakWon === null) streakWon = won;
+      if (won !== streakWon) break;
+      streakLength += 1;
+    }
+    // Streak and clutch records carry their own extremity rather than a
+    // league rank, so they push directly instead of through consider().
+    if (streakLength >= 4 && streakWon !== null) {
+      candidates.push({
+        extremity: Math.min(streakLength, 12),
+        text: streakWon ? `Scorching · winners of ${String(streakLength)} straight` : `Sliding · ${String(streakLength)} straight losses`,
+      });
+    }
+    const closeGames = teamGames.filter((game) => Math.abs(game.homePoints - game.awayPoints) <= 5);
+    const closeWins = closeGames.filter(wonOf).length;
+    if (closeGames.length >= 8) {
+      const closeWinPct = closeWins / closeGames.length;
+      if (closeWinPct >= 0.65) {
+        candidates.push({
+          extremity: 7,
+          text: `Closes tight · ${String(closeWins)}–${String(closeGames.length - closeWins)} in games decided by 5 or fewer`,
+        });
+      } else if (closeWinPct <= 0.35) {
+        candidates.push({
+          extremity: 7,
+          text: `Folds late · ${String(closeWins)}–${String(closeGames.length - closeWins)} in games decided by 5 or fewer`,
+        });
+      }
+    }
     candidates.sort((left, right) => right.extremity - left.extremity);
     identityLine =
       candidates
@@ -608,6 +762,9 @@ export function standingsTellOf(rows: readonly StandingsMathRow[], teamId: strin
     if (mine.wins > chaser.wins + chaserRemaining) {
       return `Clinched a top-${String(playoffTeams)} seed`;
     }
+  }
+  if (mine.seed === sorted.length && mine.gamesPlayed >= 41) {
+    return 'Worst record in the league — premium lottery position';
   }
   if (mine.seed > playoffTeams && cutoff !== undefined) {
     if (mine.wins + remaining < cutoff.wins) {

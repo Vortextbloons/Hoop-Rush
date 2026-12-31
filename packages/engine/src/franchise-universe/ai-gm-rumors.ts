@@ -12,9 +12,10 @@ import {
   universePendingIncomingOffers,
   universeShopTradeAsset,
   universeShopTradePlayer,
-  universeTeamTradeAcceptance,
+  universeTeamTradeAcceptanceForIndex,
 } from './trade-tools.ts';
 import { universeLedgerEntryId } from './seeds.ts';
+import { _universeCandidateFilter } from './trade-shop.ts';
 import { compareIds, round1 } from './util.ts';
 import { _proposalKey, _teamNameOf } from './ai-gm-support.ts';
 import type { UniverseTradeWindow } from './ai-gm-support.ts';
@@ -120,9 +121,10 @@ export function _maybeCreateIncomingOffer(
     .sort((left, right) => right.draw - left.draw || compareIds(left.player.playerId, right.player.playerId))
     .slice(0, 5)
     .map((entry) => entry.player);
+  const filterCandidate = _universeCandidateFilter(state, index);
   for (const player of userPlayers) {
     try {
-      collected.push(...universeShopTradePlayer(state, player.playerId, { maxOffers: 2, index }));
+      collected.push(...universeShopTradePlayer(state, player.playerId, { maxOffers: 2, index, filterCandidate }));
     } catch {
       // Player may have moved since the snapshot; skip quietly.
     }
@@ -148,7 +150,7 @@ export function _maybeCreateIncomingOffer(
     .map((entry) => entry.asset);
   for (const asset of userPicks) {
     try {
-      collected.push(...universeShopTradeAsset(state, asset.pickId, { maxOffers: 2, index }));
+      collected.push(...universeShopTradeAsset(state, asset.pickId, { maxOffers: 2, index, filterCandidate }));
     } catch {
       continue;
     }
@@ -190,8 +192,8 @@ export function _maybeCreateIncomingOffer(
   const offer = scored[0]?.offer;
   if (offer === undefined) return false;
   const partnerName = _teamNameOf(state, offer.partnerTeamId);
-  const userAcceptance = universeTeamTradeAcceptance(state, offer.proposal, state.userTeamId);
-  const partnerAcceptance = universeTeamTradeAcceptance(state, offer.proposal, offer.partnerTeamId);
+  const userAcceptance = universeTeamTradeAcceptanceForIndex(index, offer.proposal, state.userTeamId);
+  const partnerAcceptance = universeTeamTradeAcceptanceForIndex(index, offer.proposal, offer.partnerTeamId);
   const offerId = universeLedgerEntryId(
     state.runSeed,
     'incoming-offer',

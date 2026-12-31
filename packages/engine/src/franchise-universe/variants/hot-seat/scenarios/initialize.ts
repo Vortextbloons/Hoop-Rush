@@ -144,6 +144,7 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
     ownerMandate: definition.mandate,
     healthSettings: { injuryFrequency: settings.injuryFrequency, trainingStaffQuality: 'standard' },
     universeSettings: settings,
+    ...(input.automation === undefined ? {} : { automation: input.automation }),
   });
   const withPicks = applyScenarioPickObligations(base, definition);
   return universeStateSchema.parse(withHeaderScenarioId(withPicks, definition.id));

@@ -1,8 +1,8 @@
-import type { TradeDraftAsset, TradeOffer, TradePlayer, TradeProposal } from '@hoop-rush/data-contracts';
+import type { TradeDraftAsset, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
 import { canonicalJson, fnv1a32, franchiseIdSchema, hex32, tradeOfferSchema } from '@hoop-rush/data-contracts';
 import { compareIds } from '../domain/math.ts';
-import { evaluateTeamTradeSide } from './gm.ts';
-import { validateTrade } from './legality.ts';
+import { evaluateTeamTradeSide, isTeamTradeSideAccepted } from './gm.ts';
+import { isTradeProposalLegal } from './legality.ts';
 import {
   TRADE_PACKAGE_DIMINISHING_WEIGHTS,
   draftAssetTradeValue,
@@ -27,6 +27,8 @@ export interface TradeCandidateFilterInput {
 export interface TradeFinderOptions {
   readonly maxOffers?: number;
   readonly filterOffer?: (offer: TradeOffer) => boolean;
+  /** Skip partner teams entirely before their trade packages are generated. */
+  readonly filterPartner?: (partnerTeamId: string) => boolean;
   /**
    * Fast-path filter for callers that only need the candidate's proposal and
    * already-computed partner evaluation. Runs before offer metadata is built,
@@ -49,14 +51,19 @@ interface PartnerItem {
   readonly id: string;
   readonly valueToPartner: number;
   readonly valueToShop: number;
-  readonly player: TradePlayer | null;
-  readonly asset: TradeDraftAsset | null;
 }
 
 interface PartnerCombo {
-  readonly items: readonly PartnerItem[];
+  readonly a: number;
+  readonly b: number;
+  readonly c: number;
   readonly valueToPartner: number;
   readonly valueToShop: number;
+}
+
+interface PartnerBundle {
+  readonly items: readonly PartnerItem[];
+  readonly combos: readonly PartnerCombo[];
 }
 
 interface CandidateOffer {
@@ -82,11 +89,14 @@ function sweetenerVariants(index: TradeLeagueIndex, target: TradeShopTarget): re
   const valueToShop = playerTradeValue(index, target.playerId, target.teamId);
   if (surplus >= -5_000_000 && valueToShop > 0) return [];
 
-  const ownedAssets = [...(index.assetsByTeam.get(target.teamId) ?? [])].sort((left, right) => {
-    const leftValue = draftAssetTradeValue(index, left.assetId, target.teamId);
-    const rightValue = draftAssetTradeValue(index, right.assetId, target.teamId);
-    return leftValue - rightValue || compareIds(left.assetId, right.assetId);
-  });
+  const frozen = index.snapshot.frozenPickAssetIds;
+  const ownedAssets = [...(index.assetsByTeam.get(target.teamId) ?? [])]
+    .filter((asset) => frozen === undefined || !frozen.includes(asset.assetId))
+    .sort((left, right) => {
+      const leftValue = draftAssetTradeValue(index, left.assetId, target.teamId);
+      const rightValue = draftAssetTradeValue(index, right.assetId, target.teamId);
+      return leftValue - rightValue || compareIds(left.assetId, right.assetId);
+    });
   const shortlist: TradeDraftAsset[] = ownedAssets.slice(0, 3);
   const cheapestFirst = ownedAssets.find((asset) => asset.kind === 'pick' && asset.round === 1);
   if (cheapestFirst !== undefined && !shortlist.some((asset) => asset.assetId === cheapestFirst.assetId)) {
@@ -109,27 +119,26 @@ function sweetenerVariants(index: TradeLeagueIndex, target: TradeShopTarget): re
 }
 
 function partnerItemsFor(index: TradeLeagueIndex, partnerTeamId: string, shopTeamId: string): PartnerItem[] {
+  const frozen = index.snapshot.frozenPickAssetIds;
   const players = [...(index.playersByTeam.get(partnerTeamId) ?? [])].sort((left, right) => compareIds(left.playerId, right.playerId));
   const assets = [...(index.assetsByTeam.get(partnerTeamId) ?? [])].sort((left, right) => compareIds(left.assetId, right.assetId));
   const items: PartnerItem[] = [];
   for (const player of players) {
+    if (player.contract.noTradeClause === true) continue;
     items.push({
       kind: 'player',
       id: player.playerId,
       valueToPartner: playerTradeValue(index, player.playerId, partnerTeamId),
       valueToShop: playerTradeValue(index, player.playerId, shopTeamId),
-      player,
-      asset: null,
     });
   }
   for (const asset of assets) {
+    if (frozen !== undefined && frozen.includes(asset.assetId)) continue;
     items.push({
       kind: 'asset',
       id: asset.assetId,
       valueToPartner: draftAssetTradeValue(index, asset.assetId, partnerTeamId),
       valueToShop: draftAssetTradeValue(index, asset.assetId, shopTeamId),
-      player: null,
-      asset,
     });
   }
   return items;
@@ -144,7 +153,8 @@ function packageOfThree(a: number, b: number, c: number): number {
   let p1 = 0;
   let p2 = 0;
   let p3 = 0;
-  for (const value of [a, b, c]) {
+  for (let index = 0; index < 3; index += 1) {
+    const value = index === 0 ? a : index === 1 ? b : c;
     if (value <= p3) continue;
     if (value > p1) {
       p3 = p2;
@@ -163,33 +173,32 @@ function packageOfThree(a: number, b: number, c: number): number {
   return roundValue(total);
 }
 
+function comboLength(combo: PartnerCombo): number {
+  return combo.c >= 0 ? 3 : combo.b >= 0 ? 2 : combo.a >= 0 ? 1 : 0;
+}
+
 function partnerCombos(items: readonly PartnerItem[]): PartnerCombo[] {
   const combos: PartnerCombo[] = [];
-
-  const push = (chosen: readonly PartnerItem[]): void => {
-    const first = chosen[0];
-    const second = chosen[1];
-    const third = chosen[2];
+  const push = (a: number, b: number, c: number): void => {
+    const first = a >= 0 ? items[a] : undefined;
+    const second = b >= 0 ? items[b] : undefined;
+    const third = c >= 0 ? items[c] : undefined;
     combos.push({
-      items: chosen,
+      a,
+      b,
+      c,
       valueToPartner: packageOfThree(first?.valueToPartner ?? 0, second?.valueToPartner ?? 0, third?.valueToPartner ?? 0),
       valueToShop: packageOfThree(first?.valueToShop ?? 0, second?.valueToShop ?? 0, third?.valueToShop ?? 0),
     });
   };
 
-  push([]);
+  push(-1, -1, -1);
   for (let i = 0; i < items.length; i += 1) {
-    const a = items[i];
-    if (a === undefined) continue;
-    push([a]);
+    push(i, -1, -1);
     for (let j = i + 1; j < items.length; j += 1) {
-      const b = items[j];
-      if (b === undefined) continue;
-      push([a, b]);
+      push(i, j, -1);
       for (let k = j + 1; k < items.length; k += 1) {
-        const c = items[k];
-        if (c === undefined) continue;
-        push([a, b, c]);
+        push(i, j, k);
       }
     }
   }
@@ -197,14 +206,14 @@ function partnerCombos(items: readonly PartnerItem[]): PartnerCombo[] {
   // score prune in considerVariant can skip the long tail of combos.
   combos.sort(
     (left, right) =>
-      right.valueToShop - left.valueToShop || left.items.length - right.items.length || right.valueToPartner - left.valueToPartner,
+      right.valueToShop - left.valueToShop || comboLength(left) - comboLength(right) || right.valueToPartner - left.valueToPartner,
   );
   return combos;
 }
 
-const partnerComboCache = new WeakMap<TradeLeagueIndex, Map<string, Map<string, PartnerCombo[]>>>();
+const partnerComboCache = new WeakMap<TradeLeagueIndex, Map<string, Map<string, PartnerBundle>>>();
 
-function partnerCombosFor(index: TradeLeagueIndex, shopTeamId: string, partnerTeamId: string): PartnerCombo[] {
+function partnerCombosFor(index: TradeLeagueIndex, shopTeamId: string, partnerTeamId: string): PartnerBundle {
   let byShopTeam = partnerComboCache.get(index);
   if (byShopTeam === undefined) {
     byShopTeam = new Map();
@@ -215,12 +224,13 @@ function partnerCombosFor(index: TradeLeagueIndex, shopTeamId: string, partnerTe
     byPartner = new Map();
     byShopTeam.set(shopTeamId, byPartner);
   }
-  let combos = byPartner.get(partnerTeamId);
-  if (combos === undefined) {
-    combos = partnerCombos(partnerItemsFor(index, partnerTeamId, shopTeamId));
-    byPartner.set(partnerTeamId, combos);
+  let bundle = byPartner.get(partnerTeamId);
+  if (bundle === undefined) {
+    const items = partnerItemsFor(index, partnerTeamId, shopTeamId);
+    bundle = { items, combos: partnerCombos(items) };
+    byPartner.set(partnerTeamId, bundle);
   }
-  return combos;
+  return bundle;
 }
 
 function validateTarget(index: TradeLeagueIndex, target: TradeShopTarget): void {
@@ -246,11 +256,32 @@ interface VariantSearchState {
   readonly filterCandidate?: ((input: TradeCandidateFilterInput) => boolean) | undefined;
 }
 
+function comboRefs(items: readonly PartnerItem[], combo: PartnerCombo): TradeAssetRefs {
+  const playerIds: string[] = [];
+  const assetIds: string[] = [];
+  const first = combo.a >= 0 ? items[combo.a] : undefined;
+  if (first !== undefined) {
+    if (first.kind === 'player') playerIds.push(first.id);
+    else assetIds.push(first.id);
+  }
+  const second = combo.b >= 0 ? items[combo.b] : undefined;
+  if (second !== undefined) {
+    if (second.kind === 'player') playerIds.push(second.id);
+    else assetIds.push(second.id);
+  }
+  const third = combo.c >= 0 ? items[combo.c] : undefined;
+  if (third !== undefined) {
+    if (third.kind === 'player') playerIds.push(third.id);
+    else assetIds.push(third.id);
+  }
+  return { playerIds, assetIds };
+}
+
 function considerVariant(
   index: TradeLeagueIndex,
   target: TradeShopTarget,
   variant: ShopVariant,
-  partnerData: ReadonlyMap<string, readonly PartnerCombo[]>,
+  partnerData: ReadonlyMap<string, PartnerBundle>,
   state: VariantSearchState,
 ): void {
   const shopTeamId = target.teamId;
@@ -266,45 +297,66 @@ function considerVariant(
     const partnerTeamId = partner.teamId;
     if (partnerTeamId === shopTeamId) continue;
     if (primeStarTarget && index.gmByTeam.get(partnerTeamId) === 'tank-commander') continue;
-    const combos = partnerData.get(partnerTeamId) ?? [];
+    const bundle = partnerData.get(partnerTeamId);
+    if (bundle === undefined) continue;
+    const { items, combos } = bundle;
     const incomingToPartner: TradeAssetRefs = { playerIds: variant.playerIds, assetIds: variant.assetIds };
     const incomingValueToPartner = packageTradeValueForTeam(index, partnerTeamId, incomingToPartner);
     const maxAffordable = incomingValueToPartner / 0.84 + 0.01;
 
-    for (const combo of combos) {
+    // Combos are sorted by valueToShop descending: binary-search past combos
+    // above the return ceiling, then scan until below the realism floor.
+    let low = 0;
+    let high = combos.length;
+    if (maxReturn !== Number.POSITIVE_INFINITY) {
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if ((combos[mid]?.valueToShop ?? 0) > maxReturn) low = mid + 1;
+        else high = mid;
+      }
+    }
+    for (let comboIndex = low; comboIndex < combos.length; comboIndex += 1) {
+      const combo = combos[comboIndex]!;
+      // Combos are sorted by valueToShop descending, so once below the
+      // realism return floor every remaining combo is too.
+      if (combo.valueToShop + 1e-6 < minReturn) break;
       if (combo.valueToPartner > maxAffordable) continue;
-      if (combo.valueToShop + 1e-6 < minReturn) continue;
-      if (combo.valueToShop > maxReturn) continue;
       // Score-bound prune: the per-partner winner is ordered by (score,
       // return, asset count, offer id); combos strictly worse than the
-      // stored best on the first three keys can never replace it, so skip
-      // evaluation entirely. Full ties fall through to the offer-id check.
+      // stored best on the first three keys can never replace it. Because
+      // valueToShop is nonincreasing, a strictly lower score or return can
+      // stop the scan for this partner.
       const score = roundValue(combo.valueToShop - outgoingShopValue);
       const existing = state.bestByPartner.get(partnerTeamId);
-      if (existing !== undefined && score < existing.score) continue;
-      if (existing !== undefined && score === existing.score) {
-        const returnValue = roundValue(combo.valueToShop);
-        if (returnValue < existing.offer.returnValueToShopTeam) continue;
-        if (returnValue === existing.offer.returnValueToShopTeam && shopAssetCount > existing.shopAssetCount) continue;
+      if (existing !== undefined) {
+        if (score < existing.score) break;
+        if (score === existing.score) {
+          const returnValue = roundValue(combo.valueToShop);
+          if (returnValue < existing.offer.returnValueToShopTeam) break;
+          if (returnValue === existing.offer.returnValueToShopTeam && shopAssetCount > existing.shopAssetCount) continue;
+        }
       }
-      const comboPlayerIds: string[] = [];
-      const comboAssetIds: string[] = [];
-      for (const item of combo.items) {
-        if (item.kind === 'player') comboPlayerIds.push(item.id);
-        else comboAssetIds.push(item.id);
-      }
-      const outgoingFromPartner: TradeAssetRefs = { playerIds: comboPlayerIds, assetIds: comboAssetIds };
-      const partnerEvaluation = evaluateTeamTradeSide(index, partnerTeamId, incomingToPartner, outgoingFromPartner);
-      if (!partnerEvaluation.accepted) continue;
-
+      const outgoingFromPartner = comboRefs(items, combo);
       const proposal = {
         sides: [
-          { teamId: target.teamId, playerIds: [...variant.playerIds], assetIds: [...variant.assetIds] },
-          { teamId: partner.teamId, playerIds: [...comboPlayerIds], assetIds: [...comboAssetIds] },
+          { teamId: target.teamId, playerIds: variant.playerIds, assetIds: variant.assetIds },
+          { teamId: partner.teamId, playerIds: outgoingFromPartner.playerIds, assetIds: outgoingFromPartner.assetIds },
         ],
       } as TradeProposal;
-      const legality = validateTrade(index.snapshot, proposal);
-      if (!legality.legal) continue;
+      if (!isTradeProposalLegal(index.snapshot, proposal, undefined, true)) continue;
+      if (
+        !isTeamTradeSideAccepted(index, partnerTeamId, incomingToPartner, outgoingFromPartner, {
+          incomingValue: incomingValueToPartner,
+          outgoingValue: combo.valueToPartner,
+        })
+      ) {
+        continue;
+      }
+      const partnerEvaluation = evaluateTeamTradeSide(index, partnerTeamId, incomingToPartner, outgoingFromPartner, {
+        incomingValue: incomingValueToPartner,
+        outgoingValue: combo.valueToPartner,
+      });
+      if (!partnerEvaluation.accepted) continue;
       if (state.filterCandidate !== undefined && !state.filterCandidate({ target, proposal, partnerTeamId, partnerEvaluation })) {
         continue;
       }
@@ -358,11 +410,19 @@ function sortedOffers(state: VariantSearchState, limit: number): TradeOffer[] {
 
 export function findTradeOffers(index: TradeLeagueIndex, target: TradeShopTarget, options: TradeFinderOptions = {}): TradeOffer[] {
   validateTarget(index, target);
+  if (target.kind === 'player') {
+    const targetPlayer = index.playerById.get(target.playerId);
+    if (targetPlayer?.contract.noTradeClause === true) return [];
+  } else {
+    const frozen = index.snapshot.frozenPickAssetIds;
+    if (frozen !== undefined && frozen.includes(target.assetId)) return [];
+  }
   const limit = Math.max(1, Math.min(TRADE_FINDER_DEFAULT_MAX_OFFERS, options.maxOffers ?? TRADE_FINDER_DEFAULT_MAX_OFFERS));
+  const filterPartner = options.filterPartner;
   const partners = [...index.teams]
-    .filter((team) => team.teamId !== target.teamId)
+    .filter((team) => team.teamId !== target.teamId && (filterPartner === undefined || filterPartner(team.teamId)))
     .sort((left, right) => compareIds(left.teamId, right.teamId));
-  const partnerData = new Map<string, readonly PartnerCombo[]>();
+  const partnerData = new Map<string, PartnerBundle>();
   for (const partner of partners) {
     partnerData.set(partner.teamId, partnerCombosFor(index, target.teamId, partner.teamId));
   }

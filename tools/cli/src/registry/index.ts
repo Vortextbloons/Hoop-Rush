@@ -59,6 +59,7 @@ lab draft
 lab trade
 lab free-agency
 lab hot-seat
+lab universe-stress
 lab dynamics
 lab prospect-gen
 lab portrait-deck

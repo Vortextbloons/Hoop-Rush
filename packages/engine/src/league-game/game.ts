@@ -32,6 +32,7 @@ import {
   setRecorderActiveUnits,
   syncKernel,
   teamResult,
+  type FullCourtCoachContext,
   type FullCourtCoachRosterEntry,
   type FullCourtGameInput,
   type FullCourtGameLineupFacts,
@@ -40,6 +41,7 @@ import {
   type FullCourtInGameInjury,
   type FullCourtRecordedGameOutput,
   type FullCourtTapeEvent,
+  type FoulCharge,
 } from './game-runtime.ts';
 
 export {
@@ -65,6 +67,8 @@ export {
   type FullCourtTeamResult,
 } from './game-runtime.ts';
 export { checkFullCourtGameResult, fullCourtGameDigest, fullCourtPlayerSecondCeiling, fullCourtTeamSeconds } from './game-checks.ts';
+
+const EMPTY_FOUL_CHARGES: readonly FoulCharge[] = [];
 
 export function simulateFullCourtGame(
   input: FullCourtGameInput,
@@ -138,6 +142,10 @@ export interface FullCourtGameRun {
 }
 
 export function runFullCourtGame(input: FullCourtGameInput, context: EngineContext, options: FullCourtGameOptions = {}): FullCourtGameRun {
+  return runFullCourtGameInner(input, context, options);
+}
+
+function runFullCourtGameInner(input: FullCourtGameInput, context: EngineContext, options: FullCourtGameOptions = {}): FullCourtGameRun {
   const interactionPass = options.interactionPass !== false;
   const fatigueScale = options.fatigueScale ?? 1;
   if (input.home.teamId === input.away.teamId) {
@@ -218,74 +226,101 @@ export function runFullCourtGame(input: FullCourtGameInput, context: EngineConte
   effects?.setActiveUnits(home.lineup.units, away.lineup.units);
 
   const coachHook = options.coach;
+  const homeRosterEntries: FullCourtCoachRosterEntry[] = home.plan.roster.map((player) => ({
+    playerId: player.playerId,
+    playerVersionId: player.playerVersionId,
+    displayName: player.displayName,
+  }));
+  const awayRosterEntries: FullCourtCoachRosterEntry[] = away.plan.roster.map((player) => ({
+    playerId: player.playerId,
+    playerVersionId: player.playerVersionId,
+    displayName: player.displayName,
+  }));
+  const foulsOf = (runtime: RotationRuntime, side: SideIndex): Record<string, number> => {
+    const counts: Record<string, number> = {};
+    const map = ctx.personalFouls[side];
+    const roster = runtime.plan.roster;
+    for (let index = 0; index < roster.length; index += 1) {
+      const player = roster[index]!;
+      const key = runtime.plan.playerKeys[index];
+      counts[player.playerId] = key === undefined ? (runtime.fouls[index] ?? 0) : (map[key] ?? runtime.fouls[index] ?? 0);
+    }
+    return counts;
+  };
+  let homeFoulsCache: Record<string, number> | null = null;
+  let awayFoulsCache: Record<string, number> | null = null;
+  type MutableCoachContext = { -readonly [K in keyof FullCourtCoachContext]: FullCourtCoachContext[K] };
+  const coachContext = {
+    period: 0,
+    secondsRemaining: 0,
+    periodSecondsRemaining: 0,
+    globalSeconds: 0,
+    homePoints: 0,
+    awayPoints: 0,
+    homePlayerIds: [] as readonly string[],
+    awayPlayerIds: [] as readonly string[],
+    get homeFouls() {
+      homeFoulsCache ??= foulsOf(home, 0);
+      return homeFoulsCache;
+    },
+    get awayFouls() {
+      awayFoulsCache ??= foulsOf(away, 1);
+      return awayFoulsCache;
+    },
+    homeRoster: homeRosterEntries,
+    awayRoster: awayRosterEntries,
+    deadBall: false,
+  } as MutableCoachContext;
+  const resetClosing = (runtime: RotationRuntime, five: readonly string[] | undefined): void => {
+    if (five === undefined) return;
+    runtime.setClosingFive(five);
+  };
+  const timeoutCoach = (runtime: RotationRuntime): void => {
+    for (const index of runtime.slots) {
+      runtime.energy[index] = Math.min(1, (runtime.energy[index] ?? 1) + 0.06);
+    }
+  };
+  const challengeCoach = (
+    runtime: RotationRuntime,
+    side: SideIndex,
+    ruling: { readonly playerId: string; readonly upheld: boolean } | undefined,
+  ): void => {
+    if (ruling === undefined || !ruling.upheld) return;
+    const index = runtime.plan.roster.findIndex(
+      (player) => player.playerId === ruling.playerId || player.playerVersionId === ruling.playerId,
+    );
+    if (index < 0 || (runtime.fouls[index] ?? 0) <= 0) return;
+    runtime.fouls[index] = Math.max(0, (runtime.fouls[index] ?? 0) - 1);
+    const key = runtime.plan.playerKeys[index];
+    if (key !== undefined) {
+      const map = ctx.personalFouls[side];
+      map[key] = Math.max(0, (map[key] ?? 0) - 1);
+    }
+    const recordedPlayer = recorder.players[side][index];
+    if (recordedPlayer !== undefined && recordedPlayer.fouls > 0) recordedPlayer.fouls -= 1;
+    if (recorder.sides[side].fouls > 0) recorder.sides[side].fouls -= 1;
+  };
   const runCoach = (globalSeconds: number, period: number, secondsRemaining: number, deadBall: boolean): void => {
     if (coachHook === undefined) return;
-    const rosterOf = (runtime: RotationRuntime): FullCourtCoachRosterEntry[] =>
-      runtime.plan.roster.map((player) => ({
-        playerId: player.playerId,
-        playerVersionId: player.playerVersionId,
-        displayName: player.displayName,
-      }));
-    const foulsOf = (runtime: RotationRuntime, side: SideIndex): Record<string, number> => {
-      const counts: Record<string, number> = {};
-      const map = ctx.personalFouls[side];
-      runtime.plan.roster.forEach((player, index) => {
-        const key = runtime.plan.playerKeys[index];
-        counts[player.playerId] = key === undefined ? (runtime.fouls[index] ?? 0) : (map.get(key) ?? runtime.fouls[index] ?? 0);
-      });
-      return counts;
-    };
-    const decision = coachHook({
-      period,
-      secondsRemaining,
-      periodSecondsRemaining: secondsRemaining,
-      globalSeconds,
-      homePoints: recorder.sides[0].points,
-      awayPoints: recorder.sides[1].points,
-      homePlayerIds: home.activePlayerIds(),
-      awayPlayerIds: away.activePlayerIds(),
-      homeFouls: foulsOf(home, 0),
-      awayFouls: foulsOf(away, 1),
-      homeRoster: rosterOf(home),
-      awayRoster: rosterOf(away),
-      deadBall,
-    });
+    homeFoulsCache = null;
+    awayFoulsCache = null;
+    coachContext.period = period;
+    coachContext.secondsRemaining = secondsRemaining;
+    coachContext.periodSecondsRemaining = secondsRemaining;
+    coachContext.globalSeconds = globalSeconds;
+    coachContext.homePoints = recorder.sides[0].points;
+    coachContext.awayPoints = recorder.sides[1].points;
+    coachContext.homePlayerIds = home.activePlayerIds();
+    coachContext.awayPlayerIds = away.activePlayerIds();
+    coachContext.deadBall = deadBall;
+    const decision = coachHook(coachContext);
     if (decision === undefined || decision === null) return;
-    const resetClosing = (runtime: RotationRuntime, five: readonly string[] | undefined): void => {
-      if (five === undefined) return;
-      runtime.setClosingFive(five);
-    };
-    const timeout = (runtime: RotationRuntime): void => {
-      for (const index of runtime.slots) {
-        runtime.energy[index] = Math.min(1, (runtime.energy[index] ?? 1) + 0.06);
-      }
-    };
-    const challenge = (
-      runtime: RotationRuntime,
-      side: SideIndex,
-      ruling: { readonly playerId: string; readonly upheld: boolean } | undefined,
-    ): void => {
-      if (ruling === undefined || !ruling.upheld) return;
-      const index = runtime.plan.roster.findIndex(
-        (player) => player.playerId === ruling.playerId || player.playerVersionId === ruling.playerId,
-      );
-      if (index < 0 || (runtime.fouls[index] ?? 0) <= 0) return;
-      runtime.fouls[index] = Math.max(0, (runtime.fouls[index] ?? 0) - 1);
-      const key = runtime.plan.playerKeys[index];
-      if (key !== undefined) {
-        const map = ctx.personalFouls[side];
-        map.set(key, Math.max(0, (map.get(key) ?? 0) - 1));
-      }
-      const recordedPlayer = recorder.players[side][index];
-      if (recordedPlayer !== undefined && recordedPlayer.fouls > 0) recordedPlayer.fouls -= 1;
-      if (recorder.sides[side].fouls > 0) recorder.sides[side].fouls -= 1;
-    };
     resetClosing(home, decision.homeClosingFive);
     resetClosing(away, decision.awayClosingFive);
-    if (decision.homeTimeout === true) timeout(home);
-    if (decision.awayTimeout === true) timeout(away);
-    challenge(home, 0, decision.homeChallenge);
-    challenge(away, 1, decision.awayChallenge);
+    if (decision.homeTimeout === true) timeoutCoach(home);
+    if (decision.awayTimeout === true) timeoutCoach(away);
+    challengeCoach(home, 0, decision.homeChallenge);
+    challengeCoach(away, 1, decision.awayChallenge);
   };
 
   const tape: FullCourtTapeEvent[] | null = options.record === true ? [] : null;
@@ -378,7 +413,11 @@ export function runFullCourtGame(input: FullCourtGameInput, context: EngineConte
       }
       trackDeficit();
       runCoach(globalSeconds, period, secondsRemaining, trip.ended || secondsRemaining === 0);
-      const foulCharges = refreshFouls(runtimes, ctx);
+      let foulCharges: readonly FoulCharge[] = EMPTY_FOUL_CHARGES;
+      if (ctx.foulsChanged === true) {
+        ctx.foulsChanged = false;
+        foulCharges = refreshFouls(runtimes, ctx);
+      }
 
       // Tape needs full 14-field deltas; facts-only tracking reads just the
       // four counters pairs accumulate (see TripDeltaTracker.captureLight).

@@ -29,6 +29,7 @@
     userRosterOf,
     userTeamOf,
   } from './universe-presentation.js';
+  import { lockerPressureForRun, type LockerPressureSeverity } from './universe-locker-pressure.ts';
 
   let { run }: { run: UniverseState } = $props();
 
@@ -40,6 +41,14 @@
 
   const team = $derived(userTeamOf(run));
   const roster = $derived(userRosterOf(run));
+  const pressureItems = $derived(lockerPressureForRun(run));
+
+  function pressureTone(severity: LockerPressureSeverity): AlertTone {
+    if (severity === 'danger') return 'danger';
+    if (severity === 'warning') return 'warning';
+    if (severity === 'positive') return 'info';
+    return 'info';
+  }
 
   const patienceBoard = $derived(controller.patienceBoard);
   const patienceLoading = $derived(controller.queryLoading['patienceBoard'] === true);
@@ -87,6 +96,37 @@
     <p class="hs-kicker">Team culture · conditioning &amp; morale</p>
     <h2 class="hs-title m-0 mt-0.5">Locker room</h2>
   </header>
+
+  {#if pressureItems.length > 0}
+    <Panel as="section" padding="md" class="hs-glass grid gap-2.5" aria-labelledby="hs-locker-pressure-heading">
+      <div class="min-w-0">
+        <p class="hs-kicker">Read the room</p>
+        <h3 id="hs-locker-pressure-heading" class="m-0 mt-0.5 font-display text-xl leading-none font-extrabold uppercase">
+          Locker-room pressure
+        </h3>
+      </div>
+      {#each pressureItems as item (item.id)}
+        <Alert tone={pressureTone(item.severity)} title={item.title}>
+          <div class="grid gap-1.5">
+            <span>{item.detail}</span>
+            {#if item.teamSection !== null}
+              <span>
+                <Button size="sm" tone="secondary" onclick={() => controller.setTeamSection(item.teamSection!)}>
+                  {item.actionLabel ?? 'Open'}
+                </Button>
+              </span>
+            {:else if item.frontOfficeSection !== null}
+              <span>
+                <Button size="sm" tone="secondary" onclick={() => controller.openFrontOffice(item.frontOfficeSection!)}>
+                  {item.actionLabel ?? 'Open'}
+                </Button>
+              </span>
+            {/if}
+          </div>
+        </Alert>
+      {/each}
+    </Panel>
+  {/if}
 
   <FranchiseUniverseHealthControls {run} />
 

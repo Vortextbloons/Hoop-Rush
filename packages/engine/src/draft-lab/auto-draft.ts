@@ -38,6 +38,7 @@ interface CandidateScore {
   personality: number;
   centerAdjustment: number;
   skillFit: number;
+  directionAdjustment: number;
   hardSkip: boolean;
   chaosCrush: boolean;
 }
@@ -118,10 +119,28 @@ function skillFitBonus(prospect: ScoutedProspect): number {
   return clamp((fit - 70) * 0.08, -2.4, 2.4);
 }
 
-function scoreCandidate(state: TeamState, prospect: ScoutedProspect, jitter = 0, chaosCrush = false): CandidateScore {
+function directionAdjustmentFor(state: TeamState, prospect: ScoutedProspect, round: number): number {
+  const spread = prospect.ceilingOverall - prospect.scoutedOverall;
+  if (state.team.rebuilding === true) {
+    let adjustment = 0;
+    if (prospect.age <= 21 && spread >= 4) adjustment += 2.5;
+    if (prospect.age >= 25 && prospect.scoutedOverall < 74) adjustment -= 2;
+    return adjustment;
+  }
+  if (state.team.contending === true) {
+    let adjustment = 0;
+    if (round === 1 && prospect.floorOverall >= 74) adjustment += 2;
+    if (spread >= 8 && prospect.floorOverall < 70) adjustment -= 2.5;
+    return adjustment;
+  }
+  return 0;
+}
+
+function scoreCandidate(state: TeamState, prospect: ScoutedProspect, jitter = 0, chaosCrush = false, round = 2): CandidateScore {
   const positionalNeed = positionalNeedBonus(state, prospect);
   const personality = personalityBonus(state.team.gmPersonality, prospect);
   const skillFit = skillFitBonus(prospect);
+  const directionAdjustment = directionAdjustmentFor(state, prospect, round);
   let centerAdjustment = 0;
   let hardSkip = false;
   if (prospect.primaryPosition === 'C') {
@@ -137,7 +156,8 @@ function scoreCandidate(state: TeamState, prospect: ScoutedProspect, jitter = 0,
     }
   }
   const crushBonus = chaosCrush ? 9.5 : 0;
-  const score = prospect.scoutedOverall + positionalNeed + personality + centerAdjustment + skillFit + jitter + crushBonus;
+  const score =
+    prospect.scoutedOverall + positionalNeed + personality + centerAdjustment + skillFit + directionAdjustment + jitter + crushBonus;
   return {
     prospect,
     score,
@@ -146,6 +166,7 @@ function scoreCandidate(state: TeamState, prospect: ScoutedProspect, jitter = 0,
     personality,
     centerAdjustment,
     skillFit,
+    directionAdjustment,
     hardSkip,
     chaosCrush,
   };
@@ -189,6 +210,15 @@ function reasoningFor(state: TeamState, picked: CandidateScore, bestOverallRemai
   }
   if (prospect.primaryPosition === 'C' && state.team.hasFranchiseCenter) {
     needDrivers.push({ text: 'talent outweighed the center logjam behind a franchise center', weight: 2 });
+  }
+  if (picked.directionAdjustment >= 2 && state.team.rebuilding === true) {
+    needDrivers.push({
+      text: `rebuilding bet on a ${String(prospect.age)}-year-old (${String(prospect.ceilingOverall)} ceiling) over a safer older floor`,
+      weight: 2,
+    });
+  }
+  if (picked.directionAdjustment >= 2 && state.team.contending === true) {
+    needDrivers.push({ text: `contender's ready-now swing: ${String(prospect.floorOverall)} floor plays today`, weight: 2 });
   }
   if (picked.skillFit >= 1.5) {
     const fitWord =
@@ -271,7 +301,7 @@ export function runAutoDraft(input: AutoDraftInput): AutoDraftPick[] {
           : (createRng(`${input.seed}:autodraft:jitter:${String(slot.pickNumber)}:${state.team.teamId}:${prospect.prospectId}`).next() * 2 -
               1) *
             1.4;
-      return scoreCandidate(state, prospect, jitter, prospect.prospectId === crushProspectId);
+      return scoreCandidate(state, prospect, jitter, prospect.prospectId === crushProspectId, slot.round);
     });
     const eligible = scored.filter((candidate) => !candidate.hardSkip);
     const pool = eligible.length > 0 ? eligible : scored;

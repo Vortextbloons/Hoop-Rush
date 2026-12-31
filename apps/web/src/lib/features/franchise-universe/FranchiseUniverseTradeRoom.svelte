@@ -54,6 +54,7 @@
     teamIdentityOf,
   } from './universe-presentation.js';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
+  import { rivalIntelByTeamId } from './universe-rival-intel.ts';
   import { toggleTradePieceId, tradeBlockTagLabel, type UniverseTradeRoomView, type TradeBlockerView } from './universe-trade.js';
   import { confirmPendingTrade, type PendingTradeConfirmation } from './universe-trade-confirm.js';
 
@@ -247,6 +248,9 @@
       evalError,
     }),
   );
+
+  const rivalIntelMap = $derived(rivalIntelByTeamId(run));
+  const partnerIntel = $derived(rivalIntelMap.get(effectivePartnerId) ?? null);
 
   let evalTimer: ReturnType<typeof setTimeout> | null = null;
   let evalRequestToken = 0;
@@ -855,6 +859,22 @@
             </Alert>
           {/if}
 
+          {#if partnerTeam !== null && partnerIntel !== null}
+            <aside class="trade-intel-band" aria-label={`Front-office briefing for ${partnerTeam.displayName}`}>
+              <p class="trade-intel-head">
+                <span>{partnerTeam.abbreviation} — {partnerIntel.headline}</span>
+                {#if partnerIntel.urgency !== 'neutral'}
+                  <span class="trade-intel-chip" data-urgency={partnerIntel.urgency}>
+                    {partnerIntel.urgency === 'seller' ? 'Likely listening' : 'Likely buying'}
+                  </span>
+                {/if}
+              </p>
+              {#if partnerIntel.lines.length > 0}
+                <p class="trade-intel-lines">{partnerIntel.lines.join(' ')}</p>
+              {/if}
+            </aside>
+          {/if}
+
           <FranchiseUniverseTradeBoard
             {userTeam}
             {partnerTeam}
@@ -1024,6 +1044,7 @@
   {payrollByTeamId}
   {scenarioId}
   {hotTeamIds}
+  intelByTeamId={rivalIntelMap}
   trigger="none"
   open={partnerPickerOpen}
   onOpenChange={(open) => (partnerPickerOpen = open)}
@@ -1039,6 +1060,7 @@
   {payrollByTeamId}
   {scenarioId}
   {hotTeamIds}
+  intelByTeamId={rivalIntelMap}
   trigger="none"
   open={thirdPickerOpen}
   onOpenChange={(open) => (thirdPickerOpen = open)}
@@ -1709,5 +1731,53 @@
     padding: 0 0.3rem;
     background: var(--trade-gold, #ffda46);
     color: var(--trade-gold-ink, #090b0f);
+  }
+
+  .trade-intel-band {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.5rem;
+    background: rgb(10 13 18 / 0.72);
+  }
+
+  .trade-intel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    color: var(--hs-ink, #f3f1eb);
+    font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+
+  .trade-intel-chip {
+    padding: 0.08rem 0.45rem;
+    border-radius: 999px;
+    font-family: var(--hs-font-ui, system-ui, sans-serif);
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    background: rgb(255 218 70 / 0.16);
+    color: var(--trade-gold, #ffda46);
+  }
+
+  .trade-intel-chip[data-urgency='buyer'] {
+    background: rgb(125 211 252 / 0.16);
+    color: #7dd3fc;
+  }
+
+  .trade-intel-lines {
+    margin: 0;
+    color: var(--hs-muted, #a8b0be);
+    font-size: 0.76rem;
+    line-height: 1.45;
   }
 </style>

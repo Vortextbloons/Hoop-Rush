@@ -27,7 +27,7 @@ export interface TripContext {
   profile: EraSimulationProfile;
   teams: [SimulationTeam, SimulationTeam];
   teamUnits: [readonly string[], readonly string[]];
-  personalFouls: [Map<string, number>, Map<string, number>];
+  personalFouls: [Record<string, number>, Record<string, number>];
   preps: [TeamPrep, TeamPrep];
   passingAnchorFactor: number;
   possessionStart: PossessionStartType;
@@ -40,6 +40,10 @@ export interface TripContext {
   prepOptions?: TeamPrepOptions;
   /** Coverage heat per player key (defensive adaptation), 5v5 trips. */
   adaptationHeat?: Map<string, number>;
+  /** Active player keys cached by the game loop until the next lineup sync. */
+  activePlayerKeys?: ReadonlySet<string>;
+  /** Set when the kernel reported changed personal-foul counts this trip. */
+  foulsChanged?: boolean;
 }
 export function createTripContext(
   rng: Rng,
@@ -58,7 +62,7 @@ export function createTripContext(
     profile,
     teams,
     teamUnits: [unitVersionIdsOf(teams[0]), unitVersionIdsOf(teams[1])],
-    personalFouls: [new Map<string, number>(), new Map<string, number>()],
+    personalFouls: [Object.create(null) as Record<string, number>, Object.create(null) as Record<string, number>],
     preps: preps ?? [prepareTeam(teams[0], profile, prepOptions), prepareTeam(teams[1], profile, prepOptions)],
     passingAnchorFactor: 0.5 + (profile.parameters.assistAnchorRating - 50) / 100,
     possessionStart: 'neutral',
@@ -84,10 +88,14 @@ export function decayBenchAdaptationHeat(ctx: TripContext, decay = 0.96): void {
   const heat = ctx.adaptationHeat;
   if (heat === undefined || heat.size === 0) return;
   if (ctx.teams[0].players.length !== 5 || ctx.teams[1].players.length !== 5) return;
-  const active = new Set<string>();
-  for (const side of [0, 1] as const) {
-    const prep = ctx.preps[side];
-    for (const player of ctx.teams[side].players) active.add(prep.keyOf(player));
+  let active = ctx.activePlayerKeys;
+  if (active === undefined) {
+    const computed = new Set<string>();
+    for (const side of [0, 1] as const) {
+      const prep = ctx.preps[side];
+      for (const player of ctx.teams[side].players) computed.add(prep.keyOf(player));
+    }
+    active = computed;
   }
   for (const [key, value] of heat) {
     if (!active.has(key)) heat.set(key, value * decay);

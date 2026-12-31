@@ -31,6 +31,16 @@ export const UNIVERSE_OFFSEASON_PROGRAMS = ['skills', 'strength', 'recovery', 'c
 export const universeOffseasonProgramSchema = z.enum(UNIVERSE_OFFSEASON_PROGRAMS);
 export type UniverseOffseasonProgram = z.infer<typeof universeOffseasonProgramSchema>;
 
+/** Persisted per-team scheme fit (grown each offseason by reps); keyed by teamId on coaching. */
+export const universeSchemeFitStateSchema = z.object({
+  teamId: franchiseIdSchema,
+  schemeId: franchiseSchemeIdSchema,
+  fitByPlayer: z.record(_idString, z.number().min(5).max(99)),
+  seasonsInScheme: z.number().int().min(0),
+  lastSeasonYear: z.number().int(),
+});
+export type UniverseSchemeFitState = z.infer<typeof universeSchemeFitStateSchema>;
+
 export const universeCoachingSchema = z
   .object({
     startingFive: z.array(playerIdSchema).max(UNIVERSE_STARTING_FIVE_SIZE).optional(),
@@ -43,6 +53,8 @@ export const universeCoachingSchema = z
     schemeId: franchiseSchemeIdSchema.optional(),
     /** Pre-game opponent prep; omitted means the staff chooses automatically. */
     prepId: franchisePrepIdSchema.optional(),
+    /** Persisted scheme fit per team; omitted on legacy saves (rebuilt from roster). */
+    schemeFitByTeam: z.record(_idString, universeSchemeFitStateSchema).optional(),
   })
   .superRefine((coaching, ctx) => {
     if (coaching.startingFive !== undefined && new Set(coaching.startingFive).size !== coaching.startingFive.length) {

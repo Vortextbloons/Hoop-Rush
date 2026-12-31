@@ -28,20 +28,20 @@ import {
   POSSESSION_HOOK_SHOT_PLAN_SHOT_KIND,
 } from './wasm/possession-layout.gen.ts';
 import {
+  Float64Writer,
   _TEAM_TABLES_CONTENT_LIMIT,
   _assistPasserFactorsForPlayer,
   _blockTablesForPlayer,
   _contentStablePreps,
   _contestPenaltiesForPlayer,
   _finisherFactorsForPlayer,
-  _pickScratchWriter,
   _playerVersion,
-  _restScratchWriter,
   _shotBaseDataForPlayer,
   _teamTablesCache,
   _teamTablesContentCache,
   _teamTablesContentKey,
 } from './possession-player-tables.ts';
+import { POSSESSION_STARTS } from './possession-tables.ts';
 import type { _CachedTeamTables, _RelativePickTable, _Runtime } from './possession-player-tables.ts';
 import { _evidenceState, _playerAt, _teamIndex, _wasmState } from './possession-static.ts';
 
@@ -58,18 +58,23 @@ export function _buildCachedTeamTables(
   prep: TeamPrep,
   profile: EraSimulationProfile,
   passingAnchorFactor: number,
+  collectTablesMetadata = true,
 ): _CachedTeamTables {
   const existing = _teamTablesCache.get(prep);
   if (
     existing !== undefined &&
     existing.profile === profile &&
     existing.players === team.players &&
-    existing.passingAnchorFactor === passingAnchorFactor
+    existing.passingAnchorFactor === passingAnchorFactor &&
+    existing.collectTablesMetadata === collectTablesMetadata
   ) {
     return existing;
   }
   const extraKey = _contentStablePreps.get(prep);
-  const contentKey = extraKey !== undefined ? _teamTablesContentKey(team, prep, profile, passingAnchorFactor, extraKey) : null;
+  const contentKey =
+    extraKey !== undefined
+      ? _teamTablesContentKey(team, prep, profile, passingAnchorFactor, `${extraKey}|m${collectTablesMetadata ? '1' : '0'}`)
+      : null;
   if (contentKey !== null) {
     const shared = _teamTablesContentCache.get(contentKey);
     if (shared !== undefined) {
@@ -80,103 +85,144 @@ export function _buildCachedTeamTables(
       return promoted;
     }
   }
+  return buildTeamTables(team, prep, profile, passingAnchorFactor, contentKey, collectTablesMetadata);
+}
+
+function buildTeamTables(
+  team: SimulationTeam,
+  prep: TeamPrep,
+  profile: EraSimulationProfile,
+  passingAnchorFactor: number,
+  contentKey: string | null,
+  collectTablesMetadata: boolean,
+): _CachedTeamTables {
   const keyOf = (player: SimulationPlayer): string => prep.keyOf(player);
   const count = team.players.length;
-  _pickScratchWriter.length = 0;
+  const pickSize = 6 * (1 + count) + count + 5;
+  const pickWriter = new Float64Writer(Math.max(64, pickSize));
   const pickTables: _RelativePickTable[] = [];
-  const pushPick = (value: WeightedPickTable, items: readonly unknown[]): void => {
-    pickTables.push({ offset: _pickScratchWriter.length, entry: { items, table: value } });
-    _pickScratchWriter.pushTable(value);
-  };
-  encodeTeamPickTables(_pickScratchWriter, pushPick, prep, team.players, profile);
+  const pushPick = collectTablesMetadata
+    ? (value: WeightedPickTable, items: readonly unknown[]): void => {
+        pickTables.push({ offset: pickWriter.length, entry: { items, table: value } });
+        pickWriter.pushTable(value);
+      }
+    : (value: WeightedPickTable): void => {
+        pickWriter.pushTable(value);
+      };
+  encodeTeamPickTables(pickWriter, pushPick, prep, team.players, profile);
 
   const actionCount = ACTION_TYPES.length;
   const zoneCount = SHOT_ZONES.length;
   const perPlayerCells = actionCount * zoneCount;
   const cellCount = count * perPlayerCells;
-  _restScratchWriter.length = 0;
+  const actionTableLength = POSSESSION_STARTS.length * (1 + actionCount);
+  const teammateTableLength = actionCount * count;
+  const zoneTableLength = actionCount * (1 + zoneCount);
+  const defenseTableLength = zoneCount * count * (1 + count);
+  const trailingCells = count * zoneCount + 14 * cellCount + count + 4 * cellCount;
+  const restSize =
+    count * actionTableLength +
+    count * actionCount +
+    count * teammateTableLength +
+    count * zoneTableLength +
+    defenseTableLength +
+    trailingCells;
+  const restWriter = new Float64Writer(Math.max(256, restSize));
   const restTables: _RelativePickTable[] = [];
-  const pushRest = (value: WeightedPickTable, items: readonly unknown[]): void => {
-    restTables.push({ offset: _restScratchWriter.length, entry: { items, table: value } });
-    _restScratchWriter.pushTable(value);
-  };
-  encodeTeamActionAndShotTables(_restScratchWriter, pushRest, prep, team.players, keyOf, 'possession');
-  _restScratchWriter.reserve(count * zoneCount + 18 * cellCount + count);
-  const contestBuf = _restScratchWriter.buffer;
+  const pushRest = collectTablesMetadata
+    ? (value: WeightedPickTable, items: readonly unknown[]): void => {
+        restTables.push({ offset: restWriter.length, entry: { items, table: value } });
+        restWriter.pushTable(value);
+      }
+    : (value: WeightedPickTable): void => {
+        restWriter.pushTable(value);
+      };
+  encodeTeamActionAndShotTables(restWriter, pushRest, prep, team.players, keyOf, 'possession', !collectTablesMetadata);
+  restWriter.reserve(trailingCells);
+  const restData = restWriter.buffer;
+  let length = restWriter.length;
   for (let slot = 0; slot < count; slot += 1) {
     const defender = team.players[slot];
     if (defender === undefined) continue;
     const responsibilitySlot = prep.responsibilitySlots[slot] ?? slot;
-    contestBuf.set(_contestPenaltiesForPlayer(defender, responsibilitySlot), _restScratchWriter.length);
-    _restScratchWriter.length += zoneCount;
+    restData.set(_contestPenaltiesForPlayer(defender, responsibilitySlot), length);
+    length += zoneCount;
   }
-  const shotStart = _restScratchWriter.length;
-  const shotBuf = _restScratchWriter.buffer;
+  const shotStart = length;
   const spacingBonus = (prep.spacing - 0.5) * C.spacingBonusScale;
   const gravity = prep.interactionPass ? prep.spacingBonusByShooter : null;
-  const twoPointStart = 0;
-  const threePointStart = 3;
+  const leagueOffset = C.interaction.leagueMakeOffset;
+  const rimExtra = C.interaction.leagueRimMakeOffsetExtra;
   for (let playerIndex = 0; playerIndex < count; playerIndex += 1) {
     const player = team.players[playerIndex];
     if (player === undefined) continue;
     const anchor = prep.twoPointAnchor.get(keyOf(player)) ?? null;
     const penalty = prep.interactionPass ? 0 : (prep.volumePenalty.get(keyOf(player)) ?? 0);
-    const baseData = _shotBaseDataForPlayer(player, profile, anchor, penalty);
+    const baseData = _shotBaseDataForPlayer(player, profile, anchor);
     const offset = playerIndex * perPlayerCells;
     for (let component = 0; component < 7; component += 1) {
       const dst0 = shotStart + component * cellCount + offset;
       const dst1 = dst0 + 7 * cellCount;
-      const srcBase = component * perPlayerCells;
       if (component === 3) {
         const shooterGravity = gravity?.[playerIndex];
         for (let actionIndex = 0; actionIndex < actionCount; actionIndex += 1) {
           const aOff = actionIndex * zoneCount;
-          for (let zoneIndex = twoPointStart; zoneIndex < threePointStart; zoneIndex += 1) {
+          for (let zoneIndex = 0; zoneIndex < 3; zoneIndex += 1) {
             const value = shooterGravity?.[zoneIndex] ?? spacingBonus;
-            shotBuf[dst0 + aOff + zoneIndex] = value;
-            shotBuf[dst1 + aOff + zoneIndex] = value;
+            restData[dst0 + aOff + zoneIndex] = value;
+            restData[dst1 + aOff + zoneIndex] = value;
           }
-          for (let zoneIndex = threePointStart; zoneIndex < zoneCount; zoneIndex += 1) {
+          for (let zoneIndex = 3; zoneIndex < zoneCount; zoneIndex += 1) {
             const value = shooterGravity?.[zoneIndex] ?? 0;
-            shotBuf[dst0 + aOff + zoneIndex] = value;
-            shotBuf[dst1 + aOff + zoneIndex] = value;
+            restData[dst0 + aOff + zoneIndex] = value;
+            restData[dst1 + aOff + zoneIndex] = value;
+          }
+        }
+      } else if (component === 5) {
+        const srcBase = component * perPlayerCells;
+        if (prep.interactionPass) {
+          for (let cell = 0; cell < perPlayerCells; cell += 1) {
+            const raw = baseData[srcBase + cell] ?? 0;
+            const value = raw - penalty - (leagueOffset + (cell % zoneCount === 0 ? rimExtra : 0));
+            restData[dst0 + cell] = value;
+            restData[dst1 + cell] = value;
+          }
+        } else {
+          for (let cell = 0; cell < perPlayerCells; cell += 1) {
+            const raw = baseData[srcBase + cell] ?? 0;
+            const value = raw - penalty;
+            restData[dst0 + cell] = value;
+            restData[dst1 + cell] = value;
           }
         }
       } else {
-        const slice = baseData.subarray(srcBase, srcBase + perPlayerCells);
-        shotBuf.set(slice, dst0);
-        shotBuf.set(slice, dst1);
-        if (component === 5 && prep.interactionPass) {
-          const leagueOffset = C.interaction.leagueMakeOffset;
-          const rimExtra = C.interaction.leagueRimMakeOffsetExtra;
-          for (let cell = 0; cell < perPlayerCells; cell += 1) {
-            const offset = leagueOffset + (cell % zoneCount === 0 ? rimExtra : 0);
-            shotBuf[dst0 + cell] = (shotBuf[dst0 + cell] ?? 0) - offset;
-            shotBuf[dst1 + cell] = (shotBuf[dst1 + cell] ?? 0) - offset;
-          }
+        const srcBase = component * perPlayerCells;
+        for (let cell = 0; cell < perPlayerCells; cell += 1) {
+          const value = baseData[srcBase + cell] ?? 0;
+          restData[dst0 + cell] = value;
+          restData[dst1 + cell] = value;
         }
       }
     }
   }
-  _restScratchWriter.length = shotStart + 14 * cellCount;
+  length = shotStart + 14 * cellCount;
   for (let playerIndex = 0; playerIndex < count; playerIndex += 1) {
     const player = team.players[playerIndex];
-    _restScratchWriter.buffer[_restScratchWriter.length] = player === undefined ? -1 : (prep.twoPointAnchor.get(keyOf(player)) ?? -1);
-    _restScratchWriter.length += 1;
+    restData[length] = player === undefined ? -1 : (prep.twoPointAnchor.get(keyOf(player)) ?? -1);
+    length += 1;
   }
-  const blockStart = _restScratchWriter.length;
-  const blockBuf = _restScratchWriter.buffer;
+  const blockStart = length;
   for (let playerIndex = 0; playerIndex < count; playerIndex += 1) {
     const player = team.players[playerIndex];
     if (player === undefined) continue;
     const block = _blockTablesForPlayer(player);
     const offset = playerIndex * perPlayerCells;
-    blockBuf.set(block.value, blockStart + offset);
-    blockBuf.set(block.value, blockStart + cellCount + offset);
-    blockBuf.set(block.max, blockStart + 2 * cellCount + offset);
-    blockBuf.set(block.max, blockStart + 3 * cellCount + offset);
+    restData.set(block.value, blockStart + offset);
+    restData.set(block.value, blockStart + cellCount + offset);
+    restData.set(block.max, blockStart + 2 * cellCount + offset);
+    restData.set(block.max, blockStart + 3 * cellCount + offset);
   }
-  _restScratchWriter.length = blockStart + 4 * cellCount;
+  length = blockStart + 4 * cellCount;
 
   const assistData = new Float64Array(count * count * perPlayerCells);
   const anchorDivisor = 1 / Math.max(1e-9, passingAnchorFactor);
@@ -213,9 +259,10 @@ export function _buildCachedTeamTables(
     profile,
     players: team.players,
     passingAnchorFactor,
-    pickData: _pickScratchWriter.finish(),
+    collectTablesMetadata,
+    pickData: pickWriter.length === pickWriter.buffer.length ? pickWriter.buffer : pickWriter.buffer.slice(0, pickWriter.length),
     pickTables,
-    restData: _restScratchWriter.finish(),
+    restData: length === restData.length ? restData : restData.slice(0, length),
     restTables,
     assistData,
   };

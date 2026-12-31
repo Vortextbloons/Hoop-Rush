@@ -584,7 +584,10 @@ describe('substitution decisions', () => {
     expect(isGarbageTimeWindow({ ...scaled, garbageMarginScale: 1.1 })).toBe(false);
 
     const plan = resolveRotationPlan(fullCourtTestRoster('garbage-time', 8));
-    const decision = planSubstitution(snapshotOfPlan(plan), garbage);
+    // Core players have done their workload (played = planned target), so
+    // garbage time may sit them for the deepest bench.
+    const workedSnapshot = snapshotOfPlan(plan, { playedSeconds: [...plan.targetSeconds] });
+    const decision = planSubstitution(workedSnapshot, garbage);
     expect(decision.kind).toBe('swap');
     if (decision.kind === 'swap') {
       expect(decision.reason).toBe('garbage-time');

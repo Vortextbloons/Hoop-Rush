@@ -1,10 +1,4 @@
-import {
-  universeCommandSchema,
-  universeStateSchema,
-  type UniverseCommand,
-  type UniverseState,
-  type TradeOffer,
-} from '@hoop-rush/data-contracts';
+import { universeCommandSchema, type UniverseCommand, type UniverseState, type TradeOffer } from '@hoop-rush/data-contracts';
 import { expireUniverseIncomingOffers } from './trade-tools.ts';
 import { syncUniverseCoaching } from './state.ts';
 import { universeShopTradePlayer } from './trade-tools.ts';
@@ -173,11 +167,10 @@ export function applyUniverseCommand(
       }),
     };
   }
-  const validated = universeStateSchema.parse(next);
   const notes = [...outcome.notes, ...automation.notes];
   const staffHeadline = automation.notes[automation.notes.length - 1];
   const summary = staffHeadline === undefined ? outcome.summary : `${outcome.summary} ${staffHeadline}`.slice(0, 320);
-  return { state: validated, result: acceptedResult(state, validated, command, summary, notes, outcome.playback) };
+  return { state: next, result: acceptedResult(state, next, command, summary, notes, outcome.playback) };
 }
 
 export function universeTradeOffersForPlayer(state: UniverseState, playerId: string): TradeOffer[] {

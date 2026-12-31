@@ -11,10 +11,17 @@ function activeDutyLabels(settings: UniverseAutomationSettings): string[] {
   if (settings.autoNextSeason) active.push('next season');
   if (settings.incomingOffers === 'decline-all') active.push('decline all offers');
   else if (settings.incomingOffers === 'decline-unneeded') active.push('filter offers by need');
+  else if (settings.incomingOffers === 'auto-accept') active.push('auto-accept bargain offers');
   if (!settings.pauseOnLiveOffer) active.push('no offer pause');
   if (settings.autoDraft) active.push('rookie draft');
+  if (settings.autoWorkouts) active.push('draft workouts');
+  if (settings.autoUdfaSignings) active.push('undrafted signings');
+  if (settings.autoSummerLeagueInvites) active.push('summer-league invites');
   if (settings.autoRotation) active.push('rotation & game plan');
+  if (settings.autoDevelopmentFocus) active.push('development focus');
+  if (settings.autoCoachingPlan) active.push('practice plan');
   if (settings.autoHealth) active.push('health & rest');
+  if (settings.aggressiveness !== 'balanced') active.push(`${settings.aggressiveness} staff`);
   return active;
 }
 
@@ -39,7 +46,9 @@ export function handleSetAutomationSettings(
       ? 'Staff duties set to manual. Incoming offers wait for your review.'
       : `Staff duties updated: ${active.join(', ')}.`,
     [
-      'Staff never accept trades; declined offers stay in the Trade Room log.',
+      settings.incomingOffers === 'auto-accept'
+        ? 'Staff execute only clear bargains on the auto-accept policy; everything staff touches stays in the Trade Room log.'
+        : 'Staff never accept trades; declined offers stay in the Trade Room log.',
       'Every duty can be taken back from the staff settings panel.',
     ],
   );

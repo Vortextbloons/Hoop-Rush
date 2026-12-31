@@ -265,6 +265,22 @@ interface TeamPitchScores {
   readonly city: number;
 }
 
+/**
+ * Development-staff quality a camp can hear about in the room (0-100):
+ * the development coach weighted like the runtime growth multiplier
+ * (see `staffDevelopmentMultiplier`), with the head coach's development
+ * touch making up the rest. Neutral 50 when the staff snapshot is absent
+ * (legacy saves, bare engine fixtures), so seeded paths without a staff
+ * market are untouched.
+ */
+export function developmentStaffScoreForTeam(state: UniverseState, teamId: string): number {
+  const staff = state.franchiseSystems?.staff?.teams.find((entry) => entry.teamId === teamId)?.staff;
+  if (staff === undefined) return 50;
+  const head = staff['head-coach']?.attributes.development ?? 50;
+  const developmentCoach = staff['development-coach']?.attributes.development ?? 50;
+  return Math.round(head * 0.3 + developmentCoach * 0.7);
+}
+
 /** Deterministic non-money pitch a club can make to one camp (0-100 each). */
 export function _pitchScoresForTeam(state: UniverseState, fa: UniverseOffseasonFreeAgent, teamId: string): TeamPitchScores {
   const record = _standingsRecord(state, teamId);
@@ -275,7 +291,13 @@ export function _pitchScoresForTeam(state: UniverseState, fa: UniverseOffseasonF
   const youngShare = roster.length === 0 ? 0 : youngQuality / roster.length;
   const team = state.teams.find((entry) => entry.teamId === teamId);
   const personalityBoost = team?.gmPersonality === 'tank-commander' ? 12 : team?.gmPersonality === 'analytics-lab' ? 7 : 0;
-  const development = Math.round(Math.max(8, Math.min(94, 34 + youngShare * 110 + personalityBoost)));
+  // Camps hear about the development staff, most keenly when the free
+  // agent is young enough that his next leap is the whole decision.
+  // Tightly capped so a great staff is a tie-breaker, not a paycut.
+  const staffScore = developmentStaffScoreForTeam(state, teamId);
+  const staffWeight = fa.player.age <= 24 ? 0.22 : fa.player.age <= 28 ? 0.14 : 0.07;
+  const staffAdjustment = Math.round(clamp(staffScore - 50, -40, 45) * staffWeight);
+  const development = Math.round(Math.max(8, Math.min(94, 34 + youngShare * 110 + personalityBoost + staffAdjustment)));
   const city = 35 + (fnv1a32(teamId) % 61);
   return { contender, loyalty, development, city };
 }

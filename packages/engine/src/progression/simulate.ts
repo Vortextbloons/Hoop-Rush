@@ -22,7 +22,16 @@ import {
   type PositionUnion,
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
-import { PROGRESSION_SKILL_FAMILIES, SKILL_FAMILY_RATINGS, progressionBaseDelta, skillFamilyScores } from './families.ts';
+import {
+  GROWTH_FAMILY_RATINGS,
+  GROWTH_FAMILY_STREAM,
+  PROGRESSION_GROWTH_FAMILIES,
+  PROGRESSION_MAX_YEARLY_GAIN,
+  PROGRESSION_MAX_YEARLY_LOSS,
+  progressionGrowthBaseDelta,
+  progressionSoftCapFactor,
+  skillFamilyScores,
+} from './families.ts';
 import { applyPlaystyleReinvention, type RatingRecord, type TendencyRecord } from './tendencies.ts';
 import {
   assignProgressionTrajectory,
@@ -223,15 +232,16 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
     // players swing less year to year, which stabilizes team persistence
     // without changing mean growth.
     const primeAgeVarianceScale = targetAge >= 23 && targetAge <= 27 ? 0.75 : 1;
-    const varianceMultiplier =
-      profile.varianceMultiplier * mentorshipVarianceMultiplier(targetAge, mentorship) * primeAgeVarianceScale;
+    const varianceMultiplier = profile.varianceMultiplier * mentorshipVarianceMultiplier(targetAge, mentorship) * primeAgeVarianceScale;
     const iqBonus = mentorshipIqBonus(targetAge, mentorship);
     const paceFactor = peakPaceFactor(profile, targetAge, effectivePotentialOverall - previousOverall);
 
     const nextRatings = { ...ratings };
-    for (const family of PROGRESSION_SKILL_FAMILIES) {
-      const rng = createRng(`${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/family/${family}`);
-      const baseDelta = progressionBaseDelta(family, targetAge);
+    for (const family of PROGRESSION_GROWTH_FAMILIES) {
+      const rng = createRng(
+        `${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/family/${GROWTH_FAMILY_STREAM[family]}`,
+      );
+      const baseDelta = progressionGrowthBaseDelta(family, targetAge);
       let delta: number;
       if (baseDelta >= 0 && growthMultiplier >= 0) {
         delta = baseDelta * growthMultiplier * profile.growthTemperament * headroom * minutesMultiplier * mentorGrowth * paceFactor;
@@ -241,9 +251,17 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
         delta = baseDelta * profile.declineMultiplier * declineWear;
       }
       delta += familyNoise(rng) * varianceMultiplier;
-      if (family === 'iq') delta += iqBonus;
-      for (const key of SKILL_FAMILY_RATINGS[family]) {
-        const ratingDelta = key === 'strength' && delta < 0 ? delta * (targetAge <= 34 ? 0.45 : 0.65) : delta;
+      if (family === 'playmaking') delta += iqBonus;
+      for (const key of GROWTH_FAMILY_RATINGS[family]) {
+        let ratingDelta = key === 'strength' && delta < 0 ? delta * (targetAge <= 34 ? 0.45 : 0.65) : delta;
+        // Per-skill soft caps: bound any single rating's yearly move and
+        // shrink gains near the ceiling so multiplier stacks cannot push
+        // one skill to an outlier while overall OVR still has headroom.
+        if (ratingDelta > 0) {
+          ratingDelta = Math.min(ratingDelta, PROGRESSION_MAX_YEARLY_GAIN) * progressionSoftCapFactor(nextRatings[key] ?? 0);
+        } else {
+          ratingDelta = Math.max(ratingDelta, -PROGRESSION_MAX_YEARLY_LOSS);
+        }
         nextRatings[key] = clamp(nextRatings[key] + ratingDelta, 0, 100);
       }
     }

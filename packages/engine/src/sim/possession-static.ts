@@ -6,12 +6,12 @@ import type { TeamPrep } from './prepare.ts';
 import type { SideIndex } from './recorder.ts';
 import type { WeightedPickTable } from './rng.ts';
 import { eraPossEstimatePerTrip, turnoverProbability } from './security.ts';
-import { buildInteractionBlock, creationBurdenExtrPressure, neutralInteractionBlock, pressureVsSlots } from './interactions.ts';
+import { creationBurdenExtrPressure, neutralInteractionBlock, pressureVsSlots, writeInteractionBlockInto } from './interactions.ts';
 import { contestPenalty } from './shooting.ts';
 import { apronPlayerKeyOf } from './apron-runtime.ts';
 import type { TripContext } from './possession.ts';
 import { encodeStruckTables, encodeTeamActionAndShotTables, encodeTeamPickTables } from './possession-tables.ts';
-import { possessionProfileFields, shootingFoulRatesForPair } from './wasm-host.ts';
+import { possessionProfileFields, shootingFoulRatesForPair, writeShootingFoulRatesInto } from './wasm-host.ts';
 import { POSSESSION_DYNAMIC_DOUBLES, POSSESSION_INPUT_DOUBLES, POSSESSION_STATIC_DYNAMIC_OFFSET } from './wasm/possession-layout.gen.ts';
 import {
   _ALL_AUTHORITATIVE,
@@ -42,6 +42,10 @@ export function _canUseInternalRng(ctx: TripContext): boolean {
 }
 
 export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLayout {
+  return _buildStaticInner(ctx, directToWasm);
+}
+
+function _buildStaticInner(ctx: TripContext, directToWasm: boolean): _StaticLayout {
   const profile = ctx.profile;
   const teams: readonly [SimulationTeam, SimulationTeam] = ctx.teams;
   const preps: [TeamPrep, TeamPrep] = [ctx.preps[0], ctx.preps[1]];
@@ -124,9 +128,18 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
       interactionBlock ??= neutralInteractionBlock(team.players.length, shooters);
       return interactionBlock;
     };
+    let interactionContext: {
+      readonly teamPlayers: readonly SimulationPlayer[];
+      readonly defensePlayers: readonly SimulationPlayer[];
+      readonly turnoverStart: number;
+      readonly turnoverBase: readonly number[];
+      readonly matchupPressure: readonly number[] | null;
+      readonly burden: readonly number[] | null;
+      readonly interactionOn: boolean;
+    } | null = null;
 
     if (ctx.havoc === undefined) {
-      const cached = _buildCachedTeamTables(team, prep, profile, ctx.passingAnchorFactor);
+      const cached = _buildCachedTeamTables(team, prep, profile, ctx.passingAnchorFactor, !internalRng);
       if (!internalRng) {
         for (const rel of cached.pickTables) {
           pickTables.set(length + rel.offset, rel.entry);
@@ -157,29 +170,21 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
         );
         turnoverBase[i] = prob;
       }
-      if (interactionOn) {
-        const built = buildInteractionBlock({
-          offense: teamPlayers,
-          offensePrep: prep,
-          defense: teams[other].players,
-          defensePrep,
-          turnoverBase,
-          pressureVsSlot: matchupPressure ?? undefined,
-        });
-        interactionBlock = built.block;
-        for (let i = 0; i < teamCount; i += 1) {
-          const prob = Math.max(0.01, (turnoverBase[i] ?? 0) * (built.tables.securityScale[i] ?? 1));
-          buffer[turnoverStart + i] = prob;
-          buffer[turnoverStart + teamCount + i] = prob;
-        }
-      } else {
-        for (let i = 0; i < teamCount; i += 1) {
-          const prob = turnoverBase[i] ?? 0;
-          buffer[turnoverStart + i] = prob;
-          buffer[turnoverStart + teamCount + i] = prob;
-        }
+      for (let i = 0; i < teamCount; i += 1) {
+        const prob = turnoverBase[i] ?? 0;
+        buffer[turnoverStart + i] = prob;
+        buffer[turnoverStart + teamCount + i] = prob;
       }
       length = turnoverStart + teamCount * 2;
+      interactionContext = {
+        teamPlayers,
+        defensePlayers: teams[other].players,
+        turnoverStart,
+        turnoverBase,
+        matchupPressure,
+        burden,
+        interactionOn,
+      };
       if (!internalRng) {
         for (const rel of cached.restTables) {
           pickTables.set(length + rel.offset, rel.entry);
@@ -193,8 +198,7 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
         for (let defIdx = 0; defIdx < defenders.length; defIdx += 1) {
           const defender = defenders[defIdx];
           if (defender === undefined) continue;
-          const rates = shootingFoulRatesForPair(shooter, defender, profile);
-          buffer.set(rates, length);
+          writeShootingFoulRatesInto(shooter, defender, profile, buffer, length);
           length += SHOT_ZONES.length;
         }
       }
@@ -256,7 +260,30 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
       }
     }
     data.push(ctx.effects !== undefined ? ctx.effects.assistAdjustment({ offenseSide: side }) / 1000000 : 0);
-    append(interactionBlock ?? neutralBlock());
+    if (interactionContext !== null && interactionContext.interactionOn) {
+      const built = writeInteractionBlockInto(
+        {
+          offense: interactionContext.teamPlayers,
+          offensePrep: prep,
+          defense: interactionContext.defensePlayers,
+          defensePrep,
+          turnoverBase: interactionContext.turnoverBase,
+          pressureVsSlot: interactionContext.matchupPressure ?? undefined,
+          ...(interactionContext.burden === null ? {} : { burden: interactionContext.burden }),
+        },
+        buffer,
+        length,
+      );
+      length += built.length;
+      const teamCount = interactionContext.teamPlayers.length;
+      for (let i = 0; i < teamCount; i += 1) {
+        const prob = Math.max(0.01, (interactionContext.turnoverBase[i] ?? 0) * (built.securityScale[i] ?? 1));
+        buffer[interactionContext.turnoverStart + i] = prob;
+        buffer[interactionContext.turnoverStart + teamCount + i] = prob;
+      }
+    } else {
+      append(interactionBlock ?? neutralBlock());
+    }
     data.push(struckKeys[side] === null ? 0 : 1);
     const adjusted = adjustedPreps[side];
     if (adjusted === null) {

@@ -33,6 +33,7 @@
     buildUniverseHealthBoardModel,
     durabilityRecordLabel,
     fatigueTone,
+    restDecisionForRun,
     returningConditionLabel,
     riskScaleLabel,
     severityOfInjuryEvent as severityOfEvent,
@@ -171,6 +172,13 @@
   }
 
   const frequencyProgress = $derived(Math.min(100, Math.max(0, (frequency / 150) * 100)));
+
+  const restDecision = $derived(restDecisionForRun(run));
+  let dismissedRestPlayerId = $state<string | null>(null);
+  const showRestDecision = $derived(restDecision !== null && dismissedRestPlayerId !== restDecision.playerId);
+  const restDecisionPlayer = $derived(
+    restDecision === null ? null : (rows.find((row) => row.player.playerId === restDecision.playerId)?.player ?? null),
+  );
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 gap-4">
@@ -372,6 +380,34 @@
     {/if}
     {#if restNotice !== null}
       <Alert tone="success" title="Rest plan updated">{restNotice}</Alert>
+    {/if}
+
+    {#if showRestDecision && restDecision !== null && restDecisionPlayer !== null}
+      <Alert tone="warning" title={restDecision.headline}>
+        <div class="grid gap-2">
+          <span>{restDecision.detail}</span>
+          <span class="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              tone="primary"
+              disabled={controller.busy}
+              aria-label={`Rest ${restDecision.displayName} for the next game`}
+              onclick={() => void setRestDays(restDecisionPlayer, 1)}
+            >
+              Rest him tonight
+            </Button>
+            <Button
+              size="sm"
+              tone="secondary"
+              disabled={controller.busy}
+              aria-label={`Keep ${restDecision.displayName} active`}
+              onclick={() => (dismissedRestPlayerId = restDecision.playerId)}
+            >
+              Keep him active
+            </Button>
+          </span>
+        </div>
+      </Alert>
     {/if}
 
     {#if rows.length === 0}

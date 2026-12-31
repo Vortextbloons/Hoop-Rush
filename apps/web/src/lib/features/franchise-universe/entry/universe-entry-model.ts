@@ -55,7 +55,7 @@ export interface UniverseSeasonSelection {
   readonly userTeamId: string;
 }
 
-/** How many of the seven Universe Settings differ from today's defaults. */
+/** How many of the Universe Settings differ from today's defaults. */
 export function universeSettingsChangedCount(settings: UniverseSettings): number {
   return UNIVERSE_SETTING_DEFINITIONS.filter((definition) => settings[definition.key] !== definition.default).length;
 }

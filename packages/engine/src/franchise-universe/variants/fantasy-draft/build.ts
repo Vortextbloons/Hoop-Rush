@@ -298,6 +298,7 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
     players,
     healthSettings: { injuryFrequency: settings.injuryFrequency, trainingStaffQuality: 'standard' },
     universeSettings: settings,
+    ...(setup.automation === undefined ? {} : { automation: setup.automation }),
   });
   const withFreeAgents: UniverseState = { ...base, freeAgentPlayers };
   // The variant field is owned by the MyNBA setup contract; attach it

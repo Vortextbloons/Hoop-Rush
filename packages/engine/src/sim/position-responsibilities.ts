@@ -19,9 +19,15 @@ export function boundResponsibilityModifiers(modifiers: PositionResponsibilityMo
     rimProtection: clamped(modifiers.rimProtection),
   };
 }
+const slotModifiersCache = new Map<number, PositionResponsibilityModifiers>();
+
 export function responsibilityModifiersForSlot(slot: number): PositionResponsibilityModifiers {
+  const cached = slotModifiersCache.get(slot);
+  if (cached !== undefined) return cached;
   const table = ENGINE_CONSTANTS.positionResponsibility[positionOfSlot(slot)];
-  return boundResponsibilityModifiers(table, ENGINE_CONSTANTS.positionResponsibilityBound);
+  const modifiers = boundResponsibilityModifiers(table, ENGINE_CONSTANTS.positionResponsibilityBound);
+  slotModifiersCache.set(slot, modifiers);
+  return modifiers;
 }
 export function positionMatchWeight(defenderSlot: number, shooterSlot: number, interior = true): number {
   return defenderSlot === shooterSlot ? (interior ? ENGINE_CONSTANTS.positionMatchBonus : ENGINE_CONSTANTS.perimeterMatchBonus) : 1;

@@ -64,6 +64,7 @@
     type UniverseVariantTeams,
   } from './universe-entry-model.js';
   import FranchiseUniverseUniverseSettingsDialog from '../FranchiseUniverseUniverseSettingsDialog.svelte';
+  import { UNIVERSE_AUTOMATION_PRESETS, type UniverseAutomationPresetId } from '@hoop-rush/data-contracts';
   import { UNIVERSE_KINDS, UNIVERSE_KIND_BLURBS, UNIVERSE_KIND_LABELS, resolveSaveName, validateUniverseSetup } from './universe-setup.js';
   import type { UniverseKind, UniverseSetupTeam, UniverseStartingSeason } from './universe-types.js';
 
@@ -76,6 +77,8 @@
   let saveName = $state('');
   /** Pending Universe Settings for the next save; discarded when setup is left. */
   let pendingUniverseSettings = $state<UniverseSettings>(defaultUniverseSettings());
+  /** Pending staff delegation preset for the next save; manual unless changed. */
+  let pendingAutomationPreset = $state<UniverseAutomationPresetId>('manual');
   let universeSettingsOpen = $state(false);
   const universeSettingsChanged = $derived(universeSettingsChangedCount(pendingUniverseSettings));
   const historyDriftLabel = $derived(historyDriftLabelFor(pendingUniverseSettings.historyDrift));
@@ -172,7 +175,12 @@
   async function handleStart(rawSetup: unknown, nameOverride?: string, teamNameHint?: string): Promise<void> {
     startError = null;
     if (controller.busy) return;
-    const withOptions = withUniverseSettingsForSetup(rawSetup, pendingUniverseSettings);
+    const preset = UNIVERSE_AUTOMATION_PRESETS.find((entry) => entry.id === pendingAutomationPreset) ?? UNIVERSE_AUTOMATION_PRESETS[0]!;
+    const withPreset = withUniverseSettingsForSetup(rawSetup, pendingUniverseSettings);
+    const withOptions =
+      typeof withPreset === 'object' && withPreset !== null
+        ? { ...(withPreset as Record<string, unknown>), automation: { ...preset.settings } }
+        : withPreset;
     const validated = validateUniverseSetup(withOptions);
     if (!validated.ok) {
       startError = `Finish the setup above before starting — ${validated.message}`;
@@ -386,7 +394,8 @@
               : `${String(universeSettingsChanged)} setting${universeSettingsChanged === 1 ? '' : 's'} changed`}
           </strong>
           <span class="fu-settings-trigger-sub">
-            {historyDriftLabel} · Injuries {pendingUniverseSettings.injuryFrequency}% · Offers {pendingUniverseSettings.incomingTradeOffers === 50
+            {historyDriftLabel} · Injuries {pendingUniverseSettings.injuryFrequency}% · Offers {pendingUniverseSettings.incomingTradeOffers ===
+            50
               ? 'normal'
               : pendingUniverseSettings.incomingTradeOffers === 0
                 ? 'quiet'
@@ -405,6 +414,12 @@
           { value: 'quick', label: 'Quick sim' },
         ]}
         onchange={(next) => controller.setSimPreference(next)}
+      />
+      <SegmentedControl
+        label="Staff help"
+        value={pendingAutomationPreset}
+        options={UNIVERSE_AUTOMATION_PRESETS.map((preset) => ({ value: preset.id, label: preset.label }))}
+        onchange={(next) => (pendingAutomationPreset = next)}
       />
     </div>
 

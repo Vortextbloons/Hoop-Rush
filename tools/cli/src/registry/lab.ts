@@ -231,6 +231,34 @@ export const labCommands: CommandSpec[] = [
     },
   },
   {
+    name: 'lab universe-stress',
+    options: { league: 'string', seed: 'string', manifest: 'string', catalog: 'string' },
+    help: `  lab universe-stress    Franchise Universe stress tests through the shipped
+                         Universe harness (real Franchise seasons 2012-13..2026-27
+                         from the Universe catalog; older seasons via the season
+                         draft catalog), stopped at regular-season end: league
+                         scoring environment, top-10 PPG leaderboard, standings,
+                         and prompt pass/fail checks. No trades are attempted.
+                         --league <seasonKey|custom|wild|all>  Season to sim
+                                              (default 2018-19), a synthetic 30-team
+                                              3-archetype lab (custom), the six wild
+                                              torture lineups as 8 Universe teams (wild),
+                                              or every run (all)
+                         --seed <n|hex>       Run seed (folder default 1)
+                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
+                         --catalog <path>     Franchise Universe historical catalog
+                                              (default apps/web/static/data/franchise-universe/catalog.json)`,
+    run: async (args) => {
+      const { labUniverseStress } = await import('../commands/lab-universe-stress.ts');
+      return labUniverseStress({
+        league: s(args, 'league'),
+        seed: s(args, 'seed'),
+        manifest: s(args, 'manifest'),
+        catalog: s(args, 'catalog'),
+      });
+    },
+  },
+  {
     name: 'lab dynamics',
     options: { games: 'string', only: 'string', era: 'string', seed: 'string', manifest: 'string' },
     help: `  lab dynamics           Controlled A/B dynamics tests (LeBron/Nash/Jokic/Curry

@@ -1,6 +1,11 @@
 import type { UniverseState } from '@hoop-rush/data-contracts';
 import { isEarlyExtensionEligible } from '../offseason/index.ts';
-import { applyUniverseAutoHealth, applyUniverseAutoRotation } from './automation-duties.ts';
+import {
+  applyUniverseAutoCoachingPlan,
+  applyUniverseAutoDevelopmentFocus,
+  applyUniverseAutoHealth,
+  applyUniverseAutoRotation,
+} from './automation-duties.ts';
 import { universeAutomationSettingsOf } from './automation-settings.ts';
 import {
   advanceUniverseOffseasonStep,
@@ -9,7 +14,14 @@ import {
   startUniverseOffseason,
 } from './offseason-session.ts';
 import { _toTradePlayer } from './offseason-session-support.ts';
-import { ensureUniverseDraftStarted, revealUniverseLottery, runUniverseDraft } from './phases/draft.ts';
+import {
+  autoAssignUniverseDraftWorkouts,
+  autoInviteUniverseSummerLeague,
+  autoSignUniverseUdfas,
+  ensureUniverseDraftStarted,
+  revealUniverseLottery,
+  runUniverseDraft,
+} from './phases/draft.ts';
 import { advanceUniverseProgression } from './phases/progression.ts';
 import { advanceUniverseNextSeason } from './phases/next-season.ts';
 import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
@@ -21,6 +33,7 @@ import { counted } from './commands/command-support.ts';
 export interface UniverseStaffAutomationOutcome {
   readonly notes: readonly string[];
   readonly declinedOffers: number;
+  readonly acceptedOffers: number;
 }
 
 export interface UniverseStaffAutomationOptions {
@@ -63,6 +76,7 @@ export function applyUniverseStaffAutomation(
 ): UniverseStaffAutomationOutcome {
   const notes: string[] = [];
   let declinedOffers = 0;
+  let acceptedOffers = 0;
   let progressed = true;
   let guard = 0;
   while (progressed && guard < 24) {
@@ -73,8 +87,31 @@ export function applyUniverseStaffAutomation(
 
     const declined = autoDeclineIncomingOffers(state);
     if (declined.count > 0) declinedOffers += declined.count;
+    acceptedOffers += declined.acceptedIds.length;
 
     if (state.phase === 'lottery-and-draft') {
+      if (settings.autoWorkouts) {
+        const assigned = autoAssignUniverseDraftWorkouts(state, options?.historicalCatalog);
+        if (assigned > 0) {
+          notes.push(`Staff assigned ${counted(assigned, 'draft workout')}.`);
+          progressed = true;
+          continue;
+        }
+      }
+      if (settings.autoSummerLeagueInvites && state.draft !== null) {
+        const invited = autoInviteUniverseSummerLeague(state, options?.historicalCatalog);
+        if (invited > 0) {
+          notes.push(`Staff invited ${counted(invited, 'prospect')} to summer league.`);
+          progressed = true;
+          continue;
+        }
+      }
+      if (settings.checkpointPhases.includes('lottery-and-draft')) {
+        if (settings.autoDraft && state.draft === null) {
+          notes.push('Staff is holding at the draft for you — run it when ready.');
+        }
+        continue;
+      }
       if (!settings.autoDraft) continue;
       ensureUniverseDraftStarted(state);
       let picksMade = 0;
@@ -99,6 +136,22 @@ export function applyUniverseStaffAutomation(
         continue;
       }
     } else if (state.phase === 'options-extensions-fa') {
+      if (settings.autoDraft || settings.autoUdfaSignings) {
+        const signedUdfas = autoSignUniverseUdfas(state, options?.historicalCatalog);
+        if (signedUdfas > 0) {
+          notes.push(`Staff signed ${counted(signedUdfas, 'undrafted free agent')}.`);
+          progressed = true;
+          continue;
+        }
+      }
+      if (settings.autoSummerLeagueInvites && state.draft !== null) {
+        const invited = autoInviteUniverseSummerLeague(state, options?.historicalCatalog);
+        if (invited > 0) {
+          notes.push(`Staff invited ${counted(invited, 'prospect')} to summer league.`);
+          progressed = true;
+          continue;
+        }
+      }
       const wantsOffseasonStart =
         settings.offseasonOptions ||
         settings.offseasonExtensions ||
@@ -172,6 +225,10 @@ export function applyUniverseStaffAutomation(
         }
       }
     } else if (state.phase === 'progression-and-retirements') {
+      if (settings.checkpointPhases.includes('progression-and-retirements')) {
+        if (settings.autoProgression) notes.push('Staff is holding before progression for you.');
+        continue;
+      }
       if (settings.autoProgression) {
         const result = advanceUniverseProgression(state);
         state.phase = 'next-season-setup';
@@ -190,6 +247,14 @@ export function applyUniverseStaffAutomation(
   }
   if (state.status === 'active' || state.status === 'continued') {
     const settings = universeAutomationSettingsOf(state);
+    if (settings.autoDevelopmentFocus) {
+      const focusNote = applyUniverseAutoDevelopmentFocus(state);
+      if (focusNote !== null) notes.push(focusNote);
+    }
+    if (settings.autoCoachingPlan) {
+      const planNote = applyUniverseAutoCoachingPlan(state);
+      if (planNote !== null) notes.push(planNote);
+    }
     if (settings.autoHealth) {
       notes.push(...applyUniverseAutoHealth(state).notes);
     }
@@ -203,5 +268,8 @@ export function applyUniverseStaffAutomation(
       declinedOffers === 1 ? 'Staff auto-declined 1 incoming offer.' : `Staff auto-declined ${String(declinedOffers)} incoming offers.`,
     );
   }
-  return { notes, declinedOffers };
+  if (acceptedOffers > 0) {
+    notes.push(acceptedOffers === 1 ? 'Staff auto-accepted 1 incoming offer.' : `Staff auto-accepted ${acceptedOffers} incoming offers.`);
+  }
+  return { notes, declinedOffers, acceptedOffers };
 }

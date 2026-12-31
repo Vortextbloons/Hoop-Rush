@@ -4,7 +4,8 @@ import { stealProbability } from './security.ts';
 import { freeThrowProbability } from './fouls.ts';
 import type { TeamPrep } from './prepare.ts';
 import type { WeightedPickTable } from './rng.ts';
-import { ACTION_TYPES, type PossessionStartType } from './usage.ts';
+import { ACTION_TYPES, defenderWeightedTable, type PossessionStartType } from './usage.ts';
+import { ENGINE_CONSTANTS } from './constants.ts';
 
 export const POSSESSION_STARTS: readonly PossessionStartType[] = [
   'neutral',
@@ -48,6 +49,7 @@ export function encodeTeamActionAndShotTables(
   players: readonly SimulationPlayer[],
   keyOf: (player: SimulationPlayer) => string,
   label: string,
+  reuseTableObjects = false,
 ): void {
   for (const player of players) {
     const tables = prep.actionPickTables.get(keyOf(player));
@@ -73,11 +75,37 @@ export function encodeTeamActionAndShotTables(
     if (zones === undefined) throw new Error(`${label}: missing zone preparation`);
     for (const action of ACTION_TYPES) table(zones.actionPickTables[action], SHOT_ZONES);
   }
-  for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
-    for (let shooterSlot = 0; shooterSlot < players.length; shooterSlot += 1) {
-      const defenderTable = prep.defenderBase.pickTables[zoneIndex]?.[shooterSlot];
-      if (defenderTable === undefined) throw new Error(`${label}: missing defender table`);
-      table(defenderTable, players);
+  const count = players.length;
+  const defenderBase = prep.defenderBase;
+  const zoneCount = SHOT_ZONES.length;
+  if (reuseTableObjects) {
+    const scratchWeights = new Array<number>(count);
+    const scratchTable: { weights: number[]; total: number } = { weights: scratchWeights, total: 0 };
+    for (let zoneIndex = 0; zoneIndex < zoneCount; zoneIndex += 1) {
+      const interior = zoneIndex === 0 || zoneIndex === 1;
+      const matchBonus = interior ? ENGINE_CONSTANTS.positionMatchBonus : ENGINE_CONSTANTS.perimeterMatchBonus;
+      const zoneWeights = defenderBase.weights[zoneIndex] ?? [];
+      const baseSlots = defenderBase.baseSlots;
+      for (let shooterSlot = 0; shooterSlot < count; shooterSlot += 1) {
+        const shooterBaseSlot = baseSlots[shooterSlot] ?? shooterSlot;
+        let total = 0;
+        for (let defenderSlot = 0; defenderSlot < count; defenderSlot += 1) {
+          const defenderBaseSlot = baseSlots[defenderSlot] ?? defenderSlot;
+          const match = defenderBaseSlot === shooterBaseSlot ? matchBonus : 1;
+          const rim = interior ? (defenderBase.rimProtection[defenderSlot] ?? 1) : 1;
+          const value = Math.max(0, (zoneWeights[defenderSlot] ?? 0) * match * rim);
+          scratchWeights[defenderSlot] = value;
+          total += value;
+        }
+        scratchTable.total = total;
+        table(scratchTable, players);
+      }
+    }
+    return;
+  }
+  for (let zoneIndex = 0; zoneIndex < zoneCount; zoneIndex += 1) {
+    for (let shooterSlot = 0; shooterSlot < count; shooterSlot += 1) {
+      table(defenderWeightedTable(defenderBase, zoneIndex, shooterSlot, count), players);
     }
   }
 }
@@ -97,8 +125,7 @@ export function encodeStruckTables(
   table(prep.rebounderPickTables[1], pool);
   for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
     for (let shooterSlot = 0; shooterSlot < shooters; shooterSlot += 1) {
-      const defenderTable = prep.defenderBase.pickTables[zoneIndex]?.[shooterSlot];
-      table(defenderTable ?? zeroTable(pool.length), pool);
+      table(defenderWeightedTable(prep.defenderBase, zoneIndex, shooterSlot, prep.defenderBase.weights[0]?.length ?? 5), pool);
     }
   }
   table(zeroTable(pool.length), pool);

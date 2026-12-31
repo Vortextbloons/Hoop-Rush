@@ -20,7 +20,8 @@ import {
   offseasonCapRulesFor,
 } from '../offseason/index.ts';
 import type { FreeAgentOfferCandidate } from '../offseason/index.ts';
-import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../offseason/market.ts';
+import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent, rosterNeedFor } from '../offseason/market.ts';
+import { staffAggressivenessOf } from './automation-settings.ts';
 import { universeHardCapViolationMessage, universeTeamPayrollDollars } from './hard-cap.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
@@ -37,6 +38,7 @@ import {
   _offerIdFor,
   _payscaleForTeam,
   _persistRolePromise,
+  _rosterRolePlayers,
   _standardSlotCountFor,
   _teamNameOf,
   _teamOf,
@@ -207,6 +209,50 @@ function resolveFreeAgentSigning(input: {
 
 export function _autoUserBidsForWave(state: UniverseState, session: UniverseOffseasonState, wave: OffseasonWave): void {
   const userTeam = _teamOf(state, state.userTeamId);
+  // Staff bids like a front office, not a fantasy waiver wire: the best
+  // available talent *for the holes this roster actually has*, timed to
+  // the club's window. A rebuilding club does not chase a 34-year-old
+  // name over a 24-year-old who fills the starting five; a contender
+  // does not spend its one star-wave bid on a developmental stash.
+  const userRoster = state.players.filter((player) => player.teamId === state.userTeamId);
+  const roleRoster = _rosterRolePlayers(userRoster);
+  const plan = state.livingAi?.organizationalPlans?.find((entry) => entry.teamId === state.userTeamId) ?? null;
+  const topEightAverage =
+    userRoster.length === 0
+      ? 70
+      : [...userRoster]
+          .map((player) => player.summaryRatings.overallRating)
+          .sort((left, right) => right - left)
+          .slice(0, 8)
+          .reduce((sum, value) => sum + value, 0) / Math.min(8, userRoster.length);
+  const windowMode: 'rebuild' | 'contend' | 'even' =
+    plan !== null
+      ? plan.direction === 'build-around-youth' || plan.direction === 'cap-reset'
+        ? 'rebuild'
+        : plan.direction === 'contend-now'
+          ? 'contend'
+          : 'even'
+      : topEightAverage >= 82
+        ? 'contend'
+        : topEightAverage < 79
+          ? 'rebuild'
+          : 'even';
+  const bidNeedWeight = staffAggressivenessOf(state).bidNeedWeight;
+  const bidScoreOf = (fa: UniverseOffseasonFreeAgent): number => {
+    const player = fa.player;
+    const overall = player.summaryRatings.overallRating;
+    const need = rosterNeedFor({ overall: Math.round(overall), positions: [...player.positions.playable] }, roleRoster);
+    let score = overall + need * bidNeedWeight;
+    if (windowMode === 'rebuild') {
+      if (player.age <= 24) score += 3;
+      if (player.age >= 32) score -= 4;
+      if (player.age <= 23 && player.potentialOverall - overall >= 6) score += 2;
+    } else if (windowMode === 'contend') {
+      if (overall >= 78) score += 3;
+      if (overall < 72) score -= 3;
+    }
+    return score;
+  };
   const candidates = session.freeAgents
     .filter(
       (fa) =>
@@ -215,7 +261,9 @@ export function _autoUserBidsForWave(state: UniverseState, session: UniverseOffs
     )
     .sort(
       (left, right) =>
+        bidScoreOf(right) - bidScoreOf(left) ||
         right.player.summaryRatings.overallRating - left.player.summaryRatings.overallRating ||
+        left.player.age - right.player.age ||
         compareIds(left.player.playerId, right.player.playerId),
     );
   const maxBids = wave === 'wave-3-roster-fill' ? 2 : 1;

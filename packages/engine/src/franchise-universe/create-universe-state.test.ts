@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
   UNIVERSE_MAX_HISTORY_SEASONS,
   UNIVERSE_MIN_ROSTER_SIZE,
   commandIdSchema,
@@ -443,5 +444,44 @@ describe('MyNBA franchise lifecycle', () => {
     expect(defaulted.healthSettings?.injuryFrequency).toBe(55);
 
     expect(() => setupOf({ kind: 'hot-seat', scenarioId: 'okc-2012', injuryFrequency: 151 })).toThrow();
+  });
+
+  test('setup automation preset seeds staff duties on franchise and hot-seat runs alike', () => {
+    const franchise = createUniverseState({
+      setup: setupOf({
+        kind: 'franchise',
+        seasonKey: '2012-13',
+        userTeamId: 'thunder',
+        automation: { autoRotation: true, autoHealth: true, protectStarPlayers: false },
+      }),
+      catalog,
+      runId: 'run-staff-preset-franchise',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    expect(franchise.automation).toEqual({
+      ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
+      autoRotation: true,
+      autoHealth: true,
+      protectStarPlayers: false,
+    });
+
+    const hotSeat = createUniverseState({
+      setup: setupOf({ kind: 'hot-seat', scenarioId: 'okc-2012', automation: { autoUdfaSignings: true } }),
+      catalog,
+      runId: 'run-staff-preset-hot-seat',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    expect(hotSeat.automation).toEqual({ ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS, autoUdfaSignings: true });
+
+    const manual = createUniverseState({
+      setup: setupOf({ kind: 'franchise', seasonKey: '2012-13', userTeamId: 'thunder' }),
+      catalog,
+      runId: 'run-staff-manual',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    expect(manual.automation).toEqual(UNIVERSE_DEFAULT_AUTOMATION_SETTINGS);
   });
 });

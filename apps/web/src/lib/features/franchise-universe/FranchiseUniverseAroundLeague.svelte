@@ -2,6 +2,7 @@
   import type { UniverseState, FranchiseUniverseTeam, WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
   import { WIRE_PERSONAS } from '@hoop-rush/data-contracts';
   import {
+    Activity,
     BadgeCheck,
     BookOpen,
     ChevronDown,
@@ -24,6 +25,7 @@
   import { useUniverseController } from './universe-context.js';
   import { teamIdentityOf, wirePersonaMeta } from './universe-presentation.js';
   import { teamMapOf, teamOf } from './universe-presentation-teams.js';
+  import { leaguePulseForRun } from './universe-league-pulse.js';
   import { wireLeagueRumors } from './universe-wire-rumors.js';
   import { findWireTeam, personasInFeed, wireTrendingTopics } from './universe-wire-social.js';
 
@@ -87,6 +89,7 @@
   });
   const trending = $derived(wireTrendingTopics(allPosts, 5));
   const rumors = $derived(wireLeagueRumors(run, 7));
+  const pulse = $derived(leaguePulseForRun(run));
   const visibleRumors = $derived(rumorsExpanded ? rumors : rumors.slice(0, 4));
   const recentGames = $derived.by(() =>
     [...run.season.games]
@@ -346,6 +349,24 @@
 
     <!-- Right rail: scores, rumors, trending, voices -->
     <aside class="hs-around-rail" aria-label="League pulse">
+      {#if pulse.length > 0}
+        <section class="hs-around-card" aria-label="League pulse digest">
+          <h3
+            class="hs-around-section-title inline-flex items-center m-0 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold uppercase"
+          >
+            <Activity size={15} aria-hidden="true" /> League pulse
+          </h3>
+          <div class="hs-around-pulse">
+            {#each pulse as item (item.id)}
+              <div class="hs-around-pulse-item" data-tone={item.tone}>
+                <span class="hs-around-pulse-label text-[var(--hs-muted)] font-mono font-bold uppercase">{item.label}</span>
+                <span class="hs-around-pulse-detail">{item.detail}</span>
+              </div>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
       <section class="hs-around-card" aria-label="Latest scores">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3
@@ -727,6 +748,47 @@
   .hs-around-rumor:last-child {
     padding-bottom: 0;
     border-bottom: 0;
+  }
+  .hs-around-pulse {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem 0.8rem;
+  }
+  .hs-around-pulse-item {
+    display: grid;
+    align-content: start;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.35rem 0.5rem;
+    border-left: 3px solid var(--hs-line);
+    background: rgb(8 10 14 / 0.35);
+  }
+  .hs-around-pulse-item[data-tone='danger'] {
+    border-left-color: rgb(239 77 77 / 0.6);
+  }
+  .hs-around-pulse-item[data-tone='warning'] {
+    border-left-color: var(--hs-warn);
+  }
+  .hs-around-pulse-item[data-tone='positive'] {
+    border-left-color: var(--hs-good);
+  }
+  .hs-around-pulse-label {
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+  }
+  .hs-around-pulse-detail {
+    color: var(--hs-muted);
+    font-size: 0.74rem;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  @media (max-width: 639px) {
+    .hs-around-pulse {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .hs-around-rumor-meta {
     display: flex;

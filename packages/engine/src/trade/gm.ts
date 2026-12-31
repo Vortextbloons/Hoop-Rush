@@ -209,17 +209,84 @@ function acceptanceThreshold(
   return Math.round(threshold * 10_000) / 10_000;
 }
 
+/**
+ * Decision-only trade-side evaluation for the hot finder loop: same accept
+ * logic as `evaluateTeamTradeSide` without constructing the result object,
+ * player arrays, or veto messages for rejected candidates.
+ */
+export function isTeamTradeSideAccepted(
+  index: TradeLeagueIndex,
+  teamId: string,
+  incoming: TradeAssetRefs,
+  outgoing: TradeAssetRefs,
+  precomputed: { readonly incomingValue: number; readonly outgoingValue: number },
+): boolean {
+  const personality = index.gmByTeam.get(teamId) ?? 'balanced';
+  let hasIncomingStar = false;
+  let incomingStarter = false;
+  for (let i = 0; i < incoming.playerIds.length; i += 1) {
+    const player = index.playerById.get(incoming.playerIds[i]!);
+    if (player === undefined) throw new Error(`unknown player ${incoming.playerIds[i]!}`);
+    if (personality === 'tank-commander' && isAgingStar(player)) return false;
+    if (
+      personality === 'analytics-lab' &&
+      player.age >= 31 &&
+      player.contract.yearsRemaining >= 3 &&
+      playerContractSurplusDollars(player, index.snapshot.seasonYear) < -10_000_000
+    ) {
+      return false;
+    }
+    if (player.overall >= 78) incomingStarter = true;
+    if (player.overall >= 82) hasIncomingStar = true;
+  }
+  let outgoingStar = false;
+  for (let i = 0; i < outgoing.playerIds.length; i += 1) {
+    const player = index.playerById.get(outgoing.playerIds[i]!);
+    if (player === undefined) throw new Error(`unknown player ${outgoing.playerIds[i]!}`);
+    if (player.overall >= 90) {
+      outgoingStar = true;
+      break;
+    }
+  }
+  if (outgoingStar) {
+    if (!hasIncomingStar) {
+      let hasUnprotectedFirst = false;
+      for (let i = 0; i < incoming.assetIds.length; i += 1) {
+        const asset = index.assetById.get(incoming.assetIds[i]!);
+        if (asset !== undefined && asset.kind === 'pick' && asset.round === 1 && asset.protection === 'unprotected') {
+          hasUnprotectedFirst = true;
+          break;
+        }
+      }
+      if (!hasUnprotectedFirst) return false;
+    }
+  }
+  const weights = tradeGmWeightsFor(personality);
+  let threshold = weights.acceptanceThreshold;
+  if (personality === 'win-now-desperate' && weights.starterAcceptanceThreshold !== null && incomingStarter) {
+    threshold = weights.starterAcceptanceThreshold;
+  }
+  if (personality === 'chaos-gm') {
+    const rng = createRng(`${index.seed}:trade-chaos-threshold:${proposalThresholdKey(teamId, incoming, outgoing)}`);
+    threshold = 0.9 + rng.next() * 0.22;
+  }
+  const roundedThreshold = Math.round(threshold * 10_000) / 10_000;
+  const requiredNetGain = precomputed.outgoingValue > 0 ? Math.round(precomputed.outgoingValue * (roundedThreshold - 1) * 100) / 100 : 0;
+  return precomputed.incomingValue - precomputed.outgoingValue + 1e-6 >= requiredNetGain;
+}
+
 export function evaluateTeamTradeSide(
   index: TradeLeagueIndex,
   teamId: string,
   incoming: TradeAssetRefs,
   outgoing: TradeAssetRefs,
+  precomputed?: { readonly incomingValue?: number; readonly outgoingValue?: number },
 ): TeamTradeEvaluation {
   const personality = index.gmByTeam.get(teamId) ?? 'balanced';
   const incomingPlayers = lookupPlayers(index, incoming.playerIds);
   const outgoingPlayers = lookupPlayers(index, outgoing.playerIds);
-  const incomingValue = packageTradeValueForTeam(index, teamId, incoming);
-  const outgoingValue = packageTradeValueForTeam(index, teamId, outgoing);
+  const incomingValue = precomputed?.incomingValue ?? packageTradeValueForTeam(index, teamId, incoming);
+  const outgoingValue = precomputed?.outgoingValue ?? packageTradeValueForTeam(index, teamId, outgoing);
   const threshold = acceptanceThreshold(index, teamId, personality, incoming, outgoing, incomingPlayers);
   const requiredNetGain = outgoingValue > 0 ? Math.round(outgoingValue * (threshold - 1) * 100) / 100 : 0;
   const rawNetGain = incomingValue - outgoingValue;

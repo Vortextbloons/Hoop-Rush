@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { universeStartableScenarioIdSchema } from './universe.ts';
 import { universeSettingsSchema } from './universe-settings.ts';
+import { universeAutomationSettingsSchema } from './universe-automation.ts';
 import { addIssue } from './validation-issue.ts';
 
 export const UNIVERSE_SETUP_KINDS = ['franchise', 'hot-seat', 'fantasy-draft'] as const;
@@ -38,6 +39,8 @@ export const universeSetupSchema = z
       injuryFrequency: injuryFrequencySchema,
       destiny: universeDestinyModeSchema.optional(),
       settings: universeSettingsSchema.optional(),
+      /** Staff delegation preset chosen at creation; missing fields stay manual. */
+      automation: universeAutomationSettingsSchema.partial().optional(),
     }),
     z.object({
       kind: z.literal('hot-seat'),
@@ -45,6 +48,7 @@ export const universeSetupSchema = z
       injuryFrequency: injuryFrequencySchema,
       destiny: universeDestinyModeSchema.optional(),
       settings: universeSettingsSchema.optional(),
+      automation: universeAutomationSettingsSchema.partial().optional(),
     }),
     z.object({
       kind: z.literal('fantasy-draft'),
@@ -54,6 +58,7 @@ export const universeSetupSchema = z
       injuryFrequency: injuryFrequencySchema,
       destiny: universeDestinyModeSchema.optional(),
       settings: universeSettingsSchema.optional(),
+      automation: universeAutomationSettingsSchema.partial().optional(),
     }),
   ])
   .superRefine((setup, ctx) => {

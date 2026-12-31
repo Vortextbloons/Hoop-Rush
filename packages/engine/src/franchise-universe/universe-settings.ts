@@ -72,6 +72,11 @@ export function toPersistedUniverseSettings(resolved: ResolvedUniverseSettings):
   return persisted;
 }
 
+/** Player-growth multiplier for a growth slider position (0.5× / 1× / 2× stops). */
+export function universeGrowthScale(value: number): number {
+  return interpolateUniverseSlider(value, 0.5, 1, 2);
+}
+
 /** Effective settings values (see resolveUniverseSettings for legacy history handling). */
 export function universeSettingsOf(state: UniverseSettingsStateLike): UniverseSettings {
   return resolveUniverseSettings(state).values;

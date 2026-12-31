@@ -10,6 +10,7 @@ import type {
   PlayerId,
 } from '@hoop-rush/data-contracts';
 import { computeUniverseStandings } from './projections.ts';
+import { buildUniverseLeagueImpact } from './impact.ts';
 import { formatStatLine } from './phases/game-sim.ts';
 import { compareIds } from './util.ts';
 import { createRng } from '../sim/rng.ts';
@@ -59,6 +60,7 @@ interface AwardRow {
   readonly isRookie: boolean;
   readonly positions: readonly string[];
   readonly winPct: number;
+  readonly impact?: number;
 }
 
 interface AwardProjection {
@@ -155,18 +157,21 @@ function jitteredScore(key: string, seasonYear: number, runSeed: string, candida
 
 function mvpScore(candidate: AwardRow): number {
   const ts = trueShooting(candidate.stats);
-  return gameScorePg(candidate.stats) * 1.45 + candidate.winPct * 18 + (ts * 100 - 54) * 0.25;
+  return gameScorePg(candidate.stats) * 1.45 + candidate.winPct * 18 + (ts * 100 - 54) * 0.25 + (candidate.impact ?? 0) * 0.35;
 }
 
 function defensiveScore(candidate: AwardRow): number {
   const player = candidate.player;
-  const defenseRating = player === undefined ? 70 : (player.detailedRatings.perimeterDefense + player.detailedRatings.interiorDefense) / 2;
+  const r = player?.detailedRatings;
+  const defenseRating = r === undefined ? 70 : (r.perimeterDefense + r.interiorDefense + r.defensiveIq) / 3;
   const defensiveRebounds = Math.max(0, candidate.stats.rebounds - candidate.stats.offRebounds);
   return (
     perGame(candidate.stats, candidate.stats.steals) * 4.8 +
     perGame(candidate.stats, candidate.stats.blocks) * 4.8 +
     perGame(candidate.stats, defensiveRebounds) * 0.85 +
-    defenseRating * 0.08 +
+    defenseRating * 0.06 +
+    (r?.steal ?? 70) * 0.01 +
+    (r?.block ?? 70) * 0.01 +
     candidate.winPct * 6
   );
 }
@@ -375,6 +380,7 @@ function awardContext(
   const standingsByTeam = new Map([...standings.east, ...standings.west].map((row) => [row.teamId, row]));
   const maxGames = Math.max(0, ...[...standings.east, ...standings.west].map((row) => row.gamesPlayed));
   const qualification = Math.max(1, Math.min(50, Math.round(0.6 * maxGames)));
+  const impactByPlayer = new Map(buildUniverseLeagueImpact(state).rows.map((row) => [row.player.playerId, row.index] as const));
   const rows = mergeStatsRows(statsRows)
     .filter((stats) => stats.gamesPlayed > 0)
     .map((stats): AwardRow => {
@@ -394,6 +400,7 @@ function awardContext(
         isRookie: player?.isRookie === true,
         positions: player?.positions.playable ?? [],
         winPct,
+        impact: impactByPlayer.get(stats.playerId),
       };
     });
   return { qualified: rows.filter((row) => row.stats.gamesPlayed >= qualification), qualification };

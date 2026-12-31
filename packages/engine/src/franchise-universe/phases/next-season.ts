@@ -15,7 +15,7 @@ import { createUniverseReplacementPlayer } from '../replacement-player.ts';
 import { pruneHardCapLocksForSeason, syncSecondApronPickFreezes } from '../hard-cap.ts';
 import { freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
 import { isUngradedUniverseRun } from '../run-variant.ts';
-import { universeCpuTimelineForTeam } from '../game-plan.ts';
+import { growUniverseSchemeFits, universeCpuTimelineForTeam } from '../game-plan.ts';
 import { buildLeagueTradeAvailability, buildOrCarryOverOrganizationalPlans, buildPreseasonExpectations } from '../organizational-plans.ts';
 import { UNIVERSE_FREE_AGENT_HEALTH_KEY, addPlayerToFreeAgentPool, rosterSlotOf, waivePlayerFromTeam } from '../roster.ts';
 import { expireUniverseIncomingOffers } from '../trade-tools.ts';
@@ -193,6 +193,15 @@ function rollUniverseToNextSeason(state: UniverseState): UniverseRollSummary {
     else expiredPlayers.push(player);
   }
   state.players = agedPlayers;
+  // Grow scheme fit from the season just played (actual MPG reps) so cores
+  // improve in their system over time instead of recomputing a static read.
+  growUniverseSchemeFits({
+    state,
+    seasonYear: nextSeasonYear,
+    minutesByPlayer: Object.fromEntries(
+      (priorRegularStats ?? []).map((row) => [row.playerId as string, row.gamesPlayed > 0 ? row.seconds / 60 / row.gamesPlayed : 0]),
+    ),
+  });
   // Expired contracts (including finished 10-day and two-way deals) and
   // unsigned offseason free agents become signable from the pool.
   for (const player of expiredPlayers.sort((a, b) => compareIds(a.playerId, b.playerId))) {

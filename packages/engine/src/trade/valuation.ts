@@ -50,6 +50,12 @@ export interface TradeLeagueIndex {
   readonly gmByTeam: ReadonlyMap<string, TradeGmPersonality>;
   readonly playerValueCache: Map<string, number>;
   readonly assetValueCache: Map<string, number>;
+  /**
+   * Optional run-rule trade standards (Franchise Universe rival-trade slider),
+   * attached by the mode's index builder. Absent indexes keep the shared
+   * default bands everywhere this field is read.
+   */
+  readonly tradeStandards?: { readonly gainRatioLimit: number; readonly neutralMinRatio: number; readonly neutralMaxRatio: number };
 }
 
 export function createTradeLeagueIndex(
@@ -203,8 +209,32 @@ interface ContractComponents {
   readonly contractSurplusDollars: number;
 }
 
+/** Share of remaining ceiling gap the market pays for, by age (absent potential = neutral). */
+function upsideAgeDiscount(age: number): number {
+  if (age <= 22) return 0.6;
+  if (age <= 25) return 0.45;
+  if (age <= 28) return 0.28;
+  if (age <= 31) return 0.15;
+  return 0.06;
+}
+
 function contractComponents(player: TradePlayer, seasonYear: number): ContractComponents {
-  const onCourtBase = overallTradeValue(player.overall) * ageTradeValueMultiplier(player.age);
+  const baseOnCourt = overallTradeValue(player.overall) * ageTradeValueMultiplier(player.age);
+  // Franchise Universe market context (optional snapshot fields; neutral
+  // when absent so Cap Rush/legacy valuation is byte-identical): pay for
+  // realistic remaining ceiling, discount fragile players, credit actual
+  // prior-season impact, and mark down open trade-demand situations.
+  const ceilingGap =
+    player.potentialOverall !== undefined && player.potentialOverall > player.overall
+      ? overallTradeValue(player.potentialOverall) - overallTradeValue(player.overall)
+      : 0;
+  const upsideValue = Math.min(Math.max(0, ceilingGap) * upsideAgeDiscount(player.age), baseOnCourt * 0.6);
+  const durability = player.durabilityRating;
+  const durabilityMultiplier =
+    durability === undefined ? 1 : durability >= 85 ? 1.05 : durability >= 72 ? 1 : durability >= 60 ? 0.94 : durability >= 50 ? 0.87 : 0.8;
+  const performanceMultiplier = player.impactIndex === undefined ? 1 : Math.min(1.12, Math.max(0.88, 1 + player.impactIndex * 0.005));
+  const demandMultiplier = player.demandStage === 'formal-demand' ? 0.92 : player.demandStage === 'press-leak' ? 0.96 : 1;
+  const onCourtBase = (baseOnCourt + upsideValue) * durabilityMultiplier * performanceMultiplier * demandMultiplier;
   const surplusDollars = playerContractSurplusDollars(player, seasonYear);
   const surplusMillions = surplusDollars / 1_000_000;
   let contractValue: number;
@@ -393,10 +423,24 @@ export function draftAssetTradeValue(index: TradeLeagueIndex, assetId: string, e
 export const TRADE_PACKAGE_DIMINISHING_WEIGHTS: readonly number[] = [1, 0.5, 0.28, 0.15, 0.08, 0.04];
 
 export function packageTradeValue(values: readonly number[]): number {
-  const positive = values.filter((value) => value > 0).sort((a, b) => b - a);
+  const positive: number[] = [];
   let total = 0;
-  for (const value of values) {
-    if (value < 0) total += value;
+  for (let index = 0; index < values.length; index += 1) {
+    const value = values[index] ?? 0;
+    if (value > 0) {
+      positive.push(value);
+    } else if (value < 0) {
+      total += value;
+    }
+  }
+  for (let index = 1; index < positive.length; index += 1) {
+    const value = positive[index] ?? 0;
+    let cursor = index - 1;
+    while (cursor >= 0 && (positive[cursor] ?? 0) < value) {
+      positive[cursor + 1] = positive[cursor] ?? 0;
+      cursor -= 1;
+    }
+    positive[cursor + 1] = value;
   }
   const lastWeight = TRADE_PACKAGE_DIMINISHING_WEIGHTS[TRADE_PACKAGE_DIMINISHING_WEIGHTS.length - 1] ?? 0;
   for (let position = 0; position < positive.length; position += 1) {

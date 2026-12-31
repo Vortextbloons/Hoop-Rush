@@ -392,7 +392,11 @@ export function staffDevelopmentMultiplier(staffState: StaffMarketState, teamId:
   const development = staffMemberFor(staffState, teamId, 'development-coach');
   const headPart = (head?.attributes.development ?? 50) * 0.3;
   const devPart = (development?.attributes.development ?? 50) * 0.7;
-  return 1 + ((headPart + devPart) / 100) * 0.16;
+  // Centered on the old neutral (50 → 1.08×) but with a real spread:
+  // a 0-development staff now stalls growth (0.92×) and an elite one
+  // meaningfully accelerates it (1.24×) instead of ±8% total.
+  const weighted = headPart + devPart;
+  return Math.min(1.35, Math.max(0.9, 1.08 + ((weighted - 50) / 100) * 0.32));
 }
 
 export function applyStaffQualityToHealthSettings(state: UniverseState, staffState: StaffMarketState): void {

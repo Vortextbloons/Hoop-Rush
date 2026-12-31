@@ -13,7 +13,7 @@ import {
   type UniverseTeamHealth,
   type PlayerId,
 } from '@hoop-rush/data-contracts';
-import { allocateMinutes, minutesBaselineOf, pickStarters, rotationForPlayers } from '../league/rotation.ts';
+import { allocateMinutes, minutesBaselineOf, pickStarters, rotationForPlayers, type RotationTier } from '../league/rotation.ts';
 import { canPlay } from '../domain/positions.ts';
 import { universeInjurySeverityOf, universeRestingForDay } from './health.ts';
 import { compareIds } from './util.ts';
@@ -140,21 +140,72 @@ function normalisedFullPlan(
   return new Map(roster.map((player, index) => [player.playerId, values[index] ?? 0]));
 }
 
-function automaticMinutes(roster: readonly UniversePlayer[], developmentPlayerId: string | null | undefined): Map<string, number> {
-  const selection = rotationForPlayers(roster, { tiers: {}, ...(developmentPlayerId ? { developmentPlayerId } : {}) });
+function automaticMinutes(
+  roster: readonly UniversePlayer[],
+  developmentPlayerId: string | null | undefined,
+  phase?: string,
+): Map<string, number> {
+  const selection = rotationForPlayers(roster, {
+    tiers: autoTiersFor(roster, phase),
+    ...(developmentPlayerId ? { developmentPlayerId } : {}),
+  });
   const values = roster.map((player) => clampUniversePlayerMinutes(selection.minuteTargets[player.playerId] ?? 0));
   const total = values.reduce((sum, minutes) => sum + minutes, 0);
   const normalised = total === UNIVERSE_MINUTE_TOTAL ? values : allocateMinutes(values, UNIVERSE_MINUTE_TOTAL, UNIVERSE_MAX_PLAYER_MINUTES);
   return new Map(roster.map((player, index) => [player.playerId, normalised[index] ?? 0]));
 }
 
+/**
+ * Auto-rotation tiers from *current* roster strength (Franchise Universe
+ * only; the shared allocator itself is unchanged so other modes keep their
+ * seeded rotations). Contenders concentrate on their best 5–7; rebuilders
+ * promote young high-ceiling players into real minutes. Combined with the
+ * offseason-thawed minutes baseline, a ±15 OVR swing actually moves
+ * automatic minute targets instead of replaying the frozen import baseline.
+ */
+function autoTiersFor(roster: readonly UniversePlayer[], phase?: string): Record<string, RotationTier> {
+  const ranked = [...roster].sort(
+    (a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating || compareIds(a.playerId, b.playerId),
+  );
+  const top5 = ranked.slice(0, 5);
+  const top5Avg = top5.length === 0 ? 0 : top5.reduce((sum, p) => sum + p.summaryRatings.overallRating, 0) / top5.length;
+  const contender = top5Avg >= 82;
+  // Playoff rotations tighten: stars absorb bench minutes, developmental
+  // minutes stop, and rebuild boosts switch off (win now, every game).
+  const playoffs = phase === 'playoffs';
+  const rebuild = !playoffs && top5Avg < 79;
+  const tiers: Record<string, RotationTier> = {};
+  ranked.forEach((player, index) => {
+    const ovr = player.summaryRatings.overallRating;
+    let tier: RotationTier = 'bench';
+    if (playoffs) {
+      if (index <= 2 && ovr >= 78) tier = 'star';
+      else if (index <= 5 && ovr >= 72) tier = 'rotation';
+    } else if (index <= 1 && ovr >= 78) tier = 'star';
+    else if (index <= 4) tier = contender ? (ovr >= 74 ? 'rotation' : 'bench') : 'rotation';
+    else if (index <= 7 && ovr >= 70) tier = 'rotation';
+    if (
+      rebuild &&
+      tier === 'bench' &&
+      index <= 9 &&
+      player.age <= 23 &&
+      player.potentialOverall - player.summaryRatings.overallRating >= 6
+    ) {
+      tier = 'rotation';
+    }
+    tiers[player.playerId] = tier;
+  });
+  return tiers;
+}
+
 function legacyPinnedMinutes(
   roster: readonly UniversePlayer[],
   stored: Readonly<Record<string, number>>,
   developmentPlayerId: string | null | undefined,
+  phase?: string,
 ): Map<string, number> {
   const selection = rotationForPlayers(roster, {
-    tiers: {},
+    tiers: autoTiersFor(roster, phase),
     minuteTargets: stored,
     ...(developmentPlayerId ? { developmentPlayerId } : {}),
   });
@@ -323,12 +374,71 @@ export function applyUniverseReturnMinuteLimits(
   }
 }
 
+/**
+ * Raise promised players to their minute floors, taking the minutes back
+ * round-robin from the highest-minute unpromised rotation players so the
+ * 240 total holds. Infeasible floors (promises alone exceed the takeable
+ * pool) are granted in player-id order as far as donors allow.
+ */
+function applyMinuteFloors(
+  available: readonly UniversePlayer[],
+  minutes: Map<string, number>,
+  floors: Readonly<Record<string, number>> | undefined,
+): void {
+  if (floors === undefined) return;
+  const availableIds = new Set(available.map((player) => String(player.playerId)));
+  const floorOf = new Map<string, number>();
+  for (const [playerId, raw] of Object.entries(floors)) {
+    if (!availableIds.has(playerId)) continue;
+    floorOf.set(playerId, Math.max(1, Math.min(UNIVERSE_MAX_PLAYER_MINUTES, Math.round(raw))));
+  }
+  if (floorOf.size === 0) return;
+  const deficits = [...floorOf.entries()]
+    .map(([playerId, floor]) => ({ playerId, need: Math.max(0, floor - (minutes.get(playerId) ?? 0)) }))
+    .filter((entry) => entry.need > 0)
+    .sort((left, right) => compareIds(left.playerId, right.playerId));
+  let totalDeficit = deficits.reduce((sum, entry) => sum + entry.need, 0);
+  if (totalDeficit === 0) return;
+  const donors = available
+    .filter((player) => !floorOf.has(String(player.playerId)))
+    .sort(
+      (left, right) =>
+        (minutes.get(String(right.playerId)) ?? 0) - (minutes.get(String(left.playerId)) ?? 0) ||
+        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+        compareIds(left.playerId, right.playerId),
+    );
+  let guard = 0;
+  while (totalDeficit > 0 && donors.length > 0 && guard < 1000) {
+    guard += 1;
+    let changed = false;
+    for (const donor of donors) {
+      if (totalDeficit <= 0) break;
+      const current = minutes.get(String(donor.playerId)) ?? 0;
+      if (current <= 0) continue;
+      minutes.set(String(donor.playerId), current - 1);
+      totalDeficit -= 1;
+      changed = true;
+    }
+    if (!changed) break;
+  }
+  let budget = deficits.reduce((sum, entry) => sum + entry.need, 0) - totalDeficit;
+  for (const entry of deficits) {
+    if (budget <= 0) break;
+    const grant = Math.min(entry.need, budget, UNIVERSE_MAX_PLAYER_MINUTES - (minutes.get(entry.playerId) ?? 0));
+    if (grant <= 0) continue;
+    minutes.set(entry.playerId, (minutes.get(entry.playerId) ?? 0) + grant);
+    budget -= grant;
+  }
+}
+
 export interface UniverseRotationOptions {
   /** Appearances per player id, used to lock two-way players at the game limit. */
   readonly twoWayGamesPlayed?: ReadonlyMap<string, number> | undefined;
   readonly phase?: string | undefined;
   /** Fixture day for rest-day plans; omitted previews the next game. */
   readonly dayOffset?: number | undefined;
+  /** Promised-minute floors per player id (staff role promises); medical return limits still win. */
+  readonly minuteFloors?: Readonly<Record<string, number>> | undefined;
 }
 
 /** Two-way players who have used every regular-season appearance. */
@@ -391,12 +501,13 @@ export function resolveUniverseRotation(
     for (const entry of storedEntries) explicit.set(entry[0], entry[1]);
     resolvedForAvailable = normalisedFullPlan(available, Object.fromEntries(explicit), coaching.developmentPlayerId);
   } else if (hasTargets) {
-    resolvedForAvailable = legacyPinnedMinutes(available, Object.fromEntries(storedEntries), coaching.developmentPlayerId);
+    resolvedForAvailable = legacyPinnedMinutes(available, Object.fromEntries(storedEntries), coaching.developmentPlayerId, options?.phase);
   } else {
-    resolvedForAvailable = automaticMinutes(available, coaching.developmentPlayerId);
+    resolvedForAvailable = automaticMinutes(available, coaching.developmentPlayerId, options?.phase);
   }
   const starterResult = resolveStarters(roster, available, resolvedForAvailable, coaching.startingFive);
   ensureStartersHaveMinutes(available, resolvedForAvailable, starterResult.starters);
+  applyMinuteFloors(available, resolvedForAvailable, options?.minuteFloors);
   applyUniverseReturnMinuteLimits(available, resolvedForAvailable, health, new Set(starterResult.starters));
   const minuteTargets: Record<string, number> = {};
   for (const player of roster) {
@@ -420,6 +531,12 @@ export function resolveUniverseRotation(
       if (selectedWithMinutes.some((player) => player.playerId === starterId)) {
         keep.add(starterId);
       }
+    }
+    // Promised players (floors honored above) keep their slot over pure
+    // minute rank when a deep roster must be trimmed to a legal game roster.
+    for (const player of selectedWithMinutes) {
+      if (keep.size >= FULL_COURT_MAX_ROTATION_PLAYERS) break;
+      if ((options?.minuteFloors?.[String(player.playerId)] ?? 0) > 0) keep.add(String(player.playerId));
     }
     for (const player of ranked) {
       if (keep.size >= FULL_COURT_MAX_ROTATION_PLAYERS) break;

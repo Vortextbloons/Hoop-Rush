@@ -126,54 +126,79 @@ export function ensurePositiveMinutes(targets: number[]): void {
 export function pickStarters(
   ranked: readonly { playerId: string; positions: { playable: readonly string[]; primary?: string } }[],
 ): string[] {
-  interface State {
-    value: number;
-    fits: number;
-    slots: number[];
-  }
   const slotCount = POSITION_SLOTS.length;
-  let dp: (State | undefined)[] = Array.from({ length: 1 << slotCount }, () => undefined);
-  dp[0] = { value: 0, fits: 0, slots: [] };
-  for (let index = 0; index < ranked.length; index += 1) {
-    const player = ranked[index];
-    if (player === undefined) continue;
-    const weight = ranked.length - index;
-    const next = [...dp];
-    for (let mask = 0; mask < dp.length; mask += 1) {
-      const current = dp[mask];
-      if (current === undefined) continue;
+  const stateCount = 1 << slotCount;
+  if (ranked.length <= 62) {
+    const allowedMasks = new Int32Array(ranked.length);
+    const primaryMasks = new Int32Array(ranked.length);
+    for (let index = 0; index < ranked.length; index += 1) {
+      const positions = ranked[index]!.positions;
+      let allowed = 0;
+      let primary = 0;
       for (let slot = 0; slot < slotCount; slot += 1) {
-        if ((mask & (1 << slot)) !== 0) continue;
         const position = POSITION_SLOTS[slot];
-        if (position === undefined || !canPlay(player.positions.playable as never, position)) {
-          continue;
-        }
-        const slots = [...current.slots];
-        slots[slot] = index;
-        const candidate: State = {
-          value: current.value + weight,
-          fits: current.fits + (player.positions.primary === position ? 1 : 0),
-          slots,
-        };
-        const previous = next[mask | (1 << slot)];
-        if (
-          previous === undefined ||
-          candidate.value > previous.value ||
-          (candidate.value === previous.value && candidate.fits > previous.fits)
-        ) {
-          next[mask | (1 << slot)] = candidate;
+        if (position === undefined) continue;
+        const bit = 1 << slot;
+        if (canPlay(positions.playable as never, position)) allowed |= bit;
+        if (positions.primary === position) primary |= bit;
+      }
+      allowedMasks[index] = allowed;
+      primaryMasks[index] = primary;
+    }
+    const value = new Int32Array(stateCount);
+    const fits = new Int32Array(stateCount);
+    const slotBits = new Int32Array(stateCount);
+    const valid = new Uint8Array(stateCount);
+    const nextValue = new Int32Array(stateCount);
+    const nextFits = new Int32Array(stateCount);
+    const nextSlotBits = new Int32Array(stateCount);
+    const nextValid = new Uint8Array(stateCount);
+    valid[0] = 1;
+    for (let index = 0; index < ranked.length; index += 1) {
+      const weight = ranked.length - index;
+      const allowed = allowedMasks[index]!;
+      const primary = primaryMasks[index]!;
+      nextValue.set(value);
+      nextFits.set(fits);
+      nextSlotBits.set(slotBits);
+      nextValid.set(valid);
+      for (let mask = 0; mask < stateCount; mask += 1) {
+        if (valid[mask] === 0) continue;
+        const currentValue = value[mask]!;
+        const currentFits = fits[mask]!;
+        const currentSlots = slotBits[mask]!;
+        for (let slot = 0; slot < slotCount; slot += 1) {
+          const bit = 1 << slot;
+          if ((mask & bit) !== 0 || (allowed & bit) === 0) continue;
+          const newMask = mask | bit;
+          const candidateValue = currentValue + weight;
+          const candidateFits = currentFits + ((primary & bit) !== 0 ? 1 : 0);
+          if (
+            nextValid[newMask] === 0 ||
+            candidateValue > nextValue[newMask]! ||
+            (candidateValue === nextValue[newMask]! && candidateFits > nextFits[newMask]!)
+          ) {
+            nextValid[newMask] = 1;
+            nextValue[newMask] = candidateValue;
+            nextFits[newMask] = candidateFits;
+            nextSlotBits[newMask] = (currentSlots & ~(63 << (slot * 6))) | ((index + 1) << (slot * 6));
+          }
         }
       }
+      value.set(nextValue);
+      fits.set(nextFits);
+      slotBits.set(nextSlotBits);
+      valid.set(nextValid);
     }
-    dp = next;
-  }
-  const best = dp[(1 << slotCount) - 1];
-  if (best !== undefined) {
-    return POSITION_SLOTS.map((_, slot) => {
-      const player = ranked[best.slots[slot] ?? -1];
-      if (player === undefined) throw new Error('league rotation: starter assignment missing a slot');
-      return player.playerId;
-    });
+    const fullMask = stateCount - 1;
+    if (valid[fullMask] !== 0) {
+      const packed = slotBits[fullMask]!;
+      return POSITION_SLOTS.map((_, slot) => {
+        const player = ranked[((packed >>> (slot * 6)) & 63) - 1];
+        if (player === undefined) throw new Error('league rotation: starter assignment missing a slot');
+        return player.playerId;
+      });
+    }
   }
   const used = new Set<string>();
   const starters: string[] = [];

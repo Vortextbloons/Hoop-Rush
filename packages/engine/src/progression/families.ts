@@ -17,6 +17,43 @@ export const PROGRESSION_SKILL_FAMILIES = [
   'rebounding',
 ] as const satisfies readonly ProgressionSkillFamily[];
 
+/**
+ * Internal growth families (Franchise Universe progression only). The legacy
+ * 5-family reporting above stays the persisted/result shape, but growth is
+ * applied per growth family: ballHandling leaves Shooting for Playmaking,
+ * and Defense splits into perimeter vs rim protection so guards stop gaining
+ * block point-for-point with perimeter defense (and vice versa).
+ */
+export const GROWTH_FAMILY_RATINGS = {
+  athleticism: ['speed', 'vertical', 'strength'],
+  shooting: ['insideScoring', 'closeShot', 'midrange', 'threePoint', 'freeThrow'],
+  playmaking: ['ballHandling', 'passing', 'offensiveIq'],
+  perimeterDefense: ['perimeterDefense', 'steal', 'defensiveIq'],
+  rimProtection: ['interiorDefense', 'block'],
+  rebounding: ['offensiveRebound', 'defensiveRebound'],
+} as const satisfies Record<GrowthFamily, readonly ProgressionRatingKey[]>;
+
+export type GrowthFamily = 'athleticism' | 'shooting' | 'playmaking' | 'perimeterDefense' | 'rimProtection' | 'rebounding';
+
+export const PROGRESSION_GROWTH_FAMILIES = [
+  'athleticism',
+  'shooting',
+  'playmaking',
+  'perimeterDefense',
+  'rimProtection',
+  'rebounding',
+] as const satisfies readonly GrowthFamily[];
+
+/** Legacy family whose seeded noise stream a growth family reuses (keeps pre-split determinism where the mapping is 1:1). */
+export const GROWTH_FAMILY_STREAM: Readonly<Record<GrowthFamily, string>> = {
+  athleticism: 'athleticism',
+  shooting: 'shooting',
+  playmaking: 'iq',
+  perimeterDefense: 'defense',
+  rimProtection: 'rimProtection',
+  rebounding: 'rebounding',
+};
+
 // Young curves (<=27) are sized so a played rookie closes most of his
 // potential gap by his mid-20s; the post-28 decline segment is unchanged.
 const CURVE_KEYFRAMES: Record<ProgressionSkillFamily, readonly (readonly [age: number, delta: number])[]> = {
@@ -98,6 +135,68 @@ const CURVE_KEYFRAMES: Record<ProgressionSkillFamily, readonly (readonly [age: n
 
 export function progressionBaseDelta(family: ProgressionSkillFamily, age: number): number {
   return interpolateKeyframes(CURVE_KEYFRAMES[family], age);
+}
+
+/**
+ * Growth-family curves: Playmaking inherits the old IQ curve (latest peak,
+ * gentlest decline), Perimeter Defense the old Defense curve, and Rim
+ * Protection ages a touch faster after 34 (big-man rim decline).
+ */
+const GROWTH_CURVE_KEYFRAMES: Record<GrowthFamily, readonly (readonly [age: number, delta: number])[]> = {
+  athleticism: CURVE_KEYFRAMES.athleticism,
+  shooting: CURVE_KEYFRAMES.shooting,
+  playmaking: CURVE_KEYFRAMES.iq,
+  perimeterDefense: CURVE_KEYFRAMES.defense,
+  rimProtection: [
+    [16, 1.7],
+    [19, 1.7],
+    [22, 1.5],
+    [25, 0.9],
+    [27, 0.15],
+    [29, -0.2],
+    [31, -0.6],
+    [33, -1.0],
+    [35, -1.7],
+    [38, -2.4],
+    [41, -3.0],
+    [45, -3.6],
+  ],
+  rebounding: CURVE_KEYFRAMES.rebounding,
+};
+
+export function progressionGrowthBaseDelta(family: GrowthFamily, age: number): number {
+  return interpolateKeyframes(GROWTH_CURVE_KEYFRAMES[family], age);
+}
+
+export function growthFamilyScores(ratings: Readonly<Record<ProgressionRatingKey, number>>): Record<GrowthFamily, number> {
+  const scoreOf = (family: GrowthFamily): number => {
+    const keys = GROWTH_FAMILY_RATINGS[family];
+    return keys.reduce((sum, key) => sum + ratings[key], 0) / keys.length;
+  };
+  return {
+    athleticism: scoreOf('athleticism'),
+    shooting: scoreOf('shooting'),
+    playmaking: scoreOf('playmaking'),
+    perimeterDefense: scoreOf('perimeterDefense'),
+    rimProtection: scoreOf('rimProtection'),
+    rebounding: scoreOf('rebounding'),
+  };
+}
+
+/** Hard cap on positive movement for a single rating in one offseason. */
+export const PROGRESSION_MAX_YEARLY_GAIN = 4;
+/** Hard cap on negative movement for a single rating in one offseason. */
+export const PROGRESSION_MAX_YEARLY_LOSS = 6;
+
+/**
+ * Per-skill soft cap: gains shrink as a rating approaches the ceiling
+ * range, so an OVR-wide headroom multiplier stack (trajectory ×
+ * temperament × headroom × minutes × pace) cannot drag one skill to an
+ * absurd outlier (e.g. +23 speed to 97) while overall still has room.
+ * Neutral at ≤82, ~0.35× at 95.
+ */
+export function progressionSoftCapFactor(rating: number): number {
+  return Math.min(1, Math.max(0.15, 1 - Math.max(0, rating - 82) * 0.05));
 }
 
 export function skillFamilyScores(ratings: Readonly<Record<ProgressionRatingKey, number>>): ProgressionFamilyScores {

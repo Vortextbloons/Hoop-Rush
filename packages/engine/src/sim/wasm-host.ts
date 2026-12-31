@@ -45,6 +45,29 @@ const shooterFactorCache = new WeakMap<EraSimulationProfile, WeakMap<SimulationP
 const defenderFactorCache = new WeakMap<SimulationPlayer, number>();
 const pairRatesCache = new WeakMap<EraSimulationProfile, WeakMap<SimulationPlayer, WeakMap<SimulationPlayer, Float64Array>>>();
 
+function shooterFactorFor(shooter: SimulationPlayer, profile: EraSimulationProfile): number {
+  let byShooter = shooterFactorCache.get(profile);
+  if (byShooter === undefined) {
+    byShooter = new WeakMap();
+    shooterFactorCache.set(profile, byShooter);
+  }
+  let shooterFactor = byShooter.get(shooter);
+  if (shooterFactor === undefined) {
+    shooterFactor = shootingFoulShooterFactor(shooter, profile);
+    byShooter.set(shooter, shooterFactor);
+  }
+  return shooterFactor;
+}
+
+function defenderFactorFor(defender: SimulationPlayer): number {
+  let defenderFactor = defenderFactorCache.get(defender);
+  if (defenderFactor === undefined) {
+    defenderFactor = shootingFoulDefenderFactor(defender);
+    defenderFactorCache.set(defender, defenderFactor);
+  }
+  return defenderFactor;
+}
+
 export function shootingFoulRatesForPair(
   shooter: SimulationPlayer,
   defender: SimulationPlayer,
@@ -62,21 +85,8 @@ export function shootingFoulRatesForPair(
   }
   const cachedRates = byDefender.get(defender);
   if (cachedRates !== undefined) return cachedRates;
-  let byShooter = shooterFactorCache.get(profile);
-  if (byShooter === undefined) {
-    byShooter = new WeakMap();
-    shooterFactorCache.set(profile, byShooter);
-  }
-  let shooterFactor = byShooter.get(shooter);
-  if (shooterFactor === undefined) {
-    shooterFactor = shootingFoulShooterFactor(shooter, profile);
-    byShooter.set(shooter, shooterFactor);
-  }
-  let defenderFactor = defenderFactorCache.get(defender);
-  if (defenderFactor === undefined) {
-    defenderFactor = shootingFoulDefenderFactor(defender);
-    defenderFactorCache.set(defender, defenderFactor);
-  }
+  const shooterFactor = shooterFactorFor(shooter, profile);
+  const defenderFactor = defenderFactorFor(defender);
   const rates = new Float64Array(SHOT_ZONES.length);
   for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
     const zoneFactor = SHOOTING_FOUL_ZONE_FACTORS[zoneIndex];
@@ -85,4 +95,24 @@ export function shootingFoulRatesForPair(
   }
   byDefender.set(defender, rates);
   return rates;
+}
+
+/** Streaming write of the five shooting-foul zone rates into `target`. */
+export function writeShootingFoulRatesInto(
+  shooter: SimulationPlayer,
+  defender: SimulationPlayer,
+  profile: EraSimulationProfile,
+  target: Float64Array,
+  offset: number,
+): void {
+  const shooterFactor = shooterFactorFor(shooter, profile);
+  const defenderFactor = defenderFactorFor(defender);
+  for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
+    const zoneFactor = SHOOTING_FOUL_ZONE_FACTORS[zoneIndex];
+    if (zoneFactor === undefined) continue;
+    let value = shooterFactor * zoneFactor * defenderFactor;
+    if (value < 0.01) value = 0.01;
+    else if (value > 0.25) value = 0.25;
+    target[offset + zoneIndex] = value;
+  }
 }

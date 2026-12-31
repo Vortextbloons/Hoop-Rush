@@ -91,6 +91,7 @@ export function _persistRolePromise(state: UniverseState, playerId: string, prom
 
 export function _toTradePlayer(player: UniversePlayer): TradePlayer {
   const age = clamp(Math.round(player.age), 18, 45);
+  const impact = player.developmentHistory?.at(-1)?.stats?.impact ?? undefined;
   return {
     playerId: player.playerId,
     displayName: player.displayName,
@@ -99,6 +100,11 @@ export function _toTradePlayer(player: UniversePlayer): TradePlayer {
     overall: clamp(Math.round(player.summaryRatings.overallRating), 40, 100),
     positions: [...player.positions.playable],
     yearsOfService: Math.max(0, Math.min(30, age - 19)),
+    potentialOverall: clamp(Math.round(player.potentialOverall), 40, 100),
+    peakOverall: clamp(Math.round(player.peakOverall), 40, 100),
+    durabilityRating: clamp(Math.round(player.durability.rating), 0, 100),
+    ...(impact === undefined || impact === null ? {} : { impactIndex: clamp(impact, -25, 25) }),
+    ...(player.demandStage === undefined ? {} : { demandStage: player.demandStage }),
     contract: {
       salaryDollars: player.contract.salaryDollars,
       yearsRemaining: player.contract.yearsRemaining,

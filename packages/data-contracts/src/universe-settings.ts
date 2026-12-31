@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { UNIVERSE_INJURY_FREQUENCY_DEFAULT, UNIVERSE_INJURY_FREQUENCY_MAX } from './universe-health.ts';
 
 /**
- * The seven Universe run rules. One typed registry owns presentation metadata
+ * The Universe run rules. One typed registry owns presentation metadata
  * (labels, ranges, defaults, edit policy, effective timing); the engine owns
  * every probability/RNG calculation that consumes these values. Keys are the
  * stable saved identifiers — display copy may change without touching saves.
@@ -15,6 +15,8 @@ export const UNIVERSE_SETTING_KEYS = [
   'fatigueAccumulation',
   'incomingTradeOffers',
   'draftClassQuality',
+  'playerGrowth',
+  'rivalTradeStandards',
 ] as const;
 export type UniverseSettingKey = (typeof UNIVERSE_SETTING_KEYS)[number];
 
@@ -26,7 +28,7 @@ export const UNIVERSE_SETTING_CATEGORIES = [
 export type UniverseSettingCategoryId = (typeof UNIVERSE_SETTING_CATEGORIES)[number]['id'];
 
 export type UniverseSettingEditPolicy = 'creation-only' | 'editable';
-export type UniverseSettingEffectiveTiming = 'creation-only' | 'next-game' | 'next-new-injury' | 'next-market-check';
+export type UniverseSettingEffectiveTiming = 'creation-only' | 'next-game' | 'next-new-injury' | 'next-market-check' | 'next-progression';
 
 export interface UniverseSettingNamedStop {
   readonly value: number;
@@ -191,6 +193,46 @@ export const UNIVERSE_SETTING_DEFINITIONS: readonly UniverseSettingDefinition[] 
       { value: 0, label: '−6 target OVR' },
       { value: 50, label: 'Normal' },
       { value: 100, label: '+6 target OVR' },
+    ],
+  },
+  {
+    key: 'playerGrowth',
+    category: 'careers-draft',
+    label: 'Player growth',
+    help: 'How quickly players develop and decline across offseasons, league-wide. Lower keeps careers steadier for longer; higher speeds both breakouts and decline. The middle is today’s game exactly.',
+    minLabel: 'Slow burn · 0.5×',
+    maxLabel: 'Fast track · 2×',
+    control: 'slider',
+    min: 0,
+    max: 100,
+    step: 1,
+    default: 50,
+    editPolicy: 'editable',
+    effectiveTiming: 'next-progression',
+    namedStops: [
+      { value: 0, label: 'Slow burn' },
+      { value: 50, label: 'Normal' },
+      { value: 100, label: 'Fast track' },
+    ],
+  },
+  {
+    key: 'rivalTradeStandards',
+    category: 'trade-offers',
+    label: 'Rival trade standards',
+    help: 'How lopsided a deal rival front offices will stomach. Loose rivals accept poor returns and swing big; strict rivals hold out for fair value. Your own judgment calls never change.',
+    minLabel: 'Loose — rivals cave',
+    maxLabel: 'Strict — fair value only',
+    control: 'slider',
+    min: 0,
+    max: 100,
+    step: 1,
+    default: 50,
+    editPolicy: 'editable',
+    effectiveTiming: 'next-market-check',
+    namedStops: [
+      { value: 0, label: 'Loose' },
+      { value: 50, label: 'Normal' },
+      { value: 100, label: 'Strict' },
     ],
   },
 ];

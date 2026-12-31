@@ -14,6 +14,7 @@ import {
   universeTrainingProfileOf,
 } from '@hoop-rush/engine';
 import { durabilityHistoryLabel, healthStatusLabel, healthStatusOf, type HealthStatus } from './universe-health-presentation.js';
+import { buildUniverseCalendar } from './universe-calendar.ts';
 import { userRosterOf, userTeamOf } from './universe-presentation.js';
 
 export type MeterTone = 'positive' | 'warning' | 'negative';
@@ -126,6 +127,63 @@ export function summarizeHealthBoard(rows: readonly HealthBoardRow[]): HealthSum
   return order
     .filter((status) => counts[status] > 0)
     .map((status) => ({ status, label: healthStatusLabel(status), count: counts[status] }));
+}
+
+export interface RestDecision {
+  readonly playerId: string;
+  readonly displayName: string;
+  readonly fatigue: number;
+  readonly loadRisk: number;
+  readonly nextGameLabel: string;
+  readonly gamesInWindow: number;
+  readonly headline: string;
+  readonly detail: string;
+}
+
+/** Fatigue at/above this line is in the red zone of the medical chart. */
+const REST_DECISION_FATIGUE_MIN = 68;
+/** Only a rotation pillar's rest spot is a real decision, not a footnote. */
+const REST_DECISION_OVERALL_MIN = 75;
+/** Schedule density that turns tired into risky: three games inside four days. */
+const REST_DECISION_WINDOW_DAYS = 4;
+
+/**
+ * The one rest call worth making loudly: a load-bearing player whose
+ * fatigue is justified by the chart and whose upcoming schedule is about
+ * to ask for even more. Pure presenter over the health board and the
+ * seeded fixture list — resting itself stays the existing manual command.
+ */
+export function restDecisionForRun(run: UniverseState): RestDecision | null {
+  const model = buildUniverseHealthBoardModel(run);
+  const calendar = buildUniverseCalendar(run);
+  const upcoming = calendar.games.filter((game) => game.playedGame === null);
+  const next = upcoming[0];
+  if (next === undefined) return null;
+  const gamesInWindow = upcoming.filter((game) => game.dayOffset <= next.dayOffset + REST_DECISION_WINDOW_DAYS);
+  if (gamesInWindow.length < 2) return null;
+
+  const candidate = model.rows
+    .filter(
+      (row) =>
+        (row.status === 'available' || row.status === 'load-watch') &&
+        row.fatigue >= REST_DECISION_FATIGUE_MIN &&
+        (row.fatigue >= 78 || row.loadRisk >= 1.25) &&
+        row.player.summaryRatings.overallRating >= REST_DECISION_OVERALL_MIN,
+    )
+    .sort((left, right) => right.fatigue - left.fatigue || right.loadRisk - left.loadRisk)[0];
+  if (candidate === undefined) return null;
+
+  const nextGameLabel = `${next.isHome ? 'vs' : '@'} ${next.opponentDisplayName} · G${String(next.slot)}`;
+  return {
+    playerId: candidate.player.playerId,
+    displayName: candidate.player.displayName,
+    fatigue: Math.round(candidate.fatigue),
+    loadRisk: candidate.loadRisk,
+    nextGameLabel,
+    gamesInWindow: gamesInWindow.length,
+    headline: `Rest ${candidate.player.displayName} tonight?`,
+    detail: `${candidate.player.displayName} is at ${String(Math.round(candidate.fatigue))} fatigue with ${String(gamesInWindow.length)} games in the next ${String(REST_DECISION_WINDOW_DAYS)} days (next: ${nextGameLabel}). One night off now beats a soft-tissue absence later.`,
+  };
 }
 
 export function recentUserInjuriesOf(run: UniverseState, limit = 5) {

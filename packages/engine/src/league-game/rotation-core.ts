@@ -38,6 +38,10 @@ export const FULL_COURT_GARBAGE_TIME_MARGIN = 20;
 export const FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS = 540;
 export const FULL_COURT_GARBAGE_TIME_LATE_MARGIN = 15;
 export const FULL_COURT_GARBAGE_TIME_LATE_WINDOW_SECONDS = 360;
+// Garbage-time substitutions only sit a core player who has already done
+// at least this fraction of their planned workload; before that the star
+// stays in even when the current margin is blown open mid-game.
+export const FULL_COURT_GARBAGE_WORKLOAD_FRACTION = 0.85;
 // Modern (2020s) scoring-environment baseline the garbage-time thresholds
 // are calibrated against. Margin scale grows with points per possession
 // (proxied by TS%) and with sqrt(possessions) at fixed per-trip variance,
@@ -222,9 +226,21 @@ const FATIGUE_RATING_DROP: Readonly<Record<string, number>> = {
 
 const sharedFatiguedPlayers = new WeakMap<SimulationPlayer, Map<number, SimulationPlayer>>();
 
-/** The half-step fatigue bucket a raw level collapses to for prep purposes. */
+export const PREP_FATIGUE_BUCKETS = 3;
+export const PREP_FATIGUE_MID_PENALTY = 0.43;
+const prepFatiguePenalties = (() => {
+  const values = new Array<number>(PREP_FATIGUE_BUCKETS);
+  for (let index = 0; index < PREP_FATIGUE_BUCKETS; index += 1) {
+    const level = (index / (PREP_FATIGUE_BUCKETS - 1)) * FULL_COURT_FATIGUE_STEPS;
+    values[index] = level === 0 ? 0 : level >= FULL_COURT_FATIGUE_STEPS ? 1 : PREP_FATIGUE_MID_PENALTY;
+  }
+  return values;
+})();
+/** The coarse fatigue bucket a raw level collapses to for prep purposes. */
 export function fatigueBucketOf(level: number): number {
-  return Math.round(clamp(level, 0, FULL_COURT_FATIGUE_STEPS) * 2) / 2;
+  const clamped = clamp(level, 0, FULL_COURT_FATIGUE_STEPS);
+  const step = FULL_COURT_FATIGUE_STEPS / (PREP_FATIGUE_BUCKETS - 1);
+  return Math.round(clamped / step) * step;
 }
 
 export function fatiguedPlayer(player: SimulationPlayer, level: number, cache?: Map<number, SimulationPlayer>): SimulationPlayer {
@@ -237,7 +253,8 @@ export function fatiguedPlayer(player: SimulationPlayer, level: number, cache?: 
     cache?.set(clamped, shared);
     return shared;
   }
-  const penalty = fatiguePenaltyOf(clamped);
+  const step = FULL_COURT_FATIGUE_STEPS / (PREP_FATIGUE_BUCKETS - 1);
+  const penalty = prepFatiguePenalties[Math.round(clamped / step)] ?? fatiguePenaltyOf(clamped);
   const ratings = { ...player.ratings };
   for (const key of Object.keys(ratings) as RatingKey[]) {
     const drop = FATIGUE_RATING_DROP[key];

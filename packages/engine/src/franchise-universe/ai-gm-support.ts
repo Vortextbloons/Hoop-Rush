@@ -294,7 +294,9 @@ export function _executeAiTrade(
       acceptance.fleecing ||
       acceptance.fleeced ||
       acceptance.youngCoreBlocked ||
-      (neutralRatio !== null && (neutralRatio < UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO || neutralRatio > UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO))
+      (neutralRatio !== null &&
+        (neutralRatio < (index.tradeStandards?.neutralMinRatio ?? UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO) ||
+          neutralRatio > (index.tradeStandards?.neutralMaxRatio ?? UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO)))
     ) {
       return false;
     }

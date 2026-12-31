@@ -1,6 +1,18 @@
 import type { UniverseDraftLedgerEntry, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
+import { expectedOverallForPick } from '@hoop-rush/engine';
 
 export type DraftPickStatus = 'on-roster' | 'elsewhere' | 'not-in-league';
+
+/** How a pick's true overall landed against the slot's expected overall. */
+export type DraftPickVerdict = 'Steal' | 'Solid value' | 'Fair' | 'Slight reach' | 'Reach';
+
+function verdictForDelta(delta: number): DraftPickVerdict {
+  if (delta >= 5) return 'Steal';
+  if (delta >= 2) return 'Solid value';
+  if (delta <= -5) return 'Reach';
+  if (delta <= -2) return 'Slight reach';
+  return 'Fair';
+}
 
 export interface DraftRecapPick {
   readonly entryId: string;
@@ -20,6 +32,9 @@ export interface DraftRecapPick {
   readonly currentAge: number | null;
   readonly currentTeamAbbreviation: string | null;
   readonly currentPlayerId: string | null;
+  /** True overall minus the expected overall for the slot (engine curve). */
+  readonly valueDelta: number;
+  readonly verdict: DraftPickVerdict;
 }
 
 export interface DraftRecapClass {
@@ -27,6 +42,8 @@ export interface DraftRecapClass {
   readonly label: string;
   readonly picks: readonly DraftRecapPick[];
   readonly bestPick: DraftRecapPick | null;
+  /** Whole-class value read from the average slot delta (`Heist class`, `Rough class`, or null when fair). */
+  readonly classVerdict: string | null;
 }
 
 export interface DraftRecapView {
@@ -53,6 +70,7 @@ export function buildUniverseDraftRecap(state: UniverseState): DraftRecapView {
       const draftYear = Number(entry.seasonKey.slice(0, 4)) + 1;
       const player = findDraftedPlayer(state, entry, draftYear);
       const status: DraftPickStatus = player === null ? 'not-in-league' : player.teamId === state.userTeamId ? 'on-roster' : 'elsewhere';
+      const valueDelta = Math.round((entry.trueOverall - expectedOverallForPick(entry.pickNumber)) * 10) / 10;
       return {
         entryId: entry.entryId,
         draftYear,
@@ -71,6 +89,8 @@ export function buildUniverseDraftRecap(state: UniverseState): DraftRecapView {
         currentAge: player?.age ?? null,
         currentTeamAbbreviation: player === null ? null : (teamById.get(player.teamId)?.abbreviation ?? null),
         currentPlayerId: player?.playerId ?? null,
+        valueDelta,
+        verdict: verdictForDelta(valueDelta),
       } satisfies DraftRecapPick;
     });
 
@@ -86,7 +106,9 @@ export function buildUniverseDraftRecap(state: UniverseState): DraftRecapView {
       const ordered = [...picks].sort((left, right) => left.pickNumber - right.pickNumber || left.entryId.localeCompare(right.entryId));
       const bestPick =
         [...ordered].sort((left, right) => right.trueOverall - left.trueOverall || left.pickNumber - right.pickNumber)[0] ?? null;
-      return { draftYear, label: `${String(draftYear)} Draft Class`, picks: ordered, bestPick };
+      const averageDelta = ordered.length === 0 ? 0 : ordered.reduce((sum, pick) => sum + pick.valueDelta, 0) / ordered.length;
+      const classVerdict = averageDelta >= 3 ? 'Heist class' : averageDelta <= -3 ? 'Rough class' : null;
+      return { draftYear, label: `${String(draftYear)} Draft Class`, picks: ordered, bestPick, classVerdict };
     });
 
   return { classes, totalPicks: entries.length };

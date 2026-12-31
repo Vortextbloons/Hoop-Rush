@@ -23,6 +23,7 @@ import {
   patienceBandFor,
   roundToHundredThousands,
 } from '../offseason/index.ts';
+import { minutesBaselineOf } from '../league/rotation.ts';
 import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../offseason/market.ts';
 import { ensureUniverseAwardsLocks } from './awards.ts';
 import { runUniverseOffseasonAiTrades } from './ai-gm.ts';
@@ -412,6 +413,11 @@ function autoUserExtensions(state: UniverseState, session: UniverseOffseasonStat
     if (session.extensions.some((entry) => entry.playerId === player.playerId)) continue;
     const tradePlayer = _toTradePlayer(player);
     if (!isEarlyExtensionEligible(tradePlayer)) continue;
+    // Staff does not lock money into dead depth: fading veterans and
+    // end-of-bench bodies hit free agency like everyone else.
+    const overall = player.summaryRatings.overallRating;
+    if (player.age >= 34 && overall <= 74) continue;
+    if (player.age >= 30 && minutesBaselineOf(player) < 10) continue;
     const decision = evaluateEarlyExtensionDecision({
       player: tradePlayer,
       team: { teamId: team.teamId, displayName: team.displayName },

@@ -24,7 +24,7 @@
     XCircle,
   } from '@lucide/svelte';
   import { Dialog } from 'bits-ui';
-  import { universeAutomationSettingsOf } from '@hoop-rush/engine';
+  import { developmentStaffScoreForTeam, universeAutomationSettingsOf } from '@hoop-rush/engine';
   import CapBar from '#lib/components/CapBar.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -220,6 +220,24 @@
   );
 
   const waveOpen = $derived(activeFa !== null && activeFa.wave === offseason?.currentWave);
+
+  // The development staff is part of the pitch the engine already prices;
+  // name it in the room when it is a real selling point (or a real worry).
+  const userDevelopmentStaff = $derived(
+    run.franchiseSystems?.staff?.teams.find((entry) => entry.teamId === run.userTeamId)?.staff['development-coach'] ?? null,
+  );
+  const userDevelopmentStaffScore = $derived(developmentStaffScoreForTeam(run, run.userTeamId));
+  const developmentStaffNote = $derived.by(() => {
+    if (userDevelopmentStaff === null || userDevelopmentStaffScore >= 62) {
+      return userDevelopmentStaff === null
+        ? null
+        : `His camp likes your development staff (${userDevelopmentStaff.displayName}) — it is already in the development score.`;
+    }
+    if (userDevelopmentStaffScore <= 38) {
+      return `His camp has questions about your development staff (${userDevelopmentStaff.displayName}) — it drags the development score.`;
+    }
+    return null;
+  });
   const previewKey = $derived(
     JSON.stringify([
       run.revision,
@@ -1130,6 +1148,9 @@
                             {/each}
                           </ul>
                           <p class="hs-od-pitch-note">{focus.label} is what decides this camp — highlighted in the grid.</p>
+                          {#if developmentStaffNote !== null}
+                            <p class="hs-od-pitch-note">{developmentStaffNote}</p>
+                          {/if}
                         </section>
                       {/if}
 

@@ -91,27 +91,56 @@ export function chooseTrainingFocusForTeam(input: {
   const rotation = rotationCoreOf(input.roster);
   if (rotation.length === 0) return 'defense';
   const keys: readonly UniverseTrainingFocus[] = ['shooting', 'defense', 'playmaking', 'rebounding', 'athleticism', 'iq'];
-  const metrics = rotation.map((player) => focusMetricsForPlayer(player));
-  const avg = {} as Record<UniverseTrainingFocus, number> & {
-    turnoverRate: number;
-    postUpRate: number;
-    isolationRate: number;
-    transitionRate: number;
+  let shooting = 0;
+  let defense = 0;
+  let playmaking = 0;
+  let rebounding = 0;
+  let athleticism = 0;
+  let iq = 0;
+  let turnoverRate = 0;
+  let postUpRate = 0;
+  let isolationRate = 0;
+  let transitionRate = 0;
+  let ageSum = 0;
+  let youngGuards = 0;
+  for (let index = 0; index < rotation.length; index += 1) {
+    const player = rotation[index]!;
+    const r = player.detailedRatings;
+    shooting += (r.threePoint + r.midrange + r.freeThrow) / 3;
+    defense += (r.perimeterDefense + r.interiorDefense + r.defensiveIq + r.steal + r.block) / 5;
+    playmaking += (r.ballHandling + r.passing + r.offensiveIq) / 3;
+    rebounding += (r.offensiveRebound + r.defensiveRebound) / 2;
+    athleticism += (r.speed + r.vertical + r.strength) / 3;
+    iq += (r.offensiveIq + r.defensiveIq) / 2;
+    const tendencies = player.tendencies;
+    turnoverRate += tendencies.turnoverRate;
+    postUpRate += tendencies.postUpRate;
+    isolationRate += tendencies.isolationRate;
+    transitionRate += tendencies.transitionRate;
+    ageSum += player.age;
+    if (player.age <= 24 && (player.positions.playable.includes('PG') || player.positions.playable.includes('SG'))) {
+      youngGuards += 1;
+    }
+  }
+  const count = rotation.length;
+  const avg = {
+    shooting: shooting / count,
+    defense: defense / count,
+    playmaking: playmaking / count,
+    rebounding: rebounding / count,
+    athleticism: athleticism / count,
+    iq: iq / count,
+    turnoverRate: turnoverRate / count,
+    postUpRate: postUpRate / count,
+    isolationRate: isolationRate / count,
+    transitionRate: transitionRate / count,
   };
-  for (const key of keys) avg[key] = mean(metrics.map((metric) => metric[key]));
-  avg.turnoverRate = mean(metrics.map((metric) => metric.turnoverRate));
-  avg.postUpRate = mean(metrics.map((metric) => metric.postUpRate));
-  avg.isolationRate = mean(metrics.map((metric) => metric.isolationRate));
-  avg.transitionRate = mean(metrics.map((metric) => metric.transitionRate));
   const scores = {} as Record<UniverseTrainingFocus, number>;
   for (const key of keys) {
     const deficiency = (input.profile.mean[key] - avg[key]) / input.profile.sd[key];
     scores[key] = deficiency;
   }
-  const avgAge = mean(rotation.map((player) => player.age));
-  const youngGuards = rotation.filter(
-    (player) => player.age <= 24 && (player.positions.playable.includes('PG') || player.positions.playable.includes('SG')),
-  ).length;
+  const avgAge = ageSum / count;
   const turnoverHeavy = avg.turnoverRate >= input.profile.tendencyMean.turnoverRate * 1.03;
   if (youngGuards >= 2 && turnoverHeavy) scores.playmaking += 0.55;
   else if (turnoverHeavy) scores.playmaking += 0.25;
@@ -263,8 +292,60 @@ export function tradeCheckpointSlots(deadline: number): readonly number[] {
 }
 
 export function recentFormByTeam(state: UniverseState): Map<string, { wins: number; games: number }> {
+  const games = state.season.games;
+  // Simulations append games in slot/day order; scan once with a 10-game ring
+  // per team instead of grouping and sorting every team's full schedule.
+  let sorted = true;
+  let previousSlot = -Infinity;
+  let previousDay = -Infinity;
+  for (let index = 0; index < games.length; index += 1) {
+    const game = games[index]!;
+    if (game.phase !== 'regular') continue;
+    if (game.slot < previousSlot || (game.slot === previousSlot && game.dayOffset < previousDay)) {
+      sorted = false;
+      break;
+    }
+    previousSlot = game.slot;
+    previousDay = game.dayOffset;
+  }
+  if (sorted) {
+    interface FormWindow {
+      wins: number;
+      games: number;
+      ring: boolean[];
+      next: number;
+    }
+    const windows = new Map<string, FormWindow>();
+    const record = (teamId: string, won: boolean): void => {
+      let window = windows.get(teamId);
+      if (window === undefined) {
+        window = { wins: 0, games: 0, ring: [], next: 0 };
+        windows.set(teamId, window);
+      }
+      if (window.games < 10) {
+        window.ring.push(won);
+        window.games += 1;
+        if (won) window.wins += 1;
+      } else {
+        if (window.ring[window.next]) window.wins -= 1;
+        window.ring[window.next] = won;
+        window.next = (window.next + 1) % 10;
+        if (won) window.wins += 1;
+      }
+    };
+    for (let index = 0; index < games.length; index += 1) {
+      const game = games[index]!;
+      if (game.phase !== 'regular') continue;
+      const homeWon = game.homePoints > game.awayPoints;
+      record(game.homeTeamId, homeWon);
+      record(game.awayTeamId, !homeWon);
+    }
+    const form = new Map<string, { wins: number; games: number }>();
+    for (const [teamId, window] of windows) form.set(teamId, { wins: window.wins, games: window.games });
+    return form;
+  }
   const byTeam = new Map<string, Array<{ slot: number; dayOffset: number; won: boolean }>>();
-  for (const game of state.season.games) {
+  for (const game of games) {
     if (game.phase !== 'regular') continue;
     const homeWon = game.homePoints > game.awayPoints;
     const entries: Array<[string, boolean]> = [
@@ -278,9 +359,9 @@ export function recentFormByTeam(state: UniverseState): Map<string, { wins: numb
     }
   }
   const form = new Map<string, { wins: number; games: number }>();
-  for (const [teamId, games] of byTeam) {
-    games.sort((left, right) => left.slot - right.slot || left.dayOffset - right.dayOffset);
-    const window = games.slice(-10);
+  for (const [teamId, list] of byTeam) {
+    list.sort((left, right) => left.slot - right.slot || left.dayOffset - right.dayOffset);
+    const window = list.slice(-10);
     form.set(teamId, { wins: window.filter((game) => game.won).length, games: window.length });
   }
   return form;

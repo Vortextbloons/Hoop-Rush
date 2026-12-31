@@ -138,18 +138,53 @@ const REPLY_AUTHORS: ReadonlyArray<Omit<WireReply, 'text' | 'likes'>> = [
   { authorName: 'Prime Time Takes', handle: '@PrimeTimeTakes', initials: 'DT', color: '#ef4444', persona: 'hot-take' },
   { authorName: 'Numbers Don’t Lie', handle: '@NumbersDontLie', initials: 'AN', color: '#a78bfa', persona: 'stat-nerd' },
   { authorName: 'Inside the Tunnel', handle: '@InsideTheTunnel', initials: 'LR', color: '#22c55e', persona: 'player-quote' },
+  { authorName: 'The League Desk', handle: '@LeagueDesk', initials: 'LD', color: '#38bdf8', persona: 'insider' },
+  { authorName: 'Captain Obvious', handle: '@CaptainObvious', initials: 'CO', color: '#94a3b8', persona: 'captain-obvious' },
 ];
 
 function replyPool(post: WireFeedPost): string[] {
   const subject = post.playerName ?? post.teamName ?? 'this league';
   const team = post.teamName ?? 'the league';
+  // Persona-voiced lines first: each reply should sound like the account
+  // type that wrote the post, not a generic timeline reaction.
+  const personaLines: Record<WirePersona, string[]> = {
+    insider: [
+      `Sources around the league say ${team} have been fielding calls on this for days. Watch this space.`,
+      `Two execs told me the same thing this morning: ${subject} is the name everyone is pricing right now.`,
+      `Hearing the ${team} camp is doing quiet damage control behind the scenes. More soon.`,
+    ],
+    'hot-take': [
+      `${subject} discourse is officially OUT OF CONTROL and I refuse to log off until it settles.`,
+      `If ${team} fumble this, the quotes are getting framed. BOOK IT.`,
+      `Nobody is ready for the timeline if this goes sideways. Nobody.`,
+    ],
+    'stat-nerd': [
+      `Cool. Now show the on/off splits for ${subject} with and without that lineup before the parade starts.`,
+      `The raw number is loud, but the league-average context for ${team} makes it even louder. Denominator check: passed.`,
+      `Saving this for the end-of-season receipts thread — the priors were wrong and the chart knows it.`,
+    ],
+    'petty-fan': [
+      `${team} fans reading this post with one eye closed. We deserve this discourse, honestly.`,
+      `Somewhere a rival fanbase just screenshotted this. The cope is going to be historic.`,
+      `This is why you never read the replies after a ${team} news day. Speaking from experience.`,
+    ],
+    'player-quote': [
+      `Asked about ${subject} after the game: "We hear everything. We just play." Chills.`,
+      `${subject} just liked this post from the team account. The locker room has NOT forgotten.`,
+      `The ${team} captain was asked directly and smiled for a full five seconds before answering.`,
+    ],
+    'captain-obvious': [
+      `Water is wet, ${team} wanted to win the game, and ${subject} is a good basketball player.`,
+      `Incredible scenes: a league transaction generated league discussion.`,
+      `Noted. Filing this under things that are exactly as they appear.`,
+    ],
+  };
   return [
+    ...personaLines[post.persona],
     `The timeline is undefeated today. ${subject} discourse is officially out of control.`,
     `Front-office group chats are BOOKED after this one. ${team} better have a PR plan.`,
     `Nobody is logging off until this one settles. Absolute gold.`,
     `Saving this for the end-of-season receipts thread. Bookmarked.`,
-    `This is why you never read the replies after a ${team} news day.`,
-    `League Twitter in shambles and honestly? We deserve it.`,
     `Somewhere a GM just saw this notification and closed the app.`,
     `The quotes under this post are about to be a documentary.`,
   ];
@@ -163,8 +198,15 @@ export function wireRepliesForPost(post: WireFeedPost): WireReply[] {
   let secondIndex = Math.floor(random() * pool.length);
   if (secondIndex === firstIndex) secondIndex = (secondIndex + 3) % pool.length;
   const authorOffset = Math.floor(random() * REPLY_AUTHORS.length);
+  // The resident voice of the post's own persona replies first when one
+  // exists; the second reply rotates through the rest of the timeline.
+  const matchedAuthor = REPLY_AUTHORS.find((author) => author.persona === post.persona);
+  const orderedAuthors =
+    matchedAuthor !== undefined
+      ? [matchedAuthor, ...REPLY_AUTHORS.filter((author) => author !== matchedAuthor)]
+      : REPLY_AUTHORS.map((_, index) => REPLY_AUTHORS[(authorOffset + index) % REPLY_AUTHORS.length]);
   return [firstIndex, secondIndex].map((poolIndex, position) => {
-    const author = REPLY_AUTHORS[(authorOffset + position) % REPLY_AUTHORS.length] ??
+    const author = orderedAuthors[position] ??
       REPLY_AUTHORS[0] ?? {
         authorName: 'League Desk',
         handle: '@LeagueDesk',

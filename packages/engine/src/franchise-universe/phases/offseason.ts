@@ -117,7 +117,6 @@ export function advanceUniverseOffseason(state: UniverseState): {
   const signingById = new Map(result.signings.map((entry) => [entry.playerId, entry]));
   const extensionById = new Map(result.extensions.map((entry) => [entry.playerId, entry]));
   const optionById = new Map(result.optionDecisions.map((entry) => [entry.playerId, entry]));
-  const finalById = new Map(result.finalPlayers.map((entry) => [entry.playerId, entry]));
   const nextPlayers: UniversePlayer[] = [];
   for (const finalPlayer of result.finalPlayers) {
     const existing = existingById.get(finalPlayer.playerId);

@@ -144,17 +144,21 @@ export class GameRecorder {
     this.setActiveUnitsChecked(side, rosterIndices);
   }
   private setActiveUnitsChecked(side: SideIndex, rosterIndices: readonly number[]): void {
-    const seen = new Set<number>();
-    for (const index of rosterIndices) {
-      if (index < 0 || index >= this.players[side].length) {
-        throw new Error(`recorder: roster index ${String(index)} out of range`);
+    const players = this.players[side];
+    const copy = new Array<number>(rosterIndices.length);
+    for (let index = 0; index < rosterIndices.length; index += 1) {
+      const rosterIndex = rosterIndices[index]!;
+      if (rosterIndex < 0 || rosterIndex >= players.length) {
+        throw new Error(`recorder: roster index ${String(rosterIndex)} out of range`);
       }
-      if (seen.has(index)) {
-        throw new Error(`recorder: duplicate roster index ${String(index)} in active units`);
+      for (let prior = 0; prior < index; prior += 1) {
+        if (copy[prior] === rosterIndex) {
+          throw new Error(`recorder: duplicate roster index ${String(rosterIndex)} in active units`);
+        }
       }
-      seen.add(index);
+      copy[index] = rosterIndex;
     }
-    this.activeSlots[side] = [...rosterIndices];
+    this.activeSlots[side] = copy;
   }
   activeRosterIndices(side: SideIndex): readonly number[] {
     return this.activeSlots[side];

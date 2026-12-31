@@ -36,6 +36,7 @@
     userTwoWayCountOf,
     type PositionFilter,
   } from './universe-draft-presenter.ts';
+  import { prospectTraitLabel } from './universe-flavor.js';
   import { flipDurationMs } from './universe-motion.js';
   import {
     boundedString,
@@ -643,7 +644,7 @@
                       Swing skill <strong>{report.swingSkill}</strong>
                       {#if report.traits.length > 0}
                         <span class="hs-scout-traits">
-                          {#each report.traits as trait (trait)}<span>{trait}</span>{/each}
+                          {#each report.traits as trait (trait)}<span>{prospectTraitLabel(trait)}</span>{/each}
                         </span>
                       {/if}
                     </p>
@@ -676,6 +677,13 @@
                           <i style:width={report.coachabilityScore === null ? '0%' : `${report.coachabilityScore}%`}></i>
                         </span>
                         <strong>{scoreLabel(report.coachabilityScore)}</strong>
+                      </div>
+                      <div class="hs-scout-meter" data-tone={scoreTone(report.competitivenessScore)}>
+                        <span>Competitiveness</span>
+                        <span class="hs-scout-meter-bar" aria-hidden="true">
+                          <i style:width={report.competitivenessScore === null ? '0%' : `${report.competitivenessScore}%`}></i>
+                        </span>
+                        <strong>{scoreLabel(report.competitivenessScore)}</strong>
                       </div>
                     </div>
                     <p class="hs-scout-health" data-risk={report.injuryHistoryTier}>

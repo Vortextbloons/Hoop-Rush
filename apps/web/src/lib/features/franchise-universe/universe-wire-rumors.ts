@@ -1,4 +1,5 @@
 import type { UniverseDraftPickAsset, UniversePlayer, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import { universeRegularStatsRows } from '@hoop-rush/engine';
 import { teamMapOf } from './universe-presentation-teams.ts';
 
 /**
@@ -9,7 +10,8 @@ import { teamMapOf } from './universe-presentation-teams.ts';
  * No Math.random, no stored state: the same save always shows the same rumors.
  */
 
-export type WireRumorTag = 'Rumor' | 'Trade talk' | 'Draft buzz' | 'Medical' | 'Front office' | 'League deal';
+export type WireRumorTag =
+  'Rumor' | 'Trade talk' | 'Draft buzz' | 'Medical' | 'Front office' | 'League deal' | 'Award race' | 'Coaching' | 'Lottery watch';
 
 export interface WireRumor {
   readonly id: string;
@@ -251,6 +253,107 @@ export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[]
       teamName: injuryTeam,
       text: `${injuryTeam} are expected to be cautious with ${latestInjury.displayName} (${latestInjury.injuryLabel}), and rival executives are watching for a short-term roster move.`,
     });
+  }
+
+  // Scoring race: the league's current points-per-game leader is the name
+  // award voters (and rival game plans) keep circling.
+  const scoringLeader = [...universeRegularStatsRows(state)]
+    .filter((row) => row.gamesPlayed >= 10 && row.points > 0)
+    .sort(
+      (left, right) => right.points / right.gamesPlayed - left.points / left.gamesPlayed || left.playerId.localeCompare(right.playerId),
+    )[0];
+  if (scoringLeader !== undefined) {
+    const leaderPlayer = state.players.find((player) => player.playerId === scoringLeader.playerId) ?? null;
+    const leaderTeam = leaderPlayer === null ? null : (teamById.get(leaderPlayer.teamId) ?? null);
+    if (leaderPlayer !== null && leaderTeam !== null) {
+      const ppg = (scoringLeader.points / scoringLeader.gamesPlayed).toFixed(1);
+      const variant = fnv1a(`${state.seasonKey}|scoring-leader|${leaderPlayer.playerId}`) % 2;
+      push({
+        key: `scoring-leader:${leaderPlayer.playerId}`,
+        tag: 'Award race',
+        teamId: leaderTeam.teamId,
+        teamName: leaderTeam.displayName,
+        text:
+          variant === 0
+            ? `MVP chatter is centering on ${leaderPlayer.displayName} (${leaderTeam.displayName}) — a league-best ${ppg} points per game has rival coaches redrawing coverages.`
+            : `League sources say ${leaderPlayer.displayName}'s ${ppg} points per game (${leaderTeam.displayName}) has him atop early MVP straw polls.`,
+      });
+    }
+  }
+
+  // Stocks leader: the defensive award race has its own frontrunner, and
+  // rim protection this loud bends whole offenses around it.
+  const stocksLeader = [...universeRegularStatsRows(state)]
+    .filter((row) => row.gamesPlayed >= 15 && row.steals + row.blocks > 0)
+    .sort(
+      (left, right) =>
+        (right.steals + right.blocks) / right.gamesPlayed - (left.steals + left.blocks) / left.gamesPlayed ||
+        left.playerId.localeCompare(right.playerId),
+    )[0];
+  if (stocksLeader !== undefined) {
+    const stocksPlayer = state.players.find((player) => player.playerId === stocksLeader.playerId) ?? null;
+    const stocksTeam = stocksPlayer === null ? null : (teamById.get(stocksPlayer.teamId) ?? null);
+    if (stocksPlayer !== null && stocksTeam !== null) {
+      const stocksPerGame = ((stocksLeader.steals + stocksLeader.blocks) / stocksLeader.gamesPlayed).toFixed(1);
+      push({
+        key: `stocks-leader:${stocksPlayer.playerId}`,
+        tag: 'Award race',
+        teamId: stocksTeam.teamId,
+        teamName: stocksTeam.displayName,
+        text: `Defensive Player of the Year chatter starts with ${stocksPlayer.displayName} (${stocksTeam.displayName}) — a league-best ${stocksPerGame} stocks per game has offenses redrawing their drive lanes.`,
+      });
+    }
+  }
+
+  // Hot seat: a team that has dropped nearly everything lately becomes the
+  // coaching carousel's first rumor, whatever the front office says.
+  const formByTeam = new Map<string, { played: number; last10Wins: number }>();
+  for (const team of teams) {
+    const results: boolean[] = [];
+    for (const game of state.season.games) {
+      if (game.phase !== 'regular') continue;
+      if (game.homeTeamId === team.teamId) results.push(game.homePoints >= game.awayPoints);
+      else if (game.awayTeamId === team.teamId) results.push(game.awayPoints > game.homePoints);
+    }
+    formByTeam.set(team.teamId, { played: results.length, last10Wins: results.slice(-10).filter(Boolean).length });
+  }
+  const hotSeatTeam = teams
+    .filter((team) => {
+      const form = formByTeam.get(team.teamId);
+      return form !== undefined && form.played >= 20 && form.last10Wins <= 3;
+    })
+    .sort((left, right) => {
+      const leftForm = formByTeam.get(left.teamId);
+      const rightForm = formByTeam.get(right.teamId);
+      const leftUser = left.teamId === userTeam.teamId ? 1 : 0;
+      const rightUser = right.teamId === userTeam.teamId ? 1 : 0;
+      return leftUser - rightUser || (leftForm?.last10Wins ?? 0) - (rightForm?.last10Wins ?? 0) || left.teamId.localeCompare(right.teamId);
+    })[0];
+  if (hotSeatTeam !== undefined) {
+    const form = formByTeam.get(hotSeatTeam.teamId);
+    push({
+      key: `hot-seat:${hotSeatTeam.teamId}`,
+      tag: 'Coaching',
+      teamId: hotSeatTeam.teamId,
+      teamName: hotSeatTeam.displayName,
+      text: `The seat is warming in ${hotSeatTeam.displayName} — just ${String(form?.last10Wins ?? 0)} wins in the last 10, and rival execs are already connecting assistants to the job.`,
+    });
+  }
+
+  // Lottery watch: the league's worst record deep into the season turns
+  // every loss into draft equity talk.
+  if (worstRecordTeam !== null) {
+    const worstRecord = records.get(worstRecordTeam.teamId);
+    const played = (worstRecord?.wins ?? 0) + (worstRecord?.losses ?? 0);
+    if (worstRecord !== undefined && played >= 30 && worstRecord.wins / played <= 0.35) {
+      push({
+        key: `lottery-watch:${worstRecordTeam.teamId}`,
+        tag: 'Lottery watch',
+        teamId: worstRecordTeam.teamId,
+        teamName: worstRecordTeam.displayName,
+        text: `Tank watch: ${worstRecordTeam.displayName} (${String(worstRecord.wins)}-${String(worstRecord.losses)}) are sitting at the front of the lottery queue — every loss is being priced like draft equity.`,
+      });
+    }
   }
 
   if (state.phase === 'options-extensions-fa') {

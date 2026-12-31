@@ -29,6 +29,7 @@ export function createUniverseState(input: CreateUniverseStateInput): UniverseSt
         runSeed: input.runSeed,
         nowIso: input.nowIso,
         settings: resolveUniverseSettingsForSetup(setup),
+        ...(setup.automation === undefined ? {} : { automation: setup.automation }),
       });
       return universeStateSchema.parse({ ...state, variant: 'hot-seat' });
     }

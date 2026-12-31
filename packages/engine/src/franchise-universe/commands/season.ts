@@ -19,7 +19,11 @@ export function handleAdvanceRegular(
     pauseForNewOffers: command.pauseForNewOffers === true,
     ...(env.experiment === undefined ? {} : { experiment: env.experiment }),
   });
-  return ok(`Your team played ${counted(simulated.userGamesSimulated, 'game')}.`, [`Phase is now ${next.phase}.`], simulated.playback);
+  return ok(
+    `Your team played ${counted(simulated.userGamesSimulated, 'game')}.`,
+    [`Phase is now ${next.phase}.`, ...simulated.staffNotes],
+    simulated.playback,
+  );
 }
 
 export function handleAdvancePlayoffs(
@@ -44,7 +48,7 @@ export function handleAdvancePlayoffs(
       advanced.userGamesSimulated > 0
         ? `Advanced the playoffs — your team played ${counted(advanced.userGamesSimulated, 'game')}.`
         : `Advanced the playoffs (${counted(advanced.gamesSimulated, 'game')}).`,
-      [],
+      [...advanced.staffNotes],
       playback,
     );
   }
@@ -60,7 +64,7 @@ export function handleAdvancePlayoffs(
   if (next.status === 'continued') {
     return ok(
       `Playoffs complete; champion ${champion} (ungraded).`,
-      [playoffNote, 'Scored outcome remains frozen; no owner review in continued play.'],
+      [playoffNote, ...advanced.staffNotes, 'Scored outcome remains frozen; no owner review in continued play.'],
       playback,
     );
   }
@@ -69,7 +73,7 @@ export function handleAdvancePlayoffs(
   if (assessed.fired) {
     return ok(
       `Playoffs complete; champion ${champion}. Owner review: ${assessed.assessment.headline} — fired.`,
-      [playoffNote, reviewNote, 'Scored outcome frozen; continue ungraded from this offseason if desired.'],
+      [playoffNote, ...advanced.staffNotes, reviewNote, 'Scored outcome frozen; continue ungraded from this offseason if desired.'],
       playback,
     );
   }
@@ -80,13 +84,18 @@ export function handleAdvancePlayoffs(
     freezeCompletedHotSeatOutcome(next, assessed.assessment);
     return ok(
       `Playoffs complete; champion ${champion}. Owner review: ${assessed.assessment.grade} (${assessed.assessment.seatStatus}). Final season archived; scored outcome frozen.`,
-      [playoffNote, reviewNote, `Final ${next.seasonKey} roster, mandate, financials, and grade frozen before the offseason.`],
+      [
+        playoffNote,
+        ...advanced.staffNotes,
+        reviewNote,
+        `Final ${next.seasonKey} roster, mandate, financials, and grade frozen before the offseason.`,
+      ],
       playback,
     );
   }
   return ok(
     `Playoffs complete; champion ${champion}. Owner review: ${assessed.assessment.grade} (${assessed.assessment.seatStatus}).`,
-    [playoffNote, reviewNote],
+    [playoffNote, ...advanced.staffNotes, reviewNote],
     playback,
   );
 }

@@ -37,8 +37,25 @@ export interface FullCourtLineupPairAccumulator {
   awayAssists: number;
 }
 
+const lineupKeyCache = new WeakMap<readonly string[], string>();
+const lineupSortedCache = new WeakMap<readonly string[], readonly string[]>();
+
+export function sortedLineupIds(playerIds: readonly string[]): readonly string[] {
+  let sorted = lineupSortedCache.get(playerIds);
+  if (sorted === undefined) {
+    sorted = [...playerIds].sort();
+    lineupSortedCache.set(playerIds, sorted);
+  }
+  return sorted;
+}
+
 export function lineupFactKey(playerIds: readonly string[]): string {
-  return [...playerIds].sort().join('|');
+  let key = lineupKeyCache.get(playerIds);
+  if (key === undefined) {
+    key = sortedLineupIds(playerIds).join('|');
+    lineupKeyCache.set(playerIds, key);
+  }
+  return key;
 }
 
 export function lineupPairAccumulatorFor(
@@ -53,8 +70,8 @@ export function lineupPairAccumulatorFor(
   if (existing !== undefined) return existing;
   const created: FullCourtLineupPairAccumulator = {
     key,
-    homePlayerIds: [...homeUnit].sort(),
-    awayPlayerIds: [...awayUnit].sort(),
+    homePlayerIds: sortedLineupIds(homeUnit),
+    awayPlayerIds: sortedLineupIds(awayUnit),
     homePossessions: 0,
     awayPossessions: 0,
     homePoints: 0,

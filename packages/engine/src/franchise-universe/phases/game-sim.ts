@@ -11,6 +11,7 @@ import type {
   UniverseTeamHealth,
   PlayerId,
   SimulationPlayer,
+  SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import {
   FULL_COURT_MAX_ROTATION_PLAYERS,
@@ -80,7 +81,11 @@ export function teamRosterOf(state: UniverseState, teamId: string): UniversePlay
 
 function rostersByTeamOf(state: UniverseState): Map<string, UniversePlayer[]> {
   const grouped = new Map<string, UniversePlayer[]>();
-  for (const player of state.players) {
+  const players = state.players;
+  let sortedGlobally = true;
+  for (let index = 0; index < players.length; index += 1) {
+    const player = players[index]!;
+    if (index > 0 && compareIds(players[index - 1]!.playerId, player.playerId) > 0) sortedGlobally = false;
     let roster = grouped.get(player.teamId);
     if (roster === undefined) {
       roster = [];
@@ -88,8 +93,10 @@ function rostersByTeamOf(state: UniverseState): Map<string, UniversePlayer[]> {
     }
     roster.push(player);
   }
-  for (const roster of grouped.values()) {
-    roster.sort((left, right) => compareIds(left.playerId, right.playerId));
+  if (!sortedGlobally) {
+    for (const roster of grouped.values()) {
+      roster.sort((left, right) => compareIds(left.playerId, right.playerId));
+    }
   }
   return grouped;
 }
@@ -384,9 +391,93 @@ function selectSide(
   };
 }
 
+/**
+ * Physical-tools adjustment applied only inside Universe games: wingspan
+ * relative to height finally touches rim protection/rebounding (previously
+ * height entered rebound weights only, wingspan nothing at all), and
+ * playoff-riser identities actually rise in the playoffs.
+ */
+export function physicalAdjustmentFor(
+  player: UniversePlayer,
+  phase: UniverseState['phase'] | undefined,
+): Partial<Record<keyof SimulationRatings, number>> {
+  const adjustments: Partial<Record<keyof SimulationRatings, number>> = {};
+  const wingspan = player.identity?.wingspanInches ?? player.identity?.combine.wingspanInches ?? null;
+  if (wingspan !== null && player.heightInches !== null && player.heightInches !== undefined) {
+    const diff = wingspan - player.heightInches;
+    if (diff >= 6) {
+      adjustments.block = 3;
+      adjustments.perimeterDefense = 2;
+      adjustments.defensiveRebound = 2;
+      adjustments.steal = 1;
+    } else if (diff >= 3) {
+      adjustments.block = 2;
+      adjustments.defensiveRebound = 1;
+    } else if (diff <= -3) {
+      adjustments.block = -2;
+      adjustments.defensiveRebound = -2;
+    }
+  }
+  if (phase === 'playoffs' && player.identity?.traits.includes('playoff-riser') === true) {
+    adjustments.offensiveIq = (adjustments.offensiveIq ?? 0) + 2;
+    adjustments.ballHandling = (adjustments.ballHandling ?? 0) + 1;
+    adjustments.defensiveIq = (adjustments.defensiveIq ?? 0) + 1;
+  }
+  return adjustments;
+}
+
+interface PhysicalAdjustmentCacheEntry {
+  readonly phase: UniverseState['phase'] | undefined;
+  readonly identity: UniversePlayer['identity'];
+  readonly detailedRatings: UniversePlayer['detailedRatings'];
+  readonly key: string;
+  readonly adjustments: Partial<Record<keyof SimulationRatings, number>>;
+}
+
+const physicalAdjustmentCache = new WeakMap<UniversePlayer, PhysicalAdjustmentCacheEntry>();
+
+function physicalAdjustmentsFor(player: UniversePlayer, phase: UniverseState['phase'] | undefined): PhysicalAdjustmentCacheEntry {
+  const cached = physicalAdjustmentCache.get(player);
+  if (
+    cached !== undefined &&
+    cached.phase === phase &&
+    cached.identity === player.identity &&
+    cached.detailedRatings === player.detailedRatings
+  ) {
+    return cached;
+  }
+  const adjustments = physicalAdjustmentFor(player, phase);
+  const entry: PhysicalAdjustmentCacheEntry = {
+    phase,
+    identity: player.identity,
+    detailedRatings: player.detailedRatings,
+    key: Object.keys(adjustments).length === 0 ? '' : JSON.stringify(adjustments),
+    adjustments,
+  };
+  physicalAdjustmentCache.set(player, entry);
+  return entry;
+}
+
+function applyPhysicalAdjustments(
+  ratings: SimulationRatings,
+  adjustments: Partial<Record<keyof SimulationRatings, number>>,
+  adjustmentKey: string,
+): SimulationRatings {
+  if (adjustmentKey === '') return ratings;
+  const next: Record<string, number> = { ...(ratings as unknown as Record<string, number>) };
+  for (const [key, delta] of Object.entries(adjustments)) {
+    next[key] = clamp(Math.round((next[key] ?? 0) + (delta ?? 0)), 5, 99);
+  }
+  return next as unknown as SimulationRatings;
+}
+
 interface SimulationPlayerCacheEntry {
   readonly player: SimulationPlayer;
-  readonly chemistry: number | undefined;
+  readonly base: SimulationPlayer;
+  readonly adjustedRatings: SimulationPlayer['ratings'] | undefined;
+  readonly adjustedTendencies: SimulationPlayer['tendencies'] | undefined;
+  readonly phase: UniverseState['phase'] | undefined;
+  readonly adjustmentKey: string;
   readonly detailedRatings: UniversePlayer['detailedRatings'];
   readonly tendencies: UniversePlayer['tendencies'];
   readonly summaryRatings: UniversePlayer['summaryRatings'];
@@ -397,17 +488,17 @@ interface SimulationPlayerCacheEntry {
   readonly displayName: UniversePlayer['displayName'];
   readonly heightInches: UniversePlayer['heightInches'];
   readonly weightLbs: UniversePlayer['weightLbs'];
-  readonly persistedMood: UniversePlayer['persistedMood'];
 }
 
 const universeSimulationPlayerCache = new WeakMap<UniversePlayer, SimulationPlayerCacheEntry>();
 
 function simulationPlayerFor(state: UniverseState, player: UniversePlayer): SimulationPlayer {
-  const chemistry = state.persistedMorale?.teamChemistry[player.teamId];
+  const physical = physicalAdjustmentsFor(player, state.phase);
   const cached = universeSimulationPlayerCache.get(player);
-  if (
+  const fieldsMatch =
     cached !== undefined &&
-    cached.chemistry === chemistry &&
+    cached.phase === state.phase &&
+    cached.adjustmentKey === physical.key &&
     cached.detailedRatings === player.detailedRatings &&
     cached.tendencies === player.tendencies &&
     cached.summaryRatings === player.summaryRatings &&
@@ -417,18 +508,40 @@ function simulationPlayerFor(state: UniverseState, player: UniversePlayer): Simu
     cached.playerVersionId === player.playerVersionId &&
     cached.displayName === player.displayName &&
     cached.heightInches === player.heightInches &&
-    cached.weightLbs === player.weightLbs &&
-    cached.persistedMood === player.persistedMood
+    cached.weightLbs === player.weightLbs;
+  const adjusted = moodAdjustedRatings(state, player);
+  if (
+    fieldsMatch &&
+    cached !== undefined &&
+    cached.adjustedRatings === adjusted?.ratings &&
+    cached.adjustedTendencies === adjusted?.tendencies
   ) {
     return cached.player;
   }
-  const simPlayer = toSimulationPlayer(player);
-  const adjusted = moodAdjustedRatings(state, player);
-  const candidate: SimulationPlayer =
-    adjusted === undefined ? simPlayer : { ...simPlayer, ratings: adjusted.ratings, tendencies: adjusted.tendencies };
+  let base: SimulationPlayer;
+  if (fieldsMatch && cached !== undefined) {
+    base = cached.base;
+  } else {
+    const simPlayer = toSimulationPlayer(player);
+    base =
+      physical.key === ''
+        ? simPlayer
+        : { ...simPlayer, ratings: applyPhysicalAdjustments(simPlayer.ratings, physical.adjustments, physical.key) };
+  }
+  let candidate: SimulationPlayer;
+  if (adjusted === undefined) {
+    candidate = base;
+  } else {
+    const ratings = applyPhysicalAdjustments(adjusted.ratings, physical.adjustments, physical.key);
+    candidate = { ...base, ratings, tendencies: adjusted.tendencies };
+  }
   universeSimulationPlayerCache.set(player, {
     player: candidate,
-    chemistry,
+    base,
+    adjustedRatings: adjusted?.ratings,
+    adjustedTendencies: adjusted?.tendencies,
+    phase: state.phase,
+    adjustmentKey: physical.key,
     detailedRatings: player.detailedRatings,
     tendencies: player.tendencies,
     summaryRatings: player.summaryRatings,
@@ -439,7 +552,6 @@ function simulationPlayerFor(state: UniverseState, player: UniversePlayer): Simu
     displayName: player.displayName,
     heightInches: player.heightInches,
     weightLbs: player.weightLbs,
-    persistedMood: player.persistedMood,
   });
   return candidate;
 }
@@ -488,6 +600,17 @@ function recoverBeforeTipoff(state: UniverseState, teamId: string, dayOffset: nu
     normalizeUniversePlayerHealth(health);
     health.fatigue = recoverLeagueFatigueWithProfile(health.fatigue, gapDays, false, recoveryScale);
   }
+  // Two-way-motor players bounce back faster between games.
+  const motorIds = new Set(
+    state.players
+      .filter((p) => p.teamId === teamId && p.identity?.traits.includes('two-way-motor') === true)
+      .map((p) => p.playerId as string),
+  );
+  if (motorIds.size > 0 && teamHealth !== undefined) {
+    for (const [playerId, health] of Object.entries(teamHealth.players)) {
+      if (motorIds.has(playerId)) health.fatigue = round2(clamp(health.fatigue * 0.88 - 1, 0, 100));
+    }
+  }
   return gapDays;
 }
 
@@ -515,8 +638,19 @@ function blankPlayerStats(playerId: PlayerId, teamId: FranchiseId): UniversePlay
   };
 }
 
+const playerStatsIndexCache = new WeakMap<UniversePlayerSeasonStats[], Map<string, UniversePlayerSeasonStats>>();
+
+function playerStatsIndexFor(rows: UniversePlayerSeasonStats[]): Map<string, UniversePlayerSeasonStats> {
+  let map = playerStatsIndexCache.get(rows);
+  if (map === undefined) {
+    map = new Map(rows.map((row) => [row.playerId as string, row]));
+    playerStatsIndexCache.set(rows, map);
+  }
+  return map;
+}
+
 function accumulateBoxStats(rows: UniversePlayerSeasonStats[], result: LeagueGameResult): void {
-  const byPlayer = new Map(rows.map((row) => [row.playerId, row]));
+  const byPlayer = playerStatsIndexFor(rows);
   for (const box of [result.home, result.away]) {
     const teamId = box.teamId as FranchiseId;
     for (const line of box.players) {

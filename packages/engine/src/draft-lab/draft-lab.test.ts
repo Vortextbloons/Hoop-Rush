@@ -406,6 +406,57 @@ describe('rotation-aware auto-draft', () => {
     expect(youth[0]?.reasoning.toLowerCase()).toContain('youth-movement');
   });
 
+  test('organizational window swings close calls: rebuilding chases upside, contending takes the floor', () => {
+    const veteran = makeScouted({
+      prospectId: 'veteran',
+      displayName: 'Veteran',
+      primaryPosition: 'SF',
+      age: 24,
+      scoutedOverall: 84,
+      floorOverall: 79,
+      ceilingOverall: 89,
+    });
+    const youngster = makeScouted({
+      prospectId: 'youngster',
+      displayName: 'Youngster',
+      primaryPosition: 'SF',
+      age: 20,
+      scoutedOverall: 82,
+      floorOverall: 74,
+      ceilingOverall: 90,
+    });
+    const order = [{ pickNumber: 1, round: 1, teamId: tid('team-a') }] as const;
+    const neutral = runAutoDraft({ order, board: [veteran, youngster], teams: [makeTeam()] });
+    expect(neutral[0]?.prospectId).toBe('veteran');
+    const rebuilding = runAutoDraft({ order, board: [veteran, youngster], teams: [makeTeam({ rebuilding: true })] });
+    expect(rebuilding[0]?.prospectId).toBe('youngster');
+    expect(rebuilding[0]?.reasoning.toLowerCase()).toContain('rebuilding');
+
+    const steady = makeScouted({
+      prospectId: 'steady',
+      displayName: 'Steady',
+      primaryPosition: 'SF',
+      age: 23,
+      scoutedOverall: 83,
+      floorOverall: 78,
+      ceilingOverall: 88,
+    });
+    const boom = makeScouted({
+      prospectId: 'boom',
+      displayName: 'Boom',
+      primaryPosition: 'SF',
+      age: 20,
+      scoutedOverall: 84,
+      floorOverall: 68,
+      ceilingOverall: 94,
+    });
+    const neutral2 = runAutoDraft({ order, board: [steady, boom], teams: [makeTeam()] });
+    expect(neutral2[0]?.prospectId).toBe('boom');
+    const contending = runAutoDraft({ order, board: [steady, boom], teams: [makeTeam({ contending: true })] });
+    expect(contending[0]?.prospectId).toBe('steady');
+    expect(contending[0]?.reasoning.toLowerCase()).toContain('ready-now');
+  });
+
   test('a franchise center blocks a logjam third center but not a first elite fall', () => {
     const centers = [95, 94, 93].map((ovr, index) =>
       makeScouted({

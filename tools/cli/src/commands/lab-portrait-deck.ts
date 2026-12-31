@@ -17,7 +17,6 @@ import {
   type PortraitDeckManifest,
 } from '@hoop-rush/data-contracts';
 import { z } from 'zod';
-import { UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { auditSchema, runProspectLab, sortedCounts } from './lab-prospect-gen.ts';
 

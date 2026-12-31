@@ -11,6 +11,8 @@ import { ensureUniversePlayoffsSeeded } from './playoffs.ts';
 import { expireUniverseIncomingOffers } from '../trade-tools.ts';
 import { universePendingIncomingOffers } from '../trade-offers.ts';
 import { autoDeclineIncomingOffers } from '../trade-desk.ts';
+import { applyUniverseAutoDevelopmentFocus, applyUniverseAutoHealth, applyUniverseAutoRotation } from '../automation-duties.ts';
+import { universeAutomationSettingsOf } from '../automation-settings.ts';
 import type { UniverseRuntimeHooks } from '../runtime-hooks.ts';
 import { scheduleForState, simulateUniverseGame } from './game-sim.ts';
 
@@ -83,6 +85,7 @@ export function advanceUniverseRegular(
   playback: UniverseGamePlayback | null;
   offersCreated: number;
   pausedForNewOffers: boolean;
+  staffNotes: readonly string[];
 } {
   const empty = {
     simulatedSlots: 0,
@@ -91,6 +94,7 @@ export function advanceUniverseRegular(
     playback: null,
     offersCreated: 0,
     pausedForNewOffers: false,
+    staffNotes: [],
   };
   if (state.season.completedRegularSlots >= 82) {
     ensureUniverseAwardsLocks(state);
@@ -114,10 +118,31 @@ export function advanceUniverseRegular(
   let pausedForNewOffers = false;
   let playback: UniverseGamePlayback | null = null;
   const experiment = options?.experiment;
+  // Staff duties run between slots (like offer filtering) so a multi-slot
+  // batch manages fatigue/rotation game by game instead of after the fact.
+  const staffSettings = universeAutomationSettingsOf(state);
+  const staffDutiesActive = staffSettings.autoDevelopmentFocus || staffSettings.autoHealth || staffSettings.autoRotation;
+  const staffNotes: string[] = [];
+  // Inbox resolutions inside the sim loop would otherwise vanish: the
+  // post-command staff pass only sees offers still pending when it runs.
+  let staffAcceptedOffers = 0;
+  let staffDeclinedOffers = 0;
   while (simulatedSlots < requested && state.season.completedRegularSlots < 82) {
     const slot = state.season.completedRegularSlots + 1;
     if (experiment?.beforeSlot !== undefined) {
       experiment.beforeSlot(state, slot, 'regular');
+      syncUniverseCoaching(state);
+    }
+    if (staffDutiesActive) {
+      if (staffSettings.autoDevelopmentFocus) {
+        const focusNote = applyUniverseAutoDevelopmentFocus(state);
+        if (focusNote !== null) staffNotes.push(focusNote);
+      }
+      if (staffSettings.autoHealth) staffNotes.push(...applyUniverseAutoHealth(state).notes);
+      if (staffSettings.autoRotation) {
+        const rotationNote = applyUniverseAutoRotation(state);
+        if (rotationNote !== null) staffNotes.push(rotationNote);
+      }
       syncUniverseCoaching(state);
     }
     const expirations = processRosterExpirations(state);
@@ -165,7 +190,9 @@ export function advanceUniverseRegular(
         : runProactiveAiTrades(state, slot);
     // Apply the inbox policy immediately so staff-filtered offers never
     // waste a batch pause or burn their clock inside a chunk.
-    autoDeclineIncomingOffers(state);
+    const inbox = autoDeclineIncomingOffers(state);
+    staffAcceptedOffers += inbox.acceptedIds.length;
+    staffDeclinedOffers += inbox.declinedIds.length;
     offersCreated += market.offersCreated;
     const hasFreshPending = universePendingIncomingOffers(state).some((offer) => !pendingBefore.has(offer.offerId));
     // Opt-in interactive batches stop right after the slot that produced
@@ -184,5 +211,19 @@ export function advanceUniverseRegular(
     state.phase = 'playoffs';
     expireUniverseIncomingOffers(state);
   }
-  return { simulatedSlots, gamesSimulated, userGamesSimulated, playback, offersCreated, pausedForNewOffers };
+  if (staffAcceptedOffers > 0) {
+    staffNotes.push(
+      staffAcceptedOffers === 1
+        ? 'Staff auto-accepted 1 incoming offer during the simulation.'
+        : `Staff auto-accepted ${String(staffAcceptedOffers)} incoming offers during the simulation.`,
+    );
+  }
+  if (staffDeclinedOffers > 0) {
+    staffNotes.push(
+      staffDeclinedOffers === 1
+        ? 'Staff auto-declined 1 incoming offer during the simulation.'
+        : `Staff auto-declined ${String(staffDeclinedOffers)} incoming offers during the simulation.`,
+    );
+  }
+  return { simulatedSlots, gamesSimulated, userGamesSimulated, playback, offersCreated, pausedForNewOffers, staffNotes };
 }

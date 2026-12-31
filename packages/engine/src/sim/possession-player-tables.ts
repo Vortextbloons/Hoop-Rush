@@ -33,6 +33,7 @@ export interface _CachedTeamTables {
   readonly profile: EraSimulationProfile;
   readonly players: readonly SimulationPlayer[];
   readonly passingAnchorFactor: number;
+  readonly collectTablesMetadata: boolean;
   readonly pickData: Float64Array;
   readonly pickTables: readonly _RelativePickTable[];
   readonly restData: Float64Array;
@@ -46,6 +47,9 @@ export const _teamTablesContentCache = new Map<string, _CachedTeamTables>();
 export const _contentStablePreps = new WeakMap<TeamPrep, string>();
 const profileContentIds = new WeakMap<EraSimulationProfile, number>();
 const playerContentIds = new WeakMap<SimulationPlayer, number>();
+const internedProfileIds = new Map<string, number>();
+const internedPlayerIds = new Map<string, number>();
+const INTERNED_ID_LIMIT = 4096;
 const playerBlockCache = new WeakMap<SimulationPlayer, { readonly value: Float64Array; readonly max: Float64Array }>();
 const playerShotBaseCache = new WeakMap<
   EraSimulationProfile,
@@ -59,21 +63,27 @@ const assistZoneFactors = new Float64Array(SHOT_ZONES.map(assistZoneFactor));
 const assistActionFactors = new Float64Array(ACTION_TYPES.map(assistActionFactor));
 let nextContentId = 1;
 
-function contentIdOf<T extends object>(ids: WeakMap<T, number>, value: T): number {
+function semanticContentId(ids: WeakMap<object, number>, interned: Map<string, number>, value: object): number {
   const existing = ids.get(value);
   if (existing !== undefined) return existing;
-  const id = nextContentId;
-  nextContentId += 1;
+  const serialized = JSON.stringify(value);
+  let id = interned.get(serialized);
+  if (id === undefined) {
+    id = nextContentId;
+    nextContentId += 1;
+    if (interned.size >= INTERNED_ID_LIMIT) interned.clear();
+    interned.set(serialized, id);
+  }
   ids.set(value, id);
   return id;
 }
 
 export function simulationPlayerContentId(player: SimulationPlayer): number {
-  return contentIdOf(playerContentIds, player);
+  return semanticContentId(playerContentIds, internedPlayerIds, player);
 }
 
 export function eraProfileContentId(profile: EraSimulationProfile): number {
-  return contentIdOf(profileContentIds, profile);
+  return semanticContentId(profileContentIds, internedProfileIds, profile);
 }
 
 export function markTeamPrepContentStable(prep: TeamPrep, extraKey = ''): void {
@@ -88,7 +98,7 @@ export function _teamTablesContentKey(
   extraKey: string,
 ): string {
   const players = team.players;
-  let key = `${String(contentIdOf(profileContentIds, profile))}|${String(passingAnchorFactor)}|${String(prep.spacing)}|${extraKey}|${String(players.length)}|`;
+  let key = `${String(eraProfileContentId(profile))}|${String(passingAnchorFactor)}|${String(prep.spacing)}|${prep.interactionPass ? 'i1' : 'i0'}|${extraKey}|${String(players.length)}|`;
   for (let i = 0; i < players.length; i += 1) {
     if (i > 0) key += ',';
     key += String(prep.responsibilitySlots[i] ?? i);
@@ -97,7 +107,7 @@ export function _teamTablesContentKey(
   for (let i = 0; i < players.length; i += 1) {
     const player = players[i];
     if (i > 0) key += ',';
-    key += player === undefined ? '' : String(contentIdOf(playerContentIds, player));
+    key += player === undefined ? '' : String(simulationPlayerContentId(player));
   }
   return key;
 }
@@ -125,19 +135,20 @@ export function _blockTablesForPlayer(player: SimulationPlayer): { readonly valu
   return entry;
 }
 
-export function _shotBaseDataForPlayer(
-  player: SimulationPlayer,
-  profile: EraSimulationProfile,
-  anchor: number | null,
-  penalty = 0,
-): Float64Array {
+/**
+ * Base (penalty-free) shot components for a player at a fixed two-point
+ * anchor. `volumePenalty` only touches component 5 (calibration), so callers
+ * subtract it while writing tables; keeping this cache penalty-free lets a
+ * player reuse it across every lineup projection they appear in.
+ */
+export function _shotBaseDataForPlayer(player: SimulationPlayer, profile: EraSimulationProfile, anchor: number | null): Float64Array {
   let byPlayer = playerShotBaseCache.get(profile);
   if (byPlayer === undefined) {
     byPlayer = new WeakMap();
     playerShotBaseCache.set(profile, byPlayer);
   }
   const existing = byPlayer.get(player);
-  if (existing !== undefined && existing.anchor === anchor && existing.penalty === penalty) return existing.data;
+  if (existing !== undefined && existing.anchor === anchor) return existing.data;
   const actionCount = ACTION_TYPES.length;
   const zoneCount = SHOT_ZONES.length;
   const cells = actionCount * zoneCount;
@@ -149,13 +160,13 @@ export function _shotBaseDataForPlayer(
       const zone = SHOT_ZONES[zoneIndex];
       if (zone === undefined) continue;
       const cell = actionIndex * zoneCount + zoneIndex;
-      const values = shotComponents(player, profile, zone, action, 0.5, anchor, undefined, penalty);
+      const values = shotComponents(player, profile, zone, action, 0.5, anchor, undefined, 0);
       for (let component = 0; component < 7; component += 1) {
         data[component * cells + cell] = values[component] ?? 0;
       }
     }
   }
-  byPlayer.set(player, { anchor, penalty, data });
+  byPlayer.set(player, { anchor, penalty: 0, data });
   return data;
 }
 
@@ -216,7 +227,7 @@ export function _contestPenaltiesForPlayer(defender: SimulationPlayer, responsib
   return cached;
 }
 
-class Float64Writer {
+export class Float64Writer {
   buffer: Float64Array;
   length = 0;
 
@@ -243,12 +254,19 @@ class Float64Writer {
 
   pushTable(value: WeightedPickTable): void {
     const weights = value.weights;
-    this.ensure(1 + weights.length);
-    this.buffer[this.length] = value.total;
-    for (let i = 0; i < weights.length; i += 1) {
-      this.buffer[this.length + 1 + i] = weights[i] ?? 0;
+    const weightCount = weights.length;
+    const length = this.length;
+    const end = length + 1 + weightCount;
+    let target = this.buffer;
+    if (end > target.length) {
+      this.ensure(1 + weightCount);
+      target = this.buffer;
     }
-    this.length += 1 + weights.length;
+    target[length] = value.total;
+    for (let i = 0; i < weightCount; i += 1) {
+      target[length + 1 + i] = weights[i]!;
+    }
+    this.length = end;
   }
 
   reserve(extra: number): void {

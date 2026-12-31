@@ -141,6 +141,9 @@ export const draftTeamSchema = z.object({
   gmPersonality: gmPersonalitySchema,
   rosterPositions: z.array(positionSchema).max(20),
   hasFranchiseCenter: z.boolean(),
+  /** Organizational window reads for auto-draft scoring; absent = neutral. */
+  contending: z.boolean().optional(),
+  rebuilding: z.boolean().optional(),
 });
 export type DraftTeam = z.infer<typeof draftTeamSchema>;
 

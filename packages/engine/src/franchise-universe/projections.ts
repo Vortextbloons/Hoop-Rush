@@ -1,5 +1,4 @@
 import {
-  tradeLeagueSnapshotSchema,
   type UniverseState,
   type TradeDraftAsset,
   type TradeGmAssignment,
@@ -11,6 +10,7 @@ import { computeLeagueStandings, type LeagueStandingRow } from '../league/season
 import { createTradeLeagueIndex, type TradeLeagueIndex } from '../trade/valuation.ts';
 import { offseasonCapRulesFor, yearsOfServiceForPlayer } from '../offseason/index.ts';
 import { frozenPickAssetIdsForState } from './hard-cap.ts';
+import { universeTradeStandardsOf } from './trade-tools.ts';
 import { clamp, compareIds } from './util.ts';
 
 export function playoffTeamsPerConferenceFor(teams: readonly { conference: 'east' | 'west' }[]): number {
@@ -21,11 +21,43 @@ export function playoffTeamsPerConferenceFor(teams: readonly { conference: 'east
   return Math.min(8, Math.max(2, 2 ** Math.floor(Math.log2(smallest - 1))));
 }
 
+interface StandingsCacheEntry {
+  readonly teams: UniverseState['teams'];
+  readonly games: UniverseState['season']['games'];
+  readonly gameCount: number;
+  readonly lastGame: unknown;
+  readonly qualifiedPerConference: number;
+  readonly result: { east: LeagueStandingRow[]; west: LeagueStandingRow[] };
+}
+
+const standingsCache = new WeakMap<UniverseState, StandingsCacheEntry>();
+
 export function computeUniverseStandings(
   state: UniverseState,
   qualifiedPerConference = playoffTeamsPerConferenceFor(state.teams),
 ): { east: LeagueStandingRow[]; west: LeagueStandingRow[] } {
-  return computeLeagueStandings(state.teams, state.season.games, { qualifiedPerConference });
+  const games = state.season.games;
+  const cached = standingsCache.get(state);
+  if (
+    cached !== undefined &&
+    cached.teams === state.teams &&
+    cached.games === games &&
+    cached.gameCount === games.length &&
+    cached.lastGame === games[games.length - 1] &&
+    cached.qualifiedPerConference === qualifiedPerConference
+  ) {
+    return cached.result;
+  }
+  const result = computeLeagueStandings(state.teams, games, { qualifiedPerConference });
+  standingsCache.set(state, {
+    teams: state.teams,
+    games,
+    gameCount: games.length,
+    lastGame: games[games.length - 1],
+    qualifiedPerConference,
+    result,
+  });
+  return result;
 }
 
 function projectedTeamRecord(
@@ -90,28 +122,38 @@ export function toTradeLeagueSnapshot(state: UniverseState): TradeLeagueSnapshot
     });
   const players: TradePlayer[] = [...state.players]
     .sort((left, right) => compareIds(left.playerId, right.playerId))
-    .map((player) => ({
-      playerId: player.playerId,
-      displayName: player.displayName,
-      teamId: player.teamId,
-      age: clamp(Math.round(player.age), 18, 45),
-      overall: clamp(Math.round(player.summaryRatings.overallRating), 40, 100),
-      positions: [...player.positions.playable],
-      yearsOfService: yearsOfServiceForPlayer({ age: player.age, draftYear: player.draftYear }, state.seasonYear),
-      contract: {
-        salaryDollars: player.contract.salaryDollars,
-        yearsRemaining: player.contract.yearsRemaining,
-        rookieScale: player.contract.rookieScale,
-        option: player.contract.optionType !== 'none',
-        optionType: player.contract.optionType,
-        birdRights: player.contract.birdRights,
-        ...(player.contract.noTradeClause === true ? { noTradeClause: true } : {}),
-      },
-    }));
+    .map((player) => {
+      const impact = player.developmentHistory?.at(-1)?.stats?.impact ?? undefined;
+      return {
+        playerId: player.playerId,
+        displayName: player.displayName,
+        teamId: player.teamId,
+        age: clamp(Math.round(player.age), 18, 45),
+        overall: clamp(Math.round(player.summaryRatings.overallRating), 40, 100),
+        positions: [...player.positions.playable],
+        yearsOfService: yearsOfServiceForPlayer({ age: player.age, draftYear: player.draftYear }, state.seasonYear),
+        potentialOverall: clamp(Math.round(player.potentialOverall), 40, 100),
+        peakOverall: clamp(Math.round(player.peakOverall), 40, 100),
+        durabilityRating: clamp(Math.round(player.durability.rating), 0, 100),
+        ...(impact === undefined || impact === null ? {} : { impactIndex: clamp(impact, -25, 25) }),
+        ...(player.demandStage === undefined ? {} : { demandStage: player.demandStage }),
+        contract: {
+          salaryDollars: player.contract.salaryDollars,
+          yearsRemaining: player.contract.yearsRemaining,
+          rookieScale: player.contract.rookieScale,
+          option: player.contract.optionType !== 'none',
+          optionType: player.contract.optionType,
+          birdRights: player.contract.birdRights,
+          ...(player.contract.noTradeClause === true ? { noTradeClause: true } : {}),
+        },
+      };
+    });
   const rules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
   const snapshotAssetIds = new Set(teams.flatMap((team) => team.draftAssets.map((asset) => asset.assetId)));
   const frozenPickAssetIds = frozenPickAssetIdsForState(state).filter((assetId) => snapshotAssetIds.has(assetId));
-  return tradeLeagueSnapshotSchema.parse({
+  // Internally constructed from validated state; build the typed snapshot
+  // directly instead of re-running the full zod schema on every market pass.
+  const snapshot: TradeLeagueSnapshot = {
     schemaVersion: 1,
     seasonYear: state.seasonYear,
     ...(frozenPickAssetIds.length > 0 ? { frozenPickAssetIds } : {}),
@@ -122,7 +164,8 @@ export function toTradeLeagueSnapshot(state: UniverseState): TradeLeagueSnapshot
     },
     teams,
     players,
-  });
+  };
+  return snapshot;
 }
 
 export function toTradeGmAssignments(state: UniverseState): TradeGmAssignment[] {
@@ -132,5 +175,8 @@ export function toTradeGmAssignments(state: UniverseState): TradeGmAssignment[] 
 }
 
 export function toTradeLeagueIndex(state: UniverseState): TradeLeagueIndex {
-  return createTradeLeagueIndex(toTradeLeagueSnapshot(state), toTradeGmAssignments(state), state.runSeed);
+  return {
+    ...createTradeLeagueIndex(toTradeLeagueSnapshot(state), toTradeGmAssignments(state), state.runSeed),
+    tradeStandards: universeTradeStandardsOf(state),
+  };
 }

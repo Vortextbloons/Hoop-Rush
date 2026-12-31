@@ -148,6 +148,32 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     ],
   },
   {
+    id: 'universe-stress',
+    command: 'lab universe-stress',
+    title: 'Franchise Universe stress tests',
+    kind: 'experiment',
+    temporary: false,
+    summary:
+      'Run full Franchise Universe regular seasons through the shipped Universe harness (real catalog seasons, a synthetic 30-team 3-archetype lab, and the six wild torture lineups as Universe teams), stopped at slot 82 with no trades, and grade the scoring curve against real-NBA benchmarks: league environment, top-10 PPG leaderboard, standings, archetype pass bands, and wild-lineup watch metrics.',
+    systems: ['franchise-universe', 'regular-season-schedule', 'cpu-rotations', 'living-ai', 'era-profiles'],
+    output: [
+      'league scoring environment (PPG, pace, 3PAr, eFG, TOV%, ORB%) and 20+/30+ PPG counts',
+      'top-10 PPG leaderboard with MPG, efficiency, and usage share',
+      'standings (best/worst) and accounting drift vs game summaries',
+      'custom lab: per-archetype wins/lead-scorer ranges against the 34-38 PPG / 55+ wins / 14-19 PPG pass bands',
+      'wild lineups: per-team core lines, snipers-vs-beasts and all-offense mirror head-to-head scores',
+    ],
+    smokeArgs: ['--league', 'wild', '--seed', '1'],
+    examples: [
+      'bun run hoop-rush lab universe-stress --league 2018-19 --seed 1',
+      'bun run hoop-rush lab universe-stress --league 2023-24 --seed 1',
+      'bun run hoop-rush lab universe-stress --league 2003-04 --seed 1',
+      'bun run hoop-rush lab universe-stress --league custom --seed 1',
+      'bun run hoop-rush lab universe-stress --league wild --seed 1',
+      'bun run hoop-rush lab universe-stress --league all --seed 1 --format json',
+    ],
+  },
+  {
     id: 'dynamics',
     command: 'lab dynamics',
     title: 'Player dynamics A/B tests',

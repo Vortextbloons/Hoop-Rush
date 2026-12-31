@@ -252,7 +252,11 @@ const boxFactors = [
   { key: 'fouls', label: 'Foul avoidance', rate: (r: BoxStatsLike) => -r.fouls, offense: 0, defense: 0.15 },
 ] as const;
 
-function buildBoxPercentiles(rows: readonly BoxStatsLike[], pointsPerPossession: number): Map<string, readonly PlayerImpactFactor[]> {
+function buildBoxPercentiles(
+  rows: readonly BoxStatsLike[],
+  pointsPerPossession: number,
+  targetPlayerIds: ReadonlySet<string>,
+): Map<string, readonly PlayerImpactFactor[]> {
   const eligible = rows.filter((row) => row.minutes > 0);
   const rotation = eligible.filter((row) => row.mpg >= 12);
   const baseline = rotation.length > 0 ? rotation : eligible;
@@ -268,17 +272,24 @@ function buildBoxPercentiles(rows: readonly BoxStatsLike[], pointsPerPossession:
     return { key: factor.key, label: factor.label, rate, rates: baseline.map((row) => (rate(row) * 100) / floorPossessions(row)) };
   });
 
-  return new Map(
-    eligible.map((row) => {
-      const exposure = floorPossessions(row);
-      const factors = distributions.map((factor) => {
-        const rate = (factor.rate(row) * 100) / exposure;
-        const rank = factor.rates.reduce((sum, value) => sum + (value < rate ? 1 : value === rate ? 0.5 : 0), 0);
-        return { key: factor.key, label: factor.label, percentile: tenth((rank * 100) / factor.rates.length) };
-      });
-      return [row.playerId, factors];
-    }),
-  );
+  const result = new Map<string, readonly PlayerImpactFactor[]>();
+  for (const row of eligible) {
+    if (!targetPlayerIds.has(row.playerId)) continue;
+    const exposure = floorPossessions(row);
+    const factors = distributions.map((factor) => {
+      const rate = (factor.rate(row) * 100) / exposure;
+      let rank = 0;
+      const rates = factor.rates;
+      for (let index = 0; index < rates.length; index += 1) {
+        const value = rates[index]!;
+        if (value < rate) rank += 1;
+        else if (value === rate) rank += 0.5;
+      }
+      return { key: factor.key, label: factor.label, percentile: tenth((rank * 100) / rates.length) };
+    });
+    result.set(row.playerId, factors);
+  }
+  return result;
 }
 
 function buildDecayedBoxRows(
@@ -445,9 +456,43 @@ function unitExpectedPointsPerTsa(
   return denominator > 0 ? numerator / denominator : fallback;
 }
 
+interface PreparedImpactGame {
+  readonly slot: number;
+  readonly opponentColumn: number;
+  readonly pairs: readonly { readonly pair: PlayerImpactPairObservation; readonly design: readonly number[] }[];
+}
+
+function prepareImpactGames(
+  games: readonly PlayerImpactGameObservation[],
+  playerIds: readonly string[],
+  opponents: readonly string[],
+  totals: ReadonlyMap<string, PlayerTotals>,
+): PreparedImpactGame[] {
+  const interceptColumn = playerIds.length + opponents.length;
+  const opponentColumns = new Map<string, number>();
+  for (let index = 0; index < opponents.length; index += 1) opponentColumns.set(opponents[index]!, playerIds.length + index);
+  const prepared: PreparedImpactGame[] = new Array<PreparedImpactGame>(games.length);
+  for (let gameIndex = 0; gameIndex < games.length; gameIndex += 1) {
+    const game = games[gameIndex]!;
+    const opponentColumn = opponentColumns.get(game.opponent) ?? interceptColumn;
+    const pairs = new Array<{ readonly pair: PlayerImpactPairObservation; readonly design: readonly number[] }>(game.pairs.length);
+    for (let pairIndex = 0; pairIndex < game.pairs.length; pairIndex += 1) {
+      const pair = game.pairs[pairIndex]!;
+      const design: number[] = [-(opponentColumn + 1), interceptColumn];
+      for (const id of pair.players) {
+        const total = totals.get(id);
+        if (total !== undefined) design.push(total.column);
+      }
+      pairs[pairIndex] = { pair, design };
+    }
+    prepared[gameIndex] = { slot: game.slot, opponentColumn, pairs };
+  }
+  return prepared;
+}
+
 function fitImpactPillar(input: {
   readonly config: ImpactPillarConfig;
-  readonly games: readonly PlayerImpactGameObservation[];
+  readonly games: readonly PreparedImpactGame[];
   readonly maxSlot: number;
   readonly playerIds: readonly string[];
   readonly opponents: readonly string[];
@@ -475,22 +520,14 @@ function fitImpactPillar(input: {
   } = input;
   const offenseRows: RidgeRow[] = [];
   const defenseRows: RidgeRow[] = [];
-  const interceptColumn = playerIds.length + opponents.length;
 
   for (const game of games) {
-    const opponentColumn = playerIds.length + opponents.indexOf(game.opponent);
     const offenseWeight = config.offenseDecayTau === undefined ? 1 : Math.exp(-Math.max(0, maxSlot - game.slot) / config.offenseDecayTau);
     const defenseWeight = config.defenseDecayTau === undefined ? 1 : Math.exp(-Math.max(0, maxSlot - game.slot) / config.defenseDecayTau);
-    for (const pair of game.pairs) {
-      const design = new Map<number, number>([
-        [opponentColumn, -1],
-        [interceptColumn, 1],
-      ]);
+    for (const { pair, design } of game.pairs) {
       let offensePrior = 0;
       let defensePrior = 0;
       for (const id of pair.players) {
-        const total = totals.get(id);
-        if (total !== undefined) design.set(total.column, 1);
         const profile = box.get(id);
         offensePrior += profile?.offense ?? 0;
         defensePrior += profile?.defense ?? 0;
@@ -508,7 +545,7 @@ function fitImpactPillar(input: {
           pointsFor = (1 - config.offenseLuckBlend) * pair.pointsFor + config.offenseLuckBlend * (shotVolume * expectedEfficiency);
         }
         offenseRows.push({
-          columns: design,
+          signedColumns: design,
           weight: pair.offensivePossessions * offenseWeight,
           value: 100 * (pointsFor / pair.offensivePossessions - pointsPerPossession) - offensePrior,
         });
@@ -521,7 +558,7 @@ function fitImpactPillar(input: {
           pointsAgainst = (1 - config.defenseLuckBlend) * pair.pointsAgainst + config.defenseLuckBlend * (shotVolume * expectedEfficiency);
         }
         defenseRows.push({
-          columns: design,
+          signedColumns: design,
           weight: pair.defensivePossessions * defenseWeight,
           value: 100 * (pointsPerPossession - pointsAgainst / pair.defensivePossessions) - defensePrior,
         });
@@ -586,7 +623,10 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
   const pointsPerPossession = (baseline.pointsFor + baseline.pointsAgainst) / Math.max(1, 2 * lineupPossessions(baseline));
   const pointsPerTsa = totalShotVolume > 0 ? totalShotPoints / totalShotVolume : pointsPerPossession;
 
-  const percentiles = buildBoxPercentiles(input.playerRows, pointsPerPossession);
+  const playerRows = new Map(input.playerRows.map((row) => [row.playerId, row]));
+  const playerIds = [...new Set(pairs.flatMap((pair) => pair.players))].sort();
+  const targetPlayerIds = new Set(playerIds);
+  const percentiles = buildBoxPercentiles(input.playerRows, pointsPerPossession, targetPlayerIds);
   const expectedByPlayer = new Map(
     input.playerRows.map((row) => {
       const volume = trueShootingAttempts(row);
@@ -597,8 +637,6 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
     input.playerRows.map((row) => [row.playerId, row.minutes > 0 ? Math.max(0.1, trueShootingAttempts(row) / row.minutes) : 0.1]),
   );
 
-  const playerRows = new Map(input.playerRows.map((row) => [row.playerId, row]));
-  const playerIds = [...new Set(pairs.flatMap((pair) => pair.players))].sort();
   const opponents = [...new Set(games.map((game) => game.opponent))].sort();
   const totals = new Map<string, PlayerTotals>(
     playerIds.map((id, column) => [
@@ -656,6 +694,7 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
   });
 
   const boxGames = input.boxGames ?? [];
+  const preparedGames = prepareImpactGames(games, playerIds, opponents, totals);
   const pillarFits = IMPACT_PILLARS.map((config) => {
     const boxRows =
       config.boxDecayTau === undefined ? input.playerRows : buildDecayedBoxRows(boxGames, input.playerRows, maxSlot, config.boxDecayTau);
@@ -664,7 +703,7 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
       config,
       estimates: fitImpactPillar({
         config,
-        games,
+        games: preparedGames,
         maxSlot,
         playerIds,
         opponents,

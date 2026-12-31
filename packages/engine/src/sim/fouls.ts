@@ -49,12 +49,23 @@ export function expectedNonShootingFouls(profile: EraSimulationProfile): number 
   return nsfPerTrip * continuationGeometric;
 }
 export function foulerWeights(defense: SimulationTeam): number[] {
-  return defense.players.map((d) =>
-    Math.max(0.5, (30 + (d.ratings.strength + d.ratings.interiorDefense) / 4) * (0.8 + Math.min(20, d.tendencies.foulRate) / 25)),
-  );
+  const weights = new Array<number>(defense.players.length);
+  for (let index = 0; index < defense.players.length; index += 1) {
+    const d = defense.players[index]!;
+    weights[index] = Math.max(
+      0.5,
+      (30 + (d.ratings.strength + d.ratings.interiorDefense) / 4) * (0.8 + Math.min(20, d.tendencies.foulRate) / 25),
+    );
+  }
+  return weights;
 }
 export function freeThrowShooterWeights(team: SimulationTeam): number[] {
-  return team.players.map((p) => Math.max(0.5, p.tendencies.freeThrowRate) * (0.6 + 0.8 * (p.ratings.freeThrow / 100)));
+  const weights = new Array<number>(team.players.length);
+  for (let index = 0; index < team.players.length; index += 1) {
+    const p = team.players[index]!;
+    weights[index] = Math.max(0.5, p.tendencies.freeThrowRate) * (0.6 + 0.8 * (p.ratings.freeThrow / 100));
+  }
+  return weights;
 }
 export function freeThrowsForZone(zone: ShotZone): number {
   return isThreePointZone(zone) ? 3 : 2;

@@ -5,6 +5,7 @@ import {
   lineupFactKey,
   lineupPairAccumulatorFor,
   lineupPairFactOf,
+  sortedLineupIds,
   type FullCourtLineupPairAccumulator,
   type FullCourtLineupRowAccumulator,
 } from './lineup-facts.ts';
@@ -15,6 +16,16 @@ import type {
   FullCourtTapePlayerDelta,
   FullCourtTeamResult,
 } from './game-runtime.ts';
+
+const homeIdSetCache = new WeakMap<readonly string[], ReadonlySet<string>>();
+function homeIdSetFor(sortedIds: readonly string[]): ReadonlySet<string> {
+  let cached = homeIdSetCache.get(sortedIds);
+  if (cached === undefined) {
+    cached = new Set(sortedIds);
+    homeIdSetCache.set(sortedIds, cached);
+  }
+  return cached;
+}
 
 interface OpponentLineupFactRow {
   readonly key: string;
@@ -148,7 +159,7 @@ export class LineupFactTracker {
     this.lastPair = pair;
     this.lastPairHomeUnit = homeUnit;
     this.lastPairAwayUnit = awayUnit;
-    this.lastHomeIds = new Set(pair.homePlayerIds);
+    this.lastHomeIds = homeIdSetFor(pair.homePlayerIds);
     return pair;
   }
 
@@ -171,7 +182,7 @@ export class LineupFactTracker {
     const rows = this.rows[side];
     const existing = rows.get(key);
     if (existing !== undefined) return existing;
-    const created: OpponentLineupFactRow = { key, playerIds: [...playerIds].sort(), pointsAgainst: 0, defensivePossessions: 0 };
+    const created: OpponentLineupFactRow = { key, playerIds: sortedLineupIds(playerIds), pointsAgainst: 0, defensivePossessions: 0 };
     rows.set(key, created);
     return created;
   }
@@ -184,7 +195,7 @@ export class LineupFactTracker {
       if (row === undefined) {
         row = {
           key,
-          playerIds: [...stint.playerIds].sort(),
+          playerIds: sortedLineupIds(stint.playerIds),
           seconds: 0,
           offensivePossessions: 0,
           defensivePossessions: 0,
@@ -246,10 +257,13 @@ export class TripDeltaTracker {
   captureLight(recorder: GameRecorder): readonly LightTripDelta[] | undefined {
     let deltas: LightTripDelta[] | undefined;
     for (let side = 0; side < 2; side += 1) {
-      const players = recorder.players[side as 0 | 1];
-      const prev = this.#previousLight[side as 0 | 1];
-      const ids = this.#playerIds[side as 0 | 1];
-      for (let index = 0; index < players.length; index += 1) {
+      const sideIndex = side as 0 | 1;
+      const players = recorder.players[sideIndex];
+      const prev = this.#previousLight[sideIndex];
+      const ids = this.#playerIds[sideIndex];
+      const active = recorder.activeRosterIndices(sideIndex);
+      for (let slot = 0; slot < active.length; slot += 1) {
+        const index = active[slot]!;
         const player = players[index];
         const playerId = ids[index];
         if (player === undefined || playerId === undefined) continue;

@@ -6,18 +6,18 @@ import {
   defenderBase,
   passProbability,
   teamInitiatorWeights,
-  teammateShotWeightsFor,
   zonePrep,
   type ActionStartTables,
   type DefenderBase,
   type TeammateShots,
+  type TeammateShotWeights,
   type ZonePrep,
 } from './usage.ts';
 import { buildWeightedPickTable, type WeightedPickTable } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { teamSpacing, twoPointAnchorFactor } from './shooting.ts';
 import { gravityBonuses, receiverActionFit } from './interactions.ts';
-import { interiorScoringScore } from '../domain/archetypes.ts';
+import { interiorScoringScore, spacingScore } from '../domain/archetypes.ts';
 import { defenderPressure, stealerWeights } from './security.ts';
 import { rebounderWeights, teamMean } from './rebounding.ts';
 import { foulerWeights, freeThrowProbability, freeThrowShooterWeights } from './fouls.ts';
@@ -60,17 +60,17 @@ export interface TeamPrepOptions {
 /** Fraction of anchor make-% deviation from league mean retained in league prep. */
 export const LEAGUE_TALENT_COMPRESSION = 0.6;
 
-const compressedPlayerCache = new WeakMap<SimulationPlayer, Map<string, SimulationPlayer>>();
+interface CompressedPlayerCacheEntry {
+  readonly keep: number;
+  readonly profile: EraSimulationProfile;
+  readonly value: SimulationPlayer;
+}
+
+const compressedPlayerCache = new WeakMap<SimulationPlayer, CompressedPlayerCacheEntry>();
 
 function compressedPlayerFor(player: SimulationPlayer, keep: number, profile: EraSimulationProfile): SimulationPlayer {
-  const cacheKey = `${String(keep)}|${profile.profileVersion}`;
-  let byKeep = compressedPlayerCache.get(player);
-  if (byKeep === undefined) {
-    byKeep = new Map();
-    compressedPlayerCache.set(player, byKeep);
-  }
-  const cached = byKeep.get(cacheKey);
-  if (cached !== undefined) return cached;
+  const cached = compressedPlayerCache.get(player);
+  if (cached !== undefined && cached.keep === keep && cached.profile === profile) return cached.value;
   // Anchor-derived make percentages carry most of the talent spread; pull
   // their deviations from league targets toward zero by the same fraction.
   const leagueFg = profile.targets.fieldGoalPct.value;
@@ -100,7 +100,7 @@ function compressedPlayerFor(player: SimulationPlayer, keep: number, profile: Er
     ...(anchors !== undefined ? { anchors } : {}),
     ...(reconstructed !== undefined ? { reconstructedThreePoint: reconstructed } : {}),
   };
-  byKeep.set(cacheKey, compressed);
+  compressedPlayerCache.set(player, { keep, profile, value: compressed });
   return compressed;
 }
 export interface TeamPrep {
@@ -108,6 +108,7 @@ export interface TeamPrep {
   slotByPlayerId: Map<string, number>;
   responsibilitySlots: readonly number[];
   keyOf: (player: SimulationPlayer) => string;
+  playerKeys: readonly string[];
   initiatorWeights: number[];
   initiatorPickTable: WeightedPickTable;
   actionWeights: Map<string, number[]>;
@@ -226,25 +227,36 @@ function computeShotShares(input: {
   readonly slotByPlayerId: ReadonlyMap<string, number>;
 }): number[] {
   const { players, keyOf, creatorShares, actionWeightsByPlayer, passPByPlayer } = input;
-  const shotShares = players.map(() => 0);
-  players.forEach((player, index) => {
+  const shotShares = new Array<number>(players.length).fill(0);
+  for (let index = 0; index < players.length; index += 1) {
+    const player = players[index];
+    if (player === undefined) continue;
     const key = keyOf(player);
     const actions = actionWeightsByPlayer.get(key) ?? [];
-    const total = actions.reduce((sum, weight) => sum + weight, 0);
-    ACTION_TYPES.forEach((_, actionIndex) => {
-      const mass = ((creatorShares[index] ?? 0) * (actions[actionIndex] ?? 0)) / Math.max(1e-9, total);
-      const pass = passPByPlayer.get(key)?.[actionIndex] ?? 0;
+    let total = 0;
+    for (let actionIndex = 0; actionIndex < ACTION_TYPES.length; actionIndex += 1) total += actions[actionIndex] ?? 0;
+    const actionTotal = Math.max(1e-9, total);
+    const passValues = passPByPlayer.get(key);
+    const teammateShots = input.teammateShotsByPlayer.get(key);
+    const creatorShare = creatorShares[index] ?? 0;
+    for (let actionIndex = 0; actionIndex < ACTION_TYPES.length; actionIndex += 1) {
+      const mass = (creatorShare * (actions[actionIndex] ?? 0)) / actionTotal;
+      const pass = passValues?.[actionIndex] ?? 0;
       shotShares[index] = (shotShares[index] ?? 0) + mass * (1 - pass);
-      const receivers = input.teammateShotsByPlayer.get(key)?.byAction[actionIndex];
-      const receiverTotal = receivers?.pickTable.total ?? 0;
-      receivers?.teammates.forEach((receiver, receiverIndex) => {
-        const slot = input.slotByPlayerId.get(keyOf(receiver));
-        if (slot === undefined) return;
-        shotShares[slot] =
-          (shotShares[slot] ?? 0) + (mass * pass * (receivers.weights[receiverIndex] ?? 0)) / Math.max(1e-9, receiverTotal);
-      });
-    });
-  });
+      if (pass === 0) continue;
+      const receivers = teammateShots?.byAction[actionIndex];
+      if (receivers === undefined) continue;
+      const totalWeight = Math.max(1e-9, receivers.pickTable.total);
+      const productBase = mass * pass;
+      const receiverTeammates = receivers.teammates;
+      const weights = receivers.weights;
+      for (let receiverIndex = 0; receiverIndex < receiverTeammates.length; receiverIndex += 1) {
+        const slot = input.slotByPlayerId.get(keyOf(receiverTeammates[receiverIndex]!));
+        if (slot === undefined) continue;
+        shotShares[slot] = (shotShares[slot] ?? 0) + (productBase * (weights[receiverIndex] ?? 0)) / totalWeight;
+      }
+    }
+  }
   return shotShares;
 }
 
@@ -258,12 +270,14 @@ function volumePenaltiesFor(input: {
   // Tendency-fallback demands are relative weights, not absolute attempts:
   // rescale them so the unit's baselines sum to the era team total. Anchored
   // demands are already absolute historical attempts/36 and stay as-is.
-  const demandTotal = input.demands.reduce((sum, demand) => sum + demand.attemptsPer36, 0);
+  let demandTotal = 0;
+  for (let index = 0; index < input.demands.length; index += 1) demandTotal += input.demands[index]?.attemptsPer36 ?? 0;
   const fallbackScale = demandTotal > 0 ? input.teamFgaPer36 / demandTotal : 1;
   const penalties = new Map<string, number>();
-  input.players.forEach((player, index) => {
+  for (let index = 0; index < input.players.length; index += 1) {
+    const player = input.players[index];
     const demand = input.demands[index];
-    if (demand === undefined) return;
+    if (player === undefined || demand === undefined) continue;
     const baselineAtt36 = demand.source === 'tendency' ? demand.attemptsPer36 * fallbackScale : baselineAttemptsPer36(demand);
     penalties.set(
       input.keyOf(player),
@@ -273,7 +287,7 @@ function volumePenaltiesFor(input: {
         teamFgaPer36: input.teamFgaPer36,
       }),
     );
-  });
+  }
   return penalties;
 }
 
@@ -297,23 +311,42 @@ export function withShotVolumePenalties(prep: TeamPrep, players: readonly Simula
   const teamFgaPer36 = teamFieldGoalAttemptsPer36(profile);
   const volumePenalty = volumePenaltiesFor({ players, keyOf: prep.keyOf, demands: prep.offense.demands, shotShares, teamFgaPer36 });
   const assistedShare = prep.interactionPass ? ENGINE_CONSTANTS.interaction.assistedVolumePenaltyShare : 1;
+  const assistedVolumePenalty = new Map<string, number>();
+  for (const [key, penalty] of volumePenalty) assistedVolumePenalty.set(key, penalty * assistedShare);
   return {
     ...prep,
     offense: { ...prep.offense, creatorShares, shotShares },
     volumePenalty,
     selfVolumePenalty: volumePenalty,
-    assistedVolumePenalty: new Map([...volumePenalty.entries()].map(([key, penalty]) => [key, penalty * assistedShare])),
+    assistedVolumePenalty,
   };
 }
 
+interface PlayerPrepBase {
+  readonly demand: FinishingDemand;
+  readonly finishingWeight: number;
+  readonly interior: number;
+  actionFit: number[] | null;
+}
+
+const playerPrepBaseCache = new WeakMap<SimulationPlayer, PlayerPrepBase>();
+
 export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile, options: TeamPrepOptions = {}): TeamPrep {
   const compression = options.talentCompression;
-  const effectiveTeam =
-    compression !== undefined && compression < 1
-      ? { ...team, players: team.players.map((player) => compressedPlayerFor(player, compression, profile)) }
-      : team;
+  let effectiveTeam: SimulationTeam = team;
+  if (compression !== undefined && compression < 1) {
+    const compressedPlayers = new Array<SimulationPlayer>(team.players.length);
+    for (let index = 0; index < team.players.length; index += 1) {
+      compressedPlayers[index] = compressedPlayerFor(team.players[index]!, compression, profile);
+    }
+    effectiveTeam = { teamId: team.teamId, displayName: team.displayName, players: compressedPlayers };
+  }
   const players = effectiveTeam.players;
-  const responsibilitySlots = players.map((player, index) => options.responsibilitySlotOf?.(player, index) ?? index);
+  const responsibilitySlotOf = options.responsibilitySlotOf;
+  const responsibilitySlots = new Array<number>(players.length);
+  for (let index = 0; index < players.length; index += 1) {
+    responsibilitySlots[index] = responsibilitySlotOf?.(players[index]!, index) ?? index;
+  }
   const keyOf = options.keyOf ?? enginePlayerKey;
   const evidenceOf = options.evidenceOf;
   const slotByPlayerId = new Map<string, number>();
@@ -328,6 +361,9 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
   const allocation = ENGINE_CONSTANTS.offensiveAllocation;
   const demands: FinishingDemand[] = [];
   const finishingWeights: number[] = [];
+  const interactionPass = options.interactionPass === true;
+  const prepBaseByIndex: (PlayerPrepBase | undefined)[] = new Array<PlayerPrepBase | undefined>(players.length);
+  const useBaseCache = evidenceOf === undefined;
   let pressureTotal = 0;
   let stealTotal = 0;
   for (let index = 0; index < players.length; index += 1) {
@@ -346,87 +382,149 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
     freeThrowP.push(p.freeThrowP);
     zonePrepByPlayer.set(key, p.zonePrep);
     twoPointAnchorByPlayer.set(key, p.twoPointAnchor);
-    const demand = finishingDemand(player, evidence);
-    demands.push(demand);
-    finishingWeights.push((demand.attemptsPer36 / allocation.neutralAttemptsPer36) ** allocation.finishingDemandExponent);
+    let baseEntry = useBaseCache ? playerPrepBaseCache.get(player) : undefined;
+    if (baseEntry === undefined) {
+      const demand = finishingDemand(player, evidence);
+      baseEntry = {
+        demand,
+        finishingWeight: (demand.attemptsPer36 / allocation.neutralAttemptsPer36) ** allocation.finishingDemandExponent,
+        interior: interiorScoringScore(player),
+        actionFit: null,
+      };
+      if (useBaseCache) playerPrepBaseCache.set(player, baseEntry);
+    }
+    prepBaseByIndex[index] = baseEntry;
+    demands.push(baseEntry.demand);
+    finishingWeights.push(baseEntry.finishingWeight);
     pressureTotal += p.pressure;
     stealTotal += player.ratings.steal;
   }
-  const demandByKey = new Map(players.map((player, index) => [keyOf(player), finishingWeights[index] ?? 0]));
-  const teammateListsByKey = new Map<string, SimulationPlayer[]>();
-  for (const player of players) {
-    const key = keyOf(player);
-    teammateListsByKey.set(
-      key,
-      players.filter((other) => keyOf(other) !== key),
-    );
+  const softenedDemandWeight = (weight: number): number => (weight >= 1 ? Math.pow(weight, 0.55) : weight);
+  // Softening compresses weights toward 1: above 1 it protects proven
+  // off-ball specialists from a superior creator; below 1 it would *boost*
+  // low-demand receivers (dogs gaining ~50% received-shot weight), which
+  // flattened heliocentric alphas surrounded by non-shooters. Only soften
+  // weights at or above the neutral demand.
+  const playerCount = players.length;
+  const softenedDemandByIndex: number[] = [];
+  const actionFitByPlayerAction: number[][] = [];
+  const rollModifierByIndex: number[] = [];
+  const interiorByIndex: number[] = [];
+  const spacingByIndex: number[] = [];
+  const keyByIndex: string[] = [];
+  for (let index = 0; index < playerCount; index += 1) {
+    const player = players[index];
+    if (player === undefined) continue;
+    keyByIndex[index] = keyOf(player);
+    const modifiers = positionModifiersByPlayer.get(keyByIndex[index]!) ?? positionModifiersByPlayer.get(player.playerId);
+    rollModifierByIndex[index] = modifiers?.rollMan ?? 1;
+    const baseEntry = prepBaseByIndex[index];
+    const interior = baseEntry?.interior ?? interiorScoringScore(player);
+    if (interactionPass) {
+      const demand = finishingWeights[index] ?? 0;
+      softenedDemandByIndex[index] = softenedDemandWeight(demand);
+      let actionFit = baseEntry?.actionFit ?? null;
+      if (actionFit === null) {
+        actionFit = new Array<number>(ACTION_TYPES.length);
+        for (let actionIndex = 0; actionIndex < ACTION_TYPES.length; actionIndex += 1) {
+          const action = ACTION_TYPES[actionIndex]!;
+          actionFit[actionIndex] = receiverActionFit(player, action) * (action === 'pickAndRollRoll' ? 0.6 + 0.4 * interior : 1);
+        }
+        if (baseEntry !== undefined) baseEntry.actionFit = actionFit;
+      }
+      actionFitByPlayerAction[index] = actionFit;
+      interiorByIndex[index] = interior;
+    } else {
+      interiorByIndex[index] = interior;
+      spacingByIndex[index] = 0.55 + 0.9 * spacingScore(player);
+    }
   }
-  // Receiver fit and softened demand depend only on the receiver (and
-  // action), but teammateShotWeightsFor asks once per passer — precompute
-  // per player so each value is derived once per prep instead of once per
-  // passer. Values are the identical computations the closures performed.
-  const playerIndexByPlayer = new Map(players.map((player, index) => [player, index] as const));
-  const softenedDemandByIndex =
-    options.interactionPass === true ? players.map((player) => Math.pow(demandByKey.get(keyOf(player)) ?? 0, 0.55)) : [];
-  const actionFitByPlayerAction =
-    options.interactionPass === true
-      ? players.map((receiver) =>
-          ACTION_TYPES.map(
-            (action) =>
-              receiverActionFit(receiver, action) * (action === 'pickAndRollRoll' ? 0.6 + 0.4 * interiorScoringScore(receiver) : 1),
-          ),
-        )
-      : [];
-  players.forEach((player, index) => {
-    const key = keyOf(player);
-    const teammates = teammateListsByKey.get(key) ?? [];
-    const interactionActionFit =
-      options.interactionPass === true
-        ? (receiver: SimulationPlayer, action: (typeof ACTION_TYPES)[number]) => {
-            const receiverIndex = playerIndexByPlayer.get(receiver);
-            const fitted = receiverIndex === undefined ? undefined : actionFitByPlayerAction[receiverIndex]?.[ACTION_TYPES.indexOf(action)];
-            return (
-              fitted ??
-              receiverActionFit(receiver, action) * (action === 'pickAndRollRoll' ? 0.6 + 0.4 * interiorScoringScore(receiver) : 1)
-            );
-          }
-        : undefined;
-    const byAction = ACTION_TYPES.map((action) =>
-      teammateShotWeightsFor(
-        teammates,
-        action,
-        positionModifiersByPlayer,
-        keyOf,
-        (receiver) => {
-          const receiverIndex = playerIndexByPlayer.get(receiver);
-          const demand = receiverIndex === undefined ? (demandByKey.get(keyOf(receiver)) ?? 0) : (finishingWeights[receiverIndex] ?? 0);
-          // Assisted finishing (spot-up/cut/transition) is role-driven, not
-          // starvation-driven: soften the demand exponent so a superior
-          // creator joining the lineup does not erase proven off-ball
-          // specialists' catch-and-shoot volume.
-          if (options.interactionPass === true && (action === 'spotUp' || action === 'cut' || action === 'transition')) {
-            return receiverIndex === undefined ? Math.pow(demand, 0.55) : (softenedDemandByIndex[receiverIndex] ?? Math.pow(demand, 0.55));
-          }
-          return demand;
-        },
-        interactionActionFit,
-      ),
-    );
+  const actionCount = ACTION_TYPES.length;
+  const receiverWeightsByAction: number[][] = new Array<number[]>(actionCount);
+  for (let actionIndex = 0; actionIndex < actionCount; actionIndex += 1) {
+    const action = ACTION_TYPES[actionIndex]!;
+    const receiverWeights = new Array<number>(playerCount);
+    const softenedAssisted = interactionPass && (actionIndex === 4 || actionIndex === 5 || actionIndex === 6);
+    const isRoll = actionIndex === 2;
+    const isPost = actionIndex === 3;
+    for (let receiverIndex = 0; receiverIndex < playerCount; receiverIndex += 1) {
+      const receiver = players[receiverIndex];
+      if (receiver === undefined) {
+        receiverWeights[receiverIndex] = 0;
+        continue;
+      }
+      let demand = finishingWeights[receiverIndex] ?? 0;
+      if (softenedAssisted) demand = softenedDemandByIndex[receiverIndex] ?? softenedDemandWeight(demand);
+      let rawWeight: number;
+      if (interactionPass) {
+        const fitted = actionFitByPlayerAction[receiverIndex]?.[actionIndex];
+        const actionFit =
+          fitted ??
+          receiverActionFit(receiver, action) *
+            (isRoll ? 0.6 + 0.4 * (interiorByIndex[receiverIndex] ?? interiorScoringScore(receiver)) : 1);
+        rawWeight = demand * (actionFit * (isRoll ? (rollModifierByIndex[receiverIndex] ?? 1) : 1));
+      } else if (isRoll) {
+        rawWeight =
+          demand *
+          ((0.5 + receiver.tendencies.pickAndRollRollManRate / 50) *
+            (0.6 + 0.4 * (interiorByIndex[receiverIndex] ?? interiorScoringScore(receiver))) *
+            (rollModifierByIndex[receiverIndex] ?? 1));
+      } else if (isPost) {
+        rawWeight = demand * (0.6 + 0.4 * (interiorByIndex[receiverIndex] ?? interiorScoringScore(receiver)));
+      } else {
+        rawWeight = demand * (spacingByIndex[receiverIndex] ?? 0.55 + 0.9 * spacingScore(receiver));
+      }
+      receiverWeights[receiverIndex] = Math.max(0, rawWeight);
+    }
+    receiverWeightsByAction[actionIndex] = receiverWeights;
+  }
+  for (let passerIndex = 0; passerIndex < playerCount; passerIndex += 1) {
+    const player = players[passerIndex];
+    if (player === undefined) continue;
+    const key = keyByIndex[passerIndex]!;
+    const teammateCount = playerCount - 1;
+    const teammates: SimulationPlayer[] = [];
+    const teammateIndices: number[] = [];
+    for (let index = 0; index < playerCount; index += 1) {
+      if (index === passerIndex) continue;
+      const teammate = players[index];
+      if (teammate === undefined) continue;
+      teammates.push(teammate);
+      teammateIndices.push(index);
+    }
+    const byAction: TeammateShotWeights[] = new Array<TeammateShotWeights>(actionCount);
+    for (let actionIndex = 0; actionIndex < actionCount; actionIndex += 1) {
+      const receiverWeights = receiverWeightsByAction[actionIndex]!;
+      const weights = new Array<number>(teammates.length);
+      let total = 0;
+      for (let r = 0; r < teammates.length; r += 1) {
+        const value = receiverWeights[teammateIndices[r]!] ?? 0;
+        weights[r] = value;
+        total += value;
+      }
+      byAction[actionIndex] = { teammates, weights, pickTable: { weights, total } };
+    }
     teammateShotsByPlayer.set(key, { byAction });
-    passPByPlayer.set(
-      key,
-      ACTION_TYPES.map((action, actionIndex) => {
-        const stylePass = passProbability(player, action);
-        const self = ((finishingWeights[index] ?? 0) * Math.max(1, players.length - 1) * (1 - stylePass)) / stylePass;
-        const peers = byAction[actionIndex]?.pickTable.total ?? 0;
-        return peers / Math.max(1e-9, self + peers);
-      }),
-    );
-  });
+    const passP = new Array<number>(actionCount);
+    const passerWeights = finishingWeights[passerIndex] ?? 0;
+    const teammateFactor = Math.max(1, teammateCount);
+    for (let actionIndex = 0; actionIndex < actionCount; actionIndex += 1) {
+      const stylePass = passProbability(player, ACTION_TYPES[actionIndex]!);
+      const self = (passerWeights * teammateFactor * (1 - stylePass)) / stylePass;
+      const peers = byAction[actionIndex]?.pickTable.total ?? 0;
+      passP[actionIndex] = peers / Math.max(1e-9, self + peers);
+    }
+    passPByPlayer.set(key, passP);
+  }
   const divisor = options.aggregateDivisor ?? players.length;
   const initiatorWeights = teamInitiatorWeights(effectiveTeam, positionModifiersByPlayer, keyOf);
-  const creatorTotal = initiatorWeights.reduce((sum, weight) => sum + weight, 0);
-  const creatorShares = initiatorWeights.map((weight) => weight / Math.max(1e-9, creatorTotal));
+  let creatorTotal = 0;
+  for (let index = 0; index < initiatorWeights.length; index += 1) creatorTotal += initiatorWeights[index] ?? 0;
+  const creatorDenominator = Math.max(1e-9, creatorTotal);
+  const creatorShares = new Array<number>(initiatorWeights.length);
+  for (let index = 0; index < initiatorWeights.length; index += 1) {
+    creatorShares[index] = (initiatorWeights[index] ?? 0) / creatorDenominator;
+  }
   const shotShares = computeShotShares({
     players,
     keyOf,
@@ -462,6 +560,7 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
     slotByPlayerId,
     responsibilitySlots,
     keyOf,
+    playerKeys: keyByIndex,
     initiatorWeights,
     initiatorPickTable: buildWeightedPickTable(initiatorWeights),
     actionWeights: actionWeightsByPlayer,

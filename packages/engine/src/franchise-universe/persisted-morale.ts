@@ -49,26 +49,78 @@ function proxiesFor(player: UniversePlayer): MoodIdentityProxies {
  * nudge applied. Returns undefined when persistence is off or the player
  * has no persisted mood yet, so legacy behavior is untouched.
  */
+interface MoodAdjustedCacheEntry {
+  readonly key: string;
+  readonly chemistry: number;
+  readonly mood: number | undefined;
+  readonly age: number;
+  readonly detailedRatings: UniversePlayer['detailedRatings'];
+  readonly tendencies: UniversePlayer['tendencies'];
+  readonly identity: UniversePlayer['identity'];
+  readonly result: { readonly ratings: SimulationRatings; readonly tendencies: SimulationTendencies } | undefined;
+}
+
+const moodAdjustedCache = new WeakMap<UniversePlayer, MoodAdjustedCacheEntry>();
+
 export function moodAdjustedRatings(
   state: UniverseState,
   player: UniversePlayer,
 ): { readonly ratings: SimulationRatings; readonly tendencies: SimulationTendencies } | undefined {
   const store = state.persistedMorale;
   if (store === undefined || player.persistedMood === undefined) return undefined;
-  const nudge = moodNudgeFor({
-    mood: player.persistedMood,
-    chemistry: store.teamChemistry[player.teamId] ?? 62,
-    profile: proxiesFor(player),
-  });
+  const chemistry = store.teamChemistry[player.teamId] ?? 62;
+  const cached = moodAdjustedCache.get(player);
+  if (
+    cached !== undefined &&
+    cached.chemistry === chemistry &&
+    cached.mood === player.persistedMood &&
+    cached.age === player.age &&
+    cached.detailedRatings === player.detailedRatings &&
+    cached.tendencies === player.tendencies &&
+    cached.identity === player.identity
+  ) {
+    return cached.result;
+  }
+  const nudge = moodNudgeFor({ mood: player.persistedMood, chemistry, profile: proxiesFor(player) });
+  const ratingEntries = Object.entries(nudge.ratings);
+  const tendencyEntries = Object.entries(nudge.tendencies);
+  if (ratingEntries.length === 0 && tendencyEntries.length === 0) {
+    moodAdjustedCache.set(player, {
+      key: '',
+      chemistry,
+      mood: player.persistedMood,
+      age: player.age,
+      detailedRatings: player.detailedRatings,
+      tendencies: player.tendencies,
+      identity: player.identity,
+      result: undefined,
+    });
+    return undefined;
+  }
+  let key = String(player.age);
+  for (const [name, shift] of ratingEntries) key += `|r:${name}=${String(shift)}`;
+  for (const [name, shift] of tendencyEntries) key += `|t:${name}=${String(shift)}`;
+  if (cached !== undefined && cached.key === key && cached.result !== undefined) return cached.result;
   const ratings: Record<string, number> = { ...player.detailedRatings };
-  for (const [key, shift] of Object.entries(nudge.ratings)) {
-    ratings[key] = clamp(Math.round((ratings[key] ?? 0) + (shift ?? 0)), 5, 99);
+  for (const [ratingKey, shift] of ratingEntries) {
+    ratings[ratingKey] = clamp(Math.round((ratings[ratingKey] ?? 0) + (shift ?? 0)), 5, 99);
   }
   const tendencies: Record<string, number> = { ...player.tendencies };
-  for (const [key, shift] of Object.entries(nudge.tendencies)) {
-    tendencies[key] = clamp(round1((tendencies[key] ?? 0) + (shift ?? 0)), 0, 100);
+  for (const [tendencyKey, shift] of tendencyEntries) {
+    tendencies[tendencyKey] = clamp(round1((tendencies[tendencyKey] ?? 0) + (shift ?? 0)), 0, 100);
   }
-  return { ratings: ratings as SimulationRatings, tendencies: tendencies as SimulationTendencies };
+  const result = { ratings: ratings as SimulationRatings, tendencies: tendencies as SimulationTendencies };
+  moodAdjustedCache.set(player, {
+    key,
+    chemistry,
+    mood: player.persistedMood,
+    age: player.age,
+    detailedRatings: player.detailedRatings,
+    tendencies: player.tendencies,
+    identity: player.identity,
+    result,
+  });
+  return result;
 }
 
 function recentWindowWinPctByTeam(state: UniverseState): Map<string, number> {
@@ -181,6 +233,10 @@ export function advancePersistedMorale(state: UniverseState): void {
         0.18,
       );
 
+      // Structure-dependent players sour without a veteran mentor on the roster.
+      if (player.identity?.traits.includes('needs-structure') === true && !hasMentor) {
+        mood = round1(clamp(mood - 2, 0, 100));
+      }
       const pressBlocks = store.pressLeakBlocks[player.playerId] ?? 0;
       const stage = nextDemandStage({
         previous: player.demandStage ?? 'content',

@@ -60,6 +60,7 @@ export {
   universeLotteryRevealView,
   universeUdfaMinimumDollars,
   inviteUniverseSummerLeague,
+  autoInviteUniverseSummerLeague,
   makeUniverseDraftPick,
   revealUniverseLottery,
   runUniverseDraft,
@@ -88,7 +89,7 @@ export {
   type HistoricalIdentityProfile,
 } from './prospect-identity.ts';
 export { advanceUniverseOffseason } from './phases/offseason.ts';
-export { universeAutomationSettingsOf } from './automation-settings.ts';
+export { staffAggressivenessOf, universeAutomationSettingsOf, type StaffAggressivenessPreset } from './automation-settings.ts';
 export {
   applyUniverseStaffAutomation,
   universeHasUndecidedExtensionCandidates,
@@ -127,6 +128,7 @@ export {
   resolveUniverseSettings,
   resolveUniverseSettingsForSetup,
   toPersistedUniverseSettings,
+  universeGrowthScale,
   universeHistoryDriftOf,
   universeSettingsOf,
   type ResolvedUniverseSettings,
@@ -240,6 +242,9 @@ export {
   UNIVERSE_YOUNG_CORE_MAX_AGE,
   UNIVERSE_YOUNG_CORE_MIN_OVERALL,
   UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO,
+  universeTradeStandardsForValue,
+  universeTradeStandardsOf,
+  type UniverseTradeStandards,
   expireUniverseIncomingOffers,
   fizzleLapsedUniverseOffseasonRumors,
   universeHasLiveOffseasonOffer,
@@ -294,6 +299,7 @@ export {
   type UniverseSignAndTradeEvaluation,
   type UniverseSignAndTradeInput,
 } from './offseason-session.ts';
+export { developmentStaffScoreForTeam } from './offseason-offers.ts';
 export {
   capPresentationForState,
   capSummaryForState,
@@ -434,5 +440,6 @@ export {
   dynamicPotentialAfterSeason,
   lateCareerAttritionChance,
   leagueTalentThermostat,
+  universityMentorshipForRoster,
   type LeagueTalentThermostat,
 } from './phases/progression.ts';
