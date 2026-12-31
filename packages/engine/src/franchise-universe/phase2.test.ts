@@ -21,7 +21,8 @@ import {
   deriveChampionshipWindow,
 } from './organizational-plans.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
-import { signFreeAgentToTeam, waivePlayerFromTeam } from './roster.ts';
+import { advanceUniverseNextSeason } from './phases/next-season.ts';
+import { maintainAiRosters, signFreeAgentToTeam, waivePlayerFromTeam } from './roster.ts';
 import { seasonKeyForYear } from './util.ts';
 
 const RUN_SEED = seedSchema.parse(seedFromString('franchise-universe-phase2'));
@@ -232,5 +233,72 @@ describe('phase 2 living league systems', () => {
     state.season.completedRegularSlots = 60;
     const outcome = signFreeAgentToTeam({ state, teamId: 'team-b', playerId: star.playerId, contractKind: 'standard-minimum', years: 1 });
     expect(outcome.playerName).toBe(star.displayName);
+  });
+
+  test('ten-day and two-way deals cannot bypass unsigned-player market rejections', () => {
+    const state = buildLeague(2026);
+    const star = state.players.find((p) => p.playerId === 'a-0')!;
+    star.summaryRatings.overallRating = 85;
+    star.age = 24;
+    waivePlayerFromTeam({ state, teamId: 'team-a', playerId: star.playerId, negotiated: false });
+    state.phase = 'regular-season';
+    state.season.completedRegularSlots = 12;
+    expect(() => signFreeAgentToTeam({ state, teamId: 'team-b', playerId: star.playerId, contractKind: 'ten-day', years: 1 })).toThrow(
+      /unwilling/i,
+    );
+    expect(() => signFreeAgentToTeam({ state, teamId: 'team-b', playerId: star.playerId, contractKind: 'two-way', years: 1 })).toThrow(
+      /unwilling/i,
+    );
+  });
+
+  test('CPU roster maintenance skips refusing stars and signs eligible depth', () => {
+    const state = buildLeague(2026);
+    // Drop team-b to 11 players (1 below minimum)
+    const dropped = state.players.find((p) => p.teamId === 'team-b')!;
+    dropped.summaryRatings.overallRating = 68;
+    waivePlayerFromTeam({ state, teamId: 'team-b', playerId: dropped.playerId, negotiated: false });
+    // Put an 85-OVR star at the top of the FA pool who will refuse weak team-b
+    const star = state.players.find((p) => p.playerId === 'a-0')!;
+    star.summaryRatings.overallRating = 85;
+    waivePlayerFromTeam({ state, teamId: 'team-a', playerId: star.playerId, negotiated: false });
+    state.phase = 'regular-season';
+    state.season.completedRegularSlots = 12;
+    state.season.games = Array.from({ length: 12 }, (_, idx) => ({
+      gameId: `m-${String(idx)}`,
+      phase: 'regular' as const,
+      slot: idx + 1,
+      round: null,
+      seriesId: null,
+      gameOrdinal: null,
+      dayOffset: idx,
+      homeTeamId: franchiseIdSchema.parse('team-b'),
+      awayTeamId: franchiseIdSchema.parse('team-a'),
+      homePoints: idx < 2 ? 110 : 95,
+      awayPoints: idx < 2 ? 100 : 112,
+      overtimePeriods: 0,
+      possessions: 98,
+    }));
+
+    const signings = maintainAiRosters(state);
+    expect(signings.length).toBeGreaterThanOrEqual(1);
+    expect(state.players.filter((p) => p.teamId === 'team-b').length).toBeGreaterThanOrEqual(12);
+    expect(state.freeAgentPlayers.some((p) => p.playerId === star.playerId)).toBe(true);
+  });
+
+  test('dissatisfied superstar is classified as must-move and rollover immediately initializes new season AI snapshot', () => {
+    const state = buildLeague(2026);
+    const driver = createUniverseRuntimeDriver(state);
+    driver.prepare?.(state);
+    const star = state.players.find((p) => p.playerId === 'a-0')!;
+    star.starPatience = 20;
+    const planA = state.livingAi!.organizationalPlans!.find((p) => p.teamId === 'team-a')!;
+    expect(classifyPlayerTradeAvailability(star, planA, false).tier).toBe('must-move');
+
+    // Rollover immediately updates state.livingAi.seasonYear without needing another command
+    advanceUniverseNextSeason(state);
+    expect(state.seasonYear).toBe(2027);
+    expect(state.livingAi?.seasonYear).toBe(2027);
+    expect(state.livingAi?.seasonTradeCount).toBe(0);
+    expect(state.livingAi?.preseasonExpectations?.length).toBe(2);
   });
 });

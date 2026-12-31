@@ -159,6 +159,9 @@ export const ENGINE_CONSTANTS = {
     stretchPullRange: 0.65,
     stretchMobilityRecovery: 0.45,
     rimAvailabilityMin: 0.55,
+    // Defensive positioning cost: a pulled-away defender is worse positioned
+    // to box out and secure the defensive rebound.
+    reboundAvailabilityScale: 0.12,
     // Per-defender rim involvement for rebounding commitment and fouls.
     // Relative to the same rating scale as rim deterrence, pivoted near an
     // average defender so only genuine rim protectors pay the tradeoff.

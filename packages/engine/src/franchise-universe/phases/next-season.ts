@@ -16,6 +16,7 @@ import { pruneHardCapLocksForSeason, syncSecondApronPickFreezes } from '../hard-
 import { freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
 import { isUngradedUniverseRun } from '../run-variant.ts';
 import { universeCpuTimelineForTeam } from '../game-plan.ts';
+import { buildLeagueTradeAvailability, buildOrCarryOverOrganizationalPlans, buildPreseasonExpectations } from '../organizational-plans.ts';
 import { UNIVERSE_FREE_AGENT_HEALTH_KEY, addPlayerToFreeAgentPool, rosterSlotOf, waivePlayerFromTeam } from '../roster.ts';
 import { expireUniverseIncomingOffers } from '../trade-tools.ts';
 import { emptySeasonState, ensureFutureDraftAssets, syncUniverseCoaching } from '../state.ts';
@@ -265,6 +266,38 @@ function rollUniverseToNextSeason(state: UniverseState): UniverseRollSummary {
   state.progression = null;
   state.phase = 'regular-season';
   syncUniverseCoaching(state);
+  if (state.livingAi !== undefined) {
+    const priorOrgPlans = state.livingAi.organizationalPlans ?? [];
+    const nextTimelines = new Map(state.teams.map((team) => [team.teamId, universeCpuTimelineForTeam(state, team.teamId)] as const));
+    const nextExpectations = buildPreseasonExpectations(state, nextTimelines);
+    const nextOrgPlans = buildOrCarryOverOrganizationalPlans({
+      state,
+      priorPlans: priorOrgPlans,
+      timelines: nextTimelines,
+      expectations: nextExpectations,
+    });
+    const sellerTeamIds = new Set(
+      nextOrgPlans
+        .filter((plan) => plan.direction === 'build-around-youth' || plan.direction === 'retool' || plan.direction === 'cap-reset')
+        .map((plan) => plan.teamId),
+    );
+    state.livingAi = {
+      ...state.livingAi,
+      seasonYear: nextSeasonYear,
+      seasonTradeCount: 0,
+      teamTradeCounts: [],
+      tradePairs: [],
+      proposalKeys: [],
+      acquiredPlayerIds: [],
+      lastTimelineChangeSlots: [],
+      lastRestSlots: [],
+      coveredInjuries: [],
+      replacementForInjury: [],
+      organizationalPlans: nextOrgPlans,
+      preseasonExpectations: nextExpectations,
+      tradeAvailability: buildLeagueTradeAvailability(state, nextOrgPlans, sellerTeamIds),
+    };
+  }
   return {
     expiredContractCount: expiredPlayers.length,
     expiredContractNames: expiredPlayers.map((player) => player.displayName),

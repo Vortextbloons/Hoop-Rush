@@ -58,7 +58,15 @@ export const calibrateCommands: CommandSpec[] = [
   },
   {
     name: 'calibrate league',
-    options: { teams: 'string', seeds: 'string', slots: 'string', seed: 'string', manifest: 'string' },
+    options: {
+      teams: 'string',
+      seeds: 'string',
+      slots: 'string',
+      seed: 'string',
+      manifest: 'string',
+      blowouts: 'flag',
+      'experiment-games': 'string',
+    },
     help: `  calibrate league       Universe league calibration sample: actual rosters, CPU rotations
                          and in-game fatigue over repeated seeds. Reports per-game rows,
                          trips vs box-estimated possessions, pace under each definition,
@@ -66,7 +74,11 @@ export const calibrateCommands: CommandSpec[] = [
                          variance decomposition (matchup noise corrected).
                           --teams N (default 30, even 6..30)  --seeds N (default 3)
                           --slots N (default 82, 1..82)  --seed <label>
-                          --manifest <path>`,
+                          --manifest <path>
+                          --blowouts           Run controlled identical-team isolation suite
+                                               (fixed five, no fatigue, neutral venue,
+                                               no interaction pass, equalized talent)
+                          --experiment-games N Paired games per blowout experiment (default 500)`,
     run: async (args) => {
       const { calibrateLeague } = await import('../commands/calibrate-league.ts');
       return calibrateLeague({
@@ -75,6 +87,8 @@ export const calibrateCommands: CommandSpec[] = [
         slots: s(args, 'slots'),
         seed: s(args, 'seed'),
         manifest: s(args, 'manifest'),
+        blowouts: hasOption(args, 'blowouts'),
+        'experiment-games': s(args, 'experiment-games'),
       });
     },
   },

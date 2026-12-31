@@ -138,6 +138,8 @@ export interface FullCourtGameRun {
 }
 
 export function runFullCourtGame(input: FullCourtGameInput, context: EngineContext, options: FullCourtGameOptions = {}): FullCourtGameRun {
+  const interactionPass = options.interactionPass !== false;
+  const fatigueScale = options.fatigueScale ?? 1;
   if (input.home.teamId === input.away.teamId) {
     throw new FullCourtSetupError('invalid-lineup', 'full court requires distinct home and away team ids');
   }
@@ -169,6 +171,7 @@ export function runFullCourtGame(input: FullCourtGameInput, context: EngineConte
     homeTactics,
     awayTactics.defense,
     input.home.hierarchy,
+    interactionPass,
   );
   const away = new RotationRuntime(
     awayPlan,
@@ -179,6 +182,7 @@ export function runFullCourtGame(input: FullCourtGameInput, context: EngineConte
     awayTactics,
     homeTactics.defense,
     input.away.hierarchy,
+    interactionPass,
   );
   const runtimes: readonly [RotationRuntime, RotationRuntime] = [home, away];
   refreshLineups(runtimes);
@@ -201,9 +205,10 @@ export function runFullCourtGame(input: FullCourtGameInput, context: EngineConte
   const legacyVersionless = [homePlan, awayPlan].some((plan) =>
     plan.roster.some((player, index) => plan.available[index] && player.playerVersionId === undefined),
   );
-  const homeCourtBonus = Math.round(
-    FULL_COURT_HOME_COURT_MAKE_BONUS * fullCourtEraHomeCourtScale(input.profile.parameters),
-  );
+  const homeCourtBonus =
+    options.neutralVenue === true
+      ? 0
+      : Math.round(FULL_COURT_HOME_COURT_MAKE_BONUS * fullCourtEraHomeCourtScale(input.profile.parameters));
   const effects = legacyVersionless ? chosenEffects : fullCourtHomeCourtEffects(chosenEffects, homeCourtBonus);
   const ctx = createTripContext(possessionRng, recorder, state, profile, [home.lineup.team, away.lineup.team], effects, [
     home.lineup.prep,
@@ -369,7 +374,7 @@ export function runFullCourtGame(input: FullCourtGameInput, context: EngineConte
       const secondsElapsed = secondsRemaining - state.secondsRemaining;
       secondsRemaining = state.secondsRemaining;
       globalSeconds += secondsElapsed;
-      chargeTime(runtimes, secondsElapsed, effects);
+      chargeTime(runtimes, secondsElapsed, effects, fatigueScale);
       if (injuryRng !== null && options.inGameInjuryHazards !== undefined) {
         drawInGameInjuries(runtimes, options.inGameInjuryHazards, secondsElapsed, injuryRng, period, secondsRemaining, inGameInjuries);
       }

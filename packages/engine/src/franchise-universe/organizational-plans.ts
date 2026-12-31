@@ -85,8 +85,17 @@ export function deriveChampionshipWindow(roster: readonly UniversePlayer[], time
   return youngCoreCount >= 2 ? 'emerging' : 'stalled';
 }
 
-function directionForTimeline(timeline: FranchiseTimeline, window: UniverseChampionshipWindow): UniverseOrgDirection {
+function directionForTimeline(
+  timeline: FranchiseTimeline,
+  window: UniverseChampionshipWindow,
+  roster: readonly UniversePlayer[] = [],
+): UniverseOrgDirection {
   if (timeline === 'all-in-contender') return 'contend-now';
+  const heavyVetContracts = roster.filter((player) => player.age >= 29 && player.contract.salaryDollars >= 20_000_000).length;
+  const totalSalary = roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0);
+  if (timeline !== 'playoff-hopeful' && heavyVetContracts >= 2 && totalSalary >= 150_000_000) {
+    return 'cap-reset';
+  }
   if (timeline === 'full-tank') return 'build-around-youth';
   if (timeline === 'soft-retool') return 'retool';
   if (window === 'closing') return 'contend-now';
@@ -181,7 +190,7 @@ export function buildOrCarryOverOrganizationalPlans(input: {
     const lastWins = lastSeasonWinsForTeam(state, team.teamId);
 
     if (prior === undefined) {
-      const direction = directionForTimeline(timeline, window);
+      const direction = directionForTimeline(timeline, window, roster);
       const patienceRemaining = direction === 'build-around-youth' ? 3 : direction === 'contend-now' ? 2 : 1;
       result.push({
         teamId: team.teamId,
@@ -203,17 +212,20 @@ export function buildOrCarryOverOrganizationalPlans(input: {
     const majorDisappointment = lastWins !== null && prior.expectedWins - lastWins >= 10;
     const evaluationReached = state.seasonYear >= prior.evaluationYear;
     const shouldPivot = evaluationReached || surpriseJump || (majorDisappointment && prior.patienceRemaining <= 1);
-    const nextDirection = shouldPivot ? directionForTimeline(timeline, window) : prior.direction;
+    const nextDirection = shouldPivot ? directionForTimeline(timeline, window, roster) : prior.direction;
     const changedDirection = nextDirection !== prior.direction;
     const startedSeasonYear = changedDirection ? state.seasonYear : prior.startedSeasonYear;
+    const renewalLength = nextDirection === 'build-around-youth' ? 2 : nextDirection === 'contend-now' ? 2 : 1;
     const patienceRemaining = changedDirection
       ? nextDirection === 'build-around-youth'
         ? 3
         : nextDirection === 'contend-now'
           ? 2
           : 1
-      : Math.max(0, prior.patienceRemaining - 1);
-    const evaluationYear = changedDirection ? state.seasonYear + patienceRemaining : prior.evaluationYear;
+      : evaluationReached
+        ? renewalLength
+        : Math.max(0, prior.patienceRemaining - 1);
+    const evaluationYear = changedDirection || evaluationReached ? state.seasonYear + patienceRemaining : prior.evaluationYear;
 
     result.push({
       teamId: team.teamId,
@@ -242,15 +254,15 @@ export function classifyPlayerTradeAvailability(
   let tier: UniverseTradeAvailabilityTier = 'listening';
   let reason = 'Open to value offers.';
 
-  if (protectedId && (overall >= 84 || (player.age <= 24 && player.potentialOverall >= 82))) {
+  if (player.starPatience < 32) {
+    tier = 'must-move';
+    reason = 'Star dissatisfaction pushing trade talks.';
+  } else if (protectedId && (overall >= 84 || (player.age <= 24 && player.potentialOverall >= 82))) {
     tier = 'cornerstone';
     reason = plan.direction === 'build-around-youth' ? 'Franchise building block.' : 'Protected franchise cornerstone.';
   } else if (overall >= 86) {
     tier = 'transformative-only';
     reason = 'Available only for a transformative package.';
-  } else if (player.starPatience < 32) {
-    tier = 'must-move';
-    reason = 'Star dissatisfaction pushing trade talks.';
   } else if (player.age >= 29 && player.contract.salaryDollars >= 24_000_000 && overall <= 76) {
     tier = 'salary-dump';
     reason = 'Heavy contract relative to current production.';
@@ -280,7 +292,7 @@ export function buildLeagueTradeAvailability(
     const isNotable =
       player.summaryRatings.overallRating >= 78 ||
       plan.protectedPlayerIds.includes(player.playerId) ||
-      (player.starPatience < 35) ||
+      player.starPatience < 35 ||
       (player.contract.salaryDollars >= 22_000_000 && player.age >= 29);
     if (!isNotable) continue;
     items.push(classifyPlayerTradeAvailability(player, plan, sellerTeamIds.has(player.teamId)));

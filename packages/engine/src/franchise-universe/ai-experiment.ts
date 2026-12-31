@@ -31,7 +31,14 @@ import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext } from '.
 import type { UniverseRuntimeProgressionPlan } from './runtime-hooks.ts';
 import { computeUniverseStandings, toTradeLeagueIndex } from './projections.ts';
 import { universeLedgerEntryId, universeScheduleSeed } from './seeds.ts';
-import { rosterCountsForTeam, rosterSlotOf, signFreeAgentToTeam, waivePlayerFromTeam } from './roster.ts';
+import {
+  isCareerEndingInPool,
+  rosterCountsForTeam,
+  rosterSlotOf,
+  signFreeAgentToTeam,
+  unsignedPlayerMarketRejectionReason,
+  waivePlayerFromTeam,
+} from './roster.ts';
 import { compareIds, clamp } from './util.ts';
 import { universeTradeRosterBoundsForPhase } from './trade-tools.ts';
 import {
@@ -798,18 +805,26 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
         const plan = plans.get(team.teamId);
         const roster = teamRoster(state, team.teamId);
         const needRole = teamNeedRole(roster);
-        const candidates = [...state.freeAgentPlayers].sort((left, right) => {
-          const leftScore = plan
-            ? roleFitScoreFor({ player: left, need: needRole, timeline: plan.timeline, gmPersonality: gmOf(state, team.teamId) })
-            : left.summaryRatings.overallRating;
-          const rightScore = plan
-            ? roleFitScoreFor({ player: right, need: needRole, timeline: plan.timeline, gmPersonality: gmOf(state, team.teamId) })
-            : right.summaryRatings.overallRating;
-          return rightScore - leftScore || compareIds(left.playerId, right.playerId);
-        });
-        const candidate = candidates[0];
-        if (candidate === undefined) break;
-        const signed = signFreeAgent(state, team.teamId, candidate);
+        const candidates = [...state.freeAgentPlayers]
+          .filter(
+            (player) =>
+              !isCareerEndingInPool(state, player.playerId) &&
+              unsignedPlayerMarketRejectionReason(state, team.teamId, player, 'standard-minimum') === null,
+          )
+          .sort((left, right) => {
+            const leftScore = plan
+              ? roleFitScoreFor({ player: left, need: needRole, timeline: plan.timeline, gmPersonality: gmOf(state, team.teamId) })
+              : left.summaryRatings.overallRating;
+            const rightScore = plan
+              ? roleFitScoreFor({ player: right, need: needRole, timeline: plan.timeline, gmPersonality: gmOf(state, team.teamId) })
+              : right.summaryRatings.overallRating;
+            return rightScore - leftScore || compareIds(left.playerId, right.playerId);
+          });
+        let signed: { player: UniversePlayer; salaryDollars: number; years: number } | null = null;
+        for (const candidate of candidates) {
+          signed = signFreeAgent(state, team.teamId, candidate);
+          if (signed !== null) break;
+        }
         if (signed === null) break;
         signedPlayerIds.add(signed.player.playerId);
         const roleLabel = UNIVERSE_PLAYER_ROLE_LABELS[classifyUniversePlayerRole(signed.player)];
@@ -848,6 +863,8 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
         const bench = benchFiltered.length > 0 ? benchFiltered : benchAll;
         const faAll = state.freeAgentPlayers
           .filter((player) => {
+            if (isCareerEndingInPool(state, player.playerId)) return false;
+            if (unsignedPlayerMarketRejectionReason(state, team.teamId, player, 'standard-minimum') !== null) return false;
             if ((plan.timeline === 'full-tank' || plan.timeline === 'soft-retool') && player.age >= 29) {
               return false;
             }
@@ -1192,33 +1209,51 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
     }
   };
 
-  const hasEventDrivenTradeTrigger = (state: UniverseState, slot: number): boolean => {
-    if (slot < 10 || slot > deadline) return false;
-    // Allow organic trade activity outside scheduled checkpoints when a major
-    // injury, sharp slump, star demand, or expectation miss hits a franchise.
+  const lastEventTradeSlotByTeam = new Map<string, number>();
+
+  const eventTriggeredTeamsForSlot = (state: UniverseState, slot: number): { buyers: Set<string>; sellers: Set<string> } => {
+    const triggeredBuyers = new Set<string>();
+    const triggeredSellers = new Set<string>();
+    if (slot < 10 || slot > deadline) return { buyers: triggeredBuyers, sellers: triggeredSellers };
     for (const team of state.teams) {
       if (team.teamId === state.userTeamId) continue;
+      const lastTriggered = lastEventTradeSlotByTeam.get(team.teamId);
+      if (lastTriggered !== undefined && slot - lastTriggered < 6) continue;
       const plan = plans.get(team.teamId);
       if (plan === undefined) continue;
       const ranked = sortedByOverall(teamRoster(state, team.teamId));
       const majorInjury = ranked
         .slice(0, 5)
         .some((player) => (injuryEntry(state, team.teamId, player.playerId)?.injuryGamesRemaining ?? 0) >= 15);
-      if (majorInjury && (plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful')) return true;
       const slump = (plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful') && plan.last10Pct <= 0.3 && slot >= 20;
-      if (slump) return true;
-      const frustratedStar = ranked.slice(0, 3).some((player) => player.starPatience < 32);
-      if (frustratedStar) return true;
+      const expectation = preseasonExpectations.find((entry) => entry.teamId === team.teamId);
+      const expectedWinPct = expectation?.expectedWinPct ?? null;
+      const gamesPlayed = plan.wins + plan.losses;
+      const paceGap = expectedWinPct !== null && gamesPlayed >= 18 ? (plan.winPct - expectedWinPct) * 82 : 0;
+      if ((majorInjury || slump) && (plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful')) {
+        triggeredBuyers.add(team.teamId);
+      } else if (paceGap <= -10 && (plan.timeline === 'playoff-hopeful' || plan.timeline === 'stuck-in-the-middle')) {
+        triggeredSellers.add(team.teamId);
+      }
+      if (ranked.slice(0, 3).some((player) => player.starPatience < 32)) {
+        triggeredSellers.add(team.teamId);
+      }
     }
-    return false;
+    return { buyers: triggeredBuyers, sellers: triggeredSellers };
   };
 
   const livingAfterSlotTrades = (state: UniverseState, slot: number): void => {
     const isScheduled = checkpoints.has(slot);
-    const isEventDriven = !isScheduled && hasEventDrivenTradeTrigger(state, slot) && slot % 3 === 0;
-    if (!isScheduled && !isEventDriven) return;
+    const eventTriggers = isScheduled ? null : eventTriggeredTeamsForSlot(state, slot);
+    const hasEventTrigger = eventTriggers !== null && (eventTriggers.buyers.size > 0 || eventTriggers.sellers.size > 0);
+    if (!isScheduled && !hasEventTrigger) return;
+    if (eventTriggers !== null) {
+      for (const teamId of [...eventTriggers.buyers, ...eventTriggers.sellers]) {
+        lastEventTradeSlotByTeam.set(teamId, slot);
+      }
+    }
     const window = tradeWindowForSlot(slot, deadline);
-    const maxPerSlot = isEventDriven ? 1 : window === 'early' ? 1 : window === 'ramp-up' ? 1 : 2;
+    const maxPerSlot = !isScheduled ? 1 : window === 'early' ? 1 : window === 'ramp-up' ? 1 : 2;
     const totalCap = 24;
     const rng = createRng(`${state.runSeed}:living-ai-trade:${String(state.seasonYear)}:${String(slot)}`);
     const attemptsBudget = window === 'deadline-day' ? 9 : window === 'deadline-week' ? 6 : 4;
@@ -1264,8 +1299,10 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
           (plan.timeline === 'all-in-contender' ||
             plan.timeline === 'playoff-hopeful' ||
             (plan.timeline === 'stuck-in-the-middle' && plan.winPct >= 0.45));
-        if (isNormalBuyer || isDesperateInjuryBuyer) buyers.set(team.teamId, plan);
-        if (plan.seller && tradeCount < 2) sellers.push({ plan, gm: team.gmPersonality });
+        const eventAllowsBuyer = eventTriggers === null || eventTriggers.buyers.has(team.teamId);
+        const eventAllowsSeller = eventTriggers === null || eventTriggers.sellers.has(team.teamId);
+        if ((isNormalBuyer || isDesperateInjuryBuyer) && eventAllowsBuyer) buyers.set(team.teamId, plan);
+        if (plan.seller && tradeCount < 2 && eventAllowsSeller) sellers.push({ plan, gm: team.gmPersonality });
       }
       if (buyers.size === 0) break;
       const injuredBuyerNeeds = new Set<UniversePlayerRole>();
@@ -1858,8 +1895,8 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
     teamPlanFor(teamId) {
       return plans.get(teamId) ?? null;
     },
-    snapshot() {
-      return buildSnapshot(initialState);
+    snapshot(state) {
+      return buildSnapshot(state ?? initialState);
     },
   };
 

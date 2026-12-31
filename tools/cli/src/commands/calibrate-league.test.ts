@@ -14,6 +14,7 @@ describe('league margin variance decomposition', () => {
     const variance = decomposeMarginVariance(games);
     expect(variance.homeCourtIdentified).toBe(true);
     expect(variance.homeCourtAdvantagePoints).toBeCloseTo(5, 6);
+    expect(variance.dfWithin).toBe(1);
     expect(variance.withinMatchupVariance).toBeCloseTo(0, 6);
     expect(variance.matchupVarianceAdjusted).toBeCloseTo(162, 6);
     expect(variance.matchupMeansObservedSd).toBeCloseTo(Math.sqrt(162), 4);

@@ -20,7 +20,7 @@ import { buildLegalSimulationTeam } from '@hoop-rush/test-fixtures';
 import { fixedFiveDuelGameResultDigest, fixedFiveDuelGameTapeDigest } from '../modes/fixed-five/digest.ts';
 import { seedSchema } from '@hoop-rush/data-contracts';
 import { seedFromString } from '@hoop-rush/test-fixtures';
-import { createRng } from './rng.ts';
+import { createRng, type Rng } from './rng.ts';
 import { createGameState, createTripContext, resolveTrip } from './possession.ts';
 import { GameRecorder } from './recorder.ts';
 
@@ -416,24 +416,84 @@ describe('possession correctness regressions', () => {
     expect(runTrips(strong)).toEqual(runTrips(weak));
   });
 
-  it('protects the late-game tying three from coverage adaptation reroutes', () => {
-    const homePlayers = Array.from({ length: 5 }, (_, i) => shooter(`home-three-${String(i)}`, 92, 55));
-    const awayPlayers = Array.from({ length: 5 }, (_, i) => player({ playerId: `away-${String(i)}` }));
+  it('applies time-tiered late-game three priority and supports injected RNG', () => {
+    const externalRng = (seed: string): Rng => {
+      const inner = createRng(seed);
+      return {
+        next: () => inner.next(),
+        chance: (probability) => inner.chance(probability),
+        nextInt: (min, max) => inner.nextInt(min, max),
+        pick: (items) => inner.pick(items),
+        weightedPick: (items, weights) => inner.weightedPick(items, weights),
+        weightedPickTable: (items, table) => inner.weightedPickTable(items, table),
+      };
+    };
+    const homePlayers = Array.from({ length: 5 }, (_, i) => player({ playerId: `late-${String(i)}` }));
+    const awayPlayers = Array.from({ length: 5 }, (_, i) => player({ playerId: `late-def-${String(i)}` }));
     const home = { teamId: 'home', displayName: 'Home', players: homePlayers };
     const away = { teamId: 'away', displayName: 'Away', players: awayPlayers };
     const homePrep = prepareTeam(home, profile, { interactionPass: true });
     const awayPrep = prepareTeam(away, profile, { interactionPass: true });
+    const run = (secondsRemaining: number, trials: number) => {
+      let threeAttempts = 0;
+      let twoAttempts = 0;
+      for (let trial = 0; trial < trials; trial += 1) {
+        const recorder = new GameRecorder();
+        recorder.sides[0].points = 100;
+        recorder.sides[1].points = 103;
+        const state = createGameState();
+        state.periodIndex = 3;
+        state.secondsRemaining = secondsRemaining;
+        const ctx = createTripContext(
+          externalRng(seedFromString(`late-tier-${String(secondsRemaining)}-${String(trial)}`)),
+          recorder,
+          state,
+          profile,
+          [home, away],
+          undefined,
+          [homePrep, awayPrep],
+        );
+        ctx.externalRng = true;
+        expect(() => resolveTrip(ctx, 0)).not.toThrow();
+        const zones = recorder.sides[0].zoneAttempts;
+        threeAttempts += zones.cornerThree + zones.aboveBreakThree;
+        twoAttempts += zones.rim + zones.shortMid + zones.longMid;
+      }
+      return { threeAttempts, twoAttempts, total: threeAttempts + twoAttempts };
+    };
+    const early = run(50, 100);
+    const middle = run(38, 100);
+    const late = run(28, 100);
+    const final = run(12, 100);
+    expect(early.total).toBeGreaterThan(40);
+    expect(middle.total).toBeGreaterThan(40);
+    expect(late.total).toBeGreaterThan(40);
+    expect(final.total).toBeGreaterThan(40);
+    expect(early.twoAttempts).toBeGreaterThan(middle.twoAttempts);
+    expect(middle.twoAttempts).toBeGreaterThan(late.twoAttempts);
+    expect(late.twoAttempts).toBeGreaterThan(0);
+    expect(final.twoAttempts).toBe(0);
+    expect(final.threeAttempts).toBeGreaterThan(0);
+  });
+
+  it('keeps opt-out late-game paths on the legacy reroll loop', () => {
+    const homePlayers = Array.from({ length: 5 }, (_, i) => player({ playerId: `legacy-${String(i)}` }));
+    const awayPlayers = Array.from({ length: 5 }, (_, i) => player({ playerId: `legacy-def-${String(i)}` }));
+    const home = { teamId: 'home', displayName: 'Home', players: homePlayers };
+    const away = { teamId: 'away', displayName: 'Away', players: awayPlayers };
+    const homePrep = prepareTeam(home, profile, { interactionPass: false });
+    const awayPrep = prepareTeam(away, profile, { interactionPass: false });
     let threeAttempts = 0;
     let twoAttempts = 0;
-    for (let trial = 0; trial < 60; trial += 1) {
+    for (let trial = 0; trial < 100; trial += 1) {
       const recorder = new GameRecorder();
       recorder.sides[0].points = 100;
       recorder.sides[1].points = 103;
       const state = createGameState();
       state.periodIndex = 3;
-      state.secondsRemaining = 25;
+      state.secondsRemaining = 2;
       const ctx = createTripContext(
-        createRng(seedFromString(`late-tying-three-${String(trial)}`)),
+        createRng(seedFromString(`legacy-late-${String(trial)}`)),
         recorder,
         state,
         profile,
@@ -441,14 +501,13 @@ describe('possession correctness regressions', () => {
         undefined,
         [homePrep, awayPrep],
       );
-      for (const p of homePlayers) ctx.adaptationHeat!.set(homePrep.keyOf(p), 8);
       resolveTrip(ctx, 0);
       const zones = recorder.sides[0].zoneAttempts;
       threeAttempts += zones.cornerThree + zones.aboveBreakThree;
       twoAttempts += zones.rim + zones.shortMid + zones.longMid;
     }
-    expect(threeAttempts).toBeGreaterThan(0);
-    expect(twoAttempts).toBe(0);
+    expect(threeAttempts + twoAttempts).toBeGreaterThan(40);
+    expect(twoAttempts).toBeGreaterThan(0);
   });
 });
 

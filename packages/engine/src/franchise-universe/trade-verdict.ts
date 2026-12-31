@@ -206,6 +206,27 @@ export function _universeTradeVerdictWithIndex(
       ? (rejectingAcceptance.reasons[0] ?? `${nameOfTeam(rejectingAcceptance.teamId)} rejected the trade package.`)
       : null;
 
+  // Connect persisted Phase 2 player trade availability tiers to real trade verdicts.
+  const availabilityByPlayer = new Map((state.livingAi?.tradeAvailability ?? []).map((entry) => [entry.playerId, entry] as const));
+  let cornerstoneBlock: { readonly teamId: string; readonly message: string } | null = null;
+  const availabilityNotes: string[] = [];
+  for (const side of partnerSides) {
+    const acceptance = partnerAcceptances.find((entry) => entry.teamId === side.teamId);
+    for (const pid of side.playerIds) {
+      const avail = availabilityByPlayer.get(pid);
+      if (avail === undefined) continue;
+      const playerName = state.players.find((p) => p.playerId === pid)?.displayName ?? pid;
+      if (avail.tier === 'cornerstone' && (acceptance === undefined || acceptance.netGain < 0)) {
+        cornerstoneBlock = {
+          teamId: side.teamId,
+          message: `${nameOfTeam(side.teamId)} considers ${playerName} a franchise cornerstone (${avail.reason}).`,
+        };
+      } else if (avail.tier === 'must-move' || avail.tier === 'actively-shopping' || avail.tier === 'salary-dump') {
+        availabilityNotes.push(`${playerName} (${avail.tier.replace('-', ' ')}): ${avail.reason}`);
+      }
+    }
+  }
+
   const sidesMessage = userSide === undefined || partnerSide === undefined ? 'Trade needs your team and at least one partner team.' : null;
 
   let rejection: UniverseCommandRejection | null = phaseRejection;
@@ -226,6 +247,9 @@ export function _universeTradeVerdictWithIndex(
   }
   if (rejection === null && youngCoreAcceptance !== null && youngCoreMessage !== null) {
     rejection = { code: 'trade-young-core-blocked', message: youngCoreMessage };
+  }
+  if (rejection === null && cornerstoneBlock !== null) {
+    rejection = { code: 'trade-cornerstone-blocked', message: cornerstoneBlock.message.slice(0, 320) };
   }
   if (rejection === null && userAcceptance?.fleecing === true && userFleecingMessage !== null) {
     rejection = { code: 'trade-user-fleecing', message: userFleecingMessage };
@@ -251,8 +275,10 @@ export function _universeTradeVerdictWithIndex(
   for (const violation of hardCapViolations) addReason(violation.message);
   addReason(fleecedMessage);
   addReason(youngCoreMessage);
+  addReason(cornerstoneBlock?.message ?? null);
   addReason(userFleecingMessage);
   addReason(partnerRejectionMessage);
+  for (const note of availabilityNotes) addReason(note);
   for (const entry of rosterViolations) addReason(rosterMessage(entry));
   for (const entry of twoWayViolations) addReason(entry.message);
 
@@ -284,6 +310,13 @@ export function _universeTradeVerdictWithIndex(
       message: youngCoreMessage.slice(0, 320),
     });
   }
+  if (cornerstoneBlock !== null) {
+    violations.push({
+      code: 'trade-cornerstone-blocked',
+      teamId: cornerstoneBlock.teamId as UniverseState['userTeamId'],
+      message: cornerstoneBlock.message.slice(0, 320),
+    });
+  }
   if (userFleecingMessage !== null) {
     violations.push({ code: 'trade-user-fleecing', teamId: state.userTeamId, message: userFleecingMessage.slice(0, 320) });
   }
@@ -308,6 +341,7 @@ export function _universeTradeVerdictWithIndex(
       partnerSides.length > 0 &&
       partnerAcceptances.length === partnerSides.length &&
       partnerAcceptances.every((entry) => entry.accepted && !entry.fleeced && !entry.youngCoreBlocked) &&
+      cornerstoneBlock === null &&
       userAcceptance?.fleecing !== true,
     partnerTeamId,
     violations,

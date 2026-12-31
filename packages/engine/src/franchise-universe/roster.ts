@@ -338,18 +338,28 @@ export function unsignedPlayerMarketRejectionReason(
   player: UniversePlayer,
   contractKind: UniverseSigningKind,
 ): string | null {
-  if (contractKind !== 'standard-minimum') return null;
   const overall = player.summaryRatings.overallRating;
-  // Replacement-level players always accept minimum deals quickly.
+  // Replacement-level players accept minimum, ten-day, and two-way deals quickly.
   if (overall < 74) return null;
-  // Late-season desperation softens market demands across the board.
+  // High-caliber players do not accept ten-day or two-way deals as a minimum workaround.
+  if (contractKind === 'ten-day' || contractKind === 'two-way') {
+    if (overall >= 78) {
+      return `${player.displayName} (${String(Math.round(overall))} OVR) is unwilling to accept a ${contractKind} deal.`;
+    }
+    if (state.phase === 'regular-season' && state.season.completedRegularSlots < 55) {
+      return `${player.displayName} (${String(Math.round(overall))} OVR) is seeking a standard contract, not a ${contractKind} deal.`;
+    }
+  }
+  // Late-season desperation softens standard minimum demands.
   if (state.phase === 'regular-season' && state.season.completedRegularSlots >= 55) return null;
   const games = state.season.games.filter((game) => game.phase === 'regular' && (game.homeTeamId === teamId || game.awayTeamId === teamId));
-  if (games.length < 10) return null;
-  const wins = games.filter((game) =>
-    game.homeTeamId === teamId ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints,
-  ).length;
-  const winPct = wins / games.length;
+  const expectedWinPct = state.livingAi?.preseasonExpectations?.find((entry) => entry.teamId === teamId)?.expectedWinPct ?? null;
+  const winPct =
+    games.length >= 10
+      ? games.filter((game) => (game.homeTeamId === teamId ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints))
+          .length / games.length
+      : expectedWinPct;
+  if (winPct === null) return null;
   if (overall >= 80 && winPct < 0.45) {
     return `${player.displayName} (${String(Math.round(overall))} OVR) is holding out for a contender or above-minimum deal.`;
   }
@@ -594,20 +604,26 @@ export function maintainAiRosters(state: UniverseState): { playerName: string; t
     .sort((left, right) => compareIds(left.teamId, right.teamId));
   for (const team of aiTeams) {
     while (rosterCountsForTeam(state, team.teamId).standardSlotsUsed < UNIVERSE_MIN_ROSTER_SIZE) {
-      const candidate = state.freeAgentPlayers[0];
-      if (candidate === undefined) break;
-      try {
-        const outcome = signFreeAgentToTeam({
-          state,
-          teamId: team.teamId,
-          playerId: candidate.playerId,
-          contractKind: 'standard-minimum',
-          years: 1,
-        });
-        signings.push({ playerName: outcome.playerName, teamId: team.teamId });
-      } catch {
-        break;
+      let signedAny = false;
+      for (const candidate of [...state.freeAgentPlayers]) {
+        if (isCareerEndingInPool(state, candidate.playerId)) continue;
+        if (unsignedPlayerMarketRejectionReason(state, team.teamId, candidate, 'standard-minimum') !== null) continue;
+        try {
+          const outcome = signFreeAgentToTeam({
+            state,
+            teamId: team.teamId,
+            playerId: candidate.playerId,
+            contractKind: 'standard-minimum',
+            years: 1,
+          });
+          signings.push({ playerName: outcome.playerName, teamId: team.teamId });
+          signedAny = true;
+          break;
+        } catch {
+          continue;
+        }
       }
+      if (!signedAny) break;
     }
   }
   return signings;

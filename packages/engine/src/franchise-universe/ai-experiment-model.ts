@@ -118,5 +118,5 @@ export interface UniverseAiExperimentRuntime extends UniverseRuntimeHooks {
   injuryRiskScaleFor(teamId: string): number | null;
   teamPlanFor(teamId: string): UniverseTeamSeasonPlan | null;
   /** Serializable living-AI memory for in-game living-managed saves. */
-  snapshot(): UniverseLivingAiSnapshot;
+  snapshot(state?: UniverseState): UniverseLivingAiSnapshot;
 }

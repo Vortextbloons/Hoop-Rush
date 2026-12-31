@@ -409,6 +409,8 @@ struct Team<'a> {
     adaptation_strength: f64,
     defender_rim: &'a [f64],
     foul_scale: &'a [f64],
+    defender_availability: &'a [f64],
+    defender_rebound_availability: &'a [f64],
     interaction_active: bool,
     adjusted: Adjusted<'a>,
 }
@@ -461,6 +463,8 @@ impl<'a> Team<'a> {
         let adaptation_strength = r.f();
         let defender_rim = r.slice(shooters);
         let foul_scale = r.slice(count * shooters * 7 * 5);
+        let defender_availability = r.slice(count * shooters * 5);
+        let defender_rebound_availability = r.slice(shooters);
         let interaction_active = r.f() != 0.0;
         let struck = r.f() != 0.0;
         let adjusted_count = r.usize();
@@ -526,6 +530,8 @@ impl<'a> Team<'a> {
             adaptation_strength,
             defender_rim,
             foul_scale,
+            defender_availability,
+            defender_rebound_availability,
             interaction_active,
             adjusted,
         }
@@ -1048,6 +1054,41 @@ impl Trip<'_> {
         let involvement = (direct + help).min(1.0);
         (deterrence * involvement * zone_factor).min(0.6)
     }
+    fn defender_availability(
+        &self,
+        offense: usize,
+        shooter: usize,
+        defender: usize,
+        zone: usize,
+    ) -> f64 {
+        let table = &self.teams[offense];
+        if !table.interaction_active {
+            return 1.0;
+        }
+        let defense_count = self.teams[1 - offense].count;
+        if shooter >= table.count || defender >= defense_count {
+            return 1.0;
+        }
+        let index = (shooter * defense_count + defender) * 5 + zone.min(4);
+        table
+            .defender_availability
+            .get(index)
+            .copied()
+            .unwrap_or(1.0)
+            .clamp(0.2, 1.0)
+    }
+    fn defender_rebound_availability(&self, offense: usize, defender: usize) -> f64 {
+        let table = &self.teams[offense];
+        if !table.interaction_active {
+            return 1.0;
+        }
+        table
+            .defender_rebound_availability
+            .get(defender)
+            .copied()
+            .unwrap_or(1.0)
+            .clamp(0.3, 1.0)
+    }
     fn record_rebound_chances(&mut self, offense: usize, defense: usize) {
         for unit in 1..=self.teams[offense].count {
             self.stats[offense][unit][21] += 1.0;
@@ -1078,6 +1119,38 @@ impl Trip<'_> {
             self.clock = Some(self.rebound_clock(offense));
         }
         player
+    }
+    fn pick_defensive_rebounder_once(&mut self, defense: usize, use_adjusted: bool) -> usize {
+        if use_adjusted && self.teams[defense].adjusted.struck {
+            let table = self.teams[defense].adjusted.defensive_rebound;
+            let picked = self.rng.pick(table);
+            self.adjusted_index(defense, picked)
+        } else {
+            let table = self.teams[defense].defensive_rebound;
+            self.rng.pick(table)
+        }
+    }
+    fn pick_defensive_rebounder(
+        &mut self,
+        offense: usize,
+        defense: usize,
+        use_adjusted: bool,
+    ) -> usize {
+        let mut picked = self.pick_defensive_rebounder_once(defense, use_adjusted);
+        if !self.teams[offense].interaction_active {
+            return picked;
+        }
+        for attempt in 0..10 {
+            let available = self.defender_rebound_availability(offense, picked);
+            if available >= 1.0 || self.rng.chance(available) {
+                return picked;
+            }
+            if attempt == 9 {
+                return picked;
+            }
+            picked = self.pick_defensive_rebounder_once(defense, use_adjusted);
+        }
+        picked
     }
     fn adjusted_index(&self, side: usize, index: usize) -> usize {
         let adjusted = &self.teams[side].adjusted;
@@ -1678,22 +1751,46 @@ impl Trip<'_> {
         }
         // Closing shot selection (generic path; battle trips always carry a
         // zero margin so they never enter these branches): down 3 late hunt
-        // the tying three; down 1-2 inside 20s avoid the rushed pull-up
-        // three in favor of a higher-percentage look. Runs after adaptation
-        // and deterrence so the required outcome is not rerouted away.
+        // the tying three with urgency increasing as the clock runs down;
+        // down 1-2 inside 20s avoid the rushed pull-up three in favor of a
+        // higher-percentage look. Interaction-active league trips refine the
+        // three-point priority by time; opt-out paths keep the legacy three
+        // reroll loop so their seeded receipts stay reproducible.
         if self.period_index >= 3 && self.remaining <= 35.0 && self.score_margin <= -3.0 && self.score_margin > -4.0 {
-            for _ in 0..3 {
-                if zone >= 3 {
-                    break;
+            if self.teams[offense].interaction_active {
+                if zone < 3 {
+                    let prefer_three = if self.remaining <= 5.0 {
+                        1.0
+                    } else if self.remaining <= 12.0 {
+                        0.92
+                    } else if self.remaining <= 25.0 {
+                        0.82
+                    } else {
+                        0.55
+                    };
+                    if self.rng.chance(prefer_three) {
+                        for _ in 0..3 {
+                            if zone >= 3 {
+                                break;
+                            }
+                            zone = self.rng.pick(&zones[offset..offset + 6]);
+                        }
+                        if zone < 3 {
+                            let w3 = zones[offset + 4];
+                            let w4 = zones[offset + 5];
+                            let total = w3 + w4;
+                            if total > 0.0 {
+                                zone = if self.rng.chance(w3 / total) { 3 } else { 4 };
+                            }
+                        }
+                    }
                 }
-                zone = self.rng.pick(&zones[offset..offset + 6]);
-            }
-            if zone < 3 {
-                let w3 = zones[offset + 4];
-                let w4 = zones[offset + 5];
-                if w3 + w4 > 0.0 {
-                    let table = [w3 + w4, w3, w4];
-                    zone = 3 + self.rng.pick(&table);
+            } else {
+                for _ in 0..3 {
+                    if zone >= 3 {
+                        break;
+                    }
+                    zone = self.rng.pick(&zones[offset..offset + 6]);
                 }
             }
         } else if self.period_index >= 3 && self.remaining <= 20.0 && self.score_margin >= -2.0 && self.score_margin <= -1.0 && zone >= 3 {
@@ -1841,8 +1938,11 @@ impl Trip<'_> {
         let block_value = self.teams[defense].block_value[defender_variant][block_index];
         let block_maximum = self.teams[defense].block_max[defender_variant][block_index];
         let block_delta = if plan.has { plan.block_delta } else { 0.0 };
+        let block_availability = self.defender_availability(offense, shooter, defender, zone);
         let upper = block_maximum + if block_delta > 0.0 { block_delta } else { 0.0 };
-        let block_probability = upper.min((block_value + block_delta).max(0.0));
+        let block_probability = upper.min(
+            ((block_value + block_delta).max(0.0) * block_availability).max(0.0),
+        );
         if self.rng.chance(block_probability) {
             self.add(defense, defender + 1, 11);
             if self.c.has_havoc {
@@ -1920,7 +2020,7 @@ impl Trip<'_> {
             rim_commitment,
         )
     }
-    fn pick_defender(
+    fn pick_defender_once(
         &mut self,
         defense: usize,
         zone: usize,
@@ -1942,6 +2042,34 @@ impl Trip<'_> {
         let offset = (zone * shooters + shooter_slot) * (count + 1);
         let slice = &self.teams[defense].defenders[offset..offset + count + 1];
         self.rng.pick(slice)
+    }
+    fn pick_defender(
+        &mut self,
+        defense: usize,
+        zone: usize,
+        shooter_slot: usize,
+        use_adjusted: bool,
+    ) -> usize {
+        let mut picked = self.pick_defender_once(defense, zone, shooter_slot, use_adjusted);
+        if !self.teams[self.offense].interaction_active {
+            return picked;
+        }
+        // Defensive availability biases help-defender selection without
+        // building an unregistered temporary pick table: draw from the
+        // prepared table and accept with the defender's positioning factor.
+        for attempt in 0..12 {
+            let actual = self.adjusted_index(defense, picked);
+            let available =
+                self.defender_availability(self.offense, shooter_slot, actual, zone);
+            if available >= 1.0 || self.rng.chance(available) {
+                return picked;
+            }
+            if attempt == 11 {
+                return picked;
+            }
+            picked = self.pick_defender_once(defense, zone, shooter_slot, use_adjusted);
+        }
+        picked
     }
     fn make_probability(
         &mut self,
@@ -1965,7 +2093,10 @@ impl Trip<'_> {
         let quality = self.teams[offense].shot[variant][4][index];
         let calibration = self.teams[offense].shot[variant][5][index];
         let floor = self.teams[offense].shot[variant][6][index];
-        let penalty = self.teams[defense].contests[defender * 5 + zone];
+        let mut penalty = self.teams[defense].contests[defender * 5 + zone];
+        if self.teams[offense].interaction_active {
+            penalty *= self.defender_availability(offense, shooter, defender, zone);
+        }
         let contest_scale = if plan.has { plan.contest_scale } else { 1.0 };
         let contest_delta = if plan.has { plan.contest_delta } else { 0.0 };
         let contest = -penalty * contest_scale + contest_delta + make_delta;
@@ -2172,8 +2303,7 @@ impl Trip<'_> {
                 live_rebound_end: false,
             };
         }
-        let table = self.teams[defense].defensive_rebound;
-        let rebounder = self.rng.pick(table);
+        let rebounder = self.pick_defensive_rebounder(offense, defense, false);
         self.add(defense, rebounder + 1, 8);
         if self.c.has_havoc {
             self.host_rebound(defense, rebounder, false);
@@ -2217,15 +2347,7 @@ impl Trip<'_> {
                 defender,
             };
         }
-        let adjusted = self.teams[defense].adjusted.struck;
-        let picked = if adjusted {
-            let table = self.teams[defense].adjusted.defensive_rebound;
-            let picked = self.rng.pick(table);
-            self.adjusted_index(defense, picked)
-        } else {
-            let table = self.teams[defense].defensive_rebound;
-            self.rng.pick(table)
-        };
+        let picked = self.pick_defensive_rebounder(offense, defense, true);
         self.add(defense, picked + 1, 8);
         if self.c.has_havoc {
             self.host_rebound(defense, picked, false);

@@ -33,6 +33,8 @@ export function interactionBlockOffsets(
   readonly adaptation: number;
   readonly defenderRim: number;
   readonly foulScale: number;
+  readonly defenderAvailability: number;
+  readonly defenderReboundAvailability: number;
   readonly interactionActive: number;
   readonly size: number;
 } {
@@ -43,8 +45,20 @@ export function interactionBlockOffsets(
   const adaptation = startFactors + 6;
   const defenderRim = adaptation + 1;
   const foulScale = defenderRim + defenders;
-  const interactionActive = foulScale + count * defenders * INTERACTION_CELLS;
-  return { pace, startFactors, adaptation, defenderRim, foulScale, interactionActive, size: interactionActive + 1 };
+  const defenderAvailability = foulScale + count * defenders * INTERACTION_CELLS;
+  const defenderReboundAvailability = defenderAvailability + count * defenders * INTERACTION_ZONE_COUNT;
+  const interactionActive = defenderReboundAvailability + defenders;
+  return {
+    pace,
+    startFactors,
+    adaptation,
+    defenderRim,
+    foulScale,
+    defenderAvailability,
+    defenderReboundAvailability,
+    interactionActive,
+    size: interactionActive + 1,
+  };
 }
 
 export function interactionBlockSize(count: number, defenders = count): number {
@@ -58,6 +72,8 @@ export function neutralInteractionBlock(count: number, defenders = count): numbe
   block[offsets.pace] = 1;
   for (let i = 0; i < 6; i += 1) block[offsets.startFactors + i] = 1;
   for (let i = 0; i < count * defenders * INTERACTION_CELLS; i += 1) block[offsets.foulScale + i] = 1;
+  for (let i = 0; i < count * defenders * INTERACTION_ZONE_COUNT; i += 1) block[offsets.defenderAvailability + i] = 1;
+  for (let i = 0; i < defenders; i += 1) block[offsets.defenderReboundAvailability + i] = 1;
   return block;
 }
 
@@ -81,6 +97,12 @@ export interface InteractionTables {
   readonly defenderRim: number[];
   /** Per shooter × defender × action × zone shooting-foul multiplier. */
   readonly foulScale: number[];
+  /** Per shooter × defender × zone defensive positioning availability. */
+  readonly defenderAvailability: number[];
+  /** Per defender availability to establish defensive rebounding position. */
+  readonly defenderReboundAvailability: number[];
+  /** Per-defender help availability (0..1). */
+  readonly defenderHelpAvailability: number[];
   /** Explicit interaction/accounting activation flag (replaces block heuristics). */
   readonly interactionActive: boolean;
   /** Share of the opposing rim protector's help availability this matchup. */
@@ -88,6 +110,7 @@ export interface InteractionTables {
 }
 
 const RIM_FOUL_ZONE_WEIGHTS: readonly number[] = [1, 0.32, 0.06, 0, 0];
+const DEFENDER_AVAILABILITY_ZONE_WEIGHTS: readonly number[] = [1, 0.75, 0.4, 0.2, 0.2];
 const POSITION_RANK: Readonly<Record<string, number>> = { PG: 1, SG: 2, SF: 3, PF: 4, C: 5 };
 
 function positionRankOf(player: SimulationPlayer): number {
@@ -97,6 +120,23 @@ function positionRankOf(player: SimulationPlayer): number {
     if (value !== undefined && value > rank) rank = value;
   }
   return rank;
+}
+
+function matchedOffenseIndex(defender: SimulationPlayer, offense: readonly SimulationPlayer[]): number {
+  const defenderRank = positionRankOf(defender);
+  let best = 0;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  let bestHeight = -1;
+  offense.forEach((player, index) => {
+    const distance = Math.abs(positionRankOf(player) - defenderRank);
+    const height = player.heightInches ?? 0;
+    if (distance < bestDistance || (distance === bestDistance && height > bestHeight)) {
+      best = index;
+      bestDistance = distance;
+      bestHeight = height;
+    }
+  });
+  return best;
 }
 
 const ACTION_CREATION_SCALE: Record<ActionType, number> = {
@@ -352,38 +392,41 @@ export function buildInteractionBlock(input: {
   const rimRest = rimSorted.slice(1);
   const rimStrength = rimRest.length === 0 ? rimTop : (2 * rimTop) / 3 + mean(rimRest) / 3;
 
-  // Rim-protector availability: if the best interior defender is matched up
-  // with a credible perimeter shooter (especially a stretch five), he is
-  // pulled away from the rim and provides less help. Mobile protectors can
-  // recover more often than rim-bound anchors.
+  // Defensive positioning availability: each defender matched against a
+  // credible perimeter shooter (especially a stretch five) is pulled away
+  // from help, contests, blocks, and the glass. Mobile defenders recover more
+  // often than rim-bound anchors.
   let protectorIndex = 0;
   for (let index = 1; index < rimRatings.length; index += 1) {
     if ((rimRatings[index] ?? 0) > (rimRatings[protectorIndex] ?? 0)) protectorIndex = index;
   }
-  const protector = defense[protectorIndex];
-  const availabilityPull = ((): number => {
-    if (protector === undefined) return 1;
-    const protectorRank = positionRankOf(protector);
-    let matchup: SimulationPlayer | undefined;
-    let bestDistance = Number.POSITIVE_INFINITY;
-    let bestHeight = -1;
-    for (const player of offense) {
-      const distance = Math.abs(positionRankOf(player) - protectorRank);
-      const height = player.heightInches ?? 0;
-      if (distance < bestDistance || (distance === bestDistance && height > bestHeight)) {
-        matchup = player;
-        bestDistance = distance;
-        bestHeight = height;
-      }
-    }
+  const defenderMatchups = defense.map((defender) => matchedOffenseIndex(defender, offense));
+  const defenderHelpAvailability = defense.map((defender, defenderIndex) => {
+    const matchup = offense[defenderMatchups[defenderIndex] ?? 0];
     const threat = matchup === undefined ? 0 : shootingThreat(matchup);
     const pull = clamp((threat - tuner.stretchPullThreshold) / tuner.stretchPullRange, 0, 1);
-    const mobility = clamp((protector.ratings.perimeterDefense - 50) / 40, 0, 1);
-    return pull * (1 - tuner.stretchMobilityRecovery * mobility);
-  })();
-  const rimAvailability = clamp(1 - (1 - tuner.rimAvailabilityMin) * availabilityPull, tuner.rimAvailabilityMin, 1);
+    const mobility = clamp((defender.ratings.perimeterDefense - 50) / 40, 0, 1);
+    const displacement = pull * (1 - tuner.stretchMobilityRecovery * mobility);
+    return clamp(1 - (1 - tuner.rimAvailabilityMin) * displacement, tuner.rimAvailabilityMin, 1);
+  });
+  const rimAvailability = defenderHelpAvailability[protectorIndex] ?? 1;
   const deterrenceBase =
     clamp((rimStrength - tuner.rimDeterrencePivot) / tuner.rimDeterrenceRange, 0, 1) * tuner.rimDeterrenceMax * rimAvailability;
+
+  const defenderAvailability = new Array<number>(count * defense.length * INTERACTION_ZONE_COUNT).fill(1);
+  offense.forEach((_shooter, shooterIndex) => {
+    defense.forEach((_defender, defenderIndex) => {
+      const onBall = defenderMatchups[defenderIndex] === shooterIndex;
+      const help = onBall ? 1 : (defenderHelpAvailability[defenderIndex] ?? 1);
+      SHOT_ZONES.forEach((_zone, zoneIndex) => {
+        const zoneWeight = DEFENDER_AVAILABILITY_ZONE_WEIGHTS[zoneIndex] ?? 0;
+        const available = clamp(1 - (1 - help) * zoneWeight, 0.35, 1);
+        const cell = (shooterIndex * defense.length + defenderIndex) * INTERACTION_ZONE_COUNT + zoneIndex;
+        defenderAvailability[cell] = available;
+      });
+    });
+  });
+  const defenderReboundAvailability = defenderHelpAvailability.map((help) => clamp(0.5 + 0.5 * help, 0.5, 1));
   const rimDeterrence = new Array<number>(count * INTERACTION_ACTION_COUNT).fill(0);
   offense.forEach((player, i) => {
     const driveFactor = clamp(0.65 + player.tendencies.driveRate / 60, 0.65, 1.3);
@@ -424,9 +467,21 @@ export function buildInteractionBlock(input: {
   const baselineBlock = [...cachedBaselineBlock];
 
   const ratio = clamp((offensePrep.offensiveReboundMean - defensePrep.defensiveReboundMean) / 50, -1.3, 1.3);
+  const defRebWeights = defensePrep.rebounderWeights[1] ?? [];
+  const defRebWeightTotal = defRebWeights.reduce((sum, value) => sum + value, 0);
+  const teamReboundAvailability =
+    defRebWeightTotal > 0
+      ? defense.reduce(
+          (sum, _defender, index) => sum + (defRebWeights[index] ?? 0) * (defenderReboundAvailability[index] ?? 1),
+          0,
+        ) / defRebWeightTotal
+      : mean(defenderReboundAvailability);
+  const reboundAvailabilityPenalty = (1 - teamReboundAvailability) * tuner.reboundAvailabilityScale;
+  const REBOUND_AVAILABILITY_ZONE_WEIGHTS: readonly number[] = [1, 1, 0.6, 0.4, 0.4];
   const reboundDelta = SHOT_ZONES.map((_zone, zoneIndex) => {
     const zoneExtra = zoneIndex < 2 ? tuner.reboundExtraScale * 0.22 : -tuner.reboundExtraScale * 0.18;
-    return clamp(ratio * tuner.reboundExtraScale + zoneExtra, -0.045, 0.075);
+    const availabilityExtra = reboundAvailabilityPenalty * (REBOUND_AVAILABILITY_ZONE_WEIGHTS[zoneIndex] ?? 0);
+    return clamp(ratio * tuner.reboundExtraScale + zoneExtra + availabilityExtra, -0.045, 0.075);
   });
 
   const selfVolumePenalty = offense.map((player) => offensePrep.selfVolumePenalty.get(offensePrep.keyOf(player)) ?? 0);
@@ -448,6 +503,8 @@ export function buildInteractionBlock(input: {
     count === 5 && defense.length === 5 ? tuner.adaptationStrength : 0,
     ...defenderRim,
     ...foulScale,
+    ...defenderAvailability,
+    ...defenderReboundAvailability,
     1,
   ];
   const tables: InteractionTables = {
@@ -465,6 +522,9 @@ export function buildInteractionBlock(input: {
     pressureVsSlot: pressure,
     defenderRim,
     foulScale,
+    defenderAvailability,
+    defenderReboundAvailability,
+    defenderHelpAvailability,
     interactionActive: true,
     rimAvailability,
   };

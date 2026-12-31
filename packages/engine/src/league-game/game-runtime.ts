@@ -137,6 +137,12 @@ export interface FullCourtGameOptions {
   readonly effects?: EffectsHook;
   readonly coach?: (context: FullCourtCoachContext) => FullCourtCoachDecision | void;
   readonly inGameInjuryHazards?: Readonly<Partial<Record<'home' | 'away', Readonly<Record<string, number>>>>>;
+  /** Calibration/experiment switch: disables home-court make bonus. */
+  readonly neutralVenue?: boolean;
+  /** Scales on-court fatigue drain; 0 keeps everyone fresh for experiments. */
+  readonly fatigueScale?: number;
+  /** Disables the league interaction pass when false (default true). */
+  readonly interactionPass?: boolean;
 }
 
 export interface FullCourtRecordedGameOutput {
@@ -235,6 +241,7 @@ export class RotationRuntime {
   readonly tactics: FullCourtTactics;
   private readonly opponentDefense: FullCourtTactics['defense'];
   private readonly hierarchy: FullCourtOffensiveHierarchy | undefined;
+  private readonly interactionPass: boolean;
   private readonly tacticsCacheKey: string;
   private readonly playerCache: Array<Map<number, SimulationPlayer>>;
   private readonly prepCache = new Map<number | string, LineupState>();
@@ -248,6 +255,7 @@ export class RotationRuntime {
     tactics: FullCourtTactics,
     opponentDefense: FullCourtTactics['defense'],
     hierarchy: FullCourtOffensiveHierarchy | undefined,
+    interactionPass = true,
   ) {
     this.plan = plan;
     this.side = side;
@@ -257,6 +265,7 @@ export class RotationRuntime {
     this.tactics = tactics;
     this.opponentDefense = opponentDefense;
     this.hierarchy = hierarchy;
+    this.interactionPass = interactionPass;
     this.tacticsCacheKey = fullCourtTacticsCacheKey(tactics, opponentDefense, hierarchy);
     this.slots = [...plan.startingSlots];
     this.energy = [...plan.startingEnergy];
@@ -321,7 +330,7 @@ export class RotationRuntime {
     const players = indices.map((index) => fatiguedPlayer(this.playerAt(index), this.levelOf(index), this.playerCache[index]));
     const team: SimulationTeam = { teamId: this.teamId, displayName: this.displayName, players };
     const tacticsKey = this.tacticsCacheKey;
-    let sharedKey = `${String(eraProfileContentId(this.profile))}|${tacticsKey}|`;
+    let sharedKey = `${String(eraProfileContentId(this.profile))}|${tacticsKey}|${this.interactionPass ? 'i1' : 'i0'}|`;
     for (let i = 0; i < players.length; i += 1) {
       const player = players[i];
       if (i > 0) sharedKey += ',';
@@ -333,7 +342,10 @@ export class RotationRuntime {
       SHARED_PREP_CACHE.set(sharedKey, prep);
     }
     if (prep === undefined) {
-      const rawPrep = prepareTeam(team, this.profile, { talentCompression: LEAGUE_TALENT_COMPRESSION, interactionPass: true });
+      const rawPrep = prepareTeam(team, this.profile, {
+        talentCompression: LEAGUE_TALENT_COMPRESSION,
+        interactionPass: this.interactionPass,
+      });
       prep = applyFullCourtTacticsToPrep(rawPrep, players, this.profile, this.tactics, this.opponentDefense, this.hierarchy);
       markTeamPrepContentStable(prep, prep === rawPrep ? '' : tacticsKey);
       SHARED_PREP_CACHE.set(sharedKey, prep);
@@ -475,12 +487,17 @@ export function drawInGameInjuries(
   }
 }
 
-export function chargeTime(runtimes: readonly RotationRuntime[], seconds: number, effects: EffectsHook | undefined): void {
+export function chargeTime(
+  runtimes: readonly RotationRuntime[],
+  seconds: number,
+  effects: EffectsHook | undefined,
+  fatigueScale = 1,
+): void {
   if (seconds <= 0) return;
   for (const runtime of runtimes) {
     let active = 0;
     for (const index of runtime.slots) active |= 1 << index;
-    const exertionSeconds = seconds * fullCourtPressureEnergyScale(runtime.tactics);
+    const exertionSeconds = seconds * fullCourtPressureEnergyScale(runtime.tactics) * Math.max(0, fatigueScale);
     for (let index = 0; index < runtime.plan.roster.length; index += 1) {
       const energy = runtime.energy[index] ?? 0;
       const stamina = runtime.plan.stamina[index];

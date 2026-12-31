@@ -9,6 +9,7 @@ import {
   simulateFullCourtGame,
   universeScheduleForState,
   type FullCourtGameInput,
+  type FullCourtGameOptions,
   type FullCourtGameResult,
   type FullCourtTeamGameInput,
   type LeagueRotationPlayer,
@@ -235,7 +236,8 @@ export function decomposeMarginVariance(games: readonly VarianceGame[]): MarginV
     for (const value of group.adjusted) ssw += (value - group.mean) ** 2;
   }
   const dfBetween = Math.max(0, p - 1);
-  const dfWithin = Math.max(0, n - p);
+  // The fitted home-court slope consumes one residual degree of freedom.
+  const dfWithin = Math.max(0, n - p - (homeCourtIdentified ? 1 : 0));
   const msb = dfBetween > 0 ? ssb / dfBetween : 0;
   const msw = dfWithin > 0 ? ssw / dfWithin : 0;
   const n0 = dfBetween > 0 ? (n - sumNSquared / n) / dfBetween : 0;
@@ -456,6 +458,8 @@ export interface CalibrateLeagueArgs {
   readonly slots?: string;
   readonly seed?: string;
   readonly manifest?: string;
+  readonly blowouts?: boolean;
+  readonly 'experiment-games'?: string;
 }
 
 export const calibrateLeaguePayloadSchema = z.object({
@@ -621,8 +625,311 @@ export const calibrateLeaguePayloadSchema = z.object({
 });
 export type CalibrateLeaguePayload = z.infer<typeof calibrateLeaguePayloadSchema>;
 
+export const calibrateLeagueBlowoutPayloadSchema = z.object({
+  schemaVersion: z.literal(1),
+  command: z.literal('calibrate league'),
+  suite: z.literal('blowout'),
+  engineVersion: z.string().min(1).max(64),
+  dataVersion: z.string().min(1).max(64),
+  profileVersion: z.string().min(1).max(64),
+  eraId: z.string().min(1).max(32),
+  seasonYear: z.number().int(),
+  baseTeamId: z.string(),
+  baseTeamDisplayName: z.string(),
+  seedBase: z.string().min(1).max(64),
+  experimentGames: z.number().int().positive(),
+  durationMs: z.number().nonnegative(),
+  invariantFailures: z.number().int().nonnegative(),
+  experiments: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      games: z.number().int().nonnegative(),
+      marginSd: z.number(),
+      venueAdjustedMarginSd: z.number(),
+      homeCourtAdvantagePoints: z.number(),
+      averageAbsoluteMargin: z.number(),
+      blowout20Pct: z.number(),
+      blowout25Pct: z.number(),
+      overtimePct: z.number(),
+      homeWinPct: z.number(),
+      pointsPerTeamGame: z.number(),
+      tripsPerTeamGame: z.number(),
+      estimatedPossessionsPerTeamGame: z.number(),
+      pace48Box: z.number(),
+      pairedAbsMarginDelta: z.number(),
+      pairedBlowout20PctDelta: z.number(),
+    }),
+  ),
+});
+export type CalibrateLeagueBlowoutPayload = z.infer<typeof calibrateLeagueBlowoutPayloadSchema>;
+
+interface BlowoutGameResult {
+  readonly homeTeamId: string;
+  readonly awayTeamId: string;
+  readonly homePoints: number;
+  readonly awayPoints: number;
+  readonly overtimePeriods: number;
+  readonly trips: number;
+  readonly estimatedPossessions: number;
+  readonly liveTeamSeconds: number;
+  readonly absoluteMargin: number;
+  readonly blowout20: boolean;
+}
+
+function cloneTeamInput(
+  base: FullCourtTeamGameInput,
+  teamId: string,
+  overrides: {
+    readonly roster?: readonly SimulationPlayer[];
+    readonly rotation?: FullCourtTeamGameInput['rotation'];
+    readonly availability?: FullCourtTeamGameInput['availability'];
+  } = {},
+): FullCourtTeamGameInput {
+  const rotation = overrides.rotation ?? base.rotation;
+  const availability = overrides.availability ?? base.availability;
+  return {
+    teamId,
+    displayName: teamId,
+    roster: overrides.roster ?? base.roster,
+    ...(rotation === undefined ? {} : { rotation }),
+    ...(availability === undefined ? {} : { availability }),
+  };
+}
+
+function fixedFiveInput(base: FullCourtTeamGameInput): FullCourtTeamGameInput {
+  const requested = base.rotation?.startingFive ?? [];
+  const starterIds = new Set(requested);
+  let five = base.roster.filter((player) => starterIds.has(player.playerId)).slice(0, 5);
+  if (five.length < 5) {
+    five = [...base.roster.slice(0, 5)];
+  }
+  const ids = five.map((player) => player.playerId);
+  if (ids.length < 5) throw new UsageError(`team ${base.teamId} cannot field a five-player calibration lineup`);
+  const minuteTargets = Object.fromEntries(ids.map((id) => [id, 48]));
+  const idSet = new Set(ids);
+  return cloneTeamInput(base, base.teamId, {
+    roster: five,
+    rotation: { startingFive: ids, minuteTargets, substitutionPriority: minuteTargets },
+    ...(base.availability === undefined
+      ? {}
+      : { availability: base.availability.filter((entry) => idSet.has(entry.playerId)) }),
+  });
+}
+
+function equalizeRoster(roster: readonly SimulationPlayer[]): SimulationPlayer[] {
+  const first = roster[0];
+  if (first === undefined) return [];
+  const ratingKeys = Object.keys(first.ratings) as Array<keyof SimulationPlayer['ratings']>;
+  const tendencyKeys = Object.keys(first.tendencies) as Array<keyof SimulationPlayer['tendencies']>;
+  const meanRatings = Object.fromEntries(
+    ratingKeys.map((key) => [
+      key,
+      round(
+        roster.reduce((sum, player) => sum + player.ratings[key], 0) / roster.length,
+        2,
+      ),
+    ]),
+  ) as SimulationPlayer['ratings'];
+  const meanTendencies = Object.fromEntries(
+    tendencyKeys.map((key) => [
+      key,
+      round(
+        roster.reduce((sum, player) => sum + player.tendencies[key], 0) / roster.length,
+        2,
+      ),
+    ]),
+  ) as SimulationPlayer['tendencies'];
+  const meanOverall = round(roster.reduce((sum, player) => sum + (player.overall ?? 70), 0) / roster.length, 2);
+  return roster.map((player) => {
+    const { anchors: _anchors, reconstructedThreePoint: _reconstructed, ratingProfile: _profile, ...rest } = player;
+    return { ...rest, ratings: { ...meanRatings }, tendencies: { ...meanTendencies }, overall: meanOverall };
+  });
+}
+
+function runBlowoutSuite(args: CalibrateLeagueArgs, seedBase: string): CliReport {
+  const started = performance.now();
+  const teamCount = parseCount(args.teams, '--teams', 30);
+  if (teamCount < 6 || teamCount > 30 || teamCount % 2 !== 0) {
+    throw new UsageError(`--teams must be an even number from 6 to 30 (got "${String(teamCount)}")`);
+  }
+  const experimentGames = parseCount(args['experiment-games'], '--experiment-games', 500);
+  if (experimentGames < 1) {
+    throw new UsageError(`--experiment-games must be >= 1 (got "${String(experimentGames)}")`);
+  }
+  const baseSeed = seedSchema.parse(seedFromString(seedBase));
+  const built = buildInitialUniverseLeague({
+    ...(args.manifest === undefined ? {} : { manifest: args.manifest }),
+    seed: baseSeed,
+    teamCount,
+    years: 4,
+  });
+  const state = built.state;
+  const profile = resolveEraProfile(built.packaged, undefined, built.eraId);
+  const baseTeam = state.teams[0];
+  if (baseTeam === undefined) throw new Error('calibrate league: Universe state has no teams');
+  const baseInput = teamCalibrationInput(state, baseTeam);
+  const fixedFive = fixedFiveInput(baseInput);
+  const equalized = cloneTeamInput(baseInput, baseInput.teamId, { roster: equalizeRoster(baseInput.roster) });
+  const context = createEngineContext();
+  let invariantFailures = 0;
+  const failures: string[] = [];
+
+  interface Variant {
+    readonly id: string;
+    readonly label: string;
+    readonly template: FullCourtTeamGameInput;
+    readonly options?: FullCourtGameOptions;
+  }
+  const variants: readonly Variant[] = [
+    { id: 'baseline', label: 'Identical teams, mirrored rotations', template: baseInput },
+    { id: 'fixed-five', label: 'Fixed five (no substitutions)', template: fixedFive },
+    { id: 'no-fatigue', label: 'Fatigue disabled (fatigueScale 0)', template: baseInput, options: { fatigueScale: 0 } },
+    { id: 'neutral-venue', label: 'Neutral venue (home bonus off)', template: baseInput, options: { neutralVenue: true } },
+    { id: 'no-interaction', label: 'Interaction pass disabled', template: baseInput, options: { interactionPass: false } },
+    { id: 'equalized-talent', label: 'Equalized talent (ratings/tendencies/anchors)', template: equalized },
+  ];
+  const resultsByVariant = new Map<string, BlowoutGameResult[]>();
+  const rawExperiments: Array<{
+    readonly variant: Variant;
+    readonly results: BlowoutGameResult[];
+  }> = [];
+  for (const variant of variants) {
+    const teamA = cloneTeamInput(variant.template, 'cal-a');
+    const teamB = cloneTeamInput(variant.template, 'cal-b');
+    const results: BlowoutGameResult[] = [];
+    for (let index = 0; index < experimentGames; index += 1) {
+      const teamAHome = index % 2 === 0;
+      const home = teamAHome ? teamA : teamB;
+      const away = teamAHome ? teamB : teamA;
+      const input: FullCourtGameInput = {
+        schemaVersion: 1,
+        seed: seedSchema.parse(seedFromString(`${seedBase}:blowout:${String(index)}`)),
+        gameNumber: (index % 82) + 1,
+        dataVersion: built.packaged.manifest.dataVersion,
+        profile,
+        home,
+        away,
+      };
+      const result = simulateFullCourtGame(input, context, variant.options ?? {});
+      const issues = checkFullCourtGameResult(result);
+      if (issues.length > 0) {
+        invariantFailures += issues.length;
+        if (failures.length < 12) failures.push(`${variant.id}/${String(index)}: ${issues[0] ?? 'accounting failure'}`);
+      }
+      const homeRow = teamGameRow(result.home);
+      const awayRow = teamGameRow(result.away);
+      const absoluteMargin = Math.abs(homeRow.points - awayRow.points);
+      results.push({
+        homeTeamId: result.home.teamId,
+        awayTeamId: result.away.teamId,
+        homePoints: homeRow.points,
+        awayPoints: awayRow.points,
+        overtimePeriods: result.overtimePeriods,
+        trips: homeRow.trips + awayRow.trips,
+        estimatedPossessions: homeRow.estimatedPossessions + awayRow.estimatedPossessions,
+        liveTeamSeconds: result.home.liveSeconds + result.away.liveSeconds,
+        absoluteMargin,
+        blowout20: absoluteMargin >= 20,
+      });
+    }
+    resultsByVariant.set(variant.id, results);
+    rawExperiments.push({ variant, results });
+  }
+  const baselineResults = resultsByVariant.get('baseline') ?? [];
+  const experiments = rawExperiments.map(({ variant, results }) => {
+    const games = results.length;
+    const teamGames = Math.max(1, games * 2);
+    const variance = decomposeMarginVariance(results);
+    const totalPoints = results.reduce((sum, row) => sum + row.homePoints + row.awayPoints, 0);
+    const totalTrips = results.reduce((sum, row) => sum + row.trips, 0);
+    const totalEst = results.reduce((sum, row) => sum + row.estimatedPossessions, 0);
+    const totalLiveSeconds = results.reduce((sum, row) => sum + row.liveTeamSeconds, 0);
+    const totalAbs = results.reduce((sum, row) => sum + row.absoluteMargin, 0);
+    const blowout20 = results.filter((row) => row.blowout20).length;
+    const blowout25 = results.filter((row) => row.absoluteMargin >= 25).length;
+    const overtime = results.filter((row) => row.overtimePeriods > 0).length;
+    const homeWins = results.filter((row) => row.homePoints > row.awayPoints).length;
+    const pairedAbsMarginDelta =
+      games === 0 || baselineResults.length === 0
+        ? 0
+        : results.reduce((sum, row, index) => sum + (row.absoluteMargin - (baselineResults[index]?.absoluteMargin ?? row.absoluteMargin)), 0) /
+          games;
+    const pairedBlowout20PctDelta =
+      games === 0 || baselineResults.length === 0
+        ? 0
+        : results.reduce(
+            (sum, row, index) => sum + (Number(row.blowout20) - Number(baselineResults[index]?.blowout20 ?? row.blowout20)),
+            0,
+          ) / games;
+    return {
+      id: variant.id,
+      label: variant.label,
+      games,
+      marginSd: variance.rawMarginSd,
+      venueAdjustedMarginSd: variance.venueAdjustedTotalSd,
+      homeCourtAdvantagePoints: variance.homeCourtAdvantagePoints,
+      averageAbsoluteMargin: round(totalAbs / Math.max(1, games), 2),
+      blowout20Pct: pct(blowout20, games),
+      blowout25Pct: pct(blowout25, games),
+      overtimePct: pct(overtime, games),
+      homeWinPct: pct(homeWins, games),
+      pointsPerTeamGame: round(totalPoints / teamGames, 2),
+      tripsPerTeamGame: round(totalTrips / teamGames, 2),
+      estimatedPossessionsPerTeamGame: round(totalEst / teamGames, 2),
+      pace48Box: totalLiveSeconds > 0 ? round((totalEst * 48 * 60) / totalLiveSeconds, 2) : 0,
+      pairedAbsMarginDelta: round(pairedAbsMarginDelta, 3),
+      pairedBlowout20PctDelta: round(pairedBlowout20PctDelta, 4),
+    };
+  });
+  const payload = calibrateLeagueBlowoutPayloadSchema.parse({
+    schemaVersion: 1,
+    command: 'calibrate league',
+    suite: 'blowout',
+    engineVersion: context.engineVersion,
+    dataVersion: built.packaged.manifest.dataVersion,
+    profileVersion: profile.profileVersion,
+    eraId: profile.eraId,
+    seasonYear: state.seasonYear,
+    baseTeamId: baseTeam.teamId,
+    baseTeamDisplayName: baseTeam.displayName,
+    seedBase,
+    experimentGames,
+    durationMs: round(performance.now() - started, 1),
+    invariantFailures,
+    experiments,
+  });
+  const details = [
+    `Blowout isolation suite: ${String(experimentGames)} paired games per experiment (mirrored venues, identical seeds) · base team ${baseTeam.displayName} · era ${profile.eraId}`,
+    ...experiments.map(
+      (experiment) =>
+        `  ${experiment.id}: margin SD ${experiment.marginSd.toFixed(2)} (venue-adj ${experiment.venueAdjustedMarginSd.toFixed(2)}) · home edge ${experiment.homeCourtAdvantagePoints.toFixed(2)} · |margin| ${experiment.averageAbsoluteMargin.toFixed(2)} · 20+ ${(experiment.blowout20Pct * 100).toFixed(1)}% · 25+ ${(experiment.blowout25Pct * 100).toFixed(1)}% · OT ${(experiment.overtimePct * 100).toFixed(1)}% · home win ${(experiment.homeWinPct * 100).toFixed(1)}% · points ${experiment.pointsPerTeamGame.toFixed(1)} · trips ${experiment.tripsPerTeamGame.toFixed(1)} · box pace ${experiment.pace48Box.toFixed(1)} · paired Δ|margin| ${experiment.pairedAbsMarginDelta >= 0 ? '+' : ''}${experiment.pairedAbsMarginDelta.toFixed(2)} · Δ20+ ${experiment.pairedBlowout20PctDelta >= 0 ? '+' : ''}${(experiment.pairedBlowout20PctDelta * 100).toFixed(1)}pp`,
+    ),
+    `engine ${payload.engineVersion} · data ${payload.dataVersion} · profile ${payload.profileVersion} · ${payload.durationMs.toFixed(1)} ms${invariantFailures > 0 ? ` · ${String(invariantFailures)} invariant failure(s)` : ''}`,
+  ];
+  return {
+    schemaVersion: 1,
+    command: 'calibrate league',
+    ok: failures.length === 0,
+    exitCode: failures.length === 0 ? 0 : 1,
+    input: {
+      suite: 'blowout',
+      teams: teamCount,
+      seed: seedBase,
+      experimentGames,
+      manifest: args.manifest ?? null,
+    },
+    details,
+    failures,
+    payload,
+  };
+}
+
 export function calibrateLeague(args: CalibrateLeagueArgs = {}): CliReport {
   const started = performance.now();
+  const seedBase = args.seed ?? 'league-calibration-1';
+  if (seedBase.length === 0) throw new UsageError('--seed must not be empty');
+  if (args.blowouts === true) return runBlowoutSuite(args, seedBase);
   const teamCount = parseCount(args.teams, '--teams', 30);
   if (teamCount < 6 || teamCount > 30 || teamCount % 2 !== 0) {
     throw new UsageError(`--teams must be an even number from 6 to 30 (got ${String(teamCount)})`);
@@ -631,8 +938,6 @@ export function calibrateLeague(args: CalibrateLeagueArgs = {}): CliReport {
   if (seedCount < 1) throw new UsageError(`--seeds must be >= 1 (got ${String(seedCount)})`);
   const slotLimit = parseCount(args.slots, '--slots', 82);
   if (slotLimit < 1 || slotLimit > 82) throw new UsageError(`--slots must be in 1..82 (got ${String(slotLimit)})`);
-  const seedBase = args.seed ?? 'league-calibration-1';
-  if (seedBase.length === 0) throw new UsageError('--seed must not be empty');
 
   const baseSeed = seedSchema.parse(seedFromString(seedBase));
   const built = buildInitialUniverseLeague({

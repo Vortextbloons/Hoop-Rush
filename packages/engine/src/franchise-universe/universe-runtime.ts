@@ -70,7 +70,7 @@ export function createUniverseRuntimeDriver(initialState: UniverseState): Univer
 
   const persist = (state: UniverseState): void => {
     if (living !== null) {
-      state.livingAi = living.snapshot();
+      state.livingAi = living.snapshot(state);
     }
     state.franchiseSystems = {
       ...(state.franchiseSystems ?? {}),
