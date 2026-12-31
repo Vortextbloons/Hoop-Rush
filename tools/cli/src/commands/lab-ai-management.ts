@@ -1252,6 +1252,7 @@ interface StorylineCounts {
     readonly restPrimeTime: number;
     readonly restNotable: number;
     readonly restQuiet: number;
+    readonly otherRestEvents: number;
     readonly demandTrades: number;
     readonly injuryCoverTrades: number;
     readonly formalDemandPlayers: number;
@@ -1482,6 +1483,8 @@ function analyzeStorylines(input: {
   const callups = runtime.log.callups;
   const repeatCallups = callups.filter((event) => event.isRepeat).length;
   const rests = runtime.log.rests;
+  const starRestLogs = rests.filter((event) => event.star && event.kind === 'rest');
+  const otherRestLogs = rests.filter((event) => !(event.star && event.kind === 'rest'));
   return {
     surpriseSellers,
     desperateDeadlineBuyers,
@@ -1499,9 +1502,10 @@ function analyzeStorylines(input: {
       distinctCallupPlayers: new Set(callups.map((event) => event.playerId)).size,
       bossFightGames: runtime.log.bossFightGames,
       bossUpsets: runtime.log.bossUpsets,
-      restPrimeTime: rests.filter((event) => event.heat === 'prime-time').length,
-      restNotable: rests.filter((event) => event.heat === 'notable').length,
-      restQuiet: rests.filter((event) => event.heat === 'quiet').length,
+      restPrimeTime: starRestLogs.filter((event) => event.heat === 'prime-time').length,
+      restNotable: starRestLogs.filter((event) => event.heat === 'notable').length,
+      restQuiet: starRestLogs.filter((event) => event.heat === 'quiet').length,
+      otherRestEvents: otherRestLogs.length,
       demandTrades: runtime.log.trades.filter((trade) => trade.demandDriven === true).length,
       injuryCoverTrades: runtime.log.trades.filter((trade) => trade.injuryCover === true).length,
       formalDemandPlayers: state.players.filter((player) => player.demandStage === 'formal-demand')
@@ -2398,7 +2402,7 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
     `  TOTAL organic hooks | ${String(baseline.storylines.total)} | ${String(living.storylines.total)} | ${fmtSigned(diff(living.storylines.total, baseline.storylines.total), 0)}`,
   );
   details.push(
-    `  Rest heat mix (all logged rests, not just stars): prime-time ${String(living.storylines.extras.restPrimeTime)} / notable ${String(living.storylines.extras.restNotable)} / quiet ${String(living.storylines.extras.restQuiet)}; logged star rest games ${String(living.health.starRestGames)} (engine star set), contender-cohort star rest ${String(living.health.contenderStarRestGames)}.`,
+    `  Star rest heat: prime-time ${String(living.storylines.extras.restPrimeTime)} / notable ${String(living.storylines.extras.restNotable)} / quiet ${String(living.storylines.extras.restQuiet)} (= ${String(living.health.starRestGames)} logged star rest games; engine star set; contender-cohort star rest ${String(living.health.contenderStarRestGames)}); non-star/shutdown rest events ${String(living.storylines.extras.otherRestEvents)}.`,
   );
   details.push(
     `  Living-only extras: timeline pivots ${String(living.storylines.extras.timelinePivots)}, panic upgrades ${String(living.storylines.extras.panicUpgrades)}, veteran shutdowns ${String(living.storylines.extras.veteranShutdowns)}, role cover call-ups ${String(living.storylines.extras.roleCoverCallups)} (first-time ${String(living.storylines.extras.firstTimeCallups)} / repeat ${String(living.storylines.extras.repeatCallups)} / distinct players ${String(living.storylines.extras.distinctCallupPlayers)}), boss-fight games ${String(living.storylines.extras.bossFightGames)} (upsets ${String(living.storylines.extras.bossUpsets)}), demand trades ${String(living.storylines.extras.demandTrades)} / injury-cover trades ${String(living.storylines.extras.injuryCoverTrades)} (formal-demand players at end ${String(living.storylines.extras.formalDemandPlayers)}, press-leak ${String(living.storylines.extras.pressLeakPlayers)})`,

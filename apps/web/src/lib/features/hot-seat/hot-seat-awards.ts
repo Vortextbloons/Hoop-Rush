@@ -519,6 +519,28 @@ export function buildAwardsNightSlides(input: {
   return slides;
 }
 
+/**
+ * How long each Awards Night slide stays on stage during auto-play before
+ * advancing to the next beat. Bigger boards (All-Stars, All-League) and
+ * headline honors get extra time; the finale rolls into the recap dialog.
+ */
+export function awardsNightSlideHoldMs(slide: AwardsNightSlide): number {
+  switch (slide.kind) {
+    case 'intro':
+      return 3000;
+    case 'winner':
+      if (slide.isFinalsMvp) return 5600;
+      if (slide.isUserTeam) return 5000;
+      return 4200;
+    case 'all-stars':
+      return 5200;
+    case 'honor-teams':
+      return 5200;
+    case 'finale':
+      return 3200;
+  }
+}
+
 function safeLocalStorage(): Storage | null {
   try {
     if (typeof window === 'undefined') return null;

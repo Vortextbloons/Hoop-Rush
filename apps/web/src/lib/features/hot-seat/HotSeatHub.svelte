@@ -49,7 +49,6 @@
       run.frozenOutcome !== null,
   );
   const userTeam = $derived(userTeamOf(run));
-  const showHeaderPrimary = $derived(controller.activeTab !== 'home' || run.phase === 'playoffs');
 
   let lastTab = shellTab;
   $effect(() => {
@@ -101,7 +100,7 @@
   data-variant={variant}
   style={themeVarsForRun(run)}
 >
-  <HotSeatShellHeader {run} primaryAction={showHeaderPrimary ? primaryAction : null} />
+  <HotSeatShellHeader {run} {primaryAction} />
 
   {#if controller.error !== null}
     <Alert tone="danger" title={`${brand.shortLabel} action failed`}>

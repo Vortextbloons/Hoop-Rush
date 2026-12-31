@@ -10,6 +10,7 @@ import {
 import {
   archiveHonorTeamsOf,
   archiveToAwardsView,
+  awardsNightSlideHoldMs,
   awardsNightStorageKey,
   buildAwardsNightSlides,
   categorizeHotSeatAwards,
@@ -214,6 +215,61 @@ describe('hot-seat-awards helpers', () => {
       'mvp',
       'finals-mvp',
     ]);
+  });
+
+  test('paces Awards Night auto-play holds by slide weight', () => {
+    const view: HotSeatAwardsView = {
+      races: [],
+      teams: [
+        {
+          id: 'all-star-east-starters',
+          title: 'East All-Star Starters',
+          players: [winner({ playerId: 'p1', teamId: 'thunder' })],
+        },
+        {
+          id: 'all-nba-first',
+          title: 'All-NBA First Team',
+          players: [winner({ playerId: 'p1', teamId: 'thunder' })],
+        },
+      ],
+      regularFinal: true,
+      allStarsFinal: true,
+      winners: [
+        winner({
+          awardId: 'dpoy',
+          title: 'Defensive Player of the Year',
+          playerId: 'p2',
+          teamId: 'heat',
+        }),
+        winner({ awardId: 'mvp', title: 'League MVP', playerId: 'p1', teamId: 'thunder' }),
+        winner({ awardId: 'finals-mvp', title: 'Finals MVP', playerId: 'p1', teamId: 'thunder' }),
+      ],
+    };
+    const slides = buildAwardsNightSlides({
+      seasonKey: '2012-13',
+      view,
+      userTeamId: 'thunder',
+      hasChampion: true,
+      isReplay: false,
+      isArchive: false,
+    });
+    const holdFor = (predicate: (slide: (typeof slides)[number]) => boolean) => {
+      const slide = slides.find(predicate);
+      expect(slide).toBeDefined();
+      return awardsNightSlideHoldMs(slide!);
+    };
+
+    expect(holdFor((slide) => slide.kind === 'intro')).toBe(3000);
+    expect(
+      holdFor((slide) => slide.kind === 'winner' && !slide.isUserTeam && !slide.isFinalsMvp),
+    ).toBe(4200);
+    expect(
+      holdFor((slide) => slide.kind === 'winner' && slide.isUserTeam && !slide.isFinalsMvp),
+    ).toBe(5000);
+    expect(holdFor((slide) => slide.kind === 'winner' && slide.isFinalsMvp)).toBe(5600);
+    expect(holdFor((slide) => slide.kind === 'all-stars')).toBe(5200);
+    expect(holdFor((slide) => slide.kind === 'honor-teams')).toBe(5200);
+    expect(holdFor((slide) => slide.kind === 'finale')).toBe(3200);
   });
 
   test('auto-opens Awards Night only once at playoffs start with zero games played', () => {

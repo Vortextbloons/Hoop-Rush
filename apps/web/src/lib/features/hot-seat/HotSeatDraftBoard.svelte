@@ -12,6 +12,7 @@
   import { flip } from 'svelte/animate';
   import HotSeatDraftTradeBuilder from './HotSeatDraftTradeBuilder.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
@@ -103,8 +104,23 @@
     { value: 'C', label: 'C' },
   ];
 
-  function ovrPct(value: number): number {
-    return Math.min(100, Math.max(0, ((value - 40) / 59) * 100));
+  function upsideLabelOf(s: {
+    readonly floorOverall: number;
+    readonly ceilingOverall: number;
+  }): string {
+    const spread = s.ceilingOverall - s.floorOverall;
+    if (spread >= 14) return 'Boom-or-bust';
+    if (spread >= 9) return 'High upside';
+    if (spread >= 5) return 'Some upside';
+    return 'Steady floor';
+  }
+
+  function gradeToneOf(grade: string): string {
+    if (grade.startsWith('A')) return '#34d399';
+    if (grade.startsWith('B')) return '#a3e635';
+    if (grade.startsWith('C')) return '#fbbf24';
+    if (grade.startsWith('D')) return '#fb923c';
+    return '#f87171';
   }
 
   function scoutingLabel(scoutingLevel: string, workedOut: boolean): string {
@@ -462,16 +478,9 @@
                         <span class="hs-prospect-worked">Workout</span>
                       {/if}
                     </span>
-                    <span class="hs-range-track" aria-hidden="true">
-                      <span
-                        class="hs-range-band"
-                        style:left={`${ovrPct(s.floorOverall)}%`}
-                        style:width={`${Math.max(4, ovrPct(s.ceilingOverall) - ovrPct(s.floorOverall))}%`}
-                      ></span>
-                      <span class="hs-range-pin" style:left={`${ovrPct(s.scoutedOverall)}%`}></span>
-                    </span>
                     <span class="hs-prospect-row-meta">
-                      Age {s.age} · {entry.report?.archetypeDetail ?? s.compArchetype} · {s.floorOverall}/{s.scoutedOverall}/{s.ceilingOverall}
+                      Age {s.age} · {entry.report?.archetypeDetail ?? s.compArchetype} · Floor {s.floorOverall}
+                      / Mid {s.scoutedOverall} · {upsideLabelOf(s)}
                       {#if entry.report?.injuryHistoryTier === 'major-red-flag' || entry.report?.injuryHistoryTier === 'recurrent'}
                         · <span class="hs-row-health-flag">
                           {entry.report.injuryHistoryTier.replace('-', ' ')}
@@ -521,10 +530,7 @@
                       <p class="hs-prospect-hype"><span>{selectedProspect.hypeTag}</span></p>
                     {/if}
                   </div>
-                  <div class="hs-prospect-ovr">
-                    <span>Scout OVR</span>
-                    <strong>{s.scoutedOverall}</strong>
-                  </div>
+                  <RatingRing overall={s.scoutedOverall} size="md" />
                 </div>
 
                 <div class="hs-prospect-card-body">
@@ -547,52 +553,36 @@
                   </div>
 
                   <div class="hs-prospect-card-detail">
-                    <div class="hs-prospect-range">
-                      <div class="hs-prospect-range-head">
-                        <span>Scouting range</span>
-                        <strong>{s.floorOverall}–{s.ceilingOverall}</strong>
-                      </div>
-                      <div class="hs-prospect-range-labels">
-                        <span>Floor {s.floorOverall}</span>
-                        <span>Mid {s.scoutedOverall}</span>
-                        <span>Ceil {s.ceilingOverall}</span>
-                      </div>
-                      <div class="hs-range-track" aria-hidden="true">
-                        <span
-                          class="hs-range-band"
-                          style:left={`${ovrPct(s.floorOverall)}%`}
-                          style:width={`${Math.max(4, ovrPct(s.ceilingOverall) - ovrPct(s.floorOverall))}%`}
-                        ></span>
-                        <span class="hs-range-pin" style:left={`${ovrPct(s.scoutedOverall)}%`}
-                        ></span>
-                      </div>
+                    <div class="hs-prospect-range-head">
+                      <span>Potential</span>
+                      <strong>{upsideLabelOf(s)}</strong>
                     </div>
 
                     <div class="hs-prospect-skills" aria-label="Skill grades">
                       {#each [['Shooting', s.skillTiers.shooting], ['Creation', s.skillTiers.creation], ['Defense', s.skillTiers.defense], ['Rebounding', s.skillTiers.rebounding], ['Athleticism', s.skillTiers.athleticism]] as const as [label, grade] (label)}
                         <div class="hs-prospect-skill">
                           <span>{label}</span>
-                          <strong>{grade}</strong>
+                          <strong style:color={gradeToneOf(grade)}>{grade}</strong>
                         </div>
                       {/each}
                     </div>
+
+                    <p class="hs-prospect-blurb">{s.blurb}</p>
+                    {#if selectedProspect.greenFlag || selectedProspect.redFlag}
+                      <p class="hs-prospect-flags">
+                        {#if selectedProspect.greenFlag}<span data-kind="strength">
+                            + {selectedProspect.greenFlag}
+                          </span>{/if}
+                        {#if selectedProspect.redFlag}<span data-kind="weakness">
+                            − {selectedProspect.redFlag}
+                          </span>{/if}
+                      </p>
+                    {/if}
                   </div>
                 </div>
 
-                <p class="hs-prospect-blurb">{s.blurb}</p>
-
                 {#if selectedProspect.scoutingBio}
                   <p class="hs-prospect-bio">{selectedProspect.scoutingBio}</p>
-                {/if}
-                {#if selectedProspect.greenFlag || selectedProspect.redFlag}
-                  <p class="hs-prospect-flags">
-                    {#if selectedProspect.greenFlag}<span data-kind="strength">
-                        + {selectedProspect.greenFlag}
-                      </span>{/if}
-                    {#if selectedProspect.redFlag}<span data-kind="weakness">
-                        − {selectedProspect.redFlag}
-                      </span>{/if}
-                  </p>
                 {/if}
                 {#if selectedProspect.shadesOf}
                   <p class="hs-prospect-shades">
@@ -1133,33 +1123,6 @@
     font-size: 0.54rem;
     font-style: normal;
   }
-  .hs-range-track {
-    position: relative;
-    display: block;
-    height: 0.45rem;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.09);
-  }
-  .hs-range-band {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    border-radius: 999px;
-    background: linear-gradient(
-      90deg,
-      color-mix(in oklab, var(--hs-rim) 75%, transparent),
-      color-mix(in oklab, var(--hs-gold) 70%, transparent)
-    );
-  }
-  .hs-range-pin {
-    position: absolute;
-    top: -0.12rem;
-    width: 0.16rem;
-    height: 0.54rem;
-    border-radius: 999px;
-    background: var(--hs-ink);
-    transform: translateX(-50%);
-  }
   .hs-draft-list-note,
   .hs-draft-empty,
   .hs-draft-aside-empty {
@@ -1181,7 +1144,7 @@
     display: grid;
     gap: 0.85rem;
     overflow: hidden;
-    padding: 1.1rem;
+    padding: 1.25rem;
     border: 1px solid color-mix(in oklab, var(--hs-rim) 35%, var(--hs-line));
     border-radius: var(--hs-radius);
     background:
@@ -1222,7 +1185,7 @@
     text-transform: uppercase;
   }
   .hs-prospect-name {
-    font-size: clamp(1.7rem, 3.2vw, 2.35rem);
+    font-size: clamp(1.9rem, 3.4vw, 2.6rem);
     line-height: 0.9;
     letter-spacing: -0.01em;
   }
@@ -1282,26 +1245,6 @@
     letter-spacing: 0.03em;
     text-transform: uppercase;
   }
-  .hs-prospect-ovr {
-    display: grid;
-    justify-items: end;
-    flex: none;
-  }
-  .hs-prospect-ovr span {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.56rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-  .hs-prospect-ovr strong {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 2.15rem;
-    font-weight: 800;
-    line-height: 0.9;
-    font-variant-numeric: tabular-nums;
-  }
   .hs-prospect-card-body {
     position: relative;
     display: grid;
@@ -1314,7 +1257,7 @@
     display: grid;
     align-content: end;
     justify-items: center;
-    min-height: 13.5rem;
+    min-height: 11rem;
     overflow: hidden;
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius-sm);
@@ -1327,8 +1270,12 @@
       #0d1118;
   }
   .hs-prospect-card-portrait-inner {
-    width: 9rem;
-    height: 13rem;
+    width: 9.5rem;
+    height: 10.5rem;
+  }
+  .hs-prospect-card-portrait-inner :global(.hs-portrait-img) {
+    transform: scale(1.3);
+    transform-origin: center bottom;
   }
   .hs-prospect-card-stamp {
     position: absolute;
@@ -1351,12 +1298,7 @@
     gap: 0.55rem;
     min-width: 0;
   }
-  .hs-prospect-range {
-    display: grid;
-    gap: 0.28rem;
-  }
-  .hs-prospect-range-head,
-  .hs-prospect-range-labels {
+  .hs-prospect-range-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -1373,7 +1315,7 @@
   .hs-prospect-skills {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    margin-top: auto;
+    margin-top: 0.35rem;
     padding-top: 0.55rem;
     border-top: 1px solid var(--hs-line-soft);
   }
@@ -1398,7 +1340,7 @@
   .hs-prospect-skill strong {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.2rem;
+    font-size: 1.35rem;
     line-height: 1;
   }
   .hs-prospect-blurb {

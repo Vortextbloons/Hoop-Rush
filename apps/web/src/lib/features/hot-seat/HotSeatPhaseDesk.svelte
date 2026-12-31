@@ -38,6 +38,7 @@
   class="hs-phase-desk hs-glass hs-glass-rim"
   aria-label={`${phaseLabel(run.phase)} command desk`}
 >
+  <span class="hs-phase-ghost" aria-hidden="true">{currentStep}</span>
   <div class="hs-phase-copy">
     <p class="hs-label text-[var(--hs-rim-text)]">
       {run.seasonKey} · {clockLabelForRun(run, variant)} · {team.abbreviation}
@@ -164,11 +165,12 @@
 
 <style>
   .hs-phase-desk {
+    position: relative;
     display: grid;
     min-width: 0;
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.1rem;
-    padding: 1.15rem 1.1rem 1.2rem;
+    gap: 1.3rem;
+    padding: 1.6rem 1.5rem 1.7rem;
     overflow: hidden;
     border-radius: 0.5rem;
     background:
@@ -185,6 +187,21 @@
       linear-gradient(155deg, #171c25 0%, #10141b 58%, #0b0e13 100%);
   }
 
+  .hs-phase-ghost {
+    display: none;
+    position: absolute;
+    top: -1.25rem;
+    right: 0.75rem;
+    z-index: 0;
+    color: transparent;
+    -webkit-text-stroke: 1px color-mix(in oklab, var(--hs-gold) 24%, transparent);
+    font-family: var(--hs-font-display);
+    font-size: clamp(10rem, 22vw, 17rem);
+    font-weight: 800;
+    line-height: 0.8;
+    pointer-events: none;
+  }
+
   :global([data-lite]) .hs-phase-desk {
     background: var(--hs-surface-1);
     backdrop-filter: none;
@@ -193,9 +210,11 @@
   }
 
   .hs-phase-copy {
+    position: relative;
+    z-index: 1;
     display: grid;
     align-content: start;
-    gap: 0.72rem;
+    gap: 0.85rem;
     min-width: 0;
   }
 
@@ -203,7 +222,7 @@
     margin: 0;
     color: #ffffff;
     font-family: var(--hs-font-display);
-    font-size: clamp(2.2rem, 4.4vw, 3.6rem);
+    font-size: clamp(2.6rem, 5.2vw, 4.4rem);
     font-weight: 800;
     line-height: 0.86;
     letter-spacing: 0.01em;
@@ -214,9 +233,9 @@
 
   .hs-phase-body {
     margin: 0;
-    max-width: 56ch;
+    max-width: 62ch;
     color: var(--hs-muted);
-    font-size: 0.9rem;
+    font-size: 1.02rem;
     line-height: 1.55;
   }
 
@@ -233,13 +252,13 @@
   }
 
   .hs-phase-actions :global(.ui-btn.hs-phase-cta[data-tone='primary']) {
-    min-height: 3.1rem;
-    padding-inline: 1.2rem;
+    min-height: 3.4rem;
+    padding-inline: 1.35rem;
     border-color: var(--hs-select);
     background: var(--hs-select);
     color: var(--hs-select-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.22rem;
+    font-size: 1.35rem;
     font-weight: 800;
     letter-spacing: 0.035em;
     text-transform: uppercase;
@@ -253,14 +272,12 @@
   }
 
   .hs-phase-side {
+    position: relative;
+    z-index: 1;
     display: grid;
     align-content: start;
-    gap: 0.45rem;
+    gap: 0.55rem;
     min-width: 0;
-    padding: 0.85rem 0.9rem 0.9rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.4rem;
-    background: rgb(7 9 13 / 0.42);
   }
 
   .hs-phase-side-head {
@@ -273,14 +290,14 @@
 
   .hs-phase-side-count {
     color: var(--hs-muted);
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     font-weight: 600;
   }
 
   .hs-phase-side-year {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: clamp(2.4rem, 4vw, 3.25rem);
+    font-size: clamp(2.9rem, 4.8vw, 3.9rem);
     font-weight: 800;
     line-height: 0.86;
     letter-spacing: -0.01em;
@@ -294,10 +311,17 @@
 
   @media (min-width: 760px) {
     .hs-phase-desk {
-      grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+      grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
       align-items: center;
-      gap: 1.4rem;
-      padding: 1.45rem 1.4rem 1.5rem;
+      gap: 2rem;
+      padding: 1.8rem 1.7rem 1.9rem;
+    }
+    .hs-phase-ghost {
+      display: block;
+    }
+    .hs-phase-side {
+      padding-left: 1.6rem;
+      border-left: 1px solid var(--hs-line-soft);
     }
   }
 
@@ -305,8 +329,8 @@
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
     .hs-phase-desk {
-      gap: 1.342rem;
-      padding: 1.403rem 1.342rem 1.464rem;
+      gap: 1.6rem;
+      padding: 2.05rem 1.95rem 2.15rem;
     }
     .hs-phase-copy {
       gap: 0.8784rem;
@@ -323,8 +347,8 @@
       font-size: 1.3664rem;
     }
     .hs-phase-side {
-      gap: 0.549rem;
-      padding: 1.037rem 1.098rem 1.098rem;
+      gap: 0.67rem;
+      padding-left: 1.9rem;
     }
     .hs-phase-side-head {
       gap: 0.366rem 0.61rem;

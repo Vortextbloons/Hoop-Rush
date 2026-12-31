@@ -12,6 +12,7 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import HotSeatDraftBoard from './HotSeatDraftBoard.svelte';
   import HotSeatDraftClassShowcase from './HotSeatDraftClassShowcase.svelte';
+  import HotSeatLotteryResultsDialog from './HotSeatLotteryResultsDialog.svelte';
   import HotSeatLotteryStage from './HotSeatLotteryStage.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import {
@@ -20,6 +21,7 @@
     hotSeatDraftStageUnlocked,
     initialHotSeatDraftStage,
     lotteryDrawDurationMs,
+    lotteryRevealHoldMs,
     type HotSeatDraftStage,
   } from './hot-seat-draft-flow.js';
   import { userTeamOf } from './hot-seat-presentation.js';
@@ -37,8 +39,10 @@
   // envelope-draw beat and only then moved onto the stage and order board.
   let displayedLottery = $state.raw<HotSeatLotteryRevealView | null>(null);
   let drawingPick = $state<number | null>(null);
-  let revealPending = $state<'one' | 'all' | null>(null);
+  let autoRunning = $state(false);
+  let skipPending = $state(false);
   let revealMode = $state<'initial' | 'single' | 'bulk'>('initial');
+  let resultsOpen = $state(false);
 
   let chosenStage = $state<HotSeatDraftStage | null>(null);
   let draftLandingView = $state<'board' | 'trades'>('board');
@@ -53,6 +57,13 @@
   let suspenseDone = false;
   let pendingLottery: HotSeatLotteryRevealView | null = null;
   let revealTimer: ReturnType<typeof setTimeout> | null = null;
+  let autoTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingSkip = false;
+  let skipDispatchInFlight = false;
+  let lotteryAwaitingFinish = untrack(() => {
+    const current = controller.lotteryView ?? retainedLottery;
+    return current !== null && !current.fullyRevealed;
+  });
   let destroyed = false;
 
   $effect(() => {
@@ -70,10 +81,14 @@
     if (next === null) return;
     const key = `${run.runId}:${String(next.draftYear)}`;
     if (key !== activeLotteryKey) {
-      cancelRevealChoreography();
+      stopLotteryChoreography();
       activeLotteryKey = key;
       displayedLottery = next;
-      revealPending = null;
+      autoRunning = false;
+      skipPending = false;
+      pendingSkip = false;
+      resultsOpen = false;
+      lotteryAwaitingFinish = !next.fullyRevealed;
       revealMode = 'initial';
       chosenStage = null;
       draftLandingView = 'board';
@@ -89,12 +104,8 @@
     }
     const previous = displayedLottery;
     if (previous === null) {
-      if (revealPending !== null && next.revealCount > 0) {
-        revealMode = next.revealCount > 1 ? 'bulk' : 'single';
-        if (next.revealCount > revealBaseline) revealPending = null;
-      } else {
-        revealMode = 'initial';
-      }
+      revealMode = 'initial';
+      lotteryAwaitingFinish = !next.fullyRevealed;
       displayedLottery = next;
       return;
     }
@@ -105,25 +116,32 @@
       revealMode = 'initial';
     }
     displayedLottery = next;
-    if (revealPending !== null && next.revealCount > revealBaseline) {
-      revealPending = null;
-    }
+    maybeOpenLotteryResults(next);
   });
 
   $effect(() => {
     const error = controller.queryErrors['lotteryView'] ?? null;
-    if (error !== null && drawingPick !== null) {
-      cancelRevealChoreography();
-      revealPending = null;
+    if (error !== null && (drawingPick !== null || autoRunning || skipPending)) {
+      stopLotteryChoreography();
+      autoRunning = false;
+      skipPending = false;
+      pendingSkip = false;
     }
+  });
+
+  // A skip requested while a reveal command is already in flight waits for the
+  // controller to go idle, then finishes the remaining envelopes in one shot.
+  $effect(() => {
+    const busy = controller.busy;
+    if (busy || !pendingSkip) return;
+    untrack(() => {
+      void tryRunPendingSkip();
+    });
   });
 
   onDestroy(() => {
     destroyed = true;
-    if (revealTimer !== null) {
-      clearTimeout(revealTimer);
-      revealTimer = null;
-    }
+    clearLotteryTimers();
   });
 
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
@@ -162,7 +180,7 @@
 
   const title = $derived.by(() => {
     if (stage === 'lottery') return 'Lottery night';
-    if (stage === 'prospects') return 'Top five prospects';
+    if (stage === 'prospects') return 'First-round prospects';
     if (draftBoard?.completed) return 'Draft complete';
     if (draftBoard?.onClock) return "You're on the clock";
     return 'Draft board';
@@ -174,16 +192,21 @@
         return `The envelope is opening for Pick #${String(drawingPick)} of ${String(totalEntries)}.`;
       }
       if (lottery === null) {
-        return 'The envelopes are sealed. Open Pick 1 to begin the lottery.';
+        return 'The envelopes are sealed. Run the lottery to reveal the order pick by pick.';
       }
-      if (lottery.revealCount === 0) return 'Fourteen teams. Four top picks. Reveal the order.';
-      if (!lottery.fullyRevealed) {
-        return `Pick #${String(lottery.revealCount)} is set. Reveal Pick #${String(lottery.revealCount + 1)} of ${String(lottery.totalEntries)}.`;
+      if (lottery.fullyRevealed) {
+        return 'The final order is locked. Meet the first-round prospects before the draft begins.';
       }
-      return 'The order is locked. Meet the top five prospects before the draft begins.';
+      if (autoRunning) {
+        return `${String(lottery.revealCount)} of ${String(totalEntries)} picks are set — auto-draw is rolling through the envelopes.`;
+      }
+      if (lottery.revealCount === 0) {
+        return `${String(totalEntries)} teams. Four top picks. Run the draw to reveal the order pick by pick.`;
+      }
+      return `${String(lottery.revealCount)} of ${String(totalEntries)} picks are set. Resume the lottery to finish the order.`;
     }
     if (stage === 'prospects') {
-      return `The five headliners at the top of the ${String(draftYear)} big board before the picks begin.`;
+      return `The full first round of the ${String(draftYear)} big board before the picks begin.`;
     }
     if (draftBoard === null) {
       return draftLoading ? 'Loading the draft board.' : 'Draft board data is not available yet.';
@@ -210,14 +233,16 @@
       if (id === 'lottery') {
         if (drawingPick !== null) meta = `Opening Pick #${String(drawingPick)}`;
         else if (lotteryComplete) meta = 'Order locked';
-        else if (lottery !== null && lottery.revealCount > 0) {
+        else if (autoRunning && lottery !== null) {
+          meta = `Auto-draw · ${String(lottery.revealCount)}/${String(lottery.totalEntries)}`;
+        } else if (lottery !== null && lottery.revealCount > 0) {
           meta = `${String(lottery.revealCount)} of ${String(lottery.totalEntries)} revealed`;
         } else meta = `${String(totalEntries)} envelopes sealed`;
       } else if (id === 'prospects') {
         if (!ready) meta = 'After the lottery';
         else if (draftBoard !== null) {
-          meta = `${String(Math.min(5, draftBoard.entries.length))} headliners`;
-        } else meta = 'The headliners';
+          meta = `${String(Math.min(30, draftBoard.entries.length))} first-rounders`;
+        } else meta = 'First-round board';
       } else if (!ready) {
         meta = 'After the lottery';
       } else if (draftBoard === null) {
@@ -231,7 +256,7 @@
       }
       return {
         id,
-        label: id === 'lottery' ? 'Lottery' : id === 'prospects' ? 'Top five' : 'Draft',
+        label: id === 'lottery' ? 'Lottery' : id === 'prospects' ? 'First round' : 'Draft',
         meta,
         unlocked: hotSeatDraftStageUnlocked(id, lottery),
         done:
@@ -251,15 +276,48 @@
     );
   }
 
-  function cancelRevealChoreography(): void {
+  function clearLotteryTimers(): void {
     if (revealTimer !== null) {
       clearTimeout(revealTimer);
       revealTimer = null;
     }
+    if (autoTimer !== null) {
+      clearTimeout(autoTimer);
+      autoTimer = null;
+    }
+  }
+
+  function stopLotteryChoreography(): void {
+    clearLotteryTimers();
     orchestrating = false;
     suspenseDone = false;
     pendingLottery = null;
     drawingPick = null;
+  }
+
+  function lotteryCounts(): { readonly count: number; readonly total: number } | null {
+    const draft = run.draft;
+    if (draft !== null) {
+      return { count: draft.lotteryRevealCount, total: draft.lottery.reveal.length };
+    }
+    const view = liveLottery;
+    return view === null ? null : { count: view.revealCount, total: view.totalEntries };
+  }
+
+  function maybeOpenLotteryResults(view: HotSeatLotteryRevealView): void {
+    if (!view.fullyRevealed || !lotteryAwaitingFinish) return;
+    lotteryAwaitingFinish = false;
+    resultsOpen = true;
+  }
+
+  function openLotteryResults(): void {
+    const current = displayedLottery ?? liveLottery;
+    if (current?.fullyRevealed === true) resultsOpen = true;
+  }
+
+  function continueFromLotteryResults(): void {
+    resultsOpen = false;
+    openProspects();
   }
 
   function finishSingleRevealIfReady(): void {
@@ -273,12 +331,153 @@
     suspenseDone = false;
     drawingPick = null;
     revealMode = 'single';
-    revealPending = null;
     displayedLottery = next;
+    maybeOpenLotteryResults(next);
+    if (!autoRunning || destroyed) return;
+    if (next.fullyRevealed) {
+      autoRunning = false;
+      return;
+    }
+    scheduleNextAutoReveal(next.revealCount);
+  }
+
+  function scheduleNextAutoReveal(revealedPick: number): void {
+    if (autoTimer !== null) clearTimeout(autoTimer);
+    const hold = lotteryRevealHoldMs(revealedPick, false);
+    autoTimer = setTimeout(() => {
+      autoTimer = null;
+      if (!autoRunning || destroyed) return;
+      beginNextReveal(true);
+    }, hold);
+  }
+
+  function beginNextReveal(auto: boolean): void {
+    if (destroyed || skipPending || orchestrating || drawingPick !== null) return;
+    if (auto !== autoRunning) return;
+    if (controller.busy) {
+      if (!auto) return;
+      if (autoTimer !== null) clearTimeout(autoTimer);
+      autoTimer = setTimeout(() => {
+        autoTimer = null;
+        if (autoRunning && !destroyed) beginNextReveal(true);
+      }, 160);
+      return;
+    }
+    const counts = lotteryCounts();
+    if (counts === null) return;
+    if (counts.count >= counts.total) {
+      if (auto) autoRunning = false;
+      return;
+    }
+    const current = liveLottery;
+    if (displayedLottery === null && current !== null) displayedLottery = current;
+    const target = counts.count + 1;
+    revealBaseline = counts.count;
+    suspenseDone = false;
+    pendingLottery = null;
+    orchestrating = true;
+    drawingPick = target;
+    if (revealTimer !== null) clearTimeout(revealTimer);
+    revealTimer = setTimeout(
+      () => {
+        revealTimer = null;
+        suspenseDone = true;
+        finishSingleRevealIfReady();
+      },
+      lotteryDrawDurationMs(target, false),
+    );
+    void controller
+      .dispatch(
+        { type: 'reveal-hot-seat-lottery', entries: 1 },
+        {
+          busyLabel:
+            target === 1
+              ? 'Opening the No. 1 envelope…'
+              : `Opening the Pick #${String(target)} envelope…`,
+        },
+      )
+      .then((ok) => {
+        if (destroyed || ok) return;
+        stopLotteryChoreography();
+        if (auto) autoRunning = false;
+      });
+  }
+
+  function startLottery(): void {
+    if (autoRunning || drawingPick !== null || skipPending || controller.busy) return;
+    const current = liveLottery;
+    if (current === null || current.fullyRevealed) return;
+    chosenStage = 'lottery';
+    if (prefersReducedMotion()) {
+      skipLotteryToResults();
+      return;
+    }
+    autoRunning = true;
+    beginNextReveal(true);
+  }
+
+  function revealOnePick(): void {
+    if (autoRunning || drawingPick !== null || skipPending || controller.busy) return;
+    const current = liveLottery;
+    if (current === null || current.fullyRevealed) return;
+    chosenStage = 'lottery';
+    autoRunning = false;
+    beginNextReveal(false);
+  }
+
+  async function tryRunPendingSkip(): Promise<void> {
+    if (!pendingSkip || destroyed || controller.busy || skipDispatchInFlight) return;
+    skipDispatchInFlight = true;
+    try {
+      await controller.ensureLottery();
+      if (destroyed || !pendingSkip) return;
+      if (controller.busy) return;
+      const current = controller.lotteryView ?? retainedLottery;
+      const counts =
+        current === null
+          ? lotteryCounts()
+          : { count: current.revealCount, total: current.totalEntries };
+      if (counts === null) return;
+      if (counts.count >= counts.total) {
+        pendingSkip = false;
+        skipPending = false;
+        return;
+      }
+      pendingSkip = false;
+      const entries = Math.max(1, counts.total - counts.count);
+      const ok = await controller.dispatch(
+        { type: 'reveal-hot-seat-lottery', entries },
+        { busyLabel: 'Skipping to the final order…' },
+      );
+      if (destroyed) return;
+      skipPending = false;
+      if (!ok) {
+        // Keep the current board visible; the error notice explains the retry.
+      }
+    } finally {
+      skipDispatchInFlight = false;
+    }
+  }
+
+  function skipLotteryToResults(): void {
+    if (skipPending) return;
+    const current = liveLottery;
+    if (current === null || current.fullyRevealed) return;
+    chosenStage = 'lottery';
+    autoRunning = false;
+    skipPending = true;
+    pendingSkip = true;
+    clearLotteryTimers();
+    orchestrating = false;
+    suspenseDone = false;
+    pendingLottery = null;
+    drawingPick = null;
+    void tryRunPendingSkip();
   }
 
   function selectStage(next: HotSeatDraftStage): void {
-    if (drawingPick !== null || !hotSeatDraftStageUnlocked(next, lottery)) return;
+    if (drawingPick !== null || (autoRunning && next !== 'lottery')) return;
+    if (!hotSeatDraftStageUnlocked(next, lottery)) return;
     if (next === 'draft') {
       visitedDraft = true;
       if (stage !== 'draft') draftLandingView = 'board';
@@ -298,70 +497,6 @@
     visitedDraft = true;
     draftLandingView = view;
     chosenStage = 'draft';
-  }
-
-  async function revealLottery(mode: 'one' | 'all'): Promise<void> {
-    if (revealPending !== null || drawingPick !== null || controller.busy) return;
-    chosenStage = 'lottery';
-    const current = liveLottery;
-    const before = current?.revealCount ?? 0;
-    const total = current?.totalEntries ?? 14;
-    if (before >= total) return;
-    if (displayedLottery === null && current !== null) displayedLottery = current;
-
-    if (mode === 'all') {
-      const entries = Math.max(1, total - before);
-      revealPending = 'all';
-      revealBaseline = before;
-      const ok = await controller.dispatch(
-        { type: 'reveal-hot-seat-lottery', entries },
-        { busyLabel: 'Revealing the full lottery…' },
-      );
-      if (!ok && !destroyed) revealPending = null;
-      return;
-    }
-
-    const target = before + 1;
-    if (prefersReducedMotion()) {
-      revealPending = 'one';
-      revealBaseline = before;
-      const ok = await controller.dispatch(
-        { type: 'reveal-hot-seat-lottery', entries: 1 },
-        { busyLabel: 'Revealing lottery card…' },
-      );
-      if (!ok && !destroyed) revealPending = null;
-      return;
-    }
-
-    orchestrating = true;
-    revealBaseline = before;
-    suspenseDone = false;
-    pendingLottery = null;
-    drawingPick = target;
-    revealPending = 'one';
-    if (revealTimer !== null) clearTimeout(revealTimer);
-    revealTimer = setTimeout(
-      () => {
-        revealTimer = null;
-        suspenseDone = true;
-        finishSingleRevealIfReady();
-      },
-      lotteryDrawDurationMs(target, false),
-    );
-
-    const ok = await controller.dispatch(
-      { type: 'reveal-hot-seat-lottery', entries: 1 },
-      {
-        busyLabel:
-          target === 1
-            ? 'Opening the No. 1 envelope…'
-            : `Opening the Pick #${String(target)} envelope…`,
-      },
-    );
-    if (!ok && !destroyed) {
-      cancelRevealChoreography();
-      revealPending = null;
-    }
   }
 
   function simToNextPick(): void {
@@ -437,13 +572,16 @@
       {:else if stage === 'prospects'}
         <span class="hs-draft-room-chip">
           <Sparkles size={12} aria-hidden="true" />
-          Top five · <strong>{draftYear} class</strong>
+          First round · <strong>{draftYear} class</strong>
         </span>
       {:else}
         <span class="hs-draft-room-chip">
           {#if drawingPick !== null}
             <span class="hs-draft-room-chip-dot" aria-hidden="true"></span>
             Opening Pick #{drawingPick}…
+          {:else if autoRunning && lottery !== null}
+            <span class="hs-draft-room-chip-dot" aria-hidden="true"></span>
+            Auto-draw · {lottery.revealCount} / {lottery.totalEntries}
           {:else}
             <span class="hs-draft-room-chip-dot" aria-hidden="true"></span>
             {lottery !== null
@@ -524,8 +662,12 @@
               {teamById}
               {drawingPick}
               {revealMode}
-              {revealPending}
-              onreveal={revealLottery}
+              {autoRunning}
+              skipping={skipPending}
+              onauto={startLottery}
+              onstep={revealOnePick}
+              onskip={skipLotteryToResults}
+              onresults={openLotteryResults}
               oncontinue={openProspects}
             />
           {:else if stage === 'prospects'}
@@ -575,6 +717,17 @@
     </div>
   {/if}
 </Panel>
+
+<HotSeatLotteryResultsDialog
+  open={resultsOpen}
+  lottery={displayedLottery ?? liveLottery}
+  {draftYear}
+  {run}
+  onOpenChange={(nextOpen) => {
+    resultsOpen = nextOpen;
+  }}
+  oncontinue={continueFromLotteryResults}
+/>
 
 <style>
   :global(.hs-draft-room) {
@@ -673,7 +826,7 @@
     animation: hs-draft-room-pulse 1.8s ease-out infinite;
   }
 
-  /* Three-act rundown: Lottery → Top five → Draft. */
+  /* Three-act rundown: Lottery → First round → Draft. */
   .hs-draft-rundown {
     padding: 0.62rem 1.25rem;
     border-bottom: 1px solid var(--hs-line-soft);

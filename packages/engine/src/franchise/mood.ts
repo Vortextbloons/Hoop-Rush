@@ -73,21 +73,25 @@ export function moodNudgeFor(input: MoodNudgeInput): MoodNudge {
   addRating('steal', clamp(moodDelta * 0.02, -1.2, 0.8));
 
   if (input.mood < 48) {
-    // Disgruntled hero-ball: more iso/shot hunger, worse decisions, and a
-    // composure tax so forced shots cost efficiency.
+    // Disgruntled hero-ball: more iso/shot hunger, tunnel vision, and a
+    // contested-shot/composure tax so forced shots cost real efficiency
+    // instead of turning a miserable star into a playoff cheat code.
     const unhappy = (48 - input.mood) / 48;
-    addTendency('isolationRate', unhappy * 14);
-    addTendency('shotRate', unhappy * 8);
-    addTendency('usageRate', unhappy * 6);
-    addTendency('passRate', -unhappy * 10);
-    addTendency('turnoverRate', unhappy * 7);
-    addTendency('longMidFrequency', unhappy * 8);
-    addTendency('rimFrequency', -unhappy * 5);
-    addRating('offensiveIq', -unhappy * 7);
-    addRating('passing', -unhappy * 3);
-    addRating('ballHandling', -unhappy * 4);
-    addRating('midrange', -unhappy * 4);
-    addRating('threePoint', -unhappy * 3);
+    addTendency('isolationRate', unhappy * 16);
+    addTendency('shotRate', unhappy * 9);
+    addTendency('usageRate', unhappy * 7);
+    addTendency('passRate', -unhappy * 12);
+    addTendency('turnoverRate', unhappy * 8);
+    addTendency('longMidFrequency', unhappy * 12);
+    addTendency('rimFrequency', -unhappy * 7);
+    addRating('offensiveIq', -unhappy * 10);
+    addRating('passing', -unhappy * 4);
+    addRating('ballHandling', -unhappy * 5);
+    addRating('insideScoring', -unhappy * 4);
+    addRating('closeShot', -unhappy * 4);
+    addRating('midrange', -unhappy * 5);
+    addRating('threePoint', -unhappy * 4);
+    addRating('freeThrow', -unhappy * 3);
   }
   if (input.mood >= 68) {
     const locked = (input.mood - 68) / 32;

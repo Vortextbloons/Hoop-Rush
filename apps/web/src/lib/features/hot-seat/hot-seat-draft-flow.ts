@@ -38,9 +38,44 @@ export function initialHotSeatDraftStage(
  */
 export function lotteryDrawDurationMs(pickNumber: number, reducedMotion: boolean): number {
   if (reducedMotion) return 0;
-  if (pickNumber <= 1) return 2400;
-  if (pickNumber <= 4) return 1850;
-  return 1050;
+  if (pickNumber <= 1) return 1900;
+  if (pickNumber <= 4) return 1200;
+  return 600;
+}
+
+/**
+ * How long a revealed pick stays on stage during the automatic draw before
+ * the next envelope starts opening. The No. 1 pick and top four get a longer
+ * look; the rest of the order moves briskly. Reduced motion skips the hold.
+ */
+export function lotteryRevealHoldMs(pickNumber: number, reducedMotion: boolean): number {
+  if (reducedMotion) return 0;
+  if (pickNumber <= 1) return 1600;
+  if (pickNumber <= 4) return 1000;
+  return 650;
+}
+
+/**
+ * How long a revealed draft pick stays on the reveal stage before it
+ * auto-advances. Roughly half the previous 4300/3500/2900ms holds: the
+ * per-pick slam animation lands in about a second, and clicking anywhere on
+ * the stage advances instantly, so the hold only needs to give the name and
+ * the OVR ring time to read. The No. 1 pick still gets the longest look and
+ * the user's own pick earns a small bonus beat. Reduced motion disables
+ * auto-advance entirely (0) so the player steps through picks manually.
+ */
+export function draftPickRevealHoldMs(
+  pickNumber: number,
+  isUserPick: boolean,
+  reducedMotion: boolean,
+): number {
+  if (reducedMotion) return 0;
+  let hold: number;
+  if (pickNumber <= 1) hold = 2600;
+  else if (pickNumber <= 4) hold = 2200;
+  else if (pickNumber <= 14) hold = 1900;
+  else hold = 1600;
+  return isUserPick ? hold + 400 : hold;
 }
 
 export function hotSeatDraftStageUnlocked(

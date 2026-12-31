@@ -5,7 +5,8 @@ import { tradeGmPersonalitySchema } from './trade.ts';
 
 /**
  * Serialized memory for the in-game living franchise AI. Persisted on
- * `HotSeatState.livingAi` only for Franchise Universe runs; every field is
+ * `HotSeatState.livingAi` for standard Hot Seat, Franchise, and Fantasy
+ * Draft runs; one-season Historical challenges omit it. Every field is
  * plain JSON so saves, workers, and reloads reconstruct the same runtime.
  */
 const snapshotIdSchema = z.string().min(1).max(64);

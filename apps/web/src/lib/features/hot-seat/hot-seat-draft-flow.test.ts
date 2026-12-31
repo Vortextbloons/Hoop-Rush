@@ -6,9 +6,11 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   draftBoardHasStarted,
+  draftPickRevealHoldMs,
   hotSeatDraftStageUnlocked,
   initialHotSeatDraftStage,
   lotteryDrawDurationMs,
+  lotteryRevealHoldMs,
   topDraftProspects,
 } from './hot-seat-draft-flow.js';
 
@@ -65,6 +67,31 @@ describe('hot seat draft flow', () => {
     expect(lotteryDrawDurationMs(1, false)).toBeGreaterThan(lotteryDrawDurationMs(2, false));
     expect(lotteryDrawDurationMs(4, false)).toBeGreaterThan(lotteryDrawDurationMs(5, false));
     expect(lotteryDrawDurationMs(14, false)).toBeGreaterThan(0);
+    expect(lotteryRevealHoldMs(1, true)).toBe(0);
+    expect(lotteryRevealHoldMs(1, false)).toBeGreaterThan(lotteryRevealHoldMs(2, false));
+    expect(lotteryRevealHoldMs(4, false)).toBeGreaterThan(lotteryRevealHoldMs(5, false));
+    expect(lotteryRevealHoldMs(14, false)).toBeGreaterThan(0);
+  });
+
+  test('keeps draft pick reveals brisk, tiered, and manual under reduced motion', () => {
+    expect(draftPickRevealHoldMs(1, false, false)).toBe(2600);
+    expect(draftPickRevealHoldMs(4, false, false)).toBe(2200);
+    expect(draftPickRevealHoldMs(14, false, false)).toBe(1900);
+    expect(draftPickRevealHoldMs(15, false, false)).toBe(1600);
+    expect(draftPickRevealHoldMs(30, false, false)).toBe(1600);
+    expect(draftPickRevealHoldMs(1, false, false)).toBeGreaterThan(
+      draftPickRevealHoldMs(4, false, false),
+    );
+    expect(draftPickRevealHoldMs(4, false, false)).toBeGreaterThan(
+      draftPickRevealHoldMs(5, false, false),
+    );
+    expect(draftPickRevealHoldMs(14, false, false)).toBeGreaterThan(
+      draftPickRevealHoldMs(15, false, false),
+    );
+    expect(draftPickRevealHoldMs(20, true, false)).toBe(
+      draftPickRevealHoldMs(20, false, false) + 400,
+    );
+    expect(draftPickRevealHoldMs(1, true, true)).toBe(0);
   });
 
   test('locks class and draft pages until the lottery is fully revealed', () => {

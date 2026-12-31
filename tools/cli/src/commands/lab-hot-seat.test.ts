@@ -17,7 +17,9 @@ describe('lab hot seat', () => {
     expect(payload.scenario).toBeNull();
     expect(payload.variant).toBe('hot-seat');
     expect(payload.persistedMorale).toBe(true);
-    expect(payload.livingAi).toBeNull();
+    expect(payload.livingAi).not.toBeNull();
+    expect(payload.livingAi?.plans.length).toBeGreaterThan(0);
+    expect(payload.livingAi?.plans.some((plan) => plan.teamId === payload.userTeamId)).toBe(false);
     expect(payload.engineVersion.length).toBeGreaterThan(0);
     expect(payload.dataVersion.length).toBeGreaterThan(0);
     expect(payload.years).toBe(4);

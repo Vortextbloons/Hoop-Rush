@@ -707,6 +707,45 @@ describe('relative asset URLs (P0 regression)', () => {
     expect(message.state.livingAi?.plans.some((plan) => plan.teamId === 'celtics')).toBe(true);
   }, 30_000);
 
+  test('standard Hot Seat runs persist living-AI memory and keep the user team out of AI plans', async () => {
+    const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
+    const created = await createSasRun(core, 'req-living-hot-seat-create');
+    expect(created.variant).toBe('hot-seat');
+    expect(created.livingAi).toBeUndefined();
+    const first = await dispatch(
+      core,
+      created,
+      { type: 'advance-hot-seat-regular', slots: 1 },
+      'req-living-hot-seat-advance-1',
+    );
+    expect(first.type).toBe('hot-seat-dispatched');
+    if (first.type !== 'hot-seat-dispatched') return;
+    expect(first.result.status).toBe('accepted');
+    expect(first.state.season.completedRegularSlots).toBe(1);
+    expect(first.state.livingAi?.version).toBe(1);
+    expect(first.state.livingAi?.plans.length).toBeGreaterThan(0);
+    expect(first.state.livingAi?.plans.some((plan) => plan.teamId === created.userTeamId)).toBe(
+      false,
+    );
+    expect(first.state.livingAi?.plans.some((plan) => plan.teamId === 'celtics')).toBe(true);
+
+    const second = await dispatch(
+      core,
+      first.state,
+      { type: 'advance-hot-seat-regular', slots: 1 },
+      'req-living-hot-seat-advance-2',
+    );
+    expect(second.type).toBe('hot-seat-dispatched');
+    if (second.type !== 'hot-seat-dispatched') return;
+    expect(second.result.status).toBe('accepted');
+    expect(second.state.season.completedRegularSlots).toBe(2);
+    expect(second.state.livingAi?.version).toBe(1);
+    expect(second.state.livingAi?.seasonYear).toBe(second.state.seasonYear);
+    expect(second.state.livingAi?.plans.some((plan) => plan.teamId === created.userTeamId)).toBe(
+      false,
+    );
+  }, 60_000);
+
   test('answers fantasy draft-pool rows for a season, best first', async () => {
     const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
     const message = await core.handle({

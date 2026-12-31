@@ -13,6 +13,7 @@
     Check,
     ChevronsRight,
     Clock3,
+    FastForward,
     Lock,
     Minus,
     Sparkles,
@@ -318,8 +319,12 @@
     teamById,
     drawingPick = null,
     revealMode = 'initial',
-    revealPending = null,
-    onreveal,
+    autoRunning = false,
+    skipping = false,
+    onauto,
+    onstep,
+    onskip,
+    onresults,
     oncontinue,
   }: {
     lottery: HotSeatLotteryRevealView | null;
@@ -328,8 +333,12 @@
     teamById: ReadonlyMap<FranchiseId, HotSeatTeam>;
     drawingPick?: number | null;
     revealMode?: 'initial' | 'single' | 'bulk';
-    revealPending?: 'one' | 'all' | null;
-    onreveal: (mode: 'one' | 'all') => void;
+    autoRunning?: boolean;
+    skipping?: boolean;
+    onauto: () => void;
+    onstep: () => void;
+    onskip: () => void;
+    onresults: () => void;
     oncontinue: () => void;
   } = $props();
 
@@ -342,7 +351,6 @@
   const nextPickNumber = $derived(Math.min(total, revealedCount + 1));
   const remaining = $derived(Math.max(1, total - revealedCount));
   const drawing = $derived(drawingPick !== null);
-  const actionsBusy = $derived(revealPending !== null || drawingPick !== null);
 
   const spotlight = $derived.by((): HotSeatLotteryRevealedPick | null => {
     if (picks.length === 0) return null;
@@ -438,6 +446,9 @@
   const liveSummary = $derived.by(() => {
     if (drawingPick !== null) {
       return `${String(draftYear)} NBA Draft Lottery. Opening the envelope for Pick ${String(drawingPick)}.`;
+    }
+    if (autoRunning) {
+      return `${String(draftYear)} NBA Draft Lottery. Auto-draw in progress, ${String(revealedCount)} of ${String(total)} picks revealed.`;
     }
     if (spotlight === null) {
       return `${String(draftYear)} NBA Draft Lottery. No picks revealed yet.`;
@@ -729,8 +740,8 @@
                 <span>Four top picks.</span>
               </h3>
               <p class="hs-lot-idle-desc">
-                One envelope at a time, the order turns. Four teams jump into the top four; everyone
-                else waits on the board.
+                Four teams jump into the top four; everyone else waits on the board. Run the draw
+                automatically, reveal picks one by one, or skip straight to the final order.
               </p>
               <div class="hs-lot-idle-stats">
                 <span class="hs-lot-idle-stat"><strong>{total}</strong> teams</span>
@@ -761,49 +772,58 @@
           <span class="hs-lot-actions-label">
             {drawingPick !== null
               ? `Pick #${drawingPick} is on the clock`
-              : spotlight === null
-                ? 'The envelopes are sealed'
-                : `Pick #${spotlight.finalPick} is in the books`}
+              : autoRunning
+                ? 'Lottery in progress'
+                : spotlight === null
+                  ? 'The envelopes are sealed'
+                  : `Pick #${spotlight.finalPick} is in the books`}
           </span>
           <span class="hs-lot-actions-hint">
             {drawingPick !== null
               ? `Opening the envelope · Pick ${drawingPick} of ${total}`
-              : spotlight === null
-                ? 'Start with the No. 1 pick'
-                : `Next up: Pick #${nextPickNumber} · ${remaining} left`}
+              : autoRunning
+                ? `${revealedCount} of ${total} picks revealed · next envelope coming up`
+                : spotlight === null
+                  ? 'Run the full lottery or reveal one pick at a time'
+                  : `${revealedCount} of ${total} picks set · ${remaining} left`}
           </span>
         </div>
         <div class="hs-lot-actions-buttons">
-          <Button
-            tone="primary"
-            size="md"
-            loading={revealPending === 'one'}
-            disabled={actionsBusy}
-            onclick={() => onreveal('one')}
-          >
-            {#if revealPending !== 'one'}
-              <Ticket size={15} aria-hidden="true" />
-            {/if}
-            {revealedCount === 0 ? 'Reveal No. 1 pick' : `Reveal pick #${nextPickNumber}`}
-          </Button>
-          <Button
-            tone="secondary"
-            size="md"
-            loading={revealPending === 'all'}
-            disabled={actionsBusy}
-            onclick={() => onreveal('all')}
-          >
-            {#if revealPending !== 'all'}
+          {#if drawingPick !== null || autoRunning}
+            <Button
+              tone="secondary"
+              size="md"
+              loading={skipping}
+              disabled={skipping}
+              onclick={onskip}
+            >
+              {#if !skipping}
+                <FastForward size={15} aria-hidden="true" />
+              {/if}
+              Skip to final order
+            </Button>
+          {:else}
+            <Button tone="primary" size="md" disabled={skipping} onclick={onauto}>
               <ChevronsRight size={16} aria-hidden="true" />
-            {/if}
-            {revealedCount === 0 ? `Reveal all ${total}` : `Reveal remaining ${remaining}`}
-          </Button>
+              {revealedCount === 0 ? 'Run lottery' : 'Resume lottery'}
+            </Button>
+            <Button tone="secondary" size="md" disabled={skipping} onclick={onstep}>
+              <Ticket size={15} aria-hidden="true" />
+              {revealedCount === 0 ? 'Reveal pick #1' : `Reveal pick #${nextPickNumber}`}
+            </Button>
+            <Button tone="ghost" size="md" loading={skipping} disabled={skipping} onclick={onskip}>
+              {#if !skipping}
+                <FastForward size={15} aria-hidden="true" />
+              {/if}
+              Skip to final order
+            </Button>
+          {/if}
         </div>
       {:else}
         <div class="hs-lot-actions-copy">
-          <span class="hs-lot-actions-label">Lottery complete</span>
+          <span class="hs-lot-actions-label">Final order locked</span>
           <span class="hs-lot-actions-hint">
-            All {total} picks are locked in. Meet the class before the draft opens.
+            All {total} picks are set. Review the final lottery order, then meet the class.
           </span>
         </div>
         <div class="hs-lot-actions-buttons">
@@ -811,6 +831,7 @@
             <Check size={14} strokeWidth={3} aria-hidden="true" />
             All {total} picks set
           </span>
+          <Button tone="secondary" size="md" onclick={onresults}>View results</Button>
           <Button tone="primary" size="md" onclick={oncontinue}>
             Meet the top five
             <ArrowRight size={15} aria-hidden="true" />
@@ -823,7 +844,9 @@
   <div class="hs-lottery-order" aria-label="Lottery order board">
     <div class="hs-lottery-order-head">
       <div class="hs-order-heading">
-        <span class="hs-order-kicker">Lottery order</span>
+        <span class="hs-order-kicker">
+          {complete ? 'Final lottery order' : 'Lottery order'}
+        </span>
         <span class="hs-order-count">
           <strong>{revealedCount}</strong> / {total} revealed
         </span>

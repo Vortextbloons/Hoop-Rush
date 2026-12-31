@@ -106,6 +106,9 @@
     ).length,
   );
   const liveOfferCount = $derived(liveHotSeatIncomingOffers(run).length);
+  const primaryBusyLabel = $derived(
+    controller.busy && controller.busyIsPrimaryAction ? controller.busyLabel : null,
+  );
   const variant = $derived(variantOfRun(run));
   const brand = $derived(brandOfRun(run));
   const ownerPressure = $derived(showsOwnerPressure(variant));
@@ -287,7 +290,12 @@
           <span class="hidden sm:inline">{ownerPressure ? 'Wall' : 'Saves'}</span>
         </Button>
 
-        <Button size="sm" tone="secondary" onclick={() => controller.setWireOpen(true)}>
+        <Button
+          size="sm"
+          tone="secondary"
+          class="hs-shell-wire"
+          onclick={() => controller.setWireOpen(true)}
+        >
           <Newspaper size={14} aria-hidden="true" />
           <span>Wire</span>
           {#if wireBadgeCount > 0}
@@ -333,11 +341,9 @@
               loading={controller.busy}
               onclick={() => primaryAction?.run()}
             >
-              {#key controller.busy && controller.busyLabel ? controller.busyLabel : primaryAction.label}
+              {#key primaryBusyLabel ?? primaryAction.label}
                 <span class="hs-enter-fast">
-                  {controller.busy && controller.busyLabel
-                    ? controller.busyLabel
-                    : primaryAction.label}
+                  {primaryBusyLabel ?? primaryAction.label}
                 </span>
               {/key}
             </Button>
@@ -514,7 +520,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: 0.95rem;
     color: var(--hs-muted);
     font-size: 0.8rem;
   }
@@ -524,10 +530,6 @@
     justify-content: space-between;
     gap: 0.4rem;
     width: 9.2rem;
-    padding: 0.3rem 0.7rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.3rem;
-    background: rgb(243 241 235 / 0.05);
   }
   .hs-shell-record-value {
     color: var(--hs-ink);
@@ -549,10 +551,6 @@
     display: inline-flex;
     align-items: center;
     gap: 0.6rem;
-    padding: 0.3rem 0.7rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.3rem;
-    background: rgb(243 241 235 / 0.05);
   }
   .hs-payroll-id {
     display: grid;
@@ -607,9 +605,6 @@
     align-items: center;
     gap: 0.3rem;
     min-height: 2rem;
-    padding: 0.3rem 0.65rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 999px;
     font-size: 0.78rem;
     font-weight: 700;
   }
@@ -620,7 +615,6 @@
     white-space: nowrap;
   }
   .hs-shell-deadline[data-urgent='true'] {
-    border-color: rgb(239 77 77 / 0.45);
     color: #fca5a5;
   }
   .hs-shell-deadline-muted {
@@ -723,6 +717,21 @@
   }
   .hs-shell-actions :global(.hs-sim-pref) {
     min-width: 7.4rem;
+    border-color: color-mix(in oklab, var(--hs-rim) 45%, transparent);
+    color: var(--hs-rim-text);
+  }
+  .hs-shell-actions :global(.hs-sim-pref[aria-pressed='true']) {
+    border-color: color-mix(in oklab, var(--hs-rim) 70%, transparent);
+    background: color-mix(in oklab, var(--hs-rim) 22%, transparent);
+    color: #fff;
+  }
+  .hs-shell-actions :global(.hs-shell-wire) {
+    border-color: color-mix(in oklab, var(--hs-gold) 55%, transparent);
+    background: color-mix(in oklab, var(--hs-gold) 16%, transparent);
+    color: var(--hs-gold-bright);
+  }
+  .hs-shell-actions :global(.hs-shell-wire:hover:not(:disabled)) {
+    background: color-mix(in oklab, var(--hs-gold) 24%, transparent);
   }
   .hs-shell-actions :global(.hs-shell-primary) {
     min-width: 7.75rem;
@@ -750,6 +759,9 @@
     .hs-shell-actions {
       justify-content: flex-start;
       width: 100%;
+      margin-left: 0;
+    }
+    .hs-shell-sim-cluster {
       margin-left: 0;
     }
   }

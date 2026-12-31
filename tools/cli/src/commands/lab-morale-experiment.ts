@@ -993,6 +993,14 @@ export interface MoodShiftRow {
   readonly freeThrowRatePct: number;
   readonly teamWins: number;
   readonly teamLosses: number;
+  readonly teamPointsPerGame: number;
+  readonly teamOpponentPointsPerGame: number;
+  readonly teamOffRtg: number;
+  readonly teamDefRtg: number;
+  readonly teamNetRtg: number;
+  readonly teammatePointsPerGame: number;
+  readonly teamAssistsPerGame: number;
+  readonly teamTurnoversPerGame: number;
 }
 
 interface ProbeStats {
@@ -1093,6 +1101,23 @@ function runMoodProbe(input: {
     const probeGames = state.season.games.slice(gamesBefore);
     const records = blockTeamRecords(probeGames);
     const teamRecord = records.get(focal.teamId) ?? { wins: 0, losses: 0 };
+    const teamGames = teamRecord.wins + teamRecord.losses;
+    const teamPoints = teamRows.reduce((sum, entry) => sum + entry.points, 0);
+    const teamOpponentPoints = probeGames.reduce((sum, game) => {
+      if (game.homeTeamId === focal.teamId) return sum + game.awayPoints;
+      if (game.awayTeamId === focal.teamId) return sum + game.homePoints;
+      return sum;
+    }, 0);
+    const teamFga = teamRows.reduce((sum, entry) => sum + entry.fga, 0);
+    const teamFta = teamRows.reduce((sum, entry) => sum + entry.fta, 0);
+    const teamOreb = teamRows.reduce((sum, entry) => sum + entry.offRebounds, 0);
+    const teamTov = teamRows.reduce((sum, entry) => sum + entry.turnovers, 0);
+    const teamPossEstimate = Math.max(1, teamFga + 0.44 * teamFta - teamOreb + teamTov);
+    const teammatePoints = teamRows
+      .filter((entry) => entry.playerId !== focal.playerId)
+      .reduce((sum, entry) => sum + entry.points, 0);
+    const teamOffRtg = (teamPoints / teamPossEstimate) * 100;
+    const teamDefRtg = (teamOpponentPoints / teamPossEstimate) * 100;
     const minutes = stats.games === 0 ? 0 : stats.seconds / 60 / stats.games;
     rows.push({
       condition: condition.label,
@@ -1113,6 +1138,17 @@ function runMoodProbe(input: {
       freeThrowRatePct: stats.fga === 0 ? 0 : round1((stats.fta / stats.fga) * 1000) / 10,
       teamWins: teamRecord.wins,
       teamLosses: teamRecord.losses,
+      teamPointsPerGame: teamGames === 0 ? 0 : round1(teamPoints / teamGames),
+      teamOpponentPointsPerGame: teamGames === 0 ? 0 : round1(teamOpponentPoints / teamGames),
+      teamOffRtg: round1(teamOffRtg),
+      teamDefRtg: round1(teamDefRtg),
+      teamNetRtg: round1(teamOffRtg - teamDefRtg),
+      teammatePointsPerGame: teamGames === 0 ? 0 : round1(teammatePoints / teamGames),
+      teamAssistsPerGame:
+        teamGames === 0
+          ? 0
+          : round1(teamRows.reduce((sum, entry) => sum + entry.assists, 0) / teamGames),
+      teamTurnoversPerGame: teamGames === 0 ? 0 : round1(teamTov / teamGames),
     });
   }
   return { focal, rows };
@@ -1380,6 +1416,14 @@ const moodShiftRowSchema = z.object({
   freeThrowRatePct: z.number(),
   teamWins: z.number().int().nonnegative(),
   teamLosses: z.number().int().nonnegative(),
+  teamPointsPerGame: z.number(),
+  teamOpponentPointsPerGame: z.number(),
+  teamOffRtg: z.number(),
+  teamDefRtg: z.number(),
+  teamNetRtg: z.number(),
+  teammatePointsPerGame: z.number(),
+  teamAssistsPerGame: z.number(),
+  teamTurnoversPerGame: z.number(),
 });
 
 const tradeEventSchema = z.object({
@@ -1593,10 +1637,10 @@ export function labMoraleExperiment(args: LabMoraleExperimentArgs = {}): CliRepo
     'Method: same seeded initial league cloned into both arms. Baseline = shipped derived morale + shipped patience, no nudges. Experimental = persisted mood/chemistry (10-slot blocks), identity-shaped inertia, <=5-point decision-rating nudges (<=2 defensive), and a mood-driven demand pipeline feeding the shipped patience/market machinery (finder-measured return ratios report the demand leverage discount). Mood nudges are removed from true ratings after every block (injury wear kept).',
     '',
     `BOX-SCORE MOOD SHIFT — ${probe.focal.displayName} (${probe.focal.teamId}, ${String(Math.round(probe.focal.summaryRatings.overallRating))} OVR), forced mood, teammates/chemistry held neutral, ${String(probeSlots)} schedule slots per condition`,
-    '  Condition | Mood | G | MPG | PTS/36 | TS% | eFG% | AST/TOV | USG% | 3PA% | FTr | Team W-L',
+    '  Condition | Mood | G | MPG | PTS/36 | TS% | eFG% | AST/TOV | USG% | 3PA% | FTr | Team W-L | Team PPG | Opp PPG | ORtg | DRtg | NetRtg | Teammate PPG | Team AST | Team TOV',
     ...probe.rows.map(
       (row) =>
-        `  ${row.condition} | ${String(row.mood)} | ${String(row.games)} | ${row.minutesPerGame.toFixed(1)} | ${row.pointsPer36.toFixed(1)} | ${fmtPct(row.trueShootingPct)} | ${fmtPct(row.effectiveFgPct)} | ${row.assistToTurnover === null ? 'n/a' : row.assistToTurnover.toFixed(2)} | ${fmtPct(row.usageSharePct)} | ${fmtPct(row.threePointAttemptRatePct)} | ${fmtPct(row.freeThrowRatePct)} | ${String(row.teamWins)}-${String(row.teamLosses)}`,
+        `  ${row.condition} | ${String(row.mood)} | ${String(row.games)} | ${row.minutesPerGame.toFixed(1)} | ${row.pointsPer36.toFixed(1)} | ${fmtPct(row.trueShootingPct)} | ${fmtPct(row.effectiveFgPct)} | ${row.assistToTurnover === null ? 'n/a' : row.assistToTurnover.toFixed(2)} | ${fmtPct(row.usageSharePct)} | ${fmtPct(row.threePointAttemptRatePct)} | ${fmtPct(row.freeThrowRatePct)} | ${String(row.teamWins)}-${String(row.teamLosses)} | ${row.teamPointsPerGame.toFixed(1)} | ${row.teamOpponentPointsPerGame.toFixed(1)} | ${row.teamOffRtg.toFixed(1)} | ${row.teamDefRtg.toFixed(1)} | ${row.teamNetRtg.toFixed(1)} | ${row.teammatePointsPerGame.toFixed(1)} | ${row.teamAssistsPerGame.toFixed(1)} | ${row.teamTurnoversPerGame.toFixed(1)}`,
     ),
     '',
     'DRAMA FUNNEL & TRADE-DEMAND AUDIT',

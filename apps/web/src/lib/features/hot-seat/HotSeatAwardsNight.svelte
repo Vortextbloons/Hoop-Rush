@@ -1,14 +1,26 @@
 <script lang="ts">
   import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
-  import { ChevronLeft, ChevronRight, Crown, Sparkles, Star, Trophy } from '@lucide/svelte';
+  import {
+    ChevronLeft,
+    ChevronRight,
+    Crown,
+    FastForward,
+    Pause,
+    Play,
+    Sparkles,
+    Star,
+    Trophy,
+  } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import HotSeatAwardTeams from './HotSeatAwardTeams.svelte';
+  import HotSeatAwardsRecapDialog from './HotSeatAwardsRecapDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     archiveToAwardsView,
+    awardsNightSlideHoldMs,
     buildAwardsNightSlides,
     markAwardsNightSeen,
     parseStatChips,
@@ -263,12 +275,15 @@
     readonly seasonKey: string;
     readonly view: HotSeatAwardsView;
     readonly hasChampion: boolean;
+    readonly championTeamId: string | null;
     readonly isReplay: boolean;
     readonly isArchive: boolean;
     readonly slides: readonly AwardsNightSlide[];
   }
 
   let open = $state(false);
+  let recapOpen = $state(false);
+  let autoPlay = $state(false);
   let slideIndex = $state(0);
   let presentation = $state.raw<ActivePresentation | null>(null);
 
@@ -323,6 +338,7 @@
     readonly seasonKey: string;
     readonly view: HotSeatAwardsView;
     readonly hasChampion: boolean;
+    readonly championTeamId: string | null;
     readonly isReplay: boolean;
     readonly isArchive: boolean;
   }): void {
@@ -340,12 +356,14 @@
       slides,
     };
     slideIndex = 0;
+    recapOpen = false;
+    autoPlay = true;
     open = true;
   }
 
   // Auto-open once per (runId, seasonKey) right when regular season finishes and playoffs begin with 0 games played.
   $effect(() => {
-    if (suppressed || open) return;
+    if (suppressed || open || recapOpen) return;
     const autoKey = `${run.runId}:${run.seasonKey}`;
     if (handledAutoKeys.has(autoKey)) return;
     const liveView = resolveHotSeatAwardsView(run);
@@ -356,6 +374,7 @@
       seasonKey: run.seasonKey,
       view: liveView,
       hasChampion: false,
+      championTeamId: null,
       isReplay: false,
       isArchive: false,
     });
@@ -376,6 +395,7 @@
         seasonKey: run.seasonKey,
         view: liveView,
         hasChampion: hasChamp,
+        championTeamId: hasChamp ? (run.playoffs?.championTeamId ?? null) : null,
         isReplay: true,
         isArchive: false,
       });
@@ -388,17 +408,46 @@
         seasonKey: archive.seasonKey,
         view: archiveToAwardsView(archive),
         hasChampion: archive.championTeamId !== null,
+        championTeamId: archive.championTeamId ?? null,
         isReplay: true,
         isArchive: true,
       });
     }
   });
 
+  function finishCeremony(): void {
+    if (presentation === null) return;
+    if (!presentation.isArchive) {
+      markAwardsNightSeen(run.runId, presentation.seasonKey);
+    }
+    autoPlay = false;
+    recapOpen = true;
+  }
+
   function closePresentation(): void {
     if (presentation !== null && !presentation.isArchive) {
       markAwardsNightSeen(run.runId, presentation.seasonKey);
     }
+    autoPlay = false;
     open = false;
+    recapOpen = false;
+  }
+
+  function closeRecap(): void {
+    if (presentation !== null && !presentation.isArchive) {
+      markAwardsNightSeen(run.runId, presentation.seasonKey);
+    }
+    autoPlay = false;
+    recapOpen = false;
+    open = false;
+  }
+
+  function replayFromRecap(): void {
+    if (presentation === null) return;
+    recapOpen = false;
+    slideIndex = 0;
+    autoPlay = true;
+    open = true;
   }
 
   function handleOpenChange(next: boolean): void {
@@ -406,16 +455,28 @@
   }
 
   function nextSlide(): void {
+    autoPlay = false;
     if (isLast) {
-      closePresentation();
+      finishCeremony();
       return;
     }
     slideIndex += 1;
   }
 
   function prevSlide(): void {
+    autoPlay = false;
     if (isFirst) return;
     slideIndex -= 1;
+  }
+
+  function goToSlide(index: number): void {
+    if (index < 0 || index >= totalSlides) return;
+    autoPlay = false;
+    slideIndex = index;
+  }
+
+  function toggleAutoPlay(): void {
+    autoPlay = !autoPlay;
   }
 
   function handleKeydown(event: KeyboardEvent): void {
@@ -428,6 +489,20 @@
       prevSlide();
     }
   }
+
+  // Drives the ceremony automatically; any manual step pauses auto-play.
+  $effect(() => {
+    if (!open || !autoPlay || presentation === null || currentSlide === null) return;
+    const hold = awardsNightSlideHoldMs(currentSlide);
+    const timer = setTimeout(() => {
+      if (isLast) {
+        finishCeremony();
+        return;
+      }
+      slideIndex += 1;
+    }, hold);
+    return () => clearTimeout(timer);
+  });
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -439,7 +514,7 @@
   size="xl"
   contentClass="hs-dialog hs-theme hs-awards-night-dialog"
   overlayClass="hs-awards-night-overlay"
-  closeLabel="Skip Awards Night"
+  closeLabel="Dismiss Awards Night"
   showClose={false}
 >
   {#snippet header()}
@@ -459,9 +534,12 @@
             <Badge tone="neutral">Replay</Badge>
           {/if}
         </div>
-        <Button size="sm" tone="ghost" onclick={closePresentation}>
-          {isLast ? 'Close' : 'Skip'}
-        </Button>
+        {#if !isLast}
+          <Button size="sm" tone="ghost" onclick={finishCeremony}>
+            <FastForward size={14} aria-hidden="true" />
+            Skip to recap
+          </Button>
+        {/if}
       </div>
 
       <ol class="hs-ceremony-progress" aria-label="Awards Night progress">
@@ -473,7 +551,7 @@
               data-state={idx < slideIndex ? 'done' : idx === slideIndex ? 'current' : 'upcoming'}
               aria-label={`Go to ${slide.label} (${idx + 1} of ${totalSlides})`}
               aria-current={idx === slideIndex ? 'step' : undefined}
-              onclick={() => (slideIndex = idx)}
+              onclick={() => goToSlide(idx)}
             ></button>
           </li>
         {/each}
@@ -753,25 +831,56 @@
     {/key}
 
     <footer class="hs-ceremony-footer">
-      <Button size="sm" tone="secondary" disabled={isFirst} onclick={prevSlide}>
-        <ChevronLeft size={15} aria-hidden="true" />
-        Back
-      </Button>
-      <span class="font-mono text-xs font-semibold text-[var(--hs-muted)] tabular-nums">
+      <div class="hs-ceremony-footer-cluster">
+        <Button size="sm" tone="secondary" disabled={isFirst} onclick={prevSlide}>
+          <ChevronLeft size={15} aria-hidden="true" />
+          Back
+        </Button>
+        <Button size="sm" tone="secondary" aria-pressed={autoPlay} onclick={toggleAutoPlay}>
+          {#if autoPlay}
+            <Pause size={14} aria-hidden="true" />
+            Pause
+          {:else}
+            <Play size={14} aria-hidden="true" />
+            Auto-play
+          {/if}
+        </Button>
+      </div>
+      <span class="hs-ceremony-footer-status">
         {slideIndex + 1} / {totalSlides}
         <span class="hidden sm:inline"> · {currentSlide.label}</span>
       </span>
-      <Button size="sm" tone="primary" onclick={nextSlide}>
-        {#if isLast}
-          {presentation.isArchive ? 'Done' : 'Enter playoffs'}
-        {:else}
-          Next
-          <ChevronRight size={15} aria-hidden="true" />
-        {/if}
-      </Button>
+      <div class="hs-ceremony-footer-cluster hs-ceremony-footer-end">
+        <Button size="sm" tone="primary" onclick={nextSlide}>
+          {#if isLast}
+            View recap
+            <Trophy size={14} aria-hidden="true" />
+          {:else}
+            Next
+            <ChevronRight size={15} aria-hidden="true" />
+          {/if}
+        </Button>
+      </div>
     </footer>
   {/if}
 </DialogShell>
+
+{#if presentation !== null}
+  <HotSeatAwardsRecapDialog
+    open={recapOpen}
+    {run}
+    seasonKey={presentation.seasonKey}
+    view={presentation.view}
+    slides={presentation.slides}
+    championTeamId={presentation.championTeamId}
+    isReplay={presentation.isReplay}
+    isArchive={presentation.isArchive}
+    onOpenChange={(nextOpen) => {
+      if (!nextOpen) closeRecap();
+    }}
+    onreplay={replayFromRecap}
+  />
+{/if}
 
 <style>
   :global(.hs-awards-night-overlay) {
@@ -1120,21 +1229,15 @@
     z-index: 3;
     display: grid;
     place-items: center;
-    width: 27%;
+    width: 36%;
     aspect-ratio: 1;
     translate: -50% -50%;
-    border-radius: 999px;
-    background: radial-gradient(circle at 35% 30%, #fff3c9 0%, var(--hs-gold) 56%, #7a4f12 100%);
-    box-shadow:
-      0 0 0 2px rgb(0 0 0 / 0.38),
-      0 8px 22px rgb(230 179 75 / 0.5),
-      inset 0 1px 2px rgb(255 255 255 / 0.72);
     animation: hs-seal-pulse 2.4s ease-in-out 700ms infinite;
   }
 
   .hs-envelope-seal :global(.team-logo) {
-    width: 82%;
-    height: 82%;
+    width: 100%;
+    height: 100%;
     filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.55));
   }
 
@@ -1511,10 +1614,27 @@
 
   .hs-ceremony-footer {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.6rem 0.75rem;
     padding-top: 0.2rem;
+  }
+
+  .hs-ceremony-footer-cluster {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .hs-ceremony-footer-status {
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
   }
 
   .hs-ceremony-confetti {
@@ -1693,18 +1813,9 @@
     0%,
     100% {
       scale: 1;
-      box-shadow:
-        0 0 0 2px rgb(0 0 0 / 0.38),
-        0 8px 22px rgb(230 179 75 / 0.5),
-        inset 0 1px 2px rgb(255 255 255 / 0.72);
     }
     50% {
-      scale: 1.08;
-      box-shadow:
-        0 0 0 2px rgb(0 0 0 / 0.38),
-        0 10px 30px rgb(247 217 137 / 0.78),
-        0 0 0 10px rgb(230 179 75 / 0.12),
-        inset 0 1px 2px rgb(255 255 255 / 0.72);
+      scale: 1.06;
     }
   }
 
@@ -2087,6 +2198,11 @@
     .hs-ceremony-sparks i {
       width: 0.34rem;
       height: 0.7rem;
+    }
+
+    .hs-ceremony-footer-status {
+      order: -1;
+      flex: 1 1 100%;
     }
   }
 

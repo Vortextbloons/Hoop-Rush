@@ -79,6 +79,7 @@ export class HotSeatController {
   loaded = $state(false);
   busy = $state(false);
   busyLabel = $state<string | null>(null);
+  busyIsPrimaryAction = $state(false);
   batchSimulating = $state(false);
   simStopRequested = $state(false);
   saveStatus = $state<SaveIndicator>('idle');
@@ -620,7 +621,7 @@ export class HotSeatController {
     if (step === 1) {
       return this.dispatch(
         { type: 'advance-hot-seat-regular', slots: 1, record: true },
-        { busyLabel: 'Simming game…' },
+        { busyLabel: 'Simming game…', primary: true },
       );
     }
     return this.runRegularStepped(pacing.gamesPlayed + step);
@@ -819,7 +820,7 @@ export class HotSeatController {
         slots: step,
         ...(step === 1 ? { record: true } : {}),
       },
-      { busyLabel: 'Closing deadline & simming game…' },
+      { busyLabel: 'Closing deadline & simming game…', primary: true },
     );
   }
 
@@ -839,7 +840,7 @@ export class HotSeatController {
     if (this.run.phase !== 'playoffs') return false;
     return this.dispatch(
       { type: 'advance-hot-seat-playoffs', record: this.simPreference === 'stepped' },
-      { busyLabel: 'Simming playoff game…' },
+      { busyLabel: 'Simming playoff game…', primary: true },
     );
   }
 
@@ -900,7 +901,7 @@ export class HotSeatController {
     if (this.simPreference === 'quick') {
       return this.dispatch(
         { type: 'advance-hot-seat-playoffs', finish: true },
-        { busyLabel: 'Finishing playoffs…' },
+        { busyLabel: 'Finishing playoffs…', primary: true },
       );
     }
 
@@ -959,6 +960,7 @@ export class HotSeatController {
       readonly busyLabel?: string;
       readonly successPrefix?: string;
       readonly fromBatch?: boolean;
+      readonly primary?: boolean;
     } = {},
   ): Promise<boolean> {
     if (
@@ -973,6 +975,7 @@ export class HotSeatController {
     this.busy = true;
     this.playback = null;
     this.busyLabel = options.busyLabel ?? 'Saving move…';
+    this.busyIsPrimaryAction = options.primary === true || options.fromBatch === true;
     this.saveStatus = 'saving';
     this.error = null;
     try {
@@ -1026,6 +1029,7 @@ export class HotSeatController {
       if (!this.isDisposed()) {
         this.busy = false;
         this.busyLabel = null;
+        this.busyIsPrimaryAction = false;
       }
     }
   }

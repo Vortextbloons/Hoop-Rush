@@ -100,7 +100,7 @@ export const hotSeatStateSchema = z
     rolePromises: z.record(_idString, hotSeatRolePromiseSchema).optional(),
     /** Persisted mood/chemistry store; absent on legacy (derived-only) saves. */
     persistedMorale: hotSeatPersistedMoraleSchema.optional(),
-    /** Living-AI runtime memory for Franchise Universe runs (absent elsewhere). */
+    /** Living-AI runtime memory for living-managed runs (absent on historical/legacy saves). */
     livingAi: hotSeatLivingAiSnapshotSchema.optional(),
     tradeRumors: z.array(hotSeatTradeRumorSchema).max(60).default([]),
     incomingTradeOffers: z.array(hotSeatIncomingTradeOfferSchema).max(24).default([]),

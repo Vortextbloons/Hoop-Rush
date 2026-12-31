@@ -92,6 +92,8 @@ describe('persisted mood primitives', () => {
     expect(furious.tendencies.isolationRate ?? 0).toBeGreaterThan(8);
     expect(furious.tendencies.passRate ?? 0).toBeLessThan(-5);
     expect(furious.ratings.offensiveIq ?? 0).toBeLessThan(-1);
+    expect(furious.ratings.insideScoring ?? 0).toBeLessThan(0);
+    expect(furious.ratings.freeThrow ?? 0).toBeLessThan(0);
     expect(furious.ratings.defensiveIq ?? 0).toBeLessThan(0);
 
     const ecstatic = moodNudgeFor({ mood: 92, chemistry: 72 });

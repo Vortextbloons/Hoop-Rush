@@ -16,7 +16,7 @@ export interface HotSeatPrimaryAction {
 export function primaryActionFor(
   controller: HotSeatController,
   run: HotSeatState,
-): HotSeatPrimaryAction {
+): HotSeatPrimaryAction | null {
   const descriptor = hotSeatPhaseDescriptor(run.phase);
   switch (descriptor.primaryAction) {
     case 'regular-season': {
@@ -61,7 +61,7 @@ export function primaryActionFor(
           run: () =>
             void controller.dispatch(
               { type: 'run-hot-seat-draft' },
-              { busyLabel: 'Opening offseason…' },
+              { busyLabel: 'Opening offseason…', primary: true },
             ),
         };
       }
@@ -74,21 +74,15 @@ export function primaryActionFor(
         };
       }
       if (run.draft === null || run.draft.lotteryRevealCount < run.draft.lottery.reveal.length) {
-        return {
-          label: 'Reveal lottery',
-          run: () =>
-            void controller.dispatch(
-              { type: 'reveal-hot-seat-lottery', entries: 1 },
-              { busyLabel: 'Revealing lottery…' },
-            ),
-        };
+        // The lottery stage owns the draw controls (run, one-by-one, skip).
+        return null;
       }
       return {
         label: 'Auto-draft rest',
         run: () =>
           void controller.dispatch(
             { type: 'run-hot-seat-draft' },
-            { busyLabel: 'Completing draft…' },
+            { busyLabel: 'Completing draft…', primary: true },
           ),
       };
     case 'offseason': {
@@ -116,7 +110,7 @@ export function primaryActionFor(
             run: () =>
               void controller.dispatch(
                 { type: 'advance-hot-seat-offseason' },
-                { busyLabel: 'Opening progression…' },
+                { busyLabel: 'Opening progression…', primary: true },
               ),
           };
         case 'open-offseason':
@@ -132,7 +126,7 @@ export function primaryActionFor(
             run: () =>
               void controller.dispatch(
                 { type: 'start-hot-seat-offseason' },
-                { busyLabel: 'Opening offseason…' },
+                { busyLabel: 'Opening offseason…', primary: true },
               ),
           };
         case 'auto-complete':
@@ -141,7 +135,7 @@ export function primaryActionFor(
             run: () =>
               void controller.dispatch(
                 { type: 'advance-hot-seat-offseason' },
-                { busyLabel: 'Completing offseason…' },
+                { busyLabel: 'Completing offseason…', primary: true },
               ),
           };
       }
@@ -152,7 +146,7 @@ export function primaryActionFor(
         run: () =>
           void controller.dispatch(
             { type: 'advance-hot-seat-progression' },
-            { busyLabel: 'Progressing league…' },
+            { busyLabel: 'Progressing league…', primary: true },
           ),
       };
     case 'next-season':
@@ -162,7 +156,7 @@ export function primaryActionFor(
         run: () =>
           void controller.dispatch(
             { type: 'advance-hot-seat-next-season' },
-            { busyLabel: 'Rolling to next season…' },
+            { busyLabel: 'Rolling to next season…', primary: true },
           ),
       };
   }

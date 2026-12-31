@@ -109,79 +109,90 @@ function advanceOneSlot(state: HotSeatState, commandNumber: number): HotSeatStat
   return outcome.state;
 }
 
-describe('in-game Franchise Universe living AI', () => {
-  test('is gated to open-ended Franchise Universe runs only', () => {
+describe('in-game living AI', () => {
+  test('is gated to living-managed MyNBA runs, excluding historical challenges', () => {
     const franchise = buildLeague('franchise');
     expect(createHotSeatFranchiseAiDriver(franchise)).not.toBeNull();
     expect(createHotSeatFranchiseAiDriver(buildLeague('fantasy-draft'))).not.toBeNull();
-    expect(createHotSeatFranchiseAiDriver(buildLeague('hot-seat'))).toBeNull();
-    expect(createHotSeatFranchiseAiDriver(buildLeague(undefined))).toBeNull();
+    expect(createHotSeatFranchiseAiDriver(buildLeague('hot-seat'))).not.toBeNull();
+    expect(createHotSeatFranchiseAiDriver(buildLeague(undefined))).not.toBeNull();
     expect(createHotSeatFranchiseAiDriver(buildLeague('historical'))).toBeNull();
   });
 
-  test('manages AI franchises, leaves the user team alone, and persists its snapshot', () => {
-    const initial = buildLeague('franchise');
-    const driver = createHotSeatFranchiseAiDriver(initial);
-    expect(driver).not.toBeNull();
-    if (driver === null) return;
-    expect(driver.allTeamsAi).toBe(false);
-    expect(driver.teamPlanFor(USER_TEAM)).toBeNull();
-    expect(driver.injuryRiskScaleFor(USER_TEAM)).toBeNull();
-    const userPlayer = initial.players.find((player) => player.teamId === USER_TEAM);
-    expect(userPlayer).toBeDefined();
-    if (userPlayer !== undefined) {
-      expect(
-        driver.trainingPlanFor({
-          state: initial,
-          teamId: USER_TEAM,
-          player: userPlayer,
-          isUser: true,
-        }),
-      ).toBeNull();
-    }
+  for (const variant of ['franchise', 'fantasy-draft', 'hot-seat', undefined] as const) {
+    test(`manages AI franchises, leaves the user team alone, and persists its snapshot (${variant ?? 'legacy'})`, () => {
+      const initial = buildLeague(variant);
+      const driver = createHotSeatFranchiseAiDriver(initial);
+      expect(driver).not.toBeNull();
+      if (driver === null) return;
+      expect(driver.allTeamsAi).toBe(false);
+      expect(driver.teamPlanFor(USER_TEAM)).toBeNull();
+      expect(driver.injuryRiskScaleFor(USER_TEAM)).toBeNull();
+      const userPlayer = initial.players.find((player) => player.teamId === USER_TEAM);
+      expect(userPlayer).toBeDefined();
+      if (userPlayer !== undefined) {
+        expect(
+          driver.trainingPlanFor({
+            state: initial,
+            teamId: USER_TEAM,
+            player: userPlayer,
+            isUser: true,
+          }),
+        ).toBeNull();
+      }
 
+      const next = advanceOneSlot(initial, 1);
+      expect(next.season.completedRegularSlots).toBe(1);
+      expect(next.livingAi?.version).toBe(1);
+      expect(next.livingAi?.seasonYear).toBe(next.seasonYear);
+      expect(next.livingAi?.plans.map((plan) => plan.teamId)).toEqual([OPP_TEAM]);
+      expect(() => hotSeatStateSchema.parse(next)).not.toThrow();
+      const reloaded = createHotSeatFranchiseAiDriver(next);
+      expect(reloaded?.teamPlanFor(OPP_TEAM)?.timeline).toBeDefined();
+      expect(reloaded?.teamPlanFor(USER_TEAM)).toBeNull();
+    });
+  }
+
+  for (const variant of ['franchise', 'hot-seat', undefined] as const) {
+    test(`resumes identically from the saved snapshot each slot (${variant ?? 'legacy'})`, () => {
+      const continuous = buildLeague(variant);
+      const reloaded = buildLeague(variant);
+      let continuousState = continuous;
+      let reloadedState = reloaded;
+      const continuousDriver = createHotSeatFranchiseAiDriver(continuous);
+      expect(continuousDriver).not.toBeNull();
+      if (continuousDriver === null) return;
+      const env: HotSeatCommandEnvironment = {
+        nowIso: NOW,
+        profile: DEFAULT_ERA_SIM_PROFILE,
+        context: createEngineContext(),
+      };
+      for (let slot = 1; slot <= 3; slot += 1) {
+        const command = {
+          type: 'advance-hot-seat-regular',
+          slots: 1,
+          commandId: commandIdSchema.parse(`cmd-cont-${String(slot)}`),
+          runId: continuousState.runId,
+          expectedRevision: continuousState.revision,
+        } as HotSeatCommand;
+        const outcome = applyHotSeatCommand(continuousState, command, {
+          ...env,
+          experiment: continuousDriver,
+        });
+        expect(outcome.result.status).toBe('accepted');
+        continuousState = outcome.state;
+        reloadedState = advanceOneSlot(reloadedState, slot);
+      }
+      expect(reloadedState.livingAi).toEqual(continuousState.livingAi);
+      expect(reloadedState.season.games).toEqual(continuousState.season.games);
+      expect(reloadedState.season.playerStats).toEqual(continuousState.season.playerStats);
+    });
+  }
+
+  test('keeps historical challenges free of living-AI plans', () => {
+    const initial = buildLeague('historical');
+    expect(createHotSeatFranchiseAiDriver(initial)).toBeNull();
     const next = advanceOneSlot(initial, 1);
-    expect(next.season.completedRegularSlots).toBe(1);
-    expect(next.livingAi?.version).toBe(1);
-    expect(next.livingAi?.seasonYear).toBe(next.seasonYear);
-    expect(next.livingAi?.plans.map((plan) => plan.teamId)).toEqual([OPP_TEAM]);
-    expect(() => hotSeatStateSchema.parse(next)).not.toThrow();
-    const reloaded = createHotSeatFranchiseAiDriver(next);
-    expect(reloaded?.teamPlanFor(OPP_TEAM)?.timeline).toBeDefined();
-    expect(reloaded?.teamPlanFor(USER_TEAM)).toBeNull();
-  });
-
-  test('resumes identically when the runtime is rebuilt from the saved snapshot each slot', () => {
-    const continuous = buildLeague('franchise');
-    const reloaded = buildLeague('franchise');
-    let continuousState = continuous;
-    let reloadedState = reloaded;
-    const continuousDriver = createHotSeatFranchiseAiDriver(continuous);
-    expect(continuousDriver).not.toBeNull();
-    if (continuousDriver === null) return;
-    const env: HotSeatCommandEnvironment = {
-      nowIso: NOW,
-      profile: DEFAULT_ERA_SIM_PROFILE,
-      context: createEngineContext(),
-    };
-    for (let slot = 1; slot <= 3; slot += 1) {
-      const command = {
-        type: 'advance-hot-seat-regular',
-        slots: 1,
-        commandId: commandIdSchema.parse(`cmd-cont-${String(slot)}`),
-        runId: continuousState.runId,
-        expectedRevision: continuousState.revision,
-      } as HotSeatCommand;
-      const outcome = applyHotSeatCommand(continuousState, command, {
-        ...env,
-        experiment: continuousDriver,
-      });
-      expect(outcome.result.status).toBe('accepted');
-      continuousState = outcome.state;
-      reloadedState = advanceOneSlot(reloadedState, slot);
-    }
-    expect(reloadedState.livingAi).toEqual(continuousState.livingAi);
-    expect(reloadedState.season.games).toEqual(continuousState.season.games);
-    expect(reloadedState.season.playerStats).toEqual(continuousState.season.playerStats);
+    expect(next.livingAi).toBeUndefined();
   });
 });

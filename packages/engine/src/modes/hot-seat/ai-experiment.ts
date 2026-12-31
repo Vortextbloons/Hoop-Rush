@@ -48,6 +48,7 @@ import {
 } from './roster.ts';
 import { compareIds, clamp, round1 } from './util.ts';
 import { hotSeatTradeRosterBoundsForPhase } from './trade-tools.ts';
+import { myNbaRunVariantOf } from './run-variant.ts';
 
 export const HOT_SEAT_TEAM_TIMELINES = [
   'all-in-contender',
@@ -317,7 +318,7 @@ export interface HotSeatAiExperimentRuntime extends HotSeatLabDriver {
   trainingIntensityFor(teamId: string): HotSeatTrainingIntensity | null;
   injuryRiskScaleFor(teamId: string): number | null;
   teamPlanFor(teamId: string): HotSeatTeamSeasonPlan | null;
-  /** Serializable living-AI memory for in-game Franchise Universe saves. */
+  /** Serializable living-AI memory for in-game living-managed saves. */
   snapshot(): HotSeatLivingAiSnapshot;
 }
 
@@ -325,9 +326,9 @@ export interface CreateHotSeatAiExperimentOptions {
   readonly initialState: HotSeatState;
   readonly mode: 'baseline' | 'living';
   readonly flags?: Partial<HotSeatLivingAiFlags>;
-  /** Lab default true keeps the nominal user team AI-controlled; in-game franchise sets false. */
+  /** Lab default true keeps the nominal user team AI-controlled; in-game runs set false. */
   readonly includeUserTeamAsAi?: boolean;
-  /** Persist snapshot back onto `state.livingAi` (in-game Franchise Universe). */
+  /** Persist snapshot back onto `state.livingAi` (in-game living-managed runs). */
   readonly persistSnapshot?: boolean;
   /** Resume in-game living runtime from the saved snapshot. */
   readonly snapshot?: HotSeatLivingAiSnapshot | null;
@@ -3490,14 +3491,16 @@ export function createHotSeatAiExperiment(
 }
 
 /**
- * In-game Franchise Universe driver: living-AI management for the other
- * franchises while the player's team remains user-controlled. State is
+ * In-game living-AI driver: manages the other franchises while the player's
+ * team remains user-controlled across standard Hot Seat, Franchise, and
+ * Fantasy Draft runs (including legacy saves with no explicit variant).
+ * One-season Historical challenges keep canonical AI behavior. State is
  * persisted on `state.livingAi` so reloads resume the same league story.
  */
 export function createHotSeatFranchiseAiDriver(
   initialState: HotSeatState,
 ): HotSeatAiExperimentRuntime | null {
-  if (initialState.variant !== 'franchise' && initialState.variant !== 'fantasy-draft') {
+  if (myNbaRunVariantOf(initialState) === 'historical') {
     return null;
   }
   return createHotSeatAiExperiment({

@@ -994,6 +994,15 @@
                 <FastForward size={14} aria-hidden="true" /> Sim series
               </Button>
             {/if}
+            <Button
+              tone="ghost"
+              size="sm"
+              loading={controller.busy}
+              disabled={controller.busy || controller.batchSimulating}
+              onclick={() => void controller.finishPlayoffs()}
+            >
+              <FastForward size={14} aria-hidden="true" /> Finish playoffs
+            </Button>
           {/if}
           <Button tone="ghost" size="sm" onclick={() => controller.setTab('league')}>
             Open League <ArrowRight size={13} aria-hidden="true" />

@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { HotSeatState } from '@hoop-rush/data-contracts';
   import { flip } from 'svelte/animate';
-  import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import HotSeatGameDay from './HotSeatGameDay.svelte';
@@ -13,9 +12,6 @@
   import {
     canOpenFrozenReport,
     isGoldGrade,
-    moodDotColor,
-    patienceBandLabel,
-    patienceBandTone,
     seatStatusLabel,
     seatStatusTone,
     showsOwnerPressure,
@@ -33,15 +29,6 @@
 
   const controller = useHotSeatController();
   const ownerPressure = $derived(showsOwnerPressure(variantOfRun(run)));
-
-  const patience = $derived(controller.patienceBoard);
-  const riskyPlayers = $derived(
-    patience === null
-      ? []
-      : patience.players.filter(
-          (player) => player.teamId === run.userTeamId && player.patience < 65,
-        ),
-  );
 </script>
 
 <div class="hs-overview" data-phase={run.phase}>
@@ -65,26 +52,6 @@
 
     <HotSeatOverviewStakes {run} />
   </div>
-
-  {#if riskyPlayers.length > 0}
-    <Alert tone="warning" title="Locker-room patience watch">
-      <div class="flex flex-wrap gap-3">
-        {#each riskyPlayers as player (player.playerId)}
-          <span class="inline-flex items-center gap-2 text-[0.8125rem]">
-            <span
-              class="hs-mood-dot"
-              style:background={moodDotColor(player.patience)}
-              aria-hidden="true"
-            ></span>
-            <strong class="text-[var(--hs-ink)]">{player.displayName}</strong>
-            <Badge tone={patienceBandTone(player.band)}>
-              {patienceBandLabel(player.band)} · {player.patience}
-            </Badge>
-          </span>
-        {/each}
-      </div>
-    </Alert>
-  {/if}
 
   {#if ownerPressure && run.seatAssessments.length > 0}
     <section class="hs-seat-log hs-deck" aria-label="Annual ownership reviews">
