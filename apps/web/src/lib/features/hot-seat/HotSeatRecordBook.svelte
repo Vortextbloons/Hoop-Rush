@@ -134,6 +134,7 @@
     aria-label="Franchise record wall"
     eyebrow="Franchise record book"
     title="Record wall"
+    description="All-time single-season and single-game marks from your franchise, combining archived seasons and the current campaign."
   >
     {#snippet actions()}
       <Badge tone={view.archivedSeasons > 0 ? 'accent' : 'neutral'}>

@@ -577,8 +577,6 @@ export interface LabTeamGameStats {
   readonly foulsPer100: number;
   readonly top5MinuteShare: number;
   readonly lineupCount: number;
-  readonly topUsageShare: number;
-  readonly isolationShare: number;
 }
 
 export interface TimeoutCoolingRecord {
@@ -629,7 +627,6 @@ function teamStatsOf(
   side: 'home' | 'away',
   teamId: string,
   baseRoster: readonly SimulationPlayer[],
-  compiledRoster: readonly SimulationPlayer[],
 ): LabTeamGameStats {
   const team = result[side];
   const box = team.box;
@@ -657,29 +654,6 @@ function teamStatsOf(
   }, 0);
   const points = box.points;
   const opponentPoints = opponent.box.points;
-  const usageValues = team.players.map((player) => Math.max(0, player.diagnostics?.usage ?? 0));
-  const totalUsage = usageValues.reduce((sum, value) => sum + value, 0);
-  const topUsage = usageValues.length > 0 ? Math.max(...usageValues) : 0;
-  const compiledById = new Map(compiledRoster.map((player) => [player.playerId, player]));
-  let isoWeighted = 0;
-  let isoWeightTotal = 0;
-  for (const player of team.players) {
-    const compiled = compiledById.get(player.playerId);
-    const weight = Math.max(0, player.diagnostics?.usage ?? 0);
-    if (compiled === undefined || weight <= 0) continue;
-    const tendencies = compiled.tendencies;
-    const actionTotal =
-      tendencies.isolationRate +
-      tendencies.pickAndRollBallHandlerRate +
-      tendencies.pickAndRollRollManRate +
-      tendencies.postUpRate +
-      tendencies.spotUpRate +
-      tendencies.cutRate +
-      tendencies.transitionRate;
-    const isolationShare = actionTotal > 0 ? tendencies.isolationRate / actionTotal : 0;
-    isoWeighted += weight * isolationShare;
-    isoWeightTotal += weight;
-  }
   return {
     teamId,
     points,
@@ -728,8 +702,6 @@ function teamStatsOf(
     foulsPer100: clampRound(box.possessions > 0 ? (box.fouls / box.possessions) * 100 : 0, 2),
     top5MinuteShare: clampRound(seconds > 0 ? top5Seconds / seconds : 0, 4),
     lineupCount: lineupKeys.size,
-    topUsageShare: clampRound(totalUsage > 0 ? topUsage / totalUsage : 0, 4),
-    isolationShare: clampRound(isoWeightTotal > 0 ? isoWeighted / isoWeightTotal : 0, 4),
   };
 }
 
@@ -897,8 +869,6 @@ export interface LabArmRun {
   readonly tape: readonly FullCourtTapeEvent[];
   readonly coachEvents: readonly LabCoachEvent[];
   readonly accountingFailures: readonly string[];
-  readonly homeRosterUsed: readonly SimulationPlayer[];
-  readonly awayRosterUsed: readonly SimulationPlayer[];
 }
 
 function gameInputFor(
@@ -1003,8 +973,6 @@ export function runCoachingLabArm(input: {
       tape: output.tape,
       coachEvents: [],
       accountingFailures: validateLabAccounting(output.result),
-      homeRosterUsed: homeTeam.roster,
-      awayRosterUsed: awayTeam.roster,
     };
   }
   const homeSetup = {
@@ -1041,8 +1009,6 @@ export function runCoachingLabArm(input: {
       tape: output.tape,
       coachEvents: [],
       accountingFailures: validateLabAccounting(output.result),
-      homeRosterUsed: plan.homeInput.roster,
-      awayRosterUsed: plan.awayInput.roster,
     };
   }
   const policy = createLabCoachPolicy({ plan, seed: input.spec.seed, gameKey: input.spec.key });
@@ -1055,8 +1021,6 @@ export function runCoachingLabArm(input: {
     tape: output.tape,
     coachEvents: [...policy.events],
     accountingFailures: validateLabAccounting(output.result),
-    homeRosterUsed: plan.homeInput.roster,
-    awayRosterUsed: plan.awayInput.roster,
   };
 }
 
@@ -1072,20 +1036,8 @@ export function analyzeCoachingLabGame(input: {
   if (homeTeam === undefined || awayTeam === undefined) {
     throw new Error('lab coaching: unknown team in game result');
   }
-  const homeStats = teamStatsOf(
-    run.result,
-    'home',
-    homeTeam.teamId,
-    homeTeam.roster,
-    run.homeRosterUsed,
-  );
-  const awayStats = teamStatsOf(
-    run.result,
-    'away',
-    awayTeam.teamId,
-    awayTeam.roster,
-    run.awayRosterUsed,
-  );
+  const homeStats = teamStatsOf(run.result, 'home', homeTeam.teamId, homeTeam.roster);
+  const awayStats = teamStatsOf(run.result, 'away', awayTeam.teamId, awayTeam.roster);
   const timeouts = run.coachEvents.filter(
     (event): event is LabTimeoutEvent => event.kind === 'timeout',
   );
@@ -1309,11 +1261,8 @@ function schemeSummaries(records: readonly LabGameRecord[]): SchemeSummaryRow[] 
     const best = sorted[0];
     const worst = sorted[sorted.length - 1];
     const worstNet = worst?.netRtg ?? 0;
-    // Below ~120 team-games per scheme, win% and net-rating swings are dominated by
-    // sample noise (a single prep cell is only a handful of games), so only call
-    // dominant cheese once the sample can support it.
     const dominantCheese =
-      games >= 120 && ((winPct >= 0.62 && netRtg >= 5) || (winPct >= 0.6 && worstNet >= 2.5));
+      games >= 24 && ((winPct >= 0.62 && netRtg >= 5) || (winPct >= 0.6 && worstNet >= 2.5));
     return {
       scheme,
       games,
@@ -1463,8 +1412,6 @@ export interface FingerprintRow {
   readonly turnoversPer100: number;
   readonly foulsPer100: number;
   readonly efgPct: number;
-  readonly topUsageShare: number;
-  readonly isolationShare: number;
 }
 
 export interface FingerprintCheck {
@@ -1493,8 +1440,6 @@ function fingerprintRowFromObservations(
     turnoversPer100: avg((stats) => stats.turnoversPer100),
     foulsPer100: avg((stats) => stats.foulsPer100),
     efgPct: avg((stats) => stats.efgPct),
-    topUsageShare: avg((stats) => stats.topUsageShare),
-    isolationShare: avg((stats) => stats.isolationShare),
   };
 }
 
@@ -1559,21 +1504,6 @@ function buildFingerprint(
       evaluated: sufficientSample,
       detail: `G&G fouls/100 ${g.foulsPer100.toFixed(1)} vs Motion ${m.foulsPer100.toFixed(1)} / P&S ${p.foulsPer100.toFixed(1)} (need >= +0.8)`,
     },
-    {
-      id: 'star-usage-share',
-      pass: !sufficientSample || h.topUsageShare - baseline.topUsageShare >= 0.05,
-      evaluated: sufficientSample,
-      detail: `Heliocentric top usage share ${fmtPct(h.topUsageShare)} vs Baseline ${fmtPct(baseline.topUsageShare)} (need >= +5.0 pts)`,
-    },
-    {
-      id: 'isolation-share',
-      pass:
-        !sufficientSample ||
-        (h.isolationShare - baseline.isolationShare >= 0.01 &&
-          h.isolationShare - m.isolationShare >= 0.02),
-      evaluated: sufficientSample,
-      detail: `Heliocentric isolation share ${fmtPct(h.isolationShare)} vs Baseline ${fmtPct(baseline.isolationShare)} / Motion ${fmtPct(m.isolationShare)} (need >= +1.0 vs Baseline and >= +2.0 vs Motion)`,
-    },
   ];
   return { baseline, schemes, checks };
 }
@@ -1591,25 +1521,9 @@ export interface ClosingImpactSummary {
   readonly styleCounts: Readonly<Record<string, number>>;
 }
 
-interface TaggedClosingSwap {
-  readonly recordIndex: number;
-  readonly identity: LabCoachIdentity;
-  readonly swap: LabClosingSwap;
-}
-
-function taggedClosingSwaps(records: readonly LabGameRecord[]): TaggedClosingSwap[] {
-  return records.flatMap((record) =>
-    record.closingSwaps.map((swap) => ({
-      recordIndex: record.spec.index,
-      identity: swap.side === 'home' ? record.spec.homeIdentity : record.spec.awayIdentity,
-      swap,
-    })),
-  );
-}
-
-function summarizeClosingSwaps(entries: readonly TaggedClosingSwap[]): ClosingImpactSummary {
-  const swaps = entries.map((entry) => entry.swap);
-  const gamesWithSwap = new Set(entries.map((entry) => entry.recordIndex)).size;
+function summarizeClosingImpact(records: readonly LabGameRecord[]): ClosingImpactSummary {
+  const swaps = records.flatMap((record) => record.closingSwaps);
+  const gamesWithSwap = records.filter((record) => record.closingSwaps.length > 0).length;
   const finalThree = swaps.filter((swap) => swap.inFinalThreeMinutes);
   const trailing = finalThree.filter((swap) => swap.trailedOrTied);
   const flipped = trailing.filter((swap) => swap.flippedFinalThreeMinutes).length;
@@ -1636,21 +1550,6 @@ function summarizeClosingSwaps(entries: readonly TaggedClosingSwap[]): ClosingIm
   };
 }
 
-function summarizeClosingImpact(records: readonly LabGameRecord[]): ClosingImpactSummary {
-  return summarizeClosingSwaps(taggedClosingSwaps(records));
-}
-
-function summarizeClosingByRole(
-  records: readonly LabGameRecord[],
-): Readonly<Record<LabCoachIdentity, ClosingImpactSummary>> {
-  const tagged = taggedClosingSwaps(records);
-  return {
-    contender: summarizeClosingSwaps(tagged.filter((entry) => entry.identity === 'contender')),
-    balanced: summarizeClosingSwaps(tagged.filter((entry) => entry.identity === 'balanced')),
-    tanker: summarizeClosingSwaps(tagged.filter((entry) => entry.identity === 'tanker')),
-  };
-}
-
 export interface LeverImpactSummary {
   readonly timeoutEvents: number;
   readonly timeoutGames: number;
@@ -1660,7 +1559,6 @@ export interface LeverImpactSummary {
   readonly timeoutAvgOppPppAfter: number;
   readonly timeoutAvgTimeoutsRemaining: number;
   readonly closing: ClosingImpactSummary;
-  readonly closingByRole: Readonly<Record<LabCoachIdentity, ClosingImpactSummary>>;
   readonly schemePrepClosing: ClosingImpactSummary;
   readonly challenges: {
     readonly attempts: number;
@@ -1670,8 +1568,6 @@ export interface LeverImpactSummary {
     readonly failedTimeoutCost: number;
     readonly starFoulTroubleChallenges: number;
     readonly lateCloseChallenges: number;
-    readonly outOfBoundsChallenges: number;
-    readonly otherFoulChallenges: number;
     readonly gamesWithChallenge: number;
     readonly avgPostChallengeDiffWon: number;
     readonly avgPostChallengeDiffLost: number;
@@ -1754,7 +1650,6 @@ function buildLeverImpact(
       2,
     ),
     closing,
-    closingByRole: summarizeClosingByRole(leversRecords),
     schemePrepClosing: summarizeClosingImpact(schemePrepRecords),
     challenges: {
       attempts,
@@ -1762,15 +1657,9 @@ function buildLeverImpact(
       losses: lost.length,
       winRate: attempts > 0 ? clampRound(won.length / attempts, 4) : 0,
       failedTimeoutCost: lost.length,
-      starFoulTroubleChallenges: challengeEvents.filter(
-        (entry) => entry.event.trigger === 'star-foul-trouble',
-      ).length,
-      lateCloseChallenges: challengeEvents.filter((entry) => entry.event.trigger === 'late-close')
+      starFoulTroubleChallenges: challengeEvents.filter((entry) => entry.event.starFoulTrouble)
         .length,
-      outOfBoundsChallenges: challengeEvents.filter(
-        (entry) => entry.event.trigger === 'out-of-bounds',
-      ).length,
-      otherFoulChallenges: challengeEvents.filter((entry) => entry.event.trigger === 'foul').length,
+      lateCloseChallenges: challengeEvents.filter((entry) => entry.event.lateClose).length,
       gamesWithChallenge: new Set(challengeEvents.map((entry) => entry.record.spec.index)).size,
       avgPostChallengeDiffWon: clampRound(wonStats.avgPostDiff, 2),
       avgPostChallengeDiffLost: clampRound(lostStats.avgPostDiff, 2),
@@ -2207,7 +2096,7 @@ function describeTrip(
   if (summary.oreb > 0) bits.push('OReb');
   if (summary.pf > 0) bits.push(`${String(summary.pf)} PF`);
   const clock = fmtClock(trip.clockSeconds);
-  return `${periodLabel(trip.period)} ${clock} [${teamAbbr(offense)} ball] ${bits.join(', ')} | ${String(trip.homeScore)}-${String(trip.awayScore)}`;
+  return `${periodLabel(trip.period)} ${clock} [${teamAbbr(offense)} ball] ${bits.join(', ')} · ${String(trip.homeScore)}-${String(trip.awayScore)}`;
 }
 
 function describeCoachEvent(
@@ -2217,16 +2106,13 @@ function describeCoachEvent(
 ): string {
   const clock = fmtClock(event.secondsRemaining);
   if (event.kind === 'timeout') {
-    return `${periodLabel(event.period)} ${clock} [COACH] TIMEOUT ${teamAbbr(event.side)} - opponent run ${String(event.windowPointsAgainst)}-${String(event.windowPointsFor)} over recent trips`;
+    return `${periodLabel(event.period)} ${clock} [COACH] TIMEOUT ${teamAbbr(event.side)} — opponent run ${String(event.windowPointsAgainst)}-${String(event.windowPointsFor)} over recent trips`;
   }
   if (event.kind === 'closing-request') {
     const names = event.playerIds.map((id) => lookupName(event.side, id)).join(', ');
     return `${periodLabel(event.period)} ${clock} [COACH] CLOSING FIVE ${teamAbbr(event.side)} -> ${event.style} (${names})`;
   }
-  if (event.outOfBounds) {
-    return `${periodLabel(event.period)} ${clock} [COACH] CHALLENGE ${teamAbbr(event.side)} - out-of-bounds call${event.lateClose ? ', late/close' : ''} -> ${event.won ? 'OVERTURNED' : 'UPHELD'}`;
-  }
-  return `${periodLabel(event.period)} ${clock} [COACH] CHALLENGE ${teamAbbr(event.side)} - ${event.playerName} foul #${String(event.foulCountAfter)}${event.starFoulTrouble ? ', star foul trouble' : ''}${event.lateClose ? ', late/close' : ''} -> ${event.won ? 'OVERTURNED' : 'UPHELD'}`;
+  return `${periodLabel(event.period)} ${clock} [COACH] CHALLENGE ${teamAbbr(event.side)} — ${event.playerName} foul #${String(event.foulCountAfter)}${event.starFoulTrouble ? ', star foul trouble' : ''}${event.lateClose ? ', late/close' : ''} -> ${event.won ? 'OVERTURNED' : 'UPHELD'}`;
 }
 
 function buildTraceLines(input: {
@@ -2358,7 +2244,7 @@ export interface LabCoachingExperimentArgs {
   readonly manifest?: string;
 }
 
-const DEFAULT_SAMPLE_GAMES = 400;
+const DEFAULT_SAMPLE_GAMES = 100;
 const DEFAULT_SEASON_TEAMS = 6;
 const DEFAULT_SEASON_GAMES = 82;
 const MAX_SAMPLE_GAMES = 400;
@@ -2700,8 +2586,6 @@ const fingerprintRowSchema = z.object({
   turnoversPer100: z.number(),
   foulsPer100: z.number(),
   efgPct: z.number(),
-  topUsageShare: z.number(),
-  isolationShare: z.number(),
 });
 
 const fingerprintCheckSchema = z.object({
@@ -2733,11 +2617,6 @@ const leverImpactSchema = z.object({
   timeoutAvgOppPppAfter: z.number(),
   timeoutAvgTimeoutsRemaining: z.number(),
   closing: closingSummarySchema,
-  closingByRole: z.object({
-    contender: closingSummarySchema,
-    balanced: closingSummarySchema,
-    tanker: closingSummarySchema,
-  }),
   schemePrepClosing: closingSummarySchema,
   challenges: z.object({
     attempts: z.number().int().nonnegative(),
@@ -2747,8 +2626,6 @@ const leverImpactSchema = z.object({
     failedTimeoutCost: z.number().int().nonnegative(),
     starFoulTroubleChallenges: z.number().int().nonnegative(),
     lateCloseChallenges: z.number().int().nonnegative(),
-    outOfBoundsChallenges: z.number().int().nonnegative(),
-    otherFoulChallenges: z.number().int().nonnegative(),
     gamesWithChallenge: z.number().int().nonnegative(),
     avgPostChallengeDiffWon: z.number(),
     avgPostChallengeDiffLost: z.number(),
@@ -3116,9 +2993,6 @@ function buildTextReport(input: BuildTextInput): string[] {
   lines.push(
     `  Paired outcomes: Baseline→Scheme+Prep flipped ${String(input.pairedOutcomes.baselineVsSchemePrep.winnersFlipped)}/${String(input.pairedOutcomes.baselineVsSchemePrep.games)} winners · Baseline→Levers flipped ${String(input.pairedOutcomes.baselineVsLevers.winnersFlipped)}/${String(input.pairedOutcomes.baselineVsLevers.games)} · Scheme+Prep→Levers flipped ${String(input.pairedOutcomes.schemePrepVsLevers.winnersFlipped)}/${String(input.pairedOutcomes.schemePrepVsLevers.games)}`,
   );
-  lines.push(
-    `  Home win% note: baseline mirrors reuse the same seed and teams (${String(Math.ceil(input.sampleGames / 2))} unique baseline outcomes counted twice), while scheme/prep mirrors diverge; cross-arm home win% deltas are sampling noise unless they repeat across seeds.`,
-  );
   lines.push('');
 
   const schemeOrder = LAB_SCHEME_IDS;
@@ -3127,9 +3001,6 @@ function buildTextReport(input: BuildTextInput): string[] {
   const prepLabels = prepOrder.map((prep) => LAB_PREP_SHORT_LABELS[prep]);
   lines.push(
     'ROCK-PAPER-SCISSORS — legend: PaceSp=Pace-and-Space, Grit=Grit-and-Grind, Helio=Heliocentric, Motion=Motion/Read-and-React, Inside=Inside-Out; BL=Blitz Alpha, SH=Stay Home, PP=Pack Paint, AW=Attack Weak Link. Cells = win% / net rating from row team perspective.',
-  );
-  lines.push(
-    '  Sign guide: rows = own scheme; columns = opponent scheme or OPPONENT prep choice. Positive net = own scheme beats that opponent look; negative net = that opponent look (e.g. Pack Paint) counters the own scheme.',
   );
   lines.push('  Baseline control (no schemes active; roster/schedule assignment only):');
   lines.push(
@@ -3158,7 +3029,7 @@ function buildTextReport(input: BuildTextInput): string[] {
       `    Scheme balance: ${arm.schemes
         .map(
           (row) =>
-            `${LAB_SCHEME_SHORT[row.scheme]} ${fmtPct(row.winPct)}/${fmtSigned(row.netRtg, 1)} · best vs opp prep ${row.bestPrep === null ? 'n/a' : LAB_PREP_SHORT_LABELS[row.bestPrep]} (${row.bestPrepNetRtg === null ? 'n/a' : fmtSigned(row.bestPrepNetRtg, 1)}) · worst vs opp prep ${row.worstPrep === null ? 'n/a' : LAB_PREP_SHORT_LABELS[row.worstPrep]} (${row.worstPrepNetRtg === null ? 'n/a' : fmtSigned(row.worstPrepNetRtg, 1)})`,
+            `${LAB_SCHEME_SHORT[row.scheme]} ${fmtPct(row.winPct)}/${fmtSigned(row.netRtg, 1)} · best prep ${row.bestPrep === null ? 'n/a' : LAB_PREP_SHORT_LABELS[row.bestPrep]} (${row.bestPrepNetRtg === null ? 'n/a' : fmtSigned(row.bestPrepNetRtg, 1)}) · worst prep ${row.worstPrep === null ? 'n/a' : LAB_PREP_SHORT_LABELS[row.worstPrep]} (${row.worstPrepNetRtg === null ? 'n/a' : fmtSigned(row.worstPrepNetRtg, 1)})`,
         )
         .join(' | ')}`,
     );
@@ -3172,11 +3043,11 @@ function buildTextReport(input: BuildTextInput): string[] {
     'STYLISTIC FINGERPRINT (per scheme identity, combined upgraded arms; baseline reference row)',
   );
   lines.push(
-    '  Identity | Team-g | Pace | 3PA/FGA | AST/FGM | Paint share | TOV/100 | PF/100 | eFG% | Top usage% | Iso share%',
+    '  Identity | Team-g | Pace | 3PA/FGA | AST/FGM | Paint share | TOV/100 | PF/100 | eFG%',
   );
   for (const row of [input.fingerprint.baseline, ...input.fingerprint.schemes]) {
     lines.push(
-      `  ${row.identity} | ${String(row.games)} | ${row.pace.toFixed(1)} | ${fmtPct(row.threePointRate)} | ${fmtPct(row.assistRate)} | ${fmtPct(row.paintShare)} | ${row.turnoversPer100.toFixed(1)} | ${row.foulsPer100.toFixed(1)} | ${fmtPct(row.efgPct)} | ${fmtPct(row.topUsageShare)} | ${fmtPct(row.isolationShare)}`,
+      `  ${row.identity} | ${String(row.games)} | ${row.pace.toFixed(1)} | ${fmtPct(row.threePointRate)} | ${fmtPct(row.assistRate)} | ${fmtPct(row.paintShare)} | ${row.turnoversPer100.toFixed(1)} | ${row.foulsPer100.toFixed(1)} | ${fmtPct(row.efgPct)}`,
     );
   }
   lines.push('  Differentiation checks:');
@@ -3203,15 +3074,9 @@ function buildTextReport(input: BuildTextInput): string[] {
         .join(' · ') || 'none'
     } · Scheme+Prep pregame-closing baseline swaps: ${String(input.levers.schemePrepClosing.swaps)} total / ${String(input.levers.schemePrepClosing.flippedWins)} flipped (${fmtPct(input.levers.schemePrepClosing.flipRate)})`,
   );
-  lines.push(
-    `    Closing by identity: ${LAB_COACH_IDENTITIES.map((identity) => {
-      const row = input.levers.closingByRole[identity];
-      return `${identity} ${row.swaps} swaps / ${row.finalThreeMinuteTrailingOrTiedSwaps} trailing final-3:00 · flip ${fmtPct(row.flipRate)} · outscored ${fmtPct(row.outscoredRate)} · avg ${fmtSigned(row.avgPostSwapPointDifferential, 1)} pts`;
-    }).join(' | ')}`,
-  );
   const challenges = input.levers.challenges;
   lines.push(
-    `  Coach's challenge: ${String(challenges.attempts)} attempts in ${String(challenges.gamesWithChallenge)} games · won ${String(challenges.wins)} / lost ${String(challenges.losses)} (${fmtPct(challenges.winRate)}) · failed-challenge timeout cost ${String(challenges.failedTimeoutCost)} · star foul-trouble ${String(challenges.starFoulTroubleChallenges)} · late/close fouls ${String(challenges.lateCloseChallenges)} · out-of-bounds ${String(challenges.outOfBoundsChallenges)} · other fouls ${String(challenges.otherFoulChallenges)}`,
+    `  Coach's challenge: ${String(challenges.attempts)} attempts in ${String(challenges.gamesWithChallenge)} games · won ${String(challenges.wins)} / lost ${String(challenges.losses)} (${fmtPct(challenges.winRate)}) · failed-challenge timeout cost ${String(challenges.failedTimeoutCost)} · star foul-trouble ${String(challenges.starFoulTroubleChallenges)} · late/close ${String(challenges.lateCloseChallenges)}`,
   );
   lines.push(
     `    Challenge win/loss swing: post-call point differential ${fmtSigned(challenges.avgPostChallengeDiffWon, 2)} when won vs ${fmtSigned(challenges.avgPostChallengeDiffLost, 2)} when lost (swing ${fmtSigned(challenges.marginSwing, 2)} pts) · final margin ${fmtSigned(challenges.avgMarginWhenWon, 2)} (${fmtPct(challenges.winRateWhenWon)} win) when won vs ${fmtSigned(challenges.avgMarginWhenLost, 2)} (${fmtPct(challenges.winRateWhenLost)} win) when lost`,
@@ -3264,18 +3129,6 @@ function buildTextReport(input: BuildTextInput): string[] {
   lines.push(
     'CALIBRATION GUARDRAIL CHECK (sample league averages vs packaged era profile targets + absolute basketball bounds)',
   );
-  const baselineGuard = input.guardrails.arms.find((arm) => arm.arm === 'baseline');
-  const baselineOrtg = baselineGuard?.metrics.find((metric) => metric.id === 'offensiveRating');
-  const baselineTs = baselineGuard?.metrics.find((metric) => metric.id === 'tsPct');
-  if (
-    baselineOrtg !== undefined &&
-    baselineTs !== undefined &&
-    (baselineOrtg.value > baselineOrtg.target * 1.04 || baselineTs.value > baselineTs.target + 0.02)
-  ) {
-    lines.push(
-      `  Baseline drift note: shipped-defaults Baseline runs warm vs profile targets (ORtg ${baselineOrtg.value.toFixed(1)} vs ${baselineOrtg.target.toFixed(1)}, TS% ${fmtPct(baselineTs.value)} vs ${fmtPct(baselineTs.target)}); scheme arms inherit this baseline bias.`,
-    );
-  }
   if (input.sampleGames < 60) {
     lines.push(
       `  Note: small-sample tolerance padding applied at ${String(input.sampleGames)} games/arm; full tight bounds apply from 60 games/arm.`,

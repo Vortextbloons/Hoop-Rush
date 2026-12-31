@@ -388,9 +388,9 @@
         <div class="hs-health-range-ticks" aria-hidden="true">
           <span>Off</span>
           <span data-active={frequency <= 70 ? 'true' : undefined}>55 Arcade</span>
-          <span data-active={frequency > 70 && frequency <= 110 ? 'true' : undefined}>
-            100 Standard
-          </span>
+          <span data-active={frequency > 70 && frequency <= 110 ? 'true' : undefined}
+            >100 Standard</span
+          >
           <span data-active={frequency > 110 ? 'true' : undefined}>150 Max</span>
         </div>
         <p class="hs-health-note">{frequencyHint(frequency)}</p>
@@ -523,6 +523,9 @@
         >
           Medical chart
         </h3>
+        <p class="m-0 mt-1.5 max-w-prose text-sm leading-relaxed text-[var(--hs-muted)]">
+          Who can play, who needs rest, and who's coming back on a minutes limit.
+        </p>
       </div>
     </div>
 
@@ -625,9 +628,8 @@
               </span>
               {#if resting}
                 <div class="hs-rest-row">
-                  <Badge tone="accent">
-                    Resting until day {String(health?.restUntilDay ?? '')}
-                  </Badge>
+                  <Badge tone="accent">Resting until day {String(health?.restUntilDay ?? '')}</Badge
+                  >
                   <Button
                     tone="secondary"
                     disabled={controller.busy}

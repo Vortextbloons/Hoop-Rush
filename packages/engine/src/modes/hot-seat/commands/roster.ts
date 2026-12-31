@@ -133,7 +133,11 @@ export function handleSetCoaching(
   const schemeNote =
     command.schemeId === undefined
       ? []
-      : [command.schemeId === null ? 'Scheme cleared.' : `System: ${SCHEME_DEFINITIONS[command.schemeId].label}.`];
+      : [
+          command.schemeId === null
+            ? 'Scheme cleared.'
+            : `System: ${SCHEME_DEFINITIONS[command.schemeId].label}.`,
+        ];
   const prepNote =
     command.prepId === undefined
       ? []

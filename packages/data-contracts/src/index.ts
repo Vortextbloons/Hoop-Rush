@@ -62,6 +62,7 @@ export * from './historical-identity.ts';
 export * from './hot-seat-commands.ts';
 export * from './hot-seat-gameplay.ts';
 export * from './hot-seat-health.ts';
+export * from './hot-seat-living-ai.ts';
 export * from './hot-seat-worker.ts';
 export * from './hot-seat.ts';
 export * from './ids.ts';

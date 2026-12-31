@@ -72,7 +72,10 @@ function cpuTimelineForTeam(state: HotSeatState, teamId: string): FranchiseTimel
       strength: rosterStrength(rosterForTeam(state, team.teamId)),
     }))
     .sort((left, right) => right.strength - left.strength || compareIds(left.teamId, right.teamId));
-  const index = Math.max(0, ranked.findIndex((entry) => entry.teamId === teamId));
+  const index = Math.max(
+    0,
+    ranked.findIndex((entry) => entry.teamId === teamId),
+  );
   const percentile = ranked.length <= 1 ? 0.5 : index / (ranked.length - 1);
   if (percentile <= 0.18) return 'all-in-contender';
   if (percentile <= 0.42) return 'playoff-hopeful';
@@ -81,10 +84,7 @@ function cpuTimelineForTeam(state: HotSeatState, teamId: string): FranchiseTimel
   return 'full-tank';
 }
 
-export function hotSeatCoachingIdentityFor(
-  state: HotSeatState,
-  teamId: string,
-): CoachingIdentity {
+export function hotSeatCoachingIdentityFor(state: HotSeatState, teamId: string): CoachingIdentity {
   if (teamId === state.userTeamId) {
     return {
       label: 'Your coaching staff',

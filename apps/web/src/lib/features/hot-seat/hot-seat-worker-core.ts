@@ -31,6 +31,7 @@ import {
   buildHotSeatWireFeed,
   computeHotSeatStandings,
   createEngineContext,
+  createHotSeatFranchiseAiDriver,
   createMyNbaState,
   evaluateHotSeatDraftTrade,
   evaluateTradeProposal,
@@ -504,11 +505,13 @@ export class HotSeatWorkerCore {
       ? await this.catalogFor(request.catalogUrl)
       : undefined;
     this.throwIfCancelled(request.requestId);
+    const experiment = createHotSeatFranchiseAiDriver(state);
     const outcome = applyHotSeatCommand(state, command, {
       nowIso,
       profile,
       context: this.engineContext,
       ...(historicalCatalog === undefined ? {} : { historicalCatalog }),
+      ...(experiment === null ? {} : { experiment }),
     });
     const accepted = outcome.result.status === 'accepted';
     const stateToken = accepted

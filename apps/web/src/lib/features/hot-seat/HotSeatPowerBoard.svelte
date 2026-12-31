@@ -203,7 +203,7 @@
     title="Playoff odds"
     description={board.regularSeasonComplete
       ? 'Regular season complete — final seeding is locked.'
-      : `${board.remainingGames.toLocaleString()} games remaining · ${board.simulations.toLocaleString()} simulated seasons.`}
+      : `${board.remainingGames.toLocaleString()} games remaining · ${board.simulations.toLocaleString()} simulated seasons from roster strength and point differential.`}
   >
     {#snippet actions()}
       {#if userRow !== null}

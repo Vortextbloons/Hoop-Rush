@@ -1,34 +1,26 @@
 <script lang="ts">
-  import { Dialog } from 'bits-ui';
   import type {
     FranchiseId,
     HotSeatOffseasonFreeAgentView,
     HotSeatOffseasonOfferResult,
-    HotSeatPlayer,
     HotSeatRoleExpectation,
     HotSeatState,
-    HotSeatTeam,
     OffseasonContractOption,
     OffseasonContractType,
     PlayerId,
   } from '@hoop-rush/data-contracts';
   import {
     AlertTriangle,
-    ArrowLeftRight,
     ArrowRight,
     CalendarDays,
     CheckCircle2,
     Handshake,
-    Inbox,
-    Lock,
     Sparkles,
-    Tag,
     UserCheck,
     XCircle,
   } from '@lucide/svelte';
   import { OFFSEASON_HARD_CAP_LABELS, hotSeatContractLedger } from '@hoop-rush/engine';
   import CapBar from '#lib/components/CapBar.svelte';
-  import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -51,14 +43,8 @@
   import HotSeatProgressionPanel from './HotSeatProgressionPanel.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
   import HotSeatTradeRoom from './HotSeatTradeRoom.svelte';
   import HotSeatFrontOfficeAssets from './HotSeatFrontOfficeAssets.svelte';
-  import {
-    liveHotSeatIncomingOffers,
-    tradeMarketWindowOf,
-    type HotSeatTradeRoomView,
-  } from './hot-seat-trade.js';
   import { useHotSeatController } from './hot-seat-context.js';
   import {
     capPresentationForState,
@@ -83,7 +69,6 @@
     simulationDollarsFromDisplay,
     teamColorsOf,
     teamIdentityOf,
-    themeVarsForRun,
     userRosterOf,
     userTeamOf,
     waveLabel,
@@ -122,58 +107,6 @@
     userAssets.filter((asset) => asset.protection !== 'unprotected').length,
   );
   const roster = $derived(userRosterOf(run));
-  const incomingOfferCount = $derived(liveHotSeatIncomingOffers(run).length);
-  const marketWindow = $derived(
-    tradeMarketWindowOf({
-      phase: run.phase,
-      completedRegularSlots: run.season.completedRegularSlots,
-      tradeDeadlineSlot: run.header.tradeDeadlineSlot,
-    }),
-  );
-  const topTradePieces = $derived(
-    [...roster]
-      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)
-      .slice(0, 5),
-  );
-  const rivalSpotlight = $derived.by(() => {
-    const rivalTeam = [...run.teams]
-      .filter((entry) => entry.teamId !== run.userTeamId)
-      .sort((a, b) => a.displayName.localeCompare(b.displayName))[0];
-    if (rivalTeam === undefined) return null;
-    const rivalStar = [...run.players]
-      .filter((player) => player.teamId === rivalTeam.teamId)
-      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)[0];
-    return rivalStar === undefined ? null : { team: rivalTeam, player: rivalStar };
-  });
-
-  // The trade room is inline — one big screen under the hero band above.
-  // Hero actions switch its view or preselect a piece; scouting a rival and
-  // player profiles are pop-up modules over it, never a replacement for it.
-  let tradeView = $state<HotSeatTradeRoomView>('builder');
-  let focusPlayerRequest = $state<{ playerId: string; nonce: number } | null>(null);
-  let tradeRoomEl = $state<HTMLDivElement | null>(null);
-  let scoutingTeam = $state<HotSeatTeam | null>(null);
-  let profilePlayer = $state<HotSeatPlayer | null>(null);
-
-  function scrollTradeRoomIntoView(): void {
-    const reduce =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    tradeRoomEl?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-  }
-
-  function buildWithPlayer(playerId: string): void {
-    focusPlayerRequest = { playerId, nonce: (focusPlayerRequest?.nonce ?? 0) + 1 };
-    tradeView = 'builder';
-    scrollTradeRoomIntoView();
-  }
-
-  function makeTradePartner(teamId: string): void {
-    controller.openTradeWithTeam(teamId);
-    scoutingTeam = null;
-    tradeView = 'builder';
-    scrollTradeRoomIntoView();
-  }
   // Shared season-aware cap presentation: worker summary when cached for this
   // season, sync engine projection otherwise. Sim dollars throughout;
   // display conversion happens once at format time.
@@ -538,7 +471,9 @@
     <SegmentedControl
       label="Office section"
       value={section}
-      onchange={(next) => controller.setFrontOfficeSection(next)}
+      onchange={(next) => {
+        controller.setFrontOfficeSection(next);
+      }}
       options={sectionOptions}
     />
   </div>
@@ -546,239 +481,7 @@
   {#key section}
     <div class="hs-enter min-w-0">
       {#if section === 'trade'}
-        <section
-          class="hs-trade-launch hs-glass hs-glass-rim grid min-w-0 gap-3"
-          aria-label="Trade menu"
-        >
-          <div class="flex min-w-0 flex-wrap items-center justify-between gap-3">
-            <div class="min-w-0">
-              <p class="hs-kicker">Front office · {team.abbreviation}</p>
-              <h2
-                class="m-0 font-display text-xl leading-none font-extrabold uppercase sm:text-2xl"
-              >
-                Trade war room
-              </h2>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <Badge tone={deadline.open ? (deadline.urgent ? 'negative' : 'positive') : 'neutral'}>
-                {#if !deadline.open}<Lock size={11} class="mr-1" aria-hidden="true" />{/if}
-                {deadline.label}: {deadline.value}
-              </Badge>
-              <Badge tone={marketWindow.key === 'deadline-week' ? 'accent' : 'neutral'}>
-                {marketWindow.label}
-              </Badge>
-              {#if incomingOfferCount > 0}
-                <Badge tone="accent">{incomingOfferCount} offers</Badge>
-              {/if}
-            </div>
-          </div>
-
-          <div class="hs-trade-launch-showcase">
-            <div class="hs-trade-launch-lineup" role="group" aria-label="Your top trade assets">
-              {#each topTradePieces as player (player.playerId)}
-                <button
-                  type="button"
-                  class="hs-trade-launch-chip"
-                  title={`${player.displayName} · OVR ${player.summaryRatings.overallRating} · Add to trade builder`}
-                  aria-label={`Add ${player.displayName} to the trade builder`}
-                  onclick={() => buildWithPlayer(player.playerId)}
-                >
-                  <span class="hs-trade-launch-art">
-                    <PlayerPortrait
-                      playerId={player.playerId}
-                      displayName={player.displayName}
-                      descriptor={player.portrait}
-                      variant="cutout"
-                      frame="card"
-                      eager
-                    />
-                  </span>
-                  <span class="hs-trade-launch-ring">
-                    <RatingRing overall={player.summaryRatings.overallRating} size="xs" />
-                  </span>
-                  <strong>{player.displayName.split(' ').at(-1)}</strong>
-                </button>
-              {/each}
-            </div>
-
-            {#if rivalSpotlight !== null}
-              {@const rivalColors = teamColorsOf(rivalSpotlight.team.teamId)}
-              {@const rivalTeam = rivalSpotlight.team}
-              <div
-                class="hs-trade-launch-rival"
-                style={`--rival-primary:${rivalColors.primary};--rival-secondary:${rivalColors.secondary};`}
-              >
-                <div class="hs-trade-launch-rival-face">
-                  <PlayerPortrait
-                    playerId={rivalSpotlight.player.playerId}
-                    displayName={rivalSpotlight.player.displayName}
-                    descriptor={rivalSpotlight.player.portrait}
-                    variant="cutout"
-                    frame="thumb"
-                    eager
-                  />
-                </div>
-                <div class="min-w-0">
-                  <span class="hs-label">
-                    Across the table · {rivalSpotlight.team.abbreviation}
-                  </span>
-                  <strong class="hs-trade-launch-rival-name">
-                    {rivalSpotlight.player.displayName}
-                  </strong>
-                  <span class="hs-trade-launch-rival-meta">
-                    OVR {rivalSpotlight.player.summaryRatings.overallRating} ·
-                    {rivalSpotlight.team.displayName}
-                  </span>
-                  <Button
-                    size="sm"
-                    tone="secondary"
-                    class="mt-1.5"
-                    onclick={() => (scoutingTeam = rivalTeam)}
-                  >
-                    Scout roster
-                  </Button>
-                </div>
-              </div>
-            {/if}
-          </div>
-
-          <p class="hs-trade-launch-cue m-0">{marketWindow.detail}</p>
-        </section>
-
-        <div class="trade-layout">
-          <nav class="trade-rail hs-glass hs-glass-rim" aria-label="Trade room views">
-            <p class="hs-kicker trade-rail-title">Trade room</p>
-            <button
-              type="button"
-              class="trade-rail-btn"
-              data-active={tradeView === 'builder' || undefined}
-              aria-pressed={tradeView === 'builder'}
-              onclick={() => (tradeView = 'builder')}
-            >
-              <ArrowLeftRight size={16} aria-hidden="true" />
-              <span>Trade builder</span>
-            </button>
-            <button
-              type="button"
-              class="trade-rail-btn"
-              data-active={tradeView === 'shop' || undefined}
-              aria-pressed={tradeView === 'shop'}
-              onclick={() => (tradeView = 'shop')}
-            >
-              <Tag size={16} aria-hidden="true" />
-              <span>Shop a piece</span>
-            </button>
-            <button
-              type="button"
-              class="trade-rail-btn"
-              data-active={tradeView === 'incoming' || undefined}
-              aria-pressed={tradeView === 'incoming'}
-              onclick={() => (tradeView = 'incoming')}
-            >
-              <Inbox size={16} aria-hidden="true" />
-              <span>Offers</span>
-              {#if incomingOfferCount > 0}
-                <span class="trade-rail-count">{incomingOfferCount}</span>
-              {/if}
-            </button>
-          </nav>
-
-          <div bind:this={tradeRoomEl} class="trade-room-anchor min-w-0">
-            <HotSeatTradeRoom
-              {run}
-              view={tradeView}
-              onViewChange={(next) => (tradeView = next)}
-              {focusPlayerRequest}
-            />
-          </div>
-        </div>
-
-        <HotSeatPlayerProfileDialog
-          {run}
-          player={profilePlayer}
-          zLayer="top"
-          onClose={() => (profilePlayer = null)}
-        />
-
-        <DialogShell
-          open={scoutingTeam !== null}
-          onOpenChange={(open) => {
-            if (!open) scoutingTeam = null;
-          }}
-          size="lg"
-          layout="center"
-          zLayer="top"
-          closeLabel="Close team scouting"
-          contentClass="hs-root hs-theme hs-scout-dialog"
-          overlayClass="hs-dialog-overlay"
-        >
-          {#snippet header()}
-            {#if scoutingTeam !== null}
-              <div
-                class="flex min-w-0 items-center gap-3 pr-8"
-                data-scenario={run.header.scenarioId}
-                style={themeVarsForRun(run)}
-              >
-                <TeamLogo team={teamIdentityOf(scoutingTeam)} seasonKey={run.seasonKey} size="md" />
-                <div class="min-w-0">
-                  <Dialog.Title class="hs-heading m-0">{scoutingTeam.displayName}</Dialog.Title>
-                  <Dialog.Description class="m-0 mt-0.5 text-xs text-[var(--hs-muted)]">
-                    {scoutingTeam.abbreviation} · Tap a player for the full profile
-                  </Dialog.Description>
-                </div>
-              </div>
-            {:else}
-              <Dialog.Title class="sr-only">Team scouting</Dialog.Title>
-              <Dialog.Description class="sr-only">Team roster</Dialog.Description>
-            {/if}
-          {/snippet}
-
-          {#if scoutingTeam !== null}
-            {@const scoutId = scoutingTeam.teamId}
-            {@const scoutColors = teamColorsOf(scoutId)}
-            <div
-              class="grid min-w-0 gap-2 sm:grid-cols-2"
-              style={`${themeVarsForRun(run)}--team-primary:${scoutColors.primary};--team-secondary:${scoutColors.secondary};`}
-            >
-              {#each [...run.players]
-                .filter((player) => player.teamId === scoutId)
-                .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating) as player (player.playerId)}
-                <button
-                  type="button"
-                  class="hs-scout-row"
-                  aria-label={`View ${player.displayName} profile`}
-                  onclick={() => (profilePlayer = player)}
-                >
-                  <span class="hs-scout-face">
-                    <PlayerPortrait
-                      playerId={player.playerId}
-                      displayName={player.displayName}
-                      descriptor={player.portrait}
-                      variant="circle"
-                      eager
-                    />
-                  </span>
-                  <span class="min-w-0 flex-1 text-left">
-                    <strong class="hs-scout-name">{player.displayName}</strong>
-                    <span class="hs-scout-meta">
-                      {formatPositions([player.positions.primary])} · {formatMoneyForScenario(
-                        player.contract.salaryDollars,
-                        scenarioId,
-                      )}
-                    </span>
-                  </span>
-                  <RatingRing overall={player.summaryRatings.overallRating} size="xs" />
-                </button>
-              {/each}
-              <div class="flex flex-wrap items-center justify-end gap-2 pt-2 sm:col-span-2">
-                <Button size="sm" tone="ghost" onclick={() => (scoutingTeam = null)}>Close</Button>
-                <Button size="sm" tone="primary" onclick={() => makeTradePartner(scoutId)}>
-                  Make trade partner
-                </Button>
-              </div>
-            </div>
-          {/if}
-        </DialogShell>
+        <HotSeatTradeRoom {run} />
       {:else if section === 'transition'}
         <div class="grid min-w-0 gap-4">
           <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid gap-3">
@@ -790,6 +493,20 @@
                 >
                   {phaseLabel(run.phase)}
                 </h2>
+                <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
+                  {#if run.phase === 'lottery-and-draft'}
+                    Reveal the lottery, work out prospects, and draft the next piece of your roster.
+                  {:else if run.phase === 'options-extensions-fa'}
+                    Decide options and extensions, then work three free-agency waves.
+                  {:else if run.phase === 'progression-and-retirements'}
+                    Run player growth, aging, and retirements before rolling the calendar.
+                  {:else if run.phase === 'next-season-setup'}
+                    Lock this season into the archive and trigger the next ownership review.
+                  {:else}
+                    The postseason, lottery, draft, free agency, and progression run through here
+                    once the regular season ends.
+                  {/if}
+                </p>
               </div>
               <div class="hidden min-w-0 shrink-0 md:block">
                 <StepIndicator
@@ -1730,6 +1447,10 @@
                 >
                   Run progression
                 </h2>
+                <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
+                  Process player growth, aging curves, and league retirements before rolling the
+                  calendar into the next season.
+                </p>
               </div>
               <div>
                 <Button
@@ -1757,6 +1478,10 @@
                 >
                   Start next season
                 </h2>
+                <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
+                  Lock this season into the franchise archive and trigger the annual ownership
+                  review before opening the next campaign.
+                </p>
               </div>
               <div>
                 <Button
@@ -1781,6 +1506,10 @@
                 <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
                   Season transition opens after the regular season
                 </h2>
+                <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
+                  Finish the {phaseLabel(run.phase).toLowerCase()} and the lottery, draft, free agency,
+                  and progression steps run through this workspace.
+                </p>
               </div>
               <div class="grid gap-2 sm:grid-cols-2">
                 {#each transitionSteps as step, index (step.id)}
@@ -1927,325 +1656,10 @@
     accent-color: var(--hs-rim);
   }
 
-  .hs-trade-launch {
-    padding: 0.8rem 1rem 0.9rem;
-  }
-
-  .hs-trade-launch-showcase {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: end;
-    gap: 0.6rem;
-    min-width: 0;
-  }
-
-  .hs-trade-launch-lineup {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(3.6rem, 1fr));
-    align-items: end;
-    gap: 0.4rem;
-    min-width: 0;
-  }
-
-  .hs-trade-launch-chip {
-    position: relative;
-    display: grid;
-    justify-items: center;
-    gap: 0.2rem;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--hs-ink);
-    cursor: pointer;
-  }
-
-  .hs-trade-launch-chip:nth-child(odd) {
-    transform: translateY(-0.25rem);
-  }
-
-  .hs-trade-launch-art {
-    display: block;
-    width: 100%;
-    max-width: 5rem;
-    height: 3.6rem;
-    overflow: hidden;
-    border: 1px solid color-mix(in oklab, var(--hs-rim) 46%, transparent);
-    border-radius: 0.4rem 0.4rem 0 0;
-    background: radial-gradient(
-      80% 75% at 50% 95%,
-      color-mix(in oklab, var(--hs-rim) 32%, transparent),
-      transparent 72%
-    );
-    transition: transform 160ms var(--hs-ease-out, ease-out);
-  }
-
-  .hs-trade-launch-chip:hover .hs-trade-launch-art,
-  .hs-trade-launch-chip:focus-visible .hs-trade-launch-art {
-    transform: translateY(-0.25rem);
-  }
-
-  .hs-trade-launch-chip:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 3px;
-    border-radius: 0.3rem;
-  }
-
-  .hs-trade-launch-ring {
-    position: absolute;
-    top: 0.2rem;
-    right: 10%;
-  }
-
-  .hs-trade-launch-chip strong {
-    max-width: 100%;
-    overflow: hidden;
-    font-family: var(--hs-font-display);
-    font-size: 0.74rem;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .hs-trade-launch-rival {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    min-width: 0;
-    padding: 0.6rem 0.85rem;
-    border: 1px solid color-mix(in oklab, var(--rival-primary, var(--hs-rim)) 52%, transparent);
-    border-radius: 0.4rem;
-    background:
-      radial-gradient(
-        70% 120% at 0% 0%,
-        color-mix(in oklab, var(--rival-primary, var(--hs-rim)) 22%, transparent),
-        transparent 72%
-      ),
-      rgb(8 10 14 / 0.55);
-  }
-
-  .hs-trade-launch-rival .hs-label {
-    display: block;
-    color: color-mix(in oklab, var(--rival-primary, var(--hs-rim)) 75%, #f3f1eb);
-    font-size: 0.64rem;
-  }
-
-  .hs-trade-launch-rival-face {
-    flex: none;
-    width: 2.8rem;
-    height: 2.8rem;
-    overflow: hidden;
-    border-radius: 999px;
-    border: 1px solid color-mix(in oklab, var(--rival-primary, var(--hs-rim)) 65%, transparent);
-  }
-
-  .hs-trade-launch-rival-name {
-    display: block;
-    overflow: hidden;
-    font-family: var(--hs-font-display);
-    font-size: 0.92rem;
-    font-weight: 800;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .hs-trade-launch-rival-meta {
-    display: block;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
-  }
-
-  .hs-trade-launch-cue {
-    color: var(--hs-dim);
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-
-  @media (min-width: 900px) {
-    .hs-trade-launch-showcase {
-      grid-template-columns: minmax(0, 1fr) minmax(14rem, 17rem);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hs-trade-launch-art,
-    .hs-trade-launch-chip:nth-child(odd) {
-      transition: none;
-      transform: none;
-    }
-  }
-
   @media (max-width: 440px) {
     .fa-pitch-row {
       grid-template-columns: 5.25rem minmax(0, 1fr) 1.4rem;
       gap: 0.35rem;
     }
-  }
-
-  /* Vertical trade-room rail (Roster-style selectable list) + inline anchor */
-  .trade-layout {
-    display: grid;
-    align-items: start;
-    gap: 0.75rem;
-  }
-
-  .trade-rail {
-    display: grid;
-    gap: 0.4rem;
-    padding: 0.65rem;
-  }
-
-  .trade-rail-title {
-    margin: 0 0 0.15rem 0.15rem;
-  }
-
-  .trade-rail-btn {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    width: 100%;
-    padding: 0.65rem 0.7rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.4rem;
-    background: rgb(243 241 235 / 0.04);
-    color: var(--hs-ink);
-    font: inherit;
-    font-size: 0.82rem;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .trade-rail-btn:hover {
-    border-color: var(--hs-line-strong);
-  }
-
-  .trade-rail-btn:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 2px;
-  }
-
-  .trade-rail-btn[data-active='true'] {
-    border-color: var(--hs-select);
-    background: linear-gradient(180deg, #ffe36e, var(--hs-select));
-    color: #171204;
-  }
-
-  .trade-rail-count {
-    min-width: 1.4rem;
-    margin-left: auto;
-    padding: 0.05rem 0.35rem;
-    border-radius: 999px;
-    background: #171204;
-    color: var(--hs-select);
-    font-size: 0.68rem;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-  }
-
-  @media (min-width: 1024px) {
-    .trade-layout {
-      grid-template-columns: 13rem minmax(0, 1fr);
-    }
-
-    .trade-rail {
-      position: sticky;
-      top: 5.5rem;
-    }
-  }
-
-  @media (max-width: 1023px) {
-    .trade-rail {
-      display: flex;
-      flex-wrap: wrap;
-    }
-
-    .trade-rail-title {
-      flex: 1 1 100%;
-    }
-
-    .trade-rail-btn {
-      flex: 1 1 8.5rem;
-      width: auto;
-    }
-
-    .trade-rail-count {
-      margin-left: auto;
-    }
-  }
-
-  /* Inline trade room anchor + rival scouting pop-up */
-  .trade-room-anchor {
-    scroll-margin-top: calc(var(--ui-header-height, 3.5rem) + 0.75rem);
-  }
-
-  @media (min-width: 1080px) {
-    .trade-room-anchor {
-      scroll-margin-top: calc(var(--ui-header-height-desktop, 4rem) + 7.25rem);
-    }
-  }
-
-  :global(.ui-dialog-center.hs-scout-dialog) {
-    width: min(46rem, calc(100vw - 1.5rem)) !important;
-    max-height: 88dvh;
-    overflow-y: auto;
-    border-color: color-mix(
-      in oklab,
-      var(--team-primary, var(--hs-rim)) 45%,
-      var(--hs-line)
-    ) !important;
-  }
-
-  .hs-scout-row {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    min-width: 0;
-    padding: 0.45rem 0.55rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 0.35rem;
-    background: rgb(243 241 235 / 0.03);
-    color: var(--hs-ink);
-    cursor: pointer;
-  }
-
-  .hs-scout-row:hover {
-    border-color: var(--hs-line-strong);
-    background: rgb(243 241 235 / 0.06);
-  }
-
-  .hs-scout-row:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 2px;
-  }
-
-  .hs-scout-face {
-    flex: none;
-    width: 2.6rem;
-    height: 2.6rem;
-    border-radius: 999px;
-    overflow: hidden;
-  }
-
-  .hs-scout-name {
-    display: block;
-    overflow: hidden;
-    font-family: var(--hs-font-display);
-    font-size: 0.95rem;
-    font-weight: 800;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .hs-scout-meta {
-    display: block;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
-    line-height: 1.4;
   }
 </style>

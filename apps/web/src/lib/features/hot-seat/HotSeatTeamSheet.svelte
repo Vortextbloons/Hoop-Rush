@@ -199,22 +199,24 @@
             {#if teamFlavor.constructionLine !== null}{teamFlavor.constructionLine}{/if}
           </p>
         {/if}
-        {#if onTradeWithTeam !== undefined && isUserTeam === false}
-          <div class="mt-1.5">
-            <Button size="sm" tone="secondary" onclick={() => onTradeWithTeam(team.teamId)}>
-              <ArrowLeftRight size={14} aria-hidden="true" /> Trade with {team.abbreviation}
-            </Button>
+        {#if standing !== null || (onTradeWithTeam !== undefined && isUserTeam === false)}
+          <div class="hs-team-record">
+            {#if standing !== null}
+              <span class="hs-team-record-value">{standing.wins}–{standing.losses}</span>
+              <span class="hs-team-record-note">
+                {formatWinPct(standing.winPct)} win pct · {standing.gamesPlayed} played{#if standingsTell !== null}
+                  · {standingsTell}
+                {/if}
+              </span>
+            {/if}
+            {#if onTradeWithTeam !== undefined && isUserTeam === false}
+              <span class="hs-team-trade-action">
+                <Button size="sm" tone="primary" onclick={() => onTradeWithTeam(team.teamId)}>
+                  <ArrowLeftRight size={14} aria-hidden="true" /> Trade with {team.abbreviation}
+                </Button>
+              </span>
+            {/if}
           </div>
-        {/if}
-        {#if standing !== null}
-          <p class="hs-team-record">
-            <span class="hs-team-record-value">{standing.wins}–{standing.losses}</span>
-            <span class="hs-team-record-note">
-              {formatWinPct(standing.winPct)} win pct · {standing.gamesPlayed} played{#if standingsTell !== null}
-                · {standingsTell}
-              {/if}
-            </span>
-          </p>
         {/if}
       </div>
     </div>
@@ -380,8 +382,8 @@
                         · {line.gamesPlayed} GP{/if}{#if flavor?.developmentTell != null}
                         · {flavor.developmentTell}
                       {/if}<span class="hs-team-player-salary">
-                        · {formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}</span
-                      >
+                        · {formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}
+                      </span>
                     </span>
                   </span>
                 </span>
@@ -504,6 +506,12 @@
     font-size: 0.68rem;
     font-weight: 600;
     text-transform: uppercase;
+  }
+  /* Trade CTA anchors to the record row's right end — its position no
+     longer depends on how many flavor lines the identity block has. */
+  .hs-team-trade-action {
+    align-self: center;
+    margin-left: auto;
   }
   .hs-team-pulse {
     display: grid;

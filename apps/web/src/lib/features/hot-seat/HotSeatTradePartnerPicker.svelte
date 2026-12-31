@@ -1,9 +1,18 @@
 <script lang="ts">
   import type { HotSeatTeam } from '@hoop-rush/data-contracts';
-  import { Check, ChevronLeft, ChevronRight } from '@lucide/svelte';
+  import { Check, ChevronDown, ChevronUp, Search, X } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import IconButton from '#lib/components/ui/IconButton.svelte';
-  import { gmPersonalityLabel, teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import Badge from '#lib/components/ui/Badge.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import {
+    capTierLabel,
+    capTierTone,
+    gmPersonalityLabel,
+    gmPersonalityTone,
+    teamColorsOf,
+    teamIdentityOf,
+  } from './hot-seat-presentation.js';
+  import { teamRecordLabelOf, type TeamRecord } from './hot-seat-trade.js';
 
   let {
     teams,
@@ -11,7 +20,10 @@
     seasonKey,
     onSelect,
     title = 'Trade partner',
-    note = 'Pick the front office across the table. Switching teams clears the incoming package.',
+    note = '',
+    teamRecords = undefined,
+    capTierByTeamId = undefined,
+    hotTeamIds = undefined,
   }: {
     teams: readonly HotSeatTeam[];
     selectedTeamId: string;
@@ -19,75 +31,202 @@
     onSelect: (teamId: string) => void;
     title?: string;
     note?: string;
+    teamRecords?: ReadonlyMap<string, TeamRecord> | undefined;
+    capTierByTeamId?: ReadonlyMap<string, string> | undefined;
+    hotTeamIds?: ReadonlySet<string> | undefined;
   } = $props();
 
-  let railEl = $state<HTMLDivElement | null>(null);
+  let expanded = $state(false);
+  let search = $state('');
+  let conference = $state<'all' | 'east' | 'west'>('all');
 
-  function scrollRail(direction: 1 | -1): void {
-    if (railEl === null) return;
-    const reduce =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    railEl.scrollBy({
-      left: direction * Math.max(railEl.clientWidth * 0.72, 240),
-      behavior: reduce ? 'auto' : 'smooth',
+  const selectedTeam = $derived(teams.find((team) => team.teamId === selectedTeamId) ?? null);
+  const selectedColors = $derived(
+    selectedTeam === null ? null : teamColorsOf(selectedTeam.teamId),
+  );
+  const selectedCapTier = $derived(
+    selectedTeam === null ? null : (capTierByTeamId?.get(selectedTeam.teamId) ?? null),
+  );
+
+  const filteredTeams = $derived.by(() => {
+    const q = search.trim().toLowerCase();
+    return teams.filter((team) => {
+      if (conference !== 'all' && team.conference !== conference) return false;
+      if (q === '') return true;
+      return (
+        team.displayName.toLowerCase().includes(q) ||
+        team.abbreviation.toLowerCase().includes(q) ||
+        gmPersonalityLabel(team.gmPersonality).toLowerCase().includes(q)
+      );
     });
+  });
+
+  function pickTeam(teamId: string): void {
+    onSelect(teamId);
+    expanded = false;
+    search = '';
+  }
+
+  function handleKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && expanded) {
+      expanded = false;
+    }
   }
 </script>
 
-<section class="partner-picker" aria-label="Trade partner">
-  <div class="partner-picker-head">
-    {#if title || note}
-      <div class="min-w-0">
-        {#if title}<p class="hs-kicker">{title}</p>{/if}
-        {#if note}<p class="partner-picker-note">{note}</p>{/if}
-      </div>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<section
+  class="partner-picker"
+  aria-label={title}
+  onkeydown={handleKeydown}
+>
+  <div class="partner-picker-top">
+    {#if selectedTeam !== null && selectedColors !== null}
+      <button
+        type="button"
+        class="partner-current"
+        aria-expanded={expanded}
+        style={`--team-primary:${selectedColors.primary};--team-secondary:${selectedColors.secondary};`}
+        onclick={() => (expanded = !expanded)}
+      >
+        <span class="partner-current-logo" aria-hidden="true">
+          <TeamLogo team={teamIdentityOf(selectedTeam)} {seasonKey} size="sm" />
+        </span>
+        <span class="partner-current-copy">
+          <span class="hs-kicker">{title}</span>
+          <strong>
+            {selectedTeam.displayName}
+            <span class="partner-current-abbr">{selectedTeam.abbreviation}</span>
+          </strong>
+          <span class="partner-current-meta">
+            {#if teamRecords !== undefined}
+              <span>{teamRecordLabelOf(teamRecords.get(selectedTeam.teamId))}</span>
+              <span aria-hidden="true">·</span>
+            {/if}
+            <span class="partner-current-gm">
+              {gmPersonalityLabel(selectedTeam.gmPersonality)} GM
+            </span>
+            {#if selectedCapTier !== null}
+              <Badge tone={capTierTone(selectedCapTier)}>{capTierLabel(selectedCapTier)}</Badge>
+            {/if}
+            {#if hotTeamIds?.has(selectedTeam.teamId)}
+              <Badge tone="accent">Active buzz</Badge>
+            {/if}
+          </span>
+        </span>
+        <span class="partner-current-toggle">
+          <span>{expanded ? 'Close' : 'Switch'}</span>
+          {#if expanded}
+            <ChevronUp size={15} aria-hidden="true" />
+          {:else}
+            <ChevronDown size={15} aria-hidden="true" />
+          {/if}
+        </span>
+      </button>
+    {:else if teams.length === 0}
+      <p class="partner-picker-empty">
+        No rival front offices are available in this franchise.
+      </p>
+    {:else}
+      <Button size="sm" tone="secondary" onclick={() => (expanded = !expanded)}>
+        Choose {title.toLowerCase()}
+      </Button>
     {/if}
-    {#if teams.length > 0}
-      <div class="partner-picker-nav">
-        <IconButton label="Scroll trade partners left" size="sm" onclick={() => scrollRail(-1)}>
-          <ChevronLeft size={16} aria-hidden="true" />
-        </IconButton>
-        <IconButton label="Scroll trade partners right" size="sm" onclick={() => scrollRail(1)}>
-          <ChevronRight size={16} aria-hidden="true" />
-        </IconButton>
-      </div>
+
+    {#if note}
+      <p class="partner-picker-note">{note}</p>
     {/if}
   </div>
 
-  {#if teams.length === 0}
-    <p class="partner-picker-empty">
-      No rival front offices are available in this franchise. Open a franchise with at least one
-      rival team to build a deal.
-    </p>
-  {:else}
-    <div bind:this={railEl} class="partner-rail" role="group" aria-label="Choose a trade partner">
-      {#each teams as team (team.teamId)}
-        {@const active = team.teamId === selectedTeamId}
-        {@const colors = teamColorsOf(team.teamId)}
-        <button
-          type="button"
-          class="partner-tile"
-          aria-pressed={active}
-          aria-label={`Trade with ${team.displayName}, ${gmPersonalityLabel(team.gmPersonality)} GM`}
-          title={team.displayName}
-          style={`--team-primary:${colors.primary};--team-secondary:${colors.secondary};`}
-          onclick={() => onSelect(team.teamId)}
-        >
-          <span class="partner-tile-logo" aria-hidden="true">
-            <TeamLogo team={teamIdentityOf(team)} {seasonKey} size="sm" />
-          </span>
-          <span class="partner-tile-copy">
-            <strong>{team.displayName}</strong>
-            <span>{gmPersonalityLabel(team.gmPersonality)} GM</span>
-          </span>
-          {#if active}
-            <span class="partner-tile-check" aria-hidden="true">
-              <Check size={11} strokeWidth={3.2} />
-            </span>
+  {#if expanded && teams.length > 0}
+    <div class="partner-drawer" role="region" aria-label={`Select ${title.toLowerCase()}`}>
+      <div class="partner-drawer-bar">
+        <label class="partner-search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            type="search"
+            bind:value={search}
+            placeholder="Search team, city, or GM style…"
+            aria-label="Search trade partners"
+          />
+          {#if search !== ''}
+            <button
+              type="button"
+              class="partner-search-clear"
+              aria-label="Clear team search"
+              onclick={() => (search = '')}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
           {/if}
-        </button>
-      {/each}
+        </label>
+
+        <div class="partner-conf-pills" role="group" aria-label="Filter by conference">
+          {#each ['all', 'east', 'west'] as const as conf (conf)}
+            <button
+              type="button"
+              class="partner-conf-pill"
+              aria-pressed={conference === conf}
+              onclick={() => (conference = conf)}
+            >
+              {conf === 'all' ? 'All (29)' : conf === 'east' ? 'East' : 'West'}
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      {#if filteredTeams.length === 0}
+        <p class="partner-picker-empty">No teams match “{search}”.</p>
+      {:else}
+        <div class="partner-grid" role="group" aria-label="Available teams">
+          {#each filteredTeams as team (team.teamId)}
+            {@const active = team.teamId === selectedTeamId}
+            {@const colors = teamColorsOf(team.teamId)}
+            {@const capTier = capTierByTeamId?.get(team.teamId) ?? null}
+            {@const isHot = hotTeamIds?.has(team.teamId) ?? false}
+            <button
+              type="button"
+              class="partner-tile"
+              aria-pressed={active}
+              style={`--team-primary:${colors.primary};--team-secondary:${colors.secondary};`}
+              onclick={() => pickTeam(team.teamId)}
+            >
+              <span class="partner-tile-logo" aria-hidden="true">
+                <TeamLogo team={teamIdentityOf(team)} {seasonKey} size="sm" />
+              </span>
+              <span class="partner-tile-copy">
+                <span class="partner-tile-name-row">
+                  <strong>{team.displayName}</strong>
+                  {#if isHot}
+                    <span class="partner-hot-dot" title="Active offer or rumor"></span>
+                  {/if}
+                </span>
+                <span class="partner-tile-sub">
+                  <span>{team.abbreviation}</span>
+                  {#if teamRecords !== undefined}
+                    <span aria-hidden="true">·</span>
+                    <span>{teamRecordLabelOf(teamRecords.get(team.teamId))}</span>
+                  {/if}
+                  {#if capTier !== null}
+                    <span aria-hidden="true">·</span>
+                    <span>{capTierLabel(capTier)}</span>
+                  {/if}
+                </span>
+                <span class="partner-tile-gm">
+                  <Badge tone={gmPersonalityTone(team.gmPersonality)}>
+                    {gmPersonalityLabel(team.gmPersonality)}
+                  </Badge>
+                </span>
+              </span>
+              {#if active}
+                <span class="partner-tile-check" aria-hidden="true">
+                  <Check size={11} strokeWidth={3.2} />
+                </span>
+              {/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
     </div>
   {/if}
 </section>
@@ -99,74 +238,240 @@
     min-width: 0;
   }
 
-  .partner-picker-head {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.75rem;
+  .partner-picker-top {
+    display: grid;
+    gap: 0.35rem;
     min-width: 0;
+  }
+
+  .partner-current {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid color-mix(in oklab, var(--team-primary, var(--hs-rim)) 48%, var(--hs-line));
+    border-radius: 0.45rem;
+    background:
+      radial-gradient(
+        70% 140% at 0% 0%,
+        color-mix(in oklab, var(--team-primary, var(--hs-rim)) 24%, transparent),
+        transparent 68%
+      ),
+      linear-gradient(180deg, rgb(18 22 30 / 0.94), rgb(10 13 18 / 0.88));
+    color: var(--hs-ink, #f3f1eb);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  .partner-current:hover {
+    border-color: color-mix(in oklab, var(--trade-gold, #ffda46) 65%, var(--team-primary));
+  }
+
+  .partner-current:focus-visible {
+    outline: 2px solid var(--trade-gold, #ffda46);
+    outline-offset: 2px;
+  }
+
+  .partner-current-logo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.65rem;
+    height: 2.65rem;
+    padding: 0.25rem;
+    border: 1px solid rgb(243 241 235 / 0.16);
+    border-radius: 999px;
+    background: radial-gradient(circle at 35% 28%, #263044, #10141c 86%);
+  }
+
+  .partner-current-copy {
+    display: grid;
+    flex: 1 1 auto;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .partner-current-copy strong {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem;
+    font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .partner-current-abbr {
+    color: var(--hs-muted, #a8b0be);
+    font-family: var(--hs-font-mono, ui-monospace, monospace);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .partner-current-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--hs-muted, #a8b0be);
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .partner-current-gm {
+    color: var(--hs-ink, #f3f1eb);
+    font-weight: 600;
+  }
+
+  .partner-current-toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.38rem 0.68rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
+    border-radius: 0.35rem;
+    background: rgb(243 241 235 / 0.06);
+    color: var(--hs-ink, #f3f1eb);
+    font-size: 0.76rem;
+    font-weight: 700;
   }
 
   .partner-picker-note {
-    margin: 0.18rem 0 0;
-    max-width: 68ch;
+    margin: 0;
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     line-height: 1.35;
   }
 
-  .partner-picker-nav {
-    display: inline-flex;
-    flex: none;
-    gap: 0.35rem;
-    margin-left: auto;
+  .partner-drawer {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.75rem;
+    border: 1px solid color-mix(in oklab, var(--trade-gold, #ffda46) 32%, var(--hs-line));
+    border-radius: 0.5rem;
+    background: rgb(10 13 18 / 0.94);
+    box-shadow: 0 22px 48px -24px rgb(0 0 0 / 0.92);
   }
 
-  .partner-rail {
+  .partner-drawer-bar {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .partner-search {
+    display: flex;
+    flex: 1 1 14rem;
+    align-items: center;
     gap: 0.45rem;
     min-width: 0;
-    padding: 0.15rem 0.15rem 0.5rem;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    scrollbar-color: color-mix(in oklab, var(--trade-gold, #ffda46) 38%, #374151) transparent;
-    scrollbar-width: thin;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
+    border-radius: 0.35rem;
+    background: rgb(6 8 12 / 0.85);
+    color: var(--hs-muted, #a8b0be);
+  }
+
+  .partner-search:focus-within {
+    border-color: var(--trade-gold, #ffda46);
+  }
+
+  .partner-search input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--hs-ink, #f3f1eb);
+    font: inherit;
+    font-size: 0.82rem;
+    outline: none;
+  }
+
+  .partner-search-clear {
+    display: grid;
+    place-items: center;
+    padding: 0.15rem;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.08);
+    color: var(--hs-muted, #a8b0be);
+    cursor: pointer;
+  }
+
+  .partner-conf-pills {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .partner-conf-pill {
+    min-height: 2rem;
+    padding: 0.28rem 0.68rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.04);
+    color: var(--hs-muted, #a8b0be);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .partner-conf-pill[aria-pressed='true'] {
+    border-color: var(--trade-gold, #ffda46);
+    background: var(--trade-gold, #ffda46);
+    color: var(--trade-gold-ink, #090b0f);
+  }
+
+  .partner-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr));
+    gap: 0.45rem;
+    max-height: 22rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 0.2rem;
   }
 
   .partner-tile {
     position: relative;
     display: flex;
-    flex: 0 0 auto;
     align-items: center;
-    gap: 0.55rem;
-    width: 11rem;
+    gap: 0.6rem;
     min-width: 0;
-    min-height: 3.25rem;
-    padding: 0.42rem 0.55rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.11));
+    padding: 0.52rem 0.62rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.1));
     border-radius: 0.4rem;
     background:
       radial-gradient(
         110% 130% at 0% 0%,
         color-mix(in oklab, var(--team-primary) 16%, transparent) 0%,
-        transparent 64%
+        transparent 66%
       ),
-      linear-gradient(180deg, rgb(19 24 32 / 0.9) 0%, rgb(10 13 18 / 0.8) 100%);
+      linear-gradient(180deg, rgb(19 24 32 / 0.9) 0%, rgb(10 13 18 / 0.85) 100%);
     color: var(--hs-ink, #f3f1eb);
     font: inherit;
     text-align: left;
     cursor: pointer;
-    scroll-snap-align: start;
-    outline: none;
     transition:
       border-color 140ms ease,
-      background-color 140ms ease,
-      box-shadow 140ms ease;
+      background-color 140ms ease;
   }
 
   .partner-tile:hover {
-    border-color: color-mix(in oklab, var(--team-primary) 52%, rgb(243 241 235 / 0.3));
+    border-color: color-mix(in oklab, var(--team-primary) 55%, rgb(243 241 235 / 0.3));
   }
 
   .partner-tile:focus-visible {
@@ -179,60 +484,69 @@
     background:
       radial-gradient(
         120% 150% at 0% 0%,
-        color-mix(in oklab, var(--team-primary) 36%, transparent) 0%,
+        color-mix(in oklab, var(--team-primary) 34%, transparent) 0%,
         transparent 70%
       ),
-      linear-gradient(180deg, rgb(255 218 70 / 0.16) 0%, rgb(15 16 14 / 0.9) 100%);
-    box-shadow:
-      inset 0 0 0 1px rgb(255 218 70 / 0.32),
-      0 10px 22px -16px rgb(255 218 70 / 0.62);
+      linear-gradient(180deg, rgb(255 218 70 / 0.15) 0%, rgb(15 16 14 / 0.92) 100%);
   }
 
   .partner-tile-logo {
     display: grid;
     flex: none;
     place-items: center;
-    width: 2.15rem;
-    height: 2.15rem;
-    padding: 0.18rem;
+    width: 2.2rem;
+    height: 2.2rem;
+    padding: 0.2rem;
     border: 1px solid rgb(243 241 235 / 0.14);
     border-radius: 999px;
     background: radial-gradient(circle at 36% 28%, #263044, #10141c 86%);
   }
 
-  .partner-tile[aria-pressed='true'] .partner-tile-logo {
-    border-color: color-mix(in oklab, var(--trade-gold, #ffda46) 58%, #ffffff);
-    background: radial-gradient(circle at 36% 28%, #37301a, #12110c 86%);
-  }
-
   .partner-tile-copy {
     display: grid;
     flex: 1 1 auto;
-    gap: 0.08rem;
+    gap: 0.12rem;
     min-width: 0;
   }
 
-  .partner-tile-copy strong {
+  .partner-tile-name-row {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .partner-tile-name-row strong {
     overflow: hidden;
-    font-size: 0.76rem;
+    font-size: 0.82rem;
     font-weight: 700;
-    line-height: 1.2;
+    line-height: 1.18;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .partner-tile-copy span {
-    overflow: hidden;
+  .partner-hot-dot {
+    flex: none;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 999px;
+    background: var(--trade-gold, #ffda46);
+    box-shadow: 0 0 8px rgb(255 218 70 / 0.7);
+  }
+
+  .partner-tile-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.62rem;
-    font-weight: 600;
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
     line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
-  .partner-tile[aria-pressed='true'] .partner-tile-copy strong {
-    color: #ffec9e;
+  .partner-tile-gm {
+    display: flex;
+    margin-top: 0.08rem;
   }
 
   .partner-tile-check {
@@ -250,66 +564,11 @@
 
   .partner-picker-empty {
     margin: 0;
-    padding: 0.7rem 0.8rem;
+    padding: 0.75rem;
     border: 1px dashed var(--hs-line, rgb(243 241 235 / 0.11));
     border-radius: 0.35rem;
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     line-height: 1.4;
-  }
-
-  @media (max-width: 520px) {
-    .partner-tile {
-      width: 10.25rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .partner-tile {
-      transition: none;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .partner-picker {
-      gap: 0.671rem;
-    }
-    .partner-picker-head {
-      gap: 0.915rem;
-    }
-    .partner-picker-note {
-      font-size: 0.889rem;
-    }
-    .partner-picker-nav {
-      gap: 0.427rem;
-    }
-    .partner-rail {
-      gap: 0.549rem;
-      padding: 0.183rem 0.183rem 0.61rem;
-    }
-    .partner-tile {
-      gap: 0.671rem;
-      padding: 0.5124rem 0.671rem;
-    }
-    .partner-tile-logo {
-      width: 2.666rem;
-      height: 2.666rem;
-      padding: 0.2196rem;
-    }
-    .partner-tile-copy {
-      gap: 0.0976rem;
-    }
-    .partner-tile-copy strong {
-      font-size: 0.9272rem;
-    }
-    .partner-tile-copy span {
-      font-size: 0.8184rem;
-    }
-    .partner-picker-empty {
-      padding: 0.854rem 0.976rem;
-      font-size: 0.915rem;
-    }
   }
 </style>

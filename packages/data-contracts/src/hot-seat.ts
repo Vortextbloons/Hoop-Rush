@@ -17,6 +17,7 @@ import {
 } from './hot-seat-core.ts';
 import type { HotSeatScenarioId } from './hot-seat-core.ts';
 import { hotSeatPlayerSchema } from './hot-seat-player.ts';
+import { hotSeatLivingAiSnapshotSchema } from './hot-seat-living-ai.ts';
 import {
   hotSeatBuyoutSchema,
   hotSeatDraftAssetSchema,
@@ -99,6 +100,8 @@ export const hotSeatStateSchema = z
     rolePromises: z.record(_idString, hotSeatRolePromiseSchema).optional(),
     /** Persisted mood/chemistry store; absent on legacy (derived-only) saves. */
     persistedMorale: hotSeatPersistedMoraleSchema.optional(),
+    /** Living-AI runtime memory for Franchise Universe runs (absent elsewhere). */
+    livingAi: hotSeatLivingAiSnapshotSchema.optional(),
     tradeRumors: z.array(hotSeatTradeRumorSchema).max(60).default([]),
     incomingTradeOffers: z.array(hotSeatIncomingTradeOfferSchema).max(24).default([]),
     leagueTransactions: z.array(hotSeatLeagueTransactionSchema).max(200).default([]),

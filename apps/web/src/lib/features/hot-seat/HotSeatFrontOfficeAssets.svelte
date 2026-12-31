@@ -64,7 +64,6 @@
       roster.filter((player) => player.contract.yearsRemaining === 1).length,
   );
   const capSeasonYear = $derived(capPresentation.lines.seasonYear);
-  const dollarYearLabel = $derived(displayDollarYearLabelForRun(run));
   const deadMoneySim = $derived(capPresentation.deadMoneyDollars);
   const rosterSalariesSim = $derived(Math.max(0, payrollSim - deadMoneySim));
   const overCapSim = $derived(Math.max(0, payrollSim - capPresentation.lines.capLineDollars));
@@ -96,14 +95,16 @@
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
         <p class="hs-kicker">
-          {team.abbreviation} cap sheet · {capSeasonYear}{dollarYearLabel !==
-          `${String(capSeasonYear)}$`
-            ? ` · ${dollarYearLabel}`
-            : ''}
+          {team.abbreviation} cap sheet · {capSeasonYear} · {displayDollarYearLabelForRun(run)}
         </p>
         <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
           Cap &amp; assets
         </h2>
+        <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
+          Season-aware cap lines, luxury tax, both aprons, and every contract on the books — in {displayDollarYearLabelForRun(
+            run,
+          )}.
+        </p>
       </div>
       <Badge tone={capTierTone(capPresentation.tier)}>
         {capTierLabel(capPresentation.tier)}

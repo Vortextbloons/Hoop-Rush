@@ -208,7 +208,16 @@
                   selected={active}
                   ariaLabel={`Select ${player.displayName}, ${player.positions.primary}, ${String(Math.round(player.summaryRatings.overallRating))} overall, ${salary} salary`}
                   onToggle={() => onSelectPlayer(player.playerId)}
-                />
+                >
+                  {#snippet avatar()}
+                    <PlayerPortrait
+                      playerId={player.playerId}
+                      displayName={player.displayName}
+                      descriptor={player.portrait}
+                      variant="circle"
+                    />
+                  {/snippet}
+                </TradePieceOptionRow>
               {/each}
             </div>
           </div>
@@ -265,6 +274,7 @@
               <PlayerPortrait
                 playerId={player.playerId}
                 displayName={player.displayName}
+                descriptor={player.portrait}
                 variant="cutout"
                 frame="card"
                 eager
@@ -449,7 +459,7 @@
     }
     .shop-target-aside {
       position: sticky;
-      top: calc(var(--ui-header-height-desktop, 4rem) + 0.75rem);
+      top: 0.75rem;
     }
   }
   @media (min-width: 1280px) {
@@ -674,7 +684,7 @@
     .shop-target-aside {
       order: -1;
       position: sticky;
-      top: calc(var(--ui-header-height, 3.5rem) + 0.5rem);
+      top: 0.5rem;
       z-index: 20;
     }
     .shop-card-scroll {

@@ -254,11 +254,9 @@
       <div class="min-w-0">
         <p class="hs-kicker">League leaders · {run.seasonKey}</p>
         <h3 class="hs-heading m-0 mt-0.5">{scopeHeading}</h3>
-        {#if activeMeta.blurb !== ''}
-          <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
-            {activeMeta.blurb}
-          </p>
-        {/if}
+        <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
+          {activeMeta.blurb}
+        </p>
       </div>
       <SegmentedControl
         label="Leaderboard scope"

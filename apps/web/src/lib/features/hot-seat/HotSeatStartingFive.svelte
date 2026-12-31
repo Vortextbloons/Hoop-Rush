@@ -41,7 +41,7 @@
   onSwapSlot={(slot, playerId) => onSwapSlot(slot, playerId as PlayerId)}
   kicker="Starting five"
   title="Who starts tonight?"
-  description="Starters stay starters even when a reserve plays more minutes."
+  description="Pick a slot, then tap a player. Starters stay starters even when a reserve plays more minutes."
   emptySlotLabel="Open slot"
   injuredNote="auto-replaced in the game plan"
 />

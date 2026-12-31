@@ -53,5 +53,5 @@
   targetTotal={240}
   kicker="Game plan preview"
   title="What the sim will run"
-  description="Injured or resting starters auto-replace. Returning players respect their minutes limits."
+  description="Uses the same minute and starting-five logic as game simulation. Injured or resting starters are auto-replaced, and returning players respect their minutes limits."
 />

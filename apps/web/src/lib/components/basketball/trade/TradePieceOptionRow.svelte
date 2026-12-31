@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { Check, Lock, Plus, Ticket } from '@lucide/svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -10,6 +11,7 @@
     disabled = false,
     ariaLabel = undefined,
     tagLabelOf = (tag: string) => tag,
+    avatar = undefined,
     onToggle,
   }: {
     piece: TradePieceOptionView;
@@ -17,6 +19,7 @@
     disabled?: boolean;
     ariaLabel?: string | undefined;
     tagLabelOf?: (tag: string) => string;
+    avatar?: Snippet | undefined;
     onToggle: () => void;
   } = $props();
 
@@ -41,7 +44,9 @@
   onclick={onToggle}
 >
   <span class="trade-piece-avatar" aria-hidden="true">
-    {#if piece.playerId !== null}
+    {#if avatar !== undefined}
+      {@render avatar()}
+    {:else if piece.playerId !== null}
       <PlayerPortrait playerId={piece.playerId} displayName={piece.label} variant="circle" />
     {:else}
       <Ticket size={19} strokeWidth={2.2} />
@@ -51,6 +56,9 @@
   <span class="trade-piece-body">
     <strong class="trade-piece-name">{piece.label}</strong>
     <span class="trade-piece-meta">{piece.meta}</span>
+    {#if piece.statLine}
+      <span class="trade-piece-statline">{piece.statLine}</span>
+    {/if}
     {#if piece.locked && piece.lockLabel !== null}
       <span class="trade-piece-lock">
         <Lock size={11} strokeWidth={2.4} aria-hidden="true" />
@@ -68,7 +76,7 @@
         class="trade-piece-tags"
         aria-label={`Market tags: ${piece.tags.map(tagLabelOf).join(', ')}`}
       >
-        {#each piece.tags.slice(0, 2) as tag (tag)}
+        {#each piece.tags.slice(0, 3) as tag (tag)}
           <span class="trade-piece-tag" data-tag={tag}>{tagLabelOf(tag)}</span>
         {/each}
       </span>
@@ -76,6 +84,9 @@
   </span>
 
   <span class="trade-piece-trailing">
+    {#if piece.valueLabel}
+      <span class="trade-piece-value">{piece.valueLabel}</span>
+    {/if}
     {#if piece.kind === 'player' && piece.overall !== null}
       <RatingRing overall={piece.overall} size="sm" />
     {:else if piece.trailingLabel !== null}
@@ -220,6 +231,41 @@
     color: rgb(21 18 4 / 0.78);
   }
 
+  .trade-piece-statline {
+    overflow: hidden;
+    color: var(--hs-dim, #8b95a7);
+    font-family: var(--hs-font-mono, ui-monospace, monospace);
+    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .trade-piece-row[data-selected='true'] .trade-piece-statline {
+    color: rgb(21 18 4 / 0.72);
+  }
+
+  .trade-piece-value {
+    padding: 0.1rem 0.36rem;
+    border: 1px solid rgb(243 241 235 / 0.14);
+    border-radius: 0.25rem;
+    background: rgb(243 241 235 / 0.05);
+    color: var(--hs-muted, #a8b0be);
+    font-family: var(--hs-font-mono, ui-monospace, monospace);
+    font-size: 0.6rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .trade-piece-row[data-selected='true'] .trade-piece-value {
+    border-color: rgb(21 18 4 / 0.35);
+    background: rgb(21 18 4 / 0.14);
+    color: #171204;
+  }
+
   .trade-piece-tags {
     display: flex;
     flex-wrap: wrap;
@@ -251,6 +297,25 @@
     border-color: rgb(240 168 58 / 0.55);
     background: rgb(240 168 58 / 0.16);
     color: #ffd9a3;
+  }
+
+  .trade-piece-tag[data-tag='expiring'] {
+    border-color: rgb(248 113 113 / 0.48);
+    background: rgb(248 113 113 / 0.14);
+    color: #fecaca;
+  }
+
+  .trade-piece-tag[data-tag='player-opt'],
+  .trade-piece-tag[data-tag='team-opt'] {
+    border-color: rgb(167 139 250 / 0.45);
+    background: rgb(167 139 250 / 0.12);
+    color: #ddd6fe;
+  }
+
+  .trade-piece-tag[data-tag='rookie'] {
+    border-color: rgb(52 211 153 / 0.45);
+    background: rgb(52 211 153 / 0.12);
+    color: #a7f3d0;
   }
 
   .trade-piece-row[data-selected='true'] .trade-piece-tag {

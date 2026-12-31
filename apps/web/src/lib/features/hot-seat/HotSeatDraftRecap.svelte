@@ -65,6 +65,10 @@
     <div class="min-w-0">
       <p class="hs-kicker">Draft ledger</p>
       <h3 class="hs-heading m-0 mt-0.5">Draft history recap</h3>
+      <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
+        Every pick made in your franchise — class by class, with current development tracking when
+        the player is still in the league.
+      </p>
     </div>
     <Badge tone={recap.totalPicks > 0 ? 'primary' : 'neutral'}>
       {recap.totalPicks}

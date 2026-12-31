@@ -41,6 +41,7 @@
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import HotSeatRotationPreview from './HotSeatRotationPreview.svelte';
   import HotSeatStartingFive from './HotSeatStartingFive.svelte';
+  import HotSeatWarRoom from './HotSeatWarRoom.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import {
     offseasonProgramHint,
@@ -109,7 +110,7 @@
   let trainingFocus = $state<string>(untrack(() => run.coaching.trainingFocus ?? ''));
   let offseasonProgram = $state<string>(untrack(() => run.coaching.offseasonProgram ?? ''));
   let announcement = $state('');
-  let coachingTab = $state<'rotation' | 'methodology'>('rotation');
+  let coachingTab = $state<'rotation' | 'warroom' | 'methodology'>('rotation');
   let rotationError = $state<string | null>(null);
   let rotationNotice = $state<string | null>(null);
   let coachingError = $state<string | null>(null);
@@ -230,22 +231,29 @@
   const coachingTabOptions = $derived([
     {
       value: 'rotation' as const,
-      label: 'Rotation & minutes',
+      label: 'Rotation',
       badge: rotationDirty ? 'Unsaved' : null,
     },
     {
+      value: 'warroom' as const,
+      label: 'War room',
+      badge: run.coaching.schemeId === undefined ? 'New' : null,
+    },
+    {
       value: 'methodology' as const,
-      label: 'Coaching methodology',
+      label: 'Methodology',
       badge: coachingDirty ? 'Unsaved' : null,
     },
   ]);
 
-  function selectCoachingTab(next: 'rotation' | 'methodology'): void {
+  function selectCoachingTab(next: 'rotation' | 'warroom' | 'methodology'): void {
     coachingTab = next;
     announcement =
       next === 'rotation'
         ? 'Rotation and minutes tab selected.'
-        : 'Coaching methodology tab selected.';
+        : next === 'warroom'
+          ? 'War room tab selected.'
+          : 'Coaching methodology tab selected.';
   }
   function clearRotationFeedback(): void {
     rotationError = null;
@@ -434,7 +442,11 @@
 
   <header class="min-w-0">
     <p class="hs-kicker">Team &amp; game plan</p>
-    <h2 class="hs-title m-0 mt-0.5">Rotation &amp; development</h2>
+    <h2 class="hs-title m-0 mt-0.5">Coaching</h2>
+    <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
+      Set your rotation, install a system and pre-game counter in the War room, and shape practice
+      load and player development.
+    </p>
   </header>
 
   <div class="hs-coaching-tabs min-w-0">
@@ -562,6 +574,16 @@
           </div>
         </div>
       </Panel>
+    </div>
+  {:else if coachingTab === 'warroom'}
+    <div
+      role="tabpanel"
+      id="hs-coaching-panel-warroom"
+      aria-labelledby="hs-coaching-tab-warroom"
+      class="hs-coaching-panel-warroom min-w-0"
+      tabindex="0"
+    >
+      <HotSeatWarRoom {run} />
     </div>
   {:else}
     <div
@@ -980,11 +1002,21 @@
 
 <style>
   .hs-coaching-tabs {
-    max-width: min(100%, 36rem);
+    max-width: min(100%, 52rem);
     border-bottom: 1px solid var(--hs-line-soft);
   }
 
+  @media (max-width: 620px) {
+    .hs-coaching-tabs :global(.ui-tab) {
+      padding-inline: 0.35rem;
+      font-size: 0.76rem;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+  }
+
   .hs-coaching-panel-rotation:focus-visible,
+  .hs-coaching-panel-warroom:focus-visible,
   .hs-coaching-panel-methodology:focus-visible {
     outline: 2px solid var(--hs-select);
     outline-offset: 2px;

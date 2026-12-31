@@ -1,22 +1,17 @@
 <script lang="ts">
   import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
-  import { AlertTriangle, ArrowRight, FastForward, Play, Square } from '@lucide/svelte';
-  import { flip } from 'svelte/animate';
+  import { ArrowRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import { buildHotSeatCalendar } from './hot-seat-calendar.js';
   import { useHotSeatController } from './hot-seat-context.js';
   import {
-    deadlineStatusOf,
     isDarkLogoTeam,
     regularSeasonPacingOf,
     teamColorsOf,
     teamIdentityOf,
     userTeamOf,
   } from './hot-seat-presentation.js';
-  import { flipDurationMs } from './hot-seat-motion.js';
-
-  const flipDuration = flipDurationMs();
 
   let {
     run,
@@ -28,7 +23,6 @@
 
   const userTeam = $derived(userTeamOf(run));
   const pacing = $derived(regularSeasonPacingOf(run));
-  const deadline = $derived(deadlineStatusOf(run));
   const calendar = $derived(buildHotSeatCalendar(run));
   const nextGame = $derived(calendar.nextGame);
   const teamById = $derived(
@@ -88,61 +82,6 @@
       : '',
   );
 
-  const playedGames = $derived(calendar.games.filter((entry) => entry.result !== null));
-  const recentForm = $derived(
-    playedGames.slice(-5).map((entry) => ({
-      gameId: entry.key,
-      slot: entry.slot,
-      won: entry.result === 'win',
-    })),
-  );
-  const lastTen = $derived.by(() => {
-    const slice = playedGames.slice(-10);
-    let wins = 0;
-    let losses = 0;
-    for (const entry of slice) {
-      if (entry.result === 'win') wins += 1;
-      else losses += 1;
-    }
-    return { wins, losses, total: slice.length };
-  });
-  const streakLabel = $derived.by(() => {
-    const last = playedGames.at(-1);
-    if (last === undefined) return '—';
-    const won = last.result === 'win';
-    let count = 0;
-    for (let i = playedGames.length - 1; i >= 0; i -= 1) {
-      if ((playedGames[i]?.result === 'win') !== won) break;
-      count += 1;
-    }
-    return `${won ? 'W' : 'L'}${String(count)}`;
-  });
-  const streakIsWin = $derived(streakLabel.startsWith('W'));
-  const latestGame = $derived(calendar.latestGame);
-
-  const nextMonthKey = $derived(nextGame?.monthKey ?? null);
-  const nextMonth = $derived(calendar.months.find((month) => month.key === nextMonthKey) ?? null);
-  const rawLastSlotInNextMonth = $derived(
-    nextMonthKey === null
-      ? 0
-      : (calendar.games.filter((entry) => entry.monthKey === nextMonthKey).at(-1)?.slot ?? 0),
-  );
-  const monthTargetSlot = $derived(
-    pacing.beforeDeadline
-      ? Math.min(rawLastSlotInNextMonth, pacing.lastOpenTradeGame)
-      : rawLastSlotInNextMonth,
-  );
-  const monthCappedByDeadline = $derived(
-    pacing.beforeDeadline && rawLastSlotInNextMonth > pacing.lastOpenTradeGame,
-  );
-  const simMonthRemaining = $derived(
-    nextMonthKey === null || pacing.atLastChance
-      ? 0
-      : Math.max(0, monthTargetSlot - pacing.gamesPlayed),
-  );
-
-  const simBusy = $derived(controller.busy || controller.batchSimulating);
-  const singleSimBusy = $derived(controller.busy && !controller.batchSimulating);
   const liveStatus = $derived.by(() => {
     if (!controller.busy && !controller.batchSimulating) return null;
     const base = controller.busyLabel ?? 'Simulating…';
@@ -209,20 +148,6 @@
         <span class="hs-meta-sep" aria-hidden="true">·</span>
         <span>Game {nextGame.slot} of {pacing.totalGames}</span>
       </p>
-      <span
-        class="hs-marquee-deadline"
-        data-urgent={deadline.urgent ? 'true' : undefined}
-        data-open={deadline.open ? 'true' : undefined}
-      >
-        {#if deadline.urgent}
-          <AlertTriangle size={12} aria-hidden="true" />
-        {/if}
-        {deadline.open
-          ? deadline.lastChance
-            ? 'Deadline: last chance'
-            : `${deadline.label}: ${deadline.value}`
-          : `${deadline.label}: ${deadline.value}`}
-      </span>
     </div>
 
     {#key `${awayTeam.teamId}@${homeTeam.teamId}:${String(nextGame.slot)}`}
@@ -236,158 +161,6 @@
         {@render teamSpotlight(homeTeam, 'home')}
       </div>
     {/key}
-
-    <div class="hs-marquee-footer">
-      <div class="hs-marquee-context">
-        <div class="hs-marquee-form-row">
-          <span class="hs-marquee-context-label">Form</span>
-          {#if recentForm.length === 0}
-            <span class="hs-marquee-opening">Opening night</span>
-          {:else}
-            <div class="hs-marquee-form-pills" aria-label="Last five results">
-              {#each recentForm as entry (entry.gameId)}
-                <span
-                  animate:flip={{ duration: flipDuration }}
-                  class="hs-form-pill"
-                  data-won={entry.won ? 'true' : 'false'}
-                  title={`Game ${String(entry.slot)}: ${entry.won ? 'Win' : 'Loss'}`}
-                  aria-label={`Game ${String(entry.slot)}: ${entry.won ? 'Win' : 'Loss'}`}
-                  role="img"
-                >
-                  {entry.won ? 'W' : 'L'}
-                </span>
-              {/each}
-            </div>
-          {/if}
-          <span class="hs-marquee-stat">
-            L10
-            <strong
-              >{lastTen.total > 0
-                ? `${String(lastTen.wins)}–${String(lastTen.losses)}`
-                : '—'}</strong
-            >
-          </span>
-          <span class="hs-marquee-stat">
-            Streak
-            <strong
-              class={streakIsWin
-                ? 'hs-marquee-good'
-                : streakLabel.startsWith('L')
-                  ? 'hs-marquee-bad'
-                  : undefined}
-            >
-              {streakLabel}
-            </strong>
-          </span>
-        </div>
-
-        {#if latestGame !== null && latestGame.result !== null}
-          {#key latestGame.key}
-            <div class="hs-marquee-last hs-enter-fast">
-              <span class="hs-marquee-context-label">Last</span>
-              <span class="hs-last-badge" data-won={latestGame.result === 'win' ? 'true' : 'false'}>
-                {latestGame.result === 'win' ? 'W' : 'L'}
-              </span>
-              <strong class="hs-last-score">{latestGame.scoreLabel ?? '—'}</strong>
-              <span class="hs-last-opponent">
-                {latestGame.isHome ? 'vs' : '@'}
-                {latestGame.opponentTeam?.abbreviation ?? latestGame.opponentTeamId}
-              </span>
-            </div>
-          {/key}
-        {/if}
-      </div>
-
-      <div class="hs-marquee-actions">
-        {#if pacing.atLastChance}
-          <Button
-            tone="primary"
-            class="hs-sim-cta"
-            loading={singleSimBusy}
-            disabled={simBusy}
-            onclick={() => void controller.closeDeadlineAndSim()}
-          >
-            <FastForward size={16} aria-hidden="true" />
-            {singleSimBusy && controller.busyLabel ? controller.busyLabel : 'Close deadline & sim'}
-          </Button>
-          <Button
-            tone="secondary"
-            disabled={simBusy}
-            onclick={() => controller.openFrontOffice('trade')}
-          >
-            Open Trade Room <ArrowRight size={13} aria-hidden="true" />
-          </Button>
-        {:else if pacing.beforeDeadline}
-          <Button
-            tone="primary"
-            class="hs-sim-cta"
-            loading={singleSimBusy}
-            disabled={simBusy}
-            onclick={() => void controller.advanceRegularGames(1)}
-          >
-            <Play size={16} aria-hidden="true" />
-            {singleSimBusy && controller.busyLabel ? controller.busyLabel : 'Sim next game'}
-          </Button>
-          {#if simMonthRemaining > 1 && nextMonth !== null}
-            <Button
-              tone="secondary"
-              disabled={simBusy}
-              onclick={() => void controller.simRegularToSlot(monthTargetSlot)}
-            >
-              <FastForward size={13} aria-hidden="true" />
-              {nextMonth.shortLabel} ({simMonthRemaining}G{monthCappedByDeadline ? ' cap' : ''})
-            </Button>
-          {/if}
-          <Button tone="ghost" disabled={simBusy} onclick={() => void controller.simToDeadline()}>
-            To deadline ({pacing.gamesLeftToLastChance}G)
-          </Button>
-          <Button tone="ghost" onclick={() => controller.openFrontOffice('trade')}>
-            Trade <ArrowRight size={13} aria-hidden="true" />
-          </Button>
-        {:else if !pacing.atLastChance}
-          <Button
-            tone="primary"
-            class="hs-sim-cta"
-            loading={singleSimBusy}
-            disabled={simBusy || pacing.gamesLeftToSeasonEnd === 0}
-            onclick={() => void controller.advanceRegularGames(1)}
-          >
-            <Play size={16} aria-hidden="true" />
-            {singleSimBusy && controller.busyLabel ? controller.busyLabel : 'Sim next game'}
-          </Button>
-          {#if simMonthRemaining > 1 && nextMonth !== null}
-            <Button
-              tone="secondary"
-              disabled={simBusy}
-              onclick={() => void controller.simRegularToSlot(monthTargetSlot)}
-            >
-              <FastForward size={13} aria-hidden="true" />
-              {nextMonth.shortLabel} ({simMonthRemaining}G)
-            </Button>
-          {/if}
-          {#if pacing.gamesLeftToSeasonEnd > 0}
-            <Button
-              tone="ghost"
-              disabled={simBusy}
-              onclick={() => void controller.finishRegularSeason()}
-            >
-              Finish ({pacing.gamesLeftToSeasonEnd}G)
-            </Button>
-          {/if}
-        {/if}
-
-        {#if controller.batchSimulating}
-          <Button
-            tone="danger"
-            disabled={controller.simStopRequested}
-            onclick={() => controller.requestStopSimulation()}
-          >
-            <Square size={11} aria-hidden="true" />
-            {controller.simStopRequested ? 'Pausing…' : 'Pause'}
-          </Button>
-        {/if}
-      </div>
-    </div>
 
     {#if liveStatus !== null}
       <p class="hs-marquee-live" role="status" aria-live="polite">
@@ -454,28 +227,6 @@
     border-radius: 999px;
     background: var(--hs-good);
     box-shadow: 0 0 0 3px color-mix(in oklab, var(--hs-good) 20%, transparent);
-  }
-  .hs-marquee-deadline {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    min-height: 1.9rem;
-    padding: 0.25rem 0.65rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
-  }
-  .hs-marquee-deadline[data-open='true'] {
-    border-color: color-mix(in oklab, var(--hs-good) 38%, var(--hs-line));
-    color: #86efac;
-  }
-  .hs-marquee-deadline[data-urgent='true'] {
-    border-color: rgb(239 77 77 / 0.5);
-    background: rgb(239 77 77 / 0.12);
-    color: #fca5a5;
   }
   /* Stretch both teams to the row height and center their contents:
      with align-items:center on the grid, each side centers independently,
@@ -603,125 +354,6 @@
     font-family: var(--hs-font-mono);
     font-size: 0.58rem;
   }
-  .hs-marquee-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.7rem;
-    padding-top: 0.65rem;
-    border-top: 1px solid var(--hs-line-soft);
-  }
-  .hs-marquee-context {
-    display: grid;
-    gap: 0.4rem;
-    min-width: 0;
-  }
-  .hs-marquee-form-row,
-  .hs-marquee-last {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.42rem;
-  }
-  .hs-marquee-context-label {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .hs-marquee-opening {
-    color: var(--hs-muted);
-    font-size: 0.8rem;
-    font-weight: 600;
-  }
-  .hs-marquee-form-pills {
-    display: inline-flex;
-    gap: 0.18rem;
-  }
-  .hs-form-pill {
-    display: inline-grid;
-    place-items: center;
-    width: 1.6rem;
-    height: 1.6rem;
-    border-radius: 999px;
-    font-family: var(--hs-font-mono);
-    font-size: 0.7rem;
-    font-weight: 800;
-  }
-  .hs-form-pill[data-won='true'] {
-    background: rgb(46 201 113 / 0.16);
-    color: #86efac;
-    border: 1px solid rgb(46 201 113 / 0.34);
-  }
-  .hs-form-pill[data-won='false'] {
-    background: rgb(239 77 77 / 0.14);
-    color: #fca5a5;
-    border: 1px solid rgb(239 77 77 / 0.34);
-  }
-  .hs-marquee-stat {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.72rem;
-  }
-  .hs-marquee-stat strong {
-    color: var(--hs-ink);
-    margin-left: 0.2rem;
-    font-weight: 700;
-  }
-  .hs-marquee-stat .hs-marquee-good {
-    color: #86efac;
-  }
-  .hs-marquee-stat .hs-marquee-bad {
-    color: #fca5a5;
-  }
-  .hs-last-badge {
-    display: inline-grid;
-    place-items: center;
-    width: 1.6rem;
-    height: 1.6rem;
-    border-radius: 999px;
-    font-family: var(--hs-font-mono);
-    font-size: 0.7rem;
-    font-weight: 800;
-  }
-  .hs-last-badge[data-won='true'] {
-    background: rgb(46 201 113 / 0.16);
-    color: #86efac;
-  }
-  .hs-last-badge[data-won='false'] {
-    background: rgb(239 77 77 / 0.14);
-    color: #fca5a5;
-  }
-  .hs-last-score {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.2rem;
-    font-weight: 800;
-  }
-  .hs-last-opponent {
-    color: var(--hs-muted);
-    font-size: 0.78rem;
-  }
-  .hs-marquee-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .hs-marquee-actions :global(.ui-btn) {
-    min-height: 3rem;
-    padding-inline: 1.05rem;
-    font-size: 0.92rem;
-  }
-  .hs-marquee-actions :global(.ui-btn.hs-sim-cta) {
-    min-height: 3.35rem;
-    padding-inline: 1.35rem;
-    font-size: 1.02rem;
-    font-weight: 800;
-  }
   .hs-marquee-live {
     display: inline-flex;
     align-items: center;
@@ -787,16 +419,6 @@
       font-size: 0.62rem;
       white-space: normal;
       text-align: center;
-    }
-    .hs-marquee-actions {
-      width: 100%;
-    }
-    .hs-marquee-actions :global(.ui-btn) {
-      flex: 1 1 auto;
-      min-height: 3rem;
-    }
-    .hs-marquee-actions :global(.ui-btn.hs-sim-cta) {
-      flex-basis: 100%;
     }
   }
   @media (prefers-reduced-motion: reduce) {

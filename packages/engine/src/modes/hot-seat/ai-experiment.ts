@@ -1,6 +1,7 @@
 import {
   HOT_SEAT_MAX_ROSTER_SIZE,
   HOT_SEAT_MIN_ROSTER_SIZE,
+  type HotSeatLivingAiSnapshot,
   type HotSeatPlayer,
   type HotSeatState,
   type HotSeatTeamHealth,
@@ -295,7 +296,7 @@ export interface HotSeatAiExperimentRuntime extends HotSeatLabDriver {
   readonly log: HotSeatExperimentLog;
   readonly baseTimelines: ReadonlyMap<string, HotSeatTeamTimeline>;
   readonly initialTalentRanks: ReadonlyMap<string, number>;
-  readonly allTeamsAi: true;
+  readonly allTeamsAi: boolean;
   readonly skipDefaultAiMarket: true;
   beforeSlot(state: HotSeatState, slot: number, phase: 'regular' | 'playoff'): void;
   afterSlot(state: HotSeatState, slot: number, phase: 'regular' | 'playoff'): void;
@@ -316,12 +317,20 @@ export interface HotSeatAiExperimentRuntime extends HotSeatLabDriver {
   trainingIntensityFor(teamId: string): HotSeatTrainingIntensity | null;
   injuryRiskScaleFor(teamId: string): number | null;
   teamPlanFor(teamId: string): HotSeatTeamSeasonPlan | null;
+  /** Serializable living-AI memory for in-game Franchise Universe saves. */
+  snapshot(): HotSeatLivingAiSnapshot;
 }
 
 export interface CreateHotSeatAiExperimentOptions {
   readonly initialState: HotSeatState;
   readonly mode: 'baseline' | 'living';
   readonly flags?: Partial<HotSeatLivingAiFlags>;
+  /** Lab default true keeps the nominal user team AI-controlled; in-game franchise sets false. */
+  readonly includeUserTeamAsAi?: boolean;
+  /** Persist snapshot back onto `state.livingAi` (in-game Franchise Universe). */
+  readonly persistSnapshot?: boolean;
+  /** Resume in-game living runtime from the saved snapshot. */
+  readonly snapshot?: HotSeatLivingAiSnapshot | null;
 }
 
 function mean(values: readonly number[]): number {
@@ -995,6 +1004,15 @@ export function createHotSeatAiExperiment(
   options: CreateHotSeatAiExperimentOptions,
 ): HotSeatAiExperimentRuntime {
   const { initialState, mode } = options;
+  const includeUserTeamAsAi = options.includeUserTeamAsAi !== false;
+  const persistSnapshot = options.persistSnapshot === true;
+  const resumeSnapshot =
+    options.snapshot !== undefined &&
+    options.snapshot !== null &&
+    options.snapshot.version === 1 &&
+    options.snapshot.seasonYear === initialState.seasonYear
+      ? options.snapshot
+      : null;
   const flags: HotSeatLivingAiFlags =
     mode === 'living'
       ? {
@@ -1037,6 +1055,16 @@ export function createHotSeatAiExperiment(
   for (const [teamId, rank] of initialTalentRanks) {
     baseTimelines.set(teamId, tierForRank(rank, baseCounts));
   }
+  if (resumeSnapshot !== null) {
+    initialTalentRanks.clear();
+    for (const entry of resumeSnapshot.initialTalentRanks) {
+      initialTalentRanks.set(entry.teamId, entry.rank);
+    }
+    baseTimelines.clear();
+    for (const entry of resumeSnapshot.baseTimelines) {
+      baseTimelines.set(entry.teamId, entry.timeline);
+    }
+  }
   const initialRankPct = (teamId: string): number => {
     const rank = initialTalentRanks.get(teamId) ?? teamCount;
     if (teamCount <= 1) return 1;
@@ -1066,7 +1094,8 @@ export function createHotSeatAiExperiment(
     repeatCallups: 0,
   };
 
-  const focusLeagueProfile = buildFocusLeagueProfile(initialState);
+  let focusLeagueProfile = buildFocusLeagueProfile(initialState);
+  if (resumeSnapshot !== null) focusLeagueProfile = resumeSnapshot.focusProfile;
   const signedPlayerIds = new Set<string>();
   const callupCountByPlayer = new Map<string, number>();
   let bossTeams = new Set<string>();
@@ -1107,6 +1136,98 @@ export function createHotSeatAiExperiment(
     if (list === undefined) fixturesBySlot.set(game.slot, [game]);
     else list.push(game);
   }
+  if (resumeSnapshot !== null) {
+    plans.clear();
+    for (const plan of resumeSnapshot.plans) plans.set(plan.teamId, plan);
+    signedPlayerIds.clear();
+    for (const playerId of resumeSnapshot.signedPlayerIds) signedPlayerIds.add(playerId);
+    callupCountByPlayer.clear();
+    for (const entry of resumeSnapshot.callupCounts) {
+      callupCountByPlayer.set(entry.playerId, entry.count);
+    }
+    coveredInjuries.clear();
+    for (const entry of resumeSnapshot.coveredInjuries) {
+      coveredInjuries.set(entry.teamId, new Set(entry.playerIds));
+    }
+    replacementForInjury.clear();
+    for (const entry of resumeSnapshot.replacementForInjury) {
+      replacementForInjury.set(entry.teamId, new Map(entry.pairs));
+    }
+    lastRestSlotByPlayer.clear();
+    for (const entry of resumeSnapshot.lastRestSlots) {
+      lastRestSlotByPlayer.set(entry.playerId, entry.slot);
+    }
+    tradePairs.clear();
+    for (const pair of resumeSnapshot.tradePairs) tradePairs.add(pair);
+    proposalKeys.clear();
+    for (const key of resumeSnapshot.proposalKeys) proposalKeys.add(key);
+    acquiredPlayerIds.clear();
+    for (const playerId of resumeSnapshot.acquiredPlayerIds) acquiredPlayerIds.add(playerId);
+    teamTradeCounts.clear();
+    for (const entry of resumeSnapshot.teamTradeCounts) {
+      teamTradeCounts.set(entry.teamId, entry.count);
+    }
+    seasonTradeCount = resumeSnapshot.seasonTradeCount;
+    lastTimelineChangeSlot.clear();
+    for (const entry of resumeSnapshot.lastTimelineChangeSlots) {
+      lastTimelineChangeSlot.set(entry.teamId, entry.slot);
+    }
+    lastTrainingKey.clear();
+    for (const entry of resumeSnapshot.lastTrainingKeys) {
+      lastTrainingKey.set(entry.teamId, entry.key);
+    }
+  }
+  const buildSnapshot = (seasonYear: number): HotSeatLivingAiSnapshot => ({
+    version: 1,
+    seasonYear,
+    baseTimelines: [...baseTimelines.entries()].map(([teamId, timeline]) => ({
+      teamId,
+      timeline,
+    })),
+    initialTalentRanks: [...initialTalentRanks.entries()].map(([teamId, rank]) => ({
+      teamId,
+      rank,
+    })),
+    focusProfile: focusLeagueProfile,
+    plans: [...plans.values()],
+    signedPlayerIds: [...signedPlayerIds],
+    callupCounts: [...callupCountByPlayer.entries()].map(([playerId, count]) => ({
+      playerId,
+      count,
+    })),
+    coveredInjuries: [...coveredInjuries.entries()].map(([teamId, playerIds]) => ({
+      teamId,
+      playerIds: [...playerIds],
+    })),
+    replacementForInjury: [...replacementForInjury.entries()].map(([teamId, pairs]) => ({
+      teamId,
+      pairs: [...pairs.entries()],
+    })),
+    lastRestSlots: [...lastRestSlotByPlayer.entries()].map(([playerId, slot]) => ({
+      playerId,
+      slot,
+    })),
+    tradePairs: [...tradePairs],
+    proposalKeys: [...proposalKeys],
+    acquiredPlayerIds: [...acquiredPlayerIds],
+    teamTradeCounts: [...teamTradeCounts.entries()].map(([teamId, count]) => ({
+      teamId,
+      count,
+    })),
+    seasonTradeCount,
+    lastTimelineChangeSlots: [...lastTimelineChangeSlot.entries()].map(([teamId, slot]) => ({
+      teamId,
+      slot,
+    })),
+    lastTrainingKeys: [...lastTrainingKey.entries()].map(([teamId, key]) => ({
+      teamId,
+      key,
+    })),
+  });
+  const persistStateSnapshot = (state: HotSeatState): void => {
+    if (!persistSnapshot) return;
+    state.livingAi = buildSnapshot(state.seasonYear);
+  };
 
   const ensureCoveredSet = (teamId: string): Set<string> => {
     let set = coveredInjuries.get(teamId);
@@ -1274,7 +1395,9 @@ export function createHotSeatAiExperiment(
 
   const refreshPlans = (state: HotSeatState, slot: number): void => {
     if (mode !== 'living') return;
-    const teams = [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
+    const teams = [...state.teams]
+      .sort((left, right) => compareIds(left.teamId, right.teamId))
+      .filter((team) => includeUserTeamAsAi || team.teamId !== state.userTeamId);
     const standings = computeHotSeatStandings(state);
     const rowByTeam = new Map(
       [...standings.east, ...standings.west].map((row) => [row.teamId, row] as const),
@@ -1779,7 +1902,9 @@ export function createHotSeatAiExperiment(
 
   const livingRosterMoves = (state: HotSeatState, slot: number): void => {
     cleanInjuryTracking(state);
-    const teams = [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
+    const teams = [...state.teams]
+      .sort((left, right) => compareIds(left.teamId, right.teamId))
+      .filter((team) => includeUserTeamAsAi || team.teamId !== state.userTeamId);
 
     // Always keep standard rosters legal; living teams prefer upside fits.
     for (const team of teams) {
@@ -2036,6 +2161,7 @@ export function createHotSeatAiExperiment(
     if (!bossFightEnabled()) return;
     for (const rivalTeamId of bossOpponentByTeam.keys()) {
       if (bossTeams.has(rivalTeamId)) continue;
+      if (!includeUserTeamAsAi && rivalTeamId === state.userTeamId) continue;
       const rotation = sortedByOverall(teamRoster(state, rivalTeamId)).slice(0, 8);
       for (const player of rotation) {
         const health = injuryEntry(state, rivalTeamId, player.playerId);
@@ -2515,6 +2641,7 @@ export function createHotSeatAiExperiment(
       const buyers = new Map<string, HotSeatTeamSeasonPlan>();
       const sellers: Array<{ plan: HotSeatTeamSeasonPlan; gm: TradeGmPersonality }> = [];
       for (const team of state.teams) {
+        if (!includeUserTeamAsAi && team.teamId === state.userTeamId) continue;
         const plan = plansNow.get(team.teamId);
         if (plan === undefined) continue;
         const tradeCount = teamTradeCounts.get(team.teamId) ?? 0;
@@ -2540,6 +2667,7 @@ export function createHotSeatAiExperiment(
       }
       const demandStars: Array<{ player: HotSeatPlayer; teamId: string }> = [];
       for (const team of state.teams) {
+        if (!includeUserTeamAsAi && team.teamId === state.userTeamId) continue;
         if ((teamTradeCounts.get(team.teamId) ?? 0) >= 3) continue;
         for (const player of teamRoster(state, team.teamId)) {
           const isFormalDemand = player.demandStage === 'formal-demand';
@@ -2980,7 +3108,7 @@ export function createHotSeatAiExperiment(
     log,
     baseTimelines,
     initialTalentRanks,
-    allTeamsAi: true,
+    allTeamsAi: includeUserTeamAsAi,
     skipDefaultAiMarket: true,
     beforeSlot(state, slot, phase) {
       if (phase !== 'regular') return;
@@ -3004,6 +3132,7 @@ export function createHotSeatAiExperiment(
           log.trainingCounters.teamSlotsByFocus[plan.trainingFocus] += 1;
         }
       }
+      persistStateSnapshot(state);
     },
     afterSlot(state, slot, phase) {
       if (phase !== 'regular') return;
@@ -3035,10 +3164,14 @@ export function createHotSeatAiExperiment(
       refreshPlans(state, slot);
       livingAfterSlotTrades(state, slot);
       if (log.trades.length > 0) refreshPlans(state, slot);
+      if (!includeUserTeamAsAi && flags.trades) {
+        runProactiveAiTrades(state, slot, { onlyOffers: true });
+      }
+      persistStateSnapshot(state);
     },
     gameExperimentFor() {
       return {
-        applyToUser: true,
+        applyToUser: includeUserTeamAsAi,
         rotationFor: (request) => {
           const plan = runtime.rotationPlanFor(
             request.state,
@@ -3348,7 +3481,31 @@ export function createHotSeatAiExperiment(
     teamPlanFor(teamId) {
       return plans.get(teamId) ?? null;
     },
+    snapshot() {
+      return buildSnapshot(initialState.seasonYear);
+    },
   };
 
   return runtime;
+}
+
+/**
+ * In-game Franchise Universe driver: living-AI management for the other
+ * franchises while the player's team remains user-controlled. State is
+ * persisted on `state.livingAi` so reloads resume the same league story.
+ */
+export function createHotSeatFranchiseAiDriver(
+  initialState: HotSeatState,
+): HotSeatAiExperimentRuntime | null {
+  if (initialState.variant !== 'franchise' && initialState.variant !== 'fantasy-draft') {
+    return null;
+  }
+  return createHotSeatAiExperiment({
+    initialState,
+    mode: 'living',
+    flags: DEFAULT_HOT_SEAT_LIVING_AI_FLAGS,
+    includeUserTeamAsAi: false,
+    persistSnapshot: true,
+    snapshot: initialState.livingAi ?? null,
+  });
 }

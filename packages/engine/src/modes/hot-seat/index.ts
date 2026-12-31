@@ -131,6 +131,7 @@ export {
   HOT_SEAT_TEAM_TIMELINE_LABELS,
   classifyHotSeatPlayerRole,
   createHotSeatAiExperiment,
+  createHotSeatFranchiseAiDriver,
   roleFitScoreFor,
   roleNeedForHotSeatPlayer,
   type CreateHotSeatAiExperimentOptions,

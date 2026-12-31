@@ -33,6 +33,10 @@ import {
   createHotSeatState,
   createSyntheticHotSeatPlayer,
   freezeCompletedHotSeatOutcome,
+  HOT_SEAT_GAME_PLAN_SCHEMES,
+  hotSeatGamePlanIsActive,
+  hotSeatTeamCoachingFor,
+  hotSeatTeamSchemeFor,
   hotSeatGradeForScore,
   hotSeatLegalTradeCounters,
   hotSeatLotteryRevealView,
@@ -464,6 +468,50 @@ describe('hot seat decisions and interactive systems', () => {
     });
     expect(invalid.result.status).toBe('rejected');
     expect(invalid.result.rejection?.code).toBe('rotation-invalid');
+  });
+
+  test('War Room scheme and prep persist, survive rotation sync, and legacy saves stay baseline', () => {
+    const state = buildLeague();
+    const defaultScheme = state.coaching.schemeId;
+    if (defaultScheme === undefined) throw new Error('missing default scheme');
+    expect((HOT_SEAT_GAME_PLAN_SCHEMES as readonly string[]).includes(defaultScheme)).toBe(true);
+    expect(hotSeatGamePlanIsActive(state)).toBe(true);
+    const saved = apply(state, {
+      type: 'set-hot-seat-coaching',
+      schemeId: 'heliocentric',
+      prepId: 'pack-the-paint',
+    });
+    expect(saved.result.status).toBe('accepted');
+    expect(saved.state.coaching.schemeId).toBe('heliocentric');
+    expect(saved.state.coaching.prepId).toBe('pack-the-paint');
+    expect(hotSeatTeamSchemeFor(saved.state, saved.state.userTeamId)).toBe('heliocentric');
+    expect(hotSeatTeamCoachingFor(saved.state, saved.state.userTeamId).schemeId).toBe(
+      'heliocentric',
+    );
+    const rotated = apply(saved.state, {
+      type: 'set-hot-seat-rotation',
+      startingFive: saved.state.coaching.startingFive ?? null,
+    });
+    expect(rotated.result.status).toBe('accepted');
+    expect(rotated.state.coaching.schemeId).toBe('heliocentric');
+    expect(rotated.state.coaching.prepId).toBe('pack-the-paint');
+    const reparsed = hotSeatStateSchema.parse(JSON.parse(JSON.stringify(rotated.state)) as unknown);
+    expect(reparsed.coaching.schemeId).toBe('heliocentric');
+    expect(reparsed.coaching.prepId).toBe('pack-the-paint');
+    const cleared = apply(rotated.state, {
+      type: 'set-hot-seat-coaching',
+      prepId: null,
+    });
+    expect(cleared.result.status).toBe('accepted');
+    expect(cleared.state.coaching.prepId).toBeUndefined();
+
+    const legacy = structuredClone(state);
+    delete legacy.coaching.schemeId;
+    delete legacy.coaching.prepId;
+    expect(hotSeatGamePlanIsActive(legacy)).toBe(false);
+    const parsedLegacy = hotSeatStateSchema.parse(JSON.parse(JSON.stringify(legacy)) as unknown);
+    expect(parsedLegacy.coaching.schemeId).toBeUndefined();
+    expect(parsedLegacy.coaching.prepId).toBeUndefined();
   });
 
   test('trade block, pick shopping, and legal counters validate and execute through existing rules', () => {

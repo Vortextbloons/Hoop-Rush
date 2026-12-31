@@ -36,6 +36,10 @@ export interface TradePieceOptionView {
   /** Short trailing readout (pick year/round, counterparty…). */
   readonly trailingLabel: string | null;
   readonly salaryDollars: number;
+  /** Optional compact season stat line (e.g. "21.4 / 5.2 / 4.8"). */
+  readonly statLine?: string | null;
+  /** Optional compact trade-value pill (e.g. "Val 34"). */
+  readonly valueLabel?: string | null;
 }
 
 export type TradeSalaryDeltaTone = 'increase' | 'decrease' | 'flat';

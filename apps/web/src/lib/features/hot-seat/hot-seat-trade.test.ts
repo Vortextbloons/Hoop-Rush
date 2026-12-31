@@ -22,9 +22,13 @@ import {
   offerValueDelta,
   packageCountLabel,
   playerTradePieceOf,
+  sortAndFilterRosterPlayers,
   sortOffersByValue,
   sumTradeSalaries,
+  teamRecordLabelOf,
+  teamRecordsMapOf,
   toggleTradePieceId,
+  tradeMarketPulseOf,
   tradeProposalLines,
   tradeSalaryImpact,
   tradeSelectionLines,
@@ -425,5 +429,127 @@ describe('hot-seat trade helpers', () => {
     // No preview yet: the engine still prices on dispatch.
     expect(draftTradeVerdictOf(base).canExecute).toBe(true);
     expect(draftTradeVerdictOf({ ...base, busy: true }).canExecute).toBe(false);
+  });
+
+  test('playerTradePieceOf locks no-trade clauses and attaches contract tags', () => {
+    const ntc = {
+      ...player('p-ntc', 'Locked Star', 92, 30_000_000),
+      age: 29,
+      contract: {
+        salaryDollars: 30_000_000,
+        yearsRemaining: 1,
+        optionType: 'player',
+        noTradeClause: true,
+      },
+      isRookie: false,
+    } as unknown as HotSeatPlayer;
+    const piece = playerTradePieceOf(ntc, 'okc-2012', [], null, {
+      includeContractTags: true,
+      statLine: '26.1 / 6.2 / 5.4 PPG/RPG/APG',
+      valueLabel: 'Val 42',
+    });
+    expect(piece.locked).toBe(true);
+    expect(piece.lockLabel).toBe('No-trade');
+    expect(piece.tags).toContain('expiring');
+    expect(piece.tags).toContain('player-opt');
+    expect(piece.statLine).toBe('26.1 / 6.2 / 5.4 PPG/RPG/APG');
+    expect(piece.valueLabel).toBe('Val 42');
+  });
+
+  test('sortAndFilterRosterPlayers filters by name/position and sorts by value, salary, and age', () => {
+    const a = { ...player('pa', 'Young Guard', 80, 5_000_000), age: 21 } as HotSeatPlayer;
+    const b = { ...player('pb', 'Max Wing', 88, 35_000_000), age: 28 } as HotSeatPlayer;
+    const c = {
+      ...player('pc', 'Vet Center', 82, 18_000_000),
+      age: 33,
+      positions: { primary: 'C', secondary: [], playable: ['C'] },
+    } as unknown as HotSeatPlayer;
+    const list = [a, b, c];
+
+    expect(
+      sortAndFilterRosterPlayers(list, { search: '', position: 'C', sort: 'overall' }).map((p) =>
+        String(p.playerId),
+      ),
+    ).toEqual(['pc']);
+    expect(
+      sortAndFilterRosterPlayers(list, { search: '', position: 'ALL', sort: 'salary' }).map((p) =>
+        String(p.playerId),
+      ),
+    ).toEqual(['pb', 'pc', 'pa']);
+    expect(
+      sortAndFilterRosterPlayers(list, { search: '', position: 'ALL', sort: 'age' }).map((p) =>
+        String(p.playerId),
+      ),
+    ).toEqual(['pa', 'pb', 'pc']);
+    expect(
+      sortAndFilterRosterPlayers(list, {
+        search: '',
+        position: 'ALL',
+        sort: 'value',
+        valueByPlayerId: new Map([
+          ['pa', 95],
+          ['pb', 70],
+          ['pc', 50],
+        ]),
+      }).map((p) => String(p.playerId)),
+    ).toEqual(['pa', 'pb', 'pc']);
+  });
+
+  test('teamRecordsMapOf and tradeMarketPulseOf prioritize live offers and user rumors', () => {
+    const run = {
+      userTeamId: 'jazz',
+      seasonKey: '2016-17',
+      teams: [
+        { teamId: 'hawks', displayName: 'Atlanta Hawks', abbreviation: 'ATL', conference: 'east', gmPersonality: 'balanced' },
+        { teamId: 'jazz', displayName: 'Utah Jazz', abbreviation: 'UTA', conference: 'west', gmPersonality: 'balanced' },
+        { teamId: 'celtics', displayName: 'Boston Celtics', abbreviation: 'BOS', conference: 'east', gmPersonality: 'win-now-desperate' },
+      ],
+      players: [
+        { ...player('p-atl', 'Paul Millsap', 84), teamId: 'hawks' },
+        { ...player('p-bos', 'Isaiah Thomas', 89), teamId: 'celtics' },
+      ],
+      season: {
+        games: [
+          { phase: 'regular', homeTeamId: 'celtics', awayTeamId: 'hawks', homePoints: 108, awayPoints: 99 },
+        ],
+      },
+    } as unknown as Parameters<typeof teamRecordsMapOf>[0] &
+      Parameters<typeof tradeMarketPulseOf>[0]['run'];
+    const records = teamRecordsMapOf(run);
+    expect(teamRecordLabelOf(records.get('celtics'))).toBe('1-0');
+    expect(teamRecordLabelOf(records.get('hawks'))).toBe('0-1');
+
+    // No offers or rumors -> prefers active win-now/winning rival, not alphabetical Hawks.
+    const fallbackPulse = tradeMarketPulseOf({
+      run,
+      pendingOffers: [],
+      openRumors: [],
+      records,
+    });
+    expect(fallbackPulse?.kind).toBe('partner');
+    if (fallbackPulse?.kind === 'partner') {
+      expect(String(fallbackPulse.team.teamId)).toBe('celtics');
+    }
+
+    // Live offer wins over everything else.
+    const livePulse = tradeMarketPulseOf({
+      run,
+      pendingOffers: [
+        {
+          offerId: 'o1',
+          partnerTeamId: 'hawks',
+          partnerTeamName: 'Atlanta Hawks',
+          expiresSlot: 40,
+          marketWindow: 'ramp-up',
+          userNetGain: 3.2,
+          reason: 'Looking to retool',
+          proposal: { sides: [] },
+        } as never,
+      ],
+      openRumors: [],
+      records,
+    });
+    expect(livePulse?.kind).toBe('live-offer');
+    expect(livePulse?.cta).toBe('Review offer');
   });
 });

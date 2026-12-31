@@ -3,27 +3,24 @@
   import { resolve } from '$app/paths';
   import type { HotSeatState } from '@hoop-rush/data-contracts';
   import {
+    ArrowLeft,
     CheckCircle2,
-    Clock,
-    FastForward,
     Film,
-    FolderOpen,
-    LayoutGrid,
     LoaderCircle,
     Newspaper,
     TriangleAlert,
     Trophy,
+    Zap,
   } from '@lucide/svelte';
   import CapBar from '#lib/components/CapBar.svelte';
   import LiteModeToggle from '#lib/components/LiteModeToggle.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
+  import { formatMillions } from '#lib/format.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import Button from '#lib/components/ui/Button.svelte';
   import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
-  import TogglePill from '#lib/components/ui/TogglePill.svelte';
   import HotSeatSeatGauge from './HotSeatSeatGauge.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import { liveHotSeatIncomingOffers } from './hot-seat-trade.js';
@@ -68,12 +65,6 @@
   const payrollDisplay = $derived(
     displayDollarsOf(capPresentation.payrollDollars, run.header.scenarioId),
   );
-  const payrollAriaLabel = $derived(
-    `Payroll ${formatMoneyForScenario(capPresentation.payrollDollars, run.header.scenarioId)}, ${capTierLabel(capPresentation.tier)}. ` +
-      `Cap line ${formatMoneyForScenario(capLines.capLineDisplay, run.header.scenarioId)}, ` +
-      `first apron ${formatMoneyForScenario(capLines.firstApronDisplay, run.header.scenarioId)}, ` +
-      `second apron ${formatMoneyForScenario(capLines.secondApronDisplay, run.header.scenarioId)}`,
-  );
 
   $effect(() => {
     // Gate on the loading flag too, and untrack the fetch itself: this
@@ -104,12 +95,6 @@
   const record = $derived(userRecordOf(run));
   const pacing = $derived(regularSeasonPacingOf(run));
   const deadline = $derived(deadlineStatusOf(run));
-  // Expand the engine's terse "48G left" into plain words for the scorebar.
-  const deadlineValue = $derived.by(() => {
-    if (deadline.lastChance) return 'Last chance';
-    const gamesLeft = /^(\d+)G left$/.exec(deadline.value);
-    return gamesLeft === null ? deadline.value : `${gamesLeft[1]} games left`;
-  });
   const outlook = $derived(controller.seatOutlook);
   const darkLogo = $derived(isDarkLogoTeam(team.teamId));
   const titles = $derived(titlesWonByUser(run));
@@ -188,60 +173,36 @@
       </div>
     </div>
 
-    {#if primaryAction !== null}
-      <Button
-        size="sm"
-        tone="primary"
-        class="hs-shell-primary"
-        loading={controller.busy}
-        onclick={() => primaryAction?.run()}
-      >
-        {#key controller.busy && controller.busyLabel ? controller.busyLabel : primaryAction.label}
-          <span class="hs-enter-fast">
-            {controller.busy && controller.busyLabel ? controller.busyLabel : primaryAction.label}
+    <div class="hs-shell-right">
+      <div class="hs-shell-pulse">
+        <div
+          class="hs-shell-record"
+          aria-label={`Record ${record.wins} wins, ${record.losses} losses`}
+        >
+          <strong class="hs-shell-record-value">
+            {#key `${record.wins}-${record.losses}`}
+              <span class="hs-value-pop">{record.wins}–{record.losses}</span>
+            {/key}
+          </strong>
+          <span class="hs-shell-record-label">
+            {#if run.phase === 'regular-season'}
+              Game {pacing.gamesPlayed}/{pacing.totalGames}
+            {:else}
+              Season record
+            {/if}
           </span>
-        {/key}
-      </Button>
-    {/if}
-  </div>
-
-  <div class="hs-shell-statusrow">
-    <div class="hs-shell-pulse" role="group" aria-label="Season status">
-      <div
-        class="hs-pulse-seg hs-seg-record"
-        role="group"
-        aria-label={`Record ${String(record.wins)} wins, ${String(record.losses)} losses`}
-      >
-        <span class="hs-seg-label">
-          {#if run.phase === 'regular-season'}
-            Game {pacing.gamesPlayed} of {pacing.totalGames}
-          {:else}
-            Season record
-          {/if}
-        </span>
-        <strong class="hs-seg-value">
-          {#key `${record.wins}-${record.losses}`}
-            <span class="hs-value-pop">{record.wins}–{record.losses}</span>
-          {/key}
-        </strong>
-      </div>
-
-      <div
-        class="hs-pulse-seg hs-seg-payroll"
-        role="group"
-        aria-label={payrollAriaLabel}
-        title={payrollAriaLabel}
-      >
-        <div class="hs-payroll-top">
-          <span class="hs-seg-label">Payroll</span>
-          <Badge tone={capTierTone(capPresentation.tier)}>
-            {capTierLabel(capPresentation.tier)}
-          </Badge>
         </div>
-        <div class="hs-payroll-main">
-          <span class="hs-payroll-amount">
-            {formatMoneyForScenario(capPresentation.payrollDollars, run.header.scenarioId)}
-          </span>
+
+        <div
+          class="hs-shell-payroll"
+          aria-label={`Payroll ${formatMoneyForScenario(capPresentation.payrollDollars, run.header.scenarioId)}, ${capTierLabel(capPresentation.tier)}`}
+        >
+          <div class="hs-payroll-id">
+            <span class="hs-payroll-label">Payroll</span>
+            <span class="hs-payroll-amount">
+              {formatMoneyForScenario(capPresentation.payrollDollars, run.header.scenarioId)}
+            </span>
+          </div>
           <div class="hs-payroll-barwrap">
             <CapBar
               payrollDollars={payrollDisplay}
@@ -251,54 +212,52 @@
               ariaLabel="Payroll relative to cap and aprons"
               size="md"
             />
+            <div class="hs-payroll-labels" aria-hidden="true">
+              <span>$0</span>
+              <span>Cap {formatMillions(capLines.capLineDisplay)}</span>
+              <span class="hs-payroll-label-mid">
+                1st {formatMillions(capLines.firstApronDisplay)}
+              </span>
+              <span class="hs-payroll-label-mid">
+                2nd {formatMillions(capLines.secondApronDisplay)}
+              </span>
+            </div>
           </div>
+          <Badge tone={capTierTone(capPresentation.tier)}>
+            {capTierLabel(capPresentation.tier)}
+          </Badge>
+        </div>
+
+        <div class="hs-shell-seat">
+          {#if ownerPressure}
+            <HotSeatSeatGauge
+              status={outlook?.seatStatus ?? 'safe'}
+              ungraded={run.status === 'continued'}
+              variant="compact"
+            />
+          {/if}
+          <span
+            class={['hs-shell-deadline', !deadline.open && 'hs-shell-deadline-muted']}
+            data-urgent={deadline.urgent ? 'true' : undefined}
+          >
+            {#if deadline.open}
+              {deadline.lastChance
+                ? 'Deadline: last chance'
+                : `${deadline.label}: ${deadline.value}`}
+            {:else}
+              {deadline.label}: {deadline.value}
+            {/if}
+          </span>
         </div>
       </div>
 
-      {#if ownerPressure}
-        <div class="hs-pulse-seg hs-seg-seat">
-          <span class="hs-seg-label">Seat pressure</span>
-          <HotSeatSeatGauge
-            status={outlook?.seatStatus ?? 'safe'}
-            ungraded={run.status === 'continued'}
-            variant="compact"
-          />
-        </div>
-      {/if}
-
-      <div
-        class="hs-pulse-seg hs-seg-deadline"
-        role="group"
-        aria-label={`${deadline.label}: ${deadlineValue}`}
-        data-urgent={deadline.urgent ? 'true' : undefined}
-        data-open={deadline.open ? 'true' : undefined}
-      >
-        <span class="hs-seg-label">{deadline.label}</span>
-        <span class="hs-seg-deadline-value">
-          <Clock size={13} aria-hidden="true" />
-          {deadlineValue}
-        </span>
-      </div>
-    </div>
-
-    <div class="hs-shell-utilities">
-      <div class="hs-util-group" role="group" aria-label="Leave this run">
-        <ActionLink href={resolve('/')} tone="ghost" size="sm" aria-label="Back to modes menu">
-          <LayoutGrid size={14} aria-hidden="true" />
+      <div class="hs-shell-actions">
+        <a class="hs-shell-modes" href={resolve('/')} aria-label="Back to modes menu">
+          <ArrowLeft size={14} aria-hidden="true" />
           <span>Modes</span>
-        </ActionLink>
+        </a>
 
-        <Button
-          size="sm"
-          tone="ghost"
-          aria-label={ownerPressure ? 'Back to Pressure Wall' : 'Back to saves'}
-          onclick={() => controller.backToShelf()}
-        >
-          <FolderOpen size={14} aria-hidden="true" />
-          <span class="hidden sm:inline">{ownerPressure ? 'Wall' : 'Saves'}</span>
-        </Button>
-
-        <span class="hs-shell-save" data-status={controller.saveStatus} aria-live="polite">
+        <span class="hs-shell-save" aria-live="polite">
           {#key controller.saveStatus}
             <span class="hs-enter-fast inline-flex items-center gap-1.5">
               {#if controller.saveStatus === 'saving'}
@@ -311,9 +270,23 @@
             </span>
           {/key}
         </span>
-      </div>
 
-      <div class="hs-util-group" role="group" aria-label="Wire and reports">
+        <Button
+          size="sm"
+          tone="ghost"
+          aria-label={ownerPressure ? 'Back to Pressure Wall' : 'Back to saves'}
+          onclick={() => controller.backToShelf()}
+        >
+          <ArrowLeft size={14} aria-hidden="true" />
+          <span class="hidden sm:inline">{ownerPressure ? 'Wall' : 'Saves'}</span>
+        </Button>
+
+        {#if canOpenFrozenReport(run)}
+          <Button size="sm" tone="ghost" onclick={() => controller.openFrozenReport()}>
+            {showsChallengeReport(variant) ? 'Challenge report' : 'Report'}
+          </Button>
+        {/if}
+
         <Button size="sm" tone="secondary" onclick={() => controller.setWireOpen(true)}>
           <Newspaper size={14} aria-hidden="true" />
           <span>Wire</span>
@@ -324,36 +297,47 @@
           {/if}
         </Button>
 
-        {#if canOpenFrozenReport(run)}
-          <Button size="sm" tone="ghost" onclick={() => controller.openFrozenReport()}>
-            {showsChallengeReport(variant) ? 'Challenge report' : 'Report'}
-          </Button>
-        {/if}
-      </div>
-
-      <div class="hs-util-group" role="group" aria-label="Playback and display settings">
-        <TogglePill
-          active={controller.simPreference === 'stepped'}
+        <Button
+          size="sm"
+          tone="ghost"
+          aria-pressed={controller.simPreference === 'quick'}
           aria-label={controller.simPreference === 'quick'
             ? 'Quick sim mode. Switch to stepped sim mode.'
             : 'Stepped sim mode with GameCast replays. Switch to quick sim mode.'}
           title={controller.simPreference === 'quick'
             ? 'Quick sim: advances in chunks without GameCast'
             : 'Stepped: game-by-game tick and GameCast on single games'}
-          class="min-w-11 sm:min-w-[7.5rem]"
           onclick={() =>
             controller.setSimPreference(controller.simPreference === 'quick' ? 'stepped' : 'quick')}
         >
           {#if controller.simPreference === 'quick'}
-            <FastForward size={14} aria-hidden="true" />
-            <span class="hidden sm:inline">Quick sim</span>
+            <Zap size={14} aria-hidden="true" />
+            <span class="hidden lg:inline">Quick sim</span>
           {:else}
             <Film size={14} aria-hidden="true" />
-            <span class="hidden sm:inline">Replay on</span>
+            <span class="hidden lg:inline">Replay on</span>
           {/if}
-        </TogglePill>
+        </Button>
 
         <LiteModeToggle />
+
+        {#if primaryAction !== null}
+          <Button
+            size="sm"
+            tone="primary"
+            class="hs-shell-primary"
+            loading={controller.busy}
+            onclick={() => primaryAction?.run()}
+          >
+            {#key controller.busy && controller.busyLabel ? controller.busyLabel : primaryAction.label}
+              <span class="hs-enter-fast">
+                {controller.busy && controller.busyLabel
+                  ? controller.busyLabel
+                  : primaryAction.label}
+              </span>
+            {/key}
+          </Button>
+        {/if}
       </div>
     </div>
   </div>
@@ -370,7 +354,7 @@
         idPrefix="hs-hub"
       />
     </div>
-    <div class="hs-phase-rail hidden min-w-0 shrink-0 md:block">
+    <div class="hs-phase-rail hidden w-full min-w-0 md:block">
       <StepIndicator {steps} variant="chips" ariaLabel="Season phase" />
     </div>
   </div>
@@ -380,11 +364,11 @@
   .hs-shell-header {
     position: relative;
     display: grid;
-    gap: 0.6rem;
+    gap: 0.55rem;
     width: 100%;
     min-width: 0;
     max-width: 100%;
-    padding: 0.85rem 1rem 0.6rem;
+    padding: 0.95rem 1rem 0.65rem;
     overflow: hidden;
     border: 1px solid var(--hs-line);
     border-radius: 0.5rem;
@@ -419,7 +403,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.55rem 0.9rem;
+    gap: 0.55rem 0.75rem;
     min-width: 0;
   }
   .hs-shell-identity {
@@ -433,8 +417,8 @@
     display: inline-grid;
     flex: none;
     place-items: center;
-    width: 4rem;
-    height: 4rem;
+    width: 4.4rem;
+    height: 4.4rem;
     padding: 0.3rem;
     border: 1px solid rgb(243 241 235 / 0.14);
     border-radius: 999px;
@@ -479,7 +463,7 @@
     overflow: hidden;
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: clamp(1.75rem, 3vw, 2.4rem);
+    font-size: clamp(1.9rem, 3.2vw, 2.7rem);
     font-weight: 800;
     line-height: 0.9;
     text-overflow: ellipsis;
@@ -504,139 +488,161 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  :global(.hs-shell-primary) {
-    flex: none;
-    margin-left: auto;
-    min-height: 2.85rem;
-    padding-inline: 1.15rem;
-    font-size: 0.95rem;
-  }
-  .hs-shell-statusrow {
+  .hs-shell-right {
     display: flex;
+    flex: 0 1 auto;
     flex-wrap: wrap;
-    align-items: stretch;
-    gap: 0.55rem 0.75rem;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.45rem;
+    margin-left: auto;
     min-width: 0;
   }
   .hs-shell-pulse {
     display: flex;
-    flex: 1 1 24rem;
     flex-wrap: wrap;
-    align-items: stretch;
-    min-width: 0;
-    overflow: hidden;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.45rem;
-    background: rgb(243 241 235 / 0.045);
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
     color: var(--hs-muted);
+    font-size: 0.8rem;
   }
-  .hs-pulse-seg {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.3rem;
-    min-width: 0;
-    padding: 0.5rem 0.8rem;
+  .hs-shell-record {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem;
+    width: 9.2rem;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.3rem;
+    background: rgb(243 241 235 / 0.05);
   }
-  .hs-pulse-seg + .hs-pulse-seg {
-    border-left: 1px solid var(--hs-line-soft);
+  .hs-shell-record-value {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
   }
-  .hs-seg-label {
+  .hs-shell-record-label {
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.62rem;
+    text-align: right;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .hs-shell-payroll {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.3rem;
+    background: rgb(243 241 235 / 0.05);
+  }
+  .hs-payroll-id {
+    display: grid;
+    gap: 0.05rem;
+    flex: none;
+  }
+  .hs-payroll-label {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
     font-size: 0.62rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    white-space: nowrap;
-  }
-  .hs-seg-value {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.3rem;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .hs-seg-record {
-    flex: 0 0 auto;
-  }
-  .hs-seg-payroll {
-    flex: 1 1 13rem;
-    min-width: 12rem;
-  }
-  .hs-payroll-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-  .hs-payroll-main {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    min-width: 0;
   }
   .hs-payroll-amount {
-    flex: none;
+    min-width: 5.2rem;
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.3rem;
+    font-size: 1.35rem;
     font-weight: 800;
     line-height: 1;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
   .hs-payroll-barwrap {
-    flex: 1 1 5rem;
-    min-width: 4.5rem;
+    width: 12rem;
+    min-width: 9.5rem;
   }
-  .hs-seg-seat {
-    flex: 0 0 auto;
+  .hs-payroll-labels {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.35rem;
+    margin-top: 0.15rem;
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.54rem;
+    white-space: nowrap;
   }
-  .hs-seg-deadline {
-    flex: 0 1 auto;
+  @media (max-width: 639px) {
+    .hs-payroll-barwrap {
+      width: 9.5rem;
+      min-width: 8.5rem;
+    }
+    /* $0 / Cap labels carry the scale on small screens; 1st/2nd stay in the aria-label. */
+    .hs-payroll-label-mid {
+      display: none;
+    }
   }
-  .hs-seg-deadline-value {
+  .hs-shell-seat,
+  .hs-shell-deadline {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
-    line-height: 1;
+    gap: 0.3rem;
+    min-height: 2rem;
+    padding: 0.3rem 0.65rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .hs-shell-deadline {
+    justify-content: center;
+    min-width: 10.8rem;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .hs-seg-deadline[data-urgent='true'] .hs-seg-label,
-  .hs-seg-deadline[data-urgent='true'] .hs-seg-deadline-value {
+  .hs-shell-deadline[data-urgent='true'] {
+    border-color: rgb(239 77 77 / 0.45);
     color: #fca5a5;
   }
-  .hs-seg-deadline[data-open='false'] .hs-seg-deadline-value {
+  .hs-shell-deadline-muted {
     color: var(--hs-dim);
   }
-  .hs-shell-utilities {
+  .hs-shell-actions {
     display: flex;
-    flex: 0 1 auto;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.45rem 0.6rem;
-    margin-left: auto;
-    min-width: 0;
+    gap: 0.45rem;
   }
-  .hs-util-group {
+  .hs-shell-modes {
     display: inline-flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.35rem;
+    min-height: 2.65rem;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.3rem;
+    background: rgb(243 241 235 / 0.04);
+    color: var(--hs-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
   }
-  .hs-util-group + .hs-util-group {
-    margin-left: 0.15rem;
-    padding-left: 0.6rem;
-    border-left: 1px solid var(--hs-line-soft);
+  .hs-shell-modes:hover {
+    border-color: var(--hs-line-strong);
+    color: var(--hs-ink);
+  }
+  .hs-shell-modes:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: 2px;
   }
   .hs-shell-save {
     display: inline-flex;
@@ -645,10 +651,6 @@
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
     font-size: 0.68rem;
-  }
-  .hs-shell-save[data-status='error'] {
-    color: #fca5a5;
-    font-weight: 700;
   }
   .hs-wire-count {
     display: inline-grid;
@@ -664,21 +666,16 @@
     font-weight: 800;
   }
   .hs-shell-nav {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem 1rem;
+    display: grid;
+    gap: 0.4rem;
     min-width: 0;
     border-top: 1px solid var(--hs-line-soft);
     padding-top: 0.35rem;
   }
   .hs-hub-tabs-wrap {
-    flex: 1 1 16rem;
+    width: 100%;
     min-width: 0;
     max-width: 100%;
-  }
-  .hs-phase-rail {
-    margin-left: auto;
   }
   .hs-shell-nav :global(.ui-tabs[data-variant='underline']) {
     width: 100%;
@@ -699,35 +696,45 @@
     outline: 2px solid var(--hs-select);
     outline-offset: -2px;
   }
-  .hs-shell-utilities :global(.ui-btn),
-  .hs-shell-utilities :global(.ui-toggle-pill) {
+  .hs-shell-actions :global(.ui-btn) {
     min-height: 2.65rem;
     padding-inline: 0.85rem;
+  }
+  .hs-shell-actions :global(.hs-shell-primary) {
+    min-height: 2.85rem;
+    padding-inline: 1.15rem;
+    font-size: 0.95rem;
+  }
+  @media (max-width: 1100px) {
+    /* Title + scorebar no longer fit on one line: stack the scorebar as a
+       full-width left-aligned row instead of right-floating fragments. */
+    .hs-shell-right,
+    .hs-shell-pulse,
+    .hs-shell-actions {
+      justify-content: flex-start;
+      width: 100%;
+      margin-left: 0;
+    }
   }
   @media (max-width: 639px) {
     .hs-shell-header {
       padding: 0.8rem 0.8rem 0.55rem;
     }
-    :global(.hs-shell-primary) {
-      flex: 1 1 100%;
+    .hs-shell-right,
+    .hs-shell-pulse,
+    .hs-shell-actions {
+      justify-content: flex-start;
+      width: 100%;
+      margin-left: 0;
     }
-    .hs-pulse-seg {
-      padding: 0.45rem 0.65rem;
+    .hs-shell-record {
+      width: auto;
+      min-width: 8.6rem;
     }
-    .hs-seg-payroll {
-      flex: 1 1 100%;
+    .hs-shell-deadline {
       min-width: 0;
     }
-    .hs-shell-utilities {
-      justify-content: flex-start;
-      margin-left: 0;
-    }
-    .hs-util-group + .hs-util-group {
-      margin-left: 0;
-      padding-left: 0;
-      border-left: 0;
-    }
-    .hs-shell-utilities :global(.ui-btn) {
+    .hs-shell-actions :global(.ui-btn) {
       min-height: 2.75rem;
     }
     .hs-shell-crest {
@@ -737,15 +744,14 @@
     .hs-shell-team {
       font-size: 1.65rem;
     }
-    .hs-seg-value,
-    .hs-payroll-amount {
+    .hs-shell-record-value {
       font-size: 1.15rem;
     }
   }
   @media (min-width: 1280px) {
     .hs-shell-crest {
-      width: 4.6rem;
-      height: 4.6rem;
+      width: 5rem;
+      height: 5rem;
     }
   }
 </style>

@@ -326,6 +326,15 @@
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
+  <header class="min-w-0">
+    <p class="hs-kicker">Franchise legacy · {run.seasonKey}</p>
+    <h2 class="hs-title m-0 mt-0.5">Legacy</h2>
+    <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
+      The record book of the {userTeam.displayName} era — archived seasons, honors, front-office moves,
+      and franchise records in one place.
+    </p>
+  </header>
+
   <div class="hs-legacy-tabs">
     <Tabs
       label="Legacy view"
@@ -823,7 +832,7 @@
               title="Franchise résumé"
               description={evictedSeasons > 0
                 ? `Career totals include ${String(evictedSeasons)} earlier seasons beyond the 60-season detail window, plus every archived season and the current ${run.seasonKey} campaign.`
-                : null}
+                : `Every archived season plus the current ${run.seasonKey} campaign.`}
             >
               <StatGrid columns={4} mobile={2} gap="sm">
                 <StatTile

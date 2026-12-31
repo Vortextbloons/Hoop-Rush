@@ -670,6 +670,43 @@ describe('relative asset URLs (P0 regression)', () => {
     });
   });
 
+  test('franchise runs persist living-AI memory and keep the user team out of AI plans', async () => {
+    const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
+    const created = await core.handle({
+      ...base('req-living-franchise-create'),
+      type: 'hot-seat-create-my-nba-run',
+      setup: {
+        kind: 'franchise',
+        seasonKey: seasonKeySchema.parse('2023-24'),
+        userTeamId: franchiseIdSchema.parse('spurs'),
+      },
+      runId: idSchema.parse('run-franchise-living-1'),
+      runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
+      nowIso: NOW,
+    });
+    if (created?.type !== 'hot-seat-created') {
+      throw new Error(`expected created, got ${String(created?.type)}`);
+    }
+    expect(created.state.variant).toBe('franchise');
+    expect(created.state.livingAi).toBeUndefined();
+    const message = await dispatch(
+      core,
+      created.state,
+      { type: 'advance-hot-seat-regular', slots: 1 },
+      'req-living-franchise-advance',
+    );
+    expect(message.type).toBe('hot-seat-dispatched');
+    if (message.type !== 'hot-seat-dispatched') return;
+    expect(message.result.status).toBe('accepted');
+    expect(message.state.season.completedRegularSlots).toBe(1);
+    expect(message.state.livingAi?.version).toBe(1);
+    expect(message.state.livingAi?.plans).toHaveLength(5);
+    expect(
+      message.state.livingAi?.plans.some((plan) => plan.teamId === created.state.userTeamId),
+    ).toBe(false);
+    expect(message.state.livingAi?.plans.some((plan) => plan.teamId === 'celtics')).toBe(true);
+  }, 30_000);
+
   test('answers fantasy draft-pool rows for a season, best first', async () => {
     const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
     const message = await core.handle({

@@ -15,7 +15,12 @@
 <li class="trade-asset-line" data-compact={compact ? 'true' : undefined}>
   {#if line.kind === 'player' && line.playerId !== null}
     <span class="trade-asset-avatar" aria-hidden="true">
-      <PlayerPortrait playerId={line.playerId} displayName={line.label} variant="circle" />
+      <PlayerPortrait
+        playerId={line.playerId}
+        displayName={line.label}
+        descriptor={line.descriptor}
+        variant="circle"
+      />
     </span>
   {:else}
     <span class="trade-asset-avatar trade-asset-avatar-pick" aria-hidden="true">

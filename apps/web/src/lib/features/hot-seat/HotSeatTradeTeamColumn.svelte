@@ -2,19 +2,21 @@
   import type {
     HotSeatDraftAsset,
     HotSeatPlayer,
-    HotSeatState,
     HotSeatTeam,
+    Position,
   } from '@hoop-rush/data-contracts';
-  import { Plus, Ticket } from '@lucide/svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
-  import Button from '#lib/components/ui/Button.svelte';
+  import { Info, Search, X } from '@lucide/svelte';
+  import CapBar from '#lib/components/CapBar.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
-  import HotSeatTradePiecePickerDialog from './HotSeatTradePiecePickerDialog.svelte';
-  import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import TradeSalaryTotals from '#lib/components/basketball/trade/TradeSalaryTotals.svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
+  import IconButton from '#lib/components/ui/IconButton.svelte';
   import {
-    assetShortLabel,
+    capTierLabel,
+    capTierTone,
+    displayDollarsOf,
     formatMoneyForScenario,
     gmPersonalityLabel,
     gmPersonalityTone,
@@ -24,15 +26,27 @@
   import {
     draftAssetTradePieceOf,
     formatSignedTradeMoney,
-    headlineAssetFor,
     packageCountLabel,
     playerTradePieceOf,
+    salaryDeltaToneOf,
+    sortAndFilterRosterPlayers,
+    teamRecordLabelOf,
     tradeBlockTagLabel,
+    type TeamRecord,
+    type TradeRosterSortKey,
   } from './hot-seat-trade.js';
   import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
 
+  const POSITION_OPTIONS: readonly { readonly value: 'ALL' | Position; readonly label: string }[] = [
+    { value: 'ALL', label: 'All' },
+    { value: 'PG', label: 'PG' },
+    { value: 'SG', label: 'SG' },
+    { value: 'SF', label: 'SF' },
+    { value: 'PF', label: 'PF' },
+    { value: 'C', label: 'C' },
+  ];
+
   let {
-    run,
     side,
     team,
     seasonKey,
@@ -45,6 +59,12 @@
     projectedPayrollSim,
     payrollDeltaSim,
     abbrOf,
+    teamRecord = undefined,
+    capTier = null,
+    thresholds = undefined,
+    statLineByPlayerId = undefined,
+    playerValueById = undefined,
+    assetValueById = undefined,
     playerTagsById = undefined,
     flavorByPlayerId = undefined,
     assetTagsById = undefined,
@@ -53,7 +73,6 @@
     onToggleAsset,
     onViewPlayer = null,
   }: {
-    run: HotSeatState;
     side: 'user' | 'partner' | 'third';
     team: HotSeatTeam;
     seasonKey: string;
@@ -66,35 +85,37 @@
     projectedPayrollSim: number;
     payrollDeltaSim: number;
     abbrOf: (id: string) => string;
+    teamRecord?: TeamRecord | undefined;
+    capTier?: string | null;
+    thresholds?:
+      | {
+          readonly capLineDisplay: number;
+          readonly firstApronDisplay: number;
+          readonly secondApronDisplay: number;
+        }
+      | undefined;
+    statLineByPlayerId?: ReadonlyMap<string, string> | undefined;
+    playerValueById?: ReadonlyMap<string, number> | undefined;
+    assetValueById?: ReadonlyMap<string, number> | undefined;
     playerTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
     flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor>;
     assetTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
     frozenAssetIds?: ReadonlySet<string> | undefined;
     onTogglePlayer: (playerId: string) => void;
     onToggleAsset: (assetId: string) => void;
-    /** When set, the headline portrait opens the player profile pop-up. */
     onViewPlayer?: ((player: HotSeatPlayer) => void) | null;
   } = $props();
+
+  let tab = $state<'players' | 'picks' | 'selected'>('players');
+  let search = $state('');
+  let position = $state<'ALL' | Position>('ALL');
+  let sort = $state<TradeRosterSortKey>('overall');
 
   const colors = $derived(teamColorsOf(team.teamId));
   const teamStyle = $derived(
     `--team-primary:${colors.primary};--team-secondary:${colors.secondary};`,
   );
-  const headline = $derived(headlineAssetFor(roster, selectedPlayerIds, assets, selectedAssetIds));
-  const headlinePlayer = $derived(headline?.kind === 'player' ? headline.player : null);
-  const headlineAsset = $derived(headline?.kind === 'pick' ? headline.asset : null);
-  const headlineSelected = $derived(headline?.selected ?? false);
-  const headlineSalary = $derived(
-    headlinePlayer === null
-      ? ''
-      : formatMoneyForScenario(headlinePlayer.contract.salaryDollars, scenarioId),
-  );
-  const headlineArchetype = $derived(
-    headlinePlayer === null
-      ? null
-      : (flavorByPlayerId?.get(headlinePlayer.playerId)?.archetype ?? null),
-  );
-  const pickLabel = $derived(headlineAsset === null ? '' : assetShortLabel(headlineAsset, abbrOf));
+  const selectedTotal = $derived(selectedPlayerIds.length + selectedAssetIds.length);
   const packageLabel = $derived(
     packageCountLabel(selectedPlayerIds.length, selectedAssetIds.length),
   );
@@ -102,15 +123,74 @@
   const roleLabel = $derived(
     side === 'user' ? 'Your franchise' : side === 'third' ? 'Third team' : 'Trade partner',
   );
-  // Full rosters live in the picker pop-up; the column only shows the package.
-  let pickerTab = $state<'players' | 'assets' | null>(null);
+
+  const visiblePlayers = $derived(
+    sortAndFilterRosterPlayers(roster, {
+      search,
+      position,
+      sort,
+      valueByPlayerId: playerValueById,
+    }),
+  );
+
+  const selectedPlayers = $derived(
+    roster.filter((player) => selectedPlayerIds.includes(player.playerId)),
+  );
+  const selectedAssets = $derived(
+    assets.filter((asset) => selectedAssetIds.includes(asset.pickId)),
+  );
+
+  const visibleAssets = $derived.by(() => {
+    const q = search.trim().toLowerCase();
+    if (q === '') return assets;
+    return assets.filter(
+      (asset) =>
+        String(asset.draftYear).includes(q) ||
+        asset.protection.toLowerCase().includes(q) ||
+        asset.kind.toLowerCase().includes(q) ||
+        abbrOf(asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId)
+          .toLowerCase()
+          .includes(q),
+    );
+  });
+
+  function playerPieceOf(player: HotSeatPlayer) {
+    const flavor = flavorByPlayerId?.get(player.playerId) ?? null;
+    const rawValue = playerValueById?.get(player.playerId);
+    const valueLabel =
+      rawValue !== undefined && Number.isFinite(rawValue)
+        ? `Val ${rawValue >= 0 ? '' : ''}${rawValue.toFixed(0)}`
+        : null;
+    return playerTradePieceOf(
+      player,
+      scenarioId,
+      playerTagsById?.get(player.playerId) ?? [],
+      flavor?.archetype ?? null,
+      {
+        statLine: statLineByPlayerId?.get(player.playerId) ?? null,
+        valueLabel,
+        includeContractTags: true,
+      },
+    );
+  }
 
   function assetPieceOf(asset: HotSeatDraftAsset) {
-    return draftAssetTradePieceOf(asset, abbrOf, {
+    const rawValue = assetValueById?.get(asset.pickId);
+    const trailing =
+      rawValue !== undefined && Number.isFinite(rawValue)
+        ? `Val ${rawValue.toFixed(0)}`
+        : undefined;
+    const base = draftAssetTradePieceOf(asset, abbrOf, {
       tags: assetTagsById?.get(asset.pickId) ?? [],
       frozen: frozenAssetIds?.has(asset.pickId) ?? false,
       meta: `${asset.round === 1 ? '1st' : '2nd'} · ${asset.kind === 'swap' ? 'Pick swap' : 'Draft pick'} · ${asset.protection}`,
     });
+    return trailing !== undefined ? { ...base, valueLabel: trailing } : base;
+  }
+
+  function clearFilters(): void {
+    search = '';
+    position = 'ALL';
   }
 </script>
 
@@ -121,410 +201,568 @@
   aria-label={`${team.displayName} trade board`}
 >
   <header class="trade-team-head">
-    <div class="trade-team-title">
-      <span class="trade-team-role">{roleLabel}</span>
-      <h3 class="trade-team-name">{team.displayName}</h3>
-      <span class="trade-team-sub">
-        {team.abbreviation} · {roster.length} player{roster.length === 1 ? '' : 's'} · {assets.length}
-        pick{assets.length === 1 ? '' : 's'}
-      </span>
-    </div>
     <span class="trade-team-logo" aria-hidden="true">
       <TeamLogo team={teamIdentityOf(team)} {seasonKey} size="md" />
     </span>
+    <div class="trade-team-heading">
+      <div class="trade-team-kicker-row">
+        <span class="trade-team-role">{roleLabel}</span>
+        {#if teamRecord !== undefined}
+          <span class="trade-team-record">{teamRecordLabelOf(teamRecord)}</span>
+        {/if}
+      </div>
+      <h3 class="trade-team-name">{team.displayName}</h3>
+      <div class="trade-team-badges">
+        {#if capTier !== null}
+          <Badge tone={capTierTone(capTier)}>{capTierLabel(capTier)}</Badge>
+        {/if}
+        {#if side !== 'user'}
+          <Badge tone={gmPersonalityTone(team.gmPersonality)}>
+            {gmPersonalityLabel(team.gmPersonality)} GM
+          </Badge>
+        {:else}
+          <Badge tone="neutral">{packageLabel}</Badge>
+        {/if}
+      </div>
+    </div>
   </header>
 
-  <div class="trade-team-meta">
-    <span class="trade-team-package">{packageLabel}</span>
-    <span class="trade-team-payroll">
-      Payroll {formatMoneyForScenario(currentPayrollSim, scenarioId)} → {formatMoneyForScenario(
-        projectedPayrollSim,
-        scenarioId,
-      )}
-      ({deltaText})
-    </span>
-    {#if side !== 'user'}
-      <Badge tone={gmPersonalityTone(team.gmPersonality)}>
-        {gmPersonalityLabel(team.gmPersonality)} GM
-      </Badge>
-    {:else}
-      <span class="trade-team-control">You control this board</span>
+  <div class="trade-team-cap">
+    <TradeSalaryTotals
+      heading="Payroll impact"
+      currentLabel={formatMoneyForScenario(currentPayrollSim, scenarioId)}
+      projectedLabel={formatMoneyForScenario(projectedPayrollSim, scenarioId)}
+      deltaLabel={deltaText}
+      deltaTone={salaryDeltaToneOf(payrollDeltaSim)}
+    />
+    {#if thresholds !== undefined}
+      <div class="trade-team-capbar">
+        <CapBar
+          payrollDollars={displayDollarsOf(projectedPayrollSim, scenarioId)}
+          hardLimitDollars={thresholds.secondApronDisplay}
+          capLineDollars={thresholds.capLineDisplay}
+          firstApronDollars={thresholds.firstApronDisplay}
+          ariaLabel={`${team.displayName} projected payroll`}
+          size="sm"
+        />
+      </div>
     {/if}
   </div>
 
-  <section class="trade-hero" aria-label={`${team.displayName} headline asset`}>
-    <span class="trade-hero-watermark" aria-hidden="true">{team.abbreviation}</span>
-    {#if headlinePlayer !== null}
-      {#if onViewPlayer !== null}
-        <button
-          type="button"
-          class="trade-hero-portrait trade-hero-portrait-btn"
-          aria-label={`View ${headlinePlayer.displayName} profile`}
-          onclick={() => onViewPlayer?.(headlinePlayer)}
+  <div class="trade-team-tabs" role="tablist" aria-label={`${team.displayName} assets`}>
+    <button
+      type="button"
+      role="tab"
+      class="trade-team-tab"
+      aria-selected={tab === 'players'}
+      onclick={() => (tab = 'players')}
+    >
+      Players <span>{roster.length}</span>
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="trade-team-tab"
+      aria-selected={tab === 'picks'}
+      onclick={() => (tab = 'picks')}
+    >
+      Picks <span>{assets.length}</span>
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="trade-team-tab"
+      aria-selected={tab === 'selected'}
+      data-has-items={selectedTotal > 0 ? 'true' : undefined}
+      onclick={() => (tab = 'selected')}
+    >
+      In deal <span>{selectedTotal}</span>
+    </button>
+  </div>
+
+  {#if tab !== 'selected'}
+    <div class="trade-team-controls">
+      <label class="trade-search">
+        <Search size={13} aria-hidden="true" />
+        <input
+          type="search"
+          bind:value={search}
+          placeholder={tab === 'players' ? 'Search player…' : 'Search year, team, protection…'}
+          aria-label={`Search ${team.displayName} ${tab}`}
+        />
+        {#if search !== ''}
+          <button
+            type="button"
+            class="trade-search-clear"
+            aria-label="Clear search"
+            onclick={() => (search = '')}
+          >
+            <X size={12} aria-hidden="true" />
+          </button>
+        {/if}
+      </label>
+
+      {#if tab === 'players'}
+        <select
+          class="trade-sort-select"
+          bind:value={sort}
+          aria-label={`Sort ${team.displayName} roster`}
         >
-          <PlayerPortrait
-            playerId={headlinePlayer.playerId}
-            displayName={headlinePlayer.displayName}
-            variant="cutout"
-            frame="hero"
-            eager
-          />
-        </button>
-      {:else}
-        <div class="trade-hero-portrait">
-          <PlayerPortrait
-            playerId={headlinePlayer.playerId}
-            displayName={headlinePlayer.displayName}
-            variant="cutout"
-            frame="hero"
-            eager
-          />
-        </div>
+          <option value="overall">OVR</option>
+          <option value="salary">Salary</option>
+          <option value="value">Value</option>
+          <option value="age">Age</option>
+        </select>
       {/if}
-      <div class="trade-hero-ring">
-        <RatingRing overall={Math.round(headlinePlayer.summaryRatings.overallRating)} size="sm" />
-      </div>
-      <div class="trade-hero-nameplate">
-        <span class="trade-hero-tag">
-          {headlineSelected ? 'Headline piece' : side === 'user' ? 'Top asset' : 'Top target'}
-        </span>
-        <strong class="trade-hero-name">{headlinePlayer.displayName}</strong>
-        <span class="trade-hero-meta">
-          {headlinePlayer.positions.primary}{#if headlineArchetype !== null}
-            · {headlineArchetype}
-          {/if}
-          · {headlineSalary} · {headlinePlayer.contract.yearsRemaining}y
-        </span>
-      </div>
-    {:else if headlineAsset !== null}
-      <div class="trade-hero-pick-card">
-        <span class="trade-hero-pick-icon" aria-hidden="true"><Ticket size={30} /></span>
-        <div class="min-w-0">
-          <span class="trade-hero-tag">
-            {headlineSelected ? 'Headline pick' : side === 'user' ? 'Top asset' : 'Top target'}
-          </span>
-          <strong class="trade-hero-pick-name">{pickLabel}</strong>
-          <span class="trade-hero-meta">
-            {headlineAsset.draftYear} · {headlineAsset.round === 1 ? '1st' : '2nd'} round ·
-            {headlineAsset.kind === 'swap' ? 'swap' : 'pick'} · {headlineAsset.protection}
-          </span>
-        </div>
-      </div>
-    {:else}
-      <div class="trade-hero-empty">
-        <span class="trade-hero-empty-icon" aria-hidden="true"><Ticket size={24} /></span>
-        <strong>No trade assets</strong>
-        <span>This franchise has no players or picks available to move.</span>
+    </div>
+
+    {#if tab === 'players'}
+      <div class="trade-pos-strip" role="group" aria-label={`Filter ${team.displayName} by position`}>
+        {#each POSITION_OPTIONS as opt (opt.value)}
+          <button
+            type="button"
+            class="trade-pos-pill"
+            aria-pressed={position === opt.value}
+            onclick={() => (position = opt.value)}
+          >
+            {opt.label}
+          </button>
+        {/each}
       </div>
     {/if}
-  </section>
+  {/if}
 
-  <section class="trade-slots" aria-label={`${team.displayName} package`}>
-    <div class="trade-slots-head">
-      <span class="hs-kicker">In the deal</span>
-      <span class="trade-slots-count">
-        {selectedPlayerIds.length + selectedAssetIds.length} selected
-      </span>
-    </div>
-    {#if selectedPlayerIds.length + selectedAssetIds.length === 0}
+  <div class="trade-slot-scroll">
+    {#if tab === 'players'}
+      {#if roster.length === 0}
+        <p class="trade-slots-empty">No players available on this roster.</p>
+      {:else if visiblePlayers.length === 0}
+        <div class="trade-slots-empty">
+          <p>No players match your filter.</p>
+          <button type="button" class="trade-reset-link" onclick={clearFilters}>Clear filters</button>
+        </div>
+      {:else}
+        <div class="trade-slot-list">
+          {#each visiblePlayers as player (player.playerId)}
+            {@const selected = selectedPlayerIds.includes(player.playerId)}
+            <div class="trade-row-wrap">
+              <div class="trade-row-main">
+                <TradePieceOptionRow
+                  piece={playerPieceOf(player)}
+                  {selected}
+                  ariaLabel={`${selected ? 'Remove' : 'Add'} ${player.displayName}, ${player.positions.primary}, ${String(Math.round(player.summaryRatings.overallRating))} overall, ${formatMoneyForScenario(player.contract.salaryDollars, scenarioId)} salary`}
+                  tagLabelOf={tradeBlockTagLabel}
+                  onToggle={() => onTogglePlayer(player.playerId)}
+                >
+                  {#snippet avatar()}
+                    <PlayerPortrait
+                      playerId={player.playerId}
+                      displayName={player.displayName}
+                      descriptor={player.portrait}
+                      variant="circle"
+                    />
+                  {/snippet}
+                </TradePieceOptionRow>
+              </div>
+              {#if onViewPlayer !== null}
+                <IconButton
+                  label={`View ${player.displayName} profile`}
+                  size="sm"
+                  onclick={() => onViewPlayer?.(player)}
+                >
+                  <Info size={14} aria-hidden="true" />
+                </IconButton>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
+    {:else if tab === 'picks'}
+      {#if assets.length === 0}
+        <p class="trade-slots-empty">No owned draft picks or swaps in the cupboard.</p>
+      {:else if visibleAssets.length === 0}
+        <div class="trade-slots-empty">
+          <p>No picks match your filter.</p>
+          <button type="button" class="trade-reset-link" onclick={clearFilters}>Clear search</button>
+        </div>
+      {:else}
+        <div class="trade-slot-list">
+          {#each visibleAssets as asset (asset.pickId)}
+            <TradePieceOptionRow
+              piece={assetPieceOf(asset)}
+              selected={selectedAssetIds.includes(asset.pickId)}
+              tagLabelOf={tradeBlockTagLabel}
+              onToggle={() => onToggleAsset(asset.pickId)}
+            />
+          {/each}
+        </div>
+      {/if}
+    {:else if selectedTotal === 0}
       <p class="trade-slots-empty">
-        No pieces yet — add a player or a pick from {team.abbreviation}.
+        Nothing from {team.abbreviation} is in the trade yet. Switch to Players or Picks to add pieces.
       </p>
     {:else}
       <div class="trade-slot-list">
-        {#each roster.filter( (player) => selectedPlayerIds.includes(player.playerId) ) as player (player.playerId)}
-          {@const flavor = flavorByPlayerId?.get(player.playerId) ?? null}
-          <TradePieceOptionRow
-            piece={playerTradePieceOf(
-              player,
-              scenarioId,
-              [
-                ...(playerTagsById?.get(player.playerId) ?? []),
-                ...(flavor?.topTrait != null ? [flavor.topTrait] : []),
-              ],
-              flavor?.archetype ?? null,
-            )}
-            selected
-            ariaLabel={`Remove ${player.displayName}, ${player.positions.primary}, ${String(Math.round(player.summaryRatings.overallRating))} overall, ${formatMoneyForScenario(player.contract.salaryDollars, scenarioId)} salary`}
-            tagLabelOf={tradeBlockTagLabel}
-            onToggle={() => onTogglePlayer(player.playerId)}
-          />
+        {#each selectedPlayers as player (player.playerId)}
+          <div class="trade-row-wrap">
+            <div class="trade-row-main">
+              <TradePieceOptionRow
+                piece={playerPieceOf(player)}
+                selected={true}
+                tagLabelOf={tradeBlockTagLabel}
+                onToggle={() => onTogglePlayer(player.playerId)}
+              >
+                {#snippet avatar()}
+                  <PlayerPortrait
+                    playerId={player.playerId}
+                    displayName={player.displayName}
+                    descriptor={player.portrait}
+                    variant="circle"
+                  />
+                {/snippet}
+              </TradePieceOptionRow>
+            </div>
+            {#if onViewPlayer !== null}
+              <IconButton
+                label={`View ${player.displayName} profile`}
+                size="sm"
+                onclick={() => onViewPlayer?.(player)}
+              >
+                <Info size={14} aria-hidden="true" />
+              </IconButton>
+            {/if}
+          </div>
         {/each}
-        {#each assets.filter( (asset) => selectedAssetIds.includes(asset.pickId) ) as asset (asset.pickId)}
+        {#each selectedAssets as asset (asset.pickId)}
           <TradePieceOptionRow
             piece={assetPieceOf(asset)}
-            selected
+            selected={true}
             tagLabelOf={tradeBlockTagLabel}
             onToggle={() => onToggleAsset(asset.pickId)}
           />
         {/each}
       </div>
     {/if}
-    <div class="trade-package-add">
-      <Button size="sm" tone="secondary" onclick={() => (pickerTab = 'players')}>
-        <Plus size={13} aria-hidden="true" /> Add player
-      </Button>
-      <Button size="sm" tone="secondary" onclick={() => (pickerTab = 'assets')}>
-        <Ticket size={13} aria-hidden="true" /> Add pick
-      </Button>
-    </div>
-  </section>
-
-  <HotSeatTradePiecePickerDialog
-    {run}
-    {team}
-    {roster}
-    {assets}
-    {selectedPlayerIds}
-    {selectedAssetIds}
-    {playerTagsById}
-    {assetTagsById}
-    {flavorByPlayerId}
-    {frozenAssetIds}
-    {abbrOf}
-    open={pickerTab !== null}
-    initialTab={pickerTab ?? 'players'}
-    onOpenChange={(open) => {
-      if (!open) pickerTab = null;
-    }}
-    {onTogglePlayer}
-    {onToggleAsset}
-  />
+  </div>
 </article>
 
 <style>
   .trade-team {
     display: grid;
-    gap: 0.55rem;
+    grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.9rem;
+    border: 1px solid color-mix(in oklab, var(--team-primary, var(--hs-rim)) 32%, var(--hs-line));
+    border-top: 3px solid var(--team-primary, var(--hs-rim));
+    border-radius: 0.55rem;
+    background:
+      radial-gradient(
+        85% 32% at 0% 0%,
+        color-mix(in oklab, var(--team-primary, var(--hs-rim)) 16%, transparent),
+        transparent 70%
+      ),
+      linear-gradient(180deg, rgb(17 21 29 / 0.94), rgb(9 12 17 / 0.92));
+    box-shadow:
+      inset 0 1px 0 rgb(243 241 235 / 0.06),
+      0 20px 44px -32px rgb(0 0 0 / 0.95);
+  }
+
+  .trade-team-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
     min-width: 0;
   }
-  .trade-team[data-side='third'] {
-    margin-top: 0.25rem;
+
+  .trade-team-logo {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    padding: 0.25rem;
+    border: 1px solid color-mix(in oklab, var(--team-primary, var(--hs-rim)) 45%, rgb(243 241 235 / 0.14));
+    border-radius: 999px;
+    background: radial-gradient(circle at 35% 28%, #263044, #10141c 86%);
   }
-  .trade-team-head {
+
+  .trade-team-heading {
+    display: grid;
+    flex: 1 1 auto;
+    gap: 0.18rem;
+    min-width: 0;
+  }
+
+  .trade-team-kicker-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.35rem;
   }
-  .trade-team-title {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
+
   .trade-team-role {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    color: var(--hs-muted);
-    font-size: 0.62rem;
+    color: var(--hs-muted, #a8b0be);
+    font-size: 0.66rem;
     font-weight: 700;
-  }
-  .trade-team-name {
-    color: var(--hs-ink);
-  }
-  .trade-team-sub {
-    color: var(--hs-dim);
-    font-size: 0.58rem;
-  }
-  .trade-team-logo {
-    display: inline-grid;
-    place-items: center;
-    width: 1.9rem;
-    height: 1.9rem;
-    padding: 0.2rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.04);
-  }
-  .trade-team-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-    color: var(--hs-muted);
-    font-size: 0.6rem;
-  }
-  .trade-team-package {
-    display: grid;
-    gap: 0.35rem;
-  }
-  .trade-team-control {
-    min-width: 0;
-  }
-  .trade-hero {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    overflow: hidden;
-    padding: 0.55rem 0.75rem;
-    border: 1px solid color-mix(in oklab, var(--team-primary, var(--hs-rim)) 36%, var(--hs-line));
-    border-radius: var(--hs-radius);
-    background:
-      radial-gradient(
-        80% 80% at 72% 20%,
-        color-mix(in oklab, var(--team-primary, var(--hs-rim)) 28%, transparent),
-        transparent 64%
-      ),
-      linear-gradient(155deg, #171c26, #0a0d13);
-  }
-  .trade-hero::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto;
-    height: 2px;
-    background: var(--team-primary, var(--hs-rim));
-  }
-  .trade-hero-watermark {
-    position: absolute;
-    right: 0.25rem;
-    bottom: -0.6rem;
-    color: rgb(243 241 235 / 0.055);
-    font-family: var(--hs-font-display);
-    font-size: 2.8rem;
-    font-weight: 800;
-    line-height: 0.8;
-  }
-  .trade-hero-portrait {
-    position: relative;
-    flex: none;
-    width: 3.6rem;
-    height: 4.8rem;
-  }
-  .trade-hero-portrait-btn {
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
-  .trade-hero-portrait-btn:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 3px;
-    border-radius: 0.35rem;
-  }
-  .trade-hero-portrait :global(.hs-portrait-img) {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-  .trade-hero-ring {
-    position: relative;
-    flex: none;
-  }
-  .trade-hero-nameplate {
-    position: relative;
-    display: grid;
-    flex: 1;
-    min-width: 0;
-    gap: 0.08rem;
-  }
-  .trade-hero-tag {
-    justify-self: start;
-    padding: 0.12rem 0.35rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.2rem;
-    background: rgb(9 11 15 / 0.6);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.54rem;
-    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-  .trade-hero-name {
+
+  .trade-team-record {
+    color: var(--hs-ink, #f3f1eb);
+    font-family: var(--hs-font-mono, ui-monospace, monospace);
+    font-size: 0.7rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .trade-team-name {
+    margin: 0;
     overflow: hidden;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.15rem;
+    color: var(--hs-ink, #f3f1eb);
+    font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
+    font-size: 1.55rem;
     font-weight: 800;
-    line-height: 0.95;
+    letter-spacing: 0.01em;
+    line-height: 0.96;
     text-overflow: ellipsis;
     text-transform: uppercase;
     white-space: nowrap;
   }
-  .trade-hero-meta {
-    color: var(--hs-muted);
-    font-size: 0.62rem;
-  }
-  .trade-hero-pick-card,
-  .trade-hero-empty {
+
+  .trade-team-badges {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.65rem;
-    min-height: 4.5rem;
-    padding: 0.65rem 0.8rem;
-    border: 1px dashed var(--hs-line);
-    border-radius: var(--hs-radius);
-    text-align: left;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-  }
-  .trade-hero-pick-card {
-    border-style: solid;
-    background: var(--hs-surface-well);
-  }
-  .trade-hero-pick-icon,
-  .trade-hero-empty-icon {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    width: 2.2rem;
-    height: 2.2rem;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.06);
-  }
-  .trade-hero-pick-name,
-  .trade-hero-empty strong {
-    color: var(--hs-ink);
-    font-size: 0.78rem;
-  }
-  .trade-slots {
-    display: grid;
     gap: 0.3rem;
   }
-  .trade-slots-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem;
-  }
-  .trade-slots-count {
-    color: var(--hs-muted);
-    font-size: 0.6rem;
-    font-weight: 700;
-  }
-  .trade-slots-count {
-    font-family: var(--hs-font-mono);
-  }
-  .trade-package-add {
-    display: flex;
-    flex-wrap: wrap;
+
+  .trade-team-cap {
+    display: grid;
     gap: 0.45rem;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
+    border-radius: 0.4rem;
+    background: rgb(6 8 12 / 0.56);
   }
-  .trade-package-add :global(.ui-btn) {
-    flex: 1 1 8rem;
+
+  .trade-team-capbar {
+    min-width: 0;
   }
-  .trade-team-payroll {
+
+  .trade-team-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
+    border-radius: 0.4rem;
+    background: rgb(6 8 12 / 0.55);
+  }
+
+  .trade-team-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 2.15rem;
+    padding: 0.28rem 0.45rem;
+    border: 0;
+    border-radius: 0.28rem;
+    background: transparent;
+    color: var(--hs-muted, #a8b0be);
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
+  }
+
+  .trade-team-tab span {
+    padding: 0.04rem 0.36rem;
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.09);
+    font-family: var(--hs-font-mono, ui-monospace, monospace);
+    font-size: 0.66rem;
     font-variant-numeric: tabular-nums;
   }
+
+  .trade-team-tab[data-has-items='true']:not([aria-selected='true']) span {
+    background: rgb(255 218 70 / 0.2);
+    color: #ffec9e;
+  }
+
+  .trade-team-tab[aria-selected='true'] {
+    background: var(--trade-gold, #ffda46);
+    color: var(--trade-gold-ink, #090b0f);
+  }
+
+  .trade-team-tab[aria-selected='true'] span {
+    background: rgb(9 11 15 / 0.16);
+    color: var(--trade-gold-ink, #090b0f);
+  }
+
+  .trade-team-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+
+  .trade-search {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.13));
+    border-radius: 0.35rem;
+    background: rgb(6 8 12 / 0.75);
+    color: var(--hs-muted, #a8b0be);
+  }
+
+  .trade-search:focus-within {
+    border-color: var(--trade-gold, #ffda46);
+  }
+
+  .trade-search input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--hs-ink, #f3f1eb);
+    font: inherit;
+    font-size: 0.78rem;
+    outline: none;
+  }
+
+  .trade-search-clear {
+    display: grid;
+    place-items: center;
+    padding: 0.12rem;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.1);
+    color: var(--hs-muted, #a8b0be);
+    cursor: pointer;
+  }
+
+  .trade-sort-select {
+    flex: none;
+    min-height: 2.15rem;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.13));
+    border-radius: 0.35rem;
+    background: rgb(12 15 22 / 0.92);
+    color: var(--hs-ink, #f3f1eb);
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .trade-pos-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.28rem;
+  }
+
+  .trade-pos-pill {
+    min-height: 1.75rem;
+    padding: 0.15rem 0.56rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.12));
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.04);
+    color: var(--hs-muted, #a8b0be);
+    font: inherit;
+    font-size: 0.68rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .trade-pos-pill[aria-pressed='true'] {
+    border-color: color-mix(in oklab, var(--trade-gold, #ffda46) 80%, #fff);
+    background: rgb(255 218 70 / 0.18);
+    color: #ffec9e;
+  }
+
+  .trade-slot-scroll {
+    min-width: 0;
+    max-height: 36rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 0.15rem;
+  }
+
   .trade-slot-list {
     display: grid;
-    gap: 0.22rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    gap: 0.34rem;
+    min-width: 0;
   }
+
+  .trade-row-wrap {
+    display: flex;
+    align-items: stretch;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .trade-row-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .trade-row-wrap :global(.ui-icon-btn) {
+    align-self: stretch;
+    height: auto;
+    width: 2rem;
+    border-radius: 0.3rem;
+    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
+    background: rgb(14 18 25 / 0.72);
+    color: var(--hs-dim, #8b95a7);
+  }
+
+  .trade-row-wrap :global(.ui-icon-btn:hover) {
+    border-color: color-mix(in oklab, var(--trade-gold, #ffda46) 55%, var(--hs-line));
+    color: var(--hs-ink, #f3f1eb);
+  }
+
   .trade-slots-empty {
+    display: grid;
+    justify-items: center;
+    gap: 0.45rem;
     margin: 0;
-    padding: 0.5rem;
-    border: 1px dashed var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    color: var(--hs-dim);
-    font-size: 0.62rem;
+    padding: 1.5rem 0.85rem;
+    border: 1px dashed var(--hs-line, rgb(243 241 235 / 0.12));
+    border-radius: 0.4rem;
+    color: var(--hs-muted, #a8b0be);
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .trade-slots-empty p {
+    margin: 0;
+  }
+
+  .trade-reset-link {
+    padding: 0.25rem 0.65rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.16));
+    border-radius: 999px;
+    background: transparent;
+    color: var(--trade-gold, #ffda46);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  @media (max-width: 959px) {
+    .trade-slot-scroll {
+      max-height: 26rem;
+    }
   }
 </style>

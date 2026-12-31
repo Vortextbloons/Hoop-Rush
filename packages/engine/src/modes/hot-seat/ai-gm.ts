@@ -18,6 +18,8 @@ export interface RunProactiveAiTradesOptions {
   readonly includeUserTeamAsAi?: boolean;
   /** Lab experiments: skip offers targeted at a human user inbox. */
   readonly skipIncomingOffers?: boolean;
+  /** In-game living AI: only run expiry + incoming user offers (AI deals owned elsewhere). */
+  readonly onlyOffers?: boolean;
 }
 
 export function runProactiveAiTrades(
@@ -47,6 +49,18 @@ export function runProactiveAiTrades(
   let tradesExecuted = 0;
   let rumorsCreated = 0;
   let offersCreated = 0;
+
+  if (options.onlyOffers === true) {
+    const onlyOfferChance = window === 'deadline-week' ? 0.2 : window === 'ramp-up' ? 0.09 : 0.05;
+    if (
+      options.skipIncomingOffers !== true &&
+      offerRng.chance(onlyOfferChance) &&
+      _maybeCreateIncomingOffer(state, slot, window, offerRng)
+    ) {
+      offersCreated += 1;
+    }
+    return { tradesExecuted, rumorsCreated, offersCreated };
+  }
 
   const openCap = window === 'deadline-week' ? 4 : window === 'ramp-up' ? 3 : 2;
   const openCount = state.tradeRumors.filter(

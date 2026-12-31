@@ -42,7 +42,6 @@
     userTeamOf,
   } from './hot-seat-presentation.js';
   import { flipDurationMs } from './hot-seat-motion.js';
-  import { recordBookLinesOf } from './hot-seat-flavor.js';
 
   const flipDuration = flipDurationMs();
 
@@ -527,24 +526,9 @@
   const showLocalFinish = $derived(
     pacing.afterDeadline && pacing.gamesLeftToSeasonEnd > 0 && pacing.gamesLeftToSeasonEnd <= 10,
   );
-  const recordLines = $derived(recordBookLinesOf(run));
 </script>
 
 <div class="hs-gd grid w-full min-w-0 max-w-full gap-2.5 sm:gap-3">
-  {#if recordLines.length > 0}
-    <p
-      class="m-0 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-[var(--hs-muted)]"
-      role="group"
-      aria-label="Season record-book lines"
-    >
-      {#each recordLines as line (line.label)}
-        <span>
-          <strong class="text-[var(--hs-ink)]">{line.label}:</strong>
-          {line.text}
-        </span>
-      {/each}
-    </p>
-  {/if}
   {#if run.phase === 'regular-season'}
     <SeasonSimSurface
       eyebrow={simEyebrow}
@@ -591,9 +575,22 @@
       {/snippet}
 
       {#snippet simActions()}
-        {#if pacing.beforeDeadline}
+        {#if pacing.atLastChance}
           <Button
-            tone="secondary"
+            tone="primary"
+            size="sm"
+            loading={controller.busy && !controller.batchSimulating}
+            disabled={controller.busy || controller.batchSimulating}
+            onclick={() => void controller.closeDeadlineAndSim()}
+          >
+            <FastForward size={13} aria-hidden="true" /> Close deadline &amp; sim
+          </Button>
+          <Button tone="ghost" size="sm" onclick={() => controller.openFrontOffice('trade')}>
+            Trade <ArrowRight size={12} aria-hidden="true" />
+          </Button>
+        {:else if pacing.beforeDeadline}
+          <Button
+            tone="primary"
             size="sm"
             loading={controller.busy && !controller.batchSimulating}
             disabled={controller.busy || controller.batchSimulating}
@@ -603,7 +600,7 @@
           </Button>
           {#if simMonthRemaining > 1 && nextMonth !== null}
             <Button
-              tone="ghost"
+              tone="secondary"
               size="sm"
               disabled={controller.busy || controller.batchSimulating}
               onclick={() => void controller.simRegularToSlot(monthTargetSlot)}
@@ -624,7 +621,7 @@
           </Button>
         {:else if !pacing.atLastChance}
           <Button
-            tone="secondary"
+            tone="primary"
             size="sm"
             loading={controller.busy && !controller.batchSimulating}
             disabled={controller.busy ||
@@ -636,7 +633,7 @@
           </Button>
           {#if simMonthRemaining > 1 && nextMonth !== null}
             <Button
-              tone="ghost"
+              tone="secondary"
               size="sm"
               disabled={controller.busy || controller.batchSimulating}
               onclick={() => void controller.simRegularToSlot(monthTargetSlot)}
@@ -724,9 +721,9 @@
                   {:else}
                     <p class="m-0 text-xs text-[var(--hs-muted)]">
                       {selectedOpponent.displayName}:
-                      <strong class="text-[var(--hs-ink)]"
-                        >{recordText(selectedOpponent.teamId)}</strong
-                      >
+                      <strong class="text-[var(--hs-ink)]">
+                        {recordText(selectedOpponent.teamId)}
+                      </strong>
                       {#if seedByTeamId.get(selectedOpponent.teamId) !== undefined}
                         (#{seedByTeamId.get(selectedOpponent.teamId)})
                       {/if}
@@ -852,9 +849,9 @@
                   <div class="flex flex-wrap gap-x-5 gap-y-1.5">
                     {#if selectedUserResult.userStandout !== null}
                       <span>
-                        <strong class="text-[var(--hs-ink)]"
-                          >{selectedUserResult.userStandout.displayName}</strong
-                        >
+                        <strong class="text-[var(--hs-ink)]">
+                          {selectedUserResult.userStandout.displayName}
+                        </strong>
                         <span class="ml-1 font-mono text-[0.7rem] text-[var(--hs-muted)]">
                           {formatStandout(selectedUserResult.userStandout)}
                         </span>
@@ -862,9 +859,9 @@
                     {/if}
                     {#if selectedUserResult.oppStandout !== null}
                       <span>
-                        <strong class="text-[var(--hs-ink)]"
-                          >{selectedUserResult.oppStandout.displayName}</strong
-                        >
+                        <strong class="text-[var(--hs-ink)]">
+                          {selectedUserResult.oppStandout.displayName}
+                        </strong>
                         <span class="ml-1 font-mono text-[0.7rem] text-[var(--hs-muted)]">
                           {formatStandout(selectedUserResult.oppStandout)}
                         </span>
@@ -884,8 +881,8 @@
 
       {#snippet footer()}
         <div class="hs-gd-legend">
-          <span
-            >Deadline
+          <span>
+            Deadline
             <strong
               class={[
                 'hs-mono-num',
@@ -901,9 +898,9 @@
           </span>
           <span class="hs-gd-key"><i style="background:var(--bcast-home,#0d4b8c)"></i>Home</span>
           <span class="hs-gd-key"><i style="background:var(--bcast-away,#8c1631)"></i>Away</span>
-          <span class="hs-gd-key"
-            ><i style="background:transparent;border:2px solid var(--hs-signal)"></i>Next</span
-          >
+          <span class="hs-gd-key">
+            <i style="background:transparent;border:2px solid var(--hs-signal)"></i>Next
+          </span>
           <span class="hs-gd-key"><i style="background:var(--hs-good)"></i>W</span>
           <span class="hs-gd-key"><i style="background:var(--hs-bad)"></i>L</span>
         </div>

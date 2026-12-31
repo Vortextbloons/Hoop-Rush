@@ -45,14 +45,8 @@ export interface LabClosingRequestEvent {
   readonly orderKey: number;
 }
 
-export type LabChallengeType = 'foul' | 'out-of-bounds';
-export type LabChallengeTrigger = 'star-foul-trouble' | 'late-close' | 'out-of-bounds' | 'foul';
-
 export interface LabChallengeEvent {
   readonly kind: 'challenge';
-  readonly challengeType: LabChallengeType;
-  readonly trigger: LabChallengeTrigger;
-  readonly outOfBounds: boolean;
   readonly side: LabSide;
   readonly period: number;
   readonly secondsRemaining: number;
@@ -142,19 +136,9 @@ function chooseClosingStyle(input: {
 }
 
 function challengeThresholdFor(identity: LabCoachIdentity): number {
-  if (identity === 'contender') return 3;
-  if (identity === 'tanker') return 5;
-  return 4;
-}
-
-function foulMapChanged(
-  current: Readonly<Record<string, number>>,
-  previous: Readonly<Record<string, number>>,
-): boolean {
-  for (const [playerId, count] of Object.entries(current)) {
-    if (count > (previous[playerId] ?? 0)) return true;
-  }
-  return false;
+  if (identity === 'contender') return 2;
+  if (identity === 'tanker') return 4;
+  return 3;
 }
 
 export function createLabCoachPolicy(input: {
@@ -166,7 +150,6 @@ export function createLabCoachPolicy(input: {
   const profiles: readonly [LabTeamProfile, LabTeamProfile] = [plan.home, plan.away];
   const rankings = plan.closingRankings;
   const challengeRng = createRng(`lab-coaching:challenge:${seed}:${gameKey}`);
-  const outOfBoundsRng = createRng(`lab-coaching:out-of-bounds:${seed}:${gameKey}`);
   const timeoutsRemaining: [number, number] = [TIMEOUT_BUDGET, TIMEOUT_BUDGET];
   const challengeUsed: [boolean, boolean] = [false, false];
   const events: LabCoachEvent[] = [];
@@ -207,16 +190,8 @@ export function createLabCoachPolicy(input: {
       awayClosingFive?: readonly string[];
       homeTimeout?: boolean;
       awayTimeout?: boolean;
-      homeChallenge?: {
-        readonly playerId?: string;
-        readonly upheld: boolean;
-        readonly kind?: LabChallengeType;
-      };
-      awayChallenge?: {
-        readonly playerId?: string;
-        readonly upheld: boolean;
-        readonly kind?: LabChallengeType;
-      };
+      homeChallenge?: { readonly playerId: string; readonly upheld: boolean };
+      awayChallenge?: { readonly playerId: string; readonly upheld: boolean };
     } = {};
 
     const currentPoints: [number, number] = [context.homePoints, context.awayPoints];
@@ -224,13 +199,11 @@ export function createLabCoachPolicy(input: {
     const isTripCall =
       lastGlobalSeconds !== null && context.globalSeconds > lastGlobalSeconds + 1e-9;
     let currentTripOrdinal = Math.max(0, tripCalls - 1);
-    let tripPointsScored = 0;
     if (isTripCall) {
       currentTripOrdinal = tripCalls;
       tripCalls += 1;
       const homeDelta = Math.max(0, currentPoints[0] - lastPoints[0]);
       const awayDelta = Math.max(0, currentPoints[1] - lastPoints[1]);
-      tripPointsScored = homeDelta + awayDelta;
       recentTrips.push({ homeDelta, awayDelta });
       if (recentTrips.length > RUN_WINDOW_TRIPS) recentTrips.shift();
     }
@@ -308,13 +281,11 @@ export function createLabCoachPolicy(input: {
     }
 
     if (isTripCall) {
-      // --- Coach's challenge: late/close fouls first, then boundary calls ---
+      // --- Coach's challenge: detect fouls from the possession that just ended ---
       const foulMaps: [Record<string, number>, Record<string, number>] = [
         context.homeFouls,
         context.awayFouls,
       ];
-      const foulsChanged =
-        foulMapChanged(foulMaps[0], lastFouls[0]) || foulMapChanged(foulMaps[1], lastFouls[1]);
       for (const side of ['home', 'away'] as const) {
         const sideIndex = sideOf(side);
         const profile = profiles[sideIndex];
@@ -334,6 +305,11 @@ export function createLabCoachPolicy(input: {
           const after = foulMaps[sideIndex][entry.playerId] ?? 0;
           if (after <= before) continue;
           const isStar = profile.starPlayerIds.includes(entry.playerId);
+          const starFoulTrouble =
+            isStar &&
+            ((context.period <= 1 && after >= 3) ||
+              (context.period >= 2 && after >= 4) ||
+              after >= 5);
           const lateClose =
             context.period >= 3 && context.secondsRemaining <= 300 && Math.abs(marginHome) <= 6;
           const starLate =
@@ -341,11 +317,10 @@ export function createLabCoachPolicy(input: {
             context.period >= 3 &&
             context.secondsRemaining <= 360 &&
             Math.abs(marginHome) <= 8;
-          const starFoulTrouble = isStar && after >= 4;
           const score =
-            (lateClose ? 4 : 0) +
-            (starLate ? 3 : 0) +
-            (starFoulTrouble ? 1 : 0) +
+            (starFoulTrouble ? 2 : 0) +
+            (starLate ? 1 : 0) +
+            (lateClose ? 1 : 0) +
             (isStar ? 1 : 0) +
             (after >= 4 ? 1 : 0);
           if (best === null || score > best.score) {
@@ -363,8 +338,8 @@ export function createLabCoachPolicy(input: {
         if (best === null || best.score < challengeThresholdFor(profile.identity)) continue;
         const probability = clamp(
           0.42 +
-            (best.starFoulTrouble ? 0.1 : 0) +
-            (best.lateClose ? 0.14 : 0) +
+            (best.starFoulTrouble ? 0.16 : 0) +
+            (best.lateClose ? 0.1 : 0) +
             (best.after >= 4 ? 0.06 : 0),
           0.25,
           0.75,
@@ -375,16 +350,8 @@ export function createLabCoachPolicy(input: {
           timeoutsRemaining[sideIndex] = Math.max(0, timeoutsRemaining[sideIndex] - 1);
         }
         const rosterEntry = rosterEntries.find((entry) => entry.playerId === best.playerId);
-        const trigger: LabChallengeTrigger = best.lateClose
-          ? 'late-close'
-          : best.starFoulTrouble
-            ? 'star-foul-trouble'
-            : 'foul';
         events.push({
           kind: 'challenge',
-          challengeType: 'foul',
-          trigger,
-          outOfBounds: false,
           side,
           period: context.period,
           secondsRemaining: context.secondsRemaining,
@@ -403,72 +370,8 @@ export function createLabCoachPolicy(input: {
           won,
           timeoutsRemainingAfter: timeoutsRemaining[sideIndex],
         });
-        if (side === 'home') {
-          decision.homeChallenge = { playerId: best.playerId, upheld: won, kind: 'foul' };
-        } else {
-          decision.awayChallenge = { playerId: best.playerId, upheld: won, kind: 'foul' };
-        }
-      }
-
-      // Boundary/out-of-bounds reviews only surface on clean dead-ball stops with no
-      // points or fouls on the trip; keep them rarer early and louder late.
-      const offenseSide = context.offenseSide;
-      if (
-        offenseSide !== undefined &&
-        context.deadBall &&
-        context.secondsRemaining > 0 &&
-        tripPointsScored === 0 &&
-        !foulsChanged
-      ) {
-        const side: LabSide = offenseSide === 0 ? 'home' : 'away';
-        const sideIndex = sideOf(side);
-        if (!challengeUsed[sideIndex] && timeoutsRemaining[sideIndex] > 0) {
-          const lateClose =
-            context.period >= 3 && context.secondsRemaining <= 300 && Math.abs(marginHome) <= 6;
-          const rate = lateClose
-            ? 0.06
-            : context.period >= 3
-              ? 0.009
-              : context.period === 2
-                ? 0.004
-                : 0.0018;
-          if (outOfBoundsRng.chance(rate)) {
-            const probability = clamp(0.5 + (lateClose ? 0.08 : 0), 0.25, 0.75);
-            const won = challengeRng.chance(probability);
-            challengeUsed[sideIndex] = true;
-            if (!won && CHALLENGE_TIMEOUT_COST) {
-              timeoutsRemaining[sideIndex] = Math.max(0, timeoutsRemaining[sideIndex] - 1);
-            }
-            events.push({
-              kind: 'challenge',
-              challengeType: 'out-of-bounds',
-              trigger: 'out-of-bounds',
-              outOfBounds: true,
-              side,
-              period: context.period,
-              secondsRemaining: context.secondsRemaining,
-              homeScore: context.homePoints,
-              awayScore: context.awayPoints,
-              tripOrdinal: currentTripOrdinal,
-              orderKey,
-              playerId: '',
-              playerName: 'Out-of-bounds call',
-              isStar: false,
-              foulCountBefore: 0,
-              foulCountAfter: 0,
-              starFoulTrouble: false,
-              lateClose,
-              successProbability: Math.round(probability * 1000) / 1000,
-              won,
-              timeoutsRemainingAfter: timeoutsRemaining[sideIndex],
-            });
-            if (side === 'home') {
-              decision.homeChallenge = { upheld: won, kind: 'out-of-bounds' };
-            } else {
-              decision.awayChallenge = { upheld: won, kind: 'out-of-bounds' };
-            }
-          }
-        }
+        if (side === 'home') decision.homeChallenge = { playerId: best.playerId, upheld: won };
+        else decision.awayChallenge = { playerId: best.playerId, upheld: won };
       }
 
       // --- Momentum timeout: call when the opponent just authored a run ---

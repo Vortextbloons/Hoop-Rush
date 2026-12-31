@@ -236,14 +236,12 @@ export function runFullCourtGame(
   effects?.setActiveUnits(home.lineup.units, away.lineup.units);
 
   const coachHook = options.coach;
-  let overturnedPossession: SideIndex | null = null;
   const runCoach = (
     globalSeconds: number,
     period: number,
     secondsRemaining: number,
     deadBall: boolean,
   ): void => {
-    overturnedPossession = null;
     if (coachHook === undefined) return;
     const rosterOf = (runtime: RotationRuntime): FullCourtCoachRosterEntry[] =>
       runtime.plan.roster.map((player) => ({
@@ -251,15 +249,16 @@ export function runFullCourtGame(
         playerVersionId: player.playerVersionId,
         displayName: player.displayName,
       }));
-    const foulsOf = (runtime: RotationRuntime, side: SideIndex): Record<string, number> => {
+    const foulsOf = (
+      runtime: RotationRuntime,
+      side: SideIndex,
+    ): Record<string, number> => {
       const counts: Record<string, number> = {};
       const map = ctx.personalFouls[side];
       runtime.plan.roster.forEach((player, index) => {
         const key = runtime.plan.playerKeys[index];
         counts[player.playerId] =
-          key === undefined
-            ? (runtime.fouls[index] ?? 0)
-            : (map.get(key) ?? runtime.fouls[index] ?? 0);
+          key === undefined ? (runtime.fouls[index] ?? 0) : (map.get(key) ?? runtime.fouls[index] ?? 0);
       });
       return counts;
     };
@@ -277,7 +276,6 @@ export function runFullCourtGame(
       homeRoster: rosterOf(home),
       awayRoster: rosterOf(away),
       deadBall,
-      offenseSide: offense,
     });
     if (decision === undefined || decision === null) return;
     const resetClosing = (runtime: RotationRuntime, five: readonly string[] | undefined): void => {
@@ -292,20 +290,9 @@ export function runFullCourtGame(
     const challenge = (
       runtime: RotationRuntime,
       side: SideIndex,
-      ruling:
-        | {
-            readonly playerId?: string;
-            readonly upheld: boolean;
-            readonly kind?: 'foul' | 'out-of-bounds';
-          }
-        | undefined,
+      ruling: { readonly playerId: string; readonly upheld: boolean } | undefined,
     ): void => {
       if (ruling === undefined || !ruling.upheld) return;
-      if (ruling.kind === 'out-of-bounds') {
-        if (offense === side) overturnedPossession = side;
-        return;
-      }
-      if (ruling.playerId === undefined) return;
       const index = runtime.plan.roster.findIndex(
         (player) =>
           player.playerId === ruling.playerId || player.playerVersionId === ruling.playerId,
@@ -479,7 +466,7 @@ export function runFullCourtGame(
         );
       }
 
-      if (trip.ended) offense = overturnedPossession ?? ((1 - offense) as SideIndex);
+      if (trip.ended) offense = (1 - offense) as SideIndex;
       const legalWindow = secondsRemaining > 0 && ctx.possessionStart === 'deadBall';
       const boundary = {
         globalSeconds,

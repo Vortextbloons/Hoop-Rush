@@ -1,16 +1,11 @@
 <script lang="ts">
-  import type {
-    HotSeatDraftAsset,
-    HotSeatPlayer,
-    HotSeatState,
-    HotSeatTeam,
-  } from '@hoop-rush/data-contracts';
+  import type { HotSeatDraftAsset, HotSeatPlayer, HotSeatTeam } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight } from '@lucide/svelte';
   import HotSeatTradeTeamColumn from './HotSeatTradeTeamColumn.svelte';
   import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
+  import type { TeamRecord } from './hot-seat-trade.js';
 
   let {
-    run,
     userTeam,
     partnerTeam,
     seasonKey,
@@ -30,6 +25,12 @@
     userDeltaSim,
     partnerDeltaSim,
     abbrOf,
+    teamRecords = undefined,
+    capTierByTeamId = undefined,
+    thresholds = undefined,
+    statLineByPlayerId = undefined,
+    playerValueById = undefined,
+    assetValueById = undefined,
     thirdTeam = null,
     thirdRoster = [],
     thirdAssets = [],
@@ -46,7 +47,6 @@
     onToggleAsset,
     onViewPlayer = null,
   }: {
-    run: HotSeatState;
     userTeam: HotSeatTeam;
     partnerTeam: HotSeatTeam | null;
     seasonKey: string;
@@ -66,6 +66,18 @@
     userDeltaSim: number;
     partnerDeltaSim: number;
     abbrOf: (id: string) => string;
+    teamRecords?: ReadonlyMap<string, TeamRecord> | undefined;
+    capTierByTeamId?: ReadonlyMap<string, string> | undefined;
+    thresholds?:
+      | {
+          readonly capLineDisplay: number;
+          readonly firstApronDisplay: number;
+          readonly secondApronDisplay: number;
+        }
+      | undefined;
+    statLineByPlayerId?: ReadonlyMap<string, string> | undefined;
+    playerValueById?: ReadonlyMap<string, number> | undefined;
+    assetValueById?: ReadonlyMap<string, number> | undefined;
     thirdTeam?: HotSeatTeam | null;
     thirdRoster?: readonly HotSeatPlayer[];
     thirdAssets?: readonly HotSeatDraftAsset[];
@@ -92,7 +104,6 @@
   aria-label={thirdTeam === null ? 'Two-sided trade builder' : 'Three-team trade builder'}
 >
   <HotSeatTradeTeamColumn
-    {run}
     side="user"
     team={userTeam}
     {seasonKey}
@@ -105,6 +116,12 @@
     projectedPayrollSim={userProjectedPayrollSim}
     payrollDeltaSim={userDeltaSim}
     {abbrOf}
+    teamRecord={teamRecords?.get(userTeam.teamId)}
+    capTier={capTierByTeamId?.get(userTeam.teamId) ?? null}
+    {thresholds}
+    {statLineByPlayerId}
+    {playerValueById}
+    {assetValueById}
     playerTagsById={userPlayerTagsById}
     {flavorByPlayerId}
     assetTagsById={userAssetTagsById}
@@ -122,7 +139,6 @@
 
   {#if partnerTeam !== null}
     <HotSeatTradeTeamColumn
-      {run}
       side="partner"
       team={partnerTeam}
       {seasonKey}
@@ -135,6 +151,12 @@
       projectedPayrollSim={partnerProjectedPayrollSim}
       payrollDeltaSim={partnerDeltaSim}
       {abbrOf}
+      teamRecord={teamRecords?.get(partnerTeam.teamId)}
+      capTier={capTierByTeamId?.get(partnerTeam.teamId) ?? null}
+      {thresholds}
+      {statLineByPlayerId}
+      {playerValueById}
+      {assetValueById}
       {flavorByPlayerId}
       {frozenAssetIds}
       onTogglePlayer={(playerId) => onTogglePlayer('partner', playerId)}
@@ -155,7 +177,6 @@
       <span class="trade-spine-line"></span>
     </div>
     <HotSeatTradeTeamColumn
-      {run}
       side="third"
       team={thirdTeam}
       {seasonKey}
@@ -168,6 +189,12 @@
       projectedPayrollSim={thirdProjectedPayrollSim}
       payrollDeltaSim={thirdDeltaSim}
       {abbrOf}
+      teamRecord={teamRecords?.get(thirdTeam.teamId)}
+      capTier={capTierByTeamId?.get(thirdTeam.teamId) ?? null}
+      {thresholds}
+      {statLineByPlayerId}
+      {playerValueById}
+      {assetValueById}
       {flavorByPlayerId}
       {frozenAssetIds}
       onTogglePlayer={(playerId) => onTogglePlayer('third', playerId)}
