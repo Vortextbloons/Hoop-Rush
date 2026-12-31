@@ -20,5 +20,5 @@ export {
   type HotSeatRunKind,
   type HotSeatSaveSummary,
   type HotSeatScenarioRecordView,
-} from './repositories/hot-seat.ts';
-export * from './schemas/hot-seat-record.ts';
+} from './repositories/franchise-universe.ts';
+export * from './schemas/universe-record.ts';

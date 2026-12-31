@@ -12,13 +12,13 @@ import {
   offseasonWaveSchema,
   offseasonWaveSummarySchema,
 } from './offseason.ts';
-import { _shortName } from './hot-seat-core.ts';
-import { hotSeatPlayerSchema } from './hot-seat-player.ts';
+import { _shortName } from './universe-core.ts';
+import { hotSeatPlayerSchema } from './universe-player.ts';
 import {
   HOT_SEAT_MAX_PLAYER_MINUTES,
   hotSeatRoleExpectationSchema,
   hotSeatRolePromiseSchema,
-} from './hot-seat-coaching.ts';
+} from './universe-coaching.ts';
 
 export const hotSeatOffseasonFreeAgentSchema = z.object({
   player: hotSeatPlayerSchema,

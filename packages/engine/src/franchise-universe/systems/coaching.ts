@@ -13,7 +13,7 @@ import type { EffectsHook } from '../../game/effects.ts';
 import type {
   HotSeatRuntimeGameExperiment,
   HotSeatRuntimeTeamPlan,
-} from '../modes/hot-seat/runtime-hooks.ts';
+} from '../runtime-hooks.ts';
 import { createRng as createEngineRng } from '../../sim/rng.ts';
 import { franchiseSeed, clamp, compareIds, projectMinutes, round1 } from './util.ts';
 import { round2 } from '../../domain/math.ts';

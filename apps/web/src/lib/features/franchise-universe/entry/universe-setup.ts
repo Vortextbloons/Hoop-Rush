@@ -1,7 +1,7 @@
 import { MYNBA_SETUP_KINDS, myNbaSetupSchema } from '@hoop-rush/data-contracts';
 import type { MyNbaSetup } from '@hoop-rush/data-contracts';
 import type { MyNbaSaveSummary } from '@hoop-rush/application/hot-seat';
-import type { MyNbaKind } from './my-nba-types.js';
+import type { MyNbaKind } from './universe-types.js';
 
 export const MYNBA_KINDS: readonly MyNbaKind[] = MYNBA_SETUP_KINDS;
 

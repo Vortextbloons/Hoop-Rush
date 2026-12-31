@@ -11,11 +11,11 @@ import {
   hotSeatProspectCount,
   newProspectClassBuildState,
   type ProspectClassBuildState,
-} from '../player-factory.ts';
+} from '../../../player-factory.ts';
 import { normalizeNameKey } from '../../../../prospect-gen/names.ts';
-import { buildProspectIdentity } from '../prospect-identity.ts';
-import { hotSeatDraftClassSeed, hotSeatProspectProfileSeed } from '../seeds.ts';
-import { clamp, compareIds } from '../util.ts';
+import { buildProspectIdentity } from '../../../prospect-identity.ts';
+import { hotSeatDraftClassSeed, hotSeatProspectProfileSeed } from '../../../seeds.ts';
+import { clamp, compareIds } from '../../../util.ts';
 import type { HotSeatHistoricalCatalog, HotSeatHistoricalPlayer } from './types.ts';
 
 const RATING_KEYS = [...REQUIRED_RATING_KEYS];

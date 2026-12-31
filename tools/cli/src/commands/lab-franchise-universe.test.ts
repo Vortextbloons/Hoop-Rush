@@ -6,7 +6,7 @@ import {
   labHotSeatPayloadSchema,
   resolveHotSeatSeed,
   runHotSeatLab,
-} from './lab-hot-seat.ts';
+} from './lab-franchise-universe.ts';
 
 describe('lab hot seat', () => {
   test('completes a deterministic four-year smoke run with receipts and locks', () => {

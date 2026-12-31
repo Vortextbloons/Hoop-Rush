@@ -25,10 +25,10 @@
     themeVarsForScenario,
   } from './universe-presentation.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
-  import MyNbaEntry from '../mynba/MyNbaEntry.svelte';
-  import { validateMyNbaSetup } from '../mynba/my-nba-setup.js';
-  import type { MyNbaKind } from '../mynba/my-nba-types.js';
-  import './styles/hot-seat.css';
+  import MyNbaEntry from './entry/FranchiseUniverseEntry.svelte';
+  import { validateMyNbaSetup } from './entry/universe-setup.js';
+  import type { MyNbaKind } from './entry/universe-types.js';
+  import './styles/universe.css';
 
   let {
     surface = 'hot-seat',

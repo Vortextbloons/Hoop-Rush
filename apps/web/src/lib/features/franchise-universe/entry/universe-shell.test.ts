@@ -11,7 +11,7 @@ import {
   showsOwnerPressure,
   variantBrand,
   variantOfRun,
-} from './my-nba-shell.ts';
+} from './universe-shell.ts';
 import {
   displayDollarYearLabelForRun,
   scenarioCoreCards,
@@ -19,7 +19,7 @@ import {
   themeVarsForScenario,
   themeVarsForRun,
   userTeamOf,
-} from '../hot-seat/hot-seat-presentation.ts';
+} from '../universe-presentation.ts';
 
 function source(
   overrides: {

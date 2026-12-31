@@ -7,6 +7,6 @@ export * from './challenge/index.ts';
 export * from './fixed-five/index.ts';
 export * from './havoc/index.ts';
 export * from './havoc-multiplayer/index.ts';
-export * from './hot-seat/index.ts';
+export * from './index.ts';
 export * from './multiplayer/index.ts';
 export * from './runtime/index.ts';

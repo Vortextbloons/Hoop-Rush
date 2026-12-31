@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { LINEUP_PAIR_MAX, lineupPairFactSchema, lineupPairOmittedSchema } from './lineup-facts.ts';
-import { HOT_SEAT_MAX_INJURY_GAMES, hotSeatInjurySeveritySchema } from './hot-seat-health.ts';
-import { _idString, _nonnegativeInt, _shortName } from './hot-seat-core.ts';
+import { HOT_SEAT_MAX_INJURY_GAMES, hotSeatInjurySeveritySchema } from './universe-health.ts';
+import { _idString, _nonnegativeInt, _shortName } from './universe-core.ts';
 
 /**
  * One played player's compact line from a single game. `displayName` and

@@ -20,7 +20,7 @@ import { compareTimedBaselines, timingStats, type TimedMetric } from '../benchma
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
 import { perfUniverseReportSchema, type PerfUniversePhases } from '../report-schemas.ts';
 import { REPO_ROOT, resolveEraProfile } from './data-loader.ts';
-import { buildInitialHotSeatLeague, resolveHotSeatSeed } from './lab-hot-seat.ts';
+import { buildInitialHotSeatLeague, resolveHotSeatSeed } from './lab-franchise-universe.ts';
 
 const LAB_NOW_ISO = '2026-01-01T00:00:00.000Z';
 const PHASE_KEYS = [

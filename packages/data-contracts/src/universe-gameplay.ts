@@ -9,8 +9,8 @@ import {
 } from './offseason.ts';
 import { pickProtectionSchema } from './draft-lab.ts';
 import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
-import { hotSeatInjurySeveritySchema } from './hot-seat-health.ts';
-import { hotSeatIncomingTradeOfferSchema, hotSeatTradeRumorSchema } from './hot-seat.ts';
+import { hotSeatInjurySeveritySchema } from './universe-health.ts';
+import { hotSeatIncomingTradeOfferSchema, hotSeatTradeRumorSchema } from './universe.ts';
 import {
   hotSeatCounterAskSchema,
   hotSeatFrozenFinancialsSchema,
@@ -26,7 +26,7 @@ import {
   hotSeatScenarioIdSchema,
   hotSeatSeatAssessmentSchema,
   hotSeatSeatStatusSchema,
-} from './hot-seat.ts';
+} from './universe.ts';
 
 const idString = z.string().min(1).max(96);
 const nonnegativeInt = z.number().int().nonnegative();

@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { leaguePlayoffFinishSchema } from './league-playoffs.ts';
-import { _nonnegativeInt, _shortName } from './hot-seat-core.ts';
-import { hotSeatAwardWinnerSchema, hotSeatHonorTeamSchema } from './hot-seat-game.ts';
-import { hotSeatPlayoffStateSchema } from './hot-seat-season.ts';
-import { hotSeatRetirementRecordSchema } from './hot-seat-offseason-schemas.ts';
+import { _nonnegativeInt, _shortName } from './universe-core.ts';
+import { hotSeatAwardWinnerSchema, hotSeatHonorTeamSchema } from './universe-game.ts';
+import { hotSeatPlayoffStateSchema } from './universe-season.ts';
+import { hotSeatRetirementRecordSchema } from './universe-offseason-schemas.ts';
 
 export const hotSeatStandingRowSchema = z.object({
   teamId: franchiseIdSchema,

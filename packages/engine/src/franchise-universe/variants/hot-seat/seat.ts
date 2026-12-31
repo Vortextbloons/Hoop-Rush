@@ -13,9 +13,9 @@ import {
   type HotSeatState,
   type HotSeatRequirementResult,
 } from '@hoop-rush/data-contracts';
-import { awardHotSeatBadge } from './badges.ts';
-import { archiveHotSeatSeason, buildHotSeatReportCard } from './history.ts';
-import { isUngradedMyNbaRun } from './run-variant.ts';
+import { awardHotSeatBadge } from '../../badges.ts';
+import { archiveHotSeatSeason, buildHotSeatReportCard } from '../../history.ts';
+import { isUngradedMyNbaRun } from '../../run-variant.ts';
 import {
   applyHotSeatMandateGradePolicy,
   buildHotSeatCapSummary,
@@ -26,15 +26,15 @@ import {
   tradeLedgerStats,
   userRosterOf,
   winPctOf,
-} from './insights.ts';
+} from '../../insights.ts';
 import { hotSeatDisplayDollars } from './scenarios/economics.ts';
 import {
   getHotSeatScenarioRule,
   scenarioMandateReachable,
   type HotSeatRunTotals,
 } from './scenario-rules.ts';
-import { hotSeatLedgerEntryId } from './seeds.ts';
-import { clamp, compareIds, round1 } from './util.ts';
+import { hotSeatLedgerEntryId } from '../../seeds.ts';
+import { clamp, compareIds, round1 } from '../../util.ts';
 
 const SEVERE_FAILURE_SCORE = 35;
 

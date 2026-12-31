@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { franchiseIdSchema, idSchema, playerIdSchema, seasonKeySchema, seedSchema } from './ids.ts';
-import { myNbaSetupSchema } from './mynba-setup.ts';
+import { myNbaSetupSchema } from './franchise-universe-setup.ts';
 import { positionSchema } from './positions.ts';
-import { hotSeatCommandResultSchema, hotSeatCommandSchema } from './hot-seat-commands.ts';
+import { hotSeatCommandResultSchema, hotSeatCommandSchema } from './universe-commands.ts';
 import {
   HOT_SEAT_MAX_PLAYER_MINUTES,
   hotSeatDraftOrderSlotSchema,
@@ -11,7 +11,7 @@ import {
   hotSeatScoutReportSchema,
   hotSeatStateSchema,
   hotSeatSummerLeagueLineSchema,
-} from './hot-seat.ts';
+} from './universe.ts';
 import {
   hotSeatCapSummarySchema,
   hotSeatLotteryRevealViewSchema,
@@ -24,7 +24,7 @@ import {
   hotSeatTradeBlockSchema,
   hotSeatTradeCounterSchema,
   hotSeatTradeShopRequestSchema,
-} from './hot-seat-gameplay.ts';
+} from './universe-gameplay.ts';
 import { tradeGmPersonalitySchema, tradeOfferSchema, tradeProposalSchema } from './trade.ts';
 import { scoutedProspectSchema, scoutingLevelSchema } from './draft-lab.ts';
 import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';

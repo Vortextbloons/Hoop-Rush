@@ -11,17 +11,17 @@ import {
   hotSeatStatusSchema,
   hotSeatTrainingFocusSchema,
   hotSeatTrainingIntensitySchema,
-} from './hot-seat.ts';
+} from './universe.ts';
 import {
   HOT_SEAT_INJURY_FREQUENCY_MAX,
   HOT_SEAT_MAX_REST_DAYS,
   hotSeatTrainingStaffQualitySchema,
-} from './hot-seat-health.ts';
+} from './universe-health.ts';
 import { offseasonContractOptionSchema, offseasonContractTypeSchema } from './offseason.ts';
 import { fullCourtGameResultSchema, fullCourtTapeEventSchema } from './full-court-tape.ts';
 import { addIssue } from './validation-issue.ts';
-import { franchisePrepIdSchema, franchiseSchemeIdSchema } from './hot-seat-franchise.ts';
-import { hotSeatAutomationSettingsSchema } from './hot-seat-automation.ts';
+import { franchisePrepIdSchema, franchiseSchemeIdSchema } from './universe-systems.ts';
+import { hotSeatAutomationSettingsSchema } from './universe-automation.ts';
 
 export const HOT_SEAT_COMMAND_SCHEMA_VERSION = 1 as const;
 

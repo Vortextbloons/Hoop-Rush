@@ -12,8 +12,8 @@ import {
   goalLabelForHotSeatScenario,
   loadHotSeatHistoricalCatalogForLab,
   parseHotSeatLabScenarioId,
-} from './lab-hot-seat-scenarios.ts';
-import { labHotSeat, resolveHotSeatSeed } from './lab-hot-seat.ts';
+} from './lab-franchise-universe-scenarios.ts';
+import { labHotSeat, resolveHotSeatSeed } from './lab-franchise-universe.ts';
 
 describe('lab hot seat scenario ids and eras', () => {
   test('accepts the four historical scenarios and rejects others', () => {

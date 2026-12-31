@@ -22,7 +22,7 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Select from '#lib/components/ui/Select.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
-  import { isDarkLogoTeam, teamColorsOf } from '../hot-seat/hot-seat-presentation.js';
+  import { isDarkLogoTeam, teamColorsOf } from '../../universe-presentation.js';
   import {
     FANTASY_DRAFT_REQUIRED_PICKS,
     FANTASY_DRAFT_SLOTS,

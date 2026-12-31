@@ -16,7 +16,7 @@ export {
   HOT_SEAT_TWO_WAY_MAX,
   HOT_SEAT_UDFA_POOL_SIZE,
   HOT_SEAT_UDFA_SIGN_LIMIT,
-} from './hot-seat-versions.ts';
+} from './universe-versions.ts';
 
 export const _idString = z.string().min(1).max(64);
 export const _shortName = z.string().min(1).max(96);

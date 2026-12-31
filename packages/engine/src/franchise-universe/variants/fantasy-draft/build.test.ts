@@ -21,7 +21,7 @@ import type {
   HotSeatHistoricalCatalog,
   HotSeatHistoricalPlayer,
   HotSeatHistoricalTeam,
-} from './scenarios/types.ts';
+} from '../../variants/hot-seat/scenarios/types.ts';
 
 const RUN_SEED = seedSchema.parse(seedFromString('fantasy-draft-test'));
 const NOW = '2026-01-01T00:00:00.000Z';

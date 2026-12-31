@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { HotSeatSeatStatus } from '@hoop-rush/data-contracts';
-  import { seatHeatMeta } from './hot-seat-presentation.js';
+  import { seatHeatMeta } from '../../universe-presentation.js';
 
   let {
     status,

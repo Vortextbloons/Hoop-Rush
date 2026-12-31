@@ -1,5 +1,5 @@
 import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
-import { isDarkLogoTeam, teamColorsOf } from '../hot-seat/hot-seat-presentation.js';
+import { isDarkLogoTeam, teamColorsOf } from '../universe-presentation.js';
 
 /** Inline custom properties for team-tinted surfaces (hero, preview card, save rows). */
 export function franchiseTeamVars(teamId: string | null | undefined): string {

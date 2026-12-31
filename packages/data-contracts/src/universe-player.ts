@@ -18,7 +18,7 @@ import { scoutingLevelSchema } from './draft-lab.ts';
 import { offseasonContractTypeSchema } from './offseason.ts';
 import { progressionTrajectorySchema } from './player-progression.ts';
 import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
-import { _assetIdSchema, _nonnegativeInt, _shortName } from './hot-seat-core.ts';
+import { _assetIdSchema, _nonnegativeInt, _shortName } from './universe-core.ts';
 
 export const hotSeatContractOptionTypeSchema = z.enum([
   'none',

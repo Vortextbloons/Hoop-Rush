@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { tradeProposalSchema } from './trade.ts';
-import { _assetIdSchema, _shortName } from './hot-seat-core.ts';
-import { _ledgerEntryBase } from './hot-seat-coaching.ts';
+import { _assetIdSchema, _shortName } from './universe-core.ts';
+import { _ledgerEntryBase } from './universe-coaching.ts';
 
 export const hotSeatTradeLedgerEntrySchema = z.object({
   ..._ledgerEntryBase,

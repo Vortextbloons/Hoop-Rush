@@ -7,8 +7,8 @@ import {
   createHotSeatState,
   hotSeatHealthSettingsForSetup,
   type HotSeatInitialTeam,
-} from '../state.ts';
-import { compareIds } from '../util.ts';
+} from '../../../state.ts';
+import { compareIds } from '../../../util.ts';
 import { historicalSeasonOf, historicalSeasonKeys } from './catalog.ts';
 import { hotSeatScenarioDefinition } from './definitions.ts';
 import { buildScenarioCustomUserRoster, buildScenarioPlayers } from './players.ts';

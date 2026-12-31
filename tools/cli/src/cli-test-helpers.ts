@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
-export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), './entry/..');
 const CLI_ENTRY = join(REPO_ROOT, 'tools/cli/src/index.ts');
 export async function runCli(args: string[]): Promise<{
   code: number;

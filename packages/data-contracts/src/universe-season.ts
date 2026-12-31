@@ -13,16 +13,16 @@ import {
   HOT_SEAT_MAX_INJURY_GAMES,
   hotSeatInjurySeveritySchema,
   hotSeatRecentLoadSchema,
-} from './hot-seat-health.ts';
-import { _assetIdSchema, _idString, _nonnegativeInt, _shortName } from './hot-seat-core.ts';
-import { hotSeatProspectSchema } from './hot-seat-roster.ts';
+} from './universe-health.ts';
+import { _assetIdSchema, _idString, _nonnegativeInt, _shortName } from './universe-core.ts';
+import { hotSeatProspectSchema } from './universe-roster.ts';
 import {
   hotSeatAwardWinnerSchema,
   hotSeatAwardsLockSchema,
   hotSeatGameSummarySchema,
   hotSeatHonorTeamSchema,
   hotSeatPlayerSeasonStatsSchema,
-} from './hot-seat-game.ts';
+} from './universe-game.ts';
 
 export const hotSeatPlayerHealthSchema = z.object({
   playerId: playerIdSchema,

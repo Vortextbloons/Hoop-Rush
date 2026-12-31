@@ -1,6 +1,6 @@
 import { franchiseAbbreviation, type MyNbaSetup } from '@hoop-rush/data-contracts';
-import { scenarioMetaForId } from '../hot-seat/hot-seat-presentation.js';
-import type { MyNbaKind, MyNbaSetupTeam, MyNbaStartingSeason } from './my-nba-types.js';
+import { scenarioMetaForId } from '../universe-presentation.js';
+import type { MyNbaKind, MyNbaSetupTeam, MyNbaStartingSeason } from './universe-types.js';
 
 export interface VariantCardMeta {
   readonly blurb: string;

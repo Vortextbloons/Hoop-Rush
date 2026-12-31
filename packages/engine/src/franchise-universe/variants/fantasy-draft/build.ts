@@ -13,21 +13,21 @@ import {
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../../../sim/rng.ts';
-import { createHotSeatReplacementPlayer } from './replacement-player.ts';
-import { historicalSeasonOf } from './scenarios/catalog.ts';
-import { toHotSeatHistoricalPlayer } from './scenarios/players.ts';
+import { createHotSeatReplacementPlayer } from '../../replacement-player.ts';
+import { historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
+import { toHotSeatHistoricalPlayer } from '../../variants/hot-seat/scenarios/players.ts';
 import type {
   HotSeatHistoricalCatalog,
   HotSeatHistoricalPlayer,
   HotSeatHistoricalSeason,
   HotSeatHistoricalTeam,
-} from './scenarios/types.ts';
+} from '../../variants/hot-seat/scenarios/types.ts';
 import {
   createHotSeatState,
   hotSeatHealthSettingsForSetup,
   type HotSeatInitialTeam,
-} from './state.ts';
-import { compareIds } from './util.ts';
+} from '../../state.ts';
+import { compareIds } from '../../util.ts';
 
 /**
  * MyNBA Fantasy Draft: the player drafts a legal 12-man roster from one

@@ -18,7 +18,7 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import type { HotSeatNotice } from './hot-seat-controller-storage.js';
+  import type { HotSeatNotice } from '../../universe-controller-storage.js';
   import {
     HOT_SEAT_SCENARIO_UI_LIST,
     isDarkLogoTeam,
@@ -32,7 +32,7 @@
     userRecordOf,
     userTeamOf,
     type HotSeatScenarioUiMeta,
-  } from './hot-seat-presentation.js';
+  } from '../../universe-presentation.js';
 
   let {
     activeRun,

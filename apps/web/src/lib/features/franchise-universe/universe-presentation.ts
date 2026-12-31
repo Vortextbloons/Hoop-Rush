@@ -39,7 +39,7 @@ export {
   type MyNbaVariant,
   type MyNbaVariantBrand,
   type MyNbaVariantSource,
-} from '../mynba/my-nba-shell.js';
+} from './entry/universe-shell.js';
 
 /**
  * When the frozen challenge report may be opened. The outcome freezes at the

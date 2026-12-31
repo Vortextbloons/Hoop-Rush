@@ -5,9 +5,9 @@ import { starPatienceEventSchema } from './offseason.ts';
 import {
   HOT_SEAT_MAX_HISTORY_SEASONS,
   HOT_SEAT_STATE_SCHEMA_VERSION,
-} from './hot-seat-versions.ts';
-import { hotSeatHealthSettingsSchema } from './hot-seat-health.ts';
-import { hotSeatAutomationSettingsSchema } from './hot-seat-automation.ts';
+} from './universe-versions.ts';
+import { hotSeatHealthSettingsSchema } from './universe-health.ts';
+import { hotSeatAutomationSettingsSchema } from './universe-automation.ts';
 import {
   _idString,
   _isoDateTime,
@@ -15,42 +15,42 @@ import {
   hotSeatPhaseSchema,
   hotSeatStatusSchema,
   myNbaRunVariantSchema,
-} from './hot-seat-core.ts';
-import type { HotSeatScenarioId } from './hot-seat-core.ts';
-import { hotSeatPlayerSchema } from './hot-seat-player.ts';
-import { hotSeatLivingAiSnapshotSchema } from './hot-seat-living-ai.ts';
-import { hotSeatFranchiseSystemsSchema } from './hot-seat-franchise.ts';
+} from './universe-core.ts';
+import type { HotSeatScenarioId } from './universe-core.ts';
+import { hotSeatPlayerSchema } from './universe-player.ts';
+import { hotSeatLivingAiSnapshotSchema } from './universe-living-ai.ts';
+import { hotSeatFranchiseSystemsSchema } from './universe-systems.ts';
 import {
   hotSeatBuyoutSchema,
   hotSeatDraftAssetSchema,
   hotSeatTeamSchema,
-} from './hot-seat-roster.ts';
+} from './universe-roster.ts';
 import {
   hotSeatCoachingSchema,
   hotSeatHeaderSchema,
   hotSeatRolePromiseSchema,
-} from './hot-seat-coaching.ts';
-import type { HotSeatMandate } from './hot-seat-coaching.ts';
+} from './universe-coaching.ts';
+import type { HotSeatMandate } from './universe-coaching.ts';
 import {
   hotSeatGmLedgerEntrySchema,
   hotSeatIncomingTradeOfferSchema,
   hotSeatLeagueStorySchema,
   hotSeatLeagueTransactionSchema,
   hotSeatTradeRumorSchema,
-} from './hot-seat-market.ts';
-import { hotSeatInjuryEventSchema } from './hot-seat-game.ts';
+} from './universe-market.ts';
+import { hotSeatInjuryEventSchema } from './universe-game.ts';
 import {
   hotSeatDraftStateSchema,
   hotSeatPlayoffStateSchema,
   hotSeatSeasonStateSchema,
-} from './hot-seat-season.ts';
+} from './universe-season.ts';
 import {
   hotSeatFrozenFirstPickSchema,
   hotSeatHardCapLockSchema,
   hotSeatOffseasonStateSchema,
   hotSeatProgressionStateSchema,
-} from './hot-seat-offseason-schemas.ts';
-import { hotSeatSeasonArchiveSchema } from './hot-seat-records.ts';
+} from './universe-offseason-schemas.ts';
+import { hotSeatSeasonArchiveSchema } from './universe-records.ts';
 import {
   hotSeatCareerTotalsSchema,
   hotSeatFrozenOutcomeSchema,
@@ -384,14 +384,14 @@ export {
   HOT_SEAT_TWO_WAY_MAX,
   HOT_SEAT_UDFA_POOL_SIZE,
   HOT_SEAT_UDFA_SIGN_LIMIT,
-} from './hot-seat-core.ts';
+} from './universe-core.ts';
 export type {
   HotSeatScenarioId,
   HotSeatStartableScenarioId,
   MyNbaRunVariant,
   HotSeatPhase,
   HotSeatStatus,
-} from './hot-seat-core.ts';
+} from './universe-core.ts';
 export {
   hotSeatContractOptionTypeSchema,
   hotSeatContractSchema,
@@ -414,7 +414,7 @@ export {
   HOT_SEAT_DEMAND_STAGES,
   hotSeatDemandStageSchema,
   hotSeatPlayerSchema,
-} from './hot-seat-player.ts';
+} from './universe-player.ts';
 export type {
   HotSeatContractOptionType,
   HotSeatContract,
@@ -433,7 +433,7 @@ export type {
   HotSeatDemandStage,
   HotSeatPlayer,
   HotSeatRosterSlot,
-} from './hot-seat-player.ts';
+} from './universe-player.ts';
 export {
   hotSeatBuyoutSchema,
   hotSeatTeamSchema,
@@ -441,7 +441,7 @@ export {
   hotSeatDraftSwapAssetSchema,
   hotSeatDraftAssetSchema,
   hotSeatProspectSchema,
-} from './hot-seat-roster.ts';
+} from './universe-roster.ts';
 export type {
   HotSeatBuyout,
   HotSeatTeam,
@@ -449,7 +449,7 @@ export type {
   HotSeatDraftSwapAsset,
   HotSeatDraftAsset,
   HotSeatProspect,
-} from './hot-seat-roster.ts';
+} from './universe-roster.ts';
 export {
   hotSeatTrainingIntensitySchema,
   HOT_SEAT_ROLE_EXPECTATIONS,
@@ -468,7 +468,7 @@ export {
   hotSeatMandateSchema,
   hotSeatStretchBadgeSchema,
   hotSeatHeaderSchema,
-} from './hot-seat-coaching.ts';
+} from './universe-coaching.ts';
 export type {
   HotSeatTrainingIntensity,
   HotSeatRoleExpectation,
@@ -480,7 +480,7 @@ export type {
   HotSeatMandate,
   HotSeatStretchBadge,
   HotSeatHeader,
-} from './hot-seat-coaching.ts';
+} from './universe-coaching.ts';
 export {
   hotSeatTradeLedgerEntrySchema,
   hotSeatDraftLedgerEntrySchema,
@@ -497,7 +497,7 @@ export {
   HOT_SEAT_INCOMING_OFFER_STATUSES,
   hotSeatIncomingOfferStatusSchema,
   hotSeatIncomingTradeOfferSchema,
-} from './hot-seat-market.ts';
+} from './universe-market.ts';
 export type {
   HotSeatTradeLedgerEntry,
   HotSeatDraftLedgerEntry,
@@ -510,7 +510,7 @@ export type {
   HotSeatTradeRumor,
   HotSeatIncomingOfferStatus,
   HotSeatIncomingTradeOffer,
-} from './hot-seat-market.ts';
+} from './universe-market.ts';
 export {
   hotSeatGameBoxScoreLineSchema,
   hotSeatGameLargestDeficitSchema,
@@ -522,7 +522,7 @@ export {
   hotSeatHonorTeamSchema,
   hotSeatAwardRaceSchema,
   hotSeatAwardsLockSchema,
-} from './hot-seat-game.ts';
+} from './universe-game.ts';
 export type {
   HotSeatGameBoxScoreLine,
   HotSeatGameLargestDeficit,
@@ -534,7 +534,7 @@ export type {
   HotSeatHonorTeam,
   HotSeatAwardRace,
   HotSeatAwardsLock,
-} from './hot-seat-game.ts';
+} from './universe-game.ts';
 export {
   hotSeatPlayerHealthSchema,
   hotSeatTeamHealthSchema,
@@ -545,7 +545,7 @@ export {
   hotSeatDraftPickResultSchema,
   hotSeatSummerLeagueLineSchema,
   hotSeatDraftStateSchema,
-} from './hot-seat-season.ts';
+} from './universe-season.ts';
 export type {
   HotSeatPlayerHealth,
   HotSeatTeamHealth,
@@ -556,7 +556,7 @@ export type {
   HotSeatDraftPickResult,
   HotSeatSummerLeagueLine,
   HotSeatDraftState,
-} from './hot-seat-season.ts';
+} from './universe-season.ts';
 export {
   hotSeatOffseasonFreeAgentSchema,
   hotSeatOffseasonOptionPromptSchema,
@@ -573,7 +573,7 @@ export {
   hotSeatOffseasonStateSchema,
   hotSeatRetirementRecordSchema,
   hotSeatProgressionStateSchema,
-} from './hot-seat-offseason-schemas.ts';
+} from './universe-offseason-schemas.ts';
 export type {
   HotSeatOffseasonFreeAgent,
   HotSeatOffseasonOptionPrompt,
@@ -588,7 +588,7 @@ export type {
   HotSeatOffseasonState,
   HotSeatRetirementRecord,
   HotSeatProgressionState,
-} from './hot-seat-offseason-schemas.ts';
+} from './universe-offseason-schemas.ts';
 export {
   hotSeatStandingRowSchema,
   hotSeatPlayerLeaderSchema,
@@ -599,7 +599,7 @@ export {
   hotSeatSeasonPlayerGameRecordSchema,
   hotSeatSeasonRecordBookSchema,
   hotSeatSeasonArchiveSchema,
-} from './hot-seat-records.ts';
+} from './universe-records.ts';
 export type {
   HotSeatStandingRow,
   HotSeatPlayerLeader,
@@ -609,7 +609,7 @@ export type {
   HotSeatSeasonPlayerGameRecord,
   HotSeatSeasonRecordBook,
   HotSeatSeasonArchive,
-} from './hot-seat-records.ts';
+} from './universe-records.ts';
 export {
   HOT_SEAT_GRADES,
   hotSeatGradeSchema,

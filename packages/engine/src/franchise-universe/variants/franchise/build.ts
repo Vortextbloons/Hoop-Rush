@@ -4,15 +4,15 @@ import {
   type MyNbaFranchiseSetup,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import { compareIds } from './util.ts';
-import { historicalSeasonKeys, historicalSeasonOf } from './scenarios/catalog.ts';
-import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
-import { buildHistoricalSeasonPlayers } from './scenarios/players.ts';
+import { compareIds } from '../../util.ts';
+import { historicalSeasonKeys, historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
+import type { HotSeatHistoricalCatalog } from '../../variants/hot-seat/scenarios/types.ts';
+import { buildHistoricalSeasonPlayers } from '../../variants/hot-seat/scenarios/players.ts';
 import {
   createHotSeatState,
   hotSeatHealthSettingsForSetup,
   type HotSeatInitialTeam,
-} from './state.ts';
+} from '../../state.ts';
 
 /**
  * The header clock is dormant for Franchise (the run is endless and ungraded);

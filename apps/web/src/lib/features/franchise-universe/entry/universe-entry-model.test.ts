@@ -21,8 +21,8 @@ import {
   VARIANT_CARDS,
   withInjuryFrequencyForSetup,
   type MyNbaVariantTeams,
-} from './my-nba-entry-model.js';
-import type { MyNbaSetupTeam, MyNbaStartingSeason } from './my-nba-types.js';
+} from './universe-entry-model.js';
+import type { MyNbaSetupTeam, MyNbaStartingSeason } from './universe-types.js';
 
 const season2012 = seasonKeySchema.parse('2012-13');
 const season2023 = seasonKeySchema.parse('2023-24');

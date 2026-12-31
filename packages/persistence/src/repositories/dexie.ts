@@ -72,7 +72,7 @@ import type {
   StoredHotSeatRun,
   StoredHotSeatScenarioRecord,
   StoredHotSeatSlotSummary,
-} from '../schemas/hot-seat-record.ts';
+} from '../schemas/universe-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
 import { DexieProfileRepository } from './profile.ts';
 import {

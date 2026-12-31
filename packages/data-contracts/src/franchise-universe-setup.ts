@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
-import { hotSeatStartableScenarioIdSchema } from './hot-seat.ts';
+import { hotSeatStartableScenarioIdSchema } from './universe.ts';
 import { addIssue } from './validation-issue.ts';
 
 export const MYNBA_SETUP_KINDS = ['franchise', 'hot-seat', 'fantasy-draft'] as const;

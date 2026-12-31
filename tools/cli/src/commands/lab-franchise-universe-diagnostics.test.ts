@@ -3,7 +3,7 @@ import type { HotSeatState } from '@hoop-rush/data-contracts';
 import {
   captureHotSeatSeasonDiagnostic,
   createHotSeatDiagnosticsCollector,
-} from './lab-hot-seat-diagnostics.ts';
+} from './lab-franchise-universe-diagnostics.ts';
 
 type PlayerOverrides = {
   playerId: string;

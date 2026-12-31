@@ -22,8 +22,8 @@ import {
   prospectRegionSchema,
 } from './prospect-gen.ts';
 import { offseasonMotivationSchema } from './offseason.ts';
-import { _assetIdSchema, _nonnegativeInt, _shortName } from './hot-seat-core.ts';
-import { hotSeatPlayerIdentitySchema } from './hot-seat-player.ts';
+import { _assetIdSchema, _nonnegativeInt, _shortName } from './universe-core.ts';
+import { hotSeatPlayerIdentitySchema } from './universe-player.ts';
 
 /** Dead money left behind when a team waives or buys out a rostered player. */
 export const hotSeatBuyoutSchema = z.object({

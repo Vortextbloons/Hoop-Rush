@@ -48,14 +48,14 @@ import {
   hotSeatDiagnosticsSchema,
   type HotSeatDiagnostics,
   type HotSeatDiagnosticsCollector,
-} from './lab-hot-seat-diagnostics.ts';
+} from './lab-franchise-universe-diagnostics.ts';
 import {
   HOT_SEAT_SCENARIO_IDS,
   buildHotSeatScenarioRun,
   formatHotSeatScenarioDollars,
   parseHotSeatLabScenarioId,
   type HotSeatLabScenarioId,
-} from './lab-hot-seat-scenarios.ts';
+} from './lab-franchise-universe-scenarios.ts';
 
 const LAB_NOW_ISO = '2026-01-01T00:00:00.000Z';
 const HOT_SEAT_DEFAULT_TEAMS = 30;

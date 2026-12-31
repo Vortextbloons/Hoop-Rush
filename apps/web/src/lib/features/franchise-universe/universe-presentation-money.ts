@@ -5,8 +5,8 @@ import {
   hotSeatSimulationDollars,
 } from '@hoop-rush/engine';
 import { formatFixed, formatMillions } from '#lib/format.js';
-import { economicsYearLabelForRun } from '../mynba/my-nba-shell.js';
-import { scenarioMetaForId } from './hot-seat-presentation-theme.ts';
+import { economicsYearLabelForRun } from './entry/universe-shell.js';
+import { scenarioMetaForId } from './universe-presentation-theme.ts';
 
 export function displayDollarsOf(
   simulationDollars: number,

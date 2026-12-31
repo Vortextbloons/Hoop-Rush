@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { franchiseTimelineSchema } from './hot-seat-franchise.ts';
-import { hotSeatTrainingFocusSchema, hotSeatTrainingIntensitySchema } from './hot-seat-coaching.ts';
+import { franchiseTimelineSchema } from './universe-systems.ts';
+import { hotSeatTrainingFocusSchema, hotSeatTrainingIntensitySchema } from './universe-coaching.ts';
 import { tradeGmPersonalitySchema } from './trade.ts';
 
 /**

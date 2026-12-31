@@ -6,8 +6,8 @@ import {
   parseMyNbaVariant,
   resolveSaveName,
   slotMetaLabel,
-} from './my-nba-setup';
-import type { MyNbaSaveSummary } from './my-nba-types';
+} from './universe-setup';
+import type { MyNbaSaveSummary } from './universe-types';
 
 describe('parseMyNbaVariant', () => {
   it('accepts the deep-link variants and defaults otherwise', () => {

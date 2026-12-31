@@ -30,16 +30,16 @@
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import Select from '#lib/components/ui/Select.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
-  import type { HotSeatController } from '../hot-seat/hot-seat-controller.svelte.js';
+  import type { HotSeatController } from '../universe-controller.svelte.js';
   import HotSeatEntry from '../hot-seat/HotSeatEntry.svelte';
-  import { isDarkLogoTeam, scenarioMetaOf } from '../hot-seat/hot-seat-presentation.js';
-  import FantasyDraftSetup from './FantasyDraftSetup.svelte';
+  import { isDarkLogoTeam, scenarioMetaOf } from '../universe-presentation.js';
+  import FantasyDraftSetup from '../variants/fantasy-draft/FantasyDraftSetup.svelte';
   import {
     franchiseTeamIdentity,
     franchiseTeamNickname,
     franchiseTeamVars,
   } from './franchise-team-style.js';
-  import MyNbaSaveList from './MyNbaSaveList.svelte';
+  import MyNbaSaveList from './FranchiseUniverseSaveList.svelte';
   import {
     canStartFranchiseRun,
     defaultSeasonSelectionFor,
@@ -61,15 +61,15 @@
     VARIANT_CARDS,
     withInjuryFrequencyForSetup,
     type MyNbaVariantTeams,
-  } from './my-nba-entry-model.js';
+  } from './universe-entry-model.js';
   import {
     MYNBA_KINDS,
     MYNBA_KIND_BLURBS,
     MYNBA_KIND_LABELS,
     resolveSaveName,
     validateMyNbaSetup,
-  } from './my-nba-setup.js';
-  import type { MyNbaKind, MyNbaSetupTeam, MyNbaStartingSeason } from './my-nba-types.js';
+  } from './universe-setup.js';
+  import type { MyNbaKind, MyNbaSetupTeam, MyNbaStartingSeason } from './universe-types.js';
 
   let {
     controller,

@@ -4,7 +4,7 @@ import type {
   FullCourtTactics,
   HotSeatPlayer,
 } from '@hoop-rush/data-contracts';
-import type { HistoricalIdentityProfile } from '../modes/hot-seat/prospect-identity.ts';
+import type { HistoricalIdentityProfile } from '../prospect-identity.ts';
 import { clamp, projectMinutes, round1 } from './util.ts';
 
 export interface SchemeDefinition {

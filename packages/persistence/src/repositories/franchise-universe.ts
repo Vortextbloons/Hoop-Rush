@@ -25,7 +25,7 @@ import {
   type StoredHotSeatRun,
   type StoredHotSeatScenarioRecord,
   type StoredHotSeatSlotSummary,
-} from '../schemas/hot-seat-record.ts';
+} from '../schemas/universe-record.ts';
 import type { HoopRushDatabase } from './dexie.ts';
 import { SaveConflictError, SaveLoadError, SaveStaleError } from './save-envelope.ts';
 import {

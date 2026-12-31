@@ -13,7 +13,7 @@
  * `onstart`; the entry shell owns the save-name field, busy/error handling,
  * schema validation, and the `startMyNba(setup, name)` call.
  */
-import type { HotSeatController } from '../hot-seat/hot-seat-controller.svelte.js';
+import type { HotSeatController } from '../universe-controller.svelte.js';
 import type { MyNbaSetup } from '@hoop-rush/data-contracts';
 
 export interface MyNbaSetupTeam {

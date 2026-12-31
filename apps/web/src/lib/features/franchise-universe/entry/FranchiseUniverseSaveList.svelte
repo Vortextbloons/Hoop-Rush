@@ -9,10 +9,10 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
-  import { isDarkLogoTeam, phaseLabel } from '../hot-seat/hot-seat-presentation.js';
+  import { isDarkLogoTeam, phaseLabel } from '../universe-presentation.js';
   import { franchiseTeamIdentity, franchiseTeamVars } from './franchise-team-style.js';
-  import { MYNBA_KIND_LABELS, MYNBA_KINDS } from './my-nba-setup.js';
-  import type { MyNbaKind, MyNbaSaveSummary, MyNbaSlotController } from './my-nba-types.js';
+  import { MYNBA_KIND_LABELS, MYNBA_KINDS } from './universe-setup.js';
+  import type { MyNbaKind, MyNbaSaveSummary, MyNbaSlotController } from './universe-types.js';
 
   let { controller }: { controller: MyNbaSlotController } = $props();
 

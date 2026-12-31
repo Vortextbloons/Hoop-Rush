@@ -1,8 +1,8 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
 import { myNbaRunVariantOf } from '@hoop-rush/engine';
 import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
-import { MYNBA_KIND_BLURBS, MYNBA_KIND_LABELS } from './my-nba-setup.js';
-import type { MyNbaKind } from './my-nba-types.js';
+import { MYNBA_KIND_BLURBS, MYNBA_KIND_LABELS } from './universe-setup.js';
+import type { MyNbaKind } from './universe-types.js';
 
 /**
  * Shared shell contract for the franchise-universe mode: how a run's variant

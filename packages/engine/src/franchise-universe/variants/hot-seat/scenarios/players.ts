@@ -20,15 +20,15 @@ import {
   careerFactsForCandidate,
   deriveHistoricalIdentity,
   historicalSchemaIdentityFor,
-} from '../prospect-identity.ts';
-import { createSyntheticHotSeatPlayer, syntheticNameForSeed } from '../player-factory.ts';
-import { createHotSeatReplacementPlayer } from '../replacement-player.ts';
+} from '../../../prospect-identity.ts';
+import { createSyntheticHotSeatPlayer, syntheticNameForSeed } from '../../../player-factory.ts';
+import { createHotSeatReplacementPlayer } from '../../../replacement-player.ts';
 import {
   hotSeatProgressionCareerSeed,
   hotSeatReplacementNameSeed,
   hotSeatReplacementSeed,
-} from '../seeds.ts';
-import { clamp, compareIds } from '../util.ts';
+} from '../../../seeds.ts';
+import { clamp, compareIds } from '../../../util.ts';
 import type {
   HotSeatHistoricalPlayer,
   HotSeatHistoricalSeason,

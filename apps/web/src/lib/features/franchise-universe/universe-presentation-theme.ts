@@ -6,7 +6,7 @@ import {
   PHI_2013_SCENARIO,
   SAS_2023_SCENARIO,
 } from '@hoop-rush/engine';
-import { themeVarsForTeamColors } from '../mynba/my-nba-shell.js';
+import { themeVarsForTeamColors } from './entry/universe-shell.js';
 
 export type HotSeatHubTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
 export type HotSeatTeamSection = 'roster' | 'rotation' | 'locker-room' | 'staff';

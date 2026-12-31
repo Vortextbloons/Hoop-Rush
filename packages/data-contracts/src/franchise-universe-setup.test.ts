@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
-import { myNbaSetupSchema } from './mynba-setup.ts';
+import { myNbaSetupSchema } from './franchise-universe-setup.ts';
 
 describe('myNbaSetupSchema', () => {
   test('parses every MyNBA starting variant', () => {
