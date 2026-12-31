@@ -40,6 +40,7 @@ export interface StintRow {
   fouls?: unknown;
   points?: unknown;
   gamesPlayed?: unknown;
+  minutes?: unknown;
 }
 interface Sum {
   total: number;
@@ -75,6 +76,7 @@ export function deriveSeasonAggregatesFromStints(season: string, stints: readonl
     return sum;
   };
   let playerGames = 0;
+  let totalMinutes = 0;
   for (const stint of stints) {
     accumulate(key('fga'), stint.fga);
     accumulate(key('fgm'), stint.fgm);
@@ -91,8 +93,13 @@ export function deriveSeasonAggregatesFromStints(season: string, stints: readonl
     accumulate(key('pts'), stint.points);
     accumulate(key('gp'), stint.gamesPlayed);
     playerGames += Math.max(0, Math.trunc(safeFloat(stint.gamesPlayed)));
+    totalMinutes += Math.max(0, safeFloat(stint.minutes));
   }
-  const teamGames = Math.max(1.0, playerGames / 10.0);
+  // Team-games from total player minutes (240 per team-game): gamesPlayed in
+  // the packaged stints includes playoff appearances while minutes are
+  // regular-season, so gamesPlayed/10 inflates the denominator ~7% in modern
+  // eras and deflates per-game rates (pace, ppg) accordingly.
+  const teamGames = totalMinutes > 0 ? Math.max(1.0, totalMinutes / 240) : Math.max(1.0, playerGames / 10.0);
   const fga = sums['fga']?.total ?? 0;
   const fta = sums['fta']?.total ?? 0;
   const family = (name: string): number | null => {

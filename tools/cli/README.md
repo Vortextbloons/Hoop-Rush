@@ -47,6 +47,19 @@ Each `lab *` experiment has a small smoke argument set in `src/lab-catalog.ts`.
 When adding a lab command, register it in `src/registry/lab.ts`, add its
 catalog entry, and append it to `COMMAND_ORDER` in `src/registry/index.ts`.
 
+Custom teams for experiments:
+
+- `lab hot-seat --roster <path>` runs a custom Universe league from a JSON
+  file (see `src/fixtures/custom-roster.example.json`): compact player specs
+  (overall/position plus optional per-field ratings, tendencies, contract,
+  starPatience, trajectory, potential overrides) or full `UniversePlayer`
+  objects. Unlisted roster spots are filled with seeded synthetic players.
+  The report ends with a per-player reactions section (mood, patience band,
+  demand stage, role/minutes, promise status) and `--format json` carries it
+  as `payload.playerReactions`; runs use payload `schemaVersion: 2`.
+- `sim game --input <path.json>` / `sim batch --fixture <path.json>` accept a
+  custom single-game fixture file instead of a catalog fixture id.
+
 ## Adding a command
 
 1. Add the handler in `src/commands/<area>.ts`.

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "eraId": "1970s",
-  "profileVersion": "m3-1970s-v1",
+  "profileVersion": "m3-1970s-v2",
   "dataVersion": "m3.5",
   "seasons": [
     "1970-71",
@@ -15,7 +15,7 @@
     "1978-79",
     "1979-80"
   ],
-  "baselineReport": "derived from packaged 1970-71..1979-80 stints; targets frozen after calibration baseline",
+  "baselineReport": "derived from packaged 1970-71..1979-80 stints; team-games from player minutes (240/game); targets recalibrated",
   "parameters": {
     "pace": 115,
     "league3PARate": 0,
@@ -31,9 +31,9 @@
     "freeThrowAnchorRating": 75,
     "assistAnchorRating": 59,
     "zoneMix": {
-      "rim": 0.2744,
-      "shortMid": 0.4305,
-      "longMid": 0.2952,
+      "rim": 0.2743,
+      "shortMid": 0.4303,
+      "longMid": 0.2954,
       "cornerThree": 0,
       "aboveBreakThree": 0
     },
@@ -42,7 +42,7 @@
       "pace": {
         "kind": "estimated",
         "confidence": "low",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "prior"
@@ -52,7 +52,7 @@
       "league3PARate": {
         "kind": "derived",
         "confidence": "high",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "prior"
@@ -63,7 +63,7 @@
       "leagueTsPct": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "points",
@@ -76,7 +76,7 @@
       "leagueFtaPerFga": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "fta",
@@ -86,7 +86,7 @@
       "leagueFtPct": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "ftm",
@@ -96,7 +96,7 @@
       "turnoverPerPossession": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "tov",
@@ -106,7 +106,7 @@
       "stealShareOfTurnovers": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "stl",
@@ -116,7 +116,7 @@
       "offensiveReboundRate": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "oreb",
@@ -126,7 +126,7 @@
       "assistRate": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "ast",
@@ -136,7 +136,7 @@
       "foulsPerPossession": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "pf",
@@ -146,7 +146,7 @@
       "shootingFoulShare": {
         "kind": "estimated",
         "confidence": "low",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "prior"
@@ -157,7 +157,7 @@
       "freeThrowAnchorRating": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "lakers-pool",
@@ -167,7 +167,7 @@
       "assistAnchorRating": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "lakers-pool",
@@ -177,7 +177,7 @@
       "zoneMix": {
         "kind": "derived",
         "confidence": "high",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "prior"
@@ -194,12 +194,12 @@
       "minimumSample": 200
     },
     "pointsPerGame": {
-      "value": 110.0588,
+      "value": 107.5344,
       "tolerance": 5,
       "minimumSample": 200
     },
     "offensiveRating": {
-      "value": 95.7033,
+      "value": 93.5081,
       "tolerance": 5,
       "minimumSample": 200
     },
@@ -229,7 +229,7 @@
       "minimumSample": 200
     },
     "freeThrowsAttemptedPerGame": {
-      "value": 28.47,
+      "value": 27.817,
       "tolerance": 3,
       "minimumSample": 200
     },
@@ -259,7 +259,7 @@
       "minimumSample": 200
     },
     "assistsPerGame": {
-      "value": 25.0671,
+      "value": 24.4921,
       "tolerance": 2.5,
       "minimumSample": 200
     },
@@ -269,23 +269,23 @@
       "minimumSample": 200
     },
     "personalFoulsPerGame": {
-      "value": 24.8897,
+      "value": 24.3188,
       "tolerance": 2.5,
       "minimumSample": 200
     },
     "zoneMix": {
       "rim": {
-        "value": 0.2744,
+        "value": 0.2743,
         "tolerance": 0.02,
         "minimumSample": 200
       },
       "shortMid": {
-        "value": 0.4305,
+        "value": 0.4303,
         "tolerance": 0.02,
         "minimumSample": 200
       },
       "longMid": {
-        "value": 0.2952,
+        "value": 0.2954,
         "tolerance": 0.02,
         "minimumSample": 200
       },
@@ -311,7 +311,7 @@
       "minimumSample": 2000
     },
     "overtimeRate": {
-      "value": 0.027,
+      "value": 0.048,
       "tolerance": 0.012,
       "minimumSample": 2000
     },

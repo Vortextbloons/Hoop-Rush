@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "eraId": "1960s",
-  "profileVersion": "m3-1960s-v1",
+  "profileVersion": "m3-1960s-v2",
   "dataVersion": "m3.5",
   "seasons": [
     "1960-61",
@@ -15,7 +15,7 @@
     "1968-69",
     "1969-70"
   ],
-  "baselineReport": "derived from packaged 1960-61..1969-70 stints; targets frozen after calibration baseline",
+  "baselineReport": "derived from packaged 1960-61..1969-70 stints; team-games from player minutes (240/game); targets recalibrated",
   "parameters": {
     "pace": 122,
     "league3PARate": 0,
@@ -42,7 +42,7 @@
       "pace": {
         "kind": "estimated",
         "confidence": "low",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "prior"
@@ -52,7 +52,7 @@
       "league3PARate": {
         "kind": "derived",
         "confidence": "high",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "prior"
@@ -63,7 +63,7 @@
       "leagueTsPct": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "points",
@@ -76,7 +76,7 @@
       "leagueFtaPerFga": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "fta",
@@ -86,7 +86,7 @@
       "leagueFtPct": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "ftm",
@@ -96,7 +96,7 @@
       "turnoverPerPossession": {
         "kind": "estimated",
         "confidence": "low",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "prior"
@@ -106,7 +106,7 @@
       "stealShareOfTurnovers": {
         "kind": "estimated",
         "confidence": "low",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "prior"
@@ -116,7 +116,7 @@
       "offensiveReboundRate": {
         "kind": "estimated",
         "confidence": "low",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "prior"
@@ -126,7 +126,7 @@
       "assistRate": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "ast",
@@ -136,7 +136,7 @@
       "foulsPerPossession": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "pf",
@@ -146,7 +146,7 @@
       "shootingFoulShare": {
         "kind": "estimated",
         "confidence": "low",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "prior"
@@ -157,7 +157,7 @@
       "freeThrowAnchorRating": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "lakers-pool",
@@ -167,7 +167,7 @@
       "assistAnchorRating": {
         "kind": "derived",
         "confidence": "medium",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "lakers-pool",
@@ -177,7 +177,7 @@
       "zoneMix": {
         "kind": "derived",
         "confidence": "high",
-        "methodVersion": "derive-v25",
+        "methodVersion": "derive-v26",
         "sourceVersion": "source-v1",
         "sourceFields": [
           "prior"
@@ -194,12 +194,12 @@
       "minimumSample": 200
     },
     "pointsPerGame": {
-      "value": 121.1293,
+      "value": 120.1581,
       "tolerance": 5,
       "minimumSample": 200
     },
     "offensiveRating": {
-      "value": 99.2863,
+      "value": 98.4902,
       "tolerance": 5,
       "minimumSample": 200
     },
@@ -229,7 +229,7 @@
       "minimumSample": 200
     },
     "freeThrowsAttemptedPerGame": {
-      "value": 37.6696,
+      "value": 37.3675,
       "tolerance": 3,
       "minimumSample": 200
     },
@@ -259,7 +259,7 @@
       "minimumSample": 200
     },
     "assistsPerGame": {
-      "value": 23.3445,
+      "value": 23.1574,
       "tolerance": 2.5,
       "minimumSample": 200
     },
@@ -269,7 +269,7 @@
       "minimumSample": 200
     },
     "personalFoulsPerGame": {
-      "value": 27.1112,
+      "value": 26.8939,
       "tolerance": 2.5,
       "minimumSample": 200
     },
@@ -311,7 +311,7 @@
       "minimumSample": 2000
     },
     "overtimeRate": {
-      "value": 0.027,
+      "value": 0.048,
       "tolerance": 0.012,
       "minimumSample": 2000
     },

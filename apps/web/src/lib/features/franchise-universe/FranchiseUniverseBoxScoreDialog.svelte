@@ -38,8 +38,24 @@
       </div>
     {/if}
   {/snippet}
-  {#snippet score()}
-    {#if boxModal !== null}
+  {#if boxModal !== null}
+    {#if animate}
+      {#key `${boxModal.gameLabel}:${boxModal.awayTeam.teamId}@${boxModal.homeTeam.teamId}`}
+        <div class="hs-enter-fast min-w-0">
+          <FranchiseUniverseBoxScore
+            awayTeam={boxModal.awayTeam}
+            homeTeam={boxModal.homeTeam}
+            awayPoints={boxModal.awayPoints}
+            homePoints={boxModal.homePoints}
+            overtimePeriods={boxModal.overtimePeriods}
+            userTeamId={run.userTeamId}
+            seasonKey={run.seasonKey}
+            gameLabel={boxModal.gameLabel}
+            boxScore={boxModal.boxScore}
+          />
+        </div>
+      {/key}
+    {:else}
       <FranchiseUniverseBoxScore
         awayTeam={boxModal.awayTeam}
         homeTeam={boxModal.homeTeam}
@@ -51,15 +67,6 @@
         gameLabel={boxModal.gameLabel}
         boxScore={boxModal.boxScore}
       />
-    {/if}
-  {/snippet}
-  {#if boxModal !== null}
-    {#if animate}
-      {#key `${boxModal.gameLabel}:${boxModal.awayTeam.teamId}@${boxModal.homeTeam.teamId}`}
-        <div class="hs-enter-fast min-w-0">{@render score()}</div>
-      {/key}
-    {:else}
-      {@render score()}
     {/if}
   {/if}
 </DialogShell>

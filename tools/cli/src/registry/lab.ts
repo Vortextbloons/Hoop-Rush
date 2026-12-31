@@ -160,6 +160,7 @@ export const labCommands: CommandSpec[] = [
       years: 'string',
       teams: 'string',
       team: 'string',
+      roster: 'string',
       scenario: 'string',
       'scenario-catalog': 'string',
       manifest: 'string',
@@ -178,6 +179,15 @@ export const labCommands: CommandSpec[] = [
                                               variants run this many seasons)
                          --teams <even 6..30> League size for smoke/lab runs (default 30)
                          --team <franchiseId> User franchise (default first selected team)
+                         --roster <path>      Custom league JSON (see
+                                              fixtures/custom-roster.example.json):
+                                              compact player specs with optional
+                                              per-rating/tendency/contract/starPatience
+                                              overrides, or full UniversePlayer objects;
+                                              unlisted roster spots are filled with
+                                              seeded synthetic players. The file defines
+                                              teams/userTeamId, so --teams/--team/--scenario
+                                              cannot be combined with --roster.
                          --variant <variant>  hot-seat|franchise|fantasy-draft (default hot-seat)
                          --destiny <mode>     Real-player career anchoring: true-history|
                                               alternate-timeline|wild-card (default: legacy dice)
@@ -191,6 +201,11 @@ export const labCommands: CommandSpec[] = [
                                               Historical catalog JSON (default
                                               apps/web/static/data/franchise-universe/catalog.json)
                          --verbose            Print living-AI plans and extra diagnostics
+                         Output now ends with a per-player reactions section (user-team
+                         mood/patience/role/promise snapshot + league disgruntled stars);
+                         --format json carries the same data under payload.playerReactions.
+                         Custom-team experiment (fillers complete every roster):
+                           bun run hoop-rush lab hot-seat --roster tools/cli/src/fixtures/custom-roster.example.json --seed 7 --variant franchise --years 1 --format json
                          Hands-off audit sweep (5 seeds per scenario, deterministic):
                            for s in 1 2 3 4 5; do
                              bun run hoop-rush lab hot-seat --scenario okc-2012 --seed $s --format json
@@ -204,6 +219,7 @@ export const labCommands: CommandSpec[] = [
         years: s(args, 'years'),
         teams: s(args, 'teams'),
         team: s(args, 'team'),
+        roster: s(args, 'roster'),
         scenario: s(args, 'scenario'),
         scenarioCatalog: s(args, 'scenario-catalog'),
         manifest: s(args, 'manifest'),

@@ -42,49 +42,11 @@ import {
 } from '@hoop-rush/data-contracts';
 import { z } from 'zod';
 import { UsageError } from '../args.ts';
+import { buildLabLeagueBase, type LabLeagueBase } from '../lab-support.ts';
 import { makeReport, type CliReport } from '../report.ts';
-import { createPackagedData, type PackagedData } from './data-loader.ts';
 
-export function parseFreeAgencyLabSeed(raw: string | undefined): Seed {
-  if (raw === undefined || raw.trim() === '') {
-    return seedSchema.parse(seedFromString('hoop-free-agency-lab-seed:1'));
-  }
-  const trimmed = raw.trim();
-  const direct = seedSchema.safeParse(trimmed);
-  if (direct.success) return direct.data;
-  if (/^\d+$/.test(trimmed)) {
-    return seedSchema.parse(seedFromString(`hoop-free-agency-lab-seed:${trimmed}`));
-  }
-  throw new UsageError(`--seed must be a nonnegative integer or a 16-64 char hex seed (got "${raw}")`);
-}
-
-export function latestFreeAgencyLabSeason(catalog: SeasonDraftCatalog): number {
-  let latest = 1960;
-  for (const candidate of catalog.candidates) {
-    const year = Number(candidate.seasonKey.slice(0, 4));
-    if (Number.isInteger(year) && year > latest) latest = year;
-  }
-  return latest;
-}
-
-export function parseFreeAgencyLabSeason(raw: string | undefined, catalog: SeasonDraftCatalog): number {
-  if (raw === undefined || raw.trim() === '') {
-    return latestFreeAgencyLabSeason(catalog);
-  }
-  const trimmed = raw.trim();
-  if (!/^\d{4}$/.test(trimmed)) {
-    throw new UsageError(`--season must be a four-digit starting year (got "${raw}")`);
-  }
-  const year = Number(trimmed);
-  const latest = latestFreeAgencyLabSeason(catalog);
-  if (year < 2002 || year > latest) {
-    throw new UsageError(`--season must be between 2002 and ${String(latest)} (got "${raw}")`);
-  }
-  return year;
-}
-
-export interface FreeAgencyLabState {
-  readonly packaged: PackagedData;
+export interface FreeAgencyLabState extends LabLeagueBase {
+  readonly packaged: LabLeagueBase['packaged'];
   readonly catalog: SeasonDraftCatalog;
   readonly seasonYear: number;
   readonly seasonKey: string;
@@ -101,12 +63,8 @@ function compareStrings(left: string, right: string): number {
 }
 
 export function buildFreeAgencyLabState(args: { season?: string; seed?: string }): FreeAgencyLabState {
-  const packaged = createPackagedData();
-  const catalog = packaged.draftCatalog();
-  const seasonYear = parseFreeAgencyLabSeason(args.season, catalog);
-  const seed = parseFreeAgencyLabSeed(args.seed);
-  const teams = packaged.manifest.modernFranchiseSlots.map((slot) => ({ teamId: slot.franchiseId, displayName: slot.displayName }));
-  const snapshot = buildTradeLeagueSnapshot({ seasonYear, seed, teams, prospects: tradeProspectsFromDraftCatalog(catalog) });
+  const base = buildLabLeagueBase(args, 'hoop-free-agency-lab-seed');
+  const { packaged, catalog, seasonYear, seed, snapshot } = base;
   const result = runOffseasonFreeAgency(snapshot, { seed, seasonYear });
   const subjectPlayer = [...snapshot.players].sort((left, right) => {
     if (right.overall !== left.overall) return right.overall - left.overall;
@@ -126,7 +84,7 @@ export function buildFreeAgencyLabState(args: { season?: string; seed?: string }
     teamName: subjectTeam?.displayName ?? subjectPlayer.teamId,
   };
   const stressTest = buildStarPatienceStressTest({ subject: stressSubject, seasonYear });
-  return { packaged, catalog, seasonYear, seasonKey: tradeSeasonKey(seasonYear), seed, snapshot, result, stressTest };
+  return { ...base, result, stressTest };
 }
 
 const capTeamSnapshotSchema = z.object({

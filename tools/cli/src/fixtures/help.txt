@@ -43,8 +43,8 @@ Commands:
                               bun run hoop-rush lab smoke --only <lab,lab>
   lab info <lab>         Show full help, options, engine systems, output sections,
                          examples, and the smoke command for one lab.
-                         <lab> accepts the id (e.g. franchise) or full command
-                         (e.g. "lab franchise" or lab franchise).
+                         <lab> accepts the id (e.g. hot-seat) or full command
+                         (e.g. "lab hot-seat" or lab hot-seat).
                          --verbose            Also print output section details
   lab smoke              Run a quick smoke pass across every lab experiment (or a
                          subset) in parallel CLI subprocesses and report PASS/FAIL,
@@ -63,11 +63,14 @@ Commands:
                           --verbose             Include hidden potential ceilings and source metadata
   cap-rush benchmark     Cap Rush phase timings. (Prefer: perf cap-rush.)
   sim game               Simulate one game from a fixture with an explicit seed.
-                          --input <fixture-id>   equal|strong-medium|strong-weak (default none)
+                          --input <fixture-id|path.json>
+                                             equal|strong-medium|strong-weak, or a custom
+                                             fixture JSON file path (schemaVersion 2 with
+                                             home/away 5-player teams; see fixtures/equal.json)
                           --seed <hex>           Explicit game seed (required)
                           --profile <path>       Override the packaged 1990s era profile
   sim batch              Run seeded games over a deterministic seed range.
-                          --fixture <id>         Fixture id (default equal)
+                          --fixture <id|path.json> Fixture id (default equal) or custom fixture JSON path
                           --seed-from N --seed-to N   Inclusive seed range
                           --samples N           Convenience for seed-to = seed-from + N - 1
                           --workers N           Chunks; results never depend on the count
@@ -150,7 +153,18 @@ Commands:
                                               variants run this many seasons)
                          --teams <even 6..30> League size for smoke/lab runs (default 30)
                          --team <franchiseId> User franchise (default first selected team)
+                         --roster <path>      Custom league JSON (see
+                                              fixtures/custom-roster.example.json):
+                                              compact player specs with optional
+                                              per-rating/tendency/contract/starPatience
+                                              overrides, or full UniversePlayer objects;
+                                              unlisted roster spots are filled with
+                                              seeded synthetic players. The file defines
+                                              teams/userTeamId, so --teams/--team/--scenario
+                                              cannot be combined with --roster.
                          --variant <variant>  hot-seat|franchise|fantasy-draft (default hot-seat)
+                         --destiny <mode>     Real-player career anchoring: true-history|
+                                              alternate-timeline|wild-card (default: legacy dice)
                          --legacy-morale      Disable shipped persisted morale for comparison
                          --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
                          --scenario <id>      Historical run: okc-2012|bkn-2013|sas-2023|det-2023
@@ -159,76 +173,19 @@ Commands:
                                               are never shopped by the hands-off auto GM)
                          --scenario-catalog <path>
                                               Historical catalog JSON (default
-                                              apps/web/static/data/hot-seat/catalog.json)
+                                              apps/web/static/data/franchise-universe/catalog.json)
                          --verbose            Print living-AI plans and extra diagnostics
+                         Output now ends with a per-player reactions section (user-team
+                         mood/patience/role/promise snapshot + league disgruntled stars);
+                         --format json carries the same data under payload.playerReactions.
+                         Custom-team experiment (fillers complete every roster):
+                           bun run hoop-rush lab hot-seat --roster tools/cli/src/fixtures/custom-roster.example.json --seed 7 --variant franchise --years 1 --format json
                          Hands-off audit sweep (5 seeds per scenario, deterministic):
                            for s in 1 2 3 4 5; do
                              bun run hoop-rush lab hot-seat --scenario okc-2012 --seed $s --format json
                            done
                          (repeat with bkn-2013, sas-2023, det-2023; a fired outcome is a
                          legitimate terminal result, not a lab failure)
-  lab ai-management      TEMPORARY headless A/B lab (no UI, no persistence, no
-                         shipped default changes): Generic Baseline AI vs
-                         Timeline-Aware Living AI over the same seeded league and
-                         the same 82-game regular season (+ deadline checkpoint).
-                         Prints standings/parity diff, rotation & health reality
-                         check, transaction & deadline digest with why tags,
-                         storyline density, and balance sanity flags.
-                         Experimental flags (living arm): rotations, rest,
-                         training, injury-cover, pivots, trades (default all;
-                         pass e.g. --flags rotations,rest or --flags none)
-                         --seed <n|hex>        Run seed (default 1)
-                         --teams <even 6..30>  League size (default 30)
-                         --season <year>       Snapshot season year (default latest)
-                         --flags <list|all|none>  Living-AI feature flags
-                         --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
-  lab franchise          Headless six-system franchise proving ground: game-day coaching,
-                         living 82-game AI, persisted morale/identities, staff market,
-                         crisis roster, and era fidelity/evolution behind opt-in flags.
-                         All-off runs the shipped Hot Seat path untouched.
-                         Flags (combine freely; default enables all six):
-                           --coaching --living-ai --morale-identity --staff-market
-                           --crisis-roster --era-fidelity --era-evolution
-                           --all             Enable all six (add --era-evolution for drift)
-                           --baseline        Run all-off baseline only (inspection)
-                           --compare         Run baseline + selected arm and print win/guardrail deltas
-                           --stress-drama    Force a season-ending injury crunch (DPE + hardship)
-                                             and a disgruntled star formal demand at season start;
-                                             ideal with --teams 30 --seasons 1 --all (diagnostic
-                                             stress only; cannot combine with --baseline/--compare)
-                         Other options:
-                           --seed <n|hex>    Run seed (default 1)
-                           --teams <6..30 even>  League size (default 6; scenario fixed 30)
-                           --seasons <1..5>  Seasons to run before stopping (default 2)
-                           --team <id>       User franchise for synthetic leagues
-                           --scenario <id>   okc-2012|bkn-2013|sas-2023|det-2023
-                           --manifest <path> Manifest path (default apps/web/static/data/manifest.json)
-                           --verbose         Print the full event timeline and extra run details
-  lab morale-experiment  TEMPORARY headless A/B lab (no UI, no persistence):
-                         Display-Only Baseline vs Persisted Morale + Historical
-                         Identities over the same seeded Hot Seat league.
-                         Prints the box-score mood-shift probe, drama/trade-demand
-                         audit, historical identity spotlight, and the talent-vs-
-                         vibes guardrail. Shipped defaults are never changed.
-                         --seed <n|hex>       Run seed (folder default 1)
-                         --teams <even 6..30> League size (default 6)
-                         --seasons <1..3>      Seasons per arm (default 3)
-                         --probe-slots <1..41>  Schedule slots per forced-mood
-                                              probe condition (default 30)
-                         --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
-  lab coaching-experiment  TEMPORARY headless A/B lab (no UI, no persistence, no
-                         shipped-default edits): Baseline vs Scheme + Prep Only vs
-                         Schemes + In-Game Levers over the same seeded games.
-                         Prints scheme/prep rock-paper-scissors matrices, style
-                         fingerprints, lever impact, clutch spotlight traces, a
-                         full-season AI coaching identity spot check, and
-                         league-wide calibration guardrails.
-                         --seed <n|hex>       Run seed (folder default 1)
-                         --games N            Sample games per arm, 20..400 (default 100)
-                         --era <eraId>        Packaged era profile (default 2020s)
-                         --season-teams N     Even stratified season league, 4..18 (default 6)
-                         --season-games N     Games per team in the round-robin season (default 82)
-                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
   lab prospect-gen       Generate consecutive headless draft classes with culturally
                          grounded names, origin-path bios/profiles, hidden arcs, and
                          anti-clone portrait deck assignments; print class spotlights and
@@ -256,8 +213,9 @@ Commands:
                          --write-baseline <path> Write a versioned JSON baseline.
                          (Prefer: perf engine — canonical perf namespace, same measurement.)
   perf report            Unified perf dashboard: engine + cap-rush benchmarks
-                          (optional --projection, --harness), plus recorded latency tracks.
+                          (optional --projection, --harness, --universe), plus recorded latency tracks.
                           --samples N           Engine samples (default 50; cap-rush capped at 20)
+                          --universe            Also run the Franchise Universe section (capped at 3 samples)
                           --projection          Also run the projection benchmark section
                           --harness             Also audit the recorded harness report (.verify-report.json)
                           --baseline <path>     Engine baseline (default ./perf-baseline.json if present)
@@ -296,6 +254,16 @@ Commands:
                           --top N               Slowest tasks / test files listed (default 10)
                           Pass = audit succeeded (report readable, no baseline regression);
                           verify pass/fail itself is in totals.failed.
+  perf universe          Franchise Universe (MyNBA / Hot Seat) lifecycle timings:
+                          create league, save serialize/deserialize + size, state clone,
+                          advance 10 slots, trade offers, report card, and a full
+                          one-season lifecycle split by phase (regular, playoffs, draft,
+                          offseason, progression, next-season setup). A 30-team season
+                          takes ~25s per sample on a desktop CPU.
+                          --samples N (default 3) --teams N (even, 6-30, default 30; smaller is much faster)
+                          --baseline <path>     Compare against a baseline (default ./perf-universe-baseline.json if present)
+                          --write-baseline <p>  Write current timings as the baseline JSON
+                          --manifest <p>        Packaged-data manifest override
   replay                 Reproduce a saved game input and compare with an expected result.
                          --input <game-input.json> --expected <game-result.json>
   calibrate run          Compare seeded batches against the frozen era profile targets.

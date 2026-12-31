@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkGameResult, createEngineContext, fnv1a32, hex32, simulateGame } from '@hoop-rush/engine';
 import {
@@ -15,17 +16,33 @@ import { simFixtureSchema, type SimFixture } from '../fixture-schema.ts';
 import { parseCount, requireSeed, UsageError } from '../args.ts';
 import { listFixtureIds } from '../fixture-catalog.ts';
 import { formatPercent, round3 } from '../stats.ts';
-import { createPackagedData, resolveEraProfile } from './data-loader.ts';
+import { REPO_ROOT, createPackagedData, resolveEraProfile } from './data-loader.ts';
 export { listFixtureIds };
 export { UsageError };
 const FIXTURES_DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
 export function loadFixture(fixtureId: string): SimFixture {
-  const path = `${FIXTURES_DIR}${fixtureId}.json`;
-  let raw: string;
-  try {
-    raw = readFileSync(path, 'utf8');
-  } catch {
-    throw new UsageError(`fixture not found: ${fixtureId} (expected ${path})`);
+  // A trailing .json is treated as a custom fixture file path (relative to
+  // the working directory), so experiments do not need a catalog entry.
+  const isPath = fixtureId.endsWith('.json');
+  // `bun run hoop-rush` runs with the CLI package as cwd; also try the
+  // repo-root-relative form used in docs/examples.
+  const candidates = isPath ? [...new Set([resolve(fixtureId), resolve(REPO_ROOT, fixtureId)])] : [`${FIXTURES_DIR}${fixtureId}.json`];
+  const path = candidates[0] ?? resolve(fixtureId);
+  let raw: string | undefined;
+  for (const candidate of candidates) {
+    try {
+      raw = readFileSync(candidate, 'utf8');
+      break;
+    } catch {
+      raw = undefined;
+    }
+  }
+  if (raw === undefined) {
+    throw new UsageError(
+      isPath
+        ? `fixture file not found: ${fixtureId} (tried ${candidates.join(', ')})`
+        : `fixture not found: ${fixtureId} (expected ${path}; or pass a custom fixture .json path)`,
+    );
   }
   const parsed = simFixtureSchema.safeParse(JSON.parse(raw) as unknown);
   if (!parsed.success) {

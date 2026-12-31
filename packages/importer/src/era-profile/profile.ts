@@ -248,10 +248,10 @@ export function computeEraProfile(era: EraDef): EraSimProfile {
   return {
     schemaVersion: 1,
     eraId,
-    profileVersion: `${PROFILE_VERSION_PREFIX}-${eraId}-v1`,
+    profileVersion: `${PROFILE_VERSION_PREFIX}-${eraId}-v2`,
     dataVersion: ERA_PROFILE_DATA_VERSION,
     seasons,
-    baselineReport: `derived from packaged ${first}..${last} stints; targets frozen after calibration baseline`,
+    baselineReport: `derived from packaged ${first}..${last} stints; team-games from player minutes (240/game); targets recalibrated`,
     parameters,
     targets: {
       possessionsPerGame: target(tripPace, 3),
@@ -280,7 +280,7 @@ export function computeEraProfile(era: EraDef): EraSimProfile {
       },
       closeGameRate: target(0.28, 0.04, 2000),
       blowoutRate: target(0.19, 0.04, 2000),
-      overtimeRate: target(0.027, 0.012, 2000),
+      overtimeRate: target(0.048, 0.012, 2000),
       strongVsWeakWinRate: target(0.88, 0.07, 2000),
       equalLineupHomeWinRate: target(0.5, 0.05, 2000),
     },

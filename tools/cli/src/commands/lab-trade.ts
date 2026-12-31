@@ -42,8 +42,8 @@ import {
 } from '@hoop-rush/data-contracts';
 import { z } from 'zod';
 import { UsageError } from '../args.ts';
+import { buildLabLeagueBase, type LabLeagueBase } from '../lab-support.ts';
 import { makeReport, type CliReport } from '../report.ts';
-import { createPackagedData, type PackagedData } from './data-loader.ts';
 
 export interface TradeLabSample {
   readonly label: string;
@@ -54,8 +54,8 @@ export interface TradeLabSample {
   readonly offers: readonly TradeOffer[];
 }
 
-export interface TradeLabState {
-  readonly packaged: PackagedData;
+export interface TradeLabState extends LabLeagueBase {
+  readonly packaged: LabLeagueBase['packaged'];
   readonly catalog: SeasonDraftCatalog;
   readonly seasonYear: number;
   readonly seasonKey: string;
@@ -77,54 +77,11 @@ export interface CheeseCheckResult {
   readonly proposal: TradeProposal;
 }
 
-export function parseTradeLabSeed(raw: string | undefined): Seed {
-  if (raw === undefined || raw.trim() === '') {
-    return seedSchema.parse(seedFromString('hoop-trade-lab-seed:1'));
-  }
-  const trimmed = raw.trim();
-  const direct = seedSchema.safeParse(trimmed);
-  if (direct.success) return direct.data;
-  if (/^\d+$/.test(trimmed)) {
-    return seedSchema.parse(seedFromString(`hoop-trade-lab-seed:${trimmed}`));
-  }
-  throw new UsageError(`--seed must be a nonnegative integer or a 16-64 char hex seed (got "${raw}")`);
-}
-
-export function latestTradeLabSeason(catalog: SeasonDraftCatalog): number {
-  let latest = 1960;
-  for (const candidate of catalog.candidates) {
-    const year = Number(candidate.seasonKey.slice(0, 4));
-    if (Number.isInteger(year) && year > latest) latest = year;
-  }
-  return latest;
-}
-
-export function parseTradeLabSeason(raw: string | undefined, catalog: SeasonDraftCatalog): number {
-  if (raw === undefined || raw.trim() === '') {
-    return latestTradeLabSeason(catalog);
-  }
-  const trimmed = raw.trim();
-  if (!/^\d{4}$/.test(trimmed)) {
-    throw new UsageError(`--season must be a four-digit starting year (got "${raw}")`);
-  }
-  const year = Number(trimmed);
-  const latest = latestTradeLabSeason(catalog);
-  if (year < 2002 || year > latest) {
-    throw new UsageError(`--season must be between 2002 and ${String(latest)} (got "${raw}")`);
-  }
-  return year;
-}
-
 export function buildTradeLabState(args: { season?: string; seed?: string }): TradeLabState {
-  const packaged = createPackagedData();
-  const catalog = packaged.draftCatalog();
-  const seasonYear = parseTradeLabSeason(args.season, catalog);
-  const seed = parseTradeLabSeed(args.seed);
-  const teams = packaged.manifest.modernFranchiseSlots.map((slot) => ({ teamId: slot.franchiseId, displayName: slot.displayName }));
-  const snapshot = buildTradeLeagueSnapshot({ seasonYear, seed, teams, prospects: tradeProspectsFromDraftCatalog(catalog) });
-  const gmAssignments = assignTradeGmPersonalities(snapshot, seed);
-  const index = createTradeLeagueIndex(snapshot, gmAssignments, seed);
-  return { packaged, catalog, seasonYear, seasonKey: tradeSeasonKey(seasonYear), seed, snapshot, gmAssignments, index };
+  const base = buildLabLeagueBase(args, 'hoop-trade-lab-seed');
+  const gmAssignments = assignTradeGmPersonalities(base.snapshot, base.seed);
+  const index = createTradeLeagueIndex(base.snapshot, gmAssignments, base.seed);
+  return { ...base, gmAssignments, index };
 }
 
 function compareIds(left: string, right: string): number {

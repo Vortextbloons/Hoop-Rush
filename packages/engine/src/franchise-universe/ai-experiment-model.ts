@@ -6,7 +6,6 @@ import type {
   UniverseTrainingFocus,
   UniverseTrainingIntensity,
   TradeGmPersonality,
-  TradeProposal,
 } from '@hoop-rush/data-contracts';
 import type {
   UniverseRuntimeHooks,
@@ -88,151 +87,6 @@ export interface UniverseExperimentPlayerSnapshot {
   readonly role: UniversePlayerRole | null;
 }
 
-export interface UniverseExperimentTradeSide {
-  readonly teamId: string;
-  readonly teamName: string;
-  readonly gmPersonality: TradeGmPersonality;
-  readonly timeline: UniverseTeamTimeline | null;
-  readonly role: 'buyer' | 'seller' | 'broker' | 'other';
-  readonly outgoingPlayers: readonly UniverseExperimentPlayerSnapshot[];
-  readonly outgoingAssets: readonly string[];
-  readonly incomingPlayers: readonly UniverseExperimentPlayerSnapshot[];
-  readonly incomingAssets: readonly string[];
-  readonly wins: number;
-  readonly losses: number;
-}
-
-export interface UniverseExperimentSigningEvent {
-  readonly kind: 'signing';
-  readonly arm: 'baseline' | 'living';
-  readonly slot: number;
-  readonly teamId: string;
-  readonly teamName: string;
-  readonly playerId: string;
-  readonly playerName: string;
-  readonly age: number;
-  readonly overall: number;
-  readonly position: string;
-  readonly role: UniversePlayerRole;
-  readonly salaryDollars: number;
-  readonly years: number;
-  readonly fillKind: 'injury-cover' | 'roster-minimum';
-  readonly injuredPlayerId: string | null;
-  readonly injuredPlayerName: string | null;
-  readonly injuryLabel: string | null;
-  readonly injuryGamesOut: number | null;
-  readonly timeline: UniverseTeamTimeline | null;
-  readonly gmPersonality: TradeGmPersonality;
-  readonly waivedPlayerName: string | null;
-  readonly why: string;
-}
-
-export interface UniverseExperimentCallupEvent {
-  readonly kind: 'callup';
-  readonly arm: 'living';
-  readonly slot: number;
-  readonly teamId: string;
-  readonly teamName: string;
-  readonly playerId: string;
-  readonly playerName: string;
-  readonly age: number;
-  readonly overall: number;
-  readonly role: UniversePlayerRole;
-  readonly injuredPlayerId: string;
-  readonly injuredPlayerName: string;
-  readonly injuryLabel: string | null;
-  readonly injuryGamesOut: number;
-  readonly timeline: UniverseTeamTimeline | null;
-  readonly gmPersonality: TradeGmPersonality;
-  readonly isRepeat: boolean;
-  readonly repeatReason: string | null;
-  readonly why: string;
-}
-
-export interface UniverseExperimentRestEvent {
-  readonly kind: 'rest' | 'shutdown';
-  readonly arm: 'living';
-  readonly slot: number;
-  readonly teamId: string;
-  readonly teamName: string;
-  readonly playerId: string;
-  readonly playerName: string;
-  readonly age: number;
-  readonly overall: number;
-  readonly reason: string;
-  readonly backToBack: boolean;
-  readonly star: boolean;
-  readonly controversy: boolean;
-  readonly opponentTeamId: string;
-  readonly opponentName: string;
-  readonly opponentSeed: number | null;
-  readonly opponentWinPct: number | null;
-  readonly marquee: boolean;
-  readonly heat: 'quiet' | 'notable' | 'prime-time';
-  readonly timeline: UniverseTeamTimeline | null;
-  readonly gmPersonality: TradeGmPersonality;
-  readonly why: string;
-}
-
-export interface UniverseExperimentTimelinePivotEvent {
-  readonly kind: 'timeline-pivot';
-  readonly arm: 'living';
-  readonly slot: number;
-  readonly teamId: string;
-  readonly teamName: string;
-  readonly from: UniverseTeamTimeline;
-  readonly to: UniverseTeamTimeline;
-  readonly gmPersonality: TradeGmPersonality;
-  readonly wins: number;
-  readonly losses: number;
-  readonly why: string;
-}
-
-export interface UniverseExperimentTrainingEvent {
-  readonly kind: 'training-plan';
-  readonly arm: 'living';
-  readonly slot: number;
-  readonly teamId: string;
-  readonly teamName: string;
-  readonly timeline: UniverseTeamTimeline;
-  readonly gmPersonality: TradeGmPersonality;
-  readonly intensity: UniverseTrainingIntensity;
-  readonly focus: UniverseTrainingFocus | null;
-  readonly developmentPlayerName: string | null;
-  readonly why: string;
-}
-
-export interface UniverseExperimentTradeEvent {
-  readonly kind: 'trade';
-  readonly arm: 'baseline' | 'living';
-  readonly slot: number;
-  readonly window: 'early' | 'ramp-up' | 'deadline-week' | 'deadline-day';
-  readonly summary: string;
-  readonly why: string;
-  readonly sides: readonly UniverseExperimentTradeSide[];
-  readonly proposal: TradeProposal | null;
-  readonly legal: boolean;
-  readonly panicUpgrade: boolean;
-  readonly demandDriven?: boolean;
-  readonly injuryCover?: boolean;
-}
-
-export interface UniverseExperimentLog {
-  readonly signings: UniverseExperimentSigningEvent[];
-  readonly callups: UniverseExperimentCallupEvent[];
-  readonly rests: UniverseExperimentRestEvent[];
-  readonly trades: UniverseExperimentTradeEvent[];
-  readonly timelinePivots: UniverseExperimentTimelinePivotEvent[];
-  readonly trainingChanges: UniverseExperimentTrainingEvent[];
-  readonly trainingCounters: {
-    teamSlotsByIntensity: Record<UniverseTrainingIntensity, number>;
-    teamSlotsByFocus: Record<UniverseTrainingFocus, number>;
-  };
-  bossFightGames: number;
-  bossUpsets: number;
-  repeatCallups: number;
-}
-
 export interface UniverseExperimentalRotationPlan {
   readonly starters: readonly string[];
   readonly selected: readonly UniversePlayer[];
@@ -242,7 +96,6 @@ export interface UniverseExperimentalRotationPlan {
 export interface UniverseAiExperimentRuntime extends UniverseRuntimeHooks {
   readonly mode: 'baseline' | 'living';
   readonly flags: UniverseLivingAiFlags;
-  readonly log: UniverseExperimentLog;
   readonly baseTimelines: ReadonlyMap<string, UniverseTeamTimeline>;
   readonly initialTalentRanks: ReadonlyMap<string, number>;
   readonly allTeamsAi: boolean;
@@ -266,16 +119,4 @@ export interface UniverseAiExperimentRuntime extends UniverseRuntimeHooks {
   teamPlanFor(teamId: string): UniverseTeamSeasonPlan | null;
   /** Serializable living-AI memory for in-game living-managed saves. */
   snapshot(): UniverseLivingAiSnapshot;
-}
-
-export interface CreateUniverseAiExperimentOptions {
-  readonly initialState: UniverseState;
-  readonly mode: 'baseline' | 'living';
-  readonly flags?: Partial<UniverseLivingAiFlags>;
-  /** Lab default true keeps the nominal user team AI-controlled; in-game runs set false. */
-  readonly includeUserTeamAsAi?: boolean;
-  /** Persist snapshot back onto `state.livingAi` (in-game living-managed runs). */
-  readonly persistSnapshot?: boolean;
-  /** Resume in-game living runtime from the saved snapshot. */
-  readonly snapshot?: UniverseLivingAiSnapshot | null;
 }

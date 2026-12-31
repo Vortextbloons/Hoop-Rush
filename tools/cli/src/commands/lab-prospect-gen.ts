@@ -117,7 +117,7 @@ function formatProspectBlock(label: string, prospect: ProspectProfile): string[]
   ];
 }
 
-function sortedCounts(record: Readonly<Record<string, number>>): string {
+export function sortedCounts(record: Readonly<Record<string, number>>): string {
   return Object.entries(record)
     .filter(([, count]) => count > 0)
     .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
@@ -336,11 +336,14 @@ export interface LabProspectGenArgs {
   'deck-manifest'?: string;
 }
 
-export function labProspectGen(args: LabProspectGenArgs): CliReport {
-  const classesRequested = parseIntegerOption(args.classes, '--classes', DEFAULT_CLASSES, 1, 40);
-  const classSize = parseIntegerOption(args['class-size'], '--class-size', DEFAULT_CLASS_SIZE, 1, 80);
-  const startYear = parseIntegerOption(args['start-year'], '--start-year', DEFAULT_START_YEAR, 1990, 2049);
-  const cooldownYears = parseIntegerOption(args.cooldown, '--cooldown', DEFAULT_COOLDOWN_YEARS, 20, 25);
+export function runProspectLab(
+  args: LabProspectGenArgs,
+  defaults: { readonly classes: number; readonly classSize: number; readonly startYear: number; readonly cooldownYears: number },
+) {
+  const classesRequested = parseIntegerOption(args.classes, '--classes', defaults.classes, 1, 40);
+  const classSize = parseIntegerOption(args['class-size'], '--class-size', defaults.classSize, 1, 80);
+  const startYear = parseIntegerOption(args['start-year'], '--start-year', defaults.startYear, 1990, 2049);
+  const cooldownYears = parseIntegerOption(args.cooldown, '--cooldown', defaults.cooldownYears, 20, 25);
   if (startYear + classesRequested - 1 > 2049) {
     throw new UsageError(`--start-year + --classes must stay within 2049 (got ${String(startYear)} + ${String(classesRequested)} classes)`);
   }
@@ -378,6 +381,17 @@ export function labProspectGen(args: LabProspectGenArgs): CliReport {
     failures.push(`${String(audit.sameDivisionStarterTwinCount)} same-division starter twins`);
   }
   if (!determinismOk) failures.push('determinism check failed: repeated runs diverged');
+  return { classesRequested, classSize, startYear, cooldownYears, seed, manifest, tagCounts, first, audit, determinismOk, failures };
+}
+
+export function labProspectGen(args: LabProspectGenArgs): CliReport {
+  const { classesRequested, classSize, startYear, cooldownYears, seed, manifest, tagCounts, first, audit, determinismOk, failures } =
+    runProspectLab(args, {
+      classes: DEFAULT_CLASSES,
+      classSize: DEFAULT_CLASS_SIZE,
+      startYear: DEFAULT_START_YEAR,
+      cooldownYears: DEFAULT_COOLDOWN_YEARS,
+    });
 
   const details: string[] = [];
   details.push(

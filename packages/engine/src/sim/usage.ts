@@ -164,7 +164,7 @@ function defenderWeight(defender: SimulationPlayer, zone: ShotZone): number {
       : zone === 'longMid'
         ? (defender.ratings.interiorDefense + defender.ratings.perimeterDefense) / 2
         : defender.ratings.perimeterDefense;
-  return Math.max(0.45, (zoneRating - 52) / 48);
+  return Math.max(0.25, (zoneRating - 45) / 35);
 }
 export interface DefenderBase {
   weights: number[][];

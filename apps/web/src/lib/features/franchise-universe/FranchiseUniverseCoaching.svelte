@@ -1359,46 +1359,6 @@
     line-height: 1.45;
   }
 
-  .hs-plan-savebar {
-    position: sticky;
-    bottom: calc(var(--bottom-chrome-height, 0px) + 0.6rem);
-    z-index: 20;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid color-mix(in oklab, var(--hs-select) 55%, transparent);
-    border-radius: var(--hs-radius-sm);
-    background: color-mix(in oklab, #12151c 90%, transparent);
-    box-shadow: 0 18px 34px -18px rgb(0 0 0 / 0.85);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-  }
-
-  .hs-plan-savebar-text {
-    display: grid;
-    flex: 1;
-    gap: 0.08rem;
-    min-width: 12rem;
-  }
-
-  .hs-plan-savebar-text strong {
-    color: var(--hs-select);
-    font-family: var(--hs-font-mono);
-    font-size: 0.5625rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  .hs-plan-savebar-text span {
-    color: var(--hs-ink);
-    font-size: 0.75rem;
-    line-height: 1.35;
-  }
-
   .hs-dev-card {
     display: grid;
     gap: 0.7rem;

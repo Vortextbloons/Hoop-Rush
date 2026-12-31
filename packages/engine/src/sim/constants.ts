@@ -137,6 +137,6 @@ export const ENGINE_CONSTANTS = {
     C: { initiation: 0.96, pnrHandler: 0.92, rollMan: 1.08, postUp: 1.08, rebounding: 1.05, rimProtection: 1.1 },
   } as const satisfies Record<Position, PositionResponsibilityModifiers>,
   positionResponsibilityBound: 0.12,
-  positionMatchBonus: 1.2,
-  perimeterMatchBonus: 1.7,
+  positionMatchBonus: 1.35,
+  perimeterMatchBonus: 2.5,
 } as const;

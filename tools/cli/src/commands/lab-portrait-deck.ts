@@ -4,7 +4,6 @@ import {
   REGION_NAME_POOLS,
   buildPortraitGenerationBlueprint,
   classThemeLabel,
-  countPortraitDeckTags,
   fillPortraitPromptTemplate,
   simulateProspectDynasty,
 } from '@hoop-rush/engine';
@@ -20,20 +19,12 @@ import {
 import { z } from 'zod';
 import { UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
-import { auditSchema, loadDeckManifest, normalizeProspectSeed, parseIntegerOption } from './lab-prospect-gen.ts';
+import { auditSchema, runProspectLab, sortedCounts } from './lab-prospect-gen.ts';
 
 const DEFAULT_CLASSES = 25;
 const DEFAULT_CLASS_SIZE = 12;
 const DEFAULT_START_YEAR = 2025;
 const DEFAULT_COOLDOWN_YEARS = 22;
-
-function sortedCounts(record: Readonly<Record<string, number>>): string {
-  return Object.entries(record)
-    .filter(([, count]) => count > 0)
-    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
-    .map(([key, count]) => `${key.replaceAll('-', ' ')} ${String(count)}`)
-    .join(' · ');
-}
 
 const deckTagCountsSchema = z.object({
   standard: z.number().int(),
@@ -234,48 +225,14 @@ export interface LabPortraitDeckArgs {
 }
 
 export function labPortraitDeck(args: LabPortraitDeckArgs): CliReport {
-  const classesRequested = parseIntegerOption(args.classes, '--classes', DEFAULT_CLASSES, 1, 40);
-  const classSize = parseIntegerOption(args['class-size'], '--class-size', DEFAULT_CLASS_SIZE, 1, 80);
-  const startYear = parseIntegerOption(args['start-year'], '--start-year', DEFAULT_START_YEAR, 1990, 2049);
-  const cooldownYears = parseIntegerOption(args.cooldown, '--cooldown', DEFAULT_COOLDOWN_YEARS, 20, 25);
-  if (startYear + classesRequested - 1 > 2049) {
-    throw new UsageError(`--start-year + --classes must stay within 2049 (got ${String(startYear)} + ${String(classesRequested)} classes)`);
-  }
-  const seed = normalizeProspectSeed(args.seed);
-  const manifest = loadDeckManifest(args['deck-manifest']);
-  const tagCounts = countPortraitDeckTags(manifest);
-
-  let first: ReturnType<typeof simulateProspectDynasty>;
-  try {
-    first = simulateProspectDynasty({ seed, classes: classesRequested, startYear, classSize, cooldownYears, deckManifest: manifest });
-  } catch (error) {
-    throw new UsageError(error instanceof Error ? error.message : String(error));
-  }
-  const second = simulateProspectDynasty({ seed, classes: classesRequested, startYear, classSize, cooldownYears, deckManifest: manifest });
-  const determinismOk = first.audit.determinismDigest === second.audit.determinismDigest;
+  const { classesRequested, classSize, startYear, cooldownYears, seed, manifest, tagCounts, first, audit, determinismOk, failures } =
+    runProspectLab(args, {
+      classes: DEFAULT_CLASSES,
+      classSize: DEFAULT_CLASS_SIZE,
+      startYear: DEFAULT_START_YEAR,
+      cooldownYears: DEFAULT_COOLDOWN_YEARS,
+    });
   const blueprint = buildPortraitGenerationBlueprint({ classes: first.classes });
-
-  const failures: string[] = [];
-  const audit = first.audit;
-  if (audit.duplicateNameSameClassCount > 0) {
-    failures.push(`${String(audit.duplicateNameSameClassCount)} duplicate names within a class`);
-  }
-  if (audit.duplicateNameRecentWindowCount > 0) {
-    failures.push(`${String(audit.duplicateNameRecentWindowCount)} duplicate names within the 10-year window`);
-  }
-  if (audit.activePortraitCollisionCount > 0) {
-    failures.push(`${String(audit.activePortraitCollisionCount)} active portrait collisions`);
-  }
-  if (audit.cooldownViolationCount > 0) {
-    failures.push(`${String(audit.cooldownViolationCount)} portrait cooldown violations`);
-  }
-  if (audit.sameClassLotteryRepeatCount > 0) {
-    failures.push(`${String(audit.sameClassLotteryRepeatCount)} same-class lottery lookalike repeats`);
-  }
-  if (audit.sameDivisionStarterTwinCount > 0) {
-    failures.push(`${String(audit.sameDivisionStarterTwinCount)} same-division starter twins`);
-  }
-  if (!determinismOk) failures.push('determinism check failed: repeated runs diverged');
 
   const details: string[] = [];
   details.push(

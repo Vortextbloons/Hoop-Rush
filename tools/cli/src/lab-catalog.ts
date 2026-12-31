@@ -119,7 +119,7 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     kind: 'experiment',
     temporary: false,
     summary:
-      'Run a headless multi-year Hot Seat clock (or Franchise/Fantasy Draft variant) through every phase with shipped persisted morale and Franchise Universe living AI.',
+      'Run a headless multi-year Hot Seat clock (or Franchise/Fantasy Draft variant) through every phase with shipped persisted morale and Franchise Universe living AI. --roster <path> runs a custom league file (compact player specs or full UniversePlayers; seeded fillers complete rosters) and the report ends with per-player mood/patience/role reactions.',
     systems: [
       'hot-seat-clock',
       'persisted-morale',
@@ -133,15 +133,18 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     ],
     output: [
       'mandate header, GM ledger, report card receipts',
+      'per-player reactions: user-team mood/patience/role/promise snapshot + league disgruntled stars',
       'per-season diagnostics + contract/rookie/star anomaly checks',
       'variant, persisted-morale, and living-AI snapshot state',
       'historical scenario audit sweep support',
+      'custom-roster runs (--roster): custom/filler/protected counts in text + payload.customRoster',
     ],
     smokeArgs: ['--seed', '1', '--years', '1', '--teams', '6', '--variant', 'franchise'],
     examples: [
       'bun run hoop-rush lab hot-seat --seed 7 --teams 6',
       'bun run hoop-rush lab hot-seat --seed 7 --teams 6 --variant franchise --verbose',
       'bun run hoop-rush lab hot-seat --scenario okc-2012 --seed 1 --format json',
+      'bun run hoop-rush lab hot-seat --roster tools/cli/src/fixtures/custom-roster.example.json --seed 7 --variant franchise --years 1 --format json',
     ],
   },
   {

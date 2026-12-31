@@ -33,13 +33,16 @@ import {
   buildUniverseReportCard,
   buildTradeLeagueSnapshot,
   championHistoryOf,
+  buildUniversePatienceBoard,
   createEngineContext,
   createUniverseRuntimeDriver,
+  evaluateUniverseMorale,
   createUniverseBaseState,
   createSyntheticUniversePlayer,
   universeEraProfileForSeason,
   universeTradeOffersForPlayer,
   universeTradeOffersForUserBestPlayer,
+  patienceBandFor,
   seasonKeyForYear,
   tradeProspectsFromDraftCatalog,
   type UniverseCommandEnvironment,
@@ -54,6 +57,7 @@ import {
   type UniverseDiagnostics,
   type UniverseDiagnosticsCollector,
 } from './lab-franchise-universe-diagnostics.ts';
+import { buildCustomUniverseLeague, loadCustomRosterFile } from './lab-franchise-universe-roster.ts';
 import {
   HOT_SEAT_SCENARIO_IDS,
   buildHotSeatScenarioRun,
@@ -241,8 +245,127 @@ export function buildInitialUniverseLeague(args: {
   return { state, packaged, eraId: eraIdForSeasonYear(packaged, seasonYear) };
 }
 
+export const labUniversePlayerReactionSchema = z.object({
+  playerId: z.string().min(1).max(80),
+  displayName: z.string().min(1).max(96),
+  overall: z.number(),
+  age: z.number().int(),
+  starPatience: z.number().int().min(0).max(100),
+  patienceBand: z.enum(['content', 'restless', 'extension-refusal', 'trade-demand']),
+  persistedMood: z.number().int().min(0).max(100).nullable(),
+  demandStage: z.enum(['content', 'grumbling', 'role-pushback', 'press-leak', 'formal-demand']).nullable(),
+  trajectory: z.string().min(1).max(48),
+  potentialOverall: z.number(),
+  salaryDollars: z.number().int().nonnegative(),
+  contractYearsRemaining: z.number().int(),
+  expectedRole: z.string().min(1).max(48),
+  expectedMinutes: z.number(),
+  actualMinutes: z.number(),
+  minutesRatio: z.number(),
+  expectedUsage: z.number(),
+  actualUsage: z.number().nullable(),
+  morale: z.number().int().min(0).max(100),
+  teammateChemistry: z.number().int(),
+  coachChemistry: z.number().int(),
+  promiseStatus: z.string().min(1).max(48),
+  promisedMinutes: z.number().nullable(),
+  publicDemand: z.boolean(),
+  demandDestinationTeamName: z.string().min(1).max(96).nullable(),
+  reasons: z.array(z.string().min(1).max(240)).max(12),
+});
+export type LabUniversePlayerReaction = z.infer<typeof labUniversePlayerReactionSchema>;
+
+export const labUniverseReactionsSchema = z.object({
+  userTeam: z.array(labUniversePlayerReactionSchema),
+  starAlerts: z.array(
+    z.object({
+      playerId: z.string().min(1).max(80),
+      displayName: z.string().min(1).max(96),
+      teamId: franchiseIdSchema,
+      teamName: z.string().min(1).max(96),
+      overall: z.number(),
+      patience: z.number().int().min(0).max(100),
+      band: z.enum(['restless', 'extension-refusal', 'trade-demand']),
+      tradeDemanded: z.boolean(),
+      extensionRefused: z.boolean(),
+      summary: z.string().min(1).max(240),
+    }),
+  ),
+  counts: z.object({
+    userTeamPlayers: z.number().int().nonnegative(),
+    publicDemands: z.number().int().nonnegative(),
+    brokenPromises: z.number().int().nonnegative(),
+    tradeDemands: z.number().int().nonnegative(),
+    extensionRefusals: z.number().int().nonnegative(),
+  }),
+});
+export type LabUniverseReactions = z.infer<typeof labUniverseReactionsSchema>;
+
+export function buildPlayerReactions(state: UniverseState): LabUniverseReactions {
+  const board = evaluateUniverseMorale(state, state.userTeamId);
+  const playerById = new Map(state.players.map((player) => [player.playerId as string, player]));
+  const userTeam: LabUniversePlayerReaction[] = board.players.map((assessment) => {
+    const player = playerById.get(assessment.playerId);
+    const patience = player?.starPatience ?? 70;
+    return {
+      playerId: assessment.playerId,
+      displayName: assessment.displayName,
+      overall: assessment.overall,
+      age: assessment.age,
+      starPatience: patience,
+      patienceBand: patienceBandFor(patience),
+      persistedMood: player?.persistedMood ?? null,
+      demandStage: player?.demandStage ?? null,
+      trajectory: player?.trajectory ?? 'unknown',
+      potentialOverall: player?.potentialOverall ?? assessment.overall,
+      salaryDollars: player?.contract.salaryDollars ?? 0,
+      contractYearsRemaining: player?.contract.yearsRemaining ?? 0,
+      expectedRole: assessment.expectedRole,
+      expectedMinutes: assessment.expectedMinutes,
+      actualMinutes: assessment.actualMinutes,
+      minutesRatio: assessment.minutesRatio,
+      expectedUsage: assessment.expectedUsage,
+      actualUsage: assessment.actualUsage,
+      morale: assessment.morale,
+      teammateChemistry: assessment.teammateChemistry,
+      coachChemistry: assessment.coachChemistry,
+      promiseStatus: assessment.promiseStatus,
+      promisedMinutes: assessment.promisedMinutes,
+      publicDemand: assessment.publicDemand,
+      demandDestinationTeamName: assessment.demandDestinationTeamName,
+      reasons: assessment.reasons.slice(0, 12),
+    };
+  });
+  const patienceBoard = buildUniversePatienceBoard(state);
+  const starAlerts = patienceBoard.players
+    .filter((entry) => entry.band !== 'content')
+    .map((entry) => ({
+      playerId: entry.playerId,
+      displayName: entry.displayName,
+      teamId: entry.teamId,
+      teamName: entry.teamName,
+      overall: entry.overall,
+      patience: entry.patience,
+      band: entry.band as 'restless' | 'extension-refusal' | 'trade-demand',
+      tradeDemanded: entry.tradeDemanded,
+      extensionRefused: entry.extensionRefused,
+      summary: entry.summary,
+    }));
+  return labUniverseReactionsSchema.parse({
+    userTeam,
+    starAlerts,
+    counts: {
+      userTeamPlayers: userTeam.length,
+      publicDemands: board.publicDemands.length,
+      brokenPromises: board.brokenPromises.length,
+      tradeDemands: starAlerts.filter((alert) => alert.tradeDemanded).length,
+      extensionRefusals: starAlerts.filter((alert) => alert.extensionRefused && !alert.tradeDemanded).length,
+    },
+  });
+}
+
 export const labUniversePayloadSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
   command: z.literal('lab hot seat'),
   seed: seedSchema,
   years: z.number().int().min(1).max(5),
@@ -269,6 +392,15 @@ export const labUniversePayloadSchema = z.object({
   reportCard: universeReportCardSchema,
   diagnostics: universeDiagnosticsSchema,
   champions: z.array(z.object({ seasonKey: z.string().min(1).max(16), teamId: franchiseIdSchema, teamName: z.string().min(1).max(96) })),
+  playerReactions: labUniverseReactionsSchema,
+  customRoster: z
+    .object({
+      path: z.string().min(1).max(512),
+      customPlayerCount: z.number().int().nonnegative(),
+      filledPlayerCount: z.number().int().nonnegative(),
+      protectedPlayerCount: z.number().int().nonnegative(),
+    })
+    .nullable(),
 });
 export type LabUniversePayload = z.infer<typeof labUniversePayloadSchema>;
 
@@ -277,6 +409,7 @@ export interface LabUniverseArgs {
   years?: string;
   teams?: string;
   team?: string;
+  roster?: string;
   scenario?: string;
   scenarioCatalog?: string;
   manifest?: string;
@@ -468,6 +601,17 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
       throw new UsageError('--variant cannot be combined with --scenario');
     }
   }
+  if (args.roster !== undefined) {
+    if (scenarioId !== null) {
+      throw new UsageError('--roster cannot be combined with --scenario (the roster file defines the league)');
+    }
+    if (args.teams !== undefined) {
+      throw new UsageError('--teams cannot be combined with --roster (set teamCount/teams in the roster file)');
+    }
+    if (args.team !== undefined) {
+      throw new UsageError('--team cannot be combined with --roster (set userTeamId in the roster file)');
+    }
+  }
   let requestedVariant: UniverseRunVariant | undefined;
   if (args.variant !== undefined) {
     const parsedVariant = universeRunVariantSchema.safeParse(args.variant.trim().toLowerCase());
@@ -514,6 +658,7 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
   let corePlayerNames: readonly string[] = [];
   let goalLabel: string | null = null;
   let scenarioMeta: { eraId: string; catalogVersion: string; title: string; goalLabel: string; protectedCount: number } | null = null;
+  let customRosterMeta: { path: string; customPlayerCount: number; filledPlayerCount: number; protectedPlayerCount: number } | null = null;
   if (scenarioId !== null) {
     const built = buildHotSeatScenarioRun({
       scenarioId,
@@ -536,6 +681,31 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
       goalLabel: built.goalLabel,
       protectedCount: built.protectedPlayerIds.length,
     };
+  } else if (args.roster !== undefined) {
+    const rosterFile = loadCustomRosterFile(args.roster);
+    const built = buildCustomUniverseLeague({
+      roster: rosterFile,
+      seed,
+      ...(args.manifest === undefined ? {} : { manifest: args.manifest }),
+      years,
+      ...(requestedVariant === undefined ? {} : { variant: requestedVariant }),
+      ...(requestedDestiny === undefined ? {} : { destiny: requestedDestiny }),
+      persistedMorale,
+      nowIso: LAB_NOW_ISO,
+    });
+    initialState = built.state;
+    packaged = built.packaged;
+    protectedPlayerIds = built.protectedPlayerIds;
+    corePlayerNames = built.protectedPlayerNames;
+    customRosterMeta = {
+      path: args.roster,
+      customPlayerCount: built.customPlayerCount,
+      filledPlayerCount: built.filledPlayerCount,
+      protectedPlayerCount: built.protectedPlayerIds.length,
+    };
+    const profile = resolveEraProfile(packaged, undefined, built.eraId);
+    const context = createEngineContext();
+    env = { nowIso: LAB_NOW_ISO, profile, context };
   } else {
     const built = buildInitialUniverseLeague({
       manifest: args.manifest,
@@ -595,8 +765,9 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
   const durationMs = Math.round((performance.now() - started) * 10) / 10;
   const engineVersion = env.context.engineVersion;
   const dataVersion = packaged.manifest.dataVersion;
+  const playerReactions = buildPlayerReactions(validated);
   const payload = labUniversePayloadSchema.parse({
-    schemaVersion: 1,
+    schemaVersion: 2,
     command: 'lab hot seat',
     seed,
     years: validated.header.clockYears,
@@ -623,6 +794,8 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
     reportCard,
     diagnostics,
     champions: championHistoryOf(validated),
+    playerReactions,
+    customRoster: customRosterMeta,
   });
   const details: string[] = [
     `Hot Seat — ${userTeam?.displayName ?? validated.userTeamId} · clock ${String(validated.header.clockYears)} years · ${String(validated.history.length)}/${String(validated.header.clockYears)} seasons · ${validated.status} · variant ${effectiveVariant}`,
@@ -633,6 +806,11 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
       ? []
       : [
           `Scenario: ${scenarioId} · ${scenarioMeta.title} · goal ${scenarioMeta.goalLabel} · era ${scenarioMeta.eraId} · historical catalog ${scenarioMeta.catalogVersion} · auto-GM protects ${String(scenarioMeta.protectedCount)} featured player(s) from trade offers`,
+        ]),
+    ...(customRosterMeta === null
+      ? []
+      : [
+          `Custom roster: ${customRosterMeta.path} · ${String(customRosterMeta.customPlayerCount)} custom player(s), ${String(customRosterMeta.filledPlayerCount)} seeded filler(s), ${String(customRosterMeta.protectedPlayerCount)} protected from auto-GM trade offers`,
         ]),
     `Stretch badge: ${validated.header.stretchBadge === null ? 'none' : `${validated.header.stretchBadge.label} (${validated.header.stretchBadge.detail})`}`,
     `GM ledger: ${String(tradesExecuted)} trade(s), ${String(draftPicksLogged)} draft pick(s)`,
@@ -659,6 +837,22 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
       const champion = archive.championTeamName ?? archive.championTeamId ?? 'no champion';
       return `  - ${archive.seasonKey}: champion ${champion} · user ${String(archive.userRegularWins)}-${String(archive.userRegularLosses)}, ${archive.userPlayoffFinish} · awards ${String(archive.awards.length)} · retired ${String(archive.retirements.length)}`;
     }),
+    'Player reactions (final state):',
+    `  user team mood/patience snapshot · public demands ${String(playerReactions.counts.publicDemands)} · broken promises ${String(playerReactions.counts.brokenPromises)} · league trade demands ${String(playerReactions.counts.tradeDemands)} · extension refusals ${String(playerReactions.counts.extensionRefusals)}`,
+    ...playerReactions.userTeam.map(
+      (reaction) =>
+        `  - ${reaction.displayName} (${String(reaction.overall)} OVR) patience ${String(reaction.starPatience)} ${reaction.patienceBand}${reaction.persistedMood === null ? '' : ` · mood ${String(reaction.persistedMood)}`}${reaction.demandStage === null || reaction.demandStage === 'content' ? '' : ` · ${reaction.demandStage}`} · morale ${String(reaction.morale)} · expected ${reaction.expectedRole} ${Math.round(reaction.expectedMinutes)}min, actual ${reaction.actualMinutes.toFixed(1)} · ${reaction.promiseStatus === 'none' ? 'no promise' : `promise ${reaction.promiseStatus}`}${reaction.publicDemand ? ` · PUBLIC DEMAND${reaction.demandDestinationTeamName === null ? '' : ` -> ${reaction.demandDestinationTeamName}`}` : ''}${reaction.reasons.length === 0 ? '' : ` · ${reaction.reasons.join('; ')}`}`,
+    ),
+    ...(playerReactions.starAlerts.length === 0
+      ? ['  disgruntled stars (league): none']
+      : [
+          `  disgruntled stars (league): ${String(playerReactions.starAlerts.length)}`,
+          ...playerReactions.starAlerts
+            .slice()
+            .sort((a, b) => a.patience - b.patience)
+            .slice(0, 12)
+            .map((alert) => `  - ${alert.displayName} (${alert.teamName}, ${String(alert.overall)} OVR): ${alert.summary}`),
+        ]),
     'Diagnostics:',
     `  captures ${String(diagnostics.summary.captureCount)} (starts ${String(diagnostics.summary.seasonStartCount)}, ends ${String(diagnostics.summary.seasonEndCount)}) · status ${diagnostics.summary.runStatus} · salary units ${diagnostics.summary.salaryUnits} · contract anomalies ${String(diagnostics.summary.contractAnomalyCount)} · rookie cohorts ${String(diagnostics.rookieCohorts.length)} · demand events ${String(diagnostics.summary.demandEventsTotal)} · AI trades ${String(diagnostics.summary.aiTradesTotal)}${diagnostics.summary.unevaluatedSeasonKeys.length === 0 ? '' : ` · patience unevaluated: ${diagnostics.summary.unevaluatedSeasonKeys.join(', ')} (clock ended before summer)`}${diagnostics.summary.coreRetention === null ? '' : ` · core retained ${String(diagnostics.summary.coreRetention.retainedAtLastCapture)}/${String(diagnostics.summary.coreRetention.tracked)}${diagnostics.summary.coreRetention.departedNames.length === 0 ? '' : ` (departed: ${diagnostics.summary.coreRetention.departedNames.join(', ')})`}`}`,
     ...diagnostics.seasons
@@ -678,6 +872,7 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
       variant: effectiveVariant,
       persistedMorale: hasPersistedMorale,
       ...(scenarioId === null ? {} : { scenario: scenarioId }),
+      ...(customRosterMeta === null ? {} : { roster: customRosterMeta.path, customPlayers: customRosterMeta.customPlayerCount }),
     },
     { details, payload, failures },
   );

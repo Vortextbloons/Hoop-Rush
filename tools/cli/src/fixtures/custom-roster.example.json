@@ -1,0 +1,59 @@
+{
+  "seasonYear": 2026,
+  "userTeamId": "hawks",
+  "teams": [
+    { "teamId": "hawks", "displayName": "Atlanta Hawks", "conference": "east" },
+    { "teamId": "celtics", "displayName": "Boston Celtics", "conference": "east" },
+    { "teamId": "knicks", "displayName": "New York Knicks", "conference": "east" },
+    { "teamId": "lakers", "displayName": "Los Angeles Lakers", "conference": "west" },
+    { "teamId": "nuggets", "displayName": "Denver Nuggets", "conference": "west" },
+    { "teamId": "suns", "displayName": "Phoenix Suns", "conference": "west" }
+  ],
+  "protectedPlayerNames": ["Disgruntled Star"],
+  "players": [
+    {
+      "displayName": "Disgruntled Star",
+      "teamId": "hawks",
+      "age": 26,
+      "primaryPosition": "SF",
+      "overall": 88,
+      "starPatience": 28,
+      "ratings": { "threePoint": 90, "insideScoring": 82 }
+    },
+    {
+      "displayName": "Benched Veteran",
+      "teamId": "hawks",
+      "age": 31,
+      "primaryPosition": "C",
+      "overall": 84,
+      "starPatience": 55,
+      "protectFromTrade": true
+    },
+    {
+      "displayName": "Young Prospect",
+      "teamId": "hawks",
+      "age": 20,
+      "primaryPosition": "PG",
+      "overall": 72,
+      "potentialOverall": 88,
+      "isRookie": true,
+      "tendencies": { "usageRate": 26, "threePointRate": 28 }
+    },
+    {
+      "displayName": "Two Way Wing",
+      "teamId": "hawks",
+      "age": 27,
+      "primaryPosition": "SG",
+      "overall": 80,
+      "ratings": { "perimeterDefense": 88, "steal": 84 }
+    },
+    {
+      "displayName": "Glue Power Forward",
+      "teamId": "hawks",
+      "age": 29,
+      "primaryPosition": "PF",
+      "overall": 78,
+      "contract": { "salaryDollars": 12000000, "yearsRemaining": 1 }
+    }
+  ]
+}

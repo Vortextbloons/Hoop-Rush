@@ -32,19 +32,13 @@ import type { UniverseRuntimeProgressionPlan } from './runtime-hooks.ts';
 import { computeUniverseStandings, toTradeLeagueIndex } from './projections.ts';
 import { universeLedgerEntryId, universeScheduleSeed } from './seeds.ts';
 import { rosterCountsForTeam, rosterSlotOf, signFreeAgentToTeam, waivePlayerFromTeam } from './roster.ts';
-import { compareIds, clamp, round1 } from './util.ts';
+import { compareIds, clamp } from './util.ts';
 import { universeTradeRosterBoundsForPhase } from './trade-tools.ts';
 import {
   DEFAULT_UNIVERSE_LIVING_AI_FLAGS,
   UNIVERSE_PLAYER_ROLE_LABELS,
   UNIVERSE_TEAM_TIMELINE_LABELS,
-  type CreateUniverseAiExperimentOptions,
   type UniverseAiExperimentRuntime,
-  type UniverseExperimentLog,
-  type UniverseExperimentPlayerSnapshot,
-  type UniverseExperimentRestEvent,
-  type UniverseExperimentTradeSide,
-  type UniverseLivingAiFlags,
   type UniversePlayerRole,
   type UniverseTeamSeasonPlan,
   type UniverseTeamTimeline,
@@ -54,7 +48,6 @@ import {
   areBloodRivals,
   classifyUniversePlayerRole,
   describeReturn,
-  findPlayerByName,
   gmLabel,
   gmOf,
   injuryEntry,
@@ -76,7 +69,6 @@ import {
   rankRangeForTier,
   recentFormByTeam,
   talentScoreOf,
-  teamRecordFromGames,
   tierForRank,
   timelineCountsFor,
   timelineIndex,
@@ -102,28 +94,11 @@ function rankPctFor(rank: number, teamCount: number): number {
   return 1 - (rank - 1) / (teamCount - 1);
 }
 
-export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOptions): UniverseAiExperimentRuntime {
-  const { initialState, mode } = options;
-  const includeUserTeamAsAi = options.includeUserTeamAsAi !== false;
-  const persistSnapshot = options.persistSnapshot === true;
-  const resumeSnapshot =
-    options.snapshot !== undefined &&
-    options.snapshot !== null &&
-    options.snapshot.version === 1 &&
-    options.snapshot.seasonYear === initialState.seasonYear
-      ? options.snapshot
-      : null;
-  const flags: UniverseLivingAiFlags =
-    mode === 'living'
-      ? {
-          rotations: options.flags?.rotations ?? DEFAULT_UNIVERSE_LIVING_AI_FLAGS.rotations,
-          rest: options.flags?.rest ?? DEFAULT_UNIVERSE_LIVING_AI_FLAGS.rest,
-          training: options.flags?.training ?? DEFAULT_UNIVERSE_LIVING_AI_FLAGS.training,
-          injuryCover: options.flags?.injuryCover ?? DEFAULT_UNIVERSE_LIVING_AI_FLAGS.injuryCover,
-          pivots: options.flags?.pivots ?? DEFAULT_UNIVERSE_LIVING_AI_FLAGS.pivots,
-          trades: options.flags?.trades ?? DEFAULT_UNIVERSE_LIVING_AI_FLAGS.trades,
-        }
-      : { rotations: false, rest: false, training: false, injuryCover: false, pivots: false, trades: false };
+export function createUniverseFranchiseAiDriver(initialState: UniverseState): UniverseAiExperimentRuntime {
+  const mode = 'living' as const;
+  const flags = DEFAULT_UNIVERSE_LIVING_AI_FLAGS;
+  const saved = initialState.livingAi ?? null;
+  const resumeSnapshot = saved !== null && saved.version === 1 && saved.seasonYear === initialState.seasonYear ? saved : null;
 
   const initialTeams = [...initialState.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
   const initialTalent = initialTeams.map((team) => {
@@ -156,29 +131,12 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
   }
   const initialRankPct = (teamId: string): number => rankPctFor(initialTalentRanks.get(teamId) ?? teamCount, teamCount);
 
-  const log: UniverseExperimentLog = {
-    signings: [],
-    callups: [],
-    rests: [],
-    trades: [],
-    timelinePivots: [],
-    trainingChanges: [],
-    trainingCounters: {
-      teamSlotsByIntensity: { light: 0, standard: 0, heavy: 0 },
-      teamSlotsByFocus: { shooting: 0, defense: 0, playmaking: 0, rebounding: 0, athleticism: 0, iq: 0 },
-    },
-    bossFightGames: 0,
-    bossUpsets: 0,
-    repeatCallups: 0,
-  };
-
   let focusLeagueProfile = buildFocusLeagueProfile(initialState);
   if (resumeSnapshot !== null) focusLeagueProfile = resumeSnapshot.focusProfile;
   const signedPlayerIds = new Set<string>();
   const callupCountByPlayer = new Map<string, number>();
   let bossTeams = new Set<string>();
   const bossOpponentByTeam = new Map<string, string>();
-  const bossPairsBySlot = new Map<number, Array<{ bossTeamId: string; rivalTeamId: string }>>();
   const plans = new Map<string, UniverseTeamSeasonPlan>();
   const lastTimelineChangeSlot = new Map<string, number>();
   const lastTrainingKey = new Map<string, string>();
@@ -194,6 +152,7 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
   const checkpoints = new Set(tradeCheckpointSlots(deadline));
   const timelineReviewSlots = new Set<number>([1, 14, 28, Math.max(29, deadline - 12), Math.max(30, deadline - 6), deadline]);
   let seasonTradeCount = 0;
+  let hasExecutedTrade = false;
   const fixturesBySlot = new Map<number, SeasonScheduleGame[]>();
   for (const game of buildRoundRobinSeasonSchedule({
     teams: initialState.teams,
@@ -265,7 +224,6 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
     lastTrainingKeys: [...lastTrainingKey.entries()].map(([teamId, key]) => ({ teamId, key })),
   });
   const persistStateSnapshot = (state: UniverseState): void => {
-    if (!persistSnapshot) return;
     state.livingAi = buildSnapshot(state.seasonYear);
   };
 
@@ -288,7 +246,6 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
       readonly key: string;
     },
   ): void => {
-    if (mode !== 'living') return;
     const storyId = universeLedgerEntryId(state.runSeed, 'league-story', state.seasonYear, input.key);
     if (state.leagueStories.some((story) => story.storyId === storyId)) return;
     state.leagueStories = [
@@ -326,58 +283,23 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
     map.set(injuredPlayerId, replacementPlayerId);
   };
 
-  const pushSigningLog = (input: {
-    state: UniverseState;
-    arm: 'baseline' | 'living';
-    slot: number;
-    teamId: string;
-    teamName: string;
-    signed: { player: UniversePlayer; salaryDollars: number; years: number };
-    role: UniversePlayerRole;
-    timeline: UniverseTeamTimeline | null;
-    gmPersonality: TradeGmPersonality;
-    fillKind: 'injury-cover' | 'roster-minimum';
-    injury?: { player: UniversePlayer; gamesOut: number; label: string | null } | null;
-    waivedPlayerName?: string | null;
-    why: string;
-    story?: { headline: string; detail: string; key: string } | null;
-  }): void => {
-    const { signed } = input;
-    log.signings.push({
+  const recordSigningStory = (
+    state: UniverseState,
+    slot: number,
+    teamId: FranchiseId,
+    teamName: string,
+    signed: { player: UniversePlayer },
+    story: { headline: string; detail: string; key: string },
+  ): void => {
+    recordLeagueStory(state, {
       kind: 'signing',
-      arm: input.arm,
-      slot: input.slot,
-      teamId: input.teamId,
-      teamName: input.teamName,
+      slot,
+      teamId,
+      teamName,
       playerId: signed.player.playerId,
       playerName: signed.player.displayName,
-      age: signed.player.age,
-      overall: Math.round(signed.player.summaryRatings.overallRating),
-      position: signed.player.positions.primary,
-      role: input.role,
-      salaryDollars: signed.salaryDollars,
-      years: signed.years,
-      fillKind: input.fillKind,
-      injuredPlayerId: input.injury?.player.playerId ?? null,
-      injuredPlayerName: input.injury?.player.displayName ?? null,
-      injuryLabel: input.injury?.label ?? null,
-      injuryGamesOut: input.injury?.gamesOut ?? null,
-      timeline: input.timeline,
-      gmPersonality: input.gmPersonality,
-      waivedPlayerName: input.waivedPlayerName ?? null,
-      why: input.why,
+      ...story,
     });
-    if (input.story) {
-      recordLeagueStory(input.state, {
-        kind: 'signing',
-        slot: input.slot,
-        teamId: input.teamId,
-        teamName: input.teamName,
-        playerId: signed.player.playerId,
-        playerName: signed.player.displayName,
-        ...input.story,
-      });
-    }
   };
 
   const cleanInjuryTracking = (state: UniverseState): void => {
@@ -471,10 +393,9 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
   };
 
   const refreshPlans = (state: UniverseState, slot: number): void => {
-    if (mode !== 'living') return;
     const teams = [...state.teams]
       .sort((left, right) => compareIds(left.teamId, right.teamId))
-      .filter((team) => includeUserTeamAsAi || team.teamId !== state.userTeamId);
+      .filter((team) => team.teamId !== state.userTeamId);
     const standings = computeUniverseStandings(state);
     const rowByTeam = new Map([...standings.east, ...standings.west].map((row) => [row.teamId, row] as const));
     const recent = recentFormByTeam(state);
@@ -640,19 +561,6 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
             why = `Outlook climbs from ${UNIVERSE_TEAM_TIMELINE_LABELS[previousTimeline]} to ${UNIVERSE_TEAM_TIMELINE_LABELS[timeline]}`;
           }
         }
-        log.timelinePivots.push({
-          kind: 'timeline-pivot',
-          arm: 'living',
-          slot,
-          teamId: row.teamId,
-          teamName: team.displayName,
-          from: previousTimeline,
-          to: timeline,
-          gmPersonality: gm,
-          wins: row.wins,
-          losses: row.losses,
-          why,
-        });
         recordLeagueStory(state, {
           kind: 'timeline-pivot',
           slot,
@@ -808,88 +716,8 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
         const key = `${intensity}:${focus ?? 'none'}:${developmentPlayerId ?? 'none'}`;
         if (lastTrainingKey.get(row.teamId) !== key) {
           lastTrainingKey.set(row.teamId, key);
-          log.trainingChanges.push({
-            kind: 'training-plan',
-            arm: 'living',
-            slot,
-            teamId: row.teamId,
-            teamName: team.displayName,
-            timeline,
-            gmPersonality: gm,
-            intensity,
-            focus,
-            developmentPlayerName: devPlayer?.displayName ?? null,
-            why: taxed
-              ? `Fatigue load (avg ${avgFatigue.toFixed(0)}); backs off to ${intensity} training`
-              : contenderMaintenance
-                ? `${UNIVERSE_TEAM_TIMELINE_LABELS[timeline]} load management${agingCore ? ' (aging core)' : ''}: ${intensity} maintenance with ${focus ?? 'balanced'} focus`
-                : playoffSafe
-                  ? `${UNIVERSE_TEAM_TIMELINE_LABELS[timeline]} playoff spot secure: ${intensity} maintenance with ${focus ?? 'balanced'} focus`
-                  : `${UNIVERSE_TEAM_TIMELINE_LABELS[timeline]} plan: ${intensity} ${focus ?? 'balanced'} work${devPlayer === null ? '' : `, development focus ${devPlayer.displayName}`}`,
-          });
         }
       }
-    }
-  };
-
-  const queueFillBaseline = (state: UniverseState, slot: number): void => {
-    const teams = [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
-    for (const team of teams) {
-      while (rosterCountsForTeam(state, team.teamId).standardSlotsUsed < UNIVERSE_MIN_ROSTER_SIZE) {
-        const candidate = state.freeAgentPlayers[0];
-        if (candidate === undefined) break;
-        const signed = signFreeAgent(state, team.teamId, candidate);
-        if (signed === null) break;
-        pushSigningLog({
-          state,
-          arm: 'baseline',
-          slot,
-          teamId: team.teamId,
-          teamName: team.displayName,
-          signed,
-          role: classifyUniversePlayerRole(signed.player),
-          timeline: null,
-          gmPersonality: gmOf(state, team.teamId),
-          fillKind: 'roster-minimum',
-          why: 'Generic roster minimum: signs best available overall minimum contract',
-        });
-      }
-    }
-  };
-
-  const baselineInjuryCover = (state: UniverseState, slot: number): void => {
-    cleanInjuryTracking(state);
-    const teams = [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
-    for (const team of teams) {
-      const covered = ensureCoveredSet(team.teamId);
-      const injuries = keyInjuriesForTeam(state, team.teamId).filter((entry) => !covered.has(entry.player.playerId));
-      const injury = injuries[0];
-      if (injury === undefined) continue;
-      if (rosterCountsForTeam(state, team.teamId).standardSlotsUsed >= UNIVERSE_MAX_ROSTER_SIZE) {
-        continue;
-      }
-      const pool = state.freeAgentPlayers;
-      let signed: { player: UniversePlayer; salaryDollars: number; years: number } | null = null;
-      for (const candidate of pool.slice(0, 3)) {
-        signed = signFreeAgent(state, team.teamId, candidate);
-        if (signed !== null) break;
-      }
-      if (signed === null) continue;
-      covered.add(injury.player.playerId);
-      pushSigningLog({
-        state,
-        arm: 'baseline',
-        slot,
-        teamId: team.teamId,
-        teamName: team.displayName,
-        signed,
-        role: classifyUniversePlayerRole(signed.player),
-        timeline: null,
-        gmPersonality: gmOf(state, team.teamId),
-        fillKind: 'injury-cover',
-        injury,
-        why: `Generic queue fill: signs top-overall minimum free agent for ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G) with no role match`,
-      });
     }
   };
 
@@ -897,7 +725,7 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
     cleanInjuryTracking(state);
     const teams = [...state.teams]
       .sort((left, right) => compareIds(left.teamId, right.teamId))
-      .filter((team) => includeUserTeamAsAi || team.teamId !== state.userTeamId);
+      .filter((team) => team.teamId !== state.userTeamId);
     // Claim order is severity first, not alphabetical: a club losing a star
     // for a month (or sitting below the roster minimum) shops before a club
     // nursing a minor knock.
@@ -931,33 +759,16 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
         if (candidate === undefined) break;
         const signed = signFreeAgent(state, team.teamId, candidate);
         if (signed === null) break;
-        const planNow = plans.get(team.teamId);
-        const focusNeed = planNow?.trainingFocus ?? 'defense';
         signedPlayerIds.add(signed.player.playerId);
-        const role = classifyUniversePlayerRole(signed.player);
-        const roleLabel = UNIVERSE_PLAYER_ROLE_LABELS[role];
-        pushSigningLog({
-          state,
-          arm: 'living',
-          slot,
-          teamId: team.teamId,
-          teamName: team.displayName,
-          signed,
-          role,
-          timeline: planNow?.timeline ?? null,
-          gmPersonality: gmOf(state, team.teamId),
-          fillKind: 'roster-minimum',
-          why: `${planNow === undefined ? 'Living AI' : UNIVERSE_TEAM_TIMELINE_LABELS[planNow.timeline]} fills open roster minimum with ${roleLabel} (${focusNeed} context)`,
-          story: {
-            headline: `${signed.player.displayName} signs with ${team.displayName}`,
-            detail: `${signed.player.displayName} fills an open roster minimum as a ${roleLabel} on a one-year minimum deal.`,
-            key: `signing:${team.teamId}:${signed.player.playerId}:${slot}`,
-          },
+        const roleLabel = UNIVERSE_PLAYER_ROLE_LABELS[classifyUniversePlayerRole(signed.player)];
+        recordSigningStory(state, slot, team.teamId, team.displayName, signed, {
+          headline: `${signed.player.displayName} signs with ${team.displayName}`,
+          detail: `${signed.player.displayName} fills an open roster minimum as a ${roleLabel} on a one-year minimum deal.`,
+          key: `signing:${team.teamId}:${signed.player.playerId}:${slot}`,
         });
       }
     }
 
-    if (!flags.injuryCover) return;
     for (const team of teams) {
       const plan = plans.get(team.teamId);
       if (plan === undefined) continue;
@@ -1007,32 +818,8 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
           covered.add(injury.player.playerId);
           addReplacement(team.teamId, injury.player.playerId, candidate.playerId);
           const priorCallups = callupCountByPlayer.get(candidate.playerId) ?? 0;
-          const wasSigned = signedPlayerIds.has(candidate.playerId);
-          const isRepeat = priorCallups > 0;
-          const repeatReason = isRepeat ? `repeat promotion (#${String(priorCallups + 1)}) for a new injury` : null;
+          const repeatReason = priorCallups > 0 ? `repeat promotion (#${String(priorCallups + 1)}) for a new injury` : null;
           callupCountByPlayer.set(candidate.playerId, priorCallups + 1);
-          if (isRepeat) log.repeatCallups += 1;
-          log.callups.push({
-            kind: 'callup',
-            arm: 'living',
-            slot,
-            teamId: team.teamId,
-            teamName: team.displayName,
-            playerId: candidate.playerId,
-            playerName: candidate.displayName,
-            age: candidate.age,
-            overall: Math.round(candidate.summaryRatings.overallRating),
-            role: need,
-            injuredPlayerId: injury.player.playerId,
-            injuredPlayerName: injury.player.displayName,
-            injuryLabel: injury.label,
-            injuryGamesOut: injury.gamesOut,
-            timeline: plan.timeline,
-            gmPersonality: gm,
-            isRepeat,
-            repeatReason,
-            why: `${UNIVERSE_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gm)}) ${isRepeat ? 're-promotes' : 'promotes'} ${candidate.displayName} (${UNIVERSE_PLAYER_ROLE_LABELS[need]} fit ${candidateScore.toFixed(0)}) to cover ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G) instead of a generic minimum filler${wasSigned && !isRepeat ? ' [midseason signing]' : ''}${repeatReason === null ? '' : ` [repeat: ${repeatReason}]`}`,
-          });
           recordLeagueStory(state, {
             kind: 'callup',
             slot,
@@ -1073,40 +860,18 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
         covered.add(injury.player.playerId);
         addReplacement(team.teamId, injury.player.playerId, signed.player.playerId);
         signedPlayerIds.add(signed.player.playerId);
-        pushSigningLog({
-          state,
-          arm: 'living',
-          slot,
-          teamId: team.teamId,
-          teamName: team.displayName,
-          signed,
-          role: need,
-          timeline: plan.timeline,
-          gmPersonality: gm,
-          fillKind: 'injury-cover',
-          injury,
-          waivedPlayerName: waivedName,
-          why: `${UNIVERSE_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gm)}) signs ${signed.player.displayName} as a ${UNIVERSE_PLAYER_ROLE_LABELS[need]} (fit ${bestFa.score.toFixed(0)}) to replace ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G)${waivedName === null ? '' : `; waives ${waivedName} to open the slot`}`,
-          story: {
-            headline: `${signed.player.displayName} signs with ${team.displayName}`,
-            detail: `${signed.player.displayName} signed as a ${UNIVERSE_PLAYER_ROLE_LABELS[need]} to replace ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G)${waivedName === null ? '' : `; ${waivedName} was waived to open the slot`}.`,
-            key: `signing:${team.teamId}:${signed.player.playerId}:${injury.player.playerId}`,
-          },
+        recordSigningStory(state, slot, team.teamId, team.displayName, signed, {
+          headline: `${signed.player.displayName} signs with ${team.displayName}`,
+          detail: `${signed.player.displayName} signed as a ${UNIVERSE_PLAYER_ROLE_LABELS[need]} to replace ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G)${waivedName === null ? '' : `; ${waivedName} was waived to open the slot`}.`,
+          key: `signing:${team.teamId}:${signed.player.playerId}:${injury.player.playerId}`,
         });
       }
     }
   };
 
-  const bossFightEnabled = (): boolean => mode === 'living' && flags.pivots && (flags.rest || flags.rotations);
-
-  const updateBossMatchups = (state: UniverseState, slot: number, fixtures: readonly SeasonScheduleGame[]): void => {
+  const updateBossMatchups = (state: UniverseState, fixtures: readonly SeasonScheduleGame[]): void => {
     bossTeams = new Set<string>();
     bossOpponentByTeam.clear();
-    const pairs: Array<{ bossTeamId: string; rivalTeamId: string }> = [];
-    if (!bossFightEnabled()) {
-      bossPairsBySlot.delete(slot);
-      return;
-    }
     const standings = computeUniverseStandings(state);
     for (const row of [...standings.east, ...standings.west]) {
       const games = row.wins + row.losses;
@@ -1117,21 +882,16 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
       const awayBoss = bossTeams.has(fixture.awayTeamId);
       if (homeBoss && !awayBoss) {
         bossOpponentByTeam.set(fixture.awayTeamId, fixture.homeTeamId);
-        pairs.push({ bossTeamId: fixture.homeTeamId, rivalTeamId: fixture.awayTeamId });
       } else if (awayBoss && !homeBoss) {
         bossOpponentByTeam.set(fixture.homeTeamId, fixture.awayTeamId);
-        pairs.push({ bossTeamId: fixture.awayTeamId, rivalTeamId: fixture.homeTeamId });
       }
     }
-    bossPairsBySlot.set(slot, pairs);
-    log.bossFightGames += pairs.length;
   };
 
   const applyBossFightBoost = (state: UniverseState): void => {
-    if (!bossFightEnabled()) return;
     for (const rivalTeamId of bossOpponentByTeam.keys()) {
       if (bossTeams.has(rivalTeamId)) continue;
-      if (!includeUserTeamAsAi && rivalTeamId === state.userTeamId) continue;
+      if (rivalTeamId === state.userTeamId) continue;
       const rotation = sortedByOverall(teamRoster(state, rivalTeamId)).slice(0, 8);
       for (const player of rotation) {
         const health = injuryEntry(state, rivalTeamId, player.playerId);
@@ -1143,7 +903,6 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
   };
 
   const applyLivingRest = (state: UniverseState, slot: number, fixtures: readonly SeasonScheduleGame[]): void => {
-    if (!flags.rest) return;
     const teams = [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
     const standings = computeUniverseStandings(state);
     const rowByTeam = new Map([...standings.east, ...standings.west].map((row) => [row.teamId, row] as const));
@@ -1355,7 +1114,7 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
         lastRestSlotByPlayer.set(target.player.playerId, slot);
         const isStarRest = target.star && target.kind === 'rest';
         const controversy = isStarRest && (marquee || starRestCount >= 2);
-        const heat: UniverseExperimentRestEvent['heat'] = isStarRest
+        const heat: 'quiet' | 'notable' | 'prime-time' = isStarRest
           ? controversy
             ? 'prime-time'
             : notableStarRest
@@ -1371,30 +1130,6 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
             : '';
         const opponentName = teamNameOf(state, opponentTeamId);
         const restWhy = `${UNIVERSE_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gmOf(state, team.teamId))}): ${target.reason} vs ${opponentName}${heatTag}`;
-        log.rests.push({
-          kind: target.kind,
-          arm: 'living',
-          slot,
-          teamId: team.teamId,
-          teamName: team.displayName,
-          playerId: target.player.playerId,
-          playerName: target.player.displayName,
-          age: target.player.age,
-          overall: Math.round(target.player.summaryRatings.overallRating),
-          reason: target.reason,
-          backToBack: target.backToBack,
-          star: target.star,
-          controversy,
-          opponentTeamId,
-          opponentName,
-          opponentSeed: opponentGames >= 10 && opponentRow !== undefined ? opponentRow.seed : null,
-          opponentWinPct: opponentGames >= 10 && opponentRow !== undefined ? round1(opponentRow.winPct) : null,
-          marquee,
-          heat,
-          timeline: plan.timeline,
-          gmPersonality: gmOf(state, team.teamId),
-          why: restWhy,
-        });
         if (target.kind === 'shutdown' || (isStarRest && (marquee || controversy))) {
           recordLeagueStory(state, {
             kind: target.kind,
@@ -1415,93 +1150,8 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
     }
   };
 
-  const baselineAfterSlotTrades = (state: UniverseState, slot: number): { offersCreated: number } => {
-    const outcome = runProactiveAiTrades(state, slot, { includeUserTeamAsAi: true, skipIncomingOffers: true });
-    for (const tx of state.leagueTransactions) {
-      if (seenTransactions.has(tx.transactionId)) continue;
-      seenTransactions.add(tx.transactionId);
-      const participantIds: string[] = [tx.teamAId, tx.teamBId];
-      if (tx.teamCId !== null) participantIds.push(tx.teamCId);
-      const outgoingByTeam = new Map<string, { playerNames: string[]; assetLabels: string[] }>();
-      outgoingByTeam.set(tx.teamAId, { playerNames: tx.teamAOutgoingPlayerNames, assetLabels: tx.teamAOutgoingAssetLabels });
-      outgoingByTeam.set(tx.teamBId, { playerNames: tx.teamBOutgoingPlayerNames, assetLabels: tx.teamBOutgoingAssetLabels });
-      if (tx.teamCId !== null) {
-        outgoingByTeam.set(tx.teamCId, { playerNames: tx.teamCOutgoingPlayerNames, assetLabels: tx.teamCOutgoingAssetLabels });
-      }
-      const sides: UniverseExperimentTradeSide[] = participantIds.map((teamId) => {
-        const teamName = teamId === tx.teamAId ? tx.teamAName : teamId === tx.teamBId ? tx.teamBName : (tx.teamCName ?? teamId);
-        const outgoing = outgoingByTeam.get(teamId) ?? { playerNames: [], assetLabels: [] };
-        const incomingPlayerNames: string[] = [];
-        const incomingAssets: string[] = [];
-        for (const otherId of participantIds) {
-          if (otherId === teamId) continue;
-          const other = outgoingByTeam.get(otherId);
-          if (other === undefined) continue;
-          incomingPlayerNames.push(...other.playerNames);
-          incomingAssets.push(...other.assetLabels);
-        }
-        const outgoingPlayers = outgoing.playerNames.map((name) => {
-          const player = findPlayerByName(state, name);
-          return player === undefined
-            ? { playerId: null, displayName: name, age: null, overall: null, role: null }
-            : playerSnapshot(player);
-        });
-        const incomingPlayers = incomingPlayerNames.map((name) => {
-          const player = findPlayerByName(state, name);
-          return player === undefined
-            ? { playerId: null, displayName: name, age: null, overall: null, role: null }
-            : playerSnapshot(player);
-        });
-        const record = teamRecordFromGames(state, teamId);
-        let role: UniverseExperimentTradeSide['role'] = 'other';
-        const bestOverall = (players: readonly UniverseExperimentPlayerSnapshot[]): number =>
-          players.reduce((best, player) => Math.max(best, player.overall ?? 0), 0);
-        if (outgoing.assetLabels.length > 0 && incomingAssets.length === 0) {
-          role = 'buyer';
-        } else if (incomingAssets.length > 0 && outgoing.assetLabels.length === 0) {
-          role = 'seller';
-        } else if (incomingPlayers.length > 0 && outgoing.playerNames.length === 0) {
-          role = 'buyer';
-        } else if (outgoing.playerNames.length > 0 && incomingPlayers.length === 0) {
-          role = 'seller';
-        } else if (incomingPlayers.length > 0 && outgoing.playerNames.length > 0) {
-          const incomingBest = bestOverall(incomingPlayers);
-          const outgoingBest = bestOverall(outgoingPlayers);
-          if (incomingBest > outgoingBest + 1) role = 'buyer';
-          else if (outgoingBest > incomingBest + 1) role = 'seller';
-        }
-        return {
-          teamId,
-          teamName,
-          gmPersonality: gmOf(state, teamId),
-          timeline: null,
-          role,
-          outgoingPlayers,
-          outgoingAssets: [...outgoing.assetLabels],
-          incomingPlayers,
-          incomingAssets,
-          wins: record.wins,
-          losses: record.losses,
-        };
-      });
-      log.trades.push({
-        kind: 'trade',
-        arm: 'baseline',
-        slot: tx.slot ?? slot,
-        window: tradeWindowForSlot(slot, deadline),
-        summary: tx.summary,
-        why: tx.summary,
-        sides,
-        proposal: null,
-        legal: true,
-        panicUpgrade: false,
-      });
-    }
-    return { offersCreated: outcome.offersCreated };
-  };
-
   const livingAfterSlotTrades = (state: UniverseState, slot: number): void => {
-    if (!flags.trades || !checkpoints.has(slot)) return;
+    if (!checkpoints.has(slot)) return;
     const window = tradeWindowForSlot(slot, deadline);
     const maxPerSlot = window === 'early' ? 1 : window === 'ramp-up' ? 1 : 2;
     const totalCap = 16;
@@ -1535,7 +1185,7 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
       const buyers = new Map<string, UniverseTeamSeasonPlan>();
       const sellers: Array<{ plan: UniverseTeamSeasonPlan; gm: TradeGmPersonality }> = [];
       for (const team of state.teams) {
-        if (!includeUserTeamAsAi && team.teamId === state.userTeamId) continue;
+        if (team.teamId === state.userTeamId) continue;
         const plan = plansNow.get(team.teamId);
         if (plan === undefined) continue;
         const tradeCount = teamTradeCounts.get(team.teamId) ?? 0;
@@ -1561,7 +1211,7 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
       const demandStars: Array<{ player: UniversePlayer; teamId: string; moraleDriven: boolean }> = [];
       const moraleContext = buildUniverseMoraleContext(state);
       for (const team of state.teams) {
-        if (!includeUserTeamAsAi && team.teamId === state.userTeamId) continue;
+        if (team.teamId === state.userTeamId) continue;
         if ((teamTradeCounts.get(team.teamId) ?? 0) >= 3) continue;
         const moraleDemandIds = new Set(
           evaluateUniverseMoraleWithContext(moraleContext, team.teamId).publicDemands.map((assessment) => assessment.playerId),
@@ -1829,15 +1479,6 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
         const outgoingFromBuyer = buyerSide.playerIds
           .map((playerId) => index.playerById.get(playerId))
           .filter((player): player is NonNullable<typeof player> => player !== undefined);
-        const targetFull = state.players.find((player) => player.playerId === target.player.playerId) ?? target.player;
-        const sellerRecord = teamRecordFromGames(state, sellerTeamId);
-        const buyerRecord = teamRecordFromGames(state, buyerId);
-        const sellerOutgoingPlayers = outgoingFromSeller.map((player) => {
-          const full = state.players.find((entry) => entry.playerId === player.playerId);
-          return full === undefined
-            ? { playerId: player.playerId, displayName: player.displayName, age: player.age, overall: player.overall, role: null }
-            : playerSnapshot(full);
-        });
         const buyerOutgoingPlayers = outgoingFromBuyer.map((player) => {
           const full = state.players.find((entry) => entry.playerId === player.playerId);
           return full === undefined
@@ -1850,33 +1491,9 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
           const round = asset.round === 1 ? '1st' : '2nd';
           return `${String(asset.year)} ${round}-round ${asset.kind === 'swap' ? 'swap' : 'pick'} (${asset.protection})`;
         });
-        const buyerIncomingAssets = sellerSide.assetIds.map((assetId) => assetId);
-        const returnDesc = describeReturn(buyerOutgoingPlayers, sellerIncomingAssets);
-        const injuredNeed = injuryTradeNeedByTeam.get(buyerId);
-        const incomingRole = classifyUniversePlayerRole(targetFull);
-        const buyerRoleNote =
-          injuredNeed !== undefined
-            ? `fills ${UNIVERSE_PLAYER_ROLE_LABELS[incomingRole]} need after ${injuredNeed.player.displayName} injury (${String(injuredNeed.gamesOut)}G)`
-            : `${UNIVERSE_TEAM_TIMELINE_LABELS[buyerPlan.timeline]} adds ${UNIVERSE_PLAYER_ROLE_LABELS[incomingRole]} for ${window === 'early' ? 'season push' : 'stretch run'}`;
-        const sellerRoleNote = isDemandDeal
-          ? `${targetFull.demandStage === 'press-leak' ? 'Star trade pressure (leaked)' : 'Star trade demand'} (${gmLabel(sellerGm)}): ${targetFull.displayName} ${targetFull.demandStage === 'press-leak' ? 'trade request leaked' : 'asked out'}; cashes out for ${returnDesc}`
-          : sellerPlan.timeline === 'full-tank'
-            ? `Full Tank (${gmLabel(sellerGm)}) cashes out ${String(targetFull.age)}-year-old for ${returnDesc}`
-            : sellerPlan.timeline === 'soft-retool'
-              ? `Soft Retool (${gmLabel(sellerGm)}) moves veteran for ${returnDesc}`
-              : `Falling out of race; sells veteran for ${returnDesc}`;
-        const buyerDesperate = buyerPlan.gmPersonality === 'win-now-desperate' || buyerPlan.gmPersonality === 'chaos-gm';
-        const panicUpgrade =
-          buyerDesperate &&
-          window !== 'early' &&
-          (buyerRecord.wins / Math.max(1, buyerRecord.wins + buyerRecord.losses) < 0.58 ||
-            injuredNeed !== undefined ||
-            buyerPlan.timeline === 'stuck-in-the-middle');
-        const tradeTags = `${isDemandDeal ? '[STAR TRADE DEMAND] ' : ''}${injuredNeed !== undefined ? '[INJURY COVER] ' : ''}`;
-        const why = `${tradeTags}${sellerRoleNote}; ${buyerRoleNote}${panicUpgrade ? ' (PANIC UPGRADE)' : ''}`.slice(0, 320);
         const summary = `${teamNameOf(state, sellerTeamId)} send ${outgoingFromSeller
           .map((player) => player.displayName)
-          .join(' + ')} to ${teamNameOf(state, buyerId)} for ${returnDesc}`.slice(0, 320);
+          .join(' + ')} to ${teamNameOf(state, buyerId)} for ${describeReturn(buyerOutgoingPlayers, sellerIncomingAssets)}`.slice(0, 320);
         const applied = _executeAiTrade(state, proposal, slot, summary, { demandDriven: isDemandDeal });
         if (!applied) continue;
         const pairKey = [sellerTeamId, buyerId].sort().join('|');
@@ -1887,46 +1504,7 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
         teamTradeCounts.set(sellerTeamId, (teamTradeCounts.get(sellerTeamId) ?? 0) + 1);
         teamTradeCounts.set(buyerId, (teamTradeCounts.get(buyerId) ?? 0) + 1);
         seasonTradeCount += 1;
-        const sellerSideEvent: UniverseExperimentTradeSide = {
-          teamId: sellerTeamId,
-          teamName: teamNameOf(state, sellerTeamId),
-          gmPersonality: sellerGm,
-          timeline: sellerPlan.timeline,
-          role: 'seller',
-          outgoingPlayers: sellerOutgoingPlayers,
-          outgoingAssets: [],
-          incomingPlayers: buyerOutgoingPlayers,
-          incomingAssets: sellerIncomingAssets,
-          wins: sellerRecord.wins,
-          losses: sellerRecord.losses,
-        };
-        const buyerSideEvent: UniverseExperimentTradeSide = {
-          teamId: buyerId,
-          teamName: teamNameOf(state, buyerId),
-          gmPersonality: buyerPlan.gmPersonality,
-          timeline: buyerPlan.timeline,
-          role: 'buyer',
-          outgoingPlayers: buyerOutgoingPlayers,
-          outgoingAssets: sellerIncomingAssets,
-          incomingPlayers: sellerOutgoingPlayers,
-          incomingAssets: buyerIncomingAssets,
-          wins: buyerRecord.wins,
-          losses: buyerRecord.losses,
-        };
-        log.trades.push({
-          kind: 'trade',
-          arm: 'living',
-          slot,
-          window,
-          summary,
-          why,
-          sides: [sellerSideEvent, buyerSideEvent],
-          proposal,
-          legal: true,
-          panicUpgrade,
-          demandDriven: isDemandDeal,
-          injuryCover: injuredNeed !== undefined,
-        });
+        hasExecutedTrade = true;
         executed = true;
         break;
       }
@@ -1937,72 +1515,35 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
   const runtime: UniverseAiExperimentRuntime = {
     mode,
     flags,
-    log,
     baseTimelines,
     initialTalentRanks,
-    allTeamsAi: includeUserTeamAsAi,
+    allTeamsAi: false,
     skipDefaultAiMarket: true,
     beforeSlot(state, slot, phase) {
       if (phase !== 'regular') return;
-      if (mode === 'baseline') {
-        queueFillBaseline(state, slot);
-        baselineInjuryCover(state, slot);
-        return;
-      }
       refreshPlans(state, slot);
       livingRosterMoves(state, slot);
       refreshPlans(state, slot);
       const fixtures = fixturesBySlot.get(slot) ?? [];
-      updateBossMatchups(state, slot, fixtures);
+      updateBossMatchups(state, fixtures);
       applyLivingRest(state, slot, fixtures);
       applyBossFightBoost(state);
-      for (const team of state.teams) {
-        const plan = plans.get(team.teamId);
-        if (plan === undefined) continue;
-        log.trainingCounters.teamSlotsByIntensity[plan.trainingIntensity] += 1;
-        if (plan.trainingFocus !== null) {
-          log.trainingCounters.teamSlotsByFocus[plan.trainingFocus] += 1;
-        }
-      }
       persistStateSnapshot(state);
     },
     afterSlot(state, slot, phase) {
       if (phase !== 'regular') return;
-      if (mode === 'baseline') {
-        baselineAfterSlotTrades(state, slot);
-        return;
-      }
-      const bossPairs = bossPairsBySlot.get(slot) ?? [];
-      if (bossPairs.length > 0) {
-        const slotGames = state.season.games.filter((game) => game.phase === 'regular' && game.slot === slot);
-        for (const pair of bossPairs) {
-          const game = slotGames.find(
-            (candidate) =>
-              (candidate.homeTeamId === pair.bossTeamId && candidate.awayTeamId === pair.rivalTeamId) ||
-              (candidate.awayTeamId === pair.bossTeamId && candidate.homeTeamId === pair.rivalTeamId),
-          );
-          if (game === undefined) continue;
-          const bossHome = game.homeTeamId === pair.bossTeamId;
-          const bossPoints = bossHome ? game.homePoints : game.awayPoints;
-          const rivalPoints = bossHome ? game.awayPoints : game.homePoints;
-          if (rivalPoints > bossPoints) log.bossUpsets += 1;
-        }
-        bossPairsBySlot.delete(slot);
-      }
       refreshPlans(state, slot);
       livingAfterSlotTrades(state, slot);
-      if (log.trades.length > 0) refreshPlans(state, slot);
-      if (!includeUserTeamAsAi && flags.trades) {
-        // Living trades execute at checkpoints below; the rumor mill runs
-        // daily so those deals (and plenty of fizzles) have been whispered
-        // about long before they close.
-        runProactiveAiTrades(state, slot, { onlyOffers: true, rumorsOnly: true });
-      }
+      if (hasExecutedTrade) refreshPlans(state, slot);
+      // Living trades execute at checkpoints below; the rumor mill runs
+      // daily so those deals (and plenty of fizzles) have been whispered
+      // about long before they close.
+      runProactiveAiTrades(state, slot, { onlyOffers: true, rumorsOnly: true });
       persistStateSnapshot(state);
     },
     gameExperimentFor() {
       return {
-        applyToUser: includeUserTeamAsAi,
+        applyToUser: false,
         rotationFor: (request) => {
           const plan = runtime.rotationPlanFor(request.state, request.teamId, request.eligible, request.dayOffset, request.teamHealth);
           if (plan === null) return null;
@@ -2011,7 +1552,6 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
       };
     },
     trainingPlanFor(request) {
-      if (mode !== 'living' || !flags.training) return null;
       const plan = plans.get(request.teamId);
       if (plan === undefined) return null;
       const focus = plan.trainingFocus;
@@ -2020,10 +1560,8 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
       return { intensity: plan.trainingIntensity, focusFamily, developmentFocus: plan.developmentPlayerId === request.player.playerId };
     },
     rotationPlanFor(state, teamId, eligible, dayOffset, teamHealth) {
-      if (mode !== 'living' || !flags.rotations) return null;
       const plan = plans.get(teamId);
       if (plan === undefined) return null;
-      void state;
       void dayOffset;
       void teamHealth;
       const available = sortedByOverall(eligible);
@@ -2246,11 +1784,9 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
       return { starters, selected: selectedPlayers, minuteTargets };
     },
     trainingIntensityFor(teamId) {
-      if (mode !== 'living' || !flags.training) return null;
       return plans.get(teamId)?.trainingIntensity ?? null;
     },
     injuryRiskScaleFor(teamId) {
-      if (mode !== 'living' || !flags.rest) return null;
       const plan = plans.get(teamId);
       if (plan === undefined) return null;
       return plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful' ? 0.74 : null;
@@ -2264,22 +1800,4 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
   };
 
   return runtime;
-}
-
-/**
- * In-game living-AI driver: manages the other franchises while the player's
- * team remains user-controlled across standard Hot Seat, Franchise, and
- * Fantasy Draft runs (including legacy saves with no explicit variant).
- * State is persisted on `state.livingAi` so reloads resume the same league
- * story.
- */
-export function createUniverseFranchiseAiDriver(initialState: UniverseState): UniverseAiExperimentRuntime | null {
-  return createUniverseAiExperiment({
-    initialState,
-    mode: 'living',
-    flags: DEFAULT_UNIVERSE_LIVING_AI_FLAGS,
-    includeUserTeamAsAi: false,
-    persistSnapshot: true,
-    snapshot: initialState.livingAi ?? null,
-  });
 }
