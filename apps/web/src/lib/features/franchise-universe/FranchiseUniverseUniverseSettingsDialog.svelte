@@ -156,7 +156,7 @@
   function resetAll(): void {
     if (busy || applying) return;
     const next = { ...draft };
-    for (const definition of editableDefinitions) next[definition.key] = definition.default;
+    for (const definition of resettableDefinitions) next[definition.key] = definition.default;
     draft = next;
     applyError = null;
   }
@@ -244,7 +244,10 @@
             {@const dependencyDisabled = isDependencyDisabled(definition)}
             {@const changed = value !== snapshot[definition.key]}
             {@const atDefault = value === definition.default}
-            {@const stopLabel = definition.key === 'historyDrift' && mode === 'save' && !historyKnown ? 'Unknown' : labelForUniverseSettingValue(definition, value)}
+            {@const stopLabel =
+              definition.key === 'historyDrift' && mode === 'save' && !historyKnown
+                ? 'Unknown'
+                : labelForUniverseSettingValue(definition, value)}
             {@const progress = ((value - definition.min) / (definition.max - definition.min)) * 100}
             <div
               class="us-row"
@@ -342,7 +345,7 @@
   {#snippet footer()}
     <span class="us-footer-hint" aria-live="polite">{footerHint}</span>
     <span class="us-footer-actions">
-      <Button size="sm" tone="ghost" disabled={busy || applying || editableAtDefaults} onclick={resetAll}>
+      <Button size="sm" tone="ghost" disabled={busy || applying || resettableAtDefaults} onclick={resetAll}>
         <RotateCcw size={14} aria-hidden="true" /> Reset all
       </Button>
       <Button size="sm" tone="secondary" disabled={applying} onclick={() => onOpenChange(false)}>Cancel</Button>

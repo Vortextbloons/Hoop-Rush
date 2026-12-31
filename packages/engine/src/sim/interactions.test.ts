@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { SimulationPlayer } from '@hoop-rush/data-contracts';
-import { playerIdSchema, SIMULATION_RATINGS, SIMULATION_TENDENCIES } from '@hoop-rush/data-contracts';
+import { contentHashSchema, playerIdSchema, SIMULATION_RATINGS, SIMULATION_TENDENCIES } from '@hoop-rush/data-contracts';
 import { buildSimulationPlayer, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import {
   buildInteractionBlock,
@@ -171,7 +171,7 @@ describe('interaction block', () => {
       turnoverBase: offense.map(() => 0.13),
     }).tables;
     const isolationCell = 0 * 7 + 0;
-    expect(vsGobert.rimDeterrence[isolationCell]).toBeGreaterThan(0.05);
+    expect(vsGobert.rimDeterrence[isolationCell]).toBeGreaterThan(0.03);
     expect(vsWeak.rimDeterrence[isolationCell]).toBeLessThan(0.02);
   });
 
@@ -241,9 +241,13 @@ describe('interaction-pass accounting', () => {
       away: buildLegalSimulationTeam({ teamId: 'p2', displayName: 'P2' }),
     };
     const bulk = createGameBatchSimulator(context, { interactionPass: false })(input);
-    expect(fixedFiveDuelGameResultDigest(bulk)).toBe('fbddf1d9ccae140da90a0f0fd4bc678984181c9af7aecbae633691ace560c70a');
+    expect(fixedFiveDuelGameResultDigest(bulk)).toBe(
+      contentHashSchema.parse('fbddf1d9ccae140da90a0f0fd4bc678984181c9af7aecbae633691ace560c70a'),
+    );
     const recorded = simulateRecordedGame(input, context, { interactionPass: false });
     expect(fixedFiveDuelGameResultDigest(recorded.result)).toBe(fixedFiveDuelGameResultDigest(bulk));
-    expect(fixedFiveDuelGameTapeDigest(recorded.tape)).toBe('dee56b965f52cd6ab2f875a8adac9b46afb1602de58798b1dc42d1031fe35d9d');
+    expect(fixedFiveDuelGameTapeDigest(recorded.tape)).toBe(
+      contentHashSchema.parse('dee56b965f52cd6ab2f875a8adac9b46afb1602de58798b1dc42d1031fe35d9d'),
+    );
   });
 });

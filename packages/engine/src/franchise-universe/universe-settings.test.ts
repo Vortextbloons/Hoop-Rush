@@ -13,6 +13,7 @@ import {
   universeSettingDefinitionFor,
   universeSettingsPatchSchema,
   universeSettingsSchema,
+  universeSettingsStorageSchema,
   universeSetupSchema,
   universeStateSchema,
   type Seed,
@@ -33,6 +34,7 @@ import {
   historyDriftCoefficients,
   resolvePlayerDestiny,
   resolveUniverseSettings,
+  runProactiveAiTrades,
   resolveUniverseSettingsForSetup,
   universeFatigueStrainScale,
   universeHealthSettingsOf,
@@ -341,6 +343,83 @@ describe('history drift', () => {
     }
   });
 
+  test('pinned pre-change fixture outcomes at the legacy stops', () => {
+    // Literal expectations captured from the legacy resolver's behavior:
+    // these guard the stops against future refactors in a way that
+    // comparing two new-code paths cannot.
+    const arcOf = (playerId: string, ovrs: readonly number[]): CareerArc => ({
+      playerId: playerIdSchema.parse(playerId),
+      seasons: ovrs.map((ovr, index) => ({ seasonYear: 2019 + index, ovr, gamesPlayed: 70, minutesPerGame: 30 })),
+    });
+    const riser = [70, 74, 79, 84, 86, 85];
+    // Anchored at True History: peak-year ceiling is the player's own overall.
+    expect(
+      resolvePlayerDestiny({
+        runSeed: RUN_SEED,
+        playerId: playerIdSchema.parse('arc-player-0'),
+        age: 21,
+        overall: 72,
+        seasonYear: 2023,
+        arc: arcOf('arc-player-0', riser),
+        historyDrift: 0,
+      }),
+    ).toEqual({
+      trajectory: 'Late Bloomer',
+      potentialOverall: 72,
+      boomOrBustOutcome: null,
+      hiddenArc: 'Late Bloomer',
+      destinyWeight: 0.9,
+      leap: false,
+    });
+    // Unanchored at True History: legacy float formula potential is preserved exactly.
+    expect(
+      resolvePlayerDestiny({
+        runSeed: RUN_SEED,
+        playerId: playerIdSchema.parse('arc-player'),
+        age: 21,
+        overall: 72,
+        seasonYear: 2023,
+        arc: arcOf('arc-player', riser),
+        historyDrift: 0,
+      }).potentialOverall,
+    ).toBe(79.77047450200841);
+    // Alternate Timeline tempers and rounds that same formula.
+    expect(
+      resolvePlayerDestiny({
+        runSeed: RUN_SEED,
+        playerId: playerIdSchema.parse('arc-player'),
+        age: 21,
+        overall: 72,
+        seasonYear: 2023,
+        arc: arcOf('arc-player', riser),
+        historyDrift: 50,
+      }),
+    ).toEqual({ trajectory: 'Steady', potentialOverall: 76, boomOrBustOutcome: null, hiddenArc: null, destinyWeight: 0, leap: false });
+    // Post-peak veteran at True History keeps the float formula potential.
+    expect(
+      resolvePlayerDestiny({
+        runSeed: RUN_SEED,
+        playerId: playerIdSchema.parse('arc-player'),
+        age: 31,
+        overall: 82,
+        seasonYear: 2026,
+        arc: arcOf('arc-player', [78, 84, 88, 87, 84, 81]),
+        historyDrift: 0,
+      }).potentialOverall,
+    ).toBe(82.2551186255021);
+    // Wild Card with no arc is the untouched legacy formula.
+    expect(
+      resolvePlayerDestiny({
+        runSeed: RUN_SEED,
+        playerId: playerIdSchema.parse('arc-player'),
+        age: 27,
+        overall: 79,
+        seasonYear: 2024,
+        historyDrift: 100,
+      }).potentialOverall,
+    ).toBe(79.2551186255021);
+  });
+
   test('anchor rate on a fixed cohort falls as drift rises', () => {
     const arc: CareerArc = {
       playerId: playerIdSchema.parse('cohort-arc'),
@@ -572,6 +651,52 @@ describe('health rules', () => {
     }
     expect([...normal.values()].some((value) => value > 0)).toBe(true);
   });
+
+  test('all health extremes combined still simulate cleanly with injuries and fatigue', () => {
+    const state = buildLeague();
+    state.universeSettings = {
+      ...UNIVERSE_DEFAULT_SETTINGS,
+      injuryFrequency: 150,
+      injurySeverity: 100,
+      injuryDuration: 100,
+      fatigueAccumulation: 100,
+    };
+    const schedule = scheduleForState(state);
+    for (let i = 0; i < 8; i += 1) {
+      const fixture = must(
+        schedule.find(
+          (g) => g.slot > state.season.completedRegularSlots && (g.homeTeamId === state.userTeamId || g.awayTeamId === state.userTeamId),
+        ),
+        'user fixture',
+      );
+      simulateUniverseGame(
+        state,
+        {
+          gameId: fixture.gameId,
+          phase: 'regular',
+          slot: fixture.slot,
+          round: null,
+          seriesId: null,
+          gameOrdinal: null,
+          dayOffset: fixture.dayOffset,
+          homeTeamId: fixture.homeTeamId,
+          awayTeamId: fixture.awayTeamId,
+        },
+        DEFAULT_ERA_SIM_PROFILE,
+        createEngineContext(),
+      );
+      state.season.completedRegularSlots = fixture.slot;
+    }
+    expect(state.season.games).toHaveLength(8);
+    expect(state.status).toBe('active');
+    expect(state.injuryEvents.length).toBeGreaterThan(0);
+    const maxFatigue = Math.max(
+      0,
+      ...Object.values(state.season.health).flatMap((team) => Object.values(team.players).map((entry) => entry.fatigue)),
+    );
+    expect(maxFatigue).toBeGreaterThan(50);
+    expect(universeStateSchema.parse(state)).toEqual(state);
+  });
 });
 
 describe('incoming trade offers', () => {
@@ -589,6 +714,24 @@ describe('incoming trade offers', () => {
     }
     expect(universeIncomingOfferChance(0.05, 75)).toBeCloseTo(0.125, 12);
     expect(universeIncomingOfferChance(0.05, 25)).toBeCloseTo(0.025, 12);
+  });
+
+  test('delivered offers across a matched season rise with the slider and vanish at zero', () => {
+    const deliveredAt = (incomingTradeOffers: number): number => {
+      const state = buildLeague();
+      state.universeSettings = { ...UNIVERSE_DEFAULT_SETTINGS, incomingTradeOffers };
+      let delivered = 0;
+      for (let slot = 1; slot <= state.header.tradeDeadlineSlot; slot += 1) {
+        delivered += runProactiveAiTrades(state, slot, { onlyOffers: true }).offersCreated;
+      }
+      return delivered;
+    };
+    const none = deliveredAt(0);
+    const normal = deliveredAt(50);
+    const max = deliveredAt(100);
+    expect(none).toBe(0);
+    expect(normal).toBeGreaterThan(0);
+    expect(max).toBeGreaterThan(normal);
   });
 });
 
@@ -719,13 +862,165 @@ describe('settings commands', () => {
     ).toThrow();
   });
 
-  test('a settings edit on a legacy save materializes the full resolved rules', () => {
+  test('a settings edit on a legacy save materializes editable rules but preserves unknown history', () => {
     const state = buildLeague();
     state.healthSettings = { injuryFrequency: 0, trainingStaffQuality: 'advanced' };
     const edited = apply(state, { type: 'set-hot-seat-universe-settings', settings: { fatigueAccumulation: 75 } });
     expect(edited.result.status).toBe('accepted');
-    expect(edited.state.universeSettings).toEqual({ ...UNIVERSE_DEFAULT_SETTINGS, injuryFrequency: 0, fatigueAccumulation: 75 });
+    // History was never recorded on this save: it stays absent in storage
+    // rather than being materialized as a fictional recorded drift.
+    expect(edited.state.universeSettings?.historyDrift).toBeUndefined();
+    expect(edited.state.universeSettings?.fatigueAccumulation).toBe(75);
+    expect(edited.state.universeSettings?.injuryFrequency).toBe(0);
     expect(edited.state.healthSettings).toEqual({ injuryFrequency: 0, trainingStaffQuality: 'advanced' });
-    expect(universeHistoryDriftOf(edited.state)).toBe(UNIVERSE_DEFAULT_SETTINGS.historyDrift);
+    expect(universeHistoryDriftOf(edited.state)).toBeNull();
+    expect(resolveUniverseSettings(edited.state).historyDriftKnown).toBe(false);
+
+    // The legacy health command follows the same rule.
+    const legacyEdited = apply(edited.state, { type: 'set-hot-seat-health-settings', injuryFrequency: 30 });
+    expect(legacyEdited.result.status).toBe('accepted');
+    expect(legacyEdited.state.universeSettings?.historyDrift).toBeUndefined();
+    expect(resolveUniverseSettings(legacyEdited.state).historyDriftKnown).toBe(false);
+    expect(universeSettingsOf(legacyEdited.state).injuryFrequency).toBe(30);
+
+    // And the unknown status survives a save/reload-shaped round trip.
+    const reloaded = universeStateSchema.parse(JSON.parse(JSON.stringify(legacyEdited.state)) as UniverseState);
+    expect(reloaded.universeSettings?.historyDrift).toBeUndefined();
+    expect(resolveUniverseSettings(reloaded).historyDriftKnown).toBe(false);
+    expect(universeHistoryDriftOf(reloaded)).toBeNull();
+  });
+});
+
+describe('settings storage compatibility, isolation, and rollover', () => {
+  test('persisted schema accepts partial objects (future sliders) and resolution fills registry defaults', () => {
+    expect(universeSettingsStorageSchema.safeParse({}).success).toBe(true);
+    expect(universeSettingsStorageSchema.safeParse({ injuryFrequency: 0 }).success).toBe(true);
+    expect(universeSettingsStorageSchema.safeParse({ bogus: 1 }).success).toBe(false);
+    expect(universeSettingsStorageSchema.safeParse({ fatigueAccumulation: 101 }).success).toBe(false);
+
+    const state = buildLeague();
+    state.universeSettings = { injuryFrequency: 0 };
+    const parsed = universeStateSchema.parse(structuredClone(state));
+    expect(parsed.universeSettings).toEqual({ injuryFrequency: 0 });
+    expect(resolveUniverseSettings(parsed)).toEqual({
+      values: { ...UNIVERSE_DEFAULT_SETTINGS, injuryFrequency: 0 },
+      historyDriftKnown: false,
+    });
+
+    // A save written before a field existed resolves that field to its default.
+    const older = structuredClone(state);
+    older.universeSettings = { ...UNIVERSE_DEFAULT_SETTINGS, injuryFrequency: 90 };
+    delete older.universeSettings.fatigueAccumulation;
+    delete older.universeSettings.historyDrift;
+    const reparsed = universeStateSchema.parse(older);
+    expect(universeSettingsOf(reparsed).fatigueAccumulation).toBe(UNIVERSE_DEFAULT_SETTINGS.fatigueAccumulation);
+    expect(universeSettingsOf(reparsed).injuryFrequency).toBe(90);
+    expect(resolveUniverseSettings(reparsed).historyDriftKnown).toBe(false);
+  });
+
+  test('custom values survive a reload-shaped round trip and stay isolated per save slot', () => {
+    const catalog = buildCatalog();
+    const makeState = (runId: string, fatigueAccumulation: number) =>
+      createUniverseState({
+        setup: universeSetupSchema.parse({
+          kind: 'franchise',
+          seasonKey: '2012-13',
+          userTeamId: 'thunder',
+          settings: { ...UNIVERSE_DEFAULT_SETTINGS, fatigueAccumulation, injuryFrequency: 70 },
+        }),
+        catalog,
+        runId,
+        runSeed: RUN_SEED,
+        nowIso: NOW,
+      });
+    const roundTrip = (state: UniverseState): UniverseState =>
+      universeStateSchema.parse(JSON.parse(JSON.stringify(state)) as UniverseState);
+
+    const a = roundTrip(makeState('run-iso-a', 10));
+    const b = roundTrip(makeState('run-iso-b', 90));
+    expect(a.universeSettings?.fatigueAccumulation).toBe(10);
+    expect(b.universeSettings?.fatigueAccumulation).toBe(90);
+    expect(universeSettingsOf(a).injuryFrequency).toBe(70);
+    expect(resolveUniverseSettings(a).historyDriftKnown).toBe(true);
+    expect(universeHistoryDriftOf(b)).toBe(UNIVERSE_DEFAULT_SETTINGS.historyDrift);
+  });
+
+  test('settings are retained through a full season rollover', () => {
+    const catalog = buildCatalog();
+    const env: UniverseCommandEnvironment = { ...ENV, historicalCatalog: catalog };
+    const applyEnv = (state: UniverseState, payload: Record<string, unknown>) =>
+      applyUniverseCommand(
+        state,
+        { ...payload, commandId: `cmd-roll-${String(state.revision + 1)}`, runId: state.runId, expectedRevision: state.revision } as never,
+        env,
+      );
+    const mustAccepted = (outcome: ReturnType<typeof applyEnv>): UniverseState => {
+      if (outcome.result.status !== 'accepted') {
+        throw new Error(`rollover command rejected: ${outcome.result.rejection?.message ?? 'unknown'}`);
+      }
+      return outcome.state;
+    };
+
+    let state = createUniverseState({
+      setup: universeSetupSchema.parse({
+        kind: 'franchise',
+        seasonKey: '2012-13',
+        userTeamId: 'thunder',
+        settings: { ...UNIVERSE_DEFAULT_SETTINGS, injuryFrequency: 70, fatigueAccumulation: 80 },
+      }),
+      catalog,
+      runId: 'run-rollover-settings',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    state = mustAccepted(applyEnv(state, { type: 'set-hot-seat-universe-settings', settings: { incomingTradeOffers: 90 } }));
+
+    // Synthesize a completed regular season, then run the real phase chain.
+    const userTeamId = state.userTeamId;
+    const opponent = must(
+      state.teams.find((team) => team.teamId !== userTeamId),
+      'opponent team',
+    ).teamId;
+    state.season.completedRegularSlots = 82;
+    state.season.games = Array.from({ length: 82 }, (_, index) => {
+      const slot = index + 1;
+      const userHome = slot % 2 === 0;
+      const userWon = slot <= 44;
+      return {
+        gameId: `synth-settings-${String(slot)}`,
+        phase: 'regular' as const,
+        slot,
+        round: null,
+        seriesId: null,
+        gameOrdinal: null,
+        dayOffset: slot * 3,
+        homeTeamId: userHome ? userTeamId : opponent,
+        awayTeamId: userHome ? opponent : userTeamId,
+        homePoints: userHome === userWon ? 108 : 98,
+        awayPoints: userHome === userWon ? 98 : 108,
+        overtimePeriods: 0,
+      };
+    });
+    state.phase = 'playoffs';
+    state.playoffs = null;
+
+    state = mustAccepted(applyEnv(state, { type: 'advance-hot-seat-playoffs', finish: true }));
+    state = mustAccepted(applyEnv(state, { type: 'run-hot-seat-draft' }));
+    state = mustAccepted(applyEnv(state, { type: 'advance-hot-seat-offseason' }));
+    if (state.phase === 'options-extensions-fa') {
+      state = mustAccepted(applyEnv(state, { type: 'advance-hot-seat-offseason' }));
+    }
+    state = mustAccepted(applyEnv(state, { type: 'advance-hot-seat-progression' }));
+    state = mustAccepted(applyEnv(state, { type: 'advance-hot-seat-next-season' }));
+
+    expect(state.seasonYear).toBe(2013);
+    expect(state.universeSettings).toEqual({
+      ...UNIVERSE_DEFAULT_SETTINGS,
+      injuryFrequency: 70,
+      fatigueAccumulation: 80,
+      incomingTradeOffers: 90,
+    });
+    expect(resolveUniverseSettings(state).historyDriftKnown).toBe(true);
+    expect(universeStateSchema.parse(state)).toEqual(state);
   });
 });

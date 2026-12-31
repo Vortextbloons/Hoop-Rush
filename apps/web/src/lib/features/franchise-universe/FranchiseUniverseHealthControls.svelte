@@ -128,23 +128,19 @@
   async function saveHealthPlan(): Promise<void> {
     if (controller.busy || !dirty) return;
     clearFeedback();
-    // Frequency saves through the Universe Settings command (the single
-    // owner of the value); staff quality keeps the team health command.
+    // One atomic health command carries both changes: its handler writes
+    // frequency through the Universe Settings owner, so the pair can never
+    // half-apply if a later save were to fail.
     const frequencyChanged = frequency !== savedSettings.injuryFrequency;
     const staffChanged = !staffControlled && staffQuality !== savedSettings.trainingStaffQuality;
-    let ok = true;
-    if (frequencyChanged) {
-      ok = await controller.dispatch(
-        { type: 'set-hot-seat-universe-settings', settings: { injuryFrequency: frequency } },
-        { busyLabel: 'Saving health settings…', successPrefix: 'Health settings saved.' },
-      );
-    }
-    if (ok && staffChanged) {
-      ok = await controller.dispatch(
-        { type: 'set-hot-seat-health-settings', trainingStaffQuality: effectiveStaffQuality },
-        { busyLabel: 'Saving health settings…', successPrefix: 'Health settings saved.' },
-      );
-    }
+    const ok = await controller.dispatch(
+      {
+        type: 'set-hot-seat-health-settings',
+        ...(frequencyChanged ? { injuryFrequency: frequency } : {}),
+        ...(staffChanged ? { trainingStaffQuality: effectiveStaffQuality } : {}),
+      },
+      { busyLabel: 'Saving health settings…', successPrefix: 'Health settings saved.' },
+    );
     if (ok) {
       planNotice = 'Health settings saved. They apply from your next game.';
       announcement = planNotice;

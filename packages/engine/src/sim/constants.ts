@@ -159,10 +159,10 @@ export const ENGINE_CONSTANTS = {
     // assisted-shot discount, risk selection) lift raw FG% several points;
     // this uniform make-probability offset restores the league mean while
     // preserving differential effects. League-scoped like the rest of the pass.
-    leagueMakeOffset: 0.024,
+    leagueMakeOffset: 0.03,
     // Extra rim-only offset: deterrence selection + baseline-block division
     // lift rim% more than other zones.
-    leagueRimMakeOffsetExtra: 0.008,
+    leagueRimMakeOffsetExtra: 0.024,
     paceFactorMin: 0.93,
     paceFactorMax: 1.09,
     adaptationStrength: 1,

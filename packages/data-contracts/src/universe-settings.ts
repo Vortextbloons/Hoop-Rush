@@ -217,10 +217,7 @@ export function labelForUniverseSettingValue(definition: UniverseSettingDefiniti
  * schemas are generated from it in declaration order.)
  */
 const settingsShape: Record<UniverseSettingKey, z.ZodNumber> = Object.fromEntries(
-  UNIVERSE_SETTING_DEFINITIONS.map((definition) => [
-    definition.key,
-    z.number().int().min(definition.min).max(definition.max),
-  ]),
+  UNIVERSE_SETTING_DEFINITIONS.map((definition) => [definition.key, z.number().int().min(definition.min).max(definition.max)]),
 ) as Record<UniverseSettingKey, z.ZodNumber>;
 
 /** Fully resolved run rules used at creation. Strict: unknown keys are rejected. */
