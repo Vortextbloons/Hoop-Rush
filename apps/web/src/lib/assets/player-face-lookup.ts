@@ -1,9 +1,5 @@
-import {
-  playerVersionId,
-  type PlayersIndex,
-  type PlayersIndexEntry,
-} from '@hoop-rush/data-contracts';
-import { getPlayersIndex } from '#lib/data.js';
+import { playerVersionId, type FaceIndexEntry } from '@hoop-rush/data-contracts';
+import { getFaceIndex, getPlayersIndex } from '#lib/data.js';
 import { cachedAssets } from './cached-assets.js';
 
 export interface PlayerFaceLookupQuery {
@@ -15,21 +11,23 @@ export interface PlayerFaceLookupQuery {
 }
 
 export interface PlayerFaceIndex {
-  readonly byVersion: ReadonlyMap<string, PlayersIndexEntry>;
-  readonly byPlayerId: ReadonlyMap<string, PlayersIndexEntry>;
-  readonly byDisplayName: ReadonlyMap<string, PlayersIndexEntry>;
-  readonly entries: readonly PlayersIndexEntry[];
+  readonly byVersion: ReadonlyMap<string, FaceIndexEntry>;
+  readonly byPlayerId: ReadonlyMap<string, FaceIndexEntry>;
+  readonly byDisplayName: ReadonlyMap<string, FaceIndexEntry>;
+  readonly entries: readonly FaceIndexEntry[];
 }
 
 export interface ResolvePlayerFaceOptions {
   readonly fallbackToDisplayName?: boolean;
 }
 
-export function playerFaceIndex(playersIndex: PlayersIndex): PlayerFaceIndex {
-  const byVersion = new Map<string, PlayersIndexEntry>();
-  const byPlayerId = new Map<string, PlayersIndexEntry>();
-  const byDisplayName = new Map<string, PlayersIndexEntry>();
-  for (const entry of playersIndex.players) {
+export function playerFaceIndex(input: {
+  readonly players: readonly FaceIndexEntry[];
+}): PlayerFaceIndex {
+  const byVersion = new Map<string, FaceIndexEntry>();
+  const byPlayerId = new Map<string, FaceIndexEntry>();
+  const byDisplayName = new Map<string, FaceIndexEntry>();
+  for (const entry of input.players) {
     const version = playerVersionId(
       entry.playerId,
       entry.franchiseId,
@@ -40,16 +38,38 @@ export function playerFaceIndex(playersIndex: PlayersIndex): PlayerFaceIndex {
     if (!byPlayerId.has(entry.playerId)) byPlayerId.set(entry.playerId, entry);
     if (!byDisplayName.has(entry.displayName)) byDisplayName.set(entry.displayName, entry);
   }
-  return { byVersion, byPlayerId, byDisplayName, entries: playersIndex.players };
+  return { byVersion, byPlayerId, byDisplayName, entries: input.players };
 }
 
-export const playerFaces = cachedAssets(async () => playerFaceIndex(await getPlayersIndex()));
+/**
+ * Photo lookup rides the slim face index (Dexie-cached), never the full
+ * 5MB players index. Manifests predating faceIndex fall back to slimming
+ * the full index in memory so older deployments keep working.
+ */
+export const playerFaces = cachedAssets(async (): Promise<PlayerFaceIndex> => {
+  try {
+    return playerFaceIndex(await getFaceIndex());
+  } catch {
+    const full = await getPlayersIndex();
+    return playerFaceIndex({
+      players: full.players.map((entry) => ({
+        playerId: entry.playerId,
+        franchiseId: entry.franchiseId,
+        eraId: entry.eraId,
+        seasonKey: entry.seasonKey,
+        displayName: entry.displayName,
+        playerExternalId: entry.playerExternalId,
+        ...(entry.altIds ? { altIds: entry.altIds } : {}),
+      })),
+    });
+  }
+});
 
 export function resolvePlayerFace(
   index: PlayerFaceIndex,
   query: PlayerFaceLookupQuery,
   options: ResolvePlayerFaceOptions = {},
-): PlayersIndexEntry | null {
+): FaceIndexEntry | null {
   const version = query.playerVersionId ?? null;
   if (version !== null) {
     const face = index.byVersion.get(version);

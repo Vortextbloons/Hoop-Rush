@@ -1,7 +1,7 @@
 import type {
+  FaceIndexEntry,
   HoopRushManifest,
   PeakPlayerSeason,
-  PlayersIndexEntry,
 } from '@hoop-rush/data-contracts';
 import { getManifest } from '#lib/data.js';
 import { cachedAssets } from './cached-assets.js';
@@ -12,7 +12,7 @@ import {
   type PlayerFaceLookupQuery,
 } from './player-face-lookup.js';
 
-export const HEADSHOT_STALL_TIMEOUT_MS = 12000;
+export const HEADSHOT_STALL_TIMEOUT_MS = 2500;
 
 export interface SharedArt {
   readonly manifest: HoopRushManifest;
@@ -64,7 +64,7 @@ export function headshotPlayerFor(
     readonly playerExternalId?: string | null;
     readonly altIds?: PeakPlayerSeason['altIds'] | null;
   },
-  entry: PlayersIndexEntry | null,
+  entry: Pick<FaceIndexEntry, 'playerExternalId' | 'altIds'> | null,
 ): HeadshotPlayer {
   return {
     playerId: player.playerId,
@@ -79,7 +79,7 @@ export function faceEntryFor(
     readonly playerExternalId?: string | null;
     readonly altIds?: PeakPlayerSeason['altIds'] | null;
   },
-): PlayersIndexEntry | null {
+): FaceIndexEntry | null {
   if (art.faceIndex === null) return null;
   return resolvePlayerFace(art.faceIndex, query, { fallbackToDisplayName: true });
 }

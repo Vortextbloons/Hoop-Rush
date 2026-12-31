@@ -157,6 +157,29 @@ export const playersIndexSchema = z.object({
   players: z.array(playersIndexEntrySchema).min(1),
 });
 export type PlayersIndex = z.infer<typeof playersIndexSchema>;
+/**
+ * Slim photo-lookup derivative of the players index: only the fields the
+ * face index needs (identity + photo ids), no ratings. Generated alongside
+ * players-index.json by the importer; photoUrl is kept only when neither an
+ * NBA headshot nor a bbref id exists (17 of 8,064 entries).
+ */
+export const faceIndexEntrySchema = z.object({
+  playerId: playerIdSchema,
+  franchiseId: franchiseIdSchema,
+  eraId: eraIdSchema,
+  seasonKey: seasonKeySchema,
+  displayName: z.string().min(1).max(96),
+  playerExternalId: playerExternalIdSchema,
+  altIds: playersIndexAltIdsSchema.optional(),
+});
+export type FaceIndexEntry = z.infer<typeof faceIndexEntrySchema>;
+export const FACE_INDEX_SCHEMA_VERSION = 1;
+export const faceIndexSchema = z.object({
+  schemaVersion: z.literal(FACE_INDEX_SCHEMA_VERSION),
+  dataVersion: z.string().min(1).max(64),
+  players: z.array(faceIndexEntrySchema).min(1),
+});
+export type FaceIndex = z.infer<typeof faceIndexSchema>;
 export const rosterDetailsEntrySchema = z.object({
   playerId: playerIdSchema,
   franchiseId: franchiseIdSchema,

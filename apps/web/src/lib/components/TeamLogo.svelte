@@ -12,6 +12,7 @@
     type TeamBadgeFallback,
     type TeamIdentity,
   } from '#lib/assets/shared-art.js';
+  import { cachedImageObjectUrl } from '#lib/assets/cached-image.js';
   import { useImageFallback } from '#lib/use-image-fallback.svelte.js';
   import TeamBadge from './TeamBadge.svelte';
 
@@ -99,6 +100,25 @@
   });
 
   const src = $derived(fallback.src);
+
+  // Cache-backed display src (see PlayerPortrait): direct URL paints first,
+  // a Cache Storage hit swaps in only while this mount is still loading.
+  let displaySrc = $state('');
+  $effect(() => {
+    const current = src;
+    displaySrc = current;
+    if (current === '') return;
+    let alive = true;
+    void cachedImageObjectUrl(current).then((objectUrl) => {
+      if (alive && objectUrl !== null && loadedSrc !== current) {
+        displaySrc = objectUrl;
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  });
+
   const isLoaded = $derived(Boolean(src) && loadedSrc === src);
   const isLegacyRaster = $derived(isLegacyRasterLogoUrl(src));
   const isSized = $derived(size !== undefined);
@@ -127,7 +147,7 @@
     {/if}
     {#if src}
       <img
-        {src}
+        src={displaySrc}
         {alt}
         width="64"
         height="64"
@@ -155,7 +175,7 @@
     {/if}
     {#if src}
       <img
-        {src}
+        src={displaySrc}
         {alt}
         width="20"
         height="20"

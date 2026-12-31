@@ -19,10 +19,11 @@
   } from '#lib/assets/shared-art.js';
   import DeckPortrait from './DeckPortrait.svelte';
   import { initialsOf } from '#lib/branding.js';
+  import { cachedImageObjectUrl } from '#lib/assets/cached-image.js';
   import { useImageFallback } from '#lib/use-image-fallback.svelte.js';
   import { playerFaceSizeClass, type PlayerFaceSize } from '../player-face-size.js';
 
-  const NBA_STALL_TIMEOUT_MS = 2200;
+  const NBA_STALL_TIMEOUT_MS = 900;
 
   interface PlayerFacePlayer {
     readonly playerId: string;
@@ -143,8 +144,10 @@
       (url) => url.length > 0 && !url.endsWith('/.png') && !url.endsWith('/.jpg'),
     );
     const unique = all.filter((url, idx) => all.indexOf(url) === idx);
-    if (effectiveVariant === 'cutout') {
-      // Prefer high-res transparent NBA cutouts, but always retain legacy fallbacks.
+    if (effectiveVariant === 'cutout' && frame === 'hero') {
+      // Hero cutouts only: prefer high-res transparent NBA cutouts (always
+      // retaining legacy fallbacks). Everywhere else the 260px primary in
+      // resolveHeadshotUrls order wins — 13x fewer bytes for small wells.
       const nbaLarge = unique.filter(
         (url) => isNbaCdnHeadshotUrl(url) && url.includes('/1040x760/'),
       );
@@ -176,6 +179,25 @@
     legacyMask && src !== '' && (isLegacyHeadshotUrl(src) || !isNbaCdnHeadshotUrl(src)),
   );
   const attempt = $derived(src === '' ? urls.length : urls.indexOf(src));
+
+  // Cache-backed display src: the direct URL paints first; a Cache Storage
+  // hit swaps in only if this mount has not loaded yet, so repeat visits
+  // resolve locally with no network and no flash for fresh loads.
+  let displaySrc = $state('');
+  $effect(() => {
+    const current = src;
+    displaySrc = current;
+    if (current === '') return;
+    let alive = true;
+    void cachedImageObjectUrl(current).then((objectUrl) => {
+      if (alive && objectUrl !== null && loadedSrc !== current) {
+        displaySrc = objectUrl;
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  });
   const applyFramedStall = $derived(
     isFramed &&
       eager &&
@@ -248,7 +270,7 @@
       {#key src}
         <img
           bind:this={imgEl}
-          {src}
+          src={displaySrc}
           alt=""
           width={isFramed && effectiveVariant !== 'cutout' ? intrinsicSize : undefined}
           height={isFramed && effectiveVariant !== 'cutout' ? intrinsicSize : undefined}

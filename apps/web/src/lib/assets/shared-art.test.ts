@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { playersIndexSchema } from '@hoop-rush/data-contracts';
+import { faceIndexSchema } from '@hoop-rush/data-contracts';
 import { playerFaceIndex } from './player-face-lookup';
 import {
   faceEntryFor,
@@ -9,8 +9,8 @@ import {
   type SharedArt,
 } from './shared-art';
 
-const playersIndex = playersIndexSchema.parse({
-  schemaVersion: 4,
+const playersIndex = faceIndexSchema.parse({
+  schemaVersion: 1,
   dataVersion: 'data-v1',
   players: [
     {
@@ -20,14 +20,7 @@ const playersIndex = playersIndexSchema.parse({
       seasonKey: '1990-91',
       displayName: 'Player One',
       playerExternalId: '111',
-      firstName: 'Player',
-      lastName: 'One',
       altIds: { bbref: 'player01', nbaHeadshotAvailable: true, photoUrl: null },
-      positionsPlayable: ['PG'],
-      overall: 80,
-      offense: 80,
-      defense: 80,
-      selectionScore: 1,
     },
   ],
 });

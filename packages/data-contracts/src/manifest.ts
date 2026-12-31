@@ -76,6 +76,7 @@ export const hoopRushManifestSchema = z.object({
   capRushBracket: opponentIndexEntrySchema.optional(),
   capRushRosterMetadata: opponentIndexEntrySchema.optional(),
   playersIndex: playersIndexAssetSchema.optional(),
+  faceIndex: playersIndexAssetSchema.optional(),
   rosterDetails: playersIndexAssetSchema
     .extend({ playoffProfilesSplit: z.literal(true).optional() })
     .optional(),

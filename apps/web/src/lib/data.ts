@@ -1,6 +1,7 @@
 import {
   loadPool,
   parseEraSimulationProfile,
+  parseFaceIndex,
   parseOpponentBracket,
   parsePlayersIndex,
   parseRosterDetails,
@@ -10,6 +11,7 @@ import {
   type SimProfileIndexEntry,
   type OpponentIndexEntry,
   type EraSimulationProfile,
+  type FaceIndex,
   type OpponentBracket,
   type PlayersIndex,
   type RosterDetails,
@@ -137,6 +139,22 @@ export function getPlayersIndex(): Promise<PlayersIndex> {
     missingMessage: 'The global players index is unavailable.',
     retryOnHashMismatch: true,
     indexedDbCache: false,
+  });
+}
+
+/**
+ * Slim photo-lookup index (identity + photo ids only). Unlike the full
+ * players index it is Dexie-cached by default, so repeat sessions skip the
+ * network entirely; the full index above stays uncached for data callers.
+ */
+export function getFaceIndex(): Promise<FaceIndex> {
+  return loadManifestAsset({
+    key: 'data/face-index',
+    label: 'face index',
+    parse: parseFaceIndex,
+    find: (manifest) => manifest.faceIndex ?? null,
+    missingMessage: 'The slim face index is unavailable.',
+    retryOnHashMismatch: true,
   });
 }
 

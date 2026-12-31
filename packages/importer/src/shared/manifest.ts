@@ -45,6 +45,7 @@ export const importerManifestSchema = z.looseObject({
   eraSimulationProfiles: z.array(z.unknown()).optional(),
   bracket: manifestAssetRefSchema.optional(),
   playersIndex: manifestAssetRefSchema.optional(),
+  faceIndex: manifestAssetRefSchema.optional(),
   rosterDetails: manifestAssetRefSchema.optional(),
   draftCatalog: manifestAssetRefSchema.optional(),
   collection: z

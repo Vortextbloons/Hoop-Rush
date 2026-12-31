@@ -8,6 +8,7 @@ import { fileExists, readJson, sha256File, sha256Hex, writeJsonRetry } from '../
 import {
   LINEAGE_RULE_VERSION,
   MANIFEST_SCHEMA_VERSION,
+  parseFaceIndex,
   parsePool,
   parsePlayersIndex,
   parseRosterDetails,
@@ -215,13 +216,15 @@ function forEachParsedPool(
     }
   }
 }
+interface RebuiltPlayersIndex {
+  readonly playersIndex: { readonly url: string; readonly contentHash: string };
+  readonly faceIndex: { readonly url: string; readonly contentHash: string } | null;
+}
+
 export function rebuildPlayersIndex(
   dataDir = PUBLIC_DATA,
   preloaded?: PreloadedPools,
-): {
-  url: string;
-  contentHash: string;
-} | null {
+): RebuiltPlayersIndex | null {
   const indexPlayers: ReturnType<typeof peakPlayerToDraftEntry>[] = [];
   forEachParsedPool(dataDir, 'the players index', preloaded, (pool) => {
     for (const player of pool.players) {
@@ -236,9 +239,50 @@ export function rebuildPlayersIndex(
     players: indexPlayers,
   });
   writeJsonRetry(indexPath, index, true);
+  // Slim photo-lookup derivative (face-index.json): identity + photo ids
+  // only, so the web app never downloads/parses the full ratings index
+  // just to resolve headshot URLs. photoUrl survives only when neither an
+  // NBA headshot nor a bbref id exists.
+  const facePlayers = index.players.map((player) => {
+    const altIds = player.altIds ?? null;
+    const bbref = altIds?.bbref ?? null;
+    const nbaAvailable = altIds?.nbaHeadshotAvailable === true;
+    return {
+      playerId: player.playerId,
+      franchiseId: player.franchiseId,
+      eraId: player.eraId,
+      seasonKey: player.seasonKey,
+      displayName: player.displayName,
+      playerExternalId: player.playerExternalId,
+      ...(altIds === null
+        ? {}
+        : {
+            altIds: {
+              ...(bbref !== null ? { bbref } : {}),
+              nbaHeadshotAvailable: nbaAvailable,
+              ...(!nbaAvailable && bbref === null && altIds.photoUrl
+                ? { photoUrl: altIds.photoUrl }
+                : {}),
+            },
+          }),
+    };
+  });
+  const facePath = join(dataDir, 'face-index.json');
+  const faceIndex = parseFaceIndex({
+    schemaVersion: 1,
+    dataVersion: DATA_VERSION,
+    players: facePlayers,
+  });
+  writeJsonRetry(facePath, faceIndex, true);
   return {
-    url: 'players-index.json',
-    contentHash: sha256File(indexPath),
+    playersIndex: {
+      url: 'players-index.json',
+      contentHash: sha256File(indexPath),
+    },
+    faceIndex: {
+      url: 'face-index.json',
+      contentHash: sha256File(facePath),
+    },
   };
 }
 export function rebuildRosterDetails(
@@ -291,11 +335,14 @@ export function refreshPlayersIndexInManifest(dataDir = PUBLIC_DATA): void {
   const manifestParsed = importerManifestSchema.safeParse(manifestRaw);
   if (!manifestParsed.success) return;
   const manifest = manifestParsed.data;
-  if (entry !== null) manifest.playersIndex = entry;
+  if (entry !== null) {
+    manifest.playersIndex = entry.playersIndex;
+    if (entry.faceIndex !== null) manifest.faceIndex = entry.faceIndex;
+  }
   if (detailsEntry !== null) manifest.rosterDetails = detailsEntry;
   writeManifestValidated(manifestPath, manifest);
   console.log(
-    `updated players index (${entry?.contentHash.slice(0, 8) ?? 'n/a'}…) and roster details (${detailsEntry?.contentHash.slice(0, 8) ?? 'n/a'}…)`,
+    `updated players index (${entry?.playersIndex.contentHash.slice(0, 8) ?? 'n/a'}…) and roster details (${detailsEntry?.contentHash.slice(0, 8) ?? 'n/a'}…)`,
   );
 }
 export const ASSET_CACHE_VERSION = '2026-08-03-historical-logos-v1';
@@ -377,7 +424,10 @@ export function run(dataDir = PUBLIC_DATA): void {
     poolByKey.size === 0 ? null : rebuildDraftCatalog([...poolByKey.values()], dataDir);
   const playersIndexEntry = rebuildPlayersIndex(dataDir, poolByName);
   if (playersIndexEntry !== null) {
-    manifest.playersIndex = playersIndexEntry;
+    manifest.playersIndex = playersIndexEntry.playersIndex;
+    if (playersIndexEntry.faceIndex !== null) {
+      manifest.faceIndex = playersIndexEntry.faceIndex;
+    }
   }
   const rosterDetailsEntry = rebuildRosterDetails(
     dataDir,

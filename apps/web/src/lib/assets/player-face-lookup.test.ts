@@ -1,23 +1,15 @@
 import { describe, expect, test } from 'bun:test';
-import { playerVersionId, playersIndexSchema } from '@hoop-rush/data-contracts';
+import { faceIndexSchema, playerVersionId } from '@hoop-rush/data-contracts';
 import { playerFaceIndex, resolvePlayerFace } from './player-face-lookup';
 
 function entry(overrides: Record<string, unknown>) {
   return {
-    firstName: 'Test',
-    lastName: 'Player',
-    altIds: null,
-    positionsPlayable: ['PG'],
-    overall: 80,
-    offense: 80,
-    defense: 80,
-    selectionScore: 1,
     ...overrides,
   };
 }
 
-const playersIndex = playersIndexSchema.parse({
-  schemaVersion: 4,
+const playersIndex = faceIndexSchema.parse({
+  schemaVersion: 1,
   dataVersion: 'data-v1',
   players: [
     entry({
