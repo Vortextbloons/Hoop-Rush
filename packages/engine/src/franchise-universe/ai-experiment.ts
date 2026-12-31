@@ -49,6 +49,7 @@ import {
   type UniverseTeamSeasonPlan,
   type UniverseTeamTimeline,
 } from './ai-experiment-model.ts';
+import { mean } from '../domain/math.ts';
 import {
   areBloodRivals,
   classifyUniversePlayerRole,
@@ -58,7 +59,6 @@ import {
   gmOf,
   injuryEntry,
   isYoungCorePlayer,
-  mean,
   playerSnapshot,
   proposalKey,
   roleFitScoreFor,
@@ -86,6 +86,21 @@ import {
 
 export * from './ai-experiment-model.ts';
 export { classifyUniversePlayerRole, roleFitScoreFor, roleNeedForUniversePlayer } from './ai-experiment-roles.ts';
+
+function replaceSet<T>(target: Set<T>, values: Iterable<T>): void {
+  target.clear();
+  for (const value of values) target.add(value);
+}
+
+function replaceMap<K, V>(target: Map<K, V>, entries: Iterable<readonly [K, V]>): void {
+  target.clear();
+  for (const [key, value] of entries) target.set(key, value);
+}
+
+function rankPctFor(rank: number, teamCount: number): number {
+  if (teamCount <= 1) return 1;
+  return 1 - (rank - 1) / (teamCount - 1);
+}
 
 export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOptions): UniverseAiExperimentRuntime {
   const { initialState, mode } = options;
@@ -130,20 +145,16 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
     baseTimelines.set(teamId, tierForRank(rank, baseCounts));
   }
   if (resumeSnapshot !== null) {
-    initialTalentRanks.clear();
-    for (const entry of resumeSnapshot.initialTalentRanks) {
-      initialTalentRanks.set(entry.teamId, entry.rank);
-    }
-    baseTimelines.clear();
-    for (const entry of resumeSnapshot.baseTimelines) {
-      baseTimelines.set(entry.teamId, entry.timeline);
-    }
+    replaceMap(
+      initialTalentRanks,
+      resumeSnapshot.initialTalentRanks.map((entry) => [entry.teamId, entry.rank] as const),
+    );
+    replaceMap(
+      baseTimelines,
+      resumeSnapshot.baseTimelines.map((entry) => [entry.teamId, entry.timeline] as const),
+    );
   }
-  const initialRankPct = (teamId: string): number => {
-    const rank = initialTalentRanks.get(teamId) ?? teamCount;
-    if (teamCount <= 1) return 1;
-    return 1 - (rank - 1) / (teamCount - 1);
-  };
+  const initialRankPct = (teamId: string): number => rankPctFor(initialTalentRanks.get(teamId) ?? teamCount, teamCount);
 
   const log: UniverseExperimentLog = {
     signings: [],
@@ -195,45 +206,43 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
     else list.push(game);
   }
   if (resumeSnapshot !== null) {
-    plans.clear();
-    for (const plan of resumeSnapshot.plans) plans.set(plan.teamId, plan);
-    signedPlayerIds.clear();
-    for (const playerId of resumeSnapshot.signedPlayerIds) signedPlayerIds.add(playerId);
-    callupCountByPlayer.clear();
-    for (const entry of resumeSnapshot.callupCounts) {
-      callupCountByPlayer.set(entry.playerId, entry.count);
-    }
-    coveredInjuries.clear();
-    for (const entry of resumeSnapshot.coveredInjuries) {
-      coveredInjuries.set(entry.teamId, new Set(entry.playerIds));
-    }
-    replacementForInjury.clear();
-    for (const entry of resumeSnapshot.replacementForInjury) {
-      replacementForInjury.set(entry.teamId, new Map(entry.pairs));
-    }
-    lastRestSlotByPlayer.clear();
-    for (const entry of resumeSnapshot.lastRestSlots) {
-      lastRestSlotByPlayer.set(entry.playerId, entry.slot);
-    }
-    tradePairs.clear();
-    for (const pair of resumeSnapshot.tradePairs) tradePairs.add(pair);
-    proposalKeys.clear();
-    for (const key of resumeSnapshot.proposalKeys) proposalKeys.add(key);
-    acquiredPlayerIds.clear();
-    for (const playerId of resumeSnapshot.acquiredPlayerIds) acquiredPlayerIds.add(playerId);
-    teamTradeCounts.clear();
-    for (const entry of resumeSnapshot.teamTradeCounts) {
-      teamTradeCounts.set(entry.teamId, entry.count);
-    }
+    replaceMap(
+      plans,
+      resumeSnapshot.plans.map((plan) => [plan.teamId, plan] as const),
+    );
+    replaceSet(signedPlayerIds, resumeSnapshot.signedPlayerIds);
+    replaceMap(
+      callupCountByPlayer,
+      resumeSnapshot.callupCounts.map((entry) => [entry.playerId, entry.count] as const),
+    );
+    replaceMap(
+      coveredInjuries,
+      resumeSnapshot.coveredInjuries.map((entry) => [entry.teamId, new Set(entry.playerIds)] as const),
+    );
+    replaceMap(
+      replacementForInjury,
+      resumeSnapshot.replacementForInjury.map((entry) => [entry.teamId, new Map(entry.pairs)] as const),
+    );
+    replaceMap(
+      lastRestSlotByPlayer,
+      resumeSnapshot.lastRestSlots.map((entry) => [entry.playerId, entry.slot] as const),
+    );
+    replaceSet(tradePairs, resumeSnapshot.tradePairs);
+    replaceSet(proposalKeys, resumeSnapshot.proposalKeys);
+    replaceSet(acquiredPlayerIds, resumeSnapshot.acquiredPlayerIds);
+    replaceMap(
+      teamTradeCounts,
+      resumeSnapshot.teamTradeCounts.map((entry) => [entry.teamId, entry.count] as const),
+    );
     seasonTradeCount = resumeSnapshot.seasonTradeCount;
-    lastTimelineChangeSlot.clear();
-    for (const entry of resumeSnapshot.lastTimelineChangeSlots) {
-      lastTimelineChangeSlot.set(entry.teamId, entry.slot);
-    }
-    lastTrainingKey.clear();
-    for (const entry of resumeSnapshot.lastTrainingKeys) {
-      lastTrainingKey.set(entry.teamId, entry.key);
-    }
+    replaceMap(
+      lastTimelineChangeSlot,
+      resumeSnapshot.lastTimelineChangeSlots.map((entry) => [entry.teamId, entry.slot] as const),
+    );
+    replaceMap(
+      lastTrainingKey,
+      resumeSnapshot.lastTrainingKeys.map((entry) => [entry.teamId, entry.key] as const),
+    );
   }
   const buildSnapshot = (seasonYear: number): UniverseLivingAiSnapshot => ({
     version: 1,
@@ -315,6 +324,60 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
       replacementForInjury.set(teamId, map);
     }
     map.set(injuredPlayerId, replacementPlayerId);
+  };
+
+  const pushSigningLog = (input: {
+    state: UniverseState;
+    arm: 'baseline' | 'living';
+    slot: number;
+    teamId: string;
+    teamName: string;
+    signed: { player: UniversePlayer; salaryDollars: number; years: number };
+    role: UniversePlayerRole;
+    timeline: UniverseTeamTimeline | null;
+    gmPersonality: TradeGmPersonality;
+    fillKind: 'injury-cover' | 'roster-minimum';
+    injury?: { player: UniversePlayer; gamesOut: number; label: string | null } | null;
+    waivedPlayerName?: string | null;
+    why: string;
+    story?: { headline: string; detail: string; key: string } | null;
+  }): void => {
+    const { signed } = input;
+    log.signings.push({
+      kind: 'signing',
+      arm: input.arm,
+      slot: input.slot,
+      teamId: input.teamId,
+      teamName: input.teamName,
+      playerId: signed.player.playerId,
+      playerName: signed.player.displayName,
+      age: signed.player.age,
+      overall: Math.round(signed.player.summaryRatings.overallRating),
+      position: signed.player.positions.primary,
+      role: input.role,
+      salaryDollars: signed.salaryDollars,
+      years: signed.years,
+      fillKind: input.fillKind,
+      injuredPlayerId: input.injury?.player.playerId ?? null,
+      injuredPlayerName: input.injury?.player.displayName ?? null,
+      injuryLabel: input.injury?.label ?? null,
+      injuryGamesOut: input.injury?.gamesOut ?? null,
+      timeline: input.timeline,
+      gmPersonality: input.gmPersonality,
+      waivedPlayerName: input.waivedPlayerName ?? null,
+      why: input.why,
+    });
+    if (input.story) {
+      recordLeagueStory(input.state, {
+        kind: 'signing',
+        slot: input.slot,
+        teamId: input.teamId,
+        teamName: input.teamName,
+        playerId: signed.player.playerId,
+        playerName: signed.player.displayName,
+        ...input.story,
+      });
+    }
   };
 
   const cleanInjuryTracking = (state: UniverseState): void => {
@@ -419,11 +482,7 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
     currentTalents.sort((left, right) => right.score - left.score || compareIds(left.teamId, right.teamId));
     const currentRank = new Map<string, number>();
     currentTalents.forEach((entry, index) => currentRank.set(entry.teamId, index + 1));
-    const currentPct = (teamId: string): number => {
-      const rank = currentRank.get(teamId) ?? teams.length;
-      if (teams.length <= 1) return 1;
-      return 1 - (rank - 1) / (teams.length - 1);
-    };
+    const currentPct = (teamId: string): number => rankPctFor(currentRank.get(teamId) ?? teams.length, teams.length);
     const week = Math.floor((slot - 1) / 7);
     const outlookRows: Array<{
       teamId: string;
@@ -781,28 +840,17 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
         if (candidate === undefined) break;
         const signed = signFreeAgent(state, team.teamId, candidate);
         if (signed === null) break;
-        log.signings.push({
-          kind: 'signing',
+        pushSigningLog({
+          state,
           arm: 'baseline',
           slot,
           teamId: team.teamId,
           teamName: team.displayName,
-          playerId: signed.player.playerId,
-          playerName: signed.player.displayName,
-          age: signed.player.age,
-          overall: Math.round(signed.player.summaryRatings.overallRating),
-          position: signed.player.positions.primary,
+          signed,
           role: classifyUniversePlayerRole(signed.player),
-          salaryDollars: signed.salaryDollars,
-          years: signed.years,
-          fillKind: 'roster-minimum',
-          injuredPlayerId: null,
-          injuredPlayerName: null,
-          injuryLabel: null,
-          injuryGamesOut: null,
           timeline: null,
           gmPersonality: gmOf(state, team.teamId),
-          waivedPlayerName: null,
+          fillKind: 'roster-minimum',
           why: 'Generic roster minimum: signs best available overall minimum contract',
         });
       }
@@ -828,28 +876,18 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
       }
       if (signed === null) continue;
       covered.add(injury.player.playerId);
-      log.signings.push({
-        kind: 'signing',
+      pushSigningLog({
+        state,
         arm: 'baseline',
         slot,
         teamId: team.teamId,
         teamName: team.displayName,
-        playerId: signed.player.playerId,
-        playerName: signed.player.displayName,
-        age: signed.player.age,
-        overall: Math.round(signed.player.summaryRatings.overallRating),
-        position: signed.player.positions.primary,
+        signed,
         role: classifyUniversePlayerRole(signed.player),
-        salaryDollars: signed.salaryDollars,
-        years: signed.years,
-        fillKind: 'injury-cover',
-        injuredPlayerId: injury.player.playerId,
-        injuredPlayerName: injury.player.displayName,
-        injuryLabel: injury.label,
-        injuryGamesOut: injury.gamesOut,
         timeline: null,
         gmPersonality: gmOf(state, team.teamId),
-        waivedPlayerName: null,
+        fillKind: 'injury-cover',
+        injury,
         why: `Generic queue fill: signs top-overall minimum free agent for ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G) with no role match`,
       });
     }
@@ -896,40 +934,25 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
         const planNow = plans.get(team.teamId);
         const focusNeed = planNow?.trainingFocus ?? 'defense';
         signedPlayerIds.add(signed.player.playerId);
-        log.signings.push({
-          kind: 'signing',
+        const role = classifyUniversePlayerRole(signed.player);
+        const roleLabel = UNIVERSE_PLAYER_ROLE_LABELS[role];
+        pushSigningLog({
+          state,
           arm: 'living',
           slot,
           teamId: team.teamId,
           teamName: team.displayName,
-          playerId: signed.player.playerId,
-          playerName: signed.player.displayName,
-          age: signed.player.age,
-          overall: Math.round(signed.player.summaryRatings.overallRating),
-          position: signed.player.positions.primary,
-          role: classifyUniversePlayerRole(signed.player),
-          salaryDollars: signed.salaryDollars,
-          years: signed.years,
-          fillKind: 'roster-minimum',
-          injuredPlayerId: null,
-          injuredPlayerName: null,
-          injuryLabel: null,
-          injuryGamesOut: null,
+          signed,
+          role,
           timeline: planNow?.timeline ?? null,
           gmPersonality: gmOf(state, team.teamId),
-          waivedPlayerName: null,
-          why: `${planNow === undefined ? 'Living AI' : UNIVERSE_TEAM_TIMELINE_LABELS[planNow.timeline]} fills open roster minimum with ${UNIVERSE_PLAYER_ROLE_LABELS[classifyUniversePlayerRole(signed.player)]} (${focusNeed} context)`,
-        });
-        recordLeagueStory(state, {
-          kind: 'signing',
-          slot,
-          teamId: team.teamId,
-          teamName: team.displayName,
-          playerId: signed.player.playerId,
-          playerName: signed.player.displayName,
-          headline: `${signed.player.displayName} signs with ${team.displayName}`,
-          detail: `${signed.player.displayName} fills an open roster minimum as a ${UNIVERSE_PLAYER_ROLE_LABELS[classifyUniversePlayerRole(signed.player)]} on a one-year minimum deal.`,
-          key: `signing:${team.teamId}:${signed.player.playerId}:${slot}`,
+          fillKind: 'roster-minimum',
+          why: `${planNow === undefined ? 'Living AI' : UNIVERSE_TEAM_TIMELINE_LABELS[planNow.timeline]} fills open roster minimum with ${roleLabel} (${focusNeed} context)`,
+          story: {
+            headline: `${signed.player.displayName} signs with ${team.displayName}`,
+            detail: `${signed.player.displayName} fills an open roster minimum as a ${roleLabel} on a one-year minimum deal.`,
+            key: `signing:${team.teamId}:${signed.player.playerId}:${slot}`,
+          },
         });
       }
     }
@@ -1050,40 +1073,25 @@ export function createUniverseAiExperiment(options: CreateUniverseAiExperimentOp
         covered.add(injury.player.playerId);
         addReplacement(team.teamId, injury.player.playerId, signed.player.playerId);
         signedPlayerIds.add(signed.player.playerId);
-        log.signings.push({
-          kind: 'signing',
+        pushSigningLog({
+          state,
           arm: 'living',
           slot,
           teamId: team.teamId,
           teamName: team.displayName,
-          playerId: signed.player.playerId,
-          playerName: signed.player.displayName,
-          age: signed.player.age,
-          overall: Math.round(signed.player.summaryRatings.overallRating),
-          position: signed.player.positions.primary,
+          signed,
           role: need,
-          salaryDollars: signed.salaryDollars,
-          years: signed.years,
-          fillKind: 'injury-cover',
-          injuredPlayerId: injury.player.playerId,
-          injuredPlayerName: injury.player.displayName,
-          injuryLabel: injury.label,
-          injuryGamesOut: injury.gamesOut,
           timeline: plan.timeline,
           gmPersonality: gm,
+          fillKind: 'injury-cover',
+          injury,
           waivedPlayerName: waivedName,
           why: `${UNIVERSE_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gm)}) signs ${signed.player.displayName} as a ${UNIVERSE_PLAYER_ROLE_LABELS[need]} (fit ${bestFa.score.toFixed(0)}) to replace ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G)${waivedName === null ? '' : `; waives ${waivedName} to open the slot`}`,
-        });
-        recordLeagueStory(state, {
-          kind: 'signing',
-          slot,
-          teamId: team.teamId,
-          teamName: team.displayName,
-          playerId: signed.player.playerId,
-          playerName: signed.player.displayName,
-          headline: `${signed.player.displayName} signs with ${team.displayName}`,
-          detail: `${signed.player.displayName} signed as a ${UNIVERSE_PLAYER_ROLE_LABELS[need]} to replace ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G)${waivedName === null ? '' : `; ${waivedName} was waived to open the slot`}.`,
-          key: `signing:${team.teamId}:${signed.player.playerId}:${injury.player.playerId}`,
+          story: {
+            headline: `${signed.player.displayName} signs with ${team.displayName}`,
+            detail: `${signed.player.displayName} signed as a ${UNIVERSE_PLAYER_ROLE_LABELS[need]} to replace ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G)${waivedName === null ? '' : `; ${waivedName} was waived to open the slot`}.`,
+            key: `signing:${team.teamId}:${signed.player.playerId}:${injury.player.playerId}`,
+          },
         });
       }
     }

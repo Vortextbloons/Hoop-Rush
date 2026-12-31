@@ -10,7 +10,7 @@ export interface PositionResponsibilityModifiers {
   rimProtection: number;
 }
 
-export const ENGINE_VERSION = 'm3-engine-v30';
+export const ENGINE_VERSION = 'm3-engine-v31';
 
 export const ENGINE_CONSTANTS = {
   version: ENGINE_VERSION,

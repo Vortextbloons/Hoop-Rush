@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import type { HavocComparison } from '@hoop-rush/data-contracts';
-  import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
+  import { faceEntryFor } from '#lib/assets/shared-art.js';
+  import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
   import { initialsOf } from '#lib/branding.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { havocMvpFormulaLabel } from './havoc-presentation';
@@ -13,20 +13,8 @@
   let { comparison }: { comparison: HavocComparison } = $props();
   const mvp = $derived(comparison.mvp);
   const formula = $derived(havocMvpFormulaLabel(comparison.mvpIndexWeights));
-  let sharedArt = $state.raw<SharedArt | null>(null);
-  onMount(() => {
-    let active = true;
-    // Optional art: if shared art fails, keep the initials/no-photo
-    // fallback slots below instead of blocking the card.
-    void loadSharedArt()
-      .then((loaded) => {
-        if (active) sharedArt = loaded;
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  });
+  const sharedArtLoader = useSharedArt();
+  const sharedArt = $derived(sharedArtLoader.current);
   const face = $derived(
     sharedArt === null
       ? null

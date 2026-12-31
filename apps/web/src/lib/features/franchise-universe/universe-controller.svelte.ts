@@ -274,6 +274,20 @@ export class UniverseController {
     this.selectedScenarioId = scenarioId;
   }
 
+  private activateRun(state: UniverseState, scenarioId?: HotSeatScenarioId): void {
+    this.clearCaches();
+    this.run = state;
+    this.settingsOpen = false;
+    this.syncWireSeenForRun(state.runId);
+    if (scenarioId === undefined) this.adoptScenarioSelection(state);
+    else this.selectedScenarioId = scenarioId;
+    this.viewMode = _initialViewModeFor(state);
+    this.activeTab = 'home';
+    this.teamSection = 'roster';
+    this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
+    this.saveStatus = 'saved';
+  }
+
   /**
    * Starts a new independent MyNBA save slot (`setup` + player-chosen
    * `name`), makes it active, and opens it in the hub. Existing slots are
@@ -291,16 +305,7 @@ export class UniverseController {
     try {
       const state = await measurePerf('fu:create-save', () => this.browserSession.session.startUniverse(setup, name));
       if (this.isDisposed()) return false;
-      this.clearCaches();
-      this.run = state;
-      this.settingsOpen = false;
-      this.syncWireSeenForRun(state.runId);
-      if (setup.kind === 'hot-seat') this.selectedScenarioId = setup.scenarioId;
-      this.viewMode = _initialViewModeFor(state);
-      this.activeTab = 'home';
-      this.teamSection = 'roster';
-      this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
-      this.saveStatus = 'saved';
+      this.activateRun(state, setup.kind === 'hot-seat' ? setup.scenarioId : undefined);
       const label = name.trim();
       this.showNotice({
         tone: 'positive',
@@ -362,16 +367,7 @@ export class UniverseController {
       { abortQueries: true },
       () => measurePerf('fu:open-save', () => this.browserSession.session.selectSlot(runId)),
       (state) => {
-        this.clearCaches();
-        this.run = state;
-        this.settingsOpen = false;
-        this.syncWireSeenForRun(state.runId);
-        this.adoptScenarioSelection(state);
-        this.viewMode = _initialViewModeFor(state);
-        this.activeTab = 'home';
-        this.teamSection = 'roster';
-        this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
-        this.saveStatus = 'saved';
+        this.activateRun(state);
         this.showNotice({ tone: 'positive', text: slotName !== undefined ? `Loaded “${slotName}”.` : 'Save loaded.' });
         void this.refreshSlots();
         if (this.viewMode === 'report') void this.ensureOutcome();
@@ -1052,94 +1048,51 @@ export class UniverseController {
       readonly noTradeClause?: boolean;
     },
   ): Promise<UniverseOffseasonOfferResult | null> {
-    const state = this.run;
-    if (this.isDisposed() || state === null) return null;
-    const controller = this.replaceController('offer-preview');
-    try {
-      const result = await this.browserSession.transport.query(
-        'offseasonOfferPreview',
-        state,
-        { playerId, offer },
-        { signal: controller.signal, expectedRevision: state.revision },
-      );
-      if (this.isDisposed() || this.run?.revision !== state.revision) return null;
-      return result;
-    } catch (cause) {
-      if (this.isCancelled(cause)) return null;
-      throw cause;
-    }
+    return this.queryWithTransport('offer-preview', (transport, state, signal) =>
+      transport.query('offseasonOfferPreview', state, { playerId, offer }, { signal, expectedRevision: state.revision }),
+    );
   }
 
   async shopTrade(target: UniverseTradeShopTarget, maxOffers = 5): Promise<TradeOffer[] | null> {
-    const state = this.run;
-    if (this.isDisposed() || state === null) return null;
-    const controller = this.replaceController('shop-trade');
-    try {
-      const offers = await this.browserSession.transport.query(
+    return this.queryWithTransport('shop-trade', (transport, state, signal) =>
+      transport.query(
         'shopTrade',
         state,
         { shopRequest: { teamId: state.userTeamId, target, maxOffers } },
-        { signal: controller.signal, expectedRevision: state.revision },
-      );
-      if (this.isDisposed() || this.run?.revision !== state.revision) return null;
-      return offers;
-    } catch (cause) {
-      if (this.isCancelled(cause)) return null;
-      throw cause;
-    }
+        { signal, expectedRevision: state.revision },
+      ),
+    );
   }
 
   async evaluateDraftTrade(proposal: TradeProposal): Promise<UniverseDraftTradePreviewView | null> {
-    const state = this.run;
-    if (this.isDisposed() || state === null) return null;
-    const controller = this.replaceController('eval-draft-trade');
-    try {
-      const preview = await this.browserSession.transport.query(
-        'draftTradePreview',
-        state,
-        { proposal },
-        { signal: controller.signal, expectedRevision: state.revision },
-      );
-      if (this.isDisposed() || this.run?.revision !== state.revision) return null;
-      return preview;
-    } catch (cause) {
-      if (this.isCancelled(cause)) return null;
-      throw cause;
-    }
+    return this.queryWithTransport('eval-draft-trade', (transport, state, signal) =>
+      transport.query('draftTradePreview', state, { proposal }, { signal, expectedRevision: state.revision }),
+    );
   }
 
   async evaluateTrade(proposal: TradeProposal): Promise<UniverseTradeEvaluationView | null> {
-    const state = this.run;
-    if (this.isDisposed() || state === null) return null;
-    const controller = this.replaceController('eval-trade');
-    try {
-      const evaluation = await this.browserSession.transport.query(
-        'evaluateTrade',
-        state,
-        { proposal },
-        { signal: controller.signal, expectedRevision: state.revision },
-      );
-      if (this.isDisposed() || this.run?.revision !== state.revision) return null;
-      return evaluation;
-    } catch (cause) {
-      if (this.isCancelled(cause)) return null;
-      throw cause;
-    }
+    return this.queryWithTransport('eval-trade', (transport, state, signal) =>
+      transport.query('evaluateTrade', state, { proposal }, { signal, expectedRevision: state.revision }),
+    );
   }
 
   async tradeCounters(proposal: TradeProposal, maxCounters = 5): Promise<UniverseTradeCounter[] | null> {
+    return this.queryWithTransport('trade-counters', (transport, state, signal) =>
+      transport.query('tradeCounters', state, { proposal, maxCounters }, { signal, expectedRevision: state.revision }),
+    );
+  }
+
+  private async queryWithTransport<T>(
+    label: string,
+    query: (transport: BrowserUniverseSession['transport'], state: UniverseState, signal: AbortSignal) => Promise<T>,
+  ): Promise<T | null> {
     const state = this.run;
     if (this.isDisposed() || state === null) return null;
-    const controller = this.replaceController('trade-counters');
+    const controller = this.replaceController(label);
     try {
-      const counters = await this.browserSession.transport.query(
-        'tradeCounters',
-        state,
-        { proposal, maxCounters },
-        { signal: controller.signal, expectedRevision: state.revision },
-      );
+      const result = await query(this.browserSession.transport, state, controller.signal);
       if (this.isDisposed() || this.run?.revision !== state.revision) return null;
-      return counters;
+      return result;
     } catch (cause) {
       if (this.isCancelled(cause)) return null;
       throw cause;

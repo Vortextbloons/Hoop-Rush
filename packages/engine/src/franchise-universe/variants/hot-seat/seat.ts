@@ -14,7 +14,7 @@ import {
   type HotSeatRequirementResult,
 } from '@hoop-rush/data-contracts';
 import { awardUniverseBadge } from '../../badges.ts';
-import { archiveUniverseSeason, buildUniverseReportCard } from '../../history.ts';
+import { archiveUniverseSeason, buildUniverseReportCard, formatMoneyCompact, truncate } from '../../history.ts';
 import { isUngradedUniverseRun } from '../../run-variant.ts';
 import {
   applyHotSeatMandateGradePolicy,
@@ -27,7 +27,6 @@ import {
   userRosterOf,
   winPctOf,
 } from '../../insights.ts';
-import { hotSeatDisplayDollars } from './scenarios/economics.ts';
 import { getHotSeatScenarioRule, scenarioMandateReachable, type UniverseRunTotals } from './scenario-rules.ts';
 import { universeLedgerEntryId } from '../../seeds.ts';
 import { clamp, round1 } from '../../util.ts';
@@ -192,15 +191,6 @@ function seatStatusForWarning(level: number, fired: boolean): HotSeatSeatStatus 
   if (level === 1) return 'warm';
   if (level === 2) return 'hot';
   return 'final-warning';
-}
-
-function truncate(text: string, max = 320): string {
-  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
-}
-
-function formatMoneyCompact(dollars: number, scenarioId?: string): string {
-  const displayDollars = hotSeatDisplayDollars(dollars, scenarioId);
-  return `$${(displayDollars / 1_000_000).toFixed(1)}M`;
 }
 
 function assessmentReceipts(input: {

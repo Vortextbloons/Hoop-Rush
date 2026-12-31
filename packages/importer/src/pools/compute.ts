@@ -6,6 +6,7 @@ import {
   POSITION_NORMALIZATION_VERSION,
   RATINGS_VERSION,
   REQUIRED_RATING_KEYS,
+  REQUIRED_TENDENCY_KEYS,
   SELECTION_SCORE_VERSION,
   SOURCE_VERSION,
   franchiseEraPoolSchema,
@@ -278,31 +279,7 @@ export function computePool(
         detailedRatingsPartial[key] = Math.trunc(value);
       }
     }
-    const requiredTendencyKeys: Array<keyof SimulationTendencies> = [
-      'usageRate',
-      'passRate',
-      'shotRate',
-      'driveRate',
-      'postUpRate',
-      'rimFrequency',
-      'shortMidFrequency',
-      'longMidFrequency',
-      'cornerThreeFrequency',
-      'aboveBreakThreeFrequency',
-      'threePointRate',
-      'freeThrowRate',
-      'turnoverRate',
-      'isolationRate',
-      'pickAndRollBallHandlerRate',
-      'pickAndRollRollManRate',
-      'spotUpRate',
-      'transitionRate',
-      'cutRate',
-      'foulRate',
-      'stealAttemptRate',
-      'blockAttemptRate',
-      'crashOffensiveGlassRate',
-    ];
+    const requiredTendencyKeys: readonly (keyof SimulationTendencies)[] = REQUIRED_TENDENCY_KEYS;
     for (const key of REQUIRED_RATING_KEYS) {
       if (!(key in detailedRatingsPartial)) {
         identityFailures.push(`${pid} missing rating ${key} in ${best.season}`);

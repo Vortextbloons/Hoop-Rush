@@ -28,8 +28,8 @@
   import Button from '#lib/components/ui/Button.svelte';
   import StepIndicator, { type StepItem } from '#lib/components/ui/StepIndicator.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import { loadCapRushProfileReferences } from './cap-rush-profile-references.ts';
-  import type { PlayerProfileReferences } from '#lib/players/player-profile.js';
+  import { useCapRushProfileReferences } from './cap-rush-profile-references.svelte.js';
+  import CapRushReferencesAlert from './CapRushReferencesAlert.svelte';
 
   let {
     view,
@@ -61,33 +61,7 @@
 
   let protectMode = $state(false);
   let confirmAbandon = $state(false);
-  let references = $state.raw<PlayerProfileReferences | null>(null);
-  let referencesError = $state<string | null>(null);
-  let referencesRetry = $state(0);
-
-  $effect(() => {
-    void referencesRetry;
-    let cancelled = false;
-    void loadCapRushProfileReferences()
-      .then((loaded) => {
-        if (!cancelled) {
-          references = loaded;
-          referencesError = null;
-        }
-      })
-      .catch((cause: unknown) => {
-        // Profile references only enrich card/profile details, but a silent
-        // miss makes every player look detail-less — surface it with a retry
-        // (the loader clears its cache on failure, so retrying re-loads).
-        if (!cancelled) {
-          referencesError =
-            cause instanceof Error && cause.message.length > 0 ? cause.message : 'Player profile details could not be loaded.';
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  });
+  const profileRefs = useCapRushProfileReferences();
 
   const draft = $derived(view.draft);
   const offer = $derived(draft.offer);
@@ -208,15 +182,8 @@
 </script>
 
 <PageShell width="full" padding="none" class="px-3 pt-4 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:px-6 md:pb-10">
-  {#if referencesError !== null}
-    <Alert tone="warning" title="Player profile details unavailable" class="mb-4">
-      {referencesError} Heights and profile details are limited; drafting and salaries are unaffected.
-      {#snippet actions()}
-        <Button size="sm" tone="secondary" class="mt-2 min-h-10 px-3 text-xs font-bold" onclick={() => referencesRetry++}>
-          Retry loading details
-        </Button>
-      {/snippet}
-    </Alert>
+  {#if profileRefs.error !== null}
+    <CapRushReferencesAlert error={profileRefs.error} impact="drafting and salaries" onRetry={() => profileRefs.retry()} />
   {/if}
   {#if view.franchise}
     {@const franchiseIdentity = art === null ? null : art.teamFor(view.franchise.franchiseId)}
@@ -276,7 +243,7 @@
           {art}
           locked={view.draft.locked}
           payrollDollars={view.payrollDollars}
-          {references}
+          references={profileRefs.references}
           playoffStatus={capRushPlayoffStatusOf(view.draft)}
         />
       </div>
@@ -386,7 +353,7 @@
 
             <div class="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:gap-2.5 md:grid-cols-3 xl:grid-cols-4">
               {#each view.cards as entry (entry.card.cardId)}
-                <CapRushCard {entry} {protectMode} disabled={busy} {art} {references} onSign={sign} onProtect={protect} />
+                <CapRushCard {entry} {protectMode} disabled={busy} {art} references={profileRefs.references} onSign={sign} onProtect={protect} />
               {/each}
             </div>
             {#if protectMode}

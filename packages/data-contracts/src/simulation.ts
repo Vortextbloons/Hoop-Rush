@@ -48,6 +48,31 @@ export const simulationRatingsSchema = z
   })
   .strict();
 export type SimulationRatings = z.infer<typeof simulationRatingsSchema>;
+export const REQUIRED_TENDENCY_KEYS = [
+  'usageRate',
+  'passRate',
+  'shotRate',
+  'driveRate',
+  'postUpRate',
+  'rimFrequency',
+  'shortMidFrequency',
+  'longMidFrequency',
+  'cornerThreeFrequency',
+  'aboveBreakThreeFrequency',
+  'threePointRate',
+  'freeThrowRate',
+  'turnoverRate',
+  'isolationRate',
+  'pickAndRollBallHandlerRate',
+  'pickAndRollRollManRate',
+  'spotUpRate',
+  'transitionRate',
+  'cutRate',
+  'foulRate',
+  'stealAttemptRate',
+  'blockAttemptRate',
+  'crashOffensiveGlassRate',
+] as const;
 export const simulationTendenciesSchema = z
   .object({
     usageRate: z.number().min(0).max(100),

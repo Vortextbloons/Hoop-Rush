@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import type { HavocMultiplayerDraftPick } from '@hoop-rush/data-contracts';
-  import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
+  import { faceEntryFor } from '#lib/assets/shared-art.js';
+  import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
   import { initialsOf } from '#lib/branding.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
@@ -28,18 +28,8 @@
   } = $props();
 
   const slots = $derived(havocLineupSlotsFromPicks(picks));
-  let sharedArt = $state.raw<SharedArt | null>(null);
-  onMount(() => {
-    let active = true;
-    void loadSharedArt()
-      .then((loaded) => {
-        if (active) sharedArt = loaded;
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  });
+  const sharedArtLoader = useSharedArt();
+  const sharedArt = $derived(sharedArtLoader.current);
 </script>
 
 {#snippet body()}

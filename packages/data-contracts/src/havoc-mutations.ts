@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
-import { REQUIRED_RATING_KEYS } from './simulation.ts';
+import { REQUIRED_RATING_KEYS, REQUIRED_TENDENCY_KEYS } from './simulation.ts';
 
 export const HAVOC_TIER_ONE_MUTATION_IDS = [
   'growth-spurt',
@@ -77,31 +77,7 @@ export const HAVOC_TEAM_EXCLUSIVE_MUTATION_IDS: readonly HavocMutationId[] = [
 export const havocTierSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 export type HavocTier = z.infer<typeof havocTierSchema>;
 
-export const HAVOC_TENDENCY_FIELDS = [
-  'usageRate',
-  'passRate',
-  'shotRate',
-  'driveRate',
-  'postUpRate',
-  'rimFrequency',
-  'shortMidFrequency',
-  'longMidFrequency',
-  'cornerThreeFrequency',
-  'aboveBreakThreeFrequency',
-  'threePointRate',
-  'freeThrowRate',
-  'turnoverRate',
-  'isolationRate',
-  'pickAndRollBallHandlerRate',
-  'pickAndRollRollManRate',
-  'spotUpRate',
-  'transitionRate',
-  'cutRate',
-  'foulRate',
-  'stealAttemptRate',
-  'blockAttemptRate',
-  'crashOffensiveGlassRate',
-] as const;
+export const HAVOC_TENDENCY_FIELDS = REQUIRED_TENDENCY_KEYS;
 
 export const havocRatingFieldSchema = z.enum(REQUIRED_RATING_KEYS);
 export type HavocRatingField = z.infer<typeof havocRatingFieldSchema>;

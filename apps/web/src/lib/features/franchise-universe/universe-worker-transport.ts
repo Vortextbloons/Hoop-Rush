@@ -87,6 +87,29 @@ function abortError(): Error {
 }
 
 /**
+ * Validates only the wire envelope of a worker response. The worker core
+ * already schema-validates every outgoing message before posting it, and
+ * the persistence layer re-validates the state before writing it and on
+ * every load, so re-parsing the full state payload (~1.5MB) on the UI
+ * thread for every dispatch/query is pure duplication. Small state-free
+ * error messages still get the full schema parse.
+ */
+function workerResponseEnvelope(data: unknown): UniverseWorkerMessage | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const raw = data as Record<string, unknown>;
+  if (raw.schemaVersion !== UNIVERSE_WORKER_WIRE_SCHEMA_VERSION) return null;
+  if (typeof raw.requestId !== 'string' || typeof raw.type !== 'string') return null;
+  if (raw.type === 'hot-seat-error') {
+    const parsed = universeWorkerMessageSchema.safeParse(raw);
+    return parsed.success ? parsed.data : null;
+  }
+  if ((raw.type === 'hot-seat-created' || raw.type === 'hot-seat-dispatched') && (typeof raw.state !== 'object' || raw.state === null)) {
+    return null;
+  }
+  return raw as unknown as UniverseWorkerMessage;
+}
+
+/**
  * Absolutize a root-relative asset URL against the page location before it
  * crosses into the worker, where `new URL` needs an absolute base. Absolute
  * URLs pass through untouched; without a location (Node tests) the URL is
@@ -110,8 +133,10 @@ function absolutizeWithLocation(url: string): string {
  * `dispatchCommand`) and adds read-only heavy queries (`draftBoard`,
  * `shopTrade`, `evaluateTrade`, `tradeCounters`, …) that run the same
  * engine rules in the worker against a caller-supplied state snapshot, so
- * the historical catalog never reaches the main thread. Every request and
- * response is validated against the wire schemas in data-contracts.
+ * the historical catalog never reaches the main thread. Requests are
+ * validated against the wire schemas in data-contracts before posting;
+ * responses are envelope-checked here (the worker core schema-validates
+ * every message it posts, and persistence re-validates state on save/load).
  * Queries are explicit and lazy by design: shop searches measured up to
  * ~900ms and `tradeBlock` stacks several searches, so the UI must call
  * them on intent, cache per state revision, pass `expectedRevision` plus
@@ -372,15 +397,14 @@ export class UniverseWorkerTransport implements UniverseWorkerPort {
       }
       const responseType = pendingForTiming?.requestType ?? 'unknown';
       const parseStart = perfActive ? nowMs() : 0;
-      const parsed = universeWorkerMessageSchema.safeParse(event.data);
+      const message = workerResponseEnvelope(event.data);
       if (perfActive) {
         recordPerfSample(`fu:worker-response-parse ${responseType}`, nowMs() - parseStart);
       }
-      if (!parsed.success) {
+      if (message === null) {
         this.failAll(worker, new Error('the hot seat worker sent an unrecognised message'));
         return;
       }
-      const message = parsed.data;
       const pending = this.pending.get(message.requestId);
       if (pending === undefined || pending.worker !== worker) return;
       if (message.type === 'hot-seat-error') {

@@ -219,7 +219,12 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
     const minutesMultiplier = minutesGrowthMultiplier(targetAge, minutesPerGame);
     const declineWear = minutesDeclineWearMultiplier(targetAge, minutesPerGame);
     const mentorGrowth = mentorshipGrowthMultiplier(targetAge, mentorship);
-    const varianceMultiplier = profile.varianceMultiplier * mentorshipVarianceMultiplier(targetAge, mentorship);
+    // Prime-age (23-27) development variance is dampened: established
+    // players swing less year to year, which stabilizes team persistence
+    // without changing mean growth.
+    const primeAgeVarianceScale = targetAge >= 23 && targetAge <= 27 ? 0.75 : 1;
+    const varianceMultiplier =
+      profile.varianceMultiplier * mentorshipVarianceMultiplier(targetAge, mentorship) * primeAgeVarianceScale;
     const iqBonus = mentorshipIqBonus(targetAge, mentorship);
     const paceFactor = peakPaceFactor(profile, targetAge, effectivePotentialOverall - previousOverall);
 

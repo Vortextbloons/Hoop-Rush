@@ -102,10 +102,10 @@ export function resolveCareerTrajectoryProfile(
         ? {
             trajectory,
             boomOrBustOutcome: 'boom',
-            ceilingMultiplier: 1.75,
-            growthMultiplier: 1.45,
+            ceilingMultiplier: 1.45,
+            growthMultiplier: 1.3,
             declineMultiplier: 1,
-            varianceMultiplier: 1.7,
+            varianceMultiplier: 1.4,
             longevityYears: 0,
             reinventionMultiplier: 1,
             growthTemperament,
@@ -114,7 +114,7 @@ export function resolveCareerTrajectoryProfile(
         : {
             trajectory,
             boomOrBustOutcome: 'bust',
-            ceilingMultiplier: 0.12,
+            ceilingMultiplier: 0.35,
             growthMultiplier: 0.15,
             declineMultiplier: 1.25,
             varianceMultiplier: 1.35,

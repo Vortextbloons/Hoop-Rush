@@ -21,8 +21,8 @@
   import { variantLabel } from './cap-rush-presentation.ts';
   import { buildCapRushSeasonCalendar } from './cap-rush-season-calendar.ts';
   import { formatMillions, recordLabel } from '#lib/format.js';
-  import { loadCapRushProfileReferences } from './cap-rush-profile-references.ts';
-  import type { PlayerProfileReferences } from '#lib/players/player-profile.js';
+  import { useCapRushProfileReferences } from './cap-rush-profile-references.svelte.js';
+  import CapRushReferencesAlert from './CapRushReferencesAlert.svelte';
 
   let {
     controller,
@@ -45,34 +45,7 @@
 
   let selectedBox = $state<CapRushSelectedBox | null>(null);
   let selectedGameNumber = $state<number | null>(null);
-  let references = $state.raw<PlayerProfileReferences | null>(null);
-  let referencesError = $state<string | null>(null);
-  let referencesRetry = $state(0);
-
-  $effect(() => {
-    void referencesRetry;
-    let cancelled = false;
-    void loadCapRushProfileReferences()
-      .then((loaded) => {
-        if (!cancelled) {
-          references = loaded;
-          referencesError = null;
-        }
-      })
-      .catch((cause: unknown) => {
-        // Profile references only enrich lineup/profile details, but a
-        // silent miss makes every player look detail-less — surface it with
-        // a retry (the loader clears its cache on failure, so retrying
-        // re-loads). Season sim state is unaffected.
-        if (!cancelled) {
-          referencesError =
-            cause instanceof Error && cause.message.length > 0 ? cause.message : 'Player profile details could not be loaded.';
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  });
+  const profileRefs = useCapRushProfileReferences();
 
   function opponentTeamOf(opponentId: string): TeamIdentity | null {
     const team = opponentsById.get(opponentId);
@@ -169,15 +142,8 @@
 </script>
 
 <PageShell as="section" width="xl" padding="md" aria-label={inPostseason ? 'Cap Rush postseason' : 'Cap Rush season'}>
-  {#if referencesError !== null}
-    <Alert tone="warning" title="Player profile details unavailable" class="mb-4">
-      {referencesError} Heights and profile details are limited; simulating the season is unaffected.
-      {#snippet actions()}
-        <Button size="sm" tone="secondary" class="mt-2 min-h-10 px-3 text-xs font-bold" onclick={() => referencesRetry++}>
-          Retry loading details
-        </Button>
-      {/snippet}
-    </Alert>
+  {#if profileRefs.error !== null}
+    <CapRushReferencesAlert error={profileRefs.error} impact="simulating the season" onRetry={() => profileRefs.retry()} />
   {/if}
   {#if controller.loading}
     <div class="flex flex-col gap-2">
@@ -335,7 +301,7 @@
         {art}
         locked={view.draft.locked}
         payrollDollars={view.payrollDollars}
-        {references}
+        references={profileRefs.references}
         playoffStatus={capRushPlayoffStatusOf(view.draft)}
       />
 

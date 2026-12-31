@@ -2,7 +2,12 @@ import { z } from 'zod';
 import { playerIdSchema } from './ids.ts';
 import { summaryRatingsSchema } from './player-season.ts';
 import { positionUnionSchema } from './positions.ts';
-import { REQUIRED_RATING_KEYS, simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
+import {
+  REQUIRED_RATING_KEYS,
+  REQUIRED_TENDENCY_KEYS,
+  simulationRatingsSchema,
+  simulationTendenciesSchema,
+} from './simulation.ts';
 import { addIssue } from './validation-issue.ts';
 
 export const PLAYER_PROGRESSION_VERSION = 'player-progression-v1';
@@ -23,31 +28,7 @@ export type ProgressionRole = z.infer<typeof progressionRoleSchema>;
 export const progressionSkillFamilySchema = z.enum(['athleticism', 'shooting', 'iq', 'defense', 'rebounding']);
 export type ProgressionSkillFamily = z.infer<typeof progressionSkillFamilySchema>;
 
-export const PROGRESSION_TENDENCY_KEYS = [
-  'usageRate',
-  'passRate',
-  'shotRate',
-  'driveRate',
-  'postUpRate',
-  'rimFrequency',
-  'shortMidFrequency',
-  'longMidFrequency',
-  'cornerThreeFrequency',
-  'aboveBreakThreeFrequency',
-  'threePointRate',
-  'freeThrowRate',
-  'turnoverRate',
-  'isolationRate',
-  'pickAndRollBallHandlerRate',
-  'pickAndRollRollManRate',
-  'spotUpRate',
-  'transitionRate',
-  'cutRate',
-  'foulRate',
-  'stealAttemptRate',
-  'blockAttemptRate',
-  'crashOffensiveGlassRate',
-] as const satisfies readonly (keyof z.infer<typeof simulationTendenciesSchema>)[];
+export const PROGRESSION_TENDENCY_KEYS = REQUIRED_TENDENCY_KEYS satisfies readonly (keyof z.infer<typeof simulationTendenciesSchema>)[];
 export const progressionTendencyKeySchema = z.enum(PROGRESSION_TENDENCY_KEYS);
 export type ProgressionTendencyKey = z.infer<typeof progressionTendencyKeySchema>;
 

@@ -109,12 +109,12 @@ export function archiveUniverseSeason(state: UniverseState): UniverseSeasonArchi
   return archive;
 }
 
-function formatMoneyCompact(dollars: number, scenarioId?: string): string {
+export function formatMoneyCompact(dollars: number, scenarioId?: string): string {
   const displayDollars = hotSeatDisplayDollars(dollars, scenarioId);
   return `$${(displayDollars / 1_000_000).toFixed(1)}M`;
 }
 
-function truncate(text: string, max = 320): string {
+export function truncate(text: string, max = 320): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 

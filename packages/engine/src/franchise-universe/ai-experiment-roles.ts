@@ -2,14 +2,10 @@ import type { UniversePlayer, UniverseState, TradeGmPersonality, TradeProposal }
 import { canPlay } from '../domain/positions.ts';
 import { TRADE_GM_PERSONALITY_LABELS } from '../trade/valuation.ts';
 import { compareIds, round1 } from './util.ts';
+import { teamRoster } from './systems/util.ts';
 import type { UniverseExperimentPlayerSnapshot, UniversePlayerRole, UniverseTeamTimeline } from './ai-experiment-model.ts';
 
-import { mean } from '../domain/math.ts';
-export { mean };
-
-export function teamRoster(state: UniverseState, teamId: string): UniversePlayer[] {
-  return state.players.filter((player) => player.teamId === teamId).sort((left, right) => compareIds(left.playerId, right.playerId));
-}
+export { teamRoster };
 
 export function sortedByOverall(players: readonly UniversePlayer[]): UniversePlayer[] {
   return [...players].sort(

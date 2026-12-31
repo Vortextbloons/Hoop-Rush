@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte';
-  import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
+  import type { Snippet } from 'svelte';
+  import { faceEntryFor } from '#lib/assets/shared-art.js';
+  import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
   import { initialsOf } from '#lib/branding.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
@@ -25,18 +26,8 @@
     teamIdentity?: Snippet<['home' | 'away']>;
   } = $props();
 
-  let sharedArt = $state.raw<SharedArt | null>(null);
-  onMount(() => {
-    let active = true;
-    void loadSharedArt()
-      .then((loaded) => {
-        if (active) sharedArt = loaded;
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  });
+  const sharedArtLoader = useSharedArt();
+  const sharedArt = $derived(sharedArtLoader.current);
 
   const orderedBoxes = $derived([...boxes.filter((box) => box.side === localSide), ...boxes.filter((box) => box.side !== localSide)]);
 

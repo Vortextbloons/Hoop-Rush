@@ -1,6 +1,5 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import { onMount } from 'svelte';
   import { Dialog } from 'bits-ui';
   import { HAVOC_GAME_COUNT, type HavocComparison, type HavocStatLine } from '@hoop-rush/data-contracts';
   import type { HavocLineupSlotView } from '@hoop-rush/application/havoc';
@@ -18,7 +17,8 @@
     formatSignedPoints,
   } from './havoc-presentation';
   import { trueShootingRate } from '#lib/format.js';
-  import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
+  import { faceEntryFor } from '#lib/assets/shared-art.js';
+  import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
   import { initialsOf } from '#lib/branding.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
@@ -29,20 +29,8 @@
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   let { comparison, lineup }: { comparison: HavocComparison; lineup: readonly HavocLineupSlotView[] } = $props();
   type SquadRow = HavocComparison['slots'][number];
-  let sharedArt = $state.raw<SharedArt | null>(null);
-  onMount(() => {
-    let active = true;
-    // Optional art: if shared art fails, keep the initials/no-photo
-    // fallback slots below instead of blocking the card.
-    void loadSharedArt()
-      .then((loaded) => {
-        if (active) sharedArt = loaded;
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  });
+  const sharedArtLoader = useSharedArt();
+  const sharedArt = $derived(sharedArtLoader.current);
   function faceFor(player: SquadRow, source: HavocLineupSlotView | undefined) {
     return sharedArt === null
       ? null

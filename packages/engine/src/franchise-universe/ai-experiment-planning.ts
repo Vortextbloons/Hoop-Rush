@@ -2,8 +2,11 @@ import type { UniversePlayer, UniverseState, UniverseTrainingFocus, TradeGmPerso
 import { minutesBaselineOf } from '../league/rotation.ts';
 import { createRng } from '../sim/rng.ts';
 import { compareIds } from './util.ts';
+import { mean } from '../domain/math.ts';
 import { UNIVERSE_TEAM_TIMELINES, type UniverseTeamTimeline } from './ai-experiment-model.ts';
-import { mean, teamRoster } from './ai-experiment-roles.ts';
+import { teamRoster } from './ai-experiment-roles.ts';
+import { teamGamesPlayed } from './systems/util.ts';
+export { teamGamesPlayed as teamRecordFromGames };
 
 function rotationCoreOf(roster: readonly UniversePlayer[]): UniversePlayer[] {
   return [...roster]
@@ -53,30 +56,25 @@ export function buildFocusLeagueProfile(initialState: UniverseState): FocusLeagu
     }
   }
   const keys: readonly UniverseTrainingFocus[] = ['shooting', 'defense', 'playmaking', 'rebounding', 'athleticism', 'iq'];
-  const mean = {} as Record<UniverseTrainingFocus, number>;
-  const sd = {} as Record<UniverseTrainingFocus, number>;
+  const means = {} as Record<UniverseTrainingFocus, number>;
+  const sds = {} as Record<UniverseTrainingFocus, number>;
   for (const key of keys) {
     const values = samples.map((sample) => sample[key]);
-    const average = meanOf(values);
-    mean[key] = average;
-    const variance = meanOf(values.map((value) => (value - average) ** 2));
-    sd[key] = Math.max(1, Math.sqrt(variance));
+    const average = mean(values);
+    means[key] = average;
+    const variance = mean(values.map((value) => (value - average) ** 2));
+    sds[key] = Math.max(1, Math.sqrt(variance));
   }
   return {
-    mean,
-    sd,
+    mean: means,
+    sd: sds,
     tendencyMean: {
-      turnoverRate: meanOf(samples.map((sample) => sample.turnoverRate)),
-      postUpRate: meanOf(samples.map((sample) => sample.postUpRate)),
-      isolationRate: meanOf(samples.map((sample) => sample.isolationRate)),
-      transitionRate: meanOf(samples.map((sample) => sample.transitionRate)),
+      turnoverRate: mean(samples.map((sample) => sample.turnoverRate)),
+      postUpRate: mean(samples.map((sample) => sample.postUpRate)),
+      isolationRate: mean(samples.map((sample) => sample.isolationRate)),
+      transitionRate: mean(samples.map((sample) => sample.transitionRate)),
     },
   };
-}
-
-function meanOf(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 export function chooseTrainingFocusForTeam(input: {
@@ -100,17 +98,17 @@ export function chooseTrainingFocusForTeam(input: {
     isolationRate: number;
     transitionRate: number;
   };
-  for (const key of keys) avg[key] = meanOf(metrics.map((metric) => metric[key]));
-  avg.turnoverRate = meanOf(metrics.map((metric) => metric.turnoverRate));
-  avg.postUpRate = meanOf(metrics.map((metric) => metric.postUpRate));
-  avg.isolationRate = meanOf(metrics.map((metric) => metric.isolationRate));
-  avg.transitionRate = meanOf(metrics.map((metric) => metric.transitionRate));
+  for (const key of keys) avg[key] = mean(metrics.map((metric) => metric[key]));
+  avg.turnoverRate = mean(metrics.map((metric) => metric.turnoverRate));
+  avg.postUpRate = mean(metrics.map((metric) => metric.postUpRate));
+  avg.isolationRate = mean(metrics.map((metric) => metric.isolationRate));
+  avg.transitionRate = mean(metrics.map((metric) => metric.transitionRate));
   const scores = {} as Record<UniverseTrainingFocus, number>;
   for (const key of keys) {
     const deficiency = (input.profile.mean[key] - avg[key]) / input.profile.sd[key];
     scores[key] = deficiency;
   }
-  const avgAge = meanOf(rotation.map((player) => player.age));
+  const avgAge = mean(rotation.map((player) => player.age));
   const youngGuards = rotation.filter(
     (player) => player.age <= 24 && (player.positions.playable.includes('PG') || player.positions.playable.includes('SG')),
   ).length;
@@ -262,22 +260,6 @@ export function tradeCheckpointSlots(deadline: number): readonly number[] {
   const slots = new Set<number>([28, deadline - 12, deadline - 9, deadline - 6]);
   for (let slot = deadline - 4; slot <= deadline; slot += 1) slots.add(slot);
   return [...slots].filter((slot) => slot >= 1 && slot <= deadline).sort((a, b) => a - b);
-}
-
-export function teamRecordFromGames(state: UniverseState, teamId: string): { wins: number; losses: number } {
-  let wins = 0;
-  let losses = 0;
-  for (const game of state.season.games) {
-    if (game.phase !== 'regular') continue;
-    if (game.homeTeamId === teamId) {
-      if (game.homePoints > game.awayPoints) wins += 1;
-      else losses += 1;
-    } else if (game.awayTeamId === teamId) {
-      if (game.awayPoints > game.homePoints) wins += 1;
-      else losses += 1;
-    }
-  }
-  return { wins, losses };
 }
 
 export function recentFormByTeam(state: UniverseState): Map<string, { wins: number; games: number }> {

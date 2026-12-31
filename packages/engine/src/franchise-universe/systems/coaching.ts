@@ -58,30 +58,32 @@ export interface TeamCoachingState {
   readonly coachSchemeLevel?: number;
 }
 
+const PREP_META: Readonly<Record<FranchisePrepId, { readonly label: string; readonly description: string }>> = {
+  'blitz-the-alpha': {
+    label: 'Blitz the Alpha',
+    description: 'Send late help at the primary creator; forces quick decisions but leaves shooters open.',
+  },
+  'stay-home-on-shooters': {
+    label: 'Stay Home on Shooters',
+    description: 'Chase shooters off the line; concedes paint touches and driving lanes.',
+  },
+  'pack-the-paint': {
+    label: 'Pack the Paint',
+    description: 'Wall off the rim and post; concedes clean catch-and-shoot threes.',
+  },
+  'attack-weak-link': {
+    label: 'Attack the Weak Link',
+    description: 'Hunt the weakest perimeter defender every trip; fails against elite, connected defenses.',
+  },
+};
+const ALL_PREPS = Object.keys(PREP_META) as FranchisePrepId[];
+
 export function prepLabel(prepId: FranchisePrepId): string {
-  switch (prepId) {
-    case 'blitz-the-alpha':
-      return 'Blitz the Alpha';
-    case 'stay-home-on-shooters':
-      return 'Stay Home on Shooters';
-    case 'pack-the-paint':
-      return 'Pack the Paint';
-    case 'attack-weak-link':
-      return 'Attack the Weak Link';
-  }
+  return PREP_META[prepId].label;
 }
 
 export function prepDescription(prepId: FranchisePrepId): string {
-  switch (prepId) {
-    case 'blitz-the-alpha':
-      return 'Send late help at the primary creator; forces quick decisions but leaves shooters open.';
-    case 'stay-home-on-shooters':
-      return 'Chase shooters off the line; concedes paint touches and driving lanes.';
-    case 'pack-the-paint':
-      return 'Wall off the rim and post; concedes clean catch-and-shoot threes.';
-    case 'attack-weak-link':
-      return 'Hunt the weakest perimeter defender every trip; fails against elite, connected defenses.';
-  }
+  return PREP_META[prepId].description;
 }
 
 export function opponentTendencyProfile(roster: readonly UniversePlayer[]): OpponentTendencyProfile {
@@ -164,9 +166,9 @@ export function prepEdgeFor(prepId: FranchisePrepId, profile: OpponentTendencyPr
 }
 
 export function bestPrepFor(profile: OpponentTendencyProfile): { prepId: FranchisePrepId; edge: number } {
-  let best: FranchisePrepId = 'blitz-the-alpha';
+  let best: FranchisePrepId = ALL_PREPS[0] ?? 'blitz-the-alpha';
   let bestEdge = -2;
-  for (const prepId of ['blitz-the-alpha', 'stay-home-on-shooters', 'pack-the-paint', 'attack-weak-link'] as const) {
+  for (const prepId of ALL_PREPS) {
     const edge = prepEdgeFor(prepId, profile);
     if (edge > bestEdge) {
       bestEdge = edge;
@@ -179,7 +181,7 @@ export function bestPrepFor(profile: OpponentTendencyProfile): { prepId: Franchi
 export function choosePrepFor(identity: CoachingIdentity, profile: OpponentTendencyProfile, rngSeed: Seed): PrepSelection {
   const best = bestPrepFor(profile);
   const rng = createEngineRng(rngSeed);
-  const allPreps = ['blitz-the-alpha', 'stay-home-on-shooters', 'pack-the-paint', 'attack-weak-link'] as const;
+  const allPreps = ALL_PREPS;
   // Keep the counter-hit spread playable: smart staff land ~56-60%, weaker
   // staff ~44-50%, tanker experiments floor near 42-45% rather than 25%.
   const baseChance = clamp(0.5 + (identity.prepSkill - 55) * 0.003, 0.44, 0.6);
@@ -207,15 +209,7 @@ export function chooseCoachingIdentity(input: {
 }): CoachingIdentity {
   const baseByTimeline: Record<
     FranchiseTimeline,
-    {
-      label: string;
-      archetype: CoachingIdentity['archetype'];
-      personality: string;
-      prepSkill: number;
-      leverIq: number;
-      closingTightness: number;
-      experimentation: number;
-    }
+    Pick<CoachingIdentity, 'label' | 'archetype' | 'personality' | 'prepSkill' | 'leverIq' | 'closingTightness' | 'experimentation'>
   > = {
     'all-in-contender': {
       label: 'Championship-or-bust tactician',
@@ -349,17 +343,6 @@ export function createCoachingRuntimeStats(): CoachingRuntimeStats {
 }
 
 type ClosingStyle = 'offense-first' | 'defense-first' | 'small-ball';
-
-function closingStyleLabel(style: ClosingStyle): string {
-  switch (style) {
-    case 'offense-first':
-      return 'offense-first';
-    case 'defense-first':
-      return 'defense-first';
-    case 'small-ball':
-      return 'small-ball';
-  }
-}
 
 function offensiveScore(player: UniversePlayer): number {
   return (
@@ -746,7 +729,7 @@ export function createCoachingGameExperiment(input: CoachingGameInput): Universe
         input.emit({
           kind: 'coaching-closing-lineup',
           teamId: teamIdOf(side),
-          headline: `${teamNameOf(side)} switches to ${closingStyleLabel(style)} closing five`,
+          headline: `${teamNameOf(side)} switches to ${style} closing five`,
           detail: `Clutch margin ${String(marginHome >= 0 ? '+' : '')}${String(marginHome)} (home) · closing unit: ${closing.map((id) => rosterNames.get(id) ?? id).join(', ')}.`,
           importance: 2,
         });

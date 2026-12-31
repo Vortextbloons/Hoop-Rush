@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import type { HavocLineupSlotView } from '@hoop-rush/application/havoc';
-  import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
+  import { faceEntryFor } from '#lib/assets/shared-art.js';
+  import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
   import { initialsOf } from '#lib/branding.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
@@ -14,20 +14,8 @@
     title = 'Your starting five',
     compact = false,
   }: { slots: readonly HavocLineupSlotView[]; title?: string; compact?: boolean } = $props();
-  let sharedArt = $state.raw<SharedArt | null>(null);
-  onMount(() => {
-    let active = true;
-    // Optional art: if shared art fails, keep the initials/no-photo
-    // fallback slots below instead of blocking the card.
-    void loadSharedArt()
-      .then((loaded) => {
-        if (active) sharedArt = loaded;
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  });
+  const sharedArtLoader = useSharedArt();
+  const sharedArt = $derived(sharedArtLoader.current);
 </script>
 
 <Panel as="section" padding="md" class={compact ? 'compact' : ''} aria-label={title} data-havoc-lineup>

@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { Handshake, RefreshCcw, Trophy } from '@lucide/svelte';
   import type { HavocMultiplayerDraftPick, HavocMultiplayerParticipantId, HavocMultiplayerSeriesSnapshot } from '@hoop-rush/data-contracts';
   import type { HavocMultiplayerGameOutput, HavocMultiplayerSeriesMvp } from '@hoop-rush/persistence';
   import HavocMutationList from '#lib/features/havoc/HavocMutationList.svelte';
-  import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
+  import { faceEntryFor } from '#lib/assets/shared-art.js';
+  import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
   import { initialsOf } from '#lib/branding.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsControls from '#lib/components/basketball/PlayerStatsControls.svelte';
@@ -61,18 +61,8 @@
   const rows = $derived(havocMultiplayerSeriesRows(series, outputs, localParticipantId));
   const stats = $derived(havocMultiplayerSeriesStats(series, outputs, localParticipantId));
   let statsSide = $state<'home' | 'away'>('home');
-  let sharedArt = $state.raw<SharedArt | null>(null);
-  onMount(() => {
-    let active = true;
-    void loadSharedArt()
-      .then((loaded) => {
-        if (active) sharedArt = loaded;
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  });
+  const sharedArtLoader = useSharedArt();
+  const sharedArt = $derived(sharedArtLoader.current);
   const selectedBoxes = $derived(stats.boxes.filter((box) => box.side === statsSide));
   const mvpStats = $derived(
     stats.boxes
