@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import GamecastLiveLayout from '#lib/gamecast/GamecastLiveLayout.svelte';
   import GamecastScoreboardHeader from '#lib/gamecast/GamecastScoreboardHeader.svelte';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { initialsOf } from '#lib/branding.js';
   import type { HavocBattleEvent } from '@hoop-rush/data-contracts';
@@ -26,6 +26,7 @@
   import GamecastPlaybackControls from '#lib/gamecast/GamecastPlaybackControls.svelte';
   import { formatHavocClock, havocPeriodLabel } from '#lib/features/havoc/havoc-presentation.js';
   import Alert from '#lib/components/ui/Alert.svelte';
+  import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
 
   let { controller, art = null }: { controller: CapRushSeasonController; art?: CapRushArt | null } =
@@ -261,7 +262,7 @@
       {#snippet avatar(row)}
         {@const face =
           row.sourcePlayerId === undefined ? null : art?.faceForPlayerId(row.sourcePlayerId)}
-        {#if face && art}<PlayerFace
+        {#if face && art}<PlayerPortrait
             manifest={art.manifest}
             player={face}
             size="sm"
@@ -270,14 +271,15 @@
       {/snippet}
     </GamecastLivePanels>
     {#if playback !== null}
-      <details class="ui-panel p-4" data-padding="none" bind:open={boxOpen}>
-        <summary class="cursor-pointer text-sm font-bold">
-          Full {finished ? 'final' : 'live'} box score
-        </summary>
+      <Disclosure
+        summary={`Full ${finished ? 'final' : 'live'} box score`}
+        open={boxOpen}
+        ontoggle={(event) => (boxOpen = event.currentTarget.open)}
+      >
         {#if boxOpen}
-          <div class="mt-3"><GamecastBattleBox {boxes} {localSide} /></div>
+          <GamecastBattleBox {boxes} {localSide} />
         {/if}
-      </details>
+      </Disclosure>
     {/if}
     {#if apronFacts.length > 0}
       <Panel as="section" padding="none" class="p-4" aria-label="Apron facts">

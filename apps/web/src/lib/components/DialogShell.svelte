@@ -7,8 +7,12 @@
     onOpenChange,
     header,
     children,
+    footer = null,
     size = 'md',
     layout = 'sheet',
+    padding = 'default',
+    maxWidth = null,
+    width = null,
     zLayer = 'default',
     grabHandle = false,
     showClose = true,
@@ -19,6 +23,7 @@
     contentClass = '',
     overlayClass = '',
     headerClass = '',
+    footerClass = '',
     onOpenAutoFocus,
     onCloseAutoFocus = undefined,
     escapeKeydownBehavior = 'close',
@@ -28,8 +33,14 @@
     onOpenChange: (open: boolean) => void;
     header: Snippet;
     children: Snippet;
-    size?: 'sm' | 'md' | 'lg' | 'xl';
+    footer?: Snippet | null;
+    size?: 'sm' | 'md' | 'lg' | 'xl' | 'fill';
     layout?: 'sheet' | 'center';
+    padding?: 'default' | 'none' | 'sm' | 'md' | 'lg';
+    /** Inline width override; wins over the `size` preset without !important. */
+    maxWidth?: string | null;
+    /** Inline width override; wins over the dialog layout default without !important. */
+    width?: string | null;
     zLayer?: 'default' | 'top';
     grabHandle?: boolean;
     showClose?: boolean;
@@ -40,6 +51,7 @@
     contentClass?: string;
     overlayClass?: string;
     headerClass?: string;
+    footerClass?: string;
     onOpenAutoFocus?: (event: Event) => void;
     onCloseAutoFocus?: (event: Event) => void;
     escapeKeydownBehavior?: 'close' | 'ignore';
@@ -52,13 +64,20 @@
           md: 'max-w-lg',
           lg: 'max-w-2xl',
           xl: 'max-w-4xl',
+          fill: 'max-w-none',
         }[size]
       : {
           sm: 'sm:max-w-md',
           md: 'sm:max-w-lg',
           lg: 'sm:max-w-2xl',
           xl: 'sm:max-w-4xl',
+          fill: 'sm:max-w-none',
         }[size],
+  );
+  const contentStyle = $derived(
+    [width !== null ? `width:${width}` : null, maxWidth !== null ? `max-width:${maxWidth}` : null]
+      .filter((part): part is string => part !== null)
+      .join(';') || undefined,
   );
 </script>
 
@@ -71,6 +90,10 @@
     <Dialog.Content
       data-testid={contentTestId ?? undefined}
       data-layer={zLayer === 'top' ? 'top' : undefined}
+      data-size={size}
+      data-padding={padding}
+      data-has-footer={footer !== null ? 'true' : undefined}
+      style={contentStyle}
       class={[
         layout === 'center' ? 'ui-dialog-center' : 'ui-dialog-sheet',
         sizeClass,
@@ -102,6 +125,11 @@
         {/if}
       </div>
       {@render children()}
+      {#if footer !== null}
+        <div class={['ui-dialog-footer', footerClass]}>
+          {@render footer()}
+        </div>
+      {/if}
     </Dialog.Content>
   </Dialog.Portal>
 </Dialog.Root>

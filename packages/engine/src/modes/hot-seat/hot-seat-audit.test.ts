@@ -314,7 +314,8 @@ describe('hot seat audit corrections', () => {
     expect(completed.history[3]?.seasonKey).toBe(completed.seasonKey);
     expect(completed.history[3]?.retirements).toEqual([]);
     expect(completed.seatAssessments).toHaveLength(4);
-    expect(completed.draft).toBeNull();
+    expect(completed.draft).not.toBeNull();
+    expect(completed.draft?.picks).toEqual([]);
     expect(completed.offseason).toBeNull();
     expect(completed.progression).toBeNull();
 

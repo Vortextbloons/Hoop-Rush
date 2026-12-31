@@ -5,9 +5,11 @@
   import { staticAsset } from '#lib/asset-url.js';
   import ScenarioShelf from '#lib/components/screens/ScenarioShelf.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import type { HotSeatNotice } from './hot-seat-controller-storage.js';
   import {
     HOT_SEAT_SCENARIO_UI_LIST,
     isDarkLogoTeam,
@@ -33,6 +35,10 @@
     onResume,
     onOpenFrozenReport,
     embedded = false,
+    error = null,
+    notice = null,
+    onDismissError = undefined,
+    onDismissNotice = undefined,
   }: {
     activeRun: HotSeatState | null;
     selectedId: HotSeatScenarioId;
@@ -44,6 +50,10 @@
     onOpenFrozenReport: () => void;
     /** Hide the standalone page header when hosted inside the Franchise Universe setup stage. */
     embedded?: boolean;
+    error?: string | null;
+    notice?: HotSeatNotice | null;
+    onDismissError?: () => void;
+    onDismissNotice?: () => void;
   } = $props();
 
   const heroArtUrl = staticAsset('images/modes/hot-seat.png');
@@ -85,6 +95,39 @@
   data-scenario={scenario.id}
   style={themeVarsForScenario(scenario.id)}
 >
+  {#if error !== null}
+    <Alert tone="danger" title="Hot Seat action failed">
+      {error}
+      {#snippet actions()}
+        {#if onDismissError}
+          <Button size="sm" tone="ghost" onclick={onDismissError}>Dismiss</Button>
+        {/if}
+      {/snippet}
+    </Alert>
+  {/if}
+  {#if notice !== null}
+    <div
+      role="status"
+      class={[
+        'flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 text-[0.78rem] leading-snug',
+        notice.tone === 'negative'
+          ? 'border-[rgb(239_77_77/0.45)] bg-[rgb(239_77_77/0.1)] text-[#fca5a5]'
+          : 'border-[var(--hs-line)] bg-[var(--hs-surface-1)] text-[var(--hs-ink)]',
+      ]}
+    >
+      <span class="min-w-0">{notice.text}</span>
+      {#if onDismissNotice}
+        <button
+          type="button"
+          class="shrink-0 cursor-pointer rounded-[0.2rem] px-2 py-0.5 text-[0.72rem] font-semibold text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
+          onclick={onDismissNotice}
+        >
+          Dismiss
+        </button>
+      {/if}
+    </div>
+  {/if}
+
   {#if !embedded}
     <header class="flex scroll-mt-20 flex-wrap items-end justify-between gap-4 pt-1">
       <div class="grid gap-1.5">

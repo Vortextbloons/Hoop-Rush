@@ -5,7 +5,7 @@
     CapRushMultiplayerSeatId,
   } from '@hoop-rush/data-contracts';
   import type { CapRushBidDraft } from './cap-rush-bid-draft.svelte.js';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
   import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   import { initialsOf } from '../cap-rush/cap-rush-presentation.js';
@@ -88,7 +88,7 @@
       onclick={onopensheet}
     >
       {#if face !== null && art !== null}
-        <PlayerFace
+        <PlayerPortrait
           player={face}
           manifest={art.manifest}
           size="sm"

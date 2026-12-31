@@ -7,7 +7,7 @@
   } from '@hoop-rush/data-contracts';
   import type { CapRushSeasonView } from '@hoop-rush/application/cap-rush';
   import { capRushPlayerSeasonLines } from '@hoop-rush/engine';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import { seasonStatColumns } from '#lib/components/season-stat-columns.js';
   import {
@@ -100,7 +100,7 @@
       </span>
       {#if art !== null}
         {#if face !== null}
-          <PlayerFace
+          <PlayerPortrait
             player={face}
             manifest={art.manifest}
             size="sm"

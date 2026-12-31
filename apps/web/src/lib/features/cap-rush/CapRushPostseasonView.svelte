@@ -19,7 +19,7 @@
     LeagueSeriesGame,
     LeagueSeriesView,
   } from '#lib/components/basketball/league-postseason.js';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type {
     CapRushSeasonController,
@@ -326,7 +326,7 @@
         {/snippet}
         {#snippet portrait()}
           {#if mvpFace && art}
-            <PlayerFace
+            <PlayerPortrait
               player={mvpFace}
               manifest={art.manifest}
               size="fill"

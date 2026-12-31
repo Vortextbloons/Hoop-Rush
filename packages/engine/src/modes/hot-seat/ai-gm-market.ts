@@ -174,7 +174,6 @@ export function _proposalPassesSafeguards(
 
 export interface _FoundProposal {
   readonly proposal: TradeProposal;
-  readonly reason: string;
   readonly partnerTeamId: FranchiseId;
   readonly demandDriven?: boolean;
 }

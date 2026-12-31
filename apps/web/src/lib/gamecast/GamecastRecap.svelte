@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Clock, ShieldAlert, ShieldCheck } from '@lucide/svelte';
   import type { HoopRushManifest, PlayerBoxScore, TeamResult } from '@hoop-rush/data-contracts';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -333,7 +333,7 @@
             <li data-role="player-row">
               <div class="box-card-head">
                 {#if manifest && playerOf(row.playerId)?.playerExternalId}
-                  <PlayerFace
+                  <PlayerPortrait
                     player={{
                       playerId: row.playerId,
                       playerExternalId: playerOf(row.playerId)?.playerExternalId ?? '',
@@ -391,7 +391,7 @@
             {#snippet identity(row)}
               <span class="ui-stats-player">
                 {#if manifest && playerOf(row.playerId)?.playerExternalId}
-                  <PlayerFace
+                  <PlayerPortrait
                     player={{
                       playerId: row.playerId,
                       playerExternalId: playerOf(row.playerId)?.playerExternalId ?? '',

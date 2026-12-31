@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import { Dialog } from 'bits-ui';
   import { ArrowRight, Crown, RotateCcw, Sparkles, Trophy } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -11,7 +12,8 @@
     type AwardsNightSlide,
     type HotSeatAwardsView,
   } from './hot-seat-awards.js';
-  import { teamColorsOf, teamIdentityOf, userTeamOf } from './hot-seat-presentation.js';
+  import { teamColorsOf, userTeamOf } from './hot-seat-presentation.js';
+  import { teamMetaFromMap } from './hot-seat-presentation-teams.js';
 
   type WinnerSlide = Extract<AwardsNightSlide, { kind: 'winner' }>;
   type AllStarsSlide = Extract<AwardsNightSlide, { kind: 'all-stars' }>;
@@ -131,36 +133,19 @@
   const hasUserHardware = $derived(totalUserHonors > 0);
   const userWonTitle = $derived(championTeamId !== null && championTeamId === run.userTeamId);
 
-  const championMeta = $derived(championTeamId === null ? null : teamMeta(championTeamId));
-
-  function teamMeta(teamId: string, fallbackName = '') {
-    const found = teamById.get(teamId);
-    if (found !== undefined) {
-      return {
-        identity: teamIdentityOf(found),
-        abbr: found.abbreviation,
-        name: found.displayName,
-        colors: teamColorsOf(found.teamId),
-      };
-    }
-    return {
-      identity: {
-        teamId: teamId as HotSeatTeam['teamId'],
-        abbreviation: teamId.slice(0, 3).toUpperCase(),
-        colors: teamColorsOf(teamId),
-      },
-      abbr: teamId.slice(0, 3).toUpperCase(),
-      name: fallbackName || teamId,
-      colors: teamColorsOf(teamId),
-    };
-  }
+  const championMeta = $derived(
+    championTeamId === null ? null : teamMetaFromMap(teamById, championTeamId),
+  );
 </script>
 
 <DialogShell
   {open}
   {onOpenChange}
   layout="center"
-  size="xl"
+  size="fill"
+  padding="default"
+  width="min(52rem, calc(100vw - 2rem))"
+  maxWidth="min(52rem, calc(100vw - 2rem))"
   contentClass="hs-dialog hs-theme hs-awards-recap-dialog"
   overlayClass="hs-dialog-overlay"
   closeLabel="Close awards recap"
@@ -168,7 +153,12 @@
   {#snippet header()}
     <div class="hs-ar-heading">
       <p class="hs-ar-kicker">Awards Night recap{isReplay ? ' · Replay' : ''}</p>
-      <h2 class="hs-ar-title">{seasonKey} honors</h2>
+      <Dialog.Title>
+        <span class="hs-ar-title">{seasonKey} honors</span>
+      </Dialog.Title>
+      <Dialog.Description class="sr-only">
+        {seasonKey} award winners, All-Star rosters, and All-League selections.
+      </Dialog.Description>
     </div>
   {/snippet}
 
@@ -252,7 +242,7 @@
         </div>
         <ul class="hs-ar-winner-grid">
           {#each winnerSlides as slide (slide.id)}
-            {@const meta = teamMeta(slide.award.teamId, slide.award.teamName)}
+            {@const meta = teamMetaFromMap(teamById, slide.award.teamId, slide.award.teamName)}
             <li
               class="hs-ar-winner"
               data-user={slide.isUserTeam ? 'true' : undefined}
@@ -319,30 +309,38 @@
     {/if}
   </div>
 
-  <div class="hs-ar-actions">
-    <Button size="sm" tone="ghost" onclick={onreplay}>
-      <RotateCcw size={14} aria-hidden="true" />
-      Replay ceremony
-    </Button>
-    <div class="hs-ar-actions-end">
-      <Button size="sm" tone="secondary" onclick={() => onOpenChange(false)}>Close</Button>
-      <Button size="sm" tone="primary" onclick={() => onOpenChange(false)}>
-        {isArchive ? 'Done' : 'Enter playoffs'}
-        <ArrowRight size={14} aria-hidden="true" />
+  {#snippet footer()}
+    <div class="hs-ar-actions">
+      <Button size="sm" tone="ghost" onclick={onreplay}>
+        <RotateCcw size={14} aria-hidden="true" />
+        Replay ceremony
       </Button>
+      <div class="hs-ar-actions-end">
+        <Button size="sm" tone="secondary" onclick={() => onOpenChange(false)}>Close</Button>
+        <Button size="sm" tone="primary" onclick={() => onOpenChange(false)}>
+          {isArchive ? 'Done' : 'Enter playoffs'}
+          <ArrowRight size={14} aria-hidden="true" />
+        </Button>
+      </div>
     </div>
-  </div>
+  {/snippet}
 </DialogShell>
 
 <style>
-  :global(.hs-awards-recap-dialog.ui-dialog-center) {
+  :global(.ui-dialog-center.hs-awards-recap-dialog) {
+    --ui-dialog-pad-top: 1.15rem;
+    --ui-dialog-pad-inline-start: max(1.25rem, env(safe-area-inset-left));
+    --ui-dialog-pad-inline-end: max(1.25rem, env(safe-area-inset-right));
+    --ui-dialog-pad-bottom: max(1.15rem, env(safe-area-inset-bottom));
+    --ui-dialog-footer-pad-block: 0.7rem;
+    --ui-dialog-footer-pad-inline: 1.25rem;
+    --ui-dialog-footer-bg: #0b0e14;
+    --ui-dialog-footer-line: var(--hs-line-soft);
+    --ui-dialog-footer-gap: 0.5rem;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     gap: 0.85rem;
-    width: min(52rem, calc(100vw - 2rem));
-    max-width: min(52rem, calc(100vw - 2rem));
     max-height: 90dvh;
-    padding: 1.15rem 1.25rem;
     overflow: hidden;
     border-color: color-mix(in oklab, var(--hs-gold) 42%, var(--hs-line-strong));
     background: linear-gradient(170deg, #13161f 0%, #090b10 100%);
@@ -366,6 +364,7 @@
   }
 
   .hs-ar-title {
+    display: block;
     margin: 0;
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
@@ -681,12 +680,12 @@
 
   .hs-ar-actions {
     display: flex;
+    flex: 1 1 auto;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--hs-line-soft);
+    min-width: 0;
   }
 
   .hs-ar-actions-end {
@@ -699,11 +698,13 @@
   }
 
   @media (max-width: 640px) {
-    :global(.hs-awards-recap-dialog.ui-dialog-center) {
-      width: calc(100vw - 1rem);
-      max-width: calc(100vw - 1rem);
+    :global(.ui-dialog-center.hs-awards-recap-dialog) {
+      --ui-dialog-pad-top: 0.9rem;
+      --ui-dialog-pad-inline-start: max(0.8rem, env(safe-area-inset-left));
+      --ui-dialog-pad-inline-end: max(0.8rem, env(safe-area-inset-right));
+      --ui-dialog-pad-bottom: max(0.9rem, env(safe-area-inset-bottom));
+      --ui-dialog-footer-pad-inline: 0.8rem;
       max-height: 94dvh;
-      padding: 0.9rem 0.8rem;
     }
 
     .hs-ar-winner-grid {

@@ -3,7 +3,7 @@
   import { CAP_RUSH_HARD_LIMIT_DOLLARS, franchiseAbbreviation } from '@hoop-rush/data-contracts';
   import { capRushPayrollStatus } from '@hoop-rush/engine/domain';
   import { ChevronDown } from '@lucide/svelte';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
@@ -104,7 +104,7 @@
   <div class="flex min-w-0 flex-col gap-1.5 p-2 sm:p-2.5">
     <div class="flex w-full items-start gap-2">
       {#if face !== null && art !== null}
-        <PlayerFace
+        <PlayerPortrait
           player={face}
           manifest={art.manifest}
           size="sm"

@@ -24,6 +24,8 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import Card from '#lib/components/ui/Card.svelte';
+  import CardGrid from '#lib/components/ui/CardGrid.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -514,171 +516,173 @@
       />
     {:else}
       <div class="hs-health-board" role="group" aria-label={`${team.displayName} medical chart`}>
-        <ul class="hs-health-rows">
+        <CardGrid columns={2} mobile={1} gap="md" class="hs-health-rows">
           {#each rows as row (row.player.playerId)}
             {@const health = row.health}
             {@const statusLabel = healthStatusLabel(row.status)}
             {@const resting =
               health !== null && health.restUntilDay !== null && health.restUntilDay !== undefined}
             {@const durabilityDelta = row.durabilityRating - row.durabilityBase}
-            <li class="hs-health-row" data-status={row.status}>
-              <div class="hs-health-identity">
-                <span class="hs-health-portrait">
-                  <PlayerPortrait
-                    playerId={row.player.playerId}
-                    displayName={row.player.displayName}
-                    variant="circle"
-                  />
-                </span>
-                <div class="hs-health-id-copy">
-                  <div class="hs-health-name-line">
-                    <strong class="hs-health-name">{row.player.displayName}</strong>
-                    {#if row.status !== 'available'}
-                      <Badge tone={healthStatusTone(row.status)}>{statusLabel}</Badge>
-                    {/if}
-                    {#if row.status === 'out' && health !== null}
-                      <Badge tone={injurySeverityTone(row.severity)}>
-                        {row.severity === null ? 'Injury' : injurySeverityLabel(row.severity)}
-                      </Badge>
-                    {/if}
+            <Card as="article" padding="none" class="hs-health-row" data-status={row.status}>
+              <div class="hs-health-row-grid">
+                <div class="hs-health-identity">
+                  <span class="hs-health-portrait">
+                    <PlayerPortrait
+                      playerId={row.player.playerId}
+                      displayName={row.player.displayName}
+                      variant="circle"
+                    />
+                  </span>
+                  <div class="hs-health-id-copy">
+                    <div class="hs-health-name-line">
+                      <strong class="hs-health-name">{row.player.displayName}</strong>
+                      {#if row.status !== 'available'}
+                        <Badge tone={healthStatusTone(row.status)}>{statusLabel}</Badge>
+                      {/if}
+                      {#if row.status === 'out' && health !== null}
+                        <Badge tone={injurySeverityTone(row.severity)}>
+                          {row.severity === null ? 'Injury' : injurySeverityLabel(row.severity)}
+                        </Badge>
+                      {/if}
+                    </div>
+                    <span class="hs-health-meta">
+                      {formatPositions(row.player.positions.playable)} · Age {row.player.age}
+                    </span>
                   </div>
-                  <span class="hs-health-meta">
-                    {formatPositions(row.player.positions.playable)} · Age {row.player.age}
+                </div>
+
+                <div class="hs-health-condition">
+                  {#if health !== null && row.status === 'out'}
+                    <p class="hs-health-condition-line" data-tone="negative">
+                      {injuryGamesLabel(health)}{#if health.injuryLabel !== null}
+                        · {health.injuryLabel}{/if}
+                    </p>
+                  {:else if health !== null && row.status === 'resting'}
+                    <p class="hs-health-condition-line" data-tone="accent">
+                      Resting through day {String(health.restUntilDay ?? '')}
+                    </p>
+                  {:else if health !== null && row.status === 'returning'}
+                    <p class="hs-health-condition-line" data-tone="accent">
+                      {returningConditionLabel(health)}
+                    </p>
+                  {:else if row.status === 'load-watch'}
+                    <p class="hs-health-condition-line" data-tone="accent">
+                      High fatigue — rest recommended
+                    </p>
+                  {:else}
+                    <p class="hs-health-condition-line" data-tone="positive">Cleared to play</p>
+                  {/if}
+                  {#if (health?.gamesPlayed ?? 0) > 0 || (health?.totalMinutes ?? 0) > 0 || (health?.gamesMissed ?? 0) > 0}
+                    <p class="hs-health-load-line">
+                      Risk <strong>{riskScaleLabel(row.loadRisk)}</strong>
+                      <span aria-hidden="true">·</span>
+                      {health?.gamesPlayed ?? 0} GP
+                      <span aria-hidden="true">·</span>
+                      {Math.round(health?.totalMinutes ?? 0)} min
+                      <span aria-hidden="true">·</span>
+                      {health?.gamesMissed ?? 0} missed
+                    </p>
+                  {/if}
+                </div>
+
+                <div class="hs-health-durability">
+                  <span class="hs-health-durability-value">
+                    {row.durabilityRating}
+                    {#if durabilityDelta !== 0}
+                      <small data-tone={durabilityDelta > 0 ? 'positive' : 'negative'}>
+                        {durabilityDelta > 0 ? '+' : ''}{durabilityDelta}
+                      </small>
+                    {/if}
+                  </span>
+                  <span class="hs-health-durability-note">
+                    {durabilityRecordLabel(row)}
                   </span>
                 </div>
-              </div>
 
-              <div class="hs-health-condition">
-                {#if health !== null && row.status === 'out'}
-                  <p class="hs-health-condition-line" data-tone="negative">
-                    {injuryGamesLabel(health)}{#if health.injuryLabel !== null}
-                      · {health.injuryLabel}{/if}
-                  </p>
-                {:else if health !== null && row.status === 'resting'}
-                  <p class="hs-health-condition-line" data-tone="accent">
-                    Resting through day {String(health.restUntilDay ?? '')}
-                  </p>
-                {:else if health !== null && row.status === 'returning'}
-                  <p class="hs-health-condition-line" data-tone="accent">
-                    {returningConditionLabel(health)}
-                  </p>
-                {:else if row.status === 'load-watch'}
-                  <p class="hs-health-condition-line" data-tone="accent">
-                    High fatigue — rest recommended
-                  </p>
-                {:else}
-                  <p class="hs-health-condition-line" data-tone="positive">Cleared to play</p>
-                {/if}
-                {#if (health?.gamesPlayed ?? 0) > 0 || (health?.totalMinutes ?? 0) > 0 || (health?.gamesMissed ?? 0) > 0}
-                  <p class="hs-health-load-line">
-                    Risk <strong>{riskScaleLabel(row.loadRisk)}</strong>
-                    <span aria-hidden="true">·</span>
-                    {health?.gamesPlayed ?? 0} GP
-                    <span aria-hidden="true">·</span>
-                    {Math.round(health?.totalMinutes ?? 0)} min
-                    <span aria-hidden="true">·</span>
-                    {health?.gamesMissed ?? 0} missed
-                  </p>
-                {/if}
-              </div>
-
-              <div class="hs-health-durability">
-                <span class="hs-health-durability-value">
-                  {row.durabilityRating}
-                  {#if durabilityDelta !== 0}
-                    <small data-tone={durabilityDelta > 0 ? 'positive' : 'negative'}>
-                      {durabilityDelta > 0 ? '+' : ''}{durabilityDelta}
-                    </small>
-                  {/if}
-                </span>
-                <span class="hs-health-durability-note">
-                  {durabilityRecordLabel(row)}
-                </span>
-              </div>
-
-              <div class="hs-health-fatigue">
-                <div class="hs-health-fatigue-head">
-                  <span>Fatigue</span>
-                  <strong
-                    data-tone={row.fatigue >= 70
-                      ? 'negative'
-                      : row.fatigue >= 45
-                        ? 'warning'
-                        : 'positive'}
-                  >
-                    {Math.round(row.fatigue)}<small>/100</small>
-                  </strong>
+                <div class="hs-health-fatigue">
+                  <div class="hs-health-fatigue-head">
+                    <span>Fatigue</span>
+                    <strong
+                      data-tone={row.fatigue >= 70
+                        ? 'negative'
+                        : row.fatigue >= 45
+                          ? 'warning'
+                          : 'positive'}
+                    >
+                      {Math.round(row.fatigue)}<small>/100</small>
+                    </strong>
+                  </div>
+                  <Meter
+                    value={row.fatigue}
+                    min={0}
+                    max={100}
+                    tone={fatigueTone(row.fatigue)}
+                    ariaLabel={`Fatigue for ${row.player.displayName}`}
+                    valueText={`${Math.round(row.fatigue)} out of 100`}
+                  />
                 </div>
-                <Meter
-                  value={row.fatigue}
-                  min={0}
-                  max={100}
-                  tone={fatigueTone(row.fatigue)}
-                  ariaLabel={`Fatigue for ${row.player.displayName}`}
-                  valueText={`${Math.round(row.fatigue)} out of 100`}
-                />
-              </div>
 
-              <div class="hs-health-rest">
-                <span class="sr-only" id={`hs-rest-label-${row.player.playerId}`}>
-                  Rest plan for {row.player.displayName}
-                </span>
-                {#if resting}
-                  <div class="hs-rest-row">
-                    <Badge tone="accent">
-                      Through day {String(health?.restUntilDay ?? '')}
-                    </Badge>
-                    <Button
-                      tone="secondary"
-                      class="hs-health-clear-btn"
-                      disabled={controller.busy}
-                      aria-label={`Clear rest for ${row.player.displayName}`}
-                      onclick={() => void setRestDays(row.player, 0)}
+                <div class="hs-health-rest">
+                  <span class="sr-only" id={`hs-rest-label-${row.player.playerId}`}>
+                    Rest plan for {row.player.displayName}
+                  </span>
+                  {#if resting}
+                    <div class="hs-rest-row">
+                      <Badge tone="accent">
+                        Through day {String(health?.restUntilDay ?? '')}
+                      </Badge>
+                      <Button
+                        tone="secondary"
+                        class="hs-health-clear-btn"
+                        disabled={controller.busy}
+                        aria-label={`Clear rest for ${row.player.displayName}`}
+                        onclick={() => void setRestDays(row.player, 0)}
+                      >
+                        Clear rest
+                      </Button>
+                    </div>
+                  {:else if row.status === 'out'}
+                    <span class="hs-health-rest-hint">Out — rest unavailable</span>
+                  {:else}
+                    <div
+                      class="hs-rest-pills"
+                      role="group"
+                      aria-labelledby={`hs-rest-label-${row.player.playerId}`}
                     >
-                      Clear rest
-                    </Button>
-                  </div>
-                {:else if row.status === 'out'}
-                  <span class="hs-health-rest-hint">Out — rest unavailable</span>
-                {:else}
-                  <div
-                    class="hs-rest-pills"
-                    role="group"
-                    aria-labelledby={`hs-rest-label-${row.player.playerId}`}
-                  >
-                    <button
-                      type="button"
-                      class="hs-rest-pill"
-                      disabled={controller.busy}
-                      aria-label={`Rest ${row.player.displayName} for the next game`}
-                      onclick={() => void setRestDays(row.player, 1)}
-                    >
-                      Next game
-                    </button>
-                    <button
-                      type="button"
-                      class="hs-rest-pill"
-                      disabled={controller.busy}
-                      aria-label={`Rest ${row.player.displayName} for 3 days`}
-                      onclick={() => void setRestDays(row.player, 3)}
-                    >
-                      3 days
-                    </button>
-                    <button
-                      type="button"
-                      class="hs-rest-pill"
-                      disabled={controller.busy}
-                      aria-label={`Rest ${row.player.displayName} for 7 days`}
-                      onclick={() => void setRestDays(row.player, 7)}
-                    >
-                      7 days
-                    </button>
-                  </div>
-                {/if}
+                      <button
+                        type="button"
+                        class="hs-rest-pill"
+                        disabled={controller.busy}
+                        aria-label={`Rest ${row.player.displayName} for the next game`}
+                        onclick={() => void setRestDays(row.player, 1)}
+                      >
+                        Next game
+                      </button>
+                      <button
+                        type="button"
+                        class="hs-rest-pill"
+                        disabled={controller.busy}
+                        aria-label={`Rest ${row.player.displayName} for 3 days`}
+                        onclick={() => void setRestDays(row.player, 3)}
+                      >
+                        3 days
+                      </button>
+                      <button
+                        type="button"
+                        class="hs-rest-pill"
+                        disabled={controller.busy}
+                        aria-label={`Rest ${row.player.displayName} for 7 days`}
+                        onclick={() => void setRestDays(row.player, 7)}
+                      >
+                        7 days
+                      </button>
+                    </div>
+                  {/if}
+                </div>
               </div>
-            </li>
+            </Card>
           {/each}
-        </ul>
+        </CardGrid>
       </div>
     {/if}
 
@@ -1011,16 +1015,23 @@
   /* Medical chart as filled player cards in a responsive grid — the old
      five-column table stretched fatigue meters and rest pills to opposite
      edges of ultrawide rows with a void between. */
-  .hs-health-rows {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
-    gap: 0.7rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .hs-health-row {
+  :global(.hs-health-row) {
+    --ui-card-line: var(--hs-line);
+    --ui-card-radius: 0.5rem;
+    --ui-card-bg:
+      radial-gradient(
+        72% 72% at 100% 0%,
+        color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%,
+        transparent 64%
+      ),
+      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
+    --ui-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 14px 30px -24px rgb(0 0 0 / 0.94);
     position: relative;
+    min-width: 0;
+    border-left: 3px solid var(--hs-good);
+    transition: background-color 140ms ease;
+  }
+  .hs-health-row-grid {
     display: grid;
     grid-template-areas:
       'identity identity'
@@ -1031,21 +1042,8 @@
     align-items: start;
     gap: 0.55rem 0.9rem;
     min-width: 0;
+    height: 100%;
     padding: 0.85rem 0.95rem;
-    border: 1px solid var(--hs-line);
-    border-left: 3px solid var(--hs-good);
-    border-radius: 0.5rem;
-    background:
-      radial-gradient(
-        72% 72% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%,
-        transparent 64%
-      ),
-      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.055),
-      0 14px 30px -24px rgb(0 0 0 / 0.94);
-    transition: background-color 140ms ease;
   }
   .hs-health-identity {
     grid-area: identity;
@@ -1062,16 +1060,16 @@
   .hs-health-rest {
     grid-area: rest;
   }
-  .hs-health-row[data-status='out'] {
+  :global(.hs-health-row[data-status='out']) {
     border-left-color: var(--hs-bad);
     background: color-mix(in oklab, var(--hs-bad) 5%, transparent);
   }
-  .hs-health-row[data-status='load-watch'],
-  .hs-health-row[data-status='resting'],
-  .hs-health-row[data-status='returning'] {
+  :global(.hs-health-row[data-status='load-watch']),
+  :global(.hs-health-row[data-status='resting']),
+  :global(.hs-health-row[data-status='returning']) {
     border-left-color: var(--hs-warn);
   }
-  .hs-health-row:hover {
+  :global(.hs-health-row:hover) {
     background: color-mix(in oklab, var(--hs-ink) 4%, transparent);
   }
   .hs-health-identity {
@@ -1350,7 +1348,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .hs-health-staff-card,
-    .hs-health-row,
+    :global(.hs-health-row),
     .hs-rest-pill {
       transition: none;
     }

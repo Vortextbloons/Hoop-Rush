@@ -5,7 +5,7 @@
     HotSeatDraftLedgerEntry,
     HotSeatState,
   } from '@hoop-rush/data-contracts';
-  import { collectHotSeatRunMetrics, isUngradedMyNbaRun } from '@hoop-rush/engine';
+  import { collectHotSeatRunMetrics } from '@hoop-rush/engine';
   import { Trophy } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -30,8 +30,10 @@
     scenarioMetaOf,
     seatStatusLabel,
     seatStatusTone,
+    showsOwnerPressure,
     userRecordOf,
     userTeamOf,
+    variantOfRun,
   } from './hot-seat-presentation.js';
 
   let {
@@ -125,10 +127,10 @@
   const careerMetrics = $derived(
     collectHotSeatRunMetrics(run, { includeCurrentSeason: !currentSeasonArchived }),
   );
-  // Endless/ungraded variants (franchise, fantasy-draft) have no owner
-  // clock, seat assessments, or firing — ownership-review surfaces must not
-  // promise reviews that will never arrive.
-  const ungradedRun = $derived(isUngradedMyNbaRun(run));
+  // Owner pressure (seat assessments, firing, scenario records) is the Hot
+  // Seat challenge's chrome only; Franchise, Fantasy Draft, and Historical
+  // runs must not show ownership-review surfaces.
+  const ownerPressure = $derived(showsOwnerPressure(variantOfRun(run)));
   const evictedSeasons = $derived(run.careerTotals?.seasons ?? 0);
   const evictedTitles = $derived(run.careerTotals?.titles ?? 0);
 
@@ -375,7 +377,9 @@
               {#each reversedHistory as archive, index (archive.seasonKey)}
                 {@const leaderGroups = archiveLeaderGroups(archive.leaders)}
                 {@const wonTitle = archive.championTeamId === run.userTeamId}
-                {@const assessment = assessmentsBySeason.get(archive.seasonKey) ?? null}
+                {@const assessment = ownerPressure
+                  ? (assessmentsBySeason.get(archive.seasonKey) ?? null)
+                  : null}
                 {@const archiveResult = archiveResultOf(archive, wonTitle)}
                 <Panel
                   as="article"
@@ -614,7 +618,7 @@
               {/if}
             </HotSeatSectionPanel>
 
-            {#if !ungradedRun}
+            {#if ownerPressure}
               <HotSeatSectionPanel
                 class="hs-glass grid gap-3"
                 eyebrow="Ownership file"
@@ -725,98 +729,101 @@
               {/if}
             </HotSeatSectionPanel>
 
-            <HotSeatSectionPanel
-              class="hs-glass grid gap-3"
-              eyebrow="Pressure wall ledger"
-              title="Scenario records"
-            >
-              {#snippet actions()}
-                <Badge tone="neutral">
-                  {controller.records.length}
-                  {controller.records.length === 1 ? 'record' : 'records'}
-                </Badge>
-              {/snippet}
-              {#if controller.records.length === 0}
-                <EmptyState
-                  surface="none"
-                  title="No scenario records yet"
-                  message="Finish a scored run in any scenario to save your best grade and latest final report here."
-                />
-              {:else}
-                <div class="hs-legacy-scenario-grid">
-                  {#each controller.records as record, index (record.scenarioId)}
-                    {@const meta = scenarioMetaOf(record.scenarioId)}
-                    {@const best = record.best}
-                    {@const final = record.final}
-                    {@const finalGrade =
-                      final === null
-                        ? null
-                        : (final.frozenOutcome.finalGrade ?? final.frozenOutcome.reportCard.grade)}
-                    <article class="hs-legacy-scenario-card" style={`--i:${String(index)};`}>
-                      <div class="min-w-0">
-                        <p class="hs-kicker">{meta.seasonKey} · {meta.teamName}</p>
-                        <h4 class="hs-heading m-0 mt-0.5">{meta.shortName}</h4>
-                      </div>
-                      <div class="hs-legacy-scenario-stats">
-                        <div>
-                          <span class="hs-label">Best grade</span>
-                          {#if best !== null}
-                            <strong
-                              class={[
-                                'hs-num text-2xl leading-none font-extrabold',
-                                isGoldGrade(best.grade) ? 'hs-gold-text' : 'text-[var(--hs-ink)]',
-                              ]}
-                            >
-                              {best.grade}
-                            </strong>
-                            <span class="hs-mono-num text-[0.7rem] text-[var(--hs-muted)]">
-                              {best.score.toFixed(1)} / 100 · {best.frozenOutcome.seasonKey}
-                            </span>
-                          {:else}
-                            <strong
-                              class="hs-num text-2xl leading-none font-extrabold text-[var(--hs-dim)]"
-                            >
-                              —
-                            </strong>
-                            <span class="text-[0.7rem] text-[var(--hs-muted)]">
-                              No graded finish
-                            </span>
-                          {/if}
+            {#if ownerPressure}
+              <HotSeatSectionPanel
+                class="hs-glass grid gap-3"
+                eyebrow="Pressure wall ledger"
+                title="Scenario records"
+              >
+                {#snippet actions()}
+                  <Badge tone="neutral">
+                    {controller.records.length}
+                    {controller.records.length === 1 ? 'record' : 'records'}
+                  </Badge>
+                {/snippet}
+                {#if controller.records.length === 0}
+                  <EmptyState
+                    surface="none"
+                    title="No scenario records yet"
+                    message="Finish a scored run in any scenario to save your best grade and latest final report here."
+                  />
+                {:else}
+                  <div class="hs-legacy-scenario-grid">
+                    {#each controller.records as record, index (record.scenarioId)}
+                      {@const meta = scenarioMetaOf(record.scenarioId)}
+                      {@const best = record.best}
+                      {@const final = record.final}
+                      {@const finalGrade =
+                        final === null
+                          ? null
+                          : (final.frozenOutcome.finalGrade ??
+                            final.frozenOutcome.reportCard.grade)}
+                      <article class="hs-legacy-scenario-card" style={`--i:${String(index)};`}>
+                        <div class="min-w-0">
+                          <p class="hs-kicker">{meta.seasonKey} · {meta.teamName}</p>
+                          <h4 class="hs-heading m-0 mt-0.5">{meta.shortName}</h4>
                         </div>
-                        <div>
-                          <span class="hs-label">Latest final</span>
-                          {#if final !== null && finalGrade !== null}
-                            <strong
-                              class={[
-                                'hs-num text-2xl leading-none font-extrabold',
-                                isGoldGrade(finalGrade) ? 'hs-gold-text' : 'text-[var(--hs-ink)]',
-                              ]}
-                            >
-                              {finalGrade}
-                            </strong>
-                            <span class="hs-mono-num text-[0.7rem] text-[var(--hs-muted)]">
-                              {final.frozenOutcome.reportCard.score.toFixed(1)} / 100 · {final
-                                .frozenOutcome.seasonKey}{final.frozenOutcome.fired
-                                ? ' · Fired'
-                                : ''}
-                            </span>
-                          {:else}
-                            <strong
-                              class="hs-num text-2xl leading-none font-extrabold text-[var(--hs-dim)]"
-                            >
-                              —
-                            </strong>
-                            <span class="text-[0.7rem] text-[var(--hs-muted)]">
-                              No final report
-                            </span>
-                          {/if}
+                        <div class="hs-legacy-scenario-stats">
+                          <div>
+                            <span class="hs-label">Best grade</span>
+                            {#if best !== null}
+                              <strong
+                                class={[
+                                  'hs-num text-2xl leading-none font-extrabold',
+                                  isGoldGrade(best.grade) ? 'hs-gold-text' : 'text-[var(--hs-ink)]',
+                                ]}
+                              >
+                                {best.grade}
+                              </strong>
+                              <span class="hs-mono-num text-[0.7rem] text-[var(--hs-muted)]">
+                                {best.score.toFixed(1)} / 100 · {best.frozenOutcome.seasonKey}
+                              </span>
+                            {:else}
+                              <strong
+                                class="hs-num text-2xl leading-none font-extrabold text-[var(--hs-dim)]"
+                              >
+                                —
+                              </strong>
+                              <span class="text-[0.7rem] text-[var(--hs-muted)]">
+                                No graded finish
+                              </span>
+                            {/if}
+                          </div>
+                          <div>
+                            <span class="hs-label">Latest final</span>
+                            {#if final !== null && finalGrade !== null}
+                              <strong
+                                class={[
+                                  'hs-num text-2xl leading-none font-extrabold',
+                                  isGoldGrade(finalGrade) ? 'hs-gold-text' : 'text-[var(--hs-ink)]',
+                                ]}
+                              >
+                                {finalGrade}
+                              </strong>
+                              <span class="hs-mono-num text-[0.7rem] text-[var(--hs-muted)]">
+                                {final.frozenOutcome.reportCard.score.toFixed(1)} / 100 · {final
+                                  .frozenOutcome.seasonKey}{final.frozenOutcome.fired
+                                  ? ' · Fired'
+                                  : ''}
+                              </span>
+                            {:else}
+                              <strong
+                                class="hs-num text-2xl leading-none font-extrabold text-[var(--hs-dim)]"
+                              >
+                                —
+                              </strong>
+                              <span class="text-[0.7rem] text-[var(--hs-muted)]">
+                                No final report
+                              </span>
+                            {/if}
+                          </div>
                         </div>
-                      </div>
-                    </article>
-                  {/each}
-                </div>
-              {/if}
-            </HotSeatSectionPanel>
+                      </article>
+                    {/each}
+                  </div>
+                {/if}
+              </HotSeatSectionPanel>
+            {/if}
           </div>
         {:else if section === 'moves'}
           <HotSeatTimeline {run} />
@@ -885,7 +892,7 @@
                   note={draftPicks.length === 0 ? 'No picks yet' : 'Via GM ledger'}
                   size="md"
                 />
-                {#if !ungradedRun}
+                {#if ownerPressure}
                   <StatTile
                     label="Best ownership grade"
                     value={bestReview !== null ? bestReview.grade : '—'}

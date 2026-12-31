@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { HavocComparison } from '@hoop-rush/data-contracts';
+  import Button from '#lib/components/ui/Button.svelte';
+  import Select from '#lib/components/ui/Select.svelte';
 
   let {
     comparison,
@@ -84,37 +86,39 @@
     class="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-lg bg-surface-2 p-2"
     data-havoc-chart-navigator
   >
-    <button
-      type="button"
+    <Button
+      tone="ghost"
+      size="sm"
+      class="min-h-11 font-mono text-xs font-bold"
       onclick={() => selectIndex(selectedIndex - 1)}
       disabled={selectedIndex <= 0}
       aria-label="Previous game"
-      class="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-lg border border-border px-3 py-2 font-mono text-xs font-bold outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
     >
       ← Prev
-    </button>
-    <label class="flex min-w-28 flex-col items-center gap-1">
-      <span class="sr-only">Choose game</span>
-      <select
-        value={selectedDetail?.gameNumber ?? 1}
-        onchange={(event) => onSelect(Number((event.currentTarget as HTMLSelectElement).value))}
-        class="min-h-11 w-full touch-manipulation rounded-lg border border-border bg-surface-1 px-2 py-2 text-center text-base font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        data-havoc-chart-select
-      >
-        {#each games as game (game.gameNumber)}
-          <option value={game.gameNumber}>Game {game.gameNumber}</option>
-        {/each}
-      </select>
-    </label>
-    <button
-      type="button"
+    </Button>
+    <Select
+      class="min-w-28"
+      label="Choose game"
+      hideLabel
+      value={selectedDetail?.gameNumber ?? 1}
+      onchange={(event) => onSelect(Number(event.currentTarget.value))}
+      selectClass="text-center font-bold"
+      data-havoc-chart-select
+    >
+      {#each games as game (game.gameNumber)}
+        <option value={game.gameNumber}>Game {game.gameNumber}</option>
+      {/each}
+    </Select>
+    <Button
+      tone="ghost"
+      size="sm"
+      class="min-h-11 font-mono text-xs font-bold"
       onclick={() => selectIndex(selectedIndex + 1)}
       disabled={selectedIndex >= games.length - 1}
       aria-label="Next game"
-      class="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-lg border border-border px-3 py-2 font-mono text-xs font-bold outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
     >
       Next →
-    </button>
+    </Button>
   </div>
   {#if selectedDetail !== null}
     <p class="mt-2 text-xs text-muted-foreground" data-havoc-chart-selected>

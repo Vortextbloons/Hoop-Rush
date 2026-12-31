@@ -9,11 +9,13 @@
     type HistoricalFidelityGrade,
   } from '@hoop-rush/engine';
   import { ArrowLeft, ArrowRight, CheckCircle2, RotateCcw, Trophy, XCircle } from '@lucide/svelte';
+  import ActionRow from '#lib/components/ui/ActionRow.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import BroadcastStatTile from '#lib/components/screens/BroadcastStatTile.svelte';
   import ComparisonTable from '#lib/components/screens/ComparisonTable.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -119,6 +121,37 @@
   }
 </script>
 
+{#snippet resultActions(continueLabel: string, replayLabel: string)}
+  <ActionRow>
+    {#snippet primary()}
+      {#if onBack}
+        <Button tone="secondary" onclick={onBack}>
+          <ArrowLeft size={15} aria-hidden="true" /> Back
+        </Button>
+      {/if}
+    {/snippet}
+    {#snippet secondary()}
+      {#if onContinue}
+        <Button tone="primary" loading={continueBusy} disabled={continueBusy} onclick={onContinue}>
+          {continueLabel}
+          <ArrowRight size={15} aria-hidden="true" />
+        </Button>
+      {/if}
+    {/snippet}
+    {#snippet tertiary()}
+      {#if onReplayScenario}
+        <Button
+          tone={onContinue ? 'secondary' : 'primary'}
+          onclick={() => onReplayScenario(resolved!.scenarioId)}
+        >
+          <RotateCcw size={15} aria-hidden="true" />
+          {replayLabel}
+        </Button>
+      {/if}
+    {/snippet}
+  </ActionRow>
+{/snippet}
+
 {#if loading}
   <LoadingState variant="skeleton" lines={4} title="Loading historical result" />
 {:else if loadError !== null}
@@ -173,31 +206,7 @@
           <strong>{gradeCopy.label}</strong>
           <em>{gradeCopy.blurb}</em>
         </div>
-        <div class="flex flex-wrap gap-1.5">
-          {#if onBack}
-            <Button tone="secondary" onclick={onBack}>
-              <ArrowLeft size={15} aria-hidden="true" /> Back
-            </Button>
-          {/if}
-          {#if onContinue}
-            <Button
-              tone="primary"
-              loading={continueBusy}
-              disabled={continueBusy}
-              onclick={onContinue}
-            >
-              Continue ungraded <ArrowRight size={15} aria-hidden="true" />
-            </Button>
-          {/if}
-          {#if onReplayScenario}
-            <Button
-              tone={onContinue ? 'secondary' : 'primary'}
-              onclick={() => onReplayScenario(resolved!.scenarioId)}
-            >
-              <RotateCcw size={15} aria-hidden="true" /> Replay scenario
-            </Button>
-          {/if}
-        </div>
+        {@render resultActions('Continue ungraded', 'Replay scenario')}
       </div>
     </header>
 
@@ -262,19 +271,21 @@
     </section>
 
     <Panel as="section" padding="md" aria-labelledby="hist-comparison-title">
-      <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
-        <div>
-          <p class="hs-label m-0">Real vs Sim</p>
-          <h3 id="hist-comparison-title" class="hs-heading mt-1 mb-0">
-            What happened vs what you made happen
-          </h3>
-        </div>
-        <span
-          class="font-mono text-[0.6875rem] font-bold tracking-[0.06em] uppercase text-[var(--hs-muted)]"
-        >
-          Rows that differ are marked
-        </span>
-      </div>
+      <SectionHeading
+        eyebrow="Real vs Sim"
+        title="What happened vs what you made happen"
+        headingId="hist-comparison-title"
+        level={3}
+        size="sm"
+      >
+        {#snippet actions()}
+          <span
+            class="font-mono text-[0.6875rem] font-bold tracking-[0.06em] uppercase text-[var(--hs-muted)]"
+          >
+            Rows that differ are marked
+          </span>
+        {/snippet}
+      </SectionHeading>
       <div class="mt-3 overflow-x-auto">
         <ComparisonTable
           leftLabel={`Real ${resolved.seasonKey}`}
@@ -292,8 +303,13 @@
 
     {#if playoffs !== null && playoffs.series.length > 0}
       <Panel as="section" padding="md" aria-label="Postseason series">
-        <p class="hs-label m-0">Postseason</p>
-        <h3 class="hs-heading mt-1 mb-3">The bracket path</h3>
+        <SectionHeading
+          eyebrow="Postseason"
+          title="The bracket path"
+          level={3}
+          size="sm"
+          class="mb-3"
+        />
         <ul class="hist-series-list">
           {#each playoffs.series as series (series.seriesId)}
             <li>{seriesLine(series)}</li>
@@ -304,8 +320,7 @@
 
     {#if archive !== null && archive.awards.length > 0}
       <Panel as="section" padding="md" aria-label="Season awards">
-        <p class="hs-label m-0">Awards</p>
-        <h3 class="hs-heading mt-1 mb-3">Season honors</h3>
+        <SectionHeading eyebrow="Awards" title="Season honors" level={3} size="sm" class="mb-3" />
         <ul class="hist-series-list">
           {#each archive.awards as award (award.awardId)}
             <li>
@@ -317,26 +332,7 @@
       </Panel>
     {/if}
 
-    <footer class="flex flex-wrap gap-2">
-      {#if onBack}
-        <Button tone="secondary" onclick={onBack}>
-          <ArrowLeft size={15} aria-hidden="true" /> Back
-        </Button>
-      {/if}
-      {#if onContinue}
-        <Button tone="primary" loading={continueBusy} disabled={continueBusy} onclick={onContinue}>
-          Continue ungraded — next season <ArrowRight size={15} aria-hidden="true" />
-        </Button>
-      {/if}
-      {#if onReplayScenario}
-        <Button
-          tone={onContinue ? 'secondary' : 'primary'}
-          onclick={() => onReplayScenario(resolved!.scenarioId)}
-        >
-          <RotateCcw size={15} aria-hidden="true" /> Replay {resolved!.seasonKey}
-        </Button>
-      {/if}
-    </footer>
+    {@render resultActions('Continue ungraded — next season', `Replay ${resolved.seasonKey}`)}
   </div>
 {/if}
 

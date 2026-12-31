@@ -824,7 +824,6 @@ function formatOfferLines(index: TradeLeagueIndex, offer: TradeOffer, order: num
     `     ${teamName(index, offer.shopTeamId)} receives: ${shopReceives.length === 0 ? 'nothing (salary dump)' : shopReceives.join('; ')}`,
   );
   lines.push(`     ${teamName(index, offer.shopTeamId)} sends: ${shopSends.join('; ')}`);
-  lines.push(`     why: ${offer.reason}`);
   return lines;
 }
 

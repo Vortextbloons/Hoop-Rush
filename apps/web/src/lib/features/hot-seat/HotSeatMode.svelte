@@ -29,7 +29,7 @@
   import MyNbaEntry from '../mynba/MyNbaEntry.svelte';
   import { resolveSaveName, validateMyNbaSetup } from '../mynba/my-nba-setup.js';
   import type { MyNbaKind } from '../mynba/my-nba-types.js';
-  import './hot-seat.css';
+  import './styles/hot-seat.css';
 
   let {
     surface = 'hot-seat',
@@ -129,6 +129,37 @@
   );
 </script>
 
+{#snippet shellFeedback()}
+  {#if controller?.error}
+    <Alert tone="danger" title="Action failed">
+      {controller.error}
+      {#snippet actions()}
+        <Button size="sm" tone="ghost" onclick={() => controller?.clearError()}>Dismiss</Button>
+      {/snippet}
+    </Alert>
+  {/if}
+  {#if controller?.notice}
+    <div
+      role="status"
+      class={[
+        'flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 text-[0.78rem] leading-snug',
+        controller.notice.tone === 'negative'
+          ? 'border-[rgb(239_77_77/0.45)] bg-[rgb(239_77_77/0.1)] text-[#fca5a5]'
+          : 'border-[var(--hs-line)] bg-[var(--hs-surface-1)] text-[var(--hs-ink)]',
+      ]}
+    >
+      <span class="min-w-0">{controller.notice.text}</span>
+      <button
+        type="button"
+        class="shrink-0 cursor-pointer rounded-[0.2rem] px-2 py-0.5 text-[0.72rem] font-semibold text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
+        onclick={() => controller?.clearNotice()}
+      >
+        Dismiss
+      </button>
+    </div>
+  {/if}
+{/snippet}
+
 <PageShell
   as="section"
   width="full"
@@ -185,25 +216,33 @@
             {/snippet}
           </Alert>
         {:else if controller.viewMode === 'report' && activeRun !== null}
-          {#if isHistoricalMyNbaRun(activeRun)}
-            <HistoricalResult
-              state={activeRun}
-              continueBusy={controller.busy}
-              onContinue={() => void continueHistorical()}
-              onBack={() => controller?.backToShelf()}
-              onReplayScenario={(scenarioId) => void replayHistorical(scenarioId)}
-            />
-          {:else}
-            <HotSeatReport
-              run={activeRun}
-              onBackToShelf={() => controller?.backToShelf()}
-              onReplay={() => {
-                const meta = scenarioMetaForId(activeRun.header.scenarioId);
-                if (meta !== null) void startHotSeatSlot(meta.id);
-              }}
-              onReturnToHub={() => controller?.openActiveRun()}
-            />
-          {/if}
+          <div class="grid min-w-0 gap-3">
+            {@render shellFeedback()}
+            {#if isHistoricalMyNbaRun(activeRun)}
+              <HistoricalResult
+                state={activeRun}
+                continueBusy={controller.busy}
+                onContinue={activeRun.status === 'continued'
+                  ? undefined
+                  : () => void continueHistorical()}
+                onBack={() =>
+                  activeRun.status === 'continued'
+                    ? controller?.openActiveRun()
+                    : controller?.backToShelf()}
+                onReplayScenario={(scenarioId) => void replayHistorical(scenarioId)}
+              />
+            {:else}
+              <HotSeatReport
+                run={activeRun}
+                onBackToShelf={() => controller?.backToShelf()}
+                onReplay={() => {
+                  const meta = scenarioMetaForId(activeRun.header.scenarioId);
+                  if (meta !== null) void startHotSeatSlot(meta.id);
+                }}
+                onReturnToHub={() => controller?.openActiveRun()}
+              />
+            {/if}
+          </div>
         {:else if controller.viewMode === 'hub' && activeRun !== null}
           <HotSeatHub run={activeRun} />
           <HotSeatAwardsNight run={activeRun} />
@@ -251,6 +290,10 @@
             selectedId={controller.selectedScenarioId}
             records={controller.records}
             busy={controller.busy}
+            error={controller.error}
+            notice={controller.notice}
+            onDismissError={() => controller?.clearError()}
+            onDismissNotice={() => controller?.clearNotice()}
             onSelect={(id) => controller?.selectScenario(id)}
             onStart={(id) => void startHotSeatSlot(id)}
             onResume={() => controller?.openActiveRun()}

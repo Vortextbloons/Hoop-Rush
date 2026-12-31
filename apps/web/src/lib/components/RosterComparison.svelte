@@ -7,7 +7,7 @@
   import { X } from '@lucide/svelte';
   import { Dialog } from 'bits-ui';
   import DialogShell from './DialogShell.svelte';
-  import PlayerFace from './PlayerFace.svelte';
+  import PlayerPortrait from './basketball/PlayerPortrait.svelte';
   import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   let {
     selected,
@@ -209,7 +209,7 @@
     {#each selected as player (selectionKey(player))}
       <section class="min-w-0 border-t border-border pt-3 sm:pt-4">
         <div class="flex items-center gap-2.5">
-          <PlayerFace
+          <PlayerPortrait
             {player}
             {manifest}
             size="sm"

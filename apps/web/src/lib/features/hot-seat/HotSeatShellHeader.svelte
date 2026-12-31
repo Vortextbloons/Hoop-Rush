@@ -14,6 +14,9 @@
     Zap,
   } from '@lucide/svelte';
   import CapBar from '#lib/components/CapBar.svelte';
+  import SimActionCluster, {
+    type SimPrimaryAction,
+  } from '#lib/components/basketball/SimActionCluster.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import { formatMillions } from '#lib/format.js';
@@ -109,6 +112,14 @@
   const primaryBusyLabel = $derived(
     controller.busy && controller.busyIsPrimaryAction ? controller.busyLabel : null,
   );
+  const clusterPrimary = $derived.by((): SimPrimaryAction | null => {
+    if (primaryAction === null) return null;
+    return {
+      label: primaryBusyLabel ?? primaryAction.label,
+      onclick: () => primaryAction.run(),
+      loading: controller.busy,
+    };
+  });
   const variant = $derived(variantOfRun(run));
   const brand = $derived(brandOfRun(run));
   const ownerPressure = $derived(showsOwnerPressure(variant));
@@ -323,58 +334,36 @@
           </Button>
         </span>
 
-        <span class="hs-shell-sim-cluster">
-          <Button
-            size="sm"
-            tone="ghost"
-            class="hs-sim-pref"
-            aria-pressed={controller.simPreference === 'quick'}
-            aria-label={controller.simPreference === 'quick'
-              ? 'Quick sim mode. Switch to stepped sim mode.'
-              : 'Stepped sim mode with GameCast replays. Switch to quick sim mode.'}
-            title={controller.simPreference === 'quick'
-              ? 'Quick sim: advances in chunks without GameCast'
-              : 'Stepped: game-by-game tick and GameCast on single games'}
-            onclick={() =>
-              controller.setSimPreference(
-                controller.simPreference === 'quick' ? 'stepped' : 'quick',
-              )}
-          >
-            {#if controller.simPreference === 'quick'}
-              <Zap size={14} aria-hidden="true" />
-              <span class="hidden lg:inline">Quick sim</span>
-            {:else}
-              <Film size={14} aria-hidden="true" />
-              <span class="hidden lg:inline">Replay on</span>
-            {/if}
-          </Button>
-
-          {#if primaryAction !== null}
-            <Button
-              size="sm"
-              tone="primary"
-              class="hs-shell-primary"
-              loading={controller.busy}
-              onclick={() => primaryAction?.run()}
-            >
-              {#key primaryBusyLabel ?? primaryAction.label}
-                <span class="hs-enter-fast">
-                  {primaryBusyLabel ?? primaryAction.label}
-                </span>
-              {/key}
-            </Button>
-          {:else}
-            <Button
-              size="sm"
-              tone="primary"
-              class="hs-shell-primary"
-              disabled
-              aria-label="No sim action available right now"
-            >
-              Sim
-            </Button>
-          {/if}
-        </span>
+        <div class="hs-shell-sim-cluster">
+          <SimActionCluster primary={clusterPrimary} reservePrimary primaryPlaceholder="Sim">
+            {#snippet utilities()}
+              <Button
+                size="sm"
+                tone="ghost"
+                class="hs-sim-pref"
+                aria-pressed={controller.simPreference === 'quick'}
+                aria-label={controller.simPreference === 'quick'
+                  ? 'Quick sim mode. Switch to stepped sim mode.'
+                  : 'Stepped sim mode with GameCast replays. Switch to quick sim mode.'}
+                title={controller.simPreference === 'quick'
+                  ? 'Quick sim: advances in chunks without GameCast'
+                  : 'Stepped: game-by-game tick and GameCast on single games'}
+                onclick={() =>
+                  controller.setSimPreference(
+                    controller.simPreference === 'quick' ? 'stepped' : 'quick',
+                  )}
+              >
+                {#if controller.simPreference === 'quick'}
+                  <Zap size={14} aria-hidden="true" />
+                  <span class="hidden lg:inline">Quick sim</span>
+                {:else}
+                  <Film size={14} aria-hidden="true" />
+                  <span class="hidden lg:inline">Replay on</span>
+                {/if}
+              </Button>
+            {/snippet}
+          </SimActionCluster>
+        </div>
       </div>
     </div>
   </div>
@@ -763,15 +752,16 @@
     min-height: 2.65rem;
     padding-inline: 0.85rem;
   }
-  /* Stable sim cluster: pinned right, fixed slot widths so label or
-     presence changes never shift the other header buttons. */
+  /* Stable sim cluster: pinned right; SimActionCluster owns the reserved
+     primary slot and utility grouping so presence/label changes never shift
+     the header buttons. */
   .hs-shell-sim-cluster {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
+    --sim-action-primary-width: 10.25rem;
+    --sim-action-primary-height: 2.65rem;
     margin-left: auto;
     padding-left: 0.8rem;
     border-left: 1px solid var(--hs-line-soft);
+    min-width: 0;
   }
   .hs-shell-actions :global(.hs-sim-pref) {
     min-width: 7.4rem;
@@ -791,17 +781,13 @@
   .hs-shell-actions :global(.hs-shell-wire:hover:not(:disabled)) {
     background: color-mix(in oklab, var(--hs-gold) 24%, transparent);
   }
-  .hs-shell-actions :global(.hs-shell-primary) {
-    min-width: 7.75rem;
-    max-width: 11rem;
-    min-height: 2.85rem;
-    padding-inline: 1.15rem;
-    font-size: 0.95rem;
-  }
-  .hs-shell-actions :global(.hs-shell-primary > span) {
+  .hs-shell-sim-cluster :global(.ui-sim-action-primary) {
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 0.92rem;
+  }
+  .hs-shell-sim-cluster :global(.ui-sim-action-cluster-primary[data-state='inapplicable']) {
+    opacity: 0.55;
   }
   @media (min-width: 640px) {
     .hs-shell-seat {

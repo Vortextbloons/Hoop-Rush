@@ -13,7 +13,7 @@
     capRushMultiplayerSeatRecord,
     havocMutationDefinitionOf,
   } from '@hoop-rush/engine';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import AchievementReveal from '#lib/features/profile/AchievementReveal.svelte';
   import type { ComparisonRow, SeriesRecapGame } from '#lib/components/ui/types.js';
@@ -510,7 +510,7 @@
             {@const face =
               award.winner === null ? null : (art?.faceForPlayerId(award.winner.playerId) ?? null)}
             {#if art !== null && face !== null && award.winner !== null}
-              <PlayerFace
+              <PlayerPortrait
                 player={face}
                 manifest={art.manifest}
                 size="fill"

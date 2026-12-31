@@ -61,10 +61,9 @@ export function _saveWireSeenCount(runId: string, count: number): void {
 }
 
 /**
- * Landing view for a freshly loaded/selected/started run: the frozen report
- * only once it is actually openable (next-season-setup); continued runs and
- * mid-offseason frozen outcomes land in the hub so the remaining phases
- * still read as playable.
+ * Landing view for a freshly loaded/selected/started run: completed/fired
+ * runs land on their frozen report (which carries Continue ungraded and the
+ * way back), while continued runs and live runs land in the hub.
  */
 export function _initialViewModeFor(state: HotSeatState): 'report' | 'hub' {
   return canOpenFrozenReport(state) && state.status !== 'continued' ? 'report' : 'hub';

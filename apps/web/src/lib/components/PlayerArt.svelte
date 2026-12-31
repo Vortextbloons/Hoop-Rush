@@ -7,7 +7,7 @@
     type PlayerFaceIndex,
   } from '#lib/assets/player-face-lookup.js';
   import { getManifest } from '#lib/data.js';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { initialsOf } from '#lib/branding.js';
 
@@ -67,7 +67,7 @@
   data-player-version={playerVersionId}
 >
   {#if manifest && player}
-    <PlayerFace
+    <PlayerPortrait
       {manifest}
       {player}
       size={fill ? 'fill' : compact ? 'sm' : 'xl'}

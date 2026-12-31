@@ -1,7 +1,7 @@
 <script lang="ts">
   import { CAP_RUSH_SPIN_PURCHASES, type CapRushSpinPurchaseId } from '@hoop-rush/data-contracts';
   import { Check } from '@lucide/svelte';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -119,7 +119,7 @@
           onclick={() => (selectedKey = target.key)}
         >
           {#if face !== null && art !== null}
-            <PlayerFace
+            <PlayerPortrait
               player={face}
               manifest={art.manifest}
               size="sm"

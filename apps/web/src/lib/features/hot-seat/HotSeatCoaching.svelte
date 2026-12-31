@@ -31,6 +31,8 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import StatGrid from '#lib/components/ui/StatGrid.svelte';
+  import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
   import RosterList from '#lib/components/basketball/RosterList.svelte';
@@ -666,16 +668,24 @@
           </div>
         </div>
 
-        <dl class="hs-plan-strip" aria-label="Current coaching plan">
+        <StatGrid
+          columns={4}
+          mobile={2}
+          gap="sm"
+          class="hs-plan-strip"
+          aria-label="Current coaching plan"
+        >
           {#each planSummary as cell (cell.label)}
-            <div class="hs-plan-cell" data-changed={cell.changed ? 'true' : undefined}>
-              <dt>
-                {cell.label}{#if cell.changed}<span class="hs-plan-new">New</span>{/if}
-              </dt>
-              <dd>{cell.value}</dd>
-            </div>
+            <StatTile
+              label={cell.label}
+              value={cell.value}
+              note={cell.changed ? 'New' : null}
+              size="md"
+              class="hs-plan-cell"
+              data-changed={cell.changed ? 'true' : undefined}
+            />
           {/each}
-        </dl>
+        </StatGrid>
 
         {#if coachingError !== null}
           <Alert tone="danger" title="Coaching plan not saved">{coachingError}</Alert>
@@ -821,22 +831,16 @@
                       </div>
                       <RatingRing {overall} size="md" />
                     </div>
-                    <dl class="hs-dev-metrics">
-                      <div>
-                        <dt>Potential</dt>
-                        <dd>{potential}</dd>
-                      </div>
-                      <div>
-                        <dt>Growth room</dt>
-                        <dd data-tone={potential - overall > 0 ? 'positive' : undefined}>
-                          +{Math.max(0, potential - overall)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Trajectory</dt>
-                        <dd>{devPlayer.trajectory}</dd>
-                      </div>
-                    </dl>
+                    <StatGrid columns={3} mobile={3} gap="sm" class="hs-dev-metrics">
+                      <StatTile label="Potential" value={potential} size="sm" />
+                      <StatTile
+                        label="Growth room"
+                        value={`+${Math.max(0, potential - overall)}`}
+                        size="sm"
+                        class="hs-dev-growth"
+                      />
+                      <StatTile label="Trajectory" value={devPlayer.trajectory} size="sm" />
+                    </StatGrid>
                     <div class="hs-dev-minutes" data-tone={devTension ? 'warn' : undefined}>
                       <div class="hs-dev-minutes-head">
                         <span>Projected minutes</span>
@@ -1107,37 +1111,14 @@
 
   /* Blocks stack in reading order — load, dev focus, skill plan — so nothing
      is stranded in an empty second column. */
-  .hs-plan-strip {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    margin: 0;
+  :global(.hs-plan-strip) {
     padding: 0.6rem 0.7rem;
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius-sm);
     background: rgb(9 12 17 / 0.55);
   }
 
-  @media (min-width: 768px) {
-    .hs-plan-strip {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-
-  .hs-plan-cell {
-    min-width: 0;
-    padding: 0.3rem 0.55rem;
-    border-left: 2px solid var(--hs-line-soft);
-  }
-
-  .hs-plan-cell[data-changed='true'] {
-    border-left-color: var(--hs-select);
-  }
-
-  .hs-plan-cell dt {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
+  :global(.hs-plan-strip .ui-stat dt) {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
     font-size: 0.5625rem;
@@ -1146,25 +1127,27 @@
     text-transform: uppercase;
   }
 
-  .hs-plan-new {
-    padding: 0.05rem 0.3rem;
-    border-radius: 0.14rem;
-    background: var(--hs-select);
-    color: var(--hs-select-ink, #171409);
-    font-size: 0.5rem;
-    letter-spacing: 0.05em;
-  }
-
-  .hs-plan-cell dd {
-    margin: 0.15rem 0 0;
+  :global(.hs-plan-strip .ui-stat-value) {
     overflow: hidden;
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
     font-size: 1.05rem;
-    font-weight: 800;
     line-height: 1.1;
     text-overflow: ellipsis;
+    text-transform: uppercase;
     white-space: nowrap;
+  }
+
+  :global(.hs-plan-strip .hs-plan-cell[data-changed='true'] .ui-stat-value) {
+    color: var(--hs-select);
+  }
+
+  :global(.hs-plan-strip .hs-plan-cell .ui-stat-note) {
+    color: var(--hs-select);
+    font-family: var(--hs-font-mono);
+    font-size: 0.5rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
   }
 
@@ -1183,16 +1166,13 @@
     align-content: start;
     gap: 0.85rem;
     min-width: 0;
-    padding: 0.9rem;
-    border: 1px solid var(--hs-line);
-    border-radius: var(--hs-radius);
-    background:
-      radial-gradient(
-        85% 110% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 10%, transparent) 0%,
-        transparent 62%
-      ),
-      var(--hs-surface-well);
+    padding: 0.9rem 0 0;
+    border-top: 1px solid var(--hs-line-soft);
+  }
+
+  .hs-coaching-block:first-child {
+    padding-top: 0;
+    border-top: 0;
   }
 
   .hs-coaching-block-title {
@@ -1596,6 +1576,11 @@
   @media (min-width: 1024px) {
     .hs-skill-layout {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+    .hs-skill-sub + .hs-skill-sub {
+      padding-left: 1.25rem;
+      border-left: 1px solid var(--hs-line-soft);
     }
   }
 
@@ -1604,10 +1589,6 @@
     align-content: start;
     gap: 0.6rem;
     min-width: 0;
-    padding: 0.75rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(9 12 17 / 0.4);
   }
 
   .hs-skill-sub-head {
@@ -1691,26 +1672,16 @@
   .hs-dev-card {
     display: grid;
     gap: 0.7rem;
-    padding: 0.75rem;
-    border: 1px solid var(--hs-line);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(9 12 17 / 0.62);
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
 
   .hs-dev-card[data-active='true'] {
-    border-color: var(--hs-rim-border);
-    border-left: 3px solid var(--hs-rim);
-    background:
-      radial-gradient(
-        90% 120% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
-        transparent 68%
-      ),
-      rgb(9 12 17 / 0.68);
+    border-top-color: var(--hs-rim);
   }
 
   .hs-dev-card[data-empty='true'] {
-    border-style: dashed;
+    border-top-style: dashed;
     color: var(--hs-muted);
   }
 
@@ -1769,24 +1740,15 @@
     white-space: nowrap;
   }
 
-  .hs-dev-metrics {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.4rem;
-    margin: 0;
-  }
-
-  .hs-dev-metrics > div {
-    display: grid;
+  :global(.hs-dev-metrics .ui-stat) {
     gap: 0.12rem;
-    min-width: 0;
     padding: 0.42rem 0.48rem;
     border: 1px solid var(--hs-line-soft);
     border-radius: 0.24rem;
     background: rgb(8 10 14 / 0.5);
   }
 
-  .hs-dev-metrics dt {
+  :global(.hs-dev-metrics .ui-stat dt) {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
     font-size: 0.5rem;
@@ -1795,20 +1757,17 @@
     text-transform: uppercase;
   }
 
-  .hs-dev-metrics dd {
-    margin: 0;
+  :global(.hs-dev-metrics .ui-stat-value) {
     overflow: hidden;
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
     font-size: 1.05rem;
-    font-weight: 800;
     line-height: 1.05;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-variant-numeric: tabular-nums;
   }
 
-  .hs-dev-metrics dd[data-tone='positive'] {
+  :global(.hs-dev-metrics .hs-dev-growth .ui-stat-value) {
     color: var(--hs-good);
   }
 
@@ -1890,16 +1849,6 @@
     }
   }
 
-  @media (max-width: 380px) {
-    .hs-dev-metrics {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .hs-dev-metrics > div:last-child {
-      grid-column: 1 / -1;
-    }
-  }
-
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
@@ -1908,7 +1857,10 @@
     }
     .hs-coaching-block {
       gap: 1.037rem;
-      padding: 1.098rem;
+      padding: 1.098rem 0 0;
+    }
+    .hs-coaching-block:first-child {
+      padding-top: 0;
     }
     .hs-coaching-block-title {
       font-size: 1.512rem;
@@ -1938,7 +1890,7 @@
     }
     .hs-dev-card {
       gap: 0.854rem;
-      padding: 0.915rem;
+      padding-top: 0.915rem;
     }
     .hs-dev-card[data-empty='true'] strong {
       font-size: 1.344rem;
@@ -1959,26 +1911,23 @@
     .hs-dev-meta {
       font-size: 0.7937rem;
     }
-    .hs-dev-metrics {
-      gap: 0.488rem;
-    }
-    .hs-dev-metrics > div {
+    :global(.hs-dev-metrics .ui-stat) {
       gap: 0.1464rem;
       padding: 0.5124rem 0.5856rem;
     }
-    .hs-dev-metrics dt {
+    :global(.hs-dev-metrics .ui-stat dt) {
       font-size: 0.66rem;
     }
-    .hs-dev-metrics dd {
+    :global(.hs-dev-metrics .ui-stat-value) {
       font-size: 1.239rem;
     }
-    .hs-plan-cell dd {
+    :global(.hs-plan-strip .ui-stat-value) {
       font-size: 1.239rem;
     }
-    .hs-plan-cell dt {
+    :global(.hs-plan-strip .ui-stat dt) {
       font-size: 0.66rem;
     }
-    .hs-plan-new {
+    :global(.hs-plan-strip .ui-stat-note) {
       font-size: 0.58rem;
     }
     .hs-option-row {

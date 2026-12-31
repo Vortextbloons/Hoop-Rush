@@ -4,7 +4,7 @@
     CapRushMultiplayerSeatId,
     CapRushBoxParticipant,
   } from '@hoop-rush/data-contracts';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import { trueShootingPct, usagePct, usagePossessions } from '#lib/format.js';
@@ -144,7 +144,7 @@
     {@const face = player && art ? art.faceFor(player.source) : null}
     <span class="ui-stats-player">
       {#if face && art}
-        <PlayerFace
+        <PlayerPortrait
           player={face}
           manifest={art.manifest}
           size="sm"

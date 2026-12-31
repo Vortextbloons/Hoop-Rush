@@ -28,7 +28,7 @@
   import { explainSeason, leagueMvp, perGamePlayer, selectMemorableGames } from '@hoop-rush/engine';
   import { resolve } from '$app/paths';
   import GameStrip from '#lib/components/GameStrip.svelte';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TierBadge from '#lib/components/TierBadge.svelte';
   import AchievementReveal from '#lib/features/profile/AchievementReveal.svelte';
   import { oneDecimal, percentOneDecimal, ratioPct, trueShootingPct } from '#lib/format.js';
@@ -442,7 +442,7 @@
                 {#each seasonTable as row, index (row.aggregate.playerId)}
                   <li class="flex min-w-0 items-center gap-3 py-2.5">
                     {#if manifest}
-                      <PlayerFace
+                      <PlayerPortrait
                         player={row.player}
                         {manifest}
                         size="sm"
@@ -489,7 +489,7 @@
             >
               {#snippet portrait()}
                 {#if mvpFace && manifest}
-                  <PlayerFace
+                  <PlayerPortrait
                     player={mvpFace}
                     {manifest}
                     size="fill"
@@ -674,7 +674,7 @@
             {#snippet identity(row)}
               <span class="ui-stats-player">
                 {#if row.player && manifest}
-                  <PlayerFace
+                  <PlayerPortrait
                     player={row.player}
                     {manifest}
                     size="sm"
@@ -703,7 +703,7 @@
                 <article class="min-w-0 rounded-lg border border-border bg-surface-1 px-4 py-3">
                   <div class="flex items-start gap-3">
                     {#if row.player && manifest}
-                      <PlayerFace
+                      <PlayerPortrait
                         player={row.player}
                         {manifest}
                         size="sm"

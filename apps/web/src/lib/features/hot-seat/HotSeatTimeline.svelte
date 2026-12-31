@@ -18,21 +18,20 @@
     type TimelineEvent,
     type TimelineEventKind,
   } from './hot-seat-timeline.ts';
-  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import { teamColorsOf, variantOfRun } from './hot-seat-presentation.js';
+  import { identityForTeam } from './hot-seat-presentation-teams.js';
 
   let { run }: { run: HotSeatState } = $props();
 
+  const variant = $derived(variantOfRun(run));
+  const timelineDescription = $derived(
+    variant === 'hot-seat'
+      ? 'Trades, draft picks, free-agent moves, and injuries across your Hot Seat run.'
+      : variant === 'historical'
+        ? 'Trades, draft picks, free-agent moves, and injuries across your historical season.'
+        : 'Trades, draft picks, free-agent moves, and injuries across this franchise save.',
+  );
   const teamById = $derived(new Map<string, HotSeatTeam>(run.teams.map((t) => [t.teamId, t])));
-
-  function identityFor(teamId: string) {
-    const team = teamById.get(teamId);
-    if (team !== undefined) return teamIdentityOf(team);
-    return {
-      teamId: teamId as HotSeatTeam['teamId'],
-      abbreviation: teamId.slice(0, 3).toUpperCase(),
-      colors: teamColorsOf(teamId),
-    };
-  }
 
   type TimelineFilter = 'all' | 'trades' | 'draft' | 'injuries' | 'signings';
   let filter = $state<TimelineFilter>('all');
@@ -113,7 +112,11 @@
       <span class="hs-timeline-logos" aria-hidden="true">
         {#each event.teamIds as teamId (teamId)}
           <span class="hs-timeline-logo" style={`--logo-color:${teamColorsOf(teamId).primary}`}>
-            <TeamLogo team={identityFor(teamId)} seasonKey={run.seasonKey} size="sm" />
+            <TeamLogo
+              team={identityForTeam(teamId, teamById.get(teamId))}
+              seasonKey={run.seasonKey}
+              size="sm"
+            />
           </span>
         {/each}
         <ArrowLeftRight size={11} class="hs-timeline-swap" aria-hidden="true" />
@@ -124,7 +127,11 @@
         style={`--logo-color:${teamColorsOf(event.teamIds[0] ?? '').primary}`}
         aria-hidden="true"
       >
-        <TeamLogo team={identityFor(event.teamIds[0] ?? '')} seasonKey={run.seasonKey} size="sm" />
+        <TeamLogo
+          team={identityForTeam(event.teamIds[0] ?? '', teamById.get(event.teamIds[0] ?? ''))}
+          seasonKey={run.seasonKey}
+          size="sm"
+        />
       </span>
     {:else}
       <span class="hs-timeline-icon" data-kind={event.kind}>
@@ -163,7 +170,7 @@
   aria-label="Transaction and injury timeline"
   eyebrow="Franchise ledger"
   title="Transaction & injury timeline"
-  description="Trades, draft picks, free-agent moves, and injuries across your Hot Seat run."
+  description={timelineDescription}
 >
   {#snippet actions()}
     <Badge tone="neutral">{events.length} total events</Badge>

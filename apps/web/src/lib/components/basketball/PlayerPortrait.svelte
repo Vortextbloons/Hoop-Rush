@@ -3,36 +3,73 @@
   import {
     isNbaCdnHeadshotUrl,
     resolveHeadshotUrls,
+    shouldStallTimeoutHeadshot,
+    type HoopRushManifest,
+    type PeakPlayerSeason,
     type ProspectPortraitDescriptor,
   } from '@hoop-rush/data-contracts';
   import {
+    HEADSHOT_STALL_TIMEOUT_MS,
     faceEntryFor,
     headshotPlayerFor,
+    isLegacyHeadshotUrl,
     loadSharedArt,
+    type HeadshotPlayer,
     type SharedArt,
   } from '#lib/assets/shared-art.js';
   import DeckPortrait from './DeckPortrait.svelte';
   import { initialsOf } from '#lib/branding.js';
   import { useImageFallback } from '#lib/use-image-fallback.svelte.js';
+  import { playerFaceSizeClass, type PlayerFaceSize } from '../player-face-size.js';
 
   const NBA_STALL_TIMEOUT_MS = 2200;
 
+  interface PlayerFacePlayer {
+    readonly playerId: string;
+    readonly playerExternalId?: string | null;
+    readonly altIds?: PeakPlayerSeason['altIds'] | null;
+    readonly displayName?: string;
+    readonly playerVersionId?: string | null;
+    readonly franchiseId?: string | null;
+    readonly seasonKey?: string | null;
+  }
+
   let {
+    player = undefined,
     playerId = '',
-    displayName,
-    variant = 'circle',
+    displayName = undefined,
+    variant = undefined,
     frame = 'hero',
+    size = 'md',
     eager = false,
     descriptor = undefined,
+    manifest = undefined,
+    ring = 'none',
+    legacyMask = false,
+    fallbackInitials = undefined,
+    playerVersionId = undefined,
+    franchiseId = undefined,
+    seasonKey = undefined,
     class: className = '',
   }: {
+    /** Legacy PlayerFace object API; defaults to the framed layout. */
+    player?: PlayerFacePlayer;
     playerId?: string;
-    displayName: string;
+    displayName?: string;
+    /** `framed` is the legacy PlayerFace layout; omit to default by API. */
+    variant?: 'circle' | 'cutout' | 'framed';
+    frame?: 'hero' | 'thumb' | 'card';
+    size?: PlayerFaceSize;
+    eager?: boolean;
     /** Dealt deck portrait for generated players; wins over shared-art photos. */
     descriptor?: ProspectPortraitDescriptor | undefined;
-    variant?: 'circle' | 'cutout';
-    frame?: 'hero' | 'thumb' | 'card';
-    eager?: boolean;
+    manifest?: HoopRushManifest | null;
+    ring?: 'none' | 'soft' | 'strong' | 'lime';
+    legacyMask?: boolean;
+    fallbackInitials?: string;
+    playerVersionId?: string | null;
+    franchiseId?: string | null;
+    seasonKey?: string | null;
     class?: string;
   } = $props();
 
@@ -41,6 +78,7 @@
   let loadedSrc = $state('');
 
   onMount(() => {
+    if (manifest !== undefined) return;
     let active = true;
     void loadSharedArt()
       .then((loaded) => {
@@ -52,11 +90,28 @@
     };
   });
 
-  const resolved = $derived.by(() => {
+  const isFramed = $derived(player !== undefined);
+  const effectiveVariant = $derived(variant ?? (isFramed ? 'framed' : 'circle'));
+  const effectiveDisplayName = $derived(displayName ?? player?.displayName ?? '');
+  const effectiveManifest = $derived(manifest ?? art?.manifest ?? null);
+
+  const resolvedEntry = $derived.by(() => {
     if (art === null) return null;
+    if (isFramed && player !== undefined) {
+      return faceEntryFor(art, {
+        playerId: player.playerId,
+        playerVersionId: playerVersionId ?? player.playerVersionId,
+        displayName: effectiveDisplayName,
+        franchiseId: franchiseId ?? player.franchiseId,
+        seasonKey: seasonKey ?? player.seasonKey,
+      });
+    }
     const entry = faceEntryFor(art, {
       playerId: playerId || null,
-      displayName,
+      playerVersionId,
+      displayName: effectiveDisplayName,
+      franchiseId,
+      seasonKey,
     });
     if (entry === null) return null;
     const hasExt = Boolean(entry.playerExternalId);
@@ -65,21 +120,28 @@
     return entry;
   });
 
-  const urls = $derived.by((): string[] => {
-    if (art === null || resolved === null) return [];
-    const candidate = headshotPlayerFor(
+  const headshotPlayer = $derived.by((): HeadshotPlayer | null => {
+    if (isFramed && player !== undefined) return headshotPlayerFor(player, resolvedEntry);
+    if (resolvedEntry === null) return null;
+    return headshotPlayerFor(
       {
-        playerId: resolved.playerId,
-        playerExternalId: resolved.playerExternalId,
-        altIds: resolved.altIds,
+        playerId: resolvedEntry.playerId,
+        playerExternalId: resolvedEntry.playerExternalId,
+        altIds: resolvedEntry.altIds,
       },
-      resolved,
+      resolvedEntry,
     );
-    const all = resolveHeadshotUrls(art.manifest, candidate).filter(
+  });
+
+  const urls = $derived.by((): string[] => {
+    if (effectiveManifest === null || headshotPlayer === null) return [];
+    const resolvedUrls = resolveHeadshotUrls(effectiveManifest, headshotPlayer);
+    if (isFramed) return resolvedUrls;
+    const all = resolvedUrls.filter(
       (url) => url.length > 0 && !url.endsWith('/.png') && !url.endsWith('/.jpg'),
     );
     const unique = all.filter((url, idx) => all.indexOf(url) === idx);
-    if (variant === 'cutout') {
+    if (effectiveVariant === 'cutout') {
       // Prefer high-res transparent NBA cutouts, but always retain legacy fallbacks.
       const nbaLarge = unique.filter(
         (url) => isNbaCdnHeadshotUrl(url) && url.includes('/1040x760/'),
@@ -93,31 +155,75 @@
     return unique;
   });
 
+  const fallbackKey = $derived(
+    isFramed && player !== undefined
+      ? `${player.playerId}\0${urls.join('\0')}`
+      : `${resolvedEntry?.playerId ?? effectiveDisplayName}\0${effectiveVariant}\0${urls.join('\0')}`,
+  );
+
   const fallback = useImageFallback({
     urls: () => urls,
-    key: () => `${resolved?.playerId ?? displayName}\0${variant}\0${urls.join('\0')}`,
+    key: () => fallbackKey,
   });
 
   const src = $derived(fallback.src);
   const isLoaded = $derived(Boolean(src) && loadedSrc === src);
   const isNba = $derived(src !== '' && isNbaCdnHeadshotUrl(src));
-  const isLegacyFramed = $derived(variant === 'cutout' && isLoaded && !isNba);
-  const initials = $derived(initialsOf(displayName));
+  const isLegacyFramed = $derived(!isFramed && effectiveVariant === 'cutout' && isLoaded && !isNba);
+  const isLegacyMasked = $derived(
+    legacyMask && src !== '' && (isLegacyHeadshotUrl(src) || !isNbaCdnHeadshotUrl(src)),
+  );
+  const attempt = $derived(src === '' ? urls.length : urls.indexOf(src));
+  const applyFramedStall = $derived(
+    isFramed &&
+      eager &&
+      src !== '' &&
+      headshotPlayer !== null &&
+      shouldStallTimeoutHeadshot(src, urls, Math.max(attempt, 0), headshotPlayer),
+  );
+  const portraitStall = $derived.by(() => {
+    if (isFramed || src === '' || !isNbaCdnHeadshotUrl(src)) return null;
+    const idx = urls.indexOf(src);
+    const hasLegacyFallback =
+      idx >= 0 && urls.slice(idx + 1).some((candidate) => !isNbaCdnHeadshotUrl(candidate));
+    return hasLegacyFallback ? NBA_STALL_TIMEOUT_MS : null;
+  });
+
+  const initials = $derived(fallbackInitials ?? initialsOf(effectiveDisplayName));
+  const faceSizeClass = $derived(playerFaceSizeClass(size));
+  const bgClass = $derived(size === 'fill' || effectiveVariant === 'cutout' ? '' : 'bg-surface-3');
+  const intrinsicSize = $derived(
+    size === 'xs' ? 32 : size === 'sm' ? 48 : size === 'xl' || size === 'fill' ? 240 : 96,
+  );
+  const imgClass = $derived(
+    isFramed
+      ? effectiveVariant === 'cutout'
+        ? 'player-face-img player-face-img-cutout'
+        : `player-face-img h-full w-full origin-top object-cover object-top ${size === 'fill' ? 'scale-[1.08]' : 'scale-[1.2]'}`
+      : 'hs-portrait-img',
+  );
+  const rootClass = $derived(
+    isFramed
+      ? ['player-face relative shrink-0 overflow-hidden', bgClass, faceSizeClass, className]
+      : ['player-portrait hs-portrait', className],
+  );
 
   $effect(() => {
     const current = src;
-    if (imgEl !== null && current !== '' && imgEl.complete && imgEl.naturalWidth > 0) {
-      loadedSrc = current;
-      return;
+    if (current === '') return;
+    if (isFramed) {
+      if (!applyFramedStall) return;
+      const timer = window.setTimeout(() => {
+        if (imgEl !== null && !imgEl.complete && imgEl.naturalWidth === 0) {
+          onError();
+        }
+      }, HEADSHOT_STALL_TIMEOUT_MS);
+      return () => window.clearTimeout(timer);
     }
-    if (current === '' || !isNbaCdnHeadshotUrl(current)) return;
-    const idx = urls.indexOf(current);
-    const hasLegacyFallback =
-      idx >= 0 && urls.slice(idx + 1).some((candidate) => !isNbaCdnHeadshotUrl(candidate));
-    if (!hasLegacyFallback) return;
+    if (portraitStall === null) return;
     const timer = window.setTimeout(() => {
       if (loadedSrc !== current) fallback.onError();
-    }, NBA_STALL_TIMEOUT_MS);
+    }, portraitStall);
     return () => window.clearTimeout(timer);
   });
 
@@ -127,16 +233,14 @@
   }
 </script>
 
-<span
-  class={['player-portrait hs-portrait', className]}
-  data-variant={variant}
-  data-frame={frame}
-  data-legacy={src !== '' && !isNba ? 'true' : undefined}
-  data-framed={isLegacyFramed ? 'true' : undefined}
-  data-loaded={isLoaded ? 'true' : undefined}
->
+{#snippet content()}
   {#if descriptor !== undefined}
-    <DeckPortrait {descriptor} {displayName} {eager} class="pointer-events-none h-full w-full" />
+    <DeckPortrait
+      {descriptor}
+      displayName={effectiveDisplayName}
+      {eager}
+      class="pointer-events-none h-full w-full"
+    />
   {:else}
     {#if src !== ''}
       {#key src}
@@ -144,9 +248,13 @@
           bind:this={imgEl}
           {src}
           alt=""
-          class="hs-portrait-img"
+          width={isFramed && effectiveVariant !== 'cutout' ? intrinsicSize : undefined}
+          height={isFramed && effectiveVariant !== 'cutout' ? intrinsicSize : undefined}
+          class={imgClass}
           data-visible={isLoaded ? 'true' : 'false'}
-          data-nba={isNba ? 'true' : 'false'}
+          data-variant={isFramed ? effectiveVariant : undefined}
+          data-legacy={isFramed && isLegacyMasked ? 'true' : undefined}
+          data-nba={isFramed ? undefined : isNba ? 'true' : 'false'}
           loading={eager ? 'eager' : 'lazy'}
           fetchpriority={eager ? 'high' : 'auto'}
           decoding="async"
@@ -156,15 +264,48 @@
         />
       {/key}
     {/if}
-    {#if variant === 'circle' && (src === '' || !isLoaded)}
+    {#if isFramed}
+      {#if src === '' || !isLoaded}
+        <span
+          class="player-face-fallback absolute inset-0 grid place-items-center font-display font-extrabold text-muted-foreground"
+          aria-hidden="true"
+        >
+          {initials}
+        </span>
+      {/if}
+    {:else if effectiveVariant === 'circle' && (src === '' || !isLoaded)}
       <span class="hs-portrait-fallback" aria-hidden="true">{initials}</span>
-    {:else if variant === 'cutout' && (src === '' || !isLoaded)}
+    {:else if effectiveVariant === 'cutout' && (src === '' || !isLoaded)}
       <span class="hs-portrait-crest" aria-hidden="true">
         <span class="hs-portrait-crest-initials">{initials}</span>
       </span>
     {/if}
   {/if}
-</span>
+{/snippet}
+
+{#if isFramed}
+  <div
+    class={rootClass}
+    data-size={size}
+    data-variant={effectiveVariant}
+    data-ring={ring}
+    data-legacy-mask={legacyMask ? 'true' : undefined}
+  >
+    {@render content()}
+  </div>
+{:else}
+  <span
+    class={rootClass}
+    data-variant={effectiveVariant}
+    data-frame={frame}
+    data-ring={ring}
+    data-legacy={src !== '' && !isNba ? 'true' : undefined}
+    data-framed={isLegacyFramed ? 'true' : undefined}
+    data-loaded={isLoaded ? 'true' : undefined}
+  >
+    {@render content()}
+  </span>
+{/if}
 
 <style>
   .hs-portrait {
@@ -214,6 +355,20 @@
   .hs-portrait[data-variant='circle'] .hs-portrait-img[data-nba='false'] {
     filter: contrast(1.06) saturate(0.92) brightness(0.92);
     transform: scale(1.06);
+  }
+
+  .hs-portrait[data-ring='soft'] {
+    border: 1.5px solid rgb(255 255 255 / 0.22);
+  }
+
+  .hs-portrait[data-ring='strong'] {
+    border: 2px solid #f8f9fb;
+    box-shadow: 0 6px 16px rgb(0 0 0 / 0.55);
+  }
+
+  .hs-portrait[data-ring='lime'] {
+    border: 2px solid #d4f536;
+    box-shadow: 0 0 0 2px rgb(212 245 54 / 0.22);
   }
 
   /* Both source types fill their box the same way: NBA cutouts are landscape
@@ -401,6 +556,98 @@
     }
     .hs-portrait-fallback {
       font-size: clamp(0.95rem, 40cqw, 2.6rem);
+    }
+  }
+
+  /* Legacy framed PlayerFace surface (formerly PlayerFace.svelte) */
+  .player-face[data-variant='cutout'] {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: visible;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .player-face[data-ring='soft'] {
+    border: 1.5px solid rgb(255 255 255 / 0.22);
+  }
+
+  .player-face[data-ring='strong'] {
+    border: 2px solid #f8f9fb;
+    box-shadow: 0 6px 16px rgb(0 0 0 / 0.55);
+  }
+
+  .player-face[data-ring='lime'] {
+    border: 2px solid #d4f536;
+    box-shadow: 0 0 0 2px rgb(212 245 54 / 0.22);
+  }
+
+  .player-face-img {
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+
+  .player-face-img[data-visible='true'] {
+    opacity: 1;
+  }
+
+  .player-face-img-cutout {
+    display: block;
+    flex: none;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: cover;
+    object-position: center 12%;
+    transform: none;
+    filter: drop-shadow(0 12px 26px rgb(0 0 0 / 0.65));
+  }
+
+  .player-face-img[data-legacy='true'] {
+    object-position: center 12%;
+    filter: contrast(1.08) saturate(0.95) brightness(0.92);
+    mask-image: radial-gradient(ellipse 76% 82% at 50% 42%, black 50%, transparent 96%);
+    -webkit-mask-image: radial-gradient(ellipse 76% 82% at 50% 42%, black 50%, transparent 96%);
+  }
+
+  .player-face-img-cutout[data-legacy='true'] {
+    border-radius: 0;
+    object-position: center 12%;
+    mask-image: radial-gradient(ellipse 72% 86% at 50% 40%, black 46%, transparent 96%);
+    -webkit-mask-image: radial-gradient(ellipse 72% 86% at 50% 40%, black 46%, transparent 96%);
+    filter: contrast(1.06) saturate(0.95) drop-shadow(0 8px 18px rgb(0 0 0 / 0.55));
+  }
+
+  .player-face[data-legacy-mask='true'] {
+    background: radial-gradient(
+      90% 85% at 50% 15%,
+      rgb(255 255 255 / 0.09) 0%,
+      rgb(23 24 30 / 0.92) 72%,
+      #101116 100%
+    );
+  }
+
+  .player-face[data-variant='cutout'][data-legacy-mask='true'] {
+    background: transparent;
+  }
+
+  .player-face[data-legacy-mask='true'] .player-face-fallback {
+    background: linear-gradient(145deg, #252834, #14151b);
+    color: #9aa2b2;
+    letter-spacing: 0.04em;
+  }
+
+  .player-face[data-variant='cutout'] .player-face-fallback {
+    background: transparent;
+    color: rgb(255 255 255 / 0.14);
+    font-size: 5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .player-face-img {
+      transition: none;
     }
   }
 </style>

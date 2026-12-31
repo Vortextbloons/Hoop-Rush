@@ -1,4 +1,5 @@
 import type { HotSeatCommand, HotSeatAutomationSettings } from '@hoop-rush/data-contracts';
+import { isHistoricalMyNbaRun } from '../run-variant.ts';
 import { ok, type CommandContext, type CommandHandlerResult } from './command-support.ts';
 
 function activeDutyLabels(settings: HotSeatAutomationSettings): string[] {
@@ -24,7 +25,9 @@ export function handleSetAutomationSettings(
   ctx: CommandContext<Extract<HotSeatCommand, { type: 'set-hot-seat-automation-settings' }>>,
 ): CommandHandlerResult {
   const { next, command } = ctx;
-  const settings: HotSeatAutomationSettings = { ...command.settings };
+  const settings: HotSeatAutomationSettings = isHistoricalMyNbaRun(next)
+    ? { ...command.settings, autoNextSeason: false }
+    : { ...command.settings };
   next.automation = settings;
   if (next.offseason !== null && next.offseason.delegated) {
     // The run-level policy supersedes the legacy mid-session delegation flag.

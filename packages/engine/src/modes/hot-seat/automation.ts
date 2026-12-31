@@ -81,7 +81,7 @@ export function applyHotSeatStaffAutomation(state: HotSeatState): HotSeatStaffAu
         settings.offseasonFreeAgency ||
         settings.autoCompleteOffseason ||
         settings.autoProgression ||
-        settings.autoNextSeason;
+        (settings.autoNextSeason && !isHistoricalMyNbaRun(state));
       if (state.offseason === null) {
         if (!wantsOffseasonStart) continue;
         startHotSeatOffseason(state);

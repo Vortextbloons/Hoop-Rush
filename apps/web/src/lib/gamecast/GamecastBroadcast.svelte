@@ -13,7 +13,7 @@
     type GamecastLivePanelRow,
     type GamecastLivePanelSide,
   } from './GamecastLivePanels.svelte';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import GamecastScoreboardHeader from './GamecastScoreboardHeader.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { SLOT_LABELS } from '#lib/player-positions.js';
@@ -168,7 +168,7 @@
     <GamecastLivePanels {sides} secondaryStat="threes">
       {#snippet avatar(row)}
         {#if manifest && row.player?.playerExternalId}
-          <PlayerFace
+          <PlayerPortrait
             player={{
               playerId: row.player.playerId,
               playerExternalId: row.player.playerExternalId,

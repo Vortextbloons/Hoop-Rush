@@ -33,10 +33,14 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import Card from '#lib/components/ui/Card.svelte';
+  import CardGrid from '#lib/components/ui/CardGrid.svelte';
   import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import StatGrid from '#lib/components/ui/StatGrid.svelte';
+  import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import HotSeatTradeAssetPicker from './HotSeatTradeAssetPicker.svelte';
   import HotSeatTradeBoard from './HotSeatTradeBoard.svelte';
@@ -68,6 +72,7 @@
     userRosterOf,
     userTeamOf,
   } from './hot-seat-presentation.js';
+  import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
   import { flavorMapOf } from './hot-seat-flavor.js';
   import {
     formatSignedTradeMoney,
@@ -601,7 +606,7 @@
   );
 
   function abbrOf(id: string): string {
-    return teamById.get(id as FranchiseId)?.abbreviation ?? id.toUpperCase();
+    return ownerAbbrOf(id, teamById.get(id as FranchiseId));
   }
 
   function nameOfPlayer(id: string): string {
@@ -1106,24 +1111,28 @@
       {/if}
 
       <div class="warroom-pulse-grid">
-        <div class="warroom-metrics">
-          <div class="warroom-metric">
-            <span>Payroll</span>
-            <strong>{formatMoneyForScenario(currentPayrollSim, scenarioId)}</strong>
-          </div>
-          <div class="warroom-metric">
-            <span>{capSpaceOrApronLabel.label}</span>
-            <strong>{capSpaceOrApronLabel.value}</strong>
-          </div>
-          <div class="warroom-metric">
-            <span>Draft picks</span>
-            <strong>{firstRoundCount} 1st · {secondRoundCount} 2nd</strong>
-          </div>
-          <div class="warroom-metric">
-            <span>Market</span>
-            <strong>{incomingOfferCount} offers · {openRumors.length} buzz</strong>
-          </div>
-        </div>
+        <StatGrid columns={4} mobile={2} gap="sm" class="warroom-metrics">
+          <StatTile
+            label="Payroll"
+            value={formatMoneyForScenario(currentPayrollSim, scenarioId)}
+            size="sm"
+          />
+          <StatTile
+            label={capSpaceOrApronLabel.label}
+            value={capSpaceOrApronLabel.value}
+            size="sm"
+          />
+          <StatTile
+            label="Draft picks"
+            value={`${firstRoundCount} 1st · ${secondRoundCount} 2nd`}
+            size="sm"
+          />
+          <StatTile
+            label="Market"
+            value={`${incomingOfferCount} offers · ${openRumors.length} buzz`}
+            size="sm"
+          />
+        </StatGrid>
 
         {#if marketPulse !== null}
           {@const pulseTeam = marketPulse.team}
@@ -1435,11 +1444,11 @@
           {#if !hasAnySelection && topAssets.length > 0}
             <section class="quick-assets" aria-label="Your top trade pieces">
               <span class="hs-kicker">Quick start · Click to add to deal or shop</span>
-              <div class="quick-assets-row">
+              <CardGrid columns={4} mobile={1} gap="sm" class="quick-assets-row">
                 {#each topAssets as player (player.playerId)}
                   {@const tags = userPlayerTagsById.get(player.playerId) ?? []}
                   {@const locked = player.contract.noTradeClause === true}
-                  <div class="quick-asset-card">
+                  <Card padding="none" class="quick-asset-card">
                     <div class="quick-asset-top">
                       <span class="quick-asset-face">
                         <PlayerPortrait
@@ -1462,42 +1471,44 @@
                         size="sm"
                       />
                     </div>
-                    <div class="quick-asset-foot">
-                      <span class="quick-asset-badge-slot">
-                        {#if locked}
-                          <Badge tone="accent" class="quick-asset-badge">No-trade</Badge>
-                        {:else if tags[0] !== undefined}
-                          {@const tagLabel = tradeBlockTagLabel(tags[0])}
-                          <Badge tone="neutral" class="quick-asset-badge" title={tagLabel}>
-                            {tagLabel}
-                          </Badge>
-                        {:else if player.contract.yearsRemaining === 1}
-                          <Badge tone="accent" class="quick-asset-badge">Expiring</Badge>
-                        {/if}
-                      </span>
-                      <div class="quick-asset-btns">
-                        <button
-                          type="button"
-                          class="quick-mini-btn"
-                          disabled={locked}
-                          aria-label={`Add ${player.displayName} to deal`}
-                          onclick={() => toggleBuilderPlayer('user', player.playerId)}
-                        >
-                          + Deal
-                        </button>
-                        <button
-                          type="button"
-                          class="quick-mini-btn"
-                          aria-label={`Shop ${player.displayName} in Trade Room`}
-                          onclick={() => quickShopPlayer(player.playerId)}
-                        >
-                          Shop
-                        </button>
+                    {#snippet footer()}
+                      <div class="quick-asset-foot">
+                        <span class="quick-asset-badge-slot">
+                          {#if locked}
+                            <Badge tone="accent" class="quick-asset-badge">No-trade</Badge>
+                          {:else if tags[0] !== undefined}
+                            {@const tagLabel = tradeBlockTagLabel(tags[0])}
+                            <Badge tone="neutral" class="quick-asset-badge" title={tagLabel}>
+                              {tagLabel}
+                            </Badge>
+                          {:else if player.contract.yearsRemaining === 1}
+                            <Badge tone="accent" class="quick-asset-badge">Expiring</Badge>
+                          {/if}
+                        </span>
+                        <div class="quick-asset-btns">
+                          <button
+                            type="button"
+                            class="quick-mini-btn"
+                            disabled={locked}
+                            aria-label={`Add ${player.displayName} to deal`}
+                            onclick={() => toggleBuilderPlayer('user', player.playerId)}
+                          >
+                            + Deal
+                          </button>
+                          <button
+                            type="button"
+                            class="quick-mini-btn"
+                            aria-label={`Shop ${player.displayName} in Trade Room`}
+                            onclick={() => quickShopPlayer(player.playerId)}
+                          >
+                            Shop
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  </div>
+                    {/snippet}
+                  </Card>
                 {/each}
-              </div>
+              </CardGrid>
             </section>
           {/if}
 
@@ -1958,45 +1969,6 @@
     }
   }
 
-  .warroom-metrics {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-  }
-
-  @media (min-width: 640px) {
-    .warroom-metrics {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-
-  .warroom-metric {
-    display: grid;
-    align-content: center;
-    gap: 0.14rem;
-    padding: 0.55rem 0.7rem;
-    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
-    border-radius: 0.4rem;
-    background: rgb(6 9 13 / 0.62);
-  }
-
-  .warroom-metric span {
-    color: var(--hs-dim, #8b95a7);
-    font-size: 0.64rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .warroom-metric strong {
-    color: var(--hs-ink, #f3f1eb);
-    font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
-    font-size: 1.15rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.05;
-  }
-
   .warroom-pulse-card {
     display: flex;
     align-items: center;
@@ -2313,26 +2285,17 @@
     min-width: 0;
   }
 
-  .quick-assets-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-    /* Every row takes the tallest card's height so all rows match, not just
-       the cards sharing a row. */
-    grid-auto-rows: 1fr;
-    gap: 0.55rem;
-  }
-
-  .quick-asset-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-    /* Grid items default to min-content sizing; without this a wide badge can
-       stretch its card past the track and break the even columns. */
+  :global(.quick-asset-card) {
+    --ui-card-line: var(--hs-line, rgb(243 241 235 / 0.1));
+    --ui-card-radius: 0.42rem;
+    --ui-card-bg: linear-gradient(180deg, rgb(18 22 30 / 0.88), rgb(10 13 18 / 0.84));
+    --ui-card-shadow: none;
+    --ui-card-body-gap: 0.45rem;
+    --ui-card-footer-line: transparent;
+    --ui-card-footer-pad-top: 0;
+    --ui-card-footer-gap: 0;
     min-width: 0;
     padding: 0.6rem 0.7rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.1));
-    border-radius: 0.42rem;
-    background: linear-gradient(180deg, rgb(18 22 30 / 0.88), rgb(10 13 18 / 0.84));
   }
 
   .quick-asset-top {
@@ -2374,15 +2337,14 @@
     white-space: nowrap;
   }
 
-  /* Fixed-height footer pinned to the card bottom: the badge slot keeps its
-     height when empty, so cards with a tag and cards without line up. */
+  /* Fixed-height footer content: the badge slot keeps its height when empty,
+     so cards with a tag and cards without line up. Card pins the footer. */
   .quick-asset-foot {
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    flex: none;
+    width: 100%;
     height: 1.8rem;
-    margin-top: auto;
   }
 
   .quick-asset-badge-slot {

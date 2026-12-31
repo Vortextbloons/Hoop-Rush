@@ -370,6 +370,45 @@
     animation: ui-fade-in var(--duration-base, 220ms) var(--ease-out, ease-out);
   }
 
+  .ui-dialog-sheet,
+  .ui-dialog-center {
+    --ui-dialog-pad-top: 1rem;
+    --ui-dialog-pad-inline-start: max(1rem, env(safe-area-inset-left));
+    --ui-dialog-pad-inline-end: max(1rem, env(safe-area-inset-right));
+    --ui-dialog-pad-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    --ui-dialog-footer-pad-block: 0.75rem;
+    --ui-dialog-footer-pad-inline: 1rem;
+    --ui-dialog-footer-bg: var(--color-card);
+    --ui-dialog-footer-line: var(--color-border);
+    --ui-dialog-footer-gap: 0.5rem;
+  }
+
+  .ui-dialog-sheet[data-padding='none'],
+  .ui-dialog-center[data-padding='none'] {
+    --ui-dialog-pad-top: 0px;
+    --ui-dialog-pad-inline-start: 0px;
+    --ui-dialog-pad-inline-end: 0px;
+    --ui-dialog-pad-bottom: 0px;
+  }
+
+  .ui-dialog-sheet[data-padding='sm'],
+  .ui-dialog-center[data-padding='sm'] {
+    --ui-dialog-pad-top: 0.75rem;
+    --ui-dialog-pad-inline-start: max(0.75rem, env(safe-area-inset-left));
+    --ui-dialog-pad-inline-end: max(0.75rem, env(safe-area-inset-right));
+    --ui-dialog-pad-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    --ui-dialog-footer-pad-inline: 0.75rem;
+  }
+
+  .ui-dialog-sheet[data-padding='lg'],
+  .ui-dialog-center[data-padding='lg'] {
+    --ui-dialog-pad-top: 1.5rem;
+    --ui-dialog-pad-inline-start: max(1.5rem, env(safe-area-inset-left));
+    --ui-dialog-pad-inline-end: max(1.5rem, env(safe-area-inset-right));
+    --ui-dialog-pad-bottom: max(1.5rem, env(safe-area-inset-bottom));
+    --ui-dialog-footer-pad-inline: 1.5rem;
+  }
+
   .ui-dialog-sheet {
     position: fixed;
     inset-inline: 0;
@@ -383,10 +422,8 @@
     border-top-left-radius: var(--ui-panel-radius, 0.875rem);
     border-top-right-radius: var(--ui-panel-radius, 0.875rem);
     background: var(--color-card);
-    padding: 1rem;
-    padding-left: max(1rem, env(safe-area-inset-left));
-    padding-right: max(1rem, env(safe-area-inset-right));
-    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    padding: var(--ui-dialog-pad-top) var(--ui-dialog-pad-inline-end) var(--ui-dialog-pad-bottom)
+      var(--ui-dialog-pad-inline-start);
     box-shadow: var(--shadow-overlay, 0 25px 50px -12px rgb(0 0 0 / 40%));
     outline: none;
   }
@@ -412,16 +449,37 @@
     border: 1px solid var(--color-border);
     border-radius: var(--ui-panel-radius, 0.875rem);
     background: var(--color-card);
-    padding: 1rem;
-    padding-left: max(1rem, env(safe-area-inset-left));
-    padding-right: max(1rem, env(safe-area-inset-right));
-    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    padding: var(--ui-dialog-pad-top) var(--ui-dialog-pad-inline-end) var(--ui-dialog-pad-bottom)
+      var(--ui-dialog-pad-inline-start);
     box-shadow: var(--shadow-overlay, 0 25px 50px -12px rgb(0 0 0 / 40%));
     outline: none;
   }
 
   .ui-dialog-center[data-state='open'] {
     animation: ui-center-in var(--duration-base, 220ms) var(--ease-out, ease-out);
+  }
+
+  .ui-dialog-footer {
+    position: sticky;
+    bottom: calc(-1 * var(--ui-dialog-pad-bottom, 0px));
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--ui-dialog-footer-gap, 0.5rem);
+    margin-top: auto;
+    margin-right: calc(-1 * var(--ui-dialog-pad-inline-end, 0px));
+    margin-bottom: calc(-1 * var(--ui-dialog-pad-bottom, 0px));
+    margin-left: calc(-1 * var(--ui-dialog-pad-inline-start, 0px));
+    padding: var(--ui-dialog-footer-pad-block, 0.75rem)
+      max(var(--ui-dialog-footer-pad-inline, 1rem), env(safe-area-inset-right))
+      max(var(--ui-dialog-footer-pad-block, 0.75rem), env(safe-area-inset-bottom))
+      max(var(--ui-dialog-footer-pad-inline, 1rem), env(safe-area-inset-left));
+    border-top: 1px solid var(--ui-dialog-footer-line, var(--color-border));
+    background: var(--ui-dialog-footer-bg, var(--color-card));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 
   .ui-pos-option {

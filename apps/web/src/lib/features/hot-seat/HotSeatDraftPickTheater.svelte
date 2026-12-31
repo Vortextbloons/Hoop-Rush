@@ -1,14 +1,14 @@
 <script lang="ts">
   import type { HotSeatDraftPickResult, HotSeatState } from '@hoop-rush/data-contracts';
-  import { onDestroy } from 'svelte';
-  import { ChevronRight, FastForward, MousePointerClick, Sparkles } from '@lucide/svelte';
+  import { MousePointerClick, Sparkles } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import Button from '#lib/components/ui/Button.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import CeremonyControls from '#lib/components/screens/CeremonyControls.svelte';
+  import { useCeremonyDeck } from '#lib/ui/ceremony.svelte.js';
   import { draftPickRevealHoldMs } from './hot-seat-draft-flow.js';
-  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import { teamMetaFromMap } from './hot-seat-presentation-teams.js';
 
   let { run }: { run: HotSeatState } = $props();
 
@@ -37,56 +37,49 @@
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
   const draftYear = $derived(run.draft?.draftYear ?? run.seasonYear + 1);
 
-  let currentPick = $state.raw<HotSeatDraftPickResult | null>(null);
-  let shownCount = $state(0);
-  let totalCount = $state(0);
-  let remainingCount = $state(0);
-  let revealKey = $state(0);
+  // Append-only first-round reveal queue; the shared ceremony deck owns the
+  // active index, autoplay holds, manual override, skip, and timers.
+  let queue = $state.raw<HotSeatDraftPickResult[]>([]);
 
   // Non-reactive queue bookkeeping so the run effect only fires on real state updates.
   let trackedRunId = '';
   let seenPickIds = new Set<string>();
-  let pending: HotSeatDraftPickResult[] = [];
-  let current: HotSeatDraftPickResult | null = null;
-  let shown = 0;
-  let total = 0;
-  let timer: ReturnType<typeof setTimeout> | null = null;
 
+  const deck = useCeremonyDeck({
+    steps: () =>
+      queue.map((pick) => ({
+        id: pick.pickId,
+        label: pick.prospectName,
+        holdMs: draftPickRevealHoldMs(
+          pick.pickNumber,
+          pick.teamId === run.userTeamId,
+          reducedMotion,
+        ),
+      })),
+    reducedMotion,
+    autoPlay: false,
+    spaceAction: 'next',
+    onFinish: closeTheater,
+  });
+
+  const currentPick = $derived(queue[deck.index] ?? null);
   const open = $derived(currentPick !== null);
-  const currentTeam = $derived.by(() => {
-    if (currentPick === null) return null;
-    return teamById.get(currentPick.teamId) ?? null;
-  });
-  const currentIdentity = $derived.by(() => {
-    if (currentPick === null) return null;
-    if (currentTeam !== null) return teamIdentityOf(currentTeam);
-    const name = currentPick.teamName || currentPick.teamId;
-    const abbreviation =
-      name
-        .replace(/[^A-Za-z]/g, '')
-        .slice(0, 3)
-        .toUpperCase() || currentPick.teamId.slice(0, 3).toUpperCase();
-    return {
-      teamId: currentPick.teamId,
-      abbreviation,
-      colors: teamColorsOf(currentPick.teamId),
-    };
-  });
-  const currentColors = $derived(
+  const currentMeta = $derived(
     currentPick === null
-      ? { primary: '#4c7ea8', secondary: '#737b8a' }
-      : teamColorsOf(currentPick.teamId),
+      ? null
+      : teamMetaFromMap(teamById, currentPick.teamId, currentPick.teamName),
+  );
+  const currentIdentity = $derived(currentMeta?.identity ?? null);
+  const currentColors = $derived(
+    currentMeta?.colors ?? { primary: '#4c7ea8', secondary: '#737b8a' },
   );
   const currentIsUser = $derived(currentPick !== null && currentPick.teamId === run.userTeamId);
   const currentIsTopPick = $derived(currentPick !== null && currentPick.pickNumber <= 4);
-  const currentTeamName = $derived.by(() => {
-    if (currentPick === null) return '';
-    return currentTeam?.displayName ?? currentPick.teamName ?? currentPick.teamId;
-  });
-  const holdMs = $derived.by(() => {
-    if (currentPick === null) return 0;
-    return draftPickRevealHoldMs(currentPick.pickNumber, currentIsUser, reducedMotion);
-  });
+  const currentTeamName = $derived(currentMeta?.name ?? '');
+  const holdMs = $derived(deck.current?.holdMs ?? 0);
+  const shownCount = $derived(deck.index + 1);
+  const totalCount = $derived(deck.total);
+  const remainingCount = $derived(Math.max(deck.total - deck.index - 1, 0));
   const timerLabel = $derived.by(() => {
     if (reducedMotion) return 'Click anywhere to continue';
     return remainingCount > 0 ? 'Click for next pick' : 'Click anywhere to finish';
@@ -102,15 +95,7 @@
     if (runId !== trackedRunId) {
       trackedRunId = runId;
       seenPickIds = new Set(picks.map((pick) => pick.pickId));
-      clearTimer();
-      pending = [];
-      current = null;
-      shown = 0;
-      total = 0;
-      currentPick = null;
-      shownCount = 0;
-      totalCount = 0;
-      remainingCount = 0;
+      closeTheater();
       return;
     }
 
@@ -120,80 +105,17 @@
     for (const pick of picks) seenPickIds.add(pick.pickId);
     if (fresh.length === 0) return;
 
-    if (current === null) {
-      const [first, ...rest] = fresh;
-      if (first === undefined) return;
-      pending = rest;
-      total = fresh.length;
-      shown = 0;
-      presentPick(first);
+    if (queue.length === 0) {
+      queue = fresh;
+      deck.start({ autoPlay: true });
       return;
     }
-
-    pending.push(...fresh);
-    total += fresh.length;
-    totalCount = total;
-    remainingCount = pending.length;
+    queue = [...queue, ...fresh];
   });
 
-  onDestroy(clearTimer);
-
-  function clearTimer(): void {
-    if (timer !== null) {
-      clearTimeout(timer);
-      timer = null;
-    }
-  }
-
-  function scheduleTimer(): void {
-    clearTimer();
-    const pick = current;
-    if (pick === null) return;
-    const hold = draftPickRevealHoldMs(
-      pick.pickNumber,
-      pick.teamId === run.userTeamId,
-      reducedMotion,
-    );
-    if (hold <= 0) return;
-    timer = setTimeout(() => {
-      timer = null;
-      advance();
-    }, hold);
-  }
-
-  function presentPick(pick: HotSeatDraftPickResult): void {
-    clearTimer();
-    current = pick;
-    shown += 1;
-    currentPick = pick;
-    shownCount = shown;
-    totalCount = total;
-    remainingCount = pending.length;
-    revealKey += 1;
-    scheduleTimer();
-  }
-
-  function advance(): void {
-    if (current === null) return;
-    clearTimer();
-    const next = pending.shift();
-    if (next === undefined) {
-      closeTheater();
-      return;
-    }
-    presentPick(next);
-  }
-
   function closeTheater(): void {
-    clearTimer();
-    pending = [];
-    current = null;
-    shown = 0;
-    total = 0;
-    currentPick = null;
-    shownCount = 0;
-    totalCount = 0;
-    remainingCount = 0;
+    queue = [];
+    deck.reset();
   }
 
   function handleOpenChange(next: boolean): void {
@@ -205,24 +127,12 @@
     // the reveal stage move to the next pick.
     const target = event.target as HTMLElement | null;
     if (target?.closest('button, a, input, select, textarea, [data-no-advance]')) return;
-    advance();
+    deck.next();
   }
 
   function handleKeydown(event: KeyboardEvent): void {
     if (!open) return;
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      advance();
-      return;
-    }
-    if (event.key === ' ' || event.key === 'Enter') {
-      // A focused button already activates on Space/Enter; only step the
-      // reveal when focus is on the stage/dialog itself.
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('button, a, input, select, textarea, [contenteditable]')) return;
-      event.preventDefault();
-      advance();
-    }
+    deck.handleKeydown(event);
   }
 
   function ordinal(value: number): string {
@@ -299,7 +209,7 @@
       onclick={handleStageClick}
       title={remainingCount > 0 ? 'Next pick' : 'Finish'}
     >
-      {#key revealKey}
+      {#key pick.pickId}
         <div class="hs-theater-fx" aria-hidden="true">
           <span class="hs-theater-watermark">#{pick.pickNumber}</span>
           <span class="hs-theater-flash"></span>
@@ -388,16 +298,16 @@
             <span class="hs-theater-timer-track" aria-hidden="true"><i></i></span>
           </div>
           <div class="hs-theater-controls">
-            <Button size="sm" tone="secondary" onclick={advance}>
-              {remainingCount > 0 ? 'Next pick' : 'Done'}
-              <ChevronRight size={15} aria-hidden="true" />
-            </Button>
-            {#if remainingCount > 0}
-              <Button size="sm" tone="ghost" onclick={closeTheater}>
-                <FastForward size={14} aria-hidden="true" />
-                Skip all
-              </Button>
-            {/if}
+            <CeremonyControls
+              {deck}
+              showDots={false}
+              showStatus={false}
+              showSkip={remainingCount > 0}
+              nextLabel="Next pick"
+              finishLabel="Done"
+              skipLabel="Skip all"
+              progressLabel="Draft picks"
+            />
           </div>
         </div>
       {/key}
@@ -799,8 +709,8 @@
   }
   .hs-theater-ovr {
     position: absolute;
-    top: 2%;
-    left: -0.75rem;
+    top: 0.75rem;
+    left: -0.5rem;
     z-index: 2;
     display: grid;
     justify-items: center;
@@ -871,10 +781,8 @@
     animation: hs-theater-timer var(--pick-hold) linear both;
   }
   .hs-theater-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
+    flex: 1 1 18rem;
+    min-width: 0;
   }
   @keyframes hs-theater-timer {
     from {
@@ -1084,13 +992,12 @@
       left: 50%;
     }
     .hs-theater-ovr {
-      top: 0;
-      right: 0.25rem;
-      left: auto;
+      top: 0.5rem;
+      left: 0.25rem;
     }
     .hs-theater-ovr-scaler {
       transform: scale(0.72);
-      transform-origin: top right;
+      transform-origin: top left;
     }
     .hs-theater-controls :global(.ui-btn) {
       flex: 1 1 auto;

@@ -9,7 +9,7 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import { identityForTeam } from './hot-seat-presentation-teams.js';
 
   import {
     progressionRecapOf,
@@ -30,16 +30,6 @@
   } = $props();
 
   const teamById = $derived(new Map<string, HotSeatTeam>(run.teams.map((t) => [t.teamId, t])));
-
-  function identityFor(teamId: string) {
-    const team = teamById.get(teamId);
-    if (team !== undefined) return teamIdentityOf(team);
-    return {
-      teamId: teamId as HotSeatTeam['teamId'],
-      abbreviation: teamId.slice(0, 3).toUpperCase(),
-      colors: teamColorsOf(teamId),
-    };
-  }
 
   const watchlist = $derived(progressionWatchlistOf(run));
   const recap = $derived(progressionRecapOf(run));
@@ -90,7 +80,11 @@
       <strong class="hs-prog-name">
         {record.displayName}
         {#if record.teamId !== null}
-          <TeamLogo team={identityFor(record.teamId)} seasonKey={run.seasonKey} size="xs" />
+          <TeamLogo
+            team={identityForTeam(record.teamId, teamById.get(record.teamId))}
+            seasonKey={run.seasonKey}
+            size="xs"
+          />
         {/if}
       </strong>
       <span class="hs-prog-sub">
@@ -112,7 +106,11 @@
       <strong class="hs-prog-name">
         {row.displayName}
         {#if row.userTeam === false}
-          <TeamLogo team={identityFor(row.teamId)} seasonKey={run.seasonKey} size="xs" />
+          <TeamLogo
+            team={identityForTeam(row.teamId, teamById.get(row.teamId))}
+            seasonKey={run.seasonKey}
+            size="xs"
+          />
           <span class="hs-mono-num font-semibold text-[var(--hs-muted)]">
             · {row.teamAbbreviation}
           </span>
@@ -168,7 +166,11 @@
               <strong class="hs-prog-name">
                 {entry.displayName}
                 {#if entry.userTeam === false}
-                  <TeamLogo team={identityFor(entry.teamId)} seasonKey={run.seasonKey} size="xs" />
+                  <TeamLogo
+                    team={identityForTeam(entry.teamId, teamById.get(entry.teamId))}
+                    seasonKey={run.seasonKey}
+                    size="xs"
+                  />
                   <span class="hs-mono-num font-semibold text-[var(--hs-muted)]">
                     · {entry.teamAbbreviation}
                   </span>

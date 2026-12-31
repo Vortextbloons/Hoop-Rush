@@ -84,6 +84,20 @@ describe('HotSeatWorkerCore', () => {
     const draftReady = structuredClone(created);
     draftReady.phase = 'lottery-and-draft';
     draftReady.season.completedRegularSlots = 82;
+    expect(draftReady.draft).toBeNull();
+
+    // A save that reached the lottery phase without a started draft still
+    // answers the lottery view (sealed), instead of null.
+    const lotteryMessage = await core.handle({
+      ...base('req-lottery-view-first'),
+      type: 'hot-seat-lottery-view-query',
+      state: draftReady,
+    });
+    if (lotteryMessage?.type !== 'hot-seat-lottery-view') throw new Error('expected lottery view');
+    expect(lotteryMessage.view).not.toBeNull();
+    expect(lotteryMessage.view?.revealCount).toBe(0);
+    expect(lotteryMessage.view?.fullyRevealed).toBe(false);
+    expect(lotteryMessage.view?.totalEntries).toBeGreaterThan(0);
 
     const revealedMessage = await dispatch(
       core,

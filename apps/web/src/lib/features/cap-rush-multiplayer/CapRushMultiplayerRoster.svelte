@@ -6,7 +6,7 @@
     Position,
   } from '@hoop-rush/data-contracts';
   import { POSITIONS, franchiseAbbreviation } from '@hoop-rush/data-contracts';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
   import { initialsOf } from '../cap-rush/cap-rush-presentation.js';
@@ -109,7 +109,7 @@
           : ''}"
       >
         {#if player !== null && face !== null && art !== null}
-          <PlayerFace
+          <PlayerPortrait
             player={face}
             manifest={art.manifest}
             size={compact ? 'sm' : 'court'}

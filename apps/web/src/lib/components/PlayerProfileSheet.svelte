@@ -2,7 +2,7 @@
   import { Dialog } from 'bits-ui';
   import { X } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import type { HoopRushManifest, PlayersIndexEntry } from '@hoop-rush/data-contracts';
   import type { PlayerApronView } from '#lib/players/player-apron.js';
@@ -141,7 +141,7 @@
     <div class="relative flex gap-3 px-4 pb-3 sm:gap-4 sm:px-5 sm:pb-4">
       <div class="relative shrink-0">
         {#if face !== null && manifest !== null}
-          <PlayerFace player={face} {manifest} size="xl" fallbackInitials={profile.initials} />
+          <PlayerPortrait player={face} {manifest} size="xl" fallbackInitials={profile.initials} />
         {:else}
           <span
             class="grid h-16 w-16 place-items-center rounded-xl bg-surface-3 font-display text-xl font-extrabold text-muted-foreground sm:h-20 sm:w-20"
@@ -529,8 +529,9 @@
               >
                 {group.title}
               </h3>
-              <span class="font-mono text-[11px] text-muted-foreground uppercase">Value · rank</span
-              >
+              <span class="font-mono text-[11px] text-muted-foreground uppercase">
+                Value · rank
+              </span>
             </div>
             <ul class="divide-y divide-border/50 overflow-hidden rounded-lg bg-surface-2">
               {#each group.rows as row (row.label)}

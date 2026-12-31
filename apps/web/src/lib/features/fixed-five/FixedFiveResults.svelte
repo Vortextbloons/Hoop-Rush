@@ -8,7 +8,7 @@
     HoopRushManifest,
     PlayersIndexEntry,
   } from '@hoop-rush/data-contracts';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import { seasonStatColumns } from '#lib/components/season-stat-columns.js';
@@ -162,7 +162,6 @@
   const duel = $derived(result.competition === 'duel' ? result : null);
   const youShared = $derived(shared?.participants.find((p) => p.participantId === selfId) ?? null);
   const oppShared = $derived(shared?.participants.find((p) => p.participantId !== selfId) ?? null);
-  const showRatings = $derived(presentation !== 'ball-knowledge');
   function laneName(id: 'p1' | 'p2'): string {
     return id === selfId ? 'You' : 'Opponent';
   }
@@ -521,7 +520,7 @@
                 {#each rows as r, i (i)}
                   <li class="flex min-w-0 items-center gap-3 py-2.5">
                     {#if r}
-                      <PlayerFace
+                      <PlayerPortrait
                         player={r}
                         {manifest}
                         size="sm"
@@ -566,7 +565,7 @@
               {#snippet portrait()}
                 {@const entry = mvp?.entry}
                 {#if entry}
-                  <PlayerFace
+                  <PlayerPortrait
                     player={entry}
                     {manifest}
                     size="fill"
@@ -755,7 +754,7 @@
             {#snippet identity(row)}
               <span class="ui-stats-player">
                 {#if row.entry}
-                  <PlayerFace
+                  <PlayerPortrait
                     player={row.entry}
                     {manifest}
                     size="sm"
@@ -778,7 +777,7 @@
                 <article class="min-w-0 rounded-lg border border-border bg-surface-1 px-4 py-3">
                   <div class="flex items-start gap-3">
                     {#if row.entry}
-                      <PlayerFace
+                      <PlayerPortrait
                         player={row.entry}
                         {manifest}
                         size="sm"

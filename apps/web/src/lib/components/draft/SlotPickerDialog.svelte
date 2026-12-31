@@ -18,7 +18,7 @@
     planPlayerMove,
   } from '#lib/draft-slots.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   type IndexRow = PlayersIndexEntry;
   const BADGE_TITLES: Record<RatingBadgeLabel, string> = {
     O: 'Overall',
@@ -152,7 +152,7 @@
     {#if player && manifest}
       {@const subject = player}
       <div class="flex min-w-0 items-center gap-3">
-        <PlayerFace
+        <PlayerPortrait
           player={subject}
           {manifest}
           size="sm"

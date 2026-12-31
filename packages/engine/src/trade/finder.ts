@@ -1,6 +1,5 @@
 import type {
   TradeDraftAsset,
-  TradeGmPersonality,
   TradeOffer,
   TradePlayer,
   TradeProposal,
@@ -8,18 +7,14 @@ import type {
 import {
   canonicalJson,
   fnv1a32,
-  franchiseAbbreviation,
   franchiseIdSchema,
   hex32,
   tradeOfferSchema,
 } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from './gm.ts';
-import { formatTradeDollars, validateTrade } from './legality.ts';
+import { validateTrade } from './legality.ts';
 import {
-  TRADE_GM_PERSONALITY_LABELS,
-  TRADE_PICK_PROTECTION_LABELS,
   draftAssetTradeValue,
-  isImmediateStarter,
   packageTradeValue,
   packageTradeValueForTeam,
   playerContractSurplusDollars,
@@ -99,177 +94,6 @@ function compareIds(left: string, right: string): number {
 function roundValue(value: number): number {
   const rounded = Math.round(value * 100) / 100;
   return rounded === 0 ? 0 : rounded;
-}
-
-function formatValue(value: number): string {
-  return `${value.toFixed(1)} pts`;
-}
-
-function assetShortLabel(asset: TradeDraftAsset): string {
-  const round = asset.round === 1 ? '1st' : '2nd';
-  if (asset.kind === 'swap') {
-    return `${String(asset.year)} ${round}-round swap (${TRADE_PICK_PROTECTION_LABELS[asset.protection]})`;
-  }
-  return `${String(asset.year)} ${round}-round pick (${TRADE_PICK_PROTECTION_LABELS[asset.protection]})`;
-}
-
-function assetLongLabel(index: TradeLeagueIndex, asset: TradeDraftAsset): string {
-  if (asset.kind === 'swap') {
-    return `${assetShortLabel(asset)} with ${franchiseAbbreviation(asset.counterpartyTeamId)}`;
-  }
-  return `${assetShortLabel(asset)} via ${franchiseAbbreviation(asset.originalTeamId)}`;
-}
-
-function playerSummary(player: TradePlayer): string {
-  return `${player.displayName} (${String(player.overall)} OVR, age ${String(player.age)})`;
-}
-
-function packageShortLabel(index: TradeLeagueIndex, refs: TradeAssetRefs, limit = 2): string {
-  const parts: string[] = [];
-  for (const playerId of refs.playerIds) {
-    const player = index.playerById.get(playerId);
-    if (player !== undefined) parts.push(player.displayName);
-  }
-  for (const assetId of refs.assetIds) {
-    const asset = index.assetById.get(assetId);
-    if (asset !== undefined) parts.push(assetShortLabel(asset));
-  }
-  if (parts.length === 0) return 'no outgoing assets';
-  const shown = parts.slice(0, limit).join(' + ');
-  return parts.length > limit ? `${shown} + ${String(parts.length - limit)} more` : shown;
-}
-
-function truncateReason(text: string): string {
-  return text.length <= 320 ? text : `${text.slice(0, 317)}...`;
-}
-
-function buildOfferReason(
-  index: TradeLeagueIndex,
-  partnerTeamId: string,
-  partnerEvaluation: ReturnType<typeof evaluateTeamTradeSide>,
-): string {
-  const personality = partnerEvaluation.personality;
-  const label = TRADE_GM_PERSONALITY_LABELS[personality];
-  const incomingPlayerValues = partnerEvaluation.incoming.playerIds.map((playerId) => ({
-    player: index.playerById.get(playerId),
-    value: playerTradeValue(index, playerId, partnerTeamId),
-  }));
-  const incomingPlayers = incomingPlayerValues.flatMap((entry) =>
-    entry.player === undefined ? [] : [entry.player],
-  );
-  const incomingAssets = partnerEvaluation.incoming.assetIds.flatMap((assetId) => {
-    const asset = index.assetById.get(assetId);
-    return asset === undefined ? [] : [asset];
-  });
-  const outgoingLabel = packageShortLabel(index, partnerEvaluation.outgoing);
-  const incomingAssetLabel =
-    incomingAssets.length === 0
-      ? ''
-      : incomingAssets
-          .slice(0, 2)
-          .map((asset) => assetLongLabel(index, asset))
-          .join(', ');
-
-  const allIncomingPlayersNegative =
-    incomingPlayers.length > 0 &&
-    incomingPlayerValues.every((entry) => entry.value < 0) &&
-    incomingAssets.length > 0;
-  if (allIncomingPlayersNegative) {
-    const worst = [...incomingPlayerValues].sort((left, right) => left.value - right.value)[0];
-    const playerName = worst?.player?.displayName ?? 'the contract';
-    const sweetener = incomingAssetLabel || 'the attached draft asset';
-    const textMap: Record<TradeGmPersonality, string> = {
-      'tank-commander': `absorbs ${playerName} to land ${sweetener}.`,
-      'win-now-desperate': `takes ${playerName} only because ${sweetener} can be flipped later.`,
-      'analytics-lab': `absorbs ${playerName}'s negative surplus because ${sweetener} clears the value bar.`,
-      'chaos-gm': `will gamble on absorbing ${playerName} for ${sweetener}.`,
-      balanced: `takes ${playerName}'s contract with ${sweetener} as compensation.`,
-    };
-    return truncateReason(`${label}: ${textMap[personality]}`);
-  }
-
-  const bestPlayerEntry = [...incomingPlayerValues].sort(
-    (left, right) => right.value - left.value,
-  )[0];
-  const bestPlayer = bestPlayerEntry?.player;
-  const topPick = [...incomingAssets].sort((left, right) => {
-    const leftValue = draftAssetTradeValue(index, left.assetId, partnerTeamId);
-    const rightValue = draftAssetTradeValue(index, right.assetId, partnerTeamId);
-    return rightValue - leftValue || compareIds(left.assetId, right.assetId);
-  })[0];
-  const headliner =
-    bestPlayer !== undefined && bestPlayerEntry !== undefined && bestPlayerEntry.value >= 0
-      ? playerSummary(bestPlayer)
-      : topPick !== undefined
-        ? assetLongLabel(index, topPick)
-        : bestPlayer !== undefined
-          ? playerSummary(bestPlayer)
-          : 'the incoming package';
-
-  const incomingValue = formatValue(partnerEvaluation.incomingValue);
-  const outgoingValue = formatValue(partnerEvaluation.outgoingValue);
-
-  if (personality === 'tank-commander') {
-    const young = [...incomingPlayers]
-      .filter((player) => player.age <= 25)
-      .sort((left, right) => {
-        const leftValue = playerTradeValue(index, left.playerId, partnerTeamId);
-        const rightValue = playerTradeValue(index, right.playerId, partnerTeamId);
-        return rightValue - leftValue || compareIds(left.playerId, right.playerId);
-      })[0];
-    if (young !== undefined) {
-      const pickNote = topPick === undefined ? '' : ` + ${assetLongLabel(index, topPick)}`;
-      return truncateReason(
-        `${label}: adds ${playerSummary(young)}${pickNote}; sends ${outgoingLabel} (${incomingValue} vs ${outgoingValue}).`,
-      );
-    }
-    if (topPick !== undefined) {
-      return truncateReason(
-        `${label}: stockpiles ${assetLongLabel(index, topPick)} for the rebuild (${incomingValue} vs ${outgoingValue}).`,
-      );
-    }
-    return truncateReason(
-      `${label}: adds ${headliner} for ${outgoingLabel} (${incomingValue} vs ${outgoingValue}).`,
-    );
-  }
-
-  if (personality === 'win-now-desperate') {
-    const starter = incomingPlayers.find(isImmediateStarter);
-    if (starter !== undefined) {
-      return truncateReason(
-        `${label}: immediate starter ${playerSummary(starter)} upgrades the rotation for ${outgoingLabel} (${incomingValue} vs ${outgoingValue}).`,
-      );
-    }
-    return truncateReason(
-      `${label}: adds ${headliner} as a ready-now piece for ${outgoingLabel} (${incomingValue} vs ${outgoingValue}).`,
-    );
-  }
-
-  if (personality === 'analytics-lab') {
-    if (bestPlayer !== undefined) {
-      const surplus = playerContractSurplusDollars(bestPlayer, index.snapshot.seasonYear);
-      const contractNote =
-        surplus >= 0
-          ? `${formatTradeDollars(surplus)} surplus contract`
-          : `${formatTradeDollars(-surplus)} below-market overpay`;
-      return truncateReason(
-        `${label}: ${bestPlayer.displayName} grades as a ${contractNote}; incoming ${incomingValue} vs outgoing ${outgoingValue} (${outgoingLabel}).`,
-      );
-    }
-    return truncateReason(
-      `${label}: ${headliner} clears its value bar (${incomingValue} vs ${outgoingValue} for ${outgoingLabel}).`,
-    );
-  }
-
-  if (personality === 'chaos-gm') {
-    return truncateReason(
-      `${label}: loves ${headliner} and will gamble on the fit for ${outgoingLabel} (${incomingValue} vs ${outgoingValue}).`,
-    );
-  }
-
-  return truncateReason(
-    `${label}: fair-value deal adds ${headliner} for ${outgoingLabel} (${incomingValue} vs ${outgoingValue}).`,
-  );
 }
 
 function baseVariantFor(target: TradeShopTarget): ShopVariant {
@@ -507,7 +331,6 @@ function considerVariant(
         continue;
       }
 
-      const reason = buildOfferReason(index, partnerTeamId, partnerEvaluation);
       const offerKey = canonicalJson({
         shopTeamId,
         partnerTeamId,
@@ -524,7 +347,6 @@ function considerVariant(
         partnerIncomingValue: partnerEvaluation.incomingValue,
         partnerOutgoingValue: partnerEvaluation.outgoingValue,
         partnerAcceptanceThreshold: partnerEvaluation.threshold,
-        reason,
       };
       if (state.filterOffer !== undefined && !state.filterOffer(offer)) continue;
       const score = roundValue(combo.valueToShop - outgoingShopValue);

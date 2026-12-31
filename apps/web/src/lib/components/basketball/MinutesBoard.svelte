@@ -148,6 +148,22 @@
     return () => observer.disconnect();
   }
 
+  // Publishes the first group's natural list height as --min-bench-cap so
+  // later groups cap (and scroll) at exactly the starters' height instead
+  // of a guessed rem value that drifts from the real row height.
+  function syncBenchCap(el: HTMLUListElement): (() => void) | undefined {
+    if (!el.matches('.min-group[data-first="true"] .min-rows')) return undefined;
+    const board = el.closest('.minutes-board');
+    if (!(board instanceof HTMLElement) || typeof ResizeObserver === 'undefined') return undefined;
+    const apply = () => {
+      board.style.setProperty('--min-bench-cap', `${String(el.offsetHeight)}px`);
+    };
+    const observer = new ResizeObserver(apply);
+    observer.observe(el);
+    apply();
+    return () => observer.disconnect();
+  }
+
   function clampValue(value: number): number {
     if (!Number.isFinite(value)) return 0;
     return Math.max(0, Math.min(maxPerPlayer, Math.round(value)));
@@ -333,7 +349,7 @@
           {/if}
         </header>
 
-        <ul class="min-rows">
+        <ul class="min-rows" {@attach syncBenchCap}>
           {#each group.rows as row (row.id)}
             {@const locked = row.locked === true}
             {@const controlsDisabled = disabled || row.disabled === true || locked}
@@ -1963,7 +1979,9 @@
     overflow: visible;
   }
   .min-group:not([data-first='true']) .min-rows {
-    max-height: 28.35rem;
+    /* Capped at the starters' natural height (set inline by syncBenchCap);
+       the 42rem fallback covers the first frame before the observer runs. */
+    max-height: var(--min-bench-cap, 42rem);
   }
   @container (min-width: 62rem) {
     .min-rows {
@@ -1978,5 +1996,11 @@
     .row-body {
       padding-left: 3.6rem;
     }
+  }
+  /* Rows always take their content height: without this, tracks in the
+     height-capped bench list shrink below content and sliders spill out of
+     their row borders into the next row. */
+  .min-rows {
+    grid-auto-rows: max-content;
   }
 </style>

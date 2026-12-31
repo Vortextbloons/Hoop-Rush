@@ -9,6 +9,7 @@
   import { Check, Trophy } from '@lucide/svelte';
   import { liveQuery } from 'dexie';
   import Button from '#lib/components/ui/Button.svelte';
+  import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import { achievements, profileRepository } from './profile.js';
 
   let { bindingId, centered = false }: { bindingId: string; centered?: boolean } = $props();
@@ -131,14 +132,13 @@
   {/if}
 </div>
 {#if orderedUnlocks.length > 2}
-  <details class="mt-2 text-xs text-muted-foreground">
-    <summary class="cursor-pointer">+{orderedUnlocks.length - 2} more badges</summary>
-    <ul class="mt-2 flex flex-wrap gap-2" class:justify-center={centered}>
+  <Disclosure class="mt-2" summary={`+${orderedUnlocks.length - 2} more badges`}>
+    <ul class="flex flex-wrap gap-2" class:justify-center={centered}>
       {#each orderedUnlocks.slice(2) as { id, evidence } (id)}
         {@render badge(id, evidence)}
       {/each}
     </ul>
-  </details>
+  </Disclosure>
 {/if}
 
 <style>

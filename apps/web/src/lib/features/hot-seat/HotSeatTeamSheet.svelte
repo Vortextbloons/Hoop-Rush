@@ -40,6 +40,7 @@
     teamIdentityOf,
   } from './hot-seat-presentation.js';
   import { flavorMapOf, standingsTellOf, teamFlavorOf } from './hot-seat-flavor.js';
+  import { oneDecimal } from '#lib/format.js';
 
   let {
     run,
@@ -166,10 +167,6 @@
     }
     return copy;
   });
-
-  function oneDecimal(value: number): string {
-    return value.toFixed(1);
-  }
 
   function tsPctLabel(pct: number | null): string {
     return pct === null ? '—' : `${oneDecimal(pct * 100)}%`;

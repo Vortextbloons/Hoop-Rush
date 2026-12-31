@@ -3,6 +3,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import Card from '#lib/components/ui/Card.svelte';
   import HotSeatTradePackage from './HotSeatTradePackage.svelte';
   import {
     gmPersonalityLabel,
@@ -44,13 +45,15 @@
   const partnerName = $derived(partner?.displayName ?? 'Rival front office');
 </script>
 
-<article
+<Card
+  as="article"
+  padding="none"
   class="trade-offer"
   data-variant={variant}
   data-best={best ? 'true' : undefined}
   aria-label={`${variant === 'incoming' ? 'Incoming offer' : 'Shop offer'} from ${partnerName}`}
 >
-  <header class="trade-offer-head">
+  {#snippet header()}
     <div class="trade-offer-partner">
       {#if partner !== null}
         <span class="trade-offer-logo" aria-hidden="true">
@@ -77,11 +80,11 @@
         </div>
       </div>
     </div>
-  </header>
+  {/snippet}
 
   <HotSeatTradePackage {sent} {received} />
 
-  <footer class="trade-offer-foot">
+  {#snippet footer()}
     <div class="trade-offer-actions">
       {#if onDecline !== undefined}
         <Button size="sm" tone="ghost" disabled={acceptDisabled} onclick={onDecline}>
@@ -99,49 +102,42 @@
         Accept deal
       </Button>
     </div>
-  </footer>
-</article>
+  {/snippet}
+</Card>
 
 <style>
-  .trade-offer {
-    display: grid;
-    gap: 0.8rem;
-    align-content: start;
-    min-width: 0;
+  :global(.trade-offer) {
+    --ui-card-line: var(--hs-line, rgb(243 241 235 / 0.11));
+    --ui-card-radius: 0.5rem;
+    --ui-card-bg:
+      radial-gradient(90% 80% at 0% 0%, rgb(255 218 70 / 0.06), transparent 54%),
+      linear-gradient(180deg, rgb(22 27 35 / 0.9), rgb(11 14 19 / 0.84));
+    --ui-card-shadow: inset 0 1px 0 rgb(243 241 235 / 0.06), 0 18px 42px -32px rgb(0 0 0 / 0.92);
+    --ui-card-body-gap: 0.8rem;
+    --ui-card-header-gap: 0.2rem;
+    --ui-card-footer-line: var(--hs-line-soft, rgb(243 241 235 / 0.08));
+    --ui-card-footer-pad-top: 0.65rem;
+    --ui-card-footer-gap: 0.65rem;
     /* Package layout keys off the card's own width, not the viewport, so
        half-width offer cards stack their sides instead of crushing them. */
     container-type: inline-size;
     padding: 0.95rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.11));
-    border-radius: 0.5rem;
-    background:
-      radial-gradient(90% 80% at 0% 0%, rgb(255 218 70 / 0.06), transparent 54%),
-      linear-gradient(180deg, rgb(22 27 35 / 0.9), rgb(11 14 19 / 0.84));
-    box-shadow:
-      inset 0 1px 0 rgb(243 241 235 / 0.06),
-      0 18px 42px -32px rgb(0 0 0 / 0.92);
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease;
   }
 
-  .trade-offer[data-variant='incoming'] {
-    background:
+  :global(.trade-offer[data-variant='incoming']) {
+    --ui-card-bg:
       radial-gradient(90% 80% at 100% 0%, rgb(255 218 70 / 0.07), transparent 54%),
       linear-gradient(180deg, rgb(22 27 35 / 0.9), rgb(11 14 19 / 0.84));
   }
 
-  .trade-offer[data-best='true'] {
-    border-color: color-mix(in oklab, var(--trade-gold, #ffda46) 44%, var(--hs-line, #ffffff));
-    box-shadow:
-      inset 0 1px 0 rgb(243 241 235 / 0.08),
-      0 18px 42px -32px rgb(0 0 0 / 0.92),
+  :global(.trade-offer[data-best='true']) {
+    --ui-card-line: color-mix(in oklab, var(--trade-gold, #ffda46) 44%, var(--hs-line, #ffffff));
+    --ui-card-shadow:
+      inset 0 1px 0 rgb(243 241 235 / 0.08), 0 18px 42px -32px rgb(0 0 0 / 0.92),
       0 0 28px -18px rgb(255 218 70 / 0.55);
-  }
-
-  .trade-offer-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.65rem;
-    min-width: 0;
   }
 
   .trade-offer-partner {
@@ -198,12 +194,6 @@
     gap: 0.35rem;
   }
 
-  .trade-offer-foot {
-    display: grid;
-    gap: 0.65rem;
-    min-width: 0;
-  }
-
   .trade-offer-actions {
     display: flex;
     flex-wrap: wrap;
@@ -230,7 +220,7 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .trade-offer[data-variant='shop'] .trade-offer-actions {
+    :global(.trade-offer[data-variant='shop']) .trade-offer-actions {
       grid-template-columns: minmax(0, 1fr);
     }
     .trade-offer-actions :global(.ui-btn) {
@@ -248,7 +238,7 @@
   }
 
   @media (min-width: 600px) {
-    .trade-offer {
+    :global(.trade-offer) {
       padding: 1rem;
     }
 
@@ -264,12 +254,9 @@
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
-    .trade-offer {
-      gap: 1.05rem;
+    :global(.trade-offer) {
+      --ui-card-body-gap: 1.05rem;
       padding: 1.3rem;
-    }
-    .trade-offer-head {
-      gap: 0.793rem;
     }
     .trade-offer-partner {
       gap: 0.854rem;
@@ -290,9 +277,6 @@
     }
     .trade-offer-tags {
       gap: 0.427rem;
-    }
-    .trade-offer-foot {
-      gap: 0.793rem;
     }
     .trade-offer-actions {
       gap: 0.6rem;

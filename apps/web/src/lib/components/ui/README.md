@@ -13,6 +13,8 @@ repeating button, panel, badge, and segmented-control markup.
 | `ActionLink.svelte`       | native `<a>`                         | Use for navigation. There is deliberately no disabled state; render different content instead of a dead link.                                                                                                                                    |
 | `IconButton.svelte`       | native `<button>`                    | Requires `label`, which becomes the accessible name. Use for icon-only actions.                                                                                                                                                                  |
 | `Panel.svelte`            | `div`, `section`, `article`, or `li` | Surface only. Choose padding with `padding="none \| sm \| md \| lg"`.                                                                                                                                                                            |
+| `Card.svelte`             | `div`, `section`, `article`, or `li` | Equal-height flex column surface (`header`/`footer` snippets, `padding="none \| sm \| md \| lg"`, default `md`). Footer is pinned to the bottom (`data-has-footer="true"` + `margin-top: auto`). Use inside `CardGrid`.                                 |
+| `CardGrid.svelte`         | CSS grid of cards                    | `columns` (1–4 desktop), `mobile` (1–2), `gap="sm \| md \| lg"`. Equal-height rows (`grid-auto-rows: 1fr` + stretched `Card`s).                                                                                                                    |
 | `Badge.svelte`            | `<span>`                             | Semantic tones: `neutral`, `primary`, `accent`, `positive`, `negative`.                                                                                                                                                                          |
 | `SegmentedControl.svelte` | `role="group"` of pressed buttons    | For immediate option groups such as "Per game / Totals". Not a tab list; it does not change panels.                                                                                                                                              |
 | `PageHeader.svelte`       | page header                          | Eyebrow, title, description, and an optional `actions` snippet.                                                                                                                                                                                  |
@@ -38,6 +40,110 @@ repeating button, panel, badge, and segmented-control markup.
 
 `types.ts` exports the shared `ButtonTone`, `ButtonSize`, and `BadgeTone`
 unions. Prefer the typed variants over passing one-off color classes.
+
+### DialogShell
+
+`DialogShell.svelte` wraps bits-ui dialog roots for every sheet/center modal.
+
+- Existing props are unchanged (`open`, `onOpenChange`, `header`, children,
+  `size="sm|md|lg|xl"`, `layout="sheet|center"`, `zLayer`, `grabHandle`,
+  `showClose`, `closeLabel`, `closeTestId`, `contentTestId`, `closeClass`,
+  `contentClass`, `overlayClass`, `headerClass`, focus/keydown/outside
+  behaviors).
+- Optional additions: `footer` snippet + `footerClass` (pinned, sticky,
+  safe-area-aware action row), `size="fill"` (uncapped width on the layout),
+  `padding="default|none|sm|md|lg"`, and `maxWidth` / `width` inline overrides
+  that beat the size preset without `!important`.
+- Dialog frame spacing is token-driven through CSS variables on the content
+  element: `--ui-dialog-pad-top`, `--ui-dialog-pad-inline-start`,
+  `--ui-dialog-pad-inline-end`, `--ui-dialog-pad-bottom`,
+  `--ui-dialog-footer-pad-block`, `--ui-dialog-footer-pad-inline`,
+  `--ui-dialog-footer-bg`, `--ui-dialog-footer-line`, and
+  `--ui-dialog-footer-gap`. Set them via `contentClass` for one-off modal
+  geometry.
+
+```svelte
+<DialogShell
+  {open}
+  {onOpenChange}
+  layout="center"
+  size="fill"
+  padding="none"
+  maxWidth="min(62rem, calc(100vw - 2rem))"
+  contentClass="my-dialog"
+>
+  {#snippet header()}...{/snippet}
+  ...
+  {#snippet footer()}
+    <Button tone="secondary" onclick={close}>Close</Button>
+    <Button tone="primary" onclick={save}>Save</Button>
+  {/snippet}
+</DialogShell>
+```
+
+### Cards and grids
+
+`Card` and `CardGrid` replace bespoke equal-height card rows. Both accept
+`class`/attributes passthrough and are styled by `--ui-card-*` tokens
+(`--ui-card-bg`, `--ui-card-line`, `--ui-card-radius`, `--ui-card-shadow`,
+`--ui-card-ink`, `--ui-card-header-gap`, `--ui-card-body-gap`,
+`--ui-card-footer-gap`, `--ui-card-footer-pad-top`, `--ui-card-footer-line`) so
+mode skins can theme cards without mode branches.
+
+```svelte
+<CardGrid columns={3} mobile={1} gap="md">
+  <Card as="article" padding="md">
+    {#snippet header()}<h3 class="ui-section-title">Scout report</h3>{/snippet}
+    <p>Body content stretches to equal height.</p>
+    {#snippet footer()}<Button tone="primary">Draft</Button>{/snippet}
+  </Card>
+</CardGrid>
+```
+
+### Sim action cluster
+
+`components/basketball/SimActionCluster.svelte` keeps a sim header's primary
+action in a reserved slot (same width/height across phases; a disabled
+placeholder when `reservePrimary` is set and `primary` is null) with utility
+controls grouped before it. `primary` takes a `SimPrimaryAction`
+(`{ label, onclick, icon?, tone?, disabled?, loading?, testId?, ariaLabel? }`);
+`utilities` and `leading` are snippets. Tune the slot with
+`--sim-action-primary-width` / `--sim-action-primary-height`.
+
+`SeasonSimSurface.svelte` uses it for its speed/stop/`simActions` controls. New
+callers can pass a structured `primaryAction` (`null` keeps the reserved slot
+disabled, omit it for the legacy snippet-only layout) plus
+`primaryPlaceholder`; existing `simActions` snippets keep rendering in the
+utility group.
+
+### Ceremony deck and controls
+
+`lib/ui/ceremony.svelte.ts` exports `useCeremonyDeck` (plus `CeremonyStep` /
+`CeremonyDeck` types), a rune utility for timed, skippable ceremonies:
+
+```ts
+const deck = useCeremonyDeck({
+  steps: () => slides.map((slide) => ({ id: slide.id, label: slide.label, holdMs: holdFor(slide) })),
+  holdMs: 4000,
+  spaceAction: 'toggle-play', // or 'next' for Draft Pick Theater
+  onFinish: () => (recapOpen = true),
+});
+```
+
+It owns the index/queue, per-step autoplay, manual override (any `next`/`prev`/
+`goTo` pauses autoplay), `play`/`pause`/`togglePlay`, `skipToRecap`, `replay`,
+`reset`, `start`, `handleKeydown` (ArrowLeft/Right/Home/End + Space, guarded
+against interactive targets and `[data-ceremony-ignore-keys]`), timer cleanup
+via `$effect`, and reduced-motion detection via `prefersReducedMotion` (autoplay
+stays off; `isPlaying` false). Attach the handler with
+`<svelte:window onkeydown={deck.handleKeydown} />`.
+
+`components/screens/CeremonyControls.svelte` renders token-driven progress dots,
+Back/Next, Auto-play/Pause, and Skip-to-recap with accessible labels. Pass the
+deck plus optional labels/flags (`showDots`, `showPlayPause`, `showSkip`,
+`showStatus`, `status`, `trailing` snippet). It is designed for Awards Night,
+Lottery Stage, and Draft Pick Theater; feature adoption happens in the next
+wave.
 
 Two text roles cover the small-type scale: `.ui-label` for section eyebrows and
 `.ui-micro` for stat labels and metadata. Do not hand-roll
@@ -203,7 +309,8 @@ the components never import engine or data-contract domain types.
 | `trade/trade-view.ts` | Neutral trade view types (`TradePieceOptionView`, `TradeVerdictView`, `TradeSalaryDeltaTone`) and `salaryDeltaToneOf`. Modes build these from domain data; the components never import engine types. |
 
 `lib/ui/motion.ts` owns `flipDurationMs`, `prefersReducedMotion`, and
-`revealTabPanel`; `foundations-motion.css` owns `.ui-enter`, `.ui-enter-fast`,
+`revealTabPanel`; `lib/ui/ceremony.svelte.ts` owns `useCeremonyDeck` (see
+above); `foundations-motion.css` owns `.ui-enter`, `.ui-enter-fast`,
 `.ui-fade-enter`, `.ui-value-pop`, and `.ui-tab-panel`. Mode skins bridge their
 palette onto the shared tokens: `html[data-mode='rewrite']`/`.broadcast-root`
 (lime/broadcast) and `.hs-root`/`.hs-theme` (arena/team rim/gold).

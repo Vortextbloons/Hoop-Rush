@@ -231,14 +231,22 @@ export class DexieHotSeatRepository {
   private recordsForState(
     state: HotSeatState,
     name: string,
+    stateValidated = false,
   ): { readonly run: StoredHotSeatRun; readonly summary: StoredHotSeatSlotSummary } {
-    const validatedState = hotSeatStateSchema.parse(state);
-    const run = hotSeatRunRecordSchema.parse({
-      saveSchemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
-      runId: validatedState.runId,
-      updatedAtIso: validatedState.updatedAtIso,
-      state: validatedState,
-    });
+    const validatedState = stateValidated ? state : hotSeatStateSchema.parse(state);
+    const run: StoredHotSeatRun = stateValidated
+      ? {
+          saveSchemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
+          runId: validatedState.runId,
+          updatedAtIso: validatedState.updatedAtIso,
+          state: validatedState,
+        }
+      : hotSeatRunRecordSchema.parse({
+          saveSchemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
+          runId: validatedState.runId,
+          updatedAtIso: validatedState.updatedAtIso,
+          state: validatedState,
+        });
     const scenarioId = validatedState.header.scenarioId;
     const record = slotRecordOf(validatedState);
     const seed = slotSeedOf(validatedState);
@@ -470,7 +478,7 @@ export class DexieHotSeatRepository {
           throw corruptSave(`hot seat slot ${validated.runId} summary is missing`);
         }
         const existingSummary = this.parseSummaryRecord(summaryRow, validated.runId);
-        const { run, summary } = this.recordsForState(validated, existingSummary.name);
+        const { run, summary } = this.recordsForState(validated, existingSummary.name, true);
         await this.db.hotSeatRuns.put(run);
         await this.db.hotSeatSlotSummaries.put(summary);
         await this.captureFrozenOutcome(run.state);

@@ -15,7 +15,7 @@
   } from '#lib/roster-browser.js';
   import { teamLabelFor } from '#lib/branding.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import PlayerFace from './PlayerFace.svelte';
+  import PlayerPortrait from './basketball/PlayerPortrait.svelte';
   import TeamLogo from './TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   let {
@@ -247,7 +247,7 @@
                   class="sticky left-10 z-10 min-w-[180px] border-r border-border/70 bg-card px-3 py-3 transition-colors group-hover:bg-surface-2"
                 >
                   <div class="flex min-w-0 items-center gap-2.5">
-                    <PlayerFace
+                    <PlayerPortrait
                       {player}
                       {manifest}
                       size="md"
@@ -347,7 +347,7 @@
                   class="h-5 w-5 cursor-pointer rounded border-border accent-primary"
                 />
               </label>
-              <PlayerFace
+              <PlayerPortrait
                 {player}
                 {manifest}
                 size="md"

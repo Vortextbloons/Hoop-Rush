@@ -42,17 +42,21 @@ export {
 } from '../mynba/my-nba-shell.js';
 
 /**
- * When the frozen challenge report may be opened. The outcome freezes at
- * the Finals for clocked runs (Hot Seat scenarios, Historical), but the
- * player still has the draft/offseason/progression to play — opening the
- * "final" report mid-offseason reads as an ending that isn't. The report
- * unlocks at `next-season-setup` (and stays available in continued play).
+ * When the frozen challenge report may be opened. The outcome freezes at the
+ * Finals (mid-offseason, phase `lottery-and-draft`) for completed/fired runs,
+ * and continued play keeps the frozen outcome available. Any frozen run whose
+ * outcome is final (completed, fired, or continued) can open its report; the
+ * legacy `next-season-setup` completion path stays covered as well.
  */
 export function canOpenFrozenReport(
   run: Pick<HotSeatState, 'phase' | 'status' | 'frozenOutcome'>,
 ): boolean {
+  if (run.frozenOutcome === null) return false;
   return (
-    run.frozenOutcome !== null && (run.phase === 'next-season-setup' || run.status === 'continued')
+    run.status === 'completed' ||
+    run.status === 'fired' ||
+    run.status === 'continued' ||
+    run.phase === 'next-season-setup'
   );
 }
 

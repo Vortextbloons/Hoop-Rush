@@ -33,6 +33,7 @@ import {
   createEngineContext,
   createHotSeatRuntimeDriver,
   createMyNbaState,
+  ensureHotSeatDraftStarted,
   evaluateHotSeatDraftTrade,
   evaluateTradeProposal,
   hotSeatDraftBoard,
@@ -181,6 +182,23 @@ function teamEvaluationView(
     accepted: evaluation.accepted,
     vetoes: [...new Set([...evaluation.vetoes, ...extraVetoes])].slice(0, 16),
   };
+}
+
+/**
+ * Saves that entered the lottery phase before the draft was started eagerly
+ * (or were persisted mid-transition) have `draft === null` in that phase, so
+ * the lottery/draft-board projections come back null and the reveal controls
+ * have nothing to act on. Query states arrive as worker-side clones, so
+ * starting the draft here only shapes this response; the first reveal
+ * dispatch persists the same draft for real.
+ */
+function ensureDraftStartedForLotteryQueries(state: HotSeatState): void {
+  if (state.phase !== 'lottery-and-draft' || state.draft !== null) return;
+  try {
+    ensureHotSeatDraftStarted(state);
+  } catch {
+    // Leave the projection null; the room surfaces its retry state.
+  }
 }
 
 /**
@@ -391,14 +409,20 @@ export class HotSeatWorkerCore {
         state: HotSeatState,
       ) => Promise<ResponseFields> | ResponseFields;
     } = {
-      'hot-seat-draft-board-query': async (query, current) => ({
-        type: 'hot-seat-draft-board',
-        board: await this.draftBoard(query, current),
-      }),
-      'hot-seat-lottery-view-query': (_query, current) => ({
-        type: 'hot-seat-lottery-view',
-        view: hotSeatLotteryRevealView(current),
-      }),
+      'hot-seat-draft-board-query': async (query, current) => {
+        ensureDraftStartedForLotteryQueries(current);
+        return {
+          type: 'hot-seat-draft-board',
+          board: await this.draftBoard(query, current),
+        };
+      },
+      'hot-seat-lottery-view-query': (_query, current) => {
+        ensureDraftStartedForLotteryQueries(current);
+        return {
+          type: 'hot-seat-lottery-view',
+          view: hotSeatLotteryRevealView(current),
+        };
+      },
       'hot-seat-trade-block-query': (_query, current) => ({
         type: 'hot-seat-trade-block',
         block: hotSeatTradeBlock(current),

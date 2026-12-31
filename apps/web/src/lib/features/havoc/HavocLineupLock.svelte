@@ -3,6 +3,7 @@
   import PlayerArt from '#lib/components/PlayerArt.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import HavocMutationList from './HavocMutationList.svelte';
+  import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   let {
@@ -44,22 +45,22 @@
           <h3 class="lineup-name">{slot.displayName}</h3>
           <p class="lineup-nickname">{slot.nickname}</p>
         </div>
-        <details class="lineup-abilities">
-          <summary>Abilities <span>{slot.mutations.length}</span></summary>
-          <div class="lineup-powers" data-havoc-lineup-package>
-            <HavocMutationList mutations={slot.mutations} readable />
-          </div>
-        </details>
+        <div class="lineup-abilities">
+          <Disclosure summary={`Abilities · ${String(slot.mutations.length)}`}>
+            <div class="lineup-powers" data-havoc-lineup-package>
+              <HavocMutationList mutations={slot.mutations} readable />
+            </div>
+          </Disclosure>
+        </div>
       </li>
     {/each}
   </ul>
-  <details class="lineup-rules">
-    <summary>What happens if a player fouls out?</summary>
+  <Disclosure summary="What happens if a player fouls out?">
     <p class="text-xs leading-relaxed text-muted-foreground">
       At six personal fouls, an unmutated copy of the same player-season takes over. The replacement
       has no powers and stays in the game through further fouls.
     </p>
-  </details>
+  </Disclosure>
 </Panel>
 
 <style>
@@ -143,38 +144,6 @@
   }
   .lineup-abilities {
     grid-column: 1 / -1;
-    padding-top: 10px;
-    border-top: 1px solid var(--h-line);
     font-size: 12px;
-  }
-  .lineup-abilities summary {
-    color: var(--h-muted);
-    cursor: pointer;
-  }
-  .lineup-abilities summary span {
-    margin-left: 6px;
-    padding: 1px 6px;
-    border-radius: 5px;
-    background: var(--h-surface-2);
-    font-family: var(--font-mono);
-    font-size: 11px;
-  }
-  .lineup-powers {
-    margin-top: 12px;
-  }
-  .lineup-rules {
-    font-size: 12px;
-  }
-  .lineup-rules summary {
-    cursor: pointer;
-    color: var(--h-muted);
-  }
-  .lineup-rules p {
-    margin-top: 8px;
-  }
-  summary:focus-visible {
-    outline: 2px solid var(--h-gold);
-    outline-offset: 4px;
-    border-radius: 3px;
   }
 </style>

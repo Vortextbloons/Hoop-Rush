@@ -1,23 +1,14 @@
 <script lang="ts">
-  import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
-  import {
-    ChevronLeft,
-    ChevronRight,
-    Crown,
-    FastForward,
-    Pause,
-    Play,
-    Sparkles,
-    Star,
-    Trophy,
-  } from '@lucide/svelte';
+  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import { Crown, Sparkles, Star, Trophy } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import Button from '#lib/components/ui/Button.svelte';
+  import CeremonyControls from '#lib/components/screens/CeremonyControls.svelte';
   import HotSeatAwardTeams from './HotSeatAwardTeams.svelte';
   import HotSeatAwardsRecapDialog from './HotSeatAwardsRecapDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import { useCeremonyDeck } from '#lib/ui/ceremony.svelte.js';
   import {
     archiveToAwardsView,
     awardsNightSlideHoldMs,
@@ -31,7 +22,8 @@
     type HotSeatAwardsView,
   } from './hot-seat-awards.js';
   import { hotSeatAwardsNightReplay } from './hot-seat-awards-night.svelte.js';
-  import { teamColorsOf, teamIdentityOf, userTeamOf } from './hot-seat-presentation.js';
+  import { teamColorsOf, userTeamOf } from './hot-seat-presentation.js';
+  import { identityForTeam, teamMetaFromMap } from './hot-seat-presentation-teams.js';
 
   // Confetti for every award reveal, with an extra wave for a user award or the
   // Finals MVP. Positions and timing are fixed so the celebration is
@@ -283,8 +275,6 @@
 
   let open = $state(false);
   let recapOpen = $state(false);
-  let autoPlay = $state(false);
-  let slideIndex = $state(0);
   let presentation = $state.raw<ActivePresentation | null>(null);
 
   // Non-reactive guards avoid re-triggering auto-open or replay loops inside $effect.
@@ -293,14 +283,21 @@
 
   const teamById = $derived(teamLookupOf(run));
   const userTeam = $derived(userTeamOf(run));
+  const deck = useCeremonyDeck({
+    steps: () =>
+      presentation?.slides.map((slide) => ({
+        id: slide.id,
+        label: slide.label,
+        holdMs: awardsNightSlideHoldMs(slide),
+      })) ?? [],
+    autoPlay: false,
+    onFinish: finishCeremony,
+  });
   const currentSlide = $derived(
     presentation !== null
-      ? (presentation.slides[slideIndex] ?? presentation.slides[0] ?? null)
+      ? (presentation.slides[deck.index] ?? presentation.slides[0] ?? null)
       : null,
   );
-  const totalSlides = $derived(presentation?.slides.length ?? 0);
-  const isFirst = $derived(slideIndex <= 0);
-  const isLast = $derived(totalSlides > 0 && slideIndex >= totalSlides - 1);
   const isCelebration = $derived(
     currentSlide?.kind === 'winner' && (currentSlide.isUserTeam || currentSlide.isFinalsMvp),
   );
@@ -311,28 +308,6 @@
     }
     return teamColorsOf(run.userTeamId);
   });
-
-  function teamMeta(teamId: string, fallbackName = '') {
-    const found = teamById.get(teamId);
-    if (found) {
-      return {
-        identity: teamIdentityOf(found),
-        abbr: found.abbreviation,
-        name: found.displayName,
-        colors: teamColorsOf(found.teamId),
-      };
-    }
-    return {
-      identity: {
-        teamId: teamId as HotSeatTeam['teamId'],
-        abbreviation: teamId.slice(0, 3).toUpperCase(),
-        colors: teamColorsOf(teamId),
-      },
-      abbr: teamId.slice(0, 3).toUpperCase(),
-      name: fallbackName || teamId,
-      colors: teamColorsOf(teamId),
-    };
-  }
 
   function startPresentation(input: {
     readonly seasonKey: string;
@@ -355,10 +330,9 @@
       ...input,
       slides,
     };
-    slideIndex = 0;
     recapOpen = false;
-    autoPlay = true;
     open = true;
+    deck.start({ autoPlay: true });
   }
 
   // Auto-open once per (runId, seasonKey) right when regular season finishes and playoffs begin with 0 games played.
@@ -420,7 +394,6 @@
     if (!presentation.isArchive) {
       markAwardsNightSeen(run.runId, presentation.seasonKey);
     }
-    autoPlay = false;
     recapOpen = true;
   }
 
@@ -428,81 +401,35 @@
     if (presentation !== null && !presentation.isArchive) {
       markAwardsNightSeen(run.runId, presentation.seasonKey);
     }
-    autoPlay = false;
     open = false;
     recapOpen = false;
+    deck.reset();
   }
 
   function closeRecap(): void {
     if (presentation !== null && !presentation.isArchive) {
       markAwardsNightSeen(run.runId, presentation.seasonKey);
     }
-    autoPlay = false;
     recapOpen = false;
     open = false;
+    deck.reset();
   }
 
   function replayFromRecap(): void {
     if (presentation === null) return;
     recapOpen = false;
-    slideIndex = 0;
-    autoPlay = true;
     open = true;
+    deck.replay();
   }
 
   function handleOpenChange(next: boolean): void {
     if (!next) closePresentation();
   }
 
-  function nextSlide(): void {
-    autoPlay = false;
-    if (isLast) {
-      finishCeremony();
-      return;
-    }
-    slideIndex += 1;
-  }
-
-  function prevSlide(): void {
-    autoPlay = false;
-    if (isFirst) return;
-    slideIndex -= 1;
-  }
-
-  function goToSlide(index: number): void {
-    if (index < 0 || index >= totalSlides) return;
-    autoPlay = false;
-    slideIndex = index;
-  }
-
-  function toggleAutoPlay(): void {
-    autoPlay = !autoPlay;
-  }
-
   function handleKeydown(event: KeyboardEvent): void {
-    if (!open) return;
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      nextSlide();
-    } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      prevSlide();
-    }
+    if (!open || recapOpen) return;
+    deck.handleKeydown(event);
   }
-
-  // Drives the ceremony automatically; any manual step pauses auto-play.
-  $effect(() => {
-    if (!open || !autoPlay || presentation === null || currentSlide === null) return;
-    const hold = awardsNightSlideHoldMs(currentSlide);
-    const timer = setTimeout(() => {
-      if (isLast) {
-        finishCeremony();
-        return;
-      }
-      slideIndex += 1;
-    }, hold);
-    return () => clearTimeout(timer);
-  });
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -519,43 +446,33 @@
 >
   {#snippet header()}
     {#if presentation !== null}
-      <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
-        <div class="flex flex-wrap items-center gap-2">
-          <span
-            class="hs-gold-seal hs-ceremony-brand inline-flex items-center gap-1 rounded-[0.2rem] px-2 py-0.5 text-xs font-bold"
-          >
-            <Trophy size={12} aria-hidden="true" />
-            Awards Night
-          </span>
-          <span class="font-mono text-xs font-semibold text-[var(--hs-muted)]">
-            {presentation.seasonKey}
-          </span>
-          {#if presentation.isReplay}
-            <Badge tone="neutral">Replay</Badge>
-          {/if}
-        </div>
-        {#if !isLast}
-          <Button size="sm" tone="ghost" onclick={finishCeremony}>
-            <FastForward size={14} aria-hidden="true" />
-            Skip to recap
-          </Button>
+      <div class="flex flex-wrap items-center gap-2 pb-1">
+        <span
+          class="hs-gold-seal hs-ceremony-brand inline-flex items-center gap-1 rounded-[0.2rem] px-2 py-0.5 text-xs font-bold"
+        >
+          <Trophy size={12} aria-hidden="true" />
+          Awards Night
+        </span>
+        <span class="font-mono text-xs font-semibold text-[var(--hs-muted)]">
+          {presentation.seasonKey}
+        </span>
+        {#if presentation.isReplay}
+          <Badge tone="neutral">Replay</Badge>
         {/if}
       </div>
+    {/if}
+  {/snippet}
 
-      <ol class="hs-ceremony-progress" aria-label="Awards Night progress">
-        {#each presentation.slides as slide, idx (slide.id)}
-          <li>
-            <button
-              type="button"
-              class="hs-ceremony-step"
-              data-state={idx < slideIndex ? 'done' : idx === slideIndex ? 'current' : 'upcoming'}
-              aria-label={`Go to ${slide.label} (${idx + 1} of ${totalSlides})`}
-              aria-current={idx === slideIndex ? 'step' : undefined}
-              onclick={() => goToSlide(idx)}
-            ></button>
-          </li>
-        {/each}
-      </ol>
+  {#snippet footer()}
+    {#if presentation !== null && currentSlide !== null}
+      <div class="hs-ceremony-controls">
+        <CeremonyControls
+          {deck}
+          progressLabel="Awards Night progress"
+          finishLabel="View recap"
+          skipLabel="Skip to recap"
+        />
+      </div>
     {/if}
   {/snippet}
 
@@ -619,7 +536,7 @@
                   <span class="hs-envelope-flap"></span>
                   <span class="hs-envelope-seal">
                     <TeamLogo
-                      team={teamIdentityOf(userTeam)}
+                      team={identityForTeam(run.userTeamId, userTeam)}
                       seasonKey={currentSlide.seasonKey}
                       size="md"
                       eager
@@ -667,7 +584,11 @@
             </p>
           </div>
         {:else if currentSlide.kind === 'winner'}
-          {@const meta = teamMeta(currentSlide.award.teamId, currentSlide.award.teamName)}
+          {@const meta = teamMetaFromMap(
+            teamById,
+            currentSlide.award.teamId,
+            currentSlide.award.teamName,
+          )}
           {@const chips = parseStatChips(currentSlide.award.statLine, 5)}
           <div class="hs-ceremony-winner">
             <div class="hs-ceremony-backdrop" aria-hidden="true">
@@ -829,39 +750,6 @@
         {/if}
       </div>
     {/key}
-
-    <footer class="hs-ceremony-footer">
-      <div class="hs-ceremony-footer-cluster">
-        <Button size="sm" tone="secondary" disabled={isFirst} onclick={prevSlide}>
-          <ChevronLeft size={15} aria-hidden="true" />
-          Back
-        </Button>
-        <Button size="sm" tone="secondary" aria-pressed={autoPlay} onclick={toggleAutoPlay}>
-          {#if autoPlay}
-            <Pause size={14} aria-hidden="true" />
-            Pause
-          {:else}
-            <Play size={14} aria-hidden="true" />
-            Auto-play
-          {/if}
-        </Button>
-      </div>
-      <span class="hs-ceremony-footer-status">
-        {slideIndex + 1} / {totalSlides}
-        <span class="hidden sm:inline"> · {currentSlide.label}</span>
-      </span>
-      <div class="hs-ceremony-footer-cluster hs-ceremony-footer-end">
-        <Button size="sm" tone="primary" onclick={nextSlide}>
-          {#if isLast}
-            View recap
-            <Trophy size={14} aria-hidden="true" />
-          {:else}
-            Next
-            <ChevronRight size={15} aria-hidden="true" />
-          {/if}
-        </Button>
-      </div>
-    </footer>
   {/if}
 </DialogShell>
 
@@ -889,12 +777,26 @@
   }
 
   :global(.hs-awards-night-dialog) {
+    --ui-ink: var(--hs-ink);
+    --ui-muted: var(--hs-muted);
+    --ui-line: var(--hs-line);
+    --ui-accent: var(--hs-gold-bright);
+    --ui-focus: var(--hs-rim);
+    --ui-font-mono: var(--hs-font-mono);
+    --ui-dialog-footer-bg: #0b0e14;
+    --ui-dialog-footer-line: var(--hs-line);
+    --ui-dialog-footer-pad-block: 0.6rem;
+    --ui-dialog-footer-pad-inline: 1.25rem;
     display: grid;
     gap: 0.9rem;
     padding: 1.15rem 1.25rem;
     border-color: color-mix(in oklab, var(--hs-gold) 36%, var(--hs-line-strong)) !important;
     background: linear-gradient(170deg, #13161f 0%, #090b10 100%) !important;
     box-shadow: 0 36px 96px -24px rgb(0 0 0 / 0.96);
+  }
+
+  .hs-ceremony-controls {
+    width: 100%;
   }
 
   .hs-ceremony-brand {
@@ -915,49 +817,6 @@
     translate: -130% 0;
     animation: hs-brand-sheen 4.4s ease-in-out 900ms infinite;
     pointer-events: none;
-  }
-
-  .hs-ceremony-progress {
-    display: flex;
-    gap: 0.3rem;
-    margin: 0.55rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .hs-ceremony-progress li {
-    flex: 1 1 0;
-  }
-
-  .hs-ceremony-step {
-    display: block;
-    width: 100%;
-    height: 4px;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.14);
-    cursor: pointer;
-    transition:
-      background-color 240ms ease,
-      box-shadow 240ms ease,
-      transform 240ms ease;
-  }
-
-  .hs-ceremony-step[data-state='done'] {
-    background: color-mix(in oklab, var(--hs-gold) 68%, transparent);
-  }
-
-  .hs-ceremony-step[data-state='current'] {
-    background: linear-gradient(90deg, var(--hs-gold) 0%, var(--hs-gold-bright) 100%);
-    box-shadow: 0 0 14px color-mix(in oklab, var(--hs-gold) 78%, transparent);
-    transform: scaleY(1.45);
-    animation: hs-step-pulse 1.8s ease-in-out infinite;
-  }
-
-  .hs-ceremony-step:focus-visible {
-    outline: 2px solid var(--hs-rim);
-    outline-offset: 2px;
   }
 
   .hs-ceremony-stage {
@@ -1612,31 +1471,6 @@
     animation: hs-cutout-rise 680ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
   }
 
-  .hs-ceremony-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem 0.75rem;
-    padding-top: 0.2rem;
-  }
-
-  .hs-ceremony-footer-cluster {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  .hs-ceremony-footer-status {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.75rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-  }
-
   .hs-ceremony-confetti {
     position: absolute;
     inset: 0;
@@ -2119,16 +1953,6 @@
     }
   }
 
-  @keyframes hs-step-pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 10px color-mix(in oklab, var(--hs-gold) 55%, transparent);
-    }
-    50% {
-      box-shadow: 0 0 18px color-mix(in oklab, var(--hs-gold-bright) 85%, transparent);
-    }
-  }
-
   @keyframes hs-brand-sheen {
     0% {
       translate: -130% 0;
@@ -2199,11 +2023,6 @@
       width: 0.34rem;
       height: 0.7rem;
     }
-
-    .hs-ceremony-footer-status {
-      order: -1;
-      flex: 1 1 100%;
-    }
   }
 
   @media (max-width: 380px) {
@@ -2228,8 +2047,7 @@
     .hs-ceremony-stage,
     .hs-ceremony-stage *,
     .hs-ceremony-stage *::before,
-    .hs-ceremony-stage *::after,
-    .hs-ceremony-step {
+    .hs-ceremony-stage *::after {
       animation: none !important;
     }
 
@@ -2237,21 +2055,15 @@
       animation: none !important;
       display: none;
     }
-
-    .hs-ceremony-step {
-      transition: none;
-    }
   }
 
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
     :global(.hs-awards-night-dialog) {
+      --ui-dialog-footer-pad-inline: 1.525rem;
       gap: 1.098rem;
       padding: 1.403rem 1.525rem;
-    }
-    .hs-ceremony-progress {
-      gap: 0.366rem;
     }
     .hs-ceremony-stage {
       padding: 1.647rem;
@@ -2281,10 +2093,6 @@
     }
     .hs-ceremony-chip em {
       font-size: 0.9144rem;
-    }
-    .hs-ceremony-footer {
-      gap: 0.915rem;
-      padding-top: 0.244rem;
     }
   }
 </style>

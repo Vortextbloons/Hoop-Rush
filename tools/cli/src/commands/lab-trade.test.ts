@@ -59,7 +59,8 @@ describe('lab trade command', () => {
       expect(sample.offers.length).toBeGreaterThanOrEqual(3);
       expect(sample.offers.length).toBeLessThanOrEqual(5);
       for (const offer of sample.offers) {
-        expect(offer.reason.length).toBeGreaterThan(0);
+        expect(Number.isFinite(offer.returnValueToShopTeam)).toBe(true);
+        expect(offer.proposal.sides.length).toBeGreaterThanOrEqual(2);
         expect(offer.partnerTeamId).not.toBe(sample.teamId);
       }
     }

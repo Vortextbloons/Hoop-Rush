@@ -25,6 +25,9 @@
   const team = $derived(userTeamOf(run));
   const variant = $derived(variantOfRun(run));
   const ownerPressure = $derived(showsOwnerPressure(variant));
+  const nextSeasonLabel = $derived(
+    variant === 'historical' ? 'Complete season' : 'Start next season',
+  );
   const steps = $derived(seasonLoopSteps(run.phase));
   const currentStep = $derived(
     Math.max(1, steps.findIndex((step) => step.state === 'current') + 1),
@@ -54,8 +57,7 @@
           </p>
           <div class="hs-phase-actions">
             <Button
-              tone="primary"
-              class="hs-phase-cta"
+              tone="secondary"
               disabled={controller.busy}
               loading={controller.busy}
               onclick={() =>
@@ -73,11 +75,7 @@
             next cornerstone piece for {team.displayName}.
           </p>
           <div class="hs-phase-actions">
-            <Button
-              tone="primary"
-              class="hs-phase-cta"
-              onclick={() => controller.openFrontOffice('transition')}
-            >
+            <Button tone="secondary" onclick={() => controller.openFrontOffice('transition')}>
               Open Lottery &amp; Draft <ArrowRight size={16} aria-hidden="true" />
             </Button>
           </div>
@@ -87,11 +85,7 @@
             agency waves.
           </p>
           <div class="hs-phase-actions">
-            <Button
-              tone="primary"
-              class="hs-phase-cta"
-              onclick={() => controller.openFrontOffice('transition')}
-            >
+            <Button tone="secondary" onclick={() => controller.openFrontOffice('transition')}>
               Open Offseason <ArrowRight size={16} aria-hidden="true" />
             </Button>
             <Button tone="secondary" onclick={() => controller.openFrontOffice('trade')}>
@@ -106,8 +100,7 @@
           <HotSeatProgressionPanel {run} />
           <div class="hs-phase-actions">
             <Button
-              tone="primary"
-              class="hs-phase-cta"
+              tone="secondary"
               disabled={controller.busy}
               onclick={() =>
                 void controller.dispatch(
@@ -134,16 +127,19 @@
           <HotSeatProgressionPanel {run} />
           <div class="hs-phase-actions">
             <Button
-              tone="primary"
-              class="hs-phase-cta"
+              tone="secondary"
               disabled={controller.busy}
               onclick={() =>
                 void controller.dispatch(
                   { type: 'advance-hot-seat-next-season' },
-                  { busyLabel: 'Rolling to next season…' },
+                  {
+                    busyLabel:
+                      variant === 'historical' ? 'Completing season…' : 'Rolling to next season…',
+                  },
                 )}
             >
-              Start next season <ArrowRight size={16} aria-hidden="true" />
+              {nextSeasonLabel}
+              <ArrowRight size={16} aria-hidden="true" />
             </Button>
           </div>
         {/if}
@@ -251,26 +247,6 @@
     min-height: 2.75rem;
   }
 
-  .hs-phase-actions :global(.ui-btn.hs-phase-cta[data-tone='primary']) {
-    min-height: 3.4rem;
-    padding-inline: 1.35rem;
-    border-color: var(--hs-select);
-    background: var(--hs-select);
-    color: var(--hs-select-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.35rem;
-    font-weight: 800;
-    letter-spacing: 0.035em;
-    text-transform: uppercase;
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.36),
-      0 10px 24px -12px rgb(255 218 70 / 0.72);
-  }
-
-  .hs-phase-actions :global(.ui-btn.hs-phase-cta[data-tone='primary']:hover:not(:disabled)) {
-    filter: brightness(1.06);
-  }
-
   .hs-phase-side {
     position: relative;
     z-index: 1;
@@ -341,10 +317,6 @@
     .hs-phase-actions {
       gap: 0.61rem;
       padding-top: 0.183rem;
-    }
-    .hs-phase-actions :global(.ui-btn.hs-phase-cta[data-tone='primary']) {
-      padding-inline: 1.464rem;
-      font-size: 1.3664rem;
     }
     .hs-phase-side {
       gap: 0.67rem;

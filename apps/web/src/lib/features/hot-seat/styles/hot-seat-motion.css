@@ -288,17 +288,6 @@
   transition: background-color 300ms ease;
 }
 
-/* Draft range bars: band width and pin sweep between prospects. */
-.hs-range-band {
-  transition:
-    left 300ms var(--hs-ease-out),
-    width 300ms var(--hs-ease-out);
-}
-
-.hs-range-pin {
-  transition: left 300ms var(--hs-ease-out);
-}
-
 /* Scenario shelf stage recolors with the selected era. */
 .hs-quad-shelf .scenario-stage {
   transition: border-color 300ms ease;

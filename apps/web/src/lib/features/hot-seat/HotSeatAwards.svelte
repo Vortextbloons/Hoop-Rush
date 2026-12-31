@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatSeasonArchive, HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { HotSeatSeasonArchive, HotSeatState } from '@hoop-rush/data-contracts';
   import { Award, Crown, Play, Sparkles, Trophy } from '@lucide/svelte';
   import { flip } from 'svelte/animate';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -25,7 +25,8 @@
   } from './hot-seat-awards.js';
   import { requestHotSeatAwardsNightReplay } from './hot-seat-awards-night.svelte.js';
   import { flipDurationMs } from './hot-seat-motion.js';
-  import { playoffFinishLabel, teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import { playoffFinishLabel } from './hot-seat-presentation.js';
+  import { teamMetaFromMap } from './hot-seat-presentation-teams.js';
 
   const flipDuration = flipDurationMs();
 
@@ -116,28 +117,6 @@
     if (view.regularFinal) return { label: 'Regular season locked', tone: 'accent' as const };
     return { label: 'Live races', tone: 'primary' as const };
   });
-
-  function teamMeta(teamId: string, fallbackName = '') {
-    const found = teamById.get(teamId);
-    if (found) {
-      return {
-        identity: teamIdentityOf(found),
-        abbr: found.abbreviation,
-        name: found.displayName,
-        colors: teamColorsOf(found.teamId),
-      };
-    }
-    return {
-      identity: {
-        teamId: teamId as HotSeatTeam['teamId'],
-        abbreviation: teamId.slice(0, 3).toUpperCase(),
-        colors: teamColorsOf(teamId),
-      },
-      abbr: teamId.slice(0, 3).toUpperCase(),
-      name: fallbackName || teamId,
-      colors: teamColorsOf(teamId),
-    };
-  }
 
   function handleReplay(): void {
     const targetSeason = selectedArchive?.seasonKey ?? run.seasonKey;
@@ -291,7 +270,7 @@
             <div class="hs-races-grid">
               {#if finalsWinnerVisible && categorized.finalsMvpWinner !== null}
                 {@const fmvp = categorized.finalsMvpWinner}
-                {@const meta = teamMeta(fmvp.teamId, fmvp.teamName)}
+                {@const meta = teamMetaFromMap(teamById, fmvp.teamId, fmvp.teamName)}
                 {@const chips = parseStatChips(fmvp.statLine, 5)}
                 {@const isUser = fmvp.teamId === run.userTeamId}
                 <article
@@ -365,7 +344,9 @@
                 {@const lockedWinner = winnerByAwardId.get(race.awardId) ?? null}
                 {@const isLocked = lockedWinner !== null || view.regularFinal}
                 {@const hero = lockedWinner ?? race.candidates[0] ?? null}
-                {@const heroMeta = hero ? teamMeta(hero.teamId, hero.teamName) : null}
+                {@const heroMeta = hero
+                  ? teamMetaFromMap(teamById, hero.teamId, hero.teamName)
+                  : null}
                 {@const heroChips = hero ? parseStatChips(hero.statLine, 4) : []}
                 {@const isUserHero = hero !== null && hero.teamId === run.userTeamId}
                 {@const isFeatured = race.awardId === 'mvp'}
@@ -487,7 +468,7 @@
                   {#if runners.length > 0}
                     <ol class="hs-runner-list">
                       {#each runners as cand, i (cand.playerId ?? `${race.awardId}-r-${i}`)}
-                        {@const rMeta = teamMeta(cand.teamId, cand.teamName)}
+                        {@const rMeta = teamMetaFromMap(teamById, cand.teamId, cand.teamName)}
                         {@const isUser = cand.teamId === run.userTeamId}
                         <li
                           animate:flip={{ duration: flipDuration }}

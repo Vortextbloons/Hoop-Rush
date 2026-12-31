@@ -3,10 +3,8 @@ import { fileURLToPath } from 'node:url';
 import {
   eraIdSchema,
   franchiseIdSchema,
-  playerIdSchema,
   playerVersionId,
   seasonKeySchema,
-  type FranchiseId,
   type SeasonDraftCandidate,
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
@@ -219,12 +217,4 @@ export function createInProcessWorker(
     terminate() {},
   };
   return worker;
-}
-
-export function fixtureTeams(): readonly FranchiseId[] {
-  return TEAMS.map((team) => franchiseIdSchema.parse(team.teamId));
-}
-
-export function fixturePlayerId(label: string) {
-  return playerIdSchema.parse(label);
 }

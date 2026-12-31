@@ -1,5 +1,4 @@
 import type {
-  HotSeatGameSummary,
   HotSeatPlayerGameRecordCategory,
   HotSeatSeasonGameRecord,
   HotSeatSeasonPlayerGameRecord,
@@ -387,13 +386,4 @@ export function recentGameLabel(game: HotSeatSeasonGameRecord, seasonKey: string
   const phase =
     game.phase === 'playoff' ? ` · Playoffs${game.slot > 0 ? ` G${String(game.slot)}` : ''}` : '';
   return `${seasonKey} · ${venue} ${game.opponentAbbreviation} · ${result} ${String(game.userPoints)}–${String(game.opponentPoints)}${overtime}${phase}`;
-}
-
-export function gameSummaryOpponent(
-  game: HotSeatGameSummary,
-  userTeamId: string,
-  teamName: (teamId: string) => string,
-): string {
-  const opponentId = game.homeTeamId === userTeamId ? game.awayTeamId : game.homeTeamId;
-  return teamName(opponentId);
 }

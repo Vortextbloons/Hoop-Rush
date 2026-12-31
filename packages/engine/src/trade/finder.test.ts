@@ -3,7 +3,6 @@ import type { TradeGmPersonality } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from './gm.ts';
 import { findTradeOffers, shopTradeDraftAsset, shopTradePlayer } from './finder.ts';
 import { validateTrade } from './legality.ts';
-import { TRADE_GM_PERSONALITY_LABELS } from './valuation.ts';
 import {
   makePickAsset,
   makeTradeIndex,
@@ -168,7 +167,7 @@ describe('Shop Player / Shop Pick trade finder', () => {
   const { snapshot, personalities } = finderFixture();
   const index = makeTradeIndex({ snapshot, personalities, seed: 'finder-seed' });
 
-  it('returns 3-5 legal realistic offers for a superstar with partner-side reasons', () => {
+  it('returns 3-5 legal realistic offers for a superstar', () => {
     const offers = shopTradePlayer(index, 'shop', 'star', { maxOffers: 5 });
     expect(offers.length).toBeGreaterThanOrEqual(3);
     expect(offers.length).toBeLessThanOrEqual(5);
@@ -178,8 +177,6 @@ describe('Shop Player / Shop Pick trade finder', () => {
       expect(String(offer.partnerTeamId)).not.toBe('shop');
       expect(partnerIds.has(offer.partnerTeamId)).toBe(false);
       partnerIds.add(offer.partnerTeamId);
-      expect(offer.reason.length).toBeGreaterThan(0);
-      expect(offer.reason).toContain(TRADE_GM_PERSONALITY_LABELS[offer.partnerPersonality]);
       expect(String(offer.proposal.sides[0]?.teamId)).toBe('shop');
       expect((offer.proposal.sides[0]?.playerIds ?? []).map(String)).toContain('star');
       const legality = validateTrade(snapshot, offer.proposal);
@@ -206,7 +203,6 @@ describe('Shop Player / Shop Pick trade finder', () => {
     for (const offer of offers) {
       expect((offer.proposal.sides[0]?.assetIds ?? []).map(String)).toContain('pick-shop-2027');
       expect(validateTrade(snapshot, offer.proposal).legal).toBe(true);
-      expect(offer.reason.length).toBeGreaterThan(0);
     }
   });
 

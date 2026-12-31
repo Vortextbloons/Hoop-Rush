@@ -34,8 +34,11 @@
   onOpenChange={(open) => {
     if (!open) onClose();
   }}
-  size="xl"
+  size="fill"
   layout="center"
+  padding="none"
+  maxWidth="min(72rem, calc(100vw - 0.75rem))"
+  width="min(72rem, calc(100vw - 0.75rem))"
   {zLayer}
   closeLabel={player !== null ? `Close ${player.displayName} profile` : 'Close player profile'}
   contentClass="hs-theme hs-dialog hs-profile-dialog"
@@ -71,42 +74,33 @@
 </DialogShell>
 
 <style>
-  :global(.ui-dialog-center.hs-profile-dialog) {
-    width: min(72rem, calc(100vw - 2rem)) !important;
-    max-width: min(72rem, calc(100vw - 2rem)) !important;
+  :global(.ui-dialog-center.hs-dialog.hs-profile-dialog) {
     max-height: 92dvh;
-    padding: 0 !important;
     overflow-x: hidden;
-    overflow-y: auto;
-    border-color: color-mix(
-      in oklab,
-      var(--hs-rim, #007ac1) 34%,
-      rgb(243 241 235 / 0.22)
-    ) !important;
+    overscroll-behavior: contain;
+    border-color: color-mix(in oklab, var(--hs-rim, #007ac1) 34%, rgb(243 241 235 / 0.22));
     border-radius: 0.5rem;
-    background: #090c11 !important;
+    background: #090c11;
     box-shadow:
       0 42px 110px -32px rgb(0 0 0 / 0.96),
       0 0 0 1px rgb(255 255 255 / 0.04);
   }
 
   @media (max-width: 640px) {
-    :global(.ui-dialog-center.hs-profile-dialog) {
-      width: calc(100vw - 0.75rem) !important;
-      max-width: calc(100vw - 0.75rem) !important;
+    :global(.ui-dialog-center.hs-dialog.hs-profile-dialog) {
       max-height: 94dvh;
       border-radius: 0.4rem;
     }
   }
 
-  :global(.hs-profile-dialog-head) {
+  :global(.ui-dialog-center .hs-profile-dialog-head) {
     position: sticky;
     top: 0;
     z-index: 20;
     height: 0;
-    margin: 0 !important;
+    margin: 0;
     padding: 0;
-    justify-content: flex-end !important;
+    justify-content: flex-end;
     pointer-events: none;
   }
 

@@ -19,6 +19,7 @@
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import { userTeamOf } from './hot-seat-presentation.js';
+  import { gradeToneOf, ownerAbbrOf, upsideLabelOf } from './hot-seat-presentation-teams.ts';
   import { flipDurationMs } from './hot-seat-motion.js';
 
   const flipDuration = flipDurationMs();
@@ -104,25 +105,6 @@
     { value: 'C', label: 'C' },
   ];
 
-  function upsideLabelOf(s: {
-    readonly floorOverall: number;
-    readonly ceilingOverall: number;
-  }): string {
-    const spread = s.ceilingOverall - s.floorOverall;
-    if (spread >= 14) return 'Boom-or-bust';
-    if (spread >= 9) return 'High upside';
-    if (spread >= 5) return 'Some upside';
-    return 'Steady floor';
-  }
-
-  function gradeToneOf(grade: string): string {
-    if (grade.startsWith('A')) return '#34d399';
-    if (grade.startsWith('B')) return '#a3e635';
-    if (grade.startsWith('C')) return '#fbbf24';
-    if (grade.startsWith('D')) return '#fb923c';
-    return '#f87171';
-  }
-
   function scoutingLabel(scoutingLevel: string, workedOut: boolean): string {
     if (workedOut || scoutingLevel === 'full-workout') return 'Full workout';
     if (scoutingLevel === 'unscouted') return 'Unscouted';
@@ -143,7 +125,7 @@
   }
 
   function abbrOf(teamId: FranchiseId): string {
-    return teamById.get(teamId)?.abbreviation ?? teamId.slice(0, 3).toUpperCase();
+    return ownerAbbrOf(teamId, teamById.get(teamId));
   }
 
   function dispatchScout(prospectId: string, displayName: string): void {
@@ -1272,10 +1254,6 @@
   .hs-prospect-card-portrait-inner {
     width: 9.5rem;
     height: 10.5rem;
-  }
-  .hs-prospect-card-portrait-inner :global(.hs-portrait-img) {
-    transform: scale(1.3);
-    transform-origin: center bottom;
   }
   .hs-prospect-card-stamp {
     position: absolute;

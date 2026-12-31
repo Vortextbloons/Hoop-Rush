@@ -26,6 +26,7 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
+  import Disclosure from '#lib/components/ui/Disclosure.svelte';
   let {
     comparison,
     lineup,
@@ -302,18 +303,14 @@
       {#each selectedSource?.mutations ?? [] as entry (entry.mutationId)}
         {@const power = comparison.mutations.find((value) => value.mutationId === entry.mutationId)}
         <li>
-          <details>
-            <summary>
-              {mutationNameOf(
-                entry.mutationId,
-              )}{#if power !== undefined && mutationTierOf(entry.mutationId) !== 1}<span
-                  class="text-xs leading-relaxed text-muted-foreground"
-                >
-                  · {formatSignedPoints(power.pointsDelta)} direct pts{power.ownerCount > 1
-                    ? ' across all owners'
-                    : ''}
-                </span>{/if}
-            </summary>
+          <Disclosure
+            summary={mutationNameOf(entry.mutationId)}
+            meta={power !== undefined && mutationTierOf(entry.mutationId) !== 1
+              ? `${formatSignedPoints(power.pointsDelta)} direct pts${
+                  power.ownerCount > 1 ? ' across all owners' : ''
+                }`
+              : null}
+          >
             <p class="text-xs leading-relaxed text-muted-foreground">
               {mutationDescriptionOf(entry.mutationId)}
             </p>
@@ -336,14 +333,13 @@
                   Shared ability: these are combined totals for all {power.ownerCount} owners.
                 </p>{/if}
             {/if}
-          </details>
+          </Disclosure>
         </li>
       {/each}
     </ul>
 
     {#if comparison.mvp.slot === player.slot}
-      <details class="mt-2">
-        <summary>How the MVP was chosen</summary>
+      <Disclosure class="mt-2" summary="How the MVP was chosen">
         <p class="text-xs leading-relaxed text-muted-foreground">
           Production index: {comparison.mvp.havocIndex} with powers / {comparison.mvp.normalIndex} without
           powers ({formatSignedPoints(comparison.mvp.gain)} gain).
@@ -352,7 +348,7 @@
           {havocMvpFormulaLabel(comparison.mvpIndexWeights)}. Highest gain wins; ties use the Havoc
           index, then draft order. Includes replacements and clones.
         </p>
-      </details>
+      </Disclosure>
     {/if}
   {/if}
 </DialogShell>
@@ -444,9 +440,6 @@
   .h-powered {
     color: var(--h-gold);
     font-weight: 700;
-  }
-  .h-player-powers > li {
-    border-bottom: 1px solid var(--h-line);
   }
   @media (max-width: 600px) {
     .h-mobile-hint {

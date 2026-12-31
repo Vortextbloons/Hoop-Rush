@@ -75,9 +75,6 @@
       : art.teamFor(locked.seats[otherSeat].franchise.franchiseId),
   );
   const h2h = $derived(capRushMultiplayerPendingH2H({ state: roomState, locked }));
-  const localTeamId = $derived(
-    locked === null ? null : locked.seats[localSeat].franchise.franchiseId,
-  );
   const played = $derived(localRecord?.played ?? 0);
   const remaining = $derived(Math.max(0, CAP_RUSH_GAME_COUNT - played));
   const h2hGame = $derived(

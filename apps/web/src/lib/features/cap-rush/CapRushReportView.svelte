@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import BoxScorePanel from '#lib/components/screens/BoxScorePanel.svelte';
@@ -221,7 +221,7 @@
     {/snippet}
     {#snippet portrait()}
       {#if manifest && leagueMvpFace}
-        <PlayerFace
+        <PlayerPortrait
           player={leagueMvpFace}
           {manifest}
           size="fill"
@@ -358,7 +358,7 @@
         {/snippet}
         {#snippet portrait()}
           {#if manifest && finalsMvpFace}
-            <PlayerFace
+            <PlayerPortrait
               player={finalsMvpFace}
               {manifest}
               size="fill"
@@ -465,7 +465,7 @@
             class="grid h-[110px] items-end justify-items-center bg-surface-2/60 max-[429px]:h-auto max-[429px]:min-h-[7rem] max-[429px]:[grid-row:2/span_2]"
           >
             {#if manifest && face}
-              <PlayerFace
+              <PlayerPortrait
                 player={face}
                 {manifest}
                 size="xl"
@@ -617,7 +617,7 @@
             {:else}
               <span class="ui-stats-player">
                 {#if manifest && face}
-                  <PlayerFace
+                  <PlayerPortrait
                     player={face}
                     {manifest}
                     size="sm"

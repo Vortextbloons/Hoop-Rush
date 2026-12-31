@@ -5,7 +5,7 @@
     CapRushMultiplayerSeatId,
   } from '@hoop-rush/data-contracts';
   import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
   import { bucketClass, bucketLabel, initialsOf } from '../cap-rush/cap-rush-presentation.js';
@@ -103,7 +103,7 @@
 >
   <span class="flex min-w-0 items-start gap-2">
     {#if face !== null && art !== null}
-      <PlayerFace
+      <PlayerPortrait
         player={face}
         manifest={art.manifest}
         size="sm"

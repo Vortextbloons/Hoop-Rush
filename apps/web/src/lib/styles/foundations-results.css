@@ -719,8 +719,9 @@
       max-height: 85dvh;
       border: 1px solid var(--color-border);
       border-radius: var(--ui-panel-radius, 0.875rem);
-      padding: 1rem;
-      padding-bottom: 1rem;
+      --ui-dialog-pad-bottom: 1rem;
+      padding: var(--ui-dialog-pad-top) var(--ui-dialog-pad-inline-end) var(--ui-dialog-pad-bottom)
+        var(--ui-dialog-pad-inline-start);
     }
 
     .ui-dialog-sheet[data-state='open'] {

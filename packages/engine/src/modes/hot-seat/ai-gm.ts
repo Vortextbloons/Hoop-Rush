@@ -161,7 +161,7 @@ export function runProactiveAiTrades(
         state,
         found.proposal,
         slot,
-        _dealSummary(state, found.proposal, found.reason),
+        _dealSummary(state, found.proposal),
         { demandDriven: found.demandDriven === true },
       );
       if (applied) {
@@ -198,7 +198,7 @@ export function runProactiveAiTrades(
         state,
         found.proposal,
         slot,
-        _dealSummary(state, found.proposal, found.reason),
+        _dealSummary(state, found.proposal),
       );
       if (applied) {
         tradesExecuted += 1;
@@ -274,7 +274,7 @@ export function runHotSeatOffseasonAiTrades(state: HotSeatState): {
         state,
         found.proposal,
         null,
-        _dealSummary(state, found.proposal, found.reason),
+        _dealSummary(state, found.proposal),
         { demandDriven: found.demandDriven === true },
       );
       rumor.status = applied ? 'executed' : 'fizzled';

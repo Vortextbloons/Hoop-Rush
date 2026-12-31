@@ -91,30 +91,89 @@ export function teamRosterOf(state: HotSeatState, teamId: string): HotSeatPlayer
     .sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 
-export function ensureHealthForRoster(state: HotSeatState): void {
-  for (const team of state.teams) {
-    const roster = teamRosterOf(state, team.teamId);
-    const existing = state.season.health[team.teamId];
-    const players: Record<string, HotSeatPlayerHealth> = {};
-    for (const player of roster) {
-      const previous = existing?.players[player.playerId];
-      players[player.playerId] =
-        previous === undefined
-          ? emptyHotSeatPlayerHealth(player.playerId)
-          : normalizeHotSeatPlayerHealth(previous);
+function rostersByTeamOf(state: HotSeatState): Map<string, HotSeatPlayer[]> {
+  const grouped = new Map<string, HotSeatPlayer[]>();
+  for (const player of state.players) {
+    let roster = grouped.get(player.teamId);
+    if (roster === undefined) {
+      roster = [];
+      grouped.set(player.teamId, roster);
     }
-    const next: HotSeatTeamHealth = {
-      teamId: team.teamId,
-      players,
-      trainingLoad: existing?.trainingLoad ?? 20,
-    };
-    state.season.health[team.teamId] = next;
+    roster.push(player);
+  }
+  for (const roster of grouped.values()) {
+    roster.sort((left, right) => compareIds(left.playerId, right.playerId));
+  }
+  return grouped;
+}
+
+function ensureTeamHealthRecord(
+  state: HotSeatState,
+  teamId: string,
+  roster: readonly HotSeatPlayer[],
+): HotSeatTeamHealth {
+  const existing = state.season.health[teamId];
+  if (existing !== undefined && existing.teamId === teamId) {
+    let needsRebuild = false;
+    for (const player of roster) {
+      const previous = existing.players[player.playerId];
+      if (previous === undefined) {
+        needsRebuild = true;
+      } else {
+        normalizeHotSeatPlayerHealth(previous);
+      }
+    }
+    if (!needsRebuild) {
+      const keys = Object.keys(existing.players);
+      if (keys.length !== roster.length) {
+        needsRebuild = true;
+      } else {
+        for (let index = 0; index < keys.length; index += 1) {
+          if (keys[index] !== roster[index]?.playerId) {
+            needsRebuild = true;
+            break;
+          }
+        }
+      }
+    }
+    if (!needsRebuild && Number.isFinite(existing.trainingLoad)) return existing;
+  }
+  const players: Record<string, HotSeatPlayerHealth> = {};
+  for (const player of roster) {
+    const previous = existing?.players[player.playerId];
+    players[player.playerId] =
+      previous === undefined
+        ? emptyHotSeatPlayerHealth(player.playerId)
+        : normalizeHotSeatPlayerHealth(previous);
+  }
+  const next: HotSeatTeamHealth = {
+    teamId: teamId as HotSeatTeamHealth['teamId'],
+    players,
+    trainingLoad: existing?.trainingLoad ?? 20,
+  };
+  state.season.health[teamId] = next;
+  return next;
+}
+
+export function ensureHealthForRoster(state: HotSeatState): void {
+  const rosters = rostersByTeamOf(state);
+  for (const team of state.teams) {
+    ensureTeamHealthRecord(state, team.teamId, rosters.get(team.teamId) ?? []);
   }
 }
 
+function ensureTeamHealthEntry(state: HotSeatState, teamId: string): HotSeatTeamHealth | undefined {
+  if (!state.teams.some((team) => team.teamId === teamId)) {
+    return state.season.health[teamId];
+  }
+  const roster = state.players
+    .filter((player) => player.teamId === teamId)
+    .sort((left, right) => compareIds(left.playerId, right.playerId));
+  return ensureTeamHealthRecord(state, teamId, roster);
+}
+
 export function ensureHealthForTeam(state: HotSeatState, teamId: string): HotSeatTeamHealth {
-  ensureHealthForRoster(state);
-  const health = state.season.health[teamId];
+  const health = ensureTeamHealthEntry(state, teamId);
   if (health === undefined) throw new Error(`hot seat: missing health for ${teamId}`);
   return health;
 }
@@ -130,8 +189,7 @@ interface SelectedSide {
 }
 
 function ensureTeamHealth(state: HotSeatState, teamId: string): HotSeatTeamHealth {
-  ensureHealthForRoster(state);
-  const health = state.season.health[teamId];
+  const health = ensureTeamHealthEntry(state, teamId);
   if (health === undefined) throw new Error(`hot seat: missing team health ${teamId}`);
   return health;
 }

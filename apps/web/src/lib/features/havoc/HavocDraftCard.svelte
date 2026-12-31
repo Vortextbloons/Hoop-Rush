@@ -12,6 +12,7 @@
     HAVOC_TIER_COLORS,
   } from './havoc-presentation';
   import Button from '#lib/components/ui/Button.svelte';
+  import Disclosure from '#lib/components/ui/Disclosure.svelte';
   let {
     card,
     mode,
@@ -124,8 +125,7 @@
             Base attributes stay the same. These powers change the game rules above.
           </p>{/if}
       </section>
-      <details>
-        <summary>Full player & power details</summary>
+      <Disclosure summary="Full player & power details">
         <p class="mb-3" data-havoc-effective-height>
           Height: {physical.heightInches} in · Baseline: {physical.baselineHeightInches} in {#if physical.baselineHeightSource === 'estimated'}<span
               data-havoc-estimated
@@ -158,7 +158,7 @@
               Downside: {mutationDownsideOf(entry.mutationId)}
             </p>{/if}
         {/each}
-      </details>
+      </Disclosure>
     </div>
     {#if unavailable}<p class="h-copy text-xs mt-2" data-havoc-exclusive-taken>
         One per roster. This power is already on your team.

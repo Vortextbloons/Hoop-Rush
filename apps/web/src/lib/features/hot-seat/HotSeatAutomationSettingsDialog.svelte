@@ -13,7 +13,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
-  import { themeVarsForScenario } from './hot-seat-presentation.js';
+  import { themeVarsForScenario, variantOfRun } from './hot-seat-presentation.js';
 
   let {
     run,
@@ -26,6 +26,9 @@
   } = $props();
 
   const controller = useHotSeatController();
+  // Historical runs are one graded season; the engine never auto-rolls them
+  // past it, so the next-season duty is unavailable (schema unchanged).
+  const historicalRun = $derived(variantOfRun(run) === 'historical');
 
   type OffseasonKey =
     | 'offseasonOptions'
@@ -129,7 +132,8 @@
     }
     const revision = run.revision;
     if (syncedRevision !== revision) {
-      draft = hotSeatAutomationSettingsOf(run);
+      const settings = hotSeatAutomationSettingsOf(run);
+      draft = historicalRun ? { ...settings, autoNextSeason: false } : settings;
       syncedRevision = revision;
     }
   });
@@ -137,7 +141,9 @@
   async function apply(patch: Partial<HotSeatAutomationSettings>): Promise<void> {
     if (controller.busy) return;
     const previous = draft;
-    const next = { ...draft, ...patch };
+    const next = historicalRun
+      ? { ...draft, ...patch, autoNextSeason: false }
+      : { ...draft, ...patch };
     draft = next;
     const ok = await controller.dispatch(
       { type: 'set-hot-seat-automation-settings', settings: next },
@@ -147,6 +153,7 @@
   }
 
   function toggle(key: OffseasonKey): void {
+    if (key === 'autoNextSeason' && historicalRun) return;
     void apply({ [key]: !draft[key] } as Partial<HotSeatAutomationSettings>);
   }
 </script>
@@ -154,12 +161,14 @@
 <DialogShell
   {open}
   {onOpenChange}
-  size="md"
+  size="fill"
   layout="center"
+  maxWidth="min(40rem, calc(100vw - 1rem))"
+  width="min(40rem, calc(100vw - 1rem))"
   closeLabel="Close staff settings"
   contentClass="hs-theme hs-dialog hs-automation-dialog"
   overlayClass="hs-dialog-overlay"
-  headerClass="automation-dialog-head"
+  footerClass="automation-dialog-foot"
 >
   {#snippet header()}
     <div class="automation-dialog-title-row">
@@ -208,18 +217,23 @@
 
       <ul class="automation-list">
         {#each offseasonRows as row (row.key)}
-          <li class="automation-row">
+          {@const nextSeasonLocked = row.key === 'autoNextSeason' && historicalRun}
+          <li class="automation-row" data-disabled={nextSeasonLocked ? 'true' : undefined}>
             <span class="automation-row-copy">
               <strong>{row.label}</strong>
-              <span>{row.description}</span>
+              <span>
+                {nextSeasonLocked
+                  ? 'Unavailable for Historical runs — the one graded season is never auto-rolled past.'
+                  : row.description}
+              </span>
             </span>
             <button
               type="button"
               role="switch"
               class="automation-switch"
-              aria-checked={draft[row.key]}
-              aria-label={`${row.label}: ${draft[row.key] ? 'on' : 'off'}`}
-              disabled={controller.busy}
+              aria-checked={nextSeasonLocked ? false : draft[row.key]}
+              aria-label={`${row.label}: ${nextSeasonLocked ? 'unavailable for Historical runs' : draft[row.key] ? 'on' : 'off'}`}
+              disabled={controller.busy || nextSeasonLocked}
               onclick={() => toggle(row.key)}
             >
               <span class="automation-switch-knob" aria-hidden="true"></span>
@@ -317,29 +331,33 @@
         </li>
       </ul>
     </section>
-
-    <footer class="automation-dialog-foot">
-      <span class="automation-save-hint">Run settings save immediately; display stays local.</span>
-      <Button
-        size="sm"
-        tone="secondary"
-        disabled={controller.busy}
-        onclick={() => onOpenChange(false)}
-      >
-        Done
-      </Button>
-    </footer>
   </div>
+
+  {#snippet footer()}
+    <span class="automation-save-hint">Run settings save immediately; display stays local.</span>
+    <Button
+      size="sm"
+      tone="secondary"
+      disabled={controller.busy}
+      onclick={() => onOpenChange(false)}
+    >
+      Done
+    </Button>
+  {/snippet}
 </DialogShell>
 
 <style>
-  :global(.ui-dialog-center.hs-automation-dialog) {
-    width: min(40rem, calc(100vw - 2rem)) !important;
-    max-width: min(40rem, calc(100vw - 2rem)) !important;
+  :global(.ui-dialog-center.hs-dialog.hs-automation-dialog) {
+    --ui-dialog-pad-top: 1rem;
+    --ui-dialog-pad-inline-start: 1.15rem;
+    --ui-dialog-pad-inline-end: 1.15rem;
+    --ui-dialog-pad-bottom: 1.1rem;
+    --ui-dialog-footer-bg: #0b0f16;
+    --ui-dialog-footer-line: var(--hs-line-soft, rgb(243 241 235 / 0.08));
+    --ui-dialog-footer-pad-block: 0.65rem;
+    --ui-dialog-footer-pad-inline: 1.15rem;
     max-height: 92dvh;
-    padding: 1rem 1.15rem 1.1rem;
     overflow-x: hidden;
-    overflow-y: auto;
     overscroll-behavior: contain;
     border-radius: 0.6rem;
     background:
@@ -348,7 +366,7 @@
         color-mix(in oklab, var(--hs-rim, #007ac1) 16%, transparent),
         transparent 70%
       ),
-      #0b0f16 !important;
+      #0b0f16;
     box-shadow:
       0 42px 110px -32px rgb(0 0 0 / 0.96),
       0 0 0 1px rgb(255 255 255 / 0.04);
@@ -385,7 +403,7 @@
     color: var(--hs-ink, #f3f1eb);
   }
 
-  .automation-dialog-desc {
+  :global(.automation-dialog-desc) {
     margin: 0.55rem 0 0;
     max-width: 60ch;
     color: var(--hs-muted, #a8b0be);
@@ -593,13 +611,8 @@
     line-height: 1.42;
   }
 
-  .automation-dialog-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+  :global(.ui-dialog-footer.automation-dialog-foot) {
     justify-content: space-between;
-    gap: 0.5rem;
-    padding-top: 0.1rem;
   }
 
   .automation-save-hint {

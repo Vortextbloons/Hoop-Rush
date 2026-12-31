@@ -15,7 +15,7 @@
   import DraftPoolBrowser from '#lib/components/draft/DraftPoolBrowser.svelte';
   import DraftRoundCard from '#lib/components/draft/DraftRoundCard.svelte';
   import LineupCourt from '#lib/components/LineupCourt.svelte';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import DraftValuePanel from '#lib/components/DraftValuePanel.svelte';
   import { classicPoolRows } from '#lib/classic-draft.js';
   import DraftSlotPickerHost from '#lib/components/draft/DraftSlotPickerHost.svelte';
@@ -42,6 +42,7 @@
     type FixedFiveAssets,
   } from '#lib/features/fixed-five/fixed-five-room-state.js';
   import Alert from '#lib/components/ui/Alert.svelte';
+  import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   let {
     mode,
@@ -588,10 +589,12 @@
     {#if lastAutopick}
       <div class="mt-1 rounded-lg border border-line-soft bg-card p-2 text-xs" role="status">
         Timeout auto-pick: <strong>{lastAutopick.displayName}</strong>
-        <details class="autopick-details">
-          <summary>Pick details</summary><span>{lastAutopick.seedPath}</span>
-        </details>
       </div>
+      <Disclosure class="mt-1.5" summary="Pick details">
+        <span class="font-mono text-[11px] break-words text-muted-foreground">
+          {lastAutopick.seedPath}
+        </span>
+      </Disclosure>
     {/if}
     {#if error}
       <Alert class="mt-2" tone="danger">{error}</Alert>
@@ -678,7 +681,7 @@
                 null}
               <li class="flex min-w-0 items-start gap-3 px-3 py-3 sm:px-4">
                 {#if row}
-                  <PlayerFace
+                  <PlayerPortrait
                     player={row}
                     manifest={rollManifest}
                     size="sm"
@@ -833,10 +836,6 @@
     font-size: 12px;
     color: var(--color-muted-foreground);
   }
-  .autopick-details summary {
-    cursor: pointer;
-    margin-bottom: 8px;
-  }
   .rival-watch {
     padding: 12px 16px;
     border: 1px solid var(--color-line-soft);
@@ -881,13 +880,6 @@
     width: 1px;
     height: 5px;
     background: currentColor;
-  }
-  .autopick-details {
-    margin-top: 7px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--color-muted-foreground);
-    overflow-wrap: anywhere;
   }
   @media (max-width: 1050px) {
     .draft-workspace {

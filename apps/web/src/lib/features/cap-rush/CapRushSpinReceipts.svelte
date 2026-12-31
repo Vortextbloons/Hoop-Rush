@@ -3,7 +3,7 @@
   import { ChevronDown } from '@lucide/svelte';
   import HavocMutationList from '#lib/features/havoc/HavocMutationList.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import type { CapRushArt } from './cap-rush-art.ts';
@@ -53,7 +53,7 @@
       role="status"
     >
       {#if face !== null && art !== null}
-        <PlayerFace
+        <PlayerPortrait
           player={face}
           manifest={art.manifest}
           size="sm"
@@ -100,7 +100,7 @@
             class="flex min-h-11 cursor-pointer list-none items-center gap-2 p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {#if face !== null && art !== null}
-              <PlayerFace
+              <PlayerPortrait
                 player={face}
                 manifest={art.manifest}
                 size="sm"

@@ -4,6 +4,7 @@ import type {
   HotSeatState,
 } from '@hoop-rush/data-contracts';
 import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { formatAverage, formatSigned, trueShootingRate } from '#lib/format.js';
 import { perGameOf, seasonLineOf, type PlayerPerGame } from './hot-seat-league.ts';
 
 export interface TeamStatLine {
@@ -28,12 +29,6 @@ export interface HotSeatPlayerProductionRow {
   readonly tsPct: number | null;
 }
 
-function trueShootingPct(line: HotSeatPlayerSeasonStats | null): number | null {
-  if (line === null) return null;
-  const attempts = line.fga + 0.44 * line.fta;
-  return attempts > 0 ? line.points / (2 * attempts) : null;
-}
-
 /**
  * Roster ordered for the player production board: scoring leaders first
  * (points per game, then minutes as the tiebreak), players who have not
@@ -48,7 +43,10 @@ export function buildHotSeatPlayerProduction(
     return {
       player,
       line: perGameOf(seasonLine),
-      tsPct: trueShootingPct(seasonLine),
+      tsPct:
+        seasonLine === null
+          ? null
+          : trueShootingRate(seasonLine.points, seasonLine.fga, seasonLine.fta),
     };
   });
   return rows.sort((left, right) => {
@@ -108,14 +106,6 @@ function emptyTotals(): TeamTotals {
 function formatPct(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '—';
   return `${(value * 100).toFixed(1)}%`;
-}
-
-function formatAverage(total: number, games: number): string {
-  return games <= 0 ? '—' : (total / games).toFixed(1);
-}
-
-function formatSigned(value: number, digits = 1): string {
-  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
 }
 
 function formatInteger(value: number): string {

@@ -45,7 +45,7 @@
     type DraftFitContext,
   } from '#lib/draft-fit.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import LineupCourt from '#lib/components/LineupCourt.svelte';
   import LineupSummaryNav from '#lib/components/LineupSummaryNav.svelte';
   import DraftValuePanel from '#lib/components/DraftValuePanel.svelte';
@@ -656,7 +656,7 @@
                     Round {pick.round}
                   </span>
                   {#if row}
-                    <PlayerFace
+                    <PlayerPortrait
                       player={row}
                       {manifest}
                       size="sm"

@@ -18,6 +18,7 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatImpact } from '#lib/player-impact.js';
+  import { oneDecimal, percentOneDecimal } from '#lib/format.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
   import {
@@ -107,12 +108,8 @@
     return 'default';
   }
 
-  function oneDecimal(value: number): string {
-    return value.toFixed(1);
-  }
-
   function pctText(value: number | null): string {
-    return value === null ? '—' : `${(value * 100).toFixed(1)}%`;
+    return value === null ? '—' : percentOneDecimal(value);
   }
 
   const playerColumns: readonly PlayerStatColumn<HotSeatPlayerProductionRow>[] = [

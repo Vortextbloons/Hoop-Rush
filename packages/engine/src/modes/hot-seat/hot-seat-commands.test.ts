@@ -242,6 +242,12 @@ describe('hot seat playoff finish in one dispatch', () => {
     expect(bounded.result.status).toBe('accepted');
     expect(bounded.state.playoffs).toEqual(finished.state.playoffs);
     expect(bounded.state.phase).toBe('lottery-and-draft');
+    // The draft (and its resolved lottery) exists from the moment the phase
+    // begins, sealed at zero revealed.
+    expect(bounded.state.draft).not.toBeNull();
+    expect(bounded.state.draft?.lotteryRevealCount).toBe(0);
+    expect(bounded.state.draft?.lottery.reveal.length).toBeGreaterThan(0);
+    expect(bounded.state.draft).toEqual(finished.state.draft);
 
     let repeated = start;
     for (let guard = 0; guard < 40 && repeated.phase === 'playoffs'; guard += 1) {

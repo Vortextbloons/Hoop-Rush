@@ -14,7 +14,6 @@
     ChevronsRight,
     Clock3,
     FastForward,
-    Lock,
     Minus,
     Sparkles,
     Ticket,
@@ -346,8 +345,6 @@
   const revealedCount = $derived(lottery?.revealCount ?? 0);
   const complete = $derived(lottery?.fullyRevealed ?? false);
   const picks = $derived(lottery?.picks ?? []);
-  const pickByFinal = $derived(new Map(picks.map((pick) => [pick.finalPick, pick])));
-  const slots = $derived(Array.from({ length: total }, (_, index) => index + 1));
   const nextPickNumber = $derived(Math.min(total, revealedCount + 1));
   const remaining = $derived(Math.max(1, total - revealedCount));
   const drawing = $derived(drawingPick !== null);
@@ -408,7 +405,6 @@
   const spotlightIsUser = $derived(spotlightIsUserFranchise || spotlightIsUserPick);
   const spotlightIsWinner = $derived(spotlight !== null && spotlight.finalPick === 1);
   const animated = $derived(spotlight !== null && revealMode !== 'initial');
-  const latestPickNumber = $derived(complete ? revealedCount : (spotlight?.finalPick ?? null));
 
   const sparkLimit = $derived.by(() => {
     if (spotlight === null) return 0;
@@ -483,17 +479,6 @@
     if (movement < 0) return 'down';
     return 'flat';
   }
-
-  function ownerAbbrFor(entry: HotSeatLotteryRevealedPick): string {
-    return (
-      teamById.get(entry.ownerTeamId)?.abbreviation ?? entry.ownerTeamId.slice(0, 3).toUpperCase()
-    );
-  }
-
-  function orderRowDelay(index: number): string {
-    if (revealMode !== 'bulk') return '0ms';
-    return `${String(index * 36)}ms`;
-  }
 </script>
 
 <section class="hs-lottery" aria-label="Draft lottery">
@@ -566,6 +551,80 @@
           <span class="hs-lot-tag">4 top picks</span>
         {/if}
       </div>
+    </div>
+
+    <div class="hs-lot-actions">
+      {#if !complete}
+        <div class="hs-lot-actions-copy">
+          <span class="hs-lot-actions-label">
+            {drawingPick !== null
+              ? `Pick #${drawingPick} is on the clock`
+              : autoRunning
+                ? 'Lottery in progress'
+                : spotlight === null
+                  ? 'The envelopes are sealed'
+                  : `Pick #${spotlight.finalPick} is in the books`}
+          </span>
+          <span class="hs-lot-actions-hint">
+            {drawingPick !== null
+              ? `Opening the envelope · Pick ${drawingPick} of ${total}`
+              : autoRunning
+                ? `${revealedCount} of ${total} picks revealed · next envelope coming up`
+                : spotlight === null
+                  ? 'Run the full lottery or reveal one pick at a time'
+                  : `${revealedCount} of ${total} picks set · ${remaining} left`}
+          </span>
+        </div>
+        <div class="hs-lot-actions-buttons">
+          {#if drawingPick !== null || autoRunning}
+            <Button
+              tone="secondary"
+              size="md"
+              loading={skipping}
+              disabled={skipping}
+              onclick={onskip}
+            >
+              {#if !skipping}
+                <FastForward size={15} aria-hidden="true" />
+              {/if}
+              Skip to final order
+            </Button>
+          {:else}
+            <Button tone="primary" size="md" disabled={skipping} onclick={onauto}>
+              <ChevronsRight size={16} aria-hidden="true" />
+              {revealedCount === 0 ? 'Run lottery' : 'Resume lottery'}
+            </Button>
+            <Button tone="secondary" size="md" disabled={skipping} onclick={onstep}>
+              <Ticket size={15} aria-hidden="true" />
+              {revealedCount === 0 ? 'Reveal pick #1' : `Reveal pick #${nextPickNumber}`}
+            </Button>
+            <Button tone="ghost" size="md" loading={skipping} disabled={skipping} onclick={onskip}>
+              {#if !skipping}
+                <FastForward size={15} aria-hidden="true" />
+              {/if}
+              Skip to final order
+            </Button>
+          {/if}
+        </div>
+      {:else}
+        <div class="hs-lot-actions-copy">
+          <span class="hs-lot-actions-label">Final order locked</span>
+          <span class="hs-lot-actions-hint">
+            All {total} picks are set. Review the final lottery order, then meet the class.
+          </span>
+        </div>
+        <div class="hs-lot-actions-buttons">
+          <span class="hs-lot-done-chip">
+            <Check size={14} strokeWidth={3} aria-hidden="true" />
+            All {total} picks set
+          </span>
+          <Button tone="secondary" size="md" onclick={onresults}>View results</Button>
+          <Button tone="primary" size="md" onclick={oncontinue}>
+            Meet the top five
+            <ArrowRight size={15} aria-hidden="true" />
+          </Button>
+        </div>
+      {/if}
     </div>
 
     <div class="hs-lot-body">
@@ -765,189 +824,6 @@
         {/key}
       {/if}
     </div>
-
-    <div class="hs-lot-actions">
-      {#if !complete}
-        <div class="hs-lot-actions-copy">
-          <span class="hs-lot-actions-label">
-            {drawingPick !== null
-              ? `Pick #${drawingPick} is on the clock`
-              : autoRunning
-                ? 'Lottery in progress'
-                : spotlight === null
-                  ? 'The envelopes are sealed'
-                  : `Pick #${spotlight.finalPick} is in the books`}
-          </span>
-          <span class="hs-lot-actions-hint">
-            {drawingPick !== null
-              ? `Opening the envelope · Pick ${drawingPick} of ${total}`
-              : autoRunning
-                ? `${revealedCount} of ${total} picks revealed · next envelope coming up`
-                : spotlight === null
-                  ? 'Run the full lottery or reveal one pick at a time'
-                  : `${revealedCount} of ${total} picks set · ${remaining} left`}
-          </span>
-        </div>
-        <div class="hs-lot-actions-buttons">
-          {#if drawingPick !== null || autoRunning}
-            <Button
-              tone="secondary"
-              size="md"
-              loading={skipping}
-              disabled={skipping}
-              onclick={onskip}
-            >
-              {#if !skipping}
-                <FastForward size={15} aria-hidden="true" />
-              {/if}
-              Skip to final order
-            </Button>
-          {:else}
-            <Button tone="primary" size="md" disabled={skipping} onclick={onauto}>
-              <ChevronsRight size={16} aria-hidden="true" />
-              {revealedCount === 0 ? 'Run lottery' : 'Resume lottery'}
-            </Button>
-            <Button tone="secondary" size="md" disabled={skipping} onclick={onstep}>
-              <Ticket size={15} aria-hidden="true" />
-              {revealedCount === 0 ? 'Reveal pick #1' : `Reveal pick #${nextPickNumber}`}
-            </Button>
-            <Button tone="ghost" size="md" loading={skipping} disabled={skipping} onclick={onskip}>
-              {#if !skipping}
-                <FastForward size={15} aria-hidden="true" />
-              {/if}
-              Skip to final order
-            </Button>
-          {/if}
-        </div>
-      {:else}
-        <div class="hs-lot-actions-copy">
-          <span class="hs-lot-actions-label">Final order locked</span>
-          <span class="hs-lot-actions-hint">
-            All {total} picks are set. Review the final lottery order, then meet the class.
-          </span>
-        </div>
-        <div class="hs-lot-actions-buttons">
-          <span class="hs-lot-done-chip">
-            <Check size={14} strokeWidth={3} aria-hidden="true" />
-            All {total} picks set
-          </span>
-          <Button tone="secondary" size="md" onclick={onresults}>View results</Button>
-          <Button tone="primary" size="md" onclick={oncontinue}>
-            Meet the top five
-            <ArrowRight size={15} aria-hidden="true" />
-          </Button>
-        </div>
-      {/if}
-    </div>
-  </div>
-
-  <div class="hs-lottery-order" aria-label="Lottery order board">
-    <div class="hs-lottery-order-head">
-      <div class="hs-order-heading">
-        <span class="hs-order-kicker">
-          {complete ? 'Final lottery order' : 'Lottery order'}
-        </span>
-        <span class="hs-order-count">
-          <strong>{revealedCount}</strong> / {total} revealed
-        </span>
-      </div>
-      <div
-        class="hs-order-progress"
-        role="progressbar"
-        aria-label="Lottery picks revealed"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={revealedCount}
-      >
-        {#each slots as slot (slot)}
-          <span
-            data-filled={slot <= revealedCount ? 'true' : undefined}
-            data-latest={slot === latestPickNumber ? 'true' : undefined}
-          ></span>
-        {/each}
-      </div>
-    </div>
-
-    <ol class="hs-order-grid">
-      {#each slots as slot, slotIndex (slot)}
-        {@const entry = pickByFinal.get(slot) ?? null}
-        {#if entry !== null}
-          {@const colors = teamColorsOf(entry.teamId)}
-          {#key entry.finalPick}
-            <li
-              class="hs-order-card"
-              data-top={slot <= 4 ? 'true' : undefined}
-              data-user={entry.ownerTeamId === run.userTeamId ? 'true' : undefined}
-              data-latest={slot === latestPickNumber ? 'true' : undefined}
-              data-animate={revealMode !== 'initial' ? 'true' : undefined}
-              style={`--row-primary:${colors.primary};--row-secondary:${colors.secondary};--order-delay:${orderRowDelay(slotIndex)};`}
-            >
-              <span class="hs-order-pick">#{slot}</span>
-              <span class="hs-order-logo">
-                <TeamLogo
-                  team={identityFor(
-                    entry.teamId,
-                    teamById.get(entry.teamId)?.displayName ?? entry.displayName,
-                  )}
-                  seasonKey={run.seasonKey}
-                  size="xs"
-                />
-              </span>
-              <span class="hs-order-copy">
-                <strong>
-                  {teamById.get(entry.teamId)?.displayName ?? entry.displayName}
-                </strong>
-                <span>
-                  {#if entry.ownerTeamId !== entry.teamId}
-                    To {ownerAbbrFor(entry)} ·
-                  {/if}
-                  {entry.preLotterySlot === slot
-                    ? `Held at #${entry.preLotterySlot}`
-                    : `From #${entry.preLotterySlot}`}
-                  {#if entry.protectedRetained}· Protected{/if}
-                </span>
-              </span>
-              <span
-                class="hs-order-move"
-                data-dir={movementDir(entry.movement)}
-                aria-label={entry.movement > 0
-                  ? `Jumped ${entry.movement}`
-                  : entry.movement < 0
-                    ? `Slid ${Math.abs(entry.movement)}`
-                    : 'Held slot'}
-              >
-                {#if entry.movement > 0}
-                  <ArrowUpRight size={13} strokeWidth={2.6} aria-hidden="true" />+{entry.movement}
-                {:else if entry.movement < 0}
-                  <ArrowDownRight size={13} strokeWidth={2.6} aria-hidden="true" />{entry.movement}
-                {:else}
-                  <Minus size={13} strokeWidth={2.6} aria-hidden="true" />
-                {/if}
-              </span>
-            </li>
-          {/key}
-        {:else}
-          <li
-            class="hs-order-card"
-            data-sealed="true"
-            data-top={slot <= 4 ? 'true' : undefined}
-            data-latest={slot === nextPickNumber && revealedCount > 0 ? 'true' : undefined}
-          >
-            <span class="hs-order-pick">#{slot}</span>
-            <span class="hs-order-lock" aria-hidden="true">
-              <Lock size={12} />
-            </span>
-            <span class="hs-order-copy">
-              <strong>Sealed envelope</strong>
-              <span>{slot <= 4 ? 'Top-four pick' : 'Lottery pick'}</span>
-            </span>
-            <span class="hs-order-dots" aria-hidden="true">
-              <i></i><i></i><i></i>
-            </span>
-          </li>
-        {/if}
-      {/each}
-    </ol>
   </div>
 
   {#if lottery !== null && lottery.conveyances.length > 0}
@@ -2128,7 +2004,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Stage footer and the order rail underneath.
+   * Stage controls, pinned to the top of the stage under the status row.
    * ------------------------------------------------------------------------ */
   .hs-lot-actions {
     position: relative;
@@ -2138,8 +2014,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
+    margin-top: 0.55rem;
     padding: 0.85rem 1.25rem;
     border-top: 1px solid rgb(255 255 255 / 0.11);
+    border-bottom: 1px solid rgb(255 255 255 / 0.11);
     background: rgb(4 6 10 / 0.62);
     backdrop-filter: blur(10px);
   }
@@ -2178,249 +2056,6 @@
     color: #86efac;
     font-size: 0.72rem;
     font-weight: 700;
-  }
-
-  .hs-lottery-order {
-    display: grid;
-    gap: 0.65rem;
-    min-width: 0;
-    padding: 0.9rem 1rem;
-    border: 1px solid var(--hs-line);
-    border-radius: var(--hs-radius);
-    background:
-      radial-gradient(
-        60% 150% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 10%, transparent) 0%,
-        transparent 62%
-      ),
-      var(--hs-surface-1);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.035);
-  }
-
-  .hs-lottery-order-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
-  }
-
-  .hs-order-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.6rem;
-  }
-
-  .hs-order-kicker {
-    color: var(--hs-muted);
-    font-size: 0.65rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  .hs-order-count {
-    color: var(--hs-muted);
-    font-size: 0.74rem;
-  }
-
-  .hs-order-count strong {
-    margin-right: 0.12rem;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.38rem;
-    font-weight: 800;
-    line-height: 1;
-  }
-
-  .hs-order-progress {
-    display: flex;
-    flex: 1 1 15rem;
-    gap: 0.2rem;
-    max-width: 25rem;
-    min-width: 9rem;
-  }
-
-  .hs-order-progress span {
-    flex: 1 1 0;
-    height: 0.32rem;
-    border-radius: 999px;
-    background: var(--hs-surface-3);
-    transition: background-color 260ms ease;
-  }
-
-  .hs-order-progress span[data-filled='true'] {
-    background: var(--hs-gold);
-  }
-
-  .hs-order-progress span[data-latest='true'] {
-    background: var(--hs-gold-bright);
-    box-shadow: 0 0 9px -1px color-mix(in oklab, var(--hs-gold) 62%, transparent);
-  }
-
-  .hs-order-grid {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 0.38rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .hs-order-card {
-    position: relative;
-    display: grid;
-    grid-template-columns: 1.9rem 1.8rem minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.4rem;
-    min-width: 0;
-    padding: 0.42rem 0.5rem;
-    overflow: hidden;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
-    color: var(--hs-ink);
-  }
-
-  .hs-order-card[data-sealed='true'] {
-    border-style: dashed;
-    background: rgb(8 10 14 / 0.38);
-    color: var(--hs-muted);
-  }
-
-  .hs-order-card[data-top='true'] {
-    border-color: color-mix(in oklab, var(--hs-gold) 36%, var(--hs-line));
-  }
-
-  .hs-order-card[data-sealed='true'][data-top='true'] {
-    border-color: color-mix(in oklab, var(--hs-gold) 24%, var(--hs-line-soft));
-    background: color-mix(in oklab, var(--hs-gold) 4%, rgb(8 10 14 / 0.38));
-  }
-
-  .hs-order-card[data-user='true'] {
-    border-color: color-mix(in oklab, var(--hs-rim) 72%, #fff);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--hs-rim) 26%, transparent);
-  }
-
-  .hs-order-card[data-latest='true'] {
-    border-color: var(--hs-gold);
-    border-style: solid;
-    background: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--row-primary, var(--hs-rim)) 22%, rgb(16 19 26 / 0.94)),
-      rgb(8 10 14 / 0.94)
-    );
-    box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, var(--hs-gold) 34%, transparent),
-      0 0 22px -8px color-mix(in oklab, var(--hs-gold) 58%, transparent);
-  }
-
-  .hs-order-card[data-latest='true']::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 3px;
-    background: var(--hs-gold-bright);
-  }
-
-  .hs-order-card[data-sealed='true'][data-latest='true'] {
-    border-color: color-mix(in oklab, var(--hs-select) 44%, var(--hs-line));
-    background: color-mix(in oklab, var(--hs-select) 5%, rgb(8 10 14 / 0.38));
-    box-shadow: none;
-  }
-
-  .hs-order-card[data-sealed='true'][data-latest='true']::before {
-    background: var(--hs-select);
-  }
-
-  .hs-order-card[data-animate='true'] {
-    animation: hs-lot-order-in 480ms var(--hs-ease-out) var(--order-delay, 0ms) both;
-  }
-
-  .hs-order-pick {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-    text-align: center;
-  }
-
-  .hs-order-card[data-top='true']:not([data-sealed='true']) .hs-order-pick {
-    color: var(--hs-gold-bright);
-  }
-
-  .hs-order-card[data-latest='true'] .hs-order-pick {
-    color: #fff;
-  }
-
-  .hs-order-logo,
-  .hs-order-lock {
-    display: inline-grid;
-    place-items: center;
-    width: 1.8rem;
-    height: 1.8rem;
-  }
-
-  .hs-order-logo :global(.team-logo) {
-    width: 100%;
-    height: 100%;
-  }
-
-  .hs-order-copy {
-    display: grid;
-    gap: 0.06rem;
-    min-width: 0;
-  }
-
-  .hs-order-copy strong {
-    overflow: hidden;
-    font-size: 0.74rem;
-    font-weight: 700;
-    line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hs-order-copy span {
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-size: 0.63rem;
-    line-height: 1.25;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hs-order-move {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.14rem;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.64rem;
-    font-weight: 700;
-  }
-
-  .hs-order-move[data-dir='up'] {
-    color: #7ee2a8;
-  }
-
-  .hs-order-move[data-dir='down'] {
-    color: #fca5a5;
-  }
-
-  .hs-order-dots {
-    display: inline-flex;
-    gap: 0.16rem;
-  }
-
-  .hs-order-dots i {
-    width: 0.27rem;
-    height: 0.27rem;
-    border-radius: 999px;
-    background: var(--hs-line-strong);
   }
 
   :global(.hs-lottery-notes) {
@@ -2704,17 +2339,6 @@
     }
   }
 
-  @keyframes hs-lot-order-in {
-    0% {
-      opacity: 0;
-      transform: translateY(8px) scale(0.985);
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-
   @keyframes hs-lot-stage-hit {
     0% {
       filter: brightness(1);
@@ -2730,18 +2354,6 @@
   /* --------------------------------------------------------------------------
    * Responsive.
    * ------------------------------------------------------------------------ */
-  @media (max-width: 1679px) {
-    .hs-order-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 1023px) {
-    .hs-order-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
   @media (max-width: 900px) {
     .hs-lottery-stage {
       min-height: 31rem;
@@ -2842,15 +2454,6 @@
     }
     .hs-lot-actions-buttons :global(button) {
       flex: 1 1 auto;
-    }
-    .hs-lottery-order {
-      padding: 0.8rem;
-    }
-  }
-
-  @media (max-width: 620px) {
-    .hs-order-grid {
-      grid-template-columns: minmax(0, 1fr);
     }
   }
 

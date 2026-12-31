@@ -81,7 +81,6 @@ export const hotSeatTradeCounterSchema = z.object({
   userNetGain: z.number(),
   partnerNetGain: z.number(),
   summary: z.string().min(1).max(320),
-  reason: z.string().min(1).max(320),
 });
 export type HotSeatTradeCounter = z.infer<typeof hotSeatTradeCounterSchema>;
 

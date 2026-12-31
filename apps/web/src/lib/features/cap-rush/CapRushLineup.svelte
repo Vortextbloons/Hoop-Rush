@@ -2,7 +2,7 @@
   import type { CapRushDraftView } from '@hoop-rush/application/cap-rush';
   import type { CapRushLockedInputs } from '@hoop-rush/data-contracts';
   import { Crown } from '@lucide/svelte';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import CourtCanvas from '#lib/components/basketball/CourtCanvas.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
@@ -137,7 +137,7 @@
             class="h-14 w-14 overflow-hidden rounded-full border-[3px] border-white/90 bg-[#20242c] shadow-lg sm:h-16 sm:w-16"
           >
             {#if face !== null && art !== null}
-              <PlayerFace
+              <PlayerPortrait
                 player={face}
                 manifest={art.manifest}
                 size="court"

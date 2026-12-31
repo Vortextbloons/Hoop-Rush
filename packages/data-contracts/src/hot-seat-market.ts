@@ -134,7 +134,8 @@ export const hotSeatIncomingTradeOfferSchema = z.object({
   partnerTeamId: franchiseIdSchema,
   partnerTeamName: _shortName,
   proposal: tradeProposalSchema,
-  reason: z.string().min(1).max(320),
+  /** Legacy stored copy; optional only so older saves still parse. */
+  reason: z.string().min(1).max(320).optional(),
   status: hotSeatIncomingOfferStatusSchema,
   marketWindow: hotSeatTradeMarketWindowSchema,
   createdSlot: z.number().int().min(0).max(82).nullable(),

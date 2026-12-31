@@ -11,7 +11,7 @@
     type HotSeatAllStarConferenceGroup,
   } from './hot-seat-awards.js';
   import { flipDurationMs } from './hot-seat-motion.js';
-  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import { teamMetaFromMap } from './hot-seat-presentation-teams.js';
 
   const flipDuration = flipDurationMs();
 
@@ -42,28 +42,6 @@
   } = $props();
 
   const lineupTeams = $derived([...allLeagueTeams, ...otherTeams]);
-
-  function teamMeta(teamId: string, fallbackName: string) {
-    const found = teamById.get(teamId);
-    if (found) {
-      return {
-        identity: teamIdentityOf(found),
-        abbr: found.abbreviation,
-        name: found.displayName,
-        colors: teamColorsOf(found.teamId),
-      };
-    }
-    return {
-      identity: {
-        teamId: teamId as HotSeatTeam['teamId'],
-        abbreviation: teamId.slice(0, 3).toUpperCase(),
-        colors: teamColorsOf(teamId),
-      },
-      abbr: teamId.slice(0, 3).toUpperCase(),
-      name: fallbackName || teamId,
-      colors: teamColorsOf(teamId),
-    };
-  }
 </script>
 
 {#if showAllStars && allStars.length > 0}
@@ -104,16 +82,16 @@
               <p class="hs-group-label">Starters</p>
               <ol class="hs-roster-list" data-tier="starter">
                 {#each group.starters as player, i (player.playerId ?? `${group.conference}-s-${i}`)}
-                  {@const meta = teamMeta(player.teamId, player.teamName)}
+                  {@const meta = teamMetaFromMap(teamById, player.teamId, player.teamName)}
                   {@const isUser = player.teamId === userTeamId}
                   <li
                     animate:flip={{ duration: flipDuration }}
                     data-user={isUser ? 'true' : undefined}
                     style={`--row-accent:${meta.colors.primary};--row-i:${i};`}
                   >
-                    <span class="hs-slot-chip" data-tier="starter"
-                      >{['G', 'G', 'F', 'F', 'C'][i] ?? 'S'}</span
-                    >
+                    <span class="hs-slot-chip" data-tier="starter">
+                      {['G', 'G', 'F', 'F', 'C'][i] ?? 'S'}
+                    </span>
                     <div class="hs-face-sm">
                       <PlayerPortrait
                         playerId={player.playerId ?? ''}
@@ -151,7 +129,7 @@
               <p class="hs-group-label">Reserves</p>
               <ol class="hs-roster-list" data-tier="reserve">
                 {#each group.reserves as player, i (player.playerId ?? `${group.conference}-r-${i}`)}
-                  {@const meta = teamMeta(player.teamId, player.teamName)}
+                  {@const meta = teamMetaFromMap(teamById, player.teamId, player.teamName)}
                   {@const isUser = player.teamId === userTeamId}
                   <li
                     animate:flip={{ duration: flipDuration }}
@@ -246,7 +224,7 @@
           {:else}
             <ol class="hs-roster-list" data-tier="league">
               {#each team.players as player, i (player.playerId ?? `${team.id}-${i}`)}
-                {@const meta = teamMeta(player.teamId, player.teamName)}
+                {@const meta = teamMetaFromMap(teamById, player.teamId, player.teamName)}
                 {@const isUser = player.teamId === userTeamId}
                 <li
                   animate:flip={{ duration: flipDuration }}

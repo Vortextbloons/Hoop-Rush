@@ -1,6 +1,5 @@
 <script lang="ts">
   import type {
-    FranchiseId,
     HotSeatDraftBoardEntry,
     HotSeatDraftBoardView,
     HotSeatDraftPickResult,
@@ -10,7 +9,11 @@
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import Card from '#lib/components/ui/Card.svelte';
+  import CardGrid from '#lib/components/ui/CardGrid.svelte';
   import { topDraftProspects } from './hot-seat-draft-flow.js';
+  import { gradeToneOf, upsideLabelOf } from './hot-seat-presentation-teams.ts';
+  import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
 
   const SKILL_ROWS = [
     ['SHO', 'shooting'],
@@ -49,26 +52,6 @@
 
   function pickOf(entry: HotSeatDraftBoardEntry): HotSeatDraftPickResult | null {
     return pickByProspectId.get(entry.scouted.prospectId) ?? null;
-  }
-
-  function abbrOf(teamId: FranchiseId): string {
-    return teamById.get(teamId)?.abbreviation ?? teamId.slice(0, 3).toUpperCase();
-  }
-
-  function upsideLabelOf(s: HotSeatDraftBoardEntry['scouted']): string {
-    const spread = s.ceilingOverall - s.floorOverall;
-    if (spread >= 14) return 'Boom-or-bust';
-    if (spread >= 9) return 'High upside';
-    if (spread >= 5) return 'Some upside';
-    return 'Steady floor';
-  }
-
-  function gradeToneOf(grade: string): string {
-    if (grade.startsWith('A')) return '#34d399';
-    if (grade.startsWith('B')) return '#a3e635';
-    if (grade.startsWith('C')) return '#fbbf24';
-    if (grade.startsWith('D')) return '#fb923c';
-    return '#f87171';
   }
 
   function archetypeOf(entry: HotSeatDraftBoardEntry): string {
@@ -127,23 +110,26 @@
       <p>The class will appear here once the draft board finishes loading.</p>
     </div>
   {:else}
-    <div class="hs-class-grid">
-      <div class="hs-class-rest">
-        {#each firstRoundProspects as entry, index (entry.scouted.prospectId)}
-          {@const s = entry.scouted}
-          {@const pick = pickOf(entry)}
-          <article
-            class={['hs-class-card hs-class-enter', index === 0 && 'hs-class-card-featured']}
-            style={`--enter-delay:${cardDelay(index)};`}
-          >
-            <header class="hs-class-card-top">
+    <CardGrid columns={3} mobile={1} gap="sm" class="hs-class-grid">
+      {#each firstRoundProspects as entry, index (entry.scouted.prospectId)}
+        {@const s = entry.scouted}
+        {@const pick = pickOf(entry)}
+        <Card
+          as="article"
+          padding="none"
+          class={`hs-class-card hs-class-enter${index === 0 ? ' hs-class-card-featured' : ''}`}
+          style={`--enter-delay:${cardDelay(index)};`}
+        >
+          {#snippet header()}
+            <div class="hs-class-card-top">
               <span class="hs-class-card-rank">{rankLabel(index + 1)}</span>
               <div class="hs-class-card-top-right">
                 <div class="hs-class-badges">
                   {#if pick !== null}
                     <span class="hs-class-drafted">
                       <Check size={11} strokeWidth={3} aria-hidden="true" />
-                      #{pick.pickNumber} · {abbrOf(pick.teamId)}
+                      #{pick.pickNumber} ·
+                      {ownerAbbrOf(pick.teamId, teamById.get(pick.teamId))}
                     </span>
                   {:else if index === 0}
                     <span class="hs-class-leader-badge">
@@ -156,52 +142,54 @@
                 </div>
                 <RatingRing overall={s.scoutedOverall} size={index === 0 ? 'md' : 'sm'} />
               </div>
-            </header>
+            </div>
+          {/snippet}
 
-            <div class="hs-class-card-body">
-              <div class="hs-class-card-portrait">
-                <PlayerPortrait
-                  playerId={portraitIdOf(entry)}
-                  descriptor={entry.portrait}
-                  displayName={s.displayName}
-                  variant="cutout"
-                  frame="card"
-                  eager={index === 0}
-                />
-              </div>
-
-              <div class="hs-class-card-info">
-                <p class="hs-class-card-meta">
-                  {s.primaryPosition} · Age {s.age}
-                  {#if entry.report?.originLabel}
-                    · {entry.report.originLabel}
-                  {/if}
-                </p>
-                <h3 class="hs-class-card-name">
-                  {s.displayName}
-                  {#if entry.nickname}
-                    <span>“{entry.nickname}”</span>
-                  {/if}
-                </h3>
-                <p class="hs-class-card-archetype">
-                  {archetypeOf(entry)}{#if hometownOf(entry) !== ''}
-                    · {hometownOf(entry)}{/if}
-                </p>
-                <p class="hs-class-card-blurb">{blurbOf(entry)}</p>
-                {#if entry.greenFlag || entry.redFlag}
-                  <p class="hs-class-flags">
-                    {#if entry.greenFlag}
-                      <span data-kind="strength">+ {entry.greenFlag}</span>
-                    {/if}
-                    {#if entry.redFlag}
-                      <span data-kind="weakness">− {entry.redFlag}</span>
-                    {/if}
-                  </p>
-                {/if}
-              </div>
+          <div class="hs-class-card-body">
+            <div class="hs-class-card-portrait">
+              <PlayerPortrait
+                playerId={portraitIdOf(entry)}
+                descriptor={entry.portrait}
+                displayName={s.displayName}
+                variant="cutout"
+                frame="card"
+                eager={index === 0}
+              />
             </div>
 
-            <footer class="hs-class-card-foot">
+            <div class="hs-class-card-info">
+              <p class="hs-class-card-meta">
+                {s.primaryPosition} · Age {s.age}
+                {#if entry.report?.originLabel}
+                  · {entry.report.originLabel}
+                {/if}
+              </p>
+              <h3 class="hs-class-card-name">
+                {s.displayName}
+                {#if entry.nickname}
+                  <span>“{entry.nickname}”</span>
+                {/if}
+              </h3>
+              <p class="hs-class-card-archetype">
+                {archetypeOf(entry)}{#if hometownOf(entry) !== ''}
+                  · {hometownOf(entry)}{/if}
+              </p>
+              <p class="hs-class-card-blurb">{blurbOf(entry)}</p>
+              {#if entry.greenFlag || entry.redFlag}
+                <p class="hs-class-flags">
+                  {#if entry.greenFlag}
+                    <span data-kind="strength">+ {entry.greenFlag}</span>
+                  {/if}
+                  {#if entry.redFlag}
+                    <span data-kind="weakness">− {entry.redFlag}</span>
+                  {/if}
+                </p>
+              {/if}
+            </div>
+          </div>
+
+          {#snippet footer()}
+            <div class="hs-class-card-foot">
               <div class="hs-class-card-upside">
                 <span>Potential</span>
                 <strong>{upsideLabelOf(s)}</strong>
@@ -216,11 +204,11 @@
                   </span>
                 {/each}
               </div>
-            </footer>
-          </article>
-        {/each}
-      </div>
-    </div>
+            </div>
+          {/snippet}
+        </Card>
+      {/each}
+    </CardGrid>
   {/if}
 </section>
 
@@ -269,20 +257,7 @@
     line-height: 0.9;
   }
 
-  .hs-class-grid {
-    display: grid;
-    gap: 0.7rem;
-    min-width: 0;
-  }
-
-  .hs-class-rest {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.7rem;
-    min-width: 0;
-  }
-
-  .hs-class-enter {
+  :global(.hs-class-enter) {
     animation: hs-class-enter 580ms var(--hs-ease-out) var(--enter-delay, 0ms) both;
   }
 
@@ -350,39 +325,37 @@
     color: #fca5a5;
   }
 
-  .hs-class-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-width: 0;
-    min-height: 12.5rem;
-    padding: 0.75rem 0.8rem 0.75rem;
-    overflow: hidden;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.56rem;
-    background:
+  :global(.hs-class-card) {
+    --ui-card-line: var(--hs-line);
+    --ui-card-radius: 0.56rem;
+    --ui-card-bg:
       radial-gradient(
         72% 72% at 100% 0%,
         color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
         transparent 64%
       ),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.055),
-      0 18px 38px -30px rgb(0 0 0 / 0.94);
+    --ui-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 18px 38px -30px rgb(0 0 0 / 0.94);
+    --ui-card-header-gap: 0.2rem;
+    --ui-card-body-gap: 0;
+    --ui-card-footer-line: var(--hs-line-soft);
+    --ui-card-footer-pad-top: 0.5rem;
+    --ui-card-footer-gap: 0;
+    position: relative;
+    padding: 0.75rem 0.8rem 0.75rem;
+    overflow: hidden;
     transition:
       border-color 160ms ease,
       transform 160ms ease;
   }
 
-  .hs-class-card:hover {
+  :global(.hs-class-card:hover) {
     border-color: color-mix(in oklab, var(--hs-gold) 42%, var(--hs-line));
   }
 
-  .hs-class-card-featured {
-    border-color: color-mix(in oklab, var(--hs-gold) 55%, var(--hs-line));
-    box-shadow:
+  :global(.hs-class-card-featured) {
+    --ui-card-line: color-mix(in oklab, var(--hs-gold) 55%, var(--hs-line));
+    --ui-card-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.09),
       0 0 0 1px color-mix(in oklab, var(--hs-gold) 22%, transparent),
       0 18px 38px -30px rgb(0 0 0 / 0.94);
@@ -442,11 +415,6 @@
   .hs-class-card-portrait :global(.hs-portrait) {
     width: 100%;
     height: 100%;
-  }
-
-  .hs-class-card-portrait :global(.hs-portrait-img) {
-    transform: scale(1.2);
-    transform-origin: center bottom;
   }
 
   .hs-class-card-info {
@@ -515,8 +483,7 @@
   .hs-class-card-foot {
     display: grid;
     gap: 0.35rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--hs-line-soft);
+    width: 100%;
   }
 
   .hs-class-card-upside {
@@ -607,19 +574,7 @@
     }
   }
 
-  @media (max-width: 1180px) {
-    .hs-class-rest {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
   @media (max-width: 760px) {
-    .hs-class-rest {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .hs-class-card {
-      min-height: 0;
-    }
     .hs-class-bar-actions {
       width: 100%;
     }
@@ -643,10 +598,10 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hs-class-enter {
+    :global(.hs-class-enter) {
       animation: none;
     }
-    .hs-class-card {
+    :global(.hs-class-card) {
       transition: none;
     }
   }

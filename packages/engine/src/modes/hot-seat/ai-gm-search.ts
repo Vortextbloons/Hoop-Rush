@@ -21,7 +21,6 @@ import {
   _baselineStandardCounts,
   _proposalHardCapLegal,
   _rosterCountsAfter,
-  _teamNameOf,
 } from './ai-gm-support.ts';
 import { _proposalPassesSafeguards } from './ai-gm-market.ts';
 import type { _FoundProposal, _MarketCandidate } from './ai-gm-market.ts';
@@ -149,15 +148,10 @@ function findStarDemandBlockbuster(
         const buyerOutgoingRaw = buyerAcceptance.outgoingRawValue;
         if (buyerOutgoingRaw > 0 && buyerStarValue / buyerOutgoingRaw < 0.85) continue;
         if (_aiTradePolicyViolation(state, proposal) !== null) continue;
-        const pickNote =
-          assetIds.length === 0
-            ? ''
-            : ` + ${String(assetIds.length)} future 1st${assetIds.length === 1 ? '' : 's'}`;
         return {
           proposal,
           partnerTeamId: buyer.teamId,
           demandDriven: true,
-          reason: `Blockbuster demand deal: ${_teamNameOf(state, sellerTeamId)} grants ${star.displayName}'s trade request to ${buyer.displayName} for ${String(outgoingPlayers.length)} player${outgoingPlayers.length === 1 ? '' : 's'}${pickNote}.`,
         };
       }
     }
@@ -204,7 +198,7 @@ export function _findProposalForCandidate(
   if (viable.length > 0) {
     const offer = viable[rng.nextInt(0, Math.min(viable.length, 3) - 1)] ?? viable[0];
     if (offer !== undefined) {
-      return { proposal: offer.proposal, reason: offer.reason, partnerTeamId: offer.partnerTeamId };
+      return { proposal: offer.proposal, partnerTeamId: offer.partnerTeamId };
     }
   }
   if (options.allowThreeTeam && candidate.playerId !== null) {
@@ -219,7 +213,6 @@ export function _findProposalForCandidate(
       if (partner !== undefined) {
         return {
           proposal: threeTeam,
-          reason: `${_teamNameOf(state, candidate.sellerTeamId)} needed a third team brokering the salary math.`,
           partnerTeamId: partner.teamId,
         };
       }

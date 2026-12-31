@@ -1,6 +1,7 @@
 import { archiveHotSeatSeason } from '../history.ts';
 import { isHistoricalMyNbaRun, isUngradedMyNbaRun } from '../run-variant.ts';
 import { applyHotSeatPostseasonAssessment, freezeCompletedHotSeatOutcome } from '../seat.ts';
+import { ensureHotSeatDraftStarted } from '../phases/draft.ts';
 import { advanceHotSeatPlayoffs } from '../phases/playoffs.ts';
 import { advanceHotSeatRegular } from '../phases/regular-season.ts';
 import { advanceHotSeatProgression } from '../phases/progression.ts';
@@ -69,6 +70,10 @@ export function handleAdvancePlayoffs(
     );
   }
   next.phase = 'lottery-and-draft';
+  // Start the draft now so the persisted state carries the resolved lottery
+  // from the first moment the phase begins; lottery/draft queries and the
+  // reveal controls assume the draft exists in this phase.
+  ensureHotSeatDraftStarted(next);
   const champion = next.playoffs?.championTeamId ?? 'unknown';
   if (isUngradedMyNbaRun(next)) {
     return ok(`Playoffs complete; champion ${champion}.`, [playoffNote], playback);

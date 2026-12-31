@@ -8,7 +8,7 @@
     type CapRushLeagueResult,
     type CapRushLockedInputs,
   } from '@hoop-rush/data-contracts';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import LeagueTeamHeader from '#lib/components/basketball/LeagueTeamHeader.svelte';
@@ -205,7 +205,7 @@
           {@const playoffRow = capRushPlayoffRowFor(locked, starter.source.playerVersionId)}
           <span class="flex min-w-0 items-center gap-2">
             {#if face !== null && art !== null}
-              <PlayerFace
+              <PlayerPortrait
                 player={face}
                 manifest={art.manifest}
                 size="sm"

@@ -152,7 +152,6 @@ function pendingOfferFor(state: HotSeatState, expiresSlot: number): HotSeatIncom
       state.teams.find((team) => team.teamId === offer.partnerTeamId)?.displayName ??
       offer.partnerTeamId,
     proposal: offer.proposal,
-    reason: offer.reason,
     status: 'pending',
     marketWindow: 'quiet-early',
     createdSlot: state.season.completedRegularSlots,

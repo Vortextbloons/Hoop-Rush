@@ -64,7 +64,6 @@ export function hotSeatLegalTradeCounters(
   const addCounter = (input: {
     kind: HotSeatTradeCounter['kind'];
     proposal: TradeProposal;
-    reason: string;
   }): void => {
     const canonical = `${input.kind}:${proposalKey(input.proposal)}`;
     if (seen.has(canonical)) return;
@@ -94,7 +93,6 @@ export function hotSeatLegalTradeCounters(
         userNetGain: userEval.netGain,
         partnerNetGain: partnerEval.netGain,
         summary: `Send ${namesOf(state, counterUser.playerIds, counterUser.assetIds)} for ${namesOf(state, counterPartner.playerIds, counterPartner.assetIds)}.`,
-        reason: input.reason.slice(0, 320),
       }),
     );
   };
@@ -149,7 +147,6 @@ export function hotSeatLegalTradeCounters(
     addCounter({
       kind: 'partner-package',
       proposal: offer.proposal,
-      reason: offer.reason,
     });
     if (counters.length >= maxCounters) return counters;
   }
@@ -195,14 +192,9 @@ export function hotSeatLegalTradeCounters(
             },
       ) as TradeProposal['sides'];
       const nextProposal = tradeProposalSchema.parse({ sides: nextSides });
-      const evalResult = evaluateTradeProposal(index, nextProposal);
-      const partnerEval = evalResult.teams.find((entry) => entry.teamId === partnerSide.teamId);
       addCounter({
         kind: 'add-sweetener',
         proposal: nextProposal,
-        reason: partnerEval?.accepted
-          ? `${partnerName} accepts once ${namesOf(state, extra.kind === 'player' ? [extra.id] : [], extra.kind === 'asset' ? [extra.id] : [])} is added (incoming ${partnerEval.incomingValue.toFixed(1)} vs outgoing ${partnerEval.outgoingValue.toFixed(1)}).`
-          : `${partnerName} still passes.`,
       });
       if (counters.length >= maxCounters) break;
     }
@@ -275,18 +267,9 @@ export function hotSeatLegalTradeCounters(
               },
         ) as TradeProposal['sides'];
         const nextProposal = tradeProposalSchema.parse({ sides: nextSides });
-        const evalResult = evaluateTradeProposal(index, nextProposal);
-        const partnerEval = evalResult.teams.find((entry) => entry.teamId === partnerSide.teamId);
         addCounter({
           kind: 'add-sweetener',
           proposal: nextProposal,
-          reason: partnerEval?.accepted
-            ? `${partnerName} accepts once ${namesOf(
-                state,
-                extras.filter((id) => !assetIdsOf.has(id)),
-                extras.filter((id) => assetIdsOf.has(id)),
-              )} join the package (incoming ${partnerEval.incomingValue.toFixed(1)} vs outgoing ${partnerEval.outgoingValue.toFixed(1)}).`
-            : `${partnerName} still passes.`,
         });
       }
     }

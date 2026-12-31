@@ -68,6 +68,9 @@ export function usageSharePct(
 export function perGameText(total: number, games: number): string {
   return oneDecimal(total / Math.max(1, games));
 }
+export function formatSigned(value: number, digits = 1): string {
+  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
+}
 export function formatMillions(amount: number): string {
   const sign = amount < 0 ? '-' : '';
   const rounded = Math.round(Math.abs(amount) / 100_000);

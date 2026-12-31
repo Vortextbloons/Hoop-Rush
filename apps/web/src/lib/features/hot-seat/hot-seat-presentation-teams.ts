@@ -1,0 +1,97 @@
+import type { HotSeatTeam } from '@hoop-rush/data-contracts';
+import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation-theme.ts';
+
+type TeamLike = Pick<HotSeatTeam, 'teamId' | 'abbreviation' | 'displayName'>;
+type IdentityLike = Pick<HotSeatTeam, 'teamId' | 'abbreviation'>;
+
+function fallbackAbbr(teamId: string, fallbackName = ''): string {
+  const cleaned = fallbackName
+    .replace(/[^A-Za-z]/g, '')
+    .slice(0, 3)
+    .toUpperCase();
+  return cleaned || teamId.slice(0, 3).toUpperCase();
+}
+
+/** Canonical team presentation metadata with the neutral fallback for unknown ids. */
+export function teamMetaOf(teamId: string, team?: TeamLike | null, fallbackName = '') {
+  if (team !== undefined && team !== null) {
+    return {
+      identity: teamIdentityOf(team),
+      abbr: team.abbreviation,
+      name: team.displayName,
+      colors: teamColorsOf(team.teamId),
+    };
+  }
+  const abbreviation = fallbackAbbr(teamId, fallbackName);
+  const colors = teamColorsOf(teamId);
+  return {
+    identity: {
+      teamId: teamId as HotSeatTeam['teamId'],
+      abbreviation,
+      colors,
+    },
+    abbr: abbreviation,
+    name: fallbackName || teamId,
+    colors,
+  };
+}
+
+export function teamMetaFromMap(
+  teamById: ReadonlyMap<string, TeamLike>,
+  teamId: string,
+  fallbackName = '',
+) {
+  return teamMetaOf(teamId, teamById.get(teamId), fallbackName);
+}
+
+export function teamMetaFromList(teams: readonly TeamLike[], teamId: string, fallbackName = '') {
+  return teamMetaOf(
+    teamId,
+    teams.find((team) => team.teamId === teamId),
+    fallbackName,
+  );
+}
+
+export function identityForTeam(teamId: string, team?: IdentityLike | null, fallbackName = '') {
+  if (team !== undefined && team !== null) return teamIdentityOf(team);
+  return {
+    teamId,
+    abbreviation: fallbackAbbr(teamId, fallbackName),
+    colors: teamColorsOf(teamId),
+  };
+}
+
+export function ownerAbbrOf(teamId: string, team?: IdentityLike | null): string {
+  return team?.abbreviation ?? teamId.slice(0, 3).toUpperCase();
+}
+
+export function movementDir(movement: number): 'up' | 'down' | 'flat' {
+  if (movement > 0) return 'up';
+  if (movement < 0) return 'down';
+  return 'flat';
+}
+
+export function movementLabel(movement: number): string {
+  if (movement > 0) return `Jumped ${String(movement)} spot${movement === 1 ? '' : 's'}`;
+  if (movement < 0) return `Slid ${String(Math.abs(movement))} spots`;
+  return 'Held its slot';
+}
+
+export function upsideLabelOf(prospect: {
+  readonly floorOverall: number;
+  readonly ceilingOverall: number;
+}): string {
+  const spread = prospect.ceilingOverall - prospect.floorOverall;
+  if (spread >= 14) return 'Boom-or-bust';
+  if (spread >= 9) return 'High upside';
+  if (spread >= 5) return 'Some upside';
+  return 'Steady floor';
+}
+
+export function gradeToneOf(grade: string): string {
+  if (grade.startsWith('A')) return '#34d399';
+  if (grade.startsWith('B')) return '#a3e635';
+  if (grade.startsWith('C')) return '#fbbf24';
+  if (grade.startsWith('D')) return '#fb923c';
+  return '#f87171';
+}

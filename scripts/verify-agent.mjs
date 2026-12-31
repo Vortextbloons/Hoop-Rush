@@ -1,3 +1,6 @@
+// Agent verify harness flags: --all, --fast, --fresh, --fix, --type-lint/--full,
+// --pkg=<packages>, --base=<ref>, --json [path], and --build (opt-in apps/web
+// production build; default verify/verify:ci skip it because CI has a separate build job).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -10,6 +13,7 @@ const all = args.includes('--all');
 const fast = args.includes('--fast');
 const fresh = args.includes('--fresh');
 const fix = args.includes('--fix');
+const build = args.includes('--build');
 const typeLint = args.includes('--type-lint') || args.includes('--full');
 const pkgFilters = args
   .filter((arg) => arg.startsWith('--pkg='))
@@ -289,7 +293,7 @@ if (fix) {
   await Promise.all(Array.from({ length: testConcurrency }, () => testWorker()));
 
   const webPkg = ordered.find((pkg) => pkg.dir === 'apps/web');
-  if (webPkg?.scripts?.build) {
+  if (build && webPkg?.scripts?.build) {
     await runAsync(
       'apps/web:build',
       ['bun', 'run', 'build'],

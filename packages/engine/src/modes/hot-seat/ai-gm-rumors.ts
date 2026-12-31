@@ -18,10 +18,16 @@ import { _proposalKey, _teamNameOf } from './ai-gm-support.ts';
 import type { HotSeatTradeWindow } from './ai-gm-support.ts';
 import type { _FoundProposal, _MarketCandidate } from './ai-gm-market.ts';
 
-export function _dealSummary(state: HotSeatState, proposal: TradeProposal, reason: string): string {
+export function _dealSummary(
+  state: HotSeatState,
+  proposal: TradeProposal,
+  detail?: string,
+): string {
   const names = proposal.sides.map((side) => _teamNameOf(state, side.teamId));
   const joined = names.join(' + ');
-  return `${joined} agreed: ${reason}`.slice(0, 320);
+  return (
+    detail === undefined ? `${joined} agreed on a deal.` : `${joined} agreed: ${detail}`
+  ).slice(0, 320);
 }
 
 function rumorHeadline(
@@ -155,10 +161,6 @@ export function _maybeCreateIncomingOffer(
     partnerTeamId: offer.partnerTeamId,
     partnerTeamName: partnerName,
     proposal: offer.proposal,
-    reason: `${offer.reason} Timeline fit checked against your direction before the call.`.slice(
-      0,
-      320,
-    ),
     status: 'pending',
     marketWindow: window,
     createdSlot: slot,
@@ -222,7 +224,7 @@ export function _createRumor(
   const detail =
     found === null
       ? `${_teamNameOf(state, candidate.sellerTeamId)} is gauging the market${player === undefined ? '' : ` on ${player.displayName}`}; no framework is real yet.`
-      : `${_teamNameOf(state, candidate.sellerTeamId)} and ${_teamNameOf(state, found.partnerTeamId)} built a real framework${third === null ? '' : ` with ${_teamNameOf(state, third.teamId)} brokering the math`}. ${found.reason}`;
+      : `${_teamNameOf(state, candidate.sellerTeamId)} and ${_teamNameOf(state, found.partnerTeamId)} built a real framework${third === null ? '' : ` with ${_teamNameOf(state, third.teamId)} brokering the math`}.`;
   let rumorId = hotSeatLedgerEntryId(
     state.runSeed,
     'trade-rumor',

@@ -231,6 +231,5 @@ export const tradeOfferSchema = z.object({
   partnerIncomingValue: z.number(),
   partnerOutgoingValue: z.number(),
   partnerAcceptanceThreshold: z.number().positive(),
-  reason: z.string().min(1).max(320),
 });
 export type TradeOffer = z.infer<typeof tradeOfferSchema>;

@@ -5,7 +5,9 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
-  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import { formatSigned, recordLabel } from '#lib/format.js';
+  import { teamColorsOf } from './hot-seat-presentation.js';
+  import { identityForTeam } from './hot-seat-presentation-teams.js';
 
   let {
     run,
@@ -29,29 +31,13 @@
   const userRow = $derived(board.rows.find((row) => row.teamId === run.userTeamId) ?? null);
   const userOdds = $derived(oddsByTeam.get(run.userTeamId) ?? null);
 
-  function identityFor(teamId: string, abbreviation: string) {
-    const team = teamById.get(teamId);
-    if (team !== undefined) return teamIdentityOf(team);
-    return {
-      teamId: teamId as HotSeatTeam['teamId'],
-      abbreviation,
-      colors: teamColorsOf(teamId),
-    };
-  }
-
-  function recordLabel(wins: number, losses: number): string {
-    return `${String(wins)}–${String(losses)}`;
-  }
-
   function winPctLabel(winPct: number): string {
     if (winPct >= 1) return '1.000';
     return `.${String(Math.round(winPct * 1000)).padStart(3, '0')}`;
   }
 
   function signed(value: number, digits = 1): string {
-    if (value === 0) return '0';
-    const text = Math.abs(value).toFixed(digits);
-    return `${value > 0 ? '+' : '−'}${text}`;
+    return value === 0 ? '0' : formatSigned(value, digits);
   }
 
   function streakLabel(streak: number): string | null {
@@ -128,7 +114,7 @@
 
         <span class="hs-power-logo" aria-hidden="true">
           <TeamLogo
-            team={identityFor(row.teamId, row.abbreviation)}
+            team={identityForTeam(row.teamId, teamById.get(row.teamId), row.abbreviation)}
             seasonKey={run.seasonKey}
             size="sm"
           />
@@ -248,7 +234,11 @@
       >
         <span class="hs-you-logo" aria-hidden="true">
           <TeamLogo
-            team={identityFor(userRow.teamId, userRow.abbreviation)}
+            team={identityForTeam(
+              userRow.teamId,
+              teamById.get(userRow.teamId),
+              userRow.abbreviation,
+            )}
             seasonKey={run.seasonKey}
             size="md"
           />

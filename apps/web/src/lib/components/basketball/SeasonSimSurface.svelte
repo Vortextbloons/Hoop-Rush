@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { FastForward, Square } from '@lucide/svelte';
   import Button from '../ui/Button.svelte';
+  import SimActionCluster, { type SimPrimaryAction } from './SimActionCluster.svelte';
   import SeasonCalendar from './SeasonCalendar.svelte';
   import {
     formatSeasonSimStatus,
@@ -26,6 +27,8 @@
     label = 'Season schedule',
     simulating = false,
     simActions = undefined,
+    primaryAction = undefined,
+    primaryPlaceholder = 'Simulate',
     onStop = undefined,
     stopRequested = false,
     stopLabel = 'Pause',
@@ -56,6 +59,13 @@
     label?: string;
     simulating?: boolean;
     simActions?: Snippet | undefined;
+    /**
+     * Structured primary action rendered in the reserved primary slot. Pass
+     * `null` to keep the slot reserved and disabled while no primary action
+     * applies; omit it for the legacy snippet-only layout.
+     */
+    primaryAction?: SimPrimaryAction | null | undefined;
+    primaryPlaceholder?: string;
     onStop?: (() => void) | undefined;
     stopRequested?: boolean;
     stopLabel?: string;
@@ -109,34 +119,42 @@
     </div>
 
     <div class="sim-actions">
-      {#if simulating && onToggleSpeed !== undefined && speedText !== null}
-        <Button
-          size="sm"
-          tone="secondary"
-          class="sim-speed-btn"
-          data-fast={simSpeed === 'fast' ? 'true' : undefined}
-          aria-label="Toggle simulation speed"
-          onclick={() => onToggleSpeed?.()}
-        >
-          <FastForward size={13} aria-hidden="true" />
-          {speedText}
-        </Button>
-      {/if}
-      {#if simulating && onStop !== undefined}
-        <Button
-          tone="danger"
-          size="sm"
-          class="sim-stop-btn"
-          disabled={stopRequested}
-          onclick={() => onStop?.()}
-        >
-          <Square size={11} aria-hidden="true" />
-          {stopRequested ? 'STOPPING' : stopLabel}
-        </Button>
-      {/if}
-      {#if simActions !== undefined}
-        {@render simActions()}
-      {/if}
+      <SimActionCluster
+        primary={primaryAction ?? null}
+        reservePrimary={primaryAction !== undefined}
+        {primaryPlaceholder}
+      >
+        {#snippet utilities()}
+          {#if simulating && onToggleSpeed !== undefined && speedText !== null}
+            <Button
+              size="sm"
+              tone="secondary"
+              class="sim-speed-btn"
+              data-fast={simSpeed === 'fast' ? 'true' : undefined}
+              aria-label="Toggle simulation speed"
+              onclick={() => onToggleSpeed?.()}
+            >
+              <FastForward size={13} aria-hidden="true" />
+              {speedText}
+            </Button>
+          {/if}
+          {#if simulating && onStop !== undefined}
+            <Button
+              tone="danger"
+              size="sm"
+              class="sim-stop-btn"
+              disabled={stopRequested}
+              onclick={() => onStop?.()}
+            >
+              <Square size={11} aria-hidden="true" />
+              {stopRequested ? 'STOPPING' : stopLabel}
+            </Button>
+          {/if}
+          {#if simActions !== undefined}
+            {@render simActions()}
+          {/if}
+        {/snippet}
+      </SimActionCluster>
     </div>
   </header>
 
@@ -247,10 +265,7 @@
   }
 
   .sim-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.375rem;
+    min-width: 0;
   }
 
   .sim-actions :global(.ui-btn) {

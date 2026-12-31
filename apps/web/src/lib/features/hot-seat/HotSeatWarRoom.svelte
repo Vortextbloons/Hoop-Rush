@@ -38,6 +38,8 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import StatGrid from '#lib/components/ui/StatGrid.svelte';
+  import StatTile from '#lib/components/ui/StatTile.svelte';
   import { buildHotSeatCalendar } from './hot-seat-calendar.js';
   import { useHotSeatController } from './hot-seat-context.js';
   import { userRosterOf } from './hot-seat-presentation.js';
@@ -255,39 +257,35 @@
       <Alert tone="danger" title="Game plan not saved">{error}</Alert>
     {/if}
 
-    <dl class="wr-summary" aria-label="Current game plan">
-      <div>
-        <dt>System</dt>
-        <dd>{SCHEME_DEFINITIONS[schemeId].label}</dd>
-        <span>{schemeFits[schemeId]} roster fit</span>
-      </div>
-      <div>
-        <dt>Pre-game prep</dt>
-        <dd>{prepId === '' ? 'Auto (staff choice)' : prepLabel(prepId)}</dd>
-        <span>
-          {prepId === '' ? 'Staff picks the best available look' : 'Locked for the next game'}
-        </span>
-      </div>
-      <div>
-        <dt>Next opponent</dt>
-        <dd>
-          {#if nextOpponent === null}
-            Offseason
-          {:else}
-            {nextOpponent.isHome ? 'vs' : '@'} {nextOpponent.team.abbreviation}
-          {/if}
-        </dd>
-        <span>
-          {#if nextOpponent === null}
-            Prep board unlocks when the next matchup is set
-          {:else if opponentScheme !== null}
-            Likely {SCHEME_DEFINITIONS[opponentScheme.scheme].label} · {opponentScheme.fit} fit
-          {:else}
-            Scouting report
-          {/if}
-        </span>
-      </div>
-    </dl>
+    <StatGrid columns={3} mobile={1} gap="sm" class="wr-summary" aria-label="Current game plan">
+      <StatTile
+        label="System"
+        value={SCHEME_DEFINITIONS[schemeId].label}
+        note={`${schemeFits[schemeId]} roster fit`}
+        size="md"
+        surface="tile"
+      />
+      <StatTile
+        label="Pre-game prep"
+        value={prepId === '' ? 'Auto (staff choice)' : prepLabel(prepId)}
+        note={prepId === '' ? 'Staff picks the best available look' : 'Locked for the next game'}
+        size="md"
+        surface="tile"
+      />
+      <StatTile
+        label="Next opponent"
+        value={nextOpponent === null
+          ? 'Offseason'
+          : `${nextOpponent.isHome ? 'vs' : '@'} ${nextOpponent.team.abbreviation}`}
+        note={nextOpponent === null
+          ? 'Prep board unlocks when the next matchup is set'
+          : opponentScheme !== null
+            ? `Likely ${SCHEME_DEFINITIONS[opponentScheme.scheme].label} · ${opponentScheme.fit} fit`
+            : 'Scouting report'}
+        size="md"
+        surface="tile"
+      />
+    </StatGrid>
 
     <div class="wr-layout">
       <section class="wr-block" aria-label="Team system">
@@ -559,64 +557,28 @@
     color: var(--hs-good);
   }
 
-  .wr-summary {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
-    margin: 0;
-    padding: 0.6rem 0.7rem;
-    border: 1px solid var(--hs-line);
+  .wr-summary :global(.ui-stat[data-surface='tile']) {
+    border-color: var(--hs-line-soft);
     border-radius: var(--hs-radius-sm);
-    background: rgb(9 12 17 / 0.55);
+    background: rgb(9 12 17 / 0.4);
   }
 
-  .wr-summary > div {
-    min-width: 0;
-    padding: 0.2rem 0.55rem;
-    border-left: 2px solid var(--hs-line-soft);
-  }
-
-  .wr-summary > div:first-child {
-    border-left-color: var(--hs-select);
-  }
-
-  .wr-summary dt {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.55rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  .wr-summary dd {
-    margin: 0.15rem 0 0;
+  .wr-summary :global(.ui-stat-value) {
     overflow: hidden;
-    color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
     line-height: 1.1;
     text-overflow: ellipsis;
-    white-space: nowrap;
     text-transform: uppercase;
-  }
-
-  .wr-summary span {
-    display: block;
-    overflow: hidden;
-    margin-top: 0.12rem;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    line-height: 1.35;
-    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .wr-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(15rem, 0.65fr);
-    gap: 0.85rem;
+    gap: 1.1rem;
     align-items: start;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
 
   .wr-block,
@@ -625,16 +587,19 @@
     align-content: start;
     gap: 0.75rem;
     min-width: 0;
-    padding: 0.85rem;
-    border: 1px solid var(--hs-line);
-    border-radius: var(--hs-radius);
-    background:
-      radial-gradient(
-        85% 110% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 10%, transparent) 0%,
-        transparent 62%
-      ),
-      var(--hs-surface-well);
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .wr-block + .wr-scout {
+    padding-left: 1.1rem;
+    border-left: 1px solid var(--hs-line-soft);
+  }
+
+  :global(.wr-panel > .wr-block) {
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
 
   .wr-block-head {
@@ -848,14 +813,6 @@
 
   .wr-scout {
     gap: 0.8rem;
-    border-color: var(--hs-rim-border);
-    background:
-      radial-gradient(
-        90% 110% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim) 16%, transparent) 0%,
-        transparent 60%
-      ),
-      rgb(9 12 17 / 0.68);
   }
 
   .wr-scout-head {
@@ -920,10 +877,8 @@
   .wr-scout-callout {
     display: grid;
     gap: 0.25rem;
-    padding: 0.65rem;
-    border: 1px solid var(--hs-line);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(8 10 14 / 0.55);
+    padding-left: 0.7rem;
+    border-left: 2px solid var(--hs-rim);
   }
 
   .wr-threat-name {
@@ -1086,26 +1041,19 @@
       grid-template-columns: 1fr;
     }
 
+    .wr-block + .wr-scout {
+      padding-left: 0;
+      padding-top: 0.85rem;
+      border-left: 0;
+      border-top: 1px solid var(--hs-line-soft);
+    }
+
     .wr-prep-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
   @media (max-width: 620px) {
-    .wr-summary {
-      grid-template-columns: 1fr;
-    }
-
-    .wr-summary > div {
-      border-left: 0;
-      border-top: 1px solid var(--hs-line-soft);
-      padding: 0.35rem 0.2rem;
-    }
-
-    .wr-summary > div:first-child {
-      border-top: 0;
-    }
-
     .wr-scheme-grid,
     .wr-prep-grid {
       grid-template-columns: 1fr;

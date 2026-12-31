@@ -23,7 +23,7 @@
   } from '#lib/draft-presentation.js';
   import { SLOT_INDEXES, canFillSlot, planPlayerMove } from '#lib/draft-slots.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import PlayerFace from '#lib/components/PlayerFace.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import DraftPoolFilters from '#lib/components/draft/DraftPoolFilters.svelte';
   type IndexRow = PlayersIndexEntry;
@@ -212,7 +212,7 @@
                   ? 'opacity-40 disabled:cursor-not-allowed'
                   : 'hover:bg-surface-2'}"
           >
-            <PlayerFace
+            <PlayerPortrait
               {player}
               {manifest}
               size="md"

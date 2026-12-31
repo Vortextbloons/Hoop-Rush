@@ -79,11 +79,6 @@ export function injuryGamesLabel(health: HotSeatPlayerHealth): string {
   return `Out ${String(games)} ${games === 1 ? 'game' : 'games'}`;
 }
 
-export function injurySummaryLabel(health: HotSeatPlayerHealth): string {
-  const label = health.injuryLabel ?? 'injury';
-  return `${injuryGamesLabel(health)} · ${label}`;
-}
-
 export function healthStatusOf(health: HotSeatPlayerHealth | null | undefined): HealthStatus {
   if ((health?.injuryGamesRemaining ?? 0) > 0) return 'out';
   if (hotSeatRestingForDay(health ?? undefined)) return 'resting';

@@ -3,7 +3,7 @@
   generics="T extends Pick<PeakPlayerSeason, 'playerId' | 'displayName' | 'firstName' | 'lastName' | 'playerExternalId' | 'altIds'>"
 >
   import type { HoopRushManifest, PeakPlayerSeason } from '@hoop-rush/data-contracts';
-  import PlayerFace from './PlayerFace.svelte';
+  import PlayerPortrait from './basketball/PlayerPortrait.svelte';
   import IconButton from './ui/IconButton.svelte';
   import CourtCanvas from './basketball/CourtCanvas.svelte';
   import { SLOT_LABELS } from '#lib/player-positions.js';
@@ -89,7 +89,7 @@
               onclick={() => onmove(player)}
               class="block h-14 w-14 rounded-full border-[3px] border-white/90 bg-[#20242c] shadow-[0_6px_16px_rgba(35,19,5,0.3)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring lg:h-16 lg:w-16"
             >
-              <PlayerFace
+              <PlayerPortrait
                 {player}
                 {manifest}
                 size="court"
