@@ -34,7 +34,10 @@
       data-user={isUser ? 'true' : undefined}
       style={`--row-primary:${meta.colors.primary};--row-secondary:${meta.colors.secondary};`}
     >
-      <span class="hs-lot-result-pick">#{pick.finalPick}</span>
+      <span
+        class="hs-lot-result-pick text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none tabular-nums"
+        >#{pick.finalPick}</span
+      >
       <span class="hs-lot-result-logo">
         <TeamLogo team={meta.identity} seasonKey={run.seasonKey} size="xs" />
       </span>
@@ -54,7 +57,7 @@
         </span>
       </span>
       <span
-        class="hs-lot-result-move"
+        class="hs-lot-result-move inline-flex items-center text-[var(--hs-muted)] font-mono hs-type-label font-bold tabular-nums"
         data-dir={movementDir(pick.movement)}
         aria-label={movementLabel(pick.movement)}
       >
@@ -116,15 +119,6 @@
       rgb(10 13 19 / 0.82);
   }
 
-  .hs-lot-result-pick {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-
   .hs-lot-result-row[data-top='true'] .hs-lot-result-pick {
     color: var(--hs-gold-bright);
   }
@@ -167,14 +161,7 @@
   }
 
   .hs-lot-result-move {
-    display: inline-flex;
-    align-items: center;
     gap: 0.05rem;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
   }
 
   .hs-lot-result-move[data-dir='up'] {

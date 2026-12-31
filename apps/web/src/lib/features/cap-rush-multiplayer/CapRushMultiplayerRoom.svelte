@@ -244,20 +244,17 @@
           />
           {#if activeRound?.status === 'bidding'}
             <Panel padding="none" class="flex flex-wrap items-center justify-end gap-3 p-3">
-              <button
-                type="button"
-                class="min-h-11 rounded-xl border border-primary/40 px-4 text-sm font-bold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+              {@const endEarlyAgreed = (activeRound.endEarlySeats ?? []).includes(seat)}
+              <Button
+                tone={endEarlyAgreed ? 'secondary' : 'primary'}
+                size="sm"
+                class="min-h-11"
                 disabled={controller.busy}
-                onclick={() =>
-                  controller.endAuctionEarly(
-                    activeRound.index,
-                    !(activeRound.endEarlySeats ?? []).includes(seat),
-                  )}
+                onclick={() => controller.endAuctionEarly(activeRound.index, !endEarlyAgreed)}
               >
-                {(activeRound.endEarlySeats ?? []).includes(seat)
-                  ? 'Cancel agreement'
-                  : 'End auction early'} · {activeRound.endEarlySeats?.length ?? 0}/2
-              </button>
+                {endEarlyAgreed ? 'Cancel agreement' : 'End auction early'} ·
+                {activeRound.endEarlySeats?.length ?? 0}/2
+              </Button>
             </Panel>
           {/if}
           <CapRushAuctionBoard

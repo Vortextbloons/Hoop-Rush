@@ -115,20 +115,20 @@
     <div
       role="status"
       class={[
-        'hs-hub-notice flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 text-[0.78rem] leading-snug',
+        'hs-hub-notice flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 hs-type-ui leading-snug',
         controller.notice.tone === 'negative'
           ? 'border-[rgb(239_77_77/0.45)] bg-[rgb(239_77_77/0.1)] text-[#fca5a5]'
           : 'border-[var(--hs-line)] bg-[var(--hs-surface-1)] text-[var(--hs-ink)]',
       ]}
     >
       <span class="min-w-0">{controller.notice.text}</span>
-      <button
-        type="button"
-        class="shrink-0 cursor-pointer rounded-[0.2rem] px-2 py-0.5 text-[0.72rem] font-semibold text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
+      <Button
+        variant="surface"
+        class="shrink-0 cursor-pointer rounded-[0.2rem] px-2 py-0.5 hs-type-label font-semibold text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
         onclick={() => controller.clearNotice()}
       >
         Dismiss
-      </button>
+      </Button>
     </div>
   {/if}
 

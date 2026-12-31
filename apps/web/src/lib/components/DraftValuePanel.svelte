@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type {
     BracketOpponent,
     ContextualPlayerValue,
@@ -116,8 +117,8 @@
           {@const tier = FIT_TIER_META[suggestion.tier]}
           {@const need = FIT_NEED_META[suggestion.primaryNeed]}
           <li data-fit-tier={suggestion.tier}>
-            <button
-              type="button"
+            <Button
+              variant="surface"
               disabled={onSuggestionPick === undefined}
               onclick={() => onSuggestionPick?.(suggestion.playerId)}
               class="flex min-h-11 w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default {rank ===
@@ -174,7 +175,7 @@
                 <span class="h-2 w-2 rounded-full {need.dot}" aria-hidden="true"></span>
                 <span class="sr-only">{need.label}: </span>{formatNetDelta(suggestion.netDelta)}
               </span>
-            </button>
+            </Button>
           </li>
         {/each}
       </ol>

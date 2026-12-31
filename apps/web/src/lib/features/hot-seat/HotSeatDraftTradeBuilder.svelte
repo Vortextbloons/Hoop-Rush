@@ -12,6 +12,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
+  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import Select from '#lib/components/ui/Select.svelte';
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import TradeSalaryTotals from '#lib/components/basketball/trade/TradeSalaryTotals.svelte';
@@ -317,6 +318,20 @@
   const offerBlocked = $derived(
     !readyToOffer || controller.busy || (previewCurrent && preview !== null && !preview.executable),
   );
+  const offerDisabledReason = $derived.by((): string | null => {
+    if (!offerBlocked) return null;
+    if (controller.busy) return 'Trade desk is busy — wait for the current move to finish.';
+    if (partnerId === null) return 'Pick a trade partner before offering.';
+    if (!readyToOffer) {
+      if (!hasPieces && !hasIncoming) return 'Add a player or pick to send, and one to receive.';
+      if (!hasPieces) return 'Add what you are sending to price the package.';
+      return 'Choose what you receive from the partner.';
+    }
+    if (previewCurrent && preview !== null && !preview.executable) {
+      return preview.reasons[0] ?? 'This package will not clear — adjust the pieces.';
+    }
+    return 'Offer unavailable right now.';
+  });
 
   function teamNameOf(teamId: string): string {
     return teamById.get(teamId as FranchiseId)?.displayName ?? abbrOf(teamId);
@@ -472,9 +487,13 @@
 <section class="hs-trade-desk" aria-label="Draft-night pick market and trade builder">
   <header class="hs-trade-desk-head">
     <div class="min-w-0">
-      <p class="hs-trade-desk-kicker">Draft night · Pick market</p>
-      <h3 class="hs-trade-desk-title">Trade for a pick</h3>
-      <p class="hs-trade-desk-copy">
+      <p class="hs-trade-desk-kicker m-0 hs-type-micro font-bold uppercase">
+        Draft night · Pick market
+      </p>
+      <h3 class="hs-trade-desk-title text-[var(--hs-ink)] font-display font-extrabold uppercase">
+        Trade for a pick
+      </h3>
+      <p class="hs-trade-desk-copy text-[var(--hs-muted)] hs-type-label">
         Target a pick from the board, name the position you're after, and see the package priced
         live. Live picks, future firsts, and players can all be moved.
       </p>
@@ -487,81 +506,76 @@
 
   <div class="hs-pick-market">
     <div class="hs-market-bar">
-      <div class="hs-market-tabs" role="group" aria-label="Pick market window">
-        <button
-          type="button"
-          class="hs-market-tab"
-          aria-pressed={marketTab === 'live'}
-          onclick={() => setMarketTab('live')}
-        >
-          This draft
-          <span>{pickMarket.live.length}</span>
-        </button>
-        <button
-          type="button"
-          class="hs-market-tab"
-          aria-pressed={marketTab === 'future'}
-          onclick={() => setMarketTab('future')}
-        >
-          Future picks
-          <span>{pickMarket.future.length}</span>
-        </button>
-      </div>
+      <SegmentedControl
+        label="Pick market window"
+        value={marketTab}
+        onchange={setMarketTab}
+        options={[
+          { value: 'live', label: `This draft · ${pickMarket.live.length}` },
+          { value: 'future', label: `Future picks · ${pickMarket.future.length}` },
+        ]}
+      />
       <div class="hs-market-rounds" role="group" aria-label="Filter pick round">
         {#each ROUND_OPTIONS as option (option.value)}
-          <button
-            type="button"
-            class="hs-market-round"
+          <Button
+            variant="chip"
             aria-pressed={marketRound === option.value}
             onclick={() => (marketRound = option.value)}
           >
             {roundLabel(option.value)}
-          </button>
+          </Button>
         {/each}
       </div>
     </div>
 
     {#if marketTab === 'future' && futureYears.length > 0}
       <div class="hs-market-years" role="group" aria-label="Filter draft year">
-        <span class="hs-market-year-label">Year</span>
-        <button
-          type="button"
-          class="hs-market-round"
+        <span class="hs-market-year-label text-[var(--hs-muted)] hs-type-micro font-bold uppercase"
+          >Year</span
+        >
+        <Button
+          variant="chip"
           aria-pressed={marketYear === 'all'}
           onclick={() => setMarketYear('all')}
         >
           All years
-        </button>
+        </Button>
         {#each futureYears as year (year)}
-          <button
-            type="button"
-            class="hs-market-round"
+          <Button
+            variant="chip"
             aria-pressed={marketYear === year}
             onclick={() => setMarketYear(year)}
           >
             {year}
-          </button>
+          </Button>
         {/each}
       </div>
     {/if}
 
     <div class="hs-market-need">
-      <span class="hs-market-need-label">Draft a…</span>
-      <div class="hs-market-need-pills" role="group" aria-label="Position of need">
+      <span class="hs-market-need-label text-[var(--hs-muted)] hs-type-micro font-bold uppercase"
+        >Draft a…</span
+      >
+      <div
+        class="hs-market-need-pills flex flex-wrap items-center gap-1"
+        role="group"
+        aria-label="Position of need"
+      >
         {#each NEED_OPTIONS as option (option.value)}
-          <button
-            type="button"
-            class="hs-market-need-pill"
+          <Button
+            variant="chip"
             aria-pressed={needPosition === option.value}
             onclick={() => (needPosition = option.value)}
           >
             {option.label}
-          </button>
+          </Button>
         {/each}
       </div>
       {#if needPosition !== 'ALL' && needTargets.length > 0}
         <div class="hs-market-radar" aria-label={`Top available ${needPosition} prospects`}>
-          <span class="hs-market-radar-label">Top available {needPosition}</span>
+          <span class="hs-market-radar-label hs-type-micro font-bold uppercase"
+            >Top available {needPosition}</span
+          >
           {#each needTargets as target, index (target.scouted.prospectId)}
             <span class="hs-market-radar-chip">
               <em>{index + 1}</em>
@@ -571,16 +585,18 @@
           {/each}
         </div>
       {:else if needPosition !== 'ALL'}
-        <span class="hs-market-need-hint">No available {needPosition} prospects on the board.</span>
+        <span class="hs-market-need-hint text-[var(--hs-dim)] hs-type-micro"
+          >No available {needPosition} prospects on the board.</span
+        >
       {:else}
-        <span class="hs-market-need-hint">
+        <span class="hs-market-need-hint text-[var(--hs-dim)] hs-type-micro">
           Pick a position and the market surfaces the top available prospects there.
         </span>
       {/if}
     </div>
 
     {#if marketPicks.length === 0}
-      <p class="hs-market-empty">
+      <p class="hs-market-empty m-0 text-[var(--hs-muted)] hs-type-label text-center">
         {marketTab === 'live'
           ? 'No rival picks match this round filter.'
           : 'No tradeable future picks match these filters.'}
@@ -589,8 +605,8 @@
       <div class="hs-market-grid">
         {#each marketPicks as pick (pick.id)}
           {@const targeted = pickIdIsSelected(pick.id)}
-          <button
-            type="button"
+          <Button
+            variant="surface"
             class="hs-market-pick"
             data-targeted={targeted ? 'true' : undefined}
             style={marketPickStyle(pick)}
@@ -600,11 +616,16 @@
             onclick={() => targetPick(pick)}
           >
             <span class="hs-market-pick-top">
-              <span class="hs-market-pick-badge">{marketPickBadge(pick)}</span>
+              <span
+                class="hs-market-pick-badge text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none whitespace-nowrap"
+                >{marketPickBadge(pick)}</span
+              >
               <span class="hs-market-pick-logo" aria-hidden="true">
                 <TeamLogo team={teamIdentityFor(pick.teamId)} seasonKey={run.seasonKey} size="xs" />
               </span>
-              <span class="hs-market-pick-action">
+              <span
+                class="hs-market-pick-action inline-flex flex-none items-center rounded-full text-[var(--hs-muted)] font-bold whitespace-nowrap"
+              >
                 {#if targeted}
                   <Check size={12} strokeWidth={3} aria-hidden="true" />
                   Targeted
@@ -618,7 +639,7 @@
               <strong>{teamNameOf(pick.teamId)}</strong>
               <span>{marketPickMeta(pick)}</span>
             </span>
-          </button>
+          </Button>
         {/each}
       </div>
     {/if}
@@ -671,19 +692,20 @@
   <div class="hs-trade-columns">
     <section class="hs-trade-column" data-side="send" aria-label="Pieces you send">
       <div class="hs-trade-column-head">
-        <p class="hs-trade-column-title">
+        <p
+          class="hs-trade-column-title m-0 text-[var(--hs-ink)] hs-type-label font-extrabold uppercase whitespace-nowrap"
+        >
           You send <span>{abbrOf(run.userTeamId)}</span>
         </p>
         <div class="hs-trade-quick" role="group" aria-label="Filter your pieces">
           {#each QUICK_FILTERS as option (option.value)}
-            <button
-              type="button"
-              class="hs-trade-quick-pill"
+            <Button
+              variant="chip"
               aria-pressed={sendFilter === option.value}
               onclick={() => (sendFilter = option.value)}
             >
               {option.label}
-            </button>
+            </Button>
           {/each}
         </div>
       </div>
@@ -696,16 +718,14 @@
             onToggle={() => toggleUserPiece(piece)}
           />
         {:else}
-          <div class="hs-trade-empty">
+          <div class="hs-trade-empty grid text-[var(--hs-muted)] hs-type-label text-center">
             <span>
               {allUserPieces.length === 0
                 ? 'No pieces available to send.'
                 : 'No pieces on your side match this filter.'}
             </span>
             {#if allUserPieces.length > 0}
-              <button type="button" class="hs-trade-empty-reset" onclick={resetColumnFilters}>
-                Reset filters
-              </button>
+              <Button size="sm" tone="ghost" onclick={resetColumnFilters}>Reset filters</Button>
             {/if}
           </div>
         {/each}
@@ -714,19 +734,20 @@
 
     <section class="hs-trade-column" data-side="get" aria-label="Pieces you get">
       <div class="hs-trade-column-head">
-        <p class="hs-trade-column-title">
+        <p
+          class="hs-trade-column-title m-0 text-[var(--hs-ink)] hs-type-label font-extrabold uppercase whitespace-nowrap"
+        >
           You get <span>{partnerTeam?.abbreviation ?? '—'}</span>
         </p>
         <div class="hs-trade-quick" role="group" aria-label="Filter partner pieces">
           {#each QUICK_FILTERS as option (option.value)}
-            <button
-              type="button"
-              class="hs-trade-quick-pill"
+            <Button
+              variant="chip"
               aria-pressed={recvFilter === option.value}
               onclick={() => (recvFilter = option.value)}
             >
               {option.label}
-            </button>
+            </Button>
           {/each}
         </div>
       </div>
@@ -739,16 +760,14 @@
             onToggle={() => togglePartnerPiece(piece)}
           />
         {:else}
-          <div class="hs-trade-empty">
+          <div class="hs-trade-empty grid text-[var(--hs-muted)] hs-type-label text-center">
             <span>
               {allPartnerPieces.length === 0
                 ? 'No pieces available from this partner.'
                 : 'No partner pieces match this filter.'}
             </span>
             {#if allPartnerPieces.length > 0}
-              <button type="button" class="hs-trade-empty-reset" onclick={resetColumnFilters}>
-                Reset filters
-              </button>
+              <Button size="sm" tone="ghost" onclick={resetColumnFilters}>Reset filters</Button>
             {/if}
           </div>
         {/each}
@@ -774,9 +793,17 @@
 
       <TradeVerdictBar {verdict} reasons={verdictReasons} pending={previewBusy}>
         {#if rosterAfterText !== null}
-          <p class="hs-trade-verdict-roster">Rosters after: {rosterAfterText}</p>
+          <p class="hs-trade-verdict-roster text-[var(--hs-muted)] hs-type-label tabular-nums">
+            Rosters after: {rosterAfterText}
+          </p>
         {/if}
       </TradeVerdictBar>
+
+      {#if offerDisabledReason !== null}
+        <p class="hs-trade-offer-reason m-0 text-[var(--hs-muted)] hs-type-label" role="status">
+          {offerDisabledReason}
+        </p>
+      {/if}
 
       <div class="hs-trade-actions">
         <Button
@@ -791,9 +818,7 @@
           size="sm"
           tone="primary"
           disabled={offerBlocked}
-          title={previewCurrent && preview !== null && !preview.executable
-            ? (preview.reasons[0] ?? 'Package will not clear')
-            : undefined}
+          title={offerDisabledReason ?? undefined}
           onclick={() => void offerPackage()}
         >
           <Repeat size={13} aria-hidden="true" />
@@ -831,30 +856,20 @@
   }
 
   .hs-trade-desk-kicker {
-    margin: 0;
     color: var(--hs-gold-bright);
-    font-size: 0.67rem;
-    font-weight: 700;
     letter-spacing: 0.065em;
     line-height: 1.2;
-    text-transform: uppercase;
   }
 
   .hs-trade-desk-title {
     margin: 0.16rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.5rem, 2.2vw, 1.95rem);
-    font-weight: 800;
     line-height: 0.95;
-    text-transform: uppercase;
   }
 
   .hs-trade-desk-copy {
     margin: 0.28rem 0 0;
     max-width: 56ch;
-    color: var(--hs-muted);
-    font-size: 0.74rem;
     line-height: 1.45;
   }
 
@@ -913,109 +928,20 @@
     gap: 0.45rem 0.75rem;
   }
 
-  .hs-market-tabs,
   .hs-market-rounds,
   .hs-market-years,
-  .hs-market-need-pills {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem;
-  }
-
   .hs-market-year-label {
     margin-right: 0.1rem;
-    color: var(--hs-muted);
-    font-size: 0.62rem;
-    font-weight: 700;
     letter-spacing: 0.05em;
-    text-transform: uppercase;
   }
 
-  .hs-market-tabs {
-    padding: 0.16rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 0.34rem;
-    background: rgb(5 7 11 / 0.6);
-  }
-
-  .hs-market-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.3rem 0.62rem;
-    border: 0;
-    border-radius: 0.24rem;
-    background: transparent;
-    color: var(--hs-muted);
-    font: inherit;
-    font-size: 0.73rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .hs-market-tab span {
-    padding: 0.02rem 0.32rem;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.09);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-  }
-
-  .hs-market-tab[aria-pressed='true'] {
-    background: var(--hs-select);
-    color: var(--hs-select-ink);
-  }
-
-  .hs-market-tab[aria-pressed='true'] span {
-    background: rgb(9 11 15 / 0.16);
-    color: var(--hs-select-ink);
-  }
-
-  .hs-market-round,
-  .hs-market-need-pill,
-  .hs-trade-quick-pill {
-    padding: 0.26rem 0.52rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.035);
-    color: var(--hs-muted);
-    font: inherit;
+  /* Shared chips at market density (the quick-filter strip goes smaller below). */
+  .hs-market-rounds :global(button.ui-chip),
+  .hs-market-years :global(button.ui-chip),
+  .hs-market-need-pills :global(button.ui-chip) {
+    min-height: 1.75rem;
+    padding: 0.26rem 0.55rem;
     font-size: 0.64rem;
-    font-weight: 700;
-    line-height: 1.2;
-    cursor: pointer;
-    transition:
-      border-color 130ms ease,
-      background-color 130ms ease,
-      color 130ms ease;
-  }
-
-  .hs-market-round:hover,
-  .hs-market-need-pill:hover,
-  .hs-trade-quick-pill:hover {
-    border-color: var(--hs-line-strong);
-    color: var(--hs-ink);
-  }
-
-  .hs-market-round[aria-pressed='true'],
-  .hs-market-need-pill[aria-pressed='true'],
-  .hs-trade-quick-pill[aria-pressed='true'] {
-    border-color: color-mix(in oklab, var(--hs-gold) 62%, transparent);
-    background: color-mix(in oklab, var(--hs-gold) 17%, transparent);
-    color: var(--hs-gold-bright);
-  }
-
-  .hs-market-tab:focus-visible,
-  .hs-market-round:focus-visible,
-  .hs-market-need-pill:focus-visible,
-  .hs-trade-quick-pill:focus-visible,
-  .hs-market-pick:focus-visible,
-  .hs-trade-empty-reset:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 2px;
   }
 
   .hs-market-need {
@@ -1027,16 +953,10 @@
   }
 
   .hs-market-need-label {
-    color: var(--hs-muted);
-    font-size: 0.64rem;
-    font-weight: 700;
     letter-spacing: 0.05em;
-    text-transform: uppercase;
   }
 
   .hs-market-need-hint {
-    color: var(--hs-dim);
-    font-size: 0.66rem;
     line-height: 1.35;
   }
 
@@ -1050,10 +970,7 @@
 
   .hs-market-radar-label {
     color: var(--hs-gold-bright);
-    font-size: 0.62rem;
-    font-weight: 700;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
 
   .hs-market-radar-chip {
@@ -1099,7 +1016,7 @@
     scrollbar-gutter: stable;
   }
 
-  .hs-market-pick {
+  :global(.hs-market-pick) {
     display: grid;
     gap: 0.3rem;
     min-width: 0;
@@ -1114,14 +1031,13 @@
     color: var(--hs-ink);
     font: inherit;
     text-align: left;
-    cursor: pointer;
     transition:
       border-color 130ms ease,
       transform 130ms ease,
       box-shadow 130ms ease;
   }
 
-  .hs-market-pick:hover:not(:disabled) {
+  :global(.hs-market-pick:hover:not(:disabled)) {
     border-color: color-mix(
       in oklab,
       var(--pick-primary, var(--hs-rim)) 62%,
@@ -1130,7 +1046,7 @@
     transform: translateY(-1px);
   }
 
-  .hs-market-pick[data-targeted='true'] {
+  :global(.hs-market-pick[data-targeted='true']) {
     border-color: var(--hs-select);
     background: linear-gradient(
       150deg,
@@ -1142,7 +1058,7 @@
       0 10px 22px -16px color-mix(in oklab, var(--hs-select) 70%, transparent);
   }
 
-  .hs-market-pick:disabled {
+  :global(.hs-market-pick:disabled) {
     opacity: 0.6;
     cursor: not-allowed;
   }
@@ -1155,13 +1071,7 @@
   }
 
   .hs-market-pick-badge {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
     letter-spacing: 0.01em;
-    line-height: 1;
-    white-space: nowrap;
   }
 
   .hs-market-pick-logo {
@@ -1178,28 +1088,21 @@
   }
 
   .hs-market-pick-action {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
     gap: 0.22rem;
     margin-left: auto;
     padding: 0.14rem 0.38rem;
     border: 1px solid rgb(255 255 255 / 0.14);
-    border-radius: 999px;
     background: rgb(6 9 13 / 0.52);
-    color: var(--hs-muted);
     font-size: 0.58rem;
-    font-weight: 700;
     line-height: 1.2;
-    white-space: nowrap;
   }
 
-  .hs-market-pick:hover:not(:disabled) .hs-market-pick-action {
+  :global(.hs-market-pick:hover:not(:disabled)) .hs-market-pick-action {
     border-color: color-mix(in oklab, var(--hs-select) 54%, transparent);
     color: var(--hs-select);
   }
 
-  .hs-market-pick[data-targeted='true'] .hs-market-pick-action {
+  :global(.hs-market-pick[data-targeted='true']) .hs-market-pick-action {
     border-color: var(--hs-select);
     background: var(--hs-select);
     color: var(--hs-select-ink);
@@ -1231,13 +1134,9 @@
   }
 
   .hs-market-empty {
-    margin: 0;
     padding: 0.7rem;
     border: 1px dashed var(--hs-line-soft);
     border-radius: 0.38rem;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
-    text-align: center;
   }
 
   /* Selected target banner. */
@@ -1348,14 +1247,8 @@
   }
 
   .hs-trade-column-title {
-    margin: 0;
-    color: var(--hs-ink);
-    font-size: 0.7rem;
-    font-weight: 800;
     letter-spacing: 0.05em;
     line-height: 1.2;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .hs-trade-column-title span {
@@ -1371,8 +1264,10 @@
     gap: 0.2rem;
   }
 
-  .hs-trade-quick-pill {
-    padding: 0.2rem 0.42rem;
+  /* Quick filters stay a touch smaller than the market chips. */
+  .hs-trade-quick :global(button.ui-chip) {
+    min-height: 1.6rem;
+    padding: 0.2rem 0.45rem;
     font-size: 0.6rem;
   }
 
@@ -1387,28 +1282,12 @@
   }
 
   .hs-trade-empty {
-    display: grid;
     justify-items: center;
     gap: 0.35rem;
     padding: 0.85rem 0.7rem;
     border: 1px dashed var(--hs-line-soft);
     border-radius: 0.36rem;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
     line-height: 1.4;
-    text-align: center;
-  }
-
-  .hs-trade-empty-reset {
-    padding: 0.18rem 0.5rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.05);
-    color: var(--hs-ink);
-    font: inherit;
-    font-size: 0.64rem;
-    font-weight: 700;
-    cursor: pointer;
   }
 
   /* Outcome tray. */
@@ -1440,9 +1319,11 @@
 
   .hs-trade-verdict-roster {
     margin: 0.3rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-trade-offer-reason {
+    line-height: 1.4;
+    text-align: right;
   }
 
   .hs-trade-actions {
@@ -1475,7 +1356,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hs-market-pick {
+    :global(.hs-market-pick) {
       transition: none;
     }
   }

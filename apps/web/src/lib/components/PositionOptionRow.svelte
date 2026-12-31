@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { Snippet } from 'svelte';
   let {
     slotLabel,
@@ -21,8 +22,8 @@
   } = $props();
 </script>
 
-<button
-  type="button"
+<Button
+  variant="surface"
   aria-label={ariaLabel}
   {disabled}
   onclick={onSelect}
@@ -41,4 +42,4 @@
   <span class="flex max-w-[55%] min-w-0 shrink-0 items-center justify-end gap-1.5 text-right">
     {@render trailing()}
   </span>
-</button>
+</Button>

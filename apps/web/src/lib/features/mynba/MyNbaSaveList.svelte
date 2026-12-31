@@ -109,7 +109,9 @@
       <p class="hs-label m-0">Your archive</p>
       <h2 id="mynba-saves-heading" class="hs-heading mt-0.5 mb-0">Saved franchises</h2>
     </div>
-    <span class="fu-save-count">
+    <span
+      class="fu-save-count inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
+    >
       <Archive size={14} aria-hidden="true" />
       {sorted.length}
       {sorted.length === 1 ? 'save' : 'saves'}
@@ -118,27 +120,23 @@
 
   {#if sorted.length > 0}
     <div class="fu-save-filters" role="group" aria-label="Filter saves by game style">
-      <button
-        type="button"
-        class="fu-save-filter"
-        data-selected={kindFilter === 'all' ? 'true' : undefined}
+      <Button
+        variant="chip"
         aria-pressed={kindFilter === 'all'}
         onclick={() => (kindFilter = 'all')}
       >
         All · {sorted.length}
-      </button>
+      </Button>
       {#each MYNBA_KINDS as kind (kind)}
         {@const count = kindCounts.get(kind) ?? 0}
-        <button
-          type="button"
-          class="fu-save-filter"
-          data-selected={kindFilter === kind ? 'true' : undefined}
+        <Button
+          variant="chip"
           aria-pressed={kindFilter === kind}
           disabled={count === 0}
           onclick={() => (kindFilter = kind)}
         >
           {MYNBA_KIND_LABELS[kind]} · {count}
-        </button>
+        </Button>
       {/each}
     </div>
   {/if}
@@ -178,7 +176,9 @@
           data-active={slot.isActive ? 'true' : undefined}
           style={franchiseTeamVars(slot.userTeamId)}
         >
-          <span class="fu-save-watermark" aria-hidden="true">{abbreviation}</span>
+          <span class="fu-save-watermark font-display font-extrabold" aria-hidden="true"
+            >{abbreviation}</span
+          >
           <div
             class="fu-save-logo"
             data-plate={isDarkLogoTeam(slot.userTeamId) ? 'true' : undefined}
@@ -208,9 +208,14 @@
               />
             {:else}
               <div class="fu-save-title-row">
-                <strong class="fu-save-name">{slot.name}</strong>
+                <strong
+                  class="fu-save-name text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate"
+                  >{slot.name}</strong
+                >
                 {#if slot.isActive}
-                  <span class="fu-save-active">
+                  <span
+                    class="fu-save-active inline-flex items-center gap-1 rounded-full hs-type-micro font-bold whitespace-nowrap"
+                  >
                     <Check size={12} strokeWidth={3} aria-hidden="true" /> Active
                   </span>
                 {/if}
@@ -218,13 +223,13 @@
             {/if}
             <div class="fu-save-meta">
               <Badge tone="neutral">{MYNBA_KIND_LABELS[slot.kind]}</Badge>
-              <span class="fu-save-meta-text">
+              <span class="fu-save-meta-text text-[var(--hs-muted)] hs-type-label">
                 {abbreviation} · {slot.seasonKey} · Updated {updatedLabel(slot.updatedAtIso)}
               </span>
             </div>
             {#if slot.phase !== undefined || slot.wins !== undefined || slot.seed !== undefined || slot.seasonIndex !== undefined || statusLabel(slot.status) !== null}
               <div class="fu-save-meta">
-                <span class="fu-save-meta-text">
+                <span class="fu-save-meta-text text-[var(--hs-muted)] hs-type-label">
                   {#if slot.seasonIndex !== undefined}Year {slot.seasonIndex}{/if}
                   {#if slot.phase !== undefined}
                     {#if slot.seasonIndex !== undefined}
@@ -340,18 +345,11 @@
   }
 
   .fu-save-count {
-    display: inline-flex;
-    align-items: center;
     gap: 0.4rem;
     padding: 0.28rem 0.62rem;
     border: 1px solid var(--hs-line);
-    border-radius: 999px;
     background: rgb(243 241 235 / 0.04);
-    color: var(--hs-muted);
-    font-size: 0.72rem;
-    font-weight: 600;
     line-height: 1.2;
-    white-space: nowrap;
   }
 
   .fu-save-count :global(svg) {
@@ -362,39 +360,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
-  }
-
-  .fu-save-filter {
-    padding: 0.32rem 0.68rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.04);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-body);
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .fu-save-filter:hover:not(:disabled) {
-    border-color: var(--hs-line-strong);
-    color: var(--hs-ink);
-  }
-
-  .fu-save-filter:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 2px;
-  }
-
-  .fu-save-filter:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
-  }
-
-  .fu-save-filter[data-selected='true'] {
-    border-color: var(--hs-select);
-    background: color-mix(in oklab, var(--hs-select) 16%, transparent);
-    color: var(--hs-ink);
   }
 
   .fu-saves-state {
@@ -484,9 +449,7 @@
     bottom: -0.25em;
     z-index: 0;
     color: rgb(243 241 235 / 0.045);
-    font-family: var(--hs-font-display);
     font-size: 5.6rem;
-    font-weight: 800;
     letter-spacing: -0.04em;
     line-height: 0.72;
     pointer-events: none;
@@ -540,30 +503,15 @@
 
   .fu-save-name {
     max-width: 100%;
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.2rem, 1.8vw, 1.48rem);
-    font-weight: 800;
-    line-height: 1;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .fu-save-active {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
     padding: 0.16rem 0.45rem;
     border: 1px solid color-mix(in oklab, var(--hs-good) 46%, transparent);
-    border-radius: 999px;
     background: color-mix(in oklab, var(--hs-good) 14%, transparent);
     color: #7ee2a8;
-    font-size: 0.66rem;
-    font-weight: 700;
     line-height: 1.2;
-    white-space: nowrap;
   }
 
   .fu-save-meta {
@@ -575,8 +523,6 @@
   }
 
   .fu-save-meta-text {
-    color: var(--hs-muted);
-    font-size: 0.73rem;
     font-weight: 500;
     line-height: 1.35;
   }

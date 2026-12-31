@@ -227,7 +227,7 @@
         {/snippet}
         {#snippet teamDetail(side, _entry)}
           {@const team = teamForSide(side)}
-          <span class="hs-gc-team">
+          <span class="flex items-center gap-2 min-w-0">
             {#if team !== null}
               <span class={['shrink-0', isDarkLogoTeam(team.teamId) && 'hs-logo-plate']}>
                 <TeamLogo team={teamIdentityOf(team)} {seasonKey} size="sm" eager />
@@ -260,17 +260,26 @@
               </div>
             {/if}
             <div class="hs-gc-final-copy">
-              <span class="hs-gc-final-kicker">Final</span>
-              <strong class="hs-gc-final-title">{final.outcome === 'win' ? 'Win' : 'Loss'}</strong>
+              <span
+                class="hs-gc-final-kicker m-0 text-[var(--hs-muted)] font-mono font-bold uppercase"
+                >Final</span
+              >
+              <strong
+                class="hs-gc-final-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
+                >{final.outcome === 'win' ? 'Win' : 'Loss'}</strong
+              >
               {#if final.notes.length > 0}
-                <span class="hs-gc-final-notes">
+                <span class="hs-gc-final-notes text-[var(--hs-muted)] hs-type-micro">
                   {#each final.notes as note (note)}
                     <em>{note}</em>
                   {/each}
                 </span>
               {/if}
             </div>
-            <strong class="hs-gc-final-score">{final.score}</strong>
+            <strong
+              class="hs-gc-final-score text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums whitespace-nowrap"
+              >{final.score}</strong
+            >
           </section>
         {/key}
       {:else}
@@ -286,17 +295,29 @@
           {#if momentState.moment !== null}
             {#key momentState.moment.id}
               <div class="hs-gc-ticker-row">
-                <span class="hs-gc-ticker-kicker">{momentState.moment.kicker}</span>
-                <strong class="hs-gc-ticker-title">{momentState.moment.title}</strong>
-                <span class="hs-gc-ticker-detail">{momentState.moment.detail}</span>
+                <span class="hs-gc-ticker-kicker font-mono font-bold uppercase"
+                  >{momentState.moment.kicker}</span
+                >
+                <strong
+                  class="m-0 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none uppercase"
+                  >{momentState.moment.title}</strong
+                >
+                <span class="hs-gc-ticker-detail text-[var(--hs-muted)] hs-type-micro"
+                  >{momentState.moment.detail}</span
+                >
               </div>
             {/key}
           {:else}
             <div class="hs-gc-ticker-row">
-              <span class="hs-gc-ticker-kicker">{tickerKicker}</span>
-              <strong class="hs-gc-ticker-title">{tickerTitle}</strong>
+              <span class="hs-gc-ticker-kicker font-mono font-bold uppercase">{tickerKicker}</span>
+              <strong
+                class="m-0 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none uppercase"
+                >{tickerTitle}</strong
+              >
               {#if tickerDetail !== null}
-                <span class="hs-gc-ticker-detail">{tickerDetail}</span>
+                <span class="hs-gc-ticker-detail text-[var(--hs-muted)] hs-type-micro"
+                  >{tickerDetail}</span
+                >
               {/if}
             </div>
           {/if}
@@ -367,12 +388,6 @@
 </div>
 
 <style>
-  .hs-gc-team {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-  }
   .hs-gc-avatar {
     display: grid;
     place-items: center;
@@ -423,24 +438,10 @@
   }
   .hs-gc-ticker-kicker {
     color: var(--hs-rim-text);
-    font-family: var(--hs-font-mono);
     font-size: 0.56rem;
-    font-weight: 700;
     letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-  .hs-gc-ticker-title {
-    margin: 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
   }
   .hs-gc-ticker-detail {
-    color: var(--hs-muted);
-    font-size: 0.62rem;
     line-height: 1.35;
   }
   .hs-gc-ticker[data-kind='run'] {
@@ -517,22 +518,13 @@
     min-width: 0;
   }
   .hs-gc-final-kicker {
-    margin: 0;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
     font-size: 0.56rem;
-    font-weight: 700;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
   .hs-gc-final-title {
     margin: 0.1rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.65rem;
-    font-weight: 800;
     line-height: 0.9;
-    text-transform: uppercase;
   }
   .hs-gc-final[data-outcome='win'] .hs-gc-final-title {
     color: #86efac;
@@ -542,8 +534,6 @@
   }
   .hs-gc-final-notes {
     margin: 0.15rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.62rem;
     line-height: 1.4;
   }
   .hs-gc-final-notes em {
@@ -552,13 +542,7 @@
     font-weight: 700;
   }
   .hs-gc-final-score {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 2rem;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
   .hs-gc-final-confetti {
     position: absolute;

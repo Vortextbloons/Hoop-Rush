@@ -18,14 +18,16 @@
 
 {#if lines.length > 0}
   <div class="trade-cap-lines" aria-label="Payroll before and after this trade">
-    <div class="trade-cap-lines-head" aria-hidden="true">
+    <div class="trade-cap-lines-head font-bold uppercase" aria-hidden="true">
       <span>Payroll</span>
       <span>Before</span>
       <span>After trade</span>
     </div>
     {#each lines as line (line.label)}
       <div class="trade-cap-line">
-        <strong class="trade-cap-line-team">{line.label}</strong>
+        <strong class="trade-cap-line-team hs-type-label font-extrabold truncate"
+          >{line.label}</strong
+        >
         <span class="trade-cap-line-money">
           {formatMoneyForScenario(line.beforeDollars, scenarioId)}
         </span>
@@ -33,7 +35,10 @@
         <span class="trade-cap-line-money trade-cap-line-after">
           {formatMoneyForScenario(line.afterDollars, scenarioId)}
         </span>
-        <span class="trade-cap-line-delta" data-tone={salaryDeltaToneOf(line.deltaDollars)}>
+        <span
+          class="trade-cap-line-delta rounded-full hs-type-micro font-bold tabular-nums whitespace-nowrap"
+          data-tone={salaryDeltaToneOf(line.deltaDollars)}
+        >
           {formatSignedTradeMoney(line.deltaDollars, scenarioId)}
         </span>
       </div>
@@ -64,9 +69,7 @@
   .trade-cap-lines-head {
     color: var(--hs-dim, #8b95a7);
     font-size: 0.58rem;
-    font-weight: 700;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   /* Head labels sit over Team · Before · After; the arrow/delta columns
@@ -76,13 +79,8 @@
   }
 
   .trade-cap-line-team {
-    overflow: hidden;
     color: var(--hs-ink, #f3f1eb);
-    font-size: 0.74rem;
-    font-weight: 800;
     letter-spacing: 0.04em;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .trade-cap-line-money {
@@ -99,20 +97,15 @@
     font-weight: 700;
   }
 
-  .trade-cap-line-arrow {
+  :global(.trade-cap-line-arrow) {
     color: var(--hs-dim, #8b95a7);
   }
 
   .trade-cap-line-delta {
     padding: 0.1rem 0.42rem;
-    border-radius: 999px;
     background: rgb(243 241 235 / 0.08);
     color: var(--hs-muted, #a8b0be);
     font-family: var(--hs-font-mono, ui-monospace, monospace);
-    font-size: 0.66rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   .trade-cap-line-delta[data-tone='increase'] {

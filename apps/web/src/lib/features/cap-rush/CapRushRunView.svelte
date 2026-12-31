@@ -60,14 +60,31 @@
   let selectedBox = $state<CapRushSelectedBox | null>(null);
   let selectedGameNumber = $state<number | null>(null);
   let references = $state.raw<PlayerProfileReferences | null>(null);
+  let referencesError = $state<string | null>(null);
+  let referencesRetry = $state(0);
 
   $effect(() => {
+    void referencesRetry;
     let cancelled = false;
     void loadCapRushProfileReferences()
       .then((loaded) => {
-        if (!cancelled) references = loaded;
+        if (!cancelled) {
+          references = loaded;
+          referencesError = null;
+        }
       })
-      .catch(() => {});
+      .catch((cause: unknown) => {
+        // Profile references only enrich lineup/profile details, but a
+        // silent miss makes every player look detail-less — surface it with
+        // a retry (the loader clears its cache on failure, so retrying
+        // re-loads). Season sim state is unaffected.
+        if (!cancelled) {
+          referencesError =
+            cause instanceof Error && cause.message.length > 0
+              ? cause.message
+              : 'Player profile details could not be loaded.';
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -185,6 +202,21 @@
   padding="md"
   aria-label={inPostseason ? 'Cap Rush postseason' : 'Cap Rush season'}
 >
+  {#if referencesError !== null}
+    <Alert tone="warning" title="Player profile details unavailable" class="mb-4">
+      {referencesError} Heights and profile details are limited; simulating the season is unaffected.
+      {#snippet actions()}
+        <Button
+          size="sm"
+          tone="secondary"
+          class="mt-2 min-h-10 px-3 text-xs font-bold"
+          onclick={() => referencesRetry++}
+        >
+          Retry loading details
+        </Button>
+      {/snippet}
+    </Alert>
+  {/if}
   {#if controller.loading}
     <div class="flex flex-col gap-2">
       <div

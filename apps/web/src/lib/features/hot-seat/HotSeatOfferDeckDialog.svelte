@@ -1,4 +1,5 @@
 <script lang="ts" generics="T">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { Snippet } from 'svelte';
   import { Dialog } from 'bits-ui';
   import { ChevronLeft, ChevronRight } from '@lucide/svelte';
@@ -109,7 +110,10 @@
     <div class="offer-dialog-head">
       <div class="min-w-0">
         <p class="hs-kicker">{kicker}</p>
-        <Dialog.Title><span class="offer-dialog-title">{title}</span></Dialog.Title>
+        <Dialog.Title
+          ><span class="offer-dialog-title font-extrabold uppercase truncate">{title}</span
+          ></Dialog.Title
+        >
         <Dialog.Description class="sr-only">{description}</Dialog.Description>
       </div>
       {#if showBadge}
@@ -147,18 +151,21 @@
           </IconButton>
           <div class="offer-deck-dots" aria-label={dotsLabel}>
             {#each items as dotItem, dotIndex (itemKey(dotItem))}
-              <button
-                type="button"
+              <Button
+                variant="surface"
                 class="offer-deck-dot"
                 data-current={dotIndex === currentIndex ? 'true' : undefined}
                 aria-current={dotIndex === currentIndex ? 'true' : undefined}
                 aria-label={`Show offer ${dotIndex + 1} from ${partnerLabel(dotItem)}`}
                 disabled={cycleLocked}
                 onclick={() => (offerIndex = dotIndex)}
-              ></button>
+              ></Button>
             {/each}
           </div>
-          <span class="offer-deck-counter" aria-live="polite">
+          <span
+            class="offer-deck-counter flex-none hs-type-label font-bold tabular-nums whitespace-nowrap"
+            aria-live="polite"
+          >
             Offer {currentIndex + 1} of {items.length}{#if counterNote}{counterNote}{/if}
           </span>
           <IconButton
@@ -212,15 +219,10 @@
   .offer-dialog-title {
     display: block;
     margin: 0.1rem 0 0;
-    overflow: hidden;
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: clamp(1.45rem, 3vw, 1.9rem);
-    font-weight: 800;
     letter-spacing: 0.01em;
     line-height: 0.95;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .offer-dialog-scope {
@@ -251,7 +253,7 @@
     min-width: 0;
   }
 
-  .offer-deck-dot {
+  :global(.offer-deck-dot) {
     flex: none;
     width: 0.55rem;
     height: 0.55rem;
@@ -262,32 +264,27 @@
     cursor: pointer;
   }
 
-  .offer-deck-dot:hover:not(:disabled) {
+  :global(.offer-deck-dot:hover:not(:disabled)) {
     background: rgb(255 218 70 / 0.45);
   }
 
-  .offer-deck-dot[data-current='true'] {
+  :global(.offer-deck-dot[data-current='true']) {
     background: var(--trade-gold, #ffda46);
     box-shadow: 0 0 10px -2px rgb(255 218 70 / 0.8);
   }
 
-  .offer-deck-dot:focus-visible {
+  :global(.offer-deck-dot:focus-visible) {
     outline: 2px solid var(--trade-gold, #ffda46);
     outline-offset: 2px;
   }
 
-  .offer-deck-dot:disabled {
+  :global(.offer-deck-dot:disabled) {
     opacity: 0.45;
     cursor: not-allowed;
   }
 
   .offer-deck-counter {
-    flex: none;
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.74rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   :global(.hs-offer-state) {

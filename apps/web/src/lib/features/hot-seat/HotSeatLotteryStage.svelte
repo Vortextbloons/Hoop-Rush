@@ -15,6 +15,7 @@
     Minus,
     Sparkles,
   } from '@lucide/svelte';
+  import DraftActionBar from '#lib/components/basketball/draft/DraftActionBar.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import CeremonyControls from '#lib/components/screens/CeremonyControls.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -515,35 +516,35 @@
       <div class="hs-lot-tags">
         {#if drawingPick !== null}
           {#if drawingPick === 1}
-            <span class="hs-lot-tag" data-tone="gold">
+            <span class="ui-draft-badge" data-tone="gold">
               <Sparkles size={12} aria-hidden="true" />
               No. 1 overall
             </span>
           {:else if drawingPick <= 4}
-            <span class="hs-lot-tag">Top-four pick</span>
+            <span class="ui-draft-badge">Top-four pick</span>
           {:else}
-            <span class="hs-lot-tag">Lottery pick</span>
+            <span class="ui-draft-badge">Lottery pick</span>
           {/if}
-          <span class="hs-lot-tag">Pick {drawingPick} of {total}</span>
+          <span class="ui-draft-badge">Pick {drawingPick} of {total}</span>
         {:else if spotlight !== null}
           {#if spotlight.finalPick === 1}
-            <span class="hs-lot-tag" data-tone="gold">
+            <span class="ui-draft-badge" data-tone="gold">
               <Sparkles size={12} aria-hidden="true" />
               Lottery winner
             </span>
           {:else if spotlight.finalPick <= 4}
-            <span class="hs-lot-tag">Top-four pick</span>
+            <span class="ui-draft-badge">Top-four pick</span>
           {:else}
-            <span class="hs-lot-tag">Lottery pick</span>
+            <span class="ui-draft-badge">Lottery pick</span>
           {/if}
           {#if spotlightIsUserPick}
-            <span class="hs-lot-tag" data-tone="you">Your pick</span>
+            <span class="ui-draft-badge" data-tone="you">Your pick</span>
           {:else if spotlightIsUserFranchise}
-            <span class="hs-lot-tag" data-tone="you">Your franchise</span>
+            <span class="ui-draft-badge" data-tone="you">Your franchise</span>
           {/if}
         {:else}
-          <span class="hs-lot-tag">{total} teams</span>
-          <span class="hs-lot-tag">4 top picks</span>
+          <span class="ui-draft-badge">{total} teams</span>
+          <span class="ui-draft-badge">4 top picks</span>
         {/if}
       </div>
     </div>
@@ -551,7 +552,7 @@
     <div class="hs-lot-actions">
       {#if !complete}
         <div class="hs-lot-actions-copy">
-          <span class="hs-lot-actions-label">
+          <span class="hs-lot-actions-label hs-type-ui font-bold">
             {drawingPick !== null
               ? `Pick #${drawingPick} is on the clock`
               : autoRunning
@@ -588,22 +589,31 @@
         />
       {:else}
         <div class="hs-lot-actions-copy">
-          <span class="hs-lot-actions-label">Final order locked</span>
+          <span class="hs-lot-actions-label hs-type-ui font-bold">Final order locked</span>
           <span class="hs-lot-actions-hint">
             All {total} picks are set. Review the final lottery order, then meet the class.
           </span>
         </div>
-        <div class="hs-lot-actions-buttons">
-          <span class="hs-lot-done-chip">
-            <Check size={14} strokeWidth={3} aria-hidden="true" />
-            All {total} picks set
-          </span>
-          <Button tone="secondary" size="md" onclick={onresults}>View results</Button>
-          <Button tone="primary" size="md" onclick={oncontinue}>
-            Meet the top five
-            <ArrowRight size={15} aria-hidden="true" />
-          </Button>
-        </div>
+        {#snippet continueIcon()}
+          <ArrowRight size={15} aria-hidden="true" />
+        {/snippet}
+        <DraftActionBar
+          primary={{
+            label: 'Meet the top five',
+            icon: continueIcon,
+            onclick: oncontinue,
+          }}
+        >
+          {#snippet leading()}
+            <span class="ui-draft-badge" data-tone="good">
+              <Check size={14} strokeWidth={3} aria-hidden="true" />
+              All {total} picks set
+            </span>
+          {/snippet}
+          {#snippet utilities()}
+            <Button tone="secondary" size="sm" onclick={onresults}>View results</Button>
+          {/snippet}
+        </DraftActionBar>
       {/if}
     </div>
 
@@ -612,12 +622,12 @@
         {#key drawingPick}
           <div class="hs-lot-draw">
             <div class="hs-lot-draw-copy">
-              <p class="hs-lot-kicker">The envelope draw</p>
-              <div class="hs-lot-draw-title">
+              <p class="hs-lot-kicker m-0 hs-type-label font-bold uppercase">The envelope draw</p>
+              <div class="hs-lot-draw-title flex gap-2 font-display uppercase">
                 <span>Pick</span>
                 <strong>#{drawingPick}</strong>
               </div>
-              <p class="hs-lot-draw-status">
+              <p class="hs-lot-draw-status flex items-center font-display font-bold uppercase">
                 <span class="hs-lot-draw-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                 Opening the envelope
               </p>
@@ -641,8 +651,14 @@
               <span class="hs-lot-draw-ring" data-ring="2"></span>
               <span class="hs-lot-draw-ring" data-ring="3"></span>
               <div class="hs-lot-draw-envelope">
-                <span class="hs-lot-envelope-seal">{draftYear}</span>
-                <span class="hs-lot-draw-envelope-year">NBA Draft Lottery</span>
+                <span
+                  class="hs-lot-envelope-seal grid place-items-center rounded-full font-display hs-type-body font-extrabold leading-none"
+                  >{draftYear}</span
+                >
+                <span
+                  class="hs-lot-draw-envelope-year font-display hs-type-label font-extrabold uppercase whitespace-nowrap"
+                  >NBA Draft Lottery</span
+                >
               </div>
             </div>
           </div>
@@ -677,7 +693,9 @@
               </div>
             {/if}
 
-            <span class="hs-lot-watermark" aria-hidden="true">{spotlight.finalPick}</span>
+            <span class="hs-lot-watermark font-display font-extrabold" aria-hidden="true"
+              >{spotlight.finalPick}</span
+            >
             <span class="hs-lot-ghost-logo" aria-hidden="true">
               <TeamLogo team={spotlightIdentity} seasonKey={run.seasonKey} size="hero" />
             </span>
@@ -686,8 +704,12 @@
               <div class="hs-lot-hero">
                 <div class="hs-lot-hero-main">
                   <div class="hs-lot-pickline">
-                    <span class="hs-lot-pickword">Pick</span>
-                    <span class="hs-lot-picknum">#{spotlight.finalPick}</span>
+                    <span class="hs-lot-pickword font-display font-extrabold leading-none uppercase"
+                      >Pick</span
+                    >
+                    <span class="hs-lot-picknum font-display font-extrabold"
+                      >#{spotlight.finalPick}</span
+                    >
                   </div>
                   <div class="hs-lot-team">
                     <span class="hs-lot-team-logo">
@@ -699,7 +721,7 @@
                       />
                     </span>
                     <div class="min-w-0">
-                      <h3 class="hs-lot-team-name">
+                      <h3 class="hs-lot-team-name m-0 font-display font-extrabold uppercase">
                         {teamById.get(spotlight.teamId)?.displayName ?? spotlight.displayName}
                       </h3>
                       {#if spotlightConveyed}
@@ -716,8 +738,10 @@
                 </div>
 
                 <aside class="hs-lot-odds" aria-label="Lottery odds">
-                  <span class="hs-lot-odds-kicker">Pre-lottery slot</span>
-                  <div class="hs-lot-odds-main">
+                  <span class="hs-lot-odds-kicker hs-type-micro font-bold uppercase"
+                    >Pre-lottery slot</span
+                  >
+                  <div class="hs-lot-odds-main flex items-baseline justify-between gap-3">
                     <strong>#{spotlight.preLotterySlot}</strong>
                     <span>entered here</span>
                   </div>
@@ -754,14 +778,19 @@
 
                 {#if spotlightConveyed && spotlightOwnerIdentity !== null}
                   <div class="hs-lot-owner">
-                    <span class="hs-lot-owner-label">Pick owner</span>
+                    <span class="hs-lot-owner-label hs-type-micro font-bold uppercase"
+                      >Pick owner</span
+                    >
                     <span class="hs-lot-owner-logo">
                       <TeamLogo team={spotlightOwnerIdentity} seasonKey={run.seasonKey} size="xs" />
                     </span>
                     <strong>{spotlightOwnerName}</strong>
                   </div>
                 {:else}
-                  <span class="hs-lot-foot-mark" aria-hidden="true">
+                  <span
+                    class="hs-lot-foot-mark font-mono hs-type-micro font-semibold uppercase"
+                    aria-hidden="true"
+                  >
                     Pick {spotlight.finalPick} / {total}
                   </span>
                 {/if}
@@ -772,9 +801,11 @@
       {:else}
         {#key `idle-${draftYear}`}
           <div class="hs-lot-idle">
-            <div class="hs-lot-idle-copy">
-              <p class="hs-lot-kicker">{draftYear} NBA Draft Lottery</p>
-              <h3 class="hs-lot-idle-title">
+            <div class="grid gap-2 min-w-0">
+              <p class="hs-lot-kicker m-0 hs-type-label font-bold uppercase">
+                {draftYear} NBA Draft Lottery
+              </p>
+              <h3 class="hs-lot-idle-title m-0 font-display font-extrabold uppercase">
                 Fourteen envelopes.<br />
                 <span>Four top picks.</span>
               </h3>
@@ -794,7 +825,10 @@
               <div class="hs-lot-fan">
                 {#each [1, 2, 3, 4, 5] as slot (slot)}
                   <div class="hs-lot-envelope" data-slot={slot}>
-                    <span class="hs-lot-envelope-seal">{draftYear}</span>
+                    <span
+                      class="hs-lot-envelope-seal grid place-items-center rounded-full font-display hs-type-body font-extrabold leading-none"
+                      >{draftYear}</span
+                    >
                     <span class="hs-lot-envelope-rule"></span>
                   </div>
                 {/each}
@@ -1055,33 +1089,6 @@
     gap: 0.35rem;
   }
 
-  .hs-lot-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.22rem 0.52rem;
-    border: 1px solid rgb(255 255 255 / 0.2);
-    border-radius: 999px;
-    background: rgb(8 10 15 / 0.55);
-    color: #eef1f7;
-    font-size: 0.67rem;
-    font-weight: 700;
-    line-height: 1.2;
-    backdrop-filter: blur(6px);
-  }
-
-  .hs-lot-tag[data-tone='gold'] {
-    border-color: color-mix(in oklab, var(--hs-gold) 76%, transparent);
-    background: color-mix(in oklab, var(--hs-gold) 24%, rgb(8 10 15 / 0.78));
-    color: var(--hs-gold-bright);
-  }
-
-  .hs-lot-tag[data-tone='you'] {
-    border-color: color-mix(in oklab, var(--hs-rim) 68%, #fff);
-    background: var(--hs-rim);
-    color: var(--hs-rim-ink);
-  }
-
   .hs-lot-body {
     position: relative;
     z-index: 2;
@@ -1092,13 +1099,9 @@
   }
 
   .hs-lot-kicker {
-    margin: 0;
     color: var(--hs-gold-bright);
-    font-size: 0.74rem;
-    font-weight: 700;
     letter-spacing: 0.09em;
     line-height: 1.2;
-    text-transform: uppercase;
   }
 
   /* --------------------------------------------------------------------------
@@ -1114,21 +1117,11 @@
     animation: hs-lot-content-in 520ms var(--hs-ease-out) both;
   }
 
-  .hs-lot-idle-copy {
-    display: grid;
-    gap: 0.5rem;
-    min-width: 0;
-  }
-
   .hs-lot-idle-title {
-    margin: 0;
     color: #fff;
-    font-family: var(--hs-font-display);
     font-size: clamp(2.5rem, 5.5vw, 4.6rem);
-    font-weight: 800;
     line-height: 0.88;
     letter-spacing: -0.02em;
-    text-transform: uppercase;
     text-wrap: balance;
   }
 
@@ -1283,23 +1276,16 @@
     top: 58%;
     left: 50%;
     z-index: 4;
-    display: grid;
-    place-items: center;
     width: 3rem;
     height: 3rem;
     border: 1px solid #7b4e19;
-    border-radius: 999px;
     background: radial-gradient(circle at 34% 28%, #fff2c0 0%, #e3ae49 54%, #8d5a1f 100%);
     box-shadow:
       0 5px 10px -4px rgb(0 0 0 / 0.7),
       inset 0 1px 0 rgb(255 255 255 / 0.5),
       inset 0 0 0 3px rgb(123 78 25 / 0.16);
     color: #3a270c;
-    font-family: var(--hs-font-display);
-    font-size: 0.86rem;
-    font-weight: 800;
     letter-spacing: 0.02em;
-    line-height: 1;
     transform: translate(-50%, -50%);
   }
 
@@ -1341,11 +1327,7 @@
   }
 
   .hs-lot-draw-title {
-    display: flex;
     align-items: flex-start;
-    gap: 0.5rem;
-    font-family: var(--hs-font-display);
-    text-transform: uppercase;
   }
 
   .hs-lot-draw-title span {
@@ -1368,17 +1350,12 @@
   }
 
   .hs-lot-draw-status {
-    display: flex;
-    align-items: center;
     gap: 0.55rem;
     margin: 0.25rem 0 0;
     color: #fff;
-    font-family: var(--hs-font-display);
     font-size: clamp(1.15rem, 2.1vw, 1.6rem);
-    font-weight: 700;
     letter-spacing: 0.045em;
     line-height: 1.1;
-    text-transform: uppercase;
   }
 
   .hs-lot-draw-dots {
@@ -1541,12 +1518,7 @@
     left: 50%;
     z-index: 4;
     color: rgb(58 39 12 / 0.72);
-    font-family: var(--hs-font-display);
-    font-size: 0.68rem;
-    font-weight: 800;
     letter-spacing: 0.14em;
-    text-transform: uppercase;
-    white-space: nowrap;
     transform: translateX(-50%);
   }
 
@@ -1568,9 +1540,7 @@
     right: 3%;
     z-index: 0;
     color: rgb(255 255 255 / 0.055);
-    font-family: var(--hs-font-display);
     font-size: clamp(15rem, 32vw, 28rem);
-    font-weight: 800;
     letter-spacing: -0.06em;
     line-height: 0.72;
     pointer-events: none;
@@ -1640,19 +1610,13 @@
   .hs-lot-pickword {
     padding-top: clamp(0.45rem, 0.9vw, 0.9rem);
     color: rgb(255 255 255 / 0.64);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.25rem, 2.1vw, 1.9rem);
-    font-weight: 800;
     letter-spacing: 0.07em;
-    line-height: 1;
-    text-transform: uppercase;
   }
 
   .hs-lot-picknum {
     color: #fff;
-    font-family: var(--hs-font-display);
     font-size: clamp(5.6rem, 11.5vw, 10rem);
-    font-weight: 800;
     letter-spacing: -0.045em;
     line-height: 0.76;
     text-shadow: 0 16px 44px rgb(0 0 0 / 0.5);
@@ -1698,14 +1662,10 @@
   }
 
   .hs-lot-team-name {
-    margin: 0;
     color: #fff;
-    font-family: var(--hs-font-display);
     font-size: clamp(2.1rem, 4.5vw, 4rem);
-    font-weight: 800;
     letter-spacing: -0.015em;
     line-height: 0.88;
-    text-transform: uppercase;
     text-wrap: balance;
     text-shadow: 0 8px 26px rgb(0 0 0 / 0.5);
   }
@@ -1736,17 +1696,7 @@
 
   .hs-lot-odds-kicker {
     color: rgb(240 243 249 / 0.64);
-    font-size: 0.6rem;
-    font-weight: 700;
     letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  .hs-lot-odds-main {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
   }
 
   .hs-lot-odds-main strong {
@@ -1857,10 +1807,7 @@
 
   .hs-lot-owner-label {
     color: rgb(240 243 249 / 0.64);
-    font-size: 0.62rem;
-    font-weight: 700;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   .hs-lot-owner-logo {
@@ -1876,11 +1823,7 @@
 
   .hs-lot-foot-mark {
     color: rgb(240 243 249 / 0.56);
-    font-family: var(--hs-font-mono);
-    font-size: 0.65rem;
-    font-weight: 600;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
 
   /* Reveal burst layer */
@@ -2009,20 +1952,11 @@
 
   .hs-lot-actions-label {
     color: #f5f7fb;
-    font-size: 0.76rem;
-    font-weight: 700;
   }
 
   .hs-lot-actions-hint {
     color: rgb(240 243 249 / 0.66);
     font-size: 0.7rem;
-  }
-
-  .hs-lot-actions-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
   }
 
   .hs-lot-actions :global(.hs-lot-ceremony) {
@@ -2042,19 +1976,6 @@
       .ui-ceremony-controls-row > .ui-ceremony-controls-cluster:first-child > .ui-btn:first-child
     ) {
     display: none;
-  }
-
-  .hs-lot-done-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.35rem 0.65rem;
-    border: 1px solid rgb(46 201 113 / 0.45);
-    border-radius: 999px;
-    background: rgb(46 201 113 / 0.12);
-    color: #86efac;
-    font-size: 0.72rem;
-    font-weight: 700;
   }
 
   :global(.hs-lottery-notes) {
@@ -2448,12 +2369,6 @@
       padding: 0.8rem 0.95rem;
       align-items: flex-start;
     }
-    .hs-lot-actions-buttons {
-      width: 100%;
-    }
-    .hs-lot-actions-buttons :global(button) {
-      flex: 1 1 auto;
-    }
     .hs-lot-actions :global(.hs-lot-ceremony) {
       flex-basis: 100%;
       max-width: none;
@@ -2473,16 +2388,6 @@
     }
     .hs-lot-picknum {
       font-size: clamp(5rem, 27vw, 7rem);
-    }
-    .hs-lot-actions-buttons :global(button) {
-      flex: 1 1 100%;
-    }
-    .hs-lot-actions-buttons {
-      flex-direction: column;
-      align-items: stretch;
-    }
-    .hs-lot-done-chip {
-      justify-content: center;
     }
   }
 

@@ -41,17 +41,19 @@
   class="hs-phase-desk hs-glass hs-glass-rim"
   aria-label={`${phaseLabel(run.phase)} command desk`}
 >
-  <span class="hs-phase-ghost" aria-hidden="true">{currentStep}</span>
+  <span class="hs-phase-ghost font-display font-extrabold" aria-hidden="true">{currentStep}</span>
   <div class="hs-phase-copy">
     <p class="hs-label text-[var(--hs-rim-text)]">
       {run.seasonKey} · {clockLabelForRun(run, variant)} · {team.abbreviation}
     </p>
-    <h2 class="hs-phase-title">{phaseLabel(run.phase)}</h2>
+    <h2 class="hs-phase-title m-0 font-display font-extrabold uppercase">
+      {phaseLabel(run.phase)}
+    </h2>
 
     {#key `${run.phase}:${draftCompletePending ? 'draft-done' : 'phase'}`}
       <div class="hs-enter-fast grid content-start gap-[0.72rem]">
         {#if draftCompletePending}
-          <p class="hs-phase-body">
+          <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
             Every draft pick is complete. Advance directly into the offseason desk to decide team
             options, pitch extensions, and bid in free agency.
           </p>
@@ -70,7 +72,7 @@
             </Button>
           </div>
         {:else if run.phase === 'lottery-and-draft'}
-          <p class="hs-phase-body">
+          <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
             Reveal the draft lottery, spend up to 3 private workouts on prospects, and draft the
             next cornerstone piece for {team.displayName}.
           </p>
@@ -80,7 +82,7 @@
             </Button>
           </div>
         {:else if run.phase === 'options-extensions-fa'}
-          <p class="hs-phase-body">
+          <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
             Decide team options, pitch early extensions, work trades, and compete across three free
             agency waves.
           </p>
@@ -93,7 +95,7 @@
             </Button>
           </div>
         {:else if run.phase === 'progression-and-retirements'}
-          <p class="hs-phase-body">
+          <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
             Process player growth, aging curves, and league retirements before rolling the calendar
             into the next season.
           </p>
@@ -112,7 +114,7 @@
             </Button>
           </div>
         {:else}
-          <p class="hs-phase-body">
+          <p class="hs-phase-body m-0 text-[var(--hs-muted)] hs-type-subhead">
             {#if ownerPressure}
               Roll the calendar forward to lock this season into the franchise archive and trigger
               the annual ownership review.
@@ -150,9 +152,13 @@
   <div class="hs-phase-side">
     <div class="hs-phase-side-head">
       <span class="hs-label">Season clock</span>
-      <span class="hs-phase-side-count">Phase {currentStep} / {steps.length}</span>
+      <span class="hs-phase-side-count text-[var(--hs-muted)] hs-type-ui font-semibold"
+        >Phase {currentStep} / {steps.length}</span
+      >
     </div>
-    <strong class="hs-phase-side-year">{run.seasonKey.replace('-', '–')}</strong>
+    <strong class="hs-phase-side-year text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
+      >{run.seasonKey.replace('-', '–')}</strong
+    >
     <div class="hs-phase-steps hs-phase-rail">
       <StepIndicator {steps} variant="chips" ariaLabel="Season phase" />
     </div>
@@ -191,9 +197,7 @@
     z-index: 0;
     color: transparent;
     -webkit-text-stroke: 1px color-mix(in oklab, var(--hs-gold) 24%, transparent);
-    font-family: var(--hs-font-display);
     font-size: clamp(10rem, 22vw, 17rem);
-    font-weight: 800;
     line-height: 0.8;
     pointer-events: none;
   }
@@ -215,23 +219,16 @@
   }
 
   .hs-phase-title {
-    margin: 0;
     color: #ffffff;
-    font-family: var(--hs-font-display);
     font-size: clamp(2.6rem, 5.2vw, 4.4rem);
-    font-weight: 800;
     line-height: 0.86;
     letter-spacing: 0.01em;
-    text-transform: uppercase;
     text-shadow: 0 2px 0 rgb(0 0 0 / 0.28);
     text-wrap: balance;
   }
 
   .hs-phase-body {
-    margin: 0;
     max-width: 62ch;
-    color: var(--hs-muted);
-    font-size: 1.02rem;
     line-height: 1.55;
   }
 
@@ -264,20 +261,10 @@
     gap: 0.3rem 0.5rem;
   }
 
-  .hs-phase-side-count {
-    color: var(--hs-muted);
-    font-size: 0.8rem;
-    font-weight: 600;
-  }
-
   .hs-phase-side-year {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(2.9rem, 4.8vw, 3.9rem);
-    font-weight: 800;
     line-height: 0.86;
     letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
   }
 
   .hs-phase-steps {

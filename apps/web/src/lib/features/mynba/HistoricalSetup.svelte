@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { ArrowRight, ShieldCheck } from '@lucide/svelte';
+  import DraftActionBar from '#lib/components/basketball/draft/DraftActionBar.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -100,15 +100,15 @@
           <div class="grid min-w-0 content-center gap-3.5">
             <div class="flex flex-wrap items-center gap-1.5">
               <Badge tone="accent">Historical challenge</Badge>
-              <span class="font-mono text-[0.6875rem] font-bold tracking-[0.08em] text-white/70">
+              <span class="font-mono hs-type-label font-bold tracking-[0.08em] text-white/70">
                 {view.seasonKey}
               </span>
             </div>
 
-            <h3 class="hist-team-name">
+            <h3 class="hist-team-name m-0 font-extrabold uppercase">
               {view.teamName}
             </h3>
-            <p class="hist-directive">
+            <p class="hist-directive font-extrabold uppercase">
               {view.title}
             </p>
             <p class="hist-premise">
@@ -116,15 +116,19 @@
             </p>
 
             <div>
-              <Button
-                tone="primary"
-                loading={controller.busy}
-                disabled={controller.busy}
-                onclick={start}
-              >
-                Start historical season
+              {#snippet startIcon()}
                 <ArrowRight size={16} aria-hidden="true" />
-              </Button>
+              {/snippet}
+              <DraftActionBar
+                align="start"
+                primary={{
+                  label: 'Start historical season',
+                  icon: startIcon,
+                  loading: controller.busy,
+                  disabled: controller.busy,
+                  onclick: start,
+                }}
+              />
             </div>
           </div>
 
@@ -182,12 +186,9 @@
   }
 
   .hist-team-name {
-    margin: 0;
     font-family: var(--font-display, inherit);
     font-size: clamp(2.2rem, 5.5vw, 3.8rem);
-    font-weight: 800;
     line-height: 0.9;
-    text-transform: uppercase;
     color: #e8f532;
     text-shadow: 0 4px 24px rgb(0 0 0 / 0.45);
   }
@@ -196,9 +197,7 @@
     margin: -0.25rem 0 0;
     font-family: var(--font-display, inherit);
     font-size: clamp(1.15rem, 2.4vw, 1.6rem);
-    font-weight: 800;
     line-height: 1.05;
-    text-transform: uppercase;
     color: #fff;
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { Snippet } from 'svelte';
   import TeamLogo from '../TeamLogo.svelte';
   import {
@@ -162,8 +163,8 @@
 {#snippet gameButton(game: SeasonCalendarGame)}
   {@const venue = seasonGameVenue(game)}
   {@const prefix = seasonGameOpponentPrefix(game)}
-  <button
-    type="button"
+  <Button
+    variant="surface"
     class="game"
     data-game-key={game.key}
     data-venue={venue === 'neutral' ? undefined : venue}
@@ -211,7 +212,7 @@
         {#if game.slotLabel}<span class="up">{game.slotLabel}</span>{/if}
       {/if}
     </span>
-  </button>
+  </Button>
 {/snippet}
 
 <div class="cal" data-has-offday={offDay !== null ? 'true' : 'false'} aria-label={label}>
@@ -219,8 +220,8 @@
     <div class="cal-jump" role="group" aria-label="Jump to month">
       {#each months as month (month.key)}
         {@const active = month.key === activeMonthKey}
-        <button
-          type="button"
+        <Button
+          variant="surface"
           class="cal-jump-btn"
           data-active={active ? 'true' : undefined}
           aria-label={`Jump to ${month.label}`}
@@ -230,7 +231,7 @@
           {#if month.meta}
             <span class="cal-jump-meta">{month.meta}</span>
           {/if}
-        </button>
+        </Button>
       {/each}
     </div>
   {/if}
@@ -310,7 +311,7 @@
     scrollbar-width: thin;
   }
 
-  .cal-jump-btn {
+  :global(.cal-jump-btn) {
     display: inline-flex;
     flex: none;
     align-items: baseline;
@@ -328,17 +329,17 @@
       border-color 120ms ease;
   }
 
-  .cal-jump-btn:hover {
+  :global(.cal-jump-btn:hover) {
     background: var(--cal-bg-hover);
     color: var(--cal-ink);
   }
 
-  .cal-jump-btn:focus-visible {
+  :global(.cal-jump-btn:focus-visible) {
     outline: 2px solid var(--cal-lime);
     outline-offset: 1px;
   }
 
-  .cal-jump-btn[data-active='true'] {
+  :global(.cal-jump-btn[data-active='true']) {
     border-color: color-mix(in oklab, var(--cal-lime) 58%, var(--cal-line));
     background: color-mix(in oklab, var(--cal-lime) 14%, var(--cal-bg-elev));
     color: var(--cal-ink);
@@ -437,7 +438,7 @@
     height: 1rem;
   }
 
-  .game {
+  :global(.game) {
     display: grid;
     grid-template-areas: 'date logo opp status';
     grid-template-columns: 3.1rem 1.9rem minmax(0, 1fr) auto;
@@ -454,13 +455,13 @@
     cursor: pointer;
   }
 
-  .game[data-venue='home'] {
+  :global(.game[data-venue='home']) {
     border-left-color: var(--cal-home-bright);
   }
-  .game[data-venue='away'] {
+  :global(.game[data-venue='away']) {
     border-left-color: var(--cal-away-bright);
   }
-  .game[data-next='true'] {
+  :global(.game[data-next='true']) {
     border-left-color: var(--cal-lime);
     background: linear-gradient(
       90deg,
@@ -468,21 +469,21 @@
       var(--cal-bg-elev) 60%
     );
   }
-  .game[data-selected='true'] {
+  :global(.game[data-selected='true']) {
     outline: 2px solid var(--cal-ink);
     outline-offset: -2px;
   }
-  .game[data-preview='true'] {
+  :global(.game[data-preview='true']) {
     box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--cal-lime) 72%, transparent);
   }
-  .game:hover:not(:disabled) {
+  :global(.game:hover:not(:disabled)) {
     filter: brightness(1.14);
   }
-  .game:focus-visible {
+  :global(.game:focus-visible) {
     outline: 2px solid var(--cal-lime);
     outline-offset: 1px;
   }
-  .game:disabled {
+  :global(.game:disabled) {
     cursor: wait;
     opacity: 0.75;
   }
@@ -579,10 +580,10 @@
   }
 
   @media (max-width: 759px) {
-    .cal-jump-btn {
+    :global(.cal-jump-btn) {
       min-height: 2.4rem;
     }
-    .game {
+    :global(.game) {
       min-height: 2.75rem;
     }
     .cal-viewport {
@@ -655,7 +656,7 @@
       gap: 2px;
       min-height: 6.15rem;
     }
-    .game {
+    :global(.game) {
       grid-template-areas:
         'date status'
         'opp logo';
@@ -670,47 +671,47 @@
       background: var(--cal-bg-elev);
       color: var(--cal-ink);
     }
-    .cell-game:has(> .game:nth-child(2)) .game {
+    .cell-game:has(> :global(.game:nth-child(2))) :global(.game) {
       padding: 0.35rem 0.45rem;
     }
-    .cell-game:has(> .game:nth-child(2)) .g-logo {
+    .cell-game:has(> :global(.game:nth-child(2))) .g-logo {
       width: 1.9rem;
       height: 1.9rem;
     }
-    .cell-game:has(> .game:nth-child(2)) .g-logo :global(.team-logo[data-size='lg']) {
+    .cell-game:has(> :global(.game:nth-child(2))) .g-logo :global(.team-logo[data-size='lg']) {
       width: 1.9rem;
       height: 1.9rem;
     }
-    .cell-game:has(> .game:nth-child(2)) .abbr {
+    .cell-game:has(> :global(.game:nth-child(2))) .abbr {
       font-size: 0.95rem;
     }
-    .game[data-venue='home'] {
+    :global(.game[data-venue='home']) {
       background: var(--cal-home);
     }
-    .game[data-venue='away'] {
+    :global(.game[data-venue='away']) {
       background: var(--cal-away);
     }
-    .game[data-next='true'] {
+    :global(.game[data-next='true']) {
       background: var(--cal-home-bright);
       box-shadow: inset 0 0 0 2px var(--cal-lime);
     }
-    .game[data-venue='away'][data-next='true'] {
+    :global(.game[data-venue='away'][data-next='true']) {
       background: var(--cal-away-bright);
     }
-    .game[data-venue]:not([data-venue='home']):not([data-venue='away'])[data-next='true'] {
+    :global(.game[data-venue]:not([data-venue='home']):not([data-venue='away'])[data-next='true']) {
       background: var(--cal-bg-elev);
     }
-    .game:not([data-venue])[data-next='true'] {
+    :global(.game:not([data-venue])[data-next='true']) {
       background: var(--cal-bg-elev);
     }
-    .game[data-result='win'] {
+    :global(.game[data-result='win']) {
       box-shadow: inset 0 -3px 0 var(--cal-good);
     }
-    .game[data-result='loss'] {
+    :global(.game[data-result='loss']) {
       filter: saturate(0.75) brightness(0.88);
       box-shadow: inset 0 -3px 0 var(--cal-bad);
     }
-    .game:focus-visible {
+    :global(.game:focus-visible) {
       outline-offset: -2px;
     }
     .g-date strong {
@@ -767,7 +768,7 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .game[data-pop='true'] {
+    :global(.game[data-pop='true']) {
       animation: season-tile-pop 340ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     @keyframes season-tile-pop {

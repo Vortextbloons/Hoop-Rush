@@ -153,7 +153,7 @@
 </script>
 
 <div
-  class="shop-picker"
+  class="shop-picker grid gap-3 min-w-0"
   style={`--team-primary:${teamColors.primary};--team-secondary:${teamColors.secondary};`}
 >
   <div class="shop-toolbar">
@@ -195,9 +195,11 @@
     >
       {#if kind === 'player'}
         {#if players.length === 0}
-          <p class="shop-browser-note">No players on your roster are available to shop.</p>
+          <p class="shop-browser-note m-0 text-[var(--hs-muted)] hs-type-micro">
+            No players on your roster are available to shop.
+          </p>
         {:else if filteredPlayers.length === 0}
-          <div class="shop-browser-empty">
+          <div class="shop-browser-empty grid text-[var(--hs-muted)] hs-type-micro">
             <strong>No players match</strong>
             <span>Try another name or position filter.</span>
             <Button size="sm" tone="ghost" onclick={clearFilters}>Clear filters</Button>
@@ -228,9 +230,11 @@
           </div>
         {/if}
       {:else if assets.length === 0}
-        <p class="shop-browser-note">No owned picks or swaps are available to shop yet.</p>
+        <p class="shop-browser-note m-0 text-[var(--hs-muted)] hs-type-micro">
+          No owned picks or swaps are available to shop yet.
+        </p>
       {:else if filteredAssets.length === 0}
-        <div class="shop-browser-empty">
+        <div class="shop-browser-empty grid text-[var(--hs-muted)] hs-type-micro">
           <strong>No picks match</strong>
           <span>Try another year, team, or protection.</span>
           <Button size="sm" tone="ghost" onclick={clearFilters}>Clear filters</Button>
@@ -270,11 +274,17 @@
       {#if kind === 'player' && selectedPlayer !== null && selectedPlayerOvr !== null}
         {@const player = selectedPlayer}
         <article class="shop-target-card">
-          <span class="shop-target-watermark" aria-hidden="true">{team.abbreviation}</span>
+          <span class="shop-target-watermark font-display font-extrabold" aria-hidden="true"
+            >{team.abbreviation}</span
+          >
           <header class="shop-target-head">
             <div class="min-w-0">
               <p class="hs-kicker">Selected target</p>
-              <h4 class="shop-target-name">{player.displayName}</h4>
+              <h4
+                class="shop-target-name text-[var(--hs-ink)] font-display font-extrabold uppercase"
+              >
+                {player.displayName}
+              </h4>
               <p class="shop-target-sub">
                 Age {player.age} · Pot {Math.round(player.potentialOverall)}
               </p>
@@ -301,7 +311,7 @@
             </div>
           </div>
 
-          <div class="shop-target-tags">
+          <div class="shop-target-tags flex flex-wrap gap-1">
             <Badge tone="neutral">{player.positions.primary}</Badge>
             {#if selectedPlayerOption !== null}
               <Badge tone="neutral">{selectedPlayerOption}</Badge>
@@ -358,11 +368,17 @@
       {:else if kind === 'draft-asset' && selectedAsset !== null}
         {@const asset = selectedAsset}
         <article class="shop-target-card shop-target-card-pick">
-          <span class="shop-target-watermark" aria-hidden="true">{team.abbreviation}</span>
+          <span class="shop-target-watermark font-display font-extrabold" aria-hidden="true"
+            >{team.abbreviation}</span
+          >
           <header class="shop-target-head">
             <div class="min-w-0">
               <p class="hs-kicker">Selected target</p>
-              <h4 class="shop-target-name">{assetShortLabel(asset, abbrOf)}</h4>
+              <h4
+                class="shop-target-name text-[var(--hs-ink)] font-display font-extrabold uppercase"
+              >
+                {assetShortLabel(asset, abbrOf)}
+              </h4>
               <p class="shop-target-sub">
                 {asset.kind === 'swap' ? 'Pick swap' : 'Draft pick'} · {team.abbreviation} owns
               </p>
@@ -379,8 +395,10 @@
           </header>
 
           <div class="shop-target-pick-hero" aria-hidden="true">
-            <span class="shop-target-pick-year">{asset.draftYear}</span>
-            <span class="shop-target-pick-round">
+            <span class="shop-target-pick-year font-display font-extrabold leading-none"
+              >{asset.draftYear}</span
+            >
+            <span class="shop-target-pick-round text-[var(--hs-muted)] hs-type-ui">
               {asset.round === 1 ? '1st' : '2nd'} round
             </span>
           </div>
@@ -438,11 +456,6 @@
 </div>
 
 <style>
-  .shop-picker {
-    display: grid;
-    gap: 0.75rem;
-    min-width: 0;
-  }
   .shop-toolbar {
     min-width: 0;
   }
@@ -496,19 +509,13 @@
     }
   }
   .shop-browser-note {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.62rem;
     line-height: 1.4;
   }
   .shop-browser-empty {
-    display: grid;
     gap: 0.15rem;
     padding: 0.75rem;
     border: 1px dashed var(--hs-line);
     border-radius: var(--hs-radius-sm);
-    color: var(--hs-muted);
-    font-size: 0.66rem;
   }
   .shop-browser-empty strong {
     color: var(--hs-ink);
@@ -540,9 +547,7 @@
     right: 0.2rem;
     bottom: -0.8rem;
     color: rgb(243 241 235 / 0.05);
-    font-family: var(--hs-font-display);
     font-size: 5rem;
-    font-weight: 800;
     line-height: 0.8;
   }
   .shop-target-head {
@@ -555,12 +560,8 @@
   }
   .shop-target-name {
     margin: 0.1rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.7rem;
-    font-weight: 800;
     line-height: 0.95;
-    text-transform: uppercase;
     text-wrap: balance;
   }
   .shop-target-sub {
@@ -596,11 +597,6 @@
     z-index: 1;
     width: 8.25rem;
     height: 10.5rem;
-  }
-  .shop-target-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
   }
   .shop-target-facts {
     display: grid;
@@ -643,14 +639,7 @@
   }
   .shop-target-pick-year {
     color: var(--hs-gold-bright);
-    font-family: var(--hs-font-display);
     font-size: 2.6rem;
-    font-weight: 800;
-    line-height: 1;
-  }
-  .shop-target-pick-round {
-    color: var(--hs-muted);
-    font-size: 0.78rem;
   }
   .shop-target-action {
     display: grid;

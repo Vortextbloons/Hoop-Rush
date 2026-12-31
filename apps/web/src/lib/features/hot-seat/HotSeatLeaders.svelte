@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
   import { ChevronRight, Info, Trophy } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -19,6 +20,13 @@
     type LeaderValueMode,
   } from './hot-seat-leaders.ts';
   import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import {
+    isRecord,
+    pickEnum,
+    readViewPrefs,
+    viewPrefKey,
+    writeViewPrefs,
+  } from './hot-seat-view-prefs.js';
 
   let {
     run,
@@ -28,9 +36,42 @@
     onTeamSelect: (teamId: string) => void;
   } = $props();
 
-  let scope = $state<LeaderScope>('players');
-  let category = $state<LeaderCategory>('points');
-  let valueMode = $state<LeaderValueMode>('per-game');
+  // View prefs only (scope/category/value mode) — restored across visits,
+  // never part of the run/save.
+  const LEADER_PREFS_KEY = viewPrefKey('leaders');
+  const LEADER_SCOPES: readonly LeaderScope[] = [
+    'players',
+    'rookies',
+    'sophomores',
+    'teams',
+    'games',
+    'records',
+  ];
+  const LEADER_CATEGORIES = Object.keys(LEADER_CATEGORY_META) as LeaderCategory[];
+  const leaderPrefs = readViewPrefs(
+    LEADER_PREFS_KEY,
+    {
+      scope: 'players' as LeaderScope,
+      category: 'points' as LeaderCategory,
+      valueMode: 'per-game' as LeaderValueMode,
+    },
+    (raw) => {
+      if (!isRecord(raw)) return null;
+      return {
+        scope: pickEnum(raw.scope, LEADER_SCOPES, 'players'),
+        category: pickEnum(raw.category, LEADER_CATEGORIES, 'points'),
+        valueMode: pickEnum(raw.valueMode, ['per-game', 'totals'] as const, 'per-game'),
+      };
+    },
+  );
+
+  let scope = $state<LeaderScope>(leaderPrefs.scope);
+  let category = $state<LeaderCategory>(leaderPrefs.category);
+  let valueMode = $state<LeaderValueMode>(leaderPrefs.valueMode);
+
+  $effect(() => {
+    writeViewPrefs(LEADER_PREFS_KEY, { scope, category, valueMode });
+  });
   let profilePlayerId = $state<string | null>(null);
 
   const activeCategory = $derived(resolveLeaderCategory(scope, category));
@@ -171,16 +212,18 @@
 {/snippet}
 
 {#snippet entryRowContent(entry: LeaderBoardEntry)}
-  <span class="hs-leader-rank">{entry.rank}</span>
+  <span class="text-[var(--hs-dim)] font-mono hs-type-label font-bold text-center"
+    >{entry.rank}</span
+  >
   {@render leaderFace(entry, 'hs-leader-face')}
   <span class="hs-leader-id">
     <span class="hs-leader-name">
       <strong>{entry.displayName}</strong>
       {#if entry.isUserTeam}
-        <span class="hs-leader-you">You</span>
+        <span class="hs-leader-you flex-none rounded-full font-extrabold uppercase">You</span>
       {/if}
     </span>
-    <span class="hs-leader-meta">{entry.detail}</span>
+    <span class="hs-leader-meta text-[var(--hs-muted)] hs-type-label truncate">{entry.detail}</span>
     <span class="hs-leader-bar" aria-hidden="true">
       <i style:width={`${entry.barPercent}%`}></i>
     </span>
@@ -212,25 +255,30 @@
 {#snippet spotlightContent(entry: LeaderBoardEntry)}
   <div class="hs-spotlight-copy">
     <div class="hs-spotlight-top">
-      <span class="hs-spotlight-rank">#{entry.rank}</span>
-      <span class="hs-spotlight-cat">{activeMeta.label} · {modeSummary}</span>
+      <span class="hs-spotlight-rank font-mono hs-type-ui font-bold">#{entry.rank}</span>
+      <span class="hs-spotlight-cat text-[var(--hs-muted)] font-semibold"
+        >{activeMeta.label} · {modeSummary}</span
+      >
       {#if entry.isUserTeam}
         <Badge tone="primary">{scope === 'games' ? 'Your team' : 'Your franchise'}</Badge>
       {/if}
     </div>
-    <div class="hs-spotlight-teamline">
+    <div class="hs-spotlight-teamline flex items-center min-w-0 hs-type-label font-semibold">
       <TeamLogo team={teamIdentityFor(entry)} seasonKey={run.seasonKey} size="xs" />
       <span>{entry.teamName}</span>
     </div>
-    <strong class="hs-spotlight-name">{entry.displayName}</strong>
-    <p class="hs-spotlight-detail">{entry.detail}</p>
+    <strong
+      class="hs-spotlight-name overflow-hidden text-[var(--hs-ink)] font-display font-extrabold text-ellipsis uppercase"
+      >{entry.displayName}</strong
+    >
+    <p class="m-0 text-[var(--hs-muted)] hs-type-label truncate">{entry.detail}</p>
     <div class="hs-spotlight-value">
       <strong>{entry.displayValue}</strong>
       <span>{leaderUnit}</span>
     </div>
   </div>
   <div class="hs-spotlight-art" aria-hidden="true">
-    <span class="hs-spotlight-watermark">{entry.teamAbbreviation}</span>
+    <span class="hs-spotlight-watermark font-display font-extrabold">{entry.teamAbbreviation}</span>
     {#if scope === 'teams'}
       <span class="hs-spotlight-logo">
         <TeamLogo team={teamIdentityFor(entry)} seasonKey={run.seasonKey} size="xl" />
@@ -250,7 +298,7 @@
 
 <div class="hs-leaders hs-grid-safe grid w-full min-w-0 gap-4">
   <Panel as="section" padding="md" class="hs-glass hs-leader-controls">
-    <div class="hs-leader-controls-top">
+    <div class="hs-leader-controls-top flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <p class="hs-kicker">League leaders · {run.seasonKey}</p>
         <h3 class="hs-heading m-0 mt-0.5">{scopeHeading}</h3>
@@ -266,14 +314,13 @@
     <div class="hs-leader-controls-row2">
       <div class="ui-chip-strip hs-leader-cats" role="group" aria-label="Stat category">
         {#each categoryKeys as key (key)}
-          <button
-            type="button"
-            class="ui-chip"
+          <Button
+            variant="chip"
             aria-pressed={activeCategory === key}
             onclick={() => selectCategory(key)}
           >
             {LEADER_CATEGORY_META[key].chipLabel}
-          </button>
+          </Button>
         {/each}
       </div>
       <div class="hs-leader-controls-side">
@@ -285,7 +332,7 @@
             options={valueOptions}
           />
         {/if}
-        <span class="hs-leader-note">{board.note}</span>
+        <span class="hs-leader-note text-[var(--hs-dim)] tabular-nums">{board.note}</span>
       </div>
     </div>
   </Panel>
@@ -302,15 +349,15 @@
     <div class="hs-leaders-grid">
       <div class="hs-leader-left">
         {#if canOpenEntry(leader)}
-          <button
-            type="button"
+          <Button
+            variant="surface"
             class="hs-leader-spotlight"
             style={`--team-primary:${teamColorsOf(leader.teamId).primary};--team-secondary:${teamColorsOf(leader.teamId).secondary}`}
             aria-label={entryAriaLabel(leader)}
             onclick={() => openEntry(leader)}
           >
             {@render spotlightContent(leader)}
-          </button>
+          </Button>
         {:else}
           <article
             class="hs-leader-spotlight"
@@ -325,16 +372,22 @@
             <header class="hs-leader-board-head">
               <div>
                 <p class="hs-kicker">Chasing #{leader.rank}</p>
-                <h4 class="hs-leader-board-title">The pursuit</h4>
+                <h4
+                  class="hs-leader-board-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase"
+                >
+                  The pursuit
+                </h4>
               </div>
-              <span class="hs-leader-board-note">{activeMeta.label}</span>
+              <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-semibold"
+                >{activeMeta.label}</span
+              >
             </header>
             <ol class="hs-pursuit-list">
               {#each pursuit as entry (entry.key)}
                 <li>
                   {#if canOpenEntry(entry)}
-                    <button
-                      type="button"
+                    <Button
+                      variant="surface"
                       class="hs-pursuit-row"
                       data-user={entry.isUserTeam ? 'true' : undefined}
                       style={`--team-primary:${teamColorsOf(entry.teamId).primary}`}
@@ -342,7 +395,7 @@
                       onclick={() => openEntry(entry)}
                     >
                       {@render pursuitRowContent(entry)}
-                    </button>
+                    </Button>
                   {:else}
                     <div
                       class="hs-pursuit-row"
@@ -358,7 +411,7 @@
           </Panel>
         {:else}
           <Panel as="section" padding="sm" class="hs-glass hs-pursuit-card">
-            <p class="hs-leader-board-empty">
+            <p class="hs-leader-board-empty m-0 text-[var(--hs-muted)] hs-type-label">
               One qualified leader so far — sim more games to build the chase pack.
             </p>
           </Panel>
@@ -369,22 +422,28 @@
         <header class="hs-leader-board-head">
           <div>
             <p class="hs-kicker">{activeMeta.label}</p>
-            <h4 class="hs-leader-board-title">Top {board.entries.length}</h4>
+            <h4
+              class="hs-leader-board-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase"
+            >
+              Top {board.entries.length}
+            </h4>
           </div>
-          <span class="hs-leader-board-note">{modeSummary}</span>
+          <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-semibold"
+            >{modeSummary}</span
+          >
         </header>
 
         {#if chasers.length === 0}
-          <p class="hs-leader-board-empty">
+          <p class="hs-leader-board-empty m-0 text-[var(--hs-muted)] hs-type-label">
             Only one qualified leader so far — sim more games to build the board.
           </p>
         {:else}
-          <ol class="hs-leader-list">
+          <ol class="hs-leader-list grid m-0 p-0 list-none">
             {#each chasers as entry (entry.key)}
               <li>
                 {#if canOpenEntry(entry)}
-                  <button
-                    type="button"
+                  <Button
+                    variant="surface"
                     class="hs-leader-row"
                     data-user={entry.isUserTeam ? 'true' : undefined}
                     style={`--team-primary:${teamColorsOf(entry.teamId).primary}`}
@@ -392,7 +451,7 @@
                     onclick={() => openEntry(entry)}
                   >
                     {@render entryRowContent(entry)}
-                  </button>
+                  </Button>
                 {:else}
                   <div
                     class="hs-leader-row"
@@ -410,10 +469,12 @@
         {#if board.userBest !== null}
           {@const userBest = board.userBest}
           <footer class="hs-leader-userbest">
-            <span class="hs-userbest-label">Your top {userTeamAbbreviation}</span>
+            <span class="hs-userbest-label text-[var(--hs-dim)] hs-type-micro font-bold uppercase"
+              >Your top {userTeamAbbreviation}</span
+            >
             {#if canOpenEntry(userBest)}
-              <button
-                type="button"
+              <Button
+                variant="surface"
                 class="hs-userbest-link"
                 aria-label={entryAriaLabel(userBest)}
                 onclick={() => openEntry(userBest)}
@@ -421,7 +482,7 @@
                 <strong>#{userBest.rank} {userBest.displayName}</strong>
                 <span>{userBest.displayValue} {leaderUnit}</span>
                 <ChevronRight size={14} aria-hidden="true" />
-              </button>
+              </Button>
             {:else}
               <span class="hs-userbest-line">
                 <strong>#{userBest.rank} {userBest.displayName}</strong>
@@ -431,7 +492,9 @@
           </footer>
         {:else}
           <footer class="hs-leader-userbest">
-            <span class="hs-userbest-label">Your top {userTeamAbbreviation}</span>
+            <span class="hs-userbest-label text-[var(--hs-dim)] hs-type-micro font-bold uppercase"
+              >Your top {userTeamAbbreviation}</span
+            >
             <span class="hs-userbest-line hs-userbest-empty">
               No {userTeamAbbreviation} entry qualifies for this board yet.
             </span>
@@ -440,7 +503,7 @@
       </Panel>
     </div>
 
-    <p class="hs-leader-footnote">
+    <p class="hs-leader-footnote flex m-0 text-[var(--hs-muted)] hs-type-micro">
       <Info size={14} aria-hidden="true" />
       <span>
         {#if scope === 'games'}
@@ -481,13 +544,6 @@
     display: grid;
     gap: 0.7rem;
   }
-  .hs-leader-controls-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
   .hs-leader-controls-top :global(.ui-segmented) {
     max-width: 100%;
     overflow-x: auto;
@@ -513,9 +569,7 @@
     margin-left: auto;
   }
   .hs-leader-note {
-    color: var(--hs-dim);
     font-size: var(--hs-text-label);
-    font-variant-numeric: tabular-nums;
     text-align: right;
   }
   .hs-leaders-grid {
@@ -544,7 +598,7 @@
     display: flex;
     flex: 1;
   }
-  .hs-pursuit-list .hs-pursuit-row {
+  .hs-pursuit-list :global(.hs-pursuit-row) {
     flex: 1;
   }
   @media (min-width: 920px) {
@@ -567,40 +621,20 @@
   }
   .hs-leader-board-title {
     margin: 0.12rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.2rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-  .hs-leader-board-note {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.65rem;
-    font-weight: 600;
   }
   .hs-leader-board-empty {
-    margin: 0;
     padding: 0.55rem 0.15rem;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
   }
   .hs-pursuit-list,
-  .hs-leader-list {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
   .hs-pursuit-list li {
     border-bottom: 1px solid var(--hs-line-soft);
   }
   .hs-pursuit-list li:last-child {
     border-bottom: 0;
   }
-  .hs-pursuit-row,
-  .hs-leader-row {
+  :global(.hs-pursuit-row),
+  :global(.hs-leader-row) {
     display: grid;
     align-items: center;
     width: 100%;
@@ -612,48 +646,41 @@
     text-align: left;
     touch-action: manipulation;
   }
-  .hs-pursuit-row {
+  :global(.hs-pursuit-row) {
     grid-template-columns: 1.5rem 2rem minmax(0, 1fr) auto;
     gap: 0.55rem;
     padding: 0.48rem 0.35rem;
   }
-  .hs-leader-row {
+  :global(.hs-leader-row) {
     grid-template-columns: 1.6rem 2.25rem minmax(0, 1fr) auto 1rem;
     gap: 0.55rem;
     padding: 0.52rem 0.4rem;
     border-bottom: 1px solid var(--hs-line-soft);
   }
-  .hs-leader-list li:last-child .hs-leader-row {
+  .hs-leader-list li:last-child :global(.hs-leader-row) {
     border-bottom: 0;
   }
-  button.hs-pursuit-row,
-  button.hs-leader-row,
-  button.hs-leader-spotlight {
+  :global(button.hs-pursuit-row),
+  :global(button.hs-leader-row),
+  :global(button.hs-leader-spotlight) {
     cursor: pointer;
   }
-  button.hs-pursuit-row:hover,
-  button.hs-leader-row:hover {
+  :global(button.hs-pursuit-row:hover),
+  :global(button.hs-leader-row:hover) {
     background: color-mix(in oklab, var(--team-primary, var(--hs-rim)) 9%, transparent);
   }
-  button.hs-pursuit-row:focus-visible,
-  button.hs-leader-row:focus-visible,
-  button.hs-leader-spotlight:focus-visible,
-  .hs-userbest-link:focus-visible {
+  :global(button.hs-pursuit-row:focus-visible),
+  :global(button.hs-leader-row:focus-visible),
+  :global(button.hs-leader-spotlight:focus-visible),
+  :global(.hs-userbest-link:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: -2px;
   }
-  .hs-leader-row[data-user='true'],
-  .hs-pursuit-row[data-user='true'] {
+  :global(.hs-leader-row[data-user='true']),
+  :global(.hs-pursuit-row[data-user='true']) {
     background: color-mix(in oklab, var(--hs-select) 8%, transparent);
   }
   .hs-pursuit-rank,
-  .hs-leader-rank {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-align: center;
-  }
   .hs-pursuit-face,
   .hs-leader-face {
     display: grid;
@@ -700,12 +727,7 @@
   }
   .hs-pursuit-id span,
   .hs-leader-meta {
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
     line-height: 1.25;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .hs-leader-name {
     display: flex;
@@ -714,15 +736,11 @@
     min-width: 0;
   }
   .hs-leader-you {
-    flex: none;
     padding: 0.08rem 0.32rem;
-    border-radius: 999px;
     background: var(--hs-select);
     color: var(--hs-select-ink);
     font-size: 0.56rem;
-    font-weight: 800;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
   .hs-leader-bar {
     display: block;
@@ -768,7 +786,7 @@
   .hs-leader-chevron-space {
     width: 1rem;
   }
-  .hs-leader-spotlight {
+  :global(.hs-leader-spotlight) {
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(6.4rem, 9.4rem);
@@ -793,7 +811,7 @@
     text-align: left;
     box-shadow: var(--hs-shadow-panel);
   }
-  button.hs-leader-spotlight:hover {
+  :global(button.hs-leader-spotlight:hover) {
     border-color: color-mix(in oklab, var(--team-primary) 64%, var(--hs-line));
   }
   .hs-spotlight-copy {
@@ -812,23 +830,13 @@
   }
   .hs-spotlight-rank {
     color: var(--hs-gold-bright);
-    font-family: var(--hs-font-mono);
-    font-size: 0.78rem;
-    font-weight: 700;
   }
   .hs-spotlight-cat {
-    color: var(--hs-muted);
     font-size: var(--hs-text-label);
-    font-weight: 600;
   }
   .hs-spotlight-teamline {
-    display: flex;
-    align-items: center;
     gap: 0.4rem;
-    min-width: 0;
     color: #d2d6de;
-    font-size: 0.75rem;
-    font-weight: 600;
   }
   .hs-spotlight-teamline span {
     overflow: hidden;
@@ -836,24 +844,10 @@
     white-space: nowrap;
   }
   .hs-spotlight-name {
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.7rem, 3.2vw, 2.5rem);
-    font-weight: 800;
     line-height: 0.92;
     letter-spacing: -0.01em;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
     text-wrap: balance;
-  }
-  .hs-spotlight-detail {
-    margin: 0;
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .hs-spotlight-value {
     display: flex;
@@ -889,9 +883,7 @@
     right: -0.2rem;
     bottom: -0.1rem;
     color: rgb(243 241 235 / 0.06);
-    font-family: var(--hs-font-display);
     font-size: clamp(3.6rem, 6vw, 5.6rem);
-    font-weight: 800;
     line-height: 0.8;
     letter-spacing: -0.04em;
   }
@@ -926,13 +918,9 @@
     border-top: 1px solid var(--hs-line-soft);
   }
   .hs-userbest-label {
-    color: var(--hs-dim);
-    font-size: 0.66rem;
-    font-weight: 700;
     letter-spacing: 0.05em;
-    text-transform: uppercase;
   }
-  .hs-userbest-link {
+  :global(.hs-userbest-link) {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
@@ -950,7 +938,7 @@
     color: var(--hs-muted);
     font-size: 0.72rem;
   }
-  .hs-userbest-link strong,
+  :global(.hs-userbest-link) strong,
   .hs-userbest-line strong {
     color: var(--hs-ink);
   }
@@ -958,12 +946,8 @@
     font-size: 0.68rem;
   }
   .hs-leader-footnote {
-    display: flex;
     align-items: flex-start;
     gap: 0.4rem;
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.66rem;
     line-height: 1.45;
   }
   .hs-leader-footnote :global(svg) {
@@ -971,7 +955,7 @@
     margin-top: 0.12rem;
   }
   @media (max-width: 640px) {
-    .hs-leader-spotlight {
+    :global(.hs-leader-spotlight) {
       grid-template-columns: minmax(0, 1fr) 5.5rem;
       min-height: 12rem;
       padding: 0.8rem 0.75rem;
@@ -986,14 +970,14 @@
       width: 4rem;
       height: 4rem;
     }
-    .hs-leader-row {
+    :global(.hs-leader-row) {
       grid-template-columns: 1.2rem 2rem minmax(0, 1fr) auto 0.9rem;
       gap: 0.4rem;
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .hs-leader-row,
-    .hs-leader-spotlight {
+    :global(.hs-leader-row),
+    :global(.hs-leader-spotlight) {
       animation: none;
     }
   }

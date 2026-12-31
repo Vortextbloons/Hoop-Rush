@@ -318,7 +318,7 @@
                 eager
               />
             </span>
-            <span class="hs-gd-crest-sep">@</span>
+            <span class="text-[var(--hs-dim)] hs-type-micro">@</span>
             <span class={['shrink-0', isDarkLogoTeam(nextHomeTeam.teamId) && 'hs-logo-plate']}>
               <TeamLogo
                 team={teamIdentityOf(nextHomeTeam)}
@@ -417,7 +417,7 @@
 
       {#snippet aboveCalendar()}
         {#if pacing.atLastChance}
-          <div class="hs-gd-deadline" role="status">
+          <div class="hs-gd-deadline grid hs-type-body font-bold" role="status">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <strong
                 class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#fcd34d] uppercase"
@@ -467,7 +467,7 @@
                   {#if selectedUserResult !== null}
                     <div class="mt-0.5 flex flex-wrap items-baseline gap-2">
                       <span
-                        class="hs-gd-last-wl"
+                        class="hs-gd-last-wl inline-grid place-items-center rounded-full font-mono font-extrabold"
                         data-won={selectedUserResult.won ? 'true' : 'false'}
                       >
                         {selectedUserResult.won ? 'WIN' : 'LOSS'}
@@ -573,14 +573,14 @@
                     </Button>
                   {/if}
                 {/if}
-                <button
-                  type="button"
+                <Button
+                  variant="surface"
                   class="hs-gd-close-btn"
                   aria-label="Hide selected game"
                   onclick={() => (inspectorDismissed = true)}
                 >
                   <X size={15} aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -613,7 +613,7 @@
                         <strong class="text-[var(--hs-ink)]">
                           {selectedUserResult.userStandout.displayName}
                         </strong>
-                        <span class="ml-1 font-mono text-[0.7rem] text-[var(--hs-muted)]">
+                        <span class="ml-1 font-mono hs-type-label text-[var(--hs-muted)]">
                           {formatStandout(selectedUserResult.userStandout)}
                         </span>
                       </span>
@@ -623,7 +623,7 @@
                         <strong class="text-[var(--hs-ink)]">
                           {selectedUserResult.oppStandout.displayName}
                         </strong>
-                        <span class="ml-1 font-mono text-[0.7rem] text-[var(--hs-muted)]">
+                        <span class="ml-1 font-mono hs-type-label text-[var(--hs-muted)]">
                           {formatStandout(selectedUserResult.oppStandout)}
                         </span>
                       </span>
@@ -641,7 +641,9 @@
       {/if}
 
       {#snippet footer()}
-        <div class="hs-gd-legend">
+        <div
+          class="hs-gd-legend flex flex-wrap items-center text-[var(--hs-muted)] hs-type-ui font-semibold"
+        >
           <span>
             Deadline
             <strong
@@ -657,13 +659,21 @@
                   : `${String(pacing.gamesLeftToLastChance)}G left`}
             </strong>
           </span>
-          <span class="hs-gd-key"><i style="background:var(--bcast-home,#0d4b8c)"></i>Home</span>
-          <span class="hs-gd-key"><i style="background:var(--bcast-away,#8c1631)"></i>Away</span>
-          <span class="hs-gd-key">
+          <span class="hs-gd-key inline-flex items-center gap-1"
+            ><i style="background:var(--bcast-home,#0d4b8c)"></i>Home</span
+          >
+          <span class="hs-gd-key inline-flex items-center gap-1"
+            ><i style="background:var(--bcast-away,#8c1631)"></i>Away</span
+          >
+          <span class="hs-gd-key inline-flex items-center gap-1">
             <i style="background:transparent;border:2px solid var(--hs-signal)"></i>Next
           </span>
-          <span class="hs-gd-key"><i style="background:var(--hs-good)"></i>W</span>
-          <span class="hs-gd-key"><i style="background:var(--hs-bad)"></i>L</span>
+          <span class="hs-gd-key inline-flex items-center gap-1"
+            ><i style="background:var(--hs-good)"></i>W</span
+          >
+          <span class="hs-gd-key inline-flex items-center gap-1"
+            ><i style="background:var(--hs-bad)"></i>L</span
+          >
         </div>
       {/snippet}
     </SeasonSimSurface>
@@ -821,7 +831,7 @@
             {#if activeSeriesWinnerId !== null}
               {#key `${activeSeries.seriesId}:${activeSeriesWinnerId}`}
                 <span
-                  class="hs-gd-advances"
+                  class="hs-gd-advances flex flex-wrap text-[var(--hs-muted)] hs-type-micro"
                   data-user={activeSeriesWinnerId === run.userTeamId ? 'true' : undefined}
                 >
                   <Badge tone={activeSeriesWinnerId === run.userTeamId ? 'positive' : 'neutral'}>
@@ -848,7 +858,7 @@
             label={`${highTeam.abbreviation} vs ${lowTeam.abbreviation} series results`}
             onselect={(gameNumber) => openPlayoffGameBoxScore(activeSeries, gameNumber)}
           />
-          <p class="m-0 text-[0.7rem] text-[var(--hs-muted)]">
+          <p class="m-0 hs-type-label text-[var(--hs-muted)]">
             Select any game to open its box score.
           </p>
         {/if}
@@ -957,20 +967,13 @@
     align-items: center;
     gap: 0.35rem;
   }
-  .hs-gd-crest-sep {
-    color: var(--hs-dim);
-    font-size: 0.6rem;
-  }
   .hs-gd-deadline {
-    display: grid;
     gap: 0.4rem;
     padding: 0.7rem 0.85rem;
     border: 1px solid color-mix(in oklab, var(--hs-warn) 45%, var(--hs-line));
     border-radius: var(--hs-radius-sm);
     background: rgb(240 168 58 / 0.1);
     color: #fcd34d;
-    font-size: 0.85rem;
-    font-weight: 700;
   }
   .hs-gd :global(.sim-actions .ui-btn) {
     min-height: 2.9rem;
@@ -978,18 +981,7 @@
     font-size: 0.9rem;
   }
   .hs-gd-legend {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     gap: 0.65rem 1rem;
-    color: var(--hs-muted);
-    font-size: 0.8rem;
-    font-weight: 600;
-  }
-  .hs-gd-key {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
   }
   .hs-gd-key i {
     width: 0.5rem;
@@ -998,14 +990,9 @@
     background: var(--hs-surface-3);
   }
   .hs-gd-last-wl {
-    display: inline-grid;
-    place-items: center;
     width: 1.4rem;
     height: 1.4rem;
-    border-radius: 999px;
-    font-family: var(--hs-font-mono);
     font-size: 0.58rem;
-    font-weight: 800;
   }
   .hs-gd-last-wl[data-won='true'] {
     background: rgb(46 201 113 / 0.16);
@@ -1024,7 +1011,7 @@
     border-radius: var(--hs-radius-sm);
     background: var(--hs-surface-well);
   }
-  .hs-gd-close-btn {
+  :global(.hs-gd-close-btn) {
     display: inline-grid;
     place-items: center;
     width: 1.7rem;
@@ -1035,20 +1022,16 @@
     color: var(--hs-muted);
     cursor: pointer;
   }
-  .hs-gd-close-btn:hover {
+  :global(.hs-gd-close-btn:hover) {
     color: var(--hs-ink);
     border-color: var(--hs-line-strong);
   }
-  .hs-gd-close-btn:focus-visible {
+  :global(.hs-gd-close-btn:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: 1px;
   }
   .hs-gd-advances {
-    display: flex;
-    flex-wrap: wrap;
     gap: 0.35rem;
-    color: var(--hs-muted);
-    font-size: 0.64rem;
   }
   .hs-gd-advances[data-user='true'] {
     color: var(--hs-ink);

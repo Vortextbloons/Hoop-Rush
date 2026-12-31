@@ -152,9 +152,13 @@
 >
   {#snippet header()}
     <div class="hs-ar-heading">
-      <p class="hs-ar-kicker">Awards Night recap{isReplay ? ' · Replay' : ''}</p>
+      <p class="hs-ar-kicker m-0 font-mono hs-type-label font-bold uppercase">
+        Awards Night recap{isReplay ? ' · Replay' : ''}
+      </p>
       <Dialog.Title>
-        <span class="hs-ar-title">{seasonKey} honors</span>
+        <span class="hs-ar-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
+          >{seasonKey} honors</span
+        >
       </Dialog.Title>
       <Dialog.Description class="sr-only">
         {seasonKey} award winners, All-Star rosters, and All-League selections.
@@ -178,7 +182,9 @@
         {/if}
       </span>
       <div class="hs-ar-hero-copy">
-        <span class="hs-ar-hero-kicker">
+        <span
+          class="hs-ar-hero-kicker inline-flex items-center font-mono hs-type-label font-bold uppercase"
+        >
           {#if userWonTitle}
             Champions &amp; hardware
           {:else if hasUserHardware}
@@ -187,7 +193,7 @@
             {userTeam.displayName}
           {/if}
         </span>
-        <strong class="hs-ar-hero-title">
+        <strong class="hs-ar-hero-title font-display font-extrabold uppercase truncate">
           {#if hasUserHardware}
             {userTeam.displayName} took home {totalUserHonors} honor{totalUserHonors === 1
               ? ''
@@ -196,7 +202,7 @@
             {seasonKey} honors locked in
           {/if}
         </strong>
-        <span class="hs-ar-hero-meta">
+        <span class="hs-ar-hero-meta text-[var(--hs-muted)] font-mono hs-type-label">
           {winnerSlides.length} major award{winnerSlides.length === 1 ? '' : 's'}
           · {allStarCount} All-Star{allStarCount === 1 ? '' : 's'}
           · {allLeagueCount} All-League selection{allLeagueCount === 1 ? '' : 's'}
@@ -206,7 +212,10 @@
         </span>
       </div>
       {#if hasUserHardware}
-        <span class="hs-ar-hero-tag">{userTeam.abbreviation}</span>
+        <span
+          class="hs-ar-hero-tag inline-flex flex-none items-center hs-type-label font-extrabold uppercase"
+          >{userTeam.abbreviation}</span
+        >
       {/if}
     </div>
 
@@ -225,7 +234,10 @@
               <strong>{row.displayName}</strong>
               <span class="hs-ar-user-labels">
                 {#each row.labels as label (label)}
-                  <span class="hs-ar-chip">{label}</span>
+                  <span
+                    class="hs-ar-chip inline-flex items-center font-mono hs-type-micro font-bold uppercase"
+                    >{label}</span
+                  >
                 {/each}
               </span>
             </li>
@@ -253,7 +265,9 @@
                 <TeamLogo team={meta.identity} {seasonKey} size="xs" />
               </span>
               <span class="hs-ar-winner-copy">
-                <span class="hs-ar-winner-award">
+                <span
+                  class="hs-ar-winner-award inline-flex items-center gap-1 font-mono hs-type-micro font-bold uppercase truncate"
+                >
                   {#if slide.isFinalsMvp}
                     <Trophy size={11} aria-hidden="true" />
                   {:else}
@@ -262,12 +276,18 @@
                   {slide.award.title}
                 </span>
                 <strong>{slide.award.displayName ?? '—'}</strong>
-                <span class="hs-ar-winner-meta" title={compactStatLine(slide.award.statLine, 6)}>
+                <span
+                  class="hs-ar-winner-meta text-[var(--hs-muted)] font-mono hs-type-micro truncate"
+                  title={compactStatLine(slide.award.statLine, 6)}
+                >
                   {meta.abbr} · {compactStatLine(slide.award.statLine)}
                 </span>
               </span>
               {#if slide.isUserTeam}
-                <span class="hs-ar-winner-tag">Your team</span>
+                <span
+                  class="hs-ar-winner-tag inline-flex flex-none items-center hs-type-micro font-extrabold uppercase"
+                  >Your team</span
+                >
               {/if}
             </li>
           {/each}
@@ -305,7 +325,9 @@
     {/if}
 
     {#if !hasAnyHonors}
-      <p class="hs-ar-empty">No awards or honor teams were recorded for the {seasonKey} season.</p>
+      <p class="hs-ar-empty m-0 text-[var(--hs-muted)] hs-type-ui text-center">
+        No awards or honor teams were recorded for the {seasonKey} season.
+      </p>
     {/if}
   </div>
 
@@ -354,25 +376,15 @@
   }
 
   .hs-ar-kicker {
-    margin: 0;
     color: var(--hs-gold-bright);
-    font-family: var(--hs-font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .hs-ar-title {
     display: block;
-    margin: 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.7rem, 4vw, 2.35rem);
-    font-weight: 800;
     line-height: 0.95;
     letter-spacing: -0.01em;
-    text-transform: uppercase;
   }
 
   .hs-ar-scroll {
@@ -424,50 +436,29 @@
   }
 
   .hs-ar-hero-kicker {
-    display: inline-flex;
-    align-items: center;
     gap: 0.35rem;
     color: var(--hs-gold-bright);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
     letter-spacing: 0.07em;
-    text-transform: uppercase;
   }
 
   .hs-ar-hero-title {
-    overflow: hidden;
     color: #fff8e7;
-    font-family: var(--hs-font-display);
     font-size: clamp(1.35rem, 3.2vw, 1.85rem);
-    font-weight: 800;
     line-height: 0.98;
     letter-spacing: 0.01em;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .hs-ar-hero-meta {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.7rem;
     line-height: 1.4;
   }
 
   .hs-ar-hero-tag {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
     margin-left: auto;
     padding: 0.2rem 0.5rem;
     border-radius: 0.2rem;
     background: var(--hs-select);
     color: var(--hs-select-ink);
-    font-size: 0.698rem;
-    font-weight: 800;
     letter-spacing: 0.03em;
-    text-transform: uppercase;
   }
 
   .hs-ar-section {
@@ -541,18 +532,12 @@
   }
 
   .hs-ar-chip {
-    display: inline-flex;
-    align-items: center;
     padding: 0.12rem 0.4rem;
     border: 1px solid color-mix(in oklab, var(--hs-gold) 36%, var(--hs-line-soft));
     border-radius: 0.2rem;
     background: color-mix(in oklab, var(--hs-gold) 9%, rgb(8 10 14 / 0.4));
     color: var(--hs-gold-bright);
-    font-family: var(--hs-font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
 
   .hs-ar-winner-grid {
@@ -613,18 +598,8 @@
   }
 
   .hs-ar-winner-award {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    overflow: hidden;
     color: var(--hs-gold-bright);
-    font-family: var(--hs-font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
     letter-spacing: 0.06em;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .hs-ar-winner-copy strong {
@@ -641,27 +616,15 @@
   }
 
   .hs-ar-winner-meta {
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.64rem;
     line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .hs-ar-winner-tag {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
     padding: 0.16rem 0.4rem;
     border-radius: 0.2rem;
     background: var(--hs-select);
     color: var(--hs-select-ink);
-    font-size: 0.6rem;
-    font-weight: 800;
     letter-spacing: 0.03em;
-    text-transform: uppercase;
   }
 
   .hs-ar-teams {
@@ -669,13 +632,9 @@
   }
 
   .hs-ar-empty {
-    margin: 0;
     padding: 0.85rem;
     border: 1px dashed var(--hs-line-soft);
     border-radius: var(--hs-radius-sm);
-    color: var(--hs-muted);
-    font-size: 0.78rem;
-    text-align: center;
   }
 
   .hs-ar-actions {

@@ -1,33 +1,27 @@
 <script lang="ts">
   import type {
-    HotSeatPlayer,
     HotSeatStandingRowView,
     HotSeatState,
     HotSeatTeam,
   } from '@hoop-rush/data-contracts';
   import { NBA_CONFERENCE_PLAYOFF_TEAMS } from '@hoop-rush/data-contracts';
-  import { ArrowLeftRight, ChevronRight } from '@lucide/svelte';
+  import { ArrowLeftRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import type { PlayerStatsSort } from '#lib/components/player-stats-table.js';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
-  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import HotSeatPlayerProduction from './HotSeatPlayerProduction.svelte';
   import {
     cutoffContextOf,
     formatGamesBehind,
     formatSignedDiffPerGame,
     formatStreak,
     formatWinPct,
-    perGameOf,
     rosterOfPlayers,
     rotationAverageOverall,
-    seasonLineOf,
     teamSplitsOf,
-    trueShootingPctOf,
-    type PlayerPerGame,
   } from './hot-seat-league.ts';
   import {
     capTierLabel,
@@ -40,7 +34,6 @@
     teamIdentityOf,
   } from './hot-seat-presentation.js';
   import { flavorMapOf, standingsTellOf, teamFlavorOf } from './hot-seat-flavor.js';
-  import { oneDecimal } from '#lib/format.js';
 
   let {
     run,
@@ -56,8 +49,6 @@
     /** Opens the Trade Room with this team preselected as the partner (rival sheets only). */
     onTradeWithTeam?: (teamId: string) => void;
   } = $props();
-
-  type RosterSort = 'minutes' | 'rating' | 'scoring' | 'salary';
 
   const scenarioId = $derived(run.header.scenarioId);
   const colors = $derived(teamColorsOf(team.teamId));
@@ -114,67 +105,39 @@
   );
   const topAverageValue = $derived(topAverage !== null ? String(Math.round(topAverage)) : '—');
 
-  const perGameById = $derived.by(() => {
-    const map = new Map<string, PlayerPerGame | null>();
-    for (const player of roster) {
-      map.set(player.playerId, perGameOf(seasonLineOf(run.season.playerStats, player.playerId)));
-    }
-    return map;
-  });
-  const tsPctById = $derived.by(() => {
-    const map = new Map<string, number | null>();
-    for (const player of roster) {
-      map.set(
-        player.playerId,
-        trueShootingPctOf(seasonLineOf(run.season.playerStats, player.playerId)),
-      );
-    }
-    return map;
-  });
+  // Segmented presets map onto the shared table's column sorts; a header
+  // click outside the presets leaves the segmented control unpressed.
+  const sortPresetByMode: Readonly<Record<string, string>> = {
+    minutes: 'min',
+    rating: 'ovr',
+    scoring: 'pts',
+    salary: 'salary',
+  };
+  const sortModeByKey: Readonly<Record<string, string>> = {
+    min: 'minutes',
+    ovr: 'rating',
+    pts: 'scoring',
+    salary: 'salary',
+  };
+  const sortOptions: readonly { value: string; label: string }[] = [
+    { value: 'minutes', label: 'Minutes' },
+    { value: 'rating', label: 'Rating' },
+    { value: 'scoring', label: 'Scoring' },
+    { value: 'salary', label: 'Salary' },
+  ];
+  let rosterSort = $state<PlayerStatsSort>({ key: 'min', dir: 'desc' });
+  const sortMode = $derived(sortModeByKey[rosterSort.key] ?? '');
 
-  let sortMode = $state<RosterSort>('minutes');
   let profilePlayerId = $state<string | null>(null);
   const profilePlayer = $derived(
     profilePlayerId === null
       ? null
       : (roster.find((player) => player.playerId === profilePlayerId) ?? null),
   );
-
-  const sortedRoster = $derived.by((): readonly HotSeatPlayer[] => {
-    if (sortMode === 'rating') return roster;
-    const copy = [...roster];
-    if (sortMode === 'salary') {
-      copy.sort((left, right) => right.contract.salaryDollars - left.contract.salaryDollars);
-    } else if (sortMode === 'minutes') {
-      copy.sort((left, right) => {
-        const leftMin = perGameById.get(left.playerId)?.minutesPerGame ?? -1;
-        const rightMin = perGameById.get(right.playerId)?.minutesPerGame ?? -1;
-        return (
-          rightMin - leftMin ||
-          right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-          left.displayName.localeCompare(right.displayName)
-        );
-      });
-    } else {
-      copy.sort((left, right) => {
-        const leftPpg = perGameById.get(left.playerId)?.pointsPerGame ?? -1;
-        const rightPpg = perGameById.get(right.playerId)?.pointsPerGame ?? -1;
-        return (
-          rightPpg - leftPpg ||
-          right.summaryRatings.overallRating - left.summaryRatings.overallRating
-        );
-      });
-    }
-    return copy;
-  });
-
-  function tsPctLabel(pct: number | null): string {
-    return pct === null ? '—' : `${oneDecimal(pct * 100)}%`;
-  }
 </script>
 
 <div
-  class="hs-team-sheet"
+  class="hs-team-sheet grid min-w-0 text-[var(--hs-ink)]"
   style={`--team-primary:${colors.primary};--team-secondary:${colors.secondary}`}
 >
   <header class="hs-team-hero">
@@ -194,7 +157,7 @@
             </Badge>
           {/if}
         </div>
-        <p class="hs-team-meta">
+        <p class="hs-team-meta text-[var(--hs-muted)] hs-type-ui">
           {conferenceLabel} · {gmPersonalityLabel(team.gmPersonality)} front office
         </p>
         {#if teamFlavor.identityLine !== null || teamFlavor.constructionLine !== null}
@@ -208,8 +171,13 @@
         {/if}
         {#if standing !== null}
           <div class="hs-team-record">
-            <span class="hs-team-record-value">{standing.wins}–{standing.losses}</span>
-            <span class="hs-team-record-note">
+            <span
+              class="hs-team-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
+              >{standing.wins}–{standing.losses}</span
+            >
+            <span
+              class="hs-team-record-note min-w-0 text-[var(--hs-muted)] hs-type-ui tabular-nums"
+            >
               {formatWinPct(standing.winPct)} win pct · {standing.gamesPlayed} played{#if standingsTell !== null}
                 · {standingsTell}
               {/if}
@@ -268,8 +236,8 @@
   </header>
 
   <section class="hs-team-roster" aria-label={`${team.displayName} roster`}>
-    <div class="hs-team-roster-head">
-      <div class="hs-team-roster-title">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="hs-team-roster-title m-0 font-display font-extrabold uppercase">
         <h4 class="hs-heading m-0">Roster</h4>
         <p class="m-0 mt-0.5 text-xs text-[var(--hs-muted)]">
           {roster.length} players · Payroll {formatMoneyForScenario(payroll, scenarioId)} · Cap
@@ -281,114 +249,26 @@
         <SegmentedControl
           label="Sort roster"
           value={sortMode}
-          onchange={(next) => (sortMode = next)}
-          options={[
-            { value: 'minutes', label: 'Minutes' },
-            { value: 'rating', label: 'Rating' },
-            { value: 'scoring', label: 'Scoring' },
-            { value: 'salary', label: 'Salary' },
-          ]}
+          onchange={(next) => {
+            const key = sortPresetByMode[next];
+            if (key !== undefined) rosterSort = { key, dir: 'desc' };
+          }}
+          options={sortOptions}
         />
       </div>
     </div>
 
-    {#if roster.length === 0}
-      <EmptyState
-        surface="none"
-        title="No players on this roster"
-        message="This team has no rostered players in the current save."
-      />
-    {:else}
-      <div class="hs-team-table">
-        <div class="hs-team-table-head" aria-hidden="true">
-          <span>Player</span>
-          <span class="hs-cell-gp num">GP</span>
-          <span class="hs-cell-min num">MIN</span>
-          <span class="num">PPG</span>
-          <span class="num">RPG</span>
-          <span class="num">APG</span>
-          <span class="hs-cell-salary num">Salary</span>
-          <span class="num">TS%</span>
-          <span class="num">OVR</span>
-          <span></span>
-        </div>
-        <ul class="hs-team-list">
-          {#each sortedRoster as player (player.playerId)}
-            {@const overall = Math.round(player.summaryRatings.overallRating)}
-            {@const health = healthPlayers[player.playerId]}
-            {@const injured = health !== undefined && health.injuryGamesRemaining > 0}
-            {@const line = perGameById.get(player.playerId) ?? null}
-            {@const tsPct = tsPctById.get(player.playerId) ?? null}
-            {@const flavor = flavorByPlayerId.get(player.playerId) ?? null}
-            <li class="hs-team-row-item">
-              <button
-                type="button"
-                class="hs-team-row"
-                aria-haspopup="dialog"
-                aria-label={`View profile for ${player.displayName}, ${player.positions.primary}, ${overall} overall${injured ? ', injured' : ''}`}
-                onclick={() => (profilePlayerId = player.playerId)}
-              >
-                <span class="hs-team-cell-player">
-                  <span class="hs-team-face">
-                    <PlayerPortrait
-                      playerId={player.playerId}
-                      displayName={player.displayName}
-                      variant="circle"
-                    />
-                  </span>
-                  <span class="hs-team-player-copy">
-                    <span class="hs-team-player-top">
-                      <strong class="hs-team-player-name">{player.displayName}</strong>
-                      {#if injured}
-                        <span class="hs-injury-badge">
-                          {health.injurySeverity === 'season-ending'
-                            ? 'SEASON-ENDING'
-                            : `OUT ${health.injuryGamesRemaining}G`}
-                        </span>
-                      {/if}
-                    </span>
-                    <span class="hs-team-player-sub">
-                      {player.positions.primary}{#if flavor !== null}
-                        · {flavor.archetype}
-                      {/if}
-                      · Age {player.age}{#if line !== null}
-                        · {line.gamesPlayed} GP{/if}{#if flavor?.developmentTell != null}
-                        · {flavor.developmentTell}
-                      {/if}<span class="hs-team-player-salary">
-                        · {formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}
-                      </span>
-                    </span>
-                  </span>
-                </span>
-                <span class="hs-team-cell hs-cell-gp num">{line?.gamesPlayed ?? 0}</span>
-                <span class="hs-team-cell hs-cell-min num">
-                  {line === null ? '—' : oneDecimal(line.minutesPerGame)}
-                </span>
-                <span class="hs-team-cell num hs-team-stat">
-                  {line === null ? '—' : oneDecimal(line.pointsPerGame)}
-                </span>
-                <span class="hs-team-cell num hs-team-stat">
-                  {line === null ? '—' : oneDecimal(line.reboundsPerGame)}
-                </span>
-                <span class="hs-team-cell num hs-team-stat">
-                  {line === null ? '—' : oneDecimal(line.assistsPerGame)}
-                </span>
-                <span class="hs-team-cell hs-cell-salary num">
-                  {formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}
-                </span>
-                <span class="hs-team-cell num hs-team-stat">{tsPctLabel(tsPct)}</span>
-                <span class="hs-team-cell hs-cell-ovr">
-                  <RatingRing {overall} size="sm" />
-                </span>
-                <span class="hs-team-chevron" aria-hidden="true">
-                  <ChevronRight size={16} />
-                </span>
-              </button>
-            </li>
-          {/each}
-        </ul>
-      </div>
-    {/if}
+    <HotSeatPlayerProduction
+      {run}
+      players={roster}
+      {healthPlayers}
+      {flavorByPlayerId}
+      onOpenProfile={(playerId) => (profilePlayerId = playerId)}
+      sort={rosterSort}
+      onSortChange={(next) => (rosterSort = next)}
+      ariaLabel={`${team.displayName} roster production`}
+      note="Tap a player for their full profile. Tap a column to sort."
+    />
   </section>
 </div>
 
@@ -401,10 +281,7 @@
 
 <style>
   .hs-team-sheet {
-    display: grid;
     gap: 0.7rem;
-    min-width: 0;
-    color: var(--hs-ink);
     font-family: var(--hs-font-body);
   }
   .hs-team-hero {
@@ -457,8 +334,6 @@
   }
   .hs-team-meta {
     margin: 0.25rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.78rem;
   }
   .hs-team-flavor {
     margin: 0.15rem 0 0;
@@ -482,20 +357,12 @@
     line-height: 1;
   }
   .hs-team-record-value {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.55rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
   }
   .hs-team-record-note {
     flex: 1 1 11rem;
-    min-width: 0;
-    color: var(--hs-muted);
-    font-size: 0.8rem;
     font-weight: 550;
     line-height: 1.45;
-    font-variant-numeric: tabular-nums;
   }
   /* Trade CTA stacks under the pulse tiles in the hero's bottom-right —
      the primary action's corner — sharing the identity block's height
@@ -560,29 +427,8 @@
     gap: 0.55rem;
     min-width: 0;
   }
-  .hs-team-table {
-    min-width: 0;
-    overflow-x: auto;
-  }
-  @media (min-width: 721px) {
-    .hs-team-table-head,
-    .hs-team-row {
-      min-width: 47.5rem;
-    }
-  }
-  .hs-team-roster-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
   .hs-team-roster-title {
-    margin: 0;
-    font-family: var(--hs-font-display);
     font-size: 1.45rem;
-    font-weight: 800;
-    text-transform: uppercase;
   }
   .hs-team-roster-tools {
     display: flex;
@@ -593,155 +439,6 @@
   .hs-team-roster-tools :global(.ui-segmented) {
     max-width: 100%;
     overflow-x: auto;
-  }
-  /* Ten cells per row (player, GP, MIN, PPG, RPG, APG, salary, TS%, OVR,
-     chevron) — the template must define all ten or the last cells wrap
-     onto a phantom row and every column lands off-center. */
-  .hs-team-table-head,
-  .hs-team-row {
-    display: grid;
-    grid-template-columns:
-      minmax(11rem, 1fr)
-      3rem 3.4rem 3.4rem 3.4rem 3.4rem 5.9rem 4.3rem 3.4rem 1.4rem;
-    align-items: center;
-    gap: 0.6rem;
-  }
-  .hs-team-table-head {
-    padding: 0.3rem 0.8rem;
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-  .hs-team-table-head .num {
-    text-align: right;
-  }
-  .hs-team-list {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .hs-team-row-item {
-    min-width: 0;
-  }
-  .hs-team-row-item:last-child .hs-team-row {
-    border-bottom: 0;
-  }
-  .hs-team-row {
-    width: 100%;
-    min-height: 4rem;
-    padding: 0.55rem 0.8rem;
-    border: 0;
-    border-bottom: 1px solid var(--hs-line-soft);
-    background: transparent;
-    color: var(--hs-ink);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .hs-team-row .num {
-    text-align: right;
-  }
-  .hs-team-row:hover {
-    background: color-mix(in oklab, var(--hs-rim) 8%, transparent);
-  }
-  .hs-team-row:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 1px;
-  }
-  .hs-team-cell-player {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-  }
-  .hs-team-face {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgb(18 21 30 / 0.9);
-  }
-  .hs-team-player-copy {
-    display: grid;
-    gap: 0.05rem;
-    min-width: 0;
-  }
-  .hs-team-player-top {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-    min-width: 0;
-  }
-  .hs-team-player-name {
-    overflow: hidden;
-    font-size: 0.95rem;
-    font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .hs-injury-badge {
-    flex: none;
-    padding: 0.04rem 0.24rem;
-    border-radius: 0.16rem;
-    background: rgb(239 77 77 / 0.18);
-    color: #fca5a5;
-    font-size: 0.5rem;
-    font-weight: 700;
-  }
-  .hs-team-player-sub {
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-size: 0.74rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .hs-team-player-salary {
-    display: none;
-  }
-  .hs-team-cell,
-  .hs-team-stat {
-    min-width: 0;
-    font-family: var(--hs-font-mono);
-    font-size: 0.85rem;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-  .hs-cell-salary {
-    text-align: right;
-    font-weight: 700;
-    color: var(--hs-ink);
-  }
-  .hs-cell-ovr {
-    display: flex;
-    justify-content: flex-end;
-    justify-self: stretch;
-  }
-  .hs-cell-ovr :global(.hs-ovr-ring[data-size='sm']) {
-    width: 2.7rem;
-    height: 2.7rem;
-  }
-  .hs-cell-ovr :global(.hs-ovr-ring[data-size='sm'] strong) {
-    font-size: 0.95rem;
-  }
-  .hs-cell-ovr :global(.hs-ovr-ring[data-size='sm'] .hs-ovr-ring-caption) {
-    display: none;
-  }
-  .hs-team-chevron {
-    justify-self: end;
-    color: var(--hs-dim);
-  }
-  .hs-team-row:hover .hs-team-chevron {
-    color: var(--hs-ink);
-  }
-  .hs-cell-min {
-    color: var(--hs-muted);
   }
   :global(.ui-dialog-sheet.hs-team-sheet-dialog) {
     width: min(64rem, calc(100vw - 2rem)) !important;
@@ -765,30 +462,6 @@
     }
   }
   @media (max-width: 720px) {
-    .hs-team-table-head {
-      display: none;
-    }
-    /* Mobile row: player (name + salary in the sub-line) | OVR ring | chevron.
-       Stat columns fold away; the ring stays — it is the row's headline. */
-    .hs-team-row {
-      grid-template-columns: minmax(0, 1fr) auto 1.25rem;
-      gap: 0.3rem 0.6rem;
-      min-height: 3.75rem;
-      padding: 0.55rem 0.65rem;
-    }
-    .hs-team-row .hs-cell-gp,
-    .hs-team-row .hs-cell-min,
-    .hs-team-row .hs-team-stat,
-    .hs-team-row .hs-cell-salary {
-      display: none;
-    }
-    .hs-team-player-salary {
-      display: inline;
-    }
-    .hs-team-face {
-      width: 2.5rem;
-      height: 2.5rem;
-    }
     .hs-team-pulse {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.55rem 0.9rem;

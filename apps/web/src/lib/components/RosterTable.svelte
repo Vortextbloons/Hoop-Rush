@@ -176,8 +176,8 @@
                   : ''} {col.numeric ? 'text-right' : ''} {hideClass(col.hideBelow)}"
               >
                 {#if col.sort}
-                  <button
-                    type="button"
+                  <Button
+                    variant="surface"
                     aria-pressed={sortId === col.sort}
                     onclick={() => onSort(col.sort!)}
                     class="inline-flex items-center gap-1 rounded outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring {sortId ===
@@ -189,7 +189,7 @@
                     {#if sortId === col.sort}
                       <span aria-hidden="true">{sortArrow}</span>
                     {/if}
-                  </button>
+                  </Button>
                 {:else}
                   {col.label}
                 {/if}

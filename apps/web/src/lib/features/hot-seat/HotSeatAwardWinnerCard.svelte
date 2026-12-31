@@ -46,7 +46,7 @@
       <p class="m-0 truncate font-display text-base leading-tight font-extrabold uppercase">
         {award.displayName ?? '—'}
       </p>
-      <p class="m-0 font-mono text-[0.6875rem] text-[var(--hs-muted)]">
+      <p class="m-0 font-mono hs-type-label text-[var(--hs-muted)]">
         {award.statLine}
       </p>
     </div>

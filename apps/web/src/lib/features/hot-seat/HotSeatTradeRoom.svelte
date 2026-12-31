@@ -834,8 +834,8 @@
           {@const pulseTeam = marketPulse.team}
           {@const pulseColors =
             pulseTeam !== null ? teamColorsOf(pulseTeam.teamId) : userTeamColors}
-          <button
-            type="button"
+          <Button
+            variant="surface"
             class="warroom-pulse-card"
             style={`--pulse-primary:${pulseColors.primary};`}
             onclick={openPulseAction}
@@ -855,12 +855,16 @@
               {/if}
             </span>
             <span class="warroom-pulse-copy">
-              <span class="warroom-pulse-kicker">{marketPulse.kicker}</span>
+              <span class="warroom-pulse-kicker hs-type-micro font-bold uppercase"
+                >{marketPulse.kicker}</span
+              >
               <strong>{marketPulse.headline}</strong>
-              <span class="warroom-pulse-detail">{marketPulse.detail}</span>
+              <span class="warroom-pulse-detail hs-type-label truncate">{marketPulse.detail}</span>
             </span>
-            <span class="warroom-pulse-cta">{marketPulse.cta} →</span>
-          </button>
+            <span class="warroom-pulse-cta flex-none hs-type-label font-bold whitespace-nowrap"
+              >{marketPulse.cta} →</span
+            >
+          </Button>
         {/if}
       </div>
 
@@ -877,24 +881,79 @@
     </section>
   {/if}
 
-  {#if incomingOfferTotal > 0}
-    <section class="incoming-offers-bar" aria-label="Incoming offers">
-      <div class="incoming-offers-copy">
-        <span class="incoming-offers-dot" aria-hidden="true"></span>
-        <strong>
-          {incomingOfferTotal} incoming offer{incomingOfferTotal === 1 ? '' : 's'}
-        </strong>
-        <span class="incoming-offers-note">
-          {#if pendingOffers.length > 0}
-            Live offers expire on the slot clock.
-          {:else}
-            Market pitches from rival front offices.
-          {/if}
-        </span>
-      </div>
-      <Button size="sm" tone="primary" onclick={() => (incomingDialogOpen = true)}>
-        Review offers
-      </Button>
+  {#if incomingOfferTotal > 0 || view === 'builder'}
+    <section class="trade-toolbar" aria-label="Trade desk tools">
+      {#if incomingOfferTotal > 0}
+        <div class="incoming-pill">
+          <span class="incoming-offers-dot" aria-hidden="true"></span>
+          <span class="incoming-pill-copy">
+            <strong>
+              {incomingOfferTotal} incoming offer{incomingOfferTotal === 1 ? '' : 's'}
+            </strong>
+            <span class="incoming-offers-note">
+              {#if pendingOffers.length > 0}
+                Live — expire on the slot clock.
+              {:else}
+                Market pitches from rival offices.
+              {/if}
+            </span>
+          </span>
+          <Button
+            size="sm"
+            tone="primary"
+            class="incoming-pill-btn"
+            aria-label={`Review ${incomingOfferTotal} incoming offer${incomingOfferTotal === 1 ? '' : 's'}`}
+            onclick={() => (incomingDialogOpen = true)}
+          >
+            Review offers <ArrowRight size={13} aria-hidden="true" />
+          </Button>
+        </div>
+      {/if}
+
+      {#if view === 'builder'}
+        <div class="builder-tools">
+          <div class="third-team-control">
+            <span class="third-team-copy">
+              <strong>
+                <Users size={13} aria-hidden="true" class="third-team-icon" />
+                3rd team
+              </strong>
+              <span>
+                {#if thirdEnabled && thirdTeam !== null}
+                  {thirdTeam.abbreviation} joins the deal
+                {:else}
+                  Add a third office
+                {/if}
+              </span>
+            </span>
+            <Button
+              variant="surface"
+              role="switch"
+              class="third-team-switch"
+              aria-checked={thirdEnabled}
+              aria-label={`3rd team: ${thirdEnabled ? 'on' : 'off'}`}
+              title={thirdEnabled ? 'Remove the third team' : 'Add a third team'}
+              onclick={toggleThirdTeam}
+            >
+              <span class="third-team-switch-knob" aria-hidden="true"></span>
+            </Button>
+          </div>
+          <span class="builder-tools-divider" aria-hidden="true"></span>
+          <Button
+            size="sm"
+            tone="secondary"
+            loading={evalBusy}
+            disabled={!hasCompleteSides || controller.busy}
+            title={hasCompleteSides
+              ? 'Re-run the legality and value check'
+              : 'Pick pieces on both sides to re-check the deal'}
+            onclick={() => void runEvaluate(true)}
+          >
+            <RefreshCw size={13} aria-hidden="true" class={evalBusy ? 'animate-spin' : undefined} />
+            Re-check
+          </Button>
+        </div>
+      {/if}
     </section>
   {/if}
 
@@ -908,13 +967,9 @@
             {#if offerPolicy === 'decline-all'}by decline-all policy{:else}as not filling a need{/if}
           </strong>
         </div>
-        <button
-          type="button"
-          class="staff-declined-rules"
-          onclick={() => controller.setSettingsOpen(true)}
-        >
+        <Button size="sm" tone="ghost" onclick={() => controller.setSettingsOpen(true)}>
           Offer rules
-        </button>
+        </Button>
       </div>
       <ul class="staff-declined-list">
         {#each staffDeclinedLog as entry (entry.offer.offerId)}
@@ -946,42 +1001,89 @@
     <div class="hs-enter min-w-0">
       {#if view === 'builder'}
         <div class="hs-grid-safe grid min-w-0 gap-4">
-          <!-- 3-team toggle + re-check (team switching lives on each column header) -->
-          <div class="partner-bar grid min-w-0 gap-3">
-            <div class="partner-bar-grid">
-              <div class="partner-bar-side partner-bar-side-end">
+          <!-- Deal status bar — verdict and primary actions at the top of
+               the builder, above the board it describes. -->
+          <section
+            class="deal-tray hs-glass"
+            data-tone={verdict.tone}
+            aria-label="Current trade package"
+          >
+            <div class="deal-tray-row">
+              <div class="deal-tray-verdict" role="status" aria-live="polite">
+                <span class="deal-tray-verdict-icon" aria-hidden="true">
+                  {#if verdict.tone === 'approved'}
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                  {:else if verdict.tone === 'declined'}
+                    <XCircle size={16} aria-hidden="true" />
+                  {:else if verdict.tone === 'illegal' || verdict.tone === 'error'}
+                    <CircleAlert size={16} aria-hidden="true" />
+                  {:else if verdict.tone === 'locked'}
+                    <Lock size={15} aria-hidden="true" />
+                  {:else if verdict.tone === 'pending'}
+                    <RefreshCw size={15} class="animate-spin" aria-hidden="true" />
+                  {:else}
+                    <Scale size={15} aria-hidden="true" />
+                  {/if}
+                </span>
+                <div class="min-w-0">
+                  <strong>{verdict.label}</strong>
+                  <span>{verdict.detail}</span>
+                </div>
+              </div>
+
+              <div class="deal-tray-actions">
+                {#if hasAnySelection}
+                  <Button size="sm" tone="ghost" onclick={clearBuilder}>Clear</Button>
+                {/if}
                 <Button
                   size="sm"
-                  tone={thirdEnabled ? 'primary' : 'secondary'}
-                  onclick={toggleThirdTeam}
+                  tone="secondary"
+                  loading={countersBusy}
+                  disabled={!hasCompleteSides || !deadline.open || controller.busy}
+                  title={!deadline.open
+                    ? 'Trade window locked'
+                    : hasCompleteSides
+                      ? 'Ask rival offices for counter-packages'
+                      : 'Pick pieces on both sides first'}
+                  onclick={openCountersDialog}
                 >
-                  <Users size={14} aria-hidden="true" />
-                  {thirdEnabled ? 'Remove 3rd team' : 'Add 3rd team'}
+                  <Sparkles size={14} aria-hidden="true" /> Ask counters
+                  {#if counters !== null && countersKey === proposalFingerprint}
+                    <span
+                      class="counters-count inline-grid place-items-center rounded-full hs-type-micro font-extrabold tabular-nums"
+                      >{counters.length}</span
+                    >
+                  {/if}
                 </Button>
                 <Button
                   size="sm"
-                  tone="ghost"
-                  loading={evalBusy}
-                  disabled={!hasCompleteSides || controller.busy}
-                  onclick={() => void runEvaluate(true)}
+                  tone="primary"
+                  disabled={!hasAnySelection || partnerTeam === null || controller.busy}
+                  loading={controller.busy}
+                  title={verdict.canExecute ? undefined : 'Review blockers before executing'}
+                  onclick={openBuilderDeal}
                 >
-                  <RefreshCw size={13} aria-hidden="true" /> Re-check
+                  {#if verdict.canExecute}
+                    {editingOfferId !== null ? 'Send counter' : 'Execute trade'}
+                  {:else}
+                    Review deal
+                  {/if}
+                  <ArrowRight size={13} aria-hidden="true" />
                 </Button>
               </div>
             </div>
+          </section>
 
-            {#if editingOfferId !== null}
-              <Alert tone="warning" title="Counter in progress">
-                Editing a live rival offer — executing sends your counter instead of a fresh
-                proposal.
-                {#snippet actions()}
-                  <Button size="sm" tone="secondary" onclick={() => (editingOfferId = null)}>
-                    Cancel edit
-                  </Button>
-                {/snippet}
-              </Alert>
-            {/if}
-          </div>
+          {#if editingOfferId !== null}
+            <Alert tone="warning" title="Counter in progress">
+              Editing a live rival offer — executing sends your counter instead of a fresh proposal.
+              {#snippet actions()}
+                <Button size="sm" tone="secondary" onclick={() => (editingOfferId = null)}>
+                  Cancel edit
+                </Button>
+              {/snippet}
+            </Alert>
+          {/if}
 
           <HotSeatTradeBoard
             {userTeam}
@@ -1027,66 +1129,6 @@
             onSwitchPartner={() => (partnerPickerOpen = true)}
             onSwitchThird={() => (thirdPickerOpen = true)}
           />
-
-          <!-- Always-visible Deal Tray -->
-          <section
-            class="deal-tray hs-glass"
-            data-tone={verdict.tone}
-            aria-label="Current trade package"
-          >
-            <div class="deal-tray-footer">
-              <div class="deal-tray-verdict" role="status" aria-live="polite">
-                {#if verdict.tone === 'approved'}
-                  <CheckCircle2 size={16} aria-hidden="true" />
-                {:else if verdict.tone === 'declined'}
-                  <XCircle size={16} aria-hidden="true" />
-                {:else if verdict.tone === 'illegal' || verdict.tone === 'error'}
-                  <CircleAlert size={16} aria-hidden="true" />
-                {:else if verdict.tone === 'locked'}
-                  <Lock size={15} aria-hidden="true" />
-                {:else if verdict.tone === 'pending'}
-                  <RefreshCw size={15} class="animate-spin" aria-hidden="true" />
-                {:else}
-                  <Scale size={15} aria-hidden="true" />
-                {/if}
-                <div class="min-w-0">
-                  <strong>{verdict.label}</strong>
-                  <span>{verdict.detail}</span>
-                </div>
-              </div>
-
-              <div class="deal-tray-actions">
-                {#if hasAnySelection}
-                  <Button size="sm" tone="ghost" onclick={clearBuilder}>Clear</Button>
-                {/if}
-                <Button
-                  size="sm"
-                  tone="secondary"
-                  loading={countersBusy}
-                  disabled={!hasCompleteSides || !deadline.open || controller.busy}
-                  onclick={openCountersDialog}
-                >
-                  <Sparkles size={14} aria-hidden="true" /> Ask counters
-                  {#if counters !== null && countersKey === proposalFingerprint}
-                    <span class="counters-count">{counters.length}</span>
-                  {/if}
-                </Button>
-                <Button
-                  size="sm"
-                  tone="primary"
-                  disabled={!hasAnySelection || partnerTeam === null || controller.busy}
-                  loading={controller.busy}
-                  onclick={openBuilderDeal}
-                >
-                  {#if verdict.canExecute}
-                    {editingOfferId !== null ? 'Send counter' : 'Execute trade'}
-                  {:else}
-                    Review deal
-                  {/if}
-                </Button>
-              </div>
-            </div>
-          </section>
         </div>
       {:else if view === 'shop'}
         <div class="hs-grid-safe grid min-w-0 gap-4">
@@ -1098,7 +1140,9 @@
             <div class="trade-shop-head">
               <div class="min-w-0">
                 <p class="hs-kicker">Shop the market</p>
-                <h3 class="trade-section-title">Put a piece on the block</h3>
+                <h3 class="trade-section-title font-extrabold uppercase">
+                  Put a piece on the block
+                </h3>
                 <p class="trade-section-copy">
                   Pick one player or draft asset and let rival front offices build their best legal
                   offers.
@@ -1233,6 +1277,9 @@
   busy={countersBusy}
   error={countersError}
   counters={countersKey === proposalFingerprint ? (counters ?? []) : []}
+  {playerValueById}
+  {assetValueById}
+  {statLineByPlayerId}
   onLoad={(counter) => loadProposalIntoBuilder(counter.proposal)}
   onRetry={() => void runCounters()}
 />
@@ -1254,6 +1301,9 @@
   partnerEvaluation={pendingProposal?.partnerEvaluation ?? null}
   blockers={pendingProposal?.blockers ?? []}
   canExecute={pendingProposal?.canExecute ?? true}
+  {playerValueById}
+  {assetValueById}
+  {statLineByPlayerId}
   onAskCounters={pendingProposal?.canAskCounters === true ? openCountersFromConfirm : undefined}
   onConfirm={() => void confirmExecute()}
 />
@@ -1311,24 +1361,6 @@
     font-size: 0.78rem;
     font-weight: 700;
     line-height: 1.3;
-  }
-
-  .staff-declined-rules {
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.16));
-    border-radius: 0.3rem;
-    background: transparent;
-    color: var(--hs-muted, #a8b0be);
-    padding: 0.28rem 0.55rem;
-    font-size: 0.68rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .staff-declined-rules:hover,
-  .staff-declined-rules:focus-visible {
-    color: var(--hs-ink, #f3f1eb);
-    border-color: var(--hs-line-strong, rgb(243 241 235 / 0.26));
-    outline: none;
   }
 
   .staff-declined-list {
@@ -1403,7 +1435,7 @@
     }
   }
 
-  .warroom-pulse-card {
+  :global(.warroom-pulse-card) {
     display: flex;
     align-items: center;
     gap: 0.7rem;
@@ -1428,7 +1460,7 @@
       transform 140ms ease;
   }
 
-  .warroom-pulse-card:hover {
+  :global(.warroom-pulse-card:hover) {
     border-color: var(--trade-gold, #ffda46);
     transform: translateY(-1px);
   }
@@ -1456,10 +1488,7 @@
 
   .warroom-pulse-kicker {
     color: color-mix(in oklab, var(--pulse-primary, var(--hs-rim)) 70%, #f3f1eb);
-    font-size: 0.64rem;
-    font-weight: 700;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   .warroom-pulse-copy strong {
@@ -1473,19 +1502,11 @@
   }
 
   .warroom-pulse-detail {
-    overflow: hidden;
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.72rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .warroom-pulse-cta {
-    flex: none;
     color: var(--trade-gold, #ffda46);
-    font-size: 0.74rem;
-    font-weight: 700;
-    white-space: nowrap;
   }
 
   .warroom-tabs {
@@ -1506,46 +1527,65 @@
     height: 3px;
   }
 
-  /* Deal Tray docked at the bottom of the builder — it now sits after the
-     board in flow and sticks to the viewport bottom while scrolling, so
-     the columns start at the top of the screen with an opaque surface
-     over scrolled rows. */
+  /* Deal status bar at the top of the builder — in flow above the board
+     it describes, so it scrolls away with the page instead of sticking
+     to the viewport bottom and staying always visible. */
   .deal-tray {
-    position: sticky;
-    bottom: 0;
-    z-index: 25;
-    display: grid;
-    gap: 0.7rem;
     min-width: 0;
-    max-height: min(72dvh, 44rem);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 0.8rem 0.95rem;
+    padding: 0.65rem 0.8rem;
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
-    border-top-color: color-mix(in oklab, var(--trade-gold, #ffda46) 35%, var(--hs-line));
+    border-left: 3px solid color-mix(in oklab, var(--trade-gold, #ffda46) 55%, var(--hs-line));
     border-radius: 0.5rem;
-    background: #0b0f16;
-    box-shadow: 0 -18px 36px -18px rgb(0 0 0 / 0.96);
+    background:
+      radial-gradient(70% 140% at 0% 0%, rgb(255 218 70 / 0.06), transparent 60%),
+      linear-gradient(180deg, rgb(18 22 30 / 0.92), rgb(10 13 18 / 0.92));
   }
 
   .deal-tray[data-tone='approved'] {
-    border-color: rgb(46 201 113 / 0.55);
+    border-color: rgb(46 201 113 / 0.45);
+    border-left-color: rgb(46 201 113 / 0.85);
   }
 
   .deal-tray[data-tone='illegal'],
   .deal-tray[data-tone='declined'],
   .deal-tray[data-tone='error'] {
-    border-color: rgb(239 77 77 / 0.48);
+    border-color: rgb(239 77 77 / 0.42);
+    border-left-color: rgb(239 77 77 / 0.8);
   }
 
-  .deal-tray-footer {
+  .deal-tray[data-tone='locked'] {
+    border-left-color: var(--hs-line-strong, rgb(243 241 235 / 0.24));
+  }
+
+  .deal-tray-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.6rem 1rem;
-    padding-top: 0.55rem;
-    border-top: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
+    gap: 0.55rem 1rem;
+  }
+
+  .deal-tray-verdict-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
+    border-radius: 0.45rem;
+    background: rgb(243 241 235 / 0.06);
+  }
+
+  .deal-tray[data-tone='approved'] .deal-tray-verdict-icon {
+    border-color: rgb(46 201 113 / 0.4);
+    background: rgb(46 201 113 / 0.12);
+  }
+
+  .deal-tray[data-tone='illegal'] .deal-tray-verdict-icon,
+  .deal-tray[data-tone='declined'] .deal-tray-verdict-icon,
+  .deal-tray[data-tone='error'] .deal-tray-verdict-icon {
+    border-color: rgb(239 77 77 / 0.38);
+    background: rgb(239 77 77 / 0.12);
   }
 
   .deal-tray-verdict {
@@ -1574,7 +1614,7 @@
     line-height: 1.2;
   }
 
-  .deal-tray-verdict span {
+  .deal-tray-verdict > div > span {
     display: block;
     color: var(--hs-muted, #a8b0be);
     font-size: 0.72rem;
@@ -1588,39 +1628,137 @@
     gap: 0.4rem;
   }
 
-  /* Partner bar */
-  .partner-bar-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.6rem;
-    align-items: start;
+  /* Trade toolbar — incoming offers and the builder tools share one
+     compact row above the board, sized to their content instead of two
+     full-width bars stretched edge to edge. */
+  .trade-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.7rem;
+    min-width: 0;
   }
 
-  @media (min-width: 820px) {
-    .partner-bar-grid {
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
+  .builder-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-left: auto;
+    padding: 0.35rem 0.45rem 0.35rem 0.75rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
+    border-radius: 0.55rem;
+    background: rgb(10 13 18 / 0.72);
+  }
+
+  .third-team-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  .third-team-copy {
+    display: grid;
+    gap: 0.05rem;
+    min-width: 0;
+  }
+
+  .third-team-copy strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--hs-ink, #f3f1eb);
+    font-size: 0.8rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  :global(.third-team-icon) {
+    color: var(--hs-muted, #a8b0be);
+    transition: color 140ms ease;
+  }
+
+  :global(.third-team-control:has(.third-team-switch[aria-checked='true']) .third-team-icon) {
+    color: var(--trade-gold, #ffda46);
+  }
+
+  .third-team-copy > span {
+    color: var(--hs-muted, #a8b0be);
+    font-size: 0.68rem;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  /* Same switch language as the automation settings switches. */
+  :global(.third-team-switch) {
+    position: relative;
+    flex: none;
+    width: 2.6rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 1px solid var(--hs-line-strong, rgb(243 241 235 / 0.24));
+    border-radius: 999px;
+    background: var(--hs-surface-2, rgb(255 255 255 / 0.08));
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease;
+  }
+
+  :global(.third-team-switch[aria-checked='true']) {
+    border-color: color-mix(in oklab, var(--hs-select, #ffda46) 70%, transparent);
+    background: color-mix(in oklab, var(--hs-select, #ffda46) 42%, #12161f);
+  }
+
+  :global(.third-team-switch:focus-visible) {
+    outline: 2px solid var(--hs-select, #ffda46);
+    outline-offset: 2px;
+  }
+
+  .third-team-switch-knob {
+    position: absolute;
+    top: 50%;
+    left: 0.16rem;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 999px;
+    background: var(--hs-ink, #f3f1eb);
+    transform: translateY(-50%);
+    transition: transform 140ms ease;
+  }
+
+  :global(.third-team-switch[aria-checked='true'] .third-team-switch-knob) {
+    transform: translate(1.08rem, -50%);
+    background: var(--hs-select-ink, #090b0f);
+  }
+
+  .builder-tools-divider {
+    align-self: stretch;
+    width: 1px;
+    margin-block: 0.15rem;
+    background: var(--hs-line-soft, rgb(243 241 235 / 0.08));
+  }
+
+  @media (max-width: 680px) {
+    .builder-tools {
+      margin-left: 0;
     }
   }
 
-  .partner-bar-side {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-
-  .partner-bar-side-end {
-    justify-content: flex-end;
+  @media (prefers-reduced-motion: reduce) {
+    :global(.third-team-switch),
+    .third-team-switch-knob,
+    :global(.third-team-icon) {
+      transition: none;
+    }
   }
 
   .trade-section-title {
     margin: 0.1rem 0 0;
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: clamp(1.5rem, 2.4vw, 1.95rem);
-    font-weight: 800;
     letter-spacing: 0.01em;
     line-height: 0.95;
-    text-transform: uppercase;
   }
 
   .trade-section-copy {
@@ -1667,26 +1805,32 @@
     font-weight: 800;
   }
 
-  .incoming-offers-bar {
-    display: flex;
-    flex-wrap: wrap;
+  .incoming-pill {
+    display: inline-flex;
+    flex: 0 1 auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem 1rem;
-    padding: 0.7rem 0.9rem;
+    gap: 0.55rem;
+    max-width: 100%;
+    min-width: 0;
+    padding: 0.4rem 0.45rem 0.4rem 0.8rem;
     border: 1px solid rgb(255 218 70 / 0.35);
-    border-radius: 0.5rem;
+    border-radius: 0.55rem;
     background:
       radial-gradient(80% 140% at 0% 0%, rgb(255 218 70 / 0.12), transparent 65%),
       linear-gradient(180deg, rgb(22 27 35 / 0.9), rgb(11 14 19 / 0.84));
   }
 
-  .incoming-offers-copy {
-    display: flex;
+  .incoming-pill-copy {
+    display: inline-flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
+    align-items: baseline;
+    gap: 0.15rem 0.55rem;
     min-width: 0;
+  }
+
+  :global(.incoming-pill-btn) {
+    flex: none;
+    white-space: nowrap;
   }
 
   .incoming-offers-dot {
@@ -1709,13 +1853,23 @@
     }
   }
 
-  .incoming-offers-copy strong {
+  .incoming-pill-copy strong {
     font-size: 0.88rem;
+    line-height: 1.25;
+    white-space: nowrap;
   }
 
   .incoming-offers-note {
     color: var(--hs-muted, #a8b0be);
     font-size: 0.78rem;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 680px) {
+    .incoming-offers-note {
+      display: none;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1725,16 +1879,10 @@
   }
 
   .counters-count {
-    display: inline-grid;
-    place-items: center;
     min-width: 1.15rem;
     height: 1.15rem;
     padding: 0 0.3rem;
-    border-radius: 999px;
     background: var(--trade-gold, #ffda46);
     color: var(--trade-gold-ink, #090b0f);
-    font-size: 0.66rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
   }
 </style>

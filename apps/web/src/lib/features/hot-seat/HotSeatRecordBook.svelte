@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { HotSeatPlayerGameRecordCategory, HotSeatState } from '@hoop-rush/data-contracts';
   import { Flame, Trophy, TrendingDown, TrendingUp } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -93,8 +94,8 @@
 
 {#snippet profileTrigger(entry: RecordBookPlayerGameEntry)}
   {#if playerExists(entry.record.playerId)}
-    <button
-      type="button"
+    <Button
+      variant="surface"
       class="hs-record-player"
       aria-label={`View ${entry.record.displayName} profile`}
       aria-haspopup="dialog"
@@ -105,7 +106,7 @@
         displayName={entry.record.displayName}
         variant="circle"
       />
-    </button>
+    </Button>
   {:else}
     <span class="hs-record-player">
       <PlayerPortrait
@@ -118,12 +119,14 @@
 {/snippet}
 
 {#snippet seasonRowContent(entry: RecordBookSeasonLeaderEntry, index: number)}
-  <span class="hs-record-season-rank">{index + 1}</span>
+  <span class="text-[var(--hs-dim)] font-mono hs-type-label">{index + 1}</span>
   <span class="hs-record-season-id">
     <strong>{seasonLeaderName(entry)}</strong>
     <span>{entry.teamName} · {entry.seasonKey}</span>
   </span>
-  <strong class="hs-record-season-value">
+  <strong
+    class="hs-record-season-value text-[var(--hs-ink)] font-mono hs-type-body font-bold tabular-nums"
+  >
     {entry.displayValue}
   </strong>
 {/snippet}
@@ -144,16 +147,23 @@
     <div class="hs-record-wall-grid">
       <article class="hs-record-card" data-empty={comeback === null ? 'true' : undefined}>
         <div class="hs-record-card-top">
-          <span class="hs-record-icon" data-tone="comeback">
+          <span
+            class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]"
+            data-tone="comeback"
+          >
             <Flame size={16} aria-hidden="true" />
           </span>
           <span class="hs-kicker">Biggest comeback</span>
         </div>
-        <strong class="hs-record-value">
+        <strong
+          class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
+        >
           {comeback !== null ? `+${String(comeback.value)}` : '—'}
         </strong>
-        <span class="hs-record-unit">deficit overcome</span>
-        <p class="hs-record-detail">
+        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase"
+          >deficit overcome</span
+        >
+        <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
           {#if comeback !== null}
             {recentGameLabel(comeback.game, comeback.seasonKey)}
           {:else}
@@ -164,16 +174,23 @@
 
       <article class="hs-record-card" data-empty={blowout === null ? 'true' : undefined}>
         <div class="hs-record-card-top">
-          <span class="hs-record-icon" data-tone="blowout">
+          <span
+            class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]"
+            data-tone="blowout"
+          >
             <TrendingUp size={16} aria-hidden="true" />
           </span>
           <span class="hs-kicker">Largest blowout</span>
         </div>
-        <strong class="hs-record-value">
+        <strong
+          class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
+        >
           {blowout !== null ? `+${String(blowout.value)}` : '—'}
         </strong>
-        <span class="hs-record-unit">point margin</span>
-        <p class="hs-record-detail">
+        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase"
+          >point margin</span
+        >
+        <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
           {#if blowout !== null}
             {recentGameLabel(blowout.game, blowout.seasonKey)}
           {:else}
@@ -184,16 +201,23 @@
 
       <article class="hs-record-card" data-empty={winStreak === null ? 'true' : undefined}>
         <div class="hs-record-card-top">
-          <span class="hs-record-icon" data-tone="streak">
+          <span
+            class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]"
+            data-tone="streak"
+          >
             <Trophy size={16} aria-hidden="true" />
           </span>
           <span class="hs-kicker">Longest win streak</span>
         </div>
-        <strong class="hs-record-value">
+        <strong
+          class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
+        >
           {winStreak !== null ? `${String(winStreak.value)}W` : '—'}
         </strong>
-        <span class="hs-record-unit">consecutive wins</span>
-        <p class="hs-record-detail">
+        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase"
+          >consecutive wins</span
+        >
+        <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
           {#if winStreak !== null}
             {winStreak.seasonKey} · {winStreak.value === 1 ? '1 straight win' : 'unbeaten run'}
           {:else}
@@ -204,16 +228,23 @@
 
       <article class="hs-record-card" data-empty={lossStreak === null ? 'true' : undefined}>
         <div class="hs-record-card-top">
-          <span class="hs-record-icon" data-tone="skid">
+          <span
+            class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]"
+            data-tone="skid"
+          >
             <TrendingDown size={16} aria-hidden="true" />
           </span>
           <span class="hs-kicker">Longest losing skid</span>
         </div>
-        <strong class="hs-record-value">
+        <strong
+          class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
+        >
           {lossStreak !== null ? `${String(lossStreak.value)}L` : '—'}
         </strong>
-        <span class="hs-record-unit">consecutive losses</span>
-        <p class="hs-record-detail">
+        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase"
+          >consecutive losses</span
+        >
+        <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
           {#if lossStreak !== null}
             {lossStreak.seasonKey} · {lossStreak.value === 1 ? '1 straight loss' : 'rough patch'}
           {:else}
@@ -233,11 +264,13 @@
     >
       <div class="grid gap-2.5">
         <article class="hs-record-line" data-empty={mostPoints === null ? 'true' : undefined}>
-          <div class="hs-record-line-main">
+          <div
+            class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label"
+          >
             <span class="hs-kicker">Most points</span>
             <strong>{mostPoints !== null ? String(mostPoints.value) : '—'}</strong>
           </div>
-          <p class="hs-record-detail">
+          <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
             {#if mostPoints !== null}
               {recentGameLabel(mostPoints.game, mostPoints.seasonKey)}
             {:else}
@@ -246,11 +279,13 @@
           </p>
         </article>
         <article class="hs-record-line" data-empty={fewestAllowed === null ? 'true' : undefined}>
-          <div class="hs-record-line-main">
+          <div
+            class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label"
+          >
             <span class="hs-kicker">Fewest points allowed</span>
             <strong>{fewestAllowed !== null ? String(fewestAllowed.value) : '—'}</strong>
           </div>
-          <p class="hs-record-detail">
+          <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
             {#if fewestAllowed !== null}
               {recentGameLabel(fewestAllowed.game, fewestAllowed.seasonKey)}
             {:else}
@@ -259,11 +294,13 @@
           </p>
         </article>
         <article class="hs-record-line" data-empty={highestScoring === null ? 'true' : undefined}>
-          <div class="hs-record-line-main">
+          <div
+            class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label"
+          >
             <span class="hs-kicker">Highest-scoring game</span>
             <strong>{highestScoring !== null ? String(highestScoring.value) : '—'}</strong>
           </div>
-          <p class="hs-record-detail">
+          <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
             {#if highestScoring !== null}
               {recentGameLabel(highestScoring.game, highestScoring.seasonKey)}
             {:else}
@@ -288,19 +325,23 @@
         {#each seasonColumns as column (column.key)}
           {@const rows = view.seasonLeaders[column.key].slice(0, 5)}
           <div class="hs-record-season-col">
-            <div class="hs-record-season-col-head">
+            <div
+              class="hs-record-season-col-head flex items-baseline justify-between text-[var(--hs-muted)] hs-type-label"
+            >
               <span class="hs-kicker">{column.label}</span>
               <span>{column.unit}</span>
             </div>
             {#if rows.length === 0}
-              <p class="hs-record-empty">No season averages recorded yet.</p>
+              <p class="m-0 text-[var(--hs-muted)] hs-type-label">
+                No season averages recorded yet.
+              </p>
             {:else}
-              <ol class="hs-record-season-list">
+              <ol class="hs-record-season-list grid m-0 p-0 list-none">
                 {#each rows as entry, index (`${entry.seasonKey}:${entry.playerId}`)}
                   <li>
                     {#if playerExists(entry.playerId)}
-                      <button
-                        type="button"
+                      <Button
+                        variant="surface"
                         class="hs-record-season-row"
                         data-user={entry.teamId === run.userTeamId ? 'true' : undefined}
                         aria-label={`View ${entry.displayName} profile`}
@@ -308,7 +349,7 @@
                         onclick={() => openPlayer(entry.playerId)}
                       >
                         {@render seasonRowContent(entry, index)}
-                      </button>
+                      </Button>
                     {:else}
                       <div
                         class="hs-record-season-row"
@@ -342,36 +383,45 @@
         {#if entry === null}
           <article class="hs-record-player-card" data-empty="true">
             <span class="hs-kicker">{category.label}</span>
-            <strong class="hs-record-player-value">—</strong>
-            <p class="hs-record-empty">No recorded box scores yet.</p>
+            <strong
+              class="hs-record-player-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums"
+              >—</strong
+            >
+            <p class="m-0 text-[var(--hs-muted)] hs-type-label">No recorded box scores yet.</p>
           </article>
         {:else}
           <article class="hs-record-player-card">
-            <div class="hs-record-player-top">
+            <div
+              class="hs-record-player-top flex items-center justify-between text-[var(--hs-muted)] hs-type-label"
+            >
               <span class="hs-kicker">{category.label}</span>
-              <span class="hs-record-player-unit">{category.short}</span>
+              <span class="hs-record-player-unit text-[var(--hs-dim)] font-mono"
+                >{category.short}</span
+              >
             </div>
             <div class="hs-record-player-main">
               {@render profileTrigger(entry)}
               <div class="min-w-0">
-                <strong class="hs-record-player-value">
+                <strong
+                  class="hs-record-player-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums"
+                >
                   {entry.value}
                   <small>{category.short}</small>
                 </strong>
                 {#if playerExists(entry.record.playerId)}
-                  <button
-                    type="button"
+                  <Button
+                    variant="surface"
                     class="hs-record-player-name hs-record-link"
                     aria-label={`View ${entry.record.displayName} profile`}
                     aria-haspopup="dialog"
                     onclick={() => openPlayer(entry.record.playerId)}
                   >
                     {entry.record.displayName}
-                  </button>
+                  </Button>
                 {:else}
                   <span class="hs-record-player-name">{entry.record.displayName}</span>
                 {/if}
-                <span class="hs-record-player-meta">
+                <span class="text-[var(--hs-muted)] hs-type-label">
                   <span class="hs-record-player-logo">
                     <TeamLogo
                       team={teamIdentity(
@@ -446,13 +496,9 @@
     gap: 0.35rem;
   }
   .hs-record-icon {
-    display: inline-grid;
-    place-items: center;
     width: 2.2rem;
     height: 2.2rem;
-    border-radius: 999px;
     background: rgb(243 241 235 / 0.06);
-    color: var(--hs-muted);
   }
   .hs-record-icon :global(svg) {
     transform: scale(1.3);
@@ -466,26 +512,16 @@
     color: #fca5a5;
   }
   .hs-record-value {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 2.5rem;
-    font-weight: 800;
     line-height: 0.9;
-    font-variant-numeric: tabular-nums;
   }
   .hs-record-card[data-empty='true'] .hs-record-value {
     color: var(--hs-dim);
   }
   .hs-record-unit {
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-weight: 700;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
   .hs-record-detail {
-    color: var(--hs-muted);
-    font-size: 0.76rem;
     line-height: 1.45;
   }
   .hs-record-columns {
@@ -501,15 +537,9 @@
     opacity: 0.7;
   }
   .hs-record-line-main {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
     gap: 0.35rem;
     padding-bottom: 0.35rem;
     border-bottom: 1px solid var(--hs-line-soft);
-    color: var(--hs-muted);
-    font-size: 0.74rem;
   }
   .hs-record-line-main strong {
     color: var(--hs-ink);
@@ -530,23 +560,12 @@
     min-width: 0;
   }
   .hs-record-season-col-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
     gap: 0.35rem;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
   }
   .hs-record-season-col-head span:last-child {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
     font-size: 0.62rem;
-  }
-  .hs-record-season-list {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
   }
   .hs-record-season-list li {
     border-bottom: 1px solid var(--hs-line-soft);
@@ -554,7 +573,7 @@
   .hs-record-season-list li:last-child {
     border-bottom: 0;
   }
-  .hs-record-season-row {
+  :global(.hs-record-season-row) {
     display: grid;
     grid-template-columns: 1.4rem minmax(0, 1fr) auto;
     align-items: center;
@@ -567,23 +586,18 @@
     font: inherit;
     text-align: left;
   }
-  button.hs-record-season-row {
+  :global(button.hs-record-season-row) {
     cursor: pointer;
   }
-  button.hs-record-season-row:hover {
+  :global(button.hs-record-season-row:hover) {
     background: rgb(243 241 235 / 0.04);
   }
-  .hs-record-link:focus-visible {
+  :global(.hs-record-link:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: 1px;
   }
-  .hs-record-season-row[data-user='true'] {
+  :global(.hs-record-season-row[data-user='true']) {
     background: color-mix(in oklab, var(--hs-select) 8%, transparent);
-  }
-  .hs-record-season-rank {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
   }
   .hs-record-season-id {
     display: grid;
@@ -604,12 +618,7 @@
     white-space: nowrap;
   }
   .hs-record-season-value {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-mono);
-    font-size: 0.9rem;
-    font-weight: 700;
     text-align: right;
-    font-variant-numeric: tabular-nums;
   }
   .hs-record-player-grid {
     display: grid;
@@ -628,16 +637,9 @@
     opacity: 0.7;
   }
   .hs-record-player-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     gap: 0.35rem;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
   }
   .hs-record-player-unit {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
     font-size: 0.54rem;
   }
   .hs-record-player-main {
@@ -646,7 +648,7 @@
     justify-content: space-between;
     gap: 0.4rem;
   }
-  .hs-record-player {
+  :global(.hs-record-player) {
     display: grid;
     gap: 0.06rem;
     min-width: 0;
@@ -656,16 +658,11 @@
     font: inherit;
     text-align: left;
   }
-  button.hs-record-player {
+  :global(button.hs-record-player) {
     cursor: pointer;
   }
   .hs-record-player-value {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.75rem;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
   }
   .hs-record-player-value small {
     color: var(--hs-muted);
@@ -676,7 +673,7 @@
   .hs-record-player-card[data-empty='true'] .hs-record-player-value {
     color: var(--hs-dim);
   }
-  .hs-record-player-name {
+  :global(.hs-record-player-name) {
     display: flex;
     align-items: center;
     gap: 0.28rem;
@@ -686,27 +683,18 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hs-record-link {
+  :global(.hs-record-link) {
     color: var(--hs-ink);
     text-decoration: none;
   }
-  .hs-record-link:hover {
+  :global(.hs-record-link:hover) {
     text-decoration: underline;
-  }
-  .hs-record-player-meta {
-    color: var(--hs-muted);
-    font-size: 0.7rem;
   }
   .hs-record-player-logo {
     display: inline-grid;
     place-items: center;
     width: 1.2rem;
     height: 1.2rem;
-  }
-  .hs-record-empty {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.74rem;
   }
   @media (max-width: 760px) {
     .hs-record-wall-grid {

@@ -109,7 +109,7 @@
     <div
       role="status"
       class={[
-        'flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 text-[0.78rem] leading-snug',
+        'flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 hs-type-ui leading-snug',
         notice.tone === 'negative'
           ? 'border-[rgb(239_77_77/0.45)] bg-[rgb(239_77_77/0.1)] text-[#fca5a5]'
           : 'border-[var(--hs-line)] bg-[var(--hs-surface-1)] text-[var(--hs-ink)]',
@@ -117,13 +117,13 @@
     >
       <span class="min-w-0">{notice.text}</span>
       {#if onDismissNotice}
-        <button
-          type="button"
-          class="shrink-0 cursor-pointer rounded-[0.2rem] px-2 py-0.5 text-[0.72rem] font-semibold text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
+        <Button
+          variant="surface"
+          class="shrink-0 cursor-pointer rounded-[0.2rem] px-2 py-0.5 hs-type-label font-semibold text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
           onclick={onDismissNotice}
         >
           Dismiss
-        </button>
+        </Button>
       {/if}
     </div>
   {/if}
@@ -136,7 +136,7 @@
             Hot Seat
           </h1>
           <span
-            class="inline-flex items-center rounded-[0.25rem] border border-[var(--hs-line-strong)] bg-[rgb(243_241_235/0.06)] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[var(--hs-muted)]"
+            class="inline-flex items-center rounded-[0.25rem] border border-[var(--hs-line-strong)] bg-[rgb(243_241_235/0.06)] px-2.5 py-0.5 hs-type-label font-semibold text-[var(--hs-muted)]"
           >
             4-season clock
           </span>
@@ -162,7 +162,7 @@
             aria-hidden="true"
           />
           <div class="leading-tight">
-            <span class="block text-[0.75rem] font-medium text-[var(--hs-muted)]">
+            <span class="block hs-type-label font-medium text-[var(--hs-muted)]">
               Best {scenario.shortName} grade
             </span>
             <strong class="hs-num text-2xl font-extrabold text-[var(--hs-ink)]">
@@ -203,7 +203,7 @@
               : 'Active franchise'}
         </p>
         <h2 class="hs-heading mt-0.5 text-[var(--hs-ink)]">{activeTeam.displayName}</h2>
-        <p class="hs-mono-num mt-0.5 mb-0 text-[0.8125rem] text-[var(--hs-muted)]">
+        <p class="hs-mono-num mt-0.5 mb-0 hs-type-ui text-[var(--hs-muted)]">
           {activeRun.seasonKey} · Year {seasonIndexOf(activeRun)} of {activeRun.header.clockYears} ·
           {phaseLabel(activeRun.phase)} ·
           <strong class="font-bold text-[var(--hs-ink)]">
@@ -281,7 +281,7 @@
                   Best {selectedBest.grade}
                 </Badge>
               {/if}
-              <span class="text-[0.8125rem] font-medium text-[var(--hs-ink)]/78">
+              <span class="hs-type-ui font-medium text-[var(--hs-ink)]/78">
                 {item.conference === 'west' ? 'Western Conference' : 'Eastern Conference'} ·
                 {item.seasonKey}
               </span>
@@ -305,7 +305,7 @@
               </p>
             </div>
 
-            <p class="m-0 max-w-[56ch] text-[0.9375rem] leading-relaxed text-[var(--hs-ink)]/84">
+            <p class="m-0 max-w-[56ch] hs-type-body leading-relaxed text-[var(--hs-ink)]/84">
               {item.premise}
             </p>
 
@@ -340,7 +340,7 @@
                 </Button>
               {/if}
               {#if selectedFinal !== null && !activeIsSelected}
-                <span class="text-[0.8125rem] text-white/75">
+                <span class="hs-type-ui text-white/75">
                   Last grade:
                   <strong class="font-bold text-white">
                     {selectedFinal.frozenOutcome.reportCard.grade}
@@ -391,12 +391,12 @@
               </div>
               <div class="min-w-0 flex-1 text-right">
                 <strong
-                  class="block truncate font-display text-[1.12rem] leading-none font-extrabold text-[var(--hs-ink)] uppercase"
+                  class="block truncate font-display hs-type-subhead leading-none font-extrabold text-[var(--hs-ink)] uppercase"
                 >
                   {item.heroStarName}
                 </strong>
                 <span
-                  class="mt-0.5 block truncate text-[0.75rem] font-medium"
+                  class="mt-0.5 block truncate hs-type-label font-medium"
                   style:color="var(--hs-rim-text)"
                 >
                   {item.mandateShort}
@@ -435,22 +435,22 @@
       </div>
       <div class="grid gap-1 border-t border-[var(--hs-line-soft)] bg-[#0e1117] px-3 py-2.5">
         <div class="flex items-center justify-between gap-2">
-          <span class="hs-mono-num text-[0.75rem] font-medium text-[var(--hs-muted)]">
+          <span class="hs-mono-num hs-type-label font-medium text-[var(--hs-muted)]">
             {item.seasonKey}
           </span>
-          <span class="text-[0.75rem] font-semibold text-[var(--hs-dim)]">{item.difficulty}</span>
+          <span class="hs-type-label font-semibold text-[var(--hs-dim)]">{item.difficulty}</span>
         </div>
         <strong
-          class="truncate font-display text-[1.22rem] leading-none font-extrabold text-[var(--hs-ink)] uppercase"
+          class="truncate font-display hs-type-heading leading-none font-extrabold text-[var(--hs-ink)] uppercase"
         >
           {item.teamName}
         </strong>
-        <span class="truncate text-[0.78rem] text-[var(--hs-muted)]">{item.mandateShort}</span>
+        <span class="truncate hs-type-ui text-[var(--hs-muted)]">{item.mandateShort}</span>
       </div>
     {/snippet}
 
     <div
-      class="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--hs-line-soft)] pt-3.5 text-[0.8125rem] text-[var(--hs-muted)]"
+      class="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--hs-line-soft)] pt-3.5 hs-type-ui text-[var(--hs-muted)]"
     >
       <span class="inline-flex items-center gap-2">
         <Clock3 size={15} class="text-[var(--hs-dim)]" aria-hidden="true" />

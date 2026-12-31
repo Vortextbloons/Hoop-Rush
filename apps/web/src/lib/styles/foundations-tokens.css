@@ -220,6 +220,25 @@ html[data-mode='rewrite'] {
   --ui-text-ui: 0.8125rem;
   --ui-text-label: 0.75rem;
   --ui-text-micro: 0.6875rem;
+  /* Generous surface/type scale: roomy = featured in-panel hierarchy,
+     dossier = wide hero surfaces (negotiation room, player dossiers).
+     --ui-type-scale multiplies tokenized stat/heading sizes inside a
+     scaled panel instead of per-surface font-size overrides. */
+  --ui-type-scale: 1;
+  --ui-panel-padding-xl: 2.25rem;
+  --ui-panel-padding-roomy: 1.5rem 2rem;
+  --ui-panel-padding-dossier: 1.3rem 1.4rem;
+  --ui-panel-padding-dossier-sm: 0.75rem;
+  --ui-panel-gap-dossier: 1.1rem;
+  --ui-heading-size-roomy: 1.35rem;
+  --ui-heading-size-xl: 2.375rem;
+  --ui-heading-size-dossier: 2.15rem;
+  --ui-stat-value-roomy: 1.75rem;
+  --ui-stat-value-dossier: 2.25rem;
+  --ui-stat-label-compact-size: 0.5625rem;
+  --ui-stat-value-compact-size: 1.05rem;
+  --ui-stat-note-compact-size: 0.5rem;
+  --ui-label-font-size: 0.6875rem;
   --ui-dur-fast: var(--duration-fast, 150ms);
   --ui-dur-base: var(--duration-base, 220ms);
   --ui-dur-panel: var(--duration-slow, 360ms);

@@ -502,7 +502,9 @@ export function createRealtimeRoomRegistry(options: RealtimeRoomRegistryOptions)
         Promise.resolve(
           channel.send({ type: 'broadcast', event: 'room-changed', payload: payload ?? {} }),
         ).catch(() => {});
-      } catch {}
+      } catch {
+        // Broadcast is a wake-up hint. Room polling still retrieves commands.
+      }
     },
     subscribe(roomId: string, handler: () => void, onError?: (error: Error) => void) {
       let record = rooms.get(roomId);

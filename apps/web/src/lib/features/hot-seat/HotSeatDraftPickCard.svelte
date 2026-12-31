@@ -60,7 +60,9 @@
 >
   <div class="pick-year-block">
     <strong class="pick-year">{asset.draftYear}</strong>
-    <span class="pick-round">{roundLabel} round</span>
+    <span class="pick-round hs-type-micro font-extrabold leading-none uppercase"
+      >{roundLabel} round</span
+    >
   </div>
 
   <div class="pick-body">
@@ -72,8 +74,10 @@
       <span class="pick-club-tile pick-club-tile-abbr" aria-hidden="true">{clubAbbr}</span>
     {/if}
     <div class="pick-copy">
-      <strong class="pick-headline">{headline}</strong>
-      <span class="pick-subline">{subline}</span>
+      <strong class="pick-headline font-extrabold leading-none uppercase truncate"
+        >{headline}</strong
+      >
+      <span class="pick-subline hs-type-micro tabular-nums truncate">{subline}</span>
       <span
         class="pick-stamp"
         data-clean={asset.protection === 'unprotected' ? 'true' : undefined}
@@ -82,12 +86,12 @@
         {#if asset.protection !== 'unprotected'}
           <Shield size={10} strokeWidth={2.4} aria-hidden="true" />
         {/if}
-        <span class="pick-stamp-label">{protectionLabel}</span>
+        <span class="min-w-0 truncate">{protectionLabel}</span>
       </span>
       {#if frozen}
         <span class="pick-stamp pick-stamp-frozen">
           <Lock size={10} strokeWidth={2.4} aria-hidden="true" />
-          <span class="pick-stamp-label">Frozen · 2nd apron</span>
+          <span class="min-w-0 truncate">Frozen · 2nd apron</span>
         </span>
       {/if}
     </div>
@@ -183,11 +187,7 @@
 
   .pick-round {
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.6rem;
-    font-weight: 800;
     letter-spacing: 0.09em;
-    line-height: 1;
-    text-transform: uppercase;
   }
 
   .pick-card[data-round='1'] .pick-round {
@@ -243,25 +243,14 @@
   }
 
   .pick-headline {
-    overflow: hidden;
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: 1.22rem;
-    font-weight: 800;
     letter-spacing: 0.015em;
-    line-height: 1;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .pick-subline {
-    overflow: hidden;
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.66rem;
-    font-variant-numeric: tabular-nums;
     line-height: 1.25;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .pick-stamp {
@@ -287,13 +276,6 @@
 
   .pick-stamp :global(svg) {
     flex: none;
-  }
-
-  .pick-stamp-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .pick-stamp-frozen {

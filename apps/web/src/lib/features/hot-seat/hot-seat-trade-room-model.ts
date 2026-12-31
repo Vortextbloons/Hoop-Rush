@@ -379,6 +379,11 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
     tradeCapLinesOf(proposal, (teamId) => teamPayrollDollarsOf(run, teamId), salaryOfPlayer).map(
       (line) => ({ label: abbrOf(line.teamId), ...line }),
     );
+  const lineExtras = {
+    valueByPlayerId: playerValueById,
+    valueByAssetId: assetValueById,
+    statLineByPlayerId,
+  };
   const shopOfferViews =
     sortedShopOffers === null
       ? []
@@ -390,6 +395,7 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
             assetById,
             abbrOf,
             scenarioId,
+            lineExtras,
           );
           return {
             offer,
@@ -415,6 +421,7 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
         assetById,
         abbrOf,
         scenarioId,
+        lineExtras,
       );
       const partnerTeamRow = teamById.get(offer.partnerTeamId) ?? null;
       return {
@@ -439,6 +446,7 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
         assetById,
         abbrOf,
         scenarioId,
+        lineExtras,
       );
       return {
         offerId: offer.offerId,

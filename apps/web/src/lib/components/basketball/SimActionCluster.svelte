@@ -70,16 +70,9 @@
     </div>
   {:else if reservePrimary}
     <div class="ui-sim-action-cluster-primary" data-state="inapplicable" aria-hidden="true">
-      <button
-        type="button"
-        class="ui-btn ui-sim-action-primary"
-        data-tone="primary"
-        data-size="sm"
-        disabled
-        tabindex="-1"
-      >
+      <Button tone="primary" size="sm" class="ui-sim-action-primary" disabled tabindex={-1}>
         {primaryPlaceholder}
-      </button>
+      </Button>
     </div>
   {/if}
 </div>

@@ -94,6 +94,11 @@
 
   {#snippet footer()}
     <div class="trade-offer-actions">
+      {#if acceptDisabled}
+        <p class="trade-offer-accept-reason" role="status">
+          {acceptTitle ?? 'Accept unavailable right now — the trade desk is busy or locked.'}
+        </p>
+      {/if}
       {#if onDecline !== undefined}
         <Button size="sm" tone="ghost" disabled={acceptDisabled} onclick={onDecline}>
           Decline
@@ -207,6 +212,14 @@
     flex-wrap: wrap;
     gap: 0.45rem;
     min-width: 0;
+  }
+
+  .trade-offer-accept-reason {
+    flex: 1 1 100%;
+    margin: 0;
+    color: var(--hs-muted, rgb(243 241 235 / 0.62));
+    font-size: 0.72rem;
+    line-height: 1.4;
   }
 
   .trade-offer-actions :global(.ui-btn) {

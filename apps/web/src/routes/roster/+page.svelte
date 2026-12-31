@@ -514,24 +514,22 @@
           <div class="ui-chip-strip" role="group" aria-label="Sort players">
             <span class="ui-label shrink-0 pr-1" data-tone="muted">Sort</span>
             {#each SORT_OPTIONS as opt (opt.id)}
-              <button
-                type="button"
-                class="ui-chip"
+              <Button
+                variant="chip"
                 aria-pressed={sortId === opt.id}
                 onclick={() => chooseSort(opt.id)}
               >
                 {opt.label}
-              </button>
+              </Button>
             {/each}
             {#if sortId !== 'none'}
-              <button
-                type="button"
-                class="ui-chip"
+              <Button
+                variant="chip"
                 onclick={() => chooseSort(sortId)}
                 aria-label={`Sort direction: ${sortDir === 'asc' ? 'ascending' : 'descending'}`}
               >
                 {sortDir === 'asc' ? '↑ Asc' : '↓ Desc'}
-              </button>
+              </Button>
             {/if}
           </div>
         </div>

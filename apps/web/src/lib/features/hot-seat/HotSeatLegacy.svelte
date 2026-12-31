@@ -139,7 +139,9 @@
                     <div class="hs-legacy-season-main">
                       <div class="hs-legacy-season-year">
                         <h3 class="hs-num hs-legacy-season-key">{archive.seasonKey}</h3>
-                        <span class="hs-legacy-season-record">
+                        <span
+                          class="hs-legacy-season-record inline-flex items-baseline text-[var(--hs-ink)] hs-type-body font-bold"
+                        >
                           <strong class="hs-mono-num">
                             {archive.userRegularWins}–{archive.userRegularLosses}
                           </strong>
@@ -174,7 +176,7 @@
                           <strong class="hs-num">{assessment.grade}</strong>
                         </span>
                       {/if}
-                      <span class="hs-legacy-season-champ">
+                      <span class="hs-legacy-season-champ text-[var(--hs-muted)] hs-type-label">
                         Champion: <strong>{archive.championTeamName ?? '—'}</strong>
                       </span>
                     </div>
@@ -189,9 +191,14 @@
                         {@const top = group.leaders[0]}
                         {#if top !== undefined}
                           <span class="hs-legacy-leader">
-                            <span class="hs-legacy-leader-label">{group.label}</span>
+                            <span
+                              class="hs-legacy-leader-label text-[var(--hs-dim)] hs-type-micro font-semibold"
+                              >{group.label}</span
+                            >
                             <strong>{top.displayName}</strong>
-                            <span class="hs-legacy-leader-value">
+                            <span
+                              class="hs-legacy-leader-value hs-type-label font-bold tabular-nums"
+                            >
                               {top.displayValue}
                               {group.unit}
                             </span>
@@ -278,7 +285,9 @@
                       data-tone="gold"
                       style={`--i:${String(index)};`}
                     >
-                      <span class="hs-legacy-banner-seal">
+                      <span
+                        class="hs-legacy-banner-seal inline-flex items-center hs-type-micro font-bold uppercase"
+                      >
                         <Trophy size={13} aria-hidden="true" />
                         Champion
                       </span>
@@ -316,7 +325,9 @@
                 {:else}
                   <div class="mt-2 flex flex-wrap gap-1.5">
                     {#each finalsSeasons as trip (`${trip.seasonKey}:${trip.isCurrent ? 'current' : 'archive'}`)}
-                      <span class="hs-legacy-chip">
+                      <span
+                        class="hs-legacy-chip inline-flex items-baseline text-[var(--hs-muted)] hs-type-label"
+                      >
                         <strong>{trip.seasonKey}</strong>
                         <span>{trip.result}</span>
                       </span>
@@ -355,7 +366,7 @@
                         <span class="mt-0.5 block text-xs leading-relaxed text-[var(--hs-muted)]">
                           {badge.detail}
                         </span>
-                        <span class="mt-1 block font-mono text-[0.65rem] text-[var(--hs-dim)]">
+                        <span class="mt-1 block font-mono hs-type-micro text-[var(--hs-dim)]">
                           {badge.earnedSeasonKey}
                         </span>
                       </div>
@@ -428,7 +439,7 @@
                         </p>
                         <span
                           class={[
-                            'mt-1.5 block text-[0.7rem] font-semibold',
+                            'mt-1.5 block hs-type-label font-semibold',
                             assessment.mandateMet
                               ? 'text-[var(--hs-good)]'
                               : 'text-[var(--hs-bad)]',
@@ -522,7 +533,7 @@
                               >
                                 {best.grade}
                               </strong>
-                              <span class="hs-mono-num text-[0.7rem] text-[var(--hs-muted)]">
+                              <span class="hs-mono-num hs-type-label text-[var(--hs-muted)]">
                                 {best.score.toFixed(1)} / 100 · {best.frozenOutcome.seasonKey}
                               </span>
                             {:else}
@@ -531,7 +542,7 @@
                               >
                                 —
                               </strong>
-                              <span class="text-[0.7rem] text-[var(--hs-muted)]">
+                              <span class="hs-type-label text-[var(--hs-muted)]">
                                 No graded finish
                               </span>
                             {/if}
@@ -547,7 +558,7 @@
                               >
                                 {finalGrade}
                               </strong>
-                              <span class="hs-mono-num text-[0.7rem] text-[var(--hs-muted)]">
+                              <span class="hs-mono-num hs-type-label text-[var(--hs-muted)]">
                                 {final.frozenOutcome.reportCard.score.toFixed(1)} / 100 · {final
                                   .frozenOutcome.seasonKey}{final.frozenOutcome.fired
                                   ? ' · Fired'
@@ -559,7 +570,7 @@
                               >
                                 —
                               </strong>
-                              <span class="text-[0.7rem] text-[var(--hs-muted)]">
+                              <span class="hs-type-label text-[var(--hs-muted)]">
                                 No final report
                               </span>
                             {/if}
@@ -766,12 +777,7 @@
   }
 
   .hs-legacy-season-record {
-    display: inline-flex;
-    align-items: baseline;
     gap: 0.35rem;
-    color: var(--hs-ink);
-    font-size: 0.92rem;
-    font-weight: 700;
   }
 
   .hs-legacy-season-record small {
@@ -790,8 +796,6 @@
   }
 
   .hs-legacy-season-champ {
-    color: var(--hs-muted);
-    font-size: 0.72rem;
     line-height: 1.25;
   }
 
@@ -853,12 +857,6 @@
     min-width: 0;
   }
 
-  .hs-legacy-leader-label {
-    color: var(--hs-dim);
-    font-size: 0.65rem;
-    font-weight: 600;
-  }
-
   .hs-legacy-leader strong {
     overflow: hidden;
     font-size: 0.8rem;
@@ -869,9 +867,6 @@
 
   .hs-legacy-leader-value {
     color: var(--hs-rim-text);
-    font-size: 0.75rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
   }
 
   .hs-legacy-banners {
@@ -908,14 +903,9 @@
   }
 
   .hs-legacy-banner-seal {
-    display: inline-flex;
-    align-items: center;
     gap: 0.3rem;
     color: var(--hs-gold-bright);
-    font-size: 0.65rem;
-    font-weight: 700;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .hs-legacy-banner-year {
@@ -925,15 +915,11 @@
   }
 
   .hs-legacy-chip {
-    display: inline-flex;
-    align-items: baseline;
     gap: 0.35rem;
     padding: 0.25rem 0.5rem;
     border: 1px solid var(--hs-line-soft);
     border-radius: var(--hs-radius-sm);
     background: var(--hs-surface-well);
-    color: var(--hs-muted);
-    font-size: 0.72rem;
   }
 
   .hs-legacy-chip strong {
@@ -1069,17 +1055,6 @@
     background: rgb(8 10 14 / 0.45);
   }
 
-  .hs-legacy-move {
-    display: grid;
-    gap: 0.35rem;
-    min-width: 0;
-    margin: 0;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
-  }
-
   @media (max-width: 520px) {
     .hs-legacy-season-head {
       align-items: flex-start;
@@ -1190,10 +1165,6 @@
     .hs-legacy-scenario-stats > div {
       gap: 0.122rem;
       padding: 0.61rem 0.671rem;
-    }
-    .hs-legacy-move {
-      gap: 0.427rem;
-      padding: 0.793rem 0.915rem;
     }
   }
   /* Franchise résumé — the dramatic gold/rim hero panel for the Legacy tab. */

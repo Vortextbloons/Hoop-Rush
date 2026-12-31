@@ -142,20 +142,20 @@
     <div
       role="status"
       class={[
-        'flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 text-[0.78rem] leading-snug',
+        'flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 hs-type-ui leading-snug',
         controller.notice.tone === 'negative'
           ? 'border-[rgb(239_77_77/0.45)] bg-[rgb(239_77_77/0.1)] text-[#fca5a5]'
           : 'border-[var(--hs-line)] bg-[var(--hs-surface-1)] text-[var(--hs-ink)]',
       ]}
     >
       <span class="min-w-0">{controller.notice.text}</span>
-      <button
-        type="button"
-        class="shrink-0 cursor-pointer rounded-[0.2rem] px-2 py-0.5 text-[0.72rem] font-semibold text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
+      <Button
+        variant="surface"
+        class="shrink-0 cursor-pointer rounded-[0.2rem] px-2 py-0.5 hs-type-label font-semibold text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
         onclick={() => controller?.clearNotice()}
       >
         Dismiss
-      </button>
+      </Button>
     </div>
   {/if}
 {/snippet}
@@ -175,12 +175,19 @@
 
     {#if controller?.viewMode !== 'hub'}
       <div class="hs-mode-topbar">
-        <a class="hs-mode-back" href={resolve('/')} aria-label="Back to modes menu">
+        <a
+          class="hs-mode-back inline-flex items-center text-[var(--hs-muted)] font-bold leading-none"
+          href={resolve('/')}
+          aria-label="Back to modes menu"
+        >
           <ArrowLeft size={16} aria-hidden="true" />
           <span>Modes</span>
         </a>
         {#if isMyNba}
-          <span class="hs-mode-surface" aria-hidden="true">{FRANCHISE_UNIVERSE_NAME}</span>
+          <span
+            class="hs-mode-surface font-display hs-type-ui font-extrabold uppercase text-[var(--hs-dim)] whitespace-nowrap"
+            aria-hidden="true">{FRANCHISE_UNIVERSE_NAME}</span
+          >
         {/if}
         <LiteModeToggle />
       </div>
@@ -311,13 +318,7 @@
 <style>
   .hs-mode-surface {
     margin-inline-start: auto;
-    font-family: var(--hs-font-display);
-    font-size: 0.82rem;
-    font-weight: 800;
     letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--hs-dim);
-    white-space: nowrap;
   }
 
   .hs-mode-topbar {
@@ -329,8 +330,6 @@
   }
 
   .hs-mode-back {
-    display: inline-flex;
-    align-items: center;
     justify-content: center;
     gap: 0.4rem;
     min-height: 2.75rem;
@@ -338,11 +337,8 @@
     border: 1px solid var(--hs-line-strong);
     border-radius: 0.3rem;
     background: var(--hs-surface-1);
-    color: var(--hs-muted);
     font-family: var(--hs-font-body);
     font-size: var(--hs-text-ui);
-    font-weight: 700;
-    line-height: 1;
     text-decoration: none;
     transition:
       color 150ms ease,

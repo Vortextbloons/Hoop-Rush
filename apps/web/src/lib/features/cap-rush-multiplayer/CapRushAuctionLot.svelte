@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type {
     CapRushMultiplayerAuction,
     CapRushMultiplayerMarketPlayer,
@@ -89,9 +90,9 @@
   );
 </script>
 
-<button
-  type="button"
-  class="group flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border bg-card p-2 text-left outline-none transition-colors duration-150 hover:border-line-strong focus-visible:ring-2 focus-visible:ring-ring sm:rounded-xl sm:p-2.5
+<Button
+  variant="surface"
+  class="group flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border bg-card p-2 text-left transition-colors duration-150 hover:border-line-strong sm:rounded-xl sm:p-2.5
     {selected ? 'border-primary ring-2 ring-primary/40' : tone}"
   aria-pressed={selected}
   aria-label={ariaLabel}
@@ -205,7 +206,7 @@
       {/if}
     </span>
   </span>
-</button>
+</Button>
 
 <style>
   .lot-pulse {

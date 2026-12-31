@@ -634,9 +634,9 @@
       <ol class="grid grid-cols-5 gap-1.5" aria-label="Position pools">
         {#each pools as pool (pool.index)}
           <li>
-            <button
-              type="button"
-              class="flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-lg border px-1 py-1 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring {poolButtonClass(
+            <Button
+              variant="surface"
+              class="flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-lg border px-1 py-1 transition-colors duration-150 {poolButtonClass(
                 pool,
               )}"
               aria-pressed={pool.index === inspectedIndex}
@@ -647,7 +647,7 @@
               <span class="text-[11px] font-semibold tracking-wide uppercase">
                 {poolStatusText(pool.status)}
               </span>
-            </button>
+            </Button>
           </li>
         {/each}
       </ol>

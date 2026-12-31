@@ -28,6 +28,7 @@
 </script>
 
 <script lang="ts" generics="Row extends GamecastLivePanelRow">
+  import Button from '#lib/components/ui/Button.svelte';
   import { ratioPct } from '#lib/format.js';
   import './gamecast-broadcast.css';
 
@@ -96,17 +97,16 @@
           {@const hot = row.points > 0 && row.points === topPoints}
           {#if side.onselect}
             <li class="bc-row-item">
-              <button
-                type="button"
-                class="bc-row bc-row-button"
-                class:hot
+              <Button
+                variant="surface"
+                class={['bc-row bc-row-button', { hot }]}
                 data-role="player-row"
                 aria-haspopup="dialog"
                 aria-label={`View ${row.displayName} player profile`}
                 onclick={() => side.onselect?.(row)}
               >
                 {@render rowContent(row, hot)}
-              </button>
+              </Button>
             </li>
           {:else}
             <li class="bc-row" class:hot data-role="player-row">

@@ -182,7 +182,7 @@
                 <div class="grid min-w-0 content-start gap-2">
                   <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
                     <span
-                      class="ml-auto inline-flex items-center gap-1 font-mono text-[0.625rem] font-bold tracking-[0.06em] text-[var(--hs-muted)] uppercase"
+                      class="ml-auto inline-flex items-center gap-1 font-mono hs-type-micro font-bold tracking-[0.06em] text-[var(--hs-muted)] uppercase"
                     >
                       <ArrowLeftRight size={11} aria-hidden="true" /> Shop from any row
                     </span>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { SettingsChoice, SettingsProps } from './types';
   let {
     fields,
@@ -13,15 +14,14 @@
     <legend>{field.label}</legend>
     <div class="choices">
       {#each field.options as option (option.value)}
-        <button
-          type="button"
+        <Button
+          variant="surface"
           aria-pressed={value[field.key] === option.value}
-          class:active={value[field.key] === option.value}
           onclick={() => onchange({ ...value, [field.key]: option.value })}
         >
           <strong>{option.label}</strong>
           {#if option.description}<small>{option.description}</small>{/if}
-        </button>
+        </Button>
       {/each}
     </div>
   </fieldset>
@@ -50,7 +50,7 @@
       grid-template-columns: 1fr 1fr;
     }
   }
-  button {
+  .choices :global(button) {
     min-width: 0;
     min-height: 2.75rem;
     padding: 12px 11px;
@@ -63,18 +63,18 @@
       border-color var(--duration-fast, 150ms) var(--ease-standard, ease),
       background-color var(--duration-fast, 150ms) var(--ease-standard, ease);
   }
-  button:hover:not(:disabled) {
+  .choices :global(button:hover:not(:disabled)) {
     border-color: var(--ui-field-border-hover, var(--color-line-strong));
   }
-  button:disabled {
+  .choices :global(button:disabled) {
     opacity: var(--ui-disabled-opacity, 0.45);
     cursor: default;
   }
-  button:focus-visible {
+  .choices :global(button:focus-visible) {
     outline: 2px solid var(--ui-focus, var(--color-ring));
     outline-offset: 2px;
   }
-  button.active {
+  .choices :global(button[aria-pressed='true']) {
     border-color: var(--ui-active-soft-border, var(--color-primary));
     background: var(--ui-active-soft-bg);
   }

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import DraftProspectRow from '#lib/components/basketball/draft/DraftProspectRow.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import type {
     HoopRushManifest,
     PlayersIndexEntry,
@@ -196,47 +198,35 @@
         }}
         {@const cardState = card.state}
         <li class="min-w-0">
-          <button
-            type="button"
+          <DraftProspectRow
+            title={player.displayName}
+            picked={cardState === 'lineup'}
+            active={cardState === 'displace'}
             disabled={selectionDisabled || cardState === 'blocked'}
-            aria-disabled={selectionDisabled || cardState === 'blocked' ? 'true' : undefined}
             onclick={() => {
               if (!selectionDisabled) onpick(player);
             }}
-            class="flex w-full items-center gap-2 rounded-lg py-2 pr-2.5 pl-2 text-left sm:gap-3 sm:py-2.5 sm:pr-5 sm:pl-3 {cardState ===
-            'lineup'
-              ? 'bg-primary/10 opacity-60'
-              : cardState === 'displace'
-                ? 'bg-accent/10 opacity-90 shadow-[0_0_8px_hsl(42_91%_61%/0.15)] hover:bg-accent/20 hover:opacity-100'
-                : selectionDisabled || cardState === 'blocked'
-                  ? 'opacity-40 disabled:cursor-not-allowed'
-                  : 'hover:bg-surface-2'}"
           >
-            <PlayerPortrait
-              {player}
-              {manifest}
-              size="md"
-              fallbackInitials={player.firstName[0]! + player.lastName[0]!}
-            />
-            <span class="min-w-0 flex-1">
-              <span class="block truncate text-sm font-bold leading-tight">
-                {player.displayName}
-              </span>
-              <span
-                class="block truncate font-mono text-[11px] leading-tight text-muted-foreground"
-              >
+            {#snippet leading()}
+              <PlayerPortrait
+                {player}
+                {manifest}
+                size="md"
+                fallbackInitials={player.firstName[0]! + player.lastName[0]!}
+              />
+            {/snippet}
+            {#snippet meta()}
+              <span class="block truncate">
                 {player.seasonKey} · {teamLabelFor(manifest, player.franchiseId, player.eraId)}
               </span>
-              <span
-                class="block truncate font-mono text-[11px] leading-tight text-muted-foreground"
-              >
+              <span class="block truncate">
                 {eraLabel.get(player.eraId) ?? player.eraId} · {formatPositions(
                   player.positionsPlayable,
                 )}
               </span>
               {#if cardState === 'displace' && card.displace}
                 {@const movedCount = Math.max(1, card.displace.plan.moves.length - 1)}
-                <span class="block truncate font-mono text-[11px] leading-tight text-accent">
+                <span class="block truncate text-accent">
                   Rearranges {movedCount} player{movedCount === 1 ? '' : 's'}
                 </span>
               {/if}
@@ -246,17 +236,17 @@
                   {@const tier = FIT_TIER_META[fit.tier]}
                   {@const need = FIT_NEED_META[fit.need]}
                   <span
-                    class="flex flex-wrap items-center gap-x-1 gap-y-0.5 font-mono text-[11px] leading-tight"
+                    class="flex flex-wrap items-center gap-x-1 gap-y-0.5 whitespace-normal"
                     data-fit-row={fit.tier}
                   >
                     <span class="h-2 w-2 shrink-0 rounded-full {tier.dot}" aria-hidden="true"
                     ></span>
-                    <span class="text-muted-foreground">{tier.label} · {need.label}</span>
+                    <span>{tier.label} · {need.label}</span>
                     {#if fit.recommendedSlot}
-                      <span class="text-muted-foreground">· best {fit.recommendedSlot}</span>
+                      <span>· best {fit.recommendedSlot}</span>
                     {/if}
                     {#if fit.netDelta !== null}
-                      <span class="text-muted-foreground">· {formatNetDelta(fit.netDelta)}</span>
+                      <span>· {formatNetDelta(fit.netDelta)}</span>
                     {/if}
                     {#if fit.warningLabel}
                       <span class="text-accent">· watch: {fit.warningLabel}</span>
@@ -264,30 +254,32 @@
                   </span>
                 {/if}
               {/if}
-            </span>
-            <span class="ml-1 flex shrink-0 gap-1 font-mono text-[11px]">
-              {#each ratingBadges(player, presentation) as badge (badge.label)}
-                <span
-                  class="rounded-full bg-surface-3 px-1.5 py-0.5 sm:px-2"
-                  aria-label={BADGE_TITLES[badge.label]}
-                >
-                  {`${badge.label} ${badge.value}`}
-                </span>
-              {/each}
-            </span>
-          </button>
+            {/snippet}
+            {#snippet trailing()}
+              <span class="flex shrink-0 gap-1 text-[11px]">
+                {#each ratingBadges(player, presentation) as badge (badge.label)}
+                  <span
+                    class="rounded-full bg-surface-3 px-1.5 py-0.5 sm:px-2"
+                    aria-label={BADGE_TITLES[badge.label]}
+                  >
+                    {`${badge.label} ${badge.value}`}
+                  </span>
+                {/each}
+              </span>
+            {/snippet}
+          </DraftProspectRow>
         </li>
       {/each}
     </ul>
     {#if hasMore}
       <div class="flex justify-center gap-3 p-2 sm:justify-end">
-        <button
-          type="button"
+        <Button
+          variant="surface"
           onclick={() => (visibleCount += PAGE_SIZE)}
           class="min-h-11 rounded-md border border-border px-4 font-mono text-[11px] font-bold text-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring hover:border-line-strong"
         >
           Show {PAGE_SIZE} more
-        </button>
+        </Button>
       </div>
     {/if}
   {/if}

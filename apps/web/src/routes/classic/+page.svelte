@@ -469,13 +469,14 @@
             <span class="font-semibold text-foreground">Sandbox free</span>
             — any five peak seasons. No rounds, no rerolls.
           </p>
-          <button
-            type="button"
+          <Button
+            tone="ghost"
+            size="sm"
+            class="text-sm text-primary hover:underline"
             onclick={showClassicFormats}
-            class="text-sm font-semibold text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
           >
             All Quick Play formats
-          </button>
+          </Button>
         </div>
         <QuickPlaySandbox {manifest} {index} />
       </div>
@@ -498,10 +499,10 @@
           <span class="text-label text-muted-foreground"> Choose a format </span>
         </div>
         <div class="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-          <button
-            type="button"
+          <Button
+            variant="surface"
             onclick={() => startDraft('ratings')}
-            class="group flex h-full min-h-44 flex-col border-t-2 border-primary bg-card px-5 py-6 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring sm:p-7"
+            class="group flex h-full min-h-44 flex-col border-t-2 border-primary bg-card px-5 py-6 text-left transition-colors hover:bg-surface-2 sm:p-7"
           >
             <h3 class="font-display text-4xl font-extrabold tracking-tight uppercase">Ratings</h3>
             <p class="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
@@ -516,11 +517,11 @@
                 →
               </span>
             </span>
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="surface"
             onclick={() => startDraft('ball-knowledge')}
-            class="group flex h-full min-h-44 flex-col border-t-2 border-primary bg-card px-5 py-6 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring sm:p-7"
+            class="group flex h-full min-h-44 flex-col border-t-2 border-primary bg-card px-5 py-6 text-left transition-colors hover:bg-surface-2 sm:p-7"
           >
             <h3 class="font-display text-4xl font-extrabold tracking-tight uppercase">
               Ball Knowledge
@@ -537,11 +538,11 @@
                 →
               </span>
             </span>
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="surface"
             onclick={chooseSandboxFormat}
-            class="group flex h-full min-h-44 flex-col border-t-2 border-primary bg-card px-5 py-6 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring sm:p-7"
+            class="group flex h-full min-h-44 flex-col border-t-2 border-primary bg-card px-5 py-6 text-left transition-colors hover:bg-surface-2 sm:p-7"
           >
             <h3 class="font-display text-4xl font-extrabold tracking-tight uppercase">
               Sandbox Free
@@ -558,7 +559,7 @@
                 →
               </span>
             </span>
-          </button>
+          </Button>
         </div>
         {#if setupError}
           <p

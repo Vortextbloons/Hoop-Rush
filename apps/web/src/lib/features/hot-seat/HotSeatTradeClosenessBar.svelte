@@ -38,11 +38,11 @@
 </script>
 
 <div class="trade-closeness">
-  <div class="trade-closeness-head">
-    <span class="trade-closeness-label">
+  <div class="flex items-baseline justify-between gap-2">
+    <span class="trade-closeness-label hs-type-micro font-bold uppercase">
       How close is {teamLabel}?
     </span>
-    <strong class="trade-closeness-pct">{pct}%</strong>
+    <strong class="trade-closeness-pct hs-type-ui font-extrabold tabular-nums">{pct}%</strong>
   </div>
   <Meter
     value={closeness.pct}
@@ -63,27 +63,14 @@
     min-width: 0;
   }
 
-  .trade-closeness-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
   .trade-closeness-label {
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.64rem;
-    font-weight: 700;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   .trade-closeness-pct {
     color: var(--hs-ink, #f3f1eb);
     font-family: var(--hs-font-mono, ui-monospace, monospace);
-    font-size: 0.82rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
   }
 
   .trade-closeness-detail {

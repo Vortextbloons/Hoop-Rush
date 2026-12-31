@@ -6,6 +6,7 @@
   } from '@hoop-rush/data-contracts';
   import { onDestroy, untrack } from 'svelte';
   import { ArrowRight, Check, FastForward, Lock, Sparkles } from '@lucide/svelte';
+  import DraftActionBar from '#lib/components/basketball/draft/DraftActionBar.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
@@ -26,6 +27,13 @@
     type HotSeatDraftStage,
   } from './hot-seat-draft-flow.js';
   import { userTeamOf } from './hot-seat-presentation.js';
+  import {
+    isRecord,
+    pickEnum,
+    readViewPrefs,
+    viewPrefKey,
+    writeViewPrefs,
+  } from './hot-seat-view-prefs.js';
 
   let { run }: { run: HotSeatState } = $props();
 
@@ -46,7 +54,23 @@
   let resultsOpen = $state(false);
 
   let chosenStage = $state<HotSeatDraftStage | null>(null);
-  let draftLandingView = $state<'board' | 'trades'>('board');
+  // Only the landing tab (board vs trade builder) is a view pref. The
+  // stage itself stays derived/unlock-gated so a restored preference can
+  // never jump the lottery queue.
+  const DRAFT_ROOM_PREFS_KEY = untrack(() => viewPrefKey('draft-room', run.runId));
+  const draftRoomPrefs = readViewPrefs(
+    DRAFT_ROOM_PREFS_KEY,
+    { landingView: 'board' as 'board' | 'trades' },
+    (raw) => {
+      if (!isRecord(raw)) return null;
+      return { landingView: pickEnum(raw.landingView, ['board', 'trades'] as const, 'board') };
+    },
+  );
+  let draftLandingView = $state<'board' | 'trades'>(draftRoomPrefs.landingView);
+
+  $effect(() => {
+    writeViewPrefs(DRAFT_ROOM_PREFS_KEY, { landingView: draftLandingView });
+  });
   let visitedDraft = $state(false);
 
   // Non-reactive choreography bookkeeping. The initial key matches the draft
@@ -612,18 +636,10 @@
     );
   }
 
-  function autoDraftRest(): void {
-    void controller.dispatch(
-      { type: 'run-hot-seat-draft' },
-      { busyLabel: 'Auto-completing the draft…' },
-    );
-  }
-
-  function startOffseason(): void {
-    void controller.dispatch(
-      { type: 'run-hot-seat-draft' },
-      { busyLabel: 'Opening the offseason…' },
-    );
+  // One path runs the remaining picks (and, once complete, opens the
+  // offseason); only the busy label differs between the utility and primary.
+  function runDraftToCompletion(busyLabel: string): void {
+    void controller.dispatch({ type: 'run-hot-seat-draft' }, { busyLabel });
   }
 
   function retryDraftRoom(): void {
@@ -635,36 +651,58 @@
 <Panel as="section" padding="none" class="hs-draft-room hs-glass hs-glass-rim">
   <header class="hs-draft-room-head">
     <div class="min-w-0">
-      <p class="hs-draft-room-eyebrow">{eyebrow}</p>
-      <h2 class="hs-draft-room-title">{title}</h2>
-      <p class="hs-draft-room-sub">{subtitle}</p>
+      <p class="hs-draft-room-eyebrow m-0 hs-type-label font-bold uppercase">{eyebrow}</p>
+      <h2 class="hs-draft-room-title text-[var(--hs-ink)] font-display font-extrabold uppercase">
+        {title}
+      </h2>
+      <p class="hs-draft-room-sub text-[var(--hs-muted)] hs-type-ui">{subtitle}</p>
     </div>
 
     <div class="hs-draft-room-actions">
       {#if stage === 'draft'}
         {#if draftBoard !== null}
-          {#if draftBoard.completed}
-            <span class="hs-draft-room-chip" data-tone="positive">Draft complete</span>
-            <Button size="sm" tone="primary" disabled={controller.busy} onclick={startOffseason}>
-              Start offseason <ArrowRight size={14} aria-hidden="true" />
-            </Button>
-          {:else}
-            <span class="hs-draft-room-chip">
-              <Sparkles size={12} aria-hidden="true" />
-              Workouts: <strong>{draftBoard.workoutsRemaining} / 3</strong>
-            </span>
-            {#if !draftBoard.onClock}
-              <Button size="sm" tone="primary" disabled={controller.busy} onclick={simToNextPick}>
-                <FastForward size={14} aria-hidden="true" />
-                {draftBoard.nextUserPickNumber !== null
-                  ? `Sim to pick #${draftBoard.nextUserPickNumber}`
-                  : 'Finish draft'}
-              </Button>
-            {/if}
-            <Button size="sm" tone="ghost" disabled={controller.busy} onclick={autoDraftRest}>
-              Auto-draft rest
-            </Button>
-          {/if}
+          {#snippet offseasonIcon()}
+            <ArrowRight size={14} aria-hidden="true" />
+          {/snippet}
+          {#snippet simIcon()}
+            <FastForward size={14} aria-hidden="true" />
+          {/snippet}
+          <DraftActionBar
+            hint={draftBoard.onClock && !draftBoard.completed
+              ? 'Your pick is made on the board below — select a prospect, then use its Draft button.'
+              : null}
+            primary={draftBoard.completed
+              ? {
+                  label: 'Start offseason',
+                  icon: offseasonIcon,
+                  disabled: controller.busy,
+                  onclick: () => runDraftToCompletion('Opening the offseason…'),
+                }
+              : draftBoard.onClock
+                ? null
+                : {
+                    label:
+                      draftBoard.nextUserPickNumber !== null
+                        ? `Sim to pick #${draftBoard.nextUserPickNumber}`
+                        : 'Finish draft',
+                    icon: simIcon,
+                    disabled: controller.busy,
+                    onclick: simToNextPick,
+                  }}
+          >
+            {#snippet utilities()}
+              {#if !draftBoard.completed}
+                <Button
+                  size="sm"
+                  tone="ghost"
+                  disabled={controller.busy}
+                  onclick={() => runDraftToCompletion('Auto-completing the draft…')}
+                >
+                  Auto-draft rest
+                </Button>
+              {/if}
+            {/snippet}
+          </DraftActionBar>
         {:else}
           <span class="hs-draft-room-chip">
             <span class="hs-draft-room-chip-dot" aria-hidden="true"></span>
@@ -724,8 +762,8 @@
       <ol class="hs-draft-rundown-list">
         {#each stageSteps as step, index (step.id)}
           <li class="hs-draft-rundown-item">
-            <button
-              type="button"
+            <Button
+              variant="surface"
               class="hs-draft-stage"
               data-current={step.current ? 'true' : undefined}
               data-done={step.done ? 'true' : undefined}
@@ -734,7 +772,10 @@
               disabled={!step.unlocked || drawingPick !== null}
               onclick={() => selectStage(step.id)}
             >
-              <span class="hs-draft-stage-marker" aria-hidden="true">
+              <span
+                class="hs-draft-stage-marker inline-grid flex-none place-items-center text-[var(--hs-muted)] font-display hs-type-body font-extrabold leading-none"
+                aria-hidden="true"
+              >
                 {#if step.done}
                   <Check size={13} strokeWidth={3} />
                 {:else if !step.unlocked}
@@ -745,9 +786,11 @@
               </span>
               <span class="hs-draft-stage-copy">
                 <strong>{step.label}</strong>
-                <span class="hs-draft-stage-meta">{step.meta}</span>
+                <span class="hs-draft-stage-meta text-[var(--hs-muted)] hs-type-micro truncate"
+                  >{step.meta}</span
+                >
               </span>
-            </button>
+            </Button>
           </li>
         {/each}
       </ol>
@@ -796,7 +839,12 @@
               />
             {/if}
           {:else if draftBoard !== null}
-            <HotSeatDraftBoard {run} {draftBoard} initialView={draftLandingView} />
+            <HotSeatDraftBoard
+              {run}
+              {draftBoard}
+              initialView={draftLandingView}
+              onViewChange={(next) => (draftLandingView = next)}
+            />
           {:else if draftError !== null}
             <Alert tone="danger" title="Draft board failed to load">
               {draftError}
@@ -855,32 +903,22 @@
   }
 
   .hs-draft-room-eyebrow {
-    margin: 0;
     color: var(--hs-rim-text);
-    font-size: 0.7rem;
-    font-weight: 700;
     letter-spacing: 0.05em;
     line-height: 1.2;
-    text-transform: uppercase;
   }
 
   .hs-draft-room-title {
     margin: 0.22rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(2.1rem, 4.2vw, 3rem);
-    font-weight: 800;
     letter-spacing: -0.015em;
     line-height: 0.9;
-    text-transform: uppercase;
     text-wrap: balance;
   }
 
   .hs-draft-room-sub {
     margin: 0.42rem 0 0;
     max-width: 42rem;
-    color: var(--hs-muted);
-    font-size: 0.82rem;
     line-height: 1.45;
   }
 
@@ -909,12 +947,6 @@
   .hs-draft-room-chip strong {
     color: var(--hs-ink);
     font-weight: 700;
-  }
-
-  .hs-draft-room-chip[data-tone='positive'] {
-    border-color: color-mix(in oklab, var(--hs-good) 48%, transparent);
-    background: color-mix(in oklab, var(--hs-good) 14%, transparent);
-    color: #a4efc1;
   }
 
   .hs-draft-room-chip-dot {
@@ -959,7 +991,7 @@
     background: var(--hs-line-strong);
   }
 
-  .hs-draft-stage {
+  :global(.hs-draft-stage) {
     display: flex;
     align-items: center;
     gap: 0.55rem;
@@ -979,17 +1011,17 @@
       color 150ms ease;
   }
 
-  .hs-draft-stage:hover:not(:disabled) {
+  :global(.hs-draft-stage:hover:not(:disabled)) {
     border-color: var(--hs-line-strong);
     background: rgb(243 241 235 / 0.045);
   }
 
-  .hs-draft-stage:focus-visible {
+  :global(.hs-draft-stage:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: 2px;
   }
 
-  .hs-draft-stage[data-current='true'] {
+  :global(.hs-draft-stage[data-current='true']) {
     border-color: color-mix(in oklab, var(--hs-select) 56%, var(--hs-line));
     background:
       radial-gradient(
@@ -1002,45 +1034,37 @@
     color: var(--hs-ink);
   }
 
-  .hs-draft-stage[data-done='true']:not([data-current='true']) {
+  :global(.hs-draft-stage[data-done='true']:not([data-current='true'])) {
     border-color: color-mix(in oklab, var(--hs-good) 26%, var(--hs-line-soft));
   }
 
-  .hs-draft-stage[data-locked='true'] {
+  :global(.hs-draft-stage[data-locked='true']) {
     border-style: dashed;
     opacity: 0.58;
     cursor: not-allowed;
   }
 
   .hs-draft-stage-marker {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
     width: 1.65rem;
     height: 1.65rem;
     border: 1px solid var(--hs-line);
     border-radius: 0.34rem;
     background: rgb(243 241 235 / 0.045);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-display);
-    font-size: 0.95rem;
-    font-weight: 800;
-    line-height: 1;
   }
 
-  .hs-draft-stage[data-done='true'] .hs-draft-stage-marker {
+  :global(.hs-draft-stage[data-done='true']) .hs-draft-stage-marker {
     border-color: rgb(46 201 113 / 0.46);
     background: rgb(46 201 113 / 0.13);
     color: #86efac;
   }
 
-  .hs-draft-stage[data-current='true'] .hs-draft-stage-marker {
+  :global(.hs-draft-stage[data-current='true']) .hs-draft-stage-marker {
     border-color: var(--hs-select);
     background: var(--hs-select);
     color: var(--hs-select-ink);
   }
 
-  .hs-draft-stage[data-current='true'][data-done='true'] .hs-draft-stage-marker {
+  :global(.hs-draft-stage[data-current='true'][data-done='true']) .hs-draft-stage-marker {
     border-color: rgb(46 201 113 / 0.56);
     background: rgb(46 201 113 / 0.18);
     color: #86efac;
@@ -1060,15 +1084,10 @@
   }
 
   .hs-draft-stage-meta {
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-size: 0.63rem;
     line-height: 1.25;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
-  .hs-draft-stage[data-current='true'] .hs-draft-stage-meta {
+  :global(.hs-draft-stage[data-current='true']) .hs-draft-stage-meta {
     color: color-mix(in oklab, var(--hs-ink) 76%, var(--hs-muted));
   }
 
@@ -1112,7 +1131,7 @@
       padding: 0.55rem 0.85rem;
     }
 
-    .hs-draft-stage {
+    :global(.hs-draft-stage) {
       justify-content: center;
       padding: 0.38rem 0.4rem;
       gap: 0.38rem;
@@ -1168,7 +1187,7 @@
     .hs-draft-rundown {
       padding: 0.756rem 1.525rem;
     }
-    .hs-draft-stage {
+    :global(.hs-draft-stage) {
       gap: 0.671rem;
       padding: 0.488rem 0.7076rem;
     }

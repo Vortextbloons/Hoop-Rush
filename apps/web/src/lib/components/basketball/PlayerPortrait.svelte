@@ -80,6 +80,8 @@
   onMount(() => {
     if (manifest !== undefined) return;
     let active = true;
+    // Optional art: if the shared face index fails, the initials/crest
+    // fallback below renders instead of a photo — never block the slot.
     void loadSharedArt()
       .then((loaded) => {
         if (active) art = loaded;

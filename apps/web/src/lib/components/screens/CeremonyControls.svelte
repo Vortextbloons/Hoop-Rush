@@ -60,8 +60,8 @@
     <ol class="ui-ceremony-dots" aria-label={progressLabel}>
       {#each deck.steps as step, dotIndex (step.id)}
         <li>
-          <button
-            type="button"
+          <Button
+            variant="surface"
             class="ui-ceremony-dot"
             data-state={currentDotState(dotIndex)}
             aria-label={`Go to ${step.label ?? `step ${String(dotIndex + 1)}`} (${String(
@@ -69,7 +69,7 @@
             )} of ${String(deck.total)})`}
             aria-current={dotIndex === deck.index ? 'step' : undefined}
             onclick={() => deck.goTo(dotIndex)}
-          ></button>
+          ></Button>
         </li>
       {/each}
     </ol>
@@ -155,7 +155,7 @@
     min-width: 0;
   }
 
-  .ui-ceremony-dot {
+  :global(.ui-ceremony-dot) {
     display: block;
     width: 100%;
     height: 4px;
@@ -169,15 +169,15 @@
       opacity 180ms ease;
   }
 
-  .ui-ceremony-dot[data-state='done'] {
+  :global(.ui-ceremony-dot[data-state='done']) {
     background: color-mix(in oklab, var(--ui-accent, var(--color-primary)) 62%, transparent);
   }
 
-  .ui-ceremony-dot[data-state='current'] {
+  :global(.ui-ceremony-dot[data-state='current']) {
     background: var(--ui-accent, var(--color-primary));
   }
 
-  .ui-ceremony-dot:focus-visible {
+  :global(.ui-ceremony-dot:focus-visible) {
     outline: 2px solid var(--ui-focus, var(--color-ring));
     outline-offset: 2px;
   }
@@ -229,7 +229,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .ui-ceremony-dot {
+    :global(.ui-ceremony-dot) {
       transition: none;
     }
   }

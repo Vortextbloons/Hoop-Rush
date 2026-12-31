@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { HotSeatTeam, WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
   import {
     BadgeCheck,
@@ -78,20 +79,27 @@
   let bookmarked = $state(false);
   let repliesOpen = $state(false);
   let shared = $state(false);
+  $effect(() => {
+    if (!shared) return;
+    const timeout = setTimeout(() => (shared = false), 1600);
+    return () => clearTimeout(timeout);
+  });
 
+  let copyFailed = $state(false);
   async function sharePost(): Promise<void> {
+    copyFailed = false;
     try {
       await navigator.clipboard.writeText(headline ? `${headline} — ${body}` : body);
       shared = true;
-      setTimeout(() => (shared = false), 1600);
     } catch {
       shared = false;
+      copyFailed = true;
     }
   }
 </script>
 
 <article class="hs-wire-post" data-heat={heat}>
-  <div class="hs-wire-post-avatarwrap">
+  <div class="relative flex flex-none flex-col items-center">
     <HotSeatWireAvatar
       persona={account.persona ?? null}
       team={account.team ?? null}
@@ -107,20 +115,31 @@
 
   <div class="min-w-0 flex-1">
     <header class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-      <strong class="hs-wire-post-name">{account.name}</strong>
+      <strong class="hs-wire-post-name text-[var(--hs-ink)] hs-type-body font-bold truncate"
+        >{account.name}</strong
+      >
       {#if account.verified}
         <span class="hs-wire-post-verified">
           <BadgeCheck size={15} aria-label="Verified account" />
         </span>
       {/if}
-      <span class="hs-wire-post-handle">{account.handle}</span>
-      <span class="hs-wire-post-sep" aria-hidden="true">·</span>
-      <span class="hs-wire-post-time">{ageLabel}</span>
+      <span class="hs-wire-post-handle text-[var(--hs-dim)] hs-type-ui truncate"
+        >{account.handle}</span
+      >
+      <span class="text-[var(--hs-dim)] hs-type-ui" aria-hidden="true">·</span>
+      <span class="text-[var(--hs-dim)] hs-type-label tabular-nums whitespace-nowrap"
+        >{ageLabel}</span
+      >
       {#if account.label}
-        <span class="hs-wire-post-persona">{account.label}</span>
+        <span
+          class="hs-wire-post-persona rounded-full text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
+          >{account.label}</span
+        >
       {/if}
       {#if heat === 'Meltdown' || heat === 'Heating up'}
-        <span class="hs-wire-post-heat">
+        <span
+          class="hs-wire-post-heat inline-flex items-center gap-1 rounded-full hs-type-label font-bold whitespace-nowrap"
+        >
           <Flame size={12} aria-hidden="true" />
           {heat}
         </span>
@@ -138,19 +157,24 @@
           <span class="hs-wire-post-team">{post.teamName}</span>
         {/if}
         {#if post.playerName}
-          <span class="hs-wire-post-player">{post.playerName}</span>
+          <span
+            class="hs-wire-post-player inline-flex items-center rounded-full hs-type-label font-semibold whitespace-nowrap"
+            >{post.playerName}</span
+          >
         {/if}
       </div>
     {/if}
 
     {#if headline}
-      <h3 class="hs-wire-post-headline">{headline}</h3>
+      <h3 class="hs-wire-post-headline text-[var(--hs-ink)] font-display font-extrabold uppercase">
+        {headline}
+      </h3>
     {/if}
-    <p class="hs-wire-post-body">{body}</p>
+    <p class="hs-wire-post-body text-[var(--hs-muted)] hs-type-body">{body}</p>
 
     <div class="hs-wire-post-actions" aria-label="Post actions">
-      <button
-        type="button"
+      <Button
+        variant="surface"
         class="hs-wire-action"
         data-active={repliesOpen ? 'true' : undefined}
         aria-expanded={repliesOpen}
@@ -159,9 +183,9 @@
       >
         <MessageCircle size={16} aria-hidden="true" />
         <span>{formatSocialCount(engagement.replies)}</span>
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
+        variant="surface"
         class="hs-wire-action"
         data-active={reposted ? 'true' : undefined}
         data-tone="repost"
@@ -171,9 +195,9 @@
       >
         <Repeat2 size={17} aria-hidden="true" />
         <span>{formatSocialCount(engagement.reposts + (reposted ? 1 : 0))}</span>
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
+        variant="surface"
         class="hs-wire-action"
         data-active={liked ? 'true' : undefined}
         data-tone="like"
@@ -183,7 +207,7 @@
       >
         <Heart size={16} fill={liked ? 'currentColor' : 'none'} aria-hidden="true" />
         <span>{formatSocialCount(engagement.likes + (liked ? 1 : 0))}</span>
-      </button>
+      </Button>
       <span
         class="hs-wire-action hs-wire-action-static"
         aria-label={`${formatSocialCount(engagement.views)} views`}
@@ -191,22 +215,22 @@
         <Eye size={16} aria-hidden="true" />
         <span>{formatSocialCount(engagement.views)}</span>
       </span>
-      <button
-        type="button"
+      <Button
+        variant="surface"
         class="hs-wire-action"
         data-active={shared ? 'true' : undefined}
         aria-label="Copy post text to share"
         onclick={() => void sharePost()}
       >
-        {#if shared}
+        {#if copyFailed}<span role="alert">Copy failed. Retry</span>{:else if shared}
           <Check size={16} aria-hidden="true" />
           <span>Copied</span>
         {:else}
           <Share2 size={15} aria-hidden="true" />
         {/if}
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
+        variant="surface"
         class="hs-wire-action hs-wire-action-end"
         data-active={bookmarked ? 'true' : undefined}
         aria-pressed={bookmarked}
@@ -214,7 +238,7 @@
         onclick={() => (bookmarked = !bookmarked)}
       >
         <Bookmark size={15} fill={bookmarked ? 'currentColor' : 'none'} aria-hidden="true" />
-      </button>
+      </Button>
     </div>
 
     {#if repliesOpen}
@@ -233,7 +257,9 @@
                 <span>{reply.handle}</span>
               </span>
               <p>{reply.text}</p>
-              <span class="hs-wire-reply-likes">
+              <span
+                class="hs-wire-reply-likes inline-flex items-center text-[var(--hs-dim)] hs-type-label tabular-nums"
+              >
                 <Heart size={12} aria-hidden="true" />
                 {formatSocialCount(reply.likes)}
               </span>
@@ -271,14 +297,6 @@
     border-color: color-mix(in oklab, #ef4444 45%, var(--hs-line));
   }
 
-  .hs-wire-post-avatarwrap {
-    position: relative;
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    align-items: center;
-  }
-
   .hs-wire-post-thread {
     width: 2px;
     flex: 1;
@@ -289,13 +307,7 @@
   }
 
   .hs-wire-post-name {
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-size: 0.9rem;
-    font-weight: 700;
     line-height: 1.25;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .hs-wire-post-verified {
@@ -304,62 +316,24 @@
     color: var(--hs-rim-text);
   }
 
-  .hs-wire-post-handle {
-    overflow: hidden;
-    color: var(--hs-dim);
-    font-size: 0.8rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hs-wire-post-sep {
-    color: var(--hs-dim);
-    font-size: 0.78rem;
-  }
-
-  .hs-wire-post-time {
-    color: var(--hs-dim);
-    font-size: 0.74rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
   .hs-wire-post-persona {
     border: 1px solid var(--hs-line);
-    border-radius: 999px;
     padding: 0.08rem 0.5rem;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-weight: 600;
     line-height: 1.5;
-    white-space: nowrap;
   }
 
   .hs-wire-post-heat {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    border-radius: 999px;
     padding: 0.08rem 0.5rem;
     background: rgb(239 68 68 / 0.16);
     color: #fca5a5;
-    font-size: 0.68rem;
-    font-weight: 700;
     line-height: 1.5;
-    white-space: nowrap;
   }
 
   .hs-wire-post-team,
   .hs-wire-post-player {
-    display: inline-flex;
-    align-items: center;
     gap: 0.35rem;
-    border-radius: 999px;
     padding: 0.12rem 0.55rem;
-    font-size: 0.72rem;
-    font-weight: 600;
     line-height: 1.4;
-    white-space: nowrap;
   }
 
   .hs-wire-post-team {
@@ -375,20 +349,14 @@
 
   .hs-wire-post-headline {
     margin: 0.45rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.28rem;
-    font-weight: 800;
     line-height: 1.08;
     letter-spacing: 0.005em;
-    text-transform: uppercase;
     text-wrap: balance;
   }
 
   .hs-wire-post-body {
     margin: 0.35rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.875rem;
     line-height: 1.55;
     text-wrap: pretty;
   }
@@ -402,7 +370,7 @@
     margin-inline: -0.45rem;
   }
 
-  .hs-wire-action {
+  :global(.hs-wire-action) {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
@@ -421,24 +389,24 @@
       background-color var(--hs-dur-fast) ease;
   }
 
-  .hs-wire-action:hover {
+  :global(.hs-wire-action:hover) {
     background: rgb(243 241 235 / 0.06);
     color: var(--hs-ink);
   }
 
-  .hs-wire-action[data-active='true'] {
+  :global(.hs-wire-action[data-active='true']) {
     color: var(--hs-rim-text);
   }
 
-  .hs-wire-action[data-tone='like'][data-active='true'] {
+  :global(.hs-wire-action[data-tone='like'][data-active='true']) {
     color: #f91880;
   }
 
-  .hs-wire-action[data-tone='repost'][data-active='true'] {
+  :global(.hs-wire-action[data-tone='repost'][data-active='true']) {
     color: #22c55e;
   }
 
-  .hs-wire-action:focus-visible {
+  :global(.hs-wire-action:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: 1px;
   }
@@ -452,7 +420,7 @@
     color: var(--hs-dim);
   }
 
-  .hs-wire-action-end {
+  :global(.hs-wire-action-end) {
     margin-left: auto;
   }
 
@@ -494,13 +462,8 @@
   }
 
   .hs-wire-reply-likes {
-    display: inline-flex;
-    align-items: center;
     gap: 0.3rem;
     margin-top: 0.25rem;
-    color: var(--hs-dim);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
   }
 
   @media (max-width: 440px) {
@@ -550,7 +513,7 @@
     .hs-wire-post-actions {
       gap: 0.183rem 0.488rem;
     }
-    .hs-wire-action {
+    :global(.hs-wire-action) {
       gap: 0.427rem;
       padding: 0.366rem 0.61rem;
       font-size: 0.9516rem;

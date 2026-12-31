@@ -47,7 +47,7 @@
       stroke-dasharray={`${dash} ${circumference}`}
     ></circle>
   </svg>
-  <span class="trade-ring-copy">
+  <span class="trade-ring-copy grid place-items-center leading-none text-center">
     <strong>{numeric ?? '—'}</strong>
     <span>OVR</span>
   </span>
@@ -98,11 +98,7 @@
   }
 
   .trade-ring-copy {
-    display: grid;
-    place-items: center;
     gap: 0;
-    line-height: 1;
-    text-align: center;
   }
 
   .trade-ring-copy strong {

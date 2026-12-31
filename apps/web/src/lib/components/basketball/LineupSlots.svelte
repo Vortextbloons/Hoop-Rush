@@ -95,8 +95,8 @@
       {@const player = playerId === null ? null : (playerById.get(playerId) ?? null)}
       {@const injured = player !== null && injuredSet.has(player.id)}
       {@const isActive = activeSlot === slot}
-      <button
-        type="button"
+      <Button
+        variant="surface"
         class="lineup-slot"
         data-injured={injured ? 'true' : undefined}
         aria-pressed={isActive}
@@ -145,7 +145,7 @@
             <span class="slot-empty">{emptySlotLabel}</span>
           </span>
         {/if}
-      </button>
+      </Button>
     {/each}
   </div>
 
@@ -177,8 +177,8 @@
           {@const slotIndex = starterSlotOf(player.id)}
           {@const current = player.id === activePlayerId}
           {@const injured = injuredSet.has(player.id)}
-          <button
-            type="button"
+          <Button
+            variant="surface"
             class="lineup-option"
             aria-pressed={current}
             {disabled}
@@ -218,7 +218,7 @@
             {#if current}
               <Check size={16} class="lineup-option-check" aria-hidden="true" />
             {/if}
-          </button>
+          </Button>
         {/each}
       </div>
     </div>
@@ -282,7 +282,7 @@
     gap: 0.45rem;
   }
 
-  .lineup-slot-grid > button:last-child:nth-child(odd) {
+  .lineup-slot-grid > :global(button.ui-surface-action:last-child:nth-child(odd)) {
     grid-column: 1 / -1;
   }
 
@@ -291,12 +291,12 @@
       grid-template-columns: repeat(5, minmax(0, 1fr));
     }
 
-    .lineup-slot-grid > button:last-child:nth-child(odd) {
+    .lineup-slot-grid > :global(button.ui-surface-action:last-child:nth-child(odd)) {
       grid-column: auto;
     }
   }
 
-  .lineup-slot {
+  :global(.lineup-slot) {
     position: relative;
     display: flex;
     align-items: stretch;
@@ -322,17 +322,17 @@
       box-shadow 140ms ease;
   }
 
-  .lineup-slot:hover:not(:disabled) {
+  :global(.lineup-slot:hover:not(:disabled)) {
     border-color: var(--ui-accent-border, var(--ui-accent));
     box-shadow: 0 8px 20px -14px color-mix(in oklab, var(--ui-accent) 55%, transparent);
   }
 
-  .lineup-slot:focus-visible {
+  :global(.lineup-slot:focus-visible) {
     outline: 2px solid var(--ui-select-bg, #ffda46);
     outline-offset: 2px;
   }
 
-  .lineup-slot[aria-pressed='true'] {
+  :global(.lineup-slot[aria-pressed='true']) {
     border-color: var(--ui-select-bg, #ffda46);
     border-top-color: var(--ui-select-bg, #ffda46);
     background: var(--ui-select-bg, #ffda46);
@@ -342,12 +342,12 @@
       0 8px 20px -12px color-mix(in oklab, var(--ui-select-bg, #ffda46) 80%, transparent);
   }
 
-  .lineup-slot:disabled {
+  :global(.lineup-slot:disabled) {
     cursor: wait;
     opacity: 0.62;
   }
 
-  .lineup-slot[data-injured='true'] .slot-art {
+  :global(.lineup-slot[data-injured='true']) .slot-art {
     filter: grayscale(0.55) brightness(0.82);
   }
 
@@ -360,7 +360,7 @@
     transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .lineup-slot:hover:not(:disabled) .slot-art {
+  :global(.lineup-slot:hover:not(:disabled)) .slot-art {
     transform: scale(1.04);
   }
 
@@ -400,7 +400,7 @@
     pointer-events: none;
   }
 
-  .lineup-slot[aria-pressed='true'] .slot-art-fade {
+  :global(.lineup-slot[aria-pressed='true']) .slot-art-fade {
     background: linear-gradient(
       90deg,
       transparent 0%,
@@ -442,7 +442,7 @@
     line-height: 1.2;
   }
 
-  .lineup-slot[aria-pressed='true'] .slot-pos {
+  :global(.lineup-slot[aria-pressed='true']) .slot-pos {
     background: var(--ui-select-fg, #090b0f);
     color: var(--ui-select-bg, #ffda46);
   }
@@ -469,11 +469,11 @@
     font-weight: 700;
   }
 
-  .lineup-slot[aria-pressed='true'] .slot-min {
+  :global(.lineup-slot[aria-pressed='true']) .slot-min {
     color: var(--ui-select-fg, #090b0f);
   }
 
-  .lineup-slot[aria-pressed='true'] .slot-min small {
+  :global(.lineup-slot[aria-pressed='true']) .slot-min small {
     color: color-mix(in oklab, var(--ui-select-fg, #090b0f) 72%, transparent);
   }
 
@@ -486,7 +486,7 @@
       color 160ms ease;
   }
 
-  .lineup-slot[aria-pressed='true'] .slot-chevron {
+  :global(.lineup-slot[aria-pressed='true']) .slot-chevron {
     color: var(--ui-select-fg, #090b0f);
     transform: rotate(180deg);
   }
@@ -504,7 +504,7 @@
     white-space: nowrap;
   }
 
-  .lineup-slot[aria-pressed='true'] .slot-name {
+  :global(.lineup-slot[aria-pressed='true']) .slot-name {
     color: var(--ui-select-fg, #090b0f);
   }
 
@@ -525,7 +525,7 @@
     white-space: nowrap;
   }
 
-  .lineup-slot[aria-pressed='true'] .slot-meta {
+  :global(.lineup-slot[aria-pressed='true']) .slot-meta {
     color: color-mix(in oklab, var(--ui-select-fg, #090b0f) 74%, transparent);
   }
 
@@ -608,7 +608,7 @@
     gap: 0.35rem;
   }
 
-  .lineup-option {
+  :global(.lineup-option) {
     display: flex;
     min-width: 0;
     align-items: center;
@@ -623,22 +623,22 @@
     outline: none;
   }
 
-  .lineup-option:hover:not(:disabled) {
+  :global(.lineup-option:hover:not(:disabled)) {
     border-color: var(--ui-accent-border, var(--ui-accent));
     background: color-mix(in oklab, var(--ui-surface-3, #202530) 95%, transparent);
   }
 
-  .lineup-option:focus-visible {
+  :global(.lineup-option:focus-visible) {
     outline: 2px solid var(--ui-select-bg, #ffda46);
     outline-offset: 2px;
   }
 
-  .lineup-option[aria-pressed='true'] {
+  :global(.lineup-option[aria-pressed='true']) {
     border-color: var(--ui-select-bg, #ffda46);
     background: color-mix(in oklab, var(--ui-select-bg, #ffda46) 14%, var(--ui-surface-2, #171b23));
   }
 
-  .lineup-option:disabled {
+  :global(.lineup-option:disabled) {
     cursor: wait;
     opacity: 0.6;
   }
@@ -687,7 +687,7 @@
     margin-top: 0.08rem;
   }
 
-  .lineup-option :global(.lineup-option-check) {
+  :global(.lineup-option) :global(.lineup-option-check) {
     flex: none;
     color: var(--ui-select-bg, #ffda46);
   }
@@ -738,7 +738,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .lineup-slot,
+    :global(.lineup-slot),
     .slot-art,
     .slot-chevron {
       transition: none;

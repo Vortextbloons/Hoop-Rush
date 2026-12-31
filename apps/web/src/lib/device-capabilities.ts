@@ -65,7 +65,9 @@ export function applyLiteMode(lite: boolean): void {
   try {
     if (typeof document === 'undefined') return;
     document.documentElement.toggleAttribute(LITE_ATTRIBUTE, lite);
-  } catch {}
+  } catch {
+    // The lite CSS attribute is optional outside a full browser DOM.
+  }
 }
 
 export function setLiteModePreference(preference: LiteModePreference): void {
@@ -75,14 +77,18 @@ export function setLiteModePreference(preference: LiteModePreference): void {
       if (stored === null) localStorage.removeItem(LITE_MANUAL_STORAGE_KEY);
       else localStorage.setItem(LITE_MANUAL_STORAGE_KEY, stored);
     }
-  } catch {}
+  } catch {
+    // Storage can be blocked. The current session still applies the preference.
+  }
   const active = isLiteModeActive(preference);
   applyLiteMode(active);
   try {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(LITE_TOGGLE_EVENT, { detail: { preference, active } }));
     }
-  } catch {}
+  } catch {
+    // The preference is already applied. This event only synchronizes other controls.
+  }
 }
 
 export function initLiteMode(): boolean {

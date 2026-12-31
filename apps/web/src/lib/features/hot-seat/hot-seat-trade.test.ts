@@ -202,6 +202,46 @@ describe('hot-seat trade helpers', () => {
     expect(lines[4]?.meta).toBe('Draft asset details unavailable');
   });
 
+  test('side lines carry builder assets when pricing context is provided', () => {
+    const star = {
+      ...player('p1', 'Brook Lopez', 92, 31_300_000),
+      age: 36,
+      contract: {
+        salaryDollars: 31_300_000,
+        yearsRemaining: 1,
+        optionType: 'player',
+        noTradeClause: true,
+      },
+    } as unknown as HotSeatPlayer;
+    const players = new Map<PlayerId, HotSeatPlayer>([['p1' as PlayerId, star]]);
+    const assets = new Map<string, HotSeatDraftAsset>([['a1', pickAsset('a1')]]);
+    const side: TradeSide = {
+      teamId: 'thunder' as FranchiseId,
+      playerIds: ['p1' as PlayerId],
+      assetIds: ['a1'],
+    };
+
+    const lines = buildTradeSideLines(side, players, assets, (id) => id.toUpperCase(), 'okc-2012', {
+      valueByPlayerId: new Map([['p1', 34.4]]),
+      valueByAssetId: new Map([['a1', 12.6]]),
+      statLineByPlayerId: new Map([['p1', '18.2 / 7.1 / 1.9']]),
+    });
+
+    expect(lines[0]).toMatchObject({
+      kind: 'player',
+      overall: 92,
+      valueLabel: 'Val 34',
+      statLine: '18.2 / 7.1 / 1.9',
+      locked: true,
+      lockLabel: 'No-trade',
+    });
+    expect(lines[0]?.meta).toContain('Age 36');
+    if (lines[0]?.kind === 'player') {
+      expect(lines[0].tags).toEqual(expect.arrayContaining(['expiring', 'player-opt']));
+    }
+    expect(lines[1]).toMatchObject({ kind: 'pick', valueLabel: 'Val 13' });
+  });
+
   test('proposal lines split the user side from the incoming side', () => {
     const players = new Map<PlayerId, HotSeatPlayer>([
       ['p1' as PlayerId, player('p1', 'Jalen Williams', 86)],

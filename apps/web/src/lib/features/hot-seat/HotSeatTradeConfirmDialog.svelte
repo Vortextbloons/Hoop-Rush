@@ -8,13 +8,15 @@
     TradeProposal,
   } from '@hoop-rush/data-contracts';
   import DialogShell from '#lib/components/DialogShell.svelte';
+  import Alert from '#lib/components/ui/Alert.svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import HotSeatTradeCapLines from './HotSeatTradeCapLines.svelte';
   import HotSeatTradeClosenessBar from './HotSeatTradeClosenessBar.svelte';
   import HotSeatTradePackage from './HotSeatTradePackage.svelte';
   import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
   import { teamPayrollDollarsOf } from './hot-seat-presentation.js';
-  import { CircleAlert, Sparkles } from '@lucide/svelte';
+  import { ArrowRight, CircleAlert, Sparkles } from '@lucide/svelte';
   import {
     tradeCapLinesOf,
     tradePartnerClosenessOf,
@@ -37,6 +39,9 @@
     blockers = [],
     canExecute = true,
     onAskCounters = undefined,
+    playerValueById = undefined,
+    assetValueById = undefined,
+    statLineByPlayerId = undefined,
     onConfirm,
   }: {
     run: HotSeatState;
@@ -56,6 +61,10 @@
     canExecute?: boolean;
     /** When set (and the deal cannot execute), offers the counters pop-up instead. */
     onAskCounters?: (() => void) | undefined;
+    /** Optional pricing/stat context so package lines match the builder rows. */
+    playerValueById?: ReadonlyMap<string, number> | undefined;
+    assetValueById?: ReadonlyMap<string, number> | undefined;
+    statLineByPlayerId?: ReadonlyMap<string, string> | undefined;
     onConfirm: () => void;
   } = $props();
 
@@ -71,7 +80,11 @@
   const lines = $derived(
     proposal === null
       ? { sent: [], received: [] }
-      : tradeProposalLines(proposal, run.userTeamId, playerById, assetById, abbrOf, scenarioId),
+      : tradeProposalLines(proposal, run.userTeamId, playerById, assetById, abbrOf, scenarioId, {
+          valueByPlayerId: playerValueById,
+          valueByAssetId: assetValueById,
+          statLineByPlayerId,
+        }),
   );
   const capLines: TradeCapLineDisplay[] = $derived(
     proposal === null
@@ -88,6 +101,15 @@
       ? null
       : (teamById.get(partnerEvaluation.teamId)?.abbreviation ?? abbrOf(partnerEvaluation.teamId)),
   );
+  const sentTeam = $derived(teamById.get(run.userTeamId) ?? null);
+  const receivedTeam = $derived.by(() => {
+    if (proposal === null || proposal.sides.length < 2) return null;
+    const userIndex = proposal.sides.findIndex((side) => side.teamId === run.userTeamId);
+    if (userIndex < 0) return null;
+    const predecessor =
+      proposal.sides[(userIndex - 1 + proposal.sides.length) % proposal.sides.length];
+    return predecessor === undefined ? null : (teamById.get(predecessor.teamId) ?? null);
+  });
 
   function cancel(): void {
     onOpenChange(false);
@@ -97,7 +119,7 @@
 <DialogShell
   {open}
   {onOpenChange}
-  size="md"
+  size="lg"
   layout="sheet"
   zLayer="top"
   grabHandle
@@ -106,29 +128,54 @@
   overlayClass="hs-dialog-overlay"
 >
   {#snippet header()}
-    <Dialog.Title class="trade-confirm-title">{title}</Dialog.Title>
-    <Dialog.Description class="trade-confirm-description">
-      {description}
-    </Dialog.Description>
+    <div class="trade-confirm-head">
+      <div class="min-w-0">
+        <p class="hs-kicker">Front office · {abbrOf(run.userTeamId)}</p>
+        <Dialog.Title class="trade-confirm-title m-0 font-extrabold uppercase">{title}</Dialog.Title
+        >
+        <Dialog.Description class="trade-confirm-description">
+          {description}
+        </Dialog.Description>
+      </div>
+      {#if blockers.length > 0}
+        <span class="trade-confirm-badge">
+          <Badge tone="negative">
+            {blockers.length} blocker{blockers.length === 1 ? '' : 's'}
+          </Badge>
+        </span>
+      {:else if canExecute}
+        <span class="trade-confirm-badge">
+          <Badge tone="positive">Legal</Badge>
+        </span>
+      {/if}
+    </div>
   {/snippet}
 
   <div class="trade-confirm-body">
     {#if proposal !== null}
-      <HotSeatTradePackage sent={lines.sent} received={lines.received} compact />
+      <HotSeatTradePackage
+        sent={lines.sent}
+        received={lines.received}
+        compact
+        {sentTeam}
+        {receivedTeam}
+        seasonKey={run.seasonKey}
+      />
     {/if}
     {#if blockers.length > 0}
-      <ul class="trade-confirm-blockers" aria-label="Rule violations and rival vetoes">
-        {#each blockers as blocker (blocker.message)}
-          <li>
-            <CircleAlert size={13} aria-hidden="true" />
-            <span>
-              {#if blocker.teamId !== null}<strong>{abbrOf(blocker.teamId)}</strong>
-                ·{/if}
+      <Alert tone="danger" title="Trade is illegal">
+        {#snippet icon()}
+          <CircleAlert size={16} aria-hidden="true" />
+        {/snippet}
+        <ul class="trade-confirm-blocker-list" aria-label="Rule violations and rival vetoes">
+          {#each blockers as blocker (blocker.message)}
+            <li>
+              {#if blocker.teamId !== null}<strong>{abbrOf(blocker.teamId)}</strong> ·{/if}
               {blocker.message}
-            </span>
-          </li>
-        {/each}
-      </ul>
+            </li>
+          {/each}
+        </ul>
+      </Alert>
     {/if}
     {#if proposal !== null}
       <HotSeatTradeCapLines lines={capLines} {scenarioId} />
@@ -142,6 +189,7 @@
     <div class="trade-confirm-actions">
       {#if !canExecute && onAskCounters !== undefined}
         <Button
+          size="sm"
           tone="secondary"
           class="flex-1 sm:flex-initial"
           disabled={busy}
@@ -150,17 +198,28 @@
           <Sparkles size={14} aria-hidden="true" /> Ask counters
         </Button>
       {/if}
-      <Button tone="secondary" class="flex-1 sm:flex-initial" disabled={busy} onclick={cancel}>
+      <Button
+        size="sm"
+        tone="secondary"
+        class="flex-1 sm:flex-initial"
+        disabled={busy}
+        onclick={cancel}
+      >
         {cancelLabel}
       </Button>
       <Button
+        size="sm"
         tone="primary"
         class="flex-1 sm:flex-initial"
         loading={busy}
         disabled={!canExecute}
+        title={canExecute ? undefined : 'Fix the violations above, then submit'}
         onclick={onConfirm}
       >
         {confirmLabel}
+        {#if canExecute}
+          <ArrowRight size={13} aria-hidden="true" />
+        {/if}
       </Button>
     </div>
   {/snippet}
@@ -173,16 +232,13 @@
     border-color: color-mix(in oklab, var(--hs-rim, #007ac1) 38%, rgb(243 241 235 / 0.18));
   }
 
-  .trade-confirm-title {
-    margin: 0;
+  :global(.trade-confirm-title) {
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: 1.55rem;
-    font-weight: 800;
     line-height: 0.98;
-    text-transform: uppercase;
   }
 
-  .trade-confirm-description {
+  :global(.trade-confirm-description) {
     margin: 0.45rem 0 0;
     color: var(--hs-muted, #a8b0be);
     font-size: 0.84rem;
@@ -196,34 +252,35 @@
     min-width: 0;
   }
 
-  .trade-confirm-blockers {
+  .trade-confirm-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+    min-width: 0;
+  }
+
+  .trade-confirm-badge {
+    flex: none;
+    padding-top: 0.35rem;
+    white-space: nowrap;
+  }
+
+  .trade-confirm-blocker-list {
     display: grid;
     gap: 0.3rem;
     margin: 0;
-    padding: 0.55rem 0.7rem;
-    border: 1px solid rgb(239 77 77 / 0.3);
-    border-radius: 0.4rem;
-    background: rgb(239 77 77 / 0.08);
+    padding: 0;
     list-style: none;
   }
 
-  .trade-confirm-blockers li {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.4rem;
+  .trade-confirm-blocker-list li {
     min-width: 0;
-    color: #fca5a5;
     font-size: 0.76rem;
-    line-height: 1.4;
+    line-height: 1.45;
   }
 
-  .trade-confirm-blockers li :global(svg) {
-    flex: none;
-    margin-top: 0.1rem;
-  }
-
-  .trade-confirm-blockers strong {
-    color: #fecaca;
+  .trade-confirm-blocker-list strong {
     font-weight: 800;
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { Snippet } from 'svelte';
   import type { RosterListColumnLabels, RosterListRow } from '#lib/ui/player-view.js';
   import PlayerPortrait from './PlayerPortrait.svelte';
@@ -63,8 +64,8 @@
           ? 'true'
           : undefined}
       >
-        <button
-          type="button"
+        <Button
+          variant="surface"
           class="roster-row"
           aria-pressed={selected}
           aria-label={rowAriaLabel?.(row, selected) ??
@@ -110,7 +111,7 @@
               {row.minutes ?? 0}<small>{row.minutesUnit ?? 'm'}</small>
             </span>
           {/if}
-        </button>
+        </Button>
         {#if actions !== null}
           <span class="roster-row-actions">
             {@render actions(row)}
@@ -161,10 +162,10 @@
     .roster-list:not([data-minutes='true'])[data-actions='true'] .roster-head {
       grid-template-columns: minmax(0, 1fr) 3rem 5.2rem;
     }
-    .roster-row {
+    :global(.roster-row) {
       grid-template-columns: minmax(0, 1fr) 3rem 3.5rem;
     }
-    .roster-list:not([data-minutes='true']) .roster-row {
+    .roster-list:not([data-minutes='true']) :global(.roster-row) {
       grid-template-columns: minmax(0, 1fr) 3rem;
     }
   }
@@ -217,7 +218,7 @@
       0 6px 18px -12px color-mix(in oklab, var(--ui-select-bg, #ffda46) 70%, transparent);
   }
 
-  .roster-row {
+  :global(.roster-row) {
     display: grid;
     width: 100%;
     min-width: 0;
@@ -235,25 +236,25 @@
     text-align: left;
   }
 
-  .roster-list:not([data-minutes='true']) .roster-row {
+  .roster-list:not([data-minutes='true']) :global(.roster-row) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .roster-row:focus-visible {
+  :global(.roster-row:focus-visible) {
     outline: 2px solid var(--ui-select-bg, #ffda46);
     outline-offset: 2px;
   }
 
-  .roster-row:disabled {
+  :global(.roster-row:disabled) {
     cursor: wait;
     opacity: 0.55;
   }
 
-  .roster-item[data-selected='true'] .roster-row {
+  .roster-item[data-selected='true'] :global(.roster-row) {
     color: var(--ui-select-fg, #13160b);
   }
 
-  .roster-item[data-selected='true'] .roster-row:focus-visible {
+  .roster-item[data-selected='true'] :global(.roster-row:focus-visible) {
     outline-color: var(--ui-select-fg, #13160b);
     outline-offset: -3px;
   }
@@ -338,7 +339,7 @@
     place-items: center;
     min-width: 0;
   }
-  .roster-ovr :global(.hs-ovr-ring[data-size='sm']) {
+  .roster-ovr :global(.ui-rating-ring[data-size='sm']) {
     width: 2.85rem;
     height: 2.85rem;
   }
@@ -472,7 +473,7 @@
   }
 
   @media (max-width: 479px) {
-    .roster-row {
+    :global(.roster-row) {
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas:
         'identity ovr'
@@ -511,7 +512,7 @@
     .roster-list:not([data-minutes='true'])[data-actions='true'] .roster-head {
       grid-template-columns: minmax(0, 1fr) 3rem 5.85rem;
     }
-    .roster-row {
+    :global(.roster-row) {
       gap: 0.61rem;
       padding: 0.549rem 0.427rem;
     }

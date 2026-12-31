@@ -24,6 +24,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
@@ -73,6 +74,7 @@
   let message = $state<string | null>(null);
   let messageTone = $state<'success' | 'danger'>('success');
   let copied = $state(false);
+  let resetOpen = $state(false);
 
   const currentSlot = $derived(findDeckSlot(manifest, descriptor.portraitId) ?? initialSlot);
   const filteredSlots = $derived(filterDeckSlots(manifest, filters));
@@ -256,7 +258,7 @@
           <Button onclick={randomize}>
             <Dices size={16} aria-hidden="true" /> Randomize
           </Button>
-          <Button onclick={resetAll}>
+          <Button onclick={() => (resetOpen = true)}>
             <RotateCcw size={16} aria-hidden="true" /> Reset
           </Button>
         </div>
@@ -334,8 +336,8 @@
           </p>
           <div class="creator-slot-grid" role="listbox" aria-label="Portrait deck faces">
             {#each filteredSlots as slot (slot.portraitId)}
-              <button
-                type="button"
+              <Button
+                variant="surface"
                 role="option"
                 aria-selected={slot.portraitId === descriptor.portraitId}
                 class="creator-tile"
@@ -349,7 +351,7 @@
                     ? 'natural'
                     : prettyPortraitTag(slot.styleTag)}
                 </span>
-              </button>
+              </Button>
             {/each}
           </div>
         {/if}
@@ -506,6 +508,19 @@
   </div>
 </PageShell>
 
+<ConfirmDialog
+  open={resetOpen}
+  onOpenChange={(open) => (resetOpen = open)}
+  title="Reset your look?"
+  description="Your current face, recipe, and name will reset, and the look saved in this browser will be removed. This cannot be undone."
+  confirmLabel="Reset look"
+  cancelLabel="Keep look"
+  onConfirm={() => {
+    resetOpen = false;
+    resetAll();
+  }}
+/>
+
 <style>
   .creator-grid {
     display: grid;
@@ -589,7 +604,7 @@
     padding-right: 0.25rem;
   }
 
-  .creator-tile {
+  :global(.creator-tile) {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -602,16 +617,16 @@
     cursor: pointer;
   }
 
-  .creator-tile:hover {
+  :global(.creator-tile:hover) {
     border-color: rgb(243 241 235 / 0.4);
   }
 
-  .creator-tile:focus-visible {
+  :global(.creator-tile:focus-visible) {
     outline: 2px solid var(--ui-accent, #f2762e);
     outline-offset: 2px;
   }
 
-  .creator-tile[data-selected='true'] {
+  :global(.creator-tile[data-selected='true']) {
     border-color: var(--ui-accent, #f2762e);
     background: rgb(242 118 46 / 0.1);
   }

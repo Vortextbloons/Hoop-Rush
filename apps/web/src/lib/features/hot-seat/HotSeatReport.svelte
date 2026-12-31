@@ -124,7 +124,9 @@
   {/if}
 
   <header class="hs-report-masthead">
-    <div class="hs-report-meta">
+    <div
+      class="hs-report-meta relative flex flex-wrap items-center text-[var(--hs-muted)] font-mono hs-type-micro"
+    >
       <span>The Hoop Rush Chronicle · Final Edition</span>
       <span>
         {run.header.startedSeasonYear}–{frozen?.seasonYear ?? run.seasonYear}
@@ -146,7 +148,9 @@
                     ? 'Ownership decision · Relieved of duties'
                     : `${team.displayName} · Window closed`}
                 </p>
-                <h1 class="hs-report-headline">
+                <h1
+                  class="hs-report-headline m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
+                >
                   {report?.headline ?? (isFired ? `Fired by ${shortName}` : 'Final Edition')}
                 </h1>
               </div>
@@ -155,7 +159,9 @@
               {report?.summary ?? 'Review your four-year window below.'}
             </p>
             {#if report?.mandateEvidence}
-              <p class="hs-report-evidence">{report.mandateEvidence}</p>
+              <p class="hs-report-evidence text-[var(--hs-muted)] hs-type-label">
+                {report.mandateEvidence}
+              </p>
             {/if}
             {#if report?.gradeNote}
               <p class="m-0 text-xs text-[var(--hs-muted)]">{report.gradeNote}</p>
@@ -176,7 +182,7 @@
           ]}
           data-tone={isFired ? 'fired' : goldStamp ? 'gold' : 'plain'}
         >
-          <span class="font-mono text-[0.6875rem] tracking-[0.12em] uppercase opacity-80">
+          <span class="font-mono hs-type-label tracking-[0.12em] uppercase opacity-80">
             {isFired ? 'Terminated' : 'Final grade'}
           </span>
           <strong class="hs-num text-6xl leading-none font-extrabold">{grade}</strong>
@@ -262,7 +268,9 @@
 
   {#if postseasonHonors.length > 0}
     <section class="hs-report-section grid gap-3" aria-label="Postseason honors">
-      <div class="hs-report-section-head">
+      <div
+        class="hs-report-section-head flex flex-wrap items-center text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold uppercase"
+      >
         <div class="flex items-center gap-2">
           <Trophy size={16} class="hs-gold-text" aria-hidden="true" />
           <h2 class="hs-heading text-[var(--hs-ink)]">Postseason honors</h2>
@@ -330,7 +338,7 @@
               <strong class="block font-display text-sm font-extrabold uppercase">
                 {badge.label}
               </strong>
-              <span class="text-[0.6875rem] text-[var(--hs-muted)]">{badge.detail}</span>
+              <span class="hs-type-label text-[var(--hs-muted)]">{badge.detail}</span>
             </div>
           </div>
         {/each}
@@ -486,7 +494,7 @@
                         </p>
                         <div class="mt-1 flex items-center gap-1.5">
                           <TeamLogo team={aMeta.identity} seasonKey={archive.seasonKey} size="xs" />
-                          <p class="m-0 truncate font-mono text-[0.6875rem] text-[var(--hs-muted)]">
+                          <p class="m-0 truncate font-mono hs-type-label text-[var(--hs-muted)]">
                             {award.statLine}
                           </p>
                         </div>
@@ -605,15 +613,8 @@
     pointer-events: none;
   }
   .hs-report-meta {
-    position: relative;
     z-index: 1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     gap: 0.4rem;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.6rem;
   }
   .hs-report-hero {
     position: relative;
@@ -635,18 +636,11 @@
     height: 100%;
   }
   .hs-report-headline {
-    margin: 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.7rem, 3.4vw, 2.5rem);
-    font-weight: 800;
     line-height: 0.9;
-    text-transform: uppercase;
   }
   .hs-report-evidence {
     margin: 0.25rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
     line-height: 1.4;
   }
   .hs-report-stamp {
@@ -718,17 +712,9 @@
     background: var(--hs-surface-1);
   }
   .hs-report-section-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     gap: 0.45rem;
     padding-bottom: 0.4rem;
     border-bottom: 1px solid var(--hs-line-soft);
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
-    text-transform: uppercase;
   }
   .hs-report-section-head::after {
     content: '';

@@ -119,6 +119,15 @@
     opacity: var(--ui-disabled-opacity);
   }
 
+  :where(.ui-surface-action) {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  :where(.ui-surface-action:disabled) {
+    cursor: not-allowed;
+    opacity: var(--ui-disabled-opacity, 0.5);
+  }
+  .ui-surface-action:focus-visible,
   .ui-btn:focus-visible {
     outline: 3px solid var(--ui-focus);
     outline-offset: 2px;
@@ -398,5 +407,69 @@
       min-height: var(--ui-chip-height-touch, 2.75rem);
       padding-inline: 0.95rem;
     }
+  }
+  /* Shared pills/avatars used inside prospect rows and draft stages. */
+  .ui-draft-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    padding: 0.16rem 0.5rem;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 999px;
+    background: rgb(8 10 15 / 0.45);
+    color: #eef1f7;
+    font-size: var(--ui-text-label, 0.75rem);
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .ui-draft-badge[data-tone='gold'] {
+    border-color: color-mix(in oklab, var(--hs-gold, #e6b34b) 76%, transparent);
+    background: color-mix(in oklab, var(--hs-gold, #e6b34b) 24%, rgb(8 10 15 / 0.78));
+    color: var(--hs-gold-bright, #f5ca60);
+  }
+  .ui-draft-badge[data-tone='you'] {
+    border-color: transparent;
+    background: var(--hs-select, var(--color-primary));
+    color: var(--hs-select-ink, var(--color-primary-foreground));
+  }
+  .ui-draft-badge[data-tone='live'] {
+    border-color: color-mix(in oklab, var(--hs-select, var(--color-primary)) 55%, transparent);
+    color: var(--hs-select, var(--color-primary));
+  }
+  .ui-draft-badge[data-tone='good'] {
+    border-color: rgb(46 201 113 / 0.35);
+    background: rgb(46 201 113 / 0.14);
+    color: #86efac;
+  }
+  .ui-draft-badge[data-tone='plain'] {
+    padding: 0.06rem 0.3rem;
+    border-radius: 0.18rem;
+    background: transparent;
+    color: var(--hs-muted, var(--color-muted-foreground));
+    font-family: var(--hs-font-mono, var(--font-mono));
+    font-size: var(--ui-text-micro, 0.7rem);
+  }
+  .ui-draft-badge[data-size='sm'] {
+    padding: 0.05rem 0.28rem;
+    font-size: var(--ui-text-micro, 0.7rem);
+  }
+  .ui-draft-avatar {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    flex: none;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgb(18 21 30 / 0.9);
+  }
+  .ui-draft-avatar[data-size='sm'] {
+    width: 2rem;
+    height: 2rem;
+  }
+  .ui-draft-avatar[data-size='xs'] {
+    width: 1.5rem;
+    height: 1.5rem;
   }
 }

@@ -29,7 +29,9 @@
   } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
@@ -111,6 +113,9 @@
   let coachingError = $state<string | null>(null);
   let coachingNotice = $state<string | null>(null);
   let devSearch = $state('');
+  let pendingAction = $state<'discard-rotation' | 'discard-coaching' | 'reset-rotation' | null>(
+    null,
+  );
 
   const trainingFocusOptions = [
     { value: 'shooting', icon: Crosshair },
@@ -358,6 +363,19 @@
     announcement = 'Unsaved rotation changes discarded.';
   }
 
+  function requestResetAuto(): void {
+    if (rotationDirty) pendingAction = 'reset-rotation';
+    else resetAuto();
+  }
+
+  function confirmPendingAction(): void {
+    const action = pendingAction;
+    pendingAction = null;
+    if (action === 'discard-rotation') discardDraft();
+    else if (action === 'discard-coaching') discardCoachingPlan();
+    else if (action === 'reset-rotation') resetAuto();
+  }
+
   async function saveRotation(): Promise<void> {
     if (controller.busy || !rotationDirty || !validation.valid) return;
     clearRotationFeedback();
@@ -407,67 +425,70 @@
       class="hs-coaching-panel-rotation min-w-0"
       tabindex="0"
     >
-      <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid content-start gap-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p class="hs-kicker">Game night plan</p>
-            <h3 class="hs-coaching-block-title">Rotation and minutes</h3>
-          </div>
-          <div class="flex flex-wrap items-center justify-end gap-2">
-            <div class="hs-rot-presets" role="group" aria-label="Rotation presets">
-              {#each rotationPresetOptions as preset (preset.id)}
-                <button
-                  type="button"
-                  class="hs-rot-preset"
-                  data-active={rotationActiveCount === preset.count ? 'true' : undefined}
-                  disabled={controller.busy}
-                  title={preset.hint}
-                  onclick={() => applyPreset(preset.id)}
-                >
-                  {preset.label}
-                </button>
-              {/each}
-            </div>
-            <span class="hs-rot-sep" aria-hidden="true"></span>
-            <Button
-              size="sm"
-              tone="secondary"
-              disabled={controller.busy}
-              onclick={autoBalance}
-              title="Auto-balance minutes to 240"
-            >
-              <RefreshCw size={14} aria-hidden="true" /> Balance
-            </Button>
-            <Button
-              size="sm"
-              tone="ghost"
-              disabled={controller.busy}
-              onclick={resetAuto}
-              title="Reset rotation to auto"
-            >
-              <RotateCcw size={14} aria-hidden="true" /> Reset
-            </Button>
-            {#if rotationDirty}
+      <Panel as="section" padding="roomy" class="hs-glass hs-glass-rim grid content-start gap-4">
+        <SectionHeading
+          level={3}
+          size="roomy"
+          eyebrow="Game night plan"
+          title="Rotation and minutes"
+        >
+          {#snippet actions()}
+            <div class="flex flex-wrap items-center justify-end gap-2">
+              <div class="hs-rot-presets" role="group" aria-label="Rotation presets">
+                {#each rotationPresetOptions as preset (preset.id)}
+                  <Button
+                    variant="surface"
+                    class="hs-rot-preset"
+                    data-active={rotationActiveCount === preset.count ? 'true' : undefined}
+                    disabled={controller.busy}
+                    title={preset.hint}
+                    onclick={() => applyPreset(preset.id)}
+                  >
+                    {preset.label}
+                  </Button>
+                {/each}
+              </div>
+              <span class="hs-rot-sep" aria-hidden="true"></span>
+              <Button
+                size="sm"
+                tone="secondary"
+                disabled={controller.busy}
+                onclick={autoBalance}
+                title="Auto-balance minutes to 240"
+              >
+                <RefreshCw size={14} aria-hidden="true" /> Balance
+              </Button>
               <Button
                 size="sm"
                 tone="ghost"
-                class="hs-fade-enter"
                 disabled={controller.busy}
-                onclick={discardDraft}
+                onclick={requestResetAuto}
+                title="Reset rotation to auto"
               >
-                <Undo2 size={14} aria-hidden="true" /> Discard
+                <RotateCcw size={14} aria-hidden="true" /> Reset
               </Button>
-            {/if}
-            <Button
-              size="sm"
-              tone={rotationDirty ? 'primary' : 'secondary'}
-              disabled={controller.busy || !rotationDirty || !validation.valid}
-              onclick={() => void saveRotation()}
-            >
-              <Save size={14} aria-hidden="true" /> Save rotation
-            </Button>
-          </div>
-        </div>
+              {#if rotationDirty}
+                <Button
+                  size="sm"
+                  tone="ghost"
+                  class="hs-fade-enter"
+                  disabled={controller.busy}
+                  onclick={() => (pendingAction = 'discard-rotation')}
+                >
+                  <Undo2 size={14} aria-hidden="true" /> Discard
+                </Button>
+              {/if}
+              <Button
+                size="sm"
+                tone={rotationDirty ? 'primary' : 'secondary'}
+                disabled={controller.busy || !rotationDirty || !validation.valid}
+                onclick={() => void saveRotation()}
+              >
+                <Save size={14} aria-hidden="true" /> Save rotation
+              </Button>
+            </div>
+          {/snippet}
+        </SectionHeading>
 
         {#if rotationError !== null}
           <Alert tone="danger" title="Rotation not saved">{rotationError}</Alert>
@@ -534,7 +555,7 @@
       class="hs-coaching-panel-methodology min-w-0"
       tabindex="0"
     >
-      <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid content-start gap-4">
+      <Panel as="section" padding="roomy" class="hs-glass hs-glass-rim grid content-start gap-4">
         <div class="flex flex-wrap items-center justify-end gap-3">
           <h3 class="sr-only">Practice and development</h3>
           <div class="flex flex-wrap items-center gap-2">
@@ -544,7 +565,7 @@
                 tone="ghost"
                 class="hs-fade-enter"
                 disabled={controller.busy}
-                onclick={discardCoachingPlan}
+                onclick={() => (pendingAction = 'discard-coaching')}
               >
                 <Undo2 size={14} aria-hidden="true" /> Discard
               </Button>
@@ -560,24 +581,19 @@
           </div>
         </div>
 
-        <StatGrid
-          columns={4}
-          mobile={2}
-          gap="sm"
-          class="hs-plan-strip"
-          aria-label="Current coaching plan"
-        >
-          {#each planSummary as cell (cell.label)}
-            <StatTile
-              label={cell.label}
-              value={cell.value}
-              note={cell.changed ? 'New' : null}
-              size="md"
-              class="hs-plan-cell"
-              data-changed={cell.changed ? 'true' : undefined}
-            />
-          {/each}
-        </StatGrid>
+        <Panel as="div" padding="sm" class="hs-plan-strip">
+          <StatGrid columns={4} mobile={2} gap="sm" aria-label="Current coaching plan">
+            {#each planSummary as cell (cell.label)}
+              <StatTile
+                label={cell.label}
+                value={cell.value}
+                note={cell.changed ? 'New' : null}
+                tone={cell.changed ? 'accent' : 'default'}
+                variant="compact"
+              />
+            {/each}
+          </StatGrid>
+        </Panel>
 
         {#if coachingError !== null}
           <Alert tone="danger" title="Coaching plan not saved">{coachingError}</Alert>
@@ -585,27 +601,25 @@
 
         <div class="hs-coaching-blocks">
           <section class="hs-coaching-block" aria-label="Training intensity">
-            <div class="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p class="hs-kicker">Weekly load</p>
-                <h4 class="hs-coaching-block-title">Training intensity</h4>
-              </div>
-              <span class="text-[0.7rem] text-[var(--hs-muted)]">Applies team-wide</span>
-            </div>
+            <SectionHeading level={4} size="roomy" eyebrow="Weekly load" title="Training intensity">
+              {#snippet actions()}
+                <span class="hs-type-label text-[var(--hs-muted)]">Applies team-wide</span>
+              {/snippet}
+            </SectionHeading>
 
             <div class="hs-intensity-grid">
               {#each ['light', 'standard', 'heavy'] as const as option, index (option)}
                 {@const selected = intensity === option}
                 {@const level = index + 1}
-                <button
-                  type="button"
+                <Button
+                  variant="surface"
                   aria-pressed={selected}
                   disabled={controller.busy}
                   onclick={() => editIntensity(option)}
                   class="hs-intensity-card"
                   data-selected={selected ? 'true' : undefined}
                 >
-                  <span class="hs-intensity-top">
+                  <span class="hs-intensity-top flex items-center justify-between gap-2">
                     <strong>{trainingIntensityLabel(option)}</strong>
                     <span class="hs-intensity-pips" aria-hidden="true">
                       {#each [1, 2, 3] as const as pip (pip)}
@@ -613,9 +627,14 @@
                       {/each}
                     </span>
                   </span>
-                  <span class="hs-intensity-hint">{trainingIntensityHint(option)}</span>
-                  <span class="hs-intensity-state">{selected ? 'Selected' : 'Tap to select'}</span>
-                </button>
+                  <span class="hs-intensity-hint hs-type-label text-[var(--hs-muted)]"
+                    >{trainingIntensityHint(option)}</span
+                  >
+                  <span
+                    class="hs-intensity-state font-mono font-bold uppercase text-[var(--hs-dim)]"
+                    >{selected ? 'Selected' : 'Tap to select'}</span
+                  >
+                </Button>
               {/each}
             </div>
 
@@ -624,31 +643,32 @@
               {trainingIntensityHint(intensity)}
             </p>
 
-            <p class="hs-coaching-note">
+            <p class="hs-coaching-note m-0 text-[var(--hs-muted)] hs-type-label">
               Intensity shapes fatigue, recovery, and progression for the whole roster. Your
               development focus gets extra reps on top of the team load.
             </p>
           </section>
 
           <section class="hs-coaching-block" aria-label="Development focus">
-            <div class="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p class="hs-kicker">Extra reps</p>
-                <h4 class="hs-coaching-block-title">Development focus</h4>
-              </div>
-              <span class="text-[0.7rem] text-[var(--hs-muted)]">One player · all season</span>
-            </div>
+            <SectionHeading level={4} size="roomy" eyebrow="Extra reps" title="Development focus">
+              {#snippet actions()}
+                <span class="hs-type-label text-[var(--hs-muted)]">One player · all season</span>
+              {/snippet}
+            </SectionHeading>
 
             <div class="hs-dev-layout">
               <div class="hs-dev-picker">
-                <button
-                  type="button"
+                <Button
+                  variant="surface"
                   class="hs-option-row"
                   aria-pressed={devPlayerId === ''}
                   disabled={controller.busy}
                   onclick={() => editDevPlayer('')}
                 >
-                  <span class="hs-option-icon" aria-hidden="true">
+                  <span
+                    class="hs-option-icon grid place-items-center flex-none text-[var(--hs-ink)]"
+                    aria-hidden="true"
+                  >
                     <Scale size={16} />
                   </span>
                   <span class="hs-option-text">
@@ -658,7 +678,7 @@
                   {#if devPlayerId === ''}
                     <span class="hs-option-check" aria-hidden="true"><Check size={14} /></span>
                   {/if}
-                </button>
+                </Button>
 
                 <TextField
                   label="Search roster for development focus"
@@ -688,7 +708,9 @@
                     />
                   </div>
                 {:else}
-                  <div class="hs-dev-empty">
+                  <div
+                    class="hs-dev-empty flex flex-wrap items-center justify-between gap-2 text-[var(--hs-muted)] hs-type-ui"
+                  >
                     <span>No players match “{devSearch.trim()}”.</span>
                     <Button size="sm" tone="secondary" onclick={() => (devSearch = '')}>
                       Clear search
@@ -696,7 +718,7 @@
                   </div>
                 {/if}
 
-                <p class="hs-dev-picker-hint">
+                <p class="hs-dev-picker-hint m-0 text-[var(--hs-muted)] hs-type-label">
                   The focus player gets extra reps and progression priority. Projected minutes come
                   from the rotation above — reps only pay off at 10+ minutes a game.
                 </p>
@@ -716,25 +738,43 @@
                         />
                       </span>
                       <div class="min-w-0 flex-1">
-                        <strong class="hs-dev-name">{devPlayer.displayName}</strong>
-                        <span class="hs-dev-meta">
+                        <strong
+                          class="hs-dev-name text-[var(--hs-ink)] hs-type-body font-bold truncate"
+                          >{devPlayer.displayName}</strong
+                        >
+                        <span
+                          class="hs-dev-meta text-[var(--hs-muted)] font-mono hs-type-micro truncate"
+                        >
                           {formatPositions(devPlayer.positions.playable)} · Age {devPlayer.age}
                         </span>
                       </div>
                       <RatingRing {overall} size="md" />
                     </div>
                     <StatGrid columns={3} mobile={3} gap="sm" class="hs-dev-metrics">
-                      <StatTile label="Potential" value={potential} size="sm" />
+                      <StatTile
+                        label="Potential"
+                        value={potential}
+                        surface="tile"
+                        variant="compact"
+                      />
                       <StatTile
                         label="Growth room"
                         value={`+${Math.max(0, potential - overall)}`}
-                        size="sm"
-                        class="hs-dev-growth"
+                        tone="positive"
+                        surface="tile"
+                        variant="compact"
                       />
-                      <StatTile label="Trajectory" value={devPlayer.trajectory} size="sm" />
+                      <StatTile
+                        label="Trajectory"
+                        value={devPlayer.trajectory}
+                        surface="tile"
+                        variant="compact"
+                      />
                     </StatGrid>
                     <div class="hs-dev-minutes" data-tone={devTension ? 'warn' : undefined}>
-                      <div class="hs-dev-minutes-head">
+                      <div
+                        class="hs-dev-minutes-head flex items-baseline justify-between gap-2 text-[var(--hs-dim)] font-mono font-bold uppercase"
+                      >
                         <span>Projected minutes</span>
                         <strong>{devPreviewMinutes ?? 0} / game</strong>
                       </div>
@@ -764,13 +804,18 @@
           </section>
 
           <section class="hs-coaching-block" aria-label="Training focus and offseason program">
-            <div class="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p class="hs-kicker">Skill plan</p>
-                <h4 class="hs-coaching-block-title">Training focus &amp; summer program</h4>
-              </div>
-              <span class="text-[0.7rem] text-[var(--hs-muted)]">Optional — balanced is fine</span>
-            </div>
+            <SectionHeading
+              level={4}
+              size="roomy"
+              eyebrow="Skill plan"
+              title="Training focus & summer program"
+            >
+              {#snippet actions()}
+                <span class="hs-type-label text-[var(--hs-muted)]">
+                  Optional — balanced is fine
+                </span>
+              {/snippet}
+            </SectionHeading>
 
             <div class="hs-skill-layout">
               <div class="hs-skill-sub">
@@ -779,14 +824,17 @@
                   <span>One skill family · all season</span>
                 </div>
 
-                <button
-                  type="button"
+                <Button
+                  variant="surface"
                   class="hs-option-row"
                   aria-pressed={trainingFocus === ''}
                   disabled={controller.busy}
                   onclick={() => editTrainingFocus('')}
                 >
-                  <span class="hs-option-icon" aria-hidden="true"><Scale size={16} /></span>
+                  <span
+                    class="hs-option-icon grid place-items-center flex-none text-[var(--hs-ink)]"
+                    aria-hidden="true"><Scale size={16} /></span
+                  >
                   <span class="hs-option-text">
                     <strong>Balanced practice</strong>
                     <small>No single skill family gets extra weight</small>
@@ -794,14 +842,14 @@
                   {#if trainingFocus === ''}
                     <span class="hs-option-check" aria-hidden="true"><Check size={14} /></span>
                   {/if}
-                </button>
+                </Button>
 
                 <div class="hs-option-grid" role="group" aria-label="Training focus skills">
                   {#each trainingFocusOptions as option (option.value)}
                     {@const Icon = option.icon}
                     {@const selected = trainingFocus === option.value}
-                    <button
-                      type="button"
+                    <Button
+                      variant="surface"
                       class="hs-option-tile"
                       aria-pressed={selected}
                       disabled={controller.busy}
@@ -809,11 +857,11 @@
                     >
                       <Icon size={17} aria-hidden="true" />
                       <span>{trainingFocusLabel(option.value)}</span>
-                    </button>
+                    </Button>
                   {/each}
                 </div>
 
-                <p class="hs-skill-detail">
+                <p class="hs-skill-detail m-0 text-[var(--hs-muted)] hs-type-label">
                   {trainingFocus === ''
                     ? 'Balanced practice — every skill develops at the normal rate. Heavy loads grow faster and wear harder; light loads recover.'
                     : trainingFocusHint(trainingFocus as HotSeatTrainingFocus)}
@@ -826,14 +874,17 @@
                   <span>Applied each offseason</span>
                 </div>
 
-                <button
-                  type="button"
+                <Button
+                  variant="surface"
                   class="hs-option-row"
                   aria-pressed={offseasonProgram === ''}
                   disabled={controller.busy}
                   onclick={() => editOffseasonProgram('')}
                 >
-                  <span class="hs-option-icon" aria-hidden="true"><Scale size={16} /></span>
+                  <span
+                    class="hs-option-icon grid place-items-center flex-none text-[var(--hs-ink)]"
+                    aria-hidden="true"><Scale size={16} /></span
+                  >
                   <span class="hs-option-text">
                     <strong>No set program</strong>
                     <small>Normal offseason progression for everyone</small>
@@ -841,14 +892,14 @@
                   {#if offseasonProgram === ''}
                     <span class="hs-option-check" aria-hidden="true"><Check size={14} /></span>
                   {/if}
-                </button>
+                </Button>
 
                 <div class="hs-option-grid" role="group" aria-label="Offseason programs">
                   {#each offseasonProgramOptions as option (option.value)}
                     {@const Icon = option.icon}
                     {@const selected = offseasonProgram === option.value}
-                    <button
-                      type="button"
+                    <Button
+                      variant="surface"
                       class="hs-option-tile"
                       aria-pressed={selected}
                       disabled={controller.busy}
@@ -856,11 +907,11 @@
                     >
                       <Icon size={17} aria-hidden="true" />
                       <span>{offseasonProgramLabel(option.value)}</span>
-                    </button>
+                    </Button>
                   {/each}
                 </div>
 
-                <p class="hs-skill-detail">
+                <p class="hs-skill-detail m-0 text-[var(--hs-muted)] hs-type-label">
                   {offseasonProgram === ''
                     ? 'No summer program set — progression runs at the normal offseason rate.'
                     : offseasonProgramHint(offseasonProgram as HotSeatOffseasonProgram)}
@@ -888,12 +939,12 @@
                   : offseasonProgramLabel(offseasonProgram as HotSeatOffseasonProgram)}
               </span>
             </span>
-            <span class="hs-plan-savebar-actions">
+            <span class="hs-plan-savebar-actions inline-flex flex-none flex-wrap gap-2">
               <Button
                 size="sm"
                 tone="ghost"
                 disabled={controller.busy}
-                onclick={discardCoachingPlan}
+                onclick={() => (pendingAction = 'discard-coaching')}
               >
                 <Undo2 size={14} aria-hidden="true" /> Discard
               </Button>
@@ -912,6 +963,31 @@
     </div>
   {/if}
 </div>
+
+<ConfirmDialog
+  open={pendingAction !== null}
+  onOpenChange={(open) => {
+    if (!open) pendingAction = null;
+  }}
+  title={pendingAction === 'reset-rotation'
+    ? 'Reset rotation to auto?'
+    : pendingAction === 'discard-coaching'
+      ? 'Discard coaching changes?'
+      : 'Discard rotation changes?'}
+  description={pendingAction === 'reset-rotation'
+    ? 'Your current rotation draft will be replaced with an automatic five and minute plan. Save to apply it.'
+    : pendingAction === 'discard-coaching'
+      ? 'Unsaved coaching changes will revert to your saved plan. This cannot be undone.'
+      : 'Unsaved rotation changes will revert to your saved rotation. This cannot be undone.'}
+  confirmLabel={pendingAction === 'reset-rotation'
+    ? 'Reset rotation'
+    : pendingAction === 'discard-coaching'
+      ? 'Discard changes'
+      : 'Discard changes'}
+  cancelLabel="Keep changes"
+  busy={controller.busy}
+  onConfirm={confirmPendingAction}
+/>
 
 <style>
   .hs-coaching-tabs {
@@ -939,7 +1015,7 @@
     background: color-mix(in oklab, var(--hs-surface-well, #080a0e) 82%, transparent);
   }
 
-  .hs-rot-preset {
+  :global(.hs-rot-preset) {
     min-height: 2rem;
     padding: 0.22rem 0.78rem;
     border: 1px solid transparent;
@@ -959,23 +1035,23 @@
       color 140ms ease;
   }
 
-  .hs-rot-preset:hover:not(:disabled) {
+  :global(.hs-rot-preset:hover:not(:disabled)) {
     color: var(--hs-ink, #f3f1eb);
     background: rgb(255 255 255 / 0.06);
   }
 
-  .hs-rot-preset[data-active='true'] {
+  :global(.hs-rot-preset[data-active='true']) {
     border-color: var(--ui-accent-border, var(--ui-accent));
     background: var(--ui-accent-soft, color-mix(in oklab, var(--ui-accent) 18%, transparent));
     color: var(--ui-accent-text, var(--ui-accent));
   }
 
-  .hs-rot-preset:focus-visible {
+  :global(.hs-rot-preset:focus-visible) {
     outline: 2px solid var(--ui-select-bg, #ffda46);
     outline-offset: 2px;
   }
 
-  .hs-rot-preset:disabled {
+  :global(.hs-rot-preset:disabled) {
     cursor: not-allowed;
     opacity: 0.45;
   }
@@ -1003,46 +1079,6 @@
 
   /* Blocks stack in reading order — load, dev focus, skill plan — so nothing
      is stranded in an empty second column. */
-  :global(.hs-plan-strip) {
-    padding: 0.6rem 0.7rem;
-    border: 1px solid var(--hs-line);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(9 12 17 / 0.55);
-  }
-
-  :global(.hs-plan-strip .ui-stat dt) {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.5625rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  :global(.hs-plan-strip .ui-stat-value) {
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.05rem;
-    line-height: 1.1;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  :global(.hs-plan-strip .hs-plan-cell[data-changed='true'] .ui-stat-value) {
-    color: var(--hs-select);
-  }
-
-  :global(.hs-plan-strip .hs-plan-cell .ui-stat-note) {
-    color: var(--hs-select);
-    font-family: var(--hs-font-mono);
-    font-size: 0.5rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
   .hs-intensity-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1067,17 +1103,7 @@
     border-top: 0;
   }
 
-  .hs-coaching-block-title {
-    margin: 0.1rem 0 0;
-    font-family: var(--hs-font-display);
-    font-size: 1.35rem;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: 0.01em;
-    text-transform: uppercase;
-  }
-
-  .hs-intensity-card {
+  :global(.hs-intensity-card) {
     display: grid;
     align-content: start;
     gap: 0.45rem;
@@ -1096,17 +1122,17 @@
       transform 120ms ease;
   }
 
-  .hs-intensity-card:hover:not(:disabled) {
+  :global(.hs-intensity-card:hover:not(:disabled)) {
     border-color: var(--hs-line-strong);
     color: var(--hs-ink);
   }
 
-  .hs-intensity-card:focus-visible {
+  :global(.hs-intensity-card:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: 2px;
   }
 
-  .hs-intensity-card[data-selected='true'] {
+  :global(.hs-intensity-card[data-selected='true']) {
     border-color: var(--hs-select);
     background:
       radial-gradient(
@@ -1121,16 +1147,9 @@
       0 12px 24px -18px rgb(255 218 70 / 0.65);
   }
 
-  .hs-intensity-card:disabled {
+  :global(.hs-intensity-card:disabled) {
     cursor: wait;
     opacity: 0.6;
-  }
-
-  .hs-intensity-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
   }
 
   .hs-intensity-top strong {
@@ -1170,37 +1189,28 @@
   }
 
   .hs-intensity-hint {
-    font-size: 0.72rem;
     line-height: 1.4;
-    color: var(--hs-muted);
   }
 
   .hs-intensity-state {
     align-self: end;
     margin-top: auto;
-    font-family: var(--hs-font-mono);
     font-size: 0.5625rem;
-    font-weight: 700;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--hs-dim);
   }
 
-  .hs-intensity-card[data-selected='true'] .hs-intensity-state {
+  :global(.hs-intensity-card[data-selected='true']) .hs-intensity-state {
     color: var(--hs-select);
   }
 
   .hs-coaching-note {
-    margin: 0;
     padding-top: 0.65rem;
     border-top: 1px solid var(--hs-line-soft);
-    color: var(--hs-muted);
-    font-size: 0.72rem;
     line-height: 1.45;
   }
 
-  .hs-option-row,
-  .hs-option-tile {
+  :global(.hs-option-row),
+  :global(.hs-option-tile) {
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius-sm);
     background: linear-gradient(180deg, rgb(23 28 37 / 0.88) 0%, rgb(11 14 19 / 0.94) 100%);
@@ -1213,20 +1223,20 @@
       color 120ms ease;
   }
 
-  .hs-option-row:hover:not(:disabled),
-  .hs-option-tile:hover:not(:disabled) {
+  :global(.hs-option-row:hover:not(:disabled)),
+  :global(.hs-option-tile:hover:not(:disabled)) {
     border-color: var(--hs-line-strong);
     color: var(--hs-ink);
   }
 
-  .hs-option-row:focus-visible,
-  .hs-option-tile:focus-visible {
+  :global(.hs-option-row:focus-visible),
+  :global(.hs-option-tile:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: 2px;
   }
 
-  .hs-option-row[aria-pressed='true'],
-  .hs-option-tile[aria-pressed='true'] {
+  :global(.hs-option-row[aria-pressed='true']),
+  :global(.hs-option-tile[aria-pressed='true']) {
     border-color: var(--hs-select);
     background:
       radial-gradient(
@@ -1239,13 +1249,13 @@
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--hs-select) 46%, transparent);
   }
 
-  .hs-option-row:disabled,
-  .hs-option-tile:disabled {
+  :global(.hs-option-row:disabled),
+  :global(.hs-option-tile:disabled) {
     cursor: wait;
     opacity: 0.6;
   }
 
-  .hs-option-row {
+  :global(.hs-option-row) {
     display: flex;
     align-items: center;
     gap: 0.6rem;
@@ -1256,17 +1266,13 @@
   }
 
   .hs-option-icon {
-    display: grid;
-    place-items: center;
     width: 2rem;
     height: 2rem;
-    flex: none;
     border-radius: 0.3rem;
     background: rgb(243 241 235 / 0.06);
-    color: var(--hs-ink);
   }
 
-  .hs-option-row[aria-pressed='true'] .hs-option-icon {
+  :global(.hs-option-row[aria-pressed='true']) .hs-option-icon {
     color: var(--hs-select);
   }
 
@@ -1313,7 +1319,7 @@
     }
   }
 
-  .hs-option-tile {
+  :global(.hs-option-tile) {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -1325,13 +1331,13 @@
     text-align: left;
   }
 
-  .hs-option-tile span {
+  :global(.hs-option-tile) span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .hs-option-tile[aria-pressed='true'] :global(svg) {
+  :global(.hs-option-tile[aria-pressed='true']) :global(svg) {
     color: var(--hs-select);
   }
 
@@ -1362,22 +1368,12 @@
   }
 
   .hs-dev-empty {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
     padding: 0.8rem;
     border: 1px dashed var(--hs-line);
     border-radius: var(--hs-radius-sm);
-    color: var(--hs-muted);
-    font-size: 0.78rem;
   }
 
   .hs-dev-picker-hint {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
     line-height: 1.45;
   }
 
@@ -1396,16 +1392,8 @@
   }
 
   .hs-dev-minutes-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
     font-size: 0.5625rem;
-    font-weight: 700;
     letter-spacing: 0.07em;
-    text-transform: uppercase;
   }
 
   .hs-dev-minutes-head strong {
@@ -1507,10 +1495,7 @@
   }
 
   .hs-skill-detail {
-    margin: 0;
     min-height: 2.62rem;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
     line-height: 1.45;
   }
 
@@ -1552,13 +1537,6 @@
     color: var(--hs-ink);
     font-size: 0.75rem;
     line-height: 1.35;
-  }
-
-  .hs-plan-savebar-actions {
-    display: inline-flex;
-    flex: none;
-    flex-wrap: wrap;
-    gap: 0.5rem;
   }
 
   .hs-dev-card {
@@ -1611,62 +1589,19 @@
 
   .hs-dev-name {
     display: block;
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-size: 0.9rem;
-    font-weight: 700;
     line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .hs-dev-meta {
     display: block;
-    overflow: hidden;
     margin-top: 0.1rem;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.625rem;
     line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  :global(.hs-dev-metrics .ui-stat) {
-    gap: 0.12rem;
-    padding: 0.42rem 0.48rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 0.24rem;
-    background: rgb(8 10 14 / 0.5);
-  }
-
-  :global(.hs-dev-metrics .ui-stat dt) {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.5rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  :global(.hs-dev-metrics .ui-stat-value) {
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.05rem;
-    line-height: 1.05;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  :global(.hs-dev-metrics .hs-dev-growth .ui-stat-value) {
-    color: var(--hs-good);
   }
 
   @media (max-width: 639px) {
     /* Intensity tiles go compact: label + pips only, with the selected
        hint spelled out in the detail line below the row. */
-    .hs-intensity-card {
+    :global(.hs-intensity-card) {
       min-height: 3.25rem;
       gap: 0.3rem;
       padding: 0.55rem 0.5rem;
@@ -1754,10 +1689,7 @@
     .hs-coaching-block:first-child {
       padding-top: 0;
     }
-    .hs-coaching-block-title {
-      font-size: 1.512rem;
-    }
-    .hs-intensity-card {
+    :global(.hs-intensity-card) {
       gap: 0.549rem;
       padding: 0.854rem 0.915rem;
     }
@@ -1803,26 +1735,12 @@
     .hs-dev-meta {
       font-size: 0.7937rem;
     }
-    :global(.hs-dev-metrics .ui-stat) {
-      gap: 0.1464rem;
-      padding: 0.5124rem 0.5856rem;
+    /* Compact tiles re-grow through the shared type-scale token. */
+    :global(.hs-dev-metrics),
+    :global(.hs-plan-strip) {
+      --ui-type-scale: 1.18;
     }
-    :global(.hs-dev-metrics .ui-stat dt) {
-      font-size: 0.66rem;
-    }
-    :global(.hs-dev-metrics .ui-stat-value) {
-      font-size: 1.239rem;
-    }
-    :global(.hs-plan-strip .ui-stat-value) {
-      font-size: 1.239rem;
-    }
-    :global(.hs-plan-strip .ui-stat dt) {
-      font-size: 0.66rem;
-    }
-    :global(.hs-plan-strip .ui-stat-note) {
-      font-size: 0.58rem;
-    }
-    .hs-option-row {
+    :global(.hs-option-row) {
       min-height: 3.36rem;
       gap: 0.67rem;
       padding: 0.616rem 0.782rem;
@@ -1837,7 +1755,7 @@
     .hs-option-text small {
       font-size: 0.8064rem;
     }
-    .hs-option-tile {
+    :global(.hs-option-tile) {
       min-height: 3.08rem;
       padding: 0.56rem 0.728rem;
       font-size: 0.9184rem;

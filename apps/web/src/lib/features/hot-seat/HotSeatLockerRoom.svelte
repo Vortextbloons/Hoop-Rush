@@ -160,7 +160,7 @@
               >
                 {developmentPlayer.displayName}
               </strong>
-              <span class="mt-0.5 block truncate font-mono text-[0.625rem] text-[var(--hs-muted)]">
+              <span class="mt-0.5 block truncate font-mono hs-type-micro text-[var(--hs-muted)]">
                 Age {developmentPlayer.age} · {formatPositions(
                   developmentPlayer.positions.playable,
                 )} · {overall} OVR · Pot {Math.round(developmentPlayer.potentialOverall)}
@@ -266,7 +266,7 @@
                   >
                     {player.displayName}
                   </strong>
-                  <span class="mt-0.5 block font-mono text-[0.625rem] text-[var(--hs-muted)]">
+                  <span class="mt-0.5 block font-mono hs-type-micro text-[var(--hs-muted)]">
                     Age {player.age} · {player.overall} OVR
                   </span>
                 </span>
@@ -291,7 +291,7 @@
                 valueText={`${player.patience} out of 100`}
               />
               <span
-                class="w-7 shrink-0 text-right font-mono text-[0.6875rem] font-bold text-[var(--hs-ink)]"
+                class="w-7 shrink-0 text-right font-mono hs-type-label font-bold text-[var(--hs-ink)]"
               >
                 {player.patience}
               </span>

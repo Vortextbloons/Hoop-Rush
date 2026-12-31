@@ -594,7 +594,9 @@ export class CapRushMultiplayerController {
   private async refreshRoom(): Promise<void> {
     try {
       await this.session?.refresh(false);
-    } catch {}
+    } catch {
+      // Session.fetch already publishes the connection failure before rethrowing.
+    }
   }
 
   private revision(): number {

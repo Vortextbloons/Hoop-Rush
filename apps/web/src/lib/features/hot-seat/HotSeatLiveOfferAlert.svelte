@@ -86,20 +86,22 @@
         {/if}
       </span>
       <div class="live-offer-copy">
-        <p class="live-offer-kicker">
+        <p
+          class="live-offer-kicker flex flex-wrap items-center m-0 hs-type-label font-extrabold uppercase"
+        >
           <span class="live-offer-dot" aria-hidden="true"></span>
           {liveOffers.length === 1
             ? 'Live rival offer'
             : `${String(liveOffers.length)} live rival offers`}
-          <span class="live-offer-clock">
+          <span class="live-offer-clock inline-flex items-center font-bold">
             <Clock size={12} aria-hidden="true" />
             {clockLabel} · {incomingOfferExpiryLabel(soonest)}
           </span>
         </p>
-        <h2 class="live-offer-title">
+        <h2 class="live-offer-title font-extrabold uppercase">
           {soonest.partnerTeamName} put a package on the table
         </h2>
-        <p class="live-offer-package">{packageSummary}</p>
+        <p class="live-offer-package hs-type-ui font-semibold">{packageSummary}</p>
         {#if liveOffers.length > 1}
           <p class="live-offer-note">
             <span class="live-offer-more">
@@ -187,16 +189,9 @@
   }
 
   .live-offer-kicker {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     gap: 0.4rem;
-    margin: 0;
     color: color-mix(in oklab, var(--live-secondary) 72%, #ffffff);
-    font-size: 0.68rem;
-    font-weight: 800;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .live-offer-dot {
@@ -209,11 +204,8 @@
   }
 
   .live-offer-clock {
-    display: inline-flex;
-    align-items: center;
     gap: 0.3rem;
     color: var(--hs-muted, #a8b0be);
-    font-weight: 700;
     letter-spacing: 0.02em;
     text-transform: none;
   }
@@ -222,17 +214,13 @@
     margin: 0.2rem 0 0;
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: clamp(1.25rem, 2vw, 1.6rem);
-    font-weight: 800;
     line-height: 0.95;
     letter-spacing: 0.01em;
-    text-transform: uppercase;
   }
 
   .live-offer-package {
     margin: 0.35rem 0 0;
     color: var(--hs-ink, #f3f1eb);
-    font-size: 0.78rem;
-    font-weight: 600;
     line-height: 1.4;
   }
 

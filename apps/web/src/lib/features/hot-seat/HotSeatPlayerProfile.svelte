@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type {
     HotSeatGameSummary,
     HotSeatPlayer,
@@ -223,7 +224,10 @@
 >
   <header class="hs-profile-hero">
     <div class="hs-profile-portrait">
-      <span class="hs-profile-watermark" aria-hidden="true">{teamAbbreviation}</span>
+      <span
+        class="hs-profile-watermark overflow-hidden font-display font-extrabold text-center"
+        aria-hidden="true">{teamAbbreviation}</span
+      >
       <span class="hs-profile-grid" aria-hidden="true"></span>
       <span class="hs-profile-cutout">
         <PlayerPortrait
@@ -235,20 +239,25 @@
         />
       </span>
       {#if resolvedTierLabel !== null}
-        <span class="hs-profile-role" data-highlight={resolvedTierHighlight ? 'true' : undefined}>
+        <span
+          class="hs-profile-role text-[var(--hs-muted)] font-mono hs-type-micro font-extrabold uppercase"
+          data-highlight={resolvedTierHighlight ? 'true' : undefined}
+        >
           {resolvedTierLabel}
         </span>
       {/if}
     </div>
 
     <div class="hs-profile-id">
-      <div class="hs-profile-teamline">
+      <div
+        class="hs-profile-teamline flex flex-wrap items-center text-[var(--hs-muted)] font-mono hs-type-label font-bold uppercase"
+      >
         {#if teamIdentity !== null}
           <span class="hs-profile-team-logo">
             <TeamLogo team={teamIdentity} seasonKey={run.seasonKey} size="sm" eager />
           </span>
         {/if}
-        <span class="hs-profile-team-name">{teamName}</span>
+        <span class="text-[var(--hs-ink)] font-extrabold">{teamName}</span>
         <span class="hs-profile-team-sep" aria-hidden="true">·</span>
         <span>{formatPositions(player.positions.playable)}</span>
       </div>
@@ -260,9 +269,9 @@
         {/if}
       </p>
 
-      <h2 class="hs-profile-name">
+      <h2 class="flex min-w-0 flex-col m-0 font-display font-extrabold uppercase">
         {#if name.firstName !== ''}
-          <span class="hs-profile-first">{name.firstName}</span>
+          <span class="hs-profile-first font-bold leading-none">{name.firstName}</span>
         {/if}
         <span class="hs-profile-surname">{name.lastName}</span>
         {#if player.nickname}
@@ -270,14 +279,16 @@
         {/if}
       </h2>
       {#if player.hometown}
-        <p class="hs-profile-hometown">
+        <p class="hs-profile-hometown text-[var(--hs-muted)] font-mono hs-type-label">
           {player.hometown}{#if player.country}
             · {player.country}{/if}
         </p>
       {/if}
 
       {#if showSummary}
-        <p class="hs-profile-summary">{flavor.summary}</p>
+        <p class="hs-profile-summary m-0 text-[var(--hs-muted)] hs-type-subhead">
+          {flavor.summary}
+        </p>
       {/if}
 
       <div class="hs-profile-tags">
@@ -326,7 +337,7 @@
       </div>
       {#if lastDevelopmentDelta !== null}
         <p
-          class="hs-profile-dev-chip"
+          class="hs-profile-dev-chip m-0 rounded-full hs-type-ui font-extrabold whitespace-nowrap"
           data-negative={lastDevelopmentDelta < 0 ? 'true' : undefined}
           title="Overall change from last offseason's development"
         >
@@ -351,18 +362,26 @@
         {/if}
         {#if contract.schedule.length > 0}
           <div class="hs-profile-schedule" aria-label="Salary by year">
-            <span class="hs-profile-schedule-label">Salary by year</span>
+            <span
+              class="hs-profile-schedule-label text-[var(--hs-muted)] font-mono font-bold uppercase"
+              >Salary by year</span
+            >
             {#each contract.schedule as chip (chip.key)}
               <span
-                class="hs-profile-schedule-chip"
+                class="hs-profile-schedule-chip inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label font-bold whitespace-nowrap"
                 data-current={chip.isCurrent ? 'true' : undefined}
               >
-                <span class="hs-profile-schedule-year">{chip.label}</span>
+                <span class="hs-profile-schedule-year text-[var(--hs-dim)] font-bold"
+                  >{chip.label}</span
+                >
                 {chip.value}
               </span>
             {/each}
             {#if contract.raiseLabel !== null}
-              <span class="hs-profile-schedule-chip" data-raise="true">{contract.raiseLabel}</span>
+              <span
+                class="hs-profile-schedule-chip inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label font-bold whitespace-nowrap"
+                data-raise="true">{contract.raiseLabel}</span
+              >
             {/if}
           </div>
         {/if}
@@ -406,7 +425,11 @@
         <header class="hs-profile-panel-head">
           <div>
             <p class="hs-kicker">Season production</p>
-            <h3 class="hs-profile-panel-title">Per-game output</h3>
+            <h3
+              class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
+            >
+              Per-game output
+            </h3>
           </div>
           <span class="hs-profile-panel-meta">
             {#if production !== null}
@@ -439,7 +462,7 @@
           <div class="hs-profile-shooting" aria-label="Shooting splits">
             {#each production.shooting as split (split.key)}
               <div class="hs-profile-shooting-row">
-                <span class="hs-profile-shooting-label">{split.label}</span>
+                <span class="text-[var(--hs-muted)] hs-type-micro font-bold">{split.label}</span>
                 <span
                   class="hs-profile-shooting-track"
                   role="img"
@@ -457,7 +480,7 @@
               class="hs-profile-impact"
               aria-label={`Impact ${impact.value} points per 100 possessions, offense ${impact.offense}, defense ${impact.defense}`}
             >
-              <div class="hs-profile-impact-head">
+              <div class="hs-profile-impact-head flex items-baseline justify-between gap-2">
                 <span>Impact <em>all-in-one · per 100 poss</em></span>
                 <strong data-tone={impact.tone}>{impact.value}</strong>
               </div>
@@ -469,7 +492,9 @@
                   style:width={`${impact.barWidth}%`}
                 ></i>
               </span>
-              <div class="hs-profile-impact-meta">
+              <div
+                class="hs-profile-impact-meta flex flex-wrap text-[var(--hs-muted)] font-mono hs-type-micro tabular-nums"
+              >
                 <span>OFF <strong data-tone={impact.tone}>{impact.offense}</strong></span>
                 <span>DEF <strong>{impact.defense}</strong></span>
                 <span>{impact.detail}</span>
@@ -486,14 +511,14 @@
               <ul class="hs-profile-recent" aria-label="Recent games">
                 {#each recentGames as game (game.key)}
                   <li>
-                    <button
-                      type="button"
+                    <Button
+                      variant="surface"
                       class="hs-profile-recent-row"
                       aria-label={`${game.label} vs ${game.opponentAbbreviation}, ${game.won ? 'win' : 'loss'} ${game.scoreLabel}. Open box score`}
                       onclick={() => openRecentGame(game)}
                     >
                       <span
-                        class="hs-profile-recent-wl"
+                        class="hs-profile-recent-wl inline-grid flex-none place-items-center rounded-full hs-type-label font-extrabold text-[var(--hs-muted)]"
                         data-won={game.won ? 'true' : 'false'}
                         aria-hidden="true"
                       >
@@ -503,18 +528,20 @@
                         <strong>{game.label} · {game.opponentAbbreviation}</strong>
                         <span>{game.scoreLabel}</span>
                       </span>
-                      <span class="hs-profile-recent-line">
+                      <span
+                        class="flex-none text-[var(--hs-muted)] font-mono hs-type-micro font-bold whitespace-nowrap"
+                      >
                         {game.points} PTS · {game.rebounds} REB · {game.assists} AST · {game.minutes}
                         MIN
                       </span>
-                    </button>
+                    </Button>
                   </li>
                 {/each}
               </ul>
             </Disclosure>
           {/if}
         {:else}
-          <div class="hs-profile-prod-empty">
+          <div class="hs-profile-prod-empty grid text-[var(--hs-muted)] hs-type-label">
             <strong>No games played yet</strong>
             <p>Season averages appear after tip-off.</p>
           </div>
@@ -525,7 +552,11 @@
         <header class="hs-profile-panel-head">
           <div>
             <p class="hs-kicker">Career outlook</p>
-            <h3 class="hs-profile-panel-title">Development &amp; ceiling</h3>
+            <h3
+              class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
+            >
+              Development &amp; ceiling
+            </h3>
           </div>
           {#if outlook.potentialGap > 0}
             <span class="hs-profile-panel-meta" data-tone="positive">
@@ -537,7 +568,9 @@
         </header>
 
         <div class="hs-profile-potential">
-          <div class="hs-profile-potential-head">
+          <div
+            class="hs-profile-potential-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label"
+          >
             <span>Overall → Potential</span>
             <strong>{outlook.overall} <i aria-hidden="true">→</i> {outlook.potential}</strong>
           </div>
@@ -601,7 +634,9 @@
 
         {#if resolvedPatience !== null}
           <div class="hs-profile-patience">
-            <div class="hs-profile-patience-head">
+            <div
+              class="hs-profile-patience-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label"
+            >
               <span>Star patience</span>
               <strong data-tone={patienceTone}>{Math.round(resolvedPatience)}</strong>
             </div>
@@ -616,7 +651,9 @@
 
         {#if moraleAssessment !== null}
           <div class="hs-profile-patience">
-            <div class="hs-profile-patience-head">
+            <div
+              class="hs-profile-patience-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label"
+            >
               <span>Morale · {roleExpectationLabel(moraleAssessment.expectedRole)}</span>
               <strong data-tone={moraleTone(displayMorale)}>
                 {displayMorale}
@@ -628,27 +665,38 @@
                 style:background={moodDotColor(displayMorale)}
               ></i>
             </span>
-            <p class="hs-profile-morale-line">
+            <p class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro">
               {Math.round(moraleAssessment.actualMinutes)} min{#if moraleAssessment.minutesSource === 'projected'}
                 (projected){/if} vs {Math.round(moraleAssessment.expectedMinutes)} expected · Team chem
               {moraleAssessment.teammateChemistry} · Coach chem {moraleAssessment.coachChemistry}
             </p>
             {#if moraleAssessment.actualMinutes < moraleAssessment.expectedMinutes - 2}
-              <p class="hs-profile-morale-line" data-tone="warning">
+              <p
+                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
+                data-tone="warning"
+              >
                 Minutes short: {Math.round(moraleAssessment.actualMinutes)} vs {Math.round(
                   moraleAssessment.expectedMinutes,
                 )} expected ({roleExpectationLabel(moraleAssessment.expectedRole).toLowerCase()}).
               </p>
             {:else if moraleAssessment.actualMinutes >= moraleAssessment.expectedMinutes - 1}
-              <p class="hs-profile-morale-line" data-tone="positive">
+              <p
+                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
+                data-tone="positive"
+              >
                 Role and minutes match expectations.
               </p>
             {/if}
             {#if moraleAssessment.reasons.length > 0}
-              <p class="hs-profile-morale-line">{moraleAssessment.reasons.join(' ')}</p>
+              <p class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro">
+                {moraleAssessment.reasons.join(' ')}
+              </p>
             {/if}
             {#if moraleAssessment.promiseStatus === 'kept'}
-              <p class="hs-profile-morale-line" data-tone="positive">
+              <p
+                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
+                data-tone="positive"
+              >
                 Promise kept: {roleExpectationLabel(
                   moraleAssessment.promise?.role ?? moraleAssessment.expectedRole,
                 )}{moraleAssessment.promisedMinutes !== null
@@ -656,12 +704,18 @@
                   : ''}
               </p>
             {:else if moraleAssessment.promiseStatus === 'pending'}
-              <p class="hs-profile-morale-line" data-tone="warning">
+              <p
+                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
+                data-tone="warning"
+              >
                 Promise pending: {moraleAssessment.opportunityGames}/{PROMISE_OPPORTUNITY_GAMES} opportunity
                 games — no verdict until he has had a real chance to play.
               </p>
             {:else if moraleAssessment.brokenPromise}
-              <p class="hs-profile-morale-line" data-tone="negative">
+              <p
+                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
+                data-tone="negative"
+              >
                 Broken promise: expected {roleExpectationLabel(
                   moraleAssessment.promise?.role ?? moraleAssessment.expectedRole,
                 )}{moraleAssessment.promisedMinutes !== null
@@ -670,10 +724,18 @@
               </p>
             {/if}
             {#if demandStageLine !== null}
-              <p class="hs-profile-morale-line" data-tone="negative">{demandStageLine}</p>
+              <p
+                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
+                data-tone="negative"
+              >
+                {demandStageLine}
+              </p>
             {/if}
             {#if moraleAssessment.publicDemand}
-              <p class="hs-profile-morale-line" data-tone="negative">
+              <p
+                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
+                data-tone="negative"
+              >
                 Public demand — wants a {roleExpectationLabel(
                   moraleAssessment.preferredRole,
                 ).toLowerCase()} role{#if moraleAssessment.demandDestinationTeamName !== null}
@@ -681,7 +743,10 @@
               </p>
             {/if}
             {#if moraleAssessment.developmentTension}
-              <p class="hs-profile-morale-line" data-tone="warning">
+              <p
+                class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro"
+                data-tone="warning"
+              >
                 Development focus without development minutes — tension in the room.
               </p>
             {/if}
@@ -696,7 +761,11 @@
           <header class="hs-profile-panel-head">
             <div>
               <p class="hs-kicker">Development history</p>
-              <h3 class="hs-profile-panel-title">Career overview</h3>
+              <h3
+                class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
+              >
+                Career overview
+              </h3>
             </div>
             <span
               class="hs-profile-panel-meta hs-profile-dev-summary"
@@ -721,25 +790,40 @@
 
           <div class="hs-profile-dev-tiles" aria-label="Career snapshot">
             {#each overviewTiles as tile (tile.key)}
-              <button
-                type="button"
+              <Button
+                variant="surface"
                 class="hs-profile-dev-tile"
                 data-tone={tile.tone}
                 aria-label={`${tile.label}: ${tile.value}. ${tile.detail}. ${tile.cta}`}
                 onclick={() => selectDevelopmentView(tile.key)}
               >
-                <span class="hs-profile-dev-tile-label">{tile.label}</span>
-                <span class="hs-profile-dev-tile-go" aria-hidden="true">›</span>
-                <strong class="hs-profile-dev-tile-value">{tile.value}</strong>
-                <span class="hs-profile-dev-tile-detail">{tile.detail}</span>
-              </button>
+                <span
+                  class="hs-profile-dev-tile-label text-[var(--hs-muted)] hs-type-label font-bold uppercase"
+                  >{tile.label}</span
+                >
+                <span
+                  class="hs-profile-dev-tile-go text-[var(--hs-dim)] hs-type-subhead leading-none"
+                  aria-hidden="true">›</span
+                >
+                <strong
+                  class="hs-profile-dev-tile-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
+                  >{tile.value}</strong
+                >
+                <span class="hs-profile-dev-tile-detail text-[var(--hs-muted)] hs-type-ui"
+                  >{tile.detail}</span
+                >
+              </Button>
             {/each}
           </div>
 
           <aside class="hs-profile-dev-factors" aria-label="Development drivers">
             <div class="hs-profile-dev-factors-head">
               <p class="hs-kicker">Development drivers</p>
-              <h4 class="hs-profile-dev-factors-title">What shapes growth</h4>
+              <h4
+                class="hs-profile-dev-factors-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
+              >
+                What shapes growth
+              </h4>
             </div>
             <dl class="hs-profile-dev-factor-grid">
               <div>
@@ -834,7 +918,7 @@
               <span>Ratings, splits, and growth by season</span>
             </div>
 
-            <ul class="hs-profile-dev-list">
+            <ul class="grid m-0 p-0 list-none">
               {#each developmentRows as row (row.key)}
                 <li
                   class="hs-profile-dev-row"
@@ -853,10 +937,13 @@
                       ></i>
                     </span>
                     <strong>{row.overall}</strong>
-                    <span class="hs-profile-dev-ovr-label">OVR</span>
+                    <span
+                      class="hs-profile-dev-ovr-label text-[var(--hs-dim)] hs-type-label font-bold"
+                      >OVR</span
+                    >
                   </span>
                   <span
-                    class="hs-profile-dev-delta"
+                    class="hs-profile-dev-delta rounded-full text-[var(--hs-muted)] hs-type-body font-extrabold tabular-nums whitespace-nowrap"
                     data-delta={row.overallDelta === null
                       ? 'none'
                       : row.overallDelta > 0
@@ -867,19 +954,23 @@
                   >
                     {playerProfileDeltaLabel(row.overallDelta)}
                   </span>
-                  <span class="hs-profile-dev-splits">
+                  <span
+                    class="hs-profile-dev-splits text-[var(--hs-muted)] hs-type-body tabular-nums whitespace-nowrap"
+                  >
                     OFF <strong>{row.offense}</strong> · DEF <strong>{row.defense}</strong> · POT
                     <strong>{row.potentialOverall}</strong>
                   </span>
                   {#if row.isCurrent}
-                    <span class="hs-profile-dev-now">Now</span>
+                    <span class="hs-profile-dev-now hs-type-label font-extrabold uppercase"
+                      >Now</span
+                    >
                   {/if}
                 </li>
               {/each}
             </ul>
 
             {#if developmentRows.length === 1}
-              <p class="hs-profile-dev-note">
+              <p class="hs-profile-dev-note m-0 text-[var(--hs-muted)] hs-type-body">
                 Development is tracked from this save onward — after the next offseason, this
                 timeline shows exactly what training, minutes, and aging did to his overall and
                 production.
@@ -894,7 +985,9 @@
             <HotSeatProfileLineChart {chart} hero />
 
             <div class="hs-profile-dev-detail-card">
-              <p class="hs-profile-dev-detail-copy">{chart.description}</p>
+              <p class="hs-profile-dev-detail-copy m-0 text-[var(--hs-muted)] hs-type-body">
+                {chart.description}
+              </p>
               <div class="hs-profile-dev-log-head">
                 <h4>Season detail</h4>
                 <span>{chart.subtitle}</span>
@@ -918,7 +1011,10 @@
                         <th scope="row">
                           <strong>{point.seasonKey}</strong>
                           {#if point.isCurrent}
-                            <span class="hs-profile-dev-table-now">Now</span>
+                            <span
+                              class="hs-profile-dev-table-now hs-type-micro font-extrabold uppercase"
+                              >Now</span
+                            >
                           {/if}
                         </th>
                         <td>{row === null ? '—' : row.age}</td>
@@ -949,7 +1045,11 @@
         <header class="hs-profile-panel-head">
           <div>
             <p class="hs-kicker">Attribute ratings</p>
-            <h3 class="hs-profile-panel-title">Full skill set</h3>
+            <h3
+              class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
+            >
+              Full skill set
+            </h3>
           </div>
           <span class="hs-profile-panel-meta">0–100 scale</span>
         </header>
@@ -959,14 +1059,18 @@
             <div class="hs-profile-rating-col">
               {#each column as group (group.key)}
                 <div class="hs-profile-rating-group">
-                  <div class="hs-profile-group-head">
+                  <div class="hs-profile-group-head flex items-baseline justify-between gap-2">
                     <h4>{group.label}</h4>
-                    <span class="hs-profile-group-avg">{group.average}</span>
+                    <span class="text-[var(--hs-muted)] font-mono hs-type-micro"
+                      >{group.average}</span
+                    >
                   </div>
                   <ul class="hs-profile-rating-list">
                     {#each group.rows as row (row.key)}
                       <li class="hs-profile-rating-row">
-                        <span class="hs-profile-rating-label">{row.label}</span>
+                        <span class="text-[var(--hs-muted)] hs-type-label truncate"
+                          >{row.label}</span
+                        >
                         <span
                           class="hs-profile-rating-track"
                           role="img"
@@ -977,7 +1081,10 @@
                             style:background={ratingBarColor(row.value)}
                           ></i>
                         </span>
-                        <strong class="hs-profile-rating-value">{row.value}</strong>
+                        <strong
+                          class="hs-profile-rating-value text-[var(--hs-ink)] font-mono hs-type-label tabular-nums"
+                          >{row.value}</strong
+                        >
                       </li>
                     {/each}
                   </ul>
@@ -1092,14 +1199,10 @@
     top: 0.25rem;
     right: 0.1rem;
     left: 0;
-    overflow: hidden;
     color: rgb(243 241 235 / 0.08);
-    font-family: var(--hs-font-display);
     font-size: clamp(3.4rem, 6vw, 5.2rem);
-    font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 0.9;
-    text-align: center;
     user-select: none;
   }
   .hs-profile-grid {
@@ -1136,13 +1239,8 @@
     border: 1px solid rgb(243 241 235 / 0.22);
     border-radius: 0.16rem;
     background: rgb(9 11 15 / 0.84);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.625rem;
-    font-weight: 800;
     letter-spacing: 0.08em;
     line-height: 1.15;
-    text-transform: uppercase;
   }
   .hs-profile-role[data-highlight='true'] {
     border-color: var(--hs-select);
@@ -1156,16 +1254,8 @@
     gap: 0.42rem;
   }
   .hs-profile-teamline {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     gap: 0.4rem;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.6875rem;
-    font-weight: 700;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
   .hs-profile-team-logo {
     display: inline-grid;
@@ -1178,28 +1268,13 @@
     width: 100%;
     height: 100%;
   }
-  .hs-profile-team-name {
-    color: var(--hs-ink);
-    font-weight: 800;
-  }
   .hs-profile-team-sep {
     color: var(--hs-dim);
-  }
-  .hs-profile-name {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    margin: 0;
-    font-family: var(--hs-font-display);
-    font-weight: 800;
-    text-transform: uppercase;
   }
   .hs-profile-first {
     color: color-mix(in oklab, var(--team-primary) 38%, #f3f1eb);
     font-size: clamp(1rem, 1.55vw, 1.3rem);
-    font-weight: 700;
     letter-spacing: 0.065em;
-    line-height: 1;
   }
   .hs-profile-surname {
     overflow-wrap: anywhere;
@@ -1219,9 +1294,6 @@
   }
   .hs-profile-hometown {
     margin: 0.3rem 0 0;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
     letter-spacing: 0.04em;
   }
   .hs-profile-tags {
@@ -1281,10 +1353,7 @@
     color: var(--hs-dim);
   }
   .hs-profile-summary {
-    margin: 0;
     max-width: 46rem;
-    color: var(--hs-muted);
-    font-size: 1.02rem;
     line-height: 1.55;
   }
   .hs-profile-contract-tells {
@@ -1330,12 +1399,12 @@
     padding-left: 1.4rem;
     border-left: 1px solid var(--hs-line-soft);
   }
-  .hs-profile-ovr :global(.hs-ovr-ring[data-size='lg']) {
+  .hs-profile-ovr :global(.ui-rating-ring[data-size='lg']) {
     width: 9.5rem;
     height: 9.5rem;
     padding: 0.5rem;
   }
-  .hs-profile-ovr :global(.hs-ovr-ring[data-size='lg'] strong) {
+  .hs-profile-ovr :global(.ui-rating-ring[data-size='lg'] strong) {
     font-size: 3.6rem;
   }
   /* Contract details fill the rating column's empty space under the
@@ -1412,15 +1481,10 @@
     color: var(--hs-muted);
   }
   .hs-profile-dev-chip {
-    margin: 0;
     padding: 0.3rem 0.58rem;
     border: 1px solid color-mix(in oklab, var(--hs-good) 45%, transparent);
-    border-radius: 999px;
     background: rgb(46 201 113 / 0.12);
     color: #7ee2a8;
-    font-size: 0.78rem;
-    font-weight: 800;
-    white-space: nowrap;
   }
   .hs-profile-dev-chip[data-negative='true'] {
     border-color: rgb(239 77 77 / 0.5);
@@ -1506,13 +1570,8 @@
     gap: 0.25rem 0.75rem;
   }
   .hs-profile-dev-factors-title {
-    margin: 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.18rem;
-    font-weight: 800;
     line-height: 1.05;
-    text-transform: uppercase;
   }
   .hs-profile-dev-factor-grid {
     display: grid;
@@ -1554,7 +1613,7 @@
     gap: 0.65rem;
     min-width: 0;
   }
-  .hs-profile-dev-tile {
+  :global(.hs-profile-dev-tile) {
     position: relative;
     display: grid;
     align-content: start;
@@ -1571,50 +1630,37 @@
       border-color 150ms ease,
       background-color 150ms ease;
   }
-  .hs-profile-dev-tile:hover {
+  :global(.hs-profile-dev-tile:hover) {
     border-color: color-mix(in oklab, var(--hs-gold) 55%, var(--hs-line));
     background: rgb(14 18 24 / 0.6);
   }
-  .hs-profile-dev-tile:focus-visible {
+  :global(.hs-profile-dev-tile:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: 2px;
   }
   .hs-profile-dev-tile-label {
-    color: var(--hs-muted);
-    font-size: 0.7rem;
-    font-weight: 700;
     letter-spacing: 0.05em;
-    text-transform: uppercase;
   }
   .hs-profile-dev-tile-go {
     position: absolute;
     top: 0.48rem;
     right: 0.62rem;
-    color: var(--hs-dim);
-    font-size: 1.1rem;
-    line-height: 1;
   }
-  .hs-profile-dev-tile:hover .hs-profile-dev-tile-go {
+  :global(.hs-profile-dev-tile:hover) .hs-profile-dev-tile-go {
     color: var(--hs-gold-bright);
   }
   .hs-profile-dev-tile-value {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.78rem;
-    font-weight: 800;
     line-height: 0.95;
-    font-variant-numeric: tabular-nums;
   }
   .hs-profile-dev-tile-detail {
-    color: var(--hs-muted);
-    font-size: 0.78rem;
     line-height: 1.3;
     overflow-wrap: anywhere;
   }
-  .hs-profile-dev-tile[data-tone='positive'] .hs-profile-dev-tile-detail {
+  :global(.hs-profile-dev-tile[data-tone='positive']) .hs-profile-dev-tile-detail {
     color: #7ee2a8;
   }
-  .hs-profile-dev-tile[data-tone='negative'] .hs-profile-dev-tile-detail {
+  :global(.hs-profile-dev-tile[data-tone='negative']) .hs-profile-dev-tile-detail {
     color: #fca5a5;
   }
   .hs-profile-dev-detail {
@@ -1634,10 +1680,7 @@
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
   }
   .hs-profile-dev-detail-copy {
-    margin: 0;
     max-width: 72ch;
-    color: var(--hs-muted);
-    font-size: 0.92rem;
     line-height: 1.55;
   }
   .hs-profile-dev-table-wrap {
@@ -1708,11 +1751,8 @@
     background: var(--hs-select);
     color: var(--hs-select-ink);
     font-family: var(--hs-font-body);
-    font-size: 0.64rem;
-    font-weight: 800;
     letter-spacing: 0.04em;
     line-height: 1.3;
-    text-transform: uppercase;
     vertical-align: middle;
   }
   .hs-profile-dev-log-head {
@@ -1736,12 +1776,6 @@
   .hs-profile-dev-log-head span {
     color: var(--hs-muted);
     font-size: 0.82rem;
-  }
-  .hs-profile-dev-list {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
   }
   .hs-profile-dev-row:last-child {
     border-bottom: 0;
@@ -1806,21 +1840,12 @@
     font-variant-numeric: tabular-nums;
   }
   .hs-profile-dev-ovr-label {
-    color: var(--hs-dim);
-    font-size: 0.72rem;
-    font-weight: 700;
     letter-spacing: 0.05em;
   }
   .hs-profile-dev-delta {
     justify-self: center;
     padding: 0.24rem 0.55rem;
     border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    color: var(--hs-muted);
-    font-size: 0.84rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
   .hs-profile-dev-delta[data-delta='up'] {
     border-color: color-mix(in oklab, var(--hs-good) 45%, transparent);
@@ -1832,12 +1857,6 @@
     background: rgb(239 77 77 / 0.12);
     color: #fca5a5;
   }
-  .hs-profile-dev-splits {
-    color: var(--hs-muted);
-    font-size: 0.86rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
   .hs-profile-dev-splits strong {
     color: var(--hs-ink);
   }
@@ -1847,15 +1866,9 @@
     border-radius: 0.16rem;
     background: var(--hs-select);
     color: var(--hs-select-ink);
-    font-size: 0.72rem;
-    font-weight: 800;
     letter-spacing: 0.05em;
-    text-transform: uppercase;
   }
   .hs-profile-dev-note {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.86rem;
     line-height: 1.5;
   }
   .hs-profile-panel-head {
@@ -1869,12 +1882,8 @@
   }
   .hs-profile-panel-title {
     margin: 0.16rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.36rem, 2.1vw, 1.62rem);
-    font-weight: 800;
     line-height: 0.98;
-    text-transform: uppercase;
   }
   .hs-profile-panel-meta {
     color: var(--hs-muted);
@@ -1901,12 +1910,6 @@
     gap: 0.35rem;
     min-width: 0;
   }
-  .hs-profile-group-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
   .hs-profile-group-head h4 {
     margin: 0;
     color: var(--hs-muted);
@@ -1914,11 +1917,6 @@
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-  }
-  .hs-profile-group-avg {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.66rem;
   }
   .hs-profile-rating-list {
     display: grid;
@@ -1932,13 +1930,6 @@
     grid-template-columns: 5.5rem minmax(0, 1fr) 1.8rem;
     align-items: center;
     gap: 0.45rem;
-  }
-  .hs-profile-rating-label {
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .hs-profile-rating-track,
   .hs-profile-shooting-track,
@@ -1960,11 +1951,7 @@
     border-radius: inherit;
   }
   .hs-profile-rating-value {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
     text-align: right;
-    font-variant-numeric: tabular-nums;
   }
   .hs-profile-prod-headline {
     display: grid;
@@ -2030,11 +2017,6 @@
     align-items: center;
     gap: 0.45rem;
   }
-  .hs-profile-shooting-label {
-    color: var(--hs-muted);
-    font-size: 0.66rem;
-    font-weight: 700;
-  }
   .hs-profile-shooting-track i {
     background: var(--hs-select);
   }
@@ -2050,12 +2032,6 @@
     gap: 0.32rem;
     padding: 0.6rem 0.05rem 0;
     border-top: 1px solid var(--hs-line-soft);
-  }
-  .hs-profile-impact-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
   }
   .hs-profile-impact-head span {
     color: var(--hs-muted);
@@ -2119,13 +2095,7 @@
     background: #fca5a5;
   }
   .hs-profile-impact-meta {
-    display: flex;
-    flex-wrap: wrap;
     gap: 0.25rem 1rem;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.66rem;
-    font-variant-numeric: tabular-nums;
   }
   .hs-profile-impact-meta strong {
     color: var(--hs-ink);
@@ -2137,13 +2107,10 @@
     color: #fca5a5;
   }
   .hs-profile-prod-empty {
-    display: grid;
     gap: 0.18rem;
     padding: 0.9rem;
     border: 1px dashed var(--hs-line);
     border-radius: var(--hs-radius-sm);
-    color: var(--hs-muted);
-    font-size: 0.72rem;
   }
   .hs-profile-prod-empty strong {
     color: var(--hs-ink);
@@ -2154,14 +2121,6 @@
   .hs-profile-potential {
     display: grid;
     gap: 0.4rem;
-  }
-  .hs-profile-potential-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
   }
   .hs-profile-potential-head strong {
     color: var(--hs-ink);
@@ -2268,14 +2227,6 @@
     gap: 0.3rem;
     padding-top: 0.3rem;
   }
-  .hs-profile-patience-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-  }
   .hs-profile-patience-head strong {
     color: var(--hs-ink);
     font-family: var(--hs-font-mono);
@@ -2292,8 +2243,6 @@
   }
   .hs-profile-morale-line {
     margin: 0.15rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.66rem;
     line-height: 1.4;
   }
   .hs-profile-morale-line[data-tone='positive'] {
@@ -2304,33 +2253,6 @@
   }
   .hs-profile-morale-line[data-tone='negative'] {
     color: #fca5a5;
-  }
-  .hs-profile-contract-hero {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-  }
-  .hs-profile-contract-hero > div {
-    display: grid;
-    gap: 0.15rem;
-    padding: 0.2rem 0;
-  }
-  .hs-profile-contract-hero > div + div {
-    padding-left: 1rem;
-    border-left: 1px solid var(--hs-line-soft);
-  }
-  .hs-profile-contract-hero span {
-    color: var(--hs-muted);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-  .hs-profile-contract-hero strong {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.3rem;
-    font-weight: 800;
   }
   .hs-profile-tabs {
     position: sticky;
@@ -2343,7 +2265,7 @@
   .hs-profile-tabs :global(.ui-tab) {
     white-space: nowrap;
   }
-  .hs-profile-recent-disclosure {
+  :global(.hs-profile-recent-disclosure) {
     margin-top: 0.65rem;
   }
   .hs-profile-recent {
@@ -2352,10 +2274,10 @@
     padding: 0;
     list-style: none;
   }
-  .hs-profile-recent li:last-child .hs-profile-recent-row {
+  .hs-profile-recent li:last-child :global(.hs-profile-recent-row) {
     border-bottom: 0;
   }
-  .hs-profile-recent-row {
+  :global(.hs-profile-recent-row) {
     display: flex;
     align-items: center;
     gap: 0.6rem;
@@ -2369,23 +2291,16 @@
     text-align: left;
     cursor: pointer;
   }
-  .hs-profile-recent-row:hover {
+  :global(.hs-profile-recent-row:hover) {
     background: rgb(243 241 235 / 0.04);
   }
-  .hs-profile-recent-row:focus-visible {
+  :global(.hs-profile-recent-row:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: 2px;
   }
   .hs-profile-recent-wl {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
     width: 1.5rem;
     height: 1.5rem;
-    border-radius: 999px;
-    font-size: 0.68rem;
-    font-weight: 800;
-    color: var(--hs-muted);
     border: 1px solid var(--hs-line);
   }
   .hs-profile-recent-wl[data-won='true'] {
@@ -2416,14 +2331,6 @@
     font-family: var(--hs-font-mono);
     font-size: 0.66rem;
   }
-  .hs-profile-recent-line {
-    flex: none;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
-    white-space: nowrap;
-  }
   .hs-profile-schedule {
     display: flex;
     flex-wrap: wrap;
@@ -2432,26 +2339,14 @@
     margin-top: 0.65rem;
   }
   .hs-profile-schedule-label {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
     font-size: 0.5625rem;
-    font-weight: 700;
     letter-spacing: 0.07em;
-    text-transform: uppercase;
   }
   .hs-profile-schedule-chip {
-    display: inline-flex;
-    align-items: baseline;
     gap: 0.3rem;
     padding: 0.12rem 0.5rem;
     border: 1px solid var(--hs-line-soft);
-    border-radius: 999px;
     background: color-mix(in oklab, var(--hs-surface-well) 70%, transparent);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    white-space: nowrap;
   }
   .hs-profile-schedule-chip[data-current='true'] {
     border-color: var(--hs-rim-border, var(--hs-line-strong));
@@ -2462,17 +2357,14 @@
     color: var(--hs-rim-text, var(--hs-muted));
   }
   .hs-profile-schedule-year {
-    color: var(--hs-dim);
     font-size: 0.5625rem;
-    font-weight: 700;
   }
   @media (max-width: 900px) {
     .hs-profile-body {
       grid-template-columns: minmax(0, 1fr);
     }
     .hs-profile-ratings,
-    .hs-profile-development,
-    .hs-profile-contract {
+    .hs-profile-development {
       grid-column: auto;
     }
     .hs-profile-dev-tabs {
@@ -2498,7 +2390,7 @@
     .hs-profile-dev-log-head h4 {
       font-size: 1.08rem;
     }
-    .hs-profile-dev-tile {
+    :global(.hs-profile-dev-tile) {
       padding: 0.56rem 0.6rem 0.52rem;
     }
     .hs-profile-dev-tile-value {
@@ -2598,16 +2490,16 @@
     .hs-profile-hero::before {
       display: none;
     }
-    .hs-profile-dev-tile {
+    :global(.hs-profile-dev-tile) {
       transition: none;
     }
   }
   @media (max-width: 720px) {
-    .hs-profile-ovr :global(.hs-ovr-ring[data-size='lg']) {
+    .hs-profile-ovr :global(.ui-rating-ring[data-size='lg']) {
       width: 7rem;
       height: 7rem;
     }
-    .hs-profile-ovr :global(.hs-ovr-ring[data-size='lg'] strong) {
+    .hs-profile-ovr :global(.ui-rating-ring[data-size='lg'] strong) {
       font-size: 2.6rem;
     }
     .hs-profile-rating {

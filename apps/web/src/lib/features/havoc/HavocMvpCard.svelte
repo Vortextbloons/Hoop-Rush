@@ -16,6 +16,8 @@
   let sharedArt = $state.raw<SharedArt | null>(null);
   onMount(() => {
     let active = true;
+    // Optional art: if shared art fails, keep the initials/no-photo
+    // fallback slots below instead of blocking the card.
     void loadSharedArt()
       .then((loaded) => {
         if (active) sharedArt = loaded;

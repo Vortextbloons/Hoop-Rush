@@ -1,16 +1,26 @@
 <script lang="ts">
+  import type { HotSeatTeam } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight } from '@lucide/svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import HotSeatTradeAssetLine from './HotSeatTradeAssetLine.svelte';
+  import { teamIdentityOf } from './hot-seat-presentation.js';
   import type { TradeAssetLine } from './hot-seat-trade.js';
 
   let {
     sent,
     received,
     compact = false,
+    sentTeam = null,
+    receivedTeam = null,
+    seasonKey = undefined,
   }: {
     sent: readonly TradeAssetLine[];
     received: readonly TradeAssetLine[];
     compact?: boolean;
+    /** Team logos for the side headers, when the caller knows both clubs. */
+    sentTeam?: HotSeatTeam | null;
+    receivedTeam?: HotSeatTeam | null;
+    seasonKey?: string | undefined;
   } = $props();
 </script>
 
@@ -21,8 +31,18 @@
   aria-label="Trade package"
 >
   <section class="trade-package-side" aria-label="You send">
-    <div class="trade-package-head">
-      <span class="trade-package-label">You send</span>
+    <div class="trade-package-head flex justify-between gap-2">
+      <span class="trade-package-side-id">
+        {#if sentTeam !== null}
+          <span class="trade-package-logo" aria-hidden="true">
+            <TeamLogo team={teamIdentityOf(sentTeam)} {seasonKey} size="sm" />
+          </span>
+        {/if}
+        <span class="trade-package-label hs-type-label font-extrabold uppercase">You send</span>
+        {#if sentTeam !== null}
+          <span class="trade-package-abbr">{sentTeam.abbreviation}</span>
+        {/if}
+      </span>
       <span class="trade-package-count">
         {sent.length} piece{sent.length === 1 ? '' : 's'}
       </span>
@@ -41,8 +61,18 @@
   <span class="trade-package-exchange" aria-hidden="true"><ArrowLeftRight size={16} /></span>
 
   <section class="trade-package-side trade-package-side-receive" aria-label="You receive">
-    <div class="trade-package-head">
-      <span class="trade-package-label">You receive</span>
+    <div class="trade-package-head flex justify-between gap-2">
+      <span class="trade-package-side-id">
+        {#if receivedTeam !== null}
+          <span class="trade-package-logo" aria-hidden="true">
+            <TeamLogo team={teamIdentityOf(receivedTeam)} {seasonKey} size="sm" />
+          </span>
+        {/if}
+        <span class="trade-package-label hs-type-label font-extrabold uppercase">You receive</span>
+        {#if receivedTeam !== null}
+          <span class="trade-package-abbr">{receivedTeam.abbreviation}</span>
+        {/if}
+      </span>
       <span class="trade-package-count">
         {received.length} piece{received.length === 1 ? '' : 's'}
       </span>
@@ -87,17 +117,42 @@
 
   .trade-package-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
   }
 
+  .trade-package-side-id {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+
+  .trade-package-logo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+
+  .trade-package-logo :global(.team-logo) {
+    width: 100%;
+    height: 100%;
+  }
+
+  .trade-package-abbr {
+    color: var(--hs-muted, #a8b0be);
+    font-family: var(--hs-font-mono, ui-monospace, monospace);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
   .trade-package-label {
     color: var(--hs-ink, #f3f1eb);
-    font-size: 0.68rem;
-    font-weight: 800;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   .trade-package-side-receive .trade-package-label {
@@ -147,7 +202,7 @@
     gap: 0.38rem;
   }
 
-  .trade-package-exchange svg {
+  .trade-package-exchange :global(svg) {
     transform: rotate(90deg);
   }
 
@@ -156,7 +211,7 @@
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       gap: 0.45rem;
     }
-    .trade-package-exchange svg {
+    .trade-package-exchange :global(svg) {
       transform: none;
     }
   }
@@ -168,7 +223,7 @@
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       gap: 0.5rem;
     }
-    .trade-package-exchange svg {
+    .trade-package-exchange :global(svg) {
       transform: none;
     }
   }
@@ -177,7 +232,7 @@
     .trade-package {
       grid-template-columns: minmax(0, 1fr);
     }
-    .trade-package-exchange svg {
+    .trade-package-exchange :global(svg) {
       transform: rotate(90deg);
     }
   }

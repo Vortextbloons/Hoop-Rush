@@ -1,11 +1,12 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type {
     HotSeatDraftAsset,
     HotSeatPlayer,
     HotSeatTeam,
     Position,
   } from '@hoop-rush/data-contracts';
-  import { ChevronDown, Info, Search, X } from '@lucide/svelte';
+  import { ArrowLeftRight, ChevronDown, Info, Search, X } from '@lucide/svelte';
   import CapBar from '#lib/components/CapBar.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -14,6 +15,7 @@
   import TradeSalaryTotals from '#lib/components/basketball/trade/TradeSalaryTotals.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import IconButton from '#lib/components/ui/IconButton.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
   import {
     capTierLabel,
     capTierTone,
@@ -33,10 +35,22 @@
     sortAndFilterRosterPlayers,
     teamRecordLabelOf,
     tradeBlockTagLabel,
+    tradeValueLabelOf,
     type TeamRecord,
     type TradeRosterSortKey,
   } from './hot-seat-trade.js';
   import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
+  import { untrack } from 'svelte';
+  import {
+    boundedString,
+    isRecord,
+    pickEnum,
+    readViewPrefs,
+    rememberScroll,
+    scrollTopOf,
+    viewPrefKey,
+    writeViewPrefs,
+  } from './hot-seat-view-prefs.js';
 
   const POSITION_OPTIONS: readonly { readonly value: 'ALL' | Position; readonly label: string }[] =
     [
@@ -111,10 +125,56 @@
     onSwitchTeam?: (() => void) | null;
   } = $props();
 
-  let tab = $state<'players' | 'picks' | 'selected'>('players');
-  let search = $state('');
-  let position = $state<'ALL' | Position>('ALL');
-  let sort = $state<TradeRosterSortKey>('overall');
+  // View prefs only (tab/search/position/sort/scroll), scoped to this
+  // side+team so each trade partner's board is left as it was found.
+  type TradeTab = 'players' | 'picks' | 'selected';
+  const TRADE_TABS: readonly TradeTab[] = ['players', 'picks', 'selected'];
+  const TRADE_POSITIONS: readonly ('ALL' | Position)[] = ['ALL', 'PG', 'SG', 'SF', 'PF', 'C'];
+  const TRADE_SORTS: readonly TradeRosterSortKey[] = ['overall', 'salary', 'value', 'age'];
+  const columnPrefsKey = untrack(() => viewPrefKey('trade-column', `${side}:${team.teamId}`));
+  const columnPrefs = readViewPrefs(
+    columnPrefsKey,
+    {
+      tab: 'players' as TradeTab,
+      search: '',
+      position: 'ALL' as 'ALL' | Position,
+      sort: 'overall' as TradeRosterSortKey,
+      scrollByTab: { players: 0, picks: 0, selected: 0 } as Record<TradeTab, number>,
+    },
+    (raw) => {
+      if (!isRecord(raw)) return null;
+      const rawScroll = isRecord(raw.scrollByTab) ? raw.scrollByTab : {};
+      const scrollFor = (key: TradeTab): number => scrollTopOf(rawScroll[key]) ?? 0;
+      return {
+        tab: pickEnum(raw.tab, TRADE_TABS, 'players'),
+        search: boundedString(raw.search),
+        position: pickEnum(raw.position, TRADE_POSITIONS, 'ALL'),
+        sort: pickEnum(raw.sort, TRADE_SORTS, 'overall'),
+        scrollByTab: {
+          players: scrollFor('players'),
+          picks: scrollFor('picks'),
+          selected: scrollFor('selected'),
+        },
+      };
+    },
+  );
+
+  let tab = $state<TradeTab>(columnPrefs.tab);
+  let search = $state(columnPrefs.search);
+  let position = $state<'ALL' | Position>(columnPrefs.position);
+  let sort = $state<TradeRosterSortKey>(columnPrefs.sort);
+
+  const scrollByTab = columnPrefs.scrollByTab;
+  function rememberTabScroll(key: TradeTab) {
+    return rememberScroll(scrollByTab[key], (top) => {
+      scrollByTab[key] = top;
+      writeColumnPrefs();
+    });
+  }
+  function writeColumnPrefs() {
+    writeViewPrefs(columnPrefsKey, { tab, search, position, sort, scrollByTab });
+  }
+  $effect(writeColumnPrefs);
 
   const colors = $derived(teamColorsOf(team.teamId));
   const teamStyle = $derived(
@@ -161,11 +221,7 @@
 
   function playerPieceOf(player: HotSeatPlayer) {
     const flavor = flavorByPlayerId?.get(player.playerId) ?? null;
-    const rawValue = playerValueById?.get(player.playerId);
-    const valueLabel =
-      rawValue !== undefined && Number.isFinite(rawValue)
-        ? `Val ${rawValue >= 0 ? '' : ''}${rawValue.toFixed(0)}`
-        : null;
+    const valueLabel = tradeValueLabelOf(playerValueById?.get(player.playerId));
     return playerTradePieceOf(
       player,
       scenarioId,
@@ -180,11 +236,7 @@
   }
 
   function assetPieceOf(asset: HotSeatDraftAsset) {
-    const rawValue = assetValueById?.get(asset.pickId);
-    const trailing =
-      rawValue !== undefined && Number.isFinite(rawValue)
-        ? `Val ${rawValue.toFixed(0)}`
-        : undefined;
+    const trailing = tradeValueLabelOf(assetValueById?.get(asset.pickId)) ?? undefined;
     const base = draftAssetTradePieceOf(asset, abbrOf, {
       tags: assetTagsById?.get(asset.pickId) ?? [],
       frozen: frozenAssetIds?.has(asset.pickId) ?? false,
@@ -211,12 +263,14 @@
     </span>
     <div class="trade-team-heading">
       <div class="trade-team-kicker-row">
-        <span class="trade-team-role">{roleLabel}</span>
+        <span class="trade-team-role hs-type-micro font-bold uppercase">{roleLabel}</span>
         {#if teamRecord !== undefined}
-          <span class="trade-team-record">{teamRecordLabelOf(teamRecord)}</span>
+          <span class="trade-team-record hs-type-label font-bold tabular-nums"
+            >{teamRecordLabelOf(teamRecord)}</span
+          >
         {/if}
       </div>
-      <h3 class="trade-team-name">{team.displayName}</h3>
+      <h3 class="trade-team-name m-0 font-extrabold uppercase truncate">{team.displayName}</h3>
       <div class="trade-team-badges">
         {#if capTier !== null}
           <Badge tone={capTierTone(capTier)}>{capTierLabel(capTier)}</Badge>
@@ -231,15 +285,18 @@
       </div>
     </div>
     {#if onSwitchTeam !== null}
-      <button
-        type="button"
+      <Button
+        variant="surface"
         class="trade-team-switch"
         aria-haspopup="dialog"
         aria-label={`Switch ${roleLabel.toLowerCase()} team`}
+        title={`Switch ${roleLabel.toLowerCase()} team`}
         onclick={() => onSwitchTeam?.()}
       >
-        Switch <ChevronDown size={12} aria-hidden="true" />
-      </button>
+        <ArrowLeftRight size={12} aria-hidden="true" />
+        Switch
+        <ChevronDown size={12} aria-hidden="true" class="trade-team-switch-chevron" />
+      </Button>
     {/if}
   </header>
 
@@ -265,36 +322,20 @@
     {/if}
   </div>
 
-  <div class="trade-team-tabs" role="tablist" aria-label={`${team.displayName} assets`}>
-    <button
-      type="button"
-      role="tab"
-      class="trade-team-tab"
-      aria-selected={tab === 'players'}
-      onclick={() => (tab = 'players')}
-    >
-      Players <span>{roster.length}</span>
-    </button>
-    <button
-      type="button"
-      role="tab"
-      class="trade-team-tab"
-      aria-selected={tab === 'picks'}
-      onclick={() => (tab = 'picks')}
-    >
-      Picks <span>{assets.length}</span>
-    </button>
-    <button
-      type="button"
-      role="tab"
-      class="trade-team-tab"
-      aria-selected={tab === 'selected'}
-      data-has-items={selectedTotal > 0 ? 'true' : undefined}
-      onclick={() => (tab = 'selected')}
-    >
-      In deal <span>{selectedTotal}</span>
-    </button>
-  </div>
+  <Tabs
+    label={`${team.displayName} assets`}
+    value={tab}
+    onchange={(next) => (tab = next)}
+    variant="pill"
+    fullWidth
+    idPrefix={`hs-trade-col-${side}`}
+    class={selectedTotal > 0 ? 'trade-tabs-has-items' : undefined}
+    options={[
+      { value: 'players', label: 'Players', badge: roster.length },
+      { value: 'picks', label: 'Picks', badge: assets.length },
+      { value: 'selected', label: 'In deal', badge: selectedTotal },
+    ]}
+  />
 
   {#if tab !== 'selected'}
     <div class="trade-team-controls">
@@ -307,20 +348,20 @@
           aria-label={`Search ${team.displayName} ${tab}`}
         />
         {#if search !== ''}
-          <button
-            type="button"
+          <Button
+            variant="surface"
             class="trade-search-clear"
             aria-label="Clear search"
             onclick={() => (search = '')}
           >
             <X size={12} aria-hidden="true" />
-          </button>
+          </Button>
         {/if}
       </label>
 
       {#if tab === 'players'}
         <select
-          class="trade-sort-select"
+          class="trade-sort-select flex-none hs-type-label font-bold"
           bind:value={sort}
           aria-label={`Sort ${team.displayName} roster`}
         >
@@ -339,29 +380,34 @@
         aria-label={`Filter ${team.displayName} by position`}
       >
         {#each POSITION_OPTIONS as opt (opt.value)}
-          <button
-            type="button"
-            class="trade-pos-pill"
+          <Button
+            variant="chip"
             aria-pressed={position === opt.value}
             onclick={() => (position = opt.value)}
           >
             {opt.label}
-          </button>
+          </Button>
         {/each}
       </div>
     {/if}
   {/if}
 
-  <div class="trade-slot-scroll">
+  <div
+    class="trade-slot-scroll"
+    id={`hs-trade-col-${side}-panel-${tab}`}
+    role="tabpanel"
+    aria-labelledby={`hs-trade-col-${side}-tab-${tab}`}
+    {@attach rememberTabScroll(tab)}
+  >
     {#if tab === 'players'}
       {#if roster.length === 0}
-        <p class="trade-slots-empty">No players available on this roster.</p>
+        <p class="trade-slots-empty grid m-0 hs-type-ui text-center">
+          No players available on this roster.
+        </p>
       {:else if visiblePlayers.length === 0}
-        <div class="trade-slots-empty">
+        <div class="trade-slots-empty grid m-0 hs-type-ui text-center">
           <p>No players match your filter.</p>
-          <button type="button" class="trade-reset-link" onclick={clearFilters}>
-            Clear filters
-          </button>
+          <Button size="sm" tone="ghost" onclick={clearFilters}>Clear filters</Button>
         </div>
       {:else}
         <div class="trade-slot-list">
@@ -401,13 +447,13 @@
       {/if}
     {:else if tab === 'picks'}
       {#if assets.length === 0}
-        <p class="trade-slots-empty">No owned draft picks or swaps in the cupboard.</p>
+        <p class="trade-slots-empty grid m-0 hs-type-ui text-center">
+          No owned draft picks or swaps in the cupboard.
+        </p>
       {:else if visibleAssets.length === 0}
-        <div class="trade-slots-empty">
+        <div class="trade-slots-empty grid m-0 hs-type-ui text-center">
           <p>No picks match your filter.</p>
-          <button type="button" class="trade-reset-link" onclick={clearFilters}>
-            Clear search
-          </button>
+          <Button size="sm" tone="ghost" onclick={clearFilters}>Clear search</Button>
         </div>
       {:else}
         <div class="trade-slot-list">
@@ -438,7 +484,7 @@
         </div>
       {/if}
     {:else if selectedTotal === 0}
-      <p class="trade-slots-empty">
+      <p class="trade-slots-empty grid m-0 hs-type-ui text-center">
         Nothing from {team.abbreviation} is in the trade yet. Switch to Players or Picks to add pieces.
       </p>
     {:else}
@@ -531,15 +577,16 @@
     min-width: 0;
   }
 
-  .trade-team-switch {
+  :global(.trade-team-switch) {
     display: inline-flex;
     flex: none;
     align-items: center;
-    gap: 0.25rem;
-    align-self: flex-start;
-    padding: 0.34rem 0.6rem;
+    gap: 0.35rem;
+    align-self: center;
+    min-height: 2rem;
+    padding: 0.38rem 0.55rem 0.38rem 0.65rem;
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.16));
-    border-radius: 0.35rem;
+    border-radius: 999px;
     background: rgb(243 241 235 / 0.06);
     color: var(--hs-ink, #f3f1eb);
     font: inherit;
@@ -547,13 +594,31 @@
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
+    transition:
+      border-color 140ms ease,
+      background-color 140ms ease,
+      color 140ms ease;
   }
 
-  .trade-team-switch:hover,
-  .trade-team-switch:focus-visible {
+  :global(.trade-team-switch:hover),
+  :global(.trade-team-switch:focus-visible) {
     border-color: var(--trade-gold, #ffda46);
+    background: rgb(255 218 70 / 0.12);
     color: #ffec9e;
     outline: none;
+  }
+
+  :global(.trade-team-switch:focus-visible) {
+    outline: 2px solid var(--trade-gold, #ffda46);
+    outline-offset: 2px;
+  }
+
+  :global(.trade-team-switch-chevron) {
+    color: var(--hs-muted, #a8b0be);
+  }
+
+  :global(.trade-team-switch:hover .trade-team-switch-chevron) {
+    color: inherit;
   }
 
   .trade-team-logo {
@@ -586,32 +651,20 @@
 
   .trade-team-role {
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.66rem;
-    font-weight: 700;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .trade-team-record {
     color: var(--hs-ink, #f3f1eb);
     font-family: var(--hs-font-mono, ui-monospace, monospace);
-    font-size: 0.7rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
   }
 
   .trade-team-name {
-    margin: 0;
-    overflow: hidden;
     color: var(--hs-ink, #f3f1eb);
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: 1.55rem;
-    font-weight: 800;
     letter-spacing: 0.01em;
     line-height: 0.96;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .trade-team-badges {
@@ -634,58 +687,10 @@
     min-width: 0;
   }
 
-  .trade-team-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.25rem;
-    padding: 0.2rem;
-    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
-    border-radius: 0.4rem;
-    background: rgb(6 8 12 / 0.55);
-  }
-
-  .trade-team-tab {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    min-height: 2.15rem;
-    padding: 0.28rem 0.45rem;
-    border: 0;
-    border-radius: 0.28rem;
-    background: transparent;
-    color: var(--hs-muted, #a8b0be);
-    font: inherit;
-    font-size: 0.74rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition:
-      background-color 140ms ease,
-      color 140ms ease;
-  }
-
-  .trade-team-tab span {
-    padding: 0.04rem 0.36rem;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.09);
-    font-family: var(--hs-font-mono, ui-monospace, monospace);
-    font-size: 0.66rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .trade-team-tab[data-has-items='true']:not([aria-selected='true']) span {
+  /* Tint the "In deal" count while pieces sit in the deal from another tab. */
+  :global(.trade-tabs-has-items .ui-tab:nth-child(3):not([aria-selected='true']) .ui-tab-badge) {
     background: rgb(255 218 70 / 0.2);
     color: #ffec9e;
-  }
-
-  .trade-team-tab[aria-selected='true'] {
-    background: var(--trade-gold, #ffda46);
-    color: var(--trade-gold-ink, #090b0f);
-  }
-
-  .trade-team-tab[aria-selected='true'] span {
-    background: rgb(9 11 15 / 0.16);
-    color: var(--trade-gold-ink, #090b0f);
   }
 
   .trade-team-controls {
@@ -723,7 +728,7 @@
     outline: none;
   }
 
-  .trade-search-clear {
+  :global(.trade-search-clear) {
     display: grid;
     place-items: center;
     padding: 0.12rem;
@@ -731,11 +736,9 @@
     border-radius: 999px;
     background: rgb(243 241 235 / 0.1);
     color: var(--hs-muted, #a8b0be);
-    cursor: pointer;
   }
 
   .trade-sort-select {
-    flex: none;
     min-height: 2.15rem;
     padding: 0.3rem 0.5rem;
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.13));
@@ -743,8 +746,6 @@
     background: rgb(12 15 22 / 0.92);
     color: var(--hs-ink, #f3f1eb);
     font: inherit;
-    font-size: 0.74rem;
-    font-weight: 700;
   }
 
   .trade-pos-strip {
@@ -753,23 +754,11 @@
     gap: 0.28rem;
   }
 
-  .trade-pos-pill {
-    min-height: 1.75rem;
-    padding: 0.15rem 0.56rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.12));
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.04);
-    color: var(--hs-muted, #a8b0be);
-    font: inherit;
+  /* Compact density for the shared chip in this strip. */
+  .trade-pos-strip :global(button.ui-chip) {
+    min-height: 1.85rem;
+    padding: 0.15rem 0.6rem;
     font-size: 0.68rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .trade-pos-pill[aria-pressed='true'] {
-    border-color: color-mix(in oklab, var(--trade-gold, #ffda46) 80%, #fff);
-    background: rgb(255 218 70 / 0.18);
-    color: #ffec9e;
   }
 
   .trade-slot-scroll {
@@ -814,32 +803,16 @@
   }
 
   .trade-slots-empty {
-    display: grid;
     justify-items: center;
     gap: 0.45rem;
-    margin: 0;
     padding: 1.5rem 0.85rem;
     border: 1px dashed var(--hs-line, rgb(243 241 235 / 0.12));
     border-radius: 0.4rem;
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.78rem;
-    text-align: center;
   }
 
   .trade-slots-empty p {
     margin: 0;
-  }
-
-  .trade-reset-link {
-    padding: 0.25rem 0.65rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.16));
-    border-radius: 999px;
-    background: transparent;
-    color: var(--trade-gold, #ffda46);
-    font: inherit;
-    font-size: 0.72rem;
-    font-weight: 700;
-    cursor: pointer;
   }
 
   /* Two players per row once the column is wide enough to hold them.

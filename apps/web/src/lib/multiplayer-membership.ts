@@ -22,7 +22,9 @@ export function createMembershipStore<TMembership extends { roomId: string }>(op
       try {
         localStorage.setItem(`${options.prefix}${membership.roomId}`, JSON.stringify(membership));
         localStorage.setItem(options.lastRoomKey, membership.roomId);
-      } catch {}
+      } catch {
+        // Storage is optional for rejoining. The current room stays connected.
+      }
     },
     load(roomId) {
       try {

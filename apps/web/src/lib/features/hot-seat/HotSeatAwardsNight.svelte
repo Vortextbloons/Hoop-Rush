@@ -335,7 +335,9 @@
               {currentSlide.seasonKey}
               {currentSlide.isArchive ? 'Season Archive' : 'Regular Season Complete'}
             </p>
-            <h2 class="hs-ceremony-hero-title">
+            <h2
+              class="hs-ceremony-hero-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]"
+            >
               {currentSlide.isArchive ? 'Awards Night Recap' : 'The Envelopes Are Sealed'}
             </h2>
             <span class="hs-ceremony-rule" aria-hidden="true"></span>
@@ -369,7 +371,7 @@
           {@const chips = parseStatChips(currentSlide.award.statLine, 5)}
           <div class="hs-ceremony-winner">
             <div class="hs-ceremony-backdrop" aria-hidden="true">
-              <span class="hs-ceremony-watermark">
+              <span class="hs-ceremony-watermark font-display font-extrabold">
                 {currentSlide.isFinalsMvp ? '★' : '1'}
               </span>
               <span class="hs-ceremony-logo-ghost">
@@ -406,7 +408,9 @@
                 <span>{meta.name}</span>
               </div>
 
-              <h2 class="hs-ceremony-winner-name">
+              <h2
+                class="hs-ceremony-winner-name m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]"
+              >
                 {currentSlide.award.displayName ?? '—'}
               </h2>
 
@@ -482,7 +486,9 @@
             >
               {currentSlide.seasonKey}
             </p>
-            <h2 class="hs-ceremony-hero-title">
+            <h2
+              class="hs-ceremony-hero-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]"
+            >
               {currentSlide.isArchive ? 'Ceremony complete' : 'Playoffs tip off now'}
             </h2>
             <span class="hs-ceremony-rule" aria-hidden="true"></span>
@@ -1105,14 +1111,9 @@
   }
 
   .hs-ceremony-hero-title {
-    margin: 0;
-    font-family: var(--hs-font-display);
     font-size: clamp(2.1rem, 4.6vw, 3.45rem);
-    font-weight: 800;
     line-height: 0.92;
     letter-spacing: -0.015em;
-    text-transform: uppercase;
-    color: var(--hs-ink);
     text-wrap: balance;
     animation: hs-title-rise 620ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
   }
@@ -1137,9 +1138,7 @@
     position: absolute;
     bottom: -0.25em;
     left: 0.75rem;
-    font-family: var(--hs-font-display);
     font-size: 13rem;
-    font-weight: 800;
     line-height: 0.75;
     color: rgb(255 255 255 / 0.045);
     user-select: none;
@@ -1172,14 +1171,9 @@
   }
 
   .hs-ceremony-winner-name {
-    margin: 0;
-    font-family: var(--hs-font-display);
     font-size: clamp(2.3rem, 5vw, 4rem);
-    font-weight: 800;
     line-height: 0.88;
     letter-spacing: -0.015em;
-    text-transform: uppercase;
-    color: var(--hs-ink);
     text-shadow: 0 6px 24px rgb(0 0 0 / 0.78);
     text-wrap: balance;
     overflow-wrap: anywhere;

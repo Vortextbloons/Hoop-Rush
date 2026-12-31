@@ -77,7 +77,7 @@
       />
     </span>
     <span class="min-w-0 flex-1">
-      <strong class="hs-prog-name">
+      <strong class="hs-prog-name text-[var(--hs-ink)] hs-type-subhead font-bold truncate">
         {record.displayName}
         {#if record.teamId !== null}
           <TeamLogo
@@ -87,7 +87,7 @@
           />
         {/if}
       </strong>
-      <span class="hs-prog-sub">
+      <span class="hs-prog-sub text-[var(--hs-muted)] font-mono hs-type-ui tabular-nums">
         Age {record.age} · {record.overall} OVR{#if record.reason !== undefined}
           · {record.reason}
         {/if}
@@ -103,7 +103,7 @@
       <PlayerPortrait playerId={row.playerId} displayName={row.displayName} variant="circle" />
     </span>
     <span class="min-w-0 flex-1">
-      <strong class="hs-prog-name">
+      <strong class="hs-prog-name text-[var(--hs-ink)] hs-type-subhead font-bold truncate">
         {row.displayName}
         {#if row.userTeam === false}
           <TeamLogo
@@ -116,12 +116,12 @@
           </span>
         {/if}
       </strong>
-      <span class="hs-prog-sub">
+      <span class="hs-prog-sub text-[var(--hs-muted)] font-mono hs-type-ui tabular-nums">
         {row.overall} OVR · OFF {deltaLabel(row.offenseDelta)} · DEF {deltaLabel(row.defenseDelta)}
       </span>
     </span>
     <span
-      class="hs-prog-delta"
+      class="hs-prog-delta flex-none rounded-full text-center font-mono hs-type-body font-extrabold text-[var(--hs-muted)]"
       data-tone={row.delta > 0 ? 'positive' : row.delta < 0 ? 'negative' : undefined}
     >
       {deltaLabel(row.delta)}
@@ -149,7 +149,7 @@
       </p>
     {:else}
       <ul
-        class="hs-prog-watch-grid"
+        class="hs-prog-watch-grid grid m-0 p-0 list-none"
         aria-label="Players at risk of decline or retirement, and breakout candidates"
       >
         {#each watchlist as entry (entry.playerId)}
@@ -163,7 +163,7 @@
               />
             </span>
             <span class="min-w-0 flex-1">
-              <strong class="hs-prog-name">
+              <strong class="hs-prog-name text-[var(--hs-ink)] hs-type-subhead font-bold truncate">
                 {entry.displayName}
                 {#if entry.userTeam === false}
                   <TeamLogo
@@ -176,9 +176,15 @@
                   </span>
                 {/if}
               </strong>
-              <span class="hs-prog-sub">{entry.reason}</span>
+              <span class="hs-prog-sub text-[var(--hs-muted)] font-mono hs-type-ui tabular-nums"
+                >{entry.reason}</span
+              >
             </span>
-            <span class="hs-prog-kind" data-kind={kind} aria-hidden="true">
+            <span
+              class="hs-prog-kind inline-grid flex-none place-items-center rounded-full text-[var(--hs-muted)]"
+              data-kind={kind}
+              aria-hidden="true"
+            >
               {#if kind === 'breakout'}
                 <TrendingUp size={15} />
               {:else if kind === 'retire'}
@@ -215,7 +221,7 @@
     {#if recap.userRetirements.length > 0}
       <div class="grid gap-2" aria-label="Your retirements">
         <p class="hs-kicker">Your retirements</p>
-        <ul class="hs-retired-grid">
+        <ul class="hs-retired-grid grid m-0 p-0 list-none">
           {#each recap.userRetirements as record (record.playerId)}
             {@render retiredRow(record, true)}
           {/each}
@@ -257,7 +263,7 @@
       <div class="grid gap-2" aria-label="Big league news">
         <p class="hs-kicker">Big news</p>
         {#if starRetirements.length > 0}
-          <ul class="hs-retired-grid">
+          <ul class="hs-retired-grid grid m-0 p-0 list-none">
             {#each starRetirements as record (record.playerId)}
               {@render retiredRow(record, false)}
             {/each}
@@ -282,7 +288,7 @@
           {#if recap.leagueRetirements.length > 0}
             <div class="grid gap-2">
               <p class="hs-kicker">All retirements</p>
-              <ul class="hs-retired-grid">
+              <ul class="hs-retired-grid grid m-0 p-0 list-none">
                 {#each recap.leagueRetirements as record (record.playerId)}
                   {@render retiredRow(record, false)}
                 {/each}
@@ -332,12 +338,6 @@
   }
   /* Watchlist rows pair up on wide screens so a short list doesn't strand
      a void between the name and the OVR block. */
-  .hs-prog-watch-grid {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
   @media (min-width: 900px) {
     .hs-prog-watch-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -368,30 +368,15 @@
   }
   .hs-prog-name {
     display: block;
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-size: 1.05rem;
-    font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .hs-prog-sub {
     display: block;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.82rem;
-    font-variant-numeric: tabular-nums;
   }
   .hs-prog-kind {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
     width: 2.3rem;
     height: 2.3rem;
     border: 1px solid var(--hs-line);
-    border-radius: 999px;
     background: rgb(243 241 235 / 0.05);
-    color: var(--hs-muted);
   }
   .hs-prog-kind[data-kind='breakout'] {
     border-color: rgb(46 201 113 / 0.45);
@@ -440,16 +425,9 @@
     }
   }
   .hs-prog-delta {
-    flex: none;
     min-width: 2.8rem;
     padding: 0.25rem 0.6rem;
     border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    text-align: center;
-    font-family: var(--hs-font-mono);
-    font-size: 0.85rem;
-    font-weight: 800;
-    color: var(--hs-muted);
   }
   .hs-prog-delta[data-tone='positive'] {
     border-color: rgb(46 201 113 / 0.45);
@@ -476,12 +454,6 @@
   }
   /* Retirements — portrait rows in a responsive grid (no text walls),
      league movers pair up on wide screens. */
-  .hs-retired-grid {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
   .hs-retired-row {
     display: flex;
     align-items: center;

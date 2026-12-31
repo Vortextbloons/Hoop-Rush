@@ -238,18 +238,12 @@
   {/snippet}
 
   {#snippet actions()}
-    <Button
-      tone="primary"
-      size="sm"
-      class="hs-spot-action hs-spot-action-profile"
-      onclick={onOpenProfile}
-    >
+    <Button tone="primary" size="sm" onclick={onOpenProfile}>
       <IdCard size={15} aria-hidden="true" /> Full profile
     </Button>
     <Button
       tone="secondary"
       size="sm"
-      class="hs-spot-action hs-spot-action-shop"
       disabled={!canShop}
       title={shopLockReason ?? `Shop ${player.displayName} in Trade Room`}
       aria-label={canShop
@@ -265,10 +259,10 @@
     <div class="hs-spot-contract">
       <div class="hs-spot-head">
         <div class="min-w-0">
-          <p class="hs-spot-kicker">Contract</p>
-          <h4 class="hs-spot-title">Deal &amp; rights</h4>
+          <p class="hs-spot-kicker m-0 font-semibold">Contract</p>
+          <h4 class="hs-spot-title m-0 font-extrabold leading-none uppercase">Deal &amp; rights</h4>
         </div>
-        <span class="hs-spot-meta">
+        <span class="hs-spot-meta hs-type-micro font-bold uppercase">
           {player.contract.yearsRemaining} yr left · {salaryLabel}
         </span>
       </div>
@@ -282,7 +276,7 @@
       </dl>
       {#if salarySchedule.length > 0}
         <div class="hs-spot-schedule">
-          <span class="hs-spot-schedule-label">Salary by year</span>
+          <span class="hs-spot-schedule-label font-bold uppercase">Salary by year</span>
           {#each salarySchedule as chip (chip.label)}
             <span class="hs-spot-chip" data-current={chip.current ? 'true' : undefined}>
               <span class="hs-spot-chip-year">{chip.label}</span>
@@ -315,29 +309,20 @@
     gap: 0.4rem 0.85rem;
   }
   .hs-spot-kicker {
-    margin: 0;
     color: var(--ui-accent-text, var(--ui-accent));
     font-family: var(--ui-font-body, var(--font-sans));
     font-size: var(--ui-text-label, 0.75rem);
-    font-weight: 600;
     line-height: 1.3;
   }
   .hs-spot-title {
-    margin: 0;
     color: var(--ui-ink, #f3f1eb);
     font-family: var(--ui-font-display, var(--font-display));
     font-size: 1.2rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
   }
   .hs-spot-meta {
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.625rem;
-    font-weight: 700;
     letter-spacing: 0.05em;
-    text-transform: uppercase;
   }
   .hs-spot-facts {
     display: grid;
@@ -383,9 +368,7 @@
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
     font-size: 0.5625rem;
-    font-weight: 700;
     letter-spacing: 0.07em;
-    text-transform: uppercase;
   }
   .hs-spot-chip {
     display: inline-flex;
@@ -423,55 +406,6 @@
     }
     .hs-spot-meta {
       font-size: 0.7rem;
-    }
-  }
-  .hs-spot-action {
-    min-height: 2.6rem;
-    padding-inline: 1.05rem;
-    border-radius: 0.45rem;
-    font-size: 0.82rem;
-    font-weight: 700;
-    letter-spacing: 0.01em;
-    transition:
-      transform 160ms ease,
-      background-color 160ms ease,
-      border-color 160ms ease,
-      box-shadow 160ms ease,
-      color 160ms ease,
-      filter 160ms ease;
-  }
-  .hs-spot-action:hover:not(:disabled) {
-    transform: translateY(-1px);
-  }
-  .hs-spot-action:active:not(:disabled) {
-    transform: translateY(0);
-  }
-  .hs-spot-action:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 2px;
-  }
-  .hs-spot-action-profile {
-    box-shadow: 0 10px 22px -12px rgb(0 0 0 / 0.55);
-  }
-  .hs-spot-action-profile:hover:not(:disabled) {
-    filter: brightness(1.07);
-    box-shadow: 0 14px 26px -12px rgb(0 0 0 / 0.6);
-  }
-  .hs-spot-action-shop {
-    border-color: var(--hs-line-strong);
-    background: color-mix(in oklab, var(--hs-surface-2) 72%, transparent);
-  }
-  .hs-spot-action-shop:hover:not(:disabled) {
-    border-color: var(--hs-select);
-    background: color-mix(in oklab, var(--hs-select) 14%, var(--hs-surface-2));
-    color: var(--hs-ink);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .hs-spot-action {
-      transition: none;
-    }
-    .hs-spot-action:hover:not(:disabled) {
-      transform: none;
     }
   }
   @media (max-width: 440px) {

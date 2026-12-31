@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { HoopRushManifest } from '@hoop-rush/data-contracts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   let {
@@ -128,8 +129,8 @@
       </span>
     </div>
     <div class="grid w-full min-w-0 grid-cols-2 gap-2">
-      <button
-        type="button"
+      <Button
+        variant="surface"
         disabled={controlsDisabled || !franchiseRerollAvailable}
         title={franchiseTitle}
         onclick={onRerollFranchise}
@@ -145,9 +146,9 @@
             Used
           </span>
         {/if}
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
+        variant="surface"
         disabled={controlsDisabled || !eraRerollAvailable}
         title={eraTitle}
         onclick={onRerollEra}
@@ -163,7 +164,7 @@
             Used
           </span>
         {/if}
-      </button>
+      </Button>
     </div>
   </div>
 </div>

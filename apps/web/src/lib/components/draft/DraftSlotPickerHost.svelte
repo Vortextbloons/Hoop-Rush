@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { HoopRushManifest, PlayersIndexEntry } from '@hoop-rush/data-contracts';
   import type { DraftPresentation } from '#lib/draft-presentation.js';
 
@@ -39,7 +40,7 @@
   {:catch}
     <p role="alert" class="px-4 py-3 text-sm text-negative">
       The lineup picker failed to load. Check your connection and select the player again.
-      <button type="button" class="underline" onclick={onclose}>Dismiss</button>
+      <Button variant="surface" class="underline" onclick={onclose}>Dismiss</Button>
     </p>
   {/await}
 {/if}

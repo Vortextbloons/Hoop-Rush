@@ -5,6 +5,7 @@ import {
   type CapRushPlayoffApplied,
   type CapRushPlayoffPlayer,
 } from '@hoop-rush/data-contracts';
+import { formatSigned } from '#lib/format.js';
 
 export type CapRushPlayoffStatus = 'active' | 'pending' | 'no-sample';
 export type CapRushPlayoffDirection = 'up' | 'down' | 'neutral';
@@ -59,9 +60,7 @@ export function capRushPlayoffRowFor(
 }
 
 export function signedFixed(value: number, digits: number): string {
-  const rounded = Math.abs(value).toFixed(digits);
-  if (Number(rounded) === 0) return (0).toFixed(digits);
-  return `${value < 0 ? '−' : '+'}${rounded}`;
+  return formatSigned(value, digits);
 }
 
 export function signedPoints(value: number | null, digits = 1): string {

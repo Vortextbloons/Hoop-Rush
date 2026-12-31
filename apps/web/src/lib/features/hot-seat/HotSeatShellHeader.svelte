@@ -156,7 +156,7 @@
         <TeamLogo team={teamIdentityOf(team)} seasonKey={run.seasonKey} size="xl" eager />
       </span>
       <div class="hs-shell-titles">
-        <p class="hs-shell-kicker">
+        <p class="hs-shell-kicker m-0 font-mono font-bold uppercase">
           <span class="hs-shell-brand">{brand.label}</span>
           <span class="hs-meta-sep" aria-hidden="true">·</span>
           <span>{run.seasonKey}</span>
@@ -166,9 +166,12 @@
           <span class="hs-shell-phase">{phaseLabel(run.phase)}</span>
           {#if controller.saveStatus !== 'idle'}
             <span class="hs-meta-sep" aria-hidden="true">·</span>
-            <span class="hs-shell-save" aria-live="polite">
+            <span
+              class="hs-shell-save inline-flex items-center text-[var(--hs-dim)] font-mono hs-type-label font-bold"
+              aria-live="polite"
+            >
               {#key controller.saveStatus}
-                <span class="hs-save-state">
+                <span class="inline-flex items-center gap-1">
                   {#if controller.saveStatus === 'saving'}
                     <LoaderCircle size={11} class="animate-spin" aria-hidden="true" /> Saving
                   {:else if controller.saveStatus === 'saved'}
@@ -182,9 +185,13 @@
           {/if}
         </p>
         <div class="hs-shell-name-row">
-          <h1 class="hs-shell-team">{team.displayName}</h1>
+          <h1
+            class="hs-shell-team text-[var(--hs-ink)] font-display font-extrabold uppercase truncate"
+          >
+            {team.displayName}
+          </h1>
           <span
-            class="hs-shell-seed"
+            class="hs-shell-seed inline-flex flex-none items-center rounded-full font-mono hs-type-label font-extrabold tabular-nums whitespace-nowrap"
             aria-label={standingsRow === null
               ? 'Conference seed loading'
               : `Current conference seed: ${seedLabel}`}
@@ -193,7 +200,7 @@
           </span>
           {#if titles > 0}
             <span
-              class="hs-gold-seal hs-enter-fast inline-flex items-center gap-1 rounded-[0.25rem] px-2 py-0.5 text-[0.72rem] font-bold"
+              class="hs-gold-seal hs-enter-fast inline-flex items-center gap-1 rounded-[0.25rem] px-2 py-0.5 hs-type-label font-bold"
             >
               <Trophy size={12} class="hs-gold-text" aria-hidden="true" />
               {titles} title{titles === 1 ? '' : 's'}
@@ -204,17 +211,21 @@
     </div>
 
     <div class="hs-shell-right">
-      <div class="hs-shell-pulse">
+      <div class="hs-shell-pulse flex flex-wrap items-center text-[var(--hs-muted)] hs-type-ui">
         <div
           class="hs-shell-record"
           aria-label={`Record ${record.wins} wins, ${record.losses} losses`}
         >
-          <strong class="hs-shell-record-value">
+          <strong
+            class="hs-shell-record-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums"
+          >
             {#key `${record.wins}-${record.losses}`}
               <span class="hs-value-pop">{record.wins}–{record.losses}</span>
             {/key}
           </strong>
-          <span class="hs-shell-record-label">
+          <span
+            class="hs-shell-record-label text-[var(--hs-dim)] font-mono hs-type-micro uppercase whitespace-nowrap"
+          >
             {#if run.phase === 'regular-season'}
               Game {pacing.gamesPlayed}/{pacing.totalGames}
             {:else}
@@ -229,7 +240,9 @@
         >
           <div class="hs-payroll-id">
             <span class="hs-payroll-label">Payroll</span>
-            <span class="hs-payroll-amount">
+            <span
+              class="hs-payroll-amount text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums whitespace-nowrap"
+            >
               {formatMoneyForScenario(capPresentation.payrollDollars, run.header.scenarioId)}
             </span>
           </div>
@@ -242,7 +255,10 @@
               ariaLabel="Payroll relative to cap and aprons"
               size="md"
             />
-            <div class="hs-payroll-labels" aria-hidden="true">
+            <div
+              class="hs-payroll-labels flex justify-between text-[var(--hs-dim)] font-mono whitespace-nowrap"
+              aria-hidden="true"
+            >
               <span>$0</span>
               <span>Cap {formatMillions(capLines.capLineDisplay)}</span>
               <span class="hs-payroll-label-mid">
@@ -283,7 +299,11 @@
 
       <div class="hs-shell-actions">
         <span class="hs-shell-nav-actions">
-          <a class="hs-shell-modes" href={resolve('/')} aria-label="Back to modes menu">
+          <a
+            class="hs-shell-modes inline-flex items-center text-[var(--hs-muted)] hs-type-ui font-bold"
+            href={resolve('/')}
+            aria-label="Back to modes menu"
+          >
             <ArrowLeft size={14} aria-hidden="true" />
             <span>Modes</span>
           </a>
@@ -459,13 +479,9 @@
     min-width: 0;
   }
   .hs-shell-kicker {
-    margin: 0;
     color: var(--hs-rim-text);
-    font-family: var(--hs-font-mono);
     font-size: clamp(0.68rem, 0.9vw, 0.8rem);
-    font-weight: 700;
     letter-spacing: 0.07em;
-    text-transform: uppercase;
   }
   .hs-shell-phase {
     margin-left: 0.35rem;
@@ -482,33 +498,17 @@
     min-width: 0;
   }
   .hs-shell-team {
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.9rem, 3.2vw, 2.7rem);
-    font-weight: 800;
     line-height: 0.9;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
   .hs-shell-seed {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
     justify-content: center;
     min-width: 5.2rem;
     min-height: 1.65rem;
     padding: 0.2rem 0.55rem;
     border: 1px solid var(--hs-rim-border);
-    border-radius: 999px;
     background: var(--hs-rim-soft);
     color: var(--hs-rim-text);
-    font-family: var(--hs-font-mono);
-    font-size: 0.7rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
   .hs-shell-right {
     display: flex;
@@ -521,13 +521,8 @@
     min-width: 0;
   }
   .hs-shell-pulse {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     justify-content: flex-end;
     gap: 0.95rem;
-    color: var(--hs-muted);
-    font-size: 0.8rem;
   }
   .hs-shell-record {
     display: inline-flex;
@@ -537,20 +532,10 @@
     width: 9.2rem;
   }
   .hs-shell-record-value {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.35rem;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
   }
   .hs-shell-record-label {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.62rem;
     text-align: right;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
   .hs-shell-payroll {
     display: inline-flex;
@@ -572,27 +557,16 @@
   }
   .hs-payroll-amount {
     min-width: 5.2rem;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.35rem;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
   .hs-payroll-barwrap {
     width: 12rem;
     min-width: 9.5rem;
   }
   .hs-payroll-labels {
-    display: flex;
-    justify-content: space-between;
     gap: 0.35rem;
     margin-top: 0.15rem;
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
     font-size: 0.54rem;
-    white-space: nowrap;
   }
   @media (max-width: 639px) {
     .hs-payroll-barwrap {
@@ -640,17 +614,12 @@
     gap: 0.3rem;
   }
   .hs-shell-modes {
-    display: inline-flex;
-    align-items: center;
     gap: 0.35rem;
     min-height: 2.65rem;
     padding: 0.4rem 0.7rem;
     border: 1px solid var(--hs-line);
     border-radius: 0.3rem;
     background: rgb(243 241 235 / 0.04);
-    color: var(--hs-muted);
-    font-size: 0.82rem;
-    font-weight: 700;
     cursor: pointer;
   }
   .hs-shell-modes:hover {
@@ -662,18 +631,7 @@
     outline-offset: 2px;
   }
   .hs-shell-save {
-    display: inline-flex;
-    align-items: center;
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
     letter-spacing: 0.04em;
-  }
-  .hs-save-state {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
   }
   .hs-wire-count {
     display: inline-grid;
@@ -806,19 +764,23 @@
       margin-left: 0;
     }
     .hs-shell-sim-cluster {
-      margin-left: 0;
+      padding-left: 0;
+      border: 0;
+    }
+    .hs-shell-sim-cluster :global(.ui-sim-action-cluster) {
+      justify-content: flex-end;
     }
   }
   @media (max-width: 639px) {
     .hs-shell-header {
       padding: 0.8rem 0.8rem 0.55rem;
     }
-    .hs-shell-right,
-    .hs-shell-pulse,
-    .hs-shell-actions {
-      justify-content: flex-start;
+    .hs-shell-sim-cluster {
       width: 100%;
-      margin-left: 0;
+      --sim-action-primary-width: min(10.25rem, 58vw);
+    }
+    .hs-shell-actions :global(.hs-sim-pref) {
+      min-width: 2.75rem;
     }
     .hs-shell-record {
       width: auto;

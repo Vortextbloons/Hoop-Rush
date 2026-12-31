@@ -105,7 +105,7 @@
   </div>
 
   {#if firstRoundProspects.length === 0}
-    <div class="hs-class-empty">
+    <div class="hs-class-empty grid text-[var(--hs-muted)] text-center">
       <strong>No prospects on the board yet</strong>
       <p>The class will appear here once the draft board finishes loading.</p>
     </div>
@@ -122,17 +122,23 @@
         >
           {#snippet header()}
             <div class="hs-class-card-top">
-              <span class="hs-class-card-rank">{rankLabel(index + 1)}</span>
+              <span class="hs-class-card-rank font-display font-extrabold"
+                >{rankLabel(index + 1)}</span
+              >
               <div class="hs-class-card-top-right">
                 <div class="hs-class-badges">
                   {#if pick !== null}
-                    <span class="hs-class-drafted">
+                    <span
+                      class="hs-class-drafted inline-flex items-center gap-1 rounded-full hs-type-micro font-bold whitespace-nowrap"
+                    >
                       <Check size={11} strokeWidth={3} aria-hidden="true" />
                       #{pick.pickNumber} ·
                       {ownerAbbrOf(pick.teamId, teamById.get(pick.teamId))}
                     </span>
                   {:else if index === 0}
-                    <span class="hs-class-leader-badge">
+                    <span
+                      class="hs-class-leader-badge inline-flex items-center hs-type-label font-extrabold uppercase whitespace-nowrap"
+                    >
                       <Star size={12} aria-hidden="true" />
                       No. 1 on the big board
                     </span>
@@ -158,25 +164,29 @@
             </div>
 
             <div class="hs-class-card-info">
-              <p class="hs-class-card-meta">
+              <p class="hs-class-card-meta m-0 hs-type-micro font-bold uppercase truncate">
                 {s.primaryPosition} · Age {s.age}
                 {#if entry.report?.originLabel}
                   · {entry.report.originLabel}
                 {/if}
               </p>
-              <h3 class="hs-class-card-name">
+              <h3
+                class="hs-class-card-name m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
+              >
                 {s.displayName}
                 {#if entry.nickname}
                   <span>“{entry.nickname}”</span>
                 {/if}
               </h3>
-              <p class="hs-class-card-archetype">
+              <p
+                class="hs-class-card-archetype text-[var(--hs-muted)] hs-type-label font-semibold truncate"
+              >
                 {archetypeOf(entry)}{#if hometownOf(entry) !== ''}
                   · {hometownOf(entry)}{/if}
               </p>
               <p class="hs-class-card-blurb">{blurbOf(entry)}</p>
               {#if entry.greenFlag || entry.redFlag}
-                <p class="hs-class-flags">
+                <p class="hs-class-flags flex flex-wrap m-0 hs-type-label font-semibold">
                   {#if entry.greenFlag}
                     <span data-kind="strength">+ {entry.greenFlag}</span>
                   {/if}
@@ -190,11 +200,16 @@
 
           {#snippet footer()}
             <div class="hs-class-card-foot">
-              <div class="hs-class-card-upside">
+              <div
+                class="hs-class-card-upside flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-micro font-semibold"
+              >
                 <span>Potential</span>
                 <strong>{upsideLabelOf(s)}</strong>
               </div>
-              <div class="hs-class-card-skills" aria-label="Skill grades">
+              <div
+                class="hs-class-card-skills grid text-[var(--hs-muted)] font-mono hs-type-micro text-center"
+                aria-label="Skill grades"
+              >
                 {#each SKILL_ROWS as [label, key] (label)}
                   <span title={`${label} ${s.skillTiers[key]}`}>
                     {label}
@@ -262,20 +277,14 @@
   }
 
   .hs-class-leader-badge {
-    display: inline-flex;
-    align-items: center;
     gap: 0.34rem;
     padding: 0.25rem 0.58rem;
     border: 1px solid color-mix(in oklab, var(--hs-gold) 74%, transparent);
     border-radius: 0.22rem;
     background: color-mix(in oklab, var(--hs-gold) 22%, rgb(8 10 15 / 0.8));
     color: var(--hs-gold-bright);
-    font-size: 0.68rem;
-    font-weight: 800;
     letter-spacing: 0.04em;
     line-height: 1.2;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .hs-class-badges {
@@ -288,18 +297,11 @@
 
   .hs-class-hype,
   .hs-class-drafted {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
     padding: 0.2rem 0.48rem;
     border: 1px solid rgb(255 255 255 / 0.18);
-    border-radius: 999px;
     background: rgb(8 10 15 / 0.55);
     color: #eef1f7;
-    font-size: 0.62rem;
-    font-weight: 700;
     line-height: 1.2;
-    white-space: nowrap;
   }
 
   .hs-class-drafted {
@@ -309,12 +311,7 @@
   }
 
   .hs-class-flags {
-    display: flex;
-    flex-wrap: wrap;
     gap: 0.25rem 0.7rem;
-    margin: 0;
-    font-size: 0.68rem;
-    font-weight: 600;
   }
 
   .hs-class-flags span[data-kind='strength'] {
@@ -378,9 +375,7 @@
 
   .hs-class-card-rank {
     color: var(--hs-gold-bright);
-    font-family: var(--hs-font-display);
     font-size: 1.45rem;
-    font-weight: 800;
     letter-spacing: 0.01em;
     line-height: 0.9;
   }
@@ -425,27 +420,15 @@
   }
 
   .hs-class-card-meta {
-    margin: 0;
-    overflow: hidden;
     color: var(--hs-gold-bright);
-    font-size: 0.66rem;
-    font-weight: 700;
     letter-spacing: 0.035em;
     line-height: 1.3;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .hs-class-card-name {
-    margin: 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.5rem, 2.1vw, 1.95rem);
-    font-weight: 800;
     letter-spacing: -0.01em;
     line-height: 0.9;
-    text-transform: uppercase;
     text-wrap: balance;
   }
 
@@ -459,13 +442,7 @@
 
   .hs-class-card-archetype {
     margin: 0.06rem 0 0;
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
-    font-weight: 600;
     line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .hs-class-card-blurb {
@@ -486,16 +463,6 @@
     width: 100%;
   }
 
-  .hs-class-card-upside {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    color: var(--hs-muted);
-    font-size: 0.66rem;
-    font-weight: 600;
-  }
-
   .hs-class-card-upside strong {
     color: var(--hs-gold-bright);
     font-family: var(--hs-font-display);
@@ -507,16 +474,11 @@
 
   .hs-class-card-skills {
     grid-column: 1 / -1;
-    display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     margin-top: 0.15rem;
     padding-top: 0.45rem;
     border-top: 1px solid var(--hs-line-soft);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.62rem;
     line-height: 1.3;
-    text-align: center;
   }
 
   .hs-class-card-skills span {
@@ -534,14 +496,11 @@
   }
 
   .hs-class-empty {
-    display: grid;
     justify-items: center;
     gap: 0.3rem;
     padding: 2.5rem 1rem;
     border: 1px dashed var(--hs-line);
     border-radius: var(--hs-radius);
-    color: var(--hs-muted);
-    text-align: center;
   }
 
   .hs-class-empty strong {

@@ -31,6 +31,7 @@ export {
   tradeMarketPulseOf,
   tradeMarketWindowOf,
   tradeSalaryImpact,
+  tradeValueLabelOf,
   type HotSeatTradeRoomView,
   type TeamRecord,
   type TradeAssetLine,
@@ -40,6 +41,7 @@ export {
   type TradeProposalLines,
   type TradeRosterSortKey,
   type TradeSalaryImpact,
+  type TradeSideLineExtras,
 } from './hot-seat-trade-pieces.ts';
 export {
   availableTradeSelection,

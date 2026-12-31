@@ -107,10 +107,10 @@
         {@const active = selectedTargetKey === target.key}
         {@const face =
           target.facePlayer !== null && art !== null ? art.faceFor(target.facePlayer) : null}
-        <button
-          type="button"
+        <Button
+          variant="surface"
           aria-pressed={active}
-          class="flex min-h-14 min-w-0 items-center gap-2.5 rounded-xl border p-2 text-left text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {mutated
+          class="flex min-h-14 min-w-0 items-center gap-2.5 rounded-xl border p-2 text-left text-foreground transition-colors {mutated
             ? 'border-line-soft bg-surface-1'
             : active
               ? 'border-primary bg-primary/10'
@@ -149,7 +149,7 @@
           {:else if active && showSelectionCheck}
             <Check size={16} class="shrink-0 text-primary" aria-hidden="true" />
           {/if}
-        </button>
+        </Button>
       {/each}
     </div>
   </div>
@@ -188,9 +188,21 @@
               </div>
             {/each}
           </dl>
-          {#if !option.eligible}
-            <p class="mt-2.5 text-[11px] leading-snug font-semibold text-negative">
-              {formatMoney(budgetDollars)} available for mutations.
+          {#if busy}
+            <p
+              class="mt-2.5 text-[11px] leading-snug font-semibold text-muted-foreground"
+              role="status"
+            >
+              Please wait — finishing the last move before another purchase.
+            </p>
+          {:else if selectedTargetKey === null}
+            <p class="mt-2.5 text-[11px] leading-snug font-semibold text-negative" role="status">
+              Choose a player to mutate first.
+            </p>
+          {:else if !option.eligible}
+            <p class="mt-2.5 text-[11px] leading-snug font-semibold text-negative" role="status">
+              Can't buy: only {formatMoney(budgetDollars)} of mutation budget left for a
+              {formatMoney(purchase.priceDollars)} spin.
             </p>
           {/if}
           <div class="mt-auto pt-3">

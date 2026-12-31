@@ -22,7 +22,7 @@
     headingId?: string;
     description?: string | null;
     level?: 1 | 2 | 3 | 4;
-    size?: 'sm' | 'md' | 'lg';
+    size?: 'sm' | 'md' | 'lg' | 'xl' | 'roomy' | 'dossier';
     align?: 'start' | 'center' | 'end';
     actions?: Snippet | null;
     children?: Snippet;

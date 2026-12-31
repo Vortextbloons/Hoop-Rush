@@ -9,7 +9,9 @@ const LAST_ROOM_KEY = 'hoop-rush:cap-rush-multiplayer:last-room';
 function rememberRoom(roomId: string): void {
   try {
     localStorage.setItem(LAST_ROOM_KEY, roomId);
-  } catch {}
+  } catch {
+    // The last-room shortcut is optional. Joining by code still works.
+  }
 }
 
 const settingsFields: readonly SettingsChoice[] = [

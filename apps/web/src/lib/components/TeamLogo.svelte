@@ -52,6 +52,8 @@
   onMount(() => {
     if (manifest !== undefined) return;
     let active = true;
+    // Optional art: if the shared manifest fails, keep the badge/empty
+    // fallback rendered below instead of blocking the logo slot.
     void loadSharedArt()
       .then((loaded) => {
         if (active) loadedManifest = loaded.manifest;

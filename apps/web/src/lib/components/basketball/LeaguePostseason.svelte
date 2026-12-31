@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { Snippet } from 'svelte';
   import type { HoopRushManifest } from '@hoop-rush/data-contracts';
   import ChampionshipBanner from '#lib/components/screens/ChampionshipBanner.svelte';
@@ -137,8 +138,8 @@
                 Seed {teamSeedOf(side.teamId)}
               </p>
               {#if onTeamSelect !== null}
-                <button
-                  type="button"
+                <Button
+                  variant="surface"
                   class="block min-w-0 max-w-full truncate text-left text-sm font-bold outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring {index ===
                   1
                     ? 'sm:ml-auto sm:text-right'
@@ -147,7 +148,7 @@
                   onclick={() => onTeamSelect(side.teamId)}
                 >
                   {teamNameOf(side.teamId)}
-                </button>
+                </Button>
               {:else}
                 <p class="truncate text-sm font-bold" title={teamNameOf(side.teamId)}>
                   {teamNameOf(side.teamId)}
@@ -182,13 +183,13 @@
             >
               {#snippet score()}
                 {#if onGameSelect !== null}
-                  <button
-                    type="button"
+                  <Button
+                    variant="surface"
                     class="font-display ml-auto rounded text-lg font-extrabold tabular-nums outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
                     onclick={() => onGameSelect(game)}
                   >
                     {game.userPoints ?? '—'}–{game.opponentPoints ?? '—'}
-                  </button>
+                  </Button>
                 {:else}
                   <span class="font-display ml-auto text-lg font-extrabold tabular-nums">
                     {game.userPoints ?? '—'}–{game.opponentPoints ?? '—'}

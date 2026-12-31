@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import { onMount } from 'svelte';
   import GamecastLiveLayout from '#lib/gamecast/GamecastLiveLayout.svelte';
   import GamecastScoreboardHeader from '#lib/gamecast/GamecastScoreboardHeader.svelte';
@@ -247,15 +248,17 @@
     {#if controller.error !== null}
       <Alert tone="danger">
         <p>{controller.error}</p>
-        <button
-          class="mt-2 min-h-11 underline"
+        <Button
+          tone="secondary"
+          size="sm"
+          class="mt-2 min-h-11"
           onclick={() => {
             controller.error = null;
             playbackClock.resume();
           }}
         >
           Retry playback
-        </button>
+        </Button>
       </Alert>
     {/if}
     <GamecastLivePanels {sides}>

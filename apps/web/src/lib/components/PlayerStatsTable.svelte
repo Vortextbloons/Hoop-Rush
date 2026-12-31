@@ -1,4 +1,5 @@
 <script lang="ts" generics="Row">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { Snippet } from 'svelte';
   import { ArrowDown, ArrowUp } from '@lucide/svelte';
   import type { PlayerStatColumn, PlayerStatsSort, PlayerStatsTotals } from './player-stats-table';
@@ -79,8 +80,8 @@
           class={[headCellClass, column.headClass]}
         >
           {#if sortable}
-            <button
-              type="button"
+            <Button
+              variant="surface"
               class="ui-stats-sort"
               onclick={() => onSortChange?.(column)}
               aria-label={`Sort by ${column.label}`}
@@ -93,7 +94,7 @@
                   <ArrowUp size={10} aria-hidden="true" />
                 {/if}
               {/if}
-            </button>
+            </Button>
           {:else}
             {column.label}
           {/if}
@@ -150,7 +151,7 @@
 </table>
 
 <style>
-  .ui-stats-sort {
+  :global(.ui-stats-sort) {
     display: inline-flex;
     align-items: center;
     gap: 0.18rem;
@@ -162,7 +163,7 @@
     cursor: pointer;
   }
 
-  .ui-stats-sort:hover {
+  :global(.ui-stats-sort:hover) {
     color: var(--color-primary);
   }
 </style>

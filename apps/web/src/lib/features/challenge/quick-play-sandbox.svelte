@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import { ArrowRight } from '@lucide/svelte';
   import type {
     HoopRushManifest,
@@ -38,6 +39,7 @@
   import LineupSummaryNav from '#lib/components/LineupSummaryNav.svelte';
   import DraftValuePanel from '#lib/components/DraftValuePanel.svelte';
   import DraftPoolBrowser from '#lib/components/draft/DraftPoolBrowser.svelte';
+  import Alert from '#lib/components/ui/Alert.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import { DraftSlotPickerState, useDraftLineupRefs } from '#lib/draft-setup.svelte.js';
   import DraftSlotPickerHost from '#lib/components/draft/DraftSlotPickerHost.svelte';
@@ -56,6 +58,7 @@
     index: PlayersIndex;
   } = $props();
   let runError: string | null = $state(null);
+  let preloadError: string | null = $state(null);
   let starting = $state(false);
   let mounted = true;
   $effect(() => {
@@ -98,10 +101,19 @@
     let cancelled = false;
     loadDraftFitContext(m, eraId).then(
       (context) => {
-        if (!cancelled) sandboxFitContext = context;
+        if (!cancelled) {
+          sandboxFitContext = context;
+          preloadError = null;
+        }
       },
       () => {
-        if (!cancelled) sandboxFitContext = null;
+        if (!cancelled) {
+          sandboxFitContext = null;
+          // Fit hints degrade to heuristics on failure; say so instead of
+          // silently dropping the refined dots.
+          preloadError =
+            'Draft fit hints could not be preloaded for this era — fit dots and needs are limited.';
+        }
       },
     );
     return () => {
@@ -126,7 +138,14 @@
         const row = missing[offset];
         if (row) detailCache.set(poolRowKey(row), player);
       });
+      if (mounted) preloadError = null;
     } catch {
+      // A failed detail preload only costs fit hints; keep browsing usable
+      // but tell the player the hints may be stale/missing.
+      if (mounted) {
+        preloadError =
+          'Player details could not be preloaded — fit hints may be missing. They retry as you browse.';
+      }
       return;
     }
   }
@@ -172,6 +191,8 @@
         pageScores = null;
         pageRefinedCount = 0;
         pageNeeds = [];
+        preloadError =
+          'Player details could not be preloaded — fit hints may be missing. They retry as you browse.';
       }
     }
   }
@@ -186,7 +207,14 @@
     pageNeeds = [];
     void refreshPageFit();
     const upcoming = nextPageWindow(sortedRows, rows);
-    if (upcoming.length > 0) void ensureDetails(upcoming).catch(() => {});
+    if (upcoming.length > 0) {
+      void ensureDetails(upcoming).catch(() => {
+        if (mounted) {
+          preloadError =
+            'Player details could not be preloaded — fit hints may be missing. They retry as you browse.';
+        }
+      });
+    }
   }
   $effect(() => {
     void lineup.players;
@@ -221,7 +249,12 @@
         slots = slots.map((current, i) => current ?? filled[i] ?? null);
         picker.player = null;
       },
-      () => {},
+      () => {
+        if (mounted) {
+          preloadError =
+            'The lineup in this link could not be restored — pick your five to start fresh.';
+        }
+      },
     );
   });
   const franchise = $derived(
@@ -276,7 +309,14 @@
       const entry = manifest.pools.find(
         (p) => p.franchiseId === subject.franchiseId && p.eraId === subject.eraId,
       );
-      if (entry) void getPool(entry).catch(() => {});
+      if (entry) {
+        void getPool(entry).catch(() => {
+          if (mounted) {
+            preloadError =
+              'That pool could not be preloaded — details for its players retry as you browse.';
+          }
+        });
+      }
     }
     picker.close();
   }
@@ -347,6 +387,12 @@
     />
   </div>
 
+  {#if preloadError !== null}
+    <Alert tone="warning" title="Some draft details could not be preloaded">
+      {preloadError}
+    </Alert>
+  {/if}
+
   <DraftPoolBrowser
     heading={poolHeading}
     rows={sortedRows}
@@ -389,15 +435,10 @@
   />
   {#if ready}
     <div class="flex flex-col gap-3">
-      <button
-        type="button"
-        onclick={play82}
-        disabled={starting}
-        class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
+      <Button tone="primary" class="min-h-12 w-full" onclick={play82} disabled={starting}>
         {starting ? 'Starting…' : 'Play 82 games'}
         <ArrowRight class="h-4 w-4" />
-      </button>
+      </Button>
     </div>
   {/if}
 </div>

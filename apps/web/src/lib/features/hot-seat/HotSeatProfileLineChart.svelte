@@ -120,14 +120,16 @@
 <figure class="hs-simple-chart" data-hero={hero ? 'true' : undefined} data-chart={chart.key}>
   <figcaption class="hs-simple-head">
     <div class="hs-simple-heading">
-      <h4 class="hs-simple-title">{chart.title}</h4>
-      <span class="hs-simple-subtitle">{chart.subtitle}</span>
+      <h4 class="hs-simple-title m-0 text-[var(--hs-ink)] hs-type-subhead font-bold">
+        {chart.title}
+      </h4>
+      <span class="hs-simple-subtitle text-[var(--hs-muted)] hs-type-body">{chart.subtitle}</span>
     </div>
     {#if hasData && singleSeason === null}
       <div class="hs-simple-legend">
         {#each legend as item (item.key)}
           <span
-            class="hs-simple-legend-item"
+            class="hs-simple-legend-item inline-flex items-center text-[var(--hs-muted)] hs-type-ui whitespace-nowrap"
             data-dashed={item.dashed ? 'true' : undefined}
             style={`--series-color:${item.color};`}
           >
@@ -142,7 +144,7 @@
 
   {#if hasData && singleSeason !== null}
     <div class="hs-simple-single" role="img" aria-label={chart.summary}>
-      <p class="hs-simple-single-copy">
+      <p class="hs-simple-single-copy m-0 text-[var(--hs-muted)] hs-type-ui">
         {singleSeason.point.isCurrent
           ? `Tracking starts ${singleSeason.point.seasonKey} — the trend line appears after another season is completed.`
           : `Only ${singleSeason.point.seasonKey} is on record — another season adds the trend line.`}
@@ -151,7 +153,7 @@
         {#each visibleSeries as series (series.key)}
           {@const point = series.points[singleSeason.index]}
           <span
-            class="hs-simple-legend-item"
+            class="hs-simple-legend-item inline-flex items-center text-[var(--hs-muted)] hs-type-ui whitespace-nowrap"
             data-dashed={series.dashed ? 'true' : undefined}
             style={`--series-color:${series.color};`}
           >
@@ -164,7 +166,10 @@
     </div>
   {:else if hasData}
     <div class="hs-simple-body" role="img" aria-label={chart.summary}>
-      <div class="hs-simple-yaxis" aria-hidden="true">
+      <div
+        class="hs-simple-yaxis flex flex-col justify-between text-[var(--hs-dim)] font-mono hs-type-label tabular-nums leading-none"
+        aria-hidden="true"
+      >
         <span>{formatAxis(chart.max)}</span>
         <span>{formatAxis((chart.min + chart.max) / 2)}</span>
         <span>{formatAxis(chart.min)}</span>
@@ -207,7 +212,10 @@
             {/each}
           </div>
         </div>
-        <div class="hs-simple-xaxis" aria-hidden="true">
+        <div
+          class="hs-simple-xaxis relative text-[var(--hs-dim)] font-mono hs-type-label tabular-nums leading-none"
+          aria-hidden="true"
+        >
           {#each xLabels as entry (`${entry.index}:${entry.seasonKey}`)}
             <span style={`left:${entry.x}%;`} data-current={entry.isCurrent ? 'true' : undefined}>
               {entry.label}
@@ -217,7 +225,7 @@
       </div>
     </div>
   {:else}
-    <p class="hs-simple-empty">{chart.emptyMessage}</p>
+    <p class="hs-simple-empty m-0 text-[var(--hs-muted)] hs-type-ui">{chart.emptyMessage}</p>
   {/if}
 
   {#if chart.note !== null}
@@ -253,11 +261,7 @@
   }
 
   .hs-simple-title {
-    margin: 0;
-    color: var(--hs-ink);
     font-family: var(--hs-font-body);
-    font-size: 1.02rem;
-    font-weight: 700;
     line-height: 1.25;
   }
 
@@ -266,8 +270,6 @@
   }
 
   .hs-simple-subtitle {
-    color: var(--hs-muted);
-    font-size: 0.84rem;
     line-height: 1.3;
   }
 
@@ -279,13 +281,8 @@
   }
 
   .hs-simple-legend-item {
-    display: inline-flex;
-    align-items: center;
     gap: 0.35rem;
-    color: var(--hs-muted);
-    font-size: 0.82rem;
     line-height: 1.2;
-    white-space: nowrap;
   }
 
   .hs-simple-legend-item i {
@@ -323,9 +320,6 @@
   }
 
   .hs-simple-single-copy {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.8rem;
     line-height: 1.4;
   }
 
@@ -334,15 +328,7 @@
   }
 
   .hs-simple-yaxis {
-    display: flex;
-    flex-direction: column;
     align-items: flex-end;
-    justify-content: space-between;
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
   }
 
   .hs-simple-main {
@@ -409,14 +395,8 @@
   }
 
   .hs-simple-xaxis {
-    position: relative;
     height: 1.05rem;
     margin: 0 0.35rem 0 0.2rem;
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
   }
 
   .hs-simple-xaxis span {
@@ -433,9 +413,6 @@
 
   .hs-simple-note,
   .hs-simple-empty {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.8rem;
     line-height: 1.4;
   }
 

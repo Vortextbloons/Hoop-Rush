@@ -1,4 +1,5 @@
 <script lang="ts" generics="Row extends StandingsTableRow = StandingsTableRow">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { Snippet } from 'svelte';
   import { NBA_CONFERENCE_PLAYOFF_TEAMS, type HoopRushManifest } from '@hoop-rush/data-contracts';
   import { franchiseIdentityOf } from '#lib/branding.js';
@@ -126,8 +127,8 @@
                   />
                 {/if}
                 {#if row.abbreviation !== undefined && onTeamSelect}
-                  <button
-                    type="button"
+                  <Button
+                    variant="surface"
                     class="inline-flex min-h-11 shrink-0 items-center font-display text-[13px] leading-tight font-extrabold tracking-wide outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring {row.teamId ===
                     userTeamId
                       ? 'text-primary'
@@ -136,7 +137,7 @@
                     onclick={() => onTeamSelect(row.teamId)}
                   >
                     {row.abbreviation}
-                  </button>
+                  </Button>
                 {:else if row.abbreviation !== undefined}
                   <span
                     class="shrink-0 font-display text-[13px] leading-tight font-extrabold tracking-wide {row.teamId ===
@@ -155,8 +156,8 @@
                     </span>
                   {/if}
                 {:else if onTeamSelect}
-                  <button
-                    type="button"
+                  <Button
+                    variant="surface"
                     class="inline-flex min-h-11 min-w-0 items-center truncate text-left text-[13px] leading-tight outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring {row.teamId ===
                     userTeamId
                       ? 'font-bold text-primary'
@@ -166,7 +167,7 @@
                     onclick={() => onTeamSelect(row.teamId)}
                   >
                     {row.displayName}
-                  </button>
+                  </Button>
                 {:else}
                   <span
                     class="min-w-0 truncate text-[13px] leading-tight {row.teamId === userTeamId

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { Snippet } from 'svelte';
   import { Check, Lock, Plus } from '@lucide/svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
@@ -32,8 +33,8 @@
   );
 </script>
 
-<button
-  type="button"
+<Button
+  variant="surface"
   class="trade-piece-row"
   data-kind={piece.kind}
   data-selected={selected ? 'true' : undefined}
@@ -112,10 +113,10 @@
       {/if}
     </span>
   </span>
-</button>
+</Button>
 
 <style>
-  .trade-piece-row {
+  :global(.trade-piece-row) {
     display: flex;
     align-items: center;
     gap: 0.65rem;
@@ -142,7 +143,7 @@
       box-shadow 140ms ease;
   }
 
-  .trade-piece-row:hover:not(:disabled) {
+  :global(.trade-piece-row:hover:not(:disabled)) {
     border-color: color-mix(
       in oklab,
       var(--trade-gold, #ffda46) 68%,
@@ -151,12 +152,12 @@
     background: linear-gradient(180deg, rgb(34 34 27 / 0.92) 0%, rgb(18 17 11 / 0.82) 100%);
   }
 
-  .trade-piece-row:focus-visible {
+  :global(.trade-piece-row:focus-visible) {
     outline: 2px solid var(--trade-gold, #ffda46);
     outline-offset: 2px;
   }
 
-  .trade-piece-row[data-selected='true'] {
+  :global(.trade-piece-row[data-selected='true']) {
     border-color: var(--trade-gold, #ffda46);
     background: linear-gradient(180deg, #ffe36e 0%, var(--trade-gold, #ffda46) 100%);
     color: var(--trade-gold-ink, #090b0f);
@@ -165,17 +166,17 @@
       0 8px 20px -14px rgb(255 218 70 / 0.78);
   }
 
-  .trade-piece-row[data-selected='true']:hover:not(:disabled) {
+  :global(.trade-piece-row[data-selected='true']:hover:not(:disabled)) {
     border-color: #fff0ad;
     background: linear-gradient(180deg, #ffeb96 0%, #ffe15c 100%);
   }
 
-  .trade-piece-row:disabled {
+  :global(.trade-piece-row:disabled) {
     opacity: 0.6;
     cursor: not-allowed;
   }
 
-  .trade-piece-row[data-locked='true'] {
+  :global(.trade-piece-row[data-locked='true']) {
     cursor: not-allowed;
   }
 
@@ -197,9 +198,9 @@
     height: 100%;
   }
 
-  .trade-piece-row[data-kind='pick'] .trade-piece-avatar,
-  .trade-piece-row[data-kind='swap'] .trade-piece-avatar,
-  .trade-piece-row[data-kind='live-pick'] .trade-piece-avatar {
+  :global(.trade-piece-row[data-kind='pick']) .trade-piece-avatar,
+  :global(.trade-piece-row[data-kind='swap']) .trade-piece-avatar,
+  :global(.trade-piece-row[data-kind='live-pick']) .trade-piece-avatar {
     width: auto;
     height: auto;
     overflow: visible;
@@ -208,7 +209,7 @@
     background: transparent;
   }
 
-  .trade-piece-row[data-selected='true'][data-kind='player'] .trade-piece-avatar {
+  :global(.trade-piece-row[data-selected='true'][data-kind='player']) .trade-piece-avatar {
     border-color: rgb(21 18 4 / 0.55);
     background: #171204;
     color: var(--trade-gold, #ffda46);
@@ -241,7 +242,7 @@
     white-space: nowrap;
   }
 
-  .trade-piece-row[data-selected='true'] .trade-piece-meta {
+  :global(.trade-piece-row[data-selected='true']) .trade-piece-meta {
     color: rgb(21 18 4 / 0.78);
   }
 
@@ -256,7 +257,7 @@
     white-space: nowrap;
   }
 
-  .trade-piece-row[data-selected='true'] .trade-piece-statline {
+  :global(.trade-piece-row[data-selected='true']) .trade-piece-statline {
     color: rgb(21 18 4 / 0.72);
   }
 
@@ -274,7 +275,7 @@
     white-space: nowrap;
   }
 
-  .trade-piece-row[data-selected='true'] .trade-piece-value {
+  :global(.trade-piece-row[data-selected='true']) .trade-piece-value {
     border-color: rgb(21 18 4 / 0.35);
     background: rgb(21 18 4 / 0.14);
     color: #171204;
@@ -332,7 +333,7 @@
     color: #a7f3d0;
   }
 
-  .trade-piece-row[data-selected='true'] .trade-piece-tag {
+  :global(.trade-piece-row[data-selected='true']) .trade-piece-tag {
     border-color: rgb(21 18 4 / 0.4);
     background: rgb(21 18 4 / 0.14);
     color: #171204;
@@ -367,8 +368,8 @@
     color: #bfe3fb;
   }
 
-  .trade-piece-row[data-selected='true'] .trade-piece-lock,
-  .trade-piece-row[data-selected='true'] .trade-piece-frozen {
+  :global(.trade-piece-row[data-selected='true']) .trade-piece-lock,
+  :global(.trade-piece-row[data-selected='true']) .trade-piece-frozen {
     border-color: rgb(21 18 4 / 0.4);
     background: rgb(21 18 4 / 0.14);
     color: #171204;
@@ -390,7 +391,7 @@
     white-space: nowrap;
   }
 
-  .trade-piece-row[data-selected='true'] .trade-piece-trailing-label {
+  :global(.trade-piece-row[data-selected='true']) .trade-piece-trailing-label {
     color: rgb(21 18 4 / 0.78);
   }
 
@@ -405,20 +406,20 @@
     color: var(--trade-muted, var(--hs-muted, #a8b0be));
   }
 
-  .trade-piece-row[data-selected='true'] .trade-piece-action {
+  :global(.trade-piece-row[data-selected='true']) .trade-piece-action {
     border-color: #171204;
     background: #171204;
     color: var(--trade-gold, #ffda46);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .trade-piece-row {
+    :global(.trade-piece-row) {
       transition: none;
     }
   }
 
   @media (min-width: 1024px) {
-    .trade-piece-row {
+    :global(.trade-piece-row) {
       gap: 0.793rem;
       padding: 0.5124rem 0.671rem;
     }

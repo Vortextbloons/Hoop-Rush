@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { Snippet } from 'svelte';
   import { ChevronLeft, ChevronRight } from '@lucide/svelte';
   import type {
@@ -113,23 +114,23 @@
     </div>
     {#if onCycle !== null}
       <div class="spotlight-cycle">
-        <button
-          type="button"
+        <Button
+          variant="surface"
           class="spotlight-cycle-btn"
           aria-label="Previous player"
           onclick={() => onCycle(-1)}
         >
           <ChevronLeft size={17} aria-hidden="true" />
-        </button>
+        </Button>
         <span class="spotlight-cycle-pos" aria-hidden="true">{cycleLabel ?? ''}</span>
-        <button
-          type="button"
+        <Button
+          variant="surface"
           class="spotlight-cycle-btn"
           aria-label="Next player"
           onclick={() => onCycle(1)}
         >
           <ChevronRight size={17} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     {/if}
   </div>
@@ -359,7 +360,7 @@
     gap: 0.375rem;
   }
 
-  .spotlight-cycle-btn {
+  :global(.spotlight-cycle-btn) {
     display: grid;
     place-items: center;
     width: 2.25rem;
@@ -372,13 +373,13 @@
     outline: none;
   }
 
-  .spotlight-cycle-btn:hover {
+  :global(.spotlight-cycle-btn:hover) {
     border-color: var(--ui-accent);
     background: var(--ui-accent);
     color: var(--ui-accent-ink, #f7f9fc);
   }
 
-  .spotlight-cycle-btn:focus-visible {
+  :global(.spotlight-cycle-btn:focus-visible) {
     outline: 2px solid var(--ui-accent);
     outline-offset: 2px;
   }
@@ -884,7 +885,7 @@
       gap: 0.61rem 1.037rem;
       padding: 0.854rem 1.098rem;
     }
-    .spotlight-cycle-btn {
+    :global(.spotlight-cycle-btn) {
       width: 2.79rem;
       height: 2.79rem;
     }

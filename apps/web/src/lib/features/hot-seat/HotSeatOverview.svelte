@@ -73,7 +73,7 @@
             class={['hs-seat-log-card', isGoldGrade(assessment.grade) ? 'hs-gold-seal' : undefined]}
           >
             <div class="flex items-center justify-between gap-2">
-              <span class="hs-mono-num text-[0.72rem] font-medium text-[var(--hs-muted)]">
+              <span class="hs-mono-num hs-type-label font-medium text-[var(--hs-muted)]">
                 {assessment.seasonKey}
               </span>
               <Badge tone={seatStatusTone(assessment.seatStatus)}>
@@ -88,7 +88,7 @@
             >
               {assessment.grade}
             </strong>
-            <p class="mt-1 mb-0 text-[0.78rem] leading-snug text-[var(--hs-muted)]">
+            <p class="mt-1 mb-0 hs-type-ui leading-snug text-[var(--hs-muted)]">
               {assessment.expectationLabel}
             </p>
           </article>

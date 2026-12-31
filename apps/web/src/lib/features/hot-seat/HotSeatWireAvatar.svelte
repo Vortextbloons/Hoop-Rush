@@ -28,7 +28,7 @@
   aria-hidden="true"
 >
   {#if team !== null}
-    <span class="hs-wa-team">
+    <span class="hs-wa-team grid w-full h-full place-items-center">
       <TeamLogo team={teamIdentityOf(team)} {seasonKey} size="xs" />
     </span>
   {:else if persona === 'insider'}
@@ -357,7 +357,7 @@
       />
     </svg>
   {:else}
-    <span class="hs-wa-initials">{initials}</span>
+    <span class="hs-wa-initials font-extrabold leading-none">{initials}</span>
   {/if}
 </span>
 
@@ -434,13 +434,6 @@
     height: 100%;
   }
 
-  .hs-wa-team {
-    display: grid;
-    width: 100%;
-    height: 100%;
-    place-items: center;
-  }
-
   .hs-wa-team :global(.team-logo[data-size='xs']) {
     width: 100%;
     height: 100%;
@@ -449,9 +442,7 @@
   .hs-wa-initials {
     font-family: var(--hs-font-display, 'Barlow Condensed', sans-serif);
     font-size: 0.72em;
-    font-weight: 800;
     letter-spacing: 0.02em;
-    line-height: 1;
   }
 
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,

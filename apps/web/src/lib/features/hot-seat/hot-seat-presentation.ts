@@ -83,6 +83,7 @@ export {
   displayDollarYearLabel,
   displayDollarYearLabelForRun,
   displayDollarsOf,
+  displayMillionsInputOf,
   formatMoneyForScenario,
   formatSignedMoneyForScenario,
   frozenAssetIdsOf,

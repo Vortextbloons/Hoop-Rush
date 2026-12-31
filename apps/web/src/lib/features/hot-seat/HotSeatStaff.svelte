@@ -92,40 +92,63 @@
 
     <div class="hs-staff-stats hs-staff-stats-4">
       <div class="hs-staff-stat">
-        <span class="hs-staff-stat-label">Staff budget</span>
-        <strong class="hs-staff-stat-value">
+        <span
+          class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
+          >Staff budget</span
+        >
+        <strong
+          class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+        >
           {userStaffTeam === null
             ? '—'
             : formatMoneyForScenario(userStaffTeam.budgetDollars, scenarioId)}
         </strong>
       </div>
       <div class="hs-staff-stat">
-        <span class="hs-staff-stat-label">Committed</span>
-        <strong class="hs-staff-stat-value">
+        <span
+          class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
+          >Committed</span
+        >
+        <strong
+          class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+        >
           {userStaffTeam === null ? '—' : formatMoneyForScenario(committed, scenarioId)}
         </strong>
         {#if userStaffTeam !== null}
-          <span class="hs-staff-stat-note">
+          <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label">
             {String(Math.round((committed / Math.max(1, userStaffTeam.budgetDollars)) * 100))}% of
             budget
           </span>
         {/if}
       </div>
       <div class="hs-staff-stat">
-        <span class="hs-staff-stat-label">Head coach</span>
-        <strong class="hs-staff-stat-value">
+        <span
+          class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
+          >Head coach</span
+        >
+        <strong
+          class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+        >
           {userStaffTeam?.staff['head-coach']?.displayName ?? 'Vacant'}
         </strong>
         {#if userStaffTeam?.staff['head-coach']?.personality}
-          <span class="hs-staff-stat-note">
+          <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label">
             {userStaffTeam.staff['head-coach'].personality}
           </span>
         {/if}
       </div>
       <div class="hs-staff-stat">
-        <span class="hs-staff-stat-label">Performance tier</span>
-        <strong class="hs-staff-stat-value">{performedTier}</strong>
-        <span class="hs-staff-stat-note">Injury prevention &amp; recovery</span>
+        <span
+          class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
+          >Performance tier</span
+        >
+        <strong
+          class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+          >{performedTier}</strong
+        >
+        <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label"
+          >Injury prevention &amp; recovery</span
+        >
       </div>
     </div>
 
@@ -143,7 +166,7 @@
                   {member?.displayName ?? 'Vacant'}
                 </strong>
                 {#if member !== null}
-                  <span class="hs-staff-card-sub">
+                  <span class="hs-staff-card-sub text-[var(--hs-muted)] font-mono hs-type-label">
                     {member.personality}
                     {#if member.preferredScheme}
                       · prefers {member.preferredScheme.replaceAll('-', ' ')}
@@ -165,24 +188,32 @@
             </div>
             {#if member !== null}
               <div class="hs-staff-card-attrs">
-                <span class="hs-staff-attr">
+                <span
+                  class="hs-staff-attr inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label tabular-nums whitespace-nowrap"
+                >
                   <strong>{formatMoneyForScenario(member.salaryDollars, scenarioId)}</strong>/yr
                 </span>
-                <span class="hs-staff-attr">
+                <span
+                  class="hs-staff-attr inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label tabular-nums whitespace-nowrap"
+                >
                   <strong>{member.yearsRemaining}</strong> yr{member.yearsRemaining === 1
                     ? ''
                     : 's'}
                 </span>
-                <span class="hs-staff-attr"
+                <span
+                  class="hs-staff-attr inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label tabular-nums whitespace-nowrap"
                   >Dev <strong>{member.attributes.development}</strong></span
                 >
-                <span class="hs-staff-attr"
+                <span
+                  class="hs-staff-attr inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label tabular-nums whitespace-nowrap"
                   >Tactics <strong>{member.attributes.tactics}</strong></span
                 >
-                <span class="hs-staff-attr"
+                <span
+                  class="hs-staff-attr inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label tabular-nums whitespace-nowrap"
                   >Prevent <strong>{member.attributes.prevention}</strong></span
                 >
-                <span class="hs-staff-attr"
+                <span
+                  class="hs-staff-attr inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label tabular-nums whitespace-nowrap"
                   >Recover <strong>{member.attributes.recovery}</strong></span
                 >
               </div>
@@ -231,20 +262,35 @@
       </div>
       <div class="hs-staff-stats hs-staff-stats-3">
         <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label">Injured / rotation</span>
-          <strong class="hs-staff-stat-value">
+          <span
+            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
+            >Injured / rotation</span
+          >
+          <strong
+            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+          >
             {String(crisisEvaluation.injuredCount)} / {String(crisisEvaluation.rotationInjured)}
           </strong>
         </div>
         <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label">Healthy bodies</span>
-          <strong class="hs-staff-stat-value">
+          <span
+            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
+            >Healthy bodies</span
+          >
+          <strong
+            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+          >
             {String(crisisEvaluation.availableHealthy)}
           </strong>
         </div>
         <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label">Hardship signings</span>
-          <strong class="hs-staff-stat-value">
+          <span
+            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
+            >Hardship signings</span
+          >
+          <strong
+            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+          >
             {String(userCrisisState?.hardshipSignings ?? 0)}
           </strong>
         </div>
@@ -266,7 +312,9 @@
           for a hardship signing trigger.
         </p>
       {/if}
-      <div class="hs-staff-foot">
+      <div
+        class="hs-staff-foot flex flex-wrap text-[var(--hs-muted)] font-mono hs-type-ui tabular-nums"
+      >
         <span>Load-managed games {String(userCrisisState?.loadManagedGames ?? 0)}</span>
         <span>
           DPE granted {String(
@@ -295,21 +343,47 @@
       </div>
       <div class="hs-staff-stats hs-staff-stats-2">
         <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label">Salary cap</span>
-          <strong class="hs-staff-stat-value">{formatMillions(era.salaryCapDollars)}</strong>
-          <span class="hs-staff-stat-note">Tax {formatMillions(era.taxLineDollars)}</span>
+          <span
+            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
+            >Salary cap</span
+          >
+          <strong
+            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+            >{formatMillions(era.salaryCapDollars)}</strong
+          >
+          <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label"
+            >Tax {formatMillions(era.taxLineDollars)}</span
+          >
         </div>
         <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label">Second apron</span>
-          <strong class="hs-staff-stat-value">{formatMillions(era.secondApronDollars)}</strong>
+          <span
+            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
+            >Second apron</span
+          >
+          <strong
+            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+            >{formatMillions(era.secondApronDollars)}</strong
+          >
         </div>
         <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label">Pace</span>
-          <strong class="hs-staff-stat-value">{era.pace.toFixed(1)}</strong>
+          <span
+            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
+            >Pace</span
+          >
+          <strong
+            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+            >{era.pace.toFixed(1)}</strong
+          >
         </div>
         <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label">Three-point rate</span>
-          <strong class="hs-staff-stat-value">{`${(era.threePointRate * 100).toFixed(1)}%`}</strong>
+          <span
+            class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase"
+            >Three-point rate</span
+          >
+          <strong
+            class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
+            >{`${(era.threePointRate * 100).toFixed(1)}%`}</strong
+          >
         </div>
       </div>
       <p class="m-0 text-sm leading-relaxed text-[var(--hs-muted)]">
@@ -318,11 +392,15 @@
         the style curve drifting across long runs.
       </p>
       <div class="hs-staff-era-foot">
-        <span class="hs-staff-era-chip">
+        <span
+          class="hs-staff-era-chip inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-ui whitespace-nowrap"
+        >
           <Briefcase size={14} aria-hidden="true" />
           Cap growth ×{era.capGrowthFactorFromOpening.toFixed(3)} from opening season
         </span>
-        <span class="hs-staff-era-chip">
+        <span
+          class="hs-staff-era-chip inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-ui whitespace-nowrap"
+        >
           <ShieldCheck size={14} aria-hidden="true" />
           Contract model active
         </span>
@@ -379,27 +457,13 @@
     background: rgb(10 12 17 / 0.55);
   }
   .hs-staff-stat-label {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
   .hs-staff-stat-value {
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.45rem;
-    font-weight: 800;
     line-height: 1.05;
-    font-variant-numeric: tabular-nums;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .hs-staff-stat-note {
-    color: var(--hs-muted);
-    font-size: 0.75rem;
     line-height: 1.35;
   }
   .hs-staff-roles {
@@ -428,9 +492,6 @@
   }
   .hs-staff-card-sub {
     display: block;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.75rem;
     line-height: 1.35;
   }
   .hs-staff-card-attrs {
@@ -440,18 +501,10 @@
     margin-top: 0.3rem;
   }
   .hs-staff-attr {
-    display: inline-flex;
-    align-items: baseline;
     gap: 0.32rem;
     padding: 0.16rem 0.55rem;
     border: 1px solid var(--hs-line-soft);
-    border-radius: 999px;
     background: rgb(243 241 235 / 0.04);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
   .hs-staff-attr strong {
     color: var(--hs-ink);
@@ -468,15 +521,9 @@
     font-size: 0.9rem;
   }
   .hs-staff-foot {
-    display: flex;
-    flex-wrap: wrap;
     gap: 0.4rem 1rem;
     padding-top: 0.65rem;
     border-top: 1px solid var(--hs-line-soft);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.78rem;
-    font-variant-numeric: tabular-nums;
   }
   .hs-staff-era-foot {
     display: flex;
@@ -484,16 +531,10 @@
     gap: 0.45rem;
   }
   .hs-staff-era-chip {
-    display: inline-flex;
-    align-items: center;
     gap: 0.45rem;
     padding: 0.35rem 0.65rem;
     border: 1px solid var(--hs-line-soft);
-    border-radius: 999px;
     background: rgb(243 241 235 / 0.04);
-    color: var(--hs-muted);
-    font-size: 0.8rem;
-    white-space: nowrap;
   }
   @media (max-width: 760px) {
     .hs-staff-stats-4,

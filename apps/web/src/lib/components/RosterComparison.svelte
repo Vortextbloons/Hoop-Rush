@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { HoopRushManifest } from '@hoop-rush/data-contracts';
   import { teamLabelFor, teamNameFor } from '#lib/branding.js';
   import type { RosterRow } from '#lib/roster-browser.js';
@@ -148,35 +149,35 @@
             class="inline-flex max-w-full items-center gap-1.5 rounded-md bg-surface-2 px-2 py-1 text-xs font-semibold"
           >
             <span class="truncate">{displayName(player)}</span>
-            <button
-              type="button"
+            <Button
+              variant="surface"
               aria-label={`Remove ${displayName(player)} from comparison`}
               onclick={() => onremove(selectionKey(player))}
               class="-my-2 grid min-h-11 min-w-11 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X class="h-4 w-4" />
-            </button>
+            </Button>
           </span>
         {/each}
       </div>
     </div>
     <div class="mt-3 flex shrink-0 gap-2 sm:mt-0">
-      <button
-        type="button"
-        bind:this={compareButton}
+      <Button
+        variant="surface"
+        bind:ref={compareButton}
         disabled={!ready}
         onclick={openComparison}
         class="min-h-11 flex-1 rounded-md bg-primary px-4 font-mono text-xs font-bold text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
       >
         Compare players
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
+        variant="surface"
         onclick={onclear}
         class="min-h-11 rounded-md border border-border px-4 font-mono text-xs font-bold text-foreground outline-none transition-colors hover:border-line-strong focus-visible:ring-2 focus-visible:ring-ring"
       >
         Clear
-      </button>
+      </Button>
     </div>
     <p class="sr-only" role="status" aria-live="polite">
       {selected.length} player{selected.length === 1 ? '' : 's'} selected for comparison.
@@ -265,13 +266,13 @@
         {detailsError ?? 'Loading detailed stats…'}
       </p>
       {#if detailsError && onRetry}
-        <button
-          type="button"
+        <Button
+          variant="surface"
           onclick={onRetry}
           class="self-start rounded-md border border-border px-3 py-1.5 font-mono text-xs font-bold text-foreground outline-none transition-colors hover:border-line-strong focus-visible:ring-2 focus-visible:ring-ring sm:self-auto"
         >
           Retry
-        </button>
+        </Button>
       {/if}
     </div>
   {/if}

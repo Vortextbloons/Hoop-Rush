@@ -1,4 +1,5 @@
 <script lang="ts" generics="Item">
+  import Button from '#lib/components/ui/Button.svelte';
   import { ChevronLeft, ChevronRight } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
 
@@ -92,24 +93,24 @@
       {@render featured(featuredItem)}
 
       <div class="scenario-stage-arrows">
-        <button
-          type="button"
+        <Button
+          variant="surface"
           class="scenario-stage-arrow"
-          tabindex="-1"
+          tabindex={-1}
           aria-label="Previous era"
           onclick={() => step(-1)}
         >
           <ChevronLeft size={20} />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="surface"
           class="scenario-stage-arrow"
-          tabindex="-1"
+          tabindex={-1}
           aria-label="Next era"
           onclick={() => step(1)}
         >
           <ChevronRight size={20} />
-        </button>
+        </Button>
       </div>
     </section>
   {/if}
@@ -132,8 +133,8 @@
     >
       {#each items as item, index (getId(item))}
         {@const selected = getId(item) === selectedId}
-        <button
-          type="button"
+        <Button
+          variant="surface"
           role="option"
           aria-selected={selected}
           class="scenario-card"
@@ -143,7 +144,7 @@
           onclick={() => onSelect(getId(item))}
         >
           {@render card(item, selected, index)}
-        </button>
+        </Button>
       {/each}
     </div>
   </section>
@@ -239,7 +240,7 @@
     }
   }
 
-  .scenario-stage-arrow {
+  :global(.scenario-stage-arrow) {
     display: grid;
     place-items: center;
     width: 2.3rem;
@@ -253,7 +254,7 @@
     transition: background-color 140ms ease;
   }
 
-  .scenario-stage-arrow:hover {
+  :global(.scenario-stage-arrow:hover) {
     background: #ffffff;
     color: #0b0d10;
   }
@@ -307,7 +308,7 @@
     border-radius: 0.25rem;
   }
 
-  .scenario-card {
+  :global(.scenario-card) {
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -326,12 +327,12 @@
       transform 180ms ease;
   }
 
-  .scenario-card:hover {
+  :global(.scenario-card:hover) {
     filter: grayscale(0.25) brightness(0.95);
     border-color: rgb(255 255 255 / 0.45);
   }
 
-  .scenario-card[data-selected='true'] {
+  :global(.scenario-card[data-selected='true']) {
     border: 3px solid #ffffff;
     color: #ffffff;
     filter: none;

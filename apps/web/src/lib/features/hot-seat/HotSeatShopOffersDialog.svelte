@@ -188,7 +188,9 @@
     {#if visibleOffers.length <= 1 && passedCount > 0}
       <p class="hs-offer-passed-note">
         {passedCount} offer{passedCount === 1 ? '' : 's'} passed
-        <button type="button" class="hs-offer-undo" onclick={bringBackOffers}> Bring back </button>
+        <Button variant="surface" class="hs-offer-undo" onclick={bringBackOffers}>
+          Bring back
+        </Button>
       </p>
     {/if}
   {/snippet}

@@ -31,6 +31,13 @@ export type TradeAssetLine =
       readonly meta: string;
       readonly overall: number | null;
       readonly descriptor?: ProspectPortraitDescriptor | undefined;
+      /** Market/contract tags shown as pills, mirroring the builder rows. */
+      readonly tags?: readonly string[];
+      /** Compact trade-value pill (e.g. "Val 34"), when the caller priced the piece. */
+      readonly valueLabel?: string | null;
+      readonly statLine?: string | null;
+      readonly locked?: boolean;
+      readonly lockLabel?: string | null;
     }
   | {
       readonly kind: 'pick';
@@ -41,7 +48,20 @@ export type TradeAssetLine =
       readonly draftYear?: number | null;
       readonly pickKind?: 'pick' | 'swap' | 'live-pick';
       readonly accentColor?: string | null;
+      readonly valueLabel?: string | null;
     };
+
+/** Optional pricing/stat context callers can thread into proposal line builders. */
+export interface TradeSideLineExtras {
+  readonly valueByPlayerId?: ReadonlyMap<string, number>;
+  readonly valueByAssetId?: ReadonlyMap<string, number>;
+  readonly statLineByPlayerId?: ReadonlyMap<string, string>;
+}
+
+/** Compact trade-value pill label ("Val 34"), or null when unpriced. */
+export function tradeValueLabelOf(value: number | undefined): string | null {
+  return value !== undefined && Number.isFinite(value) ? `Val ${value.toFixed(0)}` : null;
+}
 
 export interface TradeProposalLines {
   readonly sent: readonly TradeAssetLine[];

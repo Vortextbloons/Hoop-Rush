@@ -1,12 +1,14 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { HotSeatDraftBoardView, HotSeatState } from '@hoop-rush/data-contracts';
-  import { ArrowRight, BellRing, Check, Eye, Sparkles, Sun } from '@lucide/svelte';
+  import { BellRing, Check, Eye, Sparkles, Sun } from '@lucide/svelte';
   import { flip } from 'svelte/animate';
   import HotSeatDraftTradeBuilder from './HotSeatDraftTradeBuilder.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import DraftProspectRow from '#lib/components/basketball/draft/DraftProspectRow.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import CardGrid from '#lib/components/ui/CardGrid.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
@@ -33,6 +35,17 @@
     type PositionFilter,
   } from './hot-seat-draft-presenter.ts';
   import { flipDurationMs } from './hot-seat-motion.js';
+  import {
+    boundedString,
+    isRecord,
+    pickEnum,
+    readViewPrefs,
+    rememberScroll,
+    scrollTopOf,
+    stringIdOf,
+    viewPrefKey,
+    writeViewPrefs,
+  } from './hot-seat-view-prefs.js';
 
   const flipDuration = flipDurationMs();
 
@@ -40,10 +53,12 @@
     run,
     draftBoard,
     initialView = 'board',
+    onViewChange = null,
   }: {
     run: HotSeatState;
     draftBoard: HotSeatDraftBoardView;
     initialView?: 'board' | 'trades';
+    onViewChange?: ((view: 'board' | 'trades') => void) | null;
   } = $props();
 
   const controller = useHotSeatController();
@@ -55,10 +70,53 @@
     { value: 'trades', label: 'Trade for picks' },
   ];
 
+  const DRAFT_BOARD_POSITIONS: readonly PositionFilter[] = ['ALL', 'PG', 'SG', 'SF', 'PF', 'C'];
+  const draftBoardPrefsKey = untrack(() =>
+    viewPrefKey('draft-board', `${run.runId}:${String(draftBoard.draftYear)}`),
+  );
+  const draftBoardPrefs = readViewPrefs(
+    draftBoardPrefsKey,
+    {
+      search: '',
+      position: 'ALL' as PositionFilter,
+      selectedProspectId: null as string | null,
+      scrollTop: 0,
+    },
+    (raw) => {
+      if (!isRecord(raw)) return null;
+      return {
+        search: boundedString(raw.search),
+        position: pickEnum(raw.position, DRAFT_BOARD_POSITIONS, 'ALL'),
+        selectedProspectId: stringIdOf(raw.selectedProspectId),
+        scrollTop: scrollTopOf(raw.scrollTop) ?? 0,
+      };
+    },
+  );
+
   let view = $state<DraftBoardView>(untrack(() => initialView));
-  let draftSearch = $state('');
-  let draftPosFilter = $state<PositionFilter>('ALL');
-  let selectedProspectId = $state<string | null>(null);
+  let draftSearch = $state(draftBoardPrefs.search);
+  let draftPosFilter = $state<PositionFilter>(draftBoardPrefs.position);
+  let selectedProspectId = $state<string | null>(draftBoardPrefs.selectedProspectId);
+
+  function writeDraftBoardPrefs(): void {
+    writeViewPrefs(draftBoardPrefsKey, {
+      search: draftSearch,
+      position: draftPosFilter,
+      selectedProspectId,
+      scrollTop: draftBoardPrefs.scrollTop,
+    });
+  }
+
+  function setDraftView(next: DraftBoardView): void {
+    view = next;
+    onViewChange?.(next);
+  }
+
+  $effect(writeDraftBoardPrefs);
+  function saveScroll(top: number) {
+    draftBoardPrefs.scrollTop = top;
+    writeDraftBoardPrefs();
+  }
 
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
   const userTeam = $derived(userTeamOf(run));
@@ -69,6 +127,30 @@
   const selectedProspect = $derived(
     selectDraftProspect(draftBoard.entries, selectedProspectId, filteredProspects),
   );
+
+  // The presenter falls back when the stored pick was drafted/simmed away;
+  // adopt that fallback so the active row, detail card, and saved preference
+  // agree instead of resurrecting a stale id on every mount. Converges in
+  // one step because the guard makes the second run a no-op.
+  $effect(() => {
+    const fallbackId = selectedProspect?.scouted.prospectId;
+    if (fallbackId !== undefined && fallbackId !== selectedProspectId) {
+      selectedProspectId = fallbackId;
+    }
+  });
+
+  // Restore the saved scroll position after the mounted list has laid out
+  // (first frame), not synchronously inside the mount attachment.
+  function prospectListScroll(node: HTMLElement) {
+    let restore: (() => void) | undefined;
+    const frame = requestAnimationFrame(() => {
+      restore = rememberScroll(draftBoardPrefs.scrollTop, saveScroll)(node);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      restore?.();
+    };
+  }
 
   const workoutIds = $derived(new Set(run.draft?.workoutProspectIds ?? []));
   const currentSlot = $derived(draftSlotForPick(draftBoard, draftBoard.currentPickNumber));
@@ -134,9 +216,13 @@
     <div class="hs-draft-complete">
       <div class="hs-draft-complete-head">
         <div>
-          <p class="hs-draft-complete-kicker">Draft complete</p>
+          <p
+            class="hs-draft-complete-kicker m-0 text-[var(--hs-muted)] hs-type-label font-bold uppercase"
+          >
+            Draft complete
+          </p>
           <h3 class="hs-draft-complete-title">{draftBoard.draftYear} class is in the books</h3>
-          <p class="hs-draft-complete-copy">
+          <p class="hs-draft-complete-copy text-[var(--hs-muted)] hs-type-label">
             {draftBoard.picks.length} picks made
             {#if userPickCount > 0}
               · {userTeam.displayName} added {userPickCount} prospect{userPickCount === 1
@@ -145,41 +231,40 @@
             {/if}
           </p>
         </div>
-        <Button
-          tone="primary"
-          size="sm"
-          disabled={controller.busy}
-          onclick={() =>
-            void controller.dispatch(
-              { type: 'run-hot-seat-draft' },
-              { busyLabel: 'Opening offseason…' },
-            )}
-        >
-          Start offseason <ArrowRight size={14} aria-hidden="true" />
-        </Button>
       </div>
 
-      <div class="hs-draft-recap-grid">
+      <CardGrid columns={2} mobile={1} gap="sm">
         {#each draftBoard.picks as pick (pick.pickNumber)}
           {@const isUser = pick.teamId === run.userTeamId}
-          <div class="hs-draft-recap-row" data-user={isUser ? 'true' : undefined}>
-            <span class="hs-draft-recap-pick">#{pick.pickNumber}</span>
-            <span class="hs-draft-recap-avatar">
-              <PlayerPortrait
-                playerId={portraitIdForPick(pick)}
-                descriptor={portraitDescriptorForPick(draftBoard.entries, pick)}
-                displayName={pick.prospectName}
-                variant="circle"
-              />
-            </span>
-            <span class="hs-draft-recap-copy">
-              <strong>{pick.prospectName}</strong>
-              <span>{pick.primaryPosition} · {pick.scoutedOverall} OVR</span>
-            </span>
-            <span class="hs-draft-recap-team">{teamAbbrOf(teamById, pick.teamId)}</span>
-          </div>
+          <DraftProspectRow
+            title={pick.prospectName}
+            active={isUser}
+            aria-label={`Pick ${String(pick.pickNumber)}: ${pick.prospectName}`}
+          >
+            {#snippet leading()}
+              <span class="flex items-center gap-2">
+                <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-bold text-center"
+                  >#{pick.pickNumber}</span
+                >
+                <span class="ui-draft-avatar" data-size="sm">
+                  <PlayerPortrait
+                    playerId={portraitIdForPick(pick)}
+                    descriptor={portraitDescriptorForPick(draftBoard.entries, pick)}
+                    displayName={pick.prospectName}
+                    variant="circle"
+                  />
+                </span>
+              </span>
+            {/snippet}
+            {#snippet meta()}{pick.primaryPosition} · {pick.scoutedOverall} OVR{/snippet}
+            {#snippet trailing()}
+              <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-bold"
+                >{teamAbbrOf(teamById, pick.teamId)}</span
+              >
+            {/snippet}
+          </DraftProspectRow>
         {/each}
-      </div>
+      </CardGrid>
 
       {#if undraftedEntries.length > 0}
         <div class="hs-udfa-deck">
@@ -187,14 +272,14 @@
             <div class="min-w-0">
               <p class="hs-draft-panel-kicker">Vegas leftover &amp; free agency</p>
               <h3 class="hs-udfa-title">Undrafted pool</h3>
-              <p class="hs-udfa-sub">
+              <p class="hs-udfa-sub text-[var(--hs-muted)] hs-type-label">
                 Invite prospects to summer league to see them against pros, then sign up to 3 UDFAs
                 — standard veteran-minimum deals or two-way slots ({udfaSignedCount}/3 signed ·
                 {userTwoWayCount}/2 two-way slots used · {summerInvitesRemaining} invites left).
               </p>
             </div>
           </div>
-          <div class="hs-udfa-grid">
+          <CardGrid columns={2} mobile={1} gap="sm">
             {#each undraftedEntries as entry (entry.scouted.prospectId)}
               {@const s = entry.scouted}
               {@const line = summerLineByProspectId.get(s.prospectId)}
@@ -207,7 +292,7 @@
                     variant="circle"
                   />
                 </span>
-                <span class="hs-udfa-copy">
+                <span class="hs-udfa-copy grid min-w-0 text-[var(--hs-muted)] hs-type-micro">
                   <strong>{s.displayName}</strong>
                   <span>
                     {s.primaryPosition} · {s.age} · {entry.report?.originLabel ?? s.compArchetype}
@@ -238,7 +323,7 @@
                     </Button>
                   {/if}
                   {#if entry.udfaSigned}
-                    <span class="hs-prospect-worked">Signed</span>
+                    <span class="ui-draft-badge" data-tone="good" data-size="sm">Signed</span>
                   {:else}
                     <Button
                       size="sm"
@@ -264,7 +349,7 @@
                 </span>
               </div>
             {/each}
-          </div>
+          </CardGrid>
         </div>
       {/if}
     </div>
@@ -274,13 +359,12 @@
         label="Draft board view"
         value={view}
         options={VIEW_OPTIONS}
-        onchange={(next) => (view = next)}
+        onchange={setDraftView}
       />
-      <span class="hs-draft-viewbar-note">
+      <span class="hs-draft-viewbar-note text-[var(--hs-muted)] hs-type-label">
         {#if view === 'trades'}
           Target any live or future pick, filter by position, and price the package live.
         {:else}
-          {draftBoard.entries.filter((entry) => !entry.drafted).length} prospects on the board ·
           {draftBoard.order.length - draftBoard.picks.length} picks still to make
         {/if}
       </span>
@@ -291,13 +375,18 @@
     {:else}
       <div class="hs-draft-status" data-clock={draftBoard.onClock ? 'user' : 'league'}>
         <div class="hs-draft-status-main">
-          <span class="hs-draft-status-icon" aria-hidden="true">
+          <span
+            class="hs-draft-status-icon inline-grid flex-none place-items-center rounded-full text-[var(--hs-muted)]"
+            aria-hidden="true"
+          >
             <BellRing size={17} />
           </span>
           <div class="min-w-0">
             {#if draftBoard.onClock}
               <p class="hs-draft-status-kicker">Your pick · Round {currentSlot?.round ?? 1}</p>
-              <p class="hs-draft-status-title">
+              <p
+                class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate"
+              >
                 You&rsquo;re on the clock at Pick #{draftBoard.currentPickNumber}
               </p>
             {:else if currentTeam !== null}
@@ -305,25 +394,28 @@
                 {draftBoard.picks.length === 0 ? 'Draft opens' : 'Next up'} · Round
                 {currentSlot?.round ?? 1}
               </p>
-              <p class="hs-draft-status-title">
+              <p
+                class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate"
+              >
                 Pick #{draftBoard.currentPickNumber} · {currentTeam.displayName}
               </p>
             {:else}
               <p class="hs-draft-status-kicker">Draft board</p>
-              <p class="hs-draft-status-title">Prospects are on the board</p>
+              <p
+                class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate"
+              >
+                Prospects are on the board
+              </p>
             {/if}
           </div>
         </div>
         <div class="hs-draft-status-side">
           {#if !draftBoard.onClock && nextUserSlot !== null}
-            <span class="hs-draft-status-next">
+            <span
+              class="hs-draft-status-next inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
+            >
               <strong>Your next pick</strong>
               #{nextUserSlot.pickNumber} · Round {nextUserSlot.round}
-            </span>
-          {:else if draftBoard.onClock}
-            <span class="hs-draft-status-next" data-tone="you">
-              <Sparkles size={12} aria-hidden="true" />
-              Select your prospect below
             </span>
           {/if}
           <span
@@ -345,17 +437,12 @@
         <div class="hs-draft-pool">
           <div class="hs-draft-pool-head">
             <div class="min-w-0">
-              <p class="hs-draft-panel-kicker">Big board</p>
-              <h3 class="hs-draft-panel-title">Prospect board</h3>
+              <h3 class="hs-draft-panel-title">{draftBoard.draftYear} prospects</h3>
             </div>
-            <span class="hs-draft-pool-count">{filteredProspects.length} available</span>
+            <span class="text-[var(--hs-muted)] hs-type-label"
+              >{filteredProspects.length} available</span
+            >
           </div>
-          {#if (draftBoard.historicalProspectCount ?? 0) > 0}
-            <p class="hs-draft-era-badge">
-              {draftBoard.draftYear} real class · {draftBoard.historicalProspectCount} historical prospects
-              on the board
-            </p>
-          {/if}
 
           <FilterBar
             bind:search={draftSearch}
@@ -364,60 +451,68 @@
             options={filterOptions}
             value={draftPosFilter}
             onchange={(next) => (draftPosFilter = next)}
-            countLabel={`${draftBoard.entries.filter((entry) => !entry.drafted).length} on board`}
           />
 
           {#if filteredProspects.length === 0}
             <div class="hs-draft-empty">
               <p class="m-0 text-sm font-semibold text-[var(--hs-ink)]">No prospects match</p>
-              <p class="m-0 text-xs text-[var(--hs-muted)]">
-                Clear the search or switch positions to see the rest of the board.
-              </p>
+              <Button
+                size="sm"
+                tone="secondary"
+                onclick={() => {
+                  draftSearch = '';
+                  draftPosFilter = 'ALL';
+                }}>Clear filters</Button
+              >
             </div>
           {:else}
-            <div class="hs-draft-prospect-list">
+            <div class="hs-draft-prospect-list" {@attach prospectListScroll}>
               {#each filteredProspects.slice(0, 40) as entry (entry.scouted.prospectId)}
                 {@const s = entry.scouted}
                 {@const active = selectedProspect?.scouted.prospectId === s.prospectId}
                 {@const workedOut = workoutIds.has(s.prospectId)}
-                <button
-                  type="button"
-                  class="hs-prospect-row"
-                  data-active={active ? 'true' : undefined}
+                <DraftProspectRow
+                  title={s.displayName}
+                  {active}
                   aria-pressed={active}
+                  aria-label={`${s.displayName}, ${s.primaryPosition}, overall ${String(s.scoutedOverall)}`}
                   onclick={() => (selectedProspectId = s.prospectId)}
                 >
-                  <span class="hs-prospect-row-avatar">
-                    <PlayerPortrait
-                      playerId={portraitIdForEntry(entry)}
-                      descriptor={entry.portrait}
-                      displayName={s.displayName}
-                      variant="circle"
-                    />
-                  </span>
-                  <span class="hs-prospect-row-body">
-                    <span class="hs-prospect-row-title">
-                      <strong>{s.displayName}</strong>
-                      <span class="hs-prospect-pos">{s.primaryPosition}</span>
-                      {#if workedOut}
-                        <span class="hs-prospect-worked">Workout</span>
-                      {/if}
+                  {#snippet leading()}
+                    <span class="ui-draft-avatar">
+                      <PlayerPortrait
+                        playerId={portraitIdForEntry(entry)}
+                        descriptor={entry.portrait}
+                        displayName={s.displayName}
+                        variant="circle"
+                      />
                     </span>
-                    <span class="hs-prospect-row-meta">
-                      Age {s.age} · {entry.report?.archetypeDetail ?? s.compArchetype} · Floor {s.floorOverall}
-                      / Mid {s.scoutedOverall} · {upsideLabelOf(s)}
-                      {#if entry.report?.injuryHistoryTier === 'major-red-flag' || entry.report?.injuryHistoryTier === 'recurrent'}
-                        · <span class="hs-row-health-flag">
-                          {entry.report.injuryHistoryTier.replace('-', ' ')}
-                        </span>
-                      {/if}
+                  {/snippet}
+                  {#snippet badges()}
+                    <span class="ui-draft-badge" data-tone="plain">{s.primaryPosition}</span>
+                    {#if workedOut}
+                      <span class="ui-draft-badge" data-tone="good" data-size="sm">Workout</span>
+                    {/if}
+                  {/snippet}
+                  {#snippet meta()}
+                    Age {s.age} · {entry.report?.archetypeDetail ?? s.compArchetype} · Floor {s.floorOverall}
+                    / Mid {s.scoutedOverall} · {upsideLabelOf(
+                      s,
+                    )}{#if entry.report?.injuryHistoryTier === 'major-red-flag' || entry.report?.injuryHistoryTier === 'recurrent'}
+                      · <span class="font-bold text-[#fca5a5]">
+                        {entry.report.injuryHistoryTier.replace('-', ' ')}
+                      </span>
+                    {/if}
+                  {/snippet}
+                  {#snippet trailing()}
+                    <span class="grid justify-items-end leading-none">
+                      <strong class="font-display hs-type-title font-extrabold tabular-nums">
+                        {s.scoutedOverall}
+                      </strong>
+                      <em class="hs-type-micro text-[var(--hs-dim)] not-italic">OVR</em>
                     </span>
-                  </span>
-                  <span class="hs-prospect-row-ovr">
-                    <strong>{s.scoutedOverall}</strong>
-                    <em>OVR</em>
-                  </span>
-                </button>
+                  {/snippet}
+                </DraftProspectRow>
               {/each}
             </div>
             {#if filteredProspects.length > 40}
@@ -436,18 +531,23 @@
             {@const scouting = scoutingLabel(s.scoutingLevel, workedOut)}
             {#key s.prospectId}
               <article class="hs-prospect-card hs-enter-fast">
-                <div class="hs-prospect-card-bg" aria-hidden="true">
+                <div
+                  class="hs-prospect-card-bg font-display font-extrabold leading-none"
+                  aria-hidden="true"
+                >
                   <span>{s.primaryPosition}</span>
                 </div>
 
                 <div class="hs-prospect-card-head">
                   <div class="min-w-0">
-                    <p class="hs-prospect-kicker">{s.primaryPosition} · Age {s.age} · {scouting}</p>
+                    <p class="hs-prospect-kicker m-0 font-mono hs-type-micro font-bold uppercase">
+                      {s.primaryPosition} · Age {s.age} · {scouting}
+                    </p>
                     <h3 class="hs-prospect-name">
                       {s.displayName}{#if selectedProspect.nickname}
                         <span class="hs-prospect-nickname">"{selectedProspect.nickname}"</span>{/if}
                     </h3>
-                    <p class="hs-prospect-archetype">
+                    <p class="hs-prospect-archetype text-[var(--hs-muted)] hs-type-label">
                       {s.compArchetype}{#if selectedProspect.hometown}
                         · {selectedProspect.hometown}{/if}
                     </p>
@@ -471,14 +571,16 @@
                       />
                     </div>
                     {#if workedOut}
-                      <span class="hs-prospect-card-stamp">
+                      <span class="hs-prospect-card-stamp inline-flex items-center font-bold">
                         <Check size={12} strokeWidth={3} aria-hidden="true" /> Workout complete
                       </span>
                     {/if}
                   </div>
 
                   <div class="hs-prospect-card-detail">
-                    <div class="hs-prospect-range-head">
+                    <div
+                      class="hs-prospect-range-head flex items-baseline justify-between text-[var(--hs-muted)] hs-type-label"
+                    >
                       <span>Potential</span>
                       <strong>{upsideLabelOf(s)}</strong>
                     </div>
@@ -507,10 +609,14 @@
                 </div>
 
                 {#if selectedProspect.scoutingBio}
-                  <p class="hs-prospect-bio">{selectedProspect.scoutingBio}</p>
+                  <p class="hs-prospect-bio relative m-0 text-[var(--hs-ink)] hs-type-ui">
+                    {selectedProspect.scoutingBio}
+                  </p>
                 {/if}
                 {#if selectedProspect.shadesOf}
-                  <p class="hs-prospect-shades">
+                  <p
+                    class="hs-prospect-shades relative m-0 text-[var(--hs-muted)] font-mono hs-type-micro uppercase"
+                  >
                     Shades of {selectedProspect.shadesOf.join(' · ')}
                   </p>
                 {/if}
@@ -518,7 +624,9 @@
                 {#if selectedProspect.report !== undefined}
                   {@const r = selectedProspect.report}
                   <div class="hs-scout-report">
-                    <div class="hs-scout-report-head">
+                    <div
+                      class="hs-scout-report-head text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase"
+                    >
                       <span>Scout report</span>
                       <span data-confidence={r.combineConfidence}>
                         {r.combineConfidence === 'verified'
@@ -542,7 +650,7 @@
                     <p class="hs-scout-swing">
                       Swing skill: <strong>{r.swingSkill}</strong>
                       {#if r.traits.length > 0}
-                        <span class="hs-scout-traits">
+                        <span class="hs-scout-traits flex flex-wrap gap-1">
                           {#each r.traits as trait (trait)}
                             <span>{trait}</span>
                           {/each}
@@ -587,7 +695,10 @@
                       </div>
                     </div>
                     <p class="hs-scout-health">
-                      <span class="hs-scout-health-label" data-risk={r.injuryHistoryTier}>
+                      <span
+                        class="hs-scout-health-label text-[var(--hs-ink)] font-bold uppercase"
+                        data-risk={r.injuryHistoryTier}
+                      >
                         {r.injuryHistoryTier === 'unknown'
                           ? 'Medicals unknown'
                           : r.injuryHistoryTier.replace('-', ' ')}
@@ -639,7 +750,9 @@
                       Summer league ({summerInvitesRemaining} left)
                     </Button>
                   {:else}
-                    <span class="hs-prospect-worked">Vegas invite sent</span>
+                    <span class="ui-draft-badge" data-tone="good" data-size="sm"
+                      >Vegas invite sent</span
+                    >
                   {/if}
                   <Button
                     size="sm"
@@ -663,7 +776,7 @@
                       Draft #{draftBoard.currentPickNumber}
                     </Button>
                   {:else if nextUserSlot !== null}
-                    <span class="hs-prospect-actions-note">
+                    <span class="text-[var(--hs-muted)] hs-type-micro">
                       Your next pick: <strong>#{nextUserSlot.pickNumber}</strong>
                     </span>
                   {/if}
@@ -696,7 +809,9 @@
                     class="hs-draft-ticker-row"
                     data-user={isUser ? 'true' : undefined}
                   >
-                    <span class="hs-draft-ticker-pick">#{pick.pickNumber}</span>
+                    <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-bold text-center"
+                      >#{pick.pickNumber}</span
+                    >
                     <span class="hs-draft-ticker-avatar">
                       <PlayerPortrait
                         playerId={portraitIdForPick(pick)}
@@ -709,7 +824,9 @@
                       <strong>{pick.prospectName}</strong>
                       <span>{pick.primaryPosition} · {pick.scoutedOverall} OVR</span>
                     </span>
-                    <span class="hs-draft-ticker-team">{teamAbbrOf(teamById, pick.teamId)}</span>
+                    <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-bold"
+                      >{teamAbbrOf(teamById, pick.teamId)}</span
+                    >
                   </div>
                 {/each}
               </div>
@@ -746,8 +863,6 @@
   }
   .hs-draft-viewbar-note {
     padding-right: 0.2rem;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
     line-height: 1.35;
   }
   .hs-draft-status {
@@ -783,15 +898,10 @@
     min-width: 0;
   }
   .hs-draft-status-icon {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
     width: 2.1rem;
     height: 2.1rem;
     border: 1px solid var(--hs-line);
-    border-radius: 999px;
     background: rgb(243 241 235 / 0.06);
-    color: var(--hs-muted);
   }
   .hs-draft-status[data-clock='user'] .hs-draft-status-icon {
     border-color: var(--hs-select);
@@ -801,13 +911,8 @@
   .hs-draft-status-kicker,
   .hs-draft-panel-kicker,
   .hs-draft-complete-kicker {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-weight: 700;
     line-height: 1.2;
     letter-spacing: 0.03em;
-    text-transform: uppercase;
   }
   .hs-draft-panel-kicker,
   .hs-draft-complete-kicker {
@@ -819,15 +924,7 @@
   }
   .hs-draft-status-title {
     margin: 0.16rem 0 0;
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.25rem, 2.2vw, 1.55rem);
-    font-weight: 800;
-    line-height: 1;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
   .hs-draft-status-side {
     display: flex;
@@ -836,26 +933,14 @@
     gap: 0.55rem 0.8rem;
   }
   .hs-draft-status-next {
-    display: inline-flex;
-    align-items: center;
     gap: 0.3rem;
     padding: 0.24rem 0.55rem;
     border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    color: var(--hs-muted);
-    font-size: 0.69rem;
-    font-weight: 600;
     line-height: 1.2;
-    white-space: nowrap;
   }
   .hs-draft-status-next strong {
     color: var(--hs-ink);
     font-weight: 700;
-  }
-  .hs-draft-status-next[data-tone='you'] {
-    border-color: color-mix(in oklab, var(--hs-select) 48%, transparent);
-    background: color-mix(in oklab, var(--hs-select) 12%, transparent);
-    color: var(--hs-select);
   }
   .hs-draft-workouts {
     display: inline-flex;
@@ -926,127 +1011,17 @@
   .hs-prospect-name,
   .hs-scout-report-head {
     margin: 0.16rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
   }
   .hs-draft-panel-title {
     font-size: 1.5rem;
   }
-  .hs-draft-pool-count {
-    color: var(--hs-muted);
-    font-size: 0.7rem;
-  }
-  .hs-draft-era-badge {
-    margin: 0;
-    padding: 0.3rem 0.5rem;
-    border: 1px solid rgb(243 241 235 / 0.1);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(243 241 235 / 0.035);
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-  }
+
   .hs-draft-prospect-list {
     display: grid;
     gap: 0.3rem;
     max-height: 34rem;
     overflow-y: auto;
     padding-right: 0.15rem;
-  }
-  .hs-prospect-row {
-    display: grid;
-    grid-template-columns: 3rem minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.7rem;
-    width: 100%;
-    padding: 0.45rem 0.5rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(243 241 235 / 0.025);
-    color: var(--hs-ink);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .hs-prospect-row:hover,
-  .hs-prospect-row[data-active='true'] {
-    border-color: color-mix(in oklab, var(--hs-select) 55%, var(--hs-line));
-    background: color-mix(in oklab, var(--hs-select) 9%, transparent);
-  }
-  .hs-prospect-row-avatar {
-    display: grid;
-    place-items: center;
-    width: 3rem;
-    height: 3rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgb(18 21 30 / 0.9);
-  }
-  .hs-prospect-row-body {
-    display: grid;
-    gap: 0.25rem;
-    min-width: 0;
-  }
-  .hs-prospect-row-title {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-width: 0;
-  }
-  .hs-prospect-row-title strong {
-    overflow: hidden;
-    font-size: 0.82rem;
-    font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .hs-prospect-pos {
-    padding: 0.06rem 0.3rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.18rem;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-  }
-  .hs-prospect-worked {
-    padding: 0.05rem 0.28rem;
-    border-radius: 0.18rem;
-    background: rgb(46 201 113 / 0.14);
-    color: #86efac;
-    font-size: 0.58rem;
-    font-weight: 700;
-  }
-  .hs-prospect-row-meta {
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-size: 0.66rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .hs-row-health-flag {
-    color: #fca5a5;
-    font-weight: 700;
-  }
-  .hs-prospect-row-ovr {
-    display: grid;
-    justify-items: end;
-    line-height: 1;
-  }
-  .hs-prospect-row-ovr strong {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.45rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-  .hs-prospect-row-ovr em {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.54rem;
-    font-style: normal;
   }
   .hs-draft-list-note,
   .hs-draft-empty,
@@ -1086,10 +1061,7 @@
     top: 0.35rem;
     right: 0.8rem;
     color: rgb(243 241 235 / 0.05);
-    font-family: var(--hs-font-display);
     font-size: 3.4rem;
-    font-weight: 800;
-    line-height: 1;
     letter-spacing: 0.02em;
     pointer-events: none;
   }
@@ -1101,13 +1073,8 @@
     gap: 0.6rem;
   }
   .hs-prospect-kicker {
-    margin: 0;
     color: var(--hs-rim-text);
-    font-family: var(--hs-font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
   .hs-prospect-name {
     font-size: clamp(1.9rem, 3.4vw, 2.6rem);
@@ -1116,8 +1083,6 @@
   }
   .hs-prospect-archetype {
     margin: 0.22rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
   }
   .hs-prospect-nickname {
     color: var(--hs-accent, var(--hs-muted));
@@ -1141,10 +1106,6 @@
     text-transform: uppercase;
   }
   .hs-prospect-bio {
-    position: relative;
-    margin: 0;
-    color: var(--hs-ink);
-    font-size: 0.82rem;
     line-height: 1.5;
   }
   .hs-prospect-flags {
@@ -1162,13 +1123,7 @@
     color: var(--hs-warn, #c0563a);
   }
   .hs-prospect-shades {
-    position: relative;
-    margin: 0;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.62rem;
     letter-spacing: 0.03em;
-    text-transform: uppercase;
   }
   .hs-prospect-card-body {
     position: relative;
@@ -1202,8 +1157,6 @@
     position: absolute;
     bottom: 0.35rem;
     left: 0.35rem;
-    display: inline-flex;
-    align-items: center;
     gap: 0.22rem;
     padding: 0.14rem 0.36rem;
     border: 1px solid rgb(46 201 113 / 0.4);
@@ -1211,7 +1164,6 @@
     background: rgb(9 13 17 / 0.8);
     color: #86efac;
     font-size: 0.56rem;
-    font-weight: 700;
   }
   .hs-prospect-card-detail {
     display: flex;
@@ -1220,12 +1172,7 @@
     min-width: 0;
   }
   .hs-prospect-range-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
     gap: 0.4rem;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
   }
   .hs-prospect-range-head strong {
     color: var(--hs-ink);
@@ -1278,10 +1225,6 @@
     gap: 0.4rem;
     padding-top: 0.1rem;
   }
-  .hs-prospect-actions-note {
-    color: var(--hs-muted);
-    font-size: 0.66rem;
-  }
   .hs-scout-report {
     display: grid;
     gap: 0.5rem;
@@ -1323,11 +1266,6 @@
     color: var(--hs-ink);
   }
   .hs-scout-chips,
-  .hs-scout-traits {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
   .hs-scout-traits span,
   .hs-scout-chip {
     padding: 0.2rem 0.55rem;
@@ -1382,10 +1320,7 @@
     padding: 0.1rem 0.32rem;
     border-radius: 0.2rem;
     background: rgb(243 241 235 / 0.06);
-    color: var(--hs-ink);
     font-size: 0.58rem;
-    font-weight: 700;
-    text-transform: uppercase;
   }
   .hs-scout-health-label[data-risk='unknown'] {
     color: var(--hs-muted);
@@ -1428,8 +1363,7 @@
     max-height: 19rem;
     overflow-y: auto;
   }
-  .hs-draft-ticker-row,
-  .hs-draft-recap-row {
+  .hs-draft-ticker-row {
     display: grid;
     grid-template-columns: 2.2rem 2rem minmax(0, 1fr) auto;
     align-items: center;
@@ -1437,20 +1371,10 @@
     padding: 0.28rem 0.35rem;
     border-bottom: 1px solid var(--hs-line-soft);
   }
-  .hs-draft-ticker-pick,
-  .hs-draft-recap-pick {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-    text-align: center;
-  }
-  .hs-draft-ticker-row[data-user='true'],
-  .hs-draft-recap-row[data-user='true'] {
+  .hs-draft-ticker-row[data-user='true'] {
     background: color-mix(in oklab, var(--hs-select) 8%, transparent);
   }
-  .hs-draft-ticker-avatar,
-  .hs-draft-recap-avatar {
+  .hs-draft-ticker-avatar {
     display: grid;
     place-items: center;
     width: 2rem;
@@ -1459,30 +1383,20 @@
     border-radius: 999px;
     background: rgb(18 21 30 / 0.9);
   }
-  .hs-draft-ticker-copy,
-  .hs-draft-recap-copy {
+  .hs-draft-ticker-copy {
     display: grid;
     gap: 0.05rem;
     min-width: 0;
   }
-  .hs-draft-ticker-copy strong,
-  .hs-draft-recap-copy strong {
+  .hs-draft-ticker-copy strong {
     overflow: hidden;
     font-size: 0.7rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hs-draft-ticker-copy span,
-  .hs-draft-recap-copy span {
+  .hs-draft-ticker-copy span {
     color: var(--hs-muted);
     font-size: 0.6rem;
-  }
-  .hs-draft-ticker-team,
-  .hs-draft-recap-team {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
   }
   .hs-draft-complete {
     display: grid;
@@ -1500,13 +1414,6 @@
   }
   .hs-draft-complete-copy {
     margin: 0.25rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
-  }
-  .hs-draft-recap-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.25rem 0.75rem;
   }
   .hs-udfa-deck {
     display: grid;
@@ -1527,14 +1434,7 @@
   }
   .hs-udfa-sub {
     margin: 0.25rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
     line-height: 1.4;
-  }
-  .hs-udfa-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.45rem;
   }
   .hs-udfa-row {
     display: grid;
@@ -1559,11 +1459,7 @@
     background: rgb(18 21 30 / 0.9);
   }
   .hs-udfa-copy {
-    display: grid;
     gap: 0.12rem;
-    min-width: 0;
-    color: var(--hs-muted);
-    font-size: 0.62rem;
     line-height: 1.35;
   }
   .hs-udfa-copy strong {
@@ -1591,22 +1487,9 @@
       max-height: 27rem;
     }
   }
-  @media (max-width: 760px) {
-    .hs-udfa-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
   @media (max-width: 560px) {
     .hs-draft-pool {
       padding: 0.7rem 0.65rem;
-    }
-    .hs-prospect-row {
-      grid-template-columns: 2.5rem minmax(0, 1fr) auto;
-      gap: 0.55rem;
-    }
-    .hs-prospect-row-avatar {
-      width: 2.5rem;
-      height: 2.5rem;
     }
     .hs-prospect-card {
       padding: 0.8rem 0.8rem 0.85rem;
@@ -1621,9 +1504,6 @@
     .hs-prospect-card-portrait-inner {
       width: 5.8rem;
       height: 8.6rem;
-    }
-    .hs-draft-recap-grid {
-      grid-template-columns: minmax(0, 1fr);
     }
   }
   @media (max-width: 480px) {
@@ -1653,9 +1533,6 @@
   @media (prefers-reduced-motion: reduce) {
     .hs-draft-status[data-clock='user'] .hs-draft-status-icon {
       animation: none;
-    }
-    .hs-prospect-row {
-      transition: none;
     }
   }
 </style>

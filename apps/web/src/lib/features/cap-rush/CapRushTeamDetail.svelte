@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import {
     CAP_RUSH_CONFERENCE_NAMES,
     capRushAlignmentOf,
@@ -219,14 +220,14 @@
               </span>
             {/if}
             {#if playoffRow !== null}
-              <button
-                type="button"
-                class="min-w-0 truncate rounded text-left text-[11px] font-semibold underline-offset-2 outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              <Button
+                variant="surface"
+                class="min-w-0 truncate rounded text-left text-[11px] font-semibold underline-offset-2 hover:text-primary hover:underline"
                 aria-label={`${starter.source.displayName} playoff adjustment`}
                 onclick={() => (selectedPlayerVersionId = starter.source.playerVersionId)}
               >
                 {starter.source.displayName}
-              </button>
+              </Button>
               <CapRushPlayoffMark row={playoffRow} status={playoffStatus} size="sm" />
             {:else}
               <span class="min-w-0 truncate text-[11px] font-semibold">
@@ -312,16 +313,16 @@
                       game.result.homeTeamId === teamId
                         ? game.result.awayPoints
                         : game.result.homePoints}
-                    <button
-                      type="button"
-                      class="rounded border border-line-soft px-2 py-0.5 font-mono text-[11px] tabular-nums outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring {game
+                    <Button
+                      variant="surface"
+                      class="rounded border border-line-soft px-2 py-0.5 font-mono text-[11px] tabular-nums hover:border-primary hover:text-primary {game
                         .result.winnerTeamId === teamId
                         ? 'text-positive'
                         : 'text-negative'}"
                       onclick={() => onGameSelect(game.result as CapRushLeagueResult)}
                     >
                       {userPoints}–{otherPoints}
-                    </button>
+                    </Button>
                   {:else}
                     <span class="font-mono text-[11px] text-muted-foreground uppercase">—</span>
                   {/if}

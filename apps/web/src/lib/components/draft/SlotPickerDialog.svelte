@@ -1,10 +1,9 @@
 <script lang="ts">
   import type { HoopRushManifest, PlayersIndexEntry } from '@hoop-rush/data-contracts';
   import type { LineupRepositionMove, LineupRepositionPlan } from '@hoop-rush/engine';
-  import { ArrowRight, Check, Lock, Plus } from '@lucide/svelte';
   import { Dialog } from 'bits-ui';
+  import DraftSlotConfirmRow from '#lib/components/basketball/draft/DraftSlotConfirmRow.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
-  import PositionOptionRow from '#lib/components/PositionOptionRow.svelte';
   import {
     ratingBadges,
     type DraftPresentation,
@@ -130,12 +129,6 @@
   function placePlayer(subject: IndexRow, slotIndex: number) {
     onplace?.(subject, slotIndex);
   }
-  function toneOf(state: PickerOption['state']): 'open' | 'move' | 'self' | 'muted' {
-    if (state === 'open') return 'open';
-    if (state === 'displace' || state === 'swap') return 'move';
-    if (state === 'self') return 'self';
-    return 'muted';
-  }
 </script>
 
 <DialogShell
@@ -188,11 +181,11 @@
     <div class="mt-2 flex flex-col gap-2">
       {#each pickerOptions as opt (opt.index)}
         {@const label = SLOT_LABELS[opt.index] ?? ''}
-        <PositionOptionRow
+        {@const secondaryMoves = secondaryMovesFor(opt.plan, subject.playerId)}
+        <DraftSlotConfirmRow
           slotLabel={label}
+          state={opt.state}
           ariaLabel={opt.ariaLabel}
-          disabled={opt.state === 'self' || opt.state === 'blocked' || opt.state === 'cant-play'}
-          tone={toneOf(opt.state)}
           incumbent={opt.incumbent === null
             ? null
             : {
@@ -200,34 +193,11 @@
                 meta: `${opt.incumbent.seasonKey} · ${formatPositions(opt.incumbent.positionsPlayable)}`,
               }}
           emptyLabel={opt.state === 'open' ? `Open ${label} slot` : (SLOT_NAMES[opt.index] ?? '')}
+          movesLabel={opt.state === 'displace' && opt.plan !== null
+            ? `Moves ${secondaryMoves.length} player${secondaryMoves.length === 1 ? '' : 's'}: ${secondaryMoves.map(moveLabel).join(', ')}`
+            : null}
           onSelect={() => placePlayer(subject, opt.index)}
-        >
-          {#snippet trailing()}
-            {#if opt.state === 'self'}
-              <Check class="h-4 w-4 text-primary" />
-              <span class="font-mono text-[11px] tracking-wide uppercase">Current</span>
-            {:else if opt.state === 'displace' && opt.plan !== null}
-              {@const secondaryMoves = secondaryMovesFor(opt.plan, subject.playerId)}
-              <ArrowRight class="h-4 w-4 shrink-0 text-accent" />
-              <span
-                class="min-w-0 text-right font-mono text-[11px] leading-tight tracking-wide uppercase text-accent"
-              >
-                Moves {secondaryMoves.length} player{secondaryMoves.length === 1 ? '' : 's'}:
-                {secondaryMoves.map(moveLabel).join(', ')}
-              </span>
-            {:else if opt.state === 'swap'}
-              <ArrowRight class="h-4 w-4 shrink-0 text-accent" />
-              <span class="font-mono text-[11px] tracking-wide uppercase text-accent">Swap</span>
-            {:else if opt.state === 'blocked'}
-              <Lock class="h-4 w-4 shrink-0" />
-              <span class="font-mono text-[11px] tracking-wide uppercase">Occupied</span>
-            {:else if opt.state === 'cant-play'}
-              <span class="font-mono text-[11px] tracking-wide uppercase">Can't play</span>
-            {:else}
-              <Plus class="h-4 w-4 shrink-0 text-primary" />
-            {/if}
-          {/snippet}
-        </PositionOptionRow>
+        />
       {/each}
     </div>
   {/if}

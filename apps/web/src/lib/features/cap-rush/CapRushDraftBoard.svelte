@@ -62,14 +62,30 @@
   let protectMode = $state(false);
   let confirmAbandon = $state(false);
   let references = $state.raw<PlayerProfileReferences | null>(null);
+  let referencesError = $state<string | null>(null);
+  let referencesRetry = $state(0);
 
   $effect(() => {
+    void referencesRetry;
     let cancelled = false;
     void loadCapRushProfileReferences()
       .then((loaded) => {
-        if (!cancelled) references = loaded;
+        if (!cancelled) {
+          references = loaded;
+          referencesError = null;
+        }
       })
-      .catch(() => {});
+      .catch((cause: unknown) => {
+        // Profile references only enrich card/profile details, but a silent
+        // miss makes every player look detail-less — surface it with a retry
+        // (the loader clears its cache on failure, so retrying re-loads).
+        if (!cancelled) {
+          referencesError =
+            cause instanceof Error && cause.message.length > 0
+              ? cause.message
+              : 'Player profile details could not be loaded.';
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -223,6 +239,21 @@
   padding="none"
   class="px-3 pt-4 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:px-6 md:pb-10"
 >
+  {#if referencesError !== null}
+    <Alert tone="warning" title="Player profile details unavailable" class="mb-4">
+      {referencesError} Heights and profile details are limited; drafting and salaries are unaffected.
+      {#snippet actions()}
+        <Button
+          size="sm"
+          tone="secondary"
+          class="mt-2 min-h-10 px-3 text-xs font-bold"
+          onclick={() => referencesRetry++}
+        >
+          Retry loading details
+        </Button>
+      {/snippet}
+    </Alert>
+  {/if}
   {#if view.franchise}
     {@const franchiseIdentity = art === null ? null : art.teamFor(view.franchise.franchiseId)}
     <div
@@ -351,10 +382,10 @@
             <div class="mt-4 grid grid-cols-2 gap-2 min-[360px]:grid-cols-3 sm:grid-cols-5">
               {#each POSITIONS as slot (slot)}
                 {@const player = filledBySlot.get(slot) ?? null}
-                <button
-                  type="button"
-                  class="group flex min-h-24 flex-col items-start justify-between rounded-xl border p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {player
-                    ? 'cursor-not-allowed border-line-soft bg-surface-1 opacity-60'
+                <Button
+                  variant="surface"
+                  class="group flex min-h-24 flex-col items-start justify-between rounded-xl border p-3 text-left transition-colors {player
+                    ? 'border-line-soft bg-surface-1 opacity-60'
                     : 'border-border bg-surface-1 hover:border-primary hover:bg-surface-2'}"
                   disabled={busy || player !== null}
                   onclick={() => choose(slot)}
@@ -373,7 +404,7 @@
                   {:else}
                     <span class="text-[11px] text-muted-foreground">Open slot</span>
                   {/if}
-                </button>
+                </Button>
               {/each}
             </div>
             <p class="mt-3 text-[11px] leading-relaxed text-muted-foreground">
@@ -397,23 +428,25 @@
               <div class="flex flex-wrap items-center gap-2">
                 {#if protectMode}
                   <span class="text-[11px] font-semibold text-accent">Pick one card to keep</span>
-                  <button
-                    type="button"
-                    class="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-3 text-xs font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  <Button
+                    tone="secondary"
+                    size="sm"
+                    class="min-h-11"
                     onclick={() => (protectMode = false)}
                   >
                     Cancel
-                  </button>
+                  </Button>
                 {:else if draft.rerollsRemaining > 0}
-                  <button
-                    type="button"
-                    class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-xs font-semibold outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  <Button
+                    tone="secondary"
+                    size="sm"
+                    class="min-h-11"
                     disabled={busy}
                     onclick={() => (protectMode = true)}
                   >
                     <Shuffle size={14} aria-hidden="true" />
                     Keep one & reroll
-                  </button>
+                  </Button>
                 {/if}
                 <span class="font-mono text-[11px] text-muted-foreground">
                   {draft.rerollsRemaining} of 2 rerolls left

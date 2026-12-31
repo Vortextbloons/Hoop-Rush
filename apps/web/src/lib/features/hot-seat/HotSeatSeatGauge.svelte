@@ -50,9 +50,11 @@
   style={`--gauge-color:${meta.color};--gauge-bg:${meta.bg};--gauge-border:${meta.border};`}
 >
   {#if variant === 'panel'}
-    <div class="hs-gauge-head">
+    <div class="hs-gauge-head flex items-baseline justify-between gap-2">
       <span class="hs-gauge-title">Seat temperature</span>
-      <strong class="hs-gauge-status">{meta.label}</strong>
+      <strong class="hs-gauge-status hs-type-subhead font-extrabold leading-none uppercase"
+        >{meta.label}</strong
+      >
     </div>
     <div class="hs-gauge-bars" aria-hidden="true">
       {#each meta.pipColors as pipColor, idx (pipColor)}
@@ -76,7 +78,7 @@
         ></span>
       {/each}
     </div>
-    <span class="hs-gauge-compact-label">{shortStatus}</span>
+    <span class="hs-gauge-compact-label hs-type-label font-bold leading-none">{shortStatus}</span>
   {/if}
 </div>
 
@@ -109,13 +111,6 @@
     );
   }
 
-  .hs-gauge-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
   .hs-gauge-title {
     color: var(--hs-muted, #a8b0be);
     font-family: var(--hs-font-body, var(--font-sans));
@@ -126,19 +121,12 @@
   .hs-gauge-status {
     color: var(--gauge-color);
     font-family: var(--hs-font-display, var(--font-display));
-    font-size: 1.08rem;
-    font-weight: 800;
     letter-spacing: 0.01em;
-    line-height: 1;
-    text-transform: uppercase;
   }
 
   .hs-gauge-compact-label {
     color: var(--gauge-color);
     font-family: var(--hs-font-body, var(--font-sans));
-    font-size: 0.75rem;
-    font-weight: 700;
-    line-height: 1;
   }
 
   .hs-gauge-bars {

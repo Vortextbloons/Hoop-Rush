@@ -1,4 +1,5 @@
 import type { PlayoffPerformance, RosterDetailsEntry } from '@hoop-rush/data-contracts';
+import { formatSigned } from '#lib/format.js';
 import {
   defaultSlotForPositions,
   type PlayerProfileInput,
@@ -73,7 +74,7 @@ function postseasonGroupsOf(
   const signed = (value: number | null, digits = 1): string =>
     value === null || !Number.isFinite(value)
       ? '\u2014'
-      : `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;
+      : formatSigned(value, digits, { asciiNegative: true });
   return [
     {
       title: 'Playoff sample',

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import { resolve } from '$app/paths';
   import type { CapRushDraftController } from './cap-rush-draft-state.svelte.js';
   import PageShell from '#lib/components/ui/PageShell.svelte';
@@ -6,10 +7,13 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import ActionRow from '#lib/components/ui/ActionRow.svelte';
+  import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
   import ModeCard from '#lib/components/ui/ModeCard.svelte';
   import { Dices, Trophy } from '@lucide/svelte';
 
   let { controller }: { controller: CapRushDraftController } = $props();
+
+  let discardOpen = $state(false);
 
   const variants = [
     {
@@ -68,15 +72,30 @@
     <Alert class="mt-5" tone="danger">
       {controller.error}
       {#if controller.error !== null}
-        <button
-          type="button"
-          class="mt-3 inline-flex min-h-10 items-center rounded-lg border border-negative/50 px-3 text-xs font-bold uppercase"
+        <Button
+          tone="danger"
+          size="sm"
+          class="mt-3 min-h-10"
           disabled={controller.busy}
-          onclick={() => void controller.discard()}
+          onclick={() => (discardOpen = true)}
         >
           Discard draft and start fresh
-        </button>
+        </Button>
       {/if}
     </Alert>
   {/if}
 </PageShell>
+
+<ConfirmDialog
+  open={discardOpen}
+  onOpenChange={(open) => (discardOpen = open)}
+  title="Discard this draft?"
+  description="The broken draft will be cleared so you can start fresh. This cannot be undone."
+  confirmLabel="Discard draft"
+  cancelLabel="Keep draft"
+  busy={controller.busy}
+  onConfirm={() => {
+    discardOpen = false;
+    void controller.discard();
+  }}
+/>

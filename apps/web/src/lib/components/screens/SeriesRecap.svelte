@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import type { SeriesRecapGame } from '../ui/types';
 
@@ -34,14 +35,14 @@
   {#each games as game (game.gameNumber)}
     <li class="ui-series-recap-item">
       {#if onselect !== undefined}
-        <button
-          type="button"
+        <Button
+          variant="surface"
           class="ui-series-recap-row"
           data-result={game.won ? 'win' : 'loss'}
           onclick={() => onselect(game.gameNumber)}
         >
           {@render rowContent(game)}
-        </button>
+        </Button>
       {:else}
         <div class="ui-series-recap-row" data-result={game.won ? 'win' : 'loss'}>
           {@render rowContent(game)}

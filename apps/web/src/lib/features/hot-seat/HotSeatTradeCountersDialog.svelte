@@ -30,6 +30,9 @@
     busy,
     error,
     counters,
+    playerValueById = undefined,
+    assetValueById = undefined,
+    statLineByPlayerId = undefined,
     onLoad,
     onRetry,
   }: {
@@ -39,6 +42,10 @@
     busy: boolean;
     error: string | null;
     counters: readonly HotSeatTradeCounter[];
+    /** Optional pricing/stat context so package lines match the builder rows. */
+    playerValueById?: ReadonlyMap<string, number> | undefined;
+    assetValueById?: ReadonlyMap<string, number> | undefined;
+    statLineByPlayerId?: ReadonlyMap<string, string> | undefined;
     onLoad: (counter: HotSeatTradeCounter) => void;
     onRetry: () => void;
   } = $props();
@@ -138,6 +145,7 @@
       assetById,
       abbrOf,
       scenarioId,
+      { valueByPlayerId: playerValueById, valueByAssetId: assetValueById, statLineByPlayerId },
     )}
     <article class="trade-counter-card">
       <div class="trade-counter-head">
@@ -154,7 +162,16 @@
         </div>
       </div>
       <strong class="trade-counter-summary">{counter.summary}</strong>
-      <HotSeatTradePackage sent={lines.sent} received={lines.received} compact />
+      <HotSeatTradePackage
+        sent={lines.sent}
+        received={lines.received}
+        compact
+        sentTeam={teamById.get(run.userTeamId) ?? null}
+        receivedTeam={lines.receivedFromTeamId !== null
+          ? (teamById.get(lines.receivedFromTeamId as FranchiseId) ?? null)
+          : null}
+        seasonKey={run.seasonKey}
+      />
       <HotSeatTradeCapLines lines={capLinesOf(counter.proposal)} {scenarioId} />
       <div class="trade-counter-actions">
         <Button size="sm" tone="primary" onclick={() => onLoad(counter)}>Load into builder</Button>

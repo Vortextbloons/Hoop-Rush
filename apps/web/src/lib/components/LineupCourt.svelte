@@ -2,6 +2,7 @@
   lang="ts"
   generics="T extends Pick<PeakPlayerSeason, 'playerId' | 'displayName' | 'firstName' | 'lastName' | 'playerExternalId' | 'altIds'>"
 >
+  import Button from '#lib/components/ui/Button.svelte';
   import type { HoopRushManifest, PeakPlayerSeason } from '@hoop-rush/data-contracts';
   import PlayerPortrait from './basketball/PlayerPortrait.svelte';
   import IconButton from './ui/IconButton.svelte';
@@ -83,8 +84,8 @@
         {@const player = slots[index] ?? null}
         {#if player}
           <span class="relative block">
-            <button
-              type="button"
+            <Button
+              variant="surface"
               aria-label={`Move ${player.displayName} to another position`}
               onclick={() => onmove(player)}
               class="block h-14 w-14 rounded-full border-[3px] border-white/90 bg-[#20242c] shadow-[0_6px_16px_rgba(35,19,5,0.3)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring lg:h-16 lg:w-16"
@@ -95,7 +96,7 @@
                 size="court"
                 fallbackInitials={player.firstName[0]! + player.lastName[0]!}
               />
-            </button>
+            </Button>
             <span
               class="absolute top-[-4px] left-[-6px] rounded bg-primary px-1 py-px font-mono text-[11px] font-bold text-primary-foreground"
             >

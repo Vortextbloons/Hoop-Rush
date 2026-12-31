@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { Dialog } from 'bits-ui';
   import type { HotSeatAutomationSettings, HotSeatState } from '@hoop-rush/data-contracts';
   import { hotSeatAutomationSettingsOf } from '@hoop-rush/engine';
@@ -19,6 +19,7 @@
   } from '#lib/device-capabilities.js';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
+  import TogglePill from '#lib/components/ui/TogglePill.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import { themeVarsForScenario, variantOfRun } from './hot-seat-presentation.js';
@@ -136,7 +137,7 @@
     },
   ];
 
-  let draft = $state<HotSeatAutomationSettings>(hotSeatAutomationSettingsOf(run));
+  let draft = $state<HotSeatAutomationSettings>(untrack(() => hotSeatAutomationSettingsOf(run)));
   let syncedRevision = $state<number | null>(null);
   let liteActive = $state(false);
 
@@ -238,11 +239,16 @@
 
     <section class="automation-section" aria-labelledby="automation-season-heading">
       <div class="automation-section-head">
-        <span class="automation-section-kicker">
+        <span
+          class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase"
+        >
           <CalendarDays size={14} aria-hidden="true" />
           Season &amp; game day
         </span>
-        <h3 id="automation-season-heading" class="automation-section-title">
+        <h3
+          id="automation-season-heading"
+          class="automation-section-title m-0 font-extrabold leading-none uppercase"
+        >
           Let staff run the docket
         </h3>
         <p class="automation-section-desc">
@@ -270,17 +276,15 @@
               {/if}
               <span>{row.description}</span>
             </span>
-            <button
-              type="button"
-              role="switch"
-              class="automation-switch"
-              aria-checked={draft[row.key]}
+            <TogglePill
+              class="w-16 shrink-0 justify-center"
+              active={draft[row.key]}
               aria-label={`${row.label}: ${draft[row.key] ? 'on' : 'off'}`}
               disabled={controller.busy}
               onclick={() => toggle(row.key)}
             >
-              <span class="automation-switch-knob" aria-hidden="true"></span>
-            </button>
+              {draft[row.key] ? 'On' : 'Off'}</TogglePill
+            >
           </li>
         {/each}
       </ul>
@@ -288,11 +292,16 @@
 
     <section class="automation-section" aria-labelledby="automation-offseason-heading">
       <div class="automation-section-head">
-        <span class="automation-section-kicker">
+        <span
+          class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase"
+        >
           <ClipboardList size={14} aria-hidden="true" />
           Offseason office
         </span>
-        <h3 id="automation-offseason-heading" class="automation-section-title">
+        <h3
+          id="automation-offseason-heading"
+          class="automation-section-title m-0 font-extrabold leading-none uppercase"
+        >
           Let staff run the desk
         </h3>
         <p class="automation-section-desc">
@@ -313,17 +322,15 @@
                   : row.description}
               </span>
             </span>
-            <button
-              type="button"
-              role="switch"
-              class="automation-switch"
-              aria-checked={nextSeasonLocked ? false : draft[row.key]}
+            <TogglePill
+              class="w-16 shrink-0 justify-center"
+              active={nextSeasonLocked ? false : draft[row.key]}
               aria-label={`${row.label}: ${nextSeasonLocked ? 'unavailable for Historical runs' : draft[row.key] ? 'on' : 'off'}`}
               disabled={controller.busy || nextSeasonLocked}
               onclick={() => toggle(row.key)}
             >
-              <span class="automation-switch-knob" aria-hidden="true"></span>
-            </button>
+              {!nextSeasonLocked && draft[row.key] ? 'On' : 'Off'}</TogglePill
+            >
           </li>
         {/each}
       </ul>
@@ -331,36 +338,42 @@
 
     <section class="automation-section" aria-labelledby="automation-trade-heading">
       <div class="automation-section-head">
-        <span class="automation-section-kicker">
+        <span
+          class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase"
+        >
           <Handshake size={14} aria-hidden="true" />
           Trade desk
         </span>
-        <h3 id="automation-trade-heading" class="automation-section-title">Incoming offers</h3>
+        <h3
+          id="automation-trade-heading"
+          class="automation-section-title m-0 font-extrabold leading-none uppercase"
+        >
+          Incoming offers
+        </h3>
         <p class="automation-section-desc">
           Staff never accept trades. Offers they decline stay in the Trade Room log with a reason.
         </p>
       </div>
 
-      <div class="automation-policy-grid" role="radiogroup" aria-label="Incoming offer policy">
+      <fieldset class="automation-list" disabled={controller.busy}>
+        <legend class="sr-only">Incoming offer policy</legend>
         {#each offerPolicies as option (option.value)}
-          {@const selected = draft.incomingOffers === option.value}
-          <button
-            type="button"
-            role="radio"
-            class="automation-policy"
-            aria-checked={selected}
-            data-selected={selected ? 'true' : undefined}
-            disabled={controller.busy}
-            onclick={() => void apply({ incomingOffers: option.value })}
-          >
-            <span class="automation-policy-dot" aria-hidden="true"></span>
-            <span class="automation-policy-copy">
+          <label class="automation-row cursor-pointer">
+            <span class="automation-row-copy">
               <strong>{option.label}</strong>
               <span>{option.description}</span>
             </span>
-          </button>
+            <input
+              type="radio"
+              name="incomingOffers"
+              value={option.value}
+              class="size-5 shrink-0 accent-[var(--hs-select)]"
+              checked={draft.incomingOffers === option.value}
+              onchange={() => void apply({ incomingOffers: option.value })}
+            />
+          </label>
         {/each}
-      </div>
+      </fieldset>
 
       <ul class="automation-list">
         <li class="automation-row">
@@ -371,28 +384,33 @@
               clocks tick.
             </span>
           </span>
-          <button
-            type="button"
-            role="switch"
-            class="automation-switch"
-            aria-checked={draft.pauseOnLiveOffer}
+          <TogglePill
+            class="w-16 shrink-0 justify-center"
+            active={draft.pauseOnLiveOffer}
             aria-label={`Pause sim for live offers: ${draft.pauseOnLiveOffer ? 'on' : 'off'}`}
             disabled={controller.busy}
             onclick={() => void apply({ pauseOnLiveOffer: !draft.pauseOnLiveOffer })}
           >
-            <span class="automation-switch-knob" aria-hidden="true"></span>
-          </button>
+            {draft.pauseOnLiveOffer ? 'On' : 'Off'}</TogglePill
+          >
         </li>
       </ul>
     </section>
 
     <section class="automation-section" aria-labelledby="automation-display-heading">
       <div class="automation-section-head">
-        <span class="automation-section-kicker">
+        <span
+          class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase"
+        >
           <Monitor size={14} aria-hidden="true" />
           Display
         </span>
-        <h3 id="automation-display-heading" class="automation-section-title">This device</h3>
+        <h3
+          id="automation-display-heading"
+          class="automation-section-title m-0 font-extrabold leading-none uppercase"
+        >
+          This device
+        </h3>
         <p class="automation-section-desc">
           Local presentation preferences. They stay on this device instead of the franchise save.
         </p>
@@ -404,16 +422,14 @@
             <strong>Lite mode</strong>
             <span>Reduces heavy visual effects for lower-end devices. Saved on this device.</span>
           </span>
-          <button
-            type="button"
-            role="switch"
-            class="automation-switch"
-            aria-checked={liteActive}
+          <TogglePill
+            class="w-16 shrink-0 justify-center"
+            active={liteActive}
             aria-label={`Lite mode: ${liteActive ? 'on' : 'off'}`}
             onclick={toggleLiteMode}
           >
-            <span class="automation-switch-knob" aria-hidden="true"></span>
-          </button>
+            {liteActive ? 'On' : 'Off'}</TogglePill
+          >
         </li>
       </ul>
     </section>
@@ -520,23 +536,14 @@
   }
 
   .automation-section-kicker {
-    display: inline-flex;
-    align-items: center;
     gap: 0.35rem;
     color: var(--hs-rim-text, var(--hs-select, #ffda46));
-    font-size: 0.65rem;
-    font-weight: 800;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .automation-section-title {
-    margin: 0;
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: 1.35rem;
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
     color: var(--hs-ink, #f3f1eb);
   }
 
@@ -574,7 +581,7 @@
 
   .automation-row-copy strong {
     color: var(--hs-ink, #f3f1eb);
-    font-size: 0.8rem;
+    font-size: var(--hs-text-body);
     font-weight: 700;
     line-height: 1.25;
   }
@@ -587,119 +594,7 @@
 
   .automation-row-copy span {
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.72rem;
-    line-height: 1.42;
-  }
-
-  .automation-switch {
-    position: relative;
-    flex: none;
-    width: 2.5rem;
-    height: 1.45rem;
-    margin-top: 0.1rem;
-    padding: 0;
-    border: 1px solid var(--hs-line-strong, rgb(243 241 235 / 0.24));
-    border-radius: 999px;
-    background: var(--hs-surface-2, rgb(255 255 255 / 0.08));
-    cursor: pointer;
-    transition:
-      background-color 140ms ease,
-      border-color 140ms ease;
-  }
-
-  .automation-switch[aria-checked='true'] {
-    border-color: color-mix(in oklab, var(--hs-select, #ffda46) 70%, transparent);
-    background: color-mix(in oklab, var(--hs-select, #ffda46) 42%, #12161f);
-  }
-
-  .automation-switch:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  .automation-switch:focus-visible,
-  .automation-policy:focus-visible {
-    outline: 2px solid var(--hs-select, #ffda46);
-    outline-offset: 2px;
-  }
-
-  .automation-switch-knob {
-    position: absolute;
-    top: 50%;
-    left: 0.16rem;
-    width: 1rem;
-    height: 1rem;
-    border-radius: 999px;
-    background: var(--hs-ink, #f3f1eb);
-    transform: translateY(-50%);
-    transition: transform 140ms ease;
-  }
-
-  .automation-switch[aria-checked='true'] .automation-switch-knob {
-    transform: translate(1.02rem, -50%);
-    background: var(--hs-select-ink, #090b0f);
-  }
-
-  .automation-policy-grid {
-    display: grid;
-    gap: 0.4rem;
-  }
-
-  .automation-policy {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.55rem;
-    width: 100%;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.1));
-    border-radius: 0.4rem;
-    background: rgb(255 255 255 / 0.025);
-    color: var(--hs-ink, #f3f1eb);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .automation-policy[data-selected='true'] {
-    border-color: color-mix(in oklab, var(--hs-select, #ffda46) 62%, transparent);
-    background: color-mix(in oklab, var(--hs-select, #ffda46) 10%, #0f131b);
-  }
-
-  .automation-policy:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
-
-  .automation-policy-dot {
-    flex: none;
-    width: 0.8rem;
-    height: 0.8rem;
-    margin-top: 0.18rem;
-    border: 1.5px solid var(--hs-line-strong, rgb(243 241 235 / 0.28));
-    border-radius: 999px;
-    background: transparent;
-  }
-
-  .automation-policy[data-selected='true'] .automation-policy-dot {
-    border-color: var(--hs-select, #ffda46);
-    background: var(--hs-select, #ffda46);
-    box-shadow: inset 0 0 0 2px #10141c;
-  }
-
-  .automation-policy-copy {
-    display: grid;
-    gap: 0.1rem;
-    min-width: 0;
-  }
-
-  .automation-policy-copy strong {
-    font-size: 0.8rem;
-    font-weight: 700;
-    line-height: 1.25;
-  }
-
-  .automation-policy-copy span {
-    color: var(--hs-muted, #a8b0be);
-    font-size: 0.72rem;
+    font-size: var(--hs-text-ui);
     line-height: 1.42;
   }
 
@@ -710,19 +605,5 @@
   .automation-save-hint {
     color: var(--hs-muted, #a8b0be);
     font-size: 0.7rem;
-  }
-
-  @media (max-width: 480px) {
-    .automation-row-copy span,
-    .automation-policy-copy span {
-      font-size: 0.7rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .automation-switch,
-    .automation-switch-knob {
-      transition: none;
-    }
   }
 </style>

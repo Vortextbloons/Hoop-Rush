@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
   import { buildHotSeatPowerBoard } from '@hoop-rush/engine';
   import { ChevronRight } from '@lucide/svelte';
@@ -97,8 +98,8 @@
   {@const odds = oddsByTeam.get(row.teamId)}
   {@const streak = streakLabel(row.streak)}
   <li>
-    <button
-      type="button"
+    <Button
+      variant="surface"
       class="hs-power-row"
       data-user={row.teamId === run.userTeamId ? 'true' : undefined}
       data-pinned={pinned ? 'true' : undefined}
@@ -108,7 +109,10 @@
       onclick={() => onTeamSelect(row.teamId)}
     >
       <span class="hs-card-top">
-        <span class="hs-rank" data-medal={row.rank <= 3 ? String(row.rank) : undefined}>
+        <span
+          class="hs-rank grid place-items-center rounded-full text-[var(--hs-muted)] font-display hs-type-subhead font-extrabold tabular-nums"
+          data-medal={row.rank <= 3 ? String(row.rank) : undefined}
+        >
           {row.rank}
         </span>
 
@@ -124,7 +128,7 @@
           <span class="hs-power-name">
             <strong>{row.displayName}</strong>
             {#if row.teamId === run.userTeamId}
-              <span class="hs-power-you">You</span>
+              <span class="hs-power-you flex-none rounded-full font-extrabold uppercase">You</span>
             {/if}
           </span>
           <span class="hs-meta-wide">
@@ -132,11 +136,11 @@
               · <span data-streak={row.streak > 0 ? 'win' : 'loss'}>{streak}</span>
             {/if}
           </span>
-          <span class="hs-meta-narrow">
+          <span class="hs-meta-narrow text-[var(--hs-muted)] hs-type-ui tabular-nums">
             {row.abbreviation} · {recordLabel(row.wins, row.losses)} · L10 {row.last10Wins}–{row.last10Losses}
             · {signed(row.pointDifferentialPerGame)}/game
           </span>
-          <span class="hs-meta-narrow">
+          <span class="hs-meta-narrow text-[var(--hs-muted)] hs-type-ui tabular-nums">
             {#if odds !== undefined}
               Proj {recordLabel(odds.projectedWins, odds.projectedLosses)} ·
             {/if}
@@ -180,8 +184,10 @@
       <span class="hs-card-readouts">
         <span class="hs-readout hs-readout-power">
           <span class="hs-readout-top">
-            <span class="hs-readout-label">PWR</span>
-            <strong class="hs-power-score">{row.powerScore.toFixed(1)}</strong>
+            <span class="hs-readout-label flex-none text-[var(--hs-dim)] font-extrabold">PWR</span>
+            <strong class="hs-power-score font-display font-extrabold tabular-nums"
+              >{row.powerScore.toFixed(1)}</strong
+            >
           </span>
           <span class="hs-meter hs-meter-power" aria-hidden="true">
             <i style:width={`${String(Math.round(row.powerScore))}%`}></i>
@@ -193,12 +199,14 @@
           data-tone={odds === undefined ? 'neutral' : oddsTone(odds.playoffOdds)}
         >
           <span class="hs-readout-top">
-            <span class="hs-readout-label">PO</span>
-            <strong class="hs-odds-value">
+            <span class="hs-readout-label flex-none text-[var(--hs-dim)] font-extrabold">PO</span>
+            <strong class="hs-odds-value font-display font-extrabold tabular-nums">
               {odds === undefined ? '—' : oddsLabel(odds.playoffOdds)}
             </strong>
             {#if odds !== undefined}
-              <span class="hs-odds-proj">
+              <span
+                class="hs-odds-proj text-[var(--hs-muted)] font-mono hs-type-label tabular-nums whitespace-nowrap"
+              >
                 proj {recordLabel(odds.projectedWins, odds.projectedLosses)}
               </span>
             {/if}
@@ -208,7 +216,7 @@
           </span>
         </span>
       </span>
-    </button>
+    </Button>
   </li>
 {/snippet}
 
@@ -224,8 +232,8 @@
     {/snippet}
 
     {#if userRow !== null && userOdds !== null}
-      <button
-        type="button"
+      <Button
+        variant="surface"
         class="hs-you-strip"
         style={`--team-primary:${teamColorsOf(userRow.teamId).primary}`}
         aria-label={`Open your team sheet, ${userRow.displayName}, power rank ${String(userRow.rank)}, playoff odds ${oddsLabel(userOdds.playoffOdds)}`}
@@ -244,13 +252,17 @@
           />
         </span>
         <span class="hs-you-id">
-          <span class="hs-you-kicker">Your franchise · Power #{userRow.rank}</span>
-          <strong class="hs-you-name">
+          <span class="hs-you-kicker font-mono hs-type-micro font-bold uppercase"
+            >Your franchise · Power #{userRow.rank}</span
+          >
+          <strong
+            class="hs-you-name flex flex-wrap items-center gap-2 overflow-hidden font-display font-extrabold uppercase"
+          >
             #{userRow.rank}
             {userRow.displayName}
-            <span class="hs-power-you">You</span>
+            <span class="hs-power-you flex-none rounded-full font-extrabold uppercase">You</span>
           </strong>
-          <span class="hs-you-meta">
+          <span class="hs-you-meta text-[var(--hs-muted)] hs-type-ui tabular-nums">
             {recordLabel(userRow.wins, userRow.losses)} · L10 {userRow.last10Wins}–{userRow.last10Losses}
             · {signed(userRow.pointDifferentialPerGame)}/game · {conferenceLabel(
               userRow.conference,
@@ -261,36 +273,52 @@
         </span>
         <span class="hs-you-readouts">
           <span class="hs-you-readout">
-            <span class="hs-you-readout-label">Power</span>
+            <span
+              class="hs-you-readout-label text-[var(--hs-dim)] hs-type-micro font-extrabold uppercase"
+              >Power</span
+            >
             <strong>{userRow.powerScore.toFixed(1)}</strong>
-            <span class="hs-you-readout-sub">{userRow.tierLabel}</span>
+            <span class="text-[var(--hs-muted)] hs-type-label tabular-nums"
+              >{userRow.tierLabel}</span
+            >
           </span>
           <span class="hs-you-divider" aria-hidden="true"></span>
           <span class="hs-you-readout" data-tone={oddsTone(userOdds.playoffOdds)}>
-            <span class="hs-you-readout-label">Playoff odds</span>
+            <span
+              class="hs-you-readout-label text-[var(--hs-dim)] hs-type-micro font-extrabold uppercase"
+              >Playoff odds</span
+            >
             <strong>{oddsLabel(userOdds.playoffOdds)}</strong>
-            <span class="hs-you-readout-sub">
+            <span class="text-[var(--hs-muted)] hs-type-label tabular-nums">
               proj {recordLabel(userOdds.projectedWins, userOdds.projectedLosses)}
             </span>
           </span>
         </span>
         <ChevronRight size={20} class="hs-row-chevron" aria-hidden="true" />
-      </button>
+      </Button>
     {/if}
 
     <div class="hs-power-cols">
       {#each [{ key: 'east', label: 'Eastern Conference', rows: eastRows }, { key: 'west', label: 'Western Conference', rows: westRows }] as conf (conf.key)}
         <section class="hs-conf-col" aria-label={`${conf.label} power rankings`}>
           <header class="hs-conf-head">
-            <h3 class="hs-conf-title">{conf.label}</h3>
-            <span class="hs-conf-count">{conf.rows.length} shown</span>
+            <h3
+              class="hs-conf-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
+            >
+              {conf.label}
+            </h3>
+            <span class="text-[var(--hs-dim)] font-mono hs-type-label tabular-nums"
+              >{conf.rows.length} shown</span
+            >
           </header>
-          <ol class="hs-power-list">
+          <ol class="hs-power-list grid m-0 p-0 list-none">
             {#each conf.rows as row, index (row.teamId)}
               {#if index === 0 || conf.rows[index - 1]?.tier !== row.tier}
                 <li class="hs-tier-band" data-tier={row.tier}>
                   <span>{row.tierLabel}</span>
-                  <span class="hs-tier-band-range">{tierRangeLabel(row.tier)}</span>
+                  <span class="text-[var(--hs-dim)] font-mono hs-type-label font-bold"
+                    >{tierRangeLabel(row.tier)}</span
+                  >
                 </li>
               {/if}
               {@render powerRow(row)}
@@ -300,7 +328,7 @@
       {/each}
     </div>
 
-    <p class="hs-power-footnote">
+    <p class="hs-power-footnote text-[var(--hs-muted)] hs-type-ui">
       {board.regularSeasonComplete
         ? 'Regular season complete — the projected records are final and seeding is locked.'
         : `${board.remainingGames.toLocaleString()} games remain. Odds and projections are simulated from roster strength and point differential — a forecast, not a guarantee.`}
@@ -314,7 +342,7 @@
   }
 
   /* --- Your-franchise strip --- */
-  .hs-you-strip {
+  :global(.hs-you-strip) {
     display: flex;
     width: 100%;
     min-width: 0;
@@ -339,10 +367,10 @@
     text-align: left;
     transition: background-color 160ms ease;
   }
-  .hs-you-strip:hover {
+  :global(.hs-you-strip:hover) {
     background-color: color-mix(in oklab, var(--team-primary) 10%, transparent);
   }
-  .hs-you-strip:focus-visible {
+  :global(.hs-you-strip:focus-visible) {
     outline: 2px solid var(--hs-rim);
     outline-offset: 2px;
   }
@@ -366,29 +394,14 @@
   }
   .hs-you-kicker {
     color: var(--hs-gold-bright);
-    font-family: var(--hs-font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
   .hs-you-name {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    overflow: hidden;
-    font-family: var(--hs-font-display);
     font-size: clamp(1.35rem, 2.6vw, 1.8rem);
-    font-weight: 800;
     line-height: 1.05;
     letter-spacing: 0.01em;
-    text-transform: uppercase;
   }
   .hs-you-meta {
-    color: var(--hs-muted);
-    font-size: 0.8rem;
-    font-variant-numeric: tabular-nums;
     line-height: 1.4;
   }
   .hs-you-readouts {
@@ -426,16 +439,7 @@
     color: var(--hs-muted);
   }
   .hs-you-readout-label {
-    color: var(--hs-dim);
-    font-size: 0.62rem;
-    font-weight: 800;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .hs-you-readout-sub {
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-variant-numeric: tabular-nums;
   }
   .hs-you-divider {
     width: 1px;
@@ -443,23 +447,11 @@
   }
 
   /* --- Controls --- */
-  .hs-power-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin: 0 0 0.65rem;
-  }
   /* --- Rows --- */
-  .hs-power-list {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
   .hs-power-list li {
     min-width: 0;
   }
-  .hs-power-row {
+  :global(.hs-power-row) {
     display: grid;
     grid-template-columns:
       2.75rem 2.7rem minmax(11rem, 1.35fr) 5.75rem 6.75rem 7.25rem 8rem minmax(9.5rem, 1fr)
@@ -482,26 +474,26 @@
     touch-action: manipulation;
     transition: background-color 160ms ease;
   }
-  .hs-power-row:hover {
+  :global(.hs-power-row:hover) {
     background: color-mix(in oklab, var(--team-primary) 9%, transparent);
   }
-  .hs-power-row:focus-visible {
+  :global(.hs-power-row:focus-visible) {
     outline: 2px solid var(--hs-rim);
     outline-offset: -2px;
   }
-  .hs-power-row[data-user='true'] {
+  :global(.hs-power-row[data-user='true']) {
     border-left-color: var(--team-primary);
     background: color-mix(in oklab, var(--hs-select) 10%, transparent);
   }
-  .hs-power-row[data-pinned='true'] {
+  :global(.hs-power-row[data-pinned='true']) {
     border-top: 1px solid var(--hs-line);
     background: rgb(243 241 235 / 0.045);
   }
-  .hs-power-row[data-user='true'][data-pinned='true'] {
+  :global(.hs-power-row[data-user='true'][data-pinned='true']) {
     background: color-mix(in oklab, var(--hs-select) 14%, transparent);
   }
-  .hs-power-row:hover :global(.hs-row-chevron),
-  .hs-you-strip:hover :global(.hs-row-chevron) {
+  :global(.hs-power-row:hover) :global(.hs-row-chevron),
+  :global(.hs-you-strip:hover) :global(.hs-row-chevron) {
     color: var(--hs-ink);
     transform: translateX(2px);
   }
@@ -514,20 +506,12 @@
 
   /* Rank medallion */
   .hs-rank {
-    display: grid;
     grid-area: rank;
-    place-items: center;
     width: 2.35rem;
     height: 2.35rem;
     margin: 0 auto;
     border: 1px solid var(--hs-line-strong);
-    border-radius: 999px;
     background: var(--hs-surface-well);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
   }
   .hs-rank[data-medal='1'] {
     border-color: rgb(245 197 66 / 0.65);
@@ -579,26 +563,19 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hs-power-row[data-user='true'] .hs-power-name strong {
+  :global(.hs-power-row[data-user='true']) .hs-power-name strong {
     color: var(--hs-rim-text);
     font-weight: 800;
   }
   .hs-power-you {
-    flex: none;
     padding: 0.1rem 0.4rem;
-    border-radius: 999px;
     background: var(--hs-select);
     color: var(--hs-select-ink);
     font-size: 0.58rem;
-    font-weight: 800;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
   .hs-meta-wide,
   .hs-meta-narrow {
-    color: var(--hs-muted);
-    font-size: 0.76rem;
-    font-variant-numeric: tabular-nums;
     line-height: 1.35;
   }
   .hs-meta-wide span[data-streak='win'] {
@@ -652,7 +629,7 @@
   .hs-col-tier {
     grid-area: tier;
   }
-  .hs-power-row .hs-row-chevron {
+  :global(.hs-power-row .hs-row-chevron) {
     grid-area: chev;
     justify-self: end;
   }
@@ -678,23 +655,14 @@
   }
   .hs-readout-label {
     display: none;
-    flex: none;
-    color: var(--hs-dim);
     font-size: 0.58rem;
-    font-weight: 800;
     letter-spacing: 0.06em;
   }
   .hs-power-score {
-    font-family: var(--hs-font-display);
     font-size: 1.65rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
   }
   .hs-odds-value {
-    font-family: var(--hs-font-display);
     font-size: 1.4rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
   }
   .hs-readout-odds[data-tone='positive'] .hs-odds-value {
     color: var(--hs-good);
@@ -713,11 +681,6 @@
   }
   .hs-odds-proj {
     margin-left: auto;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.7rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
   .hs-odds-seed-label {
     color: var(--hs-dim);
@@ -788,43 +751,15 @@
   .hs-tier-band[data-tier='lottery'] {
     color: var(--hs-muted);
   }
-  .hs-tier-band-range {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-  }
-
-  .hs-power-pin-sep {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    margin-top: 0.35rem;
-    padding: 0.55rem 0.6rem 0.1rem;
-    color: var(--hs-gold-bright);
-    font-size: 0.66rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .hs-power-pin-sep::before,
-  .hs-power-pin-sep::after {
-    height: 1px;
-    flex: 1;
-    background: var(--hs-line);
-    content: '';
-  }
 
   .hs-power-footnote {
     margin: 0.9rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.78rem;
     line-height: 1.5;
   }
 
   /* --- Mid widths: drop Form + Tier columns (tier word stays in the meta line) --- */
   @media (max-width: 1100px) {
-    .hs-power-row {
+    :global(.hs-power-row) {
       grid-template-columns: 2.5rem minmax(8.5rem, 1fr) 4.75rem 7rem minmax(8rem, 1fr) 1rem;
       grid-template-areas: 'rank team record power odds chev';
     }
@@ -838,10 +773,7 @@
 
   /* --- Mobile: rank + logo + identity, with PWR / PO bars stacked on the right --- */
   @media (max-width: 700px) {
-    .hs-power-controls :global(.ui-segmented) {
-      flex: 1 1 10rem;
-    }
-    .hs-power-row {
+    :global(.hs-power-row) {
       grid-template-columns: 2rem 2.2rem minmax(0, 1fr) minmax(7.5rem, 38%);
       grid-template-rows: auto auto;
       grid-template-areas:
@@ -879,7 +811,7 @@
     .hs-col-record,
     .hs-col-form,
     .hs-col-tier,
-    .hs-power-row .hs-row-chevron {
+    :global(.hs-power-row .hs-row-chevron) {
       display: none;
     }
     .hs-readout {
@@ -913,7 +845,7 @@
     .hs-meter {
       height: 0.34rem;
     }
-    .hs-you-strip {
+    :global(.hs-you-strip) {
       gap: 0.65rem;
       padding: 0.75rem 0.8rem;
     }
@@ -932,8 +864,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hs-power-row,
-    .hs-you-strip,
+    :global(.hs-power-row),
+    :global(.hs-you-strip),
     .hs-meter i,
     :global(.hs-row-chevron) {
       transition: none;
@@ -967,19 +899,8 @@
     padding: 0 0.15rem;
   }
   .hs-conf-title {
-    margin: 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.3rem;
-    font-weight: 800;
     letter-spacing: 0.02em;
-    text-transform: uppercase;
-  }
-  .hs-conf-count {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
   }
   .hs-power-list {
     gap: 0.55rem;
@@ -987,7 +908,7 @@
   .hs-tier-band {
     padding: 0.45rem 0.15rem 0;
   }
-  .hs-power-row {
+  :global(.hs-power-row) {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -1008,7 +929,7 @@
       inset 0 1px 0 rgb(255 255 255 / 0.055),
       0 14px 30px -24px rgb(0 0 0 / 0.94);
   }
-  .hs-power-row:hover {
+  :global(.hs-power-row:hover) {
     border-color: color-mix(in oklab, var(--team-primary) 55%, var(--hs-line));
     background:
       radial-gradient(
@@ -1018,7 +939,7 @@
       ),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
   }
-  .hs-power-row[data-user='true'] {
+  :global(.hs-power-row[data-user='true']) {
     border-left-color: var(--team-primary);
     background:
       radial-gradient(
@@ -1099,7 +1020,7 @@
   }
   /* Spread the card's rows edge-to-edge so wide cards don't strand their
      content in a left cluster with voids on both sides. */
-  .hs-power-row {
+  :global(.hs-power-row) {
     gap: 0.6rem;
     padding: 0.85rem 1rem;
   }

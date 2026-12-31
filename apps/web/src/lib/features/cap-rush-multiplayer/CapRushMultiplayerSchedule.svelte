@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type {
     CapRushMultiplayerSeatId,
     CapRushMultiplayerState,
@@ -114,16 +115,16 @@
                   {cell.won ? 'W' : 'L'}
                   {cell.pointsFor}–{cell.pointsAgainst}
                 </span>
-                <button
-                  type="button"
-                  class="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold outline-none
-                    focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                <Button
+                  tone="secondary"
+                  size="sm"
+                  class="min-h-11 px-2.5 text-xs"
                   disabled={busy}
                   aria-label={`Review game ${cell.slot} against ${teamName(cell.opponentId)}`}
                   onclick={() => onreviewgame(cell.gameId)}
                 >
                   Review
-                </button>
+                </Button>
               </span>
             </li>
           {/each}

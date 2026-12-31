@@ -108,17 +108,23 @@
               · Ungraded
             {/if}
           </p>
-          <h2 class="hs-stakes-mandate-title">{run.header.ownerMandate.label}</h2>
+          <h2 class="hs-stakes-mandate-title m-0 text-[var(--hs-ink)] font-display font-extrabold">
+            {run.header.ownerMandate.label}
+          </h2>
         </div>
         {#if standingsRow !== null}
           <Badge tone="neutral" class="shrink-0">{confLabel} #{standingsRow.seed}</Badge>
         {/if}
       </div>
 
-      <p class="hs-stakes-desc">{run.header.ownerMandate.description}</p>
+      <p class="hs-stakes-desc m-0 text-[var(--hs-muted)] hs-type-ui">
+        {run.header.ownerMandate.description}
+      </p>
 
       <div class="hs-stakes-progress">
-        <div class="hs-stakes-progress-head">
+        <div
+          class="hs-stakes-progress-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label font-semibold"
+        >
           <span>{progress.label}</span>
           <strong class="hs-score-lg text-[var(--hs-ink)]">
             {progress.current}<small> / {progress.target} {progress.unit}</small>
@@ -167,7 +173,7 @@
         >
           <ul class="m-0 grid list-none gap-2 p-0">
             {#each requirements as req (req.id)}
-              <li class="flex items-start gap-2 text-[0.78rem] leading-snug">
+              <li class="flex items-start gap-2 hs-type-ui leading-snug">
                 {#if req.met}
                   <CheckCircle2
                     size={14}
@@ -198,13 +204,15 @@
           <p class="hs-label text-[var(--hs-rim-text)]">
             {team.displayName} · {clockLabelForRun(run, variant)}
           </p>
-          <h2 class="hs-stakes-mandate-title">{briefing.title}</h2>
+          <h2 class="hs-stakes-mandate-title m-0 text-[var(--hs-ink)] font-display font-extrabold">
+            {briefing.title}
+          </h2>
         </div>
         {#if standingsRow !== null}
           <Badge tone="neutral" class="shrink-0">{confLabel} #{standingsRow.seed}</Badge>
         {/if}
       </div>
-      <p class="hs-stakes-desc">{briefing.copy}</p>
+      <p class="hs-stakes-desc m-0 text-[var(--hs-muted)] hs-type-ui">{briefing.copy}</p>
       {#if variant === 'historical'}
         <div class="hs-stakes-callout" role="note">
           <AlertTriangle size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
@@ -218,9 +226,12 @@
   {/if}
 
   <section class="hs-stakes-section hs-stakes-core hs-deck-band" aria-label={core.label}>
-    <div class="hs-stakes-section-head">
+    <div class="hs-stakes-section-head flex items-center justify-between gap-2">
       <p class="hs-label">{core.label}</p>
-      <span class="hs-stakes-section-tag">{core.cards.length} key</span>
+      <span
+        class="hs-stakes-section-tag text-[var(--hs-muted)] hs-type-label font-semibold leading-none"
+        >{core.cards.length} key</span
+      >
     </div>
     <div class="grid gap-2">
       {#each core.cards as member (member.name)}
@@ -245,9 +256,14 @@
             />
           </div>
           <div class="min-w-0 flex-1">
-            <strong class="hs-stakes-player-name" title={member.name}>{member.name}</strong>
+            <strong
+              class="hs-stakes-player-name min-w-0 text-[var(--hs-ink)] hs-type-body font-bold truncate"
+              title={member.name}>{member.name}</strong
+            >
             {#if member.onTeam && member.player !== null}
-              <span class="hs-stakes-player-meta">
+              <span
+                class="hs-stakes-player-meta inline-flex items-center text-[var(--hs-muted)] hs-type-label tabular-nums"
+              >
                 <span
                   class="hs-mood-dot"
                   style:background={moodDotColor(member.player.starPatience)}
@@ -259,7 +275,7 @@
             {:else}
               <span
                 class={[
-                  'block text-[0.72rem] font-semibold',
+                  'block hs-type-label font-semibold',
                   core.mandatory ? 'text-[var(--hs-bad)]' : 'text-[var(--hs-muted)]',
                 ]}
               >
@@ -278,7 +294,7 @@
   </section>
 
   <section class="hs-stakes-section hs-stakes-form hs-deck-band" aria-label="Recent form">
-    <div class="hs-stakes-section-head">
+    <div class="hs-stakes-section-head flex items-center justify-between gap-2">
       <span class="hs-label">Form · Last {form.results.length}</span>
       {#if form.streak >= 3}
         <Badge tone="positive">
@@ -291,14 +307,21 @@
     </div>
 
     {#if form.results.length === 0}
-      <p class="hs-form-empty">No regular-season games yet — form appears after tip-off.</p>
+      <p class="hs-form-empty m-0 text-[var(--hs-muted)] hs-type-ui">
+        No regular-season games yet — form appears after tip-off.
+      </p>
     {:else}
       <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <strong class="hs-score-xl text-[var(--hs-ink)]">
           {form.wins}–{form.losses}
-          <small class="hs-form-record-note">last {form.results.length}</small>
+          <small class="hs-form-record-note text-[var(--hs-muted)] hs-type-label font-semibold"
+            >last {form.results.length}</small
+          >
         </strong>
-        <span class="hs-form-margin" data-negative={form.avgMargin < 0 ? 'true' : undefined}>
+        <span
+          class="hs-form-margin font-mono hs-type-ui font-bold tabular-nums"
+          data-negative={form.avgMargin < 0 ? 'true' : undefined}
+        >
           {form.avgMargin >= 0 ? '+' : '−'}{Math.abs(form.avgMargin).toFixed(1)} avg margin
         </span>
       </div>
@@ -317,7 +340,7 @@
           </span>
         {/each}
       </div>
-      <p class="hs-form-splits">
+      <p class="hs-form-splits m-0 text-[var(--hs-muted)] font-mono hs-type-label">
         Home <strong>{form.homeSplit}</strong>
         <span aria-hidden="true">·</span>
         Away <strong>{form.awaySplit}</strong>
@@ -371,20 +394,13 @@
   }
 
   .hs-stakes-mandate-title {
-    margin: 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.35rem, 1.75vw, 1.68rem);
-    font-weight: 800;
     line-height: 0.94;
     letter-spacing: 0.005em;
     text-wrap: balance;
   }
 
   .hs-stakes-desc {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.79rem;
     line-height: 1.5;
   }
 
@@ -398,13 +414,6 @@
   }
 
   .hs-stakes-progress-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
-    font-weight: 600;
     line-height: 1.2;
   }
 
@@ -459,20 +468,6 @@
     padding: 0 0.62rem 0.62rem;
   }
 
-  .hs-stakes-section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .hs-stakes-section-tag {
-    color: var(--hs-muted);
-    font-size: 0.7rem;
-    font-weight: 600;
-    line-height: 1;
-  }
-
   .hs-stakes-core-card {
     display: flex;
     min-width: 0;
@@ -507,26 +502,14 @@
 
   .hs-stakes-player-name {
     display: block;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-size: 0.85rem;
-    font-weight: 700;
     line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .hs-stakes-player-meta {
-    display: inline-flex;
-    align-items: center;
     gap: 0.35rem;
     margin-top: 0.12rem;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
     font-weight: 500;
     line-height: 1.2;
-    font-variant-numeric: tabular-nums;
   }
 
   .hs-stakes-form {
@@ -534,26 +517,16 @@
   }
 
   .hs-form-empty {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.8rem;
     line-height: 1.45;
   }
 
   .hs-form-record-note {
-    color: var(--hs-muted);
     font-family: var(--hs-font-body);
-    font-size: 0.75rem;
-    font-weight: 600;
     letter-spacing: 0;
   }
 
   .hs-form-margin {
     color: var(--hs-rim-text);
-    font-family: var(--hs-font-mono);
-    font-size: 0.78rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
   }
 
   .hs-form-margin[data-negative='true'] {
@@ -592,13 +565,6 @@
     box-shadow:
       0 0 0 2px var(--hs-surface-1),
       0 0 0 3.5px var(--hs-select);
-  }
-
-  .hs-form-splits {
-    margin: 0;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.75rem;
   }
 
   .hs-form-splits strong {

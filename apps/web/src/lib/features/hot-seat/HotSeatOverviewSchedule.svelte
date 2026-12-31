@@ -35,7 +35,7 @@
         Record <strong>{record.wins}–{record.losses}</strong>
       </span>
       <span
-        class="hs-schedule-deadline"
+        class="hs-schedule-deadline inline-flex items-baseline rounded-full text-[var(--hs-muted)] hs-type-ui font-semibold"
         data-urgent={deadline.urgent ? 'true' : undefined}
         data-open={deadline.open ? 'true' : undefined}
       >
@@ -75,16 +75,10 @@
   }
   .hs-schedule-meta-item,
   .hs-schedule-deadline {
-    display: inline-flex;
-    align-items: baseline;
     gap: 0.3rem;
     min-height: 2rem;
     padding: 0.3rem 0.65rem;
     border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    color: var(--hs-muted);
-    font-size: 0.78rem;
-    font-weight: 600;
   }
   .hs-schedule-meta-item strong {
     color: var(--hs-ink);

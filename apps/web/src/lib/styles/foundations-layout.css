@@ -48,7 +48,7 @@
   .ui-label {
     color: var(--color-primary);
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: var(--ui-label-font-size, 0.6875rem);
     font-weight: 700;
     letter-spacing: 0.14em;
     line-height: 1.4;
@@ -97,7 +97,7 @@
   .ui-section-title {
     margin: 0.2rem 0 0;
     font-family: var(--font-display);
-    font-size: 1.5rem;
+    font-size: calc(1.5rem * var(--ui-type-scale, 1));
     font-weight: 800;
     letter-spacing: -0.01em;
     line-height: 1.15;
@@ -109,11 +109,55 @@
   }
 
   .ui-section-title[data-size='sm'] {
-    font-size: 1.125rem;
+    font-size: calc(1.125rem * var(--ui-type-scale, 1));
   }
 
   .ui-section-title[data-size='lg'] {
-    font-size: 1.875rem;
+    font-size: calc(1.875rem * var(--ui-type-scale, 1));
+  }
+
+  .ui-section-title[data-size='xl'] {
+    font-size: calc(var(--ui-heading-size-xl, 2.375rem) * var(--ui-type-scale, 1));
+    line-height: 1.05;
+  }
+
+  .ui-section-title[data-size='roomy'] {
+    font-size: calc(var(--ui-heading-size-roomy, 1.35rem) * var(--ui-type-scale, 1));
+    line-height: 1.1;
+  }
+
+  .ui-section-title[data-size='dossier'] {
+    font-size: var(--ui-heading-size-dossier, 2.15rem);
+    line-height: 1;
+  }
+
+  /* Panel generous padding + dossier variant (panel base lives in
+     foundations-controls.css; layout imports after it). Dossier panels
+     stack their sections with air and scale generic type up a notch. */
+  .ui-panel[data-padding='xl'] {
+    padding: var(--ui-panel-padding-xl, 2.25rem);
+  }
+
+  .ui-panel[data-padding='roomy'] {
+    padding: var(--ui-panel-padding-roomy, 1.5rem 2rem);
+  }
+
+  .ui-panel[data-padding='dossier'] {
+    padding: var(--ui-panel-padding-dossier, 1.3rem 1.4rem);
+  }
+
+  .ui-panel[data-variant='dossier'] {
+    --ui-type-scale: 1.18;
+    --ui-label-font-size: 0.82rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-panel-gap-dossier, 1.1rem);
+  }
+
+  @media (max-width: 640px) {
+    .ui-panel[data-padding='dossier'] {
+      padding: var(--ui-panel-padding-dossier-sm, 0.75rem);
+    }
   }
 
   .ui-section-description {
@@ -231,22 +275,67 @@
 
   .ui-stat-value {
     font-family: var(--font-display);
-    font-size: 1.25rem;
+    font-size: calc(1.25rem * var(--ui-type-scale, 1));
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     line-height: 1.05;
   }
 
   .ui-stat-value[data-size='sm'] {
-    font-size: 1.125rem;
+    font-size: calc(1.125rem * var(--ui-type-scale, 1));
   }
 
   .ui-stat-value[data-size='lg'] {
-    font-size: 1.5rem;
+    font-size: calc(1.5rem * var(--ui-type-scale, 1));
   }
 
   .ui-stat-value[data-size='xl'] {
-    font-size: 2rem;
+    font-size: calc(2rem * var(--ui-type-scale, 1));
+  }
+
+  .ui-stat-value[data-size='roomy'] {
+    font-size: var(--ui-stat-value-roomy, 1.75rem);
+  }
+
+  .ui-stat-value[data-size='dossier'] {
+    font-size: var(--ui-stat-value-dossier, 2.25rem);
+  }
+
+  /* Compact tiles: dense strips (plan summaries, dev metrics) whose label,
+     value, and note all shrink together; --ui-type-scale re-grows them on
+     wide screens without per-surface overrides. */
+  .ui-stat[data-variant='compact'] {
+    gap: calc(0.12rem * var(--ui-type-scale, 1));
+  }
+
+  .ui-stat[data-variant='compact'] .ui-micro {
+    color: var(--ui-dim);
+    font-size: calc(var(--ui-stat-label-compact-size, 0.5625rem) * var(--ui-type-scale, 1));
+    letter-spacing: 0.07em;
+  }
+
+  .ui-stat[data-variant='compact'] .ui-stat-value {
+    overflow: hidden;
+    font-size: calc(var(--ui-stat-value-compact-size, 1.05rem) * var(--ui-type-scale, 1));
+    line-height: 1.08;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .ui-stat[data-variant='compact'] .ui-stat-note {
+    color: var(--ui-warn, var(--ui-accent-text));
+    font-family: var(--ui-font-mono);
+    font-size: calc(var(--ui-stat-note-compact-size, 0.5rem) * var(--ui-type-scale, 1));
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .ui-stat[data-variant='compact'][data-surface='tile'] {
+    padding: calc(0.42rem * var(--ui-type-scale, 1)) calc(0.48rem * var(--ui-type-scale, 1));
+    border-radius: var(--ui-radius-sm, 0.25rem);
   }
 
   .ui-stat-value[data-tone='muted'] {
@@ -263,6 +352,10 @@
 
   .ui-stat-value[data-tone='negative'] {
     color: var(--color-negative);
+  }
+
+  .ui-stat-value[data-tone='positive'] {
+    color: var(--color-positive);
   }
 
   .ui-stat-note {

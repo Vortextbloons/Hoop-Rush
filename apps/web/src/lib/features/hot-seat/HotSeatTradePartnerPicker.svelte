@@ -5,6 +5,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
+  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import {
     capTierLabel,
@@ -103,8 +104,8 @@
   <section class="partner-picker" aria-label={title}>
     <div class="partner-picker-top">
       {#if selectedTeam !== null && selectedColors !== null}
-        <button
-          type="button"
+        <Button
+          variant="surface"
           class="partner-current"
           aria-haspopup="dialog"
           style={`--team-primary:${selectedColors.primary};--team-secondary:${selectedColors.secondary};`}
@@ -117,7 +118,9 @@
             <span class="hs-kicker">{title}</span>
             <strong>
               {selectedTeam.displayName}
-              <span class="partner-current-abbr">{selectedTeam.abbreviation}</span>
+              <span class="partner-current-abbr hs-type-label font-bold"
+                >{selectedTeam.abbreviation}</span
+              >
             </strong>
             <span class="partner-current-meta">
               {#if teamRecords !== undefined}
@@ -135,11 +138,13 @@
               {/if}
             </span>
           </span>
-          <span class="partner-current-toggle">
+          <span
+            class="partner-current-toggle inline-flex flex-none items-center hs-type-ui font-bold"
+          >
             <span>Switch</span>
             <ChevronDown size={15} aria-hidden="true" />
           </span>
-        </button>
+        </Button>
       {:else if teams.length === 0}
         <p class="partner-picker-empty">No rival front offices are available in this franchise.</p>
       {:else}
@@ -186,29 +191,27 @@
         aria-label="Search trade partners"
       />
       {#if search !== ''}
-        <button
-          type="button"
+        <Button
+          variant="surface"
           class="partner-search-clear"
           aria-label="Clear team search"
           onclick={() => (search = '')}
         >
           <X size={13} aria-hidden="true" />
-        </button>
+        </Button>
       {/if}
     </label>
 
-    <div class="partner-conf-pills" role="group" aria-label="Filter by conference">
-      {#each ['all', 'east', 'west'] as const as conf (conf)}
-        <button
-          type="button"
-          class="partner-conf-pill"
-          aria-pressed={conference === conf}
-          onclick={() => (conference = conf)}
-        >
-          {conf === 'all' ? `All (${teams.length})` : conf === 'east' ? 'East' : 'West'}
-        </button>
-      {/each}
-    </div>
+    <SegmentedControl
+      label="Filter by conference"
+      value={conference}
+      onchange={(next) => (conference = next)}
+      options={[
+        { value: 'all', label: 'All (' + String(teams.length) + ')' },
+        { value: 'east', label: 'East' },
+        { value: 'west', label: 'West' },
+      ]}
+    />
   </div>
 
   {#if filteredTeams.length === 0}
@@ -221,8 +224,8 @@
         {@const capTier = capTierByTeamId?.get(team.teamId) ?? null}
         {@const payroll = payrollByTeamId?.get(team.teamId)}
         {@const isHot = hotTeamIds?.has(team.teamId) ?? false}
-        <button
-          type="button"
+        <Button
+          variant="surface"
           class="partner-tile"
           aria-pressed={active}
           style={`--team-primary:${colors.primary};--team-secondary:${colors.secondary};`}
@@ -264,7 +267,7 @@
               <Check size={11} strokeWidth={3.2} />
             </span>
           {/if}
-        </button>
+        </Button>
       {/each}
     </div>
   {/if}
@@ -283,7 +286,7 @@
     min-width: 0;
   }
 
-  .partner-current {
+  :global(.partner-current) {
     display: flex;
     align-items: center;
     gap: 0.75rem;
@@ -308,11 +311,11 @@
       box-shadow 140ms ease;
   }
 
-  .partner-current:hover {
+  :global(.partner-current:hover) {
     border-color: color-mix(in oklab, var(--trade-gold, #ffda46) 65%, var(--team-primary));
   }
 
-  .partner-current:focus-visible {
+  :global(.partner-current:focus-visible) {
     outline: 2px solid var(--trade-gold, #ffda46);
     outline-offset: 2px;
   }
@@ -352,8 +355,6 @@
   .partner-current-abbr {
     color: var(--hs-muted, #a8b0be);
     font-family: var(--hs-font-mono, ui-monospace, monospace);
-    font-size: 0.72rem;
-    font-weight: 700;
   }
 
   .partner-current-meta {
@@ -372,17 +373,12 @@
   }
 
   .partner-current-toggle {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
     gap: 0.3rem;
     padding: 0.38rem 0.68rem;
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
     border-radius: 0.35rem;
     background: rgb(243 241 235 / 0.06);
     color: var(--hs-ink, #f3f1eb);
-    font-size: 0.76rem;
-    font-weight: 700;
   }
 
   .partner-picker-note {
@@ -465,7 +461,7 @@
     outline: none;
   }
 
-  .partner-search-clear {
+  :global(.partner-search-clear) {
     display: grid;
     place-items: center;
     padding: 0.15rem;
@@ -474,31 +470,6 @@
     background: rgb(243 241 235 / 0.08);
     color: var(--hs-muted, #a8b0be);
     cursor: pointer;
-  }
-
-  .partner-conf-pills {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-  }
-
-  .partner-conf-pill {
-    min-height: 2rem;
-    padding: 0.28rem 0.68rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.04);
-    color: var(--hs-muted, #a8b0be);
-    font: inherit;
-    font-size: 0.72rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .partner-conf-pill[aria-pressed='true'] {
-    border-color: var(--trade-gold, #ffda46);
-    background: var(--trade-gold, #ffda46);
-    color: var(--trade-gold-ink, #090b0f);
   }
 
   .partner-grid {
@@ -512,7 +483,7 @@
     margin-top: 0.7rem;
   }
 
-  .partner-tile {
+  :global(.partner-tile) {
     position: relative;
     display: flex;
     align-items: center;
@@ -537,16 +508,16 @@
       background-color 140ms ease;
   }
 
-  .partner-tile:hover {
+  :global(.partner-tile:hover) {
     border-color: color-mix(in oklab, var(--team-primary) 55%, rgb(243 241 235 / 0.3));
   }
 
-  .partner-tile:focus-visible {
+  :global(.partner-tile:focus-visible) {
     outline: 2px solid var(--trade-gold, #ffda46);
     outline-offset: 2px;
   }
 
-  .partner-tile[aria-pressed='true'] {
+  :global(.partner-tile[aria-pressed='true']) {
     border-color: var(--trade-gold, #ffda46);
     background:
       radial-gradient(

@@ -1,8 +1,12 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import { onDestroy, type Snippet } from 'svelte';
   import { Lock, LockOpen, Minus, Plus, RefreshCw } from '@lucide/svelte';
   import type { MinutesBoardGroup, MinutesBoardRow } from '#lib/ui/player-view.js';
   import Meter from '../ui/Meter.svelte';
+  import Panel from '../ui/Panel.svelte';
+  import SectionHeading from '../ui/SectionHeading.svelte';
+  import StatTile from '../ui/StatTile.svelte';
   import PlayerPortrait from './PlayerPortrait.svelte';
   import RatingRing from './RatingRing.svelte';
   import {
@@ -137,7 +141,7 @@
 
   let holdTimeout: ReturnType<typeof setTimeout> | undefined = undefined;
   let holdInterval: ReturnType<typeof setInterval> | undefined = undefined;
-  let suppressStepClick = false;
+  let suppressUntil = 0;
 
   function clearHoldTimers(): void {
     if (holdTimeout !== undefined) {
@@ -154,10 +158,7 @@
     const wasRepeating = holdInterval !== undefined;
     clearHoldTimers();
     if (wasRepeating) {
-      suppressStepClick = true;
-      setTimeout(() => {
-        suppressStepClick = false;
-      }, MINUTES_CLICK_SUPPRESS_MS);
+      suppressUntil = performance.now() + MINUTES_CLICK_SUPPRESS_MS;
     }
   }
 
@@ -171,8 +172,8 @@
   }
 
   function handleStepClick(playerId: string, delta: number): void {
-    if (suppressStepClick) {
-      suppressStepClick = false;
+    if (performance.now() < suppressUntil) {
+      suppressUntil = 0;
       return;
     }
     stepRow(playerId, delta);
@@ -189,14 +190,13 @@
 >
   <div {@attach trackSentinel} class="min-sentinel" aria-hidden="true"></div>
 
-  <div class="min-budget">
+  <Panel as="div" padding="sm" class="min-budget">
     <div class="min-budget-head">
       <div class="min-total-row">
-        <p class="min-kicker-sr sr-only">{title}</p>
-        <p class="min-total" data-state={budgetState}>
+        <StatTile class="min-total" label={title} labelHidden size="xl" data-state={budgetState}>
           <strong>{totalMinutes}</strong>
           <span>{unitLabel}</span>
-        </p>
+        </StatTile>
         <span class="min-status-pill" data-tone={budgetTone}>
           {#if remainingMinutes === 0}
             <span class="min-status-dot" aria-hidden="true"></span>Balanced
@@ -234,8 +234,8 @@
           </span>
         {/if}
         {#if onAutoBalance !== null}
-          <button
-            type="button"
+          <Button
+            variant="surface"
             class="min-autobalance"
             data-hidden={remainingMinutes === 0 ? 'true' : undefined}
             disabled={disabled || remainingMinutes === 0}
@@ -243,7 +243,7 @@
           >
             <RefreshCw size={14} aria-hidden="true" />
             {autoBalanceLabel}
-          </button>
+          </Button>
         {/if}
       </div>
     </div>
@@ -264,7 +264,7 @@
       <div class="min-presets">{@render presets()}</div>
     {/if}
     <span class="sr-only" aria-live="polite">{announcedStatus}</span>
-  </div>
+  </Panel>
 
   <div class="min-groups">
     {#each groups as group, groupIndex (group.key)}
@@ -275,24 +275,23 @@
         data-first={isFirstGroup ? 'true' : undefined}
         aria-label={`${group.label} minutes`}
       >
-        <header class="min-group-head">
-          <div class="min-group-title-wrap">
-            <p class="min-kicker">{group.label}</p>
+        <SectionHeading level={3} size="roomy" class="min-group-head" title={group.label}>
+          {#snippet actions()}
             <span class="min-group-total">
               <strong>{groupStat?.total ?? 0}</strong><small>m</small>
               {#if budgetTotal > 0}
                 <span class="min-group-pct">{groupStat?.pct ?? 0}%</span>
               {/if}
             </span>
-          </div>
-          {#if showSlider}
-            <div class="min-scale" aria-hidden="true">
-              {#each scaleMarks as mark, markIndex (mark)}
-                <span>{mark}{markIndex === scaleMarks.length - 1 ? 'm' : ''}</span>
-              {/each}
-            </div>
-          {/if}
-        </header>
+            {#if showSlider}
+              <div class="min-scale" aria-hidden="true">
+                {#each scaleMarks as mark, markIndex (mark)}
+                  <span>{mark}{markIndex === scaleMarks.length - 1 ? 'm' : ''}</span>
+                {/each}
+              </div>
+            {/if}
+          {/snippet}
+        </SectionHeading>
 
         <ul class="min-rows" {@attach syncBenchCap}>
           {#each group.rows as row (row.id)}
@@ -391,8 +390,8 @@
                       {formatDelta(delta)}
                     </span>
                     <div class="min-stepper">
-                      <button
-                        type="button"
+                      <Button
+                        variant="surface"
                         class="min-step"
                         disabled={controlsDisabled || row.minutes <= 0}
                         aria-label={`Decrease minutes for ${row.name}`}
@@ -404,7 +403,7 @@
                         oncontextmenu={(event) => event.preventDefault()}
                       >
                         <Minus size={16} aria-hidden="true" />
-                      </button>
+                      </Button>
                       <label class="min-number-wrap">
                         <span class="sr-only">Minutes for {row.name}</span>
                         <input
@@ -437,8 +436,8 @@
                         />
                         <span class="min-unit" aria-hidden="true">m</span>
                       </label>
-                      <button
-                        type="button"
+                      <Button
+                        variant="surface"
                         class="min-step"
                         disabled={controlsDisabled || row.minutes >= maxPerPlayer}
                         aria-label={`Increase minutes for ${row.name}`}
@@ -450,11 +449,11 @@
                         oncontextmenu={(event) => event.preventDefault()}
                       >
                         <Plus size={16} aria-hidden="true" />
-                      </button>
+                      </Button>
                     </div>
                     {#if canLock}
-                      <button
-                        type="button"
+                      <Button
+                        variant="surface"
                         class="min-lock"
                         data-locked={locked ? 'true' : undefined}
                         disabled={disabled || row.disabled === true}
@@ -470,7 +469,7 @@
                         {:else}
                           <LockOpen size={16} aria-hidden="true" />
                         {/if}
-                      </button>
+                      </Button>
                     {/if}
                   </div>
                 </div>
@@ -566,32 +565,18 @@
     margin-bottom: -0.55rem;
   }
 
-  .min-kicker {
-    margin: 0;
-    color: var(--ui-muted, #a8b0be);
-    font-family: var(--ui-font-display, var(--font-display));
-    font-size: 0.92rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
   /* ------------------------------------------------------------------------ */
-  /* Lean sticky budget bar                                                   */
+  /* Lean sticky budget bar (Panel surface; sticky/gradient skin below)        */
   /* ------------------------------------------------------------------------ */
 
-  .min-budget {
+  :global(.min-budget) {
     position: sticky;
     top: var(--min-sticky-top, 0.5rem);
     z-index: 25;
     align-self: start;
     display: grid;
     gap: 0.38rem;
-    padding: 0.55rem 0.78rem;
-    border: 1px solid var(--ui-line, rgb(243 241 235 / 0.11));
     border-top: 2px solid var(--ui-accent);
-    border-radius: 0.42rem;
     background:
       radial-gradient(
         50% 140% at 0% 0%,
@@ -608,15 +593,15 @@
       box-shadow 160ms ease;
   }
 
-  .minutes-board[data-state='balanced'] .min-budget {
+  .minutes-board[data-state='balanced'] :global(.min-budget) {
     border-top-color: var(--ui-good, #2ec971);
   }
 
-  .minutes-board[data-state='over'] .min-budget {
+  .minutes-board[data-state='over'] :global(.min-budget) {
     border-top-color: var(--ui-bad, #ef4d4d);
   }
 
-  .minutes-board[data-stuck='true'] .min-budget {
+  .minutes-board[data-stuck='true'] :global(.min-budget) {
     padding-block: 0.4rem;
     box-shadow: 0 14px 28px -12px rgb(0 0 0 / 0.72);
   }
@@ -625,7 +610,7 @@
     display: none;
   }
 
-  .minutes-board[data-stuck='true'] .min-total strong {
+  .minutes-board[data-stuck='true'] :global(.min-total strong) {
     font-size: 1.45rem;
   }
 
@@ -644,31 +629,25 @@
     gap: 0.5rem;
   }
 
-  .min-total {
+  :global(.min-total dd) {
     display: flex;
     align-items: baseline;
     gap: 0.25rem;
-    margin: 0;
-    color: var(--ui-ink, #f3f1eb);
-    font-family: var(--ui-font-display, var(--font-display));
     line-height: 0.9;
-    font-variant-numeric: tabular-nums;
   }
 
-  .min-total strong {
-    font-size: clamp(1.6rem, 2.2vw, 1.95rem);
-    font-weight: 800;
+  :global(.min-total strong) {
     letter-spacing: -0.02em;
     transition:
       font-size 160ms ease,
       color 160ms ease;
   }
 
-  .min-total[data-state='over'] strong {
+  :global(.min-total[data-state='over']) strong {
     color: color-mix(in oklab, var(--ui-bad, #ef4d4d) 60%, white);
   }
 
-  .min-total span {
+  :global(.min-total) span {
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
     font-size: 0.66rem;
@@ -806,7 +785,7 @@
     color: var(--ui-accent-text, var(--ui-accent));
   }
 
-  .min-autobalance {
+  :global(.min-autobalance) {
     display: inline-flex;
     align-items: center;
     gap: 0.28rem;
@@ -823,22 +802,22 @@
     white-space: nowrap;
   }
 
-  .min-autobalance:hover:not(:disabled) {
+  :global(.min-autobalance:hover:not(:disabled)) {
     filter: brightness(1.1);
   }
 
-  .min-autobalance:disabled {
+  :global(.min-autobalance:disabled) {
     cursor: not-allowed;
     opacity: 0.45;
   }
 
-  .min-budget-meter :global(.ui-meter-track) {
+  :global(.min-budget-meter .ui-meter-track) {
     height: 0.42rem;
     background: color-mix(in oklab, var(--ui-surface-3, #202530) 90%, black);
     box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.55);
   }
 
-  .min-budget-meter :global(.ui-meter-segment[data-tone='primary']) {
+  :global(.min-budget-meter .ui-meter-segment[data-tone='primary']) {
     background: linear-gradient(
       90deg,
       color-mix(in oklab, var(--ui-accent) 78%, black),
@@ -846,7 +825,7 @@
     );
   }
 
-  .min-budget-meter :global(.ui-meter-segment[data-tone='accent']) {
+  :global(.min-budget-meter .ui-meter-segment[data-tone='accent']) {
     background: linear-gradient(
       90deg,
       color-mix(in oklab, var(--ui-accent-2, #9aa4b6) 72%, var(--ui-surface-2, #171b23)),
@@ -854,7 +833,7 @@
     );
   }
 
-  .min-budget-meter :global(.ui-meter-segment + .ui-meter-segment) {
+  :global(.min-budget-meter .ui-meter-segment + .ui-meter-segment) {
     border-left: 2px solid var(--ui-surface-well, #080a0e);
   }
 
@@ -883,21 +862,12 @@
   }
 
   .min-group-head {
-    display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
     padding: 0 0.15rem 0.22rem;
     border-bottom: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.08));
   }
 
-  .min-group-title-wrap {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  .min-group[data-first='true'] .min-kicker {
+  .min-group[data-first='true'] .min-group-head :global(.ui-section-title) {
     color: var(--ui-accent-text, var(--ui-accent));
   }
 
@@ -1222,7 +1192,7 @@
     overflow: hidden;
   }
 
-  .min-step {
+  :global(.min-step) {
     display: grid;
     flex: none;
     place-items: center;
@@ -1242,20 +1212,20 @@
       color 120ms ease;
   }
 
-  .min-step:hover:not(:disabled) {
+  :global(.min-step:hover:not(:disabled)) {
     background: color-mix(in oklab, var(--ui-accent) 20%, transparent);
     color: var(--ui-ink, #f3f1eb);
   }
 
-  .min-step:focus-visible,
-  .min-lock:focus-visible,
+  :global(.min-step:focus-visible),
+  :global(.min-lock:focus-visible),
   .min-number:focus-visible {
     outline: 2px solid var(--ui-select-bg, #ffda46);
     outline-offset: -2px;
   }
 
-  .min-step:disabled,
-  .min-lock:disabled {
+  :global(.min-step:disabled),
+  :global(.min-lock:disabled) {
     cursor: not-allowed;
     opacity: 0.32;
   }
@@ -1302,7 +1272,7 @@
     font-weight: 700;
   }
 
-  .min-lock {
+  :global(.min-lock) {
     display: grid;
     flex: none;
     place-items: center;
@@ -1323,23 +1293,23 @@
       color 140ms ease;
   }
 
-  .min-lock:hover:not(:disabled) {
+  :global(.min-lock:hover:not(:disabled)) {
     border-color: var(--ui-accent-border, var(--ui-accent));
     color: var(--ui-ink, #f3f1eb);
   }
 
   @media (hover: hover) {
-    .min-lock:not([data-locked='true']) {
+    :global(.min-lock:not([data-locked='true'])) {
       opacity: 0.45;
     }
 
-    .min-row:hover .min-lock,
-    .min-row:focus-within .min-lock {
+    .min-row:hover :global(.min-lock),
+    .min-row:focus-within :global(.min-lock) {
       opacity: 1;
     }
   }
 
-  .min-lock[data-locked='true'] {
+  :global(.min-lock[data-locked='true']) {
     border-color: var(--ui-accent);
     background: var(--ui-accent);
     color: var(--ui-accent-ink, #0b0d10);
@@ -1692,27 +1662,27 @@
       height: 2.3rem;
     }
 
-    .min-step,
+    :global(.min-step),
     .min-number-wrap {
       height: 2.35rem;
     }
 
-    .min-lock {
+    :global(.min-lock) {
       width: 2.35rem;
       height: 2.35rem;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .min-budget,
-    .min-total strong,
+    :global(.min-budget),
+    :global(.min-total strong),
     .min-row,
     .row-portrait,
     .min-track-fill,
     .min-bubble,
-    .min-lock,
-    .min-step,
-    .min-autobalance,
+    :global(.min-lock),
+    :global(.min-step),
+    :global(.min-autobalance),
     .min-slider::-webkit-slider-thumb,
     .min-slider::-moz-range-thumb {
       transition: none;
@@ -1733,9 +1703,6 @@
     .min-rows {
       grid-template-columns: minmax(0, 1fr);
     }
-  }
-  .min-kicker {
-    font-size: 1.3rem;
   }
   .min-group-total {
     padding: 0.15rem 0.65rem;
@@ -1819,11 +1786,11 @@
     border: 0;
     background: rgb(243 241 235 / 0.05);
   }
-  .min-lock {
+  :global(.min-lock) {
     border: 0;
     background: transparent;
   }
-  .min-lock:hover:not(:disabled) {
+  :global(.min-lock:hover:not(:disabled)) {
     background: color-mix(in oklab, var(--ui-accent) 18%, transparent);
   }
   .min-slot {
@@ -1843,7 +1810,7 @@
     text-align: right;
   }
   .min-delta[data-hidden='true'],
-  .min-autobalance[data-hidden='true'] {
+  :global(.min-autobalance[data-hidden='true']) {
     visibility: hidden;
   }
   .minutes-board[data-stuck='true'] .min-legend {
@@ -1947,5 +1914,20 @@
      their row borders into the next row. */
   .min-rows {
     grid-auto-rows: max-content;
+  }
+  /* Narrow stacked rows: the tall-card space-between body plus the 5.35rem
+     row floor left a dead band between the stepper row and the slider
+     (the meter was pinned to the card bottom instead of following the
+     controls). Pack the body at the top and drop the floor so each row
+     is exactly its content; the bench-cap sync above follows the
+     starters' natural height as it shrinks. */
+  @container (max-width: 28rem) {
+    .min-row {
+      min-height: 0;
+    }
+    .row-body {
+      align-content: start;
+      gap: 0.25rem;
+    }
   }
 </style>

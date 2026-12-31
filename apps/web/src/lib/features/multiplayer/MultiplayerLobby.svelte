@@ -277,24 +277,24 @@
           class="grid grid-cols-2 gap-1 border-b border-line-soft bg-surface-2/60 p-1.5"
           aria-label="Room action"
         >
-          <button
-            type="button"
+          <Button
+            variant="chip"
             aria-pressed={view === 'create'}
-            class={`flex min-h-[var(--ui-control-height-sm,2.25rem)] items-center justify-center gap-1.5 rounded-[var(--ui-control-radius-sm,0.5rem)] px-2.5 py-2 font-mono text-[11px] font-bold tracking-[0.06em] uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${view === 'create' ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-fg)]' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}
+            class="min-h-11 w-full py-2"
             disabled={busy}
             onclick={openCreate}
           >
             Create a room
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="chip"
             aria-pressed={view === 'join'}
-            class={`flex min-h-[var(--ui-control-height-sm,2.25rem)] items-center justify-center gap-1.5 rounded-[var(--ui-control-radius-sm,0.5rem)] px-2.5 py-2 font-mono text-[11px] font-bold tracking-[0.06em] uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${view === 'join' ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-fg)]' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}
+            class="min-h-11 w-full py-2"
             disabled={busy}
             onclick={() => switchView('join')}
           >
             <LogIn size={14} aria-hidden="true" /> Join a room
-          </button>
+          </Button>
         </div>
       {/if}
       <div class="p-5.5 max-[1199px]:p-4.5 max-[760px]:p-5.5">

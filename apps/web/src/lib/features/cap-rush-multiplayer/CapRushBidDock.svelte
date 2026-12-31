@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
+  import CapRushBidStepper from './CapRushBidStepper.svelte';
   import type {
     CapRushMultiplayerAuction,
     CapRushMultiplayerMarketPlayer,
@@ -81,9 +83,9 @@
   <div
     class="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
   >
-    <button
-      type="button"
-      class="flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-border bg-surface-1 px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    <Button
+      variant="surface"
+      class="flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-border bg-surface-1 px-2 py-1.5 text-left"
       aria-label={`Open bid details for ${player.displayName}`}
       onclick={onopensheet}
     >
@@ -122,31 +124,14 @@
           {clock.label}
         </span>
       </span>
-    </button>
+    </Button>
 
     {#if adjustable}
-      <div class="grid grid-cols-4 gap-1.5" aria-label="Adjust bid amount">
-        {#each [{ delta: -100000, label: '−$100K' }, { delta: 100000, label: '+$100K' }, { delta: 500000, label: '+$500K' }, { delta: 1000000, label: '+$1M' }] as step (step.delta)}
-          <button
-            type="button"
-            class="min-h-12 touch-manipulation rounded-xl border border-border bg-surface-2 px-1 font-mono text-xs font-bold tabular-nums outline-none hover:border-primary active:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-            disabled={pending ||
-              (step.delta < 0 &&
-                (draft.proposedTotal ?? draft.minimumDollars) <= draft.minimumDollars)}
-            onclick={() => draft.adjust(step.delta)}
-          >
-            {step.label}
-          </button>
-        {/each}
-      </div>
+      <CapRushBidStepper {draft} {pending} />
     {/if}
 
     <div class="flex items-center gap-2">
-      <button
-        type="button"
-        class="min-h-12 min-w-0 flex-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onclick={onopensheet}
-      >
+      <Button variant="surface" class="min-h-12 min-w-0 flex-1 text-left" onclick={onopensheet}>
         <p
           class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
         >
@@ -164,10 +149,10 @@
             {proposedTotal === null ? '—' : money(proposedTotal)}
           </p>
         {/if}
-      </button>
-      <button
-        type="button"
-        class="inline-flex min-h-12 min-w-24 shrink-0 items-center justify-center rounded-xl bg-primary px-3 font-display text-sm font-extrabold uppercase tracking-wide text-primary-foreground outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+      </Button>
+      <Button
+        tone="primary"
+        class="min-h-12 min-w-24 shrink-0"
         disabled={pending}
         onclick={() => {
           if (canSubmit) onsubmit();
@@ -179,19 +164,20 @@
           : canSubmit
             ? `Bid ${proposedTotal === null ? '' : money(proposedTotal)}`
             : 'Review bid'}
-      </button>
+      </Button>
     </div>
 
     {#if auction?.status === 'open' && auction.leaderSeat === localSeat && oncancelbid !== null}
-      <button
-        type="button"
-        class="min-h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-xs font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+      <Button
+        tone="secondary"
+        class="min-h-11 w-full"
         aria-label={`Cancel bid on ${player.displayName}`}
+        title={clock.remainingMs <= 0 ? 'Bidding clock has expired' : undefined}
         disabled={cancelBusy || pending || clock.remainingMs <= 0}
         onclick={oncancelbid}
       >
         Cancel bid
-      </button>
+      </Button>
     {/if}
 
     {#if pendingNote !== null && !pending}

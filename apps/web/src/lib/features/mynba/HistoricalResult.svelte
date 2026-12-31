@@ -189,7 +189,7 @@
             eager
           />
           <div class="min-w-0">
-            <h2 class="hist-result-team">
+            <h2 class="hist-result-team m-0 font-extrabold uppercase">
               {runState.teams.find((team) => team.teamId === runState.userTeamId)?.displayName ??
                 resolved.teamName}
             </h2>
@@ -280,7 +280,7 @@
       >
         {#snippet actions()}
           <span
-            class="font-mono text-[0.6875rem] font-bold tracking-[0.06em] uppercase text-[var(--hs-muted)]"
+            class="font-mono hs-type-label font-bold tracking-[0.06em] uppercase text-[var(--hs-muted)]"
           >
             Rows that differ are marked
           </span>
@@ -366,12 +366,9 @@
   }
 
   .hist-result-team {
-    margin: 0;
     font-family: var(--font-display, inherit);
     font-size: clamp(1.8rem, 4vw, 2.9rem);
-    font-weight: 800;
     line-height: 0.92;
-    text-transform: uppercase;
   }
 
   .hist-result-sub {

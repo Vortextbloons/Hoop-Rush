@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { HotSeatDraftPickResult, HotSeatState } from '@hoop-rush/data-contracts';
   import { MousePointerClick, Sparkles } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
@@ -66,7 +67,7 @@
   const remainingCount = $derived(Math.max(deck.total - deck.index - 1, 0));
   const timerLabel = $derived.by(() => {
     if (reducedMotion) return 'Click anywhere to continue';
-    return remainingCount > 0 ? 'Click for next pick' : 'Click anywhere to finish';
+    return remainingCount > 0 ? 'Click for next pick' : 'Click to finish';
   });
   const stageStyle = $derived(
     `--pick-primary:${currentColors.primary};--pick-secondary:${currentColors.secondary};--pick-hold:${holdMs}ms;`,
@@ -106,14 +107,6 @@
     if (!next) closeTheater();
   }
 
-  function handleStageClick(event: MouseEvent): void {
-    // The footer buttons keep their own actions; clicks anywhere else on
-    // the reveal stage move to the next pick.
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('button, a, input, select, textarea, [data-no-advance]')) return;
-    deck.next();
-  }
-
   function handleKeydown(event: KeyboardEvent): void {
     if (!open) return;
     deck.handleKeydown(event);
@@ -142,25 +135,16 @@
             <span class="hs-theater-live-dot" aria-hidden="true"></span>
             Draft night
           </span>
-          <span class="hs-theater-topbar-meta">{draftYear} NBA Draft · Round 1</span>
+          <span class="hs-theater-topbar-meta text-[var(--hs-muted)] hs-type-label font-semibold"
+            >{draftYear} NBA Draft</span
+          >
         </div>
         <div class="hs-theater-topbar-right">
-          {#if totalCount > 1}
-            <span class="hs-theater-progress-label">Pick {shownCount} of {totalCount}</span>
-            <span class="hs-theater-progress-dots" aria-hidden="true">
-              {#each Array.from({ length: totalCount }, (_, index) => index) as dot (dot)}
-                <i
-                  data-state={dot < shownCount - 1
-                    ? 'done'
-                    : dot === shownCount - 1
-                      ? 'current'
-                      : 'upcoming'}
-                ></i>
-              {/each}
-            </span>
-          {:else}
-            <span class="hs-theater-progress-label">Pick {currentPick.pickNumber}</span>
-          {/if}
+          <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-semibold">
+            {totalCount > 1
+              ? `Pick ${shownCount} of ${totalCount}`
+              : `Pick ${currentPick.pickNumber}`}
+          </span>
         </div>
       </div>
     {/if}
@@ -173,12 +157,16 @@
       data-user={currentIsUser ? 'true' : undefined}
       data-top={currentIsTopPick ? 'true' : undefined}
       style={stageStyle}
-      onclick={handleStageClick}
-      title={remainingCount > 0 ? 'Next pick' : 'Finish'}
     >
+      <Button
+        variant="surface"
+        class="absolute inset-0 z-10"
+        aria-label={remainingCount > 0 ? 'Reveal next draft pick' : 'Finish draft reveal'}
+        onclick={() => deck.next()}
+      />
       {#key pick.pickId}
         <div class="hs-theater-fx" aria-hidden="true">
-          <span class="hs-theater-watermark">#{pick.pickNumber}</span>
+          <span class="hs-theater-watermark font-display font-extrabold">#{pick.pickNumber}</span>
           <span class="hs-theater-flash"></span>
           <span class="hs-theater-beam"></span>
           <span class="hs-theater-shock" data-ring="0"></span>
@@ -196,12 +184,12 @@
         <div class="hs-theater-reveal">
           <div class="hs-theater-copy">
             <div class="hs-theater-tags">
-              <span class="hs-theater-tag" data-tone="live">
+              <span class="ui-draft-badge" data-tone="live">
                 Round {pick.round} · Pick {pick.pickNumber}
               </span>
-              <span class="hs-theater-tag">{pickTierLabel(pick.pickNumber)}</span>
+              <span class="ui-draft-badge">{pickTierLabel(pick.pickNumber)}</span>
               {#if currentIsUser}
-                <span class="hs-theater-tag" data-tone="you">
+                <span class="ui-draft-badge" data-tone="you">
                   <Sparkles size={11} aria-hidden="true" />
                   Your pick
                 </span>
@@ -213,15 +201,21 @@
                 <TeamLogo team={currentIdentity} seasonKey={run.seasonKey} size="md" eager />
               </span>
               <div class="hs-theater-team-copy min-w-0">
-                <p class="hs-theater-team-kicker">On the clock</p>
-                <p class="hs-theater-team-name">{currentTeamName}</p>
+                <p class="hs-theater-team-kicker m-0 hs-type-micro font-bold uppercase">
+                  On the clock
+                </p>
+                <p class="hs-theater-team-name font-display font-extrabold uppercase">
+                  {currentTeamName}
+                </p>
               </div>
             </div>
 
-            <p class="hs-theater-selects">
+            <p class="hs-theater-selects hs-type-label font-semibold">
               With the {ordinal(pick.pickNumber)} pick, {currentTeamName} select
             </p>
-            <h2 class="hs-theater-prospect">{pick.prospectName}</h2>
+            <h2 class="hs-theater-prospect m-0 font-display font-extrabold uppercase">
+              {pick.prospectName}
+            </h2>
 
             <div class="hs-theater-facts">
               <span class="hs-theater-fact">
@@ -251,14 +245,16 @@
               <span class="hs-theater-ovr-scaler">
                 <RatingRing overall={pick.scoutedOverall} size="lg" />
               </span>
-              <span class="hs-theater-ovr-label">Scout</span>
+              <span class="hs-theater-ovr-label rounded-full font-extrabold uppercase">Scout</span>
             </div>
           </div>
         </div>
 
         <div class="hs-theater-footer">
           <div class="hs-theater-timer">
-            <span class="hs-theater-timer-label">
+            <span
+              class="hs-theater-timer-label inline-flex items-center text-[var(--hs-muted)] hs-type-micro font-bold uppercase"
+            >
               <MousePointerClick size={12} aria-hidden="true" />
               {timerLabel}
             </span>
@@ -267,7 +263,6 @@
           <div class="hs-theater-controls">
             <CeremonyControls
               {deck}
-              showDots={false}
               showStatus={false}
               showSkip={remainingCount > 0}
               nextLabel="Next pick"
@@ -321,9 +316,6 @@
     gap: 0.55rem;
   }
   .hs-theater-topbar-meta {
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-weight: 600;
     letter-spacing: 0.03em;
   }
   .hs-theater-live {
@@ -343,30 +335,6 @@
     background: #ff4d4d;
     box-shadow: 0 0 0 3px rgb(255 77 77 / 0.16);
     animation: hs-theater-live-pulse 1.6s ease-out infinite;
-  }
-  .hs-theater-progress-label {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.64rem;
-    font-weight: 600;
-  }
-  .hs-theater-progress-dots {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.18rem;
-  }
-  .hs-theater-progress-dots i {
-    width: 0.4rem;
-    height: 0.4rem;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.16);
-  }
-  .hs-theater-progress-dots i[data-state='done'] {
-    background: var(--hs-muted);
-  }
-  .hs-theater-progress-dots i[data-state='current'] {
-    background: var(--hs-select);
-    box-shadow: 0 0 0 3px rgb(255 218 70 / 0.16);
   }
   .hs-theater-stage {
     position: relative;
@@ -412,9 +380,7 @@
     top: 4%;
     right: 1%;
     color: rgb(255 255 255 / 0.05);
-    font-family: var(--hs-font-display);
     font-size: clamp(10rem, 23vw, 18rem);
-    font-weight: 800;
     letter-spacing: -0.06em;
     line-height: 0.8;
     user-select: none;
@@ -516,28 +482,6 @@
     gap: 0.35rem;
     animation: hs-theater-rise 480ms var(--hs-ease-out, ease-out) both;
   }
-  .hs-theater-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.28rem;
-    padding: 0.2rem 0.5rem;
-    border: 1px solid rgb(255 255 255 / 0.18);
-    border-radius: 999px;
-    background: rgb(8 10 15 / 0.45);
-    color: #eef1f7;
-    font-size: 0.65rem;
-    font-weight: 700;
-    line-height: 1.2;
-  }
-  .hs-theater-tag[data-tone='live'] {
-    border-color: color-mix(in oklab, var(--hs-select) 55%, transparent);
-    color: var(--hs-select);
-  }
-  .hs-theater-tag[data-tone='you'] {
-    border-color: transparent;
-    background: var(--hs-select);
-    color: var(--hs-select-ink);
-  }
   .hs-theater-teamline {
     display: flex;
     align-items: center;
@@ -562,40 +506,27 @@
     height: 100%;
   }
   .hs-theater-team-kicker {
-    margin: 0;
     color: rgb(240 243 249 / 0.62);
-    font-size: 0.62rem;
-    font-weight: 700;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
   .hs-theater-team-name {
     margin: 0.1rem 0 0;
     color: #fff;
-    font-family: var(--hs-font-display);
     font-size: clamp(1.5rem, 3vw, 2.2rem);
-    font-weight: 800;
     line-height: 0.95;
-    text-transform: uppercase;
   }
   .hs-theater-selects {
     margin: 0.45rem 0 0;
     color: rgb(240 243 249 / 0.7);
-    font-size: 0.72rem;
-    font-weight: 600;
     letter-spacing: 0.02em;
     animation: hs-theater-rise 480ms var(--hs-ease-out, ease-out) 320ms both;
   }
   .hs-theater-prospect {
-    margin: 0;
     color: #fff;
-    font-family: var(--hs-font-display);
     font-size: clamp(2.4rem, 5.2vw, 4.3rem);
-    font-weight: 800;
     line-height: 0.86;
     letter-spacing: -0.02em;
     text-wrap: balance;
-    text-transform: uppercase;
     text-shadow: 0 12px 30px rgb(0 0 0 / 0.5);
     transform-origin: left center;
     animation: hs-theater-slam 640ms cubic-bezier(0.16, 1, 0.3, 1) 380ms both;
@@ -691,20 +622,19 @@
   .hs-theater-ovr-label {
     padding: 0.08rem 0.42rem;
     border: 1px solid color-mix(in oklab, var(--hs-select) 55%, transparent);
-    border-radius: 999px;
     background: rgb(8 10 15 / 0.72);
     color: var(--hs-select);
     font-size: 0.56rem;
-    font-weight: 800;
     letter-spacing: 0.16em;
     line-height: 1.3;
-    text-transform: uppercase;
   }
   .hs-theater-portrait :global(.hs-portrait) {
     width: 100%;
     height: 100%;
   }
   .hs-theater-footer {
+    position: relative;
+    z-index: 11;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -720,14 +650,8 @@
     min-width: 8rem;
   }
   .hs-theater-timer-label {
-    display: inline-flex;
-    align-items: center;
     gap: 0.35rem;
-    color: var(--hs-muted);
-    font-size: 0.64rem;
-    font-weight: 700;
     letter-spacing: 0.05em;
-    text-transform: uppercase;
   }
   .hs-theater-timer-track {
     display: block;
@@ -971,8 +895,7 @@
     }
   }
   @media (max-width: 460px) {
-    .hs-theater-topbar-meta,
-    .hs-theater-progress-dots {
+    .hs-theater-topbar-meta {
       display: none;
     }
     .hs-theater-prospect {

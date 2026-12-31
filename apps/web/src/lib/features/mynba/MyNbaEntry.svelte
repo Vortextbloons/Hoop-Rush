@@ -18,6 +18,10 @@
   import { franchiseAbbreviation, type MyNbaSetup } from '@hoop-rush/data-contracts';
   import { staticAsset } from '#lib/asset-url.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
+  import DraftActionBar from '#lib/components/basketball/draft/DraftActionBar.svelte';
+  import DraftProspectRow from '#lib/components/basketball/draft/DraftProspectRow.svelte';
+  import DraftTeamPlate from '#lib/components/basketball/draft/DraftTeamPlate.svelte';
+  import CardGrid from '#lib/components/ui/CardGrid.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -103,6 +107,13 @@
   const selectedTeam = $derived(selectedTeamFor(teams, userTeamId));
   const selectedTeamName = $derived(selectedTeam?.name ?? undefined);
   const canStartFranchise = $derived(canStartFranchiseRun(seasonKey, userTeamId, controller.busy));
+  const franchiseStartReason = $derived.by((): string | null => {
+    if (canStartFranchise) return null;
+    if (controller.busy) return 'Starting your run — hold on a moment.';
+    if (seasonKey.length === 0) return 'Pick a season first, then choose your team.';
+    if (userTeamId.length === 0) return 'Pick a team to start your franchise.';
+    return 'Finish the setup above to start.';
+  });
 
   const filteredTeams = $derived(filterMyNbaTeams(teams, teamQuery));
 
@@ -252,13 +263,22 @@
 
     <div class="fu-hero-copy">
       <div class="fu-hero-topline">
-        <span class="fu-hero-brand">
+        <span
+          class="fu-hero-brand inline-flex items-center gap-2 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none uppercase"
+        >
           <img src={APP_ICON_URL} alt="" width="28" height="28" />
           Hoop Rush
         </span>
-        <span class="fu-hero-mark">4 ways to play</span>
+        <span class="fu-hero-mark inline-flex items-center hs-type-label font-bold uppercase"
+          >4 ways to play</span
+        >
       </div>
-      <h1 id="fu-hero-heading" class="fu-hero-title">{FRANCHISE_UNIVERSE_NAME}</h1>
+      <h1
+        id="fu-hero-heading"
+        class="fu-hero-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase"
+      >
+        {FRANCHISE_UNIVERSE_NAME}
+      </h1>
       <p class="fu-hero-lede">
         Pick any era. Take any team. Build the front office, survive the hot seat, rewrite history,
         or draft a dream roster — every run gets its own save slot.
@@ -279,12 +299,17 @@
     >
       {#if featuredTeam !== null}
         {@const abbreviation = franchiseAbbreviation(featuredTeam.teamId)}
-        <span class="fu-spotlight-watermark" aria-hidden="true">{abbreviation}</span>
-        <div class="fu-spotlight-top">
-          <span class="fu-spotlight-kicker">
+        <span class="fu-spotlight-watermark font-display font-extrabold" aria-hidden="true"
+          >{abbreviation}</span
+        >
+        <div class="fu-spotlight-top flex flex-wrap items-center justify-between gap-2 w-full">
+          <span
+            class="fu-spotlight-kicker inline-flex items-center text-[var(--hs-muted)] hs-type-label font-bold uppercase"
+          >
             <Trophy size={12} aria-hidden="true" /> In the spotlight
           </span>
-          <span class="fu-spotlight-kind">{MYNBA_KIND_LABELS[variant]}</span>
+          <span class="fu-spotlight-kind hs-type-label font-bold">{MYNBA_KIND_LABELS[variant]}</span
+          >
         </div>
         <div
           class="fu-spotlight-crest"
@@ -332,15 +357,22 @@
     <div class="fu-section-head">
       <div>
         <p class="hs-label m-0">Choose your path</p>
-        <h2 id="fu-variants-heading" class="fu-section-title">Four ways to run a franchise</h2>
+        <h2
+          id="fu-variants-heading"
+          class="fu-section-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
+        >
+          Four ways to run a franchise
+        </h2>
       </div>
-      <span class="fu-section-note">Switch anytime — saved runs stay untouched.</span>
+      <span class="fu-section-note text-[var(--hs-dim)] hs-type-ui"
+        >Switch anytime — saved runs stay untouched.</span
+      >
     </div>
-    <div class="fu-variant-grid">
+    <CardGrid columns={4} mobile={1} gap="sm">
       {#each MYNBA_KINDS as kind (kind)}
         {@const meta = VARIANT_CARDS[kind]}
         {@const count = slotCountByKind[kind]}
-        <div class="fu-variant-slot" data-kind={kind}>
+        <div class="fu-variant-slot grid min-w-0" data-kind={kind}>
           <ModeCard
             title={MYNBA_KIND_LABELS[kind]}
             description={meta.blurb}
@@ -357,7 +389,7 @@
           </ModeCard>
         </div>
       {/each}
-    </div>
+    </CardGrid>
   </section>
 
   <section
@@ -371,8 +403,12 @@
           {@render variantIcon(variant, 22)}
         </span>
         <div class="min-w-0">
-          <p class="fu-stage-kicker">{STAGE_LABELS[variant]}</p>
-          <h2 class="fu-stage-title">{VARIANT_CARDS[variant].stageTitle}</h2>
+          <p class="fu-stage-kicker m-0 hs-type-label font-bold uppercase">
+            {STAGE_LABELS[variant]}
+          </p>
+          <h2 class="fu-stage-title text-[var(--hs-ink)] font-display font-extrabold uppercase">
+            {VARIANT_CARDS[variant].stageTitle}
+          </h2>
         </div>
       </div>
       <TextField
@@ -414,17 +450,27 @@
         <div class="fu-franchise">
           <div class="fu-franchise-intro">
             <div class="min-w-0">
-              <h3 class="fu-block-title">Pick your era and team</h3>
+              <h3
+                class="fu-block-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase"
+              >
+                Pick your era and team
+              </h3>
               <p class="hs-body m-0 max-w-[64ch]">{MYNBA_KIND_BLURBS.franchise}</p>
             </div>
             <div class="fu-chip-row" aria-label="Franchise rules">
-              <span class="fu-meta-chip">
+              <span
+                class="fu-meta-chip inline-flex items-center text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
+              >
                 <ShieldCheck size={14} aria-hidden="true" /> Ungraded
               </span>
-              <span class="fu-meta-chip">
+              <span
+                class="fu-meta-chip inline-flex items-center text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
+              >
                 <Clock3 size={14} aria-hidden="true" /> Your clock
               </span>
-              <span class="fu-meta-chip">
+              <span
+                class="fu-meta-chip inline-flex items-center text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
+              >
                 <Archive size={14} aria-hidden="true" /> Every season
               </span>
             </div>
@@ -471,8 +517,10 @@
                 </div>
 
                 <div class="fu-team-grid-head">
-                  <span class="fu-team-grid-label">Choose a franchise</span>
-                  <span class="fu-team-grid-count">
+                  <span class="fu-team-grid-label text-[var(--hs-ink)] hs-type-ui font-bold"
+                    >Choose a franchise</span
+                  >
+                  <span class="text-[var(--hs-dim)] hs-type-label tabular-nums font-semibold">
                     {filteredTeams.length} of {teams.length} teams
                   </span>
                 </div>
@@ -490,55 +538,65 @@
                     {/snippet}
                   </EmptyState>
                 {:else}
-                  <div class="fu-team-grid" role="group" aria-label={`Teams in ${seasonKey}`}>
+                  <CardGrid
+                    columns={4}
+                    mobile={2}
+                    gap="sm"
+                    class="max-h-[24.5rem] overflow-y-auto p-0.5"
+                    role="group"
+                    aria-label={`Teams in ${seasonKey}`}
+                  >
                     {#each filteredTeams as team (team.teamId)}
                       {@const selected = team.teamId === userTeamId}
                       {@const abbreviation = franchiseAbbreviation(team.teamId)}
-                      <button
-                        type="button"
-                        class="fu-team-tile"
-                        data-selected={selected ? 'true' : undefined}
+                      <DraftProspectRow
+                        title={teamNickname(team.name)}
+                        titleClass="font-display hs-type-subhead uppercase"
+                        active={selected}
                         aria-pressed={selected}
                         aria-label={`${team.name}, ${abbreviation}`}
-                        title={team.name}
                         style={teamVars(team.teamId)}
                         disabled={controller.busy}
                         onclick={() => (userTeamId = team.teamId)}
                       >
-                        <span
-                          class="fu-team-logo"
-                          data-plate={isDarkLogoTeam(team.teamId) ? 'true' : undefined}
-                          aria-hidden="true"
-                        >
-                          <TeamLogo
-                            franchiseId={team.teamId}
-                            team={teamIdentityFor(team.teamId)}
-                            {seasonKey}
-                            size="sm"
-                          />
-                        </span>
-                        <span class="fu-team-copy">
-                          <strong>{teamNickname(team.name)}</strong>
-                          <span>{abbreviation}</span>
-                        </span>
-                        {#if selected}
-                          <span class="fu-team-check" aria-hidden="true">
-                            <Check size={12} strokeWidth={3} />
-                          </span>
-                        {/if}
-                      </button>
+                        {#snippet leading()}
+                          <DraftTeamPlate dark={isDarkLogoTeam(team.teamId)}>
+                            <TeamLogo
+                              franchiseId={team.teamId}
+                              team={teamIdentityFor(team.teamId)}
+                              {seasonKey}
+                              size="sm"
+                            />
+                          </DraftTeamPlate>
+                        {/snippet}
+                        {#snippet meta()}{abbreviation}{/snippet}
+                        {#snippet trailing()}
+                          {#if selected}
+                            <span class="fu-team-check" aria-hidden="true">
+                              <Check size={12} strokeWidth={3} />
+                            </span>
+                          {/if}
+                        {/snippet}
+                      </DraftProspectRow>
                     {/each}
-                  </div>
+                  </CardGrid>
                 {/if}
               </div>
 
               <aside class="fu-preview" style={teamVars(userTeamId)} aria-label="Your franchise">
                 {#if selectedTeam !== null}
                   {@const abbreviation = franchiseAbbreviation(selectedTeam.teamId)}
-                  <span class="fu-preview-watermark" aria-hidden="true">{abbreviation}</span>
-                  <div class="fu-preview-top">
-                    <span class="fu-preview-kicker">Your franchise</span>
-                    <span class="fu-preview-season">{seasonKey}</span>
+                  <span class="fu-preview-watermark font-display font-extrabold" aria-hidden="true"
+                    >{abbreviation}</span
+                  >
+                  <div class="fu-preview-top flex items-center justify-between gap-2">
+                    <span
+                      class="fu-preview-kicker text-[var(--hs-muted)] hs-type-label font-bold uppercase"
+                      >Your franchise</span
+                    >
+                    <span class="fu-preview-season hs-type-label font-bold tabular-nums"
+                      >{seasonKey}</span
+                    >
                   </div>
                   <div
                     class="fu-preview-crest"
@@ -573,25 +631,34 @@
                       <dd>Fresh slot per run</dd>
                     </div>
                   </dl>
-                  <p class="fu-preview-save" aria-live="polite">
+                  <p
+                    class="fu-preview-save m-0 text-[var(--hs-muted)] hs-type-label"
+                    aria-live="polite"
+                  >
                     {#if hasCustomSaveName}
                       Saves as <strong>{previewSaveName}</strong>
                     {:else}
                       Will save as <strong>{previewSaveName}</strong>
                     {/if}
                   </p>
-                  <Button
-                    tone="primary"
-                    loading={controller.busy}
-                    disabled={!canStartFranchise}
-                    onclick={startFranchise}
-                    class="fu-start-btn"
-                  >
-                    Start franchise
+                  {#snippet startIcon()}
                     <ArrowRight size={17} aria-hidden="true" />
-                  </Button>
+                  {/snippet}
+                  <DraftActionBar
+                    align="start"
+                    primaryWidth="100%"
+                    class="fu-start-btn"
+                    hint={franchiseStartReason}
+                    primary={{
+                      label: 'Start franchise',
+                      icon: startIcon,
+                      loading: controller.busy,
+                      disabled: !canStartFranchise,
+                      onclick: startFranchise,
+                    }}
+                  />
                 {:else}
-                  <div class="fu-preview-empty">
+                  <div class="fu-preview-empty grid text-center">
                     <Trophy size={26} aria-hidden="true" />
                     <p>Pick a team to preview your franchise.</p>
                   </div>
@@ -716,16 +783,7 @@
   }
 
   .fu-hero-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.08rem;
-    font-weight: 800;
     letter-spacing: 0.06em;
-    line-height: 1;
-    text-transform: uppercase;
   }
 
   .fu-hero-brand img {
@@ -736,31 +794,21 @@
   }
 
   .fu-hero-mark {
-    display: inline-flex;
-    align-items: center;
     padding: 0.22rem 0.55rem;
     border: 1px solid color-mix(in oklab, var(--fu-team) 44%, var(--hs-line-strong));
     border-radius: 0.25rem;
     background: rgb(8 10 14 / 0.55);
     color: var(--fu-team-text);
-    font-size: 0.68rem;
-    font-weight: 700;
     letter-spacing: 0.04em;
     line-height: 1.2;
-    text-transform: uppercase;
   }
 
   .fu-hero-title {
-    margin: 0;
     max-width: 9ch;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(2.85rem, 5.8vw, 5rem);
-    font-weight: 800;
     letter-spacing: -0.02em;
     line-height: 0.84;
     text-shadow: 0 8px 30px rgb(0 0 0 / 0.55);
-    text-transform: uppercase;
     text-wrap: balance;
   }
 
@@ -846,9 +894,7 @@
     bottom: -0.2em;
     z-index: 0;
     color: rgb(243 241 235 / 0.06);
-    font-family: var(--hs-font-display);
     font-size: clamp(6.5rem, 10vw, 9rem);
-    font-weight: 800;
     letter-spacing: -0.04em;
     line-height: 0.72;
     pointer-events: none;
@@ -864,25 +910,10 @@
     z-index: 1;
   }
 
-  .fu-spotlight-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    width: 100%;
-  }
-
   .fu-spotlight-kicker {
-    display: inline-flex;
-    align-items: center;
     gap: 0.35rem;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-weight: 700;
     letter-spacing: 0.08em;
     line-height: 1.2;
-    text-transform: uppercase;
   }
 
   .fu-spotlight-kicker :global(svg) {
@@ -895,8 +926,6 @@
     border-radius: 0.25rem;
     background: rgb(8 10 14 / 0.45);
     color: var(--fu-team-text);
-    font-size: 0.68rem;
-    font-weight: 700;
     line-height: 1.2;
   }
 
@@ -999,35 +1028,18 @@
 
   .fu-section-title {
     margin: 0.15rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.5rem, 2.4vw, 1.95rem);
-    font-weight: 800;
     letter-spacing: -0.005em;
     line-height: 0.95;
-    text-transform: uppercase;
   }
 
   .fu-section-note {
-    color: var(--hs-dim);
-    font-size: 0.78rem;
     font-weight: 500;
   }
 
   /* --------------------------------------------------------------------------
    * Variant chooser cards (shared ModeCard skin)
    * ------------------------------------------------------------------------ */
-
-  .fu-variant-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
-  }
-
-  .fu-variant-slot {
-    display: grid;
-    min-width: 0;
-  }
 
   .fu-variant-slot :global(.fu-variant-card) {
     width: 100%;
@@ -1236,24 +1248,16 @@
   }
 
   .fu-stage-kicker {
-    margin: 0;
     color: var(--fu-accent);
-    font-size: 0.7rem;
-    font-weight: 700;
     letter-spacing: 0.08em;
     line-height: 1.3;
-    text-transform: uppercase;
   }
 
   .fu-stage-title {
     margin: 0.12rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.5rem, 2.3vw, 1.95rem);
-    font-weight: 800;
     letter-spacing: -0.005em;
     line-height: 0.95;
-    text-transform: uppercase;
   }
 
   .fu-stage-head :global(.ui-field-hint) {
@@ -1303,12 +1307,7 @@
 
   .fu-block-title {
     margin: 0 0 0.3rem;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.3rem, 2vw, 1.6rem);
-    font-weight: 800;
-    line-height: 1;
-    text-transform: uppercase;
   }
 
   .fu-chip-row {
@@ -1318,18 +1317,12 @@
   }
 
   .fu-meta-chip {
-    display: inline-flex;
-    align-items: center;
     gap: 0.35rem;
     padding: 0.3rem 0.58rem;
     border: 1px solid var(--hs-line);
     border-radius: 0.28rem;
     background: rgb(243 241 235 / 0.04);
-    color: var(--hs-muted);
-    font-size: 0.72rem;
-    font-weight: 600;
     line-height: 1.2;
-    white-space: nowrap;
   }
 
   .fu-meta-chip :global(svg) {
@@ -1364,135 +1357,7 @@
   }
 
   .fu-team-grid-label {
-    color: var(--hs-ink);
-    font-size: 0.78rem;
-    font-weight: 700;
     letter-spacing: 0.02em;
-  }
-
-  .fu-team-grid-count {
-    color: var(--hs-dim);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-  }
-
-  .fu-team-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    align-content: start;
-    max-height: 24.5rem;
-    overflow-y: auto;
-    padding: 0.1rem 0.3rem 0.2rem 0.1rem;
-    scrollbar-gutter: stable;
-  }
-
-  .fu-team-tile {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    width: 100%;
-    min-width: 0;
-    min-height: 3.55rem;
-    padding: 0.42rem 0.5rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.4rem;
-    background: rgb(8 11 16 / 0.62);
-    color: var(--hs-ink);
-    text-align: left;
-    cursor: pointer;
-    transition:
-      border-color 140ms ease,
-      background-color 140ms ease,
-      transform 140ms ease,
-      box-shadow 140ms ease;
-  }
-
-  .fu-team-tile:hover:not(:disabled) {
-    border-color: color-mix(in oklab, var(--fu-team) 50%, var(--hs-line-strong));
-    background: linear-gradient(
-      135deg,
-      color-mix(in oklab, var(--fu-team) 12%, #131822) 0%,
-      #10141b 82%
-    );
-    transform: translateY(-1px);
-  }
-
-  .fu-team-tile:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 2px;
-  }
-
-  .fu-team-tile:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  .fu-team-tile[data-selected='true'] {
-    border-color: color-mix(in oklab, var(--fu-team) 62%, #f3f1eb);
-    background: linear-gradient(
-      135deg,
-      color-mix(in oklab, var(--fu-team) 26%, #161b24) 0%,
-      #10141b 80%
-    );
-    box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, var(--fu-team) 32%, transparent),
-      0 10px 24px -18px color-mix(in oklab, var(--fu-team) 70%, #000);
-  }
-
-  .fu-team-logo {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 2.35rem;
-    height: 2.35rem;
-    border: 1px solid rgb(243 241 235 / 0.1);
-    border-radius: 999px;
-    background: radial-gradient(
-      circle at 36% 28%,
-      rgb(243 241 235 / 0.16) 0%,
-      rgb(8 10 14 / 0.32) 72%
-    );
-  }
-
-  .fu-team-logo[data-plate='true'] {
-    border-color: rgb(255 255 255 / 0.38);
-    background: #e7ebf2;
-  }
-
-  .fu-team-logo :global(.team-logo[data-size='sm']) {
-    width: 1.75rem;
-    height: 1.75rem;
-  }
-
-  .fu-team-copy {
-    display: grid;
-    flex: 1;
-    gap: 0.15rem;
-    min-width: 0;
-  }
-
-  .fu-team-copy strong {
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.02rem;
-    font-weight: 800;
-    letter-spacing: 0.015em;
-    line-height: 1;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .fu-team-copy span {
-    color: var(--hs-dim);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    line-height: 1;
   }
 
   .fu-team-check {
@@ -1541,9 +1406,7 @@
     right: -0.08em;
     z-index: 0;
     color: rgb(243 241 235 / 0.055);
-    font-family: var(--hs-font-display);
     font-size: 6.8rem;
-    font-weight: 800;
     letter-spacing: -0.04em;
     line-height: 0.75;
     pointer-events: none;
@@ -1561,19 +1424,8 @@
     z-index: 1;
   }
 
-  .fu-preview-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
   .fu-preview-kicker {
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-weight: 700;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .fu-preview-season {
@@ -1582,9 +1434,6 @@
     border-radius: 0.25rem;
     background: rgb(8 10 14 / 0.45);
     color: var(--fu-team-text);
-    font-size: 0.7rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
     line-height: 1.2;
   }
 
@@ -1699,13 +1548,10 @@
   }
 
   .fu-preview-save {
-    margin: 0;
     padding: 0.55rem 0.65rem;
     border: 1px dashed color-mix(in oklab, var(--hs-line-strong) 78%, transparent);
     border-radius: 0.3rem;
     background: rgb(8 10 14 / 0.4);
-    color: var(--hs-muted);
-    font-size: 0.73rem;
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
@@ -1718,18 +1564,18 @@
   .fu-preview :global(.fu-start-btn) {
     position: relative;
     z-index: 1;
-    justify-content: center;
-    width: 100%;
+  }
+
+  .fu-preview :global(.fu-start-btn .ui-btn) {
     min-height: 3rem;
+    justify-content: center;
   }
 
   .fu-preview-empty {
-    display: grid;
     gap: 0.6rem;
     justify-items: center;
     padding: 1.5rem 0.5rem;
     color: var(--fu-team-text);
-    text-align: center;
   }
 
   .fu-preview-empty p {
@@ -1745,18 +1591,6 @@
   @media (min-width: 560px) {
     .fu-picker-controls {
       grid-template-columns: minmax(10rem, 0.72fr) minmax(0, 1.28fr);
-    }
-  }
-
-  @media (min-width: 640px) {
-    .fu-variant-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 760px) {
-    .fu-team-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 
@@ -1788,26 +1622,12 @@
     }
   }
 
-  @media (min-width: 1060px) {
-    .fu-team-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 1100px) {
-    .fu-variant-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .fu-variant-slot :global(.fu-variant-card),
-    .fu-team-tile {
+    .fu-variant-slot :global(.fu-variant-card) {
       transition: none;
     }
 
-    .fu-variant-slot :global(.fu-variant-card[data-selected='true']),
-    .fu-team-tile:hover:not(:disabled) {
+    .fu-variant-slot :global(.fu-variant-card[data-selected='true']) {
       transform: none;
     }
   }

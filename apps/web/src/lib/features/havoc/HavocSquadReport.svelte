@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import { onMount } from 'svelte';
   import { Dialog } from 'bits-ui';
   import {
@@ -38,6 +39,8 @@
   let sharedArt = $state.raw<SharedArt | null>(null);
   onMount(() => {
     let active = true;
+    // Optional art: if shared art fails, keep the initials/no-photo
+    // fallback slots below instead of blocking the card.
     void loadSharedArt()
       .then((loaded) => {
         if (active) sharedArt = loaded;
@@ -219,7 +222,8 @@
       {#snippet identity(player)}
         {@const source = lineup.find((slot) => slot.slot === player.slot)}
         {@const face = faceFor(player, source)}
-        <button
+        <Button
+          variant="surface"
           class="h-player-button"
           onclick={() => {
             selectedSlot = player.slot;
@@ -246,7 +250,7 @@
               {player.slot}{comparison.mvp.slot === player.slot ? ' / MVP' : ''} / View details
             </span>
           </span>
-        </button>
+        </Button>
       {/snippet}
       {#snippet cell(player, column)}
         {@const view = statCell(player, column.key)}
@@ -434,7 +438,7 @@
   .worse {
     color: var(--h-pink);
   }
-  .h-player-button {
+  :global(.h-player-button) {
     width: 100%;
     display: flex;
     align-items: center;
@@ -444,7 +448,7 @@
     border-radius: 8px;
     cursor: pointer;
   }
-  .h-player-button:hover {
+  :global(.h-player-button:hover) {
     background: var(--h-surface-2);
   }
   .h-player-name {
@@ -488,7 +492,7 @@
     .h-mobile-hint {
       display: block;
     }
-    .h-player-button {
+    :global(.h-player-button) {
       gap: 8px;
       min-height: 64px;
       padding-right: 8px;

@@ -16,6 +16,11 @@
   let open = $state(false);
   let version = $state(0);
   let copied = $state(false);
+  $effect(() => {
+    if (!copied) return;
+    const timeout = setTimeout(() => (copied = false), 2000);
+    return () => clearTimeout(timeout);
+  });
   let copyFailed = $state(false);
 
   onMount(() =>
@@ -69,9 +74,6 @@
     try {
       await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
       copied = true;
-      setTimeout(() => {
-        copied = false;
-      }, 2000);
     } catch {
       copyFailed = true;
     }
@@ -146,8 +148,8 @@
   ]);
 </script>
 
-<button
-  type="button"
+<Button
+  variant="surface"
   class="hs-perf-launcher"
   aria-label="Open Franchise Universe performance panel"
   onclick={() => {
@@ -157,7 +159,7 @@
 >
   <Gauge size={15} aria-hidden="true" />
   <span>Perf</span>
-</button>
+</Button>
 
 <DialogShell
   {open}
@@ -171,9 +173,13 @@
 >
   {#snippet header()}
     <div class="hs-perf-head">
-      <p class="hs-perf-eyebrow">Franchise Universe · diagnostics</p>
-      <h3 class="hs-perf-title">Performance</h3>
-      <p class="hs-perf-sub">
+      <p class="hs-perf-eyebrow m-0 hs-type-label font-extrabold uppercase">
+        Franchise Universe · diagnostics
+      </p>
+      <h3 class="hs-perf-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]">
+        Performance
+      </h3>
+      <p class="hs-perf-sub m-0 hs-type-ui text-[var(--hs-muted)]">
         Page load, tab loads, command round-trips, and worker queries recorded this session.
         Headless season timings: <code>hoop-rush perf universe</code>.
       </p>
@@ -204,7 +210,7 @@
     <section aria-label="Recorded timings">
       <h4 class="hs-perf-h">Franchise Universe timings</h4>
       {#if snapshot.samples.length === 0}
-        <p class="hs-perf-empty">
+        <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
           No samples yet. Advance the season, switch hub tabs, open or create a save — then look
           here again.
         </p>
@@ -241,7 +247,7 @@
     <section aria-label="Dispatch pipeline">
       <h4 class="hs-perf-h">Dispatch pipeline</h4>
       {#if snapshot.samples.length === 0}
-        <p class="hs-perf-empty">
+        <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
           Advance a game or make a move to break down request parse, worker apply, wire parse,
           round-trip, persistence, and IndexedDB write costs.
         </p>
@@ -292,7 +298,7 @@
     <section aria-label="Saved state size and trend">
       <h4 class="hs-perf-h">Saved state size &amp; trend</h4>
       {#if savedTrendRows.length === 0}
-        <p class="hs-perf-empty">
+        <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
           No persisted-state sizes yet. Create or advance a save to track serialized bytes per
           autosave.
         </p>
@@ -352,7 +358,7 @@
     <section aria-label="Season rollups">
       <h4 class="hs-perf-h">Season rollups</h4>
       {#if seasonRows.length === 0}
-        <p class="hs-perf-empty">
+        <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
           Play seasonal commands to roll up command latency, worker time, save time, and saved-state
           growth by season.
         </p>
@@ -393,7 +399,9 @@
     <section aria-label="Slowest resources">
       <h4 class="hs-perf-h">Slowest resources</h4>
       {#if env.resources.length === 0}
-        <p class="hs-perf-empty">No resource timings reported by this browser yet.</p>
+        <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
+          No resource timings reported by this browser yet.
+        </p>
       {:else}
         <div class="hs-perf-tablewrap">
           <table class="hs-perf-table">
@@ -418,7 +426,7 @@
       {/if}
     </section>
 
-    <div class="hs-perf-actions">
+    <div class="flex flex-wrap items-center gap-2">
       <Button size="sm" tone="secondary" onclick={() => (version += 1)}>
         <RefreshCw size={14} aria-hidden="true" /> Refresh
       </Button>
@@ -438,7 +446,7 @@
         >
       {/if}
     </div>
-    <p class="hs-perf-foot">
+    <p class="hs-perf-foot m-0 hs-type-label text-[var(--hs-dim)]">
       Recorded {snapshot.generatedAtIso} · samples cap at 200 per measure · this panel only appears with
       <code>?perf=1</code> in the URL.
     </p>
@@ -446,7 +454,7 @@
 </DialogShell>
 
 <style>
-  .hs-perf-launcher {
+  :global(.hs-perf-launcher) {
     position: fixed;
     right: 0.85rem;
     bottom: calc(var(--bottom-chrome-height, 0px) + 0.85rem);
@@ -467,11 +475,11 @@
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
   }
 
-  .hs-perf-launcher:hover {
+  :global(.hs-perf-launcher:hover) {
     background: var(--hs-surface-2);
   }
 
-  .hs-perf-launcher:focus-visible {
+  :global(.hs-perf-launcher:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: 2px;
   }
@@ -483,29 +491,17 @@
   }
 
   .hs-perf-eyebrow {
-    margin: 0;
-    font-size: 0.68rem;
-    font-weight: 800;
     letter-spacing: 0.12em;
-    text-transform: uppercase;
     color: var(--hs-accent, var(--hs-select));
   }
 
   .hs-perf-title {
-    margin: 0;
-    font-family: var(--hs-font-display);
     font-size: 1.35rem;
-    font-weight: 800;
     letter-spacing: 0.02em;
-    text-transform: uppercase;
-    color: var(--hs-ink);
   }
 
   .hs-perf-sub {
-    margin: 0;
-    font-size: 0.82rem;
     line-height: 1.45;
-    color: var(--hs-muted);
   }
 
   .hs-perf-sub code {
@@ -565,10 +561,7 @@
   }
 
   .hs-perf-empty {
-    margin: 0;
-    font-size: 0.85rem;
     line-height: 1.5;
-    color: var(--hs-muted);
   }
 
   .hs-perf-tablewrap {
@@ -648,23 +641,13 @@
     font-weight: 700;
   }
 
-  .hs-perf-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
   .hs-perf-copyfail {
     font-size: 0.78rem;
     color: #fb7185;
   }
 
   .hs-perf-foot {
-    margin: 0;
     font-family: ui-monospace, monospace;
-    font-size: 0.7rem;
-    color: var(--hs-dim);
   }
 
   .hs-perf-foot code {

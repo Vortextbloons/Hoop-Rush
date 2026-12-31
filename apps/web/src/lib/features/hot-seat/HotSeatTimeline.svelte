@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
   import {
     AlertTriangle,
@@ -109,7 +110,7 @@
 {#snippet eventBody(event: TimelineEvent)}
   <span class="hs-timeline-visual">
     {#if event.teamIds.length === 2}
-      <span class="hs-timeline-logos" aria-hidden="true">
+      <span class="hs-timeline-logos relative inline-flex items-center" aria-hidden="true">
         {#each event.teamIds as teamId (teamId)}
           <span class="hs-timeline-logo" style={`--logo-color:${teamColorsOf(teamId).primary}`}>
             <TeamLogo
@@ -134,12 +135,19 @@
         />
       </span>
     {:else}
-      <span class="hs-timeline-icon" data-kind={event.kind}>
+      <span
+        class="hs-timeline-icon grid place-items-center rounded-full text-[var(--hs-muted)]"
+        data-kind={event.kind}
+      >
         {@render kindIcon(event, 16)}
       </span>
     {/if}
     {#if event.teamIds.length > 0}
-      <span class="hs-timeline-kind-badge" data-kind={event.kind} aria-hidden="true">
+      <span
+        class="hs-timeline-kind-badge grid place-items-center rounded-full text-[var(--hs-muted)]"
+        data-kind={event.kind}
+        aria-hidden="true"
+      >
         {@render kindIcon(event, 9)}
       </span>
     {/if}
@@ -148,20 +156,24 @@
     <span class="hs-timeline-card-top">
       <Badge tone={event.tone}>{event.badgeLabel}</Badge>
       {#if event.teamAbbreviation !== null && event.teamIds.length === 0}
-        <span class="hs-timeline-team">{event.teamAbbreviation}</span>
+        <span class="hs-timeline-team text-[var(--hs-muted)] font-mono hs-type-micro font-bold"
+          >{event.teamAbbreviation}</span
+        >
       {/if}
       {#if event.involvesUserTeam}
-        <span class="hs-timeline-you">Your franchise</span>
+        <span class="hs-timeline-you hs-type-micro font-bold">Your franchise</span>
       {/if}
       {#if event.context !== null}
-        <span class="hs-timeline-context">{event.context}</span>
+        <span class="hs-timeline-context text-[var(--hs-dim)] hs-type-micro tabular-nums"
+          >{event.context}</span
+        >
       {/if}
       {#if canOpenEvent(event)}
         <ChevronRight size={14} class="hs-timeline-chevron" aria-hidden="true" />
       {/if}
     </span>
-    <strong class="hs-timeline-title">{event.title}</strong>
-    <span class="hs-timeline-detail">{event.detail}</span>
+    <strong class="hs-timeline-title hs-type-body font-bold">{event.title}</strong>
+    <span class="hs-timeline-detail text-[var(--hs-muted)] hs-type-ui">{event.detail}</span>
   </span>
 {/snippet}
 
@@ -178,9 +190,8 @@
 
   <div class="ui-chip-strip" role="group" aria-label="Timeline filters">
     {#each filters as item (item.value)}
-      <button
-        type="button"
-        class="ui-chip"
+      <Button
+        variant="chip"
         aria-pressed={filter === item.value}
         onclick={() => (filter = item.value)}
       >
@@ -188,7 +199,7 @@
         {#if item.count() > 0}
           ({item.count()})
         {/if}
-      </button>
+      </Button>
     {/each}
   </div>
 
@@ -201,12 +212,12 @@
         : 'Try another filter to see the rest of the franchise timeline.'}
     />
   {:else}
-    <ol class="hs-timeline-list">
+    <ol class="hs-timeline-list grid m-0 p-0 list-none">
       {#each visibleEvents as event (event.id)}
         <li>
           {#if canOpenEvent(event)}
-            <button
-              type="button"
+            <Button
+              variant="surface"
               class="hs-timeline-row"
               data-user={event.involvesUserTeam ? 'true' : undefined}
               style={event.involvesUserTeam
@@ -217,7 +228,7 @@
               onclick={() => openEvent(event)}
             >
               {@render eventBody(event)}
-            </button>
+            </Button>
           {:else}
             <div
               class="hs-timeline-row"
@@ -238,14 +249,7 @@
 <HotSeatPlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
-  .hs-timeline-list {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .hs-timeline-row {
+  :global(.hs-timeline-row) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
@@ -261,14 +265,14 @@
     touch-action: manipulation;
   }
 
-  button.hs-timeline-row {
+  :global(button.hs-timeline-row) {
     cursor: pointer;
   }
 
-  button.hs-timeline-row:hover .hs-timeline-card {
+  :global(button.hs-timeline-row:hover) .hs-timeline-card {
     background: color-mix(in oklab, var(--team-primary, var(--hs-rim)) 8%, transparent);
   }
-  button.hs-timeline-row:hover :global(.hs-timeline-chevron) {
+  :global(button.hs-timeline-row:hover) :global(.hs-timeline-chevron) {
     color: var(--hs-ink);
     transform: translateX(2px);
   }
@@ -280,11 +284,6 @@
     display: inline-flex;
     flex: none;
     margin-top: 0.15rem;
-  }
-  .hs-timeline-logos {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
   }
   .hs-timeline-logo {
     display: inline-grid;
@@ -314,14 +313,10 @@
     position: absolute;
     right: -0.3rem;
     bottom: -0.3rem;
-    display: grid;
-    place-items: center;
     width: 1.05rem;
     height: 1.05rem;
     border: 1px solid var(--hs-line);
-    border-radius: 999px;
     background: #10141b;
-    color: var(--hs-muted);
   }
   .hs-timeline-kind-badge[data-kind='trade'],
   .hs-timeline-kind-badge[data-kind='league-trade'] {
@@ -349,21 +344,17 @@
       color 120ms ease;
   }
 
-  button.hs-timeline-row:focus-visible .hs-timeline-card {
+  :global(button.hs-timeline-row:focus-visible) .hs-timeline-card {
     outline: 2px solid var(--hs-select);
     outline-offset: 2px;
   }
 
   .hs-timeline-icon {
-    display: grid;
-    place-items: center;
     width: 2rem;
     height: 2rem;
     margin-top: 0.2rem;
     border: 1px solid var(--hs-line);
-    border-radius: 999px;
     background: var(--hs-surface-well);
-    color: var(--hs-muted);
   }
 
   .hs-timeline-icon[data-kind='trade'],
@@ -401,7 +392,7 @@
     border-bottom: 0;
   }
 
-  .hs-timeline-row[data-user='true'] .hs-timeline-card {
+  :global(.hs-timeline-row[data-user='true']) .hs-timeline-card {
     border-left: 3px solid var(--team-primary, var(--hs-rim));
   }
 
@@ -416,34 +407,21 @@
     padding: 0.1rem 0.3rem;
     border: 1px solid var(--hs-line);
     border-radius: 0.16rem;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
   }
 
   .hs-timeline-you {
     color: var(--hs-rim-text);
-    font-size: 0.65rem;
-    font-weight: 700;
   }
 
   .hs-timeline-context {
     margin-left: auto;
-    color: var(--hs-dim);
-    font-size: 0.65rem;
-    font-variant-numeric: tabular-nums;
   }
 
   .hs-timeline-title {
-    font-size: 0.95rem;
-    font-weight: 700;
     line-height: 1.25;
   }
 
   .hs-timeline-detail {
-    color: var(--hs-muted);
-    font-size: 0.8rem;
     line-height: 1.45;
   }
 
@@ -456,7 +434,7 @@
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
-    .hs-timeline-row {
+    :global(.hs-timeline-row) {
       gap: 0.671rem;
       padding: 0.183rem 0.122rem;
     }

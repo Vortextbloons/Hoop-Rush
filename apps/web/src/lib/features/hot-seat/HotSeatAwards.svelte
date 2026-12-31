@@ -210,7 +210,7 @@
                 <strong class="block truncate text-xs font-bold text-[var(--hs-ink)]">
                   {item.displayName}
                 </strong>
-                <span class="block truncate text-[0.6875rem] text-[var(--hs-muted)]">
+                <span class="block truncate hs-type-label text-[var(--hs-muted)]">
                   {item.label}
                 </span>
               </div>
@@ -312,7 +312,9 @@
                           <span>{meta.name}</span>
                         </div>
 
-                        <h3 class="hs-finals-name">{fmvp.displayName}</h3>
+                        <h3 class="hs-finals-name m-0 font-display font-extrabold uppercase">
+                          {fmvp.displayName}
+                        </h3>
 
                         {#if chips.length > 0}
                           <div class="mt-1 flex flex-wrap gap-1.5">
@@ -396,11 +398,14 @@
                               {race.title}
                             </span>
                             {#if shortTag !== null && shortTag !== race.title}
-                              <span class="hs-award-code">{shortTag}</span>
+                              <span
+                                class="hs-award-code inline-flex items-center font-mono hs-type-micro font-bold text-[var(--hs-muted)]"
+                                >{shortTag}</span
+                              >
                             {/if}
                             {#if isLocked && hero !== null}
                               <span
-                                class="hs-gold-seal inline-flex items-center gap-1 rounded-[0.18rem] px-1.5 py-0.5 text-[0.6875rem] font-bold leading-none"
+                                class="hs-gold-seal inline-flex items-center gap-1 rounded-[0.18rem] px-1.5 py-0.5 hs-type-label font-bold leading-none"
                               >
                                 <Crown size={10} aria-hidden="true" />
                                 Winner
@@ -466,7 +471,7 @@
                   </div>
 
                   {#if runners.length > 0}
-                    <ol class="hs-runner-list">
+                    <ol class="hs-runner-list grid m-0 p-0 list-none">
                       {#each runners as cand, i (cand.playerId ?? `${race.awardId}-r-${i}`)}
                         {@const rMeta = teamMetaFromMap(teamById, cand.teamId, cand.teamName)}
                         {@const isUser = cand.teamId === run.userTeamId}
@@ -474,7 +479,10 @@
                           animate:flip={{ duration: flipDuration }}
                           data-user={isUser ? 'true' : undefined}
                         >
-                          <span class="hs-runner-rank">{i + 2}</span>
+                          <span
+                            class="hs-runner-rank text-center font-mono hs-type-label font-extrabold text-[var(--hs-dim)]"
+                            >{i + 2}</span
+                          >
                           <div class="hs-runner-face">
                             <PlayerPortrait
                               playerId={cand.playerId ?? ''}
@@ -484,22 +492,23 @@
                           </div>
                           <div class="min-w-0 grid gap-0.5">
                             <div class="flex min-w-0 items-baseline gap-1.5">
-                              <strong
-                                class="truncate text-[0.82rem] font-bold text-[var(--hs-ink)]"
-                              >
+                              <strong class="truncate hs-type-ui font-bold text-[var(--hs-ink)]">
                                 {cand.displayName ?? '—'}
                               </strong>
                               <span
-                                class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]"
+                                class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]"
                               >
                                 {rMeta.abbr}
                               </span>
                               {#if isUser}
-                                <span class="hs-user-tag">You</span>
+                                <span
+                                  class="hs-user-tag inline-flex flex-none items-center hs-type-micro font-bold"
+                                  >You</span
+                                >
                               {/if}
                             </div>
                             <span
-                              class="truncate text-[0.72rem] text-[var(--hs-muted)] tabular-nums"
+                              class="truncate hs-type-label text-[var(--hs-muted)] tabular-nums"
                             >
                               {compactStatLine(cand.statLine)}
                             </span>
@@ -686,13 +695,9 @@
   }
 
   .hs-finals-name {
-    margin: 0;
-    font-family: var(--hs-font-display);
     font-size: clamp(2.15rem, 4.2vw, 3.35rem);
-    font-weight: 800;
     line-height: 0.9;
     letter-spacing: -0.01em;
-    text-transform: uppercase;
     color: #fff8e7;
     text-shadow: 0 4px 18px rgb(0 0 0 / 0.72);
   }
@@ -850,16 +855,10 @@
   }
 
   .hs-award-code {
-    display: inline-flex;
-    align-items: center;
     padding: 0.1rem 0.36rem;
     border-radius: 0.18rem;
     border: 1px solid var(--hs-line);
     background: rgb(8 10 14 / 0.65);
-    font-family: var(--hs-font-mono);
-    font-size: 0.625rem;
-    font-weight: 700;
-    color: var(--hs-muted);
     line-height: 1.25;
   }
 
@@ -938,13 +937,6 @@
     margin-bottom: -0.9rem;
   }
 
-  .hs-runner-list {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
   .hs-runner-list li {
     display: grid;
     grid-template-columns: 1.35rem 2.35rem minmax(0, 1fr) auto;
@@ -968,14 +960,6 @@
     box-shadow: inset 3px 0 0 var(--hs-rim);
   }
 
-  .hs-runner-rank {
-    text-align: center;
-    font-family: var(--hs-font-mono);
-    font-size: 0.75rem;
-    font-weight: 800;
-    color: var(--hs-dim);
-  }
-
   .hs-runner-face {
     width: 2.35rem;
     height: 2.35rem;
@@ -983,15 +967,10 @@
   }
 
   .hs-user-tag {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
     padding: 0.05rem 0.32rem;
     border-radius: 0.16rem;
     background: var(--hs-rim);
     color: var(--hs-rim-ink);
-    font-size: 0.625rem;
-    font-weight: 700;
     line-height: 1.25;
   }
 

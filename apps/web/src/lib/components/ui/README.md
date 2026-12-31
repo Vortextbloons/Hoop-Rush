@@ -41,6 +41,29 @@ repeating button, panel, badge, and segmented-control markup.
 `types.ts` exports the shared `ButtonTone`, `ButtonSize`, and `BadgeTone`
 unions. Prefer the typed variants over passing one-off color classes.
 
+### Button composition
+
+Use the default action for commands, `variant="chip"` for filter toggles and
+`variant="surface"` for interactive rows, portraits and cards with their own
+layout. Surface controls retain native semantics, disabled and keyboard focus
+treatment without action padding. Use `bind:ref` for imperative focus.
+`SegmentedControl` and `Tabs` share arrow, Home and End navigation.
+
+### Panel and type scale
+
+Use Panel padding `roomy` for spacious sections or `dossier` with
+`variant="dossier"` for a full-height detail column. The dossier variant
+sets `--ui-type-scale` and label sizes together. StatTile and SectionHeading
+support `size="roomy"` and `size="dossier"`. StatTile also has an explicit
+`variant="compact"` for dense grids. Keep reserved footers in Card or DialogShell.
+
+### Draft controls
+
+`basketball/draft/DraftActionBar` wraps SimActionCluster for pick, start and
+auto-draft commands. Pass the disabled reason as `hint`. Use DraftProspectRow
+for selectable pool entries, DraftTeamPlate for crests and DraftSlotConfirmRow
+for slot outcomes. CeremonyControls owns playback and skip actions.
+
 ### DialogShell
 
 `DialogShell.svelte` wraps bits-ui dialog roots for every sheet/center modal.
@@ -300,7 +323,7 @@ the components never import engine or data-contract domain types.
 | `RatingRing.svelte` | Animated OVR ring (`xs`–`lg`), extracted from Hot Seat. Registered `--ui-ring-*` transitions live in `foundations-motion.css`. |
 | `RosterList.svelte` | Selectable roster rows: portrait, badges, meta, OVR ring, minutes, optional row-action snippet; selected state uses `--ui-select-bg/fg`. Hot Seat's `HotSeatRosterList` and Rewrite's roster tab are thin adapters. |
 | `PlayerSpotlight.svelte` | Master-detail selected player panel: portrait frame, name lockup, badges, status cells, optional meta/actions snippets, per-game production block and key-attribute bars, ← → cycling. |
-| `MinutesBoard.svelte` | Team minute budget meter (segmented per group, sticky-compacting on scroll, optional contextual auto-balance action) + grouped rows with a compact −/numeric/+/lock cluster, ticked slider with drag value bubble, press-hold steppers, optional presets and row-extras snippets. Layout breakpoints are container-based: stacked rows on narrow boards, one-line rows mid-width, two-column groups on wide boards. Used by Hot Seat and Rewrite (Full Court next). |
+| `MinutesBoard.svelte` | Team minute budget meter (segmented per group, sticky-compacting on scroll, optional contextual auto-balance action) + grouped rows with a compact −/numeric/+/lock cluster, ticked slider with drag value bubble, press-hold steppers, optional presets and row-extras snippets. Layout breakpoints are container-based: stacked rows on narrow boards, one-line rows mid-width, two-column groups on wide boards. Used by Hot Seat and Rewrite. |
 | `LineupSlots.svelte` | Five starting-five slot cards with animated replacement picker and injured auto-replace note. |
 | `RotationPreview.svelte` | "What the sim will run" panel: projected starters/reserves, flags, fatigue meter, warnings, total badge. |
 | `trade/TradePieceOptionRow.svelte` | Selectable trade asset row (player/pick/swap/live pick) from a plain `TradePieceOptionView`: portrait or ticket avatar, overall ring or trailing readout, tags, frozen/locked chips, gold selected state. Used by the Hot Seat trade board, shop picker, and draft-night builder; MyNBA maps its assets into the same view. |

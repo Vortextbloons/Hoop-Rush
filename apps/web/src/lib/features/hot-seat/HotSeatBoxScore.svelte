@@ -247,13 +247,15 @@
         <span class="block truncate font-display text-lg leading-none font-extrabold uppercase">
           {awayTeam.abbreviation}
         </span>
-        <span class="block truncate text-[0.7rem] text-[var(--hs-muted)]">Away</span>
+        <span class="block truncate hs-type-label text-[var(--hs-muted)]">Away</span>
       </div>
-      <strong class="hs-box-score-num">{awayPoints}</strong>
+      <strong class="hs-box-score-num font-extrabold tabular-nums text-[var(--hs-ink)]"
+        >{awayPoints}</strong
+      >
     </div>
 
-    <div class="hs-box-mid">
-      <span class="text-[0.6875rem] font-semibold text-[var(--hs-muted)]">{gameLabel}</span>
+    <div class="hs-box-mid grid text-center whitespace-nowrap">
+      <span class="hs-type-label font-semibold text-[var(--hs-muted)]">{gameLabel}</span>
       <div class="flex items-center gap-1.5">
         <Badge tone="neutral">Final</Badge>
         {#if otBadge !== null}
@@ -268,12 +270,14 @@
       data-user={homeTeam.teamId === userTeamId ? 'true' : undefined}
       style={`--team-accent:${homeAccent}`}
     >
-      <strong class="hs-box-score-num">{homePoints}</strong>
+      <strong class="hs-box-score-num font-extrabold tabular-nums text-[var(--hs-ink)]"
+        >{homePoints}</strong
+      >
       <div class="min-w-0 text-right">
         <span class="block truncate font-display text-lg leading-none font-extrabold uppercase">
           {homeTeam.abbreviation}
         </span>
-        <span class="block truncate text-[0.7rem] text-[var(--hs-muted)]">Home</span>
+        <span class="block truncate hs-type-label text-[var(--hs-muted)]">Home</span>
       </div>
       <span class={['shrink-0', isDarkLogoTeam(homeTeam.teamId) && 'hs-logo-plate']}>
         <TeamLogo team={teamIdentityOf(homeTeam)} {seasonKey} size="sm" />
@@ -312,7 +316,10 @@
           <span class="ui-stats-player-text">
             <span class="ui-stats-player-name">{row.displayName}</span>
             {#if row.injuredInGame === true}
-              <span class="hs-box-inj" title="Left game with an injury">INJ</span>
+              <span
+                class="hs-box-inj inline-flex items-center font-bold"
+                title="Left game with an injury">INJ</span
+              >
             {/if}
           </span>
         </span>
@@ -371,10 +378,7 @@
     margin-left: auto;
     font-family: var(--font-display);
     font-size: clamp(1.65rem, 4vw, 2.35rem);
-    font-weight: 800;
     line-height: 0.9;
-    font-variant-numeric: tabular-nums;
-    color: var(--hs-ink);
   }
 
   .hs-box-side--home .hs-box-score-num {
@@ -387,8 +391,6 @@
   }
 
   .hs-box-inj {
-    display: inline-flex;
-    align-items: center;
     margin-left: 0.35rem;
     padding: 0.08rem 0.3rem;
     border: 1px solid rgb(239 77 77 / 0.45);
@@ -397,18 +399,14 @@
     color: #fca5a5;
     font-family: var(--hs-font-mono, monospace);
     font-size: 0.55rem;
-    font-weight: 700;
     letter-spacing: 0.05em;
     line-height: 1.2;
     vertical-align: middle;
   }
 
   .hs-box-mid {
-    display: grid;
     justify-items: center;
     gap: 0.28rem;
-    text-align: center;
-    white-space: nowrap;
   }
 
   @media (max-width: 480px) {

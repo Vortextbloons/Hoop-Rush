@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import {
     franchiseAbbreviation,
     resolveEraTeamIdentity,
@@ -226,12 +227,12 @@
 {#if phase !== 'idle'}
   <div class="roll-overlay {phase === 'settled' ? 'roll-overlay--ready' : ''}">
     {#if phase === 'settled'}
-      <button
-        type="button"
+      <Button
+        variant="surface"
         class="roll-backdrop-finish"
         aria-label="Show the rolled pool"
         onclick={finish}
-      ></button>
+      ></Button>
     {/if}
     <div class="roll-stage {spotlight ? `roll-stage--${spotlight}` : ''}">
       {#if spotlight}
@@ -302,8 +303,8 @@
           </div>
         </div>
         <p class="roll-caption">Your pool is ready</p>
-        <button
-          type="button"
+        <Button
+          variant="surface"
           class="roll-continue"
           onclick={(event) => {
             event.stopPropagation();
@@ -311,7 +312,7 @@
           }}
         >
           Continue
-        </button>
+        </Button>
       {/if}
       <p class="sr-only" aria-live="polite">{announced}</p>
     </div>
@@ -364,7 +365,7 @@
     cursor: pointer;
   }
 
-  .roll-backdrop-finish {
+  :global(.roll-backdrop-finish) {
     position: absolute;
     inset: 0;
     z-index: 0;
@@ -799,7 +800,7 @@
     color: var(--color-muted-foreground);
   }
 
-  .roll-continue {
+  :global(.roll-continue) {
     display: flex;
     margin: 0.875rem auto 0;
     min-height: 2.75rem;
@@ -821,7 +822,7 @@
     touch-action: manipulation;
   }
 
-  .roll-continue:focus-visible {
+  :global(.roll-continue:focus-visible) {
     box-shadow: 0 0 0 2px var(--color-ring);
   }
 

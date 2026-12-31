@@ -1,4 +1,5 @@
 ﻿<script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import { page } from '$app/state';
   import { resolveDynamicPath } from '#lib/paths.js';
   import { isNavItemActive, type NavItem } from '#lib/nav-items.js';
@@ -56,8 +57,8 @@
       {/if}
     {/each}
     {#if overflowItems.length > 0}
-      <button
-        type="button"
+      <Button
+        variant="surface"
         aria-expanded={overflowOpen}
         aria-controls="bottom-nav-overflow"
         class="flex min-h-[2.875rem] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--ui-control-radius,0.625rem)] px-1 py-1.5 text-[11px] font-bold leading-none tracking-wide uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {overflowActive
@@ -73,7 +74,7 @@
           {/if}
         </span>
         <span class="max-w-full truncate">More</span>
-      </button>
+      </Button>
     {/if}
     {#if overflowOpen}
       <div

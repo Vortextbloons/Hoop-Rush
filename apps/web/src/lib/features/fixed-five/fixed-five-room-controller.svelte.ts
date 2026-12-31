@@ -111,7 +111,9 @@ function defaultSessionDeps(roomId: string): FixedFiveRoomSessionDeps {
       save: (key, value) => {
         try {
           localStorage.setItem(key, value);
-        } catch {}
+        } catch {
+          // The session can continue without the local reconnect hint.
+        }
       },
     },
   };

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import type {
     HotSeatStandingRowView,
     HotSeatState,
@@ -23,6 +25,7 @@
   import { flipDurationMs } from './hot-seat-motion.js';
   import { teamColorsOf, teamIdentityOf, userTeamOf } from './hot-seat-presentation.js';
   import { standingsTellOf } from './hot-seat-flavor.js';
+  import { isRecord, readViewPrefs, viewPrefKey, writeViewPrefs } from './hot-seat-view-prefs.js';
 
   const flipDuration = flipDurationMs();
 
@@ -55,7 +58,28 @@
     return tell;
   });
 
-  let mobileConference = $state<'west' | 'east'>(userTeamOf(run).conference);
+  // Remember the mobile conference tab; desktop shows both regardless.
+  const STANDINGS_PREFS_KEY = viewPrefKey('standings');
+  const standingsPrefs = readViewPrefs<{ mobileConference: 'west' | 'east' | null }>(
+    STANDINGS_PREFS_KEY,
+    { mobileConference: null },
+    (raw) => {
+      if (!isRecord(raw)) return null;
+      const storedConference = raw.mobileConference;
+      return {
+        mobileConference:
+          storedConference === 'west' || storedConference === 'east' ? storedConference : null,
+      };
+    },
+  );
+
+  let mobileConference = $state<'west' | 'east'>(
+    standingsPrefs.mobileConference ?? untrack(() => userTeam.conference),
+  );
+
+  $effect(() => {
+    writeViewPrefs(STANDINGS_PREFS_KEY, { mobileConference });
+  });
 
   function teamForRow(row: HotSeatStandingRowView): HotSeatTeam {
     return (
@@ -101,7 +125,7 @@
       </span>
     {/snippet}
 
-    <div class="hs-standings-head" aria-hidden="true">
+    <div class="hs-standings-head text-[var(--hs-dim)] font-bold uppercase" aria-hidden="true">
       <span class="text-center">#</span>
       <span>Team</span>
       <span class="text-right">W–L</span>
@@ -122,12 +146,15 @@
           {#if row.seed === NBA_CONFERENCE_PLAYOFF_TEAMS + 1}
             <div class="hs-cutoff" role="presentation">
               <span class="hs-cutoff-line"></span>
-              <span class="hs-cutoff-label">Playoff cutoff</span>
+              <span
+                class="hs-cutoff-label text-[var(--hs-muted)] font-bold uppercase whitespace-nowrap"
+                >Playoff cutoff</span
+              >
               <span class="hs-cutoff-line"></span>
             </div>
           {/if}
-          <button
-            type="button"
+          <Button
+            variant="surface"
             class="hs-standing-row"
             data-user={row.teamId === run.userTeamId ? 'true' : undefined}
             data-qualified={row.qualified ? 'true' : undefined}
@@ -137,7 +164,10 @@
             aria-haspopup="dialog"
             onclick={() => onTeamSelect(row.teamId)}
           >
-            <span class="hs-seed-medallion" data-qualified={row.qualified ? 'true' : undefined}>
+            <span
+              class="hs-seed-medallion grid place-items-center rounded-full text-[var(--hs-dim)] font-display hs-type-body font-extrabold tabular-nums"
+              data-qualified={row.qualified ? 'true' : undefined}
+            >
               {row.seed}
             </span>
             <span class="hs-logo-plate shrink-0">
@@ -145,12 +175,14 @@
             </span>
             <span class="min-w-0 text-left">
               <span class="flex min-w-0 items-center gap-1.5">
-                <strong class="hs-standing-name">{row.displayName}</strong>
+                <strong class="hs-standing-name hs-type-body truncate">{row.displayName}</strong>
                 {#if row.teamId === run.userTeamId}
                   <Badge tone="primary" class="shrink-0">You</Badge>
                 {/if}
               </span>
-              <span class="hs-standing-meta">
+              <span
+                class="hs-standing-meta text-[var(--hs-muted)] hs-type-label tabular-nums truncate"
+              >
                 {formatWinPct(row.winPct)}{#if gb !== null}
                   · {gb} GB{/if}{#if row.streak !== 0}
                   · <span class={row.streak > 0 ? 'text-[var(--hs-good)]' : 'text-[var(--hs-bad)]'}>
@@ -158,7 +190,9 @@
                   </span>{/if}
               </span>
             </span>
-            <span class="hs-standing-record">
+            <span
+              class="hs-standing-record font-display font-extrabold tabular-nums whitespace-nowrap"
+            >
               <strong>{row.wins}</strong><span class="text-[var(--hs-dim)]">–</span><span
                 class="text-[var(--hs-muted)]"
               >
@@ -178,7 +212,7 @@
               )}
             </span>
             <ChevronRight size={16} class="hs-row-chevron" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       {/each}
       {#if rows.length === 0}
@@ -192,8 +226,8 @@
   {#if userContext !== null}
     {@const context = userContext}
     {@const team = teamForRow(context.row)}
-    <button
-      type="button"
+    <Button
+      variant="surface"
       class="hs-glass hs-glass-rim hs-picture-strip"
       style={`--team-primary:${teamColorsOf(team.teamId).primary}`}
       aria-label={`View your team, ${team.displayName}, roster and stats`}
@@ -205,7 +239,7 @@
       </span>
       <span class="min-w-0 flex-1 text-left">
         <span class="hs-kicker block">Your picture · {run.seasonKey}</span>
-        <strong class="hs-picture-name">
+        <strong class="hs-picture-name font-display font-extrabold uppercase truncate">
           #{context.row.seed}
           {team.displayName}
         </strong>
@@ -229,7 +263,7 @@
         </span>
       </span>
       <ChevronRight size={18} class="hs-row-chevron shrink-0" aria-hidden="true" />
-    </button>
+    </Button>
   {/if}
 
   <div class="hs-conf-toggle lg:hidden">
@@ -264,7 +298,7 @@
 </div>
 
 <style>
-  .hs-picture-strip {
+  :global(.hs-picture-strip) {
     display: flex;
     width: 100%;
     min-width: 0;
@@ -277,22 +311,16 @@
     touch-action: manipulation;
   }
 
-  .hs-picture-strip:focus-visible {
+  :global(.hs-picture-strip:focus-visible) {
     outline: 2px solid var(--hs-rim);
     outline-offset: 2px;
   }
 
   .hs-picture-name {
     display: block;
-    overflow: hidden;
-    font-family: var(--hs-font-display);
     font-size: clamp(1.25rem, 3vw, 1.6rem);
-    font-weight: 800;
     line-height: 1.05;
     letter-spacing: 0.01em;
-    text-transform: uppercase;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .hs-conf-toggle :global(.ui-segmented) {
@@ -310,7 +338,7 @@
   }
 
   .hs-standings-head,
-  .hs-standing-row {
+  :global(.hs-standing-row) {
     display: grid;
     grid-template-columns: 1.8rem auto minmax(0, 1fr) auto 3rem 1rem;
     align-items: center;
@@ -320,15 +348,12 @@
   .hs-standings-head {
     padding: 0.55rem 0.4rem 0.3rem;
     border-bottom: 1px solid var(--hs-line);
-    color: var(--hs-dim);
     font-family: var(--hs-font-body);
     font-size: var(--hs-text-micro);
-    font-weight: 700;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
-  .hs-standing-row {
+  :global(.hs-standing-row) {
     min-height: 3.4rem;
     width: 100%;
     padding: 0.45rem 0.4rem;
@@ -344,40 +369,32 @@
       border-color 160ms ease;
   }
 
-  .hs-standing-row:last-child {
+  :global(.hs-standing-row:last-child) {
     border-bottom: 0;
   }
 
-  .hs-standing-row:hover {
+  :global(.hs-standing-row:hover) {
     background: color-mix(in oklab, var(--team-primary) 10%, transparent);
   }
 
-  .hs-standing-row:focus-visible {
+  :global(.hs-standing-row:focus-visible) {
     outline: 2px solid var(--hs-rim);
     outline-offset: -2px;
   }
 
-  .hs-standing-row[data-user='true'] {
+  :global(.hs-standing-row[data-user='true']) {
     border-left-color: var(--team-primary);
     background: color-mix(in oklab, var(--team-primary) 12%, transparent);
   }
 
-  .hs-standing-row[data-selected='true'] {
+  :global(.hs-standing-row[data-selected='true']) {
     background: color-mix(in oklab, var(--team-primary) 20%, transparent);
   }
 
   .hs-seed-medallion {
-    display: grid;
-    place-items: center;
     width: 1.8rem;
     height: 1.8rem;
     border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    color: var(--hs-dim);
-    font-family: var(--hs-font-display);
-    font-size: 0.95rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
     background: var(--hs-surface-well);
     transition:
       background-color 200ms ease,
@@ -392,36 +409,22 @@
   }
 
   .hs-standing-name {
-    overflow: hidden;
-    font-size: 0.9375rem;
     font-weight: 650;
     line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
-  .hs-standing-row[data-user='true'] .hs-standing-name {
+  :global(.hs-standing-row[data-user='true']) .hs-standing-name {
     color: var(--hs-rim-text);
     font-weight: 800;
   }
 
   .hs-standing-meta {
     display: block;
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
     line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .hs-standing-record {
-    font-family: var(--hs-font-display);
     font-size: 1.15rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   .hs-standing-diff {
@@ -451,8 +454,8 @@
       color 120ms ease;
   }
 
-  .hs-standing-row:hover :global(.hs-row-chevron),
-  .hs-picture-strip:hover :global(.hs-row-chevron) {
+  :global(.hs-standing-row:hover) :global(.hs-row-chevron),
+  :global(.hs-picture-strip:hover) :global(.hs-row-chevron) {
     color: var(--hs-ink);
     transform: translateX(2px);
   }
@@ -471,16 +474,12 @@
   }
 
   .hs-cutoff-label {
-    color: var(--hs-muted);
     font-size: var(--hs-text-micro);
-    font-weight: 700;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   @media (max-width: 480px) {
-    .hs-picture-strip {
+    :global(.hs-picture-strip) {
       gap: 0.6rem;
       padding: 0.7rem 0.8rem;
     }
@@ -492,7 +491,7 @@
 
   @media (max-width: 400px) {
     .hs-standings-head,
-    .hs-standing-row {
+    :global(.hs-standing-row) {
       grid-template-columns: 1.6rem auto minmax(0, 1fr) auto 2.6rem 0.9rem;
       column-gap: 0.4rem;
     }
@@ -505,7 +504,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hs-standing-row,
+    :global(.hs-standing-row),
     :global(.hs-row-chevron) {
       transition: none;
     }
@@ -514,18 +513,18 @@
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
-    .hs-picture-strip {
+    :global(.hs-picture-strip) {
       gap: 0.976rem;
       padding: 1.037rem 1.22rem;
     }
     .hs-standings-head,
-    .hs-standing-row {
+    :global(.hs-standing-row) {
       column-gap: 0.671rem;
     }
     .hs-standings-head {
       padding: 0.671rem 0.488rem 0.366rem;
     }
-    .hs-standing-row {
+    :global(.hs-standing-row) {
       padding: 0.549rem 0.488rem;
     }
     .hs-seed-medallion {

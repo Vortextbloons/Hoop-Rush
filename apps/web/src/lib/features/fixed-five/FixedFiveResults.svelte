@@ -18,7 +18,14 @@
     FixedFivePlayerStatLine,
     FixedFivePlayerStats,
   } from '#lib/features/fixed-five/fixed-five-player-stats.js';
-  import { perGameText, trueShootingPct, usagePct, usagePossessions } from '#lib/format.js';
+  import {
+    oneDecimal,
+    percentOneDecimal,
+    perGameText,
+    trueShootingPct,
+    usagePct,
+    usagePossessions,
+  } from '#lib/format.js';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import ActionRow from '#lib/components/ui/ActionRow.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -119,7 +126,7 @@
   }
   function pctStr(made: number, attempted: number): string {
     if (attempted <= 0) return '—';
-    return `${((made / attempted) * 100).toFixed(1)}%`;
+    return percentOneDecimal(made / attempted);
   }
   const statsColumns: readonly PlayerStatColumn<StatsRow>[] = seasonStatColumns<StatsRow>({
     points: (row) => (row.line ? statValue(row.line.points, row.line.games) : '—'),
@@ -534,7 +541,7 @@
                       </span>
                       <span class="shrink-0 font-mono text-sm font-bold tabular-nums">
                         {ppgByPlayerId.has(r.playerId)
-                          ? `${ppgByPlayerId.get(r.playerId)!.toFixed(1)} `
+                          ? `${oneDecimal(ppgByPlayerId.get(r.playerId)!)} `
                           : '— '}
                         <span class="text-[11px] font-normal text-muted-foreground">PPG</span>
                       </span>

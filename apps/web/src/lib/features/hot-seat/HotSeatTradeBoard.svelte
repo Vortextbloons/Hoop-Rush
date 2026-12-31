@@ -107,95 +107,95 @@
   role="group"
   aria-label={thirdTeam === null ? 'Two-sided trade builder' : 'Three-team trade builder'}
 >
-  <HotSeatTradeTeamColumn
-    side="user"
-    team={userTeam}
-    {seasonKey}
-    {scenarioId}
-    roster={userRoster}
-    assets={userAssets}
-    selectedPlayerIds={userPlayerIds}
-    selectedAssetIds={userAssetIds}
-    currentPayrollSim={userPayrollSim}
-    projectedPayrollSim={userProjectedPayrollSim}
-    payrollDeltaSim={userDeltaSim}
-    {abbrOf}
-    teamRecord={teamRecords?.get(userTeam.teamId)}
-    capTier={capTierByTeamId?.get(userTeam.teamId) ?? null}
-    {thresholds}
-    {statLineByPlayerId}
-    {playerValueById}
-    {assetValueById}
-    playerTagsById={userPlayerTagsById}
-    {flavorByPlayerId}
-    assetTagsById={userAssetTagsById}
-    {frozenAssetIds}
-    onTogglePlayer={(playerId) => onTogglePlayer('user', playerId)}
-    onToggleAsset={(assetId) => onToggleAsset('user', assetId)}
-    {onViewPlayer}
-  />
-
-  {#if partnerTeam !== null}
-    <HotSeatTradeTeamColumn
-      side="partner"
-      team={partnerTeam}
+  {#key userTeam.teamId}<HotSeatTradeTeamColumn
+      side="user"
+      team={userTeam}
       {seasonKey}
       {scenarioId}
-      roster={partnerRoster}
-      assets={partnerAssets}
-      selectedPlayerIds={partnerPlayerIds}
-      selectedAssetIds={partnerAssetIds}
-      currentPayrollSim={partnerPayrollSim}
-      projectedPayrollSim={partnerProjectedPayrollSim}
-      payrollDeltaSim={partnerDeltaSim}
+      roster={userRoster}
+      assets={userAssets}
+      selectedPlayerIds={userPlayerIds}
+      selectedAssetIds={userAssetIds}
+      currentPayrollSim={userPayrollSim}
+      projectedPayrollSim={userProjectedPayrollSim}
+      payrollDeltaSim={userDeltaSim}
       {abbrOf}
-      teamRecord={teamRecords?.get(partnerTeam.teamId)}
-      capTier={capTierByTeamId?.get(partnerTeam.teamId) ?? null}
+      teamRecord={teamRecords?.get(userTeam.teamId)}
+      capTier={capTierByTeamId?.get(userTeam.teamId) ?? null}
       {thresholds}
       {statLineByPlayerId}
       {playerValueById}
       {assetValueById}
+      playerTagsById={userPlayerTagsById}
       {flavorByPlayerId}
+      assetTagsById={userAssetTagsById}
       {frozenAssetIds}
-      onTogglePlayer={(playerId) => onTogglePlayer('partner', playerId)}
-      onToggleAsset={(assetId) => onToggleAsset('partner', assetId)}
+      onTogglePlayer={(playerId) => onTogglePlayer('user', playerId)}
+      onToggleAsset={(assetId) => onToggleAsset('user', assetId)}
       {onViewPlayer}
-      onSwitchTeam={onSwitchPartner}
-    />
+    />{/key}
+
+  {#if partnerTeam !== null}
+    {#key partnerTeam.teamId}<HotSeatTradeTeamColumn
+        side="partner"
+        team={partnerTeam}
+        {seasonKey}
+        {scenarioId}
+        roster={partnerRoster}
+        assets={partnerAssets}
+        selectedPlayerIds={partnerPlayerIds}
+        selectedAssetIds={partnerAssetIds}
+        currentPayrollSim={partnerPayrollSim}
+        projectedPayrollSim={partnerProjectedPayrollSim}
+        payrollDeltaSim={partnerDeltaSim}
+        {abbrOf}
+        teamRecord={teamRecords?.get(partnerTeam.teamId)}
+        capTier={capTierByTeamId?.get(partnerTeam.teamId) ?? null}
+        {thresholds}
+        {statLineByPlayerId}
+        {playerValueById}
+        {assetValueById}
+        {flavorByPlayerId}
+        {frozenAssetIds}
+        onTogglePlayer={(playerId) => onTogglePlayer('partner', playerId)}
+        onToggleAsset={(assetId) => onToggleAsset('partner', assetId)}
+        {onViewPlayer}
+        onSwitchTeam={onSwitchPartner}
+      />{/key}
   {:else}
-    <div class="trade-board-empty">
+    <div class="trade-board-empty grid text-center hs-type-ui">
       <strong>No trade partner available</strong>
       <span>Open a franchise with at least one rival team to build a deal.</span>
     </div>
   {/if}
 
   {#if thirdTeam !== null}
-    <HotSeatTradeTeamColumn
-      side="third"
-      team={thirdTeam}
-      {seasonKey}
-      {scenarioId}
-      roster={thirdRoster}
-      assets={thirdAssets}
-      selectedPlayerIds={thirdPlayerIds}
-      selectedAssetIds={thirdAssetIds}
-      currentPayrollSim={thirdPayrollSim}
-      projectedPayrollSim={thirdProjectedPayrollSim}
-      payrollDeltaSim={thirdDeltaSim}
-      {abbrOf}
-      teamRecord={teamRecords?.get(thirdTeam.teamId)}
-      capTier={capTierByTeamId?.get(thirdTeam.teamId) ?? null}
-      {thresholds}
-      {statLineByPlayerId}
-      {playerValueById}
-      {assetValueById}
-      {flavorByPlayerId}
-      {frozenAssetIds}
-      onTogglePlayer={(playerId) => onTogglePlayer('third', playerId)}
-      onToggleAsset={(assetId) => onToggleAsset('third', assetId)}
-      {onViewPlayer}
-      onSwitchTeam={onSwitchThird}
-    />
+    {#key thirdTeam.teamId}<HotSeatTradeTeamColumn
+        side="third"
+        team={thirdTeam}
+        {seasonKey}
+        {scenarioId}
+        roster={thirdRoster}
+        assets={thirdAssets}
+        selectedPlayerIds={thirdPlayerIds}
+        selectedAssetIds={thirdAssetIds}
+        currentPayrollSim={thirdPayrollSim}
+        projectedPayrollSim={thirdProjectedPayrollSim}
+        payrollDeltaSim={thirdDeltaSim}
+        {abbrOf}
+        teamRecord={teamRecords?.get(thirdTeam.teamId)}
+        capTier={capTierByTeamId?.get(thirdTeam.teamId) ?? null}
+        {thresholds}
+        {statLineByPlayerId}
+        {playerValueById}
+        {assetValueById}
+        {flavorByPlayerId}
+        {frozenAssetIds}
+        onTogglePlayer={(playerId) => onTogglePlayer('third', playerId)}
+        onToggleAsset={(assetId) => onToggleAsset('third', assetId)}
+        {onViewPlayer}
+        onSwitchTeam={onSwitchThird}
+      />{/key}
   {/if}
 </div>
 
@@ -209,7 +209,6 @@
   }
 
   .trade-board-empty {
-    display: grid;
     align-content: center;
     justify-items: center;
     gap: 0.35rem;
@@ -218,8 +217,6 @@
     border: 1px dashed var(--hs-line, rgb(243 241 235 / 0.11));
     border-radius: 0.5rem;
     color: var(--hs-muted, #a8b0be);
-    text-align: center;
-    font-size: 0.8rem;
   }
 
   .trade-board-empty strong {

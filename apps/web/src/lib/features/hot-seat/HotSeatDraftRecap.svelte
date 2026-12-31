@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { HotSeatState } from '@hoop-rush/data-contracts';
   import { Trophy } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -89,7 +90,9 @@
         <section class="hs-draft-class" aria-label={draftClass.label}>
           <header class="hs-draft-class-head">
             <div class="flex flex-wrap items-baseline gap-2">
-              <strong class="hs-draft-class-year">{draftClass.draftYear}</strong>
+              <strong class="hs-draft-class-year font-display font-extrabold tabular-nums"
+                >{draftClass.draftYear}</strong
+              >
               <h4 class="m-0 font-display text-lg leading-none font-extrabold uppercase">
                 Draft class
               </h4>
@@ -99,7 +102,9 @@
               </span>
             </div>
             {#if draftClass.bestPick !== null}
-              <span class="hs-draft-best">
+              <span
+                class="hs-draft-best inline-flex flex-wrap items-center text-[var(--hs-muted)] hs-type-label"
+              >
                 <Trophy size={11} aria-hidden="true" />
                 Best pick: <strong>{draftClass.bestPick.prospectName}</strong>
                 ({draftClass.bestPick.trueOverall} OVR)
@@ -107,21 +112,21 @@
             {/if}
           </header>
 
-          <ul class="hs-draft-picks">
+          <ul class="hs-draft-picks grid m-0 p-0 list-none">
             {#each draftClass.picks as pick (pick.entryId)}
               {@const clickable = pick.currentPlayerId !== null}
               {@const delta = developmentDelta(pick)}
               <li>
                 {#if clickable}
-                  <button
-                    type="button"
+                  <Button
+                    variant="surface"
                     class="hs-draft-pick"
                     aria-label={`View ${pick.prospectName} profile`}
                     aria-haspopup="dialog"
                     onclick={() => openPick(pick)}
                   >
                     {@render pickBody(pick, delta)}
-                  </button>
+                  </Button>
                 {:else}
                   <div class="hs-draft-pick" data-inactive="true">
                     {@render pickBody(pick, delta)}
@@ -148,7 +153,10 @@
         variant="circle"
       />
     {:else}
-      <span class="hs-draft-pick-fallback" aria-hidden="true">
+      <span
+        class="hs-draft-pick-fallback text-[var(--hs-muted)] font-display hs-type-ui font-extrabold"
+        aria-hidden="true"
+      >
         {pick.prospectName
           .split(' ')
           .map((part) => part[0] ?? '')
@@ -161,11 +169,11 @@
   <span class="hs-draft-pick-id">
     <span class="hs-draft-pick-name">
       <strong>{pick.prospectName}</strong>
-      <span class="hs-draft-pick-number">
+      <span class="hs-draft-pick-number font-mono hs-type-micro font-bold">
         {pick.round === 1 ? 'R1' : 'R2'} · #{pick.pickNumber}
       </span>
     </span>
-    <span class="hs-draft-pick-meta">
+    <span class="hs-draft-pick-meta text-[var(--hs-muted)] hs-type-label truncate">
       {pick.teamName} · {pick.seasonKey}
       {#if pick.currentAge !== null}
         · Age {pick.currentAge}{/if}
@@ -177,7 +185,9 @@
   </span>
   <span class="hs-draft-pick-side">
     <Badge tone={statusTone(pick.status)}>{statusLabel(pick.status)}</Badge>
-    <span class="hs-draft-pick-delta">
+    <span
+      class="hs-draft-pick-delta text-[var(--hs-dim)] hs-type-micro tabular-nums whitespace-nowrap"
+    >
       {#if delta !== null}
         {delta} vs. draft
       {:else}
@@ -223,21 +233,13 @@
   }
 
   .hs-draft-class-year {
-    font-family: var(--hs-font-display);
     font-size: 1.65rem;
-    font-weight: 800;
     line-height: 0.9;
     color: var(--hs-gold-bright);
-    font-variant-numeric: tabular-nums;
   }
 
   .hs-draft-best {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
     gap: 0.3rem;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
   }
 
   .hs-draft-best strong {
@@ -248,13 +250,6 @@
     color: var(--hs-gold-bright);
   }
 
-  .hs-draft-picks {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
   .hs-draft-picks li {
     border-bottom: 1px solid var(--hs-line-soft);
   }
@@ -263,7 +258,7 @@
     border-bottom: 0;
   }
 
-  .hs-draft-pick {
+  :global(.hs-draft-pick) {
     display: grid;
     grid-template-columns: 2.15rem minmax(0, 1fr) auto minmax(6.6rem, auto);
     align-items: center;
@@ -279,16 +274,16 @@
     touch-action: manipulation;
   }
 
-  button.hs-draft-pick {
+  :global(button.hs-draft-pick) {
     cursor: pointer;
     border-radius: var(--hs-radius-sm);
   }
 
-  button.hs-draft-pick:hover {
+  :global(button.hs-draft-pick:hover) {
     background: color-mix(in oklab, var(--hs-rim) 10%, transparent);
   }
 
-  button.hs-draft-pick:focus-visible {
+  :global(button.hs-draft-pick:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: -2px;
   }
@@ -306,13 +301,6 @@
 
   .hs-draft-pick-face[data-inactive='true'] {
     opacity: 0.55;
-  }
-
-  .hs-draft-pick-fallback {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-display);
-    font-size: 0.8rem;
-    font-weight: 800;
   }
 
   .hs-draft-pick-id {
@@ -339,17 +327,6 @@
 
   .hs-draft-pick-number {
     color: var(--hs-rim-text);
-    font-family: var(--hs-font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-  }
-
-  .hs-draft-pick-meta {
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .hs-draft-pick-ovr {
@@ -378,15 +355,8 @@
     gap: 0.22rem;
   }
 
-  .hs-draft-pick-delta {
-    color: var(--hs-dim);
-    font-size: 0.62rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
   @media (max-width: 600px) {
-    .hs-draft-pick {
+    :global(.hs-draft-pick) {
       grid-template-columns: 2rem minmax(0, 1fr) auto;
       gap: 0.45rem;
     }
@@ -402,7 +372,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hs-draft-pick {
+    :global(.hs-draft-pick) {
       transition: none;
     }
   }
@@ -431,7 +401,7 @@
       gap: 0.366rem;
       font-size: 0.889rem;
     }
-    .hs-draft-pick {
+    :global(.hs-draft-pick) {
       gap: 0.732rem;
       padding: 0.549rem 0.305rem;
     }

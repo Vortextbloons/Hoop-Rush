@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import { homeModes } from '#lib/modes/catalog.js';
   import { loadHomeResumeEntries } from '#lib/modes/resume.js';
   import type { ModeResumeEntry } from '#lib/modes/types.js';
@@ -16,6 +17,7 @@
   import HistoryEntryCard from '#lib/components/basketball/HistoryEntryCard.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
+  import Alert from '#lib/components/ui/Alert.svelte';
   import ModeCard from '#lib/components/ui/ModeCard.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import type { BadgeTone } from '#lib/components/ui/types.js';
@@ -28,6 +30,7 @@
   let manifest = $state<HoopRushManifest | null>(null);
   let recent = $state.raw<CompletedRunIndex[]>([]);
   let savedEntries = $state.raw<Record<string, ModeResumeEntry>>({});
+  let resumeError = $state<string | null>(null);
   const playersIndexHrefs = new Set(
     modes.filter((mode) => mode.solo?.warmPlayersIndex).map((mode) => mode.solo!.href),
   );
@@ -64,8 +67,17 @@
           ]);
           if (cancelled) return;
           if (entries.status === 'fulfilled') savedEntries = entries.value;
+          // Surface a failed resume check instead of letting modes look
+          // save-less: missing shortcuts must not read as "no saved runs".
+          if (entries.status === 'rejected' || completed.status === 'rejected') {
+            resumeError =
+              'Your saved runs could not be checked, so resume shortcuts may be missing here. ' +
+              'Your saves are unchanged — open a mode to keep playing.';
+          }
           if (completed.status === 'fulfilled' && completed.value.length > 0) {
             recent = completed.value.slice(0, 3);
+            // Optional label lookup: recent rows fall back to the raw
+            // franchise/era ids if the manifest cannot load.
             void getManifest().then(
               (m) => {
                 if (!cancelled) manifest = m;
@@ -74,7 +86,13 @@
             );
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) {
+            resumeError =
+              'Your saved runs could not be checked, so resume shortcuts may be missing here. ' +
+              'Your saves are unchanged — open a mode to keep playing.';
+          }
+        });
     });
     return () => {
       cancelled = true;
@@ -153,14 +171,14 @@
       <div class="home-tabs ui-chip-strip" role="tablist" aria-label="Game modes">
         {#each tabModes as mode (mode.id)}
           {@const saved = savedEntries[mode.id]}
-          <button
-            type="button"
+          <Button
+            variant="chip"
             role="tab"
             id={`home-tab-${mode.id}`}
             aria-selected={mode.id === selectedId}
             aria-controls="home-mode-panel"
             tabindex={mode.id === selectedId ? 0 : -1}
-            class="ui-chip home-tab"
+            class="home-tab"
             data-home-tab={mode.id}
             onclick={() => selectMode(mode.id)}
             onkeydown={onTabKeydown}
@@ -180,7 +198,7 @@
               ></span>
               <span class="sr-only">({saved.completed ? 'season complete' : 'in progress'})</span>
             {/if}
-          </button>
+          </Button>
         {/each}
       </div>
 
@@ -271,6 +289,11 @@
   </section>
 
   <div class="home-column">
+    {#if resumeError !== null}
+      <Alert tone="danger" title="Saved runs could not be loaded">
+        {resumeError}
+      </Alert>
+    {/if}
     <section id="modes" aria-labelledby="modes-heading">
       <div class="home-section-head">
         <div>
@@ -440,12 +463,12 @@
     background: var(--color-primary);
   }
 
-  .home-tab[aria-selected='true'] .home-tab-dot {
+  :global(.home-tab[aria-selected='true']) .home-tab-dot {
     background: currentColor;
     opacity: 0.9;
   }
 
-  .home-tab[aria-selected='false'] .home-tab-dot[data-state='complete'] {
+  :global(.home-tab[aria-selected='false']) .home-tab-dot[data-state='complete'] {
     background: var(--color-positive);
   }
 

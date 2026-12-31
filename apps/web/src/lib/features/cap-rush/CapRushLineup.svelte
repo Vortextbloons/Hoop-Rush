@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { CapRushDraftView } from '@hoop-rush/application/cap-rush';
   import type { CapRushLockedInputs } from '@hoop-rush/data-contracts';
   import { Crown } from '@lucide/svelte';
@@ -151,12 +152,12 @@
               </span>
             {/if}
           </div>
-          <button
-            type="button"
-            class="absolute inset-0 z-10 rounded-full outline-none transition-transform hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-ring"
+          <Button
+            variant="surface"
+            class="absolute inset-0 z-10 rounded-full transition-transform hover:scale-[1.03]"
             aria-label={`${player.displayName} details`}
             onclick={() => (selectedId = player.playerVersionId)}
-          ></button>
+          ></Button>
         {:else}
           <span
             class="grid h-14 w-14 place-items-center rounded-full border-2 border-dashed border-white/80 font-display text-xl font-bold text-white/80 sm:h-16 sm:w-16"
@@ -176,15 +177,15 @@
           </span>{/if}
       </div>
       {#if player !== null}
-        <button
-          type="button"
+        <Button
+          variant="surface"
           tabindex={-1}
-          class="slot-name outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          class="slot-name hover:underline"
           aria-label={`${player.displayName} details`}
           onclick={() => (selectedId = player.playerVersionId)}
         >
           {player.displayName}
-        </button>
+        </Button>
       {:else}
         <span class="slot-name">Open {slot.slot}</span>
       {/if}
@@ -220,7 +221,7 @@
 {/if}
 
 <style>
-  .slot-name,
+  :global(.slot-name),
   .slot-salary {
     display: block;
     overflow: hidden;
@@ -230,7 +231,7 @@
     font-weight: 800;
     line-height: 1.15;
   }
-  .slot-name {
+  :global(.slot-name) {
     margin-top: 4px;
     width: 100%;
     font-family: var(--font-display);
@@ -249,7 +250,7 @@
     flex: none;
   }
   @media (min-width: 640px) {
-    .slot-name {
+    :global(.slot-name) {
       font-size: 11px;
     }
   }

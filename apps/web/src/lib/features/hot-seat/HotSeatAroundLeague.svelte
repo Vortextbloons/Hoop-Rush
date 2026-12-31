@@ -140,11 +140,12 @@
     return localPosts;
   });
   const canExpand = $derived(filteredFeedPosts.length > 5);
-  const showEmpty =
+  const showEmpty = $derived(
     !(wireLoading && feed === null && localPosts.length === 0) &&
-    wireError === null &&
-    visibleFeedPosts.length === 0 &&
-    visibleLocalPosts.length === 0;
+      wireError === null &&
+      visibleFeedPosts.length === 0 &&
+      visibleLocalPosts.length === 0,
+  );
 
   function teamOf(teamId: string): HotSeatTeam {
     return (
@@ -202,14 +203,18 @@
   {#if !embedded}
     <header class="hs-around-head">
       <div class="min-w-0">
-        <p class="hs-wire-live-line">
+        <p
+          class="hs-wire-live-line inline-flex items-center m-0 font-mono hs-type-micro font-bold uppercase"
+        >
           <span class="hs-wire-live-dot" aria-hidden="true"></span>
           League pulse · {run.seasonKey}
           {#if allPosts.length > 0}
             · {allPosts.length} on the Wire
           {/if}
         </p>
-        <h2 class="hs-wire-title">Around the League</h2>
+        <h2 class="hs-wire-title text-[var(--hs-ink)] font-display font-extrabold uppercase">
+          Around the League
+        </h2>
       </div>
       <div class="hs-around-head-actions">
         {#if feedPersonas.length > 0}
@@ -236,20 +241,21 @@
     <section class="hs-around-feed" aria-label="Hoop Wire timeline">
       <div class="hs-around-feed-head">
         <div class="hs-around-feed-title">
-          <h3 class="hs-around-section-title">
+          <h3
+            class="hs-around-section-title inline-flex items-center m-0 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold uppercase"
+          >
             <Newspaper size={16} aria-hidden="true" /> Hoop Wire
           </h3>
-          <span class="hs-around-note">For you</span>
+          <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold">For you</span>
           {#if topic !== null}
-            <button
-              type="button"
-              class="hs-around-topic-chip"
+            <Button
+              variant="chip"
               onclick={() => (topic = null)}
               aria-label={`Clear topic filter ${topic}`}
             >
               {topic}
               <X size={12} aria-hidden="true" />
-            </button>
+            </Button>
           {/if}
         </div>
         <Button
@@ -282,7 +288,10 @@
           size="lg"
         />
         <div class="min-w-0 flex-1">
-          <label class="hs-wire-composer-label" for="hs-wire-composer-input">
+          <label
+            class="hs-wire-composer-label text-[var(--hs-muted)] hs-type-label font-bold"
+            for="hs-wire-composer-input"
+          >
             Say it for the timeline…
           </label>
           <textarea
@@ -293,10 +302,12 @@
             placeholder="Hot take, trade rumour, or victory lap — the Wire is listening."
             bind:value={draft}></textarea>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="hs-wire-composer-note">Session only — your take stays in this tab.</span>
+            <span class="text-[var(--hs-dim)] hs-type-micro"
+              >Session only — your take stays in this tab.</span
+            >
             <span class="ml-auto flex items-center gap-2">
               <span
-                class="hs-wire-composer-count"
+                class="hs-wire-composer-count text-[var(--hs-muted)] font-mono hs-type-micro tabular-nums"
                 data-over={draft.trim().length > 260 ? 'true' : undefined}
               >
                 {280 - draft.trim().length}
@@ -312,20 +323,18 @@
       <!-- Persona filters -->
       {#if feedPersonas.length > 1}
         <div class="hs-wire-filters" role="group" aria-label="Filter Wire by voice">
-          <button
-            type="button"
-            class="hs-wire-filter"
+          <Button
+            variant="chip"
             data-active={filter === 'all' ? 'true' : undefined}
             aria-pressed={filter === 'all'}
             onclick={() => (filter = 'all')}
           >
             For you <span>{allPosts.length}</span>
-          </button>
+          </Button>
           {#each feedPersonas as persona (persona)}
             {@const meta = wirePersonaMeta(persona)}
-            <button
-              type="button"
-              class="hs-wire-filter"
+            <Button
+              variant="chip"
               data-active={filter === persona ? 'true' : undefined}
               aria-pressed={filter === persona}
               onclick={() => (filter = persona)}
@@ -333,7 +342,7 @@
               <span class="hs-wire-filter-dot" style:background={meta.color} aria-hidden="true"
               ></span>
               {meta.label} <span>{personaCounts.get(persona) ?? 0}</span>
-            </button>
+            </Button>
           {/each}
         </div>
       {/if}
@@ -352,7 +361,7 @@
           {/each}
         </div>
       {:else if wireError !== null && allPosts.length === 0 && localPosts.length === 0}
-        <div class="hs-wire-empty">
+        <div class="hs-wire-empty grid text-[var(--hs-muted)] hs-type-label">
           <strong>Wire unavailable right now.</strong>
           <span>{wireError}</span>
           <Button size="sm" tone="secondary" onclick={() => void controller.ensureWire(true)}>
@@ -360,7 +369,7 @@
           </Button>
         </div>
       {:else if showEmpty}
-        <div class="hs-wire-empty">
+        <div class="hs-wire-empty grid text-[var(--hs-muted)] hs-type-label">
           <strong>
             {#if topic !== null}
               No posts about {topic} yet.
@@ -425,7 +434,7 @@
           <Button size="sm" tone="ghost" onclick={() => controller.setWireOpen(true)}>
             <BookOpen size={14} aria-hidden="true" /> Wire ledger &amp; heat
           </Button>
-          <span class="hs-wire-feed-hint">
+          <span class="hs-wire-feed-hint text-[var(--hs-dim)] hs-type-micro">
             Ledger receipts, patience heat, and every league deal live in the Wire drawer.
           </span>
         </div>
@@ -435,12 +444,17 @@
     <!-- Right rail: scores, rumors, trending, voices -->
     <aside class="hs-around-rail" aria-label="League pulse">
       <section class="hs-around-card" aria-label="Latest scores">
-        <div class="hs-around-card-head">
-          <h3 class="hs-around-section-title">Latest scores</h3>
-          <span class="hs-around-note">Finals only</span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3
+            class="hs-around-section-title inline-flex items-center m-0 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold uppercase"
+          >
+            Latest scores
+          </h3>
+          <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold">Finals only</span
+          >
         </div>
         {#if recentGames.length === 0}
-          <p class="hs-around-empty-copy">
+          <p class="hs-around-empty-copy m-0 text-[var(--hs-muted)] hs-type-label">
             No games in the books yet. Tip off the season to populate the scoreboard.
           </p>
         {:else}
@@ -455,7 +469,7 @@
               <article class="hs-around-score" data-user={involvesUser ? 'true' : undefined}>
                 <div class="flex items-center gap-1.5">
                   <span
-                    class="hs-mono-num text-[0.64rem] font-bold tracking-[0.08em] text-[var(--hs-dim)] uppercase"
+                    class="hs-mono-num hs-type-micro font-bold tracking-[0.08em] text-[var(--hs-dim)] uppercase"
                   >
                     Final
                   </span>
@@ -470,7 +484,7 @@
                   {#if involvesUser}
                     <Badge tone="primary">You</Badge>
                   {/if}
-                  <span class="ml-auto hs-mono-num text-[0.68rem] text-[var(--hs-dim)]">
+                  <span class="ml-auto hs-mono-num hs-type-label text-[var(--hs-dim)]">
                     +{margin}
                   </span>
                 </div>
@@ -515,14 +529,16 @@
       </section>
 
       <section class="hs-around-card" aria-label="League rumors">
-        <div class="hs-around-card-head">
-          <h3 class="hs-around-section-title">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3
+            class="hs-around-section-title inline-flex items-center m-0 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold uppercase"
+          >
             <Megaphone size={15} aria-hidden="true" /> League rumors
           </h3>
           {#if rumors.length > 4}
-            <button
-              type="button"
-              class="hs-around-link"
+            <Button
+              tone="ghost"
+              size="sm"
               aria-expanded={rumorsExpanded}
               onclick={() => (rumorsExpanded = !rumorsExpanded)}
             >
@@ -532,13 +548,15 @@
               {:else}
                 <ChevronDown size={13} aria-hidden="true" />
               {/if}
-            </button>
+            </Button>
           {:else}
-            <span class="hs-around-note">Rumor mill</span>
+            <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold"
+              >Rumor mill</span
+            >
           {/if}
         </div>
         {#if visibleRumors.length === 0}
-          <p class="hs-around-empty-copy">
+          <p class="hs-around-empty-copy m-0 text-[var(--hs-muted)] hs-type-label">
             Quiet phones around the league. Sim games to get the rumor mill spinning.
           </p>
         {:else}
@@ -548,9 +566,14 @@
                 rumor.teamId !== null ? (teamById.get(rumor.teamId) ?? null) : null}
               <article class="hs-around-rumor" data-tag={rumor.tag}>
                 <div class="hs-around-rumor-meta">
-                  <span class="hs-around-rumor-tag">{rumor.tag}</span>
+                  <span
+                    class="hs-around-rumor-tag text-[var(--hs-muted)] font-mono font-bold uppercase"
+                    >{rumor.tag}</span
+                  >
                   {#if rumorTeam !== null}
-                    <span class="hs-around-rumor-team">
+                    <span
+                      class="inline-flex items-center gap-1 text-[var(--hs-ink)] hs-type-micro font-bold"
+                    >
                       <TeamLogo
                         team={teamIdentityOf(rumorTeam)}
                         seasonKey={run.seasonKey}
@@ -561,7 +584,9 @@
                   {/if}
                   <span class="hs-around-rumor-age">{rumor.ageLabel}</span>
                 </div>
-                <p class="hs-around-rumor-text">{rumor.text}</p>
+                <p class="hs-around-rumor-text m-0 text-[var(--hs-muted)] hs-type-label">
+                  {rumor.text}
+                </p>
               </article>
             {/each}
           </div>
@@ -570,18 +595,22 @@
 
       {#if trending.length > 0}
         <section class="hs-around-card" aria-label="Trending in the league">
-          <div class="hs-around-card-head">
-            <h3 class="hs-around-section-title">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3
+              class="hs-around-section-title inline-flex items-center m-0 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold uppercase"
+            >
               <Flame size={15} aria-hidden="true" /> Trending now
             </h3>
-            <span class="hs-around-note">On the Wire</span>
+            <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold"
+              >On the Wire</span
+            >
           </div>
           <div class="hs-around-topics">
             {#each trending as trendingTopic (trendingTopic.label)}
               {@const topicTeam =
                 trendingTopic.kind === 'team' ? findWireTeam(run.teams, trendingTopic.label) : null}
-              <button
-                type="button"
+              <Button
+                variant="surface"
                 class="hs-around-topic"
                 data-active={topic === trendingTopic.label ? 'true' : undefined}
                 aria-pressed={topic === trendingTopic.label}
@@ -589,7 +618,9 @@
                 onclick={() => toggleTopic(trendingTopic.label)}
               >
                 {#if topicTeam !== null}
-                  <span class="hs-around-topic-icon">
+                  <span
+                    class="hs-around-topic-icon inline-grid flex-none place-items-center text-[var(--hs-muted)]"
+                  >
                     <TeamLogo
                       team={teamIdentityOf(topicTeam)}
                       seasonKey={run.seasonKey}
@@ -597,14 +628,21 @@
                     />
                   </span>
                 {:else if trendingTopic.kind === 'hashtag'}
-                  <span class="hs-around-topic-icon"><Hash size={14} aria-hidden="true" /></span>
+                  <span
+                    class="hs-around-topic-icon inline-grid flex-none place-items-center text-[var(--hs-muted)]"
+                    ><Hash size={14} aria-hidden="true" /></span
+                  >
                 {:else}
-                  <span class="hs-around-topic-icon">
+                  <span
+                    class="hs-around-topic-icon inline-grid flex-none place-items-center text-[var(--hs-muted)]"
+                  >
                     <UserRound size={14} aria-hidden="true" />
                   </span>
                 {/if}
                 <span class="min-w-0 flex-1 text-left">
-                  <span class="hs-around-topic-label">{trendingTopic.label}</span>
+                  <span class="hs-around-topic-label hs-type-label font-bold truncate"
+                    >{trendingTopic.label}</span
+                  >
                   <span class="hs-around-topic-meta">
                     {trendingTopic.kind === 'hashtag'
                       ? 'Hashtag'
@@ -615,29 +653,35 @@
                   </span>
                 </span>
                 {#if topic === trendingTopic.label}
-                  <span class="hs-around-topic-active">Filtering</span>
+                  <span class="hs-around-topic-active font-mono font-bold uppercase">Filtering</span
+                  >
                 {/if}
-              </button>
+              </Button>
             {/each}
           </div>
         </section>
       {/if}
 
       <section class="hs-around-card" aria-label="Who to follow">
-        <div class="hs-around-card-head">
-          <h3 class="hs-around-section-title">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3
+            class="hs-around-section-title inline-flex items-center m-0 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold uppercase"
+          >
             <Users size={15} aria-hidden="true" /> Who to follow
           </h3>
-          <span class="hs-around-note">Wire voices</span>
+          <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-semibold">Wire voices</span
+          >
         </div>
-        <div class="hs-around-voices">
+        <div class="grid gap-2">
           {#each WIRE_PERSONAS as voice (voice)}
             {@const meta = wirePersonaMeta(voice)}
             {@const isFollowing = following.has(voice)}
             <div class="hs-around-voice">
               <HotSeatWireAvatar persona={voice} size="md" />
               <span class="min-w-0 flex-1">
-                <span class="hs-around-voice-name">
+                <span
+                  class="hs-around-voice-name flex items-center text-[var(--hs-ink)] hs-type-label font-bold truncate"
+                >
                   {meta.name}
                   {#if meta.verified}
                     <span class="hs-around-voice-verified">
@@ -645,19 +689,21 @@
                     </span>
                   {/if}
                 </span>
-                <span class="hs-around-voice-meta" title={`${meta.handle} · ${meta.tagline}`}>
+                <span
+                  class="hs-around-voice-meta text-[var(--hs-dim)] hs-type-micro truncate"
+                  title={`${meta.handle} · ${meta.tagline}`}
+                >
                   {meta.handle} · {meta.tagline}
                 </span>
               </span>
-              <button
-                type="button"
-                class="hs-around-follow"
+              <Button
+                variant="chip"
                 data-active={isFollowing ? 'true' : undefined}
                 aria-pressed={isFollowing}
                 onclick={() => toggleFollow(voice)}
               >
                 {isFollowing ? 'Following' : 'Follow'}
-              </button>
+              </Button>
             </div>
           {/each}
         </div>
@@ -671,16 +717,9 @@
     min-width: 0;
   }
   .hs-wire-live-line {
-    display: inline-flex;
-    align-items: center;
     gap: 0.4rem;
-    margin: 0;
     color: var(--hs-rim-text);
-    font-family: var(--hs-font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
   .hs-wire-live-dot {
     width: 0.42rem;
@@ -691,13 +730,9 @@
   }
   .hs-wire-title {
     margin: 0.18rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: clamp(1.9rem, 3.2vw, 2.6rem);
-    font-weight: 800;
     line-height: 0.92;
     letter-spacing: -0.01em;
-    text-transform: uppercase;
   }
   .hs-around-head {
     display: flex;
@@ -743,13 +778,6 @@
     box-shadow: inset 0 1px 0 rgb(243 241 235 / 0.05);
   }
   .hs-around-feed-head,
-  .hs-around-card-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
   .hs-around-feed-title {
     display: flex;
     flex-wrap: wrap;
@@ -758,35 +786,8 @@
     min-width: 0;
   }
   .hs-around-section-title {
-    display: inline-flex;
-    align-items: center;
     gap: 0.38rem;
-    margin: 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
     letter-spacing: 0.01em;
-    text-transform: uppercase;
-  }
-  .hs-around-note {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.62rem;
-    font-weight: 600;
-  }
-  .hs-around-topic-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.16rem 0.45rem;
-    border: 1px solid var(--hs-line-strong);
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.05);
-    color: var(--hs-muted);
-    font-size: 0.64rem;
-    font-weight: 700;
-    cursor: pointer;
   }
   .hs-wire-composer {
     display: flex;
@@ -800,9 +801,6 @@
   .hs-wire-composer-label {
     display: block;
     margin-bottom: 0.25rem;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-weight: 700;
   }
   .hs-wire-composer-input {
     width: 100%;
@@ -820,16 +818,6 @@
     outline: 2px solid var(--hs-select);
     outline-offset: 1px;
   }
-  .hs-wire-composer-note {
-    color: var(--hs-dim);
-    font-size: 0.62rem;
-  }
-  .hs-wire-composer-count {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.64rem;
-    font-variant-numeric: tabular-nums;
-  }
   .hs-wire-composer-count[data-over='true'] {
     color: var(--hs-bad);
   }
@@ -838,43 +826,17 @@
     flex-wrap: wrap;
     gap: 0.32rem;
   }
-  .hs-wire-filter {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.32rem;
-    padding: 0.28rem 0.55rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--hs-muted);
-    font-size: 0.66rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .hs-wire-filter span {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.58rem;
-  }
-  .hs-wire-filter[data-active='true'] {
-    border-color: var(--hs-select);
-    background: color-mix(in oklab, var(--hs-select) 14%, transparent);
-    color: var(--hs-select);
-  }
   .hs-wire-filter-dot {
     width: 0.42rem;
     height: 0.42rem;
     border-radius: 999px;
   }
   .hs-wire-empty {
-    display: grid;
     justify-items: start;
     gap: 0.3rem;
     padding: 1rem;
     border: 1px dashed var(--hs-line);
     border-radius: var(--hs-radius-sm);
-    color: var(--hs-muted);
-    font-size: 0.72rem;
   }
   .hs-wire-empty strong {
     color: var(--hs-ink);
@@ -914,8 +876,6 @@
   }
   .hs-wire-feed-hint {
     flex-basis: 100%;
-    color: var(--hs-dim);
-    font-size: 0.62rem;
     line-height: 1.4;
   }
   .hs-around-rail {
@@ -929,21 +889,7 @@
     padding: 0.75rem;
   }
   .hs-around-empty-copy {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
     line-height: 1.45;
-  }
-  .hs-around-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    border: 0;
-    background: transparent;
-    color: var(--hs-muted);
-    font-size: 0.62rem;
-    font-weight: 600;
-    cursor: pointer;
   }
   .hs-around-score {
     display: grid;
@@ -985,20 +931,8 @@
     padding: 0.08rem 0.34rem;
     border-radius: 0.18rem;
     background: rgb(243 241 235 / 0.07);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
     font-size: 0.56rem;
-    font-weight: 700;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-  .hs-around-rumor-team {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    color: var(--hs-ink);
-    font-size: 0.62rem;
-    font-weight: 700;
   }
   .hs-around-rumor-age {
     margin-left: auto;
@@ -1006,16 +940,13 @@
     font-size: 0.58rem;
   }
   .hs-around-rumor-text {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
     line-height: 1.4;
   }
   .hs-around-topics {
     display: grid;
     gap: 0.32rem;
   }
-  .hs-around-topic {
+  :global(.hs-around-topic) {
     display: flex;
     align-items: center;
     gap: 0.45rem;
@@ -1029,22 +960,18 @@
     text-align: left;
     cursor: pointer;
   }
-  .hs-around-topic:hover {
+  :global(.hs-around-topic:hover) {
     background: rgb(243 241 235 / 0.04);
   }
-  .hs-around-topic[data-active='true'] {
+  :global(.hs-around-topic[data-active='true']) {
     border-color: var(--hs-line);
     background: rgb(243 241 235 / 0.05);
   }
   .hs-around-topic-icon {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
     width: 1.7rem;
     height: 1.7rem;
     border-radius: 0.28rem;
     background: rgb(243 241 235 / 0.06);
-    color: var(--hs-muted);
   }
   .hs-around-topic-icon :global(.team-logo) {
     width: 100%;
@@ -1052,11 +979,6 @@
   }
   .hs-around-topic-label {
     display: block;
-    overflow: hidden;
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .hs-around-topic-meta {
     display: block;
@@ -1066,14 +988,7 @@
   }
   .hs-around-topic-active {
     color: var(--hs-select);
-    font-family: var(--hs-font-mono);
     font-size: 0.54rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-  .hs-around-voices {
-    display: grid;
-    gap: 0.5rem;
   }
   .hs-around-voice {
     display: flex;
@@ -1082,15 +997,7 @@
     min-width: 0;
   }
   .hs-around-voice-name {
-    display: flex;
-    align-items: center;
     gap: 0.22rem;
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .hs-around-voice-verified {
     display: inline-flex;
@@ -1098,26 +1005,6 @@
   }
   .hs-around-voice-meta {
     display: block;
-    overflow: hidden;
-    color: var(--hs-dim);
-    font-size: 0.6rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .hs-around-follow {
-    flex: none;
-    padding: 0.22rem 0.48rem;
-    border: 1px solid var(--hs-line-strong);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--hs-muted);
-    font-size: 0.6rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  .hs-around-follow[data-active='true'] {
-    border-color: var(--hs-line);
-    color: var(--hs-dim);
   }
   @keyframes hs-wire-skeleton-pulse {
     50% {

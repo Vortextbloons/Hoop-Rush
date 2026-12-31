@@ -167,7 +167,7 @@
                     </Badge>
                   </div>
                   <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">{rumor.detail}</p>
-                  <p class="m-0 font-mono text-[0.6875rem] text-[var(--hs-muted)]">
+                  <p class="m-0 font-mono hs-type-label text-[var(--hs-muted)]">
                     {rumor.teamName}{#if rumor.partnerTeamName !== null}
                       → {rumor.partnerTeamName}{/if}{#if rumor.thirdTeamName !== null}
                       → {rumor.thirdTeamName}{/if}
@@ -227,7 +227,7 @@
                     <Badge tone="neutral">
                       {entry.kind === 'draft-pick' ? `Pick #${entry.pickNumber}` : 'Trade'}
                     </Badge>
-                    <span class="font-mono text-[0.6875rem] text-[var(--hs-muted)]">
+                    <span class="font-mono hs-type-label text-[var(--hs-muted)]">
                       {entry.seasonKey}
                     </span>
                   </div>
@@ -238,7 +238,7 @@
                 <article class="hs-glass grid gap-1 px-3 py-2.5 opacity-85">
                   <div class="flex items-center justify-between gap-2">
                     <Badge tone="neutral">League deal</Badge>
-                    <span class="font-mono text-[0.6875rem] text-[var(--hs-muted)]">
+                    <span class="font-mono hs-type-label text-[var(--hs-muted)]">
                       {tx.seasonKey}
                     </span>
                   </div>

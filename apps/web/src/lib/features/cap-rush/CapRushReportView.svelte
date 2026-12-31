@@ -35,7 +35,10 @@
   import { Crown, Trophy } from '@lucide/svelte';
   import {
     formatAverage,
+    formatCount,
+    formatFixed,
     formatMillions,
+    oneDecimal,
     ratioPct,
     recordLabel,
     trueShootingPct,
@@ -202,9 +205,9 @@
     stats={mvp === null
       ? []
       : [
-          { label: 'PTS', value: mvp.averagePoints.toFixed(1) },
-          { label: 'REB', value: mvp.averageRebounds.toFixed(1) },
-          { label: 'AST', value: mvp.averageAssists.toFixed(1) },
+          { label: 'PTS', value: oneDecimal(mvp.averagePoints) },
+          { label: 'REB', value: oneDecimal(mvp.averageRebounds) },
+          { label: 'AST', value: oneDecimal(mvp.averageAssists) },
         ]}
     emptyCopy="No league MVP was recorded for this run."
   >
@@ -424,7 +427,7 @@
     <div class="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-line-soft pt-4">
       <p class="ui-micro">Efficiency</p>
       <p class="font-display text-2xl font-extrabold text-primary tabular-nums">
-        {winsPerMillion === null ? '\u2014' : winsPerMillion.toFixed(2)}
+        {winsPerMillion === null ? '\u2014' : formatFixed(winsPerMillion, 2)}
       </p>
       <p class="mt-0.5 text-[11px] text-muted-foreground">
         wins per $1M of player payroll
@@ -680,7 +683,7 @@
               label="Forced isolations"
               size="lg"
               surface="tile"
-              value={report.apronTriggers.isolations.toLocaleString()}
+              value={formatCount(report.apronTriggers.isolations)}
             />
           {/if}
           {#if report.payrollStatus === 'second-apron' || report.apronTriggers.strikes > 0}
@@ -688,7 +691,7 @@
               label="Defensive strikes"
               size="lg"
               surface="tile"
-              value={report.apronTriggers.strikes.toLocaleString()}
+              value={formatCount(report.apronTriggers.strikes)}
             />
           {/if}
         </StatGrid>

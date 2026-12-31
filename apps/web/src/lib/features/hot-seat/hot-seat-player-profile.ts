@@ -12,6 +12,7 @@ import {
   optionTypeLabel,
   contractTypeLabel,
 } from './hot-seat-presentation.js';
+import { formatPercent, oneDecimal } from '#lib/format.js';
 import { formatImpact } from '#lib/player-impact.js';
 import type { PlayerPerGame } from './hot-seat-league.ts';
 
@@ -133,7 +134,7 @@ export interface PlayerProfileProduction {
 }
 
 function perGameValue(value: number): string {
-  return Number.isFinite(value) ? value.toFixed(1) : '—';
+  return Number.isFinite(value) ? oneDecimal(value) : '—';
 }
 
 function shootingSplit(
@@ -149,7 +150,7 @@ function shootingSplit(
     key,
     label,
     name,
-    value: `${(pct * 100).toFixed(1)}%`,
+    value: formatPercent(pct),
     barWidth: Math.max(0, Math.min(100, Math.round(pct * 100))),
   };
 }

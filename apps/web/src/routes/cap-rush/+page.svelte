@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -29,6 +30,8 @@
     const instance = opened.value;
     controller = instance;
     void instance.load();
+    // Optional art: if Cap Rush art fails, the board renders its
+    // no-photo/text fallbacks (art stays null) — drafting is unaffected.
     void loadCapRushArt()
       .then((loaded) => {
         if (mounted) art = loaded;
@@ -110,14 +113,9 @@
           This run never finished the season. It has no report.
         </p>
         <div class="mt-4 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            class="inline-flex min-h-11 items-center rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            disabled={controller.busy}
-            onclick={discard}
-          >
+          <Button tone="primary" class="min-h-11" disabled={controller.busy} onclick={discard}>
             Start a new draft
-          </button>
+          </Button>
           <a
             href={resolve('cap-rush/history/')}
             class="inline-flex min-h-11 items-center rounded-xl border border-line-strong px-4 text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"

@@ -203,7 +203,7 @@
     </div>
 
     <div class="hs-slot-hero" data-state={slotState}>
-      <div class="hs-slot-hero-count">
+      <div class="hs-slot-hero-count flex items-baseline gap-2 min-w-0">
         <strong>{counts.standardSlotsUsed}</strong>
         <span>/ {HOT_SEAT_MAX_ROSTER_SIZE} standard slots</span>
       </div>
@@ -220,7 +220,7 @@
           ></i>
         {/each}
       </div>
-      <p class="hs-slot-hero-note">
+      <p class="hs-slot-hero-note m-0 text-[var(--hs-muted)] hs-type-body">
         {counts.standard} standard · {counts.tenDay} on 10-day
         <span aria-hidden="true">·</span>
         <strong>{slotHeadline}</strong>
@@ -229,16 +229,26 @@
 
     <div class="hs-slot-board">
       <div class="hs-slot-card">
-        <p class="hs-slot-label">Two-way slots</p>
-        <p class="hs-slot-count">{counts.twoWay}<small>/{HOT_SEAT_TWO_WAY_MAX}</small></p>
+        <p
+          class="hs-slot-label m-0 font-mono hs-type-label font-bold text-[var(--hs-muted)] uppercase"
+        >
+          Two-way slots
+        </p>
+        <p
+          class="hs-slot-count font-display font-extrabold leading-none text-[var(--hs-ink)] tabular-nums"
+        >
+          {counts.twoWay}<small>/{HOT_SEAT_TWO_WAY_MAX}</small>
+        </p>
         {#if counts.twoWay === 0}
-          <p class="hs-slot-note">
+          <p class="hs-slot-note hs-type-ui text-[var(--hs-muted)]">
             Both open · max {HOT_SEAT_TWO_WAY_GAME_LIMIT} games each · age 27 or under.
           </p>
         {:else}
           <ul class="m-0 grid list-none gap-1.5 p-0">
             {#each roster.filter((p) => rosterSlotOf(p) === 'two-way') as player (player.playerId)}
-              <li class="hs-slot-person">
+              <li
+                class="flex items-center justify-between gap-2 hs-type-body font-semibold text-[var(--hs-ink)]"
+              >
                 <span>{player.displayName}</span>
                 <Badge
                   tone={twoWayGamesOf(player) >= HOT_SEAT_TWO_WAY_GAME_LIMIT
@@ -254,15 +264,27 @@
       </div>
 
       <div class="hs-slot-card">
-        <p class="hs-slot-label">10-day deals</p>
-        <p class="hs-slot-count">{counts.tenDay}<small> active</small></p>
+        <p
+          class="hs-slot-label m-0 font-mono hs-type-label font-bold text-[var(--hs-muted)] uppercase"
+        >
+          10-day deals
+        </p>
+        <p
+          class="hs-slot-count font-display font-extrabold leading-none text-[var(--hs-ink)] tabular-nums"
+        >
+          {counts.tenDay}<small> active</small>
+        </p>
         {#if counts.tenDay === 0}
-          <p class="hs-slot-note">None active. A 10-day fills a standard spot for ten games.</p>
+          <p class="hs-slot-note hs-type-ui text-[var(--hs-muted)]">
+            None active. A 10-day fills a standard spot for ten games.
+          </p>
         {:else}
           <ul class="m-0 grid list-none gap-1.5 p-0">
             {#each roster.filter((p) => rosterSlotOf(p) === 'ten-day') as player (player.playerId)}
               {@const remaining = tenDayGamesRemainingOf(player, run.season.completedRegularSlots)}
-              <li class="hs-slot-person">
+              <li
+                class="flex items-center justify-between gap-2 hs-type-body font-semibold text-[var(--hs-ink)]"
+              >
                 <span class="flex items-center gap-1">
                   <Clock size={13} aria-hidden="true" />
                   {player.displayName}
@@ -279,7 +301,7 @@
 
     {#if seasonBuyouts.length > 0}
       <p
-        class="m-0 flex flex-wrap items-center gap-2 font-mono text-[0.6875rem] text-[var(--hs-muted)]"
+        class="m-0 flex flex-wrap items-center gap-2 font-mono hs-type-label text-[var(--hs-muted)]"
       >
         <span>
           Dead money due this season: <strong class="text-[var(--hs-ink)]"
@@ -341,8 +363,13 @@
                   />
                 </span>
                 <span class="min-w-0 flex-1">
-                  <strong class="hs-agent-name">{player.displayName}</strong>
-                  <span class="hs-agent-meta">
+                  <strong
+                    class="hs-agent-name font-display font-extrabold text-[var(--hs-ink)] uppercase truncate"
+                    >{player.displayName}</strong
+                  >
+                  <span
+                    class="hs-agent-meta font-mono hs-type-label text-[var(--hs-muted)] truncate"
+                  >
                     {formatPositions(player.positions.playable)} · Age {player.age} · Last:
                     {teamNameOf(player.teamId)}
                   </span>
@@ -355,7 +382,7 @@
                   size="md"
                 />
               </div>
-              <div class="hs-agent-actions">
+              <div class="hs-agent-actions flex flex-wrap items-center gap-2">
                 <Button
                   tone="primary"
                   disabled={phaseLocked || controller.busy || standardReason !== null}
@@ -416,11 +443,11 @@
     {#if confirmPlayer !== null && confirmWaive !== null && confirmTerms !== null}
       <div class="hs-confirm" role="alert">
         <div class="min-w-0">
-          <p class="hs-confirm-title">
+          <p class="hs-confirm-title m-0 font-display font-extrabold uppercase">
             {confirmWaive.negotiated ? 'Buy out' : 'Waive'}
             {confirmPlayer.displayName}?
           </p>
-          <p class="hs-confirm-money">
+          <p class="hs-confirm-money flex items-baseline text-[var(--hs-muted)] hs-type-ui">
             <strong>{money(confirmTerms.buyoutDollars)}</strong>
             <span>
               dead money · {money(confirmTerms.dueThisSeasonDollars)} due this season of {money(
@@ -429,7 +456,7 @@
             </span>
           </p>
         </div>
-        <span class="hs-confirm-actions">
+        <span class="hs-confirm-actions flex flex-wrap gap-2">
           <Button
             tone="danger"
             disabled={controller.busy}
@@ -466,8 +493,11 @@
               />
             </span>
             <span class="min-w-0 flex-1">
-              <strong class="hs-agent-name">{player.displayName}</strong>
-              <span class="hs-agent-meta">
+              <strong
+                class="hs-agent-name font-display font-extrabold text-[var(--hs-ink)] uppercase truncate"
+                >{player.displayName}</strong
+              >
+              <span class="hs-agent-meta font-mono hs-type-label text-[var(--hs-muted)] truncate">
                 {formatPositions(player.positions.playable)} · Age {player.age} · {money(
                   player.contract.salaryDollars,
                 )}
@@ -487,7 +517,7 @@
               size="md"
             />
           </div>
-          <div class="hs-agent-actions">
+          <div class="hs-agent-actions flex flex-wrap items-center gap-2">
             {#if slot !== 'two-way'}
               <Button
                 tone="secondary"
@@ -557,13 +587,6 @@
     border-left-color: var(--hs-bad);
   }
 
-  .hs-slot-hero-count {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    min-width: 0;
-  }
-
   .hs-slot-hero-count strong {
     font-family: var(--hs-font-display);
     font-size: clamp(2.6rem, 6vw, 3.4rem);
@@ -607,9 +630,6 @@
   }
 
   .hs-slot-hero-note {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.85rem;
     line-height: 1.45;
   }
 
@@ -632,23 +652,12 @@
   }
 
   .hs-slot-label {
-    margin: 0;
-    font-family: var(--hs-font-mono);
-    font-size: 0.7rem;
-    font-weight: 700;
     letter-spacing: 0.08em;
-    color: var(--hs-muted);
-    text-transform: uppercase;
   }
 
   .hs-slot-count {
     margin: 0.15rem 0 0.4rem;
-    font-family: var(--hs-font-display);
     font-size: clamp(2rem, 3vw, 2.5rem);
-    font-weight: 800;
-    line-height: 1;
-    color: var(--hs-ink);
-    font-variant-numeric: tabular-nums;
   }
 
   .hs-slot-count small {
@@ -660,19 +669,7 @@
 
   .hs-slot-note {
     margin: 0.4rem 0 0;
-    font-size: 0.82rem;
     line-height: 1.45;
-    color: var(--hs-muted);
-  }
-
-  .hs-slot-person {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: var(--hs-ink);
   }
 
   .hs-agent-card {
@@ -706,27 +703,14 @@
 
   .hs-agent-name {
     display: block;
-    overflow: hidden;
-    font-family: var(--hs-font-display);
     font-size: 1.3rem;
-    font-weight: 800;
     line-height: 1.05;
     letter-spacing: 0.01em;
-    color: var(--hs-ink);
-    text-transform: uppercase;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .hs-agent-meta {
     display: block;
-    overflow: hidden;
     margin-top: 0.15rem;
-    font-family: var(--hs-font-mono);
-    font-size: 0.72rem;
-    color: var(--hs-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .hs-agent-tags {
@@ -734,13 +718,6 @@
     flex-wrap: wrap;
     gap: 0.3rem;
     margin-top: 0.35rem;
-  }
-
-  .hs-agent-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
   }
 
   .hs-agent-actions :global(.ui-btn) {
@@ -770,22 +747,14 @@
   }
 
   .hs-confirm-title {
-    margin: 0;
-    font-family: var(--hs-font-display);
     font-size: 1.35rem;
-    font-weight: 800;
     line-height: 1.1;
-    text-transform: uppercase;
   }
 
   .hs-confirm-money {
-    display: flex;
     flex-wrap: baseline;
-    align-items: baseline;
     gap: 0.45rem;
     margin: 0.25rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.82rem;
     line-height: 1.45;
   }
 
@@ -795,12 +764,6 @@
     font-weight: 800;
     color: #fca5a5;
     font-variant-numeric: tabular-nums;
-  }
-
-  .hs-confirm-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
   }
 
   .hs-confirm-actions :global(.ui-btn) {

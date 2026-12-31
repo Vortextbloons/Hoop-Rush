@@ -5,6 +5,7 @@ import type {
   HotSeatState,
 } from '@hoop-rush/data-contracts';
 import { buildHotSeatDevelopmentStats, hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { formatSigned } from '#lib/format.js';
 import { formatImpact } from '#lib/player-impact.js';
 import { seasonLineOf } from './hot-seat-league.ts';
 import {
@@ -148,8 +149,7 @@ export function playerProfileSeriesTrendOf(
 }
 
 export function playerProfileSignedDeltaText(value: number, decimals: number, suffix = ''): string {
-  const sign = value > 0 ? '+' : value < 0 ? '−' : '±';
-  return `${sign}${Math.abs(value).toFixed(decimals)}${suffix}`;
+  return `${formatSigned(value, decimals, { zeroSign: '±' })}${suffix}`;
 }
 
 export function playerProfileTrendTone(

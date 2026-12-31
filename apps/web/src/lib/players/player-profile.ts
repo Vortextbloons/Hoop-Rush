@@ -1,4 +1,5 @@
 import { initialsOf } from '#lib/branding.js';
+import { formatFixed, formatPercent } from '#lib/format.js';
 import {
   ACTION_LABELS,
   PROFILE_RATING_GROUPS,
@@ -70,11 +71,11 @@ function positionsLabel(positions: readonly string[]): string {
 }
 
 function formatStat(value: number | null, digits = 1): string {
-  return value === null || !Number.isFinite(value) ? '\u2014' : value.toFixed(digits);
+  return value === null || !Number.isFinite(value) ? '\u2014' : formatFixed(value, digits);
 }
 
 function formatStatPct(value: number | null): string {
-  return value === null || !Number.isFinite(value) ? '\u2014' : `${(value * 100).toFixed(1)}%`;
+  return value === null || !Number.isFinite(value) ? '\u2014' : formatPercent(value);
 }
 
 function productionGroupsOf(

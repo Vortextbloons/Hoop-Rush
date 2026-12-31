@@ -211,8 +211,8 @@
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <p class="hs-kicker">Scouting &amp; matchup board</p>
-        <h3 class="wr-title">War room</h3>
-        <p class="wr-sub">
+        <h3 class="wr-title font-display font-extrabold leading-none uppercase">War room</h3>
+        <p class="wr-sub text-[var(--hs-muted)] hs-type-ui">
           Pick the system your team runs and the pre-game counter you want against the next
           opponent. Your staff also handles timeouts, closing fives, and challenges in-game.
         </p>
@@ -241,7 +241,11 @@
     </div>
 
     <div class="wr-status">
-      <span class="wr-status-chip" data-unsaved={dirty ? 'true' : undefined} role="status">
+      <span
+        class="wr-status-chip inline-flex items-center text-[var(--hs-muted)] font-mono hs-type-micro font-bold uppercase"
+        data-unsaved={dirty ? 'true' : undefined}
+        role="status"
+      >
         {dirty ? 'Unsaved changes' : 'Saved plan'}
       </span>
       {#if notice !== null}
@@ -292,9 +296,13 @@
         <div class="wr-block-head">
           <div>
             <p class="hs-kicker">Identity</p>
-            <h4 class="wr-block-title">Your system</h4>
+            <h4 class="wr-block-title font-display font-extrabold leading-none uppercase">
+              Your system
+            </h4>
           </div>
-          <span class="wr-block-note">Five identities · fit changes with your roster</span>
+          <span class="text-[var(--hs-muted)] hs-type-label"
+            >Five identities · fit changes with your roster</span
+          >
         </div>
 
         <div class="wr-scheme-grid" role="group" aria-label="Choose team scheme">
@@ -303,8 +311,8 @@
             {@const Icon = schemeIcons[option]}
             {@const selected = schemeId === option}
             {@const fit = schemeFits[option]}
-            <button
-              type="button"
+            <Button
+              variant="surface"
               class="wr-scheme-card"
               aria-pressed={selected}
               disabled={controller.busy}
@@ -312,7 +320,10 @@
               data-selected={selected ? 'true' : undefined}
             >
               <span class="wr-card-top">
-                <span class="wr-card-icon" aria-hidden="true"><Icon size={18} /></span>
+                <span
+                  class="wr-card-icon grid place-items-center flex-none text-[var(--hs-ink)]"
+                  aria-hidden="true"><Icon size={18} /></span
+                >
                 <span class="wr-card-badges">
                   {#if option === recommended}
                     <Badge tone="positive">Best fit</Badge>
@@ -330,11 +341,11 @@
                 </span>
                 <span class="wr-fit-value">{fit} fit</span>
               </span>
-              <span class="wr-trait-row">
+              <span class="flex flex-wrap gap-1">
                 <span class="wr-trait good">+ {definition.strengths[0]}</span>
                 <span class="wr-trait bad">− {definition.tradeoffs[0]}</span>
               </span>
-            </button>
+            </Button>
           {/each}
         </div>
       </section>
@@ -343,10 +354,10 @@
         {#if nextOpponent !== null && opponentProfile !== null && opponentScheme !== null}
           <div class="wr-scout-head">
             <p class="hs-kicker">Next matchup · {nextOpponent.isHome ? 'Home' : 'Away'}</p>
-            <h4 class="wr-block-title">
+            <h4 class="wr-block-title font-display font-extrabold leading-none uppercase">
               {nextOpponent.team.displayName}
             </h4>
-            <p class="wr-scout-identity">
+            <p class="wr-scout-identity m-0 text-[var(--hs-muted)] hs-type-label">
               Opposing staff: <strong>{opponentScheme.identity.label}</strong> · installed {SCHEME_DEFINITIONS[
                 opponentScheme.scheme
               ].label} ({opponentScheme.fit} fit)
@@ -355,7 +366,7 @@
 
           <div class="wr-threat-list" aria-label="Opponent tendencies">
             {#each [['Alpha', opponentProfile.alpha], ['Shooting', opponentProfile.shooting], ['Paint', opponentProfile.paint], ['Weak link', opponentProfile.weakLink]] as const as [label, value] (label)}
-              <div class="wr-threat-row">
+              <div class="wr-threat-row grid items-center text-[var(--hs-muted)] hs-type-label">
                 <span>{label}</span>
                 <div class="wr-threat-track">
                   <i class={`tone-${threatTone(value)}`} style:width={`${Math.round(value * 100)}%`}
@@ -368,7 +379,9 @@
 
           <div class="wr-scout-callout">
             <span class="hs-kicker">Opponent leans on</span>
-            <strong class="wr-threat-name">
+            <strong
+              class="wr-threat-name text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold uppercase"
+            >
               {opponentProfile.primaryThreat === 'weak-link'
                 ? 'Weak-link hunting'
                 : opponentProfile.primaryThreat === 'alpha'
@@ -377,7 +390,7 @@
                     ? 'Perimeter shooting'
                     : 'Paint scoring'}
             </strong>
-            <span class="wr-scout-tip">
+            <span class="wr-scout-tip text-[var(--hs-muted)] hs-type-label">
               Best counter look: <strong>
                 {opponentBestPrep === null ? '—' : prepLabel(opponentBestPrep)}
               </strong>
@@ -386,8 +399,10 @@
         {:else}
           <div class="wr-scout-head">
             <p class="hs-kicker">Next matchup</p>
-            <h4 class="wr-block-title">Scouting unlocks next game</h4>
-            <p class="wr-scout-identity">
+            <h4 class="wr-block-title font-display font-extrabold leading-none uppercase">
+              Scouting unlocks next game
+            </h4>
+            <p class="wr-scout-identity m-0 text-[var(--hs-muted)] hs-type-label">
               {run.phase === 'playoffs'
                 ? 'Finish the current series or advance to the next slate to see the opponent report.'
                 : 'Advance to the regular season to see an opponent-specific prep board. Your system choice still saves for the next game.'}
@@ -401,14 +416,16 @@
       <div class="wr-block-head">
         <div>
           <p class="hs-kicker">Game plan</p>
-          <h4 class="wr-block-title">Pre-game counter</h4>
-          <p class="wr-block-copy">
+          <h4 class="wr-block-title font-display font-extrabold leading-none uppercase">
+            Pre-game counter
+          </h4>
+          <p class="wr-block-copy text-[var(--hs-muted)] hs-type-label">
             Your prep changes make and turnover odds against the opponent. Positive edge = your prep
             counters their lean; negative edge feeds their strengths.
           </p>
         </div>
-        <button
-          type="button"
+        <Button
+          variant="surface"
           class="wr-auto"
           aria-pressed={prepId === ''}
           disabled={controller.busy}
@@ -422,11 +439,11 @@
           {#if prepId === ''}
             <Check size={13} aria-hidden="true" />
           {/if}
-        </button>
+        </Button>
       </div>
 
       {#if prepRows.length === 0}
-        <p class="wr-empty">
+        <p class="wr-empty m-0 text-[var(--hs-muted)] hs-type-label">
           Pick an opponent to unlock the counter board. Your selected prep stays saved for the next
           game.
         </p>
@@ -436,8 +453,8 @@
             {@const Icon = prepIcons[row.id]}
             {@const selected = prepId === row.id}
             {@const edgePct = Math.round((row.edge + 1) * 50)}
-            <button
-              type="button"
+            <Button
+              variant="surface"
               class="wr-prep-card"
               aria-pressed={selected}
               disabled={controller.busy}
@@ -446,7 +463,10 @@
               data-tone={row.edge >= 0.12 ? 'good' : row.edge <= -0.12 ? 'bad' : 'neutral'}
             >
               <span class="wr-prep-top">
-                <span class="wr-card-icon" aria-hidden="true"><Icon size={17} /></span>
+                <span
+                  class="wr-card-icon grid place-items-center flex-none text-[var(--hs-ink)]"
+                  aria-hidden="true"><Icon size={17} /></span
+                >
                 <span class="wr-prep-badges">
                   {#if row.isBest}
                     <Badge tone="positive">Best counter</Badge>
@@ -457,23 +477,27 @@
                 </span>
               </span>
               <strong>{row.label}</strong>
-              <span class="wr-prep-desc">{row.description}</span>
+              <span class="wr-prep-desc text-[var(--hs-muted)] hs-type-label"
+                >{row.description}</span
+              >
               <span class="wr-edge-row">
                 <span class="wr-edge-meter" aria-hidden="true">
                   <i style:width={`${edgePct}%`}></i>
                 </span>
-                <span class="wr-edge-value">
+                <span
+                  class="wr-edge-value text-[var(--hs-ink)] font-mono hs-type-micro font-bold whitespace-nowrap"
+                >
                   {row.edge >= 0 ? '+' : ''}{Math.round(row.edge * 100)}
                 </span>
               </span>
-              <span class="wr-prep-tag">
+              <span class="wr-prep-tag text-[var(--hs-dim)] font-mono font-bold uppercase">
                 {row.edge >= 0.12
                   ? 'Counters their lean'
                   : row.edge <= -0.12
                     ? 'Feeds their strength'
                     : 'Neutral look'}
               </span>
-            </button>
+            </Button>
           {/each}
         </div>
       {/if}
@@ -487,7 +511,7 @@
             {SCHEME_DEFINITIONS[schemeId].label} · {prepId === '' ? 'Auto prep' : prepLabel(prepId)}
           </span>
         </span>
-        <span class="wr-savebar-actions">
+        <span class="wr-savebar-actions inline-flex flex-none flex-wrap gap-2">
           <Button size="sm" tone="ghost" disabled={controller.busy} onclick={discard}>
             <Undo2 size={14} aria-hidden="true" /> Discard
           </Button>
@@ -507,19 +531,13 @@
 
   .wr-title {
     margin: 0.1rem 0 0;
-    font-family: var(--hs-font-display);
     font-size: 2rem;
-    font-weight: 800;
-    line-height: 1;
     letter-spacing: 0.01em;
-    text-transform: uppercase;
   }
 
   .wr-sub {
     max-width: 64ch;
     margin: 0.4rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.78rem;
     line-height: 1.45;
   }
 
@@ -533,18 +551,11 @@
   }
 
   .wr-status-chip {
-    display: inline-flex;
-    align-items: center;
     border: 1px solid var(--hs-line);
     border-radius: 0.2rem;
     padding: 0.25rem 0.5rem;
     background: rgb(18 22 29 / 0.7);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.625rem;
-    font-weight: 700;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
 
   .wr-status-chip[data-unsaved='true'] {
@@ -612,24 +623,13 @@
 
   .wr-block-title {
     margin: 0.1rem 0 0;
-    font-family: var(--hs-font-display);
     font-size: 1.35rem;
-    font-weight: 800;
-    line-height: 1;
     letter-spacing: 0.01em;
-    text-transform: uppercase;
-  }
-
-  .wr-block-note {
-    color: var(--hs-muted);
-    font-size: 0.68rem;
   }
 
   .wr-block-copy {
     max-width: 62ch;
     margin: 0.3rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
     line-height: 1.45;
   }
 
@@ -639,8 +639,8 @@
     gap: 0.55rem;
   }
 
-  .wr-scheme-card,
-  .wr-prep-card {
+  :global(.wr-scheme-card),
+  :global(.wr-prep-card) {
     display: grid;
     align-content: start;
     gap: 0.4rem;
@@ -659,21 +659,21 @@
       color 120ms ease;
   }
 
-  .wr-scheme-card:hover:not(:disabled),
-  .wr-prep-card:hover:not(:disabled) {
+  :global(.wr-scheme-card:hover:not(:disabled)),
+  :global(.wr-prep-card:hover:not(:disabled)) {
     border-color: var(--hs-line-strong);
     color: var(--hs-ink);
   }
 
-  .wr-scheme-card:focus-visible,
-  .wr-prep-card:focus-visible,
-  .wr-auto:focus-visible {
+  :global(.wr-scheme-card:focus-visible),
+  :global(.wr-prep-card:focus-visible),
+  :global(.wr-auto:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: 2px;
   }
 
-  .wr-scheme-card[data-selected='true'],
-  .wr-prep-card[data-selected='true'] {
+  :global(.wr-scheme-card[data-selected='true']),
+  :global(.wr-prep-card[data-selected='true']) {
     border-color: var(--hs-select);
     background:
       radial-gradient(
@@ -686,9 +686,9 @@
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--hs-select) 46%, transparent);
   }
 
-  .wr-scheme-card:disabled,
-  .wr-prep-card:disabled,
-  .wr-auto:disabled {
+  :global(.wr-scheme-card:disabled),
+  :global(.wr-prep-card:disabled),
+  :global(.wr-auto:disabled) {
     cursor: wait;
     opacity: 0.6;
   }
@@ -702,18 +702,14 @@
   }
 
   .wr-card-icon {
-    display: grid;
-    place-items: center;
     width: 1.9rem;
     height: 1.9rem;
-    flex: none;
     border-radius: 0.3rem;
     background: rgb(243 241 235 / 0.06);
-    color: var(--hs-ink);
   }
 
-  .wr-scheme-card[data-selected='true'] .wr-card-icon,
-  .wr-prep-card[data-selected='true'] .wr-card-icon {
+  :global(.wr-scheme-card[data-selected='true']) .wr-card-icon,
+  :global(.wr-prep-card[data-selected='true']) .wr-card-icon {
     color: var(--hs-select);
   }
 
@@ -735,8 +731,8 @@
     color: var(--hs-select-ink, #171409);
   }
 
-  .wr-scheme-card strong,
-  .wr-prep-card strong {
+  :global(.wr-scheme-card) strong,
+  :global(.wr-prep-card) strong {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
     font-size: 1.05rem;
@@ -747,8 +743,6 @@
 
   .wr-card-tagline,
   .wr-prep-desc {
-    color: var(--hs-muted);
-    font-size: 0.7rem;
     line-height: 1.4;
   }
 
@@ -779,20 +773,6 @@
   }
 
   .wr-fit-value,
-  .wr-edge-value {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-mono);
-    font-size: 0.65rem;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-
-  .wr-trait-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
-
   .wr-trait {
     padding: 0.12rem 0.3rem;
     border-radius: 0.15rem;
@@ -821,9 +801,6 @@
   }
 
   .wr-scout-identity {
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
     line-height: 1.45;
   }
 
@@ -837,12 +814,8 @@
   }
 
   .wr-threat-row {
-    display: grid;
     grid-template-columns: 4.2rem minmax(0, 1fr) 1.6rem;
-    align-items: center;
     gap: 0.45rem;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
   }
 
   .wr-threat-row strong {
@@ -866,14 +839,6 @@
     background: var(--hs-rim);
   }
 
-  .wr-threat-track i.tone-high {
-    background: var(--hs-bad);
-  }
-
-  .wr-threat-track i.tone-mid {
-    background: var(--hs-warn);
-  }
-
   .wr-scout-callout {
     display: grid;
     gap: 0.25rem;
@@ -882,17 +847,10 @@
   }
 
   .wr-threat-name {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.1rem;
-    font-weight: 800;
     line-height: 1.05;
-    text-transform: uppercase;
   }
 
   .wr-scout-tip {
-    color: var(--hs-muted);
-    font-size: 0.7rem;
     line-height: 1.4;
   }
 
@@ -900,7 +858,7 @@
     color: var(--hs-good);
   }
 
-  .wr-auto {
+  :global(.wr-auto) {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
@@ -913,23 +871,23 @@
     outline: none;
   }
 
-  .wr-auto[aria-pressed='true'] {
+  :global(.wr-auto[aria-pressed='true']) {
     border-color: var(--hs-select);
     color: var(--hs-ink);
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--hs-select) 40%, transparent);
   }
 
-  .wr-auto > span:nth-child(2) {
+  :global(.wr-auto > span:nth-child(2)) {
     display: grid;
     text-align: left;
   }
 
-  .wr-auto strong {
+  :global(.wr-auto) strong {
     font-size: 0.72rem;
     color: var(--hs-ink);
   }
 
-  .wr-auto small {
+  :global(.wr-auto) small {
     color: var(--hs-muted);
     font-size: 0.6rem;
   }
@@ -941,7 +899,7 @@
     background: var(--hs-dim);
   }
 
-  .wr-auto[aria-pressed='true'] .wr-auto-dot {
+  :global(.wr-auto[aria-pressed='true']) .wr-auto-dot {
     background: var(--hs-select);
   }
 
@@ -951,42 +909,35 @@
     gap: 0.55rem;
   }
 
-  .wr-prep-card[data-tone='bad'] .wr-edge-value {
+  :global(.wr-prep-card[data-tone='bad']) .wr-edge-value {
     color: var(--hs-bad);
   }
 
-  .wr-prep-card[data-tone='good'] .wr-edge-value {
+  :global(.wr-prep-card[data-tone='good']) .wr-edge-value {
     color: var(--hs-good);
   }
 
-  .wr-prep-card[data-tone='good'] .wr-edge-meter i {
+  :global(.wr-prep-card[data-tone='good']) .wr-edge-meter i {
     background: var(--hs-good);
   }
 
-  .wr-prep-card[data-tone='bad'] .wr-edge-meter i {
+  :global(.wr-prep-card[data-tone='bad']) .wr-edge-meter i {
     background: var(--hs-bad);
   }
 
-  .wr-prep-card[data-tone='neutral'] .wr-edge-meter i {
+  :global(.wr-prep-card[data-tone='neutral']) .wr-edge-meter i {
     background: var(--hs-warn);
   }
 
   .wr-prep-tag {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
     font-size: 0.55rem;
-    font-weight: 700;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
 
   .wr-empty {
-    margin: 0;
     padding: 0.8rem;
     border: 1px dashed var(--hs-line);
     border-radius: var(--hs-radius-sm);
-    color: var(--hs-muted);
-    font-size: 0.74rem;
   }
 
   .wr-savebar {
@@ -1029,13 +980,6 @@
     line-height: 1.35;
   }
 
-  .wr-savebar-actions {
-    display: inline-flex;
-    flex: none;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
   @media (max-width: 1023px) {
     .wr-layout {
       grid-template-columns: 1fr;
@@ -1070,8 +1014,8 @@
       font-size: 2.35rem;
     }
 
-    .wr-scheme-card,
-    .wr-prep-card {
+    :global(.wr-scheme-card),
+    :global(.wr-prep-card) {
       padding: 0.8rem;
     }
 

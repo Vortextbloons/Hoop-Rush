@@ -67,19 +67,26 @@
         >
           <header class="hs-team-head">
             <div>
-              <h4 class="hs-team-title">{group.label}</h4>
+              <h4
+                class="hs-team-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]"
+              >
+                {group.label}
+              </h4>
               <p class="hs-team-sub">
                 {group.starters.length} starters, {group.reserves.length} reserves
               </p>
             </div>
-            <span class="hs-conf-tag" data-conference={group.conference}>
+            <span
+              class="hs-conf-tag inline-flex items-center font-bold text-[var(--hs-ink)]"
+              data-conference={group.conference}
+            >
               {group.conference === 'east' ? 'East' : 'West'}
             </span>
           </header>
 
           {#if group.starters.length > 0}
             <div class="grid gap-1.5">
-              <p class="hs-group-label">Starters</p>
+              <p class="hs-group-label m-0 font-bold text-[var(--hs-dim)]">Starters</p>
               <ol class="hs-roster-list" data-tier="starter">
                 {#each group.starters as player, i (player.playerId ?? `${group.conference}-s-${i}`)}
                   {@const meta = teamMetaFromMap(teamById, player.teamId, player.teamName)}
@@ -89,7 +96,10 @@
                     data-user={isUser ? 'true' : undefined}
                     style={`--row-accent:${meta.colors.primary};--row-i:${i};`}
                   >
-                    <span class="hs-slot-chip" data-tier="starter">
+                    <span
+                      class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold"
+                      data-tier="starter"
+                    >
                       {['G', 'G', 'F', 'F', 'C'][i] ?? 'S'}
                     </span>
                     <div class="hs-face-sm">
@@ -101,19 +111,22 @@
                     </div>
                     <div class="min-w-0 grid gap-0.5">
                       <div class="flex min-w-0 items-baseline gap-1.5">
-                        <strong class="truncate text-[0.84rem] font-bold text-[var(--hs-ink)]">
+                        <strong class="truncate hs-type-body font-bold text-[var(--hs-ink)]">
                           {player.displayName ?? '—'}
                         </strong>
                         <span
-                          class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]"
+                          class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]"
                         >
                           {meta.abbr}
                         </span>
                         {#if isUser}
-                          <span class="hs-user-dot" title="Your franchise">You</span>
+                          <span
+                            class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold"
+                            title="Your franchise">You</span
+                          >
                         {/if}
                       </div>
-                      <span class="truncate text-[0.72rem] text-[var(--hs-muted)] tabular-nums">
+                      <span class="truncate hs-type-label text-[var(--hs-muted)] tabular-nums">
                         {compactStatLine(player.statLine)}
                       </span>
                     </div>
@@ -126,7 +139,7 @@
 
           {#if group.reserves.length > 0}
             <div class="grid gap-1.5">
-              <p class="hs-group-label">Reserves</p>
+              <p class="hs-group-label m-0 font-bold text-[var(--hs-dim)]">Reserves</p>
               <ol class="hs-roster-list" data-tier="reserve">
                 {#each group.reserves as player, i (player.playerId ?? `${group.conference}-r-${i}`)}
                   {@const meta = teamMetaFromMap(teamById, player.teamId, player.teamName)}
@@ -136,7 +149,10 @@
                     data-user={isUser ? 'true' : undefined}
                     style={`--row-accent:${meta.colors.primary};--row-i:${group.starters.length + i};`}
                   >
-                    <span class="hs-slot-chip" data-tier="reserve">R</span>
+                    <span
+                      class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold"
+                      data-tier="reserve">R</span
+                    >
                     <div class="hs-face-sm">
                       <PlayerPortrait
                         playerId={player.playerId ?? ''}
@@ -146,19 +162,22 @@
                     </div>
                     <div class="min-w-0 grid gap-0.5">
                       <div class="flex min-w-0 items-baseline gap-1.5">
-                        <strong class="truncate text-[0.81rem] font-semibold text-[var(--hs-ink)]">
+                        <strong class="truncate hs-type-ui font-semibold text-[var(--hs-ink)]">
                           {player.displayName ?? '—'}
                         </strong>
                         <span
-                          class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]"
+                          class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]"
                         >
                           {meta.abbr}
                         </span>
                         {#if isUser}
-                          <span class="hs-user-dot" title="Your franchise">You</span>
+                          <span
+                            class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold"
+                            title="Your franchise">You</span
+                          >
                         {/if}
                       </div>
-                      <span class="truncate text-[0.72rem] text-[var(--hs-muted)] tabular-nums">
+                      <span class="truncate hs-type-label text-[var(--hs-muted)] tabular-nums">
                         {compactStatLine(player.statLine)}
                       </span>
                     </div>
@@ -207,7 +226,11 @@
         <article class="hs-team-card" data-user-group={hasUser ? 'true' : undefined}>
           <header class="hs-team-head">
             <div class="min-w-0">
-              <h4 class="hs-team-title">{team.title}</h4>
+              <h4
+                class="hs-team-title m-0 font-display font-extrabold uppercase text-[var(--hs-ink)]"
+              >
+                {team.title}
+              </h4>
               <p class="hs-team-sub">
                 {team.players.length > 0
                   ? `${team.players.length} selection${team.players.length === 1 ? '' : 's'}`
@@ -231,7 +254,10 @@
                   data-user={isUser ? 'true' : undefined}
                   style={`--row-accent:${meta.colors.primary};--row-i:${i};`}
                 >
-                  <span class="hs-slot-chip" data-tier="league">
+                  <span
+                    class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold"
+                    data-tier="league"
+                  >
                     {slotLabelForHonorTeam(team, i)}
                   </span>
                   <div class="hs-face-sm">
@@ -243,19 +269,20 @@
                   </div>
                   <div class="min-w-0 grid gap-0.5">
                     <div class="flex min-w-0 items-baseline gap-1.5">
-                      <strong class="truncate text-[0.82rem] font-bold text-[var(--hs-ink)]">
+                      <strong class="truncate hs-type-ui font-bold text-[var(--hs-ink)]">
                         {player.displayName ?? '—'}
                       </strong>
-                      <span
-                        class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]"
-                      >
+                      <span class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]">
                         {meta.abbr}
                       </span>
                       {#if isUser}
-                        <span class="hs-user-dot" title="Your franchise">You</span>
+                        <span
+                          class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold"
+                          title="Your franchise">You</span
+                        >
                       {/if}
                     </div>
-                    <span class="truncate text-[0.72rem] text-[var(--hs-muted)] tabular-nums">
+                    <span class="truncate hs-type-label text-[var(--hs-muted)] tabular-nums">
                       {compactStatLine(player.statLine)}
                     </span>
                   </div>
@@ -342,14 +369,9 @@
   }
 
   .hs-team-title {
-    margin: 0;
-    font-family: var(--hs-font-display);
     font-size: 1.28rem;
-    font-weight: 800;
     line-height: 0.96;
     letter-spacing: 0.01em;
-    text-transform: uppercase;
-    color: var(--hs-ink);
   }
 
   .hs-team-sub {
@@ -359,14 +381,10 @@
   }
 
   .hs-conf-tag {
-    display: inline-flex;
-    align-items: center;
     padding: 0.18rem 0.52rem;
     border-radius: 0.22rem;
     font-size: var(--hs-text-micro);
-    font-weight: 700;
     background: rgb(243 241 235 / 0.08);
-    color: var(--hs-ink);
   }
 
   .hs-conf-tag[data-conference='east'] {
@@ -380,10 +398,7 @@
   }
 
   .hs-group-label {
-    margin: 0;
     font-size: var(--hs-text-micro);
-    font-weight: 700;
-    color: var(--hs-dim);
   }
 
   .hs-roster-list {
@@ -422,15 +437,10 @@
   }
 
   .hs-slot-chip {
-    display: grid;
-    place-items: center;
     width: 1.55rem;
     height: 1.55rem;
     border-radius: 0.22rem;
     background: var(--hs-surface-3);
-    font-family: var(--hs-font-mono);
-    font-size: 0.6875rem;
-    font-weight: 800;
     color: var(--hs-gold-bright);
   }
 
@@ -445,15 +455,10 @@
   }
 
   .hs-user-dot {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
     padding: 0.05rem 0.35rem;
     border-radius: 0.18rem;
     background: var(--hs-rim);
     color: var(--hs-rim-ink);
-    font-size: 0.625rem;
-    font-weight: 700;
     line-height: 1.25;
   }
 

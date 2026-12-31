@@ -1,4 +1,5 @@
 import type { WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
+import { formatCompact } from '#lib/format.js';
 
 /**
  * Deterministic "social layer" for Hoop Wire posts.
@@ -101,12 +102,7 @@ export function wireEngagementForPost(post: WireFeedPost): WireEngagement {
 
 /** X-style compact counts: 999 → "999", 1250 → "1.3K", 185000 → "185K". */
 export function formatSocialCount(value: number): string {
-  const count = Math.max(0, Math.round(value));
-  if (count < 1000) return String(count);
-  if (count < 10000) return `${(count / 1000).toFixed(1).replace(/\.0$/, '')}K`;
-  if (count < 1_000_000) return `${String(Math.round(count / 1000))}K`;
-  if (count < 10_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
-  return `${String(Math.round(count / 1_000_000))}M`;
+  return formatCompact(Math.max(0, Math.round(value)));
 }
 
 export function wireHeatLabel(engagement: WireEngagement): string {

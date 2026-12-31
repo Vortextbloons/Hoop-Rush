@@ -126,7 +126,7 @@
       <div>
         <span class="hs-label">Payroll · {capSeasonYear}</span>
         <p class="hs-num m-0 text-3xl font-extrabold">{moneyOf(payrollSim)}</p>
-        <p class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]">
+        <p class="hs-mono-num m-0 hs-type-label text-[var(--hs-muted)]">
           Roster salaries {moneyOf(rosterSalariesSim)}{#if deadMoneySim > 0}
             · incl. {moneyOf(deadMoneySim)} dead money{/if}
         </p>
@@ -139,7 +139,7 @@
         >
           {overCapSim > 0 ? moneyOf(overCapSim) : moneyOf(cap?.capSpaceDollars)}
         </p>
-        <p class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]">
+        <p class="hs-mono-num m-0 hs-type-label text-[var(--hs-muted)]">
           Cap line {moneyOf(capPresentation.lines.capLineDollars)}
         </p>
       </div>
@@ -230,7 +230,7 @@
         </div>
       </div>
     {:else if cap?.apronPenaltyNote !== undefined}
-      <p class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]">
+      <p class="hs-mono-num m-0 hs-type-label text-[var(--hs-muted)]">
         {cap.apronPenaltyNote}
       </p>
     {/if}
@@ -258,10 +258,12 @@
                 />
               </span>
               <div class="min-w-0">
-                <strong class="cap-contract-name">
+                <strong
+                  class="cap-contract-name text-[var(--hs-ink)] font-display font-extrabold uppercase truncate"
+                >
                   {row.player.displayName}
                 </strong>
-                <span class="cap-contract-meta">
+                <span class="cap-contract-meta text-[var(--hs-muted)] hs-type-ui tabular-nums">
                   {formatPositions(row.player.positions.playable)} · Age {row.player
                     .age}{#if row.optionType !== 'none'}
                     · {optionTypeLabel(row.optionType)}{/if}{#if row.birdRights}
@@ -279,17 +281,20 @@
             <span class="cap-schedule" aria-label={`Salary schedule for ${row.player.displayName}`}>
               {#each row.schedule as year (year.label)}
                 <span
-                  class="cap-schedule-chip"
+                  class="cap-schedule-chip inline-flex items-baseline rounded-full text-[var(--hs-muted)] hs-type-label font-semibold tabular-nums whitespace-nowrap"
                   data-current={year.label === String(capSeasonYear % 100).padStart(2, '0')
                     ? 'true'
                     : undefined}
                 >
-                  <span class="cap-schedule-year">{year.label}</span>
+                  <span class="cap-schedule-year text-[var(--hs-dim)] font-bold">{year.label}</span>
                   {moneyOf(year.dollars)}
                 </span>
               {/each}
               {#if row.raisePercent !== null && row.raisePercent > 0}
-                <span class="cap-schedule-chip" data-raise="true">
+                <span
+                  class="cap-schedule-chip inline-flex items-baseline rounded-full text-[var(--hs-muted)] hs-type-label font-semibold tabular-nums whitespace-nowrap"
+                  data-raise="true"
+                >
                   +{row.raisePercent}%/yr raises
                 </span>
               {/if}
@@ -301,7 +306,7 @@
                 {/if}
                 {#if row.maxTierLabel !== null}
                   <span
-                    class="cap-max-tier"
+                    class="cap-max-tier text-[var(--hs-muted)] hs-type-label font-semibold tabular-nums whitespace-nowrap"
                     title={row.maxSalaryDollars !== null
                       ? `Max ${moneyOf(row.maxSalaryDollars)} · ${row.maxTierLabel}${row.yearsOfService !== null ? ` · ${row.yearsOfService} yrs service` : ''}`
                       : row.maxTierLabel}
@@ -310,7 +315,9 @@
                   </span>
                 {/if}
               </span>
-              <strong class="cap-contract-salary">
+              <strong
+                class="cap-contract-salary text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums whitespace-nowrap"
+              >
                 {moneyOf(row.salaryDollars)}
               </strong>
             </div>
@@ -342,7 +349,7 @@
         </span>
       </div>
       {#if tradeLockReason !== null}
-        <p class="m-0 flex items-center gap-1.5 font-mono text-[0.6875rem] text-[var(--hs-muted)]">
+        <p class="m-0 flex items-center gap-1.5 font-mono hs-type-label text-[var(--hs-muted)]">
           <Lock size={12} class="shrink-0" aria-hidden="true" />
           <span>Shop disabled: {tradeLockReason}.</span>
         </p>
@@ -365,10 +372,12 @@
         </EmptyState>
       {:else}
         {#each assetsByYear as group (group.year)}
-          <div class="pick-year-group">
+          <div class="grid gap-2 min-w-0">
             <div class="pick-year-head">
-              <strong class="pick-year-title">{group.year}</strong>
-              <span class="pick-year-meta">
+              <strong class="pick-year-title font-display font-extrabold leading-none tabular-nums"
+                >{group.year}</strong
+              >
+              <span class="text-[var(--hs-muted)] font-mono hs-type-label tabular-nums">
                 {group.assets.length} pick{group.assets.length === 1 ? '' : 's'} ·
                 {group.assets.filter((asset) => asset.round === 1).length} first-round
               </span>
@@ -491,16 +500,9 @@
   }
   .cap-contract-name {
     display: block;
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.15rem;
-    font-weight: 800;
     line-height: 1.05;
     letter-spacing: 0.01em;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
   .cap-contract-years {
     flex: none;
@@ -524,22 +526,13 @@
     min-width: 0;
   }
   .cap-contract-salary {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
     font-size: 1.35rem;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   .cap-contract-meta {
     display: block;
-    color: var(--hs-muted);
     font-family: var(--hs-font-body);
-    font-size: 0.78rem;
     line-height: 1.35;
-    font-variant-numeric: tabular-nums;
   }
 
   .cap-schedule {
@@ -549,19 +542,11 @@
   }
 
   .cap-schedule-chip {
-    display: inline-flex;
-    align-items: baseline;
     gap: 0.28rem;
     border: 1px solid var(--hs-line-soft);
-    border-radius: 999px;
     background: rgb(243 241 235 / 0.04);
     padding: 0.14rem 0.55rem;
-    color: var(--hs-muted);
     font-family: var(--hs-font-body);
-    font-size: 0.72rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   .cap-schedule-chip[data-current='true'] {
@@ -576,19 +561,12 @@
   }
 
   .cap-schedule-year {
-    color: var(--hs-dim);
     font-size: 0.5625rem;
-    font-weight: 700;
     letter-spacing: 0.04em;
   }
 
   .cap-max-tier {
-    color: var(--hs-muted);
     font-family: var(--hs-font-body);
-    font-size: 0.75rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   @media (min-width: 1024px) {
@@ -653,11 +631,6 @@
       top: 1rem;
     }
   }
-  .pick-year-group {
-    display: grid;
-    gap: 0.5rem;
-    min-width: 0;
-  }
   .pick-year-head {
     display: flex;
     flex-wrap: wrap;
@@ -667,17 +640,7 @@
   }
   .pick-year-title {
     color: var(--hs-gold-bright);
-    font-family: var(--hs-font-display);
     font-size: 1.5rem;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-  .pick-year-meta {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
   }
 
   .pick-summary {

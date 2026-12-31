@@ -8,8 +8,15 @@ import type {
   TradeSide,
 } from '@hoop-rush/data-contracts';
 import type { TradeVerdictView } from '#lib/components/basketball/trade/trade-view.ts';
-import { assetShortLabel, formatMoneyForScenario, teamColorsOf } from './hot-seat-presentation.js';
-import type { TradeAssetLine, TradeHeadline, TradeProposalLines } from './hot-seat-trade-pieces.ts';
+import { assetShortLabel, teamColorsOf } from './hot-seat-presentation.js';
+import {
+  playerTradePieceOf,
+  tradeValueLabelOf,
+  type TradeAssetLine,
+  type TradeHeadline,
+  type TradeProposalLines,
+  type TradeSideLineExtras,
+} from './hot-seat-trade-pieces.ts';
 
 export interface TradeVerdictInput {
   readonly hasUserSide: boolean;
@@ -27,6 +34,7 @@ export function buildTradeSideLines(
   assetById: ReadonlyMap<string, HotSeatDraftAsset>,
   abbrOf: (id: string) => string,
   scenarioId: string | undefined,
+  extras: TradeSideLineExtras = {},
 ): TradeAssetLine[] {
   const lines: TradeAssetLine[] = [];
   for (const playerId of side.playerIds) {
@@ -42,17 +50,24 @@ export function buildTradeSideLines(
       });
       continue;
     }
+    const piece = playerTradePieceOf(player, scenarioId, [], null, {
+      includeContractTags: true,
+      statLine: extras.statLineByPlayerId?.get(player.playerId) ?? null,
+      valueLabel: tradeValueLabelOf(extras.valueByPlayerId?.get(player.playerId)),
+    });
     lines.push({
       kind: 'player',
       id: player.playerId,
       playerId: player.playerId,
-      label: player.displayName,
-      meta: `${player.positions.primary} · ${String(player.contract.yearsRemaining)}y · ${formatMoneyForScenario(
-        player.contract.salaryDollars,
-        scenarioId,
-      )}`,
-      overall: Math.round(player.summaryRatings.overallRating),
+      label: piece.label,
+      meta: piece.meta,
+      overall: piece.overall,
       descriptor: player.portrait,
+      tags: piece.tags,
+      valueLabel: piece.valueLabel,
+      statLine: piece.statLine,
+      locked: piece.locked,
+      lockLabel: piece.lockLabel,
     });
   }
   for (const assetId of side.assetIds) {
@@ -77,6 +92,7 @@ export function buildTradeSideLines(
       draftYear: asset.draftYear,
       pickKind: asset.kind === 'swap' ? 'swap' : 'pick',
       accentColor: teamColorsOf(clubId).primary,
+      valueLabel: tradeValueLabelOf(extras.valueByAssetId?.get(asset.pickId)),
     });
   }
   return lines;
@@ -89,6 +105,7 @@ export function tradeProposalLines(
   assetById: ReadonlyMap<string, HotSeatDraftAsset>,
   abbrOf: (id: string) => string,
   scenarioId: string | undefined,
+  extras: TradeSideLineExtras = {},
 ): TradeProposalLines {
   const userIndex = proposal.sides.findIndex((side) => side.teamId === userTeamId);
   const userSide = userIndex >= 0 ? proposal.sides[userIndex] : undefined;
@@ -100,8 +117,8 @@ export function tradeProposalLines(
     return { sent: [], received: [], receivedFromTeamId: null };
   }
   return {
-    sent: buildTradeSideLines(userSide, playerById, assetById, abbrOf, scenarioId),
-    received: buildTradeSideLines(predecessor, playerById, assetById, abbrOf, scenarioId),
+    sent: buildTradeSideLines(userSide, playerById, assetById, abbrOf, scenarioId, extras),
+    received: buildTradeSideLines(predecessor, playerById, assetById, abbrOf, scenarioId, extras),
     receivedFromTeamId: predecessor.teamId,
   };
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { CapRushCardView } from '@hoop-rush/application/cap-rush';
   import { CAP_RUSH_HARD_LIMIT_DOLLARS, franchiseAbbreviation } from '@hoop-rush/data-contracts';
   import { capRushPayrollStatus } from '@hoop-rush/engine/domain';
@@ -161,9 +162,9 @@
     </div>
   </div>
 
-  <button
-    type="button"
-    class="mx-2 flex min-h-11 items-center justify-between gap-2 rounded border border-line-soft bg-surface-1 px-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.07em] text-muted-foreground outline-none transition-colors hover:border-line-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:mx-2.5"
+  <Button
+    variant="surface"
+    class="mx-2 flex min-h-11 items-center justify-between gap-2 rounded border border-line-soft bg-surface-1 px-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.07em] text-muted-foreground transition-colors hover:border-line-strong hover:text-foreground sm:mx-2.5"
     aria-expanded={expanded}
     aria-controls={`${card.cardId}-playstyle`}
     onclick={() => (expanded = !expanded)}
@@ -174,7 +175,7 @@
       class="shrink-0 transition-transform {expanded ? 'rotate-180' : ''}"
       aria-hidden="true"
     />
-  </button>
+  </Button>
 
   {#if expanded}
     <div id={`${card.cardId}-playstyle`} class="mx-2 mt-1.5 grid shrink-0 gap-2 sm:mx-2.5">
@@ -184,13 +185,14 @@
         {profile.archetype}
       </p>
       <PlayerTraitChips {profile} />
-      <button
-        type="button"
-        class="inline-flex min-h-11 items-center justify-self-center rounded border border-accent/40 bg-accent/10 px-3 font-mono text-[11px] leading-tight font-bold uppercase tracking-[0.07em] text-accent outline-none transition-colors hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-ring"
+      <Button
+        tone="secondary"
+        size="sm"
+        class="min-h-11 justify-self-center"
         onclick={() => openSheet('ratings')}
       >
         All attributes
-      </button>
+      </Button>
     </div>
   {/if}
 
@@ -237,24 +239,26 @@
 
   <div class="p-2 pt-0 sm:p-2.5">
     {#if protectMode}
-      <button
-        type="button"
-        class="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-accent/60 bg-accent/10 px-2 py-1.5 text-xs font-bold text-accent outline-none transition-colors hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      <Button
+        tone="primary"
+        size="sm"
+        class="min-h-11 w-full"
         {disabled}
         onclick={() => onProtect(card.cardId)}
       >
         Keep this card
-      </button>
+      </Button>
     {:else}
-      <button
-        type="button"
-        class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-2 py-1.5 text-xs font-bold text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+      <Button
+        tone="primary"
+        size="sm"
+        class="min-h-11 w-full"
         aria-label={`Sign ${player.displayName}`}
         disabled={!canSign}
         onclick={() => onSign(card.cardId)}
       >
         Sign
-      </button>
+      </Button>
     {/if}
   </div>
 

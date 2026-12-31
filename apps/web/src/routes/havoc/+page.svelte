@@ -26,6 +26,8 @@
     let mounted = true;
     controller = instance;
     void instance.load();
+    // Optional label lookup: franchise names fall back to the raw
+    // franchise id if the manifest cannot load.
     void getManifest()
       .then((manifest) => {
         if (!mounted) return;

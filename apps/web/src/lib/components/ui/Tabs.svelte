@@ -13,6 +13,7 @@
 <script lang="ts" generics="T extends string">
   import { trackScrollEdges } from '#lib/actions/scroll-edges.js';
 
+  import { nextOption } from './roving.js';
   let {
     label,
     value,
@@ -35,31 +36,11 @@
 
   let tabRefs = $state<(HTMLButtonElement | null)[]>([]);
 
-  function focusIndex(index: number) {
-    const enabled = options.map((opt, i) => (opt.disabled ? -1 : i)).filter((i) => i >= 0);
-    if (enabled.length === 0) return;
-    const target = enabled[((index % enabled.length) + enabled.length) % enabled.length]!;
-    onchange(options[target]!.value);
+  function handleKeydown(event: KeyboardEvent, index: number) {
+    const target = nextOption(event, options, index);
+    if (target === undefined) return;
     tabRefs[target]?.focus();
-  }
-
-  function handleKeydown(event: KeyboardEvent, currentIndex: number) {
-    const enabled = options.map((opt, i) => (opt.disabled ? -1 : i)).filter((i) => i >= 0);
-    const pos = enabled.indexOf(currentIndex);
-    if (pos < 0) return;
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      focusIndex(pos + 1);
-    } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      focusIndex(pos - 1);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      focusIndex(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      focusIndex(enabled.length - 1);
-    }
+    onchange(options[target]!.value);
   }
 </script>
 

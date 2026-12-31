@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
   import type { Snippet } from 'svelte';
   import { Trophy } from '@lucide/svelte';
   import {
@@ -331,12 +332,12 @@
     data-flow={flow}
   >
     {#if onSeriesSelect}
-      <button
-        type="button"
+      <Button
+        variant="surface"
         class="series-select"
         aria-label={`Open ${roundLabel(entry)}`}
-        onclick={() => onSeriesSelect(entry)}
-      ></button>
+        onclick={() => onSeriesSelect?.(entry)}
+      ></Button>
     {/if}
     <div class="series-body">
       {#each [entry.highTeamId, entry.lowTeamId] as teamId (teamId)}
@@ -368,19 +369,19 @@
             <span class="team-logo-cell team-logo-empty" aria-hidden="true"></span>
           {/if}
           {#if onTeamSelect}
-            <button
-              type="button"
-              class="team-name team-name-button"
+            <Button
+              variant="surface"
+              class="bracket-team-name team-name-button"
               title={teamNameOf(teamId)}
-              onclick={() => onTeamSelect(teamId)}
+              onclick={() => onTeamSelect?.(teamId)}
             >
               <span class="team-name-full">{teamNameOf(teamId)}</span>
               <span class="team-name-short">
                 {isFinals ? finalsNameOf(teamId) : shortNameOf(teamId)}
               </span>
-            </button>
+            </Button>
           {:else}
-            <span class="team-name" title={teamNameOf(teamId)}>
+            <span class="bracket-team-name" title={teamNameOf(teamId)}>
               <span class="team-name-full">{teamNameOf(teamId)}</span>
               <span class="team-name-short">
                 {isFinals ? finalsNameOf(teamId) : shortNameOf(teamId)}
@@ -687,13 +688,13 @@
     --br-enter-scale: 0.94;
   }
 
-  .series-card:has(.series-select),
-  .series-card:has(.team-name-button) {
+  .series-card:has(:global(.series-select)),
+  .series-card:has(:global(.team-name-button)) {
     cursor: pointer;
   }
 
-  .series-card:has(.series-select):hover,
-  .series-card:has(.team-name-button):hover {
+  .series-card:has(:global(.series-select)):hover,
+  .series-card:has(:global(.team-name-button)):hover {
     z-index: 3;
     transform: translateY(-3px);
     border-color: rgb(207 228 255 / 0.58);
@@ -718,7 +719,7 @@
     --br-card-glow: 0 18px 30px -18px rgb(0 0 0 / 0.95), 0 0 28px -12px rgb(245 196 101 / 0.55);
   }
 
-  .series-select {
+  :global(.series-select) {
     position: absolute;
     inset: 0;
     z-index: 0;
@@ -728,7 +729,7 @@
     cursor: pointer;
   }
 
-  .series-select:focus-visible {
+  :global(.series-select:focus-visible) {
     outline: 2px solid var(--br-gold-bright);
     outline-offset: -3px;
   }
@@ -754,8 +755,8 @@
     pointer-events: none;
   }
 
-  .series-card:has(.series-select):hover .series-body::after,
-  .series-card:has(.team-name-button):hover .series-body::after {
+  .series-card:has(:global(.series-select)):hover .series-body::after,
+  .series-card:has(:global(.team-name-button)):hover .series-body::after {
     animation: bracket-card-glint 700ms ease-out;
   }
 
@@ -833,17 +834,17 @@
     filter: saturate(0.5);
   }
 
-  .series-card:has(.series-select):hover .team-lost::before,
-  .series-card:has(.team-name-button):hover .team-lost::before {
+  .series-card:has(:global(.series-select)):hover .team-lost::before,
+  .series-card:has(:global(.team-name-button)):hover .team-lost::before {
     opacity: 0.72;
   }
 
-  .team-lost .team-name {
+  .team-lost :global(.bracket-team-name) {
     color: #c7d4e7;
   }
 
-  .team-won .team-name,
-  .team-user .team-name {
+  .team-won :global(.bracket-team-name),
+  .team-user :global(.bracket-team-name) {
     color: #fffdf6;
   }
 
@@ -912,7 +913,7 @@
     background: rgb(255 255 255 / 0.08);
   }
 
-  .team-name {
+  :global(.bracket-team-name) {
     min-width: 0;
     flex: 1;
     overflow: hidden;
@@ -928,18 +929,18 @@
     white-space: nowrap;
   }
 
-  .team-name > span {
+  :global(.bracket-team-name) > span {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .team-name .team-name-short {
+  :global(.bracket-team-name) .team-name-short {
     display: none;
   }
 
-  .team-name-button {
+  :global(.team-name-button) {
     padding: 0;
     border: 0;
     background: transparent;
@@ -947,11 +948,11 @@
     pointer-events: auto;
   }
 
-  .team-name-button:hover {
+  :global(.team-name-button:hover) {
     color: var(--br-gold-bright);
   }
 
-  .team-name-button:focus-visible {
+  :global(.team-name-button:focus-visible) {
     outline: 2px solid var(--br-gold-bright);
     outline-offset: 2px;
   }
@@ -962,7 +963,7 @@
   .series-card:not(.connector-left) .team-row .seed {
     order: -2;
   }
-  .series-card:not(.connector-left) .team-row .team-name {
+  .series-card:not(.connector-left) .team-row :global(.bracket-team-name) {
     order: -1;
   }
 
@@ -972,7 +973,7 @@
   .connector-left .team-row .seed {
     order: -2;
   }
-  .connector-left .team-row .team-name {
+  .connector-left .team-row :global(.bracket-team-name) {
     order: -1;
   }
   .connector-left .team-row .wins {
@@ -1004,7 +1005,7 @@
     border-top-color: rgb(255 224 154 / 0.3);
   }
 
-  .series-card[data-round='4'] .team-name {
+  .series-card[data-round='4'] :global(.bracket-team-name) {
     font-size: var(--br-final-name-font, clamp(1.05rem, 1.3vw, 1.32rem));
     letter-spacing: 0.03em;
   }
@@ -1349,7 +1350,7 @@
     width: 4px;
   }
 
-  .bracket-board .series-card .team-name {
+  .bracket-board .series-card :global(.bracket-team-name) {
     letter-spacing: 0.03em;
   }
 
@@ -1587,11 +1588,11 @@
         width: 4px;
       }
 
-      .bracket .series-card .team-name {
+      .bracket .series-card :global(.bracket-team-name) {
         letter-spacing: 0.045em;
       }
 
-      .bracket .series-card[data-round='4'] .team-name {
+      .bracket .series-card[data-round='4'] :global(.bracket-team-name) {
         letter-spacing: 0.03em;
       }
 
@@ -1620,11 +1621,11 @@
         display: none;
       }
 
-      .bracket .team-name .team-name-short {
+      .bracket .team-name-short {
         display: block;
       }
 
-      .bracket .team-name .team-name-full {
+      .bracket .team-name-full {
         display: none;
       }
     }

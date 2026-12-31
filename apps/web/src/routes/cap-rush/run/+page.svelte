@@ -27,6 +27,8 @@
     const instance = opened.value;
     controller = instance;
     void instance.load();
+    // Optional art: if Cap Rush art fails, the run view renders its
+    // no-photo/text fallbacks (art stays null) — simulating is unaffected.
     void loadCapRushArt()
       .then((loaded) => {
         if (mounted) art = loaded;

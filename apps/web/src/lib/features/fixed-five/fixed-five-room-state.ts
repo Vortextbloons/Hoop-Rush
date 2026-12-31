@@ -115,7 +115,9 @@ export function loadActivityAt(roomId: string, now = Date.now()): number | null 
 export function saveActivityNow(roomId: string): void {
   try {
     localStorage.setItem(`${ACTIVITY_PREFIX}${roomId}`, String(Date.now()));
-  } catch {}
+  } catch {
+    // This timestamp only improves the idle estimate when rejoining.
+  }
 }
 
 export {
