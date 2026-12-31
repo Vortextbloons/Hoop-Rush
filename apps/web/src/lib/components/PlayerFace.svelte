@@ -213,12 +213,12 @@
   .player-face-img-cutout {
     display: block;
     flex: none;
-    width: auto;
-    height: auto;
+    width: 100%;
+    height: 100%;
     max-width: 100%;
     max-height: 100%;
-    object-fit: contain;
-    object-position: center bottom;
+    object-fit: cover;
+    object-position: center 12%;
     transform: none;
     filter: drop-shadow(0 12px 26px rgb(0 0 0 / 0.65));
   }
@@ -232,7 +232,7 @@
 
   .player-face-img-cutout[data-legacy='true'] {
     border-radius: 0;
-    object-position: center bottom;
+    object-position: center 12%;
     mask-image: radial-gradient(ellipse 72% 86% at 50% 40%, black 46%, transparent 96%);
     -webkit-mask-image: radial-gradient(ellipse 72% 86% at 50% 40%, black 46%, transparent 96%);
     filter: contrast(1.06) saturate(0.95) drop-shadow(0 8px 18px rgb(0 0 0 / 0.55));

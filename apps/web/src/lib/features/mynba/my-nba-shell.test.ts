@@ -5,6 +5,7 @@ import {
   controllerTabForShellTab,
   economicsYearLabelForRun,
   historySectionDeepLink,
+  inkForBackground,
   leagueSectionDeepLink,
   shellTabForControllerTab,
   showsOwnerPressure,
@@ -113,6 +114,18 @@ describe('no OKC fallbacks in presentation', () => {
 
   test('run theme comes from the user team colors', () => {
     expect(themeVarsForRun(source())).toContain('--hs-rim:#552583');
+  });
+
+  test('auto-contrasts ink against the rim color', () => {
+    // Pale rims get dark ink; saturated/dark rims keep light ink.
+    expect(inkForBackground('#e8eaef')).toBe('#090b0f');
+    expect(inkForBackground('#c4ced4')).toBe('#090b0f');
+    expect(inkForBackground('#fdb927')).toBe('#090b0f');
+    expect(inkForBackground('#007ac1')).toBe('#f7f9fc');
+    expect(inkForBackground('#552583')).toBe('#f7f9fc');
+    expect(inkForBackground('not-a-color')).toBe('#f7f9fc');
+    expect(themeVarsForScenario('bkn-2013')).toContain('--hs-rim-ink:#090b0f');
+    expect(themeVarsForScenario('okc-2012')).toContain('--hs-rim-ink:#f7f9fc');
   });
 
   test('user team fallback does not borrow the Thunder', () => {

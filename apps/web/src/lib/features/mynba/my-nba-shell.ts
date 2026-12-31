@@ -165,12 +165,55 @@ export function runBriefing(kind: MyNbaVariant): MyNbaRunBriefing {
   }
 }
 
+function parseHexColor(value: string): { r: number; g: number; b: number } | null {
+  const match = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(value.trim());
+  if (match === null) return null;
+  let hex = match[1] ?? '';
+  if (hex.length === 3)
+    hex = hex
+      .split('')
+      .map((char) => char + char)
+      .join('');
+  return {
+    r: Number.parseInt(hex.slice(0, 2), 16),
+    g: Number.parseInt(hex.slice(2, 4), 16),
+    b: Number.parseInt(hex.slice(4, 6), 16),
+  };
+}
+
+function relativeLuminance(rgb: { r: number; g: number; b: number }): number {
+  const channel = (value: number): number => {
+    const srgb = value / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b);
+}
+
+const LIGHT_INK = '#f7f9fc';
+const DARK_INK = '#090b0f';
+
+/**
+ * Text ink with the higher WCAG contrast against `background`: near-white on
+ * dark theme colors, near-black on light ones (e.g. a pale rim). Falls back
+ * to the light ink for unparseable colors so CSS defaults still apply.
+ */
+export function inkForBackground(background: string): string {
+  const rgb = parseHexColor(background);
+  if (rgb === null) return LIGHT_INK;
+  const bg = relativeLuminance(rgb);
+  const light = relativeLuminance(parseHexColor(LIGHT_INK) ?? { r: 247, g: 249, b: 252 });
+  const dark = relativeLuminance(parseHexColor(DARK_INK) ?? { r: 9, g: 11, b: 15 });
+  const contrastWith = (lum: number): number =>
+    (Math.max(lum, bg) + 0.05) / (Math.min(lum, bg) + 0.05);
+  return contrastWith(light) >= contrastWith(dark) ? LIGHT_INK : DARK_INK;
+}
+
 /** Inline theme vars from the run's actual team colors (never a scenario default). */
 export function themeVarsForTeamColors(colors: {
   readonly primary: string;
   readonly secondary: string;
 }): string {
-  return `--hs-rim:${colors.primary};--hs-rim-2:${colors.secondary};--ui-accent:${colors.primary};--ui-accent-2:${colors.secondary};--ui-accent-ink:var(--hs-rim-ink);--ui-accent-text:var(--hs-rim-text);--ui-accent-soft:color-mix(in oklab, ${colors.primary} 16%, transparent);--ui-accent-border:color-mix(in oklab, ${colors.primary} 52%, transparent);`;
+  return `--hs-rim:${colors.primary};--hs-rim-2:${colors.secondary};--hs-rim-ink:${inkForBackground(colors.primary)};--ui-accent:${colors.primary};--ui-accent-2:${colors.secondary};--ui-accent-ink:var(--hs-rim-ink);--ui-accent-text:var(--hs-rim-text);--ui-accent-soft:color-mix(in oklab, ${colors.primary} 16%, transparent);--ui-accent-border:color-mix(in oklab, ${colors.primary} 52%, transparent);`;
 }
 
 export function shellTabForControllerTab(tab: MyNbaControllerTab): MyNbaShellTab {

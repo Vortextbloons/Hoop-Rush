@@ -190,15 +190,6 @@
     background: transparent;
   }
 
-  .hs-portrait[data-variant='cutout'][data-framed='true'][data-frame='hero'] {
-    align-items: center;
-    padding-bottom: 0.75rem;
-  }
-
-  .hs-portrait[data-variant='cutout'][data-framed='true'][data-frame='thumb'] {
-    align-items: center;
-  }
-
   .hs-portrait-img {
     display: block;
     opacity: 0;
@@ -225,22 +216,26 @@
     transform: scale(1.06);
   }
 
+  /* Both source types fill their box the same way: NBA cutouts are landscape
+     PNGs with transparent side padding, so cover crops the empty sides instead
+     of shrinking the subject to fit. */
   .hs-portrait[data-variant='cutout'] .hs-portrait-img[data-nba='true'] {
+    width: 100%;
+    height: 100%;
     max-width: 100%;
     max-height: 100%;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-    object-position: center bottom;
+    object-fit: cover;
+    object-position: center 12%;
     filter: drop-shadow(0 16px 30px rgb(0 0 0 / 0.78));
   }
 
-  /* Intentional editorial portrait frame when legacy BBRef/JPEG fallback is used in hero */
+  /* Legacy BBRef/JPEG fallback in hero: full-bleed framed portrait */
   .hs-portrait[data-variant='cutout'][data-frame='hero'] .hs-portrait-img[data-nba='false'] {
-    width: clamp(11.25rem, 19vw, 13.75rem);
-    aspect-ratio: 4 / 5;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
     object-fit: cover;
-    object-position: center 14%;
+    object-position: center 12%;
     border-radius: 0.9rem;
     border: 2px solid color-mix(in oklab, var(--ui-accent, #64748b) 62%, rgb(243 241 235 / 0.3));
     background: #141821;
@@ -251,30 +246,14 @@
       inset 0 1px 0 rgb(255 255 255 / 0.2);
   }
 
-  .hs-portrait[data-variant='cutout'][data-frame='hero'][data-framed='true']::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    bottom: 0.75rem;
-    width: clamp(11.25rem, 19vw, 13.75rem);
-    aspect-ratio: 4 / 5;
-    border-radius: 0.9rem;
-    transform: translateX(-50%);
-    background: linear-gradient(
-      180deg,
-      transparent 48%,
-      color-mix(in oklab, var(--ui-accent, #64748b) 20%, rgb(9 11 15 / 0.72)) 100%
-    );
-    pointer-events: none;
-  }
-
-  /* Intentional portrait medallion when legacy JPEG fallback is used in scenario strip thumbs */
+  /* Legacy JPEG fallback in scenario strip thumbs: full-bleed portrait */
   .hs-portrait[data-variant='cutout'][data-frame='thumb'] .hs-portrait-img[data-nba='false'] {
-    width: 4.9rem;
-    height: 4.9rem;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
     object-fit: cover;
-    object-position: center 14%;
-    border-radius: 999px;
+    object-position: center 12%;
+    border-radius: 0.75rem;
     border: 2px solid
       color-mix(
         in oklab,
@@ -286,21 +265,11 @@
     box-shadow: 0 12px 24px -10px rgb(0 0 0 / 0.85);
   }
 
-  /* Full-bleed prospect / pick card: cutouts rise from the frame, legacy photos fill it */
+  /* Full-bleed prospect / pick card: both source types fill the frame */
   .hs-portrait[data-variant='cutout'][data-frame='card'] {
     align-items: flex-end;
     justify-content: center;
-    padding: 0 0.35rem;
-  }
-
-  .hs-portrait[data-variant='cutout'][data-frame='card'] .hs-portrait-img[data-nba='true'] {
-    width: auto;
-    height: 100%;
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-    object-position: center bottom;
-    filter: drop-shadow(0 22px 34px rgb(0 0 0 / 0.72));
+    padding: 0;
   }
 
   .hs-portrait[data-variant='cutout'][data-frame='card'][data-framed='true'] {
@@ -311,7 +280,7 @@
   .hs-portrait[data-variant='cutout'][data-frame='card'] .hs-portrait-img[data-nba='false'] {
     width: 100%;
     height: 100%;
-    aspect-ratio: 4 / 5;
+    aspect-ratio: auto;
     object-fit: cover;
     object-position: center 12%;
     border-radius: 0.85rem 0.85rem 0.35rem 0.35rem;
@@ -367,16 +336,16 @@
   }
 
   .hs-portrait[data-frame='hero'] .hs-portrait-crest {
-    width: clamp(10.5rem, 17vw, 12.75rem);
-    aspect-ratio: 4 / 5;
-    margin-bottom: 0.75rem;
+    width: 100%;
+    height: 100%;
+    margin-bottom: 0;
   }
 
   .hs-portrait[data-frame='thumb'] .hs-portrait-crest {
-    width: 4.5rem;
-    height: 4.5rem;
-    border-radius: 999px;
-    margin-bottom: 0.45rem;
+    width: 100%;
+    height: 100%;
+    border-radius: 0.75rem;
+    margin-bottom: 0;
   }
 
   .hs-portrait-crest-initials {
@@ -427,20 +396,6 @@
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
-    .hs-portrait[data-variant='cutout'][data-framed='true'][data-frame='hero'] {
-      padding-bottom: 0.915rem;
-    }
-    .hs-portrait[data-variant='cutout'][data-frame='thumb'] .hs-portrait-img[data-nba='false'] {
-      width: 6.076rem;
-      height: 6.076rem;
-    }
-    .hs-portrait[data-variant='cutout'][data-frame='card'] {
-      padding: 0 0.427rem;
-    }
-    .hs-portrait[data-frame='thumb'] .hs-portrait-crest {
-      width: 5.58rem;
-      height: 5.58rem;
-    }
     .hs-portrait[data-frame='thumb'] .hs-portrait-crest-initials {
       font-size: 1.8725rem;
     }

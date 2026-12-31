@@ -701,10 +701,7 @@
             role="img"
             aria-label={`Overall ${outlook.overall}, potential ${outlook.potential}`}
           >
-            <i
-              style:width={`${outlook.overall}%`}
-              style:background-size={`${outlook.overall > 0 ? (10000 / outlook.overall).toFixed(1) : 100}% 100%`}
-            ></i>
+            <i style:width={`${outlook.overall}%`}></i>
             <b style:left={`${Math.min(100, Math.max(0, outlook.potential))}%`}></b>
           </span>
         </div>
@@ -2335,7 +2332,9 @@
     overflow: visible;
   }
   .hs-profile-potential-track i {
-    background: linear-gradient(90deg, var(--hs-rim), var(--hs-gold));
+    /* Same team gradient as the profile hero accent — not a rim-to-gold
+       rainbow stretched across the whole track. */
+    background: linear-gradient(90deg, var(--team-primary), var(--team-secondary));
   }
   .hs-profile-potential-track b {
     position: absolute;

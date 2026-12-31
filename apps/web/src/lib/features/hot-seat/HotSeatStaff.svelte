@@ -14,9 +14,6 @@
   import { Briefcase, HeartPulse, ShieldCheck, Sparkles } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
-  import StatGrid from '#lib/components/ui/StatGrid.svelte';
-  import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatMillions } from '#lib/format.js';
   import { formatMoneyForScenario } from './hot-seat-presentation.js';
   import { staffQualityLabel } from './hot-seat-health-presentation.js';
@@ -79,12 +76,7 @@
     </Alert>
   {/if}
 
-  <Panel
-    as="section"
-    padding="md"
-    class="hs-glass hs-glass-rim grid gap-4"
-    aria-labelledby="hs-staff-budget-heading"
-  >
+  <section class="hs-staff-panel" aria-labelledby="hs-staff-budget-heading">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <p class="hs-kicker">Basketball operations</p>
@@ -98,34 +90,47 @@
       <Badge tone="neutral">{run.seasonKey}</Badge>
     </div>
 
-    <StatGrid columns={4} mobile={2}>
-      <StatTile
-        label="Staff budget"
-        value={userStaffTeam === null
-          ? '—'
-          : formatMoneyForScenario(userStaffTeam.budgetDollars, scenarioId)}
-      />
-      <StatTile
-        label="Committed"
-        value={userStaffTeam === null ? '—' : formatMoneyForScenario(committed, scenarioId)}
-        note={userStaffTeam === null
-          ? undefined
-          : `${String(Math.round((committed / Math.max(1, userStaffTeam.budgetDollars)) * 100))}% of budget`}
-      />
-      <StatTile
-        label="Head coach"
-        value={userStaffTeam?.staff['head-coach']?.displayName ?? 'Vacant'}
-        note={userStaffTeam?.staff['head-coach']?.personality ?? undefined}
-      />
-      <StatTile
-        label="Performance tier"
-        value={performedTier}
-        note="Injury prevention & recovery"
-      />
-    </StatGrid>
+    <div class="hs-staff-stats hs-staff-stats-4">
+      <div class="hs-staff-stat">
+        <span class="hs-staff-stat-label">Staff budget</span>
+        <strong class="hs-staff-stat-value">
+          {userStaffTeam === null
+            ? '—'
+            : formatMoneyForScenario(userStaffTeam.budgetDollars, scenarioId)}
+        </strong>
+      </div>
+      <div class="hs-staff-stat">
+        <span class="hs-staff-stat-label">Committed</span>
+        <strong class="hs-staff-stat-value">
+          {userStaffTeam === null ? '—' : formatMoneyForScenario(committed, scenarioId)}
+        </strong>
+        {#if userStaffTeam !== null}
+          <span class="hs-staff-stat-note">
+            {String(Math.round((committed / Math.max(1, userStaffTeam.budgetDollars)) * 100))}% of
+            budget
+          </span>
+        {/if}
+      </div>
+      <div class="hs-staff-stat">
+        <span class="hs-staff-stat-label">Head coach</span>
+        <strong class="hs-staff-stat-value">
+          {userStaffTeam?.staff['head-coach']?.displayName ?? 'Vacant'}
+        </strong>
+        {#if userStaffTeam?.staff['head-coach']?.personality}
+          <span class="hs-staff-stat-note">
+            {userStaffTeam.staff['head-coach'].personality}
+          </span>
+        {/if}
+      </div>
+      <div class="hs-staff-stat">
+        <span class="hs-staff-stat-label">Performance tier</span>
+        <strong class="hs-staff-stat-value">{performedTier}</strong>
+        <span class="hs-staff-stat-note">Injury prevention &amp; recovery</span>
+      </div>
+    </div>
 
     {#if userStaffTeam !== null}
-      <div class="grid gap-2 md:grid-cols-2">
+      <div class="hs-staff-roles">
         {#each staffRoles as role (role)}
           {@const member = userStaffTeam.staff[role]}
           <article class="hs-staff-card">
@@ -133,12 +138,12 @@
               <div class="min-w-0">
                 <span class="hs-kicker">{STAFF_ROLE_LABELS[role]}</span>
                 <strong
-                  class="block truncate font-display text-lg leading-tight font-extrabold uppercase"
+                  class="block truncate font-display text-xl leading-tight font-extrabold uppercase"
                 >
                   {member?.displayName ?? 'Vacant'}
                 </strong>
                 {#if member !== null}
-                  <span class="block font-mono text-[0.625rem] text-[var(--hs-muted)]">
+                  <span class="hs-staff-card-sub">
                     {member.personality}
                     {#if member.preferredScheme}
                       · prefers {member.preferredScheme.replaceAll('-', ' ')}
@@ -159,15 +164,27 @@
               {/if}
             </div>
             {#if member !== null}
-              <div
-                class="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[0.625rem] text-[var(--hs-muted)]"
-              >
-                <span>{formatMoneyForScenario(member.salaryDollars, scenarioId)}/yr</span>
-                <span>{member.yearsRemaining} yr{member.yearsRemaining === 1 ? '' : 's'}</span>
-                <span>Dev {member.attributes.development}</span>
-                <span>Tactics {member.attributes.tactics}</span>
-                <span>Prevent {member.attributes.prevention}</span>
-                <span>Recover {member.attributes.recovery}</span>
+              <div class="hs-staff-card-attrs">
+                <span class="hs-staff-attr">
+                  <strong>{formatMoneyForScenario(member.salaryDollars, scenarioId)}</strong>/yr
+                </span>
+                <span class="hs-staff-attr">
+                  <strong>{member.yearsRemaining}</strong> yr{member.yearsRemaining === 1
+                    ? ''
+                    : 's'}
+                </span>
+                <span class="hs-staff-attr"
+                  >Dev <strong>{member.attributes.development}</strong></span
+                >
+                <span class="hs-staff-attr"
+                  >Tactics <strong>{member.attributes.tactics}</strong></span
+                >
+                <span class="hs-staff-attr"
+                  >Prevent <strong>{member.attributes.prevention}</strong></span
+                >
+                <span class="hs-staff-attr"
+                  >Recover <strong>{member.attributes.recovery}</strong></span
+                >
               </div>
             {/if}
           </article>
@@ -179,7 +196,7 @@
       <div class="grid gap-1.5 border-t border-[var(--hs-line-soft)] pt-3">
         <p class="hs-kicker">Recent league staff moves</p>
         {#each recentMoves as move, index (`${move.seasonYear}-${move.staffId}-${move.kind}-${index}`)}
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="hs-staff-move">
             <span class="min-w-0 truncate">
               <strong>{move.displayName}</strong>
               <span class="text-[var(--hs-muted)]"> · {STAFF_ROLE_LABELS[move.role]}</span>
@@ -193,15 +210,10 @@
         {/each}
       </div>
     {/if}
-  </Panel>
+  </section>
 
   <div class="grid gap-4 xl:grid-cols-2">
-    <Panel
-      as="section"
-      padding="md"
-      class="hs-glass grid content-start gap-3"
-      aria-labelledby="hs-staff-crisis-heading"
-    >
+    <section class="hs-staff-panel" aria-labelledby="hs-staff-crisis-heading">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
           <p class="hs-kicker">Injury crisis office</p>
@@ -217,17 +229,26 @@
           {crisisLevelLabel(crisisEvaluation.level)}
         </Badge>
       </div>
-      <StatGrid columns={3} mobile={2}>
-        <StatTile
-          label="Injured / rotation"
-          value={`${String(crisisEvaluation.injuredCount)} / ${String(crisisEvaluation.rotationInjured)}`}
-        />
-        <StatTile label="Healthy bodies" value={String(crisisEvaluation.availableHealthy)} />
-        <StatTile
-          label="Hardship signings"
-          value={String(userCrisisState?.hardshipSignings ?? 0)}
-        />
-      </StatGrid>
+      <div class="hs-staff-stats hs-staff-stats-3">
+        <div class="hs-staff-stat">
+          <span class="hs-staff-stat-label">Injured / rotation</span>
+          <strong class="hs-staff-stat-value">
+            {String(crisisEvaluation.injuredCount)} / {String(crisisEvaluation.rotationInjured)}
+          </strong>
+        </div>
+        <div class="hs-staff-stat">
+          <span class="hs-staff-stat-label">Healthy bodies</span>
+          <strong class="hs-staff-stat-value">
+            {String(crisisEvaluation.availableHealthy)}
+          </strong>
+        </div>
+        <div class="hs-staff-stat">
+          <span class="hs-staff-stat-label">Hardship signings</span>
+          <strong class="hs-staff-stat-value">
+            {String(userCrisisState?.hardshipSignings ?? 0)}
+          </strong>
+        </div>
+      </div>
       {#if crisisEvaluation.disabledPlayer !== null}
         <Alert tone="warning" title="Disabled Player Exception filed">
           {crisisEvaluation.disabledPlayer.player.displayName} ({crisisEvaluation.disabledPlayer
@@ -235,17 +256,17 @@
           allowance is one contract, applied automatically when the roster needs an emergency body.
         </Alert>
       {:else if crisisEvaluation.level === 'stable'}
-        <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">
+        <p class="m-0 text-sm leading-relaxed text-[var(--hs-muted)]">
           No emergency exception active. When the roster falls into a hardship window, the front
           office signs a role-matched replacement automatically.
         </p>
       {:else}
-        <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">
+        <p class="m-0 text-sm leading-relaxed text-[var(--hs-muted)]">
           Short-handed window active. Load management caps heavy legs and the front office watches
           for a hardship signing trigger.
         </p>
       {/if}
-      <div class="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[0.625rem] text-[var(--hs-muted)]">
+      <div class="hs-staff-foot">
         <span>Load-managed games {String(userCrisisState?.loadManagedGames ?? 0)}</span>
         <span>
           DPE granted {String(
@@ -254,14 +275,9 @@
         </span>
         <span>Crisis episodes {String(userCrisisState?.crisisEpisodes ?? 0)}</span>
       </div>
-    </Panel>
+    </section>
 
-    <Panel
-      as="section"
-      padding="md"
-      class="hs-glass grid content-start gap-3"
-      aria-labelledby="hs-staff-era-heading"
-    >
+    <section class="hs-staff-panel" aria-labelledby="hs-staff-era-heading">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
           <p class="hs-kicker">League economy &amp; style</p>
@@ -277,38 +293,215 @@
           {era.evolved ? 'Evolving' : 'Fitted'}
         </Badge>
       </div>
-      <StatGrid columns={2} mobile={2}>
-        <StatTile
-          label="Salary cap"
-          value={formatMillions(era.salaryCapDollars)}
-          note={`Tax ${formatMillions(era.taxLineDollars)}`}
-        />
-        <StatTile label="Second apron" value={formatMillions(era.secondApronDollars)} />
-        <StatTile label="Pace" value={era.pace.toFixed(1)} />
-        <StatTile label="Three-point rate" value={`${(era.threePointRate * 100).toFixed(1)}%`} />
-      </StatGrid>
-      <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">
+      <div class="hs-staff-stats hs-staff-stats-2">
+        <div class="hs-staff-stat">
+          <span class="hs-staff-stat-label">Salary cap</span>
+          <strong class="hs-staff-stat-value">{formatMillions(era.salaryCapDollars)}</strong>
+          <span class="hs-staff-stat-note">Tax {formatMillions(era.taxLineDollars)}</span>
+        </div>
+        <div class="hs-staff-stat">
+          <span class="hs-staff-stat-label">Second apron</span>
+          <strong class="hs-staff-stat-value">{formatMillions(era.secondApronDollars)}</strong>
+        </div>
+        <div class="hs-staff-stat">
+          <span class="hs-staff-stat-label">Pace</span>
+          <strong class="hs-staff-stat-value">{era.pace.toFixed(1)}</strong>
+        </div>
+        <div class="hs-staff-stat">
+          <span class="hs-staff-stat-label">Three-point rate</span>
+          <strong class="hs-staff-stat-value">{`${(era.threePointRate * 100).toFixed(1)}%`}</strong>
+        </div>
+      </div>
+      <p class="m-0 text-sm leading-relaxed text-[var(--hs-muted)]">
         Year-interpolated historical anchors set league pace, shot mix, cap growth, and contract
         repricing from your {String(run.header.startedSeasonYear)} opening season. Forward evolution keeps
         the style curve drifting across long runs.
       </p>
-      <div class="flex items-center gap-2 text-[0.625rem] text-[var(--hs-muted)]">
-        <Briefcase size={13} aria-hidden="true" />
-        <span>Cap growth ×{era.capGrowthFactorFromOpening.toFixed(3)} from opening season</span>
-        <ShieldCheck size={13} aria-hidden="true" />
-        <span>Contract model active</span>
+      <div class="hs-staff-era-foot">
+        <span class="hs-staff-era-chip">
+          <Briefcase size={14} aria-hidden="true" />
+          Cap growth ×{era.capGrowthFactorFromOpening.toFixed(3)} from opening season
+        </span>
+        <span class="hs-staff-era-chip">
+          <ShieldCheck size={14} aria-hidden="true" />
+          Contract model active
+        </span>
       </div>
-    </Panel>
+    </section>
   </div>
 </div>
 
 <style>
+  /* Same rim-lit card surface as the showcase/team-option/dossier cards. */
+  .hs-staff-panel {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 0.9rem;
+    min-width: 0;
+    overflow: hidden;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.56rem;
+    background:
+      radial-gradient(
+        72% 72% at 100% 0%,
+        color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
+        transparent 64%
+      ),
+      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.055),
+      0 18px 38px -30px rgb(0 0 0 / 0.94);
+  }
+  .hs-staff-stats {
+    display: grid;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+  .hs-staff-stats-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .hs-staff-stats-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .hs-staff-stats-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hs-staff-stat {
+    display: grid;
+    align-content: start;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.4rem;
+    background: rgb(10 12 17 / 0.55);
+  }
+  .hs-staff-stat-label {
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .hs-staff-stat-value {
+    overflow: hidden;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.45rem;
+    font-weight: 800;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hs-staff-stat-note {
+    color: var(--hs-muted);
+    font-size: 0.75rem;
+    line-height: 1.35;
+  }
+  .hs-staff-roles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 0.65rem;
+  }
   .hs-staff-card {
     display: grid;
+    align-content: start;
+    gap: 0.45rem;
     min-width: 0;
-    padding: 0.7rem 0.8rem;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.5rem;
+    background:
+      radial-gradient(
+        72% 72% at 100% 0%,
+        color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%,
+        transparent 64%
+      ),
+      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.055),
+      0 14px 30px -24px rgb(0 0 0 / 0.94);
+  }
+  .hs-staff-card-sub {
+    display: block;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.75rem;
+    line-height: 1.35;
+  }
+  .hs-staff-card-attrs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.3rem;
+  }
+  .hs-staff-attr {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.32rem;
+    padding: 0.16rem 0.55rem;
     border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(10 12 17 / 0.55);
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.04);
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .hs-staff-attr strong {
+    color: var(--hs-ink);
+    font-weight: 800;
+  }
+  .hs-staff-move {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.75rem;
+    padding: 0.45rem 0.1rem;
+    border-bottom: 1px solid var(--hs-line-soft);
+    font-size: 0.9rem;
+  }
+  .hs-staff-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--hs-line-soft);
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-staff-era-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .hs-staff-era-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.04);
+    color: var(--hs-muted);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+  @media (max-width: 760px) {
+    .hs-staff-stats-4,
+    .hs-staff-stats-3 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .hs-staff-stat-value {
+      font-size: 1.2rem;
+    }
   }
 </style>
