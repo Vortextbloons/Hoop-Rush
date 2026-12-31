@@ -8,7 +8,7 @@ import {
 import { themeVarsForTeamColors } from '../mynba/my-nba-shell.js';
 
 export type HotSeatHubTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
-export type HotSeatTeamSection = 'roster' | 'rotation' | 'locker-room';
+export type HotSeatTeamSection = 'roster' | 'rotation' | 'locker-room' | 'staff';
 export type HotSeatFrontOfficeSection = 'trade' | 'transition' | 'assets';
 
 export interface HotSeatScenarioUiMeta {

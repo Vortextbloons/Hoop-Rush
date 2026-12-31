@@ -3,6 +3,7 @@
     FranchiseId,
     HotSeatOffseasonFreeAgentView,
     HotSeatOffseasonOfferResult,
+    HotSeatOffseasonOptionPrompt,
     HotSeatRoleExpectation,
     HotSeatState,
     OffseasonContractOption,
@@ -147,6 +148,41 @@
   const offseasonError = $derived(controller.queryErrors['offseasonBoard'] ?? null);
   let extSalaryDraft = $state<Record<string, string>>({});
   let extYearsDraft = $state<Record<string, string>>({});
+  // Decided team options stay on the desk as stamped cards (like extension
+  // results already do) instead of vanishing from the grid — removing a
+  // card on every click resized the survivors and shoved everything below
+  // it down the page. Keyed by run + season so next year's desk starts clean.
+  // The board view's prompt type omits teamId; the card only needs these.
+  type OptionPromptLike = Pick<
+    HotSeatOffseasonOptionPrompt,
+    'playerId' | 'displayName' | 'optionType' | 'salaryDollars' | 'recommendation'
+  >;
+  interface DecidedOption {
+    readonly opt: OptionPromptLike;
+    readonly exercise: boolean;
+    readonly deskKey: string;
+  }
+  let decidedOptions = $state<Record<string, DecidedOption>>({});
+  const deskKey = $derived(`${run.runId}:${String(run.seasonYear)}`);
+  const visibleOptions = $derived.by(() => {
+    const pending = offseason?.pendingOptions ?? [];
+    const pendingIds = new Set(pending.map((opt) => opt.playerId));
+    const decided = Object.values(decidedOptions)
+      .filter((entry) => entry.deskKey === deskKey && !pendingIds.has(entry.opt.playerId))
+      .map((entry) => ({ opt: entry.opt, exercise: entry.exercise as boolean | null }));
+    return [...pending.map((opt) => ({ opt, exercise: null as boolean | null })), ...decided];
+  });
+
+  async function decideOption(opt: OptionPromptLike, exercise: boolean) {
+    const key = deskKey;
+    const ok = await controller.dispatch(
+      { type: 'decide-hot-seat-option', playerId: opt.playerId, exercise },
+      { busyLabel: `${exercise ? 'Exercising' : 'Declining'} ${opt.displayName}…` },
+    );
+    if (ok) {
+      decidedOptions = { ...decidedOptions, [opt.playerId]: { opt, exercise, deskKey: key } };
+    }
+  }
   let faSearch = $state('');
   let faWaveFilter = $state<'current' | 'all'>('current');
   let activeFaId = $state<string | null>(null);
@@ -659,63 +695,72 @@
                             {offseason.pendingOptions.length} pending
                           </Badge>
                         </div>
-                        {#if offseason.pendingOptions.length === 0}
+                        {#if visibleOptions.length === 0}
                           <p class="m-0 text-sm text-[var(--hs-muted)]">
                             All team options resolved.
                           </p>
                         {:else}
                           <ol class="hs-oc-grid">
-                            {#each offseason.pendingOptions as opt (opt.playerId)}
-                              <li class="hs-glass hs-oc-card">
-                                <div class="hs-oc-hero">
-                                  <span class="hs-oc-face" aria-hidden="true">
+                            {#each visibleOptions as entry (entry.opt.playerId)}
+                              {@const opt = entry.opt}
+                              {@const exercise = entry.exercise}
+                              <li
+                                class="hs-oc-card"
+                                data-decided={exercise !== null ? 'true' : undefined}
+                              >
+                                <div class="hs-oc-top">
+                                  <span class="hs-oc-kicker">{optionTypeLabel(opt.optionType)}</span
+                                  >
+                                  <span class="hs-oc-amount">
+                                    {formatMoneyForScenario(opt.salaryDollars, scenarioId)}
+                                  </span>
+                                </div>
+                                <div class="hs-oc-body">
+                                  <span class="hs-oc-portrait" aria-hidden="true">
                                     <PlayerPortrait
                                       playerId={opt.playerId}
                                       displayName={opt.displayName}
-                                      variant="circle"
+                                      variant="cutout"
+                                      frame="card"
                                     />
                                   </span>
-                                </div>
-                                <span class="hs-oc-id">
-                                  <strong>{opt.displayName}</strong>
-                                  <span class="hs-oc-meta">
-                                    {formatMoneyForScenario(opt.salaryDollars, scenarioId)} team option
+                                  <span class="hs-oc-id">
+                                    <strong>{opt.displayName}</strong>
+                                    <span class="hs-oc-meta">
+                                      {formatMoneyForScenario(opt.salaryDollars, scenarioId)} team option
+                                    </span>
+                                    <span class="hs-oc-sub">{opt.recommendation}</span>
                                   </span>
-                                  <span class="hs-oc-rec">{opt.recommendation}</span>
-                                </span>
-                                <div class="hs-oc-actions">
-                                  <Button
-                                    tone="primary"
-                                    class="hs-oc-action-btn"
-                                    disabled={controller.busy}
-                                    onclick={() =>
-                                      void controller.dispatch(
-                                        {
-                                          type: 'decide-hot-seat-option',
-                                          playerId: opt.playerId,
-                                          exercise: true,
-                                        },
-                                        { busyLabel: `Exercising ${opt.displayName}…` },
-                                      )}
-                                  >
-                                    <CheckCircle2 size={16} aria-hidden="true" /> Exercise
-                                  </Button>
-                                  <Button
-                                    tone="secondary"
-                                    class="hs-oc-action-btn"
-                                    disabled={controller.busy}
-                                    onclick={() =>
-                                      void controller.dispatch(
-                                        {
-                                          type: 'decide-hot-seat-option',
-                                          playerId: opt.playerId,
-                                          exercise: false,
-                                        },
-                                        { busyLabel: `Declining ${opt.displayName}…` },
-                                      )}
-                                  >
-                                    <XCircle size={16} aria-hidden="true" /> Decline
-                                  </Button>
+                                </div>
+                                <div class="hs-oc-foot">
+                                  {#if exercise === null}
+                                    <div class="hs-oc-actions">
+                                      <Button
+                                        tone="primary"
+                                        class="hs-oc-action-btn"
+                                        disabled={controller.busy}
+                                        onclick={() => void decideOption(opt, true)}
+                                      >
+                                        <CheckCircle2 size={16} aria-hidden="true" /> Exercise
+                                      </Button>
+                                      <Button
+                                        tone="secondary"
+                                        class="hs-oc-action-btn"
+                                        disabled={controller.busy}
+                                        onclick={() => void decideOption(opt, false)}
+                                      >
+                                        <XCircle size={16} aria-hidden="true" /> Decline
+                                      </Button>
+                                    </div>
+                                  {:else}
+                                    <span class="hs-oc-decided" data-exercise={String(exercise)}>
+                                      {#if exercise}
+                                        <CheckCircle2 size={16} aria-hidden="true" /> Exercised
+                                      {:else}
+                                        <XCircle size={16} aria-hidden="true" /> Declined
+                                      {/if}
+                                    </span>
+                                  {/if}
                                 </div>
                               </li>
                             {/each}
@@ -740,96 +785,117 @@
                         {:else}
                           <ol class="hs-oc-grid">
                             {#each offseason.extensionCandidates as cand (cand.playerId)}
-                              <li class="hs-glass hs-oc-card">
-                                <div class="hs-oc-hero">
-                                  <span class="hs-oc-face" aria-hidden="true">
-                                    <PlayerPortrait
-                                      playerId={cand.playerId}
-                                      displayName={cand.displayName}
-                                      variant="circle"
-                                    />
-                                  </span>
-                                  <span class="hs-oc-ring">
+                              <li class="hs-oc-card">
+                                <div class="hs-oc-top">
+                                  <span class="hs-oc-kicker">Early extension</span>
+                                  <span class="hs-oc-top-right">
+                                    <Badge tone={patienceBandTone(cand.band)}>
+                                      <span
+                                        class="hs-mood-dot mr-1"
+                                        style:background={moodDotColor(cand.patience)}
+                                        aria-hidden="true"
+                                      ></span>
+                                      {patienceBandLabel(cand.band)} · {cand.patience}
+                                    </Badge>
                                     <RatingRing overall={cand.overall} size="md" />
                                   </span>
                                 </div>
-                                <span class="hs-oc-id">
-                                  <strong>{cand.displayName}</strong>
-                                  <span class="hs-oc-meta">
-                                    Age {cand.age} · Ask {formatMoneyForScenario(
-                                      cand.expectedSalaryDollars,
-                                      scenarioId,
-                                    )} / {cand.offeredYearsRemaining}y
+                                <div class="hs-oc-body">
+                                  <span class="hs-oc-portrait" aria-hidden="true">
+                                    <PlayerPortrait
+                                      playerId={cand.playerId}
+                                      displayName={cand.displayName}
+                                      variant="cutout"
+                                      frame="card"
+                                    />
                                   </span>
-                                </span>
-                                <div class="hs-oc-badge-row">
-                                  <Badge tone={patienceBandTone(cand.band)}>
-                                    <span
-                                      class="hs-mood-dot mr-1"
-                                      style:background={moodDotColor(cand.patience)}
-                                      aria-hidden="true"
-                                    ></span>
-                                    {patienceBandLabel(cand.band)} · {cand.patience}
-                                  </Badge>
+                                  <span class="hs-oc-id">
+                                    <strong>{cand.displayName}</strong>
+                                    <span class="hs-oc-meta">
+                                      Age {cand.age} · Ask {formatMoneyForScenario(
+                                        cand.expectedSalaryDollars,
+                                        scenarioId,
+                                      )} / {cand.offeredYearsRemaining}y
+                                    </span>
+                                    <span class="hs-oc-sub">
+                                      Earns {formatMoneyForScenario(
+                                        cand.salaryDollars,
+                                        scenarioId,
+                                      )}/yr · {cand.yearsRemaining} year{cand.yearsRemaining === 1
+                                        ? ''
+                                        : 's'} left on his deal
+                                    </span>
+                                  </span>
                                 </div>
-
-                                {#if cand.offered}
-                                  <p class="hs-ext-result">
-                                    <strong
-                                      class={cand.accepted
-                                        ? 'text-[var(--hs-good)]'
-                                        : 'text-[var(--hs-bad)]'}
+                                <div class="hs-oc-foot">
+                                  {#if cand.offered}
+                                    <p class="hs-ext-result">
+                                      <strong
+                                        class={cand.accepted
+                                          ? 'text-[var(--hs-good)]'
+                                          : 'text-[var(--hs-bad)]'}
+                                      >
+                                        {cand.accepted ? 'Accepted' : 'Declined'}:
+                                      </strong>
+                                      {cand.reason}
+                                    </p>
+                                  {:else}
+                                    <div class="hs-ext-fields">
+                                      <TextField
+                                        label={`$/yr (M · ${displayDollarYearLabelForRun(run)})`}
+                                        type="number"
+                                        step="0.5"
+                                        min="1"
+                                        value={extSalaryOf(
+                                          cand.playerId,
+                                          cand.expectedSalaryDollars,
+                                        )}
+                                        oninput={(event) => {
+                                          extSalaryDraft = {
+                                            ...extSalaryDraft,
+                                            [cand.playerId]: (
+                                              event.currentTarget as HTMLInputElement
+                                            ).value,
+                                          };
+                                        }}
+                                      />
+                                      <TextField
+                                        label="Yrs"
+                                        type="number"
+                                        min="1"
+                                        max="5"
+                                        value={extYearsOf(
+                                          cand.playerId,
+                                          cand.offeredYearsRemaining,
+                                        )}
+                                        oninput={(event) => {
+                                          extYearsDraft = {
+                                            ...extYearsDraft,
+                                            [cand.playerId]: (
+                                              event.currentTarget as HTMLInputElement
+                                            ).value,
+                                          };
+                                        }}
+                                      />
+                                    </div>
+                                    <Button
+                                      tone="primary"
+                                      class="hs-oc-offer-btn"
+                                      disabled={controller.busy}
+                                      onclick={() =>
+                                        void sendExtension(
+                                          cand.playerId,
+                                          cand.expectedSalaryDollars,
+                                          cand.offeredYearsRemaining,
+                                        )}
                                     >
-                                      {cand.accepted ? 'Accepted' : 'Declined'}:
-                                    </strong>
-                                    {cand.reason}
-                                  </p>
-                                {:else}
-                                  <div class="hs-ext-fields">
-                                    <TextField
-                                      label={`$/yr (M · ${displayDollarYearLabelForRun(run)})`}
-                                      type="number"
-                                      step="0.5"
-                                      min="1"
-                                      value={extSalaryOf(cand.playerId, cand.expectedSalaryDollars)}
-                                      oninput={(event) => {
-                                        extSalaryDraft = {
-                                          ...extSalaryDraft,
-                                          [cand.playerId]: (event.currentTarget as HTMLInputElement)
-                                            .value,
-                                        };
-                                      }}
-                                    />
-                                    <TextField
-                                      label="Yrs"
-                                      type="number"
-                                      min="1"
-                                      max="5"
-                                      value={extYearsOf(cand.playerId, cand.offeredYearsRemaining)}
-                                      oninput={(event) => {
-                                        extYearsDraft = {
-                                          ...extYearsDraft,
-                                          [cand.playerId]: (event.currentTarget as HTMLInputElement)
-                                            .value,
-                                        };
-                                      }}
-                                    />
-                                  </div>
-                                  <Button
-                                    tone="primary"
-                                    class="hs-oc-offer-btn"
-                                    disabled={controller.busy}
-                                    onclick={() =>
-                                      void sendExtension(
+                                      Offer ${extSalaryOf(
                                         cand.playerId,
                                         cand.expectedSalaryDollars,
-                                        cand.offeredYearsRemaining,
-                                      )}
-                                  >
-                                    Offer ${extSalaryOf(cand.playerId, cand.expectedSalaryDollars)}M
-                                    · {extYearsOf(cand.playerId, cand.offeredYearsRemaining)} yrs
-                                  </Button>
-                                {/if}
+                                      )}M · {extYearsOf(cand.playerId, cand.offeredYearsRemaining)} yrs
+                                    </Button>
+                                  {/if}
+                                </div>
                               </li>
                             {/each}
                           </ol>
@@ -1568,6 +1634,12 @@
   }
 
   /* Free-agency negotiation room: day ticker, team-tinted dossier, pitch meters. */
+  .fa-day-strip {
+    /* Reserve two chip rows so signings appearing in the ticker don't grow
+       the strip and shove the market list below it. */
+    min-height: 4.25rem;
+    align-content: center;
+  }
   .fa-signing-chip {
     display: inline-flex;
     align-items: center;
@@ -1683,96 +1755,188 @@
   }
   /* Option/extension cards — wide auto-fit card grid so a full offseason
      desk reads in a row or two instead of a long scroll of hairline rows.
-     Each card centers a big portrait face (flanked by the OVR ring on
-     extensions), oversized centered type, and full-width actions pinned
-     to the card bottom. */
+     Anatomy mirrors the draft-class showcase cards: kicker + hero number
+     (or patience badge + OVR ring) top row, portrait well beside an
+     oversized name stack, hairline foot with the actions. */
   .hs-oc-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+    /* auto-fill (not auto-fit) keeps empty tracks after a card leaves, so
+       the survivors never resize when the grid shrinks. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
     gap: 0.85rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
+  /* Card surface follows the draft-class showcase cards: rim-lit dark
+     gradient, inset top highlight, gold hover border. */
   .hs-oc-card {
-    display: grid;
-    align-content: start;
-    gap: 0.85rem;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
     min-width: 0;
-    padding: 1rem 1.1rem;
+    padding: 0.8rem 0.85rem 0.85rem;
+    overflow: hidden;
     border: 1px solid var(--hs-line);
-    border-radius: 0.5rem;
+    border-radius: 0.56rem;
     background:
-      linear-gradient(160deg, rgb(243 241 235 / 0.05), transparent 55%), rgb(13 16 23 / 0.72);
+      radial-gradient(
+        72% 72% at 100% 0%,
+        color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
+        transparent 64%
+      ),
+      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.055),
+      0 18px 38px -30px rgb(0 0 0 / 0.94);
+    transition:
+      border-color 160ms ease,
+      transform 160ms ease;
   }
-  /* Centered hero cluster: portrait face with the OVR ring flanking it at
-     the same height, name/meta centered underneath — the card reads as one
-     symmetric unit instead of lopsided left/right pieces. */
-  .hs-oc-hero {
+  .hs-oc-card:hover {
+    border-color: color-mix(in oklab, var(--hs-gold) 42%, var(--hs-line));
+  }
+  .hs-oc-top {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 0.9rem;
-  }
-  .hs-oc-face {
-    display: block;
-    flex: none;
-    width: 5rem;
-    height: 5rem;
-    overflow: hidden;
-    border: 2px solid color-mix(in oklab, var(--hs-line-strong) 72%, transparent);
-    border-radius: 999px;
-    background: radial-gradient(circle at 50% 25%, #2a3040 0%, #12151d 85%);
-    box-shadow: 0 12px 26px -12px rgb(0 0 0 / 0.85);
-  }
-  .hs-oc-face :global(.hs-portrait) {
-    width: 100%;
-    height: 100%;
-  }
-  .hs-oc-id {
-    display: grid;
-    justify-items: center;
-    gap: 0.18rem;
+    justify-content: space-between;
+    gap: 0.5rem;
     min-width: 0;
-    text-align: center;
   }
-  .hs-oc-id strong {
+  .hs-oc-top-right {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .hs-oc-kicker {
+    color: var(--hs-gold-bright);
+    font-family: var(--hs-font-mono);
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .hs-oc-amount {
+    color: var(--hs-gold-bright);
     font-family: var(--hs-font-display);
     font-size: 1.5rem;
     font-weight: 800;
-    line-height: 1.05;
-    letter-spacing: 0.01em;
-    text-transform: uppercase;
-  }
-  .hs-oc-meta {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.82rem;
+    line-height: 0.9;
     font-variant-numeric: tabular-nums;
   }
-  .hs-oc-rec {
-    max-width: 26rem;
-    color: var(--hs-muted);
-    font-size: 0.9rem;
-    line-height: 1.5;
+  .hs-oc-body {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0.75rem;
+    flex: 1 1 auto;
+    min-height: 0;
   }
-  .hs-oc-ring {
-    flex: none;
-  }
-  .hs-oc-badge-row {
+  .hs-oc-portrait {
+    position: relative;
     display: flex;
-    flex-wrap: wrap;
+    align-items: flex-end;
     justify-content: center;
-    gap: 0.4rem;
+    min-height: 8.2rem;
+    overflow: hidden;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.34rem;
+    background:
+      radial-gradient(
+        84% 74% at 50% 100%,
+        color-mix(in oklab, var(--hs-rim) 30%, #131923) 0%,
+        transparent 78%
+      ),
+      #0c1017;
+  }
+  .hs-oc-portrait :global(.hs-portrait) {
+    width: 100%;
+    height: 100%;
+  }
+  .hs-oc-portrait :global(.hs-portrait-img) {
+    transform: scale(1.2);
+    transform-origin: center bottom;
+  }
+  .hs-oc-id {
+    display: grid;
+    align-content: start;
+    gap: 0.16rem;
+    min-width: 0;
+  }
+  .hs-oc-id strong {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: clamp(1.5rem, 2.1vw, 1.95rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 0.9;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  .hs-oc-meta {
+    margin: 0;
+    overflow: hidden;
+    color: var(--hs-gold-bright);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.035em;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .hs-oc-sub {
+    margin: 0.1rem 0 0;
+    color: var(--hs-muted);
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
+  .hs-oc-foot {
+    display: grid;
+    gap: 0.55rem;
+    margin-top: auto;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
   .hs-oc-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.6rem;
-    margin-top: auto;
   }
   .hs-oc-action-btn {
     min-height: 2.9rem;
+  }
+  /* Decided-option stamp occupies the same foot height as the buttons it
+     replaced, so deciding a card doesn't change any layout. */
+  .hs-oc-decided {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.9rem;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.4rem;
+    background: rgb(243 241 235 / 0.04);
+    color: var(--hs-muted);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .hs-oc-decided[data-exercise='true'] {
+    border-color: color-mix(in oklab, var(--hs-good) 55%, transparent);
+    background: color-mix(in oklab, var(--hs-good) 10%, transparent);
+    color: var(--hs-good);
+  }
+  .hs-oc-decided[data-exercise='false'] {
+    border-color: color-mix(in oklab, var(--hs-bad) 45%, transparent);
+    background: color-mix(in oklab, var(--hs-bad) 8%, transparent);
+    color: var(--hs-bad);
+  }
+  .hs-oc-card[data-decided='true'] .hs-oc-portrait {
+    filter: saturate(0.55);
   }
   .hs-ext-fields {
     display: grid;
@@ -1783,9 +1947,11 @@
   .hs-oc-offer-btn {
     width: 100%;
     min-height: 2.9rem;
-    margin-top: auto;
   }
   .hs-ext-result {
+    /* Reserve the form's height (fields + offer button) so swapping the
+       form for the result doesn't shrink the card and shift the desk. */
+    min-height: 7.55rem;
     margin: 0;
     color: var(--hs-muted);
     font-size: 0.9rem;
@@ -1818,14 +1984,19 @@
   }
   @media (max-width: 640px) {
     .hs-oc-card {
-      padding: 0.9rem;
+      padding: 0.75rem;
     }
-    .hs-oc-face {
-      width: 4.25rem;
-      height: 4.25rem;
+    .hs-oc-body {
+      grid-template-columns: 5.5rem minmax(0, 1fr);
+    }
+    .hs-oc-portrait {
+      min-height: 7rem;
     }
     .hs-oc-id strong {
-      font-size: 1.3rem;
+      font-size: 1.35rem;
+    }
+    .hs-oc-amount {
+      font-size: 1.2rem;
     }
     .hs-oc-progress {
       margin-inline: 0;

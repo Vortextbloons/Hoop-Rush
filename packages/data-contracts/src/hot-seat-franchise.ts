@@ -170,7 +170,9 @@ export const hotSeatCrisisSnapshotSchema = z.object({
   teams: z.array(hotSeatCrisisTeamSnapshotSchema).max(64),
   takenNames: z.array(z.string().min(1).max(96)).max(5000),
   injuryOwnerByPlayer: z.array(z.tuple([snapshotIdSchema, snapshotIdSchema])).max(500),
-  disabledExceptionByPlayer: z.array(z.tuple([z.string().min(1).max(200), snapshotIdSchema])).max(300),
+  disabledExceptionByPlayer: z
+    .array(z.tuple([z.string().min(1).max(200), snapshotIdSchema]))
+    .max(300),
   candidatesGenerated: z.number().int().nonnegative(),
   totalHardshipSignings: z.number().int().nonnegative(),
   totalDisabledExceptions: z.number().int().nonnegative(),

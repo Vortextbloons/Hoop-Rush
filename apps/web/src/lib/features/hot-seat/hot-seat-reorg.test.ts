@@ -132,6 +132,9 @@ describe('Hot Seat navigation reorganization', () => {
     controller.openTeam('locker-room');
     expect(controller.teamSection).toBe('locker-room');
 
+    controller.openTeam('staff');
+    expect(controller.teamSection).toBe('staff');
+
     controller.openFrontOffice('trade');
     expect(controller.activeTab).toBe('office');
     expect(controller.frontOfficeSection).toBe('trade');

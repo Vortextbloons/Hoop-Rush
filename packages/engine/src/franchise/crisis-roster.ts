@@ -758,7 +758,7 @@ export function serializeCrisisRosterState(state: CrisisRosterState): HotSeatCri
         coveredKeys: [...team.coveredKeys].sort(),
         lastSeasonYear: team.lastSeasonYear,
       })),
-    takenNames: [...state.takenNames].sort(),
+    takenNames: [...state.takenNames].sort().slice(-4500),
     injuryOwnerByPlayer: [...state.injuryOwnerByPlayer.entries()]
       .sort(([left], [right]) => compareIds(left, right))
       .map(([playerId, teamId]) => [
@@ -767,6 +767,7 @@ export function serializeCrisisRosterState(state: CrisisRosterState): HotSeatCri
       ]),
     disabledExceptionByPlayer: [...state.disabledExceptionByPlayer.entries()]
       .sort(([left], [right]) => compareIds(left, right))
+      .slice(-250)
       .map(([key, teamId]) => [
         key,
         teamId as HotSeatCrisisSnapshot['disabledExceptionByPlayer'][number][1],

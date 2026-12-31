@@ -728,6 +728,9 @@ describe('relative asset URLs (P0 regression)', () => {
       false,
     );
     expect(first.state.livingAi?.plans.some((plan) => plan.teamId === 'celtics')).toBe(true);
+    expect(first.state.franchiseSystems?.era?.repriced).toBe(true);
+    expect(first.state.franchiseSystems?.staff?.teams).toHaveLength(6);
+    expect(first.state.franchiseSystems?.crisis?.teams).toHaveLength(6);
 
     const second = await dispatch(
       core,
@@ -744,6 +747,9 @@ describe('relative asset URLs (P0 regression)', () => {
     expect(second.state.livingAi?.plans.some((plan) => plan.teamId === created.userTeamId)).toBe(
       false,
     );
+    expect(second.state.franchiseSystems?.era?.repriced).toBe(true);
+    expect(second.state.franchiseSystems?.staff?.teams).toHaveLength(6);
+    expect(second.state.franchiseSystems?.crisis?.teams).toHaveLength(6);
   }, 60_000);
 
   test('answers fantasy draft-pool rows for a season, best first', async () => {

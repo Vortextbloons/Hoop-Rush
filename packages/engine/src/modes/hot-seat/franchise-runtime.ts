@@ -5,7 +5,11 @@ import type {
   HotSeatTrainingIntensity,
 } from '@hoop-rush/data-contracts';
 import { createHotSeatFranchiseAiDriver } from './ai-experiment.ts';
-import { hotSeatCpuTimelineForTeam, hotSeatGamePlanIsActive, hotSeatTeamCoachingFor } from './game-plan.ts';
+import {
+  hotSeatCpuTimelineForTeam,
+  hotSeatGamePlanIsActive,
+  hotSeatTeamCoachingFor,
+} from './game-plan.ts';
 import { hotSeatGameSeed } from './seeds.ts';
 import type {
   HotSeatLabDriver,
@@ -140,7 +144,11 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
       applyStaffEffectsBeforeSlot(state);
       persist(state);
     },
-    afterCommand(state: HotSeatState, _command: HotSeatCommand, _phaseBefore: HotSeatState['phase']) {
+    afterCommand(
+      state: HotSeatState,
+      _command: HotSeatCommand,
+      _phaseBefore: HotSeatState['phase'],
+    ) {
       ensureSystems(state);
       rollStaffForCompletedSeason(state);
       persist(state);

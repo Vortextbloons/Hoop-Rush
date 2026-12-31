@@ -162,12 +162,15 @@
       </div>
     {/key}
 
-    {#if liveStatus !== null}
-      <p class="hs-marquee-live" role="status" aria-live="polite">
-        <span class="hs-marquee-live-dot" aria-hidden="true"></span>
-        <span>{liveStatus}</span>
-      </p>
-    {/if}
+    <p
+      class="hs-marquee-live"
+      role="status"
+      aria-live="polite"
+      data-hidden={liveStatus === null ? 'true' : undefined}
+    >
+      <span class="hs-marquee-live-dot" aria-hidden="true"></span>
+      <span>{liveStatus ?? ''}</span>
+    </p>
   </section>
 {:else}
   <section class="hs-marquee hs-glass" aria-label="Regular season complete">
@@ -350,9 +353,16 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
+    /* Always reserve one line so the live status appearing during a sim
+       doesn't grow the marquee and shove the content below it. */
+    min-height: 1.1rem;
     margin: 0;
     color: var(--hs-muted);
     font-size: 0.68rem;
+    line-height: 1.1rem;
+  }
+  .hs-marquee-live[data-hidden='true'] {
+    visibility: hidden;
   }
   .hs-marquee-empty {
     display: grid;

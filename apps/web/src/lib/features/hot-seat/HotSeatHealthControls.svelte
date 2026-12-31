@@ -17,6 +17,7 @@
     hotSeatInjurySeverityFromGames,
     hotSeatInjurySeverityOf,
     hotSeatLoadProfileFor,
+    hotSeatStaffQualityForTeam,
     hotSeatTrainingProfileOf,
   } from '@hoop-rush/engine';
   import { HeartPulse, RotateCcw, Save, ShieldCheck } from '@lucide/svelte';
@@ -74,10 +75,21 @@
   const teamHealth = $derived(run.season.health[run.userTeamId]);
   const healthPlayers = $derived(teamHealth?.players ?? {});
   const savedSettings = $derived(hotSeatHealthSettingsOf(run));
+  const staffSnapshot = $derived(run.franchiseSystems?.staff);
+  const staffControlled = $derived(staffSnapshot !== undefined);
+  const userStaffTeam = $derived(
+    staffSnapshot?.teams.find((entry) => entry.teamId === run.userTeamId),
+  );
+  const performanceStaff = $derived(userStaffTeam?.staff['performance-staff'] ?? null);
 
   let frequency = $state<number>(untrack(() => hotSeatHealthSettingsOf(run).injuryFrequency));
   let staffQuality = $state<HotSeatTrainingStaffQuality>(
     untrack(() => hotSeatHealthSettingsOf(run).trainingStaffQuality),
+  );
+  const effectiveStaffQuality = $derived<HotSeatTrainingStaffQuality>(
+    staffControlled
+      ? (hotSeatStaffQualityForTeam(run, run.userTeamId) ?? 'standard')
+      : staffQuality,
   );
   let announcement = $state('');
   let planError = $state<string | null>(null);
@@ -87,13 +99,13 @@
 
   const dirty = $derived(
     frequency !== savedSettings.injuryFrequency ||
-      staffQuality !== savedSettings.trainingStaffQuality,
+      (!staffControlled && staffQuality !== savedSettings.trainingStaffQuality),
   );
 
   const previewProfile = $derived(
     hotSeatTrainingProfileOf({
       coaching: run.coaching,
-      healthSettings: { injuryFrequency: frequency, trainingStaffQuality: staffQuality },
+      healthSettings: { injuryFrequency: frequency, trainingStaffQuality: effectiveStaffQuality },
     }),
   );
 
@@ -223,7 +235,7 @@
   }
 
   function editStaffQuality(next: HotSeatTrainingStaffQuality): void {
-    if (controller.busy) return;
+    if (controller.busy || staffControlled) return;
     staffQuality = next;
     planError = null;
     planNotice = null;
@@ -233,7 +245,7 @@
   function restoreArcadeDefaults(): void {
     if (controller.busy) return;
     frequency = HOT_SEAT_INJURY_FREQUENCY_DEFAULT;
-    staffQuality = 'standard';
+    if (!staffControlled) staffQuality = 'standard';
     planError = null;
     planNotice = null;
     announcement = 'Arcade-friendly health defaults restored. Save to apply.';
@@ -246,7 +258,7 @@
       {
         type: 'set-hot-seat-health-settings',
         injuryFrequency: frequency,
-        trainingStaffQuality: staffQuality,
+        trainingStaffQuality: effectiveStaffQuality,
       },
       { busyLabel: 'Saving health settings…', successPrefix: 'Health settings saved.' },
     );
@@ -396,7 +408,7 @@
         </div>
         <p class="hs-health-note">
           Preview includes current practice load: {run.coaching.trainingIntensity ?? 'standard'}
-          training with {staffQualityLabel(staffQuality).toLowerCase()} staff.
+          training with {staffQualityLabel(effectiveStaffQuality).toLowerCase()} staff.
         </p>
       </section>
 
@@ -409,16 +421,16 @@
           <ShieldCheck size={18} class="text-[var(--hs-rim-text)]" aria-hidden="true" />
         </div>
 
-        <div class="hs-health-staff-grid" role="group" aria-label="Select training staff quality">
+        <div class="hs-health-staff-grid" role="group" aria-label="Training staff quality">
           {#each HOT_SEAT_TRAINING_STAFF_QUALITIES as quality, index (quality)}
-            {@const selected = staffQuality === quality}
+            {@const selected = effectiveStaffQuality === quality}
             {@const profile = staffCardProfile(quality)}
             <button
               type="button"
               class="hs-health-staff-card"
               aria-pressed={selected}
               data-selected={selected ? 'true' : undefined}
-              disabled={controller.busy}
+              disabled={controller.busy || staffControlled}
               onclick={() => editStaffQuality(quality)}
             >
               <span class="hs-health-staff-top">
@@ -439,8 +451,14 @@
           {/each}
         </div>
         <p class="hs-health-note">
-          Staff quality applies to your team only. Injury frequency applies league-wide, and
-          practice intensity shapes both injury risk and recovery speed.
+          {#if staffControlled}
+            Staff quality is set by your performance staff ({performanceStaff?.displayName ??
+              'vacant slot'} · {staffQualityLabel(effectiveStaffQuality).toLowerCase()} tier). Hire and
+            staff turnover are handled in Staff &amp; Ops.
+          {:else}
+            Staff quality applies to your team only. Injury frequency applies league-wide, and
+            practice intensity shapes both injury risk and recovery speed.
+          {/if}
         </p>
       </section>
     </div>

@@ -118,7 +118,7 @@
     <div
       role="status"
       class={[
-        'hs-hub-notice hs-enter-fast flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 text-[0.78rem] leading-snug',
+        'hs-hub-notice flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 text-[0.78rem] leading-snug',
         controller.notice.tone === 'negative'
           ? 'border-[rgb(239_77_77/0.45)] bg-[rgb(239_77_77/0.1)] text-[#fca5a5]'
           : 'border-[var(--hs-line)] bg-[var(--hs-surface-1)] text-[var(--hs-ink)]',
@@ -194,3 +194,43 @@
 
 <HotSeatWireDrawer />
 <HotSeatDraftPickTheater {run} />
+
+<style>
+  /* The notice is dispatch feedback and fires on every button click, so it
+     renders as a fixed toast instead of an in-flow banner — appearing or
+     dismissing it never pushes the panel content around. The entrance
+     keyframe carries the centering transform so the fill mode can't
+     override it after the animation ends. */
+  .hs-hub-notice {
+    position: fixed;
+    left: 50%;
+    bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+    z-index: 70;
+    width: min(34rem, calc(100vw - 2rem));
+    max-height: 40dvh;
+    overflow-y: auto;
+    box-shadow: 0 18px 44px -16px rgb(0 0 0 / 0.85);
+    animation: hs-hub-notice-in 260ms ease-out both;
+  }
+  @keyframes hs-hub-notice-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 8px);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+  }
+  @media (max-width: 640px) {
+    .hs-hub-notice {
+      /* Sit above the sticky offseason progress bar on narrow screens. */
+      bottom: 5.75rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hs-hub-notice {
+      animation: none;
+    }
+  }
+</style>

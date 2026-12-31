@@ -159,16 +159,21 @@ export function handleSetHealthSettings(
 ): CommandHandlerResult {
   const { next, command } = ctx;
   const current = hotSeatHealthSettingsOf(next);
+  const staffControlled = next.franchiseSystems?.staff !== undefined;
   const updated = {
     injuryFrequency: command.injuryFrequency ?? current.injuryFrequency,
-    trainingStaffQuality: command.trainingStaffQuality ?? current.trainingStaffQuality,
+    trainingStaffQuality: staffControlled
+      ? current.trainingStaffQuality
+      : (command.trainingStaffQuality ?? current.trainingStaffQuality),
   };
   next.healthSettings = updated;
   return ok(
     `Health settings updated (injury frequency ${String(updated.injuryFrequency)}%, ${staffQualityLabel(updated.trainingStaffQuality)} staff).`,
     [
       `Injury frequency ${String(updated.injuryFrequency)}% (55% is the arcade-friendly default).`,
-      `Training staff quality: ${staffQualityLabel(updated.trainingStaffQuality)}.`,
+      staffControlled
+        ? `Training staff quality is set by your hired performance staff (${staffQualityLabel(updated.trainingStaffQuality)}).`
+        : `Training staff quality: ${staffQualityLabel(updated.trainingStaffQuality)}.`,
     ],
   );
 }

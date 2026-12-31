@@ -976,8 +976,8 @@ export function serializeStaffMarketState(state: StaffMarketState): HotSeatStaff
           scout: team.staff['scout'] ?? null,
         },
       })),
-    freeAgents: state.freeAgents.map((member) => ({ ...member })),
-    takenNames: [...state.takenNames].sort(),
+    freeAgents: boundedStaffFreeAgents(state),
+    takenNames: boundedStaffTakenNames(state),
     history: state.history.slice(-300).map((entry) => ({ ...entry })),
     hireLog: state.hireLog.slice(-200).map((entry) => ({
       ...entry,
@@ -985,10 +985,38 @@ export function serializeStaffMarketState(state: StaffMarketState): HotSeatStaff
     })),
     coachCooldowns: [...state.coachCooldowns.entries()]
       .sort(([left], [right]) => compareIds(left, right))
+      .slice(-400)
       .map(([key, untilSeasonYear]) => ({ key, untilSeasonYear })),
     nextStaffIndex: state.nextStaffIndex,
     lastRolledSeasonYear: state.lastRolledSeasonYear,
   };
+}
+
+function boundedStaffFreeAgents(state: StaffMarketState): FranchiseStaffMember[] {
+  if (state.freeAgents.length <= 600) return state.freeAgents.map((member) => ({ ...member }));
+  return FRANCHISE_STAFF_ROLES.flatMap((role) =>
+    state.freeAgents
+      .filter((member) => member.role === role)
+      .sort(
+        (left, right) => right.quality - left.quality || compareIds(left.staffId, right.staffId),
+      )
+      .slice(0, 80)
+      .map((member) => ({ ...member })),
+  );
+}
+
+function boundedStaffTakenNames(state: StaffMarketState): string[] {
+  if (state.takenNames.size <= 4000) return [...state.takenNames].sort();
+  const names = new Set<string>();
+  for (const team of state.teams.values()) {
+    for (const role of FRANCHISE_STAFF_ROLES) {
+      const member = team.staff[role];
+      if (member !== null && member !== undefined) names.add(member.displayName);
+    }
+  }
+  for (const member of state.freeAgents.slice(-600)) names.add(member.displayName);
+  for (const entry of state.hireLog.slice(-200)) names.add(entry.displayName);
+  return [...names].sort();
 }
 
 export function hydrateStaffMarketState(snapshot: HotSeatStaffSnapshot): StaffMarketState {

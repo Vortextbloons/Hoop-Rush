@@ -66,10 +66,7 @@ export function recommendedHotSeatScheme(
   return best;
 }
 
-export function hotSeatCpuTimelineForTeam(
-  state: HotSeatState,
-  teamId: string,
-): FranchiseTimeline {
+export function hotSeatCpuTimelineForTeam(state: HotSeatState, teamId: string): FranchiseTimeline {
   const ranked = state.teams
     .map((team) => ({
       teamId: team.teamId,
@@ -195,13 +192,7 @@ export function hotSeatTeamCoachingFor(state: HotSeatState, teamId: string): Tea
   const schemeId = hotSeatTeamSchemeFor(state, teamId);
   const head = headCoachForState(state, teamId);
   const coachSchemeLevel = coachSchemeLevelFor(head, schemeId);
-  const fit = initialSchemeFitState(
-    teamId,
-    schemeId,
-    roster,
-    state.seasonYear,
-    coachSchemeLevel,
-  );
+  const fit = initialSchemeFitState(teamId, schemeId, roster, state.seasonYear, coachSchemeLevel);
   const reason =
     teamId === state.userTeamId
       ? state.coaching.schemeId === undefined

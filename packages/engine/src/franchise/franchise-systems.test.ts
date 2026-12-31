@@ -6,7 +6,6 @@ import {
   playerVersionId,
   seedFromString,
   seedSchema,
-  type FranchiseId,
   type HotSeatPlayer,
   type HotSeatState,
   type Seed,
@@ -15,10 +14,8 @@ import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import {
   createHotSeatState,
   createSyntheticHotSeatPlayer,
-  hotSeatCpuTimelineForTeam,
   type HotSeatInitialTeam,
 } from '../modes/hot-seat/index.ts';
-import { hotSeatCpuTimelineForTeam as exportedTimeline } from '../modes/hot-seat/game-plan.ts';
 import { hotSeatTeamSchemeFor, hotSeatTeamCoachingFor } from '../modes/hot-seat/game-plan.ts';
 import { seasonKeyForYear } from '../modes/hot-seat/util.ts';
 import { offseasonCapRulesFor } from '../offseason/index.ts';
@@ -284,13 +281,18 @@ describe('franchise staff market', () => {
     };
     const head = headCoachFor(staffState, 'team-01')!;
     const scheme = hotSeatTeamSchemeFor(withStaff, 'team-01');
+    const preferred = head.preferredScheme ?? null;
     if (
-      head.preferredScheme !== null &&
-      ['pace-and-space', 'grit-and-grind', 'heliocentric', 'motion-read-react', 'inside-out'].includes(
-        head.preferredScheme,
-      )
+      preferred !== null &&
+      [
+        'pace-and-space',
+        'grit-and-grind',
+        'heliocentric',
+        'motion-read-react',
+        'inside-out',
+      ].includes(preferred)
     ) {
-      expect(scheme).toBe(head.preferredScheme);
+      expect(scheme).toBe(preferred);
     }
     const coaching = hotSeatTeamCoachingFor(withStaff, 'team-01');
     expect(coaching.identity.staffId).toBe(head.staffId);

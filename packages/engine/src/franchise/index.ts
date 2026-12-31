@@ -18,8 +18,4 @@ export * from './schemes.ts';
 export * from './era-fidelity.ts';
 export * from './staff-market.ts';
 export * from './crisis-roster.ts';
-export type {
-  FranchiseEventDraft,
-  FranchiseEventKind,
-  FranchiseEventSink,
-} from './events.ts';
+export type { FranchiseEventDraft, FranchiseEventKind, FranchiseEventSink } from './events.ts';

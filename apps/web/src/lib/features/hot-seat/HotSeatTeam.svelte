@@ -5,6 +5,7 @@
   import HotSeatCoaching from './HotSeatCoaching.svelte';
   import HotSeatLockerRoom from './HotSeatLockerRoom.svelte';
   import HotSeatRoster from './HotSeatRoster.svelte';
+  import HotSeatStaff from './HotSeatStaff.svelte';
   import type { HotSeatTeamSection } from './hot-seat-presentation.js';
 
   let {
@@ -19,6 +20,7 @@
     { value: 'roster', label: 'Roster' },
     { value: 'rotation', label: 'Coaching & War Room' },
     { value: 'locker-room', label: 'Locker Room' },
+    { value: 'staff', label: 'Staff & Ops' },
   ];
 </script>
 
@@ -41,6 +43,8 @@
       <HotSeatRoster {run} />
     {:else if section === 'rotation'}
       <HotSeatCoaching {run} />
+    {:else if section === 'staff'}
+      <HotSeatStaff {run} />
     {:else}
       <HotSeatLockerRoom {run} />
     {/if}
