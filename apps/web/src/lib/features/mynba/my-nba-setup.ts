@@ -8,7 +8,6 @@ export const MYNBA_KINDS: readonly MyNbaKind[] = MYNBA_SETUP_KINDS;
 export const MYNBA_KIND_LABELS: Record<MyNbaKind, string> = {
   franchise: 'Franchise',
   'hot-seat': 'Hot Seat',
-  historical: 'Historical',
   'fantasy-draft': 'Fantasy Draft',
 };
 
@@ -17,7 +16,6 @@ export const MYNBA_KIND_BLURBS: Record<MyNbaKind, string> = {
     'Pick any season and any team. Build a dynasty on your own clock — no owner deadline, no script.',
   'hot-seat':
     'Four pressure-cooker eras on a four-season clock. Survive the owner reviews or get fired trying.',
-  historical: 'One real season, compared against what actually happened. Rewrite the ending.',
   'fantasy-draft':
     'Draft any players from a season onto your chosen team and run the year with your roster.',
 };
@@ -45,8 +43,7 @@ export function defaultSaveName(setup: MyNbaSetup, teamName?: string): string {
         ? `${team} ${setup.seasonKey}`
         : `${MYNBA_KIND_LABELS[setup.kind]} ${setup.seasonKey}`;
     }
-    case 'hot-seat':
-    case 'historical': {
+    case 'hot-seat': {
       const team = teamName?.trim();
       return team !== undefined && team.length > 0
         ? `${team} — ${MYNBA_KIND_LABELS[setup.kind]}`

@@ -25,7 +25,6 @@ export interface MyNbaSetupTeam {
 export type {
   MyNbaFranchiseSetup,
   MyNbaFantasyDraftSetup,
-  MyNbaHistoricalSetup,
   MyNbaHotSeatSetup,
   MyNbaSetup,
   MyNbaSetupKind,
@@ -33,7 +32,6 @@ export type {
 
 export type {
   MyNbaDraftPlayer,
-  MyNbaHistoricalScenario,
   MyNbaSaveSummary,
   MyNbaStartingSeason,
 } from '@hoop-rush/application/hot-seat';
@@ -61,7 +59,7 @@ export type MyNbaSlotController = Pick<
 /** Everything a variant setup component may ask the controller for. */
 export type MyNbaSetupController = Pick<
   HotSeatController,
-  'busy' | 'error' | 'listStartingSeasons' | 'listDraftPlayers' | 'listHistoricalScenarios'
+  'busy' | 'error' | 'listStartingSeasons' | 'listDraftPlayers'
 >;
 
 /** Back-compatible name for the setup-component controller surface. */

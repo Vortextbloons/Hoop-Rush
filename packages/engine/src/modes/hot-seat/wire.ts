@@ -526,6 +526,45 @@ function buildFrontOfficeSpark(state: HotSeatState): StorySpark | null {
   });
 }
 
+function buildLeagueStorySparks(state: HotSeatState): StorySpark[] {
+  const stories = (state.leagueStories ?? [])
+    .filter((story) => story.seasonKey === state.seasonKey)
+    .slice(-6)
+    .reverse();
+  const sparks: StorySpark[] = [];
+  for (const story of stories) {
+    const dramaScore =
+      story.kind === 'shutdown'
+        ? 80
+        : story.kind === 'timeline-pivot'
+          ? 72
+          : story.kind === 'signing'
+            ? 58
+            : story.kind === 'callup'
+              ? 54
+              : 62;
+    const spark = makeSpark({
+      sparkId: `hot-seat:league-story:${story.storyId}`,
+      kind: story.kind === 'timeline-pivot' ? 'timeline-divergence' : 'chaos-deck',
+      dramaScore,
+      title: story.headline,
+      summary: story.detail,
+      playerId: story.playerId,
+      playerName: story.playerName,
+      teamId: story.teamId,
+      teamName: story.teamName,
+      gameId: `hot-seat:league-story:${story.storyId}`,
+      facts: {
+        flavorNote: `Around the league: ${story.headline}`,
+        kind: story.kind,
+        slot: story.slot ?? 0,
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  return sparks;
+}
+
 export function projectHotSeatStorySparks(
   state: HotSeatState,
   options: HotSeatWireOptions = {},
@@ -542,6 +581,7 @@ export function projectHotSeatStorySparks(
     ...buildPatienceSparks(state),
     ...buildSeatAndBadgeSparks(state),
     ...buildRumorSparks(state),
+    ...buildLeagueStorySparks(state),
     ...buildInjurySparks(state),
     ...buildAiTradeSparks(state),
     ...buildOffseasonSparks(state),

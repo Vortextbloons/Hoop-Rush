@@ -20,6 +20,12 @@ export interface RunProactiveAiTradesOptions {
   readonly skipIncomingOffers?: boolean;
   /** In-game living AI: only run expiry + incoming user offers (AI deals owned elsewhere). */
   readonly onlyOffers?: boolean;
+  /**
+   * With `onlyOffers`: also run the rumor mill without ever executing —
+   * whispers are created and fizzle on their clock while the living driver
+   * owns actual AI-vs-AI execution at its checkpoints.
+   */
+  readonly rumorsOnly?: boolean;
 }
 
 /**
@@ -85,6 +91,48 @@ export function runProactiveAiTrades(
       _maybeCreateIncomingOffer(state, slot, window, offerRng)
     ) {
       offersCreated += 1;
+    }
+    if (options.rumorsOnly === true) {
+      // Whispers age out on their resolve clock; execution stays with the
+      // living driver, so rumored frameworks simply go cold.
+      for (const rumor of state.tradeRumors) {
+        if (
+          rumor.status === 'open' &&
+          rumor.seasonKey === state.seasonKey &&
+          rumor.resolveSlot !== null &&
+          rumor.resolveSlot <= slot
+        ) {
+          rumor.status = 'fizzled';
+        }
+      }
+      const openCap = window === 'deadline-week' ? 4 : window === 'ramp-up' ? 3 : 2;
+      const openCount = state.tradeRumors.filter(
+        (rumor) => rumor.status === 'open' && rumor.seasonKey === state.seasonKey,
+      ).length;
+      const rumorChance = window === 'deadline-week' ? 0.5 : window === 'ramp-up' ? 0.3 : 0.12;
+      if (slot < deadline && openCount < openCap && rumorRng.chance(rumorChance)) {
+        const candidates = _preferFreshCandidates(
+          _marketCandidates(state, rumorRng, includeUserTeamAsAi),
+          state,
+          slot,
+        );
+        if (candidates.length > 0) {
+          const demandCandidates = candidates.filter((entry) => entry.kind === 'star-demand');
+          const useDemand = demandCandidates.length > 0 && rumorRng.chance(0.55);
+          const pool = useDemand ? demandCandidates : candidates;
+          const candidate = pool[rumorRng.nextInt(0, pool.length - 1)];
+          if (candidate !== undefined) {
+            const allowThree =
+              window !== 'quiet-early' && (window === 'deadline-week' || rumorRng.chance(0.5));
+            const found = _findProposalForCandidate(state, candidate, rumorRng, {
+              allowThreeTeam: allowThree,
+              includeUserTeamAsAi,
+            });
+            _createRumor(state, slot, window, candidate, found, rumorRng);
+            rumorsCreated += 1;
+          }
+        }
+      }
     }
     return { tradesExecuted, rumorsCreated, offersCreated };
   }

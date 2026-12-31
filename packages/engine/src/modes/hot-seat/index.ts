@@ -451,24 +451,6 @@ export {
   type FantasyDraftValidation,
 } from './fantasy-draft.ts';
 export {
-  HISTORICAL_CLOCK_YEARS,
-  HISTORICAL_PLAYOFF_FINISH_LABELS,
-  buildHistoricalState,
-  createMyNbaHistoricalState,
-  historicalChallengeFromScenario,
-  historicalChallengeOf,
-  historicalMandateFor,
-  historicalResultFor,
-  isHistoricalState,
-  listHistoricalChallenges,
-  type BuildHistoricalStateInput,
-  type HistoricalChallengeDefinition,
-  type HistoricalFidelityGrade,
-  type HistoricalResult,
-  type HistoricalResultRow,
-  type HistoricalSetupInput,
-} from './historical.ts';
-export {
   FRANCHISE_CLOCK_YEARS,
   buildFranchiseState,
   createMyNbaFranchiseState,
@@ -477,9 +459,4 @@ export {
   type MyNbaStartingSeasonSummary,
 } from './franchise.ts';
 export { createMyNbaState, type CreateMyNbaStateInput } from './mynba.ts';
-export {
-  isEndlessMyNbaRun,
-  isHistoricalMyNbaRun,
-  isUngradedMyNbaRun,
-  myNbaRunVariantOf,
-} from './run-variant.ts';
+export { isEndlessMyNbaRun, isUngradedMyNbaRun, myNbaRunVariantOf } from './run-variant.ts';

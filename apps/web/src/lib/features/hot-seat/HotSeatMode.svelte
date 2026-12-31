@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { HotSeatScenarioId } from '@hoop-rush/data-contracts';
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import { ArrowLeft } from '@lucide/svelte';
@@ -71,9 +72,9 @@
     }
   });
 
-  async function startHotSeatSlot(
-    scenarioId: 'okc-2012' | 'bkn-2013' | 'sas-2023' | 'det-2023',
-  ): Promise<void> {
+  // Accepts the full save-carried union (legacy replay can carry a retired
+  // id); validateMyNbaSetup rejects non-startable ids into controller.error.
+  async function startHotSeatSlot(scenarioId: HotSeatScenarioId): Promise<void> {
     if (controller === null) return;
     // New runs always create an independent slot (never replace a save).
     const validated = validateMyNbaSetup({ kind: 'hot-seat', scenarioId });

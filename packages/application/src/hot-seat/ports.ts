@@ -9,7 +9,6 @@ import type {
 import type {
   HotSeatScenarioRecord,
   MyNbaDraftPlayer,
-  MyNbaHistoricalScenario,
   MyNbaSaveSummary,
   MyNbaStartingSeason,
 } from './contract.ts';
@@ -61,8 +60,6 @@ export interface HotSeatWorkerPort {
   listStartingSeasons(): Promise<MyNbaStartingSeason[]>;
   /** Fantasy-draft pool rows for one catalog season. */
   listDraftPlayers(seasonKey: string): Promise<MyNbaDraftPlayer[]>;
-  /** Historical (Rewrite) season choices for the setup shelf. */
-  listHistoricalScenarios(): Promise<MyNbaHistoricalScenario[]>;
 }
 
 /**

@@ -3,20 +3,16 @@ import {
   myNbaSetupSchema,
   type HotSeatState,
   type MyNbaSetup,
-  type RewriteCatalog,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { buildFantasyDraftState } from './fantasy-draft.ts';
 import { buildFranchiseState } from './franchise.ts';
-import { buildHistoricalState } from './historical.ts';
 import { createHotSeatScenarioState } from './scenarios/initialize.ts';
 import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
 
 export interface CreateMyNbaStateInput {
   readonly setup: MyNbaSetup;
   readonly catalog: HotSeatHistoricalCatalog;
-  /** Required by the historical variant's Rewrite-backed challenge starts. */
-  readonly rewriteCatalog?: RewriteCatalog;
   readonly runId: string;
   readonly runSeed: Seed;
   readonly nowIso: string;
@@ -50,17 +46,6 @@ export function createMyNbaState(input: CreateMyNbaStateInput): HotSeatState {
         nowIso: input.nowIso,
       });
       return hotSeatStateSchema.parse({ ...state, variant: 'franchise' });
-    }
-    case 'historical': {
-      const state = buildHistoricalState({
-        setup,
-        catalog: input.catalog,
-        ...(input.rewriteCatalog === undefined ? {} : { rewriteCatalog: input.rewriteCatalog }),
-        runId: input.runId,
-        runSeed: input.runSeed,
-        nowIso: input.nowIso,
-      });
-      return hotSeatStateSchema.parse({ ...state, variant: 'historical' });
     }
     case 'fantasy-draft': {
       const state = buildFantasyDraftState({

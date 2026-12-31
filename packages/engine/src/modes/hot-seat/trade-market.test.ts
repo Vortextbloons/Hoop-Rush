@@ -41,6 +41,7 @@ import { createRng } from '../../sim/rng.ts';
 import { _marketCandidates, _proposalPassesSafeguards } from './ai-gm-market.ts';
 import { _maybeCreateIncomingOffer } from './ai-gm-rumors.ts';
 import { _neutralTradeRatiosForIndex } from './trade-acceptance.ts';
+import { projectHotSeatStorySparks } from './wire.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('fedcba9876543210fedcba9876543210');
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -607,6 +608,61 @@ describe('hot seat AI trade intelligence', () => {
       if (partnerRatio !== null) expect(partnerRatio).toBeGreaterThanOrEqual(0.75);
       if (userRatio !== null) expect(userRatio).toBeLessThanOrEqual(1.3);
     }
+  });
+
+  test('rumors-only ticks whisper without executing and fizzle by the deadline', () => {
+    const state = buildLeague();
+    const deadline = state.header.tradeDeadlineSlot;
+    let rumorsCreated = 0;
+    let tradesExecuted = 0;
+    for (let slot = 5; slot < deadline; slot += 2) {
+      const tick = runProactiveAiTrades(state, slot, { onlyOffers: true, rumorsOnly: true });
+      rumorsCreated += tick.rumorsCreated;
+      tradesExecuted += tick.tradesExecuted;
+    }
+    const deadlineTick = runProactiveAiTrades(state, deadline, {
+      onlyOffers: true,
+      rumorsOnly: true,
+    });
+    rumorsCreated += deadlineTick.rumorsCreated;
+    tradesExecuted += deadlineTick.tradesExecuted;
+    expect(rumorsCreated).toBeGreaterThan(0);
+    expect(tradesExecuted).toBe(0);
+    expect(state.leagueTransactions).toHaveLength(0);
+    expect(
+      state.tradeRumors
+        .filter((rumor) => rumor.seasonKey === state.seasonKey)
+        .every((rumor) => rumor.status !== 'open'),
+    ).toBe(true);
+  });
+
+  test('league stories default on legacy saves and surface in the wire', () => {
+    const state = buildLeague();
+    const legacy = structuredClone(state) as { leagueStories?: unknown };
+    delete legacy.leagueStories;
+    expect(hotSeatStateSchema.parse(legacy).leagueStories).toEqual([]);
+
+    const team = state.teams[1];
+    const player = state.players.find((entry) => entry.teamId === team?.teamId);
+    if (team === undefined || player === undefined) throw new Error('missing story fixtures');
+    state.leagueStories = [
+      {
+        storyId: 'story-test-shutdown',
+        seasonKey: state.seasonKey,
+        slot: 10,
+        kind: 'shutdown',
+        teamId: team.teamId,
+        teamName: team.displayName,
+        playerId: player.playerId,
+        playerName: player.displayName,
+        headline: `${player.displayName} shut down by ${team.displayName}`,
+        detail: 'Veteran shutdown during the youth evaluation.',
+      },
+    ];
+    const sparks = projectHotSeatStorySparks(state, { maxSparks: 12 });
+    expect(
+      sparks.some((spark) => spark.sparkId === 'hot-seat:league-story:story-test-shutdown'),
+    ).toBe(true);
   });
 
   test('market candidates span rotation swaps, not only expiring veterans and stars', () => {

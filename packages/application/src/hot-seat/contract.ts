@@ -121,16 +121,6 @@ export interface MyNbaDraftPlayer {
   readonly salaryDollars?: number;
 }
 
-/** One historical (Rewrite) season choice for the MyNBA setup shelf. */
-export interface MyNbaHistoricalScenario {
-  readonly scenarioId: string;
-  readonly seasonKey: SeasonKey;
-  readonly teamId: FranchiseId;
-  readonly teamName: string;
-  readonly title: string;
-  readonly premise: string;
-}
-
 export interface HotSeatSessionService extends ModeDispatchService<
   HotSeatSnapshot,
   HotSeatCommandDraft,
@@ -152,7 +142,6 @@ export interface HotSeatSessionService extends ModeDispatchService<
   branchSlot(runId: string): Promise<MyNbaSaveSummary>;
   listStartingSeasons(): Promise<MyNbaStartingSeason[]>;
   listDraftPlayers(seasonKey: string): Promise<MyNbaDraftPlayer[]>;
-  listHistoricalScenarios(): Promise<MyNbaHistoricalScenario[]>;
   loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecord | null>;
   listScenarioRecords(): Promise<HotSeatScenarioRecord[]>;
 }

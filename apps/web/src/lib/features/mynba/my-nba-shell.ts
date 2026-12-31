@@ -87,11 +87,7 @@ export function variantBrand(kind: MyNbaVariant): MyNbaVariantBrand {
   const shortLabel = MYNBA_KIND_LABELS[kind];
   return {
     kind,
-    // Historical runs are a single season graded against reality (peer-confirmed branding).
-    label:
-      kind === 'historical'
-        ? `${FRANCHISE_UNIVERSE_NAME} Historical · One-season challenge`
-        : `${FRANCHISE_UNIVERSE_NAME} · ${shortLabel}`,
+    label: `${FRANCHISE_UNIVERSE_NAME} · ${shortLabel}`,
     shortLabel,
     blurb: MYNBA_KIND_BLURBS[kind],
   };
@@ -104,8 +100,7 @@ export function brandOfRun(run: MyNbaVariantSource): MyNbaVariantBrand {
 /**
  * Owner pressure (seat gauge, mandate, clock, firing, challenge report) is
  * the Hot Seat challenge's chrome only. Franchise and Fantasy Draft are
- * ungraded open-ended play; Historical is one season compared with the
- * actual outcome, not an ownership survival run.
+ * ungraded open-ended play, not ownership survival runs.
  */
 export function showsOwnerPressure(kind: MyNbaVariant): boolean {
   return kind === 'hot-seat';
@@ -151,11 +146,6 @@ export function runBriefing(kind: MyNbaVariant): MyNbaRunBriefing {
       return {
         title: 'Owner mandate',
         copy: MYNBA_KIND_BLURBS[kind],
-      };
-    case 'historical':
-      return {
-        title: 'Historical challenge',
-        copy: 'One real season, compared against what actually happened. Rewrite the ending — then check the archive against reality.',
       };
     case 'fantasy-draft':
       return {

@@ -272,7 +272,13 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       let delta: number;
       if (baseDelta >= 0 && growthMultiplier >= 0) {
         delta =
-          baseDelta * growthMultiplier * headroom * minutesMultiplier * mentorGrowth * paceFactor;
+          baseDelta *
+          growthMultiplier *
+          profile.growthTemperament *
+          headroom *
+          minutesMultiplier *
+          mentorGrowth *
+          paceFactor;
       } else if (baseDelta >= 0) {
         delta =
           baseDelta * growthMultiplier * minutesMultiplier * (1 / Math.max(0.75, mentorGrowth));

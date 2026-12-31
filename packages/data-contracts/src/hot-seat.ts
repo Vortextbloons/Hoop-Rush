@@ -34,6 +34,7 @@ import type { HotSeatMandate } from './hot-seat-coaching.ts';
 import {
   hotSeatGmLedgerEntrySchema,
   hotSeatIncomingTradeOfferSchema,
+  hotSeatLeagueStorySchema,
   hotSeatLeagueTransactionSchema,
   hotSeatTradeRumorSchema,
 } from './hot-seat-market.ts';
@@ -109,6 +110,8 @@ export const hotSeatStateSchema = z
     tradeRumors: z.array(hotSeatTradeRumorSchema).max(60).default([]),
     incomingTradeOffers: z.array(hotSeatIncomingTradeOfferSchema).max(24).default([]),
     leagueTransactions: z.array(hotSeatLeagueTransactionSchema).max(200).default([]),
+    /** Persisted living-league beats (pivots, shutdowns, signings, callups) for the wire. */
+    leagueStories: z.array(hotSeatLeagueStorySchema).max(240).default([]),
     injuryEvents: z.array(hotSeatInjuryEventSchema).max(300).default([]),
     /** Health controls (injury frequency slider + training staff quality). */
     healthSettings: hotSeatHealthSettingsSchema.optional(),
@@ -483,6 +486,9 @@ export {
   hotSeatDraftLedgerEntrySchema,
   hotSeatGmLedgerEntrySchema,
   hotSeatLeagueTransactionSchema,
+  HOT_SEAT_LEAGUE_STORY_KINDS,
+  hotSeatLeagueStoryKindSchema,
+  hotSeatLeagueStorySchema,
   HOT_SEAT_TRADE_MARKET_WINDOWS,
   hotSeatTradeMarketWindowSchema,
   HOT_SEAT_TRADE_RUMOR_KINDS,
@@ -497,6 +503,8 @@ export type {
   HotSeatDraftLedgerEntry,
   HotSeatGmLedgerEntry,
   HotSeatLeagueTransaction,
+  HotSeatLeagueStoryKind,
+  HotSeatLeagueStory,
   HotSeatTradeMarketWindow,
   HotSeatTradeRumorKind,
   HotSeatTradeRumor,

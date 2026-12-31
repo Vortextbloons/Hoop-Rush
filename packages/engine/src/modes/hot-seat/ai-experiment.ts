@@ -1,7 +1,10 @@
 import {
   HOT_SEAT_MAX_ROSTER_SIZE,
   HOT_SEAT_MIN_ROSTER_SIZE,
+  type FranchiseId,
+  type HotSeatLeagueStoryKind,
   type HotSeatLivingAiSnapshot,
+  type PlayerId,
   type HotSeatPlayer,
   type HotSeatState,
   type HotSeatTrainingFocus,
@@ -29,9 +32,10 @@ import {
   _rosterCountsAfter,
 } from './ai-gm-support.ts';
 import { hotSeatLoadProfileFor } from './health.ts';
+import { evaluateHotSeatMorale } from './morale.ts';
 import type { HotSeatRuntimeProgressionPlan } from './runtime-hooks.ts';
 import { computeHotSeatStandings, toTradeLeagueIndex } from './projections.ts';
-import { hotSeatScheduleSeed } from './seeds.ts';
+import { hotSeatLedgerEntryId, hotSeatScheduleSeed } from './seeds.ts';
 import {
   rosterCountsForTeam,
   rosterSlotOf,
@@ -40,7 +44,6 @@ import {
 } from './roster.ts';
 import { compareIds, clamp, round1 } from './util.ts';
 import { hotSeatTradeRosterBoundsForPhase } from './trade-tools.ts';
-import { myNbaRunVariantOf } from './run-variant.ts';
 import {
   DEFAULT_HOT_SEAT_LIVING_AI_FLAGS,
   HOT_SEAT_PLAYER_ROLE_LABELS,
@@ -325,6 +328,50 @@ export function createHotSeatAiExperiment(
   const persistStateSnapshot = (state: HotSeatState): void => {
     if (!persistSnapshot) return;
     state.livingAi = buildSnapshot(state.seasonYear);
+  };
+
+  /**
+   * Persist the notable living-league beats the lab log already narrates so
+   * the wire can surface pivots, shutdowns, signings, and callups in-game.
+   * Story IDs are seeded and deduped, keeping reload-resume deterministic.
+   */
+  const recordLeagueStory = (
+    state: HotSeatState,
+    input: {
+      readonly kind: HotSeatLeagueStoryKind;
+      readonly slot: number;
+      readonly teamId: FranchiseId;
+      readonly teamName: string;
+      readonly playerId: PlayerId | null;
+      readonly playerName: string | null;
+      readonly headline: string;
+      readonly detail: string;
+      readonly key: string;
+    },
+  ): void => {
+    if (mode !== 'living') return;
+    const storyId = hotSeatLedgerEntryId(
+      state.runSeed,
+      'league-story',
+      state.seasonYear,
+      input.key,
+    );
+    if (state.leagueStories.some((story) => story.storyId === storyId)) return;
+    state.leagueStories = [
+      ...state.leagueStories,
+      {
+        storyId,
+        seasonKey: state.seasonKey,
+        slot: input.slot,
+        kind: input.kind,
+        teamId: input.teamId,
+        teamName: input.teamName.slice(0, 96),
+        playerId: input.playerId,
+        playerName: input.playerName === null ? null : input.playerName.slice(0, 96),
+        headline: input.headline.slice(0, 160),
+        detail: input.detail.slice(0, 320),
+      },
+    ].slice(-240);
   };
 
   const ensureCoveredSet = (teamId: string): Set<string> => {
@@ -713,6 +760,17 @@ export function createHotSeatAiExperiment(
           losses: row.losses,
           why,
         });
+        recordLeagueStory(state, {
+          kind: 'timeline-pivot',
+          slot,
+          teamId: team.teamId,
+          teamName: team.displayName,
+          playerId: null,
+          playerName: null,
+          headline: `${team.displayName} pivot: ${HOT_SEAT_TEAM_TIMELINE_LABELS[previousTimeline]} \u2192 ${HOT_SEAT_TEAM_TIMELINE_LABELS[timeline]}`,
+          detail: why,
+          key: `pivot:${team.teamId}:${slot}`,
+        });
       }
 
       const roster = teamRoster(state, row.teamId);
@@ -1003,6 +1061,26 @@ export function createHotSeatAiExperiment(
     const teams = [...state.teams]
       .sort((left, right) => compareIds(left.teamId, right.teamId))
       .filter((team) => includeUserTeamAsAi || team.teamId !== state.userTeamId);
+    // Claim order is severity first, not alphabetical: a club losing a star
+    // for a month (or sitting below the roster minimum) shops before a club
+    // nursing a minor knock.
+    const movePriority = new Map<string, number>();
+    for (const team of teams) {
+      const deficit = Math.max(
+        0,
+        HOT_SEAT_MIN_ROSTER_SIZE - rosterCountsForTeam(state, team.teamId).standardSlotsUsed,
+      );
+      const severity = keyInjuriesForTeam(state, team.teamId).reduce(
+        (max, entry) => Math.max(max, entry.gamesOut),
+        0,
+      );
+      movePriority.set(team.teamId, severity + deficit * 12);
+    }
+    teams.sort(
+      (left, right) =>
+        (movePriority.get(right.teamId) ?? 0) - (movePriority.get(left.teamId) ?? 0) ||
+        compareIds(left.teamId, right.teamId),
+    );
 
     // Always keep standard rosters legal; living teams prefer upside fits.
     for (const team of teams) {
@@ -1060,6 +1138,17 @@ export function createHotSeatAiExperiment(
           waivedPlayerName: null,
           why: `${planNow === undefined ? 'Living AI' : HOT_SEAT_TEAM_TIMELINE_LABELS[planNow.timeline]} fills open roster minimum with ${HOT_SEAT_PLAYER_ROLE_LABELS[classifyHotSeatPlayerRole(signed.player)]} (${focusNeed} context)`,
         });
+        recordLeagueStory(state, {
+          kind: 'signing',
+          slot,
+          teamId: team.teamId,
+          teamName: team.displayName,
+          playerId: signed.player.playerId,
+          playerName: signed.player.displayName,
+          headline: `${signed.player.displayName} signs with ${team.displayName}`,
+          detail: `${signed.player.displayName} fills an open roster minimum as a ${HOT_SEAT_PLAYER_ROLE_LABELS[classifyHotSeatPlayerRole(signed.player)]} on a one-year minimum deal.`,
+          key: `signing:${team.teamId}:${signed.player.playerId}:${slot}`,
+        });
       }
     }
 
@@ -1071,152 +1160,177 @@ export function createHotSeatAiExperiment(
       const injuries = keyInjuriesForTeam(state, team.teamId).filter(
         (entry) => !covered.has(entry.player.playerId),
       );
-      const injury = injuries[0];
-      if (injury === undefined) continue;
-      const need = roleNeedForHotSeatPlayer(injury.player);
-      const gm = gmOf(state, team.teamId);
-      const roster = teamRoster(state, team.teamId);
-      const ranked = sortedByOverall(roster);
-      const benchAll = ranked
-        .slice(5)
-        .filter((player) => {
-          if (player.playerId === injury.player.playerId) return false;
-          const health = injuryEntry(state, team.teamId, player.playerId);
-          if ((health?.injuryGamesRemaining ?? 0) > 0) return false;
-          if (rosterSlotOf(player) === 'two-way' && (health?.gamesPlayed ?? 0) >= 50) return false;
-          return true;
-        })
-        .map((player) => ({
-          player,
-          score: roleFitScoreFor({ player, need, timeline: plan.timeline, gmPersonality: gm }),
-        }))
-        .sort(
-          (left, right) =>
-            right.score - left.score || compareIds(left.player.playerId, right.player.playerId),
+      // Cover up to two key injuries in one slot instead of making the
+      // second star wait a full week for a replacement decision.
+      for (const injury of injuries.slice(0, 2)) {
+        const need = roleNeedForHotSeatPlayer(injury.player);
+        const gm = gmOf(state, team.teamId);
+        const roster = teamRoster(state, team.teamId);
+        const ranked = sortedByOverall(roster);
+        const benchAll = ranked
+          .slice(5)
+          .filter((player) => {
+            if (player.playerId === injury.player.playerId) return false;
+            const health = injuryEntry(state, team.teamId, player.playerId);
+            if ((health?.injuryGamesRemaining ?? 0) > 0) return false;
+            if (rosterSlotOf(player) === 'two-way' && (health?.gamesPlayed ?? 0) >= 50)
+              return false;
+            return true;
+          })
+          .map((player) => ({
+            player,
+            score: roleFitScoreFor({ player, need, timeline: plan.timeline, gmPersonality: gm }),
+          }))
+          .sort(
+            (left, right) =>
+              right.score - left.score || compareIds(left.player.playerId, right.player.playerId),
+          );
+        const benchFiltered = benchAll.filter(
+          (entry) => entry.player.summaryRatings.overallRating >= 52,
         );
-      const benchFiltered = benchAll.filter(
-        (entry) => entry.player.summaryRatings.overallRating >= 52,
-      );
-      const bench = benchFiltered.length > 0 ? benchFiltered : benchAll;
-      const faAll = state.freeAgentPlayers
-        .filter((player) => {
-          if (
-            (plan.timeline === 'full-tank' || plan.timeline === 'soft-retool') &&
-            player.age >= 29
-          ) {
-            return false;
+        const bench = benchFiltered.length > 0 ? benchFiltered : benchAll;
+        const faAll = state.freeAgentPlayers
+          .filter((player) => {
+            if (
+              (plan.timeline === 'full-tank' || plan.timeline === 'soft-retool') &&
+              player.age >= 29
+            ) {
+              return false;
+            }
+            return true;
+          })
+          .map((player) => ({
+            player,
+            score: roleFitScoreFor({ player, need, timeline: plan.timeline, gmPersonality: gm }),
+          }))
+          .sort(
+            (left, right) =>
+              right.score - left.score || compareIds(left.player.playerId, right.player.playerId),
+          );
+        const faFiltered = faAll.filter((entry) => entry.player.summaryRatings.overallRating >= 60);
+        const faCandidates = faFiltered.length > 0 ? faFiltered : faAll;
+        const bestInternal = bench[0];
+        const bestFa = faCandidates[0];
+        const preferInternal =
+          bestInternal !== undefined &&
+          (bestFa === undefined ||
+            bestInternal.score >= bestFa.score - 6 ||
+            (plan.timeline === 'full-tank' && bestInternal.player.age <= 23) ||
+            (plan.timeline === 'soft-retool' && bestInternal.player.age <= 23) ||
+            (plan.timeline === 'stuck-in-the-middle' &&
+              bestInternal.player.age <= 23 &&
+              bestInternal.score >= bestFa.score - 10));
+        const promote = (candidate: HotSeatPlayer, candidateScore: number): void => {
+          covered.add(injury.player.playerId);
+          addReplacement(team.teamId, injury.player.playerId, candidate.playerId);
+          const priorCallups = callupCountByPlayer.get(candidate.playerId) ?? 0;
+          const wasSigned = signedPlayerIds.has(candidate.playerId);
+          const isRepeat = priorCallups > 0;
+          const repeatReason = isRepeat
+            ? `repeat promotion (#${String(priorCallups + 1)}) for a new injury`
+            : null;
+          callupCountByPlayer.set(candidate.playerId, priorCallups + 1);
+          if (isRepeat) log.repeatCallups += 1;
+          log.callups.push({
+            kind: 'callup',
+            arm: 'living',
+            slot,
+            teamId: team.teamId,
+            teamName: team.displayName,
+            playerId: candidate.playerId,
+            playerName: candidate.displayName,
+            age: candidate.age,
+            overall: Math.round(candidate.summaryRatings.overallRating),
+            role: need,
+            injuredPlayerId: injury.player.playerId,
+            injuredPlayerName: injury.player.displayName,
+            injuryLabel: injury.label,
+            injuryGamesOut: injury.gamesOut,
+            timeline: plan.timeline,
+            gmPersonality: gm,
+            isRepeat,
+            repeatReason,
+            why: `${HOT_SEAT_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gm)}) ${isRepeat ? 're-promotes' : 'promotes'} ${candidate.displayName} (${HOT_SEAT_PLAYER_ROLE_LABELS[need]} fit ${candidateScore.toFixed(0)}) to cover ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G) instead of a generic minimum filler${wasSigned && !isRepeat ? ' [midseason signing]' : ''}${repeatReason === null ? '' : ` [repeat: ${repeatReason}]`}`,
+          });
+          recordLeagueStory(state, {
+            kind: 'callup',
+            slot,
+            teamId: team.teamId,
+            teamName: team.displayName,
+            playerId: candidate.playerId,
+            playerName: candidate.displayName,
+            headline: `${candidate.displayName} promoted to cover ${injury.player.displayName}`,
+            detail: `${candidate.displayName} (${HOT_SEAT_PLAYER_ROLE_LABELS[need]} fit ${candidateScore.toFixed(0)}) steps in for ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G)${repeatReason === null ? '' : ` — ${repeatReason}`}.`,
+            key: `callup:${team.teamId}:${candidate.playerId}:${injury.player.playerId}:${slot}`,
+          });
+        };
+        if (preferInternal && bestInternal !== undefined) {
+          promote(bestInternal.player, bestInternal.score);
+          continue;
+        }
+        if (bestFa === undefined) {
+          if (bestInternal !== undefined) {
+            promote(bestInternal.player, bestInternal.score);
           }
-          return true;
-        })
-        .map((player) => ({
-          player,
-          score: roleFitScoreFor({ player, need, timeline: plan.timeline, gmPersonality: gm }),
-        }))
-        .sort(
-          (left, right) =>
-            right.score - left.score || compareIds(left.player.playerId, right.player.playerId),
-        );
-      const faFiltered = faAll.filter((entry) => entry.player.summaryRatings.overallRating >= 60);
-      const faCandidates = faFiltered.length > 0 ? faFiltered : faAll;
-      const bestInternal = bench[0];
-      const bestFa = faCandidates[0];
-      const preferInternal =
-        bestInternal !== undefined &&
-        (bestFa === undefined ||
-          bestInternal.score >= bestFa.score - 6 ||
-          (plan.timeline === 'full-tank' && bestInternal.player.age <= 23) ||
-          (plan.timeline === 'soft-retool' && bestInternal.player.age <= 23) ||
-          (plan.timeline === 'stuck-in-the-middle' &&
-            bestInternal.player.age <= 23 &&
-            bestInternal.score >= bestFa.score - 10));
-      const promote = (candidate: HotSeatPlayer, candidateScore: number): void => {
+          continue;
+        }
+        let waivedName: string | null = null;
+        let signed = signFreeAgent(state, team.teamId, bestFa.player);
+        if (
+          signed === null &&
+          rosterCountsForTeam(state, team.teamId).standardSlotsUsed >= HOT_SEAT_MAX_ROSTER_SIZE
+        ) {
+          const waived = makeRoomForSigning(state, team.teamId, slot);
+          if (waived !== null) {
+            waivedName = waived.displayName;
+            signed = signFreeAgent(state, team.teamId, bestFa.player);
+          }
+        }
+        if (signed === null) {
+          if (bestInternal !== undefined) {
+            promote(bestInternal.player, bestInternal.score);
+          }
+          continue;
+        }
         covered.add(injury.player.playerId);
-        addReplacement(team.teamId, injury.player.playerId, candidate.playerId);
-        const priorCallups = callupCountByPlayer.get(candidate.playerId) ?? 0;
-        const wasSigned = signedPlayerIds.has(candidate.playerId);
-        const isRepeat = priorCallups > 0;
-        const repeatReason = isRepeat
-          ? `repeat promotion (#${String(priorCallups + 1)}) for a new injury`
-          : null;
-        callupCountByPlayer.set(candidate.playerId, priorCallups + 1);
-        if (isRepeat) log.repeatCallups += 1;
-        log.callups.push({
-          kind: 'callup',
+        addReplacement(team.teamId, injury.player.playerId, signed.player.playerId);
+        signedPlayerIds.add(signed.player.playerId);
+        log.signings.push({
+          kind: 'signing',
           arm: 'living',
           slot,
           teamId: team.teamId,
           teamName: team.displayName,
-          playerId: candidate.playerId,
-          playerName: candidate.displayName,
-          age: candidate.age,
-          overall: Math.round(candidate.summaryRatings.overallRating),
+          playerId: signed.player.playerId,
+          playerName: signed.player.displayName,
+          age: signed.player.age,
+          overall: Math.round(signed.player.summaryRatings.overallRating),
+          position: signed.player.positions.primary,
           role: need,
+          salaryDollars: signed.salaryDollars,
+          years: signed.years,
+          fillKind: 'injury-cover',
           injuredPlayerId: injury.player.playerId,
           injuredPlayerName: injury.player.displayName,
           injuryLabel: injury.label,
           injuryGamesOut: injury.gamesOut,
           timeline: plan.timeline,
           gmPersonality: gm,
-          isRepeat,
-          repeatReason,
-          why: `${HOT_SEAT_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gm)}) ${isRepeat ? 're-promotes' : 'promotes'} ${candidate.displayName} (${HOT_SEAT_PLAYER_ROLE_LABELS[need]} fit ${candidateScore.toFixed(0)}) to cover ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G) instead of a generic minimum filler${wasSigned && !isRepeat ? ' [midseason signing]' : ''}${repeatReason === null ? '' : ` [repeat: ${repeatReason}]`}`,
+          waivedPlayerName: waivedName,
+          why: `${HOT_SEAT_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gm)}) signs ${signed.player.displayName} as a ${HOT_SEAT_PLAYER_ROLE_LABELS[need]} (fit ${bestFa.score.toFixed(0)}) to replace ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G)${waivedName === null ? '' : `; waives ${waivedName} to open the slot`}`,
         });
-      };
-      if (preferInternal && bestInternal !== undefined) {
-        promote(bestInternal.player, bestInternal.score);
-        continue;
+        recordLeagueStory(state, {
+          kind: 'signing',
+          slot,
+          teamId: team.teamId,
+          teamName: team.displayName,
+          playerId: signed.player.playerId,
+          playerName: signed.player.displayName,
+          headline: `${signed.player.displayName} signs with ${team.displayName}`,
+          detail: `${signed.player.displayName} signed as a ${HOT_SEAT_PLAYER_ROLE_LABELS[need]} to replace ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G)${waivedName === null ? '' : `; ${waivedName} was waived to open the slot`}.`,
+          key: `signing:${team.teamId}:${signed.player.playerId}:${injury.player.playerId}`,
+        });
       }
-      if (bestFa === undefined) {
-        if (bestInternal !== undefined) {
-          promote(bestInternal.player, bestInternal.score);
-        }
-        continue;
-      }
-      let waivedName: string | null = null;
-      let signed = signFreeAgent(state, team.teamId, bestFa.player);
-      if (
-        signed === null &&
-        rosterCountsForTeam(state, team.teamId).standardSlotsUsed >= HOT_SEAT_MAX_ROSTER_SIZE
-      ) {
-        const waived = makeRoomForSigning(state, team.teamId, slot);
-        if (waived !== null) {
-          waivedName = waived.displayName;
-          signed = signFreeAgent(state, team.teamId, bestFa.player);
-        }
-      }
-      if (signed === null) {
-        if (bestInternal !== undefined) {
-          promote(bestInternal.player, bestInternal.score);
-        }
-        continue;
-      }
-      covered.add(injury.player.playerId);
-      addReplacement(team.teamId, injury.player.playerId, signed.player.playerId);
-      signedPlayerIds.add(signed.player.playerId);
-      log.signings.push({
-        kind: 'signing',
-        arm: 'living',
-        slot,
-        teamId: team.teamId,
-        teamName: team.displayName,
-        playerId: signed.player.playerId,
-        playerName: signed.player.displayName,
-        age: signed.player.age,
-        overall: Math.round(signed.player.summaryRatings.overallRating),
-        position: signed.player.positions.primary,
-        role: need,
-        salaryDollars: signed.salaryDollars,
-        years: signed.years,
-        fillKind: 'injury-cover',
-        injuredPlayerId: injury.player.playerId,
-        injuredPlayerName: injury.player.displayName,
-        injuryLabel: injury.label,
-        injuryGamesOut: injury.gamesOut,
-        timeline: plan.timeline,
-        gmPersonality: gm,
-        waivedPlayerName: waivedName,
-        why: `${HOT_SEAT_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gm)}) signs ${signed.player.displayName} as a ${HOT_SEAT_PLAYER_ROLE_LABELS[need]} (fit ${bestFa.score.toFixed(0)}) to replace ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G)${waivedName === null ? '' : `; waives ${waivedName} to open the slot`}`,
-      });
     }
   };
 
@@ -1553,6 +1667,7 @@ export function createHotSeatAiExperiment(
             ? ` [notable${opponentPlayoffContender ? ' / playoff contender' : ''}${teamOnSkid ? ' / 2-game skid' : ''}]`
             : '';
         const opponentName = teamNameOf(state, opponentTeamId);
+        const restWhy = `${HOT_SEAT_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gmOf(state, team.teamId))}): ${target.reason} vs ${opponentName}${heatTag}`;
         log.rests.push({
           kind: target.kind,
           arm: 'living',
@@ -1576,8 +1691,24 @@ export function createHotSeatAiExperiment(
           heat,
           timeline: plan.timeline,
           gmPersonality: gmOf(state, team.teamId),
-          why: `${HOT_SEAT_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gmOf(state, team.teamId))}): ${target.reason} vs ${opponentName}${heatTag}`,
+          why: restWhy,
         });
+        if (target.kind === 'shutdown' || (isStarRest && (marquee || controversy))) {
+          recordLeagueStory(state, {
+            kind: target.kind,
+            slot,
+            teamId: team.teamId,
+            teamName: team.displayName,
+            playerId: target.player.playerId,
+            playerName: target.player.displayName,
+            headline:
+              target.kind === 'shutdown'
+                ? `${target.player.displayName} shut down by ${team.displayName}`
+                : `${target.player.displayName} rests vs ${opponentName}`,
+            detail: restWhy,
+            key: `rest:${team.teamId}:${target.player.playerId}:${slot}`,
+          });
+        }
       }
     }
   };
@@ -1763,20 +1894,42 @@ export function createHotSeatAiExperiment(
         const injury = injuryTradeNeedByTeam.get(buyerId);
         if (injury !== undefined) injuredBuyerNeeds.add(injury.role);
       }
-      const demandStars: Array<{ player: HotSeatPlayer; teamId: string }> = [];
+      const demandStars: Array<{
+        player: HotSeatPlayer;
+        teamId: string;
+        moraleDriven: boolean;
+      }> = [];
       for (const team of state.teams) {
         if (!includeUserTeamAsAi && team.teamId === state.userTeamId) continue;
         if ((teamTradeCounts.get(team.teamId) ?? 0) >= 3) continue;
+        const moraleDemandIds = new Set(
+          evaluateHotSeatMorale(state, team.teamId).publicDemands.map(
+            (assessment) => assessment.playerId,
+          ),
+        );
         for (const player of teamRoster(state, team.teamId)) {
           const isFormalDemand = player.demandStage === 'formal-demand';
           const isPressLeak = player.demandStage === 'press-leak' && player.starPatience <= 22;
-          if (!isFormalDemand && !isPressLeak) continue;
-          if (player.summaryRatings.overallRating < (isFormalDemand ? 78 : 80)) continue;
+          // Locker-room public demands (broken promises, lost role) also
+          // make a player movable, at lower priority and without the
+          // formal-demand acceptance relaxations.
+          const isMoraleDemand =
+            !isFormalDemand &&
+            !isPressLeak &&
+            moraleDemandIds.has(player.playerId) &&
+            player.age <= 33 &&
+            player.summaryRatings.overallRating >= 76;
+          if (!isFormalDemand && !isPressLeak && !isMoraleDemand) continue;
+          if (
+            player.summaryRatings.overallRating < (isFormalDemand ? 78 : isMoraleDemand ? 76 : 80)
+          ) {
+            continue;
+          }
           if (acquiredPlayerIds.has(player.playerId)) continue;
           if (player.contract.noTradeClause === true) continue;
           const health = injuryEntry(state, team.teamId, player.playerId);
           if ((health?.injuryGamesRemaining ?? 0) > 2) continue;
-          demandStars.push({ player, teamId: team.teamId });
+          demandStars.push({ player, teamId: team.teamId, moraleDriven: isMoraleDemand });
         }
       }
       if (sellers.length === 0 && demandStars.length === 0) break;
@@ -1850,6 +2003,7 @@ export function createHotSeatAiExperiment(
       }
       const rankedDemandStars = [...demandStars].sort(
         (left, right) =>
+          Number(left.moraleDriven) - Number(right.moraleDriven) ||
           right.player.summaryRatings.overallRating - left.player.summaryRatings.overallRating ||
           compareIds(left.player.playerId, right.player.playerId),
       );
@@ -1859,8 +2013,8 @@ export function createHotSeatAiExperiment(
         targetCandidates.push({
           seller: sellerPlan,
           player: demand.player,
-          priority: 9 + rng.next() * 1.5,
-          demandDriven: true,
+          priority: demand.moraleDriven ? 6.5 + rng.next() * 1.5 : 9 + rng.next() * 1.5,
+          demandDriven: !demand.moraleDriven,
         });
       }
       targetCandidates.sort(
@@ -2268,7 +2422,10 @@ export function createHotSeatAiExperiment(
       livingAfterSlotTrades(state, slot);
       if (log.trades.length > 0) refreshPlans(state, slot);
       if (!includeUserTeamAsAi && flags.trades) {
-        runProactiveAiTrades(state, slot, { onlyOffers: true });
+        // Living trades execute at checkpoints below; the rumor mill runs
+        // daily so those deals (and plenty of fizzles) have been whispered
+        // about long before they close.
+        runProactiveAiTrades(state, slot, { onlyOffers: true, rumorsOnly: true });
       }
       persistStateSnapshot(state);
     },
@@ -2596,15 +2753,12 @@ export function createHotSeatAiExperiment(
  * In-game living-AI driver: manages the other franchises while the player's
  * team remains user-controlled across standard Hot Seat, Franchise, and
  * Fantasy Draft runs (including legacy saves with no explicit variant).
- * One-season Historical challenges keep canonical AI behavior. State is
- * persisted on `state.livingAi` so reloads resume the same league story.
+ * State is persisted on `state.livingAi` so reloads resume the same league
+ * story.
  */
 export function createHotSeatFranchiseAiDriver(
   initialState: HotSeatState,
 ): HotSeatAiExperimentRuntime | null {
-  if (myNbaRunVariantOf(initialState) === 'historical') {
-    return null;
-  }
   return createHotSeatAiExperiment({
     initialState,
     mode: 'living',

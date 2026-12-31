@@ -10,7 +10,6 @@ export {
   type HotSeatSessionService,
   type HotSeatSnapshot,
   type MyNbaDraftPlayer,
-  type MyNbaHistoricalScenario,
   type MyNbaSaveSummary,
   type MyNbaStartingSeason,
 } from './contract.ts';

@@ -318,15 +318,6 @@ class FakeWorker implements HotSeatWorkerPort {
           variant: 'hot-seat',
         });
         break;
-      case 'historical':
-        built = buildState({
-          runId: request.runId,
-          scenarioId: 'okc-2012',
-          nowIso: request.nowIso,
-          variant: 'historical',
-          headerScenarioId: setup.scenarioId,
-        });
-        break;
     }
     if (this.variantLocation === 'header-only') {
       const rest = { ...built };
@@ -365,18 +356,6 @@ class FakeWorker implements HotSeatWorkerPort {
     ];
   }
 
-  async listHistoricalScenarios() {
-    return [
-      {
-        scenarioId: '1995-96-bulls',
-        seasonKey: seasonKeySchema.parse('1995-96'),
-        teamId: franchiseIdSchema.parse('bulls'),
-        teamName: 'Chicago Bulls',
-        title: '72-One',
-        premise: 'Chase 72 wins.',
-      },
-    ];
-  }
 
   async dispatchCommand(request: HotSeatDispatchRequest): Promise<HotSeatWorkerOutcome> {
     this.dispatchRequests.push(request);
@@ -779,17 +758,22 @@ describe('HotSeatSession', () => {
     expect(franchise.userTeamId).toBe(TEAM_B);
     expect(session.getSnapshot().state?.runId).toBe(franchise.runId);
 
-    const historical = await session.startMyNba(
-      { kind: 'historical', scenarioId: '1995-96-bulls' },
-      '72-One',
+    const fantasy = await session.startMyNba(
+      {
+        kind: 'fantasy-draft',
+        seasonKey: seasonKeySchema.parse('2012-13'),
+        userTeamId: TEAM_A,
+        playerIds: [playerIdSchema.parse('pool-player-1')],
+      },
+      'Dream Team',
     );
-    expect(historical.variant).toBe('historical');
-    expect(session.getSnapshot().state?.runId).toBe(historical.runId);
+    expect(fantasy.variant).toBe('fantasy-draft');
+    expect(session.getSnapshot().state?.runId).toBe(fantasy.runId);
 
     // The first slot survives the second start untouched.
     const slots = await session.listSlots();
     expect(slots).toHaveLength(2);
-    expect(slots.map((slot) => slot.name).sort()).toEqual(['72-One', 'Rebuild']);
+    expect(slots.map((slot) => slot.name).sort()).toEqual(['Dream Team', 'Rebuild']);
     const franchiseSlot = slots.find((slot) => slot.runId === franchise.runId);
     expect(franchiseSlot).toMatchObject({
       kind: 'franchise',
@@ -798,13 +782,12 @@ describe('HotSeatSession', () => {
       isActive: false,
     });
     expect(franchiseSlot?.scenarioId).toBeUndefined();
-    const historicalSlot = slots.find((slot) => slot.runId === historical.runId);
-    expect(historicalSlot).toMatchObject({
-      kind: 'historical',
-      scenarioId: '1995-96-bulls',
+    const fantasySlot = slots.find((slot) => slot.runId === fantasy.runId);
+    expect(fantasySlot).toMatchObject({
+      kind: 'fantasy-draft',
       isActive: true,
     });
-    expect(repository.active?.runId).toBe(historical.runId);
+    expect(repository.active?.runId).toBe(fantasy.runId);
   });
 
   test('startMyNba rejects invalid setups and names without touching the worker or storage', async () => {
@@ -957,9 +940,6 @@ describe('HotSeatSession', () => {
     ]);
     const players = await session.listDraftPlayers('2012-13');
     expect(players[0]).toMatchObject({ playerId: 'pool-2012-13', overall: 88 });
-    const scenarios = await session.listHistoricalScenarios();
-    expect(scenarios[0]?.scenarioId).toBe('1995-96-bulls');
-
     const blankSeason = await session.listDraftPlayers('  ').catch((error: unknown) => error);
     expect((blankSeason as HotSeatServiceError).code).toBe('invalid-command');
 

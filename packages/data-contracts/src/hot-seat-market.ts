@@ -65,6 +65,37 @@ export const hotSeatLeagueTransactionSchema = z.object({
 });
 export type HotSeatLeagueTransaction = z.infer<typeof hotSeatLeagueTransactionSchema>;
 
+/**
+ * A persisted, player-visible beat from the living league: a timeline pivot,
+ * a star rest or veteran shutdown, a midseason signing, or an injury-cover
+ * promotion. The living AI already narrates these into its lab log; storing
+ * the notable ones on state lets the wire surface them so the league reads
+ * as something that happens between the user's games, not just to them.
+ */
+export const HOT_SEAT_LEAGUE_STORY_KINDS = [
+  'timeline-pivot',
+  'rest',
+  'shutdown',
+  'signing',
+  'callup',
+] as const;
+export const hotSeatLeagueStoryKindSchema = z.enum(HOT_SEAT_LEAGUE_STORY_KINDS);
+export type HotSeatLeagueStoryKind = z.infer<typeof hotSeatLeagueStoryKindSchema>;
+
+export const hotSeatLeagueStorySchema = z.object({
+  storyId: z.string().min(1).max(96),
+  seasonKey: seasonKeySchema,
+  slot: z.number().int().min(0).max(82).nullable(),
+  kind: hotSeatLeagueStoryKindSchema,
+  teamId: franchiseIdSchema,
+  teamName: _shortName,
+  playerId: playerIdSchema.nullable(),
+  playerName: _shortName.nullable(),
+  headline: z.string().min(1).max(160),
+  detail: z.string().min(1).max(320),
+});
+export type HotSeatLeagueStory = z.infer<typeof hotSeatLeagueStorySchema>;
+
 export const HOT_SEAT_TRADE_MARKET_WINDOWS = [
   'quiet-early',
   'ramp-up',

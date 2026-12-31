@@ -518,6 +518,7 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     tradeRumors: [],
     incomingTradeOffers: [],
     leagueTransactions: [],
+    leagueStories: [],
     injuryEvents: [],
     healthSettings: input.healthSettings ?? { ...HOT_SEAT_DEFAULT_HEALTH_SETTINGS },
     automation: { ...HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS },

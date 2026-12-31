@@ -19,11 +19,6 @@ export const VARIANT_CARDS: Record<MyNbaKind, VariantCardMeta> = {
     facts: ['4-season clock', 'Owner reviews'],
     stageTitle: 'Take the hot seat',
   },
-  historical: {
-    blurb: 'Replay a real season, change the ending, and grade it against history.',
-    facts: ['One season', 'Graded vs. reality'],
-    stageTitle: 'Rewrite a season',
-  },
   'fantasy-draft': {
     blurb: 'Draft twelve players from one season onto your team and run the year.',
     facts: ['12 picks', 'Ungraded season'],
@@ -34,12 +29,10 @@ export const VARIANT_CARDS: Record<MyNbaKind, VariantCardMeta> = {
 export const STAGE_LABELS: Record<MyNbaKind, string> = {
   franchise: 'Franchise setup',
   'hot-seat': 'Hot Seat setup',
-  historical: 'Historical setup',
   'fantasy-draft': 'Fantasy Draft setup',
 };
 
 export interface MyNbaVariantTeams {
-  historical: MyNbaSetupTeam | null;
   'fantasy-draft': MyNbaSetupTeam | null;
 }
 
@@ -100,7 +93,6 @@ export function slotCountsByKind(
   const counts: Record<MyNbaKind, number> = {
     franchise: 0,
     'hot-seat': 0,
-    historical: 0,
     'fantasy-draft': 0,
   };
   for (const slot of slots) counts[slot.kind] += 1;
@@ -134,8 +126,6 @@ export function featuredTeamFor(
       return sources.franchise;
     case 'hot-seat':
       return sources.hotSeat;
-    case 'historical':
-      return sources.variantTeams.historical;
     case 'fantasy-draft':
       return sources.variantTeams['fantasy-draft'];
   }
@@ -150,8 +140,6 @@ export function featuredDetailFor(
       return 'Ungraded · Your clock';
     case 'hot-seat':
       return scenarioMetaForId(selectedScenarioId)?.subtitle ?? '4-season clock';
-    case 'historical':
-      return 'One-season challenge';
     case 'fantasy-draft':
       return 'Draft your twelve · Ungraded';
   }
@@ -175,11 +163,7 @@ export function teamNameHintForSetup(
   setup: MyNbaSetup,
   variantTeams: MyNbaVariantTeams,
 ): string | undefined {
-  return setup.kind === 'historical'
-    ? variantTeams.historical?.name
-    : setup.kind === 'fantasy-draft'
-      ? variantTeams['fantasy-draft']?.name
-      : undefined;
+  return setup.kind === 'fantasy-draft' ? variantTeams['fantasy-draft']?.name : undefined;
 }
 
 export function withInjuryFrequencyForSetup(

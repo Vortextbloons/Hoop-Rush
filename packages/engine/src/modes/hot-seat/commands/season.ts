@@ -1,5 +1,5 @@
 import { archiveHotSeatSeason } from '../history.ts';
-import { isHistoricalMyNbaRun, isUngradedMyNbaRun } from '../run-variant.ts';
+import { isUngradedMyNbaRun } from '../run-variant.ts';
 import { applyHotSeatPostseasonAssessment, freezeCompletedHotSeatOutcome } from '../seat.ts';
 import { ensureHotSeatDraftStarted } from '../phases/draft.ts';
 import { advanceHotSeatPlayoffs } from '../phases/playoffs.ts';
@@ -99,7 +99,7 @@ export function handleAdvancePlayoffs(
     );
   }
   if (
-    (next.header.scenarioId !== undefined || isHistoricalMyNbaRun(next)) &&
+    next.header.scenarioId !== undefined &&
     assessed.assessment.seasonIndex >= next.header.clockYears
   ) {
     if (!next.history.some((entry) => entry.seasonKey === next.seasonKey)) {

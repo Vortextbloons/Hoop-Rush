@@ -3,7 +3,7 @@ import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { hotSeatStartableScenarioIdSchema } from './hot-seat.ts';
 import { addIssue } from './validation-issue.ts';
 
-export const MYNBA_SETUP_KINDS = ['franchise', 'hot-seat', 'historical', 'fantasy-draft'] as const;
+export const MYNBA_SETUP_KINDS = ['franchise', 'hot-seat', 'fantasy-draft'] as const;
 
 /** Optional injury-frequency preset (0–150, league default 100) seeded at run creation. */
 const injuryFrequencySchema = z.number().int().min(0).max(150).optional();
@@ -26,11 +26,6 @@ export const myNbaSetupSchema = z
       injuryFrequency: injuryFrequencySchema,
     }),
     z.object({
-      kind: z.literal('historical'),
-      scenarioId: z.string().min(1).max(64),
-      injuryFrequency: injuryFrequencySchema,
-    }),
-    z.object({
       kind: z.literal('fantasy-draft'),
       seasonKey: seasonKeySchema,
       userTeamId: franchiseIdSchema,
@@ -49,5 +44,4 @@ export type MyNbaSetup = z.infer<typeof myNbaSetupSchema>;
 export type MyNbaSetupKind = MyNbaSetup['kind'];
 export type MyNbaFranchiseSetup = Extract<MyNbaSetup, { kind: 'franchise' }>;
 export type MyNbaHotSeatSetup = Extract<MyNbaSetup, { kind: 'hot-seat' }>;
-export type MyNbaHistoricalSetup = Extract<MyNbaSetup, { kind: 'historical' }>;
 export type MyNbaFantasyDraftSetup = Extract<MyNbaSetup, { kind: 'fantasy-draft' }>;

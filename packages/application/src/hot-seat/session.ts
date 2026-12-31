@@ -24,7 +24,6 @@ import {
   type HotSeatScenarioRecord,
   type HotSeatSnapshot,
   type MyNbaDraftPlayer,
-  type MyNbaHistoricalScenario,
   type MyNbaSaveSummary,
   type MyNbaStartingSeason,
 } from './contract.ts';
@@ -169,10 +168,6 @@ function assertCreatedMyNbaState(state: HotSeatState, setup: MyNbaSetup, runId: 
       break;
     case 'hot-seat':
       if (state.header.scenarioId !== setup.scenarioId) throw mismatch();
-      break;
-    case 'historical':
-      // Variant/run identity checks above are authoritative; the historical
-      // builder owns how (or whether) it records its scenario id on the header.
       break;
   }
 }
@@ -548,16 +543,6 @@ export class HotSeatSession {
       return players;
     } catch (error) {
       throw workerError(error, 'hot seat worker failed to list draft players');
-    }
-  }
-
-  async listHistoricalScenarios(): Promise<MyNbaHistoricalScenario[]> {
-    try {
-      const scenarios = await this.worker.listHistoricalScenarios();
-      if (!Array.isArray(scenarios)) throw new Error('worker returned a non-list scenario shelf');
-      return scenarios;
-    } catch (error) {
-      throw workerError(error, 'hot seat worker failed to list historical seasons');
     }
   }
 

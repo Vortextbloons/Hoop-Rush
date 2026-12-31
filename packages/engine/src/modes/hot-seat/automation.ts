@@ -16,7 +16,6 @@ import {
 } from './phases/draft.ts';
 import { advanceHotSeatProgression } from './phases/progression.ts';
 import { advanceHotSeatNextSeason } from './phases/next-season.ts';
-import { isHistoricalMyNbaRun } from './run-variant.ts';
 import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
 import { autoDeclineIncomingOffers } from './trade-desk.ts';
 import { hotSeatPendingIncomingOffers } from './trade-offers.ts';
@@ -122,7 +121,7 @@ export function applyHotSeatStaffAutomation(
         settings.offseasonFreeAgency ||
         settings.autoCompleteOffseason ||
         settings.autoProgression ||
-        (settings.autoNextSeason && !isHistoricalMyNbaRun(state));
+        settings.autoNextSeason;
       if (state.offseason === null) {
         if (!wantsOffseasonStart) continue;
         startHotSeatOffseason(state);
@@ -202,7 +201,7 @@ export function applyHotSeatStaffAutomation(
         continue;
       }
     } else if (state.phase === 'next-season-setup') {
-      if (settings.autoNextSeason && !isHistoricalMyNbaRun(state)) {
+      if (settings.autoNextSeason) {
         const result = advanceHotSeatNextSeason(state);
         notes.push(
           result.completed

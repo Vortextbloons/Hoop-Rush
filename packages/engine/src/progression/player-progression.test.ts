@@ -362,6 +362,53 @@ describe('young-player development pace', () => {
     }
   });
 
+  it('varies development by player: temperament spread and late-bloomer timing', () => {
+    const temperaments: number[] = [];
+    for (let index = 0; index < 100; index += 1) {
+      const profile = resolveCareerTrajectoryProfile(
+        seedOf(`temperament-${String(index)}`),
+        'p-hidden',
+        'Steady',
+      );
+      temperaments.push(profile.growthTemperament);
+      expect(profile.growthTemperament).toBeGreaterThanOrEqual(0.78);
+      expect(profile.growthTemperament).toBeLessThanOrEqual(1.22);
+    }
+    const temperamentMean =
+      temperaments.reduce((sum, value) => sum + value, 0) / temperaments.length;
+    expect(temperamentMean).toBeGreaterThanOrEqual(0.95);
+    expect(temperamentMean).toBeLessThanOrEqual(1.05);
+
+    const gainsOf = (trajectory: 'Steady' | 'Late Bloomer', years: number): number[] =>
+      Array.from({ length: 48 }, (_, index) => {
+        const result = simulatePlayerProgression({
+          seed: seedOf(`variance-timing-${String(index)}`),
+          years,
+          player: prospect({
+            age: 19,
+            minutesPerGame: 28,
+            trajectory,
+            potentialOverall: 86,
+          }),
+        });
+        return (result.rows[years]?.overall ?? 0) - (result.rows[0]?.overall ?? 0);
+      });
+    const meanOf = (values: readonly number[]): number =>
+      values.reduce((sum, value) => sum + value, 0) / values.length;
+    const steadyAge22 = gainsOf('Steady', 3);
+    const lateAge22 = gainsOf('Late Bloomer', 3);
+    // Late bloomers visibly lag at 22, then catch up by 29.
+    expect(meanOf(lateAge22)).toBeLessThanOrEqual(meanOf(steadyAge22) - 2);
+    expect(meanOf(gainsOf('Late Bloomer', 10))).toBeGreaterThanOrEqual(
+      meanOf(gainsOf('Steady', 10)) - 1,
+    );
+    // Same-trajectory players spread out mid-development (P90-P10 at 23).
+    const sorted = [...gainsOf('Steady', 4)].sort((a, b) => a - b);
+    const p10 = sorted[Math.floor(sorted.length * 0.1)] ?? 0;
+    const p90 = sorted[Math.floor(sorted.length * 0.9)] ?? 0;
+    expect(p90 - p10).toBeGreaterThanOrEqual(2);
+  });
+
   it('lets young players exceed seeded potential rarely, by a couple points at most', () => {
     let exceeded = 0;
     let maxOver = 0;

@@ -452,7 +452,9 @@ export function buildScenarioCustomUserRoster(input: {
         age: 23 + draw.nextInt(0, 10),
         primaryPosition: primary,
         playablePositions: [primary, adjacent],
-        overall: spec.overallTarget + draw.nextInt(-1, 2),
+        // The factory's summary sits ~2 points over its input target, so
+        // dock the draw to land custom-spec summaries on the target.
+        overall: spec.overallTarget - 2 + draw.nextInt(-1, 2),
         seed: hotSeatReplacementSeed(runSeed, seasonYear, teamId, slot),
         trajectorySeed: hotSeatProgressionCareerSeed(runSeed, playerId),
         contract: {

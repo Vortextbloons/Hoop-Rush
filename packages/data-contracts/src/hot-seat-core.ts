@@ -54,7 +54,7 @@ export const hotSeatStartableScenarioIdSchema = z.enum(HOT_SEAT_STARTABLE_SCENAR
 export type HotSeatStartableScenarioId = z.infer<typeof hotSeatStartableScenarioIdSchema>;
 
 /** Starting conditions a MyNBA run keeps after creation. */
-export const MYNBA_RUN_VARIANTS = ['franchise', 'hot-seat', 'historical', 'fantasy-draft'] as const;
+export const MYNBA_RUN_VARIANTS = ['franchise', 'hot-seat', 'fantasy-draft'] as const;
 export const myNbaRunVariantSchema = z.enum(MYNBA_RUN_VARIANTS);
 export type MyNbaRunVariant = z.infer<typeof myNbaRunVariantSchema>;
 

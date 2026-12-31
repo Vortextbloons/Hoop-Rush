@@ -18,7 +18,3 @@ export function isUngradedMyNbaRun(state: Pick<HotSeatState, 'variant'>): boolea
 }
 
 export const isEndlessMyNbaRun = isUngradedMyNbaRun;
-
-export function isHistoricalMyNbaRun(state: Pick<HotSeatState, 'variant'>): boolean {
-  return myNbaRunVariantOf(state) === 'historical';
-}

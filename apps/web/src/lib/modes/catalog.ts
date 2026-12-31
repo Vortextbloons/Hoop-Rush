@@ -14,14 +14,14 @@ export const modeCatalog: readonly ModeDefinition[] = [
     id: 'mynba',
     label: FRANCHISE_UNIVERSE_NAME,
     description:
-      'Your franchise universe: run any team in any season, survive the Hot Seat clock, replay history, or draft a fantasy roster — each save lives in its own slot.',
+      'Your franchise universe: run any team in any season, survive the Hot Seat clock, or draft a fantasy roster — each save lives in its own slot.',
     discovery: {
       homeOrder: 0,
       navigationOrder: 0,
       cta: `Enter ${FRANCHISE_UNIVERSE_NAME}`,
       artwork: 'images/modes/hot-seat.png',
       heroArtwork: 'images/heroes/mynba.jpg',
-      highlights: ['Franchise', 'Hot Seat', 'Historical', 'Fantasy Draft'],
+      highlights: ['Franchise', 'Hot Seat', 'Fantasy Draft'],
     },
     solo: {
       href: '/mynba',

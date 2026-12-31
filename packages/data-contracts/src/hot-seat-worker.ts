@@ -61,8 +61,6 @@ const workerBase = z.object({
   requestId: boundedRequestId,
   catalogUrl: assetUrl,
   manifestUrl: assetUrl,
-  /** Rewrite catalog asset, loaded only for historical MyNBA starts/lists. */
-  rewriteCatalogUrl: assetUrl.optional(),
 });
 
 export const hotSeatCreateMyNbaRunRequestSchema = workerBase.extend({
@@ -85,13 +83,6 @@ export const hotSeatDraftPlayersRequestSchema = workerBase.extend({
   seasonKey: seasonKeySchema,
 });
 export type HotSeatDraftPlayersQuery = z.infer<typeof hotSeatDraftPlayersRequestSchema>;
-
-export const hotSeatHistoricalScenariosRequestSchema = workerBase.extend({
-  type: z.literal('hot-seat-historical-scenarios-query'),
-});
-export type HotSeatHistoricalScenariosQuery = z.infer<
-  typeof hotSeatHistoricalScenariosRequestSchema
->;
 
 export const hotSeatWarmRequestSchema = workerBase.extend({
   type: z.literal('hot-seat-warm'),
@@ -198,7 +189,6 @@ export const hotSeatWorkerRequestSchema = z.discriminatedUnion('type', [
   hotSeatCreateMyNbaRunRequestSchema,
   hotSeatStartingSeasonsRequestSchema,
   hotSeatDraftPlayersRequestSchema,
-  hotSeatHistoricalScenariosRequestSchema,
   hotSeatWarmRequestSchema,
   hotSeatDispatchRequestSchema,
   hotSeatDraftBoardQuerySchema,
@@ -395,19 +385,6 @@ export const hotSeatDraftPlayerViewSchema = z.object({
 });
 export type HotSeatDraftPlayerView = z.infer<typeof hotSeatDraftPlayerViewSchema>;
 
-/** One historical (Rewrite) season choice for the MyNBA setup shelf. */
-export const hotSeatHistoricalScenarioSummarySchema = z.object({
-  scenarioId: z.string().min(1).max(64),
-  seasonKey: seasonKeySchema,
-  teamId: franchiseIdSchema,
-  teamName: z.string().min(1).max(96),
-  title: z.string().min(1).max(128),
-  premise: z.string().min(1).max(512),
-});
-export type HotSeatHistoricalScenarioSummary = z.infer<
-  typeof hotSeatHistoricalScenarioSummarySchema
->;
-
 const responseBase = z.object({
   schemaVersion: z.literal(HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION),
   requestId: boundedRequestId,
@@ -457,9 +434,6 @@ export const hotSeatWorkerMessageSchema = z.discriminatedUnion('type', [
   }),
   queryResponse('hot-seat-draft-players', {
     players: z.array(hotSeatDraftPlayerViewSchema).max(1000),
-  }),
-  queryResponse('hot-seat-historical-scenarios', {
-    scenarios: z.array(hotSeatHistoricalScenarioSummarySchema).max(64),
   }),
   queryResponse('hot-seat-error', {
     code: z.enum(['cancelled', 'invalid-query', 'assets-unavailable', 'internal']),

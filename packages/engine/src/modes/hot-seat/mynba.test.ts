@@ -15,7 +15,6 @@ import {
   type HotSeatState,
   type MyNbaSetup,
   type Position,
-  type RewriteCatalog,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
@@ -129,55 +128,6 @@ function buildCatalog(): HotSeatHistoricalCatalog {
       },
     ],
   };
-}
-
-function buildRewriteCatalog(catalog: HotSeatHistoricalCatalog): RewriteCatalog {
-  const season = catalog.seasons[0];
-  if (season === undefined) throw new Error('missing fixture season');
-  return {
-    catalogVersion: 'rewrite-fixture-v1',
-    dataVersion: 'test',
-    scenarios: [
-      {
-        id: '1985-86-celtics',
-        seasonKey: season.seasonKey,
-        teamId: franchiseIdSchema.parse('celtics'),
-        teamName: 'celtics display',
-        abbreviation: 'BOS',
-        conference: 'east',
-        colors: { primary: '#007a33', secondary: '#ffffff' },
-        coachName: 'Fixture Coach',
-        nativeSystem: 'Pace and Space',
-        characterName: 'Fixture GM',
-        characterNote: 'Fixture note',
-        directiveTitle: 'Win the title',
-        directiveDescription: 'Match the real championship.',
-        benchmarkSummary: 'Fixture benchmark',
-        realWins: 60,
-        realLosses: 22,
-        realPlayoffWins: 12,
-        realPlayoffLosses: 4,
-        realPlayoffPointDifferential: 84,
-        realPlayoffFinish: 'champion',
-        realChampion: true,
-        fidelityMarginWins: 4,
-        realStar: {
-          playerId: 'p-bos-player-1',
-          displayName: 'BOS Player 1',
-          ppg: 20,
-          rpg: 5,
-          apg: 4,
-        },
-        teams: season.teams.map((team) => ({
-          teamId: team.teamId,
-          displayName: team.displayName,
-          abbreviation: team.abbreviation,
-          conference: team.conference,
-          roster: team.roster,
-        })),
-      },
-    ],
-  } as unknown as RewriteCatalog;
 }
 
 function command(state: HotSeatState, payload: Record<string, unknown>): HotSeatCommand {
@@ -403,42 +353,6 @@ describe('MyNBA setup', () => {
         ],
       },
     ]);
-  });
-
-  test('historical delegate builds a one-season run from the Rewrite catalog', () => {
-    const rewriteCatalog = buildRewriteCatalog(catalog);
-    const state = createMyNbaState({
-      setup: setupOf({ kind: 'historical', scenarioId: '1985-86-celtics' }),
-      catalog,
-      rewriteCatalog,
-      runId: 'run-historical',
-      runSeed: RUN_SEED,
-      nowIso: NOW,
-    });
-    expect(state.variant).toBe('historical');
-    expect(state.header.clockYears).toBe(1);
-    expect(state.header.scenarioId).toBe('1985-86-celtics');
-    expect(state.userTeamId).toBe(franchiseIdSchema.parse('celtics'));
-    expect(isUngradedMyNbaRun(state)).toBe(false);
-    expect(state.status).toBe('active');
-    expect(hotSeatStateSchema.parse(state)).toEqual(state);
-
-    synthesizeCompletedRegularSeason(state, { wins: 61, label: 'historical' });
-    const played = applyHotSeatCommand(
-      state,
-      command(state, { type: 'advance-hot-seat-playoffs', finish: true }),
-      environment(catalog),
-    );
-    expect(played.result.status).toBe('accepted');
-    const completed = played.state;
-    expect(completed.status).toBe('completed');
-    expect(completed.phase).toBe('lottery-and-draft');
-    expect(completed.frozenOutcome?.kind).toBe('completed');
-    expect(completed.frozenOutcome?.scoredSeasons).toHaveLength(1);
-    expect(String(completed.frozenOutcome?.scoredSeasons[0])).toBe('2012-13');
-    expect(completed.history).toHaveLength(1);
-    expect(completed.seatAssessments).toHaveLength(1);
-    expect(hotSeatStateSchema.parse(completed)).toEqual(completed);
   });
 
   test('fantasy-draft delegate builds a legal ungraded run', () => {

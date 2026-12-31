@@ -189,6 +189,45 @@ describe('in-game living AI', () => {
     });
   }
 
+  test('living stories and rumors persist identically across reload resume', () => {
+    const continuous = buildLeague('franchise');
+    const reloaded = buildLeague('franchise');
+    let continuousState = advanceOneSlot(continuous, 101);
+    let reloadedState = advanceOneSlot(reloaded, 1);
+    const injectStarInjury = (state: HotSeatState): void => {
+      const oppTop = [...state.players]
+        .filter((player) => player.teamId === OPP_TEAM)
+        .sort(
+          (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating,
+        )[0];
+      if (oppTop === undefined) throw new Error('missing opponent top player');
+      const teamHealth = state.season.health[OPP_TEAM];
+      if (teamHealth === undefined) throw new Error('missing opponent health');
+      const entry = teamHealth.players[oppTop.playerId] ?? {
+        playerId: oppTop.playerId,
+        fatigue: 10,
+        injuryGamesRemaining: 0,
+        injuryLabel: null,
+        gamesMissed: 0,
+        totalMinutes: 0,
+        gamesPlayed: 0,
+      };
+      entry.injuryGamesRemaining = 20;
+      entry.injuryLabel = 'Sprained ankle';
+      teamHealth.players[oppTop.playerId] = entry;
+    };
+    injectStarInjury(continuousState);
+    injectStarInjury(reloadedState);
+    for (let slot = 2; slot <= 40; slot += 1) {
+      continuousState = advanceOneSlot(continuousState, 100 + slot);
+      reloadedState = advanceOneSlot(reloadedState, slot);
+    }
+    expect(continuousState.leagueStories.length).toBeGreaterThan(0);
+    expect(reloadedState.leagueStories).toEqual(continuousState.leagueStories);
+    expect(continuousState.tradeRumors.length).toBeGreaterThan(0);
+    expect(reloadedState.tradeRumors).toEqual(continuousState.tradeRumors);
+  });
+
   test('keeps historical challenges free of living-AI plans', () => {
     const initial = buildLeague('historical');
     expect(createHotSeatFranchiseAiDriver(initial)).toBeNull();

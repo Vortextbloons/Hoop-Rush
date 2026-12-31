@@ -8,7 +8,6 @@
     Clock3,
     Dices,
     Flame,
-    History,
     Layers3,
     Search,
     ShieldCheck,
@@ -40,7 +39,6 @@
     franchiseTeamNickname,
     franchiseTeamVars,
   } from './franchise-team-style.js';
-  import HistoricalSetup from './HistoricalSetup.svelte';
   import MyNbaSaveList from './MyNbaSaveList.svelte';
   import {
     canStartFranchiseRun,
@@ -99,9 +97,9 @@
   let userTeamId = $state('');
   let teamQuery = $state('');
 
-  // The embedded Historical and Fantasy setups report their current team so
-  // the hero spotlight follows whichever path the player is exploring.
-  let variantTeams = $state<MyNbaVariantTeams>({ historical: null, 'fantasy-draft': null });
+  // The embedded Fantasy setup reports its current team so the hero
+  // spotlight follows whichever path the player is exploring.
+  let variantTeams = $state<MyNbaVariantTeams>({ 'fantasy-draft': null });
 
   const teams = $derived(teamsForSeason(seasons, seasonKey));
   const selectedTeam = $derived(selectedTeamFor(teams, userTeamId));
@@ -149,18 +147,9 @@
     return franchiseTeamNickname(name);
   }
 
-  function setVariantTeam(slot: 'historical' | 'fantasy-draft', team: MyNbaSetupTeam | null): void {
-    const current = variantTeams[slot];
-    if (sameMyNbaSetupTeam(current, team)) return;
-    variantTeams = { ...variantTeams, [slot]: team };
-  }
-
-  function handleHistoricalTeamChange(team: MyNbaSetupTeam | null): void {
-    setVariantTeam('historical', team);
-  }
-
   function handleFantasyTeamChange(team: MyNbaSetupTeam | null): void {
-    setVariantTeam('fantasy-draft', team);
+    if (sameMyNbaSetupTeam(variantTeams['fantasy-draft'], team)) return;
+    variantTeams = { ...variantTeams, 'fantasy-draft': team };
   }
 
   function selectVariant(next: MyNbaKind): void {
@@ -240,8 +229,6 @@
     <Building2 {size} aria-hidden="true" />
   {:else if kind === 'hot-seat'}
     <Flame {size} aria-hidden="true" />
-  {:else if kind === 'historical'}
-    <History {size} aria-hidden="true" />
   {:else}
     <Dices {size} aria-hidden="true" />
   {/if}
@@ -270,7 +257,7 @@
           Hoop Rush
         </span>
         <span class="fu-hero-mark inline-flex items-center hs-type-label font-bold uppercase"
-          >4 ways to play</span
+          >3 ways to play</span
         >
       </div>
       <h1
@@ -280,12 +267,12 @@
         {FRANCHISE_UNIVERSE_NAME}
       </h1>
       <p class="fu-hero-lede">
-        Pick any era. Take any team. Build the front office, survive the hot seat, rewrite history,
-        or draft a dream roster — every run gets its own save slot.
+        Pick any era. Take any team. Build the front office, survive the hot seat, or draft a
+        dream roster — every run gets its own save slot.
       </p>
       <ul class="fu-hero-pills" aria-label="Franchise Universe at a glance">
         <li><Users size={14} aria-hidden="true" /> 30 franchises</li>
-        <li><Layers3 size={14} aria-hidden="true" /> 4 game styles</li>
+        <li><Layers3 size={14} aria-hidden="true" /> 3 game styles</li>
         <li><ShieldCheck size={14} aria-hidden="true" /> Every run gets its own slot</li>
       </ul>
     </div>
@@ -361,14 +348,14 @@
           id="fu-variants-heading"
           class="fu-section-title text-[var(--hs-ink)] font-display font-extrabold uppercase"
         >
-          Four ways to run a franchise
+          Three ways to run a franchise
         </h2>
       </div>
       <span class="fu-section-note text-[var(--hs-dim)] hs-type-ui"
         >Switch anytime — saved runs stay untouched.</span
       >
     </div>
-    <CardGrid columns={4} mobile={1} gap="sm">
+    <CardGrid columns={3} mobile={1} gap="sm">
       {#each MYNBA_KINDS as kind (kind)}
         {@const meta = VARIANT_CARDS[kind]}
         {@const count = slotCountByKind[kind]}
@@ -683,12 +670,6 @@
             )}
           onResume={() => {}}
           onOpenFrozenReport={() => {}}
-        />
-      {:else if variant === 'historical'}
-        <HistoricalSetup
-          {controller}
-          onstart={startFromSetupComponent}
-          onteamchange={handleHistoricalTeamChange}
         />
       {:else}
         <FantasyDraftSetup
@@ -1088,12 +1069,6 @@
     color: #ff9c6f;
   }
 
-  .fu-variant-slot[data-kind='historical'] :global(.ui-mode-card-icon) {
-    border-color: rgb(143 203 255 / 0.22);
-    background: rgb(143 203 255 / 0.1);
-    color: #8fcbff;
-  }
-
   .fu-variant-slot[data-kind='fantasy-draft'] :global(.ui-mode-card-icon) {
     border-color: rgb(201 173 255 / 0.22);
     background: rgb(201 173 255 / 0.1);
@@ -1197,10 +1172,6 @@
 
   .fu-stage[data-variant='hot-seat'] {
     --fu-accent: #ff9c6f;
-  }
-
-  .fu-stage[data-variant='historical'] {
-    --fu-accent: #8fcbff;
   }
 
   .fu-stage[data-variant='fantasy-draft'] {

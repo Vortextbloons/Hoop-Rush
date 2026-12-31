@@ -11,7 +11,7 @@
   <title>{FRANCHISE_UNIVERSE_NAME} · Hoop Rush</title>
   <meta
     name="description"
-    content="Your franchise universe: Franchise, Hot Seat, Historical, and Fantasy Draft saves — each in its own slot."
+    content="Your franchise universe: Franchise, Hot Seat, and Fantasy Draft saves — each in its own slot."
   />
 </svelte:head>
 

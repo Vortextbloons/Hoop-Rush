@@ -19,6 +19,12 @@ export interface CareerTrajectoryProfile {
   peakStartAge: number;
   /** Age the plateau ends and steady decline begins (2K-style peak end). */
   peakEndAge: number;
+  /**
+   * Persistent per-player development speed (seeded, ~0.78-1.22, mean 1):
+   * two same-trajectory, same-minutes players still arrive at different
+   * times and heights instead of landing on the same curve.
+   */
+  growthTemperament: number;
 }
 
 function peakAgesFor(
@@ -55,6 +61,8 @@ export function resolveCareerTrajectoryProfile(
   trajectory: ProgressionTrajectory,
 ): CareerTrajectoryProfile {
   const peakRng = createRng(`${seed}/progression/${playerId}/peak-ages`);
+  const temperamentRng = createRng(`${seed}/progression/${playerId}/temperament`);
+  const growthTemperament = 0.78 + (temperamentRng.next() + temperamentRng.next()) * 0.22;
   switch (trajectory) {
     case 'Prodigy':
       return {
@@ -66,6 +74,7 @@ export function resolveCareerTrajectoryProfile(
         varianceMultiplier: 0.75,
         longevityYears: 0,
         reinventionMultiplier: 0.95,
+        growthTemperament,
         ...peakAgesFor(peakRng, [24, 26], [30, 33]),
       };
     case 'Steady':
@@ -78,6 +87,7 @@ export function resolveCareerTrajectoryProfile(
         varianceMultiplier: 0.7,
         longevityYears: 0,
         reinventionMultiplier: 1,
+        growthTemperament,
         ...peakAgesFor(peakRng, [25, 27], [30, 32]),
       };
     case 'Late Bloomer':
@@ -90,6 +100,7 @@ export function resolveCareerTrajectoryProfile(
         varianceMultiplier: 0.9,
         longevityYears: 1,
         reinventionMultiplier: 1,
+        growthTemperament,
         ...peakAgesFor(peakRng, [27, 29], [31, 34]),
       };
     case 'Boom-or-Bust': {
@@ -105,6 +116,7 @@ export function resolveCareerTrajectoryProfile(
             varianceMultiplier: 1.7,
             longevityYears: 0,
             reinventionMultiplier: 1,
+            growthTemperament,
             ...peakAgesFor(peakRng, [26, 28], [30, 33]),
           }
         : {
@@ -116,6 +128,7 @@ export function resolveCareerTrajectoryProfile(
             varianceMultiplier: 1.35,
             longevityYears: 0,
             reinventionMultiplier: 1,
+            growthTemperament,
             ...peakAgesFor(peakRng, [23, 25], [27, 30]),
           };
     }
@@ -129,6 +142,7 @@ export function resolveCareerTrajectoryProfile(
         varianceMultiplier: 0.65,
         longevityYears: 3,
         reinventionMultiplier: 0.8,
+        growthTemperament,
         ...peakAgesFor(peakRng, [26, 28], [34, 38]),
       };
   }
@@ -139,8 +153,11 @@ export function trajectoryGrowthMultiplier(
   targetAge: number,
 ): number {
   if (profile.trajectory === 'Late Bloomer') {
-    if (targetAge <= 23) return profile.growthMultiplier * 0.7;
-    if (targetAge <= 29) return profile.growthMultiplier * 1.55;
+    // Genuine late bloomers lag peers through 22, then surge 24-29 — the
+    // lag/surge gap is wider than the other trajectories' timing shifts.
+    if (targetAge <= 22) return profile.growthMultiplier * 0.55;
+    if (targetAge <= 23) return profile.growthMultiplier * 0.75;
+    if (targetAge <= 29) return profile.growthMultiplier * 1.8;
   }
   return profile.growthMultiplier;
 }
