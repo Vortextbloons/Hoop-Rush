@@ -228,6 +228,8 @@ export const universePlayerSchema = z.object({
   isRookie: z.boolean(),
   draftYear: z.number().int().min(1900).max(2100).nullable(),
   trajectory: progressionTrajectorySchema,
+  /** Destiny-seeded Boom-or-Bust outcome; absent = legacy seeded coin flip. */
+  boomOrBustOutcome: boomOrBustOutcomeSchema.optional(),
   peakOverall: z.number().min(0).max(100),
   potentialOverall: z.number().min(0).max(100),
   /** Per-offseason rating snapshots, oldest first; absent until first progression. */

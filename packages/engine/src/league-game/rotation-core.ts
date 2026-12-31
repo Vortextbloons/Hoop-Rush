@@ -48,6 +48,16 @@ export const FULL_COURT_MODERN_TS_PCT = 0.5609;
 export function fullCourtEraMarginScale(input: { readonly pace: number; readonly leagueTsPct: number }): number {
   return clamp((input.leagueTsPct / FULL_COURT_MODERN_TS_PCT) * Math.sqrt(input.pace / FULL_COURT_MODERN_PACE), 0.7, 1.15);
 }
+// Home-court edge by era: pre-3-point eras converted home/make edges into
+// larger margins (travel, shooting variance was lower), so the fixed modern
+// make bonus scales up as the league 3P rate falls toward zero.
+export const FULL_COURT_MODERN_3P_RATE = 0.4036;
+export const FULL_COURT_HOME_COURT_MAX_ERA_SCALE = 1.3;
+
+export function fullCourtEraHomeCourtScale(input: { readonly league3PARate: number }): number {
+  const deficit = clamp((FULL_COURT_MODERN_3P_RATE - input.league3PARate) / FULL_COURT_MODERN_3P_RATE, 0, 1);
+  return 1 + (FULL_COURT_HOME_COURT_MAX_ERA_SCALE - 1) * deficit;
+}
 export const FULL_COURT_CLOSING_MIN_ENERGY = FULL_COURT_TIRED_ENERGY;
 
 export const FULL_COURT_PACE_DEVIATION_SECONDS = 150;

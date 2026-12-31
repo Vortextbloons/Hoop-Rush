@@ -33,6 +33,7 @@ import {
   type UniverseCommandEnvironment,
   type UniverseInitialTeam,
 } from './index.ts';
+import { ensureHealthForRoster } from './phases/game-sim.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -87,7 +88,7 @@ function buildLeague(input: { readonly variant?: UniverseState['variant'] } = {}
       );
     }
   }
-  return createUniverseBaseState({
+  const state = createUniverseBaseState({
     runId: 'hot-seat-automation-test',
     runSeed: RUN_SEED,
     nowIso: NOW,
@@ -97,6 +98,9 @@ function buildLeague(input: { readonly variant?: UniverseState['variant'] } = {}
     teams,
     players,
   });
+  // Health records are lazy now; materialize them like the first game sim does.
+  ensureHealthForRoster(state);
+  return state;
 }
 
 let commandCounter = 0;

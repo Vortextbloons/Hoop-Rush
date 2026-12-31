@@ -26,7 +26,7 @@ import {
   sampleUniverseInjury,
   type UniverseCommandEnvironment,
 } from './index.ts';
-import { scheduleForState, simulateUniverseGame } from './phases/game-sim.ts';
+import { ensureHealthForRoster, scheduleForState, simulateUniverseGame } from './phases/game-sim.ts';
 import { advanceUniverseProgression } from './phases/progression.ts';
 import { applyPermanentInjuryWear, carryOverUniverseHealthForNewSeason } from './health.ts';
 import { buildProspectIdentity } from './prospect-identity.ts';
@@ -90,7 +90,7 @@ function buildLeague(): UniverseState {
       );
     }
   }
-  return createUniverseBaseState({
+  const state = createUniverseBaseState({
     runId: 'hot-seat-health-test',
     runSeed: RUN_SEED,
     nowIso: NOW,
@@ -100,6 +100,9 @@ function buildLeague(): UniverseState {
     teams,
     players,
   });
+  // Health records are lazy now; materialize them like the first game sim does.
+  ensureHealthForRoster(state);
+  return state;
 }
 
 const ENV: UniverseCommandEnvironment = { nowIso: NOW, profile: DEFAULT_ERA_SIM_PROFILE, context: createEngineContext() };

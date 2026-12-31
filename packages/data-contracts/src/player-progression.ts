@@ -11,6 +11,9 @@ export const PROGRESSION_TRAJECTORIES = ['Prodigy', 'Steady', 'Late Bloomer', 'B
 export const progressionTrajectorySchema = z.enum(PROGRESSION_TRAJECTORIES);
 export type ProgressionTrajectory = z.infer<typeof progressionTrajectorySchema>;
 
+export const boomOrBustOutcomeSchema = z.enum(['boom', 'bust']);
+export type BoomOrBustOutcome = z.infer<typeof boomOrBustOutcomeSchema>;
+
 export const progressionMentorshipSchema = z.enum(['none', 'standard', 'elite']);
 export type ProgressionMentorship = z.infer<typeof progressionMentorshipSchema>;
 
@@ -62,6 +65,7 @@ export const progressionPlayerInputSchema = z
     minutesPerGame: z.number().min(0).max(48),
     mentorship: progressionMentorshipSchema.optional(),
     trajectory: progressionTrajectorySchema.optional(),
+    boomOrBustOutcome: boomOrBustOutcomeSchema.optional(),
     role: progressionRoleSchema.optional(),
     peakOverall: z.number().min(0).max(100).optional(),
     potentialOverall: z.number().min(0).max(100).optional(),

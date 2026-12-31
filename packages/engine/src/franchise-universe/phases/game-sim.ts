@@ -492,41 +492,43 @@ function recoverBeforeTipoff(state: UniverseState, teamId: string, dayOffset: nu
   return gapDays;
 }
 
-function ensurePlayerStats(rows: UniversePlayerSeasonStats[], playerId: PlayerId, teamId: FranchiseId): UniversePlayerSeasonStats {
-  let entry = rows.find((row) => row.playerId === playerId);
-  if (entry === undefined) {
-    entry = {
-      playerId,
-      teamId,
-      gamesPlayed: 0,
-      starts: 0,
-      seconds: 0,
-      points: 0,
-      rebounds: 0,
-      offRebounds: 0,
-      assists: 0,
-      steals: 0,
-      blocks: 0,
-      turnovers: 0,
-      fouls: 0,
-      fgm: 0,
-      fga: 0,
-      tpm: 0,
-      tpa: 0,
-      ftm: 0,
-      fta: 0,
-    };
-    rows.push(entry);
-  }
-  return entry;
+function blankPlayerStats(playerId: PlayerId, teamId: FranchiseId): UniversePlayerSeasonStats {
+  return {
+    playerId,
+    teamId,
+    gamesPlayed: 0,
+    starts: 0,
+    seconds: 0,
+    points: 0,
+    rebounds: 0,
+    offRebounds: 0,
+    assists: 0,
+    steals: 0,
+    blocks: 0,
+    turnovers: 0,
+    fouls: 0,
+    fgm: 0,
+    fga: 0,
+    tpm: 0,
+    tpa: 0,
+    ftm: 0,
+    fta: 0,
+  };
 }
 
 function accumulateBoxStats(rows: UniversePlayerSeasonStats[], result: LeagueGameResult): void {
+  const byPlayer = new Map(rows.map((row) => [row.playerId, row]));
   for (const box of [result.home, result.away]) {
     const teamId = box.teamId as FranchiseId;
     for (const line of box.players) {
       if (line.seconds <= 0) continue;
-      const stats = ensurePlayerStats(rows, line.playerId as PlayerId, teamId);
+      const playerId = line.playerId as PlayerId;
+      let stats = byPlayer.get(playerId);
+      if (stats === undefined) {
+        stats = blankPlayerStats(playerId, teamId);
+        byPlayer.set(playerId, stats);
+        rows.push(stats);
+      }
       stats.teamId = teamId;
       stats.gamesPlayed += 1;
       if (line.started) stats.starts += 1;

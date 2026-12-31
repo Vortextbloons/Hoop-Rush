@@ -43,10 +43,12 @@ function fnv(s: string): string {
 if (mode === 'hash') {
   const exp = createUniverseRuntimeDriver(state);
   const t0 = performance.now();
-  advanceUniverseRegular(state, 10, profile, context, { experiment: exp });
+  for (let s = 0; s < 10; s++) {
+    advanceUniverseRegular(state, 1, profile, context, { experiment: exp });
+    console.log(`slot ${s + 1} games=${fnv(JSON.stringify(state.season.games))} players=${fnv(JSON.stringify(state.players))}`);
+  }
   const ms = performance.now() - t0;
-  console.log(`advance10 ${ms.toFixed(0)}ms hash=${fnv(JSON.stringify(state))}`);
-  console.log(`games hash=${fnv(JSON.stringify(state.season.games))} players hash=${fnv(JSON.stringify(state.players))}`);
+  console.log(`advance10x1 ${ms.toFixed(0)}ms hash=${fnv(JSON.stringify(state))}`);
   console.log(`offers=${state.incomingTradeOffers.length} rumors=${state.tradeRumors.length} txns=${state.leagueTransactions.length}`);
 } else if (mode === 'index') {
   time('toTradeLeagueIndex', 10, () => {

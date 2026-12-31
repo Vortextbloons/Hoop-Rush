@@ -8,6 +8,11 @@ export const UNIVERSE_SETUP_KINDS = ['franchise', 'hot-seat', 'fantasy-draft'] a
 /** Optional injury-frequency preset (0–150, league default 100) seeded at run creation. */
 const injuryFrequencySchema = z.number().int().min(0).max(150).optional();
 
+/** How strongly real players' sim careers anchor to their real catalog arcs. */
+export const UNIVERSE_DESTINY_MODES = ['true-history', 'alternate-timeline', 'wild-card'] as const;
+export const universeDestinyModeSchema = z.enum(UNIVERSE_DESTINY_MODES);
+export type UniverseDestinyMode = z.infer<typeof universeDestinyModeSchema>;
+
 /**
  * How a MyNBA run starts. Every variant shares the Hot Seat league state and
  * gameplay; `kind` selects the starting conditions and challenge rules.
@@ -19,14 +24,21 @@ export const universeSetupSchema = z
       seasonKey: seasonKeySchema,
       userTeamId: franchiseIdSchema,
       injuryFrequency: injuryFrequencySchema,
+      destiny: universeDestinyModeSchema.optional(),
     }),
-    z.object({ kind: z.literal('hot-seat'), scenarioId: universeStartableScenarioIdSchema, injuryFrequency: injuryFrequencySchema }),
+    z.object({
+      kind: z.literal('hot-seat'),
+      scenarioId: universeStartableScenarioIdSchema,
+      injuryFrequency: injuryFrequencySchema,
+      destiny: universeDestinyModeSchema.optional(),
+    }),
     z.object({
       kind: z.literal('fantasy-draft'),
       seasonKey: seasonKeySchema,
       userTeamId: franchiseIdSchema,
       playerIds: z.array(playerIdSchema).min(1),
       injuryFrequency: injuryFrequencySchema,
+      destiny: universeDestinyModeSchema.optional(),
     }),
   ])
   .superRefine((setup, ctx) => {

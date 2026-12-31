@@ -25,7 +25,6 @@ import {
   FULL_COURT_HALFTIME_RECOVERY,
   FULL_COURT_PERIOD_BREAK_RECOVERY,
   drainedEnergy,
-  fatigueBucketOf,
   fatigueLevelOf,
   fatiguedPlayer,
   fullCourtHardCapReached,
@@ -307,11 +306,7 @@ export class RotationRuntime {
   private lineupKey(): number | string {
     const indices = this.activeRecorderIndices();
     let key = 0;
-    // Bucket the fatigue level the same way fatiguedPlayer does: energy
-    // drains continuously, but the prepared lineup only changes when a
-    // player's bucket (or slot) changes, so keying on the raw level would
-    // rebuild the identical lineup after nearly every trip.
-    for (const index of indices) key = key * 128 + index * 8 + fatigueBucketOf(this.levelOf(index));
+    for (const index of indices) key = key * 128 + index * 8 + this.levelOf(index);
     return key;
   }
 

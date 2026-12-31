@@ -1,5 +1,4 @@
 import type { AchievementId, LegacyAchievementId } from '@hoop-rush/data-contracts';
-import type { Trophy } from '@lucide/svelte';
 import type { Component } from 'svelte';
 import { randomUUID } from '#lib/ids.js';
 import { getPersistence } from '#lib/persistence.js';

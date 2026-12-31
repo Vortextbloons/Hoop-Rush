@@ -18,7 +18,7 @@ import { simulatePlayerProgression } from '../progression/index.ts';
 import { createEngineContext } from '../sim/kernel.ts';
 import { createUniverseProspect, createSyntheticUniversePlayer } from './player-factory.ts';
 import { runUniverseDraft, startUniverseDraft } from './phases/draft.ts';
-import { simulateUniverseGame } from './phases/game-sim.ts';
+import { ensureHealthForRoster, simulateUniverseGame } from './phases/game-sim.ts';
 import { createUniverseBaseState, type UniverseInitialTeam } from './state.ts';
 import { buildHistoricalDraftClass } from './variants/hot-seat/scenarios/draft-class.ts';
 import type { UniverseHistoricalCatalog, UniverseHistoricalPlayer } from './variants/hot-seat/scenarios/types.ts';
@@ -294,6 +294,7 @@ describe('hot seat game simulation with zero-MPG eligible players', () => {
       teams,
       players,
     });
+    ensureHealthForRoster(state);
     const health = state.season.health[userTeamId];
     if (health === undefined) throw new Error('missing user health');
     for (const id of injuredIds) {

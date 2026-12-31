@@ -46,7 +46,12 @@ export function assignProgressionTrajectory(seed: Seed, playerId: string): Progr
   return rng.weightedPick(PROGRESSION_TRAJECTORIES, weights);
 }
 
-export function resolveCareerTrajectoryProfile(seed: Seed, playerId: string, trajectory: ProgressionTrajectory): CareerTrajectoryProfile {
+export function resolveCareerTrajectoryProfile(
+  seed: Seed,
+  playerId: string,
+  trajectory: ProgressionTrajectory,
+  boomOrBustOutcomeOverride?: 'boom' | 'bust' | null,
+): CareerTrajectoryProfile {
   const peakRng = createRng(`${seed}/progression/${playerId}/peak-ages`);
   const temperamentRng = createRng(`${seed}/progression/${playerId}/temperament`);
   const growthTemperament = 0.78 + (temperamentRng.next() + temperamentRng.next()) * 0.22;
@@ -92,7 +97,7 @@ export function resolveCareerTrajectoryProfile(seed: Seed, playerId: string, tra
       };
     case 'Boom-or-Bust': {
       const rng = createRng(`${seed}/progression/${playerId}/trajectory-outcome`);
-      const boom = rng.chance(0.5);
+      const boom = boomOrBustOutcomeOverride == null ? rng.chance(0.5) : boomOrBustOutcomeOverride === 'boom';
       return boom
         ? {
             trajectory,

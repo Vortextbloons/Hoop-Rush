@@ -8,6 +8,22 @@ import { _marketCandidates } from './ai-gm-market.ts';
 import type { _MarketCandidate } from './ai-gm-market.ts';
 import { _findProposalForCandidate } from './ai-gm-search.ts';
 import { _createRumor, _dealSummary, _maybeCreateIncomingOffer } from './ai-gm-rumors.ts';
+import { toTradeLeagueIndex } from './projections.ts';
+
+/**
+ * Lazily built league index shared by every search in one market pass.
+ * An executed trade mutates rosters/contracts, so callers invalidate and
+ * the next search rebuilds against the new state.
+ */
+function tradeIndexSource(state: UniverseState) {
+  let index: ReturnType<typeof toTradeLeagueIndex> | null = null;
+  return {
+    get: () => (index ??= toTradeLeagueIndex(state)),
+    invalidate: () => {
+      index = null;
+    },
+  };
+}
 
 export interface RunProactiveAiTradesOptions {
   /** Lab experiments: treat the nominal user franchise as just another AI team. */
@@ -72,13 +88,14 @@ export function runProactiveAiTrades(
   let tradesExecuted = 0;
   let rumorsCreated = 0;
   let offersCreated = 0;
+  const indexSource = tradeIndexSource(state);
 
   if (options.onlyOffers === true) {
     const onlyOfferChance = window === 'deadline-week' ? 0.2 : window === 'ramp-up' ? 0.09 : 0.05;
     if (
       options.skipIncomingOffers !== true &&
       offerRng.chance(onlyOfferChance) &&
-      _maybeCreateIncomingOffer(state, slot, window, offerRng)
+      _maybeCreateIncomingOffer(state, slot, window, offerRng, indexSource.get())
     ) {
       offersCreated += 1;
     }
@@ -102,7 +119,11 @@ export function runProactiveAiTrades(
           const candidate = pool[rumorRng.nextInt(0, pool.length - 1)];
           if (candidate !== undefined) {
             const allowThree = window !== 'quiet-early' && (window === 'deadline-week' || rumorRng.chance(0.5));
-            const found = _findProposalForCandidate(state, candidate, rumorRng, { allowThreeTeam: allowThree, includeUserTeamAsAi });
+            const found = _findProposalForCandidate(state, candidate, rumorRng, {
+              allowThreeTeam: allowThree,
+              includeUserTeamAsAi,
+              index: indexSource.get(),
+            });
             _createRumor(state, slot, window, candidate, found, rumorRng);
             rumorsCreated += 1;
           }
@@ -124,7 +145,11 @@ export function runProactiveAiTrades(
       const candidate = pool[rumorRng.nextInt(0, pool.length - 1)];
       if (candidate !== undefined) {
         const allowThree = window !== 'quiet-early' && (window === 'deadline-week' || rumorRng.chance(0.5));
-        const found = _findProposalForCandidate(state, candidate, rumorRng, { allowThreeTeam: allowThree, includeUserTeamAsAi });
+        const found = _findProposalForCandidate(state, candidate, rumorRng, {
+          allowThreeTeam: allowThree,
+          includeUserTeamAsAi,
+          index: indexSource.get(),
+        });
         if (found === null || _proposalTotalPlayers(found.proposal) > 0) {
           _createRumor(state, slot, window, candidate, found, rumorRng);
           rumorsCreated += 1;
@@ -146,7 +171,10 @@ export function runProactiveAiTrades(
           demandDriven: rumor.kind === 'star-demand',
         });
         rumor.status = applied ? 'executed' : 'fizzled';
-        if (applied) tradesExecuted += 1;
+        if (applied) {
+          tradesExecuted += 1;
+          indexSource.invalidate();
+        }
         continue;
       }
       if (slot < deadline) continue;
@@ -181,6 +209,7 @@ export function runProactiveAiTrades(
       const found = _findProposalForCandidate(state, candidate, dealRng, {
         allowThreeTeam: window === 'deadline-week' || candidate.kind === 'star-demand',
         includeUserTeamAsAi,
+        index: indexSource.get(),
       });
       if (found === null) continue;
       const applied = _executeAiTrade(state, found.proposal, slot, _dealSummary(state, found.proposal), {
@@ -188,6 +217,7 @@ export function runProactiveAiTrades(
       });
       if (applied) {
         tradesExecuted += 1;
+        indexSource.invalidate();
         break;
       }
     }
@@ -223,18 +253,27 @@ export function runProactiveAiTrades(
       }
     }
     for (const candidate of shuffle(pool, dealRng).slice(0, 24)) {
-      const found = _findProposalForCandidate(state, candidate, dealRng, { allowThreeTeam: true, includeUserTeamAsAi });
+      const found = _findProposalForCandidate(state, candidate, dealRng, {
+        allowThreeTeam: true,
+        includeUserTeamAsAi,
+        index: indexSource.get(),
+      });
       if (found === null) continue;
       const applied = _executeAiTrade(state, found.proposal, slot, _dealSummary(state, found.proposal));
       if (applied) {
         tradesExecuted += 1;
+        indexSource.invalidate();
         break;
       }
     }
   }
 
   const offerChance = window === 'deadline-week' ? 0.2 : window === 'ramp-up' ? 0.09 : 0.05;
-  if (options.skipIncomingOffers !== true && offerRng.chance(offerChance) && _maybeCreateIncomingOffer(state, slot, window, offerRng)) {
+  if (
+    options.skipIncomingOffers !== true &&
+    offerRng.chance(offerChance) &&
+    _maybeCreateIncomingOffer(state, slot, window, offerRng, indexSource.get())
+  ) {
     offersCreated += 1;
   }
   return { tradesExecuted, rumorsCreated, offersCreated };
@@ -263,6 +302,7 @@ export function runUniverseOffseasonAiTrades(state: UniverseState): {
   let tradesExecuted = 0;
   let rumorsCreated = 0;
   let offersCreated = 0;
+  const indexSource = tradeIndexSource(state);
   const attempts = rng.nextInt(3, 5);
   const triedKeys = new Set<string>();
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -277,7 +317,7 @@ export function runUniverseOffseasonAiTrades(state: UniverseState): {
     const candidate = pool[rng.nextInt(0, pool.length - 1)];
     if (candidate === undefined) break;
     triedKeys.add(`${candidate.sellerTeamId}:${candidate.playerId ?? ''}`);
-    const found = _findProposalForCandidate(state, candidate, rng, { allowThreeTeam: rng.chance(0.45) });
+    const found = _findProposalForCandidate(state, candidate, rng, { allowThreeTeam: rng.chance(0.45), index: indexSource.get() });
     // Rumor-only passes (no real framework) never reach the wire: a
     // rumor created and fizzled in the same tick is just noise. Real
     // frameworks either close now or stay open for the offseason window
@@ -290,11 +330,14 @@ export function runUniverseOffseasonAiTrades(state: UniverseState): {
         demandDriven: found.demandDriven === true,
       });
       rumor.status = applied ? 'executed' : 'fizzled';
-      if (applied) tradesExecuted += 1;
+      if (applied) {
+        tradesExecuted += 1;
+        indexSource.invalidate();
+      }
     }
   }
   if (rng.chance(0.55)) {
-    if (_maybeCreateIncomingOffer(state, null, 'offseason', rng)) offersCreated += 1;
+    if (_maybeCreateIncomingOffer(state, null, 'offseason', rng, indexSource.get())) offersCreated += 1;
   }
   return { tradesExecuted, rumorsCreated, offersCreated };
 }

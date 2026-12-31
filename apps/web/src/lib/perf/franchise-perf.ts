@@ -115,7 +115,6 @@ const bytePoints: PerfBytePoint[] = [];
 const seasonBuckets = new Map<string, SeasonBucket>();
 let byteSequence = 0;
 const listeners = new Set<() => void>();
-let enabledOverride: boolean | null = null;
 let longTaskCount = 0;
 let longTaskMaxMs = 0;
 let longTaskObserverInstalled = false;
@@ -125,7 +124,6 @@ function isBrowser(): boolean {
 }
 
 export function isPerfEnabled(): boolean {
-  if (enabledOverride !== null) return enabledOverride;
   if (!isBrowser()) return false;
   try {
     const params = new URLSearchParams(window.location.search);

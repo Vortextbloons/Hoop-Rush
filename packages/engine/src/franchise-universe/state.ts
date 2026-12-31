@@ -11,12 +11,10 @@ import {
   type UniverseHealthSettings,
   type HotSeatMandate,
   type UniversePlayer,
-  type UniversePlayerHealth,
   type HotSeatScenarioId,
   type UniverseSeasonState,
   type UniverseState,
   type FranchiseUniverseTeam,
-  type UniverseTeamHealth,
   type UniverseRunVariant,
   type PickProtection,
   type Seed,
@@ -28,7 +26,6 @@ import {
 } from '@hoop-rush/data-contracts';
 import { assignTradeGmPersonalities } from '../trade/gm.ts';
 import { createRng } from '../sim/rng.ts';
-import { emptyUniversePlayerHealth } from './health.ts';
 import { scenarioMandateFor } from './variants/hot-seat/scenario-rules.ts';
 import { universeGmSeed, universeScheduleSeed } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
@@ -343,20 +340,12 @@ export function syncUniverseCoaching(state: UniverseState): void {
 }
 
 export function emptySeasonState(
-  teams: readonly { readonly teamId: string }[],
-  players: readonly { readonly playerId: string; readonly teamId: string }[],
+  _teams: readonly { readonly teamId: string }[],
+  _players: readonly { readonly playerId: string; readonly teamId: string }[],
 ): UniverseSeasonState {
-  const health: Record<string, UniverseTeamHealth> = {};
-  for (const team of teams) {
-    const teamPlayers: Record<string, UniversePlayerHealth> = {};
-    for (const player of players) {
-      if (player.teamId !== team.teamId) continue;
-      const playerId = player.playerId as UniversePlayerHealth['playerId'];
-      teamPlayers[playerId] = emptyUniversePlayerHealth(playerId);
-    }
-    health[team.teamId] = { teamId: team.teamId as UniverseTeamHealth['teamId'], players: teamPlayers, trainingLoad: 20 };
-  }
-  return { completedRegularSlots: 0, games: [], playerStats: [], health };
+  // Health records are created lazily by ensureTeamHealthRecord on first
+  // use; persisting 300 default records in every fresh save is pure waste.
+  return { completedRegularSlots: 0, games: [], playerStats: [], health: {} };
 }
 
 export function createUniverseBaseState(input: CreateUniverseBaseStateInput): UniverseState {

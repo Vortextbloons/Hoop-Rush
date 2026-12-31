@@ -145,7 +145,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
   }
   const player = progressionPlayerInputSchema.parse(input.player);
   const trajectory = player.trajectory ?? assignProgressionTrajectory(seed, player.playerId);
-  const profile = resolveCareerTrajectoryProfile(seed, player.playerId, trajectory);
+  const profile = resolveCareerTrajectoryProfile(seed, player.playerId, trajectory, player.boomOrBustOutcome ?? null);
   const startingAge = player.age;
   const initialMentorship = player.mentorship ?? 'none';
   let ratings = ratingRecordOf(player.ratings);
