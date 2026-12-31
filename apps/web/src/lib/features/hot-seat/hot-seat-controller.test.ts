@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { HotSeatCommandDraft, MyNbaSaveSummary } from '@hoop-rush/application/hot-seat';
 import {
+  HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS,
   franchiseIdSchema,
   idSchema,
   seasonKeySchema,
@@ -17,6 +18,7 @@ function makeRun(overrides: {
   playoffs?: HotSeatState['playoffs'];
   variant?: HotSeatState['variant'];
   scenarioId?: string;
+  automation?: HotSeatState['automation'];
 }): HotSeatState {
   const phase = overrides.phase ?? 'regular-season';
   const completedRegularSlots = overrides.completedRegularSlots ?? 0;
@@ -34,6 +36,7 @@ function makeRun(overrides: {
     revision: overrides.revision ?? 0,
     userTeamId: 'thunder',
     ...(overrides.variant === undefined ? {} : { variant: overrides.variant }),
+    ...(overrides.automation === undefined ? {} : { automation: overrides.automation }),
     header: {
       clockYears: 4,
       startedSeasonYear: 2012,
@@ -639,6 +642,41 @@ describe('HotSeatController game-day pacing and guards', () => {
     expect(controller.notice?.text).toContain('simulation paused');
     expect(controller.batchSimulating).toBe(false);
     expect(controller.simStopRequested).toBe(false);
+  });
+
+  test('quick sim keeps rolling through fresh offers when the live-offer pause is off', async () => {
+    const freshOffer = {
+      offerId: 'fresh-offer-1',
+      partnerTeamName: 'Boston Celtics',
+      status: 'pending',
+      expiresSlot: 60,
+    } as unknown as HotSeatState['incomingTradeOffers'][number];
+    const { controller, dispatched, getState } = makeFakeSession(
+      makeRun({
+        completedRegularSlots: 0,
+        tradeDeadlineSlot: 52,
+        automation: { ...HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS, pauseOnLiveOffer: false },
+      }),
+      {
+        onDispatch: (draft, current) => {
+          if (draft.type !== 'advance-hot-seat-regular') return current;
+          return {
+            ...current,
+            revision: current.revision + 1,
+            season: {
+              ...current.season,
+              completedRegularSlots: current.season.completedRegularSlots + draft.slots,
+            },
+            incomingTradeOffers: [freshOffer],
+          };
+        },
+      },
+    );
+    controller.setSimPreference('quick');
+    expect(await controller.simRegularToSlot(51)).toBe(true);
+    expect(dispatched.every((draft) => !('pauseForNewOffers' in draft))).toBe(true);
+    expect(getState().season.completedRegularSlots).toBe(51);
+    expect(controller.notice?.text ?? '').not.toContain('simulation paused');
   });
 
   test('quick finishRegularSeason chunks without the offer-pause opt-in', async () => {

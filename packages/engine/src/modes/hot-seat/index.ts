@@ -97,6 +97,19 @@ export {
   type HistoricalIdentityProfile,
 } from './prospect-identity.ts';
 export { advanceHotSeatOffseason } from './phases/offseason.ts';
+export { hotSeatAutomationSettingsOf } from './automation-settings.ts';
+export {
+  applyHotSeatStaffAutomation,
+  hotSeatHasUndecidedExtensionCandidates,
+  type HotSeatStaffAutomationOutcome,
+} from './automation.ts';
+export {
+  HOT_SEAT_NEED_FILL_THRESHOLD,
+  HOT_SEAT_NEED_VALUE_FLOOR_RATIO,
+  autoDeclineIncomingOffers,
+  evaluateIncomingOfferNeed,
+  type IncomingOfferNeedVerdict,
+} from './trade-desk.ts';
 export { advanceHotSeatProgression } from './phases/progression.ts';
 export {
   advanceHotSeatNextSeason,
@@ -287,6 +300,8 @@ export {
   advanceHotSeatFreeAgencyDay,
   advanceHotSeatOffseasonStep,
   autoCompleteHotSeatOffseason,
+  autoHandleHotSeatExtensions,
+  autoResolveHotSeatTeamOptions,
   decideHotSeatOption,
   evaluateHotSeatFreeAgentOffer,
   evaluateHotSeatSignAndTrade,

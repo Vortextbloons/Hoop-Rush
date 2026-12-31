@@ -4,6 +4,7 @@
   import { RefreshCw } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import HotSeatAutomationSettingsDialog from './HotSeatAutomationSettingsDialog.svelte';
   import HotSeatDraftPickTheater from './HotSeatDraftPickTheater.svelte';
   import HotSeatFrontOffice from './HotSeatFrontOffice.svelte';
   import HotSeatHistory from './HotSeatHistory.svelte';
@@ -194,6 +195,11 @@
 
 <HotSeatWireDrawer />
 <HotSeatDraftPickTheater {run} />
+<HotSeatAutomationSettingsDialog
+  {run}
+  open={controller.settingsOpen}
+  onOpenChange={(open) => controller.setSettingsOpen(open)}
+/>
 
 <style>
   /* The notice is dispatch feedback and fires on every button click, so it

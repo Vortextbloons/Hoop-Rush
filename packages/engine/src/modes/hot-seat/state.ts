@@ -1,4 +1,5 @@
 import {
+  HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS,
   HOT_SEAT_DEFAULT_HEALTH_SETTINGS,
   HOT_SEAT_MAX_ROSTER_SIZE,
   HOT_SEAT_MIN_ROSTER_SIZE,
@@ -501,6 +502,7 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     leagueTransactions: [],
     injuryEvents: [],
     healthSettings: input.healthSettings ?? { ...HOT_SEAT_DEFAULT_HEALTH_SETTINGS },
+    automation: { ...HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS },
     buyouts: [],
     freeAgentPlayers: [],
     hardCapLocks: [],

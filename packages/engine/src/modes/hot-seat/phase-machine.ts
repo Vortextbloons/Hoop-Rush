@@ -30,6 +30,7 @@ const ROSTER_MOVE_COMMANDS = [
   'sign-hot-seat-free-agent',
   'convert-hot-seat-roster-slot',
 ] as const;
+const AUTOMATION_COMMANDS = ['set-hot-seat-automation-settings'] as const;
 
 export const HOT_SEAT_PHASE_DESCRIPTORS: readonly HotSeatPhaseDescriptor[] = [
   {
@@ -44,6 +45,7 @@ export const HOT_SEAT_PHASE_DESCRIPTORS: readonly HotSeatPhaseDescriptor[] = [
       ...TRADE_COMMANDS,
       ...ROSTER_COMMANDS,
       ...ROSTER_MOVE_COMMANDS,
+      ...AUTOMATION_COMMANDS,
     ],
   },
   {
@@ -53,7 +55,7 @@ export const HOT_SEAT_PHASE_DESCRIPTORS: readonly HotSeatPhaseDescriptor[] = [
     next: 'lottery-and-draft',
     primaryAction: 'playoffs',
     defaultFrontOfficeSection: 'assets',
-    commands: ['advance-hot-seat-playoffs', ...ROSTER_COMMANDS],
+    commands: ['advance-hot-seat-playoffs', ...ROSTER_COMMANDS, ...AUTOMATION_COMMANDS],
   },
   {
     id: 'lottery-and-draft',
@@ -72,6 +74,7 @@ export const HOT_SEAT_PHASE_DESCRIPTORS: readonly HotSeatPhaseDescriptor[] = [
       'invite-hot-seat-summer-league',
       'sign-hot-seat-udfa',
       ...ROSTER_COMMANDS,
+      ...AUTOMATION_COMMANDS,
     ],
   },
   {
@@ -96,6 +99,7 @@ export const HOT_SEAT_PHASE_DESCRIPTORS: readonly HotSeatPhaseDescriptor[] = [
       ...TRADE_COMMANDS,
       ...ROSTER_COMMANDS,
       ...ROSTER_MOVE_COMMANDS,
+      ...AUTOMATION_COMMANDS,
     ],
   },
   {
@@ -105,7 +109,7 @@ export const HOT_SEAT_PHASE_DESCRIPTORS: readonly HotSeatPhaseDescriptor[] = [
     next: 'next-season-setup',
     primaryAction: 'progression',
     defaultFrontOfficeSection: 'transition',
-    commands: ['advance-hot-seat-progression', ...ROSTER_COMMANDS],
+    commands: ['advance-hot-seat-progression', ...ROSTER_COMMANDS, ...AUTOMATION_COMMANDS],
   },
   {
     id: 'next-season-setup',
@@ -114,7 +118,7 @@ export const HOT_SEAT_PHASE_DESCRIPTORS: readonly HotSeatPhaseDescriptor[] = [
     next: 'regular-season',
     primaryAction: 'next-season',
     defaultFrontOfficeSection: 'transition',
-    commands: ['advance-hot-seat-next-season', ...ROSTER_COMMANDS],
+    commands: ['advance-hot-seat-next-season', ...ROSTER_COMMANDS, ...AUTOMATION_COMMANDS],
   },
 ];
 

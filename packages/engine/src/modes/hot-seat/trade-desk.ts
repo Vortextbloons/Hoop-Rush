@@ -11,7 +11,7 @@ import { hotSeatPendingIncomingOffers } from './trade-offers.ts';
 import { hotSeatAutomationSettingsOf } from './automation-settings.ts';
 
 /** Minimum roster-need score for staff to consider an incoming player a need. */
-export const HOT_SEAT_NEED_FILL_THRESHOLD = 0.35;
+export const HOT_SEAT_NEED_FILL_THRESHOLD = 0.3;
 /** Staff declines need-fillers that are clearly short on trade value. */
 export const HOT_SEAT_NEED_VALUE_FLOOR_RATIO = -0.18;
 

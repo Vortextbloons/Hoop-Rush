@@ -20,6 +20,7 @@
     Lock,
     RefreshCw,
     Scale,
+    SlidersHorizontal,
     Sparkles,
     Users,
     X,
@@ -45,7 +46,12 @@
   import HotSeatIncomingOffersDialog from './HotSeatIncomingOffersDialog.svelte';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
-  import { draftAssetTradeValue, playerTradeValue, toTradeLeagueIndex } from '@hoop-rush/engine';
+  import {
+    draftAssetTradeValue,
+    hotSeatAutomationSettingsOf,
+    playerTradeValue,
+    toTradeLeagueIndex,
+  } from '@hoop-rush/engine';
   import {
     assetShortLabel,
     capPresentationForState,
@@ -178,6 +184,27 @@
     liveHotSeatIncomingOffers(run),
   );
   const incomingOfferCount = $derived(pendingOffers.length);
+  const offerPolicy = $derived(hotSeatAutomationSettingsOf(run).incomingOffers);
+  const staffDeclinedLog = $derived.by(() =>
+    [...(run.incomingTradeOffers ?? [])]
+      .filter((offer) => offer.status === 'declined' && offer.resolvedBy === 'staff')
+      .reverse()
+      .map((offer) => {
+        const lines = tradeProposalLines(
+          offer.proposal,
+          run.userTeamId,
+          playerById,
+          assetById,
+          abbrOf,
+          scenarioId,
+        );
+        return {
+          offer,
+          sent: lines.sent.map((line) => line.label).join(', ') || 'nothing',
+          received: lines.received.map((line) => line.label).join(', ') || 'nothing',
+        };
+      }),
+  );
   const openRumors = $derived(
     [...(run.tradeRumors ?? [])]
       .filter((rumor) => rumor.status === 'open' && rumor.seasonKey === run.seasonKey)
@@ -1054,6 +1081,16 @@
           <Badge tone={capTierTone(capPresentation.tier)}>
             {capTierLabel(capPresentation.tier)}
           </Badge>
+          <Button
+            size="sm"
+            tone="ghost"
+            aria-label="Offer rules and staff settings"
+            title="Offer rules and staff settings"
+            onclick={() => controller.setSettingsOpen(true)}
+          >
+            <SlidersHorizontal size={14} aria-hidden="true" />
+            Offer rules
+          </Button>
         </div>
       </div>
 
@@ -1153,6 +1190,38 @@
       <Button size="sm" tone="primary" onclick={() => (incomingDialogOpen = true)}>
         Review offers
       </Button>
+    </section>
+  {/if}
+
+  {#if staffDeclinedLog.length > 0}
+    <section class="staff-declined-log hs-glass" aria-label="Offers declined by staff">
+      <div class="staff-declined-head">
+        <div class="min-w-0">
+          <span class="hs-kicker">Staff decline log</span>
+          <strong>
+            {staffDeclinedLog.length} offer{staffDeclinedLog.length === 1 ? '' : 's'} filtered
+            {#if offerPolicy === 'decline-all'}by decline-all policy{:else}as not filling a need{/if}
+          </strong>
+        </div>
+        <button
+          type="button"
+          class="staff-declined-rules"
+          onclick={() => controller.setSettingsOpen(true)}
+        >
+          Offer rules
+        </button>
+      </div>
+      <ul class="staff-declined-list">
+        {#each staffDeclinedLog.slice(0, 5) as entry (entry.offer.offerId)}
+          <li>
+            <div class="staff-declined-line">
+              <strong>{entry.offer.partnerTeamName}</strong>
+              <span>You'd get {entry.received} · send {entry.sent}</span>
+            </div>
+            <p>{entry.offer.resolutionNote ?? 'Declined by staff policy.'}</p>
+          </li>
+        {/each}
+      </ul>
     </section>
   {/if}
 
@@ -1767,6 +1836,95 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 0.75rem 1rem;
+  }
+
+  .staff-declined-log {
+    display: grid;
+    gap: 0.55rem;
+    min-width: 0;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
+    border-radius: 0.5rem;
+    background: rgb(10 13 18 / 0.72);
+  }
+
+  .staff-declined-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.75rem;
+  }
+
+  .staff-declined-head > div {
+    display: grid;
+    gap: 0.12rem;
+  }
+
+  .staff-declined-head strong {
+    color: var(--hs-ink, #f3f1eb);
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .staff-declined-rules {
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.16));
+    border-radius: 0.3rem;
+    background: transparent;
+    color: var(--hs-muted, #a8b0be);
+    padding: 0.28rem 0.55rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .staff-declined-rules:hover,
+  .staff-declined-rules:focus-visible {
+    color: var(--hs-ink, #f3f1eb);
+    border-color: var(--hs-line-strong, rgb(243 241 235 / 0.26));
+    outline: none;
+  }
+
+  .staff-declined-list {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .staff-declined-list li {
+    display: grid;
+    gap: 0.12rem;
+    padding-top: 0.4rem;
+    border-top: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
+  }
+
+  .staff-declined-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.5rem;
+  }
+
+  .staff-declined-line strong {
+    color: var(--hs-ink, #f3f1eb);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .staff-declined-line span {
+    color: var(--hs-muted, #a8b0be);
+    font-size: 0.7rem;
+    line-height: 1.35;
+  }
+
+  .staff-declined-list p {
+    margin: 0;
+    color: color-mix(in oklab, var(--hs-muted, #a8b0be) 88%, #ffffff);
+    font-size: 0.7rem;
+    line-height: 1.4;
   }
 
   .warroom-title {

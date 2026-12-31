@@ -17,11 +17,16 @@
     CheckCircle2,
     Gavel,
     Handshake,
+    SlidersHorizontal,
     Sparkles,
-    UserCheck,
+    TrendingUp,
     XCircle,
   } from '@lucide/svelte';
-  import { OFFSEASON_HARD_CAP_LABELS, hotSeatContractLedger } from '@hoop-rush/engine';
+  import {
+    OFFSEASON_HARD_CAP_LABELS,
+    hotSeatAutomationSettingsOf,
+    hotSeatContractLedger,
+  } from '@hoop-rush/engine';
   import CapBar from '#lib/components/CapBar.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -145,6 +150,17 @@
 
   // Offseason state
   const offseason = $derived(controller.offseasonBoard);
+  const staffDuties = $derived.by(() => {
+    const settings = hotSeatAutomationSettingsOf(run);
+    const items: string[] = [];
+    if (settings.offseasonOptions) items.push('team options');
+    if (settings.offseasonExtensions) items.push('extensions');
+    if (settings.offseasonFreeAgency) items.push('free agency');
+    if (settings.autoCompleteOffseason) items.push('advance offseason');
+    if (settings.autoProgression) items.push('progression');
+    if (settings.autoNextSeason) items.push('next season');
+    return items;
+  });
   const offseasonLoading = $derived(controller.queryLoading['offseasonBoard'] === true);
   const offseasonError = $derived(controller.queryErrors['offseasonBoard'] ?? null);
   let extSalaryDraft = $state<Record<string, string>>({});
@@ -576,29 +592,31 @@
                   <h2 class="m-0 font-display text-3xl leading-none font-extrabold uppercase">
                     Options, extensions &amp; free agency
                   </h2>
+                  <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
+                    {#if staffDuties.length > 0}
+                      Staff handles: {staffDuties.join(' · ')}. Auto-advance pauses wherever you
+                      kept a duty manual.
+                    {:else}
+                      Decide options and extensions, then work three free-agency waves.
+                    {/if}
+                  </p>
                 </div>
 
                 <div class="flex flex-wrap gap-2">
                   {#if offseason !== null && !offseason.completed}
                     <Button
                       size="sm"
-                      tone={offseason.delegated ? 'primary' : 'secondary'}
+                      tone={staffDuties.length > 0 ? 'primary' : 'secondary'}
                       disabled={controller.busy}
-                      onclick={() =>
-                        void controller.dispatch(
-                          {
-                            type: 'set-hot-seat-offseason-delegation',
-                            delegated: !offseason.delegated,
-                          },
-                          { busyLabel: 'Updating delegation…' },
-                        )}
+                      onclick={() => controller.setSettingsOpen(true)}
                     >
-                      <UserCheck size={14} aria-hidden="true" />
-                      {offseason.delegated ? 'Delegated ON' : 'Auto delegate'}
+                      <SlidersHorizontal size={14} aria-hidden="true" />
+                      Staff settings
                     </Button>
                     <Button
                       size="sm"
                       tone="ghost"
+                      title="Hand the rest of the offseason to staff"
                       disabled={controller.busy}
                       onclick={() =>
                         void controller.dispatch(
@@ -1540,8 +1558,7 @@
               {/if}
             </Panel>
           {:else if run.phase === 'progression-and-retirements'}
-            <HotSeatProgressionPanel {run} />
-            <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid gap-3">
+            <section class="hs-oc-card hs-phase-bar">
               <div>
                 <p class="hs-kicker">League progression</p>
                 <h2
@@ -1550,25 +1567,24 @@
                   Run progression
                 </h2>
               </div>
-              <div>
-                <Button
-                  tone="primary"
-                  class="hs-phase-cta"
-                  disabled={controller.busy}
-                  loading={controller.busy}
-                  onclick={() =>
-                    void controller.dispatch(
-                      { type: 'advance-hot-seat-progression' },
-                      { busyLabel: 'Running progression…' },
-                    )}
-                >
-                  Run progression <ArrowRight size={16} aria-hidden="true" />
-                </Button>
-              </div>
-            </Panel>
-          {:else if run.phase === 'next-season-setup'}
+              <Button
+                tone="primary"
+                class="hs-phase-cta"
+                disabled={controller.busy}
+                loading={controller.busy}
+                onclick={() =>
+                  void controller.dispatch(
+                    { type: 'advance-hot-seat-progression' },
+                    { busyLabel: 'Running progression…' },
+                  )}
+              >
+                <TrendingUp size={17} aria-hidden="true" /> Run progression
+                <ArrowRight size={16} aria-hidden="true" />
+              </Button>
+            </section>
             <HotSeatProgressionPanel {run} />
-            <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid gap-3">
+          {:else if run.phase === 'next-season-setup'}
+            <section class="hs-oc-card hs-phase-bar">
               <div>
                 <p class="hs-kicker">Roll the calendar</p>
                 <h2
@@ -1577,22 +1593,22 @@
                   Start next season
                 </h2>
               </div>
-              <div>
-                <Button
-                  tone="primary"
-                  class="hs-phase-cta"
-                  disabled={controller.busy}
-                  loading={controller.busy}
-                  onclick={() =>
-                    void controller.dispatch(
-                      { type: 'advance-hot-seat-next-season' },
-                      { busyLabel: 'Rolling to next season…' },
-                    )}
-                >
-                  Start next season <ArrowRight size={16} aria-hidden="true" />
-                </Button>
-              </div>
-            </Panel>
+              <Button
+                tone="primary"
+                class="hs-phase-cta"
+                disabled={controller.busy}
+                loading={controller.busy}
+                onclick={() =>
+                  void controller.dispatch(
+                    { type: 'advance-hot-seat-next-season' },
+                    { busyLabel: 'Rolling to next season…' },
+                  )}
+              >
+                <CalendarDays size={16} aria-hidden="true" /> Start next season
+                <ArrowRight size={16} aria-hidden="true" />
+              </Button>
+            </section>
+            <HotSeatProgressionPanel {run} />
           {:else}
             <Panel as="section" padding="md" class="hs-glass grid gap-3">
               <div>
@@ -1715,6 +1731,59 @@
     }
   }
 
+  /* Professional control finish inside the dossier: defined borders with
+     inset highlights, a custom select chevron, gold focus ring, and
+     small-caps labels — instead of flat black boxes. */
+  .fa-dossier-panel :global(.ui-label),
+  .hs-oc-card :global(.ui-label) {
+    color: color-mix(in oklab, var(--hs-ink) 78%, transparent);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .fa-dossier-panel :global(.ui-input-wrap),
+  .fa-dossier-panel :global(.ui-select),
+  .hs-oc-card :global(.ui-input-wrap) {
+    border-color: var(--hs-line-strong);
+    border-radius: 0.45rem;
+    background:
+      linear-gradient(180deg, rgb(243 241 235 / 0.05), rgb(243 241 235 / 0.01)),
+      rgb(10 13 19 / 0.85);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.07),
+      inset 0 -1px 0 rgb(0 0 0 / 0.35),
+      0 2px 6px -2px rgb(0 0 0 / 0.5);
+  }
+  .fa-dossier-panel :global(.ui-select) {
+    appearance: none;
+    padding-right: 2rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a8b0be' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+    background-size: 0.8rem;
+    font-weight: 600;
+  }
+  .fa-dossier-panel :global(.ui-input-wrap:focus-within),
+  .fa-dossier-panel :global(.ui-select:focus-visible),
+  .hs-oc-card :global(.ui-input-wrap:focus-within) {
+    border-color: var(--hs-gold);
+    outline: 2px solid color-mix(in oklab, var(--hs-gold) 55%, transparent);
+    outline-offset: 1px;
+  }
+  .fa-dossier-panel :global(.ui-input) {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .fa-dossier-panel :global(input[type='number']::-webkit-outer-spin-button),
+  .fa-dossier-panel :global(input[type='number']::-webkit-inner-spin-button) {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .fa-dossier-panel :global(input[type='number']) {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
   .fa-pitch-row {
     display: grid;
     grid-template-columns: 8rem minmax(0, 1fr) 1.9rem;
@@ -1755,7 +1824,7 @@
     gap: 0.9rem;
     padding: 1.05rem 1.1rem;
   }
-  .fa-meet-btn {
+  :global(.fa-meet-btn) {
     min-height: 2.4rem;
     padding-inline: 0.95rem;
     font-weight: 700;
@@ -1781,28 +1850,31 @@
     align-items: stretch;
     gap: 0.6rem;
   }
-  .fa-preview-btn {
+  :global(.fa-preview-btn) {
     min-height: 3rem;
     padding-inline: 1.15rem;
     font-weight: 700;
   }
-  .fa-submit-btn {
+  :global(.fa-submit-btn) {
     flex: 1 1 12rem;
     min-height: 3rem;
     font-size: 1rem;
     font-weight: 800;
     letter-spacing: 0.01em;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.28),
+      0 12px 26px -12px color-mix(in oklab, var(--hs-rim) 75%, transparent);
   }
-  .fa-withdraw-btn {
+  .fa-dossier-panel :global(.fa-withdraw-btn) {
     min-height: 3rem;
     padding-inline: 1rem;
     color: var(--hs-bad);
     font-weight: 700;
   }
-  .fa-withdraw-btn:hover:not(:disabled) {
+  .fa-dossier-panel :global(.fa-withdraw-btn:hover:not(:disabled)) {
     background: color-mix(in oklab, var(--hs-bad) 12%, transparent);
   }
-  .fa-snt-submit {
+  :global(.fa-snt-submit) {
     width: 100%;
     min-height: 2.9rem;
     font-weight: 800;
@@ -1814,12 +1886,12 @@
     gap: 0.55rem;
     margin-left: auto;
   }
-  .fa-day-advance {
+  :global(.fa-day-advance) {
     min-height: 2.75rem;
     padding-inline: 1.15rem;
     font-weight: 800;
   }
-  .fa-day-resolve {
+  :global(.fa-day-resolve) {
     min-height: 2.75rem;
     padding-inline: 1rem;
     font-weight: 700;
@@ -1875,10 +1947,10 @@
   }
 
   .fa-snt-row input {
-    width: 1.05rem;
-    height: 1.05rem;
+    width: 1.2rem;
+    height: 1.2rem;
     flex: none;
-    accent-color: var(--hs-rim);
+    accent-color: var(--hs-gold);
   }
 
   @media (max-width: 440px) {
@@ -2043,8 +2115,9 @@
     grid-template-columns: 1fr 1fr;
     gap: 0.6rem;
   }
-  .hs-oc-action-btn {
+  :global(.hs-oc-action-btn) {
     min-height: 2.9rem;
+    font-weight: 800;
   }
   /* Decided-option stamp occupies the same foot height as the buttons it
      replaced, so deciding a card doesn't change any layout. */
@@ -2082,9 +2155,10 @@
     align-items: end;
     gap: 0.6rem;
   }
-  .hs-oc-offer-btn {
+  :global(.hs-oc-offer-btn) {
     width: 100%;
     min-height: 2.9rem;
+    font-weight: 800;
   }
   .hs-ext-result {
     /* Keep just the offer button's height reserved; the rest of the form's
@@ -2116,10 +2190,11 @@
     box-shadow: 0 -14px 36px -18px rgb(0 0 0 / 0.85);
     backdrop-filter: blur(10px);
   }
-  .hs-oc-progress-btn {
+  :global(.hs-oc-progress-btn) {
     min-height: 3rem;
     padding-inline: 1.5rem;
     font-size: 1rem;
+    font-weight: 800;
   }
   @media (max-width: 640px) {
     .hs-oc-card {
@@ -2140,8 +2215,27 @@
     .hs-oc-progress {
       margin-inline: 0;
     }
-    .hs-oc-progress-btn {
+    :global(.hs-oc-progress-btn) {
       flex: 1 1 auto;
     }
+  }
+  /* Phase action bar: heading left, the big commit button right — slimmer
+     than the old full panel that held one small button. */
+  .hs-phase-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 1rem 1.1rem;
+  }
+  :global(.hs-phase-cta) {
+    min-height: 3rem;
+    padding-inline: 1.4rem;
+    font-size: 1rem;
+    font-weight: 800;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.28),
+      0 12px 26px -12px color-mix(in oklab, var(--hs-rim) 75%, transparent);
   }
 </style>

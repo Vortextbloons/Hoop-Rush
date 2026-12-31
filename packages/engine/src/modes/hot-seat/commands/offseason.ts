@@ -14,6 +14,7 @@ import {
 } from '../offseason-session.ts';
 import { advanceHotSeatOffseason } from '../phases/offseason.ts';
 import { hotSeatHasLiveOffseasonOffer, isHotSeatIncomingOfferExpired } from '../trade-tools.ts';
+import { hotSeatAutomationSettingsOf } from '../automation-settings.ts';
 import {
   counted,
   guard,
@@ -46,6 +47,14 @@ function hasNewLiveOffseasonOffer(next: HotSeatState, beforeIds: ReadonlySet<str
   );
 }
 
+/** Live offers only hold the offseason phase when the player keeps the pause on. */
+function holdForNewLiveOffseasonOffer(
+  next: HotSeatState,
+  beforeIds: ReadonlySet<string>,
+): boolean {
+  return hotSeatAutomationSettingsOf(next).pauseOnLiveOffer && hasNewLiveOffseasonOffer(next, beforeIds);
+}
+
 function completedOffseason(next: HotSeatState) {
   return next.offseason !== null &&
     (next.offseason.completed || next.offseason.stage === 'completed')
@@ -58,7 +67,7 @@ function offseasonCompleteOutcome(
   beforeOffseasonOffers: ReadonlySet<string>,
   completed: NonNullable<HotSeatState['offseason']>,
 ): CommandHandlerResult {
-  const holdForNewOffer = hasNewLiveOffseasonOffer(next, beforeOffseasonOffers);
+  const holdForNewOffer = holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
   if (!holdForNewOffer) next.phase = 'progression-and-retirements';
   return ok(
     `Offseason complete: ${counted(completed.signings.length, 'signing')}, ${counted(completed.optionDecisions.length, 'option decision')}.`,
@@ -91,7 +100,7 @@ export function handleAdvanceOffseason(
         : hasActiveSession
           ? autoCompleteHotSeatOffseason(next)
           : advanceHotSeatOffseason(next);
-    const holdForNewOffer = hasNewLiveOffseasonOffer(next, beforeOffseasonOffers);
+    const holdForNewOffer = holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
     if (!holdForNewOffer) next.phase = 'progression-and-retirements';
     return ok(
       `Offseason complete: ${counted(result.signingCount, 'signing')}, ${counted(result.optionDecisionCount, 'option decision')}.`,
@@ -227,7 +236,7 @@ export function handleAdvanceFreeAgencyDay(
     if (completed !== null) return offseasonCompleteOutcome(next, beforeOffseasonOffers, completed);
     const result = advanceHotSeatFreeAgencyDay(next);
     const holdForNewOffer =
-      result.completed && hasNewLiveOffseasonOffer(next, beforeOffseasonOffers);
+      result.completed && holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
     if (result.completed && !holdForNewOffer) next.phase = 'progression-and-retirements';
     return ok(
       `Day ${String(result.day)}: ${counted(result.signingCount, 'signing')} in ${result.wave}${result.waveCompleted ? ' — wave closed' : ''}${result.completed ? '; offseason complete.' : '.'}`,
@@ -275,7 +284,7 @@ export function handleAdvanceOffseasonStep(
     if (completed !== null) return offseasonCompleteOutcome(next, beforeOffseasonOffers, completed);
     const result = advanceHotSeatOffseasonStep(next);
     const holdForNewOffer =
-      result.completed && hasNewLiveOffseasonOffer(next, beforeOffseasonOffers);
+      result.completed && holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
     if (result.completed && !holdForNewOffer) next.phase = 'progression-and-retirements';
     return ok(
       result.step === 'free-agency-opened'

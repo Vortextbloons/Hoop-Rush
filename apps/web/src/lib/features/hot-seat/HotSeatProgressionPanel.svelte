@@ -8,7 +8,6 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
 
@@ -133,12 +132,7 @@
 {/snippet}
 
 {#if showWatchlist}
-  <Panel
-    as="section"
-    padding="md"
-    class="hs-glass grid min-w-0 gap-3"
-    aria-label="Progression watchlist"
-  >
+  <section class="hs-prog-panel" aria-label="Progression watchlist">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
         <p class="hs-kicker">Before you run it</p>
@@ -151,13 +145,13 @@
       </Badge>
     </div>
     {#if watchlist.length === 0}
-      <p class="m-0 text-xs text-[var(--hs-muted)]">
+      <p class="m-0 text-sm text-[var(--hs-muted)]">
         No obvious risks — no career-ending injuries, aging veterans, or breakout candidates with
         real headroom.
       </p>
     {:else}
       <ul
-        class="m-0 grid list-none gap-0 p-0"
+        class="hs-prog-watch-grid"
         aria-label="Players at risk of decline or retirement, and breakout candidates"
       >
         {#each watchlist as entry (entry.playerId)}
@@ -201,14 +195,9 @@
         {/each}
       </ul>
     {/if}
-  </Panel>
+  </section>
 {:else if showRecap}
-  <Panel
-    as="section"
-    padding="md"
-    class="hs-glass grid min-w-0 gap-3"
-    aria-label="Progression recap"
-  >
+  <section class="hs-prog-panel" aria-label="Progression recap">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
         <p class="hs-kicker">What just happened</p>
@@ -239,7 +228,7 @@
       <div class="grid content-start gap-1.5">
         <p class="hs-kicker">Your risers</p>
         {#if recap.gainers.length === 0}
-          <p class="m-0 text-xs text-[var(--hs-muted)]">No gains on your roster this offseason.</p>
+          <p class="m-0 text-sm text-[var(--hs-muted)]">No gains on your roster this offseason.</p>
         {:else}
           <ul class="m-0 grid list-none gap-0 p-0" aria-label="Your players who gained overall">
             {#each recap.gainers as row (row.playerId)}
@@ -251,7 +240,7 @@
       <div class="grid content-start gap-1.5">
         <p class="hs-kicker">Your fallers</p>
         {#if recap.losers.length === 0}
-          <p class="m-0 text-xs text-[var(--hs-muted)]">Nobody on your roster lost overall.</p>
+          <p class="m-0 text-sm text-[var(--hs-muted)]">Nobody on your roster lost overall.</p>
         {:else}
           <ul class="m-0 grid list-none gap-0 p-0" aria-label="Your players who lost overall">
             {#each recap.losers as row (row.playerId)}
@@ -314,17 +303,52 @@
         </div>
       </Disclosure>
     {/if}
-  </Panel>
+  </section>
 {/if}
 
 <style>
+  /* Same rim-lit card surface as the draft-class and team-option cards. */
+  .hs-prog-panel {
+    position: relative;
+    display: grid;
+    gap: 0.85rem;
+    min-width: 0;
+    overflow: hidden;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.56rem;
+    background:
+      radial-gradient(
+        72% 72% at 100% 0%,
+        color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
+        transparent 64%
+      ),
+      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.055),
+      0 18px 38px -30px rgb(0 0 0 / 0.94);
+  }
+  /* Watchlist rows pair up on wide screens so a short list doesn't strand
+     a void between the name and the OVR block. */
+  .hs-prog-watch-grid {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 900px) {
+    .hs-prog-watch-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 1.75rem;
+    }
+  }
   /* Borderless rows divided by hairlines (no boxed wells). */
   .hs-prog-row {
     display: flex;
     align-items: center;
     gap: 0.85rem;
     min-width: 0;
-    padding: 0.65rem 0.2rem;
+    padding: 0.75rem 0.2rem;
     border-bottom: 1px solid var(--hs-line-soft);
   }
   .hs-prog-row[data-user='true'] {
@@ -334,8 +358,8 @@
     display: inline-grid;
     flex: none;
     place-items: center;
-    width: 3.3rem;
-    height: 3.3rem;
+    width: 3.6rem;
+    height: 3.6rem;
     overflow: hidden;
     border-radius: 999px;
     background: rgb(18 21 30 / 0.9);

@@ -8,6 +8,7 @@
     Film,
     LoaderCircle,
     Newspaper,
+    SlidersHorizontal,
     TriangleAlert,
     Trophy,
     Zap,
@@ -288,6 +289,18 @@
         >
           <ArrowLeft size={14} aria-hidden="true" />
           <span class="hidden sm:inline">{ownerPressure ? 'Wall' : 'Saves'}</span>
+        </Button>
+
+        <Button
+          size="sm"
+          tone="ghost"
+          class="hs-shell-staff"
+          aria-label="Staff and trade settings"
+          title="Staff & trade settings"
+          onclick={() => controller.setSettingsOpen(true)}
+        >
+          <SlidersHorizontal size={14} aria-hidden="true" />
+          <span class="hidden lg:inline">Staff</span>
         </Button>
 
         <Button

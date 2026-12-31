@@ -26,6 +26,7 @@ import type {
 import { NBA_PLAYOFF_SERIES_WINS, hotSeatScenarioIdSchema } from '@hoop-rush/data-contracts';
 import {
   defaultFrontOfficeSectionFor,
+  hotSeatAutomationSettingsOf,
   regularSeasonPacingOf,
   seriesWinnerOf,
 } from '@hoop-rush/engine';
@@ -92,6 +93,8 @@ export class HotSeatController {
   simPreference = $state<'stepped' | 'quick'>(_loadSimPreference());
   selectedScenarioId = $state<HotSeatScenarioId>('okc-2012');
   wireOpen = $state(false);
+  /** Staff & trade policy dialog visibility (per session, not persisted). */
+  settingsOpen = $state(false);
   /** Wire ledger/patience total already seen for the active run (see setWireOpen). */
   wireSeenCount = $state(0);
   /** Monotonic request for the Trade Room to show its live Offers view. */
@@ -697,10 +700,14 @@ export class HotSeatController {
         if (stepped.season.completedRegularSlots <= pacing.gamesPlayed) break;
         advancedAny = true;
         // A fresh live offer pauses the batch right away so its clock
-        // never runs out mid-sim without the user seeing it. Offers are
-        // spaced slots apart by the engine, so this cannot spam.
+        // never runs out mid-sim without the user seeing it — unless the
+        // player switched the live-offer pause off in staff settings.
         const after = this.currentRegularState();
-        if (after !== null && pacing.beforeDeadline) {
+        if (
+          after !== null &&
+          pacing.beforeDeadline &&
+          hotSeatAutomationSettingsOf(after).pauseOnLiveOffer
+        ) {
           const freshOffers = _newPendingOffers(offersBefore, after);
           if (freshOffers.length > 0) {
             this.notice = { tone: 'positive', text: _newOfferPauseText(freshOffers) };
@@ -744,7 +751,10 @@ export class HotSeatController {
         // right after the slot that produced a fresh offer, then this
         // loop pauses on it. Explicit full sims (finishRegularSeason)
         // omit the opt-in and run every chunk to completion.
-        const pauseForOffers = options.pauseForNewOffers === true && pacing.beforeDeadline;
+        const pauseForOffers =
+          options.pauseForNewOffers === true &&
+          pacing.beforeDeadline &&
+          hotSeatAutomationSettingsOf(current).pauseOnLiveOffer;
         const step = Math.min(10, remaining);
         const offersBefore = _pendingOfferIdsOf(current);
         const ok = await this.dispatch(
@@ -944,6 +954,10 @@ export class HotSeatController {
       this.markWireSeen();
       void this.ensureWire();
     }
+  }
+
+  setSettingsOpen(open: boolean): void {
+    this.settingsOpen = open;
   }
 
   clearError(): void {

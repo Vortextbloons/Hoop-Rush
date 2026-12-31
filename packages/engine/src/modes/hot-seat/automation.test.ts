@@ -1,0 +1,370 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS,
+  commandIdSchema,
+  franchiseIdSchema,
+  hotSeatStateSchema,
+  playerIdSchema,
+  playerVersionId,
+  seedFromString,
+  seedSchema,
+  type HotSeatAutomationSettings,
+  type HotSeatCommand,
+  type HotSeatIncomingTradeOffer,
+  type HotSeatPlayer,
+  type HotSeatState,
+  type Seed,
+  type TradeProposal,
+} from '@hoop-rush/data-contracts';
+import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
+import { createEngineContext } from '../../sim/kernel.ts';
+import {
+  applyHotSeatCommand,
+  createHotSeatState,
+  createSyntheticHotSeatPlayer,
+  hotSeatAutomationSettingsOf,
+  hotSeatOffseasonBoard,
+  seasonKeyForYear,
+  type HotSeatCommandEnvironment,
+  type HotSeatInitialTeam,
+} from './index.ts';
+
+const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
+const NOW = '2026-01-01T00:00:00.000Z';
+const ENV: HotSeatCommandEnvironment = {
+  nowIso: NOW,
+  profile: DEFAULT_ERA_SIM_PROFILE,
+  context: createEngineContext(),
+};
+
+function testSeed(label: string): Seed {
+  return seedSchema.parse(seedFromString(`hot-seat-automation-test:${label}`));
+}
+
+function buildLeague(input: { readonly variant?: HotSeatState['variant'] } = {}): HotSeatState {
+  const seasonYear = 2026;
+  const seasonKey = seasonKeyForYear(seasonYear);
+  const teams: HotSeatInitialTeam[] = Array.from({ length: 6 }, (_, teamIndex) => ({
+    teamId: franchiseIdSchema.parse(`team-0${String(teamIndex)}`),
+    displayName: `Team ${String(teamIndex)}`,
+    abbreviation: `T${String(teamIndex)}`,
+    conference: teamIndex < 3 ? 'east' : 'west',
+  }));
+  const userOveralls = [88, 84, 82, 68, 67, 65, 66, 69];
+  const userYears = [4, 1, 2, 3, 3, 2, 2, 2];
+  const primaryPositions = ['PG', 'SG', 'SF', 'PF', 'C', 'PG', 'SG', 'SF'] as const;
+  const players: HotSeatPlayer[] = [];
+  for (const team of teams) {
+    for (let playerIndex = 0; playerIndex < 8; playerIndex += 1) {
+      const playerId = playerIdSchema.parse(`player-${team.teamId}-${String(playerIndex)}`);
+      const primary = primaryPositions[playerIndex] ?? 'SF';
+      const isUser = team.teamId === teams[0]?.teamId;
+      const overall = isUser
+        ? (userOveralls[playerIndex] ?? 65)
+        : 68 + ((playerIndex + Number(team.teamId.slice(-1))) % 14);
+      players.push(
+        createSyntheticHotSeatPlayer({
+          playerId,
+          playerVersionId: playerVersionId(playerId, team.teamId, 'hot-seat', seasonKey),
+          displayName: `Team ${team.teamId.slice(-1)} Player ${String(playerIndex)}`,
+          teamId: team.teamId,
+          age: isUser ? 22 + playerIndex : 24 + (playerIndex % 9),
+          primaryPosition: primary,
+          playablePositions: [primary],
+          overall,
+          seed: testSeed(`profile:${playerId}`),
+          trajectorySeed: testSeed(`career:${playerId}`),
+          contract: {
+            salaryDollars: 4_000_000 + overall * 120_000,
+            yearsRemaining: isUser ? (userYears[playerIndex] ?? 2) : 2,
+            optionType: isUser && playerIndex === 1 ? 'team' : 'none',
+            rookieScale: false,
+            birdRights: playerIndex % 2 === 0,
+            signedSeasonKey: seasonKey,
+          },
+          isRookie: false,
+          draftYear: null,
+        }),
+      );
+    }
+  }
+  return createHotSeatState({
+    runId: 'hot-seat-automation-test',
+    runSeed: RUN_SEED,
+    nowIso: NOW,
+    seasonYear,
+    userTeamId: teams[0]?.teamId ?? franchiseIdSchema.parse('team-00'),
+    ...(input.variant === undefined ? {} : { variant: input.variant }),
+    teams,
+    players,
+  });
+}
+
+let commandCounter = 0;
+function apply(state: HotSeatState, payload: Record<string, unknown>) {
+  commandCounter += 1;
+  const command = {
+    ...payload,
+    commandId: commandIdSchema.parse(`automation-cmd-${String(commandCounter)}`),
+    runId: state.runId,
+    expectedRevision: state.revision,
+  } as unknown as HotSeatCommand;
+  return applyHotSeatCommand(state, command, ENV);
+}
+
+function settings(patch: Partial<HotSeatAutomationSettings> = {}): HotSeatAutomationSettings {
+  return { ...HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS, ...patch };
+}
+
+function setSettings(state: HotSeatState, patch: Partial<HotSeatAutomationSettings>) {
+  return apply(state, {
+    type: 'set-hot-seat-automation-settings',
+    settings: settings(patch),
+  });
+}
+
+function userPlayer(state: HotSeatState, index: number): HotSeatPlayer {
+  const player = state.players.find(
+    (entry) => entry.playerId === `player-${state.userTeamId}-${String(index)}`,
+  );
+  if (player === undefined) throw new Error(`missing user player ${String(index)}`);
+  return player;
+}
+
+function partnerPlayer(state: HotSeatState, partnerIndex: number, playerIndex: number): HotSeatPlayer {
+  const partner = state.teams[partnerIndex];
+  if (partner === undefined) throw new Error('missing partner');
+  const player = state.players.find(
+    (entry) => entry.playerId === `player-${partner.teamId}-${String(playerIndex)}`,
+  );
+  if (player === undefined) throw new Error('missing partner player');
+  return player;
+}
+
+function offerFor(
+  state: HotSeatState,
+  input: {
+    readonly outgoing: HotSeatPlayer;
+    readonly incoming: HotSeatPlayer;
+    readonly partnerIndex: number;
+    readonly offerId?: string;
+  },
+): HotSeatIncomingTradeOffer {
+  const partner = state.teams[input.partnerIndex];
+  if (partner === undefined) throw new Error('missing partner');
+  const proposal: TradeProposal = {
+    sides: [
+      {
+        teamId: state.userTeamId,
+        playerIds: [input.outgoing.playerId],
+        assetIds: [],
+      },
+      {
+        teamId: partner.teamId,
+        playerIds: [input.incoming.playerId],
+        assetIds: [],
+      },
+    ],
+  };
+  return {
+    offerId: input.offerId ?? `offer-${String(input.outgoing.playerId)}`,
+    seasonKey: state.seasonKey,
+    partnerTeamId: partner.teamId,
+    partnerTeamName: partner.displayName,
+    proposal,
+    reason: 'Test offer.',
+    status: 'pending',
+    marketWindow: 'quiet-early',
+    createdSlot: state.season.completedRegularSlots,
+    expiresSlot: state.season.completedRegularSlots + 5,
+    resolvedSlot: null,
+    edited: false,
+    userNetGain: 0,
+    partnerNetGain: 0,
+  };
+}
+
+describe('hot seat run-level staff automation settings', () => {
+  test('older saves default to manual staff duties and review-all offers', () => {
+    const state = buildLeague();
+    expect(state.automation).toEqual(HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS);
+    const legacy = structuredClone(state) as HotSeatState & { automation?: unknown };
+    delete legacy.automation;
+    const parsed = hotSeatStateSchema.parse(legacy);
+    expect(parsed.automation).toBeUndefined();
+    expect(hotSeatAutomationSettingsOf(parsed)).toEqual(HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS);
+  });
+
+  test('set-hot-seat-automation-settings persists the policy and round-trips', () => {
+    const state = buildLeague();
+    const outcome = setSettings(state, {
+      offseasonOptions: true,
+      offseasonFreeAgency: true,
+      autoCompleteOffseason: true,
+      autoProgression: true,
+      autoNextSeason: true,
+      incomingOffers: 'decline-unneeded',
+      pauseOnLiveOffer: false,
+    });
+    expect(outcome.result.status).toBe('accepted');
+    expect(outcome.result.notes.some((note) => note.includes('never accept trades'))).toBe(true);
+    expect(hotSeatAutomationSettingsOf(outcome.state)).toEqual(
+      settings({
+        offseasonOptions: true,
+        offseasonFreeAgency: true,
+        autoCompleteOffseason: true,
+        autoProgression: true,
+        autoNextSeason: true,
+        incomingOffers: 'decline-unneeded',
+        pauseOnLiveOffer: false,
+      }),
+    );
+    expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+  });
+
+  test('decline-all auto-declines pending offers, logs the staff reason, and leaves rosters untouched', () => {
+    const state = buildLeague();
+    state.season.completedRegularSlots = 10;
+    const outgoing = userPlayer(state, 6);
+    const incoming = partnerPlayer(state, 1, 4);
+    const offer = offerFor(state, { outgoing, incoming, partnerIndex: 1, offerId: 'offer-all' });
+    state.incomingTradeOffers = [offer];
+    const before = new Map(
+      state.players.map((player) => [player.playerId, player.teamId]),
+    );
+    const outcome = setSettings(state, { incomingOffers: 'decline-all' });
+    expect(outcome.result.status).toBe('accepted');
+    const logged = outcome.state.incomingTradeOffers.find((entry) => entry.offerId === 'offer-all');
+    expect(logged?.status).toBe('declined');
+    expect(logged?.resolvedBy).toBe('staff');
+    expect(logged?.resolutionNote).toContain('decline all');
+    expect(logged?.resolvedSlot).toBe(10);
+    for (const player of outcome.state.players) {
+      expect(player.teamId).toBe(before.get(player.playerId));
+    }
+    expect(outcome.result.summary).toContain('auto-declined 1 incoming offer');
+    expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+  });
+
+  test('decline-unneeded keeps need-fillers and declines offers that miss a roster hole', () => {
+    const state = buildLeague();
+    state.season.completedRegularSlots = 10;
+    const benchGuard = userPlayer(state, 6);
+    const benchWing = userPlayer(state, 7);
+    const partnerGuard = partnerPlayer(state, 1, 0);
+    const partnerBig = partnerPlayer(state, 1, 4);
+    const noNeed = offerFor(state, {
+      outgoing: benchGuard,
+      incoming: partnerGuard,
+      partnerIndex: 1,
+      offerId: 'offer-no-need',
+    });
+    // A second offer adds big-man depth, which the user roster is short on,
+    // so staff leaves it for the player to review.
+    const needed = offerFor(state, {
+      outgoing: benchWing,
+      incoming: partnerBig,
+      partnerIndex: 1,
+      offerId: 'offer-need',
+    });
+    state.incomingTradeOffers = [noNeed, needed];
+    const outcome = setSettings(state, { incomingOffers: 'decline-unneeded' });
+    expect(outcome.result.status).toBe('accepted');
+    const afterNoNeed = outcome.state.incomingTradeOffers.find(
+      (entry) => entry.offerId === 'offer-no-need',
+    );
+    const afterNeed = outcome.state.incomingTradeOffers.find(
+      (entry) => entry.offerId === 'offer-need',
+    );
+    expect(afterNoNeed?.status).toBe('declined');
+    expect(afterNoNeed?.resolvedBy).toBe('staff');
+    expect(afterNoNeed?.resolutionNote).toContain('need');
+    expect(afterNeed?.status).toBe('pending');
+    expect(afterNeed?.resolvedBy).toBeUndefined();
+    expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+  });
+
+  test('delegating team options resolves them when the offseason opens, without advancing the rest', () => {
+    const state = buildLeague();
+    state.phase = 'options-extensions-fa';
+    const outcome = setSettings(state, { offseasonOptions: true });
+    expect(outcome.result.status).toBe('accepted');
+    expect(outcome.state.phase).toBe('options-extensions-fa');
+    expect(outcome.state.offseason).not.toBeNull();
+    expect(outcome.state.offseason?.stage).toBe('options-and-extensions');
+    expect(outcome.state.offseason?.pendingOptions).toHaveLength(0);
+    expect(outcome.state.offseason?.optionDecisions.length).toBeGreaterThan(0);
+    expect(
+      outcome.state.offseason?.extensions.filter(
+        (entry) => entry.teamId === outcome.state.userTeamId,
+      ),
+    ).toHaveLength(0);
+    const board = hotSeatOffseasonBoard(outcome.state);
+    expect(board?.pendingOptions).toHaveLength(0);
+    expect(
+      board?.extensionCandidates.some(
+        (candidate) => candidate.playerId === userPlayer(outcome.state, 2).playerId && !candidate.offered,
+      ),
+    ).toBe(true);
+    expect(outcome.result.summary).toContain('Staff decided');
+  });
+
+  test('delegating free agency keeps manual extensions blocking until the player advances', () => {
+    const state = buildLeague();
+    state.phase = 'options-extensions-fa';
+    const delegated = setSettings(state, {
+      offseasonOptions: true,
+      offseasonExtensions: false,
+      offseasonFreeAgency: true,
+      autoCompleteOffseason: true,
+    });
+    expect(delegated.result.status).toBe('accepted');
+    expect(delegated.state.phase).toBe('options-extensions-fa');
+    expect(delegated.state.offseason?.stage).toBe('options-and-extensions');
+    expect(
+      delegated.state.offseason?.extensions.filter(
+        (entry) => entry.teamId === delegated.state.userTeamId,
+      ),
+    ).toHaveLength(0);
+
+    const advanced = apply(delegated.state, { type: 'advance-hot-seat-offseason-step' });
+    expect(advanced.result.status).toBe('accepted');
+    expect(advanced.state.offseason?.completed).toBe(true);
+    expect(advanced.state.offseason?.waves).toHaveLength(3);
+    expect(advanced.state.phase).toBe('progression-and-retirements');
+    expect(advanced.result.notes.some((note) => note.includes('Staff resolved'))).toBe(true);
+    expect(advanced.result.summary).toContain('Staff completed the offseason');
+    expect(hotSeatStateSchema.parse(advanced.state)).toEqual(advanced.state);
+  });
+
+  test('full offseason delegation chains through progression and rolls the next season', () => {
+    const state = buildLeague({ variant: 'franchise' });
+    state.phase = 'options-extensions-fa';
+    const outcome = setSettings(state, {
+      offseasonOptions: true,
+      offseasonExtensions: true,
+      offseasonFreeAgency: true,
+      autoCompleteOffseason: true,
+      autoProgression: true,
+      autoNextSeason: true,
+    });
+    expect(outcome.result.status).toBe('accepted');
+    expect(outcome.state.phase).toBe('regular-season');
+    expect(outcome.state.seasonYear).toBe(2027);
+    expect(outcome.state.seasonKey).toBe(seasonKeyForYear(2027));
+    expect(outcome.state.offseason).toBeNull();
+    expect(outcome.state.progression).toBeNull();
+    expect(outcome.state.history).toHaveLength(1);
+    expect(outcome.result.summary).toContain('Staff rolled into');
+    expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+  });
+
+  test('auto-roll never completes a historical grade sheet for the player', () => {
+    const state = buildLeague({ variant: 'historical' });
+    state.phase = 'next-season-setup';
+    const outcome = setSettings(state, { autoProgression: true, autoNextSeason: true });
+    expect(outcome.result.status).toBe('accepted');
+    expect(outcome.state.phase).toBe('next-season-setup');
+    expect(outcome.state.seasonYear).toBe(2026);
+  });
+});

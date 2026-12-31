@@ -1,5 +1,6 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
 import {
+  hotSeatAutomationSettingsOf,
   hotSeatPhaseDescriptor,
   offseasonPrimaryActionOf,
   regularSeasonPacingOf,
@@ -89,7 +90,9 @@ export function primaryActionFor(
       const action = offseasonPrimaryActionOf({
         offseasonCompleted: run.offseason?.completed === true,
         offseasonStarted: run.offseason !== null,
-        liveOfferCount: liveHotSeatIncomingOffers(run).length,
+        liveOfferCount: hotSeatAutomationSettingsOf(run).pauseOnLiveOffer
+          ? liveHotSeatIncomingOffers(run).length
+          : 0,
         inOffseasonView:
           controller.activeTab === 'office' && controller.frontOfficeSection === 'transition',
       });
@@ -129,7 +132,36 @@ export function primaryActionFor(
                 { busyLabel: 'Opening offseason…', primary: true },
               ),
           };
-        case 'auto-complete':
+        case 'auto-complete': {
+          const automation = hotSeatAutomationSettingsOf(run);
+          const hasOffseasonPolicy =
+            automation.offseasonOptions ||
+            automation.offseasonExtensions ||
+            automation.offseasonFreeAgency ||
+            automation.autoCompleteOffseason ||
+            automation.autoProgression ||
+            automation.autoNextSeason;
+          if (hasOffseasonPolicy) {
+            const offseason = run.offseason;
+            if (offseason === null || offseason.pendingOptions.length > 0) {
+              return {
+                label: 'Resolve team options',
+                run: () => controller.openFrontOffice('transition'),
+              };
+            }
+            const openingFreeAgency = offseason.stage === 'options-and-extensions';
+            return {
+              label: openingFreeAgency ? 'Open free agency' : 'Resolve wave',
+              run: () =>
+                void controller.dispatch(
+                  { type: 'advance-hot-seat-offseason-step' },
+                  {
+                    busyLabel: openingFreeAgency ? 'Opening free agency…' : 'Resolving wave…',
+                    primary: true,
+                  },
+                ),
+            };
+          }
           return {
             label: 'Auto-complete',
             run: () =>
@@ -138,6 +170,7 @@ export function primaryActionFor(
                 { busyLabel: 'Completing offseason…', primary: true },
               ),
           };
+        }
       }
     }
     case 'progression':

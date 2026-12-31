@@ -60,7 +60,9 @@ import {
   handleSignFreeAgent,
   handleWaivePlayer,
 } from './commands/roster.ts';
+import { handleSetAutomationSettings } from './commands/automation.ts';
 import type { CommandHandlerMap, CommandHandlerResult } from './commands/command-support.ts';
+import { applyHotSeatStaffAutomation } from './automation.ts';
 
 export type { HotSeatCommandEnvironment, HotSeatCommandOutcome } from './command-results.ts';
 export { executeHotSeatTrade } from './commands/trade.ts';
@@ -88,6 +90,7 @@ const commandHandlers: CommandHandlerMap = {
   'execute-hot-seat-sign-and-trade': handleSignAndTrade,
   'advance-hot-seat-offseason-step': handleAdvanceOffseasonStep,
   'set-hot-seat-offseason-delegation': handleSetDelegation,
+  'set-hot-seat-automation-settings': handleSetAutomationSettings,
   'advance-hot-seat-progression': handleAdvanceProgression,
   'advance-hot-seat-next-season': handleAdvanceNextSeason,
   'execute-hot-seat-trade': handleExecuteTrade,
@@ -167,6 +170,7 @@ export function applyHotSeatCommand(
     return { state, result: rejectionResult(state, command, outcome.rejection) };
   }
   expireHotSeatIncomingOffers(next);
+  const automation = applyHotSeatStaffAutomation(next);
   next.revision = state.revision + 1;
   next.updatedAtIso = env.nowIso;
   syncHotSeatCoaching(next);
@@ -182,14 +186,20 @@ export function applyHotSeatCommand(
     };
   }
   const validated = hotSeatStateSchema.parse(next);
+  const notes = [...outcome.notes, ...automation.notes];
+  const staffHeadline = automation.notes[automation.notes.length - 1];
+  const summary =
+    staffHeadline === undefined
+      ? outcome.summary
+      : `${outcome.summary} ${staffHeadline}`.slice(0, 320);
   return {
     state: validated,
     result: acceptedResult(
       state,
       validated,
       command,
-      outcome.summary,
-      outcome.notes,
+      summary,
+      notes,
       outcome.playback,
     ),
   };
