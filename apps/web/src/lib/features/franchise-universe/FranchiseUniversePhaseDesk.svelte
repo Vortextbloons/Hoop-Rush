@@ -3,8 +3,8 @@
   import { ArrowRight } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import HotSeatProgressionPanel from './HotSeatProgressionPanel.svelte';
+  import { useHotSeatController } from './universe-context.js';
+  import HotSeatProgressionPanel from './FranchiseUniverseProgressionPanel.svelte';
   import {
     clockLabelForRun,
     phaseLabel,
@@ -12,7 +12,7 @@
     showsOwnerPressure,
     userTeamOf,
     variantOfRun,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
 
   let {
     run,

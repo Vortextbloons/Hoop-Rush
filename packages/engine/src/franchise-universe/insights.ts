@@ -12,7 +12,7 @@ import {
   type HotSeatCareerTotals,
   type LeaguePlayoffFinish,
 } from '@hoop-rush/data-contracts';
-import { seriesWinnerOf, winsNeededForBestOf } from '../../league/playoffs.ts';
+import { seriesWinnerOf, winsNeededForBestOf } from '../league/playoffs.ts';
 import {
   contractSalaryScheduleDollars,
   maxSalaryDollarsForPlayer,
@@ -21,14 +21,14 @@ import {
   offseasonLuxuryTaxFor,
   offseasonPayrollTierFor,
   yearsOfServiceForPlayer,
-} from '../../offseason/index.ts';
+} from '../offseason/index.ts';
 import { computeHotSeatStandings } from './projections.ts';
 import {
   getHotSeatScenarioRule,
   scenarioCoreStatus,
   type HotSeatRunTotals,
   type HotSeatScenarioRule,
-} from './scenario-rules.ts';
+} from './variants/hot-seat/scenario-rules.ts';
 import {
   activeHardCapLockForTeam,
   frozenPenaltyYearForTeam,

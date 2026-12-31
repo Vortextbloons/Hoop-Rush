@@ -9,7 +9,7 @@ import {
   formatSeasonShortDateFromDate,
   seasonCalendarDateFromKey,
 } from '#lib/season-calendar-dates.js';
-import { teamIdentityOf } from './hot-seat-presentation.ts';
+import { teamIdentityOf } from './universe-presentation.ts';
 
 /**
  * One regular-season slot in the shared season-calendar shape, plus the

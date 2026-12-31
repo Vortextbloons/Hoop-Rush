@@ -2,8 +2,8 @@
   import { Dialog } from 'bits-ui';
   import type { HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
   import DialogShell from '#lib/components/DialogShell.svelte';
-  import HotSeatPlayerProfile from './HotSeatPlayerProfile.svelte';
-  import { themeVarsForScenario } from './hot-seat-presentation.js';
+  import HotSeatPlayerProfile from './FranchiseUniversePlayerProfile.svelte';
+  import { themeVarsForScenario } from './universe-presentation.js';
 
   let {
     run,

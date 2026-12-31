@@ -10,7 +10,7 @@ import {
   wirePostAgeLabel,
   wireRepliesForPost,
   wireTrendingTopics,
-} from './hot-seat-wire-social.js';
+} from './universe-wire-social.js';
 
 function post(overrides: Partial<WireFeedPost> = {}): WireFeedPost {
   return {

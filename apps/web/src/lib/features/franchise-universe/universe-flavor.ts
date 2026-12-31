@@ -19,8 +19,8 @@ import {
   traitsOf,
   type TraitContext,
 } from '#lib/players/player-profile-traits.ts';
-import { formatMoneyForScenario, motivationLabel } from './hot-seat-presentation.js';
-import { ordinal } from './hot-seat-ordinal.js';
+import { formatMoneyForScenario, motivationLabel } from './universe-presentation.js';
+import { ordinal } from './universe-ordinal.js';
 
 /**
  * Derived "tells" for the Franchise Universe: archetype, trait chips, role

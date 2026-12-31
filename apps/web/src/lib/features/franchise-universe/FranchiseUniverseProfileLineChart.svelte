@@ -2,7 +2,7 @@
   import type {
     PlayerProfileCareerChart,
     PlayerProfileChartPoint,
-  } from './hot-seat-profile-charts.ts';
+  } from './universe-profile-charts.ts';
 
   let {
     chart,

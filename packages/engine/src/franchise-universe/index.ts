@@ -211,7 +211,7 @@ export {
   type HotSeatScenarioCorePlayer,
   type HotSeatScenarioExpectation,
   type HotSeatScenarioRule,
-} from './scenario-rules.ts';
+} from './variants/hot-seat/scenario-rules.ts';
 export {
   applyHotSeatMandateGradePolicy,
   buildHotSeatCapSummary,
@@ -254,7 +254,7 @@ export {
   freezeCompletedHotSeatOutcome,
   seatRequirementSummary,
   type HotSeatSeatAssessmentOptions,
-} from './seat.ts';
+} from './variants/hot-seat/seat.ts';
 export {
   HOT_SEAT_TRADE_GAIN_RATIO_LIMIT,
   HOT_SEAT_TRADE_OFFSEASON_ROSTER_MIN,
@@ -436,7 +436,7 @@ export {
   type HotSeatPowerBoard,
   type HotSeatPowerRankRow,
 } from './power.ts';
-export * from './scenarios/index.ts';
+export * from './variants/hot-seat/scenarios/index.ts';
 export {
   FANTASY_DRAFT_ROSTER_SIZE,
   buildFantasyDraftState,
@@ -446,13 +446,13 @@ export {
   type FantasyDraftSetupInput,
   type FantasyDraftState,
   type FantasyDraftValidation,
-} from './fantasy-draft.ts';
+} from './variants/fantasy-draft/build.ts';
 export {
   FRANCHISE_CLOCK_YEARS,
   buildFranchiseState,
   listMyNbaStartingSeasons,
   type BuildFranchiseStateInput,
   type MyNbaStartingSeasonSummary,
-} from './franchise.ts';
-export { createMyNbaState, type CreateMyNbaStateInput } from './mynba.ts';
+} from './variants/franchise/build.ts';
+export { createMyNbaState, type CreateMyNbaStateInput } from './create-universe-state.ts';
 export { isUngradedMyNbaRun, myNbaRunVariantOf } from './run-variant.ts';

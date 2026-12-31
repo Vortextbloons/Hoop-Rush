@@ -18,8 +18,8 @@ import {
   minutesBaselineOf,
   pickStarters,
   rotationForPlayers,
-} from '../../league/rotation.ts';
-import { canPlay } from '../../domain/positions.ts';
+} from '../league/rotation.ts';
+import { canPlay } from '../domain/positions.ts';
 import { hotSeatInjurySeverityOf, hotSeatRestingForDay } from './health.ts';
 import { compareIds } from './util.ts';
 

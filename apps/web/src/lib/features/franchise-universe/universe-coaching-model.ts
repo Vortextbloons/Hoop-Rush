@@ -16,7 +16,7 @@ import {
   offseasonProgramLabel,
   trainingFocusLabel,
   trainingIntensityLabel,
-} from './hot-seat-presentation.js';
+} from './universe-presentation.js';
 import {
   rotationDraftCoaching,
   rotationDraftSignature,
@@ -24,7 +24,7 @@ import {
   type HotSeatRotationDraft,
   type HotSeatRotationPresetId,
   type HotSeatRotationValidation,
-} from './hot-seat-rotation-draft.js';
+} from './universe-rotation-draft.js';
 
 export interface HotSeatRotationPresetOption {
   readonly id: HotSeatRotationPresetId;

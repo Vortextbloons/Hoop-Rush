@@ -5,15 +5,15 @@
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatAwardTeams from './HotSeatAwardTeams.svelte';
+  import HotSeatAwardTeams from './FranchiseUniverseAwardTeams.svelte';
   import {
     compactStatLine,
     teamLookupOf,
     type AwardsNightSlide,
     type HotSeatAwardsView,
-  } from './hot-seat-awards.js';
-  import { teamColorsOf, userTeamOf } from './hot-seat-presentation.js';
-  import { teamMetaFromMap } from './hot-seat-presentation-teams.js';
+  } from './universe-awards.js';
+  import { teamColorsOf, userTeamOf } from './universe-presentation.js';
+  import { teamMetaFromMap } from './universe-presentation-teams.js';
 
   type WinnerSlide = Extract<AwardsNightSlide, { kind: 'winner' }>;
   type AllStarsSlide = Extract<AwardsNightSlide, { kind: 'all-stars' }>;

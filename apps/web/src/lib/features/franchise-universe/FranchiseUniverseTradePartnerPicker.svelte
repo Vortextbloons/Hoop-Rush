@@ -15,8 +15,8 @@
     gmPersonalityTone,
     teamColorsOf,
     teamIdentityOf,
-  } from './hot-seat-presentation.js';
-  import { teamRecordLabelOf, type TeamRecord } from './hot-seat-trade.js';
+  } from './universe-presentation.js';
+  import { teamRecordLabelOf, type TeamRecord } from './universe-trade.js';
 
   let {
     teams,

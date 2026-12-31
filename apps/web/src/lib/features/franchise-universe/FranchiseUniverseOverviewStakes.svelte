@@ -6,8 +6,8 @@
   import Meter from '#lib/components/ui/Meter.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import HotSeatSeatGauge from './HotSeatSeatGauge.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import HotSeatSeatGauge from './variants/hot-seat/HotSeatSeatGauge.svelte';
+  import { useHotSeatController } from './universe-context.js';
   import {
     clockLabelForRun,
     mandateProgressOf,
@@ -17,7 +17,7 @@
     showsOwnerPressure,
     userTeamOf,
     variantOfRun,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
 
   let {
     run,

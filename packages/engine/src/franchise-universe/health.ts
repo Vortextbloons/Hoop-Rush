@@ -20,10 +20,10 @@ import {
   type LeagueInjuryModifiers,
   type LeagueLoadProfile,
   type LeagueTrainingProfile,
-} from '../../league/health.ts';
-import { minutesBaselineOf } from '../../league/rotation.ts';
-import { progressionSummaryOf } from '../../progression/index.ts';
-import type { Rng } from '../../sim/rng.ts';
+} from '../league/health.ts';
+import { minutesBaselineOf } from '../league/rotation.ts';
+import { progressionSummaryOf } from '../progression/index.ts';
+import type { Rng } from '../sim/rng.ts';
 import { injuryRiskMultiplier } from './prospect-identity.ts';
 import { clamp, round2 } from './util.ts';
 

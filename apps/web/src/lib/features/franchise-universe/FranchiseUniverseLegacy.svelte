@@ -10,28 +10,28 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
-  import HotSeatAwardWinnerCard from './HotSeatAwardWinnerCard.svelte';
-  import HotSeatBracket from './HotSeatBracket.svelte';
-  import HotSeatDraftRecap from './HotSeatDraftRecap.svelte';
-  import HotSeatRecordBook from './HotSeatRecordBook.svelte';
-  import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
-  import HotSeatTimeline from './HotSeatTimeline.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import { archiveLeaderGroups } from './hot-seat-leaders.ts';
-  import { revealTabPanel } from './hot-seat-motion.js';
+  import HotSeatAwardWinnerCard from './FranchiseUniverseAwardWinnerCard.svelte';
+  import HotSeatBracket from './FranchiseUniverseBracket.svelte';
+  import HotSeatDraftRecap from './FranchiseUniverseDraftRecap.svelte';
+  import HotSeatRecordBook from './FranchiseUniverseRecordBook.svelte';
+  import HotSeatSectionPanel from './FranchiseUniverseSectionPanel.svelte';
+  import HotSeatTimeline from './FranchiseUniverseTimeline.svelte';
+  import { useHotSeatController } from './universe-context.js';
+  import { archiveLeaderGroups } from './universe-leaders.ts';
+  import { revealTabPanel } from './universe-motion.js';
   import {
     archiveResultOf,
     buildHotSeatLegacyModel,
     recordPctText,
     winPctText,
-  } from './hot-seat-legacy-model.ts';
+  } from './universe-legacy-model.ts';
   import {
     isGoldGrade,
     playoffFinishLabel,
     scenarioMetaOf,
     seatStatusLabel,
     seatStatusTone,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
 
   let {
     run,

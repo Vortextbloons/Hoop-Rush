@@ -1,6 +1,6 @@
 <script lang="ts">
   import Meter from '#lib/components/ui/Meter.svelte';
-  import type { TradePartnerClosenessView } from './hot-seat-trade.js';
+  import type { TradePartnerClosenessView } from './universe-trade.js';
 
   let {
     closeness,

@@ -1,5 +1,5 @@
 import type { GmPersonality, TradeGmPersonality } from '@hoop-rush/data-contracts';
-import { createRng } from '../../../sim/rng.ts';
+import { createRng } from '../../sim/rng.ts';
 
 export function _mapGmPersonality(personality: TradeGmPersonality): GmPersonality {
   switch (personality) {

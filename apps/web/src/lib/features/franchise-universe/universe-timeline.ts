@@ -1,6 +1,6 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
 import { hotSeatInjurySeverityFromGames } from '@hoop-rush/engine';
-import { injurySeverityLabel } from './hot-seat-health-presentation.js';
+import { injurySeverityLabel } from './universe-health-presentation.js';
 
 export type TimelineEventKind =
   'trade' | 'league-trade' | 'draft' | 'injury' | 'signing' | 'extension' | 'option';

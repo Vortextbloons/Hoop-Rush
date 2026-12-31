@@ -23,7 +23,7 @@ import {
   startHotSeatDraft,
   type HotSeatInitialTeam,
 } from './index.ts';
-import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
+import type { HotSeatHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
 import { createHotSeatState } from './state.ts';
 import { seasonKeyForYear } from './util.ts';
 

@@ -9,7 +9,7 @@ import type {
   HotSeatState,
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
-import { buildHotSeatRecordBookView } from './hot-seat-record-book.ts';
+import { buildHotSeatRecordBookView } from './universe-record-book.ts';
 
 const TEAMS = [
   { teamId: 'thunder', displayName: 'Oklahoma City Thunder', abbreviation: 'OKC' },

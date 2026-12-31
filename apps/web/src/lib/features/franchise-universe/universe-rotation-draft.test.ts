@@ -13,7 +13,7 @@ import {
   createSyntheticHotSeatPlayer,
   seasonKeyForYear,
 } from '@hoop-rush/engine';
-import { userRosterOf } from './hot-seat-presentation.js';
+import { userRosterOf } from './universe-presentation.js';
 import {
   applyRotationPreset,
   createAutoRotationDraft,
@@ -27,7 +27,7 @@ import {
   setDraftStartingFiveSlot,
   toggleDraftLock,
   validateRotationDraft,
-} from './hot-seat-rotation-draft.js';
+} from './universe-rotation-draft.js';
 
 const USER_TEAM = franchiseIdSchema.parse('team-user');
 const OPP_TEAM = franchiseIdSchema.parse('team-opp');

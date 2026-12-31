@@ -7,16 +7,16 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import HotSeatWirePost from './HotSeatWirePost.svelte';
-  import HotSeatWireSection from './HotSeatWireSection.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import HotSeatWirePost from './FranchiseUniverseWirePost.svelte';
+  import HotSeatWireSection from './FranchiseUniverseWireSection.svelte';
+  import { useHotSeatController } from './universe-context.js';
   import {
     moodDotColor,
     patienceBandLabel,
     patienceBandTone,
     teamColorsOf,
-  } from './hot-seat-presentation.js';
-  import { findWireTeam } from './hot-seat-wire-social.js';
+  } from './universe-presentation.js';
+  import { findWireTeam } from './universe-wire-social.js';
 
   const controller = useHotSeatController();
 

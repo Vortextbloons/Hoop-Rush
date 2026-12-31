@@ -6,14 +6,14 @@ import {
   type WireEra,
   type WireFeed,
 } from '@hoop-rush/data-contracts';
-import { buildTemplateFeed, buildWirePrompt } from '../../wire/index.ts';
+import { buildTemplateFeed, buildWirePrompt } from '../wire/index.ts';
 import {
   buildHotSeatCapSummary,
   collectHotSeatRunMetrics,
   draftLedgerStats,
   tradeLedgerStats,
 } from './insights.ts';
-import { getHotSeatScenarioRule } from './scenario-rules.ts';
+import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';
 import { computeHotSeatStandings } from './projections.ts';
 import { isUngradedMyNbaRun } from './run-variant.ts';
 import { round1 } from './util.ts';

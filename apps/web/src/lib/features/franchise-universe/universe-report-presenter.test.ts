@@ -3,7 +3,7 @@ import type { HotSeatOutcomeView, HotSeatState } from '@hoop-rush/data-contracts
 import {
   buildHotSeatReportModel,
   hotSeatReportAwardTeamMetaOf,
-} from './hot-seat-report-presenter.ts';
+} from './universe-report-presenter.ts';
 
 function state(overrides: Record<string, unknown> = {}): HotSeatState {
   return {

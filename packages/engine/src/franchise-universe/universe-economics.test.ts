@@ -13,7 +13,7 @@ import { buildHotSeatCapSummary } from './insights.ts';
 import { createHotSeatState } from './state.ts';
 import { createSyntheticHotSeatPlayer } from './player-factory.ts';
 import { seasonKeyForYear } from './util.ts';
-import { offseasonCapRulesFor } from '../../offseason/index.ts';
+import { offseasonCapRulesFor } from '../offseason/index.ts';
 
 const USER_TEAM = franchiseIdSchema.parse('team-user');
 const OPP_TEAM = franchiseIdSchema.parse('team-opp');

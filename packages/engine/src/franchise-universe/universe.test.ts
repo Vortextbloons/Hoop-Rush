@@ -13,8 +13,8 @@ import {
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
-import { createEngineContext } from '../../sim/kernel.ts';
-import { simulatePlayerProgression } from '../../progression/index.ts';
+import { createEngineContext } from '../sim/kernel.ts';
+import { simulatePlayerProgression } from '../progression/index.ts';
 import { applyHotSeatCommand, createHotSeatState, offseasonPrimaryActionOf } from './index.ts';
 import { createSyntheticHotSeatPlayer } from './player-factory.ts';
 import { scheduleForState } from './phases/game-sim.ts';

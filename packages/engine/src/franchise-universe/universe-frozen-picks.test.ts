@@ -11,8 +11,8 @@ import {
   type Seed,
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { validateTrade } from '../../trade/legality.ts';
-import { buildOffseasonCapSheet } from '../../offseason/index.ts';
+import { validateTrade } from '../trade/legality.ts';
+import { buildOffseasonCapSheet } from '../offseason/index.ts';
 import { buildHotSeatCapSummary } from './insights.ts';
 import {
   activeFrozenFirstRoundPicks,

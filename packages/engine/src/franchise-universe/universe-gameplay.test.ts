@@ -21,7 +21,7 @@ import {
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
-import { createEngineContext } from '../../sim/kernel.ts';
+import { createEngineContext } from '../sim/kernel.ts';
 import {
   applyHotSeatCommand,
   applyHotSeatPostseasonAssessment,
@@ -68,8 +68,8 @@ import { archiveHotSeatSeason } from './history.ts';
 import { _generateOfferForTeam } from './offseason-offers.ts';
 import { emptySeasonState } from './state.ts';
 import { simulateHotSeatDraftPicks } from './phases/draft.ts';
-import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
-import { validateTrade } from '../../trade/legality.ts';
+import type { HotSeatHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
+import { validateTrade } from '../trade/legality.ts';
 import { toTradeLeagueSnapshot } from './projections.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');

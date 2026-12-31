@@ -1,12 +1,12 @@
 <script lang="ts">
   import type { HotSeatState } from '@hoop-rush/data-contracts';
   import TabPanelHost from '#lib/components/ui/TabPanelHost.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import HotSeatCoaching from './HotSeatCoaching.svelte';
-  import HotSeatLockerRoom from './HotSeatLockerRoom.svelte';
-  import HotSeatRoster from './HotSeatRoster.svelte';
-  import HotSeatStaff from './HotSeatStaff.svelte';
-  import type { HotSeatTeamSection } from './hot-seat-presentation.js';
+  import { useHotSeatController } from './universe-context.js';
+  import HotSeatCoaching from './FranchiseUniverseCoaching.svelte';
+  import HotSeatLockerRoom from './FranchiseUniverseLockerRoom.svelte';
+  import HotSeatRoster from './FranchiseUniverseRoster.svelte';
+  import HotSeatStaff from './FranchiseUniverseStaff.svelte';
+  import type { HotSeatTeamSection } from './universe-presentation.js';
 
   let {
     run,

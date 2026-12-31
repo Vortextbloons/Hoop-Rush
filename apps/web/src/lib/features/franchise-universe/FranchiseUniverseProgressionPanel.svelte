@@ -9,13 +9,13 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import { identityForTeam } from './hot-seat-presentation-teams.js';
+  import { identityForTeam } from './universe-presentation-teams.js';
 
   import {
     progressionRecapOf,
     progressionWatchlistOf,
     type ProgressionRecapRow,
-  } from './hot-seat-progression.js';
+  } from './universe-progression.js';
 
   /**
    * The progression desk's two faces: the pre-run watchlist (who may

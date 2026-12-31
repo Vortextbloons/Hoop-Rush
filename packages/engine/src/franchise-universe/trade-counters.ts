@@ -5,10 +5,10 @@ import type {
   TradeOffer,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { evaluateTeamTradeSide, evaluateTradeProposal } from '../../trade/gm.ts';
-import { tradeIncomingRefs } from '../../trade/legality.ts';
-import { findTradeOffers } from '../../trade/finder.ts';
-import { draftAssetTradeValue, playerTradeValue } from '../../trade/valuation.ts';
+import { evaluateTeamTradeSide, evaluateTradeProposal } from '../trade/gm.ts';
+import { tradeIncomingRefs } from '../trade/legality.ts';
+import { findTradeOffers } from '../trade/finder.ts';
+import { draftAssetTradeValue, playerTradeValue } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { hotSeatLedgerEntryId } from './seeds.ts';
 import { compareIds } from './util.ts';

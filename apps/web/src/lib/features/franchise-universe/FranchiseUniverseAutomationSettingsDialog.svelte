@@ -21,8 +21,8 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import TogglePill from '#lib/components/ui/TogglePill.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import { themeVarsForScenario } from './hot-seat-presentation.js';
+  import { useHotSeatController } from './universe-context.js';
+  import { themeVarsForScenario } from './universe-presentation.js';
 
   let {
     run,

@@ -8,7 +8,7 @@ import {
   viewPrefKey,
   writeViewPrefs,
   type ViewPrefStorage,
-} from './hot-seat-view-prefs.ts';
+} from './universe-view-prefs.ts';
 
 function memoryStorage(initial: Record<string, string> = {}): ViewPrefStorage & {
   readonly data: Map<string, string>;

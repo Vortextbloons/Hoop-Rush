@@ -6,7 +6,7 @@ import type {
 import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
 import { formatAverage, formatSigned, trueShootingRate } from '#lib/format.js';
 import type { PlayerStatsSort } from '#lib/components/player-stats-table.js';
-import { perGameOf, seasonLineOf, type PlayerPerGame } from './hot-seat-league.ts';
+import { perGameOf, seasonLineOf, type PlayerPerGame } from './universe-league.ts';
 
 export interface TeamStatLine {
   readonly key: string;

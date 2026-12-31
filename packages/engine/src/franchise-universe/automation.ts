@@ -1,5 +1,5 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { isEarlyExtensionEligible } from '../../offseason/index.ts';
+import { isEarlyExtensionEligible } from '../offseason/index.ts';
 import { applyHotSeatAutoHealth, applyHotSeatAutoRotation } from './automation-duties.ts';
 import { hotSeatAutomationSettingsOf } from './automation-settings.ts';
 import {
@@ -16,7 +16,7 @@ import {
 } from './phases/draft.ts';
 import { advanceHotSeatProgression } from './phases/progression.ts';
 import { advanceHotSeatNextSeason } from './phases/next-season.ts';
-import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
+import type { HotSeatHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
 import { autoDeclineIncomingOffers } from './trade-desk.ts';
 import { hotSeatPendingIncomingOffers } from './trade-offers.ts';
 import { compareIds } from './util.ts';

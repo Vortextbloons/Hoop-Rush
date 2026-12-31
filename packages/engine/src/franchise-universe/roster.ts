@@ -12,7 +12,7 @@ import {
   type HotSeatRosterSlot,
   type HotSeatState,
 } from '@hoop-rush/data-contracts';
-import { offseasonCapRulesFor } from '../../offseason/index.ts';
+import { offseasonCapRulesFor } from '../offseason/index.ts';
 import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from './hard-cap.ts';
 import { hotSeatPatienceAfterTeamMove } from './patience.ts';
 import { hotSeatLedgerEntryId } from './seeds.ts';

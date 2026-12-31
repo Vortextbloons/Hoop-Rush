@@ -8,8 +8,8 @@ import {
   seedSchema,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import { offseasonCapRulesFor } from '../../offseason/index.ts';
-import { createRng } from '../../sim/rng.ts';
+import { offseasonCapRulesFor } from '../offseason/index.ts';
+import { createRng } from '../sim/rng.ts';
 import { syntheticNameForSeed } from './player-factory.ts';
 import { seasonKeyForYear } from './util.ts';
 import { createHotSeatReplacementPlayer } from './replacement-player.ts';

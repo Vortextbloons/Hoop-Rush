@@ -5,7 +5,7 @@ import type {
   HotSeatRolePromise,
   HotSeatState,
 } from '@hoop-rush/data-contracts';
-import { minutesBaselineOf } from '../../league/rotation.ts';
+import { minutesBaselineOf } from '../league/rotation.ts';
 import { resolveHotSeatRotation } from './rotation.ts';
 import { clamp, compareIds, round1 } from './util.ts';
 

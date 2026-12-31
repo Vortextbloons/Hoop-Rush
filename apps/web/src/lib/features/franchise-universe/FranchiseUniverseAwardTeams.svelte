@@ -9,9 +9,9 @@
     compactStatLine,
     slotLabelForHonorTeam,
     type HotSeatAllStarConferenceGroup,
-  } from './hot-seat-awards.js';
-  import { flipDurationMs } from './hot-seat-motion.js';
-  import { teamMetaFromMap } from './hot-seat-presentation-teams.js';
+  } from './universe-awards.js';
+  import { flipDurationMs } from './universe-motion.js';
+  import { teamMetaFromMap } from './universe-presentation-teams.js';
 
   const flipDuration = flipDurationMs();
 

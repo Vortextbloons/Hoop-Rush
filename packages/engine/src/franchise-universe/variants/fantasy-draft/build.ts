@@ -12,7 +12,7 @@ import {
   type Position,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import { createRng, shuffle } from '../../sim/rng.ts';
+import { createRng, shuffle } from '../../../sim/rng.ts';
 import { createHotSeatReplacementPlayer } from './replacement-player.ts';
 import { historicalSeasonOf } from './scenarios/catalog.ts';
 import { toHotSeatHistoricalPlayer } from './scenarios/players.ts';

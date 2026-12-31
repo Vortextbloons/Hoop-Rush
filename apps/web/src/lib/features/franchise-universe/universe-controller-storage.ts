@@ -3,7 +3,7 @@ import type {
   HotSeatIncomingTradeOffer,
   HotSeatState,
 } from '@hoop-rush/data-contracts';
-import { canOpenFrozenReport } from './hot-seat-presentation.js';
+import { canOpenFrozenReport } from './universe-presentation.js';
 
 export interface _RevisionCache<T> {
   readonly revision: number;

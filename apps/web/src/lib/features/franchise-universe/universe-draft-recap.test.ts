@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { buildHotSeatDraftRecap } from './hot-seat-draft-recap.ts';
+import { buildHotSeatDraftRecap } from './universe-draft-recap.ts';
 
 function buildState(): HotSeatState {
   return {

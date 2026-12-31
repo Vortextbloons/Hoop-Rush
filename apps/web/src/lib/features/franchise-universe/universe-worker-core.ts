@@ -51,7 +51,7 @@ import {
   type HotSeatHistoricalCatalog,
 } from '@hoop-rush/engine';
 
-import type { HotSeatQueryRequestType } from './hot-seat-queries.ts';
+import type { HotSeatQueryRequestType } from './universe-queries.ts';
 
 export interface HotSeatWorkerPerfReport {
   readonly requestId: string;

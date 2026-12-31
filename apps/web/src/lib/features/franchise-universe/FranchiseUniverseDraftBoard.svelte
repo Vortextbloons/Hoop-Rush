@@ -3,7 +3,7 @@
   import type { HotSeatDraftBoardView, HotSeatState } from '@hoop-rush/data-contracts';
   import { BellRing, Check, Eye, Sparkles, Sun } from '@lucide/svelte';
   import { flip } from 'svelte/animate';
-  import HotSeatDraftTradeBuilder from './HotSeatDraftTradeBuilder.svelte';
+  import HotSeatDraftTradeBuilder from './FranchiseUniverseDraftTradeBuilder.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import DraftProspectRow from '#lib/components/basketball/draft/DraftProspectRow.svelte';
@@ -12,9 +12,9 @@
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import { userTeamOf } from './hot-seat-presentation.js';
-  import { gradeToneOf, upsideLabelOf } from './hot-seat-presentation-teams.ts';
+  import { useHotSeatController } from './universe-context.js';
+  import { userTeamOf } from './universe-presentation.js';
+  import { gradeToneOf, upsideLabelOf } from './universe-presentation-teams.ts';
   import {
     draftSlotForPick,
     filterDraftProspects,
@@ -33,8 +33,8 @@
     userPickCountOf,
     userTwoWayCountOf,
     type PositionFilter,
-  } from './hot-seat-draft-presenter.ts';
-  import { flipDurationMs } from './hot-seat-motion.js';
+  } from './universe-draft-presenter.ts';
+  import { flipDurationMs } from './universe-motion.js';
   import {
     boundedString,
     isRecord,
@@ -45,7 +45,7 @@
     stringIdOf,
     viewPrefKey,
     writeViewPrefs,
-  } from './hot-seat-view-prefs.js';
+  } from './universe-view-prefs.js';
 
   const flipDuration = flipDurationMs();
 

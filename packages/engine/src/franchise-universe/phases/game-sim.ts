@@ -18,27 +18,27 @@ import {
   hotSeatGamePlaybackSchema,
   type HotSeatGamePlayback,
 } from '@hoop-rush/data-contracts';
-import type { EngineContext } from '../../../sim/kernel.ts';
-import { createRng } from '../../../sim/rng.ts';
-import { leagueGameStrain, recoverLeagueFatigueWithProfile } from '../../../league/health.ts';
-import { cpuRotationFor, ensurePositiveMinutes, pickStarters } from '../../../league/rotation.ts';
+import type { EngineContext } from '../../sim/kernel.ts';
+import { createRng } from '../../sim/rng.ts';
+import { leagueGameStrain, recoverLeagueFatigueWithProfile } from '../../league/health.ts';
+import { cpuRotationFor, ensurePositiveMinutes, pickStarters } from '../../league/rotation.ts';
 import {
   buildRoundRobinSeasonSchedule,
   type SeasonScheduleGame,
-} from '../../../league/schedule.ts';
+} from '../../league/schedule.ts';
 import {
   simulateLeagueGame,
   toSimulationPlayer,
   type LeagueGameDescriptor,
   type LeagueGameResult,
-} from '../../../league/season.ts';
+} from '../../league/season.ts';
 import type {
   FullCourtGameLineupFacts,
   FullCourtGameResult,
   FullCourtInGameInjury,
   FullCourtTeamGameInput,
-} from '../../../league-game/game.ts';
-import { buildFullCourtGameLineupsFromFacts } from '../../../league-game/report.ts';
+} from '../../league-game/game.ts';
+import { buildFullCourtGameLineupsFromFacts } from '../../league-game/report.ts';
 import {
   HOT_SEAT_POST_GAME_INJURY_SHARE,
   advanceHotSeatInjuryAfterMissedGame,
@@ -66,7 +66,7 @@ import { hotSeatGameInjurySeed, hotSeatGameSeed, hotSeatScheduleSeed } from '../
 import { clamp, compareIds, round1, round2 } from '../util.ts';
 import { applyHotSeatReturnMinuteLimits, resolveHotSeatRotation } from '../rotation.ts';
 import { moodAdjustedRatings } from '../persisted-morale.ts';
-import { createCoachingRuntimeStats } from '../../../franchise/coaching.ts';
+import { createCoachingRuntimeStats } from '../systems/coaching.ts';
 import { rotationOptionsForState } from '../roster.ts';
 import { createHotSeatCoachingExperiment, hotSeatGamePlanIsActive } from '../game-plan.ts';
 import type {

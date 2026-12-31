@@ -11,9 +11,9 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Card from '#lib/components/ui/Card.svelte';
   import CardGrid from '#lib/components/ui/CardGrid.svelte';
-  import { topDraftProspects } from './hot-seat-draft-flow.js';
-  import { gradeToneOf, upsideLabelOf } from './hot-seat-presentation-teams.ts';
-  import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
+  import { topDraftProspects } from './universe-draft-flow.js';
+  import { gradeToneOf, upsideLabelOf } from './universe-presentation-teams.ts';
+  import { ownerAbbrOf } from './universe-presentation-teams.ts';
 
   const SKILL_ROWS = [
     ['SHO', 'shooting'],

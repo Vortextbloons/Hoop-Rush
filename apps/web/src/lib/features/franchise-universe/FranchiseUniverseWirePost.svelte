@@ -13,15 +13,15 @@
     Share2,
   } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import HotSeatWireAvatar from './HotSeatWireAvatar.svelte';
-  import { cleanWireText, teamIdentityOf, wirePersonaMeta } from './hot-seat-presentation.js';
+  import HotSeatWireAvatar from './FranchiseUniverseWireAvatar.svelte';
+  import { cleanWireText, teamIdentityOf, wirePersonaMeta } from './universe-presentation.js';
   import {
     formatSocialCount,
     wireEngagementForPost,
     wireHeatLabel,
     wirePostAgeLabel,
     wireRepliesForPost,
-  } from './hot-seat-wire-social.js';
+  } from './universe-wire-social.js';
 
   export interface WirePostAuthor {
     readonly name: string;

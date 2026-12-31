@@ -12,7 +12,7 @@ import {
   type Seed,
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { offseasonCapRulesFor } from '../../offseason/index.ts';
+import { offseasonCapRulesFor } from '../offseason/index.ts';
 import {
   advanceHotSeatNextSeason,
   advanceHotSeatOffseasonStep,

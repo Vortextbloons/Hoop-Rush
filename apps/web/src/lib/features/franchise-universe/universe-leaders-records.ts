@@ -5,13 +5,13 @@ import {
   finalizeEntries,
   teamMaps,
   type LeaderDraft,
-} from './hot-seat-leaders-core.ts';
+} from './universe-leaders-core.ts';
 import type {
   LeaderBoardView,
   LeaderCategory,
   LeaderCategoryMeta,
-} from './hot-seat-leaders-meta.ts';
-import { buildHotSeatRecordBookView } from './hot-seat-record-book.ts';
+} from './universe-leaders-meta.ts';
+import { buildHotSeatRecordBookView } from './universe-record-book.ts';
 
 export function buildRecordLeaderBoard(
   state: HotSeatState,

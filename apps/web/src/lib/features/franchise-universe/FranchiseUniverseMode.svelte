@@ -10,20 +10,20 @@
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import { isPerfEnabled } from '#lib/perf/franchise-perf.js';
-  import HotSeatArenaBackdrop from './HotSeatArenaBackdrop.svelte';
-  import HotSeatPerfPanel from './HotSeatPerfPanel.svelte';
-  import HotSeatGamecast from './HotSeatGamecast.svelte';
-  import HotSeatAwardsNight from './HotSeatAwardsNight.svelte';
-  import HotSeatEntry from './HotSeatEntry.svelte';
-  import HotSeatHub from './HotSeatHub.svelte';
-  import HotSeatReport from './HotSeatReport.svelte';
-  import { HotSeatController } from './hot-seat-controller.svelte.js';
-  import { provideHotSeatController } from './hot-seat-context.js';
+  import HotSeatArenaBackdrop from './FranchiseUniverseArenaBackdrop.svelte';
+  import HotSeatPerfPanel from './FranchiseUniversePerfPanel.svelte';
+  import HotSeatGamecast from './FranchiseUniverseGamecast.svelte';
+  import HotSeatAwardsNight from './FranchiseUniverseAwardsNight.svelte';
+  import HotSeatEntry from './variants/hot-seat/HotSeatEntry.svelte';
+  import HotSeatHub from './FranchiseUniverseHub.svelte';
+  import HotSeatReport from './FranchiseUniverseReport.svelte';
+  import { HotSeatController } from './universe-controller.svelte.js';
+  import { provideHotSeatController } from './universe-context.js';
   import {
     scenarioMetaForId,
     scenarioMetaOf,
     themeVarsForScenario,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import MyNbaEntry from '../mynba/MyNbaEntry.svelte';
   import { validateMyNbaSetup } from '../mynba/my-nba-setup.js';

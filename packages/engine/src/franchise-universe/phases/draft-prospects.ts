@@ -7,22 +7,22 @@ import type {
   PortraitDealRecord,
   ProspectPortraitDescriptor,
 } from '@hoop-rush/data-contracts';
-import { createRng } from '../../../sim/rng.ts';
+import { createRng } from '../../sim/rng.ts';
 import { hotSeatDraftClassSeed, hotSeatProspectProfileSeed } from '../seeds.ts';
 import {
   createHotSeatProspectClass,
   hotSeatProspectCount,
   newProspectClassBuildState,
 } from '../player-factory.ts';
-import { createMockPortraitDeckManifest } from '../../../prospect-gen/mock-deck.ts';
+import { createMockPortraitDeckManifest } from '../../prospect-gen/mock-deck.ts';
 import {
   dealClassPortraits,
   lotteryPickCountFor,
   retirePortraitDealsBeforeYear,
-} from '../../../prospect-gen/portrait-deck.ts';
-import type { PortraitDealCandidate } from '../../../prospect-gen/portrait-deck.ts';
-import { buildHistoricalDraftClass, historicalDraftYearOf } from '../scenarios/draft-class.ts';
-import type { HotSeatHistoricalCatalog } from '../scenarios/types.ts';
+} from '../../prospect-gen/portrait-deck.ts';
+import type { PortraitDealCandidate } from '../../prospect-gen/portrait-deck.ts';
+import { buildHistoricalDraftClass, historicalDraftYearOf } from '../variants/hot-seat/scenarios/draft-class.ts';
+import type { HotSeatHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
 import { clamp, compareIds } from '../util.ts';
 
 function historicalIdentityByProspectName(

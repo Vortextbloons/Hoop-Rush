@@ -9,7 +9,7 @@ import {
   type PlayerImpactGameObservation,
   type PlayerImpactSummary,
   type PlayerImpactRow,
-} from '../../impact/index.ts';
+} from '../impact/index.ts';
 import { hotSeatRegularStatsRows } from './awards.ts';
 
 export interface HotSeatImpactSummary extends PlayerImpactSummary {

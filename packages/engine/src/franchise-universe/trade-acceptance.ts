@@ -1,12 +1,12 @@
 import type { HotSeatState, TradeProposal } from '@hoop-rush/data-contracts';
-import { evaluateTeamTradeSide } from '../../trade/gm.ts';
-import { tradePredecessorIndex } from '../../trade/legality.ts';
-import type { TradeLeagueIndex } from '../../trade/valuation.ts';
+import { evaluateTeamTradeSide } from '../trade/gm.ts';
+import { tradePredecessorIndex } from '../trade/legality.ts';
+import type { TradeLeagueIndex } from '../trade/valuation.ts';
 import {
   draftAssetTradeValue,
   neutralPackageTradeValue,
   playerTradeValue,
-} from '../../trade/valuation.ts';
+} from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import {
   HOT_SEAT_TRADE_GAIN_RATIO_LIMIT,

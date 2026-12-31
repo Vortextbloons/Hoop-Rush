@@ -2,9 +2,9 @@
   import type { HotSeatTeam } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import HotSeatTradeAssetLine from './HotSeatTradeAssetLine.svelte';
-  import { teamIdentityOf } from './hot-seat-presentation.js';
-  import type { TradeAssetLine } from './hot-seat-trade.js';
+  import HotSeatTradeAssetLine from './FranchiseUniverseTradeAssetLine.svelte';
+  import { teamIdentityOf } from './universe-presentation.js';
+  import type { TradeAssetLine } from './universe-trade.js';
 
   let {
     sent,

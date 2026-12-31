@@ -6,7 +6,7 @@ import {
   type Seed,
 } from '@hoop-rush/data-contracts';
 
-import { clamp, compareIds, mean, round1, round2 } from '../domain/math.ts';
+import { clamp, compareIds, mean, round1, round2 } from '../../domain/math.ts';
 export { clamp, compareIds, round1, round2 };
 export { mean as average };
 

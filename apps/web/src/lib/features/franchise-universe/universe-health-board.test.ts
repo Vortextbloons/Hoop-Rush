@@ -12,7 +12,7 @@ import {
   returningConditionLabel,
   riskScaleLabel,
   severityOfInjuryEvent,
-} from './hot-seat-health-board.ts';
+} from './universe-health-board.ts';
 
 function makePlayer(
   playerId: string,

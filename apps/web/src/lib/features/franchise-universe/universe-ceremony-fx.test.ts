@@ -5,8 +5,8 @@ import {
   ENVELOPE_SPARKS,
   HIGHLIGHT_CONFETTI,
   RISING_EMBERS,
-} from './hot-seat-awards-night-fx.ts';
-import { SPARKS, ordinal, pickTierLabel } from './hot-seat-draft-pick-theater.ts';
+} from './universe-awards-night-fx.ts';
+import { SPARKS, ordinal, pickTierLabel } from './universe-draft-pick-theater.ts';
 
 describe('hot seat ceremony fx', () => {
   test('keeps award night particle arrays deterministic', () => {

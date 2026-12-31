@@ -13,16 +13,16 @@ import type {
   OffseasonWave,
   TradePlayer,
 } from '@hoop-rush/data-contracts';
-import { fnv1a32, hex32 } from '../../sim/rng.ts';
+import { fnv1a32, hex32 } from '../sim/rng.ts';
 import {
   ROLE_PROMISE_TEMPLATES,
   buildOffseasonCapSheet,
   expectedMarketSalaryDollars,
   isOneTimeOffseasonTool,
   motivationForPlayer,
-} from '../../offseason/index.ts';
-import type { RoleRosterPlayer } from '../../offseason/index.ts';
-import { birdRightsCapHoldDollarsFor, waveForOverall } from '../../offseason/market.ts';
+} from '../offseason/index.ts';
+import type { RoleRosterPlayer } from '../offseason/index.ts';
+import { birdRightsCapHoldDollarsFor, waveForOverall } from '../offseason/market.ts';
 import { computeHotSeatStandings } from './projections.ts';
 import { hotSeatOffseasonSeed } from './seeds.ts';
 import { deadMoneyDueThisSeason, rosterSlotOf } from './roster.ts';

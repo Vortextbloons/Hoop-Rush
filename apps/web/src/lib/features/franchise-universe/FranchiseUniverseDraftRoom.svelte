@@ -12,11 +12,11 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import type { CeremonyDeck } from '#lib/ui/ceremony.svelte.js';
-  import HotSeatDraftBoard from './HotSeatDraftBoard.svelte';
-  import HotSeatDraftClassShowcase from './HotSeatDraftClassShowcase.svelte';
-  import HotSeatLotteryResultsDialog from './HotSeatLotteryResultsDialog.svelte';
-  import HotSeatLotteryStage from './HotSeatLotteryStage.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import HotSeatDraftBoard from './FranchiseUniverseDraftBoard.svelte';
+  import HotSeatDraftClassShowcase from './FranchiseUniverseDraftClassShowcase.svelte';
+  import HotSeatLotteryResultsDialog from './FranchiseUniverseLotteryResultsDialog.svelte';
+  import HotSeatLotteryStage from './FranchiseUniverseLotteryStage.svelte';
+  import { useHotSeatController } from './universe-context.js';
   import {
     HOT_SEAT_DRAFT_STAGES,
     draftBoardHasStarted,
@@ -25,15 +25,15 @@
     lotteryDrawDurationMs,
     lotteryRevealHoldMs,
     type HotSeatDraftStage,
-  } from './hot-seat-draft-flow.js';
-  import { userTeamOf } from './hot-seat-presentation.js';
+  } from './universe-draft-flow.js';
+  import { userTeamOf } from './universe-presentation.js';
   import {
     isRecord,
     pickEnum,
     readViewPrefs,
     viewPrefKey,
     writeViewPrefs,
-  } from './hot-seat-view-prefs.js';
+  } from './universe-view-prefs.js';
 
   let { run }: { run: HotSeatState } = $props();
 

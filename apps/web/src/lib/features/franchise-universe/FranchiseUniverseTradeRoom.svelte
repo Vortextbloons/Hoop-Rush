@@ -37,14 +37,14 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
-  import HotSeatTradeAssetPicker from './HotSeatTradeAssetPicker.svelte';
-  import HotSeatTradeBoard from './HotSeatTradeBoard.svelte';
-  import HotSeatTradePartnerPicker from './HotSeatTradePartnerPicker.svelte';
-  import HotSeatTradeConfirmDialog from './HotSeatTradeConfirmDialog.svelte';
-  import HotSeatTradeCountersDialog from './HotSeatTradeCountersDialog.svelte';
-  import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import { buildHotSeatTradeRoomModel } from './hot-seat-trade-room-model.js';
+  import HotSeatTradeAssetPicker from './FranchiseUniverseTradeAssetPicker.svelte';
+  import HotSeatTradeBoard from './FranchiseUniverseTradeBoard.svelte';
+  import HotSeatTradePartnerPicker from './FranchiseUniverseTradePartnerPicker.svelte';
+  import HotSeatTradeConfirmDialog from './FranchiseUniverseTradeConfirmDialog.svelte';
+  import HotSeatTradeCountersDialog from './FranchiseUniverseTradeCountersDialog.svelte';
+  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import { useHotSeatController } from './universe-context.js';
+  import { buildHotSeatTradeRoomModel } from './universe-trade-room-model.js';
   import {
     assetShortLabel,
     capTierLabel,
@@ -52,14 +52,14 @@
     formatMoneyForScenario,
     teamColorsOf,
     teamIdentityOf,
-  } from './hot-seat-presentation.js';
-  import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
+  } from './universe-presentation.js';
+  import { ownerAbbrOf } from './universe-presentation-teams.ts';
   import {
     toggleTradePieceId,
     tradeBlockTagLabel,
     type HotSeatTradeRoomView,
     type TradeBlockerView,
-  } from './hot-seat-trade.js';
+  } from './universe-trade.js';
 
   let {
     run,

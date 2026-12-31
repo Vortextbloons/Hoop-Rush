@@ -8,12 +8,12 @@ import {
   maxSalaryTierForServiceYears,
   OFFSEASON_MAX_SALARY_TIER_LABELS,
   offseasonCapRulesFor,
-} from '../../offseason/cap.ts';
+} from '../offseason/cap.ts';
 import { buildHotSeatCapSummary, capTierFor } from './insights.ts';
 import { hotSeatTeamPayrollDollars } from './hard-cap.ts';
 import { deadMoneyDueThisSeason, twoWayGamesPlayedForTeam } from './roster.ts';
 import { hotSeatRotationProjectionFor } from './rotation.ts';
-import { hotSeatDisplayDollars } from './scenarios/economics.ts';
+import { hotSeatDisplayDollars } from './variants/hot-seat/scenarios/economics.ts';
 import { compareIds } from './util.ts';
 
 export interface HotSeatSeasonCapLines {

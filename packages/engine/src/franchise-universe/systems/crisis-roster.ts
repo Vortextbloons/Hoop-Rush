@@ -7,7 +7,7 @@ import type {
   PlayerId,
   Seed,
 } from '@hoop-rush/data-contracts';
-import { offseasonCapRulesFor } from '../offseason/index.ts';
+import { offseasonCapRulesFor } from '../../offseason/index.ts';
 import { createHotSeatReplacementPlayer } from '../modes/hot-seat/replacement-player.ts';
 import {
   hotSeatVeteranMinimumDollarsForState,
@@ -18,7 +18,7 @@ import {
   emptyHotSeatPlayerHealth,
   normalizeHotSeatPlayerHealth,
 } from '../modes/hot-seat/health.ts';
-import { minutesBaselineOf } from '../league/rotation.ts';
+import { minutesBaselineOf } from '../../league/rotation.ts';
 import type { FranchiseEventSink } from './events.ts';
 import { compareIds, round1, teamRoster } from './util.ts';
 

@@ -1,11 +1,11 @@
 <script lang="ts">
   import { ArrowRight } from '@lucide/svelte';
-  import { formatMoneyForScenario } from './hot-seat-presentation.js';
+  import { formatMoneyForScenario } from './universe-presentation.js';
   import {
     formatSignedTradeMoney,
     salaryDeltaToneOf,
     type TradeCapLineDisplay,
-  } from './hot-seat-trade.js';
+  } from './universe-trade.js';
 
   let {
     lines,

@@ -16,10 +16,10 @@ import type {
   HotSeatRuntimeHooks,
   HotSeatRuntimeProgressionPlan,
 } from './runtime-hooks.ts';
-import { createCoachingRuntimeStats } from '../../franchise/coaching.ts';
-import { NO_FRANCHISE_EVENTS } from '../../franchise/events.ts';
-import { clamp, round2, teamGamesPlayed } from '../../franchise/util.ts';
-import { repriceContractsForEra } from '../../franchise/era-fidelity.ts';
+import { createCoachingRuntimeStats } from './systems/coaching.ts';
+import { NO_FRANCHISE_EVENTS } from './systems/events.ts';
+import { clamp, round2, teamGamesPlayed } from './systems/util.ts';
+import { repriceContractsForEra } from './systems/era-fidelity.ts';
 import {
   advanceStaffMarket,
   applyStaffQualityToHealthSettings,
@@ -29,14 +29,14 @@ import {
   staffDevelopmentMultiplier,
   staffPerformanceForTeam,
   type StaffMarketState,
-} from '../../franchise/staff-market.ts';
+} from './systems/staff-market.ts';
 import {
   createCrisisRosterState,
   hydrateCrisisRosterState,
   runCrisisManagement,
   serializeCrisisRosterState,
   type CrisisRosterState,
-} from '../../franchise/crisis-roster.ts';
+} from './systems/crisis-roster.ts';
 import type { FranchiseTimeline } from '@hoop-rush/data-contracts';
 
 export interface HotSeatRuntimeDriver extends HotSeatRuntimeHooks {

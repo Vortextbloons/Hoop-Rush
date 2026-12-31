@@ -22,8 +22,8 @@
   import { formatClock } from '#lib/format.js';
   import { onMount, untrack } from 'svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import { buildHotSeatGamecastTimeline } from './hot-seat-gamecast-moments.js';
-  import { isDarkLogoTeam, teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import { buildHotSeatGamecastTimeline } from './universe-gamecast-moments.js';
+  import { isDarkLogoTeam, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
 
   // Deterministic confetti burst for a won game's final takeover.
   const WIN_CONFETTI = [

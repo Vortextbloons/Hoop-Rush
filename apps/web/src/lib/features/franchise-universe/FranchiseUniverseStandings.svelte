@@ -12,8 +12,8 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import HotSeatPowerBoard from './HotSeatPowerBoard.svelte';
-  import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
+  import HotSeatPowerBoard from './FranchiseUniversePowerBoard.svelte';
+  import HotSeatSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import {
     cutoffContextOf,
     formatGamesBehind,
@@ -21,11 +21,11 @@
     formatWinPct,
     streakToneOf,
     type CutoffContext,
-  } from './hot-seat-league.ts';
-  import { flipDurationMs } from './hot-seat-motion.js';
-  import { teamColorsOf, teamIdentityOf, userTeamOf } from './hot-seat-presentation.js';
-  import { standingsTellOf } from './hot-seat-flavor.js';
-  import { isRecord, readViewPrefs, viewPrefKey, writeViewPrefs } from './hot-seat-view-prefs.js';
+  } from './universe-league.ts';
+  import { flipDurationMs } from './universe-motion.js';
+  import { teamColorsOf, teamIdentityOf, userTeamOf } from './universe-presentation.js';
+  import { standingsTellOf } from './universe-flavor.js';
+  import { isRecord, readViewPrefs, viewPrefKey, writeViewPrefs } from './universe-view-prefs.js';
 
   const flipDuration = flipDurationMs();
 

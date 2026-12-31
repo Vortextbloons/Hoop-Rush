@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { HotSeatGameSummary, HotSeatState } from '@hoop-rush/data-contracts';
 import { hotSeatScheduleForState } from '@hoop-rush/engine';
-import { buildHotSeatCalendar } from './hot-seat-calendar.ts';
+import { buildHotSeatCalendar } from './universe-calendar.ts';
 
 const RUN_SEED = '0123456789abcdef0123456789abcdef';
 

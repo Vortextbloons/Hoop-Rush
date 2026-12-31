@@ -15,7 +15,7 @@ import type {
   TradeGmPersonality,
   TradePlayer,
 } from '@hoop-rush/data-contracts';
-import { createRng, fnv1a32 } from '../../sim/rng.ts';
+import { createRng, fnv1a32 } from '../sim/rng.ts';
 import {
   CONTENT_BIRD_INCUMBENT_POLICY,
   ROLE_PROMISE_TEMPLATES,
@@ -28,13 +28,13 @@ import {
   projectRoleForPlayer,
   roundToHundredThousands,
   yearsOfServiceForPlayer,
-} from '../../offseason/index.ts';
+} from '../offseason/index.ts';
 import type {
   FreeAgentOfferCandidate,
   FreeAgentPitch,
   ProjectedRole,
-} from '../../offseason/index.ts';
-import { rosterNeedFor } from '../../offseason/market.ts';
+} from '../offseason/index.ts';
+import { rosterNeedFor } from '../offseason/market.ts';
 import { hotSeatOffseasonSessionSeed } from './seeds.ts';
 import { hotSeatHardCapViolationMessage } from './hard-cap.ts';
 import { clamp } from './util.ts';

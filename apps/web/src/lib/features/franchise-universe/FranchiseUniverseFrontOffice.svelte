@@ -28,7 +28,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import { salaryFromMillions } from './hot-seat-presentation-money.js';
+  import { salaryFromMillions } from './universe-presentation-money.js';
   import Button from '#lib/components/ui/Button.svelte';
   import Card from '#lib/components/ui/Card.svelte';
   import CardGrid from '#lib/components/ui/CardGrid.svelte';
@@ -46,14 +46,14 @@
   import TextField from '#lib/components/ui/TextField.svelte';
   import { formatFixed } from '#lib/format.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import HotSeatDraftPickCard from './HotSeatDraftPickCard.svelte';
-  import HotSeatDraftRoom from './HotSeatDraftRoom.svelte';
-  import HotSeatProgressionPanel from './HotSeatProgressionPanel.svelte';
+  import HotSeatDraftPickCard from './FranchiseUniverseDraftPickCard.svelte';
+  import HotSeatDraftRoom from './FranchiseUniverseDraftRoom.svelte';
+  import HotSeatProgressionPanel from './FranchiseUniverseProgressionPanel.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import HotSeatTradeRoom from './HotSeatTradeRoom.svelte';
-  import HotSeatFrontOfficeAssets from './HotSeatFrontOfficeAssets.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import HotSeatTradeRoom from './FranchiseUniverseTradeRoom.svelte';
+  import HotSeatFrontOfficeAssets from './FranchiseUniverseFrontOfficeAssets.svelte';
+  import { useHotSeatController } from './universe-context.js';
   import {
     capPresentationForState,
     capTierLabel,
@@ -81,8 +81,8 @@
     variantOfRun,
     waveLabel,
     type HotSeatFrontOfficeSection,
-  } from './hot-seat-presentation.js';
-  import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
+  } from './universe-presentation.js';
+  import { ownerAbbrOf } from './universe-presentation-teams.ts';
 
   let {
     run,

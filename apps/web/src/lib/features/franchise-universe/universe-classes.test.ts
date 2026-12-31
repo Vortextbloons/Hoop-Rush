@@ -5,7 +5,7 @@ import type {
   HotSeatState,
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
-import { buildHotSeatClassBoards, isRookiePlayer, isSophomorePlayer } from './hot-seat-classes.ts';
+import { buildHotSeatClassBoards, isRookiePlayer, isSophomorePlayer } from './universe-classes.ts';
 
 const TEAMS = [
   { teamId: 'thunder', displayName: 'Oklahoma City Thunder', abbreviation: 'OKC' },

@@ -6,7 +6,7 @@ import {
   type HotSeatState,
   type Position,
 } from '@hoop-rush/data-contracts';
-import { flavorMapOf, standingsTellOf, teamFlavorOf } from './hot-seat-flavor.ts';
+import { flavorMapOf, standingsTellOf, teamFlavorOf } from './universe-flavor.ts';
 
 const USER = 'celtics';
 const RIVAL = 'lakers';

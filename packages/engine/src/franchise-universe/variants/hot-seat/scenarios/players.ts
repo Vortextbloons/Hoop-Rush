@@ -9,13 +9,13 @@ import {
   type Position,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import { offseasonCapRulesFor, rookieScaleDollarsFor } from '../../../offseason/index.ts';
+import { offseasonCapRulesFor, rookieScaleDollarsFor } from '../../../../offseason/index.ts';
 import {
   assignProgressionTrajectory,
   careerPotentialOverall,
   resolveCareerTrajectoryProfile,
-} from '../../../progression/index.ts';
-import { createRng } from '../../../sim/rng.ts';
+} from '../../../../progression/index.ts';
+import { createRng } from '../../../../sim/rng.ts';
 import {
   careerFactsForCandidate,
   deriveHistoricalIdentity,

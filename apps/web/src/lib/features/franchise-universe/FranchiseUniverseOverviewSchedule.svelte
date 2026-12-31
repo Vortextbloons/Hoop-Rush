@@ -1,12 +1,12 @@
 <script lang="ts">
   import type { HotSeatState } from '@hoop-rush/data-contracts';
-  import HotSeatGameDay from './HotSeatGameDay.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import HotSeatGameDay from './FranchiseUniverseGameDay.svelte';
+  import { useHotSeatController } from './universe-context.js';
   import {
     deadlineStatusOf,
     regularSeasonPacingOf,
     userRecordOf,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
 
   let {
     run,

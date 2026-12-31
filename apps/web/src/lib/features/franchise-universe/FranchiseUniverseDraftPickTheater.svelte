@@ -8,9 +8,9 @@
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import CeremonyControls from '#lib/components/screens/CeremonyControls.svelte';
   import { useCeremonyDeck } from '#lib/ui/ceremony.svelte.js';
-  import { draftPickRevealHoldMs } from './hot-seat-draft-flow.js';
-  import { SPARKS, ordinal, pickTierLabel } from './hot-seat-draft-pick-theater.js';
-  import { teamMetaFromMap } from './hot-seat-presentation-teams.js';
+  import { draftPickRevealHoldMs } from './universe-draft-flow.js';
+  import { SPARKS, ordinal, pickTierLabel } from './universe-draft-pick-theater.js';
+  import { teamMetaFromMap } from './universe-presentation-teams.js';
 
   let { run }: { run: HotSeatState } = $props();
 

@@ -7,8 +7,8 @@ import type {
   HotSeatSummerLeagueLine,
   ScoutedProspect,
 } from '@hoop-rush/data-contracts';
-import { createRng } from '../../../sim/rng.ts';
-import { scoutProspect } from '../../../draft-lab/index.ts';
+import { createRng } from '../../sim/rng.ts';
+import { scoutProspect } from '../../draft-lab/index.ts';
 import { hotSeatProspectProfileSeed, hotSeatScoutingSeed } from '../seeds.ts';
 import {
   createHotSeatProspect,
@@ -16,10 +16,10 @@ import {
   hotSeatProspectCount,
   newProspectClassBuildState,
 } from '../player-factory.ts';
-import { normalizeNameKey } from '../../../prospect-gen/names.ts';
+import { normalizeNameKey } from '../../prospect-gen/names.ts';
 import { buildProspectIdentity, scoutReportFor } from '../prospect-identity.ts';
 import { hotSeatVeteranMinimumDollarsForSeason } from '../roster.ts';
-import type { HotSeatHistoricalCatalog } from '../scenarios/types.ts';
+import type { HotSeatHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
 import { clamp, compareIds } from '../util.ts';
 import {
   _prospectToDraftProspect,

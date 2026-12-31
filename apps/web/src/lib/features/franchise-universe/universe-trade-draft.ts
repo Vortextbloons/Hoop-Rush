@@ -9,9 +9,9 @@ import type {
   TradePieceOptionView,
   TradeVerdictView,
 } from '#lib/components/basketball/trade/trade-view.ts';
-import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
-import { assetShortLabel, formatMoneyForScenario } from './hot-seat-presentation.js';
-import { playerTradePieceOf, type TradeAssetLine } from './hot-seat-trade-pieces.ts';
+import type { HotSeatPlayerFlavor } from './universe-flavor.js';
+import { assetShortLabel, formatMoneyForScenario } from './universe-presentation.js';
+import { playerTradePieceOf, type TradeAssetLine } from './universe-trade-pieces.ts';
 
 export function draftAssetTradePieceOf(
   asset: HotSeatDraftAsset,

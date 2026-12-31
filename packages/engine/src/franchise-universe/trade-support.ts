@@ -1,5 +1,5 @@
 import type { HotSeatDraftAsset, HotSeatState } from '@hoop-rush/data-contracts';
-import type { TradeShopTarget } from '../../trade/finder.ts';
+import type { TradeShopTarget } from '../trade/finder.ts';
 import { rosterSlotOf } from './roster.ts';
 
 export function _standardSlotCounts(state: HotSeatState): Map<string, number> {

@@ -1,5 +1,5 @@
 import type { HotSeatPlayerLeader } from '@hoop-rush/data-contracts';
-import type { ArchiveLeaderGroup } from './hot-seat-leaders-meta.ts';
+import type { ArchiveLeaderGroup } from './universe-leaders-meta.ts';
 
 const ARCHIVE_LEADER_ORDER = [
   { category: 'points' as const, label: 'Points', unit: 'PPG' },

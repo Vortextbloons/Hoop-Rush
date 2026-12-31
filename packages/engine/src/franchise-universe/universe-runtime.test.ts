@@ -12,7 +12,7 @@ import {
   type HotSeatState,
 } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
-import { createEngineContext } from '../../sim/kernel.ts';
+import { createEngineContext } from '../sim/kernel.ts';
 import {
   applyHotSeatCommand,
   createHotSeatRuntimeDriver,
@@ -20,8 +20,8 @@ import {
   createSyntheticHotSeatPlayer,
   type HotSeatCommandEnvironment,
 } from './index.ts';
-import { hotSeatEraProfileForSeason } from '../../franchise/era-fidelity.ts';
-import { performanceStaffQualityTier } from '../../franchise/staff-market.ts';
+import { hotSeatEraProfileForSeason } from './systems/era-fidelity.ts';
+import { performanceStaffQualityTier } from './systems/staff-market.ts';
 import { seasonKeyForYear } from './util.ts';
 
 const RUN_SEED = seedSchema.parse('0123456789abcdef0123456789abcdef');

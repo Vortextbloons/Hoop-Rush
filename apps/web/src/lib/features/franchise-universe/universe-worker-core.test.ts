@@ -10,8 +10,8 @@ import {
   seedSchema,
   type HotSeatState,
 } from '@hoop-rush/data-contracts';
-import { HotSeatWorkerCore, type HotSeatWorkerPerfReport } from './hot-seat-worker-core.ts';
-import { HotSeatWorkerTransport } from './hot-seat-worker-transport.ts';
+import { HotSeatWorkerCore, type HotSeatWorkerPerfReport } from './universe-worker-core.ts';
+import { HotSeatWorkerTransport } from './universe-worker-transport.ts';
 import {
   PERF_SAVED_STATE_LABEL,
   __setPerfEnabledForTest,
@@ -27,7 +27,7 @@ import {
   TEST_MANIFEST_URL,
   createFixtureFetch,
   createInProcessWorker,
-} from './hot-seat-test-support.ts';
+} from './universe-test-support.ts';
 
 function base(requestId: string) {
   return {

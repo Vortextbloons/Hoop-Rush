@@ -17,9 +17,9 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatPositions } from '#lib/player-positions.js';
-  import HotSeatHealthControls from './HotSeatHealthControls.svelte';
+  import HotSeatHealthControls from './FranchiseUniverseHealthControls.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import { useHotSeatController } from './universe-context.js';
   import {
     moodDotColor,
     patienceBandLabel,
@@ -28,7 +28,7 @@
     trainingIntensityLabel,
     userRosterOf,
     userTeamOf,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
 
   let {
     run,

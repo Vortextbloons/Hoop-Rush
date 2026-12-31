@@ -10,9 +10,9 @@
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
-  import HotSeatOfferDeckDialog from './HotSeatOfferDeckDialog.svelte';
-  import HotSeatTradeOfferCard from './HotSeatTradeOfferCard.svelte';
-  import type { TradeAssetLine, TradeCapLineDisplay } from './hot-seat-trade.js';
+  import HotSeatOfferDeckDialog from './FranchiseUniverseOfferDeckDialog.svelte';
+  import HotSeatTradeOfferCard from './FranchiseUniverseTradeOfferCard.svelte';
+  import type { TradeAssetLine, TradeCapLineDisplay } from './universe-trade.js';
 
   type ShopOfferView = {
     readonly offer: TradeOffer;

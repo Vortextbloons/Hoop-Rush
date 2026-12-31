@@ -16,7 +16,7 @@ import {
   userAwardWinnersOf,
   winPctText,
   worstSeasonOf,
-} from './hot-seat-legacy-model.ts';
+} from './universe-legacy-model.ts';
 
 describe('hot seat legacy model', () => {
   test('formats win percentages and archive results', () => {

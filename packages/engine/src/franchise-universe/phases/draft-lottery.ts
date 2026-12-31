@@ -1,7 +1,7 @@
 import { hotSeatLotteryResultSchema } from '@hoop-rush/data-contracts';
 import type { FranchiseId, HotSeatLotteryResult, HotSeatState } from '@hoop-rush/data-contracts';
-import { createRng } from '../../../sim/rng.ts';
-import { lotteryOddsPctForSlot, pickProtectionTriggered } from '../../../draft-lab/index.ts';
+import { createRng } from '../../sim/rng.ts';
+import { lotteryOddsPctForSlot, pickProtectionTriggered } from '../../draft-lab/index.ts';
 import { computeHotSeatStandings, playoffTeamsPerConferenceFor } from '../projections.ts';
 import { hotSeatLotterySeed } from '../seeds.ts';
 import { compareIds } from '../util.ts';

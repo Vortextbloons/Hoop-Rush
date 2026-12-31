@@ -4,13 +4,13 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import IconButton from '#lib/components/ui/IconButton.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import { useHotSeatController } from './universe-context.js';
+  import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
   import {
     incomingOfferExpiryLabel,
     liveHotSeatIncomingOffers,
     tradeProposalLines,
-  } from './hot-seat-trade.js';
+  } from './universe-trade.js';
 
   let {
     run,

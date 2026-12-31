@@ -7,19 +7,19 @@ import type {
 import { buildHotSeatDevelopmentStats, hotSeatRegularStatsRows } from '@hoop-rush/engine';
 import { formatSigned } from '#lib/format.js';
 import { formatImpact } from '#lib/player-impact.js';
-import { seasonLineOf } from './hot-seat-league.ts';
+import { seasonLineOf } from './universe-league.ts';
 import {
   playerProfileDeltaLabel,
   previousSeasonKeyOf,
   type PlayerProfileDevelopment,
   type PlayerProfileDevelopmentRow,
   type PlayerProfileRatingGroup,
-} from './hot-seat-player-profile.ts';
+} from './universe-player-profile.ts';
 import type {
   PlayerProfileCareerChart,
   PlayerProfileChartKey,
   PlayerProfileChartPoint,
-} from './hot-seat-profile-charts.ts';
+} from './universe-profile-charts.ts';
 
 export type PlayerProfileDevelopmentView = 'overview' | PlayerProfileChartKey;
 

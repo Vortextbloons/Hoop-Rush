@@ -3,12 +3,12 @@
   import { flip } from 'svelte/animate';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatGameDay from './HotSeatGameDay.svelte';
-  import HotSeatOverviewMarquee from './HotSeatOverviewMarquee.svelte';
-  import HotSeatOverviewSchedule from './HotSeatOverviewSchedule.svelte';
-  import HotSeatOverviewStakes from './HotSeatOverviewStakes.svelte';
-  import HotSeatPhaseDesk from './HotSeatPhaseDesk.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import HotSeatGameDay from './FranchiseUniverseGameDay.svelte';
+  import HotSeatOverviewMarquee from './FranchiseUniverseOverviewMarquee.svelte';
+  import HotSeatOverviewSchedule from './FranchiseUniverseOverviewSchedule.svelte';
+  import HotSeatOverviewStakes from './FranchiseUniverseOverviewStakes.svelte';
+  import HotSeatPhaseDesk from './FranchiseUniversePhaseDesk.svelte';
+  import { useHotSeatController } from './universe-context.js';
   import {
     canOpenFrozenReport,
     isGoldGrade,
@@ -16,8 +16,8 @@
     seatStatusTone,
     showsOwnerPressure,
     variantOfRun,
-  } from './hot-seat-presentation.js';
-  import { flipDurationMs } from './hot-seat-motion.js';
+  } from './universe-presentation.js';
+  import { flipDurationMs } from './universe-motion.js';
 
   const flipDuration = flipDurationMs();
 

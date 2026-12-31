@@ -1,6 +1,6 @@
 import { archiveHotSeatSeason } from '../history.ts';
 import { isUngradedMyNbaRun } from '../run-variant.ts';
-import { applyHotSeatPostseasonAssessment, freezeCompletedHotSeatOutcome } from '../seat.ts';
+import { applyHotSeatPostseasonAssessment, freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
 import { ensureHotSeatDraftStarted } from '../phases/draft.ts';
 import { advanceHotSeatPlayoffs } from '../phases/playoffs.ts';
 import { advanceHotSeatRegular } from '../phases/regular-season.ts';

@@ -7,7 +7,7 @@
     movementLabel,
     ownerAbbrOf,
     teamMetaFromList,
-  } from './hot-seat-presentation-teams.js';
+  } from './universe-presentation-teams.js';
 
   let {
     run,

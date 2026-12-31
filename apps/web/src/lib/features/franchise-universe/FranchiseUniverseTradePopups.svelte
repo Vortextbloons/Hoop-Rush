@@ -7,14 +7,14 @@
     TradeOffer,
     TradeProposal,
   } from '@hoop-rush/data-contracts';
-  import HotSeatIncomingOffersDialog from './HotSeatIncomingOffersDialog.svelte';
-  import HotSeatShopOffersDialog from './HotSeatShopOffersDialog.svelte';
-  import HotSeatTradeConfirmDialog from './HotSeatTradeConfirmDialog.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import { assetShortLabel } from './hot-seat-presentation.js';
-  import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
-  import { tradeProposalLines } from './hot-seat-trade.js';
-  import { buildHotSeatTradeRoomModel } from './hot-seat-trade-room-model.js';
+  import HotSeatIncomingOffersDialog from './FranchiseUniverseIncomingOffersDialog.svelte';
+  import HotSeatShopOffersDialog from './FranchiseUniverseShopOffersDialog.svelte';
+  import HotSeatTradeConfirmDialog from './FranchiseUniverseTradeConfirmDialog.svelte';
+  import { useHotSeatController } from './universe-context.js';
+  import { assetShortLabel } from './universe-presentation.js';
+  import { ownerAbbrOf } from './universe-presentation-teams.ts';
+  import { tradeProposalLines } from './universe-trade.js';
+  import { buildHotSeatTradeRoomModel } from './universe-trade-room-model.js';
 
   /**
    * Hub-level trade offer decks. Clicking Shop on a roster player/pick or

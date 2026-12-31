@@ -3,7 +3,7 @@
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
-  import { tradeBlockTagLabel, type TradeAssetLine } from './hot-seat-trade.js';
+  import { tradeBlockTagLabel, type TradeAssetLine } from './universe-trade.js';
 
   let {
     line,

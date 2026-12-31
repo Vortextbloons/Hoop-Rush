@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { FullCourtTapeEvent, HotSeatGamePlayback } from '@hoop-rush/data-contracts';
-import { buildHotSeatGamecastTimeline } from './hot-seat-gamecast-moments.js';
+import { buildHotSeatGamecastTimeline } from './universe-gamecast-moments.js';
 
 const HOME_UNIT = ['h1', 'h2', 'h3', 'h4', 'h5'];
 const AWAY_UNIT = ['a1', 'a2', 'a3', 'a4', 'a5'];

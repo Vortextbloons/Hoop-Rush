@@ -10,8 +10,8 @@ import type {
   TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { toTradeLeagueIndex } from '../projections.ts';
-import { evaluateTradeProposal } from '../../../trade/gm.ts';
-import { validateTrade } from '../../../trade/legality.ts';
+import { evaluateTradeProposal } from '../../trade/gm.ts';
+import { validateTrade } from '../../trade/legality.ts';
 import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from '../hard-cap.ts';
 import { rosterCountsForTeam, rosterSlotOf } from '../roster.ts';
 import { ensureHotSeatDraftStarted } from './draft.ts';

@@ -1,5 +1,5 @@
 import { getContext, setContext } from 'svelte';
-import type { HotSeatController } from './hot-seat-controller.svelte.js';
+import type { HotSeatController } from './universe-controller.svelte.js';
 
 const HOT_SEAT_CONTROLLER = Symbol('hot-seat-controller');
 

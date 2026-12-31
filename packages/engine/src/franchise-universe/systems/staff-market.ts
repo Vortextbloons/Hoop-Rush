@@ -11,7 +11,7 @@ import {
   type HotSeatTrainingStaffQuality,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import { createRng } from '../sim/rng.ts';
+import { createRng } from '../../sim/rng.ts';
 import { franchiseSeed, clamp, compareIds, round1 } from './util.ts';
 import type { FranchiseEventSink } from './events.ts';
 

@@ -11,10 +11,10 @@ import {
   createCoachingGameExperiment,
   type CoachingIdentity,
   type TeamCoachingState,
-} from '../../franchise/coaching.ts';
+} from './systems/coaching.ts';
 import type { HotSeatRuntimeGameExperiment } from './runtime-hooks.ts';
-import { initialSchemeFitState, teamSchemeFit } from '../../franchise/schemes.ts';
-import { clamp, compareIds } from '../../franchise/util.ts';
+import { initialSchemeFitState, teamSchemeFit } from './systems/schemes.ts';
+import { clamp, compareIds } from './systems/util.ts';
 
 /**
  * The five validated on-court systems exposed in the Hot Seat War Room.

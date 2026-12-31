@@ -11,8 +11,8 @@ import {
   type Seed,
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { patienceBandFor } from '../../offseason/index.ts';
-import { playerTradeValue } from '../../trade/valuation.ts';
+import { patienceBandFor } from '../offseason/index.ts';
+import { playerTradeValue } from '../trade/valuation.ts';
 import {
   createHotSeatState,
   createSyntheticHotSeatPlayer,
@@ -20,7 +20,7 @@ import {
   seasonKeyForYear,
   type HotSeatInitialTeam,
 } from './index.ts';
-import { shopTradePlayer } from '../../trade/finder.ts';
+import { shopTradePlayer } from '../trade/finder.ts';
 import {
   hotSeatPartnerTradeAcceptance,
   hotSeatShopTradeAsset,

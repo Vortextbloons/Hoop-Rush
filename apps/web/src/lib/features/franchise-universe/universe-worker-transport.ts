@@ -21,7 +21,7 @@ import {
   type HotSeatQueryInput,
   type HotSeatQueryKey,
   type HotSeatQueryResult,
-} from './hot-seat-queries.js';
+} from './universe-queries.js';
 
 export interface HotSeatWorkerLike {
   onmessage: ((event: MessageEvent<unknown>) => void) | null;
@@ -76,7 +76,7 @@ function nowMs(): number {
 }
 
 function defaultWorker(): Worker {
-  return new Worker(new URL('../../../workers/hot-seat-worker.ts', import.meta.url), {
+  return new Worker(new URL('../../../workers/universe-worker.ts', import.meta.url), {
     type: 'module',
     name: isPerfEnabled() ? 'hot-seat-perf' : 'hot-seat',
   });

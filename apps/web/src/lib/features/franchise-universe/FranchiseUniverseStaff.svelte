@@ -15,8 +15,8 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import { formatMillions } from '#lib/format.js';
-  import { formatMoneyForScenario } from './hot-seat-presentation.js';
-  import { staffQualityLabel } from './hot-seat-health-presentation.js';
+  import { formatMoneyForScenario } from './universe-presentation.js';
+  import { staffQualityLabel } from './universe-health-presentation.js';
 
   let { run }: { run: HotSeatState } = $props();
 

@@ -13,22 +13,22 @@ import {
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
-import { scoutProspect } from '../../draft-lab/index.ts';
+import { scoutProspect } from '../draft-lab/index.ts';
 import {
   allocateMinutes,
   cpuRotationFor,
   rotationForPlayers,
   type LeagueRotationPlayer,
-} from '../../league/rotation.ts';
-import { simulatePlayerProgression } from '../../progression/index.ts';
-import { createEngineContext } from '../../sim/kernel.ts';
-import { createRng } from '../../sim/rng.ts';
+} from '../league/rotation.ts';
+import { simulatePlayerProgression } from '../progression/index.ts';
+import { createEngineContext } from '../sim/kernel.ts';
+import { createRng } from '../sim/rng.ts';
 import { createHotSeatProspect, createSyntheticHotSeatPlayer } from './player-factory.ts';
 import { runHotSeatDraft, startHotSeatDraft } from './phases/draft.ts';
 import { simulateHotSeatGame } from './phases/game-sim.ts';
 import { createHotSeatState, type HotSeatInitialTeam } from './state.ts';
-import { buildHistoricalDraftClass } from './scenarios/draft-class.ts';
-import type { HotSeatHistoricalCatalog, HotSeatHistoricalPlayer } from './scenarios/types.ts';
+import { buildHistoricalDraftClass } from './variants/hot-seat/scenarios/draft-class.ts';
+import type { HotSeatHistoricalCatalog, HotSeatHistoricalPlayer } from './variants/hot-seat/scenarios/types.ts';
 import { seasonKeyForYear } from './util.ts';
 
 const RUN_SEED: Seed = seedSchema.parse(seedFromString('hot-seat-audited-regressions'));

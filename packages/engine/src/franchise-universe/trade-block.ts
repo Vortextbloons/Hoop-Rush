@@ -4,12 +4,12 @@ import type {
   HotSeatTradeBlock,
   HotSeatTradeBlockTag,
 } from '@hoop-rush/data-contracts';
-import { patienceBandFor } from '../../offseason/patience.ts';
+import { patienceBandFor } from '../offseason/patience.ts';
 import {
   draftAssetTradeValue,
   playerContractSurplusDollars,
   playerTradeValue,
-} from '../../trade/valuation.ts';
+} from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { compareIds, round1 } from './util.ts';
 import { HOT_SEAT_YOUNG_CORE_MAX_AGE, HOT_SEAT_YOUNG_CORE_MIN_OVERALL } from './trade-tools.ts';

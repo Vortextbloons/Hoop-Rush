@@ -27,23 +27,23 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import type { SeriesRecapGame } from '#lib/components/ui/types.js';
-  import HotSeatBoxScore from './HotSeatBoxScore.svelte';
-  import HotSeatBracket from './HotSeatBracket.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import HotSeatBoxScore from './FranchiseUniverseBoxScore.svelte';
+  import HotSeatBracket from './FranchiseUniverseBracket.svelte';
+  import { useHotSeatController } from './universe-context.js';
   import {
     buildHotSeatGameDayModel,
     hotSeatFormatStandout as formatStandout,
     hotSeatRecordText,
     hotSeatStandoutOf as standoutOf,
     hotSeatTeamOf,
-  } from './hot-seat-game-day-model.js';
+  } from './universe-game-day-model.js';
   import {
     isDarkLogoTeam,
     phaseLabel,
     playoffFinishLabel,
     teamIdentityOf,
-  } from './hot-seat-presentation.js';
-  import { flipDurationMs } from './hot-seat-motion.js';
+  } from './universe-presentation.js';
+  import { flipDurationMs } from './universe-motion.js';
 
   const flipDuration = flipDurationMs();
 

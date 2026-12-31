@@ -17,9 +17,9 @@ import {
   type Seed,
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
-import { createRng } from '../../sim/rng.ts';
+import { createRng } from '../sim/rng.ts';
 
-import { clamp } from '../../domain/math.ts';
+import { clamp } from '../domain/math.ts';
 export { clamp };
 
 const RATING_LABELS: Record<string, string> = {

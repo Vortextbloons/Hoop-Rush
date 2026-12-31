@@ -15,9 +15,9 @@ import {
   patienceBandFor,
   projectRoleForPlayer,
   type ProjectedRole,
-} from '../../offseason/index.ts';
+} from '../offseason/index.ts';
 import { OFFSEASON_MAX_SALARY_DOLLARS, STAR_PATIENCE_INITIAL } from '@hoop-rush/data-contracts';
-import { fairSalaryDollarsFor } from '../../trade/valuation.ts';
+import { fairSalaryDollarsFor } from '../trade/valuation.ts';
 import {
   buildHotSeatMoraleContext,
   evaluateHotSeatMoraleWithContext,

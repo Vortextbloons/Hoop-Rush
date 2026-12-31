@@ -4,14 +4,14 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Card from '#lib/components/ui/Card.svelte';
-  import HotSeatTradeCapLines from './HotSeatTradeCapLines.svelte';
-  import HotSeatTradePackage from './HotSeatTradePackage.svelte';
+  import HotSeatTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
+  import HotSeatTradePackage from './FranchiseUniverseTradePackage.svelte';
   import {
     gmPersonalityLabel,
     gmPersonalityTone,
     teamIdentityOf,
-  } from './hot-seat-presentation.js';
-  import type { TradeAssetLine, TradeCapLineDisplay } from './hot-seat-trade.js';
+  } from './universe-presentation.js';
+  import type { TradeAssetLine, TradeCapLineDisplay } from './universe-trade.js';
 
   let {
     partner,

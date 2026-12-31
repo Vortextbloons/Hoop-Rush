@@ -13,14 +13,14 @@
   import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import HotSeatTradeValueRing from './HotSeatTradeValueRing.svelte';
+  import HotSeatTradeValueRing from './FranchiseUniverseTradeValueRing.svelte';
   import {
     assetShortLabel,
     formatMoneyForScenario,
     teamColorsOf,
-  } from './hot-seat-presentation.js';
-  import { draftAssetTradePieceOf, playerTradePieceOf } from './hot-seat-trade.js';
-  import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
+  } from './universe-presentation.js';
+  import { draftAssetTradePieceOf, playerTradePieceOf } from './universe-trade.js';
+  import type { HotSeatPlayerFlavor } from './universe-flavor.js';
 
   type PositionFilter = 'ALL' | Position;
 

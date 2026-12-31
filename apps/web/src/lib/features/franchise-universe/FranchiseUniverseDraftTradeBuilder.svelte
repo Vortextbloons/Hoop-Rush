@@ -17,16 +17,16 @@
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import TradeSalaryTotals from '#lib/components/basketball/trade/TradeSalaryTotals.svelte';
   import TradeVerdictBar from '#lib/components/basketball/trade/TradeVerdictBar.svelte';
-  import HotSeatTradePackage from './HotSeatTradePackage.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import HotSeatTradePackage from './FranchiseUniverseTradePackage.svelte';
+  import { useHotSeatController } from './universe-context.js';
   import {
     formatMoneyForScenario,
     frozenAssetIdsOf,
     teamColorsOf,
     teamIdentityOf,
     teamPayrollDollarsOf,
-  } from './hot-seat-presentation.js';
-  import { flavorMapOf } from './hot-seat-flavor.js';
+  } from './universe-presentation.js';
+  import { flavorMapOf } from './universe-flavor.js';
   import {
     availableTradeSelection,
     draftNightPiecesForTeam,
@@ -44,7 +44,7 @@
     type DraftPickMarketEntry,
     type DraftTradeQuickFilter,
     type TradePieceOption,
-  } from './hot-seat-trade.js';
+  } from './universe-trade.js';
 
   type MarketTab = 'live' | 'future';
   type RoundFilter = 'all' | 'first' | 'second';

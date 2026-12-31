@@ -9,7 +9,7 @@ import {
   buildHotSeatGameDayModel,
   hotSeatStandoutOf,
   hotSeatTeamOf,
-} from './hot-seat-game-day-model.ts';
+} from './universe-game-day-model.ts';
 
 const RUN_SEED = '0123456789abcdef0123456789abcdef';
 

@@ -18,7 +18,7 @@ import {
 } from '../modes/hot-seat/index.ts';
 import { hotSeatTeamSchemeFor, hotSeatTeamCoachingFor } from '../modes/hot-seat/game-plan.ts';
 import { seasonKeyForYear } from '../modes/hot-seat/util.ts';
-import { offseasonCapRulesFor } from '../offseason/index.ts';
+import { offseasonCapRulesFor } from '../../offseason/index.ts';
 import {
   SCHEME_DEFINITIONS,
   buildSchemeHierarchy,

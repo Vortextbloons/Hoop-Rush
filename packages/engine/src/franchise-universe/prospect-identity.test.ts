@@ -16,13 +16,13 @@ import {
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
-import { offseasonCapRulesFor } from '../../offseason/index.ts';
+import { offseasonCapRulesFor } from '../offseason/index.ts';
 import {
   classStrengthOffsetFor,
   createHotSeatProspect,
   createHotSeatProspectClass,
 } from './player-factory.ts';
-import { ORIGIN_PATH_DEFINITIONS } from '../../prospect-gen/backgrounds.ts';
+import { ORIGIN_PATH_DEFINITIONS } from '../prospect-gen/backgrounds.ts';
 import {
   advanceHotSeatProgression,
   createSyntheticHotSeatPlayer,
@@ -44,7 +44,7 @@ import {
   type HotSeatInitialTeam,
 } from './index.ts';
 import { HOT_SEAT_TWO_WAY_SALARY_DOLLARS, rosterCountsForTeam } from './roster.ts';
-import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
+import type { HotSeatHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
 import { createHotSeatState } from './state.ts';
 import { seasonKeyForYear } from './util.ts';
 import {
@@ -55,7 +55,7 @@ import {
   workEthicGrowthMultiplier,
   type HistoricalCareerFacts,
 } from './prospect-identity.ts';
-import { toHotSeatHistoricalPlayer } from './scenarios/players.ts';
+import { toHotSeatHistoricalPlayer } from './variants/hot-seat/scenarios/players.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
 

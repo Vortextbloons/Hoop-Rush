@@ -10,12 +10,12 @@ import {
   sortLeaderDrafts,
   teamMaps,
   type LeaderDraft,
-} from './hot-seat-leaders-core.ts';
+} from './universe-leaders-core.ts';
 import type {
   LeaderBoardView,
   LeaderCategory,
   LeaderCategoryMeta,
-} from './hot-seat-leaders-meta.ts';
+} from './universe-leaders-meta.ts';
 
 function gameHighValue(line: HotSeatGameBoxScoreLine, category: LeaderCategory): number | null {
   switch (category) {

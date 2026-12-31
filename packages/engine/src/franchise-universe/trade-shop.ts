@@ -6,9 +6,9 @@ import type {
   TradeOffer,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { evaluateTeamTradeSide } from '../../trade/gm.ts';
-import { shopTradeDraftAsset, shopTradePlayer } from '../../trade/finder.ts';
-import { playerTradeValue } from '../../trade/valuation.ts';
+import { evaluateTeamTradeSide } from '../trade/gm.ts';
+import { shopTradeDraftAsset, shopTradePlayer } from '../trade/finder.ts';
+import { playerTradeValue } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { rosterSlotOf } from './roster.ts';
 import { compareIds } from './util.ts';

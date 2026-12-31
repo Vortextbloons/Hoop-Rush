@@ -26,7 +26,7 @@ import {
   teamLeadersOf,
   teamSplitsOf,
   trueShootingPctOf,
-} from './hot-seat-league.ts';
+} from './universe-league.ts';
 
 type PlayerId = HotSeatPlayer['playerId'];
 type TeamId = HotSeatTeam['teamId'];

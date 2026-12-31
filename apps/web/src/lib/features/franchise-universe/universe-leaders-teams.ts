@@ -6,13 +6,13 @@ import {
   finalizeEntries,
   sortLeaderDrafts,
   type LeaderDraft,
-} from './hot-seat-leaders-core.ts';
+} from './universe-leaders-core.ts';
 import type {
   LeaderBoardView,
   LeaderCategory,
   LeaderCategoryMeta,
   LeaderValueMode,
-} from './hot-seat-leaders-meta.ts';
+} from './universe-leaders-meta.ts';
 
 interface TeamAggregate {
   gamesPlayed: number;

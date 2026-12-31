@@ -28,10 +28,10 @@ import {
   type TradePlayer,
   tradeLeagueSnapshotSchema,
 } from '@hoop-rush/data-contracts';
-import { assignTradeGmPersonalities } from '../../trade/gm.ts';
-import { createRng } from '../../sim/rng.ts';
+import { assignTradeGmPersonalities } from '../trade/gm.ts';
+import { createRng } from '../sim/rng.ts';
 import { emptyHotSeatPlayerHealth } from './health.ts';
-import { scenarioMandateFor } from './scenario-rules.ts';
+import { scenarioMandateFor } from './variants/hot-seat/scenario-rules.ts';
 import { hotSeatGmSeed, hotSeatScheduleSeed } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
 import { defaultHotSeatStartingFive, resolveHotSeatRotation } from './rotation.ts';

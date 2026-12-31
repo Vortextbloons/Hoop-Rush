@@ -5,9 +5,9 @@ import type {
   HotSeatTradeMarketWindow,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { evaluateTeamTradeSide } from '../../trade/gm.ts';
-import type { TeamTradeEvaluation } from '../../trade/gm.ts';
-import { tradeDestinationIndex, tradeIncomingRefs, validateTrade } from '../../trade/legality.ts';
+import { evaluateTeamTradeSide } from '../trade/gm.ts';
+import type { TeamTradeEvaluation } from '../trade/gm.ts';
+import { tradeDestinationIndex, tradeIncomingRefs, validateTrade } from '../trade/legality.ts';
 import { hotSeatPatienceAfterTeamMove } from './patience.ts';
 import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from './hard-cap.ts';
 import {

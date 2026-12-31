@@ -5,10 +5,10 @@
   import { ChevronRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
+  import HotSeatSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import { formatSigned, recordLabel } from '#lib/format.js';
-  import { teamColorsOf } from './hot-seat-presentation.js';
-  import { identityForTeam } from './hot-seat-presentation-teams.js';
+  import { teamColorsOf } from './universe-presentation.js';
+  import { identityForTeam } from './universe-presentation-teams.js';
 
   let {
     run,

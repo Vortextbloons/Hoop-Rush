@@ -5,10 +5,10 @@ import type {
   HotSeatState,
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
-import { teamOf } from './hot-seat-presentation-teams.js';
+import { teamOf } from './universe-presentation-teams.js';
 import type { SeasonSimLatestResult } from '#lib/components/basketball/season-calendar.ts';
-import { buildHotSeatCalendar, type HotSeatCalendarGame } from './hot-seat-calendar.js';
-import { regularSeasonPacingOf, userRecordOf, userTeamOf } from './hot-seat-presentation.js';
+import { buildHotSeatCalendar, type HotSeatCalendarGame } from './universe-calendar.js';
+import { regularSeasonPacingOf, userRecordOf, userTeamOf } from './universe-presentation.js';
 
 export interface HotSeatGameDayStandings {
   readonly east: readonly HotSeatStandingRowView[];

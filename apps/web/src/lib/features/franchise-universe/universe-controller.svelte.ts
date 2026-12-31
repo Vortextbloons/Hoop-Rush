@@ -5,7 +5,7 @@ import type {
   MyNbaSaveSummary,
   MyNbaStartingSeason,
 } from '@hoop-rush/application/hot-seat';
-import type { HotSeatQueryKey, HotSeatQueryResult } from './hot-seat-queries.js';
+import type { HotSeatQueryKey, HotSeatQueryResult } from './universe-queries.js';
 import type {
   HotSeatDraftTradePreviewView,
   HotSeatOffseasonOfferResult,
@@ -30,20 +30,20 @@ import {
   seriesWinnerOf,
 } from '@hoop-rush/engine';
 import { measurePerf, startPerfTimer } from '#lib/perf/franchise-perf.js';
-import { createBrowserHotSeatSession } from './hot-seat-session.js';
-import type { BrowserHotSeatSession } from './hot-seat-session.js';
+import { createBrowserHotSeatSession } from './universe-session.js';
+import type { BrowserHotSeatSession } from './universe-session.js';
 import {
   assetShortLabel,
   canOpenFrozenReport,
   deadlineStatusOf,
   friendlyErrorMessage,
   scenarioMetaOf,
-} from './hot-seat-presentation.js';
+} from './universe-presentation.js';
 import type {
   HotSeatFrontOfficeSection,
   HotSeatHubTab,
   HotSeatTeamSection,
-} from './hot-seat-presentation.js';
+} from './universe-presentation.js';
 import {
   _initialViewModeFor,
   _loadSimPreference,
@@ -53,13 +53,13 @@ import {
   _pendingOfferIdsOf,
   _saveSimPreference,
   _saveWireSeenCount,
-} from './hot-seat-controller-storage.ts';
+} from './universe-controller-storage.ts';
 import type {
   HotSeatNotice,
   HotSeatPlaybackRequest,
   SaveIndicator,
   _RevisionCache,
-} from './hot-seat-controller-storage.ts';
+} from './universe-controller-storage.ts';
 
 export class HotSeatController {
   private readonly browserSession: BrowserHotSeatSession;
@@ -1551,4 +1551,4 @@ export type {
   HotSeatNotice,
   HotSeatPlaybackRequest,
   SaveIndicator,
-} from './hot-seat-controller-storage.ts';
+} from './universe-controller-storage.ts';

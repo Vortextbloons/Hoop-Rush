@@ -1,7 +1,7 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
 import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
-import { buildHotSeatClassBoards } from './hot-seat-classes.ts';
-import { leagueImpactOf } from './hot-seat-league-impact.ts';
+import { buildHotSeatClassBoards } from './universe-classes.ts';
+import { leagueImpactOf } from './universe-league-impact.ts';
 import {
   LEADER_BOARD_LIMIT,
   QUALIFYING_GAMES_SHARE,
@@ -15,14 +15,14 @@ import {
   sortLeaderDrafts,
   teamMaps,
   type LeaderDraft,
-} from './hot-seat-leaders-core.ts';
+} from './universe-leaders-core.ts';
 import type {
   LeaderBoardView,
   LeaderCategory,
   LeaderCategoryMeta,
   LeaderScope,
   LeaderValueMode,
-} from './hot-seat-leaders-meta.ts';
+} from './universe-leaders-meta.ts';
 
 function buildPlayerImpactLeaderBoard(
   state: HotSeatState,

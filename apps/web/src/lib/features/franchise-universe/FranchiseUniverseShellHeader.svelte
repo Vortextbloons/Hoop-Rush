@@ -24,9 +24,9 @@
   import Button from '#lib/components/ui/Button.svelte';
   import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
-  import HotSeatSeatGauge from './HotSeatSeatGauge.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import { liveHotSeatIncomingOffers } from './hot-seat-trade.js';
+  import HotSeatSeatGauge from './variants/hot-seat/HotSeatSeatGauge.svelte';
+  import { useHotSeatController } from './universe-context.js';
+  import { liveHotSeatIncomingOffers } from './universe-trade.js';
   import {
     brandOfRun,
     canOpenFrozenReport,
@@ -51,7 +51,7 @@
     userTeamOf,
     variantOfRun,
     type MyNbaShellTab,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
 
   let {
     run,

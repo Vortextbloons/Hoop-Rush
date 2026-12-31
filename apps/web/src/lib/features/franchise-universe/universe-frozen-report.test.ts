@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { _initialViewModeFor } from './hot-seat-controller-storage.ts';
-import { canOpenFrozenReport } from './hot-seat-presentation.ts';
+import { _initialViewModeFor } from './universe-controller-storage.ts';
+import { canOpenFrozenReport } from './universe-presentation.ts';
 
 type FrozenState = Pick<HotSeatState, 'phase' | 'status' | 'frozenOutcome'>;
 

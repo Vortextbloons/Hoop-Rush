@@ -5,8 +5,8 @@
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatLotteryOrderList from './HotSeatLotteryOrderList.svelte';
-  import { movementLabel, ownerAbbrOf, teamMetaFromList } from './hot-seat-presentation-teams.js';
+  import HotSeatLotteryOrderList from './FranchiseUniverseLotteryOrderList.svelte';
+  import { movementLabel, ownerAbbrOf, teamMetaFromList } from './universe-presentation-teams.js';
 
   let {
     open,

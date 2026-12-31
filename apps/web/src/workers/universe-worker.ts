@@ -4,7 +4,7 @@ import {
   hotSeatWorkerRequestSchema,
   type HotSeatWorkerMessage,
 } from '@hoop-rush/data-contracts';
-import { HotSeatWorkerCore } from '../lib/features/hot-seat/hot-seat-worker-core';
+import { HotSeatWorkerCore } from '../lib/features/franchise-universe/universe-worker-core';
 import { createCodedErrorPoster, listenForWorkerRequests } from '../lib/workers/worker-protocol';
 
 const core = new HotSeatWorkerCore({

@@ -21,7 +21,7 @@
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
-  import HotSeatAwardTeams from './HotSeatAwardTeams.svelte';
+  import HotSeatAwardTeams from './FranchiseUniverseAwardTeams.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     archiveHonorTeamsOf,
@@ -30,8 +30,8 @@
     isFinalsMvpAward,
     parseStatChips,
     splitAllStarTeams,
-  } from './hot-seat-awards.js';
-  import { useHotSeatController } from './hot-seat-context.js';
+  } from './universe-awards.js';
+  import { useHotSeatController } from './universe-context.js';
   import {
     capTierLabel,
     formatMoneyForScenario,
@@ -39,11 +39,11 @@
     seatStatusLabel,
     seatStatusTone,
     teamIdentityOf,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
   import {
     buildHotSeatReportModel,
     hotSeatReportAwardTeamMetaOf,
-  } from './hot-seat-report-presenter.js';
+  } from './universe-report-presenter.js';
 
   let {
     run,

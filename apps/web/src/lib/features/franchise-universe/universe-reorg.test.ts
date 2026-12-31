@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import type { HotSeatCommandDraft } from '@hoop-rush/application/hot-seat';
 import type { HotSeatState } from '@hoop-rush/data-contracts';
-import type { BrowserHotSeatSession } from './hot-seat-session.ts';
-import { HotSeatController } from './hot-seat-controller.svelte.ts';
-import { seasonTransitionSteps } from './hot-seat-presentation.ts';
+import type { BrowserHotSeatSession } from './universe-session.ts';
+import { HotSeatController } from './universe-controller.svelte.ts';
+import { seasonTransitionSteps } from './universe-presentation.ts';
 
 function makeRun(
   overrides: { phase?: HotSeatState['phase']; completedRegularSlots?: number } = {},

@@ -13,7 +13,7 @@ import {
   contractYearlySalariesFor,
   isNoTradeClauseEligible,
   runOffseasonFreeAgency,
-} from '../../../offseason/index.ts';
+} from '../../offseason/index.ts';
 import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import { toTradeGmAssignments, toTradeLeagueSnapshot } from '../projections.ts';
 import { ensureHealthForRoster } from './game-sim.ts';

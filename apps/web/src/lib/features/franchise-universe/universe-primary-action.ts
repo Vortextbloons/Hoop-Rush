@@ -5,7 +5,7 @@ import {
   offseasonPrimaryActionOf,
   regularSeasonPacingOf,
 } from '@hoop-rush/engine';
-import type { HotSeatController } from './hot-seat-controller.svelte.js';
+import type { HotSeatController } from './universe-controller.svelte.js';
 
 export interface HotSeatPrimaryAction {
   readonly label: string;

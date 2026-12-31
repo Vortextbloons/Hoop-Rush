@@ -12,7 +12,7 @@ import {
   lotteryDrawDurationMs,
   lotteryRevealHoldMs,
   topDraftProspects,
-} from './hot-seat-draft-flow.js';
+} from './universe-draft-flow.js';
 
 function lottery(fullyRevealed: boolean): HotSeatLotteryRevealView {
   return {

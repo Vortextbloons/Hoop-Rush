@@ -3,7 +3,7 @@
   import { ArrowLeftRight, Lock, Shield } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import { assetShortLabel, teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import { assetShortLabel, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
 
   let {
     asset,

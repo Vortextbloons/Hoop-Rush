@@ -69,13 +69,13 @@ export {
   teamIdentityOf,
   themeVarsForRun,
   themeVarsForScenario,
-} from './hot-seat-presentation-theme.ts';
+} from './universe-presentation-theme.ts';
 export type {
   HotSeatFrontOfficeSection,
   HotSeatHubTab,
   HotSeatScenarioUiMeta,
   HotSeatTeamSection,
-} from './hot-seat-presentation-theme.ts';
+} from './universe-presentation-theme.ts';
 export {
   capTierLabel,
   capTierTone,
@@ -93,7 +93,7 @@ export {
   seatStatusLabel,
   seatStatusTone,
   simulationDollarsFromDisplay,
-} from './hot-seat-presentation-money.ts';
+} from './universe-presentation-money.ts';
 export {
   gmPersonalityLabel,
   gmPersonalityTone,
@@ -106,7 +106,7 @@ export {
   trainingIntensityHint,
   trainingIntensityLabel,
   userRosterOf,
-} from './hot-seat-presentation-labels.ts';
+} from './universe-presentation-labels.ts';
 export {
   contractTypeLabel,
   moraleTone,
@@ -116,15 +116,15 @@ export {
   optionTypeLabel,
   trainingFocusHint,
   trainingFocusLabel,
-} from './hot-seat-presentation-training.ts';
+} from './universe-presentation-training.ts';
 export {
   PITCH_DIMENSIONS,
   cleanWireText,
   motivationLabel,
   waveLabel,
   wirePersonaMeta,
-} from './hot-seat-presentation-wire.ts';
-export type { PitchDimensionKey } from './hot-seat-presentation-wire.ts';
+} from './universe-presentation-wire.ts';
+export type { PitchDimensionKey } from './universe-presentation-wire.ts';
 export {
   assetShortLabel,
   finalsMadeByUser,
@@ -140,4 +140,4 @@ export {
   titlesWonByUser,
   userRecordOf,
   userTeamOf,
-} from './hot-seat-presentation-state.ts';
+} from './universe-presentation-state.ts';

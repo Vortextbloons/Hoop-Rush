@@ -14,8 +14,8 @@ import {
 } from '@hoop-rush/data-contracts';
 import { OFFSEASON_VETERAN_MINIMUM_DOLLARS } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
-import { offseasonCapRulesFor } from '../../offseason/index.ts';
-import { createEngineContext } from '../../sim/kernel.ts';
+import { offseasonCapRulesFor } from '../offseason/index.ts';
+import { createEngineContext } from '../sim/kernel.ts';
 import {
   applyHotSeatCommand,
   buildHotSeatCapSummary,

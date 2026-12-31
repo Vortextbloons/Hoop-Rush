@@ -20,13 +20,13 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
   import { formatPositions } from '#lib/player-positions.js';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import { useHotSeatController } from './universe-context.js';
   import {
     deadMoneyDollarsOf,
     formatMoneyForScenario,
     userRosterOf,
-  } from './hot-seat-presentation.js';
-  import { rosterSlotLabelOf, tenDayGamesRemainingOf } from './hot-seat-roster-presenter.js';
+  } from './universe-presentation.js';
+  import { rosterSlotLabelOf, tenDayGamesRemainingOf } from './universe-roster-presenter.js';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
 

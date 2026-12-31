@@ -8,8 +8,8 @@ import {
   playerProfileDevelopmentOf,
   playerProfileRatingGroupsOf,
   type PlayerProfileDevelopment,
-} from './hot-seat-player-profile.ts';
-import { playerProfileCareerChartsOf } from './hot-seat-profile-charts.ts';
+} from './universe-player-profile.ts';
+import { playerProfileCareerChartsOf } from './universe-profile-charts.ts';
 import {
   playerProfileDemandStageLine,
   playerProfileDetailChartOf,
@@ -21,7 +21,7 @@ import {
   playerProfileSeriesTrendOf,
   playerProfileSignedDeltaText,
   playerProfileTrendTone,
-} from './hot-seat-player-profile-presenter.ts';
+} from './universe-player-profile-presenter.ts';
 
 function player(overrides: Record<string, unknown> = {}): HotSeatPlayer {
   return {

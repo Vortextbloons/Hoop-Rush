@@ -11,7 +11,7 @@ import {
   evaluateEarlyExtensionDecision,
   isEarlyExtensionEligible,
   isNoTradeClauseEligible,
-} from '../../offseason/index.ts';
+} from '../offseason/index.ts';
 import { hotSeatOffseasonSeed } from './seeds.ts';
 import { compareIds } from './util.ts';
 import { _createFreeAgentEntry, _teamNameOf, _toTradePlayer } from './offseason-session-support.ts';

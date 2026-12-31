@@ -7,9 +7,9 @@ import {
   type HotSeatState,
 } from '@hoop-rush/data-contracts';
 import type { EraSimulationProfile } from '@hoop-rush/data-contracts';
-import type { EngineContext } from '../../sim/kernel.ts';
+import type { EngineContext } from '../sim/kernel.ts';
 import type { HotSeatRuntimeHooks } from './runtime-hooks.ts';
-import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
+import type { HotSeatHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
 
 export interface HotSeatCommandEnvironment {
   readonly nowIso: string;

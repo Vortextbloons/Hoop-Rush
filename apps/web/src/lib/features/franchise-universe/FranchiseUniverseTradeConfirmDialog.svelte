@@ -11,11 +11,11 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatTradeCapLines from './HotSeatTradeCapLines.svelte';
-  import HotSeatTradeClosenessBar from './HotSeatTradeClosenessBar.svelte';
-  import HotSeatTradePackage from './HotSeatTradePackage.svelte';
-  import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
-  import { teamPayrollDollarsOf } from './hot-seat-presentation.js';
+  import HotSeatTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
+  import HotSeatTradeClosenessBar from './FranchiseUniverseTradeClosenessBar.svelte';
+  import HotSeatTradePackage from './FranchiseUniverseTradePackage.svelte';
+  import { ownerAbbrOf } from './universe-presentation-teams.ts';
+  import { teamPayrollDollarsOf } from './universe-presentation.js';
   import { ArrowRight, CircleAlert, Sparkles } from '@lucide/svelte';
   import {
     tradeCapLinesOf,
@@ -23,7 +23,7 @@
     tradeProposalLines,
     type TradeBlockerView,
     type TradeCapLineDisplay,
-  } from './hot-seat-trade.js';
+  } from './universe-trade.js';
 
   let {
     run,

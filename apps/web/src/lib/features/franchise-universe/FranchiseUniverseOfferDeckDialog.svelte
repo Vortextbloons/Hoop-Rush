@@ -6,7 +6,7 @@
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import IconButton from '#lib/components/ui/IconButton.svelte';
-  import { themeVarsForScenario } from './hot-seat-presentation.js';
+  import { themeVarsForScenario } from './universe-presentation.js';
 
   let {
     open,

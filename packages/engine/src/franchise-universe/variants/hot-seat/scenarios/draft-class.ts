@@ -4,15 +4,15 @@ import {
   type Seed,
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
-import { archetypeLabelFor } from '../../../draft-lab/index.ts';
-import { createRng } from '../../../sim/rng.ts';
+import { archetypeLabelFor } from '../../../../draft-lab/index.ts';
+import { createRng } from '../../../../sim/rng.ts';
 import {
   createHotSeatProspect,
   hotSeatProspectCount,
   newProspectClassBuildState,
   type ProspectClassBuildState,
 } from '../player-factory.ts';
-import { normalizeNameKey } from '../../../prospect-gen/names.ts';
+import { normalizeNameKey } from '../../../../prospect-gen/names.ts';
 import { buildProspectIdentity } from '../prospect-identity.ts';
 import { hotSeatDraftClassSeed, hotSeatProspectProfileSeed } from '../seeds.ts';
 import { clamp, compareIds } from '../util.ts';

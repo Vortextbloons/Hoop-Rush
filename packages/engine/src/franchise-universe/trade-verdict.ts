@@ -4,7 +4,7 @@ import type {
   HotSeatState,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { tradeIncomingRefs, validateTrade } from '../../trade/legality.ts';
+import { tradeIncomingRefs, validateTrade } from '../trade/legality.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from './hard-cap.ts';
 import { rosterSlotOf } from './roster.ts';

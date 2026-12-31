@@ -5,8 +5,8 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import CeremonyControls from '#lib/components/screens/CeremonyControls.svelte';
-  import HotSeatAwardTeams from './HotSeatAwardTeams.svelte';
-  import HotSeatAwardsRecapDialog from './HotSeatAwardsRecapDialog.svelte';
+  import HotSeatAwardTeams from './FranchiseUniverseAwardTeams.svelte';
+  import HotSeatAwardsRecapDialog from './FranchiseUniverseAwardsRecapDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { useCeremonyDeck } from '#lib/ui/ceremony.svelte.js';
   import {
@@ -21,17 +21,17 @@
     teamLookupOf,
     type AwardsNightSlide,
     type HotSeatAwardsView,
-  } from './hot-seat-awards.js';
-  import { hotSeatAwardsNightReplay } from './hot-seat-awards-night.svelte.js';
-  import { teamColorsOf, userTeamOf } from './hot-seat-presentation.js';
-  import { identityForTeam, teamMetaFromMap } from './hot-seat-presentation-teams.js';
+  } from './universe-awards.js';
+  import { hotSeatAwardsNightReplay } from './universe-awards-night.svelte.js';
+  import { teamColorsOf, userTeamOf } from './universe-presentation.js';
+  import { identityForTeam, teamMetaFromMap } from './universe-presentation-teams.js';
   import {
     AWARD_CONFETTI,
     BURST_SPARKS,
     ENVELOPE_SPARKS,
     HIGHLIGHT_CONFETTI,
     RISING_EMBERS,
-  } from './hot-seat-awards-night-fx.js';
+  } from './universe-awards-night-fx.js';
 
   let { run }: { run: HotSeatState } = $props();
 

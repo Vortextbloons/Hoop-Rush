@@ -10,7 +10,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { hotSeatPendingIncomingOffers } from '@hoop-rush/engine';
 import type { TradePieceOptionView } from '#lib/components/basketball/trade/trade-view.ts';
-import { formatMoneyForScenario, formatSignedMoneyForScenario } from './hot-seat-presentation.js';
+import { formatMoneyForScenario, formatSignedMoneyForScenario } from './universe-presentation.js';
 
 export const TRADE_GOLD = '#ffda46';
 

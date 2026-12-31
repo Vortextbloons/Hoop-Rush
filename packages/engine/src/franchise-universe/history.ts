@@ -26,9 +26,9 @@ import {
   hotSeatArchiveTotalsOf,
   tradeLedgerStats,
 } from './insights.ts';
-import { hotSeatDisplayDollars } from './scenarios/economics.ts';
+import { hotSeatDisplayDollars } from './variants/hot-seat/scenarios/economics.ts';
 import { buildHotSeatSeasonRecordBook } from './records.ts';
-import { getHotSeatScenarioRule } from './scenario-rules.ts';
+import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';
 import { compareIds, round1 } from './util.ts';
 
 function leadersForState(state: HotSeatState): HotSeatPlayerLeader[] {

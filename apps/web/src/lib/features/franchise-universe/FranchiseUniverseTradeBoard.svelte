@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { HotSeatDraftAsset, HotSeatPlayer, HotSeatTeam } from '@hoop-rush/data-contracts';
-  import HotSeatTradeTeamColumn from './HotSeatTradeTeamColumn.svelte';
-  import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
-  import type { TeamRecord } from './hot-seat-trade.js';
+  import HotSeatTradeTeamColumn from './FranchiseUniverseTradeTeamColumn.svelte';
+  import type { HotSeatPlayerFlavor } from './universe-flavor.js';
+  import type { TeamRecord } from './universe-trade.js';
 
   let {
     userTeam,

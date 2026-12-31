@@ -16,9 +16,9 @@ import {
   playerProfileTagsOf,
   playerProfileVitalsOf,
   previousSeasonKeyOf,
-} from './hot-seat-player-profile.ts';
-import { playerProfileCareerChartsOf } from './hot-seat-profile-charts.ts';
-import type { PlayerPerGame } from './hot-seat-league.ts';
+} from './universe-player-profile.ts';
+import { playerProfileCareerChartsOf } from './universe-profile-charts.ts';
+import type { PlayerPerGame } from './universe-league.ts';
 
 function ratings(overrides: Partial<SimulationRatings> = {}): SimulationRatings {
   return {

@@ -39,13 +39,13 @@
   import RosterList from '#lib/components/basketball/RosterList.svelte';
   import type { RosterListRow } from '#lib/ui/player-view.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import HotSeatMinutesBoard from './HotSeatMinutesBoard.svelte';
+  import HotSeatMinutesBoard from './FranchiseUniverseMinutesBoard.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import HotSeatRotationPreview from './HotSeatRotationPreview.svelte';
-  import HotSeatStartingFive from './HotSeatStartingFive.svelte';
-  import HotSeatWarRoom from './HotSeatWarRoom.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import HotSeatRotationPreview from './FranchiseUniverseRotationPreview.svelte';
+  import HotSeatStartingFive from './FranchiseUniverseStartingFive.svelte';
+  import HotSeatWarRoom from './FranchiseUniverseWarRoom.svelte';
+  import { useHotSeatController } from './universe-context.js';
   import {
     offseasonProgramHint,
     offseasonProgramLabel,
@@ -54,13 +54,13 @@
     trainingIntensityHint,
     trainingIntensityLabel,
     userRosterOf,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
   import {
     HOT_SEAT_ROTATION_PRESET_OPTIONS,
     buildHotSeatCoachingModel,
     buildHotSeatDevelopmentRows,
     hotSeatTwoWayGamesPlayedOf,
-  } from './hot-seat-coaching-model.js';
+  } from './universe-coaching-model.js';
   import {
     applyRotationPreset,
     createHotSeatRotationDraft,
@@ -74,7 +74,7 @@
     validateRotationDraft,
     type HotSeatRotationDraft,
     type HotSeatRotationPresetId,
-  } from './hot-seat-rotation-draft.js';
+  } from './universe-rotation-draft.js';
 
   let {
     run,

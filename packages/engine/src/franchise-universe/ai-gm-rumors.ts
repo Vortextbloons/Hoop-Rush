@@ -5,7 +5,7 @@ import type {
   HotSeatTradeRumorKind,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
-import type { Rng } from '../../sim/rng.ts';
+import type { Rng } from '../sim/rng.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import {
   _neutralTradeRatiosForIndex,

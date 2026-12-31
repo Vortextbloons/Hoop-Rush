@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { HotSeatTeam, WirePersona } from '@hoop-rush/data-contracts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import { teamIdentityOf } from './hot-seat-presentation.js';
+  import { teamIdentityOf } from './universe-presentation.js';
 
   let {
     persona = null,

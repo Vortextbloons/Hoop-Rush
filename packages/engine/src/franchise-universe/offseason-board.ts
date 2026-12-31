@@ -14,8 +14,8 @@ import {
   projectRoleForPlayer,
   roleFromPromise,
   roleUtilityFor,
-} from '../../offseason/index.ts';
-import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../../offseason/market.ts';
+} from '../offseason/index.ts';
+import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../offseason/market.ts';
 import { clamp, compareIds } from './util.ts';
 import { _currentWaveOf } from './offseason-session.ts';
 import {

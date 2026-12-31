@@ -21,14 +21,14 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import type { CeremonyDeck } from '#lib/ui/ceremony.svelte.js';
-  import { teamColorsOf } from './hot-seat-presentation.js';
-  import { identityForTeam, movementDir } from './hot-seat-presentation-teams.js';
-  import { lotteryDrawDurationMs } from './hot-seat-draft-flow.js';
+  import { teamColorsOf } from './universe-presentation.js';
+  import { identityForTeam, movementDir } from './universe-presentation-teams.js';
+  import { lotteryDrawDurationMs } from './universe-draft-flow.js';
 
   import {
     LOTTERY_SPARKS as SPARKS,
     LOTTERY_CONFETTI as CONFETTI,
-  } from './hot-seat-awards-night-fx.js';
+  } from './universe-awards-night-fx.js';
 
   const TOTAL_LAMPS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 

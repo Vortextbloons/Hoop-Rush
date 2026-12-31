@@ -10,11 +10,11 @@
     SpotlightStatusCell,
   } from '#lib/ui/player-view.js';
   import { formatMillions } from '#lib/format.js';
-  import type { PlayerPerGame } from './hot-seat-league.ts';
-  import { playerProfileProductionOf, playerProfileTagsOf } from './hot-seat-player-profile.ts';
-  import { optionTypeLabel } from './hot-seat-presentation.js';
-  import { playerNameParts, rosterSlotLabelOf } from './hot-seat-roster-presenter.js';
-  import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
+  import type { PlayerPerGame } from './universe-league.ts';
+  import { playerProfileProductionOf, playerProfileTagsOf } from './universe-player-profile.ts';
+  import { optionTypeLabel } from './universe-presentation.js';
+  import { playerNameParts, rosterSlotLabelOf } from './universe-roster-presenter.js';
+  import type { HotSeatPlayerFlavor } from './universe-flavor.js';
 
   let {
     player,

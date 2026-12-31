@@ -4,7 +4,7 @@ import {
   formatMoneyForScenario,
   formatSignedMoneyForScenario,
   salaryFromMillions,
-} from './hot-seat-presentation-money.ts';
+} from './universe-presentation-money.ts';
 
 test('displayMillionsInputOf preserves era mapping', () => {
   expect(displayMillionsInputOf(10_000_000, undefined)).toBe('10.0');

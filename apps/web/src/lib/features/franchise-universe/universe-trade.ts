@@ -42,7 +42,7 @@ export {
   type TradeRosterSortKey,
   type TradeSalaryImpact,
   type TradeSideLineExtras,
-} from './hot-seat-trade-pieces.ts';
+} from './universe-trade-pieces.ts';
 export {
   availableTradeSelection,
   draftAssetTradePieceOf,
@@ -58,7 +58,7 @@ export {
   type DraftPickMarketEntry,
   type DraftTradeQuickFilter,
   type DraftTradeVerdictInput,
-} from './hot-seat-trade-draft.ts';
+} from './universe-trade-draft.ts';
 export {
   buildTradeSideLines,
   headlineAssetFor,
@@ -74,4 +74,4 @@ export {
   type TradeCapLineView,
   type TradePartnerClosenessView,
   type TradeVerdictInput,
-} from './hot-seat-trade-verdict.ts';
+} from './universe-trade-verdict.ts';

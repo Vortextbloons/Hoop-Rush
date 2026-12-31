@@ -4,8 +4,8 @@ import type {
   HotSeatTrainingFocus,
   TradeGmPersonality,
 } from '@hoop-rush/data-contracts';
-import { minutesBaselineOf } from '../../league/rotation.ts';
-import { createRng } from '../../sim/rng.ts';
+import { minutesBaselineOf } from '../league/rotation.ts';
+import { createRng } from '../sim/rng.ts';
 import { compareIds } from './util.ts';
 import { HOT_SEAT_TEAM_TIMELINES, type HotSeatTeamTimeline } from './ai-experiment-model.ts';
 import { mean, teamRoster } from './ai-experiment-roles.ts';

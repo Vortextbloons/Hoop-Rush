@@ -15,9 +15,9 @@ import {
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
-import { createEngineContext } from '../../sim/kernel.ts';
-import { evaluateTradeProposal } from '../../trade/gm.ts';
-import { validateTrade } from '../../trade/legality.ts';
+import { createEngineContext } from '../sim/kernel.ts';
+import { evaluateTradeProposal } from '../trade/gm.ts';
+import { validateTrade } from '../trade/legality.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import {
   advanceHotSeatRegular,
@@ -37,7 +37,7 @@ import {
 } from './index.ts';
 import { applyHotSeatCommand } from './commands.ts';
 import { hotSeatTradeWindowForSlot } from './ai-gm.ts';
-import { createRng } from '../../sim/rng.ts';
+import { createRng } from '../sim/rng.ts';
 import { _marketCandidates, _proposalPassesSafeguards } from './ai-gm-market.ts';
 import { _maybeCreateIncomingOffer } from './ai-gm-rumors.ts';
 import { _neutralTradeRatiosForIndex } from './trade-acceptance.ts';

@@ -7,7 +7,7 @@ import type {
   LeaguePlayoffFinish,
   LeaguePlayoffSeries,
 } from '@hoop-rush/data-contracts';
-import type { EngineContext } from '../../../sim/kernel.ts';
+import type { EngineContext } from '../../sim/kernel.ts';
 import {
   advancePlayoffRound,
   playoffHomeTeamIdOf,
@@ -15,7 +15,7 @@ import {
   seriesWinnerOf,
   winsNeededForBestOf,
   PLAYOFF_OPENING_PAIRS,
-} from '../../../league/playoffs.ts';
+} from '../../league/playoffs.ts';
 import { ensureHotSeatAwardsLocks, lockHotSeatFinalsMvp } from '../awards.ts';
 import { awardHotSeatBadge } from '../badges.ts';
 import { computeHotSeatStandings, playoffTeamsPerConferenceFor } from '../projections.ts';

@@ -18,8 +18,8 @@ import {
   healthStatusLabel,
   healthStatusOf,
   type HealthStatus,
-} from './hot-seat-health-presentation.js';
-import { userRosterOf, userTeamOf } from './hot-seat-presentation.js';
+} from './universe-health-presentation.js';
+import { userRosterOf, userTeamOf } from './universe-presentation.js';
 
 export type MeterTone = 'positive' | 'warning' | 'negative';
 

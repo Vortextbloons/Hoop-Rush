@@ -8,15 +8,15 @@ import {
   type HotSeatState,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import type { FullCourtCoachContext, FullCourtCoachDecision } from '../league-game/game.ts';
-import type { EffectsHook } from '../game/effects.ts';
+import type { FullCourtCoachContext, FullCourtCoachDecision } from '../../league-game/game.ts';
+import type { EffectsHook } from '../../game/effects.ts';
 import type {
   HotSeatRuntimeGameExperiment,
   HotSeatRuntimeTeamPlan,
 } from '../modes/hot-seat/runtime-hooks.ts';
-import { createRng as createEngineRng } from '../sim/rng.ts';
+import { createRng as createEngineRng } from '../../sim/rng.ts';
 import { franchiseSeed, clamp, compareIds, projectMinutes, round1 } from './util.ts';
-import { round2 } from '../domain/math.ts';
+import { round2 } from '../../domain/math.ts';
 import {
   SCHEME_DEFINITIONS,
   buildSchemeHierarchy,

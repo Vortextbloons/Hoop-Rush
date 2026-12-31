@@ -13,7 +13,7 @@ import {
   createSyntheticHotSeatPlayer,
   seasonKeyForYear,
 } from '@hoop-rush/engine';
-import { wireLeagueRumors, wireRumorsForState } from './hot-seat-wire-rumors.js';
+import { wireLeagueRumors, wireRumorsForState } from './universe-wire-rumors.js';
 
 const TEAM_IDS = ['thunder', 'celtics', 'lakers', 'heat'] as const;
 

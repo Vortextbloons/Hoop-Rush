@@ -5,8 +5,8 @@ import type {
   HotSeatState,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { evaluateTradeProposal, evaluateTeamTradeSide } from '../../../trade/gm.ts';
-import { tradeDestinationIndex, tradeIncomingRefs } from '../../../trade/legality.ts';
+import { evaluateTradeProposal, evaluateTeamTradeSide } from '../../trade/gm.ts';
+import { tradeDestinationIndex, tradeIncomingRefs } from '../../trade/legality.ts';
 import { describeTradePieces } from '../insights.ts';
 import { hotSeatPatienceAfterTeamMove } from '../patience.ts';
 import { toTradeLeagueIndex } from '../projections.ts';

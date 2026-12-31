@@ -10,7 +10,7 @@ import type {
   TradeProposal,
   TradeSide,
 } from '@hoop-rush/data-contracts';
-import { formatMoneyForScenario } from './hot-seat-presentation.js';
+import { formatMoneyForScenario } from './universe-presentation.js';
 import {
   availableTradeSelection,
   buildTradeSideLines,
@@ -42,7 +42,7 @@ import {
   tradeSelectionLines,
   tradeVerdictOf,
   type TradeVerdictInput,
-} from './hot-seat-trade.js';
+} from './universe-trade.js';
 
 function player(
   playerId: string,

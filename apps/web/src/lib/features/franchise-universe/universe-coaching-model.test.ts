@@ -13,8 +13,8 @@ import {
   hotSeatInjuredIdsOf,
   hotSeatPlanSummaryOf,
   hotSeatTwoWayGamesPlayedOf,
-} from './hot-seat-coaching-model.ts';
-import type { HotSeatRotationDraft } from './hot-seat-rotation-draft.ts';
+} from './universe-coaching-model.ts';
+import type { HotSeatRotationDraft } from './universe-rotation-draft.ts';
 
 function player(overrides: Record<string, unknown> = {}): HotSeatPlayer {
   return {

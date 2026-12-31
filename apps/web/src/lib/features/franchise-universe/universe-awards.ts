@@ -11,7 +11,7 @@ import {
   type HotSeatAwardsView,
   type HotSeatHonorTeamView,
 } from '@hoop-rush/engine';
-import { teamMapOf } from './hot-seat-presentation-teams.ts';
+import { teamMapOf } from './universe-presentation-teams.ts';
 
 export type { HotSeatAwardRaceView, HotSeatAwardsView, HotSeatHonorTeamView };
 

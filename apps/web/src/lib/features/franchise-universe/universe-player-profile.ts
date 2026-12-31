@@ -11,10 +11,10 @@ import {
   formatMoneyForScenario,
   optionTypeLabel,
   contractTypeLabel,
-} from './hot-seat-presentation.js';
+} from './universe-presentation.js';
 import { formatPercent, oneDecimal } from '#lib/format.js';
 import { formatImpact } from '#lib/player-impact.js';
-import type { PlayerPerGame } from './hot-seat-league.ts';
+import type { PlayerPerGame } from './universe-league.ts';
 
 /**
  * The one Hot Seat player-profile mapping. Every surface that shows a full

@@ -24,9 +24,9 @@ import {
   teamColorsOf,
   userRosterOf,
   userTeamOf,
-} from './hot-seat-presentation.js';
-import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
-import { flavorMapOf } from './hot-seat-flavor.js';
+} from './universe-presentation.js';
+import { ownerAbbrOf } from './universe-presentation-teams.ts';
+import { flavorMapOf } from './universe-flavor.js';
 import {
   incomingOfferExpiryLabel,
   liveHotSeatIncomingOffers,
@@ -42,7 +42,7 @@ import {
   tradeSalaryImpact,
   tradeVerdictOf,
   type TradeCapLineDisplay,
-} from './hot-seat-trade.js';
+} from './universe-trade.js';
 
 export interface HotSeatTradeRoomModelInput {
   readonly run: HotSeatState;

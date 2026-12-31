@@ -7,7 +7,7 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
+  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     LEADER_CATEGORY_META,
@@ -18,15 +18,15 @@
     type LeaderCategory,
     type LeaderScope,
     type LeaderValueMode,
-  } from './hot-seat-leaders.ts';
-  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  } from './universe-leaders.ts';
+  import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
   import {
     isRecord,
     pickEnum,
     readViewPrefs,
     viewPrefKey,
     writeViewPrefs,
-  } from './hot-seat-view-prefs.js';
+  } from './universe-view-prefs.js';
 
   let {
     run,

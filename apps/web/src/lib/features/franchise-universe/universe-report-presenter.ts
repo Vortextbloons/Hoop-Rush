@@ -1,5 +1,5 @@
 import type { HotSeatOutcomeView, HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
-import { collectPostseasonHonors, teamLookupOf } from './hot-seat-awards.js';
+import { collectPostseasonHonors, teamLookupOf } from './universe-awards.js';
 import {
   isGoldGrade,
   scenarioMetaForId,
@@ -7,7 +7,7 @@ import {
   teamIdentityOf,
   titlesWonByUser,
   userTeamOf,
-} from './hot-seat-presentation.js';
+} from './universe-presentation.js';
 
 export interface HotSeatReportModelInput {
   readonly run: HotSeatState;

@@ -10,7 +10,7 @@ import {
   formatOffseasonMoneyCompact,
   offseasonCapRulesFor,
   type OffseasonCapRules,
-} from '../../offseason/index.ts';
+} from '../offseason/index.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
 
 export function hotSeatCapRulesFor(

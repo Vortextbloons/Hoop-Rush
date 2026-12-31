@@ -8,7 +8,7 @@ import type {
   TradeSide,
 } from '@hoop-rush/data-contracts';
 import type { TradeVerdictView } from '#lib/components/basketball/trade/trade-view.ts';
-import { assetShortLabel, teamColorsOf } from './hot-seat-presentation.js';
+import { assetShortLabel, teamColorsOf } from './universe-presentation.js';
 import {
   playerTradePieceOf,
   tradeValueLabelOf,
@@ -16,7 +16,7 @@ import {
   type TradeHeadline,
   type TradeProposalLines,
   type TradeSideLineExtras,
-} from './hot-seat-trade-pieces.ts';
+} from './universe-trade-pieces.ts';
 
 export interface TradeVerdictInput {
   readonly hasUserSide: boolean;

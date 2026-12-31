@@ -5,8 +5,8 @@
   import RosterList from '#lib/components/basketball/RosterList.svelte';
   import type { RosterListBadge, RosterListRow } from '#lib/ui/player-view.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import { rosterSlotLabelOf, tenDayGamesRemainingOf } from './hot-seat-roster-presenter.js';
-  import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
+  import { rosterSlotLabelOf, tenDayGamesRemainingOf } from './universe-roster-presenter.js';
+  import type { HotSeatPlayerFlavor } from './universe-flavor.js';
 
   interface RosterProjectionInfo {
     readonly starter: boolean;

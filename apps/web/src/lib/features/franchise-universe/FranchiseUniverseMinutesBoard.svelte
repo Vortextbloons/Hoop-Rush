@@ -12,7 +12,7 @@
     MinutesBoardRow,
   } from '#lib/ui/player-view.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import { minuteGapMessage } from './hot-seat-rotation-draft.js';
+  import { minuteGapMessage } from './universe-rotation-draft.js';
 
   const SLOT_LABELS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 

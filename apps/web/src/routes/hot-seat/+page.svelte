@@ -1,5 +1,5 @@
 <script lang="ts">
-  import HotSeatMode from '#lib/features/hot-seat/HotSeatMode.svelte';
+  import HotSeatMode from '#lib/features/franchise-universe/FranchiseUniverseMode.svelte';
 </script>
 
 <svelte:head>

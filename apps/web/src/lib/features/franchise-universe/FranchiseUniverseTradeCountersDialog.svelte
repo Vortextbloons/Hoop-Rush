@@ -11,17 +11,17 @@
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
-  import HotSeatOfferDeckDialog from './HotSeatOfferDeckDialog.svelte';
-  import HotSeatTradeCapLines from './HotSeatTradeCapLines.svelte';
-  import HotSeatTradePackage from './HotSeatTradePackage.svelte';
-  import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
-  import { teamPayrollDollarsOf } from './hot-seat-presentation.js';
+  import HotSeatOfferDeckDialog from './FranchiseUniverseOfferDeckDialog.svelte';
+  import HotSeatTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
+  import HotSeatTradePackage from './FranchiseUniverseTradePackage.svelte';
+  import { ownerAbbrOf } from './universe-presentation-teams.ts';
+  import { teamPayrollDollarsOf } from './universe-presentation.js';
   import {
     formatSignedValue,
     tradeCapLinesOf,
     tradeProposalLines,
     type TradeCapLineDisplay,
-  } from './hot-seat-trade.js';
+  } from './universe-trade.js';
 
   let {
     run,

@@ -5,7 +5,7 @@ import type {
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
 import { getHotSeatScenarioRule, userRosterOf } from '@hoop-rush/engine';
-import { scenarioMetaForId } from './hot-seat-presentation-theme.ts';
+import { scenarioMetaForId } from './universe-presentation-theme.ts';
 
 export function userRecordOf(state: HotSeatState): {
   readonly wins: number;

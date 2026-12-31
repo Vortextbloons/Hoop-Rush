@@ -2,10 +2,10 @@
   import { tick } from 'svelte';
   import type { HotSeatState } from '@hoop-rush/data-contracts';
   import Tabs from '#lib/components/ui/Tabs.svelte';
-  import HotSeatAwards from './HotSeatAwards.svelte';
-  import HotSeatLegacy from './HotSeatLegacy.svelte';
-  import { revealTabPanel } from './hot-seat-motion.js';
-  import { defaultHistorySection, type HistorySection } from './hot-seat-league.ts';
+  import HotSeatAwards from './FranchiseUniverseAwards.svelte';
+  import HotSeatLegacy from './FranchiseUniverseLegacy.svelte';
+  import { revealTabPanel } from './universe-motion.js';
+  import { defaultHistorySection, type HistorySection } from './universe-league.ts';
 
   /**
    * The single History tab: individual awards plus the franchise ledger

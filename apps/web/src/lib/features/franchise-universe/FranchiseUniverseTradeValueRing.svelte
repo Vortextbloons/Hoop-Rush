@@ -1,6 +1,6 @@
 <script lang="ts">
   import { overallRingColor } from '#lib/components/basketball/player-hero.ts';
-  import { TRADE_GOLD } from './hot-seat-trade.js';
+  import { TRADE_GOLD } from './universe-trade.js';
 
   let {
     overall,

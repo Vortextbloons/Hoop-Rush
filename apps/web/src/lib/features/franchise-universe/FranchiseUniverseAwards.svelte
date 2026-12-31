@@ -8,7 +8,7 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Select from '#lib/components/ui/Select.svelte';
-  import HotSeatAwardTeams from './HotSeatAwardTeams.svelte';
+  import HotSeatAwardTeams from './FranchiseUniverseAwardTeams.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     archiveHonorTeamsOf,
@@ -22,11 +22,11 @@
     shortBadgeForAward,
     teamLookupOf,
     type HotSeatAwardsView,
-  } from './hot-seat-awards.js';
-  import { requestHotSeatAwardsNightReplay } from './hot-seat-awards-night.svelte.js';
-  import { flipDurationMs } from './hot-seat-motion.js';
-  import { playoffFinishLabel } from './hot-seat-presentation.js';
-  import { teamMetaFromMap } from './hot-seat-presentation-teams.js';
+  } from './universe-awards.js';
+  import { requestHotSeatAwardsNightReplay } from './universe-awards-night.svelte.js';
+  import { flipDurationMs } from './universe-motion.js';
+  import { playoffFinishLabel } from './universe-presentation.js';
+  import { teamMetaFromMap } from './universe-presentation-teams.js';
 
   const flipDuration = flipDurationMs();
 

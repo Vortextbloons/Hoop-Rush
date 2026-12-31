@@ -28,7 +28,7 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatPositions } from '#lib/player-positions.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import { useHotSeatController } from './universe-context.js';
   import {
     frequencyBandLabel,
     frequencyHint,
@@ -39,7 +39,7 @@
     injurySeverityTone,
     staffQualityHint,
     staffQualityLabel,
-  } from './hot-seat-health-presentation.js';
+  } from './universe-health-presentation.js';
   import {
     buildHotSeatHealthBoardModel,
     durabilityRecordLabel,
@@ -48,7 +48,7 @@
     riskScaleLabel,
     severityOfInjuryEvent as severityOfEvent,
     staffCardProfile,
-  } from './hot-seat-health-board.js';
+  } from './universe-health-board.js';
 
   let {
     run,

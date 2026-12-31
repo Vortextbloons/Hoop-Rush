@@ -40,9 +40,9 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
-  import { buildHotSeatCalendar } from './hot-seat-calendar.js';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import { userRosterOf } from './hot-seat-presentation.js';
+  import { buildHotSeatCalendar } from './universe-calendar.js';
+  import { useHotSeatController } from './universe-context.js';
+  import { userRosterOf } from './universe-presentation.js';
 
   let { run }: { run: HotSeatState } = $props();
 

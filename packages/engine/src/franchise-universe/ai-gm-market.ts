@@ -5,10 +5,10 @@ import type {
   PlayerId,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { shuffle, type Rng } from '../../sim/rng.ts';
-import { validateTrade } from '../../trade/legality.ts';
-import type { TradeLeagueIndex } from '../../trade/valuation.ts';
-import { patienceBandFor } from '../../offseason/patience.ts';
+import { shuffle, type Rng } from '../sim/rng.ts';
+import { validateTrade } from '../trade/legality.ts';
+import type { TradeLeagueIndex } from '../trade/valuation.ts';
+import { patienceBandFor } from '../offseason/patience.ts';
 import { buildHotSeatMoraleContext, evaluateHotSeatMoraleWithContext } from './morale.ts';
 import { buildHotSeatPatienceBoard } from './patience.ts';
 import {

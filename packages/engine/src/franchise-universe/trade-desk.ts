@@ -4,8 +4,8 @@ import type {
   HotSeatState,
   Position,
 } from '@hoop-rush/data-contracts';
-import { rosterNeedFor } from '../../offseason/market.ts';
-import { tradeIncomingRefs } from '../../trade/legality.ts';
+import { rosterNeedFor } from '../offseason/market.ts';
+import { tradeIncomingRefs } from '../trade/legality.ts';
 import { hotSeatUserTradeEvaluation } from './trade-counters.ts';
 import { hotSeatPendingIncomingOffers } from './trade-offers.ts';
 import { hotSeatAutomationSettingsOf } from './automation-settings.ts';

@@ -1,5 +1,5 @@
 import type { HotSeatTeam } from '@hoop-rush/data-contracts';
-import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation-theme.ts';
+import { teamColorsOf, teamIdentityOf } from './universe-presentation-theme.ts';
 
 type TeamLike = Pick<HotSeatTeam, 'teamId' | 'abbreviation' | 'displayName'>;
 type IdentityLike = Pick<HotSeatTeam, 'teamId' | 'abbreviation'>;

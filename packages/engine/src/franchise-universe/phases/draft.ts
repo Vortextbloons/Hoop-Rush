@@ -21,11 +21,11 @@ import type {
   HotSeatSummerLeagueLine,
   PlayerId,
 } from '@hoop-rush/data-contracts';
-import { runAutoDraft, scoutProspect } from '../../../draft-lab/index.ts';
-import { createRng } from '../../../sim/rng.ts';
-import { assignProgressionTrajectory } from '../../../progression/index.ts';
-import { progressionTrajectoryForArc } from '../../../prospect-gen/adapters.ts';
-import { offseasonApronPenaltyForPayroll } from '../../../offseason/index.ts';
+import { runAutoDraft, scoutProspect } from '../../draft-lab/index.ts';
+import { createRng } from '../../sim/rng.ts';
+import { assignProgressionTrajectory } from '../../progression/index.ts';
+import { progressionTrajectoryForArc } from '../../prospect-gen/adapters.ts';
+import { offseasonApronPenaltyForPayroll } from '../../offseason/index.ts';
 import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import {
   hotSeatAutoDraftSeed,
@@ -46,7 +46,7 @@ import {
   rosterCountsForTeam,
   twoWayEligibilityReason,
 } from '../roster.ts';
-import type { HotSeatHistoricalCatalog } from '../scenarios/types.ts';
+import type { HotSeatHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
 import { clamp, compareIds, seasonKeyForYear } from '../util.ts';
 import { _mapGmPersonality } from './draft-support.ts';
 import { _buildLottery } from './draft-lottery.ts';

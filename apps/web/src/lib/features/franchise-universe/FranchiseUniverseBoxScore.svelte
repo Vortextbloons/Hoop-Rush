@@ -11,7 +11,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import { isDarkLogoTeam, teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import { isDarkLogoTeam, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
 
   let {
     awayTeam,

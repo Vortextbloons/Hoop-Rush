@@ -23,7 +23,7 @@ import {
   maxRaisePercentForContractType,
   offseasonCapRulesFor,
   yearsOfServiceForPlayer,
-} from '../../offseason/index.ts';
+} from '../offseason/index.ts';
 import { hotSeatTradeVerdict } from './trade-tools.ts';
 import { hotSeatPatienceAfterTeamMove } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';

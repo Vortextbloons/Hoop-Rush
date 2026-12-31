@@ -16,7 +16,7 @@ import {
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
-import { createEngineContext } from '../../sim/kernel.ts';
+import { createEngineContext } from '../sim/kernel.ts';
 import {
   applyHotSeatCommand,
   applyHotSeatMandateGradePolicy,

@@ -12,15 +12,15 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
-  import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
+  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import HotSeatSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import {
     buildHotSeatTimeline,
     type TimelineEvent,
     type TimelineEventKind,
-  } from './hot-seat-timeline.ts';
-  import { teamColorsOf, variantOfRun } from './hot-seat-presentation.js';
-  import { identityForTeam } from './hot-seat-presentation-teams.js';
+  } from './universe-timeline.ts';
+  import { teamColorsOf, variantOfRun } from './universe-presentation.js';
+  import { identityForTeam } from './universe-presentation-teams.js';
 
   let { run }: { run: HotSeatState } = $props();
 

@@ -5,13 +5,13 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
-  import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
+  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     buildHotSeatDraftRecap,
     type DraftPickStatus,
     type DraftRecapPick,
-  } from './hot-seat-draft-recap.ts';
+  } from './universe-draft-recap.ts';
 
   let { run }: { run: HotSeatState } = $props();
 

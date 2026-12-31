@@ -4,7 +4,7 @@ import type {
   HotSeatState,
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
-import { isRookiePlayer, isSophomorePlayer } from './hot-seat-classes.ts';
+import { isRookiePlayer, isSophomorePlayer } from './universe-classes.ts';
 import {
   LEADER_CATEGORIES_BY_SCOPE,
   type LeaderBoardEntry,
@@ -12,7 +12,7 @@ import {
   type LeaderCategoryMeta,
   type LeaderScope,
   type LeaderValueMode,
-} from './hot-seat-leaders-meta.ts';
+} from './universe-leaders-meta.ts';
 
 export const LEADER_BOARD_LIMIT = 10;
 export const QUALIFYING_GAMES_SHARE = 0.55;

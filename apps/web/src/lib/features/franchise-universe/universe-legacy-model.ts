@@ -9,7 +9,7 @@ import {
   userRecordOf,
   userTeamOf,
   variantOfRun,
-} from './hot-seat-presentation.ts';
+} from './universe-presentation.ts';
 
 export interface SeasonRecordRow {
   readonly seasonKey: string;

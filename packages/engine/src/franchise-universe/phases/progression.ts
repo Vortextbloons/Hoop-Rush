@@ -16,9 +16,9 @@ import {
   resolveCareerTrajectoryProfile,
   simulatePlayerProgression,
   type CareerTrajectoryProfile,
-} from '../../../progression/index.ts';
-import { createRng } from '../../../sim/rng.ts';
-import { minutesBaselineOf } from '../../../league/rotation.ts';
+} from '../../progression/index.ts';
+import { createRng } from '../../sim/rng.ts';
+import { minutesBaselineOf } from '../../league/rotation.ts';
 import { ensureHotSeatAwardsLocks, hotSeatRegularStatsRows } from '../awards.ts';
 import { buildHotSeatDevelopmentStats } from '../development-history.ts';
 import { buildHotSeatLeagueImpact } from '../impact.ts';

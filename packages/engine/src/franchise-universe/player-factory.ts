@@ -22,11 +22,11 @@ import {
   type SimulationRatings,
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
-import { assignProgressionTrajectory, progressionSummaryOf } from '../../progression/index.ts';
-import { archetypeLabelFor, shadesOfCompsFor } from '../../draft-lab/scouting.ts';
-import { clamp, round1, round2 } from '../../domain/math.ts';
-import { createRng } from '../../sim/rng.ts';
-import { progressionTrajectoryForArc } from '../../prospect-gen/adapters.ts';
+import { assignProgressionTrajectory, progressionSummaryOf } from '../progression/index.ts';
+import { archetypeLabelFor, shadesOfCompsFor } from '../draft-lab/scouting.ts';
+import { clamp, round1, round2 } from '../domain/math.ts';
+import { createRng } from '../sim/rng.ts';
+import { progressionTrajectoryForArc } from '../prospect-gen/adapters.ts';
 import {
   BASE_REGION_WEIGHTS,
   CLASS_THEME_DEFINITIONS,
@@ -46,7 +46,7 @@ import {
   relationLabel,
   type RatingKey,
   type TendencyKey,
-} from '../../prospect-gen/backgrounds.ts';
+} from '../prospect-gen/backgrounds.ts';
 import {
   ADJACENT_POSITIONS,
   POSITION_RATING_OFFSETS,
@@ -54,14 +54,14 @@ import {
   WEIGHT_FACTORS,
   pickEmphasis,
   type EmphasisPackage,
-} from '../../prospect-gen/profiles.ts';
+} from '../prospect-gen/profiles.ts';
 import {
   generateHypeNickname,
   generateProspectName,
   normalizeNameKey,
   regionNamePool,
-} from '../../prospect-gen/names.ts';
-import { formatHeight, positionLabel, seededRngSeed } from '../../prospect-gen/util.ts';
+} from '../prospect-gen/names.ts';
+import { formatHeight, positionLabel, seededRngSeed } from '../prospect-gen/util.ts';
 import { buildProspectIdentity } from './prospect-identity.ts';
 
 const UNICORN_RATING_DELTA: Readonly<Partial<Record<RatingKey, number>>> = {

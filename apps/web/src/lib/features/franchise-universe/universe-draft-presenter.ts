@@ -6,7 +6,7 @@ import type {
   HotSeatState,
   Position,
 } from '@hoop-rush/data-contracts';
-import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
+import { ownerAbbrOf } from './universe-presentation-teams.ts';
 
 export type PositionFilter = 'ALL' | Position;
 

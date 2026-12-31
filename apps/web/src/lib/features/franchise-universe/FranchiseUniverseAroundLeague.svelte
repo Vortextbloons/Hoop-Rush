@@ -24,13 +24,13 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatWireAvatar from './HotSeatWireAvatar.svelte';
-  import HotSeatWirePost from './HotSeatWirePost.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import { teamIdentityOf, wirePersonaMeta } from './hot-seat-presentation.js';
-  import { teamMapOf, teamOf } from './hot-seat-presentation-teams.js';
-  import { wireLeagueRumors } from './hot-seat-wire-rumors.js';
-  import { findWireTeam, personasInFeed, wireTrendingTopics } from './hot-seat-wire-social.js';
+  import HotSeatWireAvatar from './FranchiseUniverseWireAvatar.svelte';
+  import HotSeatWirePost from './FranchiseUniverseWirePost.svelte';
+  import { useHotSeatController } from './universe-context.js';
+  import { teamIdentityOf, wirePersonaMeta } from './universe-presentation.js';
+  import { teamMapOf, teamOf } from './universe-presentation-teams.js';
+  import { wireLeagueRumors } from './universe-wire-rumors.js';
+  import { findWireTeam, personasInFeed, wireTrendingTopics } from './universe-wire-social.js';
 
   let { run }: { run: HotSeatState } = $props();
 

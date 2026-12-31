@@ -12,15 +12,15 @@
     type PlayerStatsSort,
   } from '#lib/components/player-stats-table.js';
   import { oneDecimal, percentOneDecimal } from '#lib/format.js';
-  import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
-  import { formatMoneyForScenario } from './hot-seat-presentation.js';
+  import type { HotSeatPlayerFlavor } from './universe-flavor.js';
+  import { formatMoneyForScenario } from './universe-presentation.js';
   import {
     buildHotSeatPlayerProduction,
     hotSeatProductionDefaultSort,
     hotSeatProductionSortModeOf,
     hotSeatProductionSortPresets,
     type HotSeatPlayerProductionRow,
-  } from './hot-seat-team-stats.ts';
+  } from './universe-team-stats.ts';
 
   let {
     run,

@@ -8,8 +8,8 @@ import {
   type SeasonDraftCandidate,
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
-import { HotSeatWorkerCore } from './hot-seat-worker-core.ts';
-import type { HotSeatWorkerLike } from './hot-seat-worker-transport.ts';
+import { HotSeatWorkerCore } from './universe-worker-core.ts';
+import type { HotSeatWorkerLike } from './universe-worker-transport.ts';
 
 export const TEST_CATALOG_URL = 'https://example.test/base/data/hot-seat/catalog.json';
 export const TEST_MANIFEST_URL = 'https://example.test/base/data/manifest.json';

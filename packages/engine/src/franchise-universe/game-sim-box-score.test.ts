@@ -12,7 +12,7 @@ import {
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
-import { createEngineContext } from '../../sim/kernel.ts';
+import { createEngineContext } from '../sim/kernel.ts';
 import { createSyntheticHotSeatPlayer } from './player-factory.ts';
 import { simulateHotSeatGame } from './phases/game-sim.ts';
 import { createHotSeatState, type HotSeatInitialTeam } from './state.ts';

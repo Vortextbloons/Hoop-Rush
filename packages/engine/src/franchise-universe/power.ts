@@ -1,5 +1,5 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { createRng } from '../../sim/rng.ts';
+import { createRng } from '../sim/rng.ts';
 import { scheduleForState } from './phases/game-sim.ts';
 import { computeHotSeatStandings, playoffTeamsPerConferenceFor } from './projections.ts';
 import { round1 } from './util.ts';

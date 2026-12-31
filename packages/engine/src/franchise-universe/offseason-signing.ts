@@ -18,9 +18,9 @@ import {
   evaluateFreeAgentOffers,
   maxRaisePercentForContractType,
   offseasonCapRulesFor,
-} from '../../offseason/index.ts';
-import type { FreeAgentOfferCandidate } from '../../offseason/index.ts';
-import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../../offseason/market.ts';
+} from '../offseason/index.ts';
+import type { FreeAgentOfferCandidate } from '../offseason/index.ts';
+import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../offseason/market.ts';
 import { hotSeatPatienceAfterTeamMove } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
 import { syncHotSeatCoaching } from './state.ts';

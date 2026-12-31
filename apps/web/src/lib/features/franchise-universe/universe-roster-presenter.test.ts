@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { cycleRosterIndex, playerNameParts } from './hot-seat-roster-presenter.js';
+import { cycleRosterIndex, playerNameParts } from './universe-roster-presenter.js';
 
 describe('hot seat roster presenter', () => {
   test('splits display names into a small first name and oversized surname', () => {

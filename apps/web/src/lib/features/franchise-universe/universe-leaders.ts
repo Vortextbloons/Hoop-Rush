@@ -1,16 +1,16 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { resolveLeaderCategory } from './hot-seat-leaders-core.ts';
-import { buildGameHighLeaderBoard } from './hot-seat-leaders-games.ts';
+import { resolveLeaderCategory } from './universe-leaders-core.ts';
+import { buildGameHighLeaderBoard } from './universe-leaders-games.ts';
 import {
   LEADER_CATEGORY_META,
   type LeaderBoardView,
   type LeaderCategory,
   type LeaderScope,
   type LeaderValueMode,
-} from './hot-seat-leaders-meta.ts';
-import { buildPlayerLeaderBoard } from './hot-seat-leaders-players.ts';
-import { buildRecordLeaderBoard } from './hot-seat-leaders-records.ts';
-import { buildTeamLeaderBoard } from './hot-seat-leaders-teams.ts';
+} from './universe-leaders-meta.ts';
+import { buildPlayerLeaderBoard } from './universe-leaders-players.ts';
+import { buildRecordLeaderBoard } from './universe-leaders-records.ts';
+import { buildTeamLeaderBoard } from './universe-leaders-teams.ts';
 
 export type {
   ArchiveLeaderGroup,
@@ -21,10 +21,10 @@ export type {
   LeaderCategoryMeta,
   LeaderScope,
   LeaderValueMode,
-} from './hot-seat-leaders-meta.ts';
-export { LEADER_CATEGORY_META, LEADER_CATEGORIES_BY_SCOPE } from './hot-seat-leaders-meta.ts';
-export { categoriesForScope, resolveLeaderCategory } from './hot-seat-leaders-core.ts';
-export { archiveLeaderGroups } from './hot-seat-leaders-archive.ts';
+} from './universe-leaders-meta.ts';
+export { LEADER_CATEGORY_META, LEADER_CATEGORIES_BY_SCOPE } from './universe-leaders-meta.ts';
+export { categoriesForScope, resolveLeaderCategory } from './universe-leaders-core.ts';
+export { archiveLeaderGroups } from './universe-leaders-archive.ts';
 
 export function buildLeaderBoard(
   state: HotSeatState,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { buildHotSeatTimeline } from './hot-seat-timeline.ts';
+import { buildHotSeatTimeline } from './universe-timeline.ts';
 
 function buildState(): HotSeatState {
   return {

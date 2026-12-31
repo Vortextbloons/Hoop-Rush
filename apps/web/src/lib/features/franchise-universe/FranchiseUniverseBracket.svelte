@@ -7,7 +7,7 @@
     BracketTeamIdentity,
   } from '#lib/components/basketball/playoff-bracket.js';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
 
   let {
     teams,

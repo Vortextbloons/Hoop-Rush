@@ -13,15 +13,15 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatImpact } from '#lib/player-impact.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
-  import { buildHotSeatTeamStats } from './hot-seat-team-stats.ts';
-  import HotSeatPlayerProduction from './HotSeatPlayerProduction.svelte';
+  import HotSeatSectionPanel from './FranchiseUniverseSectionPanel.svelte';
+  import { buildHotSeatTeamStats } from './universe-team-stats.ts';
+  import HotSeatPlayerProduction from './FranchiseUniversePlayerProduction.svelte';
   import {
     teamColorsOf,
     teamIdentityOf,
     userRosterOf,
     userTeamOf,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
 
   let {
     run,

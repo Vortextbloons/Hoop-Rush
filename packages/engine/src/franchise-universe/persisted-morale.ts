@@ -13,7 +13,7 @@ import {
   nextPersistedMood,
   nextTeamChemistryResolved,
   type MoodIdentityProxies,
-} from '../../franchise/mood.ts';
+} from './systems/mood.ts';
 import { buildHotSeatMoraleContext, evaluateHotSeatMoraleWithContext } from './morale.ts';
 import { clamp, round1 } from './util.ts';
 

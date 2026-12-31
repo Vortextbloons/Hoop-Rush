@@ -5,10 +5,10 @@ import {
   type MyNbaSetup,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import { buildFantasyDraftState } from './fantasy-draft.ts';
-import { buildFranchiseState } from './franchise.ts';
-import { createHotSeatScenarioState } from './scenarios/initialize.ts';
-import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
+import { buildFantasyDraftState } from './variants/fantasy-draft/build.ts';
+import { buildFranchiseState } from './variants/franchise/build.ts';
+import { createHotSeatScenarioState } from './variants/hot-seat/scenarios/initialize.ts';
+import type { HotSeatHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
 
 export interface CreateMyNbaStateInput {
   readonly setup: MyNbaSetup;

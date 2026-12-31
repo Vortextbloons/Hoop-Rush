@@ -15,7 +15,7 @@ import {
   resolveHotSeatRotation,
   type HotSeatRotationOptions,
 } from '@hoop-rush/engine';
-import { userRosterOf } from './hot-seat-presentation.js';
+import { userRosterOf } from './universe-presentation.js';
 
 export interface HotSeatRotationDraft {
   readonly startingFive: readonly PlayerId[];

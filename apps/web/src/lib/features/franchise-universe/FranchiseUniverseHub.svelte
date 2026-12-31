@@ -4,20 +4,20 @@
   import { CheckCircle2, RefreshCw, TriangleAlert, X } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatAutomationSettingsDialog from './HotSeatAutomationSettingsDialog.svelte';
-  import HotSeatDraftPickTheater from './HotSeatDraftPickTheater.svelte';
-  import HotSeatFrontOffice from './HotSeatFrontOffice.svelte';
-  import HotSeatHistory from './HotSeatHistory.svelte';
-  import HotSeatLeague from './HotSeatLeague.svelte';
-  import HotSeatLiveOfferAlert from './HotSeatLiveOfferAlert.svelte';
-  import HotSeatOverview from './HotSeatOverview.svelte';
-  import HotSeatShellHeader from './HotSeatShellHeader.svelte';
-  import HotSeatTeam from './HotSeatTeam.svelte';
-  import HotSeatTradePopups from './HotSeatTradePopups.svelte';
-  import HotSeatWireDrawer from './HotSeatWireDrawer.svelte';
-  import type { HistorySection, LeagueSection } from './hot-seat-league.js';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import { revealTabPanel } from './hot-seat-motion.js';
+  import HotSeatAutomationSettingsDialog from './FranchiseUniverseAutomationSettingsDialog.svelte';
+  import HotSeatDraftPickTheater from './FranchiseUniverseDraftPickTheater.svelte';
+  import HotSeatFrontOffice from './FranchiseUniverseFrontOffice.svelte';
+  import HotSeatHistory from './FranchiseUniverseHistory.svelte';
+  import HotSeatLeague from './FranchiseUniverseLeague.svelte';
+  import HotSeatLiveOfferAlert from './FranchiseUniverseLiveOfferAlert.svelte';
+  import HotSeatOverview from './FranchiseUniverseOverview.svelte';
+  import HotSeatShellHeader from './FranchiseUniverseShellHeader.svelte';
+  import HotSeatTeam from './FranchiseUniverseTeam.svelte';
+  import HotSeatTradePopups from './FranchiseUniverseTradePopups.svelte';
+  import HotSeatWireDrawer from './FranchiseUniverseWireDrawer.svelte';
+  import type { HistorySection, LeagueSection } from './universe-league.js';
+  import { useHotSeatController } from './universe-context.js';
+  import { revealTabPanel } from './universe-motion.js';
   import {
     brandOfRun,
     historySectionDeepLink,
@@ -25,8 +25,8 @@
     shellTabForControllerTab,
     themeVarsForRun,
     variantOfRun,
-  } from './hot-seat-presentation.js';
-  import { primaryActionFor } from './hot-seat-primary-action.js';
+  } from './universe-presentation.js';
+  import { primaryActionFor } from './universe-primary-action.js';
 
   let {
     run,

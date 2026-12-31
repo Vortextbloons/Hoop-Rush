@@ -1,5 +1,5 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { createRng } from '../../sim/rng.ts';
+import { createRng } from '../sim/rng.ts';
 import { expireHotSeatIncomingOffers } from './trade-tools.ts';
 import { hotSeatOffseasonTradeSeed, hotSeatTradeMarketSeed } from './seeds.ts';
 import { compareIds } from './util.ts';

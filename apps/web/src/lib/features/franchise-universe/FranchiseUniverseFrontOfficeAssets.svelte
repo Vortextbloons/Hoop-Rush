@@ -10,11 +10,11 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
-  import HotSeatDraftPickCard from './HotSeatDraftPickCard.svelte';
+  import HotSeatDraftPickCard from './FranchiseUniverseDraftPickCard.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { formatMillions } from '#lib/format.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import { useHotSeatController } from './universe-context.js';
   import {
     capPresentationForState,
     capTierLabel,
@@ -28,7 +28,7 @@
     optionTypeLabel,
     userRosterOf,
     userTeamOf,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
 
   let { run }: { run: HotSeatState } = $props();
 

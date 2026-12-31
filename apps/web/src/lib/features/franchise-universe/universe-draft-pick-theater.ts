@@ -1,5 +1,5 @@
-export { DRAFT_PICK_SPARKS as SPARKS } from './hot-seat-awards-night-fx.js';
-export { ordinal } from './hot-seat-ordinal.js';
+export { DRAFT_PICK_SPARKS as SPARKS } from './universe-awards-night-fx.js';
+export { ordinal } from './universe-ordinal.js';
 
 export function pickTierLabel(pickNumber: number): string {
   if (pickNumber === 1) return 'No. 1 overall';

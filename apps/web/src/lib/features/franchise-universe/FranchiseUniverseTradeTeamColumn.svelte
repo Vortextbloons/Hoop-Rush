@@ -25,7 +25,7 @@
     gmPersonalityTone,
     teamColorsOf,
     teamIdentityOf,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
   import {
     draftAssetTradePieceOf,
     formatSignedTradeMoney,
@@ -38,8 +38,8 @@
     tradeValueLabelOf,
     type TeamRecord,
     type TradeRosterSortKey,
-  } from './hot-seat-trade.js';
-  import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
+  } from './universe-trade.js';
+  import type { HotSeatPlayerFlavor } from './universe-flavor.js';
   import { untrack } from 'svelte';
   import {
     boundedString,
@@ -50,7 +50,7 @@
     scrollTopOf,
     viewPrefKey,
     writeViewPrefs,
-  } from './hot-seat-view-prefs.js';
+  } from './universe-view-prefs.js';
 
   const POSITION_OPTIONS: readonly { readonly value: 'ALL' | Position; readonly label: string }[] =
     [

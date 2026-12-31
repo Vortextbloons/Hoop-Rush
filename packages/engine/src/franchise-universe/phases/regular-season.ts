@@ -3,7 +3,7 @@ import type {
   HotSeatGamePlayback,
   HotSeatState,
 } from '@hoop-rush/data-contracts';
-import type { EngineContext } from '../../../sim/kernel.ts';
+import type { EngineContext } from '../../sim/kernel.ts';
 import { runProactiveAiTrades } from '../ai-gm.ts';
 import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import { awardHotSeatBadge } from '../badges.ts';

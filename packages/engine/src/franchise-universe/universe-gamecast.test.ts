@@ -12,8 +12,8 @@ import {
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
-import { createEngineContext } from '../../sim/kernel.ts';
-import { playoffSeriesFields } from '../../league/playoffs.ts';
+import { createEngineContext } from '../sim/kernel.ts';
+import { playoffSeriesFields } from '../league/playoffs.ts';
 import { applyHotSeatCommand } from './commands.ts';
 import { createSyntheticHotSeatPlayer } from './player-factory.ts';
 import { simulateHotSeatGame } from './phases/game-sim.ts';

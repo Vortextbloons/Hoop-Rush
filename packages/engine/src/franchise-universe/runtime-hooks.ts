@@ -10,9 +10,9 @@ import type {
   ProgressionSkillFamily,
   Seed,
 } from '@hoop-rush/data-contracts';
-import type { EffectsHook } from '../../game/effects.ts';
-import type { FullCourtCoachContext, FullCourtCoachDecision } from '../../league-game/game.ts';
-import type { LeagueGameDescriptor } from '../../league/season.ts';
+import type { EffectsHook } from '../game/effects.ts';
+import type { FullCourtCoachContext, FullCourtCoachDecision } from '../league-game/game.ts';
+import type { LeagueGameDescriptor } from '../league/season.ts';
 
 /**
  * Runtime hooks used by the shipped franchise driver (living AI, staff market,

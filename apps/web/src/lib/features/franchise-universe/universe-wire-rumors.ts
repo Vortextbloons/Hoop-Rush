@@ -4,7 +4,7 @@ import type {
   HotSeatState,
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
-import { teamMapOf } from './hot-seat-presentation-teams.ts';
+import { teamMapOf } from './universe-presentation-teams.ts';
 
 /**
  * Deterministic rumor mill for the Around the League tab.

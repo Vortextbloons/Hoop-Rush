@@ -3,15 +3,15 @@
   import { ArrowRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import { buildHotSeatCalendar } from './hot-seat-calendar.js';
-  import { useHotSeatController } from './hot-seat-context.js';
+  import { buildHotSeatCalendar } from './universe-calendar.js';
+  import { useHotSeatController } from './universe-context.js';
   import {
     isDarkLogoTeam,
     regularSeasonPacingOf,
     teamColorsOf,
     teamIdentityOf,
     userTeamOf,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
 
   let {
     run,

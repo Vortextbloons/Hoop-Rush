@@ -11,13 +11,13 @@ import type {
   HotSeatState,
   PlayerId,
 } from '@hoop-rush/data-contracts';
-import { assignProgressionTrajectory } from '../../../progression/index.ts';
-import { progressionTrajectoryForArc } from '../../../prospect-gen/adapters.ts';
-import { contractYearlySalariesFor, rookieScaleDollarsForPick } from '../../../offseason/index.ts';
+import { assignProgressionTrajectory } from '../../progression/index.ts';
+import { progressionTrajectoryForArc } from '../../prospect-gen/adapters.ts';
+import { contractYearlySalariesFor, rookieScaleDollarsForPick } from '../../offseason/index.ts';
 import { hotSeatLedgerEntryId, hotSeatProgressionCareerSeed } from '../seeds.ts';
 import { syncSecondApronPickFreezes } from '../hard-cap.ts';
 import { addPlayerToFreeAgentPool, rosterSlotOf } from '../roster.ts';
-import type { HotSeatHistoricalCatalog } from '../scenarios/types.ts';
+import type { HotSeatHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
 import { clamp, compareIds, seasonKeyForYear } from '../util.ts';
 import { generateHotSeatProspects } from './draft-prospects.ts';
 import { _freezeHotSeatUdfaPool } from './draft-board.ts';

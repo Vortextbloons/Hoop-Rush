@@ -8,23 +8,23 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
-  import HotSeatRosterList from './HotSeatRosterList.svelte';
-  import HotSeatRosterMoves from './HotSeatRosterMoves.svelte';
-  import HotSeatRosterSpotlight from './HotSeatRosterSpotlight.svelte';
-  import HotSeatTeamStats from './HotSeatTeamStats.svelte';
-  import { cycleRosterIndex } from './hot-seat-roster-presenter.js';
-  import { flavorMapOf } from './hot-seat-flavor.js';
-  import { perGameOf, seasonLineOf } from './hot-seat-league.ts';
-  import { revealTabPanel } from './hot-seat-motion.js';
+  import { useHotSeatController } from './universe-context.js';
+  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import HotSeatRosterList from './FranchiseUniverseRosterList.svelte';
+  import HotSeatRosterMoves from './FranchiseUniverseRosterMoves.svelte';
+  import HotSeatRosterSpotlight from './FranchiseUniverseRosterSpotlight.svelte';
+  import HotSeatTeamStats from './FranchiseUniverseTeamStats.svelte';
+  import { cycleRosterIndex } from './universe-roster-presenter.js';
+  import { flavorMapOf } from './universe-flavor.js';
+  import { perGameOf, seasonLineOf } from './universe-league.ts';
+  import { revealTabPanel } from './universe-motion.js';
   import { formatPositions } from '#lib/player-positions.js';
   import {
     deadlineStatusOf,
     formatMoneyForScenario,
     userRosterOf,
     userTeamOf,
-  } from './hot-seat-presentation.js';
+  } from './universe-presentation.js';
 
   let {
     run,

@@ -21,7 +21,7 @@ import {
   shouldAutoOpenAwardsNight,
   splitAllStarTeams,
   type HotSeatAwardsView,
-} from './hot-seat-awards.ts';
+} from './universe-awards.ts';
 
 function winner(
   overrides: Omit<Partial<HotSeatAwardWinner>, 'playerId' | 'teamId'> & {

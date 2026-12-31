@@ -14,9 +14,9 @@ import {
   evaluateOfferLegality,
   projectRoleForPlayer,
   yearsOfServiceForPlayer,
-} from '../../offseason/index.ts';
-import type { FreeAgentOfferCandidate } from '../../offseason/index.ts';
-import { isRestrictedFreeAgent } from '../../offseason/market.ts';
+} from '../offseason/index.ts';
+import type { FreeAgentOfferCandidate } from '../offseason/index.ts';
+import { isRestrictedFreeAgent } from '../offseason/market.ts';
 import { hotSeatHardCapViolationMessage } from './hard-cap.ts';
 import { compareIds, round1 } from './util.ts';
 import {

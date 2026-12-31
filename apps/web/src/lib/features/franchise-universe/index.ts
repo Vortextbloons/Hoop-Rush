@@ -2,11 +2,11 @@ export {
   createBrowserHotSeatSession,
   type BrowserHotSeatSession,
   type BrowserHotSeatSessionOptions,
-} from './hot-seat-session.ts';
+} from './universe-session.ts';
 export {
   HotSeatWorkerTransport,
   type HotSeatQueryOptions,
   type HotSeatWorkerLike,
   type HotSeatWorkerTransportOptions,
-} from './hot-seat-worker-transport.ts';
-export { HotSeatWorkerCore, type HotSeatWorkerCoreDeps } from './hot-seat-worker-core.ts';
+} from './universe-worker-transport.ts';
+export { HotSeatWorkerCore, type HotSeatWorkerCoreDeps } from './universe-worker-core.ts';

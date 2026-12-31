@@ -13,7 +13,7 @@ import {
   buildLeaderBoard,
   categoriesForScope,
   resolveLeaderCategory,
-} from './hot-seat-leaders.ts';
+} from './universe-leaders.ts';
 
 const TEAMS = [
   {

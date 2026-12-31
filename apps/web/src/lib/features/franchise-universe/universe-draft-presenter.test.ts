@@ -22,7 +22,7 @@ import {
   undraftedEntriesOf,
   userPickCountOf,
   userTwoWayCountOf,
-} from './hot-seat-draft-presenter.ts';
+} from './universe-draft-presenter.ts';
 
 function entry(id: string, overrides: Record<string, unknown> = {}): HotSeatDraftBoardEntry {
   return {

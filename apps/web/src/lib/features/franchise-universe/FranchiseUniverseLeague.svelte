@@ -17,16 +17,16 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import type { SeriesRecapGame } from '#lib/components/ui/types.js';
-  import HotSeatAroundLeague from './HotSeatAroundLeague.svelte';
-  import HotSeatBoxScore from './HotSeatBoxScore.svelte';
-  import HotSeatBracket from './HotSeatBracket.svelte';
-  import HotSeatLeaders from './HotSeatLeaders.svelte';
-  import HotSeatStandings from './HotSeatStandings.svelte';
-  import HotSeatTeamSheet from './HotSeatTeamSheet.svelte';
-  import { useHotSeatController } from './hot-seat-context.js';
-  import { defaultLeagueSection, type LeagueSection } from './hot-seat-league.ts';
-  import { teamMapOf, teamOf } from './hot-seat-presentation-teams.js';
-  import { revealTabPanel } from './hot-seat-motion.js';
+  import HotSeatAroundLeague from './FranchiseUniverseAroundLeague.svelte';
+  import HotSeatBoxScore from './FranchiseUniverseBoxScore.svelte';
+  import HotSeatBracket from './FranchiseUniverseBracket.svelte';
+  import HotSeatLeaders from './FranchiseUniverseLeaders.svelte';
+  import HotSeatStandings from './FranchiseUniverseStandings.svelte';
+  import HotSeatTeamSheet from './FranchiseUniverseTeamSheet.svelte';
+  import { useHotSeatController } from './universe-context.js';
+  import { defaultLeagueSection, type LeagueSection } from './universe-league.ts';
+  import { teamMapOf, teamOf } from './universe-presentation-teams.js';
+  import { revealTabPanel } from './universe-motion.js';
 
   /**
    * The single League tab: standings, leaders, playoffs, and the league-wide

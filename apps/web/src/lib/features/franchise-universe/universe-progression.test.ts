@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
-import { progressionRecapOf, progressionWatchlistOf } from './hot-seat-progression.js';
+import { progressionRecapOf, progressionWatchlistOf } from './universe-progression.js';
 
 function player(partial: Record<string, unknown> & { playerId: string }): HotSeatPlayer {
   return {

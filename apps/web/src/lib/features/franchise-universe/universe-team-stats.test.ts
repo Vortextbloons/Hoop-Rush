@@ -13,7 +13,7 @@ import {
   hotSeatProductionDefaultSort,
   hotSeatProductionSortModeOf,
   hotSeatProductionSortPresets,
-} from './hot-seat-team-stats.ts';
+} from './universe-team-stats.ts';
 
 const TEAMS = [
   {

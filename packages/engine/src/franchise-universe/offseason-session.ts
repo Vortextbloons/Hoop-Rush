@@ -9,7 +9,7 @@ import type {
   OffseasonOptionDecision,
   OffseasonWave,
 } from '@hoop-rush/data-contracts';
-import { createRng } from '../../sim/rng.ts';
+import { createRng } from '../sim/rng.ts';
 import {
   agentFocusForMotivation,
   buildExtensionRecord,
@@ -22,8 +22,8 @@ import {
   isExtensionRefused,
   patienceBandFor,
   roundToHundredThousands,
-} from '../../offseason/index.ts';
-import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../../offseason/market.ts';
+} from '../offseason/index.ts';
+import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../offseason/market.ts';
 import { ensureHotSeatAwardsLocks } from './awards.ts';
 import { runHotSeatOffseasonAiTrades } from './ai-gm.ts';
 import { applyHotSeatStarPatience } from './patience.ts';

@@ -17,7 +17,7 @@ import {
   HotSeatWorkerTransport,
   type HotSeatWorkerLike,
   type HotSeatWorkerTransportOptions,
-} from './hot-seat-worker-transport.js';
+} from './universe-worker-transport.js';
 
 export interface BrowserHotSeatSessionOptions {
   /** Defaults to the hot-seat repository on the app's shared Dexie database. */

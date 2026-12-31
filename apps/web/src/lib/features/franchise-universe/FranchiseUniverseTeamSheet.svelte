@@ -9,8 +9,8 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
-  import HotSeatPlayerProduction from './HotSeatPlayerProduction.svelte';
+  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import HotSeatPlayerProduction from './FranchiseUniversePlayerProduction.svelte';
   import {
     cutoffContextOf,
     formatGamesBehind,
@@ -20,7 +20,7 @@
     rosterOfPlayers,
     rotationAverageOverall,
     teamSplitsOf,
-  } from './hot-seat-league.ts';
+  } from './universe-league.ts';
   import {
     capTierLabel,
     capTierTone,
@@ -30,8 +30,8 @@
     teamCapPresentationOf,
     teamColorsOf,
     teamIdentityOf,
-  } from './hot-seat-presentation.js';
-  import { flavorMapOf, standingsTellOf, teamFlavorOf } from './hot-seat-flavor.js';
+  } from './universe-presentation.js';
+  import { flavorMapOf, standingsTellOf, teamFlavorOf } from './universe-flavor.js';
 
   let {
     run,

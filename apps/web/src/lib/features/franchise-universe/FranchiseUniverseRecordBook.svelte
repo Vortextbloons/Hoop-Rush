@@ -5,8 +5,8 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
-  import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
+  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import HotSeatSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     buildHotSeatRecordBookView,
@@ -14,8 +14,8 @@
     type RecordBookPlayerGameEntry,
     type RecordBookSeasonLeaderCategory,
     type RecordBookSeasonLeaderEntry,
-  } from './hot-seat-record-book.ts';
-  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  } from './universe-record-book.ts';
+  import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
   import type { HotSeatTeam } from '@hoop-rush/data-contracts';
 
   let { run }: { run: HotSeatState } = $props();

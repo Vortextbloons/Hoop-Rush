@@ -18,10 +18,10 @@ import {
   ensurePositiveMinutes,
   minutesBaselineOf,
   pickStarters,
-} from '../../league/rotation.ts';
-import { buildRoundRobinSeasonSchedule, type SeasonScheduleGame } from '../../league/schedule.ts';
-import { createRng } from '../../sim/rng.ts';
-import { shopTradePlayer } from '../../trade/finder.ts';
+} from '../league/rotation.ts';
+import { buildRoundRobinSeasonSchedule, type SeasonScheduleGame } from '../league/schedule.ts';
+import { createRng } from '../sim/rng.ts';
+import { shopTradePlayer } from '../trade/finder.ts';
 import { runProactiveAiTrades } from './ai-gm.ts';
 import { _proposalPassesSafeguards } from './ai-gm-market.ts';
 import {

@@ -4,7 +4,7 @@ import {
   type SimulationRatings,
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
-import { clamp, round1 } from '../domain/math.ts';
+import { clamp, round1 } from '../../domain/math.ts';
 
 /**
  * Universal franchise mood substrate: the pure math behind persisted

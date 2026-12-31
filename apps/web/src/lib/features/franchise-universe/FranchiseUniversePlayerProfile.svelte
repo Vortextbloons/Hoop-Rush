@@ -11,7 +11,7 @@
     evaluateHotSeatMorale,
     hotSeatRotationProjection,
   } from '@hoop-rush/engine';
-  import { leagueImpactOf } from './hot-seat-league-impact.ts';
+  import { leagueImpactOf } from './universe-league-impact.ts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
@@ -20,7 +20,7 @@
   import { formatPositions } from '#lib/player-positions.js';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import { perGameOf, seasonLineOf } from './hot-seat-league.ts';
+  import { perGameOf, seasonLineOf } from './universe-league.ts';
   import {
     playerProfileContractOf,
     playerProfileDeltaLabel,
@@ -33,8 +33,8 @@
     playerProfileTagsOf,
     playerProfileVitalsOf,
     type PlayerProfileRecentGame,
-  } from './hot-seat-player-profile.ts';
-  import { playerProfileCareerChartsOf } from './hot-seat-profile-charts.ts';
+  } from './universe-player-profile.ts';
+  import { playerProfileCareerChartsOf } from './universe-profile-charts.ts';
   import {
     playerProfileCurrentDevelopmentStatsOf,
     playerProfileDemandStageLine,
@@ -45,20 +45,20 @@
     playerProfilePriorSeasonStatsOf,
     playerProfileRatingColumnsOf,
     type PlayerProfileDevelopmentView,
-  } from './hot-seat-player-profile-presenter.ts';
-  import HotSeatProfileLineChart from './HotSeatProfileLineChart.svelte';
-  import HotSeatBoxScore from './HotSeatBoxScore.svelte';
+  } from './universe-player-profile-presenter.ts';
+  import HotSeatProfileLineChart from './FranchiseUniverseProfileLineChart.svelte';
+  import HotSeatBoxScore from './FranchiseUniverseBoxScore.svelte';
   import {
     moodDotColor,
     moraleTone,
     roleExpectationLabel,
     teamColorsOf,
     teamIdentityOf,
-  } from './hot-seat-presentation.js';
-  import { playerNameParts } from './hot-seat-roster-presenter.js';
-  import { teamMapOf, teamOf } from './hot-seat-presentation-teams.js';
-  import { teamMapOf, teamOf } from './hot-seat-presentation-teams.js';
-  import { playerFlavorForState } from './hot-seat-flavor.js';
+  } from './universe-presentation.js';
+  import { playerNameParts } from './universe-roster-presenter.js';
+  import { teamMapOf, teamOf } from './universe-presentation-teams.js';
+  import { teamMapOf, teamOf } from './universe-presentation-teams.js';
+  import { playerFlavorForState } from './universe-flavor.js';
 
   let {
     run,

@@ -7,9 +7,9 @@ import {
   type TradePlayer,
   type TradeTeam,
 } from '@hoop-rush/data-contracts';
-import { computeLeagueStandings, type LeagueStandingRow } from '../../league/season.ts';
-import { createTradeLeagueIndex, type TradeLeagueIndex } from '../../trade/valuation.ts';
-import { offseasonCapRulesFor, yearsOfServiceForPlayer } from '../../offseason/index.ts';
+import { computeLeagueStandings, type LeagueStandingRow } from '../league/season.ts';
+import { createTradeLeagueIndex, type TradeLeagueIndex } from '../trade/valuation.ts';
+import { offseasonCapRulesFor, yearsOfServiceForPlayer } from '../offseason/index.ts';
 import { frozenPickAssetIdsForState } from './hard-cap.ts';
 import { clamp, compareIds } from './util.ts';
 

@@ -6,13 +6,13 @@ import {
   type HotSeatState,
   type PlayerId,
 } from '@hoop-rush/data-contracts';
-import { contractSalaryScheduleDollars } from '../../../offseason/index.ts';
+import { contractSalaryScheduleDollars } from '../../offseason/index.ts';
 import { awardHotSeatBadge } from '../badges.ts';
 import { carryOverHotSeatHealthForNewSeason } from '../health.ts';
 import { archiveHotSeatSeason } from '../history.ts';
 import { createHotSeatReplacementPlayer } from '../replacement-player.ts';
 import { pruneHardCapLocksForSeason, syncSecondApronPickFreezes } from '../hard-cap.ts';
-import { freezeCompletedHotSeatOutcome } from '../seat.ts';
+import { freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
 import { isUngradedMyNbaRun } from '../run-variant.ts';
 import { addPlayerToFreeAgentPool, rosterSlotOf } from '../roster.ts';
 import { expireHotSeatIncomingOffers } from '../trade-tools.ts';
