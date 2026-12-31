@@ -7,10 +7,8 @@
   } from '@hoop-rush/data-contracts';
   import {
     PROMISE_OPPORTUNITY_GAMES,
-    buildHotSeatDevelopmentStats,
     buildHotSeatLeagueImpact,
     evaluateHotSeatMorale,
-    hotSeatRegularStatsRows,
     hotSeatRotationProjection,
   } from '@hoop-rush/engine';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -19,7 +17,6 @@
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import { ratingBarColor } from '#lib/components/basketball/player-hero.ts';
   import { formatPositions } from '#lib/player-positions.js';
-  import { formatImpact } from '#lib/player-impact.js';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { perGameOf, seasonLineOf } from './hot-seat-league.ts';
@@ -34,14 +31,20 @@
     playerProfileRecentGamesOf,
     playerProfileTagsOf,
     playerProfileVitalsOf,
-    previousSeasonKeyOf,
     type PlayerProfileRecentGame,
   } from './hot-seat-player-profile.ts';
   import { playerProfileCareerChartsOf } from './hot-seat-profile-charts.ts';
-  import type {
-    PlayerProfileCareerChart,
-    PlayerProfileChartKey,
-  } from './hot-seat-profile-charts.ts';
+  import {
+    playerProfileCurrentDevelopmentStatsOf,
+    playerProfileDemandStageLine,
+    playerProfileDetailChartOf,
+    playerProfileMentorNameOf,
+    playerProfileOverviewTilesOf,
+    playerProfilePatienceTone,
+    playerProfilePriorSeasonStatsOf,
+    playerProfileRatingColumnsOf,
+    type PlayerProfileDevelopmentView,
+  } from './hot-seat-player-profile-presenter.ts';
   import HotSeatProfileLineChart from './HotSeatProfileLineChart.svelte';
   import HotSeatBoxScore from './HotSeatBoxScore.svelte';
   import {
@@ -100,20 +103,7 @@
     ) ?? null,
   );
   const displayMorale = $derived(player.persistedMood ?? moraleAssessment?.morale ?? 0);
-  const demandStageLine = $derived.by(() => {
-    switch (player.demandStage) {
-      case 'formal-demand':
-        return 'Formal trade demand — his patience sits in the market band.';
-      case 'press-leak':
-        return 'Press leak — the frustration is going public.';
-      case 'role-pushback':
-        return 'Pushing back on his role and minutes.';
-      case 'grumbling':
-        return 'Grumbling — the mood is sliding.';
-      default:
-        return null;
-    }
-  });
+  const demandStageLine = $derived(playerProfileDemandStageLine(player.demandStage));
   const healthEntry = $derived(run.season.health[player.teamId]?.players[player.playerId] ?? null);
   const injuryGamesRemaining = $derived(healthEntry?.injuryGamesRemaining ?? 0);
   const injurySeverity = $derived(healthEntry?.injurySeverity ?? null);
@@ -124,33 +114,17 @@
   const vitals = $derived(playerProfileVitalsOf(player));
   const perGame = $derived(perGameOf(seasonLineOf(run.season.playerStats, player.playerId)));
   const ratingGroups = $derived(playerProfileRatingGroupsOf(player));
-  const ratingColumns = $derived([
-    ratingGroups.filter((group) => group.key === 'scoring' || group.key === 'defense'),
-    ratingGroups.filter(
-      (group) =>
-        group.key === 'playmaking' || group.key === 'rebounding' || group.key === 'athleticism',
-    ),
-  ]);
+  const ratingColumns = $derived(playerProfileRatingColumnsOf(ratingGroups));
   const leagueImpact = $derived(buildHotSeatLeagueImpact(run));
   const impactRow = $derived(
     leagueImpact.rows.find((row) => row.player.playerId === player.playerId) ?? null,
   );
   const currentStatsSnapshot = $derived(
-    buildHotSeatDevelopmentStats(
-      seasonLineOf(hotSeatRegularStatsRows(run), player.playerId),
-      impactRow,
-    ),
+    playerProfileCurrentDevelopmentStatsOf(run, player.playerId, impactRow),
   );
-  const priorSeasonStats = $derived.by(() => {
-    type DevelopmentStatsSnapshot = NonNullable<ReturnType<typeof buildHotSeatDevelopmentStats>>;
-    const empty = new Map<string, DevelopmentStatsSnapshot>();
-    const priorKey = previousSeasonKeyOf(run.seasonKey);
-    if (priorKey === null) return empty;
-    const priorLine =
-      run.season.priorRegularStats?.find((row) => row.playerId === player.playerId) ?? null;
-    const snapshot = buildHotSeatDevelopmentStats(priorLine, null);
-    return snapshot === null ? empty : new Map([[priorKey, snapshot]]);
-  });
+  const priorSeasonStats = $derived(
+    playerProfilePriorSeasonStatsOf(run.seasonKey, run.season.priorRegularStats, player.playerId),
+  );
   const development = $derived(
     playerProfileDevelopmentOf(player, run.seasonKey, currentStatsSnapshot, priorSeasonStats),
   );
@@ -185,17 +159,8 @@
   );
   const showSummary = $derived(!flavor.summary.startsWith('No standout'));
   type ProfileTab = 'overview' | 'development' | 'attributes';
-  type DevelopmentView = 'overview' | PlayerProfileChartKey;
-  interface DevelopmentOverviewTile {
-    readonly key: 'two-way' | 'impact' | 'scoring' | 'shooting';
-    readonly label: string;
-    readonly value: string;
-    readonly detail: string;
-    readonly tone: 'positive' | 'negative' | 'neutral';
-    readonly cta: string;
-  }
   const DEVELOPMENT_VIEW_OPTIONS: readonly {
-    readonly value: DevelopmentView;
+    readonly value: PlayerProfileDevelopmentView;
     readonly label: string;
   }[] = [
     { value: 'overview', label: 'Overview' },
@@ -206,39 +171,9 @@
     { value: 'two-way', label: 'Two-way' },
   ];
   let profileTab = $state<ProfileTab>('overview');
-  let developmentView = $state<DevelopmentView>('overview');
+  let developmentView = $state<PlayerProfileDevelopmentView>('overview');
 
-  function seriesTrendOf(chart: PlayerProfileCareerChart | undefined, seriesKey: string) {
-    if (chart === undefined) return null;
-    const series = chart.series.find((entry) => entry.key === seriesKey) ?? chart.series[0];
-    if (series === undefined) return null;
-    const valid = series.points.filter((point) => point.value !== null);
-    const first = valid[0];
-    const latest = valid.at(-1);
-    if (first === undefined || latest === undefined) return null;
-    const delta =
-      first !== latest && first.value !== null && latest.value !== null
-        ? latest.value - first.value
-        : null;
-    return { latest, delta, first };
-  }
-
-  function signedDeltaText(value: number, decimals: number, suffix = ''): string {
-    const sign = value > 0 ? '+' : value < 0 ? '−' : '±';
-    return `${sign}${Math.abs(value).toFixed(decimals)}${suffix}`;
-  }
-
-  function trendTone(
-    delta: number | null,
-    neutralBand = 0.05,
-  ): 'positive' | 'negative' | 'neutral' {
-    if (delta === null) return 'neutral';
-    if (delta > neutralBand) return 'positive';
-    if (delta < -neutralBand) return 'negative';
-    return 'neutral';
-  }
-
-  function selectDevelopmentView(next: DevelopmentView): void {
+  function selectDevelopmentView(next: PlayerProfileDevelopmentView): void {
     if (developmentView === next) return;
     developmentView = next;
     const tabs = document.getElementById('hs-profile-dev-tabs');
@@ -250,96 +185,14 @@
     tabs.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   }
 
-  const detailChart = $derived(
-    developmentView === 'overview'
-      ? null
-      : (careerCharts.find((chart) => chart.key === developmentView) ?? null),
-  );
+  const detailChart = $derived(playerProfileDetailChartOf(careerCharts, developmentView));
 
-  const overviewTiles = $derived.by((): readonly DevelopmentOverviewTile[] => {
-    const impactTrend = seriesTrendOf(
-      careerCharts.find((chart) => chart.key === 'impact'),
-      'impact',
-    );
-    const scoringTrend = seriesTrendOf(
-      careerCharts.find((chart) => chart.key === 'scoring'),
-      'points',
-    );
-    const shootingTrend = seriesTrendOf(
-      careerCharts.find((chart) => chart.key === 'shooting'),
-      'true-shooting',
-    );
-    const latestRow = developmentRows.at(-1);
-    const overallTone = trendTone(development.totalDelta, 0);
-    const impactTone = trendTone(impactTrend?.delta ?? null);
-    const scoringTone = trendTone(scoringTrend?.delta ?? null);
-    const shootingTone = trendTone(shootingTrend?.delta ?? null);
-    return [
-      {
-        key: 'two-way',
-        label: 'Overall',
-        value: latestRow === undefined ? '—' : String(latestRow.overall),
-        detail:
-          development.totalDelta !== null && development.firstSeasonKey !== null
-            ? `${playerProfileDeltaLabel(development.totalDelta)} since ${development.firstSeasonKey}`
-            : 'Baseline season',
-        tone: overallTone,
-        cta: 'Two-way split',
-      },
-      {
-        key: 'impact',
-        label: 'Impact',
-        value: impactTrend?.latest.display ?? '—',
-        detail:
-          impactTrend === null
-            ? 'No lineup sample yet'
-            : impactTrend.delta !== null
-              ? `${formatImpact(impactTrend.delta)} since ${impactTrend.first.seasonKey}`
-              : `Tracked from ${impactTrend.latest.seasonKey}`,
-        tone: impactTone,
-        cta: 'Open impact chart',
-      },
-      {
-        key: 'scoring',
-        label: 'Scoring',
-        value: scoringTrend?.latest.display ?? '—',
-        detail:
-          scoringTrend === null
-            ? 'No scoring data yet'
-            : scoringTrend.delta !== null
-              ? `PPG · ${signedDeltaText(scoringTrend.delta, 1)} since ${scoringTrend.first.seasonKey}`
-              : `PPG · tracked from ${scoringTrend.latest.seasonKey}`,
-        tone: scoringTone,
-        cta: 'Open scoring chart',
-      },
-      {
-        key: 'shooting',
-        label: 'Shooting',
-        value: shootingTrend?.latest.display ?? '—',
-        detail:
-          shootingTrend === null
-            ? 'No shooting data yet'
-            : shootingTrend.delta !== null
-              ? `TS% · ${signedDeltaText(shootingTrend.delta, 1, ' pts')} since ${shootingTrend.first.seasonKey}`
-              : `TS% · tracked from ${shootingTrend.latest.seasonKey}`,
-        tone: shootingTone,
-        cta: 'Open shooting chart',
-      },
-    ];
-  });
+  const overviewTiles = $derived(playerProfileOverviewTilesOf(development, careerCharts));
 
   const recentGames = $derived(
     playerProfileRecentGamesOf(run.season.games, run.teams, player.playerId),
   );
-  const mentorName = $derived(
-    run.players.find(
-      (entry) =>
-        entry.teamId === player.teamId &&
-        entry.playerId !== player.playerId &&
-        entry.age >= 30 &&
-        entry.summaryRatings.overallRating >= 80,
-    )?.displayName ?? null,
-  );
+  const mentorName = $derived(playerProfileMentorNameOf(run.players, player));
   const teamById = $derived(new Map(run.teams.map((entry) => [entry.teamId, entry])));
 
   function teamOf(teamId: string): HotSeatTeam {
@@ -360,15 +213,7 @@
     boxGame = { game: row.game, label: `${row.label} · ${row.opponentAbbreviation}` };
   }
 
-  const patienceTone = $derived(
-    resolvedPatience === null
-      ? 'default'
-      : resolvedPatience >= 65
-        ? 'positive'
-        : resolvedPatience >= 45
-          ? 'warning'
-          : 'negative',
-  );
+  const patienceTone = $derived(playerProfilePatienceTone(resolvedPatience));
 </script>
 
 <section

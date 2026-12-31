@@ -30,6 +30,7 @@ jobs:
             packages/*/.bun-test-timings.json
             tools/*/.bun-test-timings.json
             apps/web/*.tsbuildinfo
+            apps/web/.svelte-kit/.svelte-check
             packages/*/*.tsbuildinfo
             tools/*/*.tsbuildinfo
           key: verify-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/web/eslint.config.js', 'tsconfig.base.json') }}-${{ github.sha }}

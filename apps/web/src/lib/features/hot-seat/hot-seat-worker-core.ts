@@ -55,6 +55,15 @@ import {
 
 import type { HotSeatQueryRequestType } from './hot-seat-queries.ts';
 
+export interface HotSeatWorkerPerfReport {
+  readonly requestId: string;
+  readonly requestType: string;
+  /** Time spent executing the request (including asset awaits, excluding wire parse). */
+  readonly applyMs: number;
+  /** Time spent validating the response against the worker wire schema. */
+  readonly parseMs: number;
+}
+
 export interface HotSeatWorkerCoreDeps {
   /** Raw bytes for an asset URL. Defaults to `fetch` with an ok check. */
   fetchBytes?: (url: string) => Promise<ArrayBuffer>;
@@ -66,6 +75,43 @@ export interface HotSeatWorkerCoreDeps {
    * may omit this.
    */
   baseOrigin?: string;
+  /**
+   * Optional diagnostics sink for worker-side request timings. When omitted,
+   * the worker reports only if it was spawned with the `hot-seat-perf` name
+   * (or a `perf=1` location query). Posting is a tiny side-channel message
+   * that the transport consumes before wire validation; it never touches the
+   * authoritative response or save data.
+   */
+  perfReporter?: ((report: HotSeatWorkerPerfReport) => void) | null;
+}
+
+function defaultWorkerPerfReporter(): ((report: HotSeatWorkerPerfReport) => void) | null {
+  const scope = globalThis as {
+    name?: unknown;
+    postMessage?: unknown;
+    location?: { search?: unknown };
+  };
+  if (typeof scope.postMessage !== 'function') return null;
+  const named = scope.name === 'hot-seat-perf';
+  const query =
+    typeof scope.location?.search === 'string' && scope.location.search.includes('perf=1');
+  if (!named && !query) return null;
+  const post = scope.postMessage as (message: unknown) => void;
+  return (report) => {
+    try {
+      post({
+        type: 'hot-seat-perf',
+        schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+        ...report,
+      });
+    } catch {
+      // Diagnostics are best-effort and must never affect request handling.
+    }
+  };
+}
+
+function workerNowMs(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
 
 class HotSeatWorkerRequestError extends Error {
@@ -219,6 +265,7 @@ export class HotSeatWorkerCore {
   private readonly fetchBytes: (url: string) => Promise<ArrayBuffer>;
   private readonly engineContext: EngineContext;
   private readonly baseOrigin: string | undefined;
+  private readonly perfReporter: ((report: HotSeatWorkerPerfReport) => void) | null;
   private readonly catalogCache = new Map<string, Promise<HotSeatHistoricalCatalog>>();
   private readonly rewriteCatalogCache = new Map<string, Promise<RewriteCatalog>>();
   private readonly manifestCache = new Map<string, Promise<HoopRushManifest>>();
@@ -237,6 +284,8 @@ export class HotSeatWorkerCore {
     this.fetchBytes = deps.fetchBytes ?? defaultFetchBytes;
     this.engineContext = deps.engineContext ?? createEngineContext();
     this.baseOrigin = deps.baseOrigin;
+    this.perfReporter =
+      deps.perfReporter === undefined ? defaultWorkerPerfReporter() : deps.perfReporter;
   }
 
   private absolute(url: string): string {
@@ -311,15 +360,26 @@ export class HotSeatWorkerCore {
   private async execute(
     request: Exclude<HotSeatWorkerRequest, { type: 'hot-seat-cancel' }>,
   ): Promise<HotSeatWorkerMessage> {
+    const perf = this.perfReporter;
+    const applyStart = perf === null ? 0 : workerNowMs();
     try {
       this.throwIfCancelled(request.requestId);
       const fields = await this.executeRequest(request);
       this.throwIfCancelled(request.requestId);
+      const parseStart = perf === null ? 0 : workerNowMs();
       const message = hotSeatWorkerMessageSchema.parse({
         schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
         requestId: request.requestId,
         ...fields,
       });
+      if (perf !== null) {
+        perf({
+          requestId: request.requestId,
+          requestType: request.type,
+          applyMs: parseStart - applyStart,
+          parseMs: workerNowMs() - parseStart,
+        });
+      }
       return message;
     } catch (error) {
       if (error instanceof HotSeatWorkerRequestError) {

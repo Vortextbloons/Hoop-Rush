@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import type { HavocLineupSlotView } from '@hoop-rush/application/havoc';
-  import PlayerArt from '#lib/components/PlayerArt.svelte';
+  import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
+  import { initialsOf } from '#lib/branding.js';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import HavocMutationList from './HavocMutationList.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
@@ -11,6 +14,18 @@
     title = 'Your starting five',
     compact = false,
   }: { slots: readonly HavocLineupSlotView[]; title?: string; compact?: boolean } = $props();
+  let sharedArt = $state.raw<SharedArt | null>(null);
+  onMount(() => {
+    let active = true;
+    void loadSharedArt()
+      .then((loaded) => {
+        if (active) sharedArt = loaded;
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  });
 </script>
 
 <Panel
@@ -26,16 +41,28 @@
   </header>
   <ul class="lineup-list">
     {#each slots as slot (slot.slot)}
+      {@const face =
+        sharedArt === null
+          ? null
+          : faceEntryFor(sharedArt, {
+              playerId: slot.playerId,
+              franchiseId: slot.franchiseId,
+              seasonKey: slot.seasonKey,
+              playerVersionId: slot.playerVersionId,
+              displayName: slot.displayName,
+            })}
       <li class="lineup-card">
         <div class="lineup-portrait">
-          <PlayerArt
-            compact
-            playerId={slot.playerId}
-            franchiseId={slot.franchiseId}
-            seasonKey={slot.seasonKey}
-            playerVersionId={slot.playerVersionId}
-            displayName={slot.displayName}
-          />
+          {#if sharedArt !== null && face !== null}
+            <PlayerPortrait
+              player={face}
+              manifest={sharedArt.manifest}
+              size="sm"
+              fallbackInitials={initialsOf(slot.displayName)}
+            />
+          {:else}
+            <span class="lineup-initials" aria-hidden="true">{initialsOf(slot.displayName)}</span>
+          {/if}
         </div>
         <div class="lineup-identity">
           <div class="lineup-meta">
@@ -99,15 +126,25 @@
     background: var(--h-ink);
   }
   .lineup-portrait {
+    display: grid;
+    place-items: center;
     width: 56px;
     height: 64px;
     overflow: hidden;
     border-radius: 8px;
     background: var(--h-surface-1);
   }
-  .lineup-portrait :global(.h-player-art) {
+  .lineup-portrait :global(.player-face) {
     width: 100%;
     height: 100%;
+    background: transparent;
+    border-radius: 0;
+  }
+  .lineup-initials {
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 900;
+    opacity: 0.5;
   }
   .lineup-identity {
     min-width: 0;

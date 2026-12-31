@@ -4,19 +4,22 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Card from '#lib/components/ui/Card.svelte';
+  import HotSeatTradeCapLines from './HotSeatTradeCapLines.svelte';
   import HotSeatTradePackage from './HotSeatTradePackage.svelte';
   import {
     gmPersonalityLabel,
     gmPersonalityTone,
     teamIdentityOf,
   } from './hot-seat-presentation.js';
-  import type { TradeAssetLine } from './hot-seat-trade.js';
+  import type { TradeAssetLine, TradeCapLineDisplay } from './hot-seat-trade.js';
 
   let {
     partner,
     seasonKey,
     sent,
     received,
+    capLines = [],
+    scenarioId = undefined,
     partnerPersonality,
     variant,
     best = false,
@@ -31,6 +34,9 @@
     seasonKey: string;
     sent: readonly TradeAssetLine[];
     received: readonly TradeAssetLine[];
+    /** Both teams' payroll before and after, when the caller priced the offer. */
+    capLines?: readonly TradeCapLineDisplay[];
+    scenarioId?: string | undefined;
     partnerPersonality: TradeGmPersonality;
     variant: 'shop' | 'incoming';
     best?: boolean;
@@ -83,6 +89,8 @@
   {/snippet}
 
   <HotSeatTradePackage {sent} {received} />
+
+  <HotSeatTradeCapLines lines={capLines} {scenarioId} />
 
   {#snippet footer()}
     <div class="trade-offer-actions">

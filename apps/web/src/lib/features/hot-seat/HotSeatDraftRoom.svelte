@@ -10,6 +10,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import type { CeremonyDeck } from '#lib/ui/ceremony.svelte.js';
   import HotSeatDraftBoard from './HotSeatDraftBoard.svelte';
   import HotSeatDraftClassShowcase from './HotSeatDraftClassShowcase.svelte';
   import HotSeatLotteryResultsDialog from './HotSeatLotteryResultsDialog.svelte';
@@ -163,6 +164,80 @@
   const totalEntries = $derived(lottery?.totalEntries ?? 14);
   const initialStage = $derived(initialHotSeatDraftStage(lottery, draftBoard));
   const stage = $derived<HotSeatDraftStage>(chosenStage ?? initialStage);
+
+  // Adapter so the shared CeremonyControls drive the worker-paced lottery
+  // without changing engine commands or reveal choreography.
+  const lotteryDeck = $derived.by((): CeremonyDeck => {
+    const entries = Math.max(1, lottery?.totalEntries ?? totalEntries);
+    const revealed = lottery?.revealCount ?? 0;
+    const complete = lotteryComplete;
+    const lastIndex = entries - 1;
+    const index = complete ? lastIndex : Math.min(revealed, lastIndex);
+    const steps = Array.from({ length: entries }, (_, step) => ({
+      id: `lottery-pick-${String(step + 1)}`,
+      label: `Pick #${String(step + 1)}`,
+      holdMs: lotteryRevealHoldMs(step + 1, false),
+    }));
+    return {
+      get index() {
+        return index;
+      },
+      get steps() {
+        return steps;
+      },
+      get total() {
+        return entries;
+      },
+      get current() {
+        return steps[index] ?? null;
+      },
+      get isFirst() {
+        return true;
+      },
+      get isLast() {
+        return complete;
+      },
+      get isFinished() {
+        return complete;
+      },
+      get isPlaying() {
+        return autoRunning && !complete && !prefersReducedMotion();
+      },
+      get reducedMotion() {
+        return prefersReducedMotion();
+      },
+      start() {
+        startLottery();
+      },
+      replay() {
+        startLottery();
+      },
+      reset() {},
+      next() {
+        if (autoRunning) pauseLottery();
+        revealOnePick();
+      },
+      prev() {},
+      goTo(target) {
+        revealToPick(target + 1);
+      },
+      play() {
+        startLottery();
+      },
+      pause() {
+        pauseLottery();
+      },
+      togglePlay() {
+        if (autoRunning) pauseLottery();
+        else startLottery();
+      },
+      skipToRecap() {
+        skipLotteryToResults();
+      },
+      dispose() {},
+      handleKeydown() {},
+    };
+  });
 
   const currentRound = $derived.by(() => {
     if (draftBoard === null || draftBoard.currentPickNumber === null) return null;
@@ -459,6 +534,33 @@
     }
   }
 
+  function pauseLottery(): void {
+    if (!autoRunning) return;
+    autoRunning = false;
+    if (autoTimer !== null) {
+      clearTimeout(autoTimer);
+      autoTimer = null;
+    }
+  }
+
+  function revealToPick(targetPick: number): void {
+    if (skipPending) return;
+    const current = liveLottery;
+    if (current === null || current.fullyRevealed) return;
+    if (drawingPick !== null || controller.busy) {
+      pauseLottery();
+      return;
+    }
+    const entries = targetPick - current.revealCount;
+    if (entries <= 0) return;
+    chosenStage = 'lottery';
+    pauseLottery();
+    void controller.dispatch(
+      { type: 'reveal-hot-seat-lottery', entries },
+      { busyLabel: `Revealing through pick #${String(targetPick)}…` },
+    );
+  }
+
   function skipLotteryToResults(): void {
     if (skipPending) return;
     const current = liveLottery;
@@ -664,9 +766,7 @@
               {revealMode}
               {autoRunning}
               skipping={skipPending}
-              onauto={startLottery}
-              onstep={revealOnePick}
-              onskip={skipLotteryToResults}
+              deck={lotteryDeck}
               onresults={openLotteryResults}
               oncontinue={openProspects}
             />

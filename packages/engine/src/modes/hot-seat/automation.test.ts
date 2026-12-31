@@ -20,11 +20,14 @@ import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../../sim/kernel.ts';
 import {
   applyHotSeatCommand,
+  applyHotSeatStaffAutomation,
   autoCompleteHotSeatOffseason,
   createHotSeatState,
   createSyntheticHotSeatPlayer,
+  defaultHotSeatStartingFive,
   hotSeatAutomationSettingsOf,
   hotSeatOffseasonBoard,
+  hotSeatScheduleForState,
   seasonKeyForYear,
   startHotSeatOffseason,
   type HotSeatCommandEnvironment,
@@ -199,6 +202,23 @@ describe('hot seat run-level staff automation settings', () => {
     const parsed = hotSeatStateSchema.parse(legacy);
     expect(parsed.automation).toBeUndefined();
     expect(hotSeatAutomationSettingsOf(parsed)).toEqual(HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS);
+    const oldPolicy = structuredClone(state);
+    oldPolicy.automation = {
+      offseasonOptions: true,
+      offseasonExtensions: false,
+      offseasonFreeAgency: false,
+      autoCompleteOffseason: false,
+      autoProgression: false,
+      autoNextSeason: false,
+      incomingOffers: 'review',
+      pauseOnLiveOffer: true,
+    } as unknown as HotSeatState['automation'];
+    const parsedOldPolicy = hotSeatStateSchema.parse(oldPolicy);
+    expect(hotSeatAutomationSettingsOf(parsedOldPolicy)).toMatchObject({
+      autoDraft: false,
+      autoRotation: false,
+      autoHealth: false,
+    });
   });
 
   test('set-hot-seat-automation-settings persists the policy and round-trips', () => {
@@ -211,9 +231,15 @@ describe('hot seat run-level staff automation settings', () => {
       autoNextSeason: true,
       incomingOffers: 'decline-unneeded',
       pauseOnLiveOffer: false,
+      autoDraft: true,
+      autoRotation: true,
+      autoHealth: true,
     });
     expect(outcome.result.status).toBe('accepted');
     expect(outcome.result.notes.some((note) => note.includes('never accept trades'))).toBe(true);
+    expect(outcome.result.summary).toContain('rookie draft');
+    expect(outcome.result.summary).toContain('rotation & game plan');
+    expect(outcome.result.summary).toContain('health & rest');
     expect(hotSeatAutomationSettingsOf(outcome.state)).toEqual(
       settings({
         offseasonOptions: true,
@@ -223,6 +249,9 @@ describe('hot seat run-level staff automation settings', () => {
         autoNextSeason: true,
         incomingOffers: 'decline-unneeded',
         pauseOnLiveOffer: false,
+        autoDraft: true,
+        autoRotation: true,
+        autoHealth: true,
       }),
     );
     expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
@@ -324,6 +353,7 @@ describe('hot seat run-level staff automation settings', () => {
       offseasonExtensions: false,
       offseasonFreeAgency: true,
       autoCompleteOffseason: true,
+      pauseOnLiveOffer: false,
     });
     expect(delegated.result.status).toBe('accepted');
     expect(delegated.state.phase).toBe('options-extensions-fa');
@@ -354,6 +384,7 @@ describe('hot seat run-level staff automation settings', () => {
       autoCompleteOffseason: true,
       autoProgression: true,
       autoNextSeason: true,
+      pauseOnLiveOffer: false,
     });
     expect(outcome.result.status).toBe('accepted');
     expect(outcome.state.phase).toBe('regular-season');
@@ -441,5 +472,151 @@ describe('hot seat run-level staff automation settings', () => {
     expect(outcome.result.status).toBe('accepted');
     expect(outcome.state.phase).toBe('next-season-setup');
     expect(outcome.state.seasonYear).toBe(2026);
+  });
+
+  test('auto-draft waits when off, then reveals, drafts, and chains deterministically when on', () => {
+    const offState = buildLeague();
+    offState.phase = 'lottery-and-draft';
+    const off = setSettings(offState, {});
+    expect(off.result.status).toBe('accepted');
+    expect(off.state.phase).toBe('lottery-and-draft');
+    expect(off.state.draft).toBeNull();
+
+    const firstBase = buildLeague();
+    firstBase.phase = 'lottery-and-draft';
+    const secondBase = structuredClone(firstBase);
+    const first = setSettings(firstBase, { autoDraft: true });
+    const second = setSettings(secondBase, { autoDraft: true });
+    for (const outcome of [first, second]) {
+      expect(outcome.result.status).toBe('accepted');
+      expect(outcome.state.phase).toBe('options-extensions-fa');
+      expect(outcome.state.draft?.completed).toBe(true);
+      expect(outcome.state.draft?.picks.length).toBe(outcome.state.draft?.order.length ?? -1);
+      expect(outcome.state.draft?.lotteryRevealCount).toBe(
+        outcome.state.draft?.lottery.reveal.length ?? -1,
+      );
+      expect(outcome.result.summary).toContain('Staff ran the draft');
+      expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+    }
+    expect(first.state.draft).toEqual(second.state.draft);
+
+    const chainedState = buildLeague({ variant: 'franchise' });
+    chainedState.phase = 'lottery-and-draft';
+    const chained = setSettings(chainedState, {
+      autoDraft: true,
+      offseasonOptions: true,
+      offseasonExtensions: true,
+      offseasonFreeAgency: true,
+      autoCompleteOffseason: true,
+      autoProgression: true,
+      autoNextSeason: true,
+      pauseOnLiveOffer: false,
+    });
+    expect(chained.result.status).toBe('accepted');
+    expect(chained.state.phase).toBe('regular-season');
+    expect(chained.state.seasonYear).toBe(2027);
+  });
+
+  test('auto-draft leaves completed/frozen runs untouched', () => {
+    const state = buildLeague();
+    state.phase = 'lottery-and-draft';
+    state.status = 'completed';
+    state.automation = settings({ autoDraft: true });
+    const outcome = applyHotSeatStaffAutomation(state);
+    expect(outcome.notes).toHaveLength(0);
+    expect(state.phase).toBe('lottery-and-draft');
+    expect(state.draft).toBeNull();
+    expect(state.automation.autoDraft).toBe(true);
+  });
+
+  test('auto-rotation leaves manual plans alone when off and syncs deterministically when on', () => {
+    const state = buildLeague();
+    const roster = state.players
+      .filter((player) => player.teamId === state.userTeamId)
+      .sort((left, right) => String(left.playerId).localeCompare(String(right.playerId)));
+    const manualFive = roster.slice(3, 8).map((player) => player.playerId);
+    state.coaching.startingFive = [...manualFive];
+    state.coaching.minuteTargets = Object.fromEntries(
+      roster.map((player, index) => [player.playerId, index < 5 ? 48 : 0]),
+    );
+    const off = setSettings(state, {});
+    expect(off.result.status).toBe('accepted');
+    expect(off.state.coaching.startingFive).toEqual([...manualFive]);
+
+    const first = setSettings(state, { autoRotation: true });
+    const second = setSettings(structuredClone(state), { autoRotation: true });
+    expect(first.result.status).toBe('accepted');
+    expect(first.state.coaching.startingFive).toEqual(defaultHotSeatStartingFive(roster));
+    expect(
+      Object.values(first.state.coaching.minuteTargets ?? {}).reduce(
+        (sum, minutes) => sum + minutes,
+        0,
+      ),
+    ).toBe(240);
+    expect(first.state.coaching.schemeId).toBeDefined();
+    expect(first.state.coaching.prepId).toBeUndefined();
+    expect(first.result.summary).toContain('Staff set the rotation');
+    expect(first.state.coaching).toEqual(second.state.coaching);
+
+    const repeat = setSettings(first.state, { autoRotation: true });
+    expect(repeat.result.notes.some((note) => note.includes('Staff set the rotation'))).toBe(false);
+  });
+
+  test('auto-health waits when off, then lightens load and rests high-fatigue players deterministically', () => {
+    const state = buildLeague();
+    const roster = state.players
+      .filter((player) => player.teamId === state.userTeamId)
+      .sort((left, right) => String(left.playerId).localeCompare(String(right.playerId)));
+    const star = roster[0];
+    if (star === undefined) throw new Error('missing user star');
+    const teamHealth = state.season.health[state.userTeamId];
+    if (teamHealth === undefined) throw new Error('missing user health');
+    teamHealth.trainingLoad = 80;
+    teamHealth.players[star.playerId] = {
+      ...teamHealth.players[star.playerId]!,
+      fatigue: 90,
+    };
+    const nextGame = hotSeatScheduleForState(state).find(
+      (game) =>
+        game.slot > state.season.completedRegularSlots &&
+        (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
+    );
+    if (nextGame === undefined) throw new Error('missing next user game');
+
+    const off = setSettings(state, {});
+    expect(off.result.status).toBe('accepted');
+    expect(off.state.coaching.trainingIntensity).not.toBe('light');
+    expect(off.state.season.health[state.userTeamId]?.players[star.playerId]?.restUntilDay).toBe(
+      null,
+    );
+
+    const first = setSettings(state, { autoHealth: true });
+    const second = setSettings(structuredClone(state), { autoHealth: true });
+    for (const outcome of [first, second]) {
+      expect(outcome.result.status).toBe('accepted');
+      expect(outcome.state.coaching.trainingIntensity).toBe('light');
+      expect(
+        outcome.state.season.health[state.userTeamId]?.players[star.playerId]?.restUntilDay,
+      ).toBe(nextGame.dayOffset);
+      expect(outcome.result.summary).toContain('Staff scheduled rest');
+      expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+    }
+    expect(first.state.coaching).toEqual(second.state.coaching);
+    expect(first.state.season.health[state.userTeamId]).toEqual(
+      second.state.season.health[state.userTeamId],
+    );
+
+    const calm = buildLeague();
+    const calmHealth = calm.season.health[calm.userTeamId];
+    if (calmHealth === undefined) throw new Error('missing calm health');
+    calmHealth.trainingLoad = 40;
+    const calmOutcome = setSettings(calm, { autoHealth: true });
+    expect(calmOutcome.result.status).toBe('accepted');
+    expect(calmOutcome.state.coaching.trainingIntensity).not.toBe('light');
+    for (const entry of Object.values(
+      calmOutcome.state.season.health[calm.userTeamId]?.players ?? {},
+    )) {
+      expect(entry.restUntilDay).toBeNull();
+    }
   });
 });

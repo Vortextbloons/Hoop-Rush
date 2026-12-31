@@ -170,7 +170,9 @@ export function applyHotSeatCommand(
     return { state, result: rejectionResult(state, command, outcome.rejection) };
   }
   expireHotSeatIncomingOffers(next);
-  const automation = applyHotSeatStaffAutomation(next);
+  const automation = applyHotSeatStaffAutomation(next, {
+    ...(env.historicalCatalog === undefined ? {} : { historicalCatalog: env.historicalCatalog }),
+  });
   next.revision = state.revision + 1;
   next.updatedAtIso = env.nowIso;
   syncHotSeatCoaching(next);

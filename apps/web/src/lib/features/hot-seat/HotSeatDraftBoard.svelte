@@ -1,13 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type {
-    FranchiseId,
-    HotSeatDraftBoardEntry,
-    HotSeatDraftBoardView,
-    HotSeatDraftPickResult,
-    HotSeatState,
-    Position,
-  } from '@hoop-rush/data-contracts';
+  import type { HotSeatDraftBoardView, HotSeatState } from '@hoop-rush/data-contracts';
   import { ArrowRight, BellRing, Check, Eye, Sparkles, Sun } from '@lucide/svelte';
   import { flip } from 'svelte/animate';
   import HotSeatDraftTradeBuilder from './HotSeatDraftTradeBuilder.svelte';
@@ -19,7 +12,26 @@
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import { userTeamOf } from './hot-seat-presentation.js';
-  import { gradeToneOf, ownerAbbrOf, upsideLabelOf } from './hot-seat-presentation-teams.ts';
+  import { gradeToneOf, upsideLabelOf } from './hot-seat-presentation-teams.ts';
+  import {
+    draftSlotForPick,
+    filterDraftProspects,
+    formatCombineValue,
+    portraitDescriptorForPick,
+    portraitIdForEntry,
+    portraitIdForPick,
+    scoreLabel,
+    scoutingLabel,
+    selectDraftProspect,
+    summerInvitesRemainingOf,
+    summerLineByProspectIdOf,
+    teamAbbrOf,
+    udfaSignedCountOf,
+    undraftedEntriesOf,
+    userPickCountOf,
+    userTwoWayCountOf,
+    type PositionFilter,
+  } from './hot-seat-draft-presenter.ts';
   import { flipDurationMs } from './hot-seat-motion.js';
 
   const flipDuration = flipDurationMs();
@@ -36,7 +48,6 @@
 
   const controller = useHotSeatController();
 
-  type PositionFilter = 'ALL' | Position;
   type DraftBoardView = 'board' | 'trades';
 
   const VIEW_OPTIONS: readonly { readonly value: DraftBoardView; readonly label: string }[] = [
@@ -51,50 +62,22 @@
 
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
   const userTeam = $derived(userTeamOf(run));
-  const filteredProspects = $derived.by(() => {
-    const entries = draftBoard.entries;
-    const query = draftSearch.trim().toLowerCase();
-    return entries.filter((entry) => {
-      if (entry.drafted) return false;
-      if (draftPosFilter !== 'ALL' && entry.scouted.primaryPosition !== draftPosFilter) {
-        return false;
-      }
-      if (query !== '' && !entry.scouted.displayName.toLowerCase().includes(query)) return false;
-      return true;
-    });
-  });
+  const filteredProspects = $derived(
+    filterDraftProspects(draftBoard.entries, draftSearch, draftPosFilter),
+  );
 
-  const selectedProspect = $derived.by((): HotSeatDraftBoardEntry | null => {
-    const entries = draftBoard.entries;
-    if (selectedProspectId !== null) {
-      const chosen = entries.find(
-        (entry) => entry.scouted.prospectId === selectedProspectId && !entry.drafted,
-      );
-      if (chosen !== undefined) return chosen;
-    }
-    return filteredProspects[0] ?? null;
-  });
+  const selectedProspect = $derived(
+    selectDraftProspect(draftBoard.entries, selectedProspectId, filteredProspects),
+  );
 
   const workoutIds = $derived(new Set(run.draft?.workoutProspectIds ?? []));
-  const currentSlot = $derived.by(() => {
-    if (draftBoard.currentPickNumber === null) return null;
-    return (
-      draftBoard.order.find((slot) => slot.pickNumber === draftBoard.currentPickNumber) ?? null
-    );
-  });
+  const currentSlot = $derived(draftSlotForPick(draftBoard, draftBoard.currentPickNumber));
   const currentTeam = $derived.by(() => {
     if (currentSlot === null) return null;
     return teamById.get(currentSlot.teamId) ?? null;
   });
-  const nextUserSlot = $derived.by(() => {
-    if (draftBoard.nextUserPickNumber === null) return null;
-    return (
-      draftBoard.order.find((slot) => slot.pickNumber === draftBoard.nextUserPickNumber) ?? null
-    );
-  });
-  const userPickCount = $derived(
-    draftBoard.picks.filter((pick) => pick.teamId === run.userTeamId).length,
-  );
+  const nextUserSlot = $derived(draftSlotForPick(draftBoard, draftBoard.nextUserPickNumber));
+  const userPickCount = $derived(userPickCountOf(draftBoard, run.userTeamId));
 
   const filterOptions: readonly { readonly value: PositionFilter; readonly label: string }[] = [
     { value: 'ALL', label: 'All' },
@@ -104,29 +87,6 @@
     { value: 'PF', label: 'PF' },
     { value: 'C', label: 'C' },
   ];
-
-  function scoutingLabel(scoutingLevel: string, workedOut: boolean): string {
-    if (workedOut || scoutingLevel === 'full-workout') return 'Full workout';
-    if (scoutingLevel === 'unscouted') return 'Unscouted';
-    return 'Basic scouting';
-  }
-
-  function portraitIdForEntry(entry: HotSeatDraftBoardEntry): string {
-    return entry.historicalPlayerId ?? entry.scouted.prospectId;
-  }
-
-  function portraitIdForPick(pick: HotSeatDraftPickResult): string {
-    return pick.historicalPlayerId ?? pick.prospectId;
-  }
-
-  function portraitForPick(pick: HotSeatDraftPickResult) {
-    return draftBoard.entries.find((entry) => entry.scouted.prospectId === pick.prospectId)
-      ?.portrait;
-  }
-
-  function abbrOf(teamId: FranchiseId): string {
-    return ownerAbbrOf(teamId, teamById.get(teamId));
-  }
 
   function dispatchScout(prospectId: string, displayName: string): void {
     void controller.dispatch(
@@ -142,18 +102,11 @@
     );
   }
 
-  const summerInviteCount = $derived(draftBoard.summerLeagueInviteIds?.length ?? 0);
-  const summerInvitesRemaining = $derived(Math.max(0, 10 - summerInviteCount));
-  const udfaSignedCount = $derived(draftBoard.udfaSignedProspectIds?.length ?? 0);
-  const undraftedEntries = $derived(draftBoard.entries.filter((entry) => entry.undrafted));
-  const summerLineByProspectId = $derived(
-    new Map((draftBoard.summerLeagueLines ?? []).map((line) => [line.prospectId, line])),
-  );
-  const userTwoWayCount = $derived(
-    run.players.filter(
-      (player) => player.teamId === run.userTeamId && player.rosterSlot === 'two-way',
-    ).length,
-  );
+  const summerInvitesRemaining = $derived(summerInvitesRemainingOf(draftBoard));
+  const udfaSignedCount = $derived(udfaSignedCountOf(draftBoard));
+  const undraftedEntries = $derived(undraftedEntriesOf(draftBoard.entries));
+  const summerLineByProspectId = $derived(summerLineByProspectIdOf(draftBoard));
+  const userTwoWayCount = $derived(userTwoWayCountOf(run));
 
   function dispatchInvite(prospectId: string, displayName: string): void {
     void controller.dispatch(
@@ -173,16 +126,6 @@
         busyLabel: `Signing UDFA ${displayName}${contractKind === 'two-way' ? ' to a two-way deal' : ''}…`,
       },
     );
-  }
-
-  function formatCombineValue(value: number | null | undefined, suffix = ''): string {
-    if (value === null || value === undefined) return '—';
-    return `${value}${suffix}`;
-  }
-
-  function scoreLabel(score: number | null | undefined): string {
-    if (score === null || score === undefined) return 'Needs workout';
-    return String(score);
   }
 </script>
 
@@ -224,7 +167,7 @@
             <span class="hs-draft-recap-avatar">
               <PlayerPortrait
                 playerId={portraitIdForPick(pick)}
-                descriptor={portraitForPick(pick)}
+                descriptor={portraitDescriptorForPick(draftBoard.entries, pick)}
                 displayName={pick.prospectName}
                 variant="circle"
               />
@@ -233,7 +176,7 @@
               <strong>{pick.prospectName}</strong>
               <span>{pick.primaryPosition} · {pick.scoutedOverall} OVR</span>
             </span>
-            <span class="hs-draft-recap-team">{abbrOf(pick.teamId)}</span>
+            <span class="hs-draft-recap-team">{teamAbbrOf(teamById, pick.teamId)}</span>
           </div>
         {/each}
       </div>
@@ -757,7 +700,7 @@
                     <span class="hs-draft-ticker-avatar">
                       <PlayerPortrait
                         playerId={portraitIdForPick(pick)}
-                        descriptor={portraitForPick(pick)}
+                        descriptor={portraitDescriptorForPick(draftBoard.entries, pick)}
                         displayName={pick.prospectName}
                         variant="circle"
                       />
@@ -766,7 +709,7 @@
                       <strong>{pick.prospectName}</strong>
                       <span>{pick.primaryPosition} · {pick.scoutedOverall} OVR</span>
                     </span>
-                    <span class="hs-draft-ticker-team">{abbrOf(pick.teamId)}</span>
+                    <span class="hs-draft-ticker-team">{teamAbbrOf(teamById, pick.teamId)}</span>
                   </div>
                 {/each}
               </div>

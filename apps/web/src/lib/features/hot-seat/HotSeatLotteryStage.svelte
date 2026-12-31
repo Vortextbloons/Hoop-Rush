@@ -11,16 +11,15 @@
     ArrowRight,
     ArrowUpRight,
     Check,
-    ChevronsRight,
     Clock3,
-    FastForward,
     Minus,
     Sparkles,
-    Ticket,
   } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import CeremonyControls from '#lib/components/screens/CeremonyControls.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
+  import type { CeremonyDeck } from '#lib/ui/ceremony.svelte.js';
   import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
   import { lotteryDrawDurationMs } from './hot-seat-draft-flow.js';
 
@@ -320,9 +319,7 @@
     revealMode = 'initial',
     autoRunning = false,
     skipping = false,
-    onauto,
-    onstep,
-    onskip,
+    deck,
     onresults,
     oncontinue,
   }: {
@@ -334,9 +331,7 @@
     revealMode?: 'initial' | 'single' | 'bulk';
     autoRunning?: boolean;
     skipping?: boolean;
-    onauto: () => void;
-    onstep: () => void;
-    onskip: () => void;
+    deck: CeremonyDeck;
     onresults: () => void;
     oncontinue: () => void;
   } = $props();
@@ -575,37 +570,22 @@
                   : `${revealedCount} of ${total} picks set · ${remaining} left`}
           </span>
         </div>
-        <div class="hs-lot-actions-buttons">
-          {#if drawingPick !== null || autoRunning}
-            <Button
-              tone="secondary"
-              size="md"
-              loading={skipping}
-              disabled={skipping}
-              onclick={onskip}
-            >
-              {#if !skipping}
-                <FastForward size={15} aria-hidden="true" />
-              {/if}
-              Skip to final order
-            </Button>
-          {:else}
-            <Button tone="primary" size="md" disabled={skipping} onclick={onauto}>
-              <ChevronsRight size={16} aria-hidden="true" />
-              {revealedCount === 0 ? 'Run lottery' : 'Resume lottery'}
-            </Button>
-            <Button tone="secondary" size="md" disabled={skipping} onclick={onstep}>
-              <Ticket size={15} aria-hidden="true" />
-              {revealedCount === 0 ? 'Reveal pick #1' : `Reveal pick #${nextPickNumber}`}
-            </Button>
-            <Button tone="ghost" size="md" loading={skipping} disabled={skipping} onclick={onskip}>
-              {#if !skipping}
-                <FastForward size={15} aria-hidden="true" />
-              {/if}
-              Skip to final order
-            </Button>
-          {/if}
-        </div>
+        <CeremonyControls
+          class="hs-lot-ceremony"
+          {deck}
+          showDots={true}
+          showPlayPause={true}
+          showSkip={!skipping}
+          showStatus={skipping}
+          status={skipping ? 'Skipping to final order…' : null}
+          nextLabel={revealedCount === 0 ? 'Reveal pick #1' : `Reveal pick #${nextPickNumber}`}
+          finishLabel="Final order locked"
+          playLabel={revealedCount === 0 ? 'Run lottery' : 'Resume lottery'}
+          pauseLabel="Pause auto-draw"
+          skipLabel="Skip to final order"
+          progressLabel="Lottery progress"
+          aria-label="Lottery controls"
+        />
       {:else}
         <div class="hs-lot-actions-copy">
           <span class="hs-lot-actions-label">Final order locked</span>
@@ -2045,6 +2025,25 @@
     gap: 0.5rem;
   }
 
+  .hs-lot-actions :global(.hs-lot-ceremony) {
+    flex: 1 1 22rem;
+    min-width: 0;
+    max-width: 40rem;
+    --ui-ink: #f5f7fb;
+    --ui-muted: rgb(240 243 249 / 0.66);
+    --ui-line: rgb(255 255 255 / 0.16);
+    --ui-accent: var(--hs-gold);
+    --ui-focus: var(--hs-gold-bright);
+  }
+
+  /* The lottery cannot un-reveal an envelope, so the shared Back control stays out. */
+  .hs-lot-actions
+    :global(
+      .ui-ceremony-controls-row > .ui-ceremony-controls-cluster:first-child > .ui-btn:first-child
+    ) {
+    display: none;
+  }
+
   .hs-lot-done-chip {
     display: inline-flex;
     align-items: center;
@@ -2454,6 +2453,10 @@
     }
     .hs-lot-actions-buttons :global(button) {
       flex: 1 1 auto;
+    }
+    .hs-lot-actions :global(.hs-lot-ceremony) {
+      flex-basis: 100%;
+      max-width: none;
     }
   }
 

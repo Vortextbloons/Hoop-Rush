@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { Handshake, RefreshCcw, Trophy } from '@lucide/svelte';
   import type {
     HavocMultiplayerDraftPick,
@@ -10,7 +11,9 @@
     HavocMultiplayerSeriesMvp,
   } from '@hoop-rush/persistence';
   import HavocMutationList from '#lib/features/havoc/HavocMutationList.svelte';
-  import PlayerArt from '#lib/components/PlayerArt.svelte';
+  import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
+  import { initialsOf } from '#lib/branding.js';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsControls from '#lib/components/basketball/PlayerStatsControls.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import { perGameText, ratioPct, trueShootingPct } from '#lib/format.js';
@@ -68,6 +71,18 @@
   const rows = $derived(havocMultiplayerSeriesRows(series, outputs, localParticipantId));
   const stats = $derived(havocMultiplayerSeriesStats(series, outputs, localParticipantId));
   let statsSide = $state<'home' | 'away'>('home');
+  let sharedArt = $state.raw<SharedArt | null>(null);
+  onMount(() => {
+    let active = true;
+    void loadSharedArt()
+      .then((loaded) => {
+        if (active) sharedArt = loaded;
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  });
   const selectedBoxes = $derived(stats.boxes.filter((box) => box.side === statsSide));
   const mvpStats = $derived(
     stats.boxes
@@ -177,14 +192,29 @@
         >
           {#snippet portrait()}
             {#if mvpPick}
-              <PlayerArt
-                playerId={mvpPick.card.source.playerId}
-                playerVersionId={mvpPick.card.source.playerVersionId}
-                displayName={mvpPick.card.source.displayName}
-                franchiseId={mvpPick.card.source.franchiseId}
-                seasonKey={mvpPick.card.source.seasonKey}
-                fill
-              />
+              {@const source = mvpPick.card.source}
+              {@const face =
+                sharedArt === null
+                  ? null
+                  : faceEntryFor(sharedArt, {
+                      playerId: source.playerId,
+                      playerVersionId: source.playerVersionId,
+                      displayName: source.displayName,
+                      franchiseId: source.franchiseId,
+                      seasonKey: source.seasonKey,
+                    })}
+              {#if sharedArt !== null && face !== null}
+                <PlayerPortrait
+                  player={face}
+                  manifest={sharedArt.manifest}
+                  size="fill"
+                  fallbackInitials={initialsOf(source.displayName)}
+                />
+              {:else}
+                <span class="hm-mvp-initials" aria-hidden="true">
+                  {initialsOf(source.displayName)}
+                </span>
+              {/if}
             {/if}
           {/snippet}
         </MvpCard>
@@ -393,6 +423,16 @@
   .hm-no-mvp {
     font-size: 13px;
     color: var(--h-muted, var(--color-muted-foreground));
+  }
+  .hm-mvp-initials {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 900;
+    opacity: 0.75;
   }
   .hm-games-scroll {
     overflow-x: auto;

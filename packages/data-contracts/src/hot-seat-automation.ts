@@ -29,6 +29,12 @@ export const hotSeatAutomationSettingsSchema = z.object({
   incomingOffers: hotSeatIncomingOfferPolicySchema.default('review'),
   /** Whether live rival offers stop interactive sim batches (default: pause). */
   pauseOnLiveOffer: z.boolean().default(true),
+  /** Staff reveals the lottery and runs the rookie draft, including your picks. */
+  autoDraft: z.boolean().default(false),
+  /** Staff keeps your rotation, minutes, and best-fit system in sync with the roster. */
+  autoRotation: z.boolean().default(false),
+  /** Staff manages training load and rests heavily fatigued players before games. */
+  autoHealth: z.boolean().default(false),
 });
 export type HotSeatAutomationSettings = z.infer<typeof hotSeatAutomationSettingsSchema>;
 
@@ -41,4 +47,7 @@ export const HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS: HotSeatAutomationSettings = {
   autoNextSeason: false,
   incomingOffers: 'review',
   pauseOnLiveOffer: true,
+  autoDraft: false,
+  autoRotation: false,
+  autoHealth: false,
 };

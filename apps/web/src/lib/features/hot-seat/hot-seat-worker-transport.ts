@@ -16,6 +16,7 @@ import type {
 } from '@hoop-rush/application/hot-seat';
 import { resolveAssetUrl } from '#lib/asset-url.js';
 import { newRequestId } from '#lib/ids.js';
+import { isPerfEnabled, recordPerfSample } from '#lib/perf/franchise-perf.js';
 import {
   HOT_SEAT_CATALOG_QUERY_SPECS,
   HOT_SEAT_QUERY_SPECS,
@@ -68,14 +69,21 @@ interface PendingRequest {
   onAbort: (() => void) | null;
   readonly signal: AbortSignal | null;
   timeout: ReturnType<typeof setTimeout> | null;
+  readonly requestType: string;
+  readonly perfStartedAt: number | null;
 }
 
 const DISPOSED_MESSAGE = 'the hot seat worker transport was disposed';
 const CANCELLED_MESSAGE = 'hot seat worker request cancelled';
 
+function nowMs(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
 function defaultWorker(): Worker {
   return new Worker(new URL('../../../workers/hot-seat-worker.ts', import.meta.url), {
     type: 'module',
+    name: isPerfEnabled() ? 'hot-seat-perf' : 'hot-seat',
   });
 }
 
@@ -130,8 +138,11 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   private readonly rewriteCatalogUrl: string;
   private readonly nextRequestId: () => string;
   private readonly timeoutMs: number | null;
+  private readonly perfEnabled = isPerfEnabled();
   private worker: HotSeatWorkerLike | null = null;
   private workerGeneration = 0;
+  private workerStartedAt: number | null = null;
+  private firstResponseRecorded = false;
   private stateTokenCounter = 0;
   private readonly stateTokens = new WeakMap<
     HotSeatState,
@@ -394,7 +405,9 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     const stateFields =
       state === undefined ? {} : this.stateFieldsFor(state, this.workerGeneration);
     const requestId = this.nextRequestId();
-    const request = hotSeatWorkerRequestSchema.parse({
+    const requestType = typeof requestFields.type === 'string' ? requestFields.type : 'unknown';
+    const perf = this.perfEnabled;
+    const rawRequest = {
       schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
       requestId,
       catalogUrl: this.catalogUrl,
@@ -402,8 +415,12 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
       rewriteCatalogUrl: this.rewriteCatalogUrl,
       ...requestFields,
       ...stateFields,
-    });
+    };
+    const parseStart = perf ? nowMs() : 0;
+    const request = hotSeatWorkerRequestSchema.parse(rawRequest);
+    if (perf) recordPerfSample(`fu:worker-request-parse ${requestType}`, nowMs() - parseStart);
     return new Promise<AnyWorkerMessage>((resolve, reject) => {
+      const postedAt = perf ? nowMs() : null;
       const pending: PendingRequest = {
         requestId,
         worker,
@@ -412,6 +429,8 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
         signal,
         onAbort: null,
         timeout: null,
+        requestType,
+        perfStartedAt: postedAt,
       };
       if (signal !== null) {
         pending.onAbort = () => {
@@ -427,6 +446,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
         }, this.timeoutMs);
       }
       this.pending.set(requestId, pending);
+      const postStart = perf ? nowMs() : 0;
       try {
         worker.postMessage(request);
       } catch (error) {
@@ -434,6 +454,8 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
           pending,
           error instanceof Error ? error : new Error('hot seat worker post failed'),
         );
+      } finally {
+        if (perf) recordPerfSample(`fu:worker-post ${requestType}`, nowMs() - postStart);
       }
     });
   }
@@ -460,11 +482,56 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   private ensureWorker(): HotSeatWorkerLike {
     if (this.worker !== null) return this.worker;
     this.workerGeneration += 1;
+    const spawnPerf = this.perfEnabled;
+    const spawnStart = spawnPerf ? nowMs() : 0;
     const worker = this.createWorker();
+    if (spawnPerf) recordPerfSample('fu:worker-spawn', nowMs() - spawnStart);
+    this.workerStartedAt = spawnPerf ? spawnStart : null;
+    this.firstResponseRecorded = false;
     this.worker = worker;
     worker.onmessage = (event) => {
       if (this.worker !== worker) return;
+      const rawData = event.data as { type?: unknown; requestId?: unknown } | null;
+      if (typeof rawData === 'object' && rawData !== null && rawData.type === 'hot-seat-perf') {
+        if (this.perfEnabled) {
+          const report = rawData as {
+            requestType?: unknown;
+            applyMs?: unknown;
+            parseMs?: unknown;
+          };
+          const reportType =
+            typeof report.requestType === 'string' ? report.requestType : 'unknown';
+          if (typeof report.applyMs === 'number' && Number.isFinite(report.applyMs)) {
+            recordPerfSample(`fu:worker-apply ${reportType}`, report.applyMs);
+          }
+          if (typeof report.parseMs === 'number' && Number.isFinite(report.parseMs)) {
+            recordPerfSample(`fu:worker-parse ${reportType}`, report.parseMs);
+          }
+        }
+        return;
+      }
+      const perfActive = this.perfEnabled;
+      const perfNow = perfActive ? nowMs() : 0;
+      if (this.workerStartedAt !== null && !this.firstResponseRecorded) {
+        this.firstResponseRecorded = true;
+        recordPerfSample('fu:worker-cold-first', perfNow - this.workerStartedAt);
+      }
+      const pendingForTiming =
+        typeof rawData === 'object' && rawData !== null && typeof rawData.requestId === 'string'
+          ? this.pending.get(rawData.requestId)
+          : undefined;
+      if (pendingForTiming?.perfStartedAt != null) {
+        recordPerfSample(
+          `fu:worker-roundtrip ${pendingForTiming.requestType}`,
+          perfNow - pendingForTiming.perfStartedAt,
+        );
+      }
+      const responseType = pendingForTiming?.requestType ?? 'unknown';
+      const parseStart = perfActive ? nowMs() : 0;
       const parsed = hotSeatWorkerMessageSchema.safeParse(event.data);
+      if (perfActive) {
+        recordPerfSample(`fu:worker-response-parse ${responseType}`, nowMs() - parseStart);
+      }
       if (!parsed.success) {
         this.failAll(worker, new Error('the hot seat worker sent an unrecognised message'));
         return;

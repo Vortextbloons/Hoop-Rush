@@ -6,6 +6,12 @@ import {
   type HotSeatRngPort,
 } from '@hoop-rush/application/hot-seat';
 import { randomBytes, randomUUID } from '#lib/ids.js';
+import {
+  isPerfEnabled,
+  recordPerfSample,
+  recordPerfSavedState,
+  recordPerfSeasonSample,
+} from '#lib/perf/franchise-perf.js';
 import { getPersistence } from '#lib/persistence.js';
 import {
   HotSeatWorkerTransport,
@@ -58,15 +64,60 @@ export function createBrowserHotSeatSession(
       ...(options.catalogUrl === undefined ? {} : { catalogUrl: options.catalogUrl }),
       ...(options.manifestUrl === undefined ? {} : { manifestUrl: options.manifestUrl }),
     } satisfies HotSeatWorkerTransportOptions);
+  const repository = options.repository ?? getPersistence().hotSeatRepository;
+  const perfEnabled = isPerfEnabled();
+  let detachPersistenceObserver: (() => void) | null = null;
+  if (perfEnabled) {
+    const candidate = repository as unknown as {
+      setPerfObserver?: (observer: {
+        timing(entry: { readonly operation: string; readonly durationMs: number }): void;
+      }) => () => void;
+    };
+    if (typeof candidate.setPerfObserver === 'function') {
+      detachPersistenceObserver = candidate.setPerfObserver({
+        timing: (entry) => {
+          recordPerfSample(`fu:idb-${entry.operation}`, entry.durationMs);
+        },
+      });
+    }
+  }
+  const telemetry = perfEnabled
+    ? {
+        timing: (entry: {
+          readonly phase: string;
+          readonly durationMs: number;
+          readonly seasonKey?: string;
+        }) => {
+          recordPerfSample(`fu:${entry.phase}`, entry.durationMs);
+          if (entry.phase === 'session-dispatch-worker' && entry.seasonKey !== undefined) {
+            recordPerfSeasonSample(entry.seasonKey, 'worker', entry.durationMs);
+          } else if (entry.phase === 'session-dispatch-total' && entry.seasonKey !== undefined) {
+            recordPerfSeasonSample(entry.seasonKey, 'command', entry.durationMs);
+          }
+        },
+        savedState: (entry: {
+          readonly seasonKey: string;
+          readonly bytes: number;
+          readonly writeMs: number;
+        }) => {
+          recordPerfSavedState(entry.seasonKey, entry.bytes);
+          recordPerfSeasonSample(entry.seasonKey, 'save', entry.writeMs);
+        },
+      }
+    : undefined;
   const session = new HotSeatSession({
-    repository: options.repository ?? getPersistence().hotSeatRepository,
+    repository,
     worker: transport,
-    clock: options.clock ?? { nowIso: () => new Date().toISOString() },
+    clock: options.clock ?? {
+      nowIso: () => new Date().toISOString(),
+      nowMs: () => performance.now(),
+    },
     ids: options.ids ?? {
       newRunId: () => randomUUID(),
       newCommandId: () => randomUUID(),
     },
     rng: options.rng ?? { next: cryptoRngFromBytes },
+    ...(telemetry === undefined ? {} : { telemetry }),
   });
   let disposed = false;
   return {
@@ -75,6 +126,8 @@ export function createBrowserHotSeatSession(
     dispose: () => {
       if (disposed) return;
       disposed = true;
+      detachPersistenceObserver?.();
+      detachPersistenceObserver = null;
       transport.dispose();
     },
   };

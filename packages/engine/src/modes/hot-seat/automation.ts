@@ -1,5 +1,6 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
 import { isEarlyExtensionEligible } from '../../offseason/index.ts';
+import { applyHotSeatAutoHealth, applyHotSeatAutoRotation } from './automation-duties.ts';
 import { hotSeatAutomationSettingsOf } from './automation-settings.ts';
 import {
   advanceHotSeatOffseasonStep,
@@ -8,9 +9,15 @@ import {
   startHotSeatOffseason,
 } from './offseason-session.ts';
 import { _toTradePlayer } from './offseason-session-support.ts';
+import {
+  ensureHotSeatDraftStarted,
+  revealHotSeatLottery,
+  runHotSeatDraft,
+} from './phases/draft.ts';
 import { advanceHotSeatProgression } from './phases/progression.ts';
 import { advanceHotSeatNextSeason } from './phases/next-season.ts';
 import { isHistoricalMyNbaRun } from './run-variant.ts';
+import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
 import { autoDeclineIncomingOffers } from './trade-desk.ts';
 import { hotSeatPendingIncomingOffers } from './trade-offers.ts';
 import { compareIds } from './util.ts';
@@ -18,6 +25,10 @@ import { compareIds } from './util.ts';
 export interface HotSeatStaffAutomationOutcome {
   readonly notes: readonly string[];
   readonly declinedOffers: number;
+}
+
+export interface HotSeatStaffAutomationOptions {
+  readonly historicalCatalog?: HotSeatHistoricalCatalog;
 }
 
 const WAVE_LABELS: Readonly<Record<string, string>> = {
@@ -60,7 +71,10 @@ export function hotSeatHasUndecidedExtensionCandidates(
  * season steps. Stops whenever a retained manual duty blocks progress, and
  * never auto-rolls a historical run past its graded season.
  */
-export function applyHotSeatStaffAutomation(state: HotSeatState): HotSeatStaffAutomationOutcome {
+export function applyHotSeatStaffAutomation(
+  state: HotSeatState,
+  options?: HotSeatStaffAutomationOptions,
+): HotSeatStaffAutomationOutcome {
   const notes: string[] = [];
   let declinedOffers = 0;
   let progressed = true;
@@ -74,7 +88,34 @@ export function applyHotSeatStaffAutomation(state: HotSeatState): HotSeatStaffAu
     const declined = autoDeclineIncomingOffers(state);
     if (declined.count > 0) declinedOffers += declined.count;
 
-    if (state.phase === 'options-extensions-fa') {
+    if (state.phase === 'lottery-and-draft') {
+      if (!settings.autoDraft) continue;
+      ensureHotSeatDraftStarted(state);
+      let picksMade = 0;
+      if (state.draft !== null && !state.draft.completed) {
+        if (state.draft.lotteryRevealCount < state.draft.lottery.reveal.length) {
+          revealHotSeatLottery(
+            state,
+            state.draft.lottery.reveal.length - state.draft.lotteryRevealCount,
+          );
+        }
+        picksMade = runHotSeatDraft(state, options?.historicalCatalog).picksMade;
+      }
+      if (state.draft?.completed === true) {
+        state.phase = 'options-extensions-fa';
+        notes.push(
+          picksMade > 0
+            ? `Staff ran the draft (${counted(picksMade, 'pick')}) and opened the offseason.`
+            : 'Staff completed the draft and opened the offseason.',
+        );
+        progressed = true;
+        continue;
+      }
+      if (picksMade > 0) {
+        progressed = true;
+        continue;
+      }
+    } else if (state.phase === 'options-extensions-fa') {
       const wantsOffseasonStart =
         settings.offseasonOptions ||
         settings.offseasonExtensions ||
@@ -138,6 +179,12 @@ export function applyHotSeatStaffAutomation(state: HotSeatState): HotSeatStaffAu
           if (result.completed) {
             notes.push('Staff completed the offseason.');
             const holdForOffer = settings.pauseOnLiveOffer && hasLiveOffseasonOffer(state);
+            console.error('DEBUG', {
+              holdForOffer,
+              phase: state.phase,
+              pause: settings.pauseOnLiveOffer,
+              offers: state.incomingTradeOffers.map((o) => [o.status, o.marketWindow]),
+            });
             if (!holdForOffer && state.phase === 'options-extensions-fa') {
               state.phase = 'progression-and-retirements';
             }
@@ -171,6 +218,16 @@ export function applyHotSeatStaffAutomation(state: HotSeatState): HotSeatStaffAu
         progressed = true;
         continue;
       }
+    }
+  }
+  if (state.status === 'active' || state.status === 'continued') {
+    const settings = hotSeatAutomationSettingsOf(state);
+    if (settings.autoHealth) {
+      notes.push(...applyHotSeatAutoHealth(state).notes);
+    }
+    if (settings.autoRotation) {
+      const rotationNote = applyHotSeatAutoRotation(state);
+      if (rotationNote !== null) notes.push(rotationNote);
     }
   }
   if (declinedOffers > 0) {

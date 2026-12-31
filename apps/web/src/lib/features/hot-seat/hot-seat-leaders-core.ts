@@ -1,0 +1,195 @@
+import type {
+  HotSeatPlayer,
+  HotSeatPlayerSeasonStats,
+  HotSeatState,
+  HotSeatTeam,
+} from '@hoop-rush/data-contracts';
+import { isRookiePlayer, isSophomorePlayer } from './hot-seat-classes.ts';
+import {
+  LEADER_CATEGORIES_BY_SCOPE,
+  type LeaderBoardEntry,
+  type LeaderCategory,
+  type LeaderCategoryMeta,
+  type LeaderScope,
+  type LeaderValueMode,
+} from './hot-seat-leaders-meta.ts';
+
+export const LEADER_BOARD_LIMIT = 10;
+export const QUALIFYING_GAMES_SHARE = 0.55;
+
+export function categoriesForScope(scope: LeaderScope): readonly LeaderCategory[] {
+  return LEADER_CATEGORIES_BY_SCOPE[scope];
+}
+
+export function resolveLeaderCategory(
+  scope: LeaderScope,
+  category: LeaderCategory,
+): LeaderCategory {
+  const options = LEADER_CATEGORIES_BY_SCOPE[scope];
+  return options.includes(category) ? category : (options[0] ?? 'points');
+}
+
+export function fallbackAbbreviation(teamId: string): string {
+  return teamId.slice(0, 3).toUpperCase();
+}
+
+export function teamMaps(state: HotSeatState): {
+  readonly playerById: ReadonlyMap<string, HotSeatPlayer>;
+  readonly teamById: ReadonlyMap<string, HotSeatTeam>;
+} {
+  return {
+    playerById: new Map(state.players.map((player) => [player.playerId, player])),
+    teamById: new Map(state.teams.map((team) => [team.teamId, team])),
+  };
+}
+
+export function minimumAttemptsFor(category: LeaderCategory, maxGames: number): number | null {
+  if (category === 'fgPct') return Math.max(10, Math.round(maxGames * 1.5));
+  if (category === 'tpPct') return Math.max(5, Math.round(maxGames * 0.5));
+  if (category === 'ftPct') return Math.max(5, Math.round(maxGames * 0.5));
+  return null;
+}
+
+export function attemptsLabel(category: LeaderCategory): string | null {
+  if (category === 'fgPct') return 'FGA';
+  if (category === 'tpPct') return '3PA';
+  if (category === 'ftPct') return 'FTA';
+  return null;
+}
+
+export function meetsAttemptMinimum(
+  row: HotSeatPlayerSeasonStats,
+  category: LeaderCategory,
+  minimum: number | null,
+): boolean {
+  if (minimum === null) return true;
+  if (category === 'fgPct') return row.fga >= minimum;
+  if (category === 'tpPct') return row.tpa >= minimum;
+  if (category === 'ftPct') return row.fta >= minimum;
+  return true;
+}
+
+function efficiencyOf(row: HotSeatPlayerSeasonStats): number {
+  return (
+    row.points +
+    row.rebounds +
+    row.assists +
+    row.steals +
+    row.blocks -
+    (row.fga - row.fgm) -
+    (row.fta - row.ftm) -
+    row.turnovers
+  );
+}
+
+export function playerMetricTotal(
+  row: HotSeatPlayerSeasonStats,
+  category: LeaderCategory,
+): number | null {
+  switch (category) {
+    case 'points':
+      return row.points;
+    case 'rebounds':
+      return row.rebounds;
+    case 'assists':
+      return row.assists;
+    case 'steals':
+      return row.steals;
+    case 'blocks':
+      return row.blocks;
+    case 'threes':
+      return row.tpm;
+    case 'fgPct':
+      return row.fga > 0 ? row.fgm / row.fga : null;
+    case 'tpPct':
+      return row.tpa > 0 ? row.tpm / row.tpa : null;
+    case 'ftPct':
+      return row.fta > 0 ? row.ftm / row.fta : null;
+    case 'efficiency':
+      return efficiencyOf(row);
+    default:
+      return null;
+  }
+}
+
+export interface LeaderDraft {
+  readonly key: string;
+  readonly primaryId: string;
+  readonly displayName: string;
+  readonly teamId: string;
+  readonly teamAbbreviation: string;
+  readonly teamName: string;
+  readonly gamesPlayed: number | null;
+  readonly detail: string;
+  readonly value: number;
+  readonly displayValueOverride?: string;
+  readonly isUserTeam: boolean;
+  readonly player: HotSeatPlayer | null;
+}
+
+export function sortLeaderDrafts(drafts: LeaderDraft[], meta: LeaderCategoryMeta): void {
+  drafts.sort((left, right) => {
+    if (left.value !== right.value) {
+      return meta.lowerIsBetter ? left.value - right.value : right.value - left.value;
+    }
+    const gamesDiff = (right.gamesPlayed ?? 0) - (left.gamesPlayed ?? 0);
+    if (gamesDiff !== 0) return gamesDiff;
+    return left.key.localeCompare(right.key);
+  });
+}
+
+function formatLeaderValue(
+  value: number,
+  meta: LeaderCategoryMeta,
+  mode: LeaderValueMode,
+  scope: LeaderScope,
+): string {
+  if (scope === 'games') return String(Math.max(0, Math.round(value)));
+  if (meta.key.startsWith('game')) return String(Math.max(0, Math.round(value)));
+  if (meta.key === 'impact' || meta.key === 'leap') {
+    return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(1)}`;
+  }
+  if (meta.percentage) return `${(value * 100).toFixed(1)}%`;
+  if (mode === 'totals') return String(Math.round(value));
+  return value.toFixed(1);
+}
+
+function clampPercent(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(100, value));
+}
+
+function barPercentFor(value: number, leaderValue: number, meta: LeaderCategoryMeta): number {
+  if (!Number.isFinite(value)) return 0;
+  if (meta.percentage) return clampPercent(value * 100);
+  if (meta.lowerIsBetter) {
+    if (leaderValue <= 0 || value <= 0) return 100;
+    return clampPercent((leaderValue / value) * 100);
+  }
+  if (leaderValue <= 0) return value > 0 ? 100 : 0;
+  return clampPercent((value / leaderValue) * 100);
+}
+
+export function finalizeEntries(
+  drafts: readonly LeaderDraft[],
+  meta: LeaderCategoryMeta,
+  mode: LeaderValueMode,
+  scope: LeaderScope,
+): readonly LeaderBoardEntry[] {
+  const leaderValue = drafts[0]?.value ?? 0;
+  return drafts.map((draft, index) => ({
+    ...draft,
+    rank: index + 1,
+    displayValue: draft.displayValueOverride ?? formatLeaderValue(draft.value, meta, mode, scope),
+    barPercent: barPercentFor(draft.value, leaderValue, meta),
+  }));
+}
+
+export function classFilterForScope(
+  state: HotSeatState,
+  scope: LeaderScope,
+): ((player: HotSeatPlayer) => boolean) | null {
+  if (scope === 'rookies') return isRookiePlayer;
+  if (scope === 'sophomores') return (player) => isSophomorePlayer(player, state.seasonYear);
+  return null;
+}

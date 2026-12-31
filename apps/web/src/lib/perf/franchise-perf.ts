@@ -48,17 +48,72 @@ export interface PerfEnvironmentSnapshot {
   connectionType: string | null;
 }
 
+export interface PerfSizeAggregate {
+  label: string;
+  count: number;
+  minBytes: number;
+  medianBytes: number;
+  maxBytes: number;
+  lastBytes: number;
+}
+
+export interface PerfBytePoint {
+  sequence: number;
+  recordedAtIso: string;
+  label: string;
+  seasonKey: string | null;
+  bytes: number;
+}
+
+export interface PerfSeasonAggregate {
+  seasonKey: string;
+  commandCount: number;
+  commandMedianMs: number;
+  commandP95Ms: number;
+  commandMaxMs: number;
+  commandLastMs: number;
+  workerMedianMs: number | null;
+  saveMedianMs: number | null;
+  savedStateCount: number;
+  savedBytesFirst: number | null;
+  savedBytesLast: number | null;
+  savedBytesMin: number | null;
+  savedBytesMax: number | null;
+  savedBytesGrowth: number | null;
+}
+
 export interface PerfSnapshot {
   generatedAtIso: string;
   environment: PerfEnvironmentSnapshot;
   samples: PerfSampleAggregate[];
+  /** Byte-size aggregates keyed by label (e.g. saved state size). */
+  sizes: PerfSizeAggregate[];
+  /** Chronological point series for byte-size trend displays. */
+  byteTrend: PerfBytePoint[];
+  /** Per-season rollups for command, worker, save, and saved-state size metrics. */
+  seasons: PerfSeasonAggregate[];
 }
 
+export const PERF_SAVED_STATE_LABEL = 'fu:saved-bytes';
+
 const MAX_SAMPLES_PER_LABEL = 200;
+const MAX_BYTE_POINTS = 120;
+const MAX_SEASON_SAMPLES = 400;
 const SESSION_KEY = 'hoop-rush-perf';
 const LOCAL_KEY = 'hoop-rush-perf';
 
+interface SeasonBucket {
+  readonly commandMs: number[];
+  readonly workerMs: number[];
+  readonly saveMs: number[];
+  readonly savedBytes: number[];
+}
+
 const samplesByLabel = new Map<string, number[]>();
+const sizeSamplesByLabel = new Map<string, number[]>();
+const bytePoints: PerfBytePoint[] = [];
+const seasonBuckets = new Map<string, SeasonBucket>();
+let byteSequence = 0;
 const listeners = new Set<() => void>();
 let enabledOverride: boolean | null = null;
 let longTaskCount = 0;
@@ -105,6 +160,20 @@ export function subscribePerf(listener: () => void): () => void {
   };
 }
 
+function pushCapped<T>(values: T[], value: T, cap: number): void {
+  values.push(value);
+  if (values.length > cap) values.shift();
+}
+
+function seasonBucketFor(seasonKey: string): SeasonBucket {
+  let bucket = seasonBuckets.get(seasonKey);
+  if (bucket === undefined) {
+    bucket = { commandMs: [], workerMs: [], saveMs: [], savedBytes: [] };
+    seasonBuckets.set(seasonKey, bucket);
+  }
+  return bucket;
+}
+
 export function recordPerfSample(label: string, durationMs: number): void {
   if (!isPerfEnabled() || !Number.isFinite(durationMs) || durationMs < 0) return;
   ensureLongTaskObserver();
@@ -113,10 +182,64 @@ export function recordPerfSample(label: string, durationMs: number): void {
   if (existing === undefined) {
     samplesByLabel.set(label, [durationMs]);
   } else {
-    existing.push(durationMs);
-    if (existing.length > MAX_SAMPLES_PER_LABEL) existing.shift();
+    pushCapped(existing, durationMs, MAX_SAMPLES_PER_LABEL);
   }
   notify();
+}
+
+export type PerfSeasonMetric = 'command' | 'worker' | 'save';
+
+/** Records a duration into a season bucket in addition to the global labels. */
+export function recordPerfSeasonSample(
+  seasonKey: string | null | undefined,
+  metric: PerfSeasonMetric,
+  durationMs: number,
+): void {
+  if (!isPerfEnabled() || !Number.isFinite(durationMs) || durationMs < 0) return;
+  if (seasonKey === null || seasonKey === undefined || seasonKey.length === 0) return;
+  const bucket = seasonBucketFor(seasonKey);
+  if (metric === 'command') pushCapped(bucket.commandMs, durationMs, MAX_SEASON_SAMPLES);
+  else if (metric === 'worker') pushCapped(bucket.workerMs, durationMs, MAX_SEASON_SAMPLES);
+  else pushCapped(bucket.saveMs, durationMs, MAX_SEASON_SAMPLES);
+  notify();
+}
+
+/** Records a byte-size sample (no duration) under `label`. */
+export function recordPerfSize(
+  label: string,
+  bytes: number,
+  seasonKey: string | null = null,
+): void {
+  if (!isPerfEnabled() || !Number.isFinite(bytes) || bytes < 0) return;
+  ensureLongTaskObserver();
+  exposeOnWindow();
+  const existing = sizeSamplesByLabel.get(label);
+  if (existing === undefined) {
+    sizeSamplesByLabel.set(label, [bytes]);
+  } else {
+    pushCapped(existing, bytes, MAX_SAMPLES_PER_LABEL);
+  }
+  byteSequence += 1;
+  bytePoints.push({
+    sequence: byteSequence,
+    recordedAtIso: new Date().toISOString(),
+    label,
+    seasonKey,
+    bytes,
+  });
+  if (bytePoints.length > MAX_BYTE_POINTS) bytePoints.shift();
+  notify();
+}
+
+/** Records one persisted save's serialized byte size and season trend point. */
+export function recordPerfSavedState(seasonKey: string | null | undefined, bytes: number): void {
+  if (!isPerfEnabled() || !Number.isFinite(bytes) || bytes < 0) return;
+  const season =
+    seasonKey === null || seasonKey === undefined || seasonKey.length === 0 ? null : seasonKey;
+  if (season !== null) {
+    pushCapped(seasonBucketFor(season).savedBytes, bytes, MAX_SEASON_SAMPLES);
+  }
+  recordPerfSize(PERF_SAVED_STATE_LABEL, bytes, season);
 }
 
 /** Times an async operation and records it under `label` (even on failure). */
@@ -147,6 +270,10 @@ export function startPerfTimer(label: string): () => void {
 
 export function clearPerfSamples(): void {
   samplesByLabel.clear();
+  sizeSamplesByLabel.clear();
+  bytePoints.length = 0;
+  seasonBuckets.clear();
+  byteSequence = 0;
   longTaskCount = 0;
   longTaskMaxMs = 0;
   notify();
@@ -296,9 +423,55 @@ export function getPerfSnapshot(): PerfSnapshot {
     });
   }
   samples.sort((a, b) => b.medianMs - a.medianMs);
+
+  const sizes: PerfSizeAggregate[] = [];
+  for (const [label, values] of sizeSamplesByLabel) {
+    if (values.length === 0) continue;
+    const sorted = [...values].sort((a, b) => a - b);
+    sizes.push({
+      label,
+      count: values.length,
+      minBytes: sorted[0] ?? 0,
+      medianBytes: sorted[Math.floor(sorted.length / 2)] ?? 0,
+      maxBytes: sorted[sorted.length - 1] ?? 0,
+      lastBytes: values[values.length - 1] ?? 0,
+    });
+  }
+  sizes.sort((a, b) => b.lastBytes - a.lastBytes);
+
+  const seasons: PerfSeasonAggregate[] = [];
+  for (const [seasonKey, bucket] of seasonBuckets) {
+    const command = perfStats(bucket.commandMs);
+    const worker = perfStats(bucket.workerMs);
+    const save = perfStats(bucket.saveMs);
+    const sortedBytes = [...bucket.savedBytes].sort((a, b) => a - b);
+    const firstBytes = bucket.savedBytes[0] ?? null;
+    const lastBytes = bucket.savedBytes[bucket.savedBytes.length - 1] ?? null;
+    seasons.push({
+      seasonKey,
+      commandCount: bucket.commandMs.length,
+      commandMedianMs: command.medianMs,
+      commandP95Ms: command.p95Ms,
+      commandMaxMs: command.maxMs,
+      commandLastMs: bucket.commandMs[bucket.commandMs.length - 1] ?? 0,
+      workerMedianMs: bucket.workerMs.length > 0 ? worker.medianMs : null,
+      saveMedianMs: bucket.saveMs.length > 0 ? save.medianMs : null,
+      savedStateCount: bucket.savedBytes.length,
+      savedBytesFirst: firstBytes,
+      savedBytesLast: lastBytes,
+      savedBytesMin: sortedBytes[0] ?? null,
+      savedBytesMax: sortedBytes[sortedBytes.length - 1] ?? null,
+      savedBytesGrowth: firstBytes !== null && lastBytes !== null ? lastBytes - firstBytes : null,
+    });
+  }
+  seasons.sort((a, b) => a.seasonKey.localeCompare(b.seasonKey));
+
   return {
     generatedAtIso: new Date().toISOString(),
     environment: environmentSnapshot(),
     samples,
+    sizes,
+    byteTrend: bytePoints.map((point) => ({ ...point })),
+    seasons,
   };
 }

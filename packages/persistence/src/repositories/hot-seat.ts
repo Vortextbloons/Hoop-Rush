@@ -188,11 +188,36 @@ function viewOf(record: StoredHotSeatScenarioRecord): HotSeatScenarioRecordView 
  * transaction. Scenario best/final records are global and are never cleared
  * by selecting, renaming, or deleting a run slot.
  */
+export interface HotSeatPersistencePerfObserver {
+  timing(entry: { readonly operation: string; readonly durationMs: number }): void;
+}
+
 export class DexieHotSeatRepository {
   private readonly db: HoopRushDatabase;
+  private perfObserver: HotSeatPersistencePerfObserver | null = null;
 
   constructor(db: HoopRushDatabase) {
     this.db = db;
+  }
+
+  /**
+   * Optional diagnostics observer for the browser perf panel. Returns a
+   * cleanup that clears only this observer. Disabled by default.
+   */
+  setPerfObserver(observer: HotSeatPersistencePerfObserver | null): () => void {
+    this.perfObserver = observer;
+    return () => {
+      if (this.perfObserver === observer) this.perfObserver = null;
+    };
+  }
+
+  private nowMs(): number {
+    return typeof performance !== 'undefined' ? performance.now() : Date.now();
+  }
+
+  private recordTiming(operation: string, startedAt: number): void {
+    if (this.perfObserver === null) return;
+    this.perfObserver.timing({ operation, durationMs: this.nowMs() - startedAt });
   }
 
   private parseRunRecord(row: unknown, expectedRunId?: string): StoredHotSeatRun {
@@ -351,23 +376,37 @@ export class DexieHotSeatRepository {
   }
 
   async loadActiveRun(): Promise<HotSeatState | null> {
-    return this.db.transaction('r', [this.db.hotSeatRuns, this.db.hotSeatActive], async () => {
-      const pointerRow = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
-      if (pointerRow === undefined) return null;
-      const pointer = this.parseActiveRecord(pointerRow);
-      const runRow = await this.db.hotSeatRuns.get(pointer.runId);
-      if (runRow === undefined) {
-        throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
-      }
-      return this.parseRunRecord(runRow, pointer.runId).state;
-    });
+    const totalStart = this.perfObserver === null ? 0 : this.nowMs();
+    try {
+      return await this.db.transaction(
+        'r',
+        [this.db.hotSeatRuns, this.db.hotSeatActive],
+        async () => {
+          const pointerRow = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
+          if (pointerRow === undefined) return null;
+          const pointer = this.parseActiveRecord(pointerRow);
+          const runRow = await this.db.hotSeatRuns.get(pointer.runId);
+          if (runRow === undefined) {
+            throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
+          }
+          return this.parseRunRecord(runRow, pointer.runId).state;
+        },
+      );
+    } finally {
+      this.recordTiming('load-active-run', totalStart);
+    }
   }
 
   async loadRun(runId: string): Promise<HotSeatState | null> {
-    const record = await getParsedRecord(this.db.hotSeatRuns, runId, (row) =>
-      this.parseRunRecord(row, runId),
-    );
-    return record?.state ?? null;
+    const totalStart = this.perfObserver === null ? 0 : this.nowMs();
+    try {
+      const record = await getParsedRecord(this.db.hotSeatRuns, runId, (row) =>
+        this.parseRunRecord(row, runId),
+      );
+      return record?.state ?? null;
+    } finally {
+      this.recordTiming('load-run', totalStart);
+    }
   }
 
   /**
@@ -408,82 +447,101 @@ export class DexieHotSeatRepository {
    * slot. Fails with `SaveConflictError` when the run id already exists.
    */
   async createSlot(state: HotSeatState, name: string): Promise<void> {
+    const totalStart = this.perfObserver === null ? 0 : this.nowMs();
+    const parseStart = totalStart;
     const { run, summary } = this.recordsForState(state, name);
-    await this.db.transaction(
-      'rw',
-      [
-        this.db.hotSeatRuns,
-        this.db.hotSeatSlotSummaries,
-        this.db.hotSeatActive,
-        this.db.hotSeatScenarioRecords,
-      ],
-      async () => {
-        const existingRun = await this.db.hotSeatRuns.get(run.runId);
-        if (existingRun !== undefined) {
-          this.parseRunRecord(existingRun, run.runId);
-          throw new SaveConflictError(`a hot seat save with run ${run.runId} already exists`);
-        }
-        const existingSummary = await this.db.hotSeatSlotSummaries.get(run.runId);
-        if (existingSummary !== undefined) {
-          this.parseSummaryRecord(existingSummary, run.runId);
-          throw new SaveConflictError(`a hot seat save with run ${run.runId} already exists`);
-        }
-        await this.db.hotSeatRuns.put(run);
-        await this.db.hotSeatSlotSummaries.put(summary);
-        await this.db.hotSeatActive.put(this.pointerForRun(run.runId));
-        await this.captureFrozenOutcome(run.state);
-      },
-    );
+    this.recordTiming('create-slot-parse', parseStart);
+    const writeStart = this.perfObserver === null ? 0 : this.nowMs();
+    try {
+      await this.db.transaction(
+        'rw',
+        [
+          this.db.hotSeatRuns,
+          this.db.hotSeatSlotSummaries,
+          this.db.hotSeatActive,
+          this.db.hotSeatScenarioRecords,
+        ],
+        async () => {
+          const existingRun = await this.db.hotSeatRuns.get(run.runId);
+          if (existingRun !== undefined) {
+            this.parseRunRecord(existingRun, run.runId);
+            throw new SaveConflictError(`a hot seat save with run ${run.runId} already exists`);
+          }
+          const existingSummary = await this.db.hotSeatSlotSummaries.get(run.runId);
+          if (existingSummary !== undefined) {
+            this.parseSummaryRecord(existingSummary, run.runId);
+            throw new SaveConflictError(`a hot seat save with run ${run.runId} already exists`);
+          }
+          await this.db.hotSeatRuns.put(run);
+          await this.db.hotSeatSlotSummaries.put(summary);
+          await this.db.hotSeatActive.put(this.pointerForRun(run.runId));
+          await this.captureFrozenOutcome(run.state);
+        },
+      );
+    } finally {
+      this.recordTiming('create-slot-write', writeStart);
+      this.recordTiming('create-slot-total', totalStart);
+    }
   }
 
   async saveRun(state: HotSeatState, expectedRevision: number): Promise<void> {
+    const totalStart = this.perfObserver === null ? 0 : this.nowMs();
+    const parseStart = totalStart;
     const validated = hotSeatStateSchema.parse(state);
+    this.recordTiming('save-run-parse', parseStart);
     if (validated.revision !== expectedRevision + 1) {
+      this.recordTiming('save-run-total', totalStart);
       throw new SaveConflictError(
         `hot seat save must advance revision ${String(expectedRevision)} by exactly one (got ${String(validated.revision)})`,
       );
     }
-    await this.db.transaction(
-      'rw',
-      [
-        this.db.hotSeatRuns,
-        this.db.hotSeatSlotSummaries,
-        this.db.hotSeatActive,
-        this.db.hotSeatScenarioRecords,
-      ],
-      async () => {
-        const pointerRow = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
-        if (pointerRow === undefined) {
-          throw new SaveConflictError('no active hot seat run to advance');
-        }
-        const pointer = this.parseActiveRecord(pointerRow);
-        if (pointer.runId !== validated.runId) {
-          throw new SaveConflictError(
-            `hot seat save run ${validated.runId} does not match the active run ${pointer.runId}`,
-          );
-        }
-        const runRow = await this.db.hotSeatRuns.get(validated.runId);
-        if (runRow === undefined) {
-          throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
-        }
-        const existing = this.parseRunRecord(runRow, validated.runId);
-        if (existing.state.revision !== expectedRevision) {
-          throw new SaveStaleError(
-            `hot seat save is stale: expected revision ${String(expectedRevision)}, stored ${String(existing.state.revision)}`,
-            { expected: expectedRevision, actual: existing.state.revision },
-          );
-        }
-        const summaryRow = await this.db.hotSeatSlotSummaries.get(validated.runId);
-        if (summaryRow === undefined) {
-          throw corruptSave(`hot seat slot ${validated.runId} summary is missing`);
-        }
-        const existingSummary = this.parseSummaryRecord(summaryRow, validated.runId);
-        const { run, summary } = this.recordsForState(validated, existingSummary.name, true);
-        await this.db.hotSeatRuns.put(run);
-        await this.db.hotSeatSlotSummaries.put(summary);
-        await this.captureFrozenOutcome(run.state);
-      },
-    );
+    const writeStart = this.perfObserver === null ? 0 : this.nowMs();
+    try {
+      await this.db.transaction(
+        'rw',
+        [
+          this.db.hotSeatRuns,
+          this.db.hotSeatSlotSummaries,
+          this.db.hotSeatActive,
+          this.db.hotSeatScenarioRecords,
+        ],
+        async () => {
+          const pointerRow = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
+          if (pointerRow === undefined) {
+            throw new SaveConflictError('no active hot seat run to advance');
+          }
+          const pointer = this.parseActiveRecord(pointerRow);
+          if (pointer.runId !== validated.runId) {
+            throw new SaveConflictError(
+              `hot seat save run ${validated.runId} does not match the active run ${pointer.runId}`,
+            );
+          }
+          const runRow = await this.db.hotSeatRuns.get(validated.runId);
+          if (runRow === undefined) {
+            throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
+          }
+          const existing = this.parseRunRecord(runRow, validated.runId);
+          if (existing.state.revision !== expectedRevision) {
+            throw new SaveStaleError(
+              `hot seat save is stale: expected revision ${String(expectedRevision)}, stored ${String(existing.state.revision)}`,
+              { expected: expectedRevision, actual: existing.state.revision },
+            );
+          }
+          const summaryRow = await this.db.hotSeatSlotSummaries.get(validated.runId);
+          if (summaryRow === undefined) {
+            throw corruptSave(`hot seat slot ${validated.runId} summary is missing`);
+          }
+          const existingSummary = this.parseSummaryRecord(summaryRow, validated.runId);
+          const { run, summary } = this.recordsForState(validated, existingSummary.name, true);
+          await this.db.hotSeatRuns.put(run);
+          await this.db.hotSeatSlotSummaries.put(summary);
+          await this.captureFrozenOutcome(run.state);
+        },
+      );
+    } finally {
+      this.recordTiming('save-run-write', writeStart);
+      this.recordTiming('save-run-total', totalStart);
+    }
   }
 
   /**

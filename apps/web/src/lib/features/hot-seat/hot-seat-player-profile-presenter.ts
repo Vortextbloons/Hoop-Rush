@@ -1,0 +1,238 @@
+import type {
+  HotSeatDevelopmentStats,
+  HotSeatPlayer,
+  HotSeatPlayerSeasonStats,
+  HotSeatState,
+} from '@hoop-rush/data-contracts';
+import { buildHotSeatDevelopmentStats, hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { formatImpact } from '#lib/player-impact.js';
+import { seasonLineOf } from './hot-seat-league.ts';
+import {
+  playerProfileDeltaLabel,
+  previousSeasonKeyOf,
+  type PlayerProfileDevelopment,
+  type PlayerProfileDevelopmentRow,
+  type PlayerProfileRatingGroup,
+} from './hot-seat-player-profile.ts';
+import type {
+  PlayerProfileCareerChart,
+  PlayerProfileChartKey,
+  PlayerProfileChartPoint,
+} from './hot-seat-profile-charts.ts';
+
+export type PlayerProfileDevelopmentView = 'overview' | PlayerProfileChartKey;
+
+export interface PlayerProfileOverviewTile {
+  readonly key: 'two-way' | 'impact' | 'scoring' | 'shooting';
+  readonly label: string;
+  readonly value: string;
+  readonly detail: string;
+  readonly tone: 'positive' | 'negative' | 'neutral';
+  readonly cta: string;
+}
+
+export interface PlayerProfileSeriesTrend {
+  readonly latest: PlayerProfileChartPoint;
+  readonly delta: number | null;
+  readonly first: PlayerProfileChartPoint;
+}
+
+export type PlayerProfilePatienceTone = 'default' | 'positive' | 'warning' | 'negative';
+
+export function playerProfileDemandStageLine(
+  demandStage: HotSeatPlayer['demandStage'],
+): string | null {
+  switch (demandStage) {
+    case 'formal-demand':
+      return 'Formal trade demand — his patience sits in the market band.';
+    case 'press-leak':
+      return 'Press leak — the frustration is going public.';
+    case 'role-pushback':
+      return 'Pushing back on his role and minutes.';
+    case 'grumbling':
+      return 'Grumbling — the mood is sliding.';
+    default:
+      return null;
+  }
+}
+
+export function playerProfilePatienceTone(patience: number | null): PlayerProfilePatienceTone {
+  if (patience === null) return 'default';
+  if (patience >= 65) return 'positive';
+  if (patience >= 45) return 'warning';
+  return 'negative';
+}
+
+export function playerProfileRatingColumnsOf(
+  groups: readonly PlayerProfileRatingGroup[],
+): readonly [readonly PlayerProfileRatingGroup[], readonly PlayerProfileRatingGroup[]] {
+  return [
+    groups.filter((group) => group.key === 'scoring' || group.key === 'defense'),
+    groups.filter(
+      (group) =>
+        group.key === 'playmaking' || group.key === 'rebounding' || group.key === 'athleticism',
+    ),
+  ];
+}
+
+export function playerProfileCurrentDevelopmentStatsOf(
+  state: HotSeatState,
+  playerId: HotSeatPlayer['playerId'],
+  impactRow: {
+    readonly index: number;
+    readonly offense: number;
+    readonly defense: number;
+  } | null,
+): HotSeatDevelopmentStats | null {
+  return buildHotSeatDevelopmentStats(
+    seasonLineOf(hotSeatRegularStatsRows(state), playerId),
+    impactRow,
+  );
+}
+
+export function playerProfilePriorSeasonStatsOf(
+  seasonKey: string,
+  priorRegularStats: readonly HotSeatPlayerSeasonStats[] | undefined,
+  playerId: HotSeatPlayer['playerId'],
+): Map<string, HotSeatDevelopmentStats> {
+  const empty = new Map<string, HotSeatDevelopmentStats>();
+  const priorKey = previousSeasonKeyOf(seasonKey);
+  if (priorKey === null) return empty;
+  const priorLine = priorRegularStats?.find((row) => row.playerId === playerId) ?? null;
+  const snapshot = buildHotSeatDevelopmentStats(priorLine, null);
+  return snapshot === null ? empty : new Map([[priorKey, snapshot]]);
+}
+
+export function playerProfileMentorNameOf(
+  players: readonly Pick<
+    HotSeatPlayer,
+    'teamId' | 'playerId' | 'age' | 'summaryRatings' | 'displayName'
+  >[],
+  player: Pick<HotSeatPlayer, 'teamId' | 'playerId'>,
+): string | null {
+  return (
+    players.find(
+      (entry) =>
+        entry.teamId === player.teamId &&
+        entry.playerId !== player.playerId &&
+        entry.age >= 30 &&
+        entry.summaryRatings.overallRating >= 80,
+    )?.displayName ?? null
+  );
+}
+
+export function playerProfileDetailChartOf(
+  charts: readonly PlayerProfileCareerChart[],
+  view: PlayerProfileDevelopmentView,
+): PlayerProfileCareerChart | null {
+  if (view === 'overview') return null;
+  return charts.find((chart) => chart.key === view) ?? null;
+}
+
+export function playerProfileSeriesTrendOf(
+  chart: PlayerProfileCareerChart | undefined,
+  seriesKey: string,
+): PlayerProfileSeriesTrend | null {
+  if (chart === undefined) return null;
+  const series = chart.series.find((entry) => entry.key === seriesKey) ?? chart.series[0];
+  if (series === undefined) return null;
+  const valid = series.points.filter((point) => point.value !== null);
+  const first = valid[0];
+  const latest = valid.at(-1);
+  if (first === undefined || latest === undefined) return null;
+  const delta =
+    first !== latest && first.value !== null && latest.value !== null
+      ? latest.value - first.value
+      : null;
+  return { latest, delta, first };
+}
+
+export function playerProfileSignedDeltaText(value: number, decimals: number, suffix = ''): string {
+  const sign = value > 0 ? '+' : value < 0 ? '−' : '±';
+  return `${sign}${Math.abs(value).toFixed(decimals)}${suffix}`;
+}
+
+export function playerProfileTrendTone(
+  delta: number | null,
+  neutralBand = 0.05,
+): 'positive' | 'negative' | 'neutral' {
+  if (delta === null) return 'neutral';
+  if (delta > neutralBand) return 'positive';
+  if (delta < -neutralBand) return 'negative';
+  return 'neutral';
+}
+
+export function playerProfileOverviewTilesOf(
+  development: PlayerProfileDevelopment,
+  careerCharts: readonly PlayerProfileCareerChart[],
+): readonly PlayerProfileOverviewTile[] {
+  const impactTrend = playerProfileSeriesTrendOf(
+    careerCharts.find((chart) => chart.key === 'impact'),
+    'impact',
+  );
+  const scoringTrend = playerProfileSeriesTrendOf(
+    careerCharts.find((chart) => chart.key === 'scoring'),
+    'points',
+  );
+  const shootingTrend = playerProfileSeriesTrendOf(
+    careerCharts.find((chart) => chart.key === 'shooting'),
+    'true-shooting',
+  );
+  const latestRow: PlayerProfileDevelopmentRow | undefined = development.rows.at(-1);
+  const overallTone = playerProfileTrendTone(development.totalDelta, 0);
+  const impactTone = playerProfileTrendTone(impactTrend?.delta ?? null);
+  const scoringTone = playerProfileTrendTone(scoringTrend?.delta ?? null);
+  const shootingTone = playerProfileTrendTone(shootingTrend?.delta ?? null);
+  return [
+    {
+      key: 'two-way',
+      label: 'Overall',
+      value: latestRow === undefined ? '—' : String(latestRow.overall),
+      detail:
+        development.totalDelta !== null && development.firstSeasonKey !== null
+          ? `${playerProfileDeltaLabel(development.totalDelta)} since ${development.firstSeasonKey}`
+          : 'Baseline season',
+      tone: overallTone,
+      cta: 'Two-way split',
+    },
+    {
+      key: 'impact',
+      label: 'Impact',
+      value: impactTrend?.latest.display ?? '—',
+      detail:
+        impactTrend === null
+          ? 'No lineup sample yet'
+          : impactTrend.delta !== null
+            ? `${formatImpact(impactTrend.delta)} since ${impactTrend.first.seasonKey}`
+            : `Tracked from ${impactTrend.latest.seasonKey}`,
+      tone: impactTone,
+      cta: 'Open impact chart',
+    },
+    {
+      key: 'scoring',
+      label: 'Scoring',
+      value: scoringTrend?.latest.display ?? '—',
+      detail:
+        scoringTrend === null
+          ? 'No scoring data yet'
+          : scoringTrend.delta !== null
+            ? `PPG · ${playerProfileSignedDeltaText(scoringTrend.delta, 1)} since ${scoringTrend.first.seasonKey}`
+            : `PPG · tracked from ${scoringTrend.latest.seasonKey}`,
+      tone: scoringTone,
+      cta: 'Open scoring chart',
+    },
+    {
+      key: 'shooting',
+      label: 'Shooting',
+      value: shootingTrend?.latest.display ?? '—',
+      detail:
+        shootingTrend === null
+          ? 'No shooting data yet'
+          : shootingTrend.delta !== null
+            ? `TS% · ${playerProfileSignedDeltaText(shootingTrend.delta, 1, ' pts')} since ${shootingTrend.first.seasonKey}`
+            : `TS% · tracked from ${shootingTrend.latest.seasonKey}`,
+      tone: shootingTone,
+      cta: 'Open shooting chart',
+    },
+  ];
+}

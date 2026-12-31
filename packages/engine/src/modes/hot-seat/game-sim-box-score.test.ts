@@ -271,6 +271,46 @@ describe('hot seat user-game box score', () => {
     expect(reloaded.season.games[reloaded.season.games.length - 1]?.lineups).toBeUndefined();
   });
 
+  test('reuses stable sim players but invalidates after rating and mood changes', () => {
+    const state = buildState();
+    const descriptor = (gameId: string, slot: number) => ({
+      gameId,
+      phase: 'regular' as const,
+      slot,
+      round: null,
+      seriesId: null,
+      gameOrdinal: null,
+      dayOffset: slot,
+      homeTeamId: USER_TEAM,
+      awayTeamId: OPP_TEAM,
+    });
+    const context = createEngineContext();
+    simulateHotSeatGame(state, descriptor('stable-1', 1), DEFAULT_ERA_SIM_PROFILE, context);
+    const independent = structuredClone(state);
+    for (const players of [state.players, independent.players]) {
+      for (const player of players) {
+        player.persistedMood = 95;
+        player.detailedRatings.threePoint = Math.max(5, player.detailedRatings.threePoint - 35);
+        player.tendencies.usageRate = Math.min(99, player.tendencies.usageRate + 25);
+      }
+    }
+    state.persistedMorale!.teamChemistry[USER_TEAM] = 15;
+    independent.persistedMorale!.teamChemistry[USER_TEAM] = 15;
+    const cachedResult = simulateHotSeatGame(
+      state,
+      descriptor('stable-2', 2),
+      DEFAULT_ERA_SIM_PROFILE,
+      context,
+    );
+    const independentResult = simulateHotSeatGame(
+      independent,
+      descriptor('stable-2', 2),
+      DEFAULT_ERA_SIM_PROFILE,
+      context,
+    );
+    expect(cachedResult.result).toEqual(independentResult.result);
+  });
+
   test('builds impact rows from recorded user-game lineup pairs', () => {
     const state = buildState();
     simulateHotSeatGame(

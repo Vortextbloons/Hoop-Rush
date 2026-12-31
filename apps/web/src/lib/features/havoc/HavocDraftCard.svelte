@@ -1,7 +1,11 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import type { HavocDraftCard } from '@hoop-rush/data-contracts';
   import { REQUIRED_RATING_KEYS, HAVOC_TENDENCY_FIELDS } from '@hoop-rush/data-contracts';
-  import PlayerArt from '#lib/components/PlayerArt.svelte';
+  import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
+  import { initialsOf } from '#lib/branding.js';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import HavocMutationList from './HavocMutationList.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import {
@@ -39,6 +43,36 @@
       (key) => card.source.profile.tendencies[key] !== card.effective.tendencies[key],
     ),
   );
+  let sharedArt = $state.raw<SharedArt | null>(null);
+  onMount(() => {
+    let active = true;
+    void loadSharedArt()
+      .then((loaded) => {
+        if (active) sharedArt = loaded;
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  });
+  const face = $derived(
+    sharedArt === null
+      ? null
+      : faceEntryFor(sharedArt, {
+          playerId: card.source.playerId,
+          playerVersionId: card.source.playerVersionId,
+          displayName: card.source.displayName,
+          franchiseId: card.source.franchiseId,
+          seasonKey: card.source.seasonKey,
+        }),
+  );
+  const team = $derived(
+    sharedArt === null
+      ? undefined
+      : sharedArt.manifest.modernFranchiseSlots.find(
+          (slot) => slot.franchiseId === (card.source.franchiseId ?? face?.franchiseId),
+        ),
+  );
 </script>
 
 <article
@@ -53,14 +87,31 @@
     />
   </header>
   <div class="h-card-art">
-    <PlayerArt
-      playerId={card.source.playerId}
-      playerVersionId={card.source.playerVersionId}
-      displayName={card.source.displayName}
-      franchiseId={card.source.franchiseId}
-      seasonKey={card.source.seasonKey}
-      large
-    />
+    <div class="h-card-portrait">
+      {#if sharedArt !== null && face !== null}
+        <PlayerPortrait
+          player={face}
+          manifest={sharedArt.manifest}
+          size="xl"
+          fallbackInitials={initialsOf(card.source.displayName)}
+        />
+      {:else}
+        <span class="h-card-initials" aria-hidden="true">
+          {initialsOf(card.source.displayName)}
+        </span>
+      {/if}
+      {#if sharedArt !== null && team !== undefined}
+        <span class="h-card-crest">
+          <TeamLogo
+            manifest={sharedArt.manifest}
+            franchiseId={team.franchiseId}
+            teamExternalId={team.teamExternalId}
+            alt={team.displayName}
+            className="h-5 w-5"
+          />
+        </span>
+      {/if}
+    </div>
   </div>
   <div class="h-card-body">
     <div
@@ -172,3 +223,37 @@
     </Button>
   </div>
 </article>
+
+<style>
+  .h-card-portrait {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 160px;
+  }
+  .h-card-portrait :global(.player-face) {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border-radius: 0;
+  }
+  .h-card-portrait :global(img) {
+    object-fit: contain;
+    transform: none;
+  }
+  .h-card-initials {
+    font-family: var(--font-display);
+    font-size: 3rem;
+    font-weight: 900;
+    opacity: 0.5;
+  }
+  .h-card-crest {
+    position: absolute;
+    right: 16px;
+    bottom: 12px;
+    padding: 3px;
+    background: var(--color-foreground);
+    border-radius: 7px;
+  }
+</style>

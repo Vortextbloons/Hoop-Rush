@@ -6,6 +6,7 @@
     HotSeatPlayer,
     HotSeatState,
     HotSeatTradeCounter,
+    HotSeatTeamTradeEvaluationView,
     HotSeatTradeEvaluationView,
     HotSeatTradeShopTarget,
     PlayerId,
@@ -35,7 +36,6 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Card from '#lib/components/ui/Card.svelte';
   import CardGrid from '#lib/components/ui/CardGrid.svelte';
-  import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -44,51 +44,29 @@
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import HotSeatTradeAssetPicker from './HotSeatTradeAssetPicker.svelte';
   import HotSeatTradeBoard from './HotSeatTradeBoard.svelte';
-  import HotSeatTradePackage from './HotSeatTradePackage.svelte';
   import HotSeatTradePartnerPicker from './HotSeatTradePartnerPicker.svelte';
   import HotSeatShopOffersDialog from './HotSeatShopOffersDialog.svelte';
   import HotSeatIncomingOffersDialog from './HotSeatIncomingOffersDialog.svelte';
+  import HotSeatTradeClosenessBar from './HotSeatTradeClosenessBar.svelte';
+  import HotSeatTradeConfirmDialog from './HotSeatTradeConfirmDialog.svelte';
+  import HotSeatTradeCountersDialog from './HotSeatTradeCountersDialog.svelte';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
-  import {
-    draftAssetTradeValue,
-    hotSeatAutomationSettingsOf,
-    playerTradeValue,
-    toTradeLeagueIndex,
-  } from '@hoop-rush/engine';
+  import { buildHotSeatTradeRoomModel } from './hot-seat-trade-room-model.js';
   import {
     assetShortLabel,
-    capPresentationForState,
     capTierLabel,
     capTierTone,
-    deadlineStatusOf,
     formatMoneyForScenario,
-    formatPlayerStatsShort,
-    frozenAssetIdsOf,
-    teamCapPresentationOf,
     teamColorsOf,
     teamIdentityOf,
-    teamPayrollDollarsOf,
-    userRosterOf,
-    userTeamOf,
   } from './hot-seat-presentation.js';
   import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
-  import { flavorMapOf } from './hot-seat-flavor.js';
   import {
     formatSignedTradeMoney,
-    formatSignedValue,
-    incomingOfferExpiryLabel,
-    liveHotSeatIncomingOffers,
-    sortOffersByValue,
-    sumTradeSalaries,
-    teamRecordsMapOf,
     toggleTradePieceId,
     tradeBlockTagLabel,
-    tradeMarketPulseOf,
-    tradeMarketWindowOf,
     tradeProposalLines,
-    tradeSalaryImpact,
-    tradeVerdictOf,
     type HotSeatTradeRoomView,
   } from './hot-seat-trade.js';
 
@@ -146,173 +124,6 @@
     }
   });
 
-  const scenarioId = $derived(run.header.scenarioId);
-  const flavorByPlayerId = $derived(flavorMapOf(run));
-  const deadline = $derived(deadlineStatusOf(run));
-  const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
-  const frozenAssetIds = $derived(frozenAssetIdsOf(run));
-  const thresholds = $derived({
-    capLineDisplay: capPresentation.lines.capLineDisplay,
-    firstApronDisplay: capPresentation.lines.firstApronDisplay,
-    secondApronDisplay: capPresentation.lines.secondApronDisplay,
-  });
-  const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
-  const playerById = $derived(new Map(run.players.map((p) => [p.playerId, p])));
-  const assetById = $derived(new Map(run.draftAssets.map((a) => [a.pickId, a])));
-  const userTeam = $derived(userTeamOf(run));
-  const userTeamColors = $derived(teamColorsOf(userTeam.teamId));
-  const userRoster = $derived(userRosterOf(run));
-  const userAssets = $derived(
-    run.draftAssets
-      .filter((asset) => asset.ownerTeamId === run.userTeamId)
-      .sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
-  );
-  const firstRoundCount = $derived(userAssets.filter((a) => a.round === 1).length);
-  const secondRoundCount = $derived(userAssets.filter((a) => a.round === 2).length);
-  const partnerTeams = $derived(
-    [...run.teams]
-      .filter((team) => team.teamId !== run.userTeamId)
-      .sort((a, b) => a.displayName.localeCompare(b.displayName)),
-  );
-  const tradeBlock = $derived(controller.tradeBlock);
-  const blockLoading = $derived(controller.queryLoading['tradeBlock'] === true);
-  const blockError = $derived(controller.queryErrors['tradeBlock'] ?? null);
-  const marketWindow = $derived(
-    tradeMarketWindowOf({
-      phase: run.phase,
-      completedRegularSlots: run.season.completedRegularSlots,
-      tradeDeadlineSlot: run.header.tradeDeadlineSlot,
-    }),
-  );
-  const direction = $derived(tradeBlock?.direction ?? null);
-  const pendingOffers = $derived<readonly HotSeatIncomingTradeOffer[]>(
-    liveHotSeatIncomingOffers(run),
-  );
-  const incomingOfferCount = $derived(pendingOffers.length);
-  const offerPolicy = $derived(hotSeatAutomationSettingsOf(run).incomingOffers);
-  const staffDeclinedLog = $derived.by(() =>
-    [...(run.incomingTradeOffers ?? [])]
-      .filter((offer) => offer.status === 'declined' && offer.resolvedBy === 'staff')
-      .reverse()
-      .map((offer) => {
-        const lines = tradeProposalLines(
-          offer.proposal,
-          run.userTeamId,
-          playerById,
-          assetById,
-          abbrOf,
-          scenarioId,
-        );
-        return {
-          offer,
-          sent: lines.sent.map((line) => line.label).join(', ') || 'nothing',
-          received: lines.received.map((line) => line.label).join(', ') || 'nothing',
-        };
-      }),
-  );
-  const openRumors = $derived(
-    [...(run.tradeRumors ?? [])]
-      .filter((rumor) => rumor.status === 'open' && rumor.seasonKey === run.seasonKey)
-      .slice(-8)
-      .reverse(),
-  );
-  const teamRecords = $derived(teamRecordsMapOf(run));
-  const capTierByTeamId = $derived.by(() => {
-    const map = new Map<string, string>();
-    map.set(run.userTeamId, capPresentation.tier);
-    for (const team of run.teams) {
-      if (team.teamId === run.userTeamId) continue;
-      map.set(team.teamId, teamCapPresentationOf(run, team.teamId).tier);
-    }
-    return map;
-  });
-  const hotTeamIds = $derived.by(() => {
-    const ids = new Set<string>();
-    for (const offer of pendingOffers) ids.add(offer.partnerTeamId);
-    for (const rumor of openRumors) {
-      if (rumor.proposal?.sides.some((side) => side.teamId === run.userTeamId)) {
-        for (const side of rumor.proposal.sides) {
-          if (side.teamId !== run.userTeamId) ids.add(side.teamId);
-        }
-      }
-    }
-    return ids;
-  });
-  const statLineByPlayerId = $derived.by(() => {
-    const map = new Map<string, string>();
-    for (const player of run.players) {
-      const text = formatPlayerStatsShort(run, player.playerId);
-      if (text !== '0 GP') {
-        const parts = text.split(' / ');
-        if (parts.length === 3) {
-          map.set(player.playerId, `${parts[0]} PTS · ${parts[1]} REB · ${parts[2]} AST`);
-        } else {
-          map.set(player.playerId, text);
-        }
-      }
-    }
-    return map;
-  });
-  const tradeValues = $derived.by(() => {
-    const playerValues = new Map<string, number>();
-    const assetValues = new Map<string, number>();
-    try {
-      const index = toTradeLeagueIndex(run);
-      for (const player of run.players) {
-        playerValues.set(
-          player.playerId,
-          Math.round(playerTradeValue(index, player.playerId, run.userTeamId)),
-        );
-      }
-      for (const asset of run.draftAssets) {
-        assetValues.set(
-          asset.pickId,
-          Math.round(draftAssetTradeValue(index, asset.pickId, run.userTeamId)),
-        );
-      }
-    } catch {
-      for (const p of tradeBlock?.players ?? []) {
-        playerValues.set(p.playerId, Math.round(p.tradeValue));
-      }
-      for (const a of tradeBlock?.assets ?? []) {
-        assetValues.set(a.assetId, Math.round(a.tradeValue));
-      }
-    }
-    return { playerValues, assetValues };
-  });
-  const playerValueById = $derived(tradeValues.playerValues);
-  const assetValueById = $derived(tradeValues.assetValues);
-  const userPlayerTagsById = $derived(
-    new Map((tradeBlock?.players ?? []).map((player) => [player.playerId as string, player.tags])),
-  );
-  const userAssetTagsById = $derived(
-    new Map((tradeBlock?.assets ?? []).map((asset) => [asset.assetId, asset.tags])),
-  );
-  const marketPulse = $derived(
-    tradeMarketPulseOf({
-      run,
-      pendingOffers,
-      openRumors,
-      records: teamRecords,
-    }),
-  );
-  const topAssets = $derived(
-    [...userRoster]
-      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)
-      .slice(0, 5),
-  );
-  const lockReason = $derived(
-    deadline.open
-      ? null
-      : run.phase === 'regular-season'
-        ? 'Trade deadline passed'
-        : 'Trades locked during this phase',
-  );
-  const tabOptions = $derived([
-    { value: 'builder' as const, label: 'Builder', badge: null },
-    { value: 'shop' as const, label: 'Shop', badge: null },
-  ]);
-
   // Shop state
   let shopKind = $state<'player' | 'draft-asset'>('player');
   let shopTargetId = $state('');
@@ -339,6 +150,8 @@
   let evalBusy = $state(false);
   let evalError = $state<string | null>(null);
   let counters = $state.raw<readonly HotSeatTradeCounter[] | null>(null);
+  let countersKey = $state('');
+  let countersDialogOpen = $state(false);
   let countersBusy = $state(false);
   let countersError = $state<string | null>(null);
   let profilePlayer = $state<HotSeatPlayer | null>(null);
@@ -350,95 +163,117 @@
     readonly confirmLabel?: string;
     readonly offerId?: string;
     readonly action?: 'accept' | 'decline' | 'edit';
+    readonly partnerEvaluation?: HotSeatTeamTradeEvaluationView | null;
   } | null>(null);
 
-  const effectivePartnerId = $derived(
-    partnerId !== '' && partnerId !== run.userTeamId ? partnerId : (partnerTeams[0]?.teamId ?? ''),
-  );
-  const partnerTeam = $derived(teamById.get(effectivePartnerId as FranchiseId) ?? null);
-  const partnerRoster = $derived(
-    [...run.players]
-      .filter((p) => p.teamId === effectivePartnerId)
-      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating),
-  );
-  const partnerAssets = $derived(
-    run.draftAssets
-      .filter((a) => a.ownerTeamId === effectivePartnerId)
-      .sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
-  );
-  const effectiveThirdId = $derived(
-    thirdEnabled && thirdId !== '' && thirdId !== run.userTeamId && thirdId !== effectivePartnerId
-      ? thirdId
-      : '',
-  );
-  const thirdTeam = $derived(
-    effectiveThirdId === '' ? null : (teamById.get(effectiveThirdId as FranchiseId) ?? null),
-  );
-  const thirdRoster = $derived(
-    effectiveThirdId === ''
-      ? []
-      : [...run.players]
-          .filter((p) => p.teamId === effectiveThirdId)
-          .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating),
-  );
-  const thirdAssets = $derived(
-    effectiveThirdId === ''
-      ? []
-      : run.draftAssets
-          .filter((a) => a.ownerTeamId === effectiveThirdId)
-          .sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
-  );
-  const thirdTeamOptions = $derived(
-    partnerTeams.filter((team) => team.teamId !== effectivePartnerId),
-  );
-
-  const effectiveShopTargetId = $derived.by(() => {
-    if (shopKind === 'player') {
-      if (shopTargetId !== '' && userRoster.some((p) => p.playerId === shopTargetId)) {
-        return shopTargetId;
-      }
-      return userRoster[0]?.playerId ?? '';
-    }
-    if (shopTargetId !== '' && userAssets.some((a) => a.pickId === shopTargetId)) {
-      return shopTargetId;
-    }
-    return userAssets[0]?.pickId ?? '';
-  });
-
-  const currentPayrollSim = $derived(capPresentation.payrollDollars);
-  const capSpaceOrApronLabel = $derived.by(() => {
-    const capRoom = capPresentation.lines.capLineDollars - currentPayrollSim;
-    if (capRoom > 0) {
-      return { label: 'Cap space', value: formatMoneyForScenario(capRoom, scenarioId) };
-    }
-    const apronRoom = capPresentation.lines.firstApronDollars - currentPayrollSim;
-    if (apronRoom >= 0) {
-      return { label: 'To 1st apron', value: formatMoneyForScenario(apronRoom, scenarioId) };
-    }
-    const secondRoom = capPresentation.lines.secondApronDollars - currentPayrollSim;
-    return {
-      label: secondRoom >= 0 ? 'To 2nd apron' : 'Over 2nd apron',
-      value: formatMoneyForScenario(Math.abs(secondRoom), scenarioId),
-    };
-  });
-  const partnerPayrollSim = $derived(teamPayrollDollarsOf(run, effectivePartnerId));
-  const salaryOfPlayer = (id: string): number | undefined =>
-    playerById.get(id as PlayerId)?.contract.salaryDollars;
-  const outgoingSalarySim = $derived(sumTradeSalaries(sendPlayerIds, salaryOfPlayer));
-  const incomingSalarySim = $derived(sumTradeSalaries(recvPlayerIds, salaryOfPlayer));
-  const thirdPayrollSim = $derived(teamPayrollDollarsOf(run, effectiveThirdId));
-  const thirdOutgoingSalarySim = $derived(sumTradeSalaries(thirdPlayerIds, salaryOfPlayer));
-  const userIncomingSalarySim = $derived(
-    effectiveThirdId !== '' ? thirdOutgoingSalarySim : incomingSalarySim,
-  );
-  const userSalaryImpact = $derived(
-    tradeSalaryImpact(currentPayrollSim, outgoingSalarySim, userIncomingSalarySim),
-  );
-  const partnerSalaryImpact = $derived(
-    tradeSalaryImpact(partnerPayrollSim, incomingSalarySim, outgoingSalarySim),
-  );
-  const thirdSalaryImpact = $derived(
-    tradeSalaryImpact(thirdPayrollSim, thirdOutgoingSalarySim, incomingSalarySim),
+  const {
+    scenarioId,
+    flavorByPlayerId,
+    deadline,
+    capPresentation,
+    frozenAssetIds,
+    thresholds,
+    teamById,
+    playerById,
+    assetById,
+    userTeam,
+    userTeamColors,
+    userRoster,
+    userAssets,
+    firstRoundCount,
+    secondRoundCount,
+    partnerTeams,
+    tradeBlock,
+    blockLoading,
+    blockError,
+    marketWindow,
+    direction,
+    pendingOffers,
+    incomingOfferCount,
+    offerPolicy,
+    staffDeclinedLog,
+    openRumors,
+    teamRecords,
+    capTierByTeamId,
+    hotTeamIds,
+    statLineByPlayerId,
+    tradeValues,
+    playerValueById,
+    assetValueById,
+    userPlayerTagsById,
+    userAssetTagsById,
+    marketPulse,
+    topAssets,
+    lockReason,
+    tabOptions,
+    effectivePartnerId,
+    partnerTeam,
+    partnerRoster,
+    partnerAssets,
+    effectiveThirdId,
+    thirdTeam,
+    thirdRoster,
+    thirdAssets,
+    thirdTeamOptions,
+    effectiveShopTargetId,
+    currentPayrollSim,
+    capSpaceOrApronLabel,
+    partnerPayrollSim,
+    outgoingSalarySim,
+    incomingSalarySim,
+    thirdPayrollSim,
+    thirdOutgoingSalarySim,
+    userIncomingSalarySim,
+    userSalaryImpact,
+    partnerSalaryImpact,
+    thirdSalaryImpact,
+    hasAnySelection,
+    hasUserSide,
+    hasPartnerSide,
+    hasCompleteSides,
+    activeProposal,
+    proposalFingerprint,
+    currentEval,
+    currentShopOffers,
+    sortedShopOffers,
+    shopOfferViews,
+    shopDeckKey,
+    sortedIncomingOffers,
+    incomingOfferViews,
+    incomingOfferTotal,
+    shopDisabledReason,
+    verdict,
+    deadlinePct,
+    partnerCloseness,
+    otherPartnerCloseness,
+    evalBlockers,
+  } = $derived(
+    buildHotSeatTradeRoomModel({
+      run,
+      capSummary: controller.capSummary,
+      tradeBlock: controller.tradeBlock,
+      queryLoading: controller.queryLoading,
+      queryErrors: controller.queryErrors,
+      busy: controller.busy,
+      partnerId,
+      sendPlayerIds,
+      sendAssetIds,
+      recvPlayerIds,
+      recvAssetIds,
+      thirdId,
+      thirdEnabled,
+      thirdPlayerIds,
+      thirdAssetIds,
+      shopKind,
+      shopTargetId,
+      shopOffers,
+      shopOffersRevision,
+      shoppedLabel,
+      evaluation,
+      evalKey,
+      evalBusy,
+      evalError,
+    }),
   );
 
   let evalTimer: ReturnType<typeof setTimeout> | null = null;
@@ -453,157 +288,6 @@
       evalTimer = null;
     }
   });
-
-  const hasAnySelection = $derived(
-    sendPlayerIds.length +
-      sendAssetIds.length +
-      recvPlayerIds.length +
-      recvAssetIds.length +
-      thirdPlayerIds.length +
-      thirdAssetIds.length >
-      0,
-  );
-  const hasUserSide = $derived(sendPlayerIds.length + sendAssetIds.length > 0);
-  const hasPartnerSide = $derived.by(() => {
-    const partnerHasPieces = recvPlayerIds.length + recvAssetIds.length > 0;
-    if (!partnerHasPieces) return false;
-    if (effectiveThirdId === '') return true;
-    return thirdPlayerIds.length + thirdAssetIds.length > 0;
-  });
-  const hasCompleteSides = $derived(hasUserSide && hasPartnerSide);
-
-  const activeProposal = $derived.by((): TradeProposal | null => {
-    if (effectivePartnerId === '' || !hasAnySelection) return null;
-    const sides: TradeProposal['sides'] = [
-      {
-        teamId: run.userTeamId,
-        playerIds: sendPlayerIds as PlayerId[],
-        assetIds: sendAssetIds,
-      },
-      {
-        teamId: effectivePartnerId as FranchiseId,
-        playerIds: recvPlayerIds as PlayerId[],
-        assetIds: recvAssetIds,
-      },
-    ];
-    if (effectiveThirdId !== '') {
-      sides.push({
-        teamId: effectiveThirdId as FranchiseId,
-        playerIds: thirdPlayerIds as PlayerId[],
-        assetIds: thirdAssetIds,
-      });
-    }
-    return { sides };
-  });
-
-  const proposalFingerprint = $derived(
-    activeProposal === null ? '' : `${run.revision}:${JSON.stringify(activeProposal)}`,
-  );
-  const currentEval = $derived(
-    evaluation !== null && evalKey === proposalFingerprint ? evaluation : null,
-  );
-  const currentShopOffers = $derived(
-    shopOffers !== null && shopOffersRevision === run.revision ? shopOffers : null,
-  );
-  const sortedShopOffers = $derived(
-    currentShopOffers === null ? null : sortOffersByValue(currentShopOffers),
-  );
-  const shopOfferViews = $derived(
-    sortedShopOffers === null
-      ? []
-      : sortedShopOffers.map((offer, index) => {
-          const lines = tradeProposalLines(
-            offer.proposal,
-            run.userTeamId,
-            playerById,
-            assetById,
-            abbrOf,
-            scenarioId,
-          );
-          return {
-            offer,
-            partner: teamById.get(offer.partnerTeamId) ?? null,
-            sent: lines.sent,
-            received: lines.received,
-            partnerPersonality: offer.partnerPersonality,
-            best: index === 0 && sortedShopOffers.length > 1,
-          };
-        }),
-  );
-  const shopDeckKey = $derived(
-    sortedShopOffers === null || sortedShopOffers.length === 0
-      ? ''
-      : `${shoppedLabel}:${sortedShopOffers[0]?.offerId ?? ''}:${sortedShopOffers.length}`,
-  );
-  const sortedIncomingOffers = $derived(sortOffersByValue(tradeBlock?.incomingOffers ?? []));
-  const incomingOfferViews = $derived.by(() => {
-    const liveViews = pendingOffers.map((offer) => {
-      const lines = tradeProposalLines(
-        offer.proposal,
-        run.userTeamId,
-        playerById,
-        assetById,
-        abbrOf,
-        scenarioId,
-      );
-      const partnerTeamRow = teamById.get(offer.partnerTeamId) ?? null;
-      return {
-        offerId: offer.offerId,
-        source: 'live' as const,
-        partner: partnerTeamRow,
-        sent: lines.sent,
-        received: lines.received,
-        partnerPersonality: partnerTeamRow?.gmPersonality ?? 'balanced',
-        best: false,
-        expiryLabel: incomingOfferExpiryLabel(offer),
-        liveOffer: offer,
-        marketOffer: null,
-      };
-    });
-    const marketViews = sortedIncomingOffers.map((offer, index) => {
-      const lines = tradeProposalLines(
-        offer.proposal,
-        run.userTeamId,
-        playerById,
-        assetById,
-        abbrOf,
-        scenarioId,
-      );
-      return {
-        offerId: offer.offerId,
-        source: 'market' as const,
-        partner: teamById.get(offer.partnerTeamId) ?? null,
-        sent: lines.sent,
-        received: lines.received,
-        partnerPersonality: offer.partnerPersonality,
-        best: index === 0 && sortedIncomingOffers.length > 1,
-        expiryLabel: null,
-        liveOffer: null,
-        marketOffer: offer,
-      };
-    });
-    return [...liveViews, ...marketViews];
-  });
-  const incomingOfferTotal = $derived(incomingOfferViews.length);
-  const shopDisabledReason = $derived(
-    lockReason ??
-      (controller.busy
-        ? 'Save in progress'
-        : effectiveShopTargetId === ''
-          ? 'Pick a piece to shop'
-          : null),
-  );
-  const verdict = $derived(
-    tradeVerdictOf({
-      hasUserSide,
-      hasPartnerSide,
-      deadlineOpen: deadline.open,
-      evalBusy,
-      evalError,
-      evaluation: currentEval,
-      busy: controller.busy,
-    }),
-  );
 
   function abbrOf(id: string): string {
     return ownerAbbrOf(id, teamById.get(id as FranchiseId));
@@ -705,6 +389,7 @@
     evalBusy = false;
     countersRequestToken += 1;
     counters = null;
+    countersKey = '';
     countersError = null;
     countersBusy = false;
   }
@@ -790,6 +475,7 @@
     if (userSide === undefined || otherSide === undefined) return;
     shopDialogOpen = false;
     incomingDialogOpen = false;
+    countersDialogOpen = false;
     resetReviewState();
     partnerId = otherSide.teamId;
     sendPlayerIds = [...userSide.playerIds];
@@ -879,6 +565,7 @@
     countersRequestToken += 1;
     countersBusy = false;
     counters = null;
+    countersKey = '';
     countersError = null;
     try {
       const result = await controller.evaluateTrade(activeProposal);
@@ -906,7 +593,10 @@
     try {
       const result = await controller.tradeCounters(activeProposal, 5);
       if (token !== countersRequestToken || fp !== proposalFingerprint) return;
-      if (result !== null) counters = result;
+      if (result !== null) {
+        counters = result;
+        countersKey = fp;
+      }
     } catch (cause) {
       if (token !== countersRequestToken) return;
       countersError = cause instanceof Error ? cause.message : String(cause);
@@ -915,6 +605,11 @@
         countersBusy = false;
       }
     }
+  }
+
+  function openCountersDialog(): void {
+    countersDialogOpen = true;
+    if (countersKey !== proposalFingerprint) void runCounters();
   }
 
   function requestExecuteOffer(offer: TradeOffer): void {
@@ -950,6 +645,7 @@
     pendingProposal = {
       proposal: activeProposal,
       partnerName,
+      partnerEvaluation: currentEval?.partner ?? null,
       summary: legSummaries.join(' · '),
       ...(editing
         ? {
@@ -1051,12 +747,6 @@
       if (pending.action !== 'decline') incomingDialogOpen = false;
     }
   }
-
-  const deadlinePct = $derived(
-    run.phase === 'regular-season'
-      ? Math.min(100, (run.season.completedRegularSlots / run.header.tradeDeadlineSlot) * 100)
-      : 100,
-  );
 </script>
 
 <div class="hs-trade-room hs-grid-safe grid w-full min-w-0 gap-4">
@@ -1423,9 +1113,12 @@
                   tone="secondary"
                   loading={countersBusy}
                   disabled={!hasCompleteSides || !deadline.open || controller.busy}
-                  onclick={() => void runCounters()}
+                  onclick={openCountersDialog}
                 >
                   <Sparkles size={14} aria-hidden="true" /> Ask counters
+                  {#if counters !== null && countersKey === proposalFingerprint}
+                    <span class="counters-count">{counters.length}</span>
+                  {/if}
                 </Button>
                 <Button
                   size="sm"
@@ -1438,6 +1131,31 @@
                 </Button>
               </div>
             </div>
+
+            {#if partnerCloseness !== null && partnerTeam !== null}
+              <HotSeatTradeClosenessBar
+                closeness={partnerCloseness}
+                teamLabel={partnerTeam.abbreviation}
+              />
+            {/if}
+            {#each otherPartnerCloseness as closeness (closeness.teamId)}
+              <HotSeatTradeClosenessBar {closeness} teamLabel={abbrOf(closeness.teamId)} />
+            {/each}
+
+            {#if evalBlockers.length > 0}
+              <ul class="deal-tray-blockers" aria-label="Rule violations and rival vetoes">
+                {#each evalBlockers as blocker (blocker.message)}
+                  <li>
+                    <CircleAlert size={13} aria-hidden="true" />
+                    <span>
+                      {#if blocker.teamId !== null}<strong>{abbrOf(blocker.teamId)}</strong>
+                        ·{/if}
+                      {blocker.message}
+                    </span>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
           </section>
 
           <!-- Quick top-assets strip when starting fresh -->
@@ -1615,93 +1333,6 @@
             onViewPlayer={(player) => (profilePlayer = player)}
           />
 
-          {#if countersError !== null}
-            <Alert tone="danger" title="Counter search failed">
-              {countersError}
-              {#snippet actions()}
-                <Button
-                  size="sm"
-                  tone="secondary"
-                  loading={countersBusy}
-                  disabled={!hasCompleteSides || !deadline.open || controller.busy}
-                  onclick={() => void runCounters()}
-                >
-                  Retry
-                </Button>
-              {/snippet}
-            </Alert>
-          {/if}
-
-          {#if counters !== null}
-            <Panel
-              as="section"
-              padding="md"
-              class="hs-glass hs-enter-fast trade-counters grid min-w-0 gap-2.5"
-            >
-              <div class="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <p class="hs-kicker">Counter-offers ({counters.length})</p>
-                  <h3 class="trade-section-title trade-section-title-sm">
-                    Rival GMs counter the package
-                  </h3>
-                </div>
-                {#if counters.length > 0}
-                  <Badge tone="accent">Load one to keep negotiating</Badge>
-                {/if}
-              </div>
-              {#if counters.length === 0}
-                <p class="m-0 text-sm text-[var(--hs-muted)]">
-                  No automatic legal counter-offers found for this package. Adjust the pieces or ask
-                  again after changing the return.
-                </p>
-              {:else}
-                {#each counters as c (c.counterId)}
-                  {@const counterLines = tradeProposalLines(
-                    c.proposal,
-                    run.userTeamId,
-                    playerById,
-                    assetById,
-                    abbrOf,
-                    scenarioId,
-                  )}
-                  <article class="trade-counter">
-                    <div class="trade-counter-head">
-                      <div class="trade-counter-title">
-                        <Badge tone={c.kind === 'add-sweetener' ? 'accent' : 'neutral'}>
-                          {c.kind === 'add-sweetener' ? 'Add sweetener' : 'Partner package'}
-                        </Badge>
-                        <span
-                          class="trade-counter-net"
-                          data-tone={c.userNetGain >= 0 ? 'good' : 'bad'}
-                        >
-                          You {formatSignedValue(c.userNetGain)}
-                        </span>
-                        <span
-                          class="trade-counter-net"
-                          data-tone={c.partnerNetGain >= 0 ? 'good' : 'bad'}
-                        >
-                          Them {formatSignedValue(c.partnerNetGain)}
-                        </span>
-                      </div>
-                      <Button
-                        size="sm"
-                        tone="secondary"
-                        onclick={() => loadProposalIntoBuilder(c.proposal)}
-                      >
-                        Load into builder
-                      </Button>
-                    </div>
-                    <strong class="trade-counter-summary">{c.summary}</strong>
-                    <HotSeatTradePackage
-                      sent={counterLines.sent}
-                      received={counterLines.received}
-                      compact
-                    />
-                  </article>
-                {/each}
-              {/if}
-            </Panel>
-          {/if}
         </div>
       {:else if view === 'shop'}
         <div class="hs-grid-safe grid min-w-0 gap-4">
@@ -1809,7 +1440,19 @@
   onRefresh={() => void controller.ensureTradeBlock(true)}
 />
 
-<ConfirmDialog
+<HotSeatTradeCountersDialog
+  {run}
+  open={countersDialogOpen}
+  onOpenChange={(open) => (countersDialogOpen = open)}
+  busy={countersBusy}
+  error={countersError}
+  counters={countersKey === proposalFingerprint ? (counters ?? []) : []}
+  onLoad={(counter) => loadProposalIntoBuilder(counter.proposal)}
+  onRetry={() => void runCounters()}
+/>
+
+<HotSeatTradeConfirmDialog
+  {run}
   open={pendingProposal !== null}
   onOpenChange={(open) => {
     if (!open) pendingProposal = null;
@@ -1818,9 +1461,9 @@
   description={pendingProposal?.summary ?? ''}
   confirmLabel={pendingProposal?.confirmLabel ?? 'Execute trade'}
   cancelLabel="Cancel"
-  tone="primary"
-  zLayer="top"
   busy={controller.busy}
+  proposal={pendingProposal?.proposal ?? null}
+  partnerEvaluation={pendingProposal?.partnerEvaluation ?? null}
   onConfirm={() => void confirmExecute()}
 />
 

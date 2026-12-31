@@ -337,7 +337,7 @@ describe('scout report fog', () => {
     expect(report.workEthicTier).toBe('unknown');
     expect(report.combine.verticalInches).toBeNull();
     expect(report.traits).toEqual([]);
-    expect(report.confidenceNote).toContain('Unscouted');
+    expect(report.strengths.length).toBeLessThanOrEqual(2);
   });
 
   test('draft board reports align with prospects', () => {

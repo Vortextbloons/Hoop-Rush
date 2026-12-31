@@ -9,7 +9,6 @@ import type {
 import {
   CAP_RUSH_CONFERENCE_AI_GAMES,
   CAP_RUSH_GAME_COUNT,
-  capRushDraftStateSchema,
   capRushEmptyConferencePostseason,
 } from '@hoop-rush/data-contracts';
 import {
@@ -20,6 +19,7 @@ import {
   type CapRushCommandOutcome,
 } from './command-outcome.ts';
 import { capRushLeagueSlotGames, capRushNextLeagueSlot } from './league-simulation.ts';
+import { parseCapRushPostseasonSlice, parseCapRushSeasonSlice } from './state-slice-parse.ts';
 import { capRushFoldAggregate } from './season.ts';
 export type CapRushSeasonCommand = Extract<
   CapRushCommand,
@@ -124,10 +124,10 @@ function applyAcceptGame(
     leagueGamesAccepted += supplied.length;
   }
   const aggregate = capRushFoldAggregate(state.season.aggregate, command.summary);
-  const nextState = capRushDraftStateSchema.parse({
+  const nextState = {
     ...state,
     revision: state.revision + 1,
-    season: {
+    season: parseCapRushSeasonSlice({
       games: [...state.season.games, command.summary],
       aggregate,
       apronTriggers: {
@@ -136,8 +136,8 @@ function applyAcceptGame(
       },
       completedAt: null,
       ...(state.season.leagueGamesAccepted === undefined ? {} : { leagueGamesAccepted }),
-    },
-  });
+    }),
+  };
   return acceptCapRushCommand(state, command, nextState);
 }
 
@@ -189,14 +189,14 @@ function applyAcceptLeagueGames(
   const supplied = command.leagueGameIds;
   const slotMismatch = validateLeagueSlotGames(state, command, command.slot, expected, supplied);
   if (slotMismatch !== null) return slotMismatch;
-  const nextState = capRushDraftStateSchema.parse({
+  const nextState = {
     ...state,
     revision: state.revision + 1,
-    season: {
+    season: parseCapRushSeasonSlice({
       ...state.season,
       leagueGamesAccepted: accepted + expected.length,
-    },
-  });
+    }),
+  };
   return acceptCapRushCommand(state, command, nextState);
 }
 
@@ -241,13 +241,13 @@ function applyFinalizeSeason(
     return rejectCapRushCommand(state, command, 'phase-mismatch', 'the league schedule is missing');
   }
   const completedAt = environment.nowIso?.() ?? new Date().toISOString();
-  const nextState = capRushDraftStateSchema.parse({
+  const nextState = {
     ...state,
     revision: state.revision + 1,
-    stage: 'postseason',
-    season: { ...state.season, completedAt },
-    postseason: capRushEmptyConferencePostseason(),
-  });
+    stage: 'postseason' as const,
+    season: parseCapRushSeasonSlice({ ...state.season, completedAt }),
+    postseason: parseCapRushPostseasonSlice(capRushEmptyConferencePostseason()),
+  };
   return acceptCapRushCommand(state, command, nextState);
 }
 export function applyCapRushSeasonCommand(

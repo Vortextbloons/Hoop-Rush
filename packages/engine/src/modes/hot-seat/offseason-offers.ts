@@ -116,12 +116,16 @@ export function _generateOfferForTeam(input: {
         teamId,
         contractType,
       });
+    const salaryDollars = roundToHundredThousands(firstYearSalaryDollars);
+    // Degenerate salaries (e.g. a rookie-scale offer against a few dollars of
+    // cap space) skip this offer instead of throwing and aborting the wave.
+    if (salaryDollars <= 0) return null;
     const offer = buildContractOffer({
       offerId: _offerIdFor(wave, teamId, fa.player.playerId, contractType),
       teamId: team.teamId,
       playerId: fa.player.playerId,
       contractType,
-      firstYearSalaryDollars: roundToHundredThousands(firstYearSalaryDollars),
+      firstYearSalaryDollars: salaryDollars,
       years: safeYears,
       option: safeOption,
       raisePercent: maxRaisePercentForContractType(contractType),

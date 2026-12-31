@@ -391,6 +391,7 @@ function generateOfferFromTeam(input: {
         teamId: team.teamId,
         contractType,
       });
+    if (!Number.isInteger(firstYearSalaryDollars) || firstYearSalaryDollars <= 0) return null;
     const offer = buildContractOffer({
       offerId: offerIdFor(wave, team.teamId, fa.player.playerId, contractType),
       teamId: team.teamId,

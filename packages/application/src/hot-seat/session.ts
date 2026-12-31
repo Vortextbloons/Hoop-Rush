@@ -37,12 +37,34 @@ import type {
 } from './ports.ts';
 import { errorMessage } from '../runtime/index.ts';
 
+export interface HotSeatSessionTimingEntry {
+  readonly phase: string;
+  readonly durationMs: number;
+  readonly seasonKey?: string;
+  readonly commandType?: string;
+}
+
+export interface HotSeatSessionSavedStateEntry {
+  readonly seasonKey: string;
+  readonly seasonYear: number;
+  readonly revision: number;
+  readonly bytes: number;
+  readonly writeMs: number;
+}
+
+/** Optional diagnostics sink; never affects session behavior or stored data. */
+export interface HotSeatSessionTelemetry {
+  timing(entry: HotSeatSessionTimingEntry): void;
+  savedState?(entry: HotSeatSessionSavedStateEntry): void;
+}
+
 export interface HotSeatSessionOptions {
   readonly repository: HotSeatRepositoryPort;
   readonly worker: HotSeatWorkerPort;
   readonly clock: HotSeatClockPort;
   readonly ids: HotSeatIdPort;
   readonly rng: HotSeatRngPort;
+  readonly telemetry?: HotSeatSessionTelemetry;
 }
 
 const OUTDATED_SAVE_MESSAGE =
@@ -180,6 +202,7 @@ export class HotSeatSession {
   private readonly clock: HotSeatClockPort;
   private readonly ids: HotSeatIdPort;
   private readonly rng: HotSeatRngPort;
+  private readonly telemetry: HotSeatSessionTelemetry | undefined;
   private state: HotSeatState | null = null;
   private tail: Promise<void> = Promise.resolve();
 
@@ -189,6 +212,47 @@ export class HotSeatSession {
     this.clock = options.clock;
     this.ids = options.ids;
     this.rng = options.rng;
+    this.telemetry = options.telemetry;
+  }
+
+  private nowMs(): number {
+    return this.clock.nowMs?.() ?? 0;
+  }
+
+  private startTiming(): number {
+    return this.telemetry === undefined ? 0 : this.nowMs();
+  }
+
+  private recordTiming(
+    phase: string,
+    startedAt: number,
+    extra: { readonly seasonKey?: string; readonly commandType?: string } = {},
+  ): number {
+    if (this.telemetry === undefined) return 0;
+    const durationMs = this.nowMs() - startedAt;
+    this.telemetry.timing({ phase, durationMs, ...extra });
+    return durationMs;
+  }
+
+  private serializedBytes(state: HotSeatState): number {
+    try {
+      const json = JSON.stringify(state);
+      if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(json).byteLength;
+      return json.length;
+    } catch {
+      return 0;
+    }
+  }
+
+  private recordSavedState(state: HotSeatState, writeMs: number): void {
+    if (this.telemetry?.savedState === undefined) return;
+    this.telemetry.savedState({
+      seasonKey: state.seasonKey,
+      seasonYear: state.seasonYear,
+      revision: state.revision,
+      bytes: this.serializedBytes(state),
+      writeMs,
+    });
   }
 
   getSnapshot(): HotSeatSnapshot {
@@ -197,18 +261,22 @@ export class HotSeatSession {
 
   async loadActive(): Promise<HotSeatSnapshot> {
     return this.enqueue(async () => {
+      const loadStart = this.startTiming();
       let loaded: HotSeatState | null;
       try {
         loaded = await this.repository.loadActiveRun();
       } catch (error) {
         throw storageError(error, 'unknown hot seat storage failure');
       }
+      this.recordTiming('session-load-active', loadStart);
       if (loaded !== null) {
+        const parseStart = this.startTiming();
         try {
           loaded = parseState(loaded);
         } catch {
           throw new HotSeatServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
         }
+        this.recordTiming('session-load-active-parse', parseStart);
       }
       this.state = loaded;
       return { state: loaded };
@@ -236,11 +304,13 @@ export class HotSeatSession {
       const runSeed = this.seedFromRng();
       const nowIso = this.nowIso();
       let created: unknown;
+      const createWorkerStart = this.startTiming();
       try {
         created = await this.worker.createMyNbaRun({ setup: requested, runId, runSeed, nowIso });
       } catch (error) {
         throw workerError(error, 'hot seat worker failed to create the MyNBA run');
       }
+      this.recordTiming('session-create-worker', createWorkerStart);
       let state: HotSeatState;
       try {
         if (typeof created !== 'object' || created === null) {
@@ -251,11 +321,14 @@ export class HotSeatSession {
         throw workerError(error, 'hot seat worker returned an invalid state');
       }
       assertCreatedMyNbaState(state, requested, runId);
+      const createSlotStart = this.startTiming();
       try {
         await this.repository.createSlot(state, label);
       } catch (error) {
         throw slotStorageError(error, 'unknown hot seat storage failure');
       }
+      const createSlotMs = this.recordTiming('session-create-slot', createSlotStart);
+      this.recordSavedState(state, createSlotMs);
       this.state = state;
       return state;
     });
@@ -263,11 +336,13 @@ export class HotSeatSession {
 
   async listSlots(): Promise<MyNbaSaveSummary[]> {
     let raw: MyNbaSaveSummary[];
+    const listStart = this.startTiming();
     try {
       raw = await this.repository.listSlots();
     } catch (error) {
       throw slotStorageError(error, 'unknown hot seat storage failure');
     }
+    this.recordTiming('session-slot-list', listStart);
     if (!Array.isArray(raw)) {
       throw new HotSeatServiceError('storage', 'the saved games list was damaged');
     }
@@ -347,26 +422,32 @@ export class HotSeatSession {
       const requestedId = slotRunId(runId);
       const current = this.state;
       if (current !== null && current.runId === requestedId) return current;
+      const selectStart = this.startTiming();
       try {
         await this.repository.selectSlot(requestedId);
       } catch (error) {
         throw slotStorageError(error, 'that save slot could not be opened');
       }
+      this.recordTiming('session-select-slot', selectStart);
       let loaded: HotSeatState | null;
+      const loadStart = this.startTiming();
       try {
         loaded = await this.repository.loadRun(requestedId);
       } catch (error) {
         throw slotStorageError(error, 'that save slot could not be loaded');
       }
+      this.recordTiming('session-load-run', loadStart);
       if (loaded === null) {
         throw new HotSeatServiceError('storage', 'that save slot could not be found');
       }
+      const parseStart = this.startTiming();
       let parsed: HotSeatState;
       try {
         parsed = parseState(loaded);
       } catch {
         throw new HotSeatServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
       }
+      this.recordTiming('session-load-run-parse', parseStart);
       if (parsed.runId !== requestedId) {
         throw new HotSeatServiceError('storage', 'that save slot could not be opened');
       }
@@ -486,6 +567,7 @@ export class HotSeatSession {
       if (current === null) {
         throw new HotSeatServiceError('no-active-run', 'there is no active hot seat run');
       }
+      const dispatchStart = this.startTiming();
       let command: HotSeatCommand;
       try {
         command = hotSeatCommandSchema.parse({
@@ -501,7 +583,9 @@ export class HotSeatSession {
         );
       }
       const nowIso = this.nowIso();
+      const timingExtra = { seasonKey: current.seasonKey, commandType: command.type };
       let outcome: unknown;
+      const workerStart = this.startTiming();
       try {
         outcome = await this.worker.dispatchCommand({
           state: current,
@@ -511,8 +595,10 @@ export class HotSeatSession {
       } catch (error) {
         throw workerError(error, 'hot seat worker failed to run the command');
       }
+      this.recordTiming('session-dispatch-worker', workerStart, timingExtra);
       let nextState: HotSeatState;
       let result: HotSeatDispatchOutcome['result'];
+      const resultParseStart = this.startTiming();
       try {
         const parsed = outcome as { state: unknown; result: unknown };
         if (typeof parsed.state !== 'object' || parsed.state === null) {
@@ -526,6 +612,7 @@ export class HotSeatSession {
       } catch (error) {
         throw workerError(error, 'hot seat worker returned an invalid outcome');
       }
+      this.recordTiming('session-dispatch-result-parse', resultParseStart, timingExtra);
       if (
         result.commandId !== command.commandId ||
         result.runId !== current.runId ||
@@ -544,6 +631,7 @@ export class HotSeatSession {
           );
         }
         // Rejections change nothing durable: no save, no snapshot adoption.
+        this.recordTiming('session-dispatch-total', dispatchStart, timingExtra);
         return { state: current, result };
       }
       if (
@@ -557,13 +645,18 @@ export class HotSeatSession {
           'hot seat worker accepted the command but returned a mismatched state',
         );
       }
+      const saveStart = this.startTiming();
       try {
         await this.repository.saveRun(nextState, current.revision);
       } catch (error) {
         // The new state is not adopted: snapshot and storage stay on the last
         // durable revision and the caller may retry the same decision.
+        this.recordTiming('session-dispatch-save', saveStart, timingExtra);
         throw storageError(error, 'unknown hot seat storage failure');
       }
+      const saveMs = this.recordTiming('session-dispatch-save', saveStart, timingExtra);
+      this.recordSavedState(nextState, saveMs);
+      this.recordTiming('session-dispatch-total', dispatchStart, timingExtra);
       this.state = nextState;
       return { state: nextState, result };
     });

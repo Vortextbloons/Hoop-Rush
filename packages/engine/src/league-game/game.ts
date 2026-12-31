@@ -92,6 +92,28 @@ export function simulateRecordedFullCourtGame(
   return { result: run.result, tape: run.tape ?? [] };
 }
 
+const profiledPaceCache = new WeakMap<
+  Parameters<typeof fullCourtProfiledPace>[0],
+  Map<number, ReturnType<typeof fullCourtProfiledPace>>
+>();
+
+function cachedFullCourtProfiledPace(
+  profile: Parameters<typeof fullCourtProfiledPace>[0],
+  multiplier: number,
+): ReturnType<typeof fullCourtProfiledPace> {
+  if (multiplier === 1) return profile;
+  let byMultiplier = profiledPaceCache.get(profile);
+  if (byMultiplier === undefined) {
+    byMultiplier = new Map();
+    profiledPaceCache.set(profile, byMultiplier);
+  }
+  const existing = byMultiplier.get(multiplier);
+  if (existing !== undefined) return existing;
+  const created = fullCourtProfiledPace(profile, multiplier);
+  byMultiplier.set(multiplier, created);
+  return created;
+}
+
 export const FULL_COURT_HOME_COURT_MAKE_BONUS = 8_000;
 
 function fullCourtHomeCourtEffects(base: EffectsHook | undefined): EffectsHook {
@@ -166,7 +188,7 @@ export function runFullCourtGame(
   );
   const homeTactics = resolveFullCourtTactics(input.home.tactics);
   const awayTactics = resolveFullCourtTactics(input.away.tactics);
-  const profile = fullCourtProfiledPace(
+  const profile = cachedFullCourtProfiledPace(
     input.profile,
     fullCourtPaceMultiplier([homeTactics, awayTactics]),
   );

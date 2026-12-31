@@ -47,6 +47,11 @@ import {
 } from './lock.ts';
 import { generateCapRushOffer, generateCapRushReplacementOffer } from './offers.ts';
 import { buildCapRushSpinReceipt, capRushPayrollDollars, capRushSpinEligibility } from './spin.ts';
+import {
+  parseCapRushOfferSlice,
+  parseCapRushPickSlice,
+  parseCapRushSpinSlice,
+} from './state-slice-parse.ts';
 export type CapRushDraftCommand = Extract<
   CapRushCommand,
   {
@@ -136,12 +141,12 @@ function applyChoosePosition(
     }
     throw error;
   }
-  const nextState = capRushDraftStateSchema.parse({
+  const nextState = {
     ...state,
     revision: state.revision + 1,
-    stage: 'review-offer',
-    offer,
-  });
+    stage: 'review-offer' as const,
+    offer: parseCapRushOfferSlice(offer),
+  };
   return acceptCapRushCommand(state, command, nextState);
 }
 
@@ -207,12 +212,12 @@ function applyRerollOffer(
     }
     throw error;
   }
-  const nextState = capRushDraftStateSchema.parse({
+  const nextState = {
     ...state,
     revision: state.revision + 1,
-    offer: replacement,
+    offer: parseCapRushOfferSlice(replacement),
     rerollsRemaining: state.rerollsRemaining - 1,
-  });
+  };
   return acceptCapRushCommand(state, command, nextState);
 }
 
@@ -257,18 +262,22 @@ function applySignCard(
           : `signing ${card.source.displayName} leaves no budget-safe completion`,
     );
   }
-  const picks = [...state.picks, { pickOrdinal: state.picks.length, slot: card.slot, card }];
+  const picks = [
+    ...state.picks,
+    parseCapRushPickSlice({ pickOrdinal: state.picks.length, slot: card.slot, card }),
+  ];
   const complete = picks.length === 5;
-  const nextState = capRushDraftStateSchema.parse({
+  const nextState = {
     ...state,
     revision: state.revision + 1,
-    stage: complete ? 'complete' : 'select-position',
+    stage: complete ? ('complete' as const) : ('select-position' as const),
     round: complete ? state.round : state.round + 1,
     offer: null,
     picks,
-    spin:
+    spin: parseCapRushSpinSlice(
       complete && state.variant === 'roulette' ? { status: 'pending' } : { status: 'unavailable' },
-  });
+    ),
+  };
   return acceptCapRushCommand(state, command, nextState);
 }
 
@@ -339,10 +348,10 @@ function applyPurchaseSpin(
     pick,
     ...(environment.rngFactory !== undefined ? { rngFactory: environment.rngFactory } : {}),
   });
-  const nextState = capRushDraftStateSchema.parse({
+  const nextState = {
     ...state,
     revision: state.revision + 1,
-    spin:
+    spin: parseCapRushSpinSlice(
       receipts.length === 0
         ? { status: 'purchased', receipt }
         : {
@@ -350,7 +359,8 @@ function applyPurchaseSpin(
             receipt: receipts[0],
             additionalReceipts: [...receipts.slice(1), receipt],
           },
-  });
+    ),
+  };
   return acceptCapRushCommand(state, command, nextState);
 }
 
@@ -380,11 +390,11 @@ function applySkipSpin(
       `the spin decision is ${state.spin.status}`,
     );
   }
-  const nextState = capRushDraftStateSchema.parse({
+  const nextState = {
     ...state,
     revision: state.revision + 1,
-    spin: { status: 'skipped' },
-  });
+    spin: parseCapRushSpinSlice({ status: 'skipped' }),
+  };
   return acceptCapRushCommand(state, command, nextState);
 }
 
@@ -477,14 +487,14 @@ function applyLockLineup(
     }),
     ...(takeover === undefined ? {} : { takeover }),
   });
-  const nextState = capRushDraftStateSchema.parse({
+  const nextState = {
     ...state,
     revision: state.revision + 1,
-    stage: 'locked',
+    stage: 'locked' as const,
     offer: null,
     locked,
     season: state.season,
-  });
+  };
   return acceptCapRushCommand(state, command, nextState);
 }
 export function applyCapRushDraftCommand(

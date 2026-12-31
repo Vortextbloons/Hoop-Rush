@@ -15,7 +15,10 @@ import type {
 } from './contract.ts';
 import type { ModeClockPort, ModeIdPort, ModeRngPort } from '../runtime/index.ts';
 
-export type HotSeatClockPort = ModeClockPort;
+export interface HotSeatClockPort extends ModeClockPort {
+  /** Optional high-resolution timer for diagnostics; host clock owns the monotonic source. */
+  readonly nowMs?: () => number;
+}
 
 export type HotSeatIdPort = ModeIdPort;
 

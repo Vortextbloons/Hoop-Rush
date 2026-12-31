@@ -12,6 +12,7 @@
   } from '@lucide/svelte';
   import AwardCard from '#lib/components/screens/AwardCard.svelte';
   import ChampionshipClothBanner from '#lib/components/screens/ChampionshipClothBanner.svelte';
+  import MvpCard from '#lib/components/screens/MvpCard.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import ActionRow from '#lib/components/ui/ActionRow.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -24,28 +25,25 @@
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     archiveHonorTeamsOf,
-    collectPostseasonHonors,
     isAllLeagueTeam,
     isAllStarTeam,
     isFinalsMvpAward,
     parseStatChips,
     splitAllStarTeams,
-    teamLookupOf,
   } from './hot-seat-awards.js';
   import { useHotSeatController } from './hot-seat-context.js';
   import {
     capTierLabel,
     formatMoneyForScenario,
-    isGoldGrade,
     playoffFinishLabel,
-    scenarioMetaForId,
     seatStatusLabel,
     seatStatusTone,
-    teamColorsOf,
     teamIdentityOf,
-    titlesWonByUser,
-    userTeamOf,
   } from './hot-seat-presentation.js';
+  import {
+    buildHotSeatReportModel,
+    hotSeatReportAwardTeamMetaOf,
+  } from './hot-seat-report-presenter.js';
 
   let {
     run,
@@ -61,60 +59,41 @@
 
   const controller = useHotSeatController();
 
-  const team = $derived(userTeamOf(run));
-  const scenarioId = $derived(run.header.scenarioId);
-  const meta = $derived(scenarioMetaForId(scenarioId));
-  const shortName = $derived(meta?.shortName ?? team.abbreviation);
-  const startYear = $derived(meta?.startYear ?? run.header.startedSeasonYear);
-  const teamPalette = $derived(teamColorsOf(team.teamId));
-  const reportStyle = $derived(
-    `--hs-report-accent:${teamPalette.primary};--hs-report-accent-2:${teamPalette.secondary};`,
-  );
   const outcome = $derived(controller.outcomeView);
-  const loading = $derived(controller.queryLoading['outcomeView'] === true);
-  const queryError = $derived(controller.queryErrors['outcomeView'] ?? null);
-  const report = $derived(outcome?.reportCard ?? run.frozenOutcome?.reportCard ?? null);
-  const frozen = $derived(outcome?.frozenOutcome ?? run.frozenOutcome);
-  const finalAssessment = $derived(
-    outcome?.finalAssessment ?? run.frozenOutcome?.finalAssessment ?? null,
-  );
-  const isFired = $derived(frozen?.fired === true || run.status === 'fired');
-  const grade = $derived(frozen?.finalGrade ?? report?.grade ?? null);
-  const titles = $derived(titlesWonByUser(run));
-  const goldStamp = $derived(!isFired && isGoldGrade(grade));
-  const canContinue = $derived(outcome?.canContinue === true && run.status !== 'continued');
-  const isContinued = $derived(run.status === 'continued');
-  const finalFinancials = $derived(outcome?.finalFinancials ?? frozen?.finalFinancials ?? null);
-  const finalRoster = $derived(outcome?.finalRoster ?? frozen?.finalRoster ?? []);
-  const teamById = $derived(teamLookupOf(run));
-  const postseasonHonors = $derived(collectPostseasonHonors(run));
-  const finalsMvpRows = $derived(postseasonHonors.filter((row) => row.finalsMvp !== null));
-  const badges = $derived(
-    run.header.stretchBadges.length > 0
-      ? run.header.stretchBadges
-      : run.header.stretchBadge !== null
-        ? [run.header.stretchBadge]
-        : [],
+  const {
+    team,
+    scenarioId,
+    shortName,
+    startYear,
+    reportStyle,
+    loading,
+    queryError,
+    report,
+    frozen,
+    finalAssessment,
+    isFired,
+    grade,
+    titles,
+    goldStamp,
+    canContinue,
+    isContinued,
+    finalFinancials,
+    finalRoster,
+    teamById,
+    postseasonHonors,
+    finalsMvpRows,
+    badges,
+  } = $derived(
+    buildHotSeatReportModel({
+      run,
+      outcome,
+      outcomeLoading: controller.queryLoading['outcomeView'] === true,
+      outcomeError: controller.queryErrors['outcomeView'] ?? null,
+    }),
   );
 
   function awardTeamMeta(teamId: string, fallbackName: string) {
-    const found = teamById.get(teamId);
-    if (found) {
-      return {
-        identity: teamIdentityOf(found),
-        colors: teamColorsOf(found.teamId),
-        name: found.displayName,
-      };
-    }
-    return {
-      identity: {
-        teamId: teamId as typeof team.teamId,
-        abbreviation: teamId.slice(0, 3).toUpperCase(),
-        colors: teamColorsOf(teamId),
-      },
-      colors: teamColorsOf(teamId),
-      name: fallbackName || teamId,
-    };
+    return hotSeatReportAwardTeamMetaOf(teamById, teamId, fallbackName);
   }
 
   async function continuePlay(): Promise<void> {
@@ -301,65 +280,29 @@
               {@const fMeta = awardTeamMeta(fmvp.teamId, fmvp.teamName)}
               {@const chips = parseStatChips(fmvp.statLine, 4)}
               {@const isUserMvp = fmvp.teamId === run.userTeamId}
-              <article
-                class="hs-report-fmvp"
+              <MvpCard
+                class="hs-report-mvp"
+                subtitle={row.championTeamName ?? fMeta.name}
+                label={`${row.seasonKey} Finals MVP`}
+                tone={isUserMvp ? 'primary' : 'default'}
+                name={fmvp.displayName ?? '—'}
+                team={row.championTeamName ?? fMeta.name}
+                stats={chips.map((chip) => ({ value: chip.value, label: chip.label }))}
                 data-user={isUserMvp ? 'true' : undefined}
-                style={`--aw-color:${fMeta.colors.primary};--i:${String(index)};`}
+                style={`--i:${String(index)};`}
               >
-                <div class="min-w-0 grid gap-1.5 content-center">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span
-                      class="hs-gold-seal inline-flex items-center gap-1 rounded-[0.2rem] px-2 py-0.5 text-[0.6875rem] font-bold"
-                    >
-                      <Trophy size={11} aria-hidden="true" />
-                      {row.seasonKey} Finals MVP
-                    </span>
-                    {#if isUserMvp}
-                      <Badge tone="primary">Your franchise</Badge>
-                    {/if}
-                  </div>
-                  <div class="flex items-center gap-1.5 text-xs font-semibold text-[#dfdace]">
-                    <TeamLogo team={fMeta.identity} seasonKey={row.seasonKey} size="xs" />
-                    <span class="truncate">{row.championTeamName ?? fMeta.name}</span>
-                  </div>
-                  <strong
-                    class="font-display text-[clamp(1.65rem,3vw,2.2rem)] leading-[0.9] font-extrabold text-[#fff8e7] uppercase"
-                  >
-                    {fmvp.displayName ?? '—'}
-                  </strong>
-                  {#if chips.length > 0}
-                    <div class="mt-0.5 flex flex-wrap gap-1.5">
-                      {#each chips as chip, ci (ci)}
-                        <span
-                          class="inline-flex items-baseline gap-1 rounded-[0.18rem] border border-[rgb(247_217_137/0.26)] bg-[rgb(9_11_15/0.72)] px-1.5 py-0.5 leading-none"
-                        >
-                          <strong
-                            class="font-display text-base font-extrabold text-[var(--hs-gold-bright)] tabular-nums"
-                          >
-                            {chip.value}
-                          </strong>
-                          {#if chip.label}
-                            <em
-                              class="text-[0.6875rem] font-semibold text-[var(--hs-muted)] not-italic"
-                            >
-                              {chip.label}
-                            </em>
-                          {/if}
-                        </span>
-                      {/each}
-                    </div>
-                  {:else}
-                    <p class="m-0 text-xs text-[var(--hs-muted)]">{fmvp.statLine}</p>
-                  {/if}
-                </div>
-                <div class="hs-report-fmvp-cutout" aria-hidden="true">
+                {#snippet icon()}<Trophy size={18} aria-hidden="true" />{/snippet}
+                {#snippet logo()}
+                  <TeamLogo team={fMeta.identity} seasonKey={row.seasonKey} size="xs" />
+                {/snippet}
+                {#snippet portrait()}
                   <PlayerPortrait
                     playerId={fmvp.playerId ?? ''}
                     displayName={fmvp.displayName ?? 'Finals MVP'}
-                    variant="cutout"
+                    variant="circle"
                   />
-                </div>
-              </article>
+                {/snippet}
+              </MvpCard>
             {/if}
           {/each}
         </div>
@@ -824,31 +767,6 @@
   :global(.hs-report-archive) {
     min-width: 0;
   }
-  .hs-report-fmvp {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    padding: 0.45rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
-  }
-  .hs-report-fmvp:hover {
-    border-color: var(--hs-line);
-  }
-  .hs-report-fmvp[data-user='true'] {
-    border-color: color-mix(in oklab, var(--hs-select) 45%, var(--hs-line));
-  }
-  .hs-report-fmvp-cutout {
-    width: 3rem;
-    height: 3rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgb(18 21 30 / 0.9);
-  }
-  .hs-report-fmvp:hover .hs-report-fmvp-cutout {
-    transform: scale(1.04);
-  }
   @media (max-width: 440px) {
     .hs-report-hero {
       grid-template-columns: auto minmax(0, 1fr);
@@ -859,8 +777,7 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .hs-report-stamp,
-    .hs-report-fmvp-cutout {
+    .hs-report-stamp {
       transition: none;
     }
   }

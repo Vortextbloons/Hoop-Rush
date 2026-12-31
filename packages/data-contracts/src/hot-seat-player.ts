@@ -199,7 +199,7 @@ export const hotSeatScoutReportSchema = z.object({
   injuryHistoryNote: z.string().min(1).max(96),
   injuryGamesMissed: z.number().int().min(0).max(240).nullable(),
   traits: z.array(hotSeatProspectTraitSchema).max(4),
-  confidenceNote: z.string().min(1).max(240),
+  confidenceNote: z.string().min(1).max(240).optional(),
 });
 export type HotSeatScoutReport = z.infer<typeof hotSeatScoutReportSchema>;
 

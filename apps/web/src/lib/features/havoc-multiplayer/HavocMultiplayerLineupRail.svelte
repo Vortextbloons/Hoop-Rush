@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import type { HavocMultiplayerDraftPick } from '@hoop-rush/data-contracts';
-  import PlayerArt from '#lib/components/PlayerArt.svelte';
+  import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
+  import { initialsOf } from '#lib/branding.js';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import { havocLineupSlotsFromPicks } from '@hoop-rush/application/havoc';
   import { mutationEntriesSummary } from '#lib/features/havoc/havoc-presentation.js';
@@ -25,6 +28,18 @@
   } = $props();
 
   const slots = $derived(havocLineupSlotsFromPicks(picks));
+  let sharedArt = $state.raw<SharedArt | null>(null);
+  onMount(() => {
+    let active = true;
+    void loadSharedArt()
+      .then((loaded) => {
+        if (active) sharedArt = loaded;
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  });
 </script>
 
 {#snippet body()}
@@ -33,15 +48,31 @@
   {:else}
     <ul class="hm-rail-list">
       {#each slots as slot (slot.slot)}
+        {@const face =
+          sharedArt === null
+            ? null
+            : faceEntryFor(sharedArt, {
+                playerId: slot.playerId,
+                playerVersionId: slot.playerVersionId,
+                displayName: slot.displayName,
+                franchiseId: slot.franchiseId,
+                seasonKey: slot.seasonKey,
+              })}
         <li data-havoc-lineup-slot={slot.slot} data-havoc-lineup-side={side}>
-          <PlayerArt
-            compact
-            playerId={slot.playerId}
-            playerVersionId={slot.playerVersionId}
-            displayName={slot.displayName}
-            franchiseId={slot.franchiseId}
-            seasonKey={slot.seasonKey}
-          />
+          <span class="hm-rail-art">
+            {#if sharedArt !== null && face !== null}
+              <PlayerPortrait
+                player={face}
+                manifest={sharedArt.manifest}
+                size="sm"
+                fallbackInitials={initialsOf(slot.displayName)}
+              />
+            {:else}
+              <span class="hm-rail-initials" aria-hidden="true">
+                {initialsOf(slot.displayName)}
+              </span>
+            {/if}
+          </span>
           <div class="hm-rail-body">
             <div class="hm-rail-meta">
               <span class="hm-rail-slot">{slot.slot}</span><RarityTierBadge
@@ -142,9 +173,23 @@
     border-radius: 12px;
     background: var(--h-ink);
   }
-  .hm-rail-list :global(.h-player-art) {
+  .hm-rail-art {
+    display: grid;
+    place-items: center;
     width: 44px;
     height: 44px;
+  }
+  .hm-rail-art :global(.player-face) {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border-radius: 0;
+  }
+  .hm-rail-initials {
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 900;
+    opacity: 0.5;
   }
   .hm-rail-body {
     display: grid;

@@ -10,8 +10,16 @@ import {
   seedSchema,
   type HotSeatState,
 } from '@hoop-rush/data-contracts';
-import { HotSeatWorkerCore } from './hot-seat-worker-core.ts';
+import { HotSeatWorkerCore, type HotSeatWorkerPerfReport } from './hot-seat-worker-core.ts';
 import { HotSeatWorkerTransport } from './hot-seat-worker-transport.ts';
+import {
+  PERF_SAVED_STATE_LABEL,
+  __setPerfEnabledForTest,
+  clearPerfSamples,
+  getPerfSnapshot,
+  recordPerfSavedState,
+  recordPerfSeasonSample,
+} from '../../perf/franchise-perf.ts';
 import {
   LATER,
   NOW,
@@ -67,6 +75,31 @@ async function dispatch(
 }
 
 describe('HotSeatWorkerCore', () => {
+  test('reports worker apply and wire-parse timings through the perf reporter', async () => {
+    const reports: HotSeatWorkerPerfReport[] = [];
+    const core = new HotSeatWorkerCore({
+      fetchBytes: createFixtureFetch().fetchBytes,
+      perfReporter: (report) => reports.push(report),
+    });
+    const state = await createSasRun(core, 'req-perf-create');
+    const createdReport = reports.at(-1);
+    expect(createdReport?.requestType).toBe('hot-seat-create-my-nba-run');
+    expect(createdReport?.applyMs).toBeGreaterThanOrEqual(0);
+    expect(createdReport?.parseMs).toBeGreaterThanOrEqual(0);
+
+    const dispatched = await dispatch(
+      core,
+      state,
+      { type: 'set-hot-seat-coaching', trainingIntensity: 'heavy' },
+      'req-perf-dispatch',
+    );
+    if (dispatched.type !== 'hot-seat-dispatched') throw new Error('expected dispatched');
+    const dispatchReport = reports.at(-1);
+    expect(dispatchReport?.requestType).toBe('hot-seat-dispatch');
+    expect(dispatchReport?.applyMs).toBeGreaterThanOrEqual(0);
+    expect(dispatchReport?.parseMs).toBeGreaterThanOrEqual(0);
+  });
+
   test('creates a real scenario state and preserves the original scenario id', async () => {
     const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
     const state = await createSasRun(core);
@@ -497,6 +530,99 @@ describe('HotSeatWorkerTransport queries', () => {
       expect(followUps.every((request) => typeof request.stateToken === 'string')).toBe(true);
     } finally {
       transport.dispose();
+    }
+  });
+
+  test('records worker cold-start and round-trip timings when perf is enabled', async () => {
+    __setPerfEnabledForTest(true);
+    try {
+      const core = new HotSeatWorkerCore({
+        fetchBytes: createFixtureFetch().fetchBytes,
+        perfReporter: null,
+      });
+      const transport = new HotSeatWorkerTransport({
+        createWorker: () => createInProcessWorker(core),
+        catalogUrl: TEST_CATALOG_URL,
+        manifestUrl: TEST_MANIFEST_URL,
+      });
+      try {
+        const state = await transport.createMyNbaRun({
+          setup: { kind: 'hot-seat', scenarioId: 'sas-2023' },
+          runId: idSchema.parse('run-perf-transport'),
+          runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
+          nowIso: NOW,
+        });
+        const outcome = await transport.dispatchCommand({
+          state,
+          command: {
+            commandId: commandIdSchema.parse('cmd-perf-transport'),
+            runId: state.runId,
+            expectedRevision: state.revision,
+            type: 'set-hot-seat-coaching',
+            trainingIntensity: 'heavy',
+          } as never,
+          nowIso: LATER,
+        });
+        expect(outcome.result.status).toBe('accepted');
+      } finally {
+        transport.dispose();
+      }
+      const labels = new Set(getPerfSnapshot().samples.map((sample) => sample.label));
+      expect(labels.has('fu:worker-spawn')).toBe(true);
+      expect(labels.has('fu:worker-cold-first')).toBe(true);
+      expect(labels.has('fu:worker-request-parse hot-seat-dispatch')).toBe(true);
+      expect(labels.has('fu:worker-post hot-seat-dispatch')).toBe(true);
+      expect(labels.has('fu:worker-roundtrip hot-seat-dispatch')).toBe(true);
+      expect(labels.has('fu:worker-response-parse hot-seat-dispatch')).toBe(true);
+    } finally {
+      clearPerfSamples();
+      __setPerfEnabledForTest(null);
+    }
+  });
+
+  test('aggregates saved-state byte trend and season rollups', () => {
+    __setPerfEnabledForTest(true);
+    try {
+      recordPerfSeasonSample('2023-24', 'command', 100);
+      recordPerfSeasonSample('2023-24', 'command', 300);
+      recordPerfSeasonSample('2023-24', 'worker', 60);
+      recordPerfSeasonSample('2023-24', 'save', 20);
+      recordPerfSavedState('2023-24', 800_000);
+      recordPerfSavedState('2023-24', 1_200_000);
+      recordPerfSavedState('2024-25', 1_600_000);
+      const snapshot = getPerfSnapshot();
+      expect(snapshot.byteTrend.map((point) => point.bytes)).toEqual([
+        800_000, 1_200_000, 1_600_000,
+      ]);
+      expect(snapshot.sizes).toContainEqual({
+        label: PERF_SAVED_STATE_LABEL,
+        count: 3,
+        minBytes: 800_000,
+        medianBytes: 1_200_000,
+        maxBytes: 1_600_000,
+        lastBytes: 1_600_000,
+      });
+      const firstSeason = snapshot.seasons.find((season) => season.seasonKey === '2023-24');
+      expect(firstSeason).toMatchObject({
+        commandCount: 2,
+        commandMedianMs: 300,
+        workerMedianMs: 60,
+        saveMedianMs: 20,
+        savedStateCount: 2,
+        savedBytesFirst: 800_000,
+        savedBytesLast: 1_200_000,
+        savedBytesGrowth: 400_000,
+      });
+      const secondSeason = snapshot.seasons.find((season) => season.seasonKey === '2024-25');
+      expect(secondSeason).toMatchObject({
+        commandCount: 0,
+        savedBytesFirst: 1_600_000,
+        savedBytesLast: 1_600_000,
+        savedBytesGrowth: 0,
+      });
+    } finally {
+      clearPerfSamples();
+      __setPerfEnabledForTest(null);
     }
   });
 

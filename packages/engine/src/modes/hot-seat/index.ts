@@ -101,6 +101,7 @@ export { hotSeatAutomationSettingsOf } from './automation-settings.ts';
 export {
   applyHotSeatStaffAutomation,
   hotSeatHasUndecidedExtensionCandidates,
+  type HotSeatStaffAutomationOptions,
   type HotSeatStaffAutomationOutcome,
 } from './automation.ts';
 export {

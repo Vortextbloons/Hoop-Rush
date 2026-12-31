@@ -21,7 +21,6 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { BracketSeries } from '#lib/components/basketball/playoff-bracket.js';
   import SeasonSimSurface from '#lib/components/basketball/SeasonSimSurface.svelte';
-  import type { SeasonSimLatestResult } from '#lib/components/basketball/season-calendar.js';
   import SeriesRecap from '#lib/components/screens/SeriesRecap.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -30,16 +29,19 @@
   import type { SeriesRecapGame } from '#lib/components/ui/types.js';
   import HotSeatBoxScore from './HotSeatBoxScore.svelte';
   import HotSeatBracket from './HotSeatBracket.svelte';
-  import { buildHotSeatCalendar, type HotSeatCalendarGame } from './hot-seat-calendar.js';
   import { useHotSeatController } from './hot-seat-context.js';
+  import {
+    buildHotSeatGameDayModel,
+    hotSeatFormatStandout as formatStandout,
+    hotSeatRecordText,
+    hotSeatStandoutOf as standoutOf,
+    hotSeatTeamOf,
+  } from './hot-seat-game-day-model.js';
   import {
     isDarkLogoTeam,
     phaseLabel,
     playoffFinishLabel,
-    regularSeasonPacingOf,
     teamIdentityOf,
-    userRecordOf,
-    userTeamOf,
   } from './hot-seat-presentation.js';
   import { flipDurationMs } from './hot-seat-motion.js';
 
@@ -71,159 +73,6 @@
 
   const controller = useHotSeatController();
 
-  const teamById = $derived(
-    new Map<string, HotSeatTeam>(run.teams.map((team) => [team.teamId, team])),
-  );
-  const userTeam = $derived(userTeamOf(run));
-  const record = $derived(userRecordOf(run));
-  const pacing = $derived(regularSeasonPacingOf(run));
-  const calendar = $derived(buildHotSeatCalendar(run));
-
-  const teamRecords = $derived.by(() => {
-    const records = new Map<string, { wins: number; losses: number }>();
-    for (const team of run.teams) records.set(team.teamId, { wins: 0, losses: 0 });
-    for (const game of run.season.games) {
-      if (game.phase !== 'regular') continue;
-      const home = records.get(game.homeTeamId) ?? { wins: 0, losses: 0 };
-      const away = records.get(game.awayTeamId) ?? { wins: 0, losses: 0 };
-      if (game.homePoints > game.awayPoints) {
-        home.wins += 1;
-        away.losses += 1;
-      } else {
-        away.wins += 1;
-        home.losses += 1;
-      }
-      records.set(game.homeTeamId, home);
-      records.set(game.awayTeamId, away);
-    }
-    return records;
-  });
-
-  const seedByTeamId = $derived.by(() => {
-    const map = new Map<string, number>();
-    const data = controller.standings;
-    if (data !== null) {
-      for (const row of [...data.west, ...data.east]) map.set(row.teamId, row.seed);
-    }
-    return map;
-  });
-
-  const userRegularGames = $derived.by(() =>
-    run.season.games
-      .filter(
-        (game) =>
-          game.phase === 'regular' &&
-          (game.homeTeamId === run.userTeamId || game.awayTeamId === run.userTeamId),
-      )
-      .sort((a, b) => a.slot - b.slot || a.dayOffset - b.dayOffset),
-  );
-
-  const regularSummaryByGameId = $derived.by(() => {
-    const map = new Map<string, HotSeatGameSummary>();
-    for (const game of run.season.games) {
-      if (game.phase === 'regular') map.set(game.gameId, game);
-    }
-    return map;
-  });
-
-  const playoffSummaryByKey = $derived.by(() => {
-    const map = new Map<string, HotSeatGameSummary>();
-    for (const game of run.season.games) {
-      if (game.phase !== 'playoff') continue;
-      map.set(game.gameId, game);
-      if (game.seriesId !== null && game.gameOrdinal !== null) {
-        map.set(`${game.seriesId}|${String(game.gameOrdinal)}`, game);
-      }
-    }
-    return map;
-  });
-
-  function isUserWin(game: HotSeatGameSummary): boolean {
-    const home = game.homeTeamId === run.userTeamId;
-    return home ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
-  }
-
-  function otTag(periods: number): string | null {
-    if (periods <= 0) return null;
-    return periods === 1 ? 'OT' : `${String(periods)}OT`;
-  }
-
-  function recordText(teamId: string): string {
-    const rec = teamRecords.get(teamId) ?? { wins: 0, losses: 0 };
-    return `${String(rec.wins)}–${String(rec.losses)}`;
-  }
-
-  function teamOf(teamId: string): HotSeatTeam {
-    return (
-      teamById.get(teamId) ?? {
-        teamId: teamId as HotSeatTeam['teamId'],
-        displayName: teamId,
-        abbreviation: teamId.slice(0, 3).toUpperCase(),
-        conference: 'west',
-        gmPersonality: 'balanced',
-      }
-    );
-  }
-
-  function standoutOf(
-    game: HotSeatGameSummary | null,
-    preferTeamId?: string,
-  ): HotSeatGameBoxScoreLine | null {
-    const lines = game?.boxScore;
-    if (!lines || lines.length === 0) return null;
-    const pool =
-      preferTeamId !== undefined ? lines.filter((line) => line.teamId === preferTeamId) : lines;
-    const candidates = pool.length > 0 ? pool : lines;
-    const scoreOf = (line: HotSeatGameBoxScoreLine): number =>
-      line.points +
-      line.rebounds * 1.2 +
-      line.assists * 1.5 +
-      line.steals * 2 +
-      line.blocks * 2 -
-      line.turnovers;
-    let best = candidates[0] ?? null;
-    let bestScore = best === null ? -Infinity : scoreOf(best);
-    for (const line of candidates.slice(1)) {
-      const value = scoreOf(line);
-      if (
-        value > bestScore ||
-        (value === bestScore &&
-          best !== null &&
-          (line.points > best.points ||
-            (line.points === best.points && line.seconds > best.seconds)))
-      ) {
-        best = line;
-        bestScore = value;
-      }
-    }
-    return best;
-  }
-
-  function formatStandout(line: HotSeatGameBoxScoreLine): string {
-    return `${String(line.points)} PTS · ${String(line.rebounds)} REB · ${String(line.assists)} AST`;
-  }
-
-  const latestRegular = $derived(userRegularGames.at(-1) ?? null);
-  const latestRegularEntry = $derived(calendar.latestGame);
-  const latestRegularSummary = $derived(latestRegularEntry?.playedGame ?? latestRegular ?? null);
-  const latestRegularMeta = $derived.by(() => {
-    const game = latestRegularSummary;
-    if (game === null) return null;
-    const isHome = game.homeTeamId === run.userTeamId;
-    const opp = teamOf(isHome ? game.awayTeamId : game.homeTeamId);
-    const userPts = isHome ? game.homePoints : game.awayPoints;
-    const oppPts = isHome ? game.awayPoints : game.homePoints;
-    return {
-      game,
-      won: userPts > oppPts,
-      isHome,
-      opponent: opp,
-      scoreLabel: `${String(userPts)}–${String(oppPts)}`,
-      ot: otTag(game.overtimePeriods),
-      standout: standoutOf(game, run.userTeamId),
-    };
-  });
-
   let selectedEntryKey = $state<string | null>(null);
   let inspectorDismissed = $state(false);
   let previousPlayedCount = $state(0);
@@ -243,135 +92,47 @@
     }
   });
 
-  const selectedKey = $derived(
-    inspectorDismissed
-      ? null
-      : (selectedEntryKey ?? calendar.nextGame?.key ?? calendar.latestGame?.key ?? null),
+  const {
+    teamById,
+    userTeam,
+    record,
+    pacing,
+    calendar,
+    teamRecords,
+    seedByTeamId,
+    playoffSummaryByKey,
+    selectedEntry,
+    selectedSummary,
+    calendarGames,
+    nextAwayTeam,
+    nextHomeTeam,
+    nextMonth,
+    monthTargetSlot,
+    monthCappedByDeadline,
+    simMonthRemaining,
+    selectedOpponent,
+    selectedUserResult,
+    simLatest,
+    simEyebrow,
+    simTitle,
+    selectedCrossesDeadline,
+  } = $derived(
+    buildHotSeatGameDayModel({
+      run,
+      standings: controller.standings,
+      busy: controller.busy,
+      selectedEntryKey,
+      inspectorDismissed,
+    }),
   );
 
-  const selectedEntry = $derived<HotSeatCalendarGame | null>(
-    selectedKey === null
-      ? null
-      : (calendar.games.find((entry) => entry.key === selectedKey) ?? null),
-  );
+  function teamOf(teamId: string): HotSeatTeam {
+    return hotSeatTeamOf(teamById, teamId);
+  }
 
-  const selectedSummary = $derived.by((): HotSeatGameSummary | null => {
-    if (selectedEntry === null) return null;
-    if (selectedEntry.playedGame !== null) {
-      return (
-        regularSummaryByGameId.get(selectedEntry.playedGame.gameId) ?? selectedEntry.playedGame
-      );
-    }
-    return null;
-  });
-
-  const previewCeiling = $derived(
-    pacing.beforeDeadline ? pacing.lastOpenTradeGame : pacing.totalGames,
-  );
-  const previewTargetSlot = $derived.by(() => {
-    if (controller.busy || selectedEntry === null) return null;
-    if (selectedEntry.playedGame !== null || selectedEntry.isNextGame) return null;
-    if (pacing.atLastChance) return null;
-    return Math.min(selectedEntry.slot, previewCeiling);
-  });
-
-  const calendarGames = $derived(
-    calendar.games.map((entry) => ({
-      ...entry,
-      selected: selectedKey === entry.key,
-      inPreview:
-        previewTargetSlot !== null &&
-        entry.playedGame === null &&
-        entry.slot > pacing.gamesPlayed &&
-        entry.slot <= previewTargetSlot,
-      justPlayed: latestRegular?.gameId === entry.key,
-    })),
-  );
-
-  const nextGame = $derived(calendar.nextGame);
-  const nextOpponent = $derived(nextGame === null ? null : teamOf(nextGame.opponentTeamId));
-  const nextAwayTeam = $derived(
-    nextGame === null || nextOpponent === null ? null : nextGame.isHome ? nextOpponent : userTeam,
-  );
-  const nextHomeTeam = $derived(
-    nextGame === null || nextOpponent === null ? null : nextGame.isHome ? userTeam : nextOpponent,
-  );
-
-  const nextMonthKey = $derived(nextGame?.monthKey ?? null);
-  const nextMonth = $derived(calendar.months.find((month) => month.key === nextMonthKey) ?? null);
-  const rawLastSlotInNextMonth = $derived(
-    nextMonthKey === null
-      ? 0
-      : (calendar.games.filter((entry) => entry.monthKey === nextMonthKey).at(-1)?.slot ?? 0),
-  );
-  const monthTargetSlot = $derived(
-    pacing.beforeDeadline
-      ? Math.min(rawLastSlotInNextMonth, pacing.lastOpenTradeGame)
-      : rawLastSlotInNextMonth,
-  );
-  const monthCappedByDeadline = $derived(
-    pacing.beforeDeadline && rawLastSlotInNextMonth > pacing.lastOpenTradeGame,
-  );
-  const simMonthRemaining = $derived(
-    nextMonthKey === null || pacing.atLastChance
-      ? 0
-      : Math.max(0, monthTargetSlot - pacing.gamesPlayed),
-  );
-
-  const selectedOpponent = $derived(
-    selectedEntry === null ? null : teamOf(selectedEntry.opponentTeamId),
-  );
-  const selectedUserResult = $derived.by(() => {
-    const game = selectedSummary;
-    if (game === null) return null;
-    const isHome = game.homeTeamId === run.userTeamId;
-    const userPts = isHome ? game.homePoints : game.awayPoints;
-    const oppPts = isHome ? game.awayPoints : game.homePoints;
-    return {
-      won: userPts > oppPts,
-      userPts,
-      oppPts,
-      ot: otTag(game.overtimePeriods),
-      userStandout: standoutOf(game, run.userTeamId),
-      oppStandout: standoutOf(game, isHome ? game.awayTeamId : game.homeTeamId),
-    };
-  });
-
-  const simLatest: SeasonSimLatestResult | null = $derived(
-    latestRegularMeta === null
-      ? null
-      : {
-          won: latestRegularMeta.won,
-          label: latestRegularMeta.opponent.abbreviation,
-          scoreLabel: `${latestRegularMeta.scoreLabel}${latestRegularMeta.ot ? ` ${latestRegularMeta.ot}` : ''}`,
-        },
-  );
-
-  const simEyebrow = $derived(
-    pacing.atLastChance
-      ? `Trade deadline · G${String(pacing.gamesPlayed)}/${String(pacing.totalGames)}`
-      : nextGame !== null
-        ? `${nextGame.dateLabel} · G${String(nextGame.slot)} of ${String(pacing.totalGames)} · ${nextGame.isHome ? 'Home' : 'Away'}`
-        : 'Regular season complete',
-  );
-
-  const simTitle = $derived.by(() => {
-    if (nextAwayTeam === null || nextHomeTeam === null) {
-      return `${userTeam.displayName} ${run.seasonKey}`;
-    }
-    const awaySeed = seedByTeamId.get(nextAwayTeam.teamId);
-    const homeSeed = seedByTeamId.get(nextHomeTeam.teamId);
-    const awayTag = awaySeed !== undefined ? `#${String(awaySeed)} ` : '';
-    const homeTag = homeSeed !== undefined ? `#${String(homeSeed)} ` : '';
-    return `${awayTag}${nextAwayTeam.abbreviation} ${recordText(nextAwayTeam.teamId)} @ ${homeTag}${nextHomeTeam.abbreviation} ${recordText(nextHomeTeam.teamId)}`;
-  });
-
-  const selectedCrossesDeadline = $derived(
-    selectedEntry !== null &&
-      selectedEntry.playedGame === null &&
-      pacing.beforeDeadline &&
-      selectedEntry.slot > pacing.lastOpenTradeGame,
-  );
+  function recordText(teamId: string): string {
+    return hotSeatRecordText(teamRecords, teamId);
+  }
 
   function selectEntry(key: string): void {
     selectedEntryKey = key;

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  OFFSEASON_CAP_LINE_DOLLARS,
   commandIdSchema,
   franchiseIdSchema,
   hotSeatDraftStateSchema,
@@ -64,6 +65,7 @@ import {
   type HotSeatInitialTeam,
 } from './index.ts';
 import { archiveHotSeatSeason } from './history.ts';
+import { _generateOfferForTeam } from './offseason-offers.ts';
 import { emptySeasonState } from './state.ts';
 import { simulateHotSeatDraftPicks } from './phases/draft.ts';
 import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
@@ -749,6 +751,100 @@ describe('hot seat decisions and interactive systems', () => {
     const allIds = done.state.players.map((player) => player.playerId);
     expect(new Set(allIds).size).toBe(allIds.length);
     expect(hotSeatStateSchema.parse(done.state)).toEqual(done.state);
+  });
+
+  test('generated offers skip degenerate rookie-scale salaries instead of throwing', () => {
+    const state = buildLeague();
+    state.phase = 'options-extensions-fa';
+    startHotSeatOffseason(state);
+    const session = state.offseason;
+    if (session === null) throw new Error('missing offseason session');
+    const fa =
+      session.freeAgents.find((entry) => entry.wave === 'wave-1-star') ?? session.freeAgents[0];
+    if (fa === undefined) throw new Error('missing free agent');
+    fa.player.age = 21;
+    const team = state.teams.find((entry) => entry.teamId !== state.userTeamId);
+    if (team === undefined) throw new Error('missing AI team');
+    team.gmPersonality = 'win-now-desperate';
+    // No Bird holds against this team's cap space, and payroll leaves only
+    // $30k under the cap — a rookie-scale offer there rounds to $0.
+    for (const entry of session.freeAgents) {
+      if (entry.incumbentTeamId === team.teamId) entry.birdRights = false;
+    }
+    const roster = state.players.filter((player) => player.teamId === team.teamId);
+    const payroll = roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0);
+    const firstPlayer = roster[0];
+    if (firstPlayer === undefined) throw new Error('missing roster player');
+    firstPlayer.contract.salaryDollars += OFFSEASON_CAP_LINE_DOLLARS - 30_000 - payroll;
+    expect(firstPlayer.contract.salaryDollars).toBeGreaterThan(0);
+
+    const offer = _generateOfferForTeam({
+      state,
+      session,
+      fa,
+      wave: fa.wave,
+      teamId: team.teamId,
+      personality: team.gmPersonality,
+    });
+    expect(offer === null || offer.firstYearSalaryDollars > 0).toBe(true);
+  });
+
+  test('GM personalities lean on roster strength: contenders are not rebuilding', () => {
+    const seasonYear = 2026;
+    const seasonKey = seasonKeyForYear(seasonYear);
+    const teams = Array.from({ length: TEAM_COUNT }, (_, teamIndex) => ({
+      teamId: franchiseIdSchema.parse(`team-0${String(teamIndex)}`),
+      displayName: `Team ${String(teamIndex)}`,
+      abbreviation: `T${String(teamIndex)}`,
+      conference: (teamIndex < TEAM_COUNT / 2 ? 'east' : 'west') as 'east' | 'west',
+    }));
+    const profileFor = (teamIndex: number): { age: number; overall: number } => {
+      if (teamIndex === 1) return { age: 30, overall: 95 };
+      if (teamIndex === TEAM_COUNT - 1) return { age: 20, overall: 62 };
+      return { age: 26, overall: 76 };
+    };
+    const players: HotSeatPlayer[] = teams.flatMap((team, teamIndex) =>
+      Array.from({ length: ROSTER_SIZE }, (_, playerIndex) => {
+        const primary = (['PG', 'SG', 'SF', 'PF', 'C'] as const)[playerIndex % 5] ?? 'SF';
+        const playerId = playerIdSchema.parse(`gm-${team.teamId}-${String(playerIndex)}`);
+        const { age, overall } = profileFor(teamIndex);
+        return createSyntheticHotSeatPlayer({
+          playerId,
+          playerVersionId: playerVersionId(playerId, team.teamId, 'hot-seat', seasonKey),
+          displayName: `GM Team ${String(teamIndex)} Player ${String(playerIndex)}`,
+          teamId: team.teamId,
+          age,
+          primaryPosition: primary,
+          playablePositions: [primary],
+          overall,
+          seed: testSeed(`gm-profile:${playerId}`),
+          trajectorySeed: testSeed(`gm-career:${playerId}`),
+          contract: {
+            salaryDollars: 5_000_000,
+            yearsRemaining: 2,
+            optionType: 'none',
+            rookieScale: false,
+            birdRights: false,
+            signedSeasonKey: seasonKey,
+          },
+          isRookie: false,
+          draftYear: null,
+        });
+      }),
+    );
+    const state = createHotSeatState({
+      runId: 'hot-seat-gm-personality-test',
+      runSeed: testSeed('gm-personality-assignment-i'),
+      nowIso: NOW,
+      seasonYear,
+      userTeamId: teams[0]?.teamId ?? franchiseIdSchema.parse('team-00'),
+      teams,
+      players,
+    });
+    const elite = state.teams.find((team) => team.teamId === teams[1]?.teamId);
+    const weak = state.teams.find((team) => team.teamId === teams[TEAM_COUNT - 1]?.teamId);
+    expect(elite?.gmPersonality).toBe('win-now-desperate');
+    expect(weak?.gmPersonality).toBe('tank-commander');
   });
 
   test('interactive offseason handles options, extensions, bids, live interest, and delegation', () => {

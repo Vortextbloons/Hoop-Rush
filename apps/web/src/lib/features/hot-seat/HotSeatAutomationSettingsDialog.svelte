@@ -3,7 +3,15 @@
   import { Dialog } from 'bits-ui';
   import type { HotSeatAutomationSettings, HotSeatState } from '@hoop-rush/data-contracts';
   import { hotSeatAutomationSettingsOf } from '@hoop-rush/engine';
-  import { ClipboardList, Handshake, Monitor, UserCog } from '@lucide/svelte';
+  import {
+    CalendarDays,
+    ClipboardList,
+    Handshake,
+    HeartPulse,
+    Monitor,
+    SlidersHorizontal,
+    UserCog,
+  } from '@lucide/svelte';
   import {
     LITE_TOGGLE_EVENT,
     isLiteMode,
@@ -37,6 +45,34 @@
     | 'autoCompleteOffseason'
     | 'autoProgression'
     | 'autoNextSeason';
+
+  type SeasonKey = 'autoDraft' | 'autoRotation' | 'autoHealth';
+  type DutyKey = OffseasonKey | SeasonKey;
+
+  const seasonRows: readonly {
+    readonly key: SeasonKey;
+    readonly label: string;
+    readonly description: string;
+  }[] = [
+    {
+      key: 'autoDraft',
+      label: 'Rookie draft',
+      description:
+        'Staff reveals the lottery and runs the draft, including your picks, then opens the offseason.',
+    },
+    {
+      key: 'autoRotation',
+      label: 'Rotation & game plan',
+      description:
+        'Staff keeps your starters, minutes, and best-fit system in sync with your roster. Your development focus stays yours.',
+    },
+    {
+      key: 'autoHealth',
+      label: 'Health & rest',
+      description:
+        'Staff lightens training when load runs high and rests heavily fatigued players for the next game when depth allows.',
+    },
+  ];
 
   const offseasonRows: readonly {
     readonly key: OffseasonKey;
@@ -152,7 +188,7 @@
     if (!ok) draft = previous;
   }
 
-  function toggle(key: OffseasonKey): void {
+  function toggle(key: DutyKey): void {
     if (key === 'autoNextSeason' && historicalRun) return;
     void apply({ [key]: !draft[key] } as Partial<HotSeatAutomationSettings>);
   }
@@ -199,6 +235,56 @@
         {controller.error}
       </Alert>
     {/if}
+
+    <section class="automation-section" aria-labelledby="automation-season-heading">
+      <div class="automation-section-head">
+        <span class="automation-section-kicker">
+          <CalendarDays size={14} aria-hidden="true" />
+          Season &amp; game day
+        </span>
+        <h3 id="automation-season-heading" class="automation-section-title">
+          Let staff run the docket
+        </h3>
+        <p class="automation-section-desc">
+          Draft night, lineup prep, and health load are each separate switches. Turn one on and keep
+          the rest in your hands.
+        </p>
+      </div>
+
+      <ul class="automation-list">
+        {#each seasonRows as row (row.key)}
+          <li class="automation-row">
+            <span class="automation-row-copy">
+              {#if row.key === 'autoHealth'}
+                <strong class="automation-row-label">
+                  <HeartPulse size={14} aria-hidden="true" />
+                  {row.label}
+                </strong>
+              {:else if row.key === 'autoRotation'}
+                <strong class="automation-row-label">
+                  <SlidersHorizontal size={14} aria-hidden="true" />
+                  {row.label}
+                </strong>
+              {:else}
+                <strong>{row.label}</strong>
+              {/if}
+              <span>{row.description}</span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              class="automation-switch"
+              aria-checked={draft[row.key]}
+              aria-label={`${row.label}: ${draft[row.key] ? 'on' : 'off'}`}
+              disabled={controller.busy}
+              onclick={() => toggle(row.key)}
+            >
+              <span class="automation-switch-knob" aria-hidden="true"></span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </section>
 
     <section class="automation-section" aria-labelledby="automation-offseason-heading">
       <div class="automation-section-head">
@@ -491,6 +577,12 @@
     font-size: 0.8rem;
     font-weight: 700;
     line-height: 1.25;
+  }
+
+  .automation-row-copy strong.automation-row-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
   }
 
   .automation-row-copy span {

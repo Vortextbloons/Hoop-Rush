@@ -7,8 +7,7 @@
     HotSeatTrainingIntensity,
     PlayerId,
   } from '@hoop-rush/data-contracts';
-  import { HOT_SEAT_MINUTE_TOTAL, HOT_SEAT_TWO_WAY_GAME_LIMIT } from '@hoop-rush/data-contracts';
-  import { hotSeatRotationProjectionFor } from '@hoop-rush/engine';
+  import { HOT_SEAT_MINUTE_TOTAL } from '@hoop-rush/data-contracts';
   import {
     Brain,
     Check,
@@ -36,7 +35,7 @@
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
   import RosterList from '#lib/components/basketball/RosterList.svelte';
-  import type { RosterListBadge, RosterListRow } from '#lib/ui/player-view.js';
+  import type { RosterListRow } from '#lib/ui/player-view.js';
   import { formatPositions } from '#lib/player-positions.js';
   import HotSeatMinutesBoard from './HotSeatMinutesBoard.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
@@ -54,6 +53,12 @@
     trainingIntensityLabel,
     userRosterOf,
   } from './hot-seat-presentation.js';
+  import {
+    HOT_SEAT_ROTATION_PRESET_OPTIONS,
+    buildHotSeatCoachingModel,
+    buildHotSeatDevelopmentRows,
+    hotSeatTwoWayGamesPlayedOf,
+  } from './hot-seat-coaching-model.js';
   import {
     applyRotationPreset,
     createHotSeatRotationDraft,
@@ -79,29 +84,12 @@
 
   const roster = $derived(userRosterOf(run));
   const health = $derived(run.season.health[run.userTeamId]);
-  const injuredIds = $derived(
-    new Set(
-      roster
-        .filter(
-          (player) =>
-            (health?.players[player.playerId]?.injuryGamesRemaining ?? 0) > 0 ||
-            (run.phase === 'regular-season' &&
-              player.rosterSlot === 'two-way' &&
-              (health?.players[player.playerId]?.gamesPlayed ?? 0) >= HOT_SEAT_TWO_WAY_GAME_LIMIT),
-        )
-        .map((player) => player.playerId),
-    ),
-  );
 
   let draft = $state<HotSeatRotationDraft>(
     untrack(() =>
       createHotSeatRotationDraft(userRosterOf(run), run.coaching, {
         phase: run.phase,
-        twoWayGamesPlayed: new Map(
-          Object.entries(run.season.health[run.userTeamId]?.players ?? {}).map(
-            ([playerId, entry]) => [playerId, entry.gamesPlayed],
-          ),
-        ),
+        twoWayGamesPlayed: hotSeatTwoWayGamesPlayedOf(run),
       }),
     ),
   );
@@ -139,119 +127,40 @@
     { value: 'chemistry', icon: Users },
   ] as const;
 
-  const rotationDirty = $derived(rotationDraftSignature(draft) !== savedSignature);
-  const validation = $derived(validateRotationDraft(draft, roster));
-  const coachingDirty = $derived(
-    intensity !== (run.coaching.trainingIntensity ?? 'standard') ||
-      devPlayerId !== (run.coaching.developmentPlayerId ?? '') ||
-      trainingFocus !== (run.coaching.trainingFocus ?? '') ||
-      offseasonProgram !== (run.coaching.offseasonProgram ?? ''),
-  );
-  const devPreviewMinutes = $derived.by(() => {
-    if (devPlayerId === '') return null;
-    return (
-      preview.players.find((entry) => entry.playerId === devPlayerId)?.projectedMinutes ?? null
-    );
-  });
-  const devTension = $derived(devPreviewMinutes !== null && devPreviewMinutes < 12);
-  const preview = $derived(
-    hotSeatRotationProjectionFor(
+  const {
+    injuredIds,
+    rotationDirty,
+    validation,
+    coachingDirty,
+    preview,
+    devPreviewMinutes,
+    devTension,
+    devPlayer,
+    planSummary,
+    coachingTabOptions,
+    rotationActiveCount,
+  } = $derived(
+    buildHotSeatCoachingModel({
+      run,
       roster,
-      {
-        ...run.coaching,
-        trainingIntensity: intensity,
-        trainingFocus: trainingFocus === '' ? null : (trainingFocus as HotSeatTrainingFocus),
-        offseasonProgram:
-          offseasonProgram === '' ? null : (offseasonProgram as HotSeatOffseasonProgram),
-        developmentPlayerId: devPlayerId === '' ? null : (devPlayerId as PlayerId),
-        startingFive: [...draft.startingFive],
-        minuteTargets: { ...draft.minuteTargets },
-      },
       health,
-    ),
+      draft,
+      savedSignature,
+      intensity,
+      devPlayerId,
+      trainingFocus,
+      offseasonProgram,
+    }),
   );
-  const devPlayer = $derived(
-    devPlayerId === '' ? null : (roster.find((player) => player.playerId === devPlayerId) ?? null),
+  const devRows = $derived(
+    buildHotSeatDevelopmentRows({
+      roster,
+      preview,
+      draft,
+      injuredIds,
+      devSearch,
+    }),
   );
-  const devRows = $derived.by((): RosterListRow[] => {
-    const query = devSearch.trim().toLowerCase();
-    const minutesById = new Map(
-      preview.players.map((entry) => [entry.playerId, entry.projectedMinutes]),
-    );
-    return roster
-      .filter((player) => query === '' || player.displayName.toLowerCase().includes(query))
-      .map((player) => {
-        const overall = Math.round(player.summaryRatings.overallRating);
-        const potential = Math.round(player.potentialOverall);
-        const minutes = minutesById.get(player.playerId) ?? 0;
-        const badges: RosterListBadge[] = [];
-        if (draft.startingFive.includes(player.playerId)) {
-          badges.push({ label: 'Starter', kind: 'starter' });
-        }
-        if (injuredIds.has(player.playerId)) {
-          badges.push({ label: 'Out', kind: 'out' });
-        } else if (minutes > 0 && minutes < 10) {
-          badges.push({ label: 'Low mins', kind: 'warn' });
-        }
-        return {
-          id: player.playerId,
-          name: player.displayName,
-          portraitId: player.playerId,
-          portrait: player.portrait,
-          meta: `${formatPositions(player.positions.playable)} · Age ${player.age} · Pot ${potential}`,
-          overall,
-          minutes,
-          minutesUnit: 'm',
-          injured: injuredIds.has(player.playerId),
-          badges,
-        };
-      });
-  });
-  const planSummary = $derived([
-    {
-      label: 'Load',
-      value: trainingIntensityLabel(intensity),
-      changed: intensity !== (run.coaching.trainingIntensity ?? 'standard'),
-    },
-    {
-      label: 'Dev focus',
-      value: devPlayer?.displayName ?? 'Balanced',
-      changed: devPlayerId !== (run.coaching.developmentPlayerId ?? ''),
-    },
-    {
-      label: 'Skill focus',
-      value:
-        trainingFocus === ''
-          ? 'Balanced'
-          : trainingFocusLabel(trainingFocus as HotSeatTrainingFocus),
-      changed: trainingFocus !== (run.coaching.trainingFocus ?? ''),
-    },
-    {
-      label: 'Summer',
-      value:
-        offseasonProgram === ''
-          ? 'No program'
-          : offseasonProgramLabel(offseasonProgram as HotSeatOffseasonProgram),
-      changed: offseasonProgram !== (run.coaching.offseasonProgram ?? ''),
-    },
-  ]);
-  const coachingTabOptions = $derived([
-    {
-      value: 'rotation' as const,
-      label: 'Rotation',
-      badge: rotationDirty ? 'Unsaved' : null,
-    },
-    {
-      value: 'warroom' as const,
-      label: 'War room',
-      badge: run.coaching.schemeId === undefined ? 'New' : null,
-    },
-    {
-      value: 'methodology' as const,
-      label: 'Methodology',
-      badge: coachingDirty ? 'Unsaved' : null,
-    },
-  ]);
 
   function selectCoachingTab(next: 'rotation' | 'warroom' | 'methodology'): void {
     coachingTab = next;
@@ -403,24 +312,7 @@
       : `Auto-balance reached ${nextValidation.totalMinutes} minutes. ${nextValidation.errors[0] ?? ''}`;
   }
 
-  const rotationActiveCount = $derived(
-    roster.filter((player) => (draft.minuteTargets[player.playerId] ?? 0) > 0).length,
-  );
-  const rotationPresetOptions: ReadonlyArray<{
-    readonly id: HotSeatRotationPresetId;
-    readonly label: string;
-    readonly count: number;
-    readonly hint: string;
-  }> = [
-    { id: 'tight-8', label: 'Tight 8', count: 8, hint: 'Playoff crunch · heavy starter load' },
-    {
-      id: 'balanced-9',
-      label: 'Balanced 9',
-      count: 9,
-      hint: 'Standard rotation · even bench minutes',
-    },
-    { id: 'deep-10', label: 'Deep 10', count: 10, hint: 'Load management · deeper bench run' },
-  ];
+  const rotationPresetOptions = HOT_SEAT_ROTATION_PRESET_OPTIONS;
 
   function applyPreset(preset: HotSeatRotationPresetId): void {
     if (controller.busy) return;

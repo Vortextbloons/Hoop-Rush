@@ -1,9 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type {
-    HotSeatInjurySeverity,
     HotSeatPlayer,
-    HotSeatPlayerHealth,
     HotSeatState,
     HotSeatTrainingStaffQuality,
   } from '@hoop-rush/data-contracts';
@@ -12,11 +10,7 @@
     HOT_SEAT_TRAINING_STAFF_QUALITIES,
   } from '@hoop-rush/data-contracts';
   import {
-    hotSeatDurabilityProfile,
     hotSeatHealthSettingsOf,
-    hotSeatInjurySeverityFromGames,
-    hotSeatInjurySeverityOf,
-    hotSeatLoadProfileFor,
     hotSeatStaffQualityForTeam,
     hotSeatTrainingProfileOf,
   } from '@hoop-rush/engine';
@@ -33,20 +27,25 @@
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import {
-    durabilityHistoryLabel,
     frequencyBandLabel,
     frequencyHint,
     healthStatusLabel,
-    healthStatusOf,
     healthStatusTone,
     injuryGamesLabel,
     injurySeverityLabel,
     injurySeverityTone,
     staffQualityHint,
     staffQualityLabel,
-    type HealthStatus,
   } from './hot-seat-health-presentation.js';
-  import { userRosterOf, userTeamOf } from './hot-seat-presentation.js';
+  import {
+    buildHotSeatHealthBoardModel,
+    durabilityRecordLabel,
+    fatigueTone,
+    returningConditionLabel,
+    riskScaleLabel,
+    severityOfInjuryEvent as severityOfEvent,
+    staffCardProfile,
+  } from './hot-seat-health-board.js';
 
   let {
     run,
@@ -56,33 +55,15 @@
 
   const controller = useHotSeatController();
 
-  type MeterTone = 'positive' | 'warning' | 'negative';
-
-  interface HealthBoardRow {
-    readonly player: HotSeatPlayer;
-    readonly health: HotSeatPlayerHealth | null;
-    readonly status: HealthStatus;
-    readonly severity: HotSeatInjurySeverity | null;
-    readonly durabilityRating: number;
-    readonly durabilityBase: number;
-    readonly historyTier: string;
-    readonly historyNote: string | null;
-    readonly fatigue: number;
-    readonly loadRisk: number;
-    readonly acuteMinutes: number;
-  }
-
-  const team = $derived(userTeamOf(run));
-  const roster = $derived(userRosterOf(run));
-  const teamHealth = $derived(run.season.health[run.userTeamId]);
-  const healthPlayers = $derived(teamHealth?.players ?? {});
-  const savedSettings = $derived(hotSeatHealthSettingsOf(run));
-  const staffSnapshot = $derived(run.franchiseSystems?.staff);
-  const staffControlled = $derived(staffSnapshot !== undefined);
-  const userStaffTeam = $derived(
-    staffSnapshot?.teams.find((entry) => entry.teamId === run.userTeamId),
-  );
-  const performanceStaff = $derived(userStaffTeam?.staff['performance-staff'] ?? null);
+  const {
+    team,
+    savedSettings,
+    staffControlled,
+    performanceStaff,
+    rows,
+    statusSummary,
+    recentInjuries,
+  } = $derived(buildHotSeatHealthBoardModel(run));
 
   let frequency = $state<number>(untrack(() => hotSeatHealthSettingsOf(run).injuryFrequency));
   let staffQuality = $state<HotSeatTrainingStaffQuality>(
@@ -110,117 +91,6 @@
       healthSettings: { injuryFrequency: frequency, trainingStaffQuality: effectiveStaffQuality },
     }),
   );
-
-  const referenceDay = $derived.by(() => {
-    let latest = 0;
-    for (const game of run.season.games) latest = Math.max(latest, game.dayOffset);
-    return latest + 3;
-  });
-
-  const rows = $derived.by((): HealthBoardRow[] => {
-    const statusRank: Record<HealthStatus, number> = {
-      out: 0,
-      resting: 1,
-      returning: 2,
-      'load-watch': 3,
-      available: 4,
-    };
-    const list = roster.map((player) => {
-      const health = healthPlayers[player.playerId] ?? null;
-      const durability = hotSeatDurabilityProfile(player);
-      const load = hotSeatLoadProfileFor(player, health ?? undefined, referenceDay);
-      const severity = health === null ? null : hotSeatInjurySeverityOf(health);
-      return {
-        player,
-        health,
-        status: healthStatusOf(health),
-        severity,
-        durabilityRating: durability.effectiveRating,
-        durabilityBase: durability.baseRating,
-        historyTier: durability.historyTier,
-        historyNote: durability.historyNote,
-        fatigue: health?.fatigue ?? 0,
-        loadRisk: load.riskMultiplier,
-        acuteMinutes: load.acuteMinutes,
-      };
-    });
-    return list.sort(
-      (left, right) =>
-        statusRank[left.status] - statusRank[right.status] ||
-        right.fatigue - left.fatigue ||
-        left.player.displayName.localeCompare(right.player.displayName),
-    );
-  });
-
-  const statusSummary = $derived.by(() => {
-    const counts: Record<HealthStatus, number> = {
-      out: 0,
-      resting: 0,
-      returning: 0,
-      'load-watch': 0,
-      available: 0,
-    };
-    for (const row of rows) counts[row.status] += 1;
-    const order: readonly HealthStatus[] = [
-      'out',
-      'resting',
-      'returning',
-      'load-watch',
-      'available',
-    ];
-    return order
-      .filter((status) => counts[status] > 0)
-      .map((status) => ({
-        status,
-        label: healthStatusLabel(status),
-        count: counts[status],
-      }));
-  });
-
-  const recentInjuries = $derived(
-    [...run.injuryEvents]
-      .filter((event) => event.teamId === run.userTeamId)
-      .reverse()
-      .slice(0, 5),
-  );
-
-  function severityOfEvent(event: (typeof recentInjuries)[number]): HotSeatInjurySeverity {
-    if (event.severity !== undefined) return event.severity;
-    if (event.seasonEnding === true) return 'season-ending';
-    return hotSeatInjurySeverityFromGames(event.gamesOut);
-  }
-
-  function staffCardProfile(quality: HotSeatTrainingStaffQuality) {
-    return hotSeatTrainingProfileOf({
-      coaching: { trainingIntensity: 'standard' },
-      healthSettings: { injuryFrequency: 100, trainingStaffQuality: quality },
-    });
-  }
-
-  function fatigueTone(fatigue: number): MeterTone {
-    if (fatigue >= 70) return 'negative';
-    if (fatigue >= 45) return 'warning';
-    return 'positive';
-  }
-
-  function riskScaleLabel(scale: number): string {
-    return `${scale.toFixed(2)}×`;
-  }
-
-  function durabilityRecordLabel(row: HealthBoardRow): string {
-    const label = durabilityHistoryLabel(row.historyTier);
-    if (row.historyNote === null || row.historyNote === '' || row.historyNote === label) {
-      return label;
-    }
-    return `${label} · ${row.historyNote}`;
-  }
-
-  function returningConditionLabel(health: HotSeatPlayerHealth): string {
-    const rust = Math.round(health.returnRust ?? 0);
-    const limit = health.minutesLimit ?? 0;
-    const games = health.returnGamesRemaining ?? 0;
-    return `Return rust ${String(rust)} · ${String(limit)}m limit · ${String(games)}G left`;
-  }
 
   function clearFeedback(): void {
     planError = null;

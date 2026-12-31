@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { Dialog } from 'bits-ui';
   import {
     HAVOC_GAME_COUNT,
@@ -20,7 +21,9 @@
     formatSignedPoints,
   } from './havoc-presentation';
   import { trueShootingRate } from '#lib/format.js';
-  import PlayerArt from '#lib/components/PlayerArt.svelte';
+  import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
+  import { initialsOf } from '#lib/branding.js';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -32,6 +35,28 @@
     lineup,
   }: { comparison: HavocComparison; lineup: readonly HavocLineupSlotView[] } = $props();
   type SquadRow = HavocComparison['slots'][number];
+  let sharedArt = $state.raw<SharedArt | null>(null);
+  onMount(() => {
+    let active = true;
+    void loadSharedArt()
+      .then((loaded) => {
+        if (active) sharedArt = loaded;
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  });
+  function faceFor(player: SquadRow, source: HavocLineupSlotView | undefined) {
+    return sharedArt === null
+      ? null
+      : faceEntryFor(sharedArt, {
+          playerId: player.playerId,
+          displayName: player.displayName,
+          franchiseId: source?.franchiseId,
+          seasonKey: source?.seasonKey,
+        });
+  }
   const stats = [
     { key: 'points', label: 'PTS' },
     { key: 'rebounds', label: 'REB' },
@@ -193,6 +218,7 @@
     >
       {#snippet identity(player)}
         {@const source = lineup.find((slot) => slot.slot === player.slot)}
+        {@const face = faceFor(player, source)}
         <button
           class="h-player-button"
           onclick={() => {
@@ -201,12 +227,20 @@
           }}
           aria-label="View {player.displayName} stats and powers"
         >
-          <PlayerArt
-            playerId={player.playerId}
-            displayName={player.displayName}
-            franchiseId={source?.franchiseId}
-            seasonKey={source?.seasonKey}
-          />
+          <span class="h-squad-art">
+            {#if sharedArt !== null && face !== null}
+              <PlayerPortrait
+                player={face}
+                manifest={sharedArt.manifest}
+                size="xl"
+                fallbackInitials={initialsOf(player.displayName)}
+              />
+            {:else}
+              <span class="h-squad-initials" aria-hidden="true">
+                {initialsOf(player.displayName)}
+              </span>
+            {/if}
+          </span>
           <span>
             <span class="h-player-name">{player.displayName}</span><span class="h-player-caption">
               {player.slot}{comparison.mvp.slot === player.slot ? ' / MVP' : ''} / View details
@@ -365,15 +399,24 @@
   .h-mobile-hint {
     display: none;
   }
-  .h-player-button :global(.h-player-art) {
+  .h-squad-art {
+    display: grid;
+    place-items: center;
     width: 36px;
     height: 36px;
+    flex-shrink: 0;
   }
-  .h-player-button :global(.h-initials) {
+  .h-squad-art :global(.player-face) {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border-radius: 0;
+  }
+  .h-squad-initials {
+    font-family: var(--font-display);
     font-size: 1.25rem;
-  }
-  .h-player-button :global(.h-team-crest) {
-    display: none;
+    font-weight: 900;
+    opacity: 0.5;
   }
   .h-box-value {
     display: block;
@@ -457,7 +500,7 @@
     .h-player-caption {
       font-size: 11px;
     }
-    .h-player-button :global(.h-player-art) {
+    .h-squad-art {
       width: 28px;
       height: 28px;
     }

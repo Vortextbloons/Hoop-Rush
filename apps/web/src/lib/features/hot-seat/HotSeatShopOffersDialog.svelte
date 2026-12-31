@@ -12,13 +12,14 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import HotSeatOfferDeckDialog from './HotSeatOfferDeckDialog.svelte';
   import HotSeatTradeOfferCard from './HotSeatTradeOfferCard.svelte';
-  import type { TradeAssetLine } from './hot-seat-trade.js';
+  import type { TradeAssetLine, TradeCapLineDisplay } from './hot-seat-trade.js';
 
   type ShopOfferView = {
     readonly offer: TradeOffer;
     readonly partner: HotSeatTeam | null;
     readonly sent: readonly TradeAssetLine[];
     readonly received: readonly TradeAssetLine[];
+    readonly capLines: readonly TradeCapLineDisplay[];
     readonly partnerPersonality: TradeGmPersonality;
     readonly best: boolean;
   };
@@ -170,6 +171,8 @@
       seasonKey={run.seasonKey}
       sent={view.sent}
       received={view.received}
+      capLines={view.capLines}
+      {scenarioId}
       partnerPersonality={view.partnerPersonality}
       variant="shop"
       best={view.best}

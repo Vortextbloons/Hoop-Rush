@@ -1,11 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import type {
-    HotSeatAwardWinner,
-    HotSeatDraftLedgerEntry,
-    HotSeatState,
-  } from '@hoop-rush/data-contracts';
-  import { collectHotSeatRunMetrics } from '@hoop-rush/engine';
+  import type { HotSeatState } from '@hoop-rush/data-contracts';
   import { Trophy } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -25,15 +20,17 @@
   import { archiveLeaderGroups } from './hot-seat-leaders.ts';
   import { revealTabPanel } from './hot-seat-motion.js';
   import {
+    archiveResultOf,
+    buildHotSeatLegacyModel,
+    recordPctText,
+    winPctText,
+  } from './hot-seat-legacy-model.ts';
+  import {
     isGoldGrade,
     playoffFinishLabel,
     scenarioMetaOf,
     seatStatusLabel,
     seatStatusTone,
-    showsOwnerPressure,
-    userRecordOf,
-    userTeamOf,
-    variantOfRun,
   } from './hot-seat-presentation.js';
 
   let {
@@ -54,277 +51,27 @@
     void tick().then(() => revealTabPanel(`hs-legacy-panel-${section}`));
   });
 
-  interface SeasonRecordRow {
-    readonly seasonKey: string;
-    readonly wins: number;
-    readonly losses: number;
-    readonly pct: number;
-    readonly isCurrent: boolean;
-  }
-
-  interface TitleSeasonRow {
-    readonly seasonKey: string;
-    readonly wins: number;
-    readonly losses: number;
-    readonly isCurrent: boolean;
-  }
-
-  interface FinalsTripRow {
-    readonly seasonKey: string;
-    readonly result: 'Champion' | 'Finals';
-    readonly isCurrent: boolean;
-  }
-
-  const GRADE_ORDER: readonly string[] = [
-    'A+',
-    'A',
-    'A-',
-    'B+',
-    'B',
-    'B-',
-    'C+',
-    'C',
-    'C-',
-    'D',
-    'F',
-  ];
-
-  function gradeRank(grade: string): number {
-    const index = GRADE_ORDER.indexOf(grade);
-    return index === -1 ? GRADE_ORDER.length : index;
-  }
-
-  function winPctText(pct: number | null): string {
-    if (pct === null) return '—';
-    return pct.toFixed(3).replace(/^0/, '');
-  }
-
-  function seasonRow(
-    seasonKey: string,
-    wins: number,
-    losses: number,
-    isCurrent: boolean,
-  ): SeasonRecordRow | null {
-    const games = wins + losses;
-    if (games <= 0) return null;
-    return { seasonKey, wins, losses, pct: wins / games, isCurrent };
-  }
-
-  const userTeam = $derived(userTeamOf(run));
-  const currentRecord = $derived(userRecordOf(run));
-  const reversedHistory = $derived([...run.history].reverse());
-  const currentSeasonArchived = $derived(
-    run.history.some((archive) => archive.seasonKey === run.seasonKey),
-  );
-  const assessmentsBySeason = $derived(
-    new Map(run.seatAssessments.map((assessment) => [assessment.seasonKey, assessment])),
-  );
-
-  // Durable career accounting: engine careerTotals (evicted archives folded
-  // in once detailed history is bounded) + retained archives + current
-  // season when it is not archived yet. Single owner in the engine, shared
-  // with mandate/report-card math; these tiles must not re-derive partially.
-  const careerMetrics = $derived(
-    collectHotSeatRunMetrics(run, { includeCurrentSeason: !currentSeasonArchived }),
-  );
-  // Owner pressure (seat assessments, firing, scenario records) is the Hot
-  // Seat challenge's chrome only; Franchise, Fantasy Draft, and Historical
-  // runs must not show ownership-review surfaces.
-  const ownerPressure = $derived(showsOwnerPressure(variantOfRun(run)));
-  const evictedSeasons = $derived(run.careerTotals?.seasons ?? 0);
-  const evictedTitles = $derived(run.careerTotals?.titles ?? 0);
-
-  function archiveResultOf(archive: HotSeatState['history'][number], wonTitle: boolean): string {
-    if (wonTitle) return 'champion';
-    if (archive.userPlayoffFinish === 'finals') return 'finals';
-    if (archive.userPlayoffFinish === 'missed') return 'missed';
-    return 'playoffs';
-  }
-
-  function recordPctText(wins: number, losses: number): string {
-    const games = wins + losses;
-    return games > 0 ? winPctText(wins / games) : '—';
-  }
-
-  const stretchBadges = $derived(
-    run.header.stretchBadges.length > 0
-      ? run.header.stretchBadges
-      : run.header.stretchBadge !== null
-        ? [run.header.stretchBadge]
-        : [],
-  );
-
-  const allTimeRecord = $derived.by(() => {
-    const { totalWins: wins, totalLosses: losses } = careerMetrics;
-    const games = wins + losses;
-    return { wins, losses, pct: games > 0 ? wins / games : null };
-  });
-
-  const allTimeNote = $derived.by(() => {
-    const archived = run.history.length;
-    const currentGames = currentSeasonArchived ? 0 : currentRecord.wins + currentRecord.losses;
-    const pct = winPctText(allTimeRecord.pct);
-    if (careerMetrics.seasonsAssessed === 0) {
-      return `${pct} · Current season ${run.seasonKey}`;
-    }
-    const parts: string[] = [];
-    if (evictedSeasons > 0) {
-      parts.push(
-        `${String(evictedSeasons)} earlier ${evictedSeasons === 1 ? 'season' : 'seasons'}`,
-      );
-    }
-    if (archived > 0) {
-      parts.push(`${String(archived)} archived ${archived === 1 ? 'season' : 'seasons'}`);
-    }
-    if (currentGames > 0) {
-      parts.push(`${run.seasonKey} current`);
-    }
-    return parts.length > 0
-      ? `${pct} · ${parts.join(' + ')}`
-      : `${pct} · Current season ${run.seasonKey}`;
-  });
-
-  const seasonRows = $derived.by((): readonly SeasonRecordRow[] => {
-    const rows: SeasonRecordRow[] = [];
-    for (const archive of run.history) {
-      const row = seasonRow(
-        archive.seasonKey,
-        archive.userRegularWins,
-        archive.userRegularLosses,
-        false,
-      );
-      if (row !== null) rows.push(row);
-    }
-    const current = seasonRow(run.seasonKey, currentRecord.wins, currentRecord.losses, true);
-    if (current !== null && !currentSeasonArchived) rows.push(current);
-    return rows;
-  });
-
-  const bestSeason = $derived.by((): SeasonRecordRow | null => {
-    if (seasonRows.length === 0) return null;
-    return (
-      [...seasonRows].sort(
-        (left, right) =>
-          right.pct - left.pct ||
-          right.wins - left.wins ||
-          left.losses - right.losses ||
-          left.seasonKey.localeCompare(right.seasonKey),
-      )[0] ?? null
-    );
-  });
-
-  const worstSeason = $derived.by((): SeasonRecordRow | null => {
-    if (seasonRows.length === 0) return null;
-    return (
-      [...seasonRows].sort(
-        (left, right) =>
-          left.pct - right.pct ||
-          left.wins - right.wins ||
-          right.losses - left.losses ||
-          left.seasonKey.localeCompare(right.seasonKey),
-      )[0] ?? null
-    );
-  });
-
-  const liveChampion = $derived(
-    run.playoffs?.championTeamId === run.userTeamId && !currentSeasonArchived,
-  );
-
-  const titleSeasons = $derived.by((): readonly TitleSeasonRow[] => {
-    const rows: TitleSeasonRow[] = [];
-    for (const archive of run.history) {
-      if (archive.championTeamId !== run.userTeamId) continue;
-      rows.push({
-        seasonKey: archive.seasonKey,
-        wins: archive.userRegularWins,
-        losses: archive.userRegularLosses,
-        isCurrent: false,
-      });
-    }
-    if (liveChampion) {
-      rows.push({
-        seasonKey: run.seasonKey,
-        wins: currentRecord.wins,
-        losses: currentRecord.losses,
-        isCurrent: true,
-      });
-    }
-    return rows;
-  });
-
-  const championshipCount = $derived(careerMetrics.titles);
-
-  const liveFinalsTrip = $derived(
-    !currentSeasonArchived &&
-      (liveChampion ||
-        run.playoffs?.userFinish === 'finals' ||
-        run.playoffs?.userFinish === 'champion'),
-  );
-
-  const finalsTrips = $derived(careerMetrics.finals);
-
-  const finalsSeasons = $derived.by((): readonly FinalsTripRow[] => {
-    const rows: FinalsTripRow[] = [];
-    for (const archive of run.history) {
-      if (archive.userPlayoffFinish !== 'finals' && archive.userPlayoffFinish !== 'champion') {
-        continue;
-      }
-      rows.push({
-        seasonKey: archive.seasonKey,
-        result: archive.championTeamId === run.userTeamId ? 'Champion' : 'Finals',
-        isCurrent: false,
-      });
-    }
-    if (liveFinalsTrip) {
-      rows.push({
-        seasonKey: run.seasonKey,
-        result: liveChampion ? 'Champion' : 'Finals',
-        isCurrent: true,
-      });
-    }
-    return rows;
-  });
-
-  const playoffAppearances = $derived(careerMetrics.playoffBerths);
-
-  const totalSeriesWins = $derived(careerMetrics.seriesWins);
-
-  const bestReview = $derived.by(() => {
-    if (run.seatAssessments.length === 0) return null;
-    return (
-      [...run.seatAssessments].sort(
-        (left, right) => right.score - left.score || gradeRank(left.grade) - gradeRank(right.grade),
-      )[0] ?? null
-    );
-  });
-
-  const draftPicks = $derived.by((): readonly HotSeatDraftLedgerEntry[] => {
-    const picks: HotSeatDraftLedgerEntry[] = [];
-    for (const entry of run.gmLedger) {
-      if (entry.kind === 'draft-pick') picks.push(entry);
-    }
-    picks.reverse();
-    return picks;
-  });
-
-  const userAwardWinners = $derived.by(() => {
-    const rows: {
-      readonly key: string;
-      readonly seasonKey: string;
-      readonly award: HotSeatAwardWinner;
-    }[] = [];
-    for (const archive of reversedHistory) {
-      for (const award of archive.awards) {
-        if (award.teamId !== run.userTeamId) continue;
-        rows.push({
-          key: `${archive.seasonKey}:${award.awardId}:${award.playerId ?? award.displayName ?? award.teamId}`,
-          seasonKey: archive.seasonKey,
-          award,
-        });
-      }
-    }
-    return rows;
-  });
+  const {
+    userTeam,
+    reversedHistory,
+    assessmentsBySeason,
+    ownerPressure,
+    evictedTitles,
+    stretchBadges,
+    allTimeRecord,
+    allTimeNote,
+    bestSeason,
+    worstSeason,
+    titleSeasons,
+    championshipCount,
+    finalsTrips,
+    finalsSeasons,
+    playoffAppearances,
+    totalSeriesWins,
+    bestReview,
+    draftPicks,
+    userAwardWinners,
+  } = $derived(buildHotSeatLegacyModel(run));
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">

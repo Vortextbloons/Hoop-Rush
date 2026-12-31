@@ -13,6 +13,9 @@ function activeDutyLabels(settings: HotSeatAutomationSettings): string[] {
   if (settings.incomingOffers === 'decline-all') active.push('decline all offers');
   else if (settings.incomingOffers === 'decline-unneeded') active.push('filter offers by need');
   if (!settings.pauseOnLiveOffer) active.push('no offer pause');
+  if (settings.autoDraft) active.push('rookie draft');
+  if (settings.autoRotation) active.push('rotation & game plan');
+  if (settings.autoHealth) active.push('health & rest');
   return active;
 }
 

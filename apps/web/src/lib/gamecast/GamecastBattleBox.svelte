@@ -1,6 +1,8 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
-  import PlayerArt from '#lib/components/PlayerArt.svelte';
+  import { onMount, type Snippet } from 'svelte';
+  import { faceEntryFor, loadSharedArt, type SharedArt } from '#lib/assets/shared-art.js';
+  import { initialsOf } from '#lib/branding.js';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import {
@@ -32,10 +34,32 @@
     teamIdentity?: Snippet<['home' | 'away']>;
   } = $props();
 
+  let sharedArt = $state.raw<SharedArt | null>(null);
+  onMount(() => {
+    let active = true;
+    void loadSharedArt()
+      .then((loaded) => {
+        if (active) sharedArt = loaded;
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  });
+
   const orderedBoxes = $derived([
     ...boxes.filter((box) => box.side === localSide),
     ...boxes.filter((box) => box.side !== localSide),
   ]);
+
+  function faceOf(line: GamecastBattleParticipantLine) {
+    return sharedArt === null
+      ? null
+      : faceEntryFor(sharedArt, {
+          playerId: line.sourcePlayerId,
+          displayName: line.displayName,
+        });
+  }
 
   function statOf(value: number): string {
     return perGame ? perGameText(value, games) : String(value);
@@ -130,13 +154,27 @@
         </header>
         <ul class="hm-box-cards" aria-label={`${labelOf(box.side)} player card stats`}>
           {#each box.lines as line (line.instanceId)}
+            {@const face = faceOf(line)}
             <li
               data-kind={line.kind}
               data-top-scorer={topPoints > 0 && line.points === topPoints}
               data-negative={line.points < 0}
             >
               <div class="hm-box-card-head">
-                <PlayerArt playerId={line.sourcePlayerId} displayName={line.displayName} compact />
+                <span class="hm-box-art">
+                  {#if sharedArt !== null && face !== null}
+                    <PlayerPortrait
+                      player={face}
+                      manifest={sharedArt.manifest}
+                      size="sm"
+                      fallbackInitials={initialsOf(line.displayName)}
+                    />
+                  {:else}
+                    <span class="hm-box-art-initials" aria-hidden="true">
+                      {initialsOf(line.displayName)}
+                    </span>
+                  {/if}
+                </span>
                 <span class="min-w-0 flex-1">
                   <span class="hm-box-card-name">{line.displayName}</span>
                   <span class="ui-micro block">
@@ -174,8 +212,22 @@
             })}
           >
             {#snippet identity(line)}
+              {@const face = faceOf(line)}
               <span class="ui-stats-player">
-                <PlayerArt playerId={line.sourcePlayerId} displayName={line.displayName} compact />
+                <span class="hm-box-art">
+                  {#if sharedArt !== null && face !== null}
+                    <PlayerPortrait
+                      player={face}
+                      manifest={sharedArt.manifest}
+                      size="sm"
+                      fallbackInitials={initialsOf(line.displayName)}
+                    />
+                  {:else}
+                    <span class="hm-box-art-initials" aria-hidden="true">
+                      {initialsOf(line.displayName)}
+                    </span>
+                  {/if}
+                </span>
                 <span class="ui-stats-player-text">
                   <span class="ui-stats-player-name">{line.displayName}</span>
                   <span class="ui-micro">{line.slot}</span>
@@ -311,6 +363,25 @@
     min-width: 0;
     align-items: center;
     gap: 0.5rem;
+  }
+  .hm-box-art {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+  .hm-box-art :global(.player-face) {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border-radius: 0;
+  }
+  .hm-box-art-initials {
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 900;
+    opacity: 0.5;
   }
   .hm-box-card-name {
     display: block;

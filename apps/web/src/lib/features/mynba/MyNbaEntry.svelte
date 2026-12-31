@@ -29,11 +29,7 @@
   import TextField from '#lib/components/ui/TextField.svelte';
   import type { HotSeatController } from '../hot-seat/hot-seat-controller.svelte.js';
   import HotSeatEntry from '../hot-seat/HotSeatEntry.svelte';
-  import {
-    isDarkLogoTeam,
-    scenarioMetaForId,
-    scenarioMetaOf,
-  } from '../hot-seat/hot-seat-presentation.js';
+  import { isDarkLogoTeam, scenarioMetaOf } from '../hot-seat/hot-seat-presentation.js';
   import FantasyDraftSetup from './FantasyDraftSetup.svelte';
   import {
     franchiseTeamIdentity,
@@ -42,6 +38,28 @@
   } from './franchise-team-style.js';
   import HistoricalSetup from './HistoricalSetup.svelte';
   import MyNbaSaveList from './MyNbaSaveList.svelte';
+  import {
+    canStartFranchiseRun,
+    defaultSeasonSelectionFor,
+    featuredDetailFor,
+    featuredTeamFor,
+    filterMyNbaTeams,
+    firstTeamIdForSeason,
+    franchiseFeaturedTeamFor,
+    hasCustomSaveNameInput,
+    hotSeatFeaturedTeamFor,
+    injuryFrequencyFromPreset,
+    previewSaveNameFor,
+    sameMyNbaSetupTeam,
+    selectedTeamFor,
+    slotCountsByKind,
+    STAGE_LABELS,
+    teamNameHintForSetup,
+    teamsForSeason,
+    VARIANT_CARDS,
+    withInjuryFrequencyForSetup,
+    type MyNbaVariantTeams,
+  } from './my-nba-entry-model.js';
   import {
     MYNBA_KINDS,
     MYNBA_KIND_BLURBS,
@@ -62,47 +80,11 @@
   const HERO_ART_URL = staticAsset('images/modes/hot-seat.png');
   const APP_ICON_URL = staticAsset('app-icon-96.png');
 
-  interface VariantCardMeta {
-    readonly blurb: string;
-    readonly facts: readonly string[];
-    readonly stageTitle: string;
-  }
-
-  const VARIANT_CARDS: Record<MyNbaKind, VariantCardMeta> = {
-    franchise: {
-      blurb: 'Pick any season and any team. Build a dynasty on your own clock.',
-      facts: ['Open-ended', 'Any team'],
-      stageTitle: 'Build your franchise',
-    },
-    'hot-seat': {
-      blurb: 'Four pressure-cooker eras. Survive the four-year clock or get fired trying.',
-      facts: ['4-season clock', 'Owner reviews'],
-      stageTitle: 'Take the hot seat',
-    },
-    historical: {
-      blurb: 'Replay a real season, change the ending, and grade it against history.',
-      facts: ['One season', 'Graded vs. reality'],
-      stageTitle: 'Rewrite a season',
-    },
-    'fantasy-draft': {
-      blurb: 'Draft twelve players from one season onto your team and run the year.',
-      facts: ['12 picks', 'Ungraded season'],
-      stageTitle: 'Draft your roster',
-    },
-  };
-
-  const STAGE_LABELS: Record<MyNbaKind, string> = {
-    franchise: 'Franchise setup',
-    'hot-seat': 'Hot Seat setup',
-    historical: 'Historical setup',
-    'fantasy-draft': 'Fantasy Draft setup',
-  };
-
   let variant = $state<MyNbaKind>(untrack(() => initialVariant) ?? 'franchise');
   let saveName = $state('');
   /** Injury-frequency preset seeded into new runs ('' = league default). */
   let injuryPreset = $state('');
-  const injuryFrequency = $derived(injuryPreset === '' ? undefined : Number(injuryPreset));
+  const injuryFrequency = $derived(injuryFrequencyFromPreset(injuryPreset));
   let startError = $state<string | null>(null);
 
   // Franchise picker state (season/team from listStartingSeasons).
@@ -115,84 +97,34 @@
 
   // The embedded Historical and Fantasy setups report their current team so
   // the hero spotlight follows whichever path the player is exploring.
-  let variantTeams = $state<{
-    historical: MyNbaSetupTeam | null;
-    'fantasy-draft': MyNbaSetupTeam | null;
-  }>({ historical: null, 'fantasy-draft': null });
+  let variantTeams = $state<MyNbaVariantTeams>({ historical: null, 'fantasy-draft': null });
 
-  const teams = $derived(seasons.find((season) => season.seasonKey === seasonKey)?.teams ?? []);
-  const selectedTeam = $derived(teams.find((team) => team.teamId === userTeamId) ?? null);
+  const teams = $derived(teamsForSeason(seasons, seasonKey));
+  const selectedTeam = $derived(selectedTeamFor(teams, userTeamId));
   const selectedTeamName = $derived(selectedTeam?.name ?? undefined);
-  const canStartFranchise = $derived(
-    seasonKey.length > 0 && userTeamId.length > 0 && !controller.busy,
+  const canStartFranchise = $derived(canStartFranchiseRun(seasonKey, userTeamId, controller.busy));
+
+  const filteredTeams = $derived(filterMyNbaTeams(teams, teamQuery));
+
+  const slotCountByKind = $derived(slotCountsByKind(controller.slots));
+
+  const franchiseFeaturedTeam = $derived(franchiseFeaturedTeamFor(selectedTeam, seasonKey));
+
+  const hotSeatFeaturedTeam = $derived(hotSeatFeaturedTeamFor(controller.selectedScenarioId));
+
+  const featuredTeam = $derived(
+    featuredTeamFor(variant, {
+      franchise: franchiseFeaturedTeam,
+      hotSeat: hotSeatFeaturedTeam,
+      variantTeams,
+    }),
   );
 
-  const filteredTeams = $derived.by(() => {
-    const query = teamQuery.trim().toLowerCase();
-    if (query.length === 0) return teams;
-    return teams.filter((team) => {
-      const abbreviation = franchiseAbbreviation(team.teamId).toLowerCase();
-      return team.name.toLowerCase().includes(query) || abbreviation.includes(query);
-    });
-  });
+  const featuredDetail = $derived(featuredDetailFor(variant, controller.selectedScenarioId));
 
-  const slotCountByKind = $derived.by(() => {
-    const counts: Record<MyNbaKind, number> = {
-      franchise: 0,
-      'hot-seat': 0,
-      historical: 0,
-      'fantasy-draft': 0,
-    };
-    for (const slot of controller.slots) counts[slot.kind] += 1;
-    return counts;
-  });
+  const previewSaveName = $derived(previewSaveNameFor(selectedTeamName, seasonKey, saveName));
 
-  const franchiseFeaturedTeam = $derived.by((): MyNbaSetupTeam | null =>
-    selectedTeam !== null && seasonKey.length > 0
-      ? { teamId: selectedTeam.teamId, name: selectedTeam.name, seasonKey }
-      : null,
-  );
-
-  const hotSeatFeaturedTeam = $derived.by((): MyNbaSetupTeam | null => {
-    const meta = scenarioMetaForId(controller.selectedScenarioId);
-    return meta === null
-      ? null
-      : { teamId: meta.teamId, name: meta.teamName, seasonKey: meta.seasonKey };
-  });
-
-  const featuredTeam = $derived.by((): MyNbaSetupTeam | null => {
-    switch (variant) {
-      case 'franchise':
-        return franchiseFeaturedTeam;
-      case 'hot-seat':
-        return hotSeatFeaturedTeam;
-      case 'historical':
-        return variantTeams.historical;
-      case 'fantasy-draft':
-        return variantTeams['fantasy-draft'];
-    }
-  });
-
-  const featuredDetail = $derived.by((): string => {
-    switch (variant) {
-      case 'franchise':
-        return 'Ungraded · Your clock';
-      case 'hot-seat':
-        return scenarioMetaForId(controller.selectedScenarioId)?.subtitle ?? '4-season clock';
-      case 'historical':
-        return 'One-season challenge';
-      case 'fantasy-draft':
-        return 'Draft your twelve · Ungraded';
-    }
-  });
-
-  const previewSaveName = $derived.by(() => {
-    if (selectedTeamName === undefined || seasonKey.length === 0) return '';
-    const entered = saveName.trim().replace(/\s+/g, ' ').slice(0, 48);
-    return entered.length > 0 ? entered : `${selectedTeamName} ${seasonKey}`;
-  });
-
-  const hasCustomSaveName = $derived(saveName.trim().length > 0);
+  const hasCustomSaveName = $derived(hasCustomSaveNameInput(saveName));
 
   function teamVars(teamId: string | null | undefined): string {
     return franchiseTeamVars(teamId);
@@ -208,13 +140,7 @@
 
   function setVariantTeam(slot: 'historical' | 'fantasy-draft', team: MyNbaSetupTeam | null): void {
     const current = variantTeams[slot];
-    if (
-      current?.teamId === team?.teamId &&
-      current?.name === team?.name &&
-      current?.seasonKey === team?.seasonKey
-    ) {
-      return;
-    }
+    if (sameMyNbaSetupTeam(current, team)) return;
     variantTeams = { ...variantTeams, [slot]: team };
   }
 
@@ -238,8 +164,9 @@
     try {
       seasons = await controller.listStartingSeasons();
       if (seasonKey.length === 0) {
-        seasonKey = seasons[0]?.seasonKey ?? '';
-        userTeamId = seasons[0]?.teams[0]?.teamId ?? '';
+        const selection = defaultSeasonSelectionFor(seasons);
+        seasonKey = selection.seasonKey;
+        userTeamId = selection.userTeamId;
       }
     } catch (cause) {
       seasonsError = cause instanceof Error ? cause.message : String(cause);
@@ -261,10 +188,7 @@
   ): Promise<void> {
     startError = null;
     if (controller.busy) return;
-    const withOptions =
-      injuryFrequency === undefined || typeof rawSetup !== 'object' || rawSetup === null
-        ? rawSetup
-        : { ...(rawSetup as Record<string, unknown>), injuryFrequency };
+    const withOptions = withInjuryFrequencyForSetup(rawSetup, injuryFrequency);
     const validated = validateMyNbaSetup(withOptions);
     if (!validated.ok) {
       startError = `Finish the setup above before starting — ${validated.message}`;
@@ -284,18 +208,13 @@
   }
 
   function startFromSetupComponent(setup: MyNbaSetup, name?: string): void {
-    const teamNameHint =
-      setup.kind === 'historical'
-        ? variantTeams.historical?.name
-        : setup.kind === 'fantasy-draft'
-          ? variantTeams['fantasy-draft']?.name
-          : undefined;
+    const teamNameHint = teamNameHintForSetup(setup, variantTeams);
     void handleStart(setup, name, teamNameHint);
   }
 
   function onSeasonChange(next: string): void {
     seasonKey = next;
-    userTeamId = seasons.find((season) => season.seasonKey === next)?.teams[0]?.teamId ?? '';
+    userTeamId = firstTeamIdForSeason(seasons, next);
     teamQuery = '';
   }
 

@@ -200,16 +200,27 @@ interface StintRecord {
   readonly possessionsAtStart: number;
 }
 
-const SHARED_PREP_CACHE_LIMIT = 4096;
+const SHARED_PREP_CACHE_LIMIT = 512;
 const SHARED_PREP_CACHE = new Map<string, TeamPrep>();
+
+function stableCacheFragment(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map(stableCacheFragment).join(',')}]`;
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record)
+    .filter((key) => record[key] !== undefined)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${stableCacheFragment(record[key])}`)
+    .join(',')}}`;
+}
 
 function fullCourtTacticsCacheKey(
   tactics: FullCourtTactics,
   opponentDefense: FullCourtTactics['defense'],
   hierarchy: FullCourtOffensiveHierarchy | undefined,
-): string | null {
-  if (hierarchy !== undefined) return null;
-  return `${tactics.offense}|${tactics.defense}|${tactics.ballMovement === true ? '1' : '0'}|${opponentDefense}`;
+): string {
+  const base = `${tactics.offense}|${tactics.defense}|${tactics.ballMovement === true ? '1' : '0'}|${opponentDefense}`;
+  return hierarchy === undefined ? base : `${base}|h:${stableCacheFragment(hierarchy)}`;
 }
 
 export class RotationRuntime {
@@ -233,6 +244,7 @@ export class RotationRuntime {
   readonly tactics: FullCourtTactics;
   private readonly opponentDefense: FullCourtTactics['defense'];
   private readonly hierarchy: FullCourtOffensiveHierarchy | undefined;
+  private readonly tacticsCacheKey: string;
   private readonly playerCache: Array<Map<number, SimulationPlayer>>;
   private readonly prepCache = new Map<number | string, LineupState>();
 
@@ -254,6 +266,7 @@ export class RotationRuntime {
     this.tactics = tactics;
     this.opponentDefense = opponentDefense;
     this.hierarchy = hierarchy;
+    this.tacticsCacheKey = fullCourtTacticsCacheKey(tactics, opponentDefense, hierarchy);
     this.slots = [...plan.startingSlots];
     this.energy = [...plan.startingEnergy];
     this.playedSeconds = plan.roster.map(() => 0);
@@ -328,22 +341,17 @@ export class RotationRuntime {
       displayName: this.displayName,
       players,
     };
-    const tacticsKey = fullCourtTacticsCacheKey(this.tactics, this.opponentDefense, this.hierarchy);
-    let sharedKey: string | null = null;
-    let prep: TeamPrep | undefined;
-    if (tacticsKey !== null) {
-      let idKey = `${String(eraProfileContentId(this.profile))}|${tacticsKey}|`;
-      for (let i = 0; i < players.length; i += 1) {
-        const player = players[i];
-        if (i > 0) idKey += ',';
-        idKey += player === undefined ? '' : String(simulationPlayerContentId(player));
-      }
-      sharedKey = idKey;
-      prep = SHARED_PREP_CACHE.get(sharedKey);
-      if (prep !== undefined) {
-        SHARED_PREP_CACHE.delete(sharedKey);
-        SHARED_PREP_CACHE.set(sharedKey, prep);
-      }
+    const tacticsKey = this.tacticsCacheKey;
+    let sharedKey = `${String(eraProfileContentId(this.profile))}|${tacticsKey}|`;
+    for (let i = 0; i < players.length; i += 1) {
+      const player = players[i];
+      if (i > 0) sharedKey += ',';
+      sharedKey += player === undefined ? '' : String(simulationPlayerContentId(player));
+    }
+    let prep = SHARED_PREP_CACHE.get(sharedKey);
+    if (prep !== undefined) {
+      SHARED_PREP_CACHE.delete(sharedKey);
+      SHARED_PREP_CACHE.set(sharedKey, prep);
     }
     if (prep === undefined) {
       const rawPrep = prepareTeam(team, this.profile);
@@ -355,17 +363,11 @@ export class RotationRuntime {
         this.opponentDefense,
         this.hierarchy,
       );
-      if (tacticsKey !== null) {
-        markTeamPrepContentStable(prep, prep === rawPrep ? '' : tacticsKey);
-        if (sharedKey !== null) {
-          SHARED_PREP_CACHE.set(sharedKey, prep);
-          if (SHARED_PREP_CACHE.size > SHARED_PREP_CACHE_LIMIT) {
-            const oldest = SHARED_PREP_CACHE.keys().next().value;
-            if (oldest !== undefined) SHARED_PREP_CACHE.delete(oldest);
-          }
-        }
-      } else if (prep === rawPrep) {
-        markTeamPrepContentStable(prep);
+      markTeamPrepContentStable(prep, prep === rawPrep ? '' : tacticsKey);
+      SHARED_PREP_CACHE.set(sharedKey, prep);
+      if (SHARED_PREP_CACHE.size > SHARED_PREP_CACHE_LIMIT) {
+        const oldest = SHARED_PREP_CACHE.keys().next().value;
+        if (oldest !== undefined) SHARED_PREP_CACHE.delete(oldest);
       }
     }
     const lineup: LineupState = {

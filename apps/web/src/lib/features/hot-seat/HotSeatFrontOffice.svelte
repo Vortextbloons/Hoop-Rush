@@ -15,6 +15,7 @@
     ArrowRight,
     CalendarDays,
     CheckCircle2,
+    FastForward,
     Gavel,
     Handshake,
     SlidersHorizontal,
@@ -132,6 +133,9 @@
     // Historical runs are one graded season; the engine never auto-rolls them
     // past it, so don't advertise that duty as active.
     if (settings.autoNextSeason && variant !== 'historical') items.push('next season');
+    if (settings.autoDraft) items.push('rookie draft');
+    if (settings.autoRotation) items.push('rotation & game plan');
+    if (settings.autoHealth) items.push('health & rest');
     return items;
   });
   const offseasonLoading = $derived(controller.queryLoading['offseasonBoard'] === true);
@@ -299,6 +303,10 @@
       return;
     }
     const simDollars = simulationDollarsFromDisplay(Math.round(millions * 1_000_000), scenarioId);
+    if (simDollars <= 0) {
+      previewError = 'Enter a larger sign-and-trade salary.';
+      return;
+    }
     const minutesRaw = Number(promiseMinutes);
     await controller.dispatch(
       {
@@ -971,6 +979,20 @@
                         </span>
                         <span class="fa-day-actions">
                           <Button
+                            tone="ghost"
+                            class="fa-day-auto"
+                            title="Hand the remaining free-agency waves to staff"
+                            disabled={controller.busy}
+                            onclick={() =>
+                              void controller.dispatch(
+                                { type: 'advance-hot-seat-offseason' },
+                                { busyLabel: 'Auto-resolving remaining offseason…' },
+                              )}
+                          >
+                            <FastForward size={15} aria-hidden="true" />
+                            Auto-resolve remaining
+                          </Button>
+                          <Button
                             tone="secondary"
                             class="fa-day-resolve"
                             disabled={controller.busy}
@@ -999,7 +1021,7 @@
                         </span>
                       </div>
                       <div
-                        class="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(19rem,24rem)_minmax(0,1fr)]"
+                        class="grid min-w-0 items-stretch gap-5 lg:grid-cols-[minmax(19rem,24rem)_minmax(0,1fr)]"
                       >
                         <div class="grid min-w-0 content-start gap-2.5">
                           <FilterBar
@@ -1063,13 +1085,13 @@
                           </div>
                         </div>
 
-                        <aside class="grid min-w-0 content-start gap-3 lg:sticky lg:top-4">
+                        <aside class="grid min-w-0 content-start gap-3">
                           {#if activeFa !== null}
                             {#key activeFa.playerId}
                               <Card
                                 as="section"
                                 padding="none"
-                                class="hs-oc-card fa-dossier-panel hs-enter-fast"
+                                class="hs-oc-card fa-dossier-panel hs-enter-fast h-full"
                               >
                                 <div
                                   class="fa-dossier flex min-w-0 items-start gap-3.5"
@@ -1096,24 +1118,26 @@
                                       {/if}
                                     </p>
                                     <h3
-                                      class="m-0 font-display text-[1.75rem] leading-none font-extrabold uppercase"
+                                      class="m-0 font-display text-[2.15rem] leading-none font-extrabold uppercase"
                                     >
                                       {activeFa.displayName}
                                     </h3>
-                                    <p class="hs-mono-num m-0 mt-1 text-sm text-[var(--hs-muted)]">
+                                    <p
+                                      class="hs-mono-num m-0 mt-1.5 text-base text-[var(--hs-muted)]"
+                                    >
                                       Age {activeFa.age} · Ask {formatMoneyForScenario(
                                         activeFa.expectedSalaryDollars,
                                         scenarioId,
                                       )}
                                     </p>
                                     <p
-                                      class="m-0 mt-1.5 flex flex-wrap items-center gap-1.5 text-sm"
+                                      class="m-0 mt-2 flex flex-wrap items-center gap-1.5 text-base"
                                     >
                                       {#if incumbentTeam !== null}
                                         <TeamLogo
                                           team={teamIdentityOf(incumbentTeam)}
                                           seasonKey={run.seasonKey}
-                                          size="xs"
+                                          size="sm"
                                         />
                                       {/if}
                                       <span class="font-semibold">
@@ -1128,7 +1152,7 @@
                                     </p>
                                   </div>
                                   <span class="ml-auto shrink-0 pt-1">
-                                    <RatingRing overall={activeFa.overall} size="md" />
+                                    <RatingRing overall={activeFa.overall} size="lg" />
                                   </span>
                                 </div>
 
@@ -1154,7 +1178,7 @@
                                             : ''}
                                         </Button>
                                       </div>
-                                      <p class="m-0 text-sm font-bold text-[var(--hs-rim-text)]">
+                                      <p class="m-0 text-base font-bold text-[var(--hs-rim-text)]">
                                         {activeFa.pitch.headline}
                                       </p>
                                       {#if activeFa.negotiation?.agentNote}
@@ -1162,7 +1186,7 @@
                                           “{activeFa.negotiation.agentNote}”
                                         </p>
                                       {/if}
-                                      <div class="grid gap-2.5">
+                                      <div class="fa-pitch-rows grid gap-2.5">
                                         {#each PITCH_DIMENSIONS as dim (dim.key)}
                                           <div class="fa-pitch-row">
                                             <span class="fa-pitch-label">{dim.label}</span>
@@ -1170,7 +1194,7 @@
                                               value={activeFa.pitch[dim.key]}
                                               min={0}
                                               max={100}
-                                              size="md"
+                                              size="lg"
                                               tone={activeFa.pitch[dim.key] >= 65
                                                 ? 'positive'
                                                 : activeFa.pitch[dim.key] >= 40
@@ -1526,6 +1550,57 @@
                                       </details>
                                     {/if}
                                   </div>
+
+                                  <section class="fa-cap-room" aria-label="Your cap room">
+                                    <p class="hs-kicker">Cap room</p>
+                                    <dl class="fa-cap-rows">
+                                      <div>
+                                        <dt>Payroll</dt>
+                                        <dd>
+                                          {formatMoneyForScenario(
+                                            offseason.capSheet.payrollDollars,
+                                            scenarioId,
+                                          )}
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt>Cap space</dt>
+                                        <dd>
+                                          {formatMoneyForScenario(
+                                            offseason.capSheet.capSpaceDollars,
+                                            scenarioId,
+                                          )}
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt>1st apron line</dt>
+                                        <dd>{moneyOf(capPresentation.lines.firstApronDollars)}</dd>
+                                      </div>
+                                      <div>
+                                        <dt>{contractTypeLabel(bidTool)} max</dt>
+                                        <dd>
+                                          {selectedTool !== null
+                                            ? formatMoneyForScenario(
+                                                selectedTool.maxSalaryDollars,
+                                                scenarioId,
+                                              )
+                                            : '—'}
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt>Your bid</dt>
+                                        <dd>
+                                          {activeFa.userOffer !== null
+                                            ? `${formatMoneyForScenario(activeFa.userOffer.firstYearSalaryDollars, scenarioId)}/yr · ${String(activeFa.userOffer.years)}yr`
+                                            : 'No bid yet'}
+                                        </dd>
+                                      </div>
+                                    </dl>
+                                    <p class="m-0 text-xs text-[var(--hs-muted)]">
+                                      {capTierLabel(offseason.capSheet.tier)} · all figures in
+                                      {displayDollarYearLabelForRun(run)} dollars.
+                                    </p>
+                                  </section>
                                 </div>
                               </Card>
                             {/key}
@@ -1696,13 +1771,80 @@
   .fa-dossier-main {
     display: grid;
     align-content: start;
-    gap: 1rem;
+    gap: 1.3rem;
     min-width: 0;
+  }
+  /* Dossier type scale: the panel runs wide, so its text and controls are
+     sized up to fill it instead of sitting small in the top corner. */
+  :global(.fa-dossier-panel .hs-kicker) {
+    font-size: 0.82rem;
+    letter-spacing: 0.09em;
+  }
+  :global(.fa-dossier-panel .ui-label) {
+    font-size: 0.82rem;
+  }
+  .fa-dossier-panel .fa-agent-note,
+  .fa-dossier-panel .fa-rfa-note {
+    font-size: 1rem;
+  }
+  .fa-dossier-panel section[aria-label='Contract terms'] > p {
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+  :global(.fa-dossier-panel .fa-meet-btn) {
+    min-height: 2.6rem;
+    font-size: 0.95rem;
+  }
+  .fa-cap-room {
+    display: grid;
+    align-content: start;
+    gap: 0.55rem;
+    min-width: 0;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--hs-line-soft);
+  }
+  .fa-cap-rows {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+  }
+  .fa-cap-rows > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--hs-line-soft);
+  }
+  .fa-cap-rows dt {
+    color: var(--hs-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .fa-cap-rows dd {
+    margin: 0;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-mono);
+    font-size: 1.05rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   @media (min-width: 900px) {
     .fa-dossier-cols:has(> .fa-pitch) {
-      grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+      grid-template-columns: minmax(16rem, 21rem) minmax(20rem, 32rem);
       gap: 1.25rem;
+    }
+    .fa-dossier-cols .fa-cap-room {
+      grid-column: 1 / -1;
+      padding-top: 0.9rem;
+      border-top: 1px solid var(--hs-line-soft);
+    }
+    .fa-dossier-cols .fa-cap-rows {
+      grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+      gap: 0.3rem 1.5rem;
     }
     .fa-dossier-cols .fa-pitch {
       align-self: start;
@@ -1712,7 +1854,70 @@
       border-right: 1px solid var(--hs-line-soft);
     }
     .fa-dossier-cols .fa-pitch-row {
-      grid-template-columns: 7rem minmax(0, 1fr) 1.9rem;
+      grid-template-columns: 8rem minmax(0, 1fr) 2.2rem;
+    }
+  }
+  @media (min-width: 1200px) {
+    .fa-dossier-cols:has(> .fa-pitch) {
+      grid-template-columns: minmax(15rem, 19rem) minmax(20rem, 30rem) minmax(13rem, 16rem);
+    }
+    .fa-dossier-cols .fa-cap-room {
+      grid-column: auto;
+      padding-top: 0;
+      border-top: 0;
+      padding-left: 1.25rem;
+      border-left: 1px solid var(--hs-line-soft);
+    }
+    .fa-dossier-cols .fa-cap-rows {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* Fill the card: the dossier stretches to the free-agent list's height and
+     each column distributes its content (pitch meters spread out, contract
+     actions anchor low, cap rows spread) instead of clustering at the top
+     with void underneath. */
+  @media (min-width: 900px) {
+    :global(.hs-oc-card.fa-dossier-panel) {
+      display: flex;
+      flex-direction: column;
+    }
+    :global(.fa-dossier-panel > .ui-card-body) {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    .fa-dossier-cols {
+      flex: 1;
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+    .fa-dossier-cols .fa-pitch {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .fa-dossier-cols .fa-pitch-rows {
+      flex: 1;
+      align-content: space-between;
+    }
+    .fa-dossier-main {
+      height: 100%;
+      align-content: space-between;
+    }
+    .fa-dossier-cols .fa-cap-room {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .fa-dossier-cols .fa-cap-rows {
+      flex: 1;
+      align-content: space-between;
+    }
+  }
+  @media (min-width: 1200px) {
+    .fa-dossier-cols {
+      grid-template-rows: minmax(0, 1fr);
     }
   }
 
@@ -1757,8 +1962,12 @@
     outline-offset: 1px;
   }
   :global(.fa-dossier-panel .ui-input) {
+    font-size: 1.05rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+  }
+  :global(.fa-dossier-panel .ui-select) {
+    font-size: 1rem;
   }
   :global(.fa-dossier-panel input[type='number']::-webkit-outer-spin-button),
   :global(.fa-dossier-panel input[type='number']::-webkit-inner-spin-button) {
@@ -1771,19 +1980,19 @@
   }
   .fa-pitch-row {
     display: grid;
-    grid-template-columns: 8rem minmax(0, 1fr) 1.9rem;
+    grid-template-columns: 8rem minmax(0, 1fr) 2.2rem;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.9rem;
   }
 
   .fa-pitch-label {
-    font-size: 0.8rem;
+    font-size: 0.95rem;
     font-weight: 700;
     color: var(--hs-muted);
   }
 
   .fa-pitch-value {
-    font-size: 0.95rem;
+    font-size: 1.1rem;
     font-weight: 800;
     text-align: right;
     font-variant-numeric: tabular-nums;
@@ -1814,8 +2023,8 @@
   /* The dossier is a team-option card with roomier padding — same surface,
      same hover border, so every card on this desk reads as one family. */
   :global(.hs-oc-card.fa-dossier-panel) {
-    --ui-card-body-gap: 0.9rem;
-    padding: 1.05rem 1.1rem;
+    --ui-card-body-gap: 1.1rem;
+    padding: 1.3rem 1.4rem;
   }
   :global(.fa-meet-btn) {
     min-height: 2.4rem;
@@ -1830,12 +2039,12 @@
     line-height: 1.5;
   }
   .fa-no-trade {
-    min-height: 2.75rem;
-    padding: 0.5rem 0.75rem;
+    min-height: 3rem;
+    padding: 0.55rem 0.85rem;
     border: 1px solid var(--hs-line-soft);
     border-radius: 0.4rem;
     background: rgb(10 12 16 / 0.5);
-    font-size: 0.85rem;
+    font-size: 0.95rem;
   }
   .fa-bid-actions {
     display: flex;
@@ -1844,14 +2053,15 @@
     gap: 0.6rem;
   }
   :global(.fa-preview-btn) {
-    min-height: 3rem;
-    padding-inline: 1.15rem;
+    min-height: 3.25rem;
+    padding-inline: 1.3rem;
+    font-size: 0.95rem;
     font-weight: 700;
   }
   :global(.fa-submit-btn) {
     flex: 1 1 12rem;
-    min-height: 3rem;
-    font-size: 1rem;
+    min-height: 3.25rem;
+    font-size: 1.05rem;
     font-weight: 800;
     letter-spacing: 0.01em;
     box-shadow:
@@ -1888,6 +2098,11 @@
     min-height: 2.75rem;
     padding-inline: 1rem;
     font-weight: 700;
+  }
+  :global(.fa-day-auto) {
+    min-height: 2.75rem;
+    padding-inline: 0.85rem;
+    font-weight: 600;
   }
 
   .fa-rfa-note {

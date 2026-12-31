@@ -20,6 +20,7 @@
   import { revealTabPanel } from './hot-seat-motion.js';
   import {
     brandOfRun,
+    canOpenFrozenReport,
     historySectionDeepLink,
     leagueSectionDeepLink,
     shellTabForControllerTab,
@@ -40,15 +41,10 @@
   const variant = $derived(variantOfRun(run));
   const brand = $derived(brandOfRun(run));
   const shellTab = $derived(shellTabForControllerTab(controller.activeTab));
-  // Historical grade is final only once the one-season challenge completes;
-  // the outcome freezes at the Finals, but the grade sheet waits until the
-  // season is rolled at next-season-setup (continued play never shows it).
-  const historicalComplete = $derived(
-    variant === 'historical' &&
-      run.status !== 'continued' &&
-      run.phase === 'next-season-setup' &&
-      run.frozenOutcome !== null,
-  );
+  // Historical outcome freezes at the Finals (phase lottery-and-draft) and
+  // stays available during continued play; use the same frozen-report gate as
+  // the report shell so the History tab exposes the archive/result view.
+  const historicalResultOpen = $derived(variant === 'historical' && canOpenFrozenReport(run));
   const userTeam = $derived(userTeamOf(run));
 
   let lastTab = shellTab;
@@ -158,17 +154,20 @@
             section={leagueSection}
             onSectionChange={(next) => (leagueSection = next)}
           />
-        {:else if historicalComplete}
+        {:else if historicalResultOpen}
           <div class="grid min-w-0 gap-4">
             <HistoricalResult
               state={run}
               continueBusy={controller.busy}
-              onContinue={() =>
-                void controller.dispatch(
-                  { type: 'continue-hot-seat-run' },
-                  { busyLabel: 'Continuing ungraded…' },
-                )}
-              onBack={() => controller.backToShelf()}
+              onContinue={run.status === 'continued'
+                ? undefined
+                : () =>
+                    void controller.dispatch(
+                      { type: 'continue-hot-seat-run' },
+                      { busyLabel: 'Continuing ungraded…' },
+                    )}
+              onBack={() =>
+                run.status === 'continued' ? controller.openActiveRun() : controller.backToShelf()}
               onReplayScenario={(scenarioId) =>
                 void controller.startMyNba(
                   { kind: 'historical', scenarioId },

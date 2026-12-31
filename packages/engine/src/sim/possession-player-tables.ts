@@ -48,7 +48,7 @@ export interface _CachedTeamTables {
 }
 
 export const _teamTablesCache = new WeakMap<TeamPrep, _CachedTeamTables>();
-export const _TEAM_TABLES_CONTENT_LIMIT = 4096;
+export const _TEAM_TABLES_CONTENT_LIMIT = 512;
 export const _teamTablesContentCache = new Map<string, _CachedTeamTables>();
 export const _contentStablePreps = new WeakMap<TeamPrep, string>();
 const profileContentIds = new WeakMap<EraSimulationProfile, number>();

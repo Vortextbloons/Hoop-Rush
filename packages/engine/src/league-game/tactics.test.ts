@@ -623,6 +623,38 @@ describe('full court tactics game behavior', () => {
     expect(tactical).toEqual(snapshot);
   });
 
+  it('shares prepared teams with a hierarchy but invalidates when the hierarchy changes', () => {
+    const hierarchyA: FullCourtOffensiveHierarchy = {
+      primaryPlayerId: homeRoster[1]?.playerId,
+      passingReads: { [homeRoster[0]?.playerId ?? '']: [homeRoster[2]?.playerId ?? ''] },
+    };
+    const hierarchyB: FullCourtOffensiveHierarchy = {
+      primaryPlayerId: homeRoster[3]?.playerId,
+      floorGeneralPlayerId: homeRoster[0]?.playerId,
+    };
+    const simulate = (
+      roster: readonly SimulationPlayer[],
+      hierarchy: FullCourtOffensiveHierarchy,
+    ): FullCourtGameResult =>
+      simulateFullCourtGame(
+        fullCourtTestInput({
+          seed: 'tactics-hierarchy-cache',
+          homeRoster: roster,
+          awayRoster,
+          homeHierarchy: hierarchy,
+        }),
+        ctx,
+      );
+    const firstA = simulate(homeRoster, hierarchyA);
+    const secondA = simulate(homeRoster, hierarchyA);
+    expect(fullCourtGameDigest(secondA)).toBe(fullCourtGameDigest(firstA));
+
+    const cachedB = simulate(homeRoster, hierarchyB);
+    const independentRoster = homeRoster.map((player) => ({ ...player }));
+    const independentB = simulate(independentRoster, hierarchyB);
+    expect(fullCourtGameDigest(cachedB)).toBe(fullCourtGameDigest(independentB));
+  });
+
   it('keeps exact accounting under every setting', () => {
     for (const tactics of ALL_SETTINGS) {
       const result = simulateTactical(SEEDS[0] ?? 'tactics-accounting', tactics, BALANCED);

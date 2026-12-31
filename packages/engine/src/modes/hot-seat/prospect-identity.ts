@@ -458,7 +458,6 @@ export function scoutReportFor(
       injuryHistoryNote: 'No medicals on file — workout needed',
       injuryGamesMissed: null,
       traits: [],
-      confidenceNote: 'Unscouted: film only. Traits, health, and combine are unknown.',
     };
   }
 
@@ -505,8 +504,6 @@ export function scoutReportFor(
       traits: identity.traits.filter(
         (trait) => trait === 'raw' || trait === 'polished' || trait === 'iron-man',
       ),
-      confidenceNote:
-        'Basic scouting: reports are estimates and combine numbers are gym-reported, not verified. A workout confirms character and measurables.',
     };
   }
 
@@ -542,8 +539,6 @@ export function scoutReportFor(
     injuryHistoryNote: identity.injuryHistoryNote,
     injuryGamesMissed: Math.round(clamp(identity.injuryGamesMissed + (rng.next() * 4 - 2), 0, 240)),
     traits: identity.traits,
-    confidenceNote:
-      'Full workout: character, medicals, and combine verified in person. Small fuzz remains — prospects can still surprise.',
   };
 }
 

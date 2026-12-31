@@ -10,6 +10,7 @@ import type {
   HotSeatState,
   HotSeatTeamHealth,
   PlayerId,
+  SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import {
   FULL_COURT_MAX_ROTATION_PLAYERS,
@@ -443,6 +444,25 @@ function selectSide(
   };
 }
 
+const hotSeatSimulationPlayerCache = new WeakMap<
+  HotSeatPlayer,
+  { readonly key: string; readonly player: SimulationPlayer }
+>();
+
+function simulationPlayerFor(state: HotSeatState, player: HotSeatPlayer): SimulationPlayer {
+  const simPlayer = toSimulationPlayer(player);
+  const adjusted = moodAdjustedRatings(state, player);
+  const candidate: SimulationPlayer =
+    adjusted === undefined
+      ? simPlayer
+      : { ...simPlayer, ratings: adjusted.ratings, tendencies: adjusted.tendencies };
+  const key = JSON.stringify(candidate);
+  const cached = hotSeatSimulationPlayerCache.get(player);
+  if (cached !== undefined && cached.key === key) return cached.player;
+  hotSeatSimulationPlayerCache.set(player, { key, player: candidate });
+  return candidate;
+}
+
 function teamInput(state: HotSeatState, side: SelectedSide): FullCourtTeamGameInput {
   const teamHealth = state.season.health[side.teamId];
   const minuteLimits: Record<string, number> = {};
@@ -460,13 +480,7 @@ function teamInput(state: HotSeatState, side: SelectedSide): FullCourtTeamGameIn
   return {
     teamId: side.teamId,
     displayName: side.teamName,
-    roster: side.selected.map((player) => {
-      const simPlayer = toSimulationPlayer(player);
-      const adjusted = moodAdjustedRatings(state, player);
-      return adjusted === undefined
-        ? simPlayer
-        : { ...simPlayer, ratings: adjusted.ratings, tendencies: adjusted.tendencies };
-    }),
+    roster: side.selected.map((player) => simulationPlayerFor(state, player)),
     rotation: {
       startingFive: side.starters,
       minuteTargets: side.minuteTargets,

@@ -14,7 +14,6 @@ import {
   NBA_PLAYOFF_SERIES_MAX_GAMES,
   CAP_RUSH_USER_TEAM_ID,
   canonicalJson,
-  capRushDraftStateSchema,
   capRushEmptyConferencePostseason,
   capRushPlayoffGameSeed,
   capRushSeriesComplete,
@@ -34,6 +33,7 @@ import {
 } from './conference-postseason.ts';
 import { buildCapRushConferenceStandings } from './conference-standings.ts';
 import { capRushLeagueFieldOfLocked } from './league-simulation.ts';
+import { parseCapRushPostseasonSlice, parseCapRushSeriesSlice } from './state-slice-parse.ts';
 export type CapRushPostseasonCommand = Extract<
   CapRushCommand,
   {
@@ -148,22 +148,24 @@ function applyAcceptStandings(
       );
     }
     const qualified = standings.qualifiedTeamIds.includes(state.locked.human.teamId);
-    const nextState = capRushDraftStateSchema.parse({
+    const nextState = {
       ...state,
       revision: state.revision + 1,
-      postseason: capRushRefreshConferencePostseason({
-        postseason: {
-          ...capRushEmptyConferencePostseason(),
-          phase: 'playoffs',
-          standings,
-          series: capRushConferenceOpeningSeries(standings),
-          userOutcome: qualified
-            ? { status: 'pending', round: null }
-            : { status: 'not-qualified', round: null },
-        },
-        userTeamId: state.locked.human.teamId,
-      }),
-    });
+      postseason: parseCapRushPostseasonSlice(
+        capRushRefreshConferencePostseason({
+          postseason: {
+            ...capRushEmptyConferencePostseason(),
+            phase: 'playoffs',
+            standings,
+            series: capRushConferenceOpeningSeries(standings),
+            userOutcome: qualified
+              ? { status: 'pending', round: null }
+              : { status: 'not-qualified', round: null },
+          },
+          userTeamId: state.locked.human.teamId,
+        }),
+      ),
+    };
     return acceptCapRushCommand(state, command, nextState);
   }
 }
@@ -250,17 +252,17 @@ function applyFinalizeConferencePostseason(
     );
   }
   const completedAt = environment.nowIso?.() ?? new Date().toISOString();
-  const nextState = capRushDraftStateSchema.parse({
+  const nextState = {
     ...state,
     revision: state.revision + 1,
-    stage: 'completed',
-    postseason: {
+    stage: 'completed' as const,
+    postseason: parseCapRushPostseasonSlice({
       ...postseason,
       phase: 'complete',
       finalsMvp,
       completedAt,
-    },
-  });
+    }),
+  };
   return acceptCapRushCommand(state, command, nextState);
 }
 
@@ -380,7 +382,7 @@ function applyAcceptConferencePlayoffGame(
       );
     }
   }
-  const nextSeries = { ...series, games: [...series.games, game] };
+  const nextSeries = parseCapRushSeriesSlice({ ...series, games: [...series.games, game] });
   const updatedPostseason = capRushRefreshConferencePostseason({
     postseason: {
       ...postseason,
@@ -390,11 +392,18 @@ function applyAcceptConferencePlayoffGame(
     },
     userTeamId: state.locked.human.teamId,
   });
-  const nextState = capRushDraftStateSchema.parse({
+  const nextPostseason = {
+    ...updatedPostseason,
+    series: updatedPostseason.series.map((entry, index) => {
+      if (entry === nextSeries || entry === postseason.series[index]) return entry;
+      return parseCapRushSeriesSlice(entry);
+    }),
+  };
+  const nextState = {
     ...state,
     revision: state.revision + 1,
-    postseason: updatedPostseason,
-  });
+    postseason: nextPostseason,
+  };
   return acceptCapRushCommand(state, command, nextState);
 }
 export function applyCapRushPostseasonCommand(

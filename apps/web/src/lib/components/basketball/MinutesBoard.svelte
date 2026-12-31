@@ -2,9 +2,24 @@
   import { onDestroy, type Snippet } from 'svelte';
   import { Lock, LockOpen, Minus, Plus, RefreshCw } from '@lucide/svelte';
   import type { MinutesBoardGroup, MinutesBoardRow } from '#lib/ui/player-view.js';
-  import Meter, { type MeterSegment } from '../ui/Meter.svelte';
+  import Meter from '../ui/Meter.svelte';
   import PlayerPortrait from './PlayerPortrait.svelte';
   import RatingRing from './RatingRing.svelte';
+  import {
+    clampMinutes,
+    fatigueLevel,
+    formatMinutesDelta as formatDelta,
+    groupMinutesTotals,
+    isMinutesRowDisabled,
+    isPrimaryHoldPointer,
+    MINUTES_CLICK_SUPPRESS_MS,
+    MINUTES_HOLD_DELAY_MS,
+    MINUTES_HOLD_REPEAT_MS,
+    minutesBudgetSegments,
+    minutesScaleMarks,
+    steppedMinutes,
+    summarizeMinutesBoard,
+  } from './minutes-board.js';
 
   let {
     groups,
@@ -46,82 +61,27 @@
     class?: string;
   } = $props();
 
-  const allRows = $derived(groups.flatMap((group) => group.rows));
-  const lockedCount = $derived(allRows.filter((row) => row.locked === true).length);
-  const activeCount = $derived(allRows.filter((row) => row.minutes > 0).length);
-  const dnpCount = $derived(allRows.length - activeCount);
-  const totalMinutes = $derived(allRows.reduce((sum, row) => sum + row.minutes, 0));
-  const remainingMinutes = $derived(budgetTotal - totalMinutes);
-  const budgetState = $derived(
-    remainingMinutes === 0 ? 'balanced' : remainingMinutes < 0 ? 'over' : 'under',
-  );
-  const budgetTone = $derived(
-    remainingMinutes === 0 ? 'positive' : remainingMinutes < 0 ? 'negative' : 'primary',
-  );
-  const budgetSummary = $derived(
-    remainingMinutes === 0
-      ? `All ${String(budgetTotal)} minutes assigned.`
-      : remainingMinutes > 0
-        ? `${String(remainingMinutes)} ${remainingMinutes === 1 ? 'minute' : 'minutes'} left to assign.`
-        : `${String(Math.abs(remainingMinutes))} ${Math.abs(remainingMinutes) === 1 ? 'minute' : 'minutes'} over ${String(budgetTotal)}.`,
-  );
+  const boardSummary = $derived(summarizeMinutesBoard(groups, budgetTotal));
+  const allRows = $derived(boardSummary.allRows);
+  const lockedCount = $derived(boardSummary.lockedCount);
+  const activeCount = $derived(boardSummary.activeCount);
+  const dnpCount = $derived(boardSummary.dnpCount);
+  const totalMinutes = $derived(boardSummary.totalMinutes);
+  const remainingMinutes = $derived(boardSummary.remainingMinutes);
+  const budgetState = $derived(boardSummary.budgetState);
+  const budgetTone = $derived(boardSummary.budgetTone);
+  const budgetSummary = $derived(boardSummary.budgetSummary);
   const statusMessage = $derived(message ?? budgetSummary);
   const unitLabel = $derived(budgetUnitLabel ?? `/ ${String(budgetTotal)} min`);
   const canLock = $derived(showLock && onToggleLock !== null);
 
-  const groupTotals = $derived(
-    groups.map((group) => {
-      const total = group.rows.reduce((sum, row) => sum + row.minutes, 0);
-      const pct = budgetTotal > 0 ? Math.round((total / budgetTotal) * 100) : 0;
-      const active = group.rows.filter((row) => row.minutes > 0).length;
-      return {
-        key: group.key,
-        label: group.label,
-        total,
-        pct,
-        active,
-        count: group.rows.length,
-      };
-    }),
+  const groupTotals = $derived(groupMinutesTotals(groups, budgetTotal));
+
+  const budgetSegments = $derived(
+    minutesBudgetSegments(groups, groupTotals, totalMinutes, remainingMinutes, budgetTotal),
   );
 
-  const budgetSegments = $derived.by(
-    (): ReadonlyArray<{
-      label: string;
-      total: number;
-      pct: number;
-      widthPct: number;
-      tone: MeterSegment['tone'];
-      role: 'primary' | 'secondary' | 'over';
-    }> | null => {
-      if (groups.length < 2 || totalMinutes <= 0) return null;
-      const over = remainingMinutes < 0;
-      return groupTotals.map((group, index) => {
-        const widthPct = over
-          ? (group.total / totalMinutes) * 100
-          : (group.total / budgetTotal) * 100;
-        const tone: MeterSegment['tone'] = over
-          ? index % 2 === 0
-            ? 'negative'
-            : 'warning'
-          : index % 2 === 0
-            ? 'primary'
-            : 'accent';
-        return {
-          label: group.label,
-          total: group.total,
-          pct: group.pct,
-          widthPct,
-          tone,
-          role: over ? 'over' : index % 2 === 0 ? 'primary' : 'secondary',
-        };
-      });
-    },
-  );
-
-  const scaleMarks = $derived([
-    ...new Set([0, 0.25, 0.5, 0.75, 1].map((fraction) => Math.round(fraction * maxPerPlayer))),
-  ]);
+  const scaleMarks = $derived(minutesScaleMarks(maxPerPlayer));
 
   let draggingId = $state<string | null>(null);
 
@@ -165,29 +125,14 @@
   }
 
   function clampValue(value: number): number {
-    if (!Number.isFinite(value)) return 0;
-    return Math.max(0, Math.min(maxPerPlayer, Math.round(value)));
-  }
-
-  function isRowDisabled(row: MinutesBoardRow): boolean {
-    return disabled || row.disabled === true || row.locked === true;
+    return clampMinutes(value, maxPerPlayer);
   }
 
   function stepRow(playerId: string, delta: number): void {
     const row = allRows.find((candidate) => candidate.id === playerId);
-    if (row === undefined || isRowDisabled(row)) return;
-    const next = clampValue(row.minutes + delta);
+    if (row === undefined || isMinutesRowDisabled(row, disabled)) return;
+    const next = steppedMinutes(row.minutes, delta, maxPerPlayer);
     if (next !== row.minutes) onMinutes(row.id, next);
-  }
-
-  function formatDelta(delta: number): string {
-    return delta > 0 ? `+${String(delta)}` : `−${String(Math.abs(delta))}`;
-  }
-
-  function fatigueLevel(fatigue: number): 'high' | 'mid' | 'low' {
-    if (fatigue >= 70) return 'high';
-    if (fatigue >= 45) return 'mid';
-    return 'low';
   }
 
   let holdTimeout: ReturnType<typeof setTimeout> | undefined = undefined;
@@ -212,17 +157,17 @@
       suppressStepClick = true;
       setTimeout(() => {
         suppressStepClick = false;
-      }, 150);
+      }, MINUTES_CLICK_SUPPRESS_MS);
     }
   }
 
   function startHold(playerId: string, delta: number, event: PointerEvent): void {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (!isPrimaryHoldPointer(event.pointerType, event.button)) return;
     clearHoldTimers();
     holdTimeout = setTimeout(() => {
       stepRow(playerId, delta);
-      holdInterval = setInterval(() => stepRow(playerId, delta), 70);
-    }, 380);
+      holdInterval = setInterval(() => stepRow(playerId, delta), MINUTES_HOLD_REPEAT_MS);
+    }, MINUTES_HOLD_DELAY_MS);
   }
 
   function handleStepClick(playerId: string, delta: number): void {

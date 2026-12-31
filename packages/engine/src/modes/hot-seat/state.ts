@@ -210,16 +210,34 @@ function assignGmPersonalities(
       ...(player.contract.noTradeClause === true ? { noTradeClause: true } : {}),
     },
   }));
+  // GM affinities key off win percentage, so give each team the record its
+  // starting-five strength implies instead of a neutral 41-41 for everyone:
+  // contenders lean win-now, weak rosters lean rebuilding.
+  const estimatedWinsFor = (teamId: string): number => {
+    const topFive = tradePlayers
+      .filter((player) => player.teamId === teamId)
+      .map((player) => player.overall)
+      .sort((left, right) => right - left)
+      .slice(0, 5);
+    const average =
+      topFive.length === 0
+        ? 82
+        : topFive.reduce((sum, overall) => sum + overall, 0) / topFive.length;
+    return Math.max(18, Math.min(68, Math.round(41 + (average - 82) * 2)));
+  };
   const snapshot: TradeLeagueSnapshot = tradeLeagueSnapshotSchema.parse({
     schemaVersion: 1,
     seasonYear,
-    teams: teams.map((team) => ({
-      teamId: team.teamId,
-      displayName: team.displayName,
-      wins: 41,
-      losses: 41,
-      draftAssets: assetsByTeam.get(team.teamId) ?? [],
-    })),
+    teams: teams.map((team) => {
+      const wins = estimatedWinsFor(team.teamId);
+      return {
+        teamId: team.teamId,
+        displayName: team.displayName,
+        wins,
+        losses: 82 - wins,
+        draftAssets: assetsByTeam.get(team.teamId) ?? [],
+      };
+    }),
     players: tradePlayers,
   });
   const assignments = assignTradeGmPersonalities(snapshot, hotSeatGmSeed(runSeed));
