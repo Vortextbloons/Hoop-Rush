@@ -58,6 +58,7 @@ export * from './havoc-seeds.ts';
 export * from './havoc-versions.ts';
 export * from './havoc-worker.ts';
 export * from './historical-identity.ts';
+export * from './hot-seat-automation.ts';
 export * from './hot-seat-commands.ts';
 export * from './hot-seat-franchise.ts';
 export * from './hot-seat-gameplay.ts';

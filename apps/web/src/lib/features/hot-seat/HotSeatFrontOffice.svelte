@@ -15,6 +15,7 @@
     ArrowRight,
     CalendarDays,
     CheckCircle2,
+    Gavel,
     Handshake,
     Sparkles,
     UserCheck,
@@ -929,11 +930,11 @@
                         class="hs-glass fa-day-strip flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[0.4rem] px-3 py-2"
                         aria-label="Free agency market day"
                       >
-                        <span class="flex items-center gap-1.5 text-xs font-bold">
-                          <CalendarDays size={14} aria-hidden="true" />
+                        <span class="flex items-center gap-1.5 text-sm font-bold">
+                          <CalendarDays size={15} aria-hidden="true" />
                           Market day {offseason.freeAgencyDay ?? 0}
                         </span>
-                        <span class="hs-mono-num text-[0.6875rem] text-[var(--hs-muted)]">
+                        <span class="hs-mono-num text-xs text-[var(--hs-muted)]">
                           {waveLabel(offseason.currentWave)} · {offseason.waveProcessedCount ??
                             0}/{offseason.waveCandidateCount ?? 0}
                           processed
@@ -960,9 +961,37 @@
                             </span>
                           {/each}
                         </span>
+                        <span class="fa-day-actions">
+                          <Button
+                            tone="secondary"
+                            class="fa-day-resolve"
+                            disabled={controller.busy}
+                            onclick={() =>
+                              void controller.dispatch(
+                                { type: 'advance-hot-seat-offseason-step' },
+                                { busyLabel: 'Resolving free agency wave…' },
+                              )}
+                          >
+                            Resolve {waveLabel(offseason.currentWave)}
+                            <ArrowRight size={15} aria-hidden="true" />
+                          </Button>
+                          <Button
+                            tone="primary"
+                            class="fa-day-advance"
+                            disabled={controller.busy}
+                            onclick={() =>
+                              void controller.dispatch(
+                                { type: 'advance-hot-seat-free-agency-day' },
+                                { busyLabel: 'Advancing market day…' },
+                              )}
+                          >
+                            <CalendarDays size={15} aria-hidden="true" />
+                            Advance day {Number(offseason.freeAgencyDay ?? 0) + 1}
+                          </Button>
+                        </span>
                       </div>
                       <div
-                        class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(19rem,0.85fr)]"
+                        class="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(19rem,24rem)_minmax(0,1fr)]"
                       >
                         <div class="grid min-w-0 content-start gap-2.5">
                           <FilterBar
@@ -977,21 +1006,17 @@
                             onchange={(next) => (faWaveFilter = next)}
                             countLabel={`${visibleFreeAgents.length} shown`}
                           />
-                          <div class="grid max-h-[26rem] gap-1.5 overflow-y-auto pr-1">
+                          <div class="grid gap-2">
                             {#each visibleFreeAgents as fa (fa.playerId)}
                               <button
                                 type="button"
                                 onclick={() => selectFreeAgent(fa)}
-                                class={[
-                                  'flex cursor-pointer items-center justify-between gap-3 rounded-[0.35rem] border px-3 py-2 text-left transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[var(--hs-rim)]',
-                                  activeFaId === fa.playerId
-                                    ? 'border-[#f4f5f8] bg-[rgb(244_245_248/0.1)]'
-                                    : 'border-[var(--hs-line-soft)] bg-[rgb(10_12_16/0.5)] hover:border-[var(--hs-line-strong)]',
-                                ]}
+                                data-active={activeFaId === fa.playerId ? 'true' : undefined}
+                                class="fa-row flex cursor-pointer items-center justify-between gap-3 rounded-[0.45rem] border px-3.5 py-3 text-left transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[var(--hs-rim)]"
                               >
-                                <div class="flex min-w-0 flex-1 items-center gap-2.5">
+                                <div class="flex min-w-0 flex-1 items-center gap-3">
                                   <span
-                                    class="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[#141922]"
+                                    class="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[#141922]"
                                     aria-hidden="true"
                                   >
                                     <PlayerPortrait
@@ -1002,7 +1027,7 @@
                                   </span>
                                   <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
-                                      <strong class="truncate text-sm font-semibold">
+                                      <strong class="truncate text-base font-bold">
                                         {fa.displayName}
                                       </strong>
                                       <Badge tone="neutral">{fa.positions[0]}</Badge>
@@ -1016,9 +1041,7 @@
                                         <Badge tone="accent">Counter</Badge>
                                       {/if}
                                     </div>
-                                    <p
-                                      class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]"
-                                    >
+                                    <p class="hs-mono-num m-0 text-xs text-[var(--hs-muted)]">
                                       Age {fa.age} · {motivationLabel(fa.motivation)} · Ask {formatMoneyForScenario(
                                         fa.expectedSalaryDollars,
                                         scenarioId,
@@ -1032,16 +1055,12 @@
                           </div>
                         </div>
 
-                        <aside class="grid min-w-0 content-start gap-3">
+                        <aside class="grid min-w-0 content-start gap-3 lg:sticky lg:top-4">
                           {#if activeFa !== null}
                             {#key activeFa.playerId}
-                              <Panel
-                                as="section"
-                                padding="md"
-                                class="hs-glass hs-enter-fast grid gap-3"
-                              >
+                              <section class="hs-oc-card fa-dossier-panel hs-enter-fast">
                                 <div
-                                  class="fa-dossier flex min-w-0 items-start gap-3"
+                                  class="fa-dossier flex min-w-0 items-start gap-3.5"
                                   style:--fa-primary={incumbentColors.primary}
                                   style:--fa-secondary={incumbentColors.secondary}
                                 >
@@ -1055,7 +1074,7 @@
                                       variant="circle"
                                     />
                                   </span>
-                                  <div class="min-w-0">
+                                  <div class="min-w-0 flex-1">
                                     <p class="hs-kicker">
                                       {waveLabel(activeFa.wave)} · {motivationLabel(
                                         activeFa.motivation,
@@ -1064,16 +1083,20 @@
                                         · {negotiationStatusLabel(activeFa.negotiation.status)}
                                       {/if}
                                     </p>
-                                    <h3 class="m-0 font-display text-2xl font-extrabold uppercase">
+                                    <h3
+                                      class="m-0 font-display text-[1.75rem] leading-none font-extrabold uppercase"
+                                    >
                                       {activeFa.displayName}
                                     </h3>
-                                    <p class="hs-mono-num m-0 text-xs text-[var(--hs-muted)]">
-                                      {activeFa.overall} OVR · Ask {formatMoneyForScenario(
+                                    <p class="hs-mono-num m-0 mt-1 text-sm text-[var(--hs-muted)]">
+                                      Age {activeFa.age} · Ask {formatMoneyForScenario(
                                         activeFa.expectedSalaryDollars,
                                         scenarioId,
                                       )}
                                     </p>
-                                    <p class="m-0 mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                                    <p
+                                      class="m-0 mt-1.5 flex flex-wrap items-center gap-1.5 text-sm"
+                                    >
                                       {#if incumbentTeam !== null}
                                         <TeamLogo
                                           team={teamIdentityOf(incumbentTeam)}
@@ -1092,432 +1115,418 @@
                                       {/if}
                                     </p>
                                   </div>
+                                  <span class="ml-auto shrink-0 pt-1">
+                                    <RatingRing overall={activeFa.overall} size="md" />
+                                  </span>
                                 </div>
 
-                                {#if activeFa.pitch !== undefined}
-                                  <section
-                                    class="fa-pitch grid gap-2"
-                                    aria-label="Agent meeting pitch"
-                                  >
-                                    <div class="flex flex-wrap items-center justify-between gap-2">
-                                      <p class="hs-kicker">Agent meeting · your pitch</p>
-                                      <Button
-                                        size="sm"
-                                        tone="ghost"
-                                        disabled={controller.busy}
-                                        onclick={() => void meetAgent()}
-                                      >
-                                        <Handshake size={14} aria-hidden="true" />
-                                        Meet agent{activeFa.negotiation
-                                          ? ` (${activeFa.negotiation.meetings})`
-                                          : ''}
-                                      </Button>
-                                    </div>
-                                    <p class="m-0 text-xs font-semibold text-[var(--hs-rim-text)]">
-                                      {activeFa.pitch.headline}
-                                    </p>
-                                    {#if activeFa.negotiation?.agentNote}
-                                      <p class="m-0 text-xs text-[var(--hs-muted)]">
-                                        “{activeFa.negotiation.agentNote}”
-                                      </p>
-                                    {/if}
-                                    <div class="grid gap-1.5">
-                                      {#each PITCH_DIMENSIONS as dim (dim.key)}
-                                        <div class="fa-pitch-row">
-                                          <span class="fa-pitch-label">{dim.label}</span>
-                                          <Meter
-                                            value={activeFa.pitch[dim.key]}
-                                            min={0}
-                                            max={100}
-                                            size="sm"
-                                            tone={activeFa.pitch[dim.key] >= 65
-                                              ? 'positive'
-                                              : activeFa.pitch[dim.key] >= 40
-                                                ? 'accent'
-                                                : 'negative'}
-                                            ariaLabel={`${dim.label} pitch ${String(activeFa.pitch[dim.key])} of 100`}
-                                          />
-                                          <span class="hs-mono-num fa-pitch-value">
-                                            {activeFa.pitch[dim.key]}
-                                          </span>
-                                        </div>
-                                      {/each}
-                                    </div>
-                                  </section>
-                                {/if}
-
-                                <section class="grid gap-2" aria-label="Contract terms">
-                                  <p class="hs-kicker">Contract terms</p>
-                                  <Select
-                                    label="Cap tool"
-                                    size="sm"
-                                    value={bidTool}
-                                    onchange={(event) => {
-                                      bidTool = (event.currentTarget as HTMLSelectElement)
-                                        .value as OffseasonContractType;
-                                      offerPreview = null;
-                                    }}
-                                  >
-                                    {#each offseason.capSheet.tools as tool (tool.tool)}
-                                      <option value={tool.tool} disabled={!tool.available}>
-                                        {contractTypeLabel(tool.tool)} ({tool.available
-                                          ? `max ${formatMoneyForScenario(tool.maxSalaryDollars, scenarioId)}`
-                                          : 'unavailable'})
-                                      </option>
-                                    {/each}
-                                  </Select>
-                                  {#if selectedTool !== null}
-                                    <p class="m-0 text-[0.6875rem] text-[var(--hs-muted)]">
-                                      {selectedTool.reason} Length up to {selectedTool.maxYears}
-                                      year{selectedTool.maxYears === 1 ? '' : 's'} on this tool.
-                                    </p>
-                                  {/if}
-
-                                  <div class="grid grid-cols-3 gap-2">
-                                    <TextField
-                                      label={`$/yr (M · ${displayDollarYearLabelForRun(run)})`}
-                                      size="sm"
-                                      type="number"
-                                      step="0.5"
-                                      min="0.5"
-                                      bind:value={bidSalaryM}
-                                    />
-                                    <Select label="Years" size="sm" bind:value={bidYears}>
-                                      {#each bidYearOptions as yearOption (yearOption)}
-                                        <option value={String(yearOption)}>
-                                          {yearOption} yr{yearOption === 1 ? '' : 's'}
-                                        </option>
-                                      {/each}
-                                    </Select>
-                                    <Select label="Option" size="sm" bind:value={bidOption}>
-                                      <option value="none">None</option>
-                                      <option value="team">Team</option>
-                                      <option value="player">Player</option>
-                                      <option value="early-termination">Early term.</option>
-                                    </Select>
-                                  </div>
-                                  <div class="flex flex-wrap items-end gap-x-3 gap-y-1">
-                                    <TextField
-                                      label="Annual raise %"
-                                      size="sm"
-                                      type="number"
-                                      step="1"
-                                      min="0"
-                                      max="8"
-                                      placeholder="Flat"
-                                      bind:value={bidRaisePct}
-                                    />
-                                    <label class="fa-snt-row pb-1">
-                                      <input type="checkbox" bind:checked={bidNoTrade} />
-                                      <span>No-trade clause</span>
-                                    </label>
-                                  </div>
-
-                                  <div class="grid grid-cols-[1fr_6rem] gap-2">
-                                    <Select
-                                      label="Role promise"
-                                      size="sm"
-                                      value={promiseRole}
-                                      onchange={(event) => {
-                                        promiseRole = (event.currentTarget as HTMLSelectElement)
-                                          .value as 'none' | HotSeatRoleExpectation;
-                                        offerPreview = null;
-                                      }}
+                                <div class="fa-dossier-cols">
+                                  {#if activeFa.pitch !== undefined}
+                                    <section
+                                      class="fa-pitch grid gap-2"
+                                      aria-label="Agent meeting pitch"
                                     >
-                                      <option value="none">No promise</option>
-                                      <option value="star">Star</option>
-                                      <option value="starter">Starter</option>
-                                      <option value="sixth-man">Sixth man</option>
-                                      <option value="rotation">Rotation</option>
-                                      <option value="development">Development</option>
-                                    </Select>
-                                    <TextField
-                                      label="Minutes"
-                                      size="sm"
-                                      type="number"
-                                      min="0"
-                                      max="48"
-                                      placeholder="Promised"
-                                      bind:value={promiseMinutes}
-                                    />
-                                  </div>
-                                  <p class="m-0 text-[0.6875rem] text-[var(--hs-muted)]">
-                                    A promise made with a winning bid is kept on file and judged
-                                    against real minutes all season.
-                                  </p>
-                                </section>
-
-                                {#if activeFa.negotiation?.counterAsk !== undefined}
-                                  <section
-                                    class="fa-counter grid gap-1.5 rounded-[0.3rem] border border-[var(--hs-rim-border)] bg-[rgb(10_12_16/0.6)] p-2.5 text-xs"
-                                    aria-label="Camp counter offer"
-                                  >
-                                    <div class="flex flex-wrap items-center justify-between gap-2">
-                                      <strong class="uppercase">Camp counter</strong>
-                                      <Badge tone="accent">
-                                        {formatMoneyForScenario(
-                                          activeFa.negotiation.counterAsk.salaryDollars,
-                                          scenarioId,
-                                        )}
-                                        /yr · {activeFa.negotiation.counterAsk.years}yr
-                                      </Badge>
-                                    </div>
-                                    <p class="hs-mono-num m-0 text-[var(--hs-muted)]">
-                                      {activeFa.negotiation.counterAsk.option === 'none'
-                                        ? 'Fully guaranteed'
-                                        : `${activeFa.negotiation.counterAsk.option} option`}
-                                      {#if activeFa.negotiation.counterAsk.role}
-                                        · {roleExpectationLabel(
-                                          activeFa.negotiation.counterAsk.role,
-                                        )}
-                                      {/if}
-                                      {#if activeFa.negotiation.counterAsk.minutes !== undefined}
-                                        · {activeFa.negotiation.counterAsk.minutes} min
-                                      {/if}
-                                    </p>
-                                    <p class="m-0 text-[var(--hs-muted)]">
-                                      {activeFa.negotiation.counterAsk.note}
-                                    </p>
-                                    <div>
-                                      <Button size="sm" tone="secondary" onclick={applyCounter}>
-                                        Match counter
-                                      </Button>
-                                    </div>
-                                  </section>
-                                {/if}
-
-                                {#if activeFa.restricted && activeFa.incumbentTeamId !== run.userTeamId}
-                                  <p class="fa-rfa-note m-0 text-xs">
-                                    <strong>Restricted offer sheet.</strong>
-                                    {activeFa.incumbentTeamName} can match before this wave closes; a
-                                    poison-pill sheet above their limit walks free.
-                                  </p>
-                                {/if}
-
-                                {#if previewError !== null}
-                                  <p
-                                    class="hs-enter-fast m-0 text-xs font-semibold text-[var(--hs-bad)]"
-                                  >
-                                    {previewError}
-                                  </p>
-                                {/if}
-
-                                {#if offerPreview !== null}
-                                  <div
-                                    class="hs-enter-fast grid gap-1.5 rounded-[0.3rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.6)] p-2.5 text-xs"
-                                  >
-                                    <div class="flex items-center justify-between gap-2">
-                                      <strong class="uppercase">
-                                        Interest: {offerPreview.interest.interestLabel}
-                                      </strong>
-                                      <Badge
-                                        tone={offerPreview.interest.legal ? 'positive' : 'negative'}
+                                      <div
+                                        class="flex flex-wrap items-center justify-between gap-2"
                                       >
-                                        {offerPreview.interest.legal ? 'Legal' : 'Illegal'}
-                                      </Badge>
-                                    </div>
-                                    <Meter
-                                      value={interestPct(offerPreview.interest.interestLabel)}
-                                      min={0}
-                                      max={100}
-                                      size="sm"
-                                      tone={interestTone(offerPreview.interest.interestLabel)}
-                                      ariaLabel="Player interest"
-                                    />
-                                    <p class="m-0 text-[var(--hs-muted)]">
-                                      {offerPreview.interest.summary}
-                                    </p>
-                                    {#if offerPreview.interest.rivalTeamName}
-                                      <p
-                                        class="m-0 font-mono text-[0.6875rem] text-[var(--hs-muted)]"
-                                      >
-                                        Top rival: {offerPreview.interest.rivalTeamName}
+                                        <p class="hs-kicker">Agent meeting · your pitch</p>
+                                        <Button
+                                          tone="secondary"
+                                          class="fa-meet-btn"
+                                          disabled={controller.busy}
+                                          onclick={() => void meetAgent()}
+                                        >
+                                          <Handshake size={15} aria-hidden="true" />
+                                          Meet agent{activeFa.negotiation
+                                            ? ` (${activeFa.negotiation.meetings})`
+                                            : ''}
+                                        </Button>
+                                      </div>
+                                      <p class="m-0 text-sm font-bold text-[var(--hs-rim-text)]">
+                                        {activeFa.pitch.headline}
                                       </p>
-                                    {/if}
-                                    {#each offerPreview.interest.violations as v (v.code)}
-                                      <p class="m-0 font-semibold text-[var(--hs-bad)]">
-                                        {v.message}
-                                      </p>
-                                    {/each}
-                                  </div>
-                                {/if}
-
-                                <div class="flex flex-wrap gap-2">
-                                  <Button
-                                    size="sm"
-                                    tone="secondary"
-                                    loading={previewBusy}
-                                    disabled={controller.busy}
-                                    onclick={() => void runOfferPreview()}
-                                  >
-                                    <Sparkles size={14} aria-hidden="true" /> Preview
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    tone="primary"
-                                    disabled={controller.busy}
-                                    onclick={() => void submitBid()}
-                                  >
-                                    {activeFa.userOffer !== null ? 'Revise bid' : 'Submit bid'}
-                                  </Button>
-                                  {#if activeFa.userOffer !== null}
-                                    <Button
-                                      size="sm"
-                                      tone="ghost"
-                                      disabled={controller.busy}
-                                      onclick={() =>
-                                        void controller.dispatch(
-                                          {
-                                            type: 'withdraw-hot-seat-free-agent-bid',
-                                            playerId: activeFa.playerId,
-                                          },
-                                          { busyLabel: 'Withdrawing bid…' },
-                                        )}
-                                    >
-                                      Withdraw
-                                    </Button>
+                                      {#if activeFa.negotiation?.agentNote}
+                                        <p class="fa-agent-note m-0 text-sm">
+                                          “{activeFa.negotiation.agentNote}”
+                                        </p>
+                                      {/if}
+                                      <div class="grid gap-2.5">
+                                        {#each PITCH_DIMENSIONS as dim (dim.key)}
+                                          <div class="fa-pitch-row">
+                                            <span class="fa-pitch-label">{dim.label}</span>
+                                            <Meter
+                                              value={activeFa.pitch[dim.key]}
+                                              min={0}
+                                              max={100}
+                                              size="md"
+                                              tone={activeFa.pitch[dim.key] >= 65
+                                                ? 'positive'
+                                                : activeFa.pitch[dim.key] >= 40
+                                                  ? 'accent'
+                                                  : 'negative'}
+                                              ariaLabel={`${dim.label} pitch ${String(activeFa.pitch[dim.key])} of 100`}
+                                            />
+                                            <span class="hs-mono-num fa-pitch-value">
+                                              {activeFa.pitch[dim.key]}
+                                            </span>
+                                          </div>
+                                        {/each}
+                                      </div>
+                                    </section>
                                   {/if}
-                                </div>
+                                  <div class="fa-dossier-main">
+                                    <section class="grid gap-3" aria-label="Contract terms">
+                                      <p class="hs-kicker">Contract terms</p>
+                                      <Select
+                                        label="Cap tool"
+                                        value={bidTool}
+                                        onchange={(event) => {
+                                          bidTool = (event.currentTarget as HTMLSelectElement)
+                                            .value as OffseasonContractType;
+                                          offerPreview = null;
+                                        }}
+                                      >
+                                        {#each offseason.capSheet.tools as tool (tool.tool)}
+                                          <option value={tool.tool} disabled={!tool.available}>
+                                            {contractTypeLabel(tool.tool)} ({tool.available
+                                              ? `max ${formatMoneyForScenario(tool.maxSalaryDollars, scenarioId)}`
+                                              : 'unavailable'})
+                                          </option>
+                                        {/each}
+                                      </Select>
+                                      {#if selectedTool !== null}
+                                        <p class="m-0 text-xs text-[var(--hs-muted)]">
+                                          {selectedTool.reason} Length up to {selectedTool.maxYears}
+                                          year{selectedTool.maxYears === 1 ? '' : 's'} on this tool.
+                                        </p>
+                                      {/if}
 
-                                {#if activeFa.incumbentTeamId !== run.userTeamId}
-                                  <details class="fa-snt">
-                                    <summary>
-                                      Sign-and-trade with {activeFa.incumbentTeamName}
-                                    </summary>
-                                    <div class="grid gap-2 pt-2">
-                                      <p class="m-0 text-xs text-[var(--hs-muted)]">
-                                        {activeFa.incumbentTeamName} signs {activeFa.displayName}
-                                        first ({activeFa.birdRights
-                                          ? 'Bird rights'
-                                          : 'cap space if they are under the cap'}), fully
-                                        guaranteed for 1-4 years, then trades him to you. You are
-                                        hard-capped at the first apron, the package must clear
-                                        league trade review, and the player must want the move.
-                                      </p>
-                                      <div class="grid grid-cols-2 gap-2">
+                                      <div class="grid grid-cols-3 gap-2.5">
                                         <TextField
-                                          label={`New deal $/yr (M · ${displayDollarYearLabelForRun(run)})`}
-                                          size="sm"
+                                          label={`$/yr (M · ${displayDollarYearLabelForRun(run)})`}
                                           type="number"
                                           step="0.5"
                                           min="0.5"
-                                          bind:value={sntSalaryM}
+                                          bind:value={bidSalaryM}
                                         />
-                                        <Select
-                                          label="New deal years"
-                                          size="sm"
-                                          bind:value={sntYears}
-                                        >
-                                          <option value="1">1 yr</option>
-                                          <option value="2">2 yrs</option>
-                                          <option value="3">3 yrs</option>
-                                          <option value="4">4 yrs</option>
+                                        <Select label="Years" bind:value={bidYears}>
+                                          {#each bidYearOptions as yearOption (yearOption)}
+                                            <option value={String(yearOption)}>
+                                              {yearOption} yr{yearOption === 1 ? '' : 's'}
+                                            </option>
+                                          {/each}
+                                        </Select>
+                                        <Select label="Option" bind:value={bidOption}>
+                                          <option value="none">None</option>
+                                          <option value="team">Team</option>
+                                          <option value="player">Player</option>
+                                          <option value="early-termination">Early term.</option>
                                         </Select>
                                       </div>
-                                      <p class="hs-kicker">Send to {activeFa.incumbentTeamName}</p>
-                                      <div class="grid gap-1">
-                                        {#each roster as player (player.playerId)}
-                                          <label class="fa-snt-row">
-                                            <input
-                                              type="checkbox"
-                                              checked={sntOutPlayerIds.includes(player.playerId)}
-                                              onchange={() => toggleSntPlayer(player.playerId)}
-                                            />
-                                            <span class="min-w-0 flex-1 truncate">
-                                              {player.displayName}
-                                              <span class="hs-mono-num text-[var(--hs-muted)]">
-                                                · {formatPositions(player.positions.playable)} · {formatMoneyForScenario(
-                                                  player.contract.salaryDollars,
-                                                  scenarioId,
-                                                )}
-                                              </span>
-                                            </span>
-                                          </label>
-                                        {/each}
-                                        {#each userAssets as asset (asset.pickId)}
-                                          <label class="fa-snt-row">
-                                            <input
-                                              type="checkbox"
-                                              checked={sntOutAssetIds.includes(asset.pickId)}
-                                              onchange={() => toggleSntAsset(asset.pickId)}
-                                            />
-                                            <span class="min-w-0 flex-1 truncate">
-                                              {asset.draftYear}
-                                              {asset.round === 1 ? '1st' : '2nd'}
-                                              <span class="hs-mono-num text-[var(--hs-muted)]">
-                                                · {originTeamOf(asset)?.abbreviation ?? ''}
-                                                {asset.kind}
-                                              </span>
-                                            </span>
-                                          </label>
-                                        {/each}
+                                      <div class="flex flex-wrap items-end gap-3">
+                                        <TextField
+                                          label="Annual raise %"
+                                          class="w-36"
+                                          type="number"
+                                          step="1"
+                                          min="0"
+                                          max="8"
+                                          placeholder="Flat"
+                                          bind:value={bidRaisePct}
+                                        />
+                                        <label class="fa-snt-row fa-no-trade">
+                                          <input type="checkbox" bind:checked={bidNoTrade} />
+                                          <span>No-trade clause</span>
+                                        </label>
                                       </div>
-                                      <p
-                                        class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]"
-                                      >
-                                        Sending {formatMoneyForScenario(
-                                          sntOutgoingSalarySim,
-                                          scenarioId,
-                                        )} · your payroll after: {formatMoneyForScenario(
-                                          sntProjectedPayrollSim(),
-                                          scenarioId,
-                                        )}
-                                        (1st apron line {moneyOf(
-                                          capPresentation.lines.firstApronDollars,
-                                        )} · hard cap)
-                                      </p>
-                                      <div>
-                                        <Button
-                                          size="sm"
-                                          tone="primary"
-                                          disabled={controller.busy ||
-                                            (sntOutPlayerIds.length === 0 &&
-                                              sntOutAssetIds.length === 0)}
-                                          onclick={() => void submitSignAndTrade()}
+
+                                      <div class="grid grid-cols-[1fr_6.5rem] gap-2.5">
+                                        <Select
+                                          label="Role promise"
+                                          value={promiseRole}
+                                          onchange={(event) => {
+                                            promiseRole = (event.currentTarget as HTMLSelectElement)
+                                              .value as 'none' | HotSeatRoleExpectation;
+                                            offerPreview = null;
+                                          }}
                                         >
-                                          Propose sign-and-trade
-                                        </Button>
+                                          <option value="none">No promise</option>
+                                          <option value="star">Star</option>
+                                          <option value="starter">Starter</option>
+                                          <option value="sixth-man">Sixth man</option>
+                                          <option value="rotation">Rotation</option>
+                                          <option value="development">Development</option>
+                                        </Select>
+                                        <TextField
+                                          label="Minutes"
+                                          type="number"
+                                          min="0"
+                                          max="48"
+                                          placeholder="Promised"
+                                          bind:value={promiseMinutes}
+                                        />
                                       </div>
+                                      <p class="m-0 text-xs text-[var(--hs-muted)]">
+                                        A promise made with a winning bid is kept on file and judged
+                                        against real minutes all season.
+                                      </p>
+                                    </section>
+
+                                    {#if activeFa.negotiation?.counterAsk !== undefined}
+                                      <section
+                                        class="fa-counter grid gap-2 rounded-[0.45rem] border border-[var(--hs-rim-border)] bg-[rgb(10_12_16/0.6)] p-3 text-sm"
+                                        aria-label="Camp counter offer"
+                                      >
+                                        <div
+                                          class="flex flex-wrap items-center justify-between gap-2"
+                                        >
+                                          <strong class="uppercase">Camp counter</strong>
+                                          <Badge tone="accent">
+                                            {formatMoneyForScenario(
+                                              activeFa.negotiation.counterAsk.salaryDollars,
+                                              scenarioId,
+                                            )}
+                                            /yr · {activeFa.negotiation.counterAsk.years}yr
+                                          </Badge>
+                                        </div>
+                                        <p class="hs-mono-num m-0 text-[var(--hs-muted)]">
+                                          {activeFa.negotiation.counterAsk.option === 'none'
+                                            ? 'Fully guaranteed'
+                                            : `${activeFa.negotiation.counterAsk.option} option`}
+                                          {#if activeFa.negotiation.counterAsk.role}
+                                            · {roleExpectationLabel(
+                                              activeFa.negotiation.counterAsk.role,
+                                            )}
+                                          {/if}
+                                          {#if activeFa.negotiation.counterAsk.minutes !== undefined}
+                                            · {activeFa.negotiation.counterAsk.minutes} min
+                                          {/if}
+                                        </p>
+                                        <p class="m-0 text-[var(--hs-muted)]">
+                                          {activeFa.negotiation.counterAsk.note}
+                                        </p>
+                                        <div>
+                                          <Button tone="secondary" onclick={applyCounter}>
+                                            Match counter <ArrowRight
+                                              size={15}
+                                              aria-hidden="true"
+                                            />
+                                          </Button>
+                                        </div>
+                                      </section>
+                                    {/if}
+
+                                    {#if activeFa.restricted && activeFa.incumbentTeamId !== run.userTeamId}
+                                      <p class="fa-rfa-note m-0 text-sm">
+                                        <strong>Restricted offer sheet.</strong>
+                                        {activeFa.incumbentTeamName} can match before this wave closes;
+                                        a poison-pill sheet above their limit walks free.
+                                      </p>
+                                    {/if}
+
+                                    {#if previewError !== null}
+                                      <p
+                                        class="hs-enter-fast m-0 text-sm font-semibold text-[var(--hs-bad)]"
+                                      >
+                                        {previewError}
+                                      </p>
+                                    {/if}
+
+                                    {#if offerPreview !== null}
+                                      <div
+                                        class="hs-enter-fast grid gap-2 rounded-[0.45rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.6)] p-3 text-sm"
+                                      >
+                                        <div class="flex items-center justify-between gap-2">
+                                          <strong class="uppercase">
+                                            Interest: {offerPreview.interest.interestLabel}
+                                          </strong>
+                                          <Badge
+                                            tone={offerPreview.interest.legal
+                                              ? 'positive'
+                                              : 'negative'}
+                                          >
+                                            {offerPreview.interest.legal ? 'Legal' : 'Illegal'}
+                                          </Badge>
+                                        </div>
+                                        <Meter
+                                          value={interestPct(offerPreview.interest.interestLabel)}
+                                          min={0}
+                                          max={100}
+                                          size="md"
+                                          tone={interestTone(offerPreview.interest.interestLabel)}
+                                          ariaLabel="Player interest"
+                                        />
+                                        <p class="m-0 text-[var(--hs-muted)]">
+                                          {offerPreview.interest.summary}
+                                        </p>
+                                        {#if offerPreview.interest.rivalTeamName}
+                                          <p
+                                            class="m-0 font-mono text-[0.6875rem] text-[var(--hs-muted)]"
+                                          >
+                                            Top rival: {offerPreview.interest.rivalTeamName}
+                                          </p>
+                                        {/if}
+                                        {#each offerPreview.interest.violations as v (v.code)}
+                                          <p class="m-0 font-semibold text-[var(--hs-bad)]">
+                                            {v.message}
+                                          </p>
+                                        {/each}
+                                      </div>
+                                    {/if}
+
+                                    <div class="fa-bid-actions">
+                                      <Button
+                                        tone="secondary"
+                                        class="fa-preview-btn"
+                                        loading={previewBusy}
+                                        disabled={controller.busy}
+                                        onclick={() => void runOfferPreview()}
+                                      >
+                                        <Sparkles size={15} aria-hidden="true" /> Preview
+                                      </Button>
+                                      <Button
+                                        tone="primary"
+                                        class="fa-submit-btn"
+                                        disabled={controller.busy}
+                                        onclick={() => void submitBid()}
+                                      >
+                                        <Gavel size={17} aria-hidden="true" />
+                                        {activeFa.userOffer !== null ? 'Revise bid' : 'Submit bid'}
+                                      </Button>
+                                      {#if activeFa.userOffer !== null}
+                                        <Button
+                                          tone="ghost"
+                                          class="fa-withdraw-btn"
+                                          disabled={controller.busy}
+                                          onclick={() =>
+                                            void controller.dispatch(
+                                              {
+                                                type: 'withdraw-hot-seat-free-agent-bid',
+                                                playerId: activeFa.playerId,
+                                              },
+                                              { busyLabel: 'Withdrawing bid…' },
+                                            )}
+                                        >
+                                          Withdraw
+                                        </Button>
+                                      {/if}
                                     </div>
-                                  </details>
-                                {/if}
-                              </Panel>
+
+                                    {#if activeFa.incumbentTeamId !== run.userTeamId}
+                                      <details class="fa-snt">
+                                        <summary>
+                                          Sign-and-trade with {activeFa.incumbentTeamName}
+                                        </summary>
+                                        <div class="grid gap-2 pt-2">
+                                          <p class="m-0 text-xs text-[var(--hs-muted)]">
+                                            {activeFa.incumbentTeamName} signs {activeFa.displayName}
+                                            first ({activeFa.birdRights
+                                              ? 'Bird rights'
+                                              : 'cap space if they are under the cap'}), fully
+                                            guaranteed for 1-4 years, then trades him to you. You
+                                            are hard-capped at the first apron, the package must
+                                            clear league trade review, and the player must want the
+                                            move.
+                                          </p>
+                                          <div class="grid grid-cols-2 gap-2.5">
+                                            <TextField
+                                              label={`New deal $/yr (M · ${displayDollarYearLabelForRun(run)})`}
+                                              type="number"
+                                              step="0.5"
+                                              min="0.5"
+                                              bind:value={sntSalaryM}
+                                            />
+                                            <Select label="New deal years" bind:value={sntYears}>
+                                              <option value="1">1 yr</option>
+                                              <option value="2">2 yrs</option>
+                                              <option value="3">3 yrs</option>
+                                              <option value="4">4 yrs</option>
+                                            </Select>
+                                          </div>
+                                          <p class="hs-kicker">
+                                            Send to {activeFa.incumbentTeamName}
+                                          </p>
+                                          <div class="grid gap-1">
+                                            {#each roster as player (player.playerId)}
+                                              <label class="fa-snt-row">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={sntOutPlayerIds.includes(
+                                                    player.playerId,
+                                                  )}
+                                                  onchange={() => toggleSntPlayer(player.playerId)}
+                                                />
+                                                <span class="min-w-0 flex-1 truncate">
+                                                  {player.displayName}
+                                                  <span class="hs-mono-num text-[var(--hs-muted)]">
+                                                    · {formatPositions(player.positions.playable)} · {formatMoneyForScenario(
+                                                      player.contract.salaryDollars,
+                                                      scenarioId,
+                                                    )}
+                                                  </span>
+                                                </span>
+                                              </label>
+                                            {/each}
+                                            {#each userAssets as asset (asset.pickId)}
+                                              <label class="fa-snt-row">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={sntOutAssetIds.includes(asset.pickId)}
+                                                  onchange={() => toggleSntAsset(asset.pickId)}
+                                                />
+                                                <span class="min-w-0 flex-1 truncate">
+                                                  {asset.draftYear}
+                                                  {asset.round === 1 ? '1st' : '2nd'}
+                                                  <span class="hs-mono-num text-[var(--hs-muted)]">
+                                                    · {originTeamOf(asset)?.abbreviation ?? ''}
+                                                    {asset.kind}
+                                                  </span>
+                                                </span>
+                                              </label>
+                                            {/each}
+                                          </div>
+                                          <p
+                                            class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]"
+                                          >
+                                            Sending {formatMoneyForScenario(
+                                              sntOutgoingSalarySim,
+                                              scenarioId,
+                                            )} · your payroll after: {formatMoneyForScenario(
+                                              sntProjectedPayrollSim(),
+                                              scenarioId,
+                                            )}
+                                            (1st apron line {moneyOf(
+                                              capPresentation.lines.firstApronDollars,
+                                            )} · hard cap)
+                                          </p>
+                                          <div>
+                                            <Button
+                                              tone="primary"
+                                              class="fa-snt-submit"
+                                              disabled={controller.busy ||
+                                                (sntOutPlayerIds.length === 0 &&
+                                                  sntOutAssetIds.length === 0)}
+                                              onclick={() => void submitSignAndTrade()}
+                                            >
+                                              Propose sign-and-trade
+                                              <ArrowRight size={15} aria-hidden="true" />
+                                            </Button>
+                                          </div>
+                                        </div>
+                                      </details>
+                                    {/if}
+                                  </div>
+                                </div>
+                              </section>
                             {/key}
                           {:else}
                             <Panel as="section" padding="md" class="hs-glass">
-                              <p class="m-0 text-xs text-[var(--hs-muted)]">
+                              <p class="m-0 text-sm text-[var(--hs-muted)]">
                                 Select any free agent to choose a cap tool, preview interest, and
                                 submit a real offer.
                               </p>
                             </Panel>
                           {/if}
-
-                          <div class="flex flex-wrap gap-2">
-                            <Button
-                              tone="primary"
-                              disabled={controller.busy}
-                              onclick={() =>
-                                void controller.dispatch(
-                                  { type: 'advance-hot-seat-free-agency-day' },
-                                  { busyLabel: 'Advancing market day…' },
-                                )}
-                            >
-                              <CalendarDays size={15} aria-hidden="true" />
-                              Advance day {Number(offseason.freeAgencyDay ?? 0) + 1}
-                            </Button>
-                            <Button
-                              tone="secondary"
-                              disabled={controller.busy}
-                              onclick={() =>
-                                void controller.dispatch(
-                                  { type: 'advance-hot-seat-offseason-step' },
-                                  { busyLabel: 'Resolving free agency wave…' },
-                                )}
-                            >
-                              Resolve {waveLabel(offseason.currentWave)}
-                              <ArrowRight size={15} aria-hidden="true" />
-                            </Button>
-                          </div>
                         </aside>
                       </div>
                     {:else}
@@ -1675,31 +1684,153 @@
     padding-top: 0.65rem;
   }
 
+  /* Dossier body: pitch meters beside contract terms on wide cards instead
+     of full-width strips (meter bars and form fields stretched across the
+     whole card). Stacks back to one column when narrow or without a pitch. */
+  .fa-dossier-cols {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+  }
+  .fa-dossier-main {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+    min-width: 0;
+  }
+  @media (min-width: 900px) {
+    .fa-dossier-cols:has(> .fa-pitch) {
+      grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+      gap: 1.25rem;
+    }
+    .fa-dossier-cols .fa-pitch {
+      align-self: start;
+      padding-top: 0;
+      padding-right: 1.25rem;
+      border-top: 0;
+      border-right: 1px solid var(--hs-line-soft);
+    }
+    .fa-dossier-cols .fa-pitch-row {
+      grid-template-columns: 7rem minmax(0, 1fr) 1.9rem;
+    }
+  }
+
   .fa-pitch-row {
     display: grid;
-    grid-template-columns: 6.5rem minmax(0, 1fr) 1.6rem;
+    grid-template-columns: 8rem minmax(0, 1fr) 1.9rem;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.75rem;
   }
 
   .fa-pitch-label {
-    font-size: 0.6875rem;
+    font-size: 0.8rem;
     font-weight: 700;
     color: var(--hs-muted);
   }
 
   .fa-pitch-value {
-    font-size: 0.75rem;
-    font-weight: 700;
+    font-size: 0.95rem;
+    font-weight: 800;
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Market rows + dossier surface: same rim-lit card language as the
+     draft-class showcase and team-option cards. */
+  .fa-row {
+    border: 1px solid var(--hs-line-soft);
+    background: rgb(10 12 16 / 0.5);
+  }
+  .fa-row:hover {
+    border-color: var(--hs-line-strong);
+  }
+  .fa-row[data-active='true'] {
+    border-color: var(--hs-gold);
+    background: color-mix(in oklab, var(--hs-gold) 9%, rgb(10 12 16 / 0.6));
+    box-shadow: inset 3px 0 0 var(--hs-gold);
+  }
+  /* The dossier is a team-option card with roomier padding — same surface,
+     same hover border, so every card on this desk reads as one family. */
+  .hs-oc-card.fa-dossier-panel {
+    gap: 0.9rem;
+    padding: 1.05rem 1.1rem;
+  }
+  .fa-meet-btn {
+    min-height: 2.4rem;
+    padding-inline: 0.95rem;
+    font-weight: 700;
+  }
+  .fa-agent-note {
+    border-left: 3px solid var(--hs-rim);
+    padding-left: 0.65rem;
+    color: var(--hs-muted);
+    font-style: italic;
+    line-height: 1.5;
+  }
+  .fa-no-trade {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.4rem;
+    background: rgb(10 12 16 / 0.5);
+    font-size: 0.85rem;
+  }
+  .fa-bid-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+  .fa-preview-btn {
+    min-height: 3rem;
+    padding-inline: 1.15rem;
+    font-weight: 700;
+  }
+  .fa-submit-btn {
+    flex: 1 1 12rem;
+    min-height: 3rem;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+  }
+  .fa-withdraw-btn {
+    min-height: 3rem;
+    padding-inline: 1rem;
+    color: var(--hs-bad);
+    font-weight: 700;
+  }
+  .fa-withdraw-btn:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--hs-bad) 12%, transparent);
+  }
+  .fa-snt-submit {
+    width: 100%;
+    min-height: 2.9rem;
+    font-weight: 800;
+  }
+  .fa-day-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    margin-left: auto;
+  }
+  .fa-day-advance {
+    min-height: 2.75rem;
+    padding-inline: 1.15rem;
+    font-weight: 800;
+  }
+  .fa-day-resolve {
+    min-height: 2.75rem;
+    padding-inline: 1rem;
+    font-weight: 700;
   }
 
   .fa-rfa-note {
     border-left: 3px solid var(--hs-gold);
     background: rgb(230 179 75 / 0.08);
-    padding: 0.45rem 0.6rem;
+    padding: 0.6rem 0.8rem;
     color: var(--hs-ink);
+    line-height: 1.5;
   }
 
   .fa-snt {
@@ -1710,9 +1841,12 @@
   }
 
   .fa-snt > summary {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
     cursor: pointer;
     font-family: var(--hs-font-display);
-    font-size: 0.95rem;
+    font-size: 1.05rem;
     font-weight: 800;
     letter-spacing: 0.01em;
     text-transform: uppercase;
@@ -1760,9 +1894,13 @@
      oversized name stack, hairline foot with the actions. */
   .hs-oc-grid {
     display: grid;
-    /* auto-fill (not auto-fit) keeps empty tracks after a card leaves, so
-       the survivors never resize when the grid shrinks. */
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+    /* auto-fit collapses empty tracks so a short row fills the width
+       instead of stranding blank space on the right; decided cards persist
+       in-session (see decidedOptions), so collapse-on-removal no longer
+       happens on click. Tracks cap at 34rem and center as a group. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 34rem));
+    justify-content: center;
+    width: 100%;
     gap: 0.85rem;
     margin: 0;
     padding: 0;
@@ -1949,9 +2087,10 @@
     min-height: 2.9rem;
   }
   .hs-ext-result {
-    /* Reserve the form's height (fields + offer button) so swapping the
-       form for the result doesn't shrink the card and shift the desk. */
-    min-height: 7.55rem;
+    /* Keep just the offer button's height reserved; the rest of the form's
+       height was visible blank space under the result text. Anything below
+       the card is the sticky progress bar, so the shrink shifts nothing. */
+    min-height: 2.9rem;
     margin: 0;
     color: var(--hs-muted);
     font-size: 0.9rem;

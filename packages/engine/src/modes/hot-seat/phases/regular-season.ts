@@ -13,7 +13,9 @@ import { advancePersistedMorale } from '../persisted-morale.ts';
 import { syncHotSeatCoaching } from '../state.ts';
 import { ensureHotSeatPlayoffsSeeded } from './playoffs.ts';
 import { expireHotSeatIncomingOffers } from '../trade-tools.ts';
-import type { HotSeatLabDriver } from '../lab-hooks.ts';
+import { hotSeatPendingIncomingOffers } from '../trade-offers.ts';
+import { autoDeclineIncomingOffers } from '../trade-desk.ts';
+import type { HotSeatRuntimeHooks } from '../runtime-hooks.ts';
 import { scheduleForState, simulateHotSeatGame } from './game-sim.ts';
 
 function userWinStreak(state: HotSeatState): number {
@@ -93,7 +95,7 @@ export function advanceHotSeatRegular(
   options?: {
     readonly record?: boolean;
     readonly pauseForNewOffers?: boolean;
-    readonly experiment?: HotSeatLabDriver;
+    readonly experiment?: HotSeatRuntimeHooks;
   },
 ): {
   simulatedSlots: number;
@@ -180,16 +182,23 @@ export function advanceHotSeatRegular(
     ensureHotSeatAwardsLocks(state);
     simulatedSlots += 1;
     updateInSeasonBadge(state);
+    const pendingBefore = new Set(hotSeatPendingIncomingOffers(state).map((offer) => offer.offerId));
     const market =
       experiment?.skipDefaultAiMarket === true
         ? { tradesExecuted: 0, rumorsCreated: 0, offersCreated: 0 }
         : runProactiveAiTrades(state, slot);
+    // Apply the inbox policy immediately so staff-filtered offers never
+    // waste a batch pause or burn their clock inside a chunk.
+    autoDeclineIncomingOffers(state);
     offersCreated += market.offersCreated;
+    const hasFreshPending = hotSeatPendingIncomingOffers(state).some(
+      (offer) => !pendingBefore.has(offer.offerId),
+    );
     // Opt-in interactive batches stop right after the slot that produced
     // a fresh offer, so the offer's clock cannot run out later in the
     // same chunk. Default callers (bulk sims, legacy commands) keep
     // simulating every requested slot.
-    if (options?.pauseForNewOffers === true && market.offersCreated > 0) {
+    if (options?.pauseForNewOffers === true && hasFreshPending) {
       pausedForNewOffers = simulatedSlots < requested && state.season.completedRegularSlots < 82;
       break;
     }

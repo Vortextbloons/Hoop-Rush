@@ -7,7 +7,6 @@ import type {
   HotSeatState,
   HotSeatTeamHealth,
   HotSeatTrainingIntensity,
-  PlayerId,
   ProgressionSkillFamily,
   Seed,
 } from '@hoop-rush/data-contracts';
@@ -16,12 +15,12 @@ import type { FullCourtCoachContext, FullCourtCoachDecision } from '../../league
 import type { LeagueGameDescriptor } from '../../league/season.ts';
 
 /**
- * Opt-in seams used by the headless franchise prototype suite. Nothing here
- * changes baseline behavior: every hook is optional and only invoked when a
- * caller passes a driver through the command environment.
+ * Runtime hooks used by the shipped franchise driver (living AI, staff market,
+ * crisis roster, era systems, and coaching). Every hook is optional and only
+ * invoked when a caller passes a driver through the command environment.
  */
 
-export interface HotSeatLabRotationRequest {
+export interface HotSeatRuntimeRotationRequest {
   readonly state: HotSeatState;
   readonly teamId: string;
   readonly isUser: boolean;
@@ -34,12 +33,12 @@ export interface HotSeatLabRotationRequest {
   readonly profile: EraSimulationProfile;
 }
 
-export interface HotSeatLabRotationPlan {
+export interface HotSeatRuntimeRotationPlan {
   readonly minuteTargets: Readonly<Record<string, number>>;
   readonly starters?: readonly string[];
 }
 
-export interface HotSeatLabTeamPlanRequest {
+export interface HotSeatRuntimeTeamPlanRequest {
   readonly state: HotSeatState;
   readonly descriptor: LeagueGameDescriptor;
   readonly teamId: string;
@@ -53,41 +52,41 @@ export interface HotSeatLabTeamPlanRequest {
   readonly gameNumber: number;
 }
 
-export interface HotSeatLabTeamPlan {
+export interface HotSeatRuntimeTeamPlan {
   readonly tactics?: FullCourtTactics;
   readonly hierarchy?: FullCourtOffensiveHierarchy;
   readonly closingFive?: readonly string[];
 }
 
-export interface HotSeatLabGameExperiment {
-  /** Lab-only: route the nominal user team through this experiment's AI rotation too. */
+export interface HotSeatRuntimeGameExperiment {
+  /** Route the nominal user team through this runtime's AI rotation too. */
   applyToUser?: boolean;
-  rotationFor?(request: HotSeatLabRotationRequest): HotSeatLabRotationPlan | null;
-  teamPlan?(request: HotSeatLabTeamPlanRequest): HotSeatLabTeamPlan | null;
+  rotationFor?(request: HotSeatRuntimeRotationRequest): HotSeatRuntimeRotationPlan | null;
+  teamPlan?(request: HotSeatRuntimeTeamPlanRequest): HotSeatRuntimeTeamPlan | null;
   /** Set by teamPlan() when a live effects hook is assembled for this game. */
   effects?: EffectsHook;
   coach?: (context: FullCourtCoachContext) => FullCourtCoachDecision | void;
 }
 
-export interface HotSeatLabProgressionRequest {
+export interface HotSeatRuntimeProgressionRequest {
   readonly state: HotSeatState;
   readonly teamId: string;
   readonly player: HotSeatPlayer;
   readonly isUser: boolean;
 }
 
-export interface HotSeatLabProgressionPlan {
+export interface HotSeatRuntimeProgressionPlan {
   readonly intensity?: HotSeatTrainingIntensity;
   readonly focusFamily?: ProgressionSkillFamily | null;
   readonly developmentFocus?: boolean;
   readonly growthMultiplier?: number;
 }
 
-export interface HotSeatLabSlotInfo {
+export interface HotSeatRuntimeSlotInfo {
   readonly gamesSimulated: number;
 }
 
-export interface HotSeatLabDriver {
+export interface HotSeatRuntimeHooks {
   /** Treat every franchise (including the nominal user team) as AI-controlled. */
   readonly allTeamsAi?: boolean;
   /** The driver owns the AI market tick and skips the shipped one. */
@@ -105,19 +104,17 @@ export interface HotSeatLabDriver {
     state: HotSeatState,
     slot: number,
     phase: 'regular' | 'playoff',
-    info: HotSeatLabSlotInfo,
+    info: HotSeatRuntimeSlotInfo,
   ): void;
   gameExperimentFor?(input: {
     readonly state: HotSeatState;
     readonly descriptor: LeagueGameDescriptor;
     readonly profile: EraSimulationProfile;
     readonly gameNumber: number;
-  }): HotSeatLabGameExperiment | null;
-  /** Lab-only in-season training load override for non-user AI health profiles. */
+  }): HotSeatRuntimeGameExperiment | null;
+  /** In-season training load override for AI-managed team health profiles. */
   trainingIntensityFor?(teamId: string): HotSeatTrainingIntensity | null;
-  /** Lab-only sports-science / load-management injury risk multiplier for AI teams. */
+  /** Sports-science / load-management injury risk multiplier for AI teams. */
   injuryRiskScaleFor?(teamId: string): number | null;
-  trainingPlanFor?(request: HotSeatLabProgressionRequest): HotSeatLabProgressionPlan | null;
+  trainingPlanFor?(request: HotSeatRuntimeProgressionRequest): HotSeatRuntimeProgressionPlan | null;
 }
-
-export type HotSeatLabPlayerId = PlayerId;

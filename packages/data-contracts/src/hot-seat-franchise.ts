@@ -160,7 +160,7 @@ export const hotSeatCrisisTeamSnapshotSchema = z.object({
   disabledExceptionUsed: z.boolean(),
   loadManagedGames: z.number().int().nonnegative(),
   crisisEpisodes: z.number().int().nonnegative(),
-  coveredKeys: z.array(z.string().min(1).max(200)).max(400),
+  coveredKeys: z.array(z.string().min(1).max(1000)).max(400),
   lastSeasonYear: z.number().int().min(1900).max(2300),
 });
 export type HotSeatCrisisTeamSnapshot = z.infer<typeof hotSeatCrisisTeamSnapshotSchema>;

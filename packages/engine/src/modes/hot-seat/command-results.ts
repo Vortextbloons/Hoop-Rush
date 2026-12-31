@@ -8,7 +8,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import type { EraSimulationProfile } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
-import type { HotSeatLabDriver } from './lab-hooks.ts';
+import type { HotSeatRuntimeHooks } from './runtime-hooks.ts';
 import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
 
 export interface HotSeatCommandEnvironment {
@@ -16,7 +16,7 @@ export interface HotSeatCommandEnvironment {
   readonly profile: EraSimulationProfile;
   readonly context: EngineContext;
   readonly historicalCatalog?: HotSeatHistoricalCatalog;
-  readonly experiment?: HotSeatLabDriver;
+  readonly experiment?: HotSeatRuntimeHooks;
 }
 
 export interface HotSeatCommandOutcome {

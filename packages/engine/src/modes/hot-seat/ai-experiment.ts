@@ -33,11 +33,11 @@ import {
 } from './ai-gm-support.ts';
 import { hotSeatLoadProfileFor } from './health.ts';
 import type {
-  HotSeatLabDriver,
-  HotSeatLabGameExperiment,
-  HotSeatLabProgressionPlan,
-  HotSeatLabProgressionRequest,
-} from './lab-hooks.ts';
+  HotSeatRuntimeHooks,
+  HotSeatRuntimeGameExperiment,
+  HotSeatRuntimeProgressionPlan,
+  HotSeatRuntimeProgressionRequest,
+} from './runtime-hooks.ts';
 import { computeHotSeatStandings, toTradeLeagueIndex } from './projections.ts';
 import { hotSeatScheduleSeed } from './seeds.ts';
 import {
@@ -291,7 +291,7 @@ export interface HotSeatExperimentalRotationPlan {
   readonly minuteTargets: Readonly<Record<string, number>>;
 }
 
-export interface HotSeatAiExperimentRuntime extends HotSeatLabDriver {
+export interface HotSeatAiExperimentRuntime extends HotSeatRuntimeHooks {
   readonly mode: 'baseline' | 'living';
   readonly flags: HotSeatLivingAiFlags;
   readonly log: HotSeatExperimentLog;
@@ -306,8 +306,8 @@ export interface HotSeatAiExperimentRuntime extends HotSeatLabDriver {
     readonly descriptor: {
       readonly phase: 'regular' | 'playoff';
     };
-  }): HotSeatLabGameExperiment | null;
-  trainingPlanFor(request: HotSeatLabProgressionRequest): HotSeatLabProgressionPlan | null;
+  }): HotSeatRuntimeGameExperiment | null;
+  trainingPlanFor(request: HotSeatRuntimeProgressionRequest): HotSeatRuntimeProgressionPlan | null;
   rotationPlanFor(
     state: HotSeatState,
     teamId: string,
@@ -3191,7 +3191,7 @@ export function createHotSeatAiExperiment(
       const plan = plans.get(request.teamId);
       if (plan === undefined) return null;
       const focus = plan.trainingFocus;
-      const focusFamily: HotSeatLabProgressionPlan['focusFamily'] =
+      const focusFamily: HotSeatRuntimeProgressionPlan['focusFamily'] =
         focus === null ? null : focus === 'playmaking' || focus === 'iq' ? 'iq' : focus;
       return {
         intensity: plan.trainingIntensity,

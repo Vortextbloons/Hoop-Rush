@@ -12,10 +12,10 @@ import {
 } from './game-plan.ts';
 import { hotSeatGameSeed } from './seeds.ts';
 import type {
-  HotSeatLabDriver,
-  HotSeatLabGameExperiment,
-  HotSeatLabProgressionPlan,
-} from './lab-hooks.ts';
+  HotSeatRuntimeHooks,
+  HotSeatRuntimeGameExperiment,
+  HotSeatRuntimeProgressionPlan,
+} from './runtime-hooks.ts';
 import {
   createCoachingGameExperiment,
   createCoachingRuntimeStats,
@@ -42,7 +42,7 @@ import {
 } from '../../franchise/crisis-roster.ts';
 import type { FranchiseTimeline } from '@hoop-rush/data-contracts';
 
-export interface HotSeatRuntimeDriver extends HotSeatLabDriver {
+export interface HotSeatRuntimeDriver extends HotSeatRuntimeHooks {
   readonly skipDefaultAiMarket: boolean;
   readonly allTeamsAi: boolean;
 }
@@ -91,9 +91,13 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
     };
   };
 
-  const applyStaffEffectsBeforeSlot = (state: HotSeatState): void => {
+  const applyStaffHealthSettings = (state: HotSeatState): void => {
     if (staffState === null) return;
     applyStaffQualityToHealthSettings(state, staffState);
+  };
+
+  const applyStaffRecoveryEdge = (state: HotSeatState): void => {
+    if (staffState === null) return;
     for (const team of state.teams) {
       if (team.teamId === state.userTeamId) continue;
       const performance = staffPerformanceForTeam(staffState, team.teamId);
@@ -141,7 +145,7 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
     },
     prepare(state) {
       ensureSystems(state);
-      applyStaffEffectsBeforeSlot(state);
+      applyStaffHealthSettings(state);
       persist(state);
     },
     afterCommand(
@@ -166,7 +170,8 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
             emit: NO_FRANCHISE_EVENTS,
           });
         }
-        applyStaffEffectsBeforeSlot(state);
+        applyStaffHealthSettings(state);
+        applyStaffRecoveryEdge(state);
       }
       persist(state);
     },
@@ -174,9 +179,9 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
       living?.afterSlot?.(state, slot, phase);
       persist(state);
     },
-    gameExperimentFor(input): HotSeatLabGameExperiment | null {
+    gameExperimentFor(input): HotSeatRuntimeGameExperiment | null {
       const livingGame = living?.gameExperimentFor?.(input) ?? null;
-      let coachingGame: HotSeatLabGameExperiment | null = null;
+      let coachingGame: HotSeatRuntimeGameExperiment | null = null;
       if (hotSeatGamePlanIsActive(input.state)) {
         const seed = hotSeatGameSeed(
           input.state.runSeed,
@@ -218,7 +223,7 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
     injuryRiskScaleFor(teamId) {
       return living?.injuryRiskScaleFor?.(teamId) ?? null;
     },
-    trainingPlanFor(request): HotSeatLabProgressionPlan | null {
+    trainingPlanFor(request): HotSeatRuntimeProgressionPlan | null {
       const livingPlan = living?.trainingPlanFor?.(request) ?? null;
       const plan: {
         intensity?: HotSeatTrainingIntensity;

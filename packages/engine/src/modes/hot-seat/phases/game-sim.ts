@@ -71,10 +71,10 @@ import {
 } from '../../../franchise/coaching.ts';
 import { hotSeatGamePlanIsActive, hotSeatTeamCoachingFor } from '../game-plan.ts';
 import type {
-  HotSeatLabDriver,
-  HotSeatLabGameExperiment,
-  HotSeatLabRotationPlan,
-} from '../lab-hooks.ts';
+  HotSeatRuntimeHooks,
+  HotSeatRuntimeGameExperiment,
+  HotSeatRuntimeRotationPlan,
+} from '../runtime-hooks.ts';
 
 export function scheduleForState(state: HotSeatState): SeasonScheduleGame[] {
   return buildRoundRobinSeasonSchedule({
@@ -188,7 +188,7 @@ function selectSide(
   dayOffset: number,
   descriptor: LeagueGameDescriptor,
   profile: EraSimulationProfile,
-  labGame: HotSeatLabGameExperiment | null,
+  labGame: HotSeatRuntimeGameExperiment | null,
 ): SelectedSide {
   const team = state.teams.find((entry) => entry.teamId === teamId);
   if (team === undefined) throw new Error(`hot seat: unknown team ${teamId}`);
@@ -289,7 +289,7 @@ function selectSide(
       .filter((player) => hotSeatRestingForDay(teamHealth.players[player.playerId], dayOffset))
       .map((player) => player.playerId as string),
   );
-  const labPlan: HotSeatLabRotationPlan | null =
+  const labPlan: HotSeatRuntimeRotationPlan | null =
     labGame?.rotationFor?.({
       state,
       teamId,
@@ -435,7 +435,7 @@ function recoverBeforeTipoff(
   state: HotSeatState,
   teamId: string,
   dayOffset: number,
-  experiment?: HotSeatLabDriver,
+  experiment?: HotSeatRuntimeHooks,
 ): number {
   const previous = state.season.games.findLast(
     (game) => game.homeTeamId === teamId || game.awayTeamId === teamId,
@@ -537,7 +537,7 @@ function inGameHazardsFor(
   side: SelectedSide,
   descriptor: LeagueGameDescriptor,
   gapDays: number,
-  experiment?: HotSeatLabDriver,
+  experiment?: HotSeatRuntimeHooks,
 ): Record<string, number> {
   const teamHealth = ensureTeamHealth(state, side.teamId);
   const teamControlled = experiment?.allTeamsAi === true ? false : side.teamId === state.userTeamId;
@@ -572,7 +572,7 @@ function applyInGameInjuries(
   inGameInjuries: readonly FullCourtInGameInjury[],
   sidesByTeam: ReadonlyMap<string, SelectedSide>,
   injuryRng: ReturnType<typeof createRng>,
-  experiment?: HotSeatLabDriver,
+  experiment?: HotSeatRuntimeHooks,
 ): Map<string, Set<string>> {
   const injuredByTeam = new Map<string, Set<string>>();
   for (const injury of inGameInjuries) {
@@ -632,7 +632,7 @@ function applyPostGameHealth(
   sides: ReadonlyArray<{ side: SelectedSide; gapDays: number }>,
   inGameInjuredByTeam: ReadonlyMap<string, ReadonlySet<string>>,
   injuryRng: ReturnType<typeof createRng>,
-  experiment?: HotSeatLabDriver,
+  experiment?: HotSeatRuntimeHooks,
 ): void {
   const minutesByTeamPlayer = new Map<string, Map<string, number>>();
   for (const box of [result.home, result.away]) {
@@ -837,7 +837,7 @@ export function simulateHotSeatGame(
   descriptor: LeagueGameDescriptor,
   profile: EraSimulationProfile,
   context: EngineContext,
-  options?: { readonly record?: boolean; readonly experiment?: HotSeatLabDriver },
+  options?: { readonly record?: boolean; readonly experiment?: HotSeatRuntimeHooks },
 ): HotSeatGameSimulation {
   ensureHealthForRoster(state);
   const experiment = options?.experiment;

@@ -7,6 +7,7 @@ import {
   HOT_SEAT_STATE_SCHEMA_VERSION,
 } from './hot-seat-versions.ts';
 import { hotSeatHealthSettingsSchema } from './hot-seat-health.ts';
+import { hotSeatAutomationSettingsSchema } from './hot-seat-automation.ts';
 import {
   _idString,
   _isoDateTime,
@@ -111,6 +112,8 @@ export const hotSeatStateSchema = z
     injuryEvents: z.array(hotSeatInjuryEventSchema).max(300).default([]),
     /** Health controls (injury frequency slider + training staff quality). */
     healthSettings: hotSeatHealthSettingsSchema.optional(),
+    /** Run-level staff delegation and trade-desk policy; absent on older saves. */
+    automation: hotSeatAutomationSettingsSchema.optional(),
     /** Waive/buyout dead money recorded this run (old saves default to none). */
     buyouts: z.array(hotSeatBuyoutSchema).max(200).default([]),
     /**

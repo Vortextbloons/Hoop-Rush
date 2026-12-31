@@ -10,7 +10,10 @@ import {
 } from '@hoop-rush/data-contracts';
 import type { FullCourtCoachContext, FullCourtCoachDecision } from '../league-game/game.ts';
 import type { EffectsHook } from '../game/effects.ts';
-import type { HotSeatLabGameExperiment, HotSeatLabTeamPlan } from '../modes/hot-seat/lab-hooks.ts';
+import type {
+  HotSeatRuntimeGameExperiment,
+  HotSeatRuntimeTeamPlan,
+} from '../modes/hot-seat/runtime-hooks.ts';
 import { createRng as createEngineRng } from '../sim/rng.ts';
 import { franchiseSeed, clamp, compareIds, projectMinutes, round1 } from './util.ts';
 import {
@@ -558,7 +561,9 @@ export function pickClosingFive(roster: readonly HotSeatPlayer[], style: Closing
   return picked.map((player) => player.playerId);
 }
 
-export function createCoachingGameExperiment(input: CoachingGameInput): HotSeatLabGameExperiment {
+export function createCoachingGameExperiment(
+  input: CoachingGameInput,
+): HotSeatRuntimeGameExperiment {
   const homeRoster = input.state.players
     .filter((player) => player.teamId === input.homeTeamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
@@ -804,8 +809,8 @@ export function createCoachingGameExperiment(input: CoachingGameInput): HotSeatL
   };
 
   const teamPlan = (
-    request: Parameters<NonNullable<HotSeatLabGameExperiment['teamPlan']>>[0],
-  ): HotSeatLabTeamPlan => {
+    request: Parameters<NonNullable<HotSeatRuntimeGameExperiment['teamPlan']>>[0],
+  ): HotSeatRuntimeTeamPlan => {
     const side: 0 | 1 = request.side === 'home' ? 0 : 1;
     const coaching = coachingOf(side);
     const definition = SCHEME_DEFINITIONS[coaching.schemeId];
@@ -990,7 +995,7 @@ export function createCoachingGameExperiment(input: CoachingGameInput): HotSeatL
     return Object.keys(decision).length === 0 ? undefined : decision;
   };
 
-  const labGame: HotSeatLabGameExperiment = {
+  const labGame: HotSeatRuntimeGameExperiment = {
     effects,
     teamPlan,
     coach,

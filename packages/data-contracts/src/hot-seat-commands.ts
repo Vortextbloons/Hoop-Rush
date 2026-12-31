@@ -21,6 +21,7 @@ import { offseasonContractOptionSchema, offseasonContractTypeSchema } from './of
 import { fullCourtGameResultSchema, fullCourtTapeEventSchema } from './full-court-tape.ts';
 import { addIssue } from './validation-issue.ts';
 import { franchisePrepIdSchema, franchiseSchemeIdSchema } from './hot-seat-franchise.ts';
+import { hotSeatAutomationSettingsSchema } from './hot-seat-automation.ts';
 
 export const HOT_SEAT_COMMAND_SCHEMA_VERSION = 1 as const;
 
@@ -281,6 +282,12 @@ export const setHotSeatOffseasonDelegationCommandSchema = z.object({
   delegated: z.boolean(),
 });
 
+export const setHotSeatAutomationSettingsCommandSchema = z.object({
+  ...runCommandIdentityShape,
+  type: z.literal('set-hot-seat-automation-settings'),
+  settings: hotSeatAutomationSettingsSchema,
+});
+
 export const continueHotSeatRunCommandSchema = z.object({
   ...runCommandIdentityShape,
   type: z.literal('continue-hot-seat-run'),
@@ -340,6 +347,7 @@ export const hotSeatCommandSchema = z.discriminatedUnion('type', [
   withdrawHotSeatFreeAgentBidCommandSchema,
   advanceHotSeatOffseasonStepCommandSchema,
   setHotSeatOffseasonDelegationCommandSchema,
+  setHotSeatAutomationSettingsCommandSchema,
   continueHotSeatRunCommandSchema,
 ]);
 export type HotSeatCommand = z.infer<typeof hotSeatCommandSchema>;

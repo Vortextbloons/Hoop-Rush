@@ -25,7 +25,7 @@ import { evaluateHotSeatMorale, type PlayerMoraleAssessment } from '../morale.ts
 import { hotSeatProgressionCareerSeed } from '../seeds.ts';
 import { syncHotSeatCoaching } from '../state.ts';
 import { coachabilityFor, workEthicGrowthMultiplier } from '../prospect-identity.ts';
-import type { HotSeatLabDriver } from '../lab-hooks.ts';
+import type { HotSeatRuntimeHooks } from '../runtime-hooks.ts';
 import { clamp, compareIds } from '../util.ts';
 
 const FOCUS_FAMILY: Readonly<Record<HotSeatTrainingFocus, ProgressionSkillFamily>> = {
@@ -326,7 +326,7 @@ function controlledChaosRatingShift(input: {
 
 export function advanceHotSeatProgression(
   state: HotSeatState,
-  options?: { readonly experiment?: HotSeatLabDriver },
+  options?: { readonly experiment?: HotSeatRuntimeHooks },
 ): {
   progressed: number;
   retirements: HotSeatRetirementRecord[];

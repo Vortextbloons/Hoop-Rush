@@ -19,7 +19,7 @@ import {
 import { ensureHotSeatAwardsLocks, lockHotSeatFinalsMvp } from '../awards.ts';
 import { awardHotSeatBadge } from '../badges.ts';
 import { computeHotSeatStandings, playoffTeamsPerConferenceFor } from '../projections.ts';
-import type { HotSeatLabDriver } from '../lab-hooks.ts';
+import type { HotSeatRuntimeHooks } from '../runtime-hooks.ts';
 import { simulateHotSeatGame } from './game-sim.ts';
 import { compareIds } from '../util.ts';
 
@@ -220,7 +220,7 @@ export function advanceHotSeatPlayoffs(
     readonly maxGames?: number;
     readonly finish?: boolean;
     readonly record?: boolean;
-    readonly experiment?: HotSeatLabDriver;
+    readonly experiment?: HotSeatRuntimeHooks;
   },
 ): {
   championReached: boolean;
@@ -270,7 +270,7 @@ function advanceHotSeatPlayoffStep(
   context: EngineContext,
   gameBudget?: number,
   record = false,
-  experiment?: HotSeatLabDriver,
+  experiment?: HotSeatRuntimeHooks,
 ): {
   championReached: boolean;
   gamesSimulated: number;

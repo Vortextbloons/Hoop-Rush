@@ -141,6 +141,10 @@ export const hotSeatIncomingTradeOfferSchema = z.object({
   expiresSlot: z.number().int().min(0).max(82).nullable(),
   resolvedSlot: z.number().int().min(0).max(82).nullable().default(null),
   edited: z.boolean().default(false),
+  /** Who settled the offer; staff marks auto-declined inbox entries. */
+  resolvedBy: z.enum(['user', 'staff']).optional(),
+  /** Staff's plain-language reason, kept with declined offers as an audit log. */
+  resolutionNote: z.string().min(1).max(240).optional(),
   userNetGain: z.number(),
   partnerNetGain: z.number(),
 });

@@ -52,6 +52,7 @@ import {
 import { _boardFromSession } from './offseason-board.ts';
 import { _counterAskForBid, _legalityForUserOffer } from './offseason-user-offer.ts';
 import { _advanceOneFreeAgencyDay, _autoUserBidsForWave } from './offseason-signing.ts';
+import { hotSeatAutomationSettingsOf } from './automation-settings.ts';
 
 export function startHotSeatOffseason(state: HotSeatState): HotSeatOffseasonState {
   pruneHardCapLocksForOffseason(state);
@@ -434,7 +435,7 @@ function applyUserOptionAuto(
   state: HotSeatState,
   session: HotSeatOffseasonState,
   prompt: HotSeatOffseasonOptionPrompt,
-): void {
+): boolean {
   const player = _playerOf(state, prompt.playerId);
   const team = _teamOf(state, prompt.teamId);
   const decision = decideOption({
@@ -449,14 +450,16 @@ function applyUserOptionAuto(
     (entry) => entry.playerId !== prompt.playerId,
   );
   _applyOptionDecisionToPlayer(state, session, player, decision, _nextSeasonKeyOf(state));
+  return decision.exercised;
 }
 
-function autoUserExtensions(state: HotSeatState, session: HotSeatOffseasonState): void {
+function autoUserExtensions(state: HotSeatState, session: HotSeatOffseasonState): number {
   const team = _teamOf(state, state.userTeamId);
   const seed = hotSeatOffseasonSeed(state.runSeed, state.seasonYear);
   const roster = state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
+  const before = session.extensions.length;
   for (const player of roster) {
     if (session.extensions.some((entry) => entry.playerId === player.playerId)) continue;
     const tradePlayer = _toTradePlayer(player);
@@ -479,6 +482,29 @@ function autoUserExtensions(state: HotSeatState, session: HotSeatOffseasonState)
     });
     _applyExtensionRecord(state, session, player, extension, _nextSeasonKeyOf(state));
   }
+  return session.extensions.length - before;
+}
+
+/** Staff-driven team option decisions (kept separate from the manual command). */
+export function autoResolveHotSeatTeamOptions(state: HotSeatState): {
+  readonly decided: number;
+  readonly exercised: number;
+} {
+  const session = _ensureSession(state);
+  const pending = [...session.pendingOptions];
+  let exercised = 0;
+  for (const prompt of pending) {
+    if (applyUserOptionAuto(state, session, prompt)) exercised += 1;
+  }
+  return { decided: pending.length, exercised };
+}
+
+/** Staff-driven early extensions for eligible user-roster players. */
+export function autoHandleHotSeatExtensions(state: HotSeatState): {
+  readonly extensions: number;
+} {
+  const session = _ensureSession(state);
+  return { extensions: autoUserExtensions(state, session) };
 }
 
 export function advanceHotSeatFreeAgencyDay(state: HotSeatState): {
@@ -498,7 +524,9 @@ export function advanceHotSeatFreeAgencyDay(state: HotSeatState): {
   }
   const wave = _currentWaveOf(session);
   if (wave === null) throw new Error('hot seat offseason: free agency is complete');
-  if (session.delegated && session.waveProgress?.wave !== wave) {
+  const freeAgencyDelegated =
+    session.delegated || hotSeatAutomationSettingsOf(state).offseasonFreeAgency;
+  if (freeAgencyDelegated && session.waveProgress?.wave !== wave) {
     _autoUserBidsForWave(state, session, wave);
   }
   const advanced = _advanceOneFreeAgencyDay(state, session);
@@ -536,15 +564,20 @@ export function advanceHotSeatOffseasonStep(state: HotSeatState): {
   if (session.completed || session.stage === 'completed') {
     throw new Error('hot seat offseason: the offseason is already complete');
   }
+  const settings = hotSeatAutomationSettingsOf(state);
+  const optionsDelegated = session.delegated || settings.offseasonOptions;
+  const extensionsDelegated = session.delegated || settings.offseasonExtensions;
   if (session.stage === 'options-and-extensions') {
-    if (session.delegated) {
+    if (optionsDelegated) {
       const pending = [...session.pendingOptions];
       for (const prompt of pending) {
         applyUserOptionAuto(state, session, prompt);
       }
-      autoUserExtensions(state, session);
     } else if (session.pendingOptions.length > 0) {
       throw new Error('hot seat offseason: decide pending team options before opening free agency');
+    }
+    if (extensionsDelegated) {
+      autoUserExtensions(state, session);
     }
     session.stage = 'free-agency';
     session.userOffers = [];
@@ -554,7 +587,7 @@ export function advanceHotSeatOffseasonStep(state: HotSeatState): {
       delegated: session.delegated,
     };
   }
-  if (session.delegated) {
+  if (session.delegated || settings.offseasonFreeAgency) {
     _autoUserBidsForWave(state, session, _currentWaveOf(session) ?? 'wave-1-star');
   }
   const resolved = resolveWave(state, session);
