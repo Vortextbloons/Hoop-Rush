@@ -399,3 +399,22 @@ export {
 } from './variants/franchise/build.ts';
 export { createUniverseState, type CreateUniverseStateInput } from './create-universe-state.ts';
 export { isUngradedUniverseRun, universeRunVariantOf } from './run-variant.ts';
+
+export {
+  buildCareerArcIndex,
+  careerFactsFromArc,
+  classifyCareerArc,
+  resolvePlayerDestiny,
+  type ArcDestiny,
+  type CareerArc,
+  type CareerArcSeason,
+  type PlayerDestiny,
+  type PlayerDestinyInput,
+} from './career-destiny.ts';
+
+export {
+  dynamicPotentialAfterSeason,
+  lateCareerAttritionChance,
+  leagueTalentThermostat,
+  type LeagueTalentThermostat,
+} from './phases/progression.ts';

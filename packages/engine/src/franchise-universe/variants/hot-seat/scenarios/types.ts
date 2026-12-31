@@ -5,6 +5,7 @@ import type {
   PickProtection,
   SeasonDraftCandidate,
   SeasonKey,
+  UniverseDestinyMode,
 } from '@hoop-rush/data-contracts';
 
 /**
@@ -128,4 +129,5 @@ export interface CreateHotSeatScenarioStateInput {
   readonly runSeed: import('@hoop-rush/data-contracts').Seed;
   readonly nowIso: string;
   readonly injuryFrequency?: number;
+  readonly destiny?: UniverseDestinyMode;
 }

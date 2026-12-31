@@ -301,6 +301,7 @@ export function validateTrade(
 
   const violations: TradeViolation[] = [];
   const teamResults: TeamTradeLegality[] = [];
+  const frozenAssetIds = new Set(snapshot.frozenPickAssetIds ?? []);
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
     const side = proposal.sides[sideIndex];
     const otherSide = proposal.sides[tradePredecessorIndex(proposal.sides.length, sideIndex)];
@@ -363,7 +364,6 @@ export function validateTrade(
       }
     }
 
-    const frozenAssetIds = new Set(snapshot.frozenPickAssetIds ?? []);
     for (const assetId of side.assetIds) {
       if (!frozenAssetIds.has(assetId)) continue;
       const asset = maps.assetById.get(assetId);

@@ -9,6 +9,7 @@ import {
   FULL_COURT_FOUL_LIMIT,
   FULL_COURT_MIN_ROSTER,
   FullCourtSetupError,
+  fullCourtEraHomeCourtScale,
   fullCourtEraMarginScale,
   resolveRotationPlan,
 } from './rotation.ts';
@@ -103,13 +104,10 @@ function cachedFullCourtProfiledPace(
 
 export const FULL_COURT_HOME_COURT_MAKE_BONUS = 8_000;
 
-function fullCourtHomeCourtEffects(base: EffectsHook | undefined): EffectsHook {
+function fullCourtHomeCourtEffects(base: EffectsHook | undefined, bonus: number): EffectsHook {
   return {
     makeAdjustment(facts) {
-      return (
-        (base?.makeAdjustment(facts) ?? 0) +
-        (facts.offenseSide === 0 ? FULL_COURT_HOME_COURT_MAKE_BONUS : -FULL_COURT_HOME_COURT_MAKE_BONUS)
-      );
+      return (base?.makeAdjustment(facts) ?? 0) + (facts.offenseSide === 0 ? bonus : -bonus);
     },
     turnoverAdjustment(facts) {
       return base?.turnoverAdjustment(facts) ?? 0;
@@ -203,7 +201,10 @@ export function runFullCourtGame(input: FullCourtGameInput, context: EngineConte
   const legacyVersionless = [homePlan, awayPlan].some((plan) =>
     plan.roster.some((player, index) => plan.available[index] && player.playerVersionId === undefined),
   );
-  const effects = legacyVersionless ? chosenEffects : fullCourtHomeCourtEffects(chosenEffects);
+  const homeCourtBonus = Math.round(
+    FULL_COURT_HOME_COURT_MAKE_BONUS * fullCourtEraHomeCourtScale(input.profile.parameters),
+  );
+  const effects = legacyVersionless ? chosenEffects : fullCourtHomeCourtEffects(chosenEffects, homeCourtBonus);
   const ctx = createTripContext(possessionRng, recorder, state, profile, [home.lineup.team, away.lineup.team], effects, [
     home.lineup.prep,
     away.lineup.prep,

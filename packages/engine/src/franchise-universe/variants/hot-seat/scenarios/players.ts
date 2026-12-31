@@ -8,9 +8,10 @@ import {
   type PlayerId,
   type Position,
   type Seed,
+  type UniverseDestinyMode,
 } from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor, rookieScaleDollarsFor } from '../../../../offseason/index.ts';
-import { assignProgressionTrajectory, careerPotentialOverall, resolveCareerTrajectoryProfile } from '../../../../progression/index.ts';
+import { careerFactsFromArc, resolvePlayerDestiny, type CareerArc } from '../../../career-destiny.ts';
 import { createRng } from '../../../../sim/rng.ts';
 import { careerFactsForCandidate, deriveHistoricalIdentity, historicalSchemaIdentityFor } from '../../../prospect-identity.ts';
 import { createSyntheticUniversePlayer, syntheticNameForSeed } from '../../../player-factory.ts';
@@ -125,15 +126,23 @@ export function toUniverseHistoricalPlayer(
     readonly seasonKey: UniverseHistoricalSeason['seasonKey'];
     readonly runSeed: Seed;
     readonly specs: readonly HotSeatScenarioContractSpec[];
+    readonly destiny?: UniverseDestinyMode;
+    readonly careerArc?: CareerArc;
   },
 ): UniversePlayer {
   const overall = player.summaryRatings.overallRating;
   const age = derivedAge(player, input.seasonYear, input.runSeed);
-  const careerSeed = universeProgressionCareerSeed(input.runSeed, player.playerId);
-  const trajectory = assignProgressionTrajectory(careerSeed, player.playerId);
-  const profile = resolveCareerTrajectoryProfile(careerSeed, player.playerId, trajectory);
-  const potentialRng = createRng(`${careerSeed}:potential:${player.playerId}`);
-  const potentialOverall = careerPotentialOverall(overall, age, profile, potentialRng);
+  const destiny = resolvePlayerDestiny({
+    runSeed: input.runSeed,
+    playerId: player.playerId,
+    age,
+    overall,
+    seasonYear: input.seasonYear,
+    destiny: input.destiny ?? 'wild-card',
+    ...(input.careerArc === undefined ? {} : { arc: input.careerArc }),
+  });
+  const trajectory = destiny.trajectory;
+  const potentialOverall = destiny.potentialOverall;
   const patienceRng = createRng(`${input.runSeed}:star-patience:${player.playerId}`);
   const basePatience = overall >= 86 ? 88 : overall >= 80 ? 76 : overall >= 74 ? 66 : 58;
   const converted: UniversePlayer = {
@@ -155,6 +164,7 @@ export function toUniverseHistoricalPlayer(
     isRookie: player.isRookie ?? false,
     draftYear: player.draftYear ?? null,
     trajectory,
+    ...(destiny.boomOrBustOutcome === null ? {} : { boomOrBustOutcome: destiny.boomOrBustOutcome }),
     peakOverall: overall,
     potentialOverall,
     starPatience: clamp(basePatience + patienceRng.nextInt(-6, 6), 0, 100),
@@ -168,7 +178,11 @@ export function toUniverseHistoricalPlayer(
   // age, grow, and stay healthy as distinct people instead of blank
   // slates. Single-row facts here — builders with a full catalog can
   // enrich later without changing this contract.
-  const historicalProfile = deriveHistoricalIdentity(converted, careerFactsForCandidate(player), input.runSeed);
+  const historicalProfile = deriveHistoricalIdentity(
+    converted,
+    input.careerArc === undefined ? careerFactsForCandidate(player) : careerFactsFromArc(input.careerArc),
+    input.runSeed,
+  );
   return { ...converted, identity: historicalSchemaIdentityFor(historicalProfile, converted) };
 }
 
@@ -187,6 +201,8 @@ export interface BuildHistoricalSeasonPlayersInput {
   readonly rosterMoves?: readonly HotSeatScenarioDefinition['rosterMoves'][number][];
   readonly contractSpecs?: readonly HotSeatScenarioContractSpec[];
   readonly featuredPlayerNames?: readonly string[];
+  readonly destiny?: UniverseDestinyMode;
+  readonly careerArcs?: ReadonlyMap<PlayerId, CareerArc>;
 }
 
 /**
@@ -266,7 +282,18 @@ export function buildHistoricalSeasonPlayers(input: BuildHistoricalSeasonPlayers
       if (seen.has(candidate.playerId)) continue;
       seen.add(candidate.playerId);
       teamCount += 1;
-      players.push(toUniverseHistoricalPlayer(candidate, { teamId: team.teamId, seasonYear, seasonKey, runSeed, specs: contractSpecs }));
+      const careerArc = input.careerArcs?.get(candidate.playerId);
+      players.push(
+        toUniverseHistoricalPlayer(candidate, {
+          teamId: team.teamId,
+          seasonYear,
+          seasonKey,
+          runSeed,
+          specs: contractSpecs,
+          ...(input.destiny === undefined ? {} : { destiny: input.destiny }),
+          ...(careerArc === undefined ? {} : { careerArc }),
+        }),
+      );
     }
     // Short historical catalogs (eight rotation players) are valid opening
     // rosters: keep every historical player and pad only the missing slots
@@ -385,6 +412,7 @@ export function buildScenarioPlayers(
   definition: HotSeatScenarioDefinition,
   season: UniverseHistoricalSeason,
   runSeed: Seed,
+  options?: { readonly destiny?: UniverseDestinyMode; readonly careerArcs?: ReadonlyMap<PlayerId, CareerArc> },
 ): UniversePlayer[] {
   return buildHistoricalSeasonPlayers({
     season,
@@ -395,5 +423,7 @@ export function buildScenarioPlayers(
     rosterMoves: definition.rosterMoves,
     contractSpecs: definition.contractSpecs,
     featuredPlayerNames: definition.featuredPlayerNames,
+    ...(options?.destiny === undefined ? {} : { destiny: options.destiny }),
+    ...(options?.careerArcs === undefined ? {} : { careerArcs: options.careerArcs }),
   });
 }

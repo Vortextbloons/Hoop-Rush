@@ -17,6 +17,7 @@ import {
   fatigueLevelOf,
   fatiguePenaltyOf,
   fatiguedPlayer,
+  fullCourtEraHomeCourtScale,
   fullCourtEraMarginScale,
   fullCourtHardCapReached,
   isClosingWindow,
@@ -572,6 +573,11 @@ describe('substitution decisions', () => {
     // margins (1990s shipped profile vs the 2020s baseline).
     expect(fullCourtEraMarginScale({ pace: 94.581, leagueTsPct: 0.5609 })).toBeCloseTo(1, 5);
     expect(fullCourtEraMarginScale({ pace: 95.017, leagueTsPct: 0.5207 })).toBeCloseTo(0.93, 2);
+    // Home-court scale: modern baseline, growing as 3P rate falls (1960s ~1.3x).
+    expect(fullCourtEraHomeCourtScale({ league3PARate: 0.4036 })).toBeCloseTo(1, 5);
+    expect(fullCourtEraHomeCourtScale({ league3PARate: 0.2915 })).toBeCloseTo(1.083, 2);
+    expect(fullCourtEraHomeCourtScale({ league3PARate: 0 })).toBeCloseTo(1.3, 5);
+    expect(fullCourtEraHomeCourtScale({ league3PARate: 0.5 })).toBeCloseTo(1, 5);
     const scaled: FullCourtRotationContext = { ...garbage, scoreMargin: 18, periodSecondsRemaining: 500 };
     expect(isGarbageTimeWindow(scaled)).toBe(false);
     expect(isGarbageTimeWindow({ ...scaled, garbageMarginScale: 0.85 })).toBe(true);

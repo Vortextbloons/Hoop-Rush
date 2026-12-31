@@ -164,6 +164,7 @@ export const labCommands: CommandSpec[] = [
       'scenario-catalog': 'string',
       manifest: 'string',
       variant: 'string',
+      destiny: 'string',
       'legacy-morale': 'flag',
     },
     help: `  lab hot-seat           Run a headless multi-year Hot Seat clock through all six
@@ -178,6 +179,8 @@ export const labCommands: CommandSpec[] = [
                          --teams <even 6..30> League size for smoke/lab runs (default 30)
                          --team <franchiseId> User franchise (default first selected team)
                          --variant <variant>  hot-seat|franchise|fantasy-draft (default hot-seat)
+                         --destiny <mode>     Real-player career anchoring: true-history|
+                                              alternate-timeline|wild-card (default: legacy dice)
                          --legacy-morale      Disable shipped persisted morale for comparison
                          --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
                          --scenario <id>      Historical run: okc-2012|bkn-2013|sas-2023|det-2023
@@ -205,6 +208,7 @@ export const labCommands: CommandSpec[] = [
         scenarioCatalog: s(args, 'scenario-catalog'),
         manifest: s(args, 'manifest'),
         variant: s(args, 'variant'),
+        destiny: s(args, 'destiny'),
         legacyMorale: hasOption(args, 'legacy-morale'),
         verbose: hasOption(args, 'verbose'),
       });

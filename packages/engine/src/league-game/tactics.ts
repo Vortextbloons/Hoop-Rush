@@ -16,17 +16,19 @@ import { ACTION_TYPES, applyZonePulls, type ActionType, type TeammateShots, type
 
 const PACE_SCALE: Readonly<Record<FullCourtTactics['pace'], number>> = { slow: 0.94, balanced: 1, fast: 1.06 };
 
+// Tactical tilts only: player tendencies already encode how a roster shoots,
+// so scheme scales nudge the diet rather than rewriting it.
 const OFFENSE_ZONE_SCALE: Readonly<Record<'perimeter' | 'interior', Readonly<Record<ShotZone, number>>>> = {
-  perimeter: { rim: 0.85, shortMid: 0.9, longMid: 0.8, cornerThree: 1.25, aboveBreakThree: 1.2 },
-  interior: { rim: 1.3, shortMid: 1.15, longMid: 0.8, cornerThree: 0.75, aboveBreakThree: 0.85 },
+  perimeter: { rim: 0.92, shortMid: 0.95, longMid: 0.9, cornerThree: 1.12, aboveBreakThree: 1.1 },
+  interior: { rim: 1.15, shortMid: 1.08, longMid: 0.9, cornerThree: 0.88, aboveBreakThree: 0.92 },
 };
 
 const PROTECT_PAINT_ZONE_SCALE: Readonly<Record<ShotZone, number>> = {
-  rim: 0.82,
-  shortMid: 0.9,
+  rim: 0.9,
+  shortMid: 0.95,
   longMid: 1,
-  cornerThree: 1.1,
-  aboveBreakThree: 1.12,
+  cornerThree: 1.06,
+  aboveBreakThree: 1.07,
 };
 
 const BALL_MOVEMENT_PASS_DELTA = 0.08;

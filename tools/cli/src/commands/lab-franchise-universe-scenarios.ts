@@ -101,6 +101,7 @@ export function buildHotSeatScenarioRun(args: {
   nowIso: string;
   catalogPath?: string;
   manifest?: string;
+  destiny?: import('@hoop-rush/data-contracts').UniverseDestinyMode;
 }): BuiltHotSeatScenarioRun {
   const definition = hotSeatScenarioDefinition(args.scenarioId);
   const catalog = loadUniverseHistoricalCatalogForLab(args.catalogPath);
@@ -113,6 +114,7 @@ export function buildHotSeatScenarioRun(args: {
     catalog,
     runSeed: args.seed,
     nowIso: args.nowIso,
+    ...(args.destiny === undefined ? {} : { destiny: args.destiny }),
   });
   const env: UniverseCommandEnvironment = { nowIso: args.nowIso, profile, context: createEngineContext(), historicalCatalog: catalog };
   const featured = new Set<string>(definition.featuredPlayerNames);

@@ -193,6 +193,12 @@ function partnerCombos(items: readonly PartnerItem[]): PartnerCombo[] {
       }
     }
   }
+  // Highest return first so a strong incumbent is found early and the
+  // score prune in considerVariant can skip the long tail of combos.
+  combos.sort(
+    (left, right) =>
+      right.valueToShop - left.valueToShop || left.items.length - right.items.length || right.valueToPartner - left.valueToPartner,
+  );
   return combos;
 }
 
@@ -269,6 +275,18 @@ function considerVariant(
       if (combo.valueToPartner > maxAffordable) continue;
       if (combo.valueToShop + 1e-6 < minReturn) continue;
       if (combo.valueToShop > maxReturn) continue;
+      // Score-bound prune: the per-partner winner is ordered by (score,
+      // return, asset count, offer id); combos strictly worse than the
+      // stored best on the first three keys can never replace it, so skip
+      // evaluation entirely. Full ties fall through to the offer-id check.
+      const score = roundValue(combo.valueToShop - outgoingShopValue);
+      const existing = state.bestByPartner.get(partnerTeamId);
+      if (existing !== undefined && score < existing.score) continue;
+      if (existing !== undefined && score === existing.score) {
+        const returnValue = roundValue(combo.valueToShop);
+        if (returnValue < existing.offer.returnValueToShopTeam) continue;
+        if (returnValue === existing.offer.returnValueToShopTeam && shopAssetCount > existing.shopAssetCount) continue;
+      }
       const comboPlayerIds: string[] = [];
       const comboAssetIds: string[] = [];
       for (const item of combo.items) {
@@ -292,8 +310,19 @@ function considerVariant(
       }
 
       const offerKey = canonicalJson({ shopTeamId, partnerTeamId, proposal });
+      const offerId = `offer-${hex32(fnv1a32(offerKey))}`;
+      const current = state.bestByPartner.get(partnerTeamId);
+      if (
+        current !== undefined &&
+        score === current.score &&
+        roundValue(combo.valueToShop) === current.offer.returnValueToShopTeam &&
+        shopAssetCount === current.shopAssetCount &&
+        compareIds(offerId, current.offer.offerId) >= 0
+      ) {
+        continue;
+      }
       const offer: TradeOffer = {
-        offerId: `offer-${hex32(fnv1a32(offerKey))}`,
+        offerId,
         shopTeamId: franchiseIdSchema.parse(proposal.sides[0]?.teamId ?? shopTeamId),
         partnerTeamId: proposal.sides[1]?.teamId ?? partnerTeamId,
         partnerPersonality: partnerEvaluation.personality,
@@ -305,22 +334,7 @@ function considerVariant(
         partnerAcceptanceThreshold: partnerEvaluation.threshold,
       };
       if (state.filterOffer !== undefined && !state.filterOffer(offer)) continue;
-      const score = roundValue(combo.valueToShop - outgoingShopValue);
-      const existing = state.bestByPartner.get(partnerTeamId);
-      const better =
-        existing === undefined ||
-        score > existing.score ||
-        (score === existing.score && offer.returnValueToShopTeam > existing.offer.returnValueToShopTeam) ||
-        (score === existing.score &&
-          offer.returnValueToShopTeam === existing.offer.returnValueToShopTeam &&
-          shopAssetCount < existing.shopAssetCount) ||
-        (score === existing.score &&
-          offer.returnValueToShopTeam === existing.offer.returnValueToShopTeam &&
-          shopAssetCount === existing.shopAssetCount &&
-          compareIds(offer.offerId, existing.offer.offerId) < 0);
-      if (better) {
-        state.bestByPartner.set(partnerTeamId, { offer, score, shopAssetCount });
-      }
+      state.bestByPartner.set(partnerTeamId, { offer, score, shopAssetCount });
     }
   }
 }

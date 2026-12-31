@@ -16,6 +16,7 @@ import { createRng, shuffle } from '../../../sim/rng.ts';
 import { createUniverseReplacementPlayer } from '../../replacement-player.ts';
 import { historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
 import { toUniverseHistoricalPlayer } from '../../variants/hot-seat/scenarios/players.ts';
+import { buildCareerArcIndex } from '../../career-destiny.ts';
 import type {
   UniverseHistoricalCatalog,
   UniverseHistoricalPlayer,
@@ -228,14 +229,18 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
   const takenNames = new Set<string>(pool.map((entry) => entry.candidate.displayName));
   const players: UniversePlayer[] = [];
   const rosteredIds = new Set<string>();
+  const careerArcs = buildCareerArcIndex(catalog);
   const convert = (entry: DraftPoolPlayer, teamId: FranchiseId): UniversePlayer => {
     rosteredIds.add(entry.candidate.playerId);
+    const careerArc = careerArcs.get(entry.candidate.playerId);
     return toUniverseHistoricalPlayer(entry.candidate, {
       teamId,
       seasonYear: season.seasonYear,
       seasonKey: season.seasonKey,
       runSeed,
       specs: [],
+      ...(setup.destiny === undefined ? {} : { destiny: setup.destiny }),
+      ...(careerArc === undefined ? {} : { careerArc }),
     });
   };
   const teamsSorted = [...season.teams].sort((a, b) => compareIds(a.teamId, b.teamId));

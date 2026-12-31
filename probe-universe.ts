@@ -48,3 +48,10 @@ for (const [band, arr] of gpByOvr) {
   arr.sort((a, b) => a - b);
   console.log(`GP band ${band}: n=${arr.length} median=${arr[Math.floor(arr.length / 2)]} p25=${arr[Math.floor(arr.length / 4)]}`);
 }
+const band3 = new Map<string, { fga: number; tpa: number }>();
+for (const s of stats) {
+  const ovr = ovrOf.get(s.playerId) ?? 0;
+  const band = ovr >= 85 ? '85+' : ovr >= 80 ? '80-84' : ovr >= 75 ? '75-79' : 'under75';
+  const e = band3.get(band) ?? { fga: 0, tpa: 0 }; e.fga += s.fga; e.tpa += s.tpa; band3.set(band, e);
+}
+for (const [band, e] of band3) console.log(`3PRate band ${band}: ${(e.tpa / Math.max(1, e.fga) * 100).toFixed(1)}% (fga=${e.fga})`);

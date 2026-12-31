@@ -13,7 +13,7 @@ import {
 import { seasonDraftCandidateDurabilitySchema, seasonDraftCandidateStaminaSchema } from './season-draft-catalog.ts';
 import { scoutingLevelSchema } from './draft-lab.ts';
 import { offseasonContractTypeSchema } from './offseason.ts';
-import { progressionTrajectorySchema } from './player-progression.ts';
+import { boomOrBustOutcomeSchema, progressionTrajectorySchema } from './player-progression.ts';
 import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
 import { _assetIdSchema, _nonnegativeInt, _shortName } from './universe-core.ts';
 

@@ -28,6 +28,7 @@ export function createUniverseState(input: CreateUniverseStateInput): UniverseSt
         runSeed: input.runSeed,
         nowIso: input.nowIso,
         ...(setup.injuryFrequency === undefined ? {} : { injuryFrequency: setup.injuryFrequency }),
+        ...(setup.destiny === undefined ? {} : { destiny: setup.destiny }),
       });
       return universeStateSchema.parse({ ...state, variant: 'hot-seat' });
     }

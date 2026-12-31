@@ -1090,16 +1090,53 @@ impl Trip<'_> {
             self.finish_plain(false, true);
             return;
         }
-        let clock_factor = if self.period_index >= 1 && self.remaining <= 600.0 {
-            if self.score_margin >= 20.0 {
-                1.35
-            } else if self.score_margin >= 6.0 {
-                1.0 + ((self.score_margin - 6.0) * 0.025).min(0.45)
-            } else if self.score_margin <= -6.0 {
-                0.88
+        // Score-state pace: leaders milk the clock (fewer possessions for the
+        // trailer to erase a deficit), trailers hurry. Scaled by window so
+        // blowouts shed late possessions instead of accumulating margin.
+        let margin = self.score_margin;
+        let late = self.period_index >= 3 && self.remaining <= 300.0;
+        let closing = self.period_index >= 3 && self.remaining <= 180.0;
+        let midgame = self.period_index >= 1 && self.remaining <= 600.0;
+        let clock_factor = if late
+            && (margin >= 10.0 || margin <= -10.0 || closing)
+        {
+            if margin >= 20.0 {
+                1.6
+            } else if margin >= 15.0 {
+                1.4
+            } else if margin >= 10.0 {
+                1.25
+            } else if margin >= 6.0 {
+                1.18
+            } else if margin >= 3.0 {
+                1.08
+            } else if margin <= -20.0 {
+                1.3
+            } else if margin <= -15.0 {
+                1.0
+            } else if margin <= -10.0 {
+                0.8
+            } else if margin <= -6.0 {
+                0.84
+            } else if margin <= -3.0 {
+                0.9
+            } else if margin <= -1.0 {
+                0.95
             } else {
                 1.0
             }
+        } else if midgame {
+            if margin >= 20.0 {
+                1.4
+            } else if margin >= 12.0 {
+                1.18
+            } else if margin <= -12.0 {
+                0.9
+            } else {
+                1.0
+            }
+        } else if margin >= 25.0 {
+            1.3
         } else {
             1.0
         };
@@ -1175,11 +1212,21 @@ impl Trip<'_> {
             return;
         }
         self.foul_index += 1;
-        if !self.rng.chance(self.c.non_shooting_foul) {
+        // Intentional late foul: a defense trailing by one possession in the
+        // final 75s (or by up to nine in the final 30s) fouls the handler
+        // instead of letting the leader run clock. This manufactures the
+        // extra possessions behind real endgame comebacks and overtime.
+        let intentional = !self.c.has_havoc
+            && self.period_index >= 3
+            && self.remaining > 4.0
+            && self.score_margin >= 1.0
+            && ((self.remaining <= 75.0 && self.score_margin <= 6.0)
+                || (self.remaining <= 30.0 && self.score_margin <= 9.0));
+        if !intentional && !self.rng.chance(self.c.non_shooting_foul) {
             self.phase_shot();
             return;
         }
-        if self.rng.chance(self.c.offensive_foul_share) {
+        if !intentional && self.rng.chance(self.c.offensive_foul_share) {
             let fouler = self.fouler(offense);
             let cancelled = if self.c.has_havoc {
                 self.host_cancel_turnover(offense, fouler)

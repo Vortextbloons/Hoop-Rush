@@ -23,6 +23,7 @@ import { ensureUniverseAwardsLocks, universeRegularStatsRows } from '../awards.t
 import { buildUniverseDevelopmentStats } from '../development-history.ts';
 import { buildUniverseLeagueImpact } from '../impact.ts';
 import { ensureHealthForRoster, universePlayerStatsMap } from './game-sim.ts';
+import { computeUniverseStandings } from '../projections.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext, type PlayerMoraleAssessment } from '../morale.ts';
 import { universeProgressionCareerSeed } from '../seeds.ts';
 import { syncUniverseCoaching } from '../state.ts';
@@ -281,12 +282,28 @@ function controlledChaosRatingShift(input: {
     const isBig = player.positions.primary === 'C' || player.positions.primary === 'PF';
     const baseSlide = age >= 37 ? 2.6 : age >= 35 ? 1.8 : age >= 33 ? 1.1 : 0.5;
     const durabilityFactor = player.durability.rating < 60 ? 1.35 : 1;
-    const scaledSlide = baseSlide * durabilityFactor * (isIronman ? 0.45 : isBig ? 1.15 : 1);
-    const cliffChance = (age >= 36 ? 0.24 : age >= 34 ? 0.14 : 0.07) * (isIronman ? 0.4 : 1) * durabilityFactor;
+    // Father Time hits hardest for explosive athletes with heavy mileage:
+    // tracked minutes from development history plus veteran age.
+    const athleticismAvg = (player.detailedRatings.speed + player.detailedRatings.vertical) / 2;
+    const isExplosive = athleticismAvg >= player.summaryRatings.overallRating + 4;
+    const trackedMinutes = (player.developmentHistory ?? []).reduce(
+      (sum, entry) => sum + (entry.stats ? entry.stats.gamesPlayed * entry.stats.minutesPerGame : 0),
+      0,
+    );
+    const mileageHigh = trackedMinutes >= 9000 || age >= 36;
+    const mileageFactor = 1 + (isExplosive ? 0.35 : 0) + (mileageHigh ? 0.4 : 0);
+    const scaledSlide = baseSlide * durabilityFactor * mileageFactor * (isIronman ? 0.45 : isBig ? 1.15 : 1);
+    const cliffChance = Math.min(
+      0.45,
+      (age >= 36 ? 0.24 : age >= 34 ? 0.14 : 0.07) *
+        (isIronman ? 0.4 : 1) *
+        durabilityFactor *
+        (1 + (isExplosive ? 0.4 : 0) + (mileageHigh ? 0.5 : 0)),
+    );
     const renaissanceChance = age <= 34 ? 0.03 : 0.015;
     const roll = rng.next();
     if (roll < cliffChance) {
-      shift = -rng.nextInt(3, 6);
+      shift = isExplosive && mileageHigh ? -rng.nextInt(4, 7) : -rng.nextInt(3, 6);
     } else if (roll < cliffChance + renaissanceChance) {
       shift = rng.nextInt(1, 2);
     } else {
@@ -312,7 +329,7 @@ function controlledChaosRatingShift(input: {
  * the ceiling early can nudge it up. During the peak plateau potential
  * converges to overall; after peak end it reflects the historical peak.
  */
-function dynamicPotentialAfterSeason(input: {
+export function dynamicPotentialAfterSeason(input: {
   readonly runSeed: UniverseState['runSeed'];
   readonly seasonYear: number;
   readonly player: UniversePlayer;
@@ -347,6 +364,94 @@ function dynamicPotentialAfterSeason(input: {
   return Math.round(clamp(potential, input.finalOverall, 99));
 }
 
+export interface LeagueTalentThermostat {
+  readonly meanOverall: number;
+  readonly elite85Share: number;
+  readonly elite90Count: number;
+  readonly growthScale: number;
+}
+
+/**
+ * Soft league-wide talent thermostat: when incoming cohorts and slow
+ * veteran decline drift the league mean / elite share upward, next
+ * offseason's young growth is gently tightened (and loosened when the
+ * league runs thin), keeping 85+ genuinely rare over long saves.
+ */
+export function leagueTalentThermostat(players: readonly UniversePlayer[]): LeagueTalentThermostat {
+  if (players.length === 0) {
+    return { meanOverall: 0, elite85Share: 0, elite90Count: 0, growthScale: 1 };
+  }
+  let total = 0;
+  let elite85 = 0;
+  let elite90 = 0;
+  for (const player of players) {
+    const overall = player.summaryRatings.overallRating;
+    total += overall;
+    if (overall >= 85) elite85 += 1;
+    if (overall >= 90) elite90 += 1;
+  }
+  const meanOverall = total / players.length;
+  const elite85Share = elite85 / players.length;
+  const growthScale =
+    meanOverall >= 80 || elite85Share >= 0.18
+      ? 0.85
+      : meanOverall >= 78 || elite85Share >= 0.14
+        ? 0.92
+        : meanOverall <= 73 && elite85Share <= 0.06
+          ? 1.05
+          : 1;
+  return {
+    meanOverall: Math.round(meanOverall * 10) / 10,
+    elite85Share: Math.round(elite85Share * 1000) / 1000,
+    elite90Count: elite90,
+    growthScale,
+  };
+}
+
+/**
+ * Father-Time attrition on top of the engine retirement roll: declining
+ * players (sub-80 or well off their peak) from 32 on face a rising chance
+ * to simply be done each summer. Healthy stars are exempt — they exit via
+ * the normal engine roll, not random quitting.
+ */
+export function lateCareerAttritionChance(input: { readonly age: number; readonly overall: number; readonly peakOverall: number }): number {
+  if (input.age < 32) return 0;
+  if (input.overall >= 80 && input.peakOverall - input.overall < 5) return 0;
+  const table: Readonly<Record<number, number>> = {
+    32: 0.02,
+    33: 0.05,
+    34: 0.09,
+    35: 0.14,
+    36: 0.2,
+    37: 0.27,
+    38: 0.34,
+    39: 0.41,
+    40: 0.48,
+  };
+  return input.age >= 41 ? 0.58 : (table[input.age] ?? 0.16);
+}
+
+/** Scales positive family growth (touch squeeze, wrong environment, lost
+ * summer, thermostat) with the same fractional rounding as training. */
+function applyGrowthScaleToRatings(input: {
+  readonly ratings: SimulationRatings;
+  readonly familyDeltas: Readonly<Record<ProgressionSkillFamily, number>>;
+  readonly scale: number;
+  readonly seedKey: string;
+}): SimulationRatings {
+  if (input.scale === 1) return input.ratings;
+  const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
+  for (const family of Object.keys(SKILL_FAMILY_RATINGS) as ProgressionSkillFamily[]) {
+    const delta = input.familyDeltas[family];
+    if (delta <= 0) continue;
+    const extra = delta * (input.scale - 1);
+    for (const key of SKILL_FAMILY_RATINGS[family]) {
+      next[key] = clamp(applyFractionalDelta(next[key] ?? 0, extra, `${input.seedKey}:growthscale:${family}:${key}`), 0, 100);
+    }
+  }
+  return next as SimulationRatings;
+}
+
 export function advanceUniverseProgression(
   state: UniverseState,
   options?: { readonly experiment?: UniverseRuntimeHooks },
@@ -369,6 +474,23 @@ export function advanceUniverseProgression(
       moraleByPlayer.set(assessment.playerId, assessment);
     }
   }
+  const standings = computeUniverseStandings(state);
+  const winPctByTeam = new Map<string, number>();
+  for (const row of [...standings.east, ...standings.west]) winPctByTeam.set(row.teamId, row.winPct);
+  const youngBallDominantByTeam = new Map<string, number>();
+  const usageLeaderByTeam = new Map<string, UniversePlayer['playerId']>();
+  const usageLeaderValue = new Map<string, number>();
+  for (const entry of state.players) {
+    if (entry.age <= 23 && minutesBaselineOf(entry) >= 24 && entry.tendencies.usageRate >= 26) {
+      youngBallDominantByTeam.set(entry.teamId, (youngBallDominantByTeam.get(entry.teamId) ?? 0) + 1);
+    }
+    if (minutesBaselineOf(entry) >= 24 && entry.tendencies.usageRate > (usageLeaderValue.get(entry.teamId) ?? -1)) {
+      usageLeaderValue.set(entry.teamId, entry.tendencies.usageRate);
+      usageLeaderByTeam.set(entry.teamId, entry.playerId);
+    }
+  }
+  const teamGamesPlayed = Math.max(0, ...state.players.map((entry) => statsByPlayer.get(entry.playerId)?.gamesPlayed ?? 0));
+  const thermostat = leagueTalentThermostat(state.players);
   const isUserTeam = (player: UniversePlayer): boolean => player.teamId === state.userTeamId;
 
   for (const player of [...state.players].sort((left, right) => compareIds(left.playerId, right.playerId))) {
@@ -402,8 +524,10 @@ export function advanceUniverseProgression(
           ? stats.seconds / 60 / stats.gamesPlayed
           : clamp(minutesBaselineOf(player) * 0.35, 0, 8);
     const minutesPerGame = clamp(Math.round(minutes * 10) / 10, 0, 48);
+    const gamesMissedThisSeason = Math.max(0, teamGamesPlayed - (stats?.gamesPlayed ?? teamGamesPlayed));
     const role: ProgressionRole = progressionRoleOf(player.summaryRatings.overallRating, minutesPerGame);
     const careerSeed = universeProgressionCareerSeed(state.runSeed, player.playerId);
+    const mentorshipLevel = mentorshipFor(state, player);
     const result = simulatePlayerProgression({
       seed: careerSeed,
       years: 1,
@@ -416,8 +540,9 @@ export function advanceUniverseProgression(
         ratings: player.detailedRatings,
         tendencies: player.tendencies,
         minutesPerGame,
-        mentorship: mentorshipFor(state, player),
+        mentorship: mentorshipLevel,
         trajectory: player.trajectory,
+        ...(player.boomOrBustOutcome === undefined ? {} : { boomOrBustOutcome: player.boomOrBustOutcome }),
         role,
         peakOverall: player.peakOverall,
         potentialOverall: player.potentialOverall,
@@ -479,23 +604,79 @@ export function advanceUniverseProgression(
       identity: player.identity,
       seedKey: fractionalSeedKey,
     });
+    // Development environment: touch squeeze (too many raw ball-dominant
+    // youngsters splitting reps), wrong-environment (#1-option teenager on
+    // a bad, mentor-less team), lost summers to injury, and the league
+    // talent thermostat all scale realized growth — minutes alone no
+    // longer guarantee a leap.
+    let growthScale = thermostat.growthScale;
+    if (player.age <= 23 && minutesPerGame >= 22 && player.tendencies.usageRate >= 24) {
+      const cooks = youngBallDominantByTeam.get(player.teamId) ?? 1;
+      if (cooks >= 3) growthScale *= Math.max(0.55, 1 - 0.15 * (cooks - 2));
+    }
+    if (
+      player.age <= 21 &&
+      minutesPerGame >= 30 &&
+      player.tendencies.usageRate >= 28 &&
+      usageLeaderByTeam.get(player.teamId) === player.playerId &&
+      (winPctByTeam.get(player.teamId) ?? 0.5) < 0.35 &&
+      mentorshipLevel === 'none'
+    ) {
+      growthScale *= 0.65;
+    }
+    if (player.age <= 26 && gamesMissedThisSeason >= 18) growthScale *= 0.55;
+    const growthScaledRatings = applyGrowthScaleToRatings({
+      ratings: identityRatings,
+      familyDeltas: last.familyDeltas,
+      scale: growthScale,
+      seedKey: fractionalSeedKey,
+    });
     const chaos = controlledChaosRatingShift({
       state,
       seasonIndex,
       player,
-      ratings: identityRatings,
+      ratings: growthScaledRatings,
       minutesPerGame,
       overall: last.overall,
     });
     const adjustedRatings = chaos.ratings;
+    // Contract-year spike: a rare one-summer overperformance in his two
+    // best skill families on a final-year deal — tempting, and the pinned
+    // ceiling means he settles back afterward instead of keeping it.
+    let finalRatings = adjustedRatings;
+    if (
+      player.contract.yearsRemaining === 1 &&
+      player.age >= 23 &&
+      player.age <= 29 &&
+      player.potentialOverall - player.summaryRatings.overallRating >= 4
+    ) {
+      const spikeRoll = createRng(`${state.runSeed}:contract-spike:${String(state.seasonYear)}:${player.playerId}`).next();
+      if (spikeRoll < 0.08) {
+        const ratingsRecord = adjustedRatings as unknown as Record<string, number>;
+        const familyAvg = (family: ProgressionSkillFamily): number => {
+          const keys = SKILL_FAMILY_RATINGS[family];
+          return keys.reduce((sum, key) => sum + (ratingsRecord[key] ?? 0), 0) / keys.length;
+        };
+        const topFamilies = (Object.keys(SKILL_FAMILY_RATINGS) as ProgressionSkillFamily[])
+          .sort((a, b) => familyAvg(b) - familyAvg(a))
+          .slice(0, 2);
+        const bumped: Record<string, number> = { ...ratingsRecord };
+        for (const family of topFamilies) {
+          for (const key of SKILL_FAMILY_RATINGS[family]) {
+            bumped[key] = clamp((bumped[key] ?? 0) + 2, 0, 99);
+          }
+        }
+        finalRatings = bumped as unknown as SimulationRatings;
+      }
+    }
     // Keep the seeded baseline anchoring: apply only the training/chaos delta
     // between the raw summaries to the anchored seeded summary.
     const summary =
-      adjustedRatings === last.ratings
+      finalRatings === last.ratings
         ? { overall: last.overall, offense: last.offense, defense: last.defense }
         : (() => {
             const before = progressionSummaryOf(last.ratings, last.tendencies, player.positions.playable);
-            const after = progressionSummaryOf(adjustedRatings, last.tendencies, player.positions.playable);
+            const after = progressionSummaryOf(finalRatings, last.tendencies, player.positions.playable);
             return {
               overall: clamp(last.overall + (after.overall - before.overall), 40, 99),
               offense: clamp(last.offense + (after.offense - before.offense), 40, 99),
@@ -506,7 +687,11 @@ export function advanceUniverseProgression(
     const finalOverall = Math.round(summary.overall);
     const peakDrop = Math.max(0, result.peakOverall - finalOverall);
     const stillEliteStarter = finalOverall >= 84 && last.age <= 38 && peakDrop <= 8 && minutesPerGame >= 22;
-    if ((result.retirement !== null && !stillEliteStarter) || last.age > 45) {
+    const attritionChance = lateCareerAttritionChance({ age: last.age, overall: finalOverall, peakOverall: result.peakOverall });
+    const attrited =
+      attritionChance > 0 &&
+      createRng(`${state.runSeed}:late-attrition:${String(state.seasonYear)}:${player.playerId}`).next() < attritionChance;
+    if ((result.retirement !== null && !stillEliteStarter) || (attrited && !stillEliteStarter) || last.age > 45) {
       retirements.push({
         playerId: player.playerId,
         displayName: player.displayName,
@@ -514,12 +699,15 @@ export function advanceUniverseProgression(
         age: Math.min(60, last.age),
         overall: finalOverall,
         seasonKey: state.seasonKey,
+        ...(attrited && result.retirement === null ? { reason: 'Late-career attrition' } : {}),
       });
       continue;
     }
 
     const isIronman = player.identity?.traits.includes('iron-man') === true;
-    const durabilityLoss = last.age >= 32 && !(isIronman && last.age <= 35 && last.age % 2 === 1) ? 1 : 0;
+    const durabilityLoss =
+      (last.age >= 32 && !(isIronman && last.age <= 35 && last.age % 2 === 1) ? 1 : 0) +
+      (gamesMissedThisSeason >= 25 && last.age <= 30 ? 1 : 0);
     const nextDurability = { ...player.durability, rating: clamp(Math.round(player.durability.rating - durabilityLoss), 45, 95) };
 
     progressed += 1;
@@ -555,7 +743,7 @@ export function advanceUniverseProgression(
       ...player,
       developmentHistory: [...(player.developmentHistory ?? []), developmentEntry].slice(-20),
       age: clamp(last.age, 18, 45),
-      detailedRatings: adjustedRatings,
+      detailedRatings: finalRatings,
       tendencies: last.tendencies,
       durability: nextDurability,
       summaryRatings: {

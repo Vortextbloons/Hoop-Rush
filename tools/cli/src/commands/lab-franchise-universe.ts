@@ -9,6 +9,7 @@ import {
   universeSeasonArchiveSchema,
   universeStateSchema,
   universeRunVariantSchema,
+  universeDestinyModeSchema,
   playerVersionId as makePlayerVersionId,
   seedFromString,
   seedSchema,
@@ -17,6 +18,7 @@ import {
   type UniversePlayer,
   type UniverseState,
   type UniverseRunVariant,
+  type UniverseDestinyMode,
   type Position,
   type Seed,
   type TradePlayer,
@@ -25,6 +27,9 @@ import {
 import {
   applyUniverseCommand,
   assignProgressionTrajectory,
+  buildCareerArcIndex,
+  historicalCatalogFromDraftCatalog,
+  resolvePlayerDestiny,
   buildUniverseReportCard,
   buildTradeLeagueSnapshot,
   championHistoryOf,
@@ -96,9 +101,11 @@ export function buildInitialUniverseLeague(args: {
   userTeamId?: string;
   variant?: UniverseRunVariant;
   persistedMorale?: boolean;
+  destiny?: UniverseDestinyMode;
 }): { state: UniverseState; packaged: ReturnType<typeof createPackagedData>; eraId: string } {
   const packaged = createPackagedData(args.manifest);
   const catalog = packaged.draftCatalog();
+  const careerArcs = args.destiny === undefined ? undefined : buildCareerArcIndex(historicalCatalogFromDraftCatalog(catalog));
   const seasonYear = latestCatalogSeasonYear(catalog.candidates);
   const slots = packaged.manifest.modernFranchiseSlots.slice(0, args.teamCount);
   if (slots.length !== args.teamCount) {
@@ -159,7 +166,20 @@ export function buildInitialUniverseLeague(args: {
     if (candidate !== undefined) {
       const positions = candidatePositions(candidate);
       const overall = Math.max(40, Math.min(100, tradePlayer.overall));
-      const trajectory = assignProgressionTrajectory(careerSeed, tradePlayer.playerId);
+      const careerArc = careerArcs?.get(tradePlayer.playerId);
+      const destiny =
+        args.destiny === undefined
+          ? undefined
+          : resolvePlayerDestiny({
+              runSeed: args.seed,
+              playerId: tradePlayer.playerId,
+              age: tradePlayer.age,
+              overall,
+              seasonYear,
+              destiny: args.destiny,
+              ...(careerArc === undefined ? {} : { arc: careerArc }),
+            });
+      const trajectory = destiny?.trajectory ?? assignProgressionTrajectory(careerSeed, tradePlayer.playerId);
       const headroom = tradePlayer.age <= 21 ? 12 : tradePlayer.age <= 24 ? 7 : tradePlayer.age <= 27 ? 3 : 0;
       return {
         playerId: tradePlayer.playerId,
@@ -180,8 +200,9 @@ export function buildInitialUniverseLeague(args: {
         isRookie: false,
         draftYear: null,
         trajectory,
+        ...(destiny?.boomOrBustOutcome == null ? {} : { boomOrBustOutcome: destiny.boomOrBustOutcome }),
         peakOverall: Math.max(overall, candidate.summaryRatings.overallRating),
-        potentialOverall: Math.min(99, overall + headroom),
+        potentialOverall: destiny?.potentialOverall ?? Math.min(99, overall + headroom),
         starPatience: 70,
         contract,
       };
@@ -260,6 +281,7 @@ export interface LabUniverseArgs {
   scenarioCatalog?: string;
   manifest?: string;
   variant?: string;
+  destiny?: string;
   legacyMorale?: boolean;
   verbose?: boolean;
 }
@@ -454,6 +476,14 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
     }
     requestedVariant = parsedVariant.data === 'hot-seat' ? undefined : parsedVariant.data;
   }
+  let requestedDestiny: UniverseDestinyMode | undefined;
+  if (args.destiny !== undefined) {
+    const parsedDestiny = universeDestinyModeSchema.safeParse(args.destiny.trim().toLowerCase());
+    if (!parsedDestiny.success) {
+      throw new UsageError(`--destiny must be true-history, alternate-timeline, or wild-card (got "${args.destiny}")`);
+    }
+    requestedDestiny = parsedDestiny.data;
+  }
   const ungradedVariant = requestedVariant === 'franchise' || requestedVariant === 'fantasy-draft';
   const years = parseCount(args.years, '--years', UNIVERSE_DEFAULT_YEARS);
   if (ungradedVariant) {
@@ -491,6 +521,7 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
       nowIso: LAB_NOW_ISO,
       ...(args.scenarioCatalog === undefined ? {} : { catalogPath: args.scenarioCatalog }),
       ...(args.manifest === undefined ? {} : { manifest: args.manifest }),
+      ...(requestedDestiny === undefined ? {} : { destiny: requestedDestiny }),
     });
     initialState = built.initialState;
     env = built.env;
@@ -513,6 +544,7 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
       years: years as 4 | 5,
       ...(args.team === undefined ? {} : { userTeamId: args.team }),
       ...(requestedVariant === undefined ? {} : { variant: requestedVariant }),
+      ...(requestedDestiny === undefined ? {} : { destiny: requestedDestiny }),
       persistedMorale,
     });
     initialState = built.state;

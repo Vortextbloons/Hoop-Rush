@@ -4,6 +4,7 @@ import { compareIds } from '../../../util.ts';
 import { historicalSeasonOf, historicalSeasonKeys } from './catalog.ts';
 import { hotSeatScenarioDefinition } from './definitions.ts';
 import { buildScenarioCustomUserRoster, buildScenarioPlayers } from './players.ts';
+import { buildCareerArcIndex } from '../../../career-destiny.ts';
 import type { CreateHotSeatScenarioStateInput, HotSeatScenarioDefinition } from './types.ts';
 
 export function applyScenarioPickObligations(state: UniverseState, definition: HotSeatScenarioDefinition): UniverseState {
@@ -105,7 +106,10 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
     abbreviation: team.abbreviation,
     conference: team.conference,
   }));
-  const leaguePlayers = buildScenarioPlayers(definition, season, input.runSeed);
+  const leaguePlayers = buildScenarioPlayers(definition, season, input.runSeed, {
+    careerArcs: buildCareerArcIndex(input.catalog),
+    ...(input.destiny === undefined ? {} : { destiny: input.destiny }),
+  });
   // Custom-roster scenarios (det-2023) discard the user franchise's catalog
   // roster entirely: the rest of the league stays historical, the user team
   // starts from seeded synthetic minimum-contract players.

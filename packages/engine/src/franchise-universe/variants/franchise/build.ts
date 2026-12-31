@@ -3,6 +3,7 @@ import { compareIds } from '../../util.ts';
 import { historicalSeasonKeys, historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
 import type { UniverseHistoricalCatalog, UniverseHistoricalTeam } from '../../variants/hot-seat/scenarios/types.ts';
 import { buildHistoricalSeasonPlayers } from '../../variants/hot-seat/scenarios/players.ts';
+import { buildCareerArcIndex } from '../../career-destiny.ts';
 import { createUniverseBaseState, universeHealthSettingsForSetup, type UniverseInitialTeam } from '../../state.ts';
 
 /**
@@ -47,7 +48,13 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): UniverseSt
     abbreviation: team.abbreviation,
     conference: team.conference,
   }));
-  const players = buildHistoricalSeasonPlayers({ season, runSeed: input.runSeed, label: `franchise ${setup.seasonKey}` });
+  const players = buildHistoricalSeasonPlayers({
+    season,
+    runSeed: input.runSeed,
+    label: `franchise ${setup.seasonKey}`,
+    careerArcs: buildCareerArcIndex(input.catalog),
+    ...(setup.destiny === undefined ? {} : { destiny: setup.destiny }),
+  });
   return createUniverseBaseState({
     runId: input.runId,
     runSeed: input.runSeed,

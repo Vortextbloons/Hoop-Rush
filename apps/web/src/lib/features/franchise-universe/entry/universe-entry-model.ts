@@ -1,4 +1,4 @@
-import { franchiseAbbreviation, type UniverseSetup } from '@hoop-rush/data-contracts';
+import { franchiseAbbreviation, type UniverseDestinyMode, type UniverseSetup } from '@hoop-rush/data-contracts';
 import { scenarioMetaForId } from '../universe-presentation.js';
 import type { UniverseKind, UniverseSetupTeam, UniverseStartingSeason } from './universe-types.js';
 
@@ -129,6 +129,12 @@ export function withInjuryFrequencyForSetup(rawSetup: unknown, injuryFrequency: 
   return injuryFrequency === undefined || typeof rawSetup !== 'object' || rawSetup === null
     ? rawSetup
     : { ...(rawSetup as Record<string, unknown>), injuryFrequency };
+}
+
+export function withDestinyForSetup(rawSetup: unknown, destiny: UniverseDestinyMode | undefined): unknown {
+  return destiny === undefined || typeof rawSetup !== 'object' || rawSetup === null
+    ? rawSetup
+    : { ...(rawSetup as Record<string, unknown>), destiny };
 }
 
 export function defaultSeasonSelectionFor(seasons: readonly UniverseStartingSeason[]): UniverseSeasonSelection {

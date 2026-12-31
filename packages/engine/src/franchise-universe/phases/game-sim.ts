@@ -141,10 +141,7 @@ function ensureTeamHealthEntry(state: UniverseState, teamId: string): UniverseTe
   if (!state.teams.some((team) => team.teamId === teamId)) {
     return state.season.health[teamId];
   }
-  const roster = state.players
-    .filter((player) => player.teamId === teamId)
-    .sort((left, right) => compareIds(left.playerId, right.playerId));
-  return ensureTeamHealthRecord(state, teamId, roster);
+  return ensureTeamHealthRecord(state, teamId, teamRosterOf(state, teamId));
 }
 
 interface SelectedSide {
@@ -551,17 +548,8 @@ function accumulateBoxStats(rows: UniversePlayerSeasonStats[], result: LeagueGam
   }
 }
 
-function applyBoxStats(state: UniverseState, result: LeagueGameResult): void {
-  accumulateBoxStats(state.season.playerStats, result);
-}
-
-function isFinalsGame(state: UniverseState, descriptor: LeagueGameDescriptor): boolean {
-  if (descriptor.phase !== 'playoff' || state.playoffs === null) return false;
-  return descriptor.round === state.playoffs.totalRounds;
-}
-
 function applyFinalsStats(state: UniverseState, descriptor: LeagueGameDescriptor, result: LeagueGameResult): void {
-  if (!isFinalsGame(state, descriptor)) return;
+  if (descriptor.phase !== 'playoff' || state.playoffs === null || descriptor.round !== state.playoffs.totalRounds) return;
   state.season.finalsPlayerStats ??= [];
   accumulateBoxStats(state.season.finalsPlayerStats, result);
 }
@@ -951,7 +939,7 @@ export function simulateUniverseGame(
   if (descriptor.phase === 'playoff' && state.season.regularPlayerStats === undefined && state.season.completedRegularSlots >= 82) {
     state.season.regularPlayerStats = state.season.playerStats.map((row) => ({ ...row }));
   }
-  applyBoxStats(state, result);
+  accumulateBoxStats(state.season.playerStats, result);
   applyFinalsStats(state, descriptor, result);
   const boxScore = compactBoxScoreForUserGame(state, result, [homeSide, awaySide]);
   const lineups =

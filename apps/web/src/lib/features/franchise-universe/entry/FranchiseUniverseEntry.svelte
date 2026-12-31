@@ -15,7 +15,7 @@
     Trophy,
     Users,
   } from '@lucide/svelte';
-  import { franchiseAbbreviation, type UniverseSetup } from '@hoop-rush/data-contracts';
+  import { franchiseAbbreviation, type UniverseDestinyMode, type UniverseSetup } from '@hoop-rush/data-contracts';
   import { staticAsset } from '#lib/asset-url.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import DraftActionBar from '#lib/components/basketball/draft/DraftActionBar.svelte';
@@ -56,6 +56,7 @@
     teamNameHintForSetup,
     teamsForSeason,
     VARIANT_CARDS,
+    withDestinyForSetup,
     withInjuryFrequencyForSetup,
     type UniverseVariantTeams,
   } from './universe-entry-model.js';
@@ -72,6 +73,8 @@
   /** Injury-frequency preset seeded into new runs ('' = league default). */
   let injuryPreset = $state('');
   const injuryFrequency = $derived(injuryFrequencyFromPreset(injuryPreset));
+  /** Destiny dial seeded into new runs: how strongly real careers anchor to history. */
+  let destinyMode = $state<UniverseDestinyMode>('alternate-timeline');
   let startError = $state<string | null>(null);
 
   // Franchise picker state (season/team from listStartingSeasons).
@@ -165,7 +168,7 @@
   async function handleStart(rawSetup: unknown, nameOverride?: string, teamNameHint?: string): Promise<void> {
     startError = null;
     if (controller.busy) return;
-    const withOptions = withInjuryFrequencyForSetup(rawSetup, injuryFrequency);
+    const withOptions = withDestinyForSetup(withInjuryFrequencyForSetup(rawSetup, injuryFrequency), destinyMode);
     const validated = validateUniverseSetup(withOptions);
     if (!validated.ok) {
       startError = `Finish the setup above before starting — ${validated.message}`;
@@ -382,6 +385,19 @@
         ]}
         onchange={(next) => controller.setSimPreference(next)}
       />
+      <SegmentedControl
+        label="Destiny dial — real-player careers"
+        value={destinyMode}
+        options={[
+          { value: 'true-history', label: 'True History' },
+          { value: 'alternate-timeline', label: 'Alternate Timeline' },
+          { value: 'wild-card', label: 'Wild Card' },
+        ]}
+        onchange={(next) => (destinyMode = next)}
+      />
+      <p class="hs-body m-0">
+        True History follows real career arcs. Alternate Timeline blends them with chance. Wild Card rolls fresh dice for everyone.
+      </p>
     </div>
 
     <div class="fu-stage-body">
