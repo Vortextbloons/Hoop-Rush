@@ -213,12 +213,7 @@ export type PlayoffUserOutcome<FinalsRound extends number = number> =
   | { readonly status: 'eliminated'; readonly round: number }
   | { readonly status: 'champion'; readonly round: FinalsRound };
 
-export function playoffUserOutcome<FinalsRound extends number>(input: {
-  readonly series: readonly PlayoffSeriesEvidence[];
-  readonly finalsRound: FinalsRound;
-  readonly userTeamId: string;
-  readonly qualified?: boolean;
-}): PlayoffUserOutcome<FinalsRound> {
+): PlayoffUserOutcome<FinalsRound> {
   const { series, finalsRound, userTeamId } = input;
   if (input.qualified === false) return { status: 'not-qualified', round: null };
   if (playoffChampion(series, finalsRound) === userTeamId) {
@@ -296,14 +291,3 @@ export function advancePlayoffRound<
   return next;
 }
 
-export function nextUnfinishedPlayoffSeries<Series extends PlayoffSeriesEvidence>(
-  series: readonly Series[],
-  round: number,
-  winnerOf: (series: Series) => string | null = capRushSeriesWinner,
-): Series | undefined {
-  return series
-    .filter((entry) => entry.round === round && winnerOf(entry) === null)
-    .sort(
-      (left, right) => left.games.length - right.games.length || left.seriesSlot - right.seriesSlot,
-    )[0];
-}

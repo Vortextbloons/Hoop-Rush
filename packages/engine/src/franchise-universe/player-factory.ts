@@ -915,6 +915,3 @@ export function createHotSeatUdfaProspects(input: {
   });
 }
 
-export function sequencePlayablePositions(prospect: HotSeatProspect): Position[] {
-  return [...prospect.playablePositions];
-}

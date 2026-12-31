@@ -26,16 +26,8 @@ function statMap(valueOf: (field: CountingStatField) => number): MutableCounting
   ) as unknown as MutableCountingStats;
 }
 
-export function emptyCountingStats(): MutableCountingStats {
-  return statMap(() => 0);
-}
-
 export function countingStatsOf(source: CountingStats): MutableCountingStats {
   return statMap((field) => source[field]);
-}
-
-export function addCountingStats(target: MutableCountingStats, source: CountingStats): void {
-  for (const field of COUNTING_STAT_FIELDS) target[field] += source[field];
 }
 
 export const BOX_SCORE_COUNTING_FIELDS = [

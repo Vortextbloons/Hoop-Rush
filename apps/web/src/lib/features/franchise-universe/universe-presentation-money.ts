@@ -69,15 +69,6 @@ export function formatMoneyForScenario(
 }
 
 /** Nullish/absent dollar amounts render as an em dash for compact rows. */
-export function formatMoneyOrDash(
-  simulationDollars: number | null | undefined,
-  scenarioId: string | undefined,
-): string {
-  return simulationDollars === null || simulationDollars === undefined
-    ? '—'
-    : formatMoneyForScenario(simulationDollars, scenarioId);
-}
-
 export function formatSignedMoneyForScenario(
   signedSimulationDollars: number,
   scenarioId: string | undefined,

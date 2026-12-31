@@ -227,8 +227,7 @@ export function teamRecordOfGames(
   return { wins, losses, gamesPlayed: wins + losses, pointDifferential };
 }
 
-export function playoffSeedsOf(
-  rows: readonly { readonly teamId: string; readonly qualified: boolean }[],
+[],
 ): string[] {
   return rows.filter((row) => row.qualified).map((row) => row.teamId);
 }

@@ -76,16 +76,6 @@ export function fullCourtUserGameView(
   };
 }
 
-export function forEachFullCourtPlayerStatLine(
-  score: FullCourtScoreLike,
-  visit: (teamId: string, line: FullCourtPlayerGameStats) => void,
-): void {
-  const { outcome } = score;
-  if (outcome.kind !== 'played' || outcome.playerStats === undefined) return;
-  for (const line of outcome.playerStats.home) visit(score.homeTeamId, line);
-  for (const line of outcome.playerStats.away) visit(score.awayTeamId, line);
-}
-
 export function fullCourtLineupKey(playerIds: readonly string[]): string {
   if (playerIds.length === 0) throw new Error('Full Court lineup requires at least one player');
   if (new Set(playerIds).size !== playerIds.length) {

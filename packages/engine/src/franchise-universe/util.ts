@@ -6,10 +6,7 @@ export function seasonKeyForYear(seasonYear: number): SeasonKey {
 
 export { clamp, compareIds, round1, round2 } from '../../domain/math.ts';
 
-export function conferenceSizes(teams: readonly Pick<HotSeatTeam, 'conference'>[]): {
-  east: number;
-  west: number;
-} {
+ {
   let east = 0;
   let west = 0;
   for (const team of teams) {

@@ -27,19 +27,6 @@ export function teamRoster(state: HotSeatState, teamId: string): HotSeatPlayer[]
     .sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 
-export function rosterTopTalent(roster: readonly HotSeatPlayer[], count = 5): number {
-  const top = [...roster]
-    .map((player) => player.summaryRatings.overallRating)
-    .sort((left, right) => right - left)
-    .slice(0, count);
-  return top.length === 0 ? 0 : mean(top);
-}
-
-export function rosterAverageAge(roster: readonly HotSeatPlayer[]): number {
-  if (roster.length === 0) return 0;
-  return mean(roster.map((player) => player.age));
-}
-
 export function projectMinutes(player: HotSeatPlayer): number {
   return player.anchors?.minutesPerGame ?? player.stamina.historicalMpg ?? 20;
 }
@@ -63,11 +50,7 @@ export function teamGamesPlayed(
   return { wins, losses };
 }
 
-export function recentTeamRecord(
-  state: HotSeatState,
-  teamId: string,
-  lastGames = 10,
-): { wins: number; losses: number } {
+ {
   const games = state.season.games
     .filter(
       (game) =>
@@ -85,6 +68,3 @@ export function recentTeamRecord(
   return { wins, losses };
 }
 
-export function healthInjuryGames(state: HotSeatState, teamId: string, playerId: string): number {
-  return state.season.health[teamId]?.players[playerId]?.injuryGamesRemaining ?? 0;
-}

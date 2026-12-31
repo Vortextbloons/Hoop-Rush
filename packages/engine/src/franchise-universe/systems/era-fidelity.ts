@@ -603,12 +603,7 @@ export function repriceContractsForEra(input: {
   return summary;
 }
 
-export function eraSummary(input: {
-  readonly state: HotSeatState;
-  readonly config: { readonly eraFidelity: boolean; readonly eraEvolution: boolean };
-  readonly snapshots?: readonly FranchiseEraSnapshot[];
-  readonly reprice?: EraRepriceSummary | null;
-}): {
+): {
   snapshots: FranchiseEraSnapshot[];
   current: FranchiseEraSnapshot;
   repricedPlayers: number;

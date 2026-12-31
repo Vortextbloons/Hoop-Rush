@@ -404,15 +404,7 @@ function deriveMemberships(input: RatingProfileInput): ArchetypeMemberships {
   }
   return normalizeMemberships(RATING_ARCHETYPES.map((archetype) => raw[archetype]));
 }
-export function computeOffenseDefense(
-  ratings: SimulationRatings,
-  tendencies: SimulationTendencies,
-  eraThreeRate?: number | null,
-  position?: string | null,
-): {
-  offenseRating: number;
-  defenseRating: number;
-} {
+ {
   const group = defensePositionGroup(position);
   return offenseDefenseOf(ratings, tendencies, eraThreeRate, position == null ? null : group);
 }

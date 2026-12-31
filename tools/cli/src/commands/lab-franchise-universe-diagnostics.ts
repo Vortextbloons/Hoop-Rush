@@ -830,13 +830,7 @@ export function createHotSeatDiagnosticsCollector(
   };
 }
 
-export function buildHotSeatDiagnostics(
-  state: HotSeatState,
-  reportCard: HotSeatReportCard,
-  options: {
-    corePlayerNames?: readonly string[];
-    goalLabel?: string | null;
-  } = {},
+ = {},
 ): HotSeatDiagnostics {
   const collector = createHotSeatDiagnosticsCollector({
     corePlayerNames: options.corePlayerNames ?? [],

@@ -182,13 +182,6 @@ const SEVERITY_BOUNDS: Readonly<Record<LeagueInjurySeverity, readonly [number, n
   'season-ending': [1, 82],
 };
 
-export const LEAGUE_INJURY_SEVERITY_LABELS: Readonly<Record<LeagueInjurySeverity, string>> = {
-  'day-to-day': 'Day-to-day',
-  'short-term': 'Short-term',
-  'long-term': 'Long-term',
-  'season-ending': 'Season-ending',
-};
-
 export function leagueTrainingProfile(
   intensity: LeagueTrainingIntensity,
   staffQuality: LeagueStaffQuality,

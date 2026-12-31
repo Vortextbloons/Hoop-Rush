@@ -418,10 +418,6 @@ export const PARITY_SCENARIOS: readonly ParityScenario[] = [
   },
 ];
 
-export function searchSeed(prefix: string, index: number): string {
-  return `${prefix}-${String(index)}`;
-}
-
 export function apronTargetOf(
   input: HavocBattleInput,
   scenario: ParityScenario,

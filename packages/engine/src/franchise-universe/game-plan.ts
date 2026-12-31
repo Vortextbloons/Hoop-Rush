@@ -318,6 +318,3 @@ export function hotSeatGamePlanIsActive(state: HotSeatState): boolean {
 }
 
 /** The user's selected prep for the next game, if they chose one explicitly. */
-export function hotSeatSelectedPrep(state: HotSeatState): FranchisePrepId | undefined {
-  return state.coaching.prepId;
-}

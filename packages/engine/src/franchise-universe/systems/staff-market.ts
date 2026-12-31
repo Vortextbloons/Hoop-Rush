@@ -443,10 +443,7 @@ export function staffDevelopmentMultiplier(staffState: StaffMarketState, teamId:
   return 1 + ((headPart + devPart) / 100) * 0.16;
 }
 
-export function staffPrepBonus(
-  staffState: StaffMarketState,
-  teamId: string,
-): { prepSkillDelta: number; leverIqDelta: number } {
+ {
   const assistant = staffMemberFor(staffState, teamId, 'assistant-coach');
   const scout = staffMemberFor(staffState, teamId, 'scout');
   return {

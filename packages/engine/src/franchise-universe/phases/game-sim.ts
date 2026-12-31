@@ -171,12 +171,6 @@ function ensureTeamHealthEntry(state: HotSeatState, teamId: string): HotSeatTeam
   return ensureTeamHealthRecord(state, teamId, roster);
 }
 
-export function ensureHealthForTeam(state: HotSeatState, teamId: string): HotSeatTeamHealth {
-  const health = ensureTeamHealthEntry(state, teamId);
-  if (health === undefined) throw new Error(`hot seat: missing health for ${teamId}`);
-  return health;
-}
-
 interface SelectedSide {
   readonly teamId: FranchiseId;
   readonly teamName: string;

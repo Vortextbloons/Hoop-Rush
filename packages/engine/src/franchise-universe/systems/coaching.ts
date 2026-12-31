@@ -97,10 +97,6 @@ export function prepDescription(prepId: FranchisePrepId): string {
   }
 }
 
-export function coachSchemeLabel(schemeId: FranchiseSchemeId): string {
-  return SCHEME_DEFINITIONS[schemeId].label;
-}
-
 export function opponentTendencyProfile(roster: readonly HotSeatPlayer[]): OpponentTendencyProfile {
   if (roster.length === 0) {
     return { alpha: 0.3, shooting: 0.3, paint: 0.3, weakLink: 0.3, primaryThreat: 'weak-link' };
@@ -1001,16 +997,7 @@ export function createCoachingGameExperiment(
   return labGame;
 }
 
-export function summarizeCoachingStats(stats: CoachingRuntimeStats): {
-  prepPicks: number;
-  prepHits: number;
-  prepHitRate: number;
-  timeoutsCalled: number;
-  challengesAttempted: number;
-  challengesWon: number;
-  closingSwitches: number;
-  schemeAssignments: number;
-} {
+ {
   return {
     prepPicks: stats.prepPicks,
     prepHits: stats.prepHits,
