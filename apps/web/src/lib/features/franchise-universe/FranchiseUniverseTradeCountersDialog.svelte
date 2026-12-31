@@ -10,7 +10,7 @@
   import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
   import { teamPayrollDollarsOf } from './universe-presentation.js';
-  import { formatSignedValue, tradeCapLinesOf, tradeProposalLines, type TradeCapLineDisplay } from './universe-trade.js';
+  import { tradeCapLinesOf, tradeProposalLines, type TradeCapLineDisplay } from './universe-trade.js';
 
   let {
     run,
@@ -19,8 +19,6 @@
     busy,
     error,
     counters,
-    playerValueById = undefined,
-    assetValueById = undefined,
     statLineByPlayerId = undefined,
     onLoad,
     onRetry,
@@ -31,9 +29,7 @@
     busy: boolean;
     error: string | null;
     counters: readonly UniverseTradeCounter[];
-    /** Optional pricing/stat context so package lines match the builder rows. */
-    playerValueById?: ReadonlyMap<string, number> | undefined;
-    assetValueById?: ReadonlyMap<string, number> | undefined;
+    /** Optional stat context so package lines match the builder rows. */
     statLineByPlayerId?: ReadonlyMap<string, string> | undefined;
     onLoad: (counter: UniverseTradeCounter) => void;
     onRetry: () => void;
@@ -119,23 +115,13 @@
   {/snippet}
 
   {#snippet card(counter)}
-    {@const lines = tradeProposalLines(counter.proposal, run.userTeamId, playerById, assetById, abbrOf, scenarioId, {
-      valueByPlayerId: playerValueById,
-      valueByAssetId: assetValueById,
-      statLineByPlayerId,
-    })}
+    {@const lines = tradeProposalLines(counter.proposal, run.userTeamId, playerById, assetById, abbrOf, scenarioId, { statLineByPlayerId })}
     <article class="trade-counter-card">
       <div class="trade-counter-head">
         <div class="trade-counter-title">
           <Badge tone={counter.kind === 'add-sweetener' ? 'accent' : 'neutral'}>
             {kindLabel(counter.kind)}
           </Badge>
-          <span class="trade-counter-net" data-tone={counter.userNetGain >= 0 ? 'good' : 'bad'}>
-            You {formatSignedValue(counter.userNetGain)}
-          </span>
-          <span class="trade-counter-net" data-tone={counter.partnerNetGain >= 0 ? 'good' : 'bad'}>
-            Them {formatSignedValue(counter.partnerNetGain)}
-          </span>
         </div>
       </div>
       <strong class="trade-counter-summary">{counter.summary}</strong>
@@ -182,26 +168,6 @@
     align-items: center;
     gap: 0.35rem;
     min-width: 0;
-  }
-
-  :global(.trade-counter-net) {
-    padding: 0.16rem 0.45rem;
-    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
-    border-radius: 0.22rem;
-    background: rgb(8 11 15 / 0.5);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-  }
-
-  :global(.trade-counter-net[data-tone='good']) {
-    border-color: color-mix(in oklab, var(--hs-good, #2ec971) 36%, transparent);
-    color: #8ee6b2;
-  }
-
-  :global(.trade-counter-net[data-tone='bad']) {
-    border-color: color-mix(in oklab, var(--hs-bad, #ef4d4d) 36%, transparent);
-    color: #fca5a5;
   }
 
   :global(.trade-counter-summary) {

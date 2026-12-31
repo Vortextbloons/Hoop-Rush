@@ -11,7 +11,6 @@
     teamLabel: string;
   } = $props();
 
-  const pct = $derived(Math.round(closeness.pct));
   const tone = $derived(
     closeness.accepted
       ? 'positive'
@@ -23,17 +22,27 @@
             ? 'warning'
             : 'primary',
   );
-  const wantValue = $derived(closeness.requiredIncomingValue.toFixed(1));
-  const giveValue = $derived(closeness.incomingValue.toFixed(1));
-  const shortfall = $derived(closeness.shortfallValue.toFixed(1));
+  const band = $derived(
+    closeness.accepted
+      ? 'In'
+      : closeness.hasVetoes
+        ? 'Blocked'
+        : closeness.pct >= 85
+          ? 'Almost there'
+          : closeness.pct >= 60
+            ? 'Getting warmer'
+            : closeness.pct > 0
+              ? 'Early talks'
+              : 'No traction',
+  );
   const detail = $derived(
     closeness.accepted
       ? `${teamLabel} is in — the return meets their ask.`
       : closeness.hasVetoes
-        ? `Value is ${pct}% of their ask, but a veto still blocks this package.`
-        : closeness.shortfallValue > 0
-          ? `You give ${giveValue} of the ${wantValue} in value they want — ${shortfall} more closes the gap.`
-          : `You give ${giveValue} of the ${wantValue} in value they want.`,
+        ? `A front-office veto still blocks this package, whatever the return.`
+        : closeness.pct >= 100
+          ? `The return covers their ask.`
+          : `Short on return — add a piece or sweeten the package to close the gap.`,
   );
 </script>
 
@@ -42,7 +51,7 @@
     <span class="trade-closeness-label hs-type-micro font-bold uppercase">
       How close is {teamLabel}?
     </span>
-    <strong class="trade-closeness-pct hs-type-ui font-extrabold tabular-nums">{pct}%</strong>
+    <strong class="trade-closeness-band hs-type-ui font-extrabold">{band}</strong>
   </div>
   <Meter
     value={closeness.pct}
@@ -51,7 +60,7 @@
     size="sm"
     {tone}
     ariaLabel={`${teamLabel} acceptance closeness`}
-    valueText={`${pct}% of the value ${teamLabel} wants`}
+    valueText={`${band} — ${teamLabel} acceptance closeness`}
   />
   <p class="trade-closeness-detail">{detail}</p>
 </div>
@@ -68,9 +77,8 @@
     letter-spacing: 0.06em;
   }
 
-  .trade-closeness-pct {
+  .trade-closeness-band {
     color: var(--hs-ink, #f3f1eb);
-    font-family: var(--hs-font-mono, ui-monospace, monospace);
   }
 
   .trade-closeness-detail {

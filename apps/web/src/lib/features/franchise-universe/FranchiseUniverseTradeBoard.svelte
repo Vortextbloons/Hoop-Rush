@@ -28,8 +28,6 @@
     capTierByTeamId = undefined,
     thresholds = undefined,
     statLineByPlayerId = undefined,
-    playerValueById = undefined,
-    assetValueById = undefined,
     thirdTeam = null,
     thirdRoster = [],
     thirdAssets = [],
@@ -71,8 +69,6 @@
     capTierByTeamId?: ReadonlyMap<string, string> | undefined;
     thresholds?: { readonly capLineDisplay: number; readonly firstApronDisplay: number; readonly secondApronDisplay: number } | undefined;
     statLineByPlayerId?: ReadonlyMap<string, string> | undefined;
-    playerValueById?: ReadonlyMap<string, number> | undefined;
-    assetValueById?: ReadonlyMap<string, number> | undefined;
     thirdTeam?: FranchiseUniverseTeam | null;
     thirdRoster?: readonly UniversePlayer[];
     thirdAssets?: readonly UniverseDraftAsset[];
@@ -118,8 +114,6 @@
       capTier={capTierByTeamId?.get(userTeam.teamId) ?? null}
       {thresholds}
       {statLineByPlayerId}
-      {playerValueById}
-      {assetValueById}
       playerTagsById={userPlayerTagsById}
       {flavorByPlayerId}
       assetTagsById={userAssetTagsById}
@@ -147,8 +141,6 @@
         capTier={capTierByTeamId?.get(partnerTeam.teamId) ?? null}
         {thresholds}
         {statLineByPlayerId}
-        {playerValueById}
-        {assetValueById}
         {flavorByPlayerId}
         {frozenAssetIds}
         onTogglePlayer={(playerId) => onTogglePlayer('partner', playerId)}
@@ -181,8 +173,6 @@
         capTier={capTierByTeamId?.get(thirdTeam.teamId) ?? null}
         {thresholds}
         {statLineByPlayerId}
-        {playerValueById}
-        {assetValueById}
         {flavorByPlayerId}
         {frozenAssetIds}
         onTogglePlayer={(playerId) => onTogglePlayer('third', playerId)}

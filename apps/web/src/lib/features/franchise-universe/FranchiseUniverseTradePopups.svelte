@@ -41,18 +41,7 @@
     return assetShortLabel(asset, abbrOf);
   }
 
-  const {
-    deadline,
-    blockLoading,
-    blockError,
-    lockReason,
-    incomingOfferViews,
-    shopOfferViews,
-    shopDeckKey,
-    playerValueById,
-    assetValueById,
-    statLineByPlayerId,
-  } = $derived(
+  const { deadline, blockLoading, blockError, lockReason, incomingOfferViews, shopOfferViews, shopDeckKey, statLineByPlayerId } = $derived(
     buildUniverseTradeRoomModel({
       run,
       capSummary: controller.capSummary,
@@ -226,8 +215,6 @@
   partnerEvaluation={null}
   blockers={[]}
   canExecute={true}
-  {playerValueById}
-  {assetValueById}
   {statLineByPlayerId}
   onConfirm={() => void confirmExecute()}
 />

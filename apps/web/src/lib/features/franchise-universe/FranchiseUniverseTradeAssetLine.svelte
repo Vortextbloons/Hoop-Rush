@@ -8,8 +8,7 @@
   let { line, compact = false }: { line: TradeAssetLine; compact?: boolean } = $props();
 
   const tags = $derived(line.kind === 'player' ? (line.tags ?? []) : []);
-  const valueLabel = $derived(line.valueLabel ?? null);
-  const showTrailing = $derived(valueLabel !== null || (line.kind === 'player' && line.overall !== null));
+  const showTrailing = $derived(line.kind === 'player' && line.overall !== null);
   // Render " · "-separated meta/stat segments as unbreakable units so
   // wrapping happens cleanly between segments, never after a separator
   // dot or inside a value like "top-3".
@@ -65,9 +64,6 @@
   </span>
   {#if showTrailing}
     <span class="trade-asset-trailing">
-      {#if valueLabel !== null}
-        <span class="trade-asset-value">{valueLabel}</span>
-      {/if}
       {#if line.kind === 'player' && line.overall !== null}
         <RatingRing overall={line.overall} size="sm" />
       {/if}
@@ -216,29 +212,11 @@
     color: #a7f3d0;
   }
 
-  /* Value pill stacked over the ring keeps the trailing column one ring
-     wide, giving the name/meta copy the full remaining width. */
   .trade-asset-trailing {
     display: inline-flex;
     flex: none;
-    flex-direction: column;
-    align-items: flex-end;
+    align-items: center;
     justify-content: center;
-    gap: 0.28rem;
-  }
-
-  .trade-asset-value {
-    padding: 0.1rem 0.36rem;
-    border: 1px solid rgb(243 241 235 / 0.14);
-    border-radius: 0.25rem;
-    background: rgb(243 241 235 / 0.05);
-    color: var(--hs-muted, #a8b0be);
-    font-family: var(--hs-font-mono, ui-monospace, monospace);
-    font-size: 0.6rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    line-height: 1.2;
-    white-space: nowrap;
   }
 
   .trade-asset-line[data-compact='true'] {
@@ -256,11 +234,6 @@
 
   .trade-asset-line[data-compact='true'] .trade-asset-meta {
     font-size: 0.64rem;
-  }
-
-  .trade-asset-line[data-compact='true'] .trade-asset-value {
-    padding: 0.08rem 0.3rem;
-    font-size: 0.56rem;
   }
 
   @media (min-width: 1024px) {
@@ -284,8 +257,7 @@
       font-size: 0.7564rem;
     }
     .trade-asset-tag,
-    .trade-asset-lock,
-    .trade-asset-value {
+    .trade-asset-lock {
       font-size: 0.732rem;
     }
     .trade-asset-line[data-compact='true'] {

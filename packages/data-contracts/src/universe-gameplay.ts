@@ -113,7 +113,6 @@ export const universeTradeBlockPlayerSchema = z.object({
   overall: z.number().int().min(40).max(100),
   salaryDollars: nonnegativeInt,
   yearsRemaining: z.number().int().min(1).max(5),
-  tradeValue: z.number(),
   surplusDollars: z.number(),
   tags: z.array(universeTradeBlockTagSchema).max(4).default([]),
 });
@@ -126,7 +125,6 @@ export const universeTradeBlockAssetSchema = z.object({
   originalTeamId: franchiseIdSchema,
   counterpartyTeamId: franchiseIdSchema.nullable(),
   label: z.string().min(1).max(120),
-  tradeValue: z.number(),
   tags: z.array(universeTradeBlockTagSchema).max(4).default([]),
 });
 export const universeTradeBlockSchema = z.object({

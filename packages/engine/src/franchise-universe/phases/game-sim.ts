@@ -819,14 +819,21 @@ function compactBoxScoreForUserGame(
   return lines;
 }
 
-function compactUserGameLineups(
+/**
+ * Compact lineup observations for Impact analysis. Only the pair summary is
+ * kept (no per-lineup rows or play-by-play), capped by the full-court pair
+ * cap with the remainder folded into `omittedPairs` so pair points still
+ * reconcile with the final score. `side` is the user's side on user games
+ * and is omitted for CPU-vs-CPU games, which have no user side.
+ */
+function compactGameLineups(
   result: FullCourtGameResult,
   facts: FullCourtGameLineupFacts,
   gameId: string,
-  userSide: 'home' | 'away',
+  userSide: 'home' | 'away' | null,
 ): UniverseGameLineups {
-  const summary = buildFullCourtGameLineupsFromFacts({ kind: 'played', gameId, userSide, result, facts });
-  return { side: summary.side, pairs: summary.pairs, omittedPairs: summary.omittedPairs };
+  const summary = buildFullCourtGameLineupsFromFacts({ kind: 'played', gameId, userSide: userSide ?? 'home', result, facts });
+  return { ...(userSide === null ? {} : { side: userSide }), pairs: summary.pairs, omittedPairs: summary.omittedPairs };
 }
 
 export interface UniverseGameSimulation {
@@ -908,6 +915,10 @@ export function simulateUniverseGame(
   const userSide = descriptor.homeTeamId === state.userTeamId ? 'home' : descriptor.awayTeamId === state.userTeamId ? 'away' : null;
   const isUserGame = userSide !== null;
   const record = options?.record === true && isUserGame;
+  // League-wide Impact needs lineup observations from every regular-season
+  // game, CPU-vs-CPU included; user playoff games keep their observations as
+  // before. Tracking is read-only and never changes the seeded result.
+  const collectLineups = isUserGame || descriptor.phase === 'regular';
   const { result, raw, tape, lineupFacts, inGameInjuries } = simulateLeagueGame({
     descriptor,
     seed,
@@ -918,7 +929,7 @@ export function simulateUniverseGame(
     context,
     label: 'hot seat',
     ...(record ? { record: true } : {}),
-    ...(userSide === null ? {} : { lineupFacts: true }),
+    ...(collectLineups ? { lineupFacts: true } : {}),
     ...(labGame?.effects === undefined ? {} : { effects: labGame.effects }),
     ...(labGame?.coach === undefined ? {} : { coach: labGame.coach }),
     inGameInjuryHazards: { home: homeHazards, away: awayHazards },
@@ -947,8 +958,7 @@ export function simulateUniverseGame(
   accumulateBoxStats(state.season.playerStats, result);
   applyFinalsStats(state, descriptor, result);
   const boxScore = compactBoxScoreForUserGame(state, result, [homeSide, awaySide]);
-  const lineups =
-    userSide !== null && lineupFacts !== null ? compactUserGameLineups(raw, lineupFacts, descriptor.gameId, userSide) : undefined;
+  const lineups = collectLineups && lineupFacts !== null ? compactGameLineups(raw, lineupFacts, descriptor.gameId, userSide) : undefined;
   const summary: UniverseGameSummary = {
     gameId: result.gameId,
     phase: result.phase,

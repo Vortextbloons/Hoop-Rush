@@ -9,7 +9,7 @@ import type {
   TradeOffer,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { capTierFor, draftAssetTradeValue, universeAutomationSettingsOf, playerTradeValue, toTradeLeagueIndex } from '@hoop-rush/engine';
+import { capTierFor, universeAutomationSettingsOf } from '@hoop-rush/engine';
 import {
   capPresentationForState,
   deadlineStatusOf,
@@ -31,7 +31,6 @@ import {
   tradeCapLinesOf,
   tradeEvaluationBlockersOf,
   tradeMarketWindowOf,
-  tradePartnerClosenessOf,
   tradeProposalLines,
   tradeSalaryImpact,
   tradeVerdictOf,
@@ -63,42 +62,6 @@ export interface UniverseTradeRoomModelInput {
   readonly evalKey: string;
   readonly evalBusy: boolean;
   readonly evalError: string | null;
-}
-
-interface TradeValueMaps {
-  readonly playerValues: Map<string, number>;
-  readonly assetValues: Map<string, number>;
-}
-
-const tradeValueCache = new WeakMap<UniverseState, TradeValueMaps>();
-
-function tradeValuesFor(run: UniverseState, tradeBlock: UniverseTradeBlock | null): TradeValueMaps {
-  const cached = tradeValueCache.get(run);
-  if (cached !== undefined) return cached;
-  try {
-    const index = toTradeLeagueIndex(run);
-    const playerValues = new Map<string, number>();
-    const assetValues = new Map<string, number>();
-    for (const player of run.players) {
-      playerValues.set(player.playerId, Math.round(playerTradeValue(index, player.playerId, run.userTeamId)));
-    }
-    for (const asset of run.draftAssets) {
-      assetValues.set(asset.pickId, Math.round(draftAssetTradeValue(index, asset.pickId, run.userTeamId)));
-    }
-    const values = { playerValues, assetValues };
-    tradeValueCache.set(run, values);
-    return values;
-  } catch {
-    const playerValues = new Map<string, number>();
-    const assetValues = new Map<string, number>();
-    for (const p of tradeBlock?.players ?? []) {
-      playerValues.set(p.playerId, Math.round(p.tradeValue));
-    }
-    for (const a of tradeBlock?.assets ?? []) {
-      assetValues.set(a.assetId, Math.round(a.tradeValue));
-    }
-    return { playerValues, assetValues };
-  }
 }
 
 export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) {
@@ -227,9 +190,6 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
       `${(line.points / games).toFixed(1)} PTS · ${(line.rebounds / games).toFixed(1)} REB · ${(line.assists / games).toFixed(1)} AST`,
     );
   }
-  const tradeValues = tradeValuesFor(run, tradeBlock);
-  const playerValueById = tradeValues.playerValues;
-  const assetValueById = tradeValues.assetValues;
   const userPlayerTagsById = new Map((tradeBlock?.players ?? []).map((player) => [player.playerId as string, player.tags]));
   const userAssetTagsById = new Map((tradeBlock?.assets ?? []).map((asset) => [asset.assetId, asset.tags]));
   const marketPulse = tradeMarketPulseOf({ run, pendingOffers, openRumors, records: teamRecords });
@@ -331,7 +291,7 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
       label: abbrOf(line.teamId),
       ...line,
     }));
-  const lineExtras = { valueByPlayerId: playerValueById, valueByAssetId: assetValueById, statLineByPlayerId };
+  const lineExtras = { statLineByPlayerId };
   const shopOfferViews =
     sortedShopOffers === null
       ? []
@@ -401,11 +361,6 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
   });
   const deadlinePct =
     run.phase === 'regular-season' ? Math.min(100, (run.season.completedRegularSlots / run.header.tradeDeadlineSlot) * 100) : 100;
-  const partnerCloseness = tradePartnerClosenessOf(currentEval?.partner ?? null);
-  const otherPartnerCloseness = (currentEval?.others ?? []).flatMap((team) => {
-    const closeness = tradePartnerClosenessOf(team);
-    return closeness === null ? [] : [closeness];
-  });
   const evalBlockers = tradeEvaluationBlockersOf(currentEval);
 
   return {
@@ -440,9 +395,6 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
     payrollByTeamId,
     hotTeamIds,
     statLineByPlayerId,
-    tradeValues,
-    playerValueById,
-    assetValueById,
     userPlayerTagsById,
     userAssetTagsById,
     marketPulse,
@@ -486,8 +438,6 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
     shopDisabledReason,
     verdict,
     deadlinePct,
-    partnerCloseness,
-    otherPartnerCloseness,
     evalBlockers,
   };
 }

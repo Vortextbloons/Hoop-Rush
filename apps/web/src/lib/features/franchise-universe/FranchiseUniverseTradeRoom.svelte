@@ -179,9 +179,6 @@
     payrollByTeamId,
     hotTeamIds,
     statLineByPlayerId,
-    tradeValues,
-    playerValueById,
-    assetValueById,
     userPlayerTagsById,
     userAssetTagsById,
     marketPulse,
@@ -769,10 +766,10 @@
   {#if !deadline.open}
     <Alert tone="warning" title="Trade window locked">
       {#if run.phase === 'regular-season'}
-        The trade deadline passed at slot {run.header.tradeDeadlineSlot}. Trades reopen during the offseason — you can still inspect
-        rosters, values, and plan future moves.
+        The trade deadline passed at slot {run.header.tradeDeadlineSlot}. Trades reopen during the offseason — you can still inspect rosters
+        and plan future moves.
       {:else}
-        Trades are locked during this phase. You can still browse values and mock up packages for when the window opens.
+        Trades are locked during this phase. You can still browse rosters and mock up packages for when the window opens.
       {/if}
     </Alert>
   {/if}
@@ -882,8 +879,6 @@
             {capTierByTeamId}
             {thresholds}
             {statLineByPlayerId}
-            {playerValueById}
-            {assetValueById}
             {thirdTeam}
             {thirdRoster}
             {thirdAssets}
@@ -1059,8 +1054,6 @@
   busy={countersBusy}
   error={countersError}
   counters={countersKey === proposalFingerprint ? (counters ?? []) : []}
-  {playerValueById}
-  {assetValueById}
   {statLineByPlayerId}
   onLoad={(counter) => loadProposalIntoBuilder(counter.proposal)}
   onRetry={() => void runCounters()}
@@ -1083,8 +1076,6 @@
   partnerEvaluation={pendingProposal?.partnerEvaluation ?? null}
   blockers={pendingProposal?.blockers ?? []}
   canExecute={pendingProposal?.canExecute ?? true}
-  {playerValueById}
-  {assetValueById}
   {statLineByPlayerId}
   onAskCounters={pendingProposal?.canAskCounters === true ? openCountersFromConfirm : undefined}
   onConfirm={() => void confirmExecute()}

@@ -33,8 +33,6 @@
     blockers = [],
     canExecute = true,
     onAskCounters = undefined,
-    playerValueById = undefined,
-    assetValueById = undefined,
     statLineByPlayerId = undefined,
     onConfirm,
   }: {
@@ -55,9 +53,7 @@
     canExecute?: boolean;
     /** When set (and the deal cannot execute), offers the counters pop-up instead. */
     onAskCounters?: (() => void) | undefined;
-    /** Optional pricing/stat context so package lines match the builder rows. */
-    playerValueById?: ReadonlyMap<string, number> | undefined;
-    assetValueById?: ReadonlyMap<string, number> | undefined;
+    /** Optional stat context so package lines match the builder rows. */
     statLineByPlayerId?: ReadonlyMap<string, string> | undefined;
     onConfirm: () => void;
   } = $props();
@@ -74,11 +70,7 @@
   const lines = $derived(
     proposal === null
       ? { sent: [], received: [] }
-      : tradeProposalLines(proposal, run.userTeamId, playerById, assetById, abbrOf, scenarioId, {
-          valueByPlayerId: playerValueById,
-          valueByAssetId: assetValueById,
-          statLineByPlayerId,
-        }),
+      : tradeProposalLines(proposal, run.userTeamId, playerById, assetById, abbrOf, scenarioId, { statLineByPlayerId }),
   );
   const capLines: TradeCapLineDisplay[] = $derived(
     proposal === null

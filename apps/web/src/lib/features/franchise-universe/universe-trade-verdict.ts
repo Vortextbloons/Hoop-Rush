@@ -9,13 +9,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import type { TradeVerdictView } from '#lib/components/basketball/trade/trade-view.ts';
 import { assetShortLabel, teamColorsOf } from './universe-presentation.js';
-import {
-  playerTradePieceOf,
-  tradeValueLabelOf,
-  type TradeAssetLine,
-  type TradeProposalLines,
-  type TradeSideLineExtras,
-} from './universe-trade-pieces.ts';
+import { playerTradePieceOf, type TradeAssetLine, type TradeProposalLines, type TradeSideLineExtras } from './universe-trade-pieces.ts';
 
 export interface TradeVerdictInput {
   readonly hasUserSide: boolean;
@@ -45,7 +39,6 @@ export function buildTradeSideLines(
     const piece = playerTradePieceOf(player, scenarioId, [], null, {
       includeContractTags: true,
       statLine: extras.statLineByPlayerId?.get(player.playerId) ?? null,
-      valueLabel: tradeValueLabelOf(extras.valueByPlayerId?.get(player.playerId)),
     });
     lines.push({
       kind: 'player',
@@ -56,7 +49,6 @@ export function buildTradeSideLines(
       overall: piece.overall,
       descriptor: player.portrait,
       tags: piece.tags,
-      valueLabel: piece.valueLabel,
       statLine: piece.statLine,
       locked: piece.locked,
       lockLabel: piece.lockLabel,
@@ -79,7 +71,6 @@ export function buildTradeSideLines(
       draftYear: asset.draftYear,
       pickKind: asset.kind === 'swap' ? 'swap' : 'pick',
       accentColor: teamColorsOf(clubId).primary,
-      valueLabel: tradeValueLabelOf(extras.valueByAssetId?.get(asset.pickId)),
     });
   }
   return lines;
@@ -250,20 +241,16 @@ export function tradeCapLinesOf(
 
 /**
  * How close a rival GM is to accepting, from the engine's own numbers:
- * `pct` is the value the partner receives as a share of the value they
- * demand (`outgoing + requiredNetGain`, i.e. their acceptance threshold
- * applied to what they send). It reaches 100 exactly when the value gap
- * closes; vetoes are reported separately because no return clears them.
+ * `pct` is the share of the partner's demand the package meets. It reaches
+ * 100 exactly when the gap closes; vetoes are reported separately because
+ * no return clears them. Only the share is surfaced — never the underlying
+ * trade values themselves.
  */
 export interface TradePartnerClosenessView {
   readonly teamId: string;
   readonly accepted: boolean;
   readonly hasVetoes: boolean;
   readonly vetoes: readonly string[];
-  readonly incomingValue: number;
-  readonly outgoingValue: number;
-  readonly requiredIncomingValue: number;
-  readonly shortfallValue: number;
   readonly pct: number;
 }
 
@@ -277,10 +264,6 @@ export function tradePartnerClosenessOf(team: UniverseTeamTradeEvaluationView | 
     accepted: team.accepted,
     hasVetoes: team.vetoes.length > 0,
     vetoes: team.vetoes,
-    incomingValue,
-    outgoingValue: team.outgoingValue,
-    requiredIncomingValue,
-    shortfallValue: Math.max(0, requiredIncomingValue - incomingValue),
     pct: Math.min(100, Math.max(0, rawPct)),
   };
 }

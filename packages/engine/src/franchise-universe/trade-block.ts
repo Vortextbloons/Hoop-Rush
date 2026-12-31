@@ -1,9 +1,9 @@
 import { universeTradeBlockSchema } from '@hoop-rush/data-contracts';
 import type { UniverseState, UniverseTradeBlock, UniverseTradeBlockTag } from '@hoop-rush/data-contracts';
 import { patienceBandFor } from '../offseason/patience.ts';
-import { draftAssetTradeValue, playerContractSurplusDollars, playerTradeValue } from '../trade/valuation.ts';
+import { playerContractSurplusDollars } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
-import { compareIds, round1 } from './util.ts';
+import { compareIds } from './util.ts';
 import { UNIVERSE_YOUNG_CORE_MAX_AGE, UNIVERSE_YOUNG_CORE_MIN_OVERALL } from './trade-tools.ts';
 import { _assetShortLabel } from './trade-support.ts';
 import { _universeIncomingTradeOffersWithIndex } from './trade-shop.ts';
@@ -70,7 +70,6 @@ export function universeTradeBlock(state: UniverseState): UniverseTradeBlock {
       overall: player.overall,
       salaryDollars: player.contract.salaryDollars,
       yearsRemaining: player.contract.yearsRemaining,
-      tradeValue: round1(playerTradeValue(index, player.playerId, state.userTeamId)),
       surplusDollars: playerContractSurplusDollars(player, index.snapshot.seasonYear),
       tags: tagsForPlayer(player),
     })),
@@ -86,7 +85,6 @@ export function universeTradeBlock(state: UniverseState): UniverseTradeBlock {
         originalTeamId: asset.kind === 'pick' ? asset.originalTeamId : state.userTeamId,
         counterpartyTeamId: asset.kind === 'swap' ? asset.counterpartyTeamId : null,
         label,
-        tradeValue: round1(draftAssetTradeValue(index, asset.assetId, state.userTeamId)),
         tags: tagsForAsset(asset),
       };
     }),

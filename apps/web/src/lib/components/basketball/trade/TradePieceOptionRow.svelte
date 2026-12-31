@@ -92,9 +92,6 @@
   </span>
 
   <span class="trade-piece-trailing">
-    {#if piece.valueLabel}
-      <span class="trade-piece-value">{piece.valueLabel}</span>
-    {/if}
     {#if piece.kind === 'player' && piece.overall !== null}
       <RatingRing overall={piece.overall} size="sm" />
     {:else if piece.trailingLabel !== null}
@@ -248,23 +245,6 @@
 
   :global(.trade-piece-row[data-selected='true']) .trade-piece-statline {
     color: rgb(21 18 4 / 0.72);
-  }
-
-  .trade-piece-value {
-    padding: 0.1rem 0.15rem;
-    color: var(--hs-muted, #a8b0be);
-    font-family: var(--hs-font-mono, ui-monospace, monospace);
-    font-size: 0.6rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    line-height: 1.2;
-    white-space: nowrap;
-  }
-
-  :global(.trade-piece-row[data-selected='true']) .trade-piece-value {
-    border-color: rgb(21 18 4 / 0.35);
-    background: rgb(21 18 4 / 0.14);
-    color: #171204;
   }
 
   .trade-piece-tags {

@@ -8,7 +8,7 @@
   import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import FranchiseUniverseTradeValueRing from './FranchiseUniverseTradeValueRing.svelte';
+  import FranchiseUniverseTradeOverallRing from './FranchiseUniverseTradeOverallRing.svelte';
   import { assetShortLabel, formatMoneyForScenario, teamColorsOf } from './universe-presentation.js';
   import { draftAssetTradePieceOf, playerTradePieceOf } from './universe-trade.js';
   import type { UniversePlayerFlavor } from './universe-flavor.js';
@@ -248,7 +248,7 @@
                 Age {player.age} · Pot {Math.round(player.potentialOverall)}
               </p>
             </div>
-            <FranchiseUniverseTradeValueRing
+            <FranchiseUniverseTradeOverallRing
               overall={selectedPlayerOvr}
               size="lg"
               accent={teamColors.primary}

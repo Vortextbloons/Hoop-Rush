@@ -61,6 +61,18 @@ function shooter(id: string, threePoint: number, rate: number): SimulationPlayer
 
 const profile = DEFAULT_ERA_SIM_PROFILE;
 
+function injectedRng(seed: string): Rng {
+  const inner = createRng(seed);
+  return {
+    next: () => inner.next(),
+    chance: (probability) => inner.chance(probability),
+    nextInt: (min, max) => inner.nextInt(min, max),
+    pick: (items) => inner.pick(items),
+    weightedPick: (items, weights) => inner.weightedPick(items, weights),
+    weightedPickTable: (items, table) => inner.weightedPickTable(items, table),
+  };
+}
+
 describe('gravity bonuses', () => {
   it('rewards lineups with credible off-ball shooters and excludes the shooter himself', () => {
     const curryLike = shooter('curry', 97, 55);
@@ -224,6 +236,17 @@ describe('interaction block', () => {
     expect(traditional.rimAvailability).toBeGreaterThan(0.95);
     expect(stretch.rimAvailability).toBeLessThan(traditional.rimAvailability - 0.15);
     expect(stretch.rimDeterrence[0]).toBeLessThan(traditional.rimDeterrence[0]!);
+    expect(traditional.defenderHelpAvailability[0]).toBeGreaterThan(0.95);
+    expect(stretch.defenderHelpAvailability[0]).toBeLessThan(traditional.defenderHelpAvailability[0]! - 0.15);
+    expect(stretch.defenderReboundAvailability[0]).toBeLessThan(traditional.defenderReboundAvailability[0]!);
+    const availabilityAt = (tables: typeof traditional, shooter: number, defender: number, zone: number): number =>
+      tables.defenderAvailability[(shooter * gobertLineup.length + defender) * 5 + zone] ?? 1;
+    // Gobert's on-ball contest vs his own stretch-five matchup stays available,
+    // while help defense against other shooters and interior contests drop.
+    expect(availabilityAt(stretch, 4, 0, 0)).toBe(1);
+    expect(availabilityAt(stretch, 0, 0, 0)).toBeLessThan(availabilityAt(traditional, 0, 0, 0) - 0.15);
+    expect(availabilityAt(stretch, 0, 0, 0)).toBeLessThan(availabilityAt(stretch, 0, 0, 4));
+    expect(stretch.reboundDelta[0]).toBeGreaterThan(traditional.reboundDelta[0]!);
   });
 
   it('gives overlapping rim protectors diminishing returns', () => {
@@ -417,17 +440,6 @@ describe('possession correctness regressions', () => {
   });
 
   it('applies time-tiered late-game three priority and supports injected RNG', () => {
-    const externalRng = (seed: string): Rng => {
-      const inner = createRng(seed);
-      return {
-        next: () => inner.next(),
-        chance: (probability) => inner.chance(probability),
-        nextInt: (min, max) => inner.nextInt(min, max),
-        pick: (items) => inner.pick(items),
-        weightedPick: (items, weights) => inner.weightedPick(items, weights),
-        weightedPickTable: (items, table) => inner.weightedPickTable(items, table),
-      };
-    };
     const homePlayers = Array.from({ length: 5 }, (_, i) => player({ playerId: `late-${String(i)}` }));
     const awayPlayers = Array.from({ length: 5 }, (_, i) => player({ playerId: `late-def-${String(i)}` }));
     const home = { teamId: 'home', displayName: 'Home', players: homePlayers };
@@ -445,7 +457,7 @@ describe('possession correctness regressions', () => {
         state.periodIndex = 3;
         state.secondsRemaining = secondsRemaining;
         const ctx = createTripContext(
-          externalRng(seedFromString(`late-tier-${String(secondsRemaining)}-${String(trial)}`)),
+          injectedRng(seedFromString(`late-tier-${String(secondsRemaining)}-${String(trial)}`)),
           recorder,
           state,
           profile,
@@ -554,6 +566,25 @@ describe('interaction-pass accounting', () => {
   // FGAs — so result/tape digests stay reproducible. This pin fails if
   // duel-path accounting drifts. (Historical v31 receipts additionally
   // differ by the embedded engineVersion string, intentionally bumped.)
+  it('keeps opt-out fixed-five receipts stable with injected RNG across seeds', () => {
+    const context = createEngineContext();
+    const externalContext = createEngineContext({ rngFactory: injectedRng });
+    for (const seedLabel of ['fixed-five-duel-early-stop-v26-0', 'injected-rng-seed-a', 'injected-rng-seed-b']) {
+      const input = {
+        schemaVersion: 2 as const,
+        seed: seedSchema.parse(seedFromString(seedLabel)),
+        gameNumber: 1,
+        dataVersion: 'data-v1',
+        profile,
+        home: buildLegalSimulationTeam({ teamId: 'p1', displayName: 'P1' }),
+        away: buildLegalSimulationTeam({ teamId: 'p2', displayName: 'P2' }),
+      };
+      const internal = simulateGame(input, context, undefined, { interactionPass: false });
+      const external = simulateGame(input, externalContext, undefined, { interactionPass: false });
+      expect(fixedFiveDuelGameResultDigest(external)).toBe(fixedFiveDuelGameResultDigest(internal));
+    }
+  });
+
   it('pins legacy duel-path result and tape digests', () => {
     const context = createEngineContext();
     const input = {

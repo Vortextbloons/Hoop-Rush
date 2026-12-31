@@ -37,8 +37,6 @@ export interface TradePieceOptionView {
   readonly salaryDollars: number;
   /** Optional compact season stat line (e.g. "21.4 / 5.2 / 4.8"). */
   readonly statLine?: string | null;
-  /** Optional compact trade-value pill (e.g. "Val 34"). */
-  readonly valueLabel?: string | null;
   /** Optional pick metadata used by the shared PickIcon crest. */
   readonly round?: 1 | 2 | null;
   readonly draftYear?: number | null;

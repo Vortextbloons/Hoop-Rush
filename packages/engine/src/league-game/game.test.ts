@@ -105,6 +105,23 @@ describe('full court game accounting', () => {
     expect(checkFullCourtGameResult(result)).toEqual([]);
   });
 
+  it('lineup-fact tracking never changes the seeded result and reconciles to the score', () => {
+    const input = fullCourtTestInput({
+      seed: 'facts',
+      homeRoster: fullCourtTestRoster('facts-home', 10),
+      awayRoster: fullCourtTestRoster('facts-away', 10),
+    });
+    const untracked = runFullCourtGame(input, ctx);
+    const tracked = runFullCourtGame(input, ctx, { lineupFacts: true });
+    expect(tracked.result).toEqual(untracked.result);
+    expect(tracked.lineupFacts).not.toBeNull();
+    const facts = tracked.lineupFacts;
+    if (facts === null || facts === undefined) throw new Error('expected lineup facts');
+    expect(facts.pairs.length).toBeGreaterThan(0);
+    expect(facts.pairs.reduce((sum, pair) => sum + pair.homePoints, 0)).toBe(tracked.result.home.box.points);
+    expect(facts.pairs.reduce((sum, pair) => sum + pair.awayPoints, 0)).toBe(tracked.result.away.box.points);
+  });
+
   it('never exceeds the per-player ceiling and gives bench players real minutes', () => {
     const roster = fullCourtTestRoster('ceiling', 12, (index) => ({ rating: 68 + index }));
     const targets: Record<string, number> = {};

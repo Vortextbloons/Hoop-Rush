@@ -107,27 +107,42 @@ function impactGamesForTeam(games: readonly UniverseGameSummary[], teamId: strin
   return observations;
 }
 
-function regularUserGamesOf(state: UniverseState): UniverseGameSummary[] {
-  return state.season.games.filter(
-    (game) => game.phase === 'regular' && (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
-  );
+function regularGamesOf(state: UniverseState): UniverseGameSummary[] {
+  return state.season.games.filter((game) => game.phase === 'regular');
 }
 
+function regularUserGamesOf(state: UniverseState): UniverseGameSummary[] {
+  return regularGamesOf(state).filter((game) => game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId);
+}
+
+/**
+ * Every regular-season game with recorded lineup pairs, league-wide. Games
+ * simmed before CPU-vs-CPU collection existed only recorded user-team
+ * games, so legacy saves show partial coverage here until more of the
+ * season is (re)simmed; counting them honestly keeps the coverage notes
+ * truthful instead of implying full-season support.
+ */
 function recordedLineupGamesOf(state: UniverseState): UniverseGameSummary[] {
-  return regularUserGamesOf(state).filter((game) => game.lineups !== undefined && game.lineups.pairs.length > 0);
+  return regularGamesOf(state).filter((game) => game.lineups !== undefined && game.lineups.pairs.length > 0);
 }
 
 export function buildUniverseImpact(state: UniverseState): UniverseImpactSummary {
   const regularUserGames = regularUserGamesOf(state);
   const games = impactGamesForTeam(recordedLineupGamesOf(state), state.userTeamId);
   const summary = buildPlayerImpact({ games, playerRows: playerRowsOf(state) });
+  // Denominator stays the user's own regular-season games: this summary is
+  // the team-page view, paired with `gamesRecorded` for the user's games.
   return { ...summary, regularGames: regularUserGames.length };
 }
 
 export function buildUniverseLeagueImpact(state: UniverseState): UniverseLeagueImpactSummary {
-  const regularUserGames = regularUserGamesOf(state);
+  const regularGames = regularGamesOf(state);
   const recordedGames = recordedLineupGamesOf(state);
   const playerRows = playerRowsOf(state);
+  // One fit per team over that team's full recorded schedule (now every
+  // regular-season game its players appeared in, not just games against the
+  // user), merged by most-possessions row so a player traded mid-season
+  // resolves to the stint with the most lineup evidence.
   const bestByPlayer = new Map<string, PlayerImpactRow>();
   for (const team of state.teams) {
     const games = impactGamesForTeam(recordedGames, team.teamId);
@@ -152,6 +167,8 @@ export function buildUniverseLeagueImpact(state: UniverseState): UniverseLeagueI
     gamesRecorded: recordedGames.length,
     pairsRecorded: recordedGames.reduce((sum, game) => sum + (game.lineups?.pairs.length ?? 0), 0),
     rows,
-    regularGames: regularUserGames.length,
+    // League-wide denominator paired with `gamesRecorded` above: total
+    // regular-season games played, so coverage reads as recorded-of-played.
+    regularGames: regularGames.length,
   };
 }

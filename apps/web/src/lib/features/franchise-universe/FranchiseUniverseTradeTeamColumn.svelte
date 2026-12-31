@@ -30,7 +30,6 @@
     sortAndFilterRosterPlayers,
     teamRecordLabelOf,
     tradeBlockTagLabel,
-    tradeValueLabelOf,
     type TeamRecord,
     type TradeRosterSortKey,
   } from './universe-trade.js';
@@ -73,8 +72,6 @@
     capTier = null,
     thresholds = undefined,
     statLineByPlayerId = undefined,
-    playerValueById = undefined,
-    assetValueById = undefined,
     playerTagsById = undefined,
     flavorByPlayerId = undefined,
     assetTagsById = undefined,
@@ -100,8 +97,6 @@
     capTier?: string | null;
     thresholds?: { readonly capLineDisplay: number; readonly firstApronDisplay: number; readonly secondApronDisplay: number } | undefined;
     statLineByPlayerId?: ReadonlyMap<string, string> | undefined;
-    playerValueById?: ReadonlyMap<string, number> | undefined;
-    assetValueById?: ReadonlyMap<string, number> | undefined;
     playerTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
     flavorByPlayerId?: ReadonlyMap<string, UniversePlayerFlavor>;
     assetTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
@@ -118,7 +113,7 @@
   type TradeTab = 'players' | 'picks' | 'selected';
   const TRADE_TABS: readonly TradeTab[] = ['players', 'picks', 'selected'];
   const TRADE_POSITIONS: readonly ('ALL' | Position)[] = ['ALL', 'PG', 'SG', 'SF', 'PF', 'C'];
-  const TRADE_SORTS: readonly TradeRosterSortKey[] = ['overall', 'salary', 'value', 'age'];
+  const TRADE_SORTS: readonly TradeRosterSortKey[] = ['overall', 'salary', 'age'];
   const columnPrefsKey = untrack(() => viewPrefKey('trade-column', `${side}:${team.teamId}`));
   const columnPrefs = readViewPrefs(
     columnPrefsKey,
@@ -167,7 +162,7 @@
   const deltaText = $derived(formatSignedTradeMoney(payrollDeltaSim, scenarioId));
   const roleLabel = $derived(side === 'user' ? 'Your franchise' : side === 'third' ? 'Third team' : 'Trade partner');
 
-  const visiblePlayers = $derived(sortAndFilterRosterPlayers(roster, { search, position, sort, valueByPlayerId: playerValueById }));
+  const visiblePlayers = $derived(sortAndFilterRosterPlayers(roster, { search, position, sort }));
 
   const selectedPlayers = $derived(roster.filter((player) => selectedPlayerIds.includes(player.playerId)));
   const selectedAssets = $derived(assets.filter((asset) => selectedAssetIds.includes(asset.pickId)));
@@ -188,22 +183,18 @@
 
   function playerPieceOf(player: UniversePlayer) {
     const flavor = flavorByPlayerId?.get(player.playerId) ?? null;
-    const valueLabel = tradeValueLabelOf(playerValueById?.get(player.playerId));
     return playerTradePieceOf(player, scenarioId, playerTagsById?.get(player.playerId) ?? [], flavor?.archetype ?? null, {
       statLine: statLineByPlayerId?.get(player.playerId) ?? null,
-      valueLabel,
       includeContractTags: true,
     });
   }
 
   function assetPieceOf(asset: UniverseDraftAsset) {
-    const trailing = tradeValueLabelOf(assetValueById?.get(asset.pickId)) ?? undefined;
-    const base = draftAssetTradePieceOf(asset, abbrOf, {
+    return draftAssetTradePieceOf(asset, abbrOf, {
       tags: assetTagsById?.get(asset.pickId) ?? [],
       frozen: frozenAssetIds?.has(asset.pickId) ?? false,
       meta: `${asset.round === 1 ? '1st' : '2nd'} · ${asset.kind === 'swap' ? 'Pick swap' : 'Draft pick'} · ${asset.protection}`,
     });
-    return trailing !== undefined ? { ...base, valueLabel: trailing } : base;
   }
 
   function clearFilters(): void {
@@ -316,7 +307,6 @@
         >
           <option value="overall">OVR</option>
           <option value="salary">Salary</option>
-          <option value="value">Value</option>
           <option value="age">Age</option>
         </select>
       {/if}
@@ -734,9 +724,8 @@
   }
 
   /* Two players per row once the column is wide enough to hold them.
-     Rows compact instead of truncating into mush: the value pill folds
-     away, the meta line wraps so the salary stays visible, and at most
-     two tags show. */
+     Rows compact instead of truncating into mush: the meta line wraps
+     so the salary stays visible, and at most two tags show. */
   @container (min-width: 32rem) {
     .trade-slot-list {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -761,10 +750,6 @@
       font-size: 0.62rem;
     }
 
-    .trade-slot-list :global(.trade-piece-value) {
-      display: none;
-    }
-
     .trade-slot-list :global(.trade-piece-tag:nth-child(n + 3)) {
       display: none;
     }
@@ -785,9 +770,8 @@
 
   /* Phones: the 32rem-container compact mode above never engages at
      ~360px column widths, so rows truncated names mid-word. Same recipe
-     here — value pill folds away (the package ledger and confirm dialog
-     carry values), meta wraps instead of ellipsising, ring/avatar slim
-     down — plus the 32px profile shortcut drops out (Roster rows keep a
+     here — meta wraps instead of ellipsising, ring/avatar slim down —
+     plus the 32px profile shortcut drops out (Roster rows keep a
      proper 44px profile button); it was neither tappable nor free. */
   @media (max-width: 639px) {
     /* Page scrolls through the whole board on phones — a nested 26rem
@@ -814,9 +798,6 @@
       white-space: normal;
       overflow: visible;
       text-overflow: clip;
-    }
-    .trade-slot-list :global(.trade-piece-value) {
-      display: none;
     }
     .trade-slot-list :global(.trade-piece-trailing) {
       gap: 0.35rem;

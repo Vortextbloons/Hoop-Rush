@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { calibrateLeague, decomposeMarginVariance, type CalibrateLeaguePayload } from './calibrate-league.ts';
+import {
+  calibrateLeague,
+  decomposeMarginVariance,
+  type CalibrateLeagueBlowoutPayload,
+  type CalibrateLeaguePayload,
+} from './calibrate-league.ts';
 
 describe('league margin variance decomposition', () => {
   test('keeps canonical team orientation across venues and separates home edge', () => {
@@ -57,5 +62,30 @@ describe('calibrate league tiny run', () => {
     expect(() => calibrateLeague({ teams: '7' })).toThrow('--teams');
     expect(() => calibrateLeague({ slots: '83' })).toThrow('--slots');
     expect(() => calibrateLeague({ seeds: '0' })).toThrow('--seeds');
+  });
+
+  test('runs the controlled blowout isolation suite', () => {
+    const report = calibrateLeague({ teams: '6', seed: 'cal-blowout-test', blowouts: true, 'experiment-games': '4' });
+    expect(report.ok).toBe(true);
+    const payload = report.payload as CalibrateLeagueBlowoutPayload;
+    expect(payload.suite).toBe('blowout');
+    expect(payload.experimentGames).toBe(4);
+    expect(payload.invariantFailures).toBe(0);
+    expect(payload.experiments.map((experiment) => experiment.id)).toEqual([
+      'baseline',
+      'fixed-five',
+      'no-fatigue',
+      'neutral-venue',
+      'no-interaction',
+      'league-full',
+      'league-equalized',
+    ]);
+    expect(payload.experiments.find((experiment) => experiment.id === 'league-equalized')?.pairedControlId).toBe('league-full');
+    for (const experiment of payload.experiments) {
+      expect(experiment.games).toBe(4);
+      expect(Number.isFinite(experiment.marginSd)).toBe(true);
+      expect(Number.isFinite(experiment.pairedAbsMarginDelta)).toBe(true);
+    }
+    expect(payload.experiments[0]?.pairedAbsMarginDelta).toBe(0);
   });
 });

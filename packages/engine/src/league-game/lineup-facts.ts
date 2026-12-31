@@ -86,16 +86,26 @@ export function applyLineupPairDeltas(
   const homeIds = new Set(homeUnit);
   for (const delta of deltas) {
     const home = homeIds.has(delta.playerId);
-    const add = (value: number | undefined, field: 'Fga' | 'Fta' | 'Turnovers' | 'Assists'): void => {
-      const amount = value ?? 0;
-      if (amount === 0) return;
-      if (home) pair[`home${field}`] += amount;
-      else pair[`away${field}`] += amount;
-    };
-    add(delta.line[TAPE_FGA], 'Fga');
-    add(delta.line[TAPE_FTA], 'Fta');
-    add(delta.line[TAPE_TURNOVERS], 'Turnovers');
-    add(delta.line[TAPE_ASSISTS], 'Assists');
+    const fga = delta.line[TAPE_FGA] ?? 0;
+    if (fga !== 0) {
+      if (home) pair.homeFga += fga;
+      else pair.awayFga += fga;
+    }
+    const fta = delta.line[TAPE_FTA] ?? 0;
+    if (fta !== 0) {
+      if (home) pair.homeFta += fta;
+      else pair.awayFta += fta;
+    }
+    const turnovers = delta.line[TAPE_TURNOVERS] ?? 0;
+    if (turnovers !== 0) {
+      if (home) pair.homeTurnovers += turnovers;
+      else pair.awayTurnovers += turnovers;
+    }
+    const assists = delta.line[TAPE_ASSISTS] ?? 0;
+    if (assists !== 0) {
+      if (home) pair.homeAssists += assists;
+      else pair.awayAssists += assists;
+    }
   }
 }
 

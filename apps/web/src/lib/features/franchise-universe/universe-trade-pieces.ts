@@ -32,8 +32,6 @@ export type TradeAssetLine =
       readonly descriptor?: ProspectPortraitDescriptor | undefined;
       /** Market/contract tags shown as pills, mirroring the builder rows. */
       readonly tags?: readonly string[];
-      /** Compact trade-value pill (e.g. "Val 34"), when the caller priced the piece. */
-      readonly valueLabel?: string | null;
       readonly statLine?: string | null;
       readonly locked?: boolean;
       readonly lockLabel?: string | null;
@@ -47,19 +45,11 @@ export type TradeAssetLine =
       readonly draftYear?: number | null;
       readonly pickKind?: 'pick' | 'swap' | 'live-pick';
       readonly accentColor?: string | null;
-      readonly valueLabel?: string | null;
     };
 
-/** Optional pricing/stat context callers can thread into proposal line builders. */
+/** Optional stat context callers can thread into proposal line builders. */
 export interface TradeSideLineExtras {
-  readonly valueByPlayerId?: ReadonlyMap<string, number>;
-  readonly valueByAssetId?: ReadonlyMap<string, number>;
   readonly statLineByPlayerId?: ReadonlyMap<string, string>;
-}
-
-/** Compact trade-value pill label ("Val 34"), or null when unpriced. */
-export function tradeValueLabelOf(value: number | undefined): string | null {
-  return value !== undefined && Number.isFinite(value) ? `Val ${value.toFixed(0)}` : null;
 }
 
 export interface TradeProposalLines {
@@ -152,11 +142,6 @@ export function packageCountLabel(playerCount: number, assetCount: number): stri
   return `${players} · ${picks}`;
 }
 
-/** Signed one-decimal value delta used on offer cards, counters, and eval cards. */
-export function formatSignedValue(value: number): string {
-  return `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
-}
-
 export function toggleTradePieceId(ids: readonly string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id];
 }
@@ -176,7 +161,7 @@ export function playerTradePieceOf(
   scenarioId: string | undefined,
   tags: readonly string[] = [],
   archetype: string | null = null,
-  extras: { readonly statLine?: string | null; readonly valueLabel?: string | null; readonly includeContractTags?: boolean } = {},
+  extras: { readonly statLine?: string | null; readonly includeContractTags?: boolean } = {},
 ): TradePieceOptionView {
   const locked = player.contract.noTradeClause === true;
   const contractTags: string[] = [];
@@ -204,7 +189,6 @@ export function playerTradePieceOf(
     trailingLabel: null,
     salaryDollars: player.contract.salaryDollars,
     statLine: extras.statLine ?? null,
-    valueLabel: extras.valueLabel ?? null,
   };
 }
 
@@ -236,16 +220,11 @@ export function teamRecordLabelOf(record: TeamRecord | undefined): string {
   return `${String(record.wins)}-${String(record.losses)}`;
 }
 
-export type TradeRosterSortKey = 'overall' | 'salary' | 'value' | 'age';
+export type TradeRosterSortKey = 'overall' | 'salary' | 'age';
 
 export function sortAndFilterRosterPlayers(
   roster: readonly UniversePlayer[],
-  options: {
-    readonly search: string;
-    readonly position: 'ALL' | Position;
-    readonly sort: TradeRosterSortKey;
-    readonly valueByPlayerId?: ReadonlyMap<string, number>;
-  },
+  options: { readonly search: string; readonly position: 'ALL' | Position; readonly sort: TradeRosterSortKey },
 ): UniversePlayer[] {
   const q = options.search.trim().toLowerCase();
   const filtered = roster.filter((player) => {
@@ -265,11 +244,6 @@ export function sortAndFilterRosterPlayers(
     }
     if (options.sort === 'age') {
       return a.age - b.age || a.summaryRatings.overallRating - a.summaryRatings.overallRating;
-    }
-    if (options.sort === 'value') {
-      const av = options.valueByPlayerId?.get(a.playerId) ?? a.summaryRatings.overallRating;
-      const bv = options.valueByPlayerId?.get(b.playerId) ?? b.summaryRatings.overallRating;
-      return bv - av || b.summaryRatings.overallRating - a.summaryRatings.overallRating;
     }
     return b.summaryRatings.overallRating - a.summaryRatings.overallRating;
   });
@@ -324,7 +298,7 @@ export function tradeMarketPulseOf(input: {
       team,
       kicker: `Live offer · ${team?.abbreviation ?? liveOffer.partnerTeamId.toUpperCase()}`,
       headline: liveOffer.partnerTeamName,
-      detail: `${incomingOfferExpiryLabel(liveOffer)} · Value ${formatSignedValue(liveOffer.userNetGain)}`,
+      detail: incomingOfferExpiryLabel(liveOffer),
       cta: 'Review offer',
     };
   }

@@ -471,10 +471,8 @@ export function buildInteractionBlock(input: {
   const defRebWeightTotal = defRebWeights.reduce((sum, value) => sum + value, 0);
   const teamReboundAvailability =
     defRebWeightTotal > 0
-      ? defense.reduce(
-          (sum, _defender, index) => sum + (defRebWeights[index] ?? 0) * (defenderReboundAvailability[index] ?? 1),
-          0,
-        ) / defRebWeightTotal
+      ? defense.reduce((sum, _defender, index) => sum + (defRebWeights[index] ?? 0) * (defenderReboundAvailability[index] ?? 1), 0) /
+        defRebWeightTotal
       : mean(defenderReboundAvailability);
   const reboundAvailabilityPenalty = (1 - teamReboundAvailability) * tuner.reboundAvailabilityScale;
   const REBOUND_AVAILABILITY_ZONE_WEIGHTS: readonly number[] = [1, 1, 0.6, 0.4, 0.4];

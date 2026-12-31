@@ -213,13 +213,12 @@ export function tradePieceLineOf(piece: TradePieceOptionView): TradeAssetLine {
       meta: piece.meta,
       overall: piece.overall,
       tags: piece.tags,
-      valueLabel: piece.valueLabel ?? null,
       statLine: piece.statLine ?? null,
       locked: piece.locked,
       lockLabel: piece.lockLabel,
     };
   }
-  return { kind: 'pick', id: piece.id, label: piece.label, meta: piece.meta, valueLabel: piece.valueLabel ?? null };
+  return { kind: 'pick', id: piece.id, label: piece.label, meta: piece.meta };
 }
 
 export function tradeSelectionLines(pieces: readonly TradePieceOptionView[], selectedIds: readonly string[]): TradeAssetLine[] {

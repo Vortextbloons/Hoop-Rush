@@ -245,6 +245,7 @@ export class RotationRuntime {
   private readonly tacticsCacheKey: string;
   private readonly playerCache: Array<Map<number, SimulationPlayer>>;
   private readonly prepCache = new Map<number | string, LineupState>();
+  private cachedActivePlayerIds: readonly string[] | null = null;
 
   constructor(
     plan: FullCourtRotationPlan,

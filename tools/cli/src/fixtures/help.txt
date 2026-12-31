@@ -295,6 +295,10 @@ Commands:
                           --teams N (default 30, even 6..30)  --seeds N (default 3)
                           --slots N (default 82, 1..82)  --seed <label>
                           --manifest <path>
+                          --blowouts           Run controlled identical-team isolation suite
+                                               (fixed five, no fatigue, neutral venue,
+                                               no interaction pass, equalized talent)
+                          --experiment-games N Paired games per blowout experiment (default 500)
   projection base        Score a fixture lineup through the packaged projection model
                          and print the base-five projection plus diagnostics.
                          --fixture <path>      Fixture JSON path

@@ -53,9 +53,17 @@ export const universeInjuryEventSchema = z.object({
 });
 export type UniverseInjuryEvent = z.infer<typeof universeInjuryEventSchema>;
 
+/**
+ * Compact lineup-pair observations for one game. Pairs are symmetric
+ * (home/away player ids plus each side's totals), so they describe the game
+ * regardless of which team the user controls. `side` records the side the
+ * user controlled and is present only on user-team games; CPU-vs-CPU
+ * regular-season games omit it. Older saves recorded user games only and
+ * always carry `side`, which still parses.
+ */
 export const universeGameLineupsSchema = z
   .object({
-    side: z.enum(['home', 'away']),
+    side: z.enum(['home', 'away']).optional(),
     pairs: z.array(lineupPairFactSchema).max(LINEUP_PAIR_MAX),
     omittedPairs: lineupPairOmittedSchema,
   })
