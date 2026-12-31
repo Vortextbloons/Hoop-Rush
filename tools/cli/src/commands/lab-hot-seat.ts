@@ -41,7 +41,7 @@ import {
 } from '@hoop-rush/engine';
 import { parseCount, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
-import { createPackagedData, resolveEraProfile } from './data-loader.ts';
+import { createPackagedData, eraIdForSeasonYear, resolveEraProfile } from './data-loader.ts';
 import {
   createHotSeatDiagnosticsCollector,
   hotSeatDiagnosticsSchema,
@@ -233,7 +233,7 @@ export function buildInitialHotSeatLeague(args: {
     // (--legacy-morale) to reproduce the old derived-only behavior for comparison.
     persistedMorale: args.persistedMorale ?? true,
   });
-  return { state, packaged, eraId: packaged.manifest.eraSimulationProfiles[0]?.eraId ?? 'modern' };
+  return { state, packaged, eraId: eraIdForSeasonYear(packaged, seasonYear) };
 }
 
 export const labHotSeatPayloadSchema = z.object({
@@ -316,9 +316,12 @@ export interface RunHotSeatLabResult {
   commandNotes: string[];
 }
 
-function defaultRunHotSeatEnv(manifest?: string): HotSeatCommandEnvironment {
+function defaultRunHotSeatEnv(manifest?: string, seasonYear?: number): HotSeatCommandEnvironment {
   const packaged = createPackagedData(manifest);
-  const eraId = packaged.manifest.eraSimulationProfiles[0]?.eraId ?? 'modern';
+  const eraId =
+    seasonYear === undefined
+      ? (packaged.manifest.eraSimulationProfiles[0]?.eraId ?? 'modern')
+      : eraIdForSeasonYear(packaged, seasonYear);
   return {
     nowIso: LAB_NOW_ISO,
     profile: resolveEraProfile(packaged, undefined, eraId),
@@ -330,7 +333,7 @@ export function runHotSeatLab(
   initialState: HotSeatState,
   options: RunHotSeatLabOptions = {},
 ): RunHotSeatLabResult {
-  const env = options.env ?? defaultRunHotSeatEnv(options.manifest);
+  const env = options.env ?? defaultRunHotSeatEnv(options.manifest, initialState.seasonYear);
   const collector =
     options.collector ??
     createHotSeatDiagnosticsCollector({ corePlayerNames: options.corePlayerNames ?? [] });

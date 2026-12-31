@@ -127,6 +127,7 @@
   );
 
   let marketTab = $state<MarketTab>('live');
+  let marketYear = $state<'all' | number>('all');
   let marketRound = $state<RoundFilter>('all');
   let needPosition = $state<NeedPosition>('ALL');
   let searchQuery = $state('');
@@ -159,7 +160,16 @@
     filterDraftTradePieces(filterTradePieces(allPartnerPieces, searchQuery), recvFilter),
   );
 
-  const marketSource = $derived(marketTab === 'live' ? pickMarket.live : pickMarket.future);
+  const futureYears = $derived(
+    [...new Set(pickMarket.future.map((pick) => pick.draftYear))].sort(
+      (left, right) => left - right,
+    ),
+  );
+  const marketSource = $derived(
+    marketTab === 'live'
+      ? pickMarket.live
+      : pickMarket.future.filter((pick) => marketYear === 'all' || pick.draftYear === marketYear),
+  );
   const marketPicks = $derived(
     marketSource.filter((pick) => {
       if (marketRound === 'all') return true;
@@ -359,6 +369,12 @@
 
   function setMarketTab(next: MarketTab): void {
     marketTab = next;
+    marketYear = 'all';
+    marketRound = 'all';
+  }
+
+  function setMarketYear(year: 'all' | number): void {
+    marketYear = year;
     marketRound = 'all';
   }
 
@@ -377,7 +393,7 @@
     recvFilter = 'all';
     searchQuery = '';
     if (sendPlayerIds.length === 0 && sendAssetIds.length === 0) {
-      const openingPick = allUserPieces.filter((piece) => piece.kind === 'live-pick').at(-1);
+      const openingPick = allUserPieces.find((piece) => piece.kind === 'live-pick');
       if (openingPick !== undefined) {
         if (openingPick.kind === 'player') sendPlayerIds = [openingPick.id];
         else sendAssetIds = [openingPick.id];
@@ -505,6 +521,30 @@
       </div>
     </div>
 
+    {#if marketTab === 'future' && futureYears.length > 0}
+      <div class="hs-market-years" role="group" aria-label="Filter draft year">
+        <span class="hs-market-year-label">Year</span>
+        <button
+          type="button"
+          class="hs-market-round"
+          aria-pressed={marketYear === 'all'}
+          onclick={() => setMarketYear('all')}
+        >
+          All years
+        </button>
+        {#each futureYears as year (year)}
+          <button
+            type="button"
+            class="hs-market-round"
+            aria-pressed={marketYear === year}
+            onclick={() => setMarketYear(year)}
+          >
+            {year}
+          </button>
+        {/each}
+      </div>
+    {/if}
+
     <div class="hs-market-need">
       <span class="hs-market-need-label">Draft a…</span>
       <div class="hs-market-need-pills" role="group" aria-label="Position of need">
@@ -543,7 +583,7 @@
       <p class="hs-market-empty">
         {marketTab === 'live'
           ? 'No rival picks match this round filter.'
-          : 'No tradeable future picks match this round filter.'}
+          : 'No tradeable future picks match these filters.'}
       </p>
     {:else}
       <div class="hs-market-grid">
@@ -585,11 +625,11 @@
   </div>
 
   {#if targetedPick !== null}
-    <div class="hs-trade-targetbar" role="status">
+    <div class="hs-trade-targetbar">
       <span class="hs-trade-targetbar-icon" aria-hidden="true">
         <Crosshair size={14} />
       </span>
-      <span class="hs-trade-targetbar-copy">
+      <span class="hs-trade-targetbar-copy" role="status">
         <strong>
           Targeting {marketPickBadge(targetedPick)} · {teamNameOf(targetedPick.teamId)}
         </strong>
@@ -875,11 +915,21 @@
 
   .hs-market-tabs,
   .hs-market-rounds,
+  .hs-market-years,
   .hs-market-need-pills {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem;
+  }
+
+  .hs-market-year-label {
+    margin-right: 0.1rem;
+    color: var(--hs-muted);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
 
   .hs-market-tabs {

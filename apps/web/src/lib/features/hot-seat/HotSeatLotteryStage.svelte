@@ -567,7 +567,7 @@
                 <span>Pick</span>
                 <strong>#{drawingPick}</strong>
               </div>
-              <p class="hs-lot-draw-status" role="status">
+              <p class="hs-lot-draw-status">
                 <span class="hs-lot-draw-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                 Opening the envelope
               </p>
@@ -1736,7 +1736,7 @@
   }
 
   .hs-lottery-stage[data-animate='true'] .hs-lot-card {
-    animation: hs-lot-card-in 560ms var(--hs-ease-out) 70ms both;
+    animation: hs-lot-card-in 500ms var(--hs-ease-out) 30ms both;
   }
 
   .hs-lot-hero {
@@ -1790,7 +1790,7 @@
   }
 
   .hs-lottery-stage[data-animate='true'] .hs-lot-picknum {
-    animation: hs-lot-pick-slam 680ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+    animation: hs-lot-pick-slam 620ms cubic-bezier(0.16, 1, 0.3, 1) 90ms both;
   }
 
   .hs-lot-team {
@@ -1825,7 +1825,7 @@
   }
 
   .hs-lottery-stage[data-animate='true'] .hs-lot-team-logo {
-    animation: hs-lot-logo-pop 560ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
+    animation: hs-lot-logo-pop 500ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
   }
 
   .hs-lot-team-name {
@@ -1850,7 +1850,7 @@
   }
 
   .hs-lottery-stage[data-animate='true'] .hs-lot-team-name {
-    animation: hs-lot-team-rise 560ms var(--hs-ease-out) 330ms both;
+    animation: hs-lot-team-rise 520ms var(--hs-ease-out) 245ms both;
   }
 
   .hs-lot-odds {
@@ -1925,7 +1925,7 @@
 
   .hs-lottery-stage[data-animate='true'] .hs-lot-odds-track span {
     transform-origin: left center;
-    animation: hs-lot-odds-grow 720ms cubic-bezier(0.16, 1, 0.3, 1) 540ms both;
+    animation: hs-lot-odds-grow 680ms cubic-bezier(0.16, 1, 0.3, 1) 420ms both;
   }
 
   .hs-lot-foot {
@@ -2034,7 +2034,7 @@
       transparent 72%
     );
     opacity: 0;
-    animation: hs-lot-flash 760ms ease-out both;
+    animation: hs-lot-flash 620ms ease-out both;
   }
 
   .hs-lot-shock {
@@ -2418,7 +2418,7 @@
     background: var(--hs-line-strong);
   }
 
-  .hs-lottery-notes {
+  :global(.hs-lottery-notes) {
     min-width: 0;
   }
 
@@ -2574,8 +2574,8 @@
     0% {
       opacity: 0;
     }
-    14% {
-      opacity: 0.62;
+    13% {
+      opacity: 0.42;
     }
     100% {
       opacity: 0;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type {
     FranchiseId,
     HotSeatDraftBoardEntry,
@@ -41,7 +42,7 @@
     { value: 'trades', label: 'Trade for picks' },
   ];
 
-  let view = $state<DraftBoardView>(initialView);
+  let view = $state<DraftBoardView>(untrack(() => initialView));
   let draftSearch = $state('');
   let draftPosFilter = $state<PositionFilter>('ALL');
   let selectedProspectId = $state<string | null>(null);

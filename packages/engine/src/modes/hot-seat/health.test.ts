@@ -667,4 +667,54 @@ describe('hot seat health controls and depth', () => {
     expect(afterSecond.developmentHistory?.[1]?.seasonKey).toBe(state.seasonKey);
     expect(hotSeatStateSchema.parse(state)).toEqual(state);
   });
+
+  test('progression snapshots the completed season stat line into development history', () => {
+    const state = buildLeague();
+    const star = must(userRoster(state)[0], 'star');
+    state.season.playerStats.push({
+      playerId: star.playerId,
+      teamId: star.teamId,
+      gamesPlayed: 20,
+      starts: 18,
+      seconds: 20 * 34 * 60,
+      points: 482,
+      rebounds: 126,
+      offRebounds: 22,
+      assists: 104,
+      steals: 26,
+      blocks: 12,
+      turnovers: 42,
+      fouls: 36,
+      fgm: 170,
+      fga: 350,
+      tpm: 50,
+      tpa: 140,
+      ftm: 92,
+      fta: 100,
+    });
+    advanceHotSeatProgression(state);
+    const after = must(
+      state.players.find((entry) => entry.playerId === star.playerId),
+      'star after progression with stats',
+    );
+    expect(after.developmentHistory?.[0]?.stats).toEqual({
+      gamesPlayed: 20,
+      starts: 18,
+      minutesPerGame: 34,
+      pointsPerGame: 24.1,
+      reboundsPerGame: 6.3,
+      assistsPerGame: 5.2,
+      stealsPerGame: 1.3,
+      blocksPerGame: 0.6,
+      turnoversPerGame: 2.1,
+      fgPct: 0.486,
+      tpPct: 0.357,
+      ftPct: 0.92,
+      trueShootingPct: 0.612,
+      impact: null,
+      impactOffense: null,
+      impactDefense: null,
+    });
+    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+  });
 });

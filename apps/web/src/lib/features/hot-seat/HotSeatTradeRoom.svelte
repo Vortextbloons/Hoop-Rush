@@ -43,7 +43,6 @@
   import HotSeatTradeOfferCard from './HotSeatTradeOfferCard.svelte';
   import HotSeatTradePackage from './HotSeatTradePackage.svelte';
   import HotSeatTradePartnerPicker from './HotSeatTradePartnerPicker.svelte';
-  import HotSeatTradeReview, { type TradeTeamLedgerRow } from './HotSeatTradeReview.svelte';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import { draftAssetTradeValue, playerTradeValue, toTradeLeagueIndex } from '@hoop-rush/engine';
@@ -420,37 +419,6 @@
   const thirdSalaryImpact = $derived(
     tradeSalaryImpact(thirdPayrollSim, thirdOutgoingSalarySim, incomingSalarySim),
   );
-
-  const teamLedgers = $derived.by((): TradeTeamLedgerRow[] => {
-    const rows: TradeTeamLedgerRow[] = [
-      {
-        teamId: run.userTeamId,
-        label: `${userTeam.abbreviation} (You)`,
-        payrollSim: currentPayrollSim,
-        projectedPayrollSim: userSalaryImpact.projectedSim,
-        deltaSim: userSalaryImpact.deltaSim,
-      },
-    ];
-    if (partnerTeam !== null) {
-      rows.push({
-        teamId: partnerTeam.teamId,
-        label: `${partnerTeam.abbreviation} (Partner)`,
-        payrollSim: partnerPayrollSim,
-        projectedPayrollSim: partnerSalaryImpact.projectedSim,
-        deltaSim: partnerSalaryImpact.deltaSim,
-      });
-    }
-    if (thirdTeam !== null) {
-      rows.push({
-        teamId: thirdTeam.teamId,
-        label: `${thirdTeam.abbreviation} (3rd team)`,
-        payrollSim: thirdPayrollSim,
-        projectedPayrollSim: thirdSalaryImpact.projectedSim,
-        deltaSim: thirdSalaryImpact.deltaSim,
-      });
-    }
-    return rows;
-  });
 
   let evalTimer: ReturnType<typeof setTimeout> | null = null;
   let evalRequestToken = 0;
@@ -1443,22 +1411,6 @@
             onTogglePlayer={toggleBuilderPlayer}
             onToggleAsset={toggleBuilderAsset}
             onViewPlayer={(player) => (profilePlayer = player)}
-          />
-
-          <HotSeatTradeReview
-            evaluation={currentEval}
-            {verdict}
-            {evalBusy}
-            {evalError}
-            busy={controller.busy}
-            {scenarioId}
-            payrollSim={currentPayrollSim}
-            projectedPayrollSim={userSalaryImpact.projectedSim}
-            payrollDeltaSim={userSalaryImpact.deltaSim}
-            {thresholds}
-            {teamLedgers}
-            onRetry={() => void runEvaluate(true)}
-            onExecute={requestExecuteBuilder}
           />
 
           {#if countersError !== null}

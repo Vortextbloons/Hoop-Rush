@@ -259,7 +259,7 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
       'historical identity spotlight',
       'talent-vs-vibes guardrail',
     ],
-    smokeArgs: ['--seed', '1', '--teams', '6', '--seasons', '1', '--probe-slots', '1'],
+    smokeArgs: ['--seed', '1', '--teams', '6', '--seasons', '1', '--probe-slots', '10'],
     examples: [
       'bun run hoop-rush lab morale-experiment --seed 7 --teams 6 --seasons 1 --probe-slots 10',
     ],
@@ -288,7 +288,7 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
       'full-season spot check',
       'guardrails',
     ],
-    smokeArgs: ['--seed', '1', '--games', '20', '--season-teams', '4', '--season-games', '2'],
+    smokeArgs: ['--seed', '1', '--games', '100', '--season-teams', '4', '--season-games', '2'],
     examples: [
       'bun run hoop-rush lab coaching-experiment --games 100 --season-teams 6 --season-games 82',
     ],

@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import type { HotSeatPlayer, SimulationRatings } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatDevelopmentStats,
+  HotSeatPlayer,
+  SimulationRatings,
+} from '@hoop-rush/data-contracts';
 import {
   playerProfileContractOf,
   playerProfileDeltaLabel,
-  playerProfileDevelopmentChartOf,
   playerProfileDevelopmentOf,
   playerProfileImpactOf,
   playerProfileOutlookOf,
@@ -13,6 +16,7 @@ import {
   playerProfileTagsOf,
   playerProfileVitalsOf,
 } from './hot-seat-player-profile.ts';
+import { playerProfileCareerChartsOf } from './hot-seat-profile-charts.ts';
 import type { PlayerPerGame } from './hot-seat-league.ts';
 
 function ratings(overrides: Partial<SimulationRatings> = {}): SimulationRatings {
@@ -369,6 +373,7 @@ describe('playerProfileDevelopmentOf', () => {
       potentialOverall: 93,
       overallDelta: null,
       isCurrent: true,
+      stats: null,
     });
     expect(development.totalDelta).toBeNull();
   });
@@ -413,15 +418,185 @@ describe('playerProfileDevelopmentOf', () => {
     expect(playerProfileDeltaLabel(0)).toBe('±0');
     expect(playerProfileDeltaLabel(null)).toBe('—');
   });
-});
 
-describe('playerProfileDevelopmentChartOf', () => {
-  test('scales overall bars and potential ticks on a padded min–max scale', () => {
+  test('carries historical stat snapshots and the live season snapshot', () => {
+    const snapshot = stats({ pointsPerGame: 21.4, trueShootingPct: 0.6 });
+    const current = stats({ pointsPerGame: 24.1, trueShootingPct: 0.62 });
     const development = playerProfileDevelopmentOf(
       player({
-        age: 26,
-        summaryRatings: { overallRating: 90, offenseRating: 91, defenseRating: 75 },
-        potentialOverall: 94,
+        developmentHistory: [
+          {
+            seasonYear: 2012,
+            seasonKey: '2012-13',
+            age: 24,
+            overall: 85,
+            offense: 87,
+            defense: 70,
+            potentialOverall: 93,
+            stats: snapshot,
+          },
+          {
+            seasonYear: 2013,
+            seasonKey: '2013-14',
+            age: 25,
+            overall: 86,
+            offense: 88,
+            defense: 71,
+            potentialOverall: 93,
+          },
+        ],
+      }),
+      '2014-15',
+      current,
+    );
+    expect(development.rows.map((row) => row.stats?.pointsPerGame ?? null)).toEqual([
+      21.4,
+      null,
+      24.1,
+    ]);
+    expect(development.rows.at(-1)?.stats).toEqual(current);
+  });
+});
+
+function stats(overrides: Partial<HotSeatDevelopmentStats> = {}): HotSeatDevelopmentStats {
+  return {
+    gamesPlayed: 70,
+    starts: 70,
+    minutesPerGame: 34,
+    pointsPerGame: 22,
+    reboundsPerGame: 6,
+    assistsPerGame: 5,
+    stealsPerGame: 1.5,
+    blocksPerGame: 0.6,
+    turnoversPerGame: 2.5,
+    fgPct: 0.48,
+    tpPct: 0.37,
+    ftPct: 0.82,
+    trueShootingPct: 0.59,
+    impact: 2.5,
+    impactOffense: 3.1,
+    impactDefense: -0.6,
+    ...overrides,
+  };
+}
+
+function developmentWithStats() {
+  return playerProfileDevelopmentOf(
+    player({
+      age: 26,
+      summaryRatings: { overallRating: 90, offenseRating: 91, defenseRating: 75 },
+      potentialOverall: 94,
+      developmentHistory: [
+        {
+          seasonYear: 2012,
+          seasonKey: '2012-13',
+          age: 24,
+          overall: 85,
+          offense: 87,
+          defense: 70,
+          potentialOverall: 93,
+          stats: stats({
+            pointsPerGame: 18,
+            assistsPerGame: 4,
+            reboundsPerGame: 5,
+            trueShootingPct: 0.55,
+            tpPct: 0.32,
+            impact: 0.8,
+            impactOffense: 1.2,
+            impactDefense: -0.4,
+          }),
+        },
+        {
+          seasonYear: 2013,
+          seasonKey: '2013-14',
+          age: 25,
+          overall: 86,
+          offense: 88,
+          defense: 71,
+          potentialOverall: 93,
+          stats: stats({
+            pointsPerGame: 21.4,
+            assistsPerGame: 4.8,
+            reboundsPerGame: 5.6,
+            trueShootingPct: 0.6,
+            tpPct: 0.37,
+            impact: 2.5,
+            impactOffense: 3.1,
+            impactDefense: -0.6,
+          }),
+        },
+      ],
+    }),
+    '2014-15',
+    stats({
+      pointsPerGame: 24.1,
+      assistsPerGame: 5.4,
+      reboundsPerGame: 6.2,
+      trueShootingPct: 0.62,
+      tpPct: 0.38,
+      impact: 3.4,
+      impactOffense: 3.9,
+      impactDefense: -0.5,
+    }),
+  );
+}
+
+describe('playerProfileCareerChartsOf', () => {
+  test('builds the six career charts in display order with padded scales', () => {
+    const charts = playerProfileCareerChartsOf(developmentWithStats());
+    expect(charts.map((chart) => chart.key)).toEqual([
+      'overall',
+      'impact',
+      'scoring',
+      'shooting',
+      'playmaking',
+      'two-way',
+    ]);
+    const overall = charts.find((chart) => chart.key === 'overall');
+    expect(overall?.min).toBe(83);
+    expect(overall?.max).toBe(96);
+    expect(overall?.series.map((series) => series.label)).toEqual(['Overall', 'Potential']);
+    expect(overall?.series[0]?.points.map((point) => point.value)).toEqual([85, 86, 90]);
+    expect(overall?.series[1]?.points.map((point) => point.value)).toEqual([93, 93, 94]);
+    expect(overall?.series[0]?.points.at(-1)).toMatchObject({
+      display: '90',
+      isCurrent: true,
+    });
+    expect(overall?.note).toBeNull();
+
+    const scoring = charts.find((chart) => chart.key === 'scoring');
+    expect(scoring?.min).toBe(0);
+    expect(scoring?.max).toBe(27.8);
+    expect(scoring?.series[0]?.points.map((point) => point.value)).toEqual([18, 21.4, 24.1]);
+    expect(scoring?.series[0]?.points.map((point) => point.display)).toEqual([
+      '18.0',
+      '21.4',
+      '24.1',
+    ]);
+
+    const shooting = charts.find((chart) => chart.key === 'shooting');
+    expect(shooting?.series.map((series) => series.label)).toEqual(['TS%', '3P%', 'FT%']);
+    expect(shooting?.series[0]?.points.map((point) => point.value)).toEqual([55, 60, 62]);
+    expect(shooting?.series[0]?.points[0]?.display).toBe('55.0%');
+    expect(shooting?.suffix).toBe('%');
+
+    const impact = charts.find((chart) => chart.key === 'impact');
+    expect(impact?.series[0]?.points.map((point) => point.display)).toEqual([
+      '+0.8',
+      '+2.5',
+      '+3.4',
+    ]);
+    expect(impact?.zeroLine).toBe(true);
+    expect(impact?.series[2]?.points.map((point) => point.display)).toEqual([
+      '−0.4',
+      '−0.6',
+      '−0.5',
+    ]);
+  });
+
+  test('explains missing stat history while still charting ratings', () => {
+    const development = playerProfileDevelopmentOf(
+      player({
         developmentHistory: [
           {
             seasonYear: 2012,
@@ -444,22 +619,56 @@ describe('playerProfileDevelopmentChartOf', () => {
         ],
       }),
       '2014-15',
+      stats({ pointsPerGame: 24.1 }),
     );
-    const chart = playerProfileDevelopmentChartOf(development);
-    expect(chart).not.toBeNull();
-    // Values span 85–94; pad 2 → scale 83–96.
-    expect(chart?.min).toBe(83);
-    expect(chart?.max).toBe(96);
-    expect(chart?.bars.map((bar) => bar.label)).toEqual(['12-13', '13-14', '14-15']);
-    expect(chart?.bars.map((bar) => bar.heightPct)).toEqual([15, 23, 54]);
-    expect(chart?.bars.map((bar) => bar.potentialPct)).toEqual([77, 77, 85]);
-    expect(chart?.bars.at(-1)?.isCurrent).toBe(true);
+    const charts = playerProfileCareerChartsOf(development);
+    const scoring = charts.find((chart) => chart.key === 'scoring');
+    expect(scoring?.series[0]?.points.map((point) => point.value)).toEqual([null, null, 24.1]);
+    expect(scoring?.note).toBe('Earlier seasons only carry ratings history.');
+    const impact = charts.find((chart) => chart.key === 'impact');
+    expect(impact?.series[0]?.points.map((point) => point.value)).toEqual([null, null, 2.5]);
+    const overall = charts.find((chart) => chart.key === 'overall');
+    expect(overall?.series[0]?.points.map((point) => point.value)).toEqual([85, 86, 88]);
   });
 
-  test('returns null with a single season', () => {
-    expect(
-      playerProfileDevelopmentChartOf(playerProfileDevelopmentOf(player(), '2014-15')),
-    ).toBeNull();
+  test('single-season players get an empty/partial state with guidance notes', () => {
+    const charts = playerProfileCareerChartsOf(playerProfileDevelopmentOf(player(), '2014-15'));
+    const overall = charts.find((chart) => chart.key === 'overall');
+    expect(overall?.series[0]?.points).toHaveLength(1);
+    expect(overall?.note).toBe('Another season needed to draw a full trend.');
+    const scoring = charts.find((chart) => chart.key === 'scoring');
+    expect(scoring?.series[0]?.points[0]?.value).toBeNull();
+    expect(scoring?.note).toBeNull();
+    expect(scoring?.emptyMessage.length).toBeGreaterThan(0);
+
+    const withCurrent = playerProfileCareerChartsOf(
+      playerProfileDevelopmentOf(player(), '2014-15', stats({ pointsPerGame: 24.1 })),
+    );
+    const liveScoring = withCurrent.find((chart) => chart.key === 'scoring');
+    expect(liveScoring?.series[0]?.points[0]?.value).toBe(24.1);
+    expect(liveScoring?.note).toBe(
+      'Stats are tracked after each completed season — the trend builds from here.',
+    );
+  });
+
+  test('handles null shooting splits as gaps and summarizes the trend', () => {
+    const development = developmentWithStats();
+    const rows = development.rows.map((row, index) =>
+      index === 1 && row.stats !== null
+        ? { ...row, stats: { ...row.stats, tpPct: null, ftPct: null } }
+        : row,
+    );
+    const charts = playerProfileCareerChartsOf({ ...development, rows });
+    const shooting = charts.find((chart) => chart.key === 'shooting');
+    expect(shooting?.series[1]?.points.map((point) => point.value)).toEqual([32, null, 38]);
+    expect(shooting?.series[1]?.points.map((point) => point.display)).toEqual([
+      '32.0%',
+      '—',
+      '38.0%',
+    ]);
+    const overall = charts.find((chart) => chart.key === 'overall');
+    expect(overall?.summary).toContain('Overall 85 in 2012-13 to 90 in 2014-15');
+    expect(overall?.summary).toContain('Potential 93 in 2012-13 to 94 in 2014-15');
   });
 });
 

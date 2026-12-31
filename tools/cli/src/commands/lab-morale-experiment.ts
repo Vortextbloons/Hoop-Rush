@@ -1341,9 +1341,10 @@ function buildGuardrail(input: {
     const list = perTeamDelta.get(teamId) ?? [];
     return list.length === 0 ? 0 : round1(list.reduce((sum, v) => sum + v, 0) / list.length);
   };
+  const weakestTeamWinsDelta = meanFor(weakestTeamId);
   let verdict: GuardrailResult['verdict'] = 'ok';
   let note = 'Vibes are noticeable but subordinate: mean swing stays inside the guardrail band.';
-  if (meanAbs >= 6 || maxAbs >= 14) {
+  if (meanAbs >= 6 || maxAbs >= 14 || Math.abs(weakestTeamWinsDelta) >= 6) {
     verdict = 'flag-eclipses-talent';
     note =
       'FLAG: chemistry swings rival roster talent — a good-vibes weak team can out-win its talent nightly. Soften nudges before shipping anything like this.';
@@ -1355,7 +1356,7 @@ function buildGuardrail(input: {
     meanAbsWinsSwing: meanAbs,
     maxAbsWinsSwing: maxAbs,
     superteamWinsDelta: meanFor(superteamId),
-    weakestTeamWinsDelta: meanFor(weakestTeamId),
+    weakestTeamWinsDelta,
     verdict,
     note,
   };

@@ -204,6 +204,31 @@ export const hotSeatScoutReportSchema = z.object({
 export type HotSeatScoutReport = z.infer<typeof hotSeatScoutReportSchema>;
 
 /**
+ * Per-season stat line captured alongside the ratings snapshot: the rate
+ * stats a career chart needs, precomputed from the completed regular season.
+ * Optional on entries from saves made before stat history existed.
+ */
+export const hotSeatDevelopmentStatsSchema = z.object({
+  gamesPlayed: _nonnegativeInt,
+  starts: _nonnegativeInt,
+  minutesPerGame: z.number().min(0).max(48),
+  pointsPerGame: z.number().min(0).max(80),
+  reboundsPerGame: z.number().min(0).max(45),
+  assistsPerGame: z.number().min(0).max(45),
+  stealsPerGame: z.number().min(0).max(25),
+  blocksPerGame: z.number().min(0).max(25),
+  turnoversPerGame: z.number().min(0).max(25),
+  fgPct: z.number().min(0).max(1).nullable(),
+  tpPct: z.number().min(0).max(1).nullable(),
+  ftPct: z.number().min(0).max(1).nullable(),
+  trueShootingPct: z.number().min(0).max(2).nullable(),
+  impact: z.number().min(-25).max(25).nullable(),
+  impactOffense: z.number().min(-25).max(25).nullable(),
+  impactDefense: z.number().min(-25).max(25).nullable(),
+});
+export type HotSeatDevelopmentStats = z.infer<typeof hotSeatDevelopmentStatsSchema>;
+
+/**
  * One offseason's development snapshot: the ratings a player carried
  * through the completed season, recorded by progression before they are
  * overwritten. Read-only history for the profile timeline; absent on
@@ -217,6 +242,7 @@ export const hotSeatDevelopmentEntrySchema = z.object({
   offense: z.number().int().min(0).max(100),
   defense: z.number().int().min(0).max(100),
   potentialOverall: z.number().int().min(0).max(100),
+  stats: hotSeatDevelopmentStatsSchema.optional(),
 });
 export type HotSeatDevelopmentEntry = z.infer<typeof hotSeatDevelopmentEntrySchema>;
 

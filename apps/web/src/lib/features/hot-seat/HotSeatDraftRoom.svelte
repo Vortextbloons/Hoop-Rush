@@ -4,7 +4,7 @@
     HotSeatLotteryRevealView,
     HotSeatState,
   } from '@hoop-rush/data-contracts';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { ArrowRight, Check, FastForward, Lock, Sparkles } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -16,6 +16,7 @@
   import { useHotSeatController } from './hot-seat-context.js';
   import {
     HOT_SEAT_DRAFT_STAGES,
+    draftBoardHasStarted,
     hotSeatDraftStageUnlocked,
     initialHotSeatDraftStage,
     lotteryDrawDurationMs,
@@ -41,9 +42,12 @@
 
   let chosenStage = $state<HotSeatDraftStage | null>(null);
   let draftLandingView = $state<'board' | 'trades'>('board');
+  let visitedDraft = $state(false);
 
-  // Non-reactive choreography bookkeeping.
-  let activeLotteryKey = '';
+  // Non-reactive choreography bookkeeping. The initial key matches the draft
+  // class this season would create, so the first lottery view (which only
+  // exists once the draft is initialized) attaches to the mounted room.
+  let activeLotteryKey = untrack(() => `${run.runId}:${String(run.seasonYear + 1)}`);
   let revealBaseline = 0;
   let orchestrating = false;
   let suspenseDone = false;
@@ -73,6 +77,7 @@
       revealMode = 'initial';
       chosenStage = null;
       draftLandingView = 'board';
+      visitedDraft = false;
       return;
     }
     if (orchestrating) {
@@ -84,8 +89,13 @@
     }
     const previous = displayedLottery;
     if (previous === null) {
+      if (revealPending !== null && next.revealCount > 0) {
+        revealMode = next.revealCount > 1 ? 'bulk' : 'single';
+        if (next.revealCount > revealBaseline) revealPending = null;
+      } else {
+        revealMode = 'initial';
+      }
       displayedLottery = next;
-      revealMode = 'initial';
       return;
     }
     if (next === previous) return;
@@ -194,6 +204,7 @@
     const ready = lotteryComplete;
     const draftInProgress =
       draftBoard !== null && !draftBoard.completed && draftBoard.picks.length > 0;
+    const reachedDraft = visitedDraft || stage === 'draft' || draftBoardHasStarted(draftBoard);
     return HOT_SEAT_DRAFT_STAGES.map((id) => {
       let meta: string;
       if (id === 'lottery') {
@@ -227,7 +238,7 @@
           id === 'lottery'
             ? lotteryComplete
             : id === 'prospects'
-              ? ready && stage === 'draft'
+              ? ready && reachedDraft
               : draftBoard?.completed === true,
         current: stage === id,
       };
@@ -268,7 +279,10 @@
 
   function selectStage(next: HotSeatDraftStage): void {
     if (drawingPick !== null || !hotSeatDraftStageUnlocked(next, lottery)) return;
-    if (next === 'draft' && stage !== 'draft') draftLandingView = 'board';
+    if (next === 'draft') {
+      visitedDraft = true;
+      if (stage !== 'draft') draftLandingView = 'board';
+    }
     if (next === 'lottery' && lotteryComplete) revealMode = 'initial';
     chosenStage = next;
   }
@@ -281,6 +295,7 @@
 
   function enterDraft(view: 'board' | 'trades'): void {
     if (!lotteryComplete) return;
+    visitedDraft = true;
     draftLandingView = view;
     chosenStage = 'draft';
   }
@@ -289,11 +304,10 @@
     if (revealPending !== null || drawingPick !== null || controller.busy) return;
     chosenStage = 'lottery';
     const current = liveLottery;
-    if (current === null) return;
-    const before = current.revealCount;
-    const total = current.totalEntries;
+    const before = current?.revealCount ?? 0;
+    const total = current?.totalEntries ?? 14;
     if (before >= total) return;
-    if (displayedLottery === null) displayedLottery = current;
+    if (displayedLottery === null && current !== null) displayedLottery = current;
 
     if (mode === 'all') {
       const entries = Math.max(1, total - before);
@@ -441,7 +455,7 @@
     </div>
   </header>
 
-  {#if draftError !== null && lottery !== null && draftBoard !== null}
+  {#if draftError !== null && !retryableError && !initialLoading}
     <div class="hs-draft-room-alert">
       <Alert tone="warning" title="Draft room refresh failed">
         {draftError}

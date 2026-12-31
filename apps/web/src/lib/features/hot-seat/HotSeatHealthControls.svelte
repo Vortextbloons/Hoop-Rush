@@ -302,10 +302,6 @@
         >
           Training room
         </h3>
-        <p class="m-0 mt-1.5 max-w-[62ch] text-sm leading-relaxed text-[var(--hs-muted)]">
-          Set how often injuries hit and how good your medical staff is — then rest players from the
-          chart below.
-        </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <Button tone="ghost" disabled={controller.busy} onclick={restoreArcadeDefaults}>
@@ -319,30 +315,6 @@
           <Save size={14} aria-hidden="true" /> Save health plan
         </Button>
       </div>
-    </div>
-
-    <div class="hs-health-status-line">
-      <span
-        class={[
-          'hs-health-save-chip',
-          dirty
-            ? 'border-[rgb(255_218_70/0.45)] bg-[rgb(255_218_70/0.1)] text-[#ffda46]'
-            : 'border-[var(--hs-line)] bg-[rgb(18_22_29/0.7)] text-[var(--hs-muted)]',
-        ]}
-        role="status"
-      >
-        {dirty ? 'Unsaved changes' : 'Health plan saved'}
-      </span>
-      {#if planNotice !== null}
-        <span class="text-[var(--hs-good)]">{planNotice}</span>
-      {:else if dirty}
-        <span>Save to apply injury frequency and staff quality from your next game.</span>
-      {:else}
-        <span>
-          Injury frequency {String(savedSettings.injuryFrequency)}% ·
-          {staffQualityLabel(savedSettings.trainingStaffQuality)} staff.
-        </span>
-      {/if}
     </div>
 
     {#if planError !== null}
@@ -518,9 +490,6 @@
         >
           Medical chart
         </h3>
-        <p class="m-0 mt-1.5 max-w-prose text-sm leading-relaxed text-[var(--hs-muted)]">
-          Who can play, who needs rest, and who's coming back on a minutes limit.
-        </p>
       </div>
     </div>
 
@@ -598,6 +567,8 @@
               <p class="hs-health-load-line">
                 Load risk <strong>{riskScaleLabel(row.loadRisk)}</strong>
                 <span aria-hidden="true">·</span> GP <strong>{health?.gamesPlayed ?? 0}</strong>
+                <span aria-hidden="true">·</span>
+                <strong>{Math.round(health?.totalMinutes ?? 0)}</strong> min
                 <span aria-hidden="true">·</span> Missed <strong>{health?.gamesMissed ?? 0}</strong>
               </p>
             </div>
@@ -745,26 +716,6 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: 0.5rem;
-  }
-  .hs-health-status-line {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-    margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.82rem;
-  }
-  .hs-health-save-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.28rem 0.6rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
-    font-weight: 700;
   }
   .hs-health-controls {
     display: grid;
@@ -943,21 +894,22 @@
   }
   .hs-health-board {
     display: grid;
-    gap: 0.65rem;
   }
+  /* Borderless medical rows divided by hairlines (no boxed wells). */
   .hs-health-row {
     position: relative;
     display: grid;
-    gap: 0.65rem 1rem;
-    padding: 0.85rem 0.9rem 0.85rem 1.05rem;
-    border: 1px solid var(--hs-line-soft);
+    gap: 0.55rem 1rem;
+    padding: 0.65rem 0.4rem 0.65rem 0.8rem;
+    border-bottom: 1px solid var(--hs-line-soft);
     border-left: 4px solid var(--hs-good);
-    border-radius: var(--hs-radius);
-    background: var(--hs-surface-well);
+  }
+  .hs-health-row:last-child {
+    border-bottom: 0;
   }
   .hs-health-row[data-status='out'] {
     border-left-color: var(--hs-bad);
-    background: color-mix(in oklab, var(--hs-bad) 6%, var(--hs-surface-well));
+    background: color-mix(in oklab, var(--hs-bad) 6%, transparent);
   }
   .hs-health-row[data-status='load-watch'],
   .hs-health-row[data-status='resting'],
@@ -973,8 +925,8 @@
   .hs-health-portrait {
     display: block;
     flex: none;
-    width: 3.25rem;
-    height: 3.25rem;
+    width: 3.5rem;
+    height: 3.5rem;
     overflow: hidden;
     border-radius: 999px;
     background: rgb(18 21 30 / 0.9);
@@ -991,8 +943,8 @@
   .hs-health-history {
     display: block;
     color: var(--hs-muted);
-    font-size: 0.75rem;
-    line-height: 1.4;
+    font-size: 0.82rem;
+    line-height: 1.45;
   }
   .hs-health-meta {
     margin-top: 0.15rem;
@@ -1006,7 +958,7 @@
   }
   .hs-health-condition-line {
     margin: 0;
-    font-size: 1rem;
+    font-size: 1.05rem;
     font-weight: 800;
     line-height: 1.3;
   }
@@ -1023,7 +975,7 @@
     margin: 0;
     color: var(--hs-muted);
     font-family: var(--hs-font-mono);
-    font-size: 0.75rem;
+    font-size: 0.82rem;
     line-height: 1.45;
   }
   .hs-health-load-line strong {

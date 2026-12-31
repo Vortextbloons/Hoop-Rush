@@ -440,6 +440,13 @@ export function labFranchise(args: LabFranchiseArgs = {}): CliReport {
     packaged = built.packaged;
     profile = resolveEraProfile(packaged, undefined, built.eraId);
   }
+  // The franchise proving ground isolates its six lab systems; shipped
+  // persisted morale is exercised by `lab hot-seat` (default on).
+  if (initialState.persistedMorale !== undefined) {
+    const isolatedState = structuredClone(initialState);
+    delete isolatedState.persistedMorale;
+    initialState = isolatedState;
+  }
   const context = createEngineContext();
   const historicalFactsByPlayerId: ReadonlyMap<string, HistoricalCareerFacts> = careerFactsByPlayer(
     packaged.draftCatalog(),

@@ -183,6 +183,13 @@ export class PackagedData {
     return parsed;
   }
 }
+export function eraIdForSeasonYear(packaged: PackagedData, seasonYear: number): string {
+  const decade = `${String(Math.floor(seasonYear / 10) * 10)}s`;
+  if (packaged.manifest.eraSimulationProfiles.some((entry) => entry.eraId === decade)) {
+    return decade;
+  }
+  return packaged.manifest.eraSimulationProfiles[0]?.eraId ?? DEFAULT_ERA_ID;
+}
 export function loadProfileFile(path: string): EraSimulationProfile {
   const parsed = eraSimulationProfileSchema.safeParse(
     JSON.parse(readFileSync(path, 'utf8')) as unknown,

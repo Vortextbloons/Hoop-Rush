@@ -145,12 +145,12 @@
           <div class="hs-class-hero-main">
             <div class="hs-class-hero-copy">
               <p class="hs-class-hero-meta">{originOf(hero)}</p>
-              <h4 class="hs-class-hero-name">
+              <h3 class="hs-class-hero-name">
                 {s.displayName}
                 {#if hero.nickname}
                   <span>“{hero.nickname}”</span>
                 {/if}
-              </h4>
+              </h3>
               {#if hometown !== ''}
                 <p class="hs-class-hero-origin">{hometown}</p>
               {/if}
@@ -264,12 +264,12 @@
                     · {entry.report.originLabel}
                   {/if}
                 </p>
-                <h4 class="hs-class-card-name">
+                <h3 class="hs-class-card-name">
                   {s.displayName}
                   {#if entry.nickname}
                     <span>“{entry.nickname}”</span>
                   {/if}
-                </h4>
+                </h3>
                 <p class="hs-class-card-archetype">{archetypeOf(entry)}</p>
                 <p class="hs-class-card-blurb">{blurbOf(entry)}</p>
               </div>
@@ -959,6 +959,7 @@
     line-height: 1.42;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
 
   .hs-class-card-foot {
@@ -1146,6 +1147,7 @@
     }
     .hs-class-card-blurb {
       -webkit-line-clamp: 2;
+      line-clamp: 2;
     }
     .hs-class-footer-actions :global(button) {
       flex: 1 1 auto;

@@ -410,6 +410,10 @@ export {
   type HotSeatImpactSummary,
   type HotSeatLeagueImpactSummary,
 } from './impact.ts';
+export {
+  buildHotSeatDevelopmentStats,
+  type HotSeatDevelopmentImpactSnapshot,
+} from './development-history.ts';
 export { buildHotSeatSeasonRecordBook } from './records.ts';
 export {
   buildHotSeatPowerBoard,

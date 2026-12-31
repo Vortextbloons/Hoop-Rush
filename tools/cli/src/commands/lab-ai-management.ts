@@ -51,7 +51,7 @@ import {
 } from '@hoop-rush/engine';
 import { parseCount, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
-import { createPackagedData, resolveEraProfile } from './data-loader.ts';
+import { createPackagedData, eraIdForSeasonYear, resolveEraProfile } from './data-loader.ts';
 
 const LAB_NOW_ISO = '2026-01-01T00:00:00.000Z';
 const DEFAULT_TEAMS = 30;
@@ -430,8 +430,7 @@ export function buildAiManagementLabLeague(args: {
     takenNames,
   });
   const state = hotSeatStateSchema.parse({ ...baseState, freeAgentPlayers: freeAgents });
-  const decade = Math.floor(seasonYear / 10) * 10;
-  const eraId = `${String(decade)}s`;
+  const eraId = eraIdForSeasonYear(packaged, seasonYear);
   return { state, packaged, seasonYear, eraId };
 }
 
@@ -696,10 +695,28 @@ function analyzeHealth(
   runtime: HotSeatAiExperimentRuntime,
   initialState: HotSeatState,
 ): HealthMetrics {
-  const initialStars = initialState.players.filter(
-    (player) => player.summaryRatings.overallRating >= STAR_OVERALL_MIN,
-  );
-  const starIds = new Set(initialStars.map((player) => player.playerId as string));
+  const starIds = new Set<string>();
+  for (const team of initialState.teams) {
+    const roster = initialState.players
+      .filter((player) => player.teamId === team.teamId)
+      .sort(
+        (left, right) =>
+          right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+          (left.playerId < right.playerId ? -1 : left.playerId > right.playerId ? 1 : 0),
+      );
+    for (const player of roster.slice(0, 2)) {
+      if (player.summaryRatings.overallRating >= 78) starIds.add(player.playerId);
+    }
+    for (const player of roster) {
+      if (
+        player.summaryRatings.overallRating >= STAR_OVERALL_MIN ||
+        (player.summaryRatings.overallRating >= 80 && player.age >= 27)
+      ) {
+        starIds.add(player.playerId);
+      }
+    }
+  }
+  const initialStars = initialState.players.filter((player) => starIds.has(player.playerId));
   const contenderStarIds = new Set(
     initialStars
       .filter((star) => {
@@ -737,10 +754,10 @@ function analyzeHealth(
     starIds.has(event.playerId as string),
   );
   const starRestEvents = runtime.log.rests.filter(
-    (event) => starIds.has(event.playerId) && event.kind === 'rest',
+    (event) => event.star && event.kind === 'rest',
   );
   const starShutdowns = runtime.log.rests.filter(
-    (event) => starIds.has(event.playerId) && event.kind === 'shutdown',
+    (event) => event.star && event.kind === 'shutdown',
   );
   const contenderStarRestGames = starRestEvents.filter((event) =>
     contenderStarIds.has(event.playerId),
@@ -2383,7 +2400,10 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
     `  TOTAL organic hooks | ${String(baseline.storylines.total)} | ${String(living.storylines.total)} | ${fmtSigned(diff(living.storylines.total, baseline.storylines.total), 0)}`,
   );
   details.push(
-    `  Living-only extras: timeline pivots ${String(living.storylines.extras.timelinePivots)}, panic upgrades ${String(living.storylines.extras.panicUpgrades)}, veteran shutdowns ${String(living.storylines.extras.veteranShutdowns)}, role cover call-ups ${String(living.storylines.extras.roleCoverCallups)} (first-time ${String(living.storylines.extras.firstTimeCallups)} / repeat ${String(living.storylines.extras.repeatCallups)} / distinct players ${String(living.storylines.extras.distinctCallupPlayers)}), boss-fight games ${String(living.storylines.extras.bossFightGames)} (upsets ${String(living.storylines.extras.bossUpsets)}), rest heat prime-time ${String(living.storylines.extras.restPrimeTime)} / notable ${String(living.storylines.extras.restNotable)} / quiet ${String(living.storylines.extras.restQuiet)}, demand trades ${String(living.storylines.extras.demandTrades)} / injury-cover trades ${String(living.storylines.extras.injuryCoverTrades)} (formal-demand players at end ${String(living.storylines.extras.formalDemandPlayers)}, press-leak ${String(living.storylines.extras.pressLeakPlayers)})`,
+    `  Rest heat mix (all logged rests, not just stars): prime-time ${String(living.storylines.extras.restPrimeTime)} / notable ${String(living.storylines.extras.restNotable)} / quiet ${String(living.storylines.extras.restQuiet)}; logged star rest games ${String(living.health.starRestGames)} (engine star set), contender-cohort star rest ${String(living.health.contenderStarRestGames)}.`,
+  );
+  details.push(
+    `  Living-only extras: timeline pivots ${String(living.storylines.extras.timelinePivots)}, panic upgrades ${String(living.storylines.extras.panicUpgrades)}, veteran shutdowns ${String(living.storylines.extras.veteranShutdowns)}, role cover call-ups ${String(living.storylines.extras.roleCoverCallups)} (first-time ${String(living.storylines.extras.firstTimeCallups)} / repeat ${String(living.storylines.extras.repeatCallups)} / distinct players ${String(living.storylines.extras.distinctCallupPlayers)}), boss-fight games ${String(living.storylines.extras.bossFightGames)} (upsets ${String(living.storylines.extras.bossUpsets)}), demand trades ${String(living.storylines.extras.demandTrades)} / injury-cover trades ${String(living.storylines.extras.injuryCoverTrades)} (formal-demand players at end ${String(living.storylines.extras.formalDemandPlayers)}, press-leak ${String(living.storylines.extras.pressLeakPlayers)})`,
   );
   const printStoryExamples = (label: string, story: StorylineCounts): void => {
     for (const [category, examples] of Object.entries(story.examples)) {

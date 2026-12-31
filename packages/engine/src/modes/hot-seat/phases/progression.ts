@@ -17,7 +17,9 @@ import {
 } from '../../../progression/index.ts';
 import { createRng } from '../../../sim/rng.ts';
 import { minutesBaselineOf } from '../../../league/rotation.ts';
-import { ensureHotSeatAwardsLocks } from '../awards.ts';
+import { ensureHotSeatAwardsLocks, hotSeatRegularStatsRows } from '../awards.ts';
+import { buildHotSeatDevelopmentStats } from '../development-history.ts';
+import { buildHotSeatLeagueImpact } from '../impact.ts';
 import { ensureHealthForRoster, hotSeatPlayerStatsMap } from './game-sim.ts';
 import { evaluateHotSeatMorale, type PlayerMoraleAssessment } from '../morale.ts';
 import { hotSeatProgressionCareerSeed } from '../seeds.ts';
@@ -331,6 +333,12 @@ export function advanceHotSeatProgression(
 } {
   ensureHotSeatAwardsLocks(state);
   const statsByPlayer = hotSeatPlayerStatsMap(state);
+  const regularStatsByPlayer = new Map(
+    hotSeatRegularStatsRows(state).map((row) => [row.playerId, row] as const),
+  );
+  const impactByPlayer = new Map(
+    buildHotSeatLeagueImpact(state).rows.map((row) => [row.player.playerId, row] as const),
+  );
   const seasonIndex = Math.max(0, state.seasonYear - state.header.startedSeasonYear);
   const retirements: HotSeatRetirementRecord[] = [];
   const nextPlayers: HotSeatPlayer[] = [];
@@ -528,6 +536,10 @@ export function advanceHotSeatProgression(
     // Snapshot the season just played before ratings are overwritten, so the
     // profile can show season-by-season gains/losses. Purely additive:
     // recording history never feeds back into progression math or seeds.
+    const statsSnapshot = buildHotSeatDevelopmentStats(
+      regularStatsByPlayer.get(player.playerId),
+      impactByPlayer.get(player.playerId) ?? null,
+    );
     const developmentEntry = {
       seasonYear: state.seasonYear,
       seasonKey: state.seasonKey,
@@ -536,6 +548,7 @@ export function advanceHotSeatProgression(
       offense: Math.round(player.summaryRatings.offenseRating),
       defense: Math.round(player.summaryRatings.defenseRating),
       potentialOverall: Math.round(player.potentialOverall),
+      ...(statsSnapshot === null ? {} : { stats: statsSnapshot }),
     };
     nextPlayers.push({
       ...player,

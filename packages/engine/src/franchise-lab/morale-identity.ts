@@ -8,6 +8,16 @@ import {
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
+import {
+  DEMAND_STAGE_ORDER,
+  moodNudgeFor,
+  nextDemandStage,
+  nextPersistedMood,
+  nextTeamChemistryResolved,
+  type MoodNudge,
+  type MoodNudgeInput,
+  type PersistedMoodBlockInput,
+} from '../franchise/mood.ts';
 import { evaluateHotSeatMorale, type PlayerMoraleAssessment } from '../modes/hot-seat/morale.ts';
 import { _findProposalForCandidate } from '../modes/hot-seat/ai-gm-search.ts';
 import { _executeAiTrade } from '../modes/hot-seat/ai-gm-support.ts';
@@ -234,162 +244,17 @@ export function deriveLabHistoricalIdentity(
   };
 }
 
-// ---------------------------------------------------------------------------
-// Persisted mood primitives
-// ---------------------------------------------------------------------------
-
-export const DEMAND_STAGE_ORDER: readonly FranchiseDemandStage[] = [
-  'content',
-  'grumbling',
-  'role-pushback',
-  'press-leak',
-  'formal-demand',
-];
-
-export interface MoodNudge {
-  readonly ratings: Partial<SimulationRatings>;
-  readonly tendencies: Partial<SimulationTendencies>;
-}
-
-export interface MoodNudgeInput {
-  readonly mood: number;
-  readonly chemistry: number;
-  readonly profile?: HistoricalIdentityProfile;
-}
-
-/** Subtle on-court teeth: ratings move at most a few points, tendencies single digits. */
-export function moodNudgeFor(input: MoodNudgeInput): MoodNudge {
-  const ratings: Record<string, number> = {};
-  const tendencies: Record<string, number> = {};
-  const moodDelta = input.mood - 60;
-  const chemDelta = input.chemistry - 60;
-  const addRating = (key: keyof SimulationRatings, delta: number): void => {
-    const rounded = Math.round(delta);
-    if (rounded !== 0) ratings[key] = rounded;
-  };
-  const addTendency = (key: keyof SimulationTendencies, delta: number): void => {
-    const rounded = round1(delta);
-    if (rounded !== 0) tendencies[key] = rounded;
-  };
-  addRating('defensiveIq', clamp(moodDelta * 0.05 + chemDelta * 0.03, -3, 2.4));
-  addRating('perimeterDefense', clamp(moodDelta * 0.045, -3, 2));
-  addRating('interiorDefense', clamp(moodDelta * 0.045, -3, 2));
-  addRating('steal', clamp(moodDelta * 0.03, -2, 1.2));
-  if (input.mood < 48) {
-    const unhappy = (48 - input.mood) / 48;
-    addTendency('isolationRate', unhappy * 14);
-    addTendency('shotRate', unhappy * 8);
-    addTendency('usageRate', unhappy * 6);
-    addTendency('passRate', -unhappy * 10);
-    addTendency('turnoverRate', unhappy * 7);
-  }
-  if (input.mood >= 68) {
-    const locked = (input.mood - 68) / 32;
-    addTendency('passRate', 3 + locked * 5);
-    addTendency('spotUpRate', 2 + locked * 4);
-    addTendency('turnoverRate', -3);
-    addRating('ballHandling', 1);
-    addRating('offensiveIq', 1 + locked * 2);
-  }
-  if (input.mood >= 65 && input.profile !== undefined) {
-    addRating('offensiveIq', (input.profile.clutchPoiseScore - 60) * 0.03);
-  }
-  if (input.chemistry >= 68) {
-    addRating('threePoint', 1);
-    addTendency('spotUpRate', 3);
-  }
-  if (input.chemistry <= 42) {
-    addRating('passing', -1);
-    addRating('ballHandling', -1);
-  }
-  return {
-    ratings: ratings as Partial<SimulationRatings>,
-    tendencies: tendencies as Partial<SimulationTendencies>,
-  };
-}
-
-export interface PersistedMoodBlockInput {
-  readonly derivedMorale: number;
-  readonly blockWinPct: number;
-  readonly profile?: HistoricalIdentityProfile;
-  readonly hasMentor: boolean;
-  readonly mentorAura: number;
-  readonly hasGrenade: boolean;
-  readonly spotlightFriction: boolean;
-}
-
-export function nextPersistedMood(current: number, input: PersistedMoodBlockInput): number {
-  let target = input.derivedMorale;
-  const profile = input.profile;
-  if (profile !== undefined) target += (profile.workEthicScore - 60) * 0.05;
-  const losingPressure = clamp((0.5 - input.blockWinPct) * 2, -1, 1);
-  if (input.hasMentor && input.mentorAura >= 50) {
-    target -= losingPressure * (input.mentorAura - 50) * 0.09;
-  }
-  if (input.hasGrenade) target += losingPressure * 3;
-  if (input.spotlightFriction) target -= input.blockWinPct < 0.5 ? 6 : 2;
-  const volatility = profile?.volatilityScore ?? 50;
-  const amplitude = 0.8 + volatility / 125;
-  target = 60 + (target - 60) * amplitude;
-  const rate = clamp(0.28 + (volatility / 100) * 0.25, 0.25, 0.55);
-  let mood = current + (target - current) * rate;
-  if (input.blockWinPct >= 0.6) mood += 3.5;
-  return clamp(round1(mood), 2, 98);
-}
-
-function severityOfStage(stage: FranchiseDemandStage): number {
-  return DEMAND_STAGE_ORDER.indexOf(stage);
-}
-
-function severityOfMood(mood: number): number {
-  if (mood >= 55) return 0;
-  if (mood >= 46) return 1;
-  if (mood >= 38) return 2;
-  if (mood >= 30) return 3;
-  return 4;
-}
-
-function severityOfPatience(patience: number): number {
-  if (patience >= 60) return 0;
-  if (patience >= 45) return 1;
-  if (patience >= 32) return 2;
-  if (patience >= 22) return 3;
-  return 4;
-}
-
-export function nextDemandStage(input: {
-  readonly previous: FranchiseDemandStage;
-  readonly mood: number;
-  readonly patience: number;
-  readonly shortMinutesBlocks: number;
-  readonly pressLeakBlocks: number;
-}): FranchiseDemandStage {
-  let candidate = Math.max(severityOfMood(input.mood), severityOfPatience(input.patience));
-  if (input.shortMinutesBlocks >= 2 && input.mood < 50) candidate = Math.max(candidate, 2);
-  if (candidate === 4 && !(input.mood < 32 && input.patience < 35) && input.pressLeakBlocks < 2) {
-    candidate = 3;
-  }
-  const previous = severityOfStage(input.previous);
-  let next = candidate;
-  if (candidate < previous) next = input.mood >= 68 ? 0 : previous - 1;
-  return DEMAND_STAGE_ORDER[Math.max(0, Math.min(4, next))] ?? 'content';
-}
-
-export function nextTeamChemistry(input: {
-  readonly current: number;
-  readonly derivedTeammateChemistry: number;
-  readonly mentorAura: number;
-  readonly spotlightFriction: boolean;
-  readonly blockWinPct: number;
-}): number {
-  let value = input.current + (input.derivedTeammateChemistry - input.current) * 0.3;
-  if (input.mentorAura >= 65) value += 2;
-  else if (input.mentorAura >= 50) value += 1;
-  if (input.spotlightFriction) value -= 2.5;
-  if (input.blockWinPct >= 0.6) value += 1;
-  else if (input.blockWinPct < 0.35) value -= 1;
-  return clamp(round1(value), 5, 97);
-}
+// Persisted mood primitives are owned by the shared franchise mood layer.
+// Re-exported here so lab callers and regression tests import the same
+// primitives the shipped Hot Seat persisted-morale path uses.
+export {
+  DEMAND_STAGE_ORDER,
+  moodNudgeFor,
+  nextDemandStage,
+  nextPersistedMood,
+  nextTeamChemistryResolved as nextTeamChemistry,
+};
+export type { MoodNudge, MoodNudgeInput, PersistedMoodBlockInput };
 
 // ---------------------------------------------------------------------------
 // Rating nudge application (always restored before progression/trades)
@@ -526,6 +391,7 @@ export interface MoraleRuntimeState {
   readonly formalBlocks: Map<string, number>;
   readonly below35Blocks: Map<string, number>;
   readonly chemByTeam: Map<string, number>;
+  readonly losingBlocksByTeam: Map<string, number>;
   readonly troughByPlayer: Map<string, number>;
   readonly everFormalTeam: Map<string, string>;
   readonly attemptedTradeBySeason: Set<string>;
@@ -578,6 +444,7 @@ export function createMoraleRuntimeState(
     formalBlocks: new Map(),
     below35Blocks: new Map(),
     chemByTeam: new Map(),
+    losingBlocksByTeam: new Map(),
     troughByPlayer: new Map(),
     everFormalTeam: new Map(),
     attemptedTradeBySeason: new Set(),
@@ -784,6 +651,7 @@ export function updateMoraleAfterBlock(
         return spotlight && (derivedByPlayer.get(peer.playerId)?.actualMinutes ?? 0) >= 22;
       }).length;
       const isSpotlight = (profile?.egoScore ?? 0) >= 65 || player.tendencies.usageRate >= 27;
+      const losingBlocks = runtime.losingBlocksByTeam.get(team.teamId) ?? 0;
       const mood = nextPersistedMood(runtime.moodByPlayer.get(player.playerId) ?? 62, {
         derivedMorale: derived.morale,
         blockWinPct,
@@ -792,6 +660,7 @@ export function updateMoraleAfterBlock(
         mentorAura,
         hasGrenade,
         spotlightFriction: isSpotlight && spotlightPeers >= 2,
+        losingBlocks: losingBlocks / 10,
       });
       runtime.moodByPlayer.set(player.playerId, mood);
       runtime.derivedMoodByPlayer.set(player.playerId, derived.morale);
@@ -806,7 +675,7 @@ export function updateMoraleAfterBlock(
       });
       runtime.stageByPlayer.set(player.playerId, stage);
       if (stage === 'press-leak') runtime.pressBlocks.set(player.playerId, press + 1);
-      else if (severityOfStage(stage) < 3) runtime.pressBlocks.set(player.playerId, 0);
+      else if (DEMAND_STAGE_ORDER.indexOf(stage) < 3) runtime.pressBlocks.set(player.playerId, 0);
       if (stage === 'formal-demand') {
         runtime.formalBlocks.set(
           player.playerId,
@@ -835,11 +704,13 @@ export function updateMoraleAfterBlock(
       );
 
       if (player.summaryRatings.overallRating >= 74) {
-        const patienceTarget = clamp(
-          Math.round(15 + mood * 0.8 + (derived.winPct - 0.5) * 8),
+        const syncedTarget = clamp(
+          Math.round(8 + mood * 0.78 + (derived.winPct - 0.5) * 10),
           0,
           100,
         );
+        const patienceTarget =
+          stage === 'formal-demand' ? Math.min(syncedTarget, 22) : syncedTarget;
         player.starPatience = Math.round(
           player.starPatience + (patienceTarget - player.starPatience) * 0.3,
         );
@@ -849,13 +720,17 @@ export function updateMoraleAfterBlock(
     const anyFriction = profilesOfRoster.some((profile) => profile.egoScore >= 65);
     runtime.chemByTeam.set(
       team.teamId,
-      nextTeamChemistry({
+      nextTeamChemistryResolved({
         current: runtime.chemByTeam.get(team.teamId) ?? 62,
         derivedTeammateChemistry: board.teammateChemistry,
         mentorAura,
         spotlightFriction: anyFriction && blockWinPct < 0.5,
         blockWinPct,
       }),
+    );
+    runtime.losingBlocksByTeam.set(
+      team.teamId,
+      blockWinPct < 0.4 ? (runtime.losingBlocksByTeam.get(team.teamId) ?? 0) + 1 : 0,
     );
   }
 }

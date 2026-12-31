@@ -622,6 +622,21 @@ export interface LabGameRecord {
   readonly accountingFailures: readonly string[];
 }
 
+function possessionEstimateOf(input: {
+  readonly fieldGoals: { readonly attempted: number };
+  readonly freeThrows: { readonly attempted: number };
+  readonly rebounds: { readonly offensive: number };
+  readonly turnovers: number;
+}): number {
+  return Math.max(
+    1,
+    input.fieldGoals.attempted +
+      0.44 * input.freeThrows.attempted -
+      input.rebounds.offensive +
+      input.turnovers,
+  );
+}
+
 function teamStatsOf(
   result: FullCourtGameResult,
   side: 'home' | 'away',
@@ -635,6 +650,9 @@ function teamStatsOf(
   const homePoss = result.home.box.possessions;
   const awayPoss = result.away.box.possessions;
   const averagePoss = (homePoss + awayPoss) / 2;
+  const teamPossEstimate = possessionEstimateOf(box);
+  const opponentPossEstimate = possessionEstimateOf(opponent.box);
+  const averagePossEstimate = (teamPossEstimate + opponentPossEstimate) / 2;
   const pace = result.totalSeconds > 0 ? (averagePoss * 2880) / result.totalSeconds : 0;
   const top5Ids = new Set(
     [...baseRoster]
@@ -672,20 +690,15 @@ function teamStatsOf(
     defensiveRebounds: box.rebounds.defensive,
     paintAttempts,
     pace: clampRound(pace, 2),
-    offRtg: clampRound(box.possessions > 0 ? (points / box.possessions) * 100 : 0, 2),
-    netRtg: clampRound(averagePoss > 0 ? ((points - opponentPoints) / averagePoss) * 100 : 0, 2),
+    offRtg: clampRound((points / teamPossEstimate) * 100, 2),
+    netRtg: clampRound(((points - opponentPoints) / averagePossEstimate) * 100, 2),
     efgPct: clampRound(
       box.fieldGoals.attempted > 0
         ? (box.fieldGoals.made + 0.5 * box.threes.made) / box.fieldGoals.attempted
         : 0,
       4,
     ),
-    tsPct: clampRound(
-      box.fieldGoals.attempted + 0.44 * box.freeThrows.attempted > 0
-        ? points / (2 * (box.fieldGoals.attempted + 0.44 * box.freeThrows.attempted))
-        : 0,
-      4,
-    ),
+    tsPct: clampRound(points / (2 * teamPossEstimate), 4),
     threePointRate: clampRound(
       box.fieldGoals.attempted > 0 ? box.threes.attempted / box.fieldGoals.attempted : 0,
       4,
@@ -695,11 +708,8 @@ function teamStatsOf(
       box.fieldGoals.attempted > 0 ? paintAttempts / box.fieldGoals.attempted : 0,
       4,
     ),
-    turnoversPer100: clampRound(
-      box.possessions > 0 ? (box.turnovers / box.possessions) * 100 : 0,
-      2,
-    ),
-    foulsPer100: clampRound(box.possessions > 0 ? (box.fouls / box.possessions) * 100 : 0, 2),
+    turnoversPer100: clampRound((box.turnovers / teamPossEstimate) * 100, 2),
+    foulsPer100: clampRound((box.fouls / teamPossEstimate) * 100, 2),
     top5MinuteShare: clampRound(seconds > 0 ? top5Seconds / seconds : 0, 4),
     lineupCount: lineupKeys.size,
   };
@@ -1353,6 +1363,7 @@ export function summarizeLeague(records: readonly LabGameRecord[]): LeagueStatsS
   let tpm = 0;
   let tpa = 0;
   let fta = 0;
+  let offensiveRebounds = 0;
   let assists = 0;
   let turnovers = 0;
   let fouls = 0;
@@ -1370,6 +1381,7 @@ export function summarizeLeague(records: readonly LabGameRecord[]): LeagueStatsS
       tpm += stats.threesMade;
       tpa += stats.threesAttempted;
       fta += stats.freeThrowsAttempted;
+      offensiveRebounds += stats.offensiveRebounds;
       assists += stats.assists;
       turnovers += stats.turnovers;
       fouls += stats.fouls;
@@ -1383,14 +1395,18 @@ export function summarizeLeague(records: readonly LabGameRecord[]): LeagueStatsS
   const teamGames = games * 2;
   const totalPoints = points;
   const totalPossessions = possessions;
+  const totalPossessionsEstimate = Math.max(
+    1,
+    fga + 0.44 * fta - offensiveRebounds + turnovers,
+  );
   return {
     games,
     avgPointsPerTeam: teamGames > 0 ? clampRound(totalPoints / teamGames, 2) : 0,
     avgPossessionsPerTeam: teamGames > 0 ? clampRound(totalPossessions / teamGames, 2) : 0,
     pace: games > 0 ? clampRound(paceSum / games, 2) : 0,
-    offRtg: totalPossessions > 0 ? clampRound((totalPoints / totalPossessions) * 100, 2) : 0,
+    offRtg: clampRound((totalPoints / totalPossessionsEstimate) * 100, 2),
     efgPct: fga > 0 ? clampRound((fgm + 0.5 * tpm) / fga, 4) : 0,
-    tsPct: fga + 0.44 * fta > 0 ? clampRound(totalPoints / (2 * (fga + 0.44 * fta)), 4) : 0,
+    tsPct: clampRound(totalPoints / (2 * totalPossessionsEstimate), 4),
     threePointRate: fga > 0 ? clampRound(tpa / fga, 4) : 0,
     assistRate: fgm > 0 ? clampRound(assists / fgm, 4) : 0,
     paintShare: fga > 0 ? clampRound(paintAttempts / fga, 4) : 0,
@@ -1729,16 +1745,10 @@ function guardrailFor(
     },
     {
       id: 'offensiveRating',
-      label: 'Offensive rating / 100 (points / possessions)',
+      label: 'Offensive rating / 100 (points / estimated possessions)',
       value: summary.offRtg,
-      target:
-        targets.possessionsPerGame.value > 0
-          ? (targets.pointsPerGame.value / targets.possessionsPerGame.value) * 100
-          : targets.offensiveRating.value,
-      tolerance:
-        (targets.possessionsPerGame.value > 0
-          ? (targets.pointsPerGame.value / targets.possessionsPerGame.value) * 100
-          : targets.offensiveRating.value) * 0.1,
+      target: targets.offensiveRating.value,
+      tolerance: targets.offensiveRating.value * 0.1,
       absoluteMin: 86,
       absoluteMax: 136,
     },

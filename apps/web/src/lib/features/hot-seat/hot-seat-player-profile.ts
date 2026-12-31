@@ -1,4 +1,5 @@
 import type {
+  HotSeatDevelopmentStats,
   HotSeatGameSummary,
   HotSeatPlayer,
   HotSeatTeam,
@@ -476,6 +477,8 @@ export interface PlayerProfileDevelopmentRow {
   readonly offense: number;
   readonly defense: number;
   readonly potentialOverall: number;
+  /** Stat-line snapshot for the season; null on rating-only historical rows. */
+  readonly stats: HotSeatDevelopmentStats | null;
   /** Overall change vs the previous season shown; null for the first row. */
   readonly overallDelta: number | null;
   readonly isCurrent: boolean;
@@ -497,6 +500,7 @@ export interface PlayerProfileDevelopment {
 export function playerProfileDevelopmentOf(
   player: Pick<HotSeatPlayer, 'developmentHistory' | 'summaryRatings' | 'potentialOverall' | 'age'>,
   currentSeasonKey: string,
+  currentStats: HotSeatDevelopmentStats | null = null,
 ): PlayerProfileDevelopment {
   const snapshots = (player.developmentHistory ?? []).map((entry) => ({
     seasonKey: entry.seasonKey,
@@ -505,6 +509,7 @@ export function playerProfileDevelopmentOf(
     offense: Math.round(entry.offense),
     defense: Math.round(entry.defense),
     potentialOverall: Math.round(entry.potentialOverall),
+    stats: entry.stats ?? null,
     isCurrent: false,
   }));
   const current = {
@@ -514,6 +519,7 @@ export function playerProfileDevelopmentOf(
     offense: Math.round(player.summaryRatings.offenseRating),
     defense: Math.round(player.summaryRatings.defenseRating),
     potentialOverall: Math.round(player.potentialOverall),
+    stats: currentStats,
     isCurrent: true,
   };
   const ordered = [...snapshots, current];
@@ -534,60 +540,6 @@ export function playerProfileDevelopmentOf(
         ? last.overall - first.overall
         : null,
     firstSeasonKey: first?.seasonKey ?? null,
-  };
-}
-
-export interface PlayerProfileDevBar {
-  readonly key: string;
-  readonly label: string;
-  readonly seasonKey: string;
-  readonly overall: number;
-  readonly potential: number;
-  /** Bar height as a percentage of the padded chart scale. */
-  readonly heightPct: number;
-  /** Potential-tick position as a percentage of the chart height. */
-  readonly potentialPct: number;
-  readonly isCurrent: boolean;
-}
-
-export interface PlayerProfileDevChart {
-  readonly bars: readonly PlayerProfileDevBar[];
-  readonly min: number;
-  readonly max: number;
-}
-
-/**
- * Season-by-season trajectory chart data: overall as bars against a
- * padded min–max scale (so a few points of growth stay visible), with
- * each season's potential as a tick. Null with fewer than two seasons.
- */
-export function playerProfileDevelopmentChartOf(
-  development: PlayerProfileDevelopment,
-): PlayerProfileDevChart | null {
-  const rows = development.rows;
-  if (rows.length < 2) return null;
-  const values = rows.flatMap((row) => [row.overall, row.potentialOverall]);
-  const rawMin = Math.min(...values);
-  const rawMax = Math.max(...values);
-  const pad = Math.max(2, Math.round((rawMax - rawMin) * 0.25));
-  const min = Math.max(0, rawMin - pad);
-  const max = Math.min(100, rawMax + pad);
-  const span = Math.max(1, max - min);
-  const pctOf = (value: number): number =>
-    Math.round(Math.min(100, Math.max(0, ((value - min) / span) * 100)));
-  return {
-    min,
-    max,
-    bars: rows.map((row) => ({
-      key: row.key,
-      label: row.seasonKey.length > 5 ? row.seasonKey.slice(2) : row.seasonKey,
-      seasonKey: row.seasonKey,
-      overall: row.overall,
-      potential: row.potentialOverall,
-      heightPct: Math.max(6, pctOf(row.overall)),
-      potentialPct: pctOf(row.potentialOverall),
-      isCurrent: row.isCurrent,
-    })),
   };
 }
 
