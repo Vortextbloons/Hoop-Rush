@@ -9,7 +9,14 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor } from '../../offseason/index.ts';
 import { createUniverseReplacementPlayer } from '../replacement-player.ts';
-import { restorePlayerHealthToTeam, universeVeteranMinimumDollarsForState, rosterCountsForTeam, signFreeAgentToTeam } from '../roster.ts';
+import {
+  UNIVERSE_FREE_AGENT_HEALTH_KEY,
+  isCareerEndingInPool,
+  restorePlayerHealthToTeam,
+  universeVeteranMinimumDollarsForState,
+  rosterCountsForTeam,
+  signFreeAgentToTeam,
+} from '../roster.ts';
 import { normalizeUniversePlayerHealth } from '../health.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
 import type { FranchiseEventSink } from './events.ts';
@@ -298,9 +305,17 @@ function chooseEmergencyCandidate(input: {
   readonly teamId: string;
   readonly need: CrisisRoleNeed;
 }): UniversePlayer {
-  const pool = [...input.state.freeAgentPlayers].sort(
-    (left, right) => crisisRoleScore(right, input.need) - crisisRoleScore(left, input.need) || compareIds(left.playerId, right.playerId),
-  );
+  const poolHealth = input.state.season.health[UNIVERSE_FREE_AGENT_HEALTH_KEY]?.players;
+  const pool = input.state.freeAgentPlayers
+    .filter((entry) => {
+      const health = poolHealth?.[entry.playerId];
+      if (health?.careerEnding === true) return false;
+      if ((health?.injuryGamesRemaining ?? 0) > 0) return false;
+      return true;
+    })
+    .sort(
+      (left, right) => crisisRoleScore(right, input.need) - crisisRoleScore(left, input.need) || compareIds(left.playerId, right.playerId),
+    );
   const bestPool = pool[0];
   let best: UniversePlayer | null = bestPool ?? null;
   let bestScore = bestPool === undefined ? -Infinity : crisisRoleScore(bestPool, input.need);
@@ -330,6 +345,9 @@ function directHardshipSigning(input: {
 }): void {
   const { state, teamId } = input;
   const player = input.candidate;
+  if (isCareerEndingInPool(state, player.playerId)) {
+    throw new Error(`hot seat crisis: ${player.displayName} suffered a career-ending injury and cannot be signed`);
+  }
   state.freeAgentPlayers = state.freeAgentPlayers.filter((entry) => entry.playerId !== player.playerId);
   const signed: UniversePlayer = {
     ...player,

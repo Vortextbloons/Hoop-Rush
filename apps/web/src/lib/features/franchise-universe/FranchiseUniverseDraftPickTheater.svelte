@@ -210,6 +210,15 @@
                 <strong>{pick.age}</strong>
               </span>
             </div>
+
+            <!-- Scouted overall lives in the copy column flow, never over the
+                 portrait, so it can't clip the player's head at any size. -->
+            <div class="hs-theater-ovr-row">
+              <span class="hs-theater-ovr-scaler">
+                <RatingRing overall={pick.scoutedOverall} size="md" />
+              </span>
+              <span class="hs-theater-ovr-label rounded-full font-extrabold uppercase">Scout</span>
+            </div>
           </div>
 
           <div class="hs-theater-portrait-wrap">
@@ -223,12 +232,6 @@
                 frame="card"
                 eager
               />
-            </div>
-            <div class="hs-theater-ovr">
-              <span class="hs-theater-ovr-scaler">
-                <RatingRing overall={pick.scoutedOverall} size="lg" />
-              </span>
-              <span class="hs-theater-ovr-label rounded-full font-extrabold uppercase">Scout</span>
             </div>
           </div>
         </div>
@@ -568,15 +571,14 @@
     transform-origin: bottom center;
     animation: hs-theater-portrait-in 720ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
   }
-  .hs-theater-ovr {
-    position: absolute;
-    top: 0.75rem;
-    left: -0.5rem;
-    z-index: 2;
-    display: grid;
-    justify-items: center;
-    gap: 0.22rem;
-    animation: hs-theater-ovr-pop 560ms cubic-bezier(0.16, 1, 0.3, 1) 700ms both;
+  /* In-flow row under the facts: ring + Scout chip side by side in the copy
+     column, a grid column away from the portrait — no overlap possible. */
+  .hs-theater-ovr-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-top: 0.3rem;
+    animation: hs-theater-ovr-pop 560ms cubic-bezier(0.16, 1, 0.3, 1) 900ms both;
   }
   .hs-theater-ovr-scaler {
     display: block;
@@ -844,14 +846,6 @@
       top: 15%;
       left: 50%;
     }
-    .hs-theater-ovr {
-      top: 0.5rem;
-      left: 0.25rem;
-    }
-    .hs-theater-ovr-scaler {
-      transform: scale(0.72);
-      transform-origin: top left;
-    }
     .hs-theater-controls :global(.ui-btn) {
       flex: 1 1 auto;
     }
@@ -882,7 +876,7 @@
     .hs-theater-portrait,
     .hs-theater-portrait-ring,
     .hs-theater-portrait-glow,
-    .hs-theater-ovr {
+    .hs-theater-ovr-row {
       animation: none !important;
     }
   }

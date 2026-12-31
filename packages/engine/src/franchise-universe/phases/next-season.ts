@@ -16,7 +16,7 @@ import { pruneHardCapLocksForSeason, syncSecondApronPickFreezes } from '../hard-
 import { freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
 import { isUngradedUniverseRun } from '../run-variant.ts';
 import { universeCpuTimelineForTeam } from '../game-plan.ts';
-import { UNIVERSE_FREE_AGENT_HEALTH_KEY, addPlayerToFreeAgentPool, rosterSlotOf } from '../roster.ts';
+import { UNIVERSE_FREE_AGENT_HEALTH_KEY, addPlayerToFreeAgentPool, rosterSlotOf, waivePlayerFromTeam } from '../roster.ts';
 import { expireUniverseIncomingOffers } from '../trade-tools.ts';
 import { emptySeasonState, ensureFutureDraftAssets, syncUniverseCoaching } from '../state.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
@@ -50,11 +50,7 @@ export interface UniverseRollSummary {
   readonly replacementCount: number;
 }
 
-function retentionScoreForCut(
-  player: UniversePlayer,
-  roster: readonly UniversePlayer[],
-  timeline: FranchiseTimeline,
-): number {
+function retentionScoreForCut(player: UniversePlayer, roster: readonly UniversePlayer[], timeline: FranchiseTimeline): number {
   const overall = player.summaryRatings.overallRating;
   const potentialHeadroom = Math.max(0, player.potentialOverall - overall);
   const rebuilding = timeline === 'full-tank' || timeline === 'soft-retool';
@@ -165,7 +161,15 @@ function enforceRosterBounds(
   }
   state.players = nextPlayers.sort((left, right) => compareIds(left.playerId, right.playerId));
   for (const cut of cutPlayers.sort((a, b) => compareIds(a.playerId, b.playerId))) {
-    addPlayerToFreeAgentPool(state, { ...cut, consecutiveTenDayStints: 0, tenDayTeamId: null });
+    const cleaned: UniversePlayer = { ...cut, consecutiveTenDayStints: 0, tenDayTeamId: null };
+    if (rosterSlotOf(cut) === 'standard' && cut.contract.salaryDollars > 0 && cut.contract.yearsRemaining > 0) {
+      // Temporarily ensure the cut player is present so waivePlayerFromTeam records
+      // the full guaranteed obligation (no negotiated discount) and moves him to FA.
+      state.players.push(cleaned);
+      waivePlayerFromTeam({ state, teamId: cleaned.teamId, playerId: cleaned.playerId, negotiated: false });
+    } else {
+      addPlayerToFreeAgentPool(state, cleaned);
+    }
   }
   return { cutPlayers, replacementCount };
 }
@@ -196,11 +200,20 @@ function rollUniverseToNextSeason(state: UniverseState): UniverseRollSummary {
   let unsignedFreeAgentCount = 0;
   if (state.offseason !== null) {
     const signedIds = new Set(state.offseason.signings.map((signing) => signing.playerId));
-    const unsigned = state.offseason.freeAgents
+    const retiredIds = new Set((state.progression?.retirements ?? []).map((entry) => entry.playerId as string));
+    const existingPoolIds = new Set(state.freeAgentPlayers.map((entry) => entry.playerId as string));
+    const existingRosterIds = new Set(state.players.map((entry) => entry.playerId as string));
+    const allUnsigned = state.offseason.freeAgents
       .filter((fa) => !signedIds.has(fa.player.playerId))
       .sort((a, b) => compareIds(a.player.playerId, b.player.playerId));
-    unsignedFreeAgentCount = unsigned.length;
-    for (const fa of unsigned) {
+    unsignedFreeAgentCount = allUnsigned.length;
+    // Only transfer unsigned players who have not already been flushed into
+    // freeAgentPlayers, signed, or retired during progression. Overwriting
+    // already-progressed players here would revert their age/ratings and
+    // resurrect retired veterans.
+    for (const fa of allUnsigned) {
+      const pid = fa.player.playerId as string;
+      if (retiredIds.has(pid) || existingPoolIds.has(pid) || existingRosterIds.has(pid)) continue;
       addPlayerToFreeAgentPool(state, {
         ...fa.player,
         rosterSlot: 'standard' as const,

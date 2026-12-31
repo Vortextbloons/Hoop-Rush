@@ -6,7 +6,12 @@ import type {
   OffseasonHardCap,
 } from '@hoop-rush/data-contracts';
 import { TRADE_MAX_PICK_YEARS_OUT } from '@hoop-rush/data-contracts';
-import { formatOffseasonMoneyCompact, offseasonCapRulesFor, type OffseasonCapRules } from '../offseason/index.ts';
+import {
+  contractSalaryScheduleDollars,
+  formatOffseasonMoneyCompact,
+  offseasonCapRulesFor,
+  type OffseasonCapRules,
+} from '../offseason/index.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
 
 export function universeCapRulesFor(state: Pick<UniverseState, 'seasonYear' | 'header'>): OffseasonCapRules {
@@ -58,12 +63,30 @@ export function deadMoneyDueForSeason(
     .reduce((sum, buyout) => sum + buyout.dueThisSeasonDollars, 0);
 }
 
+export function contractSalaryForCapSeason(
+  player: UniverseState['players'][number],
+  targetSeasonKey: UniverseState['seasonKey'],
+  stateSeasonKey: UniverseState['seasonKey'],
+): number {
+  if (targetSeasonKey === stateSeasonKey || player.contract.signedSeasonKey === targetSeasonKey) {
+    return player.contract.salaryDollars;
+  }
+  if (player.contract.yearsRemaining <= 1 || player.contract.salaryScheduleDollars === undefined) {
+    return player.contract.salaryDollars;
+  }
+  const schedule = contractSalaryScheduleDollars(player.contract);
+  return schedule[1] ?? player.contract.salaryDollars;
+}
+
 export function universeTeamPayrollDollars(
   state: Pick<UniverseState, 'players' | 'buyouts' | 'seasonKey' | 'seasonYear'> & { readonly phase?: UniverseState['phase'] },
   teamId: string,
 ): number {
   const targetSeasonKey = universeTargetCapSeasonKey(state);
-  const salaries = state.players.reduce((sum, player) => (player.teamId === teamId ? sum + player.contract.salaryDollars : sum), 0);
+  const salaries = state.players.reduce(
+    (sum, player) => (player.teamId === teamId ? sum + contractSalaryForCapSeason(player, targetSeasonKey, state.seasonKey) : sum),
+    0,
+  );
   const deadMoney = deadMoneyDueForSeason(state, teamId, targetSeasonKey);
   return salaries + deadMoney;
 }

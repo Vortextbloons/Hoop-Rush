@@ -88,10 +88,7 @@ export function progressionWatchlistOf(run: ProgressionRunView): readonly Progre
     if (health?.careerEnding === true) {
       const label = health.injuryLabel ?? 'injury';
       (isUser ? userEntries : leagueEntries).push(
-        entryOf(run, player, 'retire', `Career-ending ${label} — retires at progression`, {
-          careerEnding: true,
-          injuryLabel: label,
-        }),
+        entryOf(run, player, 'retire', `Career-ending ${label} — retires at progression`, { careerEnding: true, injuryLabel: label }),
       );
       continue;
     }

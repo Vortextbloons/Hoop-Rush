@@ -435,8 +435,10 @@
                 onclick={() => {
                   draftSearch = '';
                   draftPosFilter = 'ALL';
-                }}>Clear filters</Button
+                }}
               >
+                Clear filters
+              </Button>
             </div>
           {:else}
             <div class="hs-draft-prospect-list" {@attach prospectListScroll}>
@@ -653,7 +655,9 @@
                           <i style:width={report.workEthicScore === null ? '0%' : `${report.workEthicScore}%`}></i>
                         </span>
                         <strong>
-                          {report.workEthicTier === 'unknown' ? 'Unknown' : `${report.workEthicTier} · ${scoreLabel(report.workEthicScore)}`}
+                          {report.workEthicTier === 'unknown'
+                            ? 'Unknown'
+                            : `${report.workEthicTier} · ${scoreLabel(report.workEthicScore)}`}
                         </strong>
                       </div>
                       <div class="hs-scout-meter" data-tone={scoreTone(report.characterScore)}>
@@ -729,7 +733,6 @@
                   {/if}
                 </div>
               </article>
-            {/key}
             {/key}
           {:else}
             <div class="hs-draft-aside-empty hs-enter-fast">
@@ -1061,9 +1064,7 @@
     min-height: 11.5rem;
     overflow: hidden;
     border-radius: 0.4rem;
-    background:
-      radial-gradient(88% 78% at 50% 100%, color-mix(in oklab, var(--hs-rim) 36%, #131923) 0%, transparent 78%),
-      #0a0e15;
+    background: radial-gradient(88% 78% at 50% 100%, color-mix(in oklab, var(--hs-rim) 36%, #131923) 0%, transparent 78%), #0a0e15;
   }
 
   .hs-prospect-card-portrait :global(.hs-portrait) {
@@ -1582,26 +1583,33 @@
       padding: 0.7rem 0.65rem;
     }
     .hs-prospect-card {
-      padding: 0.8rem 0.8rem 0.85rem;
+      padding: 0.9rem 0.85rem 0.95rem;
     }
     .hs-prospect-card-body {
-      grid-template-columns: 6.5rem minmax(0, 1fr);
-      gap: 0.65rem;
+      grid-template-columns: 7rem minmax(0, 1fr);
+      gap: 0.7rem;
     }
     .hs-prospect-card-portrait {
-      min-height: 9.8rem;
-    }
-    .hs-prospect-card-portrait-inner {
-      width: 5.8rem;
-      height: 8.6rem;
+      min-height: 10.4rem;
     }
   }
   @media (max-width: 480px) {
     .hs-scout-meter {
-      grid-template-columns: 4.6rem minmax(0, 1fr) auto;
+      grid-template-columns: 5.2rem minmax(0, 1fr) auto;
     }
-    .hs-combine-strip {
-      gap: 0.22rem;
+    .hs-physicals-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      row-gap: 0.45rem;
+    }
+    .hs-physicals-testing {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .hs-physicals-frame > div:nth-child(3n + 1) {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .hs-physicals-grid > div {
+      padding: 0.1rem 0.45rem;
     }
     .hs-udfa-row {
       grid-template-columns: 2.3rem minmax(0, 1fr);
@@ -1616,7 +1624,8 @@
       grid-template-columns: minmax(0, 1fr);
     }
     .hs-prospect-card-portrait {
-      width: 7rem;
+      width: 8rem;
+      min-height: 9rem;
       justify-self: start;
     }
   }

@@ -152,7 +152,10 @@
             </div>
 
             <div class="hs-class-card-info">
-              <p class="hs-class-card-meta" title={`${s.primaryPosition} · Age ${s.age}${entry.report?.originLabel ? ` · ${entry.report.originLabel}` : ''}`}>
+              <p
+                class="hs-class-card-meta"
+                title={`${s.primaryPosition} · Age ${s.age}${entry.report?.originLabel ? ` · ${entry.report.originLabel}` : ''}`}
+              >
                 {s.primaryPosition} · Age {s.age}
                 {#if entry.report?.originLabel}
                   · {entry.report.originLabel}
@@ -267,9 +270,7 @@
     --ui-card-bg:
       radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
-    --ui-card-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.055),
-      0 18px 38px -30px rgb(0 0 0 / 0.94);
+    --ui-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 18px 38px -30px rgb(0 0 0 / 0.94);
     --ui-card-header-gap: 0.4rem;
     --ui-card-body-gap: 0.45rem;
     --ui-card-footer-line: var(--hs-line-soft);
@@ -358,9 +359,7 @@
     min-height: 9.4rem;
     overflow: hidden;
     border-radius: 0.4rem;
-    background:
-      radial-gradient(88% 76% at 50% 100%, color-mix(in oklab, var(--hs-rim) 34%, #131923) 0%, transparent 78%),
-      #0b0f16;
+    background: radial-gradient(88% 76% at 50% 100%, color-mix(in oklab, var(--hs-rim) 34%, #131923) 0%, transparent 78%), #0b0f16;
   }
 
   .hs-class-card-portrait :global(.hs-portrait) {

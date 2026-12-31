@@ -119,6 +119,7 @@ export interface UniverseBuyoutTerms {
   readonly remainingGuaranteedDollars: number;
   readonly buyoutDollars: number;
   readonly dueThisSeasonDollars: number;
+  readonly firstSeasonKey: UniverseState['seasonKey'];
   readonly futureYears: readonly UniverseBuyoutFutureYear[];
 }
 
@@ -137,18 +138,27 @@ export function buyoutTermsFor(player: UniversePlayer, negotiated: boolean, stat
   while (schedule.length < years) {
     schedule.push(schedule[schedule.length - 1] ?? player.contract.salaryDollars);
   }
+  const upcomingSeasonKey = seasonKeyForYear(state.seasonYear + 1);
+  const startsNextSeason = state.phase === 'options-extensions-fa' && player.contract.signedSeasonKey === upcomingSeasonKey;
+  const startingSeasonYear = startsNextSeason ? state.seasonYear + 1 : state.seasonYear;
+  const firstSeasonKey = seasonKeyForYear(startingSeasonYear);
   const remainingGuaranteedDollars = schedule.reduce((sum, salary) => sum + salary, 0);
   const discountFactor = negotiated ? 1 - UNIVERSE_BUYOUT_DISCOUNT_RATE : 1;
   const currentYearSalary = schedule[0] ?? player.contract.salaryDollars;
-  const dueThisSeasonDollars = Math.round(currentYearSalary * discountFactor * remainingSeasonFraction(state));
+  const firstYearFraction = startsNextSeason ? 1 : remainingSeasonFraction(state);
+  const dueThisSeasonDollars = Math.round(currentYearSalary * discountFactor * firstYearFraction);
   const futureYears: UniverseBuyoutFutureYear[] = [];
   for (let offset = 1; offset < schedule.length; offset += 1) {
     const dueDollars = Math.round((schedule[offset] ?? player.contract.salaryDollars) * discountFactor);
     if (dueDollars <= 0) continue;
-    futureYears.push({ seasonKey: seasonKeyForYear(state.seasonYear + offset), dueDollars });
+    futureYears.push({ seasonKey: seasonKeyForYear(startingSeasonYear + offset), dueDollars });
   }
   const buyoutDollars = Math.round(remainingGuaranteedDollars * discountFactor);
-  return { remainingGuaranteedDollars, buyoutDollars, dueThisSeasonDollars, futureYears };
+  return { remainingGuaranteedDollars, buyoutDollars, dueThisSeasonDollars, firstSeasonKey, futureYears };
+}
+
+export function isCareerEndingInPool(state: UniverseState, playerId: string): boolean {
+  return state.season.health[UNIVERSE_FREE_AGENT_HEALTH_KEY]?.players[playerId]?.careerEnding === true;
 }
 
 /** Dead money due for the active cap season (upcoming year during offseason free agency). */
@@ -282,8 +292,8 @@ export function waivePlayerFromTeam(input: {
     teamId: teamId as FranchiseId,
     playerId: player.playerId,
     displayName: player.displayName,
-    seasonKey: state.seasonKey,
-    slot: state.phase === 'regular-season' ? state.season.completedRegularSlots : null,
+    seasonKey: terms.firstSeasonKey,
+    slot: terms.firstSeasonKey === state.seasonKey && state.phase === 'regular-season' ? state.season.completedRegularSlots : null,
     negotiated,
     remainingGuaranteedDollars: terms.remainingGuaranteedDollars,
     buyoutDollars: terms.buyoutDollars,

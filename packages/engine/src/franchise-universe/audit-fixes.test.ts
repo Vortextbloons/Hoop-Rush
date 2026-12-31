@@ -310,6 +310,15 @@ describe('franchise universe audit fixes', () => {
       expect(fa?.age).toBe(24);
     }
     advanceUniverseNextSeason(interactive);
+    for (const id of intUnsigned) {
+      if (intRetiredIds.has(id)) {
+        expect(interactive.players.some((p) => p.playerId === id)).toBe(false);
+        expect(interactive.freeAgentPlayers.some((p) => p.playerId === id)).toBe(false);
+      } else {
+        const postRoll = interactive.players.find((p) => p.playerId === id) ?? interactive.freeAgentPlayers.find((p) => p.playerId === id);
+        expect(postRoll?.age).toBe(24);
+      }
+    }
     expect(interactive.players.length + interactive.freeAgentPlayers.length + intRetiredIds.size).toBeGreaterThanOrEqual(
       priorInteractiveCount,
     );
@@ -539,5 +548,88 @@ describe('franchise universe audit fixes', () => {
     const rebuilder = makeScenario('full-tank');
     expect(rebuilder.players.some((p) => p.playerId === 'prospect')).toBe(true);
     expect(rebuilder.freeAgentPlayers.some((p) => p.playerId === 'vet-rot')).toBe(true);
+    // Automatic rollover cut carries full guaranteed obligation (no negotiated discount)
+    const cutDeadMoney = rebuilder.buyouts.filter((b) => b.playerId === 'vet-rot');
+    expect(cutDeadMoney.length).toBeGreaterThan(0);
+    expect(cutDeadMoney.every((b) => !b.negotiated)).toBe(true);
+  });
+
+  test('interactive rollover never resurrects retired veterans or reverts aged free agents', () => {
+    const state = buildMinimalLeague(2026);
+    const vet = makePlayer({
+      id: 'ret-vet',
+      teamId: state.userTeamId,
+      seasonYear: 2026,
+      position: 'SF',
+      age: 43,
+      overall: 62,
+      yearsRemaining: 1,
+      salaryDollars: 2_000_000,
+    });
+    const young = makePlayer({
+      id: 'age-young',
+      teamId: state.userTeamId,
+      seasonYear: 2026,
+      position: 'PG',
+      age: 23,
+      overall: 55,
+      yearsRemaining: 1,
+      salaryDollars: 2_000_000,
+    });
+    state.players.push(vet, young);
+    state.phase = 'options-extensions-fa';
+    startUniverseOffseason(state);
+    state.offseason!.stage = 'free-agency';
+    for (let guard = 0; guard < 20 && !state.offseason!.completed; guard += 1) {
+      advanceUniverseFreeAgencyDay(state);
+    }
+    const prog = advanceUniverseProgression(state);
+    const vetRetired = prog.retirements.some((r) => r.playerId === 'ret-vet');
+    expect(vetRetired).toBe(true);
+    advanceUniverseNextSeason(state);
+    expect(state.players.some((p) => p.playerId === 'ret-vet')).toBe(false);
+    expect(state.freeAgentPlayers.some((p) => p.playerId === 'ret-vet')).toBe(false);
+    const youngAfterRoll =
+      state.players.find((p) => p.playerId === 'age-young') ?? state.freeAgentPlayers.find((p) => p.playerId === 'age-young');
+    expect(youngAfterRoll?.age).toBe(24);
+  });
+
+  test('waiving a newly signed upcoming-season contract records dead money in upcoming season', () => {
+    const state = buildMinimalLeague(2026);
+    state.phase = 'options-extensions-fa';
+    const newlySigned = state.players.find((player) => player.teamId === state.userTeamId)!;
+    newlySigned.contract = {
+      ...newlySigned.contract,
+      salaryDollars: 20_000_000,
+      yearsRemaining: 2,
+      signedSeasonKey: seasonKeyForYear(2027),
+      salaryScheduleDollars: [20_000_000, 22_000_000],
+    };
+    const terms = buyoutTermsFor(newlySigned, false, state);
+    expect(terms.firstSeasonKey).toBe(seasonKeyForYear(2027));
+    expect(terms.dueThisSeasonDollars).toBe(20_000_000);
+    expect(terms.futureYears[0]?.seasonKey).toBe(seasonKeyForYear(2028));
+    expect(terms.futureYears[0]?.dueDollars).toBe(22_000_000);
+
+    waivePlayerFromTeam({ state, teamId: state.userTeamId, playerId: newlySigned.playerId, negotiated: false });
+    expect(deadMoneyDueThisSeason(state, state.userTeamId)).toBe(20_000_000);
+    expect(state.buyouts.some((b) => b.seasonKey === seasonKeyForYear(2026) && b.playerId === newlySigned.playerId)).toBe(false);
+  });
+
+  test('offseason payroll projects scheduled multi-year raises for upcoming season', () => {
+    const state = buildMinimalLeague(2026);
+    state.phase = 'options-extensions-fa';
+    const star = state.players.find((player) => player.teamId === state.userTeamId)!;
+    star.contract = {
+      ...star.contract,
+      salaryDollars: 45_000_000,
+      yearsRemaining: 3,
+      signedSeasonKey: seasonKeyForYear(2026),
+      salaryScheduleDollars: [45_000_000, 48_600_000, 52_488_000],
+    };
+    const otherSalaries = state.players
+      .filter((p) => p.teamId === state.userTeamId && p.playerId !== star.playerId)
+      .reduce((sum, p) => sum + p.contract.salaryDollars, 0);
+    expect(universeTeamPayrollDollars(state, state.userTeamId)).toBe(otherSalaries + 48_600_000);
   });
 });

@@ -1,10 +1,39 @@
 {
-  "help": { "format": "string", "verbose": "flag" },
-  "calibrate overall": { "output": "string", "format": "string", "verbose": "flag" },
-  "data validate": { "input": "string", "format": "string", "verbose": "flag" },
-  "data coverage": { "input": "string", "franchise": "string", "era": "string", "status": "string", "format": "string", "verbose": "flag" },
-  "data lineage-audit": { "input": "string", "verify-logos": "flag", "format": "string", "verbose": "flag" },
-  "data derive": { "player": "string", "season": "string", "franchise": "string", "format": "string", "verbose": "flag" },
+  "help": {
+    "format": "string",
+    "verbose": "flag"
+  },
+  "calibrate overall": {
+    "output": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "data validate": {
+    "input": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "data coverage": {
+    "input": "string",
+    "franchise": "string",
+    "era": "string",
+    "status": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "data lineage-audit": {
+    "input": "string",
+    "verify-logos": "flag",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "data derive": {
+    "player": "string",
+    "season": "string",
+    "franchise": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "havoc simulate": {
     "seed": "string",
     "picks": "string",
@@ -13,10 +42,27 @@
     "format": "string",
     "verbose": "flag"
   },
-  "havoc audit": { "input": "string", "manifest": "string", "format": "string", "verbose": "flag" },
-  "lab": { "format": "string", "verbose": "flag" },
-  "lab info": { "format": "string", "verbose": "flag" },
-  "lab smoke": { "only": "string", "jobs": "string", "timeout-ms": "string", "format": "string", "verbose": "flag" },
+  "havoc audit": {
+    "input": "string",
+    "manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab": {
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab info": {
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab smoke": {
+    "only": "string",
+    "jobs": "string",
+    "timeout-ms": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "lab progression": {
     "seed": "string",
     "years": "string",
@@ -33,7 +79,13 @@
     "format": "string",
     "verbose": "flag"
   },
-  "sim game": { "input": "string", "seed": "string", "profile": "string", "format": "string", "verbose": "flag" },
+  "sim game": {
+    "input": "string",
+    "seed": "string",
+    "profile": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "sim batch": {
     "seed": "string",
     "seed-from": "string",
@@ -45,7 +97,13 @@
     "format": "string",
     "verbose": "flag"
   },
-  "sim season": { "fixture": "string", "samples": "string", "profile": "string", "format": "string", "verbose": "flag" },
+  "sim season": {
+    "fixture": "string",
+    "samples": "string",
+    "profile": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "sim challenge": {
     "lineup": "string",
     "seed": "string",
@@ -74,9 +132,25 @@
     "format": "string",
     "verbose": "flag"
   },
-  "bracket audit": { "input": "string", "format": "string", "verbose": "flag" },
-  "classic audit": { "seed": "string", "samples": "string", "manifest": "string", "format": "string", "verbose": "flag" },
-  "sandbox audit": { "seed": "string", "samples": "string", "manifest": "string", "format": "string", "verbose": "flag" },
+  "bracket audit": {
+    "input": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "classic audit": {
+    "seed": "string",
+    "samples": "string",
+    "manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "sandbox audit": {
+    "seed": "string",
+    "samples": "string",
+    "manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "rewrite audit": {
     "seed": "string",
     "samples": "string",
@@ -85,9 +159,25 @@
     "format": "string",
     "verbose": "flag"
   },
-  "lab draft": { "class": "string", "seed": "string", "scouting-level": "string", "format": "string", "verbose": "flag" },
-  "lab trade": { "season": "string", "seed": "string", "format": "string", "verbose": "flag" },
-  "lab free-agency": { "season": "string", "seed": "string", "format": "string", "verbose": "flag" },
+  "lab draft": {
+    "class": "string",
+    "seed": "string",
+    "scouting-level": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab trade": {
+    "season": "string",
+    "seed": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab free-agency": {
+    "season": "string",
+    "seed": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "lab hot-seat": {
     "seed": "string",
     "years": "string",
@@ -191,7 +281,12 @@
     "format": "string",
     "verbose": "flag"
   },
-  "perf latency": { "run": "flag", "latency-path": "string", "format": "string", "verbose": "flag" },
+  "perf latency": {
+    "run": "flag",
+    "latency-path": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "perf harness": {
     "run": "flag",
     "verify-report": "string",
@@ -211,7 +306,12 @@
     "format": "string",
     "verbose": "flag"
   },
-  "replay": { "input": "string", "expected": "string", "format": "string", "verbose": "flag" },
+  "replay": {
+    "input": "string",
+    "expected": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "calibrate run": {
     "samples": "string",
     "seed-from": "string",
@@ -225,7 +325,13 @@
     "format": "string",
     "verbose": "flag"
   },
-  "calibrate sensitivity": { "samples": "string", "profile": "string", "era": "string", "format": "string", "verbose": "flag" },
+  "calibrate sensitivity": {
+    "samples": "string",
+    "profile": "string",
+    "era": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "calibrate ratings": {
     "player": "string",
     "report": "string",
@@ -254,7 +360,13 @@
     "format": "string",
     "verbose": "flag"
   },
-  "projection build": { "manifest": "string", "out": "string", "write": "flag", "format": "string", "verbose": "flag" },
+  "projection build": {
+    "manifest": "string",
+    "out": "string",
+    "write": "flag",
+    "format": "string",
+    "verbose": "flag"
+  },
   "projection calibrate-base": {
     "manifest": "string",
     "model": "string",
@@ -293,12 +405,39 @@
     "format": "string",
     "verbose": "flag"
   },
-  "import pools": { "pools": "string", "all": "flag", "no-assets": "flag", "workers": "string", "format": "string", "verbose": "flag" },
-  "import era-profile": { "era": "string", "format": "string", "verbose": "flag" },
-  "import full-court-health": { "profiles": "string", "evidence": "string", "format": "string", "verbose": "flag" },
-  "import rewrite-catalog": { "format": "string", "verbose": "flag" },
-  "import manifest": { "format": "string", "verbose": "flag" },
-  "import freeze": { "report": "string", "era": "string", "format": "string", "verbose": "flag" },
+  "import pools": {
+    "pools": "string",
+    "all": "flag",
+    "no-assets": "flag",
+    "workers": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "import era-profile": {
+    "era": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "import full-court-health": {
+    "profiles": "string",
+    "evidence": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "import rewrite-catalog": {
+    "format": "string",
+    "verbose": "flag"
+  },
+  "import manifest": {
+    "format": "string",
+    "verbose": "flag"
+  },
+  "import freeze": {
+    "report": "string",
+    "era": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "import run-all": {
     "seasons": "string",
     "include-schedule": "flag",

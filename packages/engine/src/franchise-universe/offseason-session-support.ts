@@ -26,7 +26,13 @@ import { birdRightsCapHoldDollarsFor, waveForOverall } from '../offseason/market
 import { computeUniverseStandings } from './projections.ts';
 import { universeOffseasonSeed } from './seeds.ts';
 import { deadMoneyDueThisSeason, rosterSlotOf } from './roster.ts';
-import { activeHardCapLockForTeam, applyActiveFrozenPickToCapSheet, applyHardCapLockToCapSheet } from './hard-cap.ts';
+import {
+  activeHardCapLockForTeam,
+  applyActiveFrozenPickToCapSheet,
+  applyHardCapLockToCapSheet,
+  contractSalaryForCapSeason,
+  universeTargetCapSeasonKey,
+} from './hard-cap.ts';
 import { clamp, compareIds } from './util.ts';
 
 export function _standardSlotCountFor(state: UniverseState, teamId: string): number {
@@ -162,8 +168,10 @@ export function _usedToolsForTeam(session: UniverseOffseasonState, teamId: strin
 
 export function _payscaleForTeam(state: UniverseState, session: UniverseOffseasonState, teamId: string) {
   const roster = state.players.filter((player) => player.teamId === teamId);
+  const targetSeasonKey = universeTargetCapSeasonKey(state);
   const deadMoneyDollars = deadMoneyDueThisSeason(state, teamId);
-  const payrollDollars = roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0) + deadMoneyDollars;
+  const payrollDollars =
+    roster.reduce((sum, player) => sum + contractSalaryForCapSeason(player, targetSeasonKey, state.seasonKey), 0) + deadMoneyDollars;
   const signedPlayerIds = new Set(session.signings.map((signing) => signing.playerId));
   const unsignedBirdFas = session.freeAgents.filter(
     (fa) => fa.incumbentTeamId === teamId && fa.birdRights && !signedPlayerIds.has(fa.player.playerId),

@@ -159,11 +159,12 @@
     </header>
 
     {#if watchlist.length === 0}
-      <p class="hs-prog-empty">
-        No obvious risks — no career-ending injuries, aging veterans, or breakout candidates with real headroom.
-      </p>
+      <p class="hs-prog-empty">No obvious risks — no career-ending injuries, aging veterans, or breakout candidates with real headroom.</p>
     {:else}
-      <div class="hs-prog-watch-cols" data-cols={Number(riskEntries.length > 0) + Number(breakoutEntries.length > 0) + Number(veteranEntries.length > 0)}>
+      <div
+        class="hs-prog-watch-cols"
+        data-cols={Number(riskEntries.length > 0) + Number(breakoutEntries.length > 0) + Number(veteranEntries.length > 0)}
+      >
         {#if riskEntries.length > 0}
           <section class="hs-prog-group" data-tone="bad" aria-label="Decline and retirement risk">
             <header class="hs-prog-group-head">

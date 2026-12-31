@@ -141,7 +141,7 @@ describe('hot seat sign-and-trade hard cap accounting', () => {
         teamId: state.userTeamId,
         playerId: playerIdSchema.parse('snt-test-buyout-player'),
         displayName: 'Dead Money',
-        seasonKey: state.seasonKey,
+        seasonKey: seasonKeyForYear(laterSeasonYear + 1),
         slot: null,
         negotiated: false,
         remainingGuaranteedDollars: deadMoney,

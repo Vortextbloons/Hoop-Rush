@@ -203,20 +203,25 @@ describe('Full Court game report', () => {
   });
 
   it('computes netRatingPer100 as true ORtg minus DRtg from independent possession counts', () => {
-    const { result, tape } = simulateRecordedFullCourtGame(
-      fullCourtTestInput({
-        seed: 'ortg-drtg',
-        homeRoster: fullCourtTestRoster('ortg-home', 10),
-        awayRoster: fullCourtTestRoster('ortg-away', 10),
-      }),
-      ctx,
-    );
-    const report = asPlayed(buildFullCourtGameReport({ kind: 'played', gameId: 'fc-ortg-drtg', userSide: 'home', result, tape }));
-    const asymmetric = report.lineupRows.find(
-      (row) => row.offensivePossessions > 0 && row.defensivePossessions > 0 && row.offensivePossessions !== row.defensivePossessions,
-    );
-    expect(asymmetric).toBeDefined();
-    if (asymmetric === undefined) return;
+    const homeRoster = fullCourtTestRoster('ortg-home', 10);
+    const awayRoster = fullCourtTestRoster('ortg-away', 10);
+    let checked: { readonly row: NonNullable<ReturnType<typeof asPlayed>['lineupRows'][number]> } | null = null;
+    for (let attempt = 0; attempt < 20 && checked === null; attempt += 1) {
+      const { result, tape } = simulateRecordedFullCourtGame(
+        fullCourtTestInput({ seed: `ortg-drtg-${String(attempt)}`, homeRoster, awayRoster }),
+        ctx,
+      );
+      const report = asPlayed(
+        buildFullCourtGameReport({ kind: 'played', gameId: `fc-ortg-drtg-${String(attempt)}`, userSide: 'home', result, tape }),
+      );
+      const asymmetric = report.lineupRows.find(
+        (row) => row.offensivePossessions > 0 && row.defensivePossessions > 0 && row.offensivePossessions !== row.defensivePossessions,
+      );
+      if (asymmetric !== undefined) checked = { row: asymmetric };
+    }
+    expect(checked).not.toBeNull();
+    if (checked === null) return;
+    const asymmetric = checked.row;
     const expectedOrtgMinusDrtg =
       Math.round(
         (asymmetric.pointsFor / asymmetric.offensivePossessions - asymmetric.pointsAgainst / asymmetric.defensivePossessions) * 1000,
