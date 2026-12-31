@@ -276,7 +276,6 @@ export function deadlineStatusOf(state: HotSeatState): {
 }
 
 export type HotSeatOffseasonPrimaryAction =
-  | { readonly kind: 'review-live-offers'; readonly count: number }
   | { readonly kind: 'continue-to-progression' }
   | { readonly kind: 'open-offseason' }
   | { readonly kind: 'start-offseason' }
@@ -285,12 +284,11 @@ export type HotSeatOffseasonPrimaryAction =
 export function offseasonPrimaryActionOf(input: {
   readonly offseasonCompleted: boolean;
   readonly offseasonStarted: boolean;
-  readonly liveOfferCount: number;
   readonly inOffseasonView: boolean;
 }): HotSeatOffseasonPrimaryAction {
-  if (input.liveOfferCount > 0) {
-    return { kind: 'review-live-offers', count: input.liveOfferCount };
-  }
+  // Live rival offers never become the primary action: they are optional
+  // opportunities the player can review from the alert/deck, ignore, or let
+  // lapse by continuing — never a gate they must decline their way through.
   if (input.offseasonCompleted) return { kind: 'continue-to-progression' };
   if (!input.inOffseasonView) return { kind: 'open-offseason' };
   if (!input.offseasonStarted) return { kind: 'start-offseason' };

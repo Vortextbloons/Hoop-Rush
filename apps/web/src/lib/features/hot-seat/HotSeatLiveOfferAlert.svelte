@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { HotSeatState, PlayerId } from '@hoop-rush/data-contracts';
-  import { ArrowLeftRight, ArrowRight, Clock } from '@lucide/svelte';
+  import { ArrowLeftRight, ArrowRight, Clock, X } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import IconButton from '#lib/components/ui/IconButton.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
   import {
@@ -25,7 +26,22 @@
   // Real inbox offers only (engine-owned expiry/ownership). Derived market
   // pitches from the trade block carry no clock and never alert here.
   const liveOffers = $derived(liveHotSeatIncomingOffers(run));
-  const soonest = $derived(liveOffers[0] ?? null);
+  // Dismissing parks this exact set of offers: the banner stays gone until
+  // a genuinely new offer lands (its id is not in the dismissed set). The
+  // offers themselves stay live in the inbox either way.
+  let dismissedOfferIds = $state<ReadonlySet<string>>(new Set());
+  const alertVisible = $derived(
+    liveOffers.length > 0 &&
+      liveOffers.some((offer) => !dismissedOfferIds.has(offer.offerId)),
+  );
+  const soonest = $derived(alertVisible ? (liveOffers[0] ?? null) : null);
+
+  function dismissAlert(): void {
+    dismissedOfferIds = new Set([
+      ...dismissedOfferIds,
+      ...liveOffers.map((offer) => offer.offerId),
+    ]);
+  }
   const playerById = $derived(
     new Map((run.players ?? []).map((player) => [player.playerId, player])),
   );
@@ -105,20 +121,30 @@
         {#if liveOffers.length > 1}
           <p class="live-offer-note">
             <span class="live-offer-more">
-              +{String(liveOffers.length - 1)} more live in the Trade Room.
+              +{String(liveOffers.length - 1)} more waiting — review them together, ignore
+              them, or let them lapse. Nothing here blocks you.
             </span>
           </p>
         {/if}
       </div>
     </div>
-    <Button
-      tone="primary"
-      size="sm"
-      class="live-offer-cta"
-      onclick={() => controller.openTradeOffers()}
-    >
-      Review live offers <ArrowRight size={14} aria-hidden="true" />
-    </Button>
+    <div class="live-offer-actions">
+      <Button
+        tone="primary"
+        size="sm"
+        class="live-offer-cta"
+        onclick={() => controller.openIncomingOffers()}
+      >
+        Review live offers <ArrowRight size={14} aria-hidden="true" />
+      </Button>
+      <IconButton
+        label="Dismiss live offer alert — offers stay in your inbox"
+        title="Dismiss — offers stay in your inbox"
+        onclick={dismissAlert}
+      >
+        <X size={16} aria-hidden="true" />
+      </IconButton>
+    </div>
   </section>
 {/if}
 
@@ -241,6 +267,13 @@
     font-weight: 700;
   }
 
+  .live-offer-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
   .live-offer-alert :global(.live-offer-cta) {
     flex: none;
   }
@@ -250,8 +283,12 @@
       padding: 0.75rem 0.85rem;
     }
 
-    .live-offer-alert :global(.live-offer-cta) {
+    .live-offer-actions {
       width: 100%;
+    }
+
+    .live-offer-alert :global(.live-offer-cta) {
+      flex: 1 1 auto;
     }
   }
 

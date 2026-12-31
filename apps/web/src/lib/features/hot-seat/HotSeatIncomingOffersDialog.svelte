@@ -41,6 +41,7 @@
     cycleLocked = false,
     onAccept,
     onDecline,
+    onDeclineAll = undefined,
     onEdit,
     onRefresh,
   }: {
@@ -56,6 +57,8 @@
     cycleLocked?: boolean;
     onAccept: (view: IncomingOfferView) => void;
     onDecline: (view: IncomingOfferView) => void;
+    /** One-sweep decline of every live offer (single offers keep the card button). */
+    onDeclineAll?: (() => void) | undefined;
     onEdit: (view: IncomingOfferView) => void;
     onRefresh: () => void;
   } = $props();
@@ -91,7 +94,7 @@
   closeLabel="Close incoming offers"
   kicker="Incoming offers"
   {title}
-  description="Rival offers and market pitches. Cycle through them, accept one, decline live offers, or open one in the trade builder."
+  description="Rival offers and market pitches. Cycle through them, accept one, decline live offers, or open one in the trade builder. Closing this is fine too — unanswered offers lapse on their own."
   showBadge={offers.length > 1}
   {viewState}
   items={offers}
@@ -153,4 +156,35 @@
       onDecline={view.source === 'live' ? () => onDecline(view) : undefined}
     />
   {/snippet}
+
+  {#snippet after()}
+    {#if onDeclineAll !== undefined && liveCount > 1}
+      <div class="incoming-decline-all">
+        <Button
+          size="sm"
+          tone="ghost"
+          disabled={acceptDisabled || cycleLocked}
+          onclick={() => onDeclineAll?.()}
+        >
+          Decline all {String(liveCount)} live offers
+        </Button>
+        <span class="incoming-decline-all-note">Market pitches stay untouched.</span>
+      </div>
+    {/if}
+  {/snippet}
 </HotSeatOfferDeckDialog>
+
+<style>
+  .incoming-decline-all {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+    margin-top: 0.65rem;
+  }
+
+  .incoming-decline-all-note {
+    color: var(--hs-muted, #a8b0be);
+    font-size: 0.76rem;
+  }
+</style>

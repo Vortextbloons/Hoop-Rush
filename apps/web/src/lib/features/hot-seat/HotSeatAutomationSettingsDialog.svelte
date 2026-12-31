@@ -370,8 +370,10 @@
           <span class="automation-row-copy">
             <strong>Pause sim for live offers</strong>
             <span>
-              Off: sim batches keep rolling while rival offers sit in the Trade Room and their
-              clocks tick.
+              On: a fresh rival offer pauses the current sim batch (and holds the offseason
+              close) so you see it — you can always keep going without answering; unanswered
+              offers lapse on their own. Off: sim batches keep rolling while offers sit in the
+              inbox and their clocks tick.
             </span>
           </span>
           <TogglePill

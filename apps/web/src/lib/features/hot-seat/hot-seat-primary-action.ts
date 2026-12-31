@@ -6,7 +6,6 @@ import {
   regularSeasonPacingOf,
 } from '@hoop-rush/engine';
 import type { HotSeatController } from './hot-seat-controller.svelte.js';
-import { liveHotSeatIncomingOffers } from './hot-seat-trade.js';
 
 export interface HotSeatPrimaryAction {
   readonly label: string;
@@ -89,23 +88,10 @@ export function primaryActionFor(
       const action = offseasonPrimaryActionOf({
         offseasonCompleted: run.offseason?.completed === true,
         offseasonStarted: run.offseason !== null,
-        liveOfferCount: hotSeatAutomationSettingsOf(run).pauseOnLiveOffer
-          ? liveHotSeatIncomingOffers(run).length
-          : 0,
         inOffseasonView:
           controller.activeTab === 'office' && controller.frontOfficeSection === 'transition',
       });
       switch (action.kind) {
-        case 'review-live-offers':
-          return {
-            label:
-              action.count === 1
-                ? 'Review live offer'
-                : `Review ${String(action.count)} live offers`,
-            run: () => {
-              controller.openTradeOffers();
-            },
-          };
         case 'continue-to-progression':
           return {
             label: 'Continue to progression',

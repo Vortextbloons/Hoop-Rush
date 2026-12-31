@@ -33,7 +33,9 @@ import { measurePerf, startPerfTimer } from '#lib/perf/franchise-perf.js';
 import { createBrowserHotSeatSession } from './hot-seat-session.js';
 import type { BrowserHotSeatSession } from './hot-seat-session.js';
 import {
+  assetShortLabel,
   canOpenFrozenReport,
+  deadlineStatusOf,
   friendlyErrorMessage,
   scenarioMetaOf,
 } from './hot-seat-presentation.js';
@@ -73,6 +75,11 @@ export class HotSeatController {
   private consumedTradeViewRequest = 0;
   private pendingTradePartnerId: string | null = null;
   private consumedTradePartnerRequest = 0;
+  private shopFetchToken = 0;
+  private pendingTradeProposal: {
+    readonly proposal: TradeProposal;
+    readonly offerId: string | null;
+  } | null = null;
 
   private isDisposed(): boolean {
     return this.disposed;
@@ -104,6 +111,22 @@ export class HotSeatController {
   tradePartnerRequest = $state(0);
   /** Monotonic request for the Trade Room to shop a specific player or draft asset. */
   shopTargetRequest = $state(0);
+  /**
+   * Offer popups are hub-level (HotSeatTradePopups): clicking Shop/Review
+   * anywhere outside the Trade Room opens the deck in place over the
+   * current screen instead of teleporting into Front Office > Trade.
+   * Only an explicit "edit in builder" navigates (openTradeProposal).
+   */
+  incomingOffersOpen = $state(false);
+  shopDialogOpen = $state(false);
+  shopOffers = $state.raw<readonly TradeOffer[] | null>(null);
+  shopOffersRevision = $state(-1);
+  shopBusy = $state(false);
+  shopError = $state<string | null>(null);
+  shoppedLabel = $state('');
+  shopTarget = $state.raw<HotSeatTradeShopTarget | null>(null);
+  /** Monotonic request for the Trade Room to load a proposal into its builder. */
+  tradeProposalRequest = $state(0);
   playback = $state.raw<HotSeatPlaybackRequest | null>(null);
 
   run = $state.raw<HotSeatState | null>(null);
@@ -530,13 +553,20 @@ export class HotSeatController {
     void this.loadVisibleQueries();
   }
 
-  /** Route straight to the Trade Room and pop open the incoming offers deck. */
+  /** Opens the incoming-offers deck in place over the current screen. */
+  openIncomingOffers(): void {
+    this.incomingOffersOpen = true;
+    void this.ensureTradeBlock();
+  }
+
+  setIncomingOffersOpen(open: boolean): void {
+    this.incomingOffersOpen = open;
+    if (open) void this.ensureTradeBlock();
+  }
+
+  /** Legacy alias: reviewing offers no longer routes into the Trade Room. */
   openTradeOffers(): void {
-    this.tradeViewRequest += 1;
-    this.activeTab = 'office';
-    this.frontOfficeSection = 'trade';
-    this.error = null;
-    void this.loadVisibleQueries();
+    this.openIncomingOffers();
   }
 
   /** Whether a Trade Room deep link is still waiting to be consumed. */
@@ -544,7 +574,8 @@ export class HotSeatController {
     return (
       this.tradeViewRequest > this.consumedTradeViewRequest ||
       this.tradePartnerRequest > this.consumedTradePartnerRequest ||
-      this.pendingShopTarget !== null
+      this.pendingShopTarget !== null ||
+      this.pendingTradeProposal !== null
     );
   }
 
@@ -561,13 +592,121 @@ export class HotSeatController {
     return false;
   }
 
+  /**
+   * Shops a player/pick from anywhere (roster, assets): the offers popup
+   * opens in place via HotSeatTradePopups consuming this request — the
+   * player is not yanked into the Trade Room, and nothing trades until
+   * they accept an offer in the deck (which still asks to confirm).
+   */
   openShopTarget(target: HotSeatTradeShopTarget): void {
     this.pendingShopTarget = target;
     this.shopTargetRequest += 1;
+  }
+
+  setShopDialogOpen(open: boolean): void {
+    this.shopDialogOpen = open;
+  }
+
+  /** Opens the shop-offers deck for `target` and fetches rival offers. */
+  async openShopOffersFor(target: HotSeatTradeShopTarget): Promise<void> {
+    const state = this.run;
+    if (state === null || this.isDisposed() || !deadlineStatusOf(state).open) return;
+    const token = ++this.shopFetchToken;
+    this.shopTarget = target;
+    this.shopBusy = true;
+    this.shopError = null;
+    this.shoppedLabel =
+      target.kind === 'player'
+        ? (state.players.find((player) => player.playerId === target.playerId)?.displayName ??
+          target.playerId)
+        : (() => {
+            const asset = state.draftAssets.find((entry) => entry.pickId === target.assetId);
+            if (asset === undefined) return target.assetId;
+            const abbr =
+              state.teams.find((team) => team.teamId === asset.ownerTeamId)?.abbreviation ?? '';
+            return assetShortLabel(asset, () => abbr);
+          })();
+    this.shopDialogOpen = true;
+    try {
+      const offers = await this.shopTrade(target, 5);
+      if (token !== this.shopFetchToken || this.isDisposed()) return;
+      if (offers !== null) {
+        this.shopOffers = offers;
+        this.shopOffersRevision = this.run?.revision ?? -1;
+      }
+    } catch (cause) {
+      if (token !== this.shopFetchToken || this.isDisposed()) return;
+      this.shopError = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      if (token === this.shopFetchToken && !this.isDisposed()) {
+        this.shopBusy = false;
+      }
+    }
+  }
+
+  retryShopOffers(): void {
+    if (this.shopTarget !== null) void this.openShopOffersFor(this.shopTarget);
+  }
+
+  resetShopResults(): void {
+    this.shopFetchToken += 1;
+    this.shopBusy = false;
+    this.shopOffers = null;
+    this.shopError = null;
+  }
+
+  /**
+   * The one trade entry point that DOES navigate: an explicit "edit in
+   * builder" from an offer deck loads the proposal into the Trade Room.
+   */
+  openTradeProposal(proposal: TradeProposal, offerId: string | null = null): void {
+    this.pendingTradeProposal = { proposal, offerId };
+    this.tradeProposalRequest += 1;
+    this.incomingOffersOpen = false;
+    this.shopDialogOpen = false;
     this.activeTab = 'office';
     this.frontOfficeSection = 'trade';
     this.error = null;
     void this.loadVisibleQueries();
+  }
+
+  consumePendingTradeProposal(): {
+    readonly proposal: TradeProposal;
+    readonly offerId: string | null;
+  } | null {
+    const pending = this.pendingTradeProposal;
+    this.pendingTradeProposal = null;
+    return pending;
+  }
+
+  /**
+   * Declines every live offer in one sweep — the alternative to confirming
+   * each one individually or ignoring them until their clocks lapse.
+   * Returns how many were declined; failures are reported by dispatch.
+   */
+  async declineAllLiveOffers(offerIds: readonly string[]): Promise<number> {
+    if (this.isDisposed() || this.busy || offerIds.length === 0) return 0;
+    let declined = 0;
+    for (const [index, offerId] of offerIds.entries()) {
+      const ok = await this.dispatch(
+        { type: 'respond-hot-seat-incoming-offer', offerId, action: 'decline' },
+        {
+          busyLabel:
+            offerIds.length === 1
+              ? 'Declining live offer…'
+              : `Declining live offers (${String(index + 1)}/${String(offerIds.length)})…`,
+          fromBatch: true,
+        },
+      );
+      if (ok) declined += 1;
+    }
+    if (declined > 0 && !this.isDisposed()) {
+      this.showNotice({
+        tone: 'positive',
+        text: `Declined ${String(declined)} live offer${declined === 1 ? '' : 's'}. Rivals may call again when the market moves.`,
+      });
+    }
+    return declined;
   }
 
   /** Opens the Trade Room builder with `teamId` preselected as the partner. */

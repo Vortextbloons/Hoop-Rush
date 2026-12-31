@@ -202,8 +202,7 @@ function volumePenaltiesFor(input: {
   // rescale them so the unit's baselines sum to the era team total. Anchored
   // demands are already absolute historical attempts/36 and stay as-is.
   const demandTotal = input.demands.reduce((sum, demand) => sum + demand.attemptsPer36, 0);
-  const fallbackScale =
-    demandTotal > 0 ? input.teamFgaPer36 / demandTotal : 1;
+  const fallbackScale = demandTotal > 0 ? input.teamFgaPer36 / demandTotal : 1;
   const penalties = new Map<string, number>();
   input.players.forEach((player, index) => {
     const demand = input.demands[index];

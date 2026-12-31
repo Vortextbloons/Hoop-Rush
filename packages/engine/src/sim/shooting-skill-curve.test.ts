@@ -88,6 +88,16 @@ describe('nonlinear shooting skill', () => {
     expect(weakSkill).toBeLessThan(0);
   });
 
+  it('subtracts the excess-volume penalty from make probability', () => {
+    const shooter = shooterWith(75);
+    const ordinary = makeProbability(shooter, defender, profile, 'rim', 'pickAndRoll', 12, prep);
+    const penalized = makeProbability(shooter, defender, profile, 'rim', 'pickAndRoll', 12, {
+      ...prep,
+      volumePenalty: 0.05,
+    });
+    expect(ordinary - penalized).toBeCloseTo(0.05, 10);
+  });
+
   it('still produces valid probabilities for players without anchors or reconstruction', () => {
     const bare = shooterWith(70);
     const p = makeProbability(bare, defender, profile, 'rim', 'pickAndRoll', 12, prep);

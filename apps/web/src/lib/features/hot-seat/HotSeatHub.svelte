@@ -13,6 +13,7 @@
   import HotSeatOverview from './HotSeatOverview.svelte';
   import HotSeatShellHeader from './HotSeatShellHeader.svelte';
   import HotSeatTeam from './HotSeatTeam.svelte';
+  import HotSeatTradePopups from './HotSeatTradePopups.svelte';
   import HotSeatWireDrawer from './HotSeatWireDrawer.svelte';
   import type { HistorySection, LeagueSection } from './hot-seat-league.js';
   import { useHotSeatController } from './hot-seat-context.js';
@@ -160,6 +161,7 @@
 </div>
 
 <HotSeatWireDrawer />
+<HotSeatTradePopups {run} />
 <HotSeatDraftPickTheater {run} />
 <HotSeatAutomationSettingsDialog
   {run}

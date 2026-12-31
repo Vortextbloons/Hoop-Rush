@@ -6,7 +6,8 @@ import { contestPenalty } from './shooting.ts';
 import { createRng } from './rng.ts';
 import { pickAction, pickShot } from './usage.ts';
 import { projectExpectedLedger } from '../projection/expected-ledger.ts';
-import { playerVersionId } from '@hoop-rush/data-contracts';
+import { playerIdSchema, playerVersionId } from '@hoop-rush/data-contracts';
+import { shotVolumePenalty } from './offense.ts';
 
 function required<T>(value: T | undefined): T {
   if (value === undefined) throw new Error('Missing offensive fixture value');
@@ -249,4 +250,77 @@ it('moving a slow center to SF reduces his rim coverage and perimeter contest st
   expect(atWing.zonePrep.get(atWing.keyOf(center))?.threePointTarget).toEqual(
     atCenter.zonePrep.get(atCenter.keyOf(center))?.threePointTarget,
   );
+});
+
+describe('volume efficiency tuner', () => {
+  it('penalizes only usage above the established baseline, with a cap', () => {
+    const tuner = { baselineAtt36: 20, teamFgaPer36: 60 };
+    expect(shotVolumePenalty({ ...tuner, projectedAtt36: 20 })).toBe(0);
+    expect(shotVolumePenalty({ ...tuner, projectedAtt36: 26 })).toBeCloseTo(0.035, 10);
+    expect(
+      shotVolumePenalty({ baselineAtt36: 10, projectedAtt36: 80, teamFgaPer36: 60 }),
+    ).toBeCloseTo(0.09, 10);
+  });
+
+  function demandTeam(starAtt36: number, mateAtt36: number) {
+    const base = buildLegalSimulationTeam();
+    const template = required(base.players[0]);
+    const players = base.players.map((player, index) => {
+      const clone = structuredClone(template);
+      clone.playerId = playerIdSchema.parse(`p-volume-${String(index)}`);
+      clone.positions = [...player.positions];
+      clone.playerVersionId = undefined;
+      const att36 = index === 1 ? starAtt36 : mateAtt36;
+      clone.offensiveLoad = {
+        attemptsPer36: att36,
+        observedAttemptsPer36: att36,
+        source: 'observed-attempts',
+        confidence: 1,
+      };
+      return clone;
+    });
+    return { ...base, players };
+  }
+
+  it('charges no penalty at established roles and a real one when forced above', () => {
+    const profile = buildGameSimulationInput().profile;
+    const balanced = prepareTeam(demandTeam(14, 14), profile);
+    for (const penalty of balanced.volumePenalty.values()) {
+      expect(penalty).toBeLessThan(0.01);
+    }
+    const team = demandTeam(24, 6);
+    const forcedTeam = prepareTeam(team, profile);
+    const starPenalty = required(
+      forcedTeam.volumePenalty.get(forcedTeam.keyOf(required(team.players[1]))),
+    );
+    expect(starPenalty).toBeGreaterThan(0.03);
+    const matePenalty = required(
+      forcedTeam.volumePenalty.get(forcedTeam.keyOf(required(team.players[0]))),
+    );
+    expect(matePenalty).toBeLessThan(0.01);
+  });
+
+  it('flows through the expected ledger true-shooting projection', () => {
+    const profile = buildGameSimulationInput().profile;
+    const team = demandTeam(24, 6);
+    const prep = prepareTeam(team, profile);
+    const opponent = buildLegalSimulationTeam();
+    const opponentPrep = prepareTeam(opponent, profile);
+    const starIndex = 1;
+    const starTs = (candidate: typeof prep) => {
+      const { offense } = projectExpectedLedger({
+        team,
+        prep: candidate,
+        opponent,
+        opponentPrep,
+        profile,
+      });
+      const star = required(offense.players[starIndex]);
+      return (
+        star.expectedPoints / (2 * (star.expectedShots + 0.44 * star.expectedFreeThrowAttempts))
+      );
+    };
+    const unpenalized = { ...prep, volumePenalty: new Map<string, number>() };
+    expect(starTs(prep)).toBeLessThan(starTs(unpenalized) - 0.01);
+  });
 });

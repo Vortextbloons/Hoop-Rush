@@ -104,7 +104,9 @@
           Decline
         </Button>
       {/if}
-      <Button size="sm" tone="secondary" onclick={onEdit}>Edit in builder</Button>
+      <Button size="sm" tone="secondary" class="trade-offer-edit" onclick={onEdit}>
+        Edit in builder
+      </Button>
       <Button
         size="sm"
         tone="primary"
@@ -207,10 +209,15 @@
     gap: 0.35rem;
   }
 
+  /* The Card footer is itself a flex row, so this div must claim the full
+     row — otherwise it shrink-wraps to the buttons and every alignment /
+     grid rule below silently does nothing (buttons stranded left). */
   .trade-offer-actions {
     display: flex;
+    flex: 1 1 100%;
     flex-wrap: wrap;
     gap: 0.45rem;
+    width: 100%;
     min-width: 0;
   }
 
@@ -241,6 +248,9 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .trade-offer-accept-reason {
+      grid-column: 1 / -1;
+    }
     :global(.trade-offer[data-variant='shop']) .trade-offer-actions {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -263,12 +273,20 @@
       padding: 1rem;
     }
 
+    /* Decline anchors the left edge; Edit + Accept anchor the right with
+       the primary at the edge (shop offers have no Decline, so the pair
+       simply sits right). */
     .trade-offer-actions {
-      justify-content: flex-end;
+      justify-content: flex-start;
+    }
+
+    .trade-offer-actions :global(.trade-offer-edit) {
+      margin-left: auto;
     }
 
     .trade-offer-actions :global(.ui-btn) {
       flex: 0 0 auto;
+      min-height: 2.75rem;
     }
   }
 

@@ -40,8 +40,6 @@
   import HotSeatTradeAssetPicker from './HotSeatTradeAssetPicker.svelte';
   import HotSeatTradeBoard from './HotSeatTradeBoard.svelte';
   import HotSeatTradePartnerPicker from './HotSeatTradePartnerPicker.svelte';
-  import HotSeatShopOffersDialog from './HotSeatShopOffersDialog.svelte';
-  import HotSeatIncomingOffersDialog from './HotSeatIncomingOffersDialog.svelte';
   import HotSeatTradeConfirmDialog from './HotSeatTradeConfirmDialog.svelte';
   import HotSeatTradeCountersDialog from './HotSeatTradeCountersDialog.svelte';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
@@ -59,7 +57,6 @@
   import {
     toggleTradePieceId,
     tradeBlockTagLabel,
-    tradeProposalLines,
     type HotSeatTradeRoomView,
     type TradeBlockerView,
   } from './hot-seat-trade.js';
@@ -80,31 +77,27 @@
 
   const controller = useHotSeatController();
 
-  function takeTradeViewRequest(): boolean {
-    if (typeof controller.consumeTradeViewRequest === 'function') {
-      return controller.consumeTradeViewRequest();
-    }
-    const request = controller.tradeViewRequest ?? 0;
-    if (request > consumedTradeViewRequest) {
-      consumedTradeViewRequest = request;
-      return true;
-    }
-    return false;
-  }
-  let consumedTradeViewRequest = 0;
-  const pendingTradeViewRequest = takeTradeViewRequest();
   let internalView = $state<HotSeatTradeRoomView>(viewProp ?? 'builder');
   const view = $derived(viewProp ?? internalView);
-  let incomingDialogOpen = $state(pendingTradeViewRequest);
 
   function setView(next: HotSeatTradeRoomView): void {
     internalView = next;
     onViewChange?.(next);
   }
 
+  // "Edit in builder" from a hub-level offer popup: the one trade action
+  // that navigates here, loading the accepted-for-editing proposal.
+  function handlePendingTradeProposal(): void {
+    if (typeof controller.consumePendingTradeProposal !== 'function') return;
+    const pending = controller.consumePendingTradeProposal();
+    if (pending !== null) loadProposalIntoBuilder(pending.proposal, pending.offerId);
+  }
+
+  onMount(handlePendingTradeProposal);
+
   $effect(() => {
-    void controller.tradeViewRequest;
-    if (takeTradeViewRequest()) incomingDialogOpen = true;
+    void controller.tradeProposalRequest;
+    handlePendingTradeProposal();
   });
 
   $effect(() => {
@@ -118,15 +111,10 @@
     }
   });
 
-  // Shop state
+  // Shop picker state (offers/busy/error live on the controller so the
+  // hub-level popups and this tab share one fetch).
   let shopKind = $state<'player' | 'draft-asset'>('player');
   let shopTargetId = $state('');
-  let shopOffers = $state.raw<readonly TradeOffer[] | null>(null);
-  let shopOffersRevision = $state(-1);
-  let shopBusy = $state(false);
-  let shopError = $state<string | null>(null);
-  let shoppedLabel = $state('');
-  let shopDialogOpen = $state(false);
 
   // Builder state
   let partnerId = $state<string>('');
@@ -235,10 +223,6 @@
     currentEval,
     currentShopOffers,
     sortedShopOffers,
-    shopOfferViews,
-    shopDeckKey,
-    sortedIncomingOffers,
-    incomingOfferViews,
     incomingOfferTotal,
     shopDisabledReason,
     verdict,
@@ -263,9 +247,9 @@
       thirdAssetIds,
       shopKind,
       shopTargetId,
-      shopOffers,
-      shopOffersRevision,
-      shoppedLabel,
+      shopOffers: controller.shopOffers,
+      shopOffersRevision: controller.shopOffersRevision,
+      shoppedLabel: controller.shoppedLabel,
       evaluation,
       evalKey,
       evalBusy,
@@ -275,7 +259,6 @@
 
   let evalTimer: ReturnType<typeof setTimeout> | null = null;
   let evalRequestToken = 0;
-  let shopRequestToken = 0;
   let countersRequestToken = 0;
   let lastAutoEvalKey = '';
 
@@ -312,15 +295,13 @@
   }
 
   function openShopDialog(target: HotSeatTradeShopTarget): void {
-    if (!deadline.open) return;
-    shopDialogOpen = true;
-    void runShopForTarget(target);
+    void controller.openShopOffersFor(target);
   }
 
   function openPulseAction(): void {
     if (marketPulse === null) return;
     if (marketPulse.kind === 'live-offer') {
-      incomingDialogOpen = true;
+      controller.openIncomingOffers();
     } else if (marketPulse.kind === 'rumor') {
       if (marketPulse.involvesUser && marketPulse.rumor.proposal !== null) {
         loadProposalIntoBuilder(marketPulse.rumor.proposal);
@@ -470,8 +451,8 @@
     const otherSide = otherSides[0];
     const thirdSide = otherSides[1];
     if (userSide === undefined || otherSide === undefined) return;
-    shopDialogOpen = false;
-    incomingDialogOpen = false;
+    controller.setShopDialogOpen(false);
+    controller.setIncomingOffersOpen(false);
     countersDialogOpen = false;
     resetReviewState();
     partnerId = otherSide.teamId;
@@ -495,34 +476,7 @@
   }
 
   function resetShopResults(): void {
-    shopRequestToken += 1;
-    shopBusy = false;
-    shopOffers = null;
-    shopError = null;
-  }
-
-  async function runShopForTarget(target: HotSeatTradeShopTarget): Promise<void> {
-    if (!deadline.open) return;
-    const token = ++shopRequestToken;
-    shopBusy = true;
-    shopError = null;
-    shoppedLabel =
-      target.kind === 'player' ? nameOfPlayer(target.playerId) : labelOfAsset(target.assetId);
-    try {
-      const offers = await controller.shopTrade(target, 5);
-      if (token !== shopRequestToken) return;
-      if (offers !== null) {
-        shopOffers = offers;
-        shopOffersRevision = run.revision;
-      }
-    } catch (cause) {
-      if (token !== shopRequestToken) return;
-      shopError = cause instanceof Error ? cause.message : String(cause);
-    } finally {
-      if (token === shopRequestToken) {
-        shopBusy = false;
-      }
-    }
+    controller.resetShopResults();
   }
 
   async function runShop(): Promise<void> {
@@ -533,23 +487,6 @@
         : { kind: 'draft-asset', assetId: effectiveShopTargetId };
     openShopDialog(target);
   }
-
-  function handlePendingShopTarget(): void {
-    const target = controller.consumePendingShopTarget();
-    if (target === null) return;
-    setView('shop');
-    shopKind = target.kind;
-    shopTargetId = target.kind === 'player' ? target.playerId : target.assetId;
-    resetShopResults();
-    if (deadline.open) openShopDialog(target);
-  }
-
-  onMount(handlePendingShopTarget);
-
-  $effect(() => {
-    void controller.shopTargetRequest;
-    handlePendingShopTarget();
-  });
 
   async function runEvaluate(force = false): Promise<void> {
     if (!hasCompleteSides || activeProposal === null) return;
@@ -614,25 +551,6 @@
     openCountersDialog();
   }
 
-  function requestExecuteOffer(offer: TradeOffer): void {
-    const partner = teamById.get(offer.partnerTeamId);
-    const userSide = offer.proposal.sides.find((s) => s.teamId === run.userTeamId);
-    const otherSide = offer.proposal.sides.find((s) => s.teamId !== run.userTeamId);
-    const sendList = [
-      ...(userSide?.playerIds.map(nameOfPlayer) ?? []),
-      ...(userSide?.assetIds.map(labelOfAsset) ?? []),
-    ].join(', ');
-    const recvList = [
-      ...(otherSide?.playerIds.map(nameOfPlayer) ?? []),
-      ...(otherSide?.assetIds.map(labelOfAsset) ?? []),
-    ].join(', ');
-    pendingProposal = {
-      proposal: offer.proposal,
-      partnerName: partner?.displayName ?? offer.partnerTeamId,
-      summary: `You send: ${sendList || 'nothing'} · You receive: ${recvList || 'nothing'}`,
-    };
-  }
-
   function openBuilderDeal(): void {
     if (activeProposal === null || partnerTeam === null || !hasAnySelection) return;
     const legSummaries = activeProposal.sides.map((side) => {
@@ -661,59 +579,6 @@
           }
         : {}),
     };
-  }
-
-  function requestRespondOffer(
-    offer: HotSeatIncomingTradeOffer,
-    action: 'accept' | 'decline',
-  ): void {
-    const lines = tradeProposalLines(
-      offer.proposal,
-      run.userTeamId,
-      playerById,
-      assetById,
-      abbrOf,
-      scenarioId,
-    );
-    const sendList = lines.sent.map((line) => line.label).join(', ');
-    const recvList = lines.received.map((line) => line.label).join(', ');
-    pendingProposal = {
-      proposal: offer.proposal,
-      partnerName: offer.partnerTeamName,
-      summary:
-        action === 'accept'
-          ? `You send: ${sendList || 'nothing'} · You receive: ${recvList || 'nothing'}`
-          : `Decline the package from ${offer.partnerTeamName}? They may call again when the market moves.`,
-      confirmLabel: action === 'accept' ? 'Accept offer' : 'Decline offer',
-      offerId: offer.offerId,
-      action,
-    };
-  }
-
-  type IncomingOfferActionView = {
-    readonly source: 'live' | 'market';
-    readonly liveOffer: HotSeatIncomingTradeOffer | null;
-    readonly marketOffer: TradeOffer | null;
-  };
-
-  function acceptIncomingOffer(view: IncomingOfferActionView): void {
-    if (view.liveOffer !== null) {
-      requestRespondOffer(view.liveOffer, 'accept');
-    } else if (view.marketOffer !== null) {
-      requestExecuteOffer(view.marketOffer);
-    }
-  }
-
-  function declineIncomingOffer(view: IncomingOfferActionView): void {
-    if (view.liveOffer !== null) requestRespondOffer(view.liveOffer, 'decline');
-  }
-
-  function editIncomingOffer(view: IncomingOfferActionView): void {
-    if (view.liveOffer !== null) {
-      loadProposalIntoBuilder(view.liveOffer.proposal, view.liveOffer.offerId);
-    } else if (view.marketOffer !== null) {
-      loadProposalIntoBuilder(view.marketOffer.proposal);
-    }
   }
 
   async function confirmExecute(): Promise<void> {
@@ -748,9 +613,9 @@
     }
     if (ok) {
       clearBuilder();
-      shopOffers = null;
-      shopDialogOpen = false;
-      if (pending.action !== 'decline') incomingDialogOpen = false;
+      controller.shopOffers = null;
+      controller.setShopDialogOpen(false);
+      if (pending.action !== 'decline') controller.setIncomingOffersOpen(false);
     }
   }
 </script>
@@ -903,7 +768,7 @@
             tone="primary"
             class="incoming-pill-btn"
             aria-label={`Review ${incomingOfferTotal} incoming offer${incomingOfferTotal === 1 ? '' : 's'}`}
-            onclick={() => (incomingDialogOpen = true)}
+            onclick={() => controller.openIncomingOffers()}
           >
             Review offers <ArrowRight size={13} aria-hidden="true" />
           </Button>
@@ -1168,7 +1033,7 @@
               team={userTeam}
               teamColors={userTeamColors}
               {abbrOf}
-              busy={shopBusy}
+              busy={controller.shopBusy}
               disabled={!deadline.open || controller.busy || effectiveShopTargetId === ''}
               disabledReason={shopDisabledReason}
               onChangeKind={changeShopKind}
@@ -1187,7 +1052,7 @@
             >
               <EmptyState
                 surface="none"
-                title={`No takers for ${shoppedLabel}`}
+                title={`No takers for ${controller.shoppedLabel}`}
                 message="Rivals wouldn't meet legality and value rules for this solo piece. Try pairing it with a pick or player in the Builder."
               />
             </Panel>
@@ -1205,38 +1070,8 @@
   onClose={() => (profilePlayer = null)}
 />
 
-<HotSeatShopOffersDialog
-  {run}
-  open={shopDialogOpen}
-  onOpenChange={(open) => (shopDialogOpen = open)}
-  targetLabel={shoppedLabel}
-  deckKey={shopDeckKey}
-  busy={shopBusy}
-  error={shopError}
-  offers={shopOfferViews}
-  acceptDisabled={!deadline.open || controller.busy}
-  acceptTitle={lockReason}
-  cycleLocked={pendingProposal !== null}
-  onAccept={requestExecuteOffer}
-  onEdit={(offer) => loadProposalIntoBuilder(offer.proposal)}
-  onRetry={() => void runShop()}
-/>
-
-<HotSeatIncomingOffersDialog
-  {run}
-  open={incomingDialogOpen}
-  onOpenChange={(open) => (incomingDialogOpen = open)}
-  offers={incomingOfferViews}
-  busy={blockLoading}
-  error={blockError}
-  acceptDisabled={!deadline.open || controller.busy}
-  acceptTitle={lockReason}
-  cycleLocked={pendingProposal !== null}
-  onAccept={acceptIncomingOffer}
-  onDecline={declineIncomingOffer}
-  onEdit={editIncomingOffer}
-  onRefresh={() => void controller.ensureTradeBlock(true)}
-/>
+<!-- Shop/incoming offer decks live at hub level (HotSeatTradePopups) so
+     they open in place from anywhere; only "edit in builder" lands here. -->
 
 <HotSeatTradePartnerPicker
   teams={partnerTeams}

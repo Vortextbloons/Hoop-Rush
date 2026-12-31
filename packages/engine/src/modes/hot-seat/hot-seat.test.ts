@@ -15,7 +15,7 @@ import {
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../../sim/kernel.ts';
 import { simulatePlayerProgression } from '../../progression/index.ts';
-import { applyHotSeatCommand, createHotSeatState } from './index.ts';
+import { applyHotSeatCommand, createHotSeatState, offseasonPrimaryActionOf } from './index.ts';
 import { createSyntheticHotSeatPlayer } from './player-factory.ts';
 import { scheduleForState } from './phases/game-sim.ts';
 import type { HotSeatInitialTeam } from './state.ts';
@@ -292,5 +292,41 @@ describe('hot seat canonical state', () => {
     expect(shifted.potentialOverall).toBe(93);
     expect(first.rows[1]?.age).toBe(26);
     expect(shifted.rows[1]).not.toEqual(first.rows[1]);
+  });
+});
+
+describe('offseasonPrimaryActionOf', () => {
+  test('a completed offseason always continues — live offers never gate progression', () => {
+    expect(
+      offseasonPrimaryActionOf({
+        offseasonCompleted: true,
+        offseasonStarted: true,
+        inOffseasonView: true,
+      }),
+    ).toEqual({ kind: 'continue-to-progression' });
+    expect(
+      offseasonPrimaryActionOf({
+        offseasonCompleted: true,
+        offseasonStarted: true,
+        inOffseasonView: false,
+      }),
+    ).toEqual({ kind: 'continue-to-progression' });
+  });
+
+  test('an unfinished offseason keeps its normal next step', () => {
+    expect(
+      offseasonPrimaryActionOf({
+        offseasonCompleted: false,
+        offseasonStarted: true,
+        inOffseasonView: true,
+      }),
+    ).toEqual({ kind: 'auto-complete' });
+    expect(
+      offseasonPrimaryActionOf({
+        offseasonCompleted: false,
+        offseasonStarted: false,
+        inOffseasonView: false,
+      }),
+    ).toEqual({ kind: 'open-offseason' });
   });
 });

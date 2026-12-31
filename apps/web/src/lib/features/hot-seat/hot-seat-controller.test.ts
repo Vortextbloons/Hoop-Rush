@@ -677,6 +677,19 @@ describe('HotSeatController game-day pacing and guards', () => {
     expect(getState().season.completedRegularSlots).toBe(51);
     expect(controller.batchSimulating).toBe(false);
   });
+
+  test('declineAllLiveOffers declines each live offer once and summarizes the sweep', async () => {
+    const { controller, dispatched } = makeFakeSession(makeRun({}));
+    expect(await controller.declineAllLiveOffers(['offer-1', 'offer-2', 'offer-3'])).toBe(3);
+    expect(dispatched).toEqual([
+      { type: 'respond-hot-seat-incoming-offer', offerId: 'offer-1', action: 'decline' },
+      { type: 'respond-hot-seat-incoming-offer', offerId: 'offer-2', action: 'decline' },
+      { type: 'respond-hot-seat-incoming-offer', offerId: 'offer-3', action: 'decline' },
+    ]);
+    expect(controller.notice?.text).toContain('Declined 3 live offers');
+    expect(await controller.declineAllLiveOffers([])).toBe(0);
+    expect(dispatched).toHaveLength(3);
+  });
 });
 
 describe('HotSeatController MyNBA slots and catalogs', () => {

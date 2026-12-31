@@ -479,6 +479,25 @@ describe('full court tactics API', () => {
     expect(primary.zonePrep).toBe(basePrep.zonePrep);
   });
 
+  it('reprices projected volume after a hierarchy shift', () => {
+    const hierarchy = { primaryPlayerId: homeRoster[1]?.playerId };
+    const primary = applyFullCourtTacticsToPrep(
+      basePrep,
+      homeRoster,
+      tacticsProfile,
+      BALANCED,
+      'balanced',
+      hierarchy,
+    );
+    expect(primary.offense.shotShares[1] ?? 0).toBeGreaterThan(basePrep.offense.shotShares[1] ?? 0);
+    const star = homeRoster[1];
+    if (star !== undefined) {
+      expect(primary.volumePenalty.get(primary.keyOf(star)) ?? 0).toBeGreaterThanOrEqual(
+        basePrep.volumePenalty.get(basePrep.keyOf(star)) ?? 0,
+      );
+    }
+  });
+
   it('gives a floor general creation and passing weight instead of shots', () => {
     const hierarchy = { floorGeneralPlayerId: homeRoster[0]?.playerId };
     const general = applyFullCourtTacticsToPrep(

@@ -79,8 +79,7 @@ export function shotComponents(
       : (profile.parameters.leagueTsPct - 0.55) * C.eraEfficiencyWeight;
   const spacingBonus = three ? 0 : (spacing - 0.5) * C.spacingBonusScale;
   const quality = three ? 0 : shotQualityBonus(action, zone);
-  const calibration =
-    (three && !hasObserved ? C.threePointCalibrationOffset : 0) - volumePenalty;
+  const calibration = (three && !hasObserved ? C.threePointCalibrationOffset : 0) - volumePenalty;
   const floor =
     three && reconstructed !== undefined
       ? zone === 'cornerThree'
