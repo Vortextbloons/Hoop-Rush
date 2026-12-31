@@ -134,7 +134,7 @@ export interface SpotlightPlayer {
 /* Minutes board                                                              */
 /* -------------------------------------------------------------------------- */
 
-export type MinutesBoardBadgeKind = 'out' | 'lock' | 'accent';
+export type MinutesBoardBadgeKind = 'out' | 'lock' | 'accent' | 'warn' | 'good' | 'muted';
 
 export interface MinutesBoardBadge {
   readonly label: string;
@@ -149,8 +149,18 @@ export interface MinutesBoardRow {
   readonly portrait?: ProspectPortraitDescriptor;
   /** Position label under the name (e.g. "PG/SG"). */
   readonly meta?: string;
+  /** Court slot tag for starters (e.g. "PG", "SG", "SF", "PF", "C"). */
+  readonly slotLabel?: string;
   readonly overall?: number | null;
   readonly minutes: number;
+  /** Unsaved minute delta vs the last saved rotation. */
+  readonly delta?: number | null;
+  /** Optional minutes cap (e.g. returning from injury) marked on the track. */
+  readonly limitMinutes?: number | null;
+  /** Optional fatigue readout (0-100) for subtle load indication. */
+  readonly fatigue?: number | null;
+  /** Marks a starting-five row so 0-minute warnings stay prominent. */
+  readonly isStarter?: boolean;
   readonly injured?: boolean;
   readonly locked?: boolean;
   readonly badges?: readonly MinutesBoardBadge[];
@@ -160,6 +170,7 @@ export interface MinutesBoardRow {
 export interface MinutesBoardGroup {
   readonly key: string;
   readonly label: string;
+  readonly subtitle?: string;
   readonly rows: readonly MinutesBoardRow[];
 }
 
@@ -191,6 +202,8 @@ export interface RotationPreviewRow {
   readonly portraitId?: string;
   /** Dealt deck portrait for generated players; wins over `portraitId` artwork. */
   readonly portrait?: ProspectPortraitDescriptor;
+  readonly slotLabel?: string;
+  readonly positionLabel?: string;
   readonly overall: number;
   readonly projectedMinutes: number;
   readonly injured?: boolean;

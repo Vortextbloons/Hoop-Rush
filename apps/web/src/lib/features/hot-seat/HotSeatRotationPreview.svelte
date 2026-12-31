@@ -3,6 +3,8 @@
   import RotationPreview from '#lib/components/basketball/RotationPreview.svelte';
   import type { RotationPreviewModel, RotationPreviewRow } from '#lib/ui/player-view.js';
 
+  const SLOT_LABELS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
+
   let {
     projection,
   }: {
@@ -11,12 +13,16 @@
 
   const starterSet = $derived(new Set(projection.starters));
 
-  function toRow(player: HotSeatRotationProjection['players'][number]): RotationPreviewRow {
+  function toRow(
+    player: HotSeatRotationProjection['players'][number],
+    slotIndex: number | null,
+  ): RotationPreviewRow {
     return {
       id: player.playerId,
       name: player.displayName,
       portraitId: player.playerId,
       portrait: player.portrait,
+      slotLabel: slotIndex !== null ? (SLOT_LABELS[slotIndex] ?? 'S') : undefined,
       overall: Math.round(player.overall),
       projectedMinutes: player.projectedMinutes,
       injured: player.injured,
@@ -31,14 +37,18 @@
   const model = $derived.by((): RotationPreviewModel => {
     const byId = new Map(projection.players.map((player) => [player.playerId, player]));
     const starters = projection.starters
-      .map((playerId) => byId.get(playerId))
+      .map((playerId, index) => {
+        const player = byId.get(playerId);
+        return player === undefined ? null : { player, index };
+      })
       .filter(
-        (player): player is HotSeatRotationProjection['players'][number] => player !== undefined,
+        (entry): entry is { player: HotSeatRotationProjection['players'][number]; index: number } =>
+          entry !== null,
       )
-      .map(toRow);
+      .map(({ player, index }) => toRow(player, index));
     const reserves = projection.players
       .filter((player) => !starterSet.has(player.playerId))
-      .map(toRow);
+      .map((player) => toRow(player, null));
     return {
       starters,
       reserves,

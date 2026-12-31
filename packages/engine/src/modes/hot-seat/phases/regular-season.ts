@@ -182,7 +182,9 @@ export function advanceHotSeatRegular(
     ensureHotSeatAwardsLocks(state);
     simulatedSlots += 1;
     updateInSeasonBadge(state);
-    const pendingBefore = new Set(hotSeatPendingIncomingOffers(state).map((offer) => offer.offerId));
+    const pendingBefore = new Set(
+      hotSeatPendingIncomingOffers(state).map((offer) => offer.offerId),
+    );
     const market =
       experiment?.skipDefaultAiMarket === true
         ? { tradesExecuted: 0, rumorsCreated: 0, offersCreated: 0 }

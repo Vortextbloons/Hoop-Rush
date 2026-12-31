@@ -311,7 +311,7 @@
   <Panel
     as="section"
     padding="md"
-    class="hs-glass hs-glass-rim hs-health-monitor grid content-start gap-4"
+    class="hs-glass hs-glass-rim hs-health-panel hs-health-monitor grid content-start gap-4"
     aria-labelledby="hs-health-monitor-heading"
   >
     <div class="hs-health-head">
@@ -325,15 +325,21 @@
         </h3>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <Button tone="ghost" disabled={controller.busy} onclick={restoreArcadeDefaults}>
+        <Button
+          tone="secondary"
+          class="hs-health-default-btn"
+          disabled={controller.busy}
+          onclick={restoreArcadeDefaults}
+        >
           <RotateCcw size={15} aria-hidden="true" /> Arcade default
         </Button>
         <Button
           tone={dirty ? 'primary' : 'secondary'}
+          class="hs-health-save-btn"
           disabled={controller.busy || !dirty}
           onclick={() => void saveHealthPlan()}
         >
-          <Save size={14} aria-hidden="true" /> Save health plan
+          <Save size={15} aria-hidden="true" /> Save health plan
         </Button>
       </div>
     </div>
@@ -467,7 +473,7 @@
   <Panel
     as="section"
     padding="md"
-    class="hs-glass grid content-start gap-3"
+    class="hs-glass hs-health-panel grid content-start gap-3"
     aria-labelledby="hs-health-chart-heading"
   >
     <div class="hs-health-chart-head">
@@ -508,13 +514,6 @@
       />
     {:else}
       <div class="hs-health-board" role="group" aria-label={`${team.displayName} medical chart`}>
-        <div class="hs-health-board-head" aria-hidden="true">
-          <span>Player</span>
-          <span>Condition &amp; load</span>
-          <span>Durability</span>
-          <span>Fatigue</span>
-          <span>Rest plan</span>
-        </div>
         <ul class="hs-health-rows">
           {#each rows as row (row.player.playerId)}
             {@const health = row.health}
@@ -630,8 +629,8 @@
                       Through day {String(health?.restUntilDay ?? '')}
                     </Badge>
                     <Button
-                      size="sm"
                       tone="secondary"
+                      class="hs-health-clear-btn"
                       disabled={controller.busy}
                       aria-label={`Clear rest for ${row.player.displayName}`}
                       onclick={() => void setRestDays(row.player, 0)}
@@ -730,6 +729,35 @@
 </div>
 
 <style>
+  /* Same rim-lit card surface as the showcase/team-option cards. */
+  :global(.hs-health-panel) {
+    border: 1px solid var(--hs-line);
+    border-radius: 0.56rem;
+    background:
+      radial-gradient(
+        72% 72% at 100% 0%,
+        color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
+        transparent 64%
+      ),
+      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.055),
+      0 18px 38px -30px rgb(0 0 0 / 0.94);
+  }
+  :global(.hs-health-save-btn) {
+    min-height: 2.9rem;
+    padding-inline: 1.2rem;
+    font-weight: 800;
+  }
+  :global(.hs-health-default-btn) {
+    min-height: 2.9rem;
+    padding-inline: 1rem;
+    font-weight: 700;
+  }
+  :global(.hs-health-clear-btn) {
+    min-height: 2.6rem;
+    font-weight: 700;
+  }
   :global(.hs-health-monitor) {
     display: grid;
     gap: 0.75rem;
@@ -854,13 +882,13 @@
   }
   .hs-health-staff-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
     gap: 0.45rem;
   }
   .hs-health-staff-card {
     display: grid;
     gap: 0.4rem;
-    min-height: 7.5rem;
+    min-height: 6.5rem;
     padding: 0.75rem 0.8rem;
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius);
@@ -980,49 +1008,59 @@
     font-size: 0.76rem;
     font-variant-numeric: tabular-nums;
   }
-  .hs-health-board {
-    overflow: hidden;
-    border: 1px solid var(--hs-line);
-    border-radius: var(--hs-radius);
-    background: color-mix(in oklab, var(--hs-surface-well) 72%, transparent);
-  }
-  .hs-health-board-head,
-  .hs-health-row {
-    display: grid;
-    grid-template-columns:
-      minmax(14rem, 1.35fr) minmax(12.5rem, 1.25fr) minmax(8.75rem, 0.8fr)
-      minmax(7.5rem, 0.65fr) minmax(12.5rem, 0.95fr);
-    align-items: center;
-    gap: 0.85rem;
-  }
-  .hs-health-board-head {
-    padding: 0.5rem 0.85rem 0.5rem 1rem;
-    border-bottom: 1px solid var(--hs-line);
-    background: rgb(12 16 22 / 0.9);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
+  /* Medical chart as filled player cards in a responsive grid — the old
+     five-column table stretched fatigue meters and rest pills to opposite
+     edges of ultrawide rows with a void between. */
   .hs-health-rows {
     display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+    gap: 0.7rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
   .hs-health-row {
     position: relative;
+    display: grid;
+    grid-template-areas:
+      'identity identity'
+      'condition condition'
+      'durability fatigue'
+      'rest rest';
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.55rem 0.9rem;
     min-width: 0;
-    padding: 0.68rem 0.85rem;
-    border-bottom: 1px solid var(--hs-line-soft);
+    padding: 0.85rem 0.95rem;
+    border: 1px solid var(--hs-line);
     border-left: 3px solid var(--hs-good);
-    background: transparent;
+    border-radius: 0.5rem;
+    background:
+      radial-gradient(
+        72% 72% at 100% 0%,
+        color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%,
+        transparent 64%
+      ),
+      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.055),
+      0 14px 30px -24px rgb(0 0 0 / 0.94);
     transition: background-color 140ms ease;
   }
-  .hs-health-row:last-child {
-    border-bottom: 0;
+  .hs-health-identity {
+    grid-area: identity;
+  }
+  .hs-health-condition {
+    grid-area: condition;
+  }
+  .hs-health-durability {
+    grid-area: durability;
+  }
+  .hs-health-fatigue {
+    grid-area: fatigue;
+  }
+  .hs-health-rest {
+    grid-area: rest;
   }
   .hs-health-row[data-status='out'] {
     border-left-color: var(--hs-bad);
@@ -1045,8 +1083,8 @@
   .hs-health-portrait {
     display: block;
     flex: none;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 3rem;
+    height: 3rem;
     overflow: hidden;
     border: 1px solid var(--hs-line-soft);
     border-radius: 999px;
@@ -1105,7 +1143,7 @@
     margin: 0;
     color: var(--hs-muted);
     font-family: var(--hs-font-mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1.4;
   }
   .hs-health-load-line strong {
@@ -1197,14 +1235,14 @@
   .hs-rest-pill {
     flex: 1 1 0;
     min-width: 3.1rem;
-    min-height: 2.45rem;
+    min-height: 2.6rem;
     padding: 0.35rem 0.3rem;
     border: 0;
     border-right: 1px solid var(--hs-line-soft);
     background: transparent;
     color: var(--hs-ink);
     font: inherit;
-    font-size: 0.8rem;
+    font-size: 0.85rem;
     font-weight: 700;
     line-height: 1.15;
     white-space: nowrap;
@@ -1281,40 +1319,9 @@
     font-family: var(--hs-font-mono);
     font-size: 0.72rem;
   }
-  @media (max-width: 1080px) {
-    .hs-health-board-head {
-      display: none;
-    }
-    .hs-health-row {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas:
-        'identity identity'
-        'condition durability'
-        'fatigue fatigue'
-        'rest rest';
-      align-items: start;
-      gap: 0.55rem 0.85rem;
-      padding: 0.75rem 0.75rem 0.7rem 0.8rem;
-    }
-    .hs-health-identity {
-      grid-area: identity;
-    }
-    .hs-health-condition {
-      grid-area: condition;
-    }
-    .hs-health-durability {
-      grid-area: durability;
-      justify-items: end;
-      text-align: right;
-    }
-    .hs-health-durability-note {
-      max-width: 12rem;
-    }
-    .hs-health-fatigue {
-      grid-area: fatigue;
-    }
-    .hs-health-rest {
-      grid-area: rest;
+  @media (min-width: 720px) {
+    .hs-health-effect-strip {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
   @media (max-width: 720px) {

@@ -15,6 +15,7 @@ import {
 } from '@hoop-rush/engine';
 import { userRosterOf } from './hot-seat-presentation.js';
 import {
+  applyRotationPreset,
   createAutoRotationDraft,
   createHotSeatRotationDraft,
   draftProjection,
@@ -178,5 +179,30 @@ describe('hot seat rotation draft', () => {
     expect(rotationDraftSignature(createAutoRotationDraft(roster))).toBe(
       rotationDraftSignature(resetDraftToAuto(roster)),
     );
+  });
+
+  test('rotation presets keep 240 minutes valid and preserve locked players', () => {
+    const state = buildState();
+    const roster = userRosterOf(state);
+    const draft = createHotSeatRotationDraft(roster, state.coaching);
+    const lockedId = draft.startingFive[0];
+    if (lockedId === undefined) throw new Error('missing starter');
+
+    const tight = applyRotationPreset(draft, roster, 'tight-8');
+    expect(validateRotationDraft(tight, roster).valid).toBe(true);
+    expect(
+      roster.filter((p) => (tight.minuteTargets[p.playerId] ?? 0) > 0).length,
+    ).toBeLessThanOrEqual(8);
+
+    const balanced = applyRotationPreset(draft, roster, 'balanced-9');
+    expect(validateRotationDraft(balanced, roster).valid).toBe(true);
+    expect(
+      roster.filter((p) => (balanced.minuteTargets[p.playerId] ?? 0) > 0).length,
+    ).toBeLessThanOrEqual(9);
+
+    const withLock = setDraftMinutes(toggleDraftLock(draft, lockedId), roster, lockedId, 40);
+    const deep = applyRotationPreset(withLock, roster, 'deep-10');
+    expect(deep.minuteTargets[lockedId]).toBe(40);
+    expect(validateRotationDraft(deep, roster).valid).toBe(true);
   });
 });

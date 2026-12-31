@@ -39,9 +39,7 @@ export function evaluateIncomingOfferNeed(
   state: HotSeatState,
   offer: HotSeatIncomingTradeOffer,
 ): IncomingOfferNeedVerdict {
-  const userSideIndex = offer.proposal.sides.findIndex(
-    (side) => side.teamId === state.userTeamId,
-  );
+  const userSideIndex = offer.proposal.sides.findIndex((side) => side.teamId === state.userTeamId);
   const userSide = offer.proposal.sides[userSideIndex];
   if (userSideIndex < 0 || userSide === undefined) {
     return { keep: false, reason: 'Staff declined: package does not include your club.' };
@@ -83,8 +81,7 @@ export function evaluateIncomingOfferNeed(
   if (evaluation === null) {
     return { keep: false, reason: 'Staff declined: package could not be evaluated.' };
   }
-  const ratio =
-    evaluation.outgoingValue > 0 ? evaluation.netGain / evaluation.outgoingValue : 1;
+  const ratio = evaluation.outgoingValue > 0 ? evaluation.netGain / evaluation.outgoingValue : 1;
   if (ratio < HOT_SEAT_NEED_VALUE_FLOOR_RATIO) {
     return {
       keep: false,
@@ -120,7 +117,8 @@ export function autoDeclineIncomingOffers(state: HotSeatState): {
       note = verdict.reason;
     }
     offer.status = 'declined';
-    offer.resolvedSlot = state.phase === 'regular-season' ? state.season.completedRegularSlots : null;
+    offer.resolvedSlot =
+      state.phase === 'regular-season' ? state.season.completedRegularSlots : null;
     offer.resolvedBy = 'staff';
     offer.resolutionNote = note.slice(0, 240);
     declinedIds.push(offer.offerId);

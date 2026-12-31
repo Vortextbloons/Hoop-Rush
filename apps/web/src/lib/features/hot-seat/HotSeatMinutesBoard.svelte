@@ -3,18 +3,28 @@
     HOT_SEAT_MAX_PLAYER_MINUTES,
     HOT_SEAT_MINUTE_TOTAL,
     type HotSeatPlayer,
+    type HotSeatTeamHealth,
   } from '@hoop-rush/data-contracts';
   import MinutesBoard from '#lib/components/basketball/MinutesBoard.svelte';
-  import type { MinutesBoardGroup, MinutesBoardRow } from '#lib/ui/player-view.js';
+  import type {
+    MinutesBoardBadge,
+    MinutesBoardGroup,
+    MinutesBoardRow,
+  } from '#lib/ui/player-view.js';
   import { formatPositions } from '#lib/player-positions.js';
   import { minuteGapMessage } from './hot-seat-rotation-draft.js';
+
+  const SLOT_LABELS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 
   let {
     roster,
     startingFive,
     minuteTargets,
+    savedMinuteTargets = null,
     lockedIds,
     injuredIds,
+    health = null,
+    developmentPlayerId = null,
     disabled = false,
     onMinutes,
     onToggleLock,
@@ -23,8 +33,11 @@
     roster: readonly HotSeatPlayer[];
     startingFive: readonly string[];
     minuteTargets: Readonly<Record<string, number>>;
+    savedMinuteTargets?: Readonly<Record<string, number>> | null;
     lockedIds: readonly string[];
     injuredIds: ReadonlySet<string>;
+    health?: HotSeatTeamHealth | null;
+    developmentPlayerId?: string | null;
     disabled?: boolean;
     onMinutes: (playerId: string, minutes: number) => void;
     onToggleLock: (playerId: string) => void;
@@ -40,28 +53,54 @@
   );
   const gapMessage = $derived(minuteGapMessage(HOT_SEAT_MINUTE_TOTAL - totalMinutes));
 
-  function toRow(player: HotSeatPlayer, isStarter = false): MinutesBoardRow {
+  function toRow(player: HotSeatPlayer, slotIndex: number | null): MinutesBoardRow {
     const minutes = minuteTargets[player.playerId] ?? 0;
+    const isStarter = slotIndex !== null;
+    const saved = savedMinuteTargets?.[player.playerId];
+    const delta = saved !== undefined ? minutes - saved : null;
+    const entry = health?.players[player.playerId];
+    const hasLimit =
+      entry !== undefined &&
+      (entry.returnGamesRemaining ?? 0) > 0 &&
+      entry.minutesLimit !== null &&
+      entry.minutesLimit !== undefined;
+    const limitMinutes = hasLimit ? entry.minutesLimit : null;
+    const badges: MinutesBoardBadge[] = [];
+    if (isStarter && minutes < 1) {
+      badges.push({ label: '1+m', kind: 'warn' });
+    }
+    if (developmentPlayerId === player.playerId) {
+      badges.push({ label: 'Dev', kind: 'accent' });
+    }
+    if (hasLimit && minutes <= (limitMinutes ?? 48)) {
+      badges.push({ label: `Cap ${String(limitMinutes)}m`, kind: 'muted' });
+    }
     return {
       id: player.playerId,
       name: player.displayName,
       portraitId: player.playerId,
       portrait: player.portrait,
       meta: formatPositions(player.positions.playable),
+      slotLabel: isStarter ? (SLOT_LABELS[slotIndex] ?? 'S') : undefined,
       overall: Math.round(player.summaryRatings.overallRating),
       minutes,
+      delta,
+      limitMinutes,
+      fatigue: entry?.fatigue ?? null,
+      isStarter,
       injured: injuredIds.has(player.playerId),
       locked: lockedSet.has(player.playerId),
-      // Rotation validation rejects a starter at 0; surface it on the row
-      // instead of only in the (easily scrolled-past) alert above the board.
-      badges: isStarter && minutes < 1 ? [{ label: 'Needs 1+ min', kind: 'accent' }] : undefined,
+      badges: badges.length > 0 ? badges : undefined,
     };
   }
 
   const groups = $derived.by((): MinutesBoardGroup[] => {
     const starterRows = startingFive
-      .map((playerId) => playerById.get(playerId))
-      .filter((player): player is HotSeatPlayer => player !== undefined);
+      .map((playerId, index) => {
+        const player = playerById.get(playerId);
+        return player === undefined ? null : { player, index };
+      })
+      .filter((entry): entry is { player: HotSeatPlayer; index: number } => entry !== null);
     // Stable order (best player first) — sorting by live minutes reordered
     // rows underneath the pointer while a reserve was being dragged.
     const reserveRows = roster
@@ -75,9 +114,13 @@
       {
         key: 'starters',
         label: 'Starters',
-        rows: starterRows.map((player) => toRow(player, true)),
+        rows: starterRows.map(({ player, index }) => toRow(player, index)),
       },
-      { key: 'reserves', label: 'Reserves', rows: reserveRows.map((player) => toRow(player)) },
+      {
+        key: 'reserves',
+        label: 'Bench',
+        rows: reserveRows.map((player) => toRow(player, null)),
+      },
     ];
   });
 </script>
@@ -91,5 +134,5 @@
   {onMinutes}
   {onToggleLock}
   {onAutoBalance}
-  note={`Drag the bar or tap − / + (hold to repeat) · 0–${HOT_SEAT_MAX_PLAYER_MINUTES} min each · lock to protect minutes when auto-balancing`}
+  note="Drag any bar or hold − / + · Lock players to protect minutes when using presets or auto-balance"
 />

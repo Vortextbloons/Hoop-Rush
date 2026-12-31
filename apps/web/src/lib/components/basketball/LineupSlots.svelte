@@ -15,7 +15,7 @@
     slotLabels = ['PG', 'SG', 'SF', 'PF', 'C'],
     kicker = 'Starting five',
     title = 'Who starts tonight?',
-    description = 'Pick a slot, then tap a player. Starters stay starters even when a reserve plays more minutes.',
+    description = '',
     emptySlotLabel = 'Open slot',
     injuredNote = 'auto-replaced in the game plan',
     disabled = false,
@@ -78,12 +78,14 @@
 
 <section class={['lineup-slots-section', className]} aria-label="Starting five">
   <div class="lineup-head">
-    <div>
+    <div class="lineup-head-left">
       <p class="lineup-kicker">{kicker}</p>
       <h3 class="lineup-title">{title}</h3>
     </div>
     {#if description !== ''}
       <p class="lineup-description">{description}</p>
+    {:else}
+      <p class="lineup-description">Click any starter card to swap.</p>
     {/if}
   </div>
 
@@ -96,59 +98,61 @@
       <button
         type="button"
         class="lineup-slot"
+        data-injured={injured ? 'true' : undefined}
         aria-pressed={isActive}
         aria-label={player === null
           ? `${slotLabel} slot open. Tap to choose a starter.`
-          : `${slotLabel} slot: ${player.name}, ${player.overall} overall, ${player.minutes ?? 0} minutes${injured ? ', injured' : ''}. Tap to change.`}
+          : `${slotLabel} slot: ${player.name}, ${player.overall} overall, ${player.minutes ?? 0} minutes${injured ? ', injured' : ''}. Tap to swap.`}
         {disabled}
         onclick={() => toggleSlot(slot)}
       >
-        <span class="slot-top">
-          <span class="slot-pos">{slotLabel}</span>
-          <span class="slot-min">{player?.minutes ?? 0}<small>m</small></span>
-        </span>
         {#if player !== null}
           {#key player.id}
-            <span class="slot-body ui-enter-fast">
-              <span class="slot-portrait">
-                <PlayerPortrait
-                  playerId={player.portraitId ?? player.id}
-                  descriptor={player.portrait}
-                  displayName={player.name}
-                  variant="circle"
-                />
-              </span>
-              <span class="slot-id">
-                <strong class="slot-name">{player.name}</strong>
-                <span class="slot-meta">
-                  {player.positionLabel}
-                  <RatingRing overall={player.overall} size="xs" />
+            <span class="slot-art ui-enter-fast" aria-hidden="true">
+              <PlayerPortrait
+                playerId={player.portraitId ?? player.id}
+                descriptor={player.portrait}
+                displayName={player.name}
+                variant="cutout"
+                frame="card"
+                eager
+              />
+            </span>
+            <span class="slot-art-fade" aria-hidden="true"></span>
+            <span class="slot-content ui-enter-fast">
+              <span class="slot-top">
+                <span class="slot-pos">{slotLabel}</span>
+                <span class="slot-right">
+                  <span class="slot-min">{player.minutes ?? 0}<small>m</small></span>
+                  <span class="slot-chevron" aria-hidden="true">
+                    <ChevronDown size={13} />
+                  </span>
                 </span>
+              </span>
+              <strong class="slot-name">{player.name}</strong>
+              <span class="slot-meta">
+                <span class="slot-meta-pos">{player.positionLabel}</span>
+                <RatingRing overall={player.overall} size="xs" />
+                {#if injured}
+                  <span class="slot-out">Out</span>
+                {/if}
               </span>
             </span>
           {/key}
-          {#if injured}
-            <span class="slot-flag">Out · {injuredNote}</span>
-          {:else if isActive}
-            <span class="slot-flag">Choose replacement</span>
-          {:else}
-            <span class="slot-flag">Tap to swap</span>
-          {/if}
         {:else}
-          <span class="slot-empty">{emptySlotLabel}</span>
+          <span class="slot-empty-wrap">
+            <span class="slot-pos">{slotLabel}</span>
+            <span class="slot-empty">{emptySlotLabel}</span>
+          </span>
         {/if}
-        <span class="slot-chevron" aria-hidden="true">
-          <ChevronDown size={14} />
-        </span>
       </button>
     {/each}
   </div>
 
   {#if injuredStarterNames.length > 0}
     <p class="lineup-injury ui-enter-fast">
-      Injured starter{injuredStarterNames.length === 1 ? '' : 's'} auto-replaced in the game plan: {injuredStarterNames.join(
-        ', ',
-      )}.
+      Injured starter{injuredStarterNames.length === 1 ? '' : 's'}
+      {injuredNote}: {injuredStarterNames.join(', ')}.
     </p>
   {/if}
 
@@ -201,10 +205,10 @@
                 {/if}
                 {#if slotIndex >= 0}
                   <span class="option-tag" data-kind="starter">
-                    Starter · {slotLabels[slotIndex] ?? 'Slot'}
+                    {slotLabels[slotIndex] ?? 'Slot'}
                   </span>
                 {:else}
-                  <span class="option-tag">Reserve</span>
+                  <span class="option-tag">Bench</span>
                 {/if}
                 {#each player.badges ?? [] as badge (badge.label)}
                   <span class="option-tag" data-kind={badge.kind ?? 'neutral'}>{badge.label}</span>
@@ -225,32 +229,40 @@
   .lineup-slots-section {
     display: grid;
     min-width: 0;
-    gap: 0.625rem;
+    gap: 0.45rem;
   }
 
   .lineup-head {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.35rem 0.75rem;
+  }
+
+  .lineup-head-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem;
   }
 
   .lineup-kicker {
     margin: 0;
-    color: var(--ui-muted, #a8b0be);
-    font-family: var(--ui-font-body, var(--font-sans));
-    font-size: var(--ui-text-label, 0.75rem);
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    line-height: 1.3;
+    color: var(--ui-accent-text, var(--ui-accent));
+    font-family: var(--ui-font-mono, var(--font-mono));
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
   }
 
   .lineup-title {
     margin: 0;
     color: var(--ui-ink, #f3f1eb);
     font-family: var(--ui-font-display, var(--font-display));
-    font-size: 1.35rem;
+    font-size: 1.2rem;
     font-weight: 800;
     line-height: 1;
     text-transform: uppercase;
@@ -258,10 +270,9 @@
 
   .lineup-description {
     margin: 0;
-    max-width: 42ch;
-    color: var(--ui-muted, #a8b0be);
+    color: var(--ui-dim, #818a9a);
     font-size: 0.72rem;
-    line-height: 1.35;
+    line-height: 1.25;
   }
 
   .lineup-slot-grid {
@@ -275,7 +286,7 @@
     grid-column: 1 / -1;
   }
 
-  @media (min-width: 720px) {
+  @media (min-width: 820px) {
     .lineup-slot-grid {
       grid-template-columns: repeat(5, minmax(0, 1fr));
     }
@@ -287,48 +298,48 @@
 
   .lineup-slot {
     position: relative;
-    display: grid;
+    display: flex;
+    align-items: stretch;
     min-width: 0;
-    gap: 0.4rem;
-    padding: 0.5rem;
-    border: 1px solid var(--ui-line, rgb(243 241 235 / 0.11));
-    border-radius: 0.32rem;
+    min-height: 4.9rem;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--ui-line, rgb(243 241 235 / 0.12));
+    border-top: 2px solid color-mix(in oklab, var(--ui-accent) 72%, transparent);
+    border-radius: 0.38rem;
     background: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--ui-surface-2, #171b23) 92%, white) 0%,
-      color-mix(in oklab, var(--ui-surface-1, #11141a) 94%, black) 100%
+      135deg,
+      color-mix(in oklab, var(--ui-accent) 12%, var(--ui-surface-2, #171b23)) 0%,
+      color-mix(in oklab, var(--ui-surface-1, #11141a) 96%, black) 62%
     );
     color: var(--ui-ink, #f3f1eb);
     text-align: left;
     cursor: pointer;
     outline: none;
     transition:
-      border-color 120ms ease,
-      background-color 120ms ease,
-      transform 120ms ease;
+      border-color 140ms ease,
+      background-color 140ms ease,
+      box-shadow 140ms ease;
   }
 
   .lineup-slot:hover:not(:disabled) {
     border-color: var(--ui-accent-border, var(--ui-accent));
-    background: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--ui-surface-2) 80%, white) 0%,
-      var(--ui-surface-1) 100%
-    );
+    box-shadow: 0 8px 20px -14px color-mix(in oklab, var(--ui-accent) 55%, transparent);
   }
 
   .lineup-slot:focus-visible {
-    outline: 2px solid var(--ui-accent);
+    outline: 2px solid var(--ui-select-bg, #ffda46);
     outline-offset: 2px;
   }
 
   .lineup-slot[aria-pressed='true'] {
     border-color: var(--ui-select-bg, #ffda46);
+    border-top-color: var(--ui-select-bg, #ffda46);
     background: var(--ui-select-bg, #ffda46);
-    color: var(--ui-select-fg, #13160b);
+    color: var(--ui-select-fg, #090b0f);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.5),
-      0 8px 20px -14px color-mix(in oklab, var(--ui-select-bg, #ffda46) 80%, transparent);
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0 8px 20px -12px color-mix(in oklab, var(--ui-select-bg, #ffda46) 80%, transparent);
   }
 
   .lineup-slot:disabled {
@@ -336,36 +347,116 @@
     opacity: 0.62;
   }
 
+  .lineup-slot[data-injured='true'] .slot-art {
+    filter: grayscale(0.55) brightness(0.82);
+  }
+
+  .slot-art {
+    position: absolute;
+    inset: 0.15rem auto 0 -0.2rem;
+    z-index: 1;
+    width: 4.9rem;
+    pointer-events: none;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .lineup-slot:hover:not(:disabled) .slot-art {
+    transform: scale(1.04);
+  }
+
+  .slot-art
+    :global(
+      .hs-portrait[data-variant='cutout'][data-frame='card'] .hs-portrait-img[data-nba='false']
+    ) {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    aspect-ratio: auto;
+  }
+
+  .slot-art :global(.hs-portrait[data-frame='card'] .hs-portrait-crest) {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  .slot-art :global(.hs-portrait[data-frame='card'] .hs-portrait-crest-initials) {
+    font-size: 1.75rem;
+    opacity: 0.45;
+  }
+
+  .slot-art-fade {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      transparent 22%,
+      color-mix(in oklab, var(--ui-surface-1, #11141a) 82%, transparent) 44%,
+      color-mix(in oklab, var(--ui-surface-1, #11141a) 96%, black) 60%
+    );
+    pointer-events: none;
+  }
+
+  .lineup-slot[aria-pressed='true'] .slot-art-fade {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      transparent 22%,
+      color-mix(in oklab, var(--ui-select-bg, #ffda46) 86%, transparent) 44%,
+      var(--ui-select-bg, #ffda46) 60%
+    );
+  }
+
+  .slot-content {
+    position: relative;
+    z-index: 3;
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    align-content: space-between;
+    gap: 0.16rem;
+    padding: 0.42rem 0.5rem 0.4rem 3.85rem;
+  }
+
   .slot-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.35rem;
+    gap: 0.25rem;
   }
 
   .slot-pos {
     display: inline-flex;
     align-items: center;
-    padding: 0.1rem 0.32rem;
-    border-radius: 0.14rem;
-    background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 75%, transparent);
+    padding: 0.08rem 0.3rem;
+    border-radius: 0.18rem;
+    background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 82%, transparent);
     color: var(--ui-accent-text, var(--ui-accent));
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.625rem;
+    font-size: 0.6rem;
     font-weight: 800;
     letter-spacing: 0.06em;
     line-height: 1.2;
   }
 
   .lineup-slot[aria-pressed='true'] .slot-pos {
-    background: var(--ui-select-fg, #13160b);
+    background: var(--ui-select-fg, #090b0f);
     color: var(--ui-select-bg, #ffda46);
   }
 
+  .slot-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.18rem;
+  }
+
   .slot-min {
-    color: var(--ui-accent-text, var(--ui-accent));
+    color: var(--ui-ink, #f3f1eb);
     font-family: var(--ui-font-display, var(--font-display));
-    font-size: 1.05rem;
+    font-size: 1.08rem;
     font-weight: 800;
     line-height: 1;
     font-variant-numeric: tabular-nums;
@@ -373,151 +464,120 @@
 
   .slot-min small {
     color: var(--ui-muted, #a8b0be);
-    font-family: var(--ui-font-body, var(--font-sans));
-    font-size: 0.5625rem;
-    font-weight: 600;
+    font-family: var(--ui-font-mono, var(--font-mono));
+    font-size: 0.56rem;
+    font-weight: 700;
   }
 
   .lineup-slot[aria-pressed='true'] .slot-min {
-    color: var(--ui-select-fg, #13160b);
+    color: var(--ui-select-fg, #090b0f);
   }
 
   .lineup-slot[aria-pressed='true'] .slot-min small {
-    color: color-mix(in oklab, var(--ui-select-fg, #13160b) 70%, transparent);
+    color: color-mix(in oklab, var(--ui-select-fg, #090b0f) 72%, transparent);
   }
 
-  .slot-body {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  .slot-portrait {
-    display: block;
-    width: 2.25rem;
-    height: 2.25rem;
-    flex: none;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--ui-surface-2, #171b23);
-  }
-
-  .lineup-slot[aria-pressed='true'] .slot-portrait {
-    border: 2px solid var(--ui-select-fg, #13160b);
-  }
-
-  .slot-id {
+  .slot-chevron {
     display: grid;
-    min-width: 0;
-    gap: 0.1rem;
+    place-items: center;
+    color: var(--ui-dim, #818a9a);
+    transition:
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 160ms ease;
+  }
+
+  .lineup-slot[aria-pressed='true'] .slot-chevron {
+    color: var(--ui-select-fg, #090b0f);
+    transform: rotate(180deg);
   }
 
   .slot-name {
     overflow: hidden;
     color: var(--ui-ink, #f3f1eb);
-    font-size: 0.78rem;
-    font-weight: 700;
-    line-height: 1.15;
+    font-family: var(--ui-font-display, var(--font-display));
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.02;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .lineup-slot[aria-pressed='true'] .slot-name {
+    color: var(--ui-select-fg, #090b0f);
   }
 
   .slot-meta {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    overflow: hidden;
+    gap: 0.28rem;
+    min-width: 0;
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.5625rem;
-    line-height: 1.25;
-    white-space: nowrap;
+    font-size: 0.58rem;
+    line-height: 1.1;
   }
 
-  .lineup-slot[aria-pressed='true'] .slot-name {
-    color: var(--ui-select-fg, #13160b);
+  .slot-meta-pos {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .lineup-slot[aria-pressed='true'] .slot-meta {
-    color: color-mix(in oklab, var(--ui-select-fg, #13160b) 70%, transparent);
+    color: color-mix(in oklab, var(--ui-select-fg, #090b0f) 74%, transparent);
   }
 
-  .slot-flag {
-    overflow: hidden;
-    color: var(--ui-muted, #a8b0be);
-    font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.5625rem;
-    font-weight: 700;
+  .slot-out {
+    padding: 0.04rem 0.22rem;
+    border-radius: 0.14rem;
+    background: color-mix(in oklab, var(--ui-bad, #ef4d4d) 24%, transparent);
+    color: color-mix(in oklab, var(--ui-bad, #ef4d4d) 55%, white);
+    font-size: 0.52rem;
+    font-weight: 800;
     letter-spacing: 0.04em;
-    line-height: 1.2;
-    text-overflow: ellipsis;
     text-transform: uppercase;
-    white-space: nowrap;
   }
 
-  .lineup-slot[aria-pressed='true'] .slot-flag {
-    color: color-mix(in oklab, var(--ui-select-fg, #13160b) 72%, transparent);
+  .slot-empty-wrap {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.65rem;
   }
 
   .slot-empty {
-    display: grid;
-    min-height: 2.25rem;
-    place-items: center;
-    border: 1px dashed var(--ui-line-strong, rgb(243 241 235 / 0.22));
-    border-radius: 0.24rem;
     color: var(--ui-muted, #a8b0be);
     font-size: 0.72rem;
-  }
-
-  .lineup-slot[aria-pressed='true'] .slot-empty {
-    border-color: color-mix(in oklab, var(--ui-select-fg, #13160b) 40%, transparent);
-    color: var(--ui-select-fg, #13160b);
-  }
-
-  .slot-chevron {
-    position: absolute;
-    right: 0.35rem;
-    bottom: 0.4rem;
-    display: grid;
-    place-items: center;
-    color: var(--ui-dim, #818a9a);
-    pointer-events: none;
-    transition:
-      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      color 180ms ease;
-  }
-
-  .lineup-slot[aria-pressed='true'] .slot-chevron {
-    color: var(--ui-select-fg, #13160b);
-    transform: rotate(180deg);
   }
 
   .lineup-injury {
     margin: 0;
-    padding: 0.375rem 0.625rem;
+    padding: 0.32rem 0.58rem;
     border: 1px solid color-mix(in oklab, var(--ui-bad, #ef4d4d) 34%, transparent);
     border-radius: 0.26rem;
     background: color-mix(in oklab, var(--ui-bad, #ef4d4d) 10%, transparent);
-    color: color-mix(in oklab, var(--ui-bad, #ef4d4d) 45%, white);
+    color: color-mix(in oklab, var(--ui-bad, #ef4d4d) 50%, white);
     font-size: 0.72rem;
-    line-height: 1.35;
+    line-height: 1.3;
   }
 
   .lineup-picker {
     display: grid;
-    gap: 0.55rem;
+    gap: 0.5rem;
     padding: 0.65rem;
     border: 1px solid var(--ui-accent-border, var(--ui-accent));
-    border-top: 2px solid var(--ui-accent);
-    border-radius: 0.32rem;
+    border-top: 2px solid var(--ui-select-bg, #ffda46);
+    border-radius: 0.38rem;
     background:
       radial-gradient(
-        70% 120% at 4% 0%,
-        color-mix(in oklab, var(--ui-accent) 16%, transparent) 0%,
+        65% 120% at 4% 0%,
+        color-mix(in oklab, var(--ui-select-bg, #ffda46) 11%, transparent) 0%,
         transparent 68%
       ),
-      color-mix(in oklab, var(--ui-surface-1, #11141a) 96%, black);
+      color-mix(in oklab, var(--ui-surface-1, #11141a) 97%, black);
   }
 
   .lineup-picker-head {
@@ -525,18 +585,18 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.45rem;
   }
 
   .lineup-picker-kicker {
-    color: var(--ui-accent-text, var(--ui-accent));
+    color: var(--ui-select-bg, #ffda46);
   }
 
   .lineup-picker-title {
     margin: 0;
     color: var(--ui-ink, #f3f1eb);
     font-family: var(--ui-font-display, var(--font-display));
-    font-size: 1.25rem;
+    font-size: 1.15rem;
     font-weight: 800;
     line-height: 1;
     text-transform: uppercase;
@@ -544,30 +604,18 @@
 
   .lineup-options {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
     gap: 0.35rem;
-  }
-
-  @media (min-width: 620px) {
-    .lineup-options {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 1180px) {
-    .lineup-options {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
   }
 
   .lineup-option {
     display: flex;
     min-width: 0;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.42rem 0.5rem;
-    border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.065));
-    border-radius: 0.26rem;
+    gap: 0.48rem;
+    padding: 0.38rem 0.5rem;
+    border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.08));
+    border-radius: 0.3rem;
     background: color-mix(in oklab, var(--ui-surface-2, #171b23) 82%, transparent);
     color: var(--ui-ink, #f3f1eb);
     text-align: left;
@@ -581,17 +629,13 @@
   }
 
   .lineup-option:focus-visible {
-    outline: 2px solid var(--ui-accent);
+    outline: 2px solid var(--ui-select-bg, #ffda46);
     outline-offset: 2px;
   }
 
   .lineup-option[aria-pressed='true'] {
-    border-color: var(--ui-accent);
-    background: color-mix(
-      in oklab,
-      var(--ui-accent) 16%,
-      color-mix(in oklab, var(--ui-surface-2, #171b23) 90%, transparent)
-    );
+    border-color: var(--ui-select-bg, #ffda46);
+    background: color-mix(in oklab, var(--ui-select-bg, #ffda46) 14%, var(--ui-surface-2, #171b23));
   }
 
   .lineup-option:disabled {
@@ -601,8 +645,8 @@
 
   .lineup-option-avatar {
     display: block;
-    width: 2rem;
-    height: 2rem;
+    width: 2.1rem;
+    height: 2.1rem;
     flex: none;
     overflow: hidden;
     border-radius: 999px;
@@ -613,7 +657,7 @@
     display: grid;
     min-width: 0;
     flex: 1;
-    gap: 0.125rem;
+    gap: 0.1rem;
     text-align: left;
   }
 
@@ -630,36 +674,37 @@
   .lineup-option-meta {
     display: flex;
     align-items: center;
-    gap: 0.375rem;
+    gap: 0.3rem;
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.625rem;
+    font-size: 0.6rem;
   }
 
   .lineup-option-tags {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
-    margin-top: 0.125rem;
+    gap: 0.2rem;
+    margin-top: 0.08rem;
   }
 
-  .lineup-option-check {
+  .lineup-option :global(.lineup-option-check) {
     flex: none;
-    color: var(--ui-accent-text, var(--ui-accent));
+    color: var(--ui-select-bg, #ffda46);
   }
 
   .option-tag {
     display: inline-flex;
     align-items: center;
-    padding: 0.06rem 0.28rem;
-    border-radius: 0.12rem;
+    padding: 0.04rem 0.24rem;
+    border-radius: 0.14rem;
     background: color-mix(in oklab, var(--ui-ink, #f3f1eb) 8%, transparent);
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.5625rem;
-    font-weight: 700;
+    font-size: 0.54rem;
+    font-weight: 800;
     letter-spacing: 0.03em;
     line-height: 1.2;
+    text-transform: uppercase;
   }
 
   .option-tag[data-kind='starter'] {
@@ -668,76 +713,15 @@
   }
 
   .option-tag[data-kind='out'] {
-    background: color-mix(in oklab, var(--ui-bad, #ef4d4d) 20%, transparent);
-    color: color-mix(in oklab, var(--ui-bad, #ef4d4d) 45%, white);
+    background: color-mix(in oklab, var(--ui-bad, #ef4d4d) 22%, transparent);
+    color: color-mix(in oklab, var(--ui-bad, #ef4d4d) 50%, white);
   }
 
   @media (prefers-reduced-motion: reduce) {
     .lineup-slot,
+    .slot-art,
     .slot-chevron {
       transition: none;
-    }
-  }
-
-  /* Shared desktop scale-up (>=1024px) — keeps the Hot Seat density. */
-  @media (min-width: 1024px) {
-    .lineup-slot-grid {
-      gap: 0.549rem;
-    }
-    .lineup-slot {
-      gap: 0.488rem;
-      padding: 0.61rem;
-    }
-    .slot-top {
-      gap: 0.427rem;
-    }
-    .slot-pos {
-      padding: 0.122rem 0.3904rem;
-      font-size: 0.7937rem;
-    }
-    .slot-min {
-      font-size: 1.239rem;
-    }
-    .slot-min small {
-      font-size: 0.7425rem;
-    }
-    .slot-body {
-      gap: 0.549rem;
-    }
-    .slot-portrait {
-      width: 2.79rem;
-      height: 2.79rem;
-    }
-    .slot-id {
-      gap: 0.122rem;
-    }
-    .slot-name {
-      font-size: 0.9516rem;
-    }
-    .slot-meta {
-      gap: 0.427rem;
-      font-size: 0.7425rem;
-    }
-    .slot-flag {
-      font-size: 0.7425rem;
-    }
-    .slot-empty {
-      font-size: 0.9144rem;
-    }
-    .lineup-picker {
-      gap: 0.671rem;
-      padding: 0.793rem;
-    }
-    .lineup-options {
-      gap: 0.427rem;
-    }
-    .lineup-option {
-      gap: 0.61rem;
-      padding: 0.5124rem 0.61rem;
-    }
-    .option-tag {
-      padding: 0.0732rem 0.3416rem;
-      font-size: 0.7425rem;
     }
   }
 </style>

@@ -1084,8 +1084,8 @@
           <Button
             size="sm"
             tone="ghost"
-            aria-label="Offer rules and staff settings"
-            title="Offer rules and staff settings"
+            aria-label="Offer rules and game settings"
+            title="Offer rules and game settings"
             onclick={() => controller.setSettingsOpen(true)}
           >
             <SlidersHorizontal size={14} aria-hidden="true" />
@@ -1212,7 +1212,7 @@
         </button>
       </div>
       <ul class="staff-declined-list">
-        {#each staffDeclinedLog.slice(0, 5) as entry (entry.offer.offerId)}
+        {#each staffDeclinedLog as entry (entry.offer.offerId)}
           <li>
             <div class="staff-declined-line">
               <strong>{entry.offer.partnerTeamName}</strong>
@@ -1889,8 +1889,10 @@
   .staff-declined-list {
     display: grid;
     gap: 0.4rem;
+    max-height: 14rem;
     margin: 0;
     padding: 0;
+    overflow-y: auto;
     list-style: none;
   }
 

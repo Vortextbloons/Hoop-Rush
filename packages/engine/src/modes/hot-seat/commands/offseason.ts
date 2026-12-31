@@ -48,11 +48,10 @@ function hasNewLiveOffseasonOffer(next: HotSeatState, beforeIds: ReadonlySet<str
 }
 
 /** Live offers only hold the offseason phase when the player keeps the pause on. */
-function holdForNewLiveOffseasonOffer(
-  next: HotSeatState,
-  beforeIds: ReadonlySet<string>,
-): boolean {
-  return hotSeatAutomationSettingsOf(next).pauseOnLiveOffer && hasNewLiveOffseasonOffer(next, beforeIds);
+function holdForNewLiveOffseasonOffer(next: HotSeatState, beforeIds: ReadonlySet<string>): boolean {
+  return (
+    hotSeatAutomationSettingsOf(next).pauseOnLiveOffer && hasNewLiveOffseasonOffer(next, beforeIds)
+  );
 }
 
 function completedOffseason(next: HotSeatState) {

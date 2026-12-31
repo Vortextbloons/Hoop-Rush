@@ -195,6 +195,7 @@ export class HotSeatController {
   async load(): Promise<void> {
     if (this.isDisposed()) return;
     this.error = null;
+    this.settingsOpen = false;
     try {
       const [snapshot, records] = await Promise.all([
         this.browserSession.session.loadActive(),
@@ -320,6 +321,7 @@ export class HotSeatController {
       if (this.isDisposed()) return false;
       this.clearCaches();
       this.run = state;
+      this.settingsOpen = false;
       this.syncWireSeenForRun(state.runId);
       if (setup.kind === 'hot-seat') this.selectedScenarioId = setup.scenarioId;
       this.viewMode = _initialViewModeFor(state);
@@ -365,6 +367,7 @@ export class HotSeatController {
       if (this.isDisposed()) return false;
       this.clearCaches();
       this.run = state;
+      this.settingsOpen = false;
       this.syncWireSeenForRun(state.runId);
       this.adoptScenarioSelection(state);
       this.viewMode = _initialViewModeFor(state);
@@ -493,6 +496,7 @@ export class HotSeatController {
   backToShelf(): void {
     this.viewMode = 'shelf';
     this.wireOpen = false;
+    this.settingsOpen = false;
     this.error = null;
     void this.refreshRecords();
     void this.refreshSlots();

@@ -166,6 +166,122 @@ export function rebalanceDraftMinutes(
   };
 }
 
+export type HotSeatRotationPresetId = 'tight-8' | 'balanced-9' | 'deep-10';
+
+interface HotSeatRotationPresetShape {
+  readonly starterTarget: number;
+  readonly benchTargets: readonly number[];
+}
+
+const ROTATION_PRESET_SHAPES: Readonly<
+  Record<HotSeatRotationPresetId, HotSeatRotationPresetShape>
+> = {
+  'tight-8': { starterTarget: 34, benchTargets: [26, 23, 21] },
+  'balanced-9': { starterTarget: 30, benchTargets: [25, 23, 22, 20] },
+  'deep-10': { starterTarget: 26, benchTargets: [24, 23, 22, 21, 20] },
+};
+
+export function applyRotationPreset(
+  draft: HotSeatRotationDraft,
+  roster: readonly HotSeatPlayer[],
+  preset: HotSeatRotationPresetId,
+  options: {
+    readonly injuredIds?: ReadonlySet<string>;
+    readonly developmentPlayerId?: string | null;
+    readonly minutesLimits?: ReadonlyMap<string, number>;
+  } = {},
+): HotSeatRotationDraft {
+  const shape = ROTATION_PRESET_SHAPES[preset];
+  const lockedSet = new Set(draft.lockedIds);
+  const starterSet = new Set<string>(draft.startingFive);
+  const injuredSet = options.injuredIds ?? new Set<string>();
+  const devId = options.developmentPlayerId ?? null;
+  const limits = options.minutesLimits;
+
+  const nextTargets: Record<string, number> = {};
+  for (const player of roster) {
+    nextTargets[player.playerId] = lockedSet.has(player.playerId)
+      ? clampHotSeatMinuteInput(draft.minuteTargets[player.playerId] ?? 0)
+      : 0;
+  }
+
+  const starters = draft.startingFive
+    .map((id) => roster.find((player) => player.playerId === id))
+    .filter((player): player is HotSeatPlayer => player !== undefined);
+  const startersByOvr = [...starters].sort(
+    (left, right) =>
+      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+      left.displayName.localeCompare(right.displayName),
+  );
+  startersByOvr.forEach((player, index) => {
+    if (lockedSet.has(player.playerId)) return;
+    if (injuredSet.has(player.playerId)) {
+      nextTargets[player.playerId] = 1;
+      return;
+    }
+    const ovrBias = index === 0 ? 2 : index === 1 ? 1 : index === startersByOvr.length - 1 ? -2 : 0;
+    const devBoost = devId === player.playerId ? 1 : 0;
+    const raw = clampHotSeatMinuteInput(shape.starterTarget + ovrBias + devBoost);
+    const cap = limits?.get(player.playerId);
+    nextTargets[player.playerId] = cap !== undefined ? Math.max(1, Math.min(cap, raw)) : raw;
+  });
+
+  const eligibleBench = roster
+    .filter((player) => !starterSet.has(player.playerId) && !lockedSet.has(player.playerId))
+    .sort(
+      (left, right) =>
+        Number(injuredSet.has(left.playerId)) - Number(injuredSet.has(right.playerId)) ||
+        Number(right.playerId === devId) - Number(left.playerId === devId) ||
+        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+        left.displayName.localeCompare(right.displayName),
+    );
+  const healthyBench = eligibleBench.filter((player) => !injuredSet.has(player.playerId));
+  shape.benchTargets.forEach((target, index) => {
+    const player = healthyBench[index];
+    if (player === undefined) return;
+    const cap = limits?.get(player.playerId);
+    nextTargets[player.playerId] = cap !== undefined ? Math.min(cap, target) : target;
+  });
+
+  // Lock players we explicitly set to 0 outside the preset rotation so
+  // rebalance preserves the tight/balanced/deep rotation depth unless we
+  // genuinely lack capacity to hit 240.
+  const activeCountTarget = draft.startingFive.length + shape.benchTargets.length;
+  const activeUnlockedPool = new Set<string>([
+    ...starters.map((player) => player.playerId),
+    ...healthyBench.slice(0, shape.benchTargets.length).map((player) => player.playerId),
+  ]);
+  const lockedForPreset = new Set<string>(lockedSet);
+  for (const player of roster) {
+    if (lockedSet.has(player.playerId)) continue;
+    if (activeUnlockedPool.has(player.playerId)) continue;
+    if (injuredSet.has(player.playerId) || roster.length > activeCountTarget) {
+      lockedForPreset.add(player.playerId);
+    }
+  }
+
+  let balanced = rebalanceHotSeatMinuteTargets(roster, nextTargets, lockedForPreset, {
+    starterIds: draft.startingFive,
+    developmentPlayerId: devId,
+  });
+
+  const totalAfterTight = roster.reduce(
+    (sum, player) => sum + clampHotSeatMinuteInput(balanced[player.playerId] ?? 0),
+    0,
+  );
+  if (totalAfterTight !== HOT_SEAT_MINUTE_TOTAL) {
+    balanced = rebalanceHotSeatMinuteTargets(roster, balanced, lockedSet, {
+      starterIds: draft.startingFive,
+      developmentPlayerId: devId,
+    });
+  }
+
+  return {
+    ...draft,
+    minuteTargets: fullMinuteMap(roster, balanced),
+  };
+}
+
 export function resetDraftToAuto(
   roster: readonly HotSeatPlayer[],
   coaching: { readonly developmentPlayerId?: string | null } = {},

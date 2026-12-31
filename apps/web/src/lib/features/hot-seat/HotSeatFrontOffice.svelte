@@ -611,7 +611,7 @@
                       onclick={() => controller.setSettingsOpen(true)}
                     >
                       <SlidersHorizontal size={14} aria-hidden="true" />
-                      Staff settings
+                      Game settings
                     </Button>
                     <Button
                       size="sm"

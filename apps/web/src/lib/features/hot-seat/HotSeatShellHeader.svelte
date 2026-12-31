@@ -14,7 +14,6 @@
     Zap,
   } from '@lucide/svelte';
   import CapBar from '#lib/components/CapBar.svelte';
-  import LiteModeToggle from '#lib/components/LiteModeToggle.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import { formatMillions } from '#lib/format.js';
@@ -154,6 +153,22 @@
           <span>{clockLabelForRun(run, variant)}</span>
           <span class="hs-meta-sep" aria-hidden="true">·</span>
           <span class="hs-shell-phase">{phaseLabel(run.phase)}</span>
+          {#if controller.saveStatus !== 'idle'}
+            <span class="hs-meta-sep" aria-hidden="true">·</span>
+            <span class="hs-shell-save" aria-live="polite">
+              {#key controller.saveStatus}
+                <span class="hs-save-state">
+                  {#if controller.saveStatus === 'saving'}
+                    <LoaderCircle size={11} class="animate-spin" aria-hidden="true" /> Saving
+                  {:else if controller.saveStatus === 'saved'}
+                    <CheckCircle2 size={11} class="text-[var(--hs-good)]" aria-hidden="true" /> Saved
+                  {:else if controller.saveStatus === 'error'}
+                    <TriangleAlert size={11} class="text-[var(--hs-bad)]" aria-hidden="true" /> Save error
+                  {/if}
+                </span>
+              {/key}
+            </span>
+          {/if}
         </p>
         <div class="hs-shell-name-row">
           <h1 class="hs-shell-team">{team.displayName}</h1>
@@ -256,67 +271,57 @@
       </div>
 
       <div class="hs-shell-actions">
-        <a class="hs-shell-modes" href={resolve('/')} aria-label="Back to modes menu">
-          <ArrowLeft size={14} aria-hidden="true" />
-          <span>Modes</span>
-        </a>
+        <span class="hs-shell-nav-actions">
+          <a class="hs-shell-modes" href={resolve('/')} aria-label="Back to modes menu">
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span>Modes</span>
+          </a>
 
-        <span class="hs-shell-save" aria-live="polite">
-          {#key controller.saveStatus}
-            <span class="hs-enter-fast inline-flex items-center gap-1.5">
-              {#if controller.saveStatus === 'saving'}
-                <LoaderCircle size={13} class="animate-spin" aria-hidden="true" /> Saving
-              {:else if controller.saveStatus === 'saved'}
-                <CheckCircle2 size={13} class="text-[var(--hs-good)]" aria-hidden="true" /> Saved
-              {:else if controller.saveStatus === 'error'}
-                <TriangleAlert size={13} class="text-[var(--hs-bad)]" aria-hidden="true" /> Save error
-              {/if}
-            </span>
-          {/key}
+          <Button
+            size="sm"
+            tone="ghost"
+            aria-label={ownerPressure ? 'Back to Pressure Wall' : 'Back to saves'}
+            onclick={() => controller.backToShelf()}
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span class="hidden sm:inline">{ownerPressure ? 'Wall' : 'Saves'}</span>
+          </Button>
+
+          {#if canOpenFrozenReport(run)}
+            <Button size="sm" tone="ghost" onclick={() => controller.openFrozenReport()}>
+              {showsChallengeReport(variant) ? 'Challenge report' : 'Report'}
+            </Button>
+          {/if}
         </span>
 
-        {#if canOpenFrozenReport(run)}
-          <Button size="sm" tone="ghost" onclick={() => controller.openFrozenReport()}>
-            {showsChallengeReport(variant) ? 'Challenge report' : 'Report'}
+        <span class="hs-shell-tool-actions">
+          <Button
+            size="sm"
+            tone="ghost"
+            class="hs-shell-staff"
+            aria-label="Game settings: staff, trade desk, and display"
+            title="Staff, trade desk & display settings"
+            onclick={() => controller.setSettingsOpen(true)}
+          >
+            <SlidersHorizontal size={14} aria-hidden="true" />
+            <span class="hidden lg:inline">Settings</span>
           </Button>
-        {/if}
 
-        <Button
-          size="sm"
-          tone="ghost"
-          aria-label={ownerPressure ? 'Back to Pressure Wall' : 'Back to saves'}
-          onclick={() => controller.backToShelf()}
-        >
-          <ArrowLeft size={14} aria-hidden="true" />
-          <span class="hidden sm:inline">{ownerPressure ? 'Wall' : 'Saves'}</span>
-        </Button>
-
-        <Button
-          size="sm"
-          tone="ghost"
-          class="hs-shell-staff"
-          aria-label="Staff and trade settings"
-          title="Staff & trade settings"
-          onclick={() => controller.setSettingsOpen(true)}
-        >
-          <SlidersHorizontal size={14} aria-hidden="true" />
-          <span class="hidden lg:inline">Staff</span>
-        </Button>
-
-        <Button
-          size="sm"
-          tone="secondary"
-          class="hs-shell-wire"
-          onclick={() => controller.setWireOpen(true)}
-        >
-          <Newspaper size={14} aria-hidden="true" />
-          <span>Wire</span>
-          {#if wireBadgeCount > 0}
-            {#key wireBadgeCount}
-              <span class="hs-wire-count hs-value-pop">{wireBadgeCount}</span>
-            {/key}
-          {/if}
-        </Button>
+          <Button
+            size="sm"
+            tone="secondary"
+            class="hs-shell-wire"
+            onclick={() => controller.setWireOpen(true)}
+          >
+            <Newspaper size={14} aria-hidden="true" />
+            <span>Wire</span>
+            {#if wireBadgeCount > 0}
+              {#key wireBadgeCount}
+                <span class="hs-wire-count hs-value-pop">{wireBadgeCount}</span>
+              {/key}
+            {/if}
+          </Button>
+        </span>
 
         <span class="hs-shell-sim-cluster">
           <Button
@@ -343,8 +348,6 @@
               <span class="hidden lg:inline">Replay on</span>
             {/if}
           </Button>
-
-          <LiteModeToggle />
 
           {#if primaryAction !== null}
             <Button
@@ -388,7 +391,7 @@
         idPrefix="hs-hub"
       />
     </div>
-    <div class="hs-phase-rail hidden w-full min-w-0 md:block">
+    <div class="hs-phase-rail hidden w-full min-w-0 lg:block">
       <StepIndicator {steps} variant="chips" ariaLabel="Season phase" />
     </div>
   </div>
@@ -638,7 +641,14 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.45rem;
+    gap: 0.6rem;
+  }
+  .hs-shell-nav-actions,
+  .hs-shell-tool-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
   }
   .hs-shell-modes {
     display: inline-flex;
@@ -665,10 +675,16 @@
   .hs-shell-save {
     display: inline-flex;
     align-items: center;
-    min-width: 4.6rem;
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
     font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .hs-save-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
   }
   .hs-wire-count {
     display: inline-grid;
@@ -694,6 +710,35 @@
     width: 100%;
     min-width: 0;
     max-width: 100%;
+  }
+  /* Tabs and the season-phase rail share one row on md+ instead of the
+     rail taking a dedicated full-width row under them. Labels drop out
+     below 1280px (numbered dots only) so the row never overflows. */
+  @media (min-width: 768px) {
+    .hs-shell-nav {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem 1rem;
+    }
+    .hs-hub-tabs-wrap {
+      flex: 1 1 auto;
+      width: auto;
+    }
+    .hs-phase-rail {
+      flex: none;
+      width: auto;
+    }
+    .hs-phase-rail :global(.ui-step-label) {
+      display: none;
+    }
+    .hs-phase-rail :global(.ui-step) {
+      padding-inline: 0.45rem;
+    }
+  }
+  @media (min-width: 1280px) {
+    .hs-phase-rail :global(.ui-step-label) {
+      display: inline;
+    }
   }
   .hs-shell-nav :global(.ui-tabs[data-variant='underline']) {
     width: 100%;

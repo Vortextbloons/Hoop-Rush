@@ -1,8 +1,14 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { Dialog } from 'bits-ui';
   import type { HotSeatAutomationSettings, HotSeatState } from '@hoop-rush/data-contracts';
   import { hotSeatAutomationSettingsOf } from '@hoop-rush/engine';
-  import { ClipboardList, Handshake, UserCog } from '@lucide/svelte';
+  import { ClipboardList, Handshake, Monitor, UserCog } from '@lucide/svelte';
+  import {
+    LITE_TOGGLE_EVENT,
+    isLiteMode,
+    setLiteModePreference,
+  } from '#lib/device-capabilities.js';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -37,7 +43,8 @@
     {
       key: 'offseasonOptions',
       label: 'Team options',
-      description: 'Staff exercises or declines your pending team options with a front-office read.',
+      description:
+        'Staff exercises or declines your pending team options with a front-office read.',
     },
     {
       key: 'offseasonExtensions',
@@ -63,7 +70,8 @@
     {
       key: 'autoNextSeason',
       label: 'Roll next season',
-      description: 'Staff starts the next season after progression. Historical grades still wait for you.',
+      description:
+        'Staff starts the next season after progression. Historical grades still wait for you.',
     },
   ];
 
@@ -91,6 +99,28 @@
 
   let draft = $state<HotSeatAutomationSettings>(hotSeatAutomationSettingsOf(run));
   let syncedRevision = $state<number | null>(null);
+  let liteActive = $state(false);
+
+  function syncLiteMode(): void {
+    try {
+      liteActive = isLiteMode();
+    } catch {
+      liteActive = false;
+    }
+  }
+
+  onMount(() => {
+    syncLiteMode();
+    const onChange = () => syncLiteMode();
+    window.addEventListener(LITE_TOGGLE_EVENT, onChange);
+    return () => window.removeEventListener(LITE_TOGGLE_EVENT, onChange);
+  });
+
+  function toggleLiteMode(): void {
+    const next = liteActive ? 'off' : 'on';
+    setLiteModePreference(next);
+    liteActive = next === 'on';
+  }
 
   $effect(() => {
     if (!open) {
@@ -137,16 +167,16 @@
         <UserCog size={18} />
       </span>
       <div class="min-w-0">
-        <p class="hs-kicker m-0">Front office · staff rules</p>
+        <p class="hs-kicker m-0">Front office · settings</p>
         <Dialog.Title>
-          <span class="automation-dialog-title">Staff &amp; trade settings</span>
+          <span class="automation-dialog-title">Game settings</span>
         </Dialog.Title>
       </div>
     </div>
     <Dialog.Description class="automation-dialog-desc">
-      Hand off the calls you don't want to make. Staff follow your roster, cap sheet, and
-      front-office personality — sensible decisions, not perfect ones — and you can take any duty
-      back anytime.
+      Hand off the calls you don't want to make, tune the trade desk, and adjust display options for
+      this device. Staff follow your roster, cap sheet, and front-office personality — sensible
+      decisions, not perfect ones — and you can take any duty back anytime.
     </Dialog.Description>
   {/snippet}
 
@@ -205,9 +235,7 @@
           <Handshake size={14} aria-hidden="true" />
           Trade desk
         </span>
-        <h3 id="automation-trade-heading" class="automation-section-title">
-          Incoming offers
-        </h3>
+        <h3 id="automation-trade-heading" class="automation-section-title">Incoming offers</h3>
         <p class="automation-section-desc">
           Staff never accept trades. Offers they decline stay in the Trade Room log with a reason.
         </p>
@@ -239,8 +267,8 @@
           <span class="automation-row-copy">
             <strong>Pause sim for live offers</strong>
             <span>
-              Off: sim batches keep rolling while rival offers sit in the Trade Room and their clocks
-              tick.
+              Off: sim batches keep rolling while rival offers sit in the Trade Room and their
+              clocks tick.
             </span>
           </span>
           <button
@@ -258,9 +286,46 @@
       </ul>
     </section>
 
+    <section class="automation-section" aria-labelledby="automation-display-heading">
+      <div class="automation-section-head">
+        <span class="automation-section-kicker">
+          <Monitor size={14} aria-hidden="true" />
+          Display
+        </span>
+        <h3 id="automation-display-heading" class="automation-section-title">This device</h3>
+        <p class="automation-section-desc">
+          Local presentation preferences. They stay on this device instead of the franchise save.
+        </p>
+      </div>
+
+      <ul class="automation-list">
+        <li class="automation-row">
+          <span class="automation-row-copy">
+            <strong>Lite mode</strong>
+            <span>Reduces heavy visual effects for lower-end devices. Saved on this device.</span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            class="automation-switch"
+            aria-checked={liteActive}
+            aria-label={`Lite mode: ${liteActive ? 'on' : 'off'}`}
+            onclick={toggleLiteMode}
+          >
+            <span class="automation-switch-knob" aria-hidden="true"></span>
+          </button>
+        </li>
+      </ul>
+    </section>
+
     <footer class="automation-dialog-foot">
-      <span class="automation-save-hint">Changes save to this run immediately.</span>
-      <Button size="sm" tone="secondary" disabled={controller.busy} onclick={() => onOpenChange(false)}>
+      <span class="automation-save-hint">Run settings save immediately; display stays local.</span>
+      <Button
+        size="sm"
+        tone="secondary"
+        disabled={controller.busy}
+        onclick={() => onOpenChange(false)}
+      >
         Done
       </Button>
     </footer>

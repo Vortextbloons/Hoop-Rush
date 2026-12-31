@@ -49,6 +49,17 @@
       .filter((asset) => asset.ownerTeamId === run.userTeamId)
       .sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
   );
+  const assetsByYear = $derived.by(() => {
+    const groups = new Map<number, (typeof userAssets)[number][]>();
+    for (const asset of userAssets) {
+      const group = groups.get(asset.draftYear) ?? [];
+      group.push(asset);
+      groups.set(asset.draftYear, group);
+    }
+    return [...groups.entries()]
+      .sort((left, right) => left[0] - right[0])
+      .map(([year, assets]) => ({ year, assets }));
+  });
   const firstRoundCount = $derived(userAssets.filter((asset) => asset.round === 1).length);
   const swapCount = $derived(userAssets.filter((asset) => asset.kind === 'swap').length);
   const protectedCount = $derived(
@@ -91,7 +102,7 @@
 </script>
 
 <div class="grid min-w-0 gap-4">
-  <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid min-w-0 gap-4">
+  <Panel as="section" padding="md" class="hs-glass hs-glass-rim hs-assets-panel grid min-w-0 gap-4">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
         <p class="hs-kicker">
@@ -223,20 +234,22 @@
         {cap.apronPenaltyNote}
       </p>
     {/if}
+  </Panel>
 
-    <div class="grid gap-2">
+  <div class="assets-two-col">
+    <section class="hs-assets-panel assets-side" aria-label="Contract commitments">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="hs-kicker">Contract commitments</p>
-        <span class="font-mono text-[0.6875rem] text-[var(--hs-muted)]">
+        <span class="font-mono text-xs text-[var(--hs-muted)]">
           {roster.length} players · {expiringCount} expiring
         </span>
       </div>
-      <ul class="cap-contract-list m-0 grid list-none gap-1.5 p-0">
+      <ul class="cap-contract-list m-0 grid list-none p-0">
         {#each contractLedger as row (row.player.playerId)}
           <li class="cap-contract-row">
-            <div class="flex min-w-0 items-center gap-2">
+            <div class="cap-contract-top">
               <span
-                class="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[var(--hs-surface-2)]"
+                class="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[var(--hs-surface-2)]"
               >
                 <PlayerPortrait
                   playerId={row.player.playerId}
@@ -245,7 +258,7 @@
                 />
               </span>
               <div class="min-w-0">
-                <strong class="block truncate text-xs font-bold">
+                <strong class="cap-contract-name">
                   {row.player.displayName}
                 </strong>
                 <span class="cap-contract-meta">
@@ -256,121 +269,133 @@
                     · Rookie scale{/if}{#if row.contractType !== null}
                     · {contractTypeLabel(row.contractType)}{/if}
                 </span>
-                <span
-                  class="cap-schedule"
-                  aria-label={`Salary schedule for ${row.player.displayName}`}
-                >
-                  {#each row.schedule as year (year.label)}
-                    <span
-                      class="cap-schedule-chip"
-                      data-current={year.label === String(capSeasonYear % 100).padStart(2, '0')
-                        ? 'true'
-                        : undefined}
-                    >
-                      <span class="cap-schedule-year">{year.label}</span>
-                      {moneyOf(year.dollars)}
-                    </span>
-                  {/each}
-                  {#if row.raisePercent !== null && row.raisePercent > 0}
-                    <span class="cap-schedule-chip" data-raise="true">
-                      +{row.raisePercent}%/yr raises
-                    </span>
-                  {/if}
-                </span>
               </div>
+              <span class="cap-contract-years">
+                <Badge tone={row.yearsRemaining === 1 ? 'accent' : 'neutral'}>
+                  {row.yearsRemaining}y
+                </Badge>
+              </span>
             </div>
-            <div class="flex shrink-0 flex-wrap items-center gap-1.5">
-              {#if row.noTradeClause}
-                <Badge tone="accent">No-trade clause</Badge>
-              {/if}
-              {#if row.maxTierLabel !== null}
+            <span class="cap-schedule" aria-label={`Salary schedule for ${row.player.displayName}`}>
+              {#each row.schedule as year (year.label)}
                 <span
-                  class="cap-max-tier"
-                  title={row.maxSalaryDollars !== null
-                    ? `Max ${moneyOf(row.maxSalaryDollars)} · ${row.maxTierLabel}${row.yearsOfService !== null ? ` · ${row.yearsOfService} yrs service` : ''}`
-                    : row.maxTierLabel}
+                  class="cap-schedule-chip"
+                  data-current={year.label === String(capSeasonYear % 100).padStart(2, '0')
+                    ? 'true'
+                    : undefined}
                 >
-                  Max {row.maxSalaryDollars !== null ? moneyOf(row.maxSalaryDollars) : ''} · {row.maxTierLabel}
+                  <span class="cap-schedule-year">{year.label}</span>
+                  {moneyOf(year.dollars)}
+                </span>
+              {/each}
+              {#if row.raisePercent !== null && row.raisePercent > 0}
+                <span class="cap-schedule-chip" data-raise="true">
+                  +{row.raisePercent}%/yr raises
                 </span>
               {/if}
-              <span class="hs-mono-num text-xs font-bold">
-                {moneyOf(row.salaryDollars)}
+            </span>
+            <div class="cap-contract-foot">
+              <span class="cap-contract-foot-left">
+                {#if row.noTradeClause}
+                  <Badge tone="accent">No-trade clause</Badge>
+                {/if}
+                {#if row.maxTierLabel !== null}
+                  <span
+                    class="cap-max-tier"
+                    title={row.maxSalaryDollars !== null
+                      ? `Max ${moneyOf(row.maxSalaryDollars)} · ${row.maxTierLabel}${row.yearsOfService !== null ? ` · ${row.yearsOfService} yrs service` : ''}`
+                      : row.maxTierLabel}
+                  >
+                    Max {row.maxSalaryDollars !== null ? moneyOf(row.maxSalaryDollars) : ''} · {row.maxTierLabel}
+                  </span>
+                {/if}
               </span>
-              <Badge tone={row.yearsRemaining === 1 ? 'accent' : 'neutral'}>
-                {row.yearsRemaining}y
-              </Badge>
+              <strong class="cap-contract-salary">
+                {moneyOf(row.salaryDollars)}
+              </strong>
             </div>
           </li>
         {/each}
       </ul>
-    </div>
-  </Panel>
+    </section>
 
-  <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid min-w-0 gap-3">
-    <div class="flex flex-wrap items-start justify-between gap-2">
-      <div class="grid gap-1">
-        <p class="hs-kicker">{team.abbreviation} draft cupboard ({userAssets.length})</p>
-        {#if userAssets.length > 0}
-          <p class="pick-summary m-0">
-            <strong>{firstRoundCount}</strong>
-            first-round · <strong>{userAssets.length - firstRoundCount}</strong>
-            second-round
-            {#if swapCount > 0}
-              · <strong>{swapCount}</strong> swap{swapCount === 1 ? '' : 's'}
-            {/if}
-            {#if protectedCount > 0}
-              · <strong>{protectedCount}</strong> protected
-            {/if}
-          </p>
-        {/if}
+    <section class="hs-assets-panel assets-side assets-side-picks" aria-label="Draft picks">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div class="grid gap-1">
+          <p class="hs-kicker">{team.abbreviation} draft cupboard ({userAssets.length})</p>
+          {#if userAssets.length > 0}
+            <p class="pick-summary m-0">
+              <strong>{firstRoundCount}</strong>
+              first-round · <strong>{userAssets.length - firstRoundCount}</strong>
+              second-round
+              {#if swapCount > 0}
+                · <strong>{swapCount}</strong> swap{swapCount === 1 ? '' : 's'}
+              {/if}
+              {#if protectedCount > 0}
+                · <strong>{protectedCount}</strong> protected
+              {/if}
+            </p>
+          {/if}
+        </div>
+        <span class="font-mono text-xs text-[var(--hs-muted)]">
+          Cap {formatMillions(capPresentation.lines.capLineDisplay)}
+        </span>
       </div>
-      <span class="font-mono text-[0.6875rem] text-[var(--hs-muted)]">
-        Cap {formatMillions(capPresentation.lines.capLineDisplay)}
-      </span>
-    </div>
-    {#if tradeLockReason !== null}
-      <p class="m-0 flex items-center gap-1.5 font-mono text-[0.6875rem] text-[var(--hs-muted)]">
-        <Lock size={12} class="shrink-0" aria-hidden="true" />
-        <span>Shop disabled: {tradeLockReason}.</span>
-      </p>
-    {/if}
-    {#if userAssets.length === 0}
-      <EmptyState
-        surface="none"
-        title="No picks in the cupboard"
-        message="No owned future draft assets right now. Open the Trade Room to acquire picks."
-      >
-        {#snippet actions()}
-          <Button
-            size="sm"
-            tone="secondary"
-            onclick={() => controller.setFrontOfficeSection('trade')}
-          >
-            Open Trade Room
-          </Button>
-        {/snippet}
-      </EmptyState>
-    {:else}
-      <ul class="pick-cupboard-grid m-0 list-none p-0">
-        {#each userAssets as asset (asset.pickId)}
-          <li class="min-w-0">
-            <HotSeatDraftPickCard
-              {asset}
-              originTeam={originTeamOf(asset)}
-              seasonKey={run.seasonKey}
-              {abbrOf}
-              canShop={deadline.open}
-              frozen={frozenAssetIds.has(asset.pickId)}
-              shopLockReason={tradeLockReason}
-              busy={controller.busy}
-              onShop={() =>
-                controller.openShopTarget({ kind: 'draft-asset', assetId: asset.pickId })}
-            />
-          </li>
+      {#if tradeLockReason !== null}
+        <p class="m-0 flex items-center gap-1.5 font-mono text-[0.6875rem] text-[var(--hs-muted)]">
+          <Lock size={12} class="shrink-0" aria-hidden="true" />
+          <span>Shop disabled: {tradeLockReason}.</span>
+        </p>
+      {/if}
+      {#if userAssets.length === 0}
+        <EmptyState
+          surface="none"
+          title="No picks in the cupboard"
+          message="No owned future draft assets right now. Open the Trade Room to acquire picks."
+        >
+          {#snippet actions()}
+            <Button
+              tone="secondary"
+              class="hs-assets-trade-btn"
+              onclick={() => controller.setFrontOfficeSection('trade')}
+            >
+              Open Trade Room
+            </Button>
+          {/snippet}
+        </EmptyState>
+      {:else}
+        {#each assetsByYear as group (group.year)}
+          <div class="pick-year-group">
+            <div class="pick-year-head">
+              <strong class="pick-year-title">{group.year}</strong>
+              <span class="pick-year-meta">
+                {group.assets.length} pick{group.assets.length === 1 ? '' : 's'} ·
+                {group.assets.filter((asset) => asset.round === 1).length} first-round
+              </span>
+            </div>
+            <ul class="pick-cupboard-grid m-0 list-none p-0">
+              {#each group.assets as asset (asset.pickId)}
+                <li class="min-w-0">
+                  <HotSeatDraftPickCard
+                    {asset}
+                    originTeam={originTeamOf(asset)}
+                    seasonKey={run.seasonKey}
+                    {abbrOf}
+                    canShop={deadline.open}
+                    frozen={frozenAssetIds.has(asset.pickId)}
+                    shopLockReason={tradeLockReason}
+                    busy={controller.busy}
+                    onShop={() =>
+                      controller.openShopTarget({ kind: 'draft-asset', assetId: asset.pickId })}
+                  />
+                </li>
+              {/each}
+            </ul>
+          </div>
         {/each}
-      </ul>
-    {/if}
-  </Panel>
+      {/if}
+    </section>
+  </div>
 </div>
 
 <style>
@@ -432,24 +457,87 @@
     color: var(--hs-muted);
   }
 
+  /* Contracts as filled cards in a responsive grid — identity and salary
+     schedule on top, max-tier and headline salary in a hairline foot —
+     instead of full-width rows stranding a void in the middle. */
+  .cap-contract-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 0.7rem;
+  }
   .cap-contract-row {
     display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
     min-width: 0;
+    padding: 0.85rem 0.95rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.5rem;
+    background:
+      radial-gradient(
+        72% 72% at 100% 0%,
+        color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%,
+        transparent 64%
+      ),
+      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.055),
+      0 14px 30px -24px rgb(0 0 0 / 0.94);
+  }
+  .cap-contract-top {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+  .cap-contract-name {
+    display: block;
+    overflow: hidden;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: 0.01em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .cap-contract-years {
+    flex: none;
+    margin-left: auto;
+  }
+  .cap-contract-foot {
+    display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.5rem 0.75rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 0.3rem;
-    background: rgb(8 10 14 / 0.5);
-    padding: 0.5rem 0.65rem;
+    gap: 0.45rem 0.75rem;
+    margin-top: auto;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--hs-line-soft);
+  }
+  .cap-contract-foot-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .cap-contract-salary {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .cap-contract-meta {
     display: block;
     color: var(--hs-muted);
     font-family: var(--hs-font-body);
-    font-size: 0.625rem;
+    font-size: 0.78rem;
     line-height: 1.35;
     font-variant-numeric: tabular-nums;
   }
@@ -457,8 +545,7 @@
   .cap-schedule {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
-    margin-top: 0.3rem;
+    gap: 0.3rem;
   }
 
   .cap-schedule-chip {
@@ -468,10 +555,10 @@
     border: 1px solid var(--hs-line-soft);
     border-radius: 999px;
     background: rgb(243 241 235 / 0.04);
-    padding: 0.08rem 0.45rem;
+    padding: 0.14rem 0.55rem;
     color: var(--hs-muted);
     font-family: var(--hs-font-body);
-    font-size: 0.625rem;
+    font-size: 0.72rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -498,7 +585,7 @@
   .cap-max-tier {
     color: var(--hs-muted);
     font-family: var(--hs-font-body);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -516,12 +603,81 @@
 
     .cap-contract-meta,
     .cap-schedule-chip {
-      font-size: 0.762rem;
+      font-size: 0.85rem;
     }
+  }
 
-    .cap-contract-row {
-      padding: 0.61rem 0.793rem;
+  /* Same rim-lit card surface as the showcase/team-option cards. */
+  :global(.hs-assets-panel) {
+    border: 1px solid var(--hs-line);
+    border-radius: 0.56rem;
+    background:
+      radial-gradient(
+        72% 72% at 100% 0%,
+        color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%,
+        transparent 64%
+      ),
+      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.055),
+      0 18px 38px -30px rgb(0 0 0 / 0.94);
+  }
+  :global(.hs-assets-trade-btn) {
+    min-height: 2.6rem;
+    padding-inline: 1.1rem;
+    font-weight: 700;
+  }
+
+  /* Two-sided assets room: contracts on one side, picks on the other, so
+     both are visible at once. The picks side sticks while the contract
+     list scrolls. */
+  .assets-two-col {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+  }
+  .assets-side {
+    display: grid;
+    align-content: start;
+    gap: 0.85rem;
+    min-width: 0;
+    padding: 1rem 1.1rem;
+  }
+  @media (min-width: 1024px) {
+    .assets-two-col {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      align-items: start;
     }
+    .assets-side-picks {
+      position: sticky;
+      top: 1rem;
+    }
+  }
+  .pick-year-group {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .pick-year-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.6rem;
+    padding-top: 0.3rem;
+  }
+  .pick-year-title {
+    color: var(--hs-gold-bright);
+    font-family: var(--hs-font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .pick-year-meta {
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .pick-summary {
@@ -539,7 +695,10 @@
 
   .pick-cupboard-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(19.5rem, 100%), 1fr));
+    /* auto-fit at a readable ticket minimum: multi-pick years pair up,
+       a lone pick stretches the full column instead of stranding an
+       empty track beside it. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
     gap: 0.65rem;
   }
 

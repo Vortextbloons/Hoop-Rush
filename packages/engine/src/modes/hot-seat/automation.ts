@@ -12,6 +12,7 @@ import { advanceHotSeatProgression } from './phases/progression.ts';
 import { advanceHotSeatNextSeason } from './phases/next-season.ts';
 import { isHistoricalMyNbaRun } from './run-variant.ts';
 import { autoDeclineIncomingOffers } from './trade-desk.ts';
+import { hotSeatPendingIncomingOffers } from './trade-offers.ts';
 import { compareIds } from './util.ts';
 
 export interface HotSeatStaffAutomationOutcome {
@@ -27,6 +28,10 @@ const WAVE_LABELS: Readonly<Record<string, string>> = {
 
 function counted(count: number, singular: string, plural = `${singular}s`): string {
   return `${String(count)} ${count === 1 ? singular : plural}`;
+}
+
+function hasLiveOffseasonOffer(state: HotSeatState): boolean {
+  return hotSeatPendingIncomingOffers(state).some((offer) => offer.marketWindow === 'offseason');
 }
 
 /**
@@ -86,6 +91,10 @@ export function applyHotSeatStaffAutomation(state: HotSeatState): HotSeatStaffAu
       }
       const session = state.offseason;
       if (session.completed || session.stage === 'completed') {
+        // Only staff auto-advance may close a completed-but-held offseason;
+        // a live offer keeps holding it while the pause setting is on.
+        if (!settings.autoCompleteOffseason) continue;
+        if (settings.pauseOnLiveOffer && hasLiveOffseasonOffer(state)) continue;
         state.phase = 'progression-and-retirements';
         progressed = true;
         continue;
@@ -128,7 +137,8 @@ export function applyHotSeatStaffAutomation(state: HotSeatState): HotSeatStaffAu
           const result = advanceHotSeatOffseasonStep(state);
           if (result.completed) {
             notes.push('Staff completed the offseason.');
-            if (state.phase === 'options-extensions-fa') {
+            const holdForOffer = settings.pauseOnLiveOffer && hasLiveOffseasonOffer(state);
+            if (!holdForOffer && state.phase === 'options-extensions-fa') {
               state.phase = 'progression-and-retirements';
             }
           } else if (result.wave !== undefined) {

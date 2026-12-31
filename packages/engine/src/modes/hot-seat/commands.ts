@@ -194,14 +194,7 @@ export function applyHotSeatCommand(
       : `${outcome.summary} ${staffHeadline}`.slice(0, 320);
   return {
     state: validated,
-    result: acceptedResult(
-      state,
-      validated,
-      command,
-      summary,
-      notes,
-      outcome.playback,
-    ),
+    result: acceptedResult(state, validated, command, summary, notes, outcome.playback),
   };
 }
 

@@ -53,6 +53,7 @@
     userRosterOf,
   } from './hot-seat-presentation.js';
   import {
+    applyRotationPreset,
     createHotSeatRotationDraft,
     rebalanceDraftMinutes,
     resetDraftToAuto,
@@ -63,6 +64,7 @@
     toggleDraftLock,
     validateRotationDraft,
     type HotSeatRotationDraft,
+    type HotSeatRotationPresetId,
   } from './hot-seat-rotation-draft.js';
 
   let {
@@ -102,6 +104,9 @@
     ),
   );
   let savedSignature = $state(untrack(() => rotationDraftSignature(draft)));
+  let savedMinuteTargets = $state<Readonly<Record<string, number>>>(
+    untrack(() => ({ ...draft.minuteTargets })),
+  );
   let lastEditedId: string | null = null;
   let intensity = $state<HotSeatTrainingIntensity>(
     untrack(() => run.coaching.trainingIntensity ?? 'standard'),
@@ -396,6 +401,51 @@
       : `Auto-balance reached ${nextValidation.totalMinutes} minutes. ${nextValidation.errors[0] ?? ''}`;
   }
 
+  const rotationActiveCount = $derived(
+    roster.filter((player) => (draft.minuteTargets[player.playerId] ?? 0) > 0).length,
+  );
+  const rotationPresetOptions: ReadonlyArray<{
+    readonly id: HotSeatRotationPresetId;
+    readonly label: string;
+    readonly count: number;
+    readonly hint: string;
+  }> = [
+    { id: 'tight-8', label: 'Tight 8', count: 8, hint: 'Playoff crunch · heavy starter load' },
+    {
+      id: 'balanced-9',
+      label: 'Balanced 9',
+      count: 9,
+      hint: 'Standard rotation · even bench minutes',
+    },
+    { id: 'deep-10', label: 'Deep 10', count: 10, hint: 'Load management · deeper bench run' },
+  ];
+
+  function applyPreset(preset: HotSeatRotationPresetId): void {
+    if (controller.busy) return;
+    clearRotationFeedback();
+    const limits = new Map<string, number>();
+    for (const player of roster) {
+      const entry = health?.players[player.playerId];
+      if (
+        entry !== undefined &&
+        (entry.returnGamesRemaining ?? 0) > 0 &&
+        entry.minutesLimit !== null &&
+        entry.minutesLimit !== undefined
+      ) {
+        limits.set(player.playerId, entry.minutesLimit);
+      }
+    }
+    draft = applyRotationPreset(draft, roster, preset, {
+      injuredIds,
+      developmentPlayerId: devPlayerId === '' ? null : devPlayerId,
+      minutesLimits: limits,
+    });
+    lastEditedId = null;
+    const label =
+      preset === 'tight-8' ? 'Tight 8' : preset === 'balanced-9' ? 'Balanced 9' : 'Deep 10';
+    announcement = `${label} rotation preset applied. Save rotation to confirm.`;
+  }
+
   function resetAuto(): void {
     if (controller.busy) return;
     clearRotationFeedback();
@@ -428,6 +478,7 @@
     );
     if (ok) {
       savedSignature = rotationDraftSignature(draft);
+      savedMinuteTargets = { ...draft.minuteTargets };
       rotationNotice = 'Rotation saved. It applies from your next game.';
       announcement = rotationNotice;
     } else {
@@ -463,18 +514,35 @@
       tabindex="0"
     >
       <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid content-start gap-4">
-        <div class="flex flex-wrap items-center justify-end gap-3">
-          <h3 class="sr-only">Rotation and minutes</h3>
-          <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="hs-kicker">Game night plan</p>
+            <h3 class="hs-coaching-block-title">Rotation and minutes</h3>
+          </div>
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <div class="hs-rot-presets" role="group" aria-label="Rotation presets">
+              {#each rotationPresetOptions as preset (preset.id)}
+                <button
+                  type="button"
+                  class="hs-rot-preset"
+                  data-active={rotationActiveCount === preset.count ? 'true' : undefined}
+                  disabled={controller.busy}
+                  title={preset.hint}
+                  onclick={() => applyPreset(preset.id)}
+                >
+                  {preset.label}
+                </button>
+              {/each}
+            </div>
+            <span class="hs-rot-sep" aria-hidden="true"></span>
             <Button
               size="sm"
               tone="secondary"
               disabled={controller.busy}
               onclick={autoBalance}
-              title="Auto-balance minutes"
-              aria-label="Auto-balance minutes"
+              title="Auto-balance minutes to 240"
             >
-              <RefreshCw size={14} aria-hidden="true" />
+              <RefreshCw size={14} aria-hidden="true" /> Balance
             </Button>
             <Button
               size="sm"
@@ -482,9 +550,8 @@
               disabled={controller.busy}
               onclick={resetAuto}
               title="Reset rotation to auto"
-              aria-label="Reset rotation to auto"
             >
-              <RotateCcw size={14} aria-hidden="true" />
+              <RotateCcw size={14} aria-hidden="true" /> Reset
             </Button>
             {#if rotationDirty}
               <Button
@@ -522,8 +589,10 @@
           </Alert>
         {/if}
 
-        <div class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_20.5rem] xl:items-start">
-          <div class="grid min-w-0 content-start gap-4">
+        <div
+          class="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_29rem]"
+        >
+          <div class="grid min-w-0 content-start gap-3">
             <HotSeatStartingFive
               {roster}
               startingFive={draft.startingFive}
@@ -532,19 +601,20 @@
               disabled={controller.busy}
               onSwapSlot={editSlot}
             />
-            <div class="border-t border-[var(--hs-line-soft)] pt-4">
-              <HotSeatMinutesBoard
-                {roster}
-                startingFive={draft.startingFive}
-                minuteTargets={draft.minuteTargets}
-                lockedIds={draft.lockedIds}
-                {injuredIds}
-                disabled={controller.busy}
-                onMinutes={editMinutes}
-                onToggleLock={toggleLock}
-                onAutoBalance={autoBalance}
-              />
-            </div>
+            <HotSeatMinutesBoard
+              {roster}
+              startingFive={draft.startingFive}
+              minuteTargets={draft.minuteTargets}
+              {savedMinuteTargets}
+              lockedIds={draft.lockedIds}
+              {injuredIds}
+              {health}
+              developmentPlayerId={devPlayerId === '' ? null : devPlayerId}
+              disabled={controller.busy}
+              onMinutes={editMinutes}
+              onToggleLock={toggleLock}
+              onAutoBalance={autoBalance}
+            />
           </div>
           <div class="min-w-0 xl:sticky xl:top-4">
             <HotSeatRotationPreview projection={preview} />
@@ -960,6 +1030,64 @@
       letter-spacing: 0.01em;
       white-space: nowrap;
     }
+  }
+
+  .hs-rot-presets {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--hs-surface-well, #080a0e) 82%, transparent);
+  }
+
+  .hs-rot-preset {
+    min-height: 2rem;
+    padding: 0.22rem 0.78rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--hs-muted, #a8b0be);
+    font-family: var(--hs-font-mono, var(--font-mono));
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      border-color 140ms ease,
+      background-color 140ms ease,
+      color 140ms ease;
+  }
+
+  .hs-rot-preset:hover:not(:disabled) {
+    color: var(--hs-ink, #f3f1eb);
+    background: rgb(255 255 255 / 0.06);
+  }
+
+  .hs-rot-preset[data-active='true'] {
+    border-color: var(--ui-accent-border, var(--ui-accent));
+    background: var(--ui-accent-soft, color-mix(in oklab, var(--ui-accent) 18%, transparent));
+    color: var(--ui-accent-text, var(--ui-accent));
+  }
+
+  .hs-rot-preset:focus-visible {
+    outline: 2px solid var(--ui-select-bg, #ffda46);
+    outline-offset: 2px;
+  }
+
+  .hs-rot-preset:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .hs-rot-sep {
+    width: 1px;
+    height: 1.25rem;
+    background: var(--hs-line, rgb(243 241 235 / 0.14));
   }
 
   .hs-coaching-panel-rotation:focus-visible,
