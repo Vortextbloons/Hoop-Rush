@@ -70,7 +70,9 @@ export const universeCreateUniverseRunRequestSchema = workerBase.extend({
   runSeed: seedSchema,
   nowIso: isoDateTime,
 });
-export type UniverseCreateUniverseRunWorkerRequest = z.infer<typeof universeCreateUniverseRunRequestSchema>;
+export type UniverseCreateUniverseRunWorkerRequest = z.infer<
+  typeof universeCreateUniverseRunRequestSchema
+>;
 
 /** Stateless catalog lists for the MyNBA setup pickers (worker-loaded). */
 export const universeStartingSeasonsRequestSchema = workerBase.extend({
@@ -215,7 +217,10 @@ export const universeWorkerRequestSchema = z.discriminatedUnion('type', [
   }),
 ]);
 export type UniverseWorkerRequest = z.infer<typeof universeWorkerRequestSchema>;
-export type UniverseWorkerCancelRequest = Extract<UniverseWorkerRequest, { type: 'hot-seat-cancel' }>;
+export type UniverseWorkerCancelRequest = Extract<
+  UniverseWorkerRequest,
+  { type: 'hot-seat-cancel' }
+>;
 
 /** One scouted board row: the scouted view only, never true ratings. */
 export const universeDraftBoardEntrySchema = z.object({

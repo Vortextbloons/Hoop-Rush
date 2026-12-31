@@ -1,4 +1,7 @@
-import type { UniverseDevelopmentStats, UniversePlayerSeasonStats } from '@hoop-rush/data-contracts';
+import type {
+  UniverseDevelopmentStats,
+  UniversePlayerSeasonStats,
+} from '@hoop-rush/data-contracts';
 import { round1 } from './util.ts';
 
 export interface UniverseDevelopmentImpactSnapshot {

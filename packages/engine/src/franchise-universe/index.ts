@@ -1,14 +1,14 @@
 export {
   chooseOwnerMandate,
   createDefaultCoaching,
-  createUniverseState,
+  createUniverseBaseState,
   ensureFutureDraftAssets,
   universeHealthSettingsForSetup,
   buildInitialDraftAssets,
   emptySeasonState,
   initialRosterBounds,
   syncUniverseCoaching,
-  type CreateUniverseStateInput,
+  type CreateUniverseBaseStateInput,
   type UniverseInitialTeam,
 } from './state.ts';
 export {

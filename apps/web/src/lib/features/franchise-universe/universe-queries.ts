@@ -154,7 +154,8 @@ export const UNIVERSE_QUERY_SPECS = {
 } as const satisfies Record<keyof UniverseQueryResults, unknown>;
 
 export type UniverseQueryKey = keyof typeof UNIVERSE_QUERY_SPECS;
-export type UniverseQueryRequestType = (typeof UNIVERSE_QUERY_SPECS)[UniverseQueryKey]['requestType'];
+export type UniverseQueryRequestType =
+  (typeof UNIVERSE_QUERY_SPECS)[UniverseQueryKey]['requestType'];
 export type UniverseQueryResult<K extends UniverseQueryKey> = UniverseQueryResults[K];
 
 type QueryRequest<K extends UniverseQueryKey> = Extract<
@@ -167,9 +168,8 @@ export type UniverseQueryParams<K extends UniverseQueryKey> = Omit<
   'schemaVersion' | 'requestId' | 'catalogUrl' | 'manifestUrl' | 'type' | 'state' | 'stateToken'
 >;
 
-export type UniverseQueryInput<K extends UniverseQueryKey> = keyof UniverseQueryParams<K> extends never
-  ? undefined
-  : UniverseQueryParams<K>;
+export type UniverseQueryInput<K extends UniverseQueryKey> =
+  keyof UniverseQueryParams<K> extends never ? undefined : UniverseQueryParams<K>;
 
 /**
  * Stateless catalog queries for the MyNBA setup pickers. Unlike the

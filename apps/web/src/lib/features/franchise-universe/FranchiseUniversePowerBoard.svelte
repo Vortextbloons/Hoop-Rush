@@ -21,7 +21,9 @@
   const board = $derived(buildUniversePowerBoard(run));
   type PowerRow = (typeof board.rows)[number];
   type OddsRow = (typeof board.odds)[number];
-  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
+  const teamById = $derived(
+    new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])),
+  );
   const oddsByTeam = $derived(new Map<string, OddsRow>(board.odds.map((o) => [o.teamId, o])));
 
   // Dual-sided board: both conferences always visible, every team ranked —

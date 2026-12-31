@@ -12,7 +12,11 @@
   import { isDarkLogoTeam, phaseLabel } from '../universe-presentation.js';
   import { franchiseTeamIdentity, franchiseTeamVars } from './franchise-team-style.js';
   import { UNIVERSE_KIND_LABELS, UNIVERSE_KINDS } from './universe-setup.js';
-  import type { UniverseKind, UniverseSaveSummary, UniverseSlotController } from './universe-types.js';
+  import type {
+    UniverseKind,
+    UniverseSaveSummary,
+    UniverseSlotController,
+  } from './universe-types.js';
 
   let { controller }: { controller: UniverseSlotController } = $props();
 

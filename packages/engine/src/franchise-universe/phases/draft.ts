@@ -49,6 +49,7 @@ import {
 import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
 import { clamp, compareIds, seasonKeyForYear } from '../util.ts';
 import { _mapGmPersonality } from './draft-support.ts';
+import { executeUniverseDraftTrade } from './draft-trade.ts';
 import { _buildLottery } from './draft-lottery.ts';
 import type { _LotteryBuild } from './draft-lottery.ts';
 import { _prospectToDraftProspect, generateUniverseProspects } from './draft-prospects.ts';
@@ -297,6 +298,152 @@ function draftTeamsForState(state: UniverseState): DraftTeam[] {
     .sort((left, right) => compareIds(left.teamId, right.teamId));
 }
 
+/** Mean overall of a team's five best players (contender detection for trade-ups). */
+function cpuRosterCoreOverall(state: UniverseState, teamId: string): number {
+  const overalls = state.players
+    .filter((player) => player.teamId === teamId)
+    .map((player) => player.summaryRatings.overallRating)
+    .sort((left, right) => right - left)
+    .slice(0, 5);
+  return overalls.length === 0
+    ? 0
+    : overalls.reduce((sum, value) => sum + value, 0) / overalls.length;
+}
+
+/**
+ * Seeded CPU draft-night trade-up: when real talent (77+ true overall) is
+ * still on the board at a CPU slot in round 1, a contender picking within
+ * the next few slots can move up to grab him, paying with its own later
+ * first-rounder plus a second (next year's unprotected 2nd, or its live
+ * second-rounder this year). The package runs through the same legality,
+ * roster, and GM-acceptance gates as a user draft-night trade, and the
+ * swap rewrites the live order in place. User slots are never touched.
+ */
+function maybeCpuTradeUpForSlot(
+  state: UniverseState,
+  draft: UniverseDraftState,
+  slot: UniverseDraftOrderSlot,
+  prospects: readonly UniverseProspect[],
+  autoDraftSeed: string,
+): void {
+  if (slot.round !== 1 || slot.pickNumber < 2 || slot.pickNumber > 24) return;
+  if (slot.teamId === state.userTeamId) return;
+  const pickedIds = new Set(draft.picks.map((pick) => pick.prospectId));
+  const bestRemaining = prospects
+    .filter((prospect) => !pickedIds.has(prospect.prospectId))
+    .reduce((best, prospect) => Math.max(best, prospect.trueOverall), 0);
+  if (bestRemaining < 77) return;
+
+  const orderIndex = draft.order.findIndex((entry) => entry.pickId === slot.pickId);
+  if (orderIndex < 0) return;
+  const upcoming = draft.order
+    .slice(orderIndex + 1, orderIndex + 5)
+    .filter(
+      (entry) =>
+        entry.round === 1 && entry.teamId !== state.userTeamId && entry.teamId !== slot.teamId,
+    );
+  if (upcoming.length === 0) return;
+  const buyerSlot = [...upcoming].sort((left, right) => {
+    const leftTeam = state.teams.find((team) => team.teamId === left.teamId);
+    const rightTeam = state.teams.find((team) => team.teamId === right.teamId);
+    const leftWinNow = leftTeam?.gmPersonality === 'win-now-desperate' ? 1 : 0;
+    const rightWinNow = rightTeam?.gmPersonality === 'win-now-desperate' ? 1 : 0;
+    return (
+      rightWinNow - leftWinNow ||
+      cpuRosterCoreOverall(state, right.teamId) - cpuRosterCoreOverall(state, left.teamId) ||
+      left.pickNumber - right.pickNumber
+    );
+  })[0];
+  if (buyerSlot === undefined) return;
+  const buyerTeam = state.teams.find((team) => team.teamId === buyerSlot.teamId);
+  const chance =
+    buyerTeam?.gmPersonality === 'win-now-desperate'
+      ? 0.4
+      : buyerTeam?.gmPersonality === 'analytics-lab'
+        ? 0.18
+        : buyerTeam?.gmPersonality === 'tank-commander'
+          ? 0.05
+          : 0.22;
+  const rng = createRng(
+    `${autoDraftSeed}:cpu-pick-trade:${String(slot.pickNumber)}:${slot.teamId}:${buyerSlot.teamId}`,
+  );
+  if (!rng.chance(chance)) return;
+
+  const futureSecond = state.draftAssets.find(
+    (asset) =>
+      asset.kind === 'pick' &&
+      asset.ownerTeamId === buyerSlot.teamId &&
+      asset.round === 2 &&
+      asset.draftYear === draft.draftYear + 1 &&
+      asset.protection === 'unprotected',
+  );
+  const liveSecond = draft.order.find(
+    (entry) =>
+      entry.teamId === buyerSlot.teamId &&
+      entry.round === 2 &&
+      entry.pickNumber > draft.picks.length,
+  );
+  const compensationId = futureSecond?.pickId ?? liveSecond?.pickId;
+  if (compensationId === undefined) return;
+  const compensationLabel =
+    futureSecond !== undefined
+      ? `${String(futureSecond.draftYear)} 2nd-round pick`
+      : `Pick #${String(liveSecond?.pickNumber)} (${String(liveSecond?.originalTeamId)})`;
+
+  let summary: string;
+  try {
+    summary = executeUniverseDraftTrade(state, {
+      sides: [
+        {
+          teamId: buyerSlot.teamId,
+          playerIds: [],
+          assetIds: [buyerSlot.pickId, compensationId],
+        },
+        { teamId: slot.teamId, playerIds: [], assetIds: [slot.pickId] },
+      ],
+    }).summary;
+  } catch {
+    return;
+  }
+  const teamNameOf = (teamId: string): string =>
+    state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
+  const transaction = {
+    transactionId: universeLedgerEntryId(
+      state.runSeed,
+      'ai-trade',
+      state.seasonYear,
+      `draft:${String(slot.pickNumber)}:${buyerSlot.teamId as string}:${slot.teamId as string}`,
+    ),
+    seasonKey: state.seasonKey,
+    slot: null,
+    kind: 'ai-trade' as const,
+    teamAId: buyerSlot.teamId,
+    teamAName: teamNameOf(buyerSlot.teamId),
+    teamBId: slot.teamId,
+    teamBName: teamNameOf(slot.teamId),
+    teamAOutgoingPlayerNames: [],
+    teamAOutgoingAssetLabels: [
+      `Pick #${String(buyerSlot.pickNumber)} (${String(buyerSlot.originalTeamId)})`,
+      compensationLabel,
+    ],
+    teamBOutgoingPlayerNames: [],
+    teamBOutgoingAssetLabels: [`Pick #${String(slot.pickNumber)} (${String(slot.originalTeamId)})`],
+    teamANetGain: 0,
+    teamBNetGain: 0,
+    teamCId: null,
+    teamCName: null,
+    teamCOutgoingPlayerNames: [],
+    teamCOutgoingAssetLabels: [],
+    teamCNetGain: null,
+    summary: summary.slice(0, 320),
+  };
+  if (
+    !state.leagueTransactions.some((entry) => entry.transactionId === transaction.transactionId)
+  ) {
+    state.leagueTransactions = [...state.leagueTransactions, transaction].slice(-200);
+  }
+}
+
 function advanceDraftWithAutoPicks(
   state: UniverseState,
   draft: UniverseDraftState,
@@ -319,6 +466,9 @@ function advanceDraftWithAutoPicks(
   // batches slots around the user's picks.
   const workoutIds = new Set(draft.workoutProspectIds);
   for (const slot of slotsToRun) {
+    // A contender picking just behind this CPU slot may trade up for the
+    // falling talent before the pick is made (rewrites slot.teamId).
+    maybeCpuTradeUpForSlot(state, draft, slot, prospects, autoDraftSeed);
     const team = state.teams.find((entry) => entry.teamId === slot.teamId);
     const isUserSlot = slot.teamId === state.userTeamId;
     const pickedIds = new Set(draft.picks.map((pick) => pick.prospectId));

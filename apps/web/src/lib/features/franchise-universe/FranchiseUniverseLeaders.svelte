@@ -534,7 +534,11 @@
   {/if}
 </div>
 
-<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
+<FranchiseUniversePlayerProfileDialog
+  {run}
+  player={profilePlayer}
+  onClose={() => (profilePlayerId = null)}
+/>
 
 <style>
   .hs-leaders {

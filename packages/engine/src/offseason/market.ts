@@ -101,7 +101,6 @@ export function inferPlayoffResult(wins: number): StarPlayoffResult {
   return 'missed-playoffs';
 }
 
-
 function compareFreeAgents(left: FreeAgentState, right: FreeAgentState): number {
   if (right.player.overall !== left.player.overall) {
     return right.player.overall - left.player.overall;
@@ -109,7 +108,6 @@ function compareFreeAgents(left: FreeAgentState, right: FreeAgentState): number 
   if (left.player.age !== right.player.age) return left.player.age - right.player.age;
   return compareStrings(left.player.playerId, right.player.playerId);
 }
-
 
 function positionGroup(position: Position): 'guard' | 'wing' | 'big' {
   if (position === 'PG' || position === 'SG') return 'guard';

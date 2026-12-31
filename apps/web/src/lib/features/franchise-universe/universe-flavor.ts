@@ -89,8 +89,6 @@ function capitalize(value: string): string {
   return value.length === 0 ? value : `${value[0]?.toUpperCase()}${value.slice(1)}`;
 }
 
-
-
 export function leagueSamplesOf(
   state: Pick<UniverseState, 'players' | 'freeAgentPlayers'>,
 ): ProfileSample[] {
@@ -307,7 +305,10 @@ function rosterSlotTellOf(player: UniversePlayer, context: FlavorContext): strin
   return null;
 }
 
-export function playerFlavorOf(player: UniversePlayer, context: FlavorContext): UniversePlayerFlavor {
+export function playerFlavorOf(
+  player: UniversePlayer,
+  context: FlavorContext,
+): UniversePlayerFlavor {
   const slot = defaultSlotForPositions(player.positions.playable, player.heightInches);
   const reference: PlayerProfileReference | null = context.references.forSlot(slot);
   const traitContext: TraitContext = {

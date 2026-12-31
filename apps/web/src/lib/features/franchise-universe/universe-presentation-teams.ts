@@ -4,7 +4,9 @@ import { teamColorsOf, teamIdentityOf } from './universe-presentation-theme.ts';
 type TeamLike = Pick<FranchiseUniverseTeam, 'teamId' | 'abbreviation' | 'displayName'>;
 type IdentityLike = Pick<FranchiseUniverseTeam, 'teamId' | 'abbreviation'>;
 
-export function teamMapOf(teams: readonly FranchiseUniverseTeam[]): Map<string, FranchiseUniverseTeam> {
+export function teamMapOf(
+  teams: readonly FranchiseUniverseTeam[],
+): Map<string, FranchiseUniverseTeam> {
   return new Map(teams.map((team) => [team.teamId, team]));
 }
 

@@ -140,7 +140,9 @@ export function buildTeamLeaderBoard(
     aggregate.fta += row.fta;
   }
 
-  const teamById = new Map<string, FranchiseUniverseTeam>(state.teams.map((team) => [team.teamId, team]));
+  const teamById = new Map<string, FranchiseUniverseTeam>(
+    state.teams.map((team) => [team.teamId, team]),
+  );
   const drafts: LeaderDraft[] = [];
   for (const [teamId, aggregate] of aggregates) {
     const total = teamMetricTotal(aggregate, category);

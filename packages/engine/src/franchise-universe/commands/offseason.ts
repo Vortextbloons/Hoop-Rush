@@ -48,7 +48,10 @@ function hasNewLiveOffseasonOffer(next: UniverseState, beforeIds: ReadonlySet<st
 }
 
 /** Live offers only hold the offseason phase when the player keeps the pause on. */
-function holdForNewLiveOffseasonOffer(next: UniverseState, beforeIds: ReadonlySet<string>): boolean {
+function holdForNewLiveOffseasonOffer(
+  next: UniverseState,
+  beforeIds: ReadonlySet<string>,
+): boolean {
   return (
     universeAutomationSettingsOf(next).pauseOnLiveOffer && hasNewLiveOffseasonOffer(next, beforeIds)
   );

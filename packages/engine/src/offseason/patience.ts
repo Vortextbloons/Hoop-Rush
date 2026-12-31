@@ -52,11 +52,9 @@ const BAND_SEVERITY: Readonly<Record<StarPatienceBand, number>> = {
   'trade-demand': 3,
 };
 
-
 function clampInt(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
-
 
 function round4(value: number): number {
   return Math.round(value * 10_000) / 10_000;

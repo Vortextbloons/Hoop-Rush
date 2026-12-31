@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { franchiseTimelineSchema } from './universe-systems.ts';
-import { universeTrainingFocusSchema, universeTrainingIntensitySchema } from './universe-coaching.ts';
+import {
+  universeTrainingFocusSchema,
+  universeTrainingIntensitySchema,
+} from './universe-coaching.ts';
 import { tradeGmPersonalitySchema } from './trade.ts';
 
 /**

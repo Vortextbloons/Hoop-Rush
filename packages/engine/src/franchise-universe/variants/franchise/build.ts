@@ -5,7 +5,10 @@ import {
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { compareIds } from '../../util.ts';
-import { historicalSeasonKeys, historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
+import {
+  historicalSeasonKeys,
+  historicalSeasonOf,
+} from '../../variants/hot-seat/scenarios/catalog.ts';
 import type {
   UniverseHistoricalCatalog,
   UniverseHistoricalTeam,

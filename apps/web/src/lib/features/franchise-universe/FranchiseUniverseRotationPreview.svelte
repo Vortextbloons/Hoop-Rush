@@ -42,7 +42,9 @@
         return player === undefined ? null : { player, index };
       })
       .filter(
-        (entry): entry is { player: UniverseRotationProjection['players'][number]; index: number } =>
+        (
+          entry,
+        ): entry is { player: UniverseRotationProjection['players'][number]; index: number } =>
           entry !== null,
       )
       .map(({ player, index }) => toRow(player, index));

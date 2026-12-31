@@ -362,7 +362,8 @@ export function writeUniverseHistoricalCatalog(
 ): WriteUniverseHistoricalCatalogResult {
   const { catalog, seasonCount, playerCount, provenance } = buildUniverseHistoricalCatalog(options);
   const path =
-    options.outputPath ?? join(options.publicDataDir ?? PUBLIC_DATA, 'franchise-universe', 'catalog.json');
+    options.outputPath ??
+    join(options.publicDataDir ?? PUBLIC_DATA, 'franchise-universe', 'catalog.json');
   const text = `${JSON.stringify(catalog)}\n`;
   const changed = !fileExists(path) || readFileSync(path, 'utf8') !== text;
   if (changed) writeJsonCompact(path, catalog);

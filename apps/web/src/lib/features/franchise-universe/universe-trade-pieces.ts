@@ -137,7 +137,9 @@ export function incomingOfferExpiryLabel(offer: {
  * shop pitches are not included — those live on the trade block with
  * no clock.
  */
-export function liveUniverseIncomingOffers(run: UniverseState): readonly UniverseIncomingTradeOffer[] {
+export function liveUniverseIncomingOffers(
+  run: UniverseState,
+): readonly UniverseIncomingTradeOffer[] {
   // Legacy saves and partial test fixtures may omit the inbox entirely.
   if (!Array.isArray(run.incomingTradeOffers) || run.incomingTradeOffers.length === 0) return [];
   return universePendingIncomingOffers(run);

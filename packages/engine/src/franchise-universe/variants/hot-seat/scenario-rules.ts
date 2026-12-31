@@ -552,8 +552,7 @@ const NOTHING_RULE = buildDraftRebuildRule({
     },
     {
       label: 'First Real Pieces',
-      detail:
-        'Stack drafted young core pieces and show real improvement over the 40-overall year.',
+      detail: 'Stack drafted young core pieces and show real improvement over the 40-overall year.',
     },
     {
       label: 'Playoff Push',

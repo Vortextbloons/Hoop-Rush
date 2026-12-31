@@ -29,11 +29,7 @@ import {
   roundToHundredThousands,
   yearsOfServiceForPlayer,
 } from '../offseason/index.ts';
-import type {
-  FreeAgentOfferCandidate,
-  FreeAgentPitch,
-  ProjectedRole,
-} from '../offseason/index.ts';
+import type { FreeAgentOfferCandidate, FreeAgentPitch, ProjectedRole } from '../offseason/index.ts';
 import { rosterNeedFor } from '../offseason/market.ts';
 import { universeOffseasonSessionSeed } from './seeds.ts';
 import { universeHardCapViolationMessage } from './hard-cap.ts';

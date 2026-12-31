@@ -1,5 +1,9 @@
 <script lang="ts">
-  import type { UniversePlayer, UniversePlayerHealth, UniverseState } from '@hoop-rush/data-contracts';
+  import type {
+    UniversePlayer,
+    UniversePlayerHealth,
+    UniverseState,
+  } from '@hoop-rush/data-contracts';
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';

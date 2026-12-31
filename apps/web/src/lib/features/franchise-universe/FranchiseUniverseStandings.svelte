@@ -43,7 +43,9 @@
     onTeamSelect: (teamId: string) => void;
   } = $props();
 
-  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
+  const teamById = $derived(
+    new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])),
+  );
   const userTeam = $derived(userTeamOf(run));
   const userContext = $derived.by((): CutoffContext | null => {
     const rows = userTeam.conference === 'east' ? east : west;

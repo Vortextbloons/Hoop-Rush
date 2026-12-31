@@ -299,7 +299,9 @@ export function slotLabelForHonorTeam(team: UniverseHonorTeam, index: number): s
   return ['G', 'G', 'F', 'F', 'C'][index] ?? String(index + 1);
 }
 
-export function teamLookupOf(run: Pick<UniverseState, 'teams'>): Map<string, FranchiseUniverseTeam> {
+export function teamLookupOf(
+  run: Pick<UniverseState, 'teams'>,
+): Map<string, FranchiseUniverseTeam> {
   return teamMapOf(run.teams);
 }
 

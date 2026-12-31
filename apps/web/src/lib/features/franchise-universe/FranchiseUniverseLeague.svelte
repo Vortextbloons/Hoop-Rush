@@ -67,9 +67,7 @@
   const standings = $derived(controller.standings);
   const standingsLoading = $derived(controller.queryLoading['standings'] === true);
   const standingsError = $derived(controller.queryErrors['standings'] ?? null);
-  const teamById = $derived(
-    teamMapOf(run.teams),
-  );
+  const teamById = $derived(teamMapOf(run.teams));
   const latestPlayoffs = $derived(run.playoffs ?? run.history.at(-1)?.playoffs ?? null);
   const playoffsLive = $derived(
     latestPlayoffs !== null &&

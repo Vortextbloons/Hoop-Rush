@@ -155,7 +155,9 @@ export function universeFormatStandout(line: UniverseGameBoxScoreLine): string {
 export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): UniverseGameDayModel {
   const { run, standings, busy, selectedEntryKey, inspectorDismissed } = input;
 
-  const teamById = new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team]));
+  const teamById = new Map<string, FranchiseUniverseTeam>(
+    run.teams.map((team) => [team.teamId, team]),
+  );
   const userTeam = userTeamOf(run);
   const record = userRecordOf(run);
   const pacing = regularSeasonPacingOf(run);
@@ -207,7 +209,7 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
     }
   }
 
-  const teamOf = (teamId: string): FranchiseUniverseTeam => teamOf(teamById, teamId);
+  const teamForId = (teamId: string): FranchiseUniverseTeam => teamOf(teamById, teamId);
   const recordText = (teamId: string): string => universeRecordText(teamRecords, teamId);
 
   const latestRegular = userRegularGames.at(-1) ?? null;
@@ -217,7 +219,7 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
     const game = latestRegularSummary;
     if (game === null) return null;
     const isHome = game.homeTeamId === run.userTeamId;
-    const opp = teamOf(isHome ? game.awayTeamId : game.homeTeamId);
+    const opp = teamForId(isHome ? game.awayTeamId : game.homeTeamId);
     const userPts = isHome ? game.homePoints : game.awayPoints;
     const oppPts = isHome ? game.awayPoints : game.homePoints;
     return {
@@ -270,7 +272,7 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
   }));
 
   const nextGame = calendar.nextGame;
-  const nextOpponent = nextGame === null ? null : teamOf(nextGame.opponentTeamId);
+  const nextOpponent = nextGame === null ? null : teamForId(nextGame.opponentTeamId);
   const nextAwayTeam =
     nextGame === null || nextOpponent === null ? null : nextGame.isHome ? nextOpponent : userTeam;
   const nextHomeTeam =
@@ -292,7 +294,7 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
       ? 0
       : Math.max(0, monthTargetSlot - pacing.gamesPlayed);
 
-  const selectedOpponent = selectedEntry === null ? null : teamOf(selectedEntry.opponentTeamId);
+  const selectedOpponent = selectedEntry === null ? null : teamForId(selectedEntry.opponentTeamId);
   const selectedUserResult: UniverseSelectedUserResult | null = (() => {
     const game = selectedSummary;
     if (game === null) return null;

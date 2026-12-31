@@ -5,6 +5,7 @@ import {
   playerVersionId,
   seedFromString,
   seedSchema,
+  seasonKeySchema,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { createSyntheticUniversePlayer, createUniverseBaseState } from '@hoop-rush/engine';
@@ -47,7 +48,7 @@ function buildLeague() {
           optionType: 'none',
           rookieScale: false,
           birdRights: true,
-          signedSeasonKey: '2026-27',
+          signedSeasonKey: seasonKeySchema.parse('2026-27'),
         },
         isRookie: false,
         draftYear: null,
@@ -90,7 +91,11 @@ describe('watchoutsForRun', () => {
   test('injury crisis, long absence, and expiring offers rank by severity', () => {
     const state = buildLeague();
     const userPlayers = state.players.filter((player) => player.teamId === state.userTeamId);
-    const health = (state.season.health[state.userTeamId] ??= { players: {} });
+    const health = (state.season.health[state.userTeamId] ??= {
+      teamId: state.userTeamId,
+      players: {},
+      trainingLoad: 20,
+    });
     for (const player of userPlayers.slice(0, 3)) {
       health.players[player.playerId] = { injuryGamesRemaining: 20 } as never;
     }

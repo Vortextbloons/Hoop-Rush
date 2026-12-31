@@ -663,7 +663,10 @@ export function createUniverseInjuryEvent(input: {
   };
 }
 
-export function recordUniverseInjuryEvent(state: UniverseState, event: UniverseInjuryEvent): boolean {
+export function recordUniverseInjuryEvent(
+  state: UniverseState,
+  event: UniverseInjuryEvent,
+): boolean {
   if (state.injuryEvents.some((entry) => entry.eventId === event.eventId)) return false;
   state.injuryEvents.push(event);
   if (state.injuryEvents.length > 300) {

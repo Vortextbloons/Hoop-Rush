@@ -62,8 +62,6 @@ function seasonStartYear(seasonKey: string): number {
   return year;
 }
 
-
-
 function protectionForRoll(roll: number): PickProtection {
   if (roll < 0.55) return 'unprotected';
   if (roll < 0.8) return 'top-3';

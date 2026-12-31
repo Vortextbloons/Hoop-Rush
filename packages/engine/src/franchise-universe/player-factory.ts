@@ -914,4 +914,3 @@ export function createUniverseUdfaProspects(input: {
     buildState: newProspectClassBuildState(input.takenNames),
   });
 }
-

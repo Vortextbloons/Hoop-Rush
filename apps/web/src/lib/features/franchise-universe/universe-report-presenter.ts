@@ -1,4 +1,8 @@
-import type { HotSeatOutcomeView, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatOutcomeView,
+  UniverseState,
+  FranchiseUniverseTeam,
+} from '@hoop-rush/data-contracts';
 import { collectPostseasonHonors, teamLookupOf } from './universe-awards.js';
 import {
   isGoldGrade,

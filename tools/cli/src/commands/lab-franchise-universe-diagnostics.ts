@@ -167,7 +167,9 @@ export const universeDiagnosticsTimelineEntrySchema = z.object({
   tradesInSeason: num.int().nonnegative(),
   draftPicksInSeason: num.int().nonnegative(),
 });
-export type UniverseDiagnosticsTimelineEntry = z.infer<typeof universeDiagnosticsTimelineEntrySchema>;
+export type UniverseDiagnosticsTimelineEntry = z.infer<
+  typeof universeDiagnosticsTimelineEntrySchema
+>;
 
 export const universeDiagnosticsSchema = z.object({
   schemaVersion: z.literal(UNIVERSE_DIAGNOSTICS_SCHEMA_VERSION),

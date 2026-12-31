@@ -459,6 +459,51 @@ describe('live draft-night trades', () => {
     expect(universeStateSchema.parse(confirmedTrade.state)).toEqual(confirmedTrade.state);
   });
 
+  test('CPU contenders trade up for falling talent on draft night', () => {
+    let found: UniverseState | null = null;
+    for (let attemptIndex = 0; attemptIndex < 16 && found === null; attemptIndex += 1) {
+      const state = buildLeague();
+      state.runSeed = testSeed(`cpu-trade-up:${String(attemptIndex)}`);
+      const buyer = must(
+        state.teams.find((team) => team.teamId !== state.userTeamId),
+        'cpu buyer team',
+      );
+      buyer.gmPersonality = 'win-now-desperate';
+      state.phase = 'lottery-and-draft';
+      startUniverseDraft(state);
+      revealUniverseLottery(state, 99);
+      const draft = draftOf(state);
+      const hasSecond = state.draftAssets.some(
+        (asset) =>
+          asset.kind === 'pick' &&
+          asset.ownerTeamId === buyer.teamId &&
+          asset.round === 2 &&
+          asset.draftYear === draft.draftYear + 1,
+      );
+      if (!hasSecond) {
+        state.draftAssets.push({
+          kind: 'pick',
+          pickId: `test-future-2nd-${buyer.teamId as string}`,
+          round: 2,
+          draftYear: draft.draftYear + 1,
+          protection: 'unprotected',
+          ownerTeamId: buyer.teamId,
+          originalTeamId: buyer.teamId,
+        } as never);
+      }
+      runUniverseDraft(state);
+      if (state.leagueTransactions.some((entry) => entry.summary.includes('↔'))) {
+        found = state;
+      }
+    }
+    const traded = must(found, 'a CPU draft-night trade-up');
+    const entry = traded.leagueTransactions.find((txn) => txn.summary.includes('↔'));
+    expect(entry?.teamAId).not.toBe(traded.userTeamId);
+    expect(entry?.teamBId).not.toBe(traded.userTeamId);
+    expect(draftOf(traded).picks).toHaveLength(draftOf(traded).order.length);
+    expect(universeStateSchema.parse(traded)).toEqual(traded);
+  });
+
   test('draft-night trade rejects picks the sender does not own', () => {
     const state = buildLeague();
     state.phase = 'lottery-and-draft';

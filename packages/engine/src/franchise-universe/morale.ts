@@ -334,7 +334,9 @@ export function evaluateUniverseMoraleWithContext(
   // another team, or in the season before a next-season signing, never
   // count as minutes under the current promise — they are projected away.
   const statsByPlayer = context.statsByPlayer;
-  const resolution = isUser ? resolveUniverseRotation(roster, state.coaching, health ?? null) : null;
+  const resolution = isUser
+    ? resolveUniverseRotation(roster, state.coaching, health ?? null)
+    : null;
   const projected = new Map<string, number>(Object.entries(resolution?.minuteTargets ?? {}));
   const starterIds = new Set<string>(resolution?.starters ?? []);
   const teamGamesPlayed = context.teamGamesPlayed.get(teamId) ?? 0;

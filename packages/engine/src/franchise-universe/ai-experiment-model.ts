@@ -272,7 +272,9 @@ export interface UniverseAiExperimentRuntime extends UniverseRuntimeHooks {
       readonly phase: 'regular' | 'playoff';
     };
   }): UniverseRuntimeGameExperiment | null;
-  trainingPlanFor(request: UniverseRuntimeProgressionRequest): UniverseRuntimeProgressionPlan | null;
+  trainingPlanFor(
+    request: UniverseRuntimeProgressionRequest,
+  ): UniverseRuntimeProgressionPlan | null;
   rotationPlanFor(
     state: UniverseState,
     teamId: string,

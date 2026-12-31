@@ -10,10 +10,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import type { FullCourtCoachContext, FullCourtCoachDecision } from '../../league-game/game.ts';
 import type { EffectsHook } from '../../game/effects.ts';
-import type {
-  UniverseRuntimeGameExperiment,
-  UniverseRuntimeTeamPlan,
-} from '../runtime-hooks.ts';
+import type { UniverseRuntimeGameExperiment, UniverseRuntimeTeamPlan } from '../runtime-hooks.ts';
 import { createRng as createEngineRng } from '../../sim/rng.ts';
 import { franchiseSeed, clamp, compareIds, projectMinutes, round1 } from './util.ts';
 import { round2 } from '../../domain/math.ts';
@@ -97,7 +94,9 @@ export function prepDescription(prepId: FranchisePrepId): string {
   }
 }
 
-export function opponentTendencyProfile(roster: readonly UniversePlayer[]): OpponentTendencyProfile {
+export function opponentTendencyProfile(
+  roster: readonly UniversePlayer[],
+): OpponentTendencyProfile {
   if (roster.length === 0) {
     return { alpha: 0.3, shooting: 0.3, paint: 0.3, weakLink: 0.3, primaryThreat: 'weak-link' };
   }
@@ -168,7 +167,6 @@ export function opponentTendencyProfile(roster: readonly UniversePlayer[]): Oppo
     primaryThreat,
   };
 }
-
 
 /** Signed matchup edge (-1..+1): positive means the prep counters this opponent. */
 export function prepEdgeFor(prepId: FranchisePrepId, profile: OpponentTendencyProfile): number {

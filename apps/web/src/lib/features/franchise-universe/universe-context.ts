@@ -14,12 +14,3 @@ export function useUniverseController(): UniverseController {
   }
   return getController();
 }
-
-/**
- * Transitional alias while the web OverviewStakes variant file (owned by
- * the FU-improvements thread) still references the old name. Remove once
- * that file adopts useUniverseController.
- *
- * @deprecated Use useUniverseController.
- */
-export const useHotSeatController = useUniverseController;

@@ -7,7 +7,7 @@
   // as the Franchise Universe Fantasy Draft variant. Dev saves for the old
   // mode are not migrated. Keep this route as a plain redirect so old links
   // land in the setup flow instead of a dead screen.
-  const target = resolve('/mynba?variant=fantasy-draft');
+  const target = resolve('/franchise-universe?variant=fantasy-draft');
 
   onMount(() => {
     let mounted = true;

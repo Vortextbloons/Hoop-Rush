@@ -30,7 +30,9 @@
       ? 'Trades, draft picks, free-agent moves, and injuries across your Hot Seat run.'
       : 'Trades, draft picks, free-agent moves, and injuries across this franchise save.',
   );
-  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
+  const teamById = $derived(
+    new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])),
+  );
 
   type TimelineFilter = 'all' | 'trades' | 'draft' | 'injuries' | 'signings';
   let filter = $state<TimelineFilter>('all');
@@ -244,7 +246,11 @@
   {/if}
 </FranchiseUniverseSectionPanel>
 
-<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
+<FranchiseUniversePlayerProfileDialog
+  {run}
+  player={profilePlayer}
+  onClose={() => (profilePlayerId = null)}
+/>
 
 <style>
   :global(.hs-timeline-row) {

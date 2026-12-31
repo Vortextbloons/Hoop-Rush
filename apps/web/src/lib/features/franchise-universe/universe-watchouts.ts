@@ -102,7 +102,8 @@ export function watchoutsForRun(run: UniverseState): UniverseWatchout[] {
       id: 'long-injury',
       severity: longestOut.games >= 25 ? 'danger' : 'warning',
       title: `${longestOut.name} out ~${String(longestOut.games)} games`,
-      detail: 'Plan the rotation around the absence — cover minutes are coming from the deep bench.',
+      detail:
+        'Plan the rotation around the absence — cover minutes are coming from the deep bench.',
     });
   }
 
@@ -114,9 +115,7 @@ export function watchoutsForRun(run: UniverseState): UniverseWatchout[] {
       offer.expiresSlot - completed <= OFFER_EXPIRY_WINDOW_SLOTS,
   );
   if (expiringOffers.length > 0) {
-    const soonest = Math.min(
-      ...expiringOffers.map((offer) => offer.expiresSlot ?? completed),
-    );
+    const soonest = Math.min(...expiringOffers.map((offer) => offer.expiresSlot ?? completed));
     const firstPartner = expiringOffers.sort(
       (left, right) => (left.expiresSlot ?? 0) - (right.expiresSlot ?? 0),
     )[0]?.partnerTeamName;
@@ -149,7 +148,11 @@ export function watchoutsForRun(run: UniverseState): UniverseWatchout[] {
 
   // Deadline proximity: quiet seasons still need the date on the hub.
   const deadlineIn = run.header.tradeDeadlineSlot - completed;
-  if (run.phase === 'regular-season' && deadlineIn >= 1 && deadlineIn <= DEADLINE_NOTE_WINDOW_SLOTS) {
+  if (
+    run.phase === 'regular-season' &&
+    deadlineIn >= 1 &&
+    deadlineIn <= DEADLINE_NOTE_WINDOW_SLOTS
+  ) {
     watchouts.push({
       id: 'trade-deadline',
       severity: 'note',

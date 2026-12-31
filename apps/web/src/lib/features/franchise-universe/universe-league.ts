@@ -63,7 +63,9 @@ function pctOf(made: number, attempts: number): number | null {
 }
 
 /** Per-game line for one player, or null when they have not played yet. */
-export function perGameOf(line: UniversePlayerSeasonStats | null | undefined): PlayerPerGame | null {
+export function perGameOf(
+  line: UniversePlayerSeasonStats | null | undefined,
+): PlayerPerGame | null {
   if (line === undefined || line === null || line.gamesPlayed <= 0) return null;
   const games = line.gamesPlayed;
   return {

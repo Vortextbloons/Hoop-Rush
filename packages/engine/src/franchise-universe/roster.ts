@@ -543,7 +543,10 @@ export function maintainAiRosters(state: UniverseState): { playerName: string; t
 }
 
 /** Regular-season appearances per player for one team, from health logs. */
-export function twoWayGamesPlayedForTeam(state: UniverseState, teamId: string): Map<string, number> {
+export function twoWayGamesPlayedForTeam(
+  state: UniverseState,
+  teamId: string,
+): Map<string, number> {
   const games = new Map<string, number>();
   const health = state.season.health[teamId];
   if (health === undefined) return games;

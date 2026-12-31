@@ -253,18 +253,16 @@ export function _wasmRuntime(): _PossessionWasm {
   };
   const instance = new WebAssembly.Instance(getPossessionWasmModule(), {
     env: {
-      derived_create: () => {
-        throw new Error('possession: derived RNG requires battle context');
-      },
-      derived_next_host: () => {
-        throw new Error('possession: derived RNG requires battle context');
-      },
-      derived_pick_host: () => {
-        throw new Error('possession: derived RNG requires battle context');
-      },
-      derived_int_host: () => {
-        throw new Error('possession: derived RNG requires battle context');
-      },
+      ...Object.fromEntries(
+        ['derived_create', 'derived_next_host', 'derived_pick_host', 'derived_int_host'].map(
+          (name) => [
+            name,
+            () => {
+              throw new Error('possession: derived RNG requires battle context');
+            },
+          ],
+        ),
+      ),
       rng_next: () => current().ctx.rng.next(),
       rng_chance: (probability: number) => (current().ctx.rng.chance(probability) ? 1 : 0),
       rng_pick: (pointer: number, length: number) => {

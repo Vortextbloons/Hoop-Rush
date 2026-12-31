@@ -22,10 +22,7 @@ import type { EngineContext } from '../../sim/kernel.ts';
 import { createRng } from '../../sim/rng.ts';
 import { leagueGameStrain, recoverLeagueFatigueWithProfile } from '../../league/health.ts';
 import { cpuRotationFor, ensurePositiveMinutes, pickStarters } from '../../league/rotation.ts';
-import {
-  buildRoundRobinSeasonSchedule,
-  type SeasonScheduleGame,
-} from '../../league/schedule.ts';
+import { buildRoundRobinSeasonSchedule, type SeasonScheduleGame } from '../../league/schedule.ts';
 import {
   simulateLeagueGame,
   toSimulationPlayer,
@@ -164,7 +161,10 @@ export function ensureHealthForRoster(state: UniverseState): void {
   }
 }
 
-function ensureTeamHealthEntry(state: UniverseState, teamId: string): UniverseTeamHealth | undefined {
+function ensureTeamHealthEntry(
+  state: UniverseState,
+  teamId: string,
+): UniverseTeamHealth | undefined {
   if (!state.teams.some((team) => team.teamId === teamId)) {
     return state.season.health[teamId];
   }
@@ -1130,7 +1130,9 @@ export function simulateUniverseGame(
   return { summary, result, playback };
 }
 
-export function universePlayerStatsMap(state: UniverseState): Map<string, UniversePlayerSeasonStats> {
+export function universePlayerStatsMap(
+  state: UniverseState,
+): Map<string, UniversePlayerSeasonStats> {
   return new Map(state.season.playerStats.map((row) => [row.playerId, row]));
 }
 

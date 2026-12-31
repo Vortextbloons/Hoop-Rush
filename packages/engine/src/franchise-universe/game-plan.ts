@@ -111,7 +111,10 @@ function gamePlanCacheFor(state: UniverseState): GamePlanCacheEntry {
   return next;
 }
 
-export function universeCpuTimelineForTeam(state: UniverseState, teamId: string): FranchiseTimeline {
+export function universeCpuTimelineForTeam(
+  state: UniverseState,
+  teamId: string,
+): FranchiseTimeline {
   const cache = gamePlanCacheFor(state);
   const cached = cache.timelines.get(teamId);
   if (cached !== undefined) return cached;
@@ -165,7 +168,10 @@ function coachSchemeLevelFor(
   return clamp(Math.round((blend - 50) * 0.35), -12, 12);
 }
 
-export function universeCoachingIdentityFor(state: UniverseState, teamId: string): CoachingIdentity {
+export function universeCoachingIdentityFor(
+  state: UniverseState,
+  teamId: string,
+): CoachingIdentity {
   const cache = gamePlanCacheFor(state);
   const cached = cache.identities.get(teamId);
   if (cached !== undefined) return cached;

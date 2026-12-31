@@ -343,6 +343,14 @@
                 <dt>Rule</dt>
                 <dd>{item.ruleTag}</dd>
               </div>
+              <div class="hs-hero-fact">
+                <dt>Picks owed</dt>
+                <dd>{item.picksOwed}</dd>
+              </div>
+              <div class="hs-hero-fact">
+                <dt>Core</dt>
+                <dd>{item.coreNote}</dd>
+              </div>
             </dl>
 
             <div class="flex flex-wrap items-center gap-3 pt-1">
@@ -467,6 +475,11 @@
           {item.teamName}
         </strong>
         <span class="truncate hs-type-ui text-[var(--hs-muted)]">{item.mandateShort}</span>
+        {#if item.picksOwed !== 'No picks owed'}
+          <span class="truncate hs-type-label font-semibold text-[var(--hs-warn)]">
+            Owes {item.picksOwed}
+          </span>
+        {/if}
       </div>
     {/snippet}
 

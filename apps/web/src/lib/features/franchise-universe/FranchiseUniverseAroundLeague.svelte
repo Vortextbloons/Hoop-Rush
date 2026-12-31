@@ -84,9 +84,7 @@
   let localPosts = $state<WireFeedPost[]>([]);
   let localCounter = $state(0);
 
-  const teamById = $derived(
-    teamMapOf(run.teams),
-  );
+  const teamById = $derived(teamMapOf(run.teams));
   const userTeam = $derived(teamOf(teamById, run.userTeamId));
   const feed = $derived(controller.wireFeed);
   const wireLoading = $derived(controller.queryLoading['wireFeed'] === true);

@@ -298,7 +298,13 @@ function buildRegularTeams(
   return REGULAR_TEAM_SPECS.map((spec) => {
     const scoreOf = (candidate: AwardRow) =>
       spec.score === 'defense'
-        ? jitteredScore('defense', state.seasonYear, state.runSeed, candidate, defensiveScore(candidate))
+        ? jitteredScore(
+            'defense',
+            state.seasonYear,
+            state.runSeed,
+            candidate,
+            defensiveScore(candidate),
+          )
         : jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpScore(candidate));
     const picks = pickPositional(pools[spec.group], POSITIONAL_SLOTS, scoreOf);
     return {
@@ -347,13 +353,17 @@ function buildAllStarTeams(
   for (const conference of ['east', 'west'] as const) {
     const pool = qualified
       .filter((candidate) => candidate.conference === conference && !used.has(candidate.playerId))
-      .sort((left, right) => mvpOf(right) - mvpOf(left) || compareIds(left.playerId, right.playerId));
+      .sort(
+        (left, right) => mvpOf(right) - mvpOf(left) || compareIds(left.playerId, right.playerId),
+      );
     const remaining = [...pool];
     const starters = pickPositional(remaining, POSITIONAL_SLOTS, mvpOf);
     for (const pick of starters) used.add(pick.playerId);
     const reserves = [...remaining]
       .filter((candidate) => !used.has(candidate.playerId))
-      .sort((left, right) => mvpOf(right) - mvpOf(left) || compareIds(left.playerId, right.playerId))
+      .sort(
+        (left, right) => mvpOf(right) - mvpOf(left) || compareIds(left.playerId, right.playerId),
+      )
       .slice(0, 7);
     for (const pick of reserves) used.add(pick.playerId);
     picksByTeam.set(conference, { starters, reserves });
@@ -466,7 +476,9 @@ function awardContext(
   const playersById = new Map<string, UniversePlayer>(
     state.players.map((player) => [player.playerId, player]),
   );
-  const teamsById = new Map<string, FranchiseUniverseTeam>(state.teams.map((team) => [team.teamId, team]));
+  const teamsById = new Map<string, FranchiseUniverseTeam>(
+    state.teams.map((team) => [team.teamId, team]),
+  );
   const standings = computeUniverseStandings(state);
   const standingsByTeam = new Map(
     [...standings.east, ...standings.west].map((row) => [row.teamId, row]),
@@ -662,8 +674,7 @@ function computeFinalsMvp(
     return finalsMvpScore(row) * (1 + (jitter - 0.5) * 0.03);
   };
   const sorted = [...pool].sort(
-    (left, right) =>
-      finalsOf(right) - finalsOf(left) || compareIds(left.playerId, right.playerId),
+    (left, right) => finalsOf(right) - finalsOf(left) || compareIds(left.playerId, right.playerId),
   );
   const winner = sorted[0];
   if (winner === undefined) return null;

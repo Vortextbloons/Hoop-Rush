@@ -57,7 +57,6 @@
   } from './universe-presentation.js';
   import { playerNameParts } from './universe-roster-presenter.js';
   import { teamMapOf, teamOf } from './universe-presentation-teams.js';
-  import { teamMapOf, teamOf } from './universe-presentation-teams.js';
   import { playerFlavorForState } from './universe-flavor.js';
 
   let {
@@ -1105,8 +1104,10 @@
         <div>
           <p class="m-0 text-xs font-semibold text-[var(--hs-muted)]">{activeBox.label}</p>
           <h3 class="m-0 font-display text-xl leading-tight font-extrabold uppercase sm:text-2xl">
-            {teamOf(teamById, activeBox.game.awayTeamId).displayName} @ {teamOf(teamById, activeBox.game.homeTeamId)
-              .displayName}
+            {teamOf(teamById, activeBox.game.awayTeamId).displayName} @ {teamOf(
+              teamById,
+              activeBox.game.homeTeamId,
+            ).displayName}
           </h3>
         </div>
       {/snippet}

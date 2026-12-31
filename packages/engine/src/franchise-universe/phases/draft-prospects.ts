@@ -21,7 +21,10 @@ import {
   retirePortraitDealsBeforeYear,
 } from '../../prospect-gen/portrait-deck.ts';
 import type { PortraitDealCandidate } from '../../prospect-gen/portrait-deck.ts';
-import { buildHistoricalDraftClass, historicalDraftYearOf } from '../variants/hot-seat/scenarios/draft-class.ts';
+import {
+  buildHistoricalDraftClass,
+  historicalDraftYearOf,
+} from '../variants/hot-seat/scenarios/draft-class.ts';
 import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
 import { clamp, compareIds } from '../util.ts';
 

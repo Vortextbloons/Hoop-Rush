@@ -162,6 +162,14 @@ function decodeEvents(
   for (let record = 0; record < count; record += 1) {
     const base = record * BATTLE_EVENT_FIELDS;
     const value = (field: number): number => records[base + field] ?? 0;
+    const payload = (index: number): number => value(BATTLE_EVENT_PAYLOAD0 + index);
+    const flag = (index: number): boolean => payload(index) !== 0;
+    const instanceOf = (index: number): string => instance(payload(index));
+    const sideOf = (index: number): 'home' | 'away' => side(payload(index));
+    const nullable = (field: number): number | null => (field < 0 ? null : field);
+    const nullableHandle = (index: number): string | null =>
+      payload(index) < 0 ? null : instanceOf(index);
+    const possessionId = value(BATTLE_EVENT_POSSESSION_ID);
     const kind = value(BATTLE_EVENT_KIND);
     const common = {
       sequence: value(BATTLE_EVENT_SEQUENCE),
@@ -178,120 +186,119 @@ function decodeEvents(
         event = {
           ...common,
           kind: 'period-end',
-          homeScore: value(BATTLE_EVENT_PAYLOAD0),
-          awayScore: value(BATTLE_EVENT_PAYLOAD1),
+          homeScore: payload(0),
+          awayScore: payload(1),
         };
         break;
       case BATTLE_LEDGER_EVENT.possessionStart:
         event = {
           ...common,
           kind: 'possession-start',
-          possessionId: value(BATTLE_EVENT_PAYLOAD0),
-          offenseSide: side(value(BATTLE_EVENT_PAYLOAD1)),
+          possessionId: payload(0),
+          offenseSide: sideOf(1),
         };
         break;
       case BATTLE_LEDGER_EVENT.shotAttempt:
         event = {
           ...common,
           kind: 'shot-attempt',
-          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
-          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          zone: shotZoneName(value(BATTLE_EVENT_PAYLOAD2)),
-          shotKind: shotKindName(value(BATTLE_EVENT_PAYLOAD3)),
-          made: value(BATTLE_EVENT_PAYLOAD4) !== 0,
-          nominalPoints: value(BATTLE_EVENT_PAYLOAD5) === 3 ? 3 : 2,
+          possessionId,
+          shooterInstanceId: instanceOf(0),
+          side: sideOf(1),
+          zone: shotZoneName(payload(2)),
+          shotKind: shotKindName(payload(3)),
+          made: flag(4),
+          nominalPoints: payload(5) === 3 ? 3 : 2,
         };
         break;
       case BATTLE_LEDGER_EVENT.freeThrowAttempt:
         event = {
           ...common,
           kind: 'free-throw-attempt',
-          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
-          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          made: value(BATTLE_EVENT_PAYLOAD2) !== 0,
-          bonus: value(BATTLE_EVENT_PAYLOAD3) !== 0,
+          possessionId,
+          shooterInstanceId: instanceOf(0),
+          side: sideOf(1),
+          made: flag(2),
+          bonus: flag(3),
         };
         break;
       case BATTLE_LEDGER_EVENT.rebound:
         event = {
           ...common,
           kind: 'rebound',
-          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
-          playerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          offensive: value(BATTLE_EVENT_PAYLOAD2) !== 0,
+          possessionId,
+          playerInstanceId: instanceOf(0),
+          side: sideOf(1),
+          offensive: flag(2),
         };
         break;
       case BATTLE_LEDGER_EVENT.assist:
         event = {
           ...common,
           kind: 'assist',
-          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
-          assisterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          scorerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          side: side(value(BATTLE_EVENT_PAYLOAD2)),
+          possessionId,
+          assisterInstanceId: instanceOf(0),
+          scorerInstanceId: instanceOf(1),
+          side: sideOf(2),
         };
         break;
       case BATTLE_LEDGER_EVENT.steal:
         event = {
           ...common,
           kind: 'steal',
-          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
-          stealerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          possessionId,
+          stealerInstanceId: instanceOf(0),
+          side: sideOf(1),
         };
         break;
       case BATTLE_LEDGER_EVENT.block:
         event = {
           ...common,
           kind: 'block',
-          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
-          blockerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          side: side(value(BATTLE_EVENT_PAYLOAD2)),
+          possessionId,
+          blockerInstanceId: instanceOf(0),
+          shooterInstanceId: instanceOf(1),
+          side: sideOf(2),
         };
         break;
       case BATTLE_LEDGER_EVENT.turnover:
         event = {
           ...common,
           kind: 'turnover',
-          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
-          playerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
+          possessionId,
+          playerInstanceId: instanceOf(0),
+          side: sideOf(1),
         };
         break;
       case BATTLE_LEDGER_EVENT.turnoverCancelled:
         event = {
           ...common,
           kind: 'turnover-cancelled',
-          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
-          playerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          originalSequence: value(BATTLE_EVENT_PAYLOAD2),
+          possessionId,
+          playerInstanceId: instanceOf(0),
+          side: sideOf(1),
+          originalSequence: payload(2),
         };
         break;
       case BATTLE_LEDGER_EVENT.foul:
         event = {
           ...common,
           kind: 'foul',
-          possessionId: value(BATTLE_EVENT_POSSESSION_ID),
-          foulerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          shooting: value(BATTLE_EVENT_PAYLOAD2) !== 0,
-          shooterInstanceId:
-            value(BATTLE_EVENT_PAYLOAD3) < 0 ? null : instance(value(BATTLE_EVENT_PAYLOAD3)),
-          freeThrowsAwarded: value(BATTLE_EVENT_PAYLOAD4),
-          technicalFreeThrows: value(BATTLE_EVENT_PAYLOAD5),
+          possessionId,
+          foulerInstanceId: instanceOf(0),
+          side: sideOf(1),
+          shooting: flag(2),
+          shooterInstanceId: nullableHandle(3),
+          freeThrowsAwarded: payload(4),
+          technicalFreeThrows: payload(5),
         };
         break;
       case BATTLE_LEDGER_EVENT.substitution:
         event = {
           ...common,
           kind: 'substitution',
-          outInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          inInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          outInstanceId: instanceOf(0),
+          inInstanceId: instanceOf(1),
           reason: 'foul-out',
         };
         break;
@@ -299,71 +306,61 @@ function decodeEvents(
         event = {
           ...common,
           kind: 'shot-clock-violation',
-          possessionId: value(BATTLE_EVENT_PAYLOAD0),
-          offenseSide: side(value(BATTLE_EVENT_PAYLOAD1)),
-          limitSeconds: value(BATTLE_EVENT_PAYLOAD2),
+          possessionId: payload(0),
+          offenseSide: sideOf(1),
+          limitSeconds: payload(2),
         };
         break;
       case BATTLE_LEDGER_EVENT.extraPossession:
         event = {
           ...common,
           kind: 'extra-possession',
-          outcome:
-            value(BATTLE_EVENT_PAYLOAD0) === 0
-              ? 'queued'
-              : value(BATTLE_EVENT_PAYLOAD0) === 1
-                ? 'started'
-                : 'expired',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          side: side(value(BATTLE_EVENT_PAYLOAD2)),
-          possessionId: value(BATTLE_EVENT_PAYLOAD3) < 0 ? null : value(BATTLE_EVENT_PAYLOAD3),
+          outcome: payload(0) === 0 ? 'queued' : payload(0) === 1 ? 'started' : 'expired',
+          ownerInstanceId: instanceOf(1),
+          side: sideOf(2),
+          possessionId: nullable(payload(3)),
         };
         break;
       case BATTLE_LEDGER_EVENT.clone:
         event = {
           ...common,
           kind: 'clone',
-          outcome: value(BATTLE_EVENT_PAYLOAD0) === 0 ? 'entered' : 'exited',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          cloneInstanceId: instance(value(BATTLE_EVENT_PAYLOAD2)),
-          side: side(value(BATTLE_EVENT_PAYLOAD3)),
-          reason:
-            value(BATTLE_EVENT_PAYLOAD4) < 0
-              ? null
-              : value(BATTLE_EVENT_PAYLOAD4) === 0
-                ? 'owner-exited'
-                : 'fouled-out',
+          outcome: payload(0) === 0 ? 'entered' : 'exited',
+          ownerInstanceId: instanceOf(1),
+          cloneInstanceId: instanceOf(2),
+          side: sideOf(3),
+          reason: nullable(payload(4)) === 0 ? 'owner-exited' : 'fouled-out',
         };
         break;
       case BATTLE_LEDGER_EVENT.timeLord:
         event = {
           ...common,
           kind: 'time-lord',
-          side: side(value(BATTLE_EVENT_PAYLOAD0)),
-          fullSeconds: value(BATTLE_EVENT_PAYLOAD1),
-          reboundSeconds: value(BATTLE_EVENT_PAYLOAD2),
-          source: value(BATTLE_EVENT_PAYLOAD3) === 0 ? 'tipoff' : 'owner-exit',
+          side: sideOf(0),
+          fullSeconds: payload(1),
+          reboundSeconds: payload(2),
+          source: payload(3) === 0 ? 'tipoff' : 'owner-exit',
         };
         break;
       case BATTLE_LEDGER_EVENT.bodySnatcher:
         event = {
           ...common,
           kind: 'body-snatcher',
-          outcome: value(BATTLE_EVENT_PAYLOAD0) === 0 ? 'applied' : 'ended',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          targetInstanceId: instance(value(BATTLE_EVENT_PAYLOAD2)),
-          side: side(value(BATTLE_EVENT_PAYLOAD3)),
+          outcome: payload(0) === 0 ? 'applied' : 'ended',
+          ownerInstanceId: instanceOf(1),
+          targetInstanceId: instanceOf(2),
+          side: sideOf(3),
         };
         break;
       case BATTLE_LEDGER_EVENT.greatEqualizer: {
-        const capped = Array.from({ length: value(BATTLE_EVENT_PAYLOAD2) }, (_v, index) =>
+        const capped = Array.from({ length: payload(2) }, (_v, index) =>
           instance(value(BATTLE_EVENT_PAYLOAD3 + index)),
         );
         event = {
           ...common,
           kind: 'great-equalizer',
-          outcome: value(BATTLE_EVENT_PAYLOAD0) === 0 ? 'applied' : 'updated',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
+          outcome: payload(0) === 0 ? 'applied' : 'updated',
+          ownerInstanceId: instanceOf(1),
           cappedInstanceIds: capped,
         };
         break;
@@ -372,68 +369,58 @@ function decodeEvents(
         event = {
           ...common,
           kind: 'four-point-dunk',
-          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          scoringSequence: value(BATTLE_EVENT_PAYLOAD2),
+          shooterInstanceId: instanceOf(0),
+          side: sideOf(1),
+          scoringSequence: payload(2),
         };
         break;
       case BATTLE_LEDGER_EVENT.goldenAssist:
         event = {
           ...common,
           kind: 'golden-assist',
-          assisterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          scoringSequence: value(BATTLE_EVENT_PAYLOAD2),
+          assisterInstanceId: instanceOf(0),
+          side: sideOf(1),
+          scoringSequence: payload(2),
         };
         break;
       case BATTLE_LEDGER_EVENT.heatCheck:
         event = {
           ...common,
           kind: 'heat-check',
-          outcome:
-            value(BATTLE_EVENT_PAYLOAD0) === 0
-              ? 'armed'
-              : value(BATTLE_EVENT_PAYLOAD0) === 1
-                ? 'consumed'
-                : 'expired',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          side: side(value(BATTLE_EVENT_PAYLOAD2)),
-          scoringSequence: value(BATTLE_EVENT_PAYLOAD3) < 0 ? null : value(BATTLE_EVENT_PAYLOAD3),
+          outcome: payload(0) === 0 ? 'armed' : payload(0) === 1 ? 'consumed' : 'expired',
+          ownerInstanceId: instanceOf(1),
+          side: sideOf(2),
+          scoringSequence: nullable(payload(3)),
         };
         break;
       case BATTLE_LEDGER_EVENT.putback:
         event = {
           ...common,
           kind: 'putback',
-          outcome:
-            value(BATTLE_EVENT_PAYLOAD0) === 0
-              ? 'armed'
-              : value(BATTLE_EVENT_PAYLOAD0) === 1
-                ? 'consumed'
-                : 'lost',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          side: side(value(BATTLE_EVENT_PAYLOAD2)),
-          reboundSequence: value(BATTLE_EVENT_PAYLOAD3) < 0 ? null : value(BATTLE_EVENT_PAYLOAD3),
-          scoringSequence: value(BATTLE_EVENT_PAYLOAD4) < 0 ? null : value(BATTLE_EVENT_PAYLOAD4),
+          outcome: payload(0) === 0 ? 'armed' : payload(0) === 1 ? 'consumed' : 'lost',
+          ownerInstanceId: instanceOf(1),
+          side: sideOf(2),
+          reboundSequence: nullable(payload(3)),
+          scoringSequence: nullable(payload(4)),
         };
         break;
       case BATTLE_LEDGER_EVENT.andOneBonus:
         event = {
           ...common,
           kind: 'and-one-bonus',
-          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          foulSequence: value(BATTLE_EVENT_PAYLOAD2),
-          bonusFreeThrows: value(BATTLE_EVENT_PAYLOAD3) === 2 ? 2 : 1,
+          shooterInstanceId: instanceOf(0),
+          side: sideOf(1),
+          foulSequence: payload(2),
+          bonusFreeThrows: payload(3) === 2 ? 2 : 1,
         };
         break;
       case BATTLE_LEDGER_EVENT.doubleOrNothingFoul:
         event = {
           ...common,
           kind: 'double-or-nothing-foul',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          foulSequence: value(BATTLE_EVENT_PAYLOAD2),
+          ownerInstanceId: instanceOf(0),
+          side: sideOf(1),
+          foulSequence: payload(2),
           freeThrowsGranted: 1,
         };
         break;
@@ -441,101 +428,95 @@ function decodeEvents(
         event = {
           ...common,
           kind: 'possession-refund',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          turnoverSequence: value(BATTLE_EVENT_PAYLOAD2),
+          ownerInstanceId: instanceOf(0),
+          side: sideOf(1),
+          turnoverSequence: payload(2),
         };
         break;
       case BATTLE_LEDGER_EVENT.reboundLoop:
         event = {
           ...common,
           kind: 'rebound-loop',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          reboundOrdinal: value(BATTLE_EVENT_PAYLOAD2),
-          granted: value(BATTLE_EVENT_PAYLOAD3),
+          ownerInstanceId: instanceOf(0),
+          side: sideOf(1),
+          reboundOrdinal: payload(2),
+          granted: payload(3),
         };
         break;
       case BATTLE_LEDGER_EVENT.bounty:
         event = {
           ...common,
           kind: 'bounty',
-          outcome:
-            value(BATTLE_EVENT_PAYLOAD0) === 0
-              ? 'armed'
-              : value(BATTLE_EVENT_PAYLOAD0) === 1
-                ? 'consumed'
-                : 'expired',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          side: side(value(BATTLE_EVENT_PAYLOAD2)),
-          blockedInstanceId:
-            value(BATTLE_EVENT_PAYLOAD3) < 0 ? null : instance(value(BATTLE_EVENT_PAYLOAD3)),
-          scoringSequence: value(BATTLE_EVENT_PAYLOAD4) < 0 ? null : value(BATTLE_EVENT_PAYLOAD4),
+          outcome: payload(0) === 0 ? 'armed' : payload(0) === 1 ? 'consumed' : 'expired',
+          ownerInstanceId: instanceOf(1),
+          side: sideOf(2),
+          blockedInstanceId: nullableHandle(3),
+          scoringSequence: nullable(payload(4)),
         };
         break;
       case BATTLE_LEDGER_EVENT.foulRelief:
         event = {
           ...common,
           kind: 'foul-relief',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          foulSequence: value(BATTLE_EVENT_PAYLOAD2),
-          chargedFoulsAfter: value(BATTLE_EVENT_PAYLOAD3),
+          ownerInstanceId: instanceOf(0),
+          side: sideOf(1),
+          foulSequence: payload(2),
+          chargedFoulsAfter: payload(3),
         };
         break;
       case BATTLE_LEDGER_EVENT.roulette:
         event = {
           ...common,
           kind: 'roulette',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          attemptOrdinal: value(BATTLE_EVENT_PAYLOAD2),
-          rolled: value(BATTLE_EVENT_PAYLOAD3),
-          nominal: value(BATTLE_EVENT_PAYLOAD4) === 3 ? 3 : 2,
-          scoringSequence: value(BATTLE_EVENT_PAYLOAD5) < 0 ? null : value(BATTLE_EVENT_PAYLOAD5),
+          ownerInstanceId: instanceOf(0),
+          side: sideOf(1),
+          attemptOrdinal: payload(2),
+          rolled: payload(3),
+          nominal: payload(4) === 3 ? 3 : 2,
+          scoringSequence: nullable(payload(5)),
         };
         break;
       case BATTLE_LEDGER_EVENT.buzzerBandit:
         event = {
           ...common,
           kind: 'buzzer-bandit',
-          outcome: value(BATTLE_EVENT_PAYLOAD0) === 0 ? 'doubled' : 'penalized',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD2)),
-          side: side(value(BATTLE_EVENT_PAYLOAD3)),
-          shotClockTenths: value(BATTLE_EVENT_PAYLOAD4),
-          scoringSequence: value(BATTLE_EVENT_PAYLOAD5) < 0 ? null : value(BATTLE_EVENT_PAYLOAD5),
+          outcome: payload(0) === 0 ? 'doubled' : 'penalized',
+          ownerInstanceId: instanceOf(1),
+          shooterInstanceId: instanceOf(2),
+          side: sideOf(3),
+          shotClockTenths: payload(4),
+          scoringSequence: nullable(payload(5)),
         };
         break;
       case BATTLE_LEDGER_EVENT.charityCasino:
         event = {
           ...common,
           kind: 'charity-casino',
-          outcome: value(BATTLE_EVENT_PAYLOAD0) === 0 ? 'made' : 'missed',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          side: side(value(BATTLE_EVENT_PAYLOAD2)),
-          scoringSequence: value(BATTLE_EVENT_PAYLOAD3) < 0 ? null : value(BATTLE_EVENT_PAYLOAD3),
-          bonusSequence: value(BATTLE_EVENT_PAYLOAD4) < 0 ? null : value(BATTLE_EVENT_PAYLOAD4),
+          outcome: payload(0) === 0 ? 'made' : 'missed',
+          ownerInstanceId: instanceOf(1),
+          side: sideOf(2),
+          scoringSequence: nullable(payload(3)),
+          bonusSequence: nullable(payload(4)),
         };
         break;
       case BATTLE_LEDGER_EVENT.fusionDance:
         event = {
           ...common,
           kind: 'fusion-dance',
-          outcome: value(BATTLE_EVENT_PAYLOAD0) === 0 ? 'applied' : 'ended',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          donorInstanceId: instance(value(BATTLE_EVENT_PAYLOAD2)),
-          side: side(value(BATTLE_EVENT_PAYLOAD3)),
+          outcome: payload(0) === 0 ? 'applied' : 'ended',
+          ownerInstanceId: instanceOf(1),
+          donorInstanceId: instanceOf(2),
+          side: sideOf(3),
         };
         break;
       case BATTLE_LEDGER_EVENT.darwinism:
         event = {
           ...common,
           kind: 'darwinism',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD0)),
-          side: side(value(BATTLE_EVENT_PAYLOAD1)),
-          shooterInstanceId: instance(value(BATTLE_EVENT_PAYLOAD2)),
-          shooterDecayAfter: value(BATTLE_EVENT_PAYLOAD3),
+          ownerInstanceId: instanceOf(0),
+          side: sideOf(1),
+          shooterInstanceId: instanceOf(2),
+          shooterDecayAfter: payload(3),
         };
         break;
       case BATTLE_LEDGER_EVENT.coldBlooded:
@@ -543,17 +524,17 @@ function decodeEvents(
           ...common,
           kind: 'cold-blooded',
           outcome:
-            value(BATTLE_EVENT_PAYLOAD0) === 0
+            payload(0) === 0
               ? 'armed'
-              : value(BATTLE_EVENT_PAYLOAD0) === 1
+              : payload(0) === 1
                 ? 'consumed'
-                : value(BATTLE_EVENT_PAYLOAD0) === 2
+                : payload(0) === 2
                   ? 'reset'
                   : 'penalty',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          side: side(value(BATTLE_EVENT_PAYLOAD2)),
-          missStreak: value(BATTLE_EVENT_PAYLOAD3),
-          scoringSequence: value(BATTLE_EVENT_PAYLOAD4) < 0 ? null : value(BATTLE_EVENT_PAYLOAD4),
+          ownerInstanceId: instanceOf(1),
+          side: sideOf(2),
+          missStreak: payload(3),
+          scoringSequence: nullable(payload(4)),
         };
         break;
       case BATTLE_LEDGER_EVENT.tripleThreat:
@@ -561,36 +542,29 @@ function decodeEvents(
           ...common,
           kind: 'triple-threat',
           outcome:
-            value(BATTLE_EVENT_PAYLOAD0) === 0
+            payload(0) === 0
               ? 'progress'
-              : value(BATTLE_EVENT_PAYLOAD0) === 1
+              : payload(0) === 1
                 ? 'earned'
-                : value(BATTLE_EVENT_PAYLOAD0) === 2
+                : payload(0) === 2
                   ? 'consumed'
                   : 'reset',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          side: side(value(BATTLE_EVENT_PAYLOAD2)),
-          shotClass:
-            value(BATTLE_EVENT_PAYLOAD3) < 0
-              ? null
-              : value(BATTLE_EVENT_PAYLOAD3) === 0
-                ? 'rim'
-                : value(BATTLE_EVENT_PAYLOAD3) === 1
-                  ? 'midrange'
-                  : 'three',
-          scoringSequence: value(BATTLE_EVENT_PAYLOAD4) < 0 ? null : value(BATTLE_EVENT_PAYLOAD4),
+          ownerInstanceId: instanceOf(1),
+          side: sideOf(2),
+          shotClass: nullable(payload(3)) === 0 ? 'rim' : payload(3) === 1 ? 'midrange' : 'three',
+          scoringSequence: nullable(payload(4)),
         };
         break;
       case BATTLE_LEDGER_EVENT.oopsAllCenters: {
-        const resized = Array.from({ length: value(BATTLE_EVENT_PAYLOAD3) }, (_v, index) =>
+        const resized = Array.from({ length: payload(3) }, (_v, index) =>
           instance(value(BATTLE_EVENT_PAYLOAD4 + index)),
         );
         event = {
           ...common,
           kind: 'oops-all-centers',
           outcome: 'applied',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          side: side(value(BATTLE_EVENT_PAYLOAD2)),
+          ownerInstanceId: instanceOf(1),
+          side: sideOf(2),
           resizedInstanceIds: resized,
         };
         break;
@@ -600,19 +574,19 @@ function decodeEvents(
           ...common,
           kind: 'hostile-takeover',
           outcome: 'applied',
-          ownerInstanceId: instance(value(BATTLE_EVENT_PAYLOAD1)),
-          side: side(value(BATTLE_EVENT_PAYLOAD2)),
-          fromInstanceId: instance(value(BATTLE_EVENT_PAYLOAD3)),
-          toInstanceId: instance(value(BATTLE_EVENT_PAYLOAD4)),
+          ownerInstanceId: instanceOf(1),
+          side: sideOf(2),
+          fromInstanceId: instanceOf(3),
+          toInstanceId: instanceOf(4),
         };
         break;
       case BATTLE_LEDGER_EVENT.gameEnd:
         event = {
           ...common,
           kind: 'game-end',
-          homeScore: value(BATTLE_EVENT_PAYLOAD0),
-          awayScore: value(BATTLE_EVENT_PAYLOAD1),
-          winner: value(BATTLE_EVENT_PAYLOAD2) === 0 ? 'home' : 'away',
+          homeScore: payload(0),
+          awayScore: payload(1),
+          winner: payload(2) === 0 ? 'home' : 'away',
         };
         break;
       default:

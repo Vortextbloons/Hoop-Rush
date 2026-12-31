@@ -71,9 +71,6 @@ export function expectedRoleForOverall(overall: number): ProjectedRole {
   return { rotationRank: 4, projectedMinutes: 22, usageRate: 0.15 };
 }
 
-
-
-
 export function roleUtilityFor(role: ProjectedRole): number {
   const rank = Math.max(1, Math.min(5, role.rotationRank));
   const rankScore = rank === 1 ? 100 : rank === 2 ? 82 : rank === 3 ? 60 : rank === 4 ? 38 : 18;

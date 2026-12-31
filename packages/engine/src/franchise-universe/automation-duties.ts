@@ -1,4 +1,8 @@
-import type { FranchiseUniverseCoaching, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
+import type {
+  FranchiseUniverseCoaching,
+  UniversePlayer,
+  UniverseState,
+} from '@hoop-rush/data-contracts';
 import { UNIVERSE_STARTING_FIVE_SIZE } from '@hoop-rush/data-contracts';
 import { universeRestingForDay, universeTrainingIntensityOf } from './health.ts';
 import { recommendedUniverseScheme } from './game-plan.ts';

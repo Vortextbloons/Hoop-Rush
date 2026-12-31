@@ -1,6 +1,9 @@
 import { archiveUniverseSeason } from '../history.ts';
 import { isUngradedUniverseRun } from '../run-variant.ts';
-import { applyHotSeatPostseasonAssessment, freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
+import {
+  applyHotSeatPostseasonAssessment,
+  freezeCompletedHotSeatOutcome,
+} from '../variants/hot-seat/seat.ts';
 import { ensureUniverseDraftStarted } from '../phases/draft.ts';
 import { advanceUniversePlayoffs } from '../phases/playoffs.ts';
 import { advanceUniverseRegular } from '../phases/regular-season.ts';

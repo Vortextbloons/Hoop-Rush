@@ -29,7 +29,9 @@
     run: UniverseState;
   } = $props();
 
-  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
+  const teamById = $derived(
+    new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])),
+  );
 
   const watchlist = $derived(progressionWatchlistOf(run));
   const recap = $derived(progressionRecapOf(run));

@@ -271,4 +271,3 @@ export function advancePlayoffRound<
   }
   return next;
 }
-

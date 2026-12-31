@@ -179,70 +179,33 @@ export function battleKernel(): BattleKernel {
         if (index < 0) throw new Error('battle: custom RNG returned an unknown item');
         return index;
       },
-      hook_sync: () => {
-        throw new Error('havoc battle: trip hook_sync is not available in the battle _kernel');
-      },
-      hook_full_clock: () => {
-        throw new Error(
-          'havoc battle: trip hook_full_clock is not available in the battle _kernel',
-        );
-      },
-      hook_rebound_clock: () => {
-        throw new Error(
-          'havoc battle: trip hook_rebound_clock is not available in the battle _kernel',
-        );
-      },
-      hook_shot_clock_violation: () => {
-        throw new Error(
-          'havoc battle: trip hook_shot_clock_violation is not available in the battle _kernel',
-        );
-      },
-      hook_cancel_turnover: () => {
-        throw new Error(
-          'havoc battle: trip hook_cancel_turnover is not available in the battle _kernel',
-        );
-      },
-      hook_turnover: () => {
-        throw new Error('havoc battle: trip hook_turnover is not available in the battle _kernel');
-      },
-      hook_steal: () => {
-        throw new Error('havoc battle: trip hook_steal is not available in the battle _kernel');
-      },
-      hook_shot_plan: () => {
-        throw new Error('havoc battle: trip hook_shot_plan is not available in the battle _kernel');
-      },
-      hook_foul: () => {
-        throw new Error('havoc battle: trip hook_foul is not available in the battle _kernel');
-      },
-      hook_field_goal: () => {
-        throw new Error(
-          'havoc battle: trip hook_field_goal is not available in the battle _kernel',
-        );
-      },
-      hook_free_throw: () => {
-        throw new Error(
-          'havoc battle: trip hook_free_throw is not available in the battle _kernel',
-        );
-      },
-      hook_assist: () => {
-        throw new Error('havoc battle: trip hook_assist is not available in the battle _kernel');
-      },
-      hook_rebound: () => {
-        throw new Error('havoc battle: trip hook_rebound is not available in the battle _kernel');
-      },
-      hook_block: () => {
-        throw new Error('havoc battle: trip hook_block is not available in the battle _kernel');
-      },
-      hook_pass_intercepted: () => {
-        throw new Error(
-          'havoc battle: trip hook_pass_intercepted is not available in the battle _kernel',
-        );
-      },
-      hook_effects_trip: () => {
-        throw new Error(
-          'havoc battle: trip hook_effects_trip is not available in the battle _kernel',
-        );
-      },
+      ...Object.fromEntries(
+        [
+          'sync',
+          'full_clock',
+          'rebound_clock',
+          'shot_clock_violation',
+          'cancel_turnover',
+          'turnover',
+          'steal',
+          'shot_plan',
+          'foul',
+          'field_goal',
+          'free_throw',
+          'assist',
+          'rebound',
+          'block',
+          'pass_intercepted',
+          'effects_trip',
+        ].map((hook) => [
+          `hook_${hook}`,
+          () => {
+            throw new Error(
+              `havoc battle: trip hook_${hook} is not available in the battle _kernel`,
+            );
+          },
+        ]),
+      ),
     },
   });
   _kernel = instance.exports as unknown as BattleKernel;

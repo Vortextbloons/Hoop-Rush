@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
   import { AlertTriangle, CheckCircle2, Clock3, XCircle } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
@@ -7,7 +7,7 @@
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import HotSeatSeatGauge from './variants/hot-seat/HotSeatSeatGauge.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import { useUniverseController } from './universe-context.js';
   import {
     clockLabelForRun,
     mandateProgressOf,
@@ -23,10 +23,10 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const team = $derived(userTeamOf(run));
   const variant = $derived(variantOfRun(run));
@@ -271,7 +271,9 @@
   <section class="hs-stakes-section hs-stakes-watchouts hs-deck-band" aria-label="Watch-outs">
     <div class="hs-stakes-section-head flex items-center justify-between gap-2">
       <span class="hs-label">Watch-outs</span>
-      <span class="hs-stakes-section-tag text-[var(--hs-muted)] hs-type-label font-semibold leading-none">
+      <span
+        class="hs-stakes-section-tag text-[var(--hs-muted)] hs-type-label font-semibold leading-none"
+      >
         {watchouts.length === 0 ? 'All clear' : `${String(watchouts.length)} flagged`}
       </span>
     </div>
@@ -543,7 +545,6 @@
       0 0 0 2px var(--hs-surface-1),
       0 0 0 3.5px var(--hs-select);
   }
-
 
   /* Phones: ten form dots in two even rows of five (no ragged last row),
      slightly tighter section padding to match other decks. */

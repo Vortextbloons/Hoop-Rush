@@ -19,7 +19,6 @@ import { clamp, round1 } from '../../domain/math.ts';
  * only shapes how persisted mood moves, escalates, and bites on court.
  */
 
-
 export type DemandStage = UniverseDemandStage;
 
 export const DEMAND_STAGE_ORDER: readonly DemandStage[] = UNIVERSE_DEMAND_STAGES;

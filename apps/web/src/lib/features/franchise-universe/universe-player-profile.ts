@@ -507,7 +507,10 @@ export function previousSeasonKeyOf(seasonKey: string): string | null {
 }
 
 export function playerProfileDevelopmentOf(
-  player: Pick<UniversePlayer, 'developmentHistory' | 'summaryRatings' | 'potentialOverall' | 'age'>,
+  player: Pick<
+    UniversePlayer,
+    'developmentHistory' | 'summaryRatings' | 'potentialOverall' | 'age'
+  >,
   currentSeasonKey: string,
   currentStats: UniverseDevelopmentStats | null = null,
   historicalStatsBySeason: ReadonlyMap<string, UniverseDevelopmentStats> = new Map(),

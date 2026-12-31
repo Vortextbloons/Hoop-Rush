@@ -27,7 +27,9 @@
     ariaLabel?: string;
   } = $props();
 
-  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(teams.map((team) => [team.teamId, team])));
+  const teamById = $derived(
+    new Map<string, FranchiseUniverseTeam>(teams.map((team) => [team.teamId, team])),
+  );
   const seedById = $derived.by(() => {
     const seeds = new Map<string, number>();
     for (const entry of playoffs.series) {

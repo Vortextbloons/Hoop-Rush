@@ -24,7 +24,9 @@ export const UNIVERSE_KIND_BLURBS: Record<UniverseKind, string> = {
 export function parseUniverseVariant(value: string | null | undefined): UniverseKind | null {
   if (value === null || value === undefined) return null;
   const normalized = value.trim().toLowerCase();
-  return (UNIVERSE_KINDS as readonly string[]).includes(normalized) ? (normalized as UniverseKind) : null;
+  return (UNIVERSE_KINDS as readonly string[]).includes(normalized)
+    ? (normalized as UniverseKind)
+    : null;
 }
 
 /** A short display label for a saved slot, e.g. "Franchise · 2012-13". */

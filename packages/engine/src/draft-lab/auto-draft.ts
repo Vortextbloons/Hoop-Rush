@@ -42,8 +42,6 @@ interface CandidateScore {
   chaosCrush: boolean;
 }
 
-
-
 function rosterCounts(state: TeamState): {
   byPosition: Map<Position, number>;
   byGroup: Map<string, number>;

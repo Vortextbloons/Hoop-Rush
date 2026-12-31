@@ -135,7 +135,11 @@ function variantOf(state: UniverseState): string {
   return typeof top === 'string' && top.length > 0 ? top : 'hot-seat';
 }
 
-function assertCreatedUniverseState(state: UniverseState, setup: UniverseSetup, runId: string): void {
+function assertCreatedUniverseState(
+  state: UniverseState,
+  setup: UniverseSetup,
+  runId: string,
+): void {
   const mismatch = (): UniverseServiceError =>
     new UniverseServiceError(
       'worker',

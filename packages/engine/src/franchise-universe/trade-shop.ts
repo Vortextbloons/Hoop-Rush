@@ -162,7 +162,11 @@ export function universeShopTradePlayer(
   playerId: string,
   options: { readonly maxOffers?: number } = {},
 ): TradeOffer[] {
-  return universeShopTradeTarget(state, { kind: 'player', playerId: playerId as PlayerId }, options);
+  return universeShopTradeTarget(
+    state,
+    { kind: 'player', playerId: playerId as PlayerId },
+    options,
+  );
 }
 
 export function universeShopTradeAsset(

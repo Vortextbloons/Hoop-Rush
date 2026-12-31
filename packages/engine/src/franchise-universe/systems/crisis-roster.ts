@@ -14,10 +14,7 @@ import {
   rosterCountsForTeam,
   signFreeAgentToTeam,
 } from '../roster.ts';
-import {
-  emptyUniversePlayerHealth,
-  normalizeUniversePlayerHealth,
-} from '../health.ts';
+import { emptyUniversePlayerHealth, normalizeUniversePlayerHealth } from '../health.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
 import type { FranchiseEventSink } from './events.ts';
 import { compareIds, round1, teamRoster } from './util.ts';

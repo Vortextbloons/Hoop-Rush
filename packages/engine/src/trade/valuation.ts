@@ -133,7 +133,6 @@ function roundTradeValue(value: number): number {
   return rounded === 0 ? 0 : rounded;
 }
 
-
 function interpolate(
   points: readonly { readonly x: number; readonly y: number }[],
   x: number,

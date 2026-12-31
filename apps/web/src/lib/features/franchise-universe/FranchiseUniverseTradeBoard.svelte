@@ -1,5 +1,9 @@
 <script lang="ts">
-  import type { UniverseDraftAsset, UniversePlayer, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+  import type {
+    UniverseDraftAsset,
+    UniversePlayer,
+    FranchiseUniverseTeam,
+  } from '@hoop-rush/data-contracts';
   import FranchiseUniverseTradeTeamColumn from './FranchiseUniverseTradeTeamColumn.svelte';
   import type { UniversePlayerFlavor } from './universe-flavor.js';
   import type { TeamRecord } from './universe-trade.js';

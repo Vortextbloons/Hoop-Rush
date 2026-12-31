@@ -269,7 +269,9 @@ export function runProactiveAiTrades(
       state,
       slot,
     ).filter((candidate) => candidate.playerId !== null);
-    const seen = new Set(pool.map((candidate) => `${candidate.sellerTeamId}:${candidate.playerId}`));
+    const seen = new Set(
+      pool.map((candidate) => `${candidate.sellerTeamId}:${candidate.playerId}`),
+    );
     for (const team of state.teams) {
       if (!isAiTeam(team.teamId)) continue;
       const rotation = [...state.players]

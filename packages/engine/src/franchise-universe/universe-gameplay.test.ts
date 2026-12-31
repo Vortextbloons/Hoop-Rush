@@ -498,7 +498,9 @@ describe('hot seat decisions and interactive systems', () => {
     expect(rotated.result.status).toBe('accepted');
     expect(rotated.state.coaching.schemeId).toBe('heliocentric');
     expect(rotated.state.coaching.prepId).toBe('pack-the-paint');
-    const reparsed = universeStateSchema.parse(JSON.parse(JSON.stringify(rotated.state)) as unknown);
+    const reparsed = universeStateSchema.parse(
+      JSON.parse(JSON.stringify(rotated.state)) as unknown,
+    );
     expect(reparsed.coaching.schemeId).toBe('heliocentric');
     expect(reparsed.coaching.prepId).toBe('pack-the-paint');
     const cleared = apply(rotated.state, {

@@ -44,7 +44,7 @@ function franchiseResumeFields(
   };
 }
 
-export function universeResumeEntry(state: UniverseState | null): ModeResumeEntry | null {
+export function hotSeatResumeEntry(state: UniverseState | null): ModeResumeEntry | null {
   if (state === null) return null;
   return { href: 'hot-seat/', ...franchiseResumeFields(state, 'Resume hot seat') };
 }
@@ -125,10 +125,10 @@ async function settled<T>(promise: Promise<T>): Promise<T | null> {
   }
 }
 
-export const universeResumeLoader = async (
+export const hotSeatResumeLoader = async (
   context: SoloResumeContext,
 ): Promise<ModeResumeEntry | null> =>
-  universeResumeEntry(await context.universeRepository.loadActiveRun());
+  hotSeatResumeEntry(await context.universeRepository.loadActiveRun());
 
 export const universeResumeLoader = async (
   context: SoloResumeContext,

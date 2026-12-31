@@ -3,7 +3,7 @@
 Package overview and verification commands: **README.md**.
 
 IndexedDB/Dexie repository adapters for challenge (classic/sandbox), cap-rush,
-havoc, fixed-five, havoc-multiplayer, profiles, and Hot Seat / MyNBA saves.
+havoc, fixed-five, havoc-multiplayer, profiles, and Franchise Universe saves.
 Record-level schemas live here; domain schemas live in
 `@hoop-rush/data-contracts`.
 
@@ -29,13 +29,16 @@ Record-level schemas live here; domain schemas live in
   single-save Hot Seat stores (`hotSeatActive`, `hotSeatScenarioRecords`), drops
   the retired standalone Full Court and Rewrite stores (`fullCourt*`,
   `rewrite*`), and starts the named-slot layout while preserving profiles and
-  unrelated mode saves. Do not restore historical migrations or reintroduce
-  retired stores.
-- **Hot Seat / MyNBA save layout.** Dexie v36 stores each named run's full
-  validated `HotSeatState` in `hotSeatRuns` (key `runId`), lightweight
-  save-manager metadata in `hotSeatSlotSummaries` (key `runId`, index
+  unrelated mode saves. Version 37 (Franchise Universe rename) resets the
+  named-slot saves into `universeRuns`/`universeSlotSummaries`/`universeActive`
+  (the `hotSeat*` slot stores are dropped; `hotSeatScenarioRecords` keeps its
+  name) while preserving profiles and unrelated mode saves. Do not restore
+  historical migrations or reintroduce retired stores.
+- **Franchise Universe save layout.** Dexie v37 stores each named run's full
+  validated `UniverseState` in `universeRuns` (key `runId`), lightweight
+  save-manager metadata in `universeSlotSummaries` (key `runId`, index
   `updatedAtIso`: name, timestamp, season, user team, optional scenario id,
-  kind), and only a durable pointer in `hotSeatActive` (`recordId`, id
+  kind), and only a durable pointer in `universeActive` (`recordId`, id
   `active`, `runId`). `listSlots` reads only summaries so it never loads full
   saves and corrupt/unreadable rows are isolated from healthy slots.
   `hotSeatScenarioRecords` (key `scenarioId`) remains the global best/final

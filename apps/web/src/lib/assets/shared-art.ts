@@ -1,8 +1,4 @@
-import type {
-  FaceIndexEntry,
-  HoopRushManifest,
-  PeakPlayerSeason,
-} from '@hoop-rush/data-contracts';
+import type { FaceIndexEntry, HoopRushManifest, PeakPlayerSeason } from '@hoop-rush/data-contracts';
 import { getManifest } from '#lib/data.js';
 import { cachedAssets } from './cached-assets.js';
 import {

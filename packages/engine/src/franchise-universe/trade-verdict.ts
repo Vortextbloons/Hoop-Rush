@@ -54,7 +54,9 @@ export interface UniverseTradeVerdict {
   readonly rosterCountsAfter: readonly UniverseRosterCountAfterTrade[];
 }
 
-export function _universeTradePhaseRejection(state: UniverseState): UniverseCommandRejection | null {
+export function _universeTradePhaseRejection(
+  state: UniverseState,
+): UniverseCommandRejection | null {
   if (state.phase === 'regular-season') {
     if (state.season.completedRegularSlots >= state.header.tradeDeadlineSlot) {
       return {
@@ -99,7 +101,10 @@ function rosterCountsAfterTrade(
   return [...counts.entries()].map(([teamId, count]) => ({ teamId, count }));
 }
 
-function twoWayCountsAfterTrade(state: UniverseState, proposal: TradeProposal): Map<string, number> {
+function twoWayCountsAfterTrade(
+  state: UniverseState,
+  proposal: TradeProposal,
+): Map<string, number> {
   const counts = _twoWayCounts(state);
   const slotByPlayer = new Map(
     state.players.map((player) => [player.playerId as string, rosterSlotOf(player)]),

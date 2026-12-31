@@ -40,7 +40,8 @@ export type {
 export type UniverseKind = import('@hoop-rush/data-contracts').UniverseSetupKind;
 
 /** Fantasy-draft pool rows are the application's draft-player view. */
-export type UniverseSeasonPlayer = import('@hoop-rush/application/franchise-universe').UniverseDraftPlayer;
+export type UniverseSeasonPlayer =
+  import('@hoop-rush/application/franchise-universe').UniverseDraftPlayer;
 
 /** Slot-management surface used by the save list. */
 export type UniverseSlotController = Pick<

@@ -51,6 +51,13 @@ imports engine, never the reverse.
   and the room controller that composes `FixedFiveRoomSession`.
 - `havoc-multiplayer/`: Havoc room views, presenter, transport, runner, and
   `createHavocMultiplayerSession` browser composition.
+- `franchise-universe/`: Franchise Universe mode (variants Franchise /
+  Hot Seat / Fantasy Draft) — hub, roster, trade room, draft, and league
+  views, controller, presenters, worker core/transport, and `entry/`
+  setup/save-slot UI. Hot-Seat-only surfaces live in `variants/hot-seat/`,
+  Fantasy Draft setup in `variants/fantasy-draft/`. Route:
+  `routes/franchise-universe/` (`routes/mynba/` and `routes/hot-seat/`
+  redirect to it).
 - `multiplayer/`: direct room creation/join entry (`MultiplayerLobby`),
   `RoomShell`, lazy room loading, shared room presentation, and error/invite
   helpers. Players create or join a mode room directly and enter its room lobby

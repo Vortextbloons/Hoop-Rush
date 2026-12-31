@@ -1,4 +1,8 @@
-import type { UniverseGameSummary, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import type {
+  UniverseGameSummary,
+  UniverseState,
+  FranchiseUniverseTeam,
+} from '@hoop-rush/data-contracts';
 import { universeScheduleForState } from '@hoop-rush/engine';
 import {
   buildSeasonCalendarModel,
@@ -109,7 +113,9 @@ function overtimeLabel(overtimePeriods: number): string | null {
 
 export function buildUniverseCalendar(state: UniverseState): UniverseCalendarModel {
   const fixtures = cachedUserFixturesOf(state);
-  const teamById = new Map<string, FranchiseUniverseTeam>(state.teams.map((team) => [team.teamId, team]));
+  const teamById = new Map<string, FranchiseUniverseTeam>(
+    state.teams.map((team) => [team.teamId, team]),
+  );
 
   const regularSummaries = state.season.games.filter((game) => game.phase === 'regular');
   const byGameId = new Map<string, UniverseGameSummary>();

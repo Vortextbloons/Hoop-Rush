@@ -116,5 +116,7 @@ export interface UniverseRuntimeHooks {
   trainingIntensityFor?(teamId: string): UniverseTrainingIntensity | null;
   /** Sports-science / load-management injury risk multiplier for AI teams. */
   injuryRiskScaleFor?(teamId: string): number | null;
-  trainingPlanFor?(request: UniverseRuntimeProgressionRequest): UniverseRuntimeProgressionPlan | null;
+  trainingPlanFor?(
+    request: UniverseRuntimeProgressionRequest,
+  ): UniverseRuntimeProgressionPlan | null;
 }

@@ -39,8 +39,12 @@ export const UNIVERSE_PLAYER_GAME_RECORD_CATEGORIES = [
   'blocks',
   'threes',
 ] as const;
-export const universePlayerGameRecordCategorySchema = z.enum(UNIVERSE_PLAYER_GAME_RECORD_CATEGORIES);
-export type UniversePlayerGameRecordCategory = z.infer<typeof universePlayerGameRecordCategorySchema>;
+export const universePlayerGameRecordCategorySchema = z.enum(
+  UNIVERSE_PLAYER_GAME_RECORD_CATEGORIES,
+);
+export type UniversePlayerGameRecordCategory = z.infer<
+  typeof universePlayerGameRecordCategorySchema
+>;
 
 export const universeSeasonGameRecordSchema = z.object({
   value: _nonnegativeInt,

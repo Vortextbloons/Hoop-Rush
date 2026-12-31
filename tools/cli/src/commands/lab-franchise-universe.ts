@@ -30,7 +30,7 @@ import {
   championHistoryOf,
   createEngineContext,
   createUniverseRuntimeDriver,
-  createUniverseState,
+  createUniverseBaseState,
   createSyntheticUniversePlayer,
   universeEraProfileForSeason,
   universeTradeOffersForPlayer,
@@ -220,7 +220,7 @@ export function buildInitialUniverseLeague(args: {
       draftYear: null,
     });
   });
-  const state = createUniverseState({
+  const state = createUniverseBaseState({
     runId: `hot-seat-${args.seed.slice(0, 12)}`,
     runSeed: args.seed,
     nowIso: LAB_NOW_ISO,

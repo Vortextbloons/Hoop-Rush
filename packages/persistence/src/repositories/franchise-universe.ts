@@ -425,7 +425,10 @@ export class DexieUniverseRepository {
             activeRunId = null;
           }
         }
-        const rows = await this.db.universeSlotSummaries.orderBy('updatedAtIso').reverse().toArray();
+        const rows = await this.db.universeSlotSummaries
+          .orderBy('updatedAtIso')
+          .reverse()
+          .toArray();
         const summaries: UniverseSaveSummary[] = [];
         for (const row of rows) {
           try {

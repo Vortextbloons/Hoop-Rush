@@ -638,12 +638,3 @@ export type {
   UniverseCareerTotals,
   HotSeatFrozenOutcome,
 } from './hot-seat-outcome.ts';
-
-/**
- * Transitional alias while the web OverviewStakes variant file (owned by
- * the FU-improvements thread) still references the old name. Remove once
- * that file adopts UniverseState.
- *
- * @deprecated Use UniverseState.
- */
-export type HotSeatState = UniverseState;

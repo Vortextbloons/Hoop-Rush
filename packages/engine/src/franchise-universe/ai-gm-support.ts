@@ -24,7 +24,10 @@ import { round1 } from './util.ts';
 export type UniverseTradeWindow = UniverseTradeMarketWindow;
 
 /** Market temperature for a regular-season slot relative to the deadline. */
-export function universeTradeWindowForSlot(state: UniverseState, slot: number): UniverseTradeWindow {
+export function universeTradeWindowForSlot(
+  state: UniverseState,
+  slot: number,
+): UniverseTradeWindow {
   const deadline = state.header.tradeDeadlineSlot;
   if (slot >= deadline - 6) return 'deadline-week';
   if (slot >= deadline - 13) return 'ramp-up';

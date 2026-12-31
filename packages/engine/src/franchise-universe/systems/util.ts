@@ -49,4 +49,3 @@ export function teamGamesPlayed(
   }
   return { wins, losses };
 }
-

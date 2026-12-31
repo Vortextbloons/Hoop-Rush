@@ -70,7 +70,11 @@
     resolveSaveName,
     validateUniverseSetup,
   } from './universe-setup.js';
-  import type { UniverseKind, UniverseSetupTeam, UniverseStartingSeason } from './universe-types.js';
+  import type {
+    UniverseKind,
+    UniverseSetupTeam,
+    UniverseStartingSeason,
+  } from './universe-types.js';
 
   let {
     controller,

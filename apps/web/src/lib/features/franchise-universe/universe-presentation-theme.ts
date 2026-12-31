@@ -1,4 +1,8 @@
-import type { HotSeatScenarioId, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatScenarioId,
+  UniverseState,
+  FranchiseUniverseTeam,
+} from '@hoop-rush/data-contracts';
 import {
   BKN_2013_SCENARIO,
   DET_2023_SCENARIO,
@@ -35,6 +39,71 @@ export interface HotSeatScenarioUiMeta {
   readonly keyPressureLabel: string;
   readonly keyPressureValue: string;
   readonly ruleTag: string;
+  /** Picks the user franchise already owes (protected pick debt on the books). */
+  readonly picksOwed: string;
+  /** Whether the featured core survives scenario roster moves intact. */
+  readonly coreNote: string;
+}
+
+interface ScenarioStakesSource {
+  readonly userTeamId: string;
+  readonly featuredPlayerNames: readonly string[];
+  readonly pickObligations: readonly {
+    readonly kind: string;
+    readonly draftYear: number;
+    readonly round: number;
+    readonly protection?: string | null;
+    readonly originalTeamId?: string | null;
+    readonly ownerTeamId?: string | null;
+    readonly counterpartyTeamId?: string | null;
+  }[];
+  readonly rosterMoves: readonly {
+    readonly kind: string;
+    readonly playerName?: string;
+    readonly fromTeamId?: string;
+  }[];
+}
+
+/** Owed firsts/swaps on the user franchise's books, e.g. Brooklyn's Boston debt. */
+function picksOwedLabelFor(definition: ScenarioStakesSource): string {
+  const owed = definition.pickObligations.filter(
+    (obligation) =>
+      (obligation.kind === 'pick' &&
+        obligation.originalTeamId === definition.userTeamId &&
+        obligation.ownerTeamId !== definition.userTeamId) ||
+      (obligation.kind === 'swap' &&
+        obligation.counterpartyTeamId === definition.userTeamId &&
+        obligation.ownerTeamId !== definition.userTeamId),
+  );
+  if (owed.length === 0) return 'No picks owed';
+  const parts = owed.slice(0, 3).map((obligation) => {
+    const roundLabel = obligation.round === 1 ? '1st' : '2nd';
+    const swapLabel = obligation.kind === 'swap' ? ' swap' : '';
+    const protection =
+      obligation.protection === 'lottery'
+        ? ' (lottery-protected)'
+        : obligation.protection && obligation.protection !== 'unprotected'
+          ? ` (${obligation.protection})`
+          : '';
+    return `${String(obligation.draftYear)} ${roundLabel}${swapLabel}${protection}`;
+  });
+  return parts.join(' · ') + (owed.length > 3 ? ` +${String(owed.length - 3)} more` : '');
+}
+
+/** Featured core players the scenario itself moves/removes before tip-off. */
+function coreNoteFor(definition: ScenarioStakesSource): string {
+  const gone = definition.featuredPlayerNames.filter((name) =>
+    definition.rosterMoves.some(
+      (move) =>
+        move.playerName === name &&
+        (move.kind === 'remove-player' || move.kind === 'move-player') &&
+        (move.fromTeamId === undefined || move.fromTeamId === definition.userTeamId),
+    ),
+  );
+  if (gone.length === 0) return 'Core intact';
+  return gone.length === 1
+    ? `${gone[0]} gone at tip-off`
+    : `${String(gone.length)} core pieces gone at tip-off`;
 }
 
 export const HOT_SEAT_SCENARIO_UI_LIST: readonly HotSeatScenarioUiMeta[] = [
@@ -61,6 +130,8 @@ export const HOT_SEAT_SCENARIO_UI_LIST: readonly HotSeatScenarioUiMeta[] = [
     keyPressureLabel: 'Mandate',
     keyPressureValue: '2 Titles',
     ruleTag: 'Keep Trio',
+    picksOwed: picksOwedLabelFor(OKC_2012_SCENARIO),
+    coreNote: coreNoteFor(OKC_2012_SCENARIO),
   },
   {
     id: BKN_2013_SCENARIO.id,
@@ -85,6 +156,8 @@ export const HOT_SEAT_SCENARIO_UI_LIST: readonly HotSeatScenarioUiMeta[] = [
     keyPressureLabel: 'Mandate',
     keyPressureValue: 'NBA Finals',
     ruleTag: 'All-In Clock',
+    picksOwed: picksOwedLabelFor(BKN_2013_SCENARIO),
+    coreNote: coreNoteFor(BKN_2013_SCENARIO),
   },
   {
     id: SAS_2023_SCENARIO.id,
@@ -109,6 +182,8 @@ export const HOT_SEAT_SCENARIO_UI_LIST: readonly HotSeatScenarioUiMeta[] = [
     keyPressureLabel: 'Mandate',
     keyPressureValue: '1 Series Win',
     ruleTag: 'Keep Wemby',
+    picksOwed: picksOwedLabelFor(SAS_2023_SCENARIO),
+    coreNote: coreNoteFor(SAS_2023_SCENARIO),
   },
   {
     id: DET_2023_SCENARIO.id,
@@ -133,6 +208,8 @@ export const HOT_SEAT_SCENARIO_UI_LIST: readonly HotSeatScenarioUiMeta[] = [
     keyPressureLabel: 'Mandate',
     keyPressureValue: '1 Series Win',
     ruleTag: 'Zero Roster',
+    picksOwed: picksOwedLabelFor(DET_2023_SCENARIO),
+    coreNote: coreNoteFor(DET_2023_SCENARIO),
   },
 ];
 
@@ -165,6 +242,8 @@ const LEGACY_SCENARIO_UI_META: Readonly<Record<string, HotSeatScenarioUiMeta>> =
     keyPressureLabel: 'Mandate',
     keyPressureValue: '1 Series Win',
     ruleTag: 'Draft Build',
+    picksOwed: picksOwedLabelFor(PHI_2013_SCENARIO),
+    coreNote: coreNoteFor(PHI_2013_SCENARIO),
   },
 };
 

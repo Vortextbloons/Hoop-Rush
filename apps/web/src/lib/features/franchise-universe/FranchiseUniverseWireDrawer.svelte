@@ -183,7 +183,10 @@
         {/if}
 
         {#if filter === 'all' || filter === 'patience'}
-          <FranchiseUniverseWireSection ariaLabel="Star patience alerts" title="Patience & locker room">
+          <FranchiseUniverseWireSection
+            ariaLabel="Star patience alerts"
+            title="Patience & locker room"
+          >
             {#if patienceEvents.length === 0}
               <p class="m-0 text-xs text-[var(--hs-muted)]">No patience incidents logged yet.</p>
             {:else}

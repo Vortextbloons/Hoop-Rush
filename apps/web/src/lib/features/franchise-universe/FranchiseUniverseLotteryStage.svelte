@@ -179,7 +179,6 @@
     if (spotlight !== null) return `Pick #${String(spotlight.finalPick)} revealed`;
     return 'Lottery night';
   });
-
 </script>
 
 <section class="hs-lottery" aria-label="Draft lottery">

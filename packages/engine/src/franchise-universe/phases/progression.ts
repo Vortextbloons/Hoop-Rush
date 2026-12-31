@@ -422,7 +422,8 @@ export function advanceUniverseProgression(
   const moraleByPlayer = new Map<string, PlayerMoraleAssessment>();
   const moraleContext = buildUniverseMoraleContext(state);
   for (const team of state.teams) {
-    for (const assessment of evaluateUniverseMoraleWithContext(moraleContext, team.teamId).players) {
+    for (const assessment of evaluateUniverseMoraleWithContext(moraleContext, team.teamId)
+      .players) {
       moraleByPlayer.set(assessment.playerId, assessment);
     }
   }
